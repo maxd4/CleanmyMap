@@ -141,7 +141,6 @@ export function parseCapturePlan(ownerContent, ownerPath = path.join(repoRoot, "
       if (!view.dom?.selector || (!view.dom.text && !view.dom.attribute) || (!view.dom.panel?.selector && !observableSelection)) {
         throw new Error(`Subview ${view.id} needs observable active-control and visible-panel evidence`);
       }
-      if (!view.dom.panel) view.dom.panel = { selector: "main" };
     }
     if (view.dom?.attribute && typeof view.dom.attribute === "string" && view.dom.contains) {
       view.dom.attribute = { attribute: view.dom.attribute, contains: view.dom.contains };

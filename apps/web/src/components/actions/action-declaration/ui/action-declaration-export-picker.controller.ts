@@ -72,6 +72,7 @@ function useCompactViewport(): boolean {
 }
 
 export type ActionDeclarationExportPickerController = {
+  qaPreview: boolean;
   targets: ReturnType<typeof getActionDeclarationExportTargets>;
   isCompactViewport: boolean;
   onClose: () => void;
@@ -392,6 +393,7 @@ export function useActionDeclarationExportPickerController({
   }
 
   return {
+    qaPreview,
     targets,
     isCompactViewport,
     onClose: handleClose,

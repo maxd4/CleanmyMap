@@ -213,6 +213,8 @@ test("capture plan generator rejects subviews without visible panel evidence", (
   const plan = (dom) => `${fence}capture-plan\n${JSON.stringify({ views: [{ id: "missing-evidence", kind: "tab", query: { tab: "x" }, ...(dom ? { dom } : {}) }] })}\n${fence}`;
   assert.throws(() => parseCapturePlan(plan(null)), /observable active-control and visible-panel evidence/u);
   assert.throws(() => parseCapturePlan(plan({ selector: "a[href]", text: "X" })), /observable active-control and visible-panel evidence/u);
+  const parsed = parseCapturePlan(plan({ selector: '[role="tab"][aria-selected="true"]', text: "Tab active" }));
+  assert.equal(parsed.views[0].dom.panel, undefined);
 });
 
 test("page identity requires its heading and effective role from rendered DOM", async () => {

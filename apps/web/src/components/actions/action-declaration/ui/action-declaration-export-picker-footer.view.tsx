@@ -11,6 +11,7 @@ type ActionDeclarationExportPickerFooterProps = {
   handleShareText: () => Promise<void>;
   handleDownloadBundle: () => Promise<void>;
   handleExport: (target: ActionDeclarationExportTarget) => Promise<void>;
+  actionsDisabled?: boolean;
 };
 
 export function ActionDeclarationExportPickerFooter({
@@ -22,6 +23,7 @@ export function ActionDeclarationExportPickerFooter({
   handleShareText,
   handleDownloadBundle,
   handleExport,
+  actionsDisabled = false,
 }: ActionDeclarationExportPickerFooterProps) {
   return (
     <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
@@ -46,6 +48,7 @@ export function ActionDeclarationExportPickerFooter({
           type="button"
           tone="secondary"
           size="sm"
+          disabled={actionsDisabled}
           onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleShareText(); }}
         >
           Copier la légende
@@ -55,7 +58,7 @@ export function ActionDeclarationExportPickerFooter({
             type="button"
             tone="secondary"
             size="sm"
-            disabled={status !== "idle"}
+            disabled={actionsDisabled || status !== "idle"}
             onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleDownloadBundle(); }}
           >
             {status === "exporting-bundle"
@@ -67,7 +70,7 @@ export function ActionDeclarationExportPickerFooter({
           type="button"
           tone="primary"
           size="sm"
-          disabled={status !== "idle" || !selectedTarget}
+          disabled={actionsDisabled || status !== "idle" || !selectedTarget}
           onClick={() => {
             if (selectedTarget) {
               void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleExport(selectedTarget);

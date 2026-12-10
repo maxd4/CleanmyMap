@@ -2,6 +2,7 @@ import { Copy, Link2, Share2 } from "lucide-react";
 import { CmmButton } from "@/components/ui/cmm-button";
 
 type ActionDeclarationExportPickerSharingProps = {
+  disabled?: boolean;
   isCompactViewport: boolean;
   shareText: string;
   handleShareText: () => Promise<void>;
@@ -10,6 +11,7 @@ type ActionDeclarationExportPickerSharingProps = {
 };
 
 export function ActionDeclarationExportPickerSharing({
+  disabled = false,
   isCompactViewport,
   shareText,
   handleShareText,
@@ -40,6 +42,7 @@ export function ActionDeclarationExportPickerSharing({
               tone="secondary"
               size="sm"
               variant="ghost"
+              disabled={disabled}
               className="min-h-0 flex-1 rounded-2xl border border-slate-200 bg-white px-2 py-2 text-[11px] font-semibold leading-tight text-slate-700"
               onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleNativeShare(); }}
             >
@@ -53,6 +56,7 @@ export function ActionDeclarationExportPickerSharing({
               tone="secondary"
               size="sm"
               variant="ghost"
+              disabled={disabled}
               className="min-h-0 flex-1 rounded-2xl border border-slate-200 bg-white px-2 py-2 text-[11px] font-semibold leading-tight text-slate-700"
               onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleCopyLink(); }}
             >
@@ -66,6 +70,7 @@ export function ActionDeclarationExportPickerSharing({
               tone="secondary"
               size="sm"
               variant="ghost"
+              disabled={disabled}
               className="min-h-0 flex-1 rounded-2xl border border-slate-200 bg-white px-2 py-2 text-[11px] font-semibold leading-tight text-slate-700"
               onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleShareText(); }}
             >
@@ -84,13 +89,13 @@ export function ActionDeclarationExportPickerSharing({
             />
 
             <div className="mt-3 flex flex-wrap gap-2">
-              <CmmButton type="button" tone="secondary" size="sm" onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleNativeShare(); }}>
+              <CmmButton type="button" tone="secondary" size="sm" disabled={disabled} onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleNativeShare(); }}>
                 Partager natif
               </CmmButton>
-              <CmmButton type="button" tone="secondary" size="sm" onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleCopyLink(); }}>
+              <CmmButton type="button" tone="secondary" size="sm" disabled={disabled} onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleCopyLink(); }}>
                 Copier le lien
               </CmmButton>
-              <CmmButton type="button" tone="secondary" size="sm" onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleShareText(); }}>
+              <CmmButton type="button" tone="secondary" size="sm" disabled={disabled} onClick={() => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleShareText(); }}>
                 Copier le texte
               </CmmButton>
             </div>

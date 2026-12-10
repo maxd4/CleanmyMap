@@ -1,5 +1,6 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 
 type TrackerProps = {
@@ -87,6 +88,20 @@ describe("LearnRessourcesOverview", () => {
     expect(markup).toContain("Hong Kong Soup: 1826");
     expect(markup).toContain("Washed Ashore Project");
     expect(markup).toContain("Moffat Takadiwa");
+  });
+
+  it("shows an explicit unavailable state when a remote artwork image fails", () => {
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(React.createElement(LearnArtworkAccordion, { locale: "fr", defaultOpen: true }));
+    });
+
+    act(() => {
+      renderer.root.findAllByType("img")[0].props.onError();
+    });
+
+    expect(renderer.root.findAllByProps({ role: "status" }).some((node) => node.children.includes("Image indisponible pour le moment."))).toBe(true);
+    act(() => renderer.unmount());
   });
 });
 

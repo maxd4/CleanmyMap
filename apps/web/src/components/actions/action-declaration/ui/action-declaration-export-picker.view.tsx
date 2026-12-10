@@ -23,6 +23,7 @@ export function ActionDeclarationExportPickerView({
   controller,
 }: ActionDeclarationExportPickerViewProps) {
   const {
+    qaPreview,
     isCompactViewport,
     status,
     errorMessage,
@@ -97,6 +98,7 @@ export function ActionDeclarationExportPickerView({
               </details>
 
               <ActionDeclarationExportPickerSharing
+                disabled={qaPreview}
                 isCompactViewport={isCompactViewport}
                 shareText={shareText}
                 handleShareText={handleShareText}
@@ -128,6 +130,7 @@ export function ActionDeclarationExportPickerView({
             handleShareText={handleShareText}
             handleDownloadBundle={handleDownloadBundle}
             handleExport={handleExport}
+            actionsDisabled={qaPreview}
           />
 
           {errorMessage ? (

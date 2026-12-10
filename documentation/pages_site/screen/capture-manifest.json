@@ -5996,10 +5996,7 @@
                   "attribute": "href",
                   "contains": "/dashboard"
                 },
-                "text": "Aujourd'hui",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Aujourd'hui"
               },
               "expectedQuery": {},
               "expectedAnchor": ""
@@ -6032,10 +6029,7 @@
                   "attribute": "href",
                   "contains": "tab=collective"
                 },
-                "text": "Indicateurs collectifs",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Indicateurs collectifs"
               },
               "expectedQuery": {
                 "tab": "collective"
@@ -6051,10 +6045,7 @@
                   "attribute": "href",
                   "contains": "tab=engagement"
                 },
-                "text": "Engagement",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Engagement"
               },
               "expectedQuery": {
                 "tab": "engagement"
@@ -6070,10 +6061,7 @@
                   "attribute": "href",
                   "contains": "tab=account"
                 },
-                "text": "Compte",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Compte"
               },
               "expectedQuery": {
                 "tab": "account"
@@ -6165,10 +6153,7 @@
               "attribute": "href",
               "contains": "/dashboard"
             },
-            "text": "Aujourd'hui",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Aujourd'hui"
           },
           "actions": [],
           "businessRequirements": [],
@@ -6241,10 +6226,7 @@
               "attribute": "href",
               "contains": "tab=collective"
             },
-            "text": "Indicateurs collectifs",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Indicateurs collectifs"
           },
           "actions": [],
           "businessRequirements": [],
@@ -6279,10 +6261,7 @@
               "attribute": "href",
               "contains": "tab=engagement"
             },
-            "text": "Engagement",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Engagement"
           },
           "actions": [],
           "businessRequirements": [],
@@ -6317,10 +6296,7 @@
               "attribute": "href",
               "contains": "tab=account"
             },
-            "text": "Compte",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Compte"
           },
           "actions": [],
           "businessRequirements": [],
@@ -7219,10 +7195,7 @@
                   "attribute": "href",
                   "contains": "/dashboard"
                 },
-                "text": "Aujourd'hui",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Aujourd'hui"
               },
               "expectedQuery": {},
               "expectedAnchor": ""
@@ -7255,10 +7228,7 @@
                   "attribute": "href",
                   "contains": "tab=collective"
                 },
-                "text": "Indicateurs collectifs",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Indicateurs collectifs"
               },
               "expectedQuery": {
                 "tab": "collective"
@@ -7274,10 +7244,7 @@
                   "attribute": "href",
                   "contains": "tab=engagement"
                 },
-                "text": "Engagement",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Engagement"
               },
               "expectedQuery": {
                 "tab": "engagement"
@@ -7293,10 +7260,7 @@
                   "attribute": "href",
                   "contains": "tab=account"
                 },
-                "text": "Compte",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Compte"
               },
               "expectedQuery": {
                 "tab": "account"
@@ -7388,10 +7352,7 @@
               "attribute": "href",
               "contains": "/dashboard"
             },
-            "text": "Aujourd'hui",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Aujourd'hui"
           },
           "actions": [],
           "businessRequirements": [],
@@ -7464,10 +7425,7 @@
               "attribute": "href",
               "contains": "tab=collective"
             },
-            "text": "Indicateurs collectifs",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Indicateurs collectifs"
           },
           "actions": [],
           "businessRequirements": [],
@@ -7502,10 +7460,7 @@
               "attribute": "href",
               "contains": "tab=engagement"
             },
-            "text": "Engagement",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Engagement"
           },
           "actions": [],
           "businessRequirements": [],
@@ -7540,10 +7495,7 @@
               "attribute": "href",
               "contains": "tab=account"
             },
-            "text": "Compte",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Compte"
           },
           "actions": [],
           "businessRequirements": [],
@@ -7668,10 +7620,7 @@
                   "attribute": "href",
                   "contains": "tab=summary"
                 },
-                "text": "Ma progression",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Ma progression"
               },
               "expectedQuery": {
                 "tab": "summary"
@@ -7687,10 +7636,7 @@
                   "attribute": "href",
                   "contains": "tab=badges"
                 },
-                "text": "Badges et distinctions",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Badges et distinctions"
               },
               "expectedQuery": {
                 "tab": "badges"
@@ -7706,10 +7652,7 @@
                   "attribute": "href",
                   "contains": "tab=referrals"
                 },
-                "text": "Parrainage",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Parrainage"
               },
               "expectedQuery": {
                 "tab": "referrals"
@@ -7725,10 +7668,7 @@
                   "attribute": "href",
                   "contains": "tab=account"
                 },
-                "text": "Compte et rôles",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Compte et rôles"
               },
               "expectedQuery": {
                 "tab": "account"
@@ -7786,10 +7726,7 @@
               "attribute": "href",
               "contains": "tab=summary"
             },
-            "text": "Ma progression",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Ma progression"
           },
           "actions": [],
           "businessRequirements": [],
@@ -7824,10 +7761,7 @@
               "attribute": "href",
               "contains": "tab=badges"
             },
-            "text": "Badges et distinctions",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Badges et distinctions"
           },
           "actions": [],
           "businessRequirements": [],
@@ -7862,10 +7796,7 @@
               "attribute": "href",
               "contains": "tab=referrals"
             },
-            "text": "Parrainage",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Parrainage"
           },
           "actions": [],
           "businessRequirements": [],
@@ -7900,10 +7831,7 @@
               "attribute": "href",
               "contains": "tab=account"
             },
-            "text": "Compte et rôles",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Compte et rôles"
           },
           "actions": [],
           "businessRequirements": [],
@@ -8390,10 +8318,7 @@
                   "attribute": "href",
                   "contains": "/sponsor-portal"
                 },
-                "text": "Bilan d'impact",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Bilan d'impact"
               },
               "expectedQuery": {},
               "expectedAnchor": ""
@@ -8407,10 +8332,7 @@
                   "attribute": "href",
                   "contains": "tab=zones"
                 },
-                "text": "Zones observées",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Zones observées"
               },
               "expectedQuery": {
                 "tab": "zones"
@@ -8426,10 +8348,7 @@
                   "attribute": "href",
                   "contains": "tab=methods"
                 },
-                "text": "Méthodes et rapports",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Méthodes et rapports"
               },
               "expectedQuery": {
                 "tab": "methods"
@@ -8445,10 +8364,7 @@
                   "attribute": "href",
                   "contains": "tab=actions"
                 },
-                "text": "Organiser",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Organiser"
               },
               "expectedQuery": {
                 "tab": "actions"
@@ -8464,10 +8380,7 @@
                   "attribute": "href",
                   "contains": "tab=opportunities"
                 },
-                "text": "Opportunités",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Opportunités"
               },
               "expectedQuery": {
                 "tab": "opportunities"
@@ -8483,10 +8396,7 @@
                   "attribute": "href",
                   "contains": "tab=organization"
                 },
-                "text": "Mon organisation",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Mon organisation"
               },
               "expectedQuery": {
                 "tab": "organization"
@@ -8542,10 +8452,7 @@
               "attribute": "href",
               "contains": "/sponsor-portal"
             },
-            "text": "Bilan d'impact",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Bilan d'impact"
           },
           "actions": [],
           "businessRequirements": [],
@@ -8580,10 +8487,7 @@
               "attribute": "href",
               "contains": "tab=zones"
             },
-            "text": "Zones observées",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Zones observées"
           },
           "actions": [],
           "businessRequirements": [],
@@ -8618,10 +8522,7 @@
               "attribute": "href",
               "contains": "tab=methods"
             },
-            "text": "Méthodes et rapports",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Méthodes et rapports"
           },
           "actions": [],
           "businessRequirements": [],
@@ -8656,10 +8557,7 @@
               "attribute": "href",
               "contains": "tab=actions"
             },
-            "text": "Organiser",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Organiser"
           },
           "actions": [],
           "businessRequirements": [
@@ -8699,10 +8597,7 @@
               "attribute": "href",
               "contains": "tab=opportunities"
             },
-            "text": "Opportunités",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Opportunités"
           },
           "actions": [],
           "businessRequirements": [
@@ -8742,10 +8637,7 @@
               "attribute": "href",
               "contains": "tab=organization"
             },
-            "text": "Mon organisation",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Mon organisation"
           },
           "actions": [],
           "businessRequirements": [
@@ -8889,10 +8781,7 @@
                   "attribute": "href",
                   "contains": "/sections/elus"
                 },
-                "text": "Synthèse",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Synthèse"
               },
               "expectedQuery": {},
               "expectedAnchor": ""
@@ -8906,10 +8795,7 @@
                   "attribute": "href",
                   "contains": "/sections/elus"
                 },
-                "text": "Synthèse",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Synthèse"
               },
               "expectedQuery": {},
               "expectedAnchor": ""
@@ -8923,10 +8809,7 @@
                   "attribute": "href",
                   "contains": "tab=zones"
                 },
-                "text": "Zones et priorités",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Zones et priorités"
               },
               "expectedQuery": {
                 "tab": "zones"
@@ -8942,10 +8825,7 @@
                   "attribute": "href",
                   "contains": "tab=methods"
                 },
-                "text": "Méthodes et rapports",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Méthodes et rapports"
               },
               "expectedQuery": {
                 "tab": "methods"
@@ -9014,10 +8894,7 @@
               "attribute": "href",
               "contains": "/sections/elus"
             },
-            "text": "Synthèse",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Synthèse"
           },
           "actions": [],
           "businessRequirements": [],
@@ -9050,10 +8927,7 @@
               "attribute": "href",
               "contains": "/sections/elus"
             },
-            "text": "Synthèse",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Synthèse"
           },
           "actions": [],
           "businessRequirements": [],
@@ -9088,10 +8962,7 @@
               "attribute": "href",
               "contains": "tab=zones"
             },
-            "text": "Zones et priorités",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Zones et priorités"
           },
           "actions": [],
           "businessRequirements": [],
@@ -9126,10 +8997,7 @@
               "attribute": "href",
               "contains": "tab=methods"
             },
-            "text": "Méthodes et rapports",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Méthodes et rapports"
           },
           "actions": [],
           "businessRequirements": [],
@@ -13630,10 +13498,7 @@
                   "attribute": "href",
                   "contains": "tab=generation"
                 },
-                "text": "Génération",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Génération"
               },
               "expectedQuery": {
                 "tab": "generation"
@@ -13649,10 +13514,7 @@
                   "attribute": "href",
                   "contains": "tab=analysis"
                 },
-                "text": "Analyse",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Analyse"
               },
               "expectedQuery": {
                 "tab": "analysis"
@@ -13677,10 +13539,7 @@
               "kind": "section-state",
               "activeSubview": {
                 "selector": "summary a[aria-expanded=\"true\"]",
-                "text": "Mes fichiers",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Mes fichiers"
               },
               "expectedQuery": {
                 "tab": "files"
@@ -13692,10 +13551,7 @@
               "kind": "section-state",
               "activeSubview": {
                 "selector": "summary a[aria-expanded=\"true\"]",
-                "text": "Tous les fichiers",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Tous les fichiers"
               },
               "expectedQuery": {
                 "tab": "library"
@@ -13711,10 +13567,7 @@
                   "attribute": "href",
                   "contains": "tab=empreinte-ia"
                 },
-                "text": "Mon empreinte IA",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Mon empreinte IA"
               },
               "expectedQuery": {
                 "tab": "empreinte-ia"
@@ -13730,10 +13583,7 @@
                   "attribute": "href",
                   "contains": "tab=quotas"
                 },
-                "text": "Quotas des services",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Quotas des services"
               },
               "expectedQuery": {
                 "tab": "quotas"
@@ -13791,10 +13641,7 @@
               "attribute": "href",
               "contains": "tab=generation"
             },
-            "text": "Génération",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Génération"
           },
           "actions": [],
           "businessRequirements": [],
@@ -13829,10 +13676,7 @@
               "attribute": "href",
               "contains": "tab=analysis"
             },
-            "text": "Analyse",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Analyse"
           },
           "actions": [],
           "businessRequirements": [],
@@ -13895,10 +13739,7 @@
           "expectedAccess": "authenticated",
           "activeSubview": {
             "selector": "summary a[aria-expanded=\"true\"]",
-            "text": "Mes fichiers",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Mes fichiers"
           },
           "actions": [],
           "businessRequirements": [
@@ -13934,10 +13775,7 @@
           "expectedAccess": "authenticated",
           "activeSubview": {
             "selector": "summary a[aria-expanded=\"true\"]",
-            "text": "Tous les fichiers",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Tous les fichiers"
           },
           "actions": [],
           "businessRequirements": [],
@@ -13970,10 +13808,7 @@
               "attribute": "href",
               "contains": "tab=empreinte-ia"
             },
-            "text": "Mon empreinte IA",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Mon empreinte IA"
           },
           "actions": [],
           "businessRequirements": [],
@@ -14006,10 +13841,7 @@
               "attribute": "href",
               "contains": "tab=quotas"
             },
-            "text": "Quotas des services",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Quotas des services"
           },
           "actions": [],
           "businessRequirements": [],
@@ -14367,10 +14199,7 @@
               "kind": "tab",
               "activeSubview": {
                 "selector": "#annuaire-tab-organization[aria-selected=\"true\"]",
-                "text": "Services publics",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Services publics"
               },
               "expectedQuery": {},
               "expectedAnchor": ""
@@ -14380,10 +14209,7 @@
               "kind": "tab",
               "activeSubview": {
                 "selector": "#annuaire-tab-directory[aria-selected=\"true\"]",
-                "text": "Annuaire",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Annuaire"
               },
               "expectedQuery": {
                 "tab": "directory"
@@ -14395,10 +14221,7 @@
               "kind": "tab",
               "activeSubview": {
                 "selector": "#annuaire-tab-map[aria-selected=\"true\"]",
-                "text": "Carte & réseau",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Carte & réseau"
               },
               "expectedQuery": {
                 "tab": "map"
@@ -14424,10 +14247,7 @@
           "expectedAccess": "public",
           "activeSubview": {
             "selector": "#annuaire-tab-organization[aria-selected=\"true\"]",
-            "text": "Services publics",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Services publics"
           },
           "actions": [],
           "businessRequirements": [],
@@ -14456,10 +14276,7 @@
           "expectedAccess": "public",
           "activeSubview": {
             "selector": "#annuaire-tab-directory[aria-selected=\"true\"]",
-            "text": "Annuaire",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Annuaire"
           },
           "actions": [],
           "businessRequirements": [],
@@ -14488,10 +14305,7 @@
           "expectedAccess": "public",
           "activeSubview": {
             "selector": "#annuaire-tab-map[aria-selected=\"true\"]",
-            "text": "Carte & réseau",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Carte & réseau"
           },
           "actions": [],
           "businessRequirements": [],
@@ -15287,7 +15101,7 @@
           "{\"id\":\"ordres-de-grandeur\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Ordres de grandeur\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Comparer des ordres de grandeur\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Ordres de grandeur\"}]},",
           "{\"id\":\"climat-planete\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Climat et planète\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Climat et limites planétaires\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Climat et planète\"}]},",
           "{\"id\":\"odd\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Objectifs mondiaux\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"objectifs de développement durable\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Objectifs mondiaux\"}]},",
-          "{\"id\":\"politiques\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Politiques publiques\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Couverture documentaire\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Politiques publiques\"}]},",
+          "{\"id\":\"politiques\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Politiques publiques\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Fiches publiques\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Politiques publiques\"}]},",
           "{\"id\":\"art\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Art et environnement\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Art et environnement\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Art et environnement\"}]}",
           "- **Scope** : six onglets dans cet ordre : Repères, Ordres de grandeur, Climat et planète, Objectifs mondiaux, Politiques publiques, Art et environnement. Repères est initialement actif. Les panneaux restent montés pour conserver les saisies et filtres ; les panneaux masqués ne sont pas accessibles au clavier. Navigation par flèches, Home et End. Les calculateurs existants sont conservés ; les ressources restent différées. Les fiches politiques non validées restent privées, Monde prioritaire puis France, archives présidentielles inchangées. Les filtres ne sont proposés que si le périmètre contient des fiches publiques.",
           "- **Réception LEARN-1** : six panneaux réellement interactifs ; flèches, Home/End et focus vérifiés ; les saisies des deux calculateurs, la sélection planétaire, les ODD et le filtre Monde/France survivent aux changements d'onglet. Les modules des graphiques, calculateurs et galerie restent différés tant que leur panneau n'est pas actif et proche de la fenêtre. Navigation vers la méthodologie et l'empreinte IA, puis retour navigateur, vérifiée. Preuve navigateur locale : `npx playwright test --project=\"local public\" e2e/learn-vulgarisation-browser.spec.ts` (2/2 PASS) ; assertions de contraste calculées sur le texte et le fond réellement rendus en thèmes mixte/sombre et modes exhaustif/minimaliste/sobre ; aucune barre de défilement horizontale à 375/768/1440 px, FR/EN. Le comportement de six onglets est porté par `learn-comprendre-tabs.tsx`."
@@ -15352,7 +15166,7 @@
             "{\"id\":\"ordres-de-grandeur\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Ordres de grandeur\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Comparer des ordres de grandeur\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Ordres de grandeur\"}]},",
             "{\"id\":\"climat-planete\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Climat et planète\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Climat et limites planétaires\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Climat et planète\"}]},",
             "{\"id\":\"odd\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Objectifs mondiaux\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"objectifs de développement durable\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Objectifs mondiaux\"}]},",
-            "{\"id\":\"politiques\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Politiques publiques\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Couverture documentaire\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Politiques publiques\"}]},",
+            "{\"id\":\"politiques\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Politiques publiques\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Fiches publiques\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Politiques publiques\"}]},",
             "{\"id\":\"art\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Art et environnement\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Art et environnement\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Art et environnement\"}]}",
             "- **Scope** : six onglets dans cet ordre : Repères, Ordres de grandeur, Climat et planète, Objectifs mondiaux, Politiques publiques, Art et environnement. Repères est initialement actif. Les panneaux restent montés pour conserver les saisies et filtres ; les panneaux masqués ne sont pas accessibles au clavier. Navigation par flèches, Home et End. Les calculateurs existants sont conservés ; les ressources restent différées. Les fiches politiques non validées restent privées, Monde prioritaire puis France, archives présidentielles inchangées. Les filtres ne sont proposés que si le périmètre contient des fiches publiques.",
             "- **Réception LEARN-1** : six panneaux réellement interactifs ; flèches, Home/End et focus vérifiés ; les saisies des deux calculateurs, la sélection planétaire, les ODD et le filtre Monde/France survivent aux changements d'onglet. Les modules des graphiques, calculateurs et galerie restent différés tant que leur panneau n'est pas actif et proche de la fenêtre. Navigation vers la méthodologie et l'empreinte IA, puis retour navigateur, vérifiée. Preuve navigateur locale : `npx playwright test --project=\"local public\" e2e/learn-vulgarisation-browser.spec.ts` (2/2 PASS) ; assertions de contraste calculées sur le texte et le fond réellement rendus en thèmes mixte/sombre et modes exhaustif/minimaliste/sobre ; aucune barre de défilement horizontale à 375/768/1440 px, FR/EN. Le comportement de six onglets est porté par `learn-comprendre-tabs.tsx`."
@@ -15422,7 +15236,7 @@
                 "text": "Politiques publiques",
                 "panel": {
                   "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
-                  "text": "Couverture documentaire"
+                  "text": "Fiches publiques"
                 }
               },
               "expectedQuery": {},
@@ -15606,7 +15420,7 @@
             "text": "Politiques publiques",
             "panel": {
               "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
-              "text": "Couverture documentaire"
+              "text": "Fiches publiques"
             }
           },
           "actions": [
@@ -15905,10 +15719,7 @@
               "kind": "tab",
               "activeSubview": {
                 "selector": "[role=\"tab\"][id=\"choisir-niveau\"][aria-selected=\"true\"]",
-                "text": "Lancer une séance",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Lancer une séance"
               },
               "expectedQuery": {},
               "expectedAnchor": "#choisir-niveau"
@@ -15918,10 +15729,7 @@
               "kind": "tab",
               "activeSubview": {
                 "selector": "[role=\"tab\"][id=\"fiche-enseignant\"][aria-selected=\"true\"]",
-                "text": "Préparer la séance",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Préparer la séance"
               },
               "expectedQuery": {},
               "expectedAnchor": "#fiche-enseignant"
@@ -15931,10 +15739,7 @@
               "kind": "tab",
               "activeSubview": {
                 "selector": "[role=\"tab\"][id=\"fiche-eleve\"][aria-selected=\"true\"]",
-                "text": "Fiche élève",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Fiche élève"
               },
               "expectedQuery": {},
               "expectedAnchor": "#fiche-eleve"
@@ -15944,10 +15749,7 @@
               "kind": "tab",
               "activeSubview": {
                 "selector": "[role=\"tab\"][id=\"banque-questions\"][aria-selected=\"true\"]",
-                "text": "Banque de questions",
-                "panel": {
-                  "selector": "main"
-                }
+                "text": "Banque de questions"
               },
               "expectedQuery": {},
               "expectedAnchor": "#banque-questions"
@@ -15995,10 +15797,7 @@
           "expectedAccess": "public",
           "activeSubview": {
             "selector": "[role=\"tab\"][id=\"choisir-niveau\"][aria-selected=\"true\"]",
-            "text": "Lancer une séance",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Lancer une séance"
           },
           "actions": [],
           "businessRequirements": [],
@@ -16025,10 +15824,7 @@
           "expectedAccess": "public",
           "activeSubview": {
             "selector": "[role=\"tab\"][id=\"fiche-enseignant\"][aria-selected=\"true\"]",
-            "text": "Préparer la séance",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Préparer la séance"
           },
           "actions": [],
           "businessRequirements": [],
@@ -16055,10 +15851,7 @@
           "expectedAccess": "public",
           "activeSubview": {
             "selector": "[role=\"tab\"][id=\"fiche-eleve\"][aria-selected=\"true\"]",
-            "text": "Fiche élève",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Fiche élève"
           },
           "actions": [],
           "businessRequirements": [],
@@ -16085,10 +15878,7 @@
           "expectedAccess": "public",
           "activeSubview": {
             "selector": "[role=\"tab\"][id=\"banque-questions\"][aria-selected=\"true\"]",
-            "text": "Banque de questions",
-            "panel": {
-              "selector": "main"
-            }
+            "text": "Banque de questions"
           },
           "actions": [],
           "businessRequirements": [],

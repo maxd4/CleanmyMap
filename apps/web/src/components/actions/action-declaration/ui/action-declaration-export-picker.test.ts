@@ -17,6 +17,7 @@ import {
   getActionDeclarationExportBundleImageTargets,
 } from "@/lib/actions/exports/export-form-bundle";
 import { ActionDeclarationExportPicker } from "./action-declaration-export-picker";
+import { QaPreviewProvider } from "../qa-preview-context";
 
 describe("ActionDeclarationExportPicker", () => {
   it("renders the main export choices", () => {
@@ -40,6 +41,24 @@ describe("ActionDeclarationExportPicker", () => {
     expect(markup).toContain("Story Instagram");
     expect(markup).toContain("Publication Facebook");
     expect(markup).toContain("Publication X / Twitter");
+  });
+
+  it("disables export and sharing actions in QA preview", () => {
+    const markup = renderToStaticMarkup(
+      React.createElement(QaPreviewProvider, { value: true },
+        React.createElement(ActionDeclarationExportPicker, {
+          isOpen: true,
+          onClose: () => undefined,
+          form: initialState,
+          actorName: "Alex",
+        }),
+      ),
+    );
+
+    const buttons = [...markup.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/gu)].map(([button]) => button);
+    for (const button of buttons.filter((item) => ["Copier la légende", "Télécharger les", "Ouvrir le PDF", "Partager natif", "Copier le lien", "Copier le texte"].some((label) => item.includes(label)))) {
+      expect(button).toMatch(/\sdisabled(?:="")?/u);
+    }
   });
 
   it("exposes the expected export targets and filenames", () => {

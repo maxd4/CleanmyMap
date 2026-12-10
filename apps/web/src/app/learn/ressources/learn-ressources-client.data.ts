@@ -578,18 +578,18 @@ export const ARTWORK_REFERENCES: ArtworkReference[] = [
       en: "Useful for CleanMyMap because waste becomes symbol, education, and material proof of marine pollution.",
     },
     image: {
-      src: "https://upload.wikimedia.org/wikipedia/commons/1/12/Washed_Ashore_Polier_%281%29.jpg",
+      src: "https://www.washedashore.org/wp-content/uploads/2021/05/DSCN0396-1024x768.jpg",
       alt: {
         fr: "Sculpture du Washed Ashore Project composée de plastiques marins",
         en: "Washed Ashore Project sculpture made from marine plastics",
       },
       caption: {
-        fr: "Photo publiée sur Wikimedia Commons.",
-        en: "Photo published on Wikimedia Commons.",
+        fr: "Photo publiée par Washed Ashore.",
+        en: "Photo published by Washed Ashore.",
       },
     },
     source: {
-      href: "https://washedashore.org/",
+      href: "https://www.washedashore.org/galleries/",
       label: { fr: "Source", en: "Source" },
     },
   },
