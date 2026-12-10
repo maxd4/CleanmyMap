@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(120_000);
@@ -8,11 +9,7 @@ async function openOnboarding(page: Page, options: { expectTitle?: boolean } = {
     waitUntil: "domcontentloaded",
   });
   expect(response?.status()).toBe(200);
-  const refuseCookies = page.getByRole("button", { name: "Tout refuser", exact: true });
-  await refuseCookies.waitFor({ state: "visible", timeout: 3_000 }).catch(() => undefined);
-  if (await refuseCookies.isVisible().catch(() => false)) {
-    await refuseCookies.click();
-  }
+  await dismissRejectedCookieBanner(page);
   if (options.expectTitle !== false) {
     await expect(page.getByRole("heading", { name: "Configurez votre profil", exact: true })).toBeVisible({ timeout: 30_000 });
   }

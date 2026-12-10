@@ -91,40 +91,25 @@ async function openFeedback(page: Page): Promise<Locator> {
   return panel;
 }
 
-async function reloadAfterPossibleLocaleNavigation(page: Page, triggerReload?: () => Promise<void>): Promise<void> {
-  if (triggerReload) {
-    const isMainNavigationRequest = (request: { isNavigationRequest(): boolean; frame(): unknown }) =>
-      request.isNavigationRequest() && request.frame() === page.mainFrame();
-    const navigationStarted = page
-      .waitForEvent("request", { predicate: isMainNavigationRequest, timeout: 1_500 })
-      .then(() => true)
-      .catch(() => false);
-    const navigationCommitted = page
-      .waitForEvent("framenavigated", {
-        predicate: (frame) => frame === page.mainFrame(),
-        timeout: 15_000,
-      })
-      .then(() => true)
-      .catch(() => false);
-    await triggerReload();
-    if (await navigationStarted) {
-      await navigationCommitted;
-    } else {
-      await page.reload({ waitUntil: "domcontentloaded" });
-    }
+async function reloadAfterPossibleLocaleNavigation(page: Page, triggerReload: () => Promise<void>): Promise<void> {
+  const isMainNavigationRequest = (request: { isNavigationRequest(): boolean; frame(): unknown }) =>
+    request.isNavigationRequest() && request.frame() === page.mainFrame();
+  const navigationStarted = page
+    .waitForEvent("request", { predicate: isMainNavigationRequest, timeout: 1_500 })
+    .then(() => true)
+    .catch(() => false);
+  const navigationCommitted = page
+    .waitForEvent("framenavigated", {
+      predicate: (frame) => frame === page.mainFrame(),
+      timeout: 15_000,
+    })
+    .then(() => true)
+    .catch(() => false);
+  await triggerReload();
+  if (await navigationStarted) {
+    await navigationCommitted;
   } else {
-    await page.waitForTimeout(750);
-    try {
-      await page.reload({ waitUntil: "domcontentloaded" });
-    } catch (error) {
-      if (
-        !(error instanceof Error) ||
-        !/ERR_ABORTED|NS_BINDING_ABORTED|interrupted by another navigation/i.test(error.message)
-      ) {
-        throw error;
-      }
-      await page.waitForLoadState("domcontentloaded", { timeout: 15_000 }).catch(() => undefined);
-    }
+    await page.reload({ waitUntil: "domcontentloaded" });
   }
   await page.waitForLoadState("domcontentloaded", { timeout: 15_000 }).catch(() => undefined);
   await expect(page.locator("body")).toBeVisible({ timeout: 15_000 });

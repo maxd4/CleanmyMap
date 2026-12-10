@@ -251,7 +251,7 @@ test.describe("campaign 1 - public reading and late authentication", () => {
     });
     await page.goto("/signalement?lat=48.8566&lng=2.3522");
     await dismissCookies(page);
-    await page.waitForTimeout(500);
+    await page.waitForLoadState("load");
     if (privateObservationResponses.length > 0) {
       expect(privateObservationResponses).toContain(401);
     }

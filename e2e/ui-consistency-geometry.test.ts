@@ -108,7 +108,10 @@ test.describe("UI consistency geometry", () => {
         await page.goto(route.path, { waitUntil: "domcontentloaded" });
         await expect(page.locator("main").first()).toBeVisible();
         await page.locator(".cmm-page-header").first().waitFor({ state: "visible", timeout: 10_000 });
-        await page.waitForTimeout(150);
+        await page.evaluate(async () => {
+          await document.fonts?.ready;
+          await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+        });
 
         const routeMeasurements: Geometry[] = [];
         for (const mode of displayModes) {

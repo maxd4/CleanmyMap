@@ -9,7 +9,7 @@ import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 const FIXTURE_LABEL = "E2E — Place de test locale";
-const SHARE_MESSAGE = "E2E_FIXTURE:action-sharing:manual";
+const SHARE_MESSAGE = `E2E_FIXTURE:action-sharing:${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 async function signIn(page: Page): Promise<void> {
   const email = readClerkWorkerIdentity()?.email;
@@ -71,7 +71,10 @@ test.describe("published future action manual sharing", () => {
     await dialog.getByRole("button", { name: "Fermer", exact: true }).click();
     await page.goto("/sections/messagerie?tab=discussions&channel=community");
     await expect(page.getByText(SHARE_MESSAGE, { exact: true })).toBeVisible();
-    const sharedCard = page.getByRole("article").filter({ hasText: "Action partagée" }).last();
+    const sharedCard = page
+      .getByRole("article")
+      .filter({ hasText: "Action partagée" })
+      .filter({ hasText: SHARE_MESSAGE });
     await expect(sharedCard.getByRole("heading", { name: FIXTURE_LABEL })).toBeVisible();
     const openActionLink = sharedCard.getByRole("link", { name: "Ouvrir l’action" });
     await expect(openActionLink).toHaveAttribute(
@@ -82,8 +85,11 @@ test.describe("published future action manual sharing", () => {
     await expect(page).toHaveURL(new RegExp(`/actions/map\\?actionId=${GROUP_JOIN_FIXTURE_ID}$`));
 
     await page.goto("/sections/messagerie?tab=discussions&channel=community");
-    await expect(page.getByText(SHARE_MESSAGE, { exact: true }).last()).toBeVisible({ timeout: 15_000 });
-    const rereadSharedCard = page.getByRole("article").filter({ hasText: "Action partagée" }).last();
+    await expect(page.getByText(SHARE_MESSAGE, { exact: true })).toBeVisible({ timeout: 15_000 });
+    const rereadSharedCard = page
+      .getByRole("article")
+      .filter({ hasText: "Action partagée" })
+      .filter({ hasText: SHARE_MESSAGE });
     const joinActionLink = rereadSharedCard.getByRole("link", { name: "Rejoindre l’action" });
     await expect(joinActionLink).toHaveAttribute(
       "href",

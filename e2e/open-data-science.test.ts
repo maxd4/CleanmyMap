@@ -1,4 +1,5 @@
 import {expect,test} from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 test("public science explorer exposes bounded results, warns on truncation, and handles API errors",async({page})=>{
   await page.setViewportSize({width:390,height:844});
@@ -23,9 +24,7 @@ test("public science explorer exposes bounded results, warns on truncation, and 
     ]}});
   });
   await page.goto("/sections/open-data");
-  const cookies=page.getByRole("button",{name:"Tout refuser"});
-  await cookies.waitFor({state:"visible",timeout:3000}).catch(()=>{});
-  if(await cookies.isVisible().catch(()=>false))await cookies.click();
+  await dismissRejectedCookieBanner(page);
 
   await page.getByRole("button",{name:"Afficher un aperçu"}).focus();
   await page.keyboard.press("Enter");

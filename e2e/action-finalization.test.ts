@@ -1,5 +1,6 @@
 import { clerk } from "@clerk/testing/playwright";
 import { expect, test } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 const ACTION_ID = "de71d335-77b6-4fc4-99db-0dec7197d090";
@@ -73,8 +74,7 @@ async function signIn(page: import("@playwright/test").Page) {
   await page.goto("/");
   await clerk.signIn({ page, emailAddress: email });
   await page.waitForFunction(() => Boolean(window.Clerk?.user && window.Clerk?.session));
-  const rejectCookies = page.getByRole("button", { name: "Tout refuser" });
-  if (await rejectCookies.isVisible().catch(() => false)) await rejectCookies.click();
+  await dismissRejectedCookieBanner(page);
 }
 
 async function installActionApi(page: import("@playwright/test").Page, phase: "pre_action" | "post_action_draft", eligible: boolean) {

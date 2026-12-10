@@ -1,14 +1,14 @@
 import { expect, test } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 async function openCatalogue(page:import("@playwright/test").Page,width:number,height:number){
   await page.setViewportSize({width,height});
   await page.goto("/sections/annuaire");
-  const cookies=page.getByRole("button",{name:"Tout refuser"});
-  await cookies.waitFor({state:"visible",timeout:5000}).catch(()=>{});
-  if(await cookies.isVisible().catch(()=>false)){
-    await cookies.click();
-    await cookies.waitFor({state:"hidden",timeout:3000}).catch(()=>{});
-  }
-  await page.getByRole("tab",{name:"Annuaire",exact:true}).click();
+  await dismissRejectedCookieBanner(page);
+  const annuaireTab = page.getByRole("tab", { name: "Annuaire", exact: true });
+  await expect(async () => {
+    await annuaireTab.click();
+    await expect(annuaireTab).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
   return page.getByTestId("annuaire-catalog");
 }
 test("desktop: one searchable catalogue, featured filter and canonical public profile",async({page})=>{

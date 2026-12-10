@@ -1,13 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 async function openMessagerie(page: Page, viewport: { width: number; height: number }): Promise<void> {
   await page.setViewportSize(viewport);
   await page.goto("/sections/messagerie?tab=discussions");
-  const rejectCookies = page.getByRole("button", { name: "Tout refuser" });
-  await rejectCookies
-    .waitFor({ state: "visible", timeout: 2_000 })
-    .then(() => rejectCookies.click({ force: true }))
-    .catch(() => undefined);
+  await dismissRejectedCookieBanner(page);
 }
 
 test.describe("Messagerie — architecture d'information", () => {

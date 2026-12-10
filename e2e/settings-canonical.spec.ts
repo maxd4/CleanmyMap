@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 // AUTH_SURFACE: PROTECTED_CLERK_CLIENT
 // BROWSER_HARNESS: Clerk Development storageState from global setup
@@ -11,8 +12,7 @@ test.setTimeout(120_000);
 async function openSettings(page: Page): Promise<void> {
   const response = await page.goto("/reglages", { waitUntil: "domcontentloaded" });
   expect(response?.status()).toBe(200);
-  const refuseCookies = page.getByRole("button", { name: "Tout refuser", exact: true });
-  if (await refuseCookies.isVisible().catch(() => false)) await refuseCookies.click();
+  await dismissRejectedCookieBanner(page);
   await expect(page.getByRole("heading", { name: "Réglages", exact: true })).toBeVisible({ timeout: 30_000 });
 }
 

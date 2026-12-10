@@ -1,5 +1,6 @@
 import { clerk } from "@clerk/testing/playwright";
 import { expect, test } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 test("individual authenticated quiz records and reloads real personal progress", async ({ page }) => {
@@ -11,9 +12,7 @@ test("individual authenticated quiz records and reloads real personal progress",
   await clerk.signIn({ page, emailAddress: email });
   await page.waitForFunction(() => Boolean(window.Clerk?.user && window.Clerk?.session));
   await page.goto("/learn/sentrainer", { waitUntil: "domcontentloaded" });
-  const refuseCookies = page.getByRole("button", { name: "Tout refuser" });
-  await refuseCookies.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
-  if (await refuseCookies.isVisible().catch(() => false)) await refuseCookies.click();
+  await dismissRejectedCookieBanner(page);
 
   await expect(page.getByRole("tab", { name: "Ma progression" })).toBeVisible();
   await page.getByRole("tab", { name: "Ma progression" }).click();

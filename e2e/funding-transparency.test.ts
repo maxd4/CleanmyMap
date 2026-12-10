@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 test("funding: confirmed amounts and unavailable amounts remain distinct", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -10,9 +11,7 @@ test("funding: confirmed amounts and unavailable amounts remain distinct", async
       development: { netAmountCents: 1250, currency: "eur" },
     } } }));
   await page.goto("/sections/funding");
-  const cookies = page.getByRole("button", { name: "Tout refuser" });
-  await cookies.waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
-  if (await cookies.isVisible().catch(() => false)) await cookies.click();
+  await dismissRejectedCookieBanner(page);
   const scope = page.locator("[data-funding-page]");
   await expect(scope.getByRole("button", { name: "Réessayer le chargement" })).toBeVisible();
   await expect(scope.locator("[data-funding-stripe-total]")).toHaveCount(0);
