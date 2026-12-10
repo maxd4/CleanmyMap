@@ -598,30 +598,140 @@ test("candidate runtime attestation requires the exact served build manifest", a
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
+function makeReadinessNode(tagName, { visible = true, attrs = {}, parent = null } = {}) {
+  return {
+    tagName: tagName.toUpperCase(),
+    isConnected: true,
+    hidden: !visible,
+    parentElement: parent,
+    style: { display: visible ? "block" : "none", visibility: "visible" },
+    getClientRects() { return visible ? [{ width: 100, height: 40 }] : []; },
+    getAttribute(name) { return attrs[name] ?? null; },
+    closest(selector) { return selector === "[role='tabpanel']" ? parent : null; },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    childElementCount: 0,
+  };
+}
+
+function makeReadinessPage({ loading = [], images = [], canvases = [], maps = [], svgs = [] } = {}) {
+  const document = {
+    fonts: { status: "loaded", ready: Promise.resolve() },
+    images,
+    documentElement: { lang: "fr", scrollHeight: 100 },
+    body: { scrollHeight: 100 },
+    querySelectorAll(selector) {
+      if (selector === "[aria-busy='true'], [data-loading='true']") return loading;
+      if (selector === "canvas") return canvases;
+      if (selector === ".leaflet-container, .maplibregl-map, .mapboxgl-map, [data-map-container]") return maps;
+      if (selector === "svg") return svgs;
+      return [];
+    },
+  };
+  const window = { getComputedStyle(element) { return element.style; } };
+  const evaluate = (fn, nodes, arg) => vm.runInNewContext(`(${fn.toString()})(${nodes === undefined ? "" : "nodes"}${arg === undefined ? "" : ", arg"})`, { document, window, nodes, arg, Uint8Array, Uint8ClampedArray });
+  const page = {
+    async waitForLoadState() {},
+    locator(selector) {
+      const nodes = selector === "canvas" ? canvases
+        : selector === "img" ? images
+          : selector === "svg" ? svgs
+            : selector.includes("leaflet-container") || selector.includes("maplibre") || selector.includes("mapbox") || selector.includes("data-map-container") ? maps
+              : loading;
+      return {
+        first() { return { async waitFor() {} }; },
+        async evaluateAll(fn, arg) { return evaluate(fn, nodes, arg); },
+      };
+    },
+    async evaluate(fn) { return evaluate(fn); },
+    async waitForFunction(fn, _arg, options = {}) {
+      const end = Date.now() + Math.min(options.timeout ?? 100, 100);
+      do {
+        if (evaluate(fn)) return true;
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      } while (Date.now() < end);
+      throw new Error("waitForFunction timeout");
+    },
+  };
+  return { page, document };
+}
+
+test("hidden tab panels do not block initial or final readiness", async () => {
+  const hiddenPanel = makeReadinessNode("div", { visible: false, attrs: { role: "tabpanel", "aria-labelledby": "learn-tab-odd" } });
+  const hiddenLoader = makeReadinessNode("div", { visible: false, attrs: { role: "status", "data-testid": "deferred-panel-loader" }, parent: hiddenPanel });
+  const hiddenCanvas = makeReadinessNode("canvas", { visible: false, parent: hiddenPanel });
+  hiddenCanvas.width = 0;
+  hiddenCanvas.height = 0;
+  const hiddenImage = makeReadinessNode("img", { visible: false, parent: hiddenPanel });
+  hiddenImage.complete = false;
+  hiddenImage.decode = async () => { throw new Error("hidden image should not be decoded"); };
+  const hiddenMap = makeReadinessNode("div", { visible: false, attrs: { "data-map-container": "" }, parent: hiddenPanel });
+  const { page } = makeReadinessPage({ loading: [hiddenLoader], images: [hiddenImage], canvases: [hiddenCanvas], maps: [hiddenMap] });
+  await assert.doesNotReject(waitForPageReadiness(page, 25, true, "initial"));
+  await assert.doesNotReject(waitForPageReadiness(page, 25, true));
+});
+
+test("visible deferred loading is awaited after it settles", async () => {
+  const activePanel = makeReadinessNode("div", { attrs: { role: "tabpanel", "aria-labelledby": "learn-tab-climat-planete" } });
+  const loadingNode = makeReadinessNode("div", { attrs: { role: "status", "data-testid": "climate-deferred-loader" }, parent: activePanel });
+  const readiness = makeReadinessPage({ loading: [loadingNode] });
+  await waitForPageReadiness(readiness.page, 100, false, "initial");
+  let y = 0;
+  const evaluate = readiness.page.evaluate.bind(readiness.page);
+  readiness.page.evaluate = async (fn) => {
+    const source = fn.toString();
+    if (source.includes("Math.max(document.body.scrollHeight")) return { height: 1_000, y, viewport: 500 };
+    if (source.includes("window.innerHeight")) return 500;
+    if (source.includes("window.innerWidth")) return 800;
+    if (source.includes("window.scrollY")) return y;
+    return evaluate(fn);
+  };
+  readiness.page.mouse = {
+    async move() {},
+    async wheel(_x, delta) {
+      y = Math.max(0, Math.min(500, y + delta));
+      if (delta > 0) { loadingNode.hidden = true; loadingNode.style.display = "none"; }
+    },
+  };
+  readiness.page.waitForTimeout = async () => {};
+  await scrollPageWithInput(readiness.page, { settleMs: 0 });
+  assert.equal(y, 0, "real input scroll should return to the top after activating deferred content");
+  await assert.doesNotReject(waitForPageReadiness(readiness.page, 100, false));
+});
+
+test("visible loading timeout names sanitized rendered blockers", async () => {
+  const activePanel = makeReadinessNode("div", { attrs: { role: "tabpanel", "aria-labelledby": "learn-tab-climat-planete" } });
+  const loadingNode = makeReadinessNode("div", { attrs: { role: "status", "data-testid": "climate-loader", "aria-busy": "true", "data-private": "never-report-this" }, parent: activePanel });
+  const { page } = makeReadinessPage({ loading: [loadingNode] });
+  await assert.rejects(waitForPageReadiness(page, 15, false), (error) => {
+    assert.match(error.message, /Rendered loading state did not settle/u);
+    assert.match(error.message, /climate-loader/u);
+    assert.match(error.message, /climat-planete/u);
+    assert.doesNotMatch(error.message, /never-report-this/u);
+    return true;
+  });
+});
+
+test("QA map readiness accepts its local synthetic background without tiles", async () => {
+  const syntheticBackground = makeReadinessNode("div", { attrs: { "aria-label": "Fond cartographique synthétique local" } });
+  const localMap = makeReadinessNode("div", { attrs: { "data-map-container": "" } });
+  localMap.querySelector = (selector) => {
+    return selector === '[aria-label="Fond cartographique synthétique local"]' ? syntheticBackground : null;
+  };
+  const { page } = makeReadinessPage({ maps: [localMap] });
+  await assert.doesNotReject(waitForPageReadiness(page, 25, true));
+});
+
 test("canvas dimensions alone do not satisfy deferred graphics readiness", async () => {
   const runWithPixels = async (pixelFactory) => {
-    const canvas = {
-      width: 32, height: 32,
-      getBoundingClientRect() { return { width: 32, height: 32 }; },
-      getContext(kind) {
-        if (kind !== "2d") return null;
-        return { getImageData(_x, _y, width, height) { return { data: pixelFactory(width * height * 4) }; } };
-      },
-    };
-    const document = { fonts: { status: "loaded", ready: Promise.resolve() }, images: [], documentElement: { scrollHeight: 100 }, body: { scrollHeight: 100 },
-      querySelectorAll(selector) { return selector === "canvas" ? [canvas] : []; } };
-    const page = {
-      async waitForLoadState() {},
-      locator() { return { first() { return { async waitFor() {} }; }, async evaluateAll(fn) { return fn([]); } }; },
-      async evaluate(fn) { return vm.runInNewContext(`(${fn.toString()})()`, { document }); },
-      async waitForFunction(fn) {
-        if (!fn.toString().includes('querySelectorAll("canvas")')) return true;
-        const ready = vm.runInNewContext(`(${fn.toString()})()`, { document });
-        if (!ready) throw new Error("graphics timeout");
-        return true;
-      },
-    };
-    return waitForPageReadiness(page, 100, true);
+    const canvas = makeReadinessNode("canvas");
+    canvas.width = 32;
+    canvas.height = 32;
+    canvas.getContext = (kind) => kind === "2d"
+      ? { getImageData(_x, _y, width, height) { return { data: pixelFactory(width * height * 4) }; } }
+      : null;
+    const { page } = makeReadinessPage({ canvases: [canvas] });
+    return waitForPageReadiness(page, 25, true);
   };
   const blank = (length) => new Uint8ClampedArray(length).fill(255);
   const painted = (length) => {
@@ -634,7 +744,7 @@ test("canvas dimensions alone do not satisfy deferred graphics readiness", async
     }
     return data;
   };
-  await assert.rejects(runWithPixels(blank), /graphics timeout/u);
+  await assert.rejects(runWithPixels(blank), /Rendered canvas graphics did not settle/u);
   await assert.doesNotReject(runWithPixels(painted));
 });
 

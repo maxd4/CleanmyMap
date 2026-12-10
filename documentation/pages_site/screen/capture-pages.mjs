@@ -445,31 +445,97 @@ export async function seedCapturePreferences(context, { baseUrl = "http://localh
   }, { origin, storedLocale: locale.toLowerCase().startsWith("fr") ? "fr" : locale.split("-")[0], storedDisplayMode: displayMode, storedTheme: theme });
 }
 
-export async function waitForPageReadiness(page, timeoutMs = DEFAULT_TIMEOUT_MS, requireGraphics = true) {
+async function waitForRenderedPageCondition(page, predicate, { timeoutMs, selector, kind, message }) {
+  try {
+    await page.waitForFunction(predicate, undefined, { timeout: timeoutMs });
+  } catch {
+    const blockers = await page.locator(selector).evaluateAll((elements, diagnosticKind) => {
+      const isRendered = (element) => {
+        if (!element.isConnected || element.getClientRects().length === 0) return false;
+        for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+          const style = window.getComputedStyle(ancestor);
+          if (ancestor.hidden || style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
+        }
+        return true;
+      };
+      return elements.filter(isRendered).slice(0, 20).map((element) => {
+        const panel = element.closest("[role='tabpanel']");
+        const tabLabel = panel?.getAttribute("aria-labelledby")?.match(/-tab-([a-z0-9-]+)$/iu)?.[1];
+        const testId = element.getAttribute("data-testid");
+        return {
+          kind: diagnosticKind,
+          tag: element.tagName.toLowerCase(),
+          role: element.getAttribute("role") || undefined,
+          testId: testId && /^[a-z][a-z0-9_-]{0,60}$/iu.test(testId) ? testId : undefined,
+          panelTab: tabLabel,
+          ...(diagnosticKind === "image" ? { complete: element.complete, naturalWidth: element.naturalWidth } : {}),
+          ...(diagnosticKind === "canvas" ? { width: element.width, height: element.height } : {}),
+          ...(diagnosticKind === "map" ? {
+            loadedTiles: element.querySelectorAll("img.leaflet-tile, .leaflet-tile-loaded img").length,
+            canvas: Boolean(element.querySelector("canvas")),
+            vectorMarks: Boolean(element.querySelector("svg path, svg circle, svg rect, svg polyline")),
+            localSyntheticBase: Boolean(element.querySelector('[aria-label="Fond cartographique synthétique local"]')),
+          } : {}),
+        };
+      });
+    }, kind);
+    throw new Error(`${message} (${timeoutMs} ms); rendered blockers: ${JSON.stringify(blockers)}.`);
+  }
+}
+
+export async function waitForPageReadiness(page, timeoutMs = DEFAULT_TIMEOUT_MS, requireGraphics = true, phase = "stable") {
   await page.waitForLoadState("domcontentloaded", { timeout: timeoutMs });
   await page.waitForLoadState("networkidle", { timeout: Math.min(timeoutMs, 8_000) }).catch(() => undefined);
   await page.locator("main, [role='main']").first().waitFor({ state: "visible", timeout: timeoutMs });
   await page.waitForFunction(() => !document.fonts || document.fonts.status === "loaded", undefined, { timeout: timeoutMs });
   await page.evaluate(async () => { if (document.fonts) await document.fonts.ready; });
   await page.waitForFunction(() => ["fr", "en"].includes(document.documentElement.lang), undefined, { timeout: timeoutMs });
-  await page.waitForFunction(() => !document.querySelector("[aria-busy='true'], [data-loading='true']"), undefined, { timeout: timeoutMs });
+  if (phase === "initial") return;
+  await waitForRenderedPageCondition(page, () => {
+    const isRendered = (element) => {
+      if (!element.isConnected || element.getClientRects().length === 0) return false;
+      for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+        const style = window.getComputedStyle(ancestor);
+        if (ancestor.hidden || style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
+      }
+      return true;
+    };
+    return [...document.querySelectorAll("[aria-busy='true'], [data-loading='true']")].every((element) => !isRendered(element));
+  }, { timeoutMs, selector: "[aria-busy='true'], [data-loading='true']", kind: "loading", message: "Rendered loading state did not settle" });
   await page.evaluate(async () => {
-    const images = [...document.images].filter((image) => {
-      const rect = image.getBoundingClientRect();
-      return image.loading !== "lazy" || rect.width > 0 && rect.height > 0;
-    });
+    const isRendered = (element) => {
+      if (!element.isConnected || element.getClientRects().length === 0) return false;
+      for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+        const style = window.getComputedStyle(ancestor);
+        if (ancestor.hidden || style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
+      }
+      return true;
+    };
+    const images = [...document.images].filter(isRendered);
     await Promise.all(images.map((image) => image.decode().catch(() => undefined)));
   });
-  await page.waitForFunction(() => [...document.images].filter((image) => {
-    const rect = image.getBoundingClientRect();
-    return image.loading !== "lazy" || rect.width > 0 && rect.height > 0;
-  }).every((image) => image.complete), undefined, { timeout: timeoutMs });
+  await waitForRenderedPageCondition(page, () => {
+    const isRendered = (element) => {
+      if (!element.isConnected || element.getClientRects().length === 0) return false;
+      for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+        const style = window.getComputedStyle(ancestor);
+        if (ancestor.hidden || style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
+      }
+      return true;
+    };
+    return [...document.images].filter(isRendered).every((image) => image.complete);
+  }, { timeoutMs, selector: "img", kind: "image", message: "Rendered images did not finish loading" });
   if (requireGraphics) await page.waitForFunction(() => {
+    const isRendered = (element) => {
+      if (!element.isConnected || element.getClientRects().length === 0) return false;
+      for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+        const style = window.getComputedStyle(ancestor);
+        if (ancestor.hidden || style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
+      }
+      return true;
+    };
     const canvases = [...document.querySelectorAll("canvas")];
-    const visible = canvases.filter((canvas) => {
-      const rect = canvas.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0;
-    });
+    const visible = canvases.filter(isRendered);
     return visible.every((canvas) => {
       if (canvas.width <= 0 || canvas.height <= 0) return false;
       const context2d = canvas.getContext("2d", { willReadFrequently: true });
@@ -495,33 +561,68 @@ export async function waitForPageReadiness(page, timeoutMs = DEFAULT_TIMEOUT_MS,
       }
       return varied;
     });
-  }, undefined, { timeout: timeoutMs });
-  if (requireGraphics) await page.waitForFunction(() => {
+  }, undefined, { timeout: timeoutMs }).catch(async () => {
+    const blockers = await page.locator("canvas").evaluateAll((canvases) => {
+      const isRendered = (element) => element.isConnected && element.getClientRects().length > 0 && !element.closest("[hidden]");
+      return canvases.filter(isRendered).slice(0, 20).map((canvas) => ({ tag: "canvas", width: canvas.width, height: canvas.height }));
+    });
+    throw new Error(`Rendered canvas graphics did not settle (${timeoutMs} ms); rendered blockers: ${JSON.stringify(blockers)}.`);
+  });
+  if (requireGraphics) await waitForRenderedPageCondition(page, () => {
+    const isRendered = (element) => {
+      if (!element.isConnected || element.getClientRects().length === 0) return false;
+      for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+        const style = window.getComputedStyle(ancestor);
+        if (ancestor.hidden || style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
+      }
+      return true;
+    };
     const maps = [...document.querySelectorAll(".leaflet-container, .maplibregl-map, .mapboxgl-map, [data-map-container]")];
-    return maps.every((map) => {
+    return maps.filter(isRendered).every((map) => {
       const loadedTiles = [...map.querySelectorAll("img.leaflet-tile, .leaflet-tile-loaded img")].some((image) => image.complete && image.naturalWidth > 0);
       const canvas = map.querySelector("canvas");
       const vector = map.querySelector("svg path, svg circle, svg rect, svg polyline");
-      return loadedTiles || Boolean(canvas && canvas.width > 0 && canvas.height > 0) || Boolean(vector);
+      const localSyntheticBase = map.querySelector('[aria-label="Fond cartographique synthétique local"]');
+      return loadedTiles || Boolean(canvas && canvas.width > 0 && canvas.height > 0) || Boolean(vector) || Boolean(localSyntheticBase && isRendered(localSyntheticBase));
     });
-  }, undefined, { timeout: timeoutMs });
+  }, { timeoutMs, selector: ".leaflet-container, .maplibregl-map, .mapboxgl-map, [data-map-container]", kind: "map", message: "Rendered maps did not finish rendering" });
   if (requireGraphics) {
-    const emptyGraphics = await page.locator("svg").evaluateAll((nodes) => nodes
-      .filter((svg) => {
-        const rect = svg.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0 && svg.childElementCount === 0;
-      }).length);
+    const emptyGraphics = await page.locator("svg").evaluateAll((nodes) => {
+      const isRendered = (element) => {
+        if (!element.isConnected || element.getClientRects().length === 0) return false;
+        for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+          const style = window.getComputedStyle(ancestor);
+          if (ancestor.hidden || style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
+        }
+        return true;
+      };
+      return nodes.filter((svg) => isRendered(svg) && svg.childElementCount === 0).length;
+    });
     if (emptyGraphics) throw new Error(`Visible chart or vector graphic is empty (${emptyGraphics}).`);
-    const emptyCharts = await page.locator("svg").evaluateAll((nodes) => nodes.filter((svg) => {
-      const rect = svg.getBoundingClientRect();
-      if (!rect.width || !rect.height) return false;
-      return !svg.querySelector("path, rect, line, circle, polyline, polygon, g [data-value], [data-chart-series]");
-    }).length);
+    const emptyCharts = await page.locator("svg").evaluateAll((nodes) => {
+      const isRendered = (element) => {
+        if (!element.isConnected || element.getClientRects().length === 0) return false;
+        for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+          const style = window.getComputedStyle(ancestor);
+          if (ancestor.hidden || style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
+        }
+        return true;
+      };
+      return nodes.filter((svg) => isRendered(svg) && !svg.querySelector("path, rect, line, circle, polyline, polygon, g [data-value], [data-chart-series]")).length;
+    });
     if (emptyCharts) throw new Error(`Visible chart has no rendered series or data marks (${emptyCharts}).`);
   }
-  const badImages = await page.locator("img").evaluateAll((images) => images
-    .filter((image) => image.getBoundingClientRect().width > 0 && image.getBoundingClientRect().height > 0 && image.complete && image.naturalWidth === 0)
-    .map((image) => image.currentSrc || image.src));
+  const badImages = await page.locator("img").evaluateAll((images) => {
+    const isRendered = (element) => {
+      if (!element.isConnected || element.getClientRects().length === 0) return false;
+      for (let ancestor = element; ancestor; ancestor = ancestor.parentElement) {
+        const style = window.getComputedStyle(ancestor);
+        if (ancestor.hidden || style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse") return false;
+      }
+      return true;
+    };
+    return images.filter((image) => isRendered(image) && image.complete && image.naturalWidth === 0).map(() => "rendered image failed to load");
+  });
   if (badImages.length) throw new Error(`Visible image failed to load (${badImages.length}).`);
 }
 
@@ -821,7 +922,7 @@ async function captureTarget(browser, target, options, runDir, runManifest, veri
         if (request.redirectedFrom()) redirected = true;
         request = request.redirectedFrom();
       }
-      await waitForPageReadiness(page, DEFAULT_TIMEOUT_MS, false);
+      await waitForPageReadiness(page, DEFAULT_TIMEOUT_MS, false, "initial");
       await runCaptureActions(page, target.captureActions);
       if (target.captureActions?.length) await assertActiveSubview(page, target);
       await assertCapturePreferences(page, localConsentSeeded, options, target.localQaOnly);
