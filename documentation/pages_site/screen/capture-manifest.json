@@ -5884,7 +5884,7 @@
         "tabEvidence": [
           "- **Scope** : cockpit privé à cinq vues liées par `?tab=` ; pas de nouveau modèle métier.",
           "{\"id\":\"today\",\"kind\":\"tab\",\"query\":{},\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"/dashboard\",\"text\":\"Aujourd'hui\"}},",
-          "{\"id\":\"notifications\",\"kind\":\"tab\",\"query\":{\"tab\":\"notifications\"},\"anchor\":\"#notifications\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=notifications\",\"text\":\"Notifications\",\"panel\":{\"selector\":\"main\"}}},",
+          "{\"id\":\"notifications\",\"kind\":\"tab\",\"query\":{\"tab\":\"notifications\"},\"anchor\":\"#notifications\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=notifications\",\"text\":\"Notifications\",\"panel\":{\"selector\":\"#notifications\"}}},",
           "{\"id\":\"collective\",\"kind\":\"tab\",\"query\":{\"tab\":\"collective\"},\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=collective\",\"text\":\"Indicateurs collectifs\"}},",
           "{\"id\":\"engagement\",\"kind\":\"tab\",\"query\":{\"tab\":\"engagement\"},\"anchor\":\"#parrainage\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=engagement\",\"text\":\"Engagement\"}},",
           "{\"id\":\"account\",\"kind\":\"tab\",\"query\":{\"tab\":\"account\"},\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=account\",\"text\":\"Compte\"}}",
@@ -5954,7 +5954,7 @@
           "ownerTabEvidence": [
             "- **Scope** : cockpit privé à cinq vues liées par `?tab=` ; pas de nouveau modèle métier.",
             "{\"id\":\"today\",\"kind\":\"tab\",\"query\":{},\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"/dashboard\",\"text\":\"Aujourd'hui\"}},",
-            "{\"id\":\"notifications\",\"kind\":\"tab\",\"query\":{\"tab\":\"notifications\"},\"anchor\":\"#notifications\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=notifications\",\"text\":\"Notifications\",\"panel\":{\"selector\":\"main\"}}},",
+            "{\"id\":\"notifications\",\"kind\":\"tab\",\"query\":{\"tab\":\"notifications\"},\"anchor\":\"#notifications\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=notifications\",\"text\":\"Notifications\",\"panel\":{\"selector\":\"#notifications\"}}},",
             "{\"id\":\"collective\",\"kind\":\"tab\",\"query\":{\"tab\":\"collective\"},\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=collective\",\"text\":\"Indicateurs collectifs\"}},",
             "{\"id\":\"engagement\",\"kind\":\"tab\",\"query\":{\"tab\":\"engagement\"},\"anchor\":\"#parrainage\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=engagement\",\"text\":\"Engagement\"}},",
             "{\"id\":\"account\",\"kind\":\"tab\",\"query\":{\"tab\":\"account\"},\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation de Mon espace\\\"] a[aria-current=\\\"page\\\"]\",\"attribute\":\"href\",\"contains\":\"tab=account\",\"text\":\"Compte\"}}",
@@ -6012,7 +6012,7 @@
                 },
                 "text": "Notifications",
                 "panel": {
-                  "selector": "main"
+                  "selector": "#notifications"
                 }
               },
               "expectedQuery": {
@@ -6190,7 +6190,7 @@
             },
             "text": "Notifications",
             "panel": {
-              "selector": "main"
+              "selector": "#notifications"
             }
           },
           "actions": [],
@@ -6958,7 +6958,8 @@
                 },
                 "text": "Opérations communautaires",
                 "panel": {
-                  "selector": "main"
+                  "selector": "main",
+                  "text": "Opérations communautaires"
                 }
               },
               "expectedQuery": {
@@ -7032,7 +7033,8 @@
             },
             "text": "Opérations communautaires",
             "panel": {
-              "selector": "main"
+              "selector": "main",
+              "text": "Opérations communautaires"
             }
           },
           "actions": [],
@@ -7211,7 +7213,7 @@
                 },
                 "text": "Notifications",
                 "panel": {
-                  "selector": "main"
+                  "selector": "#notifications"
                 }
               },
               "expectedQuery": {
@@ -7389,7 +7391,7 @@
             },
             "text": "Notifications",
             "panel": {
-              "selector": "main"
+              "selector": "#notifications"
             }
           },
           "actions": [],
@@ -11096,11 +11098,11 @@
           "actionId"
         ],
         "tabEvidence": [
-          "{\"id\":\"default\",\"kind\":\"default\",\"query\":{\"tab\":\"before\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"#action-creation-tab-before[aria-selected=\\\"true\\\"]\",\"text\":\"Organiser\",\"panel\":{\"selector\":\"main\"}}},",
-          "{\"id\":\"completed-action-entry\",\"kind\":\"tab\",\"query\":{\"tab\":\"after\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"#action-creation-tab-after[aria-selected=\\\"true\\\"]\",\"text\":\"Déclarer une action réalisée\",\"panel\":{\"selector\":\"main\"}}},",
-          "{\"id\":\"prepare\",\"kind\":\"tab\",\"query\":{\"actionId\":\"<fixture-required>\",\"space\":\"prepare\"},\"businessRequirements\":[\"readOnlySyntheticAction\"],\"dom\":{\"selector\":\"#action-creation-space-prepare[aria-selected=\\\"true\\\"]\",\"text\":\"Préparer\",\"panel\":{\"selector\":\"main\"}}},",
+          "{\"id\":\"default\",\"kind\":\"default\",\"query\":{\"tab\":\"before\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"#action-creation-tab-before[aria-selected=\\\"true\\\"]\",\"text\":\"Organiser\",\"panel\":{\"selector\":\"main\",\"text\":\"Organiser\"}}},",
+          "{\"id\":\"completed-action-entry\",\"kind\":\"tab\",\"query\":{\"tab\":\"after\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"#action-creation-tab-after[aria-selected=\\\"true\\\"]\",\"text\":\"Déclarer une action réalisée\",\"panel\":{\"selector\":\"main\",\"text\":\"Déclarer une action réalisée\"}}},",
+          "{\"id\":\"prepare\",\"kind\":\"tab\",\"query\":{\"actionId\":\"<fixture-required>\",\"space\":\"prepare\"},\"businessRequirements\":[\"readOnlySyntheticAction\"],\"dom\":{\"selector\":\"#action-creation-space-prepare[aria-selected=\\\"true\\\"]\",\"text\":\"Préparer\",\"panel\":{\"selector\":\"main\",\"text\":\"Préparer\"}}},",
           "{\"id\":\"day\",\"kind\":\"tab\",\"query\":{\"actionId\":\"<fixture-required>\",\"space\":\"day\"},\"businessRequirements\":[\"readOnlySyntheticAction\"],\"dom\":{\"selector\":\"#action-creation-space-day[aria-selected=\\\"true\\\"]\",\"text\":\"Jour J\",\"panel\":{\"selector\":\"[data-testid=\\\"action-day-shell\\\"]\"}}},",
-          "{\"id\":\"bilan\",\"kind\":\"tab\",\"query\":{\"actionId\":\"<fixture-required>\",\"space\":\"bilan\"},\"businessRequirements\":[\"readOnlySyntheticAction\"],\"dom\":{\"selector\":\"#action-creation-space-bilan[aria-selected=\\\"true\\\"]\",\"text\":\"Bilan\",\"panel\":{\"selector\":\"main\"}}}",
+          "{\"id\":\"bilan\",\"kind\":\"tab\",\"query\":{\"actionId\":\"<fixture-required>\",\"space\":\"bilan\"},\"businessRequirements\":[\"readOnlySyntheticAction\"],\"dom\":{\"selector\":\"#action-creation-space-bilan[aria-selected=\\\"true\\\"]\",\"text\":\"Bilan\",\"panel\":{\"selector\":\"main\",\"text\":\"Bilan\"}}}",
           "Le même shell canonique peut être embarqué dans l’onglet « Mes collectes ».",
           "- **Deep-links** : `tab=before|after` conserve les deux onglets historiques ; `tab=after` avec `actionId` ouvre désormais le même espace `Bilan`. La navigation canonique accepte `space=prepare|day|bilan`, toujours avec le même `actionId`, et `section=definir|preparer`. Les anciens `section=essentiel|terrain|equipe|verification`, `step=itineraire|paris|preparation|preformulaire`, `panel=itineraire|meteo|formalites|pre-formulaire` et `subsection=route|meteo|formalites|pre-formulaire` sélectionnent l’étape correspondante puis sont remplacés par l’URL canonique sans perdre `actionId`, `from`, `fromEventId` ni les autres paramètres utiles. Les quatre sections historiques hors `essentiel` arrivent dans `Préparer et publier`; `pre-formulaire` arrive dans `Définir l'action`. L’état local `action-creation-sections.v1` et l’ancien état `action-workflow.v1` sont migrés vers `action-creation-sections.v2` en conservant l’action et une progression non trompeuse : les formalités seules ne rendent jamais l’étape complète. `/actions/new?actionId=<id>` reprend la même action canonique ; dès qu’une `pre_action` existe, `actions.id`, `action_phase` et `preparation_data` font foi. `/actions/new?space=day&actionId=<id>` utilise `/api/actions/[actionId]/day`, accessible à l’organisateur autorisé ou au bénévole dont l’inscription est confirmée ; une demande `pending` ne suffit pas et l’ouverture ne crée aucune présence, claim, statistique ou XP. Cette projection distingue le rendez-vous du secteur, ne fabrique aucune coordonnée et n’expose pas de notes internes. `duplicateFrom=<id>` reste présent dans le retour après authentification afin de reprendre la duplication sans recopier d’état historique. `/sections/route` redirige vers l’étape `Préparer et publier` et `/sections/weather` vers son contexte météo. Les anciens alias ne confèrent aucune permission.",
           "- **error** : panneau compact avec message explicite et navigation conservée par les onglets.",
@@ -11175,11 +11177,11 @@
           ],
           "anchors": [],
           "ownerTabEvidence": [
-            "{\"id\":\"default\",\"kind\":\"default\",\"query\":{\"tab\":\"before\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"#action-creation-tab-before[aria-selected=\\\"true\\\"]\",\"text\":\"Organiser\",\"panel\":{\"selector\":\"main\"}}},",
-            "{\"id\":\"completed-action-entry\",\"kind\":\"tab\",\"query\":{\"tab\":\"after\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"#action-creation-tab-after[aria-selected=\\\"true\\\"]\",\"text\":\"Déclarer une action réalisée\",\"panel\":{\"selector\":\"main\"}}},",
-            "{\"id\":\"prepare\",\"kind\":\"tab\",\"query\":{\"actionId\":\"<fixture-required>\",\"space\":\"prepare\"},\"businessRequirements\":[\"readOnlySyntheticAction\"],\"dom\":{\"selector\":\"#action-creation-space-prepare[aria-selected=\\\"true\\\"]\",\"text\":\"Préparer\",\"panel\":{\"selector\":\"main\"}}},",
+            "{\"id\":\"default\",\"kind\":\"default\",\"query\":{\"tab\":\"before\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"#action-creation-tab-before[aria-selected=\\\"true\\\"]\",\"text\":\"Organiser\",\"panel\":{\"selector\":\"main\",\"text\":\"Organiser\"}}},",
+            "{\"id\":\"completed-action-entry\",\"kind\":\"tab\",\"query\":{\"tab\":\"after\"},\"sessionProfile\":\"anonymous\",\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"#action-creation-tab-after[aria-selected=\\\"true\\\"]\",\"text\":\"Déclarer une action réalisée\",\"panel\":{\"selector\":\"main\",\"text\":\"Déclarer une action réalisée\"}}},",
+            "{\"id\":\"prepare\",\"kind\":\"tab\",\"query\":{\"actionId\":\"<fixture-required>\",\"space\":\"prepare\"},\"businessRequirements\":[\"readOnlySyntheticAction\"],\"dom\":{\"selector\":\"#action-creation-space-prepare[aria-selected=\\\"true\\\"]\",\"text\":\"Préparer\",\"panel\":{\"selector\":\"main\",\"text\":\"Préparer\"}}},",
             "{\"id\":\"day\",\"kind\":\"tab\",\"query\":{\"actionId\":\"<fixture-required>\",\"space\":\"day\"},\"businessRequirements\":[\"readOnlySyntheticAction\"],\"dom\":{\"selector\":\"#action-creation-space-day[aria-selected=\\\"true\\\"]\",\"text\":\"Jour J\",\"panel\":{\"selector\":\"[data-testid=\\\"action-day-shell\\\"]\"}}},",
-            "{\"id\":\"bilan\",\"kind\":\"tab\",\"query\":{\"actionId\":\"<fixture-required>\",\"space\":\"bilan\"},\"businessRequirements\":[\"readOnlySyntheticAction\"],\"dom\":{\"selector\":\"#action-creation-space-bilan[aria-selected=\\\"true\\\"]\",\"text\":\"Bilan\",\"panel\":{\"selector\":\"main\"}}}",
+            "{\"id\":\"bilan\",\"kind\":\"tab\",\"query\":{\"actionId\":\"<fixture-required>\",\"space\":\"bilan\"},\"businessRequirements\":[\"readOnlySyntheticAction\"],\"dom\":{\"selector\":\"#action-creation-space-bilan[aria-selected=\\\"true\\\"]\",\"text\":\"Bilan\",\"panel\":{\"selector\":\"main\",\"text\":\"Bilan\"}}}",
             "Le même shell canonique peut être embarqué dans l’onglet « Mes collectes ».",
             "- **Deep-links** : `tab=before|after` conserve les deux onglets historiques ; `tab=after` avec `actionId` ouvre désormais le même espace `Bilan`. La navigation canonique accepte `space=prepare|day|bilan`, toujours avec le même `actionId`, et `section=definir|preparer`. Les anciens `section=essentiel|terrain|equipe|verification`, `step=itineraire|paris|preparation|preformulaire`, `panel=itineraire|meteo|formalites|pre-formulaire` et `subsection=route|meteo|formalites|pre-formulaire` sélectionnent l’étape correspondante puis sont remplacés par l’URL canonique sans perdre `actionId`, `from`, `fromEventId` ni les autres paramètres utiles. Les quatre sections historiques hors `essentiel` arrivent dans `Préparer et publier`; `pre-formulaire` arrive dans `Définir l'action`. L’état local `action-creation-sections.v1` et l’ancien état `action-workflow.v1` sont migrés vers `action-creation-sections.v2` en conservant l’action et une progression non trompeuse : les formalités seules ne rendent jamais l’étape complète. `/actions/new?actionId=<id>` reprend la même action canonique ; dès qu’une `pre_action` existe, `actions.id`, `action_phase` et `preparation_data` font foi. `/actions/new?space=day&actionId=<id>` utilise `/api/actions/[actionId]/day`, accessible à l’organisateur autorisé ou au bénévole dont l’inscription est confirmée ; une demande `pending` ne suffit pas et l’ouverture ne crée aucune présence, claim, statistique ou XP. Cette projection distingue le rendez-vous du secteur, ne fabrique aucune coordonnée et n’expose pas de notes internes. `duplicateFrom=<id>` reste présent dans le retour après authentification afin de reprendre la duplication sans recopier d’état historique. `/sections/route` redirige vers l’étape `Préparer et publier` et `/sections/weather` vers son contexte météo. Les anciens alias ne confèrent aucune permission.",
             "- **error** : panneau compact avec message explicite et navigation conservée par les onglets.",
@@ -11196,7 +11198,8 @@
                 "selector": "#action-creation-tab-before[aria-selected=\"true\"]",
                 "text": "Organiser",
                 "panel": {
-                  "selector": "main"
+                  "selector": "main",
+                  "text": "Organiser"
                 }
               },
               "expectedQuery": {
@@ -11211,7 +11214,8 @@
                 "selector": "#action-creation-tab-after[aria-selected=\"true\"]",
                 "text": "Déclarer une action réalisée",
                 "panel": {
-                  "selector": "main"
+                  "selector": "main",
+                  "text": "Déclarer une action réalisée"
                 }
               },
               "expectedQuery": {
@@ -11226,7 +11230,8 @@
                 "selector": "#action-creation-space-prepare[aria-selected=\"true\"]",
                 "text": "Préparer",
                 "panel": {
-                  "selector": "main"
+                  "selector": "main",
+                  "text": "Préparer"
                 }
               },
               "expectedQuery": {
@@ -11258,7 +11263,8 @@
                 "selector": "#action-creation-space-bilan[aria-selected=\"true\"]",
                 "text": "Bilan",
                 "panel": {
-                  "selector": "main"
+                  "selector": "main",
+                  "text": "Bilan"
                 }
               },
               "expectedQuery": {
@@ -11290,7 +11296,8 @@
             "selector": "#action-creation-tab-before[aria-selected=\"true\"]",
             "text": "Organiser",
             "panel": {
-              "selector": "main"
+              "selector": "main",
+              "text": "Organiser"
             }
           },
           "actions": [],
@@ -11322,7 +11329,8 @@
             "selector": "#action-creation-tab-after[aria-selected=\"true\"]",
             "text": "Déclarer une action réalisée",
             "panel": {
-              "selector": "main"
+              "selector": "main",
+              "text": "Déclarer une action réalisée"
             }
           },
           "actions": [],
@@ -11355,7 +11363,8 @@
             "selector": "#action-creation-space-prepare[aria-selected=\"true\"]",
             "text": "Préparer",
             "panel": {
-              "selector": "main"
+              "selector": "main",
+              "text": "Préparer"
             }
           },
           "actions": [],
@@ -11441,7 +11450,8 @@
             "selector": "#action-creation-space-bilan[aria-selected=\"true\"]",
             "text": "Bilan",
             "panel": {
-              "selector": "main"
+              "selector": "main",
+              "text": "Bilan"
             }
           },
           "actions": [],
@@ -15097,12 +15107,12 @@
         "urlStates": [],
         "unresolvedQueryParams": [],
         "tabEvidence": [
-          "{\"id\":\"default\",\"kind\":\"default\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Repères\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Comment lire un chiffre environnemental\"}}},",
-          "{\"id\":\"ordres-de-grandeur\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Ordres de grandeur\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Comparer des ordres de grandeur\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Ordres de grandeur\"}]},",
-          "{\"id\":\"climat-planete\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Climat et planète\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Climat et limites planétaires\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Climat et planète\"}]},",
-          "{\"id\":\"odd\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Objectifs mondiaux\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"objectifs de développement durable\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Objectifs mondiaux\"}]},",
-          "{\"id\":\"politiques\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Politiques publiques\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Fiches publiques\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Politiques publiques\"}]},",
-          "{\"id\":\"art\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Art et environnement\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Art et environnement\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Art et environnement\"}]}",
+          "{\"id\":\"default\",\"kind\":\"default\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Repères\",\"panel\":{\"text\":\"Comment lire un chiffre environnemental\"}}},",
+          "{\"id\":\"ordres-de-grandeur\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Ordres de grandeur\",\"panel\":{\"text\":\"Comparer des ordres de grandeur\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Ordres de grandeur\"}]},",
+          "{\"id\":\"climat-planete\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Climat et planète\",\"panel\":{\"text\":\"Climat et limites planétaires\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Climat et planète\"}]},",
+          "{\"id\":\"odd\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Objectifs mondiaux\",\"panel\":{\"text\":\"objectifs de développement durable\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Objectifs mondiaux\"}]},",
+          "{\"id\":\"politiques\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Politiques publiques\",\"panel\":{\"text\":\"Fiches publiques\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Politiques publiques\"}]},",
+          "{\"id\":\"art\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Art et environnement\",\"panel\":{\"text\":\"Art et environnement\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Art et environnement\"}]}",
           "- **Scope** : six onglets dans cet ordre : Repères, Ordres de grandeur, Climat et planète, Objectifs mondiaux, Politiques publiques, Art et environnement. Repères est initialement actif. Les panneaux restent montés pour conserver les saisies et filtres ; les panneaux masqués ne sont pas accessibles au clavier. Navigation par flèches, Home et End. Les calculateurs existants sont conservés ; les ressources restent différées. Les fiches politiques non validées restent privées, Monde prioritaire puis France, archives présidentielles inchangées. Les filtres ne sont proposés que si le périmètre contient des fiches publiques.",
           "- **Réception LEARN-1** : six panneaux réellement interactifs ; flèches, Home/End et focus vérifiés ; les saisies des deux calculateurs, la sélection planétaire, les ODD et le filtre Monde/France survivent aux changements d'onglet. Les modules des graphiques, calculateurs et galerie restent différés tant que leur panneau n'est pas actif et proche de la fenêtre. Navigation vers la méthodologie et l'empreinte IA, puis retour navigateur, vérifiée. Preuve navigateur locale : `npx playwright test --project=\"local public\" e2e/learn-vulgarisation-browser.spec.ts` (2/2 PASS) ; assertions de contraste calculées sur le texte et le fond réellement rendus en thèmes mixte/sombre et modes exhaustif/minimaliste/sobre ; aucune barre de défilement horizontale à 375/768/1440 px, FR/EN. Le comportement de six onglets est porté par `learn-comprendre-tabs.tsx`."
         ],
@@ -15162,12 +15172,12 @@
           "queryVariants": [],
           "anchors": [],
           "ownerTabEvidence": [
-            "{\"id\":\"default\",\"kind\":\"default\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Repères\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Comment lire un chiffre environnemental\"}}},",
-            "{\"id\":\"ordres-de-grandeur\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Ordres de grandeur\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Comparer des ordres de grandeur\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Ordres de grandeur\"}]},",
-            "{\"id\":\"climat-planete\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Climat et planète\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Climat et limites planétaires\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Climat et planète\"}]},",
-            "{\"id\":\"odd\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Objectifs mondiaux\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"objectifs de développement durable\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Objectifs mondiaux\"}]},",
-            "{\"id\":\"politiques\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Politiques publiques\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Fiches publiques\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Politiques publiques\"}]},",
-            "{\"id\":\"art\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Art et environnement\",\"panel\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tabpanel\\\"]:not([hidden])\",\"text\":\"Art et environnement\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Art et environnement\"}]}",
+            "{\"id\":\"default\",\"kind\":\"default\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Repères\",\"panel\":{\"text\":\"Comment lire un chiffre environnemental\"}}},",
+            "{\"id\":\"ordres-de-grandeur\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Ordres de grandeur\",\"panel\":{\"text\":\"Comparer des ordres de grandeur\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Ordres de grandeur\"}]},",
+            "{\"id\":\"climat-planete\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Climat et planète\",\"panel\":{\"text\":\"Climat et limites planétaires\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Climat et planète\"}]},",
+            "{\"id\":\"odd\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Objectifs mondiaux\",\"panel\":{\"text\":\"objectifs de développement durable\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Objectifs mondiaux\"}]},",
+            "{\"id\":\"politiques\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Politiques publiques\",\"panel\":{\"text\":\"Fiches publiques\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Politiques publiques\"}]},",
+            "{\"id\":\"art\",\"kind\":\"tab\",\"query\":{},\"expectedRole\":\"anonymous\",\"dom\":{\"selector\":\"[data-testid=\\\"learn-comprendre-themes\\\"] [role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"text\":\"Art et environnement\",\"panel\":{\"text\":\"Art et environnement\"}},\"actions\":[{\"type\":\"click\",\"role\":\"tab\",\"name\":\"Art et environnement\"}]}",
             "- **Scope** : six onglets dans cet ordre : Repères, Ordres de grandeur, Climat et planète, Objectifs mondiaux, Politiques publiques, Art et environnement. Repères est initialement actif. Les panneaux restent montés pour conserver les saisies et filtres ; les panneaux masqués ne sont pas accessibles au clavier. Navigation par flèches, Home et End. Les calculateurs existants sont conservés ; les ressources restent différées. Les fiches politiques non validées restent privées, Monde prioritaire puis France, archives présidentielles inchangées. Les filtres ne sont proposés que si le périmètre contient des fiches publiques.",
             "- **Réception LEARN-1** : six panneaux réellement interactifs ; flèches, Home/End et focus vérifiés ; les saisies des deux calculateurs, la sélection planétaire, les ODD et le filtre Monde/France survivent aux changements d'onglet. Les modules des graphiques, calculateurs et galerie restent différés tant que leur panneau n'est pas actif et proche de la fenêtre. Navigation vers la méthodologie et l'empreinte IA, puis retour navigateur, vérifiée. Preuve navigateur locale : `npx playwright test --project=\"local public\" e2e/learn-vulgarisation-browser.spec.ts` (2/2 PASS) ; assertions de contraste calculées sur le texte et le fond réellement rendus en thèmes mixte/sombre et modes exhaustif/minimaliste/sobre ; aucune barre de défilement horizontale à 375/768/1440 px, FR/EN. Le comportement de six onglets est porté par `learn-comprendre-tabs.tsx`."
           ],
@@ -15179,7 +15189,6 @@
                 "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]",
                 "text": "Repères",
                 "panel": {
-                  "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
                   "text": "Comment lire un chiffre environnemental"
                 }
               },
@@ -15193,7 +15202,6 @@
                 "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]",
                 "text": "Ordres de grandeur",
                 "panel": {
-                  "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
                   "text": "Comparer des ordres de grandeur"
                 }
               },
@@ -15207,7 +15215,6 @@
                 "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]",
                 "text": "Climat et planète",
                 "panel": {
-                  "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
                   "text": "Climat et limites planétaires"
                 }
               },
@@ -15221,7 +15228,6 @@
                 "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]",
                 "text": "Objectifs mondiaux",
                 "panel": {
-                  "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
                   "text": "objectifs de développement durable"
                 }
               },
@@ -15235,7 +15241,6 @@
                 "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]",
                 "text": "Politiques publiques",
                 "panel": {
-                  "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
                   "text": "Fiches publiques"
                 }
               },
@@ -15249,7 +15254,6 @@
                 "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]",
                 "text": "Art et environnement",
                 "panel": {
-                  "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
                   "text": "Art et environnement"
                 }
               },
@@ -15277,7 +15281,6 @@
             "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]",
             "text": "Repères",
             "panel": {
-              "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
               "text": "Comment lire un chiffre environnemental"
             }
           },
@@ -15308,7 +15311,6 @@
             "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]",
             "text": "Ordres de grandeur",
             "panel": {
-              "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
               "text": "Comparer des ordres de grandeur"
             }
           },
@@ -15345,7 +15347,6 @@
             "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]",
             "text": "Climat et planète",
             "panel": {
-              "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
               "text": "Climat et limites planétaires"
             }
           },
@@ -15382,7 +15383,6 @@
             "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]",
             "text": "Objectifs mondiaux",
             "panel": {
-              "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
               "text": "objectifs de développement durable"
             }
           },
@@ -15419,7 +15419,6 @@
             "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]",
             "text": "Politiques publiques",
             "panel": {
-              "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
               "text": "Fiches publiques"
             }
           },
@@ -15456,7 +15455,6 @@
             "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tab\"][aria-selected=\"true\"]",
             "text": "Art et environnement",
             "panel": {
-              "selector": "[data-testid=\"learn-comprendre-themes\"] [role=\"tabpanel\"]:not([hidden])",
               "text": "Art et environnement"
             }
           },
@@ -17458,7 +17456,7 @@
           "{\"id\":\"moderation\",\"kind\":\"tab\",\"query\":{\"tab\":\"moderation\"},\"expectedRole\":\"admin\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation administrative\\\"] a[aria-current=\\\"page\\\"]\",\"text\":\"Modération\",\"panel\":{\"selector\":\"#workflow-administration\"}}},",
           "{\"id\":\"creator-inbox\",\"kind\":\"tab\",\"query\":{\"tab\":\"inbox\"},\"expectedRole\":\"admin\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation administrative\\\"] a[aria-current=\\\"page\\\"]\",\"text\":\"Boîte créateur\",\"panel\":{\"selector\":\"main\",\"text\":\"Boîte créateur\"}}},",
           "{\"id\":\"audit-journal\",\"kind\":\"tab\",\"query\":{\"tab\":\"audit\"},\"expectedRole\":\"admin\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation administrative\\\"] a[aria-current=\\\"page\\\"]\",\"text\":\"Journal\",\"panel\":{\"selector\":\"main\",\"text\":\"Journal administrateurs\"}}},",
-          "{\"id\":\"tools\",\"kind\":\"tab\",\"query\":{\"tab\":\"tools\"},\"expectedRole\":\"admin\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation administrative\\\"] a[aria-current=\\\"page\\\"]\",\"text\":\"Outils\",\"panel\":{\"selector\":\"main\"}}},",
+          "{\"id\":\"tools\",\"kind\":\"tab\",\"query\":{\"tab\":\"tools\"},\"expectedRole\":\"admin\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation administrative\\\"] a[aria-current=\\\"page\\\"]\",\"text\":\"Outils\",\"panel\":{\"selector\":\"main\",\"text\":\"Outils\"}}},",
           "{\"id\":\"advanced\",\"kind\":\"tab\",\"query\":{\"tab\":\"advanced\"},\"sessionProfile\":\"max\",\"expectedRole\":\"max\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation administrative\\\"] a[aria-current=\\\"page\\\"]\",\"text\":\"Administration avancée\",\"panel\":{\"selector\":\"main\",\"text\":\"Administration avancée\"}}}",
           "- **Rôles effectifs** : seuls les rôles actifs `admin` et `max` ouvrent `/admin`. Le serveur lit d'abord la session, vérifie le rôle actif via `getCurrentUserIdentity()` / `isAdminLikeProfile()`, puis charge uniquement les sources correspondant à l'onglet sélectionné.",
           "- Les cinq vues communes sont Synthèse, Modération, Boîte créateur, Journal, Outils ; Administration avancée est réservée au rôle actif max. Seule la vue sélectionnée est montée. Synthèse : alerte, quatre KPI et files ; Modération : workflow guidé et confirmations existantes ; Outils : accès techniques et profils. Les URLs de preset signalements et les anciennes ancres restent compatibles. Les saisies non confirmées restent volatiles ; aucune persistance locale de payload sensible ; le changement d’onglet est bloqué avec alerte lorsqu’une mutation de modération ou d’import est `pending`.",
@@ -17534,7 +17532,7 @@
             "{\"id\":\"moderation\",\"kind\":\"tab\",\"query\":{\"tab\":\"moderation\"},\"expectedRole\":\"admin\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation administrative\\\"] a[aria-current=\\\"page\\\"]\",\"text\":\"Modération\",\"panel\":{\"selector\":\"#workflow-administration\"}}},",
             "{\"id\":\"creator-inbox\",\"kind\":\"tab\",\"query\":{\"tab\":\"inbox\"},\"expectedRole\":\"admin\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation administrative\\\"] a[aria-current=\\\"page\\\"]\",\"text\":\"Boîte créateur\",\"panel\":{\"selector\":\"main\",\"text\":\"Boîte créateur\"}}},",
             "{\"id\":\"audit-journal\",\"kind\":\"tab\",\"query\":{\"tab\":\"audit\"},\"expectedRole\":\"admin\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation administrative\\\"] a[aria-current=\\\"page\\\"]\",\"text\":\"Journal\",\"panel\":{\"selector\":\"main\",\"text\":\"Journal administrateurs\"}}},",
-            "{\"id\":\"tools\",\"kind\":\"tab\",\"query\":{\"tab\":\"tools\"},\"expectedRole\":\"admin\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation administrative\\\"] a[aria-current=\\\"page\\\"]\",\"text\":\"Outils\",\"panel\":{\"selector\":\"main\"}}},",
+            "{\"id\":\"tools\",\"kind\":\"tab\",\"query\":{\"tab\":\"tools\"},\"expectedRole\":\"admin\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation administrative\\\"] a[aria-current=\\\"page\\\"]\",\"text\":\"Outils\",\"panel\":{\"selector\":\"main\",\"text\":\"Outils\"}}},",
             "{\"id\":\"advanced\",\"kind\":\"tab\",\"query\":{\"tab\":\"advanced\"},\"sessionProfile\":\"max\",\"expectedRole\":\"max\",\"dom\":{\"selector\":\"nav[aria-label=\\\"Navigation administrative\\\"] a[aria-current=\\\"page\\\"]\",\"text\":\"Administration avancée\",\"panel\":{\"selector\":\"main\",\"text\":\"Administration avancée\"}}}",
             "- **Rôles effectifs** : seuls les rôles actifs `admin` et `max` ouvrent `/admin`. Le serveur lit d'abord la session, vérifie le rôle actif via `getCurrentUserIdentity()` / `isAdminLikeProfile()`, puis charge uniquement les sources correspondant à l'onglet sélectionné.",
             "- Les cinq vues communes sont Synthèse, Modération, Boîte créateur, Journal, Outils ; Administration avancée est réservée au rôle actif max. Seule la vue sélectionnée est montée. Synthèse : alerte, quatre KPI et files ; Modération : workflow guidé et confirmations existantes ; Outils : accès techniques et profils. Les URLs de preset signalements et les anciennes ancres restent compatibles. Les saisies non confirmées restent volatiles ; aucune persistance locale de payload sensible ; le changement d’onglet est bloqué avec alerte lorsqu’une mutation de modération ou d’import est `pending`.",
@@ -17629,7 +17627,8 @@
                 "selector": "nav[aria-label=\"Navigation administrative\"] a[aria-current=\"page\"]",
                 "text": "Outils",
                 "panel": {
-                  "selector": "main"
+                  "selector": "main",
+                  "text": "Outils"
                 }
               },
               "expectedQuery": {
@@ -17851,7 +17850,8 @@
             "selector": "nav[aria-label=\"Navigation administrative\"] a[aria-current=\"page\"]",
             "text": "Outils",
             "panel": {
-              "selector": "main"
+              "selector": "main",
+              "text": "Outils"
             }
           },
           "actions": [],

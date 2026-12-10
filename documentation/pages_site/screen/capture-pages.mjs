@@ -309,7 +309,13 @@ export async function assertActiveSubview(page, target) {
     }
     const controlledPanel = await locator.getAttribute("aria-controls").catch(() => null);
     if (expectedDom.panel || controlledPanel) {
-      const panelSelector = expectedDom.panel?.selector ?? `#${String(controlledPanel).replace(/[^a-zA-Z0-9_-]/gu, "\\$&")}`;
+      const declaredSelector = expectedDom.panel?.selector?.trim();
+      const genericPanel = declaredSelector && ["main", "[role=main]", '[role="main"]', "[role='main']"].includes(declaredSelector);
+      if (genericPanel && !controlledPanel && !expectedDom.panel?.text) throw new Error("Subview panel evidence cannot rely only on a generic main container.");
+      const panelSelector = controlledPanel
+        ? `#${String(controlledPanel).replace(/[^a-zA-Z0-9_-]/gu, "\\$&")}`
+        : declaredSelector;
+      if (!panelSelector) throw new Error("Subview panel needs a controlled panel or a specific selector.");
       const panel = page.locator(panelSelector).first();
       if (typeof panel.waitFor === "function") await panel.waitFor({ state: "visible", timeout: DEFAULT_TIMEOUT_MS });
       if (!(await panel.count()) || !(await panel.isVisible())) throw new Error(`Subview panel is not visible: ${panelSelector}.`);

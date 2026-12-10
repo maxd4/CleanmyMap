@@ -2,11 +2,11 @@
 
 ```capture-plan
 {"sessionProfile":"benevole","sessionRequirement":"public preparation; authenticated state required to persist","additionalAccessScenarios":[{"sessionProfile":"anonymous","expected":"public preparation and completed-action declaration are readable; mutations and persistence require authentication"}],"views":[
-{"id":"default","kind":"default","query":{"tab":"before"},"sessionProfile":"anonymous","expectedRole":"anonymous","dom":{"selector":"#action-creation-tab-before[aria-selected=\"true\"]","text":"Organiser","panel":{"selector":"main"}}},
-{"id":"completed-action-entry","kind":"tab","query":{"tab":"after"},"sessionProfile":"anonymous","expectedRole":"anonymous","dom":{"selector":"#action-creation-tab-after[aria-selected=\"true\"]","text":"Déclarer une action réalisée","panel":{"selector":"main"}}},
-{"id":"prepare","kind":"tab","query":{"actionId":"<fixture-required>","space":"prepare"},"businessRequirements":["readOnlySyntheticAction"],"dom":{"selector":"#action-creation-space-prepare[aria-selected=\"true\"]","text":"Préparer","panel":{"selector":"main"}}},
+{"id":"default","kind":"default","query":{"tab":"before"},"sessionProfile":"anonymous","expectedRole":"anonymous","dom":{"selector":"#action-creation-tab-before[aria-selected=\"true\"]","text":"Organiser","panel":{"selector":"main","text":"Organiser"}}},
+{"id":"completed-action-entry","kind":"tab","query":{"tab":"after"},"sessionProfile":"anonymous","expectedRole":"anonymous","dom":{"selector":"#action-creation-tab-after[aria-selected=\"true\"]","text":"Déclarer une action réalisée","panel":{"selector":"main","text":"Déclarer une action réalisée"}}},
+{"id":"prepare","kind":"tab","query":{"actionId":"<fixture-required>","space":"prepare"},"businessRequirements":["readOnlySyntheticAction"],"dom":{"selector":"#action-creation-space-prepare[aria-selected=\"true\"]","text":"Préparer","panel":{"selector":"main","text":"Préparer"}}},
 {"id":"day","kind":"tab","query":{"actionId":"<fixture-required>","space":"day"},"businessRequirements":["readOnlySyntheticAction"],"dom":{"selector":"#action-creation-space-day[aria-selected=\"true\"]","text":"Jour J","panel":{"selector":"[data-testid=\"action-day-shell\"]"}}},
-{"id":"bilan","kind":"tab","query":{"actionId":"<fixture-required>","space":"bilan"},"businessRequirements":["readOnlySyntheticAction"],"dom":{"selector":"#action-creation-space-bilan[aria-selected=\"true\"]","text":"Bilan","panel":{"selector":"main"}}}
+{"id":"bilan","kind":"tab","query":{"actionId":"<fixture-required>","space":"bilan"},"businessRequirements":["readOnlySyntheticAction"],"dom":{"selector":"#action-creation-space-bilan[aria-selected=\"true\"]","text":"Bilan","panel":{"selector":"main","text":"Bilan"}}}
 ]}
 ```
 

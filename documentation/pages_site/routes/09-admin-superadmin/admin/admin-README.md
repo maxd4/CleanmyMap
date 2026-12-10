@@ -7,7 +7,7 @@
 {"id":"legacy-moderation-signalements","kind":"url-state","query":{"moderation":"signalements"},"anchor":"#workflow-administration","expectedRole":"admin","dom":{"selector":"#workflow-administration","attribute":{"attribute":"id","contains":"workflow-administration"},"text":"Traitement des dossiers","panel":{"selector":"#workflow-administration"}}},
 {"id":"creator-inbox","kind":"tab","query":{"tab":"inbox"},"expectedRole":"admin","dom":{"selector":"nav[aria-label=\"Navigation administrative\"] a[aria-current=\"page\"]","text":"Boîte créateur","panel":{"selector":"main","text":"Boîte créateur"}}},
 {"id":"audit-journal","kind":"tab","query":{"tab":"audit"},"expectedRole":"admin","dom":{"selector":"nav[aria-label=\"Navigation administrative\"] a[aria-current=\"page\"]","text":"Journal","panel":{"selector":"main","text":"Journal administrateurs"}}},
-{"id":"tools","kind":"tab","query":{"tab":"tools"},"expectedRole":"admin","dom":{"selector":"nav[aria-label=\"Navigation administrative\"] a[aria-current=\"page\"]","text":"Outils","panel":{"selector":"main"}}},
+{"id":"tools","kind":"tab","query":{"tab":"tools"},"expectedRole":"admin","dom":{"selector":"nav[aria-label=\"Navigation administrative\"] a[aria-current=\"page\"]","text":"Outils","panel":{"selector":"main","text":"Outils"}}},
 {"id":"advanced","kind":"tab","query":{"tab":"advanced"},"sessionProfile":"max","expectedRole":"max","dom":{"selector":"nav[aria-label=\"Navigation administrative\"] a[aria-current=\"page\"]","text":"Administration avancée","panel":{"selector":"main","text":"Administration avancée"}}}
 ],"additionalAccessScenarios":[{"sessionProfile":"max","expected":"authorized max role; required for Administration avancée"}]}
 ```

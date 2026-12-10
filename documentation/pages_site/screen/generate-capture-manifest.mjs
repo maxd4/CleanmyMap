@@ -138,7 +138,9 @@ export function parseCapturePlan(ownerContent, ownerPath = path.join(repoRoot, "
     }
     if (view.kind === "tab" || view.kind === "subview" || view.kind === "url-state" || view.kind === "section-state") {
       const observableSelection = /aria-(?:selected|current|expanded)|data-state/u.test(view.dom?.selector ?? "");
-      if (!view.dom?.selector || (!view.dom.text && !view.dom.attribute) || (!view.dom.panel?.selector && !observableSelection)) {
+      const panelSelector = view.dom?.panel?.selector?.trim();
+      const genericPanelOnly = Boolean(panelSelector && ["main", "[role=main]", '[role="main"]', "[role='main']"].includes(panelSelector) && !view.dom?.panel?.text?.trim());
+      if (!view.dom?.selector || (!view.dom.text && !view.dom.attribute) || (!panelSelector && !observableSelection) || genericPanelOnly) {
         throw new Error(`Subview ${view.id} needs observable active-control and visible-panel evidence`);
       }
     }

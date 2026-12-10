@@ -206,6 +206,11 @@ test("capture subviews prove the selected control and its visible controlled pan
   assert.equal(await assertActiveSubview(makePage(visiblePanel), { activeSubview: { selector: '#dm[aria-selected="true"]', text: "Messages privés" }, expectedQuery: { tab: "dm" } }), true);
   await assert.rejects(assertActiveSubview(makePage(hiddenPanel), { activeSubview: { selector: '#dm[aria-selected="true"]', text: "Messages privés" }, expectedQuery: { tab: "dm" } }), /panel is not visible/u);
   await assert.rejects(assertActiveSubview(makePage({ ...visiblePanel, innerText: async () => "Autre panneau" }), { activeSubview: { selector: '#dm[aria-selected="true"]', text: "Messages privés", panel: { selector: "#details-panel", text: "Messages privés" } } }), /panel does not include/u);
+  const wrongPanel = { count: async () => 1, isVisible: async () => true, innerText: async () => "Panneau incorrect" };
+  await assert.rejects(assertActiveSubview({ ...makePage(wrongPanel), locator: (selector) => ({ first: () => selector === "#details-panel" ? visiblePanel : selector === "#wrong-panel" ? wrongPanel : active }) }, { activeSubview: { selector: '#dm[aria-selected="true"]', text: "Messages privés", panel: { selector: "#wrong-panel", text: "Panneau incorrect" } } }), /panel does not include/u);
+  await assert.rejects(assertActiveSubview({ ...makePage({ ...visiblePanel, isVisible: async () => false }), locator: (selector) => ({ first: () => selector === "#details-panel" ? { ...visiblePanel, isVisible: async () => false } : selector === "#wrong-panel" ? wrongPanel : active }) }, { activeSubview: { selector: '#dm[aria-selected="true"]', panel: { selector: "#wrong-panel", text: "Panneau incorrect" } } }), /panel is not visible/u);
+  const uncontrolledActive = { ...active, getAttribute: async (name) => name === "aria-selected" ? "true" : null };
+  await assert.rejects(assertActiveSubview({ ...makePage(visiblePanel), locator: (selector) => ({ first: () => selector === "main" ? visiblePanel : uncontrolledActive }) }, { activeSubview: { selector: '#dm[aria-selected="true"]', panel: { selector: "main" } } }), /generic main container/u);
 });
 
 test("capture plan generator rejects subviews without visible panel evidence", () => {
@@ -213,8 +218,20 @@ test("capture plan generator rejects subviews without visible panel evidence", (
   const plan = (dom) => `${fence}capture-plan\n${JSON.stringify({ views: [{ id: "missing-evidence", kind: "tab", query: { tab: "x" }, ...(dom ? { dom } : {}) }] })}\n${fence}`;
   assert.throws(() => parseCapturePlan(plan(null)), /observable active-control and visible-panel evidence/u);
   assert.throws(() => parseCapturePlan(plan({ selector: "a[href]", text: "X" })), /observable active-control and visible-panel evidence/u);
-  const parsed = parseCapturePlan(plan({ selector: '[role="tab"][aria-selected="true"]', text: "Tab active" }));
-  assert.equal(parsed.views[0].dom.panel, undefined);
+  assert.throws(() => parseCapturePlan(plan({ selector: '[role="tab"][aria-selected="true"]', text: "Tab active", panel: { selector: "main" } })), /observable active-control and visible-panel evidence/u);
+  const parsed = parseCapturePlan(plan({ selector: '[role="tab"][aria-selected="true"]', text: "Tab active", panel: { selector: "#specific-panel" } }));
+  assert.equal(parsed.views[0].dom.panel.selector, "#specific-panel");
+});
+
+test("LearnComprendre declares a tab click for each local subview", async () => {
+  const ownerPath = path.join(repoRoot, "documentation/pages_site/routes/05-apprendre/learn-comprendre/learn-comprendre-README.md");
+  const plan = parseCapturePlan(await fs.readFile(ownerPath, "utf8"), ownerPath);
+  const localTabs = plan.views.filter((view) => view.kind === "tab" && !Object.keys(view.query ?? {}).length && !view.anchor);
+  assert.equal(localTabs.length, 5);
+  for (const view of localTabs) {
+    assert.ok(view.actions?.some((action) => action.type === "click" && action.role === "tab" && action.name === view.dom.text), `${view.id} must be activated by its matching tab`);
+  }
+  assert.equal(plan.views.find((view) => view.id === "politiques")?.dom.panel.text, "Fiches publiques");
 });
 
 test("page identity requires its heading and effective role from rendered DOM", async () => {

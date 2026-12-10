@@ -1,7 +1,7 @@
 # Pilotage
 
 ```capture-plan
-{"sessionProfile":"coordinateur","views":[{"id":"legacy-operations-1","kind":"url-state","query":{"operations":"1"},"dom":{"selector":"[data-community-operations=\"loaded\"]","attribute":{"attribute":"data-community-operations","contains":"loaded"},"text":"Opérations communautaires","panel":{"selector":"main"}}}]}
+{"sessionProfile":"coordinateur","views":[{"id":"legacy-operations-1","kind":"url-state","query":{"operations":"1"},"dom":{"selector":"[data-community-operations=\"loaded\"]","attribute":{"attribute":"data-community-operations","contains":"loaded"},"text":"Opérations communautaires","panel":{"selector":"main","text":"Opérations communautaires"}}}]}
 ```
 
 ## Fiche canonique
