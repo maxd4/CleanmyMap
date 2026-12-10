@@ -105,6 +105,15 @@ export default defineConfig({
       },
     },
     {
+      name: "reports authenticated",
+      testMatch: /reports-authenticated\.spec\.ts/,
+      dependencies: ["global setup"],
+      use: {
+        ...devices["Desktop Chrome"],
+        storageState: clerkArtifacts.authState,
+      },
+    },
+    {
       name: "dashboard clerk validation",
       testMatch: /dashboard-clerk-validation\.(?:spec|test)\.ts/,
       dependencies: ["global setup"],

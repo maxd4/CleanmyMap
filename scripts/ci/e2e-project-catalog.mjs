@@ -259,6 +259,20 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
     dependencyPrefixes: [
       "apps/web/src/app/reglages/",
       "apps/web/src/components/account/",
+      "apps/web/src/app/api/users/profile/",
+    ],
+  },
+  {
+    name: "reports authenticated",
+    requiresAuth: true,
+    specPatterns: [
+      /^e2e\/reports-authenticated\.spec\.ts$/,
+    ],
+    dependencyPrefixes: [
+      "apps/web/src/app/(app)/reports/",
+      "apps/web/src/components/reports/",
+      "apps/web/src/app/api/reports/",
+      "apps/web/src/lib/reports/",
     ],
   },
   {

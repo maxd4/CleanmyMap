@@ -104,8 +104,9 @@ setup("global setup", async () => {
 const authFileForTests = authFile;
 
 setup("authenticate and save official Clerk state", async ({ page }) => {
+  setup.setTimeout(90_000);
   const clerkSignInStartedAt = performance.now();
-  await page.goto("/");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
   await clerk.signIn({
     page,
     emailAddress: process.env.E2E_CLERK_USER_EMAIL!,
@@ -132,7 +133,7 @@ setup("authenticate and save official Clerk state", async ({ page }) => {
       dashboardRequests.push({ cookieNames, authorizationPresent: Boolean(headers.authorization) });
     });
   });
-  const dashboardResponse = await page.goto("/dashboard");
+  const dashboardResponse = await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
   await page.locator("body").waitFor();
   await page.waitForFunction(() => {
     const clerk = (window as Window & {
