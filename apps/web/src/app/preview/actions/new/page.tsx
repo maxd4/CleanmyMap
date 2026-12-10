@@ -22,6 +22,9 @@ export default async function PreviewActionsNewPage() {
     <CmmPageLayout>
       <CmmSectionGroup>
       <section>
+        <h1 className="text-3xl font-black tracking-tight text-emerald-950 dark:text-emerald-50">
+          Prévisualisation QA du formulaire canonique
+        </h1>
         <div className="rounded-[2rem] border border-emerald-300/20 bg-emerald-50 px-5 py-4 text-emerald-950 shadow-sm dark:bg-emerald-950/80 dark:text-emerald-50">
           <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-emerald-800 dark:text-emerald-200">
             Outil QA
