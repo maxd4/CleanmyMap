@@ -74,7 +74,7 @@ test("mobile: filters, progressive navigation, zoom, sources and roving tab focu
   const organizationTab = page.getByRole("tab", { name: "Services publics" });
   await expect(networkTab).toBeVisible();
   await expect(organizationTab).toBeVisible();
-  await networkTab.click();
+  await selectAnnuaireTab(page, "Carte & réseau");
   await expect(networkTab).toHaveAttribute("tabindex", "0");
   await expect(organizationTab).toHaveAttribute("tabindex", "-1");
   await page.keyboard.press("ArrowRight");
@@ -140,7 +140,7 @@ test("mobile: filters, progressive navigation, zoom, sources and roving tab focu
   await expect(organization.locator("aside")).toBeFocused();
   await expect(page.locator("#annuaire-panel-network canvas")).toHaveCount(0);
 
-  await networkTab.click();
+  await selectAnnuaireTab(page, "Carte & réseau");
   await expect(page.locator("#annuaire-panel-network")).toBeVisible();
   await expect(organization.locator("canvas")).toHaveCount(0);
 });
