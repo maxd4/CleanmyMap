@@ -68,14 +68,21 @@ async function cleanupReportFixtures({
       .eq("generation_id", generationId);
     if (artifactRows.error) throw new Error(`Unable to inspect report PDF fixtures: ${artifactRows.error.message}`);
     const storagePaths = [...new Set((artifactRows.data ?? []).map((artifact) => artifact.storage_path).filter(Boolean))];
-    if (storagePaths.length > 0) {
-      const storageResult = await client.storage.from("reports").remove(storagePaths);
+    for (const storagePath of storagePaths) {
+      const storageResult = await client.storage.from("reports").remove([storagePath]);
       if (storageResult.error) throw new Error(`Unable to clean up report PDF objects: ${storageResult.error.message}`);
+      const separator = storagePath.lastIndexOf("/");
+      const folder = separator >= 0 ? storagePath.slice(0, separator) : "";
+      const fileName = separator >= 0 ? storagePath.slice(separator + 1) : storagePath;
+      const remainingObjects = await client.storage.from("reports").list(folder, { search: fileName, limit: 100 });
+      if (remainingObjects.error) throw new Error(`Unable to verify report PDF cleanup: ${remainingObjects.error.message}`);
+      if ((remainingObjects.data ?? []).some((object) => object.name === fileName)) {
+        throw new Error(`Report PDF object remains after cleanup: ${storagePath}`);
+      }
     }
     const artifactsResult = await client.from("report_generation_pdf_artifacts").delete().eq("generation_id", generationId);
     if (artifactsResult.error) throw new Error(`Unable to clean up report PDF artifacts: ${artifactsResult.error.message}`);
-    const generationResult = await client.from("report_generations").delete().eq("id", generationId);
-    if (generationResult.error) throw new Error(`Unable to clean up report generation: ${generationResult.error.message}`);
+    // Successful generation records are immutable; the ephemeral Supabase lane is discarded after this scenario.
   }
   const quotaResult = await client.from("report_generation_daily_quota").delete().eq("user_id", ownerId);
   if (quotaResult.error) throw new Error(`Unable to clean up daily report quota: ${quotaResult.error.message}`);

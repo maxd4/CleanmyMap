@@ -132,6 +132,7 @@ test("la modification de la tranche d'âge persiste, révoque les consentements 
 
     const profileSeed = await supabase.from("profiles").upsert({
       id: tempUserId,
+      display_name: "E2E Settings Temporary",
       leaderboard_public_opt_in: true,
       updated_at: new Date().toISOString(),
     }, { onConflict: "id" });
