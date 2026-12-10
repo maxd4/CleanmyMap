@@ -202,7 +202,9 @@ test("two Clerk Development accounts share only their authorized organization wo
     }, orgId)).toMatchObject({ "E2E organization collection": localSiteId, "E2E other-site collection": foreignSiteId });
 
     await page.getByRole("button", { name: /Créer une collecte|Create a collection/ }).click();
-    await page.getByLabel(/^Établissement$|^Site$/).selectOption({ label: "E2E Local" });
+    const organizationSite = page.locator("#enterprise-panel-collections form").last().locator("select").last();
+    await expect(organizationSite.locator("option", { hasText: "E2E Local" })).toHaveCount(1);
+    await organizationSite.selectOption({ label: "E2E Local" });
     const internalTitle = "E2E internal collection";
     await page.getByLabel("Titre de l’action").fill(internalTitle);
     await page.getByLabel("Date prévue").fill("2030-06-12");

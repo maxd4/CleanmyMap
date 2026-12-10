@@ -12,6 +12,7 @@ import {
   resolveClerkRunArtifacts,
   TEMPORARY_OWNER,
 } from "./clerk-lifecycle.mjs";
+import { runLocalPsqlQuery } from "./supabase-local-psql.mjs";
 import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 // AUTH_SURFACE: PROTECTED_CLERK_CLIENT
@@ -221,8 +222,10 @@ test("la modification de la tranche d'âge persiste, révoque les consentements 
     }
     if (tempUserId) {
       try {
-        const profileCleanup = await supabase.from("profiles").delete().eq("id", tempUserId);
-        if (profileCleanup.error) cleanupErrors.push(new Error(profileCleanup.error.message));
+        await runLocalPsqlQuery(
+          `delete from public.profiles where id = '${tempUserId.replaceAll("'", "''")}';`,
+          { errorLabel: "Unable to clean up isolated settings profile" },
+        );
       } catch (error) {
         cleanupErrors.push(error);
       }
