@@ -208,7 +208,7 @@ test("two Clerk Development accounts share only their authorized organization wo
     const internalTitle = "E2E internal collection";
     await page.getByLabel("Titre de l’action").fill(internalTitle);
     await page.getByLabel("Date prévue").fill("2030-06-12");
-    await page.getByLabel("Point de rendez-vous précis").fill("E2E Internal authorized site");
+    await page.locator("#before-departure-location").fill("E2E Internal authorized site");
     await page.getByRole("option", { name: /Utiliser « E2E Internal authorized site »/ }).click();
     await page.getByRole("radio", { name: /Interne, réservée aux membres|Internal, organization members only/ }).check();
     const internalCreationResponse = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/actions");
