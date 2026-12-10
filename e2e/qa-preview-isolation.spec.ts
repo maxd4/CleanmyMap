@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { expect, test, type Request } from "@playwright/test";
 
 const storageOperations: Array<{ storage: string; operation: string; key: string | null }> = [];
@@ -84,5 +86,22 @@ test("PAGES-SITE-3C QA preview isolates storage, network, downloads and submissi
   expect(networkEvidence.filter(({ method }) => method !== "GET" && method !== "HEAD")).toEqual([]);
   expect(networkEvidence.filter(({ url }) => new URL(url).origin !== appOrigin)).toEqual([]);
   expect(downloads).toEqual([]);
-  await testInfo.attach("qa-isolation-proof.json", { body: JSON.stringify({ runtimeSha: process.env.CMM_DYNAMIC_CANDIDATE_SHA ?? null, operations: storageOperations, network: networkEvidence, downloads, syntheticProbe: probe, renderedGpxPath: renderedPath, submission: "blocked-by-unauthenticated-restriction" }, null, 2), contentType: "application/json" });
+  const proof = {
+    runtimeSha: process.env.CMM_DYNAMIC_CANDIDATE_SHA ?? null,
+    operations: storageOperations,
+    network: networkEvidence.map(({ url, ...entry }) => ({ ...entry, url: `${new URL(url).origin}${new URL(url).pathname}` })),
+    downloads,
+    syntheticProbe: probe,
+    renderedGpxPath: renderedPath,
+    submission: "blocked-by-unauthenticated-restriction",
+  };
+  const proofJson = `${JSON.stringify(proof, null, 2)}\n`;
+  await testInfo.attach("qa-isolation-proof.json", { body: proofJson, contentType: "application/json" });
+  const canonicalRoot = process.env.CMM_CANONICAL_REPO_ROOT;
+  const runId = process.env.CMM_PAGES_SITE_RUN_ID;
+  if (proof.runtimeSha && canonicalRoot && runId && /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/u.test(runId)) {
+    const proofDirectory = path.join(canonicalRoot, "artifacts", "validation", "pages-site-captures", runId);
+    await mkdir(proofDirectory, { recursive: true });
+    await writeFile(path.join(proofDirectory, "qa-interactive-proof.json"), proofJson, { encoding: "utf8", flag: "wx" });
+  }
 });
