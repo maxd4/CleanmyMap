@@ -40,6 +40,87 @@ function classify(text) {
   return "unknown";
 }
 
+function classifyDiagnosticDomain(text, category) {
+  if (/unauthorized|forbidden|401|403|sign.?in|auth(?:entication|orization)?|clerk|session|rls|permission/i.test(text) || category === "authentication") {
+    return {
+      kind: "AuthN/AuthZ",
+      supposedCause: "Accès refusé ou session/autorisation Clerk/RLS non valide pour la ressource ciblée (hypothèse).",
+    };
+  }
+  if (/seed|fixture|E2E_FIXTURE|ephemeral.*credential|managed.*user|global setup|teardown/i.test(text)) {
+    return {
+      kind: "fixture",
+      supposedCause: "Données de fixture éphémères ou compte temporaire absents/incohérents (hypothèse).",
+    };
+  }
+  if (/sqlstate|postgres|supabase|pgrst|schema cache|235\d\d|40001|42501|migration|persist|upsert|insert|update|delete/i.test(text)) {
+    return {
+      kind: "persistance",
+      supposedCause: "Contrainte SQL, cache de schéma PostgREST ou écriture Supabase rejetée (hypothèse).",
+    };
+  }
+  if (/ECONN|ENOTFOUND|ETIMEDOUT|429|rate limit|webServer|supabase.*start|docker|network|environment|env|cannot find module|module_not_found/i.test(text)) {
+    return {
+      kind: "environnement",
+      supposedCause: "Service local, variable d'environnement, dépendance ou quota temporairement indisponible (hypothèse).",
+    };
+  }
+  if (/timeout|timed out|browser.*(?:closed|crashed)|target page|navigation|strict mode violation|hydration|aborted/i.test(text) || category === "infrastructure") {
+    return {
+      kind: "runtime",
+      supposedCause: "Latence de rendu/hydratation, sélecteur ambigu ou interruption du runtime navigateur/Next.js (hypothèse).",
+    };
+  }
+  return {
+    kind: "assertion",
+    supposedCause: "Écart entre l'état ou le contrat observé et l'assertion attendue (hypothèse).",
+  };
+}
+
+function normalizeFailureText(value) {
+  return String(value ?? "")
+    .replace(UUID, "<ID>")
+    .replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?\b/g, "<TIMESTAMP>")
+    .replace(/\b\d+(?:\.\d+)?\s*(?:ms|s)\b/gi, "<DURATION>")
+    .replace(/:\d{2,5}\b/g, ":<PORT>")
+    .replace(/\b\d{4,}\b/g, "<NUM>")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 180);
+}
+
+function extractBusinessState(text) {
+  const httpStatus = text.match(/\b(?:HTTP|status|Received:?)\s*(\d{3})\b/i)?.[1] ?? null;
+  const sqlstate = text.match(/\bSQLSTATE\s*([0-9A-Z]{5})\b/i)?.[1] ?? null;
+  const route = text.match(/\/api\/[a-z0-9/_-]+/i)?.[0] ?? text.match(/\/(?:actions|reports|reglages|spogomi|sections|sponsor-portal|dashboard)[a-z0-9/_-]*/i)?.[0] ?? null;
+  const state = {};
+  if (httpStatus) state.httpStatus = Number(httpStatus);
+  if (sqlstate) state.sqlstate = sqlstate;
+  if (route) state.route = clean(route, 80);
+  return Object.keys(state).length > 0 ? state : null;
+}
+
+function buildReproCommand({ file, projectName, scenarioTitle }) {
+  const normalizedFile = clean(file, 120);
+  if (!normalizedFile || normalizedFile === "unknown") return null;
+  const specPath = normalizedFile.startsWith("e2e/") ? normalizedFile : `e2e/${normalizedFile}`;
+  const parts = ["npx playwright test", specPath];
+  if (projectName) parts.push(`--project=${JSON.stringify(clean(projectName, 48))}`);
+  if (scenarioTitle) parts.push(`-g ${JSON.stringify(clean(scenarioTitle, 80))}`);
+  return parts.join(" ");
+}
+
+function buildObservedFacts({ phase, file, line, code, businessState, assertion }) {
+  const facts = [];
+  if (phase) facts.push(`phase=${phase}`);
+  if (file) facts.push(`loc=${file}${line ? `:${line}` : ""}`);
+  if (code) facts.push(`code=${code}`);
+  if (businessState?.httpStatus) facts.push(`http=${businessState.httpStatus}`);
+  if (businessState?.sqlstate) facts.push(`sqlstate=${businessState.sqlstate}`);
+  if (assertion) facts.push(`msg=${clean(assertion, 90)}`);
+  return facts;
+}
+
 function errorRecords(report) {
   const records = [];
   if (report?.suite && typeof report.suite.allTests === "function") {
@@ -52,22 +133,37 @@ function errorRecords(report) {
         ? finalResult.errors : finalResult.error ? [finalResult.error] : [];
       const projectName = test.parent?.project?.()?.name;
       const titlePath = typeof test.titlePath === "function" ? test.titlePath() : [test.title].filter(Boolean);
+      const lastStep = Array.isArray(finalResult.steps) ? finalResult.steps.at(-1)?.title : null;
       for (const error of errors) {
         const message = String(error.message ?? error.value ?? error.name ?? "Playwright test failed");
+        const fullText = `${message} ${error.stack ?? ""}`;
         const locationMatch = String(error.stack ?? "").match(/(?:^|\n)\s*at .*?\((?:.*?[\\/])?([^\\/:\s]+\.[cm]?[jt]sx?):(\d+):(\d+)\)/);
+        const category = classify(fullText);
+        const file = clean(test.location?.file ?? locationMatch?.[1] ?? "unknown");
+        const line = Number.isInteger(test.location?.line) ? test.location.line : locationMatch ? Number(locationMatch[2]) : null;
+        const assertion = clean(message.split("\n")[0]);
+        const code = clean(error.code ?? error.name ?? "TEST_FAILURE");
+        const businessState = extractBusinessState(fullText);
+        const domain = classifyDiagnosticDomain(fullText, category);
         records.push({
           phase: "test",
           scenario: clean([...titlePath, projectName].filter(Boolean).join(" › ")),
-          file: clean(test.location?.file ?? locationMatch?.[1] ?? "unknown"),
-          line: Number.isInteger(test.location?.line) ? test.location.line : locationMatch ? Number(locationMatch[2]) : null,
-          assertion: clean(message.split("\n")[0]),
+          file,
+          line,
+          assertion,
           expected: clean(error.expected ?? message.match(/Expected:\s*(.+)/)?.[1]),
           actual: clean(error.actual ?? message.match(/Received:\s*(.+)/)?.[1]),
-          code: clean(error.code ?? error.name ?? "TEST_FAILURE"),
-          category: classify(`${message} ${error.stack ?? ""}`),
+          code,
+          category,
+          diagnosticKind: domain.kind,
+          observedFacts: buildObservedFacts({ phase: "test", file, line, code, businessState, assertion }),
+          supposedCause: domain.supposedCause,
+          functionalStep: clean(lastStep ?? test.title ?? "test", 100),
+          businessState,
+          reproCommand: buildReproCommand({ file, projectName, scenarioTitle: test.title }),
           detail: clean(message.split("\n")[0], 240),
           _sourceFile: test.location?.file,
-          _text: `${message} ${error.stack ?? ""}`,
+          _text: fullText,
         });
       }
     }
@@ -89,19 +185,34 @@ function errorRecords(report) {
               const expectedMatch = String(error.message ?? "").match(/Expected:\s*(.+)/);
               const actualMatch = String(error.message ?? "").match(/Received:\s*(.+)/);
               const locationMatch = String(error.stack ?? "").match(/(?:^|\n)\s*at .*?\((?:.*?[\\/])?([^\\/:\s]+\.[cm]?[jt]sx?):(\d+):(\d+)\)/);
+              const fullText = `${error.message ?? ""} ${error.stack ?? ""}`;
+              const category = classify(fullText);
+              const file = clean(locationMatch?.[1] ?? spec.file ?? node.file ?? "unknown");
+              const line = Number.isInteger(spec.line) ? spec.line : locationMatch ? Number(locationMatch[2]) : null;
+              const assertion = clean(error.message?.split("\n")[0] ?? error.name ?? "failure");
+              const code = clean(error.code ?? error.name);
+              const phase = clean(result.phase ?? result.status ?? "test");
+              const businessState = extractBusinessState(fullText);
+              const domain = classifyDiagnosticDomain(fullText, category);
               records.push({
-              phase: clean(result.phase ?? result.status ?? "test"),
-              scenario: clean([...parents, spec.title, test.projectName].filter(Boolean).join(" › ")),
-              file: clean(locationMatch?.[1] ?? spec.file ?? node.file ?? "unknown"),
-              line: Number.isInteger(spec.line) ? spec.line : locationMatch ? Number(locationMatch[2]) : null,
-              assertion: clean(error.message?.split("\n")[0] ?? error.name ?? "failure"),
-              expected: clean(error.expected ?? expectedMatch?.[1]),
-              actual: clean(error.actual ?? actualMatch?.[1]),
-              code: clean(error.code ?? error.name),
-              category: classify(`${error.message ?? ""} ${error.stack ?? ""}`),
-              detail: clean(error.message?.split("\n")[0] ?? error.stack?.split("\n")[0], 240),
-              _sourceFile: spec.file ?? node.file,
-              _text: `${error.message ?? ""} ${error.stack ?? ""}`,
+                phase,
+                scenario: clean([...parents, spec.title, test.projectName].filter(Boolean).join(" › ")),
+                file,
+                line,
+                assertion,
+                expected: clean(error.expected ?? expectedMatch?.[1]),
+                actual: clean(error.actual ?? actualMatch?.[1]),
+                code,
+                category,
+                diagnosticKind: domain.kind,
+                observedFacts: buildObservedFacts({ phase, file, line, code, businessState, assertion }),
+                supposedCause: domain.supposedCause,
+                functionalStep: clean(spec.title ?? phase, 100),
+                businessState,
+                reproCommand: buildReproCommand({ file, projectName: test.projectName, scenarioTitle: spec.title }),
+                detail: clean(error.message?.split("\n")[0] ?? error.stack?.split("\n")[0], 240),
+                _sourceFile: spec.file ?? node.file,
+                _text: fullText,
               });
             }
           }
@@ -150,6 +261,30 @@ function compactGroups(records) {
     else groups.set(key, { ...record, occurrences: 1 });
   }
   const all = [...groups.values()];
+  const normalizedMap = new Map();
+  for (const record of all) {
+    const normalizedPattern = normalizeFailureText(record.assertion ?? record.detail);
+    const normKey = JSON.stringify([record.diagnosticKind ?? "assertion", record.code, normalizedPattern]);
+    const existing = normalizedMap.get(normKey);
+    if (existing) {
+      existing.occurrences += record.occurrences;
+      if (record.scenario && !existing.scenarios.includes(record.scenario)) existing.scenarios.push(record.scenario);
+    } else {
+      normalizedMap.set(normKey, {
+        normalizedSignatureId: createInvestigationSignatureId({
+          diagnosticKind: record.diagnosticKind ?? "assertion",
+          code: record.code,
+          pattern: normalizedPattern,
+        }),
+        diagnosticKind: record.diagnosticKind ?? "assertion",
+        commonCause: normalizedPattern,
+        supposedCause: record.supposedCause ?? null,
+        occurrences: record.occurrences,
+        scenarios: record.scenario ? [record.scenario] : [],
+        reproCommand: record.reproCommand ?? null,
+      });
+    }
+  }
   const first = all.find(({ category }) => category !== "assertion") ?? all[0] ?? null;
   return {
     groups: all.map(({ _text, _sourceFile, ...record }) => ({ ...record, signatureId: createInvestigationSignatureId({
@@ -163,8 +298,9 @@ function compactGroups(records) {
       code: record.code,
       category: record.category,
     }) })),
+    normalizedGroups: [...normalizedMap.values()],
     sourceFiles: [...new Set(all.map(({ _sourceFile }) => _sourceFile).filter(Boolean))],
-    firstSignal: first ? { category: first.category, phase: first.phase, scenario: first.scenario, file: first.file, line: first.line, code: first.code } : null,
+    firstSignal: first ? { category: first.category, diagnosticKind: first.diagnosticKind ?? null, phase: first.phase, scenario: first.scenario, file: first.file, line: first.line, code: first.code, reproCommand: first.reproCommand ?? null } : null,
   };
 }
 
@@ -287,10 +423,58 @@ function fitsWithin(output, maxBytes) {
   return { serialized, bytes: Buffer.byteLength(serialized), fits: Buffer.byteLength(serialized) <= maxBytes };
 }
 
-export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LIMIT_BYTES, i3EvidenceDirectory, observedErrors = [], suite, candidateIdentity, executionId } = {}) {
+export function compareCompactDiagnostics(current, baseline) {
+  if (!baseline || typeof baseline !== "object" || baseline.kind !== "playwright-compact-diagnostic") {
+    return {
+      comparable: false,
+      reason: "NO_COMPATIBLE_BASELINE",
+      nouveaux: [],
+      persistants: [],
+      resolus: [],
+      intermittents: [],
+      nonExecutes: current?.outcome === "INCOMPLETE" ? ["campaign_incomplete"] : [],
+      nonComparables: (current?.failures ?? []).map((f) => f.signatureId),
+    };
+  }
+  const currentScope = current?.execution?.scope ?? "UNVERIFIED";
+  const baselineScope = baseline?.execution?.scope ?? "UNVERIFIED";
+  if (currentScope !== baselineScope || current?.outcome === "INCOMPLETE" || baseline?.outcome === "INCOMPLETE") {
+    return {
+      comparable: false,
+      reason: currentScope !== baselineScope ? "SCOPE_MISMATCH" : "INCOMPLETE_CAMPAIGN",
+      nouveaux: [],
+      persistants: [],
+      resolus: [],
+      intermittents: [],
+      nonExecutes: current?.outcome === "INCOMPLETE" ? ["current_incomplete"] : [],
+      nonComparables: (current?.failures ?? []).map((f) => f.signatureId),
+    };
+  }
+  const currentBySig = new Map((current?.failures ?? []).map((f) => [f.signatureId, f]));
+  const baselineBySig = new Map((baseline?.failures ?? []).map((f) => [f.signatureId, f]));
+  const nouveaux = [...currentBySig.keys()].filter((id) => !baselineBySig.has(id));
+  const persistants = [...currentBySig.keys()].filter((id) => baselineBySig.has(id));
+  const resolus = (current?.stats?.skipped ?? 0) === 0
+    ? [...baselineBySig.keys()].filter((id) => !currentBySig.has(id))
+    : [];
+  const intermittents = (current?.stats?.flaky ?? 0) > 0 ? ["flaky_recovered_scenarios"] : [];
+  const nonExecutes = (current?.stats?.skipped ?? 0) > 0 ? [`skipped:${current.stats.skipped}`] : [];
+  return {
+    comparable: true,
+    baselineExecutionId: baseline?.execution?.id ?? null,
+    nouveaux,
+    persistants,
+    resolus,
+    intermittents,
+    nonExecutes,
+    nonComparables: (current?.stats?.skipped ?? 0) > 0 ? [...baselineBySig.keys()].filter((id) => !currentBySig.has(id)) : [],
+  };
+}
+
+export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LIMIT_BYTES, i3EvidenceDirectory, observedErrors = [], suite, candidateIdentity, executionId, baselineDiagnostic = null, diagnosticPath = null } = {}) {
   const finalStatus = report?.status;
   const records = [...errorRecords({ ...report, suite }), ...observedErrors.map(observedErrorRecord)];
-  const { groups, sourceFiles, firstSignal } = compactGroups(records);
+  const { groups, normalizedGroups, sourceFiles, firstSignal } = compactGroups(records);
   const investigationFailures = groups.map(({ signatureId, ...signature }) => ({ signatureId, signature }));
   const stats = summaryStats(report, suite);
   const i3 = i3EvidenceDirectory && candidateIdentity?.attestable === true
@@ -320,9 +504,16 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
     },
     stats,
     failures: groups,
+    normalizedGroups,
     totalSignatures: groups.length,
     omittedSignatures: 0,
     firstSignal: firstSignal ? { ...firstSignal, detail: clean(records.find((record) => record.category === firstSignal.category && record.phase === firstSignal.phase && record.file === firstSignal.file)?.detail, 180) } : null,
+    comparison: baselineDiagnostic ? compareCompactDiagnostics({ outcome, execution: { scope: candidateIdentity?.scope ?? "UNVERIFIED" }, stats, failures: groups }, baselineDiagnostic) : null,
+    evidenceRefs: {
+      diagnostic: diagnosticPath ? clean(diagnosticPath, 160) : null,
+      behaviorProof: diagnosticPath && candidateIdentity?.attestable ? clean(`${diagnosticPath}.behavior.json`, 175) : null,
+      i3EvidenceCount: i3.length,
+    },
     i3,
     i3TotalScenarios: i3.length,
     i3OmittedScenarios: 0,
@@ -331,9 +522,17 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
   let current = fitsWithin(output, maxBytes);
   if (!current.fits) {
     output.truncated = true;
+    while (output.normalizedGroups.length && !current.fits) {
+      output.normalizedGroups.pop();
+      current = fitsWithin(output, maxBytes);
+    }
     while (output.failures.length && !current.fits) {
       output.failures.pop();
       output.omittedSignatures = output.totalSignatures - output.failures.length;
+      current = fitsWithin(output, maxBytes);
+    }
+    if (!current.fits && output.comparison) {
+      output.comparison = { comparable: output.comparison.comparable, reason: output.comparison.reason ?? null };
       current = fitsWithin(output, maxBytes);
     }
     if (!current.fits && output.i3.length) {
@@ -423,6 +622,8 @@ export class CompactPlaywrightDiagnosticsReporter {
         candidateIdentity = { sha: "UNVERIFIED", treeSha: "UNVERIFIED", scope: "WORKTREE_LIVE", attestable: false, attestationReason: currentProof.reason ?? "CANDIDATE_TREE_CHANGED" };
       }
     }
+    const output = path.resolve(this.repositoryRoot, this.outputFile);
+    const relativeOutput = path.relative(this.repositoryRoot, output).replaceAll("\\", "/");
     const { diagnostic, serialized, bytes, investigationFailures, sourceFiles } = buildCompactPlaywrightDiagnostic(result, {
       maxBytes: this.maxBytes,
       i3EvidenceDirectory: this.i3EvidenceDirectory,
@@ -430,11 +631,10 @@ export class CompactPlaywrightDiagnosticsReporter {
       suite: this.suite,
       candidateIdentity,
       executionId: this.executionId,
+      diagnosticPath: !relativeOutput.startsWith("../") && !path.isAbsolute(relativeOutput) ? relativeOutput : null,
     });
-    const output = path.resolve(this.repositoryRoot, this.outputFile);
     mkdirSync(path.dirname(output), { recursive: true });
     writeFileSync(output, serialized, "utf8");
-    const relativeOutput = path.relative(this.repositoryRoot, output).replaceAll("\\", "/");
     const behavioralProof = buildBehavioralProof(this.suite, {
       sha: candidateIdentity.sha,
       treeSha: candidateIdentity.treeSha,

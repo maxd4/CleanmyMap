@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { createRejectedCookieConsentStorageState, dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 // AUTH_SURFACE: PROTECTED_CLERK_CLIENT
@@ -49,9 +49,28 @@ async function seedEligibleReportAction(): Promise<string> {
   return id;
 }
 
-async function cleanupEligibleReportAction(actionId: string): Promise<void> {
+async function cleanupReportFixtures({
+  actionId,
+  generationId,
+  ownerId,
+}: {
+  actionId: string;
+  generationId: string | null;
+  ownerId: string;
+}): Promise<void> {
   const client = ephemeralAdmin();
-  await client.from("actions").delete().eq("id", actionId);
+  if (generationId) {
+    const sharesResult = await client.from("report_generation_pdf_shares").delete().eq("generation_id", generationId);
+    if (sharesResult.error) throw new Error(`Unable to clean up report shares: ${sharesResult.error.message}`);
+    const artifactsResult = await client.from("report_generation_pdf_artifacts").delete().eq("generation_id", generationId);
+    if (artifactsResult.error) throw new Error(`Unable to clean up report PDF artifacts: ${artifactsResult.error.message}`);
+    const generationResult = await client.from("report_generations").delete().eq("id", generationId);
+    if (generationResult.error) throw new Error(`Unable to clean up report generation: ${generationResult.error.message}`);
+  }
+  const quotaResult = await client.from("report_generation_daily_quota").delete().eq("user_id", ownerId);
+  if (quotaResult.error) throw new Error(`Unable to clean up daily report quota: ${quotaResult.error.message}`);
+  const actionResult = await client.from("actions").delete().eq("id", actionId);
+  if (actionResult.error) throw new Error(`Unable to clean up eligible report action: ${actionResult.error.message}`);
 }
 
 async function openReportsGeneration(page: Page): Promise<void> {
@@ -67,16 +86,20 @@ test("authenticated user reaches reports generation surface", async ({ page }) =
   await expect(page.getByRole("button", { name: "Générer le PDF" })).toBeVisible();
 });
 
-test("generates, consults, shares and revokes a report in ephemeral Supabase", async ({ page }) => {
+test("generates, consults, shares and revokes a report in ephemeral Supabase", async ({ page, browser }) => {
   test.skip(
     process.env.CMM_SUPABASE_TEST_ENVIRONMENT !== "ephemeral",
     "Persistent report generation and revocable sharing run only in the authorized ephemeral Supabase lane.",
   );
 
+  const ownerId = readClerkWorkerIdentity()?.userId;
+  if (!ownerId) throw new Error("The Clerk global setup did not publish the E2E user identity.");
   const actionId = await seedEligibleReportAction();
   await openReportsGeneration(page);
   let generationId: string | null = null;
   let shareId: string | null = null;
+  let anonymousContext: BrowserContext | null = null;
+  let testFailed = false;
 
   try {
     const generatePromise = page.waitForResponse((response) =>
@@ -85,17 +108,26 @@ test("generates, consults, shares and revokes a report in ephemeral Supabase", a
     await page.getByRole("button", { name: "Générer le PDF" }).click();
     const generateResponse = await generatePromise;
     expect(generateResponse.status()).toBe(200);
-    const generateBody = (await generateResponse.json()) as { item?: { id?: string }; generationId?: string; generation?: { id?: string }; id?: string };
-    generationId = generateBody.item?.id ?? generateBody.generationId ?? generateBody.generation?.id ?? generateBody.id ?? null;
-    expect(generationId).toBeTruthy();
+    const generateBody = (await generateResponse.json()) as {
+      item?: { id?: string };
+      payload?: unknown;
+      filename?: string;
+    };
+    expect(generateBody.item?.id).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(generateBody.payload).toBeTruthy();
+    expect(generateBody.filename).toBeTruthy();
+    generationId = generateBody.item!.id!;
 
-    const detailResponse = await page.request.get(`/api/reports/generations/${encodeURIComponent(generationId!)}`);
+    const detailResponse = await page.request.get(`/api/reports/generations/${encodeURIComponent(generationId)}`);
     expect(detailResponse.status()).toBe(200);
 
-    const pdfResponse = await page.request.get(`/api/reports/generations/${encodeURIComponent(generationId!)}/pdf?theme=impact`);
+    const pdfResponse = await page.request.get(`/api/reports/generations/${encodeURIComponent(generationId)}/pdf?theme=impact`);
     expect(pdfResponse.status()).toBe(200);
+    expect(pdfResponse.headers()["content-type"]).toContain("application/pdf");
+    const deliveredPdfBytes = await pdfResponse.body();
+    expect(deliveredPdfBytes.subarray(0, 5).toString("ascii")).toBe("%PDF-");
 
-    const shareResponse = await page.request.post(`/api/reports/generations/${encodeURIComponent(generationId!)}/share`, {
+    const shareResponse = await page.request.post(`/api/reports/generations/${encodeURIComponent(generationId)}/share`, {
       data: { theme: "impact", expiresInSeconds: 3600 },
     });
     expect(shareResponse.status()).toBe(201);
@@ -104,28 +136,57 @@ test("generates, consults, shares and revokes a report in ephemeral Supabase", a
     expect(shareId).toBeTruthy();
     expect(shareBody.shareUrl).toBeTruthy();
 
-    const token = new URL(shareBody.shareUrl!).pathname.split("/").pop();
-    expect(token).toBeTruthy();
-    const sharedBeforeRevoke = await page.request.get(`/api/reports/shared/${encodeURIComponent(token!)}`);
+    const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+    anonymousContext = await browser.newContext({
+      storageState: createRejectedCookieConsentStorageState(baseURL),
+    });
+    const sharedBeforeRevoke = await anonymousContext.request.get(shareBody.shareUrl!);
     expect(sharedBeforeRevoke.status()).toBe(200);
+    expect(sharedBeforeRevoke.headers()["content-type"]).toContain("application/pdf");
+    const sharedPdfBytes = await sharedBeforeRevoke.body();
+    expect(sharedPdfBytes.subarray(0, 5).toString("ascii")).toBe("%PDF-");
 
     const revokeResponse = await page.request.delete(
-      `/api/reports/generations/${encodeURIComponent(generationId!)}/share/${encodeURIComponent(shareId!)}`,
+      `/api/reports/generations/${encodeURIComponent(generationId)}/share/${encodeURIComponent(shareId!)}`,
     );
     expect(revokeResponse.status()).toBe(200);
     shareId = null;
 
-    const sharedAfterRevoke = await page.request.get(`/api/reports/shared/${encodeURIComponent(token!)}`);
-    expect([404, 410]).toContain(sharedAfterRevoke.status());
+    const sharedAfterRevoke = await anonymousContext.request.get(shareBody.shareUrl!);
+    expect(sharedAfterRevoke.status()).toBe(404);
+  } catch (error) {
+    testFailed = true;
+    throw error;
   } finally {
+    const cleanupErrors: unknown[] = [];
+    if (anonymousContext) {
+      try {
+        await anonymousContext.close();
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+    }
     if (generationId && shareId) {
-      await page.request.delete(
-        `/api/reports/generations/${encodeURIComponent(generationId)}/share/${encodeURIComponent(shareId)}`,
-      ).catch(() => undefined);
+      try {
+        const revokeCleanup = await page.request.delete(
+          `/api/reports/generations/${encodeURIComponent(generationId)}/share/${encodeURIComponent(shareId)}`,
+        );
+        if (!revokeCleanup.ok()) {
+          cleanupErrors.push(new Error(`Report share revocation cleanup returned HTTP ${revokeCleanup.status()}.`));
+        }
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
     }
-    if (generationId) {
-      await page.request.delete(`/api/reports/generations/${encodeURIComponent(generationId)}`).catch(() => undefined);
+    try {
+      await cleanupReportFixtures({ actionId, generationId, ownerId });
+    } catch (error) {
+      cleanupErrors.push(error);
     }
-    await cleanupEligibleReportAction(actionId).catch(() => undefined);
+    if (!testFailed && cleanupErrors.length > 0) {
+      throw cleanupErrors.length === 1
+        ? cleanupErrors[0]
+        : new AggregateError(cleanupErrors, "Reports E2E cleanup failed.");
+    }
   }
 });

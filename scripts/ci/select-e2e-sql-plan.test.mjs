@@ -852,6 +852,26 @@ test("settings authenticated and homepage chromium dependencies trigger catalog,
   assert.equal(accountPlan.e2e_should_run, true);
   assert.equal(accountPlan.playwright_projects, "settings authenticated");
 
+  for (const settingsApiFile of [
+    "apps/web/src/app/api/users/profile/display-name-mode/route.ts",
+    "apps/web/src/app/api/account/age-band/route.ts",
+  ]) {
+    const plan = planE2eAndSql({ changedFiles: [settingsApiFile] });
+    assert.equal(plan.e2e_should_run, true, `Expected settings E2E for ${settingsApiFile}`);
+    assert.equal(plan.playwright_projects, "settings authenticated");
+  }
+
+  for (const reportsFile of [
+    "apps/web/src/app/(app)/reports/page.tsx",
+    "apps/web/src/components/reports/reports-files.tsx",
+    "apps/web/src/app/api/reports/generations/route.ts",
+    "apps/web/src/lib/reports/single-action-report.ts",
+  ]) {
+    const plan = planE2eAndSql({ changedFiles: [reportsFile] });
+    assert.equal(plan.e2e_should_run, true, `Expected reports E2E for ${reportsFile}`);
+    assert.equal(plan.playwright_projects, "reports authenticated");
+  }
+
   for (const homepageFile of [
     "apps/web/src/app/page.tsx",
     "apps/web/src/app/api/homepage/activity/route.ts",
@@ -866,6 +886,12 @@ test("settings authenticated and homepage chromium dependencies trigger catalog,
   for (const trigger of [
     "apps/web/src/app/reglages/**",
     "apps/web/src/components/account/**",
+    "apps/web/src/app/api/users/profile/**",
+    "apps/web/src/app/api/account/age-band/**",
+    "apps/web/src/app/(app)/reports/**",
+    "apps/web/src/components/reports/**",
+    "apps/web/src/app/api/reports/**",
+    "apps/web/src/lib/reports/**",
     "apps/web/src/app/page.tsx",
     "apps/web/src/app/api/homepage/**",
     "apps/web/src/components/accueil/**",

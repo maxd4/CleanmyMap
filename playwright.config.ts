@@ -187,6 +187,12 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
     {
+      name: "security authenticated",
+      testMatch: /security-authenticated-boundaries\.(?:spec|test)\.ts/,
+      dependencies: ["global setup"],
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
       name: "messagerie authenticated",
       testMatch: /messagerie-information-architecture\.spec\.ts/,
       dependencies: ["global setup"],

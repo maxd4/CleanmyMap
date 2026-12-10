@@ -260,6 +260,7 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
       "apps/web/src/app/reglages/",
       "apps/web/src/components/account/",
       "apps/web/src/app/api/users/profile/",
+      "apps/web/src/app/api/account/age-band/",
     ],
   },
   {
@@ -283,6 +284,19 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
       "apps/web/src/proxy.ts",
       "apps/web/src/app/api/gamification/",
       "apps/web/src/components/sections/rubriques/gamification/",
+    ],
+  },
+  {
+    name: "security authenticated",
+    requiresAuth: true,
+    specPatterns: [/^e2e\/security-authenticated-boundaries\.(?:spec|test)\.ts$/],
+    dependencyPrefixes: [
+      "apps/web/src/app/api/admin/codex-usage/",
+      "apps/web/src/app/api/actions/[actionId]/publish/",
+      "apps/web/src/app/api/actions/[actionId]/cancel/",
+      "apps/web/src/app/api/actions/[actionId]/media/",
+      "apps/web/src/app/api/signalements/[signalementId]/media/",
+      "apps/web/src/app/api/reports/generations/[id]/share/",
     ],
   },
   {

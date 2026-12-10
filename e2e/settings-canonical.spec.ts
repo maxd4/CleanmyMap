@@ -1,13 +1,59 @@
-import { expect, test, type Page } from "@playwright/test";
-import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { createClerkClient } from "@clerk/backend";
+import { clerk } from "@clerk/testing/playwright";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import { randomUUID } from "node:crypto";
+import { readFile, unlink, writeFile } from "node:fs/promises";
+import { createRejectedCookieConsentStorageState, dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import {
+  buildTemporaryEmail,
+  createTemporaryMetadata,
+  isOwnedTemporaryUser,
+  resolveClerkRunArtifacts,
+  TEMPORARY_OWNER,
+} from "./clerk-lifecycle.mjs";
+import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 // AUTH_SURFACE: PROTECTED_CLERK_CLIENT
-// BROWSER_HARNESS: Clerk Development storageState from global setup
+// BROWSER_HARNESS: Clerk Development storageState + isolated temporary Clerk account for persistent mutation
 // AUTH_MODE: authenticated synthetic Clerk Development user
 // HOST_URL: local http://localhost:3000 only
-// PERSISTENCE: read-only surface assertions; no settings mutation is submitted
+// PERSISTENCE: includes read-only surface assertions plus an isolated persistent age-band mutation (PATCH /api/account/age-band) verifying consent revocation side-effects, reload persistence, and mandatory restoration
+
+type ManagedUser = { version: 2; owner: string; lifecycle: string; userId: string; runId: string; campaignId: string };
+
+const clerkArtifacts = resolveClerkRunArtifacts();
+const managedMemberFile = clerkArtifacts.managedMember;
 
 test.setTimeout(120_000);
+
+function ephemeralAdmin() {
+  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("Ephemeral Supabase credentials are required for settings E2E.");
+  const parsed = new URL(url);
+  if (!["127.0.0.1", "localhost"].includes(parsed.hostname)) {
+    throw new Error("Settings E2E fixture may only mutate the ephemeral local Supabase lane.");
+  }
+  return createClient(url, key, { auth: { persistSession: false } });
+}
+
+async function readManagedPrimary(): Promise<ManagedUser> {
+  const identity = readClerkWorkerIdentity();
+  if (!identity || identity.lifecycle !== "TEMPORARY") {
+    throw new Error("Settings E2E requires the worker-scoped temporary Clerk identity.");
+  }
+  const raw = await readFile(clerkArtifacts.managedUser, "utf8");
+  const parsed = JSON.parse(raw) as ManagedUser;
+  if (
+    parsed.version !== 2 || parsed.owner !== TEMPORARY_OWNER || parsed.lifecycle !== "TEMPORARY" ||
+    !parsed.userId || parsed.userId !== identity.userId || parsed.runId !== identity.runId ||
+    parsed.campaignId !== identity.campaignId || parsed.campaignId !== process.env.CMM_E2E_CLERK_CAMPAIGN_ID
+  ) {
+    throw new Error("Settings E2E requires the harness-owned temporary Clerk account.");
+  }
+  return parsed;
+}
 
 async function openSettings(page: Page): Promise<void> {
   const response = await page.goto("/reglages", { waitUntil: "domcontentloaded" });
@@ -33,50 +79,171 @@ test("la surface reglages expose cinq rubriques et des contrôles ciblés", asyn
   await expect(page.locator('a[href="/onboarding/localisation"]')).toHaveCount(0);
 });
 
-test("la modification du mode d'identité publique persiste après rechargement", async ({ page }) => {
+test("la modification de la tranche d'âge persiste, révoque les consentements si mineur et restaure l'état initial", async ({ browser }) => {
   test.skip(
     process.env.CMM_SUPABASE_TEST_ENVIRONMENT !== "ephemeral",
     "Persistent settings writes run only in the authorized ephemeral Supabase lane.",
   );
-  await openSettings(page);
 
-  const ageGroup = page.getByRole("radiogroup", { name: "Tranche d’âge pour les traitements facultatifs" });
-  const over15Radio = ageGroup.getByRole("radio", { name: "15 ans ou plus" });
-  const unknownRadio = ageGroup.getByRole("radio", { name: "Je ne souhaite pas préciser" });
-  await expect(over15Radio).toBeVisible();
-  await expect(unknownRadio).toBeVisible();
+  const primary = await readManagedPrimary();
+  const backendToken = process.env.CMM_E2E_CLERK_DEV_BACKEND_TOKEN;
+  if (!backendToken?.startsWith("sk_test_")) {
+    throw new Error("Settings E2E requires Clerk Development credentials.");
+  }
 
-  const initiallyOver15 = await over15Radio.isChecked();
-  const targetRadio = initiallyOver15 ? unknownRadio : over15Radio;
-  const restoreRadio = initiallyOver15 ? over15Radio : unknownRadio;
+  const client = createClerkClient({ secretKey: backendToken });
+  const tempRunId = `${primary.runId}-settings-${randomUUID()}`;
+  const tempEmail = buildTemporaryEmail(tempRunId);
+  const supabase = ephemeralAdmin();
+
+  let tempUserId = "";
+  let isolatedContext: BrowserContext | null = null;
+  let isolatedPage: Page | null = null;
+  let mutated = false;
+  let testFailed = false;
 
   try {
-    const savePromise = page.waitForResponse((response) =>
+    const tempUser = await client.users.createUser({
+      emailAddress: [tempEmail],
+      firstName: "Settings",
+      lastName: "Isolated",
+      skipPasswordRequirement: true,
+      publicMetadata: {
+        cleanmymapE2E: true,
+        cleanmymapOwner: TEMPORARY_OWNER,
+        cleanmymapLifecycle: "TEMPORARY",
+        cleanmymapRunId: tempRunId,
+        cleanmymapCampaignId: primary.campaignId,
+        role: "benevole",
+        activeRole: "benevole",
+        profileSetupCompleted: true,
+        profileSetupVersion: 2,
+      },
+      privateMetadata: {
+        cleanmymap_age_band: "15_or_over",
+      },
+    });
+    tempUserId = tempUser.id;
+    await writeFile(
+      managedMemberFile,
+      JSON.stringify(createTemporaryMetadata({ userId: tempUserId, runId: tempRunId, campaignId: primary.campaignId })),
+      { encoding: "utf8", mode: 0o600, flag: "wx" },
+    );
+
+    const profileSeed = await supabase.from("profiles").upsert({
+      id: tempUserId,
+      leaderboard_public_opt_in: true,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "id" });
+    if (profileSeed.error) throw new Error(`Unable to seed isolated profile: ${profileSeed.error.message}`);
+
+    const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
+    isolatedContext = await browser.newContext({
+      storageState: createRejectedCookieConsentStorageState(baseURL),
+    });
+    isolatedPage = await isolatedContext.newPage();
+    await isolatedPage.goto("/");
+    await clerk.signIn({ page: isolatedPage, emailAddress: tempEmail });
+    await isolatedPage.waitForFunction(() => Boolean(window.Clerk?.user && window.Clerk?.session));
+
+    await openSettings(isolatedPage);
+
+    const initialGetResponse = await isolatedPage.request.get("/api/account/age-band");
+    expect(initialGetResponse.status()).toBe(200);
+    const initialServerState = (await initialGetResponse.json()) as { ageBand?: string };
+    expect(initialServerState.ageBand).toBe("15_or_over");
+
+    const ageGroup = isolatedPage.getByRole("radiogroup", { name: "Tranche d’âge pour les traitements facultatifs" });
+    const under15Radio = ageGroup.getByRole("radio", { name: "Moins de 15 ans" });
+    const over15Radio = ageGroup.getByRole("radio", { name: "15 ans ou plus" });
+    await expect(over15Radio).toBeChecked();
+
+    const savePromise = isolatedPage.waitForResponse((response) =>
       response.request().method() === "PATCH"
       && new URL(response.url()).pathname === "/api/account/age-band",
     );
-    await targetRadio.click();
+    await under15Radio.click();
     const saveResponse = await savePromise;
     expect(saveResponse.status()).toBe(200);
-    await expect(targetRadio).toBeChecked();
+    const saveBody = (await saveResponse.json()) as { ageBand?: string };
+    expect(saveBody.ageBand).toBe("under_15");
+    mutated = true;
+    await expect(under15Radio).toBeChecked();
 
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await dismissRejectedCookieBanner(page);
-    await expect(page.getByRole("heading", { name: "Réglages", exact: true })).toBeVisible({ timeout: 30_000 });
-    const reloadedGroup = page.getByRole("radiogroup", { name: "Tranche d’âge pour les traitements facultatifs" });
-    const reloadedTarget = reloadedGroup.getByRole("radio", {
-      name: initiallyOver15 ? "Je ne souhaite pas préciser" : "15 ans ou plus",
-    });
-    await expect(reloadedTarget).toBeChecked();
+    const { data: revokedProfile, error: revokedProfileError } = await supabase
+      .from("profiles")
+      .select("leaderboard_public_opt_in")
+      .eq("id", tempUserId)
+      .single();
+    if (revokedProfileError) throw new Error(`Unable to verify profile revocation: ${revokedProfileError.message}`);
+    expect(revokedProfile?.leaderboard_public_opt_in).toBe(false);
+
+    await isolatedPage.reload({ waitUntil: "domcontentloaded" });
+    await dismissRejectedCookieBanner(isolatedPage);
+    await expect(isolatedPage.getByRole("heading", { name: "Réglages", exact: true })).toBeVisible({ timeout: 30_000 });
+    const reloadedGroup = isolatedPage.getByRole("radiogroup", { name: "Tranche d’âge pour les traitements facultatifs" });
+    await expect(reloadedGroup.getByRole("radio", { name: "Moins de 15 ans" })).toBeChecked();
+
+    const persistedGetResponse = await isolatedPage.request.get("/api/account/age-band");
+    expect(persistedGetResponse.status()).toBe(200);
+    const persistedServerState = (await persistedGetResponse.json()) as { ageBand?: string };
+    expect(persistedServerState.ageBand).toBe("under_15");
+  } catch (error) {
+    testFailed = true;
+    throw error;
   } finally {
-    const stillChecked = await restoreRadio.isChecked().catch(() => true);
-    if (!stillChecked) {
-      const restorePromise = page.waitForResponse((response) =>
-        response.request().method() === "PATCH"
-        && new URL(response.url()).pathname === "/api/account/age-band",
-      ).catch(() => null);
-      await restoreRadio.click().catch(() => undefined);
-      await restorePromise;
+    const cleanupErrors: unknown[] = [];
+    if (mutated && isolatedPage) {
+      try {
+        const restoreGroup = isolatedPage.getByRole("radiogroup", { name: "Tranche d’âge pour les traitements facultatifs" });
+        const restoreRadio = restoreGroup.getByRole("radio", { name: "15 ans ou plus" });
+        const restorePromise = isolatedPage.waitForResponse((response) =>
+          response.request().method() === "PATCH"
+          && new URL(response.url()).pathname === "/api/account/age-band",
+        );
+        await restoreRadio.click();
+        const restoreResponse = await restorePromise;
+        if (restoreResponse.status() !== 200) {
+          cleanupErrors.push(new Error(`Age-band restoration returned HTTP ${restoreResponse.status()}.`));
+        } else {
+          const restoreBody = (await restoreResponse.json()) as { ageBand?: string };
+          if (restoreBody.ageBand !== "15_or_over") {
+            cleanupErrors.push(new Error(`Age-band restoration returned ${String(restoreBody.ageBand)} instead of 15_or_over.`));
+          }
+        }
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+    }
+    if (isolatedContext) {
+      await isolatedContext.close().catch((error) => cleanupErrors.push(error));
+    }
+    if (tempUserId) {
+      try {
+        const profileCleanup = await supabase.from("profiles").delete().eq("id", tempUserId);
+        if (profileCleanup.error) cleanupErrors.push(new Error(profileCleanup.error.message));
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+      try {
+        const user = await client.users.getUser(tempUserId);
+        if (isOwnedTemporaryUser(createTemporaryMetadata({ userId: tempUserId, runId: tempRunId, campaignId: primary.campaignId }), user, {
+          expectedRunId: tempRunId,
+          expectedCampaignId: primary.campaignId,
+        })) {
+          await client.users.deleteUser(tempUserId);
+        }
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+    }
+    await unlink(managedMemberFile).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") cleanupErrors.push(error);
+    });
+    if (!testFailed && cleanupErrors.length > 0) {
+      throw cleanupErrors.length === 1
+        ? cleanupErrors[0]
+        : new AggregateError(cleanupErrors, "Settings E2E cleanup/restoration failed.");
     }
   }
 });

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { attachCompleteFailureSignatures, buildBehavioralProof, buildCompactPlaywrightDiagnostic, CompactPlaywrightDiagnosticsReporter } from "./playwright-compact-diagnostics.mjs";
+import { attachCompleteFailureSignatures, buildBehavioralProof, buildCompactPlaywrightDiagnostic, CompactPlaywrightDiagnosticsReporter, compareCompactDiagnostics } from "./playwright-compact-diagnostics.mjs";
 
 function report(errors) {
   return {
@@ -455,4 +455,68 @@ test("classifies the committed-runtime guard as an infrastructure preflight bloc
   });
   assert.equal(result.diagnostic.failures[0].category, "infrastructure");
   assert.equal(result.diagnostic.firstSignal.code, "Error");
+});
+
+test("groups normalized failures, separates observed facts from supposed cause, extracts business state, and builds repro command", () => {
+  const r = report([
+    {
+      scenario: "scenario A",
+      message: "POST /api/reports/generations failed: SQLSTATE 23514 check_violation on 11111111-1111-4111-8111-111111111111",
+      code: "PG_ERROR",
+    },
+    {
+      scenario: "scenario B",
+      message: "POST /api/reports/generations failed: SQLSTATE 23514 check_violation on 22222222-2222-4222-8222-222222222222",
+      code: "PG_ERROR",
+    },
+  ]);
+  const result = buildCompactPlaywrightDiagnostic(r, {
+    diagnosticPath: "artifacts/ci/playwright-diagnostics/unverified/run-1.json",
+  });
+  assert.equal(result.diagnostic.failures.length, 2);
+  assert.equal(result.diagnostic.normalizedGroups.length, 1);
+  assert.equal(result.diagnostic.normalizedGroups[0].occurrences, 2);
+  assert.equal(result.diagnostic.normalizedGroups[0].diagnosticKind, "persistance");
+  assert.equal(result.diagnostic.failures[0].diagnosticKind, "persistance");
+  assert.ok(result.diagnostic.failures[0].observedFacts.some((f) => f.includes("sqlstate=23514")));
+  assert.match(result.diagnostic.failures[0].supposedCause, /hypothèse/);
+  assert.equal(result.diagnostic.failures[0].businessState.sqlstate, "23514");
+  assert.equal(result.diagnostic.failures[0].businessState.route, "/api/reports/generations");
+  assert.match(result.diagnostic.failures[0].reproCommand, /npx playwright test e2e\/pilot\.spec\.ts/);
+  assert.equal(result.diagnostic.evidenceRefs.diagnostic, "artifacts/ci/playwright-diagnostics/unverified/run-1.json");
+});
+
+test("compares compatible campaigns and flags novos, persistants, resolus, intermittents, nonExecutes, and incompatible scopes", () => {
+  const baseline = buildCompactPlaywrightDiagnostic(report([
+    { scenario: "fixed", message: "403 Forbidden" },
+    { scenario: "still broken", message: "Expected: 200\nReceived: 500" },
+  ]), { executionId: "run-1" }).diagnostic;
+
+  const current = buildCompactPlaywrightDiagnostic({
+    status: "failed",
+    stats: { expected: 8, unexpected: 2, skipped: 0, flaky: 1 },
+    suites: [{
+      title: "pilot",
+      file: "e2e/pilot.spec.ts",
+      specs: [
+        { title: "still broken", file: "e2e/pilot.spec.ts", line: 42, tests: [{ projectName: "chromium", status: "unexpected", results: [{ status: "failed", phase: "test", errors: [{ message: "Expected: 200\nReceived: 500" }] }] }] },
+        { title: "new regression", file: "e2e/pilot.spec.ts", line: 42, tests: [{ projectName: "chromium", status: "unexpected", results: [{ status: "failed", phase: "test", errors: [{ message: "401 Unauthorized" }] }] }] },
+      ],
+    }],
+  }, { executionId: "run-2" }).diagnostic;
+
+  const cmp = compareCompactDiagnostics(current, baseline);
+  assert.equal(cmp.comparable, true);
+  assert.equal(cmp.nouveaux.length, 1);
+  assert.equal(cmp.persistants.length, 1);
+  assert.equal(cmp.resolus.length, 1);
+  assert.deepEqual(cmp.intermittents, ["flaky_recovered_scenarios"]);
+
+  const incompatible = compareCompactDiagnostics(current, {
+    ...baseline,
+    execution: { ...baseline.execution, scope: "COMMITTED_SNAPSHOT" },
+  });
+  assert.equal(incompatible.comparable, false);
+  assert.equal(incompatible.reason, "SCOPE_MISMATCH");
+  assert.equal(incompatible.nonComparables.length, 2);
 });
