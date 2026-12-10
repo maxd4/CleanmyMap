@@ -56,6 +56,8 @@ describe("ActionDeclarationExportPicker", () => {
     );
 
     const buttons = [...markup.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/gu)].map(([button]) => button);
+    expect(markup).toContain("role=\"status\"");
+    expect(markup).toContain("Les aperçus et la sélection des formats restent disponibles.");
     for (const button of buttons.filter((item) => ["Copier la légende", "Télécharger les", "Ouvrir le PDF", "Partager natif", "Copier le lien", "Copier le texte"].some((label) => item.includes(label)))) {
       expect(button).toMatch(/\sdisabled(?:="")?/u);
     }

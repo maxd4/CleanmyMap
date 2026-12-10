@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import { dismissRejectedCookieBanner, startWithoutCookieConsent } from "./browser-validation-consent.mjs";
 
 const evidenceDirectory = path.join(
@@ -137,6 +137,81 @@ test.afterAll(async () => {
 });
 
 test.describe("campaign 3A - public navigation and local interactions", () => {
+  test("PAGES-SITE-3C QA preview isolates storage, network, downloads and submission", async ({ page }) => {
+    test.setTimeout(60_000);
+    const network = new Map<Request, { url: string; method: string; status?: number; error?: string }>();
+    const downloads: string[] = [];
+    page.on("request", (request) => network.set(request, { url: request.url(), method: request.method() }));
+    page.on("response", (response) => {
+      const request = network.get(response.request());
+      if (request) request.status = response.status();
+    });
+    page.on("requestfailed", (request) => {
+      const entry = network.get(request);
+      if (entry) entry.error = request.failure()?.errorText ?? "unknown";
+    });
+    page.on("download", (download) => downloads.push(download.suggestedFilename()));
+    await page.addInitScript(() => {
+      const operations: Array<{ storage: string; operation: string; key: string | null }> = [];
+      Object.defineProperty(window, "__qaStorageOperations", { value: operations });
+      for (const method of ["getItem", "setItem", "removeItem", "clear"] as const) {
+        const original = Storage.prototype[method];
+        Storage.prototype[method] = function (key?: string) {
+          operations.push({ storage: this === window.localStorage ? "localStorage" : "sessionStorage", operation: method, key: key ?? null });
+          return original.call(this, ...(key === undefined ? [] : [key]));
+        } as typeof original;
+      }
+    });
+
+    await page.goto("/preview/actions/new", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "Prévisualisation QA du formulaire canonique" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Vérifier et envoyer" })).toBeVisible();
+
+    const gpx = `<?xml version="1.0"?><gpx version="1.1" creator="CleanMyMap QA"><trk><name>qa-synthetic</name><trkseg><trkpt lat="48.8566" lon="2.3522"/><trkpt lat="48.8570" lon="2.3530"/><trkpt lat="48.8574" lon="2.3540"/></trkseg></trk></gpx>`;
+    await page.getByLabel("Départ → arrivée").check();
+    const observedRoute = page.getByRole("region", { name: "Saisie du parcours réellement effectué" });
+    await observedRoute.getByRole("button", { name: "Importer GPX" }).click();
+    await page.locator("#gpx-import").setInputFiles({ name: "qa-synthetic.gpx", mimeType: "application/gpx+xml", buffer: Buffer.from(gpx) });
+    await expect(page.getByText("qa-synthetic.gpx", { exact: true })).toBeVisible();
+    await expect(page.getByText("3 points", { exact: true })).toBeVisible();
+    await expect(page.getByText("Parcours prévu").first()).toBeVisible();
+    await page.getByRole("button", { name: "Tout supprimer" }).click();
+
+    await page.getByRole("button", { name: "Dessiner un tracé" }).click();
+    const map = page.locator(".leaflet-container").last();
+    await map.click({ position: { x: 220, y: 180 } });
+    await map.click({ position: { x: 280, y: 220 } });
+    await map.dblclick({ position: { x: 340, y: 260 } });
+    await expect(map.locator(".leaflet-overlay-pane path")).not.toHaveCount(0);
+    await page.getByRole("button", { name: "Effacer le tracé dessiné" }).click();
+    await expect(map.locator(".leaflet-overlay-pane path")).toHaveCount(0);
+
+    await page.locator("#action-title").fill("QA synthétique");
+    await page.getByRole("button", { name: "Exporter le récapitulatif" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "désactivés dans l’aperçu QA" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ouvrir le PDF" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Copier la légende" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Copier le lien" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Partager natif" })).toBeDisabled();
+    await page.getByRole("button", { name: /^PNG Conseillé/ }).click();
+    await expect(page.getByRole("button", { name: "Télécharger l'image" })).toBeDisabled();
+    await page.getByRole("button", { name: "Fermer", exact: true }).last().click();
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator("#action-title")).toHaveValue("");
+    await page.locator("#action-title").fill("QA synthétique");
+    await page.getByRole("button", { name: "Vérifier et envoyer" }).click();
+    await expect(page.getByRole("dialog", { name: "Connexion requise" })).toBeVisible();
+
+    const storage = await page.evaluate(() => (window as Window & { __qaStorageOperations?: Array<{ storage: string; operation: string; key: string | null }> }).__qaStorageOperations ?? []);
+    expect(storage.filter(({ key }) => key !== null && !key.startsWith("lswt-"))).toEqual([]);
+    const networkEvidence = [...network.values()];
+    expect(networkEvidence.filter(({ method }) => method !== "GET" && method !== "HEAD")).toEqual([]);
+    expect(networkEvidence.filter(({ url }) => !url.startsWith(new URL(page.url()).origin))).toEqual([]);
+    expect(downloads).toEqual([]);
+    evidence.push({ id: "PAGES-SITE-3C-QA-ISOLATION", network: networkEvidence, storage, downloads, submission: "blocked-by-unauthenticated-restriction" });
+  });
+
   test("Feedback exposes the four ordered public destinations", async ({ page }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);

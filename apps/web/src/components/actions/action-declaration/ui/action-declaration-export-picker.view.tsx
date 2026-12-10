@@ -58,6 +58,12 @@ export function ActionDeclarationExportPickerView({
         <ActionDeclarationExportPickerHeader form={form} onClose={onClose} />
 
         <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:space-y-5 sm:px-6">
+          {qaPreview ? (
+            <p role="status" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">
+              Exports, copies et partages désactivés dans l’aperçu QA. Les aperçus et la sélection des formats restent disponibles.
+            </p>
+          ) : null}
+
           <ActionDeclarationExportPickerBundleSelection
             orderedBundles={orderedBundles}
             activeBundle={activeBundle}
