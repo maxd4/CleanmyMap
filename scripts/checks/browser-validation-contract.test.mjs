@@ -35,8 +35,12 @@ describe("browser validation contract", () => {
   it("keeps the official Clerk Playwright lane strict and bypass-free", () => {
     const config = read("playwright.config.ts");
 
-    assert.match(config, /PLAYWRIGHT_BASE_URL\?\.trim\(\) \|\| "http:\/\/localhost:3000"/);
-    assert.match(config, /PLAYWRIGHT_BASE_URL must be a local http origin/);
+    assert.match(config, /PLAYWRIGHT_BASE_URL\?\.trim\(\) \|\| \(qaPreviewIsolation \? "http:\/\/127\.0\.0\.1:3000" : "http:\/\/localhost:3000"\)/);
+    assert.match(config, /CMM_PLAYWRIGHT_QA_PREVIEW === "1"/);
+    assert.match(config, /name: "qa preview isolation"/);
+    assert.match(config, /qaPreviewIsolation\s*\? "npm run qa:preview --workspace=apps\/web"/);
+    assert.doesNotMatch(read("e2e/public-interactions-campaign-3a.spec.ts"), /PAGES-SITE-3C QA preview isolates/);
+    assert.match(config, /PLAYWRIGHT_BASE_URL\?\.trim\(\) \|\| \(qaPreviewIsolation \? "http:\/\/127\.0\.0\.1:3000" : "http:\/\/localhost:3000"\)/);
     assert.match(config, /DEV_STRICT_PORT: process\.env\.DEV_STRICT_PORT \?\? "1"/);
     assert.match(config, /CMM_DISABLE_DEV_AUTH_BYPASS: "1"/);
     assert.match(config, /storageState: createRejectedCookieConsentStorageState\(baseURL\)/);

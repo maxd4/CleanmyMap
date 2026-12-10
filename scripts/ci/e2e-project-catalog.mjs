@@ -318,6 +318,7 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
 // ephemeral CI persistent lane).
 const LOCAL_ONLY_E2E_SPECS = Object.freeze([
   /^e2e\/local-authenticated\.spec\.ts$/,
+  /^e2e\/qa-preview-isolation\.spec\.ts$/,
   /^e2e\/messagerie-information-architecture\.spec\.ts$/,
   /^e2e\/mobile-header-authenticated\.test\.ts$/,
   /^e2e\/onboarding-progressive\.spec\.ts$/,

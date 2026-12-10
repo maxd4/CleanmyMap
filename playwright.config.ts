@@ -11,7 +11,8 @@ const clerkCampaignId = buildClerkCampaignId(clerkExecutionId);
 process.env.CMM_E2E_CLERK_CAMPAIGN_ID = clerkCampaignId;
 const clerkArtifacts = resolveClerkRunArtifacts(clerkCampaignId);
 
-const baseURL = process.env.PLAYWRIGHT_BASE_URL?.trim() || "http://localhost:3000";
+const qaPreviewIsolation = process.env.CMM_PLAYWRIGHT_QA_PREVIEW === "1";
+const baseURL = process.env.PLAYWRIGHT_BASE_URL?.trim() || (qaPreviewIsolation ? "http://127.0.0.1:3000" : "http://localhost:3000");
 const parsedBaseURL = new URL(baseURL);
 if (
   parsedBaseURL.protocol !== "http:" ||
@@ -50,6 +51,11 @@ export default defineConfig({
     video: "off",
   },
   projects: [
+    ...(qaPreviewIsolation ? [{
+      name: "qa preview isolation",
+      testMatch: /qa-preview-isolation\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: { cookies: [], origins: [] } },
+    }] : []),
     {
       name: "global setup",
       testMatch: /global\.setup\.ts/,
@@ -252,7 +258,9 @@ export default defineConfig({
     process.env.PLAYWRIGHT_SKIP_WEBSERVER === "1"
       ? undefined
       : {
-          command: "node scripts/dev/playwright-next-validation.mjs --profile compatibility",
+          command: qaPreviewIsolation
+            ? "npm run qa:preview --workspace=apps/web"
+            : "node scripts/dev/playwright-next-validation.mjs --profile compatibility",
           url: baseURL,
           reuseExistingServer: false,
           timeout: 120_000,
