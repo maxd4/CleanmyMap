@@ -204,7 +204,7 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     await expect(page.getByRole("dialog", { name: "Connexion requise" })).toBeVisible();
 
     const storage = await page.evaluate(() => (window as Window & { __qaStorageOperations?: Array<{ storage: string; operation: string; key: string | null }> }).__qaStorageOperations ?? []);
-    expect(storage.filter(({ key }) => key !== null && !key.startsWith("lswt-"))).toEqual([]);
+    expect(storage.every(({ storage: area, operation, key }) => area === "localStorage" && operation === "setItem" && key?.startsWith("lswt-"))).toBe(true);
     const networkEvidence = [...network.values()];
     expect(networkEvidence.filter(({ method }) => method !== "GET" && method !== "HEAD")).toEqual([]);
     expect(networkEvidence.filter(({ url }) => !url.startsWith(new URL(page.url()).origin))).toEqual([]);
