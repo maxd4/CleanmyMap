@@ -55,7 +55,7 @@ test("la modification du mode d'identité publique persiste après rechargement"
       response.request().method() === "PATCH"
       && new URL(response.url()).pathname === "/api/account/age-band",
     );
-    await targetRadio.check();
+    await targetRadio.click();
     const saveResponse = await savePromise;
     expect(saveResponse.status()).toBe(200);
     await expect(targetRadio).toBeChecked();
@@ -75,7 +75,7 @@ test("la modification du mode d'identité publique persiste après rechargement"
         response.request().method() === "PATCH"
         && new URL(response.url()).pathname === "/api/account/age-band",
       ).catch(() => null);
-      await restoreRadio.check().catch(() => undefined);
+      await restoreRadio.click().catch(() => undefined);
       await restorePromise;
     }
   }

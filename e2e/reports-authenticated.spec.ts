@@ -37,7 +37,7 @@ async function seedEligibleReportAction(): Promise<string> {
     waste_kg: 12.5,
     cigarette_butts: 150,
     duration_minutes: 60,
-    participants_count: 5,
+    volunteers_count: 5,
     status: "approved",
     published_at: new Date().toISOString(),
     notes: `E2E_FIXTURE:reports-authenticated:v1:${id}`,
