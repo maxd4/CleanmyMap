@@ -62,6 +62,16 @@ async function cleanupReportFixtures({
   if (generationId) {
     const sharesResult = await client.from("report_generation_pdf_shares").delete().eq("generation_id", generationId);
     if (sharesResult.error) throw new Error(`Unable to clean up report shares: ${sharesResult.error.message}`);
+    const artifactRows = await client
+      .from("report_generation_pdf_artifacts")
+      .select("storage_path")
+      .eq("generation_id", generationId);
+    if (artifactRows.error) throw new Error(`Unable to inspect report PDF fixtures: ${artifactRows.error.message}`);
+    const storagePaths = [...new Set((artifactRows.data ?? []).map((artifact) => artifact.storage_path).filter(Boolean))];
+    if (storagePaths.length > 0) {
+      const storageResult = await client.storage.from("reports").remove(storagePaths);
+      if (storageResult.error) throw new Error(`Unable to clean up report PDF objects: ${storageResult.error.message}`);
+    }
     const artifactsResult = await client.from("report_generation_pdf_artifacts").delete().eq("generation_id", generationId);
     if (artifactsResult.error) throw new Error(`Unable to clean up report PDF artifacts: ${artifactsResult.error.message}`);
     const generationResult = await client.from("report_generations").delete().eq("id", generationId);
