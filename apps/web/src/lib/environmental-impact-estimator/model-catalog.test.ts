@@ -11,7 +11,7 @@ import {
   STANDARD_HOSTERS,
   type AiModelRecord,
 } from "./model-catalog";
-import { resolveEcologitsModelReference } from "./ecologits-model-reference";
+import { resolveEcologitsModelReference, resolveEcologitsReferenceIdentity } from "./ecologits-model-reference";
 import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
 
 describe("model-catalog", () => {
@@ -32,7 +32,7 @@ describe("model-catalog", () => {
   });
 
   it("keeps reasoning-only selectable identities on the generic fallback without asserting an architecture", () => {
-    const ids = ["anthropic/claude-fable-5.2", "anthropic/claude-haiku-5.5", "deepseek/deepseek-v4-pro-0813", "openai/gpt-6.1-terra"];
+    const ids = ["deepseek/deepseek-v4-pro-0813"];
     for (const id of ids) {
       const reference = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === id);
       expect(reference?.evidence).toBe("SELECTION_ONLY");
@@ -43,6 +43,95 @@ describe("model-catalog", () => {
       expect(result.scientificTrace.model.id).toBe(id);
       expect(result.scientificTrace.architecture.activeParametersBillion).toBeNull();
     }
+  });
+
+  it("qualifies model-family hypotheses without presenting them as provider architecture", () => {
+    const ids = [
+      "openai/gpt-6.2-astra", "openai/gpt-6.2-sol", "openai/gpt-6.1-terra",
+      "anthropic/claude-fable-5.2", "anthropic/claude-haiku-5.5", "google/gemini-3.1-pro",
+    ];
+    for (const id of ids) {
+      const reference = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === id);
+      expect(reference?.evidence).toBe("CMM_HYPOTHESIS");
+      if (reference?.evidence !== "CMM_HYPOTHESIS") continue;
+      expect(reference.reviewedOn).toBe("2026-12-11");
+      expect(reference.confidence).toBe("LOW");
+      expect(reference.sourceUrls.length).toBeGreaterThanOrEqual(2);
+      expect(reference.comparability).toBeTruthy();
+      expect(reference.criteria.length).toBeGreaterThan(0);
+      expect(reference.limitations.length).toBeGreaterThan(0);
+      expect(reference.scenarios.low.active).toBeLessThanOrEqual(reference.scenarios.central.active);
+      expect(reference.scenarios.central.active).toBeLessThanOrEqual(reference.scenarios.high.active);
+      expect(reference.scenarios.low.total).toBeLessThanOrEqual(reference.scenarios.central.total);
+      expect(reference.scenarios.central.total).toBeLessThanOrEqual(reference.scenarios.high.total);
+      expect(reference.scenarios.high.total).toBeGreaterThanOrEqual(reference.scenarios.high.active);
+      const selection = listAiModelSelections().find((item) => item.id === id);
+      expect(selection?.publisher).toBe(reference.publisher);
+    }
+    for (const id of ids) {
+      const declaration = estimatePersonalAiFootprint({ modelId: id, textUsage: { totalTokens: 1_000 }, region: "UNKNOWN" });
+      expect(declaration.scientificTrace.method).toBe("GENERIC_FALLBACK");
+      expect(declaration.scientificTrace.architecture.activeParametersBillion).toBeNull();
+    }
+    const referenceIds = AI_MODEL_ARCHITECTURE_REFERENCES.map((item) => item.id);
+    expect(new Set(referenceIds).size).toBe(referenceIds.length);
+  });
+
+  it("covers current provider generations with the right evidence owner", () => {
+    const expectedEvidence = new Map([
+      ["openai/gpt-6.2-astra", "CMM_HYPOTHESIS"],
+      ["anthropic/claude-opus-5.5", "ECOLOGITS_REFERENCE"],
+      ["google/gemini-3.8-flash", "ECOLOGITS_REFERENCE"],
+      ["mistralai/mistral-large-4", "EXTERNAL_DOCUMENTED"],
+      ["deepseek/deepseek-v4-pro", "EXTERNAL_DOCUMENTED"],
+      ["qwen/qwen3.8-27b", "EXTERNAL_DOCUMENTED"],
+    ] as const);
+    for (const [id, evidence] of expectedEvidence) {
+      const reference = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === id);
+      expect(reference?.evidence, id).toBe(evidence);
+      expect(reference?.publisher).toBeTruthy();
+    }
+    const gptRange = resolveEcologitsReferenceIdentity({ provider: "openai", name: "gpt-6-luna", exactVersion: true });
+    expect(gptRange.status).toBe("RANGE_OR_WARNING");
+    if (gptRange.status === "RANGE_OR_WARNING") {
+      expect(gptRange.architecture.confidence).toBe("LOW");
+      expect(gptRange.architecture.activeParametersBillion).toEqual({ min: 3.8, max: 11 });
+      expect(gptRange.details.join(" ")).toContain("model-arch-not-released");
+    }
+    const gemini = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "google/gemini-3.8-flash");
+    expect(gemini?.evidence).toBe("ECOLOGITS_REFERENCE");
+    if (gemini?.evidence === "ECOLOGITS_REFERENCE") {
+      const resolution = resolveEcologitsReferenceIdentity(gemini.ecologitsReference);
+      expect(resolution.status).toBe("RANGE_OR_WARNING");
+      if (resolution.status === "RANGE_OR_WARNING") {
+        expect(resolution.architecture.activeParametersBillion).toEqual({ min: 75, max: 200 });
+        expect(resolution.architecture.totalParametersBillion).toBe(750);
+      }
+    }
+    const mistral = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "mistralai/mistral-large-4");
+    const qwen = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "qwen/qwen3.8-27b");
+    expect(mistral).toMatchObject({ evidence: "EXTERNAL_DOCUMENTED", architecture: { type: "moe", active: 52, total: 1050 } });
+    expect(qwen).toMatchObject({ evidence: "EXTERNAL_DOCUMENTED", architecture: { type: "dense", active: 27, total: 27 } });
+  });
+
+  it("keeps DeepSeek V4 published asymmetric input and output sizes distinct", () => {
+    const reference = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "deepseek/deepseek-flash");
+    expect(reference?.evidence).toBe("EXTERNAL_DOCUMENTED_ASYMMETRIC");
+    if (reference?.evidence !== "EXTERNAL_DOCUMENTED_ASYMMETRIC") return;
+    expect(reference.publisher).toBe("DeepSeek");
+    expect(reference.architecture).toEqual({ type: "asymmetric", inputActive: 8, outputActive: 16, total: 552 });
+    expect(reference.limitations.join(" ")).toContain("tokens générés");
+    const estimate = estimatePersonalAiFootprint({
+      modelId: "deepseek/deepseek-flash",
+      textUsage: { inputTokens: 10, outputTokens: 5, totalTokens: 15, granularity: "PER_REQUEST" },
+      requestCount: 1,
+      region: "FR",
+    });
+    expect(estimate.scientificTrace.architecture).toMatchObject({
+      activeParametersBillion: 16,
+      totalParametersBillion: 552,
+      evidence: "EXTERNAL_DOCUMENTED",
+    });
   });
 
   it("contient un catalogue de modèles variés avec identifiants uniques", () => {
@@ -189,6 +278,7 @@ describe("model-catalog", () => {
       activeParametersBillion: { min: 3.8, max: 11 },
       totalParametersBillion: 38,
       qualification: "UPSTREAM_ESTIMATE",
+      confidence: "LOW",
       warningCodes: ["model-arch-not-released", "model-arch-multimodal"],
     });
     expect(resolution.details.join(" ")).toContain("intervalle EcoLogits");

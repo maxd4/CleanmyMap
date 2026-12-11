@@ -35,12 +35,17 @@ describe("personal-ai-scenario-estimator", () => {
       expect(usageProfile.qualification).toBe("ASSUMPTION");
       expect(usageProfile.profiles.reduce((sum, item) => sum + item.count * (item.inputTokens + item.outputTokens), 0)).toBe(15_000_000_000);
       expect(architectures.low?.evidence).toBe("ECOLOGITS_ESTIMATE");
+      expect(architectures.low?.sourceUrls?.length).toBeGreaterThan(0);
+      expect(architectures.low?.reviewedOn).toBe("2026-12-11");
+      expect(architectures.central?.evidence).toBe("CMM_HYPOTHESIS");
+      expect(architectures.central?.sourceUrls?.length).toBeGreaterThan(0);
       expect(architectures.high?.activeParametersBillion).toBeGreaterThan(architectures.low!.activeParametersBillion);
-      expect(scenario.centralIsIndependentReference).toBe(true);
+      expect(scenario.centralIsIndependentReference).toBe(false);
       const centralEnergy = results.central.physicalTotals.facilityEnergyKwh!;
       const lowEnergy = results.low.physicalTotals.facilityEnergyKwh!;
       const highEnergy = results.high.physicalTotals.facilityEnergyKwh!;
-      expect(centralEnergy < lowEnergy || centralEnergy > highEnergy).toBe(true);
+      expect(centralEnergy).toBeGreaterThan(lowEnergy);
+      expect(centralEnergy).toBeLessThan(highEnergy);
       expect(results.low.physicalTotals.facilityEnergyKwh).toBeGreaterThan(0);
       expect(results.central.physicalTotals.facilityEnergyKwh).toBeGreaterThan(0);
       expect(results.high.physicalTotals.facilityEnergyKwh).toBeGreaterThan(0);
@@ -54,7 +59,7 @@ describe("personal-ai-scenario-estimator", () => {
         expect(results.low.physicalTotals.indirectWaterLiters).toBeNull();
       }
     }
-    expect(result.cases[0]?.results.central.methodologyNotes.join(" ")).toContain("scénario générique historique");
+    expect(result.cases[0]?.architectures.central?.notes.join(" ")).toContain("milieu arithmétique");
     expect(result.scientificTrace).toMatchObject({ schemaVersion: "ai-footprint-scenario-matrix-trace-v1", chain: "AI_ENVIRONMENTAL_FOOTPRINT", comparableModelWeighting: "NONE_UNLESS_DOCUMENTED" });
   });
 
@@ -81,10 +86,51 @@ describe("personal-ai-scenario-estimator", () => {
     expect(scenario.results.central.physicalTotals.operationalKgCo2e).toBeNull();
   });
 
+  it("runs explicit low, central, and high architecture simulations for current unresolved models", () => {
+    const cases = [
+      { id: "openai/gpt-6.2-astra", low: [150, 1500], central: [325, 1500], high: [500, 1500] },
+      { id: "anthropic/claude-fable-5.2", low: [134, 1340], central: [267, 1340], high: [400, 1340] },
+      { id: "anthropic/claude-haiku-5.5", low: [10, 10], central: [22.5, 22.5], high: [35, 35] },
+      { id: "google/gemini-3.1-pro", low: [120, 1200], central: [240, 1200], high: [360, 1200] },
+    ] as const;
+    for (const candidate of cases) {
+      const result = estimatePersonalAiScenarioMatrix({
+        input: { modelId: candidate.id, textUsage: { inputTokens: 1_000, outputTokens: 1_000, totalTokens: 2_000, granularity: "PER_REQUEST" }, requestCount: 1, region: "FR" },
+      });
+      const scenario = result.cases[0]!;
+      for (const level of ["low", "central", "high"] as const) {
+        expect(scenario.architectures[level]).toMatchObject({
+          activeParametersBillion: candidate[level][0],
+          totalParametersBillion: candidate[level][1],
+          evidence: "CMM_HYPOTHESIS",
+          confidence: "LOW",
+        });
+      }
+      expect(scenario.centralIsIndependentReference).toBe(false);
+      expect(scenario.architectures.central?.notes.join(" ")).toMatch(/simulation|hypothèse|plage/i);
+      expect(scenario.results.low.physicalTotals.itEnergyKwh).toBeLessThan(scenario.results.central.physicalTotals.itEnergyKwh!);
+      expect(scenario.results.central.physicalTotals.itEnergyKwh).toBeLessThan(scenario.results.high.physicalTotals.itEnergyKwh!);
+    }
+  });
+
+  it("uses DeepSeek V4 Flash's published output-active count for generated tokens", () => {
+    const result = estimatePersonalAiScenarioMatrix({
+      input: { modelId: "deepseek/deepseek-flash", textUsage: { inputTokens: 1_000, outputTokens: 500, totalTokens: 1_500, granularity: "PER_REQUEST" }, requestCount: 1, region: "FR" },
+    });
+    for (const level of ["low", "central", "high"] as const) {
+      expect(result.cases[0]!.architectures[level]).toMatchObject({
+        activeParametersBillion: 16,
+        totalParametersBillion: 552,
+        evidence: "EXTERNAL_DOCUMENTED",
+      });
+    }
+    expect(result.cases[0]!.architectures.central?.notes.join(" ")).toContain("8 B actifs sur les tokens d'entrée");
+  });
+
   it("keeps estimation available for an unknown proprietary model with an explicit generic scenario", () => {
     const result = estimatePersonalAiScenarioMatrix({
       input: {
-        modelId: "anthropic/claude-fable-5.2",
+        modelId: "anthropic/claude-unknown-proprietary",
         textUsage: { totalTokens: 2_000_000, inputTokens: 1_200_000, outputTokens: 800_000 },
         executionEnvironment: "cloud_api",
         region: "UNKNOWN",
@@ -97,7 +143,7 @@ describe("personal-ai-scenario-estimator", () => {
     expect(scenario.results.high.scientificTrace.method).toBe("GENERIC_FALLBACK");
     expect(scenario.results.low.physicalTotals.itEnergyKwh).toBeGreaterThan(0);
     expect(scenario.results.high.physicalTotals.itEnergyKwh).toBeGreaterThan(scenario.results.low.physicalTotals.itEnergyKwh!);
-    expect(scenario.results.central.scientificTrace.model.id).toBe("anthropic/claude-fable-5.2");
+    expect(scenario.results.central.scientificTrace.model.id).toBe("anthropic/claude-unknown-proprietary");
     expect(scenario.results.central.scientificTrace.architecture).toMatchObject({ evidence: null });
     expect(scenario.results.central.scientificTrace.limits.join(" ")).toMatch(/générique|architecture/i);
   });

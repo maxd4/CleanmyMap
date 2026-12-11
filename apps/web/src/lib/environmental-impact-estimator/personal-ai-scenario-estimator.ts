@@ -225,7 +225,7 @@ function architectureScenarios(input: PersonalAiFootprintInput): {
       const exact: AiModelArchitectureScenario = {
         activeParametersBillion: resolution.architecture.activeParametersBillion!,
         totalParametersBillion: resolution.architecture.totalParametersBillion!,
-        evidence: "ECOLOGITS_EXACT", source: resolution.source, notes: [],
+        evidence: "ECOLOGITS_EXACT", source: resolution.source, sourceUrls: resolution.sourceUrls, notes: [],
       };
       return { low: exact, central: exact, high: exact, comparisons: [{ id: record.id, source: resolution.source, architecture: exact }], range: false };
     }
@@ -246,9 +246,21 @@ function architectureScenarios(input: PersonalAiFootprintInput): {
         activeParametersBillion: active.low,
         totalParametersBillion: total.low,
         evidence: "ECOLOGITS_ESTIMATE", source: resolution.source, notes: resolution.details,
+        sourceUrls: resolution.sourceUrls,
+        reviewedOn: "2026-12-11",
+        confidence: resolution.architecture.confidence,
+      };
+      const central: AiModelArchitectureScenario = {
+        activeParametersBillion: (active.low + active.high) / 2,
+        totalParametersBillion: (total.low + total.high) / 2,
+        evidence: "CMM_HYPOTHESIS", source: resolution.source,
+        notes: [...resolution.details, "Centre CleanMyMap calculé comme milieu arithmétique des bornes EcoLogits; hypothèse de simulation, ni valeur observée ni estimation fournisseur."],
+        sourceUrls: resolution.sourceUrls,
+        reviewedOn: "2026-12-11",
+        confidence: resolution.architecture.confidence,
       };
       const high: AiModelArchitectureScenario = { ...low, activeParametersBillion: active.high, totalParametersBillion: total.high };
-      return { low, central: null, high, comparisons: [{ id: record.id, source: resolution.source, architecture: low }, { id: `${record.id}:high`, source: resolution.source, architecture: high }], range: true };
+      return { low, central, high, comparisons: [{ id: record.id, source: resolution.source, architecture: low }, { id: `${record.id}:high`, source: resolution.source, architecture: high }], range: true };
     }
   }
 
@@ -259,7 +271,7 @@ function architectureScenarios(input: PersonalAiFootprintInput): {
       const exact: AiModelArchitectureScenario = {
         activeParametersBillion: resolution.architecture.activeParametersBillion!,
         totalParametersBillion: resolution.architecture.totalParametersBillion!,
-        evidence: "ECOLOGITS_EXACT", source: resolution.source, notes: [],
+        evidence: "ECOLOGITS_EXACT", source: resolution.source, sourceUrls: resolution.sourceUrls, notes: [],
       };
       return { low: exact, central: exact, high: exact, comparisons: [{ id: reference.id, source: resolution.source, architecture: exact }], range: false };
     }
@@ -271,9 +283,21 @@ function architectureScenarios(input: PersonalAiFootprintInput): {
         activeParametersBillion: active.low,
         totalParametersBillion: total.low,
         evidence: "ECOLOGITS_ESTIMATE", source: resolution.source, notes: resolution.details,
+        sourceUrls: resolution.sourceUrls,
+        reviewedOn: "2026-12-11",
+        confidence: resolution.architecture.confidence,
+      };
+      const central: AiModelArchitectureScenario = {
+        activeParametersBillion: (active.low + active.high) / 2,
+        totalParametersBillion: (total.low + total.high) / 2,
+        evidence: "CMM_HYPOTHESIS", source: resolution.source,
+        notes: [...resolution.details, "Centre CleanMyMap calculé comme milieu arithmétique des bornes EcoLogits; hypothèse de simulation, ni valeur observée ni estimation fournisseur."],
+        sourceUrls: resolution.sourceUrls,
+        reviewedOn: "2026-12-11",
+        confidence: resolution.architecture.confidence,
       };
       const high: AiModelArchitectureScenario = { ...low, activeParametersBillion: active.high, totalParametersBillion: total.high };
-      return { low, central: null, high, comparisons: [{ id: reference.id, source: resolution.source, architecture: low }, { id: `${reference.id}:high`, source: resolution.source, architecture: high }], range: true };
+      return { low, central, high, comparisons: [{ id: reference.id, source: resolution.source, architecture: low }, { id: `${reference.id}:high`, source: resolution.source, architecture: high }], range: true };
     }
   }
   if (reference?.evidence === "EXTERNAL_DOCUMENTED") {
@@ -281,8 +305,32 @@ function architectureScenarios(input: PersonalAiFootprintInput): {
       activeParametersBillion: reference.architecture.active,
       totalParametersBillion: reference.architecture.total,
       evidence: "EXTERNAL_DOCUMENTED", source: reference.source, notes: reference.limitations,
+      sourceUrls: reference.sourceUrls ?? [reference.source],
     };
     return { low: documented, central: documented, high: documented, comparisons: [{ id: reference.id, source: reference.source, architecture: documented }], range: false };
+  }
+  if (reference?.evidence === "EXTERNAL_DOCUMENTED_ASYMMETRIC") {
+    const documented: AiModelArchitectureScenario = {
+      activeParametersBillion: reference.architecture.outputActive,
+      totalParametersBillion: reference.architecture.total,
+      evidence: "EXTERNAL_DOCUMENTED", source: reference.source,
+      sourceUrls: reference.sourceUrls ?? [reference.source],
+      notes: [...reference.limitations, `Architecture asymétrique documentée: ${reference.architecture.inputActive} B actifs sur les tokens d'entrée et ${reference.architecture.outputActive} B sur les tokens générés; seul ce dernier compte alimente le scénario de génération.`],
+      confidence: "HIGH",
+    };
+    return { low: documented, central: documented, high: documented, comparisons: [{ id: reference.id, source: reference.source, architecture: documented }], range: false };
+  }
+  if (reference?.evidence === "CMM_HYPOTHESIS") {
+    const scenario = (level: "low" | "central" | "high"): AiModelArchitectureScenario => ({
+      activeParametersBillion: reference.scenarios[level].active,
+      totalParametersBillion: reference.scenarios[level].total,
+      evidence: "CMM_HYPOTHESIS", source: reference.source,
+      notes: [reference.comparability, ...reference.criteria, ...reference.limitations],
+      sourceUrls: reference.sourceUrls,
+      reviewedOn: reference.reviewedOn,
+      confidence: reference.confidence,
+    });
+    return { low: scenario("low"), central: scenario("central"), high: scenario("high"), comparisons: [], range: true };
   }
   return { low: null, central: null, high: null, comparisons: [], range: false };
 }
@@ -575,7 +623,7 @@ export function estimatePersonalAiScenarioMatrix(params: {
           central: run("central", architecture.central),
           high: run("high", architecture.high),
         },
-        centralIsIndependentReference: architecture.range && !measuredEnergy,
+        centralIsIndependentReference: architecture.range && architecture.central === null && !measuredEnergy,
         individualComparisons: architecture.comparisons.map((comparison) => ({
           id: comparison.id,
           source: comparison.source,
@@ -583,7 +631,7 @@ export function estimatePersonalAiScenarioMatrix(params: {
         })),
         limits: [
           "Aucune pondération de modèles comparables n'est appliquée sans pondérations documentées.",
-          ...(architecture.range ? ["La plage EcoLogits fournit les scénarios bas et haut; aucun centre des bornes n'est inféré. La valeur centrale est une référence générique CleanMyMap indépendante, non un point central de cette plage."] : []),
+          ...(architecture.range && architecture.central ? [`La plage de paramètres comporte un scénario central ${architecture.central.evidence}; ce point de sensibilité ne constitue pas un intervalle probabiliste.`] : []),
           ...(usageProfile.qualification === "ASSUMPTION" ? ["Le profil d'usage et/ou la reconstruction des requêtes est une hypothèse synthétique."] : []),
           ...(hosting.region === "UNKNOWN" ? ["Région inconnue : les facteurs carbone et eau indirecte dépendants de la région restent NA."] : []),
           ...(hosting.qualification === "ASSUMPTION" ? [`PUE ${hosting.pue} classé ASSUMPTION; source : ${hosting.source ?? "non renseignée"}.`] : []),

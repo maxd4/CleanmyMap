@@ -23,6 +23,9 @@ type ScientificProofStatus =
   | "PROXY"
   | "NA";
 
+/** Qualitative confidence only; this is not a probability or a numerical correction. */
+export type ScientificConfidenceLevel = "HIGH" | "MEDIUM" | "LOW";
+
 export type AccountingScopeType =
   | "CLEANMYMAP_PRODUCTION"
   | "CLEANMYMAP_DEVELOPMENT"

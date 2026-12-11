@@ -21,6 +21,7 @@ export function resolveModelContext(input: PersonalAiFootprintInput, notes: stri
           totalParametersBillion: reference.architecture.totalParametersBillion!,
           evidence: "ECOLOGITS_EXACT" as const,
           source: reference.source,
+          sourceUrls: reference.sourceUrls,
           notes: [],
         }
       : undefined;
@@ -50,6 +51,7 @@ export function resolveModelContext(input: PersonalAiFootprintInput, notes: stri
             totalParametersBillion: reference.architecture.totalParametersBillion!,
             evidence: "ECOLOGITS_EXACT",
             source: reference.source,
+            sourceUrls: reference.sourceUrls,
             notes: [],
           }
         : undefined,
@@ -70,7 +72,7 @@ export function resolveModelContext(input: PersonalAiFootprintInput, notes: stri
       return { architectureScenario: {
         activeParametersBillion: resolution.architecture.activeParametersBillion!,
         totalParametersBillion: resolution.architecture.totalParametersBillion!,
-        evidence: "ECOLOGITS_EXACT", source: resolution.source, notes: [],
+        evidence: "ECOLOGITS_EXACT", source: resolution.source, sourceUrls: resolution.sourceUrls, notes: [],
       } };
     }
     if (resolution.status === "RANGE_OR_WARNING" &&
@@ -81,6 +83,8 @@ export function resolveModelContext(input: PersonalAiFootprintInput, notes: stri
         activeParametersBillion: resolution.architecture.activeParametersBillion.min,
         totalParametersBillion: resolution.architecture.totalParametersBillion,
         evidence: "ECOLOGITS_ESTIMATE", source: resolution.source, notes: resolution.details,
+        confidence: resolution.architecture.confidence,
+        sourceUrls: resolution.sourceUrls,
       } };
     }
   }
@@ -88,11 +92,28 @@ export function resolveModelContext(input: PersonalAiFootprintInput, notes: stri
     return { architectureScenario: {
       activeParametersBillion: referenceRecord.architecture.active,
       totalParametersBillion: referenceRecord.architecture.total,
-      evidence: "EXTERNAL_DOCUMENTED", source: referenceRecord.source, notes: referenceRecord.limitations,
+      evidence: "EXTERNAL_DOCUMENTED", source: referenceRecord.source, sourceUrls: referenceRecord.sourceUrls ?? [referenceRecord.source], notes: referenceRecord.limitations,
     } };
+  }
+  if (referenceRecord?.evidence === "EXTERNAL_DOCUMENTED_ASYMMETRIC") {
+    const architectureScenario: AiModelArchitectureScenario = {
+      activeParametersBillion: referenceRecord.architecture.outputActive,
+      totalParametersBillion: referenceRecord.architecture.total,
+      evidence: "EXTERNAL_DOCUMENTED",
+      source: referenceRecord.source,
+      sourceUrls: referenceRecord.sourceUrls ?? [referenceRecord.source],
+      notes: [...referenceRecord.limitations, `Architecture asymétrique documentée: ${referenceRecord.architecture.inputActive} B actifs sur les tokens d'entrée et ${referenceRecord.architecture.outputActive} B sur les tokens générés; l'estimateur de génération utilise ${referenceRecord.architecture.outputActive} B actifs.`],
+      confidence: "HIGH",
+    };
+    return { architectureScenario };
   }
   if (referenceRecord?.evidence === "CONFLICTING_SOURCES") {
     notes.push(`Sources d'architecture divergentes pour ${referenceRecord.name}; aucun scalaire n'est activé. ${referenceRecord.limitations.join(" ")}`);
+  }
+
+  if (referenceRecord?.evidence === "CMM_HYPOTHESIS") {
+    notes.push(`Référentiel de scénarios hypothétiques disponible pour ${referenceRecord.name}; aucun scénario n'est choisi automatiquement pour une estimation de déclaration. ${referenceRecord.limitations.join(" ")}`);
+    return {};
   }
 
   notes.push(`Modèle "${input.modelId}" non répertorié dans le catalogue de calcul standard : scénario générique conservé en dernier recours.`);

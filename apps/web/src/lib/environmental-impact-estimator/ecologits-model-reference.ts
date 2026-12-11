@@ -1,5 +1,6 @@
 import { ECOLOGITS_VERSION, isParametersMoE, isRangeValue, models } from "@ecologits/ecologits.js";
 import type { AiModelArchitecture, AiModelRecord } from "./model-catalog";
+import type { ScientificConfidenceLevel } from "./scientific-registry";
 
 type EcoLogitsParameterValue = number | { readonly min: number; readonly max: number } | null;
 
@@ -8,15 +9,17 @@ type EcoLogitsArchitectureEvidence = {
   readonly activeParametersBillion: EcoLogitsParameterValue;
   readonly totalParametersBillion: EcoLogitsParameterValue;
   readonly qualification: "UPSTREAM_SCALAR" | "UPSTREAM_ESTIMATE";
+  readonly confidence: ScientificConfidenceLevel;
   readonly warningCodes: readonly string[];
 };
 
 export type EcologitsModelReferenceResolution =
-  | { readonly status: "EXACT_SCALAR"; readonly architecture: AiModelArchitecture; readonly source: string }
+  | { readonly status: "EXACT_SCALAR"; readonly architecture: AiModelArchitecture; readonly source: string; readonly sourceUrls: readonly string[] }
   | {
       readonly status: "RANGE_OR_WARNING";
       readonly details: readonly string[];
       readonly source: string;
+      readonly sourceUrls: readonly string[];
       readonly architecture: EcoLogitsArchitectureEvidence;
     }
   | { readonly status: "UNAVAILABLE" };
@@ -65,6 +68,9 @@ export function resolveEcologitsReferenceIdentity(
     qualification: isRangeValue(values.active) || isRangeValue(values.total)
       ? "UPSTREAM_ESTIMATE"
       : "UPSTREAM_SCALAR",
+    confidence: isRangeValue(values.active) || isRangeValue(values.total) || upstream.warnings.length > 0
+      ? "LOW"
+      : "HIGH",
     warningCodes: upstream.warnings.map((warning) => warning.code),
   };
 
@@ -81,12 +87,13 @@ export function resolveEcologitsReferenceIdentity(
   if (!exactUpstreamIdentity || activeScalar === null || totalScalar === null || details.length > 0 || (cmmArchitecture && !roundedMatch)) {
     if (activeScalar !== null && totalScalar !== null && !roundedMatch) details.push("Les valeurs amont ne correspondent pas aux valeurs CMM à la précision publiée; aucune substitution automatique.");
     if (!exactUpstreamIdentity) details.push("Correspondance de famille seulement : version amont non identique à la version CMM.");
-    return { status: "RANGE_OR_WARNING", details, source, architecture: evidenceArchitecture };
+    return { status: "RANGE_OR_WARNING", details, source, sourceUrls: upstream.sources, architecture: evidenceArchitecture };
   }
 
   return {
     status: "EXACT_SCALAR",
     source,
+    sourceUrls: upstream.sources,
     architecture: {
       type: values.type,
       activeParametersBillion: activeScalar,

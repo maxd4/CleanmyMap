@@ -1,4 +1,4 @@
-import type { MultimodalCategory } from "./scientific-registry";
+import type { MultimodalCategory, ScientificConfidenceLevel } from "./scientific-registry";
 
 /**
  * Catalogue canonique des modèles d'IA pour l'estimateur personnel d'empreinte environnementale.
@@ -563,6 +563,38 @@ export type AiModelArchitectureReference =
       readonly evidence: "EXTERNAL_DOCUMENTED";
       readonly architecture: { readonly type: "dense" | "moe"; readonly active: number; readonly total: number };
       readonly source: string;
+      readonly sourceUrls?: readonly string[];
+      readonly limitations: readonly string[];
+    }
+  | {
+      /** CleanMyMap sensitivity hypotheses; never an assertion about provider architecture. */
+      readonly id: string;
+      readonly aliases: readonly string[];
+      readonly name: string;
+      readonly publisher: string;
+      readonly evidence: "CMM_HYPOTHESIS";
+      readonly source: string;
+      readonly sourceUrls: readonly string[];
+      readonly reviewedOn: string;
+      readonly confidence: ScientificConfidenceLevel;
+      readonly comparability: string;
+      readonly criteria: readonly string[];
+      readonly limitations: readonly string[];
+      readonly scenarios: Readonly<Record<"low" | "central" | "high", {
+        readonly active: number;
+        readonly total: number;
+      }>>;
+    }
+  | {
+      /** Published asymmetric active counts; the simulator consumes output-token counts. */
+      readonly id: string;
+      readonly aliases: readonly string[];
+      readonly name: string;
+      readonly publisher: string;
+      readonly evidence: "EXTERNAL_DOCUMENTED_ASYMMETRIC";
+      readonly architecture: { readonly type: "asymmetric"; readonly inputActive: number; readonly outputActive: number; readonly total: number };
+      readonly source: string;
+      readonly sourceUrls?: readonly string[];
       readonly limitations: readonly string[];
     }
   | {
@@ -591,6 +623,9 @@ export type AiModelArchitectureScenario = {
   readonly evidence: "ECOLOGITS_EXACT" | "EXTERNAL_DOCUMENTED" | "ECOLOGITS_ESTIMATE" | "CMM_HYPOTHESIS" | "VALIDATED_EQUIVALENCE";
   readonly source: string;
   readonly notes: readonly string[];
+  readonly confidence?: ScientificConfidenceLevel;
+  readonly sourceUrls?: readonly string[];
+  readonly reviewedOn?: string;
 };
 
 /** Reference-only records stay out of listAiModels and the declaration selector. */
@@ -625,10 +660,16 @@ export const AI_MODEL_ARCHITECTURE_REFERENCES: readonly AiModelArchitectureRefer
   { id: "mistralai/mistral-small-4", aliases: ["Mistral Small 4"], name: "Mistral Small 4", publisher: "Mistral AI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "mistralai", name: "mistral-small-2603" } },
   { id: "google/gemma-4-26b-a4b", aliases: ["Gemma 4 26B A4B"], name: "Gemma 4 26B A4B", publisher: "Google", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "google_genai", name: "gemma-4-26b-a4b-it" } },
   { id: "openai/gpt-oss-120b", aliases: ["gpt-oss-120b"], name: "gpt-oss-120b", publisher: "OpenAI", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "huggingface_hub", name: "openai/gpt-oss-120b", exactVersion: true } },
-  { id: "anthropic/claude-fable-5.2", aliases: ["Claude Fable 5.2"], name: "Claude Fable 5.2", publisher: "Anthropic", evidence: "SELECTION_ONLY", source: "https://platform.claude.com/docs/en/build-with-claude/effort", limitations: ["Niveaux natifs de raisonnement documentés; architecture inconnue et aucune correspondance EcoLogits activée."] },
-  { id: "anthropic/claude-haiku-5.5", aliases: ["Claude Haiku 5.5"], name: "Claude Haiku 5.5", publisher: "Anthropic", evidence: "SELECTION_ONLY", source: "https://platform.claude.com/docs/en/build-with-claude/effort", limitations: ["Niveaux natifs de raisonnement documentés; architecture inconnue et aucune correspondance EcoLogits activée."] },
   { id: "deepseek/deepseek-v4-pro-0813", aliases: ["DeepSeek V4 Pro 0813", "deepseek-ai/DeepSeek-V4-Pro-0813"], name: "DeepSeek V4 Pro 0813", publisher: "DeepSeek", evidence: "SELECTION_ONLY", source: "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813", limitations: ["Identité et niveaux natifs référencés; aucune architecture ni correspondance EcoLogits n'est activée par cette entrée."] },
-  { id: "openai/gpt-6.1-terra", aliases: ["GPT-6.1 Terra"], name: "GPT-6.1 Terra", publisher: "OpenAI", evidence: "SELECTION_ONLY", source: "https://developers.openai.com/api/docs/models/gpt-6.1-terra", limitations: ["Identité et niveaux natifs documentés; architecture inconnue et aucune correspondance EcoLogits activée."] },
+  { id: "openai/gpt-6.2-astra", aliases: ["GPT-6.2 Astra"], name: "GPT-6.2 Astra", publisher: "OpenAI", evidence: "CMM_HYPOTHESIS", source: "EcoLogits 0.11.2: openai/gpt-6-astra; adapté à l'API GPT-6.2 Astra, sans équivalence d'architecture attestée.", sourceUrls: ["https://developers.openai.com/api/docs/models/gpt-6.2-astra", "https://developers.openai.com/api/docs/models/gpt-6-astra", "https://ecologits.ai/dev/methodology/proprietary_models/"], reviewedOn: "2026-12-11", confidence: "LOW", comparability: "Modèle de même gamme commerciale Astra dans la génération immédiatement précédente; seule une plage de sensibilité EcoLogits est transférée, sans supposer la conservation de l'architecture.", criteria: ["Identité de gamme Astra confirmée par le catalogue API OpenAI.", "EcoLogits estime GPT-6 Astra comme MoE total 1 500 B et 150–500 B actifs, avec avertissements architecture non publiée et multimodalité.", "Scénarios bas/haut reprennent les bornes EcoLogits; central = milieu arithmétique CleanMyMap de la plage active."], limitations: ["Aucune taille ni architecture publiée pour GPT-6.2 Astra.", "Les paramètres GPT-6 Astra EcoLogits ne sont pas des paramètres observés et ne démontrent pas ceux de GPT-6.2 Astra.", "Les scénarios sont des hypothèses d'entrée du simulateur uniquement; aucune substitution automatique dans une déclaration utilisateur."], scenarios: { low: { active: 150, total: 1500 }, central: { active: 325, total: 1500 }, high: { active: 500, total: 1500 } } },
+  { id: "openai/gpt-6.2-sol", aliases: ["GPT-6.2 Sol"], name: "GPT-6.2 Sol", publisher: "OpenAI", evidence: "CMM_HYPOTHESIS", source: "EcoLogits 0.11.2: openai/gpt-6-sol; adapté à l'API GPT-6.2 Sol, sans équivalence d'architecture attestée.", sourceUrls: ["https://developers.openai.com/api/docs/models/gpt-6.2-sol", "https://developers.openai.com/api/docs/models/gpt-6-sol", "https://ecologits.ai/dev/methodology/proprietary_models/"], reviewedOn: "2026-12-11", confidence: "LOW", comparability: "Modèle de même gamme commerciale Sol dans la génération immédiatement précédente; seule une plage de sensibilité EcoLogits est transférée, sans supposer la conservation de l'architecture.", criteria: ["Identité de gamme Sol confirmée par le catalogue API OpenAI.", "EcoLogits estime GPT-6 Sol comme MoE total 375 B et 38–112 B actifs, avec avertissements architecture non publiée et multimodalité.", "Scénarios bas/haut reprennent les bornes EcoLogits; central = milieu arithmétique CleanMyMap de la plage active."], limitations: ["Aucune taille ni architecture publiée pour GPT-6.2 Sol.", "Les paramètres GPT-6 Sol EcoLogits ne sont pas des paramètres observés et ne démontrent pas ceux de GPT-6.2 Sol.", "Les scénarios sont des hypothèses d'entrée du simulateur uniquement; aucune substitution automatique dans une déclaration utilisateur."], scenarios: { low: { active: 38, total: 375 }, central: { active: 75, total: 375 }, high: { active: 112, total: 375 } } },
+  { id: "openai/gpt-6.1-terra", aliases: ["GPT-6.1 Terra"], name: "GPT-6.1 Terra", publisher: "OpenAI", evidence: "CMM_HYPOTHESIS", source: "EcoLogits 0.11.2: openai/gpt-6-luna; comparaison indirecte de gamme basée sur le ratio de prix API documenté.", sourceUrls: ["https://developers.openai.com/api/docs/models/gpt-6.1-terra", "https://developers.openai.com/api/docs/models/gpt-6-luna", "https://ecologits.ai/dev/methodology/proprietary_models/"], reviewedOn: "2026-12-11", confidence: "LOW", comparability: "EcoLogits documente l'usage des prix comme indice indirect dans certains cas. Le prix de sortie API Terra (5 $/MTok) est dix fois celui de GPT-6 Luna (0,50 $/MTok); ce ratio sert seulement à définir une hypothèse nominale, pas à prouver une taille.", criteria: ["Base EcoLogits GPT-6 Luna: 38 B total et 3,8–11 B actifs.", "Scénarios bas/haut CleanMyMap appliquent le facteur de prix 10 aux bornes d'actifs et au total; central = milieu de la plage active."], limitations: ["La relation prix/paramètres n'est ni nécessairement linéaire ni spécifique à l'architecture.", "Aucune donnée OpenAI ne confirme une architecture dense/MoE ou un nombre de paramètres de Terra.", "Confiance faible; ces scénarios sont purement hypothétiques et ne sont jamais injectés automatiquement dans une déclaration."], scenarios: { low: { active: 38, total: 380 }, central: { active: 74, total: 380 }, high: { active: 110, total: 380 } } },
+  { id: "anthropic/claude-fable-5.2", aliases: ["Claude Fable 5.2", "claude-fable-5-2"], name: "Claude Fable 5.2", publisher: "Anthropic", evidence: "CMM_HYPOTHESIS", source: "EcoLogits 0.11.2: anthropic/claude-fable-5-1; version antérieure de la même gamme.", sourceUrls: ["https://platform.claude.com/docs/en/models/fable-5-2/overview", "https://platform.claude.com/docs/en/models/fable-5-1/overview", "https://ecologits.ai/dev/methodology/proprietary_models/"], reviewedOn: "2026-12-11", confidence: "LOW", comparability: "Même gamme Fable d'une version antérieure; les bornes EcoLogits servent d'analogue versionné, pas d'identité d'architecture.", criteria: ["EcoLogits estime Claude Fable 5.1 comme MoE total 1 340 B et 134–400 B actifs, avec avertissements architecture non publiée et multimodalité.", "Bas/haut reprennent cette plage; central = milieu arithmétique CleanMyMap."], limitations: ["Anthropic ne publie pas les paramètres de Fable 5.2.", "La version 5.2 est postérieure à la référence EcoLogits; aucun transfert exact n'est revendiqué.", "Hypothèses réservées aux simulations; ne pas afficher MoE comme architecture documentée."], scenarios: { low: { active: 134, total: 1340 }, central: { active: 267, total: 1340 }, high: { active: 400, total: 1340 } } },
+  { id: "anthropic/claude-haiku-5.5", aliases: ["Claude Haiku 5.5", "claude-haiku-5-5"], name: "Claude Haiku 5.5", publisher: "Anthropic", evidence: "CMM_HYPOTHESIS", source: "EcoLogits 0.11.2: anthropic/claude-haiku-4-5-20251001; génération précédente et même gamme Haiku.", sourceUrls: ["https://platform.claude.com/docs/en/models/haiku-5-5/overview", "https://platform.claude.com/docs/en/models/haiku-5-5/whats-new-haiku-5-5", "https://ecologits.ai/dev/methodology/proprietary_models/"], reviewedOn: "2026-12-11", confidence: "LOW", comparability: "Analogue historique de gamme Haiku seulement. L'intervalle de 10–35 B de l'édition 4.5 est converti en trois points de sensibilité; aucun paramètre de l'édition 5.5 n'est inféré comme fait.", criteria: ["EcoLogits fournit pour Haiku 4.5 une plage de 10–35 B sans architecture publiée.", "Bas/haut reprennent les bornes; central = milieu arithmétique CleanMyMap.", "La comparaison par gamme est retenue pour préparer un scénario, et non comme équivalence versionnelle."], limitations: ["Anthropic documente des différences de tokenizer, contexte et capacités entre Haiku 4.5 et 5.5, sans préciser l'architecture ni la taille.", "Paramètres actifs égaux au total est une convention de scénario, pas une preuve d'architecture dense.", "Très faible transposabilité entre générations; simulation seulement, jamais substitution automatique."], scenarios: { low: { active: 10, total: 10 }, central: { active: 22.5, total: 22.5 }, high: { active: 35, total: 35 } } },
+  { id: "google/gemini-3.1-pro", aliases: ["Gemini 3.1 Pro", "gemini-3.1-pro"], name: "Gemini 3.1 Pro", publisher: "Google", evidence: "CMM_HYPOTHESIS", source: "EcoLogits 0.11.2: google_genai/gemini-3.1-pro-preview; alias preview proche, pas une déclaration de taille du modèle GA.", sourceUrls: ["https://ai.google.dev/gemini-api/docs/models", "https://deepmind.google/models/model-cards/", "https://ecologits.ai/dev/methodology/proprietary_models/"], reviewedOn: "2026-12-11", confidence: "LOW", comparability: "Même modèle Pro et même génération; l'identifiant EcoLogits pointe explicitement vers la version preview. Les bornes sont transférées comme plage hypothétique de l'alias GA.", criteria: ["EcoLogits attribue au preview 1 200 B total et 120–360 B actifs, avec avertissements architecture non publiée et multimodalité.", "Bas/haut reprennent la plage; central = milieu arithmétique CleanMyMap."], limitations: ["La relation preview/GA ne garantit pas une architecture identique.", "Google ne publie pas les paramètres de Gemini 3.1 Pro.", "Aucun type MoE n'est déclaré par CleanMyMap pour le modèle GA."], scenarios: { low: { active: 120, total: 1200 }, central: { active: 240, total: 1200 }, high: { active: 360, total: 1200 } } },
+  { id: "deepseek/deepseek-v4-pro", aliases: ["DeepSeek V4 Pro", "deepseek-v4-pro"], name: "DeepSeek V4 Pro", publisher: "DeepSeek", evidence: "EXTERNAL_DOCUMENTED", architecture: { type: "moe", active: 49, total: 1600 }, source: "https://api-docs.deepseek.com/news/news260424/", sourceUrls: ["https://api-docs.deepseek.com/news/news260424/", "https://fe-static.deepseek.com/chat/transparency/deepseek-V4-model-card-EN.pdf"], limitations: ["Paramètres publiés par DeepSeek (1,6 T total / 49 B actifs), pas une mesure indépendante du service API.", "Le fournisseur/hébergeur d'une utilisation donnée reste à établir séparément."] },
+  { id: "deepseek/deepseek-v4-flash", aliases: ["DeepSeek V4 Flash", "deepseek-v4-flash"], name: "DeepSeek V4 Flash", publisher: "DeepSeek", evidence: "EXTERNAL_DOCUMENTED", architecture: { type: "moe", active: 13, total: 284 }, source: "https://api-docs.deepseek.com/news/news260424/", sourceUrls: ["https://api-docs.deepseek.com/news/news260424/", "https://fe-static.deepseek.com/chat/transparency/deepseek-V4-model-card-EN.pdf"], limitations: ["Paramètres publiés par DeepSeek (284 B total / 13 B actifs); version V4 Flash distincte du service alias DeepSeek Flash ultérieur.", "Le fournisseur/hébergeur d'une utilisation donnée reste à établir séparément."] },
+  { id: "deepseek/deepseek-flash", aliases: ["DeepSeek V4.1 Flash", "DeepSeek V4.1 Flash 1017", "deepseek-flash"], name: "DeepSeek Flash (V4.1 Flash-1017)", publisher: "DeepSeek", evidence: "EXTERNAL_DOCUMENTED_ASYMMETRIC", architecture: { type: "asymmetric", inputActive: 8, outputActive: 16, total: 552 }, source: "https://deepseek.com/en/news/deepseek-v4-1-flash/", sourceUrls: ["https://deepseek.com/en/news/deepseek-v4-1-flash/", "https://api-docs.deepseek.com/updates/"], limitations: ["DeepSeek indique 552 B totaux, 8 B actifs par token d'entrée et 16 B par token de sortie; la simulation applique uniquement 16 B aux tokens générés conformément à l'owner physique actuel.", "Le nom API deepseek-flash est un alias mobile vers V4.1-Flash-1017 (mise à jour du 17 octobre 2026); version à revalider au fil des mises à jour fournisseur."] },
 ] as const;
 
 export type AiModelSelection = { readonly id: string; readonly name: string; readonly publisher: string; readonly version: string };
@@ -650,6 +691,8 @@ export const AI_MODEL_REASONING_CONTROLS = [
   { modelId: "openai/gpt-6-luna", levels: ["none", "low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6-luna" },
   { modelId: "openai/gpt-6-astra", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6-astra" },
   { modelId: "openai/gpt-6-sol", levels: ["none", "low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6-sol" },
+  { modelId: "openai/gpt-6.2-astra", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6.2-astra" },
+  { modelId: "openai/gpt-6.2-sol", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6.2-sol" },
   { modelId: "anthropic/claude-opus-5.5", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://platform.claude.com/docs/en/build-with-claude/effort" },
   { modelId: "anthropic/claude-sonnet-5.5", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://platform.claude.com/docs/en/build-with-claude/effort" },
   { modelId: "anthropic/claude-fable-5.1", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://platform.claude.com/docs/en/build-with-claude/effort" },
