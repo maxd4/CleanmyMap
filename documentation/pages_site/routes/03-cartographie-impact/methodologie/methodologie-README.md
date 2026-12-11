@@ -424,6 +424,12 @@ observations; l'optimum signifie uniquement le meilleur parmi les positions
 explorées. Le bilan BNR est par kg de MPR incorporée. Le carbone papier-carton
 reste `NA`; le fossile négatif éventuel est distinct de l'électricité IA.
 
+Le panneau V2 réutilise la simulation locale sans sauvegarde et propose les
+liens volontaires `/actions/map` et `/actions/new`, ainsi que les ressources
+`/learn/comprendre`. Le calculateur de déclaration reste dans
+`/reports?tab=empreinte-ia`; aucun objectif IA ou résultat du solveur n'est
+persisté par ces liens.
+
 La résolution des matières passe par le registre scientifique et l'adaptateur
 du catalogue terrain. Les 19 catégories terrain et neuf lignes de
 caractérisation massique restent celles des owners existants. Une composition

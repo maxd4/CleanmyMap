@@ -29,4 +29,10 @@ describe("learn comprendre sections", () => {
     expect(english).toContain('href="/sections/climate"');
     expect(english).toContain("Explore Climate and planet");
   });
+
+  it("links the AI energy and carbon content to the existing public calculator", () => {
+    const french = renderToStaticMarkup(<LearnScaleSection locale="fr" />);
+    expect(french).toContain('href="/reports?tab=empreinte-ia"');
+    expect(french).toContain("Ouvrir le calculateur d&#x27;empreinte IA");
+  });
 });

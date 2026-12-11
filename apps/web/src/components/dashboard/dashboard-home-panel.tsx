@@ -27,6 +27,8 @@ export function DashboardHomePanel({ profile, locale }: { profile: AppProfile; l
             <CmmButton href="/profil/engagement" tone="primary">{fr ? "Mon dossier d'engagement" : "My engagement record"}</CmmButton>
             <CmmButton href="/profil/impact" tone="secondary">{fr ? "Mon impact personnel" : "My personal impact"}</CmmButton>
             <CmmButton href="/actions/history" tone="secondary">{fr ? "Historique terrain" : "Field history"}</CmmButton>
+            <CmmButton href="/learn/comprendre" tone="secondary">{fr ? "Apprendre" : "Learn"}</CmmButton>
+            <CmmButton href="/methodologie" tone="secondary">{fr ? "Méthodologie" : "Methodology"}</CmmButton>
             {!actions.some((action) => action.href === "/actions/new") && <CmmButton href="/actions/new" tone="secondary">{fr ? "Créer une action" : "Create an action"}</CmmButton>}
           </div>
         </CmmCard>

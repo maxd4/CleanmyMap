@@ -63,6 +63,14 @@ afterEach(async () => {
 });
 
 describe("AiCollectionScenarioPanel interactions", () => {
+  it("offers voluntary links to the existing public map and action creation journey", async () => {
+    await mount();
+    expect(container.querySelector('a[href="/methodologie"]')?.textContent).toContain("Consulter la méthodologie");
+    expect(container.querySelector('a[href="/actions/map"]')?.textContent).toContain("Découvrir les actions sur la carte");
+    expect(container.querySelector('a[href="/actions/new"]')?.textContent).toContain("Proposer une action volontaire");
+    expect(container.querySelector('a[href="/learn/comprendre"]')?.textContent).toContain("Explorer les ressources pédagogiques");
+  });
+
   it("shows feasible selected and optimal positions when carbon is disabled and only the butt target applies", async () => {
     await mount();
     await observeDefaultCompositionCategories();

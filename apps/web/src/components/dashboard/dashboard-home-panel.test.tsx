@@ -18,6 +18,8 @@ describe("DashboardHomePanel", () => {
     const french = renderToStaticMarkup(<DashboardHomePanel profile={"member" as never} locale="fr" />);
     expect(french).toContain('href="/reports?tab=empreinte-ia"');
     expect(french).toContain('href="/reports?tab=quotas"');
+    expect(french).toContain('href="/learn/comprendre"');
+    expect(french).toContain('href="/methodologie"');
     expect(french).toContain('href="/actions/new"');
     const english = renderToStaticMarkup(<DashboardHomePanel profile={"admin" as never} locale="en" />);
     expect(english).toContain("My AI footprint");

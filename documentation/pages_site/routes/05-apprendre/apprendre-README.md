@@ -37,6 +37,12 @@ Aucune page canonique `/learn` n'est définie dans l'état audité.
 
 Le sitemap ne doit pas inventer `/learn` sans page ou redirection réelle.
 
+Depuis le contenu « Énergie, carbone et IA » de `/learn/comprendre`, le lien
+« Ouvrir le calculateur d'empreinte IA » mène à la vue existante
+`/reports?tab=empreinte-ia`. Le panneau de scénario présente aussi les liens
+volontaires vers la carte publique `/actions/map` et la proposition d'action
+`/actions/new`; aucun objectif ou scénario n'est enregistré par ces liens.
+
 ## Palette
 
 Famille :
