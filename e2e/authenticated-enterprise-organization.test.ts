@@ -18,6 +18,13 @@ type ManagedUser = { version: 2; owner: string; lifecycle: string; userId: strin
 type ManagedPrimary = ManagedUser & { email: string };
 
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
+const publicDirectoryEntry = (name: string) => quote(JSON.stringify({
+  name, legalIdentity: name, kind: "entreprise", types: [],
+  description: "Synthetic public profile for the organization E2E fixture.",
+  location: "Paris", lat: null, lng: null, coveredArrondissements: [], contributionTypes: [],
+  verificationStatus: "en_cours", qualificationStatus: "contact_non_qualifie",
+  availability: "Fixture", lastUpdatedAt: new Date().toISOString(),
+}));
 const clerkArtifacts = resolveClerkRunArtifacts();
 const managedMemberFile = clerkArtifacts.managedMember;
 
@@ -145,8 +152,8 @@ test("two Clerk Development accounts share only their authorized organization wo
       insert into public.partner_annuaire_entries (
         id, source_request_id, publication_status, reviewed_at, reviewed_by_user_id, public_data
       ) values
-        (${quote(entryId)}, ${quote(requestId)}, 'accepted', now(), 'e2e-reviewer', '{"name":"E2E Synthetic Organization"}'::jsonb),
-        (${quote(independentEntryId)}, ${quote(independentRequestId)}, 'accepted', now(), 'e2e-reviewer', '{"name":"E2E Independent Organization"}'::jsonb);
+        (${quote(entryId)}, ${quote(requestId)}, 'accepted', now(), 'e2e-reviewer', ${publicDirectoryEntry("E2E Synthetic Organization")}::jsonb),
+        (${quote(independentEntryId)}, ${quote(independentRequestId)}, 'accepted', now(), 'e2e-reviewer', ${publicDirectoryEntry("E2E Independent Organization")}::jsonb);
       insert into public.organizer_directory_entries (
         id, name, normalized_name, organizer_type, created_by_clerk_id
       ) values
