@@ -23,6 +23,7 @@ import {
   redactCaptureUrl,
   planResumeTargets,
   runWithConcurrency,
+  renameCheckpointWithRetry,
   runCaptureActions,
   scrollPageWithInput,
   seedCapturePreferences,
@@ -38,6 +39,76 @@ import { captureManifest, loadLocalCaptureFixtures, resolveCaptureRoutes, screen
 import { buildCaptureManifest, parseCapturePlan } from "./generate-capture-manifest.mjs";
 
 const repoRoot = process.cwd();
+
+test("checkpoint rename retries only transient Windows EPERM and preserves the previous manifest", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "capture-checkpoint-"));
+  const previous = path.join(directory, "run-manifest.json");
+  const temporary = path.join(directory, "run-manifest.json.next.tmp");
+  await fs.writeFile(previous, "previous-valid-manifest", "utf8");
+  await fs.writeFile(temporary, "new-manifest", "utf8");
+  let attempts = 0;
+  const delays = [];
+  try {
+    await renameCheckpointWithRetry(temporary, previous, {
+      platform: "win32",
+      sleep: async (milliseconds) => { delays.push(milliseconds); },
+      rename: async (source, destination) => {
+        attempts += 1;
+        if (attempts < 3) {
+          const error = new Error("transient rename contention");
+          error.code = "EPERM";
+          throw error;
+        }
+        await fs.rename(source, destination);
+      },
+    });
+    assert.equal(attempts, 3);
+    assert.deepEqual(delays, [20, 50]);
+    assert.equal(await fs.readFile(previous, "utf8"), "new-manifest");
+    await assert.rejects(fs.access(temporary), { code: "ENOENT" });
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("checkpoint rename leaves the last valid manifest untouched after bounded or non-EPERM failure", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "capture-checkpoint-"));
+  const previous = path.join(directory, "run-manifest.json");
+  let attempts = 0;
+  let delays = 0;
+  await fs.writeFile(previous, "previous-valid-manifest", "utf8");
+  try {
+    await assert.rejects(renameCheckpointWithRetry("unused.tmp", previous, {
+      platform: "win32",
+      sleep: async () => { delays += 1; },
+      rename: async () => {
+        attempts += 1;
+        const error = new Error("persistent contention");
+        error.code = "EPERM";
+        throw error;
+      },
+    }), { code: "EPERM" });
+    assert.equal(attempts, 6);
+    assert.equal(delays, 5);
+    assert.equal(await fs.readFile(previous, "utf8"), "previous-valid-manifest");
+
+    attempts = 0;
+    await assert.rejects(renameCheckpointWithRetry("unused.tmp", previous, {
+      platform: "win32",
+      sleep: async () => { throw new Error("must not sleep for non-EPERM"); },
+      rename: async () => {
+        attempts += 1;
+        const error = new Error("permission denied");
+        error.code = "EACCES";
+        throw error;
+      },
+    }), { code: "EACCES" });
+    assert.equal(attempts, 1);
+    assert.equal(await fs.readFile(previous, "utf8"), "previous-valid-manifest");
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
 
 test("defaults select exhaustive French display, mixed theme, desktop and mobile captures", () => {
   const options = parseCaptureArgs([], {});

@@ -729,10 +729,28 @@ export function describeBrowserOptions(options, targets = []) {
   };
 }
 
+const CHECKPOINT_RENAME_RETRY_DELAYS_MS = Object.freeze([20, 50, 100, 200, 400]);
+
+export async function renameCheckpointWithRetry(source, destination, {
+  rename = fs.rename,
+  sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
+  platform = process.platform,
+} = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rename(source, destination);
+      return;
+    } catch (error) {
+      if (platform !== "win32" || error?.code !== "EPERM" || attempt >= CHECKPOINT_RENAME_RETRY_DELAYS_MS.length) throw error;
+      await sleep(CHECKPOINT_RENAME_RETRY_DELAYS_MS[attempt]);
+    }
+  }
+}
+
 async function writeCheckpoint(filePath, data) {
   const temporary = `${filePath}.${randomUUID()}.tmp`;
   await fs.writeFile(temporary, `${JSON.stringify(data, null, 2)}\n`, { flag: "wx" });
-  await fs.rename(temporary, filePath);
+  await renameCheckpointWithRetry(temporary, filePath);
 }
 
 export function sanitizeMessage(error, target = null) {
