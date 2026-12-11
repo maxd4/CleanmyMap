@@ -76,7 +76,7 @@ async function signIn(page: Page, emailAddress: string): Promise<void> {
 async function readDmAsDatabaseUser(userId: string, messageId: string): Promise<number> {
   const escapedUserId = userId.replaceAll("'", "''");
   const escapedMessageId = messageId.replaceAll("'", "''");
-  const result = await runLocalPsqlQuery(`begin; set local role authenticated; select set_config('request.jwt.claims', jsonb_build_object('sub', '${escapedUserId}', 'role', 'authenticated')::text, true); select count(*) from public.app_messages where id = '${escapedMessageId}'::uuid and channel_type = 'dm'; rollback;`, {
+  const result = await runLocalPsqlQuery(`begin; set local role authenticated; with claims as materialized (select set_config('request.jwt.claims', jsonb_build_object('sub', '${escapedUserId}', 'role', 'authenticated')::text, true)) select count(*) from public.app_messages cross join claims where id = '${escapedMessageId}'::uuid and channel_type = 'dm'; rollback;`, {
     errorLabel: "Unable to verify app_messages DM row-level security",
     tuplesOnly: true,
   });
@@ -515,7 +515,10 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     }
     const cleanups = [
       () => supabase.from("app_messages").delete().eq("id", dmMessageId),
-      ...[...seededProfileIds].map((id) => () => supabase.from("profiles").delete().eq("id", id)),
+      ...(seededProfileIds.size ? [() => {
+        const profileIds = [...seededProfileIds].map((id) => `'${id.replaceAll("'", "''")}'`).join(", ");
+        return runLocalPsqlQuery(`begin; set local role postgres; delete from public.profiles where id in (${profileIds}); commit;`, { errorLabel: "Unable to clean up security DM profile fixtures" });
+      }] : []),
       ...(shareId ? [() => supabase.from("report_generation_pdf_shares").delete().eq("id", shareId)] : []),
       ...(mediaStorageClean ? [() => supabase.from("signalement_media").delete().eq("id", signalementMediaId), () => supabase.from("action_media").delete().eq("id", privateMediaId)] : []),
       () => supabase.from("trash_spotter_spots").delete().eq("id", signalementId),
