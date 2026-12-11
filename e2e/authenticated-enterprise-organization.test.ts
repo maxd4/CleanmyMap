@@ -321,7 +321,8 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toHaveValue(/E2E organization collection/);
     await page.getByRole("button", { name: /Afficher le QR code|Show QR code/ }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
-    await page.getByRole("button", { name: /Fermer|Close/ }).last().click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await communicationCollection.selectOption(otherActionId);
     let generatedInvitationWasCanonical = false;
     const invitationEndpoint = `**/api/actions/${otherActionId}/invite-link`;
