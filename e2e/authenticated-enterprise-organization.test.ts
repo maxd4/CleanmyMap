@@ -232,7 +232,7 @@ test("two Clerk Development accounts share only their authorized organization wo
       update public.actions set status = 'approved', published_at = now(), review_state = 'approved' where id = ${quote(internalActionId)};
       commit;
     `, "approve internal action");
-    await expect(page.getByText(internalTitle)).toBeVisible();
+    await expect(page.getByText(internalTitle).first()).toBeVisible();
     await expect(page.getByLabel("Titre de l’action", { exact: true })).toHaveCount(0);
     const publicActionProjections = await page.evaluate(async actionId => {
       const [mapResponse, listResponse] = await Promise.all([
