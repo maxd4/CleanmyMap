@@ -158,6 +158,7 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
         created_by_clerk_id: primary.userId,
         actor_name: "Owner E2E",
         action_date: "2030-07-01",
+        duration_minutes: 30,
         location_label: originalLocationLabel,
         status: "pending",
         published_at: null,
@@ -172,6 +173,7 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
         created_by_clerk_id: primary.userId,
         actor_name: "Owner E2E",
         action_date: "2030-07-02",
+        duration_minutes: 30,
         location_label: `E2E_SEC_CANCELLED_${cancelledActionId}`,
         status: "cancelled",
         published_at: null,
@@ -452,7 +454,7 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
           expectedCampaignId: primary.campaignId,
           expectedUserId: attackerId,
         });
-        if (!isCampaignCleanupConfirmed({ managedMember: result })) cleanupErrors.push(new Error(`Attacker Clerk cleanup was not confirmed: ${JSON.stringify(result)}.`));
+        if (result.status !== "DELETE_CONFIRMED" && result.status !== "ALREADY_ABSENT") cleanupErrors.push(new Error(`Attacker Clerk cleanup was not confirmed: ${JSON.stringify(result)}.`));
         else await removeConfirmedManagedUserMarkers({ memberMarkerPath: managedMemberFile, results: { managedMember: result } });
       } catch (error) {
         cleanupErrors.push(error);
