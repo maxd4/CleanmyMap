@@ -86,8 +86,8 @@ test("two Clerk Development accounts share only their authorized organization wo
   const independentRequestId = randomUUID();
   const entryId = `e2e-org-${randomUUID()}`;
   const independentEntryId = `e2e-org-${randomUUID()}`;
-  const organizerRef = `e2e-company-${randomUUID()}`;
-  const independentOrganizerRef = `e2e-company-${randomUUID()}`;
+  const organizerRef = randomUUID();
+  const independentOrganizerRef = randomUUID();
   const actionId = randomUUID();
   const otherActionId = randomUUID();
   let internalActionId = "";
