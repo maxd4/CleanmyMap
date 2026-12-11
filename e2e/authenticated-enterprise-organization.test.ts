@@ -215,8 +215,9 @@ test("two Clerk Development accounts share only their authorized organization wo
     const internalCreationResponse = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/actions");
     await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
     const createdInternalResponse = await internalCreationResponse;
-    expect(createdInternalResponse.status()).toBe(201);
-    const createdInternal = await createdInternalResponse.json() as { id?: string };
+    const createdInternalBody = await createdInternalResponse.text();
+    expect(createdInternalResponse.status(), createdInternalBody).toBe(201);
+    const createdInternal = JSON.parse(createdInternalBody) as { id?: string };
     expect(createdInternal.id).toMatch(/^[0-9a-f-]{36}$/i);
     internalActionId = createdInternal.id!;
     await queryEphemeralDatabase(`
