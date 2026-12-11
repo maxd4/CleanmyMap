@@ -12,6 +12,7 @@ import { acquirePublicationFinalizationLock } from "./publication-finalization-l
 
 const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_BACKOFF_MS = 1_000;
+const CALLER_INDEX_LOCK_TIMEOUT_MS = 120_000;
 const MAX_FALLBACK_COVERAGE_VALIDATIONS = 4;
 const GENERATED_CANDIDATE_PATHS = Object.freeze([
   /(^|\/)artifacts\//,
@@ -295,20 +296,41 @@ export function preserveCallerIndexBeforeRecovery({ repositoryRoot = process.cwd
   return { ...verified, recoveryId, snapshotDirectory };
 }
 
-function acquireCallerIndexLock(repositoryRoot, candidate) {
+function acquireCallerIndexLock(repositoryRoot, candidate, { timeoutMs = CALLER_INDEX_LOCK_TIMEOUT_MS, sleep = waitSynchronously } = {}) {
   const indexPath = resolveCallerIndexPath(repositoryRoot, candidate);
   const lockPath = `${indexPath}.lock`;
-  let fd;
-  try { fd = fs.openSync(lockPath, "wx", 0o600); }
-  catch (error) {
-    if (error?.code === "EEXIST") {
-      const busy = new Error("DEPLOY_PUBLICATION_CALLER_INDEX_BUSY: another writer owns the shared index lock.");
-      busy.code = "DEPLOY_PUBLICATION_CALLER_INDEX_BUSY";
-      throw busy;
-    }
-    throw error;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 0 || timeoutMs > CALLER_INDEX_LOCK_TIMEOUT_MS) {
+    throw new Error("DEPLOY_PUBLICATION_CALLER_INDEX_TIMEOUT_INVALID: timeout must be between 0 and 120000 ms.");
   }
-  return { indexPath, lockPath, fd, consumed: false };
+  const startedAt = performance.now();
+  let delayMs = 40;
+  let lastContention = null;
+  while (true) {
+    try {
+      const fd = fs.openSync(lockPath, "wx", 0o600);
+      return { indexPath, lockPath, fd, consumed: false };
+    } catch (error) {
+      if (error?.code !== "EEXIST") throw error;
+      lastContention = error;
+    }
+    const elapsedMs = performance.now() - startedAt;
+    if (elapsedMs >= timeoutMs) {
+      let observed = "missing-after-contention";
+      try {
+        const stat = fs.lstatSync(lockPath);
+        observed = `size=${stat.size},mtimeMs=${Math.floor(stat.mtimeMs)},inode=${String(stat.ino)}`;
+      } catch (error) {
+        if (error?.code !== "ENOENT") observed = `metadata-unreadable=${error?.code ?? "unknown"}`;
+      }
+      const timedOut = new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_TIMEOUT: contention=persistent; owner=unknown; path=${lockPath}; ${observed}; elapsedMs=${Math.floor(elapsedMs)}; original=${lastContention?.code ?? "EEXIST"}. Foreign lock preserved.`);
+      timedOut.code = "DEPLOY_PUBLICATION_CALLER_INDEX_TIMEOUT";
+      timedOut.retryable = true;
+      timedOut.ownerKnown = false;
+      throw timedOut;
+    }
+    sleep(Math.min(delayMs, Math.max(1, timeoutMs - elapsedMs)));
+    delayMs = Math.min(500, Math.ceil(delayMs * 1.6));
+  }
 }
 
 function releaseCallerIndexLock(lock) {
@@ -494,6 +516,8 @@ export function commitCandidate({
   candidate,
   commitMessage,
   runPreCommit = true,
+  callerIndexLockTimeoutMs = CALLER_INDEX_LOCK_TIMEOUT_MS,
+  callerIndexLockSleep = waitSynchronously,
   runCommand = (executable, args, env = process.env) => spawnSync(
     process.platform === "win32" && executable === "npm" ? "npm.cmd" : executable,
     args,
@@ -547,7 +571,7 @@ export function commitCandidate({
       const guard = runCommand("npm", ["run", "precommit:guard"], commitEnv);
       if ((guard.status ?? 1) !== 0) throw new Error("DEPLOY_PUBLICATION_PRECOMMIT_FAILED");
     }
-    const callerIndexLock = acquireCallerIndexLock(repositoryRoot, candidate);
+    const callerIndexLock = acquireCallerIndexLock(repositoryRoot, candidate, { timeoutMs: callerIndexLockTimeoutMs, sleep: callerIndexLockSleep });
     try {
     preserveSharedIndexBeforeRecovery("under shared-index lock before final preflight");
     assertFinalizationCandidate("after pre-commit guard");
@@ -589,7 +613,7 @@ export function commitCandidate({
 }
 
 function runGit(args) {
-  const result = spawnSync(gitExecutable(), args, { encoding: "utf8" });
+  const result = spawnSync(gitExecutable(), args, { encoding: "utf8", env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" } });
   return {
     status: result.status ?? 1,
     stdout: result.stdout ?? "",
@@ -633,6 +657,30 @@ function isRetryablePushRace(result) {
 
 function waitMs(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+function waitSynchronously(milliseconds) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
+
+function isIndexLockContention(result) {
+  return /(?:Unable to create|cannot create|lock file .* already exists|index\.lock[^\r\n]*(?:File exists|already exists)|File exists[^\r\n]*index\.lock)/i
+    .test(`${result?.stdout ?? ""}\n${result?.stderr ?? ""}`);
+}
+
+function runGitWithIndexLockWait(runGitCommand, args, phase, { timeoutMs = CALLER_INDEX_LOCK_TIMEOUT_MS, sleep = waitSynchronously } = {}) {
+  const startedAt = performance.now();
+  let delayMs = 40;
+  while (true) {
+    const result = runGitCommand(args);
+    if (result.status === 0 || !isIndexLockContention(result)) return result;
+    const elapsedMs = performance.now() - startedAt;
+    if (elapsedMs >= timeoutMs) {
+      throw new Error(`PUBLISH_INDEX_LOCK_TIMEOUT: phase=${phase}; contention=persistent; owner=unknown; path=Git-reported index.lock; elapsedMs=${Math.floor(elapsedMs)}; diagnostic=${(result.stderr || result.stdout).trim()}`);
+    }
+    sleep(Math.min(delayMs, Math.max(1, timeoutMs - elapsedMs)));
+    delayMs = Math.min(500, Math.ceil(delayMs * 1.6));
+  }
 }
 
 function resolveSinglePushDestination(runGitCommand) {
@@ -699,8 +747,8 @@ function reconcileRemoteFastForward(runGitCommand, candidateSha, remoteSha, acqu
   }
 }
 
-function moveMainAndCheckout(runGitCommand, currentSha, targetSha, description) {
-  const checkout = runGitCommand(["read-tree", "-m", "-u", currentSha, targetSha]);
+function moveMainAndCheckout(runGitCommand, currentSha, targetSha, description, lockWaitOptions = {}) {
+  const checkout = runGitWithIndexLockWait(runGitCommand, ["read-tree", "-m", "-u", currentSha, targetSha], description, lockWaitOptions);
   if (checkout.status !== 0) {
     throw new Error(`PUBLISH_CHECKOUT_RECONCILIATION_FAILED: ${description} could not update index/worktree without overwriting local changes: ${(checkout.stderr || checkout.stdout).trim()}`);
   }

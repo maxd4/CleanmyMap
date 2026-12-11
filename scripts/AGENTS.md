@@ -164,6 +164,33 @@ statut documentaire et leur publication ne vaut ni validation ni promotion en
   irréductible isole seulement le candidat dépendant; conserver les deux
   contributions, rapporter les chemins et diagnostics, puis poursuivre les
   candidats indépendants.
+  Une contention temporaire d'index n'est pas un blocage définitif et ne
+  justifie jamais l'arrêt d'un lot. La sécurité, l'intégrité, la convergence
+  Git et l'achèvement de la publication priment sur la vitesse et l'économie de
+  tokens. Laisser le publisher atteindre son résultat terminal; les timeouts
+  des outils doivent couvrir les attentes bornées et les validations du
+  publisher. Ne pas interrompre un processus qui attend un verrou ou n'émet
+  momentanément aucune sortie; ne pas remplacer l'attente par une déclaration
+  d'impossibilité, une recommandation manuelle ou un bilan prématuré. Après
+  libération, reprendre la publication après revalidation du candidat et des
+  preuves. Après expiration, examiner réellement la contention et chercher une
+  résolution sûre; ne relancer que si les conditions ont évolué. Utiliser
+  `GIT_OPTIONAL_LOCKS=0` pour les lectures compatibles. Réserver les mutations
+  de l'index partagé et des références aux mécanismes canoniques coordonnés.
+  Ne pas interrompre un autre writer, supprimer son verrou, écraser ses
+  modifications ou demander son identité pour poursuivre un lot indépendant.
+  Ne pas terminer un chantier tant qu'un commit conforme et publiable attend;
+  `BLOCKED` n'est acceptable qu'après épuisement des récupérations applicables,
+  avec diagnostics et preuves observées. Aucune optimisation de temps, tokens
+  ou appels outils ne dispense de ces obligations.
+  L'acquisition du `index.lock` partagé attend au plus 120 secondes avec un
+  intervalle progressif de 40 à 500 ms. À l'acquisition, revérifier refs,
+  empreintes, candidat, attestations et hunks étrangers avant toute écriture.
+  Ne jamais supprimer un lock étranger dont le propriétaire n'est pas établi;
+  l'expiration doit distinguer contention persistante, propriétaire inconnu et
+  conflit sémantique. Une attente ne consomme pas le budget de reconstruction.
+  En réconciliation, réessayer uniquement les erreurs Git explicites de
+  contention d'index; les conflits de contenu restent des erreurs distinctes.
 - Les candidats durables restent décrits par un manifeste
   `CANDIDATE.manifest.json` sous `documentation/specs/<chantier>/`; les sorties
   de validation éphémères restent sous `artifacts/validation/`. Les empreintes

@@ -799,6 +799,40 @@ test("fast-forward reconciliation updates checkout and index while preserving un
   assert.equal(fake.calls.some((args) => args[0] === "merge" && args[1] === "--ff-only"), false);
 });
 
+test("retries only an explicit transient index.lock failure during checkout reconciliation", async () => {
+  const fake = fakeGit({ local: "base", remote: "remote", parents: { remote: "base" } });
+  let indexLockFailures = 0;
+  await publishMain({
+    runGitCommand: (args) => {
+      if (args[0] === "read-tree" && indexLockFailures++ === 0) {
+        return { status: 128, stdout: "", stderr: "fatal: Unable to create '.git/index.lock': File exists" };
+      }
+      return fake.runGitCommand(args);
+    },
+    attributedCommits: [{ commitSha: "remote", files: ["AGENTS.md"] }],
+    acquireFinalizationLock: () => ({ token: "index-lock-retry-test", nested: false, release() {} }),
+  });
+  assert.equal(indexLockFailures, 2);
+  assert.deepEqual(fake.state, { local: "remote", branch: "remote", remote: "remote" });
+});
+
+test("does not retry a semantic checkout conflict as an index lock contention", async () => {
+  const fake = fakeGit({ local: "base", remote: "remote", parents: { remote: "base" } });
+  let readTreeCalls = 0;
+  await assert.rejects(publishMain({
+    runGitCommand: (args) => {
+      if (args[0] === "read-tree") {
+        readTreeCalls += 1;
+        return { status: 1, stdout: "", stderr: "error: Your local changes would be overwritten by checkout." };
+      }
+      return fake.runGitCommand(args);
+    },
+    acquireFinalizationLock: () => ({ token: "semantic-conflict-test", nested: false, release() {} }),
+  }), /PUBLISH_CHECKOUT_RECONCILIATION_FAILED/);
+  assert.equal(readTreeCalls, 1);
+  assert.deepEqual(fake.state, { local: "base", branch: "base", remote: "remote" });
+});
+
 test("recovers checkout and index when the main ref CAS loses to a compatible concurrent advance", async () => {
   const root = fixtureRepository();
   const remoteRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-cas-origin-"));
@@ -1626,26 +1660,22 @@ test("rechecks and merges a compatible staged hunk arriving after initial prefli
   } finally { removePathWithRetry(root, { recursive: true }); }
 });
 
-test("refuses caller-index synchronization while another process owns Git's index lock", async () => {
+test("waits for a temporary caller-index lock and completes candidate commit", async () => {
   const root = fixtureRepository();
   const lockPath = path.join(root, ".git", "index.lock");
   let lockOwner;
   try {
     fs.writeFileSync(path.join(root, "apps", "web", "src", "page.tsx"), "export default null;\n");
     const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
-    lockOwner = spawn(process.execPath, ["-e", `const fs=require('node:fs'); const fd=fs.openSync(process.argv[1],'wx',0o600); fs.writeSync(fd,'other-writer-lock\\n'); process.stdout.write('READY'); setInterval(()=>{},1000);`, lockPath], { stdio: ["ignore", "pipe", "ignore"] });
+    lockOwner = spawn(process.execPath, ["-e", `const fs=require('node:fs'); const file=process.argv[1]; const fd=fs.openSync(file,'wx',0o600); fs.writeSync(fd,'other-writer-lock\\n'); process.stdout.write('READY'); setTimeout(()=>{fs.closeSync(fd);fs.unlinkSync(file);process.exit(0)},180);`, lockPath], { stdio: ["ignore", "pipe", "ignore"] });
     await new Promise((resolve, reject) => {
       lockOwner.once("error", reject);
       lockOwner.stdout.once("data", resolve);
     });
-    assert.throws(
-      () => commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false }),
-      /DEPLOY_PUBLICATION_CALLER_INDEX_BUSY/,
-    );
-    assert.equal(fs.readFileSync(lockPath, "utf8"), "other-writer-lock\n");
-    assert.equal(execFileSync("git", ["status", "--porcelain", "--", "apps/web/src/page.tsx"], { cwd: root, encoding: "utf8" }).trim(), "?? apps/web/src/page.tsx");
-    lockOwner.kill();
+    const committed = commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false });
     await new Promise((resolve) => lockOwner.once("close", resolve));
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), committed.commitSha);
+    assert.equal(fs.existsSync(lockPath), false);
     candidate.cleanup();
   } finally {
     if (lockOwner?.exitCode === null && lockOwner?.signalCode === null) {
@@ -1653,6 +1683,47 @@ test("refuses caller-index synchronization while another process owns Git's inde
       await new Promise((resolve) => lockOwner.once("close", resolve));
     }
     try { fs.unlinkSync(lockPath); } catch { /* fixture cleanup below */ }
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("caller-index lock timeout diagnoses unknown ownership without deleting the lock", () => {
+  const root = fixtureRepository();
+  const lockPath = path.join(root, ".git", "index.lock");
+  try {
+    fs.writeFileSync(path.join(root, "apps", "web", "src", "page.tsx"), "export default null;\n");
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    fs.writeFileSync(lockPath, "foreign owner\n", { flag: "wx" });
+    assert.throws(() => commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false, callerIndexLockTimeoutMs: 120 }), (error) => {
+      assert.equal(error.code, "DEPLOY_PUBLICATION_CALLER_INDEX_TIMEOUT");
+      assert.equal(error.ownerKnown, false);
+      assert.equal(error.retryable, true);
+      assert.match(error.message, /contention=persistent; owner=unknown/);
+      assert.match(error.message, /Foreign lock preserved/);
+      return true;
+    });
+    assert.equal(fs.readFileSync(lockPath, "utf8"), "foreign owner\n");
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), candidate.baseSha);
+    candidate.cleanup();
+  } finally { removePathWithRetry(root, { recursive: true }); }
+});
+
+test("revalidates the candidate after a foreign caller-index lock is released", async () => {
+  const root = fixtureRepository();
+  const lockPath = path.join(root, ".git", "index.lock");
+  let releaseProcess;
+  try {
+    const candidatePath = path.join(root, "apps", "web", "src", "page.tsx");
+    fs.writeFileSync(candidatePath, "candidate\n");
+    const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: ["apps/web/src/page.tsx"] });
+    fs.writeFileSync(lockPath, "foreign owner\n", { flag: "wx" });
+    releaseProcess = spawn(process.execPath, ["-e", `const fs=require('node:fs');setTimeout(()=>{fs.writeFileSync(process.argv[2],'changed during lock wait\\n');fs.unlinkSync(process.argv[1])},120)`, lockPath, candidatePath], { stdio: "ignore" });
+    assert.throws(() => commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false, callerIndexLockTimeoutMs: 3_000 }), /DEPLOY_PUBLICATION_CANDIDATE_CHANGED/);
+    await new Promise((resolve, reject) => { releaseProcess.once("error", reject); releaseProcess.once("close", resolve); });
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), candidate.baseSha);
+    candidate.cleanup();
+  } finally {
+    if (releaseProcess?.exitCode === null && releaseProcess?.signalCode === null) releaseProcess.kill();
     removePathWithRetry(root, { recursive: true });
   }
 });

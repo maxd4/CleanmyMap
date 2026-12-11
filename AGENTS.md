@@ -273,6 +273,28 @@ invalidées. Borner à trois reconstructions par candidat; ne pas répéter un
 conflit sémantique ou une contention sans changement d'entrée. Garder le
 candidat irréductiblement bloqué isolé et continuer les lots indépendants.
 
+La sécurité, l'intégrité, la convergence Git et l'achèvement de la publication
+priment sur la vitesse d'exécution et l'économie de tokens. Une contention
+temporaire n'est pas un blocage définitif et ne justifie jamais l'arrêt d'un
+lot. L'agent doit laisser le publisher canonique atteindre son résultat
+terminal; les timeouts des outils couvrent les attentes bornées et les
+validations du publisher. Ne jamais interrompre un processus uniquement parce
+qu'il attend un verrou ou n'émet momentanément aucune sortie. Ne jamais
+remplacer une attente réelle par une déclaration d'impossibilité, une
+recommandation manuelle ou un bilan prématuré. Après libération du verrou,
+reprendre automatiquement la publication, sous réserve de la stabilité du
+candidat et des preuves. Après expiration, examiner réellement la contention et
+rechercher une résolution sûre; ne relancer que si les conditions ont évolué.
+Utiliser `GIT_OPTIONAL_LOCKS=0` pour les lectures compatibles. Réserver les
+mutations de l'index partagé et des références aux mécanismes canoniques
+coordonnés. Ne jamais interrompre un autre writer, supprimer son verrou,
+écraser ses modifications ou demander son identité pour poursuivre un lot
+indépendant. Ne pas déclarer un chantier terminé tant qu'un commit conforme et
+publiable reste en attente. `BLOCKED` n'est acceptable qu'après épuisement des
+mécanismes de récupération applicables, avec diagnostic et preuves observées.
+Aucune optimisation de temps, de tokens ou d'appels outils ne dispense de ces
+obligations.
+
 Tout commit local nouveau doit posséder son intention préalable; les commits
 non conformes ne sont ni fabriqués a posteriori ni propagés. Un préfixe conforme
 peut être publié indépendamment si cela ne requiert ni réécriture ni inclusion
