@@ -316,13 +316,13 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(communicationPanel).toBeVisible();
     await expect(communicationPanel.getByRole("heading", { name: /Préparer une invitation|Prepare an invitation/ })).toBeVisible();
     const communicationCollection = communicationPanel.getByRole("combobox").first();
-    await communicationCollection.selectOption({ label: "E2E organization collection" });
+    await communicationCollection.selectOption(actionId);
     await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toBeVisible();
     await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toHaveValue(/E2E organization collection/);
     await page.getByRole("button", { name: /Afficher le QR code|Show QR code/ }).click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.getByRole("button", { name: /Fermer|Close/ }).last().click();
-    await communicationCollection.selectOption({ label: /E2E other-site collection/ });
+    await communicationCollection.selectOption(otherActionId);
     let generatedInvitationWasCanonical = false;
     const invitationEndpoint = `**/api/actions/${otherActionId}/invite-link`;
     await page.route(invitationEndpoint, async route => {
