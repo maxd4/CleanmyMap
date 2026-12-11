@@ -147,6 +147,11 @@ test("two Clerk Development accounts share only their authorized organization wo
       ) values
         (${quote(entryId)}, ${quote(requestId)}, 'accepted', now(), 'e2e-reviewer', '{"name":"E2E Synthetic Organization"}'::jsonb),
         (${quote(independentEntryId)}, ${quote(independentRequestId)}, 'accepted', now(), 'e2e-reviewer', '{"name":"E2E Independent Organization"}'::jsonb);
+      insert into public.organizer_directory_entries (
+        id, name, normalized_name, organizer_type, created_by_clerk_id
+      ) values
+        (${quote(organizerRef)}, 'E2E Synthetic Organization', ${quote(`e2e synthetic organization ${organizerRef}`)}, 'company', ${quote(primary.userId)}),
+        (${quote(independentOrganizerRef)}, 'E2E Independent Organization', ${quote(`e2e independent organization ${independentOrganizerRef}`)}, 'company', ${quote(memberId)});
       insert into public.organizations (id, partner_entry_id, organizer_ref, verified_by_clerk_id) values
         (${quote(orgId)}, ${quote(entryId)}, ${quote(organizerRef)}, ${quote(primary.userId)}),
         (${quote(independentOrgId)}, ${quote(independentEntryId)}, ${quote(independentOrganizerRef)}, ${quote(memberId)});
@@ -565,6 +570,7 @@ test("two Clerk Development accounts share only their authorized organization wo
       if (error.code !== "ENOENT") cleanupErrors.push(error);
     });
     const orgIdList = [orgId, independentOrgId].map(quote).join(", ");
+    const organizerRefList = [organizerRef, independentOrganizerRef].map(quote).join(", ");
     const entryIdList = [independentEntryId, entryId].map(quote).join(", ");
     const requestIdList = [independentRequestId, requestId].map(quote).join(", ");
     const primaryAndInternalList = [actionId, internalActionId].filter(Boolean).map(quote).join(", ");
@@ -584,6 +590,7 @@ test("two Clerk Development accounts share only their authorized organization wo
       { label: "organization_sites", sql: `delete from public.organization_sites where organization_id in (${orgIdList});` },
       { label: "organization_memberships", sql: `delete from public.organization_memberships where organization_id in (${orgIdList});` },
       { label: "organizations", sql: `delete from public.organizations where id in (${orgIdList});` },
+      { label: "organizer_directory_entries", sql: `delete from public.organizer_directory_entries where id in (${organizerRefList});` },
       { label: "partner_annuaire_entries", sql: `delete from public.partner_annuaire_entries where id in (${entryIdList});` },
       { label: "partner_onboarding_requests", sql: `delete from public.partner_onboarding_requests where id in (${requestIdList});` },
     ];
