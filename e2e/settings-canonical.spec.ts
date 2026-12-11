@@ -19,7 +19,7 @@ import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 // BROWSER_HARNESS: Clerk Development storageState + isolated temporary Clerk account for persistent mutation
 // AUTH_MODE: authenticated synthetic Clerk Development user
 // HOST_URL: local http://localhost:3000 only
-// PERSISTENCE: includes read-only surface assertions plus an isolated persistent age-band mutation (PATCH /api/account/age-band) verifying consent revocation side-effects, reload persistence, and mandatory restoration
+// PERSISTENCE: isolated temporary identity; verifies initially active visibility and leaderboard consent, their revocation after PATCH /api/account/age-band, reload persistence, age-band restoration, and that restoration does not silently re-consent
 
 type ManagedUser = { version: 2; owner: string; lifecycle: string; userId: string; runId: string; campaignId: string };
 
@@ -80,7 +80,7 @@ test("la surface reglages expose cinq rubriques et des contrôles ciblés", asyn
   await expect(page.locator('a[href="/onboarding/localisation"]')).toHaveCount(0);
 });
 
-test("la modification de la tranche d'âge persiste, révoque les consentements si mineur et restaure l'état initial", async ({ browser }) => {
+test("la tranche d’âge révoque les consentements actifs et restaure le paramètre serveur isolément", async ({ browser }) => {
   test.skip(
     process.env.CMM_SUPABASE_TEST_ENVIRONMENT !== "ephemeral",
     "Persistent settings writes run only in the authorized ephemeral Supabase lane.",
@@ -162,6 +162,9 @@ test("la modification de la tranche d'âge persiste, révoque les consentements 
     expect(consentBefore.data?.consented_at).toBeTruthy();
     expect(consentBefore.data?.revoked_at).toBeNull();
     expect(consentBefore.data?.age_eligible).toBe(true);
+    const profileBefore = await supabase.from("profiles").select("leaderboard_public_opt_in").eq("id", tempUserId).single();
+    if (profileBefore.error) throw new Error(`Unable to verify active leaderboard consent before revocation: ${profileBefore.error.message}`);
+    expect(profileBefore.data?.leaderboard_public_opt_in).toBe(true);
 
     const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
     isolatedContext = await browser.newContext({
@@ -243,6 +246,12 @@ test("la modification de la tranche d'âge persiste, révoque les consentements 
             const restoredState = await isolatedPage.request.get("/api/account/age-band");
             const restoredBody = await restoredState.json().catch(() => ({})) as { ageBand?: string };
             if (restoredState.status() !== 200 || restoredBody.ageBand !== "15_or_over") cleanupErrors.push(new Error("Server did not confirm the restored 15_or_over age band."));
+            const restoredProfile = await supabase.from("profiles").select("leaderboard_public_opt_in").eq("id", tempUserId).single();
+            if (restoredProfile.error) cleanupErrors.push(new Error(`Unable to verify leaderboard consent after age-band restoration: ${restoredProfile.error.message}`));
+            else if (restoredProfile.data?.leaderboard_public_opt_in !== false) cleanupErrors.push(new Error("Age-band restoration unexpectedly restored leaderboard consent."));
+            const restoredConsent = await supabase.from("action_participant_visibility_consents").select("revoked_at, age_eligible").eq("action_id", consentActionId).eq("user_id", tempUserId).single();
+            if (restoredConsent.error) cleanupErrors.push(new Error(`Unable to verify visibility consent after age-band restoration: ${restoredConsent.error.message}`));
+            else if (!restoredConsent.data?.revoked_at || restoredConsent.data?.age_eligible !== false) cleanupErrors.push(new Error("Age-band restoration unexpectedly restored visibility consent."));
           }
         }
       } catch (error) {

@@ -7,6 +7,7 @@ import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 // AUTH_SURFACE: PROTECTED_CLERK_CLIENT
 // BROWSER_HARNESS: Clerk Development storageState from global setup
 // HOST_URL: local http://localhost:3000 only
+// PERSISTENCE: persistent report generation and PDF artifact are verified for the owner; public share retrieval uses an isolated context without Clerk session cookies and revocation makes the same link unavailable; fixture-owned Storage objects are verified removed before metadata cleanup
 
 test.setTimeout(120_000);
 
@@ -170,6 +171,8 @@ test("generates, consults, shares and revokes a report in ephemeral Supabase", a
     anonymousContext = await browser.newContext({
       storageState: createRejectedCookieConsentStorageState(baseURL),
     });
+    const anonymousCookieNames = (await anonymousContext.cookies(baseURL)).map(({ name }) => name);
+    expect(anonymousCookieNames.some((name) => /^(__session|__client_uat|clerk_)/i.test(name))).toBe(false);
     const sharedBeforeRevoke = await anonymousContext.request.get(shareBody.shareUrl!);
     expect(sharedBeforeRevoke.status()).toBe(200);
     expect(sharedBeforeRevoke.headers()["content-type"]).toContain("application/pdf");
