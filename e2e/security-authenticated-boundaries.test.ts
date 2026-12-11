@@ -113,12 +113,14 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
   const privateMediaId = randomUUID();
   const signalementId = randomUUID();
   const signalementMediaId = randomUUID();
+  const nonParticipantUserId = randomUUID();
   let generationId = "";
   let shareId = "";
   const dmMessageId = randomUUID();
   const createdActionIds: string[] = [];
 
   let attackerId = "";
+  const seededProfileIds = new Set<string>();
   let attackerContext: BrowserContext | null = null;
   let markerCreated = false;
   let primaryError: unknown;
@@ -255,10 +257,17 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     });
     if (sigMediaInsert.error) throw new Error(`Signalement media seed failed: ${sigMediaInsert.error.message}`);
 
+    const profileSeed = await supabase.from("profiles").upsert([
+      { id: primary.userId, display_name: "E2E Security Owner" },
+      { id: attackerId, display_name: "E2E Security Attacker" },
+    ], { onConflict: "id", ignoreDuplicates: true }).select("id");
+    if (profileSeed.error) throw new Error(`DM profile fixture seed failed: ${profileSeed.error.message}`);
+    for (const profile of profileSeed.data ?? []) seededProfileIds.add(profile.id);
+
     const dmInsert = await supabase.from("app_messages").insert({
       id: dmMessageId,
       sender_id: primary.userId,
-      recipient_id: primary.userId,
+      recipient_id: attackerId,
       channel_type: "dm",
       content: `E2E_SEC_DM_${dmMessageId}`,
     });
@@ -298,6 +307,8 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     shareId = ownerShare.share!.id!;
 
     expect(await readDmAsDatabaseUser(primary.userId, dmMessageId)).toBe(1);
+    expect(await readDmAsDatabaseUser(attackerId, dmMessageId)).toBe(1);
+    expect(await readDmAsDatabaseUser(nonParticipantUserId, dmMessageId)).toBe(0);
 
     // Sign in Attacker in an isolated browser context
     attackerContext = await browser.newContext({
@@ -504,6 +515,7 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     }
     const cleanups = [
       () => supabase.from("app_messages").delete().eq("id", dmMessageId),
+      ...[...seededProfileIds].map((id) => () => supabase.from("profiles").delete().eq("id", id)),
       ...(shareId ? [() => supabase.from("report_generation_pdf_shares").delete().eq("id", shareId)] : []),
       ...(mediaStorageClean ? [() => supabase.from("signalement_media").delete().eq("id", signalementMediaId), () => supabase.from("action_media").delete().eq("id", privateMediaId)] : []),
       () => supabase.from("trash_spotter_spots").delete().eq("id", signalementId),
