@@ -1,6 +1,8 @@
 # Formats fournisseurs vérifiés, jeux d'essai et décision sur les API
 
-**Statut : DÉCISIONS D'IMPORT À INTÉGRER / preuves publiques datées du 20 novembre 2026.** Aucun test n'a utilisé une clé ni des données privées réelles. Les chiffres ci-dessous proviennent soit d'exemples de documentation (signalés), soit de **fixtures synthétiques** de conformité, pas d'une facturation personnelle observée.
+> **Réception post-fondations (11/12/2026, PLAN).** Les décisions d'exécution actualisées figurent dans le README maître, le guide 00 et l'errata. Les résultats et paramètres de l'ancien solveur sont des références historiques, pas des oracles V2. Après intégration, les owners CURRENT et versions réellement publiées prévalent. Les contenus originaux de recherche restent utiles ; aucune instruction ancienne ne doit réintroduire un moteur redondant, la route redirigée ou un rapprochement entre risque de pollution et consommation d'eau.
+
+**Statut : recherche datée / références API et formats à requalifier par leurs owners.** Aucun test n'a utilisé une clé ni des données privées réelles. Les chiffres ci-dessous proviennent soit d'exemples de documentation (signalés), soit de **fixtures synthétiques** de conformité, pas d'une facturation personnelle observée.
 
 ## 1. Périmètre de support décidé
 

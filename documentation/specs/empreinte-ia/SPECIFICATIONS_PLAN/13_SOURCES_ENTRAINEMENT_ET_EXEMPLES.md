@@ -1,6 +1,10 @@
 # Sources et exemples vérifiables : entraînement, inférence et impacts des modèles IA
 
+> **Réception post-fondations (11/12/2026, PLAN).** Les décisions d'exécution actualisées figurent dans le README maître, le guide 00 et l'errata. Les résultats et paramètres de l'ancien solveur sont des références historiques, pas des oracles V2. Après intégration, les owners CURRENT et versions réellement publiées prévalent. Les contenus originaux de recherche restent utiles ; aucune instruction ancienne ne doit réintroduire un moteur redondant, la route redirigée ou un rapprochement entre risque de pollution et consommation d'eau.
+
 **Statut : `PLAN / CANDIDAT SCIENTIFIQUE`, 20 novembre 2026.** Complète `01_DECISIONS_SCIENTIFIQUES_ET_CALCULS.md` §14 ; doit être intégré à la documentation canonique du projet par le lot 12, et ne pas demeurer comme deuxième contrat CURRENT. Données de publications, pas mesures utilisateur.
+
+La réception V2 ne transfère pas ces sources au bilan individuel : R3 reste leur seul consommateur candidat, sans intégrer les impacts d'entraînement dans les résultats personnels.
 
 ## 1. Sources primaires et faits utilisables
 

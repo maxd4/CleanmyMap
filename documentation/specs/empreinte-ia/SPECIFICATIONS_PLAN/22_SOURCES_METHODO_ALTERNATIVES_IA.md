@@ -1,5 +1,7 @@
 # Sources et protocole de qualification : alternatives de modèles IA moins énergivores
 
+> **Réception post-fondations (11/12/2026, PLAN).** Les décisions d'exécution actualisées figurent dans le README maître, le guide 00 et l'errata. Les résultats et paramètres de l'ancien solveur sont des références historiques, pas des oracles V2. Après intégration, les owners CURRENT et versions réellement publiées prévalent. Les contenus originaux de recherche restent utiles ; aucune instruction ancienne ne doit réintroduire un moteur redondant, la route redirigée ou un rapprochement entre risque de pollution et consommation d'eau.
+
 **Statut : référence de recherche et de test, PLAN, 20 novembre 2026.** Ce fichier accompagne le lot 21. Ce n'est pas un benchmark exécuté, une liste de modèles recommandés ni une mesure énergétique de Codex. Les sources ont été consultées pour définir les **conditions de comparabilité** ; l'ajout de modèles réels requiert des mesures datées et vérifiées au moment de l'intégration.
 
 ## 1. Sources à exploiter, et limites à ne pas masquer

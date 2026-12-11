@@ -1,5 +1,7 @@
 # Registre de preuves : IA, datacenters, recyclage matière et incinération
 
+> **Réception post-fondations (11/12/2026, PLAN).** Les décisions d'exécution actualisées figurent dans le README maître, le guide 00 et l'errata. Les résultats et paramètres de l'ancien solveur sont des références historiques, pas des oracles V2. Après intégration, les owners CURRENT et versions réellement publiées prévalent. Les contenus originaux de recherche restent utiles ; aucune instruction ancienne ne doit réintroduire un moteur redondant, la route redirigée ou un rapprochement entre risque de pollution et consommation d'eau.
+
 **Statut : PLAN / documentation source. Revue au 20 novembre 2026.** Une source donne un contexte et un périmètre, pas une autorisation de convertir des données hétérogènes. Ce registre aide les lots 0/08, 12, 18 et les contenus Apprendre 10. Ne pas copier ces valeurs comme facteurs CURRENT sans méthode et version dans l'owner scientifique.
 
 ## 1. OpenAI : informations publiques utilisables et limites

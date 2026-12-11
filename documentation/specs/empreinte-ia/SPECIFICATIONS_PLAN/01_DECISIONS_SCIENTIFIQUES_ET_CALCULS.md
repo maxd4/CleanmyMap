@@ -2,6 +2,8 @@
 
 **Statut : `PLAN / CANDIDAT D'INTÉGRATION`, pas `CURRENT`.** 20 novembre 2026.
 
+> **Réception post-fondations (11/12/2026, PLAN).** Les décisions d'exécution actualisées figurent dans le README maître, le guide 00 et l'errata. Les résultats et paramètres de l'ancien solveur sont des références historiques, pas des oracles V2. Après intégration, les owners CURRENT et versions réellement publiées prévalent. Les contenus originaux de recherche restent utiles ; aucune instruction ancienne ne doit réintroduire un moteur redondant, la route redirigée ou un rapprochement entre risque de pollution et consommation d'eau.
+
 **Réception partielle mise à jour le 4 décembre 2026 :** les décisions durables
 et le solveur de collecte ont été intégrés dans le contrat canonique
 [`SCIENTIFIC_PROTOCOL.md`](../../../product/SCIENTIFIC_PROTOCOL.md). Le solveur
@@ -13,7 +15,7 @@ restent non reçues.
 
 **Source de vérité d'exécution :** branche `main` de `maxd4/CleanmyMap`, code et documents `CURRENT`. Lectures ponctuelles pour ce document : noyau `aba903a25dd4cbccc562af1a522397eb7d42bf08`, attribution et gamification `aa812eda971838370308418ed288672aae4944b0` (les futures intégrations doivent recontrôler `main`).
 
-**Décision produit révisée :** les tokens alimentent les estimations IA puis deux **objectifs de comparaison distincts** (CO₂e et eau). La collecte de déchets et celle de mégots peuvent avoir des bénéfices dans les deux domaines, mais chaque contribution est quantifiée uniquement avec un facteur applicable à son mécanisme. Un mégot **effectivement recyclé** peut faire l'objet d'un scénario CO₂e spécifique ; un mégot non recyclé n'obtient aucun crédit carbone automatique. Les déchets recyclés peuvent avoir un bilan net d'eau positif, négatif ou inconnu. Le proxy `500 L/mégot` concerne le risque de contamination et **ne peut pas être additionné** à des litres d'eau consommée économisés. Le curseur représente une préférence d'effort et recalcule les quantités pour les objectifs démontrables et, séparément, pour l'analogie hydrique conventionnelle. Il n'établit aucune compensation physique ou certifiée.
+**Décision produit révisée :** les tokens alimentent les estimations IA puis deux **objectifs de comparaison distincts** (CO₂e et eau). La collecte de déchets et celle de mégots peuvent avoir des bénéfices dans les deux domaines, mais chaque contribution est quantifiée uniquement avec un facteur applicable à son mécanisme. Un mégot **effectivement recyclé** peut faire l'objet d'un scénario CO₂e spécifique ; un mégot non recyclé n'obtient aucun crédit carbone automatique. Les déchets recyclés peuvent avoir un bilan net d'eau positif, négatif ou inconnu. Le proxy `500 L/mégot` concerne le risque de contamination et **ne peut pas être additionné** à des litres d'eau consommée économisés. Les anciennes instructions de curseur/analogie hydrique sont historiques et ne définissent pas le solveur V2. Il n'établit aucune compensation physique ou certifiée.
 
 > **Frontière scientifique impérative :** les litres d'eau consommés pour refroidir un datacenter ou produire son électricité ne sont pas des litres d'eau empêchés d'être pollués par le retrait d'un mégot. Même valeur en litres ≠ même eau, même mécanisme, même lieu, même période ou même dommage évité. Les émissions de CO₂e ne se compensent pas par une équivalence en litres.
 
@@ -24,7 +26,7 @@ restent non reçues.
 - Conversions de mégots existantes : `apps/web/src/lib/impact/impact-terrain-2026.ts`, notamment masses indicatives `0,22 g/mégot propre`, `0,50 g/mégot humide/mouillé`, à ne pas utiliser pour reconstruire la masse des **déchets hors mégots**.
 - Référence scientifique du projet : `documentation/product/SCIENTIFIC_PROTOCOL.md`. Les valeurs terrain `DECLARED`, `OBSERVED`, `DERIVED`, `ASSUMPTION`, `PROXY`, `NA` doivent rester distinguées.
 - L'ancien ratio `R_cw` vers une « cleanwalk de 5 kg, cinq personnes, une heure » est **ABANDONNÉ**. Aucun nombre de cleanwalks ne doit figurer dans la nouvelle interface. Les véritables rendements de collecte ne sont pas déductibles d'une convention de cleanwalk.
-- Périmètre demandé : Web `/learn/empreinte-ia` (page unique, créée au lot 1), méthode publique `/methodologie` ; aucun moteur de gamification, aucune mutation des métriques ou des crédits terrain.
+- Périmètre demandé historiquement : Web `/learn/empreinte-ia` (route redirigée), méthode publique `/methodologie` ; aucun moteur de gamification, aucune mutation des métriques ou des crédits terrain.
 
 ## 2. Entrées, preuves, granularité et tokens
 
@@ -96,7 +98,7 @@ W_total [L]    = W_direct + W_indirect, uniquement si les deux sont connus et co
 - Une composante manquante reste `NA`. Un `WUE_site` inconnu ne vaut pas zéro ; un résultat indirect seulement doit s'appeler `W_indirect`, **pas** `W_total`.
 - Quand région/WUE manquent, présenter les sensibilités compatibles et clairement choisies par l'utilisateur (par exemple **scénario US indirect seulement**) ; **ne pas attribuer cette eau au fournisseur réel**.
 
-## 6. Mégots : facteur 500 L, équivalence arithmétique autorisée, compensation réelle non prouvée
+## 6. HISTORIQUE — Mégots : ancien facteur 500 L et équivalences
 
 ### 6.1. Décision retenue
 
@@ -452,7 +454,7 @@ Ne pas ajouter de transfert de structure, de table d'allocations organisationnel
 
 ## 14. PLAN : entraînement des modèles, simulations d'allocation et impacts non compensables
 
-**Périmètre strict :** extension pédagogique de `/learn/empreinte-ia` par le lot `12_POST_LOT_11_ENTRAINEMENT_MODELES_IMPACTS.md`. Les coûts de développement, pré-entraînement, post-entraînement, fine-tuning, distillation, expérimentation, évaluation et fabrication **ne sont pas ajoutés** aux résultats individuels, au défi IA, aux émissions opérationnelles, au calcul des mégots/déchets, aux budgets, ni aux badges. Aucune dette d'entraînement personnelle n'est créée.
+**Périmètre strict :** extension pédagogique de `/reports?tab=empreinte-ia` par le lot R3 (`12_POST_LOT_11_ENTRAINEMENT_MODELES_IMPACTS.md` ; l'ancienne route `/learn/empreinte-ia` redirige). R3 est l'unique consommateur candidat de ces preuves d'entraînement ; elles ne sont pas ajoutées aux résultats individuels. Les coûts de développement, pré-entraînement, post-entraînement, fine-tuning, distillation, expérimentation, évaluation et fabrication **ne sont pas ajoutés** aux résultats individuels, au défi IA, aux émissions opérationnelles, au calcul des mégots/déchets, aux budgets, ni aux badges. Aucune dette d'entraînement personnelle n'est créée.
 
 ### 14.1. Registre de preuves lié au modèle canonique
 
@@ -541,6 +543,8 @@ Les frontières d'entraînement, fabrication, exploitation, fin de vie et usage 
 
 ## 15. Extension B2B : preuve d'engagement salarié et valorisation professionnelle (PLAN)
 
+**Réception post-fondations :** les futurs jalons R9-R11 réutilisent les owners Organizations et Reports déjà `CURRENT`. Cette spécification conserve les contraintes de preuve et de confidentialité ; elle n'autorise ni une console métier parallèle ni un partage automatique.
+
 ### 15.1. Frontières comptables et vocabulaire
 
 Les trois comptabilités suivantes restent étanches :
@@ -587,6 +591,8 @@ Références, exemples de messages, matrice des preuves et critères de pilote :
 
 
 ## 16. PLAN : sensibilité OpenAI, trois niveaux d'impact et destination des déchets
+
+Les scénarios de 15 milliards de tokens de cette section restent des fixtures V1 historiques. Séparer les trois familles (bilan personnel, bénéfices terrain, volet professionnel) ; elles ne sont ni sommables ni transférables entre R7 et R11 sans preuves et propriétaires propres. Ne pas recalculer les résultats V1 comme résultats du solveur V2.
 
 Références détaillées `19_SCENARIOS_OPENAI_15_MILLIARDS_ET_FIN_DE_VIE.md` (formules et fixtures) et `20_SOURCES_IA_ELECTRICITE_RECYCLAGE_ET_PREUVES.md` (provenance et bornes de validité). Ce chapitre prolonge les §§3-9 sans modifier rétroactivement les exemples versionnés. À implémenter dans le moteur existant au lot 0 + 08 pour les scénarios, puis dans les projections métier et surfaces au lot 18. Les lots 11 et 15 demeurent propriétaires respectivement des parts personnelles et des affectations organisationnelles.
 
@@ -661,7 +667,9 @@ Chaque indicateur doit posséder un ID stable, `value` ou `NA`, `unit`, `scope`,
 
 ## 17. PLAN : alternatives de modèles IA à qualité comparable et comparaison avant/après
 
-**Owner :** `apps/web/src/lib/environmental-impact-estimator/` et catalogue `model-catalog.ts` ; parcours `/learn/empreinte-ia`. Le lot d'intégration est `21_POST_LOT_18_ALTERNATIVES_MODELES_IA.md`, références `22_SOURCES_METHODO_ALTERNATIVES_IA.md`. **Statut : PLAN, aucun calcul ni recommandation déjà déployés.** Les notions de modèle, hébergeur, espace comptable et estimation physique restent celles du moteur CURRENT, sans création de moteur d'empreinte parallèle.
+R5 réutilisera les mêmes preuves d'entrée et le solveur V2 actuel. Les scénarios et résultats V1 des sections 17-19 restent historiques ; toute valeur V2 nécessite un calcul réellement exécuté, sourcé et versionné, pas une réévaluation implicite des anciens tableaux.
+
+**Owner :** `apps/web/src/lib/environmental-impact-estimator/` et catalogue `model-catalog.ts` ; parcours `/reports?tab=empreinte-ia` (l'ancienne route `/learn/empreinte-ia` redirige). Le lot d'intégration est `21_POST_LOT_18_ALTERNATIVES_MODELES_IA.md`, références `22_SOURCES_METHODO_ALTERNATIVES_IA.md`. **Statut : PLAN, aucun calcul ni recommandation déjà déployés.** Les notions de modèle, hébergeur, espace comptable et estimation physique restent celles du moteur CURRENT, sans création de moteur d'empreinte parallèle.
 
 ### 17.1. Contrat strict de substituabilité
 

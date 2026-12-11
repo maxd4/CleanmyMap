@@ -1,5 +1,7 @@
 # Dossier de calcul et fixtures : 15 milliards de tokens Codex, recyclage et devenir des déchets
 
+> **Réception post-fondations (11/12/2026, PLAN).** Les décisions d'exécution actualisées figurent dans le README maître, le guide 00 et l'errata. Les résultats et paramètres de l'ancien solveur sont des références historiques, pas des oracles V2. Après intégration, les owners CURRENT et versions réellement publiées prévalent. Les contenus originaux de recherche restent utiles ; aucune instruction ancienne ne doit réintroduire un moteur redondant, la route redirigée ou un rapprochement entre risque de pollution et consommation d'eau.
+
 **Statut : PLAN / HISTORY / documentation scientifique et jeu de références, pas un prompt Codex autonome. Date : 20 novembre 2026.** Scénarios reproductibles, mais **aucune mesure d'énergie du compte OpenAI ni d'une cleanwalk**. Les valeurs ci-dessous ne sont pas des sorties attendues du solveur V2. Leur reproduction éventuelle doit être explicitement limitée aux formules V1 de ce dossier; les invariants encore communs au moteur courant sont suivis par `ai-cleanwalk-goal-solver-v2.test.ts` et `collection-science-adapter.test.ts`, sous le contrat canonique [`SCIENTIFIC_PROTOCOL.md`](../../../product/SCIENTIFIC_PROTOCOL.md).
 
 **Repère de réception (4 décembre 2026) :** ce document conserve des scénarios

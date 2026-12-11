@@ -1,5 +1,7 @@
 # 23. Fixtures synthétiques : choix du triplet modèle + hébergeur + région et recalcul de collecte
 
+> **Réception post-fondations (11/12/2026, PLAN).** Les décisions d'exécution actualisées figurent dans le README maître, le guide 00 et l'errata. Les résultats et paramètres de l'ancien solveur sont des références historiques, pas des oracles V2. Après intégration, les owners CURRENT et versions réellement publiées prévalent. Les contenus originaux de recherche restent utiles ; aucune instruction ancienne ne doit réintroduire un moteur redondant, la route redirigée ou un rapprochement entre risque de pollution et consommation d'eau.
+
 **Statut : PLAN, support d'acceptation du lot 21, pas un lot supplémentaire.** Tous les modèles `MODEL_A`, `MODEL_B`, hébergeurs `CLOUD_1/CLOUD_2` et régions `ZONE_X/Y/Z` de ce document sont **fictifs** : ces données ne sont pas mesurées chez OpenAI, Alibaba, Google, Microsoft ou AWS. Les cas ne doivent jamais alimenter un classement de production. Les valeurs précédentes sur les 15 milliards de tokens restent de simples *fixtures de calcul* ; aucune requête réelle Codex n'est attribuée à un lieu ou à un modèle par ces tests.
 
 ## 1. Contrat d'entrée minimal pour fixtures

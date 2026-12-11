@@ -1,35 +1,24 @@
-# Prompt Codex : Lot 3/3, suivi et budgets personnels
+# R1 (ancien lot 3) : historique, budgets et révisions personnelles
 
-> **Statut documentaire : PLAN.** **Type : LOT XL / réécriture de l'ancien prompt « Suivi personnel ».** Le lot dépend des lots 0, 1 et 2 et reste à réaliser; les comparaisons terrain demeurent pédagogiques, sans dette carbone personnelle ni obligation de nettoyage. Les équivalences terrain abandonnées ne font pas partie de ce lot. Les arbitrages budgétaires, de non-compensation et d’activité sans tokens sont centralisés dans [24](./24_ARBITRAGES_PREUVES_ET_PRIORITES.md) et l’errata applicable dans [ERRATA_CONTRATS_0_08.md](./ERRATA_CONTRATS_0_08.md).
+**Statut : PLAN / CONDITIONAL.** Révision du 04/12/2026, base SHA: `82e2d434deb26091507fc0f6d303c4100329139c`. Ce texte ne prouve aucune intégration. référence historique au commit SHA: `82e2d434deb26091507fc0f6d303c4100329139c`.
 
-```text
-LOT 3/3 : Historique personnel, budget de tokens et recalculs scientifiques explicites.
 
-OBJECTIF
-Compléter « Mon empreinte IA » avec un tableau de bord privé fiable à partir des déclarations, imports et scénarios rapides existants. Un seul owner métier, aucun nouveau quota fournisseur, aucune modification des snapshots publics ou de l'administration des services CleanMyMap. La page et les parcours source sont déjà publiés; le présent lot reste limité aux fonctions de budget et d’historique non livrées.
+**Owner :** `personal_ai_declarations`, routes `/api/personal-ai/declarations`, `/api/personal-ai/imports`, normalisation et estimateur existants. Périmètre Web et backend partagé uniquement si nécessaire. R0 qualifie le contrat privé et ses preuves ; ne pas réutiliser le SQL historique.
 
-JALON 1 : HISTORIQUE ET AGRÉGATS
-- Historique privé consultable, trié et filtré par période, fournisseur, modèle, éditeur, opérateur, cloud/local, origine (manuel/import/scénario rapide), modalité et statut actif/exclu/partiel. Détails de provenance et version de normalisation/méthode visibles.
-- Totaux par mois UTC [début,fin[ : tokens entrants comprenant cache une seule fois, sorties et raisonnement selon sa relation d'inclusion, nombre de requêtes, coûts par devise sans conversion forcée, énergie et CO2e avec périmètre/provenance. Ne pas agréger les scopes doublons, buckets imbriqués, relevés incomplets ou périodes traversant deux mois sans ventilation sourcée ; montrer la couverture et les exclus.
-- Une estimation rapide issue d'échanges déclarés n'est pas un relevé de tokens observés : afficher l'activité distinctement, ne pas la sommer aux tokens fournisseur, et détecter tout recouvrement avec un historique importé. Les sous-totaux d'énergie hypothétiques et les mesures physiques ne sont pas mélangés sans règle de comparabilité.
-- Tableau « Conflits » avec choix explicite de la source prioritaire (conserver le détail et exclure l'agrégat, ou inversement), correction, exclusion, restauration, suppression et réimport idempotent. Réconciliation persistante, pas de doublons de méthode ou de valeur historique.
+## Jalon 1 : historique et agrégats
 
-JALON 2 : BUDGET ET VERSIONS
-- Budget personnel mensuel facultatif en tokens, configuré par owner, avec avertissement paramétrable (défaut de présentation proposé 80 % uniquement si l'utilisateur active le budget), pourcentage et dépassement ; ce n'est PAS un quota fournisseur et ne bloque jamais les API tiers.
-- Budget tokens_logiques = inputTotal + outputTotal après normalisation fournisseur et déduplication, uniquement si les deux composantes sont connues. Si couverture incomplète, afficher « consommation connue minimale / total non déterminable », pas une progression présentée comme exhaustive. Mois UTC, coûts séparés et pas de conversion financière en kWh.
-- Budget monétaire optionnel séparé, par devise et période ; facture et tokens ne sont pas convertibles. Aucun montant d'abonnement, gratuit ou payant, ne détermine un nombre de tokens ou un nombre de kWh. Une estimation énergétique non calibrée n'est pas un quota environnemental mesuré ; tout seuil est un scénario distinct.
-- Recalcul volontaire et versionné avec les facteurs scientifiques courants : créer une nouvelle révision de résultat rattachée à la source personnelle sans écraser la précédente ; conserver version, facteurs, hypothèses et moment du recalcul, afficher ancien/nouveau et delta. Ne recalculer ni PDF historique, ni chiffres projets, ni lignes de tiers.
+Historique owner-scoped trié/filtré par période, fournisseur, modèle, éditeur, hébergeur, cloud/local, origine, modalité, statut actif/exclu/partiel. Montrer version de normalisation, méthode/facteurs, couverture et provenance. Mois UTC [début, fin[ : totals logiques dédupliqués, entrée/cache une fois, sortie/reasoning une fois, requêtes, coûts par devise, énergie, carbone/eau par frontières compatibles. Une période traversant deux mois sans ventilation fiable ne donne pas une attribution mensuelle fictive. Pas de somme de bucket et de détail qui le couvre, de mesures et proxy incompatibles, ou de scopes projet/personnel. Les usages rapides sans tokens restent une activité distincte. Afficher total connu minimal et données exclues/non couvertes. Une déclaration à zéro ne devient pas mesure.
 
-JALON 3 : UI, CONFIDENTIALITÉ ET DOCUMENTATION
-- Composer une seule page avec Synthèse, Activité dans le temps, Répartition, Comparaison pédagogique d'impacts et de mécanismes terrain, Budget, Historique et Conflits. Graphiques accessibles, tableaux à unités, libellés « mesuré », « déclaré », « scénario » et « NA », indicateurs de couverture et source d'incertitude, boutons Modifier/Exclure/Supprimer/Recalculer.
-- Réutiliser le solveur scientifique de double objectif du lot 0 + 08 pour une analogie conditionnelle selon le protocole CURRENT et l’errata. Ne pas assimiler litres de risque mégots à eau consommée ni un mécanisme de collecte à une économie nette de carbone. Aucune compensation, aucun badge, XP ou crédit carbone.
-- Anonyme : calculateur et explication, jamais l'historique privé. Responsive, clavier, mode sobre/minimaliste/exhaustif.
-- Stocker uniquement le minimum personnel requis. Appliquer AuthN/AuthZ/RLS sur budgets, estimations et historique, y compris IDOR, caches interutilisateurs et tout nouvel endpoint. Pas de clé API, facture brute, conversation ou export public personnel.
-- Mettre à jour fiches CURRENT, confidentialité, méthodologie/versionnement, sécurité et contrat de données sans duplication documentaire.
+Tableau Conflits : choisir la source prioritaire, exclure/réactiver, corriger, supprimer et réimporter idempotemment via owners actuels ; pas de fusion destructive. Rapprocher identités et recouvrements déjà gérés par l'import. Ne pas inventer des formats de fichiers supplémentaires ni demander une clé Admin fournisseur.
 
-VALIDATION
-Tests mensuels frontière UTC, budget absent/nul/seuil/dépassement, données partielles, scénario rapide sans tokens, répartition cache et reasoning, doublons inter-sources, mois chevauchants, choix de priorité, reimport, suppression et versions. Tests API et SQL exécutés owner A/B, fuite impossible par /api/environmental-impact, environmental_impact_snapshots, tableaux admin Codex, rapport public et consommateurs Mobile. E2E navigateur connecté, mesures de couverture Web, typecheck/lint et contrôle documentaire ; distinguer preuve exécutée, CI et application distante.
+## Jalon 2 : budgets et recalcul
 
-STOP CONDITION
-Un compte voit un historique personnel cohérent, peut régler des budgets distincts sans convertir coût ou échanges en énergie mesurée, sait distinguer données connues et estimées et peut comparer des révisions scientifiques sans aucune fuite, double comptage, fausse compensation ou contamination des données du projet.
-```
+Budget mensuel facultatif en tokens logiques, positif ou nul si le contrat le permet explicitement, alerte configurable proposée à 80 % seulement sur activation. Budget absent distinct de zéro ; pour budget nul, pas de division et dépassement si usage connu positif. Totaux incomplets : valeur minimale et couverture, pas d'usage exhaustif ou quota fournisseur. Budget monétaire optionnel par devise et période, sans conversion coût/tokens/kWh ; taux de change seulement sourcé/date si fonctionnalité demandée. Seuil énergétique éventuel seulement scénario séparé des kWh mesurés. Aucun blocage fournisseur. Recalcul volontaire : conserver source d'origine, ancien résultat et nouvelle révision méthodologique (version, facteurs, entrées/hypothèses, date), avec delta seulement comparable. Ne pas recalculer PDF historique ni résultat tiers. Étendre l'owner actuel sans table concurrente de déclarations ; si persistance budget/révision manque, contrat minimal FK owner et écritures server-only, CAS/idempotence/transaction, suppression et RLS selon gouvernance.
+
+## Jalon 3 : restitution et preuve
+
+Dans Reports, synthèse, activité temps, répartition, budget, historique, conflits. Les objectifs V2 restent des scénarios volontaires non persistés à ce stade. Liens vers méthodologie et Actions sans double UI. Anonyme : uniquement fonctions publiques établies, jamais historique/budget. Aucune donnée privée dans les snapshots publics, admin projet, rapports publics ou Mobile sans consommateur autorisé. No-store, filtrage propriétaire avant pagination, validation serveur et concurrence.
+
+Tests UTC, couverture partielle, doublons/recouvrement, cache/raisonnement, budget nul/absent/seuil, devises, révision non destructive, réimport et suppression. API A/B et SQL/transaction ciblés sur CI éphémère si mutation/persistance, E2E authentifié pertinent. Actualiser owners et fiches CURRENT, pas de migration distante implicite.
+
+**STOP CONDITION** : historique cohérent, budgets indépendants, recalcul versionné sans fuite ni double comptage ; preuves des nouveaux contrats, versions et garde-fous qualifiées.

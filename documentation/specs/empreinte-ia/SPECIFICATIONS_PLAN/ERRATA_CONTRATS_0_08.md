@@ -1,28 +1,14 @@
-# Arbitrages de cohérence avant intégration, lots 0 à 4 + complément 08
+# Arbitrages de migration et de cohérence post-V2
 
-**Statut : PLAN, 20 novembre 2026.** Annexe corrective des anciens prompts, sans réécriture de la documentation CURRENT du dépôt.
+**Statut : PLAN / CONDITIONAL.** Révision du 04/12/2026, base SHA: `82e2d434deb26091507fc0f6d303c4100329139c`. Ce texte ne prouve aucune intégration. référence historique au commit SHA: `82e2d434deb26091507fc0f6d303c4100329139c`.
 
-## Priorités scientifiques
 
-1. `01_DECISIONS_SCIENTIFIQUES_ET_CALCULS.md`, version actualisée du pack précédent, est prioritaire sur les demandes obsolètes des fichiers `03`, `06` et `07` : le **nombre de « cleanwalks équivalentes » de 5 kg, cinq personnes, une heure est ABANDONNÉ**. Aucun ratio `R_cw` ne doit être publié comme unité d'impact ou d'effort. La correspondance `C_scenario / IMPACT_PROXY_CONFIG.factors.co2KgPerWasteKg` peut rester une **masse de référence de proxy**, explicitement fictive, jamais une économie de CO2 réelle.
-2. Le lot 0 et le complément 08 sont un seul noyau de calcul scientifique, sans moteur distinct d'objectifs ni double comptage. La voie `RISQUE_CONVENTIONNEL` compare une consommation d'eau IA à un volume potentiel de contamination; les impacts hydriques ne sont pas physiquement neutralisés. Pour `EAU_CONSOMMEE_ACV`, les facteurs nets sont signés ou inconnus.
-3. Le paramètre régional 2025 français est un **scénario opt-in** et doit rejoindre le registre canonique `scientific-registry.ts` lors de l'intégration. Ne jamais remplacer implicitement le facteur historique 2024 et ne pas calculer un CO2 attribuable si la région physique est inconnue.
-4. `+30%` de surcoût carbone ACV partiel est une sensibilité historique isolée, pas une vraie ACV générale ; ne pas l'appliquer deux fois sur EcoLogits.
-5. Un relevé `bucket` n'est pas une requête EcoLogits artificielle. Seules de véritables données de requête suffisamment renseignées peuvent alimenter EcoLogits par requête ; sinon les scénarios non calibrés doivent garder `PROXY_SCENARIO`.
-6. Le moteur V1 n'apporte **aucune reconnaissance de collecte, aucune participation validée, aucun XP, aucun badge**. Le formulaire lot 4 ne persiste aucun objectif.
+Ce document remplace l'errata d'intégration de novembre. Les anciennes instructions de création de route, de noyau, de frontière énergétique et de stockage initial sont consommées ou supplantées : réutiliser les owners réellement présents.
 
-## Écarts volontairement non intégrés dans les candidats livrés
-
-- `personal-ai-estimator.ts`, actuellement sans frontière `energy_facility`/`energy_local_wall`, devra être adapté dans le checkout réel, ainsi que ses consommateurs et tests, pour éviter le double PUE et la confusion local/IT. Le module candidat `ai-cleanwalk-science.ts` sert de calcul pur validé, pas de deuxième moteur exposé.
-- La route `/learn/empreinte-ia` est absente de `main` à la lecture de cette préparation. Elle est créée au lot 1 et enrichie aux lots suivants. Aucune interface isolée de la route ne prouve son existence runtime.
-- Aucun schéma fournisseur CSV universel ni OCR de facture n'est inventé. Les outils purement locaux de prévisualisation n'écrivent pas de données privées.
-- Les modèles d'import Codex reflètent les règles de `scripts/data/summarize-jsonl-tokens.mjs`, mais la responsabilité de reconstruction cumulative doit être **partagée ou réutilisée** lors de l'intégration, pas dupliquée de façon permanente.
-- Le SQL est **candidat non appliqué**, isolé dans `SQL_CANDIDATE_NOT_APPLIED/`. Il réserve les révisions scientifiques à une écriture serveur autorisée, les clients ne disposent que de leur lecture owner-scoped. Avant toute migration, aligner la version, les types, les droits, le checkout courant, les appels, l'idempotence, la transaction de confirmation et les tests PostgreSQL owner A/B. Le SQL de test fourni n'est pas un test passé.
-
-## Pont entre lot 1 et lot 21
-
-La déclaration normalisée peut conserver `access.billingMode` (`API`, `SUBSCRIPTION`, `LOCAL_OWNED`) avec, pour `SUBSCRIPTION`, la plateforme de code et le forfait déclarés. Ces champs n'impliquent jamais une consommation électrique réelle, une facturation par requête, ni des quotas vérifiés ; ils nourrissent seulement le comparateur du lot 21 quand des preuves indépendantes existent.
-
-## STOP
-
-Ne pas déclarer le lot 0, 1, 2, 3 ou 4 terminé sur la seule base de ces fichiers. Les livrables autonomes sont des candidats testés hors workspace, non des preuves d'intégration ni de production. Codex doit vérifier le `main` effectivement publié et appliquer les validations de son propre environnement.
+1. Après réception V2, ne plus utiliser `RISQUE_CONVENTIONNEL` comme contrainte même dite symbolique. 500 L est une convention de risque potentiel non comparable à une consommation d'eau. Les seuils actifs séparés, données inconnues et statut final suivent V2. L'ancien ratio de cleanwalk 5 kg est abandonné, y compris dans les exemples de suivi et comparateur.
+2. RTE 2024 par défaut historique, RTE 2025 consommation opt-in ; LBNL US historique ; un changement de référentiel doit avoir frontière, millésime et version. L'énergie de site comprend PUE ; local wall ne devient pas IT. Pas de +30 % sur l'ACV EcoLogits déjà incorporée. Pas d'agrégat traité comme une seule requête, de cache/reasoning double compté ou de prix converti en énergie.
+3. La route cible est `/reports?tab=empreinte-ia`, avec liens/ancres existants ; l'ancienne URL est une redirection de compatibilité. Ne pas imposer l'ancienne palette Apprendre à Reports. Le solveur éphémère ne crée pas de preuve terrain, badge, défi persistant, crédit ou dette. R6 introduit éventuellement le défi privé, sans récompenses avant R8.
+4. Le SQL historique `personal_ai_usage_records`/budgets/revisions n'est pas un schéma applicable : le domaine `personal_ai_declarations` et les RPC server-only sont déjà versionnés. Ne jamais réintroduire INSERT/UPDATE direct authenticated. Les futurs budgets/révisions utilisent l'owner actuel et la plus petite extension justifiée.
+5. Les métadonnées déclarées `API`, `SUBSCRIPTION`, `LOCAL_OWNED` ne prouvent aucun tarif, quota, modèle, effort ou disponibilité. R5 les utilise seulement avec preuves indépendantes. Les scénarios IA et les coûts des salariés restent privés.
+6. Ne pas ajouter de bénéfice climatique total à une contribution de recyclage déjà incluse dans l'ACV comparative. Pas de coefficient de toxicité universel, ni d'heures personnelles dérivées d'une durée collective. Les notes S/I/P restent confinées à la méthode scientifique.
+7. Les preuves historiques et les valeurs V1 restent reproductibles via Git ; `01`, `19` et `23` ne sont pas des ordres d'activer des formules remplacées. Toute comparaison de valeurs anciennes et nouvelles indique version et frontière.

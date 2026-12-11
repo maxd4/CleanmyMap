@@ -1,5 +1,7 @@
 # Cadre entreprise/RSE et protocole de pilote CleanMyMap
 
+> **Réception post-fondations (11/12/2026, PLAN).** Les décisions d'exécution actualisées figurent dans le README maître, le guide 00 et l'errata. Les résultats et paramètres de l'ancien solveur sont des références historiques, pas des oracles V2. Après intégration, les owners CURRENT et versions réellement publiées prévalent. Les contenus originaux de recherche restent utiles ; aucune instruction ancienne ne doit réintroduire un moteur redondant, la route redirigée ou un rapprochement entre risque de pollution et consommation d'eau.
+
 **Statut : PLAN / DOCUMENTATION DE DÉCISION.** Date de recherche : 20 novembre 2026. Ce document accompagne les lots 14, 15 et 16. Il **n'est pas un avis juridique**, ni une preuve de conformité d'une entreprise, et ne remplace pas les sources CURRENT du dépôt.
 
 ## 1. Positionnement produit

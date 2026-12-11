@@ -1,5 +1,7 @@
 # Arbitrages scientifiques, produit et preuves : Mon empreinte IA
 
+> **Réception post-fondations (11/12/2026, PLAN).** Les décisions d'exécution actualisées figurent dans le README maître, le guide 00 et l'errata. Les résultats et paramètres de l'ancien solveur sont des références historiques, pas des oracles V2. Après intégration, les owners CURRENT et versions réellement publiées prévalent. Les contenus originaux de recherche restent utiles ; aucune instruction ancienne ne doit réintroduire un moteur redondant, la route redirigée ou un rapprochement entre risque de pollution et consommation d'eau.
+
 > **Statut documentaire : PLAN.** Décisions de conception du 22 novembre 2026. Ce texte ne prouve ni un comportement déployé ni une validation en production. Référence de préparation : `main` de `maxd4/CleanmyMap`, état vérifié le 22 novembre 2026.
 
 ## 1. Rôle, autorité et périmètre
@@ -32,7 +34,7 @@ Aucun nouveau module métier, table, migration, API, score environnemental, page
 
 ### 3.1 Parcours public
 
-Trois entrées au sein de la **même** page `/learn/empreinte-ia` :
+Trois entrées au sein de la page `/reports?tab=empreinte-ia` (l'ancienne route `/learn/empreinte-ia` redirige) :
 
 1. **Estimation rapide** (première entrée) : sans compte ni facture ni tokens. L'utilisateur choisit un chatbot ou « autre », le type d'accès `GRATUIT / ABONNEMENT / API / INCONNU`, la période et un volume d'échanges ou une fréquence déclarée. Longueurs typiques des questions **et réponses** facultatives ; catégories images, audio, vidéo et agents distinctes et non converties arbitrairement.
 2. **Importer un relevé ou un historique** : CSV/JSON/JSONL/PDF autorisés par format prouvé. Un export de conversations n'est pas un rapport fournisseur de tokens. Aperçu local obligatoire avant confirmation.
@@ -112,6 +114,10 @@ Le rôle employeur/salarié peut empêcher de retenir librement le consentement 
 
 ## 7. Ordonnancement et conditions d'ouverture
 
+**Réception R0 au 11/12/2026 — preuve ciblée PASS sur `4c4e4bc9837e30b88f6b88585cd53e1c62ede502`.** Le run [48705139393](https://github.com/maxd4/CleanmyMap/actions/runs/48705139393) exécute 106 assertions Personal AI RLS/import et le scénario multi-session de concurrence ; le run [48705139320](https://github.com/maxd4/CleanmyMap/actions/runs/48705139320) exécute 7/7 scénarios Playwright authentifiés, couvrant CRUD et confirmation d'import. R0 clôt les preuves restantes des lots 1 et 2. La roadmap post-fondations est `E1-E4 → S1-S5 → R0 → R1 → R2 → R3 → R4 → R5 → R6 → R7 → R8 → R9 → R10 → R11`. R1 et les lots suivants restent PLAN/CONDITIONAL selon leurs dépendances.
+
+Le tableau P0/P1 ci-dessous et le statut daté du 22 novembre sont conservés comme historique ; les preuves courantes sont celles référencées dans le paragraphe R0 ci-dessus.
+
 | Priorité | Périmètre | Prêt quand | Statut au 22/11/2026 |
 | --- | --- | --- | --- |
 | **P0** | Clore les validations du lot 1; le complément XL corrige le chemin du formulaire technique classique. | Calcul anonyme, brouillons compatibles avec l’API stricte, stockage privé prouvé par PostgreSQL/RLS A/B et cycle E2E authentifié. | **CODE_PUBLISHED / PARTIEL**. La création/gestion privée et l’estimation rapide sont dans `main`; l’E2E public rapide est confirmé. Le formulaire technique envoie désormais le brouillon, et le serveur normalise après validation stricte; le test UI create-edit et les tests API passent. Les workflows [44975700101](https://github.com/maxd4/CleanMyMap/actions/runs/44975700101) et [44975700144](https://github.com/maxd4/CleanMyMap/actions/runs/44975700144) avaient échoué avant migration, pgTAP/RLS et E2E authentifié. Ces preuves d’intégration restent requises. |
@@ -119,7 +125,7 @@ Le rôle employeur/salarié peut empêcher de retenir librement le consentement 
 | **P2** | Lots 10/11/12/18 : pédagogie, engagement et analogies. | Couverture scientifique, données individuelles vérifiables, absence de récompense sur hypothèse. | **PLAN**, chaque lot garde ses dépendances métier. |
 | **P2 conditionnelle** | Lots 14/15/16 et 21 : attestations/RSE et offres IA. | Pilotes, autorisations, cadre réglementaire vérifié, protocoles de mesure et jeu d'offres réelles comparables. | **PLAN**, ne pas implémenter seulement parce que des candidats existent. |
 
-**Ordre technique des dépendances** conservé par défaut : `0+08 -> 1 -> 2 -> 3 -> 4+09 -> 11 -> 12 -> 10 -> 14 -> 15 -> 16 -> 18 -> 21`. Le mode rapide publié reste une extension de la page et de l’owner du lot 1, sans nouvelle dépendance ni table. La priorité fonctionnelle n’autorise pas à sauter l’ordre technique; les exports personnels non qualifiés restent PLAN.
+**Ordre technique post-fondations** : `E1-E4 -> S1-S5 -> R0 -> R1 -> R2 -> R3 -> R4 -> R5 -> R6 -> R7 -> R8 -> R9 -> R10 -> R11`. Le mode rapide publié reste une extension de la page et de l’owner du lot 1, sans nouvelle dépendance ni table. Les exports personnels de conversations restent PLAN/UNSUPPORTED.
 
 **État et preuves du complément XL (22 novembre 2026)** : `personal-ai-declaration-client.tsx` envoie le brouillon HTTP brut en création comme en modification; `personal-ai-declaration-http.ts` reste l’owner de la normalisation après parsing `.strict()`. Régression UI create-edit et tests ciblés Personal AI : PASS; typecheck Web, lint des fichiers touchés et E2E public rapide : PASS. La couverture ciblée est rapportée dans le bilan du lot, sans seuil ni baseline modifiés. Les workflows [E2E éphémère](https://github.com/maxd4/CleanMyMap/actions/runs/44975700101) et [preuve SQL](https://github.com/maxd4/CleanMyMap/actions/runs/44975700144) avaient échoué à `Start ephemeral Supabase`, avant migrations, pgTAP/RLS, concurrence ou E2E authentifié; **DB_SEMANTICS_NOT_EXECUTED**, aucune application distante n’est démontrée. L’E2E authentifié et PostgreSQL restent bloqués jusqu’à une exécution effective dans la lane autorisée. La CI standard [44975700083](https://github.com/maxd4/CleanmyMap/actions/runs/44975700083) avait validé typecheck, lint, build et tests ciblés, mais sa suite complète avait échoué sur `mixed-division-smoke.contract.test.ts`, hors des fichiers Personal AI.
 
