@@ -314,7 +314,8 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(communicationTab).toHaveAttribute("aria-selected", "true");
     const communicationPanel = page.getByRole("tabpanel", { name: /^Communication$/ });
     await expect(communicationPanel).toBeVisible();
-    const communicationCollection = communicationPanel.getByLabel(/^Collecte$|^Collection$/);
+    await expect(communicationPanel.getByRole("heading", { name: /Préparer une invitation|Prepare an invitation/ })).toBeVisible();
+    const communicationCollection = communicationPanel.getByRole("combobox").first();
     await communicationCollection.selectOption({ label: "E2E organization collection" });
     await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toBeVisible();
     await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toHaveValue(/E2E organization collection/);
