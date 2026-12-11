@@ -467,9 +467,11 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
 
     const { data: idemRows } = await supabase
       .from("actions")
-      .select("id")
-      .eq("notes", `E2E_FIXTURE:security-idem:${idempotencyKey}`);
+      .select("id, created_by_clerk_id")
+      .eq("location_label", idemPayload.locationLabel)
+      .eq("created_by_clerk_id", primary.userId);
     expect(idemRows?.length).toBe(1);
+    expect(idemRows?.[0]).toEqual({ id: firstCreate.id, created_by_clerk_id: primary.userId });
     if (idemRows) {
       for (const row of idemRows) {
         if (!createdActionIds.includes(row.id)) createdActionIds.push(row.id);
