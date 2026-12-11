@@ -22,6 +22,7 @@ export function AiFootprintMethodologySection({ isFrench }: Props) {
   const [pue, setPue] = useState("1.15");
   const [nativeReasoningLevel, setNativeReasoningLevel] = useState("");
   const [profileId, setProfileId] = useState("U2");
+  const [includeArchitectureHypotheses, setIncludeArchitectureHypotheses] = useState(false);
   const fr = isFrench;
   const selectedModel = findAiModelSelection(modelId);
   const reasoningControl = AI_MODEL_REASONING_CONTROLS.find((control) => control.modelId === selectedModel?.id);
@@ -64,11 +65,12 @@ export function AiFootprintMethodologySection({ isFrench }: Props) {
         value: nativeReasoningLevel, provider: selected.publisher, modelId: selected.id,
         source: control.source, qualification: "DOCUMENTED",
       } : undefined,
+      includeArchitectureHypotheses,
     }), error: null };
     } catch (error) {
       return { matrix: null, error: error instanceof Error ? error.message : (fr ? "Saisie invalide." : "Invalid input.") };
     }
-  }, [fr, inputTokens, modelId, nativeReasoningLevel, outputTokens, pue, regionChoice, requestCount, totalTokens]);
+  }, [fr, includeArchitectureHypotheses, inputTokens, modelId, nativeReasoningLevel, outputTokens, pue, regionChoice, requestCount, totalTokens]);
   const matrix = matrixResult.matrix;
   const scenarios = matrix ? matrix.cases.filter((item) => item.hosting.id === matrix.cases[0]?.hosting.id) : [];
   const selectedScenario = scenarios.find((item) => item.usageProfile.id === profileId) ?? scenarios[0];
@@ -95,6 +97,7 @@ export function AiFootprintMethodologySection({ isFrench }: Props) {
         <label className="grid gap-1 text-sm text-slate-800">{labels.region}<select value={regionChoice} onChange={(event) => setRegionChoice(event.target.value as RegionChoice)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="FR_2025">{labels.fr2025}</option><option value="US_PROXY">{labels.us}</option><option value="UNKNOWN">{labels.unknown}</option></select></label>
         {reasoningControl && <label className="grid gap-1 text-sm text-slate-800">{fr ? "Niveau natif de raisonnement" : "Native reasoning level"}<select value={nativeReasoningLevel} onChange={(event) => setNativeReasoningLevel(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">{fr ? "Non renseigné" : "Not provided"}</option>{reasoningControl.levels.map((level) => <option key={level} value={level}>{level}</option>)}</select></label>}
       </div>
+      <label className="mt-4 flex max-w-3xl items-start gap-2 text-sm text-slate-800"><input type="checkbox" checked={includeArchitectureHypotheses} onChange={(event) => setIncludeArchitectureHypotheses(event.target.checked)} className="mt-1 accent-rose-700" /><span>{fr ? "Inclure la simulation de sensibilité architecturale CMM" : "Include the CMM architecture sensitivity simulation"}<span className="mt-1 block text-xs text-slate-600">{fr ? "Optionnel : active les centres arithmétiques EcoLogits et hypothèses CMM documentés pour cette simulation seulement. Ce ne sont ni des médianes statistiques ni des faits fournisseur; les déclarations et recalculs historiques gardent le repli générique." : "Optional: enables documented EcoLogits arithmetic centers and CMM hypotheses for this simulation only. They are not statistical medians or provider facts; declarations and historical recalculations keep the generic fallback."}</span></span></label>
       <p className="mt-3 text-xs text-slate-600">{labels.source} {matrix?.nativeReasoningSetting ? (fr ? "L’effort natif est documenté et n’applique aucun multiplicateur énergétique." : "Native effort is documented and applies no energy multiplier.") : ""}</p>
       {matrixResult.error ? <p role="alert" className="mt-3 text-sm font-semibold text-rose-800">{matrixResult.error}</p> : null}
       {matrix && selectedScenario && <PersonalAiScenarioResults matrix={matrix} selectedProfileId={profileId} onProfileChange={setProfileId} isFrench={fr} />}

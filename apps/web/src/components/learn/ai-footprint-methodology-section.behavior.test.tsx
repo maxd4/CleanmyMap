@@ -159,7 +159,11 @@ describe("AiFootprintMethodologySection interactions", () => {
     const effort = [...host.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Niveau natif"))!;
     changeValue(effort, "high");
     expect(host.textContent).toContain("U2 · profil hypothétique qualifié");
-    expect(host.textContent).toContain("référence générique CleanMyMap indépendante");
+    expect(host.textContent).toContain("Repli générique CleanMyMap");
+    const architectureOptIn = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(architectureOptIn.checked).toBe(false);
+    act(() => architectureOptIn.click());
+    expect(host.textContent).toContain("EcoLogits sur architecture estimée");
     expect(host.textContent).toContain("aucun multiplicateur énergétique");
     expect(total.value).toBe("15000000000");
     expect(host.textContent).toContain("Objectifs illustratifs de collecte de déchets et de mégots");

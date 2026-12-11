@@ -11,7 +11,7 @@ describe("PersonalAiScenarioResults localization", () => {
     expect(markup).toContain("Environmental footprint of your AI use");
     expect(markup).toContain("Operational emissions");
     expect(markup).toContain("Unavailable (NA)");
-    expect(markup).toContain("CleanMyMap generic fallback");
+    expect(markup).toContain("Low and high: EcoLogits estimate; central value: independent CleanMyMap generic reference");
     expect(markup).toContain("Sensitivity scenarios are not a statistical confidence interval");
     expect(markup).toContain("French annual per-person references");
     expect(markup).toContain("Annual domestic water");

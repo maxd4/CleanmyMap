@@ -289,7 +289,7 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
     }
   });
 
-  it("refuses a staged candidate when the worktree contains different bytes", () => {
+  it("validates staged TypeScript without requiring unrelated worktree hunks to match", () => {
     const fixtureRoot = createQuickCheckFixture();
     const binRoot = createNpmStub();
     const candidate = join(fixtureRoot, "apps", "web", "src", "components", "candidate.ts");
@@ -307,9 +307,9 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
         fixtureRoot,
       );
       const output = `${result.stdout}\n${result.stderr}`;
-      assert.notEqual(result.status, 0, output);
-      assert.match(output, /STAGED validation refused/);
-      assert.match(output, /apps[\\/]web[\\/]src[\\/]components[\\/]candidate\.ts/);
+      assert.equal(result.status, 0, output);
+      assert.match(output, /scope: STAGED/);
+      assert.match(output, /Skip ESLint\/Vitest/);
       assert.equal(readFileSync(candidate, "utf8"), "export const candidate = true;\n");
     } finally {
       rmSync(binRoot, { recursive: true, force: true });
@@ -317,7 +317,7 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
     }
   });
 
-  it("refuses a staged candidate when the worktree is invalid", () => {
+  it("keeps staged TypeScript scope when worktree bytes are syntactically invalid", () => {
     const fixtureRoot = createQuickCheckFixture();
     const binRoot = createNpmStub();
     const candidate = join(fixtureRoot, "apps", "web", "src", "components", "candidate.ts");
@@ -335,8 +335,9 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
         fixtureRoot,
       );
       const output = `${result.stdout}\n${result.stderr}`;
-      assert.notEqual(result.status, 0, output);
-      assert.match(output, /STAGED validation refused/);
+      assert.equal(result.status, 0, output);
+      assert.match(output, /scope: STAGED/);
+      assert.match(output, /Skip ESLint\/Vitest/);
       assert.equal(readFileSync(candidate, "utf8"), "export const candidate = ;\n");
     } finally {
       rmSync(binRoot, { recursive: true, force: true });
@@ -379,7 +380,7 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
     }
   });
 
-  it("applies the same staged-content refusal to a temporary candidate index", () => {
+  it("uses a temporary candidate index without comparing staged TypeScript to foreign worktree bytes", () => {
     const fixtureRoot = createQuickCheckFixture();
     const binRoot = createNpmStub();
     const indexRoot = mkdtempSync(join(tmpdir(), "cleanmymap-guard-content-index-"));
@@ -401,15 +402,41 @@ describe("generated artifact guard boundaries", { concurrency: 1 }, () => {
         fixtureRoot,
       );
       const output = `${result.stdout}\n${result.stderr}`;
-      assert.notEqual(result.status, 0, output);
-      assert.match(output, /STAGED validation refused/);
-      assert.match(output, /candidate\.ts/);
+      assert.equal(result.status, 0, output);
+      assert.match(output, /scope: STAGED/);
+      assert.match(output, /Skip ESLint\/Vitest/);
       const staged = runGitAt(fixtureRoot, ["show", ":apps/web/src/components/candidate.ts"], env);
       assert.equal(staged.stdout, "export const candidate = false;\n");
       assert.equal(readFileSync(candidate, "utf8"), "export const candidate = true;\n");
     } finally {
       rmSync(binRoot, { recursive: true, force: true });
       rmSync(indexRoot, { recursive: true, force: true });
+      rmSync(fixtureRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses staged Python when the worktree differs because py_compile reads worktree bytes", () => {
+    const fixtureRoot = createQuickCheckFixture();
+    const binRoot = createNpmStub();
+    const candidate = join(fixtureRoot, "maintenance", "python", "candidate.py");
+    try {
+      mkdirSync(dirname(candidate), { recursive: true });
+      writeFileSync(candidate, "candidate = True\n");
+      runGitAt(fixtureRoot, ["add", "--", "maintenance/python/candidate.py"]);
+      writeFileSync(candidate, "candidate =\n");
+      const result = runPowerShell(
+        join(fixtureRoot, "scripts", "checks", "check_changed_quick.ps1"),
+        ["-StagedOnly"],
+        { ...withoutCandidateGitEnvironment({ PATH: `${binRoot}${delimiter}${process.env.PATH ?? ""}` }) },
+        fixtureRoot,
+      );
+      const output = `${result.stdout}\n${result.stderr}`;
+      assert.notEqual(result.status, 0, output);
+      assert.match(output, /STAGED validation refused/);
+      assert.match(output, /maintenance[\\/]python[\\/]candidate\.py/);
+      assert.equal(readFileSync(candidate, "utf8"), "candidate =\n");
+    } finally {
+      rmSync(binRoot, { recursive: true, force: true });
       rmSync(fixtureRoot, { recursive: true, force: true });
     }
   });

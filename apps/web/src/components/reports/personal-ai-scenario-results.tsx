@@ -110,6 +110,11 @@ export function PersonalAiScenarioResults({ matrix, selectedProfileId, onProfile
       <summary className="cursor-pointer font-semibold text-slate-900">{text.assumptions}</summary>
       <p className="mt-3 text-sm text-slate-700">{text.method} {scenario.results.central.methodologyTrace.version}; {text.quality} {scenario.results.central.dataQuality}; {text.profile} {selected.qualification}. {scenario.hosting.region === "UNKNOWN" ? text.unknownRegion : `${text.simulatedRegion}: ${scenario.hosting.region}.`} PUE {scenario.hosting.pue} ({scenario.hosting.qualification ?? "ASSUMPTION"}).</p>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700">{[...scenario.limits, ...notes].map((note, index) => <li key={`${index}-${note}`}>{note}</li>)}</ul>
+      <ul aria-label={isFrench ? "Détails des architectures de scénario" : "Scenario architecture details"} className="mt-3 space-y-2 text-sm text-slate-700">{entries.flatMap((entry) => {
+        const architecture = scenario.architectures[entry];
+        if (!architecture) return [];
+        return [<li key={entry}>{entry}: {evidenceLabel(architecture.evidence, false, isFrench)} — {architecture.activeParametersBillion} B actifs / {architecture.totalParametersBillion} B totaux; {isFrench ? "confiance" : "confidence"}: {architecture.confidence ?? (isFrench ? "non fournie" : "not provided")}; {isFrench ? "revue" : "reviewed"}: {architecture.reviewedOn ?? (isFrench ? "non datée" : "undated")}</li>];
+      })}</ul>
       {sources.length > 0 && <ul aria-label={text.sources} className="mt-3 space-y-1 text-sm">{sources.map((source) => <li key={source}>{isHttpUrl(source) ? <a href={source} target="_blank" rel="noreferrer" className="break-all text-rose-800 underline">{source}</a> : <span>{source}</span>}</li>)}</ul>}
       <ScientificTraceDetails isFrench={isFrench} trace={{ matrix: matrix.scientificTrace, profile: scenario.usageProfile, hosting: scenario.hosting, architectures: scenario.architectures, individualComparisons: scenario.individualComparisons.map(({ id, source, result }) => ({ id, source, trace: result.scientificTrace })), results: Object.fromEntries(entries.map((key) => [key, scenario.results[key].scientificTrace])), limits: scenario.limits }} />
     </details>

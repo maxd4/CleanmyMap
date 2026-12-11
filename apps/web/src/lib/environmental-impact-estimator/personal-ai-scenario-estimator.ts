@@ -211,7 +211,7 @@ function targetUsageProfiles(input: PersonalAiFootprintInput): readonly Scenario
   });
 }
 
-function architectureScenarios(input: PersonalAiFootprintInput): {
+function architectureScenarios(input: PersonalAiFootprintInput, includeArchitectureHypotheses: boolean): {
   low: AiModelArchitectureScenario | null;
   central: AiModelArchitectureScenario | null;
   high: AiModelArchitectureScenario | null;
@@ -250,15 +250,15 @@ function architectureScenarios(input: PersonalAiFootprintInput): {
         reviewedOn: "2026-12-11",
         confidence: resolution.architecture.confidence,
       };
-      const central: AiModelArchitectureScenario = {
+      const central: AiModelArchitectureScenario | null = includeArchitectureHypotheses ? {
         activeParametersBillion: (active.low + active.high) / 2,
         totalParametersBillion: (total.low + total.high) / 2,
         evidence: "CMM_HYPOTHESIS", source: resolution.source,
-        notes: [...resolution.details, "Centre CleanMyMap calculé comme milieu arithmétique des bornes EcoLogits; hypothèse de simulation, ni valeur observée ni estimation fournisseur."],
+        notes: [...resolution.details, "Centre arithmétique choisi explicitement pour cette simulation CleanMyMap; ce n'est ni une médiane statistique, ni une valeur observée ou estimée par le fournisseur."],
         sourceUrls: resolution.sourceUrls,
         reviewedOn: "2026-12-11",
         confidence: resolution.architecture.confidence,
-      };
+      } : null;
       const high: AiModelArchitectureScenario = { ...low, activeParametersBillion: active.high, totalParametersBillion: total.high };
       return { low, central, high, comparisons: [{ id: record.id, source: resolution.source, architecture: low }, { id: `${record.id}:high`, source: resolution.source, architecture: high }], range: true };
     }
@@ -287,15 +287,15 @@ function architectureScenarios(input: PersonalAiFootprintInput): {
         reviewedOn: "2026-12-11",
         confidence: resolution.architecture.confidence,
       };
-      const central: AiModelArchitectureScenario = {
+      const central: AiModelArchitectureScenario | null = includeArchitectureHypotheses ? {
         activeParametersBillion: (active.low + active.high) / 2,
         totalParametersBillion: (total.low + total.high) / 2,
         evidence: "CMM_HYPOTHESIS", source: resolution.source,
-        notes: [...resolution.details, "Centre CleanMyMap calculé comme milieu arithmétique des bornes EcoLogits; hypothèse de simulation, ni valeur observée ni estimation fournisseur."],
+        notes: [...resolution.details, "Centre arithmétique choisi explicitement pour cette simulation CleanMyMap; ce n'est ni une médiane statistique, ni une valeur observée ou estimée par le fournisseur."],
         sourceUrls: resolution.sourceUrls,
         reviewedOn: "2026-12-11",
         confidence: resolution.architecture.confidence,
-      };
+      } : null;
       const high: AiModelArchitectureScenario = { ...low, activeParametersBillion: active.high, totalParametersBillion: total.high };
       return { low, central, high, comparisons: [{ id: reference.id, source: resolution.source, architecture: low }, { id: `${reference.id}:high`, source: resolution.source, architecture: high }], range: true };
     }
@@ -306,6 +306,7 @@ function architectureScenarios(input: PersonalAiFootprintInput): {
       totalParametersBillion: reference.architecture.total,
       evidence: "EXTERNAL_DOCUMENTED", source: reference.source, notes: reference.limitations,
       sourceUrls: reference.sourceUrls ?? [reference.source],
+      reviewedOn: reference.reviewedOn, confidence: reference.confidence,
     };
     return { low: documented, central: documented, high: documented, comparisons: [{ id: reference.id, source: reference.source, architecture: documented }], range: false };
   }
@@ -317,10 +318,11 @@ function architectureScenarios(input: PersonalAiFootprintInput): {
       sourceUrls: reference.sourceUrls ?? [reference.source],
       notes: [...reference.limitations, `Architecture asymétrique documentée: ${reference.architecture.inputActive} B actifs sur les tokens d'entrée et ${reference.architecture.outputActive} B sur les tokens générés; seul ce dernier compte alimente le scénario de génération.`],
       confidence: "HIGH",
+      reviewedOn: reference.reviewedOn,
     };
     return { low: documented, central: documented, high: documented, comparisons: [{ id: reference.id, source: reference.source, architecture: documented }], range: false };
   }
-  if (reference?.evidence === "CMM_HYPOTHESIS") {
+  if (reference?.evidence === "CMM_HYPOTHESIS" && includeArchitectureHypotheses) {
     const scenario = (level: "low" | "central" | "high"): AiModelArchitectureScenario => ({
       activeParametersBillion: reference.scenarios[level].active,
       totalParametersBillion: reference.scenarios[level].total,
@@ -570,10 +572,12 @@ export function estimatePersonalAiScenarioMatrix(params: {
   readonly input: PersonalAiFootprintInput;
   readonly hostingScenarios?: readonly ScenarioHostingAssumption[];
   readonly requestProfiles?: readonly RepresentativeRequestProfile[];
+  /** Opt-in only: evaluate undocumented architecture centers and CMM sensitivity hypotheses in an explicit simulation. */
+  readonly includeArchitectureHypotheses?: boolean;
   readonly nativeReasoningSetting?: Omit<NonNullable<PersonalAiScenarioMatrix["nativeReasoningSetting"]>, "physicalMultiplierApplied">;
 }): PersonalAiScenarioMatrix {
   const { input } = params;
-  const architecture = architectureScenarios(input);
+  const architecture = architectureScenarios(input, params.includeArchitectureHypotheses === true);
   const measuredEnergy = Boolean(input.energyMeasurement || input.localPower || typeof input.measuredEnergyKwh === "number");
   const usageProfiles: readonly ScenarioUsageProfile[] = measuredEnergy
     ? [{ id: "OBSERVED_RECONSTRUCTION", qualification: "OBSERVED", profiles: [] }]
@@ -623,7 +627,7 @@ export function estimatePersonalAiScenarioMatrix(params: {
           central: run("central", architecture.central),
           high: run("high", architecture.high),
         },
-        centralIsIndependentReference: architecture.range && architecture.central === null && !measuredEnergy,
+      centralIsIndependentReference: architecture.central === null && !measuredEnergy,
         individualComparisons: architecture.comparisons.map((comparison) => ({
           id: comparison.id,
           source: comparison.source,
@@ -658,7 +662,7 @@ export function estimatePersonalAiScenarioMatrix(params: {
     },
     cases,
     references: [...new Set([
-      ...cases.flatMap((item) => [item.architectures.low?.source, item.architectures.high?.source].filter((source): source is string => Boolean(source))),
+      ...cases.flatMap((item) => [item.architectures.low?.source, item.architectures.central?.source, item.architectures.high?.source].filter((source): source is string => Boolean(source))),
       ...hostingScenarios.map((scenario) => scenario.source).filter((source): source is string => Boolean(source)),
       ...(params.nativeReasoningSetting ? [params.nativeReasoningSetting.source] : []),
     ])],

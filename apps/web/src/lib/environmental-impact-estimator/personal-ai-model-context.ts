@@ -93,6 +93,7 @@ export function resolveModelContext(input: PersonalAiFootprintInput, notes: stri
       activeParametersBillion: referenceRecord.architecture.active,
       totalParametersBillion: referenceRecord.architecture.total,
       evidence: "EXTERNAL_DOCUMENTED", source: referenceRecord.source, sourceUrls: referenceRecord.sourceUrls ?? [referenceRecord.source], notes: referenceRecord.limitations,
+      reviewedOn: referenceRecord.reviewedOn, confidence: referenceRecord.confidence,
     } };
   }
   if (referenceRecord?.evidence === "EXTERNAL_DOCUMENTED_ASYMMETRIC") {
@@ -104,6 +105,7 @@ export function resolveModelContext(input: PersonalAiFootprintInput, notes: stri
       sourceUrls: referenceRecord.sourceUrls ?? [referenceRecord.source],
       notes: [...referenceRecord.limitations, `Architecture asymétrique documentée: ${referenceRecord.architecture.inputActive} B actifs sur les tokens d'entrée et ${referenceRecord.architecture.outputActive} B sur les tokens générés; l'estimateur de génération utilise ${referenceRecord.architecture.outputActive} B actifs.`],
       confidence: "HIGH",
+      reviewedOn: referenceRecord.reviewedOn,
     };
     return { architectureScenario };
   }

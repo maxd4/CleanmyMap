@@ -1,4 +1,4 @@
-import type { AiModelArchitectureScenario, AiModelRecord, ExecutionEnvironment } from "./model-catalog";
+import { findAiModelSelection, type AiModelArchitectureScenario, type AiModelRecord, type ExecutionEnvironment } from "./model-catalog";
 import {
   computeEcologitsCompatibleImpacts,
   ECOLOGITS_METADATA,
@@ -492,6 +492,9 @@ function buildArchitectureTrace(
     activeParametersBillion: architecture?.activeParametersBillion ?? null,
     totalParametersBillion: architecture?.totalParametersBillion ?? null,
     source: architecture?.source ?? null,
+    sourceUrls: architecture?.sourceUrls ?? [],
+    reviewedOn: architecture?.reviewedOn ?? null,
+    confidence: architecture?.confidence ?? null,
     notes: architecture?.notes ?? [],
   };
 }
@@ -561,6 +564,7 @@ function buildScientificTrace(params: {
   const { input, scenario, region, executionEnv, pue, modelRecord, architectureScenario, availableArchitectureScenario, textDiagnostic, totals, textModality, usedOfficialEcologitsFormula, ecologitsCalculationTrace } = params;
   const method = resolveTraceMethod({ textDiagnostic, usedOfficialEcologitsFormula, architectureScenario, totals });
   const qualification = resolveTraceQualification(textDiagnostic);
+  const modelSelection = findAiModelSelection(input.modelId);
   const architectureAvailable = architectureScenario ?? availableArchitectureScenario ?? (modelRecord &&
     typeof modelRecord.architecture.activeParametersBillion === "number" &&
     typeof modelRecord.architecture.totalParametersBillion === "number"
@@ -583,9 +587,14 @@ function buildScientificTrace(params: {
     qualification,
     estimator: { id: "personal-ai-estimator", version: "personal-ai-estimator-2026.11-v4" },
     physicalEngine: { id: usedOfficialEcologitsFormula ? "ecologits-official-dag" : method === "GENERIC_FALLBACK" ? "cleanmymap-historical-fallback" : "none", packageVersion: usedOfficialEcologitsFormula ? ECOLOGITS_METADATA.version : null, coreVersion: usedOfficialEcologitsFormula ? ECOLOGITS_METADATA.coreVersion : null, sourceCommit: usedOfficialEcologitsFormula ? ECOLOGITS_METADATA.sourceCommit : null },
-    model: { id: input.modelId ?? null, name: modelRecord?.name ?? null, publisher: modelRecord?.publisher ?? null, version: modelRecord?.version ?? null },
+    model: {
+      id: input.modelId ?? null,
+      name: modelRecord?.name ?? modelSelection?.name ?? null,
+      publisher: modelRecord?.publisher ?? modelSelection?.publisher ?? null,
+      version: modelRecord?.version ?? modelSelection?.version ?? null,
+    },
     architecture: buildArchitectureTrace(modelRecord, architectureUsed),
-    availableArchitecture: architectureAvailable ? { evidence: architectureAvailable.evidence, activeParametersBillion: architectureAvailable.activeParametersBillion, totalParametersBillion: architectureAvailable.totalParametersBillion, source: architectureAvailable.source, notes: architectureAvailable.notes } : null,
+    availableArchitecture: architectureAvailable ? { evidence: architectureAvailable.evidence, activeParametersBillion: architectureAvailable.activeParametersBillion, totalParametersBillion: architectureAvailable.totalParametersBillion, source: architectureAvailable.source, sourceUrls: architectureAvailable.sourceUrls ?? [], reviewedOn: architectureAvailable.reviewedOn ?? null, confidence: architectureAvailable.confidence ?? null, notes: architectureAvailable.notes } : null,
     usage: buildTraceUsage(input, scenario, textModality.activityCount),
     infrastructure: buildTraceInfrastructure(input, executionEnv, region, pue, totals, ecologitsCalculationTrace),
     factors: appliedFactors,

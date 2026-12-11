@@ -18,6 +18,7 @@ describe("personal-ai-scenario-estimator", () => {
     const result = estimatePersonalAiScenarioMatrix({
       input: base,
       hostingScenarios,
+      includeArchitectureHypotheses: true,
       nativeReasoningSetting: {
         value: "high",
         provider: "OpenAI",
@@ -59,7 +60,7 @@ describe("personal-ai-scenario-estimator", () => {
         expect(results.low.physicalTotals.indirectWaterLiters).toBeNull();
       }
     }
-    expect(result.cases[0]?.architectures.central?.notes.join(" ")).toContain("milieu arithmétique");
+    expect(result.cases[0]?.architectures.central?.notes.join(" ")).toContain("Centre arithmétique choisi explicitement");
     expect(result.scientificTrace).toMatchObject({ schemaVersion: "ai-footprint-scenario-matrix-trace-v1", chain: "AI_ENVIRONMENTAL_FOOTPRINT", comparableModelWeighting: "NONE_UNLESS_DOCUMENTED" });
   });
 
@@ -86,6 +87,22 @@ describe("personal-ai-scenario-estimator", () => {
     expect(scenario.results.central.physicalTotals.operationalKgCo2e).toBeNull();
   });
 
+  it("keeps EcoLogits range bounds while defaulting the center to an independent generic reference", () => {
+    const input = { modelId: "openai/gpt-6-luna", textUsage: { inputTokens: 1_000, outputTokens: 1_000, totalTokens: 2_000, granularity: "PER_REQUEST" as const }, requestCount: 1, region: "FR" as const };
+    const defaultCase = estimatePersonalAiScenarioMatrix({ input }).cases[0]!;
+    expect(defaultCase.architectures.low).toMatchObject({ activeParametersBillion: 3.8, evidence: "ECOLOGITS_ESTIMATE" });
+    expect(defaultCase.architectures.high).toMatchObject({ activeParametersBillion: 11, evidence: "ECOLOGITS_ESTIMATE" });
+    expect(defaultCase.architectures.central).toBeNull();
+    expect(defaultCase.centralIsIndependentReference).toBe(true);
+    expect(defaultCase.results.central.scientificTrace.method).toBe("GENERIC_FALLBACK");
+
+    const explicit = estimatePersonalAiScenarioMatrix({ input, includeArchitectureHypotheses: true }).cases[0]!;
+    expect(explicit.architectures.central).toMatchObject({ evidence: "CMM_HYPOTHESIS", activeParametersBillion: 7.4 });
+    expect(explicit.architectures.central?.notes.join(" ")).toMatch(/ni une médiane statistique/i);
+    expect(explicit.centralIsIndependentReference).toBe(false);
+    expect(explicit.results.central.scientificTrace.method).toBe("ECOLOGITS_ESTIMATED_ARCHITECTURE");
+  });
+
   it("runs explicit low, central, and high architecture simulations for current unresolved models", () => {
     const cases = [
       { id: "openai/gpt-6.2-astra", low: [150, 1500], central: [325, 1500], high: [500, 1500] },
@@ -96,6 +113,7 @@ describe("personal-ai-scenario-estimator", () => {
     for (const candidate of cases) {
       const result = estimatePersonalAiScenarioMatrix({
         input: { modelId: candidate.id, textUsage: { inputTokens: 1_000, outputTokens: 1_000, totalTokens: 2_000, granularity: "PER_REQUEST" }, requestCount: 1, region: "FR" },
+        includeArchitectureHypotheses: true,
       });
       const scenario = result.cases[0]!;
       for (const level of ["low", "central", "high"] as const) {

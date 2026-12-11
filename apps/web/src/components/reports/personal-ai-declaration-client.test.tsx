@@ -173,6 +173,7 @@ describe("personal AI declaration client", () => {
     expect(stored.current?.declaration.scenarioSelection).toMatchObject({ nativeReasoningLevel: "high", nativeReasoningQualification: "DOCUMENTED" });
     expect(stored.current?.snapshot.scientificTrace.model.id).toBe("anthropic/claude-fable-5.2");
     expect(stored.current?.snapshot.scientificTrace.method).toBe("GENERIC_FALLBACK");
+    expect(stored.current?.snapshot.scientificTrace.architecture.activeParametersBillion).toBeNull();
   });
 
   it("exercises the editable declaration fields and keeps the anonymous calculation local", async () => {
@@ -227,7 +228,7 @@ describe("personal AI declaration client", () => {
     expect(container.textContent).toContain("GPT-6 Luna");
     expect(container.textContent).toContain("U2 · profil hypothétique qualifié");
     expect(container.textContent).toContain("Aucun multiplicateur énergétique n’est appliqué");
-    expect(container.textContent).toContain("référence générique CleanMyMap indépendante");
+    expect(container.textContent).toContain("Repli générique CleanMyMap");
     expect(container.textContent).toContain("Émissions opérationnelles");
     expect(container.textContent).toContain("Épuisement des ressources");
     expect((globalThis.fetch as ReturnType<typeof vi.fn>)).not.toHaveBeenCalled();

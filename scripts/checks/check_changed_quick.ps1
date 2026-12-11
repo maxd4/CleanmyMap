@@ -119,7 +119,10 @@ $webSourceFiles = @($changedFiles | Where-Object {
 
 
 $pythonFiles = @($changedFiles | Where-Object { $_ -match "\.py$" })
-$worktreeReadFiles = @($webSourceFiles) + @($pythonFiles)
+# STAGED Web sources are not read by this hook: lint and Vitest are deferred to
+# DEVELOPMENT/CI. Python files are compiled from disk, so their worktree bytes
+# must still match the isolated staged candidate.
+$worktreeReadFiles = @($pythonFiles)
 Assert-StagedWorktreeMatch $worktreeReadFiles
 
 if ($StagedOnly) {

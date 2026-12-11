@@ -136,6 +136,26 @@ describe("personal AI declaration normalization", () => {
     expect(declared.scenarioSelection).toMatchObject({ usageProfileId: "U3", usageProfileQualification: "ASSUMPTION", pue: 1.18, pueQualification: "DECLARED", nativeReasoningLevel: "high", nativeReasoningQualification: "DOCUMENTED" });
   });
 
+  it("keeps exploratory hypotheses out of persisted snapshots and uses fallback for unresolved DeepSeek history", () => {
+    const selection = { version: "personal-ai-scenario-selection-v1" as const, usageProfileId: "U2" as const, usageProfileQualification: "ASSUMPTION" as const, pue: 1.15, pueQualification: "ASSUMPTION" as const, nativeReasoningLevel: null, nativeReasoningQualification: null };
+    const terra = parsePersonalAiDeclaration(declaration({
+      modelCanonical: "openai/gpt-6.1-terra", provider: "OPENAI", requestCount: 1, granularity: "PER_REQUEST",
+      tokens: { ...declaration().tokens, inputTotal: 1_000, outputTotal: 1_000 }, scenarioSelection: selection,
+    }));
+    const terraSnapshot = calculatePersonalAiDeclaration(terra).snapshot;
+    expect(terraSnapshot.scientificTrace.method).toBe("GENERIC_FALLBACK");
+    expect(terraSnapshot.scientificTrace.architecture.activeParametersBillion).toBeNull();
+    expect(terra.modelCanonical).toBe("openai/gpt-6.1-terra");
+
+    for (const modelCanonical of ["deepseek/deepseek-v4-pro", "deepseek/deepseek-v4-flash"]) {
+      const historical = parsePersonalAiDeclaration(declaration({ modelCanonical, provider: "OTHER", requestCount: 1, granularity: "PER_REQUEST", tokens: { ...declaration().tokens, inputTotal: 1_000, outputTotal: 1_000 }, scenarioSelection: selection }));
+      const snapshot = calculatePersonalAiDeclaration(historical).snapshot;
+      expect(snapshot.scientificTrace.method).toBe("GENERIC_FALLBACK");
+      expect(snapshot.scientificTrace.model.id).toBe(modelCanonical);
+      expect(snapshot.scientificTrace.architecture.activeParametersBillion).toBeNull();
+    }
+  });
+
   it("rejects out-of-range scenario PUE and unsupported native reasoning levels", () => {
     const base = declaration({ modelCanonical: "openai/gpt-6-luna", provider: "OPENAI" });
     const selection = { version: "personal-ai-scenario-selection-v1" as const, usageProfileId: "U2" as const, usageProfileQualification: "ASSUMPTION" as const, pueQualification: "ASSUMPTION" as const, nativeReasoningLevel: null, nativeReasoningQualification: null };

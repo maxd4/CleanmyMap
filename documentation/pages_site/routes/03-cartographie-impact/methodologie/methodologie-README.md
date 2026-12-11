@@ -413,6 +413,14 @@ millésimes et leurs frontières restent ceux du registre CMM lorsqu'aucune
 équivalence n'est démontrée; les régions inconnues et les composantes d'eau
 incomplètes restent `NA`.
 
+Le centre générique reste indépendant des bornes EcoLogits par défaut. La
+case « simulation de sensibilité architecturale CMM » permet de choisir
+explicitement les centres arithmétiques EcoLogits et hypothèses CMM quand ils
+sont documentés; les traces les qualifient `CMM_HYPOTHESIS`, sans les appeler
+médianes statistiques ou architectures fournisseur. Ce choix du simulateur
+n'est pas transmis aux déclarations persistées ni aux recalculs historiques.
+Le référentiel amont EcoLogits 0.11.2 est distinct du paquet JS 3.0.0.
+
 Le solveur de collecte **V2.1** est l'unique moteur actif, successeur de 0+08.
 Son curseur explore 101 positions et conserve trois objectifs indépendants :
 bénéfice carbone comparatif lié à la matière BNR effectivement incorporée,

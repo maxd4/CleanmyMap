@@ -491,7 +491,7 @@ L'estimateur d'impact du site (`constants-core.ts` dérivant directement les val
    - Dans les deux formes, `reasoningTokens <= outputTokens` et le raisonnement est déjà inclus dans la sortie; `cachedInputTokens <= inputTokens` et le cache est déjà inclus dans l'entrée. Les profils candidats U1–U3 sont des sensibilités `ASSUMPTION`, non des distributions d'usage mesurées : chacun utilise 1 000 requêtes et 5 000 tokens d'entrée par requête; U1 prévoit 500 tokens sortants, 0 de raisonnement et 0 en cache; U2 prévoit 2 000 sortants, dont 1 000 de raisonnement, et 2 500 en cache; U3 prévoit 8 000 sortants, dont 6 000 de raisonnement, et 4 500 en cache. Ces exemples vérifient seulement les sous-totaux.
    - La réconciliation du relevé candidat (85 noms, 124 cas d'architecture, 147 lignes de contrôle) distingue l'identité de catalogue de la preuve d'architecture : les 29 paires fournisseur/modèle explicitement déclarées ont été confrontées à `models.findModel` du paquet réellement installé; les 56 autres lignes sans clé amont déclarée ne sont pas des échecs de résolution et ne reçoivent pas d'identité inventée. Les modèles déjà au catalogue conservent leurs identifiants historiques. Les plages EcoLogits restent des estimations amont avec leurs avertissements; les correspondances de version/famille non exactes ne deviennent pas des scalaires exacts.
    - Les architectures externes activées sont documentées pour une version et une convention précises, notamment [Kimi K3.1 Pro](https://huggingface.co/moonshotai/Kimi-K3.1-Pro), [Kimi K3](https://huggingface.co/moonshotai/Kimi-K3), [Mistral Large 4](https://docs.mistral.ai/models/mistral-large-4-0), [Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) et [GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/README.md). Leur intégration dans le DAG EcoLogits décrit une simulation fondée sur ces paramètres, pas une validation énergétique de l'architecture réelle, du déploiement, de la quantification ou de l'hébergement. Les ancres candidates restent des comparables non validés et ne remplacent pas le modèle cible. Les modèles propriétaires non documentés conservent un repli générique CleanMyMap avec résultats bas/central/haut hypothétiques et tracés; ce repli ne prétend pas connaître leur architecture. Le conflit GLM-5.3 standard demeure ouvert entre 744 B / 40 B (référence EcoLogits) et 753 B / environ 40 B (endpoint [NVIDIA NIM](https://docs.api.nvidia.com/nim/reference/z-ai-glm-5-3)); les conventions de comptage ne sont pas réconciliées et aucun chiffre n'est activé.
-   - Claude Fable 5.2, Claude Haiku 5.5, DeepSeek V4 Pro 0813 et GPT-6.1 Terra sont sélectionnables comme identités `SELECTION_ONLY` parce que leurs niveaux natifs documentés ont un contrôle de formulaire. Ces entrées ne déclarent aucune architecture ni correspondance EcoLogits et utilisent le repli générique lorsque l'estimation est demandée. Chaque contrôle natif doit référencer une identité sélectionnable. Si aucun modèle canonique n'est reconnu, le libellé brut validé de la déclaration reste dans `scientificTrace.model.id` et le snapshot, sans être promu au catalogue ni traité comme une architecture connue.
+   - Claude Fable 5.2 et Claude Haiku 5.5 conservent leurs scénarios hypothétiques bas/central/haut; ceux-ci ne sont évalués que dans la simulation architecturale CMM explicitement choisie. GPT-6.1 Terra reste `SELECTION_ONLY` avec repli générique; l'hypothèse obtenue par ratio tarifaire est conservée au dossier candidat, hors calcul actif. DeepSeek sépare les identités historiques `deepseek/deepseek-v4-pro` et `deepseek/deepseek-v4-flash` (version effective inconnue, donc repli générique), des identités versionnées V4-Pro-0813 et V4-Flash-0731 et des alias API mutables. L'alias `deepseek-v4-pro` sert actuellement V4-Pro-0813 (49 B actifs / 1 600 B totaux documentés); `deepseek-flash`, `deepseek-v4-flash` et `deepseek-v4-flash-vision-exp` servent actuellement V4.1-Flash-1017 (8 B actifs en entrée, 16 B en sortie, 552 B totaux). Ces valeurs effectives ne réécrivent pas les snapshots historiques. Les niveaux natifs référencés restent propres à la version et à l'API : V4-Pro-0813 low/high/max, V4.1 Flash low/high/max, sources API DeepSeek et dates de changement dans les owners du catalogue. Chaque contrôle natif doit référencer une identité sélectionnable.
    - Parmi les 147 contrôles candidats, 53 lignes sont marquées confirmées par leurs sources; seules les capacités vérifiées pour une identité et une API précises sont exposées. Les contrôles natifs retenus s'appuient notamment sur les pages modèles OpenAI [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna), [GPT-6 Astra](https://developers.openai.com/api/docs/models/gpt-6-astra), [GPT-6 Sol](https://developers.openai.com/api/docs/models/gpt-6-sol) et [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra), et la documentation [Effort Claude](https://platform.claude.com/docs/en/build-with-claude/effort). L'effort est une métadonnée comportementale native, propre au fournisseur et au modèle; ce n'est ni l'architecture, ni un budget de tokens. Aucun multiplicateur énergétique n'en découle. Les lignes candidates observées mais dont l'API ou l'identité demeure à vérifier restent non proposées. Le dossier candidat est encore présent localement et non publié; il n'a pas été nettoyé, car ses sources de travail ne sont pas toutes reçues comme faits canoniques.
 
 5. **Intégration de la méthodologie EcoLogits** : les calculs d'inférence textuelle qualifiés sont délégués à la bibliothèque locale `@ecologits/ecologits.js@3.0.0` (licence MPL-2.0, socle EcoLogits `0.11.2`, source synchronisée `c739e8d61f6a12a85864adb698ab85623fe70f3c`, synchronisée le 2026-10-02). L'adaptateur CleanMyMap normalise les entrées, vérifie le contrat par requête, maintient la provenance des facteurs et projette les sorties du DAG officiel vers les unités et champs historiques nécessaires au produit. Il n'existe pas de second calcul GPU/latence officiel dans le runtime. Les références du port historique restent consultables au commit `bff6212fa0a6d2f1d39658b20fe41b4040f48fe7`.
@@ -698,7 +698,9 @@ référentiel installé uniquement pour les identités exactes dont les valeurs
 concordent avec le catalogue historique à la précision publiée. Les valeurs
 historiques non couvertes restent disponibles; les plages et avertissements
 EcoLogits sont des estimations documentées, non des observations et non des
-scalaires de calcul. Le facteur électrique RTE et le facteur hydrique indirect
+scalaires de calcul. Le catalogue/méthodologie amont de cette distribution est
+EcoLogits `0.11.2`; cette version de référentiel est distincte de la version
+`3.0.0` du paquet JavaScript physique installé. Le facteur électrique RTE et le facteur hydrique indirect
 LBNL restent inchangés : les mixes EcoLogits n'ont pas une équivalence de
 frontière et de millésime démontrée avec eux.
 L'entrée historique `measuredEnergyKwh` conserve son interprétation IT pour
@@ -711,16 +713,21 @@ La matrice de scénarios de l'estimateur reconstruit les agrégats en profils de
 requêtes représentatifs, en conservant les compteurs disponibles et en
 qualifiant explicitement les répartitions non observées. La résolution suit
 l'ordre mesure énergétique qualifiée, architecture EcoLogits exacte,
-architecture externe documentée, plage EcoLogits, hypothèse CleanMyMap ou
-équivalence validée, puis scénario générique historique. Le DAG officiel
-EcoLogits reste l'unique moteur physique. Les bornes basse et haute d'une plage
-sont calculées séparément; si la plage EcoLogits n'a pas de valeur centrale
-documentée, le scénario générique central est une référence indépendante, pas
-un centre de plage ni une valeur à ordonner entre les bornes. L'interface
-l'étiquette distinctement. Aucun centre de plage ni pondération de comparables
-n'est inféré; les résultats des comparables restent individuels. Ces bornes
-sont des sensibilités, jamais des intervalles de confiance statistiques. Le
-niveau natif de raisonnement reste une métadonnée sans multiplicateur énergétique.
+l'architecture externe documentée, les bornes basse/haute EcoLogits, les
+hypothèses CMM explicitement choisies, puis le scénario générique historique.
+Le DAG officiel EcoLogits reste l'unique moteur physique. Par défaut, une
+plage EcoLogits ne fournit que ses bornes basse et haute; la valeur centrale
+est le scénario générique indépendant, jamais le milieu automatique de la
+plage. L'option de simulation architecturale permet explicitement d'ajouter un
+milieu arithmétique `CMM_HYPOTHESIS`; il est qualifié d'hypothèse, n'est pas une
+médiane statistique et ne devient pas un fait fournisseur. Les hypothèses CMM
+cataloguées ne sont évaluées que dans cette simulation choisie. Déclarations,
+snapshots persistés et recalculs historiques utilisent le mode par défaut et
+ne reçoivent pas ces hypothèses exploratoires. Aucun point central n'est
+inféré; les pondérations de comparables restent désactivées et leurs résultats
+restent individuels. Les bornes sont des sensibilités, jamais des intervalles
+de confiance statistiques. Le niveau natif de raisonnement reste une
+métadonnée sans multiplicateur énergétique.
 L'hébergement se teste séparément; une région inconnue ne reçoit aucun facteur
 américain par défaut.
 Le formulaire peut conserver un total agrégé sans fabriquer de comptes d'entrée

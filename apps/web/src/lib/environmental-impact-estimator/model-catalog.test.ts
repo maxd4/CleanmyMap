@@ -4,6 +4,8 @@ import {
   AI_MODEL_ARCHITECTURE_REFERENCES,
   AI_MODEL_REASONING_CONTROLS,
   findAiModel,
+  findAiModelArchitectureReference,
+  findAiModelSelection,
   listAiModelSelections,
   listAiModels,
   requireAiModel,
@@ -36,10 +38,12 @@ describe("model-catalog", () => {
     expect(AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === "anthropic/claude-opus-5.5")?.levels).toEqual(["low", "medium", "high", "xhigh", "max"]);
     expect(AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === "openai/gpt-6-astra")?.levels).not.toContain("none");
     expect(AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === "zai/glm-5.3-flash")?.levels).toEqual(["high", "max"]);
+    expect(AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === "deepseek/deepseek-v4-pro-0813")?.levels).toEqual(["low", "high", "max"]);
+    expect(AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === "deepseek/deepseek-flash")?.levels).toEqual(["low", "high", "max"]);
   });
 
   it("keeps reasoning-only selectable identities on the generic fallback without asserting an architecture", () => {
-    const ids = ["deepseek/deepseek-v4-pro-0813"];
+    const ids = ["deepseek/deepseek-v4-pro"];
     for (const id of ids) {
       const reference = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === id);
       expect(reference?.evidence).toBe("SELECTION_ONLY");
@@ -54,7 +58,7 @@ describe("model-catalog", () => {
 
   it("qualifies model-family hypotheses without presenting them as provider architecture", () => {
     const ids = [
-      "openai/gpt-6.2-astra", "openai/gpt-6.2-sol", "openai/gpt-6.1-terra",
+      "openai/gpt-6.2-astra", "openai/gpt-6.2-sol",
       "anthropic/claude-fable-5.2", "anthropic/claude-haiku-5.5", "google/gemini-3.1-pro",
     ];
     for (const id of ids) {
@@ -75,6 +79,7 @@ describe("model-catalog", () => {
       const selection = listAiModelSelections().find((item) => item.id === id);
       expect(selection?.publisher).toBe(reference.publisher);
     }
+    expect(AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "openai/gpt-6.1-terra")?.evidence).toBe("SELECTION_ONLY");
     for (const id of ids) {
       const declaration = estimatePersonalAiFootprint({ modelId: id, textUsage: { totalTokens: 1_000 }, region: "UNKNOWN" });
       expect(declaration.scientificTrace.method).toBe("GENERIC_FALLBACK");
@@ -90,7 +95,7 @@ describe("model-catalog", () => {
       ["anthropic/claude-opus-5.5", "ECOLOGITS_REFERENCE"],
       ["google/gemini-3.8-flash", "ECOLOGITS_REFERENCE"],
       ["mistralai/mistral-large-4", "EXTERNAL_DOCUMENTED"],
-      ["deepseek/deepseek-v4-pro", "EXTERNAL_DOCUMENTED"],
+      ["deepseek/deepseek-v4-pro-0813", "EXTERNAL_DOCUMENTED"],
       ["qwen/qwen3.8-27b", "EXTERNAL_DOCUMENTED"],
     ] as const);
     for (const [id, evidence] of expectedEvidence) {
@@ -121,7 +126,30 @@ describe("model-catalog", () => {
     expect(qwen).toMatchObject({ evidence: "EXTERNAL_DOCUMENTED", architecture: { type: "dense", active: 27, total: 27 } });
   });
 
-  it("keeps DeepSeek V4 published asymmetric input and output sizes distinct", () => {
+  it("separates DeepSeek historical identities, mutable API aliases and their currently served versions", () => {
+    const pro = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "deepseek/deepseek-v4-pro-0813");
+    expect(pro).toMatchObject({
+      evidence: "EXTERNAL_DOCUMENTED",
+      version: "DeepSeek-V4-Pro-0813",
+      architecture: { type: "moe", active: 49, total: 1600 },
+    });
+    expect(findAiModelArchitectureReference("deepseek-v4-pro")?.id).toBe("deepseek/deepseek-v4-pro-0813");
+    expect(estimatePersonalAiFootprint({ modelId: "deepseek-v4-pro", textUsage: { totalTokens: 1_000 }, region: "UNKNOWN" }).scientificTrace.model.version).toBe("DeepSeek-V4-Pro-0813");
+    expect(estimatePersonalAiFootprint({ modelId: "deepseek/deepseek-v4-pro", textUsage: { totalTokens: 1_000 }, region: "UNKNOWN" }).scientificTrace.method).toBe("GENERIC_FALLBACK");
+
+    const legacy = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "deepseek/deepseek-v4-flash");
+    expect(legacy?.evidence).toBe("SELECTION_ONLY");
+    expect(estimatePersonalAiFootprint({ modelId: "deepseek/deepseek-v4-flash", textUsage: { totalTokens: 1_000 }, region: "UNKNOWN" }).scientificTrace.method).toBe("GENERIC_FALLBACK");
+    for (const alias of ["deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-flash"]) {
+      expect(findAiModelArchitectureReference(alias)?.id).toBe("deepseek/deepseek-flash");
+      const selected = findAiModelSelection(alias);
+      expect(selected?.id).toBe("deepseek/deepseek-flash");
+      expect(selected?.version).toBe("DeepSeek-V4.1-Flash-1017");
+      expect(estimatePersonalAiFootprint({ modelId: alias, textUsage: { totalTokens: 1_000 }, region: "UNKNOWN" }).scientificTrace.model.version).toBe("DeepSeek-V4.1-Flash-1017");
+    }
+  });
+
+  it("keeps DeepSeek V4.1 Flash published asymmetric input and output sizes distinct", () => {
     const reference = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "deepseek/deepseek-flash");
     expect(reference?.evidence).toBe("EXTERNAL_DOCUMENTED_ASYMMETRIC");
     if (reference?.evidence !== "EXTERNAL_DOCUMENTED_ASYMMETRIC") return;
@@ -138,6 +166,9 @@ describe("model-catalog", () => {
       activeParametersBillion: 16,
       totalParametersBillion: 552,
       evidence: "EXTERNAL_DOCUMENTED",
+      confidence: "HIGH",
+      reviewedOn: "2026-12-11",
+      sourceUrls: expect.arrayContaining(["https://api-docs.deepseek.com/updates/", "https://api-docs.deepseek.com/quick_start/pricing/"]),
     });
   });
 
