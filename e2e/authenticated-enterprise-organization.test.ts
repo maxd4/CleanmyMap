@@ -265,7 +265,7 @@ test("two Clerk Development accounts share only their authorized organization wo
     await page.getByRole("button", { name: /Créer un brouillon|Create draft/ }).click();
     const campaign = page.locator("article").filter({ has: page.getByRole("heading", { name: "E2E campagne multisite" }) });
     await campaign.getByRole("button", { name: /Activer|Activate/ }).click();
-    await page.getByLabel(/Campagnes|Campaigns/).selectOption({ label: "E2E campagne multisite" });
+    await page.locator("#enterprise-panel-campaigns").getByLabel(/Campagnes|Campaigns/).selectOption({ label: "E2E campagne multisite" });
     await page.getByLabel(/Collecte admissible|Eligible collection/).selectOption({ label: /E2E organization collection/ });
     await page.getByRole("button", { name: /Ajouter à la campagne|Add to campaign/ }).click();
     await page.getByRole("tab", { name: /Vue d’ensemble|Overview/ }).click();
