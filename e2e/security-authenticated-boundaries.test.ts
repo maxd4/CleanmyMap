@@ -418,9 +418,10 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     const { data: dmAfter } = await supabase.from("app_messages").select("id, content").eq("id", dmMessageId).single();
     expect(dmAfter).toEqual({ id: dmMessageId, content: `E2E_SEC_DM_${dmMessageId}` });
 
-    // 6. Owner forbidden transition & double-submission / idempotence
-    const forbiddenPublish = await page.evaluate(async (id) => (await fetch(`/api/actions/${id}/publish`, { method: "POST" })).status, cancelledActionId);
-    expect([409, 422]).toContain(forbiddenPublish);
+    // 6. Administrative publish refusal & double-submission / idempotence
+    // This volunteer must be denied before a state transition can be evaluated.
+    const ownerPublishDenied = await page.evaluate(async (id) => (await fetch(`/api/actions/${id}/publish`, { method: "POST" })).status, cancelledActionId);
+    expect(ownerPublishDenied).toBe(403);
     const { data: cancelledAfter } = await supabase.from("actions").select("status, published_at").eq("id", cancelledActionId).single();
     expect(cancelledAfter).toEqual({ status: "cancelled", published_at: null });
 
