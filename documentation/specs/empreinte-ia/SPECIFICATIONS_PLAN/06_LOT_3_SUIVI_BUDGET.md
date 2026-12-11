@@ -1,6 +1,6 @@
 # R1 (ancien lot 3) : historique, budgets et révisions personnelles
 
-**Statut : PLAN / CONDITIONAL.** Révision du 04/12/2026, base SHA: `82e2d434deb26091507fc0f6d303c4100329139c`. Ce texte ne prouve aucune intégration. référence historique au commit SHA: `82e2d434deb26091507fc0f6d303c4100329139c`.
+**Réception R1 : noyau historique, budgets et révisions publié dans `b47d765a2e09ef9ee84a642515a4b611cd1f1645`.** Cette fiche reste `PLAN / CONDITIONAL` pour les exigences non déclarées reçues par ce commit ; elle ne prouve pas leur implémentation complète. Base historique de révision : `82e2d434deb26091507fc0f6d303c4100329139c`.
 
 
 **Owner :** `personal_ai_declarations`, routes `/api/personal-ai/declarations`, `/api/personal-ai/imports`, normalisation et estimateur existants. Périmètre Web et backend partagé uniquement si nécessaire. R0 qualifie le contrat privé et ses preuves ; ne pas réutiliser le SQL historique.
