@@ -338,7 +338,9 @@ test("two Clerk Development accounts share only their authorized organization wo
         await route.fulfill({ response });
       }
     });
+    const invitationCreationResponse = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === `/api/actions/${otherActionId}/invite-link`);
     await page.getByRole("button", { name: /Générer le lien|Generate link/ }).click();
+    expect((await invitationCreationResponse).status()).toBe(201);
     const privateInvitation = page.locator("text=/^https?:\\/\\//").last();
     await expect(privateInvitation).toBeVisible();
     const privateInvitationUrl = await privateInvitation.textContent();
