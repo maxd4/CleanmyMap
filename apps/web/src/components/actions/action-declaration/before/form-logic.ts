@@ -153,9 +153,12 @@ export function buildBeforeActionPayload({
   const resolvedOrganizationLink = organizationLink === undefined
     ? resolveOrganizationLinkFromLocation()
     : organizationLink;
+  const actionOrganizationLink = resolvedOrganizationLink
+    ? { organizationId: resolvedOrganizationLink.organizationId, siteId: resolvedOrganizationLink.siteId }
+    : undefined;
   return {
     ...payload,
-    ...(resolvedOrganizationLink ? { organizationLink: resolvedOrganizationLink } : {}),
+    ...(actionOrganizationLink ? { organizationLink: actionOrganizationLink } : {}),
     actorName:
       userMetadata.displayName?.trim() ||
       userMetadata.handle?.trim() ||

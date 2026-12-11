@@ -250,7 +250,7 @@ describe("pre-action identity payload", () => {
       expect(buildBeforeActionPayload({
         form: buildValidPreActionForm(),
         userMetadata: { userId: "creator" },
-        organizationLink: { organizationId, siteId },
+        organizationLink: { organizationId, siteId, organizationName: "E2E Organization" },
       }).organizationLink).toEqual({ organizationId, siteId });
       expect(buildBeforeActionPayload({
         form: buildValidPreActionForm(),
