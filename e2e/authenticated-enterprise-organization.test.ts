@@ -266,7 +266,7 @@ test("two Clerk Development accounts share only their authorized organization wo
     const campaign = page.locator("article").filter({ has: page.getByRole("heading", { name: "E2E campagne multisite" }) });
     await campaign.getByRole("button", { name: /Activer|Activate/ }).click();
     await page.locator("#enterprise-panel-campaigns").getByLabel(/Campagnes|Campaigns/).selectOption({ label: "E2E campagne multisite" });
-    await page.getByLabel(/Collecte admissible|Eligible collection/).selectOption({ label: /E2E organization collection/ });
+    await page.getByLabel(/Collecte admissible|Eligible collection/).selectOption({ label: "E2E organization collection" });
     await page.getByRole("button", { name: /Ajouter à la campagne|Add to campaign/ }).click();
     await page.getByRole("tab", { name: /Vue d’ensemble|Overview/ }).click();
     await expect(page.getByText("E2E campagne multisite")).toBeVisible();
@@ -300,7 +300,7 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(page.getByText("E2E organization collection")).toBeVisible();
     await page.getByRole("tab", { name: /^Communication$/ }).click();
     const communicationCollection = page.getByLabel(/^Collecte$|^Collection$/);
-    await communicationCollection.selectOption({ label: /E2E organization collection/ });
+    await communicationCollection.selectOption({ label: "E2E organization collection" });
     await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toBeVisible();
     await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toHaveValue(/E2E organization collection/);
     await page.getByRole("button", { name: /Afficher le QR code|Show QR code/ }).click();
