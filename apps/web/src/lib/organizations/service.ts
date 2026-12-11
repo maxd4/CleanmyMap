@@ -113,18 +113,22 @@ export async function canAccessOrganizationAction(actor: string, actionId: strin
   const { data, error } = await getSupabaseServerClient(true)
     .from("action_organizations")
     .select("organization_id")
-    .eq("action_id", actionId)
-    .maybeSingle();
+    .eq("action_id", actionId);
   check(error);
-  const organizationId = typeof data?.organization_id === "string" ? data.organization_id : null;
-  if (!organizationId) return false;
-  try {
-    const workspace = await readOrganization(actor, organizationId, 0);
-    return workspace.actions.some((action) => action.id === actionId);
-  } catch (error) {
-    if (error instanceof OrganizationServiceError && error.status === 403) return false;
-    throw error;
+  const organizationIds = new Set((Array.isArray(data) ? data : []).flatMap((row: { organization_id?: unknown }) => typeof row.organization_id === "string" ? [row.organization_id] : []));
+  if (!organizationIds.size) return false;
+  const memberships = await listOrganizations(actor);
+  for (const membership of memberships) {
+    if (membership.state !== "active" || !organizationIds.has(membership.organization_id)) continue;
+    try {
+      const workspace = await readOrganization(actor, membership.organization_id, 0);
+      if (workspace.actions.some((action) => action.id === actionId)) return true;
+    } catch (error) {
+      if (error instanceof OrganizationServiceError && error.status === 403) continue;
+      throw error;
+    }
   }
+  return false;
 }
 
 export async function readOrganizationCampaignCalendar(actor: string, organizationId: string) {

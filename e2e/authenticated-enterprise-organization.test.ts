@@ -629,7 +629,7 @@ test("two Clerk Development accounts share only their authorized organization wo
     ];
     for (const step of cleanupSteps) {
       try {
-        await queryEphemeralDatabase(step.sql, `cleanup ${step.label}`);
+        await queryEphemeralDatabase(`begin; select set_config('request.jwt.claims', '{"role":"service_role","sub":"e2e-enterprise-org-cleanup"}', true); select set_config('request.jwt.claim.role', 'service_role', true); ${step.sql} commit;`, `cleanup ${step.label}`);
       } catch (cleanupError) {
         cleanupErrors.push(cleanupError);
       }

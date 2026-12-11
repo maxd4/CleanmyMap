@@ -29,7 +29,7 @@ beforeEach(() => {
     emailAddresses: [{ emailAddress: "member@example.test", verification: { status: "verified" } }],
   }] });
   mocks.from.mockImplementation((table: string) => {
-    const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle: vi.fn(async () => ({ data: table === "organizations" ? { organizer_ref: "verified-alpha-ref" } : { organization_id: organizationId }, error: null })) };
+    const query = { select: vi.fn(() => query), eq: vi.fn(() => query), maybeSingle: vi.fn(async () => ({ data: table === "organizations" ? { organizer_ref: "verified-alpha-ref" } : { organization_id: organizationId }, error: null })), then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data: [{ organization_id: organizationId }], error: null }).then(resolve) };
     return query;
   });
 });
