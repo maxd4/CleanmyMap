@@ -1,4 +1,5 @@
 import type { QuizQuestion } from "../src/lib/learning/quiz/quiz-question-contract.ts";
+import { AI_IMPACT_R4_QUIZ_QUESTIONS } from "./environmental-quiz-bank/ai-impact-r4.ts";
 import { ACTION_TERRAIN_QUIZ_QUESTIONS } from "./environmental-quiz-bank/action-terrain.ts";
 import { CLIMAT_BIODIVERSITE_QUIZ_QUESTIONS } from "./environmental-quiz-bank/climat-biodiversite.ts";
 import { IMPACT_METHODOLOGIE_QUIZ_QUESTIONS } from "./environmental-quiz-bank/impact-methodologie.ts";
@@ -126,9 +127,24 @@ const QUIZ_QUESTION_ORDER = [
   "cb19",
   "cb20",
   "id1",
+  "r4-r01",
+  "r4-r02",
+  "r4-r03",
+  "r4-r04",
+  "r4-r05",
+  "r4-r06",
+  "r4-r07",
+  "r4-r08",
+  "r4-r09",
+  "r4-a01",
+  "r4-a02",
+  "r4-a03",
+  "r4-a04",
+  "r4-a05",
 ] as const;
 
 const QUIZ_QUESTION_CATALOGS: readonly QuizQuestion[][] = [
+  AI_IMPACT_R4_QUIZ_QUESTIONS,
   TRI_RECYCLAGE_QUIZ_QUESTIONS,
   CLIMAT_BIODIVERSITE_QUIZ_QUESTIONS,
   IMPACT_METHODOLOGIE_QUIZ_QUESTIONS,

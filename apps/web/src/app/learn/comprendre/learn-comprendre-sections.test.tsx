@@ -34,5 +34,13 @@ describe("learn comprendre sections", () => {
     const french = renderToStaticMarkup(<LearnScaleSection locale="fr" />);
     expect(french).toContain('href="/reports?tab=empreinte-ia"');
     expect(french).toContain("Ouvrir le calculateur d&#x27;empreinte IA");
+    expect(french).toContain('href="/learn/sentrainer?mode=donnees-scientifiques"');
+    expect(french).toContain("Réviser les repères scientifiques");
+  });
+
+  it("links water and recycling concepts to the existing sorting quiz mode", () => {
+    const french = renderToStaticMarkup(<LearnScaleSection locale="fr" />);
+    expect(french).toContain('href="/learn/sentrainer?mode=tri-securite"');
+    expect(french).toContain("Réviser le tri et l’eau");
   });
 });

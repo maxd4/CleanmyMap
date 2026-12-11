@@ -5,6 +5,7 @@
 - **Route** : `/learn/sentrainer`
 - **Fichier(s) source(s)** :
 - `apps/web/src/app/learn/sentrainer/page.tsx`
+- `apps/web/data/environmental-quiz-bank.ts` et `apps/web/data/environmental-quiz-bank/` (questions sourcées et sélection des parcours)
 - **Type fonctionnel** : page éducative
 - **Famille / bloc fonctionnel** : Apprendre (bloc)
 - **Statut** : public
@@ -44,6 +45,7 @@
 - École conserve niveaux, mode collectif et formats Quiz 30 min / Atelier 60 min. École et démo n'enregistrent pas de progression personnelle ; la démo atteint son bilan et peut être reprise.
 - Le kit public `/learn/ecole` est le point de préparation distinct de la session : il conserve les deep-links `mode=ecole&level=…&format=…`, exige le choix d'une classe pour lancer, et propose une démo sans classe. Ses quatre vues, fiches et banque de support ne remplacent pas la sélection du moteur. Les réponses scolaires restent en mémoire pendant la séance, sans nom, URL ni persistance scolaire.
 - Sélection du piégeage conservée entre choix individuels ; réinitialisation École/Démo préservée. Correction immédiate, explications, reprise et bilan du moteur restent en place.
+- **Réception R4** : la banque existante comprend quatorze questions sourcées sur les frontières du recyclage, les indicateurs d’eau, l’énergie d’entraînement, les limites des tokens, l’allocation illustrative, les méthodes électriques contractuelle et géographique, et les impacts humains. Elles réutilisent les modes Tri & sécurité et Données scientifiques ; les explications maintiennent séparés risque hydrique, eau consommée, collecte, incorporation, entraînement, inférence et impacts humains. Aucun facteur, moteur ou système de récompense supplémentaire n’est introduit.
 - Déclenchement E2E : les sources des routes `/learn/comprendre` et `/learn/sentrainer`, des composants et contrats `components/learn` / `lib/learning`, et des données partagées Vulgarisation sélectionnent le projet public. Les dépendances quiz de `/learn/sentrainer` sélectionnent aussi `authenticated campaign`; Vulgarisation seule ne le déclenche pas. Push et pull request suivent les mêmes chemins, sans sélectionner la preuve SQL.
 - Vérifications E2E : cas de sélection push/PR 15/15 PASS ; `check:github-actions` PASS. Les parcours navigateur public (2/2) et Clerk individuel (avec setup/teardown, 4/4) avaient passé sur le checkout de réception précédent.
 - Preuve V8 ciblée exacte : gate canonique PASS pour le candidat publié `5824558ef120d3c3ed85d56d3d05136fae0ea1cc` depuis la base `873287ce1cb5165ae28cb0c994b7e868662ff68f` ; 21 fichiers runtime instrumentés, 135 fichiers de test / 1 084 tests, tous les seuils par fichier PASS. Les 9 sources runtime LEARN conservées sont identiques à celles du commit LEARN `77d46a7b0`. Mesures agrégées : 95,01 % statements, 85,24 % branches, 95,08 % fonctions, 97,39 % lignes. Manifeste et rapports vérifiables dans `artifacts/coverage-publication/5824558ef120d3c3ed85d56d3d05136fae0ea1cc/web/`.

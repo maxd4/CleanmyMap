@@ -66,13 +66,19 @@ export function LearnScaleSection({ locale }: { locale: Locale }) {
           <Droplets className="h-6 w-6 text-sky-700" aria-hidden="true" />
           <h3 className="text-lg font-bold cmm-text-primary">{fr ? "Pollution de l'eau ≠ consommation d'eau" : "Water pollution ≠ water consumption"}</h3>
           <p className="cmm-text-body">{fr ? "Un volume d'eau potentiellement exposé à la pollution d'un mégot ne constitue pas un volume réellement économisé ou dépollué." : "A volume potentially exposed to cigarette-butt pollution is not a measured volume saved or cleaned."}</p>
-          <CmmButton href="/methodologie" tone="secondary" size="sm">{fr ? "Facteurs et limites" : "Factors and limitations"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
+          <div className="flex flex-wrap gap-2">
+            <CmmButton href="/methodologie" tone="secondary" size="sm">{fr ? "Facteurs et limites" : "Factors and limitations"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
+            <CmmButton href="/learn/sentrainer?mode=tri-securite" tone="secondary" size="sm">{fr ? "Réviser le tri et l’eau" : "Review sorting and water"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
+          </div>
         </CmmCard>
         <CmmCard tone="family" className="space-y-3">
           <Zap className="h-6 w-6 text-amber-800" aria-hidden="true" />
           <h3 className="text-lg font-bold cmm-text-primary">{fr ? "Énergie, carbone et IA" : "Energy, carbon and AI"}</h3>
           <p className="cmm-text-body">{fr ? "Une consommation électrique et les émissions associées dépendent d'unités et d'hypothèses distinctes. Explorez le calculateur d'empreinte IA et ses incertitudes." : "Electricity use and associated emissions depend on different units and assumptions. Explore the AI footprint calculator and its uncertainties."}</p>
-          <CmmButton href="/reports?tab=empreinte-ia" tone="secondary" size="sm">{fr ? "Ouvrir le calculateur d'empreinte IA" : "Open the AI footprint calculator"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
+          <div className="flex flex-wrap gap-2">
+            <CmmButton href="/reports?tab=empreinte-ia" tone="secondary" size="sm">{fr ? "Ouvrir le calculateur d'empreinte IA" : "Open the AI footprint calculator"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
+            <CmmButton href="/learn/sentrainer?mode=donnees-scientifiques" tone="secondary" size="sm">{fr ? "Réviser les repères scientifiques" : "Review scientific concepts"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
+          </div>
         </CmmCard>
       </div>
     </>
