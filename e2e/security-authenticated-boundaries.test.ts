@@ -378,7 +378,7 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
 
     // The API intentionally rejects E2E recipients; evaluate the canonical table RLS directly
     // with an authenticated JWT subject so that this assertion proves conversation isolation.
-    expect(await readDmAsDatabaseUser(attackerId, dmMessageId)).toBe(0);
+    expect(await readDmAsDatabaseUser(nonParticipantUserId, dmMessageId)).toBe(0);
 
     // 5. Vertical privilege escalation: Volunteer calling Admin endpoints
     const adminCodexGet = await attackerPage.evaluate(async () => (await fetch("/api/admin/codex-usage")).status);
