@@ -428,7 +428,8 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     const idempotencyKey = `e2e-sec-idem-${randomUUID()}`;
     const idemPayload = {
       recordType: "action",
-      organizerType: "individual",
+      associationName: "Action spontanée",
+      organizerType: "spontaneous",
       actorName: "Owner E2E",
       actionDate: "2030-07-10",
       locationLabel: `E2E_SEC_IDEM_${idempotencyKey}`,
