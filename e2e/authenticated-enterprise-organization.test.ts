@@ -304,7 +304,10 @@ test("two Clerk Development accounts share only their authorized organization wo
     await page.getByRole("button", { name: "E2E Synthetic Organization" }).click();
     await expect(page.getByRole("dialog")).toContainText("E2E Synthetic Organization");
     await page.getByRole("button", { name: /Fermer la fiche|Close profile/ }).click();
-    await page.getByRole("button", { name: /Actualiser|Refresh/ }).click();
+    await page.getByRole("heading", { name: /Collectes publiques ouvertes|Open public collections/ })
+      .locator("..")
+      .getByRole("button", { name: /Actualiser|Refresh/ })
+      .click();
     await expect(page.getByText("E2E organization collection")).toBeVisible();
     await page.getByRole("tab", { name: /^Communication$/ }).click();
     const communicationCollection = page.getByLabel(/^Collecte$|^Collection$/);
