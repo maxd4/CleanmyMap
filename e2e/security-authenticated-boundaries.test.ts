@@ -203,6 +203,7 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
         notes: `E2E_FIXTURE:security-report:${reportActionId}`,
         type: "action",
         action_phase: "post_action_complete",
+        access_mode: "public",
         moderation_visibility: "visible",
       },
     ]);
