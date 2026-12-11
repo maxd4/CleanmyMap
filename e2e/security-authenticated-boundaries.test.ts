@@ -3,16 +3,17 @@ import { clerk } from "@clerk/testing/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
-import { readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
 import {
   buildTemporaryEmail,
   createTemporaryMetadata,
-  isOwnedTemporaryUser,
   resolveClerkRunArtifacts,
   TEMPORARY_OWNER,
 } from "./clerk-lifecycle.mjs";
 import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
+import { deleteManagedTemporaryUserIfOwned, isCampaignCleanupConfirmed, removeConfirmedManagedUserMarkers } from "./clerk-managed-user-cleanup.mjs";
+import { runLocalPsqlQuery } from "./supabase-local-psql.mjs";
 
 // AUTH_SURFACE: PROTECTED_CLERK_CLIENT
 // BROWSER_HARNESS: Clerk Development storageState + second temporary Clerk account
@@ -69,6 +70,25 @@ async function signIn(page: Page, emailAddress: string): Promise<void> {
   await page.waitForFunction(() => Boolean(window.Clerk?.user && window.Clerk?.session));
 }
 
+async function readDmAsDatabaseUser(userId: string, messageId: string): Promise<number> {
+  const escapedUserId = userId.replaceAll("'", "''");
+  const escapedMessageId = messageId.replaceAll("'", "''");
+  const result = await runLocalPsqlQuery(`begin; set local role authenticated; select set_config('request.jwt.claims', jsonb_build_object('sub', '${escapedUserId}', 'role', 'authenticated')::text, true); select count(*) from public.app_messages where id = '${escapedMessageId}'::uuid and channel_type = 'dm'; rollback;`, {
+    errorLabel: "Unable to verify app_messages DM row-level security",
+    tuplesOnly: true,
+  });
+  const count = Number(result.stdout.trim().split(/\s+/).at(-1));
+  if (!Number.isInteger(count)) throw new Error("app_messages DM RLS proof returned no row count.");
+  return count;
+}
+
+test("volunteer identity is denied administrative security routes", async ({ page }) => {
+  const primary = await readManagedPrimary();
+  await signIn(page, primary.email);
+  expect(await page.evaluate(async () => (await fetch("/api/admin/codex-usage")).status)).toBe(403);
+  expect(await page.evaluate(async () => (await fetch("/api/admin/organizations")).status)).toBe(403);
+});
+
 test("authenticated security boundaries: horizontal isolation, vertical escalation, media, chat, reports, forbidden transitions and idempotence", async ({ page, browser }) => {
   test.setTimeout(180_000);
   assertEphemeralTarget();
@@ -86,18 +106,19 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
 
   const privateActionId = randomUUID();
   const cancelledActionId = randomUUID();
+  const reportActionId = randomUUID();
   const privateMediaId = randomUUID();
   const signalementId = randomUUID();
   const signalementMediaId = randomUUID();
-  const generationId = randomUUID();
-  const shareId = randomUUID();
+  let generationId = "";
+  let shareId = "";
   const dmMessageId = randomUUID();
-  const thirdPartyUserId = `user_sec_peer_${randomUUID()}`;
   const createdActionIds: string[] = [];
 
   let attackerId = "";
   let attackerContext: BrowserContext | null = null;
-  let testFailed = false;
+  let markerCreated = false;
+  let primaryError: unknown;
 
   try {
     const attacker = await client.users.createUser({
@@ -123,6 +144,7 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
       JSON.stringify(createTemporaryMetadata({ userId: attackerId, runId: attackerRunId, campaignId: primary.campaignId })),
       { encoding: "utf8", mode: 0o600, flag: "wx" },
     );
+    markerCreated = true;
 
     const today = new Date().toISOString().slice(0, 10);
     const originalLocationLabel = `E2E_SEC_PRIVATE_${privateActionId}`;
@@ -155,10 +177,36 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
         action_phase: "pre_action",
         access_mode: "public",
         moderation_visibility: "visible",
+        cancelled_at: new Date().toISOString(),
+        cancelled_by_clerk_id: primary.userId,
+        cancelled_from_status: "pending",
+      },
+      {
+        id: reportActionId,
+        created_by_clerk_id: primary.userId,
+        actor_name: "Owner E2E",
+        action_date: today,
+        location_label: `E2E_SEC_REPORT_${reportActionId}`,
+        latitude: 48.8566,
+        longitude: 2.3522,
+        waste_kg: 1,
+        cigarette_butts: 1,
+        duration_minutes: 15,
+        volunteers_count: 1,
+        status: "approved",
+        published_at: new Date().toISOString(),
+        notes: `E2E_FIXTURE:security-report:${reportActionId}`,
+        type: "action",
+        action_phase: "post_action_complete",
+        moderation_visibility: "visible",
       },
     ]);
     if (actionInsert.error) throw new Error(`Action seed failed: ${actionInsert.error.message}`);
 
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf5sAAAAASUVORK5CYII=", "base64");
+    const actionStoragePath = `${privateActionId}/${privateMediaId}.png`;
+    const actionObject = await supabase.storage.from("action-photos").upload(actionStoragePath, png, { contentType: "image/png", upsert: false });
+    if (actionObject.error) throw new Error(`Action media Storage seed failed: ${actionObject.error.message}`);
     const mediaInsert = await supabase.from("action_media").insert({
       id: privateMediaId,
       action_id: privateActionId,
@@ -166,7 +214,7 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
       client_upload_id: `sec-media-${privateMediaId}`,
       purpose: "route_reference",
       storage_bucket: "action-photos",
-      storage_path: `${privateActionId}/${privateMediaId}.png`,
+      storage_path: actionStoragePath,
       original_name: "secret-route.png",
       mime_type: "image/png",
       size_bytes: 128,
@@ -175,13 +223,24 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     });
     if (mediaInsert.error) throw new Error(`Action media seed failed: ${mediaInsert.error.message}`);
 
+    const spotInsert = await supabase.from("trash_spotter_spots").insert({
+      id: signalementId,
+      created_by_clerk_id: primary.userId,
+      user_id: primary.userId,
+      label: `E2E_SEC_SIGNAL_${signalementId}`,
+      status: "new",
+    });
+    if (spotInsert.error) throw new Error(`Signalement fixture seed failed: ${spotInsert.error.message}`);
+    const signalementStoragePath = `${signalementId}/${signalementMediaId}.png`;
+    const signalementObject = await supabase.storage.from("signalement-evidence").upload(signalementStoragePath, png, { contentType: "image/png", upsert: false });
+    if (signalementObject.error) throw new Error(`Signalement media Storage seed failed: ${signalementObject.error.message}`);
     const sigMediaInsert = await supabase.from("signalement_media").insert({
       id: signalementMediaId,
       signalement_id: signalementId,
       created_by_clerk_id: primary.userId,
       client_upload_id: `sec-sig-${signalementMediaId}`,
-      storage_bucket: "signalement-photos",
-      storage_path: `${signalementId}/${signalementMediaId}.png`,
+      storage_bucket: "signalement-evidence",
+      storage_path: signalementStoragePath,
       original_name: "secret-signalement.png",
       mime_type: "image/png",
       size_bytes: 128,
@@ -190,60 +249,49 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     });
     if (sigMediaInsert.error) throw new Error(`Signalement media seed failed: ${sigMediaInsert.error.message}`);
 
-    const reportInsert = await supabase.from("report_generations").insert({
-      id: generationId,
-      created_by_clerk_id: primary.userId,
-      title: "E2E Security Report",
-      rubrique: "reporting",
-      periode: "month",
-      period_from: today,
-      period_to: today,
-      scope_kind: "global",
-      scope_label: "Mon impact",
-      detail_level: "summary",
-      theme: "impact",
-      filename: "e2e-security-report.pdf",
-      snapshot: { title: "E2E Security Report", periode: "month" },
-      generated_at: new Date().toISOString(),
-    });
-    if (reportInsert.error) throw new Error(`Report generation seed failed: ${reportInsert.error.message}`);
-
-    const artifactId = randomUUID();
-    const artifactInsert = await supabase.from("report_generation_pdf_artifacts").insert({
-      id: artifactId,
-      generation_id: generationId,
-      created_by_clerk_id: primary.userId,
-      theme: "impact",
-      renderer_version: "chromium-official-report-pdf-v1",
-      storage_bucket: "report-artifacts",
-      storage_path: `${generationId}/impact.pdf`,
-      status: "ready",
-      byte_size: 16,
-    });
-    if (artifactInsert.error) throw new Error(`Report artifact seed failed: ${artifactInsert.error.message}`);
-
-    const shareInsert = await supabase.from("report_generation_pdf_shares").insert({
-      id: shareId,
-      generation_id: generationId,
-      artifact_id: artifactId,
-      created_by_clerk_id: primary.userId,
-      theme: "impact",
-      renderer_version: "chromium-official-report-pdf-v1",
-      token_hash: randomUUID().replaceAll("-", "") + randomUUID().replaceAll("-", "").slice(0, 32),
-      expires_at: new Date(Date.now() + 3600_000).toISOString(),
-      revoked_at: null,
-    });
-    if (shareInsert.error) throw new Error(`Report share seed failed: ${shareInsert.error.message}`);
-
-    const dmInsert = await supabase.from("chat_messages").insert({
+    const dmInsert = await supabase.from("app_messages").insert({
       id: dmMessageId,
-      user_id: primary.userId,
-      sender_name: "Owner E2E",
-      channel: "direct",
-      recipient_user_id: thirdPartyUserId,
+      sender_id: primary.userId,
+      recipient_id: primary.userId,
+      channel_type: "dm",
       content: `E2E_SEC_DM_${dmMessageId}`,
     });
     if (dmInsert.error) throw new Error(`DM seed failed: ${dmInsert.error.message}`);
+
+    await signIn(page, primary.email);
+    const ownerActionMedia = await page.request.get(`/api/actions/${privateActionId}/media?purpose=route_reference`);
+    expect(ownerActionMedia.status()).toBe(200);
+    const ownerActionMediaBody = await ownerActionMedia.json() as { items?: Array<{ id?: string }> };
+    expect(ownerActionMediaBody.items?.some((item) => item.id === privateMediaId)).toBe(true);
+    const ownerSignalementMedia = await page.request.get(`/api/signalements/${signalementId}/media`);
+    expect(ownerSignalementMedia.status()).toBe(200);
+    const ownerSignalementMediaBody = await ownerSignalementMedia.json() as { items?: Array<{ id?: string }> };
+    expect(ownerSignalementMediaBody.items?.some((item) => item.id === signalementMediaId)).toBe(true);
+    const reportGenerateResponse = await page.request.post("/api/reports/generations", {
+      data: {
+        input: { type: "single_action", actionId: reportActionId },
+        detailLevel: "default",
+        modules: { dataAndCartography: true, transparencyAndMethods: true, rawData: true, detailedFiles: true },
+        theme: "impact",
+      },
+    });
+    expect(reportGenerateResponse.status()).toBe(200);
+    const reportGenerated = await reportGenerateResponse.json() as { item?: { id?: string } };
+    expect(reportGenerated.item?.id).toMatch(/^[0-9a-f-]{36}$/i);
+    generationId = reportGenerated.item!.id!;
+    expect((await page.request.get(`/api/reports/generations/${generationId}`)).status()).toBe(200);
+    const ownerPdf = await page.request.get(`/api/reports/generations/${generationId}/pdf?theme=impact`);
+    expect(ownerPdf.status()).toBe(200);
+    expect(ownerPdf.headers()["content-type"]).toContain("application/pdf");
+    const ownerShareResponse = await page.request.post(`/api/reports/generations/${generationId}/share`, {
+      data: { theme: "impact", expiresInSeconds: 3600 },
+    });
+    expect(ownerShareResponse.status()).toBe(201);
+    const ownerShare = await ownerShareResponse.json() as { share?: { id?: string } };
+    expect(ownerShare.share?.id).toMatch(/^[0-9a-f-]{36}$/i);
+    shareId = ownerShare.share!.id!;
+
+    expect(await readDmAsDatabaseUser(primary.userId, dmMessageId)).toBe(1);
 
     // Sign in Attacker in an isolated browser context
     attackerContext = await browser.newContext({
@@ -263,6 +311,7 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     expect([403, 404]).toContain(actionPatchStatus);
     const actionPublishStatus = await attackerPage.evaluate(async (id) => (await fetch(`/api/actions/${id}/publish`, { method: "POST" })).status, privateActionId);
     expect([403, 404]).toContain(actionPublishStatus);
+    // VERTICAL ADMINISTRATIVE CONTROL: cancellation is an administrative route.
     const actionCancelStatus = await attackerPage.evaluate(async (id) => (await fetch(`/api/actions/${id}/cancel`, { method: "POST" })).status, privateActionId);
     expect([403, 404]).toContain(actionCancelStatus);
 
@@ -301,16 +350,9 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     })).status, { id: generationId, sid: shareId });
     expect([403, 404]).toContain(reportShareRevoke);
 
-    // 4. Horizontal access: Messagerie direct messages (Attacker is neither sender nor recipient)
-    const dmRead = await attackerPage.evaluate(async ({ peerId, marker }) => {
-      const response = await fetch(`/api/chat?channel=direct&recipientUserId=${encodeURIComponent(peerId)}`);
-      const body = await response.json().catch(() => ({})) as { messages?: Array<{ content?: string }> };
-      return {
-        status: response.status,
-        leaked: Array.isArray(body.messages) && body.messages.some((m) => m.content === marker),
-      };
-    }, { peerId: thirdPartyUserId, marker: `E2E_SEC_DM_${dmMessageId}` });
-    expect(dmRead.leaked).toBe(false);
+    // The API intentionally rejects E2E recipients; evaluate the canonical table RLS directly
+    // with an authenticated JWT subject so that this assertion proves conversation isolation.
+    expect(await readDmAsDatabaseUser(attackerId, dmMessageId)).toBe(0);
 
     // 5. Vertical privilege escalation: Volunteer calling Admin endpoints
     const adminCodexGet = await attackerPage.evaluate(async () => (await fetch("/api/admin/codex-usage")).status);
@@ -329,8 +371,14 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     expect(actionAfter).toEqual({ location_label: originalLocationLabel, status: "pending", published_at: null });
     const { data: mediaAfter } = await supabase.from("action_media").select("upload_state").eq("id", privateMediaId).single();
     expect(mediaAfter?.upload_state).toBe("ready");
+    const { data: signalementMediaAfter } = await supabase.from("signalement_media").select("upload_state").eq("id", signalementMediaId).single();
+    expect(signalementMediaAfter?.upload_state).toBe("ready");
     const { data: shareAfter } = await supabase.from("report_generation_pdf_shares").select("revoked_at").eq("id", shareId).single();
     expect(shareAfter?.revoked_at).toBeNull();
+    const { data: reportAfter } = await supabase.from("report_generations").select("id, created_by_clerk_id").eq("id", generationId).single();
+    expect(reportAfter).toEqual({ id: generationId, created_by_clerk_id: primary.userId });
+    const { data: dmAfter } = await supabase.from("app_messages").select("id, content").eq("id", dmMessageId).single();
+    expect(dmAfter).toEqual({ id: dmMessageId, content: `E2E_SEC_DM_${dmMessageId}` });
 
     // 6. Owner forbidden transition & double-submission / idempotence
     await signIn(page, primary.email);
@@ -360,7 +408,8 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
       return { status: response.status, id: json.id ?? null };
     }, { key: idempotencyKey, body: idemPayload });
     expect([200, 201]).toContain(firstCreate.status);
-    if (firstCreate.id) createdActionIds.push(firstCreate.id);
+    expect(firstCreate.id).toMatch(/^[0-9a-f-]{36}$/i);
+    createdActionIds.push(firstCreate.id!);
 
     const secondCreate = await page.evaluate(async ({ key, body }) => {
       const response = await fetch("/api/actions", {
@@ -371,7 +420,8 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
       const json = await response.json().catch(() => ({})) as { id?: string };
       return { status: response.status, id: json.id ?? null };
     }, { key: idempotencyKey, body: idemPayload });
-    expect([200, 201, 409]).toContain(secondCreate.status);
+    expect([200, 201]).toContain(secondCreate.status);
+    expect(secondCreate.id).toBe(firstCreate.id);
 
     const { data: idemRows } = await supabase
       .from("actions")
@@ -384,38 +434,73 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
       }
     }
   } catch (error) {
-    testFailed = true;
-    throw error;
+    primaryError = error;
   } finally {
     const cleanupErrors: unknown[] = [];
     if (attackerContext) {
       await attackerContext.close().catch((error) => cleanupErrors.push(error));
     }
-    if (attackerId) {
+    if (attackerId && markerCreated) {
       try {
-        const user = await client.users.getUser(attackerId);
-        if (isOwnedTemporaryUser(createTemporaryMetadata({ userId: attackerId, runId: attackerRunId, campaignId: primary.campaignId }), user, {
+        const result = await deleteManagedTemporaryUserIfOwned({
+          client,
+          markerPath: managedMemberFile,
           expectedRunId: attackerRunId,
           expectedCampaignId: primary.campaignId,
-        })) {
-          await client.users.deleteUser(attackerId);
-        }
+          expectedUserId: attackerId,
+        });
+        if (!isCampaignCleanupConfirmed({ managedMember: result })) cleanupErrors.push(new Error(`Attacker Clerk cleanup was not confirmed: ${JSON.stringify(result)}.`));
+        else await removeConfirmedManagedUserMarkers({ memberMarkerPath: managedMemberFile, results: { managedMember: result } });
       } catch (error) {
         cleanupErrors.push(error);
       }
-    }
-    await unlink(managedMemberFile).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== "ENOENT") cleanupErrors.push(error);
-    });
+    } else if (attackerId) cleanupErrors.push(new Error("Attacker managed-member marker was not created; the marker and temporary identity were preserved for recovery."));
 
-    const allActionIds = [privateActionId, cancelledActionId, ...createdActionIds];
+    const allActionIds = [privateActionId, cancelledActionId, reportActionId, ...createdActionIds];
+    let mediaStorageClean = true;
+    for (const [bucket, path] of [["action-photos", `${privateActionId}/${privateMediaId}.png`], ["signalement-evidence", `${signalementId}/${signalementMediaId}.png`]] as const) {
+      try {
+        const result = await supabase.storage.from(bucket).remove([path]);
+        if (result.error) {
+          mediaStorageClean = false;
+          cleanupErrors.push(new Error(`Unable to remove owned ${bucket} fixture object: ${result.error.message}`));
+        } else {
+          const separator = path.lastIndexOf("/");
+          const remaining = await supabase.storage.from(bucket).list(path.slice(0, separator), { search: path.slice(separator + 1), limit: 100 });
+          if (remaining.error || remaining.data?.some((object) => object.name === path.slice(separator + 1))) {
+            mediaStorageClean = false;
+            cleanupErrors.push(new Error(`Unable to verify removal of owned ${bucket} fixture object ${path}.`));
+          }
+        }
+      } catch (error) { cleanupErrors.push(error); }
+    }
+    if (generationId) {
+      try {
+        const artifacts = await supabase.from("report_generation_pdf_artifacts").select("storage_path").eq("generation_id", generationId);
+        if (artifacts.error) cleanupErrors.push(new Error(`Unable to inspect report PDF fixture paths: ${artifacts.error.message}`));
+        else {
+          for (const artifact of artifacts.data ?? []) {
+            const result = await supabase.storage.from("reports").remove([artifact.storage_path]);
+            if (result.error) cleanupErrors.push(new Error(`Unable to remove owned report PDF ${artifact.storage_path}: ${result.error.message}`));
+            else {
+              const separator = artifact.storage_path.lastIndexOf("/");
+              const remaining = await supabase.storage.from("reports").list(artifact.storage_path.slice(0, separator), {
+                search: artifact.storage_path.slice(separator + 1), limit: 100,
+              });
+              if (remaining.error || remaining.data?.some((object) => object.name === artifact.storage_path.slice(separator + 1))) {
+                cleanupErrors.push(new Error(`Unable to verify removal of owned report PDF ${artifact.storage_path}.`));
+              }
+            }
+          }
+          if (!cleanupErrors.length) await runLocalPsqlQuery(`begin; set local role postgres; delete from public.report_generation_pdf_shares where generation_id = '${generationId}'::uuid; delete from public.report_generation_pdf_artifacts where generation_id = '${generationId}'::uuid; delete from public.report_generations where id = '${generationId}'::uuid; commit;`, { errorLabel: "Unable to clean up report metadata after its PDF Storage files" });
+        }
+      } catch (error) { cleanupErrors.push(error); }
+    }
     const cleanups = [
-      () => supabase.from("chat_messages").delete().eq("id", dmMessageId),
+      () => supabase.from("app_messages").delete().eq("id", dmMessageId),
       () => supabase.from("report_generation_pdf_shares").delete().eq("id", shareId),
-      () => supabase.from("report_generation_pdf_artifacts").delete().eq("generation_id", generationId),
-      () => supabase.from("report_generations").delete().eq("id", generationId),
-      () => supabase.from("signalement_media").delete().eq("id", signalementMediaId),
-      () => supabase.from("action_media").delete().eq("id", privateMediaId),
+      ...(mediaStorageClean ? [() => supabase.from("signalement_media").delete().eq("id", signalementMediaId), () => supabase.from("action_media").delete().eq("id", privateMediaId)] : []),
+      () => supabase.from("trash_spotter_spots").delete().eq("id", signalementId),
       () => supabase.from("actions").delete().in("id", allActionIds),
     ];
     for (const run of cleanups) {
@@ -426,10 +511,8 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
         cleanupErrors.push(error);
       }
     }
-    if (!testFailed && cleanupErrors.length > 0) {
-      throw cleanupErrors.length === 1
-        ? cleanupErrors[0]
-        : new AggregateError(cleanupErrors, "Security boundary E2E cleanup failed.");
-    }
+    if (primaryError && cleanupErrors.length) throw new AggregateError([primaryError, ...cleanupErrors], "Security boundary scenario and cleanup failed.");
+    if (primaryError) throw primaryError;
+    if (cleanupErrors.length) throw new AggregateError(cleanupErrors, "Security boundary E2E cleanup failed.");
   }
 });

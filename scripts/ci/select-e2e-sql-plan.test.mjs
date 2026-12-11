@@ -130,6 +130,7 @@ test("shared action shell and chat sources schedule actual consuming projects", 
     "e2e/action-sharing.spec.ts",
     "e2e/route-reference-action-sharing.test.ts",
     "e2e/smoke-public.spec.ts",
+    "e2e/security-authenticated-boundaries.test.ts",
   ];
   const action = planE2eAndSql({
     changedFiles: ["apps/web/src/components/actions/action-creation-shell.tsx"],
@@ -160,6 +161,33 @@ test("security boundary changes schedule refusal probes and common auth response
   assert.equal(plan.playwright_grep, "");
   assert.equal(planE2eAndSql({ changedFiles: ["apps/web/src/lib/http/auth-responses.ts"] }).run_spogomi_integration, true);
   assert.equal(planE2eAndSql({ changedFiles: ["e2e/browser-validation-consent.mjs"] }).playwright_test_files, "");
+});
+
+test("authenticated security dependencies select the persistent boundary proof and admin triggers", () => {
+  const active = ["e2e/security-authenticated-boundaries.test.ts", "e2e/action-sharing.spec.ts", "e2e/smoke-public.spec.ts", "e2e/authenticated-enterprise-organization.test.ts"];
+  for (const source of [
+    "apps/web/src/app/api/actions/route.ts",
+    "apps/web/src/app/api/actions/[actionId]/route.ts",
+    "apps/web/src/app/api/actions/[actionId]/cancel/route.ts",
+    "apps/web/src/app/api/chat/route.ts",
+    "apps/web/src/app/api/admin/organizations/route.ts",
+    "apps/web/src/lib/authz.ts",
+    "apps/web/src/lib/actions/permissions.ts",
+  ]) {
+    const plan = planE2eAndSql({ changedFiles: [source], activeE2eFiles: active });
+    assert.ok(plan.e2e_should_run, `Expected security E2E for ${source}`);
+    assert.ok(plan.playwright_projects.includes("security authenticated"), `Expected security project for ${source}`);
+    if (source !== "apps/web/src/lib/authz.ts") {
+      assert.ok(plan.playwright_test_files.includes("e2e/security-authenticated-boundaries.test.ts"), `Expected exact security proof for ${source}`);
+    } else {
+      assert.equal(plan.playwright_test_files, "", "Common authorization changes must retain broad project execution.");
+    }
+  }
+  const workflow = fs.readFileSync(path.join(path.resolve(import.meta.dirname, "../.."), ".github/workflows/e2e-supabase.yml"), "utf8");
+  const push = workflow.slice(workflow.indexOf("  push:"), workflow.indexOf("  pull_request:"));
+  const pullRequest = workflow.slice(workflow.indexOf("  pull_request:"), workflow.indexOf("env:"));
+  assert.ok(push.includes("apps/web/src/app/api/admin/**"));
+  assert.ok(pullRequest.includes("apps/web/src/app/api/admin/**"));
 });
 
 test("runner plumbing keeps contract smokes targeted while cross-cutting setup remains broad", () => {
@@ -869,7 +897,9 @@ test("settings authenticated and homepage chromium dependencies trigger catalog,
   ]) {
     const plan = planE2eAndSql({ changedFiles: [reportsFile] });
     assert.equal(plan.e2e_should_run, true, `Expected reports E2E for ${reportsFile}`);
-    assert.equal(plan.playwright_projects, "reports authenticated");
+    assert.equal(plan.playwright_projects, (reportsFile.startsWith("apps/web/src/app/api/reports/") || reportsFile.startsWith("apps/web/src/lib/reports/"))
+      ? "reports authenticated,security authenticated"
+      : "reports authenticated");
   }
 
   for (const homepageFile of [

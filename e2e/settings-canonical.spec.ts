@@ -3,15 +3,15 @@ import { clerk } from "@clerk/testing/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
-import { readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { createRejectedCookieConsentStorageState, dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 import {
   buildTemporaryEmail,
   createTemporaryMetadata,
-  isOwnedTemporaryUser,
   resolveClerkRunArtifacts,
   TEMPORARY_OWNER,
 } from "./clerk-lifecycle.mjs";
+import { deleteManagedTemporaryUserIfOwned, isCampaignCleanupConfirmed, removeConfirmedManagedUserMarkers } from "./clerk-managed-user-cleanup.mjs";
 import { runLocalPsqlQuery } from "./supabase-local-psql.mjs";
 import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
@@ -101,7 +101,8 @@ test("la modification de la tranche d'âge persiste, révoque les consentements 
   let isolatedContext: BrowserContext | null = null;
   let isolatedPage: Page | null = null;
   let mutated = false;
-  let testFailed = false;
+  const consentActionId = randomUUID();
+  let primaryError: unknown;
 
   try {
     const tempUser = await client.users.createUser({
@@ -138,6 +139,29 @@ test("la modification de la tranche d'âge persiste, révoque les consentements 
       updated_at: new Date().toISOString(),
     }, { onConflict: "id" });
     if (profileSeed.error) throw new Error(`Unable to seed isolated profile: ${profileSeed.error.message}`);
+    const consentAction = await supabase.from("actions").insert({
+      id: consentActionId,
+      created_by_clerk_id: tempUserId,
+      actor_name: "E2E Settings Temporary",
+      action_date: new Date().toISOString().slice(0, 10),
+      location_label: `E2E_SETTINGS_CONSENT_${consentActionId}`,
+      status: "approved",
+      published_at: new Date().toISOString(),
+      notes: `E2E_FIXTURE:settings-consent:${consentActionId}`,
+      type: "action",
+      action_phase: "post_action_complete",
+      moderation_visibility: "visible",
+    });
+    if (consentAction.error) throw new Error(`Unable to seed isolated consent action: ${consentAction.error.message}`);
+    const activeConsent = await supabase.from("action_participant_visibility_consents").insert({
+      action_id: consentActionId, user_id: tempUserId, consented_at: new Date().toISOString(), revoked_at: null, age_eligible: true,
+    });
+    if (activeConsent.error) throw new Error(`Unable to seed active isolated consent: ${activeConsent.error.message}`);
+    const consentBefore = await supabase.from("action_participant_visibility_consents").select("consented_at, revoked_at, age_eligible").eq("action_id", consentActionId).eq("user_id", tempUserId).single();
+    if (consentBefore.error) throw new Error(`Unable to verify active consent before revocation: ${consentBefore.error.message}`);
+    expect(consentBefore.data?.consented_at).toBeTruthy();
+    expect(consentBefore.data?.revoked_at).toBeNull();
+    expect(consentBefore.data?.age_eligible).toBe(true);
 
     const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000";
     isolatedContext = await browser.newContext({
@@ -179,6 +203,11 @@ test("la modification de la tranche d'âge persiste, révoque les consentements 
       .single();
     if (revokedProfileError) throw new Error(`Unable to verify profile revocation: ${revokedProfileError.message}`);
     expect(revokedProfile?.leaderboard_public_opt_in).toBe(false);
+    const consentAfter = await supabase.from("action_participant_visibility_consents").select("consented_at, revoked_at, age_eligible").eq("action_id", consentActionId).eq("user_id", tempUserId).single();
+    if (consentAfter.error) throw new Error(`Unable to verify consent revocation: ${consentAfter.error.message}`);
+    expect(consentAfter.data?.consented_at).toBeTruthy();
+    expect(consentAfter.data?.revoked_at).toBeTruthy();
+    expect(consentAfter.data?.age_eligible).toBe(false);
 
     await isolatedPage.reload({ waitUntil: "domcontentloaded" });
     await dismissRejectedCookieBanner(isolatedPage);
@@ -191,8 +220,7 @@ test("la modification de la tranche d'âge persiste, révoque les consentements 
     const persistedServerState = (await persistedGetResponse.json()) as { ageBand?: string };
     expect(persistedServerState.ageBand).toBe("under_15");
   } catch (error) {
-    testFailed = true;
-    throw error;
+    primaryError = error;
   } finally {
     const cleanupErrors: unknown[] = [];
     if (mutated && isolatedPage) {
@@ -211,6 +239,10 @@ test("la modification de la tranche d'âge persiste, révoque les consentements 
           const restoreBody = (await restoreResponse.json()) as { ageBand?: string };
           if (restoreBody.ageBand !== "15_or_over") {
             cleanupErrors.push(new Error(`Age-band restoration returned ${String(restoreBody.ageBand)} instead of 15_or_over.`));
+          } else {
+            const restoredState = await isolatedPage.request.get("/api/account/age-band");
+            const restoredBody = await restoredState.json().catch(() => ({})) as { ageBand?: string };
+            if (restoredState.status() !== 200 || restoredBody.ageBand !== "15_or_over") cleanupErrors.push(new Error("Server did not confirm the restored 15_or_over age band."));
           }
         }
       } catch (error) {
@@ -223,6 +255,12 @@ test("la modification de la tranche d'âge persiste, révoque les consentements 
     if (tempUserId) {
       try {
         await runLocalPsqlQuery(
+          `delete from public.actions where id = '${consentActionId}'::uuid;`,
+          { errorLabel: "Unable to clean up isolated settings consent action" },
+        );
+      } catch (error) { cleanupErrors.push(error); }
+      try {
+        await runLocalPsqlQuery(
           `delete from public.profiles where id = '${tempUserId.replaceAll("'", "''")}';`,
           { errorLabel: "Unable to clean up isolated settings profile" },
         );
@@ -230,25 +268,20 @@ test("la modification de la tranche d'âge persiste, révoque les consentements 
         cleanupErrors.push(error);
       }
       try {
-        const user = await client.users.getUser(tempUserId);
-        if (isOwnedTemporaryUser(createTemporaryMetadata({ userId: tempUserId, runId: tempRunId, campaignId: primary.campaignId }), user, {
+        const result = await deleteManagedTemporaryUserIfOwned({
+          client,
+          markerPath: managedMemberFile,
           expectedRunId: tempRunId,
           expectedCampaignId: primary.campaignId,
-        })) {
-          await client.users.deleteUser(tempUserId);
-        }
-      } catch (error) {
-        cleanupErrors.push(error);
-      }
+          expectedUserId: tempUserId,
+        });
+        if (!isCampaignCleanupConfirmed({ managedMember: result })) cleanupErrors.push(new Error(`Temporary Clerk user cleanup was not confirmed: ${JSON.stringify(result)}.`));
+        else await removeConfirmedManagedUserMarkers({ memberMarkerPath: managedMemberFile, results: { managedMember: result } });
+      } catch (error) { cleanupErrors.push(error); }
     }
-    await unlink(managedMemberFile).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== "ENOENT") cleanupErrors.push(error);
-    });
-    if (!testFailed && cleanupErrors.length > 0) {
-      throw cleanupErrors.length === 1
-        ? cleanupErrors[0]
-        : new AggregateError(cleanupErrors, "Settings E2E cleanup/restoration failed.");
-    }
+    if (primaryError && cleanupErrors.length) throw new AggregateError([primaryError, ...cleanupErrors], "Settings E2E scenario and cleanup failed.");
+    if (primaryError) throw primaryError;
+    if (cleanupErrors.length) throw new AggregateError(cleanupErrors, "Settings E2E cleanup/restoration failed.");
   }
 });
 

@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { createRejectedCookieConsentStorageState, dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { runLocalPsqlQuery } from "./supabase-local-psql.mjs";
 import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
 // AUTH_SURFACE: PROTECTED_CLERK_CLIENT
@@ -53,10 +54,14 @@ async function cleanupReportFixtures({
   actionId,
   generationId,
   ownerId,
+  quotaDay,
+  quotaWasPresent,
 }: {
-  actionId: string;
+  actionId: string | null;
   generationId: string | null;
   ownerId: string;
+  quotaDay: string;
+  quotaWasPresent: boolean;
 }): Promise<void> {
   const client = ephemeralAdmin();
   if (generationId) {
@@ -80,14 +85,16 @@ async function cleanupReportFixtures({
         throw new Error(`Report PDF object remains after cleanup: ${storagePath}`);
       }
     }
-    const artifactsResult = await client.from("report_generation_pdf_artifacts").delete().eq("generation_id", generationId);
-    if (artifactsResult.error) throw new Error(`Unable to clean up report PDF artifacts: ${artifactsResult.error.message}`);
-    // Successful generation records are immutable; the ephemeral Supabase lane is discarded after this scenario.
+    await runLocalPsqlQuery(`begin; set local role postgres; delete from public.report_generation_pdf_artifacts where generation_id = '${generationId.replaceAll("'", "''")}'::uuid; delete from public.report_generations where id = '${generationId.replaceAll("'", "''")}'::uuid; commit;`, { errorLabel: "Unable to clean up report metadata after PDF storage objects" });
   }
-  const quotaResult = await client.from("report_generation_daily_quota").delete().eq("user_id", ownerId);
-  if (quotaResult.error) throw new Error(`Unable to clean up daily report quota: ${quotaResult.error.message}`);
-  const actionResult = await client.from("actions").delete().eq("id", actionId);
-  if (actionResult.error) throw new Error(`Unable to clean up eligible report action: ${actionResult.error.message}`);
+  if (!quotaWasPresent) {
+    const quotaResult = await client.from("report_generation_daily_quota").delete().eq("user_id", ownerId).eq("quota_day", quotaDay);
+    if (quotaResult.error) throw new Error(`Unable to clean up fixture-owned daily report quota: ${quotaResult.error.message}`);
+  }
+  if (actionId) {
+    const actionResult = await client.from("actions").delete().eq("id", actionId);
+    if (actionResult.error) throw new Error(`Unable to clean up eligible report action: ${actionResult.error.message}`);
+  }
 }
 
 async function openReportsGeneration(page: Page): Promise<void> {
@@ -111,14 +118,20 @@ test("generates, consults, shares and revokes a report in ephemeral Supabase", a
 
   const ownerId = readClerkWorkerIdentity()?.userId;
   if (!ownerId) throw new Error("The Clerk global setup did not publish the E2E user identity.");
-  const actionId = await seedEligibleReportAction();
-  await openReportsGeneration(page);
+  const quotaDay = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" });
+  const client = ephemeralAdmin();
+  const preexistingQuota = await client.from("report_generation_daily_quota").select("user_id").eq("user_id", ownerId).eq("quota_day", quotaDay).maybeSingle();
+  if (preexistingQuota.error) throw new Error(`Unable to inspect report quota fixture scope: ${preexistingQuota.error.message}`);
+  const quotaWasPresent = Boolean(preexistingQuota.data);
+  let actionId: string | null = null;
   let generationId: string | null = null;
   let shareId: string | null = null;
   let anonymousContext: BrowserContext | null = null;
-  let testFailed = false;
+  let primaryError: unknown;
 
   try {
+    actionId = await seedEligibleReportAction();
+    await openReportsGeneration(page);
     const generatePromise = page.waitForResponse((response) =>
       response.request().method() === "POST" && new URL(response.url()).pathname === "/api/reports/generations",
     );
@@ -172,8 +185,7 @@ test("generates, consults, shares and revokes a report in ephemeral Supabase", a
     const sharedAfterRevoke = await anonymousContext.request.get(shareBody.shareUrl!);
     expect(sharedAfterRevoke.status()).toBe(404);
   } catch (error) {
-    testFailed = true;
-    throw error;
+    primaryError = error;
   } finally {
     const cleanupErrors: unknown[] = [];
     if (anonymousContext) {
@@ -196,11 +208,15 @@ test("generates, consults, shares and revokes a report in ephemeral Supabase", a
       }
     }
     try {
-      await cleanupReportFixtures({ actionId, generationId, ownerId });
+      await cleanupReportFixtures({ actionId, generationId, ownerId, quotaDay, quotaWasPresent });
     } catch (error) {
       cleanupErrors.push(error);
     }
-    if (!testFailed && cleanupErrors.length > 0) {
+    if (primaryError && cleanupErrors.length > 0) {
+      throw new AggregateError([primaryError, ...cleanupErrors], "Reports E2E scenario and cleanup failed.");
+    }
+    if (primaryError) throw primaryError;
+    if (cleanupErrors.length > 0) {
       throw cleanupErrors.length === 1
         ? cleanupErrors[0]
         : new AggregateError(cleanupErrors, "Reports E2E cleanup failed.");
