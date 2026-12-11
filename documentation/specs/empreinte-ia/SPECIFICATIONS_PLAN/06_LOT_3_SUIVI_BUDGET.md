@@ -21,4 +21,13 @@ Dans Reports, synthèse, activité temps, répartition, budget, historique, conf
 
 Tests UTC, couverture partielle, doublons/recouvrement, cache/raisonnement, budget nul/absent/seuil, devises, révision non destructive, réimport et suppression. API A/B et SQL/transaction ciblés sur CI éphémère si mutation/persistance, E2E authentifié pertinent. Actualiser owners et fiches CURRENT, pas de migration distante implicite.
 
+## Contrat d’implémentation R1 (candidat, 11/12/2026)
+
+- `personal_ai_declarations` reste l’unique source des déclarations et conserve ses RPC d’écriture owner-explicites existantes. Aucun SQL de `SQL_CANDIDATE_NOT_APPLIED` n’est réintroduit.
+- Les synthèses mensuelles sont des projections des déclarations actives déjà dédupliquées par identité d’import (sinon par identifiant de déclaration). Les périodes UTC traversant plusieurs mois sans ventilation sont signalées dans chaque mois concerné et ne sont attribuées à aucun total mensuel.
+- Les tokens logiques, l’activité rapide sans tokens, le coût par devise et l’énergie par frontière restent des axes distincts. CO₂e/eau sont regroupés par version de méthode et de facteurs. Les valeurs inconnues restent `NA`; les totaux de l’interface sont explicitement partiels tant que la pagination de l’historique n’est pas complète.
+- Le stockage complémentaire minimal est limité à `personal_ai_monthly_budgets` (metric `TOKENS` ou `COST`, devise uniquement pour le coût, CAS de révision) et `personal_ai_scientific_revisions` (FK owner/déclaration, snapshots et versions précédentes/nouvelles, append-only, idempotence). RLS expose uniquement la lecture du propriétaire; écritures par RPC `service_role` avec owner fourni après authentification Clerk. Les budgets peuvent être supprimés par CAS.
+- Le recalcul est côté serveur et refuse les sources importées ou les scénarios rapides séparés. Il ne modifie ni la déclaration ni son snapshot historique; deux tentatives vers les mêmes versions scientifiques ne créent pas un deuxième résultat.
+- Statut de réception : validations unitaires/API ciblées locales ajoutées; preuve PostgreSQL réelle, course concurrente et E2E authentifié restent à exécuter dans leurs lanes CI éphémères avant de déclarer le jalon reçu.
+
 **STOP CONDITION** : historique cohérent, budgets indépendants, recalcul versionné sans fuite ni double comptage ; preuves des nouveaux contrats, versions et garde-fous qualifiées.

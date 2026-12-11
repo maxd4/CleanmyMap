@@ -9,6 +9,7 @@ const QUICK_PERIOD = { start: "2001-03-03", end: "2001-03-04" };
 const MANUAL_PERIOD = { start: "2001-04-05", end: "2001-04-06" };
 const IMPORT_PERIOD = { start: "2001-05-07T00:00:00.000Z", end: "2001-05-08T00:00:00.000Z" };
 let createdDeclarationIds: string[] = [];
+let createdBudgetMonths: string[] = [];
 
 type StoredTestRow = {
   id: string;
@@ -86,12 +87,25 @@ async function removeOwnedTestRows(page: import("@playwright/test").Page) {
 
 test.beforeEach(async ({ page }, testInfo) => {
   createdDeclarationIds = [];
+  createdBudgetMonths = [];
   await signInWithIndependentSession(page);
   if (!testInfo.title.includes("sign-out")) await removeOwnedTestRows(page);
 });
 
 test.afterEach(async ({ page }, testInfo) => {
   if (!testInfo.title.includes("sign-out")) await removeOwnedTestRows(page);
+  for (const monthUtc of new Set(createdBudgetMonths)) {
+    const response = await page.request.get("/api/personal-ai/budgets", { headers: { "cache-control": "no-store" } });
+    if (!response.ok()) throw new Error("Personal AI E2E cleanup could not read private budget fixtures.");
+    const payload = await response.json() as { items: Array<{ month_utc: string; metric: "TOKENS" | "COST"; currency: string | null; revision: number; alert_enabled: boolean; alert_percent: number }> };
+    for (const budget of payload.items.filter((item) => item.month_utc.slice(0, 7) === monthUtc)) {
+      const cleanup = await page.request.put("/api/personal-ai/budgets", { data: { monthUtc, metric: budget.metric,
+        currency: budget.currency, target: null, alertEnabled: budget.alert_enabled, alertPercent: budget.alert_percent,
+        expectedRevision: budget.revision } });
+      if (!cleanup.ok()) throw new Error("Personal AI E2E cleanup could not remove a private budget fixture.");
+    }
+  }
+  createdBudgetMonths = [];
 });
 
 const openAiUsageFixture = {
@@ -209,6 +223,79 @@ test("authenticated user explicitly confirms a normalized import batch", async (
   expect(JSON.parse(postedBody).rows[0]).toHaveProperty("sourceScope");
   expect(postedBody).not.toContain("project-fixture");
   expect(postedBody).not.toContain("key-fixture");
+});
+
+test("authenticated personal AI history keeps scientific revisions and independent monthly budgets", async ({ page }) => {
+  const draft = {
+    normalizationVersion: "personal-ai-declaration-v1", provider: "MANUAL", source: "MANUAL", sourceVersion: null,
+    provenance: "USER_DECLARED", granularity: "UNKNOWN", periodStartUtc: "2098-01-01T00:00:00.000Z",
+    periodEndUtc: "2098-02-01T00:00:00.000Z", modelRaw: null, modelCanonical: null, operator: null,
+    execution: "CLOUD", inferenceRegion: null, access: "API", requestCount: 2,
+    tokens: { logicalTotal: 10100, inputTotal: 10000, inputUncached: null, cacheRead: null, cacheWrite: null,
+      outputVisible: 100, outputReasoning: null, outputTotal: 100, reasoningRelation: "UNKNOWN" },
+    modality: { images: null, audioMinutes: null, videoSeconds: null },
+    energy: { kwh: null, boundary: null, evidence: null, averageWatts: null, durationSeconds: null, idleWatts: null },
+  };
+  const create = await page.request.post("/api/personal-ai/declarations", { data: draft });
+  expect(create.status()).toBe(201);
+  const saved = await create.json() as { item: { id: string; snapshot: unknown } };
+  createdDeclarationIds.push(saved.item.id);
+
+  const revisionKey = "30000000-0000-4000-8000-000000000001";
+  const revision = await page.request.post(`/api/personal-ai/declarations/${saved.item.id}/revisions`, { data: { idempotencyKey: revisionKey } });
+  expect(revision.status()).toBe(201);
+  const retry = await page.request.post(`/api/personal-ai/declarations/${saved.item.id}/revisions`, { data: { idempotencyKey: revisionKey } });
+  expect(retry.status()).toBe(201);
+  expect((await revision.json()).item.id).toBe((await retry.json()).item.id);
+  const revisionsResponse = await page.request.get(`/api/personal-ai/declarations/${saved.item.id}/revisions`, { headers: { "cache-control": "no-store" } });
+  expect(revisionsResponse.status()).toBe(200);
+  expect((await revisionsResponse.json()).items).toHaveLength(1);
+  const stored = await page.request.get("/api/personal-ai/declarations?limit=50&offset=0", { headers: { "cache-control": "no-store" } });
+  const storedRow = (await stored.json()).items.find((item: { id: string }) => item.id === saved.item.id);
+  expect(storedRow.snapshot).toEqual(saved.item.snapshot);
+
+  await page.goto("/reports?tab=empreinte-ia");
+  await dismissRejectedCookieBanner(page);
+  const historyRow = page.getByTestId("personal-ai-declaration-row").filter({ hasText: "2098-01-01" });
+  await expect(historyRow).toBeVisible();
+  await historyRow.getByText("Révisions scientifiques append-only").click();
+  const revisionAction = historyRow.getByRole("button", { name: "Recalculer selon la méthode actuelle" });
+  await expect(revisionAction).toBeEnabled();
+  await revisionAction.click();
+  await expect(historyRow.getByRole("status")).toContainText("Nouvelle révision scientifique ajoutée");
+  const afterUiRevision = await page.request.get(`/api/personal-ai/declarations/${saved.item.id}/revisions`, { headers: { "cache-control": "no-store" } });
+  expect((await afterUiRevision.json()).items).toHaveLength(1);
+
+  const initialBudgets = await page.request.get("/api/personal-ai/budgets", { headers: { "cache-control": "no-store" } });
+  const existingBudgetMonths = new Set(((await initialBudgets.json()).items as Array<{ month_utc: string }>).map((item) => item.month_utc));
+  let year = 2098;
+  while (existingBudgetMonths.has(`${year}-01-01`) && year < 9998) year += 1;
+  const testMonth = `${year}-01`;
+  createdBudgetMonths.push(testMonth);
+
+  await page.getByLabel("Mois UTC").fill(testMonth);
+  const tokenBudget = page.getByRole("group", { name: "Budget de tokens" });
+  await tokenBudget.getByLabel("Plafond mensuel").fill("20000");
+  await tokenBudget.getByLabel("Activer l’alerte").check();
+  const tokenSave = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/personal-ai/budgets" && response.request().method() === "PUT");
+  await tokenBudget.getByRole("button", { name: "Enregistrer" }).click();
+  expect((await tokenSave).status()).toBe(200);
+  const moneyBudget = page.getByRole("group", { name: "Budget monétaire indépendant" });
+  await moneyBudget.getByLabel("Plafond").fill("12.50");
+  const moneySave = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/personal-ai/budgets" && response.request().method() === "PUT");
+  await moneyBudget.getByRole("button", { name: "Enregistrer" }).click();
+  expect((await moneySave).status()).toBe(200);
+  const budgetsResponse = await page.request.get("/api/personal-ai/budgets", { headers: { "cache-control": "no-store" } });
+  const budgetRows = (await budgetsResponse.json()).items;
+  expect(Number(budgetRows.find((item: { month_utc: string; metric: string }) => item.month_utc === `${testMonth}-01` && item.metric === "TOKENS")?.target)).toBe(20000);
+  expect(budgetRows.find((item: { month_utc: string; metric: string; currency: string | null }) => item.month_utc === `${testMonth}-01` && item.metric === "COST" && item.currency === "EUR")).toBeTruthy();
+  expect(Number(budgetRows.find((item: { month_utc: string; metric: string; currency: string | null }) => item.month_utc === `${testMonth}-01` && item.metric === "COST" && item.currency === "EUR")?.target)).toBe(12.5);
+  for (const budget of budgetRows.filter((item: { month_utc: string }) => item.month_utc === `${testMonth}-01`)) {
+    const cleanup = await page.request.put("/api/personal-ai/budgets", { data: { monthUtc: testMonth, metric: budget.metric,
+      currency: budget.currency, target: null, alertEnabled: budget.alert_enabled, alertPercent: budget.alert_percent,
+      expectedRevision: budget.revision } });
+    expect(cleanup.status()).toBe(200);
+  }
 });
 
 // Every test signs into a separate Clerk session; signing out here cannot

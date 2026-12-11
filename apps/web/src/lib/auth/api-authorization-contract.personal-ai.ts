@@ -47,4 +47,40 @@ export const personalAiAuthorizationContract = {
       handlerEvidence: ["requireAuthenticatedAccess", "isPersonalAiId"],
     },
   },
+  "personal-ai/budgets": {
+    GET: {
+      expected: "Private owner-scoped monthly token and currency budgets with no-store caching",
+      dimensions: ["authentication", "ownership"],
+      actual: "requireAuthenticatedAccess gates the route and Clerk RLS scopes private reads by the verified owner",
+      evidence: ["requireAuthenticatedAccess", "personal_ai_monthly_budgets", "owner_clerk_id", "noStore"],
+      evidenceScope: "module",
+      handlerEvidence: ["requireAuthenticatedAccess"],
+    },
+    PUT: {
+      expected: "Private budget create/update/removal with optimistic concurrency and no direct client writes",
+      dimensions: ["authentication", "ownership"],
+      actual: "Strictly validated metric/currency input and verified Clerk owner are sent to the service_role-only compare-and-swap RPC",
+      evidence: ["requireAuthenticatedAccess", "save_personal_ai_budget_for_owner", "p_expected_revision", "getSupabaseAdminClient"],
+      evidenceScope: "module",
+      handlerEvidence: ["requireAuthenticatedAccess", "save_personal_ai_budget_for_owner"],
+    },
+  },
+  "personal-ai/declarations/[id]/revisions": {
+    GET: {
+      expected: "Private owner-scoped append-only scientific revision history",
+      dimensions: ["authentication", "ownership"],
+      actual: "requireAuthenticatedAccess gates Clerk RLS reads filtered by the verified owner and declaration id",
+      evidence: ["requireAuthenticatedAccess", "personal_ai_scientific_revisions", "owner_clerk_id", "declaration_id", "noStore"],
+      evidenceScope: "module",
+      handlerEvidence: ["requireAuthenticatedAccess"],
+    },
+    POST: {
+      expected: "Server-recalculated, idempotent and append-only scientific revision for an owner declaration",
+      dimensions: ["authentication", "ownership"],
+      actual: "Manual declaration is read through Clerk RLS, recalculated server-side, then appended by the service_role-only owner-explicit RPC with source snapshot CAS",
+      evidence: ["requireAuthenticatedAccess", "personal_ai_declarations", "source_identity_hash", "calculatePersonalAiDeclaration", "append_personal_ai_scientific_revision_for_owner", "getSupabaseAdminClient"],
+      evidenceScope: "module",
+      handlerEvidence: ["requireAuthenticatedAccess", "append_personal_ai_scientific_revision_for_owner"],
+    },
+  },
 } as const satisfies ApiAuthorizationContract;

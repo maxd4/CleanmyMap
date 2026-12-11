@@ -43,6 +43,8 @@ export const contractedApiRoutes = new Set([
   "personal-ai/declarations",
   "personal-ai/declarations/[id]",
   "personal-ai/imports",
+  "personal-ai/budgets",
+  "personal-ai/declarations/[id]/revisions",
   "actions/[actionId]/accessibility-support",
   "organizations",
 ]);

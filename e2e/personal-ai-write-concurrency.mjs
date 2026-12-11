@@ -11,7 +11,7 @@ function query(sql, timeoutMs = 20_000) {
   return runLocalPsqlQuery(sql, { timeoutMs, errorLabel: "Personal AI write concurrency proof failed" });
 }
 
-const cleanup = `begin; set local role postgres; delete from public.personal_ai_declarations where owner_clerk_id = '${owner}'; commit;`;
+const cleanup = `begin; set local role postgres; delete from public.personal_ai_declarations where owner_clerk_id = '${owner}'; delete from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}'; commit;`;
 
 function declaration(chatbot, period) {
   return JSON.stringify({
@@ -123,11 +123,33 @@ async function main() {
   currentPhase = "CONCURRENT_OVERLAP_REJECTION";
   assert.match(overlapResults.map((result) => result.value.stdout + result.value.stderr).join("\n"), /PERSONAL_AI_EXPECTED_OVERLAP=23P01/);
 
+  currentPhase = "CONCURRENT_BUDGET_CAS";
+  const budgetWrite = (target) => serviceSession(`select * from public.save_personal_ai_budget_for_owner(
+    '${owner}', '2098-02-01', 'TOKENS', null, ${target}, true, 80, 0
+  );`);
+  const budgetResults = await concurrentPair(budgetWrite(1000), budgetWrite(2000));
+  assert.equal(budgetResults.filter((result) => result.status === "fulfilled").length, 1, "only one concurrent create can win the initial budget revision");
+  assert.equal(budgetResults.filter((result) => result.status === "rejected").length, 1, "stale concurrent budget create must be rejected");
+  assert.match(String(budgetResults.find((result) => result.status === "rejected")?.reason?.message), /40001|revision conflict/i);
+  const budgetCount = await query(`select count(*)::int as count, max(revision)::int as revision from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS';`);
+  assert.match(budgetCount.stdout, /count\s*\|\s*1[\s\S]*revision\s*\|\s*1/);
+
+  currentPhase = "CONCURRENT_REVISION_IDEMPOTENCY";
+  const revisionWrite = serviceSession(`select * from public.append_personal_ai_scientific_revision_for_owner(
+    '${owner}', '${id}', '30000000-0000-4000-8000-000000000001',
+    '{"physicalTotals":{},"methodologyTrace":{}}'::jsonb, 'method-v2', 'factor-v2',
+    '{"physicalTotals":{"operationalKgCo2e":1},"methodologyTrace":{"version":"method-v2"}}'::jsonb
+  );`);
+  const revisionResults = await concurrentPair(revisionWrite, revisionWrite);
+  assert.equal(revisionResults.filter((result) => result.status === "fulfilled").length, 2, "concurrent retries of the same scientific revision must both settle successfully");
+  const revisionCount = await query(`select count(*)::int as count from public.personal_ai_scientific_revisions where owner_clerk_id = '${owner}' and declaration_id = '${id}' and methodology_version = 'method-v2';`);
+  assert.match(revisionCount.stdout, /count\s*\|\s*1/);
+
   currentPhase = "VERIFY_FINAL_STATE";
   const final = await query(`select count(*)::int as count from public.personal_ai_declarations where owner_clerk_id = '${owner}' and status = 'ACTIVE';`);
   assert.match(final.stdout, /count\s*\|\s*2/);
   await query(cleanup);
-  console.log("EXECUTED_DB_CONTRACT: Personal AI owner lock ordering, concurrent scenario writes and overlap rejection passed.");
+  console.log("EXECUTED_DB_CONTRACT: Personal AI owner-scoped scenario writes, budget CAS conflict, append-only revision idempotency and concurrent overlap rejection passed.");
 }
 
 main().catch(async (error) => {

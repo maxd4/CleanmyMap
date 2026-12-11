@@ -1,6 +1,6 @@
 begin;
 
-select plan(106);
+select plan(130);
 
 select has_table('public', 'personal_ai_declarations', 'private declarations table exists');
 select has_column('public', 'personal_ai_declarations', 'quick_scenario', 'optional chatbot scenario is stored on the existing private table');
@@ -30,6 +30,8 @@ select ok(not public.personal_ai_declarations_may_overlap(
 select ok(has_function_privilege('service_role', 'public.save_personal_ai_declaration_for_owner(text,uuid,jsonb,jsonb,jsonb,text,text,text)', 'EXECUTE'), 'service_role can call the owner-explicit server declaration RPC');
 select ok(has_function_privilege('service_role', 'public.confirm_personal_ai_import_for_owner(text,jsonb)', 'EXECUTE'), 'service_role can call the owner-explicit server import RPC');
 select ok(has_function_privilege('service_role', 'public.set_personal_ai_declaration_status_for_owner(text,uuid,text)', 'EXECUTE'), 'service_role can call the owner-explicit status RPC');
+select ok(has_function_privilege('service_role', 'public.save_personal_ai_budget_for_owner(text,date,text,text,numeric,boolean,numeric,integer)', 'EXECUTE'), 'service_role can call the owner-explicit budget CAS RPC');
+select ok(has_function_privilege('service_role', 'public.append_personal_ai_scientific_revision_for_owner(text,uuid,uuid,jsonb,text,text,jsonb)', 'EXECUTE'), 'service_role can call the append-only scientific revision RPC');
 select ok((select relrowsecurity from pg_class where oid = 'public.personal_ai_declarations'::regclass), 'row level security is enabled');
 select ok(not has_table_privilege('anon', 'public.personal_ai_declarations', 'SELECT'), 'anon cannot read declarations');
 select ok(not has_table_privilege('anon', 'public.personal_ai_declarations', 'INSERT'), 'anon cannot insert declarations');
@@ -136,6 +138,34 @@ select throws_ok($$update public.personal_ai_declarations set declaration = json
 select throws_ok($$update public.personal_ai_declarations set status = 'INVALID' where id = '10000000-0000-4000-8000-000000000001'$$, '23514', null, 'invalid status is rejected');
 select throws_ok($$update public.personal_ai_declarations set period_start_utc = period_end_utc where id = '10000000-0000-4000-8000-000000000001'$$, '23514', null, 'empty period is rejected');
 
+reset role;
+select has_table('public', 'personal_ai_monthly_budgets', 'monthly budgets have a separate private persistence owner');
+select has_table('public', 'personal_ai_scientific_revisions', 'scientific revisions have append-only persistence');
+select ok((select relrowsecurity from pg_class where oid = 'public.personal_ai_monthly_budgets'::regclass), 'monthly budget RLS is enabled');
+select ok((select relrowsecurity from pg_class where oid = 'public.personal_ai_scientific_revisions'::regclass), 'scientific revision RLS is enabled');
+select ok(not has_table_privilege('anon', 'public.personal_ai_monthly_budgets', 'SELECT'), 'anon cannot read private budgets');
+select ok(not has_table_privilege('anon', 'public.personal_ai_scientific_revisions', 'SELECT'), 'anon cannot read private revisions');
+select ok(not has_function_privilege('authenticated', 'public.save_personal_ai_budget_for_owner(text,date,text,text,numeric,boolean,numeric,integer)', 'EXECUTE'), 'authenticated cannot call the budget write RPC');
+select ok(not has_function_privilege('authenticated', 'public.append_personal_ai_scientific_revision_for_owner(text,uuid,uuid,jsonb,text,text,jsonb)', 'EXECUTE'), 'authenticated cannot call the revision write RPC');
+set local role service_role;
+select lives_ok($$select * from public.save_personal_ai_budget_for_owner('user-a', '2026-03-01', 'TOKENS', null, 100000, true, 80, 0)$$, 'owner A can create an independent monthly token budget');
+select lives_ok($$select * from public.save_personal_ai_budget_for_owner('user-a', '2026-03-01', 'COST', 'EUR', 25.50, false, 80, 0)$$, 'owner A can create a separate monthly currency budget');
+select throws_ok($$select * from public.save_personal_ai_budget_for_owner('user-a', '2026-03-01', 'TOKENS', null, 200000, true, 80, 0)$$, '40001', 'personal AI budget revision conflict', 'stale budget creation cannot overwrite a concurrent budget');
+select lives_ok($$select * from public.append_personal_ai_scientific_revision_for_owner(
+  'user-a', '10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001',
+  '{"physicalTotals":{},"methodologyTrace":{}}', 'method-v2', 'factor-v2', '{"physicalTotals":{"operationalKgCo2e":1},"methodologyTrace":{"version":"method-v2"}}'
+)$$, 'owner A can append a recalculated scientific revision');
+select lives_ok($$select * from public.append_personal_ai_scientific_revision_for_owner(
+  'user-a', '10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001',
+  '{"physicalTotals":{},"methodologyTrace":{}}', 'method-v2', 'factor-v2', '{"physicalTotals":{"operationalKgCo2e":1},"methodologyTrace":{"version":"method-v2"}}'
+)$$, 'retrying the same revision key does not duplicate or overwrite the result');
+select throws_ok($$select * from public.append_personal_ai_scientific_revision_for_owner(
+  'user-b', '10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000002',
+  '{"physicalTotals":{},"methodologyTrace":{}}', 'method-v2', 'factor-v2', '{"physicalTotals":{},"methodologyTrace":{}}'
+)$$, '42501', 'personal AI declaration unavailable for revision', 'owner B cannot append a revision to owner A declaration');
+reset role;
+select is((select count(*)::integer from public.personal_ai_scientific_revisions where owner_clerk_id = 'user-a' and declaration_id = '10000000-0000-4000-8000-000000000001'), 1, 'idempotent scientific revision has one history row');
+select is((select snapshot from public.personal_ai_declarations where id = '10000000-0000-4000-8000-000000000001'), '{"physicalTotals":{},"methodologyTrace":{}}'::jsonb, 'scientific revision leaves the original declaration snapshot intact');
 reset role;
 set local role anon;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -510,6 +540,10 @@ select is((select count(*)::integer from public.personal_ai_declarations where o
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"user-b"}', true);
+select is((select count(*)::integer from public.personal_ai_monthly_budgets where owner_clerk_id = 'user-a'), 0, 'owner B cannot read owner A budgets');
+select is((select count(*)::integer from public.personal_ai_scientific_revisions where owner_clerk_id = 'user-a'), 0, 'owner B cannot read owner A revisions');
+select throws_ok($$update public.personal_ai_monthly_budgets set target = 1 where owner_clerk_id = 'user-a'$$, '42501', null, 'authenticated cannot write budgets outside the owner RPC');
+select throws_ok($$insert into public.personal_ai_scientific_revisions(owner_clerk_id,declaration_id,idempotency_key,previous_methodology_version,previous_factor_version,methodology_version,factor_version,previous_snapshot,revised_snapshot) values ('user-b','10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000003','m1','f1','m2','f2','{}','{}')$$, '42501', null, 'authenticated cannot write scientific revision rows directly');
 select is((select count(*)::integer from public.personal_ai_declarations where quick_scenario is not null), 0, 'owner B cannot read owner A quick scenario');
 select throws_ok($$
   select * from pg_temp.personal_ai_save_test(
@@ -534,6 +568,8 @@ select is((select count(*)::integer from public.personal_ai_declarations where s
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"user-a"}', true);
+select is((select count(*)::integer from public.personal_ai_monthly_budgets where owner_clerk_id = 'user-a'), 2, 'owner A can read both independent private budgets');
+select is((select count(*)::integer from public.personal_ai_scientific_revisions where owner_clerk_id = 'user-a'), 1, 'owner A can read its append-only scientific history');
 select is((select count(*)::integer from public.personal_ai_declarations where source_identity_hash = repeat('a', 64)), 1, 'A import identity remains isolated from B');
 select lives_ok($$delete from public.personal_ai_declarations where source_identity_hash = repeat('a', 64)$$, 'A can delete its own imported declaration');
 select is((select count(*)::integer from public.personal_ai_declarations where source_identity_hash = repeat('a', 64)), 0, 'deleted import is no longer visible to A');

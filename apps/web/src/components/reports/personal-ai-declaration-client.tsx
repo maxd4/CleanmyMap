@@ -12,6 +12,8 @@ import { PersonalAiQuickScenarioClient } from "./personal-ai-quick-scenario-clie
 import { PersonalAiScenarioResults } from "./personal-ai-scenario-results";
 import { FrenchAnnualImpactComparison } from "./french-annual-impact-comparison";
 import { ScientificTraceDetails } from "@/components/environmental-impact-estimator/scientific-trace-details";
+import { PersonalAiLedgerPanel } from "./personal-ai-ledger-panel";
+import { PersonalAiRevisions } from "./personal-ai-revisions";
 
 type FormState = {
   periodStart: string; periodEnd: string; provider: PersonalAiDeclarationDraft["provider"];
@@ -133,6 +135,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
   const [busy, setBusy] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [error, setError] = useState("");
+  const [historyFilters, setHistoryFilters] = useState({ provider: "", status: "", execution: "", source: "", modality: "", model: "", start: "", end: "" });
 
   function resetSimulation() {
     setEstimate(null);
@@ -292,6 +295,20 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
   }
 
   const visibleItems = userId ? items : [];
+  const historyItems = visibleItems.filter((item) => {
+    const declaration = item.declaration;
+    const start = declaration.periodStartUtc?.slice(0, 10) ?? "";
+    const model = `${declaration.modelCanonical ?? ""} ${declaration.modelRaw ?? ""} ${declaration.operator ?? ""}`.toLocaleLowerCase();
+    const modality = declaration.modality;
+    return (!historyFilters.provider || declaration.provider === historyFilters.provider)
+      && (!historyFilters.status || item.status === historyFilters.status)
+      && (!historyFilters.execution || declaration.execution === historyFilters.execution)
+      && (!historyFilters.source || declaration.source === historyFilters.source)
+      && (!historyFilters.modality || (historyFilters.modality === "IMAGES" ? modality.images !== null : historyFilters.modality === "AUDIO" ? modality.audioMinutes !== null : modality.videoSeconds !== null))
+      && (!historyFilters.model || model.includes(historyFilters.model.toLocaleLowerCase()))
+      && (!historyFilters.start || start >= historyFilters.start)
+      && (!historyFilters.end || start <= historyFilters.end);
+  });
   const number = (value: number | null) => value === null ? "NA" : new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 6 }).format(value);
   const selectedScenarioRow = visibleItems.find((item) => item.id === selectedScenarioSourceId && item.status === "ACTIVE") ?? null;
   const selectedScenario = scenarioMatrix?.cases.find((item) => item.usageProfile.id === scenarioProfileId);
@@ -360,11 +377,29 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
     {isSignedIn ? (
       <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-history-title">
         <h2 id="personal-ai-history-title" className="text-xl font-black text-slate-950">Mes déclarations privées</h2>
-        {visibleItems.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-700">Aucune déclaration enregistrée.</p>
+        <PersonalAiLedgerPanel complete={!hasMore} rows={visibleItems.map((item) => ({
+          id: item.id, status: item.status, period_start_utc: item.declaration.periodStartUtc,
+          period_end_utc: item.declaration.periodEndUtc, declaration: item.declaration, snapshot: item.snapshot,
+          methodology_version: item.snapshot.methodologyTrace?.version ?? "UNKNOWN", factor_version: item.snapshot.version ?? "UNKNOWN",
+          source_identity_hash: item.source_identity_hash, cost_amount: (item as DeclarationRow & { cost_amount?: number | string | null }).cost_amount,
+          cost_currency: (item as DeclarationRow & { cost_currency?: string | null }).cost_currency,
+          quick_scenario: item.declaration.quickScenario,
+        }))} />
+        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="grid gap-1 text-xs font-semibold">Fournisseur<select value={historyFilters.provider} onChange={(event) => setHistoryFilters((value) => ({ ...value, provider: event.target.value }))} className="rounded border border-slate-300 px-2 py-1"><option value="">Tous</option>{["MANUAL", "OPENAI", "ANTHROPIC", "GOOGLE", "MISTRAL", "OTHER"].map((value) => <option key={value}>{value}</option>)}</select></label>
+          <label className="grid gap-1 text-xs font-semibold">Statut<select value={historyFilters.status} onChange={(event) => setHistoryFilters((value) => ({ ...value, status: event.target.value }))} className="rounded border border-slate-300 px-2 py-1"><option value="">Tous</option><option value="ACTIVE">Active</option><option value="EXCLUDED">Exclue</option></select></label>
+          <label className="grid gap-1 text-xs font-semibold">Exécution<select value={historyFilters.execution} onChange={(event) => setHistoryFilters((value) => ({ ...value, execution: event.target.value }))} className="rounded border border-slate-300 px-2 py-1"><option value="">Toutes</option><option value="CLOUD">Cloud</option><option value="LOCAL">Locale</option></select></label>
+          <label className="grid gap-1 text-xs font-semibold">Origine<select value={historyFilters.source} onChange={(event) => setHistoryFilters((value) => ({ ...value, source: event.target.value }))} className="rounded border border-slate-300 px-2 py-1"><option value="">Toutes</option>{["MANUAL", "PROVIDER_EXPORT", "PROVIDER_DASHBOARD", "LOCAL_LOG"].map((value) => <option key={value}>{value}</option>)}</select></label>
+          <label className="grid gap-1 text-xs font-semibold">Modalité<select value={historyFilters.modality} onChange={(event) => setHistoryFilters((value) => ({ ...value, modality: event.target.value }))} className="rounded border border-slate-300 px-2 py-1"><option value="">Toutes</option><option value="IMAGES">Images</option><option value="AUDIO">Audio</option><option value="VIDEO">Vidéo</option></select></label>
+          <label className="grid gap-1 text-xs font-semibold">Modèle, éditeur ou hébergeur<input value={historyFilters.model} onChange={(event) => setHistoryFilters((value) => ({ ...value, model: event.target.value }))} className="rounded border border-slate-300 px-2 py-1" /></label>
+          <label className="grid gap-1 text-xs font-semibold">À partir de<input type="date" value={historyFilters.start} onChange={(event) => setHistoryFilters((value) => ({ ...value, start: event.target.value }))} className="rounded border border-slate-300 px-2 py-1" /></label>
+          <label className="grid gap-1 text-xs font-semibold">Jusqu’au<input type="date" value={historyFilters.end} onChange={(event) => setHistoryFilters((value) => ({ ...value, end: event.target.value }))} className="rounded border border-slate-300 px-2 py-1" /></label>
+        </div>
+        {historyItems.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-700">{visibleItems.length === 0 ? "Aucune déclaration enregistrée." : "Aucune déclaration ne correspond à ces filtres."}</p>
         ) : (
           <ul className="mt-4 grid gap-3">
-            {visibleItems.map((item) => (
+            {historyItems.map((item) => (
               <li key={item.id} data-testid="personal-ai-declaration-row" data-declaration-id={item.id} className="rounded-xl border border-slate-200 bg-white p-4">
                 <p className="font-bold text-slate-950">
                   {item.declaration.quickScenario
@@ -376,7 +411,9 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
                 <p className="mt-1 text-sm text-slate-700">
                   CO₂e : {number(item.snapshot.physicalTotals.operationalKgCo2e)} kg · eau : {number(item.snapshot.physicalTotals.totalWaterLiters)} L · tokens : {number(item.declaration.tokens?.logicalTotal ?? null)}
                 </p>
+                <p className="mt-1 text-xs text-slate-600">Source : {item.declaration.source} · provenance : {item.declaration.provenance} · normalisation : {item.declaration.normalizationVersion} · méthode : {item.snapshot.methodologyTrace?.version ?? "NA"} · facteurs : {item.snapshot.version ?? "NA"}</p>
                 <details className="mt-3 rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer font-semibold">{locale === "fr" ? "Trace scientifique du snapshot enregistré" : "Scientific trace of the saved snapshot"}</summary><ScientificTraceDetails isFrench={locale === "fr"} trace={item.snapshot.scientificTrace} /></details>
+                <PersonalAiRevisions declarationId={item.id} imported={Boolean(item.source_identity_hash)} />
                 <div className="mt-3 flex flex-wrap gap-3 text-sm">
                   {item.source_identity_hash ? (
                     <span className="text-slate-700">Pour modifier ce relevé, réimportez la source.</span>
