@@ -293,6 +293,7 @@ test("two Clerk Development accounts share only their authorized organization wo
       return { status: 200, eligible: ids.includes(eligibleId), private: ids.includes(privateId), partial: hasMore };
     }, { eligibleId: actionId, privateId: otherActionId });
     expect(opportunityProjection).toEqual({ status: 200, eligible: true, private: false, partial: false });
+    await page.getByLabel(/Rechercher une structure|Search for an organization/).fill("E2E Synthetic Organization");
     await page.getByRole("button", { name: "E2E Synthetic Organization" }).click();
     await expect(page.getByRole("dialog")).toContainText("E2E Synthetic Organization");
     await page.getByRole("button", { name: /Fermer la fiche|Close profile/ }).click();
