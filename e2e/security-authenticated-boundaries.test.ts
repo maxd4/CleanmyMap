@@ -275,6 +275,9 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     if (dmInsert.error) throw new Error(`DM seed failed: ${dmInsert.error.message}`);
 
     await signIn(page, primary.email);
+    const ownerAction = await page.request.get(`/api/actions/${privateActionId}`);
+    expect(ownerAction.status()).toBe(200);
+    expect((await ownerAction.json() as { action?: { id?: string } }).action?.id).toBe(privateActionId);
     const ownerActionMedia = await page.request.get(`/api/actions/${privateActionId}/media?purpose=route_reference`);
     expect(ownerActionMedia.status()).toBe(200);
     const ownerActionMediaBody = await ownerActionMedia.json() as { items?: Array<{ id?: string }> };
@@ -306,6 +309,11 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     const ownerShare = await ownerShareResponse.json() as { share?: { id?: string } };
     expect(ownerShare.share?.id).toMatch(/^[0-9a-f-]{36}$/i);
     shareId = ownerShare.share!.id!;
+    const { count: reportShareCountBeforeAttacker, error: reportShareCountError } = await supabase
+      .from("report_generation_pdf_shares")
+      .select("id", { count: "exact", head: true })
+      .eq("generation_id", generationId);
+    if (reportShareCountError) throw new Error(`Report share fixture verification failed: ${reportShareCountError.message}`);
 
     expect(await readDmAsDatabaseUser(primary.userId, dmMessageId)).toBe(1);
     expect(await readDmAsDatabaseUser(attackerId, dmMessageId)).toBe(1);
@@ -391,8 +399,20 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     expect(mediaAfter?.upload_state).toBe("ready");
     const { data: signalementMediaAfter } = await supabase.from("signalement_media").select("upload_state").eq("id", signalementMediaId).single();
     expect(signalementMediaAfter?.upload_state).toBe("ready");
+    const { data: signalementAfter } = await supabase.from("trash_spotter_spots").select("status, label").eq("id", signalementId).single();
+    expect(signalementAfter).toEqual({ status: "new", label: `E2E_SEC_SIGNAL_${signalementId}` });
+    const { data: actionObjectsAfter } = await supabase.storage.from("action-photos").list(privateActionId, { search: `${privateMediaId}.png` });
+    expect(actionObjectsAfter?.some((object) => object.name === `${privateMediaId}.png`)).toBe(true);
+    const { data: signalementObjectsAfter } = await supabase.storage.from("signalement-evidence").list(signalementId, { search: `${signalementMediaId}.png` });
+    expect(signalementObjectsAfter?.some((object) => object.name === `${signalementMediaId}.png`)).toBe(true);
     const { data: shareAfter } = await supabase.from("report_generation_pdf_shares").select("revoked_at").eq("id", shareId).single();
     expect(shareAfter?.revoked_at).toBeNull();
+    const { count: reportShareCountAfterAttacker, error: reportShareCountAfterError } = await supabase
+      .from("report_generation_pdf_shares")
+      .select("id", { count: "exact", head: true })
+      .eq("generation_id", generationId);
+    if (reportShareCountAfterError) throw new Error(`Report share mutation verification failed: ${reportShareCountAfterError.message}`);
+    expect(reportShareCountAfterAttacker).toBe(reportShareCountBeforeAttacker);
     const { data: reportAfter } = await supabase.from("report_generations").select("id, created_by_clerk_id").eq("id", generationId).single();
     expect(reportAfter).toEqual({ id: generationId, created_by_clerk_id: primary.userId });
     const { data: dmAfter } = await supabase.from("app_messages").select("id, content").eq("id", dmMessageId).single();
