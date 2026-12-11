@@ -21,6 +21,7 @@ beforeEach(() => {
     if (name === "list_my_organizations") return { data: [{ organization_id: organizationId, organization_name: "Entreprise Alpha", membership_id: "00000000-0000-4000-8000-000000000010", member_role: "owner", state: "active" }], error: null };
     if (name === "read_organization_workspace") return { data: workspace, error: null };
     if (name === "read_organization_team_members") return { data: [], error: null };
+    if (name === "resolve_organization_action_ref") return { data: "verified-alpha-ref", error: null };
     return { data: null, error: null };
   });
   mocks.getUserList.mockResolvedValue({ data: [{
@@ -38,13 +39,18 @@ describe("internal organization action access", () => {
     mocks.rpc.mockImplementation(async (name: string) => name === "read_organization_workspace"
       ? { data: { ...workspace, sites: [{ id: requestId, name: "Local", archived_at: null }] }, error: null }
       : name === "read_organization_team_members" ? { data: [], error: null }
+        : name === "resolve_organization_action_ref" ? { data: "verified-alpha-ref", error: null }
         : { data: [{ organization_id: organizationId, organization_name: "Entreprise Alpha", membership_id: requestId, member_role: "owner", state: "active" }], error: null });
     const { resolveOrganizationActionIdentity } = await import("./service");
     await expect(resolveOrganizationActionIdentity("owner-session-id", organizationId, requestId))
       .resolves.toEqual({ organizerId: "verified-alpha-ref", organizerName: "Entreprise Alpha" });
     await expect(resolveOrganizationActionIdentity("owner-session-id", organizationId, "00000000-0000-4000-8000-000000000099"))
       .rejects.toMatchObject({ status: 403 });
-    expect(mocks.from).toHaveBeenCalledWith("organizations");
+    expect(mocks.rpc).toHaveBeenCalledWith("resolve_organization_action_ref", {
+      p_org: organizationId,
+      p_actor: "owner-session-id",
+      p_site: requestId,
+    });
   });
 
   it("requires an active organization workspace and the action's current attachment", async () => {

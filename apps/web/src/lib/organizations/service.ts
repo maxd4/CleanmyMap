@@ -99,14 +99,14 @@ export async function resolveOrganizationActionIdentity(
   if (siteId && !workspace.sites.some((site) => site.id === siteId && !site.archived_at)) {
     throw new OrganizationServiceError(403);
   }
-  const { data, error } = await getSupabaseServerClient(true)
-    .from("organizations")
-    .select("organizer_ref")
-    .eq("id", organizationId)
-    .maybeSingle();
+  const { data, error } = await getSupabaseServerClient(true).rpc("resolve_organization_action_ref", {
+    p_org: organizationId,
+    p_actor: actor,
+    p_site: siteId,
+  });
   check(error);
-  if (!data || typeof data.organizer_ref !== "string") throw new OrganizationServiceError(403);
-  return { organizerId: data.organizer_ref, organizerName: workspace.name };
+  if (typeof data !== "string" || !data.trim()) throw new OrganizationServiceError(403);
+  return { organizerId: data, organizerName: workspace.name };
 }
 
 export async function canAccessOrganizationAction(actor: string, actionId: string): Promise<boolean> {

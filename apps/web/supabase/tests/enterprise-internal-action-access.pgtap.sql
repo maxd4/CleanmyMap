@@ -1,6 +1,6 @@
 -- PostgreSQL behavior for organization-only Actions, access isolation and retained registrations.
 begin;
-select plan(26);
+select plan(31);
 
 insert into public.partner_onboarding_requests(
   id,submitted_by_user_id,organization_name,organization_type,legal_identity,
@@ -42,6 +42,11 @@ set local role service_role;
 select set_config('request.jwt.claims','{"role":"service_role","sub":"internal-action-proof"}',true);
 select ok(has_function_privilege('service_role','public.mutate_internal_action_registration(uuid,uuid,text,text,text,text)','EXECUTE'),'server can invoke internal registration mutation');
 select ok(not has_function_privilege('authenticated','public.mutate_internal_action_registration(uuid,uuid,text,text,text,text)','EXECUTE'),'browser cannot invoke internal registration mutation');
+select ok(has_function_privilege('service_role','public.resolve_organization_action_ref(uuid,text,uuid)','EXECUTE'),'server can resolve a verified organization action reference');
+select ok(not has_function_privilege('authenticated','public.resolve_organization_action_ref(uuid,text,uuid)','EXECUTE'),'browser cannot invoke private organization reference resolution');
+select is(public.resolve_organization_action_ref(current_setting('test.internal_alpha_org_id')::uuid,'clerk-internal-owner-a',current_setting('test.internal_site_id')::uuid),'internal-alpha-ref','active owner resolves only the verified organization reference and authorized site');
+select throws_ok($test$select public.resolve_organization_action_ref(current_setting('test.internal_alpha_org_id')::uuid,'clerk-internal-member-a',current_setting('test.internal_site_id')::uuid)$test$,'42501','organization unavailable','active members cannot resolve an organization action reference');
+select throws_ok($test$select public.resolve_organization_action_ref(current_setting('test.internal_alpha_org_id')::uuid,'clerk-internal-owner-a','00000000-0000-4000-8000-000000000699'::uuid)$test$,'42501','organization unavailable','owners cannot resolve an action reference for an unrelated site');
 
 select lives_ok($test$
   select * from public.create_action_with_relations(
