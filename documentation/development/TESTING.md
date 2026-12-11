@@ -360,6 +360,15 @@ l'artefact brut nécessaire pour comprendre le scénario. Corriger la cause
 attribuable au changement; une correction indépendante reste hors périmètre.
 Réutiliser les preuves dont les entrées pertinentes sont identiques et ne pas
 relancer une campagne inchangée.
+
+Le reporter compare automatiquement avec le diagnostic historique attesté le
+plus récent dont la sélection des scénarios, les projets navigateur, le scope
+et les conditions d'exécution correspondent exactement. Une signature n'est
+résolue que si son scénario a une preuve comportementale de réussite finale;
+les retries récupérés, scénarios sautés ou absents restent identifiés par cas.
+Un ancien diagnostic compact tronqué sans preuve comportementale complète est
+non comparable. Le CLI peut recevoir une preuve historique explicite située
+sous `artifacts/ci/playwright-diagnostics` avec `--baseline=<fichier.json>`.
 ## Artefacts de validation
 
 ### Pilote de régression visuelle Playwright

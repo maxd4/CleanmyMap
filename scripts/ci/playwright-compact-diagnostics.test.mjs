@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createHash } from "node:crypto";
 
 import { attachCompleteFailureSignatures, buildBehavioralProof, buildCompactPlaywrightDiagnostic, CompactPlaywrightDiagnosticsReporter, compareCompactDiagnostics } from "./playwright-compact-diagnostics.mjs";
 
@@ -112,6 +113,26 @@ test("behavioral proofs include only exact scenarios with a final expected pass 
   const proof = buildBehavioralProof(suite, { sha: "a".repeat(40), treeSha: "b".repeat(40), id: "run-1", attestable: true });
   assert.deepEqual(proof.passedScenarios, ["visual › fixed contrast › chromium"]);
   assert.equal(buildBehavioralProof(suite, { sha: "UNVERIFIED", treeSha: "UNVERIFIED", attestable: false }), null);
+});
+
+test("behavioral history records each selected scenario, project, conditions, and final retry outcome", () => {
+  const makeTest = (title, outcome, status, message = null) => ({
+    title, titlePath: () => ["pilot", title], outcome: () => outcome, expectedStatus: title === "skipped" ? "skipped" : "passed",
+    location: { file: "C:/checkout/e2e/pilot.spec.ts", line: 12 },
+    parent: { project: () => ({ name: "chromium" }) },
+    results: [{ status, errors: message ? [{ message }] : [] }],
+  });
+  const tests = [makeTest("passed", "expected", "passed"), makeTest("retry recovered", "flaky", "passed"), makeTest("skipped", "skipped", "skipped"), makeTest("failed", "unexpected", "failed", "Expected: 200\nReceived: 500")];
+  const suite = { allTests: () => tests };
+  const config = { projects: [{ name: "chromium", use: { browserName: "chromium", locale: "fr-FR" } }], retries: 1, workers: 1, fullyParallel: false };
+  const projected = buildCompactPlaywrightDiagnostic({ status: "failed" }, { suite, campaignConfig: config });
+  const proof = buildBehavioralProof(suite, { sha: "a".repeat(40), treeSha: "b".repeat(40), id: "history", attestable: true, config, failures: projected.investigationFailures });
+  assert.equal(proof.campaign.complete, true);
+  assert.equal(proof.campaign.projects[0], "chromium");
+  assert.equal(proof.campaign.conditions.projects[0].use.locale, "fr-FR");
+  assert.deepEqual(proof.campaign.entries.map((entry) => entry.status).sort(), ["failed", "flaky", "passed", "skipped"]);
+  assert.equal(proof.campaign.entries.find((entry) => entry.scenario.includes("failed")).failureSignatures.length, 1);
+  assert.deepEqual(proof.passedScenarios, ["pilot › passed › chromium"]);
 });
 
 test("projects terminal failures from Playwright FullResult test objects and omits recovered retries", () => {
@@ -361,6 +382,29 @@ test("CLI resolves its default SHA-isolated output and preserves an explicit out
   const explicitRun = spawnSync(process.execPath, [cliPath, reportPath, explicitPath], { cwd: directory, env: environment, encoding: "utf8" });
   assert.equal(explicitRun.status, 0, explicitRun.stderr);
   assert.ok(readFileSync(explicitPath, "utf8").length > 0);
+
+  execFileSync("git", ["config", "user.name", "Fixture"], { cwd: directory });
+  execFileSync("git", ["config", "user.email", "fixture@example.invalid"], { cwd: directory });
+  writeFileSync(join(directory, "tracked.txt"), "fixture\n");
+  execFileSync("git", ["add", "tracked.txt"], { cwd: directory });
+  execFileSync("git", ["commit", "--quiet", "-m", "baseline"], { cwd: directory });
+  const baselineSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: directory, encoding: "utf8" }).trim();
+  const baselineTree = execFileSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: directory, encoding: "utf8" }).trim();
+  const historyPath = `artifacts/ci/playwright-diagnostics/${baselineSha}/baseline.json`;
+  const historyFile = join(directory, historyPath);
+  mkdirSync(join(directory, `artifacts/ci/playwright-diagnostics/${baselineSha}`), { recursive: true });
+  writeFileSync(historyFile, JSON.stringify({
+    kind: "playwright-compact-diagnostic", outcome: "PASS", failures: [], truncated: false, omittedSignatures: 0,
+    execution: { id: "baseline", candidateSha: baselineSha, candidateTreeSha: baselineTree, scope: "WORKTREE_LIVE", attestable: true, completedAt: new Date().toISOString() },
+  }));
+  writeFileSync(`${historyFile}.behavior.json`, JSON.stringify({
+    kind: "playwright-behavioral-proof", execution: { id: "baseline", candidateSha: baselineSha, candidateTreeSha: baselineTree, attestable: true },
+    campaign: { complete: true, selectionHash: "old", projects: ["chromium"], conditionsHash: "old", entries: [] },
+  }));
+  const comparedPath = join(directory, "compared.json");
+  const comparedRun = spawnSync(process.execPath, [cliPath, reportPath, comparedPath, "--baseline=" + historyPath], { cwd: directory, env: environment, encoding: "utf8" });
+  assert.equal(comparedRun.status, 0, comparedRun.stderr);
+  assert.equal(JSON.parse(readFileSync(comparedPath, "utf8")).comparison.reason, "MISSING_COMPLETE_SCENARIO_EVIDENCE");
 });
 
 test("real Playwright smoke records one terminal failure, one recovered retry, and one pass without changing exit status", (context) => {
@@ -482,41 +526,82 @@ test("groups normalized failures, separates observed facts from supposed cause, 
   assert.match(result.diagnostic.failures[0].supposedCause, /hypothèse/);
   assert.equal(result.diagnostic.failures[0].businessState.sqlstate, "23514");
   assert.equal(result.diagnostic.failures[0].businessState.route, "/api/reports/generations");
-  assert.match(result.diagnostic.failures[0].reproCommand, /npx playwright test e2e\/pilot\.spec\.ts/);
+  assert.match(result.diagnostic.failures[0].reproCommand, /npx playwright test 'e2e\/pilot\.spec\.ts' --project 'chromium'/);
+  assert.match(result.diagnostic.failures[0].reproCommand, /--grep '\^scenario A\$'/);
   assert.equal(result.diagnostic.evidenceRefs.diagnostic, "artifacts/ci/playwright-diagnostics/unverified/run-1.json");
+
+  const distinctFailures = buildCompactPlaywrightDiagnostic(report([
+    { message: "Expected: saved\n    at POST /api/actions/confirm SQLSTATE 23514" },
+    { message: "Expected: saved\n    at POST /api/reports/generations SQLSTATE 23514" },
+    { message: "Expected: saved\n    at POST /api/reports/generations SQLSTATE 23503" },
+  ]), { maxBytes: 16_000 }).diagnostic;
+  assert.equal(distinctFailures.normalizedGroups.length, 3);
 });
 
-test("compares compatible campaigns and flags novos, persistants, resolus, intermittents, nonExecutes, and incompatible scopes", () => {
-  const baseline = buildCompactPlaywrightDiagnostic(report([
-    { scenario: "fixed", message: "403 Forbidden" },
-    { scenario: "still broken", message: "Expected: 200\nReceived: 500" },
-  ]), { executionId: "run-1" }).diagnostic;
+const campaignEntry = (scenario, status, failureSignatures = []) => ({
+  id: createHashForTest(scenario), file: "e2e/pilot.spec.ts", project: "chromium", scenario, status, failureSignatures,
+});
+const createHashForTest = (text) => createHash("sha256").update(text).digest("hex");
+const campaignEvidence = (entries, changes = {}) => ({
+  complete: true, selectionHash: createHashForTest(entries.map((entry) => entry.id).sort().join("|")),
+  projects: ["chromium"], conditionsHash: "condition-a", conditions: { retries: 1 }, entries, ...changes,
+});
+const sig = (signatureId, scenario) => ({ signatureId, scenario });
+const historicalDiagnostic = (failures, entries, changes = {}) => ({
+  kind: "playwright-compact-diagnostic", outcome: "FAIL", execution: { id: "old", scope: "DYNAMIC_CANDIDATE" },
+  stats: { expected: 2, unexpected: failures.length, skipped: 0, flaky: 0 }, failures,
+  campaignEvidence: campaignEvidence(entries, changes), truncated: false, omittedSignatures: 0,
+});
+const currentDiagnostic = (failures, entries, changes = {}) => ({
+  kind: "playwright-compact-diagnostic", outcome: "PASS", execution: { id: "new", scope: "DYNAMIC_CANDIDATE" },
+  stats: { expected: entries.filter((entry) => entry.status === "passed").length, unexpected: failures.length, skipped: entries.filter((entry) => entry.status === "skipped").length, flaky: entries.filter((entry) => entry.status === "flaky").length },
+  failures, campaignEvidence: campaignEvidence(entries, changes), truncated: false, omittedSignatures: 0,
+});
 
-  const current = buildCompactPlaywrightDiagnostic({
-    status: "failed",
-    stats: { expected: 8, unexpected: 2, skipped: 0, flaky: 1 },
-    suites: [{
-      title: "pilot",
-      file: "e2e/pilot.spec.ts",
-      specs: [
-        { title: "still broken", file: "e2e/pilot.spec.ts", line: 42, tests: [{ projectName: "chromium", status: "unexpected", results: [{ status: "failed", phase: "test", errors: [{ message: "Expected: 200\nReceived: 500" }] }] }] },
-        { title: "new regression", file: "e2e/pilot.spec.ts", line: 42, tests: [{ projectName: "chromium", status: "unexpected", results: [{ status: "failed", phase: "test", errors: [{ message: "401 Unauthorized" }] }] }] },
-      ],
-    }],
-  }, { executionId: "run-2" }).diagnostic;
-
-  const cmp = compareCompactDiagnostics(current, baseline);
+test("compares only identical full or targeted campaigns and requires a positive pass to resolve", () => {
+  const baselineEntries = [campaignEntry("fixed scenario", "failed", ["f1"]), campaignEntry("still broken", "failed", ["f2"]), campaignEntry("formerly passing", "passed")];
+  const currentEntries = [campaignEntry("fixed scenario", "passed"), campaignEntry("still broken", "failed", ["f2"]), campaignEntry("formerly passing", "failed", ["f3"])];
+  const baseline = historicalDiagnostic([sig("f1", "fixed scenario"), sig("f2", "still broken")], baselineEntries);
+  const cmp = compareCompactDiagnostics(currentDiagnostic([sig("f2", "still broken"), sig("f3", "formerly passing")], currentEntries), baseline);
   assert.equal(cmp.comparable, true);
-  assert.equal(cmp.nouveaux.length, 1);
-  assert.equal(cmp.persistants.length, 1);
-  assert.equal(cmp.resolus.length, 1);
-  assert.deepEqual(cmp.intermittents, ["flaky_recovered_scenarios"]);
+  assert.deepEqual(cmp.resolus, ["f1"]);
+  assert.deepEqual(cmp.persistants, ["f2"]);
+  assert.deepEqual(cmp.nouveaux, ["f3"]);
 
-  const incompatible = compareCompactDiagnostics(current, {
-    ...baseline,
-    execution: { ...baseline.execution, scope: "COMMITTED_SNAPSHOT" },
-  });
-  assert.equal(incompatible.comparable, false);
-  assert.equal(incompatible.reason, "SCOPE_MISMATCH");
-  assert.equal(incompatible.nonComparables.length, 2);
+  const targeted = currentDiagnostic([sig("f2", "still broken")], [currentEntries[1]]);
+  const fullVsTargeted = compareCompactDiagnostics(targeted, baseline);
+  assert.equal(fullVsTargeted.comparable, false);
+  assert.equal(fullVsTargeted.reason, "SCENARIO_SELECTION_MISMATCH");
+  assert.ok(fullVsTargeted.nonExecutes.includes("fixed scenario"));
+  assert.ok(fullVsTargeted.nonExecutes.includes("formerly passing"));
+});
+
+test("does not resolve skipped or unselected scenarios and identifies recovered retries individually", () => {
+  const baselineEntries = [campaignEntry("skip this", "failed", ["s1"]), campaignEntry("retry me", "failed", ["s2"]), campaignEntry("not selected", "failed", ["s3"])];
+  const currentEntries = [campaignEntry("skip this", "skipped"), campaignEntry("retry me", "flaky")];
+  const baseline = historicalDiagnostic([sig("s1", "skip this"), sig("s2", "retry me"), sig("s3", "not selected")], baselineEntries);
+  const current = currentDiagnostic([], currentEntries);
+  const cmp = compareCompactDiagnostics(current, baseline);
+  assert.equal(cmp.comparable, false);
+  assert.equal(cmp.reason, "SCENARIO_SELECTION_MISMATCH");
+  assert.ok(cmp.nonExecutes.includes("skip this"));
+  assert.ok(cmp.nonExecutes.includes("not selected"));
+  assert.ok(cmp.intermittents.includes("retry me"));
+  assert.deepEqual(cmp.resolus, []);
+});
+
+test("marks reports without complete signatures or with truncation non-comparable", () => {
+  const entries = [campaignEntry("one", "failed", ["s1"])];
+  const baseline = historicalDiagnostic([sig("s1", "one")], entries);
+  const current = { ...currentDiagnostic([], [campaignEntry("one", "passed")]), truncated: true, omittedSignatures: 1 };
+  assert.equal(compareCompactDiagnostics(current, baseline).reason, "TRUNCATED_FAILURE_EVIDENCE");
+  assert.equal(compareCompactDiagnostics({ ...current, truncated: false, omittedSignatures: 0, campaignEvidence: null }, baseline).reason, "MISSING_COMPLETE_SCENARIO_EVIDENCE");
+});
+
+test("requires equal browser projects and execution conditions", () => {
+  const entry = campaignEntry("same", "passed");
+  const base = historicalDiagnostic([], [entry]);
+  assert.equal(compareCompactDiagnostics(currentDiagnostic([], [entry], { projects: ["firefox"] }), base).reason, "PROJECT_MISMATCH");
+  assert.equal(compareCompactDiagnostics(currentDiagnostic([], [entry], { conditionsHash: "different" }), base).reason, "EXECUTION_CONDITIONS_MISMATCH");
+  assert.equal(compareCompactDiagnostics({ ...currentDiagnostic([], [entry]), execution: { scope: "COMMITTED_SNAPSHOT" } }, base).reason, "SCOPE_MISMATCH");
 });
