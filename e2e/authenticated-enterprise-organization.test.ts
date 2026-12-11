@@ -178,6 +178,9 @@ test("two Clerk Development accounts share only their authorized organization wo
       insert into public.action_organizations (action_id, organization_id, linked_by_clerk_id) values
         (${quote(actionId)}, ${quote(orgId)}, ${quote(primary.userId)}),
         (${quote(otherActionId)}, ${quote(orgId)}, ${quote(primary.userId)});
+      insert into public.action_organizers (action_id, organizer_clerk_id, organizer_label, is_primary) values
+        (${quote(actionId)}, ${quote(primary.userId)}, 'E2E organization owner', true),
+        (${quote(otherActionId)}, ${quote(primary.userId)}, 'E2E organization owner', true);
       commit;
     `, "seed organization fixtures");
 
@@ -190,6 +193,16 @@ test("two Clerk Development accounts share only their authorized organization wo
     await workspaceLink.click();
     await expect(page).toHaveURL(/\/sponsor-portal/, { timeout: 30_000 });
     await expect(page.getByText(/Mon équipe|My team/)).toBeVisible({ timeout: 15_000 });
+    const managedActionProof = await page.evaluate(async ({ organizationId, actionId: managedId }) => {
+      const [organizationResponse, actionResponse] = await Promise.all([
+        fetch(`/api/organizations?organizationId=${organizationId}`),
+        fetch(`/api/actions/${managedId}`),
+      ]);
+      const organizationPayload = await organizationResponse.json() as { workspace?: { actions?: Array<{ id: string; can_manage: boolean }> } };
+      const actionPayload = await actionResponse.json() as { action?: { id: string } };
+      return { organizationStatus: organizationResponse.status, canManage: organizationPayload.workspace?.actions?.find(item => item.id === managedId)?.can_manage, actionStatus: actionResponse.status, actionId: actionPayload.action?.id };
+    }, { organizationId: orgId, actionId });
+    expect(managedActionProof).toEqual({ organizationStatus: 200, canManage: true, actionStatus: 200, actionId });
 
     await page.getByRole("tab", { name: /Établissements|Locations/ }).click();
     await page.getByLabel(/Nouvel établissement|New location/).fill("E2E Local");
@@ -314,8 +327,9 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(communicationTab).toHaveAttribute("aria-selected", "true");
     const communicationPanel = page.getByRole("tabpanel", { name: /^Communication$/ });
     await expect(communicationPanel).toBeVisible();
+    await expect(communicationTab).toHaveAttribute("aria-controls", await communicationPanel.getAttribute("id"));
     await expect(communicationPanel.getByRole("heading", { name: /Préparer une invitation|Prepare an invitation/ })).toBeVisible();
-    const communicationCollection = communicationPanel.getByRole("combobox").first();
+    const communicationCollection = communicationPanel.getByRole("combobox", { name: /Collecte pour préparer une invitation|Collection for invitation preparation/ });
     await communicationCollection.selectOption(actionId);
     await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toBeVisible();
     await expect(page.getByLabel(/Texte réutilisable|Reusable message/)).toHaveValue(/E2E organization collection/);
