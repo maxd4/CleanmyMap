@@ -13,8 +13,15 @@ import {
 } from "./model-catalog";
 import { resolveEcologitsModelReference, resolveEcologitsReferenceIdentity } from "./ecologits-model-reference";
 import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
+import { TRAINING_IMPACT_EVIDENCE } from "./training-impact";
 
 describe("model-catalog", () => {
+  it("keeps qualified training evidence on the canonical exact model record", () => {
+    const llama = AI_MODEL_CATALOG.find((model) => model.id === "meta-llama/llama-3.1-8b-instruct");
+    const trainingRecordId = "meta-llama/llama-3.1-8b-instruct:pretraining";
+    expect(llama?.notes).toContain(trainingRecordId);
+    expect(TRAINING_IMPACT_EVIDENCE.find((proof) => proof.recordId === trainingRecordId)?.modelId).toBe(llama?.id);
+  });
   it("keeps native reasoning controls source-backed and model-specific", () => {
     const modelIds = new Set<string>();
     const selectableModelIds = new Set(listAiModelSelections().map(({ id }) => id));

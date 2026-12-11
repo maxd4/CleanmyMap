@@ -375,7 +375,7 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
     verifiableSources: [
       "https://ai.meta.com/blog/meta-llama-3-1/",
     ],
-    notes: "Modèle léger de 8B paramètres, déployable localement ou dans le cloud.",
+    notes: "Modèle léger de 8B paramètres, déployable localement ou dans le cloud. Preuve pédagogique de pré-entraînement : meta-llama/llama-3.1-8b-instruct:pretraining.",
   },
   {
     id: "meta-llama/llama-3.1-70b-instruct",

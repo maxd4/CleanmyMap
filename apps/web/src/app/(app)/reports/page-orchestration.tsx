@@ -3,6 +3,7 @@ import { ReportsFiles } from "@/components/reports/reports-files";
 import { ReportsLibrary } from "@/components/reports/reports-library";
 import { PersonalAiDeclarationClient } from "@/components/reports/personal-ai-declaration-client";
 import { PersonalAiImportClient } from "@/components/reports/personal-ai-import-client";
+import { TrainingImpactEducation } from "@/components/reports/training-impact-education";
 import { ReportsServiceQuotas } from "@/components/reports/reports-service-quotas";
 import { ReportsPageV2Layout } from "@/components/reports/page-sections/reports-page-v2-layout";
 import { getCurrentUserIdentity, getCurrentUserRoleLabel } from "@/lib/authz";
@@ -61,7 +62,7 @@ export async function loadReportsPageContext(): Promise<ReportsPageContext> {
 }
 
 export async function renderReportsAnonymousTab(tab: "generation" | "analysis" | "empreinte-ia" | "quotas", clerkReachable: boolean, section?: string, locale: Locale = "fr", filesParam?: string, libraryParam?: string) {
-  if (tab === "empreinte-ia") return <ReportsPageV2Layout activeTab={tab} locale={locale} aiFootprintContent={<div className="grid gap-6"><PersonalAiDeclarationClient locale={locale} /><PersonalAiImportClient /></div>} />;
+  if (tab === "empreinte-ia") return <ReportsPageV2Layout activeTab={tab} locale={locale} aiFootprintContent={<div className="grid gap-6"><PersonalAiDeclarationClient locale={locale} /><PersonalAiImportClient /><TrainingImpactEducation locale={locale} /></div>} />;
   if (tab === "quotas") return <ReportsPageV2Layout activeTab={tab} locale={locale} quotasContent={<ReportsServiceQuotas data={await loadReportsQuotaProjection()} isFrench={locale === "fr"} />} />;
   if (tab === "generation") {
     const lockedContent = buildAnonymousGenerationContent(clerkReachable);
@@ -113,7 +114,7 @@ export async function renderReportsAuthenticatedTab(params: {
     const sectionHref = (files: boolean, open: boolean) => { const query = new URLSearchParams({ tab: "generation" }); if (files ? open : filesOpen) query.set("files", "1"); if (files ? libraryOpen : open) query.set("library", "1"); preserved.forEach((value, key) => query.set(key, value)); return `?${query.toString()}`; };
     return <ReportsPageV2Layout activeTab="generation" locale={params.locale} preservedParams={{ actionId: params.actionId, resumeId: params.resumeId, detail: params.detail }} generationContent={<AccountCompletionGate state={params.accountCompletion}>{generationContent}</AccountCompletionGate>} filesSection={<details open={filesOpen} className="rounded-xl border p-4"><summary className="cursor-pointer text-lg font-bold"><a href={sectionHref(true, !filesOpen)} aria-expanded={filesOpen}>{params.locale === "fr" ? "Mes fichiers" : "My files"}</a></summary>{filesOpen ? <AccountCompletionGate state={params.accountCompletion}>{filesContent}</AccountCompletionGate> : null}</details>} librarySection={<details open={libraryOpen} className="rounded-xl border p-4"><summary className="cursor-pointer text-lg font-bold"><a href={sectionHref(false, !libraryOpen)} aria-expanded={libraryOpen}>{params.locale === "fr" ? "Tous les fichiers" : "All files"}</a></summary>{libraryContent}</details>} />;
   }
-  if (params.tab === "empreinte-ia") return <ReportsPageV2Layout activeTab={params.tab} locale={params.locale} aiFootprintContent={<div className="grid gap-6"><PersonalAiDeclarationClient locale={params.locale} /><PersonalAiImportClient /></div>} />;
+  if (params.tab === "empreinte-ia") return <ReportsPageV2Layout activeTab={params.tab} locale={params.locale} aiFootprintContent={<div className="grid gap-6"><PersonalAiDeclarationClient locale={params.locale} /><PersonalAiImportClient /><TrainingImpactEducation locale={params.locale} /></div>} />;
   if (params.tab === "quotas") return <ReportsPageV2Layout activeTab={params.tab} locale={params.locale} quotasContent={<ReportsServiceQuotas data={await loadReportsQuotaProjection()} isFrench={params.locale === "fr"} />} />;
   if (!params.detail) {
     const publicSummary = await loadReportsPublicSummaryPage();
