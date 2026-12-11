@@ -24,12 +24,12 @@ export const TRAINING_IMPACT_EVIDENCE: readonly TrainingProof[] = [
   { recordId: "google/gemini-apps-text:inference-median-2025-05", modelId: "google/gemini-apps-text", modelVersion: "Gemini Apps médiane, mai 2025", phase: "inference", energyKwh: null, boundary: "unknown", proofStatus: "NA", sourceUrl: "https://arxiv.org/abs/2508.15734", publishedOn: "2025-08", notes: "La source rapporte 0,24 Wh par requête médiane texte dans ce contexte. Ce n'est pas une valeur d'entraînement, ni une valeur applicable à toutes versions Gemini." },
 ];
 
-export type EnergyInput = { readonly kwh: number | null; readonly boundary: TrainingEnergyBoundary; readonly methodologyCompatible?: boolean };
+export type EnergyInput = { readonly modelId: string; readonly modelVersion: string; readonly kwh: number | null; readonly boundary: TrainingEnergyBoundary; readonly methodologyCompatible?: boolean };
 const validPositive = (value: number | null): value is number => value !== null && Number.isFinite(value) && value > 0;
 
 /** Returns null unless both terms are positive and use the exact same boundary. */
 export function comparableEnergyRatio(training: EnergyInput, usage: EnergyInput): number | null {
-  if (!validPositive(training.kwh) || !validPositive(usage.kwh) || training.boundary !== usage.boundary || training.boundary === "unknown") return null;
+  if (!validPositive(training.kwh) || !validPositive(usage.kwh) || training.modelId !== usage.modelId || training.modelVersion !== usage.modelVersion || training.boundary !== usage.boundary || training.boundary === "unknown") return null;
   if (training.boundary === "peak_capacity_estimate" && (!training.methodologyCompatible || !usage.methodologyCompatible)) return null;
   return training.kwh / usage.kwh;
 }
@@ -38,7 +38,12 @@ export function allocateTrainingEnergy(trainingKwh: number | null, people: numbe
   if (!validPositive(trainingKwh) || !validPositive(people) || !validPositive(days)) return null;
   const fleetDailyKwh = inferencePerPersonDayKwh !== null && validPositive(inferencePerPersonDayKwh)
     ? trainingKwh / (people * inferencePerPersonDayKwh) : null;
-  return { perPersonKwh: trainingKwh / people, perPersonDayKwh: trainingKwh / (people * days), fleetPaybackDays: fleetDailyKwh };
+  return {
+    perPersonKwh: trainingKwh / people,
+    perPersonDayKwh: trainingKwh / (people * days),
+    fleetPaybackDays: fleetDailyKwh,
+    personalPaybackDays: inferencePerPersonDayKwh !== null && validPositive(inferencePerPersonDayKwh) ? trainingKwh / inferencePerPersonDayKwh : null,
+  };
 }
 
 export function amortizationTasks(incrementalDevelopmentKwh: number | null, oldTaskKwh: number | null, newTaskKwh: number | null, comparable: boolean, qualityAcceptable: boolean): number | null {

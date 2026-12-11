@@ -9,6 +9,7 @@ describe("TrainingImpactEducation", () => {
     expect(markup).toContain("433 195");
     expect(markup).toContain("peak_capacity_estimate");
     expect(markup).toContain("1 200 kWh fictifs");
+    expect(markup).toContain("40000 jours pour une personne seule");
     expect(markup).toContain("400 tâches");
     expect(markup).toContain("Annotation et modération");
     expect(markup).toContain('href="/methodologie"');
