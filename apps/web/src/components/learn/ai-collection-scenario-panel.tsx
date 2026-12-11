@@ -306,6 +306,7 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, sourceLabel, isF
     <p className="mt-4 text-xs text-slate-600">{words.caveat}</p>
     <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
       <a className="font-semibold text-rose-800 underline underline-offset-4" href="/methodologie">{fr ? "Consulter la méthodologie" : "Read the methodology"}</a>
+      <a className="font-semibold text-rose-800 underline underline-offset-4" href="/sections/rejoindre-une-action">{fr ? "Trouver une action à rejoindre" : "Find an action to join"}</a>
       <a className="font-semibold text-rose-800 underline underline-offset-4" href="/actions/map">{fr ? "Découvrir les actions sur la carte" : "Discover actions on the map"}</a>
       <a className="font-semibold text-rose-800 underline underline-offset-4" href="/actions/new">{fr ? "Proposer une action volontaire" : "Suggest a voluntary action"}</a>
     </div>

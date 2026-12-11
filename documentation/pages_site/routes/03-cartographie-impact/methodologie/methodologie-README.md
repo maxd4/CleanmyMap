@@ -425,8 +425,9 @@ explorées. Le bilan BNR est par kg de MPR incorporée. Le carbone papier-carton
 reste `NA`; le fossile négatif éventuel est distinct de l'électricité IA.
 
 Le panneau V2 réutilise la simulation locale sans sauvegarde et propose les
-liens volontaires `/actions/map` et `/actions/new`, ainsi que les ressources
-`/learn/comprendre`. Le calculateur de déclaration reste dans
+liens volontaires vers `/sections/rejoindre-une-action` (lecture publique,
+inscription protégée), `/actions/map` et `/actions/new`, ainsi que les
+ressources `/learn/comprendre`. Le calculateur de déclaration reste dans
 `/reports?tab=empreinte-ia`; aucun objectif IA ou résultat du solveur n'est
 persisté par ces liens.
 
