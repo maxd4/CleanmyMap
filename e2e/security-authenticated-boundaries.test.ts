@@ -80,7 +80,8 @@ async function readDmAsDatabaseUser(userId: string, messageId: string): Promise<
     errorLabel: "Unable to verify app_messages DM row-level security",
     tuplesOnly: true,
   });
-  const count = Number(result.stdout.trim().split(/\s+/).at(-1));
+  const countOutput = result.stdout.trim().split(/\s+/).filter((value) => /^\d+$/.test(value)).at(-1);
+  const count = Number(countOutput);
   if (!Number.isInteger(count)) throw new Error("app_messages DM RLS proof returned no row count.");
   return count;
 }
