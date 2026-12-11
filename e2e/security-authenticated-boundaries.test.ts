@@ -76,7 +76,7 @@ async function signIn(page: Page, emailAddress: string): Promise<void> {
 async function readDmAsDatabaseUser(userId: string, messageId: string): Promise<number> {
   const escapedUserId = userId.replaceAll("'", "''");
   const escapedMessageId = messageId.replaceAll("'", "''");
-  const result = await runLocalPsqlQuery(`begin; set local role authenticated; with claims as materialized (select set_config('request.jwt.claims', jsonb_build_object('sub', '${escapedUserId}', 'role', 'authenticated')::text, true)) select count(*) from public.app_messages cross join claims where id = '${escapedMessageId}'::uuid and channel_type = 'dm'; rollback;`, {
+  const result = await runLocalPsqlQuery(`begin; set local role authenticated; select set_config('request.jwt.claims', jsonb_build_object('sub', '${escapedUserId}', 'role', 'authenticated')::text, true); select count(*) from public.app_messages where id = '${escapedMessageId}'::uuid and channel_type = 'dm'; rollback;`, {
     errorLabel: "Unable to verify app_messages DM row-level security",
     tuplesOnly: true,
   });
