@@ -435,6 +435,9 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
       locationLabel: `E2E_SEC_IDEM_${idempotencyKey}`,
       latitude: 48.8566,
       longitude: 2.3522,
+      volunteersCount: 1,
+      volunteerParticipation: { childrenCount: 0, adultCount: 1, retiredCount: 0 },
+      submissionMode: "quick",
       notes: `E2E_FIXTURE:security-idem:${idempotencyKey}`,
     };
     const firstCreate = await page.evaluate(async ({ key, body }) => {
@@ -443,10 +446,10 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
         headers: { "Content-Type": "application/json", "Idempotency-Key": key },
         body: JSON.stringify(body),
       });
-      const json = await response.json().catch(() => ({})) as { id?: string };
-      return { status: response.status, id: json.id ?? null };
+      const json = await response.json().catch(() => ({})) as { id?: string; error?: string; details?: unknown };
+      return { status: response.status, id: json.id ?? null, error: json.error ?? null, details: json.details ?? null };
     }, { key: idempotencyKey, body: idemPayload });
-    expect([200, 201]).toContain(firstCreate.status);
+    expect([200, 201], JSON.stringify(firstCreate)).toContain(firstCreate.status);
     expect(firstCreate.id).toMatch(/^[0-9a-f-]{36}$/i);
     createdActionIds.push(firstCreate.id!);
 
@@ -456,10 +459,10 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
         headers: { "Content-Type": "application/json", "Idempotency-Key": key },
         body: JSON.stringify(body),
       });
-      const json = await response.json().catch(() => ({})) as { id?: string };
-      return { status: response.status, id: json.id ?? null };
+      const json = await response.json().catch(() => ({})) as { id?: string; error?: string; details?: unknown };
+      return { status: response.status, id: json.id ?? null, error: json.error ?? null, details: json.details ?? null };
     }, { key: idempotencyKey, body: idemPayload });
-    expect([200, 201]).toContain(secondCreate.status);
+    expect([200, 201], JSON.stringify(secondCreate)).toContain(secondCreate.status);
     expect(secondCreate.id).toBe(firstCreate.id);
 
     const { data: idemRows } = await supabase
