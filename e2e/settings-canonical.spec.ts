@@ -11,7 +11,7 @@ import {
   resolveClerkRunArtifacts,
   TEMPORARY_OWNER,
 } from "./clerk-lifecycle.mjs";
-import { deleteManagedTemporaryUserIfOwned, isCampaignCleanupConfirmed, removeConfirmedManagedUserMarkers } from "./clerk-managed-user-cleanup.mjs";
+import { deleteManagedTemporaryUserIfOwned, removeConfirmedManagedUserMarkers } from "./clerk-managed-user-cleanup.mjs";
 import { runLocalPsqlQuery } from "./supabase-local-psql.mjs";
 import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
 
@@ -275,7 +275,7 @@ test("la modification de la tranche d'âge persiste, révoque les consentements 
           expectedCampaignId: primary.campaignId,
           expectedUserId: tempUserId,
         });
-        if (!isCampaignCleanupConfirmed({ managedMember: result })) cleanupErrors.push(new Error(`Temporary Clerk user cleanup was not confirmed: ${JSON.stringify(result)}.`));
+        if (result.status !== "DELETE_CONFIRMED" && result.status !== "ALREADY_ABSENT") cleanupErrors.push(new Error(`Temporary Clerk user cleanup was not confirmed: ${JSON.stringify(result)}.`));
         else await removeConfirmedManagedUserMarkers({ memberMarkerPath: managedMemberFile, results: { managedMember: result } });
       } catch (error) { cleanupErrors.push(error); }
     }

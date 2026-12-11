@@ -4,6 +4,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
 import {
   buildTemporaryEmail,
@@ -12,7 +13,7 @@ import {
   TEMPORARY_OWNER,
 } from "./clerk-lifecycle.mjs";
 import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
-import { deleteManagedTemporaryUserIfOwned, isCampaignCleanupConfirmed, removeConfirmedManagedUserMarkers } from "./clerk-managed-user-cleanup.mjs";
+import { deleteManagedTemporaryUserIfOwned, removeConfirmedManagedUserMarkers } from "./clerk-managed-user-cleanup.mjs";
 import { runLocalPsqlQuery } from "./supabase-local-psql.mjs";
 
 // AUTH_SURFACE: PROTECTED_CLERK_CLIENT
@@ -22,7 +23,9 @@ import { runLocalPsqlQuery } from "./supabase-local-psql.mjs";
 type ManagedUser = { version: 2; owner: string; lifecycle: string; userId: string; runId: string; campaignId: string };
 
 const clerkArtifacts = resolveClerkRunArtifacts();
-const managedMemberFile = clerkArtifacts.managedMember;
+// Keep this test's recoverable ownership marker isolated from the organization
+// lifecycle fixture, which uses clerkArtifacts.managedMember.
+const managedMemberFile = path.join(clerkArtifacts.directory, "security-attacker.json");
 
 function assertEphemeralTarget(): void {
   if (
@@ -86,7 +89,7 @@ test("volunteer identity is denied administrative security routes", async ({ pag
   const primary = await readManagedPrimary();
   await signIn(page, primary.email);
   expect(await page.evaluate(async () => (await fetch("/api/admin/codex-usage")).status)).toBe(403);
-  expect(await page.evaluate(async () => (await fetch("/api/admin/organizations")).status)).toBe(403);
+  expect(await page.evaluate(async () => (await fetch("/api/admin/operations")).status)).toBe(403);
 });
 
 test("authenticated security boundaries: horizontal isolation, vertical escalation, media, chat, reports, forbidden transitions and idempotence", async ({ page, browser }) => {
@@ -363,8 +366,8 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
       body: JSON.stringify({ sessionCount: 1 }),
     })).status);
     expect(adminCodexPost).toBe(403);
-    const adminOrgsGet = await attackerPage.evaluate(async () => (await fetch("/api/admin/organizations")).status);
-    expect(adminOrgsGet).toBe(403);
+    const adminOperationsGet = await attackerPage.evaluate(async () => (await fetch("/api/admin/operations")).status);
+    expect(adminOperationsGet).toBe(403);
 
     // Verify zero persisted mutations after all attacker refusals
     const { data: actionAfter } = await supabase.from("actions").select("location_label, status, published_at").eq("id", privateActionId).single();
@@ -498,7 +501,7 @@ test("authenticated security boundaries: horizontal isolation, vertical escalati
     }
     const cleanups = [
       () => supabase.from("app_messages").delete().eq("id", dmMessageId),
-      () => supabase.from("report_generation_pdf_shares").delete().eq("id", shareId),
+      ...(shareId ? [() => supabase.from("report_generation_pdf_shares").delete().eq("id", shareId)] : []),
       ...(mediaStorageClean ? [() => supabase.from("signalement_media").delete().eq("id", signalementMediaId), () => supabase.from("action_media").delete().eq("id", privateMediaId)] : []),
       () => supabase.from("trash_spotter_spots").delete().eq("id", signalementId),
       () => supabase.from("actions").delete().in("id", allActionIds),
