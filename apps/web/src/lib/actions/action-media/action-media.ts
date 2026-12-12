@@ -476,13 +476,14 @@ export async function listActionMedia(
     .eq("action_id", params.actionId)
     .eq("purpose", purpose);
   mediaQuery = purpose === "route_reference"
-    ? mediaQuery.or("upload_state.eq.ready,and(upload_state.eq.failed,failure_reason.in.(user_removed_pending_cleanup,user_removed))")
+    ? mediaQuery.in("upload_state", ["ready", "failed"])
     : mediaQuery.eq("upload_state", "ready");
   const mediaResult = await mediaQuery.order("sort_order", { ascending: true }).order("created_at", { ascending: true });
   if (mediaResult.error) throw storageError("Les photos ne peuvent pas être chargées.");
 
   const items: ActionMediaReadItem[] = [];
   for (const rawRow of (mediaResult.data ?? []) as ActionMediaRow[]) {
+    if (purpose === "route_reference" && rawRow.upload_state !== "ready" && !isRemovedRouteReference(rawRow)) continue;
     const row = toRecord(rawRow);
     if (rawRow.upload_state === "failed" && isRemovedRouteReference(rawRow)) {
       if (rawRow.failure_reason === "user_removed") {

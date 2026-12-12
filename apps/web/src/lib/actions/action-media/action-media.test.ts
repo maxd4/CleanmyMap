@@ -486,6 +486,21 @@ describe("action media contract continuation", () => {
     expect(supabase.__storage).not.toHaveBeenCalled();
   });
 
+  it("does not expose failed route references unless they are cleanup tombstones", async () => {
+    const failedUpload = { ...readyMedia, purpose: "route_reference", upload_state: "failed", failure_reason: "object_missing" };
+    const supabase = makeSupabase({ action, editors: ["user-1"], existingMedia: failedUpload });
+
+    const items = await listActionMedia(supabase as never, {
+      actionId: action.id,
+      ...ownerIdentity,
+      identity: ownerIdentity,
+      purpose: "route_reference",
+    });
+
+    expect(items).toEqual([]);
+    expect(supabase.__signedUrl).not.toHaveBeenCalled();
+  });
+
   it("surfaces a late object on a completed tombstone after reload for cleanup retry", async () => {
     const removed = { ...readyMedia, purpose: "route_reference", upload_state: "failed", failure_reason: "user_removed" };
     const supabase = makeSupabase({
