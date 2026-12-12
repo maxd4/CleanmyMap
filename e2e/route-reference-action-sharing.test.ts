@@ -107,7 +107,9 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
           && response.request().postDataJSON()?.operation === "remove_route_reference",
         );
         await retryCleanup.click();
-        expect((await retryResponsePromise).status()).toBe(200);
+        const retryResponse = await retryResponsePromise;
+        const retryBody = await retryResponse.json() as { error?: string };
+        expect(retryResponse.status(), `Storage cleanup retry failed: ${retryBody.error ?? "unknown response"}`).toBe(200);
       }
       await expect(restoredImagePanel.getByText("première-image.png")).toHaveCount(0, { timeout: 15_000 });
       await expect(restoredImagePanel.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
