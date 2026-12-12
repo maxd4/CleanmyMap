@@ -90,8 +90,8 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(restoredImagePanel.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible({ timeout: 15_000 });
       const priorCard = page.locator("div.rounded-xl").filter({ hasText: "première-image.png" });
       await priorCard.getByRole("button", { name: "Supprimer" }).click();
-      await expect(page.getByText("première-image.png")).toHaveCount(0, { timeout: 15_000 });
-      await expect(page.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
+      await expect(restoredImagePanel.getByText("première-image.png")).toHaveCount(0, { timeout: 15_000 });
+      await expect(restoredImagePanel.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
 
       const cleanupPath = `${actionId}/cleanup-retry.png`;
       await seedRouteReferenceCleanupFixture(actionId, cleanupPath);
