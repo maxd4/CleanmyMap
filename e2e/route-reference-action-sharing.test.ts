@@ -76,7 +76,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
         mimeType: "image/png",
         buffer: await (await import("node:fs/promises")).readFile("e2e/fixtures/signalement-upload.png"),
       });
-      await expect(page.getByRole("alert")).toBeVisible({ timeout: 15_000 });
+      await expect(imagePanel.getByRole("alert")).toContainText("Échec Storage simulé.", { timeout: 15_000 });
       await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
 
