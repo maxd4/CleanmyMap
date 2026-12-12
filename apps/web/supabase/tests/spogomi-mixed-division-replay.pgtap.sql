@@ -119,7 +119,7 @@ begin
       'pgtap-spogomi-replay'
     );
     raise exception 'Expected duplicate participantId to fail';
-  exception when check_violation then
+  exception when sqlstate '23514' then
     null;
   end;
   if (select count(*) from public.spogomi_teams where event_id = v_event_id) <> 1
@@ -141,7 +141,7 @@ begin
       'pgtap-spogomi-replay'
     );
     raise exception 'Expected withdrawn participant in Casual proposal to fail';
-  exception when check_violation then
+  exception when sqlstate '23514' then
     null;
   end;
   if (select count(*) from public.spogomi_teams where event_id = v_event_id) <> 1
@@ -163,7 +163,7 @@ begin
       'pgtap-spogomi-replay'
     );
     raise exception 'Expected cross-division divisionId to fail';
-  exception when check_violation then
+  exception when sqlstate '22023' then
     null;
   end;
   if (select count(*) from public.spogomi_teams where event_id = v_event_id) <> 1
