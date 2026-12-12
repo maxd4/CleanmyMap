@@ -245,8 +245,9 @@ async function main() {
   assert.match(stillPresent.stdout, /count\s*\|\s*1/);
 
   currentPhase = "BUDGET_DELETE_RECREATE_CAS";
-  const removed = await query(budgetWrite(null, 2));
-  assert.match(removed.stdout, /target\s*\|\s*<NULL>/i);
+  await query(budgetWrite(null, 2));
+  const removedBudget = await query(`select count(*)::int as count, max(revision)::int as revision, bool_and(target is null) as target_is_null from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS';`);
+  assert.match(removedBudget.stdout, /count\s*\|\s*1[\s\S]*revision\s*\|\s*2[\s\S]*target_is_null\s*\|\s*t/i);
   const repeatedRemoval = await query(budgetWrite(null, 3));
   assert.match(repeatedRemoval.stdout, /revision\s*\|\s*3/);
   const recreated = await query(budgetWrite(1000, 3));
