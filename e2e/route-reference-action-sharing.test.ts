@@ -89,7 +89,14 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
       await expect(restoredImagePanel.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible({ timeout: 15_000 });
       const priorCard = page.locator("div.rounded-xl").filter({ hasText: "première-image.png" });
+      const deleteResponsePromise = page.waitForResponse((response) =>
+        response.request().method() === "POST"
+        && new URL(response.url()).pathname === `/api/actions/${actionId}/media/intents`
+        && response.request().postDataJSON()?.operation === "remove_route_reference",
+      );
       await priorCard.getByRole("button", { name: "Supprimer" }).click();
+      const deleteResponse = await deleteResponsePromise;
+      expect(deleteResponse.status()).toBe(200);
       await expect(restoredImagePanel.getByText("première-image.png")).toHaveCount(0, { timeout: 15_000 });
       await expect(restoredImagePanel.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
 
