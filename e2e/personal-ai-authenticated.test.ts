@@ -311,6 +311,9 @@ test("authenticated personal AI history keeps scientific revisions and independe
   const tokenBudget = page.getByRole("group", { name: "Budget de tokens" });
   await tokenBudget.getByLabel("Plafond mensuel").fill("20000");
   await tokenBudget.getByLabel("Activer l’alerte").check();
+  await tokenBudget.getByLabel("Seuil (%)").fill("72");
+  await expect(tokenBudget.getByLabel("Plafond mensuel")).toHaveValue("20000");
+  await expect(tokenBudget.getByLabel("Seuil (%)")).toHaveValue("72");
   const tokenSave = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/personal-ai/budgets" && response.request().method() === "PUT");
   await tokenBudget.getByRole("button", { name: "Enregistrer" }).click();
   expect((await tokenSave).status()).toBe(200);
@@ -322,23 +325,31 @@ test("authenticated personal AI history keeps scientific revisions and independe
   const budgetsResponse = await page.request.get("/api/personal-ai/budgets", { headers: { "cache-control": "no-store" } });
   const budgetRows = (await budgetsResponse.json()).items;
   expect(Number(budgetRows.find((item: { month_utc: string; metric: string }) => item.month_utc === `${testMonth}-01` && item.metric === "TOKENS")?.target)).toBe(20000);
+  expect(Number(budgetRows.find((item: { month_utc: string; metric: string }) => item.month_utc === `${testMonth}-01` && item.metric === "TOKENS")?.alert_percent)).toBe(72);
   expect(budgetRows.find((item: { month_utc: string; metric: string; currency: string | null }) => item.month_utc === `${testMonth}-01` && item.metric === "COST" && item.currency === "EUR")).toBeTruthy();
   expect(Number(budgetRows.find((item: { month_utc: string; metric: string; currency: string | null }) => item.month_utc === `${testMonth}-01` && item.metric === "COST" && item.currency === "EUR")?.target)).toBe(12.5);
   const savedToken = budgetRows.find((item: { month_utc: string; metric: string }) => item.month_utc === `${testMonth}-01` && item.metric === "TOKENS");
   const concurrentUpdate = await page.request.put("/api/personal-ai/budgets", { data: { monthUtc: testMonth, metric: "TOKENS",
-    currency: null, target: 21000, alertEnabled: true, alertPercent: 80, expectedRevision: savedToken.revision } });
+    currency: null, target: 21000, alertEnabled: true, alertPercent: 81, expectedRevision: savedToken.revision } });
   expect(concurrentUpdate.status()).toBe(200);
   await tokenBudget.getByLabel("Plafond mensuel").fill("22000");
+  await tokenBudget.getByLabel("Seuil (%)").fill("65");
   const staleSave = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/personal-ai/budgets" && response.request().method() === "PUT");
   await tokenBudget.getByRole("button", { name: "Enregistrer" }).click();
   expect((await staleSave).status()).toBe(409);
   await expect(tokenBudget.getByLabel("Plafond mensuel")).toHaveValue("21000");
+  await expect(tokenBudget.getByLabel("Seuil (%)")).toHaveValue("81");
   await expect(page.getByText(/Ce budget a changé dans un autre onglet/)).toBeVisible();
 
+  await tokenBudget.getByLabel("Plafond mensuel").fill("23000");
+  await tokenBudget.getByLabel("Seuil (%)").fill("66");
   await page.getByLabel("Mois UTC").fill(`${year}-02`);
   await expect(tokenBudget.getByLabel("Plafond mensuel")).toHaveValue("");
+  await expect(tokenBudget.getByLabel("Seuil (%)")).toHaveValue("80");
   await page.getByLabel("Mois UTC").fill(testMonth);
   await expect(tokenBudget.getByLabel("Plafond mensuel")).toHaveValue("21000");
+  await expect(tokenBudget.getByLabel("Seuil (%)")).toHaveValue("81");
+  await moneyBudget.getByLabel("Plafond").fill("17.50");
   await moneyBudget.getByLabel("Devise").fill("USD");
   await expect(moneyBudget.getByLabel("Plafond")).toHaveValue("");
   await moneyBudget.getByLabel("Devise").fill("EUR");
