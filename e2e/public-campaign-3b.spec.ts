@@ -310,10 +310,14 @@ test.describe("campaign 3B — public surfaces and late authentication", () => {
     await expect(page.getByText("Atelier 60 min")).toBeVisible();
     await page.getByRole("button", { name: "Revenir aux autres modes" }).click();
 
-    for (const mode of ["exhaustif", "minimaliste", "sobre"] as const) {
-      await page.evaluate((displayMode) => {
-        localStorage.setItem("cleanmymap.display_mode", displayMode);
-      }, mode);
+    for (const mode of ["minimaliste", "sobre", "exhaustif"] as const) {
+      const trigger = page.getByRole("button", { name: /Menu des préférences d['’]affichage et langue|Display and language preferences/i });
+      if (!(await page.locator("#preferences-menu-panel:visible").count())) await trigger.click();
+      const panel = page.locator("#preferences-menu-panel:visible");
+      await panel.getByRole("radio", { name: new RegExp(mode === "exhaustif" ? "exhaustif|complete" : mode === "minimaliste" ? "minimaliste|minimal" : "sobre|balanced", "i") }).check();
+      await expect.poll(() => page.evaluate(() => document.documentElement.dataset.displayMode)).toBe(mode);
+      await expect.poll(() => page.evaluate(() => localStorage.getItem("cleanmymap.display_mode"))).toBe(mode);
+      await expect.poll(() => page.evaluate((expected) => document.cookie.split("; ").some((cookie) => cookie === `cleanmymap.display_mode=${expected}`), mode)).toBe(true);
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect.poll(() => page.evaluate(() => document.documentElement.dataset.displayMode)).toBe(mode);
       await page.locator("#quiz-architecture").scrollIntoViewIfNeeded();

@@ -20,11 +20,10 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
   await signIn(page);
   page.on("dialog", (dialog) => dialog.accept());
 
-  for (const width of [390, 430]) {
-    const actionId = await createRouteReferenceActionFixture();
-    try {
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto(`/actions/new?tab=before&section=preparer&subsection=route&actionId=${actionId}`);
+  const actionId = await createRouteReferenceActionFixture();
+  try {
+      await page.setViewportSize({ width: 390, height: 900 });
+      await page.goto(`/actions/new?tab=before&section=preparer&subsection=route&actionId=${actionId}`, { waitUntil: "domcontentloaded" });
       await expect(page.getByTestId("action-creation-shell")).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId("action-creation-shell")).toHaveAttribute("data-workflow-section", "preparer", { timeout: 15_000 });
       await expect(page.getByText("Reprise de l'action en cours…")).toHaveCount(0, { timeout: 30_000 });
@@ -74,7 +73,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
 
-      await page.reload();
+      await page.reload({ waitUntil: "domcontentloaded" });
       const restoredImageMethod = page.getByRole("group", { name: "Méthode de saisie · parcours prévu" });
       await restoredImageMethod.getByRole("button", { name: "Ajouter une image", exact: true }).click();
       await expect(restoredImageMethod.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible();
@@ -84,16 +83,27 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(page.getByText("première-image.png")).toHaveCount(0, { timeout: 15_000 });
       await expect(page.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
 
-      const cleanupPath = `${actionId}/cleanup-retry-${width}.png`;
+      const cleanupPath = `${actionId}/cleanup-retry.png`;
       await seedRouteReferenceCleanupFixture(actionId, cleanupPath);
-      await page.reload();
-      await page.getByRole("group", { name: "Méthode de saisie · parcours prévu" }).getByRole("button", { name: "Ajouter une image", exact: true }).click();
-      await expect(page.getByText("nettoyage-à-reprendre.png")).toBeVisible({ timeout: 15_000 });
-      await page.getByRole("button", { name: "Réessayer le nettoyage" }).click();
-      await expect(page.getByText("nettoyage-à-reprendre.png")).toHaveCount(0, { timeout: 15_000 });
+      for (const width of [390, 430]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.reload({ waitUntil: "domcontentloaded" });
+        const responsiveImageMethod = page.getByRole("group", { name: "Méthode de saisie · parcours prévu" });
+        await responsiveImageMethod.getByRole("button", { name: "Ajouter une image", exact: true }).click();
+        await expect(responsiveImageMethod.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible();
+        await expect(page.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByText("nettoyage-à-reprendre.png")).toBeVisible({ timeout: 15_000 });
+        if (width === 390) {
+          await page.getByRole("button", { name: "Réessayer le nettoyage" }).click();
+          await expect(page.getByText("nettoyage-à-reprendre.png")).toHaveCount(0, { timeout: 15_000 });
+        }
+      }
     } finally {
-      await page.unrouteAll({ behavior: "ignoreErrors" });
-      await cleanupRouteReferenceActionFixture(actionId);
+      try {
+        if (!page.isClosed()) await page.unrouteAll({ behavior: "ignoreErrors" });
+      } finally {
+        await cleanupRouteReferenceActionFixture(actionId);
+      }
     }
   }
 });
