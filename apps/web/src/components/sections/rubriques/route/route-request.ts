@@ -46,7 +46,7 @@ export function createRouteRecommendationSubmission(
 ): RouteRecommendationSubmission {
   return {
     id,
-    options: { ...options },
+    options: structuredClone(options),
     planningMode: planningMode.type === "event-centered"
       ? { ...planningMode }
       : planningMode.type === "territorial-guided"
@@ -93,6 +93,7 @@ export function isRouteOriginUnavailableError(error: unknown): boolean {
 export async function fetchRouteRecommendation(
   request: RouteRecommendationSubmission,
   transport: typeof fetch = fetch,
+  signal?: AbortSignal,
 ): Promise<RouteResponse> {
   const payload = {
     ...request.options,
@@ -107,6 +108,7 @@ export async function fetchRouteRecommendation(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
+    ...(signal ? { signal } : {}),
   });
 
   if (!response.ok) {

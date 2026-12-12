@@ -41,7 +41,9 @@ const preparationContextHookMock = vi.hoisted(() => vi.fn(({ actionId }: { actio
 vi.mock("./action-declaration/before/form", () => ({
   ActionBeforeDeclarationForm: (props: Record<string, unknown>) => {
     beforeFormPropsMock(props);
-    return <div data-testid="pre-formulaire-engine" />;
+    const renderRoutePlanner = props.renderRoutePlanner as ((context: Record<string, unknown>) => React.ReactNode) | undefined;
+    const planner = renderRoutePlanner?.({ form: {}, actionId: null, onAttachRecommendation: () => true, onRemoveRecommendation: () => undefined, onPlannerStateChange: () => undefined });
+    return <><div data-testid="pre-formulaire-engine" />{planner}</>;
   },
 }));
 vi.mock("./action-declaration/action-declaration-form", () => ({
@@ -85,6 +87,9 @@ vi.mock("./action-creation-legal-panel", () => ({
 vi.mock("./action-day-view", () => ({ ActionDayView: () => <div data-testid="action-day-view" /> }));
 vi.mock("@/components/sections/rubriques/route", () => ({
   RouteSection: () => <div data-testid="route-engine" />,
+}));
+vi.mock("./action-declaration/before/action-before-route-planner", () => ({
+  ActionBeforeRoutePlanner: () => <div data-testid="route-engine" />,
 }));
 vi.mock("@/components/sections/rubriques/weather/weather-section", () => ({
   WeatherSection: (props: Record<string, unknown>) => {

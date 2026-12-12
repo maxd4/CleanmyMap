@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CmmSkeleton } from "@/components/ui/cmm-skeleton";
 import { useEffectiveAuthState } from "@/lib/auth/use-effective-auth-state";
@@ -13,10 +13,11 @@ import { getRouteOriginLabel, getRouteRecommendationErrorMessage } from "./route
 import { CmmCard } from "@/components/ui/cmm-card";
 import { Info } from "lucide-react";
 import { motion } from "framer-motion";
-import type { RoutePlanningMode, RouteMultiRouteDisplayMode } from "./route-types";
+import type { RoutePlanningMode, RouteMultiRouteDisplayMode, RouteOptions, RouteResponse } from "./route-types";
 import {
   createOperationalRouteFromRecommendation,
   createPlannerActionPreparationData,
+  type PlannerActionHandoff,
 } from "@/lib/route/route-operational";
 import { writePlannerActionHandoff } from "@/lib/route/route-action-handoff";
 import type { RouteRiskHeatmapCategory } from "@/lib/route/route-risk-heatmap-contract";
@@ -31,14 +32,33 @@ export function buildPlannerActionHref(
   return `/actions/new?${params.toString()}`;
 }
 
-export function RouteSection({ actionId }: { actionId?: string | null } = {}) {
+function buildRecommendationHandoff(result: RouteResponse, submittedOptions: RouteOptions, actionId?: string | null): PlannerActionHandoff {
+  return {
+    ...(actionId ? { actionId } : {}),
+    operationalRoute: createOperationalRouteFromRecommendation(result),
+    routeCalibrationContext: result.calibrationContext ?? null,
+    plannerProof: result.plannerProof ?? null,
+    preparationData: createPlannerActionPreparationData(result, submittedOptions),
+    expiresAt: result.plannerProof?.expiresAt ?? new Date(0).toISOString(),
+  };
+}
+
+export function RouteSection({ actionId, initialOptions, initialPlanningMode, onAttachRecommendation, onPlannerStateChange }: {
+  actionId?: string | null;
+  initialOptions?: Partial<RouteOptions>;
+  initialPlanningMode?: RoutePlanningMode;
+  onAttachRecommendation?: (handoff: PlannerActionHandoff) => boolean;
+  onPlannerStateChange?: (options: RouteOptions, mode: RoutePlanningMode) => void;
+} = {}) {
   const router = useRouter();
   const [selectedStopId, setSelectedStopId] = useState<string | null>(null);
   const [selectedGroupIndex, setSelectedGroupIndex] = useState<number | null>(null);
   const [multiRouteDisplayMode, setMultiRouteDisplayMode] = useState<RouteMultiRouteDisplayMode>("colors");
   const [riskHeatmapCategory, setRiskHeatmapCategory] = useState<RouteRiskHeatmapCategory>("mixed");
   const { isLoaded, isSignedIn } = useEffectiveAuthState();
-  const routeData = useRouteData();
+  const routeData = useRouteData({ initialOptions, initialPlanningMode, persistDraft: !onAttachRecommendation });
+  const attemptedAttachment = useRef<RouteResponse | null>(null);
+  const [attachmentResult, setAttachmentResult] = useState<{ data: RouteResponse; ok: boolean } | null>(null);
   const {
     options, setOptions, data, isLoading, error, picks, totalKm, totalMinutes,
     serviceMinutes, operationalTotalMinutes, hasData, hasRoute, fr,
@@ -50,18 +70,24 @@ export function RouteSection({ actionId }: { actionId?: string | null } = {}) {
   } = routeData;
   const derived = deriveRouteSectionState({ data, picks, selectedGroupIndex, fr, serviceMinutes, operationalTotalMinutes });
   const showResultsColumn = hasData || isLoading || Boolean(error) || originMode === "map" || options.startLocation?.mode === "zone";
+  const submission = routeData.resultSubmission;
+  const onPlannerStateChangeRef = useRef(onPlannerStateChange);
+  onPlannerStateChangeRef.current = onPlannerStateChange;
+  useEffect(() => {
+    if (onPlannerStateChangeRef.current) onPlannerStateChangeRef.current(options, planningMode);
+  }, [options, planningMode]);
   const createActionFromRecommendation = () => {
-    if (!data) return;
-    writePlannerActionHandoff({
-      ...(actionId ? { actionId } : {}),
-      operationalRoute: createOperationalRouteFromRecommendation(data),
-      routeCalibrationContext: data.calibrationContext ?? null,
-      plannerProof: data.plannerProof ?? null,
-      preparationData: createPlannerActionPreparationData(data, options),
-      expiresAt: data.plannerProof?.expiresAt ?? new Date(0).toISOString(),
-    });
-    router.push(buildPlannerActionHref(actionId, planningMode));
+    if (!data || !hasRoute || !submission || onAttachRecommendation) return;
+    const ok = writePlannerActionHandoff(buildRecommendationHandoff(data, submission.options, actionId));
+    setAttachmentResult({ data, ok });
+    if (ok) router.push(buildPlannerActionHref(actionId, submission.planningMode));
   };
+  useEffect(() => {
+    if (!onAttachRecommendation || !data || !hasRoute || !submission || attemptedAttachment.current === data) return;
+    attemptedAttachment.current = data;
+    const handoff = buildRecommendationHandoff(data, submission.options, actionId);
+    setAttachmentResult({ data, ok: onAttachRecommendation(handoff) });
+  }, [actionId, data, hasRoute, onAttachRecommendation, submission]);
   return (
     <div data-route-planner className="space-y-4">
       <div className={`grid items-start gap-4 ${showResultsColumn ? "xl:grid-cols-[minmax(19rem,0.78fr)_minmax(0,1.42fr)]" : "xl:grid-cols-1"}`}>
@@ -87,6 +113,8 @@ export function RouteSection({ actionId }: { actionId?: string | null } = {}) {
           {error ? <motion.div initial={{ opacity: 1, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} role="alert" className="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-950"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700"><Info size={20} aria-hidden="true" /></div><p className="text-sm font-bold leading-snug">{getRouteRecommendationErrorMessage(error, fr)}</p></motion.div> : null}
           {derived.dataStatusMessage && data ? <div role="status" data-route-status={data.status} data-route-data-status={data.dataStatus} className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950"><p>{derived.dataStatusMessage}</p>{data.isTruncated ? <p className="mt-1 text-xs font-medium text-amber-900/75">{fr ? "Le volume chargé a atteint la limite de recommandation." : "The loaded volume reached the recommendation limit."}</p> : null}{data.sourceHealth.warnings.map((warning) => <p key={warning} className="mt-1 text-xs font-medium text-amber-900/75">{warning}</p>)}</div> : null}
           {data ? <p role="status" data-route-origin-source={data.origin.source} className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-950">{fr ? "Point de départ utilisé : " : "Starting point used: "}{getRouteOriginLabel(data.origin.source, fr)}</p> : null}
+          {attachmentResult?.data === data && attachmentResult && !attachmentResult.ok ? <p role="alert" className="text-sm font-semibold text-rose-700">Le parcours n’a pas pu être rattaché. Vérifiez le formulaire et recalculez si nécessaire.</p> : null}
+          {onAttachRecommendation && attachmentResult?.data === data && attachmentResult?.ok ? <p role="status" className="text-sm font-semibold text-emerald-800">Parcours rattaché au formulaire.</p> : null}
           <RouteResults
             data={data} fr={fr} hasData={hasData} hasRoute={hasRoute}
             originMode={originMode} mapOrigin={mapOrigin} setMapOrigin={setMapOrigin}
@@ -108,7 +136,7 @@ export function RouteSection({ actionId }: { actionId?: string | null } = {}) {
             eventBudgetMinutes={derived.eventBudgetMinutes}
             actionBudgetMinutes={derived.actionBudgetMinutes}
             organizationMarginMinutes={derived.organizationMarginMinutes}
-            onCreateAction={createActionFromRecommendation}
+            onCreateAction={onAttachRecommendation ? undefined : createActionFromRecommendation}
             onFindNearestRelevantRoute={requestNearestRelevantRoute}
             nearestRelevantSearch={alternativeData?.nearestRelevantSearch}
             alternativeData={alternativeData}

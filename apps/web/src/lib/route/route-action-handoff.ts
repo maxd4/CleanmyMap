@@ -9,15 +9,15 @@ import { isRoutePlannerProofShape } from "./route-planner-proof-contract";
 export const ROUTE_ACTION_HANDOFF_STORAGE_KEY =
   "cleanmymap.route-action-handoff.v1";
 
-export function writePlannerActionHandoff(input: PlannerActionHandoff): void {
-  if (typeof window === "undefined") return;
+export function writePlannerActionHandoff(input: PlannerActionHandoff): boolean {
+  if (typeof window === "undefined") return false;
   try {
-    window.sessionStorage.setItem(
-      ROUTE_ACTION_HANDOFF_STORAGE_KEY,
-      JSON.stringify(input),
-    );
+    const serialized = JSON.stringify(input);
+    if (!parsePlannerActionHandoff(serialized)) return false;
+    window.sessionStorage.setItem(ROUTE_ACTION_HANDOFF_STORAGE_KEY, serialized);
+    return true;
   } catch {
-    // The form remains usable without the optional handoff when storage is unavailable.
+    return false;
   }
 }
 

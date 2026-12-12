@@ -59,6 +59,9 @@ export function mergePlannerHandoffIntoForm(form: FormState, handoff: ReturnType
     ? { ...handoff.preparationData, operationalRoute: handoff.operationalRoute, routeCalibrationContext: handoff.routeCalibrationContext ?? undefined }
     : { operationalRoute: handoff.operationalRoute, routeCalibrationContext: handoff.routeCalibrationContext ?? undefined };
   const prepared = sanitizePreActionFormForEditing(applyPreparationDataToForm(form, preparationData));
+  // The proof belongs to the newly copied snapshot, never to the previous route.
+  prepared.routeCalibrationContext = handoff.routeCalibrationContext;
+  prepared.plannerProof = handoff.plannerProof;
   const departureCoordinate = handoff.operationalRoute.zones.departure.coordinate;
   if (!prepared.latitude.trim() && !prepared.longitude.trim() && departureCoordinate) {
     prepared.latitude = String(departureCoordinate[0]);
@@ -68,7 +71,9 @@ export function mergePlannerHandoffIntoForm(form: FormState, handoff: ReturnType
     const arrivalCoordinate = handoff.operationalRoute.zones.arrival.coordinate;
     if (arrivalCoordinate) prepared.arrivalCoordinates = { latitude: arrivalCoordinate[0], longitude: arrivalCoordinate[1] };
   }
-  if (handoff.preparationData?.volunteersExpected !== undefined && !handoff.preparationData.volunteerParticipation) {
+  if (handoff.preparationData?.volunteersExpected !== undefined &&
+      !handoff.preparationData.volunteerParticipation &&
+      (!form.volunteersCount.trim() || Number(form.volunteersCount) !== handoff.preparationData.volunteersExpected)) {
     prepared.childrenCount = "";
     prepared.adultCount = "";
     prepared.retiredCount = "";

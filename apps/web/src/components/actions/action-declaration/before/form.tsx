@@ -11,6 +11,7 @@ import {
 import { ActionBeforeFormView } from "./action-before-form-view";
 import { ActionBeforePersistenceStatus } from "./persistence-status";
 import { DEFAULT_COUNTRY_CODE, type CountryCode } from "@/lib/user-location-preference";
+import { buildPlannerAttachmentUpdates } from "./planner-form-attachment";
 
 const BEFORE_VALIDATION_FIELD_IDS: Record<string, string> = {
   actionTitle: "before-action-title",
@@ -48,6 +49,8 @@ export function ActionBeforeDeclarationForm({
   guidedWorkflow = false,
   guidedReadiness = "unknown",
   preparationContext,
+  renderRoutePlanner,
+  plannerOnly = false,
   activeSection = "all",
   onEditDefinition,
   actionBar,
@@ -91,6 +94,18 @@ export function ActionBeforeDeclarationForm({
     persistenceStatus = "clean",
     retryDraftPersistence,
   } = useBeforeActionForm({ actorNameOptions, defaultActorName, isAuthenticated, userMetadata, linkedEventId, initialActionId, duplicateFromActionId, organizationLink, initialRecordType, onPassToComplete, onFormChange, onActionPersisted, preparationContext });
+  const planner = renderRoutePlanner && !publishedAt && submissionState !== "pending" ? renderRoutePlanner({
+    form,
+    actionId: createdId ?? initialActionId ?? null,
+    onAttachRecommendation: (handoff) => {
+      const updates = buildPlannerAttachmentUpdates(form, handoff, createdId ?? initialActionId ?? null);
+      if (!updates) return false;
+      updateFields(updates);
+      return true;
+    },
+    onRemoveRecommendation: () => updateFields({ operationalRoute: null, routeCalibrationContext: null, plannerProof: null, ...(form.geometryMethod === "generator" ? { geometryMethod: undefined } : {}) }),
+    onPlannerStateChange: (routePlannerOptions, routePlanningMode) => updateFields({ routePlannerOptions, routePlanningMode }),
+  }) : null;
 
   useEffect(() => {
     if (validationIssueFields.length === 0) return;
@@ -109,7 +124,7 @@ export function ActionBeforeDeclarationForm({
   if (isHydratingAction) return <ActionBeforeHydrationView />;
   if (terminalActionStatus) return <ActionBeforeTerminalView status={terminalActionStatus} createdId={createdId} />;
   if (submissionState === "success") {
-    return <><ActionBeforePersistenceStatus status={persistenceStatus} onRetry={() => { void /* fire-and-forget -- the UI status control delegates rejection handling to the workflow. */ retryDraftPersistence(); }} /><ActionBeforePublicationView form={form} publishedAction={publishedAction} createdId={createdId} publishedAt={publishedAt} publicationState={publicationState} publicationError={publicationError} publicationConfirmationOpen={publicationConfirmationOpen} guidedWorkflow={guidedWorkflow} guidedReadiness={guidedReadiness} shareActionId={shareActionId} onRequestPublish={requestPublish} onCancelPublication={cancelPublication} onConfirmPublish={() => { void /* fire-and-forget -- the UI confirmation control delegates rejection handling to the workflow. */ confirmPublish().catch(() => undefined); }} onContinueComplete={onContinueComplete} onShare={setShareActionId} /></>;
+    return <><ActionBeforePersistenceStatus status={persistenceStatus} onRetry={() => { void /* fire-and-forget -- the UI status control delegates rejection handling to the workflow. */ retryDraftPersistence(); }} /><ActionBeforePublicationView form={form} publishedAction={publishedAction} createdId={createdId} publishedAt={publishedAt} publicationState={publicationState} publicationError={publicationError} publicationConfirmationOpen={publicationConfirmationOpen} guidedWorkflow={guidedWorkflow} guidedReadiness={guidedReadiness} shareActionId={shareActionId} onRequestPublish={requestPublish} onCancelPublication={cancelPublication} onConfirmPublish={() => { void /* fire-and-forget -- the UI confirmation control delegates rejection handling to the workflow. */ confirmPublish().catch(() => undefined); }} onContinueComplete={onContinueComplete} onShare={setShareActionId} />{planner}</>;
   }
 
   const resolvedActionBar = actionBar ?? {
@@ -122,5 +137,6 @@ export function ActionBeforeDeclarationForm({
     signUpHref,
   };
 
-  return <ActionBeforeFormView activeSection={activeSection} onEditDefinition={focusValidationField} form={form} submissionState={submissionState} validationIssues={validationIssues} validationIssueFields={validationIssueFields} errorMessage={errorMessage} countryCode={searchCountryCode} onCountryCodeChange={setSearchCountryCode} userMetadata={userMetadata} updateField={updateField} updateFields={updateFields} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={() => setShowGroupJoinHelp((current) => !current)} invitationStatuses={invitationStatuses} handleSubmit={handleSubmit} guidedReadiness={guidedReadiness} persistenceStatus={persistenceStatus} actionId={createdId} organizationScoped={Boolean(organizationLink)} organizationName={organizationLink?.organizationName} isExistingAction={Boolean(initialActionId)} onFormalitiesReadiness={onFormalitiesReadiness} onRetryDraftLoad={retryDraftPersistence} actionBar={resolvedActionBar} />;
+  const formView = <ActionBeforeFormView activeSection={activeSection} onEditDefinition={focusValidationField} form={form} submissionState={submissionState} validationIssues={validationIssues} validationIssueFields={validationIssueFields} errorMessage={errorMessage} countryCode={searchCountryCode} onCountryCodeChange={setSearchCountryCode} userMetadata={userMetadata} updateField={updateField} updateFields={updateFields} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={() => setShowGroupJoinHelp((current) => !current)} invitationStatuses={invitationStatuses} handleSubmit={handleSubmit} guidedReadiness={guidedReadiness} persistenceStatus={persistenceStatus} actionId={createdId} organizationScoped={Boolean(organizationLink)} organizationName={organizationLink?.organizationName} isExistingAction={Boolean(initialActionId)} onFormalitiesReadiness={onFormalitiesReadiness} onRetryDraftLoad={retryDraftPersistence} actionBar={resolvedActionBar} />;
+  return plannerOnly ? <>{planner ?? <p role="status">Le planificateur n’est pas disponible pour cette action.</p>}</> : <>{formView}{planner}</>;
 }

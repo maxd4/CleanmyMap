@@ -37,6 +37,19 @@ function installStorage() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("planner action handoff", () => {
+  it("refuses an expired write without overwriting a valid handoff", () => {
+    installStorage();
+    const handoff = {
+      operationalRoute,
+      routeCalibrationContext: null,
+      plannerProof: null,
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    };
+    expect(writePlannerActionHandoff(handoff)).toBe(true);
+    expect(writePlannerActionHandoff({ ...handoff, expiresAt: new Date(0).toISOString() })).toBe(false);
+    expect(peekPlannerActionHandoff()?.expiresAt).toBe(handoff.expiresAt);
+  });
+
   it("is one-shot and does not retain an expired handoff", () => {
     const storage = installStorage();
     writePlannerActionHandoff({

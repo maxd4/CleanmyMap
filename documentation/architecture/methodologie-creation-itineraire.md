@@ -340,6 +340,19 @@ remplacer la version active. La sélection ultérieure d’une trace GPS, GPX ou
 manuelle reste une géométrie d’exécution distincte et n’efface pas le parcours
 guidé planifié.
 
+Dans le formulaire de pré-action, une recommandation valide est appliquée
+directement au brouillon courant comme parcours prévu : elle ne crée pas une
+action supplémentaire et ne déclenche pas de navigation. Le formulaire
+conserve ensemble la géométrie opérationnelle, le contexte de calibration, la
+preuve planner et les paramètres réellement soumis. Les résultats d'une
+requête invalidée ou d'un autre contexte ne sont pas appliqués. Une alternative
+reste une comparaison jusqu'à son acceptation explicite. Les options et le
+mode guidé du planner sont conservés dans le brouillon de l'action afin de
+reprendre les réglages après rechargement; le stockage global des options du
+planner est désactivé dans ce formulaire. La sauvegarde locale est signalée
+séparément de l'application en mémoire, et la vérification cryptographique de
+toute nouvelle preuve reste effectuée par le serveur.
+
 La fixture d’intégration CI de référence utilise une origine commune au
 Panthéon et au Jardin des Plantes, dix bénévoles répartis 5/5, aucun
 signalement admissible et un budget utilisateur de 90 minutes (15 minutes

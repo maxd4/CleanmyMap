@@ -41,7 +41,7 @@ type RouteResultDisplayProps = {
   eventBudgetMinutes: number | null;
   actionBudgetMinutes: number | null;
   organizationMarginMinutes: number | null;
-  onCreateAction: () => void;
+  onCreateAction?: () => void;
   onFindNearestRelevantRoute?: () => void;
   nearestRelevantSearch?: RouteResponse["nearestRelevantSearch"];
   alternativeData?: RouteResponse;
@@ -192,9 +192,9 @@ function RouteResultSummary({
         <div className="flex shrink-0 flex-col gap-2 rounded-xl border border-emerald-200/15 bg-white/[0.04] p-3 lg:min-w-44 lg:text-right">
           <p className="cmm-text-caption font-black uppercase tracking-widest text-emerald-200/80">{fr ? "Priorité moyenne" : "Average priority"}</p>
           <p className="text-5xl font-black leading-none tracking-tighter text-white">{data.scoreBreakdown.priority}</p>
-          <CmmButton type="button" tone="primary" size="sm" onClick={onCreateAction} className="mt-1 w-full justify-center text-center font-black uppercase tracking-[0.1em]">
+          {onCreateAction ? <CmmButton type="button" tone="primary" size="sm" onClick={onCreateAction} className="mt-1 w-full justify-center text-center font-black uppercase tracking-[0.1em]">
             Créer une action avec cet itinéraire
-          </CmmButton>
+          </CmmButton> : null}
         </div>
       </div>
     </div>

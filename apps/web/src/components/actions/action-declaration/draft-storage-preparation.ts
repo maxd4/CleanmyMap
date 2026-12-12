@@ -12,6 +12,8 @@ import {
   ACTION_WASTE_CHARACTERIZATION_SLUGS,
   isActionWasteCharacterizationSlug,
 } from "@/lib/waste";
+import { normalizeRouteOptions } from "@/components/sections/rubriques/route/route-draft-storage";
+import { isRoutePlanningMode } from "@/lib/route/route-planner-snapshot-validation";
 
 function restorePreparationDraftField(
   next: FormState & Record<string, unknown>,
@@ -80,6 +82,14 @@ function restorePreparationDraftField(
   }
   if (key === "accessMode") {
     if (value === "public" || value === "invite_link" || value === "internal") next.accessMode = value;
+    return true;
+  }
+  if (key === "routePlannerOptions") {
+    if (value && typeof value === "object" && !Array.isArray(value)) next.routePlannerOptions = normalizeRouteOptions(value);
+    return true;
+  }
+  if (key === "routePlanningMode") {
+    if (isRoutePlanningMode(value)) next.routePlanningMode = value;
     return true;
   }
   return false;

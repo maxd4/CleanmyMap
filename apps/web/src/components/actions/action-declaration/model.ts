@@ -23,6 +23,8 @@ import type { ActionInterventionModeSelection } from "@/lib/actions/intervention
 import type { OperationalRoute } from "@/lib/route/route-operational";
 import type { RouteCalibrationContext } from "@/lib/route/route-calibration";
 import type { RoutePlannerProof } from "@/lib/route/route-planner-proof-contract";
+import type { RouteOptions } from "@/lib/route/route-response-contract";
+import type { RoutePlanningMode } from "@/lib/route/route-planning-mode";
 import { estimateButtsWeightKg } from "@/lib/impact/impact-terrain-2026";
 import type {
   ActionAccessibilityStatus,
@@ -151,6 +153,9 @@ export type FormState = {
  routeReferenceImageMediaId?: string | null;
  routeCalibrationContext?: RouteCalibrationContext | null;
  plannerProof?: RoutePlannerProof | null;
+ /** Private planner inputs are saved with this form draft for guided-mode recovery. */
+ routePlannerOptions?: Partial<RouteOptions>;
+ routePlanningMode?: RoutePlanningMode;
 };
 
 export type CigaretteButtsLotDraft = {

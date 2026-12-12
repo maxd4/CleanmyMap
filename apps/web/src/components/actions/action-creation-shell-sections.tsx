@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { RouteSection } from "@/components/sections/rubriques/route";
 import { WeatherSection } from "@/components/sections/rubriques/weather/weather-section";
 import { EffectiveAuthStateProvider } from "@/lib/auth/use-effective-auth-state";
 import { ACTION_CREATION_SECTION_LABELS, type ActionCreationSectionState } from "@/lib/actions/action-creation-sections";
@@ -7,6 +6,7 @@ import type { ActionCreationPanelId, ActionCreationSectionId, ActionCreationSpac
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
 import { ActionLifecycleNavigation, ActionCreationSectionNavigation } from "./action-creation-shell-navigation";
 import { ActionBeforeDeclarationForm } from "./action-declaration/before/form";
+import { ActionBeforeRoutePlanner } from "./action-declaration/before/action-before-route-planner";
 import { PageHeader } from "@/components/ui/page-header";
 import type { ActionCreationSharedViewProps } from "./action-creation-shell.types";
 
@@ -72,14 +72,18 @@ export function ActionCreationSectionContent({
         onActionPersisted={onActionPersisted}
         onFormalitiesReadiness={onFormalitiesReadiness}
         onPassToComplete={onPassToComplete}
+        renderRoutePlanner={activeSection === "preparer" ? (context) => (
+          <OnDemandDisclosure summary="Planificateur d’itinéraire" defaultOpen={routeRequested}>
+            <EffectiveAuthStateProvider localDevAuth={localDevAuth}>
+              <ActionBeforeRoutePlanner {...context} linkedEventId={formProps.linkedEventId} scope={JSON.stringify([formProps.userMetadata.userId, formProps.organizationLink?.organizationId, formProps.organizationLink?.siteId, draftResetVersion])} />
+            </EffectiveAuthStateProvider>
+          </OnDemandDisclosure>
+        ) : undefined}
       />
       {activeSection === "preparer" ? (
         <div data-active-subsection={initialSubsection ?? "terrain"}>
           <section aria-label="Options avancées" className="space-y-2">
             <h3 className="text-base font-black text-emerald-950">Options avancées</h3>
-            <OnDemandDisclosure summary="Planificateur d’itinéraire" defaultOpen={routeRequested}>
-              <EffectiveAuthStateProvider localDevAuth={localDevAuth}><RouteSection actionId={currentActionId} /></EffectiveAuthStateProvider>
-            </OnDemandDisclosure>
             <OnDemandDisclosure summary="Prévisions météo" defaultOpen={weatherRequested}>
               <WeatherSection draftContext={draftContext} preparationContext={preparationContext} onEditActionContext={() => onNavigateSection("definir")} canonicalActionContext compactSummary onPreparationSelection={onPreparationSelection} territoryPreference={viewProps.territoryPreference} />
             </OnDemandDisclosure>

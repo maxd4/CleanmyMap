@@ -217,6 +217,22 @@ describe("action declaration draft storage", () => {
       .toBe("media-route-reference-42");
   });
 
+  it("restores guided planner settings from the same action draft", () => {
+    installLocalStorage();
+    const draft = createInitialFormState("Alice");
+    draft.routePlannerOptions = { travelBudgetMinutes: 45, volunteers: 8 };
+    draft.routePlanningMode = {
+      type: "territorial-guided",
+      version: "route-territorial-guided-v1",
+      groups: [{ label: "Groupe 1", sector: { center: { latitude: 48.85, longitude: 2.35 }, radiusKm: 1 }, waypoints: [{ id: "wp-1", label: "Repère", latitude: 48.85, longitude: 2.35 }] }],
+    };
+    saveDraft(draft, "2026-05-13T10:45:00.000Z", null, "action-guided");
+
+    const restored = loadDraftSnapshot(createInitialFormState("Fallback"), "action", "action-guided")?.form;
+    expect(restored?.routePlannerOptions).toMatchObject({ travelBudgetMinutes: 45, volunteers: 8 });
+    expect(restored?.routePlanningMode).toEqual(draft.routePlanningMode);
+  });
+
   it("persists accessibility, material distinctions, suggestions and checklist state", () => {
     installLocalStorage();
     const draft = createInitialFormState("Alice");

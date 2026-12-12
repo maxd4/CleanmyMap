@@ -13,6 +13,8 @@ import {
   normalizeAssociationSelectionForPrefill,
 } from "@/lib/actions/association-options";
 import type { ActionCreationSectionId } from "@/lib/actions/action-creation-sections";
+import type { ReactNode } from "react";
+import type { ActionBeforeRoutePlannerContext } from "./action-before-route-planner";
 import { normalizeActionEquipmentNeeds, normalizeActionOrganizationalRelations, resolveActionExpectedParticipants } from "@/lib/actions/preparation-contract";
 
 export type SelectOption = {
@@ -51,6 +53,8 @@ export type ActionBeforeDeclarationFormProps = {
   guidedWorkflow?: boolean;
   guidedReadiness?: "unknown" | "ready" | "blocked";
   preparationContext?: ActionPreparationContext;
+  renderRoutePlanner?: (context: ActionBeforeRoutePlannerContext) => ReactNode;
+  plannerOnly?: boolean;
   activeSection?: "all" | ActionCreationSectionId;
   onEditDefinition?: (field?: string) => void;
   actionBar?: ActionCreationActionBarConfig;

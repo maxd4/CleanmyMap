@@ -334,7 +334,7 @@ function isRoutePlannerOrigin(value: unknown): value is RoutePlannerOrigin {
   );
 }
 
-function isRoutePlanningMode(value: unknown): value is RoutePlanningMode {
+export function isRoutePlanningMode(value: unknown): value is RoutePlanningMode {
   if (!value || typeof value !== "object") return false;
   const mode = value as Partial<RoutePlanningMode>;
   if (mode.type === "free") return true;

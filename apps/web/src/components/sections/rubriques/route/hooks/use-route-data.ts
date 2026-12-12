@@ -36,6 +36,9 @@ const serverRouteDraftSnapshot: RouteDraftSnapshot = {
   options: { ...DEFAULT_ROUTE_OPTIONS },
   hydrated: false,
 };
+let nextRequestId = 0;
+const noDraftSubscription = () => () => undefined;
+const getServerRouteDraftSnapshot = () => serverRouteDraftSnapshot;
 let cachedRouteDraftRaw: string | null | undefined;
 let cachedRouteDraftSnapshot = serverRouteDraftSnapshot;
 
@@ -89,17 +92,26 @@ function subscribeToRouteDraft(onStoreChange: () => void): () => void {
   return () => window.removeEventListener("storage", handleStorage);
 }
 
-export function useRouteData() {
+export function useRouteData({
+  initialOptions,
+  initialPlanningMode,
+  persistDraft = true,
+}: {
+  initialOptions?: Partial<RouteOptions>;
+  initialPlanningMode?: RoutePlanningMode;
+  persistDraft?: boolean;
+} = {}) {
   const { locale } = useSitePreferences();
   const fr = locale === "fr";
 
   const [optionsState, setOptionsState] = useState<RouteOptions>(() => ({
     ...DEFAULT_ROUTE_OPTIONS,
+    ...initialOptions,
   }));
   const routeDraftSnapshot = useSyncExternalStore(
-    subscribeToRouteDraft,
-    getClientRouteDraftSnapshot,
-    () => serverRouteDraftSnapshot,
+    persistDraft ? subscribeToRouteDraft : noDraftSubscription,
+    persistDraft ? getClientRouteDraftSnapshot : getServerRouteDraftSnapshot,
+    getServerRouteDraftSnapshot,
   );
   const [recommendationRequest, setRecommendationRequest] =
     useState<RouteRecommendationSubmission | null>(null);
@@ -107,24 +119,28 @@ export function useRouteData() {
     useState<RouteRecommendationSubmission | null>(null);
   const [acceptedAlternative, setAcceptedAlternative] =
     useState<RouteResponse | null>(null);
+  const [acceptedSubmission, setAcceptedSubmission] = useState<RouteRecommendationSubmission | null>(null);
   const [alternativeDismissed, setAlternativeDismissed] = useState(false);
-  const [planningMode, setPlanningModeState] = useState<RoutePlanningMode>({ type: "free" });
-  const [originMode, setOriginModeState] = useState<RouteOriginMode>("browser");
-  const [mapOrigin, setMapOriginState] =
-    useState<RouteRecommendationOrigin | null>(null);
+  const [planningMode, setPlanningModeState] = useState<RoutePlanningMode>(() => initialPlanningMode ?? { type: "free" });
+  const [originMode, setOriginModeState] = useState<RouteOriginMode>(() => routeOriginModeForStartLocation(initialOptions?.startLocation));
+  const [mapOrigin, setMapOriginState] = useState<RouteRecommendationOrigin | null>(() => {
+    const start = initialOptions?.startLocation;
+    return start?.mode === "precise" && start.origin.source === "map" ? start.origin : null;
+  });
   const [originSelectionError, setOriginSelectionError] = useState(false);
   const [isResolvingOrigin, setIsResolvingOrigin] = useState(false);
   const [isRequestInFlight, setIsRequestInFlight] = useState(false);
-  const requestSequence = useRef(0);
+  const requestController = useRef<AbortController | null>(null);
+  const latestEditedOptions = useRef<RouteOptions | null>(null);
   const activeRequestId = useRef<number | null>(null);
   const requestGate = useRef(createRouteRequestGate());
   const [draftEditedBeforeHydration, setDraftEditedBeforeHydration] = useState(false);
 
-  const options = routeDraftSnapshot.hydrated && !draftEditedBeforeHydration
+  const options = persistDraft && routeDraftSnapshot.hydrated && !draftEditedBeforeHydration
     ? routeDraftSnapshot.options
     : optionsState;
-  const isDraftHydrated = routeDraftSnapshot.hydrated;
-  const draftIsAuthoritative = isDraftHydrated && !draftEditedBeforeHydration;
+  const isDraftHydrated = !persistDraft || routeDraftSnapshot.hydrated;
+  const draftIsAuthoritative = persistDraft && isDraftHydrated && !draftEditedBeforeHydration;
   const effectiveOriginMode = draftIsAuthoritative
     ? routeOriginModeForStartLocation(routeDraftSnapshot.options.startLocation)
     : originMode;
@@ -134,22 +150,35 @@ export function useRouteData() {
     ? routeDraftSnapshot.options.startLocation.origin
     : mapOrigin;
 
-  const setOptions = useCallback<React.Dispatch<React.SetStateAction<RouteOptions>>>((update) => {
-    const shouldApplyHydratedDraft =
-      routeDraftSnapshot.hydrated && !draftEditedBeforeHydration;
-    const baseOptions = shouldApplyHydratedDraft ? routeDraftSnapshot.options : optionsState;
-    setNearestRelevantRequest(null);
-    setAcceptedAlternative(null);
-    setAlternativeDismissed(true);
-    requestSequence.current += 1;
+  const invalidateRecommendation = useCallback(() => {
+    requestController.current?.abort();
+    requestController.current = null;
     activeRequestId.current = null;
     requestGate.current.finish();
+    setRecommendationRequest(null);
+    setNearestRelevantRequest(null);
+    setAcceptedAlternative(null);
+    setAcceptedSubmission(null);
+    setAlternativeDismissed(true);
+    setIsResolvingOrigin(false);
     setIsRequestInFlight(false);
+  }, []);
+
+  useEffect(() => () => {
+    requestController.current?.abort();
+    activeRequestId.current = null;
+    requestGate.current.finish();
+  }, []);
+
+  const setOptions = useCallback<React.Dispatch<React.SetStateAction<RouteOptions>>>((update) => {
+    const baseOptions = latestEditedOptions.current ?? options;
+    const nextOptions = typeof update === "function" ? update(baseOptions) : update;
+    // Even an unchanged options object can accompany a new origin mode.
+    latestEditedOptions.current = nextOptions;
+    invalidateRecommendation();
     setDraftEditedBeforeHydration(true);
-    setOptionsState(() =>
-      typeof update === "function" ? update(baseOptions) : update,
-    );
-  }, [draftEditedBeforeHydration, optionsState, routeDraftSnapshot]);
+    setOptionsState(nextOptions);
+  }, [invalidateRecommendation, options]);
 
   const setOriginMode = useCallback((mode: RouteOriginMode) => {
     setOriginModeState(mode);
@@ -169,6 +198,7 @@ export function useRouteData() {
   }, [setOptions]);
 
   const setPlanningMode = useCallback((mode: RoutePlanningMode) => {
+    invalidateRecommendation();
     setPlanningModeState(
       mode.type === "event-centered"
         ? { ...mode }
@@ -183,7 +213,7 @@ export function useRouteData() {
             }
           : { type: "free" },
     );
-  }, []);
+  }, [invalidateRecommendation]);
 
   const setMapOrigin = useCallback((origin: RouteRecommendationOrigin) => {
     setOriginModeState("map");
@@ -222,20 +252,28 @@ export function useRouteData() {
   }, [setOptions]);
 
   useEffect(() => {
-    if (!isDraftHydrated) return;
+    if (!persistDraft || !isDraftHydrated) return;
 
     writeRouteDraftOptions(readRouteDraftStorage(), options);
-  }, [options, isDraftHydrated]);
+  }, [options, isDraftHydrated, persistDraft]);
+
+  const fetchActiveRecommendation = useCallback((request: RouteRecommendationSubmission) => {
+    const signal = activeRequestId.current === request.id
+      ? requestController.current?.signal
+      : AbortSignal.abort();
+    return fetchRouteRecommendation(request, fetch, signal);
+  }, []);
 
   const { data: primaryData, isLoading, error } = useSWR<RouteResponse, Error>(
     recommendationRequest
       ? ["section-route", recommendationRequest]
       : null,
     ([, request]: readonly [string, RouteRecommendationSubmission]) =>
-      fetchRouteRecommendation(request),
+      fetchActiveRecommendation(request),
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: false,
+      revalidateIfStale: false,
       shouldRetryOnError: false,
       onSuccess: () => {
         if (recommendationRequest?.id !== activeRequestId.current) return;
@@ -261,10 +299,11 @@ export function useRouteData() {
       ? ["section-route-nearest-relevant", nearestRelevantRequest]
       : null,
     ([, request]: readonly [string, RouteRecommendationSubmission]) =>
-      fetchRouteRecommendation(request),
+      fetchActiveRecommendation(request),
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: false,
+      revalidateIfStale: false,
       shouldRetryOnError: false,
       onSuccess: () => {
         if (nearestRelevantRequest?.id !== activeRequestId.current) return;
@@ -281,7 +320,7 @@ export function useRouteData() {
     },
   );
 
-  const data = acceptedAlternative ?? primaryData;
+  const data = recommendationRequest ? acceptedAlternative ?? primaryData : undefined;
   const comparisonData = !acceptedAlternative && alternativeData?.nearestRelevantSearch?.status === "found"
     ? alternativeData
     : undefined;
@@ -307,7 +346,7 @@ export function useRouteData() {
     overrides: Partial<RouteOptions> = {},
     searchMode: "standard" | "nearest_relevant" = "standard",
   ) => {
-    const requestOptions = { ...options, ...overrides };
+    const requestOptions = structuredClone({ ...options, ...overrides });
     if (planningModeValidationError) return;
     if (effectiveOriginMode === "map" && !effectiveMapOrigin) {
       setOriginSelectionError(true);
@@ -325,14 +364,16 @@ export function useRouteData() {
     if (!requestGate.current.start()) return;
 
     if (searchMode === "standard") {
+      setRecommendationRequest(null);
       setNearestRelevantRequest(null);
       setAcceptedAlternative(null);
+      setAcceptedSubmission(null);
       setAlternativeDismissed(true);
     }
     setIsRequestInFlight(true);
     setIsResolvingOrigin(effectiveOriginMode === "browser");
-    requestSequence.current += 1;
-    const requestId = requestSequence.current;
+    const requestId = ++nextRequestId;
+    requestController.current = new AbortController();
     activeRequestId.current = requestId;
 
     let origin: RouteRecommendationOrigin | undefined = requestOptions.startLocation?.mode === "precise"
@@ -345,7 +386,7 @@ export function useRouteData() {
     } catch {
       origin = undefined;
     } finally {
-      setIsResolvingOrigin(false);
+      if (activeRequestId.current === requestId) setIsResolvingOrigin(false);
     }
 
     if (activeRequestId.current !== requestId) return;
@@ -369,8 +410,8 @@ export function useRouteData() {
       }
       if (!requestGate.current.start()) return;
       setIsRequestInFlight(true);
-      requestSequence.current += 1;
-      const requestId = requestSequence.current;
+      const requestId = ++nextRequestId;
+      requestController.current = new AbortController();
       activeRequestId.current = requestId;
       setNearestRelevantRequest({
         ...recommendationRequest,
@@ -384,14 +425,16 @@ export function useRouteData() {
   const acceptNearestRelevantRoute = useCallback(() => {
     if (!alternativeData || alternativeData.nearestRelevantSearch?.status !== "found") return;
     setAcceptedAlternative(alternativeData);
+    setAcceptedSubmission(nearestRelevantRequest);
     setAlternativeDismissed(true);
     setNearestRelevantRequest(null);
     activeRequestId.current = null;
     requestGate.current.finish();
     setIsRequestInFlight(false);
-  }, [alternativeData]);
+  }, [alternativeData, nearestRelevantRequest]);
 
   const keepCurrentRoute = useCallback(() => {
+    requestController.current?.abort();
     setAlternativeDismissed(true);
     setNearestRelevantRequest(null);
     activeRequestId.current = null;
@@ -404,6 +447,7 @@ export function useRouteData() {
     setOptions,
     data,
     initialData: primaryData,
+    resultSubmission: data ? acceptedSubmission ?? recommendationRequest : null,
     alternativeData: alternativeDismissed ? undefined : alternativeData,
     comparisonData,
     isAlternativeLoading,

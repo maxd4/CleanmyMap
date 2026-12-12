@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   useUser: vi.fn(),
   requestRecommendation: vi.fn(),
   requestNearestRelevantRoute: vi.fn(),
+  routerPush: vi.fn(),
   routeData: {
     status: "ok",
     dataStatus: "complete",
@@ -18,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@clerk/nextjs", () => ({ useUser: mocks.useUser }));
 vi.mock("next/dynamic", () => ({ default: (loader: () => Promise<unknown>) => { void loader().catch(() => undefined); return () => null; } }));
 vi.mock("next/link", () => ({ default: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.routerPush }) }));
 vi.mock("@/components/ui/cmm-skeleton", () => ({ CmmSkeleton: () => null }));
 vi.mock("@/components/sections/rubriques/shared", () => ({ SectionShell: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("lucide-react", () => ({ FileDown: "span", Info: "span", Navigation: "span", Route: "span", Sparkles: "span", Zap: "span" }));
@@ -61,6 +62,7 @@ vi.mock("./hooks/use-route-data", () => ({
     isRequestInFlight: false,
     requestRecommendation: mocks.requestRecommendation,
     requestNearestRelevantRoute: mocks.requestNearestRelevantRoute,
+    resultSubmission: { id: 8, options: { priorityVsTravel: 65, travelBudgetMinutes: 60, maxStops: 6, volunteers: 1, groupCount: 1, pickupPreference: "balanced" }, planningMode: { type: "free" }, searchMode: "standard" },
   }),
 }));
 
@@ -206,6 +208,33 @@ describe("RouteSection explainability wiring", () => {
     expect(markup).toContain("data-route-event-selector");
     expect(markup).toContain("data-route-explanation");
     expect(markup).toContain("Calculer la recommandation");
+  });
+
+  it("attaches a valid current result directly without planner navigation", async () => {
+    const geometry = { coordinates: [[2.35, 48.85], [2.36, 48.86]], distanceKm: 1, durationMinutes: 12 };
+    Object.assign(mocks.routeData, {
+      generatedAt: "2026-12-13T10:00:00.000Z",
+      origin: { latitude: 48.85, longitude: 2.35, source: "browser" },
+      volunteers: 1,
+      groupCount: 1,
+      routeGeometry: geometry,
+      scoreBreakdown: { priority: 50 },
+      multiRoute: { totalDistanceKm: 1, totalDurationMinutes: 12, coverageGain: 0, sharedTargetRatio: 0, sharedDistanceRatio: null },
+      constraintsApplied: { pickupPreference: "balanced" },
+      tradeoffs: [],
+      stops: [],
+      groupRoutes: [{ groupIndex: 1, routeGeometry: geometry, stops: [] }],
+      calibrationContext: null,
+      plannerProof: null,
+    });
+    const attach = vi.fn(() => true);
+    await act(async () => {
+      create(<RouteSection actionId="action-current" onAttachRecommendation={attach} />);
+    });
+
+    expect(attach).toHaveBeenCalledTimes(1);
+    expect(attach).toHaveBeenCalledWith(expect.objectContaining({ actionId: "action-current", operationalRoute: expect.objectContaining({ routes: expect.any(Array) }) }));
+    expect(mocks.routerPush).not.toHaveBeenCalled();
   });
 
   it("returns unauthenticated route users to the canonical itinerary panel", () => {
