@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
 import { resolveLocalEphemeralDbUrl, runLocalPsqlQuery } from "./supabase-local-psql.mjs";
 
 const owner = "personal-ai-concurrency-proof";
@@ -8,7 +9,14 @@ const overlapPeriod = { start: "2026-11-06T00:00:00Z", end: "2026-11-12T23:59:59
 let currentPhase = "INIT";
 
 function query(sql, timeoutMs = 20_000) {
-  return runLocalPsqlQuery(sql, { timeoutMs, errorLabel: "Personal AI write concurrency proof failed" });
+  return runLocalPsqlQuery(sql, { timeoutMs, errorLabel: "Personal AI write concurrency proof failed" }).catch((error) => {
+    const sqlState = extractSqlState(error);
+    const detail = redactSqlDiagnostic(error);
+    const safeError = new Error(detail || "PostgreSQL command failed");
+    safeError.sqlState = sqlState;
+    safeError.cause = undefined;
+    throw safeError;
+  });
 }
 
 const cleanup = `begin; set local role postgres; delete from public.personal_ai_declarations where owner_clerk_id = '${owner}'; delete from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}'; commit;`;
@@ -67,46 +75,96 @@ function serviceSession(sql) {
     commit;`;
 }
 
-function advisoryLockExists(key, granted = true) {
-  return `exists (select 1 from pg_locks where locktype = 'advisory' and mode = 'ExclusiveLock'
+export function extractSqlState(error) {
+  const candidates = [error?.sqlState, error?.code, error?.message, error?.stderr];
+  for (const candidate of candidates) {
+    if (typeof candidate !== "string") continue;
+    const match = candidate.match(/(?:SQLSTATE\s*[:=]?\s*|ERROR:\s*)([0-9A-Z]{5})/i)
+      ?? candidate.match(/\b([0-9A-Z]{5})\b/);
+    if (match) return match[1].toUpperCase();
+  }
+  return null;
+}
+
+function advisoryLockExists(key, mode, granted) {
+  return `exists (select 1 from pg_locks where locktype = 'advisory' and mode = '${mode}'
     and granted = ${granted ? "true" : "false"} and pid <> pg_backend_pid()
     and classid = ((${key}::bigint >> 32) & 4294967295)::oid
     and objid = (${key}::bigint & 4294967295)::oid and objsubid = 1)`;
 }
 
-function addConcurrencyBarrier(sql, sessionKey, peerKey, acknowledgementKey, peerAcknowledgementKey) {
-  return sql.replace("begin; set local role service_role;", `begin;
-    select pg_advisory_lock(${sessionKey});
-    do $$ declare v_peer_ready boolean := false; v_attempt integer; begin
-      for v_attempt in 1..3000 loop
-        select ${advisoryLockExists(peerKey)} into v_peer_ready;
-        if v_peer_ready then exit; end if;
-        if v_attempt = 3000 then raise exception 'Personal AI concurrency barrier timed out'; end if;
-        perform pg_sleep(0.01);
-      end loop;
-      end; $$;
-    select pg_advisory_lock(${acknowledgementKey});
-    do $$ declare v_peer_acknowledged boolean := false; v_attempt integer; begin
-      for v_attempt in 1..3000 loop
-        select ${advisoryLockExists(peerAcknowledgementKey)} into v_peer_acknowledged;
-        if v_peer_acknowledged then exit; end if;
-        if v_attempt = 3000 then raise exception 'Personal AI concurrency barrier acknowledgement timed out'; end if;
-        perform pg_sleep(0.01);
-      end loop;
-      end; $$;
-    select pg_advisory_unlock(${sessionKey});
-    select pg_advisory_unlock(${acknowledgementKey});
+export function addConcurrencyBarrier(sql, sessionKey = barrierKey) {
+  const start = "begin; set local role service_role;";
+  assert.ok(sql.includes(start), "service session must expose its transaction setup marker");
+  return sql.replace(start, () => `begin;
+    do $$ begin perform pg_advisory_lock_shared(${sessionKey}); end; $$;
+    do $$ begin perform pg_advisory_unlock_shared(${sessionKey}); end; $$;
     set local role service_role;`);
 }
 
+export function concurrencyCoordinatorSql(sessionKey = barrierKey) {
+  return `do $$ declare v_waiters integer := 0; v_attempt integer; begin
+    perform pg_advisory_lock(${sessionKey});
+    for v_attempt in 1..3000 loop
+      select count(*)::integer into v_waiters from pg_locks
+      where locktype = 'advisory' and mode = 'ShareLock' and not granted
+        and pid <> pg_backend_pid()
+        and classid = ((${sessionKey}::bigint >> 32) & 4294967295)::oid
+        and objid = (${sessionKey}::bigint & 4294967295)::oid and objsubid = 1;
+      if v_waiters = 2 then exit; end if;
+      if v_attempt = 3000 then raise exception 'Personal AI concurrency barrier timed out'; end if;
+      perform pg_sleep(0.01);
+    end loop;
+    perform pg_advisory_unlock(${sessionKey});
+  end; $$;`;
+}
+
+export function assertExpectedOverlapOutcomes(results) {
+  const fulfilled = results.filter((result) => result.status === "fulfilled");
+  const rejected = results.filter((result) => result.status === "rejected");
+  assert.equal(rejected.length, 1, "exactly one overlapping declaration must be rejected");
+  assert.equal(fulfilled.length, 1, "exactly one overlapping declaration must commit");
+  assert.equal(extractSqlState(rejected[0].reason), "23P01", "the losing overlap must fail with exclusion_violation");
+}
+
+export function redactSqlDiagnostic(error) {
+  const source = [error?.stderr, error?.message].filter((value) => typeof value === "string").join("\n");
+  const primary = source.match(/ERROR:\s*([0-9A-Z]{5}):\s*([^\r\n]+)/i);
+  const position = source.match(/POSITION:\s*(\d+)/i)?.[1];
+  const sqlState = extractSqlState(error);
+  if (!sqlState && !primary) return "PostgreSQL command failed";
+  const message = (primary?.[2] ?? "PostgreSQL command failed")
+    .replace(/'[^']*'/g, "'[redacted]'")
+    .replace(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/gi, "[redacted-id]")
+    .replace(/\b\d{6,}\b/g, "[redacted-number]");
+  return `SQLSTATE ${sqlState ?? primary?.[1]}: ${message}${position ? ` (position ${position})` : ""}`;
+}
+
 async function concurrentPair(firstSql, secondSql) {
-  const firstKey = barrierKey;
-  const secondKey = barrierKey + 1;
-  const firstAck = barrierKey + 2;
-  const secondAck = barrierKey + 3;
-  const first = query(addConcurrencyBarrier(firstSql, firstKey, secondKey, firstAck, secondAck));
-  const second = query(addConcurrencyBarrier(secondSql, secondKey, firstKey, secondAck, firstAck));
-  return Promise.allSettled([first, second]);
+  let coordinatorSettled = false;
+  let coordinatorFailure = null;
+  const coordinator = query(concurrencyCoordinatorSql()).then(
+    (value) => { coordinatorSettled = true; return { status: "fulfilled", value }; },
+    (reason) => { coordinatorSettled = true; coordinatorFailure = reason; return { status: "rejected", reason }; },
+  );
+  let coordinatorReady = false;
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    const state = await query(`select ${advisoryLockExists(barrierKey, "ExclusiveLock", true)} as ready;`);
+    if (/ready\s*\|\s*t/i.test(state.stdout)) {
+      coordinatorReady = true;
+      break;
+    }
+    if (coordinatorSettled && coordinatorFailure) throw coordinatorFailure;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  if (!coordinatorReady) throw new Error("SQLSTATE 57014: concurrency barrier coordinator did not acquire its lock");
+  const workers = await Promise.allSettled([
+    query(addConcurrencyBarrier(firstSql, barrierKey)),
+    query(addConcurrencyBarrier(secondSql, barrierKey)),
+  ]);
+  const coordinatorResult = await coordinator;
+  if (coordinatorResult.status === "rejected") throw coordinatorResult.reason;
+  return workers;
 }
 
 async function main() {
@@ -142,16 +200,10 @@ async function main() {
 
   currentPhase = "CONCURRENT_OVERLAP";
   const winner = serviceSession(`${saveSql(null, "COPILOT", overlapPeriod)}`);
-  const competingOverlap = serviceSession(`do $$ begin
-    ${saveSql(null, "PERPLEXITY", overlapPeriod).replace("select id from", "perform id from")}
-  exception when exclusion_violation then
-    raise notice 'PERSONAL_AI_EXPECTED_OVERLAP=23P01';
-  end $$;`);
+  const competingOverlap = serviceSession(`${saveSql(null, "PERPLEXITY", overlapPeriod)}`);
   const overlapResults = await concurrentPair(winner, competingOverlap);
   currentPhase = "CONCURRENT_OVERLAP_SETTLEMENT";
-  assert.equal(overlapResults.filter((result) => result.status === "fulfilled").length, 2, "overlap contender must report the expected SQL conflict without deadlock");
-  currentPhase = "CONCURRENT_OVERLAP_REJECTION";
-  assert.match(overlapResults.map((result) => result.value.stdout + result.value.stderr).join("\n"), /PERSONAL_AI_EXPECTED_OVERLAP=23P01/);
+  assertExpectedOverlapOutcomes(overlapResults);
 
   currentPhase = "CONCURRENT_BUDGET_CAS";
   const budgetWrite = (target, expectedRevision = 0) => serviceSession(`select revision, target from public.save_personal_ai_budget_for_owner(
@@ -211,9 +263,12 @@ async function main() {
   console.log("EXECUTED_DB_CONTRACT: Personal AI owner-scoped scenario writes, concurrent budget create/update CAS, stale delete, idempotent deletion, delete/recreate stale CAS, append-only revision idempotency and concurrent overlap rejection passed.");
 }
 
-main().catch(async (error) => {
-  try { await query(cleanup); } catch (cleanupError) { console.error(cleanupError); }
-  console.log(`PERSONAL_AI_PHASE=${currentPhase}_${error?.code === "ERR_ASSERTION" ? "ASSERT" : "SQL"}`);
-  console.error(error);
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(async (error) => {
+    try { await query(cleanup); } catch (cleanupError) { console.error(`PERSONAL_AI_CLEANUP=${redactSqlDiagnostic(cleanupError)}`); }
+    console.log(`PERSONAL_AI_PHASE=${currentPhase}_${error?.code === "ERR_ASSERTION" ? "ASSERT" : "SQL"}`);
+    const sqlState = extractSqlState(error);
+    console.error(sqlState ? `PERSONAL_AI_SQL_DIAGNOSTIC=${redactSqlDiagnostic(error)}` : String(error?.message ?? "Unexpected proof failure").slice(0, 300));
+    process.exitCode = 1;
+  });
+}
