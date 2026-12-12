@@ -84,7 +84,7 @@ function addConcurrencyBarrier(sql, sessionKey, peerKey, acknowledgementKey, pee
         if v_attempt = 3000 then raise exception 'Personal AI concurrency barrier timed out'; end if;
         perform pg_sleep(0.01);
       end loop;
-    end $$;
+      end; $$;
     select pg_advisory_lock(${acknowledgementKey});
     do $$ declare v_peer_acknowledged boolean := false; v_attempt integer; begin
       for v_attempt in 1..3000 loop
@@ -93,7 +93,7 @@ function addConcurrencyBarrier(sql, sessionKey, peerKey, acknowledgementKey, pee
         if v_attempt = 3000 then raise exception 'Personal AI concurrency barrier acknowledgement timed out'; end if;
         perform pg_sleep(0.01);
       end loop;
-    end $$;
+      end; $$;
     select pg_advisory_unlock(${sessionKey});
     select pg_advisory_unlock(${acknowledgementKey});
     set local role service_role;`);
