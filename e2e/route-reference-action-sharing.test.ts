@@ -31,14 +31,6 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(page.getByText("Reprise de l'action en cours…")).toHaveCount(0, { timeout: 30_000 });
       await expect(page.getByTestId("action-before-persistence-status")).toHaveAttribute("data-persistence-status", "account", { timeout: 30_000 });
       await expect(page.getByTestId("action-creation-shell")).toHaveAttribute("data-workflow-section", "preparer", { timeout: 15_000 });
-      console.log("ROUTE_REFERENCE_RESUME_STATE", JSON.stringify(await page.evaluate(() => ({
-        href: location.href,
-        workflowSection: document.querySelector("[data-testid='action-creation-shell']")?.getAttribute("data-workflow-section"),
-        subsection: document.querySelector("[data-active-subsection]")?.getAttribute("data-active-subsection"),
-        headings: Array.from(document.querySelectorAll("h1,h2,h3")).map((heading) => heading.textContent?.trim()).filter(Boolean),
-        nav: Array.from(document.querySelectorAll("[data-testid='action-creation-section-nav'] button")).map((button) => ({ text: button.innerText.trim(), current: button.getAttribute("aria-current") })),
-        persistence: document.querySelector("[data-testid='action-before-persistence-status']")?.getAttribute("data-persistence-status"),
-      }))));
       const plannedRoutePanel = page.getByRole("region", { name: "Itinéraire facultatif" });
       await expect(plannedRoutePanel).toBeVisible();
       const imageMethod = plannedRoutePanel.getByRole("group", { name: "Méthode de saisie · Parcours prévu", exact: true });
@@ -68,12 +60,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       const finalizeResponse = await finalizePromise;
       expect(finalizeResponse.status()).toBe(200);
       await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
-      console.log("ROUTE_REFERENCE_UPLOAD_STATE", JSON.stringify(await imagePanel.evaluate((panel) => ({
-        text: panel.innerText,
-        buttons: Array.from(panel.querySelectorAll("button")).map((button) => ({ text: button.innerText.trim(), disabled: button.disabled })),
-        imageAlt: Array.from(panel.querySelectorAll("img")).map((image) => image.alt),
-      }))));
-      await expect(imageMethod.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect(imagePanel.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible({ timeout: 15_000 });
 
       let failCleanup = true;
       await page.route(`**/api/actions/${actionId}/media/intents`, async (route) => {
