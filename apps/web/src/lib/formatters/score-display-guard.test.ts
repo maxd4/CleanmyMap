@@ -6,7 +6,7 @@ const SOURCE_ROOTS = [
   resolve(__dirname, "../../components"),
   resolve(__dirname, "../../app/(app)"),
 ];
-const LEGACY_SCORE_DISPLAY = /(?:\/\s*100(?!\d)|\bsur\s+100\b)/i;
+const LEGACY_SCORE_DISPLAY = /(?:\/\s*100(?!\d)(?!\s*m\b)|\bsur\s+100\b)/i;
 const TECHNICAL_SCORE_FORMULA =
   /^\s*const offset = circumference - \(safeValue \/ 100\) \* circumference;\s*$/;
 const BUBBLE_ANCHOR_CONVERSION_FILE = resolve(
@@ -20,7 +20,7 @@ const AI_COLLECTION_SCENARIO_PANEL_FILE = resolve(
   "../../components/learn/ai-collection-scenario-panel.tsx",
 );
 const AI_COLLECTION_PERCENT_CONVERSION =
-  /(?:buttTreatmentFraction|percent|recyclePercent|treatmentPercent|yieldPercent|0\), 0\))\s*\/\s*100\b/;
+  /(?:buttTreatmentFraction|percent|recyclePercent|treatmentPercent|yieldPercent|0\), 0\)|typeof parsed === "number" && parsed <= 100 \? parsed)\s*\/\s*100\b/;
 const THEORETICAL_RELEVANCE_CARD = resolve(
   __dirname,
   "../../components/sections/rubriques/route/components/route-pollution-relevance-card.tsx",

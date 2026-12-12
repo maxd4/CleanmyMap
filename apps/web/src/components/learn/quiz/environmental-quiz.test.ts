@@ -34,6 +34,7 @@ describe("EnvironmentalQuiz", () => {
     "conséquences indirectes",
     "questions contre-intuitives",
     "cas-limites",
+    "mini-enquetes",
   ] as const;
 
   it("covers both access types and preserves the reasoning mix", () => {
@@ -73,7 +74,7 @@ describe("EnvironmentalQuiz", () => {
         reasoningTypes.includes(question.reasoningType as (typeof reasoningTypes)[number]),
       ),
     ).toBe(true);
-    expect(new Set(QUIZ_QUESTIONS.map((question) => question.reasoningType)).size).toBe(7);
+    expect(new Set(QUIZ_QUESTIONS.map((question) => question.reasoningType)).size).toBe(8);
     expect(QUIZ_QUESTIONS.every((question) => getQuizAccessTypesForQuestion(question).length > 0)).toBe(true);
     expect(QUIZ_QUESTIONS.every((question) => ["low", "medium", "high"].includes(getQuizTrapLevel(question)))).toBe(true);
   });
@@ -153,12 +154,12 @@ describe("EnvironmentalQuiz", () => {
     expect(2 >= 2 && nextQuestions.length > 0).toBe(true);
   });
 
-  it("does not offer a mini-challenge when the next reasoning deck is empty", () => {
+  it("offers a mini-challenge when the next reasoning deck has eligible questions", () => {
     const { nextReasoningType, nextQuestions } = buildMiniChallenge("cas-limites", "terrain");
 
     expect(nextReasoningType).toBe("mini-enquetes");
-    expect(nextQuestions).toHaveLength(0);
-    expect(2 >= 2 && nextQuestions.length > 0).toBe(false);
+    expect(nextQuestions.length).toBeGreaterThan(0);
+    expect(nextQuestions.every((question) => question.reasoningType === nextReasoningType)).toBe(true);
   });
 
   it("rewrites the weakest questions as tricky true-false prompts", () => {
