@@ -29,6 +29,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(page.getByTestId("action-creation-shell")).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId("action-creation-shell")).toHaveAttribute("data-workflow-section", "preparer", { timeout: 15_000 });
       await expect(page.getByText("Reprise de l'action en cours…")).toHaveCount(0, { timeout: 30_000 });
+      await expect(page.getByTestId("action-before-persistence-status")).toHaveAttribute("data-persistence-status", "account", { timeout: 30_000 });
       const plannedRoutePanel = page.getByRole("region", { name: "Itinéraire facultatif" });
       await expect(plannedRoutePanel).toBeVisible();
       const imageMethod = plannedRoutePanel.getByRole("group", { name: "Méthode de saisie · Parcours prévu", exact: true });
