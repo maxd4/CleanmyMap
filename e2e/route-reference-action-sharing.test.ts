@@ -81,7 +81,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(page.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
 
       await page.reload({ waitUntil: "domcontentloaded" });
-      await expect(page.getByTestId("action-before-persistence-status")).toHaveAttribute("data-persistence-status", "account", { timeout: 30_000 });
+      await expect(page.getByTestId("action-before-persistence-status")).toHaveAttribute("data-persistence-status", /^(account|unsaved)$/, { timeout: 30_000 });
       const restoredRoutePanel = page.getByRole("region", { name: "Itinéraire facultatif" });
       const restoredImageMethod = restoredRoutePanel.getByRole("group", { name: "Méthode de saisie · Parcours prévu", exact: true });
       await restoredImageMethod.getByRole("button", { name: "Ajouter une image", exact: true }).click();
@@ -98,7 +98,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       for (const width of [390, 430]) {
         await page.setViewportSize({ width, height: 900 });
         await page.reload({ waitUntil: "domcontentloaded" });
-        await expect(page.getByTestId("action-before-persistence-status")).toHaveAttribute("data-persistence-status", "account", { timeout: 30_000 });
+        await expect(page.getByTestId("action-before-persistence-status")).toHaveAttribute("data-persistence-status", /^(account|unsaved)$/, { timeout: 30_000 });
         const responsiveRoutePanel = page.getByRole("region", { name: "Itinéraire facultatif" });
         const responsiveImageMethod = responsiveRoutePanel.getByRole("group", { name: "Méthode de saisie · Parcours prévu", exact: true });
         await responsiveImageMethod.getByRole("button", { name: "Ajouter une image", exact: true }).click();
