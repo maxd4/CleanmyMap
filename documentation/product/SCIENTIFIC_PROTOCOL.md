@@ -452,6 +452,49 @@ Le facteur par défaut configurable est `0,35 kgCO₂e/kWh` pour des serveurs ma
 
 ### Convergence scientifique des estimateurs (CleanMyMap et « Mon empreinte IA »)
 
+#### Preuves publiques d'entraînement et d'inférence IA
+
+`training-impact.ts` est l'unique owner des preuves publiques par modèle, version
+et phase; `model-catalog.ts` reste l'owner des identités stables et
+`scientific-registry.ts` celui des facteurs physiques utilisés par le calcul
+personnel. Une preuve garde sa frontière, sa provenance métrique, sa version de
+source et sa couverture. `PUE`, carbone location-based/market-based, eau
+consommée/prélevée, sémantique des tokens, filiation et benchmarks restent
+distincts; toute information absente vaut `NA`, jamais zéro ni estimation
+implicite. Une énergie issue de GPU-heures × puissance de pointe est dérivée;
+les fiches Meta indiquent un ajustement PUE dans leur méthode, sans exposer un
+ratio PUE individuel. Aucun facteur PUE additionnel ne s'y applique.
+
+La preuve BLOOM de pré-entraînement (433 196 kWh dynamiques, 24,69 tCO₂e dans
+cette frontière) et l'observation d'inférence expérimentale (914 kWh en 18
+jours, environ 340 kgCO₂e pour une instance) sont séparées; leurs frontières
+ne donnent ni ratio d'amortissement validé ni coût par requête universel. Le
+tableau fournisseur Llama 3/3.1 montre HumanEval 0-shot pass@1 de 60,4 % puis
+72,6 % et 390 t puis 420 tCO₂e déclarées sur deux entraînements distincts; la
+différence n'est pas le coût incrémental d'une mise à jour. Pour Llama 3.2,
+QLoRA est un post-entraînement d'adaptateur distinct du pré-entraînement. Meta
+rapporte 460 000 GPU-heures pour le Llama 3.2 3B et 1 600 pour QLoRA, à 700 W
+de pointe ajustés PUE : le checkpoint BF16 après SFT passe par un cycle SFT
+QAT, puis le backbone QAT gelé reçoit les adaptateurs LoRA avant le DPO. Les
+énergies nominales dérivées sont respectivement
+322 000 et 1 120 kWh (`DERIVED`), pas des mesures instrumentées; le ratio PUE
+reste `NA`. Voir les [cartes Meta Llama 3.2](https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/MODEL_CARD.md)
+et [Llama 3.1](https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/MODEL_CARD.md).
+La publication Google sur Gemini Apps (requête texte
+médiane, mai 2025) donne 0,24 Wh, 0,03 gCO₂e et 0,26 mL d'eau consommée; elle
+ne s'étend pas aux autres modèles ou à l'entraînement. DeepSeek-R1-Distill-
+Qwen-7B garde énergie, carbone et eau à `NA`; les 800 000 exemples de
+distillation et le modèle enseignant ne déterminent pas un coût énergétique.
+
+Les ratios énergie/énergie exigent des identifiants et versions non vides, une
+phase d'entraînement compatible avec l'inférence, des résultats positifs,
+finis, et des frontières/méthodes qualifiées identiques. Les exemples
+d'allocation, d'amortissement et d'équivalence restent personnalisables,
+éphémères et explicitement fictifs; ils n'ajoutent aucune énergie au bilan
+personnel, aux quotas, objectifs, historiques ou XP. Un gain par tâche et
+l'effet rebond sont présentés séparément. Aucun ratio de tokens ne représente
+un rapport de pollution.
+
 L'estimateur d'impact du site (`constants-core.ts` dérivant directement les valeurs de référence US depuis le registre) et le module d'usage individuel « Mon empreinte IA » partagent le registre canonique unique de facteurs versionnés (`SCIENTIFIC_FACTOR_REGISTRY` dans `apps/web/src/lib/environmental-impact-estimator/scientific-registry.ts`) tout en maintenant une séparation hermétique de leurs périmètres comptables :
 
 1. **Cloisonnement des périmètres comptables** :

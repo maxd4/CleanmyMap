@@ -11,15 +11,7 @@ import type { MultimodalCategory, ScientificConfidenceLevel } from "./scientific
  *    pas des multiplicateurs énergétiques arbitraires.
  */
 
-export type AiModelPublisher =
-  | "OpenAI"
-  | "Anthropic"
-  | "Mistral AI"
-  | "Meta"
-  | "DeepSeek"
-  | "Google"
-  | "Alibaba"
-  | "Other";
+export type AiModelPublisher = "OpenAI" | "Anthropic" | "Mistral AI" | "Meta" | "BigScience" | "DeepSeek" | "Google" | "Alibaba" | "Other";
 
 export type WeightsAvailability = "open_source" | "open_weights" | "proprietary";
 
@@ -97,6 +89,7 @@ export const STANDARD_HOSTERS = {
     defaultRegion: "US",
     defaultPue: 1.10,
   },
+  GOOGLE_GEMINI_APPS: { id: "google_gemini_apps", name: "Google Gemini Apps service" },
   MISTRAL_DIRECT: {
     id: "mistral_plateforme",
     name: "Mistral La Plateforme",
@@ -351,6 +344,12 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
   },
 
   // 4. META
+  { id: "bigscience/bloom", name: "BLOOM", version: "176B", publisher: "BigScience", supportedModalities: ["text"], weightsAvailability: "open_weights", license: "BigScience BLOOM RAIL 1.0", architecture: { type: "dense", totalParametersBillion: 176, activeParametersBillion: 176, isReasoningModel: false }, possibleHosters: [STANDARD_HOSTERS.LOCAL_SELF_HOSTED], verifiableSources: ["https://huggingface.co/bigscience/bloom"], notes: "Stable model identity; training evidence remains in training-impact.ts." },
+  { id: "meta-llama/llama-3-8b-instruct", name: "Llama 3 8B Instruct", version: "3", publisher: "Meta", supportedModalities: ["text"], weightsAvailability: "open_weights", license: "Llama 3 Community License", architecture: { type: "dense", totalParametersBillion: 8, activeParametersBillion: 8, isReasoningModel: false }, possibleHosters: [STANDARD_HOSTERS.AWS_BEDROCK, STANDARD_HOSTERS.TOGETHER_AI, STANDARD_HOSTERS.LOCAL_SELF_HOSTED], verifiableSources: ["https://ai.meta.com/blog/meta-llama-3/"] },
+  { id: "meta-llama/llama-3.2-3b-instruct", name: "Llama 3.2 3B Instruct", version: "3.2", publisher: "Meta", supportedModalities: ["text"], weightsAvailability: "open_weights", license: "Llama 3.2 Community License", architecture: { type: "dense", totalParametersBillion: 3, activeParametersBillion: 3, isReasoningModel: false }, possibleHosters: [STANDARD_HOSTERS.AWS_BEDROCK, STANDARD_HOSTERS.TOGETHER_AI, STANDARD_HOSTERS.LOCAL_SELF_HOSTED], verifiableSources: ["https://ai.meta.com/blog/meta-llama-3-2/"] },
+  { id: "Qwen/Qwen2.5-Math-7B", name: "Qwen2.5-Math-7B", version: "2.5", publisher: "Alibaba", supportedModalities: ["text"], weightsAvailability: "open_weights", license: "Apache-2.0", architecture: { type: "dense", totalParametersBillion: null, activeParametersBillion: null, isReasoningModel: true }, possibleHosters: [STANDARD_HOSTERS.LOCAL_SELF_HOSTED], verifiableSources: ["https://huggingface.co/Qwen/Qwen2.5-Math-7B"] },
+  { id: "deepseek-ai/deepseek-r1-distill-qwen-7b", name: "DeepSeek-R1-Distill-Qwen-7B", version: "2025-01-20", publisher: "DeepSeek", supportedModalities: ["text"], weightsAvailability: "open_weights", license: "Apache-2.0", architecture: { type: "dense", totalParametersBillion: null, activeParametersBillion: null, isReasoningModel: true }, possibleHosters: [STANDARD_HOSTERS.LOCAL_SELF_HOSTED, STANDARD_HOSTERS.TOGETHER_AI], verifiableSources: ["https://huggingface.co/deepseek-ai/DeepSeek-R1-Distill-Qwen-7B"], notes: "Stable identity for a distilled Qwen checkpoint; no training energy evidence is asserted." },
+  { id: "google/gemini-apps-text", name: "Gemini Apps text serving", version: "median prompt, May 2025", publisher: "Google", supportedModalities: ["text"], weightsAvailability: "proprietary", license: "Proprietary service", architecture: { type: "unreleased_proprietary", totalParametersBillion: null, activeParametersBillion: null, isReasoningModel: false }, possibleHosters: [STANDARD_HOSTERS.GOOGLE_GEMINI_APPS], verifiableSources: ["https://gemini.google.com/"], notes: "Dated median serving identity; not an underlying model architecture claim." },
   {
     id: "meta-llama/llama-3.1-8b-instruct",
     name: "Llama 3.1 8B Instruct",

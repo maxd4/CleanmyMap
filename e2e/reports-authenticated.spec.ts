@@ -111,6 +111,47 @@ test("authenticated user reaches reports generation surface", async ({ page }) =
   await expect(page.getByRole("button", { name: "Générer le PDF" })).toBeVisible();
 });
 
+test("authenticated user sees the English training simulator without persisting values", async ({ page }) => {
+  await page.context().addCookies([{ name: "cleanmymap.locale", value: "en", url: "http://localhost:3000" }]);
+  await page.addInitScript(() => {
+    localStorage.setItem("cleanmymap.locale", "en");
+    localStorage.setItem("cleanmymap.theme", "mixed");
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  let observingSimulation = false;
+  const simulationRequests: Array<{ method: string; url: string; carriesInput: boolean; sameOriginWrite: boolean }> = [];
+  page.on("request", (request) => {
+    if (!observingSimulation) return;
+    const body = request.postData() ?? "";
+    const url = request.url();
+    simulationRequests.push({
+      method: request.method(),
+      url,
+      carriesInput: ["2400", "200", "0.024", "800"].some((value) => body.includes(value) || url.includes(value)),
+      sameOriginWrite: new URL(url).origin === new URL(page.url()).origin && !["GET", "HEAD"].includes(request.method()),
+    });
+  });
+  await page.goto("/reports?tab=empreinte-ia");
+  await expect(page.getByRole("heading", { name: /Understanding models/ })).toBeVisible();
+  await expect(page.getByText("Gesture capture and robotization", { exact: true })).toBeVisible();
+  expect(await page.locator("html").evaluate((element) => element.scrollWidth <= window.innerWidth)).toBe(true);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("cleanmymap.locale"))).toBe("en");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("cleanmymap.theme"))).toBe("mixed");
+  const sourceSummary = page.getByText("Source and limits", { exact: true }).first();
+  await sourceSummary.focus();
+  await page.keyboard.press("Enter");
+  await expect(sourceSummary.locator("xpath=..")).toHaveAttribute("open", "");
+  const storageBefore = await page.evaluate(() => ({ local: Object.entries(localStorage), session: Object.entries(sessionStorage) }));
+  observingSimulation = true;
+  await page.getByLabel("Fictional training energy (kWh)").fill("2400");
+  await expect(page.getByText(/0.024 kWh\/person\/day/)).toBeVisible();
+  const storageAfter = await page.evaluate(() => ({ local: Object.entries(localStorage), session: Object.entries(sessionStorage) }));
+  expect(storageAfter).toEqual(storageBefore);
+  observingSimulation = false;
+  expect(simulationRequests.filter((request) => request.carriesInput)).toEqual([]);
+  expect(simulationRequests.filter((request) => request.sameOriginWrite)).toEqual([]);
+});
+
 test("generates, consults, shares and revokes a report in ephemeral Supabase", async ({ page, browser }) => {
   test.skip(
     process.env.CMM_SUPABASE_TEST_ENVIRONMENT !== "ephemeral",

@@ -52,6 +52,49 @@ test.describe("Reports public and protected boundaries", () => {
     }
   });
 
+  test("renders the fictional training simulator in French on mobile without persisting inputs", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    let observingSimulation = false;
+    const simulationRequests: Array<{ method: string; url: string; carriesInput: boolean; sameOriginWrite: boolean }> = [];
+    page.on("request", (request) => {
+      if (!observingSimulation) return;
+      const body = request.postData() ?? "";
+      const url = request.url();
+      simulationRequests.push({
+        method: request.method(),
+        url,
+        carriesInput: ["2400", "200", "0.024", "800"].some((value) => body.includes(value) || url.includes(value)),
+        sameOriginWrite: new URL(url).origin === new URL(page.url()).origin && !["GET", "HEAD"].includes(request.method()),
+      });
+    });
+    await page.goto("/reports?tab=empreinte-ia");
+    await expect(page.getByRole("heading", { name: /Comprendre les modèles/ })).toBeVisible();
+    const table = page.getByRole("table", { name: "Registre des preuves scientifiques" });
+    await expect(table).toBeVisible();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("cleanmymap.locale"))).toBe("fr");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("cleanmymap.theme"))).toBe("mixed");
+    const horizontalOverflow = await page.evaluate(() => [...document.querySelectorAll("body *")].flatMap((node) => {
+      const rect = node.getBoundingClientRect();
+      return rect.right > window.innerWidth + 1 ? [{ tag: node.tagName, className: typeof node.className === "string" ? node.className : "", right: Math.round(rect.right), width: Math.round(rect.width) }] : [];
+    }).slice(0, 10));
+    expect(await page.locator("html").evaluate((element) => element.scrollWidth <= window.innerWidth), JSON.stringify(horizontalOverflow)).toBe(true);
+    const summary = page.getByText("Source et limites", { exact: true }).first();
+    await summary.focus();
+    await page.keyboard.press("Enter");
+    await expect(summary.locator("xpath=.." )).toHaveAttribute("open", "");
+    const storageBefore = await page.evaluate(() => ({ local: Object.entries(localStorage), session: Object.entries(sessionStorage) }));
+    observingSimulation = true;
+    await page.getByLabel("Énergie d'entraînement fictive (kWh)").fill("2400");
+    await expect(page.getByText(/0,024 kWh\/personne\/jour/)).toBeVisible();
+    await page.getByLabel("Développement incrémental (kWh)").fill("200");
+    await expect(page.getByText(/800 tâches comparables/)).toBeVisible();
+    const storageAfter = await page.evaluate(() => ({ local: Object.entries(localStorage), session: Object.entries(sessionStorage) }));
+    expect(storageAfter).toEqual(storageBefore);
+    observingSimulation = false;
+    expect(simulationRequests.filter((request) => request.carriesInput)).toEqual([]);
+    expect(simulationRequests.filter((request) => request.sameOriginWrite)).toEqual([]);
+  });
+
   test("executes public library filters and preserves an explicit empty or unavailable state", async ({ page }) => {
     await page.route("**/api/reports/library?*", async (route) => {
       await route.fulfill({
