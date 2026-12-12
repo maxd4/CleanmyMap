@@ -31,7 +31,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(page.getByText("Reprise de l'action en cours…")).toHaveCount(0, { timeout: 30_000 });
       const plannedRoutePanel = page.getByRole("region", { name: "Itinéraire facultatif" });
       await expect(plannedRoutePanel).toBeVisible();
-      const imageMethod = plannedRoutePanel.getByRole("group", { name: "Méthode de saisie · parcours prévu" });
+      const imageMethod = plannedRoutePanel.getByRole("group", { name: "Méthode de saisie · Parcours prévu", exact: true });
       await imageMethod.getByRole("button", { name: "Ajouter une image", exact: true }).click();
       const imagePanel = plannedRoutePanel.getByRole("region", { name: "Image de référence privée" });
       const openImageButton = imagePanel.getByRole("button", { name: "Ajouter une image", exact: true });
@@ -80,7 +80,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
 
       await page.reload({ waitUntil: "domcontentloaded" });
       const restoredRoutePanel = page.getByRole("region", { name: "Itinéraire facultatif" });
-      const restoredImageMethod = restoredRoutePanel.getByRole("group", { name: "Méthode de saisie · parcours prévu" });
+      const restoredImageMethod = restoredRoutePanel.getByRole("group", { name: "Méthode de saisie · Parcours prévu", exact: true });
       await restoredImageMethod.getByRole("button", { name: "Ajouter une image", exact: true }).click();
       const restoredImagePanel = restoredRoutePanel.getByRole("region", { name: "Image de référence privée" });
       await expect(restoredImagePanel.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible();
@@ -96,7 +96,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
         await page.setViewportSize({ width, height: 900 });
         await page.reload({ waitUntil: "domcontentloaded" });
         const responsiveRoutePanel = page.getByRole("region", { name: "Itinéraire facultatif" });
-        const responsiveImageMethod = responsiveRoutePanel.getByRole("group", { name: "Méthode de saisie · parcours prévu" });
+        const responsiveImageMethod = responsiveRoutePanel.getByRole("group", { name: "Méthode de saisie · Parcours prévu", exact: true });
         await responsiveImageMethod.getByRole("button", { name: "Ajouter une image", exact: true }).click();
         const responsiveImagePanel = responsiveRoutePanel.getByRole("region", { name: "Image de référence privée" });
         await expect(responsiveImagePanel.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible();
