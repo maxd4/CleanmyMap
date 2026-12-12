@@ -106,7 +106,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(postDeleteImagePanel.getByText("première-image.png")).toHaveCount(0, { timeout: 15_000 });
       await expect(postDeleteImagePanel.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
 
-      const cleanupPath = `${actionId}/cleanup-retry.png`;
+      const cleanupPath = `${actionId}/${crypto.randomUUID()}.png`;
       await seedRouteReferenceCleanupFixture(actionId, cleanupPath);
       for (const width of [390, 430]) {
         await page.setViewportSize({ width, height: 900 });
