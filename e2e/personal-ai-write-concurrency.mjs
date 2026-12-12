@@ -67,35 +67,29 @@ function serviceSession(sql) {
     commit;`;
 }
 
-function addConcurrencyBarrier(sql, waitForPeer) {
-  const wait = waitForPeer ? `do $$ declare v_ready boolean := false; v_attempt integer; begin
-    for v_attempt in 1..3000 loop
-      select exists (select 1 from pg_locks where locktype = 'advisory' and mode = 'ExclusiveLock'
-        and not granted and pid <> pg_backend_pid() and classid = ((${barrierKey}::bigint >> 32) & 4294967295)::oid
-        and objid = (${barrierKey}::bigint & 4294967295)::oid and objsubid = 1) into v_ready;
-      if v_ready then exit; end if;
-      if v_attempt = 3000 then raise exception 'Personal AI concurrency barrier timed out'; end if;
-      perform pg_sleep(0.01);
-    end loop;
-  end $$;` : "";
-  return sql.replace("begin; set local role service_role;",
-    `begin; select pg_advisory_lock(${barrierKey}); ${wait} select pg_advisory_unlock(${barrierKey}); set local role service_role;`);
+function addConcurrencyBarrier(sql, sessionKey, peerKey) {
+  return sql.replace("begin; set local role service_role;", `begin;
+    select pg_advisory_lock(${sessionKey});
+    do $$ declare v_peer_ready boolean := false; v_attempt integer; begin
+      for v_attempt in 1..3000 loop
+        select exists (select 1 from pg_locks where locktype = 'advisory' and mode = 'ExclusiveLock'
+          and granted and pid <> pg_backend_pid()
+          and classid = ((${peerKey}::bigint >> 32) & 4294967295)::oid
+          and objid = (${peerKey}::bigint & 4294967295)::oid and objsubid = 1) into v_peer_ready;
+        if v_peer_ready then exit; end if;
+        if v_attempt = 3000 then raise exception 'Personal AI concurrency barrier timed out'; end if;
+        perform pg_sleep(0.01);
+      end loop;
+    end $$;
+    select pg_advisory_unlock(${sessionKey});
+    set local role service_role;`);
 }
 
 async function concurrentPair(firstSql, secondSql) {
-  const first = query(addConcurrencyBarrier(firstSql, true));
-  await query(`do $$ declare v_ready boolean := false; v_attempt integer; begin
-    for v_attempt in 1..300 loop
-      if pg_try_advisory_lock(${barrierKey}) then
-        perform pg_advisory_unlock(${barrierKey});
-        perform pg_sleep(0.05);
-      else
-        v_ready := true; exit;
-      end if;
-    end loop;
-    if not v_ready then raise exception 'Personal AI concurrency barrier timed out'; end if;
-  end $$;`, 20_000);
-  const second = query(addConcurrencyBarrier(secondSql, false));
+  const firstKey = barrierKey;
+  const secondKey = barrierKey + 1;
+  const first = query(addConcurrencyBarrier(firstSql, firstKey, secondKey));
+  const second = query(addConcurrencyBarrier(secondSql, secondKey, firstKey));
   return Promise.allSettled([first, second]);
 }
 
