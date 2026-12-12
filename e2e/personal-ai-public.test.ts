@@ -54,6 +54,7 @@ test("anonymous user calculates a qualified AI footprint without private writes"
   await page.getByLabel("Métal (basic_ppe_with_care)").check();
   await page.getByLabel("Verre (basic_ppe_with_care)").check();
   await page.getByLabel(/Confirmer que le flux verre/).check();
+  await page.getByLabel("Déchet résiduel mélangé (basic_ppe_with_care)").check();
   const planningMode = page.getByLabel("Mode de planification");
   await expect(planningMode.locator("option")).toHaveCount(4);
   await planningMode.selectOption("local");
@@ -109,6 +110,7 @@ test("resolves an exact EcoLogits model and carries its estimate into the V2 col
   await page.getByLabel("Métal (basic_ppe_with_care)").check();
   await page.getByLabel("Verre (basic_ppe_with_care)").check();
   await page.getByLabel(/Confirmer que le flux verre/).check();
+  await page.getByLabel("Déchet résiduel mélangé (basic_ppe_with_care)").check();
   await expect(page.getByText(/Position choisie/)).toBeVisible();
   await expect(page.getByText("CO₂e indépendant")).toBeVisible();
   await expect(page.getByText("Eau indépendante")).toBeVisible();
