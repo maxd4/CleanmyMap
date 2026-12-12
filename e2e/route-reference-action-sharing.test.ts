@@ -81,12 +81,13 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(page.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
 
       await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(page.getByTestId("action-before-persistence-status")).toHaveAttribute("data-persistence-status", "account", { timeout: 30_000 });
       const restoredRoutePanel = page.getByRole("region", { name: "Itinéraire facultatif" });
       const restoredImageMethod = restoredRoutePanel.getByRole("group", { name: "Méthode de saisie · Parcours prévu", exact: true });
       await restoredImageMethod.getByRole("button", { name: "Ajouter une image", exact: true }).click();
       const restoredImagePanel = restoredRoutePanel.getByRole("region", { name: "Image de référence privée" });
-      await expect(restoredImagePanel.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible();
       await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
+      await expect(restoredImagePanel.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible({ timeout: 15_000 });
       const priorCard = page.locator("div.rounded-xl").filter({ hasText: "première-image.png" });
       await priorCard.getByRole("button", { name: "Supprimer" }).click();
       await expect(page.getByText("première-image.png")).toHaveCount(0, { timeout: 15_000 });
@@ -97,12 +98,13 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       for (const width of [390, 430]) {
         await page.setViewportSize({ width, height: 900 });
         await page.reload({ waitUntil: "domcontentloaded" });
+        await expect(page.getByTestId("action-before-persistence-status")).toHaveAttribute("data-persistence-status", "account", { timeout: 30_000 });
         const responsiveRoutePanel = page.getByRole("region", { name: "Itinéraire facultatif" });
         const responsiveImageMethod = responsiveRoutePanel.getByRole("group", { name: "Méthode de saisie · Parcours prévu", exact: true });
         await responsiveImageMethod.getByRole("button", { name: "Ajouter une image", exact: true }).click();
         const responsiveImagePanel = responsiveRoutePanel.getByRole("region", { name: "Image de référence privée" });
-        await expect(responsiveImagePanel.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible();
         await expect(page.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
+        await expect(responsiveImagePanel.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible({ timeout: 15_000 });
         await expect(page.getByText("nettoyage-à-reprendre.png")).toBeVisible({ timeout: 15_000 });
         if (width === 390) {
           await page.getByRole("button", { name: "Réessayer le nettoyage" }).click();
