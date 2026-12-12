@@ -15,7 +15,8 @@ export function isMissingMediaStorageObjectError(error: unknown): boolean {
     candidate.status === 404 ||
     candidate.statusCode === 404 ||
     candidate.code === "404" ||
-    candidate.code === "not_found"
+    candidate.code === "not_found" ||
+    candidate.code === "NoSuchKey"
   );
 }
 

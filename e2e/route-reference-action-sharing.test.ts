@@ -97,22 +97,14 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await priorCard.getByRole("button", { name: "Supprimer" }).click();
       const deleteResponse = await deleteResponsePromise;
       expect(deleteResponse.status()).toBe(200);
-      const restoredPriorFilename = restoredImagePanel.getByText("première-image.png");
-      if (await restoredPriorFilename.count()) {
-        const retryCleanup = priorCard.getByRole("button", { name: "Réessayer le nettoyage", exact: true });
-        await expect(retryCleanup).toBeVisible();
-        const retryResponsePromise = page.waitForResponse((response) =>
-          response.request().method() === "POST"
-          && new URL(response.url()).pathname === `/api/actions/${actionId}/media/intents`
-          && response.request().postDataJSON()?.operation === "remove_route_reference",
-        );
-        await retryCleanup.click();
-        const retryResponse = await retryResponsePromise;
-        const retryBody = await retryResponse.json() as { error?: string };
-        expect(retryResponse.status(), `Storage cleanup retry failed: ${retryBody.error ?? "unknown response"}`).toBe(200);
-      }
-      await expect(restoredImagePanel.getByText("première-image.png")).toHaveCount(0, { timeout: 15_000 });
-      await expect(restoredImagePanel.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await expect(page.getByTestId("action-before-persistence-status")).toHaveAttribute("data-persistence-status", /^(account|unsaved)$/, { timeout: 30_000 });
+      const postDeleteRoutePanel = page.getByRole("region", { name: "Itinéraire facultatif" });
+      const postDeleteImageMethod = postDeleteRoutePanel.getByRole("group", { name: "Méthode de saisie · Parcours prévu", exact: true });
+      await postDeleteImageMethod.getByRole("button", { name: "Ajouter une image", exact: true }).click();
+      const postDeleteImagePanel = postDeleteRoutePanel.getByRole("region", { name: "Image de référence privée" });
+      await expect(postDeleteImagePanel.getByText("première-image.png")).toHaveCount(0, { timeout: 15_000 });
+      await expect(postDeleteImagePanel.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
 
       const cleanupPath = `${actionId}/cleanup-retry.png`;
       await seedRouteReferenceCleanupFixture(actionId, cleanupPath);

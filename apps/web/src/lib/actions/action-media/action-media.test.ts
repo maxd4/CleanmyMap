@@ -500,6 +500,26 @@ describe("action media contract continuation", () => {
     expect(supabase.__signedUrl).not.toHaveBeenCalled();
   });
 
+  it("treats Supabase Storage NoSuchKey as an already-cleaned route reference", async () => {
+    const removed = { ...readyMedia, purpose: "route_reference", upload_state: "failed", failure_reason: "user_removed" };
+    const supabase = makeSupabase({
+      action,
+      editors: ["user-1"],
+      existingMedia: removed,
+      storageError: { status: 400, statusCode: "404", code: "NoSuchKey" },
+    });
+
+    const items = await listActionMedia(supabase as never, {
+      actionId: action.id,
+      ...ownerIdentity,
+      identity: ownerIdentity,
+      purpose: "route_reference",
+    });
+
+    expect(items).toEqual([]);
+    expect(supabase.__storageInfo).toHaveBeenCalledWith(removed.storage_path);
+  });
+
   it("records removal before storage cleanup and retries an interrupted cleanup idempotently", async () => {
     let attempts = 0;
     let objectPresent = true;
