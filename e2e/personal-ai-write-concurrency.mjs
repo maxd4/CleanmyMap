@@ -4,15 +4,19 @@ import { resolveLocalEphemeralDbUrl, runLocalPsqlQuery } from "./supabase-local-
 
 const owner = "personal-ai-concurrency-proof";
 const barrierKey = 918273646701;
+const queryTimeoutMs = 20_000;
+const barrierPollIntervalMs = 10;
+const barrierMaxWaitMs = 15_000;
+const barrierMaxAttempts = Math.floor(barrierMaxWaitMs / barrierPollIntervalMs);
 const firstPeriod = { start: "2026-11-01T00:00:00Z", end: "2026-11-07T23:59:59Z" };
 const overlapPeriod = { start: "2026-11-06T00:00:00Z", end: "2026-11-12T23:59:59Z" };
 let currentPhase = "INIT";
 
-function query(sql, timeoutMs = 20_000) {
+function query(sql, timeoutMs = queryTimeoutMs) {
   return runLocalPsqlQuery(sql, { timeoutMs, errorLabel: "Personal AI write concurrency proof failed" }).catch((error) => {
     const sqlState = extractSqlState(error);
     const detail = redactSqlDiagnostic(error);
-    const safeError = new Error(`${sqlState ? `SQLSTATE ${sqlState}: ` : ""}${detail || "PostgreSQL command failed"}`);
+    const safeError = new Error(detail || "PostgreSQL command failed");
     safeError.sqlState = sqlState;
     safeError.cause = undefined;
     throw safeError;
@@ -98,26 +102,26 @@ export function addConcurrencyBarrier(sql, sessionKey = barrierKey) {
   const start = "begin; set local role service_role;";
   assert.ok(sql.includes(start), "service session must expose its transaction setup marker");
   return sql.replace(start, () => `begin;
-    do $$ begin perform pg_advisory_lock_shared(${sessionKey}); end; $$;
-    do $$ begin perform pg_advisory_unlock_shared(${sessionKey}); end; $$;
+    do $$ begin perform pg_advisory_lock_shared(${sessionKey}); END; $$;
+    do $$ begin perform pg_advisory_unlock_shared(${sessionKey}); END; $$;
     set local role service_role;`);
 }
 
 export function concurrencyCoordinatorSql(sessionKey = barrierKey) {
   return `do $$ declare v_waiters integer := 0; v_attempt integer; begin
     perform pg_advisory_lock(${sessionKey});
-    for v_attempt in 1..3000 loop
+    for v_attempt in 1..${barrierMaxAttempts} loop
       select count(*)::integer into v_waiters from pg_locks
       where locktype = 'advisory' and mode = 'ShareLock' and not granted
         and pid <> pg_backend_pid()
         and classid = ((${sessionKey}::bigint >> 32) & 4294967295)::oid
         and objid = (${sessionKey}::bigint & 4294967295)::oid and objsubid = 1;
       if v_waiters = 2 then exit; end if;
-      if v_attempt = 3000 then raise exception 'Personal AI concurrency barrier timed out'; end if;
-      perform pg_sleep(0.01);
+      if v_attempt = ${barrierMaxAttempts} then raise exception 'Personal AI concurrency barrier timed out'; END IF;
+      perform pg_sleep(${barrierPollIntervalMs / 1000});
     end loop;
     perform pg_advisory_unlock(${sessionKey});
-  end; $$;`;
+  END; $$;`;
 }
 
 export function assertExpectedOverlapOutcomes(results) {

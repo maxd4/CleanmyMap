@@ -13,10 +13,12 @@ const serviceSql = "begin; set local role service_role; select 1; commit;";
 test("generated multi-session SQL preserves PostgreSQL dollar delimiters", () => {
   const worker = addConcurrencyBarrier(serviceSql, 918273646701);
   const coordinator = concurrencyCoordinatorSql(918273646701);
-  assert.match(worker, /do \$\$ begin perform pg_advisory_lock_shared\(918273646701\); end; \$\$;/);
-  assert.match(worker, /do \$\$ begin perform pg_advisory_unlock_shared\(918273646701\); end; \$\$;/);
+  assert.match(worker, /do \$\$ begin perform pg_advisory_lock_shared\(918273646701\); END; \$\$;/);
+  assert.match(worker, /do \$\$ begin perform pg_advisory_unlock_shared\(918273646701\); END; \$\$;/);
   assert.match(coordinator, /^do \$\$/);
-  assert.match(coordinator, /end; \$\$;$/);
+  assert.match(coordinator, /END; \$\$;$/);
+  assert.match(coordinator, /for v_attempt in 1\.\.1500 loop/);
+  assert.match(coordinator, /if v_attempt = 1500 then raise exception 'Personal AI concurrency barrier timed out'; END IF;/);
   assert.doesNotMatch(`${worker}\n${coordinator}`, /do \$(?!\$)/);
 });
 
