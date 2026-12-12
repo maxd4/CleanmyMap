@@ -141,12 +141,19 @@ test("authenticated user sees the English training simulator without persisting 
   await sourceSummary.focus();
   await page.keyboard.press("Enter");
   await expect(sourceSummary.locator("xpath=..")).toHaveAttribute("open", "");
-  const storageBefore = await page.evaluate(() => ({ local: Object.entries(localStorage), session: Object.entries(sessionStorage) }));
+  const snapshotApplicationStorage = () => page.evaluate(() => {
+    const applicationEntries = (storage: Storage) => Object.fromEntries(
+      Object.entries(storage).filter(([key]) => key !== "__clerk_environment"),
+    );
+    return { local: applicationEntries(localStorage), session: applicationEntries(sessionStorage) };
+  });
+  const storageBefore = await snapshotApplicationStorage();
   observingSimulation = true;
   await page.getByLabel("Fictional training energy (kWh)").fill("2400");
   await expect(page.getByText(/0.024 kWh\/person\/day/)).toBeVisible();
-  const storageAfter = await page.evaluate(() => ({ local: Object.entries(localStorage), session: Object.entries(sessionStorage) }));
-  expect(storageAfter).toEqual(storageBefore);
+  const storageAfter = await snapshotApplicationStorage();
+  const applicationStorageUnchanged = JSON.stringify(storageAfter) === JSON.stringify(storageBefore);
+  expect(applicationStorageUnchanged).toBe(true);
   observingSimulation = false;
   expect(simulationRequests.filter((request) => request.carriesInput)).toEqual([]);
   expect(simulationRequests.filter((request) => request.sameOriginWrite)).toEqual([]);

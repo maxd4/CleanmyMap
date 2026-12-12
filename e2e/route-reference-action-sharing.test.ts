@@ -123,14 +123,18 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
         const mediaListResponse = await mediaListResponsePromise;
         expect(mediaListResponse.status()).toBe(200);
         const mediaList = await mediaListResponse.json() as { items?: Array<{ originalName?: string }> };
-        expect(mediaList.items?.map((item) => item.originalName)).toContain("nettoyage-à-reprendre.png");
+        const mediaNames = mediaList.items?.map((item) => item.originalName) ?? [];
         const responsiveImagePanel = responsiveRoutePanel.getByRole("region", { name: "Image de référence privée" });
         await expect(page.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
         await expect(responsiveImagePanel.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible({ timeout: 15_000 });
-        await expect(page.getByText("nettoyage-à-reprendre.png")).toBeVisible({ timeout: 15_000 });
         if (width === 390) {
+          expect(mediaNames).toContain("nettoyage-à-reprendre.png");
+          await expect(page.getByText("nettoyage-à-reprendre.png")).toBeVisible({ timeout: 15_000 });
           await page.getByRole("button", { name: "Réessayer le nettoyage" }).click();
           await expect(page.getByText("nettoyage-à-reprendre.png")).toHaveCount(0, { timeout: 15_000 });
+        } else {
+          expect(mediaNames).not.toContain("nettoyage-à-reprendre.png");
+          await expect(page.getByText("nettoyage-à-reprendre.png")).toHaveCount(0);
         }
       }
     } finally {
