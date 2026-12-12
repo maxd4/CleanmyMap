@@ -396,6 +396,22 @@ moteur.
 
 ## Empreinte IA et scénarios de collecte
 
+Le registre de traitement annexe distingue ordures résiduelles additionnelles, autres flux non recyclés, refus potentiels avant traitement et pertes après traitement. Les scénarios Paris/France, émissions induites, valorisation énergétique et suivi avant/après des déchets sont indépendants du bénéfice BNR et du bilan net contre abandon (NA). Voir le protocole scientifique.
+
+Les références territoriales distinguent recyclage global, captage, sortie du tri et part dirigée au recyclage, avec leurs périmètres et années. Le ratio d’ordures résiduelles additionnelles est modifiable et alimente les flux V2 et les graphiques, hors mégots; aucun crédit BNR ne provient de l’incinération. Voir le protocole scientifique pour les hypothèses et limites.
+
+Le calculateur affiche les contributions climatiques indicatives et la référence
+France à kWh site constants pour toute estimation cloud qualifiée, même si la
+région attribuable reste inconnue. Le catalogue des offres cloud distingue
+pays et région déclarés. Le graphique de recyclage réutilise les flux V2 et les
+fractions éditables; son classement n'est pas un classement général de
+pollution ni une preuve de recyclabilité. Les sources et limites relèvent du
+protocole scientifique canonique.
+
+Le scénario bas cloud affiche, si l'eau directe est inconnue et l'énergie IT
+disponible, une référence hydrique séparée issue du rapport OpenAI de décembre
+2026. Elle ne modifie ni les totaux de l'estimation ni la cible de collecte.
+
 La page affiche un scénario méthodologique distinct d'un million de tokens,
 avec choix d'une hypothèse énergétique et d'une région. Le facteur France 2025
 est explicitement opt-in; la valeur France 2024 reste la référence historique

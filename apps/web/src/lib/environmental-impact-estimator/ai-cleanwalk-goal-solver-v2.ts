@@ -233,7 +233,7 @@ function assertInput(i: Input) {
         assertFactor(r.waterPerTreatedButt, true, ['L_consumed/butt']);
     }
 }
-function materialFactor(r: MaterialFlow, metric: 'carbon' | 'water' | 'fossilEnergy'): number | null {
+export function materialFactor(r: MaterialFlow, metric: 'carbon' | 'water' | 'fossilEnergy'): number | null {
     if (r.destination === 'UNKNOWN')
         return null;
     if (r.destination !== 'RECYCLING')

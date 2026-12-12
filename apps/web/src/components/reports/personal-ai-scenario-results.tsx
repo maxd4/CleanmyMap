@@ -1,6 +1,8 @@
 import type { PersonalAiScenarioMatrix } from "@/lib/environmental-impact-estimator/personal-ai-scenario-estimator";
 import { ScientificTraceDetails } from "@/components/environmental-impact-estimator/scientific-trace-details";
 import { FrenchAnnualImpactComparison } from "./french-annual-impact-comparison";
+import { AiClimateContributionsPanel } from "./ai-climate-contributions-panel";
+import { OpenAiDirectWaterReference } from "./openai-water-reference";
 
 const rows = [
   ["Électricité IT", "itEnergyKwh", "kWh"],
@@ -105,7 +107,9 @@ export function PersonalAiScenarioResults({ matrix, selectedProfileId, onProfile
         })}</tr>)}</tbody>
       </table>
     </div>
+    <OpenAiDirectWaterReference estimate={scenario.results.low} isFrench={isFrench} />
     <FrenchAnnualImpactComparison series={annualReferenceSeries} isFrench={isFrench} />
+    <AiClimateContributionsPanel estimate={scenario.results.central} isFrench={isFrench} />
     <details className="rounded-xl border border-slate-200 p-4">
       <summary className="cursor-pointer font-semibold text-slate-900">{text.assumptions}</summary>
       <p className="mt-3 text-sm text-slate-700">{text.method} {scenario.results.central.methodologyTrace.version}; {text.quality} {scenario.results.central.dataQuality}; {text.profile} {selected.qualification}. {scenario.hosting.region === "UNKNOWN" ? text.unknownRegion : `${text.simulatedRegion}: ${scenario.hosting.region}.`} PUE {scenario.hosting.pue} ({scenario.hosting.qualification ?? "ASSUMPTION"}).</p>

@@ -109,7 +109,7 @@ export function AiFootprintMethodologySection({ isFrench }: Props) {
       <p className="mt-4 text-sm text-slate-700">{fr ? "Les comparables ne sont retenus qu’avec équivalence documentée et pondération justifiée. Aucun impact IA estimé ne constitue une compensation de la pollution ou de la collecte." : "Comparable models are used only with documented equivalence and justified weighting. No estimated AI impact constitutes compensation for pollution or cleanup."}</p>
     </CmmCard>
     <div className="mt-6">
-      <AiCollectionScenarioPanel carbonTargetKgCo2e={matrix ? central?.physicalTotals.operationalKgCo2e ?? null : null} sourceLabel={`${modelId || "scénario générique"} · ${profileId} · ${formattedTokens} tokens hypothétiques · ${regionChoice}`} isFrench={fr} />
+      <AiCollectionScenarioPanel carbonTargetKgCo2e={matrix ? central?.physicalTotals.operationalKgCo2e ?? null : null} cloudEstimate={central} sourceLabel={`${modelId || "scénario générique"} · ${profileId} · ${formattedTokens} tokens hypothétiques · ${regionChoice}`} isFrench={fr} />
     </div>
   </section>;
 }

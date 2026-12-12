@@ -35,7 +35,7 @@ async function setCheckbox(labelText: string, checked: boolean) {
 }
 
 async function observeDefaultCompositionCategories() {
-  for (const policyLabel of ["Plastique (basic_ppe_ok)", "Métal (basic_ppe_with_care)", "Verre (basic_ppe_with_care)"]) {
+  for (const policyLabel of ["Plastique (basic_ppe_ok)", "Métal (basic_ppe_with_care)", "Verre (basic_ppe_with_care)", "Déchet résiduel mélangé (basic_ppe_with_care)"]) {
     await setCheckbox(policyLabel, true);
   }
 }
@@ -63,6 +63,56 @@ afterEach(async () => {
 });
 
 describe("AiCollectionScenarioPanel interactions", () => {
+  it("updates recycling charts from the existing composition controls and the selected estimate", async () => {
+    await mount();
+    const cloudEstimate = { executionEnvironment: "cloud_api", physicalTotals: { facilityEnergyKwh: 345, operationalKgCo2e: 120.75 } };
+    await act(async () => { root.render(<AiCollectionScenarioPanel carbonTargetKgCo2e={120.75} cloudEstimate={cloudEstimate} sourceLabel="test" isFrench />); });
+    await observeDefaultCompositionCategories();
+    await setCheckbox("Confirmer que le flux verre", true);
+    await setLabeledSelect("Matière déclarée", "ALUMINIUM");
+    const graph = () => container.querySelector('[aria-label="Masse collectée indicative actuelle et France"]');
+    expect(graph()).toBeTruthy();
+    const original = graph()!.textContent;
+    const ranking = () => [...container.querySelectorAll("table")].find(table => table.caption?.textContent === "Classement illustratif de matières recyclables");
+    expect(ranking()?.querySelector("tbody tr")?.textContent).toContain("Aluminium");
+    const metalCard = [...container.querySelectorAll("fieldset div")].find(div => div.querySelector<HTMLSelectElement>(':scope > label select')?.value === "ALUMINIUM");
+    const fraction = [...(metalCard?.querySelectorAll("label") ?? [])].find(label => label.textContent?.includes("Part orientée vers le recyclage"))?.querySelector<HTMLInputElement>("input");
+    expect(fraction).toBeTruthy();
+    await changeInput(fraction!, "10");
+    expect(graph()!.textContent).not.toBe(original);
+    expect(ranking()?.querySelector("tbody tr")?.textContent).toContain("Plastique");
+    const previous = graph()!.textContent;
+    await act(async () => { root.render(<AiCollectionScenarioPanel carbonTargetKgCo2e={241.5} cloudEstimate={{ ...cloudEstimate, physicalTotals: { facilityEnergyKwh: 690, operationalKgCo2e: 241.5 } }} sourceLabel="test" isFrench />); });
+    expect(graph()!.textContent).not.toBe(previous);
+    await setLabeledInput("Part de la masse (%)", "101");
+    expect(graph()).toBeNull();
+  });
+
+  it("includes the additional residual stream once and requires safe characterization", async () => {
+    await mount();
+    for (const policyLabel of ["Plastique (basic_ppe_ok)", "Métal (basic_ppe_with_care)", "Verre (basic_ppe_with_care)"]) await setCheckbox(policyLabel, true);
+    await setCheckbox("Confirmer que le flux verre", true);
+    expect(container.textContent).not.toContain("Position choisie");
+    await setCheckbox("Déchet résiduel mélangé (basic_ppe_with_care)", true);
+    await setLabeledSelect("Matière déclarée", "ALUMINIUM");
+    const flows = () => {
+      const trace = [...container.querySelectorAll("pre")].find(pre => pre.textContent?.includes("materialCompositionAndRoutes"));
+      expect(trace).toBeTruthy();
+      return (JSON.parse(trace!.textContent!) as { assumptions: { materialCompositionAndRoutes: Array<{ id: string; share: number; destination: string; carbonPerKgMpr: unknown }> } }).assumptions.materialCompositionAndRoutes;
+    };
+    expect(flows().find(row => row.id === "mixed-residual-extra")?.share).toBeCloseTo(1 / 3);
+    expect(flows().reduce((sum, row) => sum + row.share, 0)).toBeCloseTo(1);
+    await setLabeledInput("Ordures résiduelles ajoutées (%", "100");
+    expect(flows().find(row => row.id === "mixed-residual-extra")?.share).toBeCloseTo(.5);
+    await setLabeledSelect("Destination des ordures résiduelles ajoutées", "INCINERATION_WITH_RECOVERY");
+    expect(flows().find(row => row.id === "mixed-residual-extra")).toMatchObject({ destination: "INCINERATION_WITH_RECOVERY", carbonPerKgMpr: null });
+    await setLabeledInput("Ordures résiduelles ajoutées (%", "0");
+    expect(flows().some(row => row.id === "mixed-residual-extra")).toBe(false);
+    await setLabeledInput("Ordures résiduelles ajoutées (%", "-1");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("pourcentage d’ordures résiduelles");
+    expect(container.textContent).not.toContain("Position choisie");
+  });
+
   it("offers voluntary links to the existing public map and action creation journey", async () => {
     await mount();
     expect(container.querySelector('a[href="/methodologie"]')?.textContent).toContain("Consulter la méthodologie");

@@ -12,9 +12,27 @@ Ce dossier sépare les contrats observables (`CURRENT`), les évolutions encore 
 
 **Volet pédagogique R3 — entraînement et impacts non compensables :** le catalogue canonique référence les preuves de phases spécifiques par identifiant stable; GPU-heures × puissance nominale est `DERIVED`/estimation de pointe, jamais énergie instrumentée. Les comparaisons énergie/énergie exigent même modèle, version et frontière; sinon `NA`. Les allocations et amortissements affichés sont des exemples hypothétiques hors bilan. Les preuves d'entraînement ne modifient ni empreinte individuelle, ni défi, ni XP, et les volumes de tokens ne sont jamais interprétés comme rapports de pollution. Le panneau présente aussi les neuf dimensions humaines, sociales, territoriales et matérielles sans score ni attribution personnelle. Owners runtime : `training-impact.ts`, `model-catalog.ts` et `training-impact-education.tsx`; sources qualifiées et limites dans ces enregistrements et les tests associés.
 
+Le calcul rapide présente une référence hydrique OpenAI par interaction déclarée, séparée du bilan personnel. Les scénarios par tokens présentent, si l'eau directe du scénario bas cloud manque et l'énergie IT est connue, une référence directe fondée sur le rapport des moyennes OpenAI. Les facteurs, limites et versions relèvent du protocole scientifique; aucune persistance ni compensation n'est introduite.
+
 Depuis la vue Empreinte IA, le panneau V2 mène à la méthodologie et aux ressources `/learn/comprendre`, puis propose les parcours existants `/sections/rejoindre-une-action` (lecture publique, inscription protégée), `/actions/map` (carte publique) et `/actions/new` (proposition volontaire). Ces liens n'enregistrent ni l'estimation ni un objectif ; l'inscription et la confirmation relèvent des Actions. La page Comprendre renvoie au calculateur via `/reports?tab=empreinte-ia`. Le Dashboard privé complète le circuit par ses liens Apprendre et Méthodologie.
 
+### Contributions climatiques et comparaison cloud
+
+Le profil central sélectionné ou l'estimation directe alimente un panneau
+commun avec `/methodologie`: émissions opérationnelles France/USA à énergie
+site constante, montant indicatif de contribution, retrait ou projet à
+financer, distance automobile pédagogique et liens d'engagement. Le panneau
+est limité au cloud et ne modifie aucun snapshot; les prix et les offres sont
+datés et sourcés. La visualisation de recyclage suit la composition et les
+fractions du solveur V2, et affiche la masse illustrative actuelle et France
+pour les seuls bénéfices connus; les inconnues restent visibles. Voir le
+protocole scientifique pour les périmètres et limites.
+
 ### Scénario de collecte V2
+
+Le registre de traitement annexe distingue ordures résiduelles additionnelles, autres flux non recyclés, refus potentiels avant traitement et pertes après traitement. Les scénarios Paris/France, émissions induites, valorisation énergétique et suivi avant/après des déchets sont indépendants du bénéfice BNR et du bilan net contre abandon (NA). Voir le protocole scientifique.
+
+Le panneau commun distingue les statistiques de recyclage et de captage territoriales, sans les appliquer automatiquement aux matières de rue. Le flux résiduel additionnel et sa destination sont éditables; le graphique relit la composition totale V2, sans crédit BNR pour l’incinération ni bilan net inventé. Voir le protocole scientifique.
 
 Le panneau de décision V2 reçoit au choix l'estimation courante non enregistrée
 ou un seul snapshot `ACTIVE` appartenant à l'utilisateur. Il ne somme pas les

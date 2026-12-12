@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { CmmCard } from "@/components/ui/cmm-card";
+import { OpenAiWaterQueryReference, OpenAiDirectWaterReference } from "./openai-water-reference";
+import { AiClimateContributionsPanel } from "./ai-climate-contributions-panel";
 import { estimateQuickChatScenario, type QuickChatScenarioInput, type QuickChatScenarioResult } from "@/lib/environmental-impact-estimator/personal-ai-quick-scenario";
 import type { PersonalAiQuickScenario } from "@/lib/environmental-impact-estimator/personal-ai-usage-normalization";
 
@@ -211,10 +213,13 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded }: { isSign
         <p className="mt-2 text-xs text-slate-600">Les usages d’image ({result.declaration.quickScenario?.imageUse === null ? "inconnu" : result.declaration.quickScenario?.imageUse ? "déclaré" : "aucun déclaré"}) et d’audio ({result.declaration.quickScenario?.audioUse === null ? "inconnu" : result.declaration.quickScenario?.audioUse ? "déclaré" : "aucun déclaré"}) restent séparés et non quantifiés. Source : déclaration utilisateur; statut physique : non calculable.</p>
       </CmmCard>
 
+      <OpenAiWaterQueryReference count={result.declaration.quickScenario?.exchanges ?? null} region={result.referenceSimulation.region} />
       <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-reference-simulation-title">
         <h3 id="personal-ai-reference-simulation-title" className="text-lg font-black text-slate-950">Simulation indépendante : 1 million de tokens hypothétiques</h3>
         <p className="mt-2 text-sm text-slate-700">Cette simulation n’est pas déduite de vos échanges et ne représente pas votre consommation. Les scénarios bas, central et haut sont des sensibilités, pas des bornes garanties. Région de la simulation : {result.referenceSimulation.region === "UNKNOWN" ? "inconnue — aucune hypothèse géographique" : `${result.referenceSimulation.region} — hypothèse choisie`}.</p>
         <dl className="mt-4 grid gap-3 sm:grid-cols-3">{result.referenceSimulation.scenarios.map(({ scenario, factorId, factorVersion, estimate }) => <div key={scenario} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="font-bold capitalize text-slate-950">{scenario}</dt><dd className="mt-2 text-sm text-slate-700">Énergie site : {number(estimate.physicalTotals.facilityEnergyKwh)} kWh<br />CO₂e opérationnel : {number(estimate.physicalTotals.operationalKgCo2e)} kg<br />Eau directe : {number(estimate.physicalTotals.directWaterLiters)} L<br />Eau indirecte : {number(estimate.physicalTotals.indirectWaterLiters)} L</dd><dd className="mt-2 text-xs text-slate-600">Facteur {factorId}@{factorVersion}; méthode {estimate.methodologyTrace.version}.</dd></div>)}</dl>
+        {result.referenceSimulation.scenarios.filter(({ scenario }) => scenario === "low").map(({ estimate }) => <OpenAiDirectWaterReference key="low" estimate={estimate} isFrench />)}
+        {result.referenceSimulation.scenarios.filter(({ scenario }) => scenario === "central").map(({ estimate }) => <AiClimateContributionsPanel key="central" estimate={estimate} isFrench />)}
         <p className="mt-3 text-xs text-slate-600">Les émissions dépendent uniquement de la région hypothétique et des facteurs disponibles; toute région ou tout facteur inconnu conserve le résultat correspondant à NA. Aucune conformité EcoLogits ni compensation n’est revendiquée.</p>
       </CmmCard>
     </> : null}

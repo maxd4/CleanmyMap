@@ -123,6 +123,17 @@ describe("scientific-registry", () => {
     ]);
   });
 
+  it("sépare les références par interaction des facteurs d’inférence par token et du traitement des déchets", () => {
+    const water = listScientificFactors({ scope: "ai_query_reference_water" });
+    const energy = listScientificFactors({ scope: "ai_query_reference_energy" });
+    expect(water).toHaveLength(9);
+    expect(water.every(factor => factor.unit === "L/query")).toBe(true);
+    expect(energy).toHaveLength(1);
+    expect(energy[0]?.unit).toBe("kWh/query");
+    expect(listScientificFactors({ scope: "waste_treatment" })).toHaveLength(4);
+    expect(listScientificFactors({ scope: "ai_inference_energy" })).toHaveLength(3);
+  });
+
   it("bloque strictement la conversion du proxy aiCalls en facteur par token", () => {
     expect(() =>
       assertNoGenericAiCallsToTokensConversion({

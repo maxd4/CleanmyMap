@@ -420,6 +420,29 @@ describe("personal AI declaration client", () => {
     const calculate = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer sans compte");
     await click(calculate!);
     expect(container.textContent).toContain("Énergie attribuable à cette activité : NA kWh. CO₂e et eau : NA.");
+    expect(container.querySelector("#openai-water-query-reference-title")).not.toBeNull();
+    expect(container.textContent).toContain("Nombre d’interactions inconnu");
+    expect(container.querySelector('[aria-label="Référence eau directe du scénario bas"]')?.textContent).toContain("0,02328 L");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("projects the OpenAI water reference from declared interactions, not tokens or the provider's unknown footprint", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiQuickScenarioClient isSignedIn={false} isLoaded />);
+    const count = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((input) => input.closest("label")?.textContent?.includes("Nombre d’échanges"))!;
+    const region = [...container.querySelectorAll<HTMLSelectElement>("select")].find((select) => select.closest("label")?.textContent?.includes("Simulation régionale séparée"))!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(count, "1000");
+      count.dispatchEvent(new Event("input", { bubbles: true }));
+      region.value = "US";
+      region.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer sans compte")!);
+    const reference = container.querySelector("#openai-water-query-reference-title")!.closest("section")!;
+    const median = [...reference.querySelectorAll("tbody tr")].find((row) => row.textContent?.includes("Référence basse (médiane)"))!;
+    expect([...median.querySelectorAll("td")].map((cell) => cell.textContent)).toEqual(["0,002 L0,002 mL/interaction", "0,91 L0,91 mL/interaction", "0,55 L0,55 mL/interaction"]);
+    expect(container.textContent).toContain("Énergie attribuable à cette activité : NA kWh. CO₂e et eau : NA.");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

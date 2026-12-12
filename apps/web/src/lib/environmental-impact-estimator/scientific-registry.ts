@@ -38,23 +38,29 @@ export type ScientificFactorRegion = "US" | "FR" | "GLOBAL" | "UNKNOWN";
 export type ScientificFactorScope =
   | "operational_scope_2"
   | "indirect_water"
+  | "ai_query_reference_water"
+  | "ai_query_reference_energy"
   | "ai_inference_energy"
   | "embodied_carbon_overhead"
   | "pedagogical_equivalence"
   | "multimodal_image"
   | "multimodal_audio"
   | "multimodal_video"
-  | "collection_recycling";
+  | "collection_recycling"
+  | "waste_treatment";
 
 type ScientificPhysicalUnit =
   | "kgCO2e/kWh"
   | "L/kWh"
+  | "L/query"
+  | "kWh/query"
   | "kWh/million_tokens"
   | "kWh/image"
   | "kWh/minute"
   | "kWh/second"
   | "kgCO2e/100km"
   | "kgCO2e/kg_MPR"
+  | "kgCO2e/kg"
   | "kgCO2e/butt"
   | "kWh_fossil/kg_MPR"
   | "kWh_total/kg_MPR"
@@ -119,6 +125,55 @@ export const ANTI_DOUBLE_COUNTING_RULES = [
 ] as const;
 
 export const SCIENTIFIC_FACTOR_REGISTRY: readonly ScientificFactorRecord[] = [
+  {"id": "ademe-omr-incineration-impacts-reference", "version": "2026.12-v1", "label": "Collecte et traitement OMR par incinération", "source": "ADEME, facteur repris dans le rapport Banque de France 2024", "sourceUrls": ["https://www.banque-france.fr/system/files/2025-06/BDF-ACPR_Rapport-durabilite-2024_Complement-RSE.pdf#page=9", "https://prod-basecarbonesolo.ademe-dri.fr/documentation/UPLOAD_DOC_FR/ordures-menageres_2.htm"], "date": "2025", "region": "FR", "scope": "waste_treatment", "unit": "kgCO2e/kg", "value": 0.374, "hypotheses": ["Moyenne OMR France continentale; composition MODECOM 2017 et parc historique.", "Collecte/transfert et traitement inclus; émissions induites, pas un crédit.", "Utilisé en proxy pour la masse résiduelle additionnelle; non spécifique aux déchets de rue."], "proofStatus": "PROXY", "isProxy": true},
+  {"id": "ademe-omr-landfill-impacts-reference", "version": "2026.12-v1", "label": "Collecte et traitement OMR par stockage", "source": "ADEME, facteur repris dans le rapport Banque de France 2024", "sourceUrls": ["https://www.banque-france.fr/system/files/2025-06/BDF-ACPR_Rapport-durabilite-2024_Complement-RSE.pdf#page=9", "https://prod-basecarbonesolo.ademe-dri.fr/documentation/UPLOAD_DOC_FR/ordures-menageres_2.htm"], "date": "2025", "region": "FR", "scope": "waste_treatment", "unit": "kgCO2e/kg", "value": 0.412, "hypotheses": ["Moyenne OMR France continentale; composition historique.", "Collecte/transfert et traitement inclus; émissions induites, pas un crédit.", "Utilisé en proxy pour la masse résiduelle additionnelle; non spécifique aux déchets de rue."], "proofStatus": "PROXY", "isProxy": true},
+  {"id": "ademe-historical-heat-substitution-reference", "version": "2026.12-v1", "label": "Substitution de chaleur, repère historique", "source": "Documentation historique ADEME Base Carbone", "sourceUrls": ["https://prod-basecarbonesolo.ademe-dri.fr/documentation/UPLOAD_DOC_FR/repartition_par_filiere_2.htm"], "date": "historique non daté", "region": "FR", "scope": "waste_treatment", "unit": "kgCO2e/kWh", "value": 0.279, "hypotheses": ["Sensibilité illustrative exclusivement; ne décrit pas la chaleur marginale actuelle.", "Ne pas utiliser comme crédit automatique ou comme facteur régional de l’IA."], "proofStatus": "PROXY", "isProxy": true},
+  {"id": "ademe-historical-electricity-substitution-reference", "version": "2026.12-v1", "label": "Substitution électrique, repère historique", "source": "Documentation historique ADEME Base Carbone", "sourceUrls": ["https://prod-basecarbonesolo.ademe-dri.fr/documentation/UPLOAD_DOC_FR/repartition_par_filiere_2.htm"], "date": "historique non daté", "region": "FR", "scope": "waste_treatment", "unit": "kgCO2e/kWh", "value": 0.084, "hypotheses": ["Sensibilité illustrative exclusivement; ne décrit pas l’électricité marginale actuelle.", "Ne pas utiliser comme crédit automatique ou comme facteur régional de l’IA."], "proofStatus": "PROXY", "isProxy": true},
+  ...([
+    ["direct", "median", "GLOBAL", "ai_query_reference_water", 0.002],
+    ["direct", "mean", "GLOBAL", "ai_query_reference_water", 0.97],
+    ["direct", "p90", "GLOBAL", "ai_query_reference_water", 1],
+    ["indirect", "median", "US", "ai_query_reference_water", 0.91],
+    ["indirect", "mean", "US", "ai_query_reference_water", 11],
+    ["indirect", "p90", "US", "ai_query_reference_water", 11],
+    ["indirect-no-hydro", "median", "US", "ai_query_reference_water", 0.55],
+    ["indirect-no-hydro", "mean", "US", "ai_query_reference_water", 5.7],
+    ["indirect-no-hydro", "p90", "US", "ai_query_reference_water", 4.9],
+  ] as const).map(([component, statistic, region, scope, milliliters]): ScientificFactorRecord => ({
+    id: `openai-inference-water-${component}-${statistic}-2026`,
+    version: "2026.12-v1",
+    label: `OpenAI juillet 2026 : eau ${component}, ${statistic}`,
+    source: "OpenAI, Inference Water and Energy Use, 9 décembre 2026, tableau 1",
+    sourceUrls: ["https://cdn.openai.com/pdf/inference-energy-and-water-use.pdf"],
+    date: "2026-07",
+    region,
+    scope,
+    unit: "L/query",
+    value: milliliters / 1000,
+    hypotheses: [
+      "Requête utilisateur ChatGPT/Codex entière, pas un appel API ni un token; données de juillet 2026.",
+      "Statistiques marginales distinctes; ne pas sommer les médianes ni les percentiles.",
+      "Scénario de référence non attribuable à un autre fournisseur; aucune borne physique garantie.",
+      component === "indirect-no-hydro" ? "Variante sans allocation de l'évaporation hydroélectrique, sites américains." : "Périmètre opérationnel d'inférence, hors entraînement et fabrication.",
+    ],
+    proofStatus: "PROXY",
+    isProxy: true,
+  })),
+  {
+    id: "openai-inference-it-energy-mean-2026",
+    version: "2026.12-v1",
+    label: "OpenAI juillet 2026 : énergie IT moyenne par interaction",
+    source: "OpenAI, Inference Water and Energy Use, 9 décembre 2026, section 4",
+    sourceUrls: ["https://cdn.openai.com/pdf/inference-energy-and-water-use.pdf"],
+    date: "2026-07",
+    region: "GLOBAL",
+    scope: "ai_query_reference_energy",
+    unit: "kWh/query",
+    value: 2.5 / 1000,
+    hypotheses: ["Moyenne IT arrondie sur le même échantillon global; distincte de l'énergie totale du site.", "Aucun facteur par token ni mesure personnelle."],
+    proofStatus: "PROXY",
+    isProxy: true,
+  },
   {
     id: "electricity-us-egrid-2024",
     version: "2024.1",

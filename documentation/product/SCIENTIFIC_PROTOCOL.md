@@ -967,12 +967,206 @@ ou abonnement, son prix et ses quotas ne sont pas des entrées énergétiques.
 Les usages image/audio sont conservés séparément sans impact quantifié. Cette
 voie ne peut jamais revendiquer de conformité EcoLogits.
 
+**Référence hydrique OpenAI 2026 (scénario distinct).** Le [rapport du 9 décembre
+2026](https://cdn.openai.com/pdf/inference-energy-and-water-use.pdf), section 4
+et tableau 1, estime l'eau consommée par interaction ChatGPT/Codex entière en
+juillet 2026. Le registre conserve médiane, moyenne et P90, respectivement
+0,002 / 0,97 / 1 mL sur site et 0,91 / 11 / 11 mL pour l'électricité des sites
+américains. La variante américaine sans allocation hydroélectrique est
+0,55 / 5,7 / 4,9 mL. La médiane sert de référence basse illustrative, pas de
+borne statistique ou physique. Le nombre d'interactions déclaré peut être
+multiplié par ces facteurs; aucun compteur API, profil hypothétique de requêtes
+ou total de tokens n'est converti en interactions OpenAI.
+La référence indirecte est affichée uniquement pour le scénario américain
+explicite. Les médianes et percentiles de composantes distinctes ne sont pas
+additionnés. Les valeurs sont indépendantes des totaux personnels.
+
+Lorsque l'énergie IT du scénario bas cloud est connue et l'eau directe
+inconnue, une seconde référence utilise le rapport des moyennes globales
+arrondies de la même étude (0,97 mL / 2,5 Wh IT = 0,388 L/kWh IT).
+Il s'agit d'une intensité agrégée approximative, pas d'une WUE médiane ou
+minimale. Le scénario bas qualifie l'énergie utilisée; la WUE est une référence
+moyenne. Aucun PUE supplémentaire. Ce calcul ne remplace ni une WUE documentée
+ni un zéro connu, ne s'applique pas au local, ne complète pas le total d'eau
+personnel et ne modifie aucun snapshot, facteur LBNL ou objectif de collecte.
+Les références sont des proxys explicites, non des résultats EcoLogits.
+Les scopes `ai_query_reference_water` et `ai_query_reference_energy`
+maintiennent les dimensions par interaction hors des trois facteurs historiques
+par million de tokens. Les infrastructures mixtes ne reçoivent pas le proxy
+cloud. La comparaison France/USA du parcours rapide porte exclusivement sur
+son million de tokens hypothétique, jamais sur les échanges personnels.
+
 Un scénario sauvegardé porte le type `SELF_REPORTED_CHAT_USAGE` dans la table
 privée existante, avec provenance utilisateur, et conserve les tokens et
 l'énergie à `null`. La période est requise pour sa sauvegarde. Une contrainte
 owner-scoped empêche son double comptage avec une déclaration/import actif
 chevauchant de même fournisseur; la résolution passe par exclusion et
 rapprochement explicites.
+
+**Comparaisons climatiques cloud et contributions volontaires.** Le panneau
+utilise une seule estimation qualifiée et les kWh site déjà calculés (aucune
+nouvelle application du PUE). À énergie site constante, la référence France
+2025 multiplie ces kWh par le facteur de consommation RTE 2025, et la référence
+USA par le proxy historique américain versionné du registre. Aucune région
+inconnue ne reçoit un facteur par défaut; ses émissions attribuables restent
+`NA`. Les usages locaux, mixtes ou sans environnement cloud établi sont hors
+périmètre. Il s'agit d'une comparaison de réseau, non de modèles de qualité
+équivalente, d'une mesure d'infrastructure ou d'une ACV complète. L'ACV
+partielle courante, si disponible, reste distincte et n'est pas recalculée
+arbitrairement pour la France. Le catalogue des offres cloud distingue pays
+d'inférence déclaré et région large; aucune promesse de performance, de
+localisation future ou d'empreinte fournisseur n'en est déduite.
+
+Les références de prix, dates, devises, méthodes et liens sont possédées par
+`ai-climate-contributions.ts` (prix commerciaux, pas des facteurs physiques).
+Montant indicatif = cible kgCO₂e / 1000 × prix par tonne; devises séparées,
+minimums et disponibilité à vérifier. Les contributions à des projets, les
+émissions évitées, les retraits certifiés et leur livraison effective sont
+séparés. Le Label bas-carbone n'a pas de tarif universel. Le bénévolat, le
+réemploi et la restauration de milieux n'ont pas d'attribution carbone sans
+preuve spécifique. La distance automobile est une comparaison pédagogique
+avec le proxy ADEME historique, non un crédit automatique. Aucun achat,
+stockage, cumul, nouveau score, neutralisation ni compensation n'est réalisé.
+
+**Visualisation des flux recyclables.** Les exemples plastique, acier,
+aluminium et verre intact réutilisent l'adaptateur BNR existant et la fonction
+`materialFactor` du solveur V2; ils ne créent pas de facteur par objet. Le taux
+national Citeo 2024 (source :
+https://bo.citeo.com/sites/default/files/2025-09/250827_SC_RA_CITEO_2025_WEB.pdf#page=55) est une
+statistique de recyclage d'emballages, non un taux de recyclabilité intrinsèque
+ou une probabilité applicable aux déchets trouvés. Le classement illustratif
+est par kg collecté selon la part orientée, la part traitée, le rendement
+d'incorporation et le facteur BNR par kg MPR; les objets d'une même matière
+partagent le facteur. Les consignes de tri locales et règles de sécurité
+restent prioritaires. Le graphique comparatif des masses relit les flux
+validés du solveur V2, y compris les inconnues, sans les requalifier. Il divise
+la cible opérationnelle sélectionnée et la référence France par le seul
+bénéfice de recyclage connu par kg de mélange. Les masses sont illustratives,
+hors mégots et contraintes; elles ne constituent pas une faisabilité V2 ni
+un bilan complet, surtout si des flux inconnus sont présents. `NA`, zéro,
+recyclage désactivé et résidu non caractérisé restent distincts. Aucune
+modification des équations, décisions, traces ou snapshots du solveur V2.
+
+**Taux territoriaux et composition résiduelle additionnelle.** Les statistiques
+`collection-territorial-references.ts` sont des repères massiques datés et
+sourcés, jamais des facteurs physiques ni des paramètres automatiques du
+solveur. Le recyclage global (recyclage matière et organique / tous déchets du
+périmètre), le captage (collecte séparée / gisement de la filière), la sortie
+du tri (masse dirigée au recyclage / collecte entrante), la part dirigée au
+recyclage rapportée au gisement, les taux REP emballages/papiers et le rendement
+de réincorporation (MPR / masse traitée) restent distincts. Aucune multiplication
+aveugle de ces taux, aucune imputation nationale à une commune. Les taux de
+captage Paris sont bruts selon le RPQS; MODECOM France métropolitaine cible
+les flux conformes, hors déchèteries. Les périmètres et millésimes des taux
+globaux diffèrent; le RPQS Paris 2025 est publié mais non vérifié dans ce lot.
+Le potentiel de valorisation du bac gris n'est pas la composition des déchets
+de rue et ne mesure pas leur recyclabilité. Les sources et dénominateurs sont
+portés par le référentiel contextuel, pas dupliqués en coefficients BNR.
+
+La composition additionnelle `residual-composition-2026.12-v1` est une
+hypothèse utilisateur non calibrée : r = masse d'ordures résiduelles ajoutées /
+masse hors flux résiduel additionnel et hors mégots. Par défaut r = 0,5, soit
+1/3 de la masse totale hors mégots; 50 % du total correspond à r = 1. Les parts
+existantes (y compris les refus et le reliquat non caractérisé) sont multipliées
+par 1/(1+r), le flux `mixed-residual-extra` reçoit r/(1+r). Les fractions
+orientées, traitées et incorporées demeurent conditionnelles à leurs matières.
+Ce flux utilise la catégorie terrain `mixed_residual`, uniquement après
+confirmation de son admissibilité par le catalogue de sécurité. Il n'est pas
+une nouvelle catégorie de pesée ou de caractérisation persistée, et ne
+s'ajoute pas à un `householdWasteKg` déjà inclus. Les observations et le
+contrat de mesure des Actions ne changent pas. Les déchets ménagers qui sont
+identifiés comme recyclables restent dans les flux matière; aucun tri de sac
+fermé ni manipulation de contenu inconnu n'est autorisé. Le ratio peut être
+nul, ou changé par l'utilisateur; la productivité est en kg total hors mégots.
+
+Le flux résiduel supplémentaire est représenté par un `MaterialFlow` V2 sans
+facteur BNR. L'option par défaut `NO_RECYCLING_CREDIT` signifie uniquement zéro
+bénéfice de recyclage comptable, pas zéro émission; l'option `UNKNOWN` conserve
+un total incomplet si applicable. Les options incinération avec/sans
+récupération et stockage ne donnent aucun crédit BNR. Le diagramme parisien
+2024 (RPQS p. 15) documente 692 463 t sur 711 142 t de flux résiduels incinérées
+avec récupération d'énergie; il ne constitue pas une preuve de destination
+pour un ramassage. Les émissions induites du flux résiduel supplémentaire sont estimables par
+proxy (registre `waste_treatment`), séparément du solveur. Les crédits réels
+de substitution énergétique et le bénéfice net contre abandon restent `NA`. Une comparaison climatique nette exigerait composition (notamment
+carbone fossile), transport marginal, émissions de traitement, énergie
+substituée et scénario sans ramassage sur frontière et horizon compatibles.
+Aucun de ces postes n'est déduit des taux territoriaux ni ajouté au BNR.
+
+**Registre de masses résiduelles et refus potentiels.** `collection-treatment-ledger.ts`
+relit les flux d'entrée et la position V2 par identifiant unique; toute
+incohérence de masse ou de flux rend le registre indisponible. Pour une masse
+collectée C, orientée et traitée T, réincorporée I (avec 0 <= I <= T <= C),
+C - T est la fraction non traitée, de destination non démontrée, et T - I
+est une perte après traitement. Les pertes après traitement ne sont pas
+facturées une seconde fois via un proxy OMR, car le périmètre du BNR et
+leur devenir doivent être vérifiés. Les autres flux non recyclés et le
+résidu additionnel sont comptés une seule fois; le réemploi et les filières
+spécialisées restent distincts. La masse résiduelle identifiée (hors mégots)
+comprend le résidu additionnel, les autres flux non recyclés et C - T.
+Les émissions induites connues = somme des masses explicitement orientées
+vers l'incinération ou le stockage × leurs proxys OMR. Un total résiduel
+n'est disponible que si toutes les fractions de traitement et destinations
+concernées sont qualifiées. Les scénarios Paris/France appliquent ces proxys
+uniquement à la masse résiduelle identifiée, sans déduire un crédit du BNR,
+sans inventer un facteur spécifique aux refus de tri et sans prouver un
+bénéfice net par rapport à l'abandon. L'énergie est une projection moyenne.
+Les taux Citeo du rapport 2024, p. 55, sont 92 % acier, 40 % aluminium,
+26 % plastiques et 84 % verre (périmètre Citeo/Adelphe); ne pas les confondre
+avec les données révisées ou les millésimes des autres publications.
+
+**Traitement résiduel, énergie et biodiversité.** Le panneau annexe distingue le flux `mixed-residual-extra`, les autres flux
+non orientés au recyclage et la fraction orientée mais non traitée de la
+position choisie (elle peut ne pas satisfaire les contraintes). Les facteurs ADEME repris par la Banque de
+France (rapport 2024, publié 2025) sont des impacts induits de collecte et
+traitement OMR : 0,374 kgCO₂e/kg pour incinération, 0,412 pour stockage. Ils
+ne sont ni des émissions directes de cheminée ni des mesures des déchets de
+rue. Les deux scénarios de filière et leur différence ne prouvent aucun
+bénéfice net contre abandon. Destination non qualifiée : `NA`. Le scénario
+Paris utilise le flux OMR du RPQS 2024 (692463/711142 incinéré, 18679/711142
+enfoui). Le scénario France métropolitaine et La Réunion utilise l’enquête
+Collecte 2021 (67,9 % incinération avec récupération, 0,3 % sans, 23,1 %
+stockage, 8,7 % autres). La contribution connue de 91,3 % ne devient pas un
+total; aucune renormalisation des parts. Ces scénarios ne déterminent pas
+la destination réelle.
+
+Le rapport Syctom 2024, p. 72, décrit 1710753 t incinérées dans ses trois
+installations, 2425517 MWh de vapeur et 155251 MWh électriques vendus.
+MWh/t = kWh/kg; extrapolation moyenne à la masse hypothétiquement entièrement
+incinérée avec récupération, pas rendement marginal. La substitution brute
+illustrative combine cette énergie et les anciens facteurs ADEME chaleur
+0,279 et électricité 0,084 kgCO₂e/kWh. Ces facteurs historiques non datés ne
+décrivent pas la substitution actuelle, et le résultat n’est pas déduit
+automatiquement des émissions induites ni du bilan IA. Le seuil chaleur
+seule est le rapport facteur incinération / kWh chaleur par kg; le
+contrefactuel sans ramassage n’est pas établi.
+
+Les services écosystémiques (régulation, approvisionnement, culturels) sont
+présentés séparément. Le suivi OSPAR peut quantifier objets/100 m, objets/m²
+et masses par matière avant/après avec même protocole. Le module facultatif
+`collection-ecosystem-monitoring.ts` utilise deux comptages entiers sur un
+même périmètre et un même protocole explicitement confirmés, et une surface
+ou longueur positive si disponible. Différence signée avant - après, taux
+relatif seulement si avant > 0, densités sans conversion en carbone ou
+valeur monétaire. Les observations restent locales à l'interface et ne sont
+pas enregistrées. Les effets sur les
+fonctions écologiques et leur valeur monétaire nécessitent une étude locale.
+La valeur de l’action pour le climat (France Stratégie 2025, 256 €2023/tCO₂e)
+sert uniquement de repère socioéconomique des émissions induites du scénario
+Paris, sans conversion de services écosystémiques en CO₂, prix de crédit ou
+estimation des dommages. Les cinq pressions IPBES sont documentées :
+changements d’usage des terres et mers (pas d’action directe), exploitation
+directe des organismes (effet indirect possible), climat (conditionnel),
+pollution (action directe), espèces exotiques envahissantes (pas d’action
+directe). La diversité génétique est une dimension de la biodiversité, pas
+une sixième pression. Aucun score, aucune récompense ni compensation
+climatique ou écologique revendiquée.
+
+À composition et rendements constants, pour une cible de bénéfice de recyclage
+connu hors mégots, la masse totale et le temps associé sont multipliés par
+1+r; la présence d'inconnues et les contraintes V2 restent déterminantes.
+Les figures lisent les flux V2, y compris le résidu additionnel; aucune
+nouvelle équation du solveur, compensation carbone, récompense ou persistance.
 
 ## Repères de traçabilité des transformations scientifiques
 
