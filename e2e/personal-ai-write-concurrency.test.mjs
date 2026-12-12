@@ -35,6 +35,7 @@ test("SQL diagnostics retain phase signal while redacting SQL values and context
     stderr: "ERROR:  23P01: conflicting key value includes 'private-model'\nPOSITION: 41\nCONTEXT: SQL statement with owner 123456789012",
   };
   assert.equal(extractSqlState(error), "23P01");
+  assert.equal(extractSqlState(new Error("BEGIN; set local role service_role;")), null);
   const diagnostic = redactSqlDiagnostic(error);
   assert.match(diagnostic, /^SQLSTATE 23P01:/);
   assert.match(diagnostic, /position 41/);

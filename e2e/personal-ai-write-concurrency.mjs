@@ -12,7 +12,7 @@ function query(sql, timeoutMs = 20_000) {
   return runLocalPsqlQuery(sql, { timeoutMs, errorLabel: "Personal AI write concurrency proof failed" }).catch((error) => {
     const sqlState = extractSqlState(error);
     const detail = redactSqlDiagnostic(error);
-    const safeError = new Error(detail || "PostgreSQL command failed");
+    const safeError = new Error(`${sqlState ? `SQLSTATE ${sqlState}: ` : ""}${detail || "PostgreSQL command failed"}`);
     safeError.sqlState = sqlState;
     safeError.cause = undefined;
     throw safeError;
@@ -79,8 +79,9 @@ export function extractSqlState(error) {
   const candidates = [error?.sqlState, error?.code, error?.message, error?.stderr];
   for (const candidate of candidates) {
     if (typeof candidate !== "string") continue;
-    const match = candidate.match(/(?:SQLSTATE\s*[:=]?\s*|ERROR:\s*)([0-9A-Z]{5})/i)
-      ?? candidate.match(/\b([0-9A-Z]{5})\b/);
+    const match = candidate.match(/\bSQLSTATE\s*[:=]?\s*([0-9A-Z]{5})\b/i)
+      ?? candidate.match(/\b(?:ERROR|FATAL|PANIC):\s*([0-9A-Z]{5}):/i)
+      ?? (/^[0-9A-Z]{5}$/i.test(candidate) ? [candidate, candidate] : null);
     if (match) return match[1].toUpperCase();
   }
   return null;
