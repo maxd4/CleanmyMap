@@ -26,7 +26,7 @@ afterEach(async () => {
 
 describe("PersonalAiLedgerPanel budget drafts", () => {
   it("discards unsaved drafts when the month or currency selection changes", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ items: [
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({ items: [
       { id: "tokens-jan", month_utc: "2098-01-01", metric: "TOKENS", currency: null, target: 21000, alert_enabled: true, alert_percent: 81, revision: 1 },
       { id: "tokens-feb", month_utc: "2098-02-01", metric: "TOKENS", currency: null, target: 1000, alert_enabled: false, alert_percent: 75, revision: 1 },
       { id: "cost-eur", month_utc: "2098-01-01", metric: "COST", currency: "EUR", target: 12.5, alert_enabled: true, alert_percent: 82, revision: 1 },
