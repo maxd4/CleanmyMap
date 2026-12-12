@@ -1,5 +1,6 @@
-import { estimateCacheGpuEnergy } from "./cleanmymap-cache-energy";
+import { CACHE_ENERGY_REFERENCE, estimateCacheGpuEnergy, projectCacheEnergy, type CacheHybridComponents, type HybridModelParameters } from "./cleanmymap-cache-energy";
 import { tokenCount, type TokenSplit } from "./cleanmymap-token-split";
+import { findAiModel, findAiModelArchitectureReference, listAiModelSelections } from "./model-catalog";
 
 export type PhysicalInferenceRecord = Readonly<{
   inferenceId: string;
@@ -29,15 +30,38 @@ export type PhysicalInferenceReport = Readonly<{
   duplicatesIgnored: number;
   conflictingIds: readonly string[];
   unknownModelCount: number;
+  unresolvedArchitectureCount: number;
   individualShare: number;
   aggregateEstimatedShare: number;
   nonCalculableShare: number;
-  energy: Readonly<{ prefillJ: number; attentionJ: number; generationJ: number; gpuJ: number }> | null;
+  energy: Readonly<CacheHybridComponents & { gpuJ: number; itJ: number; facilityJ: number }> | null;
 }>;
 
 const validTime = (value: string) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
 const safeLabel = (v: unknown, limit = 200): string | null => typeof v === "string" && v.trim().length > 0 && v.length <= limit && !/[\x00-\x1f]/.test(v) ? v.trim() : null;
 const safeCount = (v: unknown): number | null => v === null || v === undefined ? null : tokenCount(v);
+
+/** Use only exact scalar architecture evidence already present in the model catalogue. */
+export function resolveHybridModelParameters(modelName: string | null): HybridModelParameters | null {
+  if (!modelName) return null;
+  const model = findAiModel(modelName);
+  const active = model?.architecture.activeParametersBillion;
+  const total = model?.architecture.totalParametersBillion;
+  if (typeof active === "number" && typeof total === "number" && active > 0 && total >= active) {
+    return { activeParameters: active * 1e9, totalParameters: total * 1e9 };
+  }
+  const reference = findAiModelArchitectureReference(modelName);
+  if (reference?.evidence === "EXTERNAL_DOCUMENTED") {
+    return { activeParameters: reference.architecture.active * 1e9, totalParameters: reference.architecture.total * 1e9 };
+  }
+  // CMM hypotheses, ranges, conflicting sources and asymmetric models are not scalar facts.
+  return null;
+}
+
+export function listHybridModelOptions(): readonly { id: string; name: string }[] {
+  return listAiModelSelections().filter((model) => resolveHybridModelParameters(model.id) !== null)
+    .map(({ id, name }) => ({ id, name }));
+}
 
 /** Accept only explicit inference identities and already disjoint token semantics. */
 export function normalizePhysicalInference(input: PhysicalInferenceInput): PhysicalInferenceRecord {
@@ -87,16 +111,32 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
   }
   for (const id of conflicts) byId.delete(id);
   const records = [...byId.values()];
-  const usable = records.filter((r): r is PhysicalInferenceRecord & { split: TokenSplit } => r.split !== null);
-  const energyRows = usable.map((r) => estimateCacheGpuEnergy({ split: r.split, requests: 1, assumedContext: 68_000 }));
-  const energy = energyRows.length === 0 ? null : energyRows.reduce((sum, row) => ({
-    prefillJ: sum.prefillJ + row.prefillJ, attentionJ: sum.attentionJ + row.attentionJ,
-    generationJ: sum.generationJ + row.generationJ, gpuJ: sum.gpuJ + row.gpuJ,
-  }), { prefillJ: 0, attentionJ: 0, generationJ: 0, gpuJ: 0 });
+  const usable = records.flatMap((record) => {
+    if (!record.split) return [];
+    const model = resolveHybridModelParameters(record.model);
+    return model ? [{ record, model, split: record.split }] : [];
+  });
+  const energyRows = usable.map(({ record, model, split }) => estimateCacheGpuEnergy({
+    split, requests: 1, assumedContext: 68_000, model, measuredLatencyMs: record.latencyMs,
+  }));
+  const empty: CacheHybridComponents = { prefillComputeJ: 0, prefillAttentionComputeJ: 0, generationComputeJ: 0,
+    generationAttentionComputeJ: 0, kvReadsJ: 0, kvWritesJ: 0, parameterAccessJ: 0, serverJ: 0 };
+  const energy = energyRows.length === 0 ? null : (() => {
+    const components = energyRows.reduce((sum, row) => {
+      for (const key of Object.keys(empty) as (keyof CacheHybridComponents)[]) sum[key] += row[key];
+      return sum;
+    }, { ...empty });
+    const gpuJ = energyRows.reduce((sum, row) => sum + row.gpuJ, 0);
+    const projection = projectCacheEnergy(gpuJ, components.serverJ, CACHE_ENERGY_REFERENCE.defaultPue);
+    if (projection.facilityEnergyKwh === null) return null;
+    return { ...components, gpuJ, itJ: gpuJ + components.serverJ,
+      facilityJ: projection.facilityEnergyKwh * 3_600_000 };
+  })();
   const total = records.length + conflicts.size + aggregateEstimatedCount;
   const individuallyCovered = usable.length;
   const nonCalculable = records.length - individuallyCovered + conflicts.size;
   return { records, duplicatesIgnored, conflictingIds: [...conflicts].sort(), unknownModelCount: records.filter((r) => r.model === null).length,
+    unresolvedArchitectureCount: records.filter((r) => r.split !== null && resolveHybridModelParameters(r.model) === null).length,
     individualShare: total === 0 ? 0 : individuallyCovered / total,
     aggregateEstimatedShare: total === 0 ? 0 : aggregateEstimatedCount / total,
     nonCalculableShare: total === 0 ? 0 : nonCalculable / total, energy };

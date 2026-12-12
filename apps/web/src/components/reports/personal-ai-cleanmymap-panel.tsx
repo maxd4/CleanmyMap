@@ -9,6 +9,7 @@ import { PersonalAiCacheResults, type CacheGroup } from "./personal-ai-cache-res
 import { splitFromCounters, splitFromPercentages, tokenCount, tokenTotal, type TokenSplit } from "@/lib/environmental-impact-estimator/cleanmymap-token-split";
 import type { PersonalAiImportRow } from "@/lib/environmental-impact-estimator/ai-personal-import";
 import type { CcusageReport } from "@/lib/environmental-impact-estimator/cleanmymap-ccusage";
+import { listHybridModelOptions } from "@/lib/environmental-impact-estimator/cleanmymap-request-usage";
 
 const inputStyle = "w-full min-w-0 rounded border border-slate-300 bg-white px-2 py-1.5 text-slate-950";
 function requiredCount(s: string) { if (!s.trim()) throw new Error("UNKNOWN"); return tokenCount(Number(s)); }
@@ -30,6 +31,7 @@ function ManualTokens({ isFrench, percentages }: { isFrench: boolean; percentage
   const [requests, setRequests] = useState("");
   const [write, setWrite] = useState("");
   const [reasoning, setReasoning] = useState("");
+  const [model, setModel] = useState("");
   let split: TokenSplit | null = null; let count: number | null = null;
   try {
     split = percentages ? splitFromPercentages(requiredCount(total), numeric(cache), numeric(output)) : { processed: requiredCount(processed), read: requiredCount(cache), output: requiredCount(output) };
@@ -38,12 +40,13 @@ function ManualTokens({ isFrench, percentages }: { isFrench: boolean; percentage
     if (count === 0 && sum > 0) throw new Error("COUNT");
   } catch { split = null; }
   return <div className="space-y-3">
+    <label className="grid gap-1 text-sm min-w-0">{fr ? "Modèle (paramètres scalaires documentés requis)" : "Model (documented scalar parameters required)"}<select value={model} onChange={event => setModel(event.target.value)} className={inputStyle}><option value="">{fr ? "Inconnu : résultat hybride NA" : "Unknown: hybrid result NA"}</option>{listHybridModelOptions().map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
     {percentages ? <><CountField label={fr ? "Total de tokens" : "Total tokens"} value={total} setValue={setTotal}/><div className="grid grid-cols-2 gap-2"><CountField label={fr ? "Cache lu (%)" : "Cache read (%)"} value={cache} setValue={setCache} step="any" max={100}/><CountField label={fr ? "Sortie (%)" : "Output (%)"} value={output} setValue={setOutput} step="any" max={100}/></div><p className="text-xs">{fr ? "Entrée traitée = 100 % − cache lu − sortie. Les arrondis entiers conservent le total. La ventilation reste hypothétique." : "Processed input = 100% − cache read − output. Integer rounding preserves the total. The split remains hypothetical."}</p></> : <>
       <div className="grid gap-2 sm:grid-cols-3"><CountField label={fr ? "Entrée traitée (cache écrit inclus)" : "Processed input (incl. cache writes)"} value={processed} setValue={setProcessed}/><CountField label={fr ? "Cache lu" : "Cache read"} value={cache} setValue={setCache}/><CountField label={fr ? "Sortie (raisonnement inclus)" : "Output (incl. reasoning)"} value={output} setValue={setOutput}/></div>
       <details className="text-sm"><summary className="cursor-pointer">{fr ? "Ventilation avancée" : "Advanced breakdown"}</summary><div className="grid gap-2 sm:grid-cols-2 mt-2"><CountField label={fr ? "Dont cache écrit (facultatif)" : "Of which cache writes (optional)"} value={write} setValue={setWrite}/><CountField label={fr ? "Dont raisonnement (facultatif)" : "Of which reasoning (optional)"} value={reasoning} setValue={setReasoning}/></div><p className="text-xs">{fr ? "Sous-ensembles, non additionnés aux trois compteurs." : "Subsets, not added to the three counters."}</p></details>
     </>}
     <CountField label={fr ? "Nombre de requêtes (facultatif, 1 pour une requête)" : "Request count (optional, 1 for one request)"} value={requests} setValue={setRequests}/>
-    {split ? <><SplitSummary split={split} isFrench={fr}/><PersonalAiCacheResults input={{groups:[{split,requests:count}]}} isFrench={fr} provenance={percentages ? (fr ? "Ventilation hypothétique déclarée" : "User-declared hypothetical split") : (fr ? "Compteurs déclarés" : "Declared counters")}/></> : <p className="text-xs">{fr ? "Renseignez les trois volumes ou les deux pourcentages et le total. Une valeur inconnue n'est pas zéro." : "Enter the three volumes or both percentages and the total. Unknown does not mean zero."}</p>}
+    {split ? <><SplitSummary split={split} isFrench={fr}/><PersonalAiCacheResults input={{groups:[{split,requests:count,model:model || null}]}} isFrench={fr} provenance={percentages ? (fr ? "Ventilation hypothétique déclarée" : "User-declared hypothetical split") : (fr ? "Compteurs déclarés" : "Declared counters")}/></> : <p className="text-xs">{fr ? "Renseignez les trois volumes ou les deux pourcentages et le total. Une valeur inconnue n'est pas zéro." : "Enter the three volumes or both percentages and the total. Unknown does not mean zero."}</p>}
   </div>;
 }
 function TotalTokens({ isFrench }: { isFrench: boolean }) {
@@ -60,7 +63,7 @@ function ProviderPreview({ rows, isFrench }: { rows: readonly PersonalAiImportRo
     for (const {declaration: d} of rows) {
       if (d.execution !== "CLOUD" || d.quickScenario || d.energy.kwh !== null || d.energy.averageWatts !== null || [d.modality.images, d.modality.audioMinutes, d.modality.videoSeconds].some(v=>v!==null&&v>0)) throw new Error("OUT_OF_SCOPE");
       const split = splitFromCounters(d.tokens); if (!split) throw new Error("UNKNOWN");
-      groups.push({ split, requests: d.granularity === "PER_REQUEST" ? 1 : d.requestCount });
+      groups.push({ split, requests: d.granularity === "PER_REQUEST" ? 1 : d.requestCount, model: d.modelCanonical ?? d.modelRaw });
     }
     // Reject the aggregate if it cannot be represented safely.
     tokenCount(groups.reduce((sum,g)=>sum+tokenTotal(g.split),0));
@@ -72,7 +75,7 @@ function ImportedTokens({ isFrench }: { isFrench: boolean }) {
   const [cloudConfirmed, setCloudConfirmed] = useState(false);
   const fr = isFrench;
   return <PersonalAiMethodTabStrip label={fr ? "Source du relevé" : "Report source"} tabs={[
-    {id:"ccusage",label:"ccusage",content:<div className="space-y-3"><PersonalAiCcusageImport isFrench={fr} onReport={report => { setCcusage(report); setCloudConfirmed(false); }}/>{ccusage && <><SplitSummary split={ccusage.split} isFrench={fr}/><label className="flex gap-2 text-sm"><input type="checkbox" checked={cloudConfirmed} onChange={event => setCloudConfirmed(event.target.checked)}/>{fr ? "Je confirme que les usages de ce relevé concernent des modèles cloud." : "I confirm this report contains cloud model usage."}</label>{cloudConfirmed && ccusage.remainder === 0 && <PersonalAiCacheResults input={{groups:ccusage.rows.map(r=>({split:r.split,requests:null}))}} isFrench={fr} provenance={fr ? "ccusage : relevé agrégé local, non exhaustif et non persisté" : "ccusage: local aggregate, incomplete coverage, not persisted"}/>}</>}</div>},
+    {id:"ccusage",label:"ccusage",content:<div className="space-y-3"><PersonalAiCcusageImport isFrench={fr} onReport={report => { setCcusage(report); setCloudConfirmed(false); }}/>{ccusage && <><SplitSummary split={ccusage.split} isFrench={fr}/><label className="flex gap-2 text-sm"><input type="checkbox" checked={cloudConfirmed} onChange={event => setCloudConfirmed(event.target.checked)}/>{fr ? "Je confirme que les usages de ce relevé concernent des modèles cloud." : "I confirm this report contains cloud model usage."}</label>{cloudConfirmed && ccusage.remainder === 0 && <PersonalAiCacheResults input={{groups:ccusage.rows.map(r=>({split:r.split,requests:null,model:r.model}))}} isFrench={fr} provenance={fr ? "ccusage : relevé agrégé local, non exhaustif et non persisté" : "ccusage: local aggregate, incomplete coverage, not persisted"}/>}</>}</div>},
     {id:"provider",label:fr ? "API / CSV / facture" : "API / CSV / invoice",content:<PersonalAiImportClient renderSimulation={rows=><ProviderPreview key={rows.map(row=>row.normalizedContentHash).join(":")} rows={rows} isFrench={fr}/>}/>},
   ]}/>;
 }

@@ -2,9 +2,9 @@ import { getScientificFactor } from "./scientific-registry";
 import { projectCacheEnergy } from "./cleanmymap-cache-energy";
 import { tokenCount } from "./cleanmymap-token-split";
 export type CacheRegion = "FR" | "US" | "UNKNOWN";
-export type CacheInfrastructure = { region: CacheRegion; gpuToIt: number | null; pue: number | null; wue: number | null };
-export function projectRegionalCacheEnergy(gpuJ: number, infra: CacheInfrastructure) {
-  const e = projectCacheEnergy(gpuJ, infra.gpuToIt, infra.pue);
+export type CacheInfrastructure = { region: CacheRegion; pue: number | null; wue: number | null };
+export function projectRegionalCacheEnergy(gpuJ: number, serverJ: number, infra: CacheInfrastructure) {
+  const e = projectCacheEnergy(gpuJ, serverJ, infra.pue);
   return { ...e, ...regionalImpacts(e.itEnergyKwh, e.facilityEnergyKwh, infra) };
 }
 function regionalImpacts(it: number | null, facility: number | null, infra: CacheInfrastructure) {

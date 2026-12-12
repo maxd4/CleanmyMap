@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { estimatePhysicalInferences, exportRedactedInferenceRecords, normalizePhysicalInference, parseCodexInferenceTraceJsonl, parseRedactedInferenceExport } from "./cleanmymap-request-usage";
 
-const rec = (id: string, processedInputTokens: number, outputTokens: number) => ({ inferenceId: id, timestamp: "2026-12-11T12:00:00Z", model: "m", modelVersion: "1", processedInputTokens, cacheReadTokens: 0, outputTokens, latencyMs: null, provider: "local", region: null, accelerator: null });
+const rec = (id: string, processedInputTokens: number, outputTokens: number) => ({ inferenceId: id, timestamp: "2026-12-11T12:00:00Z", model: "meta-llama/llama-3.1-70b-instruct", modelVersion: "1", processedInputTokens, cacheReadTokens: 0, outputTokens, latencyMs: null, provider: "local", region: null, accelerator: null });
 describe("physical inference energy from explicit request records", () => {
   it("sums per-request context-output products, so equal totals can have different energy", () => {
     const concentrated = estimatePhysicalInferences([rec("a", 100, 100), rec("b", 0, 0)]);
@@ -11,13 +11,13 @@ describe("physical inference energy from explicit request records", () => {
   });
   it("preserves model identity changes and evaluates each call independently", () => {
     const report = estimatePhysicalInferences([
-      { ...rec("before", 40, 20), model: "model-a", modelVersion: "1" },
-      { ...rec("after", 60, 30), model: "model-b", modelVersion: "2" },
+      { ...rec("before", 40, 20), model: "meta-llama/llama-3.1-70b-instruct", modelVersion: "1" },
+      { ...rec("after", 60, 30), model: "qwen/qwen-2.5-72b-instruct", modelVersion: "2" },
     ]);
-    expect(report.records.map(({ model, modelVersion }) => [model, modelVersion])).toEqual([["model-a", "1"], ["model-b", "2"]]);
+    expect(report.records.map(({ model, modelVersion }) => [model, modelVersion])).toEqual([["meta-llama/llama-3.1-70b-instruct", "1"], ["qwen/qwen-2.5-72b-instruct", "2"]]);
     expect(report.energy?.gpuJ).toBeCloseTo(
-      estimatePhysicalInferences([{ ...rec("before", 40, 20), model: "model-a", modelVersion: "1" }]).energy!.gpuJ
-      + estimatePhysicalInferences([{ ...rec("after", 60, 30), model: "model-b", modelVersion: "2" }]).energy!.gpuJ,
+      estimatePhysicalInferences([{ ...rec("before", 40, 20), model: "meta-llama/llama-3.1-70b-instruct", modelVersion: "1" }]).energy!.gpuJ
+      + estimatePhysicalInferences([{ ...rec("after", 60, 30), model: "qwen/qwen-2.5-72b-instruct", modelVersion: "2" }]).energy!.gpuJ,
     );
   });
   it("deduplicates identical inference ids and excludes contradictory IDs", () => {

@@ -797,6 +797,66 @@ individuelle, la part estimée à partir d'agrégats et la part non calculable
 restent séparées. Les compteurs absents restent `null`; un zéro n'est conservé
 que s'il est explicitement rapporté.
 
+La méthode cache-aware CleanMyMap suit les équations 13–23 et les tableaux
+IX–XI de Vartziotis et al. ([arXiv:2611.20873v1](https://arxiv.org/html/2611.20873v1)). Pour chaque inférence,
+`T_fresh = entrée traitée (cache écrit inclus)`, `T_cached = cache lu`,
+`T_ctx = T_fresh + T_cached` et
+`A = T_sortie × T_ctx + T_sortie × (T_sortie − 1) / 2`. Les contextes lus en
+cache participent donc à l'attention complète. Leurs lectures sont comptées
+une fois dans ce terme d'attention; aucun coût fixe par token caché ni seconde
+lecture séparée ne leur est imputé.
+
+La décomposition est conservée en huit postes, en joules : (1) calcul dense de
+prétraitement `α K N T_fresh`, (2) attention du prétraitement
+`α 2 L d T_fresh T_ctx`, (3) calcul dense de génération
+`α K N T_sortie`, (4) attention de génération `α 4 L d A`, (5) lectures KV
+`e_mem η(N) s_attention(N) b_KV A`, (6) écritures KV
+`e_mem η(N) b_KV (T_fresh + T_sortie)`, (7) accès paramètres
+`e_mem η(N) b_w N γ(N)` par requête et (8) serveurs hors GPU. Les constantes
+de référence sont GH200/Hopper : `α=0,52 pJ/op`, `e_mem=11,68 pJ/bit`,
+`K=6`, poids et KV à 16 bits, `N0=24 B`,
+`γ(N)=0,1 (N/N0)^0,8`, `η(N)=1+0,8 (N/N0)^0,8` et
+`s_attention(N)=1+1,5 (N/N0)^0,9`. N est le nombre de paramètres actifs;
+les paramètres totaux ne servent qu'à l'allocation de capacité GPU selon
+l'équation 20 (80 GB par GPU, arrondi à la puissance de deux supérieure).
+Le terme GPU analytique représente déjà le modèle entier et n'est jamais
+multiplié par le nombre de GPU.
+
+Quand les dimensions du modèle ne sont pas publiées, la forme est explicitement
+`ASSUMPTION`: `L` et `d` sont dérivés de N avec la relation `N ≈ 12 L d²` et
+le rapport d'aspect Llama‑3 70B; `d_KV=1 024` suit l'hypothèse GQA de l'étude.
+Une architecture scalaire contradictoire, asymétrique, seulement hypothétique,
+ou inconnue ne reçoit pas de résultat hybride. Cette approximation n'est ni
+une architecture observée ni une validation spécifique au modèle. Batch par
+défaut 16; le temps de génération alloué aux serveurs est limité par la latence
+mesurée lorsqu'elle est disponible, sinon estimé par l'équation 21. Le poste
+serveur suit l'équation 22 (`1 200 W` pour 8 GPU), puis le PUE par défaut `1,20`
+est appliqué une seule fois après addition GPU + serveur. Les paramètres PUE
+déclarés modifient seulement cette dernière projection. Les transferts distants,
+stockage prolongé du cache, capacité inactive, entraînement et outils externes
+restent hors frontière ou `NA`.
+
+Les agrégats sans traces de requête gardent la qualification de proxy : la
+ventilation uniforme et indépendante par classe de compteurs, le nombre de
+requêtes et le contexte moyen supposé sont visibles et ne prétendent pas
+reconstituer leur distribution réelle. Le moteur calcule ces profils puis les
+somme; il ne remplace jamais `Σ(T_ctx × T_sortie)` par le produit de totaux.
+Les cas sans paramètres scalaires documentés restent non calculables; ils ne
+reçoivent ni architecture centrale inventée ni hypothèse `CMM_HYPOTHESIS`
+automatique. EcoLogits et son DAG physique restent inchangés.
+
+SIMPLE reste un comparateur expérimental indépendant
+([arXiv:2611.03330v2](https://arxiv.org/html/2611.03330v2), équation 22 et tableau 9),
+avec les coefficients publiés `θ0=-1,866×10⁻³`, `θ1=3,308×10⁻¹¹`,
+`θ2=1,041×10⁻⁹`, `θ3=2,020×10⁻⁷`. Son résultat est calculable seulement
+pour une configuration compatible dense MHA/GQA, H100 et TensorRT‑LLM; il ne
+remplace pas l'estimation hybride GH200. Le contrôle numérique indépendant
+Llama‑3.1‑8B reproduit les exemples cache nul/intégral du tableau 8 :
+138,1 J (5 k entrées, 247 sorties), 1 787,7 J (68 k entrées non cachées) et
+668,7 J (5 k entrées nouvelles + 63 k cache lu). Les coefficients SIMPLE
+sont ajustés à des traces H100/TensorRT‑LLM et n'établissent ni une mesure du
+service courant ni une équivalence avec l'inférence GH200.
+
 L'export local du parcours par requête est une allowlist de métadonnées et
 compteurs normalisés; il exclut prompts, réponses, contenu d'outils, code,
 payloads bruts et secrets. Le fichier est analysé dans le navigateur et n'est

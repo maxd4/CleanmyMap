@@ -1,0 +1,36 @@
+/** @vitest-environment jsdom */
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { PersonalAiCacheResults } from "./personal-ai-cache-results";
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+  container = document.createElement("div"); document.body.appendChild(container);
+  root = createRoot(container);
+});
+afterEach(async () => { await act(async () => root.unmount()); container.remove(); });
+
+describe("PersonalAiCacheResults hybrid model", () => {
+  it("renders the eight auditable energy components and source links", async () => {
+    await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
+      split: { processed: 100, read: 50, output: 20 }, requests: 1, model: "meta-llama/llama-3.1-70b-instruct",
+    }] }} provenance="Codex" />));
+    expect(container.textContent).toContain("Modèle analytique cache-aware GH200");
+    for (const label of ["Prétraitement des entrées nouvelles", "Attention du prétraitement", "Génération des nouveaux tokens",
+      "Attention pendant la génération", "Lectures mémoire KV", "Écritures mémoire KV", "Accès aux paramètres", "Serveurs hors GPU"]) {
+      expect(container.textContent).toContain(label);
+    }
+    expect(container.querySelector('a[href="https://arxiv.org/html/2611.20873v1"]')).not.toBeNull();
+    expect(container.textContent).toContain("PUE appliqué une fois");
+  });
+
+  it("keeps unknown architectures non-calculable", async () => {
+    await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
+      split: { processed: 100, read: 0, output: 20 }, requests: 1, model: "unlisted/private-model",
+    }] }} provenance="CSV" />));
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Projection indisponible");
+  });
+});
