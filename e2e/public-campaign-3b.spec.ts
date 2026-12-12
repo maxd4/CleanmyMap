@@ -316,16 +316,27 @@ test.describe("campaign 3B — public surfaces and late authentication", () => {
       }, mode);
       await page.reload({ waitUntil: "domcontentloaded" });
       await expect.poll(() => page.evaluate(() => document.documentElement.dataset.displayMode)).toBe(mode);
+      await page.locator("#quiz-architecture").scrollIntoViewIfNeeded();
       await expect(page.getByRole("tab")).toHaveCount(4);
       await expect(page.getByRole("tab", { name: "Quiz individuel" })).toBeVisible();
     }
 
     await page.evaluate(() => {
       localStorage.setItem("cleanmymap.locale", "en");
+      document.cookie = "cleanmymap.locale=en; Max-Age=31536000; Path=/; SameSite=Lax";
     });
     await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.locator("#quiz-architecture").scrollIntoViewIfNeeded();
     await expect(page.getByRole("tab", { name: "Individual quiz" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "My progress" })).toBeVisible();
+    const englishProgressTab = page.getByRole("tab", { name: "My progress" });
+    await expect(englishProgressTab).toBeVisible();
+    await page.getByRole("tab", { name: "Individual quiz" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(englishProgressTab).toHaveAttribute("aria-selected", "true");
+    await expect(englishProgressTab).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.getByRole("tab", { name: "Individual quiz" })).toHaveAttribute("aria-selected", "true");
 
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileLayout = await page.evaluate(() => ({

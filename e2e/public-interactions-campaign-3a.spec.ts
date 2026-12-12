@@ -537,25 +537,25 @@ test.describe("campaign 3A - public navigation and local interactions", () => {
     await expect(tabs.nth(4)).toHaveAttribute("aria-selected", "true");
   });
 
-  test("methodology deep links open the target family and section", async ({ page }) => {
-    await page.goto("/methodologie", { waitUntil: "domcontentloaded" });
-    await dismissCookies(page);
-    await page.locator('html[data-global-search-ready="true"]').waitFor({ state: "attached", timeout: 10_000 });
-    const nav = page.getByTestId("methodology-navigation-documentation");
-
-    for (const [anchor, tabName] of [
-      ["methodologie-carte-actions", "Cartographie & Impact"],
-      ["methodologie-itineraire", "Agir"],
-      ["indicateurs-impact-terrain", "Cartographie & Impact"],
-      ["modes-affichage", "Cartographie & Impact"],
-      ["methodologie-collecte", "Cartographie & Impact"],
-      ["impact-history", "Cartographie & Impact"],
-    ] as const) {
+  for (const [anchor, tabName] of [
+    ["methodologie-carte-actions", "Cartographie & Impact"],
+    ["methodologie-itineraire", "Agir"],
+    ["indicateurs-impact-terrain", "Cartographie & Impact"],
+    ["modes-affichage", "Cartographie & Impact"],
+    ["methodologie-collecte", "Cartographie & Impact"],
+    ["impact-history", "Cartographie & Impact"],
+  ] as const) {
+    test(`methodology deep link opens ${anchor} in ${tabName}`, async ({ page }) => {
+      await page.addInitScript(() => localStorage.setItem("cleanmymap.locale", "fr"));
+      await page.goto("/methodologie", { waitUntil: "domcontentloaded" });
+      await dismissCookies(page);
+      await page.locator('html[data-global-search-ready="true"]').waitFor({ state: "attached", timeout: 10_000 });
+      const nav = page.getByTestId("methodology-navigation-documentation");
       await page.goto(`/methodologie#${anchor}`, { waitUntil: "domcontentloaded" });
       await expect(nav.getByRole("tab", { name: tabName, exact: true })).toHaveAttribute("aria-selected", "true");
       await expect(page.locator(`#${anchor}`)).toBeVisible();
-    }
-  });
+    });
+  }
 
   test("methodology English localization remains usable across tabs and disclosures", async ({ page }) => {
     await page.goto("/methodologie", { waitUntil: "domcontentloaded" });

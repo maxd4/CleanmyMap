@@ -63,6 +63,7 @@ const SHARED_SQL_INFRA_FILES = new Set([
 ]);
 
 const SPOGOMI_SQL_CONTRACTS = Object.freeze([
+  "apps/web/supabase/tests/spogomi-mixed-division-replay.pgtap.sql",
   "apps/web/supabase/tests/spogomi-division-regulation-configuration.pgtap.sql",
   "apps/web/supabase/tests/spogomi-mapping-coherence.pgtap.sql",
   "apps/web/supabase/tests/spogomi-registration-quiz.sql",

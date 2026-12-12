@@ -476,6 +476,21 @@ test("isolated SPOGOMI migration selects only domain SQL contracts", () => {
   assert.ok(plan.sql_proof_targets.split(",").every((target) => target.includes("spogomi-")));
 });
 
+test("mixed-division replay pgTAP is selected directly and through its migration", () => {
+  const replayProof = "apps/web/supabase/tests/spogomi-mixed-division-replay.pgtap.sql";
+  const direct = planE2eAndSql({ changedFiles: [replayProof] });
+  assert.equal(direct.sql_should_run, true);
+  assert.equal(direct.sql_proof_targets, replayProof);
+
+  const migration = planE2eAndSql({
+    eventName: "push",
+    validationMode: "DEVELOPMENT",
+    changedFiles: ["apps/web/supabase/migrations/20261219000002_spogomi_division_composition_scope.sql"],
+  });
+  assert.equal(migration.sql_should_run, true);
+  assert.ok(migration.sql_proof_targets.split(",").includes(replayProof));
+});
+
 test("FULL validation mode or schedule runs the complete campaign", () => {
   for (const input of [
     { eventName: "workflow_dispatch", validationMode: "FULL", changedFiles: ["README.md"] },

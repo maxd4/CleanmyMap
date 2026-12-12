@@ -117,6 +117,14 @@ describe("vercel regression gates", () => {
         "d035f6ee5337545634d38103109aff42cb6e07af",
       ],
       [
+        "apps/web/src/app/api/personal-ai/budgets/route.ts",
+        "b47d765a2e09ef9ee84a642515a4b611cd1f1645",
+      ],
+      [
+        "apps/web/src/app/api/personal-ai/declarations/[id]/revisions/route.ts",
+        "b47d765a2e09ef9ee84a642515a4b611cd1f1645",
+      ],
+      [
         "apps/web/src/app/api/admin/organizations/bootstrap/route.ts",
         "b4c5907cdd1e83de51a99098e9cb512d904e36e6",
       ],
@@ -197,6 +205,9 @@ describe("vercel regression gates", () => {
       expect(entry?.introducedBy, `${route} has an incorrect introduction owner`).toBe(introducedBy);
       expect(entry?.reason?.length, `${route} lacks a reason`).toBeGreaterThan(20);
       expect(entry?.costContract?.length, `${route} lacks a cost/security contract`).toBeGreaterThan(20);
+      if (route.includes("personal-ai/")) {
+        expect(entry?.costContract, `${route} must document private no-store responses`).toMatch(/private\/no-store/i);
+      }
     }
   });
 

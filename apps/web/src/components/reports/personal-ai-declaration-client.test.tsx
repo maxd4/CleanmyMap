@@ -296,7 +296,7 @@ describe("personal AI declaration client", () => {
     const savedSnapshot = stored!.snapshot as ReturnType<typeof calculatePersonalAiDeclaration>["snapshot"];
     expect(savedSnapshot.physicalTotals).toEqual(calculatePersonalAiDeclaration(savedDeclaration).snapshot.physicalTotals);
     const collectionTarget = [...container.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.includes("Source de la cible"))?.textContent;
-    expect(collectionTarget).toContain(`CO₂e IA : ${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(savedSnapshot.physicalTotals.operationalKgCo2e!)} kg`);
+    expect(collectionTarget).toContain(`CO₂e IA : ${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(savedSnapshot.physicalTotals.operationalKgCo2e!)} kg`);
 
     await act(async () => { await root.unmount(); container.remove(); });
     await mount(<PersonalAiDeclarationClient />);

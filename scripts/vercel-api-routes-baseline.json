@@ -10,6 +10,20 @@
   },
   "additionalChangeJustifications": [
     {
+      "route": "apps/web/src/app/api/personal-ai/budgets/route.ts",
+      "introducedBy": "b47d765a2e09ef9ee84a642515a4b611cd1f1645",
+      "reason": "Gestion privée des budgets mensuels de suivi Personal AI, avec mises à jour concurrentes versionnées.",
+      "costContract": "Lecture authentifiée bornée à 240 mois par propriétaire ; écritures via RPC server-only, CAS par révision et réponses private/no-store.",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "route": "apps/web/src/app/api/personal-ai/declarations/[id]/revisions/route.ts",
+      "introducedBy": "b47d765a2e09ef9ee84a642515a4b611cd1f1645",
+      "reason": "Historique scientifique privé en ajout seul, calculé côté serveur et rattaché à une déclaration détenue par l’utilisateur.",
+      "costContract": "Lecture sous RLS propriétaire ; RPC server-only pour révisions immuables et idempotentes, sans modifier la déclaration source ; réponses private/no-store sans cache partagé.",
+      "reviewedAt": "2026-12-11"
+    },
+    {
       "route": "apps/web/src/app/api/actions/[actionId]/participant-visibility/route.ts",
       "introducedBy": "320b6f50fe5631ff7f0feeda93792f0f70dbaa49",
       "reason": "Préférence de visibilité facultative détenue par le membre pour une action précise ; aucune visibilité n'est activée par défaut et le titulaire peut la révoquer.",
@@ -844,6 +858,8 @@
     "apps/web/src/app/api/parcours/brigade-verte/route.ts",
     "apps/web/src/app/api/partners/onboarding-requests/route.ts",
     "apps/web/src/app/api/partners/published-directory/route.ts",
+    "apps/web/src/app/api/personal-ai/budgets/route.ts",
+    "apps/web/src/app/api/personal-ai/declarations/[id]/revisions/route.ts",
     "apps/web/src/app/api/personal-ai/declarations/[id]/route.ts",
     "apps/web/src/app/api/personal-ai/declarations/route.ts",
     "apps/web/src/app/api/personal-ai/imports/route.ts",

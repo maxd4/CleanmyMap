@@ -25,61 +25,85 @@ function textualInvoicePdf(): Buffer {
   return Buffer.from(body, "ascii");
 }
 
-test("anonymous user calculates a qualified AI footprint without private writes", async ({ page }) => {
-  let privateApiCalls = 0;
-  page.on("request", (request) => {
-    if (request.url().includes("/api/personal-ai/declarations")) privateApiCalls += 1;
-  });
+async function openAiMethodologySection(page: import("@playwright/test").Page) {
   await page.goto("/methodologie");
   await dismissRejectedCookieBanner(page);
-  await page.getByRole("button", { name: "Cartographie & Impact" }).click();
+  await page.getByRole("tab", { name: "Cartographie & Impact", exact: true }).click();
   await page.locator('[data-methodology-route-id="methodologie"] summary').first().click();
   await expect(page.getByRole("link", { name: "Déclarer et estimer mon usage IA" })).toHaveAttribute("href", "/reports?tab=empreinte-ia");
+}
+
+test("anonymous methodology page qualifies regional AI scenarios", async ({ page }) => {
+  await openAiMethodologySection(page);
   await page.getByLabel("Modèle et version du référentiel canonique").selectOption("openai/gpt-6-luna");
   await page.getByLabel("Volume total de tokens").fill("15000000000");
   await page.getByLabel("Niveau natif de raisonnement").selectOption("high");
   await expect(page.getByLabel("Profil représentatif")).toHaveValue("U2");
-  await expect(page.getByRole("region", { name: "Empreinte environnementale de votre utilisation de l’IA" }).getByRole("columnheader", { name: "Bas" }).first()).toBeVisible();
+  const footprintResults = page.getByRole("region", { name: "Empreinte environnementale de votre utilisation de l’IA" });
+  await expect(footprintResults.getByRole("columnheader", { name: "Bas" }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Empreinte environnementale de votre utilisation de l’IA" })).toBeVisible();
-  await expect(page.getByText(/estimation EcoLogits/i).first()).toBeVisible();
+  await expect(footprintResults.getByRole("cell").filter({ hasText: "EcoLogits sur architecture estimée" }).first()).toBeVisible();
+  await expect(footprintResults.getByRole("cell").filter({ hasText: "Repli générique CleanMyMap" }).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Objectifs illustratifs de collecte de déchets et de mégots" })).toBeVisible();
   const modelSelection = page.getByLabel("Modèle et version du référentiel canonique");
   await modelSelection.selectOption("qwen/qwen3.8-27b");
-  await expect(page.getByText("EcoLogits sur architecture documentée").first()).toBeVisible();
+  await expect(footprintResults.getByRole("cell").filter({ hasText: "EcoLogits sur architecture documentée" }).first()).toBeVisible();
   await modelSelection.selectOption("");
-  await expect(page.getByText("Repli générique CleanMyMap").first()).toBeVisible();
-  await modelSelection.selectOption("openai/gpt-6-luna");
+  await expect(footprintResults.getByRole("cell").filter({ hasText: "Repli générique CleanMyMap" }).first()).toBeVisible();
+});
+
+test("anonymous collection planning modes expose current controls and assumptions", async ({ page }) => {
+  await openAiMethodologySection(page);
+  await page.getByLabel("Modèle et version du référentiel canonique").selectOption("openai/gpt-6-luna");
+  await page.getByLabel("Volume total de tokens").fill("15000000000");
+  await page.getByLabel("Niveau natif de raisonnement").selectOption("high");
+  await expect(page.getByLabel("Profil représentatif")).toHaveValue("U2");
   await page.setViewportSize({ width: 375, height: 812 });
-  await page.getByLabel("Plastique (basic_ppe_ok)").check();
-  await page.getByLabel("Métal (basic_ppe_with_care)").check();
-  await page.getByLabel("Verre (basic_ppe_with_care)").check();
-  await page.getByLabel(/Confirmer que le flux verre/).check();
-  await page.getByLabel("Déchet résiduel mélangé (basic_ppe_with_care)").check();
-  const planningMode = page.getByLabel("Mode de planification");
+  for (const label of ["Plastique (basic_ppe_ok)", "Métal (basic_ppe_with_care)", "Verre (basic_ppe_with_care)", "Confirmer que le flux verre", "Déchet résiduel mélangé (basic_ppe_with_care)"]) {
+    const checkbox = page.getByLabel(label, { exact: label !== "Confirmer que le flux verre" });
+    await checkbox.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest" }));
+    await checkbox.check();
+    await expect(checkbox).toBeChecked();
+  }
+  const planningMode = page.locator('select[aria-label="Mode de planification"]');
   await expect(planningMode.locator("option")).toHaveCount(4);
   await planningMode.selectOption("local");
   await expect(page.getByText("Priorité locale déclarée, sans score de toxicité")).toBeVisible();
   await planningMode.selectOption("custom");
-  await expect(page.getByRole("slider")).toBeVisible();
+  const buttShareInput = page.getByLabel("Part orientée vers la filière spécialisée acceptant les mégots (%)");
+  await expect(buttShareInput).toBeVisible();
+  await buttShareInput.fill("25");
+  await expect(buttShareInput).toHaveValue("25");
   await planningMode.selectOption("effort");
   await planningMode.selectOption("budget");
   await expect(page.getByText("Saisissez un plafond horaire pour calculer ce mode.")).toBeVisible();
   await planningMode.selectOption("effort");
   await expect(page.getByText(/Position choisie/)).toBeVisible();
   await expect(page.locator("p").filter({ hasText: "Les objectifs de collecte reposent sur des hypothèses élaborées par GPT-6.2 Sol" }).first()).toBeVisible();
-  await page.getByText("Hypothèses et méthode de calcul", { exact: true }).last().click();
+  const assumptionsDisclosure = page.locator("summary").filter({ hasText: "Hypothèses et méthode de calcul" }).last();
+  await assumptionsDisclosure.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
+  await assumptionsDisclosure.click();
   await expect(page.getByText("Time allocation to butts percent")).toBeVisible();
   await expect(page.getByText("Eau indépendante")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("anonymous user calculates a qualified AI footprint without private writes", async ({ page }) => {
+  let privateApiCalls = 0;
+  page.on("request", (request) => {
+    if (request.url().includes("/api/personal-ai/declarations")) privateApiCalls += 1;
+  });
   await page.goto("/reports?tab=empreinte-ia");
+  await dismissRejectedCookieBanner(page);
   await expect(page.getByRole("heading", { name: "Mon empreinte IA" })).toBeVisible();
   await page.getByLabel("Tokens d’entrée déclarés").fill("30000");
   await page.getByLabel("Tokens de sortie visibles").fill("3000");
-  await page.getByLabel("Total sortie déclaré").fill("3000");
-  await page.getByLabel("Relation du raisonnement").selectOption("INCLUDED");
-  await page.getByRole("button", { name: "Calculer", exact: true }).click();
+  const calculateButton = page.getByRole("button", { name: "Calculer", exact: true });
+  await calculateButton.evaluate((element) => element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }));
+  await calculateButton.click();
   await expect(page.getByRole("heading", { name: "Résultats qualifiés" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Empreinte environnementale de votre utilisation de l’IA" })).toBeVisible();
+  await page.getByText("Données avancées, multimodalité et énergie", { exact: true }).click();
   await expect(page.getByText(/Qualité des données/)).toBeVisible();
   await expect(page.getByText(/aucune compensation carbone ou hydrique/i)).toBeVisible();
   await expect(page.getByRole("link", { name: "Connectez-vous pour enregistrer cette déclaration" })).toBeVisible();
@@ -99,7 +123,7 @@ test("resolves an exact EcoLogits model and carries its estimate into the V2 col
   await page.getByLabel("Nombre de requêtes déclaré").fill("1");
   await page.getByRole("button", { name: "Calculer", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Résultats qualifiés" })).toBeVisible();
-  await page.getByText("Hypothèses et méthode de calcul", { exact: true }).first().click();
+  await page.locator("summary").filter({ hasText: "Hypothèses et méthode de calcul" }).first().click();
   await page.getByText("Trace structurée complète", { exact: true }).first().click();
   await expect(page.locator("pre").filter({ hasText: '"method": "ECOLOGITS_DOCUMENTED_ARCHITECTURE"' }).first()).toBeVisible();
   await expect(page.locator("pre").filter({ hasText: '"id": "ecologits-official-dag"' }).first()).toBeVisible();
@@ -232,3 +256,43 @@ test("anonymous user extracts a textual invoice cost locally without inventing t
   await expect(page.getByText(/Le coût seul ne permet pas de déduire tokens, énergie ou CO₂e/)).toBeVisible();
   expect(privateRequests).toBe(0);
 });
+
+for (const locale of ["fr", "en"] as const) {
+test(`AI scenario reaches public Actions by keyboard in ${locale} without persisting or sending its inputs`, async ({ page }) => {
+  const marker = "7319042681";
+  const personalAiRequests: string[] = [];
+  const requestBodies: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/personal-ai/")) personalAiRequests.push(request.url());
+    if (request.postData()) requestBodies.push(request.postData()!);
+  });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript((selectedLocale: string) => localStorage.setItem("cleanmymap.locale", selectedLocale), locale);
+    await page.goto("/methodologie", { waitUntil: "domcontentloaded" });
+    await dismissRejectedCookieBanner(page);
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    await page.getByRole("tab", { name: /cartographie|mapping/i }).click();
+    await page.getByRole("button", { name: /tout ouvrir|open all/i }).click();
+
+    const tokenLabel = locale === "fr" ? "Volume total de tokens" : "Total tokens";
+    await page.getByLabel(tokenLabel).fill(marker);
+    const mapLink = page.getByRole("link", { name: locale === "fr" ? "Découvrir les actions sur la carte" : "Discover actions on the map" });
+    await expect(mapLink).toBeVisible();
+    await expect(mapLink).toHaveAttribute("href", "/actions/map");
+    await mapLink.focus();
+    await expect(mapLink).toBeFocused();
+    const navigation = page.waitForURL((url) => url.pathname === "/actions/map", { waitUntil: "commit" });
+    await page.keyboard.press("Enter");
+    await navigation;
+    await expect(page).toHaveURL(/\/actions\/map(?:\?.*)?$/);
+    await expect(page.locator("h1").first()).toBeVisible();
+
+    const storedValues = await page.evaluate(() => [localStorage, sessionStorage]
+      .flatMap((storage) => Array.from({ length: storage.length }, (_, index) => storage.getItem(storage.key(index) ?? "") ?? ""))
+      .join("\n"));
+    expect(storedValues).not.toContain(marker);
+  expect(personalAiRequests).toEqual([]);
+  expect(requestBodies.join("\n")).not.toContain(marker);
+});
+}

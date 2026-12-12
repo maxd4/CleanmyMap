@@ -3,6 +3,8 @@ import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 test("public science explorer exposes bounded results, warns on truncation, and handles API errors",async({page})=>{
   await page.setViewportSize({width:390,height:844});
+  await page.context().addCookies([{ name: "cleanmymap.locale", value: "fr", url: "http://localhost:3000" }]);
+  await page.addInitScript(() => localStorage.setItem("cleanmymap.locale", "fr"));
   let failNext=false;
   await page.route("**/api/actions/map?**",route=>{
     if(failNext){

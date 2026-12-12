@@ -28,7 +28,8 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(page.getByTestId("action-creation-shell")).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId("action-creation-shell")).toHaveAttribute("data-workflow-section", "preparer", { timeout: 15_000 });
       await expect(page.getByText("Reprise de l'action en cours…")).toHaveCount(0, { timeout: 30_000 });
-      const openImageButton = page.getByRole("button", { name: "Ajouter une image" });
+      const imageMethod = page.getByRole("group", { name: "Méthode de saisie · parcours prévu" });
+      const openImageButton = imageMethod.getByRole("button", { name: "Ajouter une image" });
       await expect(openImageButton).toBeVisible({ timeout: 30_000 });
       await openImageButton.click({ timeout: 15_000 });
       await expect(page.getByRole("heading", { name: "Image de référence privée" })).toBeVisible();
@@ -72,7 +73,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(page.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
 
       await page.reload();
-      await page.getByRole("button", { name: "Ajouter une image" }).click({ timeout: 30_000 });
+      await imageMethod.getByRole("button", { name: "Ajouter une image" }).click();
       await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
       const priorCard = page.locator("div.rounded-xl").filter({ hasText: "première-image.png" });
       await priorCard.getByRole("button", { name: "Supprimer" }).click();
@@ -82,7 +83,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       const cleanupPath = `${actionId}/cleanup-retry-${width}.png`;
       await seedRouteReferenceCleanupFixture(actionId, cleanupPath);
       await page.reload();
-      await page.getByRole("button", { name: "Ajouter une image" }).click({ timeout: 30_000 });
+      await imageMethod.getByRole("button", { name: "Ajouter une image" }).click();
       await expect(page.getByText("nettoyage-à-reprendre.png")).toBeVisible({ timeout: 15_000 });
       await page.getByRole("button", { name: "Réessayer le nettoyage" }).click();
       await expect(page.getByText("nettoyage-à-reprendre.png")).toHaveCount(0, { timeout: 15_000 });
