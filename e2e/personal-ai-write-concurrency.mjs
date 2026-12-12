@@ -132,8 +132,10 @@ async function main() {
       return typeof value === "string" && /^[0-9A-Z]{5}$/.test(value) ? value.toLowerCase() : "unknown";
     });
     console.error(`PERSONAL_AI_PAIR_FAILURE_CODES=${codes.join(",")}`);
+    currentPhase = `CONCURRENT_EDIT_CREATE_FAILURE_${codes.join("_").toUpperCase()}`;
   }
-  assert.equal(pair.filter((result) => result.status === "fulfilled").length, 2, "concurrent edit and create must serialize without deadlock");
+  assert.equal(pair.filter((result) => result.status === "fulfilled").length, 2,
+    `concurrent edit and create must serialize without deadlock (failure codes: ${pairFailures.length ? "recorded above" : "none"})`);
   currentPhase = "VERIFY_SINGLE_SCENARIO";
   const stable = await query(`select count(*)::int as count from public.personal_ai_declarations where owner_clerk_id = '${owner}' and quick_scenario ->> 'chatbot' = 'CHATGPT';`);
   assert.match(stable.stdout, /count\s*\|\s*1/);
