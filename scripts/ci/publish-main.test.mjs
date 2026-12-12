@@ -9,13 +9,14 @@ import {
   captureWorktreeCandidate,
   commitCandidate,
   publishMain as publishMainImpl,
+  preserveCallerIndexBeforeRecovery,
   runCandidateCoverageGate,
   validatePushBypassAcknowledgement,
   verifyCallerIndexRecoverySnapshot,
 } from "./publish-main.mjs";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { removePathWithRetry } from "./validation-evidence.mjs";
-import { prepareCommitAttributionIntent, readCommitProvenance, readPublicationQueue, recoverPostCommitAttribution } from "./publish-commit-attribution.mjs";
+import { prepareCommitAttributionIntent, readCommitAttributionIntent, readCommitProvenance, readPublicationQueue, recoverPostCommitAttribution } from "./publish-commit-attribution.mjs";
 
 function fixtureRepository() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-candidate-"));
@@ -1430,6 +1431,75 @@ test("refuses an overlapping staged hunk before committing the attributed path",
     candidate.cleanup();
   } finally {
     removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("reconciles an explicitly selected staged deletion from its immutable snapshot", () => {
+  const root = fixtureRepository();
+  const relative = "apps/web/src/recovered.ts";
+  const foreign = "foreign-staged.txt";
+  fs.writeFileSync(path.join(root, "apps", "web", "src", "recovered.ts"), "base\n");
+  execFileSync("git", ["add", "--", relative], { cwd: root });
+  execFileSync("git", ["commit", "--quiet", "-m", "tracked recovery target"], { cwd: root });
+  fs.writeFileSync(path.join(root, foreign), "keep this staged contribution\n");
+  execFileSync("git", ["add", "--", foreign], { cwd: root });
+  execFileSync("git", ["rm", "--cached", "--quiet", "--", relative], { cwd: root });
+  fs.writeFileSync(path.join(root, "apps", "web", "src", "recovered.ts"), "candidate version\n");
+  const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: [relative] });
+  const recovery = preserveCallerIndexBeforeRecovery({ repositoryRoot: root, candidate, phase: "test staged deletion recovery" });
+  try {
+    assert.equal(recovery.valid, true);
+    assert.deepEqual(recovery.manifest.stagedPaths, [relative]);
+    assert.deepEqual(recovery.manifest.worktreeSnapshots.map((item) => item.path), [relative]);
+    const result = commitCandidate({
+      repositoryRoot: root,
+      candidate,
+      commitMessage: "recover selected staged deletion",
+      runPreCommit: false,
+      callerIndexReconciliation: { snapshotDirectory: recovery.snapshotDirectory, paths: [relative] },
+    });
+    assert.equal(execFileSync("git", ["show", `HEAD:${relative}`], { cwd: root, encoding: "utf8" }), "candidate version\n");
+    assert.equal(fs.readFileSync(path.join(root, relative), "utf8"), "candidate version\n");
+    assert.equal(execFileSync("git", ["show", `:${relative}`], { cwd: root, encoding: "utf8" }), "candidate version\n");
+    assert.equal(execFileSync("git", ["show", `:${foreign}`], { cwd: root, encoding: "utf8" }), "keep this staged contribution\n");
+    assert.ok(execFileSync("git", ["status", "--porcelain", "--", relative], { cwd: root, encoding: "utf8" }).length === 0);
+    const committed = execFileSync("git", ["show", "-s", "--format=%B", result.commitSha], { cwd: root, encoding: "utf8" });
+    const intent = committed.match(/CleanMyMap-Attribution-Intent: ([a-f0-9-]+)/)?.[1];
+    assert.ok(intent);
+    const attribution = readCommitAttributionIntent({ repositoryRoot: root, intentId: intent });
+    assert.ok(attribution.evidence.some((item) => item.kind === "shared-index-path-reconciliation"
+      && item.recoveryId === recovery.recoveryId && item.paths.includes(relative)));
+    assert.equal(verifyCallerIndexRecoverySnapshot(recovery.snapshotDirectory).manifestSha256, recovery.manifestSha256);
+  } finally {
+    candidate.cleanup();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("refuses caller-index reconciliation when selected staged entries changed after the snapshot", () => {
+  const root = fixtureRepository();
+  const relative = "apps/web/src/recovered.ts";
+  fs.writeFileSync(path.join(root, "apps", "web", "src", "recovered.ts"), "base\n");
+  execFileSync("git", ["add", "--", relative], { cwd: root });
+  execFileSync("git", ["commit", "--quiet", "-m", "tracked recovery target"], { cwd: root });
+  fs.writeFileSync(path.join(root, relative), "candidate version\n");
+  execFileSync("git", ["add", "--", relative], { cwd: root });
+  execFileSync("git", ["rm", "--cached", "--quiet", "--", relative], { cwd: root });
+  const candidate = captureCandidate({ repositoryRoot: root, candidateFiles: [relative] });
+  const recovery = preserveCallerIndexBeforeRecovery({ repositoryRoot: root, candidate, phase: "test stale staged deletion snapshot" });
+  try {
+    execFileSync("git", ["add", "--", relative], { cwd: root });
+    assert.throws(() => commitCandidate({
+      repositoryRoot: root,
+      candidate,
+      runPreCommit: false,
+      callerIndexReconciliation: { snapshotDirectory: recovery.snapshotDirectory, paths: [relative] },
+    }), /CALLER_INDEX_RECONCILIATION_(?:STATUS|INDEX)/);
+    assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), candidate.baseSha);
+    assert.equal(execFileSync("git", ["show", `:${relative}`], { cwd: root, encoding: "utf8" }), "candidate version\n");
+  } finally {
+    candidate.cleanup();
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
 

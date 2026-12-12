@@ -353,7 +353,7 @@ function callerIndexConflict(candidate, file, error, phase) {
   return conflict;
 }
 
-function synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock) {
+function synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock, reconciledPaths = new Set()) {
   const indexPath = resolveCallerIndexPath(repositoryRoot, candidate);
   if (!callerIndexLock || callerIndexLock.indexPath !== indexPath || callerIndexLock.consumed) {
     throw new Error("DEPLOY_PUBLICATION_CALLER_INDEX_LOCK_REQUIRED: synchronization must use the lock held across final preflight and commit.");
@@ -378,7 +378,7 @@ function synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerInde
         if (tab < 0 || (objectType !== "blob" && objectType !== "commit")) throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_ENTRY_INVALID: ${file}`);
         runGitAt(repositoryRoot, ["update-index", "--add", "--cacheinfo", mode, objectSha, file], { env: isolatedIndexEnv });
       }
-      if (stagedPatch) {
+      if (stagedPatch && !reconciledPaths.has(file)) {
         try { runGitAt(repositoryRoot, ["apply", "--cached", "--3way", "--binary", "--whitespace=nowarn", "-"], { env: isolatedIndexEnv, input: stagedPatch }); }
         catch (error) { throw callerIndexConflict(candidate, file, error, "post-commit synchronization"); }
       }
@@ -398,7 +398,7 @@ function synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerInde
   }
 }
 
-function preflightCallerIndexSynchronization(repositoryRoot, candidate, phase = "preflight") {
+function preflightCallerIndexSynchronization(repositoryRoot, candidate, phase = "preflight", reconciledPaths = new Set()) {
   const index = createTemporaryIndex(repositoryRoot, candidate.candidateTreeSha);
   const callerIndexDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-caller-preflight-"));
   const callerIndexPath = path.join(callerIndexDirectory, "index");
@@ -410,7 +410,7 @@ function preflightCallerIndexSynchronization(repositoryRoot, candidate, phase = 
     const callerEnv = { ...candidate.callerIndexEnv, GIT_INDEX_FILE: callerIndexPath };
     for (const file of candidate.candidateFiles) {
       const patch = runGitAt(repositoryRoot, ["diff", "--cached", "--binary", "--full-index", candidate.baseSha, "--", file], { env: callerEnv }).stdout;
-      if (patch) {
+      if (patch && !reconciledPaths.has(file)) {
         try { runGitAt(repositoryRoot, ["apply", "--cached", "--3way", "--binary", "--whitespace=nowarn", "-"], { env: index.env, input: patch }); }
         catch (error) { throw callerIndexConflict(candidate, file, error, phase); }
       }
@@ -419,6 +419,56 @@ function preflightCallerIndexSynchronization(repositoryRoot, candidate, phase = 
     fs.rmSync(index.directory, { recursive: true, force: true });
     fs.rmSync(callerIndexDirectory, { recursive: true, force: true });
   }
+}
+
+function verifyCallerIndexReconciliation(repositoryRoot, candidate, recovery = null) {
+  if (!recovery) return { paths: new Set(), evidence: [] };
+  if (!Array.isArray(recovery.paths) || recovery.paths.length === 0 || typeof recovery.snapshotDirectory !== "string") {
+    throw new Error("DEPLOY_PUBLICATION_CALLER_INDEX_RECONCILIATION_INVALID: immutable snapshot and exact paths are required.");
+  }
+  const paths = sortedUnique(recovery.paths);
+  if (paths.some((file) => !candidate.candidateFiles.includes(file))) {
+    throw new Error("DEPLOY_PUBLICATION_CALLER_INDEX_RECONCILIATION_SCOPE: every reconciled path must belong to the candidate.");
+  }
+  const snapshot = verifyCallerIndexRecoverySnapshot(recovery.snapshotDirectory);
+  const manifest = snapshot.manifest;
+  if (paths.some((file) => !manifest.stagedPaths.includes(file))) {
+    throw new Error("DEPLOY_PUBLICATION_CALLER_INDEX_RECONCILIATION_SNAPSHOT: the immutable snapshot does not contain every reconciled staged path.");
+  }
+  const ancestor = runGitAt(repositoryRoot, ["merge-base", "--is-ancestor", manifest.baseSha, candidate.baseSha], { env: candidate.callerIndexEnv, allowFailure: true });
+  if (ancestor.status !== 0) throw new Error("DEPLOY_PUBLICATION_CALLER_INDEX_RECONCILIATION_BASE: snapshot base is not an ancestor of the candidate parent.");
+  const changedSinceSnapshot = sortedUnique(gitTextAt(repositoryRoot, ["diff", "--name-only", "--no-renames", "-z", manifest.baseSha, candidate.baseSha, "--", ...paths], { env: candidate.callerIndexEnv }).split("\0"));
+  if (changedSinceSnapshot.length) {
+    throw new Error(`DEPLOY_PUBLICATION_CALLER_INDEX_RECONCILIATION_HISTORY: selected paths changed after the snapshot base (${changedSinceSnapshot.join(", ")}).`);
+  }
+  const snapshotIndex = path.join(path.resolve(recovery.snapshotDirectory), manifest.indexSnapshot.snapshot);
+  const snapshotIndexEnv = { ...candidate.callerIndexEnv, GIT_INDEX_FILE: snapshotIndex };
+  const snapshotStatus = gitTextAt(repositoryRoot, ["diff", "--cached", "--name-status", "--no-renames", manifest.baseSha, "--", ...paths], { env: snapshotIndexEnv })
+    .split(/\r?\n/).filter(Boolean).map((line) => line.split("\t"));
+  const currentStatus = gitTextAt(repositoryRoot, ["diff", "--cached", "--name-status", "--no-renames", candidate.baseSha, "--", ...paths], { env: candidate.callerIndexEnv })
+    .split(/\r?\n/).filter(Boolean).map((line) => line.split("\t"));
+  const snapshotByPath = new Map(snapshotStatus.map(([status, file]) => [file, status]));
+  const currentByPath = new Map(currentStatus.map(([status, file]) => [file, status]));
+  const snapshotEntries = gitTextAt(repositoryRoot, ["ls-files", "-s", "-z", "--", ...paths], { env: snapshotIndexEnv });
+  const currentEntries = gitTextAt(repositoryRoot, ["ls-files", "-s", "-z", "--", ...paths], { env: candidate.callerIndexEnv });
+  if (paths.some((file) => !snapshotByPath.has(file) || !currentByPath.has(file) || snapshotByPath.get(file) !== currentByPath.get(file))) {
+    throw new Error("DEPLOY_PUBLICATION_CALLER_INDEX_RECONCILIATION_STATUS: staged path states changed since the verified snapshot.");
+  }
+  if (snapshotEntries !== currentEntries) {
+    throw new Error("DEPLOY_PUBLICATION_CALLER_INDEX_RECONCILIATION_INDEX: staged entries changed since the verified snapshot.");
+  }
+  return {
+    paths: new Set(paths),
+    evidence: [{
+      kind: "shared-index-path-reconciliation",
+      recoveryId: manifest.recoveryId,
+      snapshotManifestSha256: snapshot.manifestSha256,
+      paths,
+      priorIndexSha256: manifest.indexSnapshot.sha256,
+      priorStagedPatchSha256: manifest.stagedPatch.sha256,
+      ownerAttribution: manifest.ownerAttribution,
+    }],
+  };
 }
 
 export function captureWorktreeCandidate({ repositoryRoot = process.cwd(), candidateFiles = [], candidatePatch, scope = "" } = {}) {
@@ -518,6 +568,7 @@ export function commitCandidate({
   runPreCommit = true,
   callerIndexLockTimeoutMs = CALLER_INDEX_LOCK_TIMEOUT_MS,
   callerIndexLockSleep = waitSynchronously,
+  callerIndexReconciliation = null,
   runCommand = (executable, args, env = process.env) => spawnSync(
     process.platform === "win32" && executable === "npm" ? "npm.cmd" : executable,
     args,
@@ -539,6 +590,8 @@ export function commitCandidate({
   try {
     const commitEnv = { ...candidate.indexEnv, ...process.env, GIT_INDEX_FILE: candidate.indexPath };
     const recoverySnapshots = [];
+    let callerIndexReconciliationEvidence = [];
+    let reconciledCallerIndexPaths = new Set();
     const preserveSharedIndexBeforeRecovery = (phase) => {
       const snapshot = preserveCallerIndexBeforeRecovery({ repositoryRoot, candidate, phase });
       if (snapshot) recoverySnapshots.push(snapshot);
@@ -562,7 +615,10 @@ export function commitCandidate({
       if (actualPaths.length === 0 || unauthorizedPaths.length > 0) {
         throw new Error(`DEPLOY_PUBLICATION_CANDIDATE_ATTRIBUTION_INVALID: ${phase}; ${unauthorizedPaths.join(",") || "empty diff"}.`);
       }
-      preflightCallerIndexSynchronization(repositoryRoot, candidate, phase);
+      const reconciliation = verifyCallerIndexReconciliation(repositoryRoot, candidate, callerIndexReconciliation);
+      reconciledCallerIndexPaths = reconciliation.paths;
+      callerIndexReconciliationEvidence = reconciliation.evidence;
+      preflightCallerIndexSynchronization(repositoryRoot, candidate, phase, reconciledCallerIndexPaths);
     };
 
     preserveSharedIndexBeforeRecovery("before initial candidate preflight");
@@ -583,7 +639,7 @@ export function commitCandidate({
       stagedPatchSha256: snapshot.manifest.stagedPatch.sha256,
       ownerAttribution: snapshot.manifest.ownerAttribution,
     }));
-    const commitEvidence = [...(candidate.evidence ?? []), ...recoveryEvidence];
+    const commitEvidence = [...(candidate.evidence ?? []), ...recoveryEvidence, ...callerIndexReconciliationEvidence];
     const intent = prepareCommitAttributionIntent({ repositoryRoot, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths, scope: commitMessage || candidate.scope, evidence: commitEvidence });
     verifyCommitAttributionIntent({ repositoryRoot, intentId: intent.intentId, parentSha: candidate.baseSha, treeSha: candidate.candidateTreeSha, files: candidate.actualPaths });
     const parentSha = candidate.baseSha;
@@ -600,7 +656,7 @@ export function commitCandidate({
     const unauthorizedPaths = actualPaths.filter((file) => !candidate.candidateFiles.includes(file));
     if (actualPaths.length === 0 || unauthorizedPaths.length > 0) throw new Error(`DEPLOY_PUBLICATION_COMMITTED_PATHS_MISMATCH: ${unauthorizedPaths.join(",") || "empty commit"}.`);
     finalizeCommitAttribution({ repositoryRoot, commitSha, parentSha, treeSha: committedTreeSha, files: actualPaths, evidence: commitEvidence, intentId: intent.intentId });
-    synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock);
+    synchronizeCallerIndex(repositoryRoot, candidate, commitSha, callerIndexLock, reconciledCallerIndexPaths);
     return { commitSha, treeSha: committedTreeSha, output: `${commit.stdout}${commit.stderr}` };
     } finally {
       releaseCallerIndexLock(callerIndexLock);

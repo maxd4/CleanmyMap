@@ -151,6 +151,13 @@ statut documentaire et leur publication ne vaut ni validation ni promotion en
   est inactif. La reprise autonome utilise seulement ce reçu vérifié et une
   réapplication sans conflit; sinon le candidat dépendant reste isolé, les
   deux contributions sont conservées et les lots indépendants continuent.
+- Exception ciblée lorsqu'un prompt demande explicitement de résoudre des
+  suppressions staged conflictuelles depuis un snapshot : le publisher peut
+  réconcilier uniquement les chemins nommés du candidat si le snapshot est
+  vérifié, son parent est ancêtre du parent candidat, les chemins n'ont pas
+  changé entre les deux parents, et les entrées staged actuelles concordent
+  avec le snapshot. Il atteste les empreintes antérieures et synchronise ces
+  chemins sous le verrou d'index partagé; tout autre hunk reste inchangé.
 - Résoudre les obstacles de façon autonome : analyser un conflit ou un échec,
   essayer les options compatibles, corriger la cause et relancer la preuve
   ciblée. Un fichier dirty, un premier refus ou un problème local ne justifie
