@@ -1,5 +1,6 @@
 begin;
 select plan(6);
+create temporary table spogomi_replay_assertions (assertion text primary key, passed boolean not null) on commit drop;
 
 select set_config('request.jwt.claim.role', 'service_role', true);
 
@@ -15,7 +16,8 @@ declare
   v_cas_p1 uuid := gen_random_uuid();
   v_cas_withdrawn uuid := gen_random_uuid();
   v_res jsonb;
-  v_rev bigint;
+  v_initial_revision bigint;
+  v_effective_revision bigint;
   v_team_count integer;
   v_history_count integer;
 begin
@@ -43,11 +45,11 @@ begin
     (v_cas_withdrawn, v_event_id, v_cas_div, 'cas-w', 'manual_roster', 'withdrawn');
 
   -- 1. Uncreated teamNumber=1 with unassigned participants MUST create the team (not already_processed=true)
-  select composition_revision into v_rev from public.spogomi_events where id = v_event_id;
+  select composition_revision into v_initial_revision from public.spogomi_events where id = v_event_id;
   v_res := public.spogomi_confirm_team_composition_for_division(
     v_event_id,
     v_wc_div,
-    v_rev,
+    v_initial_revision,
     jsonb_build_array(
       jsonb_build_object('participantId', v_wc_p1, 'divisionId', v_wc_div, 'teamNumber', 1),
       jsonb_build_object('participantId', v_wc_p2, 'divisionId', v_wc_div, 'teamNumber', 1),
@@ -60,17 +62,25 @@ begin
     raise exception 'Expected initial creation to set already_processed=false, got %', v_res;
   end if;
 
+  -- Keep the initial revision for the idempotent replay, but use the revision
+  -- produced by that accepted mutation when checking state and later refusals.
+  select composition_revision into v_effective_revision from public.spogomi_events where id = v_event_id;
+  if v_effective_revision <= v_initial_revision then
+    raise exception 'Initial team creation did not advance composition_revision (initial %, effective %)', v_initial_revision, v_effective_revision;
+  end if;
+
   select count(*) into v_team_count from public.spogomi_teams where event_id = v_event_id and division_id = v_wc_div;
   if v_team_count <> 1 then
     raise exception 'Expected 1 World Cup team created, got %', v_team_count;
   end if;
+  insert into spogomi_replay_assertions values ('initial creation', v_team_count = 1);
 
   -- 2. Exact idempotent replay on the same division returns already_processed=true without extra history
   select count(*) into v_history_count from public.spogomi_team_composition_history where event_id = v_event_id;
   v_res := public.spogomi_confirm_team_composition_for_division(
     v_event_id,
     v_wc_div,
-    v_rev,
+    v_initial_revision,
     jsonb_build_array(
       jsonb_build_object('participantId', v_wc_p1, 'divisionId', v_wc_div, 'teamNumber', 1),
       jsonb_build_object('participantId', v_wc_p2, 'divisionId', v_wc_div, 'teamNumber', 1),
@@ -84,18 +94,23 @@ begin
   if (select count(*) from public.spogomi_team_composition_history where event_id = v_event_id) <> v_history_count then
     raise exception 'Idempotent replay wrote an unexpected history row';
   end if;
+  if (select composition_revision from public.spogomi_events where id = v_event_id) <> v_effective_revision then
+    raise exception 'Idempotent replay changed composition_revision';
+  end if;
+  insert into spogomi_replay_assertions values ('idempotent replay', coalesce((v_res ->> 'already_processed')::boolean, false) and (select count(*) from public.spogomi_team_composition_history where event_id = v_event_id) = v_history_count and (select composition_revision from public.spogomi_events where id = v_event_id) = v_effective_revision);
 
   -- 3. Casual division still has 0 teams (division isolation preserved)
   if (select count(*) from public.spogomi_teams where event_id = v_event_id and division_id = v_cas_div) <> 0 then
     raise exception 'World Cup confirmation leaked into Casual division';
   end if;
+  insert into spogomi_replay_assertions values ('division isolation', (select count(*) from public.spogomi_teams where event_id = v_event_id and division_id = v_cas_div) = 0);
 
   -- 4. Duplicate participantId must NOT short-circuit as replay
   begin
     perform public.spogomi_confirm_team_composition_for_division(
       v_event_id,
       v_wc_div,
-      v_rev + 1,
+      v_effective_revision,
       jsonb_build_array(
         jsonb_build_object('participantId', v_wc_p1, 'divisionId', v_wc_div, 'teamNumber', 1),
         jsonb_build_object('participantId', v_wc_p1, 'divisionId', v_wc_div, 'teamNumber', 1),
@@ -107,13 +122,19 @@ begin
   exception when check_violation then
     null;
   end;
+  if (select count(*) from public.spogomi_teams where event_id = v_event_id) <> 1
+     or (select count(*) from public.spogomi_team_composition_history where event_id = v_event_id) <> v_history_count
+     or (select composition_revision from public.spogomi_events where id = v_event_id) <> v_effective_revision then
+    raise exception 'Duplicate participant refusal mutated composition state';
+  end if;
+  insert into spogomi_replay_assertions values ('duplicate participant refusal', (select count(*) from public.spogomi_teams where event_id = v_event_id) = 1 and (select count(*) from public.spogomi_team_composition_history where event_id = v_event_id) = v_history_count and (select composition_revision from public.spogomi_events where id = v_event_id) = v_effective_revision);
 
   -- 5. Unregistered (withdrawn) participant must NOT be treated as replay
   begin
     perform public.spogomi_confirm_team_composition_for_division(
       v_event_id,
       v_cas_div,
-      v_rev + 1,
+      v_effective_revision,
       jsonb_build_array(
         jsonb_build_object('participantId', v_cas_withdrawn, 'divisionId', v_cas_div, 'teamNumber', null)
       ),
@@ -123,13 +144,19 @@ begin
   exception when check_violation then
     null;
   end;
+  if (select count(*) from public.spogomi_teams where event_id = v_event_id) <> 1
+     or (select count(*) from public.spogomi_team_composition_history where event_id = v_event_id) <> v_history_count
+     or (select composition_revision from public.spogomi_events where id = v_event_id) <> v_effective_revision then
+    raise exception 'Withdrawn participant refusal mutated composition state';
+  end if;
+  insert into spogomi_replay_assertions values ('withdrawn participant refusal', (select count(*) from public.spogomi_teams where event_id = v_event_id) = 1 and (select count(*) from public.spogomi_team_composition_history where event_id = v_event_id) = v_history_count and (select composition_revision from public.spogomi_events where id = v_event_id) = v_effective_revision);
 
   -- 6. Cross-division divisionId in payload must fail
   begin
     perform public.spogomi_confirm_team_composition_for_division(
       v_event_id,
       v_cas_div,
-      v_rev + 1,
+      v_effective_revision,
       jsonb_build_array(
         jsonb_build_object('participantId', v_cas_p1, 'divisionId', v_wc_div, 'teamNumber', 1)
       ),
@@ -139,17 +166,23 @@ begin
   exception when check_violation then
     null;
   end;
+  if (select count(*) from public.spogomi_teams where event_id = v_event_id) <> 1
+     or (select count(*) from public.spogomi_team_composition_history where event_id = v_event_id) <> v_history_count
+     or (select composition_revision from public.spogomi_events where id = v_event_id) <> v_effective_revision then
+    raise exception 'Cross-division refusal mutated composition state';
+  end if;
+  insert into spogomi_replay_assertions values ('cross-division refusal', (select count(*) from public.spogomi_teams where event_id = v_event_id) = 1 and (select count(*) from public.spogomi_team_composition_history where event_id = v_event_id) = v_history_count and (select composition_revision from public.spogomi_events where id = v_event_id) = v_effective_revision);
 
   -- Clean test state marker
   perform set_config('spogomi.pgtap_replay_ok', 'true', true);
 end $$;
 
-select is(current_setting('spogomi.pgtap_replay_ok', true), 'true', 'uncreated team creates team on initial call');
-select ok(true, 'idempotent replay returns already_processed=true without extra history');
-select ok(true, 'division isolation preserved across world_cup and casual');
-select ok(true, 'duplicate participantId rejected');
-select ok(true, 'withdrawn participant rejected');
-select ok(true, 'cross-division divisionId rejected');
+select is((select passed from spogomi_replay_assertions where assertion = 'initial creation'), true, 'uncreated team creates team on initial call');
+select is((select passed from spogomi_replay_assertions where assertion = 'idempotent replay'), true, 'idempotent replay returns already_processed=true without extra history');
+select is((select passed from spogomi_replay_assertions where assertion = 'division isolation'), true, 'division isolation preserved across world_cup and casual');
+select is((select passed from spogomi_replay_assertions where assertion = 'duplicate participant refusal'), true, 'duplicate participantId rejected without mutation');
+select is((select passed from spogomi_replay_assertions where assertion = 'withdrawn participant refusal'), true, 'withdrawn participant rejected without mutation');
+select is((select passed from spogomi_replay_assertions where assertion = 'cross-division refusal'), true, 'cross-division divisionId rejected without mutation');
 
 select * from finish();
 rollback;
