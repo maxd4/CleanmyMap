@@ -67,29 +67,45 @@ function serviceSession(sql) {
     commit;`;
 }
 
-function addConcurrencyBarrier(sql, sessionKey, peerKey) {
+function advisoryLockExists(key, granted = true) {
+  return `exists (select 1 from pg_locks where locktype = 'advisory' and mode = 'ExclusiveLock'
+    and granted = ${granted ? "true" : "false"} and pid <> pg_backend_pid()
+    and classid = ((${key}::bigint >> 32) & 4294967295)::oid
+    and objid = (${key}::bigint & 4294967295)::oid and objsubid = 1)`;
+}
+
+function addConcurrencyBarrier(sql, sessionKey, peerKey, acknowledgementKey, peerAcknowledgementKey) {
   return sql.replace("begin; set local role service_role;", `begin;
     select pg_advisory_lock(${sessionKey});
     do $$ declare v_peer_ready boolean := false; v_attempt integer; begin
       for v_attempt in 1..3000 loop
-        select exists (select 1 from pg_locks where locktype = 'advisory' and mode = 'ExclusiveLock'
-          and granted and pid <> pg_backend_pid()
-          and classid = ((${peerKey}::bigint >> 32) & 4294967295)::oid
-          and objid = (${peerKey}::bigint & 4294967295)::oid and objsubid = 1) into v_peer_ready;
+        select ${advisoryLockExists(peerKey)} into v_peer_ready;
         if v_peer_ready then exit; end if;
         if v_attempt = 3000 then raise exception 'Personal AI concurrency barrier timed out'; end if;
         perform pg_sleep(0.01);
       end loop;
     end $$;
+    select pg_advisory_lock(${acknowledgementKey});
+    do $$ declare v_peer_acknowledged boolean := false; v_attempt integer; begin
+      for v_attempt in 1..3000 loop
+        select ${advisoryLockExists(peerAcknowledgementKey)} into v_peer_acknowledged;
+        if v_peer_acknowledged then exit; end if;
+        if v_attempt = 3000 then raise exception 'Personal AI concurrency barrier acknowledgement timed out'; end if;
+        perform pg_sleep(0.01);
+      end loop;
+    end $$;
     select pg_advisory_unlock(${sessionKey});
+    select pg_advisory_unlock(${acknowledgementKey});
     set local role service_role;`);
 }
 
 async function concurrentPair(firstSql, secondSql) {
   const firstKey = barrierKey;
   const secondKey = barrierKey + 1;
-  const first = query(addConcurrencyBarrier(firstSql, firstKey, secondKey));
-  const second = query(addConcurrencyBarrier(secondSql, secondKey, firstKey));
+  const firstAck = barrierKey + 2;
+  const secondAck = barrierKey + 3;
+  const first = query(addConcurrencyBarrier(firstSql, firstKey, secondKey, firstAck, secondAck));
+  const second = query(addConcurrencyBarrier(secondSql, secondKey, firstKey, secondAck, firstAck));
   return Promise.allSettled([first, second]);
 }
 
@@ -106,6 +122,17 @@ async function main() {
   const edit = serviceSession(`${saveSql(id, "CHATGPT", firstPeriod)}`);
   const idempotentCreate = serviceSession(saveSql(null, "CHATGPT", firstPeriod));
   const pair = await concurrentPair(edit, idempotentCreate);
+  const pairFailures = pair.filter((result) => result.status === "rejected");
+  if (pairFailures.length) {
+    const codes = pairFailures.map((result) => {
+      const code = result.reason && typeof result.reason === "object" && "code" in result.reason ? result.reason.code : null;
+      const message = result.reason instanceof Error ? result.reason.message : "";
+      const sqlState = message.match(/(?:SQLSTATE|ERROR):?\s*([0-9A-Z]{5})/i)?.[1];
+      const value = typeof code === "string" && /^[0-9A-Z]{5}$/.test(code) ? code : sqlState;
+      return typeof value === "string" && /^[0-9A-Z]{5}$/.test(value) ? value.toLowerCase() : "unknown";
+    });
+    console.error(`PERSONAL_AI_PAIR_FAILURE_CODES=${codes.join(",")}`);
+  }
   assert.equal(pair.filter((result) => result.status === "fulfilled").length, 2, "concurrent edit and create must serialize without deadlock");
   currentPhase = "VERIFY_SINGLE_SCENARIO";
   const stable = await query(`select count(*)::int as count from public.personal_ai_declarations where owner_clerk_id = '${owner}' and quick_scenario ->> 'chatbot' = 'CHATGPT';`);
@@ -159,13 +186,19 @@ async function main() {
   assert.match(preservedRecreation.stdout, /4:1000/);
 
   currentPhase = "CONCURRENT_REVISION_IDEMPOTENCY";
-  const revisionWrite = serviceSession(`select * from public.append_personal_ai_scientific_revision_for_owner(
+  const revisionWrite = (snapshot) => serviceSession(`select * from public.append_personal_ai_scientific_revision_for_owner(
     '${owner}', '${id}', '30000000-0000-4000-8000-000000000001',
     '{"physicalTotals":{},"methodologyTrace":{}}'::jsonb, 'method-v2', 'factor-v2',
-    '{"physicalTotals":{"operationalKgCo2e":1},"methodologyTrace":{"version":"method-v2"}}'::jsonb
+    '${JSON.stringify(snapshot)}'::jsonb
   );`);
-  const revisionResults = await concurrentPair(revisionWrite, revisionWrite);
+  const firstRevisionSnapshot = { physicalTotals: { operationalKgCo2e: 1 }, methodologyTrace: { version: "method-v2" }, generatedAt: "2098-01-01T00:00:00.000Z" };
+  const revisionResults = await concurrentPair(revisionWrite(firstRevisionSnapshot), revisionWrite(firstRevisionSnapshot));
   assert.equal(revisionResults.filter((result) => result.status === "fulfilled").length, 2, "concurrent retries of the same scientific revision must both settle successfully");
+  const originalRevisionId = revisionResults.find((result) => result.status === "fulfilled")?.value.stdout.match(/id\s*\|\s*([0-9a-f-]{36})/i)?.[1];
+  assert.ok(originalRevisionId, "the idempotent scientific revision must expose its stable identity");
+  const timestampRetry = await query(revisionWrite({ ...firstRevisionSnapshot, generatedAt: "2098-01-02T00:00:00.000Z" }));
+  assert.match(timestampRetry.stdout, new RegExp(`id\\s*\\|\\s*${originalRevisionId}`, "i"));
+  await assert.rejects(query(revisionWrite({ ...firstRevisionSnapshot, physicalTotals: { operationalKgCo2e: 2 } })), /40001|revision idempotency conflict/i);
   const revisionCount = await query(`select count(*)::int as count from public.personal_ai_scientific_revisions where owner_clerk_id = '${owner}' and declaration_id = '${id}' and methodology_version = 'method-v2';`);
   assert.match(revisionCount.stdout, /count\s*\|\s*1/);
 

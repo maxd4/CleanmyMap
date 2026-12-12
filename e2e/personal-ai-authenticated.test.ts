@@ -182,7 +182,7 @@ test("authenticated user saves and manages a private chatbot scenario without to
   await page.getByLabel("Nombre d’échanges sur cette période (facultatif)").fill("5");
   await page.getByRole("button", { name: "Calculer sans compte" }).click();
   await page.getByRole("button", { name: "Enregistrer la modification" }).click();
-  await expect(item.getByRole("status")).toContainText("Scénario enregistré");
+  await expect(page.getByText("Scénario enregistré dans votre espace privé comme activité déclarée.", { exact: true })).toBeVisible();
 
   item = page.getByTestId("personal-ai-declaration-row").filter({ hasText: "Estimation rapide · CHATGPT" }).first();
   await item.getByRole("button", { name: "Exclure" }).click();
@@ -296,7 +296,7 @@ test("authenticated personal AI history keeps scientific revisions and independe
   const revisionAction = historyRow.getByRole("button", { name: "Recalculer selon la méthode actuelle" });
   await expect(revisionAction).toBeEnabled();
   await revisionAction.click();
-  await expect(historyRow.getByRole("status")).toContainText("Nouvelle révision scientifique ajoutée");
+  await expect(historyRow.getByText("Nouvelle révision scientifique ajoutée. Le snapshot d’origine est conservé.", { exact: true })).toBeVisible();
   const afterUiRevision = await page.request.get(`/api/personal-ai/declarations/${saved.item.id}/revisions`, { headers: { "cache-control": "no-store" } });
   expect((await afterUiRevision.json()).items).toHaveLength(1);
 

@@ -21,6 +21,8 @@ describe("append-only private scientific revisions", () => {
   });
 
   it("recalculates server-side and appends against the exact prior snapshot", async () => {
+    mocks.maybeSingle.mockResolvedValueOnce({ data: { declaration: { provider: "MANUAL" }, snapshot: { trace: "old" }, source_identity_hash: null, quick_scenario: null }, error: null })
+      .mockResolvedValueOnce({ data: null, error: null });
     const response = await POST(new Request("https://example.test/revisions", { method: "POST", body: JSON.stringify({ idempotencyKey: "20000000-0000-4000-8000-000000000001" }) }), { params: Promise.resolve({ id: declarationId }) });
     expect(response.status).toBe(201);
     const body = await response.json();
@@ -37,6 +39,17 @@ describe("append-only private scientific revisions", () => {
     mocks.maybeSingle.mockResolvedValueOnce({ data: { declaration: {}, snapshot: {}, source_identity_hash: "a".repeat(64), quick_scenario: null }, error: null });
     const response = await POST(new Request("https://example.test/revisions", { method: "POST", body: JSON.stringify({ idempotencyKey: "20000000-0000-4000-8000-000000000001" }) }), { params: Promise.resolve({ id: declarationId }) });
     expect(response.status).toBe(404);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("returns the persisted revision on an idempotent retry without recalculating it", async () => {
+    const revision = { id: "revision-1", owner_clerk_id: "owner-a", revised_snapshot: { trace: "stable" } };
+    mocks.maybeSingle.mockResolvedValueOnce({ data: { declaration: { provider: "MANUAL" }, snapshot: { trace: "old" }, source_identity_hash: null, quick_scenario: null }, error: null })
+      .mockResolvedValueOnce({ data: revision, error: null });
+    const response = await POST(new Request("https://example.test/revisions", { method: "POST", body: JSON.stringify({ idempotencyKey: "20000000-0000-4000-8000-000000000001" }) }), { params: Promise.resolve({ id: declarationId }) });
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ item: { id: "revision-1", revised_snapshot: { trace: "stable" } } });
+    expect(mocks.calculate).not.toHaveBeenCalled();
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 

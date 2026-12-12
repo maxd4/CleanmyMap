@@ -56,6 +56,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       .select("declaration,snapshot,source_identity_hash,quick_scenario").eq("id", id).eq("owner_clerk_id", access.userId).maybeSingle();
     if (readError) throw readError;
     if (!row || row.source_identity_hash !== null || row.quick_scenario !== null) return NextResponse.json({ error: "Cette déclaration ne peut pas être recalculée ici." }, { status: 404, headers: noStore });
+    step = "rls_read_idempotent_revision";
+    const { data: existingRevision, error: revisionReadError } = await client.from("personal_ai_scientific_revisions").select("*")
+      .eq("owner_clerk_id", access.userId).eq("declaration_id", id).eq("idempotency_key", input.idempotencyKey).maybeSingle();
+    if (revisionReadError) throw revisionReadError;
+    if (existingRevision) return NextResponse.json({ item: projectRevision(existingRevision as Record<string, unknown>) }, { status: 201, headers: noStore });
     step = "calculate_snapshot";
     const calculated = calculatePersonalAiDeclaration(parsePersonalAiNormalizedDeclaration(row.declaration));
     step = "service_role_rpc";
