@@ -68,7 +68,12 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       const finalizeResponse = await finalizePromise;
       expect(finalizeResponse.status()).toBe(200);
       await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
-      await expect(imageMethod.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible();
+      console.log("ROUTE_REFERENCE_UPLOAD_STATE", JSON.stringify(await imagePanel.evaluate((panel) => ({
+        text: panel.innerText,
+        buttons: Array.from(panel.querySelectorAll("button")).map((button) => ({ text: button.innerText.trim(), disabled: button.disabled })),
+        imageAlt: Array.from(panel.querySelectorAll("img")).map((image) => image.alt),
+      }))));
+      await expect(imageMethod.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible({ timeout: 15_000 });
 
       let failCleanup = true;
       await page.route(`**/api/actions/${actionId}/media/intents`, async (route) => {
