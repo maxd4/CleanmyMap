@@ -23,13 +23,13 @@ export async function createRouteReferenceActionFixture(): Promise<string> {
     actor_name: "Compte E2E",
     action_date: "2030-01-15",
     location_label: "Action E2E itinéraire privé",
-    status: "approved",
-    published_at: "2098-12-01T10:00:00Z",
+    status: "pending",
+    published_at: null,
     notes: `E2E_FIXTURE:route-reference:v1:${id}`,
     type: "action",
     action_phase: "pre_action",
     preparation_data: { interventionMode: { version: "intervention-mode-v1", mode: "itinerary" } },
-    moderation_visibility: "visible",
+    moderation_visibility: "hidden",
   });
   if (result.error) throw new Error("Unable to create persisted route-reference action fixture.");
   return id;
