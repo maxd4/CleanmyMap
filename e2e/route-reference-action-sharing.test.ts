@@ -10,6 +10,8 @@ import {
 async function signIn(page: import("@playwright/test").Page) {
   const email = readClerkWorkerIdentity()?.email;
   if (!email) throw new Error("The official Clerk E2E user email was not provisioned.");
+  await page.context().addCookies([{ name: "cleanmymap.locale", value: "fr", url: "http://localhost:3000" }]);
+  await page.addInitScript(() => localStorage.setItem("cleanmymap.locale", "fr"));
   await page.goto("/");
   await clerk.signIn({ page, emailAddress: email });
   await page.waitForFunction(() => Boolean(window.Clerk?.user && window.Clerk?.session));
