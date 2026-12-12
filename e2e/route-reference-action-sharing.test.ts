@@ -110,7 +110,16 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await seedRouteReferenceCleanupFixture(actionId, cleanupPath);
       for (const width of [390, 430]) {
         await page.setViewportSize({ width, height: 900 });
+        const mediaListResponsePromise = page.waitForResponse((response) =>
+          response.request().method() === "GET"
+          && new URL(response.url()).pathname === `/api/actions/${actionId}/media`
+          && new URL(response.url()).searchParams.get("purpose") === "route_reference",
+        );
         await page.reload({ waitUntil: "domcontentloaded" });
+        const mediaListResponse = await mediaListResponsePromise;
+        expect(mediaListResponse.status()).toBe(200);
+        const mediaList = await mediaListResponse.json() as { items?: Array<{ originalName?: string }> };
+        expect(mediaList.items?.map((item) => item.originalName)).toContain("nettoyage-à-reprendre.png");
         await expect(page.getByTestId("action-before-persistence-status")).toHaveAttribute("data-persistence-status", /^(account|unsaved)$/, { timeout: 30_000 });
         const responsiveRoutePanel = page.getByRole("region", { name: "Itinéraire facultatif" });
         const responsiveImageMethod = responsiveRoutePanel.getByRole("group", { name: "Méthode de saisie · Parcours prévu", exact: true });
