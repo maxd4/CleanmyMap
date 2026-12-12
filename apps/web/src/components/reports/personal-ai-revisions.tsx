@@ -29,7 +29,7 @@ export function PersonalAiRevisions({ declarationId, imported }: { declarationId
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idempotencyKey: crypto.randomUUID() }) });
       const payload = await response.json() as { item?: ScientificRevision; error?: string };
       if (!response.ok || !payload.item) throw new Error(payload.error ?? "Révision indisponible.");
-      setItems((current) => [payload.item!, ...current]);
+      setItems((current) => current.some((item) => item.id === payload.item!.id) ? current : [payload.item!, ...current]);
       setMessage("Nouvelle révision scientifique ajoutée. Le snapshot d’origine est conservé.");
     } catch (cause) { setMessage(cause instanceof Error ? cause.message : "Révision indisponible."); }
     finally { setBusy(false); }

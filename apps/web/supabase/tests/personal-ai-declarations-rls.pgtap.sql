@@ -1,6 +1,6 @@
 begin;
 
-select plan(130);
+select plan(139);
 
 select has_table('public', 'personal_ai_declarations', 'private declarations table exists');
 select has_column('public', 'personal_ai_declarations', 'quick_scenario', 'optional chatbot scenario is stored on the existing private table');
@@ -151,6 +151,15 @@ set local role service_role;
 select lives_ok($$select * from public.save_personal_ai_budget_for_owner('user-a', '2026-03-01', 'TOKENS', null, 100000, true, 80, 0)$$, 'owner A can create an independent monthly token budget');
 select lives_ok($$select * from public.save_personal_ai_budget_for_owner('user-a', '2026-03-01', 'COST', 'EUR', 25.50, false, 80, 0)$$, 'owner A can create a separate monthly currency budget');
 select throws_ok($$select * from public.save_personal_ai_budget_for_owner('user-a', '2026-03-01', 'TOKENS', null, 200000, true, 80, 0)$$, '40001', 'personal AI budget revision conflict', 'stale budget creation cannot overwrite a concurrent budget');
+select lives_ok($$select * from public.save_personal_ai_budget_for_owner('user-a', '2026-03-01', 'TOKENS', null, 200000, true, 80, 1)$$, 'current budget revision can be updated by CAS');
+select is((select revision::integer from public.personal_ai_monthly_budgets where owner_clerk_id = 'user-a' and month_utc = '2026-03-01' and metric = 'TOKENS'), 2, 'successful budget update advances its revision');
+select lives_ok($$select * from public.save_personal_ai_budget_for_owner('user-a', '2026-03-01', 'TOKENS', null, null, false, 80, 2)$$, 'current budget revision can be removed without deleting its CAS history');
+select ok((select target is null from public.personal_ai_monthly_budgets where owner_clerk_id = 'user-a' and month_utc = '2026-03-01' and metric = 'TOKENS'), 'removed budget no longer retains its private target');
+select is((select revision::integer from public.personal_ai_monthly_budgets where owner_clerk_id = 'user-a' and month_utc = '2026-03-01' and metric = 'TOKENS'), 3, 'budget removal advances its revision');
+select lives_ok($$select * from public.save_personal_ai_budget_for_owner('user-a', '2026-03-01', 'TOKENS', null, null, false, 80, 3)$$, 'retrying the current budget removal is idempotent');
+select lives_ok($$select * from public.save_personal_ai_budget_for_owner('user-a', '2026-03-01', 'TOKENS', null, 300000, true, 80, 3)$$, 'removed budget can be recreated using its tombstone revision');
+select is((select revision::integer from public.personal_ai_monthly_budgets where owner_clerk_id = 'user-a' and month_utc = '2026-03-01' and metric = 'TOKENS'), 4, 'recreation continues the prior CAS revision sequence');
+select throws_ok($$select * from public.save_personal_ai_budget_for_owner('user-a', '2026-03-01', 'TOKENS', null, 400000, true, 80, 3)$$, '40001', 'personal AI budget revision conflict', 'pre-deletion revision cannot overwrite a recreated budget');
 select lives_ok($$select * from public.append_personal_ai_scientific_revision_for_owner(
   'user-a', '10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001',
   '{"physicalTotals":{},"methodologyTrace":{}}', 'method-v2', 'factor-v2', '{"physicalTotals":{"operationalKgCo2e":1},"methodologyTrace":{"version":"method-v2"}}'

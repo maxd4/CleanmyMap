@@ -5,6 +5,7 @@ import { requireSupabaseClerkRlsClient } from "@/lib/supabase/clerk-rls";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { parseRequestJson } from "../declarations/route.shared";
 
+// Vercel no-store justification: personal budgets are private owner data and must never be reused from a shared cache.
 const noStore = { "Cache-Control": "private, no-store" };
 const schema = z.object({
   monthUtc: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
@@ -21,7 +22,7 @@ const schema = z.object({
 function projectBudget(row: Record<string, unknown>) {
   const budget = { ...row };
   delete budget.owner_clerk_id;
-  return { ...budget, target: Number(row.target), alert_percent: Number(row.alert_percent) };
+  return { ...budget, target: row.target === null ? null : Number(row.target), alert_percent: Number(row.alert_percent) };
 }
 
 function logStorageFailure(operation: string, step: string, error: unknown) {
@@ -63,7 +64,9 @@ export async function PUT(request: Request) {
       throw error;
     }
     const item = Array.isArray(data) ? data[0] : data;
-    if (input.target === null && !item) return NextResponse.json({ removed: true }, { headers: noStore });
+    if (input.target === null) {
+      return NextResponse.json({ removed: true, item: item ? projectBudget(item as Record<string, unknown>) : null }, { headers: noStore });
+    }
     return item ? NextResponse.json({ item: projectBudget(item as Record<string, unknown>) }, { headers: noStore }) : NextResponse.json({ error: "Budget indisponible" }, { status: 503, headers: noStore });
   } catch (error) {
     logStorageFailure("save_budget", "service_role_rpc", error);

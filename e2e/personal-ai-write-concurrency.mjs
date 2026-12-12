@@ -67,8 +67,23 @@ function serviceSession(sql) {
     commit;`;
 }
 
+function addConcurrencyBarrier(sql, waitForPeer) {
+  const wait = waitForPeer ? `do $$ declare v_ready boolean := false; v_attempt integer; begin
+    for v_attempt in 1..3000 loop
+      select exists (select 1 from pg_locks where locktype = 'advisory' and mode = 'ExclusiveLock'
+        and not granted and pid <> pg_backend_pid() and classid = ((${barrierKey}::bigint >> 32) & 4294967295)::oid
+        and objid = (${barrierKey}::bigint & 4294967295)::oid and objsubid = 1) into v_ready;
+      if v_ready then exit; end if;
+      if v_attempt = 3000 then raise exception 'Personal AI concurrency barrier timed out'; end if;
+      perform pg_sleep(0.01);
+    end loop;
+  end $$;` : "";
+  return sql.replace("begin; set local role service_role;",
+    `begin; select pg_advisory_lock(${barrierKey}); ${wait} select pg_advisory_unlock(${barrierKey}); set local role service_role;`);
+}
+
 async function concurrentPair(firstSql, secondSql) {
-  const first = query(firstSql);
+  const first = query(addConcurrencyBarrier(firstSql, true));
   await query(`do $$ declare v_ready boolean := false; v_attempt integer; begin
     for v_attempt in 1..300 loop
       if pg_try_advisory_lock(${barrierKey}) then
@@ -80,7 +95,7 @@ async function concurrentPair(firstSql, secondSql) {
     end loop;
     if not v_ready then raise exception 'Personal AI concurrency barrier timed out'; end if;
   end $$;`, 20_000);
-  const second = query(secondSql);
+  const second = query(addConcurrencyBarrier(secondSql, false));
   return Promise.allSettled([first, second]);
 }
 
@@ -94,11 +109,7 @@ async function main() {
   assert.ok(id, "initial scenario must be persisted");
 
   currentPhase = "CONCURRENT_EDIT_CREATE";
-  const edit = serviceSession(`select pg_advisory_lock(${barrierKey});
-    select pg_advisory_xact_lock(hashtextextended('${owner}', 0));
-    select pg_sleep(0.6);
-    ${saveSql(id, "CHATGPT", firstPeriod)}
-    select pg_advisory_unlock(${barrierKey});`);
+  const edit = serviceSession(`${saveSql(id, "CHATGPT", firstPeriod)}`);
   const idempotentCreate = serviceSession(saveSql(null, "CHATGPT", firstPeriod));
   const pair = await concurrentPair(edit, idempotentCreate);
   assert.equal(pair.filter((result) => result.status === "fulfilled").length, 2, "concurrent edit and create must serialize without deadlock");
@@ -107,11 +118,7 @@ async function main() {
   assert.match(stable.stdout, /count\s*\|\s*1/);
 
   currentPhase = "CONCURRENT_OVERLAP";
-  const winner = serviceSession(`select pg_advisory_lock(${barrierKey});
-    select pg_advisory_xact_lock(hashtextextended('${owner}', 0));
-    select pg_sleep(0.6);
-    ${saveSql(null, "COPILOT", overlapPeriod)}
-    select pg_advisory_unlock(${barrierKey});`);
+  const winner = serviceSession(`${saveSql(null, "COPILOT", overlapPeriod)}`);
   const competingOverlap = serviceSession(`do $$ begin
     ${saveSql(null, "PERPLEXITY", overlapPeriod).replace("select id from", "perform id from")}
   exception when exclusion_violation then
@@ -124,8 +131,8 @@ async function main() {
   assert.match(overlapResults.map((result) => result.value.stdout + result.value.stderr).join("\n"), /PERSONAL_AI_EXPECTED_OVERLAP=23P01/);
 
   currentPhase = "CONCURRENT_BUDGET_CAS";
-  const budgetWrite = (target) => serviceSession(`select * from public.save_personal_ai_budget_for_owner(
-    '${owner}', '2098-02-01', 'TOKENS', null, ${target}, true, 80, 0
+  const budgetWrite = (target, expectedRevision = 0) => serviceSession(`select revision, target from public.save_personal_ai_budget_for_owner(
+    '${owner}', '2098-02-01', 'TOKENS', null, ${target}, true, 80, ${expectedRevision}
   );`);
   const budgetResults = await concurrentPair(budgetWrite(1000), budgetWrite(2000));
   assert.equal(budgetResults.filter((result) => result.status === "fulfilled").length, 1, "only one concurrent create can win the initial budget revision");
@@ -133,6 +140,29 @@ async function main() {
   assert.match(String(budgetResults.find((result) => result.status === "rejected")?.reason?.message), /40001|revision conflict/i);
   const budgetCount = await query(`select count(*)::int as count, max(revision)::int as revision from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS';`);
   assert.match(budgetCount.stdout, /count\s*\|\s*1[\s\S]*revision\s*\|\s*1/);
+
+  currentPhase = "CONCURRENT_BUDGET_UPDATE_CAS";
+  const updateResults = await concurrentPair(budgetWrite(3000, 1), budgetWrite(4000, 1));
+  assert.equal(updateResults.filter((result) => result.status === "fulfilled").length, 1, "only one update can win a shared budget revision");
+  assert.equal(updateResults.filter((result) => result.status === "rejected").length, 1, "stale concurrent budget update must be rejected");
+  const updatedBudget = await query(`select revision, target from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS';`);
+  assert.match(updatedBudget.stdout, /revision\s*\|\s*2/);
+
+  currentPhase = "STALE_BUDGET_DELETE";
+  await assert.rejects(query(budgetWrite(null, 1)), /40001|revision conflict/i);
+  const stillPresent = await query(`select count(*)::int as count from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS' and target is not null;`);
+  assert.match(stillPresent.stdout, /count\s*\|\s*1/);
+
+  currentPhase = "BUDGET_DELETE_RECREATE_CAS";
+  const removed = await query(budgetWrite(null, 2));
+  assert.match(removed.stdout, /target\s*\|\s*<NULL>/i);
+  const repeatedRemoval = await query(budgetWrite(null, 3));
+  assert.match(repeatedRemoval.stdout, /revision\s*\|\s*3/);
+  const recreated = await query(budgetWrite(1000, 3));
+  assert.match(recreated.stdout, /revision\s*\|\s*4/);
+  await assert.rejects(query(budgetWrite(9000, 2)), /40001|revision conflict/i);
+  const preservedRecreation = await query(`select revision::text || ':' || target::text as cas_state from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS';`);
+  assert.match(preservedRecreation.stdout, /4:1000/);
 
   currentPhase = "CONCURRENT_REVISION_IDEMPOTENCY";
   const revisionWrite = serviceSession(`select * from public.append_personal_ai_scientific_revision_for_owner(
@@ -149,7 +179,7 @@ async function main() {
   const final = await query(`select count(*)::int as count from public.personal_ai_declarations where owner_clerk_id = '${owner}' and status = 'ACTIVE';`);
   assert.match(final.stdout, /count\s*\|\s*2/);
   await query(cleanup);
-  console.log("EXECUTED_DB_CONTRACT: Personal AI owner-scoped scenario writes, budget CAS conflict, append-only revision idempotency and concurrent overlap rejection passed.");
+  console.log("EXECUTED_DB_CONTRACT: Personal AI owner-scoped scenario writes, concurrent budget create/update CAS, stale delete, idempotent deletion, delete/recreate stale CAS, append-only revision idempotency and concurrent overlap rejection passed.");
 }
 
 main().catch(async (error) => {

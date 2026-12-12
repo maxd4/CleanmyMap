@@ -66,7 +66,7 @@ const MULTISESSION_PROOFS = new Map([
   ["e2e/gamification-reconciliation-concurrency.mjs", /Gamification reconciliation two-session lock, CAS, atomicity and idempotence passed\./],
   ["e2e/territorial-legend-revision-concurrency.mjs", /Territorial legend monotone fact revision and stale same-day reconciliation concurrency passed\./],
   ["e2e/quiz-progression-concurrency.mjs", /Quiz progression two-session user lock and balanced milestone passed\./],
-  ["e2e/personal-ai-write-concurrency.mjs", /Personal AI owner-scoped scenario writes, budget CAS conflict, append-only revision idempotency and concurrent overlap rejection passed\./],
+  ["e2e/personal-ai-write-concurrency.mjs", /Personal AI owner-scoped scenario writes, concurrent budget create\/update CAS, stale delete, idempotent deletion, delete\/recreate stale CAS, append-only revision idempotency and concurrent overlap rejection passed\./],
   ["e2e/reports-postgres-concurrency.mjs", /EXECUTED_DB_CONTRACT: Reports quota and PDF artifact two-session concurrency contract passed\./],
   ["e2e/action-media-route-reference-concurrency.mjs", /EXECUTED_DB_CONTRACT: Route-reference quota serialization and tombstone compare-and-set prevent late finalization from reactivating a removed intent\./],
   ["e2e/enterprise-organization-concurrency.mjs", /EXECUTED_DB_CONTRACT: Enterprise organization transfer and departure serialize across two PostgreSQL sessions without orphaning ownership\./],

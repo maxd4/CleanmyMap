@@ -131,6 +131,8 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
   const [scenarioPueQualification, setScenarioPueQualification] = useState<"DECLARED" | "ASSUMPTION">("ASSUMPTION");
   const [items, setItems] = useState<DeclarationRow[]>([]);
   const [hasMore, setHasMore] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState(false);
   const [selectedScenarioSourceId, setSelectedScenarioSourceId] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -153,19 +155,22 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
   useEffect(() => {
     if (!isLoaded || !userId) return;
     let active = true;
-    const refresh = () => {
+    const refresh = (showLoading = false) => {
+      if (showLoading) { setHistoryLoading(true); setHistoryError(false); }
       void fetch("/api/personal-ai/declarations?limit=50", { cache: "no-store" })
         .then(async (response) => response.ok ? response.json() : Promise.reject(new Error("Historique privé indisponible.")))
-        .then((payload: { items: DeclarationRow[]; hasMore: boolean }) => { if (active) { setItems(payload.items); setHasMore(payload.hasMore); } })
-        .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : "Historique privé indisponible."); });
+        .then((payload: { items: DeclarationRow[]; hasMore: boolean }) => { if (active) { setItems(payload.items); setHasMore(payload.hasMore); setError(""); } })
+        .catch((cause: unknown) => { if (active) { setError(cause instanceof Error ? cause.message : "Historique privé indisponible."); setHistoryError(true); } })
+        .finally(() => { if (active) setHistoryLoading(false); });
     };
     refresh();
-    window.addEventListener("personal-ai-chat-scenario-saved", refresh);
-    window.addEventListener("personal-ai-declarations-updated", refresh);
+    const refreshAfterChange = () => refresh(true);
+    window.addEventListener("personal-ai-chat-scenario-saved", refreshAfterChange);
+    window.addEventListener("personal-ai-declarations-updated", refreshAfterChange);
     return () => {
       active = false;
-      window.removeEventListener("personal-ai-chat-scenario-saved", refresh);
-      window.removeEventListener("personal-ai-declarations-updated", refresh);
+      window.removeEventListener("personal-ai-chat-scenario-saved", refreshAfterChange);
+      window.removeEventListener("personal-ai-declarations-updated", refreshAfterChange);
     };
   }, [isLoaded, userId]);
 
@@ -284,7 +289,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
   async function loadMore() {
     const requestUserId = userId;
     if (!requestUserId) return;
-    setBusy(true); setError("");
+    setBusy(true); setHistoryLoading(true); setHistoryError(false); setError("");
     try {
       const response = await fetch(`/api/personal-ai/declarations?limit=50&offset=${visibleItems.length}`, { cache: "no-store" });
       const payload = await response.json();
@@ -292,8 +297,9 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
       if (userId !== requestUserId) return;
       setItems((current) => [...current, ...payload.items]); setHasMore(payload.hasMore);
     } catch (cause) {
+      setHistoryError(true);
       setError(cause instanceof Error ? cause.message : "Historique privé indisponible.");
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setHistoryLoading(false); }
   }
 
   const visibleItems = userId ? items : [];
@@ -380,7 +386,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale }: 
     {isSignedIn ? (
       <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-history-title">
         <h2 id="personal-ai-history-title" className="text-xl font-black text-slate-950">Mes déclarations privées</h2>
-        <PersonalAiLedgerPanel complete={!hasMore} rows={visibleItems.map((item) => ({
+        <PersonalAiLedgerPanel complete={!hasMore} loading={historyLoading} error={historyError} rows={visibleItems.map((item) => ({
           id: item.id, status: item.status, period_start_utc: item.declaration.periodStartUtc,
           period_end_utc: item.declaration.periodEndUtc, declaration: item.declaration, snapshot: item.snapshot,
           methodology_version: item.snapshot.methodologyTrace?.version ?? "UNKNOWN", factor_version: item.snapshot.version ?? "UNKNOWN",

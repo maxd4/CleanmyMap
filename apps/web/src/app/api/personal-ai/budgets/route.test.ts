@@ -31,6 +31,12 @@ describe("private personal AI budgets API", () => {
     expect(item).not.toHaveProperty("owner_clerk_id");
   });
 
+  it("preserves a null target when the CAS row is a deletion tombstone", async () => {
+    mocks.limit.mockResolvedValueOnce({ data: [{ id: "budget-a", owner_clerk_id: "owner-a", month_utc: "2026-03-01", metric: "TOKENS", target: null, alert_percent: "80.00", revision: 4 }], error: null });
+    const response = await GET();
+    expect((await response.json()).items[0]).toMatchObject({ target: null, revision: 4 });
+  });
+
   it("keeps token and currency budgets independent and uses CAS revisions", async () => {
     const response = await PUT(new Request("https://example.test/api/personal-ai/budgets", { method: "PUT", body: JSON.stringify({
       monthUtc: "2026-03", metric: "COST", currency: "EUR", target: 0, alertEnabled: true, alertPercent: 80, expectedRevision: 0,
@@ -54,12 +60,12 @@ describe("private personal AI budgets API", () => {
   });
 
   it("removes a budget only with its current revision", async () => {
-    mocks.rpc.mockResolvedValueOnce({ data: [], error: null });
+    mocks.rpc.mockResolvedValueOnce({ data: [{ id: "budget-a", owner_clerk_id: "owner-a", month_utc: "2026-03-01", metric: "TOKENS", target: null, alert_percent: 80, revision: 4 }], error: null });
     const response = await PUT(new Request("https://example.test/api/personal-ai/budgets", { method: "PUT", body: JSON.stringify({
       monthUtc: "2026-03", metric: "TOKENS", currency: null, target: null, alertEnabled: false, alertPercent: 80, expectedRevision: 3,
     }) }));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ removed: true });
+    expect(await response.json()).toEqual({ removed: true, item: { id: "budget-a", month_utc: "2026-03-01", metric: "TOKENS", target: null, alert_percent: 80, revision: 4 } });
     expect(mocks.rpc).toHaveBeenCalledWith("save_personal_ai_budget_for_owner", expect.objectContaining({ p_target: null, p_expected_revision: 3 }));
   });
 });

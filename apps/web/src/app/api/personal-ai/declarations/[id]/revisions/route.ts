@@ -3,9 +3,10 @@ import { z } from "zod";
 import { requireAuthenticatedAccess } from "@/lib/authz";
 import { requireSupabaseClerkRlsClient } from "@/lib/supabase/clerk-rls";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
-import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
+import { calculatePersonalAiDeclaration, parsePersonalAiNormalizedDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
 import { parseRequestJson } from "../../route.shared";
 
+// Vercel no-store justification: scientific declaration history is private owner data and must never be reused from a shared cache.
 const noStore = { "Cache-Control": "private, no-store" };
 const requestSchema = z.object({ idempotencyKey: z.string().uuid() }).strict();
 
@@ -25,6 +26,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const access = await requireAuthenticatedAccess();
   if (!access.ok) return NextResponse.json({ error: "Connexion requise" }, { status: 401, headers: noStore });
   const { id } = await context.params;
+  if (!z.string().uuid().safeParse(id).success) return NextResponse.json({ error: "Identifiant de déclaration invalide" }, { status: 400, headers: noStore });
   try {
     const client = await requireSupabaseClerkRlsClient();
     const { data, error } = await client.from("personal_ai_scientific_revisions").select("*")
@@ -45,6 +47,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: parsed.status, headers: noStore });
   try { input = requestSchema.parse(parsed.value); } catch { return NextResponse.json({ error: "Demande de révision invalide" }, { status: 400, headers: noStore }); }
   const { id } = await context.params;
+  if (!z.string().uuid().safeParse(id).success) return NextResponse.json({ error: "Identifiant de déclaration invalide" }, { status: 400, headers: noStore });
   let step = "create_rls_client";
   try {
     const client = await requireSupabaseClerkRlsClient();
@@ -54,7 +57,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     if (readError) throw readError;
     if (!row || row.source_identity_hash !== null || row.quick_scenario !== null) return NextResponse.json({ error: "Cette déclaration ne peut pas être recalculée ici." }, { status: 404, headers: noStore });
     step = "calculate_snapshot";
-    const calculated = calculatePersonalAiDeclaration(parsePersonalAiDeclaration(row.declaration));
+    const calculated = calculatePersonalAiDeclaration(parsePersonalAiNormalizedDeclaration(row.declaration));
     step = "service_role_rpc";
     const { data, error } = await getSupabaseAdminClient().rpc("append_personal_ai_scientific_revision_for_owner", {
       p_owner_clerk_id: access.userId, p_declaration_id: id, p_idempotency_key: input.idempotencyKey,

@@ -17,6 +17,8 @@ export type PersonalAiMonthAggregate = {
   monthUtc: string;
   declarations: number;
   incompleteDeclarations: number;
+  unknownTokenDeclarations: number;
+  unknownCostDeclarations: number;
   activityOnlyDeclarations: number;
   logicalTokens: number | null;
   requests: number | null;
@@ -51,7 +53,7 @@ export function aggregatePersonalAiMonths(rows: readonly PersonalAiLedgerRow[]):
   const month = (key: string) => {
     let value = byMonth.get(key);
     if (!value) {
-      value = { monthUtc: key, declarations: 0, incompleteDeclarations: 0, activityOnlyDeclarations: 0,
+      value = { monthUtc: key, declarations: 0, incompleteDeclarations: 0, unknownTokenDeclarations: 0, unknownCostDeclarations: 0, activityOnlyDeclarations: 0,
         logicalTokens: null, requests: null, costs: {}, energyByBoundary: {}, operationalCo2eByMethodFactor: {},
         totalWaterLitersByMethodFactor: {}, excludedDeclarations: 0,
         unattributedCrossMonthDeclarations: 0 };
@@ -92,6 +94,7 @@ export function aggregatePersonalAiMonths(rows: readonly PersonalAiLedgerRow[]):
     // logicalTotal is normalized once; cache and reasoning subtotals are never added again.
     const tokenTotal = finite(tokens.logicalTotal ?? tokens.aggregateTotal);
     aggregate.logicalTokens = addKnown(aggregate.logicalTokens, tokenTotal);
+    if (tokenTotal === null) aggregate.unknownTokenDeclarations += 1;
     const requestCount = finite(declaration.requestCount);
     aggregate.requests = addKnown(aggregate.requests, requestCount);
     if (tokenTotal === null && (row.quick_scenario !== null && row.quick_scenario !== undefined || record(declaration.quickScenario).sourceKind === "SELF_REPORTED_CHAT_USAGE")) {
@@ -108,7 +111,7 @@ export function aggregatePersonalAiMonths(rows: readonly PersonalAiLedgerRow[]):
     const amount = finite(row.cost_amount);
     if (amount !== null && row.cost_currency && /^[A-Z]{3}$/.test(row.cost_currency)) {
       aggregate.costs[row.cost_currency] = (aggregate.costs[row.cost_currency] ?? 0) + amount;
-    }
+    } else aggregate.unknownCostDeclarations += 1;
     const energyRecord = record(declaration.energy);
     const energy = finite(energyRecord.kwh);
     const boundary = energyRecord.boundary;
@@ -133,4 +136,21 @@ export function evaluatePersonalAiBudget(params: {
   const exceeded = params.used > params.target;
   const thresholdReached = params.alertEnabled && (params.target === 0 ? exceeded : params.used / params.target * 100 >= params.alertPercent);
   return { state: "KNOWN", remaining: Math.max(0, params.target - params.used), thresholdReached, exceeded };
+}
+
+export function resolvePersonalAiBudgetUsage(params: {
+  aggregate: PersonalAiMonthAggregate | undefined;
+  complete: boolean;
+  loading: boolean;
+  error: boolean;
+  metric: "TOKENS" | "COST";
+  currency?: string;
+}): number | null {
+  if (!params.complete || params.loading || params.error || (params.aggregate?.unattributedCrossMonthDeclarations ?? 0) > 0) return null;
+  if (params.metric === "TOKENS") {
+    if ((params.aggregate?.unknownTokenDeclarations ?? 0) > 0) return null;
+    return params.aggregate?.logicalTokens ?? 0;
+  }
+  if ((params.aggregate?.unknownCostDeclarations ?? 0) > 0) return null;
+  return params.aggregate?.costs[params.currency ?? ""] ?? 0;
 }

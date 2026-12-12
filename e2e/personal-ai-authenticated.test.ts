@@ -97,8 +97,8 @@ test.afterEach(async ({ page }, testInfo) => {
   for (const monthUtc of new Set(createdBudgetMonths)) {
     const response = await page.request.get("/api/personal-ai/budgets", { headers: { "cache-control": "no-store" } });
     if (!response.ok()) throw new Error("Personal AI E2E cleanup could not read private budget fixtures.");
-    const payload = await response.json() as { items: Array<{ month_utc: string; metric: "TOKENS" | "COST"; currency: string | null; revision: number; alert_enabled: boolean; alert_percent: number }> };
-    for (const budget of payload.items.filter((item) => item.month_utc.slice(0, 7) === monthUtc)) {
+    const payload = await response.json() as { items: Array<{ month_utc: string; metric: "TOKENS" | "COST"; currency: string | null; target: number | null; revision: number; alert_enabled: boolean; alert_percent: number }> };
+    for (const budget of payload.items.filter((item) => item.month_utc.slice(0, 7) === monthUtc && item.target !== null)) {
       const cleanup = await page.request.put("/api/personal-ai/budgets", { data: { monthUtc, metric: budget.metric,
         currency: budget.currency, target: null, alertEnabled: budget.alert_enabled, alertPercent: budget.alert_percent,
         expectedRevision: budget.revision } });
@@ -106,6 +106,39 @@ test.afterEach(async ({ page }, testInfo) => {
     }
   }
   createdBudgetMonths = [];
+});
+
+test("authenticated AI scenario reaches public Actions without persisting or sending its inputs", async ({ page }) => {
+  const marker = "8426157093";
+  const writes: string[] = [];
+  const requestBodies: string[] = [];
+  page.on("request", (request) => {
+    if (/\/api\/personal-ai\//.test(new URL(request.url()).pathname) && !["GET", "HEAD", "OPTIONS"].includes(request.method())) writes.push(`${request.method()} ${request.url()}`);
+    if (request.postData()) requestBodies.push(request.postData()!);
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/methodologie");
+  await dismissRejectedCookieBanner(page);
+  await page.getByRole("tab", { name: /Cartographie & Impact/i }).click();
+  await page.getByRole("button", { name: /Tout ouvrir/i }).click();
+  await page.getByLabel("Volume total de tokens").fill(marker);
+  const mapLink = page.getByRole("link", { name: "Découvrir les actions sur la carte" });
+  await expect(mapLink).toBeVisible();
+  await mapLink.focus();
+  await expect(mapLink).toBeFocused();
+  const navigation = page.waitForURL((url) => url.pathname === "/actions/map", { waitUntil: "commit" });
+  await page.keyboard.press("Enter");
+  await navigation;
+  await expect(page).toHaveURL(/\/actions\/map(?:\?.*)?$/);
+  await expect(page.locator("h1").first()).toBeVisible();
+
+  const storedValues = await page.evaluate(() => [localStorage, sessionStorage]
+    .flatMap((storage) => Array.from({ length: storage.length }, (_, index) => storage.getItem(storage.key(index) ?? "") ?? ""))
+    .join("\n"));
+  expect(storedValues).not.toContain(marker);
+  expect(writes).toEqual([]);
+  expect(requestBodies.join("\n")).not.toContain(marker);
 });
 
 const openAiUsageFixture = {
@@ -149,7 +182,7 @@ test("authenticated user saves and manages a private chatbot scenario without to
   await page.getByLabel("Nombre d’échanges sur cette période (facultatif)").fill("5");
   await page.getByRole("button", { name: "Calculer sans compte" }).click();
   await page.getByRole("button", { name: "Enregistrer la modification" }).click();
-  await expect(page.getByRole("status")).toContainText("Scénario enregistré");
+  await expect(item.getByRole("status")).toContainText("Scénario enregistré");
 
   item = page.getByTestId("personal-ai-declaration-row").filter({ hasText: "Estimation rapide · CHATGPT" }).first();
   await item.getByRole("button", { name: "Exclure" }).click();
@@ -215,8 +248,9 @@ test("authenticated user explicitly confirms a normalized import batch", async (
   expect(importResponse.status()).toBe(200);
   const savedImports = await importResponse.json() as { items?: Array<{ id?: string }> };
   createdDeclarationIds.push(...(savedImports.items ?? []).flatMap((item) => item.id ? [item.id] : []));
-  await expect(page.getByRole("status")).toContainText("1 ligne(s) relue(s)");
-  await expect(page.getByRole("status")).toContainText("entrée 314 159 · sortie 271 828");
+  const importedResult = page.locator('[role="status"]').filter({ hasText: /ligne\(s\) relue\(s\)/ });
+  await expect(importedResult).toContainText("1 ligne(s) relue(s)");
+  await expect(importedResult).toContainText("entrée 314 159 · sortie 271 828");
   expect(postedBody).not.toContain("organization-usage.json");
   expect(postedBody).not.toContain("prompt");
   expect(JSON.parse(postedBody).rows[0]).toHaveProperty("sourceIdentityHash");
@@ -227,11 +261,11 @@ test("authenticated user explicitly confirms a normalized import batch", async (
 
 test("authenticated personal AI history keeps scientific revisions and independent monthly budgets", async ({ page }) => {
   const draft = {
-    normalizationVersion: "personal-ai-declaration-v1", provider: "MANUAL", source: "MANUAL", sourceVersion: null,
+    provider: "MANUAL", source: "MANUAL", sourceVersion: null,
     provenance: "USER_DECLARED", granularity: "UNKNOWN", periodStartUtc: "2098-01-01T00:00:00.000Z",
     periodEndUtc: "2098-02-01T00:00:00.000Z", modelRaw: null, modelCanonical: null, operator: null,
     execution: "CLOUD", inferenceRegion: null, access: "API", requestCount: 2,
-    tokens: { logicalTotal: 10100, inputTotal: 10000, inputUncached: null, cacheRead: null, cacheWrite: null,
+    tokens: { inputTotal: 10000, inputUncached: null, cacheRead: null, cacheWrite: null,
       outputVisible: 100, outputReasoning: null, outputTotal: 100, reasoningRelation: "UNKNOWN" },
     modality: { images: null, audioMinutes: null, videoSeconds: null },
     energy: { kwh: null, boundary: null, evidence: null, averageWatts: null, durationSeconds: null, idleWatts: null },
@@ -267,9 +301,9 @@ test("authenticated personal AI history keeps scientific revisions and independe
   expect((await afterUiRevision.json()).items).toHaveLength(1);
 
   const initialBudgets = await page.request.get("/api/personal-ai/budgets", { headers: { "cache-control": "no-store" } });
-  const existingBudgetMonths = new Set(((await initialBudgets.json()).items as Array<{ month_utc: string }>).map((item) => item.month_utc));
+  const existingBudgetMonths = new Set(((await initialBudgets.json()).items as Array<{ month_utc: string }>).map((item) => item.month_utc.slice(0, 4)));
   let year = 2098;
-  while (existingBudgetMonths.has(`${year}-01-01`) && year < 9998) year += 1;
+  while (existingBudgetMonths.has(String(year)) && year < 9998) year += 1;
   const testMonth = `${year}-01`;
   createdBudgetMonths.push(testMonth);
 
@@ -290,7 +324,42 @@ test("authenticated personal AI history keeps scientific revisions and independe
   expect(Number(budgetRows.find((item: { month_utc: string; metric: string }) => item.month_utc === `${testMonth}-01` && item.metric === "TOKENS")?.target)).toBe(20000);
   expect(budgetRows.find((item: { month_utc: string; metric: string; currency: string | null }) => item.month_utc === `${testMonth}-01` && item.metric === "COST" && item.currency === "EUR")).toBeTruthy();
   expect(Number(budgetRows.find((item: { month_utc: string; metric: string; currency: string | null }) => item.month_utc === `${testMonth}-01` && item.metric === "COST" && item.currency === "EUR")?.target)).toBe(12.5);
-  for (const budget of budgetRows.filter((item: { month_utc: string }) => item.month_utc === `${testMonth}-01`)) {
+  const savedToken = budgetRows.find((item: { month_utc: string; metric: string }) => item.month_utc === `${testMonth}-01` && item.metric === "TOKENS");
+  const concurrentUpdate = await page.request.put("/api/personal-ai/budgets", { data: { monthUtc: testMonth, metric: "TOKENS",
+    currency: null, target: 21000, alertEnabled: true, alertPercent: 80, expectedRevision: savedToken.revision } });
+  expect(concurrentUpdate.status()).toBe(200);
+  await tokenBudget.getByLabel("Plafond mensuel").fill("22000");
+  const staleSave = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/personal-ai/budgets" && response.request().method() === "PUT");
+  await tokenBudget.getByRole("button", { name: "Enregistrer" }).click();
+  expect((await staleSave).status()).toBe(409);
+  await expect(tokenBudget.getByLabel("Plafond mensuel")).toHaveValue("21000");
+  await expect(page.getByText(/Ce budget a changé dans un autre onglet/)).toBeVisible();
+
+  await page.getByLabel("Mois UTC").fill(`${year}-02`);
+  await expect(tokenBudget.getByLabel("Plafond mensuel")).toHaveValue("");
+  await page.getByLabel("Mois UTC").fill(testMonth);
+  await expect(tokenBudget.getByLabel("Plafond mensuel")).toHaveValue("21000");
+  await moneyBudget.getByLabel("Devise").fill("USD");
+  await expect(moneyBudget.getByLabel("Plafond")).toHaveValue("");
+  await moneyBudget.getByLabel("Devise").fill("EUR");
+  await expect(moneyBudget.getByLabel("Plafond")).toHaveValue("12.5");
+
+  const deleteResponse = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/personal-ai/budgets" && response.request().method() === "PUT");
+  await tokenBudget.getByRole("button", { name: "Retirer" }).click();
+  const deletion = await deleteResponse;
+  expect(deletion.status()).toBe(200);
+  expect(await deletion.json()).toMatchObject({ removed: true, item: { target: null, revision: savedToken.revision + 2 } });
+  await expect(tokenBudget.getByText("Aucun budget défini")).toBeVisible();
+  await expect(tokenBudget.getByRole("button", { name: "Retirer" })).toHaveCount(0);
+  await tokenBudget.getByLabel("Plafond mensuel").fill("23000");
+  const recreate = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/personal-ai/budgets" && response.request().method() === "PUT");
+  await tokenBudget.getByRole("button", { name: "Enregistrer" }).click();
+  expect((await recreate).status()).toBe(200);
+  await expect(tokenBudget.getByLabel("Plafond mensuel")).toHaveValue("23000");
+
+  const finalBudgets = await page.request.get("/api/personal-ai/budgets", { headers: { "cache-control": "no-store" } });
+  const activeBudgets = ((await finalBudgets.json()).items as Array<{ month_utc: string; metric: "TOKENS" | "COST"; currency: string | null; target: number | null; alert_enabled: boolean; alert_percent: number; revision: number }>).filter((item) => item.month_utc === `${testMonth}-01` && item.target !== null);
+  for (const budget of activeBudgets) {
     const cleanup = await page.request.put("/api/personal-ai/budgets", { data: { monthUtc: testMonth, metric: budget.metric,
       currency: budget.currency, target: null, alertEnabled: budget.alert_enabled, alertPercent: budget.alert_percent,
       expectedRevision: budget.revision } });

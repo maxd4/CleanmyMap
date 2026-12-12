@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregatePersonalAiMonths, evaluatePersonalAiBudget, type PersonalAiLedgerRow } from "./personal-ai-ledger";
+import { aggregatePersonalAiMonths, evaluatePersonalAiBudget, resolvePersonalAiBudgetUsage, type PersonalAiLedgerRow } from "./personal-ai-ledger";
 
 const row = (overrides: Partial<PersonalAiLedgerRow> = {}): PersonalAiLedgerRow => ({
   id: "one", status: "ACTIVE", period_start_utc: "2026-03-31T23:30:00Z", period_end_utc: "2026-04-01T00:01:00Z",
@@ -31,10 +31,13 @@ describe("personal AI monthly ledger", () => {
     const [month] = aggregatePersonalAiMonths([row({
       period_start_utc: "2026-03-15T00:00:00Z", period_end_utc: "2026-03-16T00:00:00Z",
       declaration: { requestCount: null, tokens: { logicalTotal: null } }, quick_scenario: { sourceKind: "SELF_REPORTED_CHAT_USAGE" },
+      cost_amount: null, cost_currency: null,
     })]);
     expect(month.logicalTokens).toBeNull();
     expect(month.activityOnlyDeclarations).toBe(1);
     expect(month.incompleteDeclarations).toBe(1);
+    expect(month.unknownTokenDeclarations).toBe(1);
+    expect(month.unknownCostDeclarations).toBe(1);
   });
 });
 
@@ -46,5 +49,18 @@ describe("personal AI independent budgets", () => {
     expect(evaluatePersonalAiBudget({ target: 0, used: 0.1, alertEnabled: true, alertPercent: 80 })).toMatchObject({ exceeded: true, thresholdReached: true });
     expect(evaluatePersonalAiBudget({ target: 10, used: 8, alertEnabled: true, alertPercent: 80 })).toMatchObject({ remaining: 2, thresholdReached: true });
     expect(evaluatePersonalAiBudget({ target: 10, used: 8, alertEnabled: false, alertPercent: 80 }).thresholdReached).toBe(false);
+  });
+
+  it("keeps balances unknown until history and monthly attribution are complete", () => {
+    const [month] = aggregatePersonalAiMonths([row({
+      period_start_utc: "2026-03-15T00:00:00Z", period_end_utc: "2026-03-16T00:00:00Z",
+      declaration: { requestCount: 1, tokens: { logicalTotal: 0 } }, cost_amount: null, cost_currency: null,
+    })]);
+    expect(resolvePersonalAiBudgetUsage({ aggregate: month, complete: false, loading: false, error: false, metric: "TOKENS" })).toBeNull();
+    expect(resolvePersonalAiBudgetUsage({ aggregate: month, complete: true, loading: true, error: false, metric: "TOKENS" })).toBeNull();
+    expect(resolvePersonalAiBudgetUsage({ aggregate: month, complete: true, loading: false, error: true, metric: "TOKENS" })).toBeNull();
+    expect(resolvePersonalAiBudgetUsage({ aggregate: month, complete: true, loading: false, error: false, metric: "TOKENS" })).toBe(0);
+    expect(resolvePersonalAiBudgetUsage({ aggregate: month, complete: true, loading: false, error: false, metric: "COST", currency: "EUR" })).toBeNull();
+    expect(resolvePersonalAiBudgetUsage({ aggregate: undefined, complete: true, loading: false, error: false, metric: "TOKENS" })).toBe(0);
   });
 });
