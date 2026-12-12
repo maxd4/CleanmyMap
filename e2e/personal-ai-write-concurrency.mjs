@@ -244,15 +244,20 @@ async function main() {
   const stillPresent = await query(`select count(*)::int as count from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS' and target is not null;`);
   assert.match(stillPresent.stdout, /count\s*\|\s*1/);
 
-  currentPhase = "BUDGET_DELETE_RECREATE_CAS";
+  currentPhase = "BUDGET_DELETE_RECREATE_DELETE";
   await query(budgetWrite(null, 2));
+  currentPhase = "BUDGET_DELETE_RECREATE_VERIFY_TOMBSTONE";
   const removedBudget = await query(`select count(*)::int as count, max(revision)::int as revision, bool_and(target is null) as target_is_null from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS';`);
-  assert.match(removedBudget.stdout, /count\s*\|\s*1[\s\S]*revision\s*\|\s*2[\s\S]*target_is_null\s*\|\s*t/i);
+  assert.match(removedBudget.stdout, /count\s*\|\s*1[\s\S]*revision\s*\|\s*3[\s\S]*target_is_null\s*\|\s*t/i);
+  currentPhase = "BUDGET_DELETE_RECREATE_IDEMPOTENT_DELETE";
   const repeatedRemoval = await query(budgetWrite(null, 3));
   assert.match(repeatedRemoval.stdout, /revision\s*\|\s*3/);
+  currentPhase = "BUDGET_DELETE_RECREATE";
   const recreated = await query(budgetWrite(1000, 3));
   assert.match(recreated.stdout, /revision\s*\|\s*4/);
+  currentPhase = "BUDGET_DELETE_RECREATE_STALE_CAS";
   await assertQuerySqlState(budgetWrite(9000, 2), "40001");
+  currentPhase = "BUDGET_DELETE_RECREATE_VERIFY_PRESERVED";
   const preservedRecreation = await query(`select revision::text || ':' || target::text as cas_state from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS';`);
   assert.match(preservedRecreation.stdout, /4:1000/);
 
