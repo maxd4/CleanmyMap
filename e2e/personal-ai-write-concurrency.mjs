@@ -145,6 +145,13 @@ export function redactSqlDiagnostic(error) {
   return `SQLSTATE ${sqlState ?? primary?.[1]}: ${message}${position ? ` (position ${position})` : ""}`;
 }
 
+async function assertQuerySqlState(sql, expectedSqlState) {
+  const [result] = await Promise.allSettled([query(sql)]);
+  assert.equal(result.status, "rejected", `expected PostgreSQL rejection with SQLSTATE ${expectedSqlState}`);
+  assert.equal(result.reason.sqlState, expectedSqlState,
+    `expected PostgreSQL SQLSTATE ${expectedSqlState}, received ${result.reason.sqlState ?? "unparsed"}`);
+}
+
 async function concurrentPair(firstSql, secondSql) {
   let coordinatorSettled = false;
   let coordinatorFailure = null;
@@ -229,7 +236,7 @@ async function main() {
   assert.match(updatedBudget.stdout, /revision\s*\|\s*2/);
 
   currentPhase = "STALE_BUDGET_DELETE";
-  await assert.rejects(query(budgetWrite(null, 1)), /40001|revision conflict/i);
+  await assertQuerySqlState(budgetWrite(null, 1), "40001");
   const stillPresent = await query(`select count(*)::int as count from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS' and target is not null;`);
   assert.match(stillPresent.stdout, /count\s*\|\s*1/);
 
@@ -240,7 +247,7 @@ async function main() {
   assert.match(repeatedRemoval.stdout, /revision\s*\|\s*3/);
   const recreated = await query(budgetWrite(1000, 3));
   assert.match(recreated.stdout, /revision\s*\|\s*4/);
-  await assert.rejects(query(budgetWrite(9000, 2)), /40001|revision conflict/i);
+  await assertQuerySqlState(budgetWrite(9000, 2), "40001");
   const preservedRecreation = await query(`select revision::text || ':' || target::text as cas_state from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS';`);
   assert.match(preservedRecreation.stdout, /4:1000/);
 
@@ -257,7 +264,7 @@ async function main() {
   assert.ok(originalRevisionId, "the idempotent scientific revision must expose its stable identity");
   const timestampRetry = await query(revisionWrite({ ...firstRevisionSnapshot, generatedAt: "2098-01-02T00:00:00.000Z" }));
   assert.match(timestampRetry.stdout, new RegExp(`id\\s*\\|\\s*${originalRevisionId}`, "i"));
-  await assert.rejects(query(revisionWrite({ ...firstRevisionSnapshot, physicalTotals: { operationalKgCo2e: 2 } })), /40001|revision idempotency conflict/i);
+  await assertQuerySqlState(revisionWrite({ ...firstRevisionSnapshot, physicalTotals: { operationalKgCo2e: 2 } }), "40001");
   const revisionCount = await query(`select count(*)::int as count from public.personal_ai_scientific_revisions where owner_clerk_id = '${owner}' and declaration_id = '${id}' and methodology_version = 'method-v2';`);
   assert.match(revisionCount.stdout, /count\s*\|\s*1/);
 
