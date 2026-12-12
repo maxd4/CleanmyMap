@@ -540,14 +540,15 @@ export async function removeActionRouteReference(
 
   try {
     await removeActionMediaObjectIfPresent(supabase, row.storage_path);
-  } catch {
+  } catch (error) {
     if (row.failure_reason === "user_removed") {
       const retryable = await supabase.from("action_media").update({ failure_reason: "user_removed_pending_cleanup" })
         .eq("id", row.id).eq("action_id", params.actionId).eq("purpose", "route_reference")
         .eq("upload_state", "failed").eq("failure_reason", "user_removed").select("id").maybeSingle();
       if (retryable.error) throw storageError("La référence reste désactivée, mais son nettoyage Storage est à réessayer.");
     }
-    throw storageError("La référence est désactivée, mais son nettoyage du stockage a échoué. Réessayez.");
+    const detail = error instanceof Error ? error.message : "unknown storage failure";
+    throw storageError(`La référence est désactivée, mais son nettoyage du stockage a échoué. Réessayez. (${detail})`);
   }
   const completed = await supabase.from("action_media").update({ failure_reason: "user_removed" })
     .eq("id", row.id).eq("action_id", params.actionId).eq("purpose", "route_reference")

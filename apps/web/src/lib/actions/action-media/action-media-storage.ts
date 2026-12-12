@@ -8,6 +8,15 @@ import {
 
 export type ActionMediaStorageVerification = MediaStorageVerification;
 
+function storageFailureCode(error: unknown): string {
+  if (!error || typeof error !== "object") return "unknown";
+  const detail = error as { status?: unknown; statusCode?: unknown; code?: unknown };
+  const parts = [detail.statusCode ?? detail.status, detail.code]
+    .filter((value): value is string | number => typeof value === "string" || typeof value === "number")
+    .map(String);
+  return parts.length ? parts.join("/") : "unknown";
+}
+
 export async function removeActionMediaObjectIfPresent(
   supabase: SupabaseClient,
   storagePath: string,
@@ -21,7 +30,7 @@ export async function removeActionMediaObjectIfPresent(
 
   const removed = await storage.remove([storagePath]);
   if (removed.error && !isMissingMediaStorageObjectError(removed.error)) {
-    throw new Error("La référence ne peut pas être supprimée du stockage.");
+    throw new Error(`La référence ne peut pas être supprimée du stockage (${storageFailureCode(removed.error)}).`);
   }
 }
 
