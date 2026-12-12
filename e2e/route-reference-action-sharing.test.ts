@@ -105,5 +105,4 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
         await cleanupRouteReferenceActionFixture(actionId);
       }
     }
-  }
 });
