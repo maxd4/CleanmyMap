@@ -75,6 +75,8 @@ test("anonymous user calculates a qualified AI footprint without private writes"
   await expect(page.getByRole("heading", { name: "Mon empreinte IA" })).toBeVisible();
   await page.getByLabel("Tokens d’entrée déclarés").fill("30000");
   await page.getByLabel("Tokens de sortie visibles").fill("3000");
+  await page.getByLabel("Total sortie déclaré").fill("3000");
+  await page.getByLabel("Relation du raisonnement").selectOption("INCLUDED");
   await page.getByRole("button", { name: "Calculer", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Résultats qualifiés" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Empreinte environnementale de votre utilisation de l’IA" })).toBeVisible();
