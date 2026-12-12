@@ -87,6 +87,10 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await restoredImageMethod.getByRole("button", { name: "Ajouter une image", exact: true }).click();
       const restoredImagePanel = restoredRoutePanel.getByRole("region", { name: "Image de référence privée" });
       await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
+      console.log("ROUTE_REFERENCE_RESTORED_STATE", JSON.stringify(await restoredImagePanel.evaluate((panel) => ({
+        text: panel.innerText,
+        buttons: Array.from(panel.querySelectorAll("button")).map((button) => ({ text: button.innerText.trim(), disabled: button.disabled })),
+      }))));
       await expect(restoredImagePanel.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible({ timeout: 15_000 });
       const priorCard = page.locator("div.rounded-xl").filter({ hasText: "première-image.png" });
       await priorCard.getByRole("button", { name: "Supprimer" }).click();
