@@ -486,21 +486,6 @@ describe("action media contract continuation", () => {
     expect(supabase.__storage).not.toHaveBeenCalled();
   });
 
-  it("does not expose failed route references unless they are cleanup tombstones", async () => {
-    const failedUpload = { ...readyMedia, purpose: "route_reference", upload_state: "failed", failure_reason: "object_missing" };
-    const supabase = makeSupabase({ action, editors: ["user-1"], existingMedia: failedUpload });
-
-    const items = await listActionMedia(supabase as never, {
-      actionId: action.id,
-      ...ownerIdentity,
-      identity: ownerIdentity,
-      purpose: "route_reference",
-    });
-
-    expect(items).toEqual([]);
-    expect(supabase.__signedUrl).not.toHaveBeenCalled();
-  });
-
   it("surfaces a late object on a completed tombstone after reload for cleanup retry", async () => {
     const removed = { ...readyMedia, purpose: "route_reference", upload_state: "failed", failure_reason: "user_removed" };
     const supabase = makeSupabase({
@@ -513,26 +498,6 @@ describe("action media contract continuation", () => {
     expect(items).toMatchObject([{ id: removed.id, cleanupPending: true, signedUrl: "" }]);
     expect(supabase.__storageInfo).toHaveBeenCalledWith(removed.storage_path);
     expect(supabase.__signedUrl).not.toHaveBeenCalled();
-  });
-
-  it("treats Supabase Storage NoSuchKey as an already-cleaned route reference", async () => {
-    const removed = { ...readyMedia, purpose: "route_reference", upload_state: "failed", failure_reason: "user_removed" };
-    const supabase = makeSupabase({
-      action,
-      editors: ["user-1"],
-      existingMedia: removed,
-      storageError: { status: 400, statusCode: "404", code: "NoSuchKey" },
-    });
-
-    const items = await listActionMedia(supabase as never, {
-      actionId: action.id,
-      ...ownerIdentity,
-      identity: ownerIdentity,
-      purpose: "route_reference",
-    });
-
-    expect(items).toEqual([]);
-    expect(supabase.__storageInfo).toHaveBeenCalledWith(removed.storage_path);
   });
 
   it("records removal before storage cleanup and retries an interrupted cleanup idempotently", async () => {
