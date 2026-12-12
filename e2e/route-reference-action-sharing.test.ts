@@ -25,12 +25,14 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
   const actionId = await createRouteReferenceActionFixture();
   try {
       await page.setViewportSize({ width: 390, height: 900 });
-      await page.goto(`/actions/new?tab=before&section=preparer&subsection=route&actionId=${actionId}`, { waitUntil: "domcontentloaded" });
+      await page.goto(`/actions/new?section=preparer&actionId=${actionId}`, { waitUntil: "domcontentloaded" });
       await expect(page.getByTestId("action-creation-shell")).toBeVisible({ timeout: 30_000 });
       await expect(page.getByTestId("action-creation-shell")).toHaveAttribute("data-workflow-section", "preparer", { timeout: 15_000 });
       await expect(page.getByText("Reprise de l'action en cours…")).toHaveCount(0, { timeout: 30_000 });
       await expect(page.getByTestId("action-before-persistence-status")).toHaveAttribute("data-persistence-status", "account", { timeout: 30_000 });
+      await expect(page.getByTestId("action-creation-shell")).toHaveAttribute("data-workflow-section", "preparer", { timeout: 15_000 });
       console.log("ROUTE_REFERENCE_RESUME_STATE", JSON.stringify(await page.evaluate(() => ({
+        href: location.href,
         workflowSection: document.querySelector("[data-testid='action-creation-shell']")?.getAttribute("data-workflow-section"),
         subsection: document.querySelector("[data-active-subsection]")?.getAttribute("data-active-subsection"),
         headings: Array.from(document.querySelectorAll("h1,h2,h3")).map((heading) => heading.textContent?.trim()).filter(Boolean),
