@@ -147,9 +147,13 @@ export function redactSqlDiagnostic(error) {
 
 async function assertQuerySqlState(sql, expectedSqlState) {
   const [result] = await Promise.allSettled([query(sql)]);
+  const actualSqlState = result.status === "rejected" ? result.reason.sqlState ?? "unparsed" : "fulfilled";
+  if (result.status !== "rejected" || actualSqlState !== expectedSqlState) {
+    currentPhase = `${currentPhase}_expected_${expectedSqlState}_actual_${actualSqlState}`;
+  }
   assert.equal(result.status, "rejected", `expected PostgreSQL rejection with SQLSTATE ${expectedSqlState}`);
   assert.equal(result.reason.sqlState, expectedSqlState,
-    `expected PostgreSQL SQLSTATE ${expectedSqlState}, received ${result.reason.sqlState ?? "unparsed"}`);
+    `expected PostgreSQL SQLSTATE ${expectedSqlState}, received ${actualSqlState}`);
 }
 
 async function concurrentPair(firstSql, secondSql) {
