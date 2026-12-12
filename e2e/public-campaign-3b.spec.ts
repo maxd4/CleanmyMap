@@ -321,10 +321,25 @@ test.describe("campaign 3B — public surfaces and late authentication", () => {
       await expect(page.getByRole("tab", { name: "Quiz individuel" })).toBeVisible();
     }
 
-    await page.evaluate(() => {
-      localStorage.setItem("cleanmymap.locale", "en");
-      document.cookie = "cleanmymap.locale=en; Max-Age=31536000; Path=/; SameSite=Lax";
-    });
+    const preferencesTrigger = page.getByRole("button", { name: /Menu des préférences d['’]affichage et langue|Display and language preferences/i });
+    await preferencesTrigger.click();
+    const preferencesPanel = page.locator("#preferences-menu-panel:visible");
+    await expect(preferencesPanel).toBeVisible();
+    const navigationStarted = page.waitForEvent("request", {
+      predicate: (request) => request.isNavigationRequest() && request.frame() === page.mainFrame(),
+      timeout: 1_500,
+    }).then(() => true).catch(() => false);
+    const navigationCommitted = page.waitForEvent("framenavigated", {
+      predicate: (frame) => frame === page.mainFrame(),
+      timeout: 15_000,
+    }).then(() => true).catch(() => false);
+    await preferencesPanel.getByRole("combobox", { name: "Choisir la langue" }).selectOption("en");
+    if (await navigationStarted) await navigationCommitted;
+    await page.waitForLoadState("domcontentloaded", { timeout: 15_000 }).catch(() => undefined);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("cleanmymap.locale"))).toBe("en");
+    await expect.poll(() => page.evaluate(() => document.cookie.split("; ").some((cookie) => cookie === "cleanmymap.locale=en"))).toBe(true);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.getByRole("tab", { name: "Individual quiz" })).toBeVisible();
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await page.locator("#quiz-architecture").scrollIntoViewIfNeeded();

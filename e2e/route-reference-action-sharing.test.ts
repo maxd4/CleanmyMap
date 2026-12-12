@@ -29,6 +29,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(page.getByTestId("action-creation-shell")).toHaveAttribute("data-workflow-section", "preparer", { timeout: 15_000 });
       await expect(page.getByText("Reprise de l'action en cours…")).toHaveCount(0, { timeout: 30_000 });
       const imageMethod = page.getByRole("group", { name: "Méthode de saisie · parcours prévu" });
+      await imageMethod.getByRole("button", { name: "Ajouter une image", exact: true }).click();
       const openImageButton = imageMethod.getByRole("button", { name: "Ajouter une image" });
       await expect(openImageButton).toBeVisible({ timeout: 30_000 });
       await openImageButton.click({ timeout: 15_000 });
@@ -53,6 +54,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       const finalizeResponse = await finalizePromise;
       expect(finalizeResponse.status()).toBe(200);
       await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
+      await expect(imageMethod.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible();
 
       let failCleanup = true;
       await page.route(`**/api/actions/${actionId}/media/intents`, async (route) => {
@@ -73,7 +75,9 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       await expect(page.getByText("remplacement.png")).toBeVisible({ timeout: 15_000 });
 
       await page.reload();
-      await imageMethod.getByRole("button", { name: "Ajouter une image" }).click();
+      const restoredImageMethod = page.getByRole("group", { name: "Méthode de saisie · parcours prévu" });
+      await restoredImageMethod.getByRole("button", { name: "Ajouter une image", exact: true }).click();
+      await expect(restoredImageMethod.getByRole("button", { name: "Remplacer l’image", exact: true })).toBeVisible();
       await expect(page.getByText("première-image.png")).toBeVisible({ timeout: 15_000 });
       const priorCard = page.locator("div.rounded-xl").filter({ hasText: "première-image.png" });
       await priorCard.getByRole("button", { name: "Supprimer" }).click();
@@ -83,7 +87,7 @@ test("private route-reference images recover at 390 and 430 pixels", async ({ pa
       const cleanupPath = `${actionId}/cleanup-retry-${width}.png`;
       await seedRouteReferenceCleanupFixture(actionId, cleanupPath);
       await page.reload();
-      await imageMethod.getByRole("button", { name: "Ajouter une image" }).click();
+      await page.getByRole("group", { name: "Méthode de saisie · parcours prévu" }).getByRole("button", { name: "Ajouter une image", exact: true }).click();
       await expect(page.getByText("nettoyage-à-reprendre.png")).toBeVisible({ timeout: 15_000 });
       await page.getByRole("button", { name: "Réessayer le nettoyage" }).click();
       await expect(page.getByText("nettoyage-à-reprendre.png")).toHaveCount(0, { timeout: 15_000 });
