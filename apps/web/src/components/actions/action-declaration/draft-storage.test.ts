@@ -206,6 +206,17 @@ describe("action declaration draft storage", () => {
     expect(loadDraftSnapshot(createInitialFormState("Fallback"), "action")?.form.materialsProvided).toBeUndefined();
   });
 
+  it("restores the selected private route reference from its persisted-action draft", () => {
+    installLocalStorage();
+    const draft = createInitialFormState("Alice");
+    draft.routeReferenceImageMediaId = "media-route-reference-42";
+
+    saveDraft(draft, "2026-05-13T10:45:00.000Z", null, "action-a");
+
+    expect(loadDraftSnapshot(createInitialFormState("Fallback"), "action", "action-a")?.form.routeReferenceImageMediaId)
+      .toBe("media-route-reference-42");
+  });
+
   it("persists accessibility, material distinctions, suggestions and checklist state", () => {
     installLocalStorage();
     const draft = createInitialFormState("Alice");

@@ -69,6 +69,7 @@ const FORM_STATE_KEYS = [
   "departureLocationLabel",
   "arrivalLocationLabel",
   "routeTopology",
+  "routeReferenceImageMediaId",
   "geometryMethod",
   "routeStyle",
   "routeAdjustmentMessage",
