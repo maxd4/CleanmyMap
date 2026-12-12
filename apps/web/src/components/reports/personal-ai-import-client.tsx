@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useUser } from "@clerk/nextjs";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { parseCodexRolloutJsonlStream, parsePersonalAiJson, parsePersonalAiTextualPdf, type PersonalAiImportResult, type PersonalAiImportRow } from "@/lib/environmental-impact-estimator/ai-personal-import";
@@ -35,7 +35,7 @@ function formatToken(value: number | null): string {
   return value === null ? "NA" : new Intl.NumberFormat("fr-FR").format(value);
 }
 
-export function PersonalAiImportClient() {
+export function PersonalAiImportClient({ renderSimulation }: { renderSimulation?: (rows: readonly PersonalAiImportRow[]) => ReactNode } = {}) {
   const { isSignedIn, isLoaded } = useUser();
   const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -229,6 +229,7 @@ export function PersonalAiImportClient() {
           <span><strong>{STATUS_LABELS[item.status]}</strong> · {item.row.metadata.provider} · {item.row.declaration.sourceVersion ?? "Version de source inconnue"} · {item.row.declaration.modelRaw ?? "Modèle inconnu"}<br />Période : {item.row.declaration.periodStartUtc ?? "inconnue"}{item.row.declaration.periodEndUtc ? ` – ${item.row.declaration.periodEndUtc}` : ""} · région : {item.row.declaration.inferenceRegion ?? "inconnue"} · fraîcheur : {item.row.metadata.freshnessUtc ?? "inconnue"} · requêtes : {item.row.declaration.requestCount ?? "NA"}<br />Entrée {formatToken(item.row.declaration.tokens.inputTotal)} · sortie {formatToken(item.row.declaration.tokens.outputTotal)} · coût {item.row.costAmount ?? "NA"} {item.row.costCurrency ?? ""}</span>
         </label>
       </li>)}</ul>
+      {renderSimulation?.(preview.flatMap((item, index) => selected.has(index) && (item.status === "READY" || item.status === "PARTIAL" || item.status === "REVISION") ? [item.row] : []))}
       {isSignedIn ? <button type="button" onClick={() => void confirm()} disabled={busy || selected.size === 0} className="mt-4 rounded-lg bg-rose-700 px-4 py-2 font-bold text-white disabled:opacity-50">{busy ? "Confirmation…" : `Confirmer ${selected.size} ligne(s)`}</button>
         : <p className="mt-4 text-sm text-slate-700">L&apos;aperçu reste anonyme. <a className="font-bold underline" href="/sign-in?redirect_url=%2Freports%3Ftab%3Dempreinte-ia">Connectez-vous pour confirmer l&apos;import</a>.</p>}
     </div> : null}

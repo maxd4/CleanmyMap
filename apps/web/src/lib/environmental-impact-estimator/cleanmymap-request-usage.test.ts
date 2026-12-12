@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { estimatePhysicalInferences, exportRedactedInferenceRecords, normalizePhysicalInference, parseCodexInferenceTraceJsonl, parseRedactedInferenceExport } from "./cleanmymap-request-usage";
+
+const rec = (id: string, processedInputTokens: number, outputTokens: number) => ({ inferenceId: id, timestamp: "2026-12-11T12:00:00Z", model: "m", modelVersion: "1", processedInputTokens, cacheReadTokens: 0, outputTokens, latencyMs: null, provider: "local", region: null, accelerator: null });
+describe("physical inference energy from explicit request records", () => {
+  it("sums per-request context-output products, so equal totals can have different energy", () => {
+    const concentrated = estimatePhysicalInferences([rec("a", 100, 100), rec("b", 0, 0)]);
+    const distributed = estimatePhysicalInferences([rec("a", 50, 50), rec("b", 50, 50)]);
+    expect(concentrated.energy?.gpuJ).not.toBe(distributed.energy?.gpuJ);
+    expect(concentrated.individualShare).toBe(1);
+  });
+  it("preserves model identity changes and evaluates each call independently", () => {
+    const report = estimatePhysicalInferences([
+      { ...rec("before", 40, 20), model: "model-a", modelVersion: "1" },
+      { ...rec("after", 60, 30), model: "model-b", modelVersion: "2" },
+    ]);
+    expect(report.records.map(({ model, modelVersion }) => [model, modelVersion])).toEqual([["model-a", "1"], ["model-b", "2"]]);
+    expect(report.energy?.gpuJ).toBeCloseTo(
+      estimatePhysicalInferences([{ ...rec("before", 40, 20), model: "model-a", modelVersion: "1" }]).energy!.gpuJ
+      + estimatePhysicalInferences([{ ...rec("after", 60, 30), model: "model-b", modelVersion: "2" }]).energy!.gpuJ,
+    );
+  });
+  it("deduplicates identical inference ids and excludes contradictory IDs", () => {
+    const report = estimatePhysicalInferences([rec("same", 3, 4), rec("same", 3, 4), rec("bad", 1, 2), rec("bad", 8, 2)]);
+    expect(report.duplicatesIgnored).toBe(1);
+    expect(report.conflictingIds).toEqual(["bad"]);
+    expect(report.records.map((r) => r.inferenceId)).toEqual(["same"]);
+    expect(report.nonCalculableShare).toBe(.5);
+  });
+  it("preserves missing counters as unknown and reports non-calculable coverage", () => {
+    const report = estimatePhysicalInferences([{...rec("missing", 0, 0), processedInputTokens: null}]);
+    expect(report.records[0]?.split).toBeNull();
+    expect(report.nonCalculableShare).toBe(1);
+    expect(report.energy).toBeNull();
+  });
+  it("exports only allowlisted metadata and counters", () => {
+    const record = normalizePhysicalInference(rec("safe", 1, 2));
+    const text = exportRedactedInferenceRecords([record]);
+    expect(text).not.toMatch(/prompt|response|secret|source/i);
+    expect(parseRedactedInferenceExport(JSON.parse(text))).toHaveLength(1);
+    expect(() => parseRedactedInferenceExport({schema:"cmm-physical-inferences-v1",records:[{...rec("x",1,2),prompt:"private"}]})).not.toThrow();
+  });
+  it("keeps aggregate estimated coverage separate", () => {
+    const report = estimatePhysicalInferences([rec("known", 1, 1)], 3);
+    expect(report.individualShare).toBe(.25);
+    expect(report.aggregateEstimatedShare).toBe(.75);
+  });
+  it("uses Codex inference_call records only when the log provides explicit inference identities", () => {
+    const ordinaryTurn = JSON.stringify({ type: "token_usage_record", payload: { session_id: "session", usage: { input_tokens: 90, output_tokens: 10 } } });
+    expect(parseCodexInferenceTraceJsonl(ordinaryTurn)).toEqual([]);
+    const physical = JSON.stringify({ inference_call_id: "call-1", timestamp: "2026-12-11T12:00:00Z", model: "model", model_version: "v1", provider_name: "provider", latency_ms: 80, usage: { input_tokens: 100, cached_input_tokens: 60, cache_write_input_tokens: 10, output_tokens: 20, reasoning_output_tokens: 5 }, raw_request_payload_id: "private-payload" });
+    const [parsed] = parseCodexInferenceTraceJsonl(physical);
+    expect(parsed).toMatchObject({ inferenceId: "call-1", processedInputTokens: 40, cacheReadTokens: 60, outputTokens: 20, latencyMs: 80, modelVersion: "v1" });
+    expect(JSON.stringify(parsed)).not.toContain("private-payload");
+    const dated = parseCodexInferenceTraceJsonl(JSON.stringify({ inference_call_id: "call-2", model: null, execution: { started_at_unix_ms: 1_798_000_000_000, ended_at_unix_ms: 1_798_000_000_025 }, usage: { input_tokens: 0, cached_input_tokens: 0, output_tokens: 0 } }))[0];
+    expect(dated).toMatchObject({ inferenceId: "call-2", timestamp: new Date(1_798_000_000_000).toISOString(), model: null, latencyMs: 25, processedInputTokens: 0, cacheReadTokens: 0, outputTokens: 0 });
+    const invalidDate = parseCodexInferenceTraceJsonl(JSON.stringify({ inference_call_id: "call-3", timestamp: "not-a-date", usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1 } }))[0];
+    expect(invalidDate).toMatchObject({ inferenceId: "call-3", timestamp: null });
+  });
+});

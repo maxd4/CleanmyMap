@@ -1,0 +1,88 @@
+"use client";
+import { useState, type ReactNode } from "react";
+import { CmmCard } from "@/components/ui/cmm-card";
+import { PersonalAiMethodTabStrip } from "./personal-ai-method-tab-strip";
+import { PersonalAiImportClient } from "./personal-ai-import-client";
+import { PersonalAiCcusageImport } from "./personal-ai-ccusage-import";
+import { PersonalAiInferenceImport } from "./personal-ai-inference-import";
+import { PersonalAiCacheResults, type CacheGroup } from "./personal-ai-cache-results";
+import { splitFromCounters, splitFromPercentages, tokenCount, tokenTotal, type TokenSplit } from "@/lib/environmental-impact-estimator/cleanmymap-token-split";
+import type { PersonalAiImportRow } from "@/lib/environmental-impact-estimator/ai-personal-import";
+import type { CcusageReport } from "@/lib/environmental-impact-estimator/cleanmymap-ccusage";
+
+const inputStyle = "w-full min-w-0 rounded border border-slate-300 bg-white px-2 py-1.5 text-slate-950";
+function requiredCount(s: string) { if (!s.trim()) throw new Error("UNKNOWN"); return tokenCount(Number(s)); }
+function numeric(s: string) { if (!s.trim()) throw new Error("UNKNOWN"); return Number(s); }
+function CountField({ label, value, setValue, step = "1", max }: { label: string; value: string; setValue: (v: string) => void; step?: string; max?: number }) {
+  return <label className="grid gap-1 text-sm min-w-0">{label}<input type="number" min="0" max={max} step={step} value={value} onChange={e => setValue(e.target.value)} className={inputStyle}/></label>;
+}
+function SplitSummary({ split, isFrench }: { split: TokenSplit; isFrench: boolean }) {
+  const fr = isFrench; const total = tokenTotal(split); const fmt = new Intl.NumberFormat(fr ? "fr-FR" : "en-US");
+  const entries = [[fr ? "Entrée traitée" : "Processed input", split.processed, "bg-emerald-700"], [fr ? "Cache lu" : "Cache read", split.read, "bg-slate-600"], [fr ? "Sortie" : "Output", split.output, "bg-amber-600"]] as const;
+  return <div className="space-y-2 text-sm"><p className="font-medium">{fr ? "Total" : "Total"} : {fmt.format(total)}</p><div className="flex h-3 overflow-hidden rounded bg-slate-100" aria-hidden="true">{entries.map(([label, count, color]) => <div key={label} className={color} style={{ width: `${total === 0 ? 0 : count / total * 100}%` }}/>)}</div><dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1">{entries.map(([label,count]) => <div className="contents" key={label}><dt>{label}</dt><dd className="text-right tabular-nums">{fmt.format(count)} · {new Intl.NumberFormat(fr ? "fr-FR" : "en-US", {style:"percent",maximumFractionDigits:2}).format(total ? count/total : 0)}</dd></div>)}</dl></div>;
+}
+function ManualTokens({ isFrench, percentages }: { isFrench: boolean; percentages: boolean }) {
+  const fr = isFrench;
+  const [total, setTotal] = useState("");
+  const [processed, setProcessed] = useState("");
+  const [cache, setCache] = useState("");
+  const [output, setOutput] = useState("");
+  const [requests, setRequests] = useState("");
+  const [write, setWrite] = useState("");
+  const [reasoning, setReasoning] = useState("");
+  let split: TokenSplit | null = null; let count: number | null = null;
+  try {
+    split = percentages ? splitFromPercentages(requiredCount(total), numeric(cache), numeric(output)) : { processed: requiredCount(processed), read: requiredCount(cache), output: requiredCount(output) };
+    if (!percentages && ((write.trim() && requiredCount(write) > split.processed) || (reasoning.trim() && requiredCount(reasoning) > split.output))) throw new Error("SUBSET");
+    const sum = tokenTotal(split); count = requests.trim() ? requiredCount(requests) : null;
+    if (count === 0 && sum > 0) throw new Error("COUNT");
+  } catch { split = null; }
+  return <div className="space-y-3">
+    {percentages ? <><CountField label={fr ? "Total de tokens" : "Total tokens"} value={total} setValue={setTotal}/><div className="grid grid-cols-2 gap-2"><CountField label={fr ? "Cache lu (%)" : "Cache read (%)"} value={cache} setValue={setCache} step="any" max={100}/><CountField label={fr ? "Sortie (%)" : "Output (%)"} value={output} setValue={setOutput} step="any" max={100}/></div><p className="text-xs">{fr ? "Entrée traitée = 100 % − cache lu − sortie. Les arrondis entiers conservent le total. La ventilation reste hypothétique." : "Processed input = 100% − cache read − output. Integer rounding preserves the total. The split remains hypothetical."}</p></> : <>
+      <div className="grid gap-2 sm:grid-cols-3"><CountField label={fr ? "Entrée traitée (cache écrit inclus)" : "Processed input (incl. cache writes)"} value={processed} setValue={setProcessed}/><CountField label={fr ? "Cache lu" : "Cache read"} value={cache} setValue={setCache}/><CountField label={fr ? "Sortie (raisonnement inclus)" : "Output (incl. reasoning)"} value={output} setValue={setOutput}/></div>
+      <details className="text-sm"><summary className="cursor-pointer">{fr ? "Ventilation avancée" : "Advanced breakdown"}</summary><div className="grid gap-2 sm:grid-cols-2 mt-2"><CountField label={fr ? "Dont cache écrit (facultatif)" : "Of which cache writes (optional)"} value={write} setValue={setWrite}/><CountField label={fr ? "Dont raisonnement (facultatif)" : "Of which reasoning (optional)"} value={reasoning} setValue={setReasoning}/></div><p className="text-xs">{fr ? "Sous-ensembles, non additionnés aux trois compteurs." : "Subsets, not added to the three counters."}</p></details>
+    </>}
+    <CountField label={fr ? "Nombre de requêtes (facultatif, 1 pour une requête)" : "Request count (optional, 1 for one request)"} value={requests} setValue={setRequests}/>
+    {split ? <><SplitSummary split={split} isFrench={fr}/><PersonalAiCacheResults input={{groups:[{split,requests:count}]}} isFrench={fr} provenance={percentages ? (fr ? "Ventilation hypothétique déclarée" : "User-declared hypothetical split") : (fr ? "Compteurs déclarés" : "Declared counters")}/></> : <p className="text-xs">{fr ? "Renseignez les trois volumes ou les deux pourcentages et le total. Une valeur inconnue n'est pas zéro." : "Enter the three volumes or both percentages and the total. Unknown does not mean zero."}</p>}
+  </div>;
+}
+function TotalTokens({ isFrench }: { isFrench: boolean }) {
+  const [total, setTotal] = useState(""); const fr = isFrench;
+  let count: number | null = null; try { count = requiredCount(total); } catch { /* incomplete */ }
+  return <div className="space-y-3"><CountField label={fr ? "Total de tokens" : "Total tokens"} value={total} setValue={setTotal}/><p className="text-xs">{fr ? "Sans ventilation, aucun effet du cache n'est calculable. Les trois scénarios historiques restent des repères." : "Without a split, cache effects cannot be calculated. The three historical scenarios remain references."}</p>{count !== null && <PersonalAiCacheResults input={{totalOnly:count}} isFrench={fr} provenance={fr ? "Volume total non ventilé" : "Undifferentiated token total"}/>}</div>;
+}
+function ProviderPreview({ rows, isFrench }: { rows: readonly PersonalAiImportRow[]; isFrench: boolean }) {
+  const fr = isFrench;
+  const [cloudConfirmed, setCloudConfirmed] = useState(false);
+  if (!rows.length) return null;
+  const groups: CacheGroup[] = [];
+  try {
+    for (const {declaration: d} of rows) {
+      if (d.execution !== "CLOUD" || d.quickScenario || d.energy.kwh !== null || d.energy.averageWatts !== null || [d.modality.images, d.modality.audioMinutes, d.modality.videoSeconds].some(v=>v!==null&&v>0)) throw new Error("OUT_OF_SCOPE");
+      const split = splitFromCounters(d.tokens); if (!split) throw new Error("UNKNOWN");
+      groups.push({ split, requests: d.granularity === "PER_REQUEST" ? 1 : d.requestCount });
+    }
+    // Reject the aggregate if it cannot be represented safely.
+    tokenCount(groups.reduce((sum,g)=>sum+tokenTotal(g.split),0));
+  } catch { return <p className="text-sm">{fr ? "Projection sensible au cache indisponible sur cette sélection : compteurs incomplets, mesure prioritaire, multimodalité ou exécution locale. Conservez les données et choisissez une méthode compatible." : "Cache-aware projection unavailable for this selection: incomplete counters, priority measurement, multimodal use or local execution. Keep the data and choose a compatible method."}</p>; }
+  return <div className="space-y-2"><label className="flex gap-2 text-sm"><input type="checkbox" checked={cloudConfirmed} onChange={event => setCloudConfirmed(event.target.checked)}/>{fr ? "Je confirme que les lignes sélectionnées concernent des usages cloud." : "I confirm the selected records describe cloud usage."}</label>{cloudConfirmed && <PersonalAiCacheResults input={{groups}} isFrench={fr} provenance={fr ? "Relevés sélectionnés, couverture limitée aux lignes importées" : "Selected records, coverage limited to imported rows"}/>}</div>;
+}
+function ImportedTokens({ isFrench }: { isFrench: boolean }) {
+  const [ccusage, setCcusage] = useState<CcusageReport|null>(null);
+  const [cloudConfirmed, setCloudConfirmed] = useState(false);
+  const fr = isFrench;
+  return <PersonalAiMethodTabStrip label={fr ? "Source du relevé" : "Report source"} tabs={[
+    {id:"ccusage",label:"ccusage",content:<div className="space-y-3"><PersonalAiCcusageImport isFrench={fr} onReport={report => { setCcusage(report); setCloudConfirmed(false); }}/>{ccusage && <><SplitSummary split={ccusage.split} isFrench={fr}/><label className="flex gap-2 text-sm"><input type="checkbox" checked={cloudConfirmed} onChange={event => setCloudConfirmed(event.target.checked)}/>{fr ? "Je confirme que les usages de ce relevé concernent des modèles cloud." : "I confirm this report contains cloud model usage."}</label>{cloudConfirmed && ccusage.remainder === 0 && <PersonalAiCacheResults input={{groups:ccusage.rows.map(r=>({split:r.split,requests:null}))}} isFrench={fr} provenance={fr ? "ccusage : relevé agrégé local, non exhaustif et non persisté" : "ccusage: local aggregate, incomplete coverage, not persisted"}/>}</>}</div>},
+    {id:"provider",label:fr ? "API / CSV / facture" : "API / CSV / invoice",content:<PersonalAiImportClient renderSimulation={rows=><ProviderPreview key={rows.map(row=>row.normalizedContentHash).join(":")} rows={rows} isFrench={fr}/>}/>},
+  ]}/>;
+}
+export function PersonalAiCleanMyMapPanel({ isFrench, allowImports, quickContent }: { isFrench: boolean; allowImports: boolean; quickContent?: ReactNode }) {
+  const fr = isFrench;
+  return <CmmCard as="section" tone="slate" variant="glass" size="lg" className="space-y-3 min-w-0"><h2 className="text-lg font-bold">{fr ? "Estimation CleanMyMap" : "CleanMyMap estimate"}</h2><p className="text-xs">{fr ? "Choisissez les données les plus détaillées dont vous disposez. Calculs exploratoires cloud, sans enregistrement des résultats ni récompense. Les mesures qualifiées restent prioritaires." : "Choose the most detailed data you have. Exploratory cloud calculations, without saving results or granting rewards. Qualified measurements take priority."}</p><PersonalAiMethodTabStrip activateOnQuickEdit={quickContent ? "quick" : undefined} label={fr ? "Qualité des données de tokens" : "Token data quality"} tabs={[
+    ...(allowImports ? [{id:"requests",label:fr ? "1. Données par requête" : "1. Per-request data",content:<PersonalAiInferenceImport isFrench={fr}/>}, {id:"import",label:fr ? "2. Relevés agrégés" : "2. Aggregate reports",content:<ImportedTokens isFrench={fr}/>}]:[]),
+    {id:"counts",label:fr ? `${allowImports ? 3 : 1}. Compteurs` : `${allowImports ? 3 : 1}. Counters`,content:<ManualTokens isFrench={fr} percentages={false}/>},
+    {id:"percent",label:fr ? `${allowImports ? 4 : 2}. Total + %` : `${allowImports ? 4 : 2}. Total + %`,content:<ManualTokens isFrench={fr} percentages={true}/>},
+    {id:"total",label:fr ? `${allowImports ? 5 : 3}. Total seul` : `${allowImports ? 5 : 3}. Total only`,content:<TotalTokens isFrench={fr}/>},
+    {id:"quick",label:fr ? `${allowImports ? 6 : 4}. Sans tokens` : `${allowImports ? 6 : 4}. No tokens`,content:quickContent ?? <p className="text-sm"><a className="underline" href="/reports?tab=empreinte-ia">{fr ? "Ouvrir Reports pour le scénario rapide sans tokens" : "Open Reports for the quick scenario without tokens"}</a></p>},
+  ]}/></CmmCard>;
+}

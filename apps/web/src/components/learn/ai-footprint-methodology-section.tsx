@@ -6,6 +6,7 @@ import { PersonalAiScenarioResults } from "@/components/reports/personal-ai-scen
 import { estimatePersonalAiScenarioMatrix } from "@/lib/environmental-impact-estimator/personal-ai-scenario-estimator";
 import { AI_MODEL_REASONING_CONTROLS, findAiModelSelection, listAiModelSelections } from "@/lib/environmental-impact-estimator/model-catalog";
 import { AiCollectionScenarioPanel } from "./ai-collection-scenario-panel";
+import { PersonalAiMethodTabs } from "@/components/reports/personal-ai-method-tabs";
 
 type Props = { isFrench: boolean };
 type RegionChoice = "FR_2025" | "US_PROXY" | "UNKNOWN";
@@ -13,6 +14,10 @@ type MatrixResult = { matrix: ReturnType<typeof estimatePersonalAiScenarioMatrix
 const models = listAiModelSelections();
 
 export function AiFootprintMethodologySection({ isFrench }: Props) {
+  return <PersonalAiMethodTabs isFrench={isFrench} ecoContent={<EcoLogitsMethodologySection isFrench={isFrench} />} />;
+}
+
+function EcoLogitsMethodologySection({ isFrench }: Props) {
   const [regionChoice, setRegionChoice] = useState<RegionChoice>("FR_2025");
   const [modelId, setModelId] = useState("");
   const [totalTokens, setTotalTokens] = useState("1000000");

@@ -783,6 +783,38 @@ viennent du référentiel canonique; l'effort natif affiché en simulation est
 une métadonnée temporaire et n'est jamais un multiplicateur ni un budget de
 tokens.
 
+Le niveau « Données par requête » n'est activé que pour un enregistrement
+portant un identifiant explicite d'appel d'inférence et des compteurs disjoints
+suffisants; sa date est conservée lorsqu'elle est valide et disponible. Les termes préfill, attention et génération sont calculés
+pour chaque appel admissible puis sommés; une agrégation préalable des volumes
+ne remplace pas cette somme. Un identifiant de session, un tour Codex, un
+message ou une réponse API incluant un appel d'outil ne suffit pas à déduire un
+appel physique. Les journaux Codex ordinaires à compteurs cumulés gardent leur
+reconstruction et restent agrégés lorsque l'identité d'inférence manque. Les
+relevés qui n'exposent que des totaux gardent le proxy agrégé, ses hypothèses
+de nombre/distribution de requêtes et ses avertissements. La couverture
+individuelle, la part estimée à partir d'agrégats et la part non calculable
+restent séparées. Les compteurs absents restent `null`; un zéro n'est conservé
+que s'il est explicitement rapporté.
+
+L'export local du parcours par requête est une allowlist de métadonnées et
+compteurs normalisés; il exclut prompts, réponses, contenu d'outils, code,
+payloads bruts et secrets. Le fichier est analysé dans le navigateur et n'est
+pas envoyé ni persisté. Les traces source sans appel individuel explicite ne
+sont pas converties en appels par heuristique. Le contrat structuré Codex
+`InferenceCall` distingue `inference_call_id`, modèle, fournisseur et `usage`
+des IDs de tour/session; seuls des exports qui conservent cette identité
+peuvent alimenter le calcul individuel
+([source Codex](https://github.com/openai/codex/blob/main/codex-rs/rollout-trace/src/model/conversation.rs)).
+
+Le CLI `ccusage` est épinglé à la version `20.1.3`; ses rapports JSON
+quotidiens sont des agrégats locaux et restent dans le niveau agrégé. Le
+fixture `fixtures/ccusage-20.1.3/codex-daily.json` est la sortie du CLI épinglé
+obtenue depuis un journal de test synthétique, sans donnée personnelle; il
+qualifie le contrat JSON exporté, pas l'exhaustivité d'un journal utilisateur.
+Les commandes utilisent UTC, une fenêtre `--since`/`--until` et `--no-cost` afin
+de ne pas transformer un prix en énergie.
+
 Chaque sortie de l'estimateur porte `scientificTrace` (`ai-footprint-calculation-trace-v1`).
 La trace est construite au moment du calcul et expose, par indicateur, sa méthode
 effective et sa qualification; l'identité/version du modèle, les paramètres

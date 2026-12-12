@@ -1,0 +1,32 @@
+{
+  "daily": [
+    {
+      "cacheCreationTokens": 10,
+      "cacheReadTokens": 40,
+      "date": "2026-12-01",
+      "inputTokens": 50,
+      "models": {
+        "gpt-5": {
+          "cacheCreationTokens": 10,
+          "cacheReadTokens": 40,
+          "inputTokens": 50,
+          "isFallback": true,
+          "outputTokens": 20,
+          "reasoningOutputTokens": 5,
+          "totalTokens": 120
+        }
+      },
+      "outputTokens": 20,
+      "reasoningOutputTokens": 5,
+      "totalTokens": 120
+    }
+  ],
+  "totals": {
+    "cacheCreationTokens": 10,
+    "cacheReadTokens": 40,
+    "inputTokens": 50,
+    "outputTokens": 20,
+    "reasoningOutputTokens": 5,
+    "totalTokens": 120
+  }
+}

@@ -1,0 +1,64 @@
+/** @vitest-environment jsdom */
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PersonalAiInferenceImport } from "./personal-ai-inference-import";
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+  container = document.createElement("div"); document.body.appendChild(container);
+  root = createRoot(container);
+  Object.defineProperty(File.prototype, "text", { configurable: true, value: function(this: File) { return Promise.resolve(this.name === "session.jsonl"
+    ? JSON.stringify({ type:"token_usage_record", payload:{ session_id:"session-1", usage:{ input_tokens:100, output_tokens:10 } } })
+    : this.name.endsWith(".jsonl")
+    ? JSON.stringify({ inference_call_id:"request-1", model:"example-model", timestamp:"2026-12-11T12:00:00Z", usage:{ input_tokens:12, cached_input_tokens:5, cache_write_input_tokens:2, output_tokens:4 } })
+    : JSON.stringify({ type:"token_usage_record", payload:{ session_id:"session-1", usage:{ input_tokens:100, output_tokens:10 } } })); } });
+});
+afterEach(async () => { await act(async () => root.unmount()); container.remove(); Reflect.deleteProperty(File.prototype, "text"); vi.unstubAllGlobals(); });
+
+describe("PersonalAiInferenceImport", () => {
+  it("parses explicit call identities locally and offers only redacted export", async () => {
+    const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
+    await act(async () => root.render(<PersonalAiInferenceImport isFrench />));
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { configurable:true, value:[new File(["private raw"], "calls.jsonl")] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles:true })); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(container.textContent).toContain("inférences explicitement identifiées: 1");
+    expect(container.textContent).toContain("modèles inconnus: 0");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("does not reinterpret a session counter as an inference", async () => {
+    await act(async () => root.render(<PersonalAiInferenceImport isFrench />));
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { configurable:true, value:[new File(["private raw"], "session.jsonl")] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles:true })); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(container.textContent).toContain("Aucun appel d'inférence explicite n'a été trouvé");
+  });
+  it("rejects malformed or oversized files without sending their contents", async () => {
+    await act(async () => root.render(<PersonalAiInferenceImport isFrench={false} />));
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const invalid = new File(["private raw"], "invalid.json");
+    Object.defineProperty(input, "files", { configurable:true, value:[invalid] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles:true })); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Redacted local export is unrecognized or invalid");
+    const oversized = new File(["private raw"], "large.json");
+    Object.defineProperty(oversized, "size", { configurable:true, value:10_000_001 });
+    Object.defineProperty(input, "files", { configurable:true, value:[oversized] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles:true })); });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("File too large");
+  });
+  it("downloads only the allowlisted export from JSON and supports English labels", async () => {
+    Object.defineProperty(File.prototype, "text", { configurable:true, value:async function(this: File) { return this.name === "redacted.json" ? JSON.stringify({ schema:"cmm-physical-inferences-v1", records:[{ inferenceId:"safe-id", timestamp:null, model:null, modelVersion:null, processedInputTokens:1, cacheReadTokens:0, cacheWriteTokens:0, outputTokens:1, outputVisibleTokens:null, outputReasoningTokens:null, latencyMs:null, region:null, accelerator:null, provider:null, prompt:"secret" }] }) : "{}"; } });
+    const create = vi.fn(() => "blob:local"); const revoke = vi.fn(); vi.stubGlobal("URL", { ...URL, createObjectURL:create, revokeObjectURL:revoke });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    await act(async () => root.render(<PersonalAiInferenceImport isFrench={false} />));
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { configurable:true, value:[new File(["local"], "redacted.json")] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles:true })); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(container.textContent).toContain("Calculated individually");
+    await act(async () => container.querySelector("button")?.click());
+    expect(create).toHaveBeenCalledOnce(); expect(click).toHaveBeenCalledOnce(); expect(revoke).toHaveBeenCalledWith("blob:local");
+  });
+});

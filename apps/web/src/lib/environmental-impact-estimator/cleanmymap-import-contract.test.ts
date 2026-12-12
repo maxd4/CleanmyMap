@@ -1,0 +1,8 @@
+import { describe, expect, it } from "vitest";
+import { parsePersonalAiJson } from "./ai-personal-import";
+import { splitFromCounters } from "./cleanmymap-token-split";
+describe("provider import token semantics",()=>{
+ it("OpenAI organization report: separates cached and un-cached input",async()=>{const result=await parsePersonalAiJson(JSON.stringify({object:"page",has_more:false,next_page:null,data:[{start_time:1796990400,end_time:1796994000,object:"bucket",results:[{model:"gpt-fixture",input_tokens:1000,input_uncached_tokens:100,input_cached_tokens:900,input_cache_write_tokens:0,output_tokens:100,num_model_requests:1}]}]}));expect(result.rows).toHaveLength(1);expect(splitFromCounters(result.rows[0]!.declaration.tokens)).toEqual({processed:100,read:900,output:100});});
+ it("Anthropic Analytics report: cache writes are processed input",async()=>{const result=await parsePersonalAiJson(JSON.stringify({has_more:false,next_page:null,data_refreshed_at:"2026-12-11T12:00:00Z",data:[{starting_at:"2026-12-11T10:00:00Z",ending_at:"2026-12-11T11:00:00Z",group:{model:"claude-fixture",inference_geo:null},usage:{uncached_input_tokens:20,cache_creation:{ephemeral_5m_input_tokens:10,ephemeral_1h_input_tokens:0},cache_read_input_tokens:100,output_tokens:5,total_tokens:135,requests:1}}]}));expect(splitFromCounters(result.rows[0]!.declaration.tokens)).toEqual({processed:30,read:100,output:5});});
+ it("does not infer tokens from an invalid OpenAI total",async()=>{await expect(parsePersonalAiJson(JSON.stringify({object:"response",usage:{input_tokens:10,output_tokens:1,total_tokens:10}}))).rejects.toThrow();});
+});

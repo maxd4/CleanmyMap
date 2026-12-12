@@ -396,6 +396,13 @@ moteur.
 
 ## Empreinte IA et scénarios de collecte
 
+Les méthodes EcoLogits et CleanMyMap sont séparées. Dans CleanMyMap, les données
+par requête explicitement identifiée précèdent les imports agrégés; sessions,
+tours et réponses avec outils ne valent pas une inférence physique. Le proxy
+agrégé conserve les hypothèses de distribution. L'export individuel est local,
+expurgé et non persisté; consulter le protocole scientifique pour la formule,
+les champs et les limites.
+
 Le registre de traitement annexe distingue ordures résiduelles additionnelles, autres flux non recyclés, refus potentiels avant traitement et pertes après traitement. Les scénarios Paris/France, émissions induites, valorisation énergétique et suivi avant/après des déchets sont indépendants du bénéfice BNR et du bilan net contre abandon (NA). Voir le protocole scientifique.
 
 Les références territoriales distinguent recyclage global, captage, sortie du tri et part dirigée au recyclage, avec leurs périmètres et années. Le ratio d’ordures résiduelles additionnelles est modifiable et alimente les flux V2 et les graphiques, hors mégots; aucun crédit BNR ne provient de l’incinération. Voir le protocole scientifique pour les hypothèses et limites.

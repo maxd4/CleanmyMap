@@ -111,6 +111,53 @@ test("anonymous user calculates a qualified AI footprint without private writes"
   expect(privateApiCalls).toBe(0);
 });
 
+test("per-request CleanMyMap import stays local and follows the synchronized FR/EN preference", async ({ page }) => {
+  const personalAiRequests: string[] = [];
+  page.on("request", request => { if (request.url().includes("/api/personal-ai/")) personalAiRequests.push(request.url()); });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/reports?tab=empreinte-ia", { waitUntil: "domcontentloaded" });
+  await dismissRejectedCookieBanner(page);
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+
+  const openPreferences = async (locale: "fr" | "en") => {
+    const accessibleName = locale === "fr" ? "Menu des préférences d'affichage et langue" : "Display and language preferences";
+    await page.getByRole("button", { name: accessibleName, exact: true }).click();
+    const panel = page.locator("#preferences-menu-panel:visible");
+    await expect(panel).toBeVisible();
+    return panel;
+  };
+  let preferences = await openPreferences("fr");
+  await preferences.locator("#locale-switch").selectOption("en");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("cleanmymap.locale"))).toBe("en");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+
+  const methodTabs = page.getByRole("tablist", { name: "AI estimation method" });
+  await methodTabs.getByRole("tab", { name: "CleanMyMap", exact: true }).click();
+  const qualityTabs = page.getByRole("tablist", { name: "Token data quality" });
+  await qualityTabs.getByRole("tab", { name: "1. Per-request data", exact: true }).click();
+  await page.getByRole("region", { name: "Per-request data" }).locator('input[type="file"]').setInputFiles({
+    name: "calls.jsonl", mimeType: "application/x-ndjson",
+    buffer: Buffer.from(JSON.stringify({ inference_call_id: "public-e2e-call", model: "example-model", usage: { input_tokens: 120, cached_input_tokens: 80, cache_write_input_tokens: 5, output_tokens: 30, reasoning_output_tokens: 8 }, raw_request_payload: "private prompt" }), "utf8"),
+  });
+  await expect(page.getByText(/This file only · explicitly identified inferences: 1/)).toBeVisible();
+  await expect(page.getByText("Calculated individually", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(personalAiRequests).toEqual([]);
+
+  preferences = await openPreferences("en");
+  await preferences.locator("#locale-switch").selectOption("fr");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("cleanmymap.locale")).catch(() => null)).toBe("fr");
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await page.getByRole("tablist", { name: "Méthode d’estimation IA" }).getByRole("tab", { name: "CleanMyMap", exact: true }).click();
+  const frenchQualityTabs = page.getByRole("tablist", { name: "Qualité des données de tokens" });
+  await expect(frenchQualityTabs.getByRole("tab", { name: "1. Données par requête", exact: true })).toBeVisible();
+  expect(personalAiRequests).toEqual([]);
+});
+
 test("resolves an exact EcoLogits model and carries its estimate into the V2 collection goals", async ({ page }) => {
   await page.goto("/reports?tab=empreinte-ia");
   await dismissRejectedCookieBanner(page);

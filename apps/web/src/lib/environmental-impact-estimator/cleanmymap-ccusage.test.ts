@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import { buildCcusageCommand, ccusageDataDirectoryVariable, CCUSAGE_VALIDATED_VERSION, parseCcusageDaily } from "./cleanmymap-ccusage";
+import codexCliFixture from "./fixtures/ccusage-20.1.3/codex-daily.json";
+const counters={inputTokens:10,cacheCreationTokens:20,cacheReadTokens:100,outputTokens:5,totalTokens:135};
+const daily={date:"2026-12-01",...counters,models:{"gpt-example":counters}};
+const parse=(day:unknown=daily,totals:unknown=counters)=>parseCcusageDaily(JSON.stringify({daily:[day],totals}),"codex");
+describe("ccusage local daily import",()=>{
+ it("generates a bounded UTC command without cost estimates",()=>{expect(buildCcusageCommand("codex","2026-12-01","2026-12-11")).toContain("codex daily --since 20261201 --until 20261211 --timezone UTC --json --no-cost");expect(buildCcusageCommand("all","2026-12-01","2026-12-11","powershell")).toContain("daily --by-agent");});
+ it("pins the CLI version and supports cmd redirection",()=>{expect(CCUSAGE_VALIDATED_VERSION).toBe("20.1.3");expect(buildCcusageCommand("gemini","2026-12-01","2026-12-11")).toContain("ccusage@20.1.3");expect(buildCcusageCommand("antigravity","2026-12-01","2026-12-11","cmd")).toContain("> usage-antigravity-");expect(buildCcusageCommand("opencode","2026-12-01","2026-12-11","powershell")).toContain("Out-File -Encoding utf8");});
+ it("guides custom log directories with shell-specific quoting and rejects unsafe paths",()=>{expect(ccusageDataDirectoryVariable("codex")).toBe("CODEX_HOME");expect(buildCcusageCommand("claude","2026-12-01","2026-12-11","powershell","C:\\AI Logs\\O'Brien")).toContain("$env:CLAUDE_CONFIG_DIR='C:\\AI Logs\\O''Brien'");expect(buildCcusageCommand("gemini","2026-12-01","2026-12-11","cmd","C:\\AI Logs")).toContain('set "GEMINI_DATA_DIR=C:\\AI Logs" &&');expect(buildCcusageCommand("opencode","2026-12-01","2026-12-11","posix","/AI Logs")).toContain("OPENCODE_DATA_DIR='/AI Logs'");expect(()=>buildCcusageCommand("all","2026-12-01","2026-12-11","posix","/logs")).toThrow();expect(()=>buildCcusageCommand("codex","2026-12-01","2026-12-11","cmd","C:\\unsafe%PATH%")).toThrow();});
+ it("rejects invalid command arguments",()=>{expect(()=>buildCcusageCommand("codex","2026-02-30","2026-12-11")).toThrow();expect(()=>buildCcusageCommand("codex","2026-12-12","2026-12-11")).toThrow();});
+ it("accepts the captured ccusage 20.1.3 Codex CLI JSON output",()=>{const r=parseCcusageDaily(JSON.stringify(codexCliFixture),"codex");expect(r.total).toBe(120);expect(r.split).toEqual({processed:60,read:40,output:20});expect(r.rows[0]).toMatchObject({model:null,fallbackModel:true});});
+ it("uses model breakdown without adding parent and totals",()=>{const r=parse();expect(r.total).toBe(135);expect(r.split).toEqual({processed:30,read:100,output:5});expect(r.rows).toHaveLength(1);});
+ it("preserves an unknown remainder",()=>expect(parse({...daily,totalTokens:137},{...counters,totalTokens:137}).remainder).toBe(2));
+ it("rejects inconsistent breakdown and totals",()=>{expect(()=>parse({...daily,outputTokens:7,totalTokens:137})).toThrow();expect(()=>parse(daily,{...counters,totalTokens:136})).toThrow();});
+ it("rejects duplicate days",()=>expect(()=>parseCcusageDaily(JSON.stringify({daily:[daily,daily]}),"codex")).toThrow());
+ it("supports unified agent breakdown and BOM",()=>{const r=parseCcusageDaily("\ufeff"+JSON.stringify({daily:[{period:"2026-12-01",agent:"all",...counters,agents:[{agent:"codex",...counters,models:{"gpt-example":counters}}]}],totals:counters}),"all");expect(r.total).toBe(135);expect(r.rows[0]?.agent).toBe("codex");});
+ it("rejects impossible reasoning relation",()=>expect(()=>parse({...daily,reasoningOutputTokens:6})).toThrow());
+ it("does not treat fallback model as observed identity",()=>expect(parse({...daily,models:{"gpt-example":{...counters,isFallback:true}}}).rows[0]?.model).toBeNull());
+});
