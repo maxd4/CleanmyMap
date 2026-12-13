@@ -5,19 +5,21 @@ import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { CANDIDATE_MARKER, detachCandidateOwnedLinks, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { assertSafeDirectoryRoot, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import { pruneArtifactRetention, resolveReferencedArtifacts } from "./artifact-retention.mjs";
 
-const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-const defaultRoot = path.resolve(scriptDir, "../..");
+const directScriptPath = process.argv[1] && path.basename(path.resolve(process.argv[1])) === "artifacts-lifecycle.mjs"
+  && path.basename(path.dirname(path.resolve(process.argv[1]))) === "dev"
+  ? path.resolve(process.argv[1])
+  : null;
+const defaultRoot = directScriptPath ? path.resolve(path.dirname(directScriptPath), "../..") : process.cwd();
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MIN_CANDIDATE_AGE_MS = DAY_MS;
 const MAX_INVENTORY_ROWS = 1_000;
 const MAX_TREE_DEPTH = 96;
-const MAX_TREE_ENTRIES = 2_000_000;
+const MAX_TREE_ENTRIES = 3_000_000;
 
 function pathKind(relativePath) {
   const normalized = relativePath.replaceAll("\\", "/");
@@ -636,7 +638,7 @@ function main(argv = process.argv.slice(2)) {
   } });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (directScriptPath) {
   try { main(); } catch (error) { console.error(`[artifacts] BLOCKED: ${error.message}`); process.exitCode = 1; }
 }
 

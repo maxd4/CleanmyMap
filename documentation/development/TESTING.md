@@ -459,7 +459,7 @@ provenance, sa reproductibilité et son emplacement documentaire avant de la
 conserver.
 
 `npm run artifacts:inventory` produit un inventaire metadata-only avec un
-parcours déterministe borné (profondeur 96, deux millions d'entrées) qui agrège
+parcours déterministe borné (profondeur 96, trois millions d'entrées) qui agrège
 les compteurs et calcule les empreintes au fil de la lecture, sans conserver un
 objet par fichier. Les références sont indexées une fois pour éviter de les
 reparcourir pour chaque fichier. La commande
