@@ -41,7 +41,7 @@ vi.mock("./action-declaration/before/form", () => ({
   ActionBeforeDeclarationForm: (props: Record<string, unknown>) => {
     beforeFormPropsMock(props);
     const renderRoutePlanner = props.renderRoutePlanner as ((context: Record<string, unknown>) => React.ReactNode) | undefined;
-    const planner = renderRoutePlanner?.({ form: {}, actionId: null, onAttachRecommendation: () => true, onRemoveRecommendation: () => undefined, onPlannerStateChange: () => undefined });
+    const planner = renderRoutePlanner?.({ form: {}, actionId: null, onAttachRecommendation: () => false, onRemoveRecommendation: () => undefined, onPlannerStateChange: () => undefined });
     return <><div data-testid="pre-formulaire-engine" />{planner}</>;
   },
 }));

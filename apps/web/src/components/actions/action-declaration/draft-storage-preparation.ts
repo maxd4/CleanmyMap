@@ -14,6 +14,9 @@ import {
 } from "@/lib/waste";
 import { normalizeRouteOptions } from "@/components/sections/rubriques/route/route-draft-storage";
 import { isRoutePlanningMode } from "@/lib/route/route-planner-snapshot-validation";
+import { normalizeOperationalRoute } from "@/lib/route/route-operational";
+import { isRouteCalibrationContext } from "@/lib/route/route-calibration-validation";
+import { isRoutePlannerProofShape } from "@/lib/route/route-planner-proof-contract";
 
 function restorePreparationDraftField(
   next: FormState & Record<string, unknown>,
@@ -90,6 +93,18 @@ function restorePreparationDraftField(
   }
   if (key === "routePlanningMode") {
     if (isRoutePlanningMode(value)) next.routePlanningMode = value;
+    return true;
+  }
+  if (key === "operationalRoute") {
+    next.operationalRoute = normalizeOperationalRoute(value);
+    return true;
+  }
+  if (key === "routeCalibrationContext") {
+    next.routeCalibrationContext = isRouteCalibrationContext(value) ? value : null;
+    return true;
+  }
+  if (key === "plannerProof") {
+    next.plannerProof = isRoutePlannerProofShape(value) ? value : null;
     return true;
   }
   return false;

@@ -30,6 +30,35 @@ describe("form planner prefill", () => {
   it("does not invent a next-day end", () => {
     expect(buildFormPlannerOptions(form({eventEndTime:"09:00"}))).not.toHaveProperty("scheduledEndAt");
   });
+  it("does not restore deleted departure, arrival or schedule from saved planner options", () => {
+    const options = buildFormPlannerOptions(form({
+      latitude: "", longitude: "", actionDate: "", departureTime: "", eventEndTime: "",
+      routeTopology: "point_to_point", arrivalCoordinates: null,
+      routePlannerOptions: {
+        startLocation: { mode: "precise", label: "Ancien départ", origin: { latitude: 48.85, longitude: 2.35, source: "gps" } },
+        arrival: { latitude: 48.86, longitude: 2.36 },
+        scheduledStartAt: "2027-01-10T10:00", scheduledEndAt: "2027-01-10T12:00",
+      } as FormState["routePlannerOptions"],
+    }));
+
+    expect(options).not.toHaveProperty("startLocation");
+    expect(options).not.toHaveProperty("arrival");
+    expect(options).not.toHaveProperty("scheduledStartAt");
+    expect(options).not.toHaveProperty("scheduledEndAt");
+  });
+  it("uses the canonical expected team count and clears a restored count when the form sets zero", () => {
+    const options = buildFormPlannerOptions(form({
+      routePlannerOptions: { groupCount: 2 } as FormState["routePlannerOptions"],
+      organizationalRelations: { expectedTeamCount: 3 },
+    }));
+    expect(options.groupCount).toBe(3);
+
+    const noTeams = buildFormPlannerOptions(form({
+      routePlannerOptions: { groupCount: 2 } as FormState["routePlannerOptions"],
+      organizationalRelations: { expectedTeamCount: 0 },
+    }));
+    expect(noTeams).not.toHaveProperty("groupCount");
+  });
   it("does not attach a recommendation belonging to another action", () => {
     const foreign = { actionId:"other" } as PlannerActionHandoff;
     expect(buildPlannerAttachmentUpdates(form(), foreign, "current")).toBeNull();

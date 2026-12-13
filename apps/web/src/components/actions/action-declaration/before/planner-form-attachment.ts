@@ -28,8 +28,20 @@ export function buildFormPlannerOptions(form: FormState): Partial<RouteOptions> 
   const end = normalizeClockTime(form.eventEndTime);
   const date = /^\d{4}-\d{2}-\d{2}$/.test(form.actionDate) ? form.actionDate : null;
   const routeTopology = form.routeTopology === "point_to_point" ? "open" : "loop";
+  const inheritedOptions = { ...form.routePlannerOptions };
+  if (!origin) delete inheritedOptions.startLocation;
+  if (routeTopology !== "open" || !arrival) delete inheritedOptions.arrival;
+  if (!date || !start) delete inheritedOptions.scheduledStartAt;
+  if (!date || !start || !end || end <= start) delete inheritedOptions.scheduledEndAt;
+  if (form.organizationalRelations?.expectedTeamCount !== undefined) {
+    if (validVolunteers && groupCount && groupCount <= 12 && groupCount <= volunteers) {
+      inheritedOptions.groupCount = groupCount;
+    } else {
+      delete inheritedOptions.groupCount;
+    }
+  }
   return {
-    ...(form.routePlannerOptions ?? {}),
+    ...inheritedOptions,
     routeTopology,
     ...(origin ? { startLocation: { mode: "precise", label: form.departureLocationLabel.trim() || form.locationLabel.trim() || "Coordonnées du formulaire", origin } } : {}),
     ...(routeTopology === "open" && arrival ? { arrival } : {}),
@@ -113,4 +125,17 @@ export function buildPlannerAttachmentUpdates(
     ...(!form.meetingTime.trim() && prepared?.meetingTime ? { meetingTime: prepared.meetingTime } : {}),
     ...(!form.volunteersCount.trim() && plannedVolunteers !== undefined ? { volunteersCount: String(plannedVolunteers) } : {}),
   };
+}
+
+export function attachPlannerRecommendation(
+  form: FormState,
+  handoff: PlannerActionHandoff,
+  actionId: string | null,
+  updateFields: (updates: Partial<FormState>) => void,
+  now = Date.now(),
+): boolean {
+  const updates = buildPlannerAttachmentUpdates(form, handoff, actionId, now);
+  if (!updates) return false;
+  updateFields(updates);
+  return true;
 }

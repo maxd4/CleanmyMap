@@ -11,7 +11,7 @@ import {
 import { ActionBeforeFormView } from "./action-before-form-view";
 import { ActionBeforePersistenceStatus } from "./persistence-status";
 import { DEFAULT_COUNTRY_CODE, type CountryCode } from "@/lib/user-location-preference";
-import { buildPlannerAttachmentUpdates } from "./planner-form-attachment";
+import { attachPlannerRecommendation } from "./planner-form-attachment";
 
 const BEFORE_VALIDATION_FIELD_IDS: Record<string, string> = {
   actionTitle: "before-action-title",
@@ -97,12 +97,9 @@ export function ActionBeforeDeclarationForm({
   const planner = renderRoutePlanner && !publishedAt && submissionState !== "pending" ? renderRoutePlanner({
     form,
     actionId: createdId ?? initialActionId ?? null,
-    onAttachRecommendation: (handoff) => {
-      const updates = buildPlannerAttachmentUpdates(form, handoff, createdId ?? initialActionId ?? null);
-      if (!updates) return false;
-      updateFields(updates);
-      return true;
-    },
+    onAttachRecommendation: (handoff) => attachPlannerRecommendation(
+      form, handoff, createdId ?? initialActionId ?? null, updateFields,
+    ),
     onRemoveRecommendation: () => updateFields({ operationalRoute: null, routeCalibrationContext: null, plannerProof: null, ...(form.geometryMethod === "generator" ? { geometryMethod: undefined } : {}) }),
     onPlannerStateChange: (routePlannerOptions, routePlanningMode) => updateFields({ routePlannerOptions, routePlanningMode }),
   }) : null;

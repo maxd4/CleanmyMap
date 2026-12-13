@@ -337,6 +337,39 @@ test("GPS browser origin produces one bounded V1 recommendation", async ({ page 
   expect(payloadOrigin).toEqual({ ...injectedGeolocation, source: "browser" });
   expect(body.origin?.source).toBe("browser");
   await expect(page.getByText("Point de départ utilisé : Position actuelle")).toBeVisible();
+  await expect(page.getByText("Parcours rattaché au formulaire.", { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => {
+    const raw = localStorage.getItem("cmm_action_draft");
+    if (!raw) return false;
+    const draft = JSON.parse(raw) as Record<string, unknown>;
+    return Boolean(
+      draft.operationalRoute &&
+      (draft.operationalRoute as { routes?: unknown[] }).routes?.length &&
+      (draft.plannerProof as { token?: string } | null)?.token &&
+      (draft.routeCalibrationContext as { plannerSnapshotIntegrity?: { proof?: { token?: string } } } | null)
+        ?.plannerSnapshotIntegrity?.proof?.token,
+    );
+  })).toBe(true);
+  const persistedPlanner = await page.evaluate(() => JSON.parse(localStorage.getItem("cmm_action_draft") ?? "null") as {
+    operationalRoute?: { routes?: unknown[] };
+    plannerProof?: { token?: string };
+    routeCalibrationContext?: { plannerSnapshotIntegrity?: { proof?: { token?: string } } };
+  });
+  expect(persistedPlanner.operationalRoute?.routes?.length).toBeGreaterThan(0);
+  expect(persistedPlanner.plannerProof?.token).toBeTruthy();
+  expect(persistedPlanner.routeCalibrationContext?.plannerSnapshotIntegrity?.proof?.token).toBeTruthy();
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await dismissCookies(page);
+  await expect(page.getByText("Parcours prévu rattaché au formulaire.", { exact: true })).toBeVisible();
+  const resumedPlanner = await page.evaluate(() => JSON.parse(localStorage.getItem("cmm_action_draft") ?? "null") as {
+    operationalRoute?: { routes?: unknown[] };
+    plannerProof?: { token?: string };
+    routeCalibrationContext?: { plannerSnapshotIntegrity?: { proof?: { token?: string } } };
+  });
+  expect(resumedPlanner.operationalRoute?.routes?.length).toBeGreaterThan(0);
+  expect(resumedPlanner.plannerProof?.token).toBe(persistedPlanner.plannerProof?.token);
+  expect(resumedPlanner.routeCalibrationContext?.plannerSnapshotIntegrity?.proof?.token)
+    .toBe(persistedPlanner.routeCalibrationContext?.plannerSnapshotIntegrity?.proof?.token);
   expect(await page.locator("body").innerText()).not.toContain(String(injectedGeolocation.latitude));
   expect(await page.locator("body").innerText()).not.toContain(String(injectedGeolocation.longitude));
   await assertPrivacy(page);
