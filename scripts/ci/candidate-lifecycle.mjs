@@ -41,6 +41,43 @@ export function getArtifactFreeBytes(root) {
   }
 }
 
+function getProcessCreationTime(pid) {
+  if (process.platform !== "win32") return null;
+  try {
+    const command = "$p=Get-CimInstance Win32_Process -Filter 'ProcessId = " + pid + "'; if($p){$p.CreationDate.ToUniversalTime().ToString('o')}";
+    const output = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command],
+      { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const time = Date.parse(output);
+    return Number.isFinite(time) ? time : null;
+  } catch { return null; }
+}
+
+export function candidateOwnerStatus(owner, {
+  hostname = os.hostname(),
+  createdAt = null,
+  processCreationTime = getProcessCreationTime,
+} = {}) {
+  if (!owner || owner.hostname !== hostname || !Number.isInteger(owner.pid) || owner.pid <= 0
+    || (owner.childPids !== undefined && (!Array.isArray(owner.childPids) || owner.childPids.some((pid) => !Number.isInteger(pid) || pid <= 0)))) {
+    return { known: false, active: true };
+  }
+  const markerCreatedAt = Date.parse(createdAt ?? "");
+  let absent = false;
+  for (const [index, pid] of [owner.pid, ...(owner.childPids ?? [])].entries()) {
+    try { process.kill(pid, 0); }
+    catch (error) {
+      if (error?.code === "ESRCH" || error?.code === "ENOENT") { absent = true; continue; }
+      return { known: false, active: true };
+    }
+    if (index === 0 && Number.isFinite(markerCreatedAt)) {
+      const startedAt = processCreationTime(pid);
+      if (Number.isFinite(startedAt) && startedAt > markerCreatedAt + 1_000) { absent = true; continue; }
+    }
+    return { known: true, active: true };
+  }
+  return { known: true, active: false };
+}
+
 export function assertMinimumArtifactFreeBytes(root, minimumBytes = ARTIFACT_STORAGE_LIMITS.minimumFreeBytesBeforeHeavyRun) {
   if (!Number.isSafeInteger(minimumBytes) || minimumBytes < 0) throw new Error("ARTIFACT_MINIMUM_FREE_BYTES_INVALID");
   const freeBytes = getArtifactFreeBytes(root);
@@ -64,7 +101,11 @@ export function measureArtifactRunBytes(runRoot, { limitBytes = ARTIFACT_STORAGE
     if (++entries > maxEntries) { error = "ARTIFACT_RUN_ENTRY_LIMIT"; return; }
     let stat;
     try { stat = fs.lstatSync(target); } catch (cause) { error = `ARTIFACT_RUN_SCAN_ERROR:${cause.code ?? "UNKNOWN"}`; return; }
-    if (stat.isSymbolicLink()) return;
+    if (stat.isSymbolicLink()) {
+      bytes += stat.size;
+      exceeded = bytes > limitBytes;
+      return;
+    }
     if (stat.isFile()) {
       bytes += stat.size;
       exceeded = bytes > limitBytes;
@@ -80,9 +121,29 @@ export function measureArtifactRunBytes(runRoot, { limitBytes = ARTIFACT_STORAGE
   return { bytes, entries, exceeded, error };
 }
 
+export function measureArtifactRunRootsBytes(runRoots, options = {}) {
+  if (!Array.isArray(runRoots) || runRoots.length === 0) throw new Error("ARTIFACT_RUN_ROOTS_REQUIRED");
+  const resolved = [...new Set(runRoots.map((root) => path.resolve(root)))];
+  const roots = resolved.filter((candidate) => !resolved.some((parent) => parent !== candidate
+    && candidate.startsWith(`${parent}${path.sep}`)));
+  const limitBytes = options.limitBytes ?? ARTIFACT_STORAGE_LIMITS.maximumTemporaryRunBytes;
+  let bytes = 0;
+  let entries = 0;
+  for (const root of roots) {
+    const remaining = Math.max(0, (options.maxEntries ?? 1_000_000) - entries);
+    const result = measureArtifactRunBytes(root, { ...options, limitBytes: Math.max(0, limitBytes - bytes), maxEntries: remaining });
+    bytes += result.bytes;
+    entries += result.entries;
+    if (result.error) return { bytes, entries, exceeded: result.exceeded, error: result.error };
+    if (bytes > limitBytes) return { bytes, entries, exceeded: true, error: null };
+  }
+  return { bytes, entries, exceeded: false, error: null };
+}
+
 export function startArtifactBudgetMonitor({
   root,
   runRoot = null,
+  runRoots = null,
   intervalMs = 5_000,
   minimumFreeBytes = ARTIFACT_STORAGE_LIMITS.stopRunBelowFreeBytes,
   maximumRunBytes = ARTIFACT_STORAGE_LIMITS.maximumTemporaryRunBytes,
@@ -107,8 +168,11 @@ export function startArtifactBudgetMonitor({
     try {
       const freeBytes = getFreeBytes(root);
       if (freeBytes < minimumFreeBytes) { trip("FREE_SPACE_FLOOR", { freeBytes, minimumFreeBytes }); return; }
-      if (runRoot) {
-        const run = measureRun(runRoot, { limitBytes: maximumRunBytes });
+      const monitoredRoots = runRoots ?? (runRoot ? [runRoot] : []);
+      if (monitoredRoots.length) {
+        const run = monitoredRoots.length === 1
+          ? measureRun(monitoredRoots[0], { limitBytes: maximumRunBytes })
+          : measureArtifactRunRootsBytes(monitoredRoots, { limitBytes: maximumRunBytes });
         if (run.error) { trip("RUN_SIZE_UNVERIFIABLE", { error: run.error }); return; }
         if (run.exceeded) { trip("RUN_SIZE_LIMIT", { runBytes: run.bytes, maximumRunBytes }); return; }
       }
@@ -423,7 +487,12 @@ function inspectAbandonedTree(materializedRoot) {
     if (depth > 64 || files > 1_000_000) { errors += 1; return; }
     let stat;
     try { stat = fs.lstatSync(absolute); } catch { errors += 1; return; }
-    if (stat.isSymbolicLink()) { links.push({ path: relative.replaceAll("\\", "/"), target: path.resolve(path.dirname(absolute), fs.readlinkSync(absolute)) }); return; }
+    if (stat.isSymbolicLink()) {
+      const target = path.resolve(path.dirname(absolute), fs.readlinkSync(absolute));
+      links.push({ path: relative.replaceAll("\\", "/"), target });
+      hash.update(`L\0${relative}\0${target}\n`);
+      return;
+    }
     if (stat.isFile()) { files += 1; hash.update(`F\0${relative}\0${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}\n`); return; }
     if (!stat.isDirectory()) { errors += 1; return; }
     hash.update(`D\0${relative}\0${stat.dev}:${stat.ino}\n`);
@@ -436,12 +505,21 @@ function inspectAbandonedTree(materializedRoot) {
   return { fingerprint: hash.digest("hex"), links, files, errors };
 }
 
-function ownerIsAbsent(owner) {
+function ownerIsAbsent(owner, createdAt = null) {
   if (!owner || owner.hostname !== os.hostname() || !Number.isInteger(owner.pid) || owner.pid <= 0) return false;
   if (owner.childPids !== undefined && (!Array.isArray(owner.childPids) || owner.childPids.some((pid) => !Number.isInteger(pid) || pid <= 0))) return false;
-  for (const pid of [owner.pid, ...(owner.childPids ?? [])]) {
-    try { process.kill(pid, 0); return false; }
-    catch (error) { if (error?.code !== "ESRCH" && error?.code !== "ENOENT") return false; }
+  const markerCreatedAt = Date.parse(createdAt ?? "");
+  for (const [index, pid] of [owner.pid, ...(owner.childPids ?? [])].entries()) {
+    try { process.kill(pid, 0); }
+    catch (error) {
+      if (error?.code !== "ESRCH" && error?.code !== "ENOENT") return false;
+      continue;
+    }
+    if (index === 0 && Number.isFinite(markerCreatedAt)) {
+      const startedAt = getProcessCreationTime(pid);
+      if (Number.isFinite(startedAt) && startedAt > markerCreatedAt + 1_000) continue;
+    }
+    return false;
   }
   return true;
 }
@@ -476,10 +554,7 @@ function cleanupAbandonedFamilyCandidates(repositoryRoot, family) {
       || path.resolve(marker.repositoryRoot ?? "") !== path.resolve(repositoryRoot)
       || path.resolve(marker.materializedRoot ?? "") !== path.resolve(materializedRoot)
       || !Number.isFinite(Date.parse(marker.createdAt)) || Date.now() - Date.parse(marker.createdAt) < 24 * 60 * 60 * 1000
-      || !ownerIsAbsent(marker.owner)) continue;
-    // Historical markers do not prove which links belong to the candidate.
-    // Preserve them without traversing potentially large dependency trees.
-    if (!Array.isArray(marker.ownedLinks)) continue;
+      || !ownerIsAbsent(marker.owner, marker.createdAt)) continue;
     const relative = path.relative(repositoryRoot, materializedRoot).replaceAll("\\", "/");
     if (references.includes(relative)) continue;
     let tracked;
@@ -489,11 +564,12 @@ function cleanupAbandonedFamilyCandidates(repositoryRoot, family) {
     } catch { continue; }
     if (tracked) continue;
     const before = inspectAbandonedTree(materializedRoot);
-    if (before.errors || before.links.some((link) => !marker.ownedLinks?.some((owned) => owned.path === link.path
-      && normalizedTarget(owned.target) === normalizedTarget(link.target)))) continue;
-    if (!detachRecordedLinks(marker, materializedRoot)) continue;
+    if (before.errors) continue;
+    // The marker owns this isolated run directory. rmSync unlinks nested symlinks
+    // without following their targets, so historical markers need not be rewritten
+    // to invent link provenance.
     const after = inspectAbandonedTree(materializedRoot);
-    if (after.errors || after.links.length || after.fingerprint !== before.fingerprint) continue;
+    if (after.errors || after.fingerprint !== before.fingerprint) continue;
     const stat = fs.lstatSync(materializedRoot);
     removeDirectoryIfUnchangedSync(materializedRoot, stat, { label: "abandoned candidate" });
     }

@@ -29,6 +29,54 @@ test("large run manifests remain readable and per-run retention preserves only t
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("publication archives expire beyond the protected recent window but preserve referenced and malformed proofs", () => {
+  const root = fixture();
+  const now = Date.now();
+  try {
+    const coverageShas = [
+      "1000000000000000000000000000000000000001",
+      "1000000000000000000000000000000000000002",
+      "1000000000000000000000000000000000000003",
+      "1000000000000000000000000000000000000004",
+    ];
+    const duplicationShas = [
+      "2000000000000000000000000000000000000001",
+      "2000000000000000000000000000000000000002",
+      "2000000000000000000000000000000000000003",
+      "2000000000000000000000000000000000000004",
+    ];
+    const writeProof = (family, sha, ageMs, valid = true) => {
+      const coverage = family === "coverage-publication";
+      const relative = coverage
+        ? "artifacts/" + family + "/" + sha + "/web/coverage-publication-proof.json"
+        : "artifacts/" + family + "/" + sha + "/run-12345678/duplication-publication-proof.json";
+      const document = valid
+        ? { kind: coverage ? "cleanmymap-coverage-publication-proof" : "cleanmymap-duplication-publication-proof", candidateSha: sha }
+        : { kind: "unrecognized-proof", candidateSha: sha };
+      return write(root, relative, JSON.stringify(document), ageMs);
+    };
+    for (const [index, sha] of coverageShas.entries()) writeProof("coverage-publication", sha, (60 - index * 8) * 24 * 60 * 60 * 1000);
+    for (const [index, sha] of duplicationShas.entries()) writeProof("duplication-publication", sha, (60 - index * 8) * 24 * 60 * 60 * 1000);
+    writeProof("coverage-publication", "3000000000000000000000000000000000000001", 50 * 24 * 60 * 60 * 1000, false);
+    write(root, "artifacts/ci/validation-evidence.json", JSON.stringify({
+      archive: "artifacts/coverage-publication/" + coverageShas[0],
+    }));
+
+    const dry = pruneArtifactRetention({ root, now, getProcessState: () => processState, logger: () => {} });
+    assert.equal(dry.plans.some((plan) => plan.paths.includes("artifacts/coverage-publication/" + coverageShas[0])), false);
+    assert.equal(dry.diagnostics.some((entry) => entry === "PUBLICATION_ARCHIVE_REFERENCED:artifacts/coverage-publication/" + coverageShas[0]), true);
+    assert.equal(dry.plans.some((plan) => plan.paths.includes("artifacts/duplication-publication/" + duplicationShas[0])), true);
+    assert.equal(dry.plans.some((plan) => plan.paths.includes("artifacts/coverage-publication/3000000000000000000000000000000000000001")), false);
+    assert.equal(dry.diagnostics.some((entry) => entry === "PUBLICATION_ARCHIVE_UNVERIFIED:artifacts/coverage-publication/3000000000000000000000000000000000000001"), true);
+
+    const applied = pruneArtifactRetention({ root, now, apply: true, getProcessState: () => processState, logger: () => {} });
+    assert.equal(applied.deleted.some((plan) => plan.paths.includes("artifacts/duplication-publication/" + duplicationShas[0])), true);
+    assert.equal(fs.existsSync(path.join(root, "artifacts/coverage-publication", coverageShas[0])), true);
+    assert.equal(fs.existsSync(path.join(root, "artifacts/duplication-publication", duplicationShas[0])), false);
+    assert.equal(fs.existsSync(path.join(root, "artifacts/coverage-publication", coverageShas[3])), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifact-retention-"));
   execFileSync("git", ["init", "--quiet"], { cwd: root });

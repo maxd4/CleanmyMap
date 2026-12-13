@@ -430,7 +430,7 @@ async function runCandidateCheck({ repositoryRoot, ref, command, dependencyMode,
   const control = { child: null, requestedSignal: null, lifecycle: materialization };
   const budgetMonitor = startArtifactBudgetMonitor({
     root: repositoryRoot,
-    runRoot: materialization.materializedRoot,
+    runRoots: [materialization.materializedRoot],
     stop: ({ reason }) => {
       console.error(`[dynamic-candidate] ARTIFACT_BUDGET_STOP: ${reason}`);
       control.requestedSignal = "SIGTERM";
@@ -466,26 +466,33 @@ async function runCandidateCheck({ repositoryRoot, ref, command, dependencyMode,
       );
       return 127;
     }
-    const childEnvironment = cleanGitEnvironment();
-    delete childEnvironment.CMM_DYNAMIC_CANDIDATE_ROOT;
     const commandStartedAt = performance.now();
-    const result = await waitForChild(invocation.executable, [...invocation.prefixArguments, ...commandArguments], {
+    let validationArguments = [...commandArguments];
+    const childEnvironment = {
+      ...cleanGitEnvironment(),
+      PATH: [
+        materialization.gitShimRoot,
+        path.join(materialization.candidateTreeRoot, "node_modules", ".bin"),
+        path.join(materialization.candidateTreeRoot, "apps", "web", "node_modules", ".bin"),
+        path.join(materialization.candidateTreeRoot, "apps", "mobile", "node_modules", ".bin"),
+        process.env.PATH,
+      ].filter(Boolean).join(path.delimiter),
+      CMM_DYNAMIC_CANDIDATE_SHA: materialization.candidateSha,
+      CMM_DYNAMIC_CANDIDATE_ROOT: materialization.candidateTreeRoot,
+      CMM_CANONICAL_REPO_ROOT: repositoryRoot,
+      CMM_VALIDATION_SCOPE: "DYNAMIC_CANDIDATE",
+      CMM_ARTIFACT_BUDGET_PREFLIGHTED: process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED ?? "0",
+    };
+    const playwrightOutputs = buildPlaywrightBoundedOutputs(command, commandArguments, materialization.materializedRoot);
+    validationArguments = playwrightOutputs.commandArguments;
+    if (playwrightOutputs.htmlOutputDirectory) {
+      fs.mkdirSync(path.join(materialization.materializedRoot, "outputs", "playwright-results"), { recursive: true });
+      fs.mkdirSync(playwrightOutputs.htmlOutputDirectory, { recursive: true });
+      childEnvironment.PLAYWRIGHT_HTML_OUTPUT_DIR = playwrightOutputs.htmlOutputDirectory;
+    }
+    const result = await waitForChild(invocation.executable, [...invocation.prefixArguments, ...validationArguments], {
       cwd: materialization.candidateTreeRoot,
-      env: {
-        ...childEnvironment,
-        PATH: [
-          materialization.gitShimRoot,
-          path.join(materialization.candidateTreeRoot, "node_modules", ".bin"),
-          path.join(materialization.candidateTreeRoot, "apps", "web", "node_modules", ".bin"),
-          path.join(materialization.candidateTreeRoot, "apps", "mobile", "node_modules", ".bin"),
-          process.env.PATH,
-        ].filter(Boolean).join(path.delimiter),
-        CMM_DYNAMIC_CANDIDATE_SHA: materialization.candidateSha,
-        CMM_DYNAMIC_CANDIDATE_ROOT: materialization.candidateTreeRoot,
-        CMM_CANONICAL_REPO_ROOT: repositoryRoot,
-        CMM_VALIDATION_SCOPE: "DYNAMIC_CANDIDATE",
-        CMM_ARTIFACT_BUDGET_PREFLIGHTED: process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED ?? "0",
-      },
+      env: childEnvironment,
       stdio: "inherit",
       windowsHide: true,
       shell: invocation.shell,
@@ -538,15 +545,55 @@ function validationCampaignName(command, commandArguments) {
   return "test-campaign";
 }
 
+export function isPlaywrightDiscovery(command, commandArguments) {
+  const normalized = [command, ...commandArguments].join(" ").replaceAll("\\", "/");
+  return /(?:^|[\s/])playwright(?:\.cmd)?\s+test(?:\s|$)/i.test(normalized)
+    && /(?:^|\s)--list(?:\s|$)/i.test(normalized);
+}
+
+export function buildPlaywrightBoundedOutputs(command, commandArguments, materializedRoot) {
+  const normalized = [command, ...commandArguments].join(" ").replaceAll("\\", "/");
+  if (!/(?:^|[\s/])playwright(?:\.cmd)?\s+test(?:\s|$)/i.test(normalized)) {
+    return { commandArguments: [...commandArguments], htmlOutputDirectory: null };
+  }
+  const boundedArgs = commandArguments.filter((argument, index, all) => {
+    if (argument.startsWith("--output=")) return false;
+    if (all[index - 1] === "--output") return false;
+    return argument !== "--output";
+  });
+  return {
+    commandArguments: [...boundedArgs, "--output", path.join(materializedRoot, "outputs", "playwright-results")],
+    htmlOutputDirectory: path.join(materializedRoot, "outputs", "playwright-html-report"),
+  };
+}
+
+async function runDiscoveryOnly(repositoryRoot, command, commandArguments) {
+  const invocation = resolveInvocation(command);
+  if (!invocation.executable) throw new Error(`HOST_ENVIRONMENT: required tool "${command}" is unavailable in the local environment.`);
+  const control = { child: null, requestedSignal: null, lifecycle: null };
+  const detachSignalHandlers = installCandidateSignalHandlers(control);
+  try {
+    const result = await waitForChild(invocation.executable, [...invocation.prefixArguments, ...commandArguments], {
+      cwd: repositoryRoot,
+      env: cleanGitEnvironment(),
+      stdio: "inherit",
+      windowsHide: true,
+      shell: invocation.shell,
+    }, control);
+    if (result.error) throw result.error;
+    if (control.requestedSignal) return control.requestedSignal === "SIGINT" ? 130 : control.requestedSignal === "SIGTERM" ? 143 : 1;
+    return typeof result.status === "number" ? result.status : 1;
+  } finally {
+    detachSignalHandlers();
+  }
+}
+
 async function run() {
   const parsedArguments = parseArguments();
   if (!parsedArguments) return 2;
   const { ref, command, dependencyMode, commandArguments } = parsedArguments;
   const repositoryRoot = path.resolve(process.cwd());
-  if (isHeavyValidationCommand(command, commandArguments)) {
-    prepareHeavyArtifactBudget({ root: repositoryRoot });
-    process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED = "1";
-  }
+  if (isPlaywrightDiscovery(command, commandArguments)) return runDiscoveryOnly(repositoryRoot, command, commandArguments);
   const execute = () => runCandidateCheck({ repositoryRoot, ref, command, dependencyMode, commandArguments });
   if (!isHeavyValidationCommand(command, commandArguments)) return execute();
 
@@ -559,6 +606,8 @@ async function run() {
   }, async () => {
     console.log(`VALIDATION_HEAVY_CAMPAIGN: ${campaign}`);
     console.log(`VALIDATION_HEAVY_CAMPAIGN_WAIT_SECONDS: ${((performance.now() - waitStartedAt) / 1000).toFixed(3)}`);
+    prepareHeavyArtifactBudget({ root: repositoryRoot });
+    process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED = "1";
     return execute();
   });
 }

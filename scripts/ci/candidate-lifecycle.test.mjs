@@ -11,8 +11,10 @@ import { pathToFileURL } from "node:url";
 import {
   CANDIDATE_FAMILIES,
   CANDIDATE_MARKER,
+  candidateOwnerStatus,
   createCandidateMaterialization,
   findCandidateResidues,
+  measureArtifactRunRootsBytes,
   startArtifactBudgetMonitor,
   withArtifactLifecycleLock,
 } from "./candidate-lifecycle.mjs";
@@ -40,6 +42,43 @@ test("artifact budget monitor stops the run on either hard limit", () => {
   runMonitor.check();
   assert.equal(runStopped, true);
   runMonitor.stop();
+});
+
+test("run budget aggregates disjoint output roots and avoids double-counting nested roots", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-run-budget-"));
+  try {
+    const first = path.join(root, "candidate");
+    const second = path.join(root, "playwright-html");
+    fs.mkdirSync(path.join(first, "next", "build"), { recursive: true });
+    fs.mkdirSync(second, { recursive: true });
+    fs.writeFileSync(path.join(first, "next", "build", "BUILD_ID"), "12345");
+    fs.writeFileSync(path.join(second, "index.html"), "1234567");
+    const combined = measureArtifactRunRootsBytes([first, second], { limitBytes: 11 });
+    assert.equal(combined.bytes, 12);
+    assert.equal(combined.exceeded, true);
+    const nested = measureArtifactRunRootsBytes([first, path.join(first, "next")], { limitBytes: 11 });
+    assert.equal(nested.bytes, 5);
+    assert.equal(nested.exceeded, false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("owner PID reuse is distinguished from the marked process while live children remain protected", () => {
+  const markerCreatedAt = new Date(Date.now() - 60_000).toISOString();
+  const reused = candidateOwnerStatus({ pid: process.pid, hostname: os.hostname(), childPids: [] }, {
+    createdAt: markerCreatedAt,
+    processCreationTime: () => Date.now(),
+  });
+  assert.deepEqual(reused, { known: true, active: false });
+  const liveOwner = candidateOwnerStatus({ pid: process.pid, hostname: os.hostname(), childPids: [] }, {
+    createdAt: new Date(Date.now() + 60_000).toISOString(),
+    processCreationTime: () => Date.now(),
+  });
+  assert.deepEqual(liveOwner, { known: true, active: true });
+  const liveChild = candidateOwnerStatus({ pid: absentPid(), hostname: os.hostname(), childPids: [process.pid] }, {
+    createdAt: markerCreatedAt,
+    processCreationTime: () => Date.now() + 60_000,
+  });
+  assert.deepEqual(liveChild, { known: true, active: true });
 });
 
 function createFixture() {
@@ -169,7 +208,7 @@ test("new candidates record an empty link set so expired link-free runs can be r
   } finally { cleanupFixture(root); }
 });
 
-test("automatic reaping preserves historical candidates whose link provenance is absent", () => {
+test("automatic reaping removes an expired historical candidate without rewriting link provenance", () => {
   const root = createFixture();
   try {
     execFileSync("git", ["init", "--quiet"], { cwd: root, stdio: "ignore" });
@@ -183,13 +222,13 @@ test("automatic reaping preserves historical candidates whose link provenance is
     marker.createdAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
     fs.writeFileSync(old.markerPath, JSON.stringify(marker));
     const later = createCandidateMaterialization({ repositoryRoot: root, key: "1123456789abcdef0123456789abcdef01234567" });
-    assert.equal(fs.existsSync(old.materializedRoot), true);
+    assert.equal(fs.existsSync(old.materializedRoot), false);
     assert.equal(fs.existsSync(source), true);
     later.cleanup();
   } finally { cleanupFixture(root); }
 });
 
-test("creation preserves and skips traversal of a large legacy candidate without link provenance", () => {
+test("automatic reaping removes an expired generated tree with no link provenance without following links", () => {
   const root = createFixture();
   try {
     execFileSync("git", ["init", "--quiet"], { cwd: root, stdio: "ignore" });
@@ -211,8 +250,8 @@ test("creation preserves and skips traversal of a large legacy candidate without
     let later;
     try { later = createCandidateMaterialization({ repositoryRoot: root, key: "1123456789abcdef0123456789abcdef01234567" }); }
     finally { fs.lstatSync = originalLstat; }
-    assert.equal(payloadLstats, 0);
-    assert.equal(fs.existsSync(old.materializedRoot), true);
+    assert.ok(payloadLstats > 0);
+    assert.equal(fs.existsSync(old.materializedRoot), false);
     later.cleanup();
   } finally { cleanupFixture(root); }
 });

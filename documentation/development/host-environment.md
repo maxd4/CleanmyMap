@@ -43,8 +43,10 @@ seulement. Il ne suit pas les liens et ne lit pas les contenus. `npm run
 artifacts:clean` affiche son plan sans mutation ; l'option explicite
 `npm run artifacts:clean -- --apply` n'agit que sur les candidates temporaires
 dont le marqueur complet (famille, clé, dépôt, chemin et owner local), l'absence
-des PID parent/enfants, l'état Git et l'empreinte sont revérifiés sous le
-verrou commun. Les répertoires Next historiques sont éligibles uniquement avec
+des PID parent/enfants, les références, l'état Git et l'empreinte (liens et
+cibles compris) sont revérifiés sous le verrou commun. Les liens contenus dans
+une racine temporaire marquée sont retirés comme entrées sans suivre ni supprimer
+leurs cibles ; les runs sans marqueur restent inconnus. Les répertoires Next historiques sont éligibles uniquement avec
 un `tsconfig` généré ou une structure `.next/dev` allowlistée et après
 revalidation immédiate qu'aucun serveur Playwright/Next n'est actif. Les
 backups, exports, preuves référencées, chemins suivis, liens/jonctions, runs
@@ -57,7 +59,10 @@ manifests JSON et les sources de preuve canoniques déclarées, normalise les
 séparateurs Windows et protège les artefacts référencés. Les reporters
 Playwright, la fermeture du serveur isolé, le producteur de logs bornés
 (indépendamment de Next) et le cleaner déclenchent cette même rétention. Les
-quality-audits restent gérés par leur owner existant. Les sorties temporaires
+quality-audits restent gérés par leur owner existant. Les archives de couverture
+et de duplication publiées gardent les trois SHA récents par famille, toute
+preuve référencée et le SHA courant ; une archive plus ancienne n'est supprimable
+qu'après 30 jours et avec son manifeste reconnu. Les sorties temporaires
 candidates/build sont supprimées en fin d'exécution ; un résidu n'est récupéré
 qu'après preuve d'une identité complète et de l'absence du propriétaire.
 L'inventaire présente des catégories exclusives : preuves protégées, runs
@@ -76,8 +81,12 @@ la preuve complète la plus récente et les preuves actives. Les références tr
 volumineuses ou ambiguës, backups, exports, preuves liées, owners inconnus et
 travaux concurrents restent protégés ; aucune campagne lourde n'est relancée si
 le nettoyage ne ramène pas le volume sous le seuil bloquant. Chaque run
-Playwright utilise un dossier d'exécution dédié et un moniteur l'arrête à 10 Gio
-ou sous 3 Gio libres. Les producteurs de logs sont plafonnés à 32 Mio par
+Playwright redirige ses résultats et rapport HTML vers son dossier éphémère
+dédié. Le moniteur couvre la racine temporaire entière, builds Next.js compris,
+et l'arrête à 10 Gio ou sous 3 Gio libres. Une découverte Playwright avec
+--list ne nettoie pas et ne matérialise pas de candidate. Le budget global est
+vérifié après l'acquisition du verrou de campagne et avant la matérialisation.
+Les producteurs de logs sont plafonnés à 32 Mio par
 fichier (les appels existants allouent au plus 8 Mio).
 
 ## Verrous Git

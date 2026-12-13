@@ -476,7 +476,7 @@ async function runValidationModeAttempt(
   runtime = {},
 ) {
   const repositoryRoot = runtime.repositoryRoot ?? process.cwd();
-  if (["FULL", "DEPLOY"].includes(String(options.mode).toUpperCase()) && process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED !== "1") {
+  if (String(options.mode).toUpperCase() === "DEPLOY" && process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED !== "1") {
     prepareHeavyArtifactBudget({ root: repositoryRoot, logger: runtime.log ?? console.log });
   }
   if (String(options.mode).toUpperCase() === "FULL") {
@@ -499,6 +499,7 @@ async function runValidationModeAttempt(
   let publicationIndexRestored = true;
   let releaseFullValidationLock = () => {};
   let releaseFinalizationLock = () => {};
+  const previousArtifactBudgetPreflighted = process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED;
   let previousFinalizationToken;
   const restorePublicationIndex = () => {
     if (publicationIndexRestored) return;
@@ -601,6 +602,10 @@ async function runValidationModeAttempt(
     releaseFullValidationLock = plan.mode === "FULL"
       ? acquireFullValidationLock({ repositoryRoot, candidateSha })
       : () => {};
+    if (plan.mode === "FULL" && process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED !== "1") {
+      prepareHeavyArtifactBudget({ root: repositoryRoot, logger: runtime.log ?? console.log });
+      process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED = "1";
+    }
     const developmentEvidence = plan.mode === "FULL"
       ? readDevelopmentValidationEvidence({ repositoryRoot, candidateFingerprint })
       : new Map();
@@ -1012,6 +1017,8 @@ async function runValidationModeAttempt(
   } finally {
     releaseFinalizationLock();
     releaseFullValidationLock();
+    if (previousArtifactBudgetPreflighted === undefined) delete process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED;
+    else process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED = previousArtifactBudgetPreflighted;
     restorePublicationIndex();
     publicationCandidate?.cleanup?.();
   }

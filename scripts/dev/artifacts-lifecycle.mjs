@@ -6,7 +6,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { gitExecutable } from "../ci/git-executable.mjs";
-import { CANDIDATE_MARKER, detachCandidateOwnedLinks, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
+import { CANDIDATE_MARKER, candidateOwnerStatus, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { assertSafeDirectoryRoot, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import { pruneArtifactRetention, resolveReferencedArtifacts } from "./artifact-retention.mjs";
 
@@ -63,6 +63,7 @@ function metadataTree(rootPath, onFile = () => {}, onProgress = () => {}, onNode
       try {
         const target = path.resolve(path.dirname(absolute), fs.readlinkSync(absolute));
         links.push({ path: relativePath.replaceAll("\\", "/"), target });
+        hash.update(`L\0${relativePath}\0${target}\n`);
         onNode({ kind: "link", path: relativePath, stat, target });
       } catch { errors += 1; onError(relativePath); }
       return;
@@ -106,19 +107,10 @@ function readTracked(root) {
   return new Set(output.split("\0").filter(Boolean).map((entry) => entry.replaceAll("\\", "/")));
 }
 
-function ownerStatus(owner, hostname = os.hostname()) {
-  if (!owner || owner.hostname !== hostname || !Number.isInteger(owner.pid) || owner.pid <= 0) return "UNKNOWN";
-  const pids = [owner.pid, ...(Array.isArray(owner.childPids) ? owner.childPids : [])];
-  if (owner.childPids !== undefined && (!Array.isArray(owner.childPids) || owner.childPids.some((pid) => !Number.isInteger(pid) || pid <= 0))) return "UNKNOWN";
-  let absent = false;
-  for (const pid of pids) {
-    try { process.kill(pid, 0); return "ACTIVE"; }
-    catch (error) {
-      if (error?.code === "ESRCH" || error?.code === "ENOENT") { absent = true; continue; }
-      return "UNKNOWN";
-    }
-  }
-  return absent ? "ABSENT" : "UNKNOWN";
+function ownerStatus(owner, hostname = os.hostname(), createdAt = null) {
+  const state = candidateOwnerStatus(owner, { hostname, createdAt });
+  if (!state.known) return "UNKNOWN";
+  return state.active ? "ACTIVE" : "ABSENT";
 }
 
 function markerInfo(targetPath, { root, family, key } = {}) {
@@ -253,7 +245,7 @@ function findOwnedCandidates(root, tracked, now = Date.now(), processState = has
         try { assertSafeDirectoryRoot(targetPath, { label: "candidate materialization" }); } catch { diagnostics.push(`${path.relative(root, targetPath)}:UNSAFE_MATERIALIZATION`); continue; }
         const marker = markerInfo(targetPath, { root, family, key: key.name });
         if (!marker) { diagnostics.push(`${path.relative(root, targetPath)}:UNKNOWN_PROVENANCE`); continue; }
-        const status = ownerStatus(marker.owner);
+        const status = ownerStatus(marker.owner, os.hostname(), marker.createdAt);
         const ageMs = now - Date.parse(marker.createdAt);
         const rel = path.relative(root, targetPath).replaceAll("\\", "/");
         if (status !== "ABSENT" || !Number.isFinite(ageMs) || ageMs < MIN_CANDIDATE_AGE_MS || isTrackedPath(rel, tracked)) {
@@ -265,11 +257,8 @@ function findOwnedCandidates(root, tracked, now = Date.now(), processState = has
           continue;
         }
         const tree = metadataTree(targetPath, () => {}, (progress) => onProgress({ ...progress, phase: `${family}/${key.name}/${run.name}` }));
-        const ownedLinks = marker.ownedLinks ?? [];
-        const linksProven = tree.links.length === ownedLinks.length && tree.links.every((link) => ownedLinks.some((owned) => owned.path === link.path
-          && normalizedTarget(owned.target) === normalizedTarget(link.target)));
-        const safe = tree.errors === 0 && (tree.symlinks === 0 || linksProven);
-        if (!safe) diagnostics.push(`${rel}:${status === "ACTIVE" ? "ACTIVE" : status === "UNKNOWN" ? "OWNER_UNKNOWN" : ageMs < 0 ? "FUTURE_MARKER_TIME" : tree.errors ? "SCAN_ERROR" : tree.symlinks ? "SYMLINK_PRESENT" : isTrackedPath(rel, tracked) ? "TRACKED" : "NOT_SAFE"}`);
+        const safe = tree.errors === 0;
+        if (!safe) diagnostics.push(`${rel}:${status === "ACTIVE" ? "ACTIVE" : status === "UNKNOWN" ? "OWNER_UNKNOWN" : ageMs < 0 ? "FUTURE_MARKER_TIME" : tree.errors ? "SCAN_ERROR" : isTrackedPath(rel, tracked) ? "TRACKED" : "NOT_SAFE"}`);
         if (safe) candidates.push({ path: rel, absolutePath: targetPath, family, key: key.name, bytes: tree.uniqueBytes, files: tree.files, fingerprint: fingerprint(tree), markerCreatedAt: marker.createdAt, markerOwner: marker.owner });
       }
     }
@@ -432,6 +421,7 @@ function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProc
       state.hash.update(`F\0${localPath}\0${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}:${stat.nlink}\n`);
     } else if (kind === "link") {
       state.links.push({ path: localPath, target });
+      state.hash.update(`L\0${localPath}\0${target}\n`);
     }
   }, (relativePath) => {
     const state = candidateStateForPath(relativePath)?.state;
@@ -443,15 +433,6 @@ function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProc
       diagnostics.push(`${candidate.path}:SCAN_ERROR`);
       categoryBytes.regenerableDeletableBytes -= state?.deletableBytes ?? 0;
       categoryBytes.unknownRetainedBytes += state?.deletableBytes ?? 0;
-      return false;
-    }
-    const ownedLinks = candidate.ownedLinks ?? [];
-    const linksProven = state.links.length === ownedLinks.length && state.links.every((link) => ownedLinks.some((owned) => owned.path === link.path
-      && normalizedTarget(owned.target) === normalizedTarget(link.target)));
-    if (state.links.length && !linksProven) {
-      diagnostics.push(`${candidate.path}:SYMLINK_PRESENT`);
-      categoryBytes.regenerableDeletableBytes -= state.deletableBytes;
-      categoryBytes.unknownRetainedBytes += state.deletableBytes;
       return false;
     }
     candidate.bytes = state.uniqueBytes;
@@ -497,7 +478,7 @@ function findActiveCandidateRoots(root) {
         if (!run.isDirectory() || run.isSymbolicLink()) continue;
         const runPath = path.join(familyRoot, key.name, run.name);
         const marker = markerInfo(runPath, { root, family, key: key.name });
-        if (marker && ownerStatus(marker.owner) === "ACTIVE") active.push(path.relative(path.join(root, "artifacts"), runPath).replaceAll("\\", "/"));
+        if (marker && ownerStatus(marker.owner, os.hostname(), marker.createdAt) === "ACTIVE") active.push(path.relative(path.join(root, "artifacts"), runPath).replaceAll("\\", "/"));
       }
     }
   }
@@ -556,7 +537,7 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
       } else {
         currentMarker = markerInfo(candidate.absolutePath, { root, family: candidate.family, key: candidate.key });
         if (!currentMarker || path.resolve(currentMarker.repositoryRoot) !== path.resolve(root)
-          || ownerStatus(currentMarker.owner) !== "ABSENT" || Date.now() - Date.parse(currentMarker.createdAt) < 0) continue;
+          || ownerStatus(currentMarker.owner, os.hostname(), currentMarker.createdAt) !== "ABSENT" || Date.now() - Date.parse(currentMarker.createdAt) < 0) continue;
       }
       if (isTrackedPath(candidate.path, tracked)) continue;
       assertSafeDirectoryRoot(candidate.absolutePath, { label: "artifact deletion target" });
@@ -573,17 +554,9 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
         logger(`[artifacts] preserve ${candidate.path}: referenced or reference scan ambiguous`);
         continue;
       }
-      if (currentTree.symlinks) {
-        const ownedLinks = currentMarker?.ownedLinks ?? [];
-        const linksProven = currentTree.links.length === ownedLinks.length && currentTree.links.every((link) => ownedLinks.some((owned) => owned.path === link.path
-          && normalizedTarget(owned.target) === normalizedTarget(link.target)));
-        if (!linksProven) continue;
-      }
-      if (currentTree.symlinks) {
-        if (!detachCandidateOwnedLinks(candidate.absolutePath, currentMarker)) continue;
-        const detachedTree = metadataTree(candidate.absolutePath);
-        if (detachedTree.errors || detachedTree.symlinks || fingerprint(detachedTree) !== expected.fingerprint) continue;
-      }
+      // The materialization root is exclusively generated by this lifecycle.
+      // Recursive removal unlinks symlink entries without following their targets;
+      // including link paths and targets in the fingerprint detects concurrent swaps.
       const targetStat = fs.lstatSync(candidate.absolutePath);
       if (!removeDirectoryIfUnchangedSync(candidate.absolutePath, targetStat, { label: "artifact deletion target" })) continue;
       removed.push({ ...candidate, bytes: expected.bytes, files: expected.files });

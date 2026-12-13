@@ -48,7 +48,7 @@ test("heavy artifact preflight runs canonical cleanup and enforces measured budg
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("inventory skips symlinks and preserves candidates containing links", () => {
+test("inventory fingerprints candidate symlinks and cleanup never follows their targets", () => {
   const root = fixture();
   const external = path.join(root, "outside.txt");
   try {
@@ -57,8 +57,11 @@ test("inventory skips symlinks and preserves candidates containing links", () =>
     fs.symlinkSync(external, path.join(target, "external-link"));
     const inventory = inventoryArtifacts(root);
     assert.equal(inventory.symlinks, 1);
-    assert.equal(inventory.candidates.length, 0);
-    assert.equal(inventory.diagnostics.some((entry) => entry.endsWith(".run-fixture:SYMLINK_PRESENT")), true);
+    assert.equal(inventory.candidates.length, 1);
+    const applied = runArtifactsLifecycle({ root, apply: true, logger: () => {} });
+    assert.equal(applied.deleted.length, 1);
+    assert.equal(fs.existsSync(path.join(root, "outside.txt")), true);
+    assert.equal(fs.existsSync(target), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -123,7 +126,7 @@ test("volume categories are exclusive and unknown candidate residues stay retain
   const root = fixture();
   try {
     writeCandidate(root);
-    writeCandidate(root, { key: "3123456789abcdef0123456789abcdef01234567", ownerPid: process.pid });
+    writeCandidate(root, { ageMs: 0, key: "3123456789abcdef0123456789abcdef01234567", ownerPid: process.pid });
     fs.mkdirSync(path.join(root, "artifacts", "quality-audits"), { recursive: true });
     fs.writeFileSync(path.join(root, "artifacts", "quality-audits", "proof.json"), "proof");
     fs.mkdirSync(path.join(root, "artifacts", "unknown-largest"), { recursive: true });
@@ -223,7 +226,7 @@ test("classifies expired exited candidates while keeping active, child-owned and
   const root = fixture();
   try {
     const recent = writeCandidate(root, { ageMs: 25 * 60 * 60 * 1000 });
-    const active = writeCandidate(root, { key: "1123456789abcdef0123456789abcdef01234567", ownerPid: process.pid });
+    const active = writeCandidate(root, { ageMs: 0, key: "1123456789abcdef0123456789abcdef01234567", ownerPid: process.pid });
     const tracked = writeCandidate(root, { key: "2123456789abcdef0123456789abcdef01234567" });
     execFileSync("git", ["add", "--", path.relative(root, tracked)], { cwd: root });
     execFileSync("git", ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "tracked candidate", "--quiet"], { cwd: root });

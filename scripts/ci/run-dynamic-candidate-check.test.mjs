@@ -7,7 +7,13 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 import { CANDIDATE_FAMILIES, createCandidateMaterialization } from "./candidate-lifecycle.mjs";
-import { assertNotLocalProductionDeployment, dependencyManifestsMatch, installCandidateSignalHandlers } from "./run-dynamic-candidate-check.mjs";
+import {
+  assertNotLocalProductionDeployment,
+  buildPlaywrightBoundedOutputs,
+  dependencyManifestsMatch,
+  installCandidateSignalHandlers,
+  isPlaywrightDiscovery,
+} from "./run-dynamic-candidate-check.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const RUNNER_PATH = join(REPO_ROOT, "scripts", "ci", "run-dynamic-candidate-check.mjs");
@@ -23,6 +29,21 @@ test("production deployment cannot upload a local candidate", () => {
     /VERCEL_PRODUCTION_DEPLOY_REQUIRES_PUBLISHED_GIT_SHA/,
   );
   assert.equal(assertNotLocalProductionDeployment("vercel", ["deploy", "--target=preview"]), true);
+});
+
+test("Playwright result and HTML report paths are bound to the temporary candidate root", () => {
+  const root = join(tmpdir(), "candidate-run");
+  const outputs = buildPlaywrightBoundedOutputs("playwright", ["test", "--output=old-results", "--reporter=html"], root);
+  assert.equal(outputs.commandArguments.includes("--output=old-results"), false);
+  assert.equal(outputs.commandArguments.at(-2), "--output");
+  assert.equal(outputs.commandArguments.at(-1), join(root, "outputs", "playwright-results"));
+  assert.equal(outputs.htmlOutputDirectory, join(root, "outputs", "playwright-html-report"));
+  assert.deepEqual(buildPlaywrightBoundedOutputs("node", ["scripts/check.mjs"], root), {
+    commandArguments: ["scripts/check.mjs"],
+    htmlOutputDirectory: null,
+  });
+  assert.equal(isPlaywrightDiscovery("playwright", ["test", "--list"]), true);
+  assert.equal(isPlaywrightDiscovery("playwright", ["test", "--project=chromium"]), false);
 });
 
 test("dependency reuse requires matching package and runtime contracts", () => {

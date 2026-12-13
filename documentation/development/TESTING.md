@@ -107,6 +107,31 @@ neuf avec `createRejectedCookieConsentStorageState(baseURL)` avant
 `newPage()`/navigation. Les captures automatisées réutilisent le même helper ;
 les environnements distants ne reçoivent aucun état synthétique.
 
+### Budgets et sorties temporaires
+
+Une campagne Playwright lourde acquiert d'abord son verrou de campagne, puis
+exécute le nettoyage canonique et contrôle les volumes avant de matérialiser le
+candidat. Si les artefacts inactifs dépassent 5 Gio ou si l'espace libre est
+sous 15 Gio, la campagne reste bloquée. La cible est 2 Gio inactifs au plus ;
+chaque run est limité à 10 Gio et reçoit un arrêt contrôlé sous 3 Gio libres.
+Les commandes de découverte playwright test --list ne nettoient pas et ne
+créent pas de materialization.
+
+Le runner dynamique place les résultats et le rapport HTML Playwright dans la
+racine temporaire du run ; le contrôle de taille couvre cette racine entière,
+y compris les builds Next.js et les dépendances isolées. Les dossiers
+temporaires sont retirés en fin normale, après erreur ou après interruption
+contrôlée. Pour tester ces garanties sans produire de build, lancer les suites
+ciblées :
+
+    node --test scripts/ci/candidate-lifecycle.test.mjs scripts/ci/run-dynamic-candidate-check.test.mjs
+    node --test scripts/dev/artifacts-lifecycle.test.mjs scripts/dev/artifact-retention.test.mjs
+
+La rétention des archives de publication conserve les preuves référencées, le
+SHA courant et les trois SHA récents de chaque famille. Une archive de
+couverture ou duplication plus ancienne n'est supprimable qu'après 30 jours et
+si son manifeste est reconnu ; les structures ambiguës restent protégées.
+
 Pour une correction reproductible et toute évolution critique des calculs
 scientifiques, de la gamification, de l'AuthZ, des quotas, des transitions
 d'état, de la persistance ou des contrats API Web/mobile, partir du contrat

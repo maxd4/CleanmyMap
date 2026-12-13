@@ -493,8 +493,12 @@ preuves référencées, owners inconnus, backups et exports restent préservés.
 Les hooks n'exécutent pas ce scan récursif.
 
 Rétention opérationnelle : les candidates et builds isolés sont nettoyés en fin
-d'exécution ; un résidu n'est récupéré qu'après preuve de sortie de ses PID ou
-de l'absence de processus Next associé. Les rapports bruts Playwright et logs
+d'exécution ; un résidu marqué est rééligible après 24 h, vérification de son
+owner et de ses enfants, relecture des références, des chemins suivis et d'une
+empreinte incluant les liens. Le retrait récursif ne suit jamais les liens :
+il retire uniquement les entrées de lien contenues dans la racine temporaire
+marquée, sans toucher leurs cibles. Les runs sans marqueur, owners inconnus,
+références illisibles et chemins suivis restent conservés. Les rapports bruts Playwright et logs
 ordinaires ciblés expirent après 7 jours ; les diagnostics compacts après 30
 jours. Le reporter Playwright, la fermeture du serveur de validation, le
 producteur de logs bornés et `artifacts:clean -- --apply` déclenchent le même
@@ -502,12 +506,17 @@ nettoyage. Les logs ordinaires limités aux fichiers `.log` racine, `logs/` et
 `qa/` expirent ; les sorties `validation/`, CI, backups et exports restent
 hors de cette règle générale. Avant mutation, il vérifie les références des manifests de preuve,
 les chemins suivis, les liens, l'activité et l'empreinte. La politique
-quality-audits reste gérée par son owner canonique ; preuves de publication,
-déploiement et chantier ouvert, backups, exports, références ambiguës et
-provenance inconnue restent protégés. Le volume visé est ≤2 Go hors preuves
-protégées et sorties actives. Le budget est contraignant : avant Playwright,
-FULL/DEPLOY, coverage ou audit qualité, le runner exécute le cleaner canonique,
-réobserve le volume puis bloque au-delà de 5 Gio inactifs ou sous 15 Gio libres.
+quality-audits reste gérée par son owner canonique. Les archives de coverage-
+publication et duplication-publication ne sont candidates à la rétention qu'avec
+un manifeste de preuve reconnu, aucun lien ni référence, un âge d'au moins
+30 jours et hors SHA courant ; les trois SHA les plus récents par famille
+restent conservés. Toute preuve mal formée ou structure inconnue reste protégée.
+Backups, exports, références ambiguës et provenance inconnue restent aussi
+protégés. Le volume visé est ≤2 Gio hors preuves protégées et sorties actives.
+Le budget est contraignant : le runner attend l'acquisition du verrou de
+campagne, exécute ensuite le cleaner canonique et réobserve le volume avant
+toute matérialisation ; il bloque au-delà de 5 Gio inactifs ou sous 15 Gio libres.
+Une découverte Playwright --list ne nettoie pas et ne matérialise pas de candidate.
 Au-delà de 2 Gio inactifs il signale le dépassement sans supprimer de preuve.
 Les materializations dynamiques sont surveillées : plafond de 10 Gio par run
 et arrêt contrôlé dès que l'espace libre passe sous 3 Gio. Les candidats
@@ -515,9 +524,11 @@ abandonnés gardent le délai minimal de 24 h. Ces seuils sont partagés depuis
 `candidate-lifecycle.mjs`; les familles visibles sont toutes sorties par
 l'inventaire, sans troncature des lignes de volume. Une référence trop grande,
 illisible ou ambiguë bloque la suppression. Les outputs Playwright/logs bruts
-expirent après 7 jours et diagnostics compacts après 30 jours ; l'owner
-quality-audits conserve les 3 SHA récents et les preuves complètes/actives.
-Les runs Playwright écrivent chacun sous un identifiant d'exécution dédié ; le
+expirent après 7 jours et diagnostics compacts après 30 jours. Les résultats
+et rapports HTML Playwright sont redirigés dans la racine éphémère dédiée ; le
+moniteur couvre cette racine entière, y compris builds Next.js, rapports,
+résultats et dépendances isolées. L'owner quality-audits conserve les 3 SHA
+récents et les preuves complètes/actives. Les runs Playwright écrivent chacun sous un identifiant d'exécution dédié ; le
 collecteur de logs borne une capture à 32 Mio au maximum (les producteurs
 existants utilisent 4 ou 8 Mio).
 Backups, exports, preuves liées, owners actifs ou inconnus et travaux
