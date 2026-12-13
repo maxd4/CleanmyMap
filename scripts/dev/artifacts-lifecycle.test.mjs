@@ -66,6 +66,21 @@ test("inventory exposes per-family quotas and keeps legacy roots visible as uncl
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("validation family quota measures active runs separately from inactive retained bytes", () => {
+  const root = fixture();
+  try {
+    const target = writeCandidate(root, { ownerPid: process.pid, ageMs: 0, content: "" });
+    const sparse = path.join(target, "large-active-output.bin");
+    const descriptor = fs.openSync(sparse, "w");
+    fs.ftruncateSync(descriptor, 1024 ** 3 + 1);
+    fs.closeSync(descriptor);
+    const validation = inventoryArtifacts(root).familyBudgets.find((entry) => entry.family === "validation");
+    assert.ok(validation.activeBytes > validation.maximumRetainedBytes);
+    assert.equal(validation.inactiveBytes, 0);
+    assert.equal(validation.overBudget, false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("inventory requires exact candidate link ownership and cleanup never follows link targets", () => {
   const root = fixture();
   const external = path.join(root, "outside.txt");

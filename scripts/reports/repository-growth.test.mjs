@@ -11,6 +11,7 @@ import {
   createReport,
   measureEntries,
   selectCommitAtOrBefore,
+  writeRepositoryGrowthArtifacts,
 } from "./repository-growth.mjs";
 
 test("classifies the mutually exclusive repository categories", () => {
@@ -128,6 +129,9 @@ test("creates a reproducible two-ref report from real commits without mutating t
     assert.ok(report.monthly.points.some((point) => point.status === "MISSING_HISTORY"));
     assert.equal(report.windows["30"].status, "INSUFFICIENT_HISTORY");
     assert.equal(report.windows["90"].status, "INSUFFICIENT_HISTORY");
+    const outputs = writeRepositoryGrowthArtifacts({ report, repositoryRoot: root });
+    assert.deepEqual(fs.readdirSync(path.dirname(outputs.jsonPath)).sort(), ["repository-growth.json", "repository-growth.md"]);
+    assert.deepEqual(JSON.parse(fs.readFileSync(outputs.jsonPath, "utf8")), JSON.parse(JSON.stringify(report)));
     assert.equal(before, after);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });

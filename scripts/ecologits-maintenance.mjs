@@ -268,7 +268,7 @@ export async function main(args = process.argv.slice(2)) {
     throw new Error(`Post-migration EcoLogits state does not match ${version}: receipt=${report.after.receiptVersion}, lock=${report.after.locked}, runtime=${report.after.runtimeInstalled}`);
   }
   const reportDirectory = path.join(root, "artifacts/reports/science/ecologits");
-  const reportPath = path.join(reportDirectory, `migration-${version}.json`);
+  const reportPath = path.join(reportDirectory, "migration-current.json");
   const serializedReport = `${JSON.stringify(report, null, 2)}\n`;
   const reservation = reserveArtifactFamily({ repositoryRoot: root, family: "reports", type: "science", runId: "ecologits",
     outputPath: reportDirectory, maximumBytes: Buffer.byteLength(serializedReport) + 4096 });

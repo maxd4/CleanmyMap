@@ -347,6 +347,18 @@ projection offline.
 - aucun `publication-candidate`, clone, worktree ou copie persistante n'est
   autorisé ; le check read-only `check:candidate-lifecycle` signale les
   résidus sans les supprimer ;
+- les réservations de familles d'artefacts réutilisent le verrou lifecycle
+  partagé : chaque run réservé consomme immédiatement un slot et une seconde
+  réservation du même `type/runId` est refusée. Les sorties sont résolues sans
+  suivre de lien symbolique ou jonction dans les parents existants. La lecture
+  `getArtifactReservationSummary` ne récupère ni ne supprime de réservation ;
+  les propriétaires morts ne peuvent être récupérés que pendant l'admission
+  verrouillée. Pour `validation/`, le plafond inactif reste 1 Gio et le run
+  temporaire actif peut réserver jusqu'à 10 Gio, sous la surveillance globale.
+  Une limite de runs ne déclenche jamais une suppression générique : seul
+  l'owner canonique peut effectuer une rotation quand expiration, inactivité,
+  références et chemins suivis sont vérifiés; à défaut, le producteur échoue
+  explicitement fermé ;
 - le contrôle examine aussi les enfants directs du parent du checkout et
   signale les entrées nommées `CleanMyMap` qui présentent la signature d'un
   checkout ou d'une copie. Il ne parcourt pas récursivement les dossiers

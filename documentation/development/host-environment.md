@@ -195,5 +195,14 @@ consommateurs. `artifacts:inventory -- --summary` mesure les volumes logiques et
 affiche les quotas par famille et les racines historiques non classées. Un
 writer canonique réserve sa capacité via `reserveArtifactFamily` sous le
 verrou lifecycle partagé et refuse l'écriture si la mesure ou la place est
-ambiguë. Les limites globales restent 2 Gio cible inactive, blocage à 5 Gio,
-15 Gio libres avant campagne lourde, 10 Gio par run et arrêt sous 3 Gio libres.
+ambiguë. Les réservations comptent comme des slots de runs; deux writers ne
+peuvent pas réserver le même run. La validation distingue son plafond inactif
+de 1 Gio du budget d'un run temporaire actif de 10 Gio. Les chemins de sortie
+sont vérifiés à travers chaque parent existant et refusés en présence d'un
+lien symbolique ou d'une jonction. La lecture d'inventaire des réservations ne
+modifie jamais les fichiers; les réservations mortes ne sont récupérées que
+sous le verrou d'admission. Une limite de rétention atteinte n'autorise une
+rotation que si l'owner canonique prouve qu'un run est supprimable; sinon la
+génération est refusée. Les limites globales restent 2 Gio cible inactive,
+blocage à 5 Gio, 15 Gio libres avant campagne lourde, 10 Gio par run et arrêt
+sous 3 Gio libres.

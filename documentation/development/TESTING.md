@@ -591,10 +591,21 @@ l'espace. Les nouveaux runs utilisent `artifacts/<famille>/<type>/<runId>/`;
 les racines historiques non classées ne sont pas des destinations de repli.
 
 Les tests légers du contrat couvrent la saturation (y compris les octets
-protégés), les réservations concurrentes, la limite de runs, les chemins hors
-allowlist et le comptage des familles historiques. Ils n'établissent ni le
+protégés), les réservations concurrentes interprocessus et le nombre de slots
+occupés par les runs réservés, les refus de destinations identiques ou sous
+jonction, le caractère non mutatif de l'inventaire des réservations, la limite
+active de 10 Gio pour `validation/` face au plafond inactif de 1 Gio, les
+chemins hors allowlist et le comptage des familles historiques. Le test du
+rapport de croissance exécute aussi l'écriture réservée des deux fichiers.
+Ces tests n'établissent ni le
 respect effectif du quota par chaque producteur non encore raccordé, ni la
 réduction du volume local. Garder distincts les volumes logiques, les octets
 uniques et l'espace physique libre. Les contrôles globaux restent : cible
 inactive 2 Gio, blocage à 5 Gio, 15 Gio libres avant campagne lourde, 10 Gio
 maximum par run temporaire et arrêt sous 3 Gio libres.
+
+L'inventaire des réservations est strictement en lecture seule : une entrée au
+propriétaire absent reste comptée et visible jusqu'à sa récupération sous le
+verrou d'admission. La rotation n'est permise que par l'owner canonique qui
+peut démontrer l'expiration, l'inactivité, l'absence de référence et de chemin
+suivi; une limite atteinte sans candidat sûr provoque un refus de génération.

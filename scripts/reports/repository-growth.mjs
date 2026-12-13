@@ -614,20 +614,26 @@ export function main(args = process.argv.slice(2)) {
     outputDir: parseOption(args, "output-dir", DEFAULT_OUTPUT_DIR),
   };
   const report = createReport(options);
-  const outputDir = path.resolve(REPOSITORY_ROOT, options.outputDir);
-  const defaultOutputDir = path.resolve(REPOSITORY_ROOT, DEFAULT_OUTPUT_DIR);
-  if (outputDir !== defaultOutputDir) throw new Error("Repository growth output must use the canonical artifacts/reports/repository-growth/current path.");
-  const jsonPath = path.join(outputDir, "repository-growth.json");
-  const markdownPath = path.join(outputDir, "repository-growth.md");
+  const { jsonPath, markdownPath } = writeRepositoryGrowthArtifacts({ report, repositoryRoot: REPOSITORY_ROOT, outputDir: options.outputDir });
+  process.stdout.write(`Repository growth mesure: ${jsonPath}\nRepository growth rapport: ${markdownPath}\n`);
+  return report;
+}
+
+export function writeRepositoryGrowthArtifacts({ report, repositoryRoot = REPOSITORY_ROOT, outputDir = DEFAULT_OUTPUT_DIR } = {}) {
+  const absoluteOutputDir = path.resolve(repositoryRoot, outputDir);
+  const defaultOutputDir = path.resolve(repositoryRoot, DEFAULT_OUTPUT_DIR);
+  if (absoluteOutputDir !== defaultOutputDir) throw new Error("Repository growth output must use the canonical artifacts/reports/repository-growth/current path.");
+  const jsonPath = path.join(absoluteOutputDir, "repository-growth.json");
+  const markdownPath = path.join(absoluteOutputDir, "repository-growth.md");
   const json = `${JSON.stringify(report, null, 2)}\n`;
   const markdown = buildMarkdown(report);
-  const reservation = reserveArtifactFamily({ repositoryRoot: REPOSITORY_ROOT, family: "reports", type: "repository-growth",
-    runId: "current", outputPath, maximumBytes: Buffer.byteLength(json) + Buffer.byteLength(markdown) + 4096 });
+  const reservation = reserveArtifactFamily({ repositoryRoot, family: "reports", type: "repository-growth",
+    runId: "current", outputPath: absoluteOutputDir, maximumBytes: Buffer.byteLength(json) + Buffer.byteLength(markdown) + 4096 });
   const token = `${process.pid}.${randomUUID()}`;
   const temporaryJsonPath = `${jsonPath}.${token}.tmp`;
   const temporaryMarkdownPath = `${markdownPath}.${token}.tmp`;
   try {
-    mkdirSync(outputDir, { recursive: true });
+    mkdirSync(absoluteOutputDir, { recursive: true });
     writeFileSync(temporaryJsonPath, json, { encoding: "utf8", flag: "wx" });
     writeFileSync(temporaryMarkdownPath, markdown, { encoding: "utf8", flag: "wx" });
     renameSync(temporaryJsonPath, jsonPath);
@@ -638,8 +644,7 @@ export function main(args = process.argv.slice(2)) {
     rmSync(temporaryMarkdownPath, { force: true });
     reservation.release();
   }
-  process.stdout.write(`Repository growth mesure: ${jsonPath}\nRepository growth rapport: ${markdownPath}\n`);
-  return report;
+  return { jsonPath, markdownPath };
 }
 
 const isDirectExecution = process.argv[1] !== undefined && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);

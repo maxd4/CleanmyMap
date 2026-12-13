@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -16,6 +16,7 @@ import {
   findCandidateResidues,
   measureArtifactRunRootsBytes,
   ARTIFACT_FAMILY_POLICIES,
+  getArtifactReservationSummary,
   reserveArtifactFamily,
   startArtifactBudgetMonitor,
   withArtifactLifecycleLock,
@@ -60,6 +61,84 @@ test("concurrent family reservations serialize, enforce run limits, and release 
       outputPath: "artifacts/ci/imports/three", maximumBytes: 1,
     }), /ARTIFACT_FAMILY_RUN_LIMIT_REACHED/);
   } finally { first?.release(); fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("reservations occupy a run slot and reject a second writer to the same run", () => {
+  const root = createFixture();
+  let first;
+  try {
+    first = reserveArtifactFamily({
+      repositoryRoot: root, family: "ci", type: "imports", runId: "same-run",
+      outputPath: "artifacts/ci/imports/same-run", maximumBytes: 1,
+    });
+    const moduleUrl = pathToFileURL(path.resolve("scripts/ci/candidate-lifecycle.mjs")).href;
+    const concurrent = spawnSync(process.execPath, ["--input-type=module", "-e", `
+      import { reserveArtifactFamily } from ${JSON.stringify(moduleUrl)};
+      try {
+        reserveArtifactFamily({ repositoryRoot: process.env.FIXTURE_ROOT, family: "ci", type: "imports", runId: "same-run", outputPath: "artifacts/ci/imports/same-run", maximumBytes: 1 });
+        process.exitCode = 2;
+      } catch (error) {
+        if (!String(error?.message).includes("ARTIFACT_OUTPUT_ALREADY_RESERVED")) throw error;
+      }
+    `], { encoding: "utf8", env: { ...process.env, FIXTURE_ROOT: root } });
+    assert.equal(concurrent.status, 0, concurrent.stderr);
+    assert.throws(() => reserveArtifactFamily({
+      repositoryRoot: root, family: "ci", type: "imports", runId: "same-run",
+      outputPath: "artifacts/ci/imports/same-run", maximumBytes: 1,
+    }), /ARTIFACT_OUTPUT_ALREADY_RESERVED/);
+    const second = reserveArtifactFamily({
+      repositoryRoot: root, family: "ci", type: "imports", runId: "another-run",
+      outputPath: "artifacts/ci/imports/another-run", maximumBytes: 1,
+    });
+    assert.throws(() => reserveArtifactFamily({
+      repositoryRoot: root, family: "ci", type: "imports", runId: "third-run",
+      outputPath: "artifacts/ci/imports/third-run", maximumBytes: 1,
+    }), /ARTIFACT_FAMILY_RUN_LIMIT_REACHED/);
+    second.release();
+  } finally { first?.release(); cleanupFixture(root); }
+});
+
+test("reservation summary is read only when a local owner process has exited", () => {
+  const root = createFixture();
+  const reservations = path.join(root, "artifacts", "ci", ".artifact-reservations");
+  fs.mkdirSync(reservations, { recursive: true });
+  const file = path.join(reservations, "stale.json");
+  fs.writeFileSync(file, JSON.stringify({ version: 1, token: "stale", family: "ci", type: "imports", runId: "old",
+    outputPath: "artifacts/ci/imports/old", reservedBytes: 12, pid: 2_000_000_000,
+    hostname: os.hostname(), createdAt: new Date().toISOString() }));
+  try {
+    assert.equal(getArtifactReservationSummary(root, "ci").reservedBytes, 12);
+    assert.equal(fs.existsSync(file), true);
+  } finally { cleanupFixture(root); }
+});
+
+test("reservation rejects a destination under a symbolic link or junction", (t) => {
+  const root = createFixture();
+  const external = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifact-external-"));
+  try {
+    const ciRoot = path.join(root, "artifacts", "ci");
+    fs.mkdirSync(ciRoot, { recursive: true });
+    try { fs.symlinkSync(external, path.join(ciRoot, "imports"), process.platform === "win32" ? "junction" : "dir"); }
+    catch (error) { t.skip(`symbolic link creation unavailable: ${error.message}`); return; }
+    assert.throws(() => reserveArtifactFamily({
+      repositoryRoot: root, family: "ci", type: "imports", runId: "outside",
+      outputPath: "artifacts/ci/imports/outside", maximumBytes: 1,
+    }), /symbolic-link|redirected|Unsafe/i);
+    assert.deepEqual(fs.readdirSync(external), []);
+  } finally { cleanupFixture(root); cleanupFixture(external); }
+});
+
+test("validation allows a bounded active run above its inactive family ceiling", () => {
+  const root = createFixture();
+  let reservation;
+  try {
+    const activeLimit = ARTIFACT_FAMILY_POLICIES.validation.maximumActiveRunBytes;
+    reservation = reserveArtifactFamily({ repositoryRoot: root, family: "validation", type: "tmp", runId: "active",
+      outputPath: "artifacts/validation/tmp/active", maximumBytes: activeLimit });
+    assert.equal(reservation.outputPath, path.join(root, "artifacts", "validation", "tmp", "active"));
+    assert.throws(() => reserveArtifactFamily({ repositoryRoot: root, family: "validation", type: "tmp", runId: "too-large",
+      outputPath: "artifacts/validation/tmp/too-large", maximumBytes: activeLimit + 1 }), /ARTIFACT_RESERVATION_EXCEEDS_POLICY/);
+  } finally { reservation?.release(); cleanupFixture(root); }
 });
 
 test("family admission rejects paths outside the canonical ten-family allowlist", () => {

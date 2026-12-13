@@ -570,8 +570,10 @@ function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProc
     try { reservations = getArtifactReservationSummary(root, family); }
     catch (error) { diagnostics.push(`ARTIFACT_RESERVATION_SCAN_AMBIGUOUS:${family}:${error.message}`); }
     const activeBytes = family === "validation" ? categoryBytes.activeRunBytes : 0;
+    const uniqueBytes = members.reduce((sum, row) => sum + row.uniqueBytes, 0);
+    const inactiveBytes = Math.max(0, uniqueBytes - activeBytes);
     return { family, maximumRetainedBytes: policy.maximumRetainedBytes,
-      uniqueBytes: members.reduce((sum, row) => sum + row.uniqueBytes, 0),
+      uniqueBytes, inactiveBytes,
       logicalBytes: members.reduce((sum, row) => sum + row.logicalBytes, 0),
       files: members.reduce((sum, row) => sum + row.files, 0),
       activeRuns: family === "validation" ? activeRunPaths.size : 0, activeBytes,
@@ -580,7 +582,7 @@ function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProc
       retention: { days: policy.retentionDays, maximumRunsPerType: policy.maximumRunsPerType ?? null,
         retainRecentShaCount: policy.retainRecentShaCount ?? null, retainLatestComplete: policy.retainLatestComplete ?? false,
         protected: policy.protected ?? false },
-      overBudget: members.reduce((sum, row) => sum + row.uniqueBytes, 0) > policy.maximumRetainedBytes };
+      overBudget: inactiveBytes > policy.maximumRetainedBytes };
   });
   const controlFiles = rows.filter((row) => /^\.\.lifecycle\.lock\.(?:remove|quarantine)-/i.test(row.path));
   const unclassifiedRoots = rows.filter((row) => !controlFiles.includes(row)
