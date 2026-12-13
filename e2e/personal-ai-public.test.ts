@@ -236,6 +236,37 @@ test("anonymous chatbot user gets a traceable quick scenario without tokens or p
   expect(privateApiCalls).toBe(0);
 });
 
+test("CleanMyMap hybrid scenario keeps agentic assumptions explicit in French and English", async ({ page }) => {
+  for (const locale of ["fr", "en"] as const) {
+    await page.goto("/");
+    await page.evaluate((selectedLocale: string) => localStorage.setItem("cleanmymap.locale", selectedLocale), locale);
+    await page.goto("/reports?tab=empreinte-ia");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await dismissRejectedCookieBanner(page);
+    const fr = locale === "fr";
+    const methodTabs = page.getByRole("tablist", { name: fr ? "Méthode d’estimation IA" : "AI estimation method" });
+    await methodTabs.getByRole("tab", { name: "CleanMyMap", exact: true }).click();
+    const qualityTabs = page.getByRole("tablist", { name: fr ? "Qualité des données de tokens" : "Token data quality" });
+    await qualityTabs.getByRole("tab", { name: fr ? /Compteurs/ : /Counters/ }).click();
+    const getLabel = (french: string, english: string) => page.getByLabel(fr ? french : english);
+    await getLabel("Modèle du référentiel architectural", "Model from the architectural registry").selectOption("meta-llama/llama-3.1-70b-instruct");
+    await getLabel("Entrée traitée (cache écrit inclus)", "Processed input (incl. cache writes)").fill("100");
+    await getLabel("Cache lu", "Cache read").fill("50");
+    await getLabel("Sortie (raisonnement inclus)", "Output (incl. reasoning)").fill("20");
+    await expect(page.getByText(fr ? /agrégat reste NA/ : /aggregate remains NA/)).toBeVisible();
+    const assumption = page.getByLabel(fr
+      ? "Activer les hypothèses CleanMyMap (non appliquées automatiquement aux usages conversationnels)"
+      : "Use CleanMyMap assumptions (not applied automatically to conversational usage)");
+    await assumption.check();
+    await expect(page.getByLabel(fr ? "Contexte hypothétique par requête" : "Assumed context per request")).toBeVisible();
+    const sensitivity = page.getByRole("button", { name: fr ? "Sensibilités du scénario" : "Scenario sensitivities" });
+    await sensitivity.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(fr ? "Sensibilité au contexte" : "Context sensitivity")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
+
 test("anonymous user previews a local provider export without sending the file", async ({ page }) => {
   const privateRequests: string[] = [];
   page.on("request", (request) => {

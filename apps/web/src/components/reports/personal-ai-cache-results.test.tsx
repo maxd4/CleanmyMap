@@ -18,7 +18,7 @@ describe("PersonalAiCacheResults hybrid model", () => {
     await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
       split: { processed: 100, read: 50, output: 20 }, requests: 1, model: "meta-llama/llama-3.1-70b-instruct",
     }] }} provenance="Codex" />));
-    expect(container.textContent).toContain("Scénario de référence GH200 explicite · moteur analytique cache-aware de Vartziotis et al.");
+    expect(container.textContent).toContain("Scénario GH200 de référence explicite · moteur Vartziotis cache-aware");
     for (const label of ["Prétraitement des entrées nouvelles", "Attention du prétraitement", "Génération des nouveaux tokens",
       "Attention pendant la génération", "Lectures mémoire KV", "Écritures mémoire KV", "Accès aux paramètres", "Serveurs hors GPU"]) {
       expect(container.textContent).toContain(label);
@@ -31,6 +31,33 @@ describe("PersonalAiCacheResults hybrid model", () => {
     await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
       split: { processed: 100, read: 0, output: 20 }, requests: 1, model: "unlisted/private-model",
     }] }} provenance="CSV" />));
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Projection indisponible");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Résultat NA");
+  });
+
+  it("does not infer an agentic context until the user opts in and exposes the editable assumptions", async () => {
+    await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
+      split: { processed: 100, read: 50, output: 20 }, requests: null, model: "meta-llama/llama-3.1-70b-instruct",
+    }] }} provenance="ccusage" />));
+    expect(container.textContent).toContain("Sans nombre de requêtes ni choix explicite agentique, l’agrégat reste NA");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("choisissez explicitement l’hypothèse agentique");
+    const checkbox = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    await act(async () => { checkbox.click(); });
+    expect(container.textContent).toContain("32 000 tokens");
+    expect(container.textContent).toContain("Batch supposé");
+    expect(container.textContent).toContain("Précision KV");
+    expect(container.textContent).toContain("PUE du site");
+    const sensitivity = [...container.querySelectorAll("button")].find(button => button.textContent?.includes("Sensibilités du scénario"));
+    expect(sensitivity).toBeDefined();
+    await act(async () => { sensitivity!.click(); });
+    expect(container.textContent).toContain("Sensibilité au contexte");
+  });
+
+  it("renders the complementary climate contribution and collection owners from the same cache-aware estimate", async () => {
+    await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
+      split: { processed: 100, read: 50, output: 20 }, requests: 1, model: "meta-llama/llama-3.1-70b-instruct",
+    }] }} provenance="API" />));
+    expect(container.textContent).toContain("Contributions climatiques");
+    expect(container.textContent).toContain("Comparer ce scénario à une collecte illustrative");
+    expect(container.textContent).toContain("EcoLogits reste inchangé");
   });
 });

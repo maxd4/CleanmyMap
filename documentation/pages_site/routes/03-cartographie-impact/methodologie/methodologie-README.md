@@ -417,7 +417,8 @@ protocole scientifique canonique.
 
 Le scénario bas cloud affiche, si l'eau directe est inconnue et l'énergie IT
 disponible, une référence hydrique séparée issue du rapport OpenAI de décembre
-2026. Elle ne modifie ni les totaux de l'estimation ni la cible de collecte.
+2026. Elle ne modifie ni les totaux de l'estimation ni la cible de collecte,
+et aucune intensité universelle par token n'en est déduite.
 
 La page affiche un scénario méthodologique distinct d'un million de tokens,
 avec choix d'une hypothèse énergétique et d'une région. Le facteur France 2025
@@ -426,13 +427,13 @@ du registre. Ce calcul ne décrit ni un fournisseur précis ni une collecte
 réelle.
 
 L'estimateur personnel qualifie une requête texte avec le DAG officiel
-EcoLogits.js 3.0.0 lorsque le modèle est documenté et que la ventilation des
-tokens est explicitement `PER_REQUEST`. Les paramètres de cinq éditions
-publiques exactes sont résolus depuis le référentiel de cette version; une
-plage amont ou un avertissement reste signalé comme estimation et ne devient
-pas une valeur scalaire. Les correspondances de famille propriétaires ne sont
-pas utilisées pour dimensionner le calcul. Les facteurs régionaux, leurs
-millésimes et leurs frontières restent ceux du registre CMM lorsqu'aucune
+EcoLogits.js 3.1.0 lorsque le modèle est documenté et que la ventilation des
+tokens est explicitement `PER_REQUEST`. Les paramètres des modèles publics
+compatibles sont résolus depuis le référentiel versionné uniquement quand
+l'identité et l'édition correspondent; une plage amont ou un avertissement
+reste une estimation et ne devient pas une valeur scalaire. Les correspondances
+de famille propriétaires ne sont pas utilisées pour dimensionner le calcul. Les
+facteurs régionaux, leurs millésimes et leurs frontières restent ceux du registre CMM lorsqu'aucune
 équivalence n'est démontrée; les régions inconnues et les composantes d'eau
 incomplètes restent `NA`.
 
@@ -442,7 +443,19 @@ explicitement les centres arithmétiques EcoLogits et hypothèses CMM quand ils
 sont documentés; les traces les qualifient `CMM_HYPOTHESIS`, sans les appeler
 médianes statistiques ou architectures fournisseur. Ce choix du simulateur
 n'est pas transmis aux déclarations persistées ni aux recalculs historiques.
-Le référentiel amont EcoLogits 0.11.2 est distinct du paquet JS 3.0.0.
+Le référentiel amont Python EcoLogits 0.12.0 est distinct du paquet JS 3.1.0.
+
+Le scénario hybride CleanMyMap utilise séparément les équations 13–22 de
+Vartziotis; l'équation 23 décrit le carbone incorporé et n'entre pas dans le
+moteur énergétique. Les hypothèses agentiques réglables (contexte 32k/128k/256k,
+batch 4/16/64, PUE 1,10/1,20/1,40 et KV 8/16 bits) sont propres à CleanMyMap et
+ne sont activées que pour un agrégat sans contexte mesuré après choix explicite.
+Les requêtes connues restent calculées individuellement. Les limites de contexte
+et la capacité mémoire des poids et du cache KV sont contrôlées sans changer
+l'allocation GPU de référence GH200. Les sensibilités d'architecture,
+contexte et infrastructure sont distinctes; le centre des bornes d'énergie est
+une moyenne géométrique, non une médiane observée. Le vecteur synthétique d'un
+milliard de tokens est un test CleanMyMap séparé du workload réel de l'étude.
 
 Le solveur de collecte **V2.1** est l'unique moteur actif, successeur de 0+08.
 Son curseur explore 101 positions et conserve trois objectifs indépendants :

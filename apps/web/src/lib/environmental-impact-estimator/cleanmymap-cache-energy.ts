@@ -52,7 +52,8 @@ export const SIMPLE_REFERENCE = Object.freeze({
   theta3: 2.020e-7,
 } as const);
 
-export const CONTEXT_SENSITIVITIES = [5_000, 68_000, 128_000] as const;
+/** Editable CleanMyMap agentic context assumptions; callers must opt in explicitly. */
+export const CONTEXT_SENSITIVITIES = [32_000, 128_000, 256_000] as const;
 
 export type HybridModelParameters = Readonly<{
   activeParameters: number;
@@ -65,6 +66,8 @@ export type HybridArchitecture = Readonly<{
   kvDimension: number;
   queryHeads?: number;
   kvHeads?: number;
+  contextLengthTokens?: number | null;
+  kvPrecisionBits?: number | null;
   attentionMechanism: HybridAttentionMechanism;
   qualification: "DOCUMENTED_ARCHITECTURE" | "EXPLICIT_LLAMA_REFERENCE_SHAPE";
   source?: string;
@@ -75,6 +78,10 @@ export type CacheEnergyInput = Readonly<{
   assumedContext: number;
   model: HybridModelParameters;
   architecture: HybridArchitecture;
+  /** Explicit scenario assumption. Defaults to the unchanged Vartziotis reference value. */
+  batchSize?: number;
+  /** Explicit scenario assumption when deployment KV precision is not documented. */
+  kvPrecisionBits?: number;
   measuredLatencyMs?: number | null;
   importedAccelerator?: string | null;
 }>;
@@ -88,9 +95,13 @@ export type CacheMemoryCapacity = Readonly<{
   weightBytes: number;
   kvCacheBytesPerSequence: number;
   kvCacheBytesAtReferenceBatch: number;
+  kvCacheBytesAtScenarioBatch: number;
   gpuCountForWeightOnlyReference: number;
   allocatedGpuMemoryBytes: number;
   referenceBatchFits: boolean;
+  scenarioBatchFits: boolean;
+  scenarioBatchSize: number;
+  kvPrecisionBits: number;
 }>;
 export type CacheHybridComponents = Readonly<{
   prefillComputeJ: number;
@@ -107,6 +118,8 @@ export type CacheGpuEstimate = CacheHybridComponents & Readonly<{
   itJ: number;
   requests: number;
   meanContext: number;
+  batchSize: number;
+  kvPrecisionBits: number;
   contextQualification: "PER_REQUEST" | "UNIFORM_AGGREGATE_PROXY" | "HYPOTHETICAL_REQUEST_COUNT";
   outsideCalibrationRange: boolean;
   architecture: HybridArchitecture;
@@ -147,8 +160,7 @@ function requestCount(input: CacheEnergyInput): number {
     return requests;
   }
   if (tokens === 0) return 0;
-  const context = split.processed + split.read;
-  return Math.max(1, Math.ceil(context > 0 ? context / assumedContext : split.output / 247));
+  return Math.max(1, Math.ceil(tokens / assumedContext));
 }
 
 function sumGeneratedAttentionPairs(output: number, requests: number): number {
@@ -158,12 +170,24 @@ function sumGeneratedAttentionPairs(output: number, requests: number): number {
   return (requests - remainder) * base * (base - 1) / 2 + remainder * (base + 1) * base / 2;
 }
 
+function scenarioPrecisionAndBatch(input: CacheEnergyInput): { batchSize: number; kvPrecisionBits: number } {
+  const batchSize = input.batchSize ?? CACHE_ENERGY_REFERENCE.batchSize;
+  const kvPrecisionBits = input.architecture.kvPrecisionBits ?? input.kvPrecisionBits ?? CACHE_ENERGY_REFERENCE.kvBits;
+  tokenCount(batchSize);
+  if (![4, 16, 64].includes(batchSize)) throw new Error("INVALID_BATCH_SIZE");
+  if (![4, 8, 16, 32].includes(kvPrecisionBits)) throw new Error("INVALID_KV_PRECISION");
+  if (input.kvPrecisionBits !== undefined && input.architecture.kvPrecisionBits != null
+    && input.kvPrecisionBits !== input.architecture.kvPrecisionBits) throw new Error("KV_PRECISION_CONFLICTS_WITH_DOCUMENTED_CONFIGURATION");
+  return { batchSize, kvPrecisionBits };
+}
+
 /** Energy equations 13–22. Equation 23 is embodied carbon and is outside this engine. Aggregates use an explicit uniform distribution. */
 export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimate {
   const { split, assumedContext, model } = input;
   tokenCount(split.processed); tokenCount(split.read); tokenCount(split.output); tokenCount(assumedContext);
   if (assumedContext < 1) throw new Error("INVALID_CONTEXT");
   validateModel(model);
+  const { batchSize, kvPrecisionBits } = scenarioPrecisionAndBatch(input);
   const architecture = input.architecture;
   if (![architecture.layers, architecture.modelDimension, architecture.kvDimension].every(positive)) throw new Error("INVALID_ARCHITECTURE");
   if (!( ["MHA", "GQA", "MQA"] as const).includes(architecture.attentionMechanism as "MHA" | "GQA" | "MQA")) throw new Error("UNSUPPORTED_ATTENTION_ARCHITECTURE");
@@ -185,6 +209,9 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
   const output = split.output;
   const context = fresh + split.read;
   const meanContext = n === 0 ? 0 : context / n;
+  const meanSequenceLength = n === 0 ? 0 : (context + output) / n;
+  if (architecture.contextLengthTokens != null && ((input.requests === null && assumedContext > architecture.contextLengthTokens)
+    || meanSequenceLength > architecture.contextLengthTokens)) throw new Error("CONTEXT_EXCEEDS_MODEL_LIMIT");
   const active = model.activeParameters;
   const activeBillions = active / 1e9;
   const ratio = active / CACHE_ENERGY_REFERENCE.parameterReference;
@@ -192,7 +219,7 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
   const eta = CACHE_ENERGY_REFERENCE.eta0 + CACHE_ENERGY_REFERENCE.etaScale * ratio ** CACHE_ENERGY_REFERENCE.etaExponent;
   const attentionScale = CACHE_ENERGY_REFERENCE.attentionBase + CACHE_ENERGY_REFERENCE.attentionScale * ratio ** CACHE_ENERGY_REFERENCE.attentionExponent;
   const { layers, modelDimension, kvDimension } = architecture;
-  const kvBitsPerToken = 2 * layers * kvDimension * CACHE_ENERGY_REFERENCE.kvBits;
+  const kvBitsPerToken = 2 * layers * kvDimension * kvPrecisionBits;
   const attentionPositions = output * meanContext + sumGeneratedAttentionPairs(output, n);
   // T_fresh and T_ctx are distributed independently only in aggregate proxy mode.
   const prefillAttentionProducts = n === 0 ? 0 : fresh * meanContext;
@@ -209,7 +236,7 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
   const parameterAccessJ = memoryFactor * CACHE_ENERGY_REFERENCE.weightBits * active * gamma * n;
 
   const outputPerTokenSeconds = CACHE_ENERGY_REFERENCE.latencyAlphaSecondsPerTokenPerBillion * activeBillions
-    + CACHE_ENERGY_REFERENCE.latencyBetaSecondsPerTokenPerBatchSlot * CACHE_ENERGY_REFERENCE.batchSize
+    + CACHE_ENERGY_REFERENCE.latencyBetaSecondsPerTokenPerBatchSlot * batchSize
     + CACHE_ENERGY_REFERENCE.latencyGammaSecondsPerToken;
   let generationSeconds = output * outputPerTokenSeconds;
   if (n === 1 && input.measuredLatencyMs !== undefined && input.measuredLatencyMs !== null) {
@@ -222,7 +249,7 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
     generationSeconds = (n - remainder) * base * outputPerTokenSeconds + remainder * (base + 1) * outputPerTokenSeconds;
   }
   const gpuCount = calculateGpuCount(model.totalParameters);
-  const serverJ = generationSeconds / CACHE_ENERGY_REFERENCE.batchSize * CACHE_ENERGY_REFERENCE.serverWatts
+  const serverJ = generationSeconds / batchSize * CACHE_ENERGY_REFERENCE.serverWatts
     * gpuCount / CACHE_ENERGY_REFERENCE.gpusPerServer;
   const gpuJ = prefillComputeJ + prefillAttentionComputeJ + generationComputeJ + generationAttentionComputeJ
     + kvReadsJ + kvWritesJ + parameterAccessJ;
@@ -234,6 +261,7 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
   const meanGeneratedTokens = n === 0 ? 0 : output / n;
   const kvCacheBytesPerSequence = kvBitsPerToken * (meanContext + meanGeneratedTokens) / 8;
   const kvCacheBytesAtReferenceBatch = kvCacheBytesPerSequence * CACHE_ENERGY_REFERENCE.batchSize;
+  const kvCacheBytesAtScenarioBatch = kvCacheBytesPerSequence * batchSize;
   const allocatedGpuMemoryBytes = gpuCount * CACHE_ENERGY_REFERENCE.gpuMemoryBytes;
   const importedAccelerator = typeof input.importedAccelerator === "string" && input.importedAccelerator.trim() ? input.importedAccelerator.trim() : null;
   const extrapolations = {
@@ -244,13 +272,14 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
   };
   return {
     prefillComputeJ, prefillAttentionComputeJ, generationComputeJ, generationAttentionComputeJ,
-    kvReadsJ, kvWritesJ, parameterAccessJ, serverJ, gpuJ, itJ, requests: n, meanContext,
+    kvReadsJ, kvWritesJ, parameterAccessJ, serverJ, gpuJ, itJ, requests: n, meanContext, batchSize, kvPrecisionBits,
     contextQualification: input.requests === null ? "HYPOTHETICAL_REQUEST_COUNT" : n <= 1 ? "PER_REQUEST" : "UNIFORM_AGGREGATE_PROXY",
     outsideCalibrationRange: extrapolations.parameterSize,
     architecture, parameters: model,
     extrapolations,
-    memoryCapacity: { weightBytes, kvCacheBytesPerSequence, kvCacheBytesAtReferenceBatch, gpuCountForWeightOnlyReference: gpuCount,
-      allocatedGpuMemoryBytes, referenceBatchFits: weightBytes + kvCacheBytesAtReferenceBatch <= allocatedGpuMemoryBytes },
+    memoryCapacity: { weightBytes, kvCacheBytesPerSequence, kvCacheBytesAtReferenceBatch, kvCacheBytesAtScenarioBatch, gpuCountForWeightOnlyReference: gpuCount,
+      allocatedGpuMemoryBytes, referenceBatchFits: weightBytes + kvCacheBytesAtReferenceBatch <= allocatedGpuMemoryBytes,
+      scenarioBatchFits: weightBytes + kvCacheBytesAtScenarioBatch <= allocatedGpuMemoryBytes, scenarioBatchSize: batchSize, kvPrecisionBits },
     hardwareScenario: { referenceAccelerator: CACHE_ENERGY_REFERENCE.referenceAccelerator, importedAccelerator,
       usesGh200ReferenceSubstitution: extrapolations.hardware },
   };

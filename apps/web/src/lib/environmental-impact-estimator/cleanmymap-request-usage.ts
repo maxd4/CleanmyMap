@@ -132,14 +132,17 @@ export function resolveHybridModelConfiguration(modelName: string | null, modelV
     if (!hasCompatibleGlobalHeadGeometry(importedArchitecture.attentionMechanism, importedArchitecture.modelDimension,
       importedArchitecture.kvDimension, importedArchitecture.queryHeads, importedArchitecture.kvHeads)) return null;
     return { model, architecture: { layers: importedArchitecture.layers, modelDimension: importedArchitecture.modelDimension,
-      kvDimension: importedArchitecture.kvDimension, queryHeads: importedArchitecture.queryHeads, kvHeads: importedArchitecture.kvHeads, attentionMechanism: importedArchitecture.attentionMechanism,
+      kvDimension: importedArchitecture.kvDimension, queryHeads: importedArchitecture.queryHeads, kvHeads: importedArchitecture.kvHeads,
+      contextLengthTokens: importedArchitecture.contextLengthTokens, kvPrecisionBits: importedArchitecture.kvPrecisionBits,
+      attentionMechanism: importedArchitecture.attentionMechanism,
       qualification: "DOCUMENTED_ARCHITECTURE", source: importedArchitecture.source } };
   }
   const shape = catalog?.architecture.cacheEnergyArchitecture;
   if (shape) {
     if (modelVersion && modelVersion !== catalog?.version) return null;
     return { model, architecture: { layers: shape.layers, modelDimension: shape.modelDimension,
-      kvDimension: shape.kvHeads * shape.headDimension, queryHeads: shape.queryHeads, kvHeads: shape.kvHeads, attentionMechanism: shape.attentionMechanism,
+      kvDimension: shape.kvHeads * shape.headDimension, queryHeads: shape.queryHeads, kvHeads: shape.kvHeads,
+      contextLengthTokens: shape.contextLengthTokens, kvPrecisionBits: shape.kvPrecisionBits, attentionMechanism: shape.attentionMechanism,
       qualification: "DOCUMENTED_ARCHITECTURE", source: shape.source } };
   }
   const reference = findAiModelArchitectureReference(modelName);
@@ -155,7 +158,8 @@ export function resolveHybridModelConfiguration(modelName: string | null, modelV
     || !hasCompatibleGlobalHeadGeometry(attentionMechanism, configuration.modelDimension, kvDimension, configuration.queryHeads, configuration.kvHeads)) return null;
   return { model, architecture: { layers: configuration.layers, modelDimension: configuration.modelDimension,
     kvDimension,
-    queryHeads: configuration.queryHeads, kvHeads: configuration.kvHeads, attentionMechanism,
+    queryHeads: configuration.queryHeads, kvHeads: configuration.kvHeads,
+    contextLengthTokens: configuration.contextLengthTokens, kvPrecisionBits: configuration.kvPrecisionBits, attentionMechanism,
     qualification: "DOCUMENTED_ARCHITECTURE", source: reference.source } };
 }
 
@@ -266,6 +270,8 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
   });
   const energyRows = usable.map(({ record, model, architecture, split }) => estimateCacheGpuEnergy({
     split, requests: 1, assumedContext: 68_000, model, architecture, measuredLatencyMs: record.latencyMs,
+    batchSize: record.infrastructure.batchSize ?? undefined,
+    kvPrecisionBits: record.infrastructure.kvPrecisionBits ?? undefined,
     importedAccelerator: record.infrastructure.accelerator,
   }));
   const qualifications = new Set<PhysicalInferenceReport["qualifications"][number]>();

@@ -851,6 +851,21 @@ coefficient énergétique et ne remplacent pas le matériel de référence GH200
 Une ventilation non calculable, une capacité dépassée ou une contribution hors
 périmètre produit un résultat partiel/NA et garde ses compteurs connus visibles.
 
+Dans l'interface CleanMyMap, les agrégats sans contexte mesuré ne reçoivent pas
+automatiquement une distribution de requêtes. L'utilisateur peut activer un
+scénario agentique explicite avec 32k, 128k ou 256k tokens de contexte, batch
+4/16/64, PUE 1,10/1,20/1,40 et cache KV 8/16 bits lorsqu'ils sont compatibles.
+Ce sont des hypothèses CleanMyMap modifiables, non des statistiques fournisseur;
+elles ne s'appliquent pas aux requêtes conversationnelles par défaut. Les limites
+de contexte et la mémoire poids + cache KV sont contrôlées sans redimensionner
+l'allocation GPU de référence. Les requêtes disponibles sont estimées
+individuellement; les agrégats indiquent le nombre et la distribution uniforme
+hypothétique retenue, avec leurs limites de reconstruction. Les sensibilités
+architecturales (bornes de modèle), au contexte, au batch, à la précision KV et
+au PUE restent séparées. Pour une plage de paramètres, le centre énergétique
+est la moyenne géométrique des énergies calculées aux deux bornes; ce n'est pas
+une médiane observée.
+
 Le tableau II donne, pour l'appel typique Claude Sonnet 4.6, 804 tokens nouveaux,
 153 355 tokens lus en cache et 389 tokens générés, avec un résultat hybride
 cache-aware de 11,5 Wh. Ce nombre publié n'est pas reproduit comme vecteur
@@ -860,6 +875,22 @@ incorporée utilisée pour cette ligne. Le test numérique indépendant conserve
 trois compteurs et calcule les huit postes sous une architecture Llama‑3.1‑70B
 documentée et le scénario GH200 explicite; il vérifie les équations, sans
 prétendre reproduire les 11,5 Wh de Claude.
+
+Pour le workload réel agrégé de 3 829 appels API du tableau IV, l'étude rapporte
+environ 9,89 kWh EcoLogits, 36,8 kWh pour le scénario sans coût de cache explicite,
+248 kWh cache-aware et 456 kWh sans réutilisation. Ces valeurs publiées
+caractérisent leurs traces et leur distribution; elles ne sont pas imposées au
+scénario synthétique CleanMyMap et ne sont pas déclarées reproduites sans les
+traces, paramètres, latences et conventions d'allocation correspondants. Le
+vecteur synthétique CleanMyMap de 1 milliard de tokens (980 M lus en cache,
+17 M traités et 3 M générés) est testé séparément sur architectures compatibles
+et contextes 32k/128k/256k; les contextes incompatibles avec une limite
+documentée produisent `NA`.
+
+La référence OpenAI [*Inference Water and Energy Use*](https://cdn.openai.com/pdf/inference-energy-and-water-use.pdf)
+décrit une cohorte échantillonnée d'interactions ChatGPT/Codex et ses résultats
+par interaction. Elle sert uniquement de comparaison de périmètre par
+interaction, jamais à déduire un facteur universel par token.
 
 Une architecture scalaire contradictoire, asymétrique, seulement hypothétique,
 ou inconnue ne reçoit pas de résultat hybride. Batch par

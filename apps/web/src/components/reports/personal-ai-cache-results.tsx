@@ -1,93 +1,124 @@
 "use client";
 import { useState } from "react";
+import { AiClimateContributionsPanel } from "./ai-climate-contributions-panel";
 import { AiCollectionScenarioPanel } from "@/components/learn/ai-collection-scenario-panel";
-import { CACHE_ENERGY_REFERENCE, CONTEXT_SENSITIVITIES, emptyCacheComponents, estimateCacheGpuEnergy } from "@/lib/environmental-impact-estimator/cleanmymap-cache-energy";
-import { estimateUnsplitTokens, projectRegionalCacheEnergy, type CacheInfrastructure, type CacheRegion } from "@/lib/environmental-impact-estimator/cleanmymap-cache-regional";
+import { CACHE_ENERGY_REFERENCE } from "@/lib/environmental-impact-estimator/cleanmymap-cache-energy";
+import { estimateUnsplitTokens, type CacheRegion } from "@/lib/environmental-impact-estimator/cleanmymap-cache-regional";
 import { sumTokenSplits, type TokenSplit } from "@/lib/environmental-impact-estimator/cleanmymap-token-split";
-import { resolveHybridModelConfiguration } from "@/lib/environmental-impact-estimator/cleanmymap-request-usage";
+import { AGENTIC_CONTEXT_SCENARIOS, estimateCleanMyMapHybridScenario, HYBRID_BATCH_SCENARIOS, HYBRID_KV_PRECISION_SCENARIOS, HYBRID_PUE_SCENARIOS, requiresProprietaryReferenceShape } from "@/lib/environmental-impact-estimator/cleanmymap-hybrid-scenario";
 
 export type CacheGroup = { split: TokenSplit; requests: number | null; model: string | null };
 export type CacheSimulationInput = { groups: readonly CacheGroup[]; totalOnly?: never } | { totalOnly: number; groups?: never };
 const optional = (s: string) => s.trim() === "" ? null : Number(s);
-function compute(input: CacheSimulationInput, infra: CacheInfrastructure, context: number) {
-  if (input.totalOnly !== undefined) return { physical: estimateUnsplitTokens(input.totalOnly, "central", infra), details: null };
-  const resolved = input.groups.map(group => ({ group, configuration: resolveHybridModelConfiguration(group.model, null) }));
-  if (resolved.some(item => item.configuration === null)) throw new Error("MODEL_ARCHITECTURE_UNAVAILABLE");
-  const parts = resolved.map(({ group, configuration }) => estimateCacheGpuEnergy({ ...group, ...configuration!, assumedContext: context, importedAccelerator: "GH200" }));
-  const aggregate = parts.reduce((s, p) => {
-    for (const key of Object.keys(s) as (keyof typeof s)[]) s[key] += p[key];
-    return s;
-  }, { ...emptyCacheComponents() } as { -readonly [K in keyof ReturnType<typeof emptyCacheComponents>]: number });
-  const gpuJ = parts.reduce((s, p) => s + p.gpuJ, 0);
-  return { physical: projectRegionalCacheEnergy(gpuJ, aggregate.serverJ, infra), details: { ...aggregate, gpuJ,
-    hypothetical: parts.some(p => p.contextQualification === "HYPOTHETICAL_REQUEST_COUNT"),
-    uniform: parts.some(p => p.contextQualification === "UNIFORM_AGGREGATE_PROXY"),
-    outsideSize: parts.some(p => p.extrapolations.parameterSize),
-    outsideContext: parts.some(p => p.extrapolations.contextLength),
-    outsideArchitecture: parts.some(p => p.extrapolations.architecture),
-    outsideHardware: parts.some(p => p.extrapolations.hardware),
-    kvFits: parts.every(p => p.memoryCapacity.referenceBatchFits),
-    maxKvAtBatch: Math.max(...parts.map(p => p.memoryCapacity.kvCacheBytesAtReferenceBatch)),
-    requests: parts.reduce((n, p) => n + p.requests, 0) } };
-}
+const formatNumber = (fr: boolean, value: number, maximumFractionDigits = 2) => new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumFractionDigits }).format(value);
 export function PersonalAiCacheResults({ input, isFrench, provenance }: { input: CacheSimulationInput; isFrench: boolean; provenance: string }) {
   const fr = isFrench;
   const [region, setRegion] = useState<CacheRegion>("UNKNOWN");
   const [pue, setPue] = useState("1.20");
   const [wue, setWue] = useState("");
-  const [context, setContext] = useState("68000");
+  const [context, setContext] = useState("32000");
+  const [batch, setBatch] = useState("16");
+  const [kvBits, setKvBits] = useState("16");
+  const [agenticContext, setAgenticContext] = useState(false);
+  const [referenceShape, setReferenceShape] = useState(false);
   const [collection, setCollection] = useState(false);
+  const [showSensitivities, setShowSensitivities] = useState(false);
   const format = (v: number | null, unit = "") => v === null ? "NA" : `${new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumSignificantDigits: 5 }).format(v)}${unit ? ` ${unit}` : ""}`;
   const infra = { region, pue: optional(pue), wue: optional(wue) };
-  let result: ReturnType<typeof compute> | null = null;
+  const groups = input.groups ?? [];
+  const hasUnknownRequestCount = groups.some(group => group.requests === null);
+  const needsReferenceShape = groups.some(group => requiresProprietaryReferenceShape(group.model));
+  const runHybrid = (contextTokens: number, batchSize: number, pueValue: number | null, kvPrecisionBits: number) =>
+    estimateCleanMyMapHybridScenario({ groups, contextTokens, batchSize, kvPrecisionBits,
+      infrastructure: { ...infra, pue: pueValue }, allowAgenticContextHypothesis: agenticContext,
+      allowProprietaryReferenceShape: referenceShape });
+  const result = input.groups
+    ? runHybrid(Number(context), Number(batch), optional(pue), Number(kvBits))
+    : null;
+  const kvPrecisionAssumed = result?.kvPrecisionAssumed ?? true;
+  const displayedKvBits = kvPrecisionAssumed ? kvBits : String(result?.kvPrecisionBitsUsed[0] ?? kvBits);
+  let totalOnlyPhysical: ReturnType<typeof estimateUnsplitTokens> | null = null;
   let alternatives: { label: string; value: number | null }[] = [];
   try {
-    result = compute(input, infra, Number(context));
-    alternatives = input.totalOnly !== undefined
-      ? (["low", "central", "high"] as const).map((level,i) => ({ label: (fr ? ["Bas", "Central", "Haut"] : ["Low", "Central", "High"])[i]!, value: estimateUnsplitTokens(input.totalOnly!, level, infra).facilityEnergyKwh }))
-      : input.groups.some(group => group.requests === null) ? CONTEXT_SENSITIVITIES.map(c => ({ label: `${format(c)} ${fr ? "tokens/requête" : "tokens/request"}`, value: compute(input, infra, c).physical.facilityEnergyKwh })) : [];
-  } catch { result = null; }
+    if (input.totalOnly !== undefined) {
+      totalOnlyPhysical = estimateUnsplitTokens(input.totalOnly, "central", infra);
+      alternatives = (["low", "central", "high"] as const).map((level, index) => ({
+        label: (fr ? ["Bas", "Central", "Haut"] : ["Low", "Central", "High"])[index]!,
+        value: estimateUnsplitTokens(input.totalOnly!, level, infra).facilityEnergyKwh,
+      }));
+    }
+  } catch { totalOnlyPhysical = null; }
+  const contextSensitivity = showSensitivities && hasUnknownRequestCount && agenticContext
+    ? AGENTIC_CONTEXT_SCENARIOS.map(value => ({ value, estimate: runHybrid(value, Number(batch), optional(pue), Number(kvBits)) })) : [];
+  const batchSensitivity = showSensitivities && input.groups ? HYBRID_BATCH_SCENARIOS.map(value => ({ value, estimate: runHybrid(Number(context), value, optional(pue), Number(kvBits)) })) : [];
+  const kvSensitivity = showSensitivities && input.groups && kvPrecisionAssumed ? HYBRID_KV_PRECISION_SCENARIOS.map(value => ({ value, estimate: runHybrid(Number(context), Number(batch), optional(pue), value) })) : [];
+  const pueSensitivity = showSensitivities && input.groups ? HYBRID_PUE_SCENARIOS.map(value => ({ value, estimate: runHybrid(Number(context), Number(batch), value, Number(kvBits)) })) : [];
   const split = input.groups ? sumTokenSplits(input.groups.map(g => g.split)) : null;
-  const physical = result?.physical;
-  const details = result?.details;
+  const physical = result && result.status !== "NA" ? {
+    gpuKwh: result.center.gpuJ === null ? null : result.center.gpuJ / 3_600_000,
+    serverKwh: result.center.serverJ === null ? null : result.center.serverJ / 3_600_000,
+    itEnergyKwh: result.center.itKwh, facilityEnergyKwh: result.center.siteKwh,
+    operationalKgCo2e: result.center.operationalKgCo2e, franceKgCo2e: result.center.franceKgCo2e,
+    usaKgCo2e: result.center.usaKgCo2e, directWaterLiters: result.center.directWaterLiters,
+    indirectWaterLiters: result.center.indirectWaterLiters,
+  } : totalOnlyPhysical;
+  const renderSensitivity = (title: string, rows: readonly { label: string; result: ReturnType<typeof estimateCleanMyMapHybridScenario> | null }[]) => <details className="text-sm"><summary className="cursor-pointer font-medium">{title}</summary><dl className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1">{rows.map(row => <div className="contents" key={row.label}><dt>{row.label}</dt><dd className="text-right">{row.result && row.result.status !== "NA" ? `${format(row.result.low.physical.facilityEnergyKwh, "kWh")} / ${format(row.result.center.siteKwh, "kWh")} / ${format(row.result.high.physical.facilityEnergyKwh, "kWh")}` : "NA"}</dd></div>)}</dl><p className="mt-2 text-xs text-slate-600">{fr ? "Ordre des valeurs : borne basse / centre géométrique de l’énergie / borne haute. Hypothèses exploratoires, pas un intervalle probabiliste." : "Values are low bound / geometric energy center / high bound. Exploratory assumptions, not a probability interval."}</p></details>;
   return <section className="space-y-3 border-t pt-3" aria-label={fr ? "Estimation CleanMyMap" : "CleanMyMap estimate"}>
     <p className="text-sm font-semibold">{provenance}</p>
-    <p className="text-xs text-slate-700">{split ? (fr ? "Scénario de référence GH200 explicite · moteur analytique cache-aware de Vartziotis et al. · dimensions et attention compatibles exigées · résultats exploratoires, non mesurés." : "Explicit GH200 reference scenario · Vartziotis cache-aware analytical model · compatible documented dimensions and attention required · exploratory, not measured.") : (fr ? "Référence générique historique, sans effet du cache." : "Historical generic reference, without cache effects.")}</p>
+    <p className="text-xs text-slate-700">{split ? (fr ? "Scénario GH200 de référence explicite · moteur Vartziotis cache-aware · simulation exploratoire, non mesurée. EcoLogits reste inchangé; ses équations ne chargent pas explicitement les longues lectures de cache, ce qui peut créer un écart important." : "Explicit GH200 reference scenario · Vartziotis cache-aware engine · exploratory, not measured. EcoLogits remains unchanged; its equations do not explicitly charge long cache reads, which can create a large difference.") : (fr ? "Référence générique historique, sans effet du cache." : "Historical generic reference, without cache effects.")}</p>
     <div className="grid gap-2 sm:grid-cols-2 text-sm">
       <label className="grid gap-1">{fr ? "Région d'inférence" : "Inference region"}<select value={region} className="rounded border p-2" onChange={event => setRegion(event.target.value === "FR" ? "FR" : event.target.value === "US" ? "US" : "UNKNOWN")}><option value="UNKNOWN">{fr ? "Inconnue" : "Unknown"}</option><option value="FR">France · RTE 2025</option><option value="US">USA · proxy 2024</option></select></label>
-      {input.groups?.some(group => group.requests === null) && <label className="grid gap-1">{fr ? "Contexte moyen supposé" : "Assumed mean context"}<select className="rounded border p-2" value={context} onChange={event => setContext(event.target.value)}>{CONTEXT_SENSITIVITIES.map(c => <option key={c} value={c}>{format(c)} tokens</option>)}</select></label>}
+      {hasUnknownRequestCount && <fieldset className="grid gap-1 sm:col-span-2"><legend className="font-medium">{fr ? "Distribution agentique sans contexte mesuré" : "Agentic distribution without measured context"}</legend><label className="flex items-start gap-2"><input type="checkbox" checked={agenticContext} onChange={event => setAgenticContext(event.target.checked)}/><span>{fr ? "Activer les hypothèses CleanMyMap (non appliquées automatiquement aux usages conversationnels)" : "Use CleanMyMap assumptions (not applied automatically to conversational usage)"}</span></label>{agenticContext ? <label className="grid gap-1">{fr ? "Contexte hypothétique par requête" : "Assumed context per request"}<select className="rounded border p-2" value={context} onChange={event => setContext(event.target.value)}>{AGENTIC_CONTEXT_SCENARIOS.map(value => <option key={value} value={value}>{formatNumber(fr, value)} tokens</option>)}</select></label> : <p className="text-xs text-slate-600">{fr ? "Sans nombre de requêtes ni choix explicite agentique, l’agrégat reste NA; les compteurs importés sont conservés." : "Without a request count and explicit agentic choice, the aggregate remains NA; imported counters are retained."}</p>}</fieldset>}
     </div>
-    <details className="text-sm"><summary className="cursor-pointer font-medium">{fr ? "Hypothèses infrastructure" : "Infrastructure assumptions"}</summary><div className="grid gap-2 sm:grid-cols-3 mt-2">
-      <label className="grid gap-1">{fr ? "PUE (hypothèse)" : "PUE (assumed)"}<input className="rounded border p-2 min-w-0" type="number" min="1" max="5" step="0.01" value={pue} onChange={e => setPue(e.target.value)}/></label>
+    {input.groups && <details className="text-sm"><summary className="cursor-pointer font-medium">{fr ? "Hypothèses d’infrastructure CleanMyMap" : "CleanMyMap infrastructure assumptions"}</summary><div className="grid gap-2 sm:grid-cols-2 mt-2">
+      <label className="grid gap-1">{fr ? "Batch supposé" : "Assumed batch"}<select className="rounded border p-2 min-w-0" value={batch} onChange={event => setBatch(event.target.value)}>{HYBRID_BATCH_SCENARIOS.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+      <label className="grid gap-1">{fr ? "Précision KV (hypothèse si inconnue)" : "KV precision (assumption if unknown)"}<select className="rounded border p-2 min-w-0" disabled={!kvPrecisionAssumed} value={displayedKvBits} onChange={event => setKvBits(event.target.value)}>{HYBRID_KV_PRECISION_SCENARIOS.map(value => <option key={value} value={value}>{value} bits</option>)}</select>{!kvPrecisionAssumed && <span className="text-xs">{fr ? "Précision fixée par la configuration documentée." : "Precision fixed by the documented configuration."}</span>}</label>
+      <label className="grid gap-1">{fr ? "PUE du site" : "Site PUE"}<select className="rounded border p-2 min-w-0" value={pue} onChange={event => setPue(event.target.value)}>{HYBRID_PUE_SCENARIOS.map(value => <option key={value} value={value}>{formatNumber(fr, value, 2)}</option>)}</select></label>
       <label className="grid gap-1">{fr ? "WUE direct (L/kWh IT)" : "Direct WUE (L/kWh IT)"}<input className="rounded border p-2 min-w-0" type="number" min="0" step="any" value={wue} onChange={e => setWue(e.target.value)}/></label>
-    </div><p className="text-xs">{fr ? "La puissance serveur (1 200 W par 8 GPU) est allouée selon la latence de génération. Le PUE est appliqué une fois au total IT; laissez WUE vide s'il est inconnu." : "Non-GPU server power (1,200 W per 8 GPUs) is allocated by generation latency. PUE is applied once to total IT energy; leave WUE blank when unknown."}</p></details>
-    {!physical ? <p role="alert" className="text-sm text-rose-800">{fr ? "Projection indisponible : modèle ou paramètres architecturaux scalaires incompatibles/inconnus, hypothèses invalides, ou cache lu sans sortie quantifiable." : "Projection unavailable: model or scalar architecture parameters are unknown/incompatible, assumptions are invalid, or cache reads have no quantifiable output."}</p> : <>
-      {details && <>
-        <p className="text-xs">{format(details.requests)} {fr ? "requêtes" : "requests"} · {details.hypothetical ? (fr ? "nombre hypothétique" : "hypothetical count") : details.uniform ? (fr ? "répartition uniforme supposée" : "assumed uniform allocation") : (fr ? "compteurs par requête" : "per-request counters")}.</p>
-        {details.outsideSize && <p className="text-xs text-amber-900">{fr ? "Extrapolation de taille : paramètres actifs hors de la plage 8–72 B calibrée." : "Size extrapolation: active parameters outside the calibrated 8–72B range."}</p>}
-        {details.outsideContext && <p className="text-xs text-amber-900">{fr ? "Extrapolation de contexte : attention cache-aware ou volumes dépassant la référence non cachée 500/500." : "Context extrapolation: cache-aware attention or token volumes beyond the uncached 500/500 reference."}</p>}
-        {details.outsideArchitecture && <p className="text-xs text-amber-900">{fr ? "Extrapolation architecturale : dimensions dérivées ou transférées, non documentées directement." : "Architecture extrapolation: dimensions derived or transferred rather than directly documented."}</p>}
-        {details.outsideHardware && <p className="text-xs text-amber-900">{fr ? "Matériel hors référence : coefficients GH200 conservés comme scénario explicite; aucune substitution de coefficients." : "Hardware differs from reference: GH200 coefficients remain an explicit scenario; no coefficient substitution."}</p>}
-        {!details.kvFits && <p className="text-xs text-amber-900">{fr ? "Capacité indicative dépassée : poids plus cache KV au batch de référence 16 excèdent la mémoire allouée par le dimensionnement poids seul (équation 20). Le nombre de GPU de référence n'est pas modifié." : "Indicative capacity exceeded: weights plus KV cache at reference batch 16 exceed memory allocated by the weight-only sizing (Eq. 20). Reference GPU count is unchanged."}</p>}
-        <p className="text-xs">{fr ? "Capacité KV indicative au batch 16" : "Indicative KV capacity at batch 16"}: {format(details.maxKvAtBatch / (1024 ** 3), "GiB")} · {details.kvFits ? (fr ? "compatible avec l'allocation de référence poids seuls" : "fits the weight-only reference allocation") : (fr ? "dépasse l'allocation de référence" : "exceeds reference allocation")}.</p>
+    </div><p className="text-xs">{fr ? "Ces hypothèses CleanMyMap sont modifiables et ne décrivent pas les fournisseurs. Le PUE est appliqué une fois après l’énergie IT. Le matériel reste le scénario GH200 explicite; aucun coefficient n’est transféré à un autre accélérateur." : "These editable CleanMyMap assumptions are not provider statistics. PUE is applied once after IT energy. Hardware remains the explicit GH200 reference; no coefficients are transferred to other accelerators."}</p></details>}
+    {result?.status === "PARTIAL" && <p role="status" className="text-sm text-amber-900">{fr ? `Résultat partiel : ${result.calculableCount}/${result.rowsCount} groupes calculables; ${result.skippedCount} hors périmètre ou incomplets${result.reasons.includes("MEMORY_CAPACITY_EXCEEDED") ? ", dont certains dépassent la capacité mémoire de référence" : ""}. Les compteurs non calculables ne sont pas convertis en zéro.` : `Partial result: ${result.calculableCount}/${result.rowsCount} groups calculable; ${result.skippedCount} out of scope or incomplete${result.reasons.includes("MEMORY_CAPACITY_EXCEEDED") ? ", including groups exceeding reference memory capacity" : ""}. Non-calculable counters are not converted to zero.`}</p>}
+    {input.groups && result?.status === "NA" && <p role="alert" className="text-sm text-rose-800">{result.contextNotQualified ? (fr ? "Résultat NA : choisissez explicitement l’hypothèse agentique pour reconstruire les requêtes. Le mode conversationnel n’utilise pas ces hypothèses." : "Result NA: explicitly choose the agentic assumption to reconstruct requests. Conversational usage does not use these assumptions.") : result.reasons.includes("CACHE_ONLY_WITHOUT_GENERATION") ? (fr ? "Résultat NA : le cache lu sans génération n’est pas modélisable par cette équation." : "Result NA: cache reads without generation are not modeled by this equation.") : result.reasons.includes("MEMORY_CAPACITY_EXCEEDED") ? (fr ? "Résultat NA : le batch et le cache KV dépassent la capacité mémoire du dimensionnement de référence; réduisez le batch ou le contexte." : "Result NA: the batch and KV cache exceed reference memory capacity; reduce batch or context.") : result.reasons.includes("CONTEXT_EXCEEDS_MODEL_LIMIT") ? (fr ? "Résultat NA : le contexte moyen ou supposé dépasse la limite documentée du modèle." : "Result NA: the mean or assumed context exceeds the model's documented limit.") : (fr ? "Résultat NA : paramètres, géométrie documentée, compatibilité d’attention ou capacité nécessaires manquants." : "Result NA: required parameters, documented geometry, attention compatibility or capacity are missing.")}</p>}
+    {needsReferenceShape && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={referenceShape} onChange={event => setReferenceShape(event.target.checked)}/><span>{fr ? "Autoriser explicitement la reconstruction Vartziotis pour architecture propriétaire inconnue" : "Explicitly allow the Vartziotis reconstruction for an unknown proprietary architecture"}<span className="block text-xs text-amber-900">{fr ? "Hypothèse GQA non validée (N ≈ 12 L d², rapport 80/8192, dimension KV 1024); simulation seulement, jamais une donnée fournisseur ou une déclaration persistée." : "Unvalidated GQA hypothesis (N ≈ 12 L d², ratio 80/8192, KV dimension 1024); simulation only, never provider data or a persisted declaration."}</span></span></label>}
+    {!physical ? null : <>
+      {result && result.status !== "NA" && <>
+        <p className="text-xs">{formatNumber(fr, result.requestCount, 0)} {fr ? "requêtes" : "requests"} · {result.hypotheticalRequestCount ? (fr ? "nombre hypothétique dérivé du contexte choisi" : "hypothetical count derived from selected context") : result.uniformDistribution ? (fr ? "distribution uniforme supposée pour les agrégats" : "assumed uniform aggregate distribution") : (fr ? "requêtes individuelles disponibles" : "individual requests available")} · {result.calculableCount}/{result.rowsCount} {fr ? "groupes calculables" : "calculable groups"}.</p>
+        {result.contextNotQualified && <p className="text-xs text-amber-900">{fr ? "Résultat partiel : les groupes sans contexte mesuré ni distribution agentique déclarée restent hors calcul." : "Partial result: groups without measured context or a declared agentic distribution are excluded."}</p>}
+        {result.assumedContextTokens !== null && <p className="text-xs">{fr ? `Scénario agentique CleanMyMap : contexte ${formatNumber(fr, result.assumedContextTokens, 0)} tokens, batch ${result.assumedBatchSize}, PUE ${formatNumber(fr, Number(pue), 2)}, KV ${result.assumedKvPrecisionBits === null ? `${result.kvPrecisionBitsUsed.join("/")} bits documentés` : `${result.assumedKvPrecisionBits} bits supposés`}.` : `CleanMyMap agentic scenario: ${formatNumber(fr, result.assumedContextTokens, 0)}-token context, batch ${result.assumedBatchSize}, PUE ${formatNumber(fr, Number(pue), 2)}, KV ${result.assumedKvPrecisionBits === null ? `${result.kvPrecisionBitsUsed.join("/")} documented bits` : `${result.assumedKvPrecisionBits} assumed bits`}.`}</p>}
+        {result.usesReferenceShape && <p className="text-xs text-amber-900">{fr ? "Architecture propriétaire reconstruite comme hypothèse GQA non validée." : "Proprietary architecture reconstructed as an unvalidated GQA hypothesis."}</p>}
+        {result.usesArchitecturalRange && <p className="text-xs">{fr ? `Centre architectural : moyenne géométrique des énergies aux deux bornes (${format(result.low.physical.facilityEnergyKwh, "kWh")} / ${format(physical.facilityEnergyKwh, "kWh")} / ${format(result.high.physical.facilityEnergyKwh, "kWh")}); ce centre n’est pas une médiane observée.` : `Architectural center: geometric mean of energy at both bounds (${format(result.low.physical.facilityEnergyKwh, "kWh")} / ${format(physical.facilityEnergyKwh, "kWh")} / ${format(result.high.physical.facilityEnergyKwh, "kWh")}); this center is not an observed median.`}</p>}
+        <details className="text-xs"><summary className="cursor-pointer font-medium">{fr ? "Modèle, architecture et infrastructure retenus" : "Selected model, architecture and infrastructure"}</summary><ul className="mt-1 list-disc pl-5">{result.low.rows.map((row, index) => { const high = result.high.rows[index]; return <li key={`${row.modelId}-${index}`}>{row.modelId} · {row.architecture.attentionMechanism} · L={formatNumber(fr, row.architecture.layers, 0)}, d={formatNumber(fr, row.architecture.modelDimension, 0)}, dKV={formatNumber(fr, row.architecture.kvDimension, 0)} · {fr ? "actifs" : "active"} {format(row.parameters.activeParameters / 1e9, "B")}{high && high.parameters.activeParameters !== row.parameters.activeParameters ? `–${format(high.parameters.activeParameters / 1e9, "B")}` : ""} / {fr ? "total" : "total"} {format(row.parameters.totalParameters / 1e9, "B")}{high && high.parameters.totalParameters !== row.parameters.totalParameters ? `–${format(high.parameters.totalParameters / 1e9, "B")}` : ""}.</li>})}<li>{fr ? "Matériel : GH200 de référence explicite; capacités d'allocation informatives." : "Hardware: explicit GH200 reference; capacity checks are informational."}</li></ul></details>
+        {result.extrapolations.size && <p className="text-xs text-amber-900">{fr ? "Extrapolation de taille : paramètres actifs hors de la plage initiale de 8–72 B." : "Size extrapolation: active parameters outside the initial 8–72B range."}</p>}
+        {result.extrapolations.context && <p className="text-xs text-amber-900">{fr ? "Extrapolation de contexte : longues lectures de cache ou volumes au-delà des requêtes courtes de la calibration." : "Context extrapolation: long cache reads or volumes beyond the calibration’s short requests."}</p>}
+        {result.extrapolations.architecture && <p className="text-xs text-amber-900">{fr ? "Extrapolation architecturale : dimensions reconstruites, non documentées directement." : "Architecture extrapolation: dimensions reconstructed, not directly documented."}</p>}
+        <p className="text-xs">{fr ? `Capacité au batch ${result.memory.batchSize}, KV ${result.memory.kvPrecisionBits.join("/")} bits : ${result.memory.fitsAtScenarioBatch}/${result.memory.checked} cas dans l’allocation GPU poids seuls; cache KV maximal ${format(result.memory.maxKvBytes / (1024 ** 3), "GiB")}. Le nombre de GPU de référence n’est pas redimensionné.` : `Capacity at batch ${result.memory.batchSize}, ${result.memory.kvPrecisionBits.join("/")}-bit KV: ${result.memory.fitsAtScenarioBatch}/${result.memory.checked} cases fit the weight-only GPU allocation; maximum KV cache ${format(result.memory.maxKvBytes / (1024 ** 3), "GiB")}. Reference GPU count is unchanged.`}</p>
         <div className="grid gap-1" aria-label={fr ? "Décomposition énergétique hybride" : "Hybrid energy breakdown"}>
-          {([[fr ? "Prétraitement des entrées nouvelles" : "Fresh input prefill", details.prefillComputeJ, "bg-emerald-700"],
-            [fr ? "Attention du prétraitement" : "Prefill attention", details.prefillAttentionComputeJ, "bg-emerald-500"],
-            [fr ? "Génération des nouveaux tokens" : "New-token generation", details.generationComputeJ, "bg-amber-700"],
-            [fr ? "Attention pendant la génération" : "Generation attention", details.generationAttentionComputeJ, "bg-amber-500"],
-            [fr ? "Lectures mémoire KV" : "KV memory reads", details.kvReadsJ, "bg-slate-600"],
-            [fr ? "Écritures mémoire KV" : "KV memory writes", details.kvWritesJ, "bg-slate-400"],
-            [fr ? "Accès aux paramètres" : "Parameter access", details.parameterAccessJ, "bg-indigo-600"],
-            [fr ? "Serveurs hors GPU" : "Non-GPU server", details.serverJ, "bg-rose-600"]] as const).map(([label, amount, color]) => <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 text-xs"><span>{label}</span><strong>{format(amount / 3600000, "kWh")}</strong><div className="col-span-2 h-2 rounded bg-slate-100"><div aria-hidden="true" className={`h-2 rounded ${color}`} style={{ width: `${(details.gpuJ + details.serverJ) > 0 ? amount / (details.gpuJ + details.serverJ) * 100 : 0}%` }}/></div></div>)}
+          {([[fr ? "Prétraitement des entrées nouvelles" : "Fresh input prefill", result.low.prefillComputeJ, result.high.prefillComputeJ],
+            [fr ? "Attention du prétraitement" : "Prefill attention", result.low.prefillAttentionComputeJ, result.high.prefillAttentionComputeJ],
+            [fr ? "Génération des nouveaux tokens" : "New-token generation", result.low.generationComputeJ, result.high.generationComputeJ],
+            [fr ? "Attention pendant la génération" : "Generation attention", result.low.generationAttentionComputeJ, result.high.generationAttentionComputeJ],
+            [fr ? "Lectures mémoire KV" : "KV memory reads", result.low.kvReadsJ, result.high.kvReadsJ],
+            [fr ? "Écritures mémoire KV" : "KV memory writes", result.low.kvWritesJ, result.high.kvWritesJ],
+            [fr ? "Accès aux paramètres" : "Parameter access", result.low.parameterAccessJ, result.high.parameterAccessJ],
+            [fr ? "Serveurs hors GPU" : "Non-GPU server", result.low.serverJ, result.high.serverJ]] as const).map(([label, low, high]) => <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 text-xs"><span>{label}</span><strong>{format(low / 3600000, "kWh")} – {format(high / 3600000, "kWh")}</strong></div>)}
         </div>
       </>}
       <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 text-sm">
         {([[fr ? "Énergie GPU modélisée" : "Modelled GPU energy", physical.gpuKwh, "kWh"], [fr ? "Serveurs hors GPU" : "Non-GPU server", "serverKwh" in physical ? physical.serverKwh : null, "kWh"], ["IT", physical.itEnergyKwh, "kWh"], [fr ? "Électricité site (PUE appliqué une fois)" : "Facility electricity (PUE applied once)", physical.facilityEnergyKwh, "kWh"], [fr ? "CO₂e opérationnel" : "Operational CO₂e", physical.operationalKgCo2e, "kg"], ["France", physical.franceKgCo2e, "kgCO₂e"], ["USA", physical.usaKgCo2e, "kgCO₂e"], [fr ? "Eau directe" : "Direct water", physical.directWaterLiters, "L"], [fr ? "Eau indirecte" : "Indirect water", physical.indirectWaterLiters, "L"]] as const).map(([label, v, unit]) => <div key={label} className="contents"><dt>{label}</dt><dd className="font-semibold tabular-nums text-right">{format(v, unit)}</dd></div>)}
       </dl>
-      {alternatives.length > 0 && <details className="text-sm"><summary className="cursor-pointer font-medium">{fr ? "Sensibilités (pas un intervalle de confiance)" : "Sensitivities (not a confidence interval)"}</summary><dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-1">{alternatives.map(a => <div className="contents" key={a.label}><dt>{a.label}</dt><dd>{format(a.value, "kWh")}</dd></div>)}</dl></details>}
+      {alternatives.length > 0 && <details className="text-sm"><summary className="cursor-pointer font-medium">{fr ? "Sensibilités génériques (pas un intervalle de confiance)" : "Generic sensitivities (not a confidence interval)"}</summary><dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-1">{alternatives.map(a => <div className="contents" key={a.label}><dt>{a.label}</dt><dd>{format(a.value, "kWh")}</dd></div>)}</dl></details>}
+      {input.groups && result?.status !== "NA" && <div className="space-y-2">
+        <button type="button" className="text-sm font-medium underline" aria-expanded={showSensitivities} onClick={() => setShowSensitivities(open => !open)}>{fr ? "Sensibilités du scénario" : "Scenario sensitivities"}</button>
+        {showSensitivities && <div className="space-y-2">
+          {contextSensitivity.length > 0 && renderSensitivity(fr ? "Sensibilité au contexte" : "Context sensitivity", contextSensitivity.map(({ value, estimate }) => ({ label: `${formatNumber(fr, value, 0)} tokens`, result: estimate })))}
+          {batchSensitivity.length > 0 && renderSensitivity(fr ? "Sensibilité au batch" : "Batch sensitivity", batchSensitivity.map(({ value, estimate }) => ({ label: `Batch ${value}`, result: estimate })))}
+          {kvSensitivity.length > 0 && renderSensitivity(fr ? "Sensibilité à la précision KV (cache)" : "KV-cache precision sensitivity", kvSensitivity.map(({ value, estimate }) => ({ label: `${value} bits`, result: estimate })))}
+          {pueSensitivity.length > 0 && renderSensitivity(fr ? "Sensibilité infrastructurelle au PUE" : "Infrastructure sensitivity to PUE", pueSensitivity.map(({ value, estimate }) => ({ label: `PUE ${formatNumber(fr, value, 2)}`, result: estimate })))}
+        </div>}
+      </div>}
       <p className="text-xs">{fr ? "Comparaison France/USA à énergie identique. Région inconnue : carbone attribué NA. Pas d’ACV complète ni de total hydrique automatique." : "France/US comparison at identical energy. Unknown region: attributed carbon NA. No full LCA or automatic total water."}</p>
+      {input.groups && <details className="text-sm"><summary className="cursor-pointer">{fr ? "Contributions climatiques" : "Climate contributions"}</summary><AiClimateContributionsPanel estimate={{ executionEnvironment: "cloud_api", physicalTotals: { facilityEnergyKwh: physical.facilityEnergyKwh, operationalKgCo2e: physical.operationalKgCo2e, partialLcaKgCo2e: null } }} isFrench={fr}/></details>}
       <label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={collection} onChange={e => setCollection(e.target.checked)} disabled={physical.operationalKgCo2e === null}/>{fr ? "Comparer ce scénario à une collecte illustrative" : "Compare this scenario with an illustrative cleanup"}</label>
-      {collection && physical.operationalKgCo2e !== null && <AiCollectionScenarioPanel carbonTargetKgCo2e={physical.operationalKgCo2e} sourceLabel={fr ? "Proxy CleanMyMap non calibré, non persisté" : "Uncalibrated, non-persisted CleanMyMap proxy"} isFrench={fr}/>}
+      {collection && physical.operationalKgCo2e !== null && <AiCollectionScenarioPanel carbonTargetKgCo2e={physical.operationalKgCo2e} cloudEstimate={{ executionEnvironment: "cloud_api", physicalTotals: { facilityEnergyKwh: physical.facilityEnergyKwh, operationalKgCo2e: physical.operationalKgCo2e, partialLcaKgCo2e: null } }} sourceLabel={fr ? "Proxy CleanMyMap non calibré, non persisté" : "Uncalibrated, non-persisted CleanMyMap proxy"} isFrench={fr}/>}
     </>}
     <details className="text-xs"><summary className="cursor-pointer">{fr ? "Sources et limites" : "Sources and limits"}</summary><p>{CACHE_ENERGY_REFERENCE.id} · {CACHE_ENERGY_REFERENCE.version} · {CACHE_ENERGY_REFERENCE.reviewedAt}. <a className="underline" href={CACHE_ENERGY_REFERENCE.source}>Vartziotis et al., équations 13–22</a> · <a className="underline" href="https://arxiv.org/html/2611.03330v2">SIMPLE, modèle expérimental indépendant (équation 22/tableau 9)</a>. {fr ? "Les dimensions cataloguées proviennent des configurations documentées; les autres modèles restent non calculables sans source d'architecture et mécanisme d'attention compatibles. Les coefficients GH200 sont conservés comme scénario de référence explicite. Le nombre de GPU de l'équation 20 reste calculé sur les poids seuls; le contrôle du cache KV au batch 16 est informatif et ne redimensionne pas silencieusement le scénario. L'équation 23 concerne le carbone incorporé et n'est pas exécutée. Les extrapolations de taille, contexte, architecture et matériel sont qualifiées séparément. Transferts distants, stockage prolongé, capacité inactive, entraînement et outils sont exclus." : "Catalogued dimensions come from documented configs; other models are not calculable without a source-backed architecture and compatible attention mechanism. GH200 coefficients remain an explicit reference scenario. Eq. 20 GPU count remains based on weights alone; the batch-16 KV cache check is informational and does not silently resize the scenario. Eq. 23 concerns embodied carbon and is not executed. Extrapolations for size, context, architecture and hardware are qualified separately. Remote transfers, long-term storage, idle capacity, training and tools are excluded."}</p></details>
   </section>;
