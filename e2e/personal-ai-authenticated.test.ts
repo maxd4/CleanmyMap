@@ -148,10 +148,27 @@ const openAiUsageFixture = {
   }] }], has_more: false, next_page: null,
 };
 
+async function openQuickScenario(page: import("@playwright/test").Page) {
+  await page.getByRole("tablist", { name: "Méthode d’estimation IA" }).getByRole("tab", { name: "CleanMyMap", exact: true }).click();
+  await page.getByRole("tablist", { name: "Qualité des données de tokens" }).getByRole("tab", { name: /Sans tokens/ }).click();
+}
+
+async function openAggregateProviderImport(page: import("@playwright/test").Page) {
+  await page.getByRole("tablist", { name: "Méthode d’estimation IA" }).getByRole("tab", { name: "CleanMyMap", exact: true }).click();
+  await page.getByRole("tablist", { name: "Qualité des données de tokens" }).getByRole("tab", { name: "2. Relevés agrégés", exact: true }).click();
+  const sourceTabs = page.getByRole("tablist", { name: "Source du relevé" });
+  await sourceTabs.getByRole("tab", { name: "API / CSV / facture", exact: true }).click();
+  const sourceTab = sourceTabs.getByRole("tab", { name: "API / CSV / facture", exact: true });
+  const panelId = await sourceTab.getAttribute("aria-controls");
+  if (!panelId) throw new Error("Aggregate provider import tab has no panel.");
+  return page.locator(`#${panelId}`);
+}
+
 test("authenticated user saves and manages a private chatbot scenario without token values", async ({ page }) => {
   await page.goto("/learn/empreinte-ia");
   await dismissRejectedCookieBanner(page);
   await expect(page.getByRole("heading", { name: "Mes déclarations privées" })).toBeVisible();
+  await openQuickScenario(page);
   await page.getByLabel("Chatbot").selectOption("CHATGPT");
   await page.getByLabel("Je ne sais pas la période").uncheck();
   await page.getByLabel("Période (début inclus, fin exclue)").fill(QUICK_PERIOD.start);
@@ -168,6 +185,8 @@ test("authenticated user saves and manages a private chatbot scenario without to
   expect(savedResponse.status(), "The quick scenario must be accepted by the authenticated declarations API.").toBe(201);
   const savedPayload = await savedResponse.json() as { item?: { id?: string } };
   if (savedPayload.item?.id) createdDeclarationIds.push(savedPayload.item.id);
+  expect(savedPayload.item?.id, "The creation response must identify the declaration edited below.").toBeTruthy();
+  const quickScenarioId = savedPayload.item!.id!;
   const declarationsResponse = await page.request.get("/api/personal-ai/declarations?limit=50&offset=0", { headers: { "cache-control": "no-store" } });
   expect(declarationsResponse.status(), "The authenticated RLS read must return persisted declarations.").toBe(200);
   const declarationsPayload = await declarationsResponse.json() as { items: Array<{ id: string; declaration?: { quickScenario?: { chatbot?: string } | null } }> };
@@ -175,7 +194,7 @@ test("authenticated user saves and manages a private chatbot scenario without to
   expect(chatScenario, `The saved ChatGPT scenario must be returned by the declarations API (rows=${declarationsPayload.items.length}).`).toBeDefined();
   await page.goto("/reports?tab=empreinte-ia");
   await dismissRejectedCookieBanner(page);
-  let item = page.getByTestId("personal-ai-declaration-row").filter({ hasText: "Estimation rapide · CHATGPT" }).first();
+  let item = page.locator(`[data-testid="personal-ai-declaration-row"][data-declaration-id="${quickScenarioId}"]`);
   await expect(item).toContainText("Active");
 
   await item.getByRole("button", { name: "Modifier" }).click();
@@ -184,14 +203,14 @@ test("authenticated user saves and manages a private chatbot scenario without to
   await page.getByRole("button", { name: "Enregistrer la modification" }).click();
   await expect(page.getByText("Scénario enregistré dans votre espace privé comme activité déclarée.", { exact: true })).toBeVisible();
 
-  item = page.getByTestId("personal-ai-declaration-row").filter({ hasText: "Estimation rapide · CHATGPT" }).first();
+  item = page.locator(`[data-testid="personal-ai-declaration-row"][data-declaration-id="${quickScenarioId}"]`);
   await item.getByRole("button", { name: "Exclure" }).click();
   await expect(item).toContainText("Exclue");
   await item.getByRole("button", { name: "Réactiver" }).click();
   await expect(item).toContainText("Active");
   page.once("dialog", (dialog) => dialog.accept());
   await item.getByRole("button", { name: "Supprimer" }).click();
-  await expect(page.getByTestId("personal-ai-declaration-row").filter({ hasText: "Estimation rapide · CHATGPT" })).toHaveCount(0);
+  await expect(page.locator(`[data-testid="personal-ai-declaration-row"][data-declaration-id="${quickScenarioId}"]`)).toHaveCount(0);
 });
 
 test("authenticated user saves, edits, excludes, reactivates and deletes only personal declarations", async ({ page }) => {
@@ -238,7 +257,8 @@ test("authenticated user explicitly confirms a normalized import batch", async (
   });
   await page.goto("/reports?tab=empreinte-ia");
   await dismissRejectedCookieBanner(page);
-  await page.getByLabel("Sélectionner un relevé IA").setInputFiles({
+  const importPanel = await openAggregateProviderImport(page);
+  await importPanel.getByLabel("Sélectionner un relevé IA").setInputFiles({
     name: "organization-usage.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(openAiUsageFixture)),
   });
   await expect(page.getByRole("heading", { name: "Aperçu · 1 ligne(s)" })).toBeVisible();
