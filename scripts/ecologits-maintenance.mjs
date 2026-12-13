@@ -31,6 +31,10 @@ function parsePythonFactors(source) {
   return Object.fromEntries([...source.matchAll(/^([A-Z][A-Z0-9_]+)\s*=\s*(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)/gim)].map((match) => [match[1], Number(match[2])]));
 }
 
+export function isUnavailableNpmVersion(error) {
+  return /HTTP 404/.test(error instanceof Error ? error.message : String(error));
+}
+
 export function compareModels(before, after) {
   const index = (data) => new Map((data.models ?? []).map((model) => [`${model.provider}/${model.name}`, JSON.stringify(stable(model))]));
   const oldModels = index(before);
@@ -62,11 +66,14 @@ export async function check(targetVersion) {
   const version = targetVersion ?? versionFromTag(release.tag_name);
   if (!version) throw new Error(`Latest GitHub release tag is not a stable semantic version: ${release.tag_name}`);
   const [npmTargetText, manifest, vectors] = await Promise.all([
-    jsonText(`https://registry.npmjs.org/${encodeURIComponent(receipt.packageName)}/${version}`),
+    jsonText(`https://registry.npmjs.org/${encodeURIComponent(receipt.packageName)}/${version}`).catch((error) => {
+      if (isUnavailableNpmVersion(error)) return null;
+      throw error;
+    }),
     json(`https://raw.githubusercontent.com/mlco2/ecologits.js/ecologits-v${version}/spec/manifest.json`),
     json(`https://raw.githubusercontent.com/mlco2/ecologits.js/ecologits-v${version}/spec/vectors/estimator.json`),
   ]);
-  const targetNpmInfo = JSON.parse(npmTargetText);
+  const targetNpmInfo = npmTargetText ? JSON.parse(npmTargetText) : null;
   const [currentModels, priorModels, currentFactorSource, priorFactorSource, currentMixes, priorMixes] = await Promise.all([
     json(`https://raw.githubusercontent.com/mlco2/ecologits/${manifest.reference.version}/ecologits/data/models.json`),
     json(`https://raw.githubusercontent.com/mlco2/ecologits/${receipt.pythonVersion}/ecologits/data/models.json`),
@@ -81,7 +88,7 @@ export async function check(targetVersion) {
   const electricityMixChanges = JSON.stringify(stable(currentMixes)) === JSON.stringify(stable(priorMixes)) ? [] : ["electricity_mixes.json changed"];
   const latestReleaseVersion = versionFromTag(release.tag_name);
   const npmLatest = JSON.parse(npmLatestText).version;
-  const npmTarget = targetNpmInfo.version;
+  const npmTarget = targetNpmInfo?.version ?? null;
   const priorVectors = await json(`https://raw.githubusercontent.com/mlco2/ecologits.js/ecologits-v${receipt.packageVersion}/spec/vectors/estimator.json`);
   const scalarVectorMap = (source) => new Map(source.cases.filter((entry) => typeof entry.expected?.energy?.value === "number").map((entry) => [entry.name, JSON.stringify(stable(entry.expected))]));
   const oldVectorMap = scalarVectorMap(priorVectors);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { check, compareModels, validateReleaseTarget, versionFromTag } from "./ecologits-maintenance.mjs";
+import { check, compareModels, isUnavailableNpmVersion, validateReleaseTarget, versionFromTag } from "./ecologits-maintenance.mjs";
 
 test("release resolution requires an exact npm version and matching GitHub tag", () => {
   assert.equal(versionFromTag("ecologits-v3.1.0"), "3.1.0");
@@ -8,6 +8,8 @@ test("release resolution requires an exact npm version and matching GitHub tag",
   assert.doesNotThrow(() => validateReleaseTarget("3.1.0", "3.1.0", "ecologits-v3.1.0"));
   assert.throws(() => validateReleaseTarget("9.9.9", undefined, "ecologits-v9.9.9"), /not installable/);
   assert.throws(() => validateReleaseTarget("3.1.0", "3.1.0", "ecologits-v3.1.1"), /does not identify/);
+  assert.equal(isUnavailableNpmVersion(new Error("GET registry failed with HTTP 404")), true);
+  assert.equal(isUnavailableNpmVersion(new Error("network timeout")), false);
 });
 
 test("model comparison reports additions, removals, architecture, warning and deployment changes", () => {
