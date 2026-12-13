@@ -12,6 +12,6 @@ Résultats : distance, durées distinctes, nombre de groupes, rendez-vous, prove
 
 Preuves attendues : captures Playwright desktop et mobile sur les routes authentifiées et entreprise, parcours clavier, thèmes/modes disponibles, résultat vide, GPS refusé, départ carte, attente, erreurs, action liée. Vérifier comportement, pas seulement les snapshots. Mise à jour des fiches CURRENT concernées après validation.
 
-État de ce lot : les tests ciblés du terrain passent ; le harness navigateur a refusé son lancement avant ouverture du navigateur (`ARTIFACT_DISK_BUDGET_EXCEEDED`, artefacts inactifs au-dessus du budget). Les captures et la vérification responsive réelle restent `BLOCKED`.
+État de ce lot : la suite active du formulaire unique vérifie ses champs opérationnels et ses largeurs desktop/mobile ; le parcours Jour J vérifie les repères de groupes, la copie et l'impression. Les contrôles navigateur d'arrivée, calques et accès contextuels restent à réceptionner par la lane Supabase éphémère en `DEVELOPMENT`. Les contraintes locales de quota ne sont pas une preuve de rendu.
 
 STOP CONDITION : R09–R11 doivent démontrer en navigateur la préparation depuis le formulaire, le rattachement, les alternatives et le rendu réel desktop/mobile ; les propositions ne remplacent pas implicitement l'actif.

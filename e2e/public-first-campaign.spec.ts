@@ -132,6 +132,33 @@ test.describe("campaign 1 - public reading and late authentication", () => {
     await expect(page.getByText("Cartographie des actions", { exact: true })).toBeVisible();
   });
 
+  test("public map contextual action link opens the canonical itinerary form", async ({ page }) => {
+    await stubPublicMapResponse(page, buildPublicMapPayload([{
+      id: "e2e-context-map-action",
+      action_date: "2026-10-01",
+      location_label: "Quai de contexte, 75020 Paris",
+      latitude: 48.8566,
+      longitude: 2.3522,
+      waste_kg: 12,
+      cigarette_butts: 200,
+      status: "approved",
+      created_by_clerk_id: null,
+      record_type: "action",
+      source: "actions",
+    }]));
+    await page.goto("/actions/map", { waitUntil: "domcontentloaded" });
+    await dismissCookies(page);
+    const marker = page.locator(".leaflet-overlay-pane path.leaflet-interactive").last();
+    await expect(marker).toBeVisible({ timeout: 30_000 });
+    await marker.click({ force: true });
+    await expect(page.getByRole("complementary", { name: "Détail de Quai de contexte, 75020 Paris" })).toBeVisible();
+    const contextualLink = page.getByRole("link", { name: "Nouvelle action ici" });
+    await expect(contextualLink).toHaveAttribute("href", "/actions/new?panel=itineraire&lat=48.8566&lng=2.3522");
+    await contextualLink.click();
+    await expect(page).toHaveURL(/\/actions\/new\?panel=itineraire&lat=48\.8566&lng=2\.3522/);
+    await expect(page.getByRole("heading", { name: "Organiser une action" })).toBeVisible();
+  });
+
   test("public directory renders anonymously", async ({ page }) => {
     await page.goto("/sections/annuaire");
     const annuaireTab = page.getByRole("tab", { name: "Annuaire", exact: true });
@@ -194,6 +221,8 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       await page.goto("/actions/new");
       await dismissCookies(page);
       await expect(page.getByRole("region", { name: "Organiser l’action" })).toBeVisible();
+      await expect(page.locator('[data-testid="action-creation-shell"][data-workflow-section="unified"]')).toHaveCount(1);
+      await expect(page.getByRole("heading", { name: "Vérifier et transmettre" })).toHaveCount(0);
       await expect(page.getByLabel(/Titre de l’action/)).toBeVisible();
       await expect(page.getByLabel(/Date prévue/)).toBeVisible();
       await expect(page.getByLabel("Heure de rendez-vous")).toBeVisible();

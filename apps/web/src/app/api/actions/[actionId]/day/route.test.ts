@@ -37,7 +37,18 @@ const dayResponseSchema = z.object({
     equipmentNotProvided: z.array(z.string()),
     refreshmentsProvided: z.array(z.string()),
     volunteerChecklist: z.unknown(),
-    route: z.object({ groups: z.array(z.object({ routeId: z.string(), groupIndex: z.number(), coordinates: z.array(z.tuple([z.number(), z.number()])) })) }).passthrough(),
+    route: z.object({ groups: z.array(z.object({
+      routeId: z.string(),
+      groupIndex: z.number(),
+      coordinates: z.array(z.tuple([z.number(), z.number()])),
+      meetingPoint: z.object({
+        coordinates: z.tuple([z.number(), z.number()]),
+        cumulativeDistanceKm: z.number().nullable(),
+        progress: z.number().nullable(),
+        estimatedDurationMinutes: z.number().nullable(),
+        provenance: z.enum(["final_geometry_midpoint", "manual_midpoint", "legacy_midpoint"]),
+      }).nullable(),
+    })) }).passthrough(),
   }).passthrough(),
 }).passthrough();
 
@@ -110,10 +121,21 @@ describe("GET /api/actions/[actionId]/day", () => {
     expect(response.status).toBe(200);
     expect(body.access).toBe("organizer");
     expect(body.action).toMatchObject({ meetingPoint: "Entrée nord", meetingTime: "09:45", safetyInstructions: "Rester avec le groupe." });
-    expect(body.action.route.groups).toEqual([
-      { routeId: "group-1", groupIndex: 1, coordinates: [[48.85, 2.35], [48.86, 2.36]] },
-      { routeId: "group-2", groupIndex: 2, coordinates: [[48.85, 2.37], [48.86, 2.38]] },
+    expect(body.action.route.groups).toMatchObject([
+      {
+        routeId: "group-1",
+        groupIndex: 1,
+        coordinates: [[48.85, 2.35], [48.86, 2.36]],
+        meetingPoint: { coordinates: [expect.any(Number), expect.any(Number)], provenance: "final_geometry_midpoint" },
+      },
+      {
+        routeId: "group-2",
+        groupIndex: 2,
+        coordinates: [[48.85, 2.37], [48.86, 2.38]],
+        meetingPoint: { coordinates: [expect.any(Number), expect.any(Number)], provenance: "final_geometry_midpoint" },
+      },
     ]);
+    expect(body.action.route.groups[0]?.meetingPoint?.coordinates).not.toEqual(body.action.route.groups[1]?.meetingPoint?.coordinates);
     expect(body.action.equipmentProvided).toEqual(["Pinces de ramassage : 2", "Trousse de premiers secours"]);
     expect(body.action.equipmentNotProvided).toEqual(["Paires de gants : aucune unité fournie"]);
     expect(body.action.refreshmentsProvided).toEqual(["Eau fournie pendant l'action", "Collation prévue après l'action"]);

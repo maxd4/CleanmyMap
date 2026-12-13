@@ -53,9 +53,13 @@ export function buildActionDayBriefingText(briefing: ActionDayBriefing): string 
   ...action.route.groups.map((group) => {
     const departure = group.coordinates[0];
     const arrival = group.coordinates.at(-1);
-    return departure && arrival
+    const routeLine = departure && arrival
       ? `Groupe ${group.groupIndex} — départ ${departure[0].toFixed(5)}, ${departure[1].toFixed(5)} ; arrivée ${arrival[0].toFixed(5)}, ${arrival[1].toFixed(5)} (tracé planifié)`
       : `Groupe ${group.groupIndex} — tracé planifié indisponible`;
+    const meetingPoint = group.meetingPoint?.coordinates;
+    return meetingPoint
+      ? `${routeLine} ; rendez-vous intermédiaire ${meetingPoint[0].toFixed(5)}, ${meetingPoint[1].toFixed(5)}`
+      : routeLine;
   }),
   ...buildBriefingPreparationLines(action),
   ...buildBriefingChecklistLines(action),

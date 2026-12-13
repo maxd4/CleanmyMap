@@ -38,8 +38,9 @@ const briefing = {
 
 describe("action day briefing projection", () => {
   it("includes the active operational trace per group in the copied briefing", () => {
-    const text = buildActionDayBriefingText({ ...briefing, action: { ...briefing.action, route: { ...briefing.action.route, groups: [{ routeId: "route-1", groupIndex: 1, coordinates: [[48.85, 2.35], [48.86, 2.36]] }] } } });
+    const text = buildActionDayBriefingText({ ...briefing, action: { ...briefing.action, route: { ...briefing.action.route, groups: [{ routeId: "route-1", groupIndex: 1, coordinates: [[48.85, 2.35], [48.86, 2.36]], meetingPoint: { coordinates: [48.855, 2.355], cumulativeDistanceKm: 0.67, progress: 0.5, estimatedDurationMinutes: 18, provenance: "final_geometry_midpoint" } }] } } });
     expect(text).toContain("Groupe 1 — départ 48.85000, 2.35000 ; arrivée 48.86000, 2.36000 (tracé planifié)");
+    expect(text).toContain("rendez-vous intermédiaire 48.85500, 2.35500");
   });
   it("contains practical public data and no private preparation notes", () => {
     const text = buildActionDayBriefingText(briefing);

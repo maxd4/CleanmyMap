@@ -127,4 +127,87 @@ test.describe("protected pre-action to bilan lifecycle", () => {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Vérifier et transmettre" })).toBeVisible();
   });
+
+  test("shows the active rendezvous for each group on desktop, mobile, and the copied briefing", async ({ page }) => {
+    await installActionApi(page, "pre_action", true);
+    await page.route(`**/api/actions/${ACTION_ID}/day`, (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        status: "ok",
+        actionId: ACTION_ID,
+        access: "organizer",
+        action: {
+          status: "approved",
+          publishedAt: "2026-11-01T09:00:00.000Z",
+          actionPhase: "pre_action",
+          title: "Cleanwalk E2E",
+          actionDate: "2026-11-22",
+          locationLabel: "Berges",
+          meetingPoint: "Place centrale",
+          meetingTime: "10:00",
+          eventStartTime: "10:00",
+          eventEndTime: "11:00",
+          organizerLabel: "Compte E2E",
+          participantMessage: null,
+          safetyInstructions: null,
+          recommendedMaterials: null,
+          materialsProvided: null,
+          equipmentProvided: [],
+          equipmentNotProvided: [],
+          refreshmentsProvided: [],
+          accessibility: null,
+          accessibilityStatus: "not_evaluated",
+          accessibilityConditionsSource: null,
+          accessibilityConditionsVerifiedAt: null,
+          accessibilityPausePlan: null,
+          accessibilityEarlyDeparturePlan: null,
+          accessibilityAlternativeMissions: [],
+          accessibilityAlternativeRoute: null,
+          acceptedBuddyLabel: null,
+          route: {
+            topology: "point_to_point",
+            departureLabel: "Place centrale",
+            arrivalLabel: "Quai sud",
+            hasSelectedOperationalRoute: true,
+            groups: [1, 2].map((groupIndex) => ({
+              routeId: `active-group-${groupIndex}`,
+              groupIndex,
+              coordinates: [[48.85, 2.35 + groupIndex / 100], [48.86, 2.36 + groupIndex / 100]],
+              meetingPoint: {
+                coordinates: [48.855, 2.355 + groupIndex / 100],
+                cumulativeDistanceKm: 0.67,
+                progress: 0.5,
+                estimatedDurationMinutes: 18,
+                provenance: "final_geometry_midpoint",
+              },
+            })),
+            targetDistanceKm: 1.2,
+            networkDistanceKm: 1.4,
+          },
+          map: { latitude: null, longitude: null, geometrySource: null, hasGeometry: false },
+        },
+      }),
+    }));
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: "http://localhost:3000" });
+    await signIn(page);
+
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/actions/new?space=day&actionId=${ACTION_ID}`, { waitUntil: "domcontentloaded" });
+      await expect(page.getByTestId("action-day-shell")).toBeVisible();
+      await expect(page.getByText("Rendez-vous intermédiaire 48.85500, 2.36500", { exact: true })).toBeVisible();
+      await expect(page.getByText("Rendez-vous intermédiaire 48.85500, 2.37500", { exact: true })).toBeVisible();
+      await expect(page.getByText("Rendez-vous · groupe 1", { exact: true })).toBeVisible();
+      await expect(page.getByText("Rendez-vous · groupe 2", { exact: true })).toBeVisible();
+      await page.emulateMedia({ media: "print" });
+      await expect(page.getByText("Rendez-vous intermédiaire 48.85500, 2.36500", { exact: true })).toBeVisible();
+      await page.emulateMedia({ media: "screen" });
+      await page.getByRole("button", { name: "Copier le briefing" }).click();
+      await expect(page.getByRole("button", { name: "Briefing copié" })).toBeVisible();
+      const copiedBriefing = await page.evaluate(() => navigator.clipboard.readText());
+      expect(copiedBriefing).toContain("rendez-vous intermédiaire 48.85500, 2.36500");
+      expect(copiedBriefing).toContain("rendez-vous intermédiaire 48.85500, 2.37500");
+    }
+  });
 });

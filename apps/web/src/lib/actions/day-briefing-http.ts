@@ -1,5 +1,6 @@
 import type { ActionPreparationReadiness, ActionVolunteerChecklistPublic } from "./action-preparation-checklist";
 import type { WasteCategorySlug } from "@/lib/waste";
+import type { MeetingPointProjection } from "@/lib/route/route-response-contract";
 
 export type ActionDayBriefing = {
   status: "ok";
@@ -48,7 +49,7 @@ export type ActionDayBriefing = {
       arrivalLabel: string | null;
       hasSelectedOperationalRoute: boolean;
       /** Active, protected operational geometry, projected per group for the day briefing. */
-      groups: Array<{ routeId: string; groupIndex: number; coordinates: [number, number][] }>;
+      groups: Array<{ routeId: string; groupIndex: number; coordinates: [number, number][]; meetingPoint: MeetingPointProjection | null }>;
       targetDistanceKm: number | null;
       networkDistanceKm: number | null;
     };

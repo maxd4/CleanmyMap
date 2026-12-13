@@ -44,6 +44,7 @@ type RouteResponseBody = {
     sourcePartial?: boolean;
     truncated?: boolean;
   };
+  riskHeatmap?: unknown;
   routeGeometry?: {
     isLoop?: boolean;
     origin?: [number, number] | null;
@@ -351,6 +352,27 @@ test("route V1 is inert on load and anonymous access stays fail closed", async (
   });
 });
 
+test("open and loop itinerary modes remain selectable in desktop and mobile layouts", async ({ page }) => {
+  await openRoute(page);
+  const loop = page.getByRole("radio", { name: "Boucle" });
+  const open = page.getByRole("radio", { name: "Départ / arrivée" });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(loop).toBeVisible();
+    await expect(open).toBeVisible();
+    await expect(loop).toBeChecked();
+    await open.check();
+    await expect(open).toBeChecked();
+    await loop.check();
+    await expect(loop).toBeChecked();
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      content: document.documentElement.scrollWidth,
+    }));
+    expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+  }
+});
+
 test("GPS browser origin produces one bounded V1 recommendation", async ({ page }) => {
   await preparePage(page);
   const observation = installRouteInstrumentation(page);
@@ -499,6 +521,22 @@ test("map origin is selectable, movable, resettable, and never calls GPS", async
   expect(typeof payloadOrigin.latitude).toBe("number");
   expect(typeof payloadOrigin.longitude).toBe("number");
   expect(body.origin?.source).toBe("map");
+  expect(body.riskHeatmap).toBeTruthy();
+  await expect(page.locator("[data-route-risk-heatmap]")).toBeVisible();
+  const recommendationCountBeforeLayerToggle = observation.requests.length;
+  await page.getByRole("button", { name: "Masquer la projection" }).click();
+  await expect(page.getByRole("button", { name: "Afficher la projection" })).toBeVisible();
+  expect(observation.requests).toHaveLength(recommendationCountBeforeLayerToggle);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const responsiveDimensions = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    content: document.documentElement.scrollWidth,
+    map: document.querySelector(".leaflet-container")?.getBoundingClientRect().width ?? 0,
+  }));
+  expect(responsiveDimensions.content).toBeLessThanOrEqual(responsiveDimensions.viewport + 1);
+  expect(responsiveDimensions.map).toBeGreaterThan(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(observation.requests).toHaveLength(recommendationCountBeforeLayerToggle);
   await expect(page.getByText("Point de départ utilisé : Origine sélectionnée sur la carte")).toBeVisible();
   expect(await getGeolocationCallCount(page)).toBe(0);
   await assertPrivacy(page);

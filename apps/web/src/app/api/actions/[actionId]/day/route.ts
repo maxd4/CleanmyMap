@@ -9,7 +9,7 @@ import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { handleApiError } from "@/lib/http/api-errors";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { loadActionById } from "@/lib/actions/store";
-import { getPublicOperationalRouteSegments, normalizeActionPreparationData } from "@/lib/route/route-operational";
+import { getOperationalRouteMeetingPoint, getPublicOperationalRouteSegments, normalizeActionPreparationData } from "@/lib/route/route-operational";
 import { extractActionMetadataFromNotes } from "@/lib/actions/metadata";
 import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
 import { buildPublicActionPracticalInformation } from "@/lib/actions/participation/group-participation-public-projection";
@@ -99,6 +99,8 @@ function buildDayPayload(
   const metadata = extractActionMetadataFromNotes(action.notes);
   const latitude = finiteCoordinate(action.latitude);
   const longitude = finiteCoordinate(action.longitude);
+  const operationalRoute = preparation.operationalRoute;
+  const routesById = new Map((operationalRoute?.routes ?? []).map((route) => [route.routeId, route]));
   return {
     status: "ok",
     actionId,
@@ -145,7 +147,15 @@ function buildDayPayload(
         departureLabel: firstText(metadata.departureLocationLabel),
         arrivalLabel: firstText(metadata.arrivalLocationLabel),
         hasSelectedOperationalRoute: Boolean(preparation.operationalRoute),
-        groups: getPublicOperationalRouteSegments(preparation.operationalRoute),
+        groups: getPublicOperationalRouteSegments(operationalRoute).map((group) => {
+          const route = routesById.get(group.routeId);
+          return {
+            ...group,
+            meetingPoint: operationalRoute && route
+              ? getOperationalRouteMeetingPoint(operationalRoute, route)
+              : null,
+          };
+        }),
         targetDistanceKm: nullable(preparation.routeTargetDistanceKm),
         networkDistanceKm: nullable(preparation.routeNetworkDistanceKm),
       },
