@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CACHE_ENERGY_REFERENCE, CONTEXT_SENSITIVITIES, estimateCacheGpuEnergy } from "./cleanmymap-cache-energy";
 import { estimateCleanMyMapHybridScenario, geometricMeanEnergyBounds, listHybridScenarioModelOptions, requiresProprietaryReferenceShape } from "./cleanmymap-hybrid-scenario";
+import { resolveEcologitsReferenceIdentity } from "./ecologits-model-reference";
+import { findAiModelArchitectureReference } from "./model-catalog";
 
 const billionTokenWorkload = { split: { processed: 17_000_000, read: 980_000_000, output: 3_000_000 }, requests: null, model: "meta-llama/llama-3.1-70b-instruct" } as const;
 const infrastructure = { region: "US" as const, pue: 1.2, wue: null };
@@ -43,11 +45,52 @@ describe("CleanMyMap cache-aware scenario integration", () => {
     expect(overCapacity.memory).toMatchObject({ fitsAtScenarioBatch: 0, checked: 1, batchSize: 16 });
   });
 
-  it("does not offer proprietary reconstruction unless its exact upstream version and parameter bounds resolve", () => {
-    expect(requiresProprietaryReferenceShape("openai/gpt-5.4")).toBe(false);
-    expect(listHybridScenarioModelOptions().find(option => option.id === "openai/gpt-5.4")).toBeUndefined();
-    const unavailable = estimate("openai/gpt-5.4", 32_000);
-    expect(unavailable.status).toBe("NA");
+  it("requires explicit consent before simulating warning-qualified EcoLogits ranges", () => {
+    const options = listHybridScenarioModelOptions();
+    for (const id of ["openai/gpt-6.2-sol", "openai/gpt-6.2-astra", "openai/gpt-5.4", "anthropic/claude-fable-5.2", "anthropic/claude-haiku-5.5"]) {
+      expect(options.find(option => option.id === id)?.requiresReferenceShape).toBe(true);
+    }
+    expect(requiresProprietaryReferenceShape("openai/gpt-5.4")).toBe(true);
+    expect(options.find(option => option.id === "openai/gpt-5.4")).toMatchObject({
+      requiresReferenceShape: true, warningCodes: ["model-arch-not-released", "model-arch-multimodal"],
+    });
+    const refused = estimate("openai/gpt-5.4", 32_000);
+    expect(refused.status).toBe("NA");
+    expect(refused.reasons).toContain("MODEL_OR_ARCHITECTURE_UNAVAILABLE");
+    const enabled = estimate("openai/gpt-5.4", 32_000, true, 1);
+    expect(enabled.status).toBe("COMPLETE");
+    expect(enabled.usesReferenceShape).toBe(true);
+    expect(enabled.proprietaryReferenceTextOnly).toBe(true);
+    expect(enabled.proprietaryReferenceWarnings).toEqual([
+      { modelId: "openai/gpt-5.4", code: "model-arch-not-released" },
+      { modelId: "openai/gpt-5.4", code: "model-arch-multimodal" },
+    ]);
+    expect(enabled.low.rows[0]?.parameters.activeParameters / 1e9).toBe(45);
+    expect(enabled.high.rows[0]?.parameters.activeParameters / 1e9).toBe(150);
+    expect(enabled.low.rows[0]?.parameters.totalParameters / 1e9).toBe(450);
+    expect(enabled.high.rows[0]?.parameters.totalParameters / 1e9).toBe(450);
+    expect(enabled.memory.checked).toBe(1);
+    expect(enabled.memory.fitsAtScenarioBatch).toBe(1);
+    expect(enabled.low.rows[0]?.memoryCapacity.scenarioBatchSize).toBe(1);
+    expect(enabled.low.rows[0]?.meanContext).toBeGreaterThan(0);
+    expect(enabled.low.rows[0]?.meanContext).toBeLessThanOrEqual(32_000);
+    expect(enabled.reasons).not.toContain("CONTEXT_EXCEEDS_MODEL_LIMIT");
+
+    const identity = findAiModelArchitectureReference("openai/gpt-5.4");
+    expect(identity?.evidence).toBe("ECOLOGITS_REFERENCE");
+    const upstream = resolveEcologitsReferenceIdentity(identity?.evidence === "ECOLOGITS_REFERENCE" ? identity.ecologitsReference : undefined);
+    expect(upstream.status).toBe("RANGE_OR_WARNING");
+    if (upstream.status === "RANGE_OR_WARNING") {
+      expect(upstream.architecture.activeParametersBillion).toEqual({ min: 45, max: 150 });
+      expect(upstream.architecture.totalParametersBillion).toBe(450);
+      expect(upstream.architecture.confidence).toBe("LOW");
+      expect(upstream.provenance.domain).toBe("upstream_architectural_estimate_not_vendor_disclosure");
+    }
+    const historical = ["openai/gpt-6.2-sol", "openai/gpt-6.2-astra", "anthropic/claude-fable-5.2", "anthropic/claude-haiku-5.5"]
+      .map(id => findAiModelArchitectureReference(id))
+      .map(reference => reference?.evidence === "ECOLOGITS_REFERENCE" ? reference.supersededHypothesis?.scenarios.central : undefined);
+    expect(historical).toEqual([{ active: 75, total: 375 }, { active: 325, total: 1500 }, { active: 267, total: 1340 }, { active: 22.5, total: 22.5 }]);
+    expect(requiresProprietaryReferenceShape("unlisted/model")).toBe(false);
     expect(geometricMeanEnergyBounds(4, 9)).toBe(6);
     expect(geometricMeanEnergyBounds(null, 9)).toBeNull();
   });

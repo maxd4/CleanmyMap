@@ -34,6 +34,22 @@ describe("PersonalAiCacheResults hybrid model", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("Résultat NA");
   });
 
+  it("requires consent and keeps EcoLogits warning and text-only qualifications visible", async () => {
+    await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
+      split: { processed: 100, read: 50, output: 20 }, requests: 1, model: "openai/gpt-5.4",
+    }] }} provenance="API" />));
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Résultat NA");
+    expect(container.textContent).toContain("Consentement explicite requis");
+    const hypothesis = [...container.querySelectorAll('input[type="checkbox"]')]
+      .find(input => input.parentElement?.textContent?.includes("simulation hypothétique")) as HTMLInputElement;
+    expect(hypothesis).toBeDefined();
+    await act(async () => { hypothesis.click(); });
+    expect(container.textContent).toContain("simulation limitée au texte qualifié");
+    expect(container.textContent).toContain("model-arch-not-released");
+    expect(container.textContent).toContain("model-arch-multimodal");
+    expect(container.textContent).toContain("Les intervalles ne sont pas des paramètres confirmés par le fournisseur.");
+  });
+
   it("does not infer an agentic context until the user opts in and exposes the editable assumptions", async () => {
     await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
       split: { processed: 100, read: 50, output: 20 }, requests: null, model: "meta-llama/llama-3.1-70b-instruct",

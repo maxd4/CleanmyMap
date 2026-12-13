@@ -13,6 +13,7 @@ export const HYBRID_KV_PRECISION_SCENARIOS = [8, 16] as const;
 export type HybridScenarioGroup = Readonly<{ split: TokenSplit; requests: number | null; model: string | null }>;
 type Bound = Readonly<{ model: HybridModelParameters; architecture: HybridArchitecture; usesReferenceShape: boolean }>;
 type RowEstimate = CacheGpuEstimate & Readonly<{ groupIndex: number; modelId: string }>;
+const ALLOWED_PROPRIETARY_REFERENCE_WARNINGS = new Set(["model-arch-not-released", "model-arch-multimodal"]);
 
 function numericBounds(value: number | { min: number; max: number } | null): readonly [number, number] | null {
   if (typeof value === "number" && Number.isFinite(value) && value > 0) return [value, value];
@@ -21,13 +22,34 @@ function numericBounds(value: number | { min: number; max: number } | null): rea
   return null;
 }
 
-export function requiresProprietaryReferenceShape(modelName: string | null): boolean {
-  if (!modelName || resolveHybridModelConfiguration(modelName, null)) return false;
+type ProprietaryReferenceEligibility = Readonly<{
+  eligible: boolean;
+  active: readonly [number, number] | null;
+  total: readonly [number, number] | null;
+  warningCodes: readonly string[];
+  limitations: readonly string[];
+}>;
+
+/** One policy for selector, calculation and result qualification. EcoLogits warnings stay visible. */
+function proprietaryReferenceEligibility(modelName: string | null): ProprietaryReferenceEligibility {
+  const unavailable = { eligible: false, active: null, total: null, warningCodes: [], limitations: [] } as const;
+  if (!modelName || resolveHybridModelConfiguration(modelName, null)) return unavailable;
   const reference = findAiModelArchitectureReference(modelName);
-  if (reference?.evidence !== "ECOLOGITS_REFERENCE" || reference.ecologitsReference?.exactVersion !== true) return false;
+  if (reference?.evidence !== "ECOLOGITS_REFERENCE" || reference.ecologitsReference?.exactVersion !== true) return unavailable;
   const resolved = resolveEcologitsReferenceIdentity(reference.ecologitsReference);
-  return resolved.status !== "UNAVAILABLE" && (resolved.status !== "RANGE_OR_WARNING" || resolved.architecture.warningCodes.length === 0)
-    && numericBounds(resolved.architecture.activeParametersBillion) !== null && numericBounds(resolved.architecture.totalParametersBillion) !== null;
+  if (resolved.status !== "RANGE_OR_WARNING") return unavailable;
+  const { warningCodes } = resolved.architecture;
+  const active = numericBounds(resolved.architecture.activeParametersBillion);
+  const total = numericBounds(resolved.architecture.totalParametersBillion);
+  const parametersValid = !!active && !!total && total[0] >= active[0] && total[1] >= active[1];
+  const warningsQualified = warningCodes.includes("model-arch-not-released")
+    && warningCodes.every(code => ALLOWED_PROPRIETARY_REFERENCE_WARNINGS.has(code));
+  return { eligible: warningsQualified && parametersValid, active, total, warningCodes,
+    limitations: resolved.provenance.limitations };
+}
+
+export function requiresProprietaryReferenceShape(modelName: string | null): boolean {
+  return proprietaryReferenceEligibility(modelName).eligible;
 }
 
 function modelBounds(modelName: string | null, allowReferenceShape: boolean): readonly [Bound, Bound] | null {
@@ -37,13 +59,10 @@ function modelBounds(modelName: string | null, allowReferenceShape: boolean): re
     const bound = { model: documented.model, architecture: documented.architecture, usesReferenceShape: false };
     return [bound, bound];
   }
-  const reference = findAiModelArchitectureReference(modelName);
-  if (reference?.evidence !== "ECOLOGITS_REFERENCE" || reference.ecologitsReference?.exactVersion !== true || !allowReferenceShape) return null;
-  const resolved = resolveEcologitsReferenceIdentity(reference.ecologitsReference);
-  if (resolved.status === "UNAVAILABLE" || (resolved.status === "RANGE_OR_WARNING" && resolved.architecture.warningCodes.length > 0)) return null;
-  const active = numericBounds(resolved.architecture.activeParametersBillion);
-  const total = numericBounds(resolved.architecture.totalParametersBillion);
-  if (!active || !total || total[0] < active[0] || total[1] < active[1]) return null;
+  if (!allowReferenceShape) return null;
+  const eligibility = proprietaryReferenceEligibility(modelName);
+  const { active, total } = eligibility;
+  if (!eligibility.eligible || !active || !total) return null;
   const makeBound = (index: 0 | 1): Bound => {
     const activeParameters = active[index] * 1e9;
     return { model: { activeParameters, totalParameters: total[index] * 1e9 },
@@ -54,18 +73,12 @@ function modelBounds(modelName: string | null, allowReferenceShape: boolean): re
   return [low, high];
 }
 
-export function listHybridScenarioModelOptions(): readonly Readonly<{ id: string; name: string; requiresReferenceShape: boolean }>[] {
-  const options: Array<{ id: string; name: string; requiresReferenceShape: boolean }> = [];
+export function listHybridScenarioModelOptions(): readonly Readonly<{ id: string; name: string; requiresReferenceShape: boolean; warningCodes: readonly string[] }>[] {
+  const options: Array<{ id: string; name: string; requiresReferenceShape: boolean; warningCodes: readonly string[] }> = [];
   for (const { id, name } of listAiModelSelections()) {
-    if (resolveHybridModelConfiguration(id, null)) { options.push({ id, name, requiresReferenceShape: false }); continue; }
-    const reference = findAiModelArchitectureReference(id);
-    const resolution = reference?.evidence === "ECOLOGITS_REFERENCE" && reference.ecologitsReference?.exactVersion === true
-      ? resolveEcologitsReferenceIdentity(reference.ecologitsReference) : null;
-    if (resolution && resolution.status !== "UNAVAILABLE"
-      && (resolution.status !== "RANGE_OR_WARNING" || resolution.architecture.warningCodes.length === 0)
-      && numericBounds(resolution.architecture.activeParametersBillion) && numericBounds(resolution.architecture.totalParametersBillion)) {
-      options.push({ id, name, requiresReferenceShape: true });
-    }
+    if (resolveHybridModelConfiguration(id, null)) { options.push({ id, name, requiresReferenceShape: false, warningCodes: [] }); continue; }
+    const eligibility = proprietaryReferenceEligibility(id);
+    if (eligibility.eligible) options.push({ id, name, requiresReferenceShape: true, warningCodes: eligibility.warningCodes });
   }
   return options;
 }
@@ -163,6 +176,8 @@ export function estimateCleanMyMapHybridScenario(input: {
   }).length;
   const includedRows = [...selectedLow, ...selectedHigh];
   const referenceShapesUsed = includedRows.some(row => row.architecture.qualification === "EXPLICIT_LLAMA_REFERENCE_SHAPE");
+  const proprietaryReferences = [...new Set(includedRows.filter(row => row.architecture.qualification === "EXPLICIT_LLAMA_REFERENCE_SHAPE").map(row => row.modelId))]
+    .map(modelId => ({ modelId, ...proprietaryReferenceEligibility(modelId) }));
   const kvPrecisionAssumed = input.groups.some(group => {
     const bounds = modelBounds(group.model, input.allowProprietaryReferenceShape);
     return !bounds || bounds[0].architecture.kvPrecisionBits == null;
@@ -174,6 +189,9 @@ export function estimateCleanMyMapHybridScenario(input: {
   return { status, low, high, center, rowsCount, calculableCount, skippedCount, contextNotQualified,
     reasons: [...new Set([...lowRows.reasons, ...highRows.reasons, ...(contextNotQualified ? ["CONTEXT_DISTRIBUTION_NOT_DECLARED"] : [])])],
     usesReferenceShape: referenceShapesUsed,
+    proprietaryReferenceWarnings: proprietaryReferences.flatMap(reference => reference.warningCodes.map(code => ({ modelId: reference.modelId, code }))),
+    proprietaryReferenceLimitations: proprietaryReferences.flatMap(reference => reference.limitations),
+    proprietaryReferenceTextOnly: referenceShapesUsed,
     usesArchitecturalRange: low.rows.some((row, index) => row.parameters.activeParameters !== high.rows[index]?.parameters.activeParameters
       || row.parameters.totalParameters !== high.rows[index]?.parameters.totalParameters),
     assumedContextTokens: hasUnknownRequestCount && input.allowAgenticContextHypothesis ? input.contextTokens : null,
