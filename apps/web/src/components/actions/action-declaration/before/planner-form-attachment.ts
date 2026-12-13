@@ -23,7 +23,7 @@ export function buildFormPlannerOptions(form: FormState): Partial<RouteOptions> 
     : undefined;
   const volunteers = Number(form.volunteersCount);
   const validVolunteers = Number.isInteger(volunteers) && volunteers >= 1 && volunteers <= 100;
-  const groupCount = form.operationalRoute?.plannerGroupCount;
+  const groupCount = form.organizationalRelations?.expectedTeamCount ?? form.operationalRoute?.plannerGroupCount;
   const start = normalizeClockTime(form.departureTime);
   const end = normalizeClockTime(form.eventEndTime);
   const date = /^\d{4}-\d{2}-\d{2}$/.test(form.actionDate) ? form.actionDate : null;
@@ -34,7 +34,7 @@ export function buildFormPlannerOptions(form: FormState): Partial<RouteOptions> 
     ...(origin ? { startLocation: { mode: "precise", label: form.departureLocationLabel.trim() || form.locationLabel.trim() || "Coordonnées du formulaire", origin } } : {}),
     ...(routeTopology === "open" && arrival ? { arrival } : {}),
     ...(validVolunteers ? { volunteers } : {}),
-    ...(validVolunteers && groupCount && groupCount <= volunteers ? { groupCount } : {}),
+    ...(validVolunteers && groupCount && groupCount <= 12 && groupCount <= volunteers ? { groupCount } : {}),
     ...(date && start ? { scheduledStartAt: `${date}T${start}` } : {}),
     // Without an explicit next-day date, an earlier end must not be reinterpreted.
     ...(date && start && end && end > start ? { scheduledEndAt: `${date}T${end}` } : {}),
@@ -69,6 +69,8 @@ export function buildPlannerAttachmentUpdates(
   if (!isRoutePlannerProofShape(plannerProof) || !Number.isFinite(now) || Date.parse(plannerProof.expiresAt) <= now || plannerProof.expiresAt !== handoff.expiresAt) return null;
   if (!isRouteCalibrationContext(calibration) || !calibration.plannerSnapshot) return null;
 
+  const expectedTeams = form.organizationalRelations?.expectedTeamCount;
+  if (expectedTeams && route.plannerGroupCount !== expectedTeams) return null;
   const prepared = handoff.preparationData;
   const plannedDate = prepared?.actionDate;
   const plannedDeparture = prepared?.departureTime;

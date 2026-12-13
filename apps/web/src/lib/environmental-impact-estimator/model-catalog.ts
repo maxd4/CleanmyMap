@@ -27,6 +27,16 @@ export type AiModelArchitecture = {
   readonly activeParametersBillion: number | null;
   /** Indique si le modèle est un modèle de raisonnement (reasoning / thinking model) */
   readonly isReasoningModel: boolean;
+  /** Exact documented transformer shape for the cache-aware analytical estimator, when available. */
+  readonly cacheEnergyArchitecture?: {
+    readonly layers: number;
+    readonly modelDimension: number;
+    readonly queryHeads: number;
+    readonly kvHeads: number;
+    readonly headDimension: number;
+    readonly attentionMechanism: "MHA" | "GQA" | "MQA";
+    readonly source: string;
+  };
 };
 
 export type AiModelHoster = {
@@ -363,6 +373,8 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
       totalParametersBillion: 8.03,
       activeParametersBillion: 8.03,
       isReasoningModel: false,
+      cacheEnergyArchitecture: { layers: 32, modelDimension: 4096, queryHeads: 32, kvHeads: 8, headDimension: 128,
+        attentionMechanism: "GQA", source: "https://huggingface.co/meta-llama/Meta-Llama-3.1-8B-Instruct/blob/main/config.json" },
     },
     ecologitsReference: { provider: "huggingface_hub", name: "meta-llama/Meta-Llama-3.1-8B-Instruct", exactVersion: true },
     possibleHosters: [
@@ -389,6 +401,8 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
       totalParametersBillion: 70.55,
       activeParametersBillion: 70.55,
       isReasoningModel: false,
+      cacheEnergyArchitecture: { layers: 80, modelDimension: 8192, queryHeads: 64, kvHeads: 8, headDimension: 128,
+        attentionMechanism: "GQA", source: "https://huggingface.co/meta-llama/Meta-Llama-3.1-70B-Instruct/blob/main/config.json" },
     },
     ecologitsReference: { provider: "huggingface_hub", name: "meta-llama/Meta-Llama-3.1-70B-Instruct", exactVersion: true },
     possibleHosters: [
@@ -415,6 +429,8 @@ export const AI_MODEL_CATALOG: readonly AiModelRecord[] = [
       totalParametersBillion: 405.85,
       activeParametersBillion: 405.85,
       isReasoningModel: false,
+      cacheEnergyArchitecture: { layers: 126, modelDimension: 16384, queryHeads: 128, kvHeads: 8, headDimension: 128,
+        attentionMechanism: "GQA", source: "https://huggingface.co/meta-llama/Meta-Llama-3.1-405B-Instruct/blob/main/config.json" },
     },
     ecologitsReference: { provider: "huggingface_hub", name: "meta-llama/Meta-Llama-3.1-405B-Instruct", exactVersion: true },
     possibleHosters: [

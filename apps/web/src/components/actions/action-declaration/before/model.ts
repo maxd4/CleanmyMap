@@ -55,6 +55,7 @@ export type ActionBeforeDeclarationFormProps = {
   preparationContext?: ActionPreparationContext;
   renderRoutePlanner?: (context: ActionBeforeRoutePlannerContext) => ReactNode;
   plannerOnly?: boolean;
+  initialRouteMode?: "generate";
   activeSection?: "all" | ActionCreationSectionId;
   onEditDefinition?: (field?: string) => void;
   actionBar?: ActionCreationActionBarConfig;

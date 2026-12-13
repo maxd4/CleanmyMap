@@ -1,6 +1,6 @@
 # 04 | UX/UI carte et formulaire (P1)
 
-Candidats 02/03 retirent le CTA de création du planner intégré, affichent un état de rattachement et sortent son accès des options avancées. Ils ne constituent pas encore la refonte carte-first. Owner : `RouteSection`, `RouteResults`, `route-map.tsx`, `terrain-action-section.tsx`, composants du design system. Préserver Leaflet/CARTO et leurs géométries, les modes d'affichage canoniques, clair/sombre et navigation clavier.
+Les lots 02/03 intègrent le planner au formulaire et retirent son CTA de création autonome dans ce contexte. Le terrain expose carte et paramètres sur mobile par panneaux accessibles et garde les éditeurs GPX, description, arrivée et itinéraire opérationnel existants. Owner : `RouteSection`, `RouteResults`, `route-map.tsx`, `terrain-action-section.tsx`, composants du design system. Préserver Leaflet/CARTO et leurs géométries, les modes d'affichage canoniques, clair/sombre et navigation clavier.
 
 ## Composition cible
 
@@ -12,4 +12,4 @@ Résultats : distance, durées distinctes, nombre de groupes, rendez-vous, prove
 
 Preuves : captures Playwright desktop et mobile sur les routes authentifiées et entreprise, parcours clavier, thèmes/modes disponibles, résultat vide, GPS refusé, départ carte, attente, erreurs, action liée. Vérifier comportement, pas seulement les snapshots. Mettre à jour fiches CURRENT concernées.
 
-STOP CONDITION : un nouvel utilisateur peut préparer un parcours sans quitter son formulaire ; carte et commandes restent utilisables au mobile et desktop sans double saisie, ni disparition de fonctions.
+STOP CONDITION : R09–R11 doivent démontrer préparation depuis formulaire, rattachement, alternatives et rendu réel aux formats desktop et mobile ; les propositions ne remplacent pas implicitement l'actif.

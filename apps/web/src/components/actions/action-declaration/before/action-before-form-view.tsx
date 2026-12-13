@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { IdentityAndSharingSection } from "./identity-and-sharing-section";
@@ -41,6 +41,10 @@ export function ActionBeforeFormView({
   onFormalitiesReadiness,
   onRetryDraftLoad,
   actionBar,
+  routePlanner,
+  initialRouteMode,
+  publicationControls,
+  publicationPending = false,
 }: {
   activeSection: "all" | ActionCreationSectionId;
   onEditDefinition?: (field?: string) => void;
@@ -73,6 +77,10 @@ export function ActionBeforeFormView({
   onFormalitiesReadiness?: (readiness: { known: boolean; blocked: boolean }) => void;
   onRetryDraftLoad?: () => void;
   actionBar: ActionCreationActionBarConfig;
+  routePlanner?: ReactNode;
+  initialRouteMode?: "generate";
+  publicationControls?: ReactNode;
+  publicationPending?: boolean;
 }) {
   const sectioned = activeSection !== "all";
   const [pendingRouteReferenceImage, setPendingRouteReferenceImage] = useState<File | null>(null);
@@ -100,6 +108,7 @@ export function ActionBeforeFormView({
         <ActionBeforePersistenceStatus status={persistenceStatus} onRetry={onRetryDraftLoad} />
         {sectioned ? null : <CmmCard tone="emerald" variant="default" size="md"><h2 className="text-xl font-black tracking-tight text-emerald-950">Préparer une action future</h2></CmmCard>}
         <form onSubmit={(event) => { void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ handleSubmit(event); }} className="space-y-3">
+          <fieldset disabled={publicationPending} className="min-w-0 space-y-3 border-0 p-0">
           {sectioned ? (
             <ActionBeforeSectionedContent
               activeSection={activeSection}
@@ -124,6 +133,9 @@ export function ActionBeforeFormView({
               organizationScoped={organizationScoped}
               organizationName={organizationName}
               onFormalitiesReadiness={onFormalitiesReadiness}
+              routePlanner={routePlanner}
+              initialRouteMode={initialRouteMode}
+              persistedMaterialActionId={actionBar.isAuthenticated ? actionId : null}
             />
           ) : (
             <>
@@ -136,8 +148,10 @@ export function ActionBeforeFormView({
             </>
           )}
           {pendingRouteReferenceImage && routeReferenceUploadError ? <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800" role="alert">{routeReferenceUploadError}{actionId ? <button type="button" className="ml-2 font-bold underline" onClick={() => { pendingUploadAttemptRef.current = null; setRouteReferenceUploadError(null); setRouteReferenceUploadRetry((count) => count + 1); }}>Réessayer</button> : null}</p> : null}
-          <ActionCreationActionBar config={actionBar} submissionPending={submissionState === "pending"} />
+          <ActionCreationActionBar config={actionBar} submissionPending={submissionState === "pending" || publicationPending} />
+          </fieldset>
         </form>
+        {publicationControls}
       </div>
     </div>
   );

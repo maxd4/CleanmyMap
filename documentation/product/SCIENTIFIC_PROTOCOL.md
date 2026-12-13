@@ -797,7 +797,7 @@ individuelle, la part estimée à partir d'agrégats et la part non calculable
 restent séparées. Les compteurs absents restent `null`; un zéro n'est conservé
 que s'il est explicitement rapporté.
 
-La méthode cache-aware CleanMyMap suit les équations 13–23 et les tableaux
+Le moteur énergétique cache-aware CleanMyMap suit les équations 13–22 et les tableaux
 IX–XI de Vartziotis et al. ([arXiv:2611.20873v1](https://arxiv.org/html/2611.20873v1)). Pour chaque inférence,
 `T_fresh = entrée traitée (cache écrit inclus)`, `T_cached = cache lu`,
 `T_ctx = T_fresh + T_cached` et
@@ -805,6 +805,8 @@ IX–XI de Vartziotis et al. ([arXiv:2611.20873v1](https://arxiv.org/html/2611.2
 cache participent donc à l'attention complète. Leurs lectures sont comptées
 une fois dans ce terme d'attention; aucun coût fixe par token caché ni seconde
 lecture séparée ne leur est imputé.
+L'équation 23 porte sur le carbone incorporé; elle est hors de ce moteur
+énergétique et n'est pas comprise dans les huit contributions ci-dessous.
 
 La décomposition est conservée en huit postes, en joules : (1) calcul dense de
 prétraitement `α K N T_fresh`, (2) attention du prétraitement
@@ -822,12 +824,36 @@ l'équation 20 (80 GB par GPU, arrondi à la puissance de deux supérieure).
 Le terme GPU analytique représente déjà le modèle entier et n'est jamais
 multiplié par le nombre de GPU.
 
-Quand les dimensions du modèle ne sont pas publiées, la forme est explicitement
-`ASSUMPTION`: `L` et `d` sont dérivés de N avec la relation `N ≈ 12 L d²` et
-le rapport d'aspect Llama‑3 70B; `d_KV=1 024` suit l'hypothèse GQA de l'étude.
+Quand des dimensions documentées et liées à la version existent, le moteur les
+utilise avec leur mécanisme d'attention et leur source. La compatibilité des
+têtes MHA/GQA/MQA est vérifiée indépendamment des nombres de paramètres. MLA,
+attention sparse, locale ou hybride ne sont pas ramenées à une GQA globale.
+Quand la forme n'est pas documentée, seul un scénario explicite
+`EXPLICIT_LLAMA_REFERENCE_SHAPE` peut utiliser `L` et `d` dérivés de N par
+`N ≈ 12 L d²`, le rapport d'aspect Llama‑3 70B et `d_KV=1 024`; ce scénario
+reste une extrapolation d'architecture, jamais une architecture observée.
+Les dimensions documentées n'annulent pas les limites de calibration: la taille
+du modèle, la longueur du contexte, l'architecture et le matériel sont qualifiés
+séparément. Les coefficients publiés restent ceux du scénario GH200; un autre
+accélérateur importé entraîne une substitution GH200 explicitement signalée.
+La capacité est contrôlée pour les poids et le cache KV au batch de référence
+16, en conservant l'allocation GPU de l'équation 20 fondée sur les poids seuls;
+le contrôle n'augmente ni ne réduit silencieusement le nombre de GPU.
+Une ventilation non calculable, une capacité dépassée ou une contribution hors
+périmètre produit un résultat partiel/NA et garde ses compteurs connus visibles.
+
+Le tableau II donne, pour l'appel typique Claude Sonnet 4.6, 804 tokens nouveaux,
+153 355 tokens lus en cache et 389 tokens générés, avec un résultat hybride
+cache-aware de 11,5 Wh. Ce nombre publié n'est pas reproduit comme vecteur
+validé: le tableau ne rend pas identifiables les paramètres actifs/total exacts,
+la latence effective de cet appel ni la convention exacte de scénario/allocation
+incorporée utilisée pour cette ligne. Le test numérique indépendant conserve les
+trois compteurs et calcule les huit postes sous une architecture Llama‑3.1‑70B
+documentée et le scénario GH200 explicite; il vérifie les équations, sans
+prétendre reproduire les 11,5 Wh de Claude.
+
 Une architecture scalaire contradictoire, asymétrique, seulement hypothétique,
-ou inconnue ne reçoit pas de résultat hybride. Cette approximation n'est ni
-une architecture observée ni une validation spécifique au modèle. Batch par
+ou inconnue ne reçoit pas de résultat hybride. Batch par
 défaut 16; le temps de génération alloué aux serveurs est limité par la latence
 mesurée lorsqu'elle est disponible, sinon estimé par l'équation 21. Le poste
 serveur suit l'équation 22 (`1 200 W` pour 8 GPU), puis le PUE par défaut `1,20`

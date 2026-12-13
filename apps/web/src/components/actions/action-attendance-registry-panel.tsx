@@ -28,7 +28,7 @@ export function ActionAttendanceRegistryEntryPoint({ actionId, mode }: { actionI
   return <ActionAttendanceRegistryPanel actionId={actionId} mode={mode} />;
 }
 
-export function ActionAttendanceRegistryPanel({ actionId, mode }: { actionId: string; mode: AttendanceRegistryMode }) {
+export function ActionAttendanceRegistryPanel({ actionId, mode, showEquipmentNeeds = true }: { actionId: string; mode: AttendanceRegistryMode; showEquipmentNeeds?: boolean }) {
   const { snapshot, loadState, errorMessage, busyKey, mutate, refresh } = useActionAttendanceRegistry(actionId);
   const [label, setLabel] = useState("");
   const [selectedUser, setSelectedUser] = useState<ChatUserOption | null>(null);
@@ -71,7 +71,7 @@ export function ActionAttendanceRegistryPanel({ actionId, mode }: { actionId: st
     forecastDefaults: EMPTY_DEMOGRAPHIC_COUNTS,
     observed: EMPTY_DEMOGRAPHIC_COUNTS,
   };
-  return <div className="space-y-4"><ActionEquipmentNeedsPanel actionId={actionId} authenticated /><CmmCard as="section" tone="violet" variant="outlined" size="md" data-testid={`action-attendance-registry-${mode}`}>
+  return <div className="space-y-4">{showEquipmentNeeds ? <ActionEquipmentNeedsPanel actionId={actionId} authenticated /> : null}<CmmCard as="section" tone="violet" variant="outlined" size="md" data-testid={`action-attendance-registry-${mode}`}>
     <div className="space-y-4">
       <header><p className="text-xs font-black uppercase tracking-wide text-violet-700">Gestion de l’action</p><h2 className="mt-1 text-xl font-black text-violet-950">{mode === "day" ? "Feuille d’appel" : mode === "preparation" ? "Liste d’appel et personnes attendues" : "Gestion du bilan"}</h2><p className="mt-1 text-sm text-violet-900">Le registre nominatif reste privé et distinct des inscriptions confirmées et des participations finales.</p>{mode === "preparation" ? <p className="mt-1 text-sm text-violet-900">Les inscriptions confirmées apparaissent ici après synchronisation. Une identité ajoutée librement ne crée ni inscription ni compte.</p> : null}</header>
       {loadState === "loading" ? <p role="status" className="text-sm">Chargement du registre…</p> : null}

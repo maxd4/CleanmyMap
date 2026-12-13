@@ -1,6 +1,9 @@
 "use client";
 
 import { ClipboardList } from "lucide-react";
+import { CmmButton } from "@/components/ui/cmm-button";
+import { InterventionModeFields } from "./intervention-mode-fields";
+import { PreparationParticipantMessageField } from "./preparation-and-safety-section";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
 import { ActionFormDisclosureSummary } from "../action-form-disclosure-summary";
@@ -32,6 +35,7 @@ type IdentityAndSharingSectionProps = BaseSectionProps & {
   organizationScoped?: boolean;
   organizationName?: string;
   isExistingAction?: boolean;
+  unifiedPreparation?: boolean;
 };
 
 export function IdentityAndSharingSection({
@@ -47,6 +51,7 @@ export function IdentityAndSharingSection({
   organizationScoped = false,
   organizationName,
   isExistingAction = false,
+  unifiedPreparation = false,
   hasAttemptedSubmit,
   validationIssueFields,
 }: IdentityAndSharingSectionProps) {
@@ -75,6 +80,10 @@ export function IdentityAndSharingSection({
           missingOrganizer={missingAssociation}
           missingVolunteersCount={Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "volunteersCount"))}
         />
+        {unifiedPreparation ? <div className="space-y-2">
+          <InterventionModeFields form={form} updateFields={applyUpdates} />
+          {!actionId ? <CmmButton type="submit" tone="secondary" size="sm">Enregistrer pour gérer les équipes</CmmButton> : null}
+        </div> : null}
         <AssociatedAccountsFields form={form} updateField={updateField} currentUserId={userMetadata.userId} />
 
         <section aria-labelledby="participants-and-teams-title" className="space-y-2 border-t border-slate-200 pt-3">
@@ -93,6 +102,7 @@ export function IdentityAndSharingSection({
             organizationScoped={organizationScoped}
             onAccessModeChange={(next) => updateField("accessMode", next)}
           />
+          {unifiedPreparation ? <PreparationParticipantMessageField form={form} updateField={updateField} /> : null}
         </section>
     </div>
   );

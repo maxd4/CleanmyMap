@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { estimatePhysicalInferences, exportRedactedInferenceRecords, normalizePhysicalInference, parseCodexInferenceTraceJsonl, parseRedactedInferenceExport } from "./cleanmymap-request-usage";
+import { estimatePhysicalInferences, exportRedactedInferenceRecords, normalizePhysicalInference, parseCodexInferenceTraceJsonl, parseRedactedInferenceExport, resolveHybridModelConfiguration } from "./cleanmymap-request-usage";
 
-const rec = (id: string, processedInputTokens: number, outputTokens: number) => ({ inferenceId: id, timestamp: "2026-12-11T12:00:00Z", model: "meta-llama/llama-3.1-70b-instruct", modelVersion: "1", processedInputTokens, cacheReadTokens: 0, outputTokens, latencyMs: null, provider: "local", region: null, accelerator: null });
+const rec = (id: string, processedInputTokens: number, outputTokens: number) => ({ inferenceId: id, timestamp: "2026-12-11T12:00:00Z", model: "meta-llama/llama-3.1-70b-instruct", modelVersion: "3.1", processedInputTokens, cacheReadTokens: 0, outputTokens, latencyMs: null, provider: "local", region: null, accelerator: null });
 describe("physical inference energy from explicit request records", () => {
   it("sums per-request context-output products, so equal totals can have different energy", () => {
     const concentrated = estimatePhysicalInferences([rec("a", 100, 100), rec("b", 0, 0)]);
@@ -9,16 +9,17 @@ describe("physical inference energy from explicit request records", () => {
     expect(concentrated.energy?.gpuJ).not.toBe(distributed.energy?.gpuJ);
     expect(concentrated.individualShare).toBe(1);
   });
-  it("preserves model identity changes and evaluates each call independently", () => {
+  it("preserves model identity changes and marks scalar-only architectures non-calculable", () => {
     const report = estimatePhysicalInferences([
-      { ...rec("before", 40, 20), model: "meta-llama/llama-3.1-70b-instruct", modelVersion: "1" },
-      { ...rec("after", 60, 30), model: "qwen/qwen-2.5-72b-instruct", modelVersion: "2" },
+      { ...rec("before", 40, 20), model: "meta-llama/llama-3.1-70b-instruct", modelVersion: "3.1" },
+      { ...rec("after", 60, 30), model: "qwen/qwen-2.5-72b-instruct", modelVersion: "2.5" },
     ]);
-    expect(report.records.map(({ model, modelVersion }) => [model, modelVersion])).toEqual([["meta-llama/llama-3.1-70b-instruct", "1"], ["qwen/qwen-2.5-72b-instruct", "2"]]);
+    expect(report.records.map(({ model, modelVersion }) => [model, modelVersion])).toEqual([["meta-llama/llama-3.1-70b-instruct", "3.1"], ["qwen/qwen-2.5-72b-instruct", "2.5"]]);
+    expect(report.energyStatus).toBe("PARTIAL");
     expect(report.energy?.gpuJ).toBeCloseTo(
-      estimatePhysicalInferences([{ ...rec("before", 40, 20), model: "meta-llama/llama-3.1-70b-instruct", modelVersion: "1" }]).energy!.gpuJ
-      + estimatePhysicalInferences([{ ...rec("after", 60, 30), model: "qwen/qwen-2.5-72b-instruct", modelVersion: "2" }]).energy!.gpuJ,
+      estimatePhysicalInferences([{ ...rec("before", 40, 20), model: "meta-llama/llama-3.1-70b-instruct", modelVersion: "3.1" }]).energy!.gpuJ,
     );
+    expect(report.nonCalculableShare).toBe(.5);
   });
   it("deduplicates identical inference ids and excludes contradictory IDs", () => {
     const report = estimatePhysicalInferences([rec("same", 3, 4), rec("same", 3, 4), rec("bad", 1, 2), rec("bad", 8, 2)]);
@@ -45,6 +46,28 @@ describe("physical inference energy from explicit request records", () => {
     expect(cacheOnly.qualifications).toContain("CACHE_ONLY_UNMODELED");
     const extrapolated = estimatePhysicalInferences([{...rec("large", 10, 5), model:"meta-llama/llama-3.1-405b-instruct"}]);
     expect(extrapolated.qualifications).toContain("OUTSIDE_CALIBRATION_RANGE");
+  });
+  it("uses catalogued dimensions but refuses scalar-only proprietary and mismatched model identities", () => {
+    expect(resolveHybridModelConfiguration("meta-llama/llama-3.1-70b-instruct", "3.1")?.architecture).toMatchObject({
+      layers: 80, modelDimension: 8192, kvDimension: 1024, attentionMechanism: "GQA", qualification: "DOCUMENTED_ARCHITECTURE",
+    });
+    expect(resolveHybridModelConfiguration("meta-llama/llama-3.1-70b-instruct", "3.0")).toBeNull();
+    expect(resolveHybridModelConfiguration("deepseek/deepseek-v4-pro-0813", "DeepSeek-V4-Pro-0813")).toBeNull();
+  });
+  it("uses imported hardware metadata only to qualify the explicit GH200 reference and reports capacity separately", () => {
+    const report = estimatePhysicalInferences([{ ...rec("hardware", 804, 389), cacheReadTokens: 153_355, accelerator: "H100" }]);
+    expect(report.energy?.importedAccelerators).toEqual(["H100"]);
+    expect(report.qualifications).toContain("REFERENCE_GH200_SUBSTITUTION");
+    expect(report.qualifications).toContain("OUTSIDE_CONTEXT_VALIDATION");
+    expect(report.qualifications).toContain("KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE");
+    expect(report.energy?.memoryCapacity).toMatchObject({ checkedInferences: 1, fitsWeightOnlyReference: 0 });
+  });
+  it("retains source-backed imported dimensions and refuses unsupported MLA attention", () => {
+    const architecture = { layers: 64, modelDimension: 8192, kvDimension: 512, attentionMechanism: "MLA", modelVersion: "3.1", source: "https://example.test/model-config" };
+    const report = estimatePhysicalInferences([{ ...rec("mla", 100, 10), architecture }]);
+    expect(report.records[0]?.architecture?.attentionMechanism).toBe("MLA");
+    expect(report.energy).toBeNull();
+    expect(report.qualifications).toContain("UNSUPPORTED_ATTENTION_ARCHITECTURE");
   });
   it("rejects non-text inference identifiers", () => {
     expect(() => parseRedactedInferenceExport({schema:"cmm-physical-inferences-v1",records:[{inferenceId:12}]})).toThrow("INVALID_INFERENCE_IDENTITY");

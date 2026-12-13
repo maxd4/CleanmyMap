@@ -73,6 +73,17 @@ describe("route draft storage contract", () => {
     expect(readRouteDraftOptions(storage)).toEqual(mapOptions);
   });
 
+  it.each(["address", "gps"] as const)("restores an open-route arrival selected by %s", (source) => {
+    const storage = new MemoryStorage();
+    const options: RouteOptions = {
+      ...nonDefaultOptions,
+      routeTopology: "open",
+      arrival: { latitude: 48.86, longitude: 2.35, source },
+    };
+    writeRouteDraftOptions(storage, options);
+    expect(readRouteDraftOptions(storage)).toEqual(options);
+  });
+
   it("uses canonical defaults for corrupt or incompatible drafts", () => {
     const storage = new MemoryStorage();
 

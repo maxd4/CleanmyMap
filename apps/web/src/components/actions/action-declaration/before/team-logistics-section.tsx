@@ -9,7 +9,8 @@ import { PreparationSecurityFields } from "./preparation-security-fields";
 import { PreparationAccessibilityFields } from "./preparation-accessibility-fields";
 import { PreparationChecklistFields } from "./preparation-checklist-fields";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
-import { PreparationPracticalInformationFields } from "./preparation-and-safety-section";
+import { PreparationPracticalInformationFields, PreparationLogisticsNotesFields } from "./preparation-and-safety-section";
+import { ActionEquipmentNeedsPanel } from "@/components/actions/action-equipment-needs-panel";
 import { PreparationMaterialFields } from "./preparation-material-fields";
 import { PreparationEquipmentNeedsFields } from "./preparation-equipment-needs-fields";
 import {
@@ -31,6 +32,8 @@ type TeamLogisticsSectionProps = {
   updateField: BeforeActionFieldUpdater;
   updateFields: (updates: Partial<FormState>) => void;
   validationIssueFields: readonly string[];
+  unifiedPreparation?: boolean;
+  persistedMaterialActionId?: string | null;
 };
 
 export function TeamLogisticsSection({
@@ -38,6 +41,8 @@ export function TeamLogisticsSection({
   updateField,
   updateFields,
   validationIssueFields,
+  unifiedPreparation = false,
+  persistedMaterialActionId,
 }: TeamLogisticsSectionProps) {
   const [openDisclosures, setOpenDisclosures] = useState<Record<TeamDisclosureId, boolean>>({
     safety: false,
@@ -89,21 +94,22 @@ export function TeamLogisticsSection({
     <div className="space-y-4" data-testid="team-logistics-section">
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(16rem,0.8fr)]">
         <PreparationMaterialFields form={form} updateField={updateField} />
-        <PreparationPracticalInformationFields form={form} updateField={updateField} />
+        {unifiedPreparation ? <PreparationLogisticsNotesFields form={form} updateField={updateField} /> : <PreparationPracticalInformationFields form={form} updateField={updateField} />}
       </div>
       <PreparationEquipmentNeedsFields form={form} updateField={updateField} />
+      {persistedMaterialActionId ? <ActionEquipmentNeedsPanel actionId={persistedMaterialActionId} authenticated /> : null}
 
       <CmmDisclosure
         id="team-logistics-safety"
         open={openDisclosures.safety}
         onToggle={(open) => toggleDisclosure("safety", open)}
-        summary="Sécurité et accessibilité"
+        summary={unifiedPreparation ? "Sécurité" : "Sécurité et accessibilité"}
         tone="emerald"
         size="md"
       >
         <div className="space-y-5">
           <section aria-labelledby="before-collection-risk-group" className="space-y-3">
-            <PreparationPlanningFields form={form} updateField={updateField} validationIssueFields={validationIssueFields} embedded />
+            {!unifiedPreparation ? <PreparationPlanningFields form={form} updateField={updateField} validationIssueFields={validationIssueFields} embedded /> : null}
             <ActionSafetyGuide
               categories={form.wasteCategories}
               schoolContextConfirmed={form.schoolContextConfirmed}
@@ -112,10 +118,10 @@ export function TeamLogisticsSection({
             />
             <PreparationSecurityFields form={form} updateField={updateField} showGuide={false} />
           </section>
-          <section aria-labelledby="before-accessibility-group" className="space-y-3 border-t border-emerald-100 pt-4">
+          {!unifiedPreparation ? <section aria-labelledby="before-accessibility-group" className="space-y-3 border-t border-emerald-100 pt-4">
             <h3 id="before-accessibility-group" className="text-base font-black text-emerald-950">Accessibilité</h3>
             <PreparationAccessibilityFields form={form} updateField={updateField} updateFields={updateFields} validationIssueFields={validationIssueFields} />
-          </section>
+          </section> : null}
         </div>
       </CmmDisclosure>
 

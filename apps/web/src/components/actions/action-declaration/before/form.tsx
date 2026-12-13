@@ -51,6 +51,7 @@ export function ActionBeforeDeclarationForm({
   preparationContext,
   renderRoutePlanner,
   plannerOnly = false,
+  initialRouteMode,
   activeSection = "all",
   onEditDefinition,
   actionBar,
@@ -59,8 +60,7 @@ export function ActionBeforeDeclarationForm({
   const [shareActionId, setShareActionId] = useState<string | null>(null);
   const focusValidationField = (field?: string) => {
     onEditDefinition?.(field);
-    if (!field) return;
-    const id = BEFORE_VALIDATION_FIELD_IDS[field];
+    const id = BEFORE_VALIDATION_FIELD_IDS[field ?? "departureLocationLabel"];
     if (!id) return;
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
       const target = document.getElementById(id);
@@ -123,7 +123,8 @@ export function ActionBeforeDeclarationForm({
 
   if (isHydratingAction) return <ActionBeforeHydrationView />;
   if (terminalActionStatus) return <ActionBeforeTerminalView status={terminalActionStatus} createdId={createdId} />;
-  if (submissionState === "success") {
+  const unifiedForm = activeSection !== "all" && !plannerOnly;
+  if ((submissionState === "success" && (!unifiedForm || publishedAt || publishedAction?.reviewState === "pending_review")) || (unifiedForm && publicationState === "success")) {
     return <><ActionBeforePersistenceStatus status={persistenceStatus} onRetry={() => { void /* fire-and-forget -- the UI status control delegates rejection handling to the workflow. */ retryDraftPersistence(); }} /><ActionBeforePublicationView form={form} publishedAction={publishedAction} createdId={createdId} publishedAt={publishedAt} publicationState={publicationState} publicationError={publicationError} publicationConfirmationOpen={publicationConfirmationOpen} guidedWorkflow={guidedWorkflow} guidedReadiness={guidedReadiness} shareActionId={shareActionId} onRequestPublish={requestPublish} onCancelPublication={cancelPublication} onConfirmPublish={() => { void /* fire-and-forget -- the UI confirmation control delegates rejection handling to the workflow. */ confirmPublish().catch(() => undefined); }} onContinueComplete={onContinueComplete} onShare={setShareActionId} />{planner}</>;
   }
 
@@ -137,6 +138,16 @@ export function ActionBeforeDeclarationForm({
     signUpHref,
   };
 
-  const formView = <ActionBeforeFormView activeSection={activeSection} onEditDefinition={focusValidationField} form={form} submissionState={submissionState} validationIssues={validationIssues} validationIssueFields={validationIssueFields} errorMessage={errorMessage} countryCode={searchCountryCode} onCountryCodeChange={setSearchCountryCode} userMetadata={userMetadata} updateField={updateField} updateFields={updateFields} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={() => setShowGroupJoinHelp((current) => !current)} invitationStatuses={invitationStatuses} handleSubmit={handleSubmit} guidedReadiness={guidedReadiness} persistenceStatus={persistenceStatus} actionId={createdId} organizationScoped={Boolean(organizationLink)} organizationName={organizationLink?.organizationName} isExistingAction={Boolean(initialActionId)} onFormalitiesReadiness={onFormalitiesReadiness} onRetryDraftLoad={retryDraftPersistence} actionBar={resolvedActionBar} />;
-  return plannerOnly ? <>{planner ?? <p role="status">Le planificateur n’est pas disponible pour cette action.</p>}</> : <>{formView}{planner}</>;
+  const publishDisabled = persistenceStatus !== "account" || submissionState === "pending";
+  const retainedPublication = unifiedForm && isAuthenticated && createdId ? <ActionBeforePublicationView
+    form={form} publishedAction={publishedAction} createdId={createdId} publishedAt={publishedAt}
+    publicationState={publicationState} publicationError={publicationError}
+    publicationConfirmationOpen={publicationConfirmationOpen} guidedWorkflow={guidedWorkflow}
+    guidedReadiness={guidedReadiness} shareActionId={shareActionId} publishDisabled={publishDisabled} materialTrackingInline
+    onRequestPublish={() => { if (!publishDisabled) requestPublish(); }} onCancelPublication={cancelPublication}
+    onConfirmPublish={() => { if (!publishDisabled) void confirmPublish(); }}
+    onContinueComplete={onContinueComplete} onShare={setShareActionId}
+  /> : null;
+  const formView = <ActionBeforeFormView activeSection={activeSection} onEditDefinition={focusValidationField} form={form} submissionState={submissionState} validationIssues={validationIssues} validationIssueFields={validationIssueFields} errorMessage={errorMessage} countryCode={searchCountryCode} onCountryCodeChange={setSearchCountryCode} userMetadata={userMetadata} updateField={updateField} updateFields={updateFields} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={() => setShowGroupJoinHelp((current) => !current)} invitationStatuses={invitationStatuses} handleSubmit={handleSubmit} guidedReadiness={guidedReadiness} persistenceStatus={persistenceStatus} actionId={createdId} organizationScoped={Boolean(organizationLink)} organizationName={organizationLink?.organizationName} isExistingAction={Boolean(initialActionId)} onFormalitiesReadiness={onFormalitiesReadiness} onRetryDraftLoad={retryDraftPersistence} actionBar={resolvedActionBar} routePlanner={planner} initialRouteMode={initialRouteMode} publicationControls={retainedPublication} publicationPending={publicationState === "pending"} />;
+  return plannerOnly ? <>{planner ?? <p role="status">Le planificateur n’est pas disponible pour cette action.</p>}</> : unifiedForm ? formView : <>{formView}{planner}</>;
 }

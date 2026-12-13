@@ -1,7 +1,7 @@
 "use client";
 
 import { MapPinned } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
 import { CmmField, CmmInput } from "@/components/ui/cmm-field";
@@ -29,7 +29,9 @@ export function TerrainActionSection({
   actionId,
   pendingRouteReferenceImage,
   onPendingRouteReferenceImageChange,
-}: BaseSectionProps & { onEditDefinition?: () => void; pendingRouteReferenceImage?: File | null; onPendingRouteReferenceImageChange?: (file: File | null) => void }) {
+  generatorContent,
+  initialRouteMode,
+}: BaseSectionProps & { generatorContent?: ReactNode; initialRouteMode?: "generate"; onEditDefinition?: () => void; pendingRouteReferenceImage?: File | null; onPendingRouteReferenceImageChange?: (file: File | null) => void }) {
   const [mobilePanel, setMobilePanel] = useState<"map" | "settings">("map");
   const gpxInputRef = useRef<HTMLInputElement>(null);
   const [gpxBusy, setGpxBusy] = useState(false);
@@ -37,6 +39,8 @@ export function TerrainActionSection({
   const mode = form.interventionMode?.mode ?? (form.operationalRoute ? "itinerary" : "fixed_area");
   const routeEntryPanel = <ActionRouteEntryPanel
     intent="planned"
+    generatorContent={generatorContent}
+    initialMode={initialRouteMode}
     description={form.plannedRouteDescription ?? ""}
     onDescriptionChange={(plannedRouteDescription) => updateField("plannedRouteDescription", plannedRouteDescription)}
     gpxContent={<div className="space-y-3 rounded-xl border border-violet-200 bg-white p-3">
@@ -54,6 +58,7 @@ export function TerrainActionSection({
   return (
     <CmmCard tone="emerald" variant="glass" size="md">
       <div className="space-y-3">
+        {routeEntryPanel}
         <SectionLabel icon={MapPinned} title="Terrain" />
         <div className="flex gap-2 rounded-2xl border border-emerald-100 bg-white p-2 lg:hidden" role="tablist" aria-label="Affichage terrain">
           {(["settings", "map"] as const).map((panel) => <button key={panel} type="button" role="tab" aria-selected={mobilePanel === panel} onClick={() => setMobilePanel(panel)} className={cn("flex-1 rounded-xl px-3 py-2 text-sm font-bold", mobilePanel === panel ? "bg-emerald-600 text-white" : "text-emerald-900")}>{panel === "map" ? "Carte" : "Paramètres"}</button>)}
@@ -87,7 +92,6 @@ export function TerrainActionSection({
             />
           </CmmDisclosure>
         ) : null}
-        {isRouteInterventionMode(mode) ? routeEntryPanel : null}
         <CmmDisclosure
           summary={<ActionFormDisclosureSummary label="Coordonnées avancées" detail={hasValidCoordinatePair(form.latitude, form.longitude) ? "coordonnées renseignées" : "facultatives"} />}
           tone="emerald"

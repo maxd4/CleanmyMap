@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { fetchActionById, type ActionEditorRecord } from "@/lib/actions/http";
@@ -21,6 +22,12 @@ import {
   addRouteRefreshGroupReason,
   type RouteRefreshSignals,
 } from "@/lib/route/route-refresh-signals";
+import type { OperationalRoute } from "@/lib/route/route-operational";
+
+const OperationalRouteMap = dynamic(
+  () => import("../operational-route-map").then((module) => module.OperationalRouteMap),
+  { ssr: false },
+);
 
 function formatMetric(value: number | null, suffix: string): string {
   return typeof value === "number" && Number.isFinite(value)
@@ -261,6 +268,7 @@ function useActionRouteRefreshPanel(action: ActionEditorRecord) {
 
 function RouteRefreshProposalDetails({
   proposal,
+  activeRoute,
   details,
   state,
   setProposal,
@@ -269,6 +277,7 @@ function RouteRefreshProposalDetails({
   applyProposal,
 }: {
   proposal: RouteRefreshProposal;
+  activeRoute?: OperationalRoute;
   details: NonNullable<ReturnType<typeof metricRows>>;
   state: "idle" | "loading" | "applying" | "error" | "kept" | "applied";
   setProposal: (proposal: RouteRefreshProposal | null) => void;
@@ -282,6 +291,7 @@ function RouteRefreshProposalDetails({
         <RouteRefreshMetricList title="Itinéraire actuel" rows={details.rows.map(([label, current]) => [label, current])} />
         <RouteRefreshMetricList title="Nouvelle proposition" rows={details.rows.map(([label, , next]) => [label, next])} />
       </div>
+      {activeRoute ? <div className="space-y-2" aria-label="Comparaison des tracés"><p className="flex flex-wrap gap-4 text-sm font-semibold text-emerald-950"><span>━━ Itinéraire actuel</span><span>╌╌ Proposition</span></p><OperationalRouteMap operationalRoute={activeRoute} comparisonRoute={proposal.operationalRoute} /></div> : null}
       {details.comparison.identical ? <p className="text-sm font-semibold text-emerald-800">Cette proposition est identique à la version active.</p> : null}
       <div className="grid gap-3 text-sm text-emerald-950 sm:grid-cols-3">
         <p><strong className="text-emerald-950">Stops conservés :</strong> {details.comparison.keptStopIds.length}</p>
@@ -370,6 +380,7 @@ export function ActionRouteRefreshPanel({
          {proposal && details ? (
              <RouteRefreshProposalDetails
                proposal={proposal}
+               activeRoute={activeAction.preparationData?.operationalRoute}
                details={details}
                state={state}
                setProposal={setProposal}

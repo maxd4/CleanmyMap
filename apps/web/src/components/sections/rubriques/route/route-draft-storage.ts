@@ -81,7 +81,7 @@ function isRouteRecommendationOrigin(value: unknown): value is NonNullable<Route
   return isRecord(value) &&
     typeof value.latitude === "number" && Number.isFinite(value.latitude) && value.latitude >= -90 && value.latitude <= 90 &&
     typeof value.longitude === "number" && Number.isFinite(value.longitude) && value.longitude >= -180 && value.longitude <= 180 &&
-    (value.source === "browser" || value.source === "map");
+    (value.source === "browser" || value.source === "map" || value.source === "address" || value.source === "gps");
 }
 
 export function readRouteDraftOptions(storage?: StorageReader): RouteOptions {

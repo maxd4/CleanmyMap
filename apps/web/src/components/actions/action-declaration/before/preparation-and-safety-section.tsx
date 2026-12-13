@@ -18,7 +18,7 @@ import {
   PREPARATION_FIELD_LIMITS,
 } from "./preparation-field-utils";
 
-function PreparationLogisticsNotesFields({ form, updateField }: BaseSectionProps) {
+export function PreparationLogisticsNotesFields({ form, updateField }: BaseSectionProps) {
   const logisticsError = characterLimitError(
     form.logisticsNotes,
     "Les notes logistiques",
@@ -55,11 +55,8 @@ function PreparationLogisticsNotesFields({ form, updateField }: BaseSectionProps
   );
 }
 
-export function PreparationPracticalInformationFields({ form, updateField }: BaseSectionProps) {
+export function PreparationParticipantMessageField({ form, updateField }: BaseSectionProps) {
   return (
-    <section aria-labelledby="before-practical-information" className="space-y-3" data-testid="preparation-practical-information">
-      <h4 id="before-practical-information" className="text-base font-black text-emerald-950">Informations pratiques</h4>
-      <div className="grid items-start gap-3 md:grid-cols-2">
         <CmmField id="before-participant-message" label="Message aux participants">
           <CmmTextarea
             value={form.participantMessage}
@@ -68,6 +65,15 @@ export function PreparationPracticalInformationFields({ form, updateField }: Bas
             placeholder="Ex. Rendez-vous à l’entrée du parc."
           />
         </CmmField>
+  );
+}
+
+export function PreparationPracticalInformationFields({ form, updateField }: BaseSectionProps) {
+  return (
+    <section aria-labelledby="before-practical-information" className="space-y-3" data-testid="preparation-practical-information">
+      <h4 id="before-practical-information" className="text-base font-black text-emerald-950">Informations pratiques</h4>
+      <div className="grid items-start gap-3 md:grid-cols-2">
+        <PreparationParticipantMessageField form={form} updateField={updateField} />
         <PreparationLogisticsNotesFields form={form} updateField={updateField} />
       </div>
     </section>

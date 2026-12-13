@@ -3,18 +3,18 @@ import { CACHE_ENERGY_REFERENCE, calculateGpuCount, deriveHybridArchitecture, es
 import { estimateUnsplitTokens, projectRegionalCacheEnergy } from "./cleanmymap-cache-regional";
 
 const model = { activeParameters: 24e9, totalParameters: 24e9 };
-const architecture = { layers: 80, modelDimension: 8192, kvDimension: 1024, qualification: "DOCUMENTED_ARCHITECTURE" as const };
+const architecture = { layers: 80, modelDimension: 8192, kvDimension: 1024, attentionMechanism: "GQA" as const, qualification: "DOCUMENTED_ARCHITECTURE" as const };
 const calc = (processed: number, read: number, output: number, requests: number | null = 1, extra: { measuredLatencyMs?: number | null } = {}) =>
   estimateCacheGpuEnergy({ split: { processed, read, output }, requests, assumedContext: 68_000, model, architecture, ...extra });
 const gpuTerms = (result: ReturnType<typeof calc>) => result.prefillComputeJ + result.prefillAttentionComputeJ
   + result.generationComputeJ + result.generationAttentionComputeJ + result.kvReadsJ + result.kvWritesJ + result.parameterAccessJ;
 
-describe("cache-aware GH200 hybrid equations 13–23", () => {
+describe("cache-aware GH200 hybrid equations 13–22", () => {
   it("uses the requested GH200, parameter, context and infrastructure constants", () => {
     expect(CACHE_ENERGY_REFERENCE).toMatchObject({ operationsPerParameterToken: 6, tensorCoreJPerOperation: 0.52e-12,
       hbmJPerBit: 11.68e-12, weightBits: 16, kvBits: 16, parameterReference: 24e9, batchSize: 16, defaultPue: 1.2,
       serverWatts: 1200, gpusPerServer: 8 });
-    expect(deriveHybridArchitecture(24e9)).toMatchObject({ qualification: "DOCUMENTED_PARAMETERS_DERIVED_SHAPE", kvDimension: 1024 });
+    expect(deriveHybridArchitecture(24e9)).toMatchObject({ qualification: "EXPLICIT_LLAMA_REFERENCE_SHAPE", kvDimension: 1024 });
   });
 
   it("conserves all eight energy contributions and applies PUE once after GPU plus server", () => {
@@ -37,7 +37,7 @@ describe("cache-aware GH200 hybrid equations 13–23", () => {
   it("reproduces the published SIMPLE Table 8 examples independently on compatible H100/TensorRT-LLM", () => {
     const simple = (freshInputTokens: number, cachedInputTokens: number) => estimateSimpleReferenceEnergy({
       freshInputTokens, cachedInputTokens, outputTokens: 247,
-      architecture: { layers: 32, modelDimension: 4096, queryHeads: 32, kvHeads: 8, kind: "dense" },
+      architecture: { layers: 32, modelDimension: 4096, queryHeads: 32, kvHeads: 8, kind: "dense", attentionMechanism: "GQA" },
       accelerator: "H100", runtime: "TensorRT-LLM",
     });
     expect(simple(5_000, 0)?.prefillJ).toBeCloseTo(88.8, 1);
@@ -49,7 +49,7 @@ describe("cache-aware GH200 hybrid equations 13–23", () => {
     expect(simple(5_000, 63_000)?.kvCacheJ).toBeCloseTo(573.8, 0);
     expect(simple(5_000, 63_000)?.totalJ).toBeCloseTo(668.7, 0);
     expect(estimateSimpleReferenceEnergy({ freshInputTokens: 5_000, cachedInputTokens: 0, outputTokens: 247,
-      architecture: { layers: 32, modelDimension: 4096, queryHeads: 32, kvHeads: 8, kind: "dense" }, accelerator: "GH200", runtime: "TensorRT-LLM" })).toBeNull();
+      architecture: { layers: 32, modelDimension: 4096, queryHeads: 32, kvHeads: 8, kind: "dense", attentionMechanism: "GQA" }, accelerator: "GH200", runtime: "TensorRT-LLM" })).toBeNull();
   });
 
   it("does not collapse equal aggregates with different request distributions", () => {
@@ -66,8 +66,35 @@ describe("cache-aware GH200 hybrid equations 13–23", () => {
     const cached = calc(5_000, 63_000, 247);
     expect(cached.prefillComputeJ).toBeLessThan(fresh.prefillComputeJ);
     expect(cached.kvReadsJ).toBeGreaterThan(0);
-    expect(cached.kvReadsJ).toBeCloseTo(cached.kvReadsJ); // one term, represented once in the GPU conservation sum
+    expect(cached.kvReadsJ).toBeCloseTo(2318.3873418461185, 6);
     expect(cached.gpuJ).toBeCloseTo(gpuTerms(cached));
+  });
+
+  it("requires explicit compatible attention even when scalar parameters are valid", () => {
+    expect(() => estimateCacheGpuEnergy({ split: { processed: 1, read: 1, output: 1 }, requests: 1, assumedContext: 100, model,
+      architecture: { ...architecture, attentionMechanism: "MLA" } })).toThrow("UNSUPPORTED_ATTENTION_ARCHITECTURE");
+  });
+
+  it("validates head geometry independently from the scalar parameter counts", () => {
+    expect(() => estimateCacheGpuEnergy({ split: { processed: 1, read: 1, output: 1 }, requests: 1, assumedContext: 100, model,
+      architecture: { ...architecture, queryHeads: 64, kvHeads: 64 } })).toThrow("INCOMPATIBLE_ATTENTION_HEADS");
+    expect(() => estimateCacheGpuEnergy({ split: { processed: 1, read: 1, output: 1 }, requests: 1, assumedContext: 100, model,
+      architecture: { ...architecture, queryHeads: 64, kvHeads: 8, kvDimension: 512 } })).toThrow("INCOMPATIBLE_ATTENTION_HEADS");
+  });
+
+  it("keeps Vartziotis's typical Table II token vector as an independent Llama-3.1-70B numeric case", () => {
+    const vector = estimateCacheGpuEnergy({ split: { processed: 804, read: 153_355, output: 389 }, requests: 1, assumedContext: 68_000,
+      model: { activeParameters: 70.55e9, totalParameters: 70.55e9 }, measuredLatencyMs: null,
+      architecture: { layers: 80, modelDimension: 8192, kvDimension: 1024, attentionMechanism: "GQA", qualification: "DOCUMENTED_ARCHITECTURE" },
+      importedAccelerator: "GH200" });
+    expect(vector).toMatchObject({ prefillComputeJ: 176.973264, prefillAttentionComputeJ: 84.47694565539841,
+      generationComputeJ: 85.625124, generationAttentionComputeJ: 81.8479755165696, kvReadsJ: 26395.637373803635,
+      kvWritesJ: 0.10576534398786913, parameterAccessJ: 9.045001483960476, serverJ: 1055.0930878124998,
+      gpuJ: 26833.71144980355, itJ: 27888.80453761605 });
+    expect(vector.hardwareScenario).toEqual({ referenceAccelerator: "GH200", importedAccelerator: "GH200", usesGh200ReferenceSubstitution: false });
+    expect(vector.memoryCapacity.referenceBatchFits).toBe(false);
+    expect(vector.extrapolations).toMatchObject({ parameterSize: false, contextLength: true, architecture: false, hardware: false });
+    expect(vector.itJ / 3600 * 1.2).toBeCloseTo(9.29626817920535, 10);
   });
 
   it("handles zero cache, integral cache, long contexts and zero output", () => {

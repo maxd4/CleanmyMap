@@ -83,7 +83,7 @@ describe("ActionBeforeDeclarationForm publication flow", () => {
     );
 
     expect(html).toContain("Action prête et publiée");
-    expect(html).toContain("Synthèse de l&#x27;action publiée");
+    expect(html).not.toContain("Synthèse de l&#x27;action publiée");
     expect(html).toContain("Voir l&#x27;action");
     expect(html).toContain("Partager dans la messagerie");
     expect(html).toContain("Rejoindre une action");
@@ -155,7 +155,7 @@ describe("ActionBeforeDeclarationForm publication flow", () => {
     expect(html).toContain("Annuler");
   });
 
-  it("keeps the guided workflow explicit: save first, then publish after confirmation", () => {
+  it("keeps publication explicit without restoring a redundant verification screen", () => {
     useBeforeActionFormMock.mockReturnValue(buildHookState({ publishedAt: null, publicationState: "idle" }));
 
     const html = renderToStaticMarkup(
@@ -166,9 +166,9 @@ describe("ActionBeforeDeclarationForm publication flow", () => {
       }),
     );
 
-    expect(html).toContain("Vérifier avant publication");
     expect(html).toContain("Publier l’action");
     expect(html).toContain("La pré-action reste privée");
+    expect(html).not.toContain("Vérifier avant publication");
     expect(html).not.toContain("Partager dans la messagerie");
     expect(html).not.toContain("Rejoindre une action");
   });

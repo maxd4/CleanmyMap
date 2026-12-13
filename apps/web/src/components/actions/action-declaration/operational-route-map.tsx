@@ -9,7 +9,7 @@ import { TERRITORY_CENTER, buildTerritoryLeafletBounds } from "@/lib/geo/territo
 import { cn } from "@/lib/utils";
 import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
 
-function FitOperationalRouteBounds({ operationalRoute }: { operationalRoute: OperationalRoute }) {
+function FitOperationalRouteBounds({ operationalRoute, comparisonRoute }: { operationalRoute: OperationalRoute; comparisonRoute?: OperationalRoute }) {
   const map = useMap();
   useEffect(() => {
     const routePoints = getPublicOperationalRouteSegments(operationalRoute).flatMap(({ coordinates }) => coordinates);
@@ -20,15 +20,16 @@ function FitOperationalRouteBounds({ operationalRoute }: { operationalRoute: Ope
         [route.plannedSector.center.latitude + route.plannedSector.radiusKm / 111, route.plannedSector.center.longitude] as [number, number],
       ] : []),
     ]);
-    const points = [...routePoints, ...guidedPoints];
+    const comparisonPoints = comparisonRoute ? getPublicOperationalRouteSegments(comparisonRoute).flatMap(({ coordinates }) => coordinates) : [];
+    const points = [...routePoints, ...guidedPoints, ...comparisonPoints];
     if (points.length >= 2) {
       map.fitBounds(points, { padding: [24, 24], maxZoom: 16, animate: false });
     }
-  }, [operationalRoute, map]);
+  }, [operationalRoute, comparisonRoute, map]);
   return null;
 }
 
-export function OperationalRouteMap({ operationalRoute, compact = false }: { operationalRoute: OperationalRoute; compact?: boolean }) {
+export function OperationalRouteMap({ operationalRoute, compact = false, comparisonRoute }: { operationalRoute: OperationalRoute; compact?: boolean; comparisonRoute?: OperationalRoute }) {
   const segments = getPublicOperationalRouteSegments(operationalRoute);
   const zones = [
     ["Départ", operationalRoute.zones.departure.coordinate],
@@ -59,7 +60,7 @@ export function OperationalRouteMap({ operationalRoute, compact = false }: { ope
           url="https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png"
           maxZoom={18}
         />
-        <FitOperationalRouteBounds operationalRoute={operationalRoute} />
+        <FitOperationalRouteBounds operationalRoute={operationalRoute} comparisonRoute={comparisonRoute} />
         {segments.map((segment, index) => (
           <Polyline
             key={segment.routeId}
@@ -67,6 +68,9 @@ export function OperationalRouteMap({ operationalRoute, compact = false }: { ope
             pathOptions={{ color: index % 2 === 0 ? "#059669" : "#2563eb", weight: 5, opacity: 0.88 }}
           />
         ))}
+        {comparisonRoute ? getPublicOperationalRouteSegments(comparisonRoute).map((segment) => (
+          <Polyline key={`comparison-${segment.routeId}`} positions={segment.coordinates} pathOptions={{ color: "#7c3aed", weight: 5, opacity: 0.9, dashArray: "8 7" }} />
+        )) : null}
         {guidedPlans.map(({ route, sector }) => (
           <Circle
             key={`guided-sector-${route.routeId}`}

@@ -20,6 +20,9 @@ describe("route origin presentation", () => {
     ).toContain("Aucun point de départ n’est disponible");
     expect(
       getRouteRecommendationErrorMessage(new RouteRecommendationError(500), true),
-    ).toContain("Impossible de calculer");
+    ).toContain("Le calcul a échoué");
+    expect(
+      getRouteRecommendationErrorMessage(new RouteRecommendationError(500), false),
+    ).toContain("Calculation failed");
   });
 });

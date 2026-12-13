@@ -1,4 +1,4 @@
-import { ActionBeforeVerificationSection } from "./action-before-verification-section";
+import type { ReactNode } from "react";
 import { EssentialActionSection } from "./essential-action-section";
 import { TerrainActionSection } from "./terrain-action-section";
 import { TeamLogisticsSection } from "./team-logistics-section";
@@ -8,11 +8,13 @@ import type { ActiveRole } from "@/lib/domain-language";
 import type { BeforeActionFieldUpdater } from "./model";
 import type { ActionManualInvitationStatusRecord } from "@/lib/actions/participation/registration-records";
 import type { CountryCode } from "@/lib/user-location-preference";
-import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
-import { ActionFormDisclosureSummary } from "../action-form-disclosure-summary";
-import { InterventionModeFields } from "./intervention-mode-fields";
+import { ActionBeforeFormalitiesSection } from "./action-before-formalities-section";
+import { PreparationPlanningFields } from "./preparation-planning-fields";
+import { PreparationAccessibilityFields } from "./preparation-accessibility-fields";
+import { CmmCard } from "@/components/ui/cmm-card";
 
 type SectionedContentProps = {
+  /** Historical section identifiers continue resolving to the single form. */
   activeSection: ActionCreationSectionId;
   onEditDefinition?: (field?: string) => void;
   form: FormState;
@@ -20,13 +22,7 @@ type SectionedContentProps = {
   updateFields: (updates: Partial<FormState>) => void;
   countryCode?: CountryCode;
   onCountryCodeChange?: (countryCode: CountryCode) => void;
-  userMetadata: {
-    userId: string;
-    activeRole?: ActiveRole;
-    handle?: string;
-    username?: string;
-    displayName?: string;
-  };
+  userMetadata: { userId: string; activeRole?: ActiveRole; handle?: string; username?: string; displayName?: string };
   showGroupJoinHelp: boolean;
   onToggleGroupJoinHelp: () => void;
   invitationStatuses: ActionManualInvitationStatusRecord[];
@@ -41,93 +37,56 @@ type SectionedContentProps = {
   organizationScoped?: boolean;
   organizationName?: string;
   onFormalitiesReadiness?: (readiness: { known: boolean; blocked: boolean }) => void;
+  persistedMaterialActionId?: string | null;
+  routePlanner?: ReactNode;
+  initialRouteMode?: "generate";
 };
 
 export function ActionBeforeSectionedContent({
-  activeSection,
-  onEditDefinition,
-  form,
-  updateField,
-  updateFields,
-  countryCode,
-  onCountryCodeChange,
-  userMetadata,
-  showGroupJoinHelp,
-  onToggleGroupJoinHelp,
-  invitationStatuses,
-  validationIssues,
-  validationIssueFields,
-  errorMessage,
-  guidedReadiness,
-  actionId,
-  pendingRouteReferenceImage,
-  onPendingRouteReferenceImageChange,
-  isExistingAction = false,
-  organizationScoped = false,
-  organizationName,
-  onFormalitiesReadiness,
+  onEditDefinition, form, updateField, updateFields, countryCode, onCountryCodeChange,
+  userMetadata, showGroupJoinHelp, onToggleGroupJoinHelp, invitationStatuses,
+  validationIssues, validationIssueFields, errorMessage, guidedReadiness, actionId,
+  pendingRouteReferenceImage, onPendingRouteReferenceImageChange,
+  isExistingAction = false, organizationScoped = false, organizationName,
+  onFormalitiesReadiness, persistedMaterialActionId, routePlanner, initialRouteMode,
 }: SectionedContentProps) {
-  if (activeSection === "definir") {
-    return (
-      <EssentialActionSection
-        form={form}
-        updateField={updateField}
-        updateFields={updateFields}
-        countryCode={countryCode}
-        onCountryCodeChange={onCountryCodeChange}
-        hasAttemptedSubmit={validationIssueFields.length > 0}
-        validationIssueFields={validationIssueFields}
-        userMetadata={userMetadata}
-        showGroupJoinHelp={showGroupJoinHelp}
-        onToggleGroupJoinHelp={onToggleGroupJoinHelp}
-        isExistingAction={isExistingAction}
-        actionId={actionId}
-        invitationStatuses={invitationStatuses}
-        organizationScoped={organizationScoped}
-        organizationName={organizationName}
+  return <div className="space-y-5" data-testid="action-unified-form-content">
+    <EssentialActionSection
+      form={form} updateField={updateField} updateFields={updateFields}
+      countryCode={countryCode} onCountryCodeChange={onCountryCodeChange}
+      hasAttemptedSubmit={validationIssueFields.length > 0} validationIssueFields={validationIssueFields}
+      userMetadata={userMetadata} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={onToggleGroupJoinHelp}
+      isExistingAction={isExistingAction} actionId={actionId} invitationStatuses={invitationStatuses}
+      organizationScoped={organizationScoped} organizationName={organizationName}
+      unifiedPreparation
+    />
+    <section aria-labelledby="action-preparation-terrain-title" className="space-y-3">
+      <h3 id="action-preparation-terrain-title" className="text-xl font-black text-emerald-950">Terrain et parcours</h3>
+      <PreparationPlanningFields form={form} updateField={updateField} validationIssueFields={validationIssueFields} />
+      <TerrainActionSection
+        form={form} updateField={updateField} updateFields={updateFields} countryCode={countryCode}
+        hasAttemptedSubmit={validationIssueFields.length > 0} validationIssueFields={validationIssueFields}
+        onEditDefinition={onEditDefinition} actionId={actionId}
+        pendingRouteReferenceImage={pendingRouteReferenceImage ?? null}
+        onPendingRouteReferenceImageChange={onPendingRouteReferenceImageChange}
+        generatorContent={routePlanner} initialRouteMode={initialRouteMode}
       />
-    );
-  }
-
-  return (
-    <div className="space-y-5">
-      <section aria-labelledby="action-preparation-terrain-title" className="space-y-3">
-        <h3 id="action-preparation-terrain-title" className="text-xl font-black text-emerald-950">{form.interventionMode?.mode === "multi_zone" ? "Terrain" : "Itinéraire facultatif"}</h3>
-        <TerrainActionSection
-          form={form}
-          updateField={updateField}
-          updateFields={updateFields}
-          countryCode={countryCode}
-          hasAttemptedSubmit={validationIssueFields.length > 0}
-          validationIssueFields={validationIssueFields}
-          onEditDefinition={onEditDefinition}
-          actionId={actionId}
-          pendingRouteReferenceImage={pendingRouteReferenceImage ?? null}
-          onPendingRouteReferenceImageChange={onPendingRouteReferenceImageChange}
-        />
-      </section>
-      <CmmDisclosure summary={<ActionFormDisclosureSummary label="Coordination avancée" detail={form.interventionMode?.mode === "multi_zone" ? "plusieurs groupes" : undefined} />} tone="emerald" size="sm">
-        <p className="mb-3 text-sm text-slate-700">Réglage réservé aux actions coordonnées en plusieurs groupes.</p>
-        <InterventionModeFields form={form} updateFields={updateFields} />
-      </CmmDisclosure>
-      <section aria-labelledby="action-preparation-team-title" className="space-y-3">
-        <h3 id="action-preparation-team-title" className="text-xl font-black text-emerald-950">Équipe et logistique</h3>
-        <TeamLogisticsSection form={form} updateField={updateField} updateFields={updateFields} validationIssueFields={validationIssueFields} />
-      </section>
-      <section aria-labelledby="action-preparation-formalities-title" className="space-y-3">
-        <h3 id="action-preparation-formalities-title" className="text-xl font-black text-emerald-950">Vérification et publication</h3>
-        <ActionBeforeVerificationSection
-          form={form}
-          validationIssues={validationIssues}
-          validationIssueFields={validationIssueFields}
-          errorMessage={errorMessage}
-          guidedReadiness={guidedReadiness}
-          actionId={actionId}
-          updateField={updateField}
-          onEditDefinition={onEditDefinition}
-          onFormalitiesReadiness={onFormalitiesReadiness}
-        />
-      </section>
-    </div>
-  );
+      <CmmCard tone="emerald" variant="default" size="md">
+        <section aria-label="Accessibilité du terrain" className="space-y-2">
+          <h4 className="text-base font-black text-emerald-950">Accessibilité</h4>
+          <PreparationAccessibilityFields form={form} updateField={updateField} updateFields={updateFields} validationIssueFields={validationIssueFields} />
+        </section>
+      </CmmCard>
+    </section>
+    <section aria-labelledby="action-preparation-team-title" className="space-y-3">
+      <h3 id="action-preparation-team-title" className="text-xl font-black text-emerald-950">Matériel et préparation</h3>
+      <TeamLogisticsSection form={form} updateField={updateField} updateFields={updateFields} validationIssueFields={validationIssueFields} unifiedPreparation persistedMaterialActionId={persistedMaterialActionId} />
+    </section>
+    <ActionBeforeFormalitiesSection form={form} actionId={actionId} updateField={updateField} onFormalitiesReadiness={onFormalitiesReadiness} />
+    {(errorMessage || validationIssues.length > 0) ? <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-950" data-testid="action-form-save-errors">
+      {errorMessage && !validationIssues.includes(errorMessage) ? <p>{errorMessage}</p> : null}
+      {validationIssues.length ? <ul className="list-disc pl-5">{Array.from(new Set(validationIssues)).map((issue) => <li key={issue}>{issue}</li>)}</ul> : null}
+    </div> : null}
+    {guidedReadiness === "blocked" ? <p role="alert" className="text-sm font-semibold text-amber-900">Une formalité requise reste à déclarer envoyée.</p> : null}
+  </div>;
 }

@@ -4,15 +4,12 @@ import { ActionDayView } from "./action-day-view";
 import { ActionBilanView, AfterActionCreationView } from "./action-creation-shell-completion";
 import { ActionLifecycleNavigation } from "./action-creation-shell-navigation";
 import { ActionCreationSectionContent, ActionCreationSectionsView } from "./action-creation-shell-sections";
-import { ActionWorkflowStepContent, GuidedActionWorkflowView } from "./action-creation-shell-workflow";
 import type { ActionCreationSectionFormProps, ActionCreationShellProps } from "./action-creation-shell.types";
 import { useActionCreationShellController } from "./use-action-creation-shell-controller";
 import { PageHeader } from "@/components/ui/page-header";
 import { INACTIVE_LOCAL_DEV_AUTH } from "@/lib/auth/effective-auth-contract";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import type { ActionCreationActionBarConfig } from "./action-creation-action-bar";
-import { ACTION_WORKFLOW_STEPS } from "@/lib/actions/action-workflow";
-import { ACTION_CREATION_SECTIONS } from "@/lib/actions/action-creation-sections";
 import { buildFormalitiesEmailActionDataFromForm } from "@/lib/actions/formalities/email-draft";
 
 export function ActionCreationShell({
@@ -44,7 +41,7 @@ export function ActionCreationShell({
     navigationMode,
     onActionCreated,
   });
-  return <ActionCreationShellView key={controller.draftResetVersion} controller={controller} fr={fr} formProps={formProps} initialPanel={initialPanel} initialSubsection={initialSubsection} initialTab={initialTab} initialSpace={controller.initialSpace} navigationMode={navigationMode ?? "route"} localDevAuth={localDevAuth} sectionsEnabled={sectionsEnabled} territoryPreference={territoryPreference} />;
+  return <ActionCreationShellView key={controller.draftResetVersion} controller={controller} fr={fr} formProps={formProps} initialPanel={initialPanel} initialSubsection={initialSubsection} initialTab={initialTab} initialSpace={controller.initialSpace} navigationMode={navigationMode ?? "route"} localDevAuth={localDevAuth} territoryPreference={territoryPreference} />;
 }
 type ActionCreationShellController = ReturnType<typeof useActionCreationShellController>;
 
@@ -58,7 +55,6 @@ function ActionCreationShellView({
   initialSpace,
   navigationMode,
   localDevAuth,
-  sectionsEnabled,
   territoryPreference,
 }: {
   controller: ActionCreationShellController;
@@ -70,22 +66,17 @@ function ActionCreationShellView({
   initialSpace: NonNullable<ActionCreationShellProps["initialSpace"]>;
   navigationMode: NonNullable<ActionCreationShellProps["navigationMode"]>;
   localDevAuth: NonNullable<ActionCreationShellProps["localDevAuth"]>;
-  sectionsEnabled: boolean;
   territoryPreference: ActionCreationShellProps["territoryPreference"];
 }) {
   const {
     actionCreationSearchParams,
     actionIdForRender,
-    activeStep,
     currentActionId,
     formSnapshot,
     formalitiesReadiness,
     handleBeforeActionPersisted,
     handleDiscardLocalDraft,
-    handleBeforeFormChange,
     handleFormalitiesReadiness,
-    handleNextSection,
-    handleNextStep,
     handlePassToComplete,
     handlePreparationContextChange,
     handlePreparationSelection,
@@ -93,32 +84,21 @@ function ActionCreationShellView({
     handlePreviousSection,
     handleSectionFormChange,
     navigateToSection,
-    navigateToStep,
     navigateToSpace,
     preparationContext,
     preparationContextReady,
     preparationPersistenceStatus,
     renderedSectionState,
-    renderedWorkflow,
     transitionError,
     draftResetVersion,
   } = controller;
-  const workflowStepIndex = ACTION_WORKFLOW_STEPS.indexOf(activeStep);
-  const sectionIndex = ACTION_CREATION_SECTIONS.indexOf(renderedSectionState.activeSection);
   const actionBar: ActionCreationActionBarConfig = {
     actionId: actionIdForRender,
     onConfirmDiscard: handleDiscardLocalDraft,
-    onPrevious: sectionsEnabled
-      ? handlePreviousSection
-      : () => {
-          const previousStep = ACTION_WORKFLOW_STEPS[workflowStepIndex - 1];
-          if (previousStep) navigateToStep(previousStep);
-        },
-    previousDisabled: sectionsEnabled ? sectionIndex === 0 : workflowStepIndex === 0,
-    onNext: sectionsEnabled ? handleNextSection : handleNextStep,
-    isFinalStep: sectionsEnabled
-      ? renderedSectionState.activeSection === "preparer"
-      : activeStep === "preformulaire",
+    onPrevious: handlePreviousSection,
+    previousDisabled: true,
+    singlePage: true,
+    isFinalStep: true,
     isAuthenticated: formProps.isAuthenticated,
     signInHref: formProps.signInHref,
     signUpHref: formProps.signUpHref,
@@ -157,8 +137,5 @@ function ActionCreationShellView({
   }
   if (initialSpace === "bilan" && actionIdForRender) return <ActionBilanView formProps={formProps} actionId={actionIdForRender} searchParams={actionCreationSearchParams} fr={fr} onSelectSpace={navigationMode === "embedded" ? navigateToSpace : undefined} />;
   if (initialTab === "after" && (navigationMode === "route" || !actionIdForRender || initialSpace === "bilan")) return <AfterActionCreationView formProps={formProps} actionId={actionIdForRender} searchParams={actionCreationSearchParams} fr={fr} onActionPersisted={handleBeforeActionPersisted} onSelectSpace={navigationMode === "embedded" ? navigateToSpace : undefined} />;
-  if (sectionsEnabled) {
-    return <ActionCreationSectionsView state={renderedSectionState} fr={fr} activeSpace={initialSpace} activeTab={initialTab} currentActionId={actionIdForRender} transitionError={transitionError} actionCreationSearchParams={actionCreationSearchParams} onSelect={navigateToSection} onSelectSpace={sharedViewProps.onSelectSpace} content={<ActionCreationSectionContent {...sharedViewProps} onNavigateSection={navigateToSection} activeSection={renderedSectionState.activeSection} initialSubsection={initialSubsection} initialPanel={initialPanel} />} />;
-  }
-  return <GuidedActionWorkflowView state={renderedWorkflow} fr={fr} currentActionId={actionIdForRender} activeSpace={initialSpace} stepContent={<ActionWorkflowStepContent {...sharedViewProps} onFormChange={handleBeforeFormChange} activeStep={activeStep} />} transitionError={transitionError} actionCreationSearchParams={actionCreationSearchParams} onSelect={navigateToStep} onSelectSpace={sharedViewProps.onSelectSpace} actionBar={actionBar} />;
+  return <ActionCreationSectionsView state={renderedSectionState} fr={fr} activeSpace={initialSpace} activeTab={initialTab} currentActionId={actionIdForRender} transitionError={transitionError} actionCreationSearchParams={actionCreationSearchParams} onSelect={navigateToSection} onSelectSpace={sharedViewProps.onSelectSpace} content={<ActionCreationSectionContent {...sharedViewProps} onNavigateSection={navigateToSection} activeSection={renderedSectionState.activeSection} initialSubsection={initialSubsection} initialPanel={initialPanel} />} />;
 }

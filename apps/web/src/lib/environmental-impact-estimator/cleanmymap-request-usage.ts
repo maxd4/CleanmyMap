@@ -1,4 +1,4 @@
-import { CACHE_ENERGY_REFERENCE, estimateCacheGpuEnergy, projectCacheEnergy, type CacheHybridComponents, type HybridModelParameters } from "./cleanmymap-cache-energy";
+import { CACHE_ENERGY_REFERENCE, estimateCacheGpuEnergy, projectCacheEnergy, type CacheHybridComponents, type HybridArchitecture, type HybridModelParameters } from "./cleanmymap-cache-energy";
 import { tokenCount, type TokenSplit } from "./cleanmymap-token-split";
 import { findAiModel, findAiModelArchitectureReference, listAiModelSelections } from "./model-catalog";
 
@@ -15,9 +15,15 @@ export type PhysicalInferenceRecord = Readonly<{
   outputVisibleTokens: number | null;
   outputReasoningTokens: number | null;
   latencyMs: number | null;
+  architecture: ImportedDocumentedArchitecture | null;
   infrastructure: Readonly<{ region: string | null; accelerator: string | null; provider: string | null }>;
 }>;
-export type PhysicalInferenceInput = Omit<PhysicalInferenceRecord, "split" | "infrastructure" | "processedInputTokens" | "cacheReadTokens" | "outputTokens" | "cacheWriteTokens" | "outputVisibleTokens" | "outputReasoningTokens"> & Partial<Pick<PhysicalInferenceRecord, "cacheWriteTokens" | "outputVisibleTokens" | "outputReasoningTokens">> & {
+export type ImportedDocumentedArchitecture = Readonly<Pick<HybridArchitecture, "layers" | "modelDimension" | "kvDimension" | "attentionMechanism" | "source"> & {
+  queryHeads?: number;
+  kvHeads?: number;
+  modelVersion: string | null;
+}>;
+export type PhysicalInferenceInput = Omit<PhysicalInferenceRecord, "split" | "infrastructure" | "architecture" | "processedInputTokens" | "cacheReadTokens" | "outputTokens" | "cacheWriteTokens" | "outputVisibleTokens" | "outputReasoningTokens"> & Partial<Pick<PhysicalInferenceRecord, "cacheWriteTokens" | "outputVisibleTokens" | "outputReasoningTokens">> & {
   processedInputTokens?: number | null;
   cacheReadTokens?: number | null;
   outputTokens?: number | null;
@@ -27,6 +33,7 @@ export type PhysicalInferenceInput = Omit<PhysicalInferenceRecord, "split" | "in
   region?: string | null;
   accelerator?: string | null;
   provider?: string | null;
+  architecture?: unknown;
 };
 export type PhysicalInferenceReport = Readonly<{
   records: readonly PhysicalInferenceRecord[];
@@ -38,8 +45,8 @@ export type PhysicalInferenceReport = Readonly<{
   aggregateEstimatedShare: number;
   nonCalculableShare: number;
   energyStatus: "COMPLETE" | "PARTIAL" | "NA";
-  energy: Readonly<CacheHybridComponents & { gpuJ: number; itJ: number; facilityJ: number }> | null;
-  qualifications: readonly ("COMPLETE_RESULT" | "PARTIAL_RESULT" | "INCOMPLETE_COUNTERS" | "UNRESOLVED_ARCHITECTURE" | "CACHE_ONLY_UNMODELED" | "OUTSIDE_CALIBRATION_RANGE" | "HYPOTHETICAL_REQUEST_COUNT" | "UNIFORM_AGGREGATE_PROXY")[];
+  energy: Readonly<CacheHybridComponents & { gpuJ: number; itJ: number; facilityJ: number; memoryCapacity: { checkedInferences: number; fitsWeightOnlyReference: number; maxKvCacheBytesAtReferenceBatch: number }; importedAccelerators: readonly string[] }> | null;
+  qualifications: readonly ("COMPLETE_RESULT" | "PARTIAL_RESULT" | "INCOMPLETE_COUNTERS" | "UNRESOLVED_ARCHITECTURE" | "MODEL_VERSION_MISMATCH" | "UNSUPPORTED_ATTENTION_ARCHITECTURE" | "CACHE_ONLY_UNMODELED" | "OUTSIDE_CALIBRATION_RANGE" | "OUTSIDE_CONTEXT_VALIDATION" | "REFERENCE_SHAPE_ASSUMPTION" | "REFERENCE_GH200_SUBSTITUTION" | "KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE" | "HYPOTHETICAL_REQUEST_COUNT" | "UNIFORM_AGGREGATE_PROXY")[];
 }>;
 
 const validTime = (value: string) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
@@ -63,8 +70,50 @@ export function resolveHybridModelParameters(modelName: string | null): HybridMo
   return null;
 }
 
+const supportedAttention = (value: string): value is "MHA" | "GQA" | "MQA" => value === "MHA" || value === "GQA" || value === "MQA";
+function parseImportedArchitecture(value: unknown): ImportedDocumentedArchitecture | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const mechanisms = ["MHA", "GQA", "MQA", "MLA", "SPARSE", "LOCAL", "HYBRID", "UNKNOWN"] as const;
+  if (!Number.isSafeInteger(raw.layers) || !Number.isSafeInteger(raw.modelDimension) || !Number.isSafeInteger(raw.kvDimension)
+    || Number(raw.layers) < 1 || Number(raw.modelDimension) < 1 || Number(raw.kvDimension) < 1
+    || typeof raw.source !== "string" || raw.source.length > 500 || !mechanisms.includes(raw.attentionMechanism as typeof mechanisms[number])) return null;
+  let source: URL;
+  try { source = new URL(raw.source); } catch { return null; }
+  if ((source.protocol !== "https:" && source.protocol !== "http:") || source.username || source.password) return null;
+  const queryHeads = raw.queryHeads === undefined ? undefined : raw.queryHeads;
+  const kvHeads = raw.kvHeads === undefined ? undefined : raw.kvHeads;
+  if ((queryHeads !== undefined && !Number.isSafeInteger(queryHeads)) || (kvHeads !== undefined && !Number.isSafeInteger(kvHeads))) return null;
+  return { layers: Number(raw.layers), modelDimension: Number(raw.modelDimension), kvDimension: Number(raw.kvDimension),
+    ...(queryHeads === undefined ? {} : { queryHeads: Number(queryHeads) }), ...(kvHeads === undefined ? {} : { kvHeads: Number(kvHeads) }),
+    attentionMechanism: raw.attentionMechanism as ImportedDocumentedArchitecture["attentionMechanism"], source: source.href, modelVersion: safeLabel(raw.modelVersion, 100) };
+}
+
+/** Resolve only architectures backed by an exact model-catalog record or a source-bearing import. */
+export function resolveHybridModelConfiguration(modelName: string | null, modelVersion: string | null, importedArchitecture?: ImportedDocumentedArchitecture | null): { model: HybridModelParameters; architecture: HybridArchitecture } | null {
+  const model = resolveHybridModelParameters(modelName);
+  if (!model || !modelName) return null;
+  const catalog = findAiModel(modelName);
+  if (modelVersion && catalog && modelVersion !== catalog.version) return null;
+  if (importedArchitecture) {
+    if (!modelVersion || !importedArchitecture.modelVersion || importedArchitecture.modelVersion !== modelVersion) return null;
+    if (!supportedAttention(importedArchitecture.attentionMechanism)) return null;
+    if ((importedArchitecture.attentionMechanism === "MHA" && importedArchitecture.kvDimension !== importedArchitecture.modelDimension)
+      || (importedArchitecture.attentionMechanism !== "MHA" && importedArchitecture.kvDimension >= importedArchitecture.modelDimension)) return null;
+    return { model, architecture: { layers: importedArchitecture.layers, modelDimension: importedArchitecture.modelDimension,
+      kvDimension: importedArchitecture.kvDimension, queryHeads: importedArchitecture.queryHeads, kvHeads: importedArchitecture.kvHeads, attentionMechanism: importedArchitecture.attentionMechanism,
+      qualification: "DOCUMENTED_ARCHITECTURE", source: importedArchitecture.source } };
+  }
+  const shape = catalog?.architecture.cacheEnergyArchitecture;
+  if (!shape) return null;
+  if (modelVersion && modelVersion !== catalog?.version) return null;
+  return { model, architecture: { layers: shape.layers, modelDimension: shape.modelDimension,
+    kvDimension: shape.kvHeads * shape.headDimension, queryHeads: shape.queryHeads, kvHeads: shape.kvHeads, attentionMechanism: shape.attentionMechanism,
+    qualification: "DOCUMENTED_ARCHITECTURE", source: shape.source } };
+}
+
 export function listHybridModelOptions(): readonly { id: string; name: string }[] {
-  return listAiModelSelections().filter((model) => resolveHybridModelParameters(model.id) !== null)
+  return listAiModelSelections().filter((model) => resolveHybridModelConfiguration(model.id, model.version) !== null)
     .map(({ id, name }) => ({ id, name }));
 }
 
@@ -89,6 +138,7 @@ export function normalizePhysicalInference(input: PhysicalInferenceInput): Physi
     inferenceId, timestamp: input.timestamp === null ? null : new Date(input.timestamp).toISOString(), model,
     modelVersion: safeLabel(input.modelVersion, 100), split, processedInputTokens: processed, cacheReadTokens: read, outputTokens: output,
     cacheWriteTokens, outputVisibleTokens, outputReasoningTokens, latencyMs,
+    architecture: parseImportedArchitecture(input.architecture),
     infrastructure: { region: safeLabel(input.region, 80), accelerator: safeLabel(input.accelerator, 100), provider: safeLabel(input.provider, 100) },
   };
 }
@@ -99,7 +149,7 @@ export function exportRedactedInferenceRecords(records: readonly PhysicalInferen
     inferenceId: r.inferenceId, timestamp: r.timestamp, model: r.model, modelVersion: r.modelVersion,
     processedInputTokens: r.processedInputTokens, cacheReadTokens: r.cacheReadTokens,
     cacheWriteTokens: r.cacheWriteTokens, outputTokens: r.outputTokens,
-    outputVisibleTokens: r.outputVisibleTokens, outputReasoningTokens: r.outputReasoningTokens, latencyMs: r.latencyMs,
+    outputVisibleTokens: r.outputVisibleTokens, outputReasoningTokens: r.outputReasoningTokens, latencyMs: r.latencyMs, architecture: r.architecture,
     region: r.infrastructure.region, accelerator: r.infrastructure.accelerator, provider: r.infrastructure.provider,
   })) });
 }
@@ -119,18 +169,27 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
   const records = [...byId.values()];
   const usable = records.flatMap((record) => {
     if (!record.split || (record.cacheReadTokens !== null && record.cacheReadTokens > 0 && record.outputTokens === 0)) return [];
-    const model = resolveHybridModelParameters(record.model);
-    return model ? [{ record, model, split: record.split }] : [];
+    const configuration = resolveHybridModelConfiguration(record.model, record.modelVersion, record.architecture);
+    return configuration ? [{ record, ...configuration, split: record.split }] : [];
   });
-  const energyRows = usable.map(({ record, model, split }) => estimateCacheGpuEnergy({
-    split, requests: 1, assumedContext: 68_000, model, measuredLatencyMs: record.latencyMs,
+  const energyRows = usable.map(({ record, model, architecture, split }) => estimateCacheGpuEnergy({
+    split, requests: 1, assumedContext: 68_000, model, architecture, measuredLatencyMs: record.latencyMs,
+    importedAccelerator: record.infrastructure.accelerator,
   }));
   const qualifications = new Set<PhysicalInferenceReport["qualifications"][number]>();
   if (records.some(record => record.split === null)) qualifications.add("INCOMPLETE_COUNTERS");
   if (records.some(record => record.split !== null && resolveHybridModelParameters(record.model) === null)) qualifications.add("UNRESOLVED_ARCHITECTURE");
+  if (records.some(record => record.split !== null && resolveHybridModelParameters(record.model) !== null
+    && !resolveHybridModelConfiguration(record.model, record.modelVersion, record.architecture))) qualifications.add("UNRESOLVED_ARCHITECTURE");
+  if (records.some(record => { const model = findAiModel(record.model); return Boolean(record.split && record.modelVersion && model && model.version !== record.modelVersion); })) qualifications.add("MODEL_VERSION_MISMATCH");
+  if (records.some(record => record.architecture && !supportedAttention(record.architecture.attentionMechanism))) qualifications.add("UNSUPPORTED_ATTENTION_ARCHITECTURE");
   if (records.some(record => record.cacheReadTokens !== null && record.cacheReadTokens > 0 && record.outputTokens === 0)) qualifications.add("CACHE_ONLY_UNMODELED");
   for (const row of energyRows) {
     if (row.outsideCalibrationRange) qualifications.add("OUTSIDE_CALIBRATION_RANGE");
+    if (row.extrapolations.contextLength) qualifications.add("OUTSIDE_CONTEXT_VALIDATION");
+    if (row.extrapolations.architecture) qualifications.add("REFERENCE_SHAPE_ASSUMPTION");
+    if (row.extrapolations.hardware) qualifications.add("REFERENCE_GH200_SUBSTITUTION");
+    if (!row.memoryCapacity.referenceBatchFits) qualifications.add("KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE");
     if (row.contextQualification === "HYPOTHETICAL_REQUEST_COUNT") qualifications.add("HYPOTHETICAL_REQUEST_COUNT");
     if (row.contextQualification === "UNIFORM_AGGREGATE_PROXY") qualifications.add("UNIFORM_AGGREGATE_PROXY");
   }
@@ -145,7 +204,11 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
     const projection = projectCacheEnergy(gpuJ, components.serverJ, CACHE_ENERGY_REFERENCE.defaultPue);
     if (projection.facilityEnergyKwh === null) return null;
     return { ...components, gpuJ, itJ: gpuJ + components.serverJ,
-      facilityJ: projection.facilityEnergyKwh * 3_600_000 };
+      facilityJ: projection.facilityEnergyKwh * 3_600_000,
+      memoryCapacity: { checkedInferences: energyRows.length,
+        fitsWeightOnlyReference: energyRows.filter(row => row.memoryCapacity.referenceBatchFits).length,
+        maxKvCacheBytesAtReferenceBatch: Math.max(...energyRows.map(row => row.memoryCapacity.kvCacheBytesAtReferenceBatch)) },
+      importedAccelerators: [...new Set(usable.map(({ record }) => record.infrastructure.accelerator).filter((value): value is string => value !== null))].sort() };
   })();
   const total = records.length + conflicts.size + aggregateEstimatedCount;
   const individuallyCovered = usable.length;
@@ -155,7 +218,7 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
   if (energyStatus === "COMPLETE") qualifications.add("COMPLETE_RESULT");
   if (energyStatus === "PARTIAL") qualifications.add("PARTIAL_RESULT");
   return { records, duplicatesIgnored, conflictingIds: [...conflicts].sort(), unknownModelCount: records.filter((r) => r.model === null).length,
-    unresolvedArchitectureCount: records.filter((r) => r.split !== null && resolveHybridModelParameters(r.model) === null).length,
+    unresolvedArchitectureCount: records.filter((r) => r.split !== null && !resolveHybridModelConfiguration(r.model, r.modelVersion, r.architecture)).length,
     individualShare: total === 0 ? 0 : individuallyCovered / total,
     aggregateEstimatedShare: total === 0 ? 0 : aggregateEstimatedCount / total,
     nonCalculableShare, energyStatus, energy, qualifications: [...qualifications] };
@@ -170,7 +233,7 @@ export function parseRedactedInferenceExport(value: unknown): PhysicalInferenceI
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("INVALID_INFERENCE_RECORD");
     const r = raw as Record<string, unknown>;
     if (typeof r.inferenceId !== "string") throw new Error("INVALID_INFERENCE_IDENTITY");
-    return { inferenceId: r.inferenceId, timestamp: typeof r.timestamp === "string" ? r.timestamp : null, model: safeLabel(r.model), modelVersion: safeLabel(r.modelVersion, 100),
+    return { inferenceId: r.inferenceId, timestamp: typeof r.timestamp === "string" ? r.timestamp : null, model: safeLabel(r.model), modelVersion: safeLabel(r.modelVersion, 100), architecture: r.architecture,
       processedInputTokens: safeCount(r.processedInputTokens), cacheReadTokens: safeCount(r.cacheReadTokens), outputTokens: safeCount(r.outputTokens),
       cacheWriteTokens: safeCount(r.cacheWriteTokens), outputVisibleTokens: safeCount(r.outputVisibleTokens), outputReasoningTokens: safeCount(r.outputReasoningTokens),
       latencyMs: r.latencyMs === null || r.latencyMs === undefined ? null : typeof r.latencyMs === "number" ? r.latencyMs : NaN, region: safeLabel(r.region, 80),
@@ -215,7 +278,7 @@ export function parseCodexInferenceTraceJsonl(text: string): PhysicalInferenceIn
       processedInputTokens: input === null || cached === null ? null : input - cached, cacheReadTokens: cached, cacheWriteTokens: write, outputTokens: output,
       outputReasoningTokens: reasoning, outputVisibleTokens: reasoning === null || output === null ? null : output - reasoning,
       latencyMs: candidate.latency_ms === undefined || candidate.latency_ms === null ? derivedLatency : safeCount(candidate.latency_ms),
-      provider: safeLabel(candidate.provider_name, 100), region: safeLabel(candidate.region, 80), accelerator: safeLabel(candidate.accelerator, 100),
+      provider: safeLabel(candidate.provider_name, 100), region: safeLabel(candidate.region, 80), accelerator: safeLabel(candidate.accelerator, 100), architecture: candidate.architecture,
     });
     if (rows.length > 20_000) throw new Error("TOO_MANY_INFERENCE_RECORDS");
   }

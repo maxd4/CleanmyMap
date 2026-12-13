@@ -112,7 +112,7 @@ Il est possible de préparer un **catalogue hors runtime** plus tôt (repérage 
 | [Transport.data.gouv, données de transport](https://transport.data.gouv.fr/) | Horaires planifiés GTFS/NeTEx, arrêts et correspondances | P1 | `SOURCE_CONNUE_A_REVERIFIER` ; horaires théoriques != affluence réelle |
 | [PVP, accès piétons métro et parkings](https://opendata.paris.fr/explore/dataset/plan-de-voirie-acces-pietons-metro-et-parkings/) | Escaliers et accès physiques, pas centroïde de station | P0 | `SOURCE_CONNUE_A_REVERIFIER` ; non exhaustivité possible du PVP |
 | [PVP, abris voyageurs et arrêts bus](https://opendata.paris.fr/explore/dataset/plan-de-voirie-mobiliers-urbains-abris-voyageurs-points-darrets-bus/) | Abris, mobilier de station, points d'arrêt de bus | P0 | `SOURCE_CONNUE_A_REVERIFIER` ; mêmes lieux que référentiel IDFM, dédupliquer |
-| [Vélib', emplacements des stations](https://opendata.paris.fr/explore/dataset/velib-emplacement-des-stations/) | Stations de vélo et éventuelles pauses | P2 | `SOURCE_CONNUE_A_REVERIFIER` ; pas de lien de causalité établi avec déchets |
+| [Vélib', emplacements des stations](https://opendata.paris.fr/explore/dataset/velib-emplacement-des-stations/) | Stations de vélo et éventuelles pauses | P2 | Proxy expérimental de fréquentation ; association spécifique aux mégots non prouvée, pas de majoration active sans validation |
 
 ### 4.4. Activités, mobilier et occupation temporaire
 
@@ -156,7 +156,7 @@ La matrice ci-dessous conserve la **direction de recherche**, sans chiffre ni si
 | Famille | Types à rechercher | Dimensions à tester | Attention particulière |
 |---|---|---|---|
 | Transports | Sorties de métro, gares RER/transilien, arrêts bus/tram, abribus, quais, correspondances, terminaux de cars | M, D, T | Localiser le véritable accès extérieur et les éventuels espaces d'attente |
-| Arrêts et stationnement | Taxis, VTC, dépose-minute, parkings, bornes de recharge, Vélib', parking vélos | M, D, T | Pas de majoration implicite sans indication de rassemblement ou de consommation |
+| Arrêts et stationnement | Taxis, VTC, dépose-minute, parkings, bornes de recharge, Vélib', vélos et zones de stationnement de véhicules partagés | M, D, T | Hypothèse expérimentale de concentration de mégots ; distinguer stations fixes et véhicules mobiles, vérifier territoire et période, dédupliquer les flux déjà représentés. Pas de majoration active sans preuve |
 | Restauration assise | Bars, cafés, restaurants, terrasses fixes, contre-terrasses, terrasses estivales | M, D, T | Ne pas compter bar + commerce + terrasse trois fois |
 | Vente à emporter | Fast-foods, kebabs, sandwicheries, boulangeries, pizzerias, snacks, food trucks | D, M, T | Distinguer emballages réellement abandonnés et collecte professionnelle |
 | Autre commerce alimentaire | Supérettes, épiceries, boissons, supermarchés, distributeurs, cavistes | D, T | Activité commerciale ne suffit pas à prédire le dépôt |

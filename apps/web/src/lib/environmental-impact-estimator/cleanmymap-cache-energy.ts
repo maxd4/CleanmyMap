@@ -6,7 +6,8 @@ export const CACHE_ENERGY_REFERENCE = Object.freeze({
   version: "2026.12-v1",
   evidence: "ANALYTICAL_MODEL_WITH_ARCHITECTURE_PROXY",
   source: "https://arxiv.org/html/2611.20873v1",
-  sourceLocation: "Equations 13–23; Tables IX–XI; Appendix B-F",
+  sourceLocation: "Equations 13–22; Tables IX–XI; Appendix B-F",
+  excludedEquation: "Equation 23 allocates embodied carbon and is outside this energy-only engine.",
   reviewedAt: "2026-12-13",
   operationsPerParameterToken: 6,
   tensorCoreJPerOperation: 0.52e-12,
@@ -35,6 +36,9 @@ export const CACHE_ENERGY_REFERENCE = Object.freeze({
   kvDimension: 1024,
   calibratedActiveParametersMin: 8e9,
   calibratedActiveParametersMax: 72e9,
+  calibratedFreshTokensMax: 500,
+  calibratedOutputTokensMax: 500,
+  referenceAccelerator: "GH200",
 } as const);
 
 export const SIMPLE_REFERENCE = Object.freeze({
@@ -54,19 +58,39 @@ export type HybridModelParameters = Readonly<{
   activeParameters: number;
   totalParameters: number;
 }>;
+export type HybridAttentionMechanism = "MHA" | "GQA" | "MQA" | "MLA" | "SPARSE" | "LOCAL" | "HYBRID" | "UNKNOWN";
 export type HybridArchitecture = Readonly<{
   layers: number;
   modelDimension: number;
   kvDimension: number;
-  qualification: "DOCUMENTED_ARCHITECTURE" | "DOCUMENTED_PARAMETERS_DERIVED_SHAPE";
+  queryHeads?: number;
+  kvHeads?: number;
+  attentionMechanism: HybridAttentionMechanism;
+  qualification: "DOCUMENTED_ARCHITECTURE" | "EXPLICIT_LLAMA_REFERENCE_SHAPE";
+  source?: string;
 }>;
 export type CacheEnergyInput = Readonly<{
   split: TokenSplit;
   requests: number | null;
   assumedContext: number;
   model: HybridModelParameters;
-  architecture?: HybridArchitecture;
+  architecture: HybridArchitecture;
   measuredLatencyMs?: number | null;
+  importedAccelerator?: string | null;
+}>;
+export type CacheEnergyExtrapolations = Readonly<{
+  parameterSize: boolean;
+  contextLength: boolean;
+  architecture: boolean;
+  hardware: boolean;
+}>;
+export type CacheMemoryCapacity = Readonly<{
+  weightBytes: number;
+  kvCacheBytesPerSequence: number;
+  kvCacheBytesAtReferenceBatch: number;
+  gpuCountForWeightOnlyReference: number;
+  allocatedGpuMemoryBytes: number;
+  referenceBatchFits: boolean;
 }>;
 export type CacheHybridComponents = Readonly<{
   prefillComputeJ: number;
@@ -87,12 +111,15 @@ export type CacheGpuEstimate = CacheHybridComponents & Readonly<{
   outsideCalibrationRange: boolean;
   architecture: HybridArchitecture;
   parameters: HybridModelParameters;
+  extrapolations: CacheEnergyExtrapolations;
+  memoryCapacity: CacheMemoryCapacity;
+  hardwareScenario: Readonly<{ referenceAccelerator: "GH200"; importedAccelerator: string | null; usesGh200ReferenceSubstitution: boolean }>;
 }>;
 
 const finiteNonNegative = (value: number) => Number.isFinite(value) && value >= 0;
 const positive = (value: number) => Number.isFinite(value) && value > 0;
 
-/** Appendix B-F: keep the Llama-3-70B layer/width ratio, then fit N ≈ 12 L d². */
+/** Explicit Appendix B-F reference scenario; callers must opt into this assumed Llama-3-70B shape. */
 export function deriveHybridArchitecture(activeParameters: number): HybridArchitecture {
   if (!positive(activeParameters)) throw new Error("INVALID_ACTIVE_PARAMETERS");
   const ratio = CACHE_ENERGY_REFERENCE.layerWidthRatio;
@@ -101,7 +128,8 @@ export function deriveHybridArchitecture(activeParameters: number): HybridArchit
   const modelDimension = Math.sqrt(activeParameters / (12 * layers));
   const values = [layers, modelDimension, CACHE_ENERGY_REFERENCE.kvDimension];
   if (!values.every(positive)) throw new Error("INVALID_DERIVED_ARCHITECTURE");
-  return { layers, modelDimension, kvDimension: CACHE_ENERGY_REFERENCE.kvDimension, qualification: "DOCUMENTED_PARAMETERS_DERIVED_SHAPE" };
+  return { layers, modelDimension, kvDimension: CACHE_ENERGY_REFERENCE.kvDimension, attentionMechanism: "GQA", qualification: "EXPLICIT_LLAMA_REFERENCE_SHAPE",
+    source: "Explicit Llama-3-70B reference-shape scenario from arXiv:2611.20873v1 Appendix B-F; not a model identity resolution." };
 }
 
 function validateModel(model: HybridModelParameters) {
@@ -130,14 +158,28 @@ function sumGeneratedAttentionPairs(output: number, requests: number): number {
   return (requests - remainder) * base * (base - 1) / 2 + remainder * (base + 1) * base / 2;
 }
 
-/** Equations 13–23. Aggregates use an explicit uniform, independent token distribution. */
+/** Energy equations 13–22. Equation 23 is embodied carbon and is outside this engine. Aggregates use an explicit uniform distribution. */
 export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimate {
   const { split, assumedContext, model } = input;
   tokenCount(split.processed); tokenCount(split.read); tokenCount(split.output); tokenCount(assumedContext);
   if (assumedContext < 1) throw new Error("INVALID_CONTEXT");
   validateModel(model);
-  const architecture = input.architecture ?? deriveHybridArchitecture(model.activeParameters);
+  const architecture = input.architecture;
   if (![architecture.layers, architecture.modelDimension, architecture.kvDimension].every(positive)) throw new Error("INVALID_ARCHITECTURE");
+  if (!( ["MHA", "GQA", "MQA"] as const).includes(architecture.attentionMechanism as "MHA" | "GQA" | "MQA")) throw new Error("UNSUPPORTED_ATTENTION_ARCHITECTURE");
+  if ((architecture.attentionMechanism === "MHA" && architecture.kvDimension !== architecture.modelDimension)
+    || (architecture.attentionMechanism !== "MHA" && architecture.kvDimension >= architecture.modelDimension)) throw new Error("INVALID_KV_DIMENSION");
+  if ((architecture.queryHeads !== undefined && !Number.isSafeInteger(architecture.queryHeads))
+    || (architecture.kvHeads !== undefined && !Number.isSafeInteger(architecture.kvHeads))) throw new Error("INVALID_ATTENTION_HEADS");
+  if (architecture.queryHeads !== undefined && architecture.kvHeads !== undefined) {
+    const { queryHeads, kvHeads } = architecture;
+    if (queryHeads < 1 || kvHeads < 1 || kvHeads > queryHeads
+      || architecture.modelDimension % queryHeads !== 0 || architecture.kvDimension % kvHeads !== 0
+      || architecture.modelDimension / queryHeads !== architecture.kvDimension / kvHeads
+      || (architecture.attentionMechanism === "MHA" && queryHeads !== kvHeads)
+      || (architecture.attentionMechanism === "GQA" && (kvHeads >= queryHeads || queryHeads % kvHeads !== 0))
+      || (architecture.attentionMechanism === "MQA" && kvHeads !== 1)) throw new Error("INCOMPATIBLE_ATTENTION_HEADS");
+  }
   const n = requestCount(input);
   const fresh = split.processed;
   const output = split.output;
@@ -188,12 +230,29 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
   const components = [prefillComputeJ, prefillAttentionComputeJ, generationComputeJ, generationAttentionComputeJ,
     kvReadsJ, kvWritesJ, parameterAccessJ, serverJ, gpuJ, itJ];
   if (!components.every(finiteNonNegative)) throw new Error("NON_FINITE_ENERGY");
+  const weightBytes = CACHE_ENERGY_REFERENCE.parameterMemoryMultiplier * model.totalParameters * CACHE_ENERGY_REFERENCE.weightBits / 8;
+  const meanGeneratedTokens = n === 0 ? 0 : output / n;
+  const kvCacheBytesPerSequence = kvBitsPerToken * (meanContext + meanGeneratedTokens) / 8;
+  const kvCacheBytesAtReferenceBatch = kvCacheBytesPerSequence * CACHE_ENERGY_REFERENCE.batchSize;
+  const allocatedGpuMemoryBytes = gpuCount * CACHE_ENERGY_REFERENCE.gpuMemoryBytes;
+  const importedAccelerator = typeof input.importedAccelerator === "string" && input.importedAccelerator.trim() ? input.importedAccelerator.trim() : null;
+  const extrapolations = {
+    parameterSize: active < CACHE_ENERGY_REFERENCE.calibratedActiveParametersMin || active > CACHE_ENERGY_REFERENCE.calibratedActiveParametersMax,
+    contextLength: split.read > 0 || context > CACHE_ENERGY_REFERENCE.calibratedFreshTokensMax || output > CACHE_ENERGY_REFERENCE.calibratedOutputTokensMax,
+    architecture: architecture.qualification !== "DOCUMENTED_ARCHITECTURE",
+    hardware: importedAccelerator?.toLowerCase() !== CACHE_ENERGY_REFERENCE.referenceAccelerator.toLowerCase(),
+  };
   return {
     prefillComputeJ, prefillAttentionComputeJ, generationComputeJ, generationAttentionComputeJ,
     kvReadsJ, kvWritesJ, parameterAccessJ, serverJ, gpuJ, itJ, requests: n, meanContext,
     contextQualification: input.requests === null ? "HYPOTHETICAL_REQUEST_COUNT" : n <= 1 ? "PER_REQUEST" : "UNIFORM_AGGREGATE_PROXY",
-    outsideCalibrationRange: active < CACHE_ENERGY_REFERENCE.calibratedActiveParametersMin || active > CACHE_ENERGY_REFERENCE.calibratedActiveParametersMax,
+    outsideCalibrationRange: extrapolations.parameterSize,
     architecture, parameters: model,
+    extrapolations,
+    memoryCapacity: { weightBytes, kvCacheBytesPerSequence, kvCacheBytesAtReferenceBatch, gpuCountForWeightOnlyReference: gpuCount,
+      allocatedGpuMemoryBytes, referenceBatchFits: weightBytes + kvCacheBytesAtReferenceBatch <= allocatedGpuMemoryBytes },
+    hardwareScenario: { referenceAccelerator: CACHE_ENERGY_REFERENCE.referenceAccelerator, importedAccelerator,
+      usesGh200ReferenceSubstitution: extrapolations.hardware },
   };
 }
 
@@ -208,7 +267,7 @@ export type SimpleReferenceInput = Readonly<{
   freshInputTokens: number;
   cachedInputTokens: number;
   outputTokens: number;
-  architecture: Readonly<{ layers: number; modelDimension: number; queryHeads: number; kvHeads: number; kind: "dense" | "moe" }>;
+  architecture: Readonly<{ layers: number; modelDimension: number; queryHeads: number; kvHeads: number; kind: "dense" | "moe"; attentionMechanism: HybridAttentionMechanism }>;
   accelerator: "H100" | string;
   runtime: "TensorRT-LLM" | string;
 }>;
@@ -218,8 +277,12 @@ export function estimateSimpleReferenceEnergy(input: SimpleReferenceInput): { pr
   const { freshInputTokens: fresh, cachedInputTokens: cached, outputTokens: output, architecture: arch } = input;
   for (const value of [fresh, cached, output]) tokenCount(value);
   if (input.accelerator !== "H100" || input.runtime !== "TensorRT-LLM" || arch.kind !== "dense"
+    || !( ["MHA", "GQA", "MQA"] as const).includes(arch.attentionMechanism as "MHA" | "GQA" | "MQA")
     || !positive(arch.layers) || !positive(arch.modelDimension) || !positive(arch.queryHeads)
-    || !positive(arch.kvHeads) || arch.kvHeads > arch.queryHeads) return null;
+    || !positive(arch.kvHeads) || arch.kvHeads > arch.queryHeads
+    || (arch.attentionMechanism === "MHA" && arch.kvHeads !== arch.queryHeads)
+    || (arch.attentionMechanism === "GQA" && (arch.kvHeads <= 1 || arch.kvHeads >= arch.queryHeads))
+    || (arch.attentionMechanism === "MQA" && arch.kvHeads !== 1)) return null;
   const context = fresh + cached;
   const kvRatio = arch.kvHeads / arch.queryHeads;
   const prefillJ = SIMPLE_REFERENCE.theta1 * arch.modelDimension ** 2 * arch.layers * fresh;

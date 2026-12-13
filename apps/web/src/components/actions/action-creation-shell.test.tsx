@@ -4,7 +4,6 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ActionCreationShell } from "./action-creation-shell";
-import { ActionCreationActionBar } from "./action-creation-action-bar";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, self: globalThis });
 
@@ -107,7 +106,7 @@ describe("ActionCreationShell", () => {
     draftStorageMocks.clear.mockReturnValue(true);
   });
 
-  it("keeps the preparation resume instruction visible and concise in the guided flow", () => {
+  it("uses one form while keeping the lifecycle tabs available", () => {
     const markup = renderToStaticMarkup(React.createElement(ActionCreationShell, {
       actorNameOptions: ["Test"],
       defaultActorName: "Test",
@@ -117,7 +116,9 @@ describe("ActionCreationShell", () => {
       sectionsEnabled: false,
     } as ComponentProps<typeof ActionCreationShell>));
 
-    expect(markup).toContain("Quittez à tout moment et reprenez la préparation avant sa publication.");
+    expect(markup).toContain('data-workflow-section="unified"');
+    expect(markup).toContain('data-testid="pre-formulaire-engine"');
+    expect(markup).not.toContain('data-testid="action-creation-section-nav"');
     expect(markup).not.toContain("Suivez les étapes");
   });
 
@@ -187,15 +188,12 @@ describe("ActionCreationShell", () => {
     });
     const props = beforeFormPropsMock.mock.lastCall?.[0] as {
       onActionPersisted: (actionId: string) => void;
-      actionBar: { onNext: () => void };
+      actionBar: { singlePage: boolean; isFinalStep: boolean };
       onPassToComplete: (actionId: string) => Promise<void>;
       preserveCurrentRoute: boolean;
     };
     expect(props.preserveCurrentRoute).toBe(true);
-    await act(async () => {
-      props.actionBar.onNext();
-    });
-    expect(renderer.root.findByProps({ "data-workflow-section": "preparer" })).toBeTruthy();
+    expect(props.actionBar).toMatchObject({ singlePage: true, isFinalStep: true });
     await act(async () => {
       props.onActionPersisted("action-enterprise");
       props.onActionPersisted("action-enterprise");
@@ -211,7 +209,7 @@ describe("ActionCreationShell", () => {
     await act(async () => renderer.unmount());
   });
 
-  it("tracks preparation readiness and keeps rejected finalization transitions visible", async () => {
+  it("tracks formalities readiness and keeps rejected finalization transitions visible", async () => {
     let renderer!: ReactTestRenderer;
     await act(async () => {
       renderer = create(React.createElement(ActionCreationShell, {
@@ -219,17 +217,6 @@ describe("ActionCreationShell", () => {
         userMetadata: { userId: "user-1" }, initialActionId: "action-42", initialPanel: "pre-formulaire",
         navigationMode: "embedded", sectionsEnabled: false, tabSearchParams: { step: "preparation" },
       } as ComponentProps<typeof ActionCreationShell>));
-    });
-    const weatherProps = weatherSectionPropsMock.mock.lastCall?.[0] as {
-      onPreparationValidated: (value: boolean) => void;
-      onPreparationContextChange: (value: Record<string, unknown>) => void;
-      onPreparationSelection: (value: Record<string, unknown>) => void;
-    };
-    await act(async () => {
-      weatherProps.onPreparationValidated(true);
-      weatherProps.onPreparationValidated(false);
-      weatherProps.onPreparationContextChange({ actionDate: "2026-10-01", locationLabel: "Paris" });
-      weatherProps.onPreparationSelection({ selected: ["gloves"] });
     });
     await act(async () => renderer.unmount());
 
@@ -262,19 +249,16 @@ describe("ActionCreationShell", () => {
     await act(async () => renderer.unmount());
   });
 
-  it("navigates to the previous guided workflow step when sections are disabled", async () => {
-    let renderer!: ReactTestRenderer;
-    await act(async () => {
-      renderer = create(React.createElement(ActionCreationShell, {
+  it("removes multi-page navigation from the unified form", () => {
+    renderToStaticMarkup(React.createElement(ActionCreationShell, {
         actorNameOptions: ["Test"], defaultActorName: "Test", isAuthenticated: true,
         userMetadata: { userId: "test" }, initialPanel: "pre-formulaire", sectionsEnabled: false,
         tabSearchParams: { step: "paris" },
-      } as ComponentProps<typeof ActionCreationShell>));
-    });
-    const actionBar = renderer.root.findByType(ActionCreationActionBar);
-    await act(async () => actionBar.props.config.onPrevious());
-    expect(routerReplaceMock).toHaveBeenCalledWith(expect.stringContaining("step=itineraire"));
-    await act(async () => renderer.unmount());
+    } as ComponentProps<typeof ActionCreationShell>));
+    expect(beforeFormPropsMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      actionBar: expect.objectContaining({ singlePage: true, previousDisabled: true, isFinalStep: true }),
+    }));
+    expect(routerReplaceMock).not.toHaveBeenCalled();
   });
 
   it("renders the day-of-action shell for an action inside the enterprise workspace", async () => {
@@ -449,10 +433,10 @@ describe("ActionCreationShell", () => {
     );
 
     expect(markup).toContain('data-testid="pre-formulaire-engine"');
-    expect(beforeFormPropsMock).toHaveBeenCalledWith(expect.objectContaining({ activeSection: "preparer", initialActionId: "action-42" }));
+    expect(beforeFormPropsMock).toHaveBeenCalledWith(expect.objectContaining({ activeSection: "definir", initialActionId: "action-42" }));
   });
 
-  it("keeps advanced route and weather modules inside on-demand panels", () => {
+  it("keeps one form and opens the route method from a route deep link", () => {
     const markup = renderToStaticMarkup(
       React.createElement(ActionCreationShell, {
         actorNameOptions: ["Test"],
@@ -465,26 +449,23 @@ describe("ActionCreationShell", () => {
       } as ComponentProps<typeof ActionCreationShell>),
     );
 
-    expect(markup).toContain('data-testid="action-creation-section-nav"');
-    expect(markup).toContain("Définir l&#x27;action");
+    expect(markup).not.toContain('data-testid="action-creation-section-nav"');
     expect(markup).toContain("Organiser une action");
-    expect(markup).toContain("Préparer et publier");
-    expect(markup).toContain('data-workflow-section="preparer"');
+    expect(markup).toContain('data-workflow-section="unified"');
     expect(markup).toContain('data-testid="route-engine"');
-    expect(markup).toContain('<details open="" data-disclosure-tone="emerald"');
     expect(beforeFormPropsMock).toHaveBeenLastCalledWith(expect.objectContaining({
-      actionBar: expect.objectContaining({ isFinalStep: true, previousDisabled: false }),
+      actionBar: expect.objectContaining({ isFinalStep: true, previousDisabled: true, singlePage: true }),
+      activeSection: "definir",
+      initialRouteMode: "generate",
     }));
     expect(markup).not.toContain('data-testid="weather-engine"');
-    expect(markup).toContain("Options avancées");
-    expect(markup).toContain("Prévisions météo");
     expect(weatherSectionPropsMock).not.toHaveBeenCalled();
     expect(markup).not.toContain('data-testid="action-creation-context-preview"');
     expect(markup).toContain('data-testid="pre-formulaire-engine"');
     expect(beforeFormPropsMock).toHaveBeenCalledTimes(1);
     expect(beforeFormPropsMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        activeSection: "preparer",
+        activeSection: "definir",
         guidedWorkflow: true,
       }),
     );
@@ -505,72 +486,7 @@ describe("ActionCreationShell", () => {
     expect(markup).not.toContain('data-testid="action-creation-context-preview"');
   });
 
-  it.each([
-    { label: "section parcours", sectionsEnabled: true, initialPanel: "meteo" as const, initialSection: "preparer" as const, tabSearchParams: undefined },
-    { label: "workflow parcours", sectionsEnabled: false, initialPanel: "meteo" as const, initialSection: undefined, tabSearchParams: { step: "preparation" } },
-  ])("transmits the server territory preference through the $label", ({ sectionsEnabled, initialPanel, initialSection, tabSearchParams }) => {
-    const preference = {
-      country: "SN",
-      level: "country",
-      label: "Sénégal",
-      subtitle: "Dakar",
-      arrondissement: null,
-      arrondissementCity: null,
-      locationType: "residence",
-    } as const;
-
-    renderToStaticMarkup(
-      React.createElement(ActionCreationShell, {
-        actorNameOptions: ["Test"],
-        defaultActorName: "Test",
-        isAuthenticated: false,
-        userMetadata: { userId: "test" },
-        initialPanel,
-        initialSection,
-        sectionsEnabled,
-        tabSearchParams,
-        territoryPreference: preference,
-      } as ComponentProps<typeof ActionCreationShell>),
-    );
-
-    expect(weatherSectionPropsMock).toHaveBeenLastCalledWith(expect.objectContaining({ territoryPreference: preference }));
-  });
-
-  it.each([
-    { label: "section parcours", sectionsEnabled: true, initialPanel: "meteo" as const, initialSection: "preparer" as const, tabSearchParams: undefined },
-    { label: "workflow parcours", sectionsEnabled: false, initialPanel: "meteo" as const, initialSection: undefined, tabSearchParams: { step: "preparation" } },
-  ])("preserves an explicit empty or absent preference in the $label", ({ sectionsEnabled, initialPanel, initialSection, tabSearchParams }) => {
-    renderToStaticMarkup(
-      React.createElement(ActionCreationShell, {
-        actorNameOptions: ["Test"],
-        defaultActorName: "Test",
-        isAuthenticated: false,
-        userMetadata: { userId: "test" },
-        initialPanel,
-        initialSection,
-        sectionsEnabled,
-        tabSearchParams,
-        territoryPreference: null,
-      } as ComponentProps<typeof ActionCreationShell>),
-    );
-    expect(weatherSectionPropsMock).toHaveBeenLastCalledWith(expect.objectContaining({ territoryPreference: null }));
-
-    renderToStaticMarkup(
-      React.createElement(ActionCreationShell, {
-        actorNameOptions: ["Test"],
-        defaultActorName: "Test",
-        isAuthenticated: false,
-        userMetadata: { userId: "test" },
-        initialPanel,
-        initialSection,
-        sectionsEnabled,
-        tabSearchParams,
-      } as ComponentProps<typeof ActionCreationShell>),
-    );
-    expect(weatherSectionPropsMock).toHaveBeenLastCalledWith(expect.objectContaining({ territoryPreference: undefined }));
-  });
-
-  it("starts a new guided preparation on the route step", () => {
+  it("opens the route method for historical route URLs", () => {
     const markup = renderToStaticMarkup(
       React.createElement(ActionCreationShell, {
         actorNameOptions: ["Test"],
@@ -583,12 +499,12 @@ describe("ActionCreationShell", () => {
       } as ComponentProps<typeof ActionCreationShell>),
     );
 
-    expect(markup).toContain('data-workflow-section="preparer"');
+    expect(markup).toContain('data-workflow-section="unified"');
     expect(markup).toContain('data-testid="route-engine"');
-    expect(markup).toContain('<details open="" data-disclosure-tone="emerald"');
+    expect(beforeFormPropsMock).toHaveBeenLastCalledWith(expect.objectContaining({ initialRouteMode: "generate" }));
   });
 
-  it("keeps the legacy guided journey available behind the migration flag", () => {
+  it("resolves legacy guided URLs to the same single form", () => {
     const markup = renderToStaticMarkup(
       React.createElement(ActionCreationShell, {
         actorNameOptions: ["Test"],
@@ -601,11 +517,12 @@ describe("ActionCreationShell", () => {
     );
 
     expect(markup).not.toContain('data-testid="action-creation-section-nav"');
-    expect(markup).toContain("Itinéraire");
     expect(markup).toContain('data-testid="route-engine"');
-    expect(markup.match(/data-testid="action-creation-action-bar"/g)).toHaveLength(1);
-    expect(markup).toContain("Supprimer le brouillon");
-    expect(markup).toContain("Suivant");
+    expect(markup).toContain('data-workflow-section="unified"');
+    expect(beforeFormPropsMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      initialRouteMode: "generate",
+      actionBar: expect.objectContaining({ singlePage: true, isFinalStep: true }),
+    }));
   });
 
   it("uses the form-owned action bar on the legacy final step without a duplicate shell bar", () => {
@@ -623,7 +540,7 @@ describe("ActionCreationShell", () => {
 
     expect(markup).not.toContain('data-testid="action-creation-action-bar"');
     expect(beforeFormPropsMock).toHaveBeenLastCalledWith(expect.objectContaining({
-      actionBar: expect.objectContaining({ isFinalStep: true, onNext: expect.any(Function) }),
+      actionBar: expect.objectContaining({ isFinalStep: true, singlePage: true, previousDisabled: true }),
     }));
   });
 

@@ -12,6 +12,7 @@ export type ActionCreationActionBarConfig = {
   previousDisabled: boolean;
   onNext?: () => void;
   isFinalStep: boolean;
+  singlePage?: boolean;
   isAuthenticated: boolean;
   signInHref?: string;
   signUpHref?: string;
@@ -71,7 +72,7 @@ export function ActionCreationActionBar({
             {config.signInHref ? <CmmButton href={config.signInHref} tone="primary" variant="pill" size="sm">{fr ? "Se connecter et reprendre" : "Sign in and resume"}</CmmButton> : null}
             {config.signUpHref ? <CmmButton href={config.signUpHref} tone="secondary" variant="pill" size="sm">{fr ? "Créer un compte" : "Create an account"}</CmmButton> : null}
           </> : null}
-          <CmmButton
+          {!config.singlePage ? <CmmButton
             type="button"
             tone="tertiary"
             variant="pill"
@@ -81,7 +82,7 @@ export function ActionCreationActionBar({
           >
             <ArrowLeft size={14} aria-hidden="true" />
             {fr ? "Précédent" : "Previous"}
-          </CmmButton>
+          </CmmButton> : null}
           {config.isFinalStep ? (
             <CmmButton type="submit" tone="primary" variant="pill" size="sm" disabled={submissionPending}>
               {submissionPending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <ArrowRight size={14} aria-hidden="true" />}

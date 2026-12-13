@@ -18,7 +18,7 @@ describe("PersonalAiCacheResults hybrid model", () => {
     await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
       split: { processed: 100, read: 50, output: 20 }, requests: 1, model: "meta-llama/llama-3.1-70b-instruct",
     }] }} provenance="Codex" />));
-    expect(container.textContent).toContain("Modèle analytique cache-aware GH200");
+    expect(container.textContent).toContain("Scénario de référence GH200 explicite · moteur analytique cache-aware de Vartziotis et al.");
     for (const label of ["Prétraitement des entrées nouvelles", "Attention du prétraitement", "Génération des nouveaux tokens",
       "Attention pendant la génération", "Lectures mémoire KV", "Écritures mémoire KV", "Accès aux paramètres", "Serveurs hors GPU"]) {
       expect(container.textContent).toContain(label);

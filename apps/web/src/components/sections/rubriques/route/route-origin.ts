@@ -22,6 +22,6 @@ export function getRouteRecommendationErrorMessage(error: unknown, fr: boolean):
   }
 
   return fr
-    ? "Impossible de calculer les points prioritaires. Vérifiez les paramètres de géolocalisation."
-    : "Unable to compute priority stops. Check location settings.";
+    ? "Le calcul a échoué. Vérifiez vos paramètres ou réessayez plus tard."
+    : "Calculation failed. Check your settings or try again later.";
 }

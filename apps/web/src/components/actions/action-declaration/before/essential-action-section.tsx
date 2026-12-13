@@ -6,6 +6,7 @@ import { MeetingLocationFields } from "./planned-action-location-section";
 import { ScheduleFields } from "./planned-action-schedule-fields";
 import { hasValidationIssue, type BaseSectionProps } from "./section-contract";
 import { IdentityAndSharingSection } from "./identity-and-sharing-section";
+import { ActionScheduleWeather } from "./action-schedule-weather";
 import { RouteTopologyFieldset } from "../action-location-inputs";
 import type { ActiveRole } from "@/lib/domain-language";
 import { ActionTypeChoices, getActionTypeFormUpdates } from "./action-type-choices";
@@ -25,6 +26,7 @@ type EssentialActionSectionProps = Pick<
   invitationStatuses?: ActionManualInvitationStatusRecord[];
   organizationScoped?: boolean;
   organizationName?: string;
+  unifiedPreparation?: boolean;
 };
 
 export function EssentialActionSection({
@@ -43,6 +45,7 @@ export function EssentialActionSection({
   invitationStatuses = [],
   organizationScoped = false,
   organizationName,
+  unifiedPreparation = false,
 }: EssentialActionSectionProps) {
   const missingTitle = Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "actionTitle"));
   return (
@@ -87,18 +90,9 @@ export function EssentialActionSection({
           </section>
         </div>
 
-        <section className="py-4">
-          <ScheduleFields
-            form={form}
-            updateField={updateField}
-            hasAttemptedSubmit={hasAttemptedSubmit}
-            validationIssueFields={validationIssueFields}
-          />
-        </section>
-
         <section aria-labelledby="before-essential-location" className="space-y-2 py-4">
           <h4 id="before-essential-location" className="text-base font-black text-emerald-950">Lieu et rendez-vous</h4>
-          {form.interventionMode?.mode !== "multi_zone" ? <RouteTopologyFieldset form={form} updateField={updateField} compact minimal /> : null}
+          {!unifiedPreparation && form.interventionMode?.mode !== "multi_zone" ? <RouteTopologyFieldset form={form} updateField={updateField} compact minimal /> : null}
           <MeetingLocationFields
             form={form}
             updateField={updateField}
@@ -108,6 +102,16 @@ export function EssentialActionSection({
             countryCode={countryCode}
             onCountryCodeChange={onCountryCodeChange}
           />
+        </section>
+
+        <section className="py-4">
+          <ScheduleFields
+            form={form}
+            updateField={updateField}
+            hasAttemptedSubmit={hasAttemptedSubmit}
+            validationIssueFields={validationIssueFields}
+          />
+          {unifiedPreparation ? <ActionScheduleWeather form={form} onChangeDate={(date) => updateField("actionDate", date)} /> : null}
         </section>
 
         <section className="space-y-2 py-4">
@@ -126,6 +130,7 @@ export function EssentialActionSection({
             hasAttemptedSubmit={hasAttemptedSubmit}
             validationIssueFields={validationIssueFields}
             isExistingAction={isExistingAction}
+            unifiedPreparation={unifiedPreparation}
           />
         </section>
 

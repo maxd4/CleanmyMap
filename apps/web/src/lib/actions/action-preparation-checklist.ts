@@ -276,13 +276,14 @@ function buildWeatherUnavailableResult(
   return { weatherRecommendations: [], weatherStatus: "unavailable", weatherMessage: "Prévisions météo indisponibles pour cette action." };
 }
 
-function buildAvailableWeatherRecommendations(
-  context: PlannerWeatherContext,
-): Pick<ActionVolunteerChecklist, "weatherRecommendations" | "weatherStatus" | "weatherMessage"> {
+export function buildWeatherPointRecommendations(
+  hourly: readonly PlannerWeatherContext["hourly"][number][],
+  operationalLimitMinutes: number | null,
+): ActionVolunteerChecklist["weatherRecommendations"] {
   const recommendations: ActionVolunteerChecklistItem[] = [];
-  const temperatures = context.hourly.map((point) => point.temperatureC).filter((value): value is number => Number.isFinite(value));
-  const precipitation = context.hourly.map((point) => point.precipitationMm).filter((value): value is number => Number.isFinite(value));
-  const wind = context.hourly.map((point) => point.windKmh).filter((value): value is number => Number.isFinite(value));
+  const temperatures = hourly.map((point) => point.temperatureC).filter((value): value is number => Number.isFinite(value));
+  const precipitation = hourly.map((point) => point.precipitationMm).filter((value): value is number => Number.isFinite(value));
+  const wind = hourly.map((point) => point.windKmh).filter((value): value is number => Number.isFinite(value));
   if (precipitation.some((value) => value > 0)) {
     addRecommendation(recommendations, item("weather-rain", "Prévoir une veste imperméable", "weather_forecast"));
   }
@@ -295,18 +296,24 @@ function buildAvailableWeatherRecommendations(
   if (wind.some((value) => value >= 30)) {
     addRecommendation(recommendations, item("weather-wind", "Prévoir un coupe-vent et suivre les précautions opérationnelles", "weather_forecast"));
   }
-  const operational = plannerWeatherOperationalAssessment(context);
-  if (operational?.operationalLimitMinutes !== null && operational?.operationalLimitMinutes !== undefined) {
+  if (operationalLimitMinutes !== null) {
     addRecommendation(
       recommendations,
       item(
         "weather-operational-limit",
-        `Prévoir des pauses et une durée indicative jusqu’à ${operational.operationalLimitMinutes} minutes`,
+        `Prévoir des pauses et une durée indicative jusqu’à ${operationalLimitMinutes} minutes`,
         "weather_forecast",
         "Cette indication ne constitue pas une garantie de sécurité et ne remplace pas les consignes opérationnelles.",
       ),
     );
   }
+  return recommendations;
+}
+
+function buildAvailableWeatherRecommendations(
+  context: PlannerWeatherContext,
+): Pick<ActionVolunteerChecklist, "weatherRecommendations" | "weatherStatus" | "weatherMessage"> {
+  const recommendations = buildWeatherPointRecommendations(context.hourly, plannerWeatherOperationalAssessment(context)?.operationalLimitMinutes ?? null);
   return { weatherRecommendations: recommendations, weatherStatus: "available", weatherMessage: "Prévisions météo disponibles pour le créneau sélectionné" };
 }
 
