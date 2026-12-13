@@ -2,9 +2,15 @@ import { createHash, randomUUID } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolvePathWithinRoot } from "./safe-paths.mjs";
+import * as safePathTools from "./safe-paths.mjs";
 import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
 import { verifyDynamicCandidateMaterialization } from "./validation-evidence.mjs";
+
+const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot
+  ?? safePathTools.default?.resolvePathWithinRoot;
+if (typeof resolvePathWithinRoot !== "function") {
+  throw new Error("HOST_ENVIRONMENT: safe-paths.mjs exposes no compatible bounded path resolver.");
+}
 
 export const VALIDATION_INVESTIGATION_RELATIVE_PATH = "artifacts/validation/investigation-state.json";
 const MAX_EVENTS = 200;
