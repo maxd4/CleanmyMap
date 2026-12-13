@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
 import {
@@ -92,6 +92,44 @@ export function buildSafeE2ESummary(env = process.env, timingSummary = null) {
   };
 }
 
+export function readFailedCompactPlaywrightDiagnostic({ repositoryRoot = process.cwd(), env = process.env } = {}) {
+  if (env.E2E_OUTCOME !== "failure") return null;
+  const candidateSha = String(env.GITHUB_SHA ?? "");
+  const runId = String(env.GITHUB_RUN_ID ?? "");
+  const attempt = String(env.GITHUB_RUN_ATTEMPT ?? "1");
+  if (!/^[a-f0-9]{40}$/i.test(candidateSha) || !/^[a-z0-9][a-z0-9._-]{0,95}$/i.test(runId) || !/^\d{1,4}$/.test(attempt)) return null;
+
+  const root = resolve(repositoryRoot);
+  const diagnosticDirectory = resolve(root, "artifacts", "ci", "playwright-diagnostics", candidateSha);
+  let realRoot;
+  let realDirectory;
+  try {
+    realRoot = realpathSync(root);
+    const directoryStat = lstatSync(diagnosticDirectory);
+    if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink()) return null;
+    realDirectory = realpathSync(diagnosticDirectory);
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
+  if (!realDirectory.startsWith(`${realRoot}${sep}`)) return null;
+
+  const expectedPrefix = `gh-${runId}-a${attempt}-`;
+  const files = readdirSync(realDirectory, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.startsWith(expectedPrefix) && entry.name.endsWith(".json"));
+  if (files.length !== 1) return null;
+  const sourcePath = join(realDirectory, files[0].name);
+  const sourceStat = lstatSync(sourcePath);
+  if (!sourceStat.isFile() || sourceStat.isSymbolicLink() || sourceStat.size > 4096) return null;
+  const contents = readFileSync(sourcePath, "utf8");
+  let diagnostic;
+  try { diagnostic = JSON.parse(contents); } catch { return null; }
+  if (diagnostic?.kind !== "playwright-compact-diagnostic" ||
+      diagnostic.execution?.candidateSha !== candidateSha ||
+      diagnostic.execution?.id !== files[0].name.slice(0, -5)) return null;
+  return contents.endsWith("\n") ? contents : `${contents}\n`;
+}
+
 function main(args = process.argv.slice(2)) {
   const repositoryRoot = process.cwd();
   const runId = publicEvidenceRunId();
@@ -119,8 +157,14 @@ function main(args = process.argv.slice(2)) {
     }
   }
   const safeSummary = buildSafeE2ESummary(process.env, timingSummary);
+  const compactDiagnostic = readFailedCompactPlaywrightDiagnostic({ repositoryRoot, env: process.env });
+  safeSummary.compactDiagnosticIncluded = Boolean(compactDiagnostic);
   const destination = writePublicE2EEvidence({ repositoryRoot, runId, relativeFile: "summary.json", contents: `${JSON.stringify(safeSummary, null, 2)}\n`, maximumBytes: 256 * 1024 });
   console.log(`[public-e2e-artifact] staged ${destination}`);
+  if (compactDiagnostic) {
+    const diagnosticDestination = writePublicE2EEvidence({ repositoryRoot, runId, relativeFile: "evidence/playwright-diagnostic.json", contents: compactDiagnostic, maximumBytes: 4096 });
+    console.log(`[public-e2e-artifact] staged bounded redacted Playwright diagnostic ${diagnosticDestination}`);
+  }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main();

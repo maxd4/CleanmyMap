@@ -68,11 +68,11 @@ function findRealPathEscape(root, allowedRoot) {
   return realRoot !== realAllowedRoot && !realRoot.startsWith(`${realAllowedRoot}${sep}`);
 }
 
-export function validatePublicE2EArtifact(rootPath) {
+export function validatePublicE2EArtifact(rootPath, { allowedRoot: allowedRootPath = PUBLIC_E2E_ARTIFACT_ROOT } = {}) {
   const root = resolve(rootPath);
   const issues = [];
 
-  const allowedRoot = resolve(PUBLIC_E2E_ARTIFACT_ROOT);
+  const allowedRoot = resolve(allowedRootPath);
   if (root !== allowedRoot && !root.startsWith(`${allowedRoot}${sep}`)) {
     return [`staging directory is outside ${PUBLIC_E2E_ARTIFACT_ROOT}: ${rootPath}`];
   }

@@ -10,7 +10,7 @@ import {
   PUBLIC_E2E_ARTIFACT_ROOT,
   validatePublicE2EArtifact,
 } from "./check-public-e2e-artifact.mjs";
-import { buildSafeE2ESummary, writePublicE2EEvidence } from "./stage-public-e2e-artifact.mjs";
+import { buildSafeE2ESummary, readFailedCompactPlaywrightDiagnostic, writePublicE2EEvidence } from "./stage-public-e2e-artifact.mjs";
 
 const syntheticJwt = ["eyJ" + "a".repeat(11), "b".repeat(11), "c".repeat(11)].join(".");
 const syntheticClerkKey = ["pk_test_", "a".repeat(24)].join("");
@@ -95,6 +95,32 @@ test("safe public summary records exact E2E selection and numeric measurements",
   withStaging((root) => {
     writeFileSync(join(root, "summary.json"), `${JSON.stringify(summary)}\n`);
     assert.deepEqual(validatePublicE2EArtifact(root), []);
+  });
+});
+
+test("stages only the exact failed run's bounded compact diagnostic", () => {
+  withIsolatedArtifactRoot((artifactRoot) => {
+    const repositoryRoot = resolve(artifactRoot, "..", "..", "..");
+    const candidateSha = "a".repeat(40);
+    const executionId = "gh-42-a1-123e4567-e89b-12d3-a456-426614174000";
+    const diagnostic = {
+      kind: "playwright-compact-diagnostic",
+      execution: { candidateSha, id: executionId },
+      outcome: "failure",
+      stats: { unexpected: 1 },
+      failures: [],
+    };
+    const diagnosticDirectory = join(repositoryRoot, "artifacts", "ci", "playwright-diagnostics", candidateSha);
+    mkdirSync(diagnosticDirectory, { recursive: true });
+    writeFileSync(join(diagnosticDirectory, `${executionId}.json`), JSON.stringify(diagnostic));
+    const env = { E2E_OUTCOME: "failure", GITHUB_SHA: candidateSha, GITHUB_RUN_ID: "42", GITHUB_RUN_ATTEMPT: "1" };
+
+    const compactContents = readFailedCompactPlaywrightDiagnostic({ repositoryRoot, env });
+    assert.equal(compactContents, `${JSON.stringify(diagnostic)}\n`);
+    writePublicE2EEvidence({ repositoryRoot, runId: "42", relativeFile: "evidence/playwright-diagnostic.json", contents: compactContents, maximumBytes: 4096 });
+    assert.deepEqual(validatePublicE2EArtifact(join(repositoryRoot, PUBLIC_E2E_ARTIFACT_ROOT, "42"), { allowedRoot: join(repositoryRoot, PUBLIC_E2E_ARTIFACT_ROOT) }), []);
+    assert.equal(readFailedCompactPlaywrightDiagnostic({ repositoryRoot, env: { ...env, E2E_OUTCOME: "success" } }), null);
+    assert.equal(readFailedCompactPlaywrightDiagnostic({ repositoryRoot, env: { ...env, GITHUB_SHA: "b".repeat(40) } }), null);
   });
 });
 
