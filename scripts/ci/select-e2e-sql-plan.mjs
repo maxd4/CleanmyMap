@@ -50,6 +50,11 @@ const E2E_RUNNER_SMOKE_FILES = Object.freeze([
   "e2e/smoke-public.spec.ts",
   "e2e/action-sharing.spec.ts",
 ]);
+const SPOGOMI_INDEPENDENT_TEST_FILES = new Set([
+  "e2e/spogomi-cachan-integration.mjs",
+  "e2e/spogomi-cachan-local-app.mjs",
+  "e2e/spogomi-cachan-local-app.test.mjs",
+]);
 
 const SHARED_SQL_INFRA_FILES = new Set([
   ...SHARED_BOOTSTRAP_INFRA_FILES,
@@ -141,6 +146,7 @@ function fullConservativePlan(reason, { runSpogomiBusinessTests = false, runBrow
     docs_only: false,
     e2e_should_run: true,
     run_spogomi_integration: true,
+    run_spogomi_independent_tests: false,
     run_spogomi_business_tests: runSpogomiBusinessTests,
     run_persistent_e2e: true,
     run_browser_compatibility: runBrowserCompatibility,
@@ -197,6 +203,7 @@ function planE2eAndSqlBase({
       docs_only: false,
       e2e_should_run: false,
       run_spogomi_integration: false,
+      run_spogomi_independent_tests: false,
       run_spogomi_business_tests: false,
       run_persistent_e2e: false,
       run_browser_compatibility: false,
@@ -262,6 +269,7 @@ function planE2eAndSqlBase({
       docs_only: false,
       e2e_should_run: false,
       run_spogomi_integration: false,
+      run_spogomi_independent_tests: false,
       run_spogomi_business_tests: false,
       run_persistent_e2e: false,
       run_browser_compatibility: false,
@@ -283,6 +291,7 @@ function planE2eAndSqlBase({
       docs_only: true,
       e2e_should_run: false,
       run_spogomi_integration: false,
+      run_spogomi_independent_tests: false,
       run_spogomi_business_tests: false,
       run_persistent_e2e: false,
       run_browser_compatibility: false,
@@ -477,12 +486,14 @@ function planE2eAndSqlBase({
 
   const runPersistentE2e = projects.size > 0;
   const e2eShouldRun = runSpogomiIntegration || runPersistentE2e;
+  const runSpogomiIndependentTests = files.some((file) => SPOGOMI_INDEPENDENT_TEST_FILES.has(file));
   const sqlShouldRun = runAllSql || sqlTargets.size > 0;
 
   return {
     docs_only: false,
     e2e_should_run: e2eShouldRun,
     run_spogomi_integration: runSpogomiIntegration,
+    run_spogomi_independent_tests: runSpogomiIndependentTests,
     // Already covered by ci.yml web-tests on push/PR; reserved for FULL/schedule.
     run_spogomi_business_tests: false,
     run_persistent_e2e: runPersistentE2e,
@@ -640,7 +651,7 @@ function writeGithubSummary(plan) {
   if (!summaryPath || plan.e2e_campaign_status !== "SUSPENDED") return;
   fs.appendFileSync(
     summaryPath,
-    `## Application E2E campaign\n\n**SUSPENDED / NOT_RUN** — automatic campaign paused through ${plan.e2e_suspension_end_date} (UTC). No E2E result was produced.\n\nSQL proof selection and portable script checks remain independent.\n`,
+    `## Application E2E campaign\n\n**SUSPENDED / NOT_RUN** — automatic campaign paused through ${plan.e2e_suspension_end_date} (UTC). No application E2E campaign was executed.\n\nSQL proof selection, SPOGOMI helper tests, and portable script checks remain independent.\n`,
     "utf8",
   );
 }

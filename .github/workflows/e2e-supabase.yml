@@ -290,6 +290,7 @@ jobs:
       e2e_suspension_end_date: ${{ steps.select.outputs.e2e_suspension_end_date }}
       portable_scripts_relevant: ${{ steps.select.outputs.portable_scripts_relevant }}
       run_spogomi_integration: ${{ steps.select.outputs.run_spogomi_integration }}
+      run_spogomi_independent_tests: ${{ steps.select.outputs.run_spogomi_independent_tests }}
       run_spogomi_business_tests: ${{ steps.select.outputs.run_spogomi_business_tests }}
       run_persistent_e2e: ${{ steps.select.outputs.run_persistent_e2e }}
       playwright_projects: ${{ steps.select.outputs.playwright_projects }}
@@ -384,6 +385,44 @@ jobs:
       - name: Validate Git hook shell syntax
         shell: bash
         run: bash -n .githooks/pre-commit .githooks/pre-push .githooks/post-commit
+
+  spogomi-independent-tests:
+    name: SPOGOMI integration helper tests (no browser)
+    needs: plan
+    if: needs.plan.outputs.run_spogomi_independent_tests == 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Restore Node modules cache
+        id: node_modules_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            node_modules
+            apps/web/node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('package-lock.json', 'apps/web/.nvmrc') }}
+
+      - name: Install Node dependencies without lifecycle scripts
+        if: steps.node_modules_cache.outputs.cache-hit != 'true'
+        timeout-minutes: 12
+        run: npm ci --ignore-scripts
+
+      - name: Run independent SPOGOMI helper tests
+        run: node --test e2e/spogomi-cachan-local-app.test.mjs
 
   persistent-e2e:
     name: Persistent E2E on ephemeral Supabase

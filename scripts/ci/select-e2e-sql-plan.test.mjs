@@ -60,6 +60,25 @@ test("push E2E is explicitly suspended while SQL selection remains enabled", () 
   assert.match(plan.reason, /suspended-until-2027-03-13/);
 });
 
+test("SPOGOMI local helper tests stay enabled without starting the browser or Supabase lane", () => {
+  const plan = planE2eAndSql({
+    eventName: "push",
+    validationMode: "DEVELOPMENT",
+    changedFiles: ["e2e/spogomi-cachan-local-app.test.mjs"],
+    now: "2027-01-15T12:00:00Z",
+  });
+  assert.equal(plan.e2e_campaign_status, "SUSPENDED");
+  assert.equal(plan.e2e_status, "NOT_RUN");
+  assert.equal(plan.run_spogomi_integration, false);
+  assert.equal(plan.run_persistent_e2e, false);
+  assert.equal(plan.run_spogomi_independent_tests, true);
+
+  const workflow = fs.readFileSync(path.resolve(import.meta.dirname, "../../.github/workflows/e2e-supabase.yml"), "utf8");
+  const lane = workflow.slice(workflow.indexOf("  spogomi-independent-tests:"), workflow.indexOf("  persistent-e2e:"));
+  assert.match(lane, /node --test e2e\/spogomi-cachan-local-app\.test\.mjs/);
+  assert.doesNotMatch(lane, /playwright install|start-supabase|require-clerk|SUPABASE_SERVICE_ROLE_KEY/i);
+});
+
 test("weekly campaign is suspended but manual DEVELOPMENT and FULL/RELEASE remain executable", () => {
   const schedule = planE2eAndSql({ eventName: "schedule", now: "2027-02-01T12:00:00Z" });
   assert.equal(schedule.e2e_campaign_status, "SUSPENDED");
