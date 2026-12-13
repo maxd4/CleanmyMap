@@ -13,6 +13,8 @@ describe("OpenAI 2026 water references", () => {
     const reference = projectOpenAiWaterQueryReference(1_000_000, "US");
     expect(reference.qualification).toBe("PROXY_SCENARIO");
     expect(reference.statistics.map(({ statistic }) => statistic)).toEqual(["median", "mean", "p90"]);
+    expect(reference.statistics.map(({ totalEnergy }) => totalEnergy.kWhPerQuery * 1000)).toEqual([0.33, 2.9, 2.7]);
+    expect(reference.statistics.map(({ totalEnergy }) => totalEnergy.kWh)).toEqual([330, 2900, 2700]);
     const columns = ["direct", "indirect", "indirectNoHydro"] as const;
     const expected = [[2, 970, 1000], [910, 11000, 11000], [550, 5700, 4900]];
     columns.forEach((column, i) => reference.statistics.forEach((row, j) => {
@@ -34,9 +36,12 @@ describe("OpenAI 2026 water references", () => {
 
   it("distinguishes missing count from declared zero", () => {
     const missing = projectOpenAiWaterQueryReference(null, "US").statistics[0]!;
+    expect(missing.totalEnergy.kWh).toBeNull();
+    expect(missing.totalEnergy.kWhPerQuery).toBeCloseTo(0.00033);
     expect(missing.direct.liters).toBeNull();
     expect(missing.direct.litersPerQuery).toBeCloseTo(0.000002);
     const zero = projectOpenAiWaterQueryReference(0, "US").statistics[0]!;
+    expect(zero.totalEnergy.kWh).toBe(0);
     expect(zero.direct.liters).toBe(0);
     expect(zero.indirect.liters).toBe(0);
   });

@@ -62,7 +62,7 @@ const FREQUENCY_LABELS: Record<PersonalAiQuickScenario["frequency"], string> = {
   DAILY: "chaque jour", MULTIPLE_DAILY: "plusieurs fois par jour", UNKNOWN: "inconnue",
 };
 
-export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded }: { isSignedIn: boolean; isLoaded: boolean }) {
+export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench = true }: { isSignedIn: boolean; isLoaded: boolean; isFrench?: boolean }) {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [result, setResult] = useState<QuickChatScenarioResult | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -213,7 +213,7 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded }: { isSign
         <p className="mt-2 text-xs text-slate-600">Les usages d’image ({result.declaration.quickScenario?.imageUse === null ? "inconnu" : result.declaration.quickScenario?.imageUse ? "déclaré" : "aucun déclaré"}) et d’audio ({result.declaration.quickScenario?.audioUse === null ? "inconnu" : result.declaration.quickScenario?.audioUse ? "déclaré" : "aucun déclaré"}) restent séparés et non quantifiés. Source : déclaration utilisateur; statut physique : non calculable.</p>
       </CmmCard>
 
-      <OpenAiWaterQueryReference count={result.declaration.quickScenario?.exchanges ?? null} region={result.referenceSimulation.region} />
+      <OpenAiWaterQueryReference count={result.declaration.quickScenario?.exchanges ?? null} region={result.referenceSimulation.region} isFrench={isFrench} />
       <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-reference-simulation-title">
         <h3 id="personal-ai-reference-simulation-title" className="text-lg font-black text-slate-950">Simulation indépendante : 1 million de tokens hypothétiques</h3>
         <p className="mt-2 text-sm text-slate-700">Cette simulation n’est pas déduite de vos échanges et ne représente pas votre consommation. Les scénarios bas, central et haut sont des sensibilités, pas des bornes garanties. Région de la simulation : {result.referenceSimulation.region === "UNKNOWN" ? "inconnue — aucune hypothèse géographique" : `${result.referenceSimulation.region} — hypothèse choisie`}.</p>

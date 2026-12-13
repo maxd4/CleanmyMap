@@ -10,6 +10,9 @@ type ReferenceRegion = "UNKNOWN" | "FR" | "US";
 function queryFactor(component: Component, statistic: Statistic) {
   return getScientificFactor(`openai-inference-water-${component}-${statistic}-2026`, VERSION);
 }
+function totalEnergyFactor(statistic: Statistic) {
+  return getScientificFactor(`openai-inference-total-energy-${statistic}-2026`, VERSION);
+}
 
 /** An independent reference for declared end-user interactions, never API calls or tokens. */
 export function projectOpenAiWaterQueryReference(count: number | null, region: ReferenceRegion) {
@@ -34,6 +37,13 @@ export function projectOpenAiWaterQueryReference(count: number | null, region: R
     sourceUrl: queryFactor("direct", "median").sourceUrls[0]!,
     statistics: STATISTICS.map((statistic) => ({
       statistic,
+      totalEnergy: (() => {
+        const factor = totalEnergyFactor(statistic);
+        if (factor.scope !== "ai_query_reference_energy" || factor.unit !== "kWh/query" || factor.value === null
+          || !Number.isFinite(factor.value) || factor.value < 0) throw new Error("Invalid OpenAI interaction energy reference");
+        return { factorId: factor.id, factorVersion: factor.version,
+          kWhPerQuery: factor.value, kWh: count === null ? null : count * factor.value };
+      })(),
       direct: project("direct", statistic),
       indirect: project("indirect", statistic),
       indirectNoHydro: project("indirect-no-hydro", statistic),

@@ -5,5 +5,5 @@ import { PersonalAiQuickScenarioClient } from "./personal-ai-quick-scenario-clie
 import { PersonalAiMethodTabs } from "./personal-ai-method-tabs";
 export function PersonalAiReportsMethodTabs({ locale }: { locale: "fr" | "en" }) {
   const { isSignedIn, isLoaded } = useUser();
-  return <PersonalAiMethodTabs isFrench={locale === "fr"} allowImports ecoContent={<PersonalAiDeclarationClient locale={locale} showQuickScenario={false}/>} quickContent={<PersonalAiQuickScenarioClient isSignedIn={isSignedIn === true} isLoaded={isLoaded}/>}/>;
+  return <PersonalAiMethodTabs isFrench={locale === "fr"} allowImports ecoContent={<PersonalAiDeclarationClient locale={locale} showQuickScenario={false}/>} quickContent={<PersonalAiQuickScenarioClient isSignedIn={isSignedIn === true} isLoaded={isLoaded} isFrench={locale === "fr"}/>}/>;
 }

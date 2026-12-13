@@ -1220,6 +1220,16 @@ par million de tokens. Les infrastructures mixtes ne reçoivent pas le proxy
 cloud. La comparaison France/USA du parcours rapide porte exclusivement sur
 son million de tokens hypothétique, jamais sur les échanges personnels.
 
+Le tableau 1 publie aussi l'énergie totale allouée par interaction : médiane
+0,33 Wh, moyenne 2,9 Wh et P90 2,7 Wh. Le corpus comprend des interactions
+utilisateur ChatGPT/Codex de juillet 2026 avec des modalités texte, image et
+audio; le périmètre inclut serveurs, mémoire, réseau, refroidissement et
+capacité inactive. Ces repères indépendants sont montrés à côté de l'eau, sans
+les convertir en facteur par token ni les attribuer à un usage personnel ou à
+un autre fournisseur. Ils peuvent diverger d'une simulation hybride de longs
+contextes lorsque les compteurs d'entrée omettent les tokens de cache lus :
+EcoLogits reste inchangé et conserve ses propres facteurs et résultats.
+
 Un scénario sauvegardé porte le type `SELF_REPORTED_CHAT_USAGE` dans la table
 privée existante, avec provenance utilisateur, et conserve les tokens et
 l'énergie à `null`. La période est requise pour sa sauvegarde. Une contrainte

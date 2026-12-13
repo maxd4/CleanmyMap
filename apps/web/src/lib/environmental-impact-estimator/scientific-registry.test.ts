@@ -128,8 +128,13 @@ describe("scientific-registry", () => {
     const energy = listScientificFactors({ scope: "ai_query_reference_energy" });
     expect(water).toHaveLength(9);
     expect(water.every(factor => factor.unit === "L/query")).toBe(true);
-    expect(energy).toHaveLength(1);
-    expect(energy[0]?.unit).toBe("kWh/query");
+    expect(energy).toHaveLength(4);
+    expect(energy.every(factor => factor.unit === "kWh/query")).toBe(true);
+    expect(energy.slice(0, 3).map(factor => factor.id)).toEqual([
+      "openai-inference-total-energy-median-2026",
+      "openai-inference-total-energy-mean-2026",
+      "openai-inference-total-energy-p90-2026",
+    ]);
     expect(listScientificFactors({ scope: "waste_treatment" })).toHaveLength(4);
     expect(listScientificFactors({ scope: "ai_inference_energy" })).toHaveLength(3);
   });

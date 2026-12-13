@@ -15,6 +15,8 @@
  * 7. Absence totale de double comptage (IT vs PUE, eau directe/indirecte, carbone/ACV).
  */
 
+import { OPENAI_TOTAL_ENERGY_REFERENCE_FACTORS } from "./openai-total-energy-reference-factors";
+
 type ScientificProofStatus =
   | "OBSERVED"
   | "DERIVED"
@@ -214,6 +216,7 @@ export const SCIENTIFIC_FACTOR_REGISTRY: readonly ScientificFactorRecord[] = [
     proofStatus: "PROXY",
     isProxy: true,
   })),
+  ...OPENAI_TOTAL_ENERGY_REFERENCE_FACTORS,
   {
     id: "openai-inference-it-energy-mean-2026",
     version: "2026.12-v1",
