@@ -4,8 +4,10 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CANDIDATE_FAMILIES, createCandidateMaterialization } from "../ci/candidate-lifecycle.mjs";
+import { startArtifactBudgetMonitor } from "../ci/candidate-lifecycle.mjs";
 import { hasActiveNextProcess } from "./artifacts-lifecycle.mjs";
 import { pruneArtifactRetention } from "./artifact-retention.mjs";
+import { prepareHeavyArtifactBudget } from "./artifacts-lifecycle.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const webRoot = path.join(repositoryRoot, "apps", "web");
@@ -77,6 +79,22 @@ function parseArguments(args) {
   };
 }
 
+function resolveOutputRoots(rawRoots = process.env.CMM_PLAYWRIGHT_OUTPUT_ROOTS) {
+  if (!rawRoots) return [];
+  const parsed = JSON.parse(rawRoots);
+  if (!Array.isArray(parsed) || parsed.length > 8 || parsed.some((entry) => typeof entry !== "string")) {
+    throw new Error("CMM_PLAYWRIGHT_OUTPUT_ROOTS_INVALID");
+  }
+  const artifactsRoot = path.resolve(repositoryRoot, "artifacts", "playwright");
+  return [...new Set(parsed.map((entry) => path.resolve(entry)))].map((candidate) => {
+    const relative = path.relative(artifactsRoot, candidate);
+    if (!relative || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+      throw new Error("CMM_PLAYWRIGHT_OUTPUT_ROOT_OUTSIDE_ARTIFACTS");
+    }
+    return candidate;
+  });
+}
+
 export function createRunScopedProfile(profile, runId = randomUUID()) {
   if (!/^[a-z0-9-]+$/.test(profile) || !/^[a-f0-9-]{36}$/.test(runId)) {
     throw new Error("Playwright validation profile and run ID must be safe path segments.");
@@ -84,9 +102,12 @@ export function createRunScopedProfile(profile, runId = randomUUID()) {
   return `${profile}-${runId}`;
 }
 
-export async function runPlaywrightNextValidation({ profile, serverArgs = [], runId = randomUUID(), spawnProcess = spawn } = {}) {
+export async function runPlaywrightNextValidation({ profile, serverArgs = [], runId = randomUUID(), spawnProcess = spawn, outputRoots = resolveOutputRoots(), prepareBudget = prepareHeavyArtifactBudget, startMonitor = startArtifactBudgetMonitor, monitorOptions = {}, pruneRetention = pruneArtifactRetention } = {}) {
   const runProfile = createRunScopedProfile(profile, runId);
+  prepareBudget({ root: repositoryRoot });
   const { env, lifecycle } = await createPlaywrightNextValidationConfig(runProfile, runId);
+  let budgetStopReason = null;
+  let monitor;
   let server;
   let requestedSignal = null;
   let settled = false;
@@ -94,8 +115,9 @@ export async function runPlaywrightNextValidation({ profile, serverArgs = [], ru
   const exitPromise = new Promise((resolve) => { resolveExit = resolve; });
   const handlers = new Map();
   const cleanup = () => {
+    monitor?.stop();
     lifecycle.cleanup();
-    try { pruneArtifactRetention({ root: repositoryRoot, apply: true, getProcessState: () => hasActiveNextProcess(repositoryRoot), logger: () => {} }); }
+    try { pruneRetention({ root: repositoryRoot, apply: true, getProcessState: () => hasActiveNextProcess(repositoryRoot), logger: () => {} }); }
     catch (error) { console.error(`[artifact-retention] deferred: ${error.message}`); }
   };
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
@@ -107,6 +129,19 @@ export async function runPlaywrightNextValidation({ profile, serverArgs = [], ru
     process.once(signal, handler);
   }
   try {
+    for (const outputRoot of outputRoots) await mkdir(outputRoot, { recursive: true });
+    monitor = startMonitor({
+      root: repositoryRoot,
+      runRoots: [lifecycle.materializedRoot, ...outputRoots],
+      ...monitorOptions,
+      stop: ({ reason }) => {
+        budgetStopReason = reason;
+        console.error(`[playwright] ARTIFACT_BUDGET_STOP: ${reason}`);
+        if (server && !settled) server.kill("SIGINT");
+      },
+    });
+    monitor.check();
+    if (budgetStopReason) throw new Error(`ARTIFACT_BUDGET_STOP:${budgetStopReason}`);
     server = spawnProcess(
       process.execPath,
       [path.join(repositoryRoot, "scripts", "dev", "dev-with-fallback-port.mjs"), ...serverArgs],
@@ -125,7 +160,7 @@ export async function runPlaywrightNextValidation({ profile, serverArgs = [], ru
     const result = await exitPromise;
     settled = true;
     if (result.error) throw result.error;
-    return requestedSignal || result.signal ? 1 : (result.code ?? 1);
+    return requestedSignal || result.signal || budgetStopReason ? 1 : (result.code ?? 1);
   } finally {
     settled = true;
     for (const [signal, handler] of handlers) process.removeListener(signal, handler);

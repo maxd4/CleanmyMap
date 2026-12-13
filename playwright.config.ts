@@ -1,10 +1,8 @@
-import fs from "node:fs";
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { createRejectedCookieConsentStorageState } from "./e2e/browser-validation-consent.mjs";
 import { loadWebEnvironment } from "./e2e/clerk-environment.mjs";
 import { buildClerkCampaignId, resolveClerkExecutionId, resolveClerkRunArtifacts } from "./e2e/clerk-lifecycle.mjs";
-import { prepareHeavyArtifactBudget } from "./scripts/dev/artifacts-lifecycle.mjs";
-import { startArtifactBudgetMonitor } from "./scripts/ci/candidate-lifecycle.mjs";
 
 const clerkEnvironmentSource = loadWebEnvironment();
 console.log(`CLERK_ENV_SOURCE=${clerkEnvironmentSource.envFileSource}; keyPair=${clerkEnvironmentSource.clerkKeySource}`);
@@ -13,19 +11,12 @@ process.env.CMM_PLAYWRIGHT_EXECUTION_ID = clerkExecutionId;
 const clerkCampaignId = buildClerkCampaignId(clerkExecutionId);
 process.env.CMM_E2E_CLERK_CAMPAIGN_ID = clerkCampaignId;
 const clerkArtifacts = resolveClerkRunArtifacts(clerkCampaignId);
-prepareHeavyArtifactBudget({ root: process.cwd() });
 const playwrightRunRoot = `artifacts/playwright/results/${clerkExecutionId}`;
-fs.mkdirSync(playwrightRunRoot, { recursive: true });
-const playwrightBudgetMonitor = startArtifactBudgetMonitor({
-  root: process.cwd(),
-  runRoot: playwrightRunRoot,
-  stop: ({ reason }) => {
-    console.error(`[playwright] ARTIFACT_BUDGET_STOP: ${reason}`);
-    process.kill(process.pid, "SIGINT");
-  },
-});
-playwrightBudgetMonitor.check();
-process.once("exit", () => playwrightBudgetMonitor.stop());
+const playwrightReportRoot = `artifacts/playwright/report/${clerkExecutionId}`;
+const playwrightArtifactBudgetReporter = [
+  "./scripts/ci/playwright-artifact-budget.mjs",
+  { roots: [playwrightRunRoot, playwrightReportRoot] },
+];
 
 const qaPreviewIsolation = process.env.CMM_PLAYWRIGHT_QA_PREVIEW === "1";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL?.trim() || (qaPreviewIsolation ? "http://127.0.0.1:3000" : "http://localhost:3000");
@@ -54,11 +45,12 @@ export default defineConfig({
   reporter: process.env.CI
     ? [
         ["line"],
-        ["html", { open: "never", outputFolder: `artifacts/playwright/report/${clerkExecutionId}` }],
+        ["html", { open: "never", outputFolder: playwrightReportRoot }],
         ["json", { outputFile: `artifacts/playwright/results/${clerkExecutionId}.json` }],
         ["./scripts/ci/playwright-compact-diagnostics.mjs"],
+        playwrightArtifactBudgetReporter,
       ]
-    : "line",
+    : [["line"], playwrightArtifactBudgetReporter],
   use: {
     baseURL,
     storageState: createRejectedCookieConsentStorageState(baseURL),
@@ -286,6 +278,10 @@ export default defineConfig({
             DEV_STRICT_PORT: process.env.DEV_STRICT_PORT ?? "1",
             NEXT_PUBLIC_APP_URL: baseURL,
             PLAYWRIGHT_BASE_URL: baseURL,
+            CMM_PLAYWRIGHT_OUTPUT_ROOTS: JSON.stringify([
+              playwrightRunRoot,
+              playwrightReportRoot,
+            ].map((relative) => path.resolve(process.cwd(), relative))),
             CMM_DISABLE_DEV_AUTH_BYPASS: "1",
           },
         },

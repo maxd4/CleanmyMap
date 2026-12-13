@@ -5,7 +5,8 @@ import { execFileSync } from "node:child_process";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { assertSafeDirectoryRoot, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
-
+import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
+import { validateDuplicationPublicationProof } from "../ci/duplication-publication.mjs";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RAW_RETENTION_MS = 7 * DAY_MS;
 const DIAGNOSTIC_RETENTION_MS = 30 * DAY_MS;
@@ -90,7 +91,7 @@ function rawPlaywrightTargets(root, scope) {
   return targets;
 }
 
-function publicationArchivePlans(root, now, references, diagnostics) {
+function publicationArchivePlans(root, now, tracked, references, diagnostics, proofValidators) {
   const protectedShas = new Set();
   for (const ref of ["HEAD", "refs/remotes/origin/main"]) {
     try { protectedShas.add(execFileSync(gitExecutable(), ["rev-parse", "--verify", ref + "^{commit}"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().toLowerCase()); }
@@ -110,21 +111,29 @@ function publicationArchivePlans(root, now, references, diagnostics) {
         continue;
       }
       const relative = relativeRoot + "/" + entry.name;
+      if (isTracked(relative, tracked)) {
+        diagnostics.push("PUBLICATION_ARCHIVE_TRACKED:" + relative);
+        continue;
+      }
       if (references?.includes(relative)) {
         diagnostics.push("PUBLICATION_ARCHIVE_REFERENCED:" + relative);
         continue;
       }
       try {
         const tree = treeInfo(root, relative);
-        const proofName = family === "coverage-publication" ? "coverage-publication-proof.json" : "duplication-publication-proof.json";
-        const proofs = tree.files.filter((file) => path.basename(file.relativePath) === proofName);
         let validProof = false;
-        for (const proofFile of proofs) {
+        if (family === "coverage-publication") {
+          for (const scope of ["web", "mobile", "node", "python"]) {
+            try {
+              proofValidators.coverage({ repositoryRoot: root, candidateSha: entry.name, scope, publicationRoot: path.join(root, relativeRoot) });
+              validProof = true;
+              break;
+            } catch { /* absent or invalid scope proofs do not establish an archive contract */ }
+          }
+        } else {
           try {
-            const proof = JSON.parse(fs.readFileSync(proofFile.absolutePath, "utf8"));
-            const expectedKind = family === "coverage-publication"
-              ? "cleanmymap-coverage-publication-proof" : "cleanmymap-duplication-publication-proof";
-            if (proof.kind === expectedKind && proof.candidateSha?.toLowerCase() === entry.name.toLowerCase()) validProof = true;
+            proofValidators.duplication({ repositoryRoot: root, candidateSha: entry.name, publicationRoot: path.join(root, relativeRoot) });
+            validProof = true;
           } catch { /* malformed or unknown proof archives are preserved */ }
         }
         if (!validProof) {
@@ -254,7 +263,7 @@ export function resolveReferencedArtifacts(root) {
   };
 }
 
-function inspectPlans({ root, now, tracked, references, processState, scope = "all" }) {
+function inspectPlans({ root, now, tracked, references, processState, scope = "all", proofValidators }) {
   const plans = [];
   const diagnostics = [];
   const processSafe = processState?.known && !processState.active;
@@ -265,7 +274,7 @@ function inspectPlans({ root, now, tracked, references, processState, scope = "a
   const unsafeRaw = rawStatuses.filter(([, status]) => status.unsafe);
   if (unsafeRaw.length) diagnostics.push(`PLAYWRIGHT_REPORTS_UNSAFE_PATH:${unsafeRaw.map(([relative]) => relative).join(",")}`);
   const rawTargets = rawStatuses.filter(([, status]) => status.exists && !status.unsafe).map(([relative]) => relative);
-  if (processSafe && scope !== "compact-diagnostics") plans.push(...publicationArchivePlans(root, now, references, diagnostics));
+  if (processSafe && scope !== "compact-diagnostics") plans.push(...publicationArchivePlans(root, now, tracked, references, diagnostics, proofValidators));
   for (const relative of rawTargets) {
     try {
       const tree = treeInfo(root, relative);
@@ -350,7 +359,7 @@ function removeEmptyParents(root, relativePath) {
   }
 }
 
-export function pruneArtifactRetention({ root, apply = false, now = Date.now(), getProcessState = () => ({ known: false, active: true }), logger = () => {}, getReferences = resolveReferencedArtifacts, scope = "all" } = {}) {
+export function pruneArtifactRetention({ root, apply = false, now = Date.now(), getProcessState = () => ({ known: false, active: true }), logger = () => {}, getReferences = resolveReferencedArtifacts, scope = "all", proofValidators = { coverage: validateCoveragePublicationProof, duplication: validateDuplicationPublicationProof } } = {}) {
   const normalizedRoot = path.resolve(root);
   let gitRoot;
   try { gitRoot = execFileSync(gitExecutable(), ["rev-parse", "--show-toplevel"], { cwd: normalizedRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); }
@@ -361,7 +370,7 @@ export function pruneArtifactRetention({ root, apply = false, now = Date.now(), 
   try { references = getReferences(normalizedRoot); }
   catch (error) { references = { ambiguous: true, includes: () => true }; logger(`[artifact-retention] preserve all: reference scan ambiguous (${error.message})`); }
   const processState = getProcessState();
-  const report = inspectPlans({ root: normalizedRoot, now, tracked, references, processState, scope });
+  const report = inspectPlans({ root: normalizedRoot, now, tracked, references, processState, scope, proofValidators });
   for (const plan of report.plans) logger(`[artifact-retention] ${apply ? "expire" : "dry-run"} ${plan.kind}: ${plan.paths.join(", ")} (${plan.bytes} bytes)`);
   for (const diagnostic of report.diagnostics) logger(`[artifact-retention] preserve ${diagnostic}`);
   if (!apply || !report.plans.length) return { ...report, deleted: [] };
@@ -370,7 +379,7 @@ export function pruneArtifactRetention({ root, apply = false, now = Date.now(), 
     const latestTracked = trackedPaths(normalizedRoot);
     const latestRefs = getReferences(normalizedRoot);
     const latestState = getProcessState();
-    const fresh = inspectPlans({ root: normalizedRoot, now: Date.now(), tracked: latestTracked, references: latestRefs, processState: latestState, scope });
+    const fresh = inspectPlans({ root: normalizedRoot, now: Date.now(), tracked: latestTracked, references: latestRefs, processState: latestState, scope, proofValidators });
     const freshPlans = new Map(fresh.plans.map((plan) => [plan.paths.join("\0"), plan]));
     for (const expected of report.plans) {
       const current = freshPlans.get(expected.paths.join("\0"));

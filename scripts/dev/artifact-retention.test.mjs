@@ -45,6 +45,7 @@ test("publication archives expire beyond the protected recent window but preserv
       "2000000000000000000000000000000000000003",
       "2000000000000000000000000000000000000004",
     ];
+    const trackedSha = "2000000000000000000000000000000000000005";
     const writeProof = (family, sha, ageMs, valid = true) => {
       const coverage = family === "coverage-publication";
       const relative = coverage
@@ -57,23 +58,53 @@ test("publication archives expire beyond the protected recent window but preserv
     };
     for (const [index, sha] of coverageShas.entries()) writeProof("coverage-publication", sha, (60 - index * 8) * 24 * 60 * 60 * 1000);
     for (const [index, sha] of duplicationShas.entries()) writeProof("duplication-publication", sha, (60 - index * 8) * 24 * 60 * 60 * 1000);
+    writeProof("duplication-publication", trackedSha, 60 * 24 * 60 * 60 * 1000);
+    write(root, `artifacts/duplication-publication/${trackedSha}/tracked-source.json`, "versioned\n");
+    execFileSync("git", ["add", `artifacts/duplication-publication/${trackedSha}/tracked-source.json`], { cwd: root });
     writeProof("coverage-publication", "3000000000000000000000000000000000000001", 50 * 24 * 60 * 60 * 1000, false);
     write(root, "artifacts/ci/validation-evidence.json", JSON.stringify({
       archive: "artifacts/coverage-publication/" + coverageShas[0],
     }));
 
-    const dry = pruneArtifactRetention({ root, now, getProcessState: () => processState, logger: () => {} });
+    const proofValidators = createFixtureProofValidators(root);
+    const dry = pruneArtifactRetention({ root, now, proofValidators, getProcessState: () => processState, logger: () => {} });
     assert.equal(dry.plans.some((plan) => plan.paths.includes("artifacts/coverage-publication/" + coverageShas[0])), false);
     assert.equal(dry.diagnostics.some((entry) => entry === "PUBLICATION_ARCHIVE_REFERENCED:artifacts/coverage-publication/" + coverageShas[0]), true);
     assert.equal(dry.plans.some((plan) => plan.paths.includes("artifacts/duplication-publication/" + duplicationShas[0])), true);
     assert.equal(dry.plans.some((plan) => plan.paths.includes("artifacts/coverage-publication/3000000000000000000000000000000000000001")), false);
     assert.equal(dry.diagnostics.some((entry) => entry === "PUBLICATION_ARCHIVE_UNVERIFIED:artifacts/coverage-publication/3000000000000000000000000000000000000001"), true);
+    assert.equal(dry.plans.some((plan) => plan.paths.includes(`artifacts/duplication-publication/${trackedSha}`)), false);
+    assert.equal(dry.diagnostics.some((entry) => entry === `PUBLICATION_ARCHIVE_TRACKED:artifacts/duplication-publication/${trackedSha}`), true);
 
-    const applied = pruneArtifactRetention({ root, now, apply: true, getProcessState: () => processState, logger: () => {} });
+    const applied = pruneArtifactRetention({ root, now, apply: true, proofValidators, getProcessState: () => processState, logger: () => {} });
     assert.equal(applied.deleted.some((plan) => plan.paths.includes("artifacts/duplication-publication/" + duplicationShas[0])), true);
     assert.equal(fs.existsSync(path.join(root, "artifacts/coverage-publication", coverageShas[0])), true);
     assert.equal(fs.existsSync(path.join(root, "artifacts/duplication-publication", duplicationShas[0])), false);
     assert.equal(fs.existsSync(path.join(root, "artifacts/coverage-publication", coverageShas[3])), true);
+    assert.equal(fs.existsSync(path.join(root, "artifacts/duplication-publication", trackedSha)), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("production publication validators reject incomplete archival proof manifests", () => {
+  const root = fixture();
+  const sha = "4000000000000000000000000000000000000001";
+  const proofPath = "artifacts/coverage-publication/" + sha + "/web/coverage-publication-proof.json";
+  try {
+    write(root, proofPath, JSON.stringify({
+      schemaVersion: 1,
+      kind: "cleanmymap-coverage-publication-proof",
+      candidateSha: sha,
+      scope: "web",
+    }), 60 * 24 * 60 * 60 * 1000);
+    const result = pruneArtifactRetention({
+      root,
+      getProcessState: () => processState,
+      getReferences: () => ({ includes: () => false }),
+      logger: () => {},
+    });
+    assert.equal(result.plans.some((plan) => plan.paths.includes(`artifacts/coverage-publication/${sha}`)), false);
+    assert.equal(result.diagnostics.includes(`PUBLICATION_ARCHIVE_UNVERIFIED:artifacts/coverage-publication/${sha}`), true);
+    assert.equal(fs.existsSync(path.join(root, "artifacts/coverage-publication", sha)), true);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -81,6 +112,27 @@ function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifact-retention-"));
   execFileSync("git", ["init", "--quiet"], { cwd: root });
   return root;
+}
+
+function createFixtureProofValidators(root) {
+  const validate = (family, sha, scope = null) => {
+    const base = path.join(root, "artifacts", family, sha);
+    const proofName = family === "coverage-publication" ? "coverage-publication-proof.json" : "duplication-publication-proof.json";
+    const candidates = family === "coverage-publication"
+      ? [path.join(base, scope, proofName)]
+      : fs.existsSync(base) ? fs.readdirSync(base).filter((entry) => fs.statSync(path.join(base, entry)).isDirectory()).map((entry) => path.join(base, entry, proofName)) : [];
+    for (const candidate of candidates) {
+      try {
+        const proof = JSON.parse(fs.readFileSync(candidate, "utf8"));
+        if (proof.kind === `cleanmymap-${family}-proof` && proof.candidateSha === sha) return { status: "PASS" };
+      } catch { /* test fixture proof absent or invalid */ }
+    }
+    throw new Error("fixture proof contract invalid");
+  };
+  return {
+    coverage: ({ candidateSha, scope }) => validate("coverage-publication", candidateSha, scope),
+    duplication: ({ candidateSha }) => validate("duplication-publication", candidateSha),
+  };
 }
 
 function write(root, relative, content = "generated\n", ageMs = 0) {

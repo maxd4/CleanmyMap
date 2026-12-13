@@ -521,7 +521,8 @@ hors de cette règle générale. Avant mutation, il vérifie les références de
 les chemins suivis, les liens, l'activité et l'empreinte. La politique
 quality-audits reste gérée par son owner canonique. Les archives de coverage-
 publication et duplication-publication ne sont candidates à la rétention qu'avec
-un manifeste de preuve reconnu, aucun lien ni référence, un âge d'au moins
+un manifeste validé par le contrat complet du producteur, aucun chemin suivi
+par Git, aucun lien ni référence, un âge d'au moins
 30 jours et hors SHA courant ; les trois SHA les plus récents par famille
 restent conservés. Toute preuve mal formée ou structure inconnue reste protégée.
 Backups, exports, références ambiguës et provenance inconnue restent aussi

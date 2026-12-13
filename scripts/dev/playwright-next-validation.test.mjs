@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { EventEmitter } from "node:events";
 import { createHash } from "node:crypto";
 import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { createPlaywrightNextValidationConfig, createRunScopedProfile, runPlaywrightNextValidation } from "./playwright-next-validation.mjs";
 
@@ -48,6 +51,8 @@ describe("Playwright Next validation config", () => {
       const result = await runPlaywrightNextValidation({
         profile: "cleanup-test",
         runId,
+        prepareBudget: () => {},
+        pruneRetention: () => {},
         spawnProcess: () => {
           child = new EventEmitter();
           child.kill = () => true;
@@ -68,6 +73,8 @@ describe("Playwright Next validation config", () => {
     const resultPromise = runPlaywrightNextValidation({
       profile: "interrupt-cleanup-test",
       runId,
+      prepareBudget: () => {},
+      pruneRetention: () => {},
       spawnProcess: () => {
         child = new EventEmitter();
         child.pid = process.pid;
@@ -85,5 +92,43 @@ describe("Playwright Next validation config", () => {
 
     assert.equal(await resultPromise, 1);
     assert.equal(existsSync(new URL(`../../artifacts/validation/playwright-next/${runId}`, import.meta.url)), false);
+  });
+
+  it("stops the server when aggregate monitored outputs exceed the run budget", async () => {
+    const runId = randomUUID();
+    const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
+    const outputRoot = path.join(repositoryRoot, "artifacts", "playwright", `budget-monitor-test-${runId}`);
+    let child;
+    let killSignal = null;
+    try {
+      const resultPromise = runPlaywrightNextValidation({
+        profile: "budget-monitor-test",
+        runId,
+        outputRoots: [outputRoot],
+        prepareBudget: () => {},
+        pruneRetention: () => {},
+        monitorOptions: { intervalMs: 250, minimumFreeBytes: 0, maximumRunBytes: 4096 },
+        spawnProcess: () => {
+          child = new EventEmitter();
+          child.pid = process.pid;
+          child.kill = (signal) => {
+            killSignal = signal;
+            setImmediate(() => child.emit("close", null, signal));
+            return true;
+          };
+          setImmediate(() => {
+            child.emit("spawn");
+            fs.writeFileSync(path.join(outputRoot, "large-report.html"), "x".repeat(8192));
+          });
+          return child;
+        },
+      });
+
+      assert.equal(await resultPromise, 1);
+      assert.equal(killSignal, "SIGINT");
+      assert.equal(existsSync(new URL(`../../artifacts/validation/playwright-next/${runId}`, import.meta.url)), false);
+    } finally {
+      fs.rmSync(outputRoot, { recursive: true, force: true });
+    }
   });
 });
