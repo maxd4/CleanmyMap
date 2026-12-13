@@ -27,7 +27,7 @@ const status = result.error === "HOST_ENVIRONMENT"
 try {
   writeQualityEvidence({
     repositoryRoot: process.cwd(),
-    evidenceRoot: "artifacts/security-evidence",
+    evidenceRoot: "artifacts/ci/security-evidence",
     fileKey: "semgrep-architectural",
     gate: "semgrep-architectural",
     candidateSha: resolveCandidateSha(process.cwd()),

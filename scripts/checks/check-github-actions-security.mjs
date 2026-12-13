@@ -120,7 +120,7 @@ function main() {
   try {
     writeQualityEvidence({
       repositoryRoot,
-      evidenceRoot: "artifacts/security-evidence",
+      evidenceRoot: "artifacts/ci/security-evidence",
       fileKey: "github-actions-security",
       gate: "github-actions-security",
       candidateSha: ref ? resolveCandidateShaFromRef(repositoryRoot, ref) : resolveCandidateSha(repositoryRoot),

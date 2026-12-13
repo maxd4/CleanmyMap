@@ -10,6 +10,8 @@ const AUDIT_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "checks", "secret-a
 const QUALITY_EVIDENCE_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "checks", "quality-evidence.mjs"), "utf8");
 const QUALITY_AUDIT_POLICY_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "audits", "quality-audit-policy.mjs"), "utf8");
 const GIT_EXECUTABLE_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "ci", "git-executable.mjs"), "utf8");
+const CANDIDATE_LIFECYCLE_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "ci", "candidate-lifecycle.mjs"), "utf8");
+const SAFE_PATHS_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "ci", "safe-paths.mjs"), "utf8");
 
 function runGit(cwd, args) {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -33,13 +35,18 @@ function runAudit({
   const scriptsRoot = join(testRoot, "scripts", "checks");
   const auditsRoot = join(testRoot, "scripts", "audits");
   const ciRoot = join(testRoot, "scripts", "ci");
+  const devRoot = join(testRoot, "scripts", "dev");
   mkdirSync(scriptsRoot, { recursive: true });
   mkdirSync(auditsRoot, { recursive: true });
   mkdirSync(ciRoot, { recursive: true });
+  mkdirSync(devRoot, { recursive: true });
   writeFileSync(join(scriptsRoot, "secret-audit.mjs"), AUDIT_SOURCE);
   writeFileSync(join(scriptsRoot, "quality-evidence.mjs"), QUALITY_EVIDENCE_SOURCE);
   writeFileSync(join(auditsRoot, "quality-audit-policy.mjs"), QUALITY_AUDIT_POLICY_SOURCE);
   writeFileSync(join(ciRoot, "git-executable.mjs"), GIT_EXECUTABLE_SOURCE);
+  writeFileSync(join(ciRoot, "candidate-lifecycle.mjs"), CANDIDATE_LIFECYCLE_SOURCE);
+  writeFileSync(join(ciRoot, "safe-paths.mjs"), SAFE_PATHS_SOURCE);
+  writeFileSync(join(devRoot, "artifact-retention.mjs"), 'export function resolveReferencedArtifacts() { return { ambiguous: false, includes: () => false }; }\n');
 
   try {
     runGit(testRoot, ["init", "--quiet"]);

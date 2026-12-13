@@ -6,12 +6,13 @@ import { fileURLToPath } from "node:url";
 import {
   QUALITY_EVIDENCE_SCHEMA_VERSION,
   QUALITY_EVIDENCE_STATUSES,
+  SECURITY_EVIDENCE_RELATIVE_ROOT,
   readQualityEvidence,
   resolveCandidateSha,
 } from "../checks/quality-evidence.mjs";
 
 const repositoryRoot = process.cwd();
-const SECURITY_EVIDENCE_ROOT = process.env.SECURITY_EVIDENCE_ROOT ?? "artifacts/security-evidence";
+const SECURITY_EVIDENCE_ROOT = process.env.SECURITY_EVIDENCE_ROOT ?? SECURITY_EVIDENCE_RELATIVE_ROOT;
 const GATES = Object.freeze([
   { key: "secrets", label: "Secrets", fileKey: "secret-audit" },
   { key: "documentation-governance", label: "Documentation governance", fileKey: "documentation-governance" },

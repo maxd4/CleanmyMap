@@ -538,8 +538,8 @@ export function readModularitySnapshot(view, auditedSha) {
 }
 
 function qualityEvidence(root, auditedSha, key, worktreeClean) {
-  const relativePath = `artifacts/quality-evidence/${key}.json`;
-  const evidence = readJsonFromFilesystem(root, relativePath);
+  const evidence = readJsonFromFilesystem(root, `artifacts/ci/quality-evidence/${key}/evidence.json`)
+    ?? readJsonFromFilesystem(root, `artifacts/quality-evidence/${key}.json`);
   const sourceSha = evidence?.candidateSha ?? null;
   const status = classifySnapshotSource(sourceSha, auditedSha);
   return {

@@ -6,7 +6,7 @@ import { resolveCandidateShaFromRef, writeQualityEvidence } from "./quality-evid
 import { PUBLIC_DOCUMENTATION } from "../../apps/web/src/lib/documentation/public-documentation-registry.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const EVIDENCE_ROOT = "artifacts/security-evidence";
+const EVIDENCE_ROOT = "artifacts/ci/security-evidence";
 const scanExtensions = new Set([".md", ".mdx", ".txt", ".yml", ".yaml", ".html", ".htm"]);
 const internalOnlyReferences = [
   /\bAGENTS\.md\b/i,

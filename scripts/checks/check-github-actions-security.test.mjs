@@ -186,7 +186,7 @@ assert.match(secretAuditJob, /git rev-parse HEAD/);
 assert.match(secretAuditJob, /npm run security:secrets -- --ref=/);
 assert.doesNotMatch(secretAuditJob, /npm ci/);
 assert.match(secretAuditJob, /node scripts\/ci\/write-security-summary\.mjs --gates=secrets/);
-assert.match(secretAuditJob, /path:\s*\|\s*artifacts\/security-evidence\/secret-audit\.json\s+artifacts\/security-evidence\/documentation-governance\.json/);
+assert.match(secretAuditJob, /path:\s*\|\s*artifacts\/ci\/security-evidence\/secret-audit\/evidence\.json\s+artifacts\/ci\/security-evidence\/documentation-governance\/evidence\.json/);
 assert.equal((ciWorkflow.match(/security:secrets/g) ?? []).length, 1);
 assert.equal((ciWorkflow.match(/npm run security:dependencies/g) ?? []).length, 1);
 const scopeJob = ciWorkflow.match(/  scope:[\s\S]*?\n\n  secret-audit:/)?.[0] ?? "";
@@ -226,7 +226,7 @@ for (const gate of ["dead-code", "complexity", "duplication", "cycles"]) {
 assert.match(webQualityJob, /- name: Publish web-quality summary[\s\S]*?run: node scripts\/ci\/write-quality-summary\.mjs/);
 assert.doesNotMatch(webQualityJob, /COMPLEXITY_CHANGED_FROM:/);
 assert.match(webQualityJob, /- name: Complexity and function-length policy\n\s+run: npm run quality:complexity/);
-assert.match(webQualityJob, /- name: Upload compact web-quality evidence[\s\S]*?path: artifacts\/quality-evidence[\s\S]*?retention-days: 3/);
+assert.match(webQualityJob, /- name: Upload compact web-quality evidence[\s\S]*?path: artifacts\/ci\/quality-evidence[\s\S]*?retention-days: 3/);
 assert.match(webQualityJob, /- name: Install GitNexus[\s\S]*?if: \$\{\{ !cancelled\(\)/);
 assert.match(
   webQualityJob,
@@ -271,10 +271,10 @@ assert.match(
 assert.doesNotMatch(webStaticJob, /audit-dependencies\.test\.mjs/);
 assert.doesNotMatch(webStaticJob, /test:scripts/);
 assert.match(webStaticJob, /node scripts\/ci\/write-security-summary\.mjs --gates=semgrep-architectural,semgrep-fixtures/);
-assert.match(webStaticJob, /path: artifacts\/security-evidence/);
+assert.match(webStaticJob, /path: artifacts\/ci\/security-evidence/);
 assert.doesNotMatch(ciWorkflow, /CodeQL/);
 for (const block of ciWorkflow.match(/- name: (?:Upload dependency scope|Upload compact (?:secrets|dependency|GitHub Actions security|Semgrep|mobile Semgrep))[\s\S]*?(?=\n      - name:|\n\n  [a-z-]+:)/g) ?? []) {
-  assert.match(block, /path:\s*(?:\|\n\s+)?artifacts\/security-evidence/);
+  assert.match(block, /path:\s*(?:\|\n\s+)?artifacts\/ci\/security-evidence/);
 }
 assert.match(ciWorkflow, /dependency-review:\n    needs: scope\n    if: github\.event_name == 'pull_request'/);
 const webTestsJob = ciWorkflow.match(/  web-tests:[\s\S]*?\n\n  web-coverage:/)?.[0] ?? "";

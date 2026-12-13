@@ -18,7 +18,7 @@ export const ARTIFACT_STORAGE_LIMITS = Object.freeze({
 const MIB = 1024 ** 2;
 export const ARTIFACT_FAMILY_POLICIES = Object.freeze({
   validation: { maximumRetainedBytes: 1024 * MIB, maximumActiveRunBytes: 10 * 1024 ** 3, retentionDays: 1, maximumRunsPerType: 1 },
-  ci: { maximumRetainedBytes: 768 * MIB, retentionDays: 7, maximumRunsPerType: 2, typeRules: { diagnostics: { retentionDays: 30, maximumRuns: 10 } } },
+  ci: { maximumRetainedBytes: 768 * MIB, retentionDays: 7, maximumRunsPerType: 2, typeRules: { diagnostics: { retentionDays: 30, maximumRuns: 10 }, "quality-evidence": { maximumRuns: 32 }, "security-evidence": { maximumRuns: 32 } } },
   playwright: { maximumRetainedBytes: 512 * MIB, retentionDays: 7, maximumRunsPerType: 2 },
   "quality-audits": { maximumRetainedBytes: 512 * MIB, retentionDays: null, maximumRunsPerType: 2, retainRecentShaCount: 3, retainLatestComplete: true },
   "coverage-publication": { maximumRetainedBytes: 768 * MIB, retentionDays: 30, maximumRunsPerType: 2, retainCurrentSha: true, retainRecentShaCount: 3 },

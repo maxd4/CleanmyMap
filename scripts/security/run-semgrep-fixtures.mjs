@@ -55,7 +55,7 @@ try {
   const status = result?.error === "HOST_ENVIRONMENT" ? "NOT_RUN" : failure ? "FAIL" : "PASS";
   writeQualityEvidence({
     repositoryRoot: REPOSITORY_ROOT,
-    evidenceRoot: "artifacts/security-evidence",
+    evidenceRoot: "artifacts/ci/security-evidence",
     fileKey: "semgrep-fixtures",
     gate: "semgrep-fixtures",
     candidateSha: resolveCandidateSha(REPOSITORY_ROOT),

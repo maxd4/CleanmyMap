@@ -8,7 +8,7 @@ import { resolveCandidateShaFromRef, writeQualityEvidence } from "./quality-evid
 
 const ROOT = resolve(".");
 const DEFAULT_ALLOWLIST = "scripts/checks/secret-audit.allowlist.json";
-const SECURITY_EVIDENCE_ROOT = "artifacts/security-evidence";
+const SECURITY_EVIDENCE_ROOT = "artifacts/ci/security-evidence";
 const SCANNED_EXTENSIONS = new Set([
   ".ts",
   ".tsx",

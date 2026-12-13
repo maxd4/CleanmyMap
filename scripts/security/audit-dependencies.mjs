@@ -9,7 +9,7 @@ import { resolveCandidateSha, writeQualityEvidence } from "../checks/quality-evi
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 const REPO_ROOT = path.resolve(path.dirname(SCRIPT_PATH), "../..");
 const GOVERNANCE_DOCUMENT = "documentation/security/dependency-advisory-governance.md";
-const SECURITY_EVIDENCE_ROOT = "artifacts/security-evidence";
+const SECURITY_EVIDENCE_ROOT = "artifacts/ci/security-evidence";
 
 export const AUDIT_SEVERITIES = Object.freeze(["high", "critical"]);
 

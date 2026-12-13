@@ -2,12 +2,18 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { gitExecutable } from "../ci/git-executable.mjs";
+import { reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
 import { isQualityAuditSkippedByPolicy } from "../audits/quality-audit-policy.mjs";
 
 export const QUALITY_EVIDENCE_SCHEMA_VERSION = 1;
-export const QUALITY_EVIDENCE_RELATIVE_ROOT = "artifacts/quality-evidence";
+export const QUALITY_EVIDENCE_RELATIVE_ROOT = "artifacts/ci/quality-evidence";
+export const SECURITY_EVIDENCE_RELATIVE_ROOT = "artifacts/ci/security-evidence";
+const LEGACY_QUALITY_EVIDENCE_ROOT = "artifacts/quality-evidence";
+const LEGACY_SECURITY_EVIDENCE_ROOT = "artifacts/security-evidence";
+const MAX_QUALITY_EVIDENCE_BYTES = 256 * 1024;
 export const QUALITY_EVIDENCE_STATUSES = Object.freeze(["PASS", "PASS_WITH_WARNINGS", "PASS_WITH_GRACE", "FAIL", "BLOCKED", "SKIPPED_BY_SCOPE", "SKIPPED_BY_POLICY", "NOT_RUN"]);
 const QUALITY_EVIDENCE_ACCEPTED_STATUSES = Object.freeze(["PASS", "PASS_WITH_WARNINGS", "PASS_WITH_GRACE"]);
 
@@ -19,10 +25,14 @@ function assertCandidateSha(candidateSha) {
 
 function normalizeFileKey(fileKey) {
   const normalized = String(fileKey ?? "").trim().toLowerCase();
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(normalized)) {
+  if (!/^[a-z0-9][a-z0-9-]{0,54}$/.test(normalized)) {
     throw new Error(`Quality evidence file key is invalid: ${fileKey}.`);
   }
   return normalized;
+}
+
+function evidenceType(evidenceRoot, fileKey) {
+  return path.basename(path.resolve(evidenceRoot));
 }
 
 export function resolveCandidateSha(repositoryRoot = process.cwd(), environment = process.env) {
@@ -83,25 +93,58 @@ function createQualityEvidence({
 }
 
 function qualityEvidencePath({ repositoryRoot = process.cwd(), evidenceRoot = QUALITY_EVIDENCE_RELATIVE_ROOT, fileKey }) {
-  return path.resolve(repositoryRoot, evidenceRoot, `${normalizeFileKey(fileKey)}.json`);
+  return path.resolve(repositoryRoot, evidenceRoot, normalizeFileKey(fileKey), "evidence.json");
 }
 
 export function writeQualityEvidence({ repositoryRoot = process.cwd(), evidenceRoot = process.env.QUALITY_EVIDENCE_ROOT ?? QUALITY_EVIDENCE_RELATIVE_ROOT, fileKey = null, ...input }) {
   const evidence = createQualityEvidence(input);
-  const target = qualityEvidencePath({ repositoryRoot, evidenceRoot, fileKey: fileKey ?? `${input.gate}${input.scope ? `-${input.scope}` : ""}`.replaceAll("/", "-") });
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, `${JSON.stringify(evidence)}\n`, "utf8");
-  return target;
+  const normalizedKey = normalizeFileKey(fileKey ?? `${input.gate}${input.scope ? `-${input.scope}` : ""}`.replaceAll("/", "-"));
+  const target = qualityEvidencePath({ repositoryRoot, evidenceRoot, fileKey: normalizedKey });
+  const runRoot = path.dirname(target);
+  const serialized = `${JSON.stringify(evidence)}\n`;
+  if (Buffer.byteLength(serialized) > MAX_QUALITY_EVIDENCE_BYTES) {
+    throw new Error(`QUALITY_EVIDENCE_SIZE_LIMIT_EXCEEDED:${Buffer.byteLength(serialized)}:${MAX_QUALITY_EVIDENCE_BYTES}`);
+  }
+  const repository = path.resolve(repositoryRoot);
+  const evidenceRootAbsolute = path.resolve(repository, evidenceRoot);
+  const ciRoot = path.join(repository, "artifacts", "ci");
+  const relativeCiRoot = path.relative(ciRoot, evidenceRootAbsolute);
+  const insideCi = relativeCiRoot === "" || (!relativeCiRoot.startsWith(`..${path.sep}`) && !path.isAbsolute(relativeCiRoot));
+  const insideArtifacts = path.relative(path.join(repository, "artifacts"), evidenceRootAbsolute);
+  const reservation = insideCi
+    ? reserveArtifactFamily({ repositoryRoot: repository, family: "ci", type: evidenceType(evidenceRootAbsolute, normalizedKey), runId: normalizedKey,
+      outputPath: runRoot, maximumBytes: Buffer.byteLength(serialized) + 4096 })
+    : insideArtifacts === "" || (!insideArtifacts.startsWith(`..${path.sep}`) && !path.isAbsolute(insideArtifacts))
+      ? (() => { throw new Error("QUALITY_EVIDENCE_OUTPUT_ROOT_NOT_CANONICAL"); })()
+      : null;
+  const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    fs.mkdirSync(runRoot, { recursive: true });
+    fs.writeFileSync(temporary, serialized, { encoding: "utf8", flag: "wx" });
+    fs.renameSync(temporary, target);
+    reservation?.check();
+    return target;
+  } finally {
+    fs.rmSync(temporary, { force: true });
+    reservation?.release();
+  }
 }
 
 export function readQualityEvidence({ repositoryRoot = process.cwd(), evidenceRoot = process.env.QUALITY_EVIDENCE_ROOT ?? QUALITY_EVIDENCE_RELATIVE_ROOT, fileKey }) {
-  const target = qualityEvidencePath({ repositoryRoot, evidenceRoot, fileKey });
-  if (!fs.existsSync(target)) return null;
-  try {
-    return JSON.parse(fs.readFileSync(target, "utf8"));
-  } catch {
-    return null;
+  const key = normalizeFileKey(fileKey);
+  const target = qualityEvidencePath({ repositoryRoot, evidenceRoot, fileKey: key });
+  const legacyRoots = [
+    path.resolve(repositoryRoot, LEGACY_QUALITY_EVIDENCE_ROOT),
+    path.resolve(repositoryRoot, LEGACY_SECURITY_EVIDENCE_ROOT),
+    path.resolve(repositoryRoot, evidenceRoot),
+  ];
+  const candidates = [target, ...legacyRoots.map((legacyRoot) => path.join(legacyRoot, `${key}.json`))];
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate)) continue;
+    try { return JSON.parse(fs.readFileSync(candidate, "utf8")); }
+    catch { return null; }
   }
+  return null;
 }
 
 export function validateQualityEvidenceForGate({

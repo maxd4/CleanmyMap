@@ -582,7 +582,7 @@ Les références historiques non rejouées sont `UNVERIFIABLE_HISTORICAL_REFEREN
 ### Évidence compacte des gates de qualité
 
 Le job CI `web-quality` écrit une projection JSON compacte après chaque gate,
-dans `artifacts/quality-evidence/`. Cette projection est produite à partir du
+dans `artifacts/ci/quality-evidence/<gate>/`. Cette projection est produite à partir du
 résultat déjà calculé par le processus `quality:dead-code`,
 `quality:complexity`, `quality:duplication` ou `quality:cycles` ; elle ne relance
 ni Knip, ni ESLint, ni jscpd, ni GitNexus. Chaque fichier porte le

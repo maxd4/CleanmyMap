@@ -561,7 +561,7 @@ comportementaux et ne sont pas transformés en scanners.
 
 `security:secrets`, `security:dependencies`, `check:github-actions` et
 `check:semgrep` écrivent, à partir de leur exécution courante, une evidence JSON
-compacte sous `artifacts/security-evidence/`, liée au `candidateSha`. L'audit
+compacte sous `artifacts/ci/security-evidence/<gate>/`, liée au `candidateSha`. L'audit
 des secrets n'écrit que le nombre de findings et des métriques non sensibles ;
 il ne téléverse aucun rapport brut. Les messages utiles d'une policy restent
 dans les logs et les contrôles restent bloquants en cas d'échec.

@@ -6,7 +6,9 @@ import path from "node:path";
 import test from "node:test";
 
 import { buildQualitySummary, collectQualityEvidence, validateQualityEvidence } from "../ci/write-quality-summary.mjs";
-import { readQualityEvidence, validateQualityEvidenceForGate, writeQualityEvidence } from "./quality-evidence.mjs";
+import { collectSecurityEvidence } from "../ci/write-security-summary.mjs";
+import { getArtifactReservationSummary, reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
+import { readQualityEvidence, SECURITY_EVIDENCE_RELATIVE_ROOT, validateQualityEvidenceForGate, writeQualityEvidence } from "./quality-evidence.mjs";
 
 const PASS_SHA = "0123456789abcdef0123456789abcdef01234567";
 const FAIL_SHA = "fedcba9876543210fedcba9876543210fedcba98";
@@ -19,7 +21,7 @@ function temporaryRepository() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-quality-evidence-"));
 }
 
-function writeCompleteEvidence(repositoryRoot, { evidenceRoot = "artifacts/quality-evidence", candidateSha = CURRENT_SHA, status = "PASS", baselineSourceCommit = CURRENT_SHA, failingGate = null } = {}) {
+function writeCompleteEvidence(repositoryRoot, { evidenceRoot = "artifacts/ci/quality-evidence", candidateSha = CURRENT_SHA, status = "PASS", baselineSourceCommit = CURRENT_SHA, failingGate = null } = {}) {
   for (const gate of QUALITY_GATES) {
     writeQualityEvidence({
       repositoryRoot,
@@ -70,6 +72,56 @@ test("quality evidence preserves zero metrics, status, and candidate SHA", () =>
   assert.equal(evidence.executed, true);
 });
 
+test("canonical quality evidence reserves its slot, rejects a competing writer, and releases on completion", () => {
+  const root = temporaryRepository();
+  let reservation;
+  try {
+    const outputPath = path.join(root, "artifacts", "ci", "quality-evidence", "cycles");
+    reservation = reserveArtifactFamily({ repositoryRoot: root, family: "ci", type: "quality-evidence", runId: "cycles",
+      outputPath, maximumBytes: 16 * 1024 });
+    assert.throws(() => writeQualityEvidence({ repositoryRoot: root, fileKey: "cycles", gate: "cycles", candidateSha: PASS_SHA,
+      status: "PASS", metrics: { unresolvedInternalImports: 0 }, details: { completeness: "COMPLETE" } }), /ARTIFACT_OUTPUT_ALREADY_RESERVED/);
+    reservation.release();
+    reservation = null;
+    const written = writeQualityEvidence({ repositoryRoot: root, fileKey: "cycles", gate: "cycles", candidateSha: PASS_SHA,
+      status: "PASS", metrics: { unresolvedInternalImports: 0 }, details: { completeness: "COMPLETE" } });
+    assert.equal(written, path.join(outputPath, "evidence.json"));
+    assert.equal(getArtifactReservationSummary(root, "ci").reservations, 0);
+    assert.equal(JSON.parse(fs.readFileSync(written, "utf8")).candidateSha, PASS_SHA);
+    const securityPath = writeQualityEvidence({ repositoryRoot: root, evidenceRoot: SECURITY_EVIDENCE_RELATIVE_ROOT,
+      fileKey: "secret-audit", gate: "secrets", candidateSha: PASS_SHA, status: "PASS", metrics: { warningCount: 0 } });
+    assert.equal(securityPath, path.join(root, "artifacts", "ci", "security-evidence", "secret-audit", "evidence.json"));
+    assert.equal(collectSecurityEvidence({ repositoryRoot: root, evidenceRoot: SECURITY_EVIDENCE_RELATIVE_ROOT, gateKeys: ["secrets"] }).secrets.status, "PASS");
+  } finally {
+    reservation?.release();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("canonical quality evidence refuses a saturated CI family without replacing existing data", () => {
+  const root = temporaryRepository();
+  try {
+    const protectedFile = path.join(root, "artifacts", "ci", "protected", "proof.bin");
+    fs.mkdirSync(path.dirname(protectedFile), { recursive: true });
+    const descriptor = fs.openSync(protectedFile, "w");
+    fs.ftruncateSync(descriptor, 768 * 1024 ** 2);
+    fs.closeSync(descriptor);
+    assert.throws(() => writeQualityEvidence({ repositoryRoot: root, fileKey: "cycles", gate: "cycles", candidateSha: PASS_SHA,
+      status: "PASS", metrics: { unresolvedInternalImports: 0 }, details: { completeness: "COMPLETE" } }), /ARTIFACT_FAMILY_BUDGET_EXCEEDED/);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "ci", "quality-evidence", "cycles", "evidence.json")), false);
+    assert.equal(fs.statSync(protectedFile).size, 768 * 1024 ** 2);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("quality evidence rejects oversized details before writing", () => {
+  const root = temporaryRepository();
+  try {
+    assert.throws(() => writeQualityEvidence({ repositoryRoot: root, fileKey: "cycles", gate: "cycles", candidateSha: PASS_SHA,
+      status: "PASS", metrics: {}, details: { diagnostic: "x".repeat(256 * 1024) } }), /QUALITY_EVIDENCE_SIZE_LIMIT_EXCEEDED/);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "ci", "quality-evidence", "cycles", "evidence.json")), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("a failing gate remains FAIL in the compact evidence", () => {
   const root = temporaryRepository();
   writeQualityEvidence({
@@ -101,7 +153,7 @@ test("missing or candidate-mismatched evidence is reported as NOT_RUN", () => {
     metrics: { currentCycles: 0 },
     newFindings: 0,
   });
-  const evidence = collectQualityEvidence({ repositoryRoot: root, evidenceRoot: "artifacts/quality-evidence" });
+  const evidence = collectQualityEvidence({ repositoryRoot: root, evidenceRoot: "artifacts/ci/quality-evidence" });
   const summary = buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey: evidence });
   assert.match(summary, /\| cycles \| NOT_RUN \|/);
   assert.match(summary, /\| dead-code \| NOT_RUN \|/);
@@ -262,8 +314,8 @@ test("check-cycles écrit cycles.json et write-quality-summary le consomme sans 
       },
     });
     assert.equal(run.status, 0, run.stderr);
-    assert.equal(fs.existsSync(path.join(evidenceRoot, "cycles.json")), true);
-    assert.equal(fs.existsSync(path.join(evidenceRoot, "cycles-all.json")), false);
+    assert.equal(fs.existsSync(path.join(evidenceRoot, "cycles", "evidence.json")), true);
+    assert.equal(fs.existsSync(path.join(evidenceRoot, "cycles-all", "evidence.json")), false);
     const collected = collectQualityEvidence({ repositoryRoot: REPOSITORY_ROOT, evidenceRoot });
     assert.deepEqual(
       validateQualityEvidenceForGate({ evidence: collected.cycles, candidateSha: CURRENT_SHA, repositoryRoot: REPOSITORY_ROOT }),

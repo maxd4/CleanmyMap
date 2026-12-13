@@ -355,6 +355,10 @@ projection offline.
   les propriétaires morts ne peuvent être récupérés que pendant l'admission
   verrouillée. Pour `validation/`, le plafond inactif reste 1 Gio et le run
   temporaire actif peut réserver jusqu'à 10 Gio, sous la surveillance globale.
+  Les preuves compactes des contrôles sont bornées et réservées sous
+  `artifacts/ci/quality-evidence/<gate>/` ou
+  `artifacts/ci/security-evidence/<gate>/`; leur écriture est atomique et le
+  workflow téléverse ces mêmes destinations.
   Une limite de runs ne déclenche jamais une suppression générique : seul
   l'owner canonique peut effectuer une rotation quand expiration, inactivité,
   références et chemins suivis sont vérifiés; à défaut, le producteur échoue
