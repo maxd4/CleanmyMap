@@ -44,9 +44,23 @@ describe("personal AI declaration normalization", () => {
     expect(snapshot.physicalTotals.operationalKgCo2e).toBeNull();
   });
 
-  it("rejects measured counters, provider mismatches and unsafe chatbot labels on quick scenarios", () => {
+  it("preserves historical declarations without optional model metadata and validates documented reasoning metadata", () => {
+    const historical = parsePersonalAiDeclaration(declaration());
+    expect(historical).not.toHaveProperty("applicationName");
+    expect(historical).not.toHaveProperty("professionalProfile");
+    const selected = parsePersonalAiDeclaration(declaration({
+      provider: "OPENAI", modelCanonical: "openai/gpt-6-luna", applicationName: "ChatGPT", professionalProfile: "CODE", modelReasoningLevel: "high",
+    }));
+    expect(selected).toMatchObject({ applicationName: "ChatGPT", professionalProfile: "CODE", modelReasoningLevel: "high" });
+    expect(() => parsePersonalAiDeclaration(declaration({
+      provider: "OPENAI", modelCanonical: "openai/gpt-6-luna", modelReasoningLevel: "unsupported",
+    }))).toThrow();
+  });
+
+  it("keeps quick app and model creator distinct while rejecting measured counters and unsafe chatbot labels", () => {
     expect(() => normalizePersonalAiDeclaration(declaration({ provider: "OPENAI", tokens: { ...declaration().tokens, inputTotal: 1 }, quickScenario }))).toThrow(/ne peut pas contenir/);
-    expect(() => normalizePersonalAiDeclaration(declaration({ provider: "GOOGLE", quickScenario }))).toThrow(/ne peut pas contenir/);
+    expect(normalizePersonalAiDeclaration(declaration({ provider: "GOOGLE", quickScenario })).provider).toBe("GOOGLE");
+    expect(() => normalizePersonalAiDeclaration(declaration({ provider: "GOOGLE", modelCanonical: "openai/gpt-6-luna", quickScenario }))).toThrow(/ne peut pas contenir/);
     expect(() => normalizePersonalAiDeclaration(declaration({ provider: "OTHER", quickScenario: { ...quickScenario, chatbot: "OTHER", chatbotLabel: "account-identifier-12345678" } }))).toThrow(/libellé court/);
     expect(() => normalizePersonalAiDeclaration(declaration({ provider: "OTHER", quickScenario: { ...quickScenario, chatbot: "OTHER", chatbotLabel: null } }))).toThrow(/requis uniquement/);
   });

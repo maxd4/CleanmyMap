@@ -1,11 +1,19 @@
 import { estimatePersonalAiFootprint, type EnergyScenario, type PersonalAiFootprintEstimate } from "./personal-ai-estimator";
 import { getScientificFactor } from "./scientific-registry";
+import { findAiModelSelection } from "./model-catalog";
 import { normalizePersonalAiDeclaration, toPersonalAiEstimatorInput, type PersonalAiDeclarationDraft, type PersonalAiQuickScenario } from "./personal-ai-usage-normalization";
 
 export type QuickChatScenarioInput = Omit<PersonalAiQuickScenario, "version" | "sourceKind"> & {
   periodStart: string | null;
   periodEnd: string | null;
   hypotheticalRegion: "UNKNOWN" | "FR" | "US";
+  provider?: PersonalAiDeclarationDraft["provider"];
+  modelCanonical?: string | null;
+  modelReasoningLevel?: string | null;
+  applicationName?: string | null;
+  professionalProfile?: PersonalAiDeclarationDraft["professionalProfile"];
+  execution?: PersonalAiDeclarationDraft["execution"];
+  access?: PersonalAiDeclarationDraft["access"];
 };
 
 export type QuickChatScenarioResult = {
@@ -21,6 +29,10 @@ const PROVIDER_BY_CHATBOT: Record<PersonalAiQuickScenario["chatbot"], PersonalAi
   CHATGPT: "OPENAI", CLAUDE: "ANTHROPIC", GEMINI: "GOOGLE", MISTRAL: "MISTRAL",
   COPILOT: "OTHER", PERPLEXITY: "OTHER", OTHER: "OTHER", UNKNOWN: "OTHER",
 };
+
+export function quickChatProviderFor(chatbot: PersonalAiQuickScenario["chatbot"]): PersonalAiDeclarationDraft["provider"] {
+  return PROVIDER_BY_CHATBOT[chatbot];
+}
 
 function asUtcBoundary(day: string | null): string | null {
   if (day === null) return null;
@@ -42,10 +54,16 @@ export function estimateQuickChatScenario(input: QuickChatScenarioInput, generat
     exchanges: input.exchanges, questionCharacters: input.questionCharacters, answerCharacters: input.answerCharacters,
     imageUse: input.imageUse, audioUse: input.audioUse,
   };
+  const model = findAiModelSelection(input.modelCanonical);
+  const providerForModel = model?.publisher === "OpenAI" ? "OPENAI"
+    : model?.publisher === "Anthropic" ? "ANTHROPIC" : model?.publisher === "Google" ? "GOOGLE"
+      : model?.publisher === "Mistral AI" ? "MISTRAL" : model ? "OTHER" : undefined;
   const draft: PersonalAiDeclarationDraft = {
-    provider: PROVIDER_BY_CHATBOT[input.chatbot], source: "MANUAL", sourceVersion: null, provenance: "USER_DECLARED",
-    granularity: "UNKNOWN", periodStartUtc, periodEndUtc, modelRaw: null, modelCanonical: null, operator: null,
-    execution: "CLOUD", inferenceRegion: null, access: "UNKNOWN", requestCount: null,
+    provider: providerForModel ?? input.provider ?? PROVIDER_BY_CHATBOT[input.chatbot], source: "MANUAL", sourceVersion: null, provenance: "USER_DECLARED",
+    granularity: "UNKNOWN", periodStartUtc, periodEndUtc, modelRaw: null, modelCanonical: input.modelCanonical ?? null,
+    applicationName: input.applicationName ?? null, professionalProfile: input.professionalProfile ?? null,
+    modelReasoningLevel: input.modelReasoningLevel ?? null, operator: null,
+    execution: input.execution ?? "CLOUD", inferenceRegion: null, access: input.access ?? "UNKNOWN", requestCount: null,
     tokens: { inputTotal: null, inputUncached: null, cacheRead: null, cacheWrite: null, outputVisible: null, outputReasoning: null, outputTotal: null, reasoningRelation: "UNKNOWN" },
     modality: { images: null, audioMinutes: null, videoSeconds: null },
     energy: { kwh: null, boundary: null, evidence: null, averageWatts: null, durationSeconds: null, idleWatts: null },

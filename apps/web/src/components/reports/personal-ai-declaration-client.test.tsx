@@ -129,6 +129,10 @@ describe("personal AI declaration client", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await mount(<PersonalAiDeclarationClient />);
+    const app = [...container.querySelectorAll<HTMLInputElement>('input[maxlength="80"]')].filter((item) => item.closest("label")?.textContent?.includes("Application utilisée")).at(-1)!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(app, "ChatGPT"); app.dispatchEvent(new Event("change", { bubbles: true })); });
+    const profile = [...container.querySelectorAll<HTMLSelectElement>("select")].filter((item) => item.closest("label")?.textContent?.includes("Profil professionnel")).at(-1)!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(profile, "CODE"); profile.dispatchEvent(new Event("change", { bubbles: true })); });
     const calculate = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer");
     expect(calculate).toBeTruthy();
     const aggregateTotal = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((input) => input.closest("label")?.textContent?.includes("Total de tokens période"))!;
@@ -146,6 +150,7 @@ describe("personal AI declaration client", () => {
     const createBody = JSON.parse(String(requests[0]!.init.body)) as Record<string, unknown>;
     expect(personalAiDeclarationSchema.safeParse(createBody).success).toBe(true);
     expect(createBody).not.toHaveProperty("normalizationVersion");
+    expect(createBody).toMatchObject({ applicationName: "ChatGPT", professionalProfile: "CODE" });
     expect(createBody.tokens).not.toHaveProperty("logicalTotal");
     expect(container.textContent).toContain("Trace structurée complète");
     expect(container.textContent).toContain("Hypothèses et méthode de calcul");
@@ -166,6 +171,8 @@ describe("personal AI declaration client", () => {
     expect(requests).toHaveLength(1);
 
     await click([...row!.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Modifier")!);
+    expect([...container.querySelectorAll<HTMLInputElement>('input[maxlength="80"]')].filter((item) => item.closest("label")?.textContent?.includes("Application utilisée")).at(-1)?.value).toBe("ChatGPT");
+    expect([...container.querySelectorAll<HTMLSelectElement>("select")].filter((item) => item.closest("label")?.textContent?.includes("Profil professionnel")).at(-1)?.value).toBe("CODE");
     const restoredAggregateTotal = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((input) => input.closest("label")?.textContent?.includes("Total de tokens période"))!;
     expect(restoredAggregateTotal.value).toBe("15000000000");
     const saveEdit = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer la modification");
@@ -194,12 +201,12 @@ describe("personal AI declaration client", () => {
     vi.stubGlobal("fetch", fetchMock);
     await mount(<PersonalAiDeclarationClient />);
 
-    const model = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Modèle canonique"))!;
+    const model = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Modèle exact et version") && [...item.options].some((option) => option.value === "anthropic/claude-fable-5.2"))!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(model, "anthropic/claude-fable-5.2"); model.dispatchEvent(new Event("change", { bubbles: true })); });
     expect([...model.options].some((option) => option.value === "anthropic/claude-fable-5.2")).toBe(true);
     const advanced = container.querySelector("details")!;
     await act(async () => { advanced.open = true; advanced.dispatchEvent(new Event("toggle", { bubbles: true })); });
-    const effort = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Effort natif"))!;
+    const effort = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Niveau de raisonnement"))!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(effort, "high"); effort.dispatchEvent(new Event("change", { bubbles: true })); });
     const total = [...container.querySelectorAll<HTMLInputElement>("input")].find((item) => item.closest("label")?.textContent?.includes("Total de tokens période"))!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(total, "10000"); total.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -250,7 +257,7 @@ describe("personal AI declaration client", () => {
     vi.stubGlobal("fetch", vi.fn());
     await mount(<PersonalAiDeclarationClient />);
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-    const model = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Modèle canonique"))!;
+    const model = [...container.querySelectorAll<HTMLSelectElement>("select")].filter((item) => item.closest("label")?.textContent?.includes("Modèle exact et version")).at(-1)!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(model, "openai/gpt-6-luna");
       model.dispatchEvent(new Event("change", { bubbles: true }));
@@ -259,12 +266,12 @@ describe("personal AI declaration client", () => {
     await act(async () => { setValue.call(total, "15000000000"); total.dispatchEvent(new Event("input", { bubbles: true })); });
     const advanced = container.querySelector("details")!;
     await act(async () => { advanced.open = true; advanced.dispatchEvent(new Event("toggle", { bubbles: true })); });
-    const effort = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Effort natif"))!;
+    const effort = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Niveau de raisonnement"))!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(effort, "high"); effort.dispatchEvent(new Event("change", { bubbles: true })); });
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
     expect(container.textContent).toContain("GPT-6 Luna");
     expect(container.textContent).toContain("U2 · profil hypothétique qualifié");
-    expect(container.textContent).toContain("Aucun multiplicateur énergétique n’est appliqué");
+    expect(container.textContent).toContain("aucun multiplicateur énergétique");
     expect(container.textContent).toContain("Repli générique CleanMyMap");
     expect(container.textContent).toContain("Émissions opérationnelles");
     expect(container.textContent).toContain("Épuisement des ressources");
@@ -309,13 +316,13 @@ describe("personal AI declaration client", () => {
     await mount(<PersonalAiDeclarationClient />);
 
     const setInput = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-    const model = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Modèle canonique"))!;
+    const model = [...container.querySelectorAll<HTMLSelectElement>("select")].filter((item) => item.closest("label")?.textContent?.includes("Modèle exact et version")).at(-1)!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(model, "openai/gpt-6-luna"); model.dispatchEvent(new Event("change", { bubbles: true })); });
     const total = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((item) => item.closest("label")?.textContent?.includes("Total de tokens période"))!;
     await act(async () => { setInput.call(total, "15000000000"); total.dispatchEvent(new Event("input", { bubbles: true })); });
     const advanced = container.querySelector("details")!;
     await act(async () => { advanced.open = true; advanced.dispatchEvent(new Event("toggle", { bubbles: true })); });
-    const effort = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Effort natif"))!;
+    const effort = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Niveau de raisonnement"))!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(effort, "high"); effort.dispatchEvent(new Event("change", { bubbles: true })); });
     const region = [...container.querySelectorAll<HTMLInputElement>('input[type="text"]')].find((item) => item.closest("label")?.textContent?.includes("Région physique"))!;
     await act(async () => { setInput.call(region, "FR"); region.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -357,7 +364,7 @@ describe("personal AI declaration client", () => {
     vi.stubGlobal("fetch", fetchMock);
     await mount(<PersonalAiDeclarationClient />);
 
-    const environment = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Environnement"))!;
+    const environment = [...container.querySelectorAll<HTMLSelectElement>("select")].filter((item) => item.closest("label")?.textContent?.includes("Environnement")).at(-1)!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(environment, "LOCAL"); environment.dispatchEvent(new Event("change", { bubbles: true })); });
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
@@ -449,9 +456,10 @@ describe("personal AI declaration client", () => {
     const declarationTitle = [...container.querySelectorAll("h2")].find((heading) => heading.textContent?.trim() === "Déclaration d’usage")!;
     expect(quickTitle.compareDocumentPosition(declarationTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const selectors = [...container.querySelectorAll("select")];
-    expect(selectors[0]!.textContent).toContain("ChatGPT");
-    expect(selectors[0]!.textContent).toContain("Claude");
-    expect(selectors[0]!.textContent).toContain("Gemini");
+    const chatbot = selectors.find((select) => select.closest("label")?.textContent?.includes("Chatbot"))!;
+    expect(chatbot.textContent).toContain("ChatGPT");
+    expect(chatbot.textContent).toContain("Claude");
+    expect(chatbot.textContent).toContain("Gemini");
     expect(selectors.some((select) => select.textContent?.includes("Gratuite") && select.textContent.includes("Abonnement"))).toBe(true);
 
     const calculate = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer sans compte");
@@ -461,6 +469,25 @@ describe("personal AI declaration client", () => {
     expect(container.textContent).toContain("Nombre d’interactions inconnu");
     expect(container.querySelector('[aria-label="Référence eau directe du scénario bas"]')?.textContent).toContain("0,02328 L");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("renders the shared model selection in English with only the four supported profiles", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [], hasMore: false }), { status: 200 })));
+    await mount(<PersonalAiDeclarationClient locale="en" />);
+    const sharedSelectors = [...container.querySelectorAll<HTMLSelectElement>("select")];
+    const creator = sharedSelectors.find((select) => select.closest("label")?.textContent?.includes("Model creator"))!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(creator, "OpenAI"); creator.dispatchEvent(new Event("change", { bubbles: true })); });
+    const model = [...container.querySelectorAll<HTMLSelectElement>("select")].find((select) => select.closest("label")?.textContent?.includes("Exact model and version"))!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(model, "openai/gpt-6-luna"); model.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(container.textContent).toContain("Model creator");
+    expect(container.textContent).toContain("Exact model and version");
+    expect(container.textContent).toContain("Reasoning level (metadata)");
+    expect(container.textContent).toContain("Application used");
+    expect(container.textContent).toContain("Professional profile (optional)");
+    const profileSelectors = [...container.querySelectorAll<HTMLSelectElement>("select")].filter((select) => select.closest("label")?.textContent?.includes("Professional profile"));
+    expect(profileSelectors.length).toBe(2);
+    expect(profileSelectors[0]!.options.length).toBe(5);
+    expect([...profileSelectors[0]!.options].slice(1).map((option) => option.value)).toEqual(["CODE", "ECONOMY", "ART", "BIBLIOGRAPHY"]);
   });
 
   it("projects the OpenAI water reference from declared interactions, not tokens or the provider's unknown footprint", async () => {
@@ -477,8 +504,10 @@ describe("personal AI declaration client", () => {
     });
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer sans compte")!);
     const reference = container.querySelector("#openai-water-query-reference-title")!.closest("section")!;
-    const median = [...reference.querySelectorAll("tbody tr")].find((row) => row.textContent?.includes("Référence basse (médiane)"))!;
-    expect([...median.querySelectorAll("td")].map((cell) => cell.textContent)).toEqual(["0,002 L0,002 mL/interaction", "0,91 L0,91 mL/interaction", "0,55 L0,55 mL/interaction"]);
+    const median = [...reference.querySelectorAll("tbody tr")].find((row) => row.querySelector("th")?.textContent?.trim() === "Médiane")!;
+    const medianCells = [...median.querySelectorAll("td")].map((cell) => cell.textContent);
+    expect(medianCells).toHaveLength(4);
+    expect(medianCells).toEqual(["0,33 kWh0,00033 kWh/interaction", "0,002 L0,002 mL/interaction", "0,91 L0,91 mL/interaction", "0,55 L0,55 mL/interaction"]);
     expect(container.textContent).toContain("Énergie attribuable à cette activité : NA kWh. CO₂e et eau : NA.");
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -510,15 +539,21 @@ describe("personal AI declaration client", () => {
 
   it("edits a saved quick scenario through its event, saves the revision, and supports cancellation", async () => {
     clerk.useUser.mockReturnValue({ isSignedIn: true, isLoaded: true });
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ item: {} }), { status: 200 }));
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({ item: {} }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     await mount(<PersonalAiQuickScenarioClient isSignedIn isLoaded />);
     const set = async (element: HTMLInputElement | HTMLSelectElement, value: string) => act(async () => {
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), "value")!.set!.call(element, value);
       element.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    await set(container.querySelector<HTMLSelectElement>("select")!, "OTHER");
-    const other = container.querySelector<HTMLInputElement>('input[maxlength="80"]')!;
+    const setSelect = async (label: string, value: string) => set([...container.querySelectorAll<HTMLSelectElement>("select")].find((select) => select.closest("label")?.textContent?.includes(label))!, value);
+    await setSelect("Chatbot", "OTHER");
+    await setSelect("Entreprise créatrice du modèle", "OpenAI");
+    await setSelect("Modèle exact et version", "openai/gpt-6-luna");
+    await setSelect("Profil professionnel", "ART");
+    const app = [...container.querySelectorAll<HTMLInputElement>('input[maxlength="80"]')].find((input) => input.closest("label")?.textContent?.includes("Application utilisée"))!;
+    await set(app, "ChatGPT");
+    const other = [...container.querySelectorAll<HTMLInputElement>('input[maxlength="80"]')].find((input) => input.closest("label")?.textContent?.includes("Nom du chatbot"))!;
     await set(other, "Local assistant");
     const unknown = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")!.set!.call(unknown, false); unknown.dispatchEvent(new Event("change", { bubbles: true })); });
@@ -529,14 +564,19 @@ describe("personal AI declaration client", () => {
     const save = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer mon scénario")!;
     await act(async () => { save.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(fetchMock).toHaveBeenCalledWith("/api/personal-ai/declarations", expect.objectContaining({ method: "POST" }));
+    const savedQuick = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
+    expect(savedQuick).toMatchObject({ provider: "OPENAI", modelCanonical: "openai/gpt-6-luna", applicationName: "ChatGPT", professionalProfile: "ART" });
 
     window.dispatchEvent(new CustomEvent("personal-ai-edit-chat-scenario", { detail: {
-      id: "quick-1", declaration: { periodStartUtc: "2026-11-01T00:00:00.000Z", periodEndUtc: "2026-11-02T00:00:00.000Z", quickScenario: {
+      id: "quick-1", declaration: { provider: "OPENAI", modelCanonical: "openai/gpt-6-luna", modelReasoningLevel: "high", applicationName: "ChatGPT", professionalProfile: "ART", execution: "CLOUD", access: "API", periodStartUtc: "2026-11-01T00:00:00.000Z", periodEndUtc: "2026-11-02T00:00:00.000Z", quickScenario: {
         chatbot: "OTHER", chatbotLabel: "Local assistant", accessMode: "FREE", frequency: "DAILY", exchanges: 1,
         questionCharacters: 20, answerCharacters: 40, imageUse: false, audioUse: null,
       } },
     } }));
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect([...container.querySelectorAll<HTMLSelectElement>("select")].find((select) => select.closest("label")?.textContent?.includes("Modèle exact et version"))?.value).toBe("openai/gpt-6-luna");
+    expect([...container.querySelectorAll<HTMLInputElement>('input[maxlength="80"]')].find((input) => input.closest("label")?.textContent?.includes("Application utilisée"))?.value).toBe("ChatGPT");
+    expect([...container.querySelectorAll<HTMLSelectElement>("select")].find((select) => select.closest("label")?.textContent?.includes("Profil professionnel"))?.value).toBe("ART");
     const cancel = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Annuler la modification");
     expect(cancel).toBeTruthy();
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer sans compte")!);

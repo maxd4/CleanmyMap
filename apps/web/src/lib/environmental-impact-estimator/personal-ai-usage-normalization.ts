@@ -1,4 +1,4 @@
-import { findAiModel, findAiModelArchitectureReference, findAiModelSelection } from "./model-catalog";
+import { AI_MODEL_REASONING_CONTROLS, findAiModel, findAiModelArchitectureReference, findAiModelSelection } from "./model-catalog";
 import type { PersonalAiFootprintInput } from "./personal-ai-estimator";
 import { isCountryCode } from "../user-location-preference";
 
@@ -38,6 +38,11 @@ export type PersonalAiDeclarationDraft = {
   periodEndUtc: string | null;
   modelRaw: string | null;
   modelCanonical: string | null;
+  /** Optional user context; omitted by historical declarations. */
+  applicationName?: string | null;
+  professionalProfile?: "CODE" | "ECONOMY" | "ART" | "BIBLIOGRAPHY" | null;
+  /** Documented model metadata only; never an energy multiplier. */
+  modelReasoningLevel?: string | null;
   operator: string | null;
   execution: "CLOUD" | "LOCAL";
   inferenceRegion: string | null;
@@ -109,9 +114,6 @@ function assertShortLabel(value: string | null, field: string): void {
 function validateQuickScenario(draft: PersonalAiDeclarationDraft): void {
   const quick = draft.quickScenario;
   if (!quick) return;
-  const expectedProvider: PersonalAiDeclarationDraft["provider"] = quick.chatbot === "CHATGPT" ? "OPENAI"
-    : quick.chatbot === "CLAUDE" ? "ANTHROPIC" : quick.chatbot === "GEMINI" ? "GOOGLE"
-      : quick.chatbot === "MISTRAL" ? "MISTRAL" : "OTHER";
   const onlyUnknownMeasurements = Object.entries(draft.tokens).every(([key, value]) => key === "reasoningRelation" || value === null)
     && draft.requestCount === null
     && draft.modality.images === null && draft.modality.audioMinutes === null && draft.modality.videoSeconds === null
@@ -132,9 +134,15 @@ function validateQuickScenario(draft: PersonalAiDeclarationDraft): void {
   if (![true, false, null].includes(quick.imageUse) || ![true, false, null].includes(quick.audioUse)) {
     throw new Error("Les usages image et audio doivent être oui, non ou inconnus");
   }
-  const safeDeclaration = draft.provider === expectedProvider && draft.source === "MANUAL" && draft.provenance === "USER_DECLARED"
-    && draft.granularity === "UNKNOWN" && draft.execution === "CLOUD" && draft.access === "UNKNOWN"
-    && draft.inferenceRegion === null && draft.modelRaw === null && draft.modelCanonical === null && draft.operator === null;
+  const selectedModel = draft.modelCanonical ? findAiModelSelection(draft.modelCanonical) : null;
+  const expectedSelectedProvider = selectedModel?.publisher === "OpenAI" ? "OPENAI"
+    : selectedModel?.publisher === "Anthropic" ? "ANTHROPIC" : selectedModel?.publisher === "Google" ? "GOOGLE"
+      : selectedModel?.publisher === "Mistral AI" ? "MISTRAL" : "OTHER";
+  const safeDeclaration = (!selectedModel || draft.provider === expectedSelectedProvider) && draft.source === "MANUAL" && draft.provenance === "USER_DECLARED"
+    && draft.granularity === "UNKNOWN" && draft.inferenceRegion === null && draft.modelRaw === null && draft.operator === null
+    && (draft.execution !== "LOCAL" || draft.access === "LOCAL_OWNED" || draft.access === "UNKNOWN")
+    && (draft.execution !== "CLOUD" || draft.access !== "LOCAL_OWNED")
+    && (!draft.modelCanonical || Boolean(selectedModel));
   if (!safeDeclaration || !onlyUnknownMeasurements) {
     throw new Error("Un scénario rapide ne peut pas contenir une mesure, de tokens ou de modèle non vérifiés");
   }
@@ -226,12 +234,20 @@ export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft
   assertText(draft.sourceVersion, "sourceVersion", 80);
   assertShortLabel(draft.modelRaw, "modelRaw");
   assertShortLabel(draft.operator, "operator");
+  assertShortLabel(draft.applicationName ?? null, "applicationName");
   assertInferenceRegion(draft.inferenceRegion);
   const canonicalModel = draft.modelCanonical === null ? null : findAiModelSelection(draft.modelCanonical);
   if (draft.modelCanonical !== null && (!ID_PATTERN.test(draft.modelCanonical) || !canonicalModel)) {
     throw new Error("modelCanonical doit référencer un modèle du catalogue scientifique");
   }
-
+  if (draft.professionalProfile !== undefined && draft.professionalProfile !== null
+    && !["CODE", "ECONOMY", "ART", "BIBLIOGRAPHY"].includes(draft.professionalProfile)) {
+    throw new Error("professionalProfile invalide");
+  }
+  if (draft.modelReasoningLevel !== undefined && draft.modelReasoningLevel !== null) {
+    const controls = canonicalModel && AI_MODEL_REASONING_CONTROLS.find((control) => control.modelId === canonicalModel.id);
+    if (!controls?.levels.includes(draft.modelReasoningLevel as never)) throw new Error("modelReasoningLevel non documenté pour ce modèle");
+  }
   const tokens = normalizeTokenCounters(draft);
   assertCount(draft.modality.images, "modality.images");
   assertMeasure(draft.modality.audioMinutes, "modality.audioMinutes");

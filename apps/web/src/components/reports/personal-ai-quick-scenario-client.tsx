@@ -4,12 +4,13 @@ import { useEffect, useState } from "react";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { OpenAiWaterQueryReference, OpenAiDirectWaterReference } from "./openai-water-reference";
 import { AiClimateContributionsPanel } from "./ai-climate-contributions-panel";
-import { estimateQuickChatScenario, type QuickChatScenarioInput, type QuickChatScenarioResult } from "@/lib/environmental-impact-estimator/personal-ai-quick-scenario";
-import type { PersonalAiQuickScenario } from "@/lib/environmental-impact-estimator/personal-ai-usage-normalization";
+import { PersonalAiModelSelection, aiProviderForPublisher, compatibleAiPublisher, type AiProfessionalProfile } from "./personal-ai-model-selection";
+import { estimateQuickChatScenario, quickChatProviderFor, type QuickChatScenarioInput, type QuickChatScenarioResult } from "@/lib/environmental-impact-estimator/personal-ai-quick-scenario";
+import type { PersonalAiDeclarationDraft, PersonalAiQuickScenario } from "@/lib/environmental-impact-estimator/personal-ai-usage-normalization";
 
 type DeclarationRow = {
   id: string;
-  declaration: { periodStartUtc: string | null; periodEndUtc: string | null; quickScenario?: PersonalAiQuickScenario };
+  declaration: Pick<PersonalAiDeclarationDraft, "periodStartUtc" | "periodEndUtc" | "provider" | "modelCanonical" | "modelReasoningLevel" | "applicationName" | "professionalProfile" | "execution" | "access"> & { quickScenario?: PersonalAiQuickScenario };
 };
 
 type FormState = Omit<QuickChatScenarioInput, "periodStart" | "periodEnd"> & { periodStart: string; periodEnd: string; periodUnknown: boolean };
@@ -18,7 +19,8 @@ function emptyForm(): FormState {
   return {
     chatbot: "UNKNOWN", chatbotLabel: null, accessMode: "UNKNOWN", frequency: "UNKNOWN", exchanges: null,
     questionCharacters: null, answerCharacters: null, imageUse: null, audioUse: null,
-    periodStart: "", periodEnd: "", periodUnknown: true, hypotheticalRegion: "UNKNOWN",
+    periodStart: "", periodEnd: "", periodUnknown: true, hypotheticalRegion: "UNKNOWN", provider: "OTHER",
+    modelCanonical: null, modelReasoningLevel: null, applicationName: null, professionalProfile: null, execution: "CLOUD", access: "UNKNOWN",
   };
 }
 
@@ -41,6 +43,13 @@ function fromSaved(row: DeclarationRow): FormState | null {
   if (!quick) return null;
   return {
     ...quick,
+    provider: row.declaration.provider,
+    modelCanonical: row.declaration.modelCanonical ?? null,
+    modelReasoningLevel: row.declaration.modelReasoningLevel ?? null,
+    applicationName: row.declaration.applicationName ?? null,
+    professionalProfile: row.declaration.professionalProfile ?? null,
+    execution: row.declaration.execution ?? "CLOUD",
+    access: row.declaration.access ?? "UNKNOWN",
     periodStart: row.declaration.periodStartUtc?.slice(0, 10) ?? "",
     periodEnd: row.declaration.periodEndUtc?.slice(0, 10) ?? "",
     periodUnknown: false,
@@ -139,10 +148,12 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
       <h2 id="personal-ai-quick-title" className="mt-1 text-xl font-black text-slate-950">Estimation rapide</h2>
       <p className="mt-2 max-w-3xl text-sm text-slate-700">Décrivez votre usage sans prompt ni compte fournisseur. Les longueurs restent des caractères visibles déclarés; elles ne sont pas converties en tokens.</p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <PersonalAiModelSelection locale={isFrench ? "fr" : "en"} environment={form.execution ?? "CLOUD"} publisher={compatibleAiPublisher(form.modelCanonical, form.provider ?? quickChatProviderFor(form.chatbot))} modelId={form.modelCanonical ?? ""} access={form.access ?? "UNKNOWN"} reasoning={form.modelReasoningLevel ?? ""} applicationName={form.applicationName ?? ""} professionalProfile={(form.professionalProfile ?? "") as AiProfessionalProfile | ""} onEnvironment={(execution) => { setField("execution", execution); setField("access", execution === "LOCAL" ? "LOCAL_OWNED" : "UNKNOWN"); }} onPublisher={(publisher) => setField("provider", aiProviderForPublisher(publisher))} onModel={(modelId) => { setField("modelCanonical", modelId || null); if (modelId) setField("provider", aiProviderForPublisher(compatibleAiPublisher(modelId, "MANUAL"))); setField("modelReasoningLevel", null); }} onAccess={(access) => setField("access", access)} onReasoning={(value) => setField("modelReasoningLevel", value || null)} onApplicationName={(value) => setField("applicationName", value || null)} onProfessionalProfile={(value) => setField("professionalProfile", value || null)} />
         <label className="grid gap-1 text-sm text-slate-800">Chatbot
           <select value={form.chatbot} onChange={(event) => {
             const chatbot = event.target.value as FormState["chatbot"];
             setField("chatbot", chatbot);
+            if (!form.modelCanonical) setField("provider", quickChatProviderFor(chatbot));
             if (chatbot !== "OTHER") setField("chatbotLabel", null);
           }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">
             <option value="UNKNOWN">Je ne sais pas</option><option value="CHATGPT">ChatGPT</option><option value="CLAUDE">Claude</option><option value="GEMINI">Gemini</option><option value="COPILOT">Copilot</option><option value="MISTRAL">Mistral</option><option value="PERPLEXITY">Perplexity</option><option value="OTHER">Autre</option>
@@ -209,6 +220,7 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
         <h3 id="personal-ai-quick-activity-title" className="text-lg font-black text-slate-950">Votre activité déclarée</h3>
         <p className="mt-2 text-sm text-slate-700">Chatbot : {result.declaration.quickScenario?.chatbot === "OTHER" ? result.declaration.quickScenario.chatbotLabel : CHATBOT_LABELS[result.declaration.quickScenario?.chatbot ?? "UNKNOWN"]} · offre : {result.declaration.quickScenario?.accessMode === "FREE" ? "gratuite" : result.declaration.quickScenario?.accessMode === "SUBSCRIPTION" ? "abonnement" : "inconnue"} · fréquence : {FREQUENCY_LABELS[result.declaration.quickScenario?.frequency ?? "UNKNOWN"]}.</p>
         <p className="mt-1 text-sm text-slate-700">Période UTC : {result.declaration.periodStartUtc?.slice(0, 10) ?? "inconnue"}{result.declaration.periodEndUtc ? ` – ${result.declaration.periodEndUtc.slice(0, 10)} (fin exclue)` : ""} · {result.declaration.quickScenario?.exchanges === null ? "nombre d’échanges inconnu" : `${number(result.declaration.quickScenario?.exchanges ?? null)} échanges déclarés`} · questions : {number(result.declaration.quickScenario?.questionCharacters ?? null)} caractères · réponses : {number(result.declaration.quickScenario?.answerCharacters ?? null)} caractères.</p>
+        <p className="mt-2 text-xs text-slate-600">{isFrench ? "Le modèle, son créateur, l’application et le profil sont des métadonnées déclarées. Cette estimation rapide reste générique et ne qualifie pas l’architecture sélectionnée." : "Model, creator, application and profile are declared metadata. This quick estimate remains generic and does not qualify the selected architecture."}</p>
         <p className="mt-3 text-sm font-semibold text-slate-800">Énergie attribuable à cette activité : {number(result.personalEstimate.physicalTotals.facilityEnergyKwh)} kWh. CO₂e et eau : NA. Les longueurs visibles ne révèlent ni les tokens réellement traités, ni le contexte caché, ni le matériel ou sa région.</p>
         <p className="mt-2 text-xs text-slate-600">Les usages d’image ({result.declaration.quickScenario?.imageUse === null ? "inconnu" : result.declaration.quickScenario?.imageUse ? "déclaré" : "aucun déclaré"}) et d’audio ({result.declaration.quickScenario?.audioUse === null ? "inconnu" : result.declaration.quickScenario?.audioUse ? "déclaré" : "aucun déclaré"}) restent séparés et non quantifiés. Source : déclaration utilisateur; statut physique : non calculable.</p>
       </CmmCard>

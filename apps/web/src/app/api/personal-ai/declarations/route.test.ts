@@ -93,6 +93,22 @@ describe("personal AI declarations collection API", () => {
     expect(mocks.insert).not.toHaveBeenCalled();
   });
 
+  it("persists optional model creator context and reasoning metadata without changing the owner RPC", async () => {
+    const response = await POST(new Request("https://example.test/api/personal-ai/declarations", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+        ...validDeclaration, provider: "OPENAI", modelCanonical: "openai/gpt-6-luna", applicationName: "ChatGPT",
+        professionalProfile: "CODE", modelReasoningLevel: "high",
+      }),
+    }));
+    expect(response.status).toBe(201);
+    const rpcArgs = mocks.rpc.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(rpcArgs.p_declaration).toMatchObject({
+      provider: "OPENAI", modelCanonical: "openai/gpt-6-luna", applicationName: "ChatGPT",
+      professionalProfile: "CODE", modelReasoningLevel: "high",
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith("save_personal_ai_declaration_for_owner", expect.objectContaining({ p_owner_clerk_id: "clerk-owner-a" }));
+  });
+
   it("logs only operation, step, and technical code when a declaration RPC fails", async () => {
     const diagnostic = vi.spyOn(console, "error").mockImplementation(() => undefined);
     mocks.rpc.mockResolvedValue({ data: null, error: { code: "23514", message: 'new row violates check constraint "personal_ai_snapshot_size"; private declaration value', details: "secret token" } });
