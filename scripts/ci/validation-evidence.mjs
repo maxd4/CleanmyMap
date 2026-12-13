@@ -2,8 +2,10 @@ import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { gitExecutable } from "./git-executable.mjs";
+import gitTools from "./git-executable.mjs";
 import { resolveLexicalPathWithinRoot, resolvePathWithinRoot } from "./safe-paths.mjs";
+
+const { gitExecutable } = gitTools;
 
 const VALIDATION_EVIDENCE_VERSION = 2;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/i;

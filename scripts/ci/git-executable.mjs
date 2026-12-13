@@ -95,3 +95,11 @@ export function assertSafeGitRef(value, label = "Git ref") {
 }
 
 export { isTrustedGitPath, resolveGitExecutable };
+
+export default Object.freeze({
+  gitExecutable,
+  trustedCommandEnvironment,
+  assertSafeGitRef,
+  isTrustedGitPath,
+  resolveGitExecutable,
+});
