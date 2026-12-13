@@ -359,6 +359,9 @@ projection offline.
   `artifacts/ci/quality-evidence/<gate>/` ou
   `artifacts/ci/security-evidence/<gate>/`; leur écriture est atomique et le
   workflow téléverse ces mêmes destinations.
+  Les preuves publiques E2E et SQL sont isolées par run sous
+  `artifacts/ci/public-evidence/<githubRunId>/`; leur création réserve la place
+  et ne supprime pas le contenu d'un autre run.
   Une limite de runs ne déclenche jamais une suppression générique : seul
   l'owner canonique peut effectuer une rotation quand expiration, inactivité,
   références et chemins suivis sont vérifiés; à défaut, le producteur échoue

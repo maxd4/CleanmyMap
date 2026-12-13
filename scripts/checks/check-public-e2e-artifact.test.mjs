@@ -4,12 +4,13 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, rmdirSync, sy
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
+import { reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
 
 import {
   PUBLIC_E2E_ARTIFACT_ROOT,
   validatePublicE2EArtifact,
 } from "./check-public-e2e-artifact.mjs";
-import { buildSafeE2ESummary } from "./stage-public-e2e-artifact.mjs";
+import { buildSafeE2ESummary, writePublicE2EEvidence } from "./stage-public-e2e-artifact.mjs";
 
 const syntheticJwt = ["eyJ" + "a".repeat(11), "b".repeat(11), "c".repeat(11)].join(".");
 const syntheticClerkKey = ["pk_test_", "a".repeat(24)].join("");
@@ -46,7 +47,7 @@ function withStaging(callback, artifactRootPath = PUBLIC_E2E_ARTIFACT_ROOT) {
 
 function withIsolatedArtifactRoot(callback) {
   const container = mkdtempSync(join(tmpdir(), "cleanmymap-public-e2e-root-"));
-  const artifactRoot = join(container, "artifacts", "ci-public-evidence");
+  const artifactRoot = join(container, "artifacts", "ci", "public-evidence");
   try {
     return callback(artifactRoot);
   } finally {
@@ -95,6 +96,26 @@ test("safe public summary records exact E2E selection and numeric measurements",
     writeFileSync(join(root, "summary.json"), `${JSON.stringify(summary)}\n`);
     assert.deepEqual(validatePublicE2EArtifact(root), []);
   });
+});
+
+test("public evidence writes under a reserved run path and refuses a competing writer", () => {
+  const container = mkdtempSync(join(tmpdir(), "cleanmymap-public-e2e-write-"));
+  let reservation;
+  try {
+    const root = resolve(container);
+    const outputRoot = join(root, "artifacts", "ci", "public-evidence", "run-42");
+    // The writer's lifecycle reservation is exercised by reserving the same run first.
+    reservation = reserveArtifactFamily({ repositoryRoot: root, family: "ci", type: "public-evidence", runId: "run-42", outputPath: outputRoot, maximumBytes: 16 * 1024 });
+    assert.throws(() => writePublicE2EEvidence({ repositoryRoot: root, runId: "run-42", relativeFile: "summary.json", contents: "{}\n" }), /ARTIFACT_OUTPUT_ALREADY_RESERVED/);
+    reservation.release();
+    reservation = null;
+    const output = writePublicE2EEvidence({ repositoryRoot: root, runId: "run-42", relativeFile: "summary.json", contents: "{}\n" });
+    assert.equal(output, join(outputRoot, "summary.json"));
+    assert.equal(readFileSync(output, "utf8"), "{}\n");
+  } finally {
+    reservation?.release();
+    rmSync(container, { recursive: true, force: true });
+  }
 });
 
 test("public summary rejects unsupported selection paths, projects, and false counts", () => {

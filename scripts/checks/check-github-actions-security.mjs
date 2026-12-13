@@ -62,8 +62,8 @@ export function auditWorkflowContent(content, filePath = "workflow") {
     if (!content.includes("scripts/checks/check-public-e2e-artifact.mjs")) {
       issues.push(`${filePath}: public E2E evidence must pass its dedicated guard.`);
     }
-    if (!content.split(/\r?\n/).some((line) => line.includes("path: artifacts/ci-public-evidence"))) {
-      issues.push(`${filePath}: only artifacts/ci-public-evidence may be uploaded.`);
+    if (!content.split(/\r?\n/).some((line) => line.includes("path: artifacts/ci/public-evidence/"))) {
+      issues.push(`${filePath}: only a run-scoped artifacts/ci/public-evidence destination may be uploaded.`);
     }
   }
 

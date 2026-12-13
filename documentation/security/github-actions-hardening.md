@@ -31,7 +31,8 @@ GitHub lus à distance. Il décrit le contrat courant sans exposer de secret.
 - La lane E2E persistante utilise Clerk Development réel et une instance
   Supabase éphémère; aucun credential de Production n'est injecté.
 - Les artefacts Playwright authentifiés bruts ne sont jamais publiés. La lane
-  construit `artifacts/ci-public-evidence/` à partir d'une allowlist, exécute
+  construit `artifacts/ci/public-evidence/<githubRunId>/` sous réservation de
+  quota à partir d'une allowlist, exécute
   `scripts/checks/check-public-e2e-artifact.mjs`, puis téléverse uniquement ce
   staging validé. Les `storageState`, cookies, sessions, traces, HAR, vidéos,
   dumps réseau, headers, logs sensibles et tokens sont exclus même lorsque les

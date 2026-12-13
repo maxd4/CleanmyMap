@@ -82,7 +82,7 @@ const pinnedCiCheckoutSha = ["3d3c42e5aac5ba805825", "da76410c181273ba90b1"].joi
 assert.doesNotMatch(e2eWorkflow, /path:\s*artifacts\/playwright\b/);
 assert.match(e2eWorkflow, /stage-public-e2e-artifact\.mjs/);
 assert.match(e2eWorkflow, /check-public-e2e-artifact\.mjs/);
-assert.match(e2eWorkflow, /path:\s*artifacts\/ci-public-evidence\b/);
+assert.match(e2eWorkflow, /path:\s*artifacts\/ci\/public-evidence\/\$\{\{ github\.run_id \}\}/);
 assert.match(e2eWorkflow, /path:\s*artifacts\/ci\/supabase-start-diagnostic\.txt\b/);
 assert.match(e2eWorkflow, /name:\s*supabase-start-diagnostic\b/);
 const diagnosticUploadStep = e2eWorkflow.match(/- name: Upload redacted Supabase start diagnostic[\s\S]*?(?=\n      - name:)/)?.[0] ?? "";

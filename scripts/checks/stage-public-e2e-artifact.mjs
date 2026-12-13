@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
 import {
   ALL_CI_E2E_PROJECTS,
   FULL_COMPATIBILITY_PROJECTS,
@@ -10,6 +12,35 @@ import {
 } from "../ci/e2e-project-catalog.mjs";
 
 const ALL_PUBLIC_PROJECTS = new Set([...ALL_CI_E2E_PROJECTS, ...FULL_COMPATIBILITY_PROJECTS]);
+const PUBLIC_EVIDENCE_ROOT = "artifacts/ci/public-evidence";
+const PUBLIC_EVIDENCE_MAX_BYTES = 8 * 1024 ** 2;
+
+export function publicEvidenceRunId(environment = process.env) {
+  const runId = String(environment.GITHUB_RUN_ID ?? "local");
+  if (!/^[a-z0-9][a-z0-9._-]{0,95}$/i.test(runId)) throw new Error("PUBLIC_EVIDENCE_RUN_ID_INVALID");
+  return runId;
+}
+
+export function writePublicE2EEvidence({ repositoryRoot = process.cwd(), runId = publicEvidenceRunId(), relativeFile, contents, maximumBytes = PUBLIC_EVIDENCE_MAX_BYTES }) {
+  if (!/^(?:summary\.json|evidence\/[a-z0-9][a-z0-9._-]*\.json)$/i.test(relativeFile)) throw new Error("PUBLIC_EVIDENCE_PATH_INVALID");
+  const outputRoot = join(PUBLIC_EVIDENCE_ROOT, runId);
+  const outputPath = join(repositoryRoot, outputRoot, ...relativeFile.split("/"));
+  const bytes = Buffer.byteLength(contents);
+  if (bytes > maximumBytes) throw new Error(`PUBLIC_EVIDENCE_SIZE_LIMIT_EXCEEDED:${bytes}:${maximumBytes}`);
+  const reservation = reserveArtifactFamily({ repositoryRoot, family: "ci", type: "public-evidence", runId,
+    outputPath: join(repositoryRoot, outputRoot), maximumBytes: bytes + 4096 });
+  const temporary = `${outputPath}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    mkdirSync(dirname(outputPath), { recursive: true });
+    writeFileSync(temporary, contents, { encoding: "utf8", flag: "wx" });
+    renameSync(temporary, outputPath);
+    reservation.check();
+    return outputPath;
+  } finally {
+    rmSync(temporary, { force: true });
+    reservation.release();
+  }
+}
 
 function readCount(value) {
   if (value === undefined || value === "") return null;
@@ -61,11 +92,18 @@ export function buildSafeE2ESummary(env = process.env, timingSummary = null) {
   };
 }
 
-function main() {
-  const outputPath = resolve("artifacts/ci-public-evidence");
-  rmSync(outputPath, { recursive: true, force: true });
-  mkdirSync(dirname(outputPath), { recursive: true });
-  mkdirSync(outputPath, { recursive: true });
+function main(args = process.argv.slice(2)) {
+  const repositoryRoot = process.cwd();
+  const runId = publicEvidenceRunId();
+  const sqlEvidenceFlag = args.find((value) => value.startsWith("--sql-source="));
+  if (sqlEvidenceFlag) {
+    const sourcePath = resolve(sqlEvidenceFlag.slice("--sql-source=".length));
+    const contents = readFileSync(sourcePath, "utf8");
+    const destination = writePublicE2EEvidence({ repositoryRoot, runId, relativeFile: "evidence/supabase-sql.json", contents });
+    console.log(`[public-e2e-artifact] staged ${destination}`);
+    return;
+  }
+  if (args.length > 0) throw new Error("Usage: node scripts/checks/stage-public-e2e-artifact.mjs [--sql-source=<path>]");
 
   let timingSummary = null;
   const timingPath = resolve("artifacts/ci/e2e-timing-summary.json");
@@ -81,8 +119,8 @@ function main() {
     }
   }
   const safeSummary = buildSafeE2ESummary(process.env, timingSummary);
-  writeFileSync(resolve(outputPath, "summary.json"), `${JSON.stringify(safeSummary, null, 2)}\n`, "utf8");
-  console.log(`[public-e2e-artifact] staged ${resolve(outputPath, "summary.json")}`);
+  const destination = writePublicE2EEvidence({ repositoryRoot, runId, relativeFile: "summary.json", contents: `${JSON.stringify(safeSummary, null, 2)}\n`, maximumBytes: 256 * 1024 });
+  console.log(`[public-e2e-artifact] staged ${destination}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main();

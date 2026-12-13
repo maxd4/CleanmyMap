@@ -166,7 +166,8 @@ validation permanente ni une autorisation de relance aveugle.
 Cette lane utilise donc Clerk Development réel et une instance Supabase
 éphémère. Les sorties Playwright authentifiées restent locales au runner pour le
 diagnostic et ne sont jamais téléversées. L'artefact public est construit dans
-`artifacts/ci-public-evidence/`, limité par allowlist, puis contrôlé par
+`artifacts/ci/public-evidence/<githubRunId>/`, limité par allowlist et quota,
+puis contrôlé par
 `scripts/checks/check-public-e2e-artifact.mjs`; il ne contient qu'un résumé
 synthétique ou une capture explicitement autorisée, jamais de `storageState`,
 cookie, trace, HAR, vidéo, header ou token.

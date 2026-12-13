@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 import { scanContent } from "./secret-audit.mjs";
 
-export const PUBLIC_E2E_ARTIFACT_ROOT = "artifacts/ci-public-evidence";
+export const PUBLIC_E2E_ARTIFACT_ROOT = "artifacts/ci/public-evidence";
 
 const ALLOWED_FILE_RULES = [
   { pattern: /^summary\.json$/i, binary: false },
@@ -130,7 +130,7 @@ export function validatePublicE2EArtifact(rootPath) {
 }
 
 function main() {
-  const rootPath = process.argv[2] ?? PUBLIC_E2E_ARTIFACT_ROOT;
+  const rootPath = process.argv[2] ?? resolve(PUBLIC_E2E_ARTIFACT_ROOT, process.env.GITHUB_RUN_ID ?? "local");
   const issues = validatePublicE2EArtifact(rootPath);
   if (issues.length > 0) {
     console.error(`[public-e2e-artifact] ${issues.length} issue(s) found:`);

@@ -765,14 +765,14 @@ jobs:
       - name: Validate safe public E2E evidence
         id: validate_public_e2e
         if: always()
-        run: node scripts/checks/check-public-e2e-artifact.mjs artifacts/ci-public-evidence
+        run: node scripts/checks/check-public-e2e-artifact.mjs artifacts/ci/public-evidence/${{ github.run_id }}
 
       - name: Upload safe public E2E evidence
         if: always() && steps.validate_public_e2e.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: cleanmymap-public-e2e-evidence
-          path: artifacts/ci-public-evidence
+          path: artifacts/ci/public-evidence/${{ github.run_id }}
           if-no-files-found: error
           retention-days: 3
 

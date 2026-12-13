@@ -110,7 +110,7 @@ test("SQL proof is an independent serialized lane and application E2E no longer 
   assert.match(sqlWorkflow, /cleanmymap-supabase-sql-evidence/);
   assert.match(sqlWorkflow, /scripts\/ci\/supabase-config\.mjs/);
   assert.match(sqlWorkflow, /scripts\/ci\/isolate-supabase-migration-failure\.mjs/);
-  assert.match(sqlWorkflow, /hashFiles\('artifacts\/ci-public-evidence\/evidence\/supabase-sql\.json'\) != ''[\s\S]*?steps\.validate_evidence\.outcome == 'success'/);
+  assert.match(sqlWorkflow, /hashFiles\('artifacts\/ci\/public-evidence\/\$\{\{ github\.run_id \}\}\/evidence\/supabase-sql\.json'\) != ''[\s\S]*?steps\.validate_evidence\.outcome == 'success'/);
   assert.match(sqlWorkflow, /--initialize-workflow-evidence/);
   assert.match(sqlWorkflow, /--reset-canonical-db/);
   assert.match(sqlWorkflow, /--verify-canonical-schema-seed/);
