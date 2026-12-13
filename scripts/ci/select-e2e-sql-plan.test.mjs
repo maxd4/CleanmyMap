@@ -56,11 +56,12 @@ test("push E2E is explicitly suspended while SQL selection remains enabled", () 
   assert.equal(plan.e2e_should_run, false);
   assert.equal(plan.run_persistent_e2e, false);
   assert.equal(plan.run_spogomi_integration, false);
+  assert.equal(plan.run_spogomi_browser, false);
   assert.equal(plan.sql_should_run, true);
   assert.match(plan.reason, /suspended-until-2027-03-13/);
 });
 
-test("SPOGOMI local helper tests stay enabled without starting the browser or Supabase lane", () => {
+test("SPOGOMI helper changes retain business integration and leave browser suspension separate", () => {
   const plan = planE2eAndSql({
     eventName: "push",
     validationMode: "DEVELOPMENT",
@@ -69,9 +70,10 @@ test("SPOGOMI local helper tests stay enabled without starting the browser or Su
   });
   assert.equal(plan.e2e_campaign_status, "SUSPENDED");
   assert.equal(plan.e2e_status, "NOT_RUN");
-  assert.equal(plan.run_spogomi_integration, false);
+  assert.equal(plan.run_spogomi_integration, true);
   assert.equal(plan.run_persistent_e2e, false);
   assert.equal(plan.run_spogomi_independent_tests, true);
+  assert.equal(plan.run_spogomi_browser, false);
 
   const workflow = fs.readFileSync(path.resolve(import.meta.dirname, "../../.github/workflows/e2e-supabase.yml"), "utf8");
   const lane = workflow.slice(workflow.indexOf("  spogomi-independent-tests:"), workflow.indexOf("  persistent-e2e:"));
@@ -100,6 +102,7 @@ test("weekly campaign is suspended but manual DEVELOPMENT and FULL/RELEASE remai
     const explicit = planE2eAndSql({ eventName: "workflow_dispatch", validationMode, now: "2027-02-01T12:00:00Z" });
     assert.equal(explicit.e2e_should_run, true);
     assert.equal(explicit.run_persistent_e2e, true);
+    assert.equal(explicit.run_spogomi_browser, true);
   }
 });
 
@@ -112,6 +115,37 @@ test("push automatic campaigns resume after the suspension window", () => {
   });
   assert.equal(plan.e2e_should_run, true);
   assert.equal(plan.e2e_campaign_status, "");
+});
+
+test("SPOGOMI business integration stays selected while only its browser step is suspended", () => {
+  const changedFiles = ["e2e/spogomi-cachan-integration.mjs"];
+  const before = planE2eAndSql({ eventName: "push", validationMode: "DEVELOPMENT", changedFiles, now: "2026-12-12T23:59:59Z" });
+  const during = planE2eAndSql({ eventName: "push", validationMode: "DEVELOPMENT", changedFiles, now: "2027-01-15T12:00:00Z" });
+  const after = planE2eAndSql({ eventName: "push", validationMode: "DEVELOPMENT", changedFiles, now: "2027-03-14T00:00:00Z" });
+
+  assert.equal(before.run_spogomi_integration, true);
+  assert.equal(before.run_spogomi_browser, true);
+  assert.equal(during.e2e_campaign_status, "SUSPENDED");
+  assert.equal(during.e2e_status, "NOT_RUN");
+  assert.equal(during.e2e_should_run, false);
+  assert.equal(during.run_spogomi_integration, true);
+  assert.equal(during.run_spogomi_browser, false);
+  assert.equal(during.run_persistent_e2e, false);
+  assert.equal(after.run_spogomi_integration, true);
+  assert.equal(after.run_spogomi_browser, true);
+
+  const manual = planE2eAndSql({ eventName: "workflow_dispatch", validationMode: "DEVELOPMENT", changedFiles, now: "2027-01-15T12:00:00Z" });
+  assert.equal(manual.e2e_campaign_status, "");
+  assert.equal(manual.run_spogomi_integration, true);
+  assert.equal(manual.run_spogomi_browser, true);
+
+  const workflow = fs.readFileSync(path.resolve(import.meta.dirname, "../../.github/workflows/e2e-supabase.yml"), "utf8");
+  assert.match(workflow, /needs\.plan\.outputs\.run_spogomi_browser == 'true'.*playwright_cache/s);
+  assert.match(workflow, /SPOGOMI integration and browser campaign separately/);
+  const integration = fs.readFileSync(path.resolve(import.meta.dirname, "../../e2e/spogomi-cachan-integration.mjs"), "utf8");
+  assert.doesNotMatch(integration, /^import\s+\{\s*chromium\s*\}\s+from\s+["']playwright["']/m);
+  assert.match(integration, /await import\(["']playwright["']\)/);
+  assert.match(integration, /SPOGOMI_BROWSER_STATUS: .*SUSPENDED \/ NOT_RUN/);
 });
 
 function listE2eSpecsRecursively(dir, prefix = "e2e") {
@@ -974,6 +1008,7 @@ test("persistent lane validates Clerk before setup and avoids unconditional Play
   assert.ok(workflow.includes("run_browser_compatibility: ${{ steps.select.outputs.run_browser_compatibility }}"));
   assert.ok(workflow.includes("browsers+=(firefox webkit)"));
   assert.ok(workflow.includes("playwright install-deps \"${browsers[@]}\""));
+  assert.match(workflow, /run_spogomi_browser == 'true'.*playwright_cache/s);
   assert.ok(workflow.includes("Portable script contracts (${{ matrix.os }})"));
   for (const os of ["windows-latest", "ubuntu-latest", "macos-latest"]) {
     assert.ok(workflow.includes(os), `portable script matrix missing ${os}`);

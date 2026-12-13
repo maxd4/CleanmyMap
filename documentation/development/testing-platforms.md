@@ -107,6 +107,14 @@ la portabilité des scripts restent actifs, et aucune campagne E2E n'est
 exigée systématiquement pour clôturer un lot de développement. Les projets
 entreprise, SPOGOMI public, SPOGOMI authentifié, actions, signalements, compte
 et IA restent distincts.
+Pour SPOGOMI Cachan, le scénario mixte conserve toutes ses assertions HTTP et
+PostgreSQL pendant cette fenêtre; seule sa dernière étape Chromium est marquée
+`SUSPENDED / NOT_RUN`. Le plan distingue donc `run_spogomi_integration` de
+`run_spogomi_browser`. Le job garde Supabase éphémère et ses contrôles d'accès
+pour l'intégration métier, mais ne restaure ni n'installe les navigateurs si
+aucune autre campagne persistante ou validation navigateur n'est sélectionnée.
+Le lancement direct du scénario conserve le parcours navigateur complet par
+défaut; les campagnes manuelles `FULL`/`RELEASE` restent complètes.
 Les lanceurs locaux d'inventaire ciblé restent disponibles sans appeler Docker
 ni le cycle de vie Supabase :
 

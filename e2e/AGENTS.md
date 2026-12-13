@@ -120,5 +120,11 @@ tests unitaires/métier ciblés, les contrats PostgreSQL/RLS/RPC/concurrence,
 CodeQL et les intégrations SPOGOMI sans Playwright restent des validations
 actives; pour une surface sensible, retenir les preuves comportementales qui
 couvrent directement son risque.
+Le sélecteur sépare les assertions HTTP/PostgreSQL du dernier rendu Chromium de
+l'intégration SPOGOMI Cachan. Pendant la suspension, l'intégration métier peut
+rester sélectionnée et s'exécuter sur Supabase éphémère, alors que le navigateur
+porte seul `SUSPENDED / NOT_RUN`; l'installation des navigateurs Playwright ne
+s'exécute que si un scénario navigateur ou une campagne persistante l'exige.
+Les commandes manuelles directes gardent leur scénario complet par défaut.
 Tout lot conforme est commité et poussé immédiatement; seuls les invariants de
 sécurité et d'intégrité directement touchés restent des gardes bloquants.

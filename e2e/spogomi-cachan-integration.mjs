@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
-import { chromium } from "playwright";
-import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
 import * as XLSX from "xlsx";
 import {
   classifyLocalAppHttpStatus,
@@ -32,6 +30,7 @@ const observerId = "synthetic-cachan-integration-observer";
 const operationalDate = process.env.SPOGOMI_OPERATIONAL_DATE ?? "2030-06-01";
 const marker = "DEMONSTRATION / NON OFFICIEL";
 const steps = [];
+const runBrowserScenario = process.env.CMM_SPOGOMI_RUN_BROWSER !== "false";
 let ownerServer = null;
 let observerServer = null;
 let createdEventId = null;
@@ -103,9 +102,13 @@ async function runStep(name, action) {
   try {
     await action();
     steps.push({ name, status: "PASS" });
+    if (name === "publication-publique-export-XLSX-et-projections" && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "business_outcome=PASS\n");
+    if (name === "rendu-navigateur-authentifié-local" && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "browser_outcome=PASS\n");
     console.log(`SPOGOMI_CACHAN_STEP PASS ${name}`);
   } catch (error) {
     steps.push({ name, status: "FAIL", error: error instanceof Error ? error.message : String(error) });
+    if (name !== "rendu-navigateur-authentifié-local" && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "business_outcome=FAIL\n");
+    if (name === "rendu-navigateur-authentifié-local" && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "browser_outcome=FAIL\n");
     console.error(`SPOGOMI_CACHAN_STEP FAIL ${name}: ${error instanceof Error ? error.message : String(error)}`);
     throw error;
   }
@@ -557,7 +560,9 @@ async function main() {
       }
     });
 
-    await runStep("rendu-navigateur-authentifié-local", async () => {
+    if (runBrowserScenario) await runStep("rendu-navigateur-authentifié-local", async () => {
+      const { chromium } = await import("playwright");
+      const { createRejectedCookieConsentStorageState } = await import("./browser-validation-consent.mjs");
       const browser = await chromium.launch({ headless: true });
       const storageState = createRejectedCookieConsentStorageState(appUrl);
       const context = await browser.newContext({
@@ -576,8 +581,13 @@ async function main() {
         await browser.close();
       }
     });
+    else {
+      steps.push({ name: "rendu-navigateur-authentifié-local", status: "NOT_RUN" });
+      if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "browser_outcome=NOT_RUN\n");
+      console.log(`SPOGOMI_BROWSER_STATUS: ${process.env.CMM_E2E_CAMPAIGN_STATUS === "SUSPENDED" ? "SUSPENDED / NOT_RUN" : "NOT_SELECTED / NOT_RUN"}`);
+    }
 
-    console.log(`EXECUTED_SPOGOMI_INTEGRATION: Cachan mixed fixture completed with ${steps.filter((step) => step.status === "PASS").length} PASS steps.`);
+    console.log(`EXECUTED_SPOGOMI_BUSINESS_INTEGRATION: Cachan mixed fixture completed with ${steps.filter((step) => step.status === "PASS").length} PASS steps.`);
   } finally {
     await stopLocalApp(observerServer);
     await stopLocalApp(ownerServer);

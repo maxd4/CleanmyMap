@@ -146,6 +146,7 @@ function fullConservativePlan(reason, { runSpogomiBusinessTests = false, runBrow
     docs_only: false,
     e2e_should_run: true,
     run_spogomi_integration: true,
+    run_spogomi_browser: true,
     run_spogomi_independent_tests: false,
     run_spogomi_business_tests: runSpogomiBusinessTests,
     run_persistent_e2e: true,
@@ -203,6 +204,7 @@ function planE2eAndSqlBase({
       docs_only: false,
       e2e_should_run: false,
       run_spogomi_integration: false,
+      run_spogomi_browser: false,
       run_spogomi_independent_tests: false,
       run_spogomi_business_tests: false,
       run_persistent_e2e: false,
@@ -269,6 +271,7 @@ function planE2eAndSqlBase({
       docs_only: false,
       e2e_should_run: false,
       run_spogomi_integration: false,
+      run_spogomi_browser: false,
       run_spogomi_independent_tests: false,
       run_spogomi_business_tests: false,
       run_persistent_e2e: false,
@@ -291,6 +294,7 @@ function planE2eAndSqlBase({
       docs_only: true,
       e2e_should_run: false,
       run_spogomi_integration: false,
+      run_spogomi_browser: false,
       run_spogomi_independent_tests: false,
       run_spogomi_business_tests: false,
       run_persistent_e2e: false,
@@ -493,6 +497,7 @@ function planE2eAndSqlBase({
     docs_only: false,
     e2e_should_run: e2eShouldRun,
     run_spogomi_integration: runSpogomiIntegration,
+    run_spogomi_browser: runSpogomiIntegration,
     run_spogomi_independent_tests: runSpogomiIndependentTests,
     // Already covered by ci.yml web-tests on push/PR; reserved for FULL/schedule.
     run_spogomi_business_tests: false,
@@ -525,7 +530,9 @@ export function planE2eAndSql(options = {}) {
   return {
     ...plan,
     e2e_should_run: false,
-    run_spogomi_integration: false,
+    // Keep HTTP/PostgreSQL SPOGOMI assertions selected; only its Chromium
+    // presentation step belongs to the suspended application campaign.
+    run_spogomi_browser: false,
     run_spogomi_business_tests: false,
     run_persistent_e2e: false,
     run_browser_compatibility: false,
@@ -651,7 +658,7 @@ function writeGithubSummary(plan) {
   if (!summaryPath || plan.e2e_campaign_status !== "SUSPENDED") return;
   fs.appendFileSync(
     summaryPath,
-    `## Application E2E campaign\n\n**SUSPENDED / NOT_RUN** — automatic campaign paused through ${plan.e2e_suspension_end_date} (UTC). No application E2E campaign was executed.\n\nSQL proof selection, SPOGOMI helper tests, and portable script checks remain independent.\n`,
+    `## Application E2E campaign\n\n**SUSPENDED / NOT_RUN** — automatic browser campaign paused through ${plan.e2e_suspension_end_date} (UTC). No application browser campaign was executed. Independently selected SPOGOMI HTTP/PostgreSQL integration can still run; its result is reported separately from this campaign.\n\nSQL proof selection, SPOGOMI helper tests, and portable script checks remain independent.\n`,
     "utf8",
   );
 }

@@ -290,6 +290,7 @@ jobs:
       e2e_suspension_end_date: ${{ steps.select.outputs.e2e_suspension_end_date }}
       portable_scripts_relevant: ${{ steps.select.outputs.portable_scripts_relevant }}
       run_spogomi_integration: ${{ steps.select.outputs.run_spogomi_integration }}
+      run_spogomi_browser: ${{ steps.select.outputs.run_spogomi_browser }}
       run_spogomi_independent_tests: ${{ steps.select.outputs.run_spogomi_independent_tests }}
       run_spogomi_business_tests: ${{ steps.select.outputs.run_spogomi_business_tests }}
       run_persistent_e2e: ${{ steps.select.outputs.run_persistent_e2e }}
@@ -425,11 +426,11 @@ jobs:
         run: node --test e2e/spogomi-cachan-local-app.test.mjs
 
   persistent-e2e:
-    name: Persistent E2E on ephemeral Supabase
+    name: SPOGOMI integration and persistent E2E on ephemeral Supabase
     needs: plan
     # Manual runs can execute credential-bearing Clerk steps only from the
     # current main ref. Pure docs or unrelated changes are skipped by policy.
-    if: needs.plan.outputs.e2e_should_run == 'true' && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    if: (needs.plan.outputs.e2e_should_run == 'true' || needs.plan.outputs.run_spogomi_integration == 'true') && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
     # Hosted runner only. The generated Supabase network was absent in recent
     # failures, so the existing CLI lane receives one run-scoped bridge network.
     runs-on: ubuntu-22.04
@@ -613,7 +614,7 @@ jobs:
           ./node_modules/.bin/supabase db query --workdir apps/web --local "notify pgrst, 'reload schema';"
 
       - name: Restore selected Playwright browser cache
-        if: needs.plan.outputs.run_persistent_e2e == 'true' || needs.plan.outputs.run_spogomi_integration == 'true'
+        if: needs.plan.outputs.run_persistent_e2e == 'true' || needs.plan.outputs.run_spogomi_browser == 'true'
         id: playwright_cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
@@ -622,7 +623,7 @@ jobs:
 
       - name: Install selected Playwright browsers (cache miss)
         id: playwright_install
-        if: (needs.plan.outputs.run_persistent_e2e == 'true' || needs.plan.outputs.run_spogomi_integration == 'true') && steps.playwright_cache.outputs.cache-hit != 'true'
+        if: (needs.plan.outputs.run_persistent_e2e == 'true' || needs.plan.outputs.run_spogomi_browser == 'true') && steps.playwright_cache.outputs.cache-hit != 'true'
         env:
           RUN_BROWSER_COMPATIBILITY: ${{ needs.plan.outputs.run_browser_compatibility }}
         run: |
@@ -637,7 +638,7 @@ jobs:
 
       - name: Install selected Playwright system dependencies (cache hit)
         id: playwright_system_dependencies
-        if: (needs.plan.outputs.run_persistent_e2e == 'true' || needs.plan.outputs.run_spogomi_integration == 'true') && steps.playwright_cache.outputs.cache-hit == 'true'
+        if: (needs.plan.outputs.run_persistent_e2e == 'true' || needs.plan.outputs.run_spogomi_browser == 'true') && steps.playwright_cache.outputs.cache-hit == 'true'
         env:
           RUN_BROWSER_COMPATIBILITY: ${{ needs.plan.outputs.run_browser_compatibility }}
         run: |
@@ -668,7 +669,27 @@ jobs:
           CMM_SUPABASE_EPHEMERAL_TEST_AUTHORIZATION: I_UNDERSTAND_EPHEMERAL_ONLY
           CMM_E2E_CLERK_DEV_BACKEND_TOKEN: ${{ secrets.CMM_E2E_CLERK_DEV_BACKEND_TOKEN }}
           CMM_E2E_CLERK_DEV_PUBLISHABLE_KEY: ${{ secrets.CMM_E2E_CLERK_DEV_PUBLISHABLE_KEY }}
+          CMM_SPOGOMI_RUN_BROWSER: ${{ needs.plan.outputs.run_spogomi_browser }}
+          CMM_E2E_CAMPAIGN_STATUS: ${{ needs.plan.outputs.e2e_campaign_status }}
         run: node e2e/spogomi-cachan-integration.mjs
+
+      - name: Report SPOGOMI integration and browser campaign separately
+        if: always() && needs.plan.outputs.run_spogomi_integration == 'true'
+        env:
+          BUSINESS_OUTCOME: ${{ steps.spogomi_integration.outputs.business_outcome }}
+          BROWSER_OUTCOME: ${{ steps.spogomi_integration.outputs.browser_outcome }}
+          CAMPAIGN_STATUS: ${{ needs.plan.outputs.e2e_campaign_status }}
+          CAMPAIGN_E2E_STATUS: ${{ needs.plan.outputs.e2e_status }}
+        run: |
+          {
+            echo '### SPOGOMI validation results'
+            echo "- HTTP/PostgreSQL integration: ${BUSINESS_OUTCOME:-NOT_RUN}"
+            if [[ "$CAMPAIGN_STATUS" == 'SUSPENDED' ]]; then
+              echo "- Chromium scenario: SUSPENDED / ${CAMPAIGN_E2E_STATUS:-NOT_RUN}"
+            else
+              echo "- Chromium scenario: ${BROWSER_OUTCOME:-NOT_RUN}"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run persistent E2E
         id: persistent_e2e
