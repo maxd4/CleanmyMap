@@ -606,6 +606,8 @@ export function prepareHeavyArtifactBudget({ root = defaultRoot, logger = consol
     ? inventoryArtifacts(root, getProcessState(), onProgress)
     : cleaned;
   const inactiveBytes = finalReport.uniqueBytes - finalReport.protectedProofBytes - finalReport.activeRunBytes;
+  logger(`[artifacts] budget-recheck files=${finalReport.files} uniqueBytes=${finalReport.uniqueBytes} protectedBytes=${finalReport.protectedProofBytes} activeBytes=${finalReport.activeRunBytes} inactiveBytes=${inactiveBytes}`);
+  for (const row of finalReport.groups) logger(`[artifacts] budget-family ${row.path} files=${row.files} logicalBytes=${row.logicalBytes} uniqueBytes=${row.uniqueBytes} category=${row.category}`);
   const blockers = [];
   if (finalReport.errors) blockers.push(`INVENTORY_ERRORS:${finalReport.errors}`);
   if (finalReport.diagnostics.some((entry) => entry.startsWith("REFERENCE_SCAN_AMBIGUOUS"))) blockers.push("REFERENCE_SCAN_AMBIGUOUS");
