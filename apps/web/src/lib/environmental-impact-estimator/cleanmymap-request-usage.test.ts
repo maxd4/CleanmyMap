@@ -55,7 +55,7 @@ describe("physical inference energy from explicit request records", () => {
     expect(resolveHybridModelConfiguration("deepseek/deepseek-v4-pro-0813", "DeepSeek-V4-Pro-0813")).toBeNull();
   });
   it("uses imported hardware metadata only to qualify the explicit GH200 reference and reports capacity separately", () => {
-    const report = estimatePhysicalInferences([{ ...rec("hardware", 804, 389), cacheReadTokens: 153_355, accelerator: "H100" }]);
+    const report = estimatePhysicalInferences([{ ...rec("hardware", 804, 389), cacheReadTokens: 120_000, accelerator: "H100" }]);
     expect(report.energy?.importedAccelerators).toEqual(["H100"]);
     expect(report.qualifications).toContain("REFERENCE_GH200_SUBSTITUTION");
     expect(report.qualifications).toContain("OUTSIDE_CONTEXT_VALIDATION");

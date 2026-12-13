@@ -174,7 +174,7 @@ function scenarioPrecisionAndBatch(input: CacheEnergyInput): { batchSize: number
   const batchSize = input.batchSize ?? CACHE_ENERGY_REFERENCE.batchSize;
   const kvPrecisionBits = input.architecture.kvPrecisionBits ?? input.kvPrecisionBits ?? CACHE_ENERGY_REFERENCE.kvBits;
   tokenCount(batchSize);
-  if (![4, 16, 64].includes(batchSize)) throw new Error("INVALID_BATCH_SIZE");
+  if (batchSize < 1) throw new Error("INVALID_BATCH_SIZE");
   if (![4, 8, 16, 32].includes(kvPrecisionBits)) throw new Error("INVALID_KV_PRECISION");
   if (input.kvPrecisionBits !== undefined && input.architecture.kvPrecisionBits != null
     && input.kvPrecisionBits !== input.architecture.kvPrecisionBits) throw new Error("KV_PRECISION_CONFLICTS_WITH_DOCUMENTED_CONFIGURATION");
