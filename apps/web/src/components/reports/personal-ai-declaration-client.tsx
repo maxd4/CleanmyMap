@@ -155,13 +155,15 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
   useEffect(() => {
     if (!isLoaded || !userId) return;
     let active = true;
+    let latestHistoryRequest = 0;
     const refresh = (showLoading = false) => {
+      const requestId = ++latestHistoryRequest;
       if (showLoading) { setHistoryLoading(true); setHistoryError(false); }
       void fetch("/api/personal-ai/declarations?limit=50", { cache: "no-store" })
         .then(async (response) => response.ok ? response.json() : Promise.reject(new Error("Historique privé indisponible.")))
-        .then((payload: { items: DeclarationRow[]; hasMore: boolean }) => { if (active) { setItems(payload.items); setHasMore(payload.hasMore); setError(""); } })
-        .catch((cause: unknown) => { if (active) { setError(cause instanceof Error ? cause.message : "Historique privé indisponible."); setHistoryError(true); } })
-        .finally(() => { if (active) setHistoryLoading(false); });
+        .then((payload: { items: DeclarationRow[]; hasMore: boolean }) => { if (active && requestId === latestHistoryRequest) { setItems(payload.items); setHasMore(payload.hasMore); setError(""); } })
+        .catch((cause: unknown) => { if (active && requestId === latestHistoryRequest) { setError(cause instanceof Error ? cause.message : "Historique privé indisponible."); setHistoryError(true); } })
+        .finally(() => { if (active && requestId === latestHistoryRequest) setHistoryLoading(false); });
     };
     refresh();
     const refreshAfterChange = () => refresh(true);

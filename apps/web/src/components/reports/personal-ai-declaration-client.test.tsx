@@ -71,6 +71,43 @@ describe("personal AI declaration client", () => {
     expect([...container.querySelectorAll<HTMLOptionElement>("select option")].some((option) => option.value === "account-b-private")).toBe(false);
   });
 
+  it("keeps refreshed private history when an older request completes later", async () => {
+    let resolveInitial!: (response: Response) => void;
+    const initialHistory = new Promise<Response>((resolve) => { resolveInitial = resolve; });
+    const row = {
+      id: "quick-refresh",
+      status: "ACTIVE",
+      declaration: { provider: "OPENAI", periodStartUtc: "2001-03-03T00:00:00.000Z", periodEndUtc: "2001-03-04T00:00:00.000Z", quickScenario: { chatbot: "CHATGPT", exchanges: 5 } },
+      snapshot: { physicalTotals: { operationalKgCo2e: null, totalWaterLiters: null } },
+      created_at: "2026-12-13T00:00:00.000Z",
+    };
+    let historyReads = 0;
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      if (String(input) === "/api/personal-ai/declarations?limit=50") {
+        historyReads += 1;
+        return historyReads === 1
+          ? initialHistory
+          : Promise.resolve(new Response(JSON.stringify({ items: [row], hasMore: false }), { status: 200 }));
+      }
+      return Promise.resolve(new Response(JSON.stringify({ items: [], hasMore: false }), { status: 200 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiDeclarationClient />);
+
+    await act(async () => {
+      window.dispatchEvent(new Event("personal-ai-chat-scenario-saved"));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    const rowSelector = '[data-testid="personal-ai-declaration-row"][data-declaration-id="quick-refresh"]';
+    expect(container.querySelector(rowSelector)).toBeTruthy();
+    expect([...container.querySelectorAll(`${rowSelector} button`)].map((button) => button.textContent?.trim())).toContain("Exclure");
+
+    resolveInitial(new Response(JSON.stringify({ items: [], hasMore: false }), { status: 200 }));
+    await act(async () => { await initialHistory; await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(container.querySelector(rowSelector)).toBeTruthy();
+    expect([...container.querySelectorAll(`${rowSelector} button`)].map((button) => button.textContent?.trim())).toContain("Exclure");
+  });
+
   it("sends raw HTTP drafts for create and edit so the strict API normalizes them server-side", async () => {
     const requests: Array<{ url: string; init: RequestInit }> = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
