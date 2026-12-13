@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { check, compareModels, isUnavailableNpmVersion, resolveInstalledPackageVersion, validateReleaseTarget, versionFromTag } from "./ecologits-maintenance.mjs";
+import { check, compareModels, compareNamedRecords, isUnavailableNpmVersion, resolveInstalledPackageVersion, validateReleaseTarget, versionFromTag } from "./ecologits-maintenance.mjs";
 
 test("release resolution requires an exact npm version and matching GitHub tag", () => {
   assert.equal(versionFromTag("ecologits-v3.1.0"), "3.1.0");
@@ -32,6 +32,14 @@ test("model comparison reports additions, removals, architecture, warning and de
   assert.deepEqual(report.changedFields.map(({ field }) => field), ["architecture", "warnings", "deployment"]);
   assert.equal(report.aliasesBefore, 0);
   assert.equal(report.aliasesAfter, 1);
+});
+
+test("factor comparison reports the changed electricity region and exact prior/current value", () => {
+  assert.deepEqual(compareNamedRecords(
+    { electricity_mixes: [{ name: "CAF", gwp: 0 }, { name: "USA", gwp: 0.4 }] },
+    { electricity_mixes: [{ name: "CAF", gwp: 0.024 }, { name: "USA", gwp: 0.4 }] },
+    "electricity_mixes",
+  ), { added: [], removed: [], modified: [{ name: "CAF", before: { name: "CAF", gwp: 0 }, after: { name: "CAF", gwp: 0.024 } }] });
 });
 
 test("network failures remain explicit errors and cannot appear as a successful current check", async (t) => {

@@ -66,6 +66,18 @@ export function compareModels(before, after) {
   };
 }
 
+export function compareNamedRecords(beforeData, afterData, collectionKey) {
+  const index = (data) => new Map((data[collectionKey] ?? []).map((record) => [record.name, record]));
+  const oldRecords = index(beforeData);
+  const newRecords = index(afterData);
+  return {
+    added: [...newRecords.keys()].filter((name) => !oldRecords.has(name)).sort(),
+    removed: [...oldRecords.keys()].filter((name) => !newRecords.has(name)).sort(),
+    modified: [...newRecords.keys()].filter((name) => oldRecords.has(name) && JSON.stringify(stable(oldRecords.get(name))) !== JSON.stringify(stable(newRecords.get(name)))).sort()
+      .map((name) => ({ name, before: oldRecords.get(name), after: newRecords.get(name) })),
+  };
+}
+
 export async function check(targetVersion) {
   const [npmLatestText, release, python] = await Promise.all([
     jsonText(`https://registry.npmjs.org/${encodeURIComponent(receipt.packageName)}/latest`),
@@ -100,7 +112,7 @@ export async function check(targetVersion) {
   const nextFactors = parsePythonFactors(currentFactorSource);
   const priorFactors = parsePythonFactors(priorFactorSource);
   const factorChanges = Object.keys({ ...priorFactors, ...nextFactors }).sort().flatMap((key) => priorFactors[key] === nextFactors[key] ? [] : [{ name: key, before: priorFactors[key] ?? null, after: nextFactors[key] ?? null }]);
-  const electricityMixChanges = JSON.stringify(stable(currentMixes)) === JSON.stringify(stable(priorMixes)) ? [] : ["electricity_mixes.json changed"];
+  const electricityMixChanges = compareNamedRecords(priorMixes, currentMixes, "electricity_mixes");
   const latestReleaseVersion = versionFromTag(release.tag_name);
   const npmLatest = JSON.parse(npmLatestText).version;
   const npmTarget = targetNpmInfo?.version ?? null;
