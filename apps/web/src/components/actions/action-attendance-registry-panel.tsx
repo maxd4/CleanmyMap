@@ -14,6 +14,9 @@ import { ActionEquipmentNeedsPanel } from "./action-equipment-needs-panel";
 import { AttendanceDemographicBadge } from "./attendance-demographic-category";
 import { ActionAttendanceTeamsEditor } from "./action-attendance-teams-editor";
 import type { AttendanceDemographicCounts } from "@/lib/actions/participation/attendance-demographics";
+import type { ActionAttendanceStructureSnapshot, AttendanceRegistryMutationRequest } from "@/lib/actions/participation/attendance-registry-http";
+
+type RegistryMutation = Omit<AttendanceRegistryMutationRequest, "requestId">;
 
 const EMPTY_DEMOGRAPHIC_COUNTS: AttendanceDemographicCounts = { childrenCount: 0, adultCount: 0, retiredCount: 0 };
 
@@ -28,7 +31,7 @@ export function ActionAttendanceRegistryEntryPoint({ actionId, mode }: { actionI
   return <ActionAttendanceRegistryPanel actionId={actionId} mode={mode} />;
 }
 
-export function ActionAttendanceRegistryPanel({ actionId, mode, showEquipmentNeeds = true }: { actionId: string; mode: AttendanceRegistryMode; showEquipmentNeeds?: boolean }) {
+export function ActionAttendanceRegistryPanel({ actionId, mode, showEquipmentNeeds = true, plannedStructures, expectedTeamCount = 0, participantTotal, onParticipantAdded, onStructureMoved }: { actionId: string; mode: AttendanceRegistryMode; showEquipmentNeeds?: boolean; plannedStructures?: ActionAttendanceStructureSnapshot[]; expectedTeamCount?: number; participantTotal?: number; onParticipantAdded?: (structureKey: string) => void; onStructureMoved?: (sourceStructureKey: string | null, targetStructureKey: string | null) => void }) {
   const { snapshot, loadState, errorMessage, busyKey, mutate, refresh } = useActionAttendanceRegistry(actionId);
   const [label, setLabel] = useState("");
   const [selectedUser, setSelectedUser] = useState<ChatUserOption | null>(null);
@@ -101,7 +104,7 @@ export function ActionAttendanceRegistryPanel({ actionId, mode, showEquipmentNee
           <div className="flex flex-wrap gap-2"><CmmButton type="button" tone="primary" disabled={!label.trim() || Boolean(busyKey)} onClick={() => { void add("unknown"); }}>Ajouter à la liste</CmmButton><CmmButton type="button" disabled={!label.trim() || !snapshot.canMarkPresent || Boolean(busyKey)} onClick={() => { void add("present"); }}>Ajouter comme présent</CmmButton></div>
         </section>
         <CmmField label="Rechercher dans la liste"><CmmInput value={filter} onChange={(event) => setFilter(event.target.value)} /></CmmField>
-        <ActionAttendanceTeamsEditor entries={activeEntries} teams={snapshot.teams ?? []} structures={snapshot.structures ?? []} expectedTeamCount={0} participantTotal={activeEntries.length} filter={filter} canMarkPresent={snapshot.canMarkPresent} busyKey={busyKey} errorMessage={errorMessage} onMutate={mutate} />
+        <ActionAttendanceTeamsEditor entries={activeEntries} teams={snapshot.teams ?? []} structures={plannedStructures ?? snapshot.structures ?? []} expectedTeamCount={expectedTeamCount} participantTotal={participantTotal ?? activeEntries.length} filter={filter} canMarkPresent={snapshot.canMarkPresent} busyKey={busyKey} errorMessage={errorMessage} onMutate={async (mutation: RegistryMutation) => { const result = await mutate(mutation); if (mutation.operation === "member_add" && mutation.structureKey) onParticipantAdded?.(mutation.structureKey); if (mutation.operation === "assign_structure") onStructureMoved?.(mutation.sourceStructureKey ?? null, mutation.structureKey ?? null); return result; }} />
         {registrationsWithoutEntry.length ? <div className="space-y-2 rounded-xl border border-sky-100 bg-sky-50/50 p-3"><h4 className="font-bold text-sky-950">Inscriptions sans identité d’appel liée</h4><ul className="space-y-1 text-sm">{registrationsWithoutEntry.map((registration) => <li key={registration.userId} className="break-all">Compte Clerk · {registration.userId} · {registration.status === "confirmed" ? "Inscription confirmée" : registration.status === "pending" ? "Inscription à confirmer" : "Inscription annulée"}</li>)}</ul><p className="text-xs text-slate-700">Ces lignes restent des inscriptions existantes. Les afficher ne crée aucune entrée de présence.</p></div> : null}
         <p className="text-xs text-slate-600">« Retirer de la liste » est une suppression logique, auditée jusqu’à l’échéance de rétention. L’effacement définitif suit la politique de conservation ou une demande RGPD traitée par le canal officiel.</p>
         </section>

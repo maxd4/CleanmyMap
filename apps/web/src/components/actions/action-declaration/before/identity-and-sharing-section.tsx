@@ -79,6 +79,7 @@ export function IdentityAndSharingSection({
           missingOrganizerType={missingOrganizerType}
           missingOrganizer={missingAssociation}
           missingVolunteersCount={Boolean(hasAttemptedSubmit && hasValidationIssue(validationIssueFields, "volunteersCount"))}
+          unifiedPreparation={unifiedPreparation}
         />
         {unifiedPreparation ? <div className="space-y-2">
           <InterventionModeFields form={form} updateFields={applyUpdates} />

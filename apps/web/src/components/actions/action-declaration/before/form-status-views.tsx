@@ -50,11 +50,8 @@ function PublicationActions(props: ActionBeforePublicationProps & { isPublished:
 }
 
 function PublicationStatusCard(props: ActionBeforePublicationProps & { isPublished: boolean; reviewPending: boolean }) {
-  const { createdId, publicationError, isPublished, reviewPending } = props;
-  return <div className="cmm-page-width"><CmmCard tone="emerald" variant="glass" size="lg">
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between"><div className="space-y-3"><div className="flex flex-wrap items-center gap-2"><CmmPill tone={reviewPending ? "amber" : "emerald"} size="sm">{reviewPending ? "En validation" : publicationVisibilityLabel(isPublished)}</CmmPill><span className="text-sm font-semibold text-emerald-950">{reviewPending ? "Action soumise à validation" : publicationStatusLabel(isPublished)}</span></div><h2 className="text-3xl font-black tracking-tight text-emerald-950">{reviewPending ? "Validation administrative en cours" : isPublished ? "Action publiée" : "Publication"}</h2><p className="max-w-2xl text-sm leading-6 text-emerald-950">{isPublished ? "Cette action future est publique. Les bénévoles peuvent la consulter et la rejoindre depuis le parcours canonique." : reviewPending ? "L’action reste privée jusqu’à la décision d’un administrateur." : "La pré-action reste privée tant que vous n'avez pas confirmé sa publication."}</p>{createdId ? <p className="text-xs font-mono text-emerald-950">Référence: {createdId}</p> : null}{props.publishDisabled && !isPublished && !reviewPending ? <p className="text-sm text-slate-600">Enregistrez les modifications avant de publier.</p> : null}{publicationError ? <p role="alert" className="text-sm font-semibold text-rose-700">{publicationError}</p> : null}</div><PublicationActions {...props} isPublished={isPublished} reviewPending={reviewPending} /></div>
-
-  </CmmCard></div>;
+  const { publicationError, isPublished, reviewPending } = props;
+  return <div className="cmm-page-width" data-testid="action-publication-controls"><div className="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex min-w-0 flex-wrap items-center gap-2"><CmmPill tone={reviewPending ? "amber" : "emerald"} size="sm">{reviewPending ? "En validation" : publicationVisibilityLabel(isPublished)}</CmmPill><span className="text-sm font-semibold text-emerald-950">{reviewPending ? "Validation administrative en cours" : publicationStatusLabel(isPublished)}</span></div><PublicationActions {...props} isPublished={isPublished} reviewPending={reviewPending} /></div>{props.publishDisabled && !isPublished && !reviewPending ? <p className="mt-2 text-sm text-slate-600">Enregistrez les modifications avant de publier.</p> : null}{publicationError ? <p role="alert" className="mt-2 text-sm font-semibold text-rose-700">{publicationError}</p> : null}</div>;
 }
 
 function PublicationConfirmationDialog({ open, onClose, onConfirmPublish }: { open: boolean; onClose: () => void; onConfirmPublish: () => void | Promise<void> }) {
@@ -68,7 +65,7 @@ export function ActionBeforePublicationView(props: ActionBeforePublicationProps)
   return (
     <div className="space-y-6 px-4 py-6 md:px-6 lg:px-8">
       <PublicationStatusCard {...props} isPublished={isPublished} reviewPending={reviewPending} />
-      {props.createdId && !isPublished ? <div className="cmm-page-width" data-testid="new-action-collaboration"><h2 className="mb-3 text-xl font-black text-emerald-950">Participants et équipes</h2><ActionAttendanceRegistryPanel actionId={props.createdId} mode="preparation" showEquipmentNeeds={!props.materialTrackingInline} /></div> : null}
+      {props.createdId && !isPublished && !props.materialTrackingInline ? <div className="cmm-page-width" data-testid="new-action-collaboration"><h2 className="mb-3 text-xl font-black text-emerald-950">Participants et équipes</h2><ActionAttendanceRegistryPanel actionId={props.createdId} mode="preparation" showEquipmentNeeds /></div> : null}
       <PublicationConfirmationDialog open={publicationConfirmationOpen && !props.publishDisabled} onClose={onCancelPublication} onConfirmPublish={onConfirmPublish} />
       {shareActionId ? <ChatActionShareDialog actionId={shareActionId} onClose={() => onShare(null)} /> : null}
     </div>

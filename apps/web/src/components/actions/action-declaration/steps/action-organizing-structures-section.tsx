@@ -10,6 +10,7 @@ import type { FormState } from "../model";
 import { resolveActionExpectedParticipants } from "@/lib/actions/preparation-contract";
 import { ActionOrganizationalRelationsSection } from "./action-organizational-relations-section";
 import { getStructureOriginColor, previewTeamComposition } from "@/lib/actions/participation/team-composition";
+import { ActionAttendanceRegistryPanel } from "@/components/actions/action-attendance-registry-panel";
 import { ActionAttendanceTeamCompositionSection } from "@/components/actions/action-attendance-team-composition-section";
 import type { ActionAttendanceStructureSnapshot } from "@/lib/actions/participation/attendance-registry-http";
 import {
@@ -29,6 +30,7 @@ type Props = {
   missingOrganizerType?: boolean;
   missingOrganizer?: boolean;
   missingVolunteersCount?: boolean;
+  unifiedPreparation?: boolean;
 };
 
 const structureTypes = ORGANIZER_TYPE_OPTIONS.filter(({ value }) => value !== "spontaneous");
@@ -50,6 +52,7 @@ export function ActionOrganizingStructuresSection({
   missingOrganizerType = false,
   missingOrganizer = false,
   missingVolunteersCount = false,
+  unifiedPreparation = false,
 }: Props) {
   const latestForm = useRef(form);
   useLayoutEffect(() => {
@@ -264,7 +267,12 @@ export function ActionOrganizingStructuresSection({
         <p className="text-xs text-slate-700">Les équipes sont équilibrées sur l’effectif total; les origines sont alternées lorsque possible. Une composition existante ne change qu’après confirmation explicite.</p>
         {(() => { const preview = previewTeamComposition(total ?? 0, relations.expectedTeamCount ?? 0); return <p className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm" data-testid="team-composition-preview" aria-live="polite">{preview.valid ? (preview.sizes.length ? `${preview.sizes.join(" · ")} personne${preview.sizes.length === 1 && preview.sizes[0] === 1 ? "" : "s"} par équipe.` : `${preview.unassigned} personne${preview.unassigned === 1 ? "" : "s"} sans équipe prévue.`) : `Choisissez un nombre entre 1 et ${total ?? 0} équipes, ou 0 pour ne pas créer d’équipe.`}</p>; })()}
         {!spontaneous && form.recordType === "action" ? <ActionOrganizationalRelationsSection form={form} updateField={(key, value) => updateLatestForm({ [key]: value } as Partial<FormState>)} embedded /> : null}
-        {form.recordType === "action" ? <ActionAttendanceTeamCompositionSection actionId={actionId} structures={forecastStructures} expectedTeamCount={relations.expectedTeamCount ?? 0} participantTotal={total ?? 0} onParticipantAdded={(structureKey) => adjustParticipantCount(structureKey, 1)} onStructureMoved={handleStructureMoved} /> : null}
+        {form.recordType === "action" ? unifiedPreparation
+          ? actionId
+            ? <ActionAttendanceRegistryPanel actionId={actionId} mode="preparation" showEquipmentNeeds={false} plannedStructures={forecastStructures} expectedTeamCount={relations.expectedTeamCount ?? 0} participantTotal={total ?? 0} onParticipantAdded={(structureKey) => adjustParticipantCount(structureKey, 1)} onStructureMoved={handleStructureMoved} />
+            : <p role="note" data-testid="team-registry-requires-draft" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">Enregistrez le brouillon de l’action pour activer le registre privé. Cet enregistrement ne publie pas l’action.</p>
+          : <ActionAttendanceTeamCompositionSection actionId={actionId} structures={forecastStructures} expectedTeamCount={relations.expectedTeamCount ?? 0} participantTotal={total ?? 0} onParticipantAdded={(structureKey) => adjustParticipantCount(structureKey, 1)} onStructureMoved={handleStructureMoved} />
+          : null}
       </section>
 
     </section>

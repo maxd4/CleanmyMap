@@ -167,7 +167,9 @@ describe("ActionBeforeDeclarationForm publication flow", () => {
     );
 
     expect(html).toContain("Publier l’action");
-    expect(html).toContain("La pré-action reste privée");
+    expect(html).toContain("Privé");
+    expect(html).toContain("Démarches administratives non validées");
+    expect(html).not.toContain("Pré-action reste privée tant que");
     expect(html).not.toContain("Vérifier avant publication");
     expect(html).not.toContain("Partager dans la messagerie");
     expect(html).not.toContain("Rejoindre une action");
