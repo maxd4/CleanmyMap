@@ -6,7 +6,7 @@ import { execFileSync, spawn } from "node:child_process";
 import test from "node:test";
 import { CANDIDATE_MARKER, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { pruneArtifactRetention, RAW_RETENTION_MS } from "./artifact-retention.mjs";
-import { findOwnedCandidates, hasActiveNextProcess, inventoryArtifacts, metadataTree, prepareHeavyArtifactBudget, runArtifactsLifecycle } from "./artifacts-lifecycle.mjs";
+import { findOwnedCandidates, hasActiveNextProcess, inventoryArtifacts, inventoryRetainedCandidates, metadataTree, prepareHeavyArtifactBudget, runArtifactsLifecycle } from "./artifacts-lifecycle.mjs";
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifacts-lifecycle-"));
@@ -48,7 +48,7 @@ test("heavy artifact preflight runs canonical cleanup and enforces measured budg
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("inventory fingerprints candidate symlinks and cleanup never follows their targets", () => {
+test("inventory requires exact candidate link ownership and cleanup never follows link targets", () => {
   const root = fixture();
   const external = path.join(root, "outside.txt");
   try {
@@ -57,7 +57,15 @@ test("inventory fingerprints candidate symlinks and cleanup never follows their 
     fs.symlinkSync(external, path.join(target, "external-link"));
     const inventory = inventoryArtifacts(root);
     assert.equal(inventory.symlinks, 1);
-    assert.equal(inventory.candidates.length, 1);
+    assert.equal(inventory.candidates.length, 0);
+    assert.equal(inventory.diagnostics.some((entry) => entry.endsWith(":LINK_PROVENANCE_MISSING")), true);
+    const refused = runArtifactsLifecycle({ root, apply: true, logger: () => {} });
+    assert.equal(refused.deleted.length, 0);
+    assert.equal(fs.existsSync(target), true);
+    const markerPath = path.join(target, CANDIDATE_MARKER);
+    const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+    marker.ownedLinks = [{ path: "external-link", target: external }];
+    fs.writeFileSync(markerPath, JSON.stringify(marker));
     const applied = runArtifactsLifecycle({ root, apply: true, logger: () => {} });
     assert.equal(applied.deleted.length, 1);
     assert.equal(fs.existsSync(path.join(root, "outside.txt")), true);
@@ -83,6 +91,82 @@ test("candidate-family inventory scopes traversal to the requested family", () =
     assert.equal(report.scope, "prepush-candidate");
     assert.equal(report.candidates.length, 1);
     assert.equal(report.candidates[0].path.includes("playwright-next"), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("retained candidate inventory gives exact marker failures and sorts measured rows by size", () => {
+  const root = fixture();
+  try {
+    const first = writeCandidate(root, { content: "small" });
+    const second = writeCandidate(root, { key: "1123456789abcdef0123456789abcdef01234567", content: "a much larger payload" });
+    const third = writeCandidate(root, { key: "2123456789abcdef0123456789abcdef01234567", content: "owner missing" });
+    fs.writeFileSync(path.join(first, CANDIDATE_MARKER), "{broken");
+    const markerPath = path.join(third, CANDIDATE_MARKER);
+    const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+    delete marker.owner;
+    fs.writeFileSync(markerPath, JSON.stringify(marker));
+    const inventory = inventoryRetainedCandidates({ root, families: ["prepush-candidate"] });
+    assert.equal(inventory.rows.length, 3);
+    assert.equal(inventory.rows[0].path.includes("1123456789abcdef"), true);
+    assert.equal(inventory.rows[0].uniqueBytes > inventory.rows[1].uniqueBytes, true);
+    assert.match(inventory.rows.find((row) => row.key === "0123456789abcdef0123456789abcdef01234567").reason, /MARKER_JSON_INVALID/);
+    assert.match(inventory.rows.find((row) => row.key === "2123456789abcdef0123456789abcdef01234567").reason, /MARKER_OWNER_MISSING/);
+    assert.equal(inventory.rows[0].ownerState, "ABSENT");
+    assert.equal(inventory.rows[0].reason, "ELIGIBLE_FOR_CANONICAL_CLEANUP");
+    assert.equal(fs.existsSync(second), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("retained inventory diagnoses marker read errors and never follows candidate junctions", (t) => {
+  const root = fixture();
+  const external = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifact-external-"));
+  try {
+    const target = writeCandidate(root);
+    fs.writeFileSync(path.join(external, "keep.txt"), "outside candidate");
+    fs.rmSync(path.join(target, CANDIDATE_MARKER));
+    try { fs.symlinkSync(external, path.join(target, "external-dependencies"), "junction"); }
+    catch (error) { t.skip(`junction creation unavailable: ${error.message}`); return; }
+    const inventory = inventoryRetainedCandidates({ root, families: ["prepush-candidate"] });
+    assert.match(inventory.rows[0].reason, /MARKER_READ_FAILED:ENOENT/);
+    assert.equal(inventory.rows[0].links, 1);
+    assert.equal(inventory.rows[0].linkOwnership, "LINK_PROVENANCE_MISSING");
+    assert.equal(fs.existsSync(path.join(external, "keep.txt")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(external, { recursive: true, force: true }); }
+});
+
+test("retained inventory reports mismatched recorded link targets without following them", (t) => {
+  const root = fixture();
+  const external = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifact-mismatch-"));
+  try {
+    const target = writeCandidate(root, { key: "3123456789abcdef0123456789abcdef01234567" });
+    fs.writeFileSync(path.join(external, "keep.txt"), "external dependency");
+    const linkPath = path.join(target, "external-dependencies");
+    try { fs.symlinkSync(external, linkPath, "junction"); }
+    catch (error) { t.skip(`junction creation unavailable: ${error.message}`); return; }
+    const markerPath = path.join(target, CANDIDATE_MARKER);
+    const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
+    marker.ownedLinks = [{ path: "external-dependencies", target: path.join(external, "different-target") }];
+    fs.writeFileSync(markerPath, JSON.stringify(marker));
+    const inventory = inventoryRetainedCandidates({ root, families: ["prepush-candidate"] });
+    assert.equal(inventory.rows[0].linkOwnership, "LINK_PROVENANCE_MISMATCH");
+    assert.match(inventory.rows[0].reason, /LINK_PROVENANCE_MISMATCH/);
+    assert.equal(fs.existsSync(path.join(external, "keep.txt")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(external, { recursive: true, force: true }); }
+});
+
+test("artifact lifecycle logs every retention diagnostic beyond the former 4 KiB cap", () => {
+  const root = fixture();
+  try {
+    const family = path.join(root, "artifacts", "validation", "prepush-candidate", "0123456789abcdef0123456789abcdef01234567");
+    fs.mkdirSync(family, { recursive: true });
+    for (let index = 0; index < 140; index += 1) fs.mkdirSync(path.join(family, `.run-orphan-${index}`));
+    const output = [];
+    const report = runArtifactsLifecycle({ root, logger: (line) => output.push(line), getProcessState: () => ({ known: true, active: false }) });
+    const preserved = output.filter((line) => line.includes(":UNKNOWN_PROVENANCE:") && line.includes(".run-orphan-"));
+    assert.equal(report.diagnostics.length, 140);
+    assert.equal(preserved.length, 140);
+    assert.equal(Buffer.byteLength(preserved.join("\n")) > 4_096, true);
+    assert.equal(output.some((line) => line.includes("diagnostics omitted")), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

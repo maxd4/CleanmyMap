@@ -208,7 +208,7 @@ test("new candidates record an empty link set so expired link-free runs can be r
   } finally { cleanupFixture(root); }
 });
 
-test("automatic reaping removes an expired historical candidate without rewriting link provenance", () => {
+test("automatic reaping removes an expired historical candidate with exact recorded link provenance", () => {
   const root = createFixture();
   try {
     execFileSync("git", ["init", "--quiet"], { cwd: root, stdio: "ignore" });
@@ -217,6 +217,7 @@ test("automatic reaping removes an expired historical candidate without rewritin
     const destination = path.join(old.materializedRoot, "node_modules");
     fs.mkdirSync(source, { recursive: true });
     try { fs.symlinkSync(source, destination, "junction"); } catch { return; }
+    old.registerOwnedLink(destination, source);
     const marker = JSON.parse(fs.readFileSync(old.markerPath, "utf8"));
     marker.owner.pid = absentPid();
     marker.createdAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
@@ -228,7 +229,7 @@ test("automatic reaping removes an expired historical candidate without rewritin
   } finally { cleanupFixture(root); }
 });
 
-test("automatic reaping removes an expired generated tree with no link provenance without following links", () => {
+test("automatic reaping removes an expired generated tree without links and without optional link metadata", () => {
   const root = createFixture();
   try {
     execFileSync("git", ["init", "--quiet"], { cwd: root, stdio: "ignore" });
@@ -252,6 +253,28 @@ test("automatic reaping removes an expired generated tree with no link provenanc
     finally { fs.lstatSync = originalLstat; }
     assert.ok(payloadLstats > 0);
     assert.equal(fs.existsSync(old.materializedRoot), false);
+    later.cleanup();
+  } finally { cleanupFixture(root); }
+});
+
+test("automatic reaping preserves an expired historical candidate when link ownership is unrecorded", () => {
+  const root = createFixture();
+  try {
+    execFileSync("git", ["init", "--quiet"], { cwd: root, stdio: "ignore" });
+    const old = createCandidateMaterialization({ repositoryRoot: root, key: "0123456789abcdef0123456789abcdef01234567" });
+    const source = path.join(root, "dependency-source");
+    const destination = path.join(old.materializedRoot, "node_modules");
+    fs.mkdirSync(source, { recursive: true });
+    fs.writeFileSync(path.join(source, "keep.txt"), "external dependency");
+    try { fs.symlinkSync(source, destination, "junction"); } catch { return; }
+    const marker = JSON.parse(fs.readFileSync(old.markerPath, "utf8"));
+    delete marker.ownedLinks;
+    marker.owner.pid = absentPid();
+    marker.createdAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    fs.writeFileSync(old.markerPath, JSON.stringify(marker));
+    const later = createCandidateMaterialization({ repositoryRoot: root, key: "1123456789abcdef0123456789abcdef01234567" });
+    assert.equal(fs.existsSync(old.materializedRoot), true);
+    assert.equal(fs.readFileSync(path.join(source, "keep.txt"), "utf8"), "external dependency");
     later.cleanup();
   } finally { cleanupFixture(root); }
 });

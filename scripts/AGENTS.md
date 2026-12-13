@@ -487,10 +487,23 @@ chemins sont sûrs et non suivis, et si l'empreinte n'a pas changé. Les builds
 Next reconnus par un `tsconfig` généré ou un layout `.next/dev` strictement
 allowlisté sont supprimés après confirmation sous verrou qu'aucun serveur
 Playwright/Next n'est actif ; une erreur ou un état processus inconnu préserve
-les cibles. Le verrou `artifacts/.lifecycle.lock` protège aussi l'identité
+les cibles. Une racine contenant des liens est éligible seulement si leur
+chemin et leur cible concordent avec la provenance enregistrée ; le retrait
+supprime l'entrée du lien sans parcourir sa cible. Le verrou
+`artifacts/.lifecycle.lock` protège aussi l'identité
 réobservée d'un verrou périmé avant sa récupération. Les liens, jonctions,
-preuves référencées, owners inconnus, backups et exports restent préservés.
+liens sans provenance vérifiable, preuves référencées, owners inconnus, backups
+et exports restent préservés.
 Les hooks n'exécutent pas ce scan récursif.
+
+L'inventaire en lecture seule `npm run artifacts:inventory --
+--retained-candidates` énumère tous les runs prepush et Playwright par volume
+décroissant, avec taille logique/unique, âge, état owner/enfants, références,
+état de provenance des liens et cause exacte de conservation. Les marqueurs
+invalides distinguent l'erreur de lecture, le JSON invalide et chaque champ de
+validation rejeté. Les diagnostics ne sont pas tronqués. L'inventaire inspecte
+les liens avec `lstat`/`readlink` et ne suit jamais les jonctions vers leurs
+dépendances.
 
 Rétention opérationnelle : les candidates et builds isolés sont nettoyés en fin
 d'exécution ; un résidu marqué est rééligible après 24 h, vérification de son

@@ -505,6 +505,14 @@ function inspectAbandonedTree(materializedRoot) {
   return { fingerprint: hash.digest("hex"), links, files, errors };
 }
 
+function abandonedTreeLinksMatchMarker(tree, marker) {
+  if (tree.links.length === 0) return true;
+  if (!Array.isArray(marker?.ownedLinks)) return false;
+  const expected = tree.links.map((link) => `${link.path}\0${normalizedTarget(link.target)}`).sort();
+  const recorded = marker.ownedLinks.map((link) => `${String(link?.path ?? "").replaceAll("\\", "/")}\0${normalizedTarget(String(link?.target ?? ""))}`).sort();
+  return JSON.stringify(expected) === JSON.stringify(recorded);
+}
+
 function ownerIsAbsent(owner, createdAt = null) {
   if (!owner || owner.hostname !== os.hostname() || !Number.isInteger(owner.pid) || owner.pid <= 0) return false;
   if (owner.childPids !== undefined && (!Array.isArray(owner.childPids) || owner.childPids.some((pid) => !Number.isInteger(pid) || pid <= 0))) return false;
@@ -564,10 +572,9 @@ function cleanupAbandonedFamilyCandidates(repositoryRoot, family) {
     } catch { continue; }
     if (tracked) continue;
     const before = inspectAbandonedTree(materializedRoot);
-    if (before.errors) continue;
-    // The marker owns this isolated run directory. rmSync unlinks nested symlinks
-    // without following their targets, so historical markers need not be rewritten
-    // to invent link provenance.
+    if (before.errors || !abandonedTreeLinksMatchMarker(before, marker)) continue;
+    // Historical links require an existing exact path/target record. The
+    // recursive removal still unlinks entries without following their targets.
     const after = inspectAbandonedTree(materializedRoot);
     if (after.errors || after.fingerprint !== before.fingerprint) continue;
     const stat = fs.lstatSync(materializedRoot);

@@ -114,26 +114,134 @@ function ownerStatus(owner, hostname = os.hostname(), createdAt = null) {
 }
 
 function markerInfo(targetPath, { root, family, key } = {}) {
+  const markerPath = path.join(targetPath, CANDIDATE_MARKER);
+  let bytes;
   try {
-    const markerPath = path.join(targetPath, CANDIDATE_MARKER);
-    const { bytes } = readFileNoFollowSync(markerPath, { maxBytes: 16 * 1024, label: "candidate marker" });
-    const marker = JSON.parse(bytes.toString("utf8"));
-    const expectedRoot = path.resolve(root);
-    if (marker?.version !== 1 || marker.generated !== true || marker.cleanupRequired !== true
-      || marker.family !== family || marker.key !== key
-      || typeof marker.purpose !== "string" || marker.purpose.length === 0
-      || !marker.owner || !Number.isInteger(marker.owner.pid) || marker.owner.pid <= 0
-      || typeof marker.owner.hostname !== "string" || marker.owner.hostname.length === 0
-      || (marker.owner.childPids !== undefined && (!Array.isArray(marker.owner.childPids)
-        || marker.owner.childPids.some((pid) => !Number.isInteger(pid) || pid <= 0)))
-      || path.resolve(marker.repositoryRoot ?? "") !== expectedRoot
-      || path.resolve(marker.materializedRoot ?? "") !== path.resolve(targetPath)
-      || (marker.ownedLinks !== undefined && (!Array.isArray(marker.ownedLinks) || marker.ownedLinks.length > 10_000
-        || marker.ownedLinks.some((link) => !link || typeof link.path !== "string" || typeof link.target !== "string"
-          || link.path.replaceAll("\\", "/").split("/").includes("..") || path.isAbsolute(link.path))))
-      || !Number.isFinite(Date.parse(marker.createdAt))) return null;
-    return marker;
-  } catch { return null; }
+    ({ bytes } = readFileNoFollowSync(markerPath, { maxBytes: 16 * 1024, label: "candidate marker" }));
+  } catch (error) {
+    const detail = String(error?.code ?? error?.name ?? "READ_ERROR");
+    const message = error?.syscall ? "" : String(error?.message ?? "").replaceAll(/[\r\n]/g, " ").slice(0, 180);
+    return { marker: null, rawMarker: null, reason: `MARKER_READ_FAILED:${detail}${message ? `:${message}` : ""}` };
+  }
+  let marker;
+  try { marker = JSON.parse(bytes.toString("utf8")); }
+  catch (error) {
+    const message = String(error?.message ?? "invalid JSON").replaceAll(/[\r\n]/g, " ").slice(0, 180);
+    return { marker: null, rawMarker: null, reason: `MARKER_JSON_INVALID:${message}` };
+  }
+  const reasons = [];
+  if (marker?.version !== 1) reasons.push("MARKER_VERSION_INVALID");
+  if (marker?.generated !== true) reasons.push("MARKER_NOT_GENERATED");
+  if (marker?.cleanupRequired !== true) reasons.push("MARKER_CLEANUP_NOT_REQUIRED");
+  if (marker?.family !== family) reasons.push("MARKER_FAMILY_MISMATCH");
+  if (marker?.key !== key) reasons.push("MARKER_KEY_MISMATCH");
+  if (typeof marker?.purpose !== "string" || marker.purpose.length === 0) reasons.push("MARKER_PURPOSE_INVALID");
+  if (!marker?.owner || typeof marker.owner !== "object") reasons.push("MARKER_OWNER_MISSING");
+  else {
+    if (!Number.isInteger(marker.owner.pid) || marker.owner.pid <= 0) reasons.push("MARKER_OWNER_PID_INVALID");
+    if (typeof marker.owner.hostname !== "string" || marker.owner.hostname.length === 0) reasons.push("MARKER_OWNER_HOST_INVALID");
+    if (marker.owner.childPids !== undefined && (!Array.isArray(marker.owner.childPids)
+      || marker.owner.childPids.some((pid) => !Number.isInteger(pid) || pid <= 0))) reasons.push("MARKER_CHILD_PIDS_INVALID");
+  }
+  if (typeof marker?.repositoryRoot !== "string") reasons.push("MARKER_REPOSITORY_ROOT_MISSING");
+  else if (path.resolve(marker.repositoryRoot) !== path.resolve(root)) reasons.push("MARKER_REPOSITORY_ROOT_MISMATCH");
+  if (typeof marker?.materializedRoot !== "string") reasons.push("MARKER_MATERIALIZED_ROOT_MISSING");
+  else if (path.resolve(marker.materializedRoot) !== path.resolve(targetPath)) reasons.push("MARKER_MATERIALIZED_ROOT_MISMATCH");
+  if (marker?.ownedLinks !== undefined && (!Array.isArray(marker.ownedLinks) || marker.ownedLinks.length > 10_000
+    || marker.ownedLinks.some((link) => !link || typeof link.path !== "string" || typeof link.target !== "string"
+      || link.path.replaceAll("\\", "/").split("/").includes("..") || path.isAbsolute(link.path)))) reasons.push("MARKER_OWNED_LINKS_INVALID");
+  if (!Number.isFinite(Date.parse(marker?.createdAt))) reasons.push("MARKER_CREATED_AT_INVALID");
+  return { marker: reasons.length ? null : marker, rawMarker: marker, reason: reasons.join(";") || null };
+}
+
+function linkOwnershipStatus(tree, marker) {
+  if (tree.links.length === 0) return "NO_LINKS";
+  if (marker?.ownedLinks === undefined) return "LINK_PROVENANCE_MISSING";
+  if (!Array.isArray(marker.ownedLinks)) return "LINK_PROVENANCE_INVALID";
+  const actual = tree.links.map((link) => `${link.path}\0${normalizedTarget(link.target)}`).sort();
+  const recorded = marker.ownedLinks.map((link) => `${link.path.replaceAll("\\", "/")}\0${normalizedTarget(link.target)}`).sort();
+  return JSON.stringify(actual) === JSON.stringify(recorded) ? "LINK_PROVENANCE_MATCH" : "LINK_PROVENANCE_MISMATCH";
+}
+
+export function inventoryRetainedCandidates({ root = defaultRoot, families = ["prepush-candidate", "playwright-next"], now = Date.now() } = {}) {
+  const base = path.join(root, "artifacts", "validation");
+  let tracked;
+  let trackedError = null;
+  try { tracked = readTracked(root); }
+  catch (error) { tracked = new Set(); trackedError = String(error?.message ?? error); }
+  let references = null;
+  let referenceError = null;
+  try {
+    references = resolveReferencedArtifacts(root);
+    if (references.ambiguous) referenceError = references.diagnostics?.join("; ") || "ambiguous reference scan";
+  } catch (error) { referenceError = String(error?.message ?? error); }
+  const rows = [];
+  const diagnostics = trackedError ? [`GIT_TRACKING_UNAVAILABLE:${trackedError}`] : [];
+  for (const family of families) {
+    const familyPath = path.join(base, family);
+    let keys;
+    try { assertSafeDirectoryRoot(familyPath, { label: `${family} root` }); keys = fs.readdirSync(familyPath, { withFileTypes: true }); }
+    catch (error) { if (error?.code !== "ENOENT") diagnostics.push(`${path.relative(root, familyPath)}:FAMILY_READ_FAILED:${error.code ?? error.message}`); continue; }
+    for (const key of keys) {
+      const keyPath = path.join(familyPath, key.name);
+      if (!key.isDirectory() || key.isSymbolicLink()) {
+        diagnostics.push(`${path.relative(root, keyPath)}:KEY_NOT_DIRECTORY_OR_IS_LINK`);
+        continue;
+      }
+      let runs;
+      try { assertSafeDirectoryRoot(keyPath, { label: `${family} key root` }); runs = fs.readdirSync(keyPath, { withFileTypes: true }); }
+      catch (error) { diagnostics.push(`${path.relative(root, keyPath)}:KEY_READ_FAILED:${error.code ?? error.message}`); continue; }
+      for (const run of runs) {
+        const targetPath = path.join(keyPath, run.name);
+        const relative = path.relative(root, targetPath).replaceAll("\\", "/");
+        if (!run.isDirectory() || run.isSymbolicLink()) {
+          let entryBytes = null;
+          try { entryBytes = fs.lstatSync(targetPath).size; } catch { /* report an unreadable entry with unknown size */ }
+          rows.push({ path: relative, family, key: key.name, logicalBytes: entryBytes, uniqueBytes: entryBytes, ageMs: null, ownerState: "UNKNOWN", ownerPid: null, childPids: [], links: 0, linkOwnership: "NOT_SCANNED", referenced: null, reason: "ENTRY_NOT_DIRECTORY_OR_IS_LINK" });
+          continue;
+        }
+        let tree;
+        try { assertSafeDirectoryRoot(targetPath, { label: "retained candidate root" }); tree = metadataTree(targetPath); }
+        catch (error) {
+          rows.push({ path: relative, family, key: key.name, logicalBytes: null, uniqueBytes: null, ageMs: null, ownerState: "UNKNOWN", ownerPid: null, childPids: [], links: 0, linkOwnership: "UNKNOWN", referenced: null, reason: `TREE_SCAN_FAILED:${error.code ?? error.message}` });
+          continue;
+        }
+        const markerResult = markerInfo(targetPath, { root, family, key: key.name });
+        const marker = markerResult.marker;
+        const observedMarker = markerResult.rawMarker;
+        const ownerState = observedMarker?.owner ? ownerStatus(observedMarker.owner, os.hostname(), observedMarker.createdAt) : "UNKNOWN";
+        const markerTime = Date.parse(observedMarker?.createdAt ?? "");
+        const ageMs = Number.isFinite(markerTime) ? now - markerTime : null;
+        const pathIsTracked = isTrackedPath(relative, tracked);
+        const referenced = references && !referenceError ? references.includes(relative) : null;
+        const linkOwnership = linkOwnershipStatus(tree, observedMarker);
+        const reasons = [];
+        if (!marker) reasons.push(markerResult.reason);
+        if (trackedError) reasons.push("GIT_TRACKING_UNKNOWN");
+        if (ownerState === "ACTIVE") reasons.push("OWNER_OR_CHILD_PROCESS_ACTIVE");
+        else if (ownerState === "UNKNOWN") reasons.push("OWNER_PROCESS_STATE_UNKNOWN");
+        if (ageMs !== null && ageMs < 0) reasons.push("MARKER_TIME_IN_FUTURE");
+        else if (ageMs !== null && ageMs < MIN_CANDIDATE_AGE_MS) reasons.push("24_HOUR_SAFETY_WINDOW_NOT_EXPIRED");
+        if (pathIsTracked) reasons.push("PATH_TRACKED_BY_GIT");
+        if (referenceError) reasons.push(`REFERENCE_SCAN_AMBIGUOUS:${referenceError}`);
+        else if (referenced) reasons.push("REFERENCED_BY_VALIDATION_EVIDENCE");
+        if (tree.errors > 0) reasons.push(`TREE_SCAN_ERRORS:${tree.errors}`);
+        if (["LINK_PROVENANCE_MISSING", "LINK_PROVENANCE_INVALID", "LINK_PROVENANCE_MISMATCH"].includes(linkOwnership)) reasons.push(linkOwnership);
+        const eligible = Boolean(marker && !trackedError && ownerState === "ABSENT" && ageMs >= MIN_CANDIDATE_AGE_MS && !pathIsTracked
+          && referenced === false && !tree.errors && !referenceError
+          && (linkOwnership === "NO_LINKS" || linkOwnership === "LINK_PROVENANCE_MATCH"));
+        rows.push({
+          path: relative, family, key: key.name, logicalBytes: tree.logicalBytes, uniqueBytes: tree.uniqueBytes,
+          files: tree.files, ageMs, ownerState, ownerPid: observedMarker?.owner?.pid ?? null,
+          childPids: observedMarker?.owner?.childPids ?? [], links: tree.links.length, linkOwnership,
+          linkEntries: tree.links, recordedLinks: observedMarker?.ownedLinks ?? null,
+          referenced, reason: eligible ? "ELIGIBLE_FOR_CANONICAL_CLEANUP" : reasons.join("; ") || "RETAINED_UNCLASSIFIED",
+        });
+      }
+    }
+  }
+  rows.sort((a, b) => (b.uniqueBytes ?? -1) - (a.uniqueBytes ?? -1) || a.path.localeCompare(b.path));
+  return { logicalBytes: rows.reduce((sum, row) => sum + (row.logicalBytes ?? 0), 0), uniqueBytes: rows.reduce((sum, row) => sum + (row.uniqueBytes ?? 0), 0), rows, diagnostics };
 }
 
 function hasActiveNextProcess(root, { excludePids = [] } = {}) {
@@ -243,8 +351,9 @@ function findOwnedCandidates(root, tracked, now = Date.now(), processState = has
         if (!run.isDirectory() || run.isSymbolicLink()) { diagnostics.push(`${family}/${key.name}/${run.name}:UNKNOWN_ENTRY`); continue; }
         const targetPath = path.join(keyPath, run.name);
         try { assertSafeDirectoryRoot(targetPath, { label: "candidate materialization" }); } catch { diagnostics.push(`${path.relative(root, targetPath)}:UNSAFE_MATERIALIZATION`); continue; }
-        const marker = markerInfo(targetPath, { root, family, key: key.name });
-        if (!marker) { diagnostics.push(`${path.relative(root, targetPath)}:UNKNOWN_PROVENANCE`); continue; }
+        const markerResult = markerInfo(targetPath, { root, family, key: key.name });
+        const marker = markerResult.marker;
+        if (!marker) { diagnostics.push(`${path.relative(root, targetPath)}:UNKNOWN_PROVENANCE:${markerResult.reason}`); continue; }
         const status = ownerStatus(marker.owner, os.hostname(), marker.createdAt);
         const ageMs = now - Date.parse(marker.createdAt);
         const rel = path.relative(root, targetPath).replaceAll("\\", "/");
@@ -435,6 +544,13 @@ function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProc
       categoryBytes.unknownRetainedBytes += state?.deletableBytes ?? 0;
       return false;
     }
+    const linkOwnership = linkOwnershipStatus(state, candidate);
+    if (["LINK_PROVENANCE_MISSING", "LINK_PROVENANCE_INVALID", "LINK_PROVENANCE_MISMATCH"].includes(linkOwnership)) {
+      diagnostics.push(`${candidate.path}:${linkOwnership}`);
+      categoryBytes.regenerableDeletableBytes -= state.deletableBytes;
+      categoryBytes.unknownRetainedBytes += state.deletableBytes;
+      return false;
+    }
     candidate.bytes = state.uniqueBytes;
     candidate.files = state.files;
     candidate.fingerprint = state.hash.digest("hex");
@@ -477,7 +593,7 @@ function findActiveCandidateRoots(root) {
       for (const run of runs) {
         if (!run.isDirectory() || run.isSymbolicLink()) continue;
         const runPath = path.join(familyRoot, key.name, run.name);
-        const marker = markerInfo(runPath, { root, family, key: key.name });
+        const marker = markerInfo(runPath, { root, family, key: key.name }).marker;
         if (marker && ownerStatus(marker.owner, os.hostname(), marker.createdAt) === "ACTIVE") active.push(path.relative(path.join(root, "artifacts"), runPath).replaceAll("\\", "/"));
       }
     }
@@ -506,15 +622,8 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
   for (const row of report.groups.slice(0, MAX_INVENTORY_ROWS)) logger(`${row.category.padEnd(13)} ${String(row.files).padStart(8)} files ${String(row.uniqueBytes).padStart(14)} bytes ${row.path}`);
   logger(`[artifacts] verified inactive generated outputs=${report.candidates.length} bytes=${report.candidates.reduce((sum, entry) => sum + entry.bytes, 0)}`);
   for (const candidate of report.candidates) logger(`[artifacts] ${apply ? "delete" : "dry-run"} ${candidate.path} (${candidate.bytes} bytes; created ${candidate.markerCreatedAt})`);
-  let diagnosticBytes = 0;
   for (const diagnostic of report.diagnostics) {
-    const line = `[artifacts] preserve ${diagnostic}`;
-    if (diagnosticBytes + Buffer.byteLength(line) > 4_096) {
-      logger("[artifacts] preserve additional diagnostics omitted at the 4 KiB cap");
-      break;
-    }
-    diagnosticBytes += Buffer.byteLength(line);
-    logger(line);
+    logger(`[artifacts] preserve ${diagnostic}`);
   }
   if (!apply) {
     logger(`[artifacts] execution elapsedMs=${Date.now() - startedAt} peakRssBytes=${peakRssBytes()}`);
@@ -535,7 +644,7 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
         const fresh = legacyNextCandidate(root, { name: path.basename(candidate.absolutePath), isDirectory: () => true, isSymbolicLink: () => false }, tracked, Date.now(), latestProcessState);
         if (latestProcessState.active || !latestProcessState.known || !fresh || fresh.fingerprint !== expected.fingerprint) continue;
       } else {
-        currentMarker = markerInfo(candidate.absolutePath, { root, family: candidate.family, key: candidate.key });
+        currentMarker = markerInfo(candidate.absolutePath, { root, family: candidate.family, key: candidate.key }).marker;
         if (!currentMarker || path.resolve(currentMarker.repositoryRoot) !== path.resolve(root)
           || ownerStatus(currentMarker.owner, os.hostname(), currentMarker.createdAt) !== "ABSENT" || Date.now() - Date.parse(currentMarker.createdAt) < 0) continue;
       }
@@ -543,6 +652,8 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
       assertSafeDirectoryRoot(candidate.absolutePath, { label: "artifact deletion target" });
       const currentTree = metadataTree(candidate.absolutePath);
       if (currentTree.errors || currentTree.uniqueBytes !== expected.bytes || fingerprint(currentTree) !== expected.fingerprint) continue;
+      const linkOwnership = linkOwnershipStatus(currentTree, currentMarker);
+      if (["LINK_PROVENANCE_MISSING", "LINK_PROVENANCE_INVALID", "LINK_PROVENANCE_MISMATCH"].includes(linkOwnership)) continue;
       let latestReferences;
       try { latestReferences = resolveReferencedArtifacts(root); }
       catch (error) {
@@ -606,8 +717,13 @@ function main(argv = process.argv.slice(2)) {
   const familyFlag = argv.find((arg) => arg.startsWith("--candidate-family="));
   const candidateFamilies = familyFlag ? familyFlag.slice("--candidate-family=".length).split(",") : null;
   if (candidateFamilies && (!candidateFamilies.length || candidateFamilies.some((family) => !["prepush-candidate", "playwright-next"].includes(family)))) throw new Error("Unsupported candidate family scope.");
-  const unknownFlags = argv.filter((arg) => arg !== "--apply" && arg !== "--verbose" && arg !== familyFlag);
+  const retainedCandidates = argv.includes("--retained-candidates");
+  const unknownFlags = argv.filter((arg) => arg !== "--apply" && arg !== "--verbose" && arg !== "--retained-candidates" && arg !== familyFlag);
   if (unknownFlags.length) throw new Error(`Unsupported option: ${unknownFlags.join(" ")}`);
+  if (retainedCandidates) {
+    process.stdout.write(`${JSON.stringify(inventoryRetainedCandidates({ root: defaultRoot, families: candidateFamilies ?? undefined }), null, 2)}\n`);
+    return;
+  }
   runArtifactsLifecycle({ apply: argv.includes("--apply"), candidateFamilies, onProgress: (progress) => {
     console.log(`[artifacts] progress phase=${progress.phase} entries=${progress.entries} files=${progress.files} directories=${progress.directories} logicalBytes=${progress.logicalBytes} elapsedMs=${progress.elapsedMs} rssBytes=${progress.rssBytes} peakRssBytes=${progress.peakRssBytes}`);
   } });
