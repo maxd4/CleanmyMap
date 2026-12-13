@@ -9,6 +9,26 @@ import { pruneArtifactRetention, RAW_RETENTION_MS, DIAGNOSTIC_RETENTION_MS, reso
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const processState = { known: true, active: false };
 
+test("large run manifests remain readable and per-run retention preserves only the referenced run", () => {
+  const root = fixture();
+  try {
+    const old = RAW_RETENTION_MS + 1_000;
+    write(root, "artifacts/playwright/results/run-protected/trace.zip", "proof", old);
+    write(root, "artifacts/playwright/results/run-expired/trace.zip", "stale", old);
+    write(root, "artifacts/validation/deploy/proof-manifest.json", JSON.stringify({
+      trace: "artifacts/playwright/results/run-protected/trace.zip",
+      padding: "x".repeat(600 * 1024),
+    }));
+    const refs = resolveReferencedArtifacts(root);
+    assert.equal(refs.ambiguous, false);
+    assert.equal(refs.includes("artifacts/playwright/results/run-protected"), true);
+    const result = pruneArtifactRetention({ root, apply: true, getProcessState: () => processState, logger: () => {} });
+    assert.equal(result.deleted.some((entry) => entry.paths.includes("artifacts/playwright/results/run-expired")), true);
+    assert.equal(fs.existsSync(path.join(root, "artifacts/playwright/results/run-protected/trace.zip")), true);
+    assert.equal(fs.existsSync(path.join(root, "artifacts/playwright/results/run-expired")), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifact-retention-"));
   execFileSync("git", ["init", "--quiet"], { cwd: root });
@@ -98,14 +118,15 @@ test("rechecks references and file identity under the lifecycle lock", () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("production reference discovery protects outputs named by a validation proof", () => {
+test("production reference discovery protects only the report named by a validation proof", () => {
   const root = fixture();
   try {
     writePlaywrightCohort(root, RAW_RETENTION_MS + 1);
     write(root, "artifacts/validation/deploy/proof-manifest.json", '{"report":"artifacts/playwright/report/index.html"}');
     const result = pruneArtifactRetention({ root, apply: true, getProcessState: () => processState, logger: () => {} });
-    assert.equal(result.deleted.length, 0);
+    assert.ok(result.deleted.length > 0);
     assert.equal(fs.existsSync(path.join(root, "artifacts", "playwright", "report", "index.html")), true);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "playwright", "results.json")), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -118,8 +139,9 @@ test("production resolver protects a Playwright cohort named by escaped Windows 
     assert.equal(references.includes("artifacts/playwright/results"), true);
     assert.equal(references.includes("artifacts/playwright/report"), false);
     const result = pruneArtifactRetention({ root, apply: true, getProcessState: () => processState, logger: () => {} });
-    assert.equal(result.deleted.length, 0);
-    assert.equal(fs.existsSync(path.join(root, "artifacts", "playwright", "results.json")), true);
+    assert.ok(result.deleted.length > 0);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "playwright", "results.json")), false);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "playwright", "report", "index.html")), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -131,7 +153,7 @@ test("production resolver includes the canonical historical interaction audit", 
     const references = resolveReferencedArtifacts(root);
     assert.equal(references.includes("artifacts/playwright/results"), true);
     const result = pruneArtifactRetention({ root, apply: true, getProcessState: () => processState, logger: () => {} });
-    assert.equal(result.deleted.length, 0);
+    assert.ok(result.deleted.length > 0);
     assert.equal(fs.existsSync(path.join(root, "artifacts", "playwright", "results", "trace.zip")), true);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

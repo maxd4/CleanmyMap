@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { gitExecutable } from "../ci/git-executable.mjs";
+import { prepareHeavyArtifactBudget } from "../dev/artifacts-lifecycle.mjs";
 import {
   formatDeadCodeReport,
   hasBlockingDeadCodeFindings,
@@ -1060,6 +1061,7 @@ export function formatQualityAuditCliResult(result) {
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   try {
+    prepareHeavyArtifactBudget({ root: REPOSITORY_ROOT });
     const mode = parseAuditMode();
     const result = await runQualityAudit(mode, { scope: parseAuditScope(), retainResults: false });
     const lines = formatQualityAuditCliResult(result);

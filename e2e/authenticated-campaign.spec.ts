@@ -80,8 +80,6 @@ test("authenticated standard action creation stays usable on desktop and mobile"
     let interactions = 0;
     await page.goto("/actions/new");
     await dismissRejectedCookieBanner(page);
-    await page.getByRole("button", { name: /Définir l’action|Définir l'action/i }).click();
-    interactions += 1;
 
     const title = `Cleanwalk E2E ${viewport.name} ${Date.now()}`;
     await page.getByLabel("Titre de l’action").fill(title);
@@ -92,11 +90,7 @@ test("authenticated standard action creation stays usable on desktop and mobile"
     interactions += 1;
     await page.getByLabel("Date prévue").fill("2030-01-16");
     interactions += 1;
-    await page.getByRole("navigation", { name: "Étapes de l’action" })
-      .getByRole("button", { name: /Préparer et publier/ })
-      .click();
-    await expect(page.locator('[data-workflow-section="preparer"]')).toBeVisible();
-    interactions += 1;
+    await expect(page.locator('[data-workflow-section="unified"]')).toBeVisible();
 
     const saveResponsePromise = page.waitForResponse((response) =>
       response.request().method() === "POST" && new URL(response.url()).pathname === "/api/actions",
@@ -110,8 +104,8 @@ test("authenticated standard action creation stays usable on desktop and mobile"
     expect(saveResponseBody.id).toEqual(expect.any(String));
     const createdActionId = typeof saveResponseBody.id === "string" ? saveResponseBody.id : "";
     expect(createdActionId).not.toBe("");
-    await expect(page).toHaveURL(new RegExp(`[?&]section=preparer(?:&|$).*actionId=${createdActionId}`));
-    await expect(page.getByRole("heading", { name: /Vérifier avant publication|Validation administrative en cours/ })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`[?&]actionId=${createdActionId}`));
+    await expect(page.locator('[data-workflow-section="unified"]')).toBeVisible();
     const persistedAction = await page.evaluate(async (actionId) => {
       const response = await fetch(`/api/actions/${encodeURIComponent(actionId)}`);
       return { status: response.status, body: await response.json() };
@@ -270,14 +264,12 @@ test("public action choice, late auth at submit, and draft restoration", async (
   await page.goto("/actions/new");
   await dismissCookieConsent(page);
   await expect(page.getByRole("heading", { name: "Organiser une action" })).toBeVisible();
-  await page.getByRole("button", { name: /Définir l’action|Définir l'action/i }).click();
 
   const title = `E2E local ${Date.now()}`;
   await page.getByLabel("Titre de l’action").fill(title);
   await page.locator("#before-organizer-type").selectOption("spontaneous");
   await page.getByLabel("Lieu d’action et point de rendez-vous").fill("Point E2E local");
   await page.getByLabel("Date prévue").fill("2030-01-16");
-  await page.getByRole("button", { name: /Préparer et publier/i }).click();
 
   const submitResponsePromise = page.waitForResponse((response) =>
     response.request().method() === "POST" && new URL(response.url()).pathname === "/api/actions",
@@ -292,7 +284,6 @@ test("public action choice, late auth at submit, and draft restoration", async (
   await page.goto("/");
   await signIn(page);
   await page.goto("/actions/new");
-  await page.getByRole("button", { name: /Définir l’action|Définir l'action/i }).click();
   await expect(page.getByLabel("Titre de l’action")).toHaveValue(title);
   await expect(page.getByLabel("Lieu d’action et point de rendez-vous")).toHaveValue("Point E2E local");
 

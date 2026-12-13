@@ -13,8 +13,34 @@ import {
   CANDIDATE_MARKER,
   createCandidateMaterialization,
   findCandidateResidues,
+  startArtifactBudgetMonitor,
   withArtifactLifecycleLock,
 } from "./candidate-lifecycle.mjs";
+
+test("artifact budget monitor stops the run on either hard limit", () => {
+  const stops = [];
+  const monitor = startArtifactBudgetMonitor({
+    root: process.cwd(),
+    runRoot: "run",
+    stop: (reason) => stops.push(reason),
+    getFreeBytes: () => 2 * 1024 ** 3,
+    measureRun: () => ({ bytes: 11 * 1024 ** 3, exceeded: true, error: null }),
+  });
+  monitor.check();
+  assert.equal(stops[0].reason, "FREE_SPACE_FLOOR");
+  assert.equal(monitor.stopped, true);
+  monitor.stop();
+
+  let runStopped = false;
+  const runMonitor = startArtifactBudgetMonitor({
+    root: process.cwd(), runRoot: "run", stop: () => { runStopped = true; },
+    getFreeBytes: () => 20 * 1024 ** 3,
+    measureRun: () => ({ bytes: 11 * 1024 ** 3, exceeded: true, error: null }),
+  });
+  runMonitor.check();
+  assert.equal(runStopped, true);
+  runMonitor.stop();
+});
 
 function createFixture() {
   const fixtureContainer = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-candidate-lifecycle-"));

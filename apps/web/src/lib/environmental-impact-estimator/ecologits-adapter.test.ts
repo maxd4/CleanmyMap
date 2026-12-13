@@ -9,12 +9,15 @@ import { requireAiModel } from "./model-catalog";
 describe("ecologits-adapter", () => {
   it("expose les métadonnées de la version officielle installée", () => {
     expect(ECOLOGITS_METADATA.packageName).toBe("@ecologits/ecologits.js");
-    expect(ECOLOGITS_METADATA.version).toBe("3.0.0");
+    expect(ECOLOGITS_METADATA.version).toBe("3.1.0");
     expect(ECOLOGITS_METADATA.license).toBe("MPL-2.0");
-    expect(ECOLOGITS_METADATA.coreVersion).toBe("0.11.2");
+    expect(ECOLOGITS_METADATA.coreVersion).toBe("0.12.0");
+    expect(ECOLOGITS_METADATA.sourceCommit).toBe("ec1a73503616b83827305e2f89b9c5da0f65d177");
+    expect(ECOLOGITS_METADATA.specificationVersion).toBe("0.3.0");
+    expect(ECOLOGITS_METADATA.complianceVectorsUrl).toContain("ecologits-v3.1.0");
 
     const evaluation = evaluateEcologitsMethodology();
-    expect(evaluation.version).toContain("3.0.0");
+    expect(evaluation.version).toContain("3.1.0");
     expect(evaluation.license).toBe("MPL-2.0");
     expect(evaluation.units.energy).toContain("kWh");
     expect(evaluation.units.wcfWater).toContain("L");
@@ -46,7 +49,7 @@ describe("ecologits-adapter", () => {
     expect(resultWithBothWaters.totalWaterLiters).toBeGreaterThan(0);
     expect(resultWithBothWaters.diagnostic).toBe("DOCUMENTED_MODEL");
     expect(resultWithBothWaters.calculationTrace).toMatchObject({
-      engine: { packageName: "@ecologits/ecologits.js", version: "3.0.0", coreVersion: "0.11.2" },
+      engine: { packageName: "@ecologits/ecologits.js", version: "3.1.0", coreVersion: "0.12.0" },
       architecture: { activeParametersBillion: llama70b.architecture.activeParametersBillion },
       usage: { inputTokens: 10_000, outputTokens: 2_000, cachedTokens: null, usageGranularity: "PER_REQUEST" },
       deployment: { pue: 1.15, datacenterWue: 0.5, region: "US" },
@@ -219,7 +222,7 @@ describe("ecologits-adapter", () => {
   });
 });
 
-describe("EcoLogits v3.0.0 — intégrité des paramètres et de l'architecture", () => {
+describe("EcoLogits v3.1.0 — intégrité des paramètres et de l'architecture", () => {
   it("refuse les architectures partielles ou incohérentes et accepte une architecture MoE personnalisée complète", () => {
     const gpt4o = requireAiModel("openai/gpt-4o");
     const llama8b = requireAiModel("meta-llama/llama-3.1-8b-instruct");

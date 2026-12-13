@@ -176,24 +176,24 @@ test.describe("campaign 1 - public reading and late authentication", () => {
     }).toPass({ timeout: 15_000 });
   });
 
-  test("action declaration exposes the guided pre-form before authentication", async ({ page }) => {
+  test("action declaration exposes the unified form before authentication", async ({ page }) => {
     await page.goto("/actions/new");
     await dismissCookies(page);
     await expect(page.getByRole("heading", { name: "Organiser une action" })).toBeVisible();
 
-    await expect(page.getByRole("region", { name: "Définir l'action" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Organiser l’action" })).toBeVisible();
     await expect(page.getByLabel("Titre de l’action")).toBeVisible();
   });
 
-  test("pre-action section stays ordered and usable on desktop and mobile", async ({ page }) => {
+  test("unified pre-action form stays usable on desktop and mobile", async ({ page }) => {
     for (const viewport of [
       { width: 1440, height: 900 },
       { width: 390, height: 844 },
     ]) {
       await page.setViewportSize(viewport);
-      await page.goto("/actions/new?section=definir");
+      await page.goto("/actions/new");
       await dismissCookies(page);
-      await expect(page.getByRole("region", { name: "Définir l'action" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Organiser l’action" })).toBeVisible();
       await expect(page.getByLabel(/Titre de l’action/)).toBeVisible();
       await expect(page.getByLabel(/Date prévue/)).toBeVisible();
       await expect(page.getByLabel("Heure de rendez-vous")).toBeVisible();
@@ -215,8 +215,7 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       await page.getByRole("combobox", { name: /Arrivée/ }).fill("Place de la République");
       await expect(page.getByRole("combobox", { name: /Arrivée/ })).toHaveValue("Place de la République");
 
-      await page.getByRole("button", { name: /Préparer et publier/i }).click();
-      await expect(page.getByRole("region", { name: "Préparer et publier" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Itinéraire facultatif" })).toBeVisible();
       await expect(page.getByRole("heading", { name: /Itinéraire facultatif|Terrain/ })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Équipe et logistique" })).toBeVisible();
       await expect(page.getByLabel("Message aux participants")).toBeVisible();
@@ -225,9 +224,7 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       await expect(page.getByText("Sécurité et accessibilité", { exact: true })).toBeVisible();
       await expect(page.getByText("Logistique et checklist", { exact: true })).toBeVisible();
 
-      await page.getByRole("button", { name: /Définir l'action/i }).click();
       await expect(page.getByRole("combobox", { name: /Arrivée/ })).toHaveValue("Place de la République");
-      await page.getByRole("button", { name: /Préparer et publier/i }).click();
       await expect(page.getByLabel("Message aux participants")).toHaveValue("Merci d’arriver dix minutes avant.");
 
       const width = await page.evaluate(() => ({
@@ -237,7 +234,7 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       expect(width.scrollWidth).toBeLessThanOrEqual(width.clientWidth + 1);
       await page.getByRole("button", { name: "Supprimer le brouillon" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Supprimer le brouillon" }).click();
-      await expect(page.getByRole("region", { name: "Définir l'action" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Organiser l’action" })).toBeVisible();
     }
   });
 

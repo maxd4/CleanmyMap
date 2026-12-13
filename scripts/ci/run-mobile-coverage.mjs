@@ -4,6 +4,7 @@ import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { prepareHeavyArtifactBudget } from "../dev/artifacts-lifecycle.mjs";
 
 import { assertCoverageCandidateIdentity } from "./validation-evidence.mjs";
 import { resolveCoverageCandidate } from "./coverage-publication.mjs";
@@ -77,5 +78,6 @@ export function runMobileCoverage({
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  prepareHeavyArtifactBudget({ root: repositoryRoot });
   process.exitCode = runMobileCoverage();
 }

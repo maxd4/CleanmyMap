@@ -22,6 +22,7 @@ import { buildCoverageDiagnostics, writeCoverageDiagnostics } from "./coverage-d
 import { composeIncrementalCoverageReports, evaluateSmallDiffExemption, getCumulativeGitDiffStats, hasPriorCoverageDeficit } from "./incremental-web-coverage.mjs";
 import { verifyBehavioralValidationProof, writeBehavioralValidationProof } from "./behavioral-validation-proof.mjs";
 import { resolveMaxWorkers, runVitestProcess, withProgressAndJsonReporters } from "./vitest-process-runner.mjs";
+import { prepareHeavyArtifactBudget } from "../dev/artifacts-lifecycle.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const runAbortController = new AbortController();
@@ -773,6 +774,7 @@ export async function runTargetedWebCoverage({
 }
 
 async function main() {
+  prepareHeavyArtifactBudget({ root: repositoryRoot });
   const context = await runTargetedWebCoverage();
   if (context.measurementStatus === "OBSERVED") return;
   if (context.testExecution.status === "INTERRUPTED") process.exitCode = 130;

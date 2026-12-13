@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   computeLlmImpacts,
-  computeLlmImpactsDag,
+  ModelNameFuzzyMatchWarning,
+  models,
   type ValueOrRange,
 } from "@ecologits/ecologits.js";
 import { OFFICIAL_SCALAR_VECTORS } from "./ecologits-test-vectors";
@@ -13,7 +14,11 @@ function scalar(value: ValueOrRange | undefined, field: string): number {
   return value;
 }
 
-describe("EcoLogits.js 3.0.0 reference vectors", () => {
+describe("EcoLogits.js spec 0.3.0 official vectors", () => {
+  it("exposes the versioned fuzzy-match warning type without accepting approximate identities", () => {
+    expect(new ModelNameFuzzyMatchWarning().code).toBe("model-name-fuzzy-match");
+    expect(models.findModel("openai", "gpt-4o-mini-near-match")).toBeUndefined();
+  });
   for (const vector of OFFICIAL_SCALAR_VECTORS) {
     it(`${vector.name}: installed package matches fixed references`, () => {
       const output = computeLlmImpacts(vector.inputs);
@@ -31,11 +36,6 @@ describe("EcoLogits.js 3.0.0 reference vectors", () => {
       for (const key of Object.keys(actual) as (keyof typeof actual)[]) {
         expect(scalar(actual[key], key), `${vector.name}:${key}`).toBe(vector.expected[key]);
       }
-      const dag = computeLlmImpactsDag({
-        ...vector.inputs,
-        requestLatency: vector.inputs.requestLatency ?? Number.POSITIVE_INFINITY,
-      });
-      expect(scalar(dag.gpu_required_count, "gpu_required_count")).toBe(vector.gpuCount);
     });
 
   }

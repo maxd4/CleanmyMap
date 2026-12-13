@@ -8,6 +8,13 @@ import { gitExecutable } from "./git-executable.mjs";
 import { resolveReferencedArtifacts } from "../dev/artifact-retention.mjs";
 
 export const CANDIDATE_MARKER = ".cleanmymap-candidate.json";
+export const ARTIFACT_STORAGE_LIMITS = Object.freeze({
+  targetInactiveBytes: 2 * 1024 ** 3,
+  blockInactiveBytes: 5 * 1024 ** 3,
+  minimumFreeBytesBeforeHeavyRun: 15 * 1024 ** 3,
+  maximumTemporaryRunBytes: 10 * 1024 ** 3,
+  stopRunBelowFreeBytes: 3 * 1024 ** 3,
+});
 const ARTIFACT_LIFECYCLE_LOCK_WAIT_TIMEOUT_MS = 120_000;
 const ARTIFACT_LIFECYCLE_LOCK_POLL_INTERVAL_MS = 50;
 const VALIDATION_ROOT = ["artifacts", "validation"];
@@ -17,6 +24,106 @@ export const CANDIDATE_FAMILIES = Object.freeze({
   PLAYWRIGHT_NEXT: "playwright-next",
   SUPABASE_INSPECTION: "supabase-inspection",
 });
+
+export function getArtifactFreeBytes(root) {
+  try {
+    const stats = fs.statfsSync(root);
+    const availableBlocks = Number(stats.bavail ?? stats.bfree);
+    const blockSize = Number(stats.bsize ?? stats.frsize);
+    if (!Number.isFinite(availableBlocks) || availableBlocks < 0 || !Number.isFinite(blockSize) || blockSize <= 0) {
+      throw new Error("FILESYSTEM_SPACE_UNAVAILABLE");
+    }
+    return availableBlocks * blockSize;
+  } catch (error) {
+    const wrapped = new Error(`ARTIFACT_DISK_SPACE_UNKNOWN: ${error instanceof Error ? error.message : String(error)}`);
+    wrapped.code = "ARTIFACT_DISK_SPACE_UNKNOWN";
+    throw wrapped;
+  }
+}
+
+export function assertMinimumArtifactFreeBytes(root, minimumBytes = ARTIFACT_STORAGE_LIMITS.minimumFreeBytesBeforeHeavyRun) {
+  if (!Number.isSafeInteger(minimumBytes) || minimumBytes < 0) throw new Error("ARTIFACT_MINIMUM_FREE_BYTES_INVALID");
+  const freeBytes = getArtifactFreeBytes(root);
+  if (freeBytes < minimumBytes) {
+    const error = new Error(`ARTIFACT_DISK_BUDGET_EXCEEDED: free=${freeBytes} minimum=${minimumBytes}`);
+    error.code = "ARTIFACT_DISK_BUDGET_EXCEEDED";
+    error.freeBytes = freeBytes;
+    error.minimumBytes = minimumBytes;
+    throw error;
+  }
+  return freeBytes;
+}
+
+export function measureArtifactRunBytes(runRoot, { limitBytes = ARTIFACT_STORAGE_LIMITS.maximumTemporaryRunBytes, maxEntries = 1_000_000 } = {}) {
+  let bytes = 0;
+  let entries = 0;
+  let error = null;
+  let exceeded = false;
+  const visit = (target) => {
+    if (error || exceeded) return;
+    if (++entries > maxEntries) { error = "ARTIFACT_RUN_ENTRY_LIMIT"; return; }
+    let stat;
+    try { stat = fs.lstatSync(target); } catch (cause) { error = `ARTIFACT_RUN_SCAN_ERROR:${cause.code ?? "UNKNOWN"}`; return; }
+    if (stat.isSymbolicLink()) return;
+    if (stat.isFile()) {
+      bytes += stat.size;
+      exceeded = bytes > limitBytes;
+      return;
+    }
+    if (!stat.isDirectory()) { error = "ARTIFACT_RUN_SPECIAL_ENTRY"; return; }
+    let children;
+    try { children = fs.readdirSync(target, { withFileTypes: true }); }
+    catch (cause) { error = `ARTIFACT_RUN_SCAN_ERROR:${cause.code ?? "UNKNOWN"}`; return; }
+    for (const child of children) visit(path.join(target, child.name));
+  };
+  visit(runRoot);
+  return { bytes, entries, exceeded, error };
+}
+
+export function startArtifactBudgetMonitor({
+  root,
+  runRoot = null,
+  intervalMs = 5_000,
+  minimumFreeBytes = ARTIFACT_STORAGE_LIMITS.stopRunBelowFreeBytes,
+  maximumRunBytes = ARTIFACT_STORAGE_LIMITS.maximumTemporaryRunBytes,
+  stop,
+  onLimit = () => {},
+  getFreeBytes = getArtifactFreeBytes,
+  measureRun = measureArtifactRunBytes,
+} = {}) {
+  if (typeof stop !== "function") throw new Error("ARTIFACT_BUDGET_STOP_CALLBACK_REQUIRED");
+  if (!Number.isSafeInteger(intervalMs) || intervalMs < 250 || intervalMs > 60_000) throw new Error("ARTIFACT_BUDGET_MONITOR_INTERVAL_INVALID");
+  let stopped = false;
+  let checking = false;
+  const trip = (reason, details = {}) => {
+    if (stopped) return;
+    stopped = true;
+    clearInterval(timer);
+    try { onLimit({ reason, ...details }); } finally { stop({ reason, ...details }); }
+  };
+  const check = () => {
+    if (checking || stopped) return;
+    checking = true;
+    try {
+      const freeBytes = getFreeBytes(root);
+      if (freeBytes < minimumFreeBytes) { trip("FREE_SPACE_FLOOR", { freeBytes, minimumFreeBytes }); return; }
+      if (runRoot) {
+        const run = measureRun(runRoot, { limitBytes: maximumRunBytes });
+        if (run.error) { trip("RUN_SIZE_UNVERIFIABLE", { error: run.error }); return; }
+        if (run.exceeded) { trip("RUN_SIZE_LIMIT", { runBytes: run.bytes, maximumRunBytes }); return; }
+      }
+    } catch (error) {
+      trip("BUDGET_CHECK_FAILED", { error: error instanceof Error ? error.message : String(error) });
+    } finally { checking = false; }
+  };
+  const timer = setInterval(check, intervalMs);
+  timer.unref?.();
+  return {
+    check,
+    stop() { stopped = true; clearInterval(timer); },
+    get stopped() { return stopped; },
+  };
+}
 
 function assertCandidateKey(family, key) {
   if (family === CANDIDATE_FAMILIES.PREPUSH) {
@@ -398,10 +505,14 @@ function createCandidateMaterializationUnlocked({
   family = CANDIDATE_FAMILIES.PREPUSH,
   key,
   purpose,
+  maxRunBytes = ARTIFACT_STORAGE_LIMITS.maximumTemporaryRunBytes,
 }) {
   const normalizedRepositoryRoot = path.resolve(repositoryRoot);
   const normalizedKey = String(key ?? "");
   assertCandidateKey(family, normalizedKey);
+  if (!Number.isSafeInteger(maxRunBytes) || maxRunBytes <= 0 || maxRunBytes > ARTIFACT_STORAGE_LIMITS.maximumTemporaryRunBytes) {
+    throw new Error("ARTIFACT_RUN_SIZE_LIMIT_INVALID");
+  }
 
   const familyRoot = getCandidateFamilyRoot(normalizedRepositoryRoot, family);
   fs.mkdirSync(familyRoot, { recursive: true });
@@ -422,6 +533,7 @@ function createCandidateMaterializationUnlocked({
     purpose: purpose ?? "candidate-validation",
     owner: { pid: process.pid, hostname: os.hostname(), childPids: [] },
     ownedLinks: [],
+    storageBudget: { maximumRunBytes: maxRunBytes, stopBelowFreeBytes: ARTIFACT_STORAGE_LIMITS.stopRunBelowFreeBytes },
     repositoryRoot: normalizedRepositoryRoot,
     materializedRoot,
     createdAt: new Date().toISOString(),
@@ -512,7 +624,15 @@ function createCandidateMaterializationUnlocked({
 }
 
 export function createCandidateMaterialization(options) {
-  return withArtifactLifecycleLock(options.repositoryRoot, () => createCandidateMaterializationUnlocked(options));
+  const minimumFreeBytes = options.heavy === false
+    ? 0
+    : options.minimumFreeBytes ?? ARTIFACT_STORAGE_LIMITS.minimumFreeBytesBeforeHeavyRun;
+  assertMinimumArtifactFreeBytes(options.repositoryRoot, minimumFreeBytes);
+  return withArtifactLifecycleLock(options.repositoryRoot, () => {
+    // Recheck under the lifecycle lock immediately before creating a new run.
+    assertMinimumArtifactFreeBytes(options.repositoryRoot, minimumFreeBytes);
+    return createCandidateMaterializationUnlocked(options);
+  });
 }
 
 export function detachCandidateOwnedLinks(materializedRoot, marker) {

@@ -8,8 +8,10 @@ import { fileURLToPath } from "node:url";
 import {
   CANDIDATE_FAMILIES,
   createCandidateMaterialization,
+  startArtifactBudgetMonitor,
 } from "./candidate-lifecycle.mjs";
 import { gitExecutable } from "./git-executable.mjs";
+import { prepareHeavyArtifactBudget } from "../dev/artifacts-lifecycle.mjs";
 import { isHeavyValidationCommand, withHeavyValidationCampaign } from "./validation-campaign-lock.mjs";
 
 const DEPENDENCY_MANIFESTS = Object.freeze([
@@ -426,6 +428,21 @@ async function runCandidateCheck({ repositoryRoot, ref, command, dependencyMode,
   const materialization = materializeCandidate(repositoryRoot, ref, dependencyMode);
   console.log(`DYNAMIC_CANDIDATE_MATERIALIZATION_SECONDS: ${((performance.now() - materializationStartedAt) / 1000).toFixed(3)}`);
   const control = { child: null, requestedSignal: null, lifecycle: materialization };
+  const budgetMonitor = startArtifactBudgetMonitor({
+    root: repositoryRoot,
+    runRoot: materialization.materializedRoot,
+    stop: ({ reason }) => {
+      console.error(`[dynamic-candidate] ARTIFACT_BUDGET_STOP: ${reason}`);
+      control.requestedSignal = "SIGTERM";
+      if (control.child) stopProcessTree(control.child, "SIGTERM");
+    },
+  });
+  budgetMonitor.check();
+  if (control.requestedSignal) {
+    budgetMonitor.stop();
+    materialization.cleanup(materialization.linkedPaths);
+    throw new Error("ARTIFACT_DISK_BUDGET_EXCEEDED: run exceeds the storage budget before validation.");
+  }
   const detachSignalHandlers = installCandidateSignalHandlers(control);
   try {
     const candidateNodeModules = path.join(materialization.candidateTreeRoot, "node_modules");
@@ -467,6 +484,7 @@ async function runCandidateCheck({ repositoryRoot, ref, command, dependencyMode,
         CMM_DYNAMIC_CANDIDATE_ROOT: materialization.candidateTreeRoot,
         CMM_CANONICAL_REPO_ROOT: repositoryRoot,
         CMM_VALIDATION_SCOPE: "DYNAMIC_CANDIDATE",
+        CMM_ARTIFACT_BUDGET_PREFLIGHTED: process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED ?? "0",
       },
       stdio: "inherit",
       windowsHide: true,
@@ -497,6 +515,7 @@ async function runCandidateCheck({ repositoryRoot, ref, command, dependencyMode,
       control.child = null;
     }
     detachSignalHandlers();
+    budgetMonitor.stop();
     const cleanupStartedAt = performance.now();
     materialization.cleanup(materialization.linkedPaths);
     console.log(`DYNAMIC_CANDIDATE_CLEANUP_SECONDS: ${((performance.now() - cleanupStartedAt) / 1000).toFixed(3)}`);
@@ -524,6 +543,10 @@ async function run() {
   if (!parsedArguments) return 2;
   const { ref, command, dependencyMode, commandArguments } = parsedArguments;
   const repositoryRoot = path.resolve(process.cwd());
+  if (isHeavyValidationCommand(command, commandArguments)) {
+    prepareHeavyArtifactBudget({ root: repositoryRoot });
+    process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED = "1";
+  }
   const execute = () => runCandidateCheck({ repositoryRoot, ref, command, dependencyMode, commandArguments });
   if (!isHeavyValidationCommand(command, commandArguments)) return execute();
 

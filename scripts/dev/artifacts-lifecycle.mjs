@@ -15,7 +15,7 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const defaultRoot = path.resolve(scriptDir, "../..");
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MIN_CANDIDATE_AGE_MS = DAY_MS;
-const MAX_INVENTORY_ROWS = 20;
+const MAX_INVENTORY_ROWS = 1_000;
 const MAX_TREE_DEPTH = 96;
 const MAX_TREE_ENTRIES = 2_000_000;
 
@@ -285,7 +285,11 @@ function findOwnedCandidates(root, tracked, now = Date.now(), processState = has
 
 function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProcess(root), onProgress = () => {}, { candidateFamilies = null } = {}) {
   const artifactRoot = path.join(root, "artifacts");
-  if (!fs.existsSync(artifactRoot)) return { artifactRoot, files: 0, directories: 0, logicalBytes: 0, uniqueBytes: 0, symlinks: 0, errors: 0, groups: [], candidates: [], diagnostics: [] };
+  if (!fs.existsSync(artifactRoot)) return {
+    artifactRoot, files: 0, directories: 0, logicalBytes: 0, uniqueBytes: 0, symlinks: 0, errors: 0,
+    protectedProofBytes: 0, activeRunBytes: 0, unknownRetainedBytes: 0, regenerableDeletableBytes: 0,
+    otherRetainedBytes: 0, classificationDriftBytes: 0, groups: [], candidates: [], diagnostics: [],
+  };
   const stage = (phase) => onProgress({ phase, elapsedMs: 0, rssBytes: process.memoryUsage().rss, peakRssBytes: process.resourceUsage().maxRSS * 1024 });
   const groups = new Map();
   let tracked;
@@ -590,6 +594,35 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
   logger(`[artifacts] execution elapsedMs=${Date.now() - startedAt} peakRssBytes=${peakRssBytes()}`);
   const deletedPaths = new Set(deleted.map((entry) => entry.path));
   return { ...report, candidates: report.candidates.filter((entry) => !deletedPaths.has(entry.path)), inventorySnapshot: "pre-clean", beforeFreeBytes, afterFreeBytes, deleted, retention: appliedRetention };
+}
+
+/** Enforce the on-disk budget before a heavy campaign. Cleanup uses the same
+ * canonical owner and lock as explicit maintenance; ambiguous inventories fail closed. */
+export function prepareHeavyArtifactBudget({ root = defaultRoot, logger = console.log, getProcessState = () => hasActiveNextProcess(root), onProgress = () => {} } = {}) {
+  const cleaned = runArtifactsLifecycle({ root, apply: true, logger, getProcessState, onProgress });
+  const finalReport = cleaned.deleted.length || cleaned.retention?.deleted?.length
+    ? inventoryArtifacts(root, getProcessState(), onProgress)
+    : cleaned;
+  const inactiveBytes = finalReport.uniqueBytes - finalReport.protectedProofBytes - finalReport.activeRunBytes;
+  const blockers = [];
+  if (finalReport.errors) blockers.push(`INVENTORY_ERRORS:${finalReport.errors}`);
+  if (finalReport.diagnostics.some((entry) => entry.startsWith("REFERENCE_SCAN_AMBIGUOUS"))) blockers.push("REFERENCE_SCAN_AMBIGUOUS");
+  if (inactiveBytes > 5 * 1024 ** 3) blockers.push(`INACTIVE_ARTIFACT_BUDGET_EXCEEDED:${inactiveBytes}`);
+  if (blockers.length) {
+    const error = new Error(`ARTIFACT_DISK_BUDGET_EXCEEDED: ${blockers.join(",")}`);
+    error.code = "ARTIFACT_DISK_BUDGET_EXCEEDED";
+    error.report = finalReport;
+    throw error;
+  }
+  if (inactiveBytes > 2 * 1024 ** 3) logger(`[artifacts] WARNING inactive volume ${inactiveBytes} bytes exceeds 2 GiB target`);
+  const freeBytes = availableBytes(root);
+  if (freeBytes === null || freeBytes < 15 * 1024 ** 3) {
+    const error = new Error(`ARTIFACT_DISK_BUDGET_EXCEEDED: free=${freeBytes ?? "UNKNOWN"} minimum=${15 * 1024 ** 3}`);
+    error.code = "ARTIFACT_DISK_BUDGET_EXCEEDED";
+    error.report = finalReport;
+    throw error;
+  }
+  return { ...finalReport, inactiveBytes, freeBytes };
 }
 
 function main(argv = process.argv.slice(2)) {

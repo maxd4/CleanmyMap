@@ -64,9 +64,21 @@ L'inventaire présente des catégories exclusives : preuves protégées, runs
 actifs, résidus inconnus conservés, sorties régénérables supprimables et autres
 preuves conservées. Les octets uniques sont attribués une seule fois ; un
 balayage de références ambigu bloque les suppressions. Le volume cible est ≤2
-Go hors preuves protégées et runs actifs ; 5 Go déclenche une alerte, jamais une
-suppression forcée de preuve. Le cleaner ne force pas ce quota quand la
-provenance, la référence ou l'activité reste incertaine.
+Gio hors preuves protégées et runs actifs. Avant Playwright, FULL/DEPLOY,
+coverage et audit qualité, le runner exécute ce cleaner puis observe à nouveau
+le budget. Plus de 5 Gio d'artefacts inactifs ou moins de 15 Gio libres bloque
+le lancement ; plus de 2 Gio inactifs avertit sans supprimer de preuve. Chaque
+matérialisation dynamique est limitée à 10 Gio et surveillée toutes les
+5 secondes ; sous 3 Gio libres, le processus enfant reçoit SIGTERM et son arbre
+est arrêté. Les rapports Playwright/logs ciblés expirent après 7 jours et les
+diagnostics compacts après 30 jours. L'owner qualité conserve ses 3 SHA récents,
+la preuve complète la plus récente et les preuves actives. Les références trop
+volumineuses ou ambiguës, backups, exports, preuves liées, owners inconnus et
+travaux concurrents restent protégés ; aucune campagne lourde n'est relancée si
+le nettoyage ne ramène pas le volume sous le seuil bloquant. Chaque run
+Playwright utilise un dossier d'exécution dédié et un moniteur l'arrête à 10 Gio
+ou sous 3 Gio libres. Les producteurs de logs sont plafonnés à 32 Mio par
+fichier (les appels existants allouent au plus 8 Mio).
 
 ## Verrous Git
 

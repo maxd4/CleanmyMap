@@ -1,7 +1,10 @@
+import fs from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 import { createRejectedCookieConsentStorageState } from "./e2e/browser-validation-consent.mjs";
 import { loadWebEnvironment } from "./e2e/clerk-environment.mjs";
 import { buildClerkCampaignId, resolveClerkExecutionId, resolveClerkRunArtifacts } from "./e2e/clerk-lifecycle.mjs";
+import { prepareHeavyArtifactBudget } from "./scripts/dev/artifacts-lifecycle.mjs";
+import { startArtifactBudgetMonitor } from "./scripts/ci/candidate-lifecycle.mjs";
 
 const clerkEnvironmentSource = loadWebEnvironment();
 console.log(`CLERK_ENV_SOURCE=${clerkEnvironmentSource.envFileSource}; keyPair=${clerkEnvironmentSource.clerkKeySource}`);
@@ -10,6 +13,19 @@ process.env.CMM_PLAYWRIGHT_EXECUTION_ID = clerkExecutionId;
 const clerkCampaignId = buildClerkCampaignId(clerkExecutionId);
 process.env.CMM_E2E_CLERK_CAMPAIGN_ID = clerkCampaignId;
 const clerkArtifacts = resolveClerkRunArtifacts(clerkCampaignId);
+prepareHeavyArtifactBudget({ root: process.cwd() });
+const playwrightRunRoot = `artifacts/playwright/results/${clerkExecutionId}`;
+fs.mkdirSync(playwrightRunRoot, { recursive: true });
+const playwrightBudgetMonitor = startArtifactBudgetMonitor({
+  root: process.cwd(),
+  runRoot: playwrightRunRoot,
+  stop: ({ reason }) => {
+    console.error(`[playwright] ARTIFACT_BUDGET_STOP: ${reason}`);
+    process.kill(process.pid, "SIGINT");
+  },
+});
+playwrightBudgetMonitor.check();
+process.once("exit", () => playwrightBudgetMonitor.stop());
 
 const qaPreviewIsolation = process.env.CMM_PLAYWRIGHT_QA_PREVIEW === "1";
 const baseURL = process.env.PLAYWRIGHT_BASE_URL?.trim() || (qaPreviewIsolation ? "http://127.0.0.1:3000" : "http://localhost:3000");
@@ -34,12 +50,12 @@ export default defineConfig({
   // Clerk identities and ephemeral PostgreSQL fixtures are intentionally shared;
   // keep scenarios sequential until each domain owns independent records.
   workers: 1,
-  outputDir: "artifacts/playwright/results",
+  outputDir: playwrightRunRoot,
   reporter: process.env.CI
     ? [
         ["line"],
-        ["html", { open: "never", outputFolder: "artifacts/playwright/report" }],
-        ["json", { outputFile: "artifacts/playwright/results.json" }],
+        ["html", { open: "never", outputFolder: `artifacts/playwright/report/${clerkExecutionId}` }],
+        ["json", { outputFile: `artifacts/playwright/results/${clerkExecutionId}.json` }],
         ["./scripts/ci/playwright-compact-diagnostics.mjs"],
       ]
     : "line",

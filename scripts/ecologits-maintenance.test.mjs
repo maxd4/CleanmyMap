@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { check, compareModels, validateReleaseTarget, versionFromTag } from "./ecologits-maintenance.mjs";
+
+test("release resolution requires an exact npm version and matching GitHub tag", () => {
+  assert.equal(versionFromTag("ecologits-v3.1.0"), "3.1.0");
+  assert.equal(versionFromTag("main"), null);
+  assert.doesNotThrow(() => validateReleaseTarget("3.1.0", "3.1.0", "ecologits-v3.1.0"));
+  assert.throws(() => validateReleaseTarget("9.9.9", undefined, "ecologits-v9.9.9"), /not installable/);
+  assert.throws(() => validateReleaseTarget("3.1.0", "3.1.0", "ecologits-v3.1.1"), /does not identify/);
+});
+
+test("model comparison reports additions, removals, architecture, warning and deployment changes", () => {
+  const before = { aliases: [], models: [
+    { provider: "p", name: "old", architecture: { type: "dense" }, warnings: null, deployment: { tps: null } },
+    { provider: "p", name: "changed", architecture: { type: "dense" }, warnings: null, deployment: { tps: null } },
+  ] };
+  const after = { aliases: [{ alias: "new" }], models: [
+    { provider: "p", name: "new", architecture: { type: "moe" }, warnings: null, deployment: { tps: 4 } },
+    { provider: "p", name: "changed", architecture: { type: "moe" }, warnings: ["model-arch-not-released"], deployment: { tps: 5 } },
+  ] };
+  const report = compareModels(before, after);
+  assert.deepEqual(report.added, ["p/new"]);
+  assert.deepEqual(report.removed, ["p/old"]);
+  assert.deepEqual(report.modified, ["p/changed"]);
+  assert.deepEqual(report.changedFields.map(({ field }) => field), ["architecture", "warnings", "deployment"]);
+  assert.equal(report.aliasesBefore, 0);
+  assert.equal(report.aliasesAfter, 1);
+});
+
+test("network failures remain explicit errors and cannot appear as a successful current check", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => { throw new Error("offline fixture"); };
+  await assert.rejects(check(), /offline fixture/);
+});

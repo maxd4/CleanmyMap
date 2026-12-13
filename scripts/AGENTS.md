@@ -505,8 +505,23 @@ les chemins suivis, les liens, l'activité et l'empreinte. La politique
 quality-audits reste gérée par son owner canonique ; preuves de publication,
 déploiement et chantier ouvert, backups, exports, références ambiguës et
 provenance inconnue restent protégés. Le volume visé est ≤2 Go hors preuves
-protégées et sorties actives ; 5 Go déclenche une alerte sans sacrifier une
-preuve pour atteindre le quota.
+protégées et sorties actives. Le budget est contraignant : avant Playwright,
+FULL/DEPLOY, coverage ou audit qualité, le runner exécute le cleaner canonique,
+réobserve le volume puis bloque au-delà de 5 Gio inactifs ou sous 15 Gio libres.
+Au-delà de 2 Gio inactifs il signale le dépassement sans supprimer de preuve.
+Les materializations dynamiques sont surveillées : plafond de 10 Gio par run
+et arrêt contrôlé dès que l'espace libre passe sous 3 Gio. Les candidats
+abandonnés gardent le délai minimal de 24 h. Ces seuils sont partagés depuis
+`candidate-lifecycle.mjs`; les familles visibles sont toutes sorties par
+l'inventaire, sans troncature des lignes de volume. Une référence trop grande,
+illisible ou ambiguë bloque la suppression. Les outputs Playwright/logs bruts
+expirent après 7 jours et diagnostics compacts après 30 jours ; l'owner
+quality-audits conserve les 3 SHA récents et les preuves complètes/actives.
+Les runs Playwright écrivent chacun sous un identifiant d'exécution dédié ; le
+collecteur de logs borne une capture à 32 Mio au maximum (les producteurs
+existants utilisent 4 ou 8 Mio).
+Backups, exports, preuves liées, owners actifs ou inconnus et travaux
+concurrents restent protégés.
 
 Validation locale des scripts lorsque les tests associés existent : commencer
 par lancer directement le fichier de test associé s'il est autonome (`node

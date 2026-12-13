@@ -221,7 +221,7 @@ function computeEcologitsModelTextImpacts(
       abioticDepletionKgSbEq: ecologitsImpacts.embodiedAdpeKgSbEq,
     },
     textDiagnostic: ecologitsImpacts.diagnostic,
-    methodologyNote: `Architecture ${architectureScenario?.evidence ?? "catalogue"} (${architectureScenario?.activeParametersBillion ?? modelRecord?.architecture.activeParametersBillion}B paramètres actifs / ${architectureScenario?.totalParametersBillion ?? modelRecord?.architecture.totalParametersBillion}B totaux; source ${architectureScenario?.source ?? "catalogue CleanMyMap"}), évaluée sur ${outputTokens} tokens générés selon le DAG officiel EcoLogits v3.0.0.`,
+    methodologyNote: `Architecture ${architectureScenario?.evidence ?? "catalogue"} (${architectureScenario?.activeParametersBillion ?? modelRecord?.architecture.activeParametersBillion}B paramètres actifs / ${architectureScenario?.totalParametersBillion ?? modelRecord?.architecture.totalParametersBillion}B totaux; source ${architectureScenario?.source ?? "catalogue CleanMyMap"}), évaluée sur ${outputTokens} tokens générés selon le DAG officiel EcoLogits ${ECOLOGITS_METADATA.version}.`,
     usedOfficialEcologitsFormula: ecologitsImpacts.isEcologitsCompliant,
     ecologitsCalculationTrace: ecologitsImpacts.calculationTrace,
   });
@@ -423,10 +423,10 @@ function computeTextImpacts(
     if (typeof resolvedOutputTokens === "number" && resolvedOutputTokens > 0) {
       notes.push(`EcoLogits par requête non appliqué : seuls les ${resolvedOutputTokens} tokens générés sont pris comme volume de sortie, mais ils ne sont pas explicitement qualifiés PER_REQUEST pour une seule requête. L'agrégat non ventilé reste un scénario générique hypothétique (PROXY_SCENARIO).`);
     } else {
-      notes.push(`Modèle ${modelRecord?.name ?? input.modelId ?? "inconnu"} sélectionné sans nombre de tokens générés explicite (outputTokens absent ou nul) : les tokens d'entrée ou totaux (${textTokens} tokens) ne sont jamais assimilés à des tokens de sortie dans EcoLogits v3.0.0. Bascule sur le scénario énergétique générique hypothétique (${scenario}, PROXY_SCENARIO).`);
+      notes.push(`Modèle ${modelRecord?.name ?? input.modelId ?? "inconnu"} sélectionné sans nombre de tokens générés explicite (outputTokens absent ou nul) : les tokens d'entrée ou totaux (${textTokens} tokens) ne sont jamais assimilés à des tokens de sortie dans EcoLogits ${ECOLOGITS_METADATA.version}. Bascule sur le scénario énergétique générique hypothétique (${scenario}, PROXY_SCENARIO).`);
     }
   } else if (modelRecord && !hasDocumentedModel) {
-    notes.push(`L'architecture du modèle ${modelRecord.name} n'est pas publiée par son éditeur : aucune conformité EcoLogits v3.0.0 n'est revendiquée ; bascule sur le scénario énergétique générique hypothétique (${scenario}, PROXY_SCENARIO).`);
+    notes.push(`L'architecture du modèle ${modelRecord.name} n'est pas publiée par son éditeur : aucune conformité EcoLogits ${ECOLOGITS_METADATA.version} n'est revendiquée ; bascule sur le scénario énergétique générique hypothétique (${scenario}, PROXY_SCENARIO).`);
   }
 
   return computeGenericScenarioTextImpacts(textTokens, scenario, region, pue, input.datacenterWue ?? null, input.electricityFactorId, notes);
@@ -700,7 +700,7 @@ export function estimatePersonalAiFootprint(
   const methodologyTrace = {
     formula: formulaTrace,
     sources: [
-      "EcoLogits v3.0.0 (Data For Good / GenAI Impact — packages/ecologits.js/src/impacts/llm.ts)",
+      `EcoLogits ${ECOLOGITS_METADATA.version} (Data For Good / GenAI Impact — packages/ecologits.js/src/impacts/llm.ts)`,
       "EPA eGRID / EIA 2024",
       "RTE Bilan électrique 2024 (émissions directes de production)",
       "LBNL 2024 United States Data Center Energy Usage Report",
@@ -709,7 +709,7 @@ export function estimatePersonalAiFootprint(
     date: "2026-05",
     version: "personal-ai-estimator-2026.11-v4",
     limitations: [
-      "Les équations EcoLogits v3.0.0 exigent des paramètres actifs/totaux publiés et un volume explicite de tokens générés (outputTokens > 0) ; à défaut, l'estimateur bascule sur un scénario générique ou NA sans substituer inputTokens à outputTokens.",
+      `Les équations EcoLogits ${ECOLOGITS_METADATA.version} exigent des paramètres actifs/totaux publiés et un volume explicite de tokens générés (outputTokens > 0) ; à défaut, l'estimateur bascule sur un scénario générique ou NA sans substituer inputTokens à outputTokens.`,
       "La conformité EcoLogits exige une donnée textuelle explicitement qualifiée PER_REQUEST pour une seule requête ; tout agrégat non ventilé reste PROXY_SCENARIO ou NA.",
       "La mesure historique measuredEnergyKwh avec local_device n'a pas de frontière connue et n'est attribuée ni à l'IT, ni au site d'un datacenter, ni à LOCAL_WALL.",
       "Les frontières énergétiques IT_FULL, FACILITY et LOCAL_WALL sont distinctes; le facteur PUE n'est appliqué qu'à une mesure IT cloud avec une valeur de PUE disponible.",

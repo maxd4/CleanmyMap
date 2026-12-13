@@ -20,7 +20,10 @@ const CANONICAL_REFERENCE_SOURCES = Object.freeze([
   "documentation/operations/audits/validation-transverse-interactions-2026-08-29.md",
 ]);
 const MAX_REFERENCE_FILES = 5_000;
-const MAX_REFERENCE_FILE_BYTES = 512 * 1024;
+// Some durable run manifests are larger than a small report. Keep a generous
+// per-file and aggregate cap so references stay readable without unbounded IO.
+const MAX_REFERENCE_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_REFERENCE_SCAN_BYTES = 128 * 1024 * 1024;
 
 function normalized(value) { return value.replaceAll("\\", "/"); }
 
@@ -63,10 +66,33 @@ function pathStatus(root, relativePath) {
   }
 }
 
+function rawPlaywrightTargets(root, scope) {
+  if (scope === "compact-diagnostics") return [];
+  const targets = [];
+  for (const relative of RAW_PLAYWRIGHT_PATHS) {
+    const status = pathStatus(root, relative);
+    if (!status.exists) continue;
+    if (status.unsafe) { targets.push([relative, status]); continue; }
+    const absolute = resolvePathWithinRoot(root, relative, { label: "Playwright report root" });
+    const stat = fs.lstatSync(absolute);
+    if (!stat.isDirectory()) { targets.push([relative, status]); continue; }
+    let entries;
+    try { entries = fs.readdirSync(absolute, { withFileTypes: true }); }
+    catch { targets.push([relative, { exists: true, unsafe: true }]); continue; }
+    if (!entries.length) continue;
+    for (const entry of entries) {
+      const child = `${relative}/${entry.name}`;
+      targets.push([child, { exists: true, unsafe: entry.isSymbolicLink() }]);
+    }
+  }
+  return targets;
+}
+
 function referenceFiles(root) {
   const validationRoot = path.join(root, "artifacts", "validation");
   const roots = [validationRoot, path.join(root, "artifacts", "ci")];
   const found = [];
+  let bytes = 0;
   const visit = (absolute, depth) => {
     if (found.length > MAX_REFERENCE_FILES) throw new Error("REFERENCE_SCAN_LIMIT");
     const stat = fs.lstatSync(absolute);
@@ -74,6 +100,8 @@ function referenceFiles(root) {
     if (stat.isFile()) {
       if (/(?:manifest|proof|evidence|deploy|release|running|investigation|validation|diagnostic).*\.(?:json|md|txt)$/i.test(path.basename(absolute))) {
         if (stat.size > MAX_REFERENCE_FILE_BYTES) throw new Error("REFERENCE_FILE_TOO_LARGE");
+        bytes += stat.size;
+        if (bytes > MAX_REFERENCE_SCAN_BYTES) throw new Error("REFERENCE_SCAN_BYTE_LIMIT");
         found.push(absolute);
       }
       return;
@@ -99,6 +127,8 @@ function referenceFiles(root) {
     try { stat = fs.lstatSync(absolute); } catch (error) { if (error?.code === "ENOENT") continue; throw error; }
     if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("CANONICAL_REFERENCE_SOURCE_UNSAFE");
     if (stat.size > MAX_REFERENCE_FILE_BYTES) throw new Error("REFERENCE_FILE_TOO_LARGE");
+    bytes += stat.size;
+    if (bytes > MAX_REFERENCE_SCAN_BYTES) throw new Error("REFERENCE_SCAN_BYTE_LIMIT");
     found.push(absolute);
     if (found.length > MAX_REFERENCE_FILES) throw new Error("REFERENCE_SCAN_LIMIT");
   }
@@ -173,18 +203,17 @@ function inspectPlans({ root, now, tracked, references, processState, scope = "a
   if (!processSafe && scope !== "compact-diagnostics") {
     diagnostics.push(!processState?.known ? "PROCESS_STATE_UNKNOWN" : "PLAYWRIGHT_PROCESS_ACTIVE");
   }
-  const rawStatuses = scope === "compact-diagnostics" || !processSafe ? [] : RAW_PLAYWRIGHT_PATHS.map((relative) => [relative, pathStatus(root, relative)]);
+  const rawStatuses = !processSafe ? [] : rawPlaywrightTargets(root, scope);
   const unsafeRaw = rawStatuses.filter(([, status]) => status.unsafe);
-  const rawTargets = rawStatuses.filter(([, status]) => status.exists).map(([relative]) => relative);
   if (unsafeRaw.length) diagnostics.push(`PLAYWRIGHT_REPORTS_UNSAFE_PATH:${unsafeRaw.map(([relative]) => relative).join(",")}`);
-  if (rawTargets.length && !unsafeRaw.length) {
+  const rawTargets = rawStatuses.filter(([, status]) => status.exists && !status.unsafe).map(([relative]) => relative);
+  for (const relative of rawTargets) {
     try {
-      const trees = rawTargets.map((relative) => treeInfo(root, relative));
-      const refs = rawTargets.some((relative) => references.includes(relative));
-      if (refs) diagnostics.push("PLAYWRIGHT_REPORTS_REFERENCED");
-      else if (trees.some((tree) => tree.files.some((file) => isTracked(file.relativePath, tracked)))) diagnostics.push("PLAYWRIGHT_REPORTS_TRACKED");
-      else if (trees.some((tree) => now - tree.newestMtime < RAW_RETENTION_MS)) diagnostics.push("PLAYWRIGHT_REPORTS_YOUNGER_THAN_7D");
-      else plans.push({ kind: "playwright-reports", paths: rawTargets, bytes: trees.reduce((sum, tree) => sum + tree.bytes, 0), fingerprints: trees.map((tree) => tree.fingerprint), files: trees.reduce((sum, tree) => sum + tree.files.length, 0) });
+      const tree = treeInfo(root, relative);
+      if (references.includes(relative)) diagnostics.push(`PLAYWRIGHT_REPORTS_REFERENCED:${relative}`);
+      else if (tree.files.some((file) => isTracked(file.relativePath, tracked))) diagnostics.push(`PLAYWRIGHT_REPORTS_TRACKED:${relative}`);
+      else if (now - tree.newestMtime < RAW_RETENTION_MS) diagnostics.push(`PLAYWRIGHT_REPORTS_YOUNGER_THAN_7D:${relative}`);
+      else plans.push({ kind: "playwright-reports", paths: [relative], bytes: tree.bytes, fingerprints: [tree.fingerprint], files: tree.files.length });
     } catch (error) { diagnostics.push(`PLAYWRIGHT_REPORTS_PRESERVED:${error.message}`); }
   }
 

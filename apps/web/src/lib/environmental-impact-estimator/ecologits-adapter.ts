@@ -18,6 +18,7 @@ import {
   type ScientificFactorRegion,
 } from "./scientific-registry";
 import { roundPhysicalOutput } from "./physical-rounding";
+import ECOLOGITS_RECEPTION from "./ecologits-reception.json" with { type: "json" };
 
 export const ECOLOGITS_METADATA = {
   packageName: ecologitsPackage.name,
@@ -28,8 +29,9 @@ export const ECOLOGITS_METADATA = {
   license: ecologitsPackage.license,
   homeUrl: "https://ecologits.ai",
   referenceSourceUrl: "https://github.com/mlco2/ecologits.js",
-  complianceVectorsUrl:
-    "https://github.com/mlco2/ecologits.js/tree/main/spec/vectors",
+  complianceVectorsUrl: ECOLOGITS_RECEPTION.vectorsUrl,
+  specificationVersion: ECOLOGITS_RECEPTION.specificationVersion,
+  vectorsVersion: ECOLOGITS_RECEPTION.vectorsVersion,
 } as const;
 
 function finitePhysicalScalar(value: ValueOrRange | undefined, key: string): number {
@@ -115,7 +117,7 @@ export type EcologitsEvaluationReport = {
 };
 
 /**
- * Fournit une évaluation scientifique et technique vérifiable d'EcoLogits v3.0.0.
+ * Fournit une évaluation scientifique et technique vérifiable de la version EcoLogits reçue.
  */
 export function evaluateEcologitsMethodology(): EcologitsEvaluationReport {
   return {
@@ -153,7 +155,7 @@ export function evaluateEcologitsMethodology(): EcologitsEvaluationReport {
       "Inapplicable aux modalités image, audio et vidéo faute de méthode physique sourcée dans EcoLogits.",
     ],
     technicalCostAssessment:
-      "L'adaptateur appelle le DAG officiel EcoLogits.js 3.0.0 et projette ses sorties scalaires vers le contrat historique CleanMyMap. Sur le build de réception, le total des chunks client est de 13 662 250 octets bruts / 3 973 454 gzip, soit +122 525 bruts / +12 814 gzip par rapport à la baseline mesurée avant substitution.",
+      `L'adaptateur appelle le DAG officiel EcoLogits.js ${ECOLOGITS_METADATA.version} et projette ses sorties scalaires vers le contrat historique CleanMyMap. La mesure de build documentée concerne la réception antérieure et ne vaut pas mesure de cette version.`,
   };
 }
 
@@ -229,7 +231,7 @@ export function isEcologitsRequestGranularityQualified(params: {
 }
 
 export type EcologitsImpactsResult = {
-  /** Indique si le calcul a été exécuté selon les équations officielles EcoLogits v3.0.0 avec parité prouvée */
+  /** Indique si le calcul a été exécuté selon les équations officielles de la version reçue avec parité prouvée */
   isEcologitsCompliant: boolean;
   /** Nombre de GPU alloués par le dimensionnement mémoire EcoLogits, ou null si non applicable */
   gpuRequiredCount: number | null;
@@ -447,7 +449,7 @@ function resolveValidatedArchitecture(
     totalBillion <= 0
   ) {
     warnings.push(
-      `Architecture non publiée ou incomplète${params.model ? ` pour ${params.model.name}` : ""} : EcoLogits v3.0.0 exige les paramètres actifs et totaux pour dimensionner les GPU et l'énergie active. Aucun paramètre hypothétique n'est substitué.`,
+      `Architecture non publiée ou incomplète${params.model ? ` pour ${params.model.name}` : ""} : EcoLogits ${ECOLOGITS_METADATA.version} exige les paramètres actifs et totaux pour dimensionner les GPU et l'énergie active. Aucun paramètre hypothétique n'est substitué.`,
     );
     return null;
   }
@@ -461,22 +463,22 @@ function resolveValidatedArchitecture(
 
 function resolveCalculableRequest(params: EcologitsComputationParams, warnings: string[]) {
   if ((params.executionEnvironment ?? "cloud_api") === "local_device") {
-    warnings.push("Exécution locale (local_device) : les équations serveur cloud H100 (8× GPU 80 Go, 1,2 kW) d'EcoLogits v3.0.0 ne sont pas applicables à un équipement personnel. Impacts physiques et ACV retournés à NA (null).");
+    warnings.push(`Exécution locale (local_device) : les équations serveur cloud H100 (8× GPU 80 Go, 1,2 kW) d'EcoLogits ${ECOLOGITS_METADATA.version} ne sont pas applicables à un équipement personnel. Impacts physiques et ACV retournés à NA (null).`);
     return null;
   }
   const architecture = resolveValidatedArchitecture(params, warnings);
   if (!architecture) return null;
   if (params.outputTokens === null || params.outputTokens === undefined) {
-    warnings.push("Volume de génération (outputTokens) absent : EcoLogits v3.0.0 est paramétré sur les tokens générés (output_token_count) et refuse de traiter des tokens d'entrée ou un total non ventilé comme des tokens de sortie.");
+    warnings.push(`Volume de génération (outputTokens) absent : EcoLogits ${ECOLOGITS_METADATA.version} est paramétré sur les tokens générés (output_token_count) et refuse de traiter des tokens d'entrée ou un total non ventilé comme des tokens de sortie.`);
     return null;
   }
   const inputTokens = params.inputTokens ?? 0;
   if (params.outputTokens === 0 && inputTokens > 0) {
-    warnings.push("Requête sans génération (outputTokens = 0 avec inputTokens > 0) : l'équation officielle EcoLogits v3.0.0 ne modélise pas l'énergie de préfill isolée sans génération.");
+    warnings.push(`Requête sans génération (outputTokens = 0 avec inputTokens > 0) : l'équation officielle EcoLogits ${ECOLOGITS_METADATA.version} ne modélise pas l'énergie de préfill isolée sans génération.`);
     return null;
   }
   if (!isEcologitsRequestGranularityQualified(params)) {
-    warnings.push("EcoLogits v3.0.0 exige des tokens explicitement qualifiés PER_REQUEST pour une seule requête. Les agrégats non ventilés ne sont pas assimilés à une requête conforme.");
+    warnings.push(`EcoLogits ${ECOLOGITS_METADATA.version} exige des tokens explicitement qualifiés PER_REQUEST pour une seule requête. Les agrégats non ventilés ne sont pas assimilés à une requête conforme.`);
     return null;
   }
   return { ...architecture, inputTokens, outputTokens: params.outputTokens };
@@ -492,7 +494,7 @@ function appendRequestMethodologyNotes(params: EcologitsComputationParams, activ
     const cacheNote = cachedTokens === null
       ? "la ventilation du cache KV est inconnue"
       : `dont ${cachedTokens} servis depuis le KV-cache et ${inputTokens - cachedTokens} non cachés`;
-    notes.push(`Tokens d'entrée déclarés : ${inputTokens} (${cacheNote}). Conformément à EcoLogits v3.0.0, seuls les ${outputTokens} tokens générés (outputTokens) pilotent l'équation d'énergie active GPU.`);
+    notes.push(`Tokens d'entrée déclarés : ${inputTokens} (${cacheNote}). Conformément à EcoLogits ${ECOLOGITS_METADATA.version}, seuls les ${outputTokens} tokens générés (outputTokens) pilotent l'équation d'énergie active GPU.`);
   }
 }
 
@@ -513,7 +515,7 @@ function buildEcologitsFactorTrace(params: {
 }
 
 /**
- * Adaptateur de calcul d'impacts fidèle à EcoLogits v3.0.0 pour CleanMyMap.
+ * Adaptateur de calcul d'impacts fidèle à la version EcoLogits reçue pour CleanMyMap.
  *
  * - Exige une architecture documentée (paramètres actifs et totaux > 0) et un volume `outputTokens` explicite.
  * - Refuse toute extrapolation H100 sur `local_device` (retourne `null` / `NOT_CALCULABLE`).
@@ -555,7 +557,7 @@ export function computeEcologitsCompatibleImpacts(
   const directWue = params.datacenterWue ?? 0;
   const hasDirectWue = params.datacenterWue !== undefined && params.datacenterWue !== null;
 
-  // 5. Exécution du noyau mathématique officiel EcoLogits v3.0.0
+  // 5. Exécution du noyau mathématique officiel de la version EcoLogits reçue
   const raw = computeEcoLogitsDag({
     modelActiveParameterCount: activeBillion,
     modelTotalParameterCount: totalBillion,
@@ -575,7 +577,7 @@ export function computeEcologitsCompatibleImpacts(
   });
 
   notes.push(
-    `Hypothèses de déploiement EcoLogits v3.0.0 : N_GPU = ${raw.gpuRequiredCount} (mémoire requise ${roundPhysicalOutput(raw.modelRequiredMemoryGb)} Go en ${quantizationBits} bits sur GPU ${gpuMemoryGb} Go), batch_size = ${batchSize}, latence active = ${roundPhysicalOutput(raw.generationLatencySeconds)} s.`,
+    `Hypothèses de déploiement EcoLogits ${ECOLOGITS_METADATA.version} : N_GPU = ${raw.gpuRequiredCount} (mémoire requise ${roundPhysicalOutput(raw.modelRequiredMemoryGb)} Go en ${quantizationBits} bits sur GPU ${gpuMemoryGb} Go), batch_size = ${batchSize}, latence active = ${roundPhysicalOutput(raw.generationLatencySeconds)} s.`,
   );
 
   if (outputTokens === 0) {

@@ -6,6 +6,7 @@ import process from "node:process";
 import { spawnSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
+import { prepareHeavyArtifactBudget } from "../dev/artifacts-lifecycle.mjs";
 import { createRequire } from "node:module";
 
 import { assertCoverageCandidateIdentity } from "./validation-evidence.mjs";
@@ -147,5 +148,6 @@ export function runNodeCoverage({
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
+  prepareHeavyArtifactBudget({ root: repositoryRoot });
   process.exitCode = runNodeCoverage();
 }

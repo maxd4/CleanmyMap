@@ -20,6 +20,7 @@ import {
 import { inspectVercelCandidateDeployment, resolveDeployCandidate } from "./deploy-validation.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 import { gitExecutable } from "./git-executable.mjs";
+import { prepareHeavyArtifactBudget } from "../dev/artifacts-lifecycle.mjs";
 import {
   assertCandidateFilesStable,
   assertWorktreeCandidateStable,
@@ -475,6 +476,9 @@ async function runValidationModeAttempt(
   runtime = {},
 ) {
   const repositoryRoot = runtime.repositoryRoot ?? process.cwd();
+  if (["FULL", "DEPLOY"].includes(String(options.mode).toUpperCase()) && process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED !== "1") {
+    prepareHeavyArtifactBudget({ root: repositoryRoot, logger: runtime.log ?? console.log });
+  }
   if (String(options.mode).toUpperCase() === "FULL") {
     const requestedBase = options.baseRef || "origin/main";
     try {

@@ -6,7 +6,7 @@ import { execFileSync, spawn } from "node:child_process";
 import test from "node:test";
 import { CANDIDATE_MARKER, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { pruneArtifactRetention, RAW_RETENTION_MS } from "./artifact-retention.mjs";
-import { findOwnedCandidates, hasActiveNextProcess, inventoryArtifacts, metadataTree, runArtifactsLifecycle } from "./artifacts-lifecycle.mjs";
+import { findOwnedCandidates, hasActiveNextProcess, inventoryArtifacts, metadataTree, prepareHeavyArtifactBudget, runArtifactsLifecycle } from "./artifacts-lifecycle.mjs";
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifacts-lifecycle-"));
@@ -38,6 +38,15 @@ function writeArtifactReference(root, value) {
   fs.mkdirSync(directory, { recursive: true });
   fs.writeFileSync(path.join(directory, "validation-evidence.json"), JSON.stringify({ evidencePath: value }));
 }
+
+test("heavy artifact preflight runs canonical cleanup and enforces measured budgets", () => {
+  const root = fixture();
+  try {
+    const report = prepareHeavyArtifactBudget({ root, logger: () => {}, getProcessState: () => ({ known: true, active: false }) });
+    assert.equal(report.inactiveBytes, 0);
+    assert.ok(report.freeBytes >= 15 * 1024 ** 3);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
 
 test("inventory skips symlinks and preserves candidates containing links", () => {
   const root = fixture();

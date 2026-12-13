@@ -21,3 +21,9 @@ test("private log capture retains only a bounded tail and marks truncation", (co
   assert.match(content, /private diagnostic log truncated/);
   assert.doesNotMatch(content, /^x{1000}/);
 });
+
+test("private log capture refuses an unbounded allocation request", () => {
+  const child = spawnSync(process.execPath, ["scripts/ci/capture-bounded-log.mjs", "ignored.log", String(33 * 1024 * 1024)], { encoding: "utf8" });
+  assert.equal(child.status, 2);
+  assert.match(child.stderr, /Usage:/);
+});

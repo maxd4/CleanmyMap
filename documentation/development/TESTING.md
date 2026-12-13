@@ -488,9 +488,25 @@ pas suivi ni référencé, le parcours est sans erreur et tous les liens ont une
 provenance concordante. Les marqueurs historiques sans provenance de liens
 restent conservés. La rétention des
 quality-audits reste gérée par son owner canonique. Le quota cible est ≤2 Go
-hors preuves protégées et runs actifs ; au-delà de 5 Go le rapport l'alerte
-sans supprimer les preuves essentielles. Le scan récursif n'est pas ajouté
-aux hooks.
+hors preuves protégées et runs actifs. Les 5 Gio d'artefacts inactifs forment
+un seuil bloquant : avant Playwright, FULL/DEPLOY, coverage et audits qualité,
+le lanceur passe par le cleaner canonique puis vérifie de nouveau le volume et
+l'espace libre. Il bloque si le volume inactif reste supérieur à 5 Gio ou si
+moins de 15 Gio sont libres. Au-dessus de la cible de 2 Gio, il émet un
+avertissement et conserve les preuves. Les runs dynamiques sont surveillés à
+10 Gio maximum et sont interrompus proprement si l'espace libre tombe sous
+3 Gio. Le délai de 24 h des candidats abandonnés est uniforme, sans exception
+pour une simple absence de processus. Les rapports Playwright et logs ciblés
+expirent après 7 jours, diagnostics compacts après 30 jours ; la rétention des
+audits qualité reste à son owner, qui conserve les 3 SHA récents ainsi que la
+preuve complète la plus récente et les preuves actives. Les backups, exports,
+preuves référencées, owners inconnus et travaux concurrents restent préservés.
+Chaque campagne Playwright a un dossier d'exécution dédié, surveillé à 10 Gio
+et arrêté proprement sous 3 Gio libres. Les producteurs de logs limitent chaque
+fichier à 32 Mio au plus (les appels actifs allouent au plus 8 Mio).
+`artifacts:inventory` liste chaque famille avec les octets logiques et uniques.
+Les erreurs d'inventaire ou les références ambiguës interdisent toute
+suppression. Le scan récursif n'est pas ajouté aux hooks.
 
 Incident HISTORY (2026-12-06) : un nettoyage a supprimé prématurément neuf
 candidates Playwright (4,424,524,029 octets), dont huit créées depuis moins de

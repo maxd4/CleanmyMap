@@ -10,7 +10,8 @@ import { pruneArtifactRetention } from "../dev/artifact-retention.mjs";
 
 const [, , filePath, rawLimit] = process.argv;
 const limit = Number(rawLimit);
-if (!filePath || !Number.isSafeInteger(limit) || limit < 256) {
+const MAX_LOG_BYTES = 32 * 1024 * 1024;
+if (!filePath || !Number.isSafeInteger(limit) || limit < 256 || limit > MAX_LOG_BYTES) {
   process.stderr.write("Usage: capture-bounded-log.mjs <private-log-path> <max-bytes>\n");
   process.exitCode = 2;
 } else {

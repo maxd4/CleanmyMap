@@ -1,0 +1,13 @@
+{
+  "packageName": "@ecologits/ecologits.js",
+  "packageVersion": "3.1.0",
+  "pythonVersion": "0.12.0",
+  "scientificSha": "ec1a73503616b83827305e2f89b9c5da0f65d177",
+  "specificationVersion": "0.3.0",
+  "vectorsVersion": "0.3.0",
+  "releaseTag": "ecologits-v3.1.0",
+  "releaseUrl": "https://github.com/mlco2/ecologits.js/releases/tag/ecologits-v3.1.0",
+  "manifestUrl": "https://github.com/mlco2/ecologits.js/blob/ecologits-v3.1.0/spec/manifest.json",
+  "vectorsUrl": "https://github.com/mlco2/ecologits.js/tree/ecologits-v3.1.0/spec/vectors",
+  "modelRegistryUrl": "https://github.com/mlco2/ecologits/blob/0.12.0/ecologits/data/models.json"
+}

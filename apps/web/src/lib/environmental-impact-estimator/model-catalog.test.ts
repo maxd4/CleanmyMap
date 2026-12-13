@@ -249,6 +249,25 @@ describe("model-catalog", () => {
     expect(gpt4o.architecture.isReasoningModel).toBe(false);
   });
 
+  it("préserve les identités OpenAI retirées du référentiel EcoLogits et laisse le repli CMM explicite", () => {
+    for (const id of ["openai/o1", "openai/o3-mini"]) {
+      const historical = requireAiModel(id);
+      expect(historical.id).toBe(id);
+      expect(historical.architecture.isReasoningModel).toBe(true);
+      expect(resolveEcologitsModelReference(historical).status).toBe("UNAVAILABLE");
+    }
+    for (const id of ["openai/o1-2024-12-17", "openai/o3-mini-2025-01-31"]) {
+      expect(findAiModelArchitectureReference(id)?.id).toBe(id);
+      expect(resolveEcologitsReferenceIdentity({ provider: "openai", name: id.split("/").at(-1)!, exactVersion: true }).status).toBe("UNAVAILABLE");
+    }
+  });
+
+  it("conserve les avertissements architecturaux amont et ne les transforme pas en correspondance exacte", () => {
+    const vision = resolveEcologitsReferenceIdentity({ provider: "cohere", name: "c4ai-aya-vision-32b", exactVersion: true });
+    expect(vision.status).toBe("RANGE_OR_WARNING");
+    if (vision.status === "RANGE_OR_WARNING") expect(vision.architecture.warningCodes).toContain("model-arch-multimodal");
+  });
+
   it("documente l'architecture des modèles ouverts (dense et MoE)", () => {
     const mistralLarge = requireAiModel("mistralai/mistral-large-2407");
     expect(mistralLarge.architecture.type).toBe("dense");
@@ -310,7 +329,7 @@ describe("model-catalog", () => {
     expect(resolution.status).toBe("RANGE_OR_WARNING");
     if (resolution.status !== "RANGE_OR_WARNING") return;
 
-    expect(resolution.source).toContain("EcoLogits 0.11.2 via @ecologits/ecologits.js");
+    expect(resolution.source).toContain("EcoLogits 0.12.0 via @ecologits/ecologits.js");
     expect(resolution.architecture).toEqual({
       type: "moe",
       activeParametersBillion: { min: 3.8, max: 11 },
