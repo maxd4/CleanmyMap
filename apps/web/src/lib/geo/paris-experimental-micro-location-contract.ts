@@ -1,4 +1,4 @@
-export const PARIS_EXPERIMENTAL_MICRO_LOCATION_SCHEMA_VERSION = "paris-experimental-micro-locations-v1" as const;
+export const PARIS_EXPERIMENTAL_MICRO_LOCATION_SCHEMA_VERSION = "paris-experimental-micro-locations-v2" as const;
 export const PARIS_EXPERIMENTAL_MICRO_LOCATION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1_000;
 
 export type ParisExperimentalMicroLocation = {
@@ -18,7 +18,7 @@ export type ParisExperimentalMicroLocationSnapshot = {
   generatedAt: string;
   refreshedAt: string;
   rankingContribution: "inactive";
-  territorialCoverage: { country: "FR"; department: "75"; commune: "75056"; sourceGeometryPreserved: true };
+  territorialCoverage: { country: "FR"; sourceScope: "catalogue-defined"; spatialFilter: "broad_bbox_guard_only"; exactCommuneAttribution: false; sourceGeometryPreserved: true };
   sources: Array<{
     family: ParisExperimentalMicroLocation["source"];
     publisher: string;
@@ -44,8 +44,9 @@ export function isParisExperimentalMicroLocationSnapshot(
   const refreshedAt = Date.parse(candidate.refreshedAt ?? "");
   return candidate.schemaVersion === PARIS_EXPERIMENTAL_MICRO_LOCATION_SCHEMA_VERSION &&
     candidate.rankingContribution === "inactive" &&
-    candidate.territorialCoverage?.department === "75" &&
-    candidate.territorialCoverage?.commune === "75056" &&
+    candidate.territorialCoverage?.sourceScope === "catalogue-defined" &&
+    candidate.territorialCoverage?.spatialFilter === "broad_bbox_guard_only" &&
+    candidate.territorialCoverage?.exactCommuneAttribution === false &&
     Array.isArray(candidate.sources) &&
     Array.isArray(candidate.records) &&
     Number.isFinite(refreshedAt) && refreshedAt <= now && now - refreshedAt <= PARIS_EXPERIMENTAL_MICRO_LOCATION_MAX_AGE_MS &&

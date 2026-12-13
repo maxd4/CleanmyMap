@@ -37,6 +37,7 @@ test("importe les sources expérimentales, déduplique les identifiants et conse
   assert.deepEqual(snapshot.records.find((row) => row.source === "greenSpaces")?.geometry, { type: "Polygon", coordinates: [[[2.35, 48.85], [2.36, 48.85], [2.36, 48.86], [2.35, 48.85]]] });
   assert.ok(snapshot.records.every((row) => row.rankingContribution === "inactive"));
   assert.equal(snapshot.rankingContribution, "inactive");
+  assert.deepEqual(snapshot.territorialCoverage, { country: "FR", sourceScope: "catalogue-defined", spatialFilter: "broad_bbox_guard_only", exactCommuneAttribution: false, sourceGeometryPreserved: true });
 });
 
 test("un calendrier marché incomplet reste inconnu et les dates manquantes ne deviennent pas des événements passés", () => {

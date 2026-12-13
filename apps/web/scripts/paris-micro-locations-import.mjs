@@ -92,7 +92,7 @@ export function normalizeParisMicroLocations({ datasets, sourceMetadata = {}, ge
   }
   const unique = new Map();
   for (const record of records) unique.set(`${record.source}:${record.id}`, record);
-  return { schemaVersion: "paris-experimental-micro-locations-v1", generatedAt, refreshedAt: generatedAt, rankingContribution: "inactive", territorialCoverage: { country: "FR", department: "75", commune: "75056", sourceGeometryPreserved: true }, sources, records: [...unique.values()].sort((a, b) => a.source.localeCompare(b.source) || a.id.localeCompare(b.id)) };
+  return { schemaVersion: "paris-experimental-micro-locations-v2", generatedAt, refreshedAt: generatedAt, rankingContribution: "inactive", territorialCoverage: { country: "FR", sourceScope: "catalogue-defined", spatialFilter: "broad_bbox_guard_only", exactCommuneAttribution: false, sourceGeometryPreserved: true }, sources, records: [...unique.values()].sort((a, b) => a.source.localeCompare(b.source) || a.id.localeCompare(b.id)) };
 }
 
 export async function fetchParisDataset(datasetId, fetchImpl = fetch) {
