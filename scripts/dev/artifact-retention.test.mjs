@@ -108,6 +108,32 @@ test("production publication validators reject incomplete archival proof manifes
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("coverage archive retention rejects a valid proof borrowed from another SHA", () => {
+  const root = fixture();
+  const archiveSha = "4100000000000000000000000000000000000001";
+  const foreignSha = "4200000000000000000000000000000000000001";
+  const relative = `artifacts/coverage-publication/${archiveSha}`;
+  try {
+    write(root, `${relative}/summary.json`, "archive\n", 60 * 24 * 60 * 60 * 1000);
+    const result = pruneArtifactRetention({
+      root,
+      getProcessState: () => processState,
+      getReferences: () => ({ includes: () => false }),
+      logger: () => {},
+      proofValidators: {
+        coverage: ({ scope }) => scope === "web" ? {
+          proof: { candidateSha: foreignSha },
+          root: path.join(root, "artifacts", "coverage-publication", foreignSha, "web"),
+        } : (() => { throw new Error("scope proof absent"); })(),
+        duplication: () => { throw new Error("not requested"); },
+      },
+    });
+    assert.equal(result.plans.some((plan) => plan.paths.includes(relative)), false);
+    assert.equal(result.diagnostics.includes(`PUBLICATION_ARCHIVE_PROOF_OUTSIDE_ARCHIVE:${relative}:${foreignSha}`), true);
+    assert.equal(fs.existsSync(path.join(root, relative)), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifact-retention-"));
   execFileSync("git", ["init", "--quiet"], { cwd: root });
@@ -124,7 +150,9 @@ function createFixtureProofValidators(root) {
     for (const candidate of candidates) {
       try {
         const proof = JSON.parse(fs.readFileSync(candidate, "utf8"));
-        if (proof.kind === `cleanmymap-${family}-proof` && proof.candidateSha === sha) return { status: "PASS" };
+        if (proof.kind === `cleanmymap-${family}-proof` && proof.candidateSha === sha) {
+          return { status: "PASS", proof, root: path.dirname(candidate) };
+        }
       } catch { /* test fixture proof absent or invalid */ }
     }
     throw new Error("fixture proof contract invalid");

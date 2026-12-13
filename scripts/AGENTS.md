@@ -524,7 +524,9 @@ publication et duplication-publication ne sont candidates à la rétention qu'av
 un manifeste validé par le contrat complet du producteur, aucun chemin suivi
 par Git, aucun lien ni référence, un âge d'au moins
 30 jours et hors SHA courant ; les trois SHA les plus récents par famille
-restent conservés. Toute preuve mal formée ou structure inconnue reste protégée.
+restent conservés. Pour la couverture, la preuve validée doit aussi appartenir
+au dossier SHA examiné ; une preuve réutilisable d'un autre SHA ne suffit pas.
+Toute preuve mal formée ou structure inconnue reste protégée.
 Backups, exports, références ambiguës et provenance inconnue restent aussi
 protégés. Le volume visé est ≤2 Gio hors preuves protégées et sorties actives.
 Le budget est contraignant : le runner attend l'acquisition du verrou de

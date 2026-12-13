@@ -123,13 +123,22 @@ function publicationArchivePlans(root, now, tracked, references, diagnostics, pr
         const tree = treeInfo(root, relative);
         let validProof = false;
         if (family === "coverage-publication") {
+          let foreignProofSha = null;
           for (const scope of ["web", "mobile", "node", "python"]) {
             try {
-              proofValidators.coverage({ repositoryRoot: root, candidateSha: entry.name, scope, publicationRoot: path.join(root, relativeRoot) });
+              const validated = proofValidators.coverage({ repositoryRoot: root, candidateSha: entry.name, scope, publicationRoot: path.join(root, relativeRoot) });
+              const proofSha = String(validated?.proof?.candidateSha ?? "").toLowerCase();
+              const proofRoot = path.resolve(validated?.root ?? "");
+              const archiveRoot = path.resolve(root, relative);
+              if (proofSha !== entry.name.toLowerCase() || !proofRoot.startsWith(`${archiveRoot}${path.sep}`)) {
+                foreignProofSha = proofSha || "UNKNOWN";
+                continue;
+              }
               validProof = true;
               break;
             } catch { /* absent or invalid scope proofs do not establish an archive contract */ }
           }
+          if (!validProof && foreignProofSha) diagnostics.push(`PUBLICATION_ARCHIVE_PROOF_OUTSIDE_ARCHIVE:${relative}:${foreignProofSha}`);
         } else {
           try {
             proofValidators.duplication({ repositoryRoot: root, candidateSha: entry.name, publicationRoot: path.join(root, relativeRoot) });

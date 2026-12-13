@@ -131,4 +131,48 @@ describe("Playwright Next validation config", () => {
       fs.rmSync(outputRoot, { recursive: true, force: true });
     }
   });
+
+  it("isolates and monitors the QA preview Next server through the shared runner", async () => {
+    const runId = randomUUID();
+    const repositoryRoot = fileURLToPath(new URL("../..", import.meta.url));
+    const outputRoot = path.join(repositoryRoot, "artifacts", "playwright", `qa-preview-budget-test-${runId}`);
+    let child;
+    let spawnOptions;
+    let monitoredRoots;
+    try {
+      const result = await runPlaywrightNextValidation({
+        profile: "qa-preview",
+        runId,
+        nextMode: "dev",
+        port: "3000",
+        outputRoots: [outputRoot],
+        prepareBudget: () => {},
+        pruneRetention: () => {},
+        startMonitor: (options) => {
+          monitoredRoots = options.runRoots;
+          return { check() {}, stop() {} };
+        },
+        spawnProcess: (_executable, _args, options) => {
+          spawnOptions = options;
+          child = new EventEmitter();
+          child.pid = process.pid;
+          child.kill = () => true;
+          setImmediate(() => {
+            child.emit("spawn");
+            setImmediate(() => child.emit("close", 0, null));
+          });
+          return child;
+        },
+      });
+      assert.equal(result, 0);
+      assert.equal(spawnOptions.cwd, path.join(repositoryRoot, "apps", "web"));
+      assert.equal(spawnOptions.env.CMM_QA_PREVIEWS, "1");
+      assert.equal(spawnOptions.env.CMM_QA_BIND_HOST, "127.0.0.1");
+      assert.match(spawnOptions.env.NEXT_DIST_DIR, /artifacts\/validation\/playwright-next\/.+\/next$/);
+      assert.equal(monitoredRoots.length, 2);
+      assert.equal(monitoredRoots.some((root) => root.includes("qa-preview-budget-test-")), true);
+      assert.equal(monitoredRoots.some((root) => root.includes(".run-")), true);
+      assert.equal(existsSync(new URL(`../../artifacts/validation/playwright-next/${runId}`, import.meta.url)), false);
+    } finally { fs.rmSync(outputRoot, { recursive: true, force: true }); }
+  });
 });

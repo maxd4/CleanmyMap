@@ -94,6 +94,9 @@ la source de vérité des procédures, commandes et contrats E2E.
   supprimé seulement après fermeture du processus serveur. Une interruption
   arrête et attend l'enfant avant cleanup ; un résidu inattendu reste marqué et
   protégé jusqu'à vérification d'inactivité.
+  Le mode `CMM_PLAYWRIGHT_QA_PREVIEW=1` passe aussi par ce runner commun : le
+  build Next QA preview, les résultats et le rapport HTML sont surveillés dans
+  le même budget du run, puis le build temporaire est nettoyé après fermeture.
 - Les traces, vidéos, rapports bruts et diagnostics ne sont jamais effacés par
   un nettoyage workspace générique. Le lifecycle dédié expire les rapports
   bruts après 7 jours et les diagnostics compacts après 30 jours, uniquement

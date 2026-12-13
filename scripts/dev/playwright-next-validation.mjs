@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { CANDIDATE_FAMILIES, createCandidateMaterialization } from "../ci/candidate-lifecycle.mjs";
@@ -11,6 +12,7 @@ import { prepareHeavyArtifactBudget } from "./artifacts-lifecycle.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const webRoot = path.join(repositoryRoot, "apps", "web");
+const webRequire = createRequire(path.join(webRoot, "package.json"));
 
 function toPosixPath(value) {
   return value.split(path.sep).join("/");
@@ -102,7 +104,8 @@ export function createRunScopedProfile(profile, runId = randomUUID()) {
   return `${profile}-${runId}`;
 }
 
-export async function runPlaywrightNextValidation({ profile, serverArgs = [], runId = randomUUID(), spawnProcess = spawn, outputRoots = resolveOutputRoots(), prepareBudget = prepareHeavyArtifactBudget, startMonitor = startArtifactBudgetMonitor, monitorOptions = {}, pruneRetention = pruneArtifactRetention } = {}) {
+export async function runPlaywrightNextValidation({ profile, serverArgs = [], runId = randomUUID(), spawnProcess = spawn, outputRoots = resolveOutputRoots(), prepareBudget = prepareHeavyArtifactBudget, startMonitor = startArtifactBudgetMonitor, monitorOptions = {}, pruneRetention = pruneArtifactRetention, nextMode = null, port = process.env.PORT ?? "3000" } = {}) {
+  if (nextMode !== null && !["dev", "start"].includes(nextMode)) throw new Error("PLAYWRIGHT_NEXT_MODE_INVALID");
   const runProfile = createRunScopedProfile(profile, runId);
   prepareBudget({ root: repositoryRoot });
   const { env, lifecycle } = await createPlaywrightNextValidationConfig(runProfile, runId);
@@ -142,11 +145,21 @@ export async function runPlaywrightNextValidation({ profile, serverArgs = [], ru
     });
     monitor.check();
     if (budgetStopReason) throw new Error(`ARTIFACT_BUDGET_STOP:${budgetStopReason}`);
-    server = spawnProcess(
-      process.execPath,
-      [path.join(repositoryRoot, "scripts", "dev", "dev-with-fallback-port.mjs"), ...serverArgs],
-      { cwd: repositoryRoot, env, stdio: "inherit" },
-    );
+    const executableArgs = nextMode
+      ? [webRequire.resolve("next/dist/bin/next"), nextMode, "--hostname", "127.0.0.1", "--port", String(port), ...serverArgs]
+      : [path.join(repositoryRoot, "scripts", "dev", "dev-with-fallback-port.mjs"), ...serverArgs];
+    const serverEnv = nextMode ? {
+      ...env,
+      CMM_QA_PREVIEWS: "1",
+      CMM_QA_BIND_HOST: "127.0.0.1",
+      HOSTNAME: "127.0.0.1",
+      PORT: String(port),
+    } : env;
+    server = spawnProcess(process.execPath, executableArgs, {
+      cwd: nextMode ? webRoot : repositoryRoot,
+      env: serverEnv,
+      stdio: "inherit",
+    });
     server.once("error", (error) => resolveExit({ error }));
     server.once("spawn", () => {
       try { lifecycle.setChildProcess(server.pid, true); }
