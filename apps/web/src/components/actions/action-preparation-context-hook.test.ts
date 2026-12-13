@@ -17,8 +17,8 @@ import { loadPreparationAction, useActionPreparationContext } from "./action-pre
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-function ContextHarness({ actionId, onReady }: { actionId: string | null; onReady: (value: ReturnType<typeof useActionPreparationContext>) => void }) {
-  const value = useActionPreparationContext({ defaultActorName: "Test", actionId });
+function ContextHarness({ actionId, initialMapLocation, onReady }: { actionId: string | null; initialMapLocation?: { latitude: number; longitude: number }; onReady: (value: ReturnType<typeof useActionPreparationContext>) => void }) {
+  const value = useActionPreparationContext({ defaultActorName: "Test", actionId, initialMapLocation });
   useEffect(() => onReady(value), [onReady, value]);
   return null;
 }
@@ -35,6 +35,28 @@ function action(id: string, locationLabel: string) {
 }
 
 describe("action preparation request sharing", () => {
+  it("uses a validated map point only for a new action without a draft or planner handoff", async () => {
+    fetchActionById.mockReset();
+    loadDraftSnapshot.mockReset().mockReturnValue(null);
+    saveDraft.mockReset().mockReturnValue("2026-10-21T09:00:00.000Z");
+    let latest!: ReturnType<typeof useActionPreparationContext>;
+    let renderer!: ReturnType<typeof create>;
+    await act(async () => {
+      renderer = create(createElement(ContextHarness, {
+        actionId: null,
+        initialMapLocation: { latitude: 48.8566, longitude: 2.3522 },
+        onReady: (value) => { latest = value; },
+      }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(latest.preparationContext.locationLabel).toBe("Point choisi sur la carte");
+    expect(latest.preparationContext.latitude).toBe("48.8566");
+    expect(latest.preparationContext.longitude).toBe("2.3522");
+    expect(latest.preparationContext.initialMapHint).toBe(true);
+    await act(async () => renderer.unmount());
+  });
+
   it("reuses one logical request when context and form hydrate together", async () => {
     const action = { id: "action-1" };
     fetchActionById.mockResolvedValue(action);
@@ -61,11 +83,11 @@ describe("action preparation request sharing", () => {
     let latest!: ReturnType<typeof useActionPreparationContext>;
     let renderer!: ReturnType<typeof create>;
     act(() => {
-      renderer = create(createElement(ContextHarness, { actionId: "action-late-a", onReady: (value) => { latest = value; } }));
+      renderer = create(createElement(ContextHarness, { actionId: "action-late-a", initialMapLocation: { latitude: 48.8566, longitude: 2.3522 }, onReady: (value) => { latest = value; } }));
     });
     await act(async () => { await Promise.resolve(); });
     act(() => {
-      renderer.update(createElement(ContextHarness, { actionId: "action-current-b", onReady: (value) => { latest = value; } }));
+      renderer.update(createElement(ContextHarness, { actionId: "action-current-b", initialMapLocation: { latitude: 48.8566, longitude: 2.3522 }, onReady: (value) => { latest = value; } }));
     });
     resolveFirst(action("action-late-a", "Lieu A"));
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });

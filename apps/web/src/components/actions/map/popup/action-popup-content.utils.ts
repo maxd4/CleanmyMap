@@ -15,6 +15,6 @@ export function buildActionUpdateHref(
   }
 
   const observationUrl = `/signalement?lat=${coords.latitude}&lng=${coords.longitude}`;
-  const actionUrl = `/actions/new?lat=${coords.latitude}&lng=${coords.longitude}`;
+  const actionUrl = `/actions/new?panel=itineraire&lat=${coords.latitude}&lng=${coords.longitude}`;
   return hasPollution || isAction ? actionUrl : observationUrl;
 }

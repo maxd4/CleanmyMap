@@ -52,6 +52,7 @@ vi.mock("@/components/actions/action-creation-shell", () => ({
       "data-event-id": String(props.linkedEventId ?? ""),
       "data-initial-tab": String(props.initialTab ?? ""),
       "data-initial-panel": String(props.initialPanel ?? ""),
+      "data-initial-map-location": props.initialMapLocation ? `${(props.initialMapLocation as { latitude: number }).latitude},${(props.initialMapLocation as { longitude: number }).longitude}` : "",
       "data-initial-section": String(props.initialSection ?? ""),
       "data-sign-in-href": String(props.signInHref ?? ""),
       "data-sign-up-href": String(props.signUpHref ?? ""),
@@ -60,6 +61,7 @@ vi.mock("@/components/actions/action-creation-shell", () => ({
 }));
 
 import NewActionPage from "./page";
+import { resolveInitialMapLocation } from "./page-context";
 
 const source = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
 
@@ -82,6 +84,21 @@ describe("action creation entry point", () => {
     expect(source).not.toContain('initialRecordType={initialRecordType}');
     expect(source).not.toContain("getSupabaseServerClient()");
     expect(source).not.toContain("loadActionById");
+  });
+
+  it("accepts only a single valid latitude and longitude for map-origin prefill", () => {
+    expect(resolveInitialMapLocation({ lat: "48.8566", lng: "2.3522" })).toEqual({ latitude: 48.8566, longitude: 2.3522 });
+    expect(resolveInitialMapLocation({ lat: "", lng: "2.3522" })).toBeNull();
+    expect(resolveInitialMapLocation({ lat: ["48.8", "48.9"], lng: "2.3" })).toBeNull();
+    expect(resolveInitialMapLocation({ lat: "91", lng: "2.3" })).toBeNull();
+  });
+
+  it("passes the map point to the canonical itinerary form", async () => {
+    const html = renderWithPreferences(await NewActionPage({
+      searchParams: Promise.resolve({ panel: "itineraire", lat: "48.8566", lng: "2.3522" }),
+    }));
+    expect(html).toContain('data-initial-panel="itineraire"');
+    expect(html).toContain('data-initial-map-location="48.8566,2.3522"');
   });
 
   it("keeps the action metadata in French", () => {

@@ -245,10 +245,13 @@ describe("RouteSection explainability wiring", () => {
 
   it("keeps an existing action id in the planner handoff navigation", () => {
     expect(buildPlannerActionHref("action-42", { type: "free" })).toBe(
-      "/actions/new?from=planner&actionId=action-42",
+      "/actions/new?from=planner&panel=itineraire&actionId=action-42",
     );
     expect(buildPlannerActionHref(undefined, { type: "free" })).toBe(
-      "/actions/new?from=planner",
+      "/actions/new?from=planner&panel=itineraire",
+    );
+    expect(buildPlannerActionHref(undefined, { type: "event-centered", eventId: "event-7" })).toBe(
+      "/actions/new?from=planner&panel=itineraire&fromEventId=event-7",
     );
   });
 

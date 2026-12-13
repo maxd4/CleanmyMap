@@ -24,6 +24,10 @@ Ne pas remplacer Leaflet, le fond CARTO ni la géométrie actuelle. `apps/web/sr
 
 **Arbitrage :** le souhait initial d'une grille hexagonale ou régulière est conservé comme option uniquement pour une source qui possède réellement cette unité. Pour le pilote existant, garder les tronçons ; pour une source IRIS/arrondissement, utiliser sa résolution native. Ni interpolation en heatmap continue, ni nouvelle grille qui simule une précision. Ne pas créer un second modèle de classement dans React, ni convertir des facteurs théoriques en mesures.
 
+### État d’intégration vérifié — décembre 2026
+
+Le planner canonique ouvre depuis la carte des actions avec une paire de coordonnées complète et bornée, et depuis un événement avec `fromEventId`; les deux liens ciblent `/actions/new?panel=itineraire`. Le formulaire ne reprend le point cartographique que pour une nouvelle action vierge et préserve le brouillon, l’action reprise et le handoff existant. La projection de risque affiche ses catégories et explications existantes et propose une bascule de visibilité sans relancer le calcul. Les tracés de groupes, variantes et points restent ceux de `RouteMap`. Ces accès et le contrôle sont couverts par des tests ciblés de rendu et de contrat d’URL. Les parcours navigateur R14/R15 restent à recevoir ; cette mise à jour ne promeut pas le plan en `CURRENT`.
+
 ## Catalogue et règles de restitution
 
 | Famille / calque | Géométrie et information attendue | Disponibilité et limites |

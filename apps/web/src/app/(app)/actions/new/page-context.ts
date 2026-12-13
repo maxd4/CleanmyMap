@@ -36,6 +36,7 @@ type ActionUserMetadata = {
 
 export type NewActionPageContext = {
   params?: NewActionPageSearchParams;
+  initialMapLocation: { latitude: number; longitude: number } | null;
   fromEventId?: string;
   actionId?: string;
   duplicateFromActionId?: string;
@@ -73,6 +74,7 @@ export async function resolveNewActionPageContext(
   searchParams?: Promise<NewActionPageSearchParams>,
 ): Promise<NewActionPageContext> {
   const params = searchParams ? await searchParams : undefined;
+  const initialMapLocation = resolveInitialMapLocation(params);
   const fromEventId = resolveSingleSearchParam(params?.["fromEventId"]);
   const from = resolveSingleSearchParam(params?.["from"]);
   const actionId = resolveSingleSearchParam(params?.["actionId"]);
@@ -105,6 +107,7 @@ export async function resolveNewActionPageContext(
 
   return {
     params,
+    initialMapLocation,
     fromEventId,
     actionId,
     duplicateFromActionId,
@@ -125,6 +128,19 @@ export async function resolveNewActionPageContext(
     signUpHref: buildSignUpRedirectHref(returnUrl),
     pageTemplateV2Enabled,
   };
+}
+
+export function resolveInitialMapLocation(params?: NewActionPageSearchParams): { latitude: number; longitude: number } | null {
+  const singleNumber = (value: string | string[] | undefined): number | null => {
+    const raw = Array.isArray(value) ? value.length === 1 ? value[0] : undefined : value;
+    if (typeof raw !== "string" || !raw.trim()) return null;
+    const numeric = Number(raw);
+    return Number.isFinite(numeric) ? numeric : null;
+  };
+  const latitude = singleNumber(params?.lat);
+  const longitude = singleNumber(params?.lng);
+  if (latitude === null || longitude === null || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
+  return { latitude, longitude };
 }
 async function resolveActionCreationRoute({
   actionId,

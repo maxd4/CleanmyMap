@@ -30,6 +30,7 @@ export type ActionCreationShellProps = Omit<
   navigationMode?: "route" | "embedded";
   onActionCreated?: (actionId: string) => void;
   tabSearchParams?: Record<string, string | string[] | undefined>;
+  initialMapLocation?: { latitude: number; longitude: number } | null;
   localDevAuth?: LocalDevAuthState;
   sectionsEnabled?: boolean;
   territoryPreference?: TerritoryLocationPreference | null;

@@ -1,5 +1,9 @@
 # CANDIDAT v3 : formulaire unique, suppression des interfaces de revue redondantes
 
+## État de réconciliation sur le checkout courant
+
+La composition v3 est déjà présente dans les owners du formulaire canonique : page unique, terrain et météo dans leur ordre fonctionnel, formalités conservées, bloc de revue/récapitulatif/suggestions génériques/aperçu redondant absent, éditeur d’équipes partagé avec le registre. Le script `prepare-patch.py` rencontre une empreinte divergente dans `action-route-entry-panel.tsx`; son patch n’a pas été appliqué. La réconciliation s’est faite à partir des sources courantes et des tests existants. Les tests Web ciblés et le typecheck passent. La réception UI desktop/mobile reste bloquée par le préflight d’artefacts ; garder les candidats jusqu’à obtention des preuves responsive et vérification métier restantes.
+
 Cette version remplace les v1 et v2 du même dossier. La décision utilisateur autorise désormais la suppression de la revue et du récapitulatif. Les autres arbitrages sont détaillés ci-dessous. Si une version précédente est déjà intégrée, réconcilier ses modifications avec la v3 et ne pas réappliquer les patches reçus.
 
 Base observée sur main : 47077e92b9fa8fa210127aa848b4a18ba47b3455. Ce lot remplace la composition en deux étapes, pas les contrats métier ni le cycle de vie de l'action. Aucun commit ni déploiement n'a été effectué par ChatGPT.

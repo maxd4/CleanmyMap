@@ -53,6 +53,7 @@ export default async function NewActionPage({
       initialTab={context.initialTab}
       initialSpace={context.initialSpace}
       tabSearchParams={context.params}
+      initialMapLocation={context.initialMapLocation}
       localDevAuth={context.localDevAuth}
       sectionsEnabled={context.sectionsEnabled}
       isAuthenticated={context.isAuthenticated}

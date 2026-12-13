@@ -26,7 +26,7 @@ const popupBodyProps = (overrides: Partial<PopupBodyProps> = {}): PopupBodyProps
   notes: null,
   observedAt: "08/04/2026",
   sourceLabel: "Source: actions",
-  updateHref: "/actions/new?lat=48.8566&lng=2.3522",
+  updateHref: "/actions/new?panel=itineraire&lat=48.8566&lng=2.3522",
   hasPollution: true,
   isAction: true,
   ...overrides,
@@ -479,7 +479,7 @@ describe("action popup presentation", () => {
 describe("buildActionUpdateHref", () => {
   it("returns the action creation url when coordinates are valid", () => {
     expect(buildActionUpdateHref(true, { latitude: 48.8566, longitude: 2.3522 })).toBe(
-      "/actions/new?lat=48.8566&lng=2.3522",
+      "/actions/new?panel=itineraire&lat=48.8566&lng=2.3522",
     );
   });
 
@@ -492,7 +492,7 @@ describe("buildActionUpdateHref", () => {
   it("does not add clean-place mode for a new action context", () => {
     expect(
       buildActionUpdateHref(false, { latitude: 48.8566, longitude: 2.3522 }, true),
-    ).toBe("/actions/new?lat=48.8566&lng=2.3522");
+    ).toBe("/actions/new?panel=itineraire&lat=48.8566&lng=2.3522");
   });
 
   it("returns null when coordinates are missing", () => {

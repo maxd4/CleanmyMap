@@ -399,6 +399,8 @@ La navigation Web au clavier est exécutée dans l’E2E ; rôles et annonces Mo
 
 Le lien de bas de page « Historique terrain » ouvre /actions/history.
 
+La carte des actions ouvre le panneau itinéraire de ce formulaire en transmettant une latitude/longitude complète et bornée. Le lieu proposé ne remplace jamais l’action reprise, le brouillon ou le handoff du planner. Les cartes d’événements transmettent `fromEventId` au même formulaire ; le contrôle de l’événement reste effectué par son owner serveur. Le planner et le portail organisation embarquent le shell canonique et conservent leur contexte de retour.
+
 ## Concision progressive
 
 Le message du parcours guidé conserve visible la possibilité de quitter puis

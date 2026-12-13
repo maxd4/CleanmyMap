@@ -44,9 +44,11 @@ export function loadPreparationAction(actionId: string): Promise<ActionEditorRec
 export function useActionPreparationContext({
   defaultActorName,
   actionId,
+  initialMapLocation,
 }: {
   defaultActorName: string;
   actionId: string | null;
+  initialMapLocation?: { latitude: number; longitude: number } | null;
 }): {
   preparationContext: ActionPreparationContext;
   setPreparationContext: Dispatch<SetStateAction<ActionPreparationContext>>;
@@ -81,12 +83,21 @@ export function useActionPreparationContext({
       }
       const draftSnapshot = loadDraftSnapshot(fallback, "action", actionId);
       if (!active) return;
-      const nextContext = buildActionPreparationContext({
+      let nextContext = buildActionPreparationContext({
         action,
         draft: draftSnapshot?.form,
         plannerHandoff,
         draftOverridesAction: Boolean(actionId && draftSnapshot),
       });
+      if (!actionId && !action && !draftSnapshot && !plannerHandoff && initialMapLocation) {
+        nextContext = {
+          ...nextContext,
+          locationLabel: "Point choisi sur la carte",
+          latitude: String(initialMapLocation.latitude),
+          longitude: String(initialMapLocation.longitude),
+          initialMapHint: true,
+        };
+      }
       persistedDraftSignatureRef.current = actionId || draftSnapshot
         ? preparationDraftSignature(nextContext, draftSnapshot?.form ?? fallback)
         : null;
@@ -96,7 +107,7 @@ export function useActionPreparationContext({
     };
     void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ loadContext().catch(() => undefined);
     return () => { active = false; };
-  }, [actionId, defaultActorName, reloadGeneration]);
+  }, [actionId, defaultActorName, initialMapLocation, reloadGeneration]);
 
   useEffect(() => {
     if (!preparationContextReady) return;

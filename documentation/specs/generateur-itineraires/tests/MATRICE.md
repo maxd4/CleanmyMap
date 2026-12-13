@@ -15,8 +15,8 @@
 | R11 | E2E UX | `BLOCKED` — desktop/mobile, thème, modes, clavier, focus, attribution, carte avant génération et résultat dégradé ; captures |
 | R12 | Unit/pipeline | `PASS` — import simulé : doublons, points hors emprise, sources/calendriers/temporalité/géométries; 3 tests Node, plus tests de contrat ciblés |
 | R13 | Science | `PASS` — contribution inactive et invariance du classement existant ; tests ciblés du modèle et du contrat |
-| R14 | E2E calques | Toggling sans requête de recommandation, légende et source exactes, changement viewport, état indisponible |
-| R15 | E2E accès | Carte/signalement/événement/coordinateur/entreprise vers un seul planner ; permissions, contexte et scope préservés |
+| R14 | E2E calques | `PARTIEL` — tests ciblés couvrent le rendu des catégories et le contrôle Masquer/Afficher ; restent à vérifier en navigateur le toggle réel, absence de requête de recommandation et changement viewport |
+| R15 | E2E accès | `PARTIEL` — tests de contrat vérifient les URL depuis carte, événement et planner ; restent à vérifier en navigateur le clic et les scopes coordinateur/entreprise |
 
 Candidats test fournis : `planner-form-attachment.test.ts`, test de writer inclus au patch 01. Les autres lignes sont des spécifications de tests, non des tests exécutés. Étendre les tests existants `route-section.test.tsx`, `route-campaign-3c.spec.ts`, `route-additionality.spec.ts` et les suites des owners réels. Utiliser fixtures canoniques et signatures du harness serveur pour les tests positifs ; ne pas assimiler un mock de validation à une preuve cryptographique ou DB. Vérifier les scripts npm du checkout et lancer les sélections pertinentes selon TESTING.md. En cas de fail, corriger ou établir la comparaison au parent sans abaisser les exigences. Pas de FULL systématique ni de migrations à appliquer sans besoin démontré. Couverture ciblée réelle : à mesurer. Consigner chaque commande et résultat, SHA/arbre exact, limites et preuves CI/navigateur.
 

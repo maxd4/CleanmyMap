@@ -184,7 +184,7 @@ export const EventArticleUpcoming = memo(function EventArticleUpcoming({
                 {fr ? "Voir l'événement" : "View event"}
               </Link>
               <Link
-                href={`/actions/new?mode=complete&fromEventId=${event.id}`}
+                href={`/actions/new?panel=itineraire&fromEventId=${encodeURIComponent(event.id)}`}
                 className="inline-flex min-h-10 items-center rounded-full border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
               >
                 {fr ? "Créer l’action terrain" : "Create field action"}

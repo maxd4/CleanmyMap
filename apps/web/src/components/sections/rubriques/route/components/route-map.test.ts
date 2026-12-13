@@ -361,6 +361,8 @@ describe("RouteMap", () => {
 
     expect(markup).toContain('data-route-risk-heatmap');
     expect(markup).toContain("Couche de risque théorique");
+    expect(markup).toContain('aria-pressed="true"');
+    expect(markup).toContain("Masquer la projection");
     expect(markup).toContain("Déchets");
     expect(markup).toContain("Mégots");
     expect(markup).toContain("Mixte");

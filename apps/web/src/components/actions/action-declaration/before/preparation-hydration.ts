@@ -40,6 +40,12 @@ export function applyPreparationContextToForm(
     : normalizeClockTime(context.departureTime);
   return {
     ...form,
+    ...(context.initialMapHint ? {
+      locationLabel: form.locationLabel.trim() || context.locationLabel,
+      departureLocationLabel: form.departureLocationLabel.trim() || context.locationLabel,
+      latitude: form.latitude.trim() || context.latitude,
+      longitude: form.longitude.trim() || context.longitude,
+    } : {}),
     actionDate: selection?.actionDate || form.actionDate.trim() || context.actionDate,
     departureTime: departureTime && (selection?.departureTime || !form.departureTime.trim())
       ? departureTime

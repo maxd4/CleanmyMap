@@ -356,11 +356,15 @@ function RouteRiskHeatmapControls({
   heatmap,
   category,
   onChange,
+  visible,
+  onToggleVisibility,
   fr,
 }: {
   heatmap: RouteRiskHeatmap;
   category: RouteRiskHeatmapCategory;
   onChange?: (category: RouteRiskHeatmapCategory) => void;
+  visible: boolean;
+  onToggleVisibility: () => void;
   fr: boolean;
 }) {
   const buttons: Array<[RouteRiskHeatmapCategory, string, string]> = [
@@ -372,6 +376,7 @@ function RouteRiskHeatmapControls({
     <div className="flex flex-wrap items-center justify-between gap-3">
       <fieldset>
         <legend className="cmm-text-caption font-black uppercase tracking-[0.16em] text-emerald-100/75">{fr ? "Couche de risque théorique" : "Theoretical risk layer"}</legend>
+        <button type="button" aria-pressed={visible} onClick={onToggleVisibility} className="mt-2 min-h-10 rounded-full border border-white/25 px-3 py-1.5 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300">{visible ? (fr ? "Masquer la projection" : "Hide projection") : (fr ? "Afficher la projection" : "Show projection")}</button>
         <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={fr ? "Filtrer la couche de risque" : "Filter risk layer"}>
           {buttons.map(([value, label, color]) => <button key={value} type="button" aria-pressed={category === value} onClick={() => onChange?.(value)} className={`rounded-full border px-3 py-1.5 text-xs font-black transition ${category === value ? "border-white bg-white/15" : "border-white/15 bg-white/[0.04] hover:border-white/35"}`}><span aria-hidden="true" className={`mr-1.5 inline-block h-2 w-2 rounded-full border border-slate-300 ${category === value ? "ring-2 ring-emerald-300 ring-offset-1 ring-offset-slate-950" : ""}`} style={{ backgroundColor: color }} />{label}</button>)}
         </div>
@@ -599,7 +604,9 @@ function RouteMapCanvas({
   mapCoordinates: [number, number][];
   routeCoordinates: [number, number][];
   center: [number, number];
-}) {  return (
+}) {
+  const [riskHeatmapVisible, setRiskHeatmapVisible] = useState(true);
+  return (
     <section className="relative overflow-hidden rounded-[2rem] border border-emerald-300/18 bg-[rgba(10,31,50,0.98)] shadow-[0_24px_56px_-32px_rgba(52,211,153,0.28)]">
       <RouteMapModeLabel groupRoutes={groupRoutes} visibleGroupRoutes={visibleGroupRoutes} routeGeometry={routeGeometry} fr={fr} />
       {comparison ? <div className="pointer-events-none absolute right-4 top-4 z-[1000] rounded-xl border border-white/15 bg-slate-950/85 px-3 py-2 text-xs font-bold text-white backdrop-blur-xl" aria-label={fr ? "Légende de comparaison des itinéraires" : "Route comparison legend"}><span className="mr-3 inline-flex items-center gap-1.5"><i aria-hidden="true" className="h-1 w-6 border-t-2 border-dashed border-slate-300" />{fr ? "ancien" : "current"}</span><span className="inline-flex items-center gap-1.5"><i aria-hidden="true" className="h-1 w-6 border-t-2 border-amber-300" />{fr ? "proposé" : "proposed"}</span></div> : null}
@@ -633,7 +640,7 @@ function RouteMapCanvas({
           guidedActiveGroupIndex={guidedActiveGroupIndex}
           onSelectGuidedPoint={onSelectGuidedPoint}
           fr={fr}
-          riskHeatmap={riskHeatmap}
+          riskHeatmap={riskHeatmapVisible ? riskHeatmap : undefined}
           riskHeatmapCategory={riskHeatmapCategory}
           onRiskHeatmapCategoryChange={onRiskHeatmapCategoryChange}
           comparison={comparison}
@@ -642,7 +649,7 @@ function RouteMapCanvas({
           routeCoordinates={routeCoordinates}
         />
       </MapContainer>
-      {riskHeatmap ? <RouteRiskHeatmapControls heatmap={riskHeatmap} category={riskHeatmapCategory ?? "mixed"} onChange={onRiskHeatmapCategoryChange} fr={fr} /> : null}
+      {riskHeatmap ? <RouteRiskHeatmapControls heatmap={riskHeatmap} category={riskHeatmapCategory ?? "mixed"} onChange={onRiskHeatmapCategoryChange} visible={riskHeatmapVisible} onToggleVisibility={() => setRiskHeatmapVisible((visible) => !visible)} fr={fr} /> : null}
       <RouteMapProviderNotice routeGeometry={routeGeometry} />
     </section>
   );

@@ -75,6 +75,41 @@ describe("before-action resume hydration", () => {
     expect(form.retiredCount).toBe("");
   });
 
+  it("prefills a map-origin point without overwriting existing place fields", () => {
+    const form = buildBeforeActionInitialForm(["Maxence"], "Maxence", "action");
+    const prepared = applyPreparationContextToForm(form, {
+      actionId: null,
+      locationLabel: "Point choisi sur la carte",
+      actionDate: "",
+      departureTime: "",
+      latitude: "48.8566",
+      longitude: "2.3522",
+      initialMapHint: true,
+      plannerHandoff: null,
+      confirmedSelection: null,
+      preparationChecklist: null,
+      suggestedMaterials: null,
+      materialsProvided: null,
+      recommendedMaterials: null,
+    });
+    expect(prepared.locationLabel).toBe("Point choisi sur la carte");
+    expect(prepared.departureLocationLabel).toBe("Point choisi sur la carte");
+    expect(prepared.latitude).toBe("48.8566");
+    expect(prepared.longitude).toBe("2.3522");
+
+    const edited = { ...form, locationLabel: "Parc choisi", departureLocationLabel: "Entrée nord", latitude: "48.86" };
+    const preserved = applyPreparationContextToForm(edited, {
+      actionId: null, locationLabel: "Point choisi sur la carte", actionDate: "", departureTime: "",
+      latitude: "48.8566", longitude: "2.3522", initialMapHint: true,
+      plannerHandoff: null, confirmedSelection: null, preparationChecklist: null,
+      suggestedMaterials: null, materialsProvided: null, recommendedMaterials: null,
+    });
+    expect(preserved.locationLabel).toBe("Parc choisi");
+    expect(preserved.departureLocationLabel).toBe("Entrée nord");
+    expect(preserved.latitude).toBe("48.86");
+    expect(preserved.longitude).toBe("2.3522");
+  });
+
   it("rehydrates structured preparation choices without inventing timing", () => {
     const form = buildBeforeActionInitialForm(["Maxence"], "Maxence", "action");
     const prepared = applyPreparationContextToForm(form, {

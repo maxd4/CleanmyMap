@@ -83,6 +83,7 @@ export function useActionCreationShellController({
   initialSection,
   initialSpace,
   tabSearchParams,
+  initialMapLocation,
   defaultActorName,
   sectionsEnabled,
   navigationMode = "route",
@@ -93,6 +94,7 @@ export function useActionCreationShellController({
   initialSection: ActionCreationSectionId;
   initialSpace: ActionCreationSpace;
   tabSearchParams?: SearchParams;
+  initialMapLocation?: { latitude: number; longitude: number } | null;
   defaultActorName: string;
   sectionsEnabled: boolean;
   navigationMode?: "route" | "embedded";
@@ -118,7 +120,7 @@ export function useActionCreationShellController({
   const actionIdForRender = currentActionId;
   const renderedWorkflow = workflow.actionId === actionIdForRender ? workflow : createActionWorkflowState(actionIdForRender, initialWorkflowStep(initialPanel, actionIdForRender, tabSearchParams));
   const renderedSectionState = sectionState.actionId === actionIdForRender ? sectionState : createActionCreationSectionState(actionIdForRender, initialSection);
-  const { preparationContext, setPreparationContext, preparationContextReady, preparationPersistenceStatus, markPreparationPersisted, resetPreparationContext } = useActionPreparationContext({ defaultActorName, actionId: actionIdForRender });
+  const { preparationContext, setPreparationContext, preparationContextReady, preparationPersistenceStatus, markPreparationPersisted, resetPreparationContext } = useActionPreparationContext({ defaultActorName, actionId: actionIdForRender, initialMapLocation });
   const { handleBeforeFormChange, handlePreparationSelection, handlePreparationContextChange } = useActionCreationPreparationSync({ preparationContext, setPreparationContext, setWorkflow });
 
   const navigateToStep = useCallback((step: ActionWorkflowStepId) => {

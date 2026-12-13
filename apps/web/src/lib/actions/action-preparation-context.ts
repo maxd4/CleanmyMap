@@ -28,6 +28,8 @@ export type ActionPreparationContext = {
   departureTime: string;
   latitude: string;
   longitude: string;
+  /** One-time public-map location hint; never overrides a draft, action, or planner handoff. */
+  initialMapHint?: true;
   plannerHandoff: PlannerActionHandoff | null;
   confirmedSelection: PreparationSelection | null;
   preparationChecklist: ActionPreparationChecklistItem[] | null;
