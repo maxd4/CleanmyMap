@@ -3,11 +3,18 @@ import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import * as gitTools from "./git-executable.mjs";
-import { resolveLexicalPathWithinRoot, resolvePathWithinRoot } from "./safe-paths.mjs";
+import * as safePathTools from "./safe-paths.mjs";
 
 const gitExecutable = gitTools.gitExecutable ?? gitTools.default?.gitExecutable;
+const resolveLexicalPathWithinRoot = safePathTools.resolveLexicalPathWithinRoot
+  ?? safePathTools.default?.resolveLexicalPathWithinRoot;
+const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot
+  ?? safePathTools.default?.resolvePathWithinRoot;
 if (typeof gitExecutable !== "function") {
   throw new Error("HOST_ENVIRONMENT: git-executable.mjs exposes no compatible gitExecutable function.");
+}
+if (typeof resolveLexicalPathWithinRoot !== "function" || typeof resolvePathWithinRoot !== "function") {
+  throw new Error("HOST_ENVIRONMENT: safe-paths.mjs exposes no compatible bounded path resolvers.");
 }
 
 const VALIDATION_EVIDENCE_VERSION = 2;

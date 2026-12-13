@@ -10,7 +10,7 @@ import {
 } from "./validation-investigation-state.mjs";
 import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
 import { pruneArtifactRetention } from "../dev/artifact-retention.mjs";
-import { verifyDynamicCandidateMaterialization } from "./validation-evidence.mjs";
+import * as validationEvidence from "./validation-evidence.mjs";
 import { generateRegistry } from "./browser-anomaly-registry.mjs";
 import { readFileNoFollowSync, resolvePathWithinRoot } from "./safe-paths.mjs";
 
@@ -18,6 +18,12 @@ const DEFAULT_LIMIT_BYTES = 4096;
 const PRIVATE_OUTPUT_DIRECTORY = "artifacts/ci/playwright-diagnostics";
 const UUID = /\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi;
 const MAX_HISTORICAL_PROOF_BYTES = 8 * 1024 * 1024;
+const verifyDynamicCandidateMaterialization = validationEvidence.verifyDynamicCandidateMaterialization
+  ?? validationEvidence.default?.verifyDynamicCandidateMaterialization;
+
+if (typeof verifyDynamicCandidateMaterialization !== "function") {
+  throw new Error("HOST_ENVIRONMENT: validation-evidence.mjs exposes no compatible dynamic-candidate verifier.");
+}
 
 function clean(value, max = 500) {
   if (value === undefined || value === null) return null;
