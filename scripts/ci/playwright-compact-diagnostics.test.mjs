@@ -30,6 +30,28 @@ test("groups repeated cascade failures but preserves distinct signatures and the
   assert.equal(result.diagnostic.firstSignal.category, "infrastructure");
 });
 
+test("Playwright loads the compact diagnostics reporter through its real reporter loader", () => {
+  const root = mkdtempSync(join(tmpdir(), "cleanmymap-playwright-reporter-loader-"));
+  try {
+    const reporterPath = fileURLToPath(new URL("./playwright-compact-diagnostics.mjs", import.meta.url));
+    const specPath = join(root, "reporter-loader.spec.mjs");
+    const configPath = join(root, "playwright.config.mjs");
+    writeFileSync(specPath, `import { test } from ${JSON.stringify(import.meta.resolve("@playwright/test"))}; test("reporter loader sentinel", () => {});\n`);
+    writeFileSync(configPath, `export default { testDir: ${JSON.stringify(root)}, testMatch: "*.spec.mjs", reporter: [["line"], [${JSON.stringify(reporterPath)}]] };\n`);
+
+    const result = spawnSync(process.execPath, [
+      fileURLToPath(new URL("../../node_modules/playwright/cli.js", import.meta.url)),
+      "test", "--config", configPath, "--list",
+    ], { cwd: process.cwd(), encoding: "utf8", timeout: 30_000 });
+
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+    assert.match(result.stdout, /reporter loader sentinel/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("separates business and unknown causes from assertions and authentication", () => {
   const result = buildCompactPlaywrightDiagnostic(report([
     { scenario: "business", message: "invalid state conflict" },

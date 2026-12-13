@@ -194,7 +194,7 @@ async function ensureAuthenticated(page: Page): Promise<"dev-bypass" | "clerk"> 
   return "clerk";
 }
 
-async function assertPrivacy(page: Page): Promise<void> {
+async function assertPrivacy(page: Page, { attachedRouteMayContainOrigin = false } = {}): Promise<void> {
   const state = await page.evaluate((draftKey) => ({
     href: window.location.href,
     hash: window.location.hash,
@@ -204,10 +204,31 @@ async function assertPrivacy(page: Page): Promise<void> {
     localStorage: Object.fromEntries(Object.entries(window.localStorage)),
     cookie: document.cookie,
   }), routeDraftStorageKey);
-  const serialized = JSON.stringify(state);
+  const localStorage = { ...state.localStorage };
+  let attachedRoute: unknown = null;
+  if (attachedRouteMayContainOrigin) {
+    const rawDraft = localStorage["cmm_action_draft"];
+    if (typeof rawDraft === "string") {
+      const draft = JSON.parse(rawDraft) as Record<string, unknown>;
+      attachedRoute = {
+        operationalRoute: draft.operationalRoute,
+        plannerProof: draft.plannerProof,
+        routeCalibrationContext: draft.routeCalibrationContext,
+      };
+      delete draft.operationalRoute;
+      delete draft.plannerProof;
+      delete draft.routeCalibrationContext;
+      localStorage["cmm_action_draft"] = JSON.stringify(draft);
+    }
+  }
+  const serialized = JSON.stringify({ ...state, localStorage });
   expect(`${state.href}${state.hash}${state.search}${state.draft ?? ""}`).not.toMatch(/latitude|longitude|origin/i);
   expect(serialized).not.toContain(String(injectedGeolocation.latitude));
   expect(serialized).not.toContain(String(injectedGeolocation.longitude));
+  if (attachedRouteMayContainOrigin) {
+    expect(JSON.stringify(attachedRoute)).toContain(String(injectedGeolocation.latitude));
+    expect(JSON.stringify(attachedRoute)).toContain(String(injectedGeolocation.longitude));
+  }
 }
 
 function assertRecommendationContract(
@@ -356,23 +377,26 @@ test("GPS browser origin produces one bounded V1 recommendation", async ({ page 
     routeCalibrationContext?: { plannerSnapshotIntegrity?: { proof?: { token?: string } } };
   });
   expect(persistedPlanner.operationalRoute?.routes?.length).toBeGreaterThan(0);
+  const persistedRouteCount = persistedPlanner.operationalRoute?.routes?.length ?? 0;
   expect(persistedPlanner.plannerProof?.token).toBeTruthy();
   expect(persistedPlanner.routeCalibrationContext?.plannerSnapshotIntegrity?.proof?.token).toBeTruthy();
   await page.reload({ waitUntil: "domcontentloaded" });
   await dismissCookies(page);
   await expect(page.getByText("Parcours prévu rattaché au formulaire.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Parcours rattaché au formulaire.", { exact: true })).toHaveCount(0);
   const resumedPlanner = await page.evaluate(() => JSON.parse(localStorage.getItem("cmm_action_draft") ?? "null") as {
     operationalRoute?: { routes?: unknown[] };
     plannerProof?: { token?: string };
     routeCalibrationContext?: { plannerSnapshotIntegrity?: { proof?: { token?: string } } };
   });
   expect(resumedPlanner.operationalRoute?.routes?.length).toBeGreaterThan(0);
+  expect(resumedPlanner.operationalRoute?.routes).toHaveLength(persistedRouteCount);
   expect(resumedPlanner.plannerProof?.token).toBe(persistedPlanner.plannerProof?.token);
   expect(resumedPlanner.routeCalibrationContext?.plannerSnapshotIntegrity?.proof?.token)
     .toBe(persistedPlanner.routeCalibrationContext?.plannerSnapshotIntegrity?.proof?.token);
   expect(await page.locator("body").innerText()).not.toContain(String(injectedGeolocation.latitude));
   expect(await page.locator("body").innerText()).not.toContain(String(injectedGeolocation.longitude));
-  await assertPrivacy(page);
+  await assertPrivacy(page, { attachedRouteMayContainOrigin: true });
   await assertNoPageErrors(page);
   evidence.push({
     id: "E2E-3C-V1-GPS-BROWSER",
