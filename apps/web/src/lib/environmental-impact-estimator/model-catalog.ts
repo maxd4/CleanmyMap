@@ -1,7 +1,6 @@
 import type { AiModelDocumentedConfiguration, MultimodalCategory, ScientificConfidenceLevel } from "./scientific-registry";
-export { AI_ACCELERATOR_PROFILES, findAiAcceleratorProfile } from "./scientific-registry";
-export type { AiAcceleratorProfile, AiModelAttentionArchitecture, AiModelDocumentedConfiguration } from "./scientific-registry";
-
+export { AI_ACCELERATOR_PROFILES, AI_MODEL_REASONING_CONTROLS, findAiAcceleratorProfile } from "./scientific-registry";
+export type { AiAcceleratorProfile, AiModelAttentionArchitecture, AiModelDocumentedConfiguration, AiModelArchitectureScenario } from "./scientific-registry";
 /**
  * Catalogue canonique des modèles d'IA pour l'estimateur personnel d'empreinte environnementale.
  *
@@ -631,17 +630,6 @@ export type AiModelArchitectureReference =
       readonly limitations: readonly string[];
     };
 
-export type AiModelArchitectureScenario = {
-  readonly activeParametersBillion: number;
-  readonly totalParametersBillion: number;
-  readonly evidence: "ECOLOGITS_EXACT" | "EXTERNAL_DOCUMENTED" | "ECOLOGITS_ESTIMATE" | "CMM_HYPOTHESIS" | "VALIDATED_EQUIVALENCE";
-  readonly source: string;
-  readonly notes: readonly string[];
-  readonly confidence?: ScientificConfidenceLevel;
-  readonly sourceUrls?: readonly string[];
-  readonly reviewedOn?: string;
-};
-
 /** Reference-only records stay out of listAiModels and the declaration selector. */
 export const AI_MODEL_ARCHITECTURE_REFERENCES: readonly AiModelArchitectureReference[] = [
   { id: "anthropic/claude-opus-5.5", aliases: ["Claude Opus 5.5", "anthropic/claude-opus-5-5"], name: "Claude Opus 5.5", publisher: "Anthropic", evidence: "ECOLOGITS_REFERENCE", ecologitsReference: { provider: "anthropic", name: "claude-opus-5-5" } },
@@ -710,25 +698,6 @@ export function listAiModelSelections(): readonly AiModelSelection[] {
   return [...known, ...references.filter((reference) => !known.some((model) => model.id === reference.id))]
     .sort((left, right) => left.publisher.localeCompare(right.publisher) || left.name.localeCompare(right.name));
 }
-
-export const AI_MODEL_REASONING_CONTROLS = [
-  { modelId: "openai/gpt-6-luna", levels: ["none", "low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6-luna" },
-  { modelId: "openai/gpt-6-astra", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6-astra" },
-  { modelId: "openai/gpt-6-sol", levels: ["none", "low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6-sol" },
-  { modelId: "openai/gpt-6.2-astra", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6.2-astra" },
-  { modelId: "openai/gpt-6.2-sol", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6.2-sol" },
-  { modelId: "anthropic/claude-opus-5.5", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://platform.claude.com/docs/en/build-with-claude/effort" },
-  { modelId: "anthropic/claude-sonnet-5.5", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://platform.claude.com/docs/en/build-with-claude/effort" },
-  { modelId: "anthropic/claude-fable-5.1", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://platform.claude.com/docs/en/build-with-claude/effort" },
-  { modelId: "anthropic/claude-fable-5.2", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://platform.claude.com/docs/en/build-with-claude/effort" },
-  { modelId: "anthropic/claude-haiku-5.5", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://platform.claude.com/docs/en/build-with-claude/effort" },
-  { modelId: "anthropic/claude-opus-5", levels: ["low", "medium", "high", "xhigh", "max"], source: "https://platform.claude.com/docs/en/build-with-claude/effort" },
-  { modelId: "zai/glm-5.3-flash", levels: ["high", "max"], source: "https://huggingface.co/zai-org/GLM-5.3-Flash/blob/main/README.md" },
-  { modelId: "deepseek/deepseek-v4-pro-0813", levels: ["low", "high", "max"], source: "https://api-docs.deepseek.com/news/news260813/" },
-  { modelId: "deepseek/deepseek-flash", levels: ["low", "high", "max"], source: "https://api-docs.deepseek.com/guides/thinking_mode/" },
-  { modelId: "openai/gpt-6.1-terra", levels: ["none", "low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6.1-terra" },
-  { modelId: "moonshotai/kimi-k3.1-pro", levels: ["max"], source: "https://huggingface.co/moonshotai/Kimi-K3.1-Pro" },
-] as const;
 
 export function findAiModelSelection(modelId: string | null | undefined): AiModelSelection | undefined {
   if (!modelId) return undefined;
