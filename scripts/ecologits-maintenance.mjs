@@ -35,6 +35,14 @@ export function isUnavailableNpmVersion(error) {
   return /HTTP 404/.test(error instanceof Error ? error.message : String(error));
 }
 
+export function resolveInstalledPackageVersion({ receiptVersion, lockVersion, runtimeVersion }) {
+  return {
+    effective: runtimeVersion ?? lockVersion ?? null,
+    receiptMatches: receiptVersion === (runtimeVersion ?? lockVersion ?? null),
+    runtimeMatchesLock: runtimeVersion == null || lockVersion == null || runtimeVersion === lockVersion,
+  };
+}
+
 export function compareModels(before, after) {
   const index = (data) => new Map((data.models ?? []).map((model) => [`${model.provider}/${model.name}`, JSON.stringify(stable(model))]));
   const oldModels = index(before);
@@ -63,6 +71,13 @@ export async function check(targetVersion) {
     jsonText(`https://registry.npmjs.org/${encodeURIComponent(receipt.packageName)}/latest`),
     json(releaseApi), json(pythonApi),
   ]);
+  const packageLock = JSON.parse(await fs.readFile(path.join(root, "package-lock.json"), "utf8"));
+  const lockVersion = packageLock.packages?.[`node_modules/${receipt.packageName}`]?.version ?? null;
+  const runtimePackage = await fs.readFile(path.join(root, "node_modules", receipt.packageName, "package.json"), "utf8").then(JSON.parse).catch((error) => {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  });
+  const installedVersions = resolveInstalledPackageVersion({ receiptVersion: receipt.packageVersion, lockVersion, runtimeVersion: runtimePackage?.version ?? null });
   const version = targetVersion ?? versionFromTag(release.tag_name);
   if (!version) throw new Error(`Latest GitHub release tag is not a stable semantic version: ${release.tag_name}`);
   const [npmTargetText, manifest, vectors] = await Promise.all([
@@ -96,7 +111,10 @@ export async function check(targetVersion) {
   const sharedVectors = [...oldVectorMap.keys()].filter((name) => newVectorMap.has(name));
   const changedVectors = sharedVectors.filter((name) => oldVectorMap.get(name) !== newVectorMap.get(name));
   const report = {
-    installed: receipt.packageVersion,
+    installed: installedVersions.effective,
+    locked: lockVersion,
+    runtimeInstalled: runtimePackage?.version ?? null,
+    receiptVersion: receipt.packageVersion,
     npmLatestStable: npmLatest,
     requestedNpmVersionInstallable: npmTarget,
     githubLatestJsRelease: { tag: release.tag_name, version: latestReleaseVersion, publishedAt: release.published_at },
@@ -159,7 +177,7 @@ export async function main(args = process.argv.slice(2)) {
   if (mode === "check") {
     const report = await check();
     console.log(JSON.stringify(report, null, 2));
-    if (report.installed !== report.npmLatestStable || report.installed !== report.githubLatestJsRelease.version || report.requestedNpmVersionInstallable !== report.githubLatestJsRelease.version) process.exitCode = 1;
+    if (report.installed !== report.npmLatestStable || report.installed !== report.githubLatestJsRelease.version || report.requestedNpmVersionInstallable !== report.githubLatestJsRelease.version || report.locked !== report.receiptVersion || report.runtimeInstalled && report.runtimeInstalled !== report.locked) process.exitCode = 1;
     return;
   }
   if (mode !== "update") throw new Error("Use check or update --version=X.Y.Z");

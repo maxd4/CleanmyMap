@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { check, compareModels, isUnavailableNpmVersion, validateReleaseTarget, versionFromTag } from "./ecologits-maintenance.mjs";
+import { check, compareModels, isUnavailableNpmVersion, resolveInstalledPackageVersion, validateReleaseTarget, versionFromTag } from "./ecologits-maintenance.mjs";
 
 test("release resolution requires an exact npm version and matching GitHub tag", () => {
   assert.equal(versionFromTag("ecologits-v3.1.0"), "3.1.0");
@@ -10,6 +10,10 @@ test("release resolution requires an exact npm version and matching GitHub tag",
   assert.throws(() => validateReleaseTarget("3.1.0", "3.1.0", "ecologits-v3.1.1"), /does not identify/);
   assert.equal(isUnavailableNpmVersion(new Error("GET registry failed with HTTP 404")), true);
   assert.equal(isUnavailableNpmVersion(new Error("network timeout")), false);
+  assert.deepEqual(resolveInstalledPackageVersion({ receiptVersion: "3.1.0", lockVersion: "3.1.0", runtimeVersion: "3.1.0" }), {
+    effective: "3.1.0", receiptMatches: true, runtimeMatchesLock: true,
+  });
+  assert.equal(resolveInstalledPackageVersion({ receiptVersion: "3.1.0", lockVersion: "3.1.0", runtimeVersion: "3.0.0" }).runtimeMatchesLock, false);
 });
 
 test("model comparison reports additions, removals, architecture, warning and deployment changes", () => {
