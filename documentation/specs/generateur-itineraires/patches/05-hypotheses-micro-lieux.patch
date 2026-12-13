@@ -1,0 +1,9 @@
+diff --git a/documentation/plans/enrichissement-micro-lieux-risque-pollution.md b/documentation/plans/enrichissement-micro-lieux-risque-pollution.md
+--- a/documentation/plans/enrichissement-micro-lieux-risque-pollution.md
++++ b/documentation/plans/enrichissement-micro-lieux-risque-pollution.md
+@@ -115,1 +115,1 @@
+-| [Vélib', emplacements des stations](https://opendata.paris.fr/explore/dataset/velib-emplacement-des-stations/) | Stations de vélo et éventuelles pauses | P2 | `SOURCE_CONNUE_A_REVERIFIER` ; pas de lien de causalité établi avec déchets |
++| [Vélib', emplacements des stations](https://opendata.paris.fr/explore/dataset/velib-emplacement-des-stations/) | Stations de vélo et éventuelles pauses | P2 | Proxy expérimental de fréquentation ; association spécifique aux mégots non prouvée, pas de majoration active sans validation |
+@@ -159,1 +159,1 @@
+-| Arrêts et stationnement | Taxis, VTC, dépose-minute, parkings, bornes de recharge, Vélib', parking vélos | M, D, T | Pas de majoration implicite sans indication de rassemblement ou de consommation |
++| Arrêts et stationnement | Taxis, VTC, dépose-minute, parkings, bornes de recharge, Vélib', vélos et zones de stationnement de véhicules partagés | M, D, T | Hypothèse expérimentale de concentration de mégots ; distinguer stations fixes et véhicules mobiles, vérifier territoire et période, dédupliquer les flux déjà représentés. Pas de majoration active sans preuve |

@@ -1,0 +1,73 @@
+diff --git a/apps/web/src/components/actions/action-declaration/before/preparation-hydration.ts b/apps/web/src/components/actions/action-declaration/before/preparation-hydration.ts
+--- a/apps/web/src/components/actions/action-declaration/before/preparation-hydration.ts
++++ b/apps/web/src/components/actions/action-declaration/before/preparation-hydration.ts
+@@ -59,6 +59,9 @@
+     ? { ...handoff.preparationData, operationalRoute: handoff.operationalRoute, routeCalibrationContext: handoff.routeCalibrationContext ?? undefined }
+     : { operationalRoute: handoff.operationalRoute, routeCalibrationContext: handoff.routeCalibrationContext ?? undefined };
+   const prepared = sanitizePreActionFormForEditing(applyPreparationDataToForm(form, preparationData));
++  // The proof belongs to the newly copied snapshot, never to the previous route.
++  prepared.routeCalibrationContext = handoff.routeCalibrationContext;
++  prepared.plannerProof = handoff.plannerProof;
+   const departureCoordinate = handoff.operationalRoute.zones.departure.coordinate;
+   if (!prepared.latitude.trim() && !prepared.longitude.trim() && departureCoordinate) {
+     prepared.latitude = String(departureCoordinate[0]);
+@@ -68,7 +71,9 @@
+     const arrivalCoordinate = handoff.operationalRoute.zones.arrival.coordinate;
+     if (arrivalCoordinate) prepared.arrivalCoordinates = { latitude: arrivalCoordinate[0], longitude: arrivalCoordinate[1] };
+   }
+-  if (handoff.preparationData?.volunteersExpected !== undefined && !handoff.preparationData.volunteerParticipation) {
++  if (handoff.preparationData?.volunteersExpected !== undefined &&
++      !handoff.preparationData.volunteerParticipation &&
++      (!form.volunteersCount.trim() || Number(form.volunteersCount) !== handoff.preparationData.volunteersExpected)) {
+     prepared.childrenCount = "";
+     prepared.adultCount = "";
+     prepared.retiredCount = "";
+diff --git a/apps/web/src/lib/route/route-action-handoff.ts b/apps/web/src/lib/route/route-action-handoff.ts
+--- a/apps/web/src/lib/route/route-action-handoff.ts
++++ b/apps/web/src/lib/route/route-action-handoff.ts
+@@ -9,15 +9,15 @@
+ export const ROUTE_ACTION_HANDOFF_STORAGE_KEY =
+   "cleanmymap.route-action-handoff.v1";
+ 
+-export function writePlannerActionHandoff(input: PlannerActionHandoff): void {
+-  if (typeof window === "undefined") return;
++export function writePlannerActionHandoff(input: PlannerActionHandoff): boolean {
++  if (typeof window === "undefined") return false;
+   try {
+-    window.sessionStorage.setItem(
+-      ROUTE_ACTION_HANDOFF_STORAGE_KEY,
+-      JSON.stringify(input),
+-    );
++    const serialized = JSON.stringify(input);
++    if (!parsePlannerActionHandoff(serialized)) return false;
++    window.sessionStorage.setItem(ROUTE_ACTION_HANDOFF_STORAGE_KEY, serialized);
++    return true;
+   } catch {
+-    // The form remains usable without the optional handoff when storage is unavailable.
++    return false;
+   }
+ }
+ 
+diff --git a/apps/web/src/lib/route/route-action-handoff.test.ts b/apps/web/src/lib/route/route-action-handoff.test.ts
+--- a/apps/web/src/lib/route/route-action-handoff.test.ts
++++ b/apps/web/src/lib/route/route-action-handoff.test.ts
+@@ -37,6 +37,19 @@
+ afterEach(() => vi.unstubAllGlobals());
+ 
+ describe("planner action handoff", () => {
++  it("refuses an expired write without overwriting a valid handoff", () => {
++    installStorage();
++    const handoff = {
++      operationalRoute,
++      routeCalibrationContext: null,
++      plannerProof: null,
++      expiresAt: new Date(Date.now() + 60_000).toISOString(),
++    };
++    expect(writePlannerActionHandoff(handoff)).toBe(true);
++    expect(writePlannerActionHandoff({ ...handoff, expiresAt: new Date(0).toISOString() })).toBe(false);
++    expect(peekPlannerActionHandoff()?.expiresAt).toBe(handoff.expiresAt);
++  });
++
+   it("is one-shot and does not retain an expired handoff", () => {
+     const storage = installStorage();
+     writePlannerActionHandoff({

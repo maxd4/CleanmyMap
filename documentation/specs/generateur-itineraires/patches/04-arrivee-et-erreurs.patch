@@ -1,0 +1,15 @@
+diff --git a/apps/web/src/components/sections/rubriques/route/route-draft-storage.ts b/apps/web/src/components/sections/rubriques/route/route-draft-storage.ts
+--- a/apps/web/src/components/sections/rubriques/route/route-draft-storage.ts
++++ b/apps/web/src/components/sections/rubriques/route/route-draft-storage.ts
+@@ -84,1 +84,1 @@
+-    (value.source === "browser" || value.source === "map");
++    (value.source === "browser" || value.source === "map" || value.source === "address" || value.source === "gps");
+diff --git a/apps/web/src/components/sections/rubriques/route/route-origin.ts b/apps/web/src/components/sections/rubriques/route/route-origin.ts
+--- a/apps/web/src/components/sections/rubriques/route/route-origin.ts
++++ b/apps/web/src/components/sections/rubriques/route/route-origin.ts
+@@ -24,3 +24,3 @@
+   return fr
+-    ? "Impossible de calculer les points prioritaires. Vérifiez les paramètres de géolocalisation."
+-    : "Unable to compute priority stops. Check location settings.";
++    ? "Le calcul a échoué. Vérifiez vos paramètres ou réessayez plus tard."
++    : "Calculation failed. Check your settings or try again later.";

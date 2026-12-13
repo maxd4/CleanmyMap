@@ -1,0 +1,17 @@
+# 05 | Enrichissement scientifique des micro-lieux (P1)
+
+Le modèle IRIS actuel contient déjà `marketPressure` et `eventPressure` ; le prior morphologique contient `parkInterior` et des exceptions. Ne pas multiplier une contribution existante par un nouveau facteur corrélé. Le modèle a des risques indépendants mégots et déchets. Voir `decisions/SOURCES_SCIENTIFIQUES.md` et patch 05 (PLAN seulement).
+
+Owners : `paris-pressure-risk`, `paris-heatmap-pilot`, `urban-morphology-prior`, `route-event-pressure`, plan `enrichissement-micro-lieux-risque-pollution.md`, pipeline et snapshot existants. Identifier l'owner d'ingestion exact avant de modifier ; ne pas créer un deuxième moteur ou une nouvelle table par défaut.
+
+## Contrat d'ingestion et projection à implémenter
+
+- Stations fixes Vélib/vélos partagés : source versionnée, ID stable, coordonnées valides, territoire, date et statut d'exploitation ; dédupliquer par identifiants et proximité justifiée avec POI/arrêts existants. Les véhicules mobiles ne sont pas un lieu stable : conserver uniquement zones de stationnement documentées, agrégées, sans trace individuelle. Pas de trottinettes en libre-service parisiennes après le retrait de 2023 ; autres territoires selon couverture constatée.
+- Marchés : calendrier jours/horaires, emplacement, exceptions/fermetures et fuseau. Événements : géométrie, dates, source et caractère public, distinguer événement passé/futur/récurrent ; pas d'équivalence événement = affluence mesurée. Utiliser décroissance existante, nettoyage municipal réellement documenté et statut inconnu en absence de preuve. Pas de double cumul du marché et de l'événement déjà représenté.
+- Parcs : distinguer intérieur calme, entrées et chemins fréquentés, bancs, pique-nique, terrasses, événements. Risque mégots potentiellement moindre à l'intérieur ; déchets non nécessairement moindres. Ne pas supprimer le prior existant ou ses exceptions sans évaluation. Respecter géométrie et accès publics ; pas de précision artificielle à l'échelle rue depuis IRIS.
+- État expérimental : pour nouveaux signaux non calibrés, provenance, type de proxy, géométrie, validité temporelle, couverture, fraîcheur et contribution inactive au ranking. Absence de source = inconnu. Import hors hot path, snapshot atomique/versionné, pas de requête externe par utilisateur, tests de charge et couverture adaptés. Aucun coefficient ajouté arbitrairement.
+- Calibration : observations terrain avec effort, durée, type de déchets, contexte temporel et géographique ; comparer un modèle de référence à un modèle enrichi, contrôler les variables de fréquentation, météo, nettoyage et redondance. Préférer validation spatiale/ temporelle hors échantillon et mesures d'incertitude. Publier les résultats et le domaine de validité avant activation ; si données insuffisantes, conserver expérimental et documenter le besoin.
+
+Tests : stations doublons, source expirée, territoire absent, marché actif/inactif, événement futur et passé, parcs calmes/entrées, risque indépendant, conservation du classement actif sans données validées. Aucun code d'ingestion candidat livré : sources et contrats ne sont pas suffisamment établis pour une implémentation fiable hors checkout.
+
+STOP CONDITION : signaux expérimentaux traçables, testés, distincts des observations et non redondants ; aucune activation de poids non justifié. Les facteurs déjà actifs conservent leurs contrats tant qu'une modification calibrée n'est pas prouvée.
