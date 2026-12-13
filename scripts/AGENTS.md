@@ -675,6 +675,9 @@ sans effacement générique; exports 30 jours/3 par type uniquement si leur owne
 les qualifie de régénérables. La rétention est une borne maximale, pas une
 permission de supprimer une preuve, un chemin suivi, une donnée liée ou un
 owner ambigu.
+Le générateur `assemble-impact-report.mjs` écrit uniquement sous
+`artifacts/reports/product/current/` et réserve jusqu'à 16 Mio avant de créer
+ou remplacer le rapport.
 
 Le monitor global reste obligatoire : cible inactive 2 Gio, blocage à 5 Gio,
 15 Gio libres avant campagne lourde, 10 Gio par run temporaire et arrêt sous

@@ -7,8 +7,10 @@ import {
   impactReportMaster,
   readImpactReportAssemblyEntries,
 } from './impact-report-files.mjs';
+import { measureArtifactRunBytes, reserveArtifactFamily } from '../ci/candidate-lifecycle.mjs';
 
-const assembledReportOutputRoot = path.resolve('artifacts/assembled-reports');
+export const ASSEMBLED_REPORT_OUTPUT_ROOT = 'artifacts/reports/product/current';
+const MAX_ASSEMBLED_REPORT_RUN_BYTES = 16 * 1024 ** 2;
 
 function findSymlinkInPath(targetPath, fsApi = fs) {
   const absolutePath = path.resolve(targetPath);
@@ -36,14 +38,15 @@ function assertNoSymlinkInPath(targetPath, fsApi = fs) {
   }
 }
 
-function resolveOutputPath(value) {
-  const resolved = path.resolve(value);
+function resolveOutputPath(value, repositoryRoot = process.cwd()) {
+  const assembledReportOutputRoot = path.resolve(repositoryRoot, ASSEMBLED_REPORT_OUTPUT_ROOT);
+  const resolved = path.resolve(repositoryRoot, value);
   if (
     path.dirname(resolved) !== assembledReportOutputRoot ||
     path.basename(resolved) === '.' ||
     path.basename(resolved) === '..'
   ) {
-    throw new Error(`--output must be a file directly under ${path.relative(process.cwd(), assembledReportOutputRoot)}.`);
+    throw new Error(`--output must be a file directly under ${path.relative(repositoryRoot, assembledReportOutputRoot)}.`);
   }
   assertNoSymlinkInPath(assembledReportOutputRoot);
   assertNoSymlinkInPath(resolved);
@@ -51,6 +54,28 @@ function resolveOutputPath(value) {
     throw new Error(`--output cannot overwrite a symbolic link: ${resolved}`);
   }
   return resolved;
+}
+
+export function writeReservedAssemblyOutput({ repositoryRoot = process.cwd(), outputPath, contents, fsApi = fs } = {}) {
+  const resolvedOutputPath = resolveOutputPath(outputPath, repositoryRoot);
+  const outputDirectory = path.dirname(resolvedOutputPath);
+  const existing = fsApi.existsSync(outputDirectory)
+    ? measureArtifactRunBytes(outputDirectory, { limitBytes: MAX_ASSEMBLED_REPORT_RUN_BYTES })
+    : { bytes: 0, error: null, exceeded: false };
+  const projectedRunBytes = existing.bytes + Buffer.byteLength(contents) + 4096;
+  if (existing.error || existing.exceeded || projectedRunBytes > MAX_ASSEMBLED_REPORT_RUN_BYTES) {
+    throw new Error(`ASSEMBLED_REPORT_RUN_BUDGET_EXCEEDED:${existing.error ?? projectedRunBytes}`);
+  }
+  const reservation = reserveArtifactFamily({ repositoryRoot, family: 'reports', type: 'product', runId: 'current',
+    outputPath: outputDirectory, maximumBytes: MAX_ASSEMBLED_REPORT_RUN_BYTES });
+  try {
+    fsApi.mkdirSync(outputDirectory, { recursive: true });
+    writeAssemblyOutput(resolvedOutputPath, contents, fsApi);
+    reservation.check();
+    return resolvedOutputPath;
+  } finally {
+    reservation.release();
+  }
 }
 
 function removeTemporaryOutput(tempPath, outputDirectory, outputDirectoryRealPath, fsApi) {
@@ -137,10 +162,8 @@ export function main(args = process.argv.slice(2)) {
     if (!outputPath) {
       throw new Error('--output requires a file path.');
     }
-    const resolvedOutputPath = resolveOutputPath(outputPath);
-    fs.mkdirSync(assembledReportOutputRoot, { recursive: true });
+    const resolvedOutputPath = writeReservedAssemblyOutput({ outputPath, contents: assembled });
     assertNoSymlinkInPath(resolvedOutputPath);
-    writeAssemblyOutput(resolvedOutputPath, assembled);
   } else if (args.length > 0) {
     throw new Error('Usage: node scripts/reports/assemble-impact-report.mjs [--output <path>]');
   } else {

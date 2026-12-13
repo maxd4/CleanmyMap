@@ -13,7 +13,7 @@ import {
   impactReportParts,
   readImpactReportAssemblyEntries,
 } from './impact-report-files.mjs';
-import { writeAssemblyOutput } from './assemble-impact-report.mjs';
+import { ASSEMBLED_REPORT_OUTPUT_ROOT, writeAssemblyOutput, writeReservedAssemblyOutput } from './assemble-impact-report.mjs';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '../..');
 const mainPartKeys = [
@@ -199,8 +199,8 @@ test('guards the assembled report against duplicate explicit anchors and placeho
 
 test('constrains file output to the dedicated reports artifact directory', () => {
   const testRoot = fs.mkdtempSync(path.join(tmpdir(), 'cleanmymap-assemble-output-'));
-  const outputRoot = path.join(testRoot, 'artifacts', 'assembled-reports');
-  const safeOutput = path.join('artifacts', 'assembled-reports', `codex-${randomUUID()}.md`);
+  const outputRoot = path.join(testRoot, ASSEMBLED_REPORT_OUTPUT_ROOT);
+  const safeOutput = path.join(ASSEMBLED_REPORT_OUTPUT_ROOT, 'assembled-report.md');
   const foreignOutput = path.join(outputRoot, 'foreign-report.md');
   const scriptPath = path.join(repositoryRoot, 'scripts/reports/assemble-impact-report.mjs');
 
@@ -208,33 +208,47 @@ test('constrains file output to the dedicated reports artifact directory', () =>
   fs.writeFileSync(foreignOutput, 'foreign report\n', 'utf8');
 
   try {
-    const safeResult = spawnSync(
-      process.execPath,
-      [scriptPath, '--output', safeOutput],
-      { cwd: testRoot, encoding: 'utf8' },
-    );
-    assert.equal(safeResult.status, 0, safeResult.stderr);
-    assert.equal(fs.existsSync(path.resolve(testRoot, safeOutput)), true);
+    const written = writeReservedAssemblyOutput({ repositoryRoot: testRoot, outputPath: safeOutput, contents: 'first report\n' });
+    assert.equal(written, path.join(testRoot, safeOutput));
+    assert.equal(fs.existsSync(written), true);
     assert.equal(fs.readFileSync(foreignOutput, 'utf8'), 'foreign report\n');
+
+    const cliOutput = path.join(ASSEMBLED_REPORT_OUTPUT_ROOT, 'cli-report.md');
+    const cliResult = spawnSync(process.execPath, [scriptPath, '--output', cliOutput], { cwd: testRoot, encoding: 'utf8' });
+    assert.equal(cliResult.status, 0, cliResult.stderr);
+    assert.match(fs.readFileSync(path.join(testRoot, cliOutput), 'utf8'), /^---\s*\ntitle:/m);
 
     const absoluteOutput = path.join(outputRoot, `absolute-${randomUUID()}.md`);
     fs.writeFileSync(absoluteOutput, 'old report\n', 'utf8');
-    const overwriteResult = spawnSync(
-      process.execPath,
-      [scriptPath, '--output', absoluteOutput],
-      { cwd: testRoot, encoding: 'utf8' },
-    );
-    assert.equal(overwriteResult.status, 0, overwriteResult.stderr);
-    assert.match(fs.readFileSync(absoluteOutput, 'utf8'), /^---\s*\ntitle:/m);
+    writeReservedAssemblyOutput({ repositoryRoot: testRoot, outputPath: absoluteOutput, contents: 'replacement report\n' });
+    assert.equal(fs.readFileSync(absoluteOutput, 'utf8'), 'replacement report\n');
 
     const traversalResult = spawnSync(
       process.execPath,
-      [scriptPath, '--output', path.join('artifacts', 'assembled-reports', '..', 'outside.md')],
+      [scriptPath, '--output', path.join(ASSEMBLED_REPORT_OUTPUT_ROOT, '..', 'outside.md')],
       { cwd: testRoot, encoding: 'utf8' },
     );
     assert.notEqual(traversalResult.status, 0);
-    assert.match(traversalResult.stderr, /must be a file directly under artifacts[\\/]assembled-reports/);
+    assert.match(traversalResult.stderr, /must be a file directly under artifacts[\\/]reports[\\/]product[\\/]current/);
     assert.equal(fs.existsSync(path.resolve(testRoot, 'artifacts', 'outside.md')), false);
+  } finally {
+    fs.rmSync(testRoot, { recursive: true, force: true });
+  }
+});
+
+test('refuses assembly output when the reports family is saturated', () => {
+  const testRoot = fs.mkdtempSync(path.join(tmpdir(), 'cleanmymap-assemble-saturated-'));
+  const outputRoot = path.join(testRoot, 'artifacts', 'reports', 'quality', 'saturated');
+  fs.mkdirSync(outputRoot, { recursive: true });
+  const protectedFile = path.join(outputRoot, 'protected.bin');
+  const fd = fs.openSync(protectedFile, 'w');
+  fs.ftruncateSync(fd, 768 * 1024 ** 2);
+  fs.closeSync(fd);
+  try {
+    assert.throws(() => writeReservedAssemblyOutput({ repositoryRoot: testRoot,
+      outputPath: path.join(ASSEMBLED_REPORT_OUTPUT_ROOT, 'blocked.md'), contents: 'must not be written\n' }), /ARTIFACT_FAMILY_BUDGET_EXCEEDED/);
+    assert.equal(fs.existsSync(path.join(testRoot, ASSEMBLED_REPORT_OUTPUT_ROOT, 'blocked.md')), false);
+    assert.equal(fs.statSync(protectedFile).size, 768 * 1024 ** 2);
   } finally {
     fs.rmSync(testRoot, { recursive: true, force: true });
   }
@@ -242,7 +256,7 @@ test('constrains file output to the dedicated reports artifact directory', () =>
 
 test('does not follow a target symlink substituted immediately before replacement', () => {
   const testRoot = fs.mkdtempSync(path.join(tmpdir(), 'cleanmymap-assemble-race-'));
-  const outputRoot = path.join(testRoot, 'artifacts', 'assembled-reports');
+  const outputRoot = path.join(testRoot, ASSEMBLED_REPORT_OUTPUT_ROOT);
   const outsideOutput = path.join(testRoot, 'outside.md');
   const outputPath = path.join(outputRoot, 'race-output.md');
   fs.mkdirSync(outputRoot, { recursive: true });
@@ -266,7 +280,7 @@ test('does not follow a target symlink substituted immediately before replacemen
 
 test('rejects a symlinked output file without changing its target', () => {
   const testRoot = fs.mkdtempSync(path.join(tmpdir(), 'cleanmymap-assemble-file-link-'));
-  const outputRoot = path.join(testRoot, 'artifacts', 'assembled-reports');
+  const outputRoot = path.join(testRoot, ASSEMBLED_REPORT_OUTPUT_ROOT);
   const outsideOutput = path.join(testRoot, 'outside.md');
   const linkedOutput = path.join(outputRoot, 'linked-output.md');
   const scriptPath = path.join(repositoryRoot, 'scripts/reports/assemble-impact-report.mjs');
@@ -278,7 +292,7 @@ test('rejects a symlinked output file without changing its target', () => {
   try {
     const result = spawnSync(
       process.execPath,
-      [scriptPath, '--output', path.join('artifacts', 'assembled-reports', 'linked-output.md')],
+      [scriptPath, '--output', path.join(ASSEMBLED_REPORT_OUTPUT_ROOT, 'linked-output.md')],
       { cwd: testRoot, encoding: 'utf8' },
     );
 
@@ -295,13 +309,13 @@ test('rejects an artifact parent directory reached through a symlink', () => {
   const externalArtifacts = fs.mkdtempSync(path.join(tmpdir(), 'cleanmymap-external-artifacts-'));
   const scriptPath = path.join(repositoryRoot, 'scripts/reports/assemble-impact-report.mjs');
 
-  fs.mkdirSync(path.join(externalArtifacts, 'assembled-reports'), { recursive: true });
+  fs.mkdirSync(path.join(externalArtifacts, 'reports', 'product', 'current'), { recursive: true });
   fs.symlinkSync(externalArtifacts, path.join(testRoot, 'artifacts'), 'junction');
 
   try {
     const result = spawnSync(
       process.execPath,
-      [scriptPath, '--output', path.join('artifacts', 'assembled-reports', 'outside-parent.md')],
+      [scriptPath, '--output', path.join(ASSEMBLED_REPORT_OUTPUT_ROOT, 'outside-parent.md')],
       { cwd: testRoot, encoding: 'utf8' },
     );
 

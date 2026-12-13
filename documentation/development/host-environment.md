@@ -206,3 +206,5 @@ rotation que si l'owner canonique prouve qu'un run est supprimable; sinon la
 génération est refusée. Les limites globales restent 2 Gio cible inactive,
 blocage à 5 Gio, 15 Gio libres avant campagne lourde, 10 Gio par run et arrêt
 sous 3 Gio libres.
+Le rapport assemblé utilise `artifacts/reports/product/current/` avec une
+réservation locale de 16 Mio avant écriture.

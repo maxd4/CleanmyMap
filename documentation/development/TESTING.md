@@ -603,6 +603,8 @@ réduction du volume local. Garder distincts les volumes logiques, les octets
 uniques et l'espace physique libre. Les contrôles globaux restent : cible
 inactive 2 Gio, blocage à 5 Gio, 15 Gio libres avant campagne lourde, 10 Gio
 maximum par run temporaire et arrêt sous 3 Gio libres.
+`assemble-impact-report.mjs` écrit sous `reports/product/current/` avec une
+réservation de 16 Mio; son test de saturation vérifie le refus sans création.
 
 L'inventaire des réservations est strictement en lecture seule : une entrée au
 propriétaire absent reste comptée et visible jusqu'à sa récupération sous le
