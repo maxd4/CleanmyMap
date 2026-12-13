@@ -84,6 +84,14 @@ export function resolveHybridModelParameters(modelName: string | null): HybridMo
 }
 
 const supportedAttention = (value: string): value is "MHA" | "GQA" | "MQA" => value === "MHA" || value === "GQA" || value === "MQA";
+function hasCompatibleGlobalHeadGeometry(attention: HybridAttentionMechanism, modelDimension: number, kvDimension: number, queryHeads?: number, kvHeads?: number): boolean {
+  if (queryHeads === undefined || kvHeads === undefined || modelDimension % queryHeads !== 0
+    || kvDimension !== modelDimension / queryHeads * kvHeads) return false;
+  if (attention === "MHA") return kvHeads === queryHeads && kvDimension === modelDimension;
+  if (attention === "GQA") return kvHeads > 1 && kvHeads < queryHeads && queryHeads % kvHeads === 0 && kvDimension < modelDimension;
+  return attention === "MQA" && kvHeads === 1 && kvDimension < modelDimension;
+}
+
 function parseImportedArchitecture(value: unknown): ImportedDocumentedArchitecture | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const raw = value as Record<string, unknown>;
@@ -121,15 +129,8 @@ export function resolveHybridModelConfiguration(modelName: string | null, modelV
   if (importedArchitecture) {
     if (!modelVersion || !importedArchitecture.modelVersion || importedArchitecture.modelVersion !== modelVersion) return null;
     if (!supportedAttention(importedArchitecture.attentionMechanism)) return null;
-    if (importedArchitecture.queryHeads === undefined || importedArchitecture.kvHeads === undefined
-      || importedArchitecture.modelDimension % importedArchitecture.queryHeads !== 0
-      || importedArchitecture.kvDimension !== importedArchitecture.modelDimension / importedArchitecture.queryHeads * importedArchitecture.kvHeads
-      || (importedArchitecture.attentionMechanism === "MHA" && importedArchitecture.kvHeads !== importedArchitecture.queryHeads)
-      || (importedArchitecture.attentionMechanism === "GQA" && (importedArchitecture.kvHeads <= 1
-        || importedArchitecture.kvHeads >= importedArchitecture.queryHeads || importedArchitecture.queryHeads % importedArchitecture.kvHeads !== 0))
-      || (importedArchitecture.attentionMechanism === "MQA" && importedArchitecture.kvHeads !== 1)) return null;
-    if ((importedArchitecture.attentionMechanism === "MHA" && importedArchitecture.kvDimension !== importedArchitecture.modelDimension)
-      || (importedArchitecture.attentionMechanism !== "MHA" && importedArchitecture.kvDimension >= importedArchitecture.modelDimension)) return null;
+    if (!hasCompatibleGlobalHeadGeometry(importedArchitecture.attentionMechanism, importedArchitecture.modelDimension,
+      importedArchitecture.kvDimension, importedArchitecture.queryHeads, importedArchitecture.kvHeads)) return null;
     return { model, architecture: { layers: importedArchitecture.layers, modelDimension: importedArchitecture.modelDimension,
       kvDimension: importedArchitecture.kvDimension, queryHeads: importedArchitecture.queryHeads, kvHeads: importedArchitecture.kvHeads, attentionMechanism: importedArchitecture.attentionMechanism,
       qualification: "DOCUMENTED_ARCHITECTURE", source: importedArchitecture.source } };
@@ -148,13 +149,12 @@ export function resolveHybridModelConfiguration(modelName: string | null, modelV
   const attentionMechanism: HybridAttentionMechanism | null = configuration.attention === "MHA" || configuration.attention === "GQA" || configuration.attention === "MQA"
     ? configuration.attention : null;
   if (!attentionMechanism || !configuration.layers || !configuration.modelDimension || !configuration.queryHeads || !configuration.kvHeads || !configuration.headDimension) return null;
+  const kvDimension = configuration.kvCacheDimension ?? configuration.kvHeads * configuration.headDimension;
   if (configuration.modelDimension !== configuration.queryHeads * configuration.headDimension
-    || (configuration.kvCacheDimension ?? configuration.kvHeads * configuration.headDimension) !== configuration.kvHeads * configuration.headDimension
-    || (attentionMechanism === "MHA" && configuration.kvHeads !== configuration.queryHeads)
-    || (attentionMechanism === "GQA" && (configuration.kvHeads <= 1 || configuration.kvHeads >= configuration.queryHeads || configuration.queryHeads % configuration.kvHeads !== 0))
-    || (attentionMechanism === "MQA" && configuration.kvHeads !== 1)) return null;
+    || kvDimension !== configuration.kvHeads * configuration.headDimension
+    || !hasCompatibleGlobalHeadGeometry(attentionMechanism, configuration.modelDimension, kvDimension, configuration.queryHeads, configuration.kvHeads)) return null;
   return { model, architecture: { layers: configuration.layers, modelDimension: configuration.modelDimension,
-    kvDimension: configuration.kvCacheDimension ?? configuration.kvHeads * configuration.headDimension,
+    kvDimension,
     queryHeads: configuration.queryHeads, kvHeads: configuration.kvHeads, attentionMechanism,
     qualification: "DOCUMENTED_ARCHITECTURE", source: reference.source } };
 }
@@ -384,14 +384,24 @@ export function parseCodexInferenceTraceJsonl(text: string): PhysicalInferenceIn
       inferenceId, timestamp, model, modelVersion: safeLabel(candidate.model_version, 100),
       processedInputTokens: input === null || cached === null ? null : input - cached, cacheReadTokens: cached, cacheWriteTokens: write, outputTokens: output,
       outputReasoningTokens: reasoning, outputVisibleTokens: reasoning === null || output === null ? null : output - reasoning,
-      latencyMs: candidate.latency_ms === undefined || candidate.latency_ms === null ? derivedLatency : safeCount(candidate.latency_ms),
+      latencyMs: getTraceLatency(candidate, derivedLatency),
       provider: safeLabel(candidate.provider_name, 100), region: safeLabel(candidate.region, 80), accelerator: safeLabel(candidate.accelerator, 100),
-      acceleratorCount: candidate.accelerator_count === null || candidate.accelerator_count === undefined ? null : optionalPositiveInteger(candidate.accelerator_count, "INVALID_ACCELERATOR_COUNT"),
-      batchSize: candidate.batch_size === null || candidate.batch_size === undefined ? null : optionalPositiveInteger(candidate.batch_size, "INVALID_BATCH_SIZE"),
-      weightPrecisionBits: candidate.weight_precision_bits === null || candidate.weight_precision_bits === undefined ? null : optionalPositiveInteger(candidate.weight_precision_bits, "INVALID_WEIGHT_PRECISION"),
-      kvPrecisionBits: candidate.kv_precision_bits === null || candidate.kv_precision_bits === undefined ? null : optionalPositiveInteger(candidate.kv_precision_bits, "INVALID_KV_PRECISION"), architecture: candidate.architecture,
+      ...getTraceHardwareMetadata(candidate), architecture: candidate.architecture,
     });
     if (rows.length > 20_000) throw new Error("TOO_MANY_INFERENCE_RECORDS");
   }
   return rows;
+}
+
+function getTraceLatency(candidate: Record<string, unknown>, derivedLatency: number | null): number | null {
+  return candidate.latency_ms === undefined || candidate.latency_ms === null ? derivedLatency : safeCount(candidate.latency_ms);
+}
+
+function getTraceHardwareMetadata(candidate: Record<string, unknown>) {
+  const read = (field: string, error: string) => candidate[field] === null || candidate[field] === undefined
+    ? null : optionalPositiveInteger(candidate[field], error);
+  return { acceleratorCount: read("accelerator_count", "INVALID_ACCELERATOR_COUNT"),
+    batchSize: read("batch_size", "INVALID_BATCH_SIZE"),
+    weightPrecisionBits: read("weight_precision_bits", "INVALID_WEIGHT_PRECISION"),
+    kvPrecisionBits: read("kv_precision_bits", "INVALID_KV_PRECISION") };
 }
