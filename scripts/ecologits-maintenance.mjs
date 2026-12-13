@@ -207,7 +207,7 @@ export async function main(args = process.argv.slice(2)) {
   const after = {
     packageName: receipt.packageName, packageVersion: version, pythonVersion: target.reference.version,
     scientificSha: target.reference.commit, specificationVersion: target.specVersion, vectorsVersion: target.specVersion,
-    releaseTag: `ecologits-v${version}`, releaseUrl: latestTagRelease.html_url,
+    releaseTag: `ecologits-v${version}`, releaseDate: latestTagRelease.published_at.slice(0, 10), releaseUrl: latestTagRelease.html_url,
     manifestUrl: manifestUrl(version), vectorsUrl: `https://github.com/mlco2/ecologits.js/tree/ecologits-v${version}/spec/vectors`,
     modelRegistryUrl: `https://github.com/mlco2/ecologits/blob/${target.reference.version}/ecologits/data/models.json`,
   };

@@ -56,11 +56,26 @@ describe("model-catalog", () => {
     }
   });
 
-  it("qualifies model-family hypotheses without presenting them as provider architecture", () => {
-    const ids = [
+  it("keeps exact EcoLogits identities separate from remaining model-family hypotheses", () => {
+    const supersededIds = [
       "openai/gpt-6.2-astra", "openai/gpt-6.2-sol",
-      "anthropic/claude-fable-5.2", "anthropic/claude-haiku-5.5", "google/gemini-3.1-pro",
+      "anthropic/claude-fable-5.2", "anthropic/claude-haiku-5.5",
     ];
+    for (const id of supersededIds) {
+      const reference = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === id);
+      expect(reference?.evidence).toBe("ECOLOGITS_REFERENCE");
+      if (reference?.evidence !== "ECOLOGITS_REFERENCE") continue;
+      expect(reference.ecologitsReference.exactVersion).toBe(true);
+      expect(reference.supersededHypothesis?.limitations.length).toBeGreaterThan(0);
+      const resolution = resolveEcologitsReferenceIdentity(reference.ecologitsReference);
+      expect(resolution.status).toBe("RANGE_OR_WARNING");
+      if (resolution.status === "RANGE_OR_WARNING") {
+        expect(resolution.architecture.confidence).toBe("LOW");
+        expect(resolution.provenance.domain).toBe("upstream_architectural_estimate_not_vendor_disclosure");
+        expect(resolution.provenance.limitations.join(" ")).toMatch(/pas des paramètres confirmés/i);
+      }
+    }
+    const ids = ["google/gemini-3.1-pro"];
     for (const id of ids) {
       const reference = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === id);
       expect(reference?.evidence).toBe("CMM_HYPOTHESIS");
@@ -91,7 +106,7 @@ describe("model-catalog", () => {
 
   it("covers current provider generations with the right evidence owner", () => {
     const expectedEvidence = new Map([
-      ["openai/gpt-6.2-astra", "CMM_HYPOTHESIS"],
+      ["openai/gpt-6.2-astra", "ECOLOGITS_REFERENCE"],
       ["anthropic/claude-opus-5.5", "ECOLOGITS_REFERENCE"],
       ["google/gemini-3.8-flash", "ECOLOGITS_REFERENCE"],
       ["mistralai/mistral-large-4", "EXTERNAL_DOCUMENTED"],
@@ -124,6 +139,45 @@ describe("model-catalog", () => {
     const qwen = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "qwen/qwen3.8-27b");
     expect(mistral).toMatchObject({ evidence: "EXTERNAL_DOCUMENTED", architecture: { type: "moe", active: 52, total: 1050 } });
     expect(qwen).toMatchObject({ evidence: "EXTERNAL_DOCUMENTED", architecture: { type: "dense", active: 27, total: 27 } });
+  });
+
+  it("keeps the requested proprietary EcoLogits 0.12.0 estimates versioned and non-vendor-confirmed", () => {
+    const expected = new Map([
+      ["openai/gpt-6-luna", [3.8, 11, 38]], ["openai/gpt-5.4", [45, 150, 450]],
+      ["openai/gpt-6-sol", [38, 112, 375]], ["openai/gpt-6.1-sol", [38, 112, 375]],
+      ["openai/gpt-6.2-sol", [38, 112, 375]], ["openai/gpt-6-astra", [150, 500, 1500]],
+      ["openai/gpt-6.2-astra", [120, 400, 1200]], ["anthropic/claude-haiku-4.5", [10, 35, { min: 10, max: 35 }]],
+      ["anthropic/claude-haiku-5.5", [10, 35, 35]], ["anthropic/claude-sonnet-4.6", [44, 132, 440]],
+      ["anthropic/claude-sonnet-5.5", [29, 88, 293]], ["anthropic/claude-opus-4.8", [67, 200, 670]],
+      ["anthropic/claude-opus-5", [67, 200, 670]], ["anthropic/claude-opus-5.5", [70, 200, 670]],
+      ["anthropic/claude-fable-5.2", [107.2, 320, 1072]], ["google/gemini-3.1-flash-lite", [30, 105, 105]],
+      ["google/gemini-3.5-flash-lite", [30, 105, 105]], ["google/gemini-3.8-flash", [75, 200, 750]],
+      ["google/gemini-3.1-pro-preview", [120, 360, 1200]], ["google/gemini-2.5-pro", [200, 600, 2000]],
+    ] as const);
+    for (const [id, [min, max, total]] of expected) {
+      const reference = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === id);
+      expect(reference?.evidence, id).toBe("ECOLOGITS_REFERENCE");
+      if (reference?.evidence !== "ECOLOGITS_REFERENCE") continue;
+      const resolution = resolveEcologitsReferenceIdentity(reference.ecologitsReference);
+      expect(resolution.status, id).toBe("RANGE_OR_WARNING");
+      if (resolution.status !== "RANGE_OR_WARNING") continue;
+      expect(resolution.architecture.activeParametersBillion, id).toEqual({ min, max });
+      expect(resolution.architecture.totalParametersBillion, id).toEqual(/haiku|flash-lite/.test(id) ? { min, max } : total);
+      expect(resolution.provenance).toMatchObject({ referenceVersion: "0.12.0", unit: "billion_parameters", confidence: "LOW", domain: "upstream_architectural_estimate_not_vendor_disclosure" });
+    }
+    const terra = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "openai/gpt-6.1-terra");
+    expect(terra?.evidence).toBe("SELECTION_ONLY");
+  });
+
+  it("keeps public architecture types explicit and only exposes complete global head geometries", () => {
+    const gptOss = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "openai/gpt-oss-20b");
+    expect(gptOss).toMatchObject({ evidence: "EXTERNAL_DOCUMENTED", configuration: { attention: "LOCAL_GLOBAL_HYBRID", layers: 24, queryHeads: 64, kvHeads: 8, contextLengthTokens: 131072 } });
+    const deepseek = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "deepseek/deepseek-v4-pro-0813");
+    expect(deepseek).toMatchObject({ evidence: "EXTERNAL_DOCUMENTED", configuration: { attention: "COMPRESSED", layers: null, kvHeads: null } });
+    const flash = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "deepseek/deepseek-flash");
+    expect(flash).toMatchObject({ evidence: "EXTERNAL_DOCUMENTED_ASYMMETRIC", architecture: { inputActive: 8, outputActive: 16 }, configuration: { attention: "COMPRESSED" } });
+    expect(AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "moonshotai/kimi-k3")?.publisher).toBe("Moonshot AI");
+    expect(AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "zai/glm-5.3-flash")?.publisher).toBe("Z.ai");
   });
 
   it("separates DeepSeek historical identities, mutable API aliases and their currently served versions", () => {
@@ -330,14 +384,19 @@ describe("model-catalog", () => {
     if (resolution.status !== "RANGE_OR_WARNING") return;
 
     expect(resolution.source).toContain("EcoLogits 0.12.0 via @ecologits/ecologits.js");
-    expect(resolution.architecture).toEqual({
+    expect(resolution.architecture).toMatchObject({
       type: "moe",
       activeParametersBillion: { min: 3.8, max: 11 },
       totalParametersBillion: 38,
       qualification: "UPSTREAM_ESTIMATE",
       confidence: "LOW",
       warningCodes: ["model-arch-not-released", "model-arch-multimodal"],
+      unit: "billion_parameters",
+      domain: "upstream_architectural_estimate_not_vendor_disclosure",
+      reviewedOn: "2026-12-07",
+      referenceVersion: "0.12.0",
     });
+    expect(resolution.provenance).toMatchObject({ packageVersion: "3.1.0", referenceVersion: "0.12.0", releasedOn: "2026-12-07", confidence: "LOW" });
     expect(resolution.details.join(" ")).toContain("intervalle EcoLogits");
   });
 

@@ -105,10 +105,11 @@ describe("personal-ai-scenario-estimator", () => {
 
   it("runs explicit low, central, and high architecture simulations for current unresolved models", () => {
     const cases = [
-      { id: "openai/gpt-6.2-astra", low: [150, 1500], central: [325, 1500], high: [500, 1500] },
-      { id: "anthropic/claude-fable-5.2", low: [134, 1340], central: [267, 1340], high: [400, 1340] },
-      { id: "anthropic/claude-haiku-5.5", low: [10, 10], central: [22.5, 22.5], high: [35, 35] },
-      { id: "google/gemini-3.1-pro", low: [120, 1200], central: [240, 1200], high: [360, 1200] },
+      { id: "openai/gpt-6.2-astra", evidence: "ECOLOGITS_ESTIMATE", low: [120, 1200], central: [260, 1200], high: [400, 1200] },
+      { id: "openai/gpt-6.2-sol", evidence: "ECOLOGITS_ESTIMATE", low: [38, 375], central: [75, 375], high: [112, 375] },
+      { id: "anthropic/claude-fable-5.2", evidence: "ECOLOGITS_ESTIMATE", low: [107.2, 1072], central: [213.6, 1072], high: [320, 1072] },
+      { id: "anthropic/claude-haiku-5.5", evidence: "ECOLOGITS_ESTIMATE", low: [10, 10], central: [22.5, 22.5], high: [35, 35] },
+      { id: "google/gemini-3.1-pro", evidence: "CMM_HYPOTHESIS", low: [120, 1200], central: [240, 1200], high: [360, 1200] },
     ] as const;
     for (const candidate of cases) {
       const result = estimatePersonalAiScenarioMatrix({
@@ -120,7 +121,7 @@ describe("personal-ai-scenario-estimator", () => {
         expect(scenario.architectures[level]).toMatchObject({
           activeParametersBillion: candidate[level][0],
           totalParametersBillion: candidate[level][1],
-          evidence: "CMM_HYPOTHESIS",
+          evidence: level === "central" ? "CMM_HYPOTHESIS" : candidate.evidence,
           confidence: "LOW",
         });
       }
@@ -174,10 +175,10 @@ describe("personal-ai-scenario-estimator", () => {
       region: "UNKNOWN" as const,
     };
     const exact = estimatePersonalAiScenarioMatrix({ input });
-    expect(exact.cases[0]!.architectures.central).toMatchObject({ evidence: "ECOLOGITS_EXACT", activeParametersBillion: 5.1, totalParametersBillion: 117 });
+    expect(exact.cases[0]!.architectures.central).toMatchObject({ evidence: "EXTERNAL_DOCUMENTED", activeParametersBillion: 5.1, totalParametersBillion: 116.8 });
     expect(exact.cases[0]!.results.low.physicalTotals.facilityEnergyKwh).toBe(exact.cases[0]!.results.high.physicalTotals.facilityEnergyKwh);
     expect(exact.cases[0]!.results.central.scientificTrace.method).toBe("ECOLOGITS_DOCUMENTED_ARCHITECTURE");
-    expect(exact.cases[0]!.results.central.scientificTrace.physicalEngine).toMatchObject({ id: "ecologits-official-dag", packageVersion: "3.0.0" });
+    expect(exact.cases[0]!.results.central.scientificTrace.physicalEngine).toMatchObject({ id: "ecologits-official-dag", packageVersion: "3.1.0" });
     expect(exact.cases[0]!.results.central.scientificTrace.infrastructure).toMatchObject({ batchSize: 64, quantizationBits: 16, gpuMemoryGb: 80 });
     expect(exact.cases[0]!.results.central.scientificTrace.factors.some((factor) => factor.role === "usage_adpe_zero_by_adapter_contract")).toBe(false);
 

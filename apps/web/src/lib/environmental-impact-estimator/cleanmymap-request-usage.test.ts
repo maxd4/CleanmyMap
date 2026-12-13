@@ -62,12 +62,54 @@ describe("physical inference energy from explicit request records", () => {
     expect(report.qualifications).toContain("KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE");
     expect(report.energy?.memoryCapacity).toMatchObject({ checkedInferences: 1, fitsWeightOnlyReference: 0 });
   });
+  it("checks weights and KV against versioned physical capacity without assuming missing deployment precision", () => {
+    const base = { ...rec("capacity", 1_000, 10), model: "meta-llama/llama-3.1-8b-instruct", accelerator: "NVIDIA A100 40 GB", acceleratorCount: 1, batchSize: 1,
+      weightPrecisionBits: 16, kvPrecisionBits: 16 };
+    const fits = estimatePhysicalInferences([base]);
+    expect(fits.hardwareCapacityAssessments[0]).toMatchObject({ status: "FITS_THEORETICAL_LOWER_BOUND", availableBytes: 40_000_000_000 });
+    const exceeds = estimatePhysicalInferences([{ ...base, inferenceId: "too-large", model: "meta-llama/llama-3.1-405b-instruct", modelVersion: "3.1", accelerator: "nvidia-a100-40gb" }]);
+    expect(exceeds.hardwareCapacityAssessments[0]?.status).toBe("EXCEEDS_PHYSICAL_CAPACITY");
+    const unknown = estimatePhysicalInferences([{ ...base, inferenceId: "unknown-precision", kvPrecisionBits: null }]);
+    expect(unknown.hardwareCapacityAssessments[0]).toMatchObject({ status: "INDETERMINATE", requiredBytes: null });
+    expect(unknown.qualifications).toContain("HARDWARE_CAPACITY_UNVERIFIED");
+  });
+  it("reports a theoretical hardware fit and exceedance separately from the unchanged energy reference", () => {
+    const fit = estimatePhysicalInferences([{ ...rec("fit", 804, 50), cacheReadTokens: 10, accelerator: "nvidia-h100-80gb", acceleratorCount: 8, batchSize: 1, weightPrecisionBits: 16, kvPrecisionBits: 16 }]);
+    expect(fit.hardwareCapacityAssessments[0]).toMatchObject({ status: "FITS_THEORETICAL_LOWER_BOUND", availableBytes: 640_000_000_000 });
+    expect(fit.qualifications).not.toContain("HARDWARE_CAPACITY_EXCEEDS_PROFILE");
+    expect(fit.energy?.gpuJ).toBeGreaterThan(0);
+
+    const exceeds = estimatePhysicalInferences([{ ...rec("exceeds", 804, 50), accelerator: "H100", acceleratorCount: 1, batchSize: 1, weightPrecisionBits: 16, kvPrecisionBits: 16 }]);
+    expect(exceeds.hardwareCapacityAssessments[0]?.status).toBe("EXCEEDS_PHYSICAL_CAPACITY");
+    expect(exceeds.qualifications).toContain("HARDWARE_CAPACITY_EXCEEDS_PROFILE");
+    expect(exceeds.energy?.gpuJ).toBeGreaterThan(0);
+  });
+  it("keeps hardware capacity indeterminate when precision, model identity, or profile is missing", () => {
+    const report = estimatePhysicalInferences([{ ...rec("unknown", 10, 5), accelerator: "H100", acceleratorCount: 1, batchSize: 1, weightPrecisionBits: 16 }]);
+    expect(report.hardwareCapacityAssessments[0]?.status).toBe("INDETERMINATE");
+    expect(report.hardwareCapacityAssessments[0]?.availableBytes).toBeNull();
+    expect(report.qualifications).toContain("HARDWARE_CAPACITY_UNVERIFIED");
+    expect(() => normalizePhysicalInference({ ...rec("invalid", 1, 1), acceleratorCount: 0 })).toThrow("INVALID_ACCELERATOR_COUNT");
+    expect(() => parseRedactedInferenceExport({ schema: "cmm-physical-inferences-v1", records: [{ ...rec("invalid-precision", 1, 1), weightPrecisionBits: "8" }] })).toThrow("INVALID_WEIGHT_PRECISION");
+  });
   it("retains source-backed imported dimensions and refuses unsupported MLA attention", () => {
     const architecture = { layers: 64, modelDimension: 8192, kvDimension: 512, attentionMechanism: "MLA", modelVersion: "3.1", source: "https://example.test/model-config" };
     const report = estimatePhysicalInferences([{ ...rec("mla", 100, 10), architecture }]);
     expect(report.records[0]?.architecture?.attentionMechanism).toBe("MLA");
     expect(report.energy).toBeNull();
     expect(report.qualifications).toContain("UNSUPPORTED_ATTENTION_ARCHITECTURE");
+  });
+  it("rejects an imported GQA geometry whose head grouping cannot be divided evenly", () => {
+    const architecture = { layers: 64, modelDimension: 8192, kvDimension: 768, queryHeads: 64, kvHeads: 6, attentionMechanism: "GQA" as const, modelVersion: "3.1", source: "https://example.test/model-config" };
+    expect(resolveHybridModelConfiguration("meta-llama/llama-3.1-70b-instruct", "3.1", architecture)).toBeNull();
+  });
+  it("keeps DeepSeek V3 MLA and V4 compressed attention outside global GQA equations", () => {
+    const mla = estimatePhysicalInferences([{ ...rec("deepseek-mla", 100, 10), model: "deepseek-ai/deepseek-v3", modelVersion: "2024-12" }]);
+    expect(mla.energy).toBeNull();
+    expect(mla.qualifications).toContain("UNSUPPORTED_ATTENTION_ARCHITECTURE");
+    const compressed = estimatePhysicalInferences([{ ...rec("deepseek-compressed", 100, 10), model: "deepseek/deepseek-v4-pro-0813", modelVersion: "DeepSeek-V4-Pro-0813" }]);
+    expect(compressed.energy).toBeNull();
+    expect(compressed.qualifications).toContain("UNSUPPORTED_ATTENTION_ARCHITECTURE");
   });
   it("rejects non-text inference identifiers", () => {
     expect(() => parseRedactedInferenceExport({schema:"cmm-physical-inferences-v1",records:[{inferenceId:12}]})).toThrow("INVALID_INFERENCE_IDENTITY");
