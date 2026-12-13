@@ -211,10 +211,18 @@ async function assertPrivacy(page: Page, { attachedRouteMayContainOrigin = false
     if (typeof rawDraft === "string") {
       const draft = JSON.parse(rawDraft) as Record<string, unknown>;
       attachedRoute = {
+        latitude: draft.latitude,
+        longitude: draft.longitude,
+        arrivalCoordinates: draft.arrivalCoordinates,
+        midRouteCoordinates: draft.midRouteCoordinates,
         operationalRoute: draft.operationalRoute,
         plannerProof: draft.plannerProof,
         routeCalibrationContext: draft.routeCalibrationContext,
       };
+      delete draft.latitude;
+      delete draft.longitude;
+      delete draft.arrivalCoordinates;
+      delete draft.midRouteCoordinates;
       delete draft.operationalRoute;
       delete draft.plannerProof;
       delete draft.routeCalibrationContext;
@@ -228,6 +236,10 @@ async function assertPrivacy(page: Page, { attachedRouteMayContainOrigin = false
   if (attachedRouteMayContainOrigin) {
     expect(JSON.stringify(attachedRoute)).toContain(String(injectedGeolocation.latitude));
     expect(JSON.stringify(attachedRoute)).toContain(String(injectedGeolocation.longitude));
+    expect(attachedRoute).toMatchObject({
+      latitude: String(injectedGeolocation.latitude),
+      longitude: String(injectedGeolocation.longitude),
+    });
   }
 }
 
