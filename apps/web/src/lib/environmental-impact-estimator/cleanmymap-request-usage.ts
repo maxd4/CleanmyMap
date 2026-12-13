@@ -8,13 +8,16 @@ export type PhysicalInferenceRecord = Readonly<{
   model: string | null;
   modelVersion: string | null;
   split: TokenSplit | null;
+  processedInputTokens: number | null;
+  cacheReadTokens: number | null;
+  outputTokens: number | null;
   cacheWriteTokens: number | null;
   outputVisibleTokens: number | null;
   outputReasoningTokens: number | null;
   latencyMs: number | null;
   infrastructure: Readonly<{ region: string | null; accelerator: string | null; provider: string | null }>;
 }>;
-export type PhysicalInferenceInput = Omit<PhysicalInferenceRecord, "split" | "infrastructure" | "cacheWriteTokens" | "outputVisibleTokens" | "outputReasoningTokens"> & Partial<Pick<PhysicalInferenceRecord, "cacheWriteTokens" | "outputVisibleTokens" | "outputReasoningTokens">> & {
+export type PhysicalInferenceInput = Omit<PhysicalInferenceRecord, "split" | "infrastructure" | "processedInputTokens" | "cacheReadTokens" | "outputTokens" | "cacheWriteTokens" | "outputVisibleTokens" | "outputReasoningTokens"> & Partial<Pick<PhysicalInferenceRecord, "cacheWriteTokens" | "outputVisibleTokens" | "outputReasoningTokens">> & {
   processedInputTokens?: number | null;
   cacheReadTokens?: number | null;
   outputTokens?: number | null;
@@ -34,7 +37,9 @@ export type PhysicalInferenceReport = Readonly<{
   individualShare: number;
   aggregateEstimatedShare: number;
   nonCalculableShare: number;
+  energyStatus: "COMPLETE" | "PARTIAL" | "NA";
   energy: Readonly<CacheHybridComponents & { gpuJ: number; itJ: number; facilityJ: number }> | null;
+  qualifications: readonly ("COMPLETE_RESULT" | "PARTIAL_RESULT" | "INCOMPLETE_COUNTERS" | "UNRESOLVED_ARCHITECTURE" | "CACHE_ONLY_UNMODELED" | "OUTSIDE_CALIBRATION_RANGE" | "HYPOTHETICAL_REQUEST_COUNT" | "UNIFORM_AGGREGATE_PROXY")[];
 }>;
 
 const validTime = (value: string) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
@@ -82,7 +87,8 @@ export function normalizePhysicalInference(input: PhysicalInferenceInput): Physi
   if (latencyMs !== null && (!Number.isSafeInteger(latencyMs) || latencyMs < 0)) throw new Error("INVALID_LATENCY");
   return {
     inferenceId, timestamp: input.timestamp === null ? null : new Date(input.timestamp).toISOString(), model,
-    modelVersion: safeLabel(input.modelVersion, 100), split, cacheWriteTokens, outputVisibleTokens, outputReasoningTokens, latencyMs,
+    modelVersion: safeLabel(input.modelVersion, 100), split, processedInputTokens: processed, cacheReadTokens: read, outputTokens: output,
+    cacheWriteTokens, outputVisibleTokens, outputReasoningTokens, latencyMs,
     infrastructure: { region: safeLabel(input.region, 80), accelerator: safeLabel(input.accelerator, 100), provider: safeLabel(input.provider, 100) },
   };
 }
@@ -91,8 +97,8 @@ export function normalizePhysicalInference(input: PhysicalInferenceInput): Physi
 export function exportRedactedInferenceRecords(records: readonly PhysicalInferenceRecord[]): string {
   return JSON.stringify({ schema: "cmm-physical-inferences-v1", records: records.map((r) => ({
     inferenceId: r.inferenceId, timestamp: r.timestamp, model: r.model, modelVersion: r.modelVersion,
-    processedInputTokens: r.split?.processed ?? null, cacheReadTokens: r.split?.read ?? null,
-    cacheWriteTokens: r.cacheWriteTokens, outputTokens: r.split?.output ?? null,
+    processedInputTokens: r.processedInputTokens, cacheReadTokens: r.cacheReadTokens,
+    cacheWriteTokens: r.cacheWriteTokens, outputTokens: r.outputTokens,
     outputVisibleTokens: r.outputVisibleTokens, outputReasoningTokens: r.outputReasoningTokens, latencyMs: r.latencyMs,
     region: r.infrastructure.region, accelerator: r.infrastructure.accelerator, provider: r.infrastructure.provider,
   })) });
@@ -112,13 +118,22 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
   for (const id of conflicts) byId.delete(id);
   const records = [...byId.values()];
   const usable = records.flatMap((record) => {
-    if (!record.split) return [];
+    if (!record.split || (record.cacheReadTokens !== null && record.cacheReadTokens > 0 && record.outputTokens === 0)) return [];
     const model = resolveHybridModelParameters(record.model);
     return model ? [{ record, model, split: record.split }] : [];
   });
   const energyRows = usable.map(({ record, model, split }) => estimateCacheGpuEnergy({
     split, requests: 1, assumedContext: 68_000, model, measuredLatencyMs: record.latencyMs,
   }));
+  const qualifications = new Set<PhysicalInferenceReport["qualifications"][number]>();
+  if (records.some(record => record.split === null)) qualifications.add("INCOMPLETE_COUNTERS");
+  if (records.some(record => record.split !== null && resolveHybridModelParameters(record.model) === null)) qualifications.add("UNRESOLVED_ARCHITECTURE");
+  if (records.some(record => record.cacheReadTokens !== null && record.cacheReadTokens > 0 && record.outputTokens === 0)) qualifications.add("CACHE_ONLY_UNMODELED");
+  for (const row of energyRows) {
+    if (row.outsideCalibrationRange) qualifications.add("OUTSIDE_CALIBRATION_RANGE");
+    if (row.contextQualification === "HYPOTHETICAL_REQUEST_COUNT") qualifications.add("HYPOTHETICAL_REQUEST_COUNT");
+    if (row.contextQualification === "UNIFORM_AGGREGATE_PROXY") qualifications.add("UNIFORM_AGGREGATE_PROXY");
+  }
   const empty: CacheHybridComponents = { prefillComputeJ: 0, prefillAttentionComputeJ: 0, generationComputeJ: 0,
     generationAttentionComputeJ: 0, kvReadsJ: 0, kvWritesJ: 0, parameterAccessJ: 0, serverJ: 0 };
   const energy = energyRows.length === 0 ? null : (() => {
@@ -135,11 +150,15 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
   const total = records.length + conflicts.size + aggregateEstimatedCount;
   const individuallyCovered = usable.length;
   const nonCalculable = records.length - individuallyCovered + conflicts.size;
+  const nonCalculableShare = total === 0 ? 0 : nonCalculable / total;
+  const energyStatus = energy === null ? "NA" : nonCalculable === 0 && aggregateEstimatedCount === 0 ? "COMPLETE" : "PARTIAL";
+  if (energyStatus === "COMPLETE") qualifications.add("COMPLETE_RESULT");
+  if (energyStatus === "PARTIAL") qualifications.add("PARTIAL_RESULT");
   return { records, duplicatesIgnored, conflictingIds: [...conflicts].sort(), unknownModelCount: records.filter((r) => r.model === null).length,
     unresolvedArchitectureCount: records.filter((r) => r.split !== null && resolveHybridModelParameters(r.model) === null).length,
     individualShare: total === 0 ? 0 : individuallyCovered / total,
     aggregateEstimatedShare: total === 0 ? 0 : aggregateEstimatedCount / total,
-    nonCalculableShare: total === 0 ? 0 : nonCalculable / total, energy };
+    nonCalculableShare, energyStatus, energy, qualifications: [...qualifications] };
 }
 
 /** Parse only the explicit local redacted-export contract; never infer calls from turns or messages. */
@@ -150,10 +169,11 @@ export function parseRedactedInferenceExport(value: unknown): PhysicalInferenceI
   return root.records.map((raw) => {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("INVALID_INFERENCE_RECORD");
     const r = raw as Record<string, unknown>;
-    return { inferenceId: String(r.inferenceId ?? ""), timestamp: typeof r.timestamp === "string" ? r.timestamp : null, model: safeLabel(r.model), modelVersion: safeLabel(r.modelVersion, 100),
+    if (typeof r.inferenceId !== "string") throw new Error("INVALID_INFERENCE_IDENTITY");
+    return { inferenceId: r.inferenceId, timestamp: typeof r.timestamp === "string" ? r.timestamp : null, model: safeLabel(r.model), modelVersion: safeLabel(r.modelVersion, 100),
       processedInputTokens: safeCount(r.processedInputTokens), cacheReadTokens: safeCount(r.cacheReadTokens), outputTokens: safeCount(r.outputTokens),
       cacheWriteTokens: safeCount(r.cacheWriteTokens), outputVisibleTokens: safeCount(r.outputVisibleTokens), outputReasoningTokens: safeCount(r.outputReasoningTokens),
-      latencyMs: r.latencyMs === null || r.latencyMs === undefined ? null : Number(r.latencyMs), region: safeLabel(r.region, 80),
+      latencyMs: r.latencyMs === null || r.latencyMs === undefined ? null : typeof r.latencyMs === "number" ? r.latencyMs : NaN, region: safeLabel(r.region, 80),
       accelerator: safeLabel(r.accelerator, 100), provider: safeLabel(r.provider, 100) };
   });
 }
@@ -170,7 +190,9 @@ export function parseCodexInferenceTraceJsonl(text: string): PhysicalInferenceIn
     const root = raw as Record<string, unknown>;
     const call = (root.inference_call ?? (root.payload && typeof root.payload === "object" && !Array.isArray(root.payload) ? (root.payload as Record<string, unknown>).inference_call : undefined)) as Record<string, unknown> | undefined;
     const candidate = call ?? root;
-    const inferenceId = safeLabel(candidate.inference_call_id ?? candidate.inferenceId, 256);
+    const rawInferenceId = candidate.inference_call_id ?? candidate.inferenceId;
+    if (rawInferenceId !== undefined && rawInferenceId !== null && typeof rawInferenceId !== "string") throw new Error("INVALID_INFERENCE_IDENTITY");
+    const inferenceId = safeLabel(rawInferenceId, 256);
     if (!inferenceId) continue;
     const usage = candidate.usage && typeof candidate.usage === "object" && !Array.isArray(candidate.usage) ? candidate.usage as Record<string, unknown> : null;
     if (!usage) continue;
@@ -192,7 +214,7 @@ export function parseCodexInferenceTraceJsonl(text: string): PhysicalInferenceIn
       inferenceId, timestamp, model, modelVersion: safeLabel(candidate.model_version, 100),
       processedInputTokens: input === null || cached === null ? null : input - cached, cacheReadTokens: cached, cacheWriteTokens: write, outputTokens: output,
       outputReasoningTokens: reasoning, outputVisibleTokens: reasoning === null || output === null ? null : output - reasoning,
-      latencyMs: candidate.latency_ms === undefined ? derivedLatency : Number(candidate.latency_ms),
+      latencyMs: candidate.latency_ms === undefined || candidate.latency_ms === null ? derivedLatency : safeCount(candidate.latency_ms),
       provider: safeLabel(candidate.provider_name, 100), region: safeLabel(candidate.region, 80), accelerator: safeLabel(candidate.accelerator, 100),
     });
     if (rows.length > 20_000) throw new Error("TOO_MANY_INFERENCE_RECORDS");

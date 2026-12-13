@@ -82,6 +82,10 @@ test.describe("Reports public and protected boundaries", () => {
     await summary.focus();
     await page.keyboard.press("Enter");
     await expect(summary.locator("xpath=.." )).toHaveAttribute("open", "");
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("__clerk_environment"))).not.toBeNull();
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("__clerk_environment"))).not.toBeNull();
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const storageBefore = await page.evaluate(() => ({ local: Object.entries(localStorage), session: Object.entries(sessionStorage) }));
     observingSimulation = true;
     await page.getByLabel("Énergie d'entraînement fictive (kWh)").fill("2400");

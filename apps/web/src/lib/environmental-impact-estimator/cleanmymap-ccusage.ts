@@ -75,7 +75,7 @@ export function parseCcusageDaily(text: string, selectedAgent: CcusageAgent): Cc
   if (!CCUSAGE_AGENTS.includes(selectedAgent)) throw new Error("CCUSAGE_UNKNOWN_AGENT");
   if (new TextEncoder().encode(text).byteLength > CCUSAGE_MAX_BYTES) throw new Error("CCUSAGE_FILE_TOO_LARGE");
   const root = record(JSON.parse(text.replace(/^\uFEFF/, "")) as unknown);
-  if (!Array.isArray(root.daily) || root.daily.length > MAX_ROWS || root.daily.length === 0) throw new Error("CCUSAGE_DAILY_REQUIRED");
+  if (!Array.isArray(root.daily) || root.daily.length > MAX_ROWS) throw new Error("CCUSAGE_DAILY_REQUIRED");
   const seen = new Set<string>(); const rows: CcusageRow[] = [];
   for (const raw of root.daily) {
     const day = record(raw);
@@ -110,5 +110,6 @@ export function parseCcusageDaily(text: string, selectedAgent: CcusageAgent): Cc
     const t = counters(record(root.totals), true);
     if (!equalSplit(t.split, split) || t.remainder !== remainder) throw new Error("CCUSAGE_REPORT_TOTAL_MISMATCH");
   }
+  if (rows.length === 0 && root.totals == null) throw new Error("CCUSAGE_EMPTY_REPORT_TOTALS_REQUIRED");
   return { rows, split, remainder, total, ignoredSections: ["weekly", "monthly", "session", "sessions", "blocks", "projects"].filter(k => root[k] !== undefined), coverage: "LOCAL_LOGS_PARTIAL" };
 }

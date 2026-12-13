@@ -33,6 +33,22 @@ describe("physical inference energy from explicit request records", () => {
     expect(report.nonCalculableShare).toBe(1);
     expect(report.energy).toBeNull();
   });
+  it("retains known counters in partial records and keeps unknown latency null", () => {
+    const [parsed] = parseCodexInferenceTraceJsonl(JSON.stringify({ inference_call_id:"partial", model:"example", latency_ms:null, usage:{input_tokens:40,cached_input_tokens:10,output_tokens:null} }));
+    const [record] = estimatePhysicalInferences([parsed!]).records;
+    expect(record).toMatchObject({ split:null, processedInputTokens:30, cacheReadTokens:10, outputTokens:null, latencyMs:null });
+    expect(JSON.parse(exportRedactedInferenceRecords([record!])).records[0]).toMatchObject({ processedInputTokens:30, cacheReadTokens:10, outputTokens:null, latencyMs:null });
+  });
+  it("does not report cache-only reads as zero energy and qualifies extrapolations", () => {
+    const cacheOnly = estimatePhysicalInferences([{...rec("cache", 0, 0), processedInputTokens:0, cacheReadTokens:120, outputTokens:0}]);
+    expect(cacheOnly.energy).toBeNull();
+    expect(cacheOnly.qualifications).toContain("CACHE_ONLY_UNMODELED");
+    const extrapolated = estimatePhysicalInferences([{...rec("large", 10, 5), model:"meta-llama/llama-3.1-405b-instruct"}]);
+    expect(extrapolated.qualifications).toContain("OUTSIDE_CALIBRATION_RANGE");
+  });
+  it("rejects non-text inference identifiers", () => {
+    expect(() => parseRedactedInferenceExport({schema:"cmm-physical-inferences-v1",records:[{inferenceId:12}]})).toThrow("INVALID_INFERENCE_IDENTITY");
+  });
   it("exports only allowlisted metadata and counters", () => {
     const record = normalizePhysicalInference(rec("safe", 1, 2));
     const text = exportRedactedInferenceRecords([record]);

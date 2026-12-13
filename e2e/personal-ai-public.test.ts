@@ -33,6 +33,13 @@ async function openAiMethodologySection(page: import("@playwright/test").Page) {
   await expect(page.getByRole("link", { name: "Déclarer et estimer mon usage IA" })).toHaveAttribute("href", "/reports?tab=empreinte-ia");
 }
 
+async function openCleanMyMapImport(page: import("@playwright/test").Page) {
+  await page.getByRole("tablist", { name: /AI estimation method|Méthode d’estimation IA/ }).getByRole("tab", { name: "CleanMyMap", exact: true }).click();
+  const quality = page.getByRole("tablist", { name: /Token data quality|Qualité des données de tokens/ });
+  await quality.getByRole("tab", { name: /2\. Aggregate reports|2\. Relevés agrégés/ }).click();
+  await page.getByRole("tablist", { name: /Report source|Source du relevé/ }).getByRole("tab", { name: /API \/ CSV \/ invoice|API \/ CSV \/ facture/ }).click();
+}
+
 test("anonymous methodology page qualifies regional AI scenarios", async ({ page }) => {
   await openAiMethodologySection(page);
   await page.getByLabel("Modèle et version du référentiel canonique").selectOption("openai/gpt-6-luna");
@@ -128,8 +135,9 @@ test("per-request CleanMyMap import stays local and follows the synchronized FR/
   };
   let preferences = await openPreferences("fr");
   await preferences.locator("#locale-switch").selectOption("en");
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("cleanmymap.locale"))).toBe("en");
+  await page.waitForLoadState("domcontentloaded");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("cleanmymap.locale"))).toBe("en");
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 
@@ -148,8 +156,9 @@ test("per-request CleanMyMap import stays local and follows the synchronized FR/
 
   preferences = await openPreferences("en");
   await preferences.locator("#locale-switch").selectOption("fr");
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("cleanmymap.locale")).catch(() => null)).toBe("fr");
+  await page.waitForLoadState("domcontentloaded");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("cleanmymap.locale")).catch(() => null)).toBe("fr");
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
   await page.getByRole("tablist", { name: "Méthode d’estimation IA" }).getByRole("tab", { name: "CleanMyMap", exact: true }).click();
@@ -197,6 +206,8 @@ test("anonymous chatbot user gets a traceable quick scenario without tokens or p
   await expect(page).toHaveURL(/\/reports\?tab=empreinte-ia$/);
   await page.setViewportSize({ width: 375, height: 812 });
   await dismissRejectedCookieBanner(page);
+  await page.getByRole("tablist", { name: "Méthode d’estimation IA" }).getByRole("tab", { name: "CleanMyMap", exact: true }).click();
+  await page.getByRole("tablist", { name: "Qualité des données de tokens" }).getByRole("tab", { name: /Sans tokens/ }).click();
   await expect(page.getByRole("heading", { name: "Estimation rapide" })).toBeVisible();
   await page.getByLabel("Chatbot").focus();
   await page.keyboard.press("Tab");
@@ -232,6 +243,7 @@ test("anonymous user previews a local provider export without sending the file",
   });
   await page.goto("/learn/empreinte-ia");
   await dismissRejectedCookieBanner(page);
+  await openCleanMyMapImport(page);
   await page.getByLabel("Sélectionner un relevé IA").setInputFiles({
     name: "organization-usage.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(openAiUsageFixture)),
   });
@@ -244,6 +256,7 @@ test("anonymous user previews a local provider export without sending the file",
 test("import selection revalidates local supplements and keeps aggregates separate when a replacement file changes period", async ({ page }) => {
   await page.goto("/reports?tab=empreinte-ia");
   await dismissRejectedCookieBanner(page);
+  await openCleanMyMapImport(page);
   const supplementLabel = page.getByLabel("Fournisseur / produit");
   await supplementLabel.selectOption("openai:api");
   await page.getByLabel("Statut du volume").selectOption("ESTIMATED");
@@ -275,6 +288,7 @@ test("import selection revalidates local supplements and keeps aggregates separa
 test("large imported previews stay paged and skip scenario traces above the browser budget", async ({ page }) => {
   await page.goto("/reports?tab=empreinte-ia");
   await dismissRejectedCookieBanner(page);
+  await openCleanMyMapImport(page);
   const buckets = Array.from({ length: 101 }, (_, index) => ({
     ...openAiUsageFixture.data[0]!,
     start_time: openAiUsageFixture.data[0]!.start_time + index * 86_400,
@@ -297,6 +311,7 @@ test("anonymous user extracts a textual invoice cost locally without inventing t
   page.on("request", (request) => { if (request.url().includes("/api/personal-ai/")) privateRequests += 1; });
   await page.goto("/learn/empreinte-ia");
   await dismissRejectedCookieBanner(page);
+  await openCleanMyMapImport(page);
   await page.getByLabel("Sélectionner un relevé IA").setInputFiles({ name: "invoice.pdf", mimeType: "application/pdf", buffer: textualInvoicePdf() });
   await expect(page.getByRole("heading", { name: "Aperçu · 1 ligne(s)" })).toBeVisible();
   await expect(page.getByText(/Entrée NA · sortie NA · coût 34\.2 EUR/)).toBeVisible();
@@ -322,8 +337,18 @@ test(`AI scenario reaches public Actions by keyboard in ${locale} without persis
     await page.getByRole("tab", { name: /cartographie|mapping/i }).click();
     await page.getByRole("button", { name: /tout ouvrir|open all/i }).click();
 
+    const activeTab = page.getByRole("tab", { name: /cartographie|mapping/i });
+    const activePanelId = await activeTab.getAttribute("aria-controls");
+    expect(activePanelId).toBeTruthy();
+    const activePanel = page.locator(`#${activePanelId}`).locator('[data-methodology-route-id="methodologie"]:visible').first();
+    const estimationTabs = activePanel.getByRole("tablist", { name: locale === "fr" ? "Méthode d’estimation IA" : "AI estimation method" });
+    const activeEstimationTab = estimationTabs.getByRole("tab", { selected: true });
+    const activeEstimationPanelId = await activeEstimationTab.getAttribute("aria-controls");
+    expect(activeEstimationPanelId).toBeTruthy();
+    const activeEstimationPanel = activePanel.locator(`#${activeEstimationPanelId}`);
     const tokenLabel = locale === "fr" ? "Volume total de tokens" : "Total tokens";
-    await page.getByLabel(tokenLabel).fill(marker);
+    await expect(activeEstimationPanel.getByLabel(tokenLabel)).toHaveCount(1);
+    await activeEstimationPanel.getByLabel(tokenLabel).fill(marker);
     const mapLink = page.getByRole("link", { name: locale === "fr" ? "Découvrir les actions sur la carte" : "Discover actions on the map" });
     await expect(mapLink).toBeVisible();
     await expect(mapLink).toHaveAttribute("href", "/actions/map");

@@ -36,6 +36,22 @@ describe("PersonalAiInferenceImport", () => {
     await act(async () => { input.dispatchEvent(new Event("change", { bubbles:true })); await new Promise(resolve => setTimeout(resolve, 0)); });
     expect(container.textContent).toContain("Aucun appel d'inférence explicite n'a été trouvé");
   });
+  it("keeps the most recently selected file when an earlier read finishes later", async () => {
+    let resolveOld!: (text: string) => void;
+    Object.defineProperty(File.prototype, "text", { configurable:true, value:function(this:File) { return this.name === "old.jsonl"
+      ? new Promise<string>(resolve => { resolveOld = resolve; })
+      : Promise.resolve(JSON.stringify({ inference_call_id:"latest", model:"example-model", usage:{ input_tokens:12, cached_input_tokens:0, output_tokens:4 } })); } });
+    await act(async () => root.render(<PersonalAiInferenceImport isFrench />));
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { configurable:true, value:[new File(["old"], "old.jsonl")] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles:true })); });
+    Object.defineProperty(input, "files", { configurable:true, value:[new File(["new"], "new.jsonl")] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles:true })); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(container.textContent).toContain("1 · modèles inconnus: 0");
+    await act(async () => { resolveOld(JSON.stringify({ inference_call_id:"stale", model:null, usage:{ input_tokens:50, cached_input_tokens:0, output_tokens:5 } })); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(container.textContent).toContain("modèles inconnus: 0");
+    expect(container.textContent).not.toContain("stale");
+  });
   it("rejects malformed or oversized files without sending their contents", async () => {
     await act(async () => root.render(<PersonalAiInferenceImport isFrench={false} />));
     const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
