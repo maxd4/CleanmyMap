@@ -8,9 +8,12 @@ import { reserveArtifactFamily } from "./ci/candidate-lifecycle.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const receiptPath = path.join(root, "apps/web/src/lib/environmental-impact-estimator/ecologits-reception.json");
 const vectorsPath = path.join(root, "apps/web/src/lib/environmental-impact-estimator/ecologits-test-vectors.ts");
-const receipt = JSON.parse(await fs.readFile(receiptPath, "utf8"));
 const releaseApi = "https://api.github.com/repos/mlco2/ecologits.js/releases/latest";
 const pythonApi = "https://pypi.org/pypi/ecologits/json";
+
+export async function readReceipt(filePath = receiptPath) {
+  return JSON.parse(await fs.readFile(filePath, "utf8"));
+}
 
 async function json(url) {
   const response = await fetch(url, { headers: { accept: "application/json", "user-agent": "CleanMyMap-EcoLogits-watch" } });
@@ -21,6 +24,36 @@ async function json(url) {
 export function versionFromTag(tag) {
   const match = /^ecologits-v(\d+\.\d+\.\d+)$/.exec(tag ?? "");
   return match?.[1] ?? null;
+}
+
+function compareVersions(left, right) {
+  const parse = (version) => {
+    const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version ?? "");
+    if (!match) throw new Error(`Invalid stable version: ${version}`);
+    return match.slice(1).map(Number);
+  };
+  const a = parse(left);
+  const b = parse(right);
+  for (let index = 0; index < a.length; index += 1) {
+    if (a[index] !== b[index]) return a[index] - b[index];
+  }
+  return 0;
+}
+
+export function classifyMaintenanceState({ installed, locked, runtimeInstalled, receiptVersion, npmLatestStable,
+  githubLatestJsReleaseVersion, requestedNpmVersionInstallable, pythonIntegrated, pythonLatestPublished }) {
+  const installedVsLock = installed !== locked || (runtimeInstalled !== null && runtimeInstalled !== locked);
+  const receiptVsInstalled = receiptVersion !== installed;
+  const githubReleaseUnavailableOnNpm = requestedNpmVersionInstallable === null
+    || requestedNpmVersionInstallable !== githubLatestJsReleaseVersion;
+  const state = {
+    javascriptUpdateAvailable: installed !== null && compareVersions(npmLatestStable, installed) > 0,
+    pythonReferenceNewer: compareVersions(pythonLatestPublished, pythonIntegrated) > 0,
+    githubReleaseUnavailableOnNpm,
+    localVersionsDiverge: installedVsLock || receiptVsInstalled,
+    versionDivergence: { installedVsLock, receiptVsInstalled },
+  };
+  return { ...state, attentionRequired: Object.values(state).some((value) => value === true) };
 }
 
 function stable(value) {
@@ -81,6 +114,7 @@ export function compareNamedRecords(beforeData, afterData, collectionKey) {
 }
 
 export async function check(targetVersion) {
+  const receipt = await readReceipt();
   const [npmLatestText, release, python] = await Promise.all([
     jsonText(`https://registry.npmjs.org/${encodeURIComponent(receipt.packageName)}/latest`),
     json(releaseApi), json(pythonApi),
@@ -133,6 +167,17 @@ export async function check(targetVersion) {
     requestedNpmVersionInstallable: npmTarget,
     githubLatestJsRelease: { tag: release.tag_name, version: latestReleaseVersion, publishedAt: release.published_at },
     python: { integrated: manifest.reference.version, latestPublished: python.info.version },
+    maintenance: classifyMaintenanceState({
+      installed: installedVersions.effective,
+      locked: lockVersion,
+      runtimeInstalled: runtimePackage?.version ?? null,
+      receiptVersion: receipt.packageVersion,
+      npmLatestStable: npmLatest,
+      githubLatestJsReleaseVersion: latestReleaseVersion,
+      requestedNpmVersionInstallable: npmTarget,
+      pythonIntegrated: manifest.reference.version,
+      pythonLatestPublished: python.info.version,
+    }),
     science: { sha: manifest.reference.commit, specVersion: manifest.specVersion, vectorsVersion: manifest.specVersion },
     models: compareModels(priorModels, currentModels),
     architecturesFactorsWarnings: {
@@ -191,13 +236,14 @@ export async function main(args = process.argv.slice(2)) {
   if (mode === "check") {
     const report = await check();
     console.log(JSON.stringify(report, null, 2));
-    if (report.installed !== report.npmLatestStable || report.installed !== report.githubLatestJsRelease.version || report.requestedNpmVersionInstallable !== report.githubLatestJsRelease.version || report.locked !== report.receiptVersion || report.runtimeInstalled && report.runtimeInstalled !== report.locked) process.exitCode = 1;
+    if (report.maintenance.attentionRequired) process.exitCode = 1;
     return;
   }
   if (mode !== "update") throw new Error("Use check or update --version=X.Y.Z");
   const versionArg = args.find((arg) => arg.startsWith("--version="));
   const version = versionArg?.slice("--version=".length);
   if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) throw new Error("Use --version=X.Y.Z");
+  const receipt = await readReceipt();
   const before = await check(version);
   const target = await json(`https://raw.githubusercontent.com/mlco2/ecologits.js/ecologits-v${version}/spec/manifest.json`);
   const npmExact = JSON.parse(await jsonText(`https://registry.npmjs.org/${encodeURIComponent(receipt.packageName)}/${version}`));
@@ -217,6 +263,10 @@ export async function main(args = process.argv.slice(2)) {
   await fs.writeFile(receiptPath, `${JSON.stringify(after, null, 2)}\n`);
   await fs.writeFile(vectorsPath, toVectorFile(spec));
   const report = { before, after: await check(version), migration: { package: npmExact.version, sourceTag: latestTagRelease.tag_name, modifiedHistoricalSnapshots: false, pushed: false } };
+  if (report.after.receiptVersion !== version || report.after.locked !== version
+    || (report.after.runtimeInstalled !== null && report.after.runtimeInstalled !== version)) {
+    throw new Error(`Post-migration EcoLogits state does not match ${version}: receipt=${report.after.receiptVersion}, lock=${report.after.locked}, runtime=${report.after.runtimeInstalled}`);
+  }
   const reportDirectory = path.join(root, "artifacts/reports/science/ecologits");
   const reportPath = path.join(reportDirectory, `migration-${version}.json`);
   const serializedReport = `${JSON.stringify(report, null, 2)}\n`;

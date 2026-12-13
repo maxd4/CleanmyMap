@@ -1,6 +1,43 @@
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
-import { check, compareModels, compareNamedRecords, isUnavailableNpmVersion, resolveInstalledPackageVersion, validateReleaseTarget, versionFromTag } from "./ecologits-maintenance.mjs";
+import { check, classifyMaintenanceState, compareModels, compareNamedRecords, isUnavailableNpmVersion, readReceipt, resolveInstalledPackageVersion, validateReleaseTarget, versionFromTag } from "./ecologits-maintenance.mjs";
+
+const state = (overrides = {}) => classifyMaintenanceState({
+  installed: "3.1.0", locked: "3.1.0", runtimeInstalled: "3.1.0", receiptVersion: "3.1.0",
+  npmLatestStable: "3.1.0", githubLatestJsReleaseVersion: "3.1.0", requestedNpmVersionInstallable: "3.1.0",
+  pythonIntegrated: "0.12.0", pythonLatestPublished: "0.12.0", ...overrides,
+});
+
+test("maintenance state distinguishes JavaScript release transitions and a Python-only advance", () => {
+  assert.equal(state({ installed: "3.0.4", locked: "3.0.4", runtimeInstalled: "3.0.4", receiptVersion: "3.0.4", npmLatestStable: "3.1.0" }).javascriptUpdateAvailable, true);
+  const pythonOnly = state({ pythonLatestPublished: "0.13.0" });
+  assert.equal(pythonOnly.pythonReferenceNewer, true);
+  assert.equal(pythonOnly.javascriptUpdateAvailable, false);
+  assert.equal(pythonOnly.attentionRequired, true);
+});
+
+test("maintenance state reports an unpublished GitHub release and package-receipt divergence", () => {
+  const report = state({ githubLatestJsReleaseVersion: "3.2.0", requestedNpmVersionInstallable: null,
+    runtimeInstalled: "3.0.4", receiptVersion: "3.0.4" });
+  assert.equal(report.githubReleaseUnavailableOnNpm, true);
+  assert.deepEqual(report.versionDivergence, { installedVsLock: true, receiptVsInstalled: true });
+  assert.equal(report.localVersionsDiverge, true);
+});
+
+test("receipt reads observe the version written after a migration", async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "ecologits-receipt-"));
+  const receiptPath = path.join(directory, "receipt.json");
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  await fs.writeFile(receiptPath, JSON.stringify({ packageVersion: "3.0.4" }));
+  assert.equal((await readReceipt(receiptPath)).packageVersion, "3.0.4");
+  await fs.writeFile(receiptPath, JSON.stringify({ packageVersion: "3.1.0" }));
+  const finalReceipt = await readReceipt(receiptPath);
+  assert.equal(finalReceipt.packageVersion, "3.1.0");
+  assert.equal(state({ installed: "3.1.0", locked: "3.1.0", runtimeInstalled: "3.1.0", receiptVersion: finalReceipt.packageVersion }).attentionRequired, false);
+});
 
 test("release resolution requires an exact npm version and matching GitHub tag", () => {
   assert.equal(versionFromTag("ecologits-v3.1.0"), "3.1.0");
