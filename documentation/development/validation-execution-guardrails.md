@@ -37,6 +37,11 @@ preuves rattachées au mauvais contenu.
   protections impératives du hook, corriger les défauts démontrés et publier
   sans attendre une preuve non impérative; la CI reste propriétaire des
   validations qui lui sont affectées.
+- Pour les campagnes E2E applicatives automatiques sur push et hebdomadaires,
+  appliquer `scripts/ci/e2e-campaign-policy.mjs` : du 13 décembre 2026 au
+  13 mars 2027 inclus, inscrire `SUSPENDED / NOT_RUN`, jamais `PASS`. Ne pas
+  exiger systématiquement une campagne E2E à la clôture d'un lot DEVELOPMENT;
+  les validations comportementales sensibles restent choisies selon le risque.
 
 ## Relances et dépendances partagées
 
@@ -76,7 +81,8 @@ preuves rattachées au mauvais contenu.
 ## Compte rendu
 
 Rattacher chaque résultat au scope, à la source ou au SHA réellement testés.
-Signaler `PASS`, `FAIL`, `BLOCKED`, `PENDING` ou `NOT_RUN` sans assimiler un
+Signaler `PASS`, `FAIL`, `BLOCKED`, `PENDING`, `NOT_RUN` ou
+`SUSPENDED / NOT_RUN` sans assimiler un
 contrôle incomplet à une réussite. Rapporter séparément les tests ciblés,
 campagnes élargies, preuves AuthN et validations de publication.
 Pour une preuve manquante, limiter le rapport à son statut, sa cause concrète,

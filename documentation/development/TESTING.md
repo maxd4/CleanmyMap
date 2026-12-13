@@ -28,6 +28,23 @@ Lorsqu'un déploiement Production est demandé, suivre
 `documentation/operations/runbook-deploiement.md` et réutiliser les preuves CI
 du SHA publié; aucun pipeline DEPLOY local ne le conditionne.
 
+### Suspension temporaire des campagnes E2E automatiques
+
+Du 13 décembre 2026 au 13 mars 2027 inclus, `scripts/ci/e2e-campaign-policy.mjs`
+suspend les campagnes E2E applicatives automatiques déclenchées par un push et
+la campagne E2E complète hebdomadaire. Le plan du workflow indique
+`SUSPENDED / NOT_RUN`; cette campagne n'est ni exécutée ni présentée comme
+`PASS`. La règle expire après le 13 mars 2027 et les déclenchements automatiques
+reprennent sans modification manuelle. Les dispatchs manuels `DEVELOPMENT`,
+`FULL` et `RELEASE` restent disponibles.
+
+Cette suspension ne désactive pas typecheck, ESLint, build, tests unitaires ou
+métier ciblés, audits CodeQL/sécurité/gouvernance, preuves PostgreSQL/RLS/RPC/
+concurrence/intégrité des migrations, portabilité des scripts ni tests
+SPOGOMI indépendants de Playwright. Les changements sensibles gardent leurs
+preuves comportementales adaptées au risque. Une obligation E2E ne doit plus
+être ajoutée systématiquement aux critères de clôture des lots de développement.
+
 Les preuves `PASS`, `FAIL`, `BLOCKED`, `PENDING` et `NOT_RUN` restent
 identifiables. Une preuve absente ou non exécutée n'est pas un succès. En cas
 d'échec, lire d'abord le diagnostic compact, isoler la cause et relancer

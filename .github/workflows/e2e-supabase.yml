@@ -285,6 +285,9 @@ jobs:
     outputs:
       docs_only: ${{ steps.select.outputs.docs_only }}
       e2e_should_run: ${{ steps.select.outputs.e2e_should_run }}
+      e2e_campaign_status: ${{ steps.select.outputs.e2e_campaign_status }}
+      e2e_status: ${{ steps.select.outputs.e2e_status }}
+      e2e_suspension_end_date: ${{ steps.select.outputs.e2e_suspension_end_date }}
       portable_scripts_relevant: ${{ steps.select.outputs.portable_scripts_relevant }}
       run_spogomi_integration: ${{ steps.select.outputs.run_spogomi_integration }}
       run_spogomi_business_tests: ${{ steps.select.outputs.run_spogomi_business_tests }}

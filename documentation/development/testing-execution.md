@@ -376,6 +376,10 @@ s'appuient sur le planificateur `scripts/ci/select-e2e-sql-plan.mjs` :
   intégrité ne sont pas écartées par la sélection. Les preuves SQL/concurrence
   (`CMM_SUPABASE_SQL_TARGETS`) restent sélectionnées indépendamment, sans
   rejouer les tests métier Vitest déjà couverts par `ci.yml`.
+  Du 13 décembre 2026 au 13 mars 2027 inclus, les campagnes applicatives
+  automatiques sur push sont signalées `SUSPENDED / NOT_RUN`; elles ne
+  déclenchent ni Supabase, ni Clerk, ni installation de navigateur. Les lots
+  `DEVELOPMENT` ne requièrent pas systématiquement une campagne E2E.
 - **Contrat partagé ou sensible** (migrations, `seed.sql`, `config.toml`, AuthZ,
   `proxy.ts`, infra E2E/SQL) : les intégrations et suites concernées sont
   sélectionnées automatiquement. Une modification du sélecteur/catalogue/runner
@@ -384,7 +388,11 @@ s'appuient sur le planificateur `scripts/ci/select-e2e-sql-plan.mjs` :
   setup/teardown, fixtures, bootstrap ou dépendances transversales gardent la
   campagne projet complète. Une sélection incertaine reste conservatrice.
 - **Campagne complète** : planification hebdomadaire (`schedule`) ou
-  `workflow_dispatch` avec `validation_mode=FULL`/`RELEASE`. Cette voie ajoute
+  `workflow_dispatch` avec `validation_mode=FULL`/`RELEASE`. La planification
+  hebdomadaire est `SUSPENDED / NOT_RUN` du 13 décembre 2026 au 13 mars 2027
+  inclus; les dispatchs explicites `FULL`/`RELEASE` restent actifs. À
+  l'expiration, l'horaire reprend automatiquement. Une campagne suspendue
+  n'est jamais rapportée comme `PASS`. La campagne manuelle active ajoute
   les projets publics `compat firefox` et `compat webkit` à la sélection
   Chromium existante ; le projet `compat chromium` reste local seulement pour
   éviter de répéter la campagne Chromium. L'exécution produit des durées

@@ -89,6 +89,14 @@ la source de vérité des procédures, commandes et contrats E2E.
   modification AuthZ, persistance, concurrence, intégrité ou infrastructure
   réellement transversale garde les preuves critiques applicables.
 
+- Du 13 décembre 2026 au 13 mars 2027 inclus, les campagnes applicatives
+  automatiques sur push et la campagne complète hebdomadaire sont centralement
+  suspendues. Les sélecteurs les signalent `SUSPENDED / NOT_RUN`; les agents ne
+  demandent pas systématiquement une campagne E2E pour clôturer un lot de
+  développement. Les validations manuelles, `FULL`/`RELEASE`, preuves SQL et
+  tests indépendants de Playwright restent disponibles et proportionnés au
+  risque. La réactivation est automatique à partir du 14 mars 2027.
+
 - Les serveurs Playwright utilisent le lifecycle commun : chaque `NEXT_DIST_DIR`
   est propre à son `runId` sous `artifacts/validation/playwright-next/` et est
   supprimé seulement après fermeture du processus serveur. Une interruption
@@ -105,7 +113,12 @@ la source de vérité des procédures, commandes et contrats E2E.
   fermeture du serveur de validation Playwright, après les sorties du reporter,
   et via `npm run artifacts:clean -- --apply`. Les identités de run récentes
   restent intactes ; les preuves et références hors délai restent conservées.
-Les parcours E2E sont ciblés selon le risque et exécutés par la CI sur les
-changements concernés. Une campagne full ne conditionne pas le push d'un lot.
+Les parcours E2E sont ciblés selon le risque. Une campagne full ne conditionne
+pas le push d'un lot; pendant la fenêtre ci-dessus, les campagnes push et
+hebdomadaires portent le statut `SUSPENDED / NOT_RUN`, jamais `PASS`. Les
+tests unitaires/métier ciblés, les contrats PostgreSQL/RLS/RPC/concurrence,
+CodeQL et les intégrations SPOGOMI sans Playwright restent des validations
+actives; pour une surface sensible, retenir les preuves comportementales qui
+couvrent directement son risque.
 Tout lot conforme est commité et poussé immédiatement; seuls les invariants de
 sécurité et d'intégrité directement touchés restent des gardes bloquants.

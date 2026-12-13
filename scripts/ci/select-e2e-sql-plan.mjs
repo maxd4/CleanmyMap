@@ -16,6 +16,7 @@ import {
 import { inventorySqlProofs } from "./run-supabase-sql-proof.mjs";
 import { readLocalMigrations, resolveSqlProofPlan } from "./supabase-migration-preflight.mjs";
 import { gitExecutable } from "./git-executable.mjs";
+import { resolveE2eCampaignPolicy } from "./e2e-campaign-policy.mjs";
 
 const SHARED_BOOTSTRAP_INFRA_FILES = [
   "scripts/ci/start-supabase-ephemeral.sh",
@@ -160,7 +161,7 @@ function fullConservativePlan(reason, { runSpogomiBusinessTests = false, runBrow
   };
 }
 
-export function planE2eAndSql({
+function planE2eAndSqlBase({
   changedFiles = [],
   activeE2eFiles = null,
   deletedFiles = [],
@@ -499,6 +500,36 @@ export function planE2eAndSql({
   };
 }
 
+export function planE2eAndSql(options = {}) {
+  const plan = planE2eAndSqlBase(options);
+  const policy = resolveE2eCampaignPolicy({
+    eventName: options.eventName,
+    now: options.now,
+  });
+  const shouldSuspend = policy.suspended && (options.eventName === "schedule" || plan.e2e_should_run);
+  if (!shouldSuspend) {
+    return { ...plan, e2e_campaign_status: "", e2e_status: "", e2e_suspension_end_date: "" };
+  }
+
+  return {
+    ...plan,
+    e2e_should_run: false,
+    run_spogomi_integration: false,
+    run_spogomi_business_tests: false,
+    run_persistent_e2e: false,
+    run_browser_compatibility: false,
+    playwright_projects: "",
+    playwright_test_files: "",
+    playwright_grep: "",
+    playwright_test_file_count: 0,
+    playwright_scenario_count: 0,
+    e2e_campaign_status: policy.campaignStatus,
+    e2e_status: policy.e2eStatus,
+    e2e_suspension_end_date: policy.endDate,
+    reason: `e2e-suspended-until-${policy.endDate}`,
+  };
+}
+
 function readChangedFilesFromGit({ eventName, eventBefore, eventSha, prBaseSha, prHeadSha }) {
   const head = eventName === "pull_request" ? prHeadSha : eventSha;
   const base = eventName === "pull_request" ? prBaseSha : eventBefore;
@@ -604,6 +635,16 @@ function writeGithubOutputs(outputs) {
   }
 }
 
+function writeGithubSummary(plan) {
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (!summaryPath || plan.e2e_campaign_status !== "SUSPENDED") return;
+  fs.appendFileSync(
+    summaryPath,
+    `## Application E2E campaign\n\n**SUSPENDED / NOT_RUN** — automatic campaign paused through ${plan.e2e_suspension_end_date} (UTC). No E2E result was produced.\n\nSQL proof selection and portable script checks remain independent.\n`,
+    "utf8",
+  );
+}
+
 function main() {
   const eventName = process.env.EVENT_NAME || "push";
   const validationMode = process.env.VALIDATION_MODE || "DEVELOPMENT";
@@ -643,7 +684,7 @@ function main() {
   const proofTargetsByMigration = new Map(migrationProofPlan.requiredByMigration.map(({ migrationId, proofPaths }) => [migrationId, proofPaths]));
   const migrationProofFilesByFile = Object.fromEntries(changedMigrationAnalyses
     .map(([file, analysis]) => [file, proofTargetsByMigration.get(analysis.id) ?? []]));
-  const plan = planE2eAndSql({ changedFiles, activeE2eFiles, targetE2eFiles, targetSqlFiles, eventName, validationMode, manualProofMode, scopeUncertain, migrationRiskByFile, migrationProofFilesByFile });
+  const plan = planE2eAndSql({ changedFiles, activeE2eFiles, targetE2eFiles, targetSqlFiles, eventName, validationMode, manualProofMode, scopeUncertain, migrationRiskByFile, migrationProofFilesByFile, now: new Date() });
   const inputsDigest = computeContentDigest(candidateSha);
   const outputs = {
     ...plan,
@@ -652,6 +693,7 @@ function main() {
     portable_scripts_relevant: scopeUncertain || changedFiles.some((file) => file.startsWith("scripts/")),
   };
   writeGithubOutputs(outputs);
+  writeGithubSummary(outputs);
   console.log(`E2E_SQL_PLAN: ${JSON.stringify(outputs)}`);
 }
 

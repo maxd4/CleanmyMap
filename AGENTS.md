@@ -103,6 +103,14 @@ Choisir les tests et contrôles à partir de la surface d'impact transitive, des
 responsabilités touchées et des contrats modifiés, et non des seuls fichiers
 édités. Un chantier transversal couvre les contrôles de gouvernance, les contrats
 scientifiques, les tests comportementaux et les parcours E2E concernés.
+Une campagne E2E applicative n'est pas une obligation systématique pour les
+lots `DEVELOPMENT` : la politique centralisée dans
+`scripts/ci/e2e-campaign-policy.mjs` suspend les campagnes automatiques des
+push et la campagne hebdomadaire du 13 décembre 2026 au 13 mars 2027 inclus.
+Le plan les marque `SUSPENDED / NOT_RUN`; les commandes manuelles et les modes
+`FULL`/`RELEASE` restent disponibles. Les contrôles ciblés maintenus, notamment
+les preuves PostgreSQL/RLS/concurrence et les intégrations indépendantes de
+Playwright, restent proportionnés au risque.
 Commencer par la validation ciblée et élargir si un impact partagé ou un résultat
 l'exige. Toute modification ultérieure invalide les preuves qui en dépendent;
 réutiliser uniquement les preuves compatibles avec le candidat final lorsque le
@@ -115,8 +123,10 @@ préexistant, échec d'environnement ou de fixture, ou cause non déterminée. U
 nombre d'échecs E2E impose une investigation ciblée sans présumer que tous sont
 imputables au dernier commit.
 
-Les statuts sont `PASS` (exécuté et réussi), `FAIL`, `BLOCKED`, `PENDING` ou
-`NOT_RUN`. Leur sens reste distinct : `PASS` est une validation réussie;
+Les statuts sont `PASS` (exécuté et réussi), `FAIL`, `BLOCKED`, `PENDING`,
+`NOT_RUN` ou `SUSPENDED`. `SUSPENDED / NOT_RUN` identifie une campagne E2E
+neutralisée par une politique temporaire et n'est jamais un résultat réussi.
+Leur sens reste distinct : `PASS` est une validation réussie;
 `FAIL` est un échec observé; `BLOCKED` signifie que la validation ne peut pas
 s'exécuter dans l'environnement disponible; `PENDING` signifie qu'elle attend
 notamment la CI; `NOT_RUN` indique qu'elle n'a pas été lancée. `BLOCKED`,

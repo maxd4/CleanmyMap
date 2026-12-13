@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { E2E_CAMPAIGN_SUSPENSION, resolveE2eCampaignPolicy } from "./e2e-campaign-policy.mjs";
 import {
   ALL_CI_E2E_PROJECTS,
   CI_EXECUTABLE_PROJECTS,
@@ -13,7 +14,7 @@ import {
   computeContentDigest,
   isPureDocumentationFile,
   listActiveCandidateE2eFiles,
-  planE2eAndSql,
+  planE2eAndSql as planE2eAndSqlActual,
   resolveCandidateSha,
 } from "./select-e2e-sql-plan.mjs";
 import { proofFilesForMigration, readLocalMigrations, resolveSqlProofPlan } from "./supabase-migration-preflight.mjs";
@@ -25,6 +26,74 @@ import {
   resolvePersistentProjects,
   resolvePersistentTestFiles,
 } from "../../e2e/run-github-actions-persistent.mjs";
+
+function planE2eAndSql(options = {}) {
+  return planE2eAndSqlActual({ now: "2026-12-12T12:00:00Z", ...options });
+}
+
+test("temporary E2E campaign suspension expires inclusively after its final day", () => {
+  assert.deepEqual(
+    [E2E_CAMPAIGN_SUSPENSION.startDate, E2E_CAMPAIGN_SUSPENSION.endDate],
+    ["2026-12-13", "2027-03-13"],
+  );
+  assert.equal(resolveE2eCampaignPolicy({ eventName: "push", now: "2026-12-12T23:59:59Z" }).suspended, false);
+  assert.equal(resolveE2eCampaignPolicy({ eventName: "push", now: "2026-12-13T00:00:00Z" }).suspended, true);
+  assert.equal(resolveE2eCampaignPolicy({ eventName: "schedule", now: "2027-03-13T23:59:59Z" }).suspended, true);
+  assert.equal(resolveE2eCampaignPolicy({ eventName: "schedule", now: "2027-03-14T00:00:00Z" }).suspended, false);
+});
+
+test("push E2E is explicitly suspended while SQL selection remains enabled", () => {
+  const plan = planE2eAndSql({
+    eventName: "push",
+    validationMode: "DEVELOPMENT",
+    changedFiles: ["e2e/spogomi-authenticated.test.ts", "apps/web/supabase/tests/spogomi-team-referees.pgtap.sql"],
+    activeE2eFiles: ["e2e/spogomi-authenticated.test.ts"],
+    now: "2027-01-15T12:00:00Z",
+  });
+  assert.equal(plan.e2e_campaign_status, "SUSPENDED");
+  assert.equal(plan.e2e_status, "NOT_RUN");
+  assert.equal(plan.e2e_suspension_end_date, "2027-03-13");
+  assert.equal(plan.e2e_should_run, false);
+  assert.equal(plan.run_persistent_e2e, false);
+  assert.equal(plan.run_spogomi_integration, false);
+  assert.equal(plan.sql_should_run, true);
+  assert.match(plan.reason, /suspended-until-2027-03-13/);
+});
+
+test("weekly campaign is suspended but manual DEVELOPMENT and FULL/RELEASE remain executable", () => {
+  const schedule = planE2eAndSql({ eventName: "schedule", now: "2027-02-01T12:00:00Z" });
+  assert.equal(schedule.e2e_campaign_status, "SUSPENDED");
+  assert.equal(schedule.e2e_status, "NOT_RUN");
+  assert.equal(schedule.e2e_should_run, false);
+  assert.equal(schedule.sql_should_run, true);
+
+  const manualDevelopment = planE2eAndSql({
+    eventName: "workflow_dispatch",
+    validationMode: "DEVELOPMENT",
+    targetE2eFiles: ["e2e/action-sharing.spec.ts"],
+    activeE2eFiles: ["e2e/action-sharing.spec.ts"],
+    now: "2027-02-01T12:00:00Z",
+  });
+  assert.equal(manualDevelopment.e2e_should_run, true);
+  assert.equal(manualDevelopment.e2e_campaign_status, "");
+
+  for (const validationMode of ["FULL", "RELEASE"]) {
+    const explicit = planE2eAndSql({ eventName: "workflow_dispatch", validationMode, now: "2027-02-01T12:00:00Z" });
+    assert.equal(explicit.e2e_should_run, true);
+    assert.equal(explicit.run_persistent_e2e, true);
+  }
+});
+
+test("push automatic campaigns resume after the suspension window", () => {
+  const plan = planE2eAndSql({
+    eventName: "push",
+    validationMode: "DEVELOPMENT",
+    changedFiles: ["e2e/action-sharing.spec.ts"],
+    now: "2027-03-14T00:00:00Z",
+  });
+  assert.equal(plan.e2e_should_run, true);
+  assert.equal(plan.e2e_campaign_status, "");
+});
 
 function listE2eSpecsRecursively(dir, prefix = "e2e") {
   const results = [];

@@ -97,8 +97,16 @@ WebKit Playwright sur runner Linux ne prouve pas Safari réel sur macOS/iOS.
 Ces commandes sélectionnent uniquement les projets Playwright locaux qui ne
 requièrent pas de base Supabase mutable. Les E2E persistants ne sont pas une
 obligation pour chaque petit commit : la lane GitHub Actions les sélectionne à
-partir des dépendances du diff. Les projets entreprise, SPOGOMI public,
-SPOGOMI authentifié, actions, signalements, compte et IA restent distincts.
+partir des dépendances du diff. Du 13 décembre 2026 au 13 mars 2027 inclus,
+les campagnes applicatives automatiques sur push et la campagne complète
+hebdomadaire sont suspendues par `scripts/ci/e2e-campaign-policy.mjs` et
+signalées `SUSPENDED / NOT_RUN`. Les dispatchs manuels DEVELOPMENT et les modes
+`FULL`/`RELEASE` restent exécutables; la réactivation automatique intervient le
+14 mars 2027. Les preuves SQL, les tests SPOGOMI indépendants de Playwright et
+la portabilité des scripts restent actifs, et aucune campagne E2E n'est
+exigée systématiquement pour clôturer un lot de développement. Les projets
+entreprise, SPOGOMI public, SPOGOMI authentifié, actions, signalements, compte
+et IA restent distincts.
 Les lanceurs locaux d'inventaire ciblé restent disponibles sans appeler Docker
 ni le cycle de vie Supabase :
 
@@ -126,7 +134,10 @@ Playwright et son contrat PostgreSQL ; il ne lance pas SPOGOMI. Les migrations
 SPOGOMI nommées sélectionnent les contrats SQL liés au sous-domaine, sans
 lancer toutes les campagnes E2E. Une migration non qualifiée ou une surface
 transversale reste conservatrice. `FULL`, `RELEASE` et le déclenchement
-hebdomadaire conservent toutes les campagnes SQL et E2E.
+hebdomadaire exécutaient la campagne E2E complète avant la fenêtre de
+suspension. Pendant celle-ci, les dispatchs `FULL`/`RELEASE` restent actifs,
+le planificateur hebdomadaire marque l'E2E `SUSPENDED / NOT_RUN`, et les
+workflows SQL distincts conservent leurs déclenchements et preuves.
 
 L'installation Node, le démarrage Supabase et le replay des migrations/seed
 ont des étapes Actions séparées. La lane E2E journalise séparément les deux

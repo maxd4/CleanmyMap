@@ -44,9 +44,13 @@ nouvelle tentative, `retry-check` compare signature, entrées pertinentes et
 nombre d'échecs. À partir de deux échecs identiques, fournir une hypothèse
 causale distincte et son indice avant toute relance. Le registre est local,
 ignoré par Git, et ne remplace aucune preuve ni aucun contrôle du hook ou de la
-CI. Étendre la campagne après réussite ciblée, puis valider les obligations
-finales sur le candidat exact. Maintenir la politique V8 canonique sans
-modifier assertions, seuils, AuthN/AuthZ ni codes de sortie.
+CI. Étendre les contrôles après réussite ciblée uniquement si le risque ou le
+résultat l'exige, puis valider les obligations applicables sur le candidat
+exact. Les campagnes E2E applicatives automatiques sur push et hebdomadaires
+sont `SUSPENDED / NOT_RUN` du 13 décembre 2026 au 13 mars 2027 inclus; cette
+règle ne réduit pas les preuves SQL, sécurité, intégrité, portabilité ou les
+validations comportementales proportionnées. Maintenir la politique V8
+canonique sans modifier assertions, seuils, AuthN/AuthZ ni codes de sortie.
 
 Avant toute relance PostgreSQL, examiner ensemble l'assertion et sa fixture,
 les callers, contraintes, triggers, grants/RLS et l'état attendu/interdit. Le
