@@ -133,6 +133,21 @@ function contextSource(
 }
 
 describe("Paris pressure risk model", () => {
+  it("keeps both active risk rankings byte-for-byte unchanged when experimental micro-location records vary", () => {
+    const zone = buildZone({ resident: 0.6, transport: 0.4, stationCount: 2, markets: 3, cleanliness: 0.2 });
+    const reference = estimateParisPressureRisk(zone, snapshot);
+    const changedExperimentalRows = {
+      ...snapshot,
+      experimentalMicroLocations: [
+        { source: "velib", id: "1", geometry: { type: "Point", coordinates: [2.35, 48.85] }, rankingContribution: "inactive" },
+        { source: "markets", id: "2", temporal: { state: "active" }, rankingContribution: "inactive" },
+      ],
+    } as ParisPressureSnapshot;
+    expect(estimateParisPressureRisk(zone, changedExperimentalRows)).toEqual(reference);
+    expect(reference.wasteRisk).toBe(reference.waste.finalRisk);
+    expect(reference.cigaretteButtRisk).toBe(reference.cigaretteButts.finalRisk);
+  });
+
   it.each([
     {
       name: "forte affluence et zone propre",

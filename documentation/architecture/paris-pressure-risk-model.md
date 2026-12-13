@@ -51,6 +51,18 @@ portée de la provenance contextuelle, le comportement fail-closed d'une
 résolution de propreté inconnue et la traçabilité séparée du prior
 morphologique.
 
+Les jeux Paris Data Vélib’, marchés découverts, agenda Que faire à Paris et
+espaces verts sont conservés à part dans le snapshot expérimental
+`paris-experimental-micro-locations-v1`. Leur import est un travail hors
+requête utilisateur. Ces géométries et calendriers portent leurs métadonnées
+de provenance et restent explicitement `rankingContribution: inactive` : le
+loader de ce snapshot n'est pas branché à `buildFactors` ou au prior
+morphologique. Les stations géolocalisées ne prouvent pas leur exploitation,
+les marchés n'exposent pas nécessairement les fermetures exceptionnelles, et
+les emprises vertes ne décrivent ni accès ni fréquentation. Une future analyse
+doit d'abord réaliser un rattachement IRIS explicite et documenter la
+calibration ; aucun coefficient n'est déduit de ces couches.
+
 ### Poids de base
 
 Les poids totalisent `1` pour chaque score. Une composante absente ne reçoit
