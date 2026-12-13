@@ -43,6 +43,9 @@ describe("browser validation contract", () => {
     assert.match(config, /PLAYWRIGHT_BASE_URL\?\.trim\(\) \|\| \(qaPreviewIsolation \? "http:\/\/127\.0\.0\.1:3000" : "http:\/\/localhost:3000"\)/);
     assert.match(config, /DEV_STRICT_PORT: process\.env\.DEV_STRICT_PORT \?\? "1"/);
     assert.match(config, /CMM_DISABLE_DEV_AUTH_BYPASS: "1"/);
+    assert.match(config, /outputDir: playwrightRunRoot/);
+    assert.match(config, /outputFile: `\$\{playwrightRunRoot\}\/results\.json`/);
+    assert.match(config, /CMM_PLAYWRIGHT_OUTPUT_ROOTS: JSON\.stringify\(\[/);
     assert.match(config, /storageState: createRejectedCookieConsentStorageState\(baseURL\)/);
     assert.match(read("e2e/playwright.visual-pilot.config.ts"), /storageState: createRejectedCookieConsentStorageState\(baseURL\)/);
     assert.match(read("e2e/playwright.navigation.local.config.ts"), /createRejectedCookieConsentStorageState\("http:\/\/localhost:3001"\)/);

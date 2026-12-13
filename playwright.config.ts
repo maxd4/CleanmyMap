@@ -46,7 +46,7 @@ export default defineConfig({
     ? [
         ["line"],
         ["html", { open: "never", outputFolder: playwrightReportRoot }],
-        ["json", { outputFile: `artifacts/playwright/results/${clerkExecutionId}.json` }],
+        ["json", { outputFile: `${playwrightRunRoot}/results.json` }],
         ["./scripts/ci/playwright-compact-diagnostics.mjs"],
         playwrightArtifactBudgetReporter,
       ]
