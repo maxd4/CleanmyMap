@@ -77,6 +77,23 @@ test("local E2E spec change selects only the directly affected Playwright projec
   assert.equal(plan.sql_should_run, false);
 });
 
+test("route campaign 3C is a targeted authenticated ephemeral CI scenario", () => {
+  const target = "e2e/route-campaign-3c.spec.ts";
+  assert.equal(isLocalOnlyE2eSpec(target), false);
+  assert.deepEqual(matchCiProjectsForFile(target), ["route campaign 3c"]);
+  const plan = planE2eAndSql({
+    eventName: "workflow_dispatch",
+    validationMode: "DEVELOPMENT",
+    targetE2eFiles: [target],
+    activeE2eFiles: [target],
+  });
+  assert.equal(plan.e2e_should_run, true);
+  assert.equal(plan.run_persistent_e2e, true);
+  assert.equal(plan.playwright_projects, "route campaign 3c");
+  assert.equal(plan.playwright_test_files, target);
+  assert.equal(plan.sql_should_run, false);
+});
+
 test("map runtime changes select only mapped map scenarios and preserve exact files", () => {
   const active = [
     "e2e/action-sharing.spec.ts",

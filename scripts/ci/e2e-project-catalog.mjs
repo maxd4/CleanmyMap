@@ -240,6 +240,19 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
     ],
   },
   {
+    name: "route campaign 3c",
+    requiresAuth: true,
+    specPatterns: [
+      /^e2e\/route-campaign-3c\.spec\.ts$/,
+    ],
+    dependencyPrefixes: [
+      "apps/web/src/app/(app)/actions/new/",
+      "apps/web/src/app/api/route/",
+      "apps/web/src/components/actions/action-declaration/",
+      "apps/web/src/lib/route/",
+    ],
+  },
+  {
     name: "personal AI authenticated",
     requiresAuth: true,
     specPatterns: [
@@ -334,7 +347,6 @@ const LOCAL_ONLY_E2E_SPECS = Object.freeze([
   /^e2e\/onboarding-progressive\.spec\.ts$/,
   /^e2e\/pdf-export-browser-report\.(?:spec|test)\.ts$/,
   /^e2e\/route-additionality\.spec\.ts$/,
-  /^e2e\/route-campaign-3c\.spec\.ts$/,
   /^e2e\/soft-gate-authentication\.spec\.ts$/,
   /^e2e\/visual-regression-primitives\.spec\.ts$/,
 ]);
