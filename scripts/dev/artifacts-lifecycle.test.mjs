@@ -48,6 +48,24 @@ test("heavy artifact preflight runs canonical cleanup and enforces measured budg
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("inventory exposes per-family quotas and keeps legacy roots visible as unclassified", () => {
+  const root = fixture();
+  try {
+    const reportPath = path.join(root, "artifacts", "reports", "quality", "audit", "run-1", "report.json");
+    const legacyPath = path.join(root, "artifacts", "old-import", "input.json");
+    fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+    fs.mkdirSync(path.dirname(legacyPath), { recursive: true });
+    fs.writeFileSync(reportPath, "report");
+    fs.writeFileSync(legacyPath, "legacy");
+    const inventory = inventoryArtifacts(root);
+    const reports = inventory.familyBudgets.find((entry) => entry.family === "reports");
+    assert.equal(reports.uniqueBytes, 6);
+    assert.equal(reports.maximumRetainedBytes, 768 * 1024 ** 2);
+    assert.equal(inventory.unclassifiedUniqueBytes, 6);
+    assert.deepEqual(inventory.unclassifiedRoots.map((entry) => entry.path), ["old-import"]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("inventory requires exact candidate link ownership and cleanup never follows link targets", () => {
   const root = fixture();
   const external = path.join(root, "outside.txt");

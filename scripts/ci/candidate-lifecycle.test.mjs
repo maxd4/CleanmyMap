@@ -15,9 +15,66 @@ import {
   createCandidateMaterialization,
   findCandidateResidues,
   measureArtifactRunRootsBytes,
+  ARTIFACT_FAMILY_POLICIES,
+  reserveArtifactFamily,
   startArtifactBudgetMonitor,
   withArtifactLifecycleLock,
 } from "./candidate-lifecycle.mjs";
+
+test("family admission counts protected bytes and refuses saturated families", () => {
+  const root = createFixture();
+  try {
+    const retained = path.join(root, "artifacts", "ci", "protected", "archive", "proof.bin");
+    fs.mkdirSync(path.dirname(retained), { recursive: true });
+    const fd = fs.openSync(retained, "w");
+    fs.ftruncateSync(fd, ARTIFACT_FAMILY_POLICIES.ci.maximumRetainedBytes);
+    fs.closeSync(fd);
+    assert.throws(() => reserveArtifactFamily({
+      repositoryRoot: root, family: "ci", type: "imports", runId: "next",
+      outputPath: "artifacts/ci/imports/next", maximumBytes: 1,
+    }), /ARTIFACT_FAMILY_BUDGET_EXCEEDED/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("concurrent family reservations serialize, enforce run limits, and release cleanly", () => {
+  const root = createFixture();
+  let first;
+  try {
+    first = reserveArtifactFamily({
+      repositoryRoot: root, family: "ci", type: "imports", runId: "one",
+      outputPath: "artifacts/ci/imports/one", maximumBytes: 500 * 1024 ** 2,
+    });
+    assert.throws(() => reserveArtifactFamily({
+      repositoryRoot: root, family: "ci", type: "imports", runId: "two",
+      outputPath: "artifacts/ci/imports/two", maximumBytes: 300 * 1024 ** 2,
+    }), /ARTIFACT_FAMILY_BUDGET_EXCEEDED/);
+    fs.mkdirSync(first.outputPath, { recursive: true });
+    fs.writeFileSync(path.join(first.outputPath, "small.json"), "{}");
+    assert.equal(first.check().bytes, 2);
+    first.release();
+    first = null;
+    fs.mkdirSync(path.join(root, "artifacts", "ci", "imports", "old-one"), { recursive: true });
+    fs.mkdirSync(path.join(root, "artifacts", "ci", "imports", "old-two"), { recursive: true });
+    assert.throws(() => reserveArtifactFamily({
+      repositoryRoot: root, family: "ci", type: "imports", runId: "three",
+      outputPath: "artifacts/ci/imports/three", maximumBytes: 1,
+    }), /ARTIFACT_FAMILY_RUN_LIMIT_REACHED/);
+  } finally { first?.release(); fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("family admission rejects paths outside the canonical ten-family allowlist", () => {
+  const root = createFixture();
+  try {
+    assert.throws(() => reserveArtifactFamily({
+      repositoryRoot: root, family: "legacy-root", type: "reports", runId: "one",
+      outputPath: "artifacts/legacy-root/reports/one", maximumBytes: 1,
+    }), /ARTIFACT_FAMILY_NOT_ALLOWED/);
+    assert.throws(() => reserveArtifactFamily({
+      repositoryRoot: root, family: "reports", type: "quality", runId: "one",
+      outputPath: "artifacts/legacy-root/quality/one", maximumBytes: 1,
+    }), /ARTIFACT_OUTPUT_PATH_OUTSIDE_FAMILY/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
 
 test("artifact budget monitor stops the run on either hard limit", () => {
   const stops = [];

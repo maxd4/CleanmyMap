@@ -578,3 +578,23 @@ Les contrats communs et les niveaux de preuve restent dans ce fichier. Les proc�
 - [Surfaces et intégration](./testing-platforms.md) — regression gates, E2E, TypeScript, build, mobile, QA UI, smoke, Clerk et protocole manuel Actions.
 
 Chaque module conserve les contrats spécialisés et doit être lu avec les règles scoped applicables.
+
+## Politique v2 de `artifacts/`
+
+Les dix familles canoniques et leurs budgets sont déclarés dans
+`ARTIFACT_FAMILY_POLICIES` (`candidate-lifecycle.mjs`). L'admission doit
+réserver la taille maximale sous le verrou lifecycle partagé avant la
+matérialisation, borner la sortie avec `check()` et libérer la réservation
+dans `finally`. Les plafonds incluent les preuves protégées; une famille
+saturée bloque les nouvelles écritures si la rétention sûre n'a pas libéré
+l'espace. Les nouveaux runs utilisent `artifacts/<famille>/<type>/<runId>/`;
+les racines historiques non classées ne sont pas des destinations de repli.
+
+Les tests légers du contrat couvrent la saturation (y compris les octets
+protégés), les réservations concurrentes, la limite de runs, les chemins hors
+allowlist et le comptage des familles historiques. Ils n'établissent ni le
+respect effectif du quota par chaque producteur non encore raccordé, ni la
+réduction du volume local. Garder distincts les volumes logiques, les octets
+uniques et l'espace physique libre. Les contrôles globaux restent : cible
+inactive 2 Gio, blocage à 5 Gio, 15 Gio libres avant campagne lourde, 10 Gio
+maximum par run temporaire et arrêt sous 3 Gio libres.

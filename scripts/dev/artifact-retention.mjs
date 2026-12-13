@@ -334,7 +334,9 @@ function inspectPlans({ root, now, tracked, references, processState, scope = "a
     if (!stat.isDirectory() || depth < 0) return;
     for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
       if (entry.isSymbolicLink()) { diagnostics.push(`ORDINARY_LOG_LINK_PRESERVED:${relative}/${entry.name}`); continue; }
-      if (relative === "artifacts" && entry.isDirectory() && !["qa", "logs"].includes(entry.name)) continue;
+      if (relative === "artifacts" && entry.isDirectory() && !["qa", "logs", "reports"].includes(entry.name)) continue;
+      if (relative === "artifacts/reports" && entry.isDirectory() && entry.name !== "quality") continue;
+      if (relative === "artifacts/reports/quality" && entry.isDirectory() && entry.name !== "qa") continue;
       collectLogs(path.join(absolute, entry.name), `${relative}/${entry.name}`, depth - 1);
     }
   };
@@ -345,7 +347,7 @@ function inspectPlans({ root, now, tracked, references, processState, scope = "a
     for (const entry of fs.readdirSync(artifactsRoot, { withFileTypes: true })) {
       if (entry.isSymbolicLink()) { diagnostics.push(`ORDINARY_LOG_LINK_PRESERVED:${entry.name}`); continue; }
       if (entry.isFile() && /\.log$/i.test(entry.name)) logFiles.push(`artifacts/${entry.name}`);
-      else if (entry.isDirectory() && ["qa", "logs"].includes(entry.name)) collectLogs(path.join(artifactsRoot, entry.name), `artifacts/${entry.name}`, 5);
+      else if (entry.isDirectory() && ["qa", "logs", "reports"].includes(entry.name)) collectLogs(path.join(artifactsRoot, entry.name), `artifacts/${entry.name}`, 7);
     }
     for (const relative of logFiles) {
       const tree = treeInfo(root, relative);

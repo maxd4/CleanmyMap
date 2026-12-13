@@ -2,6 +2,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { reserveArtifactFamily } from "./ci/candidate-lifecycle.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const receiptPath = path.join(root, "apps/web/src/lib/environmental-impact-estimator/ecologits-reception.json");
@@ -215,9 +217,21 @@ export async function main(args = process.argv.slice(2)) {
   await fs.writeFile(receiptPath, `${JSON.stringify(after, null, 2)}\n`);
   await fs.writeFile(vectorsPath, toVectorFile(spec));
   const report = { before, after: await check(version), migration: { package: npmExact.version, sourceTag: latestTagRelease.tag_name, modifiedHistoricalSnapshots: false, pushed: false } };
-  const reportPath = path.join(root, "artifacts/ecologits", `migration-${version}.json`);
-  await fs.mkdir(path.dirname(reportPath), { recursive: true });
-  await fs.writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+  const reportDirectory = path.join(root, "artifacts/reports/science/ecologits");
+  const reportPath = path.join(reportDirectory, `migration-${version}.json`);
+  const serializedReport = `${JSON.stringify(report, null, 2)}\n`;
+  const reservation = reserveArtifactFamily({ repositoryRoot: root, family: "reports", type: "science", runId: "ecologits",
+    outputPath: reportDirectory, maximumBytes: Buffer.byteLength(serializedReport) + 4096 });
+  const temporaryPath = `${reportPath}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    await fs.mkdir(reportDirectory, { recursive: true });
+    await fs.writeFile(temporaryPath, serializedReport, { flag: "wx" });
+    await fs.rename(temporaryPath, reportPath);
+    reservation.check();
+  } finally {
+    await fs.rm(temporaryPath, { force: true });
+    reservation.release();
+  }
   console.log(JSON.stringify({ reportPath, ...report }, null, 2));
 }
 

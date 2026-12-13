@@ -627,3 +627,39 @@ attestation rétroactive ou contournement du publisher n'est permis. Après
 récupération, les validations applicables sont réexécutées et la publication
 reste exclusivement `npm run publish:main`, qui revalide les attestations et
 le fast-forward.
+
+## Contrat de quotas par famille (artifacts v2)
+
+Les nouvelles écritures utilisent exclusivement les dix familles canoniques
+déclarées par `ARTIFACT_FAMILY_POLICIES` dans
+`scripts/ci/candidate-lifecycle.mjs`. Toute sortie persistante réserve sa
+taille maximale avant création avec `reserveArtifactFamily`, sous
+`artifacts/.lifecycle.lock`, avec un type stable et un `runId` vérifié dans
+`artifacts/<famille>/<type>/<runId>/`. Le writer appelle `check()` pendant ou
+après l'écriture et `release()` dans `finally`; un dépassement ou une mesure
+ambiguë bloque le run. Les réservations concurrentes comptent dans le budget,
+et les réservations d'un owner étranger ou inconnu restent protégées. Ne pas
+supprimer manuellement une réservation, contourner ce contrat par un autre
+chemin ou déplacer une sortie hors famille.
+
+Plafonds d'admission : validation 1 024 Mio; CI 768 Mio; Playwright 512 Mio;
+quality-audits 512 Mio; coverage-publication 768 Mio; duplication-publication
+256 Mio; reports 768 Mio; logs 512 Mio; backups 1 024 Mio; exports 1 024 Mio.
+Le plafond couvre les fichiers conservés, preuves protégées incluses; les runs
+actifs ont leur monitor séparé. Les rétentions sont : temporaires validation
+supprimés en fin de run, résidus après 24 h; CI 7 jours/2 runs, diagnostics
+compacts 30 jours/10 runs; Playwright 7 jours/2 runs; audits 3 SHA/2 runs par
+type/SHA; publications au moins 30 jours, SHA courant et trois SHA récents,
+observations de couverture 2 par scope/SHA; rapports 30 jours/3 runs par
+domaine/type; logs 7 jours, 32 Mio par fichier et 128 Mio par type; backups
+sans effacement générique; exports 30 jours/3 par type uniquement si leur owner
+les qualifie de régénérables. La rétention est une borne maximale, pas une
+permission de supprimer une preuve, un chemin suivi, une donnée liée ou un
+owner ambigu.
+
+Le monitor global reste obligatoire : cible inactive 2 Gio, blocage à 5 Gio,
+15 Gio libres avant campagne lourde, 10 Gio par run temporaire et arrêt sous
+3 Gio libres. `artifacts:inventory -- --summary` publie également les budgets mesurés et
+les racines historiques non classées; celles-ci restent préservées et toute
+production y est interdite jusqu'à migration vérifiée. Le déplacement ne
+réduit jamais le volume et ne doit pas créer une nouvelle racine.

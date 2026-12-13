@@ -180,3 +180,20 @@ sous agent (`antigravity`, `codex`) et émet ses logs `--debug` sur `stderr`
 `$ErrorActionPreference = 'Stop'`). Distinguer : indisponibilité réseau
 transitoire, authentification (`maxd4` / `maxdperso`), liaison `.vercel/project.json`,
 échec de build et échec de déploiement.
+
+## Quotas v2 des artefacts
+
+Les quotas additionnels par famille sont obligatoires pour les nouvelles
+sorties, preuves protégées comprises : validation 1 024 Mio, CI 768 Mio,
+Playwright 512 Mio, quality-audits 512 Mio, coverage-publication 768 Mio,
+duplication-publication 256 Mio, reports 768 Mio, logs 512 Mio, backups 1 024
+Mio et exports 1 024 Mio. La rétention respecte l'owner spécialisé, les
+références, les chemins suivis et les preuves; le quota n'autorise jamais leur
+effacement. Les anciennes racines restent visibles comme non classées et ne
+doivent pas recevoir de nouvelles sorties avant migration avec leurs
+consommateurs. `artifacts:inventory -- --summary` mesure les volumes logiques et uniques,
+affiche les quotas par famille et les racines historiques non classées. Un
+writer canonique réserve sa capacité via `reserveArtifactFamily` sous le
+verrou lifecycle partagé et refuse l'écriture si la mesure ou la place est
+ambiguë. Les limites globales restent 2 Gio cible inactive, blocage à 5 Gio,
+15 Gio libres avant campagne lourde, 10 Gio par run et arrêt sous 3 Gio libres.

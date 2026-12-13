@@ -225,10 +225,12 @@ test("expires old ordinary logs from owned log locations while preserving refere
   try {
     const expired = write(root, "artifacts/old.stdout.log", "old", RAW_RETENTION_MS + 1);
     const managedLog = write(root, "artifacts/logs/runner.log", "old managed", RAW_RETENTION_MS + 1);
+    const movedLog = write(root, "artifacts/reports/quality/qa/runner/run-1/runner.log", "old moved", RAW_RETENTION_MS + 1);
     const protectedLog = write(root, "artifacts/qa/proof.log", "keep", RAW_RETENTION_MS + 1);
     const result = pruneArtifactRetention({ root, apply: true, getProcessState: () => processState, logger: () => {}, getReferences: () => ({ includes: (relative) => relative === "artifacts/qa/proof.log" }) });
     assert.equal(result.deleted.some((plan) => plan.paths.includes("artifacts/old.stdout.log")), true);
     assert.equal(result.deleted.some((plan) => plan.paths.includes("artifacts/logs/runner.log")), true);
+    assert.equal(result.deleted.some((plan) => plan.paths.includes("artifacts/reports/quality/qa/runner/run-1/runner.log")), true);
     assert.equal(fs.existsSync(expired), false);
     assert.equal(fs.existsSync(managedLog), false);
     assert.equal(fs.readFileSync(protectedLog, "utf8"), "keep");

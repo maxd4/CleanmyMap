@@ -15,6 +15,20 @@ export const ARTIFACT_STORAGE_LIMITS = Object.freeze({
   maximumTemporaryRunBytes: 10 * 1024 ** 3,
   stopRunBelowFreeBytes: 3 * 1024 ** 3,
 });
+const MIB = 1024 ** 2;
+export const ARTIFACT_FAMILY_POLICIES = Object.freeze({
+  validation: { maximumRetainedBytes: 1024 * MIB, retentionDays: 1, maximumRunsPerType: 1 },
+  ci: { maximumRetainedBytes: 768 * MIB, retentionDays: 7, maximumRunsPerType: 2, typeRules: { diagnostics: { retentionDays: 30, maximumRuns: 10 } } },
+  playwright: { maximumRetainedBytes: 512 * MIB, retentionDays: 7, maximumRunsPerType: 2 },
+  "quality-audits": { maximumRetainedBytes: 512 * MIB, retentionDays: null, maximumRunsPerType: 2, retainRecentShaCount: 3, retainLatestComplete: true },
+  "coverage-publication": { maximumRetainedBytes: 768 * MIB, retentionDays: 30, maximumRunsPerType: 2, retainCurrentSha: true, retainRecentShaCount: 3 },
+  "duplication-publication": { maximumRetainedBytes: 256 * MIB, retentionDays: 30, maximumRunsPerType: 2 },
+  reports: { maximumRetainedBytes: 768 * MIB, retentionDays: 30, maximumRunsPerType: 3 },
+  logs: { maximumRetainedBytes: 512 * MIB, retentionDays: 7, maximumRunsPerType: null, maximumFileBytes: 32 * MIB, maximumTypeBytes: 128 * MIB },
+  backups: { maximumRetainedBytes: 1024 * MIB, retentionDays: null, protected: true },
+  exports: { maximumRetainedBytes: 1024 * MIB, retentionDays: 30, maximumRunsPerType: 3 },
+});
+const ARTIFACT_RESERVATION_DIRECTORY = ".artifact-reservations";
 const ARTIFACT_LIFECYCLE_LOCK_WAIT_TIMEOUT_MS = 120_000;
 const ARTIFACT_LIFECYCLE_LOCK_POLL_INTERVAL_MS = 50;
 const VALIDATION_ROOT = ["artifacts", "validation"];
@@ -138,6 +152,138 @@ export function measureArtifactRunRootsBytes(runRoots, options = {}) {
     if (bytes > limitBytes) return { bytes, entries, exceeded: true, error: null };
   }
   return { bytes, entries, exceeded: false, error: null };
+}
+
+function measureFamilyRetainedBytes(familyRoot, { maxEntries = 250_000 } = {}) {
+  if (!fs.existsSync(familyRoot)) return { bytes: 0, entries: 0, error: null };
+  let bytes = 0;
+  let entries = 0;
+  const hardLinks = new Set();
+  const visit = (target, isRoot = false) => {
+    if (++entries > maxEntries) throw new Error("ARTIFACT_FAMILY_ENTRY_LIMIT");
+    const stat = fs.lstatSync(target);
+    if (stat.isSymbolicLink()) { bytes += stat.size; return; }
+    if (stat.isFile()) {
+      const identity = stat.nlink > 1 ? `${stat.dev}:${stat.ino}` : null;
+      if (!identity || !hardLinks.has(identity)) bytes += stat.size;
+      if (identity) hardLinks.add(identity);
+      return;
+    }
+    if (!stat.isDirectory()) throw new Error("ARTIFACT_FAMILY_SPECIAL_ENTRY");
+    for (const entry of fs.readdirSync(target, { withFileTypes: true })) {
+      if (isRoot && entry.name === ARTIFACT_RESERVATION_DIRECTORY) continue;
+      visit(path.join(target, entry.name));
+    }
+  };
+  try { visit(familyRoot, true); return { bytes, entries, error: null }; }
+  catch (error) { return { bytes, entries, error: error instanceof Error ? error.message : String(error) }; }
+}
+
+function reservationRecords(repositoryRoot, familyRoot, now = Date.now()) {
+  const directory = path.join(familyRoot, ARTIFACT_RESERVATION_DIRECTORY);
+  if (!fs.existsSync(directory)) return { bytes: 0, records: [], error: null };
+  assertSafeDirectoryRoot(directory, { label: "artifact reservation directory" });
+  const records = [];
+  for (const name of fs.readdirSync(directory)) {
+    const file = path.join(directory, name);
+    const { bytes } = readFileNoFollowSync(file, { maxBytes: 4096, label: "artifact reservation" });
+    const value = JSON.parse(bytes.toString("utf8"));
+    if (value?.version !== 1 || !Number.isSafeInteger(value.reservedBytes) || value.reservedBytes < 0
+      || !Number.isInteger(value.pid) || value.pid <= 0 || typeof value.hostname !== "string"
+      || typeof value.token !== "string" || !Number.isFinite(Date.parse(value.createdAt))) {
+      throw new Error(`ARTIFACT_RESERVATION_INVALID:${name}`);
+    }
+    if (value.hostname === os.hostname()) {
+      try { process.kill(value.pid, 0); }
+      catch (error) {
+        if (error?.code === "ESRCH" || error?.code === "ENOENT") { fs.unlinkSync(file); continue; }
+        throw new Error(`ARTIFACT_RESERVATION_OWNER_UNKNOWN:${name}`);
+      }
+    }
+    // Foreign-host reservations are retained indefinitely until their owner releases them.
+    records.push({ ...value, path: file, ageMs: Math.max(0, now - Date.parse(value.createdAt)) });
+  }
+  return { bytes: records.reduce((sum, record) => sum + record.reservedBytes, 0), records, error: null };
+}
+
+export function getArtifactReservationSummary(repositoryRoot, family) {
+  const policy = ARTIFACT_FAMILY_POLICIES[family];
+  if (!policy) throw new Error(`ARTIFACT_FAMILY_NOT_ALLOWED:${family}`);
+  const root = path.resolve(repositoryRoot);
+  const summary = reservationRecords(root, path.join(root, "artifacts", family));
+  return { reservedBytes: summary.bytes, reservations: summary.records.length,
+    byType: Object.fromEntries([...new Set(summary.records.map((record) => record.type))].map((type) => [type,
+      summary.records.filter((record) => record.type === type).reduce((sum, record) => sum + record.reservedBytes, 0)])) };
+}
+
+/** Reserve family quota under the canonical lifecycle lock before creating output. */
+export function reserveArtifactFamily({ repositoryRoot, family, type, runId, outputPath, maximumBytes }) {
+  const root = path.resolve(repositoryRoot);
+  const policy = ARTIFACT_FAMILY_POLICIES[family];
+  if (!policy) throw new Error(`ARTIFACT_FAMILY_NOT_ALLOWED:${family}`);
+  if (typeof type !== "string" || !/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(type)
+    || typeof runId !== "string" || !/^[a-z0-9][a-z0-9._-]{0,95}$/i.test(runId)) throw new Error("ARTIFACT_OUTPUT_TYPE_OR_RUN_INVALID");
+  if (!Number.isSafeInteger(maximumBytes) || maximumBytes <= 0) throw new Error("ARTIFACT_RESERVATION_SIZE_INVALID");
+  if (maximumBytes > policy.maximumRetainedBytes || (policy.maximumFileBytes && maximumBytes > policy.maximumFileBytes)) {
+    throw new Error(`ARTIFACT_RESERVATION_EXCEEDS_POLICY:${family}:${maximumBytes}`);
+  }
+  const familyRoot = path.join(root, "artifacts", family);
+  const absoluteOutput = path.resolve(root, outputPath);
+  if (!isWithin(familyRoot, absoluteOutput) || absoluteOutput === familyRoot) throw new Error("ARTIFACT_OUTPUT_PATH_OUTSIDE_FAMILY");
+  const expectedRunRoot = path.join(familyRoot, type, runId);
+  if (!isWithin(expectedRunRoot, absoluteOutput)) throw new Error("ARTIFACT_OUTPUT_PATH_NOT_CANONICAL");
+  const token = randomUUID();
+  const reservationPath = path.join(familyRoot, ARTIFACT_RESERVATION_DIRECTORY, `${token}.json`);
+  withArtifactLifecycleLock(root, () => {
+    assertMinimumArtifactFreeBytes(root, ARTIFACT_STORAGE_LIMITS.stopRunBelowFreeBytes);
+    fs.mkdirSync(familyRoot, { recursive: true });
+    assertSafeDirectoryRoot(familyRoot, { label: `artifact family ${family}` });
+    const measured = measureFamilyRetainedBytes(familyRoot);
+    if (measured.error) throw new Error(`ARTIFACT_FAMILY_MEASUREMENT_FAILED:${family}:${measured.error}`);
+    const active = reservationRecords(root, familyRoot);
+    const projectedBytes = measured.bytes + active.bytes + maximumBytes;
+    if (projectedBytes > policy.maximumRetainedBytes) {
+      const error = new Error(`ARTIFACT_FAMILY_BUDGET_EXCEEDED:${family}:retained=${measured.bytes}:reserved=${active.bytes}:request=${maximumBytes}:limit=${policy.maximumRetainedBytes}`);
+      error.code = "ARTIFACT_FAMILY_BUDGET_EXCEEDED";
+      throw error;
+    }
+    if (policy.maximumTypeBytes) {
+      const typeUsage = measureFamilyRetainedBytes(path.join(familyRoot, type));
+      const reservedForType = active.records.filter((record) => record.type === type).reduce((sum, record) => sum + record.reservedBytes, 0);
+      if (typeUsage.error || typeUsage.bytes + reservedForType + maximumBytes > policy.maximumTypeBytes) {
+        throw new Error(`ARTIFACT_TYPE_BUDGET_EXCEEDED:${family}:${type}:retained=${typeUsage.bytes}:reserved=${reservedForType}:request=${maximumBytes}:limit=${policy.maximumTypeBytes}`);
+      }
+    }
+    const runsRoot = path.join(familyRoot, type);
+    const knownRuns = fs.existsSync(runsRoot) ? fs.readdirSync(runsRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory()).length : 0;
+    const isExistingRun = fs.existsSync(path.join(runsRoot, runId));
+    const runLimit = policy.typeRules?.[type]?.maximumRuns ?? policy.maximumRunsPerType;
+    if (!isExistingRun && runLimit && knownRuns >= runLimit) {
+      throw new Error(`ARTIFACT_FAMILY_RUN_LIMIT_REACHED:${family}:${type}:${knownRuns}`);
+    }
+    fs.mkdirSync(path.dirname(reservationPath), { recursive: true });
+    fs.writeFileSync(reservationPath, `${JSON.stringify({ version: 1, token, family, type, runId, outputPath: path.relative(root, absoluteOutput), reservedBytes: maximumBytes, pid: process.pid, hostname: os.hostname(), createdAt: new Date().toISOString() })}\n`, { flag: "wx" });
+  });
+  let released = false;
+  return {
+    token,
+    outputPath: absoluteOutput,
+    check() {
+      const measured = measureArtifactRunBytes(absoluteOutput, { limitBytes: maximumBytes });
+      if (measured.error || measured.exceeded) throw new Error(`ARTIFACT_OUTPUT_RESERVATION_EXCEEDED:${family}:${measured.error ?? measured.bytes}`);
+      return measured;
+    },
+    release() {
+      if (released) return;
+      withArtifactLifecycleLock(root, () => {
+        const { bytes } = readFileNoFollowSync(reservationPath, { maxBytes: 4096, label: "artifact reservation release" });
+        const record = JSON.parse(bytes.toString("utf8"));
+        if (record.token !== token || record.pid !== process.pid || record.hostname !== os.hostname()) throw new Error("ARTIFACT_RESERVATION_RELEASE_REFUSED");
+        fs.unlinkSync(reservationPath);
+      });
+      released = true;
+    },
+  };
 }
 
 export function startArtifactBudgetMonitor({

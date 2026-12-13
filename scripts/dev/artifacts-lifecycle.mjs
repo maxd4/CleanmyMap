@@ -6,7 +6,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { gitExecutable } from "../ci/git-executable.mjs";
-import { CANDIDATE_MARKER, candidateOwnerStatus, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
+import { ARTIFACT_FAMILY_POLICIES, CANDIDATE_MARKER, candidateOwnerStatus, getArtifactReservationSummary, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { assertSafeDirectoryRoot, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import { pruneArtifactRetention, resolveReferencedArtifacts } from "./artifact-retention.mjs";
 
@@ -26,9 +26,8 @@ function pathKind(relativePath) {
   if (/^(quality-audits|backups|exports)(\/|$)/.test(normalized)) return "PROTECTED";
   if (/^(validation\/(prepush-candidate|playwright-next))(\/|$)/.test(normalized)) return "REGENERABLE";
   if (/^validation\/(?:playwright-.+-next|(?:visual-pilot|compatibility)-next|cross-platform-compat-next(?:-target)?)(\/|$)/i.test(normalized)) return "REGENERABLE";
-  if (/^(coverage-publication|coverage-run|ci-public-evidence|ci-runs|lot\d|sql-proof|supabase-proof)(\/|$)/.test(normalized)) return "EVIDENCE";
-  if (/^(validation|playwright|coverage|ci)(\/|$)/.test(normalized)) return "EVIDENCE";
-  if (/^(tmp|logs)(\/|$)/.test(normalized)) return "UNKNOWN";
+  if (/^(coverage-publication|duplication-publication|ci\/public-evidence|ci\/security-evidence|ci\/quality-evidence)(\/|$)/.test(normalized)) return "EVIDENCE";
+  if (/^(validation|playwright|quality-audits|coverage-publication|duplication-publication|reports|logs|backups|exports|ci)(\/|$)/.test(normalized)) return "EVIDENCE";
   return "UNKNOWN";
 }
 
@@ -563,6 +562,30 @@ function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProc
     categoryBytes.unknownRetainedBytes = Math.max(0, categoryBytes.unknownRetainedBytes + classificationDriftBytes);
     diagnostics.push(`CLASSIFICATION_SCAN_DRIFT:${classificationDriftBytes}`);
   }
+  const rows = [...groups.values()].map(({ _ids, ...row }) => row);
+  const allowedFamilies = new Set(Object.keys(ARTIFACT_FAMILY_POLICIES));
+  const familyBudgets = Object.entries(ARTIFACT_FAMILY_POLICIES).map(([family, policy]) => {
+    const members = rows.filter((row) => family === "validation" ? row.path.startsWith("validation/") : row.path === family);
+    let reservations = { reservedBytes: 0, reservations: 0 };
+    try { reservations = getArtifactReservationSummary(root, family); }
+    catch (error) { diagnostics.push(`ARTIFACT_RESERVATION_SCAN_AMBIGUOUS:${family}:${error.message}`); }
+    const activeBytes = family === "validation" ? categoryBytes.activeRunBytes : 0;
+    return { family, maximumRetainedBytes: policy.maximumRetainedBytes,
+      uniqueBytes: members.reduce((sum, row) => sum + row.uniqueBytes, 0),
+      logicalBytes: members.reduce((sum, row) => sum + row.logicalBytes, 0),
+      files: members.reduce((sum, row) => sum + row.files, 0),
+      activeRuns: family === "validation" ? activeRunPaths.size : 0, activeBytes,
+      reservations: reservations.reservations, reservedBytes: reservations.reservedBytes,
+      removableBytes: candidates.filter((candidate) => family === "validation" ? candidate.path.startsWith("artifacts/validation/") : candidate.family === family).reduce((sum, candidate) => sum + candidate.bytes, 0),
+      retention: { days: policy.retentionDays, maximumRunsPerType: policy.maximumRunsPerType ?? null,
+        retainRecentShaCount: policy.retainRecentShaCount ?? null, retainLatestComplete: policy.retainLatestComplete ?? false,
+        protected: policy.protected ?? false },
+      overBudget: members.reduce((sum, row) => sum + row.uniqueBytes, 0) > policy.maximumRetainedBytes };
+  });
+  const controlFiles = rows.filter((row) => /^\.\.lifecycle\.lock\.(?:remove|quarantine)-/i.test(row.path));
+  const unclassifiedRoots = rows.filter((row) => !controlFiles.includes(row)
+    && !allowedFamilies.has(row.path.split("/")[0])
+    && row.path !== "validation" && !row.path.startsWith("validation/"));
   return {
     artifactRoot,
     files: all.files,
@@ -571,7 +594,12 @@ function inventoryArtifacts(root = defaultRoot, processState = hasActiveNextProc
     uniqueBytes: all.uniqueBytes,
     symlinks: all.symlinks,
     errors: all.errors,
-    groups: [...groups.values()].map(({ _ids, ...row }) => row).sort((a, b) => b.uniqueBytes - a.uniqueBytes),
+    groups: rows.sort((a, b) => b.uniqueBytes - a.uniqueBytes),
+    familyBudgets,
+    controlFiles: controlFiles.map((row) => ({ path: row.path, logicalBytes: row.logicalBytes, uniqueBytes: row.uniqueBytes, files: row.files })),
+    controlUniqueBytes: controlFiles.reduce((sum, row) => sum + row.uniqueBytes, 0),
+    unclassifiedRoots: unclassifiedRoots.map((row) => ({ path: row.path, logicalBytes: row.logicalBytes, uniqueBytes: row.uniqueBytes, files: row.files })),
+    unclassifiedUniqueBytes: unclassifiedRoots.reduce((sum, row) => sum + row.uniqueBytes, 0),
     candidates,
     diagnostics,
     referenceScanKnown: references !== null,
@@ -615,6 +643,8 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
   logger(`[artifacts] mode=${apply ? "apply" : "dry-run"} files=${report.files} directories=${report.directories} logical=${report.logicalBytes} unique=${report.uniqueBytes} symlinks-skipped=${report.symlinks} errors=${report.errors}`);
   const classifiedBytes = report.protectedProofBytes + report.activeRunBytes + report.unknownRetainedBytes + report.regenerableDeletableBytes + report.otherRetainedBytes;
   logger(`[artifacts] protectedProofs=${report.protectedProofBytes} activeRuns=${report.activeRunBytes} unknownRetained=${report.unknownRetainedBytes} regenerableDeletable=${report.regenerableDeletableBytes} otherRetained=${report.otherRetainedBytes} classified=${classifiedBytes} target=2147483648 bytes`);
+  for (const budget of report.familyBudgets ?? []) logger(`[artifacts] family=${budget.family} uniqueBytes=${budget.uniqueBytes} logicalBytes=${budget.logicalBytes} reservedBytes=${budget.reservations} activeRuns=${budget.activeRuns} removableBytes=${budget.removableBytes} limit=${budget.maximumRetainedBytes} overBudget=${budget.overBudget}`);
+  if (report.unclassifiedUniqueBytes) logger(`[artifacts] unclassified historical roots=${report.unclassifiedUniqueBytes} bytes; preserved pending owner/reference verification`);
   if (report.classificationDriftBytes !== 0) logger(`[artifacts] preserve classification scan drift=${report.classificationDriftBytes} bytes as unverified volume`);
   if (report.uniqueBytes > 5 * 1024 ** 3) logger("[artifacts] ALERT: total volume exceeds 5 GiB; protected evidence will not be deleted to meet the quota.");
   if (classifiedBytes !== report.uniqueBytes) logger("[artifacts] ALERT: volume classification does not balance; preserve all candidates.");
@@ -718,8 +748,21 @@ function main(argv = process.argv.slice(2)) {
   const candidateFamilies = familyFlag ? familyFlag.slice("--candidate-family=".length).split(",") : null;
   if (candidateFamilies && (!candidateFamilies.length || candidateFamilies.some((family) => !["prepush-candidate", "playwright-next"].includes(family)))) throw new Error("Unsupported candidate family scope.");
   const retainedCandidates = argv.includes("--retained-candidates");
-  const unknownFlags = argv.filter((arg) => arg !== "--apply" && arg !== "--verbose" && arg !== "--retained-candidates" && arg !== familyFlag);
+  const summaryOnly = argv.includes("--summary");
+  const unknownFlags = argv.filter((arg) => arg !== "--apply" && arg !== "--verbose" && arg !== "--retained-candidates" && arg !== "--summary" && arg !== familyFlag);
   if (unknownFlags.length) throw new Error(`Unsupported option: ${unknownFlags.join(" ")}`);
+  if (summaryOnly) {
+    const report = inventoryArtifacts(defaultRoot, hasActiveNextProcess(defaultRoot));
+    process.stdout.write(`${JSON.stringify({ root: report.artifactRoot, files: report.files, directories: report.directories,
+      logicalBytes: report.logicalBytes, uniqueBytes: report.uniqueBytes, protectedProofBytes: report.protectedProofBytes,
+      activeRunBytes: report.activeRunBytes, unknownRetainedBytes: report.unknownRetainedBytes,
+      regenerableDeletableBytes: report.regenerableDeletableBytes, classificationDriftBytes: report.classificationDriftBytes,
+      familyBudgets: report.familyBudgets, unclassifiedUniqueBytes: report.unclassifiedUniqueBytes,
+      unclassifiedRootCount: report.unclassifiedRoots.length,
+      unclassifiedRoots: [...report.unclassifiedRoots].sort((a, b) => b.uniqueBytes - a.uniqueBytes).slice(0, 20),
+      controlFiles: report.controlFiles, diagnostics: report.diagnostics.slice(0, 20) }, null, 2)}\n`);
+    return;
+  }
   if (retainedCandidates) {
     process.stdout.write(`${JSON.stringify(inventoryRetainedCandidates({ root: defaultRoot, families: candidateFamilies ?? undefined }), null, 2)}\n`);
     return;

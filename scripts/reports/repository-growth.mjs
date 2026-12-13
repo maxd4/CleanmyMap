@@ -9,7 +9,8 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,9 +25,10 @@ import {
   isAboveReview,
   isInPreventiveZone,
 } from "../checks/top-heavy-policy.mjs";
+import { reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const DEFAULT_OUTPUT_DIR = "artifacts/repository-growth";
+const DEFAULT_OUTPUT_DIR = "artifacts/reports/repository-growth/current";
 const DEFAULT_MONTHS = 12;
 const CATEGORY_ORDER = Object.freeze([
   "web_runtime",
@@ -613,11 +615,29 @@ export function main(args = process.argv.slice(2)) {
   };
   const report = createReport(options);
   const outputDir = path.resolve(REPOSITORY_ROOT, options.outputDir);
-  mkdirSync(outputDir, { recursive: true });
+  const defaultOutputDir = path.resolve(REPOSITORY_ROOT, DEFAULT_OUTPUT_DIR);
+  if (outputDir !== defaultOutputDir) throw new Error("Repository growth output must use the canonical artifacts/reports/repository-growth/current path.");
   const jsonPath = path.join(outputDir, "repository-growth.json");
   const markdownPath = path.join(outputDir, "repository-growth.md");
-  writeFileSync(jsonPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
-  writeFileSync(markdownPath, buildMarkdown(report), "utf8");
+  const json = `${JSON.stringify(report, null, 2)}\n`;
+  const markdown = buildMarkdown(report);
+  const reservation = reserveArtifactFamily({ repositoryRoot: REPOSITORY_ROOT, family: "reports", type: "repository-growth",
+    runId: "current", outputPath, maximumBytes: Buffer.byteLength(json) + Buffer.byteLength(markdown) + 4096 });
+  const token = `${process.pid}.${randomUUID()}`;
+  const temporaryJsonPath = `${jsonPath}.${token}.tmp`;
+  const temporaryMarkdownPath = `${markdownPath}.${token}.tmp`;
+  try {
+    mkdirSync(outputDir, { recursive: true });
+    writeFileSync(temporaryJsonPath, json, { encoding: "utf8", flag: "wx" });
+    writeFileSync(temporaryMarkdownPath, markdown, { encoding: "utf8", flag: "wx" });
+    renameSync(temporaryJsonPath, jsonPath);
+    renameSync(temporaryMarkdownPath, markdownPath);
+    reservation.check();
+  } finally {
+    rmSync(temporaryJsonPath, { force: true });
+    rmSync(temporaryMarkdownPath, { force: true });
+    reservation.release();
+  }
   process.stdout.write(`Repository growth mesure: ${jsonPath}\nRepository growth rapport: ${markdownPath}\n`);
   return report;
 }
