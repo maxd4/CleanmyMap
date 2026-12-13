@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
-import { useState } from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createInitialFormState } from "./action-declaration/payload";
 import { INACTIVE_LOCAL_DEV_AUTH } from "@/lib/auth/effective-auth-contract";
 import { ActionCreationSectionContent } from "./action-creation-shell-sections";
-import type { ActionCreationPanelId, ActionCreationSectionId } from "@/lib/actions/action-creation-routes";
+import type { ActionCreationPanelId } from "@/lib/actions/action-creation-routes";
 import type { ActionPreparationContext } from "@/lib/actions/action-preparation-context";
 import type { ActionCreationSectionFormProps } from "./action-creation-shell.types";
 import type { FormState } from "./action-declaration/model";
@@ -48,11 +47,6 @@ vi.mock("./action-declaration/before/use-before-action-form", () => ({
 }));
 
 vi.mock("@/components/sections/rubriques/route", () => ({ RouteSection: () => <div /> }));
-vi.mock("@/components/sections/rubriques/weather/weather-section", () => ({
-  WeatherSection: ({ onEditActionContext }: { onEditActionContext: () => void }) => (
-    <button type="button" data-testid="weather-edit-action" onClick={onEditActionContext}>Modifier</button>
-  ),
-}));
 vi.mock("./action-creation-legal-panel", () => ({ ActionCreationLegalPanel: () => <div /> }));
 vi.mock("./use-action-preparation-weather", () => ({
   createActionPreparationWeatherRequest: () => null,
@@ -67,9 +61,9 @@ vi.mock("./use-action-preparation-weather", () => ({
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const scenarios = [
-  { field: "departureLocationLabel", label: "Rendez-vous", targetSection: "definir", targetId: "before-departure-location", value: "Place de départ" },
-  { field: "meetingTime", label: "Heure de rendez-vous", targetSection: "definir", targetId: "before-meeting-time", value: "09:00" },
-  { field: "arrivalLocationLabel", label: "Arrivée", targetSection: "preparer", targetId: "before-arrival-location", value: "" },
+  { field: "departureLocationLabel", targetId: "before-departure-location", value: "Place de départ" },
+  { field: "meetingTime", targetId: "before-meeting-time", value: "09:00" },
+  { field: "arrivalLocationLabel", targetId: "before-arrival-location", value: "" },
 ] as const;
 
 describe("action creation validation navigation", () => {
@@ -130,15 +124,10 @@ describe("action creation validation navigation", () => {
       materialsProvided: "",
       recommendedMaterials: "",
     } as unknown as ActionPreparationContext;
-    const navigateSection = vi.fn((section: ActionCreationSectionId) => setActiveSection(section));
-    let setActiveSection!: (section: ActionCreationSectionId) => void;
-
     function Harness() {
-      const [activeSection, updateActiveSection] = useState<ActionCreationSectionId>("preparer");
-      setActiveSection = updateActiveSection;
       return (
         <>
-          <output data-testid="active-section">{activeSection}</output>
+          <output data-testid="active-section">definir</output>
           <ActionCreationSectionContent
             currentActionId={null}
             draftContext={{}}
@@ -164,10 +153,10 @@ describe("action creation validation navigation", () => {
             onPreparationValidated={vi.fn()}
             onPreparationSelection={() => ({ status: "applied", context: preparationContext, conflicts: [] })}
             onPreparationContextChange={vi.fn()}
-            activeSection={activeSection}
+            activeSection="definir"
             initialSubsection="route"
             initialPanel={"itineraire" as ActionCreationPanelId}
-            onNavigateSection={navigateSection}
+            onNavigateSection={vi.fn()}
           />
         </>
       );
@@ -175,65 +164,25 @@ describe("action creation validation navigation", () => {
 
     await act(async () => root.render(<Harness />));
     await flushAnimationFrames();
-    return { navigateSection };
+    return undefined;
   }
 
-  it.each(scenarios)("routes $field from keyboard-accessible correction to $targetSection and focuses its control", async ({ field, label, targetSection, targetId, value }) => {
-    const { navigateSection } = await renderScenario(field);
-
-    const correctionButton = Array.from(container.querySelectorAll("button"))
-      .find((button) => button.textContent?.trim() === label);
-    expect(correctionButton).toBeDefined();
-    expect(correctionButton?.type).toBe("button");
-    expect(correctionButton?.tabIndex).toBe(0);
-    correctionButton?.focus();
-    expect(document.activeElement).toBe(correctionButton);
-
-    await act(async () => {
-      correctionButton?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-      correctionButton?.click();
-    });
-    await flushAnimationFrames();
-
-    expect(container.querySelector('[data-testid="active-section"]')?.textContent).toBe(targetSection);
+  it.each(scenarios)("focuses invalid $field directly in the unified form", async ({ field, targetId, value }) => {
+    await renderScenario(field);
     const target = container.querySelector(`#${targetId}`) as HTMLInputElement | null;
     expect(document.activeElement).toBe(target);
     expect(target?.value).toBe(value);
-    if (targetSection === "preparer") {
-      expect(navigateSection).not.toHaveBeenCalled();
-    } else {
-      expect(navigateSection).toHaveBeenCalledExactlyOnceWith(targetSection);
-    }
+    expect(container.querySelector('[data-testid="action-unified-form-content"]')).not.toBeNull();
+    expect(container.textContent).not.toContain("Vérifier avant publication");
   });
 
-  it("keeps the rendez-vous Modifier button pointed at Define", async () => {
-    const { navigateSection } = await renderScenario("arrivalLocationLabel");
-    const button = container.querySelector('[data-testid="terrain-map-panel"] button') as HTMLButtonElement | null;
-
-    expect(button?.textContent?.trim()).toBe("Modifier");
-    await act(async () => button?.click());
-
-    expect(navigateSection).toHaveBeenCalledExactlyOnceWith("definir");
-    expect(container.querySelector('[data-testid="active-section"]')?.textContent).toBe("definir");
-  });
-
-  it("keeps the weather Modifier button pointed at Define", async () => {
-    const { navigateSection } = await renderScenario("arrivalLocationLabel");
-    const weatherDisclosure = Array.from(container.querySelectorAll("details"))
-      .find((details) => details.querySelector("summary")?.textContent?.includes("Prévisions météo")) as HTMLDetailsElement | undefined;
-    await act(async () => {
-      if (weatherDisclosure) {
-        weatherDisclosure.open = true;
-        weatherDisclosure.dispatchEvent(new Event("toggle"));
-      }
-    });
-    const button = container.querySelector('[data-testid="weather-edit-action"]') as HTMLButtonElement | null;
-
-    expect(button?.textContent?.trim()).toBe("Modifier");
-    await act(async () => button?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
-
-    expect(navigateSection).toHaveBeenCalledExactlyOnceWith("definir");
-    expect(container.querySelector('[data-testid="active-section"]')?.textContent).toBe("definir");
+  it("keeps correction targets available without separate weather or review panels", async () => {
+    await renderScenario("arrivalLocationLabel");
+    expect(container.querySelector("#before-arrival-location")).not.toBeNull();
+    expect(container.querySelector('[data-testid="action-unified-form-content"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="weather-edit-action"]')).toBeNull();
+    expect(container.textContent).not.toContain("Vérifier avant publication");
+    expect(container.textContent).not.toContain("Synthèse de l'action publiée");
   });
 
   afterEach(async () => {

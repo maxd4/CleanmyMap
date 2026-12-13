@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
@@ -14,6 +14,11 @@ import { assessScheduleWeather, findAlternativeWeatherDate, scheduleWeatherWindo
 
 export function ActionScheduleWeather({ form, onChangeDate }: { form: FormState; onChangeDate: (date: string) => void }) {
   const [open, setOpen] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setNow(Date.now()), 0);
+    return () => clearTimeout(timer);
+  }, []);
   const date = parseCivilDateAsUtc(form.actionDate) ? form.actionDate : null;
   const timezone = normalizeIanaTimeZone(form.actionTimezone);
   const location = buildWeatherLocationFromCoordinates({ label: form.departureLocationLabel, latitude: form.latitude, longitude: form.longitude });
@@ -29,7 +34,7 @@ export function ActionScheduleWeather({ form, onChangeDate }: { form: FormState;
   if (!date) return null;
   const schedule = { ...form, actionTimezone: timezone };
   const window = scheduleWeatherWindow(schedule);
-  const futureWindow = window && parseDateTimeLocalInTimeZone(window.startAt, timezone).getTime() >= Date.now();
+  const futureWindow = window && now !== null && parseDateTimeLocalInTimeZone(window.startAt, timezone).getTime() >= now;
   const assessment = data && window && futureWindow ? assessScheduleWeather(data, window) : null;
   const dayIndex = data?.daily?.time?.indexOf(date) ?? -1;
   const min = dayIndex >= 0 ? data?.daily?.temperature_2m_min?.[dayIndex] : null;

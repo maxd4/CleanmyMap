@@ -72,7 +72,9 @@ export function RouteSection({ actionId, initialOptions, initialPlanningMode, on
   const showResultsColumn = hasData || isLoading || Boolean(error) || originMode === "map" || options.startLocation?.mode === "zone";
   const submission = routeData.resultSubmission;
   const onPlannerStateChangeRef = useRef(onPlannerStateChange);
-  onPlannerStateChangeRef.current = onPlannerStateChange;
+  useEffect(() => {
+    onPlannerStateChangeRef.current = onPlannerStateChange;
+  }, [onPlannerStateChange]);
   useEffect(() => {
     if (onPlannerStateChangeRef.current) onPlannerStateChangeRef.current(options, planningMode);
   }, [options, planningMode]);
