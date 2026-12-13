@@ -19,6 +19,8 @@ export type PhysicalInferenceRecord = Readonly<{
   infrastructure: Readonly<{ region: string | null; accelerator: string | null; provider: string | null; acceleratorCount: number | null; batchSize: number | null; weightPrecisionBits: number | null; kvPrecisionBits: number | null }>;
 }>;
 export type ImportedDocumentedArchitecture = Readonly<Pick<HybridArchitecture, "layers" | "modelDimension" | "kvDimension" | "attentionMechanism" | "source"> & {
+  queryProjectionDimension?: number;
+  headDimension?: number;
   queryHeads?: number;
   kvHeads?: number;
   weightPrecisionBits?: number | null;
@@ -54,7 +56,7 @@ export type PhysicalInferenceReport = Readonly<{
   energyStatus: "COMPLETE" | "PARTIAL" | "NA";
   hardwareCapacityAssessments: readonly Readonly<{ inferenceId: string; accelerator: string | null; status: "FITS_THEORETICAL_LOWER_BOUND" | "EXCEEDS_PHYSICAL_CAPACITY" | "INDETERMINATE"; requiredBytes: number | null; availableBytes: number | null; source: string | null; reason: string }>[];
   energy: Readonly<CacheHybridComponents & { gpuJ: number; itJ: number; facilityJ: number; memoryCapacity: { checkedInferences: number; fitsWeightOnlyReference: number; maxKvCacheBytesAtReferenceBatch: number }; importedAccelerators: readonly string[] }> | null;
-  qualifications: readonly ("COMPLETE_RESULT" | "PARTIAL_RESULT" | "INCOMPLETE_COUNTERS" | "UNRESOLVED_ARCHITECTURE" | "MODEL_VERSION_MISMATCH" | "UNSUPPORTED_ATTENTION_ARCHITECTURE" | "CACHE_ONLY_UNMODELED" | "OUTSIDE_CALIBRATION_RANGE" | "OUTSIDE_CONTEXT_VALIDATION" | "REFERENCE_SHAPE_ASSUMPTION" | "REFERENCE_GH200_SUBSTITUTION" | "KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE" | "HARDWARE_CAPACITY_EXCEEDS_PROFILE" | "HARDWARE_CAPACITY_UNVERIFIED" | "HYPOTHETICAL_REQUEST_COUNT" | "UNIFORM_AGGREGATE_PROXY")[];
+  qualifications: readonly ("COMPLETE_RESULT" | "PARTIAL_RESULT" | "INCOMPLETE_COUNTERS" | "UNRESOLVED_ARCHITECTURE" | "MODEL_VERSION_MISMATCH" | "UNSUPPORTED_ATTENTION_ARCHITECTURE" | "UNSUPPORTED_REFERENCE_ATTENTION_GEOMETRY" | "IMPORT_CONTRADICTS_CANONICAL_ARCHITECTURE" | "IMPORTED_ARCHITECTURE_UNVERIFIED" | "CACHE_ONLY_UNMODELED" | "OUTSIDE_CALIBRATION_RANGE" | "OUTSIDE_CONTEXT_VALIDATION" | "REFERENCE_SHAPE_ASSUMPTION" | "REFERENCE_GH200_SUBSTITUTION" | "KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE" | "HARDWARE_CAPACITY_EXCEEDS_PROFILE" | "HARDWARE_CAPACITY_UNVERIFIED" | "HYPOTHETICAL_REQUEST_COUNT" | "UNIFORM_AGGREGATE_PROXY")[];
 }>;
 
 const validTime = (value: string) => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
@@ -84,12 +86,14 @@ export function resolveHybridModelParameters(modelName: string | null): HybridMo
 }
 
 const supportedAttention = (value: string): value is "MHA" | "GQA" | "MQA" => value === "MHA" || value === "GQA" || value === "MQA";
-function hasCompatibleGlobalHeadGeometry(attention: HybridAttentionMechanism, modelDimension: number, kvDimension: number, queryHeads?: number, kvHeads?: number): boolean {
-  if (queryHeads === undefined || kvHeads === undefined || modelDimension % queryHeads !== 0
-    || kvDimension !== modelDimension / queryHeads * kvHeads) return false;
-  if (attention === "MHA") return kvHeads === queryHeads && kvDimension === modelDimension;
-  if (attention === "GQA") return kvHeads > 1 && kvHeads < queryHeads && queryHeads % kvHeads === 0 && kvDimension < modelDimension;
-  return attention === "MQA" && kvHeads === 1 && kvDimension < modelDimension;
+function hasCompatibleGlobalHeadGeometry(attention: HybridAttentionMechanism, queryProjectionDimension: number, kvDimension: number,
+  queryHeads?: number, kvHeads?: number, headDimension?: number): boolean {
+  if (queryHeads === undefined || kvHeads === undefined || queryProjectionDimension % queryHeads !== 0
+    || kvDimension % kvHeads !== 0 || queryProjectionDimension / queryHeads !== kvDimension / kvHeads
+    || (headDimension !== undefined && (headDimension !== queryProjectionDimension / queryHeads || headDimension !== kvDimension / kvHeads))) return false;
+  if (attention === "MHA") return kvHeads === queryHeads;
+  if (attention === "GQA") return kvHeads > 1 && kvHeads < queryHeads && queryHeads % kvHeads === 0;
+  return attention === "MQA" && kvHeads === 1;
 }
 
 function parseImportedArchitecture(value: unknown): ImportedDocumentedArchitecture | null {
@@ -107,60 +111,126 @@ function parseImportedArchitecture(value: unknown): ImportedDocumentedArchitectu
   const weightPrecisionBits = raw.weightPrecisionBits === undefined ? undefined : raw.weightPrecisionBits;
   const kvPrecisionBits = raw.kvPrecisionBits === undefined ? undefined : raw.kvPrecisionBits;
   const contextLengthTokens = raw.contextLengthTokens === undefined ? undefined : raw.contextLengthTokens;
+  const queryProjectionDimension = raw.queryProjectionDimension === undefined ? undefined : raw.queryProjectionDimension;
+  const headDimension = raw.headDimension === undefined ? undefined : raw.headDimension;
   const validPrecision = (bits: unknown) => bits === undefined || bits === null
     || (typeof bits === "number" && Number.isSafeInteger(bits) && [4, 8, 16, 32].includes(bits));
   if ((queryHeads !== undefined && (!Number.isSafeInteger(queryHeads) || Number(queryHeads) < 1)) || (kvHeads !== undefined && (!Number.isSafeInteger(kvHeads) || Number(kvHeads) < 1))
+    || (queryProjectionDimension !== undefined && (!Number.isSafeInteger(queryProjectionDimension) || Number(queryProjectionDimension) < 1))
+    || (headDimension !== undefined && (!Number.isSafeInteger(headDimension) || Number(headDimension) < 1))
     || !validPrecision(weightPrecisionBits) || !validPrecision(kvPrecisionBits)
     || (contextLengthTokens !== undefined && contextLengthTokens !== null && (!Number.isSafeInteger(contextLengthTokens) || Number(contextLengthTokens) < 1))) return null;
   return { layers: Number(raw.layers), modelDimension: Number(raw.modelDimension), kvDimension: Number(raw.kvDimension),
     ...(queryHeads === undefined ? {} : { queryHeads: Number(queryHeads) }), ...(kvHeads === undefined ? {} : { kvHeads: Number(kvHeads) }),
+    ...(queryProjectionDimension === undefined ? {} : { queryProjectionDimension: Number(queryProjectionDimension) }), ...(headDimension === undefined ? {} : { headDimension: Number(headDimension) }),
     ...(weightPrecisionBits === undefined ? {} : { weightPrecisionBits: weightPrecisionBits === null ? null : Number(weightPrecisionBits) }),
     ...(kvPrecisionBits === undefined ? {} : { kvPrecisionBits: kvPrecisionBits === null ? null : Number(kvPrecisionBits) }),
     ...(contextLengthTokens === undefined ? {} : { contextLengthTokens: contextLengthTokens === null ? null : Number(contextLengthTokens) }),
     attentionMechanism: raw.attentionMechanism as ImportedDocumentedArchitecture["attentionMechanism"], source: source.href, modelVersion: safeLabel(raw.modelVersion, 100) };
 }
 
-/** Resolve only architectures backed by an exact model-catalog record or a source-bearing import. */
+type CanonicalHybridGeometry = Readonly<{
+  version: string | null;
+  architecture: HybridArchitecture;
+}>;
+
+function canonicalHybridGeometry(modelName: string): CanonicalHybridGeometry | null {
+  const catalog = findAiModel(modelName);
+  const reference = findAiModelArchitectureReference(modelName);
+  const exactShape = catalog?.architecture.cacheEnergyArchitecture;
+  if (exactShape) return { version: catalog.version, architecture: {
+    layers: exactShape.layers, modelDimension: exactShape.modelDimension,
+    queryProjectionDimension: exactShape.queryHeads * exactShape.headDimension, headDimension: exactShape.headDimension,
+    kvDimension: exactShape.kvHeads * exactShape.headDimension, queryHeads: exactShape.queryHeads, kvHeads: exactShape.kvHeads,
+    contextLengthTokens: exactShape.contextLengthTokens, kvPrecisionBits: exactShape.kvPrecisionBits,
+    attentionMechanism: exactShape.attentionMechanism, qualification: "DOCUMENTED_ARCHITECTURE", source: exactShape.source,
+  } };
+  const configuration = catalog?.architecture.documentedConfiguration
+    ?? (reference?.evidence === "EXTERNAL_DOCUMENTED" ? reference.configuration : undefined);
+  if (!configuration) return null;
+  const referenceVersion = reference?.evidence === "EXTERNAL_DOCUMENTED" ? reference.version ?? null : null;
+  const referenceSource = reference?.evidence === "EXTERNAL_DOCUMENTED" ? reference.source : undefined;
+  const queryProjectionDimension = configuration.queryProjectionDimension
+    ?? (configuration.queryHeads !== null && configuration.headDimension !== null ? configuration.queryHeads * configuration.headDimension : null);
+  const kvDimension = configuration.kvCacheDimension
+    ?? (configuration.kvHeads !== null && configuration.headDimension !== null ? configuration.kvHeads * configuration.headDimension : null);
+  if (configuration.layers === null || configuration.modelDimension === null || configuration.queryHeads === null
+    || configuration.kvHeads === null || configuration.headDimension === null || queryProjectionDimension === null || kvDimension === null) {
+    return { version: catalog?.version ?? referenceVersion, architecture: {
+      layers: configuration.layers ?? 0, modelDimension: configuration.modelDimension ?? 0,
+      queryProjectionDimension: queryProjectionDimension ?? undefined, headDimension: configuration.headDimension ?? undefined,
+      kvDimension: kvDimension ?? 0, queryHeads: configuration.queryHeads ?? undefined, kvHeads: configuration.kvHeads ?? undefined,
+      contextLengthTokens: configuration.contextLengthTokens, kvPrecisionBits: configuration.kvPrecisionBits,
+      attentionMechanism: configuration.attention, qualification: "DOCUMENTED_ARCHITECTURE",
+      source: catalog?.verifiableSources[0] ?? referenceSource,
+    } };
+  }
+  return { version: catalog?.version ?? referenceVersion, architecture: {
+    layers: configuration.layers, modelDimension: configuration.modelDimension, queryProjectionDimension,
+    headDimension: configuration.headDimension, kvDimension, queryHeads: configuration.queryHeads, kvHeads: configuration.kvHeads,
+    contextLengthTokens: configuration.contextLengthTokens, kvPrecisionBits: configuration.kvPrecisionBits,
+    attentionMechanism: configuration.attention, qualification: "DOCUMENTED_ARCHITECTURE",
+    source: catalog?.verifiableSources[0] ?? referenceSource,
+  } };
+}
+
+function isVartziotisTransposableGeometry(architecture: HybridArchitecture): boolean {
+  const queryProjectionDimension = architecture.queryProjectionDimension ?? architecture.modelDimension;
+  return supportedAttention(architecture.attentionMechanism)
+    && queryProjectionDimension === architecture.modelDimension
+    && hasCompatibleGlobalHeadGeometry(architecture.attentionMechanism, queryProjectionDimension, architecture.kvDimension,
+      architecture.queryHeads, architecture.kvHeads, architecture.headDimension);
+}
+
+function importedContradictsCanonical(imported: ImportedDocumentedArchitecture, canonical: HybridArchitecture): boolean {
+  return imported.attentionMechanism !== canonical.attentionMechanism
+    || imported.layers !== canonical.layers || imported.modelDimension !== canonical.modelDimension || imported.kvDimension !== canonical.kvDimension
+    || (imported.queryProjectionDimension !== undefined && imported.queryProjectionDimension !== (canonical.queryProjectionDimension ?? canonical.modelDimension))
+    || (imported.headDimension !== undefined && imported.headDimension !== canonical.headDimension)
+    || (imported.queryHeads !== undefined && imported.queryHeads !== canonical.queryHeads)
+    || (imported.kvHeads !== undefined && imported.kvHeads !== canonical.kvHeads);
+}
+
 export function resolveHybridModelConfiguration(modelName: string | null, modelVersion: string | null, importedArchitecture?: ImportedDocumentedArchitecture | null): { model: HybridModelParameters; architecture: HybridArchitecture } | null {
   const model = resolveHybridModelParameters(modelName);
   if (!model || !modelName) return null;
   const catalog = findAiModel(modelName);
   if (modelVersion && catalog && modelVersion !== catalog.version) return null;
-  if (importedArchitecture) {
-    if (!modelVersion || !importedArchitecture.modelVersion || importedArchitecture.modelVersion !== modelVersion) return null;
-    if (!supportedAttention(importedArchitecture.attentionMechanism)) return null;
-    if (!hasCompatibleGlobalHeadGeometry(importedArchitecture.attentionMechanism, importedArchitecture.modelDimension,
-      importedArchitecture.kvDimension, importedArchitecture.queryHeads, importedArchitecture.kvHeads)) return null;
-    return { model, architecture: { layers: importedArchitecture.layers, modelDimension: importedArchitecture.modelDimension,
-      kvDimension: importedArchitecture.kvDimension, queryHeads: importedArchitecture.queryHeads, kvHeads: importedArchitecture.kvHeads,
-      contextLengthTokens: importedArchitecture.contextLengthTokens, kvPrecisionBits: importedArchitecture.kvPrecisionBits,
-      attentionMechanism: importedArchitecture.attentionMechanism,
-      qualification: "DOCUMENTED_ARCHITECTURE", source: importedArchitecture.source } };
+  const canonical = canonicalHybridGeometry(modelName);
+  if (canonical) {
+    if (modelVersion && canonical.version && modelVersion !== canonical.version) return null;
+    if (importedArchitecture) {
+      if (!modelVersion || importedArchitecture.modelVersion !== modelVersion || importedContradictsCanonical(importedArchitecture, canonical.architecture)) return null;
+    }
+    return isVartziotisTransposableGeometry(canonical.architecture) ? { model, architecture: canonical.architecture } : null;
   }
-  const shape = catalog?.architecture.cacheEnergyArchitecture;
-  if (shape) {
-    if (modelVersion && modelVersion !== catalog?.version) return null;
-    return { model, architecture: { layers: shape.layers, modelDimension: shape.modelDimension,
-      kvDimension: shape.kvHeads * shape.headDimension, queryHeads: shape.queryHeads, kvHeads: shape.kvHeads,
-      contextLengthTokens: shape.contextLengthTokens, kvPrecisionBits: shape.kvPrecisionBits, attentionMechanism: shape.attentionMechanism,
-      qualification: "DOCUMENTED_ARCHITECTURE", source: shape.source } };
-  }
-  const reference = findAiModelArchitectureReference(modelName);
-  if (reference?.evidence !== "EXTERNAL_DOCUMENTED" || !reference.configuration) return null;
-  if (modelVersion && modelVersion !== reference.version) return null;
-  const configuration = reference.configuration;
-  const attentionMechanism: HybridAttentionMechanism | null = configuration.attention === "MHA" || configuration.attention === "GQA" || configuration.attention === "MQA"
-    ? configuration.attention : null;
-  if (!attentionMechanism || !configuration.layers || !configuration.modelDimension || !configuration.queryHeads || !configuration.kvHeads || !configuration.headDimension) return null;
-  const kvDimension = configuration.kvCacheDimension ?? configuration.kvHeads * configuration.headDimension;
-  if (configuration.modelDimension !== configuration.queryHeads * configuration.headDimension
-    || kvDimension !== configuration.kvHeads * configuration.headDimension
-    || !hasCompatibleGlobalHeadGeometry(attentionMechanism, configuration.modelDimension, kvDimension, configuration.queryHeads, configuration.kvHeads)) return null;
-  return { model, architecture: { layers: configuration.layers, modelDimension: configuration.modelDimension,
-    kvDimension,
-    queryHeads: configuration.queryHeads, kvHeads: configuration.kvHeads,
-    contextLengthTokens: configuration.contextLengthTokens, kvPrecisionBits: configuration.kvPrecisionBits, attentionMechanism,
-    qualification: "DOCUMENTED_ARCHITECTURE", source: reference.source } };
+  if (!importedArchitecture || !modelVersion || importedArchitecture.modelVersion !== modelVersion || !supportedAttention(importedArchitecture.attentionMechanism)) return null;
+  const queryProjectionDimension = importedArchitecture.queryProjectionDimension ?? importedArchitecture.modelDimension;
+  if (!hasCompatibleGlobalHeadGeometry(importedArchitecture.attentionMechanism, queryProjectionDimension, importedArchitecture.kvDimension,
+    importedArchitecture.queryHeads, importedArchitecture.kvHeads, importedArchitecture.headDimension)
+    || queryProjectionDimension !== importedArchitecture.modelDimension) return null;
+  return { model, architecture: { layers: importedArchitecture.layers, modelDimension: importedArchitecture.modelDimension,
+    queryProjectionDimension, headDimension: importedArchitecture.headDimension, kvDimension: importedArchitecture.kvDimension,
+    queryHeads: importedArchitecture.queryHeads, kvHeads: importedArchitecture.kvHeads,
+    contextLengthTokens: importedArchitecture.contextLengthTokens, kvPrecisionBits: importedArchitecture.kvPrecisionBits,
+    attentionMechanism: importedArchitecture.attentionMechanism,
+    qualification: "IMPORTED_METADATA_UNVERIFIED", source: importedArchitecture.source } };
+}
+
+function hasNonTransposableDocumentedProjection(modelName: string | null, modelVersion: string | null): boolean {
+  if (!modelName) return false;
+  const canonical = canonicalHybridGeometry(modelName);
+  if (!canonical || (modelVersion && canonical.version && modelVersion !== canonical.version)) return false;
+  const { modelDimension, queryProjectionDimension } = canonical.architecture;
+  return supportedAttention(canonical.architecture.attentionMechanism) && queryProjectionDimension !== undefined
+    && queryProjectionDimension !== modelDimension;
+}
+
+function importContradictsCanonicalGeometry(record: PhysicalInferenceRecord): boolean {
+  if (!record.model || !record.modelVersion || !record.architecture) return false;
+  const canonical = canonicalHybridGeometry(record.model);
+  return canonical !== null && (canonical.version === null || canonical.version === record.modelVersion)
+    && importedContradictsCanonical(record.architecture, canonical.architecture);
 }
 
 export function listHybridModelOptions(): readonly { id: string; name: string }[] {
@@ -279,6 +349,8 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
   if (records.some(record => record.split !== null && resolveHybridModelParameters(record.model) === null)) qualifications.add("UNRESOLVED_ARCHITECTURE");
   if (records.some(record => record.split !== null && resolveHybridModelParameters(record.model) !== null
     && !resolveHybridModelConfiguration(record.model, record.modelVersion, record.architecture))) qualifications.add("UNRESOLVED_ARCHITECTURE");
+  if (records.some(record => hasNonTransposableDocumentedProjection(record.model, record.modelVersion))) qualifications.add("UNSUPPORTED_REFERENCE_ATTENTION_GEOMETRY");
+  if (records.some(importContradictsCanonicalGeometry)) qualifications.add("IMPORT_CONTRADICTS_CANONICAL_ARCHITECTURE");
   if (records.some(record => { const model = findAiModel(record.model); return Boolean(record.split && record.modelVersion && model && model.version !== record.modelVersion); })) qualifications.add("MODEL_VERSION_MISMATCH");
   if (records.some(record => record.architecture && !supportedAttention(record.architecture.attentionMechanism))) qualifications.add("UNSUPPORTED_ATTENTION_ARCHITECTURE");
   if (records.some(record => {
@@ -289,6 +361,7 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
     return (reference?.evidence === "EXTERNAL_DOCUMENTED" || reference?.evidence === "EXTERNAL_DOCUMENTED_ASYMMETRIC") && Boolean(reference.configuration)
       && !supportedAttention(reference.configuration!.attention);
   })) qualifications.add("UNSUPPORTED_ATTENTION_ARCHITECTURE");
+  if (usable.some(({ architecture }) => architecture.qualification === "IMPORTED_METADATA_UNVERIFIED")) qualifications.add("IMPORTED_ARCHITECTURE_UNVERIFIED");
   if (records.some(record => record.cacheReadTokens !== null && record.cacheReadTokens > 0 && record.outputTokens === 0)) qualifications.add("CACHE_ONLY_UNMODELED");
   const hardwareCapacityAssessments = records.map(assessHardwareCapacity).filter((assessment): assessment is NonNullable<typeof assessment> => assessment !== null);
   if (hardwareCapacityAssessments.some((assessment) => assessment.status === "EXCEEDS_PHYSICAL_CAPACITY")) qualifications.add("HARDWARE_CAPACITY_EXCEEDS_PROFILE");

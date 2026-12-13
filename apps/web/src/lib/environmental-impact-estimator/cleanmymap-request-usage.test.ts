@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { estimatePhysicalInferences, exportRedactedInferenceRecords, normalizePhysicalInference, parseCodexInferenceTraceJsonl, parseRedactedInferenceExport, resolveHybridModelConfiguration } from "./cleanmymap-request-usage";
+import { findAiModelArchitectureReference } from "./model-catalog";
 
 const rec = (id: string, processedInputTokens: number, outputTokens: number) => ({ inferenceId: id, timestamp: "2026-12-11T12:00:00Z", model: "meta-llama/llama-3.1-70b-instruct", modelVersion: "3.1", processedInputTokens, cacheReadTokens: 0, outputTokens, latencyMs: null, provider: "local", region: null, accelerator: null });
 describe("physical inference energy from explicit request records", () => {
@@ -110,6 +111,41 @@ describe("physical inference energy from explicit request records", () => {
     const compressed = estimatePhysicalInferences([{ ...rec("deepseek-compressed", 100, 10), model: "deepseek/deepseek-v4-pro-0813", modelVersion: "DeepSeek-V4-Pro-0813" }]);
     expect(compressed.energy).toBeNull();
     expect(compressed.qualifications).toContain("UNSUPPORTED_ATTENTION_ARCHITECTURE");
+  });
+  it("retains Qwen3 head dimensions but qualifies its non-transposable hidden and query projection widths as NA", () => {
+    const reference = findAiModelArchitectureReference("qwen/qwen3-30b-a3b");
+    expect(reference?.evidence).toBe("EXTERNAL_DOCUMENTED");
+    if (reference?.evidence !== "EXTERNAL_DOCUMENTED") throw new Error("Qwen3 canonical configuration is missing");
+    expect(reference.configuration).toMatchObject({ modelDimension: 2048, queryProjectionDimension: 4096,
+      queryHeads: 32, headDimension: 128, kvHeads: 4, kvCacheDimension: 512, attention: "GQA" });
+    expect(resolveHybridModelConfiguration("qwen/qwen3-30b-a3b", "30B-A3B")).toBeNull();
+    const report = estimatePhysicalInferences([{ ...rec("qwen-nontransposable", 100, 10),
+      model: "qwen/qwen3-30b-a3b", modelVersion: "30B-A3B" }]);
+    expect(report.energy).toBeNull();
+    expect(report.qualifications).toContain("UNSUPPORTED_REFERENCE_ATTENTION_GEOMETRY");
+  });
+  it.each([
+    ["deepseek-ai/deepseek-v3", "2024-12", 7168, 576, 128, 8],
+    ["deepseek/deepseek-v4-pro-0813", "DeepSeek-V4-Pro-0813", 7168, 512, 128, 8],
+  ] as const)("prevents imported GQA from replacing canonical DeepSeek attention for %s", (model, version, hidden, kv, queryHeads, kvHeads) => {
+    const imported = { layers: 61, modelDimension: hidden, queryProjectionDimension: hidden, headDimension: hidden / queryHeads,
+      kvDimension: kv, queryHeads, kvHeads, attentionMechanism: "GQA" as const, modelVersion: version, source: "https://example.test/config.json" };
+    expect(resolveHybridModelConfiguration(model, version, imported)).toBeNull();
+    const report = estimatePhysicalInferences([{ ...rec(`contradictory-${model}`, 100, 10), model, modelVersion: version, architecture: imported }]);
+    expect(report.energy).toBeNull();
+    expect(report.qualifications).toContain("IMPORT_CONTRADICTS_CANONICAL_ARCHITECTURE");
+    expect(report.qualifications).toContain("UNSUPPORTED_ATTENTION_ARCHITECTURE");
+  });
+  it("labels source-URL imports as unverified metadata rather than canonical architecture", () => {
+    const imported = { layers: 80, modelDimension: 8192, queryProjectionDimension: 8192, headDimension: 128,
+      kvDimension: 1024, queryHeads: 64, kvHeads: 8, attentionMechanism: "GQA" as const,
+      modelVersion: "2.5", source: "https://example.test/unverified-config.json" };
+    const resolved = resolveHybridModelConfiguration("qwen/qwen-2.5-72b-instruct", "2.5", imported);
+    expect(resolved?.architecture.qualification).toBe("IMPORTED_METADATA_UNVERIFIED");
+    const report = estimatePhysicalInferences([{ ...rec("unverified-import", 100, 10), model: "qwen/qwen-2.5-72b-instruct",
+      modelVersion: "2.5", architecture: imported }]);
+    expect(report.energy?.gpuJ).toBeGreaterThan(0);
+    expect(report.qualifications).toContain("IMPORTED_ARCHITECTURE_UNVERIFIED");
   });
   it("rejects non-text inference identifiers", () => {
     expect(() => parseRedactedInferenceExport({schema:"cmm-physical-inferences-v1",records:[{inferenceId:12}]})).toThrow("INVALID_INFERENCE_IDENTITY");

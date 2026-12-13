@@ -829,6 +829,18 @@ Quand des dimensions documentées et liées à la version existent, le moteur le
 utilise avec leur mécanisme d'attention et leur source. La compatibilité des
 têtes MHA/GQA/MQA est vérifiée indépendamment des nombres de paramètres. MLA,
 attention sparse, locale ou hybride ne sont pas ramenées à une GQA globale.
+Les dimensions sont distinguées : `modelDimension` est le hidden size `d_model`,
+`queryProjectionDimension = query_heads × head_dim`, et `kvDimension = kv_heads ×
+head_dim`. Les équations de calcul d'attention Vartziotis utilisent explicitement
+`d_model`; leur transfert n'est retenu que si la projection Q documentée égale
+`d_model` et que les dimensions par tête Q/KV sont compatibles. La [configuration
+officielle Qwen3-30B-A3B](https://huggingface.co/Qwen/Qwen3-30B-A3B/raw/main/config.json)
+documente hidden size 2 048, projection Q 4 096 et KV 512. La géométrie est
+conservée, mais la compatibilité des équations n'est pas démontrée : énergie
+hybride `NA`, avec qualification dédiée. Les architectures canoniques priment
+sur les métadonnées importées; une URL et un objet d'import ne vérifient pas
+scientifiquement ces valeurs. Toute métadonnée importée utilisable hors d'une
+configuration canonique reste qualifiée comme non vérifiée.
 Quand la forme n'est pas documentée, seul un scénario explicite
 `EXPLICIT_LLAMA_REFERENCE_SHAPE` peut utiliser `L` et `d` dérivés de N par
 `N ≈ 12 L d²`, le rapport d'aspect Llama‑3 70B et `d_KV=1 024`; ce scénario

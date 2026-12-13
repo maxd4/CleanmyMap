@@ -34,6 +34,8 @@ export type AiModelDocumentedConfiguration = Readonly<{
   attention: AiModelAttentionArchitecture;
   layers: number | null;
   modelDimension: number | null;
+  /** Derived query projection width; not necessarily equal to transformer hidden width. */
+  queryProjectionDimension?: number | null;
   queryHeads: number | null;
   kvHeads: number | null;
   headDimension: number | null;

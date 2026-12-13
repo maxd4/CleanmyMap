@@ -52,6 +52,15 @@ describe("cache-aware GH200 hybrid equations 13–22", () => {
       architecture: { layers: 32, modelDimension: 4096, queryHeads: 32, kvHeads: 8, kind: "dense", attentionMechanism: "GQA" }, accelerator: "GH200", runtime: "TensorRT-LLM" })).toBeNull();
   });
 
+  it("refuses Vartziotis attention equations when query projection width differs from d_model", () => {
+    expect(() => estimateCacheGpuEnergy({
+      split: { processed: 100, read: 20, output: 10 }, requests: 1, assumedContext: 32_000,
+      model: { activeParameters: 3.3e9, totalParameters: 30.5e9 },
+      architecture: { layers: 48, modelDimension: 2048, queryProjectionDimension: 4096, headDimension: 128,
+        kvDimension: 512, queryHeads: 32, kvHeads: 4, attentionMechanism: "GQA", qualification: "DOCUMENTED_ARCHITECTURE" },
+    })).toThrow("UNSUPPORTED_REFERENCE_ATTENTION_GEOMETRY");
+  });
+
   it("does not collapse equal aggregates with different request distributions", () => {
     const concentrated = estimateCacheGpuEnergy({ split: { processed: 100, read: 0, output: 100 }, requests: 2, assumedContext: 100, model, architecture });
     // The distributions must be represented as distinct individual calls for an exact comparison.

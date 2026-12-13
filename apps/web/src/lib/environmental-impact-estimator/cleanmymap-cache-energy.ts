@@ -59,17 +59,21 @@ export type HybridModelParameters = Readonly<{
   activeParameters: number;
   totalParameters: number;
 }>;
-export type HybridAttentionMechanism = "MHA" | "GQA" | "MQA" | "MLA" | "SPARSE" | "LOCAL" | "HYBRID" | "UNKNOWN";
+export type HybridAttentionMechanism = "MHA" | "GQA" | "MQA" | "MLA" | "SPARSE" | "LOCAL" | "HYBRID" | "COMPRESSED" | "SLIDING_WINDOW" | "LOCAL_GLOBAL_HYBRID" | "LINEAR" | "UNKNOWN";
 export type HybridArchitecture = Readonly<{
   layers: number;
+  /** Transformer hidden width (d_model) used by the Vartziotis attention equations. */
   modelDimension: number;
+  /** Query projection width = query heads × head dimension; distinct from hidden width. */
+  queryProjectionDimension?: number;
+  headDimension?: number;
   kvDimension: number;
   queryHeads?: number;
   kvHeads?: number;
   contextLengthTokens?: number | null;
   kvPrecisionBits?: number | null;
   attentionMechanism: HybridAttentionMechanism;
-  qualification: "DOCUMENTED_ARCHITECTURE" | "EXPLICIT_LLAMA_REFERENCE_SHAPE";
+  qualification: "DOCUMENTED_ARCHITECTURE" | "IMPORTED_METADATA_UNVERIFIED" | "EXPLICIT_LLAMA_REFERENCE_SHAPE";
   source?: string;
 }>;
 export type CacheEnergyInput = Readonly<{
@@ -151,6 +155,30 @@ function validateModel(model: HybridModelParameters) {
   }
 }
 
+function validateCacheArchitecture(architecture: HybridArchitecture) {
+  if (![architecture.layers, architecture.modelDimension, architecture.kvDimension].every(positive)) throw new Error("INVALID_ARCHITECTURE");
+  if (!( ["MHA", "GQA", "MQA"] as const).includes(architecture.attentionMechanism as "MHA" | "GQA" | "MQA")) throw new Error("UNSUPPORTED_ATTENTION_ARCHITECTURE");
+  if ((architecture.attentionMechanism === "MHA" && architecture.kvDimension !== architecture.modelDimension)
+    || (architecture.attentionMechanism !== "MHA" && architecture.kvDimension >= architecture.modelDimension)) throw new Error("INVALID_KV_DIMENSION");
+  if ((architecture.queryHeads !== undefined && !Number.isSafeInteger(architecture.queryHeads))
+    || (architecture.kvHeads !== undefined && !Number.isSafeInteger(architecture.kvHeads))) throw new Error("INVALID_ATTENTION_HEADS");
+  if ((architecture.queryProjectionDimension !== undefined && !positive(architecture.queryProjectionDimension))
+    || (architecture.headDimension !== undefined && !positive(architecture.headDimension))) throw new Error("INVALID_ATTENTION_DIMENSION");
+  const queryProjectionDimension = architecture.queryProjectionDimension ?? architecture.modelDimension;
+  if (queryProjectionDimension !== architecture.modelDimension) throw new Error("UNSUPPORTED_REFERENCE_ATTENTION_GEOMETRY");
+  if (architecture.queryHeads !== undefined && architecture.kvHeads !== undefined) {
+    const { queryHeads, kvHeads } = architecture;
+    if (queryHeads < 1 || kvHeads < 1 || kvHeads > queryHeads
+      || queryProjectionDimension % queryHeads !== 0 || architecture.kvDimension % kvHeads !== 0
+      || queryProjectionDimension / queryHeads !== architecture.kvDimension / kvHeads
+      || (architecture.headDimension !== undefined && (architecture.headDimension !== queryProjectionDimension / queryHeads
+        || architecture.headDimension !== architecture.kvDimension / kvHeads))
+      || (architecture.attentionMechanism === "MHA" && queryHeads !== kvHeads)
+      || (architecture.attentionMechanism === "GQA" && (kvHeads >= queryHeads || queryHeads % kvHeads !== 0))
+      || (architecture.attentionMechanism === "MQA" && kvHeads !== 1)) throw new Error("INCOMPATIBLE_ATTENTION_HEADS");
+  }
+}
+
 function requestCount(input: CacheEnergyInput): number {
   const { split, requests, assumedContext } = input;
   const tokens = split.processed + split.read + split.output;
@@ -189,21 +217,7 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
   validateModel(model);
   const { batchSize, kvPrecisionBits } = scenarioPrecisionAndBatch(input);
   const architecture = input.architecture;
-  if (![architecture.layers, architecture.modelDimension, architecture.kvDimension].every(positive)) throw new Error("INVALID_ARCHITECTURE");
-  if (!( ["MHA", "GQA", "MQA"] as const).includes(architecture.attentionMechanism as "MHA" | "GQA" | "MQA")) throw new Error("UNSUPPORTED_ATTENTION_ARCHITECTURE");
-  if ((architecture.attentionMechanism === "MHA" && architecture.kvDimension !== architecture.modelDimension)
-    || (architecture.attentionMechanism !== "MHA" && architecture.kvDimension >= architecture.modelDimension)) throw new Error("INVALID_KV_DIMENSION");
-  if ((architecture.queryHeads !== undefined && !Number.isSafeInteger(architecture.queryHeads))
-    || (architecture.kvHeads !== undefined && !Number.isSafeInteger(architecture.kvHeads))) throw new Error("INVALID_ATTENTION_HEADS");
-  if (architecture.queryHeads !== undefined && architecture.kvHeads !== undefined) {
-    const { queryHeads, kvHeads } = architecture;
-    if (queryHeads < 1 || kvHeads < 1 || kvHeads > queryHeads
-      || architecture.modelDimension % queryHeads !== 0 || architecture.kvDimension % kvHeads !== 0
-      || architecture.modelDimension / queryHeads !== architecture.kvDimension / kvHeads
-      || (architecture.attentionMechanism === "MHA" && queryHeads !== kvHeads)
-      || (architecture.attentionMechanism === "GQA" && (kvHeads >= queryHeads || queryHeads % kvHeads !== 0))
-      || (architecture.attentionMechanism === "MQA" && kvHeads !== 1)) throw new Error("INCOMPATIBLE_ATTENTION_HEADS");
-  }
+  validateCacheArchitecture(architecture);
   const n = requestCount(input);
   const fresh = split.processed;
   const output = split.output;
