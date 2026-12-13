@@ -4,6 +4,15 @@ import { AI_MODEL_REASONING_CONTROLS, findAiModel, findAiModelSelection, listAiM
 import type { PersonalAiDeclarationDraft } from "@/lib/environmental-impact-estimator/personal-ai-usage-normalization";
 
 export type AiProfessionalProfile = "CODE" | "ECONOMY" | "ART" | "BIBLIOGRAPHY";
+export type AiAccessMode = "API" | "SUBSCRIPTION" | "LOCAL_OWNED" | "UNKNOWN";
+const ACCESS_MODES: Record<AiAccessMode, { fr: string; en: string }> = {
+  API: { fr: "API", en: "API" }, SUBSCRIPTION: { fr: "Abonnement", en: "Subscription" },
+  LOCAL_OWNED: { fr: "Appareil possédé", en: "Owned device" }, UNKNOWN: { fr: "Inconnu", en: "Unknown" },
+};
+export function eligibleAiAccessModes(environment: "CLOUD" | "LOCAL"): AiAccessMode[] {
+  return environment === "LOCAL" ? ["LOCAL_OWNED", "UNKNOWN"] : ["API", "SUBSCRIPTION", "UNKNOWN"];
+}
+
 export const AI_PROFESSIONAL_PROFILES: readonly { id: AiProfessionalProfile; fr: string; en: string }[] = [
   { id: "CODE", fr: "Code", en: "Code" }, { id: "ECONOMY", fr: "Économie", en: "Economy" },
   { id: "ART", fr: "Art", en: "Art" }, { id: "BIBLIOGRAPHY", fr: "Bibliographie", en: "Bibliography" },
@@ -34,15 +43,16 @@ export function PersonalAiModelSelection({
   environment, publisher, modelId, access, reasoning, applicationName, professionalProfile, locale,
   onEnvironment, onPublisher, onModel, onAccess, onReasoning, onApplicationName, onProfessionalProfile,
 }: {
-  environment: "CLOUD" | "LOCAL"; publisher: string; modelId: string; access: "API" | "SUBSCRIPTION" | "LOCAL_OWNED" | "UNKNOWN";
+  environment: "CLOUD" | "LOCAL"; publisher: string; modelId: string; access: AiAccessMode;
   applicationName: string; professionalProfile: AiProfessionalProfile | "";
   reasoning: string; locale: "fr" | "en"; onEnvironment(value: "CLOUD" | "LOCAL"): void; onPublisher(value: string): void;
-  onModel(value: string): void; onAccess(value: "API" | "SUBSCRIPTION" | "LOCAL_OWNED" | "UNKNOWN"): void; onReasoning(value: string): void;
+  onModel(value: string): void; onAccess(value: AiAccessMode): void; onReasoning(value: string): void;
   onApplicationName(value: string): void; onProfessionalProfile(value: AiProfessionalProfile | ""): void;
 }) {
   const fr = locale === "fr";
   const choices = eligibleAiModels(environment, publisher);
   const levels = reasoningLevels(modelId);
+  const accessChoices = eligibleAiAccessModes(environment);
   const label = "grid gap-1 text-sm text-slate-800";
   const select = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950";
   return <div className="grid gap-4 sm:grid-cols-2">
@@ -50,7 +60,7 @@ export function PersonalAiModelSelection({
     <label className={label}>{fr ? "Entreprise créatrice du modèle" : "Model creator"}<select className={select} value={publisher} onChange={(e) => { onPublisher(e.target.value); onModel(""); }}><option value="">{fr ? "Toutes / inconnue" : "All / unknown"}</option>{[...new Set(models.map((model) => model.publisher))].sort().map((name) => <option key={name}>{name}</option>)}</select></label>
     <label className={label}>{fr ? "Modèle exact et version" : "Exact model and version"}<select className={select} value={modelId} onChange={(e) => onModel(e.target.value)}><option value="">{fr ? "Inconnu / autre" : "Unknown / other"}</option>{choices.map((model) => <option key={model.id} value={model.id}>{model.name} · {model.version}</option>)}</select></label>
     {levels ? <label className={label}>{fr ? "Niveau de raisonnement (métadonnée)" : "Reasoning level (metadata)"}<select className={select} value={reasoning} onChange={(e) => onReasoning(e.target.value)}><option value="">{fr ? "Non renseigné" : "Not specified"}</option>{levels.levels.map((level) => <option key={level}>{level}</option>)}</select><a className="text-xs text-slate-600 underline" href={levels.source} target="_blank" rel="noreferrer">{fr ? "Source du niveau; aucun multiplicateur énergétique." : "Level source; no energy multiplier."}</a></label> : null}
-    <label className={label}>{fr ? "Mode d’accès" : "Access mode"}<select className={select} value={access} onChange={(e) => onAccess(e.target.value as typeof access)}><option value="API">API</option><option value="SUBSCRIPTION">{fr ? "Abonnement" : "Subscription"}</option><option value="LOCAL_OWNED">{fr ? "Appareil possédé" : "Owned device"}</option><option value="UNKNOWN">{fr ? "Inconnu" : "Unknown"}</option></select></label>
+    <label className={label}>{fr ? "Mode d’accès" : "Access mode"}<select className={select} value={access} onChange={(e) => onAccess(e.target.value as AiAccessMode)}>{accessChoices.map((mode) => <option key={mode} value={mode}>{fr ? ACCESS_MODES[mode].fr : ACCESS_MODES[mode].en}</option>)}</select></label>
     <label className={label}>{fr ? "Profil professionnel (facultatif)" : "Professional profile (optional)"}<select className={select} value={professionalProfile} onChange={(e) => onProfessionalProfile(e.target.value as AiProfessionalProfile | "")}><option value="">{fr ? "Non renseigné" : "Not specified"}</option>{AI_PROFESSIONAL_PROFILES.map((profile) => <option key={profile.id} value={profile.id}>{fr ? profile.fr : profile.en}</option>)}</select></label>
     <label className={label}>{fr ? "Application utilisée (facultatif)" : "Application used (optional)"}<input className={select} maxLength={80} value={applicationName} onChange={(e) => onApplicationName(e.target.value)} /></label>
     <p className="self-end text-xs text-slate-600">{fr ? "Application utilisée et opérateur d’inférence restent des informations distinctes. Une application locale utilisant une API distante relève du cloud." : "The application and inference operator are separate. A local app using a remote API is cloud usage."}</p>
