@@ -10,4 +10,6 @@ Patch 04 appliqué : les brouillons restaurent les arrivées `address` et `gps` 
 
 Le briefing Jour J projette désormais les géométries opérationnelles de la version active par groupe, avec la carte et les points de départ/arrivée par tracé. Copier le briefing conserve aussi ces repères. La route API demeure réservée à l'organisateur ou au bénévole confirmé et ne projette ni preuve privée ni proposition non acceptée ; les tracés restent présentés comme planifiés, à vérifier sur place.
 
-STOP CONDITION : R09–R11 couvrent la boucle/trajectoire ouverte, arrivée, groupes, refresh refusé/accepté, parcours dégradé, Jour J et le rendu responsive. Aucun remplacement implicite du parcours publié.
+Validation : les tests ciblés d'API et de briefing couvrent la projection des groupes et du parcours actif. R09–R11 restent à exécuter en navigateur ; leur démarrage est bloqué par le budget des artefacts locaux (23,6 GB au-dessus du seuil du harness). Aucun rendu responsive réel n'est attesté à ce stade.
+
+STOP CONDITION : démontrer en navigateur R09–R11, de la préparation au Jour J, en parcours ouvert et fermé et sur desktop et mobile. Aucun remplacement implicite du parcours publié.

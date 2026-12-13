@@ -10,6 +10,8 @@ Terrain : méthode de parcours explicite (automatique, événement, guidé, impo
 
 Résultats : distance, durées distinctes, nombre de groupes, rendez-vous, provenance réseau/estimée, risques/données indisponibles. L'utilisateur garde le contrôle des alternatives et publications. Pas de nouvelle dépendance UI. Raccorder le terrain existant plutôt que recréer formulaire et carte.
 
-Preuves : captures Playwright desktop et mobile sur les routes authentifiées et entreprise, parcours clavier, thèmes/modes disponibles, résultat vide, GPS refusé, départ carte, attente, erreurs, action liée. Vérifier comportement, pas seulement les snapshots. Mettre à jour fiches CURRENT concernées.
+Preuves attendues : captures Playwright desktop et mobile sur les routes authentifiées et entreprise, parcours clavier, thèmes/modes disponibles, résultat vide, GPS refusé, départ carte, attente, erreurs, action liée. Vérifier comportement, pas seulement les snapshots. Mise à jour des fiches CURRENT concernées après validation.
 
-STOP CONDITION : R09–R11 doivent démontrer préparation depuis formulaire, rattachement, alternatives et rendu réel aux formats desktop et mobile ; les propositions ne remplacent pas implicitement l'actif.
+État de ce lot : les tests ciblés du terrain passent ; le harness navigateur a refusé son lancement avant ouverture du navigateur (`ARTIFACT_DISK_BUDGET_EXCEEDED`, artefacts inactifs au-dessus du budget). Les captures et la vérification responsive réelle restent `BLOCKED`.
+
+STOP CONDITION : R09–R11 doivent démontrer en navigateur la préparation depuis le formulaire, le rattachement, les alternatives et le rendu réel desktop/mobile ; les propositions ne remplacent pas implicitement l'actif.
