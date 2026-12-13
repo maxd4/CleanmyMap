@@ -22,7 +22,17 @@ function FitPlannedRoute({ coordinates }: { coordinates: [number, number][] }) {
   return null;
 }
 
-export function TerrainMapCanvas({ coordinate, label, plannedRoutes = [] }: { coordinate: [number, number]; label: string; plannedRoutes?: [number, number][][] }) {
+function RefreshMapSize({ visible }: { visible: boolean }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!visible) return;
+    const frame = requestAnimationFrame(() => map.invalidateSize({ animate: false }));
+    return () => cancelAnimationFrame(frame);
+  }, [map, visible]);
+  return null;
+}
+
+export function TerrainMapCanvas({ coordinate, label, plannedRoutes = [], visible = true }: { coordinate: [number, number]; label: string; plannedRoutes?: [number, number][][]; visible?: boolean }) {
   const routePoints = plannedRoutes.flat();
   return (
     <MapContainer
@@ -37,6 +47,7 @@ export function TerrainMapCanvas({ coordinate, label, plannedRoutes = [] }: { co
       className="h-full w-full"
     >
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png" maxZoom={18} />
+      <RefreshMapSize visible={visible} />
       <FitPoint coordinate={coordinate} />
       {routePoints.length > 1 ? <FitPlannedRoute coordinates={[...routePoints, coordinate]} /> : null}
       {plannedRoutes.map((route, index) => route.length > 1 ? <Polyline key={`planned-route-${index}`} positions={route} pathOptions={{ color: "#7c3aed", weight: 4, dashArray: "8 8" }}><Tooltip>Segment GPX prévu {index + 1}</Tooltip></Polyline> : null)}

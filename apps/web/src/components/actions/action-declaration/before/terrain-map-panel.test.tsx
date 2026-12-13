@@ -19,8 +19,8 @@ describe("TerrainMapPanel", () => {
     expect(markup).toContain("Emplacement à confirmer");
     expect(markup).toContain("Modifier le lieu");
     expect(markup).toContain('aria-label="Carte du secteur d’intervention"');
-    expect(markup).toContain("h-40");
-    expect(markup).toContain("sm:h-48");
+    expect(markup).toContain("h-64");
+    expect(markup).toContain("sm:h-80");
     expect(markup).not.toContain("h-[360px]");
   });
 });

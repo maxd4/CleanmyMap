@@ -22,7 +22,7 @@ const briefing = {
     equipmentNotProvided: ["Paires de gants : aucune unité fournie"],
     refreshmentsProvided: ["Eau fournie pendant l'action"],
     accessibility: null,
-    route: { topology: "loop", departureLabel: "Place centrale", arrivalLabel: null, hasSelectedOperationalRoute: false, targetDistanceKm: null, networkDistanceKm: null },
+    route: { topology: "loop", departureLabel: "Place centrale", arrivalLabel: null, hasSelectedOperationalRoute: false, groups: [], targetDistanceKm: null, networkDistanceKm: null },
     volunteerChecklist: {
       toBring: [],
       weatherRecommendations: [],
@@ -37,6 +37,10 @@ const briefing = {
 } as unknown as ActionDayBriefing;
 
 describe("action day briefing projection", () => {
+  it("includes the active operational trace per group in the copied briefing", () => {
+    const text = buildActionDayBriefingText({ ...briefing, action: { ...briefing.action, route: { ...briefing.action.route, groups: [{ routeId: "route-1", groupIndex: 1, coordinates: [[48.85, 2.35], [48.86, 2.36]] }] } } });
+    expect(text).toContain("Groupe 1 — départ 48.85000, 2.35000 ; arrivée 48.86000, 2.36000 (tracé planifié)");
+  });
   it("contains practical public data and no private preparation notes", () => {
     const text = buildActionDayBriefingText(briefing);
     expect(text).toContain("Place centrale");

@@ -8,6 +8,6 @@ Patch 04 appliqué : les brouillons restaurent les arrivées `address` et `gps` 
 - Présenter séparément déplacement, durée de collecte estimée si disponible, marge organisation et total. Inconnus affichés comme indisponibles, pas zéro ; aucune promesse de quantité de déchets ou de durée calibrée. Préserver géométrie réseau vs estimée, avertissements.
 - Dans Jour J, réutiliser l'itinéraire opérationnel actif de l'action, par groupe, départ/arrivée/rendez-vous et export existant. Ne pas exposer une preuve privée ni une proposition non acceptée ; accessibilité et autorisations existantes.
 
-Le briefing Jour J existant présente le type et les libellés de départ/arrivée, mais ne transmet pas les géométries opérationnelles par groupe. Le parcours groupe-par-groupe et son export restent à raccorder au briefing canonique ; aucune proposition non acceptée ne doit y apparaître.
+Le briefing Jour J projette désormais les géométries opérationnelles de la version active par groupe, avec la carte et les points de départ/arrivée par tracé. Copier le briefing conserve aussi ces repères. La route API demeure réservée à l'organisateur ou au bénévole confirmé et ne projette ni preuve privée ni proposition non acceptée ; les tracés restent présentés comme planifiés, à vérifier sur place.
 
-STOP CONDITION : vérifier en R09–R11 la boucle/trajectoire ouverte, arrivée, groupes, refresh refusé/accepté, parcours dégradé, Jour J et le rendu réel responsive. Aucun remplacement implicite du parcours publié.
+STOP CONDITION : R09–R11 couvrent la boucle/trajectoire ouverte, arrivée, groupes, refresh refusé/accepté, parcours dégradé, Jour J et le rendu responsive. Aucun remplacement implicite du parcours publié.

@@ -13,7 +13,7 @@ const TerrainMapCanvas = dynamic(
   { ssr: false },
 );
 
-export function TerrainMapPanel({ form, onEditDefinition, compact = false }: { form: FormState; onEditDefinition?: () => void; compact?: boolean }) {
+export function TerrainMapPanel({ form, onEditDefinition, compact = false, active = true }: { form: FormState; onEditDefinition?: () => void; compact?: boolean; active?: boolean }) {
   const { ref, isInView } = useInViewOnce<HTMLDivElement>({ rootMargin: "260px 0px" });
   const hasCoordinates = hasValidCoordinatePair(form.latitude, form.longitude);
   const plannedRoutes = form.plannedRouteGpx?.files?.flatMap((file) => file.segments.map((segment) => segment.coordinates)) ?? [];
@@ -30,8 +30,8 @@ export function TerrainMapPanel({ form, onEditDefinition, compact = false }: { f
         </div>
         {onEditDefinition ? <CmmButton type="button" tone="tertiary" variant="pill" size="sm" onClick={onEditDefinition}>Modifier</CmmButton> : null}
       </div>
-      <div ref={ref} className={`relative overflow-hidden rounded-2xl border border-emerald-200/70 bg-emerald-50/70 ${compact ? "h-28 sm:h-32" : "h-40 sm:h-48"}`} aria-label="Carte du secteur d’intervention">
-        {hasMapLocation && isInView ? <TerrainMapCanvas coordinate={coordinate} label={hasCoordinates ? "Point de rendez-vous confirmé" : "Parcours GPX prévu"} plannedRoutes={plannedRoutes} /> : (
+      <div ref={ref} role="region" aria-label="Carte du secteur d’intervention" className={`relative overflow-hidden rounded-2xl border border-emerald-200/70 bg-emerald-50/70 ${compact ? "h-28 sm:h-32" : "h-64 sm:h-80 lg:h-[min(65vh,42rem)]"}`}>
+        {hasMapLocation && isInView ? <TerrainMapCanvas coordinate={coordinate} label={hasCoordinates ? "Point de rendez-vous confirmé" : "Parcours GPX prévu"} plannedRoutes={plannedRoutes} visible={active} /> : (
           <div className="flex h-full items-center justify-center p-6 text-center">
             <div className="max-w-sm space-y-2 text-emerald-950">
               <Info size={24} className="mx-auto text-amber-600" aria-hidden="true" />

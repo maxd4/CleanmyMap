@@ -47,6 +47,8 @@ export type ActionDayBriefing = {
       departureLabel: string | null;
       arrivalLabel: string | null;
       hasSelectedOperationalRoute: boolean;
+      /** Active, protected operational geometry, projected per group for the day briefing. */
+      groups: Array<{ routeId: string; groupIndex: number; coordinates: [number, number][] }>;
       targetDistanceKm: number | null;
       networkDistanceKm: number | null;
     };

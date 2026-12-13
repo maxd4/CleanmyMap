@@ -37,6 +37,7 @@ const dayResponseSchema = z.object({
     equipmentNotProvided: z.array(z.string()),
     refreshmentsProvided: z.array(z.string()),
     volunteerChecklist: z.unknown(),
+    route: z.object({ groups: z.array(z.object({ routeId: z.string(), groupIndex: z.number(), coordinates: z.array(z.tuple([z.number(), z.number()])) })) }).passthrough(),
   }).passthrough(),
 }).passthrough();
 
@@ -88,6 +89,19 @@ describe("GET /api/actions/[actionId]/day", () => {
             },
           },
         },
+        operationalRoute: {
+          version: "operational-route-v1",
+          initializedAt: "2026-10-19T08:00:00.000Z",
+          updatedAt: "2026-10-19T08:00:00.000Z",
+          source: "planner",
+          state: "planner_copy",
+          plannerGroupCount: 2,
+          routes: [
+            { routeId: "group-1", groupIndex: 1, geometry: { type: "LineString", coordinates: [[48.85, 2.35], [48.86, 2.36]] }, plannerTechnicalStops: [] },
+            { routeId: "group-2", groupIndex: 2, geometry: { type: "LineString", coordinates: [[48.85, 2.37], [48.86, 2.38]] }, plannerTechnicalStops: [] },
+          ],
+          zones: { departure: { label: "Départ", coordinate: null }, midpoint: { label: "Rendez-vous", coordinate: null }, arrival: { label: "Arrivée", coordinate: null } },
+        },
       },
     });
     const { GET } = await import("./route");
@@ -96,6 +110,10 @@ describe("GET /api/actions/[actionId]/day", () => {
     expect(response.status).toBe(200);
     expect(body.access).toBe("organizer");
     expect(body.action).toMatchObject({ meetingPoint: "Entrée nord", meetingTime: "09:45", safetyInstructions: "Rester avec le groupe." });
+    expect(body.action.route.groups).toEqual([
+      { routeId: "group-1", groupIndex: 1, coordinates: [[48.85, 2.35], [48.86, 2.36]] },
+      { routeId: "group-2", groupIndex: 2, coordinates: [[48.85, 2.37], [48.86, 2.38]] },
+    ]);
     expect(body.action.equipmentProvided).toEqual(["Pinces de ramassage : 2", "Trousse de premiers secours"]);
     expect(body.action.equipmentNotProvided).toEqual(["Paires de gants : aucune unité fournie"]);
     expect(body.action.refreshmentsProvided).toEqual(["Eau fournie pendant l'action", "Collation prévue après l'action"]);

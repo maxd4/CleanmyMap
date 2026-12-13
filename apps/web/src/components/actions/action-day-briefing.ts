@@ -50,6 +50,13 @@ export function buildActionDayBriefingText(briefing: ActionDayBriefing): string 
  const lines = [
   action.title,
   ...buildBriefingScheduleLines(action),
+  ...action.route.groups.map((group) => {
+    const departure = group.coordinates[0];
+    const arrival = group.coordinates.at(-1);
+    return departure && arrival
+      ? `Groupe ${group.groupIndex} — départ ${departure[0].toFixed(5)}, ${departure[1].toFixed(5)} ; arrivée ${arrival[0].toFixed(5)}, ${arrival[1].toFixed(5)} (tracé planifié)`
+      : `Groupe ${group.groupIndex} — tracé planifié indisponible`;
+  }),
   ...buildBriefingPreparationLines(action),
   ...buildBriefingChecklistLines(action),
   buildActionSafetyGuideText(action.wasteCategories),

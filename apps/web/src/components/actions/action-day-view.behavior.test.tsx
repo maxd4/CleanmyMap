@@ -64,6 +64,7 @@ function briefing(actionId: string, overrides: Partial<ActionDayBriefing["action
         departureLabel: "Entrée nord",
         arrivalLabel: "Quai sud",
         hasSelectedOperationalRoute: true,
+        groups: [],
         targetDistanceKm: 1.2,
         networkDistanceKm: 1.4,
       },

@@ -9,7 +9,7 @@ import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { handleApiError } from "@/lib/http/api-errors";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { loadActionById } from "@/lib/actions/store";
-import { normalizeActionPreparationData } from "@/lib/route/route-operational";
+import { getPublicOperationalRouteSegments, normalizeActionPreparationData } from "@/lib/route/route-operational";
 import { extractActionMetadataFromNotes } from "@/lib/actions/metadata";
 import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
 import { buildPublicActionPracticalInformation } from "@/lib/actions/participation/group-participation-public-projection";
@@ -145,6 +145,7 @@ function buildDayPayload(
         departureLabel: firstText(metadata.departureLocationLabel),
         arrivalLabel: firstText(metadata.arrivalLocationLabel),
         hasSelectedOperationalRoute: Boolean(preparation.operationalRoute),
+        groups: getPublicOperationalRouteSegments(preparation.operationalRoute),
         targetDistanceKm: nullable(preparation.routeTargetDistanceKm),
         networkDistanceKm: nullable(preparation.routeNetworkDistanceKm),
       },

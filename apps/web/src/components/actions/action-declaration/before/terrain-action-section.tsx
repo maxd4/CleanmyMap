@@ -61,12 +61,10 @@ export function TerrainActionSection({
         {routeEntryPanel}
         <SectionLabel icon={MapPinned} title="Terrain" />
         <div className="flex gap-2 rounded-2xl border border-emerald-100 bg-white p-2 lg:hidden" role="tablist" aria-label="Affichage terrain">
-          {(["settings", "map"] as const).map((panel) => <button key={panel} type="button" role="tab" aria-selected={mobilePanel === panel} onClick={() => setMobilePanel(panel)} className={cn("flex-1 rounded-xl px-3 py-2 text-sm font-bold", mobilePanel === panel ? "bg-emerald-600 text-white" : "text-emerald-900")}>{panel === "map" ? "Carte" : "Paramètres"}</button>)}
+          {(["settings", "map"] as const).map((panel) => <button key={panel} id={`terrain-tab-${panel}`} type="button" role="tab" aria-controls={`terrain-panel-${panel}`} aria-selected={mobilePanel === panel} onClick={() => setMobilePanel(panel)} className={cn("min-h-11 flex-1 rounded-xl px-3 py-2 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700", mobilePanel === panel ? "bg-emerald-600 text-white" : "text-emerald-900")}>{panel === "map" ? "Carte" : "Paramètres"}</button>)}
         </div>
-        <div className={cn(mobilePanel === "map" ? "block" : "hidden", "lg:block")}>
-          <TerrainMapPanel form={form} onEditDefinition={onEditDefinition} />
-        </div>
-        <div className={cn(mobilePanel === "settings" ? "block" : "hidden", "space-y-3 lg:block")}>
+        <div className="grid gap-4 lg:grid-cols-[minmax(18rem,0.82fr)_minmax(0,1.35fr)] lg:items-start">
+          <div id="terrain-panel-settings" role="tabpanel" aria-labelledby="terrain-tab-settings" className={cn(mobilePanel === "settings" ? "block" : "hidden", "space-y-3 lg:block")}>
           {isRouteInterventionMode(mode) ? <>
             <RouteTopologyFieldset form={form} updateField={updateField} />
             <RouteDestinationField
@@ -78,6 +76,10 @@ export function TerrainActionSection({
               countryCode={countryCode}
             />
           </> : null}
+          </div>
+          <div id="terrain-panel-map" role="tabpanel" aria-labelledby="terrain-tab-map" className={cn(mobilePanel === "map" ? "block" : "hidden", "lg:block")}>
+            <TerrainMapPanel form={form} onEditDefinition={onEditDefinition} active={mobilePanel === "map"} />
+          </div>
         </div>
         {isRouteInterventionMode(mode) && form.operationalRoute ? (
           <CmmDisclosure
