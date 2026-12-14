@@ -123,7 +123,9 @@ export function readFailedCompactPlaywrightDiagnostic({ repositoryRoot = process
 
   const expectedPrefix = `gh-${runId}-a${attempt}-`;
   const files = readdirSync(realDirectory, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.startsWith(expectedPrefix) && entry.name.endsWith(".json"));
+    .filter((entry) => entry.isFile() && entry.name.startsWith(expectedPrefix)
+      && entry.name.endsWith(".json") && !entry.name.endsWith(".behavior.json")
+      && entry.name.length > expectedPrefix.length + ".json".length);
   if (files.length !== 1) return null;
   const sourcePath = join(realDirectory, files[0].name);
   const sourceStat = lstatSync(sourcePath);

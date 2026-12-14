@@ -223,6 +223,7 @@ export function getArtifactReservationSummary(repositoryRoot, family) {
   const root = path.resolve(repositoryRoot);
   const summary = reservationRecords(root, path.join(root, "artifacts", family), Date.now(), { pruneDead: false });
   return { reservedBytes: summary.bytes, reservations: summary.records.length,
+    reservationRecords: summary.records.map(({ type, runId, outputPath, reservedBytes, pid, hostname }) => ({ type, runId, outputPath, reservedBytes, pid, hostname })),
     byType: Object.fromEntries([...new Set(summary.records.map((record) => record.type))].map((type) => [type,
       summary.records.filter((record) => record.type === type).reduce((sum, record) => sum + record.reservedBytes, 0)])) };
 }

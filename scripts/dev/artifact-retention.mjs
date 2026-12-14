@@ -3,7 +3,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { gitExecutable } from "../ci/git-executable.mjs";
-import { withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
+import { getArtifactReservationSummary, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { assertSafeDirectoryRoot, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
 import { validateDuplicationPublicationProof } from "../ci/duplication-publication.mjs";
@@ -171,6 +171,14 @@ function architectureAuditPlans(root, now, tracked, references, diagnostics, kee
   if (!fs.existsSync(absoluteRoot)) return [];
   try { assertSafeDirectoryRoot(absoluteRoot, { label: "architecture audit root" }); }
   catch (error) { diagnostics.push(`ARCHITECTURE_AUDITS_PRESERVED:${error.message}`); return []; }
+  let reservations;
+  try {
+    reservations = getArtifactReservationSummary(root, "reports").reservationRecords
+      .filter((record) => record.type === "architecture");
+  } catch (error) {
+    diagnostics.push(`ARCHITECTURE_AUDITS_RESERVATIONS_AMBIGUOUS:${error.message}`);
+    return [];
+  }
   const protectedShas = new Set();
   for (const ref of ["HEAD", "refs/remotes/origin/main"]) {
     try { protectedShas.add(execFileSync(gitExecutable(), ["rev-parse", "--verify", `${ref}^{commit}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().toLowerCase()); }
@@ -185,13 +193,22 @@ function architectureAuditPlans(root, now, tracked, references, diagnostics, kee
     }
     if (isTracked(relative, tracked)) { diagnostics.push(`ARCHITECTURE_AUDIT_TRACKED:${relative}`); continue; }
     if (references.includes(relative)) { diagnostics.push(`ARCHITECTURE_AUDIT_REFERENCED:${relative}`); continue; }
+    if (reservations.some((record) => record.runId.toLowerCase() === entry.name.toLowerCase())) {
+      diagnostics.push(`ARCHITECTURE_AUDIT_RESERVED:${relative}`);
+      continue;
+    }
     try {
+      const children = fs.readdirSync(path.join(root, relative), { withFileTypes: true });
+      if (children.length !== 1 || children[0].name !== "architecture.json"
+        || !children[0].isFile() || children[0].isSymbolicLink()) {
+        throw new Error("UNKNOWN_CONTENT_PRESERVED");
+      }
       const reportPath = `${relative}/architecture.json`;
       const absoluteReport = resolvePathWithinRoot(root, reportPath, { label: "architecture audit report" });
       const reportStat = fs.lstatSync(absoluteReport);
       if (!reportStat.isFile() || reportStat.isSymbolicLink()) throw new Error("REPORT_NOT_REGULAR_FILE");
       const report = JSON.parse(fs.readFileSync(absoluteReport, "utf8"));
-      if (String(report?.sourceSha ?? "").toLowerCase() !== entry.name.toLowerCase()) throw new Error("SOURCE_SHA_MISMATCH");
+      if (report?.schemaVersion !== 3 || String(report?.sourceSha ?? "").toLowerCase() !== entry.name.toLowerCase()) throw new Error("REPORT_IDENTITY_INVALID");
       const tree = treeInfo(root, relative);
       candidates.push({ relative, sha: entry.name.toLowerCase(), newestMtime: tree.newestMtime, tree });
     } catch (error) { diagnostics.push(`ARCHITECTURE_AUDIT_UNVERIFIED:${relative}:${error.message}`); }

@@ -134,6 +134,48 @@ test("coverage archive retention rejects a valid proof borrowed from another SHA
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("architecture audit rotation removes only expired, verified runs beyond the three newest SHAs", () => {
+  const root = fixture();
+  const now = Date.now();
+  const shas = [1, 2, 3, 4].map((n) => String(n).repeat(40));
+  try {
+    shas.forEach((sha, index) => write(root, `artifacts/reports/architecture/${sha}/architecture.json`, JSON.stringify({ schemaVersion: 3, sourceSha: sha }), (70 - index * 10) * 24 * 60 * 60 * 1000));
+    const options = { root, now, scope: "architecture", getReferences: () => ({ includes: () => false }), logger: () => {} };
+    const dry = pruneArtifactRetention(options);
+    assert.deepEqual(dry.plans.map((plan) => plan.paths[0]), [`artifacts/reports/architecture/${shas[0]}`]);
+    const applied = pruneArtifactRetention({ ...options, apply: true });
+    assert.equal(applied.deleted.length, 1);
+    assert.equal(fs.existsSync(path.join(root, "artifacts/reports/architecture", shas[0])), false);
+    for (const sha of shas.slice(1)) assert.equal(fs.existsSync(path.join(root, "artifacts/reports/architecture", sha, "architecture.json")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("architecture audit retention preserves unknown files and active reservations", () => {
+  const root = fixture();
+  const now = Date.now();
+  const unknownSha = "5".repeat(40);
+  const reservedSha = "6".repeat(40);
+  try {
+    for (const sha of [unknownSha, reservedSha]) {
+      write(root, `artifacts/reports/architecture/${sha}/architecture.json`, JSON.stringify({ schemaVersion: 3, sourceSha: sha }), 70 * 24 * 60 * 60 * 1000);
+    }
+    write(root, `artifacts/reports/architecture/${unknownSha}/operator-note.txt`, "keep me", 70 * 24 * 60 * 60 * 1000);
+    const reservations = path.join(root, "artifacts", "reports", ".artifact-reservations");
+    fs.mkdirSync(reservations, { recursive: true });
+    fs.writeFileSync(path.join(reservations, "active.json"), JSON.stringify({
+      version: 1, token: "active-token", family: "reports", type: "architecture", runId: reservedSha,
+      outputPath: `artifacts/reports/architecture/${reservedSha}`, reservedBytes: 1024,
+      pid: process.pid, hostname: "remote-owner", createdAt: new Date().toISOString(),
+    }));
+    const result = pruneArtifactRetention({ root, now, scope: "architecture", getReferences: () => ({ includes: () => false }), logger: () => {} });
+    assert.deepEqual(result.plans, []);
+    assert.ok(result.diagnostics.includes(`ARCHITECTURE_AUDIT_UNVERIFIED:artifacts/reports/architecture/${unknownSha}:UNKNOWN_CONTENT_PRESERVED`));
+    assert.ok(result.diagnostics.includes(`ARCHITECTURE_AUDIT_RESERVED:artifacts/reports/architecture/${reservedSha}`));
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "reports", "architecture", unknownSha, "operator-note.txt")), true);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "reports", "architecture", reservedSha, "architecture.json")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifact-retention-"));
   execFileSync("git", ["init", "--quiet"], { cwd: root });
