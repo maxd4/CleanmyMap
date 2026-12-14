@@ -260,8 +260,21 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       }
       const pointToPointRadio = page.getByRole("radio", { name: "Départ → arrivée", exact: true });
       await page.evaluate(() => {
-        const browserWindow = window as Window & { __routeTopologyChanges?: Array<{ checked: boolean; value: string }> };
+        const browserWindow = window as Window & {
+          __routeTopologyChanges?: Array<{ checked: boolean; value: string }>;
+          __routeTopologyClicks?: Array<{ target: string; labelFor: string | null }>;
+        };
         browserWindow.__routeTopologyChanges = [];
+        browserWindow.__routeTopologyClicks = [];
+        document.addEventListener("click", (event) => {
+          const target = event.target;
+          if (target instanceof Element && target.closest('label[for="route-topology-point_to_point"]')) {
+            browserWindow.__routeTopologyClicks?.push({
+              target: target.tagName,
+              labelFor: target.closest("label")?.getAttribute("for") ?? null,
+            });
+          }
+        }, true);
         document.addEventListener("change", (event) => {
           const target = event.target;
           if (target instanceof HTMLInputElement && target.name === "route-topology") {
@@ -272,6 +285,7 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       await page.locator('label[for="route-topology-point_to_point"]').click();
       const topologyEvidence = await page.evaluate(() => ({
         changes: (window as Window & { __routeTopologyChanges?: Array<{ checked: boolean; value: string }> }).__routeTopologyChanges ?? [],
+        clicks: (window as Window & { __routeTopologyClicks?: Array<{ target: string; labelFor: string | null }> }).__routeTopologyClicks ?? [],
         radios: Array.from(document.querySelectorAll<HTMLInputElement>('input[name="route-topology"]')).map((radio) => {
           const rect = radio.getBoundingClientRect();
           return {
@@ -284,6 +298,7 @@ test.describe("campaign 1 - public reading and late authentication", () => {
         }),
         savedTopology: JSON.parse(window.localStorage.getItem("cmm_action_draft") ?? "null")?.routeTopology ?? null,
       }));
+      console.info("route topology browser evidence", JSON.stringify(topologyEvidence));
       expect(topologyEvidence, `route topology DOM/state evidence at ${viewport.width}px`).toMatchObject({
         changes: [{ checked: true, value: "point_to_point" }],
         savedTopology: "point_to_point",
