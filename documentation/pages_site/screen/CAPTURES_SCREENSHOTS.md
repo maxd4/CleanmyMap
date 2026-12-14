@@ -14,6 +14,14 @@ Chaque image possède un sidecar `.provenance.json` et une entrée dans `run-man
 
 Chaque run est isolé et non destructif. Le runner ne supprime pas les résultats et ne remplace jamais un fichier existant. Une reprise vérifie l'empreinte des succès et relance les captures en échec ou incomplètes avec un nouveau suffixe de tentative.
 
-La revue visuelle reste une décision humaine distincte de la validité technique. Après examen de l'image, `capture-gallery.mjs --record-review <run-id> --capture-id <capture-id> --reviewer <label-local> --decision accepted|rejected --image-sha256 <sha256-de-l-image-examinee> --runtime-sha <sha-commit>` ajoute un enregistrement à `visualReviews` dans le manifeste du run. Cet enregistrement est lié au runtime et au SHA exact de l'image examinée; une revue existante n'est jamais remplacée, et un run en cours d'écriture est refusé. Une capture modifiée ou retentée doit recevoir une nouvelle revue. Les labels de revue restent locaux et ne doivent pas contenir de données personnelles.
+La revue visuelle reste une décision humaine distincte de la validité technique. La galerie permet une décision par image (`accepted` ou `rejected`), une observation facultative, et une action explicite qui accepte les deux images après leur chargement. Les brouillons et la progression sont enregistrés dans le stockage local du navigateur et survivent à son rechargement; l'export produit un unique JSON `human-review-draft`, explicitement non canonique, où chaque décision relie `runId`, `capture_id`, SHA runtime et SHA-256 exact de l'image. Une décision ne devient canonique qu'après import.
+
+Importer le fichier transmis par la personne qui a examiné les captures :
+
+```bash
+node documentation/pages_site/screen/capture-gallery.mjs --import-reviews <fichier-json> --reviewer "human gallery review"
+```
+
+L'import valide l'ensemble avant la première écriture, puis réutilise les contrôles de `recordVisualReview()` sous verrou de run. Les runs actifs, identités/SHA périmés, images changées, provenances invalides et captures confidentielles sont refusés. Une revue existante n'est jamais remplacée; la réimportation strictement identique est sans effet. Après import effectif, la galerie est régénérée pour le SHA du JSON et affiche les statuts canoniques enregistrés. Une capture modifiée ou retentée doit recevoir une nouvelle revue. Les labels de revue et observations restent locaux et ne doivent pas contenir de données personnelles.
 
 Le manifeste, les sélections et les sessions sont documentés dans [`screen/README.md`](./README.md). Ces sorties QA ne sont pas ajoutées aux fiches propriétaires sans revue humaine distincte.

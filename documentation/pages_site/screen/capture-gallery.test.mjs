@@ -12,7 +12,7 @@ import { captureManifest } from "./capture-routes.mjs";
 import { buildCaptureKey, parseCaptureKey } from "./capture-key.mjs";
 import { CAPTURE_TOOL_NAME, createCaptureRuntimeSidecarEvidence, isRuntimeAttestationSidecarValid } from "./capture-provenance.mjs";
 import { expandCaptureTargets } from "./capture-pages.mjs";
-import { buildGalleryData, createVisualReviewRecord, recordVisualReview, renderGallery } from "./capture-gallery.mjs";
+import { buildGalleryData, createVisualReviewRecord, importVisualReviewBatch, recordVisualReview, renderGallery } from "./capture-gallery.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(screenRoot, "../../..");
@@ -234,7 +234,7 @@ test("gallery keeps missing QA surfaces in the compact secondary inventory", asy
   } finally { await browser.close(); }
 });
 
-test("human gallery navigates one responsive capture pair, supports keyboard and jumps, and withholds private links", async () => {
+test("human gallery saves per-image decisions, pair acceptance, observations and single-file export across reloads", async () => {
   const items = [];
   for (const [capture, title, family, order] of [["capture-a", "Accueil", "00-homepage", 0], ["capture-b", "Apprendre", "05-apprendre", 1]]) {
     for (const viewport of ["desktop", "mobile"]) items.push({
@@ -265,6 +265,29 @@ test("human gallery navigates one responsive capture pair, supports keyboard and
     assert.equal(await page.locator("#pair .details").first().evaluate((el) => el.open), false);
     assert.equal(await page.locator("#pair .shot a").first().getAttribute("href"), "human-run/captures/image.webp");
     assert.equal(await page.locator("#pair .shot a").first().getAttribute("target"), "_blank");
+    await page.getByRole("button", { name: "Accepter les deux images de cette paire" }).click();
+    await page.getByRole("textbox", { name: "Observation facultative pour Accueil · Desktop" }).fill("Contraste à vérifier");
+    assert.match(await page.locator("#progressText").innerText(), /2 \/ 4 images décidées/u);
+    await page.reload();
+    await page.waitForSelector("#pair img");
+    assert.match(await page.locator("#progressText").innerText(), /2 \/ 4 images décidées/u);
+    assert.equal(await page.getByRole("textbox", { name: "Observation facultative pour Accueil · Desktop" }).inputValue(), "Contraste à vérifier");
+    const exportWait = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Exporter mes décisions" }).click();
+    const download = await exportWait;
+    const exportPath = await download.path();
+    const exported = JSON.parse(await fs.readFile(exportPath, "utf8"));
+    assert.equal(exported.canonicalReview, false);
+    assert.equal(exported.decisions.length, 2);
+    assert.deepEqual(exported.decisions.map((entry) => [entry.runId, entry.runtimeSha, entry.imageSha256]), [
+      ["human-run", campaignSha, "a".repeat(64)], ["human-run", campaignSha, "a".repeat(64)],
+    ]);
+    assert.equal(exported.decisions.find((entry) => entry.capture_id === "capture-a-desktop").note, "Contraste à vérifier");
+    await page.getByRole("button", { name: "Suivant" }).click();
+    await page.waitForFunction(() => [...document.querySelectorAll("#pair img")].every((img) => img.complete && img.naturalWidth > 0));
+    await page.locator("#pair .mobile").getByRole("button", { name: "À reprendre" }).click();
+    assert.equal(await page.locator("#pair .mobile button[data-decision=rejected]").getAttribute("aria-pressed"), "true");
+    await page.locator("#jump").selectOption("0");
     await page.locator("body").click({ position: { x: 5, y: 5 } });
     await page.keyboard.press("ArrowRight");
     assert.equal(await page.locator("#heading h2").innerText(), "Apprendre");
@@ -281,11 +304,40 @@ test("human gallery navigates one responsive capture pair, supports keyboard and
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   } finally { await browser.close(); }
 });
+
+test("batch review import preflights exact image identity, records once, and is idempotent", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-review-import-"));
+  const exportFile = path.join(root, "human-reviews.json");
+  try {
+    const written = await writeCampaign(root);
+    const privateCapture = await writeCampaign(root, { runId: "private-run", provenanceChanges: { confidentialityFlag: true } });
+    const decision = { capture_id: written.captureId, runId: "run-a", runtimeSha: campaignSha,
+      imageSha256: written.imageSha256, decision: "accepted", note: "Visuellement conforme", reviewedAt: "2026-12-14T00:00:00.000Z" };
+    const bundle = { schemaVersion: 1, kind: "human-review-draft", runtimeSha: campaignSha, canonicalReview: false, decisions: [decision] };
+    await fs.writeFile(exportFile, JSON.stringify({ ...bundle, decisions: [{ ...decision, imageSha256: "0".repeat(64) }] }));
+    await assert.rejects(importVisualReviewBatch({ inputFile: exportFile, reviewer: "reviewer local", artifactRoot: root }), /does not match the captured image/u);
+    assert.equal(JSON.parse(await fs.readFile(path.join(written.runDir, "run-manifest.json"), "utf8")).visualReviews.length, 0);
+    await fs.writeFile(exportFile, JSON.stringify({ ...bundle, decisions: [decision, {
+      capture_id: privateCapture.captureId, runId: "private-run", runtimeSha: campaignSha,
+      imageSha256: privateCapture.imageSha256, decision: "accepted", reviewedAt: decision.reviewedAt,
+    }] }));
+    await assert.rejects(importVisualReviewBatch({ inputFile: exportFile, reviewer: "reviewer local", artifactRoot: root }), /technically valid capture/u);
+    assert.equal(JSON.parse(await fs.readFile(path.join(written.runDir, "run-manifest.json"), "utf8")).visualReviews.length, 0);
+    await fs.writeFile(exportFile, JSON.stringify(bundle));
+    assert.deepEqual(await importVisualReviewBatch({ inputFile: exportFile, reviewer: "reviewer local", artifactRoot: root }), { runtimeSha: campaignSha, imported: 1, recorded: 1, unchanged: 0 });
+    assert.deepEqual(await importVisualReviewBatch({ inputFile: exportFile, reviewer: "reviewer local", artifactRoot: root }), { runtimeSha: campaignSha, imported: 1, recorded: 0, unchanged: 1 });
+    const item = getItem(await gallery(root), written);
+    assert.equal(item.status, "visually-validated");
+    assert.equal(item.visualReview.note, "Visuellement conforme");
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
 test("visual review records require bounded and exact provenance metadata", () => {
-  const valid = createVisualReviewRecord({ captureId: "capture-x-desktop", imageSha256: "a".repeat(64), runtimeSha: campaignSha, reviewer: "reviewer", decision: "accepted", reviewedAt: "2026-12-04T12:00:00.000Z" });
+  const valid = createVisualReviewRecord({ captureId: "capture-x-desktop", imageSha256: "a".repeat(64), runtimeSha: campaignSha, reviewer: "reviewer", decision: "accepted", note: "  Vérifiée  ", reviewedAt: "2026-12-04T12:00:00.000Z" });
   assert.equal(valid.decision, "accepted");
+  assert.equal(valid.note, "Vérifiée");
   assert.throws(() => createVisualReviewRecord({ captureId: "capture-x", imageSha256: "wrong", runtimeSha: campaignSha, reviewer: "reviewer" }), /exact image\/runtime hashes/u);
   assert.throws(() => createVisualReviewRecord({ captureId: "capture-x", imageSha256: "a".repeat(64), runtimeSha: campaignSha, reviewer: "" }), /reviewer/u);
+  assert.throws(() => createVisualReviewRecord({ captureId: "capture-x", imageSha256: "a".repeat(64), runtimeSha: campaignSha, reviewer: "reviewer", decision: "accepted", note: "x".repeat(2001) }), /exact image\/runtime hashes/u);
 });
 
 test("gallery accepts valid expected-campaign evidence even when its fixture is not retained", async () => {
