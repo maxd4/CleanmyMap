@@ -6,7 +6,7 @@ Les indicateurs sont des proxys de lecture et de pilotage, pas une mesure scient
 Les sources de contexte sur les rendements de collectes, les groupes et les
 conditions de terrain sont regroupées dans l'[annexe de recherche non
 normative](./ANNEXE_RECHERCHE_RENDEMENT_CLEANWALKS.md). Cette annexe conserve
-les résultats publiés, les ratios calculés et leurs limites ; elle ne définit
+les résultats publiés, les ratios calculés et leurs limites ; elle ne défini
 aucun coefficient runtime, benchmark de production ou objectif de collecte.
 
 ## Comptabilité environnementale CleanMyMap
@@ -20,12 +20,12 @@ La période projet va de mi-février à septembre 2026. La fenêtre auditée des
 services va du 18 mars au 18 septembre 2026; l'usage des services antérieur au
 18 mars est `UNKNOWN / NOT AUDITED`.
 
-Le modèle central utilise 35 Md token-équivalent (`DECLARED + ASSUMPTION`) et
+Le modèle central utilise 35 Md token-équivalent (`DECLARED + ASSUMPTION`) e
 retient comme proxys 10,5 MWh, 3,675 tCO2e électrique et 47,5 m³ d'eau
 indirecte (affichés ≈10 MWh, ≈3,7 tCO2e et ≈45 m³). L'ACV partielle est de
 4,8 tCO2e (affichée ≈5 tCO2e, `ASSUMPTION + PROXY`). L'usage exact ChatGPT
 hors Codex, l'énergie/CO2e/eau des quelque 130 images et les impacts physiques
-des services SaaS restent `NA` faute d'audit exploitable. Aucun token n'est
+des services SaaS restent `NA` faute d'audit exploitable. Aucun token n'es
 reconstruit à partir d'heures, et aucune valeur `NA` n'est convertie en zéro.
 
 ## Schema de travail
@@ -51,7 +51,7 @@ flowchart LR
 ### Convention de lecture des proxys terrain
 
 Les valeurs de terrain (masse de déchets, nombre de mégots, unités de
-bénévoles et durée) sont des observations ou des déclarations seulement
+bénévoles et durée) sont des observations ou des déclarations seulemen
 lorsqu'elles sont effectivement renseignées et conservées. Une valeur absente
 reste inconnue (`NA`) : elle ne devient pas `0` par conversion numérique. Un
 zéro explicite reste en revanche une mesure ou une déclaration nulle.
@@ -59,7 +59,7 @@ Lorsqu'une métrique est un ratio, un zéro observé au numérateur et au
 dénominateur ne constitue pas un ratio nul : le résultat reste indéfini (`NA`)
 sans ajout d'un epsilon ou d'une constante de remplacement.
 
-Les résultats ci-dessous sont des valeurs dérivées à partir de ces données et
+Les résultats ci-dessous sont des valeurs dérivées à partir de ces données e
 de facteurs de configuration. Ils sont qualifiés de `PROXY` : ils donnent un
 ordre de grandeur reproductible et une équivalence pédagogique, mais ne
 constituent pas une mesure instrumentale de l'eau, des émissions évitées ou de
@@ -85,7 +85,7 @@ Le facteur par défaut est `500 L/mégot`. Les conversions en piscines
 ### Repères annuels par habitant en France
 
 Le domaine `apps/web/src/lib/impact/impact-terrain-2026-constants.ts` conserve
-les trois références annuelles affichées pour comparer l'échelle d'un résultat
+les trois références annuelles affichées pour comparer l'échelle d'un résulta
 environnemental. Les conversions et rapports sont exposés par
 `compareFrenchAnnualEnvironmentalAmounts` dans
 `apps/web/src/lib/impact/impact-terrain-2026.ts`. Ce sont des repères de lecture,
@@ -98,7 +98,7 @@ comparée et de la référence sont identiques.
 | Empreinte carbone de consommation | 8 300 kg CO₂e/personne/an, 2025 | France; estimation SDES/Insee, publication 2026, `sdes-insee-consumption-carbon-footprint-2025/2026`; [SDES, empreinte carbone de 1990 à 2025](https://www.statistiques.developpement-durable.gouv.fr/lempreinte-carbone-de-la-france-de-1990-2025) | 2025 est provisoire et arrondi. Cette empreinte associée à la demande finale inclut des émissions importées; elle n'est pas l'inventaire territorial ni les seules émissions des unités résidentes. |
 | Électricité résidentielle | 2 218,5267 kWh/personne/an, 2025 | France; 152,75 TWh réels résidentiels SDES divisés par 68 852 000 personnes au 1er janvier 2025 selon l'Insee, `sdes-energy-2026-residential-electricity-2025-insee-population-2025`; [SDES, électricité](https://www.statistiques.developpement-durable.gouv.fr/edition-numerique/chiffres-cles-energie/15-electricite), [bilan physique 2025 par secteur](https://www.statistiques.developpement-durable.gouv.fr/edition-numerique/chiffres-cles-energie/20-bilans-de-lenergie-en-france), [Insee, population au 1er janvier](https://www.insee.fr/fr/statistiques/5225246) | Données 2025 provisoires; consommation réelle non corrigée du climat; population au 1er janvier plutôt qu'une moyenne annuelle. Ce n'est ni l'électricité tous secteurs ni la consommation énergétique totale. |
 
-Les ratios sont calculés dans la même unité que leur référence et restent
+Les ratios sont calculés dans la même unité que leur référence et resten
 `NA` si l'indicateur source est inconnu ou non fini. Ils comparent une quantité
 à une référence annuelle sans annualiser l'activité IA. L'électricité est un
 repère résidentiel français même lorsqu'une estimation IA porte sur un centre
@@ -123,8 +123,8 @@ masse/nombre est `impact-terrain-2026-butts-mass-v3` : `0,22 g/mégot` pour
 `propre`, `0,50 g/mégot` pour `humide` et `0,90 g/mégot` pour `mouille`.
 Cette dernière valeur est un proxy théorique provisoire, pas une mesure
 universelle. Aucune différence volumique selon l'état n'est démontrée. Les
-versions historiques `impact-terrain-2026-butts-mass-v1` et
-`impact-terrain-2026-butts-mass-v2` et leurs facteurs enregistrés restent
+versions historiques `impact-terrain-2026-butts-mass-v1` e
+`impact-terrain-2026-butts-mass-v2` et leurs facteurs enregistrés resten
 disponibles pour les mesures anciennes. Les valeurs sont des ordres de grandeur
 variables, pas une densité ni une masse physique universelle ; les références
 sont le [mode opératoire World Cleanup Day France](https://www.worldcleanupday.fr/wp-content/uploads/2025/03/Mode-operatoire-dune-collecte-megots-2025.pdf)
@@ -140,7 +140,7 @@ valeur `0` reste une déclaration valide. Un lot `mass_kg` nouvellement saisi
 enregistre toujours la version de masse effectivement utilisée, tandis qu'un
 snapshot historique versionné conserve son résultat et sa version propres.
 Une évolution de proxy suit une procédure unique : conserver l'ancienne version,
-modifier l'identité effective de méthode, recalculer seulement les dérivés dont
+modifier l'identité effective de méthode, recalculer seulement les dérivés don
 la source est conservée, puis converger les références SQL, moyennes
 contextuelles, KPI, état public, snapshots et attributions individuelles dans
 cet ordre. Une reprise ou une seconde exécution est idempotente ; les valeurs
@@ -151,13 +151,13 @@ compte est `counted`, une conversion de masse est `weight_converted` et une
 conversion de volume est `volume_converted`. Les masses issues d'un compte ou
 d'un volume restent estimées ; une masse saisie reste mesurée. Les récapitulatifs,
 KPI et exports peuvent ainsi signaler les parts comptée et estimée sans changer
-les formules environnementales existantes. Une valeur `0` explicite est
+les formules environnementales existantes. Une valeur `0` explicite es
 distincte de `null`, y compris pour un lot de volume nul.
 
 La projection `actions.cigarette_butts` est recalculée côté serveur depuis les
-lots validés. Elle n'est jamais un total client de confiance. Les créations et
-PATCH qui omettent les lots d'une action déjà persistée avec des lots sont
-refusés comme ambigus ; les historiques sans source reconstructible restent
+lots validés. Elle n'est jamais un total client de confiance. Les créations e
+PATCH qui omettent les lots d'une action déjà persistée avec des lots son
+refusés comme ambigus ; les historiques sans source reconstructible resten
 lisibles sans leur inventer une composition. Lors d'une convergence publique,
 le moteur TypeScript réévalue les lots conservés et transmet leurs résultats à
 la projection SQL de service ; cette projection dérivée ne modifie ni
@@ -168,7 +168,7 @@ collecte parallèle.
 
 Observation : masse de déchets retenue en kilogrammes. Le CO2e n'est pas
 mesuré directement sur le terrain. Le facteur `1,2 kgCO2e/kg` est un proxy
-moyen de mix de déchets ; sa validation empirique comme quantité effectivement
+moyen de mix de déchets ; sa validation empirique comme quantité effectivemen
 évitée par chaque collecte n'est pas établie dans le dépôt.
 
 Formule runtime :
@@ -182,9 +182,9 @@ une preuve qu'une émission a réellement été évitée.
 ### Surface opérationnelle couverte (proxy)
 
 Observations : masse de déchets en kilogrammes, unités de bénévoles et durée
-en minutes. Si une donnée requise est inconnue, le proxy de surface est
+en minutes. Si une donnée requise est inconnue, le proxy de surface es
 indisponible. La surface obtenue est une approximation opérationnelle, pas une
-mesure géométrique de la zone effectivement nettoyée. Les coefficients sont
+mesure géométrique de la zone effectivement nettoyée. Les coefficients son
 configurables et leur validation empirique générale n'est pas établie dans le
 dépôt.
 
@@ -224,13 +224,13 @@ Les valeurs par défaut sont :
 Les surcharges d'environnement reconnues sont `IMPACT_PROXY_VERSION`,
 `IMPACT_PROXY_WATER_LITERS_PER_CIGARETTE_BUTT`,
 `IMPACT_PROXY_CO2_KG_PER_WASTE_KG`,
-`IMPACT_PROXY_SURFACE_M2_PER_WASTE_KG` et
+`IMPACT_PROXY_SURFACE_M2_PER_WASTE_KG` e
 `IMPACT_PROXY_SURFACE_M2_PER_VOLUNTEER_MINUTE`. Une valeur absente, non finie,
 négative ou supérieure à `1 000 000` reprend le défaut correspondant ; `0`
 reste une valeur de configuration valide. La version est utilisée telle
 quelle après trim, avec retour à la version par défaut si elle est vide.
 
-Ces surcharges modifient la méthode exécutée au démarrage du runtime et doivent
+Ces surcharges modifient la méthode exécutée au démarrage du runtime et doiven
 donc être conservées avec la preuve et le contexte de génération. Elles ne
 transforment pas une hypothèse en observation et ne permettent pas à elles
 seules d'affirmer un impact physique réel.
@@ -255,16 +255,16 @@ bornée entre 0 et 100. Le score historique est le maximum des composantes
 disponibles ; une métrique absente n'est pas assimilée à zéro et, si aucune
 composante n'est exploitable, le score est indisponible.
 
-La population de référence correspond au contrat de la carte versionné avant
+La population de référence correspond au contrat de la carte versionné avan
 `77e72b0b` : actions `approved`. La frontière publique actuelle conserve en
 plus `moderation_visibility = 'visible'`, conformément au contrat de sécurité
 des surfaces publiques ; cette restriction est contemporaine et ne doit pas
 être présentée comme une règle scientifique pré-77. Aucun filtre supplémentaire
 sur `duration_minutes`, `action_phase` ou `action_date` n'est autorisé dans la
-population de référence. Le scorer TypeScript reste une fonction de calcul et
+population de référence. Le scorer TypeScript reste une fonction de calcul e
 ne filtre pas `actionType`, `status`, `actionPhase` ou `durationMinutes`.
 
-La recherche menée dans le dépôt ne trouve aucune décision canonique autorisant
+La recherche menée dans le dépôt ne trouve aucune décision canonique autorisan
 une normalisation par bénévole-heure ; cette formule n'est donc pas consacrée.
 La migration append-only
 `20260913000009_restore_pre77_pollution_reference_population.sql` aligne la
@@ -282,7 +282,7 @@ capacité de recherche déterministe. Il ne remplace ni les indicateurs publiés
 ni `participantsCount`/`volunteersCount`, ni les mesures de terrain, et il
 n'est pas exposé par une route ou une persistance.
 
-Les modèles B (`0,60` enfant et `0,80` retraité pour les déchets ; `0,40` et
+Les modèles B (`0,60` enfant et `0,80` retraité pour les déchets ; `0,40` e
 `0,50` pour les mégots) et C (`0,45` enfant pour les déchets ; adultes
 explicitement affectés aux mégots) sont des hypothèses non calibrées.
 Le contexte métier persistant reste distinct de la configuration scientifique :
@@ -299,14 +299,14 @@ de mégots de la seule présence des adultes. Les coefficients historiques
 `0,60/0,70` et `0,25/0,40` restent conservés séparément dans la méthodologie :
 leur présence documentaire n'en fait pas une validation scientifique.
 
-Dans ce module de recherche, la provenance des affectations de mégots est
+Dans ce module de recherche, la provenance des affectations de mégots es
 également validée : `OBSERVED` exige un entier fini de `0` à `A` sans
-`hypothesis`, `HYPOTHESIS / ALL_ADULTS` exige exactement `A`, et
+`hypothesis`, `HYPOTHESIS / ALL_ADULTS` exige exactement `A`, e
 `HYPOTHESIS / EXPLICIT` autorise un sous-ensemble explicite. Une affectation
 incohérente est marquée `INVALID_INPUT` avec un motif déterministe ; aucune
 capacité ni projection de mégots n'est calculée depuis cette affectation. Une
 affectation absente reste indisponible et un zéro explicite valide reste zéro.
-La sensibilité des coefficients retraités réutilise par ailleurs le statut
+La sensibilité des coefficients retraités réutilise par ailleurs le statu
 d'applicabilité du simulateur principal : elle ne produit aucune valeur pour
 un modèle `NOT_APPLICABLE` ou une composition `INVALID_INPUT`.
 
@@ -322,7 +322,7 @@ La distinction de preuve est obligatoire :
 | projection | `DERIVED` / `PROXY` | seulement avec taux et durée effectifs explicitement fournis |
 | donnée absente | `NA` | jamais convertie en zéro |
 
-Les projections suivent `Q_D = R_D × T_eff × U_D` en kilogrammes et
+Les projections suivent `Q_D = R_D × T_eff × U_D` en kilogrammes e
 `Q_M = R_M × T_eff × U_M` en mégots. Aucune moyenne de
 `action_collection_reference_averages_v1()` ne sert de rendement adulte par
 heure. Il n'existe pas de conversion entre kg et nombre d'objets. Les
@@ -335,7 +335,7 @@ ne signifie pas une manipulation de mégots.
 
 Les mécanismes de supervision, familiarité, équipements, répartition spatiale,
 disponibilité initiale des déchets et saturation restent non quantifiés. Une
-ville, la taille du groupe, la proximité familiale, la discussion, l'âge exact
+ville, la taille du groupe, la proximité familiale, la discussion, l'âge exac
 ou le statut de retraité ne fournissent aucun facteur automatique.
 
 ### Références contextuelles de collecte — `contextual-effective-units-v1`
@@ -349,7 +349,7 @@ arithmétique de ratios par action individuelle, et non un ratio de sommes :
 `M_D(C) = moyenne(waste_kg / U_D)` et `M_M(C) = moyenne(cigarette_butts / U_M)`.
 
 Pour `citizen` et `company`, `U_D = U_M = A + 0,50 E + 0,50 R`. Pour `school`,
-`U_D = A + 0,45 E` et `U_M = A`. Une action scolaire avec des retraités est
+`U_D = A + 0,45 E` et `U_M = A`. Une action scolaire avec des retraités es
 exclue de cette référence faute d'hypothèse documentée ; avec zéro adulte,
 son ratio mégots est `NA`, tandis que son ratio déchets peut rester calculable.
 Les unités opérationnelles sont des dénominateurs positifs qui peuvent être
@@ -363,14 +363,14 @@ Les valeurs absentes sont exclues métrique par métrique et chaque moyenne
 exige au moins deux actions sources indépendantes. Avec une seule source, la
 moyenne reste `NA` même si la mesure est valide ; avec deux sources nulles,
 elle vaut zéro. Lorsque la référence vaut zéro, l'interface conserve les
-valeurs mais n'affiche aucun pourcentage de variation, car la division serait
+valeurs mais n'affiche aucun pourcentage de variation, car la division serai
 indéfinie. La petite taille minimale de deux sources limite fortement la
 portée descriptive : ce seuil ne constitue ni une calibration scientifique ni
 une preuve de représentativité. Cette règle ne modifie ni le score
 cartographique, ni la collecte brute, ni la RPC globale historique
 `action_collection_reference_averages_v1()`.
 
-La référence utilisée par le formulaire est figée mensuellement dans le snapshot
+La référence utilisée par le formulaire est figée mensuellement dans le snapsho
 public `action-collection-context-references-monthly`, publié par le registre de
 maintenance le premier jour du mois. La RPC contextuelle reçoit la date de fin du
 mois précédent : les actions admissibles ajoutées ou corrigées pendant la période
@@ -382,16 +382,16 @@ valide est conservée plutôt que remplacée par `NA`. En l'absence de référen
 valide antérieure, l'indicateur reste `NA`. Le payload ne contient que des
 agrégats publics et aucune donnée individuelle.
 
-La composition connue est stockée dans `children_count`, `adult_count` et
+La composition connue est stockée dans `children_count`, `adult_count` e
 `retired_count`, avec cohérence atomique avec `volunteers_count`. Ces colonnes
-typées sont la source canonique de lecture lorsqu'elles sont complètes et
+typées sont la source canonique de lecture lorsqu'elles sont complètes e
 cohérentes ; l'ancien `[cmm-meta]` n'est utilisé que comme compatibilité de
-lecture pour les lignes historiques dont les trois colonnes sont réellement
-absentes. Une ligne typée incomplète ou incohérente reste inconnue et ne peut
+lecture pour les lignes historiques dont les trois colonnes sont réellemen
+absentes. Une ligne typée incomplète ou incohérente reste inconnue et ne peu
 pas être masquée par des métadonnées historiques divergentes. Aucune valeur
 adulte n'est déduite du seul total.
 
-Une revue de contexte supplémentaire est : Cook, E., Cano, N. S. de S. L. et
+Une revue de contexte supplémentaire est : Cook, E., Cano, N. S. de S. L. e
 Velis, C. A. (2024), « Informal recycling sector contribution to plastic
 pollution mitigation: A systematic scoping review and quantitative analysis of
 prevalence and productivity », *Resources, Conservation and Recycling*, 206,
@@ -437,7 +437,7 @@ une version de méthode nouvelle et une décision scientifique documentée.
   et proxy avant toute interprétation ;
 - conserver des exports auditables (notamment CSV ou JSON) des métriques
   consolidées ;
-- tracer les coefficients, hypothèses, changements et anomalies qui influencent
+- tracer les coefficients, hypothèses, changements et anomalies qui influencen
   un indicateur ou une alerte d'intégrité.
 
 Le runtime calcule actuellement `dataIntegrityPriority` à partir de
@@ -455,11 +455,11 @@ Le facteur par défaut configurable est `0,35 kgCO₂e/kWh` pour des serveurs ma
 #### Preuves publiques d'entraînement et d'inférence IA
 
 `training-impact.ts` est l'unique owner des preuves publiques par modèle, version
-et phase; `model-catalog.ts` reste l'owner des identités stables et
+et phase; `model-catalog.ts` reste l'owner des identités stables e
 `scientific-registry.ts` celui des facteurs physiques utilisés par le calcul
 personnel. Une preuve garde sa frontière, sa provenance métrique, sa version de
 source et sa couverture. `PUE`, carbone location-based/market-based, eau
-consommée/prélevée, sémantique des tokens, filiation et benchmarks restent
+consommée/prélevée, sémantique des tokens, filiation et benchmarks resten
 distincts; toute information absente vaut `NA`, jamais zéro ni estimation
 implicite. Une énergie issue de GPU-heures × puissance de pointe est dérivée;
 les fiches Meta indiquent un ajustement PUE dans leur méthode, sans exposer un
@@ -476,7 +476,7 @@ QLoRA est un post-entraînement d'adaptateur distinct du pré-entraînement. Met
 rapporte 460 000 GPU-heures pour le Llama 3.2 3B et 1 600 pour QLoRA, à 700 W
 de pointe ajustés PUE : le checkpoint BF16 après SFT passe par un cycle SFT
 QAT, puis le backbone QAT gelé reçoit les adaptateurs LoRA avant le DPO. Les
-énergies nominales dérivées sont respectivement
+énergies nominales dérivées sont respectivemen
 322 000 et 1 120 kWh (`DERIVED`), pas des mesures instrumentées; le ratio PUE
 reste `NA`. Voir les [cartes Meta Llama 3.2](https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/MODEL_CARD.md)
 et [Llama 3.1](https://github.com/meta-llama/llama-models/blob/main/models/llama3_1/MODEL_CARD.md).
@@ -491,7 +491,7 @@ phase d'entraînement compatible avec l'inférence, des résultats positifs,
 finis, et des frontières/méthodes qualifiées identiques. Les exemples
 d'allocation, d'amortissement et d'équivalence restent personnalisables,
 éphémères et explicitement fictifs; ils n'ajoutent aucune énergie au bilan
-personnel, aux quotas, objectifs, historiques ou XP. Un gain par tâche et
+personnel, aux quotas, objectifs, historiques ou XP. Un gain par tâche e
 l'effet rebond sont présentés séparément. Aucun ratio de tokens ne représente
 un rapport de pollution.
 
@@ -561,17 +561,17 @@ un administrateur reste une observation brute attachée à la participation :
 masse de déchets hors mégots, condition et méthode ; nombre de mégots et/ou
 masse, condition et provenance. Une mesure `NULL` n'est pas un zéro, et une
 valeur dérivée ne remplace jamais la valeur brute. Une version de conversion
-inconnue ne produit jamais une masse estimée à `0` : le nombre de mégots peut
-rester connu, mais la masse reste indisponible et sa provenance `unknown` est
+inconnue ne produit jamais une masse estimée à `0` : le nombre de mégots peu
+rester connu, mais la masse reste indisponible et sa provenance `unknown` es
 conservée. Un `mass_kg` source égal à `0` garde au contraire la provenance
 `measured`.
 
 Pour les mégots individuels, une participation confirmée peut porter plusieurs
-lots indépendants. Chaque lot conserve sa source, son état, sa provenance et
+lots indépendants. Chaque lot conserve sa source, son état, sa provenance e
 les versions de conversion ; les résultats par lot sont calculés une seule
 fois puis additionnés pour produire le total comparable du participant. Ce
 total est une attribution du bilan collectif : il n'est jamais ajouté une
-seconde fois à `actions.cigarette_butts`. Les mesures individuelles comptées et
+seconde fois à `actions.cigarette_butts`. Les mesures individuelles comptées e
 estimées restent distinguées dans le récapitulatif ; les participations non
 mesurées continuent de recevoir le reliquat ou la quote-part selon le moteur
 existant.
@@ -580,7 +580,7 @@ Un PATCH individuel partiel ne porte que sur les champs explicitement présents.
 Les lots, résultats dérivés, versions et provenances omis sont repris comme
 snapshots persistés, sans être repassés dans le proxy courant. Leur recalcul
 nécessite un remplacement explicite des lots ou une réconciliation scientifique
-autorisée. Les qualificatifs historiques absents restent `NULL` ; ils ne sont
+autorisée. Les qualificatifs historiques absents restent `NULL` ; ils ne son
 pas remplacés par `sec`, `propre` ou une méthode `inconnue`. Une version de
 conversion inconnue conserve sa valeur historique et reste non recalculable.
 
@@ -589,14 +589,14 @@ La limite de stockage des lots individuels est celle de la projection
 lot. Elle est distincte de la limite collective de `5 000 000` mégots ; elle
 n'introduit aucun nouveau coefficient ni aucune addition au total de l'action.
 Le serveur refuse un dépassement avant SQL. La persistance revalide dans une
-RPC atomique que l'action est approuvée, que le participant est confirmé et
+RPC atomique que l'action est approuvée, que le participant est confirmé e
 que l'organisateur ou l'administrateur conserve son droit au moment de la
 mutation ; une perte d'éligibilité ne produit aucun effet secondaire de
 succès.
 La concurrence est contrôlée par le jeton `action_participants.updated_at`
 capturé avec la lecture initiale. La RPC verrouille dans un ordre stable
 action, participation, organisateurs puis rôle projeté ; une révision obsolète
-retourne `revision_conflict` sans écrire. Le serveur relit l'état courant et
+retourne `revision_conflict` sans écrire. Le serveur relit l'état courant e
 reprend au plus une fois le PATCH partiel depuis ses seuls champs explicites.
 Un rejeu identique est traité comme un no-op et ne recrée pas d'audit, de
 notification ou de progression.
@@ -618,9 +618,9 @@ Les pictogrammes et la flèche indiquent un écart descriptif à la moyenne, pas
 une performance environnementale démontrée.
 
 La quote-part additive est conservatrice : les participations confirmées
-mesurées utilisent leur mesure exacte ; les confirmés non mesurés se partagent
-uniquement `totalAction - somme(mesures exactes)`. Si le total collectif est
-inconnu, les mesures connues restent disponibles et les autres valeurs sont
+mesurées utilisent leur mesure exacte ; les confirmés non mesurés se partagen
+uniquement `totalAction - somme(mesures exactes)`. Si le total collectif es
+inconnu, les mesures connues restent disponibles et les autres valeurs son
 `NA`. Un dépassement du total connu est une incohérence, sans reliquat négatif,
 et bloque l'éligibilité à de nouveaux crédits Mohs pour la métrique concernée.
 
@@ -631,7 +631,7 @@ ne modifie ni la masse collective ni les rapports. Le moteur canonique porte la
 version `impact-terrain-2026-butts-mass-v3` pour les nouvelles saisies ou les
 modifications explicites, tandis que chaque mesure historique conserve sa
 version et sa valeur. Un nombre compté explicitement est prioritaire sur toute
-conversion de masse ; une mesure historique sans version reconstructible n'est
+conversion de masse ; une mesure historique sans version reconstructible n'es
 jamais recalculée avec une version courante.
 Une ancienne paire nombre/masse reste une mesure legacy unique et n'est jamais
 interprétée comme deux lots.
@@ -645,20 +645,20 @@ unité d'attribution ; les enfants accompagnants, `volunteersCount`,
 `effectiveVolunteerUnits`, `adultCount` et `retiredCount` en sont exclus. La
 contribution d'un enfant est comprise dans celle du compte accompagnateur.
 
-### Répartition publique des mégots par état
+### Répartition publique des mégots par éta
 
 La projection publique `impact-terrain-public-2026.09-v9` additionne les
-résultats courants canoniques des lots persistés séparément pour `propre`, `humide` et
+résultats courants canoniques des lots persistés séparément pour `propre`, `humide` e
 `mouille`. Elle transporte aussi, par état, les masses mesurées ou estimées,
 leur provenance et leur version de conversion : elle ne reconvertit jamais les
-unités en SQL et ne remplace pas le total d'action source. Le moteur TypeScript
+unités en SQL et ne remplace pas le total d'action source. Le moteur TypeScrip
 fournit les résultats courants des lots volumétriques à la reconstruction SQL.
 Les actions
 historiques sans résultats de lots utilisent encore leur qualification
 `megotsCondition` lorsqu'elle est fiable ; une provenance absente ou ambiguë
 n'est pas attribuée artificiellement à un état ni à un facteur de masse.
 Les compteurs incrémentaux et le RPC de reconstruction sont remplacés
-atomiquement sous le verrou existant ; les snapshots historiques restent
+atomiquement sous le verrou existant ; les snapshots historiques resten
 inchangés et un snapshot CURRENT incompatible n'est pas servi.
 
 La couverture publique des déchets (`waste_source_count`) est calculée sur la
@@ -679,18 +679,18 @@ signifie que l'information manque. Pour un compte à présence confirmée,
 et `NULL` (inconnu).
 
 Au bilan, `volunteers_count` est saisi comme un entier de 1 à 500. Les nombres
-d'enfants et de retraités sont facultatifs et restent `NULL` lorsqu'ils sont
+d'enfants et de retraités sont facultatifs et restent `NULL` lorsqu'ils son
 inconnus ; leur somme ne peut dépasser le total. `adult_count` est dérivé
 uniquement lorsque ces deux catégories sont connues. Une seule catégorie connue
 est conservée telle quelle, sans adulte calculé ni unité opérationnelle
 imputée. Le défaut de `collectors_count` égal au total est identifié comme une
-hypothèse proposée et suivie jusqu'à modification ; une saisie confirmée et
+hypothèse proposée et suivie jusqu'à modification ; une saisie confirmée e
 l'acceptation explicite d'un défaut historique ont des provenances distinctes.
 La simple réouverture d'une action historique conserve ses valeurs et ses
 `NULL`, sans réappliquer ce défaut.
 
 La référence globale `action-collection-reference-averages-v2` divise les
-mesures collectives admissibles par le `collectors_count` connu et strictement
+mesures collectives admissibles par le `collectors_count` connu et strictemen
 positif conservé dans le snapshot courant admissible. Les edits en attente ne
 remplacent ni ces mesures ni ce dénominateur ; une révocation courante retire
 immédiatement la source. Le formulaire applique ce ratio au décompte des collecteurs déclaré
@@ -705,7 +705,7 @@ reste attachée au compte qui l'a fournie. Le reliquat collectif connu se
 répartit uniquement entre les comptes confirmés explicitement marqués
 `collected` qui n'ont pas de mesure exacte, et seulement si leur nombre
 correspond au `collectors_count` agrégé connu. Si le décompte est inconnu, nul,
-ou si l'identification des ramasseurs est partielle, les quotes-parts sont
+ou si l'identification des ramasseurs est partielle, les quotes-parts son
 indisponibles. Les mesures exactes restent conservées comme telles.
 `not_collected` et `NULL` ne reçoivent pas de part automatique. Une mesure
 individuelle positive sous `not_collected` ou plus de statuts `collected`
@@ -716,7 +716,7 @@ transforme pas une absence de statut ou de décompte en zéro.
 
 Les rapports distinguent l'effectif présent (`volunteers_count`), le nombre
 agrégé connu de ramasseurs (`collectors_count`) et les unités bénévoles
-pondérées de `effective-volunteer-units-v1`. Les moyennes par ramasseur sont
+pondérées de `effective-volunteer-units-v1`. Les moyennes par ramasseur son
 des ratios calculés à partir des mesures collectives et des seuls décomptes
 connus et strictement positifs ; elles ne sont pas des mesures individuelles.
 Les rapports ne projettent pas les mesures personnelles des participants.
@@ -733,7 +733,7 @@ mesure `FACILITY` comprend déjà le PUE; une mesure `IT_FULL` ne produit pas de
 total de site sans PUE. L'énergie locale à la prise murale reste distincte de
 l'IT et de l'énergie de datacenter; la part incrémentale n'est calculée que si
 une puissance à vide est déclarée. `pueApplied` indique explicitement si le
-PUE a été appliqué aux kWh IT du calcul. Les scénarios textuels bas/central/haut
+PUE a été appliqué aux kWh IT du calcul. Les scénarios textuels bas/central/hau
 restent des hypothèses versionnées et ne sont pas des mesures fournisseur.
 Pour une requête éligible, l'adaptateur utilise le DAG officiel de la version
 installée exacte de `@ecologits/ecologits.js` (MPL-2.0; réception courante
@@ -744,7 +744,7 @@ historiques non couvertes restent disponibles; les plages et avertissements
 EcoLogits sont des estimations documentées, non des observations et non des
 scalaires de calcul. La version JavaScript, le référentiel amont et le SHA
 scientifique restent distincts et sont consignés dans les métadonnées de
-réception. Le facteur électrique RTE et le facteur hydrique indirect
+réception. Le facteur électrique RTE et le facteur hydrique indirec
 LBNL restent inchangés : les mixes EcoLogits n'ont pas une équivalence de
 frontière et de millésime démontrée avec eux.
 L'entrée historique `measuredEnergyKwh` conserve son interprétation IT pour
@@ -755,7 +755,7 @@ une qualification `PER_REQUEST` explicite et `requestCount` absent ou égal à
 
 La matrice de scénarios de l'estimateur reconstruit les agrégats en profils de
 requêtes représentatifs, en conservant les compteurs disponibles et en
-qualifiant explicitement les répartitions non observées. La résolution suit
+qualifiant explicitement les répartitions non observées. La résolution sui
 l'ordre mesure énergétique qualifiée, architecture EcoLogits exacte,
 l'architecture externe documentée, les bornes basse/haute EcoLogits, les
 hypothèses CMM explicitement choisies, puis le scénario générique historique.
@@ -766,8 +766,8 @@ plage. L'option de simulation architecturale permet explicitement d'ajouter un
 milieu arithmétique `CMM_HYPOTHESIS`; il est qualifié d'hypothèse, n'est pas une
 médiane statistique et ne devient pas un fait fournisseur. Les hypothèses CMM
 cataloguées ne sont évaluées que dans cette simulation choisie. Déclarations,
-snapshots persistés et recalculs historiques utilisent le mode par défaut et
-ne reçoivent pas ces hypothèses exploratoires. Aucun point central n'est
+snapshots persistés et recalculs historiques utilisent le mode par défaut e
+ne reçoivent pas ces hypothèses exploratoires. Aucun point central n'es
 inféré; les pondérations de comparables restent désactivées et leurs résultats
 restent individuels. Les bornes sont des sensibilités, jamais des intervalles
 de confiance statistiques. Le niveau natif de raisonnement reste une
@@ -780,11 +780,11 @@ détaillée, un nombre de requêtes, le cache, les compteurs de raisonnement,
 l'infrastructure et l'énergie mesurée restent facultatifs. Les résultats
 présentent les indicateurs calculables du DAG et conservent les autres à `NA`.
 Les identités de modèle, fournisseur/version et niveaux natifs disponibles
-viennent du référentiel canonique; l'effort natif affiché en simulation est
+viennent du référentiel canonique; l'effort natif affiché en simulation es
 une métadonnée temporaire et n'est jamais un multiplicateur ni un budget de
 tokens.
 
-Le niveau « Données par requête » n'est activé que pour un enregistrement
+Le niveau « Données par requête » n'est activé que pour un enregistremen
 portant un identifiant explicite d'appel d'inférence et des compteurs disjoints
 suffisants; sa date est conservée lorsqu'elle est valide et disponible. Les termes préfill, attention et génération sont calculés
 pour chaque appel admissible puis sommés; une agrégation préalable des volumes
@@ -801,7 +801,7 @@ que s'il est explicitement rapporté.
 Le moteur énergétique cache-aware CleanMyMap suit les équations 13–22 et les tableaux
 IX–XI de Vartziotis et al. ([arXiv:2611.20873v1](https://arxiv.org/html/2611.20873v1)). Pour chaque inférence,
 `T_fresh = entrée traitée (cache écrit inclus)`, `T_cached = cache lu`,
-`T_ctx = T_fresh + T_cached` et
+`T_ctx = T_fresh + T_cached` e
 `A = T_sortie × T_ctx + T_sortie × (T_sortie − 1) / 2`. Les contextes lus en
 cache participent donc à l'attention complète. Leurs lectures sont comptées
 une fois dans ce terme d'attention; aucun coût fixe par token caché ni seconde
@@ -810,7 +810,7 @@ L'équation 23 porte sur le carbone incorporé; elle est hors de ce moteur
 énergétique et n'est pas comprise dans les huit contributions ci-dessous.
 
 La décomposition est conservée en huit postes, en joules : (1) calcul dense de
-prétraitement `α K N T_fresh`, (2) attention du prétraitement
+prétraitement `α K N T_fresh`, (2) attention du prétraitemen
 `α 2 L d T_fresh T_ctx`, (3) calcul dense de génération
 `α K N T_sortie`, (4) attention de génération `α 4 L d A`, (5) lectures KV
 `e_mem η(N) s_attention(N) b_KV A`, (6) écritures KV
@@ -818,7 +818,7 @@ prétraitement `α K N T_fresh`, (2) attention du prétraitement
 `e_mem η(N) b_w N γ(N)` par requête et (8) serveurs hors GPU. Les constantes
 de référence sont GH200/Hopper : `α=0,52 pJ/op`, `e_mem=11,68 pJ/bit`,
 `K=6`, poids et KV à 16 bits, `N0=24 B`,
-`γ(N)=0,1 (N/N0)^0,8`, `η(N)=1+0,8 (N/N0)^0,8` et
+`γ(N)=0,1 (N/N0)^0,8`, `η(N)=1+0,8 (N/N0)^0,8` e
 `s_attention(N)=1+1,5 (N/N0)^0,9`. N est le nombre de paramètres actifs;
 les paramètres totaux ne servent qu'à l'allocation de capacité GPU selon
 l'équation 20 (80 GB par GPU, arrondi à la puissance de deux supérieure).
@@ -831,13 +831,13 @@ têtes MHA/GQA/MQA est vérifiée indépendamment des nombres de paramètres. ML
 attention sparse, locale ou hybride ne sont pas ramenées à une GQA globale.
 Les dimensions sont distinguées : `modelDimension` est le hidden size `d_model`,
 `queryProjectionDimension = query_heads × head_dim`, et `kvDimension = kv_heads ×
-head_dim`. Les équations de calcul d'attention Vartziotis utilisent explicitement
+head_dim`. Les équations de calcul d'attention Vartziotis utilisent explicitemen
 `d_model`; leur transfert n'est retenu que si la projection Q documentée égale
 `d_model` et que les dimensions par tête Q/KV sont compatibles. La [configuration
 officielle Qwen3-30B-A3B](https://huggingface.co/Qwen/Qwen3-30B-A3B/raw/main/config.json)
-documente hidden size 2 048, projection Q 4 096 et KV 512. La géométrie est
+documente hidden size 2 048, projection Q 4 096 et KV 512. La géométrie es
 conservée, mais la compatibilité des équations n'est pas démontrée : énergie
-hybride `NA`, avec qualification dédiée. Les architectures canoniques priment
+hybride `NA`, avec qualification dédiée. Les architectures canoniques primen
 sur les métadonnées importées; une URL et un objet d'import ne vérifient pas
 scientifiquement ces valeurs. Toute métadonnée importée utilisable hors d'une
 configuration canonique reste qualifiée comme non vérifiée.
@@ -873,7 +873,7 @@ de contexte et la mémoire poids + cache KV sont contrôlées sans redimensionne
 l'allocation GPU de référence. Les requêtes disponibles sont estimées
 individuellement; les agrégats indiquent le nombre et la distribution uniforme
 hypothétique retenue, avec leurs limites de reconstruction. Les sensibilités
-architecturales (bornes de modèle), au contexte, au batch, à la précision KV et
+architecturales (bornes de modèle), au contexte, au batch, à la précision KV e
 au PUE restent séparées. Pour une plage de paramètres, le centre énergétique
 est la moyenne géométrique des énergies calculées aux deux bornes; ce n'est pas
 une médiane observée.
@@ -923,21 +923,21 @@ Les cas sans paramètres scalaires documentés restent non calculables; ils ne
 reçoivent ni architecture centrale inventée ni hypothèse `CMM_HYPOTHESIS`
 automatique. EcoLogits et son DAG physique restent inchangés.
 
-SIMPLE reste un comparateur expérimental indépendant
+SIMPLE reste un comparateur expérimental indépendan
 ([arXiv:2611.03330v2](https://arxiv.org/html/2611.03330v2), équation 22 et tableau 9),
 avec les coefficients publiés `θ0=-1,866×10⁻³`, `θ1=3,308×10⁻¹¹`,
-`θ2=1,041×10⁻⁹`, `θ3=2,020×10⁻⁷`. Son résultat est calculable seulement
+`θ2=1,041×10⁻⁹`, `θ3=2,020×10⁻⁷`. Son résultat est calculable seulemen
 pour une configuration compatible dense MHA/GQA, H100 et TensorRT‑LLM; il ne
-remplace pas l'estimation hybride GH200. Le contrôle numérique indépendant
+remplace pas l'estimation hybride GH200. Le contrôle numérique indépendan
 Llama‑3.1‑8B reproduit les exemples cache nul/intégral du tableau 8 :
-138,1 J (5 k entrées, 247 sorties), 1 787,7 J (68 k entrées non cachées) et
+138,1 J (5 k entrées, 247 sorties), 1 787,7 J (68 k entrées non cachées) e
 668,7 J (5 k entrées nouvelles + 63 k cache lu). Les coefficients SIMPLE
 sont ajustés à des traces H100/TensorRT‑LLM et n'établissent ni une mesure du
 service courant ni une équivalence avec l'inférence GH200.
 
-L'export local du parcours par requête est une allowlist de métadonnées et
+L'export local du parcours par requête est une allowlist de métadonnées e
 compteurs normalisés; il exclut prompts, réponses, contenu d'outils, code,
-payloads bruts et secrets. Le fichier est analysé dans le navigateur et n'est
+payloads bruts et secrets. Le fichier est analysé dans le navigateur et n'es
 pas envoyé ni persisté. Les traces source sans appel individuel explicite ne
 sont pas converties en appels par heuristique. Le contrat structuré Codex
 `InferenceCall` distingue `inference_call_id`, modèle, fournisseur et `usage`
@@ -951,7 +951,7 @@ distincte estime seulement le minimum théorique « poids + cache KV » pour une
 requête, sa taille de contexte et les équipements explicitement déclarés. Elle
 compare ce minimum à la capacité physique totale du profil versionné; elle ne
 prouve ni le partitionnement possible du modèle, ni la mémoire libre, ni la
-configuration réellement déployée. Activations, buffers, fragmentation et
+configuration réellement déployée. Activations, buffers, fragmentation e
 surcoûts du runtime sont omis, donc « tient » n'est qu'une borne basse. Si le
 profil, l'identité/version du modèle, le batch, les compteurs ou une précision
 manquent, l'état reste indéterminé. Les profils GPU/TPU, leur unité et leurs
@@ -992,7 +992,7 @@ traceur de l'adaptateur conserve aussi le DAG/version/commit installé, les
 paramètres de déploiement effectifs et ses sorties intermédiaires pertinentes.
 Pour le repli générique, il désigne séparément les coefficients CleanMyMap;
 ceux-ci ne sont jamais présentés comme des coefficients EcoLogits.
-Chaque indicateur NA porte `method: UNAVAILABLE`, garde sa méthode tentée et
+Chaque indicateur NA porte `method: UNAVAILABLE`, garde sa méthode tentée e
 reste nul au sens informatique seulement (`null`), jamais zéro physique. Les
 scénarios agrégés incluent leurs profils et traces de requête exacts; une méthode
 mixte est déclarée si leurs chaînes diffèrent. Les métadonnées propres à chaque
@@ -1003,13 +1003,13 @@ Les compteurs de la déclaration
 restent distincts des ventilations synthétiques qualifiées; les champs inconnus
 restent `null`. Les impacts dérivés et le `marketBasedDisclosure` sont recalculés
 depuis les totaux agrégés, et la couverture partielle multimodale est conservée.
-La matrice de scénarios est
+La matrice de scénarios es
 versionnée (`ai-footprint-scenario-matrix-trace-v1`) et réfère toutes ses cases,
 profils, architectures, hypothèses d'hébergement et comparables individuels.
 
 ### Couverture des usages IA absents des compteurs
 
-Le protocole distingue l'activité physique (toute activité de calcul réellement
+Le protocole distingue l'activité physique (toute activité de calcul réellemen
 exécutée, généralement non observable par l'utilisateur), l'usage comptabilisé
 par un compteur ou export fournisseur, le volume facturé (montant commercial,
 qui ne se convertit pas en tokens sans donnée fournisseur), les déclarations de
@@ -1021,21 +1021,21 @@ Pour OpenAI, l'unification progressive des allocations ChatGPT/Codex annoncée
 comme démarrant en décembre 2026 concerne l'usage de ces produits qui consomme
 l'allocation partagée; la documentation officielle indique explicitement que
 les chats Instant n'en consomment pas. L'unification des allocations n'est donc
-pas une couverture exhaustive de l'activité physique, même après son déploiement
+pas une couverture exhaustive de l'activité physique, même après son déploiemen
 ([OpenAI Help Center, Understanding ChatGPT and Codex usage limits](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-usage-limits)).
 La portée de la fonction et de la période d'observation doit rester associée à
 chaque relevé. La même limite de couverture s'applique par méthode aux chats,
-agents, tâches automatiques, activités gratuites ou dites illimitées, et
+agents, tâches automatiques, activités gratuites ou dites illimitées, e
 opérations absentes des exports de tous les fournisseurs/plateformes.
 
 Une estimation de couverture peut ajouter au relevé des profils distincts,
 qualifiés par fournisseur/produit, modèle ou identité inconnue, profil
-d'utilisation, période, provenance et incertitude. Les données importées et
-leurs empreintes restent inchangées; les compléments sont séparés et ne sont
+d'utilisation, période, provenance et incertitude. Les données importées e
+leurs empreintes restent inchangées; les compléments sont séparés et ne son
 pas persistés comme compteurs fournisseur. Un complément chevauchant un scope
 importé ne s'ajoute pas sans confirmation explicite d'un périmètre disjoint.
-Les coûts facturés ne servent pas à reconstituer des tokens. Chaque profil est
-envoyé séparément à l'estimateur existant; seuls les indicateurs calculables et
+Les coûts facturés ne servent pas à reconstituer des tokens. Chaque profil es
+envoyé séparément à l'estimateur existant; seuls les indicateurs calculables e
 compatibles peuvent ensuite être additionnés. Les champs inconnus restent NA.
 Le volume consolidé des profils connus ne constitue pas un plafond de l'usage
 physique. Le volume potentiellement manquant est donc affiché comme inconnu,
@@ -1043,32 +1043,59 @@ jamais comme zéro.
 
 Cas historique illustratif propre à CleanMyMap : 15 milliards de tokens Codex
 déclarés, complétés par 5 milliards ChatGPT estimés sous l'hypothèse GPT-6.2
-Sol en raisonnement élevé du 4 décembre 2026, soit 20 milliards consolidés et
+Sol en raisonnement élevé du 4 décembre 2026, soit 20 milliards consolidés e
 une correction de 33,3 % par rapport aux 15 milliards initiaux. Les 5 milliards
 sont une hypothèse, non une mesure; le ratio n'est pas généralisable à d'autres
 personnes. Les modèles et périodes exacts de l'historique ne sont pas établis;
-aucun modèle unique n'est attribué à toute la période. Les profils Codex et
+aucun modèle unique n'est attribué à toute la période. Les profils Codex e
 ChatGPT sont simulés séparément avec le moteur existant.
 
 Le solveur de collecte retourne une trace indépendante
 `collection-solver-trace-v1`. Elle photographie l'entrée réellement remise au
 solveur, la version de science et d'hypothèses, les objectifs, plafonds, taux,
-parts de composition, filières, fractions traitées, rendements, facteurs et
-leurs provenances, ainsi que l'allocation retenue et les équations/limites du
-mode cible ou budget. Les taux conservent l'origine historique « Hypothèses
-élaborées par GPT-6.2 Sol en raisonnement élevé | 2026-12-04 », sans calibration
-expérimentale. Cette origine décrit les hypothèses, pas les facteurs ADEME ou
+parts de composition, filières, fractions traitées, rendements, facteurs e
+leurs provenances, ainsi que le profil mixte retenu et les équations/limites du
+mode cible ou budget. Les profils courants portent l'origine « GPT-6.2 Sol en
+raisonnement élevé | 2026-12-14 », sans calibration expérimentale. Cette origine
+décrit les hypothèses, pas les facteurs ADEME ou
 autres facteurs externes, dont la source, unité et version restent distinctes.
 EcoLogits ne calcule, ne valide ni ne compense les objectifs de collecte.
 
-Le solveur de collecte **V2.1** est le successeur unique du solveur 0+08. Il
-évalue jusqu'à 101 positions de préférence, mais garde trois objectifs
-indépendants : bénéfice carbone comparatif conditionnel, eau nette ACV seulement
-si un facteur compatible existe, et nombre entier de mégots. Le risque
+Le solveur de collecte **V2.2** conserve le moteur V2 et remplace son balayage
+de 101 allocations par trois profils mixtes fixes. Les hypothèses versionnées
+`collection-mixed-profiles-v3.0` sont élaborées par GPT-6.2 Sol en raisonnemen
+élevé le 14 décembre 2026 et ne sont pas calibrées expérimentalement. Chaque
+profil associe 5 kg/h hors mégots à 300, 200 ou 100 mégots/h. Pour 1,5 heure
+par participant, cela donne 7,5 kg et respectivement 450, 300 ou 150 mégots.
+Pour H heures-personnes, M = 5 × H et N = floor(M × ratio), avec ratio 60, 40
+ou 20 mégots/kg. Les deux flux sont simultanés : les durées ne s'additionnen
+pas. Les anciens taux v2.0 et traces historiques restent préservés et ne son
+pas réinterprétés comme profils courants.
+
+Les sensibilités de composition, de recyclage, de traitement et de rendemen
+restent indépendantes des trois profils. La résolution temporelle distingue
+période de consommation IA, horizon de réalisation, disponibilité individuelle,
+durée d'une cleanwalk, effectifs, événements et préparation (hors collecte).
+Le nombre d'événements ne multiplie pas automatiquement la disponibilité :
+les heures-personnes cumulées de plusieurs événements nécessitent une
+disponibilité cumulée explicitement fournie. Les budgets individuels indicatifs
+sont modifiables (jour 1 h, semaine 2 h, mois 4 h, trimestre 6 h, semestre 8 h,
+année 10 h). Le seuil de diversification 10 heures-personnes est indicatif e
+modifiable, pas un plafond collectif.
+
+Le solveur distingue objectif théorique, scénario réalisable et écarts par
+indicateur. Les plafonds de matériaux, mégots, temps, filières et sécurité
+restent applicables sans modifier le profil sélectionné. Quand les quantités
+accessibles ne sont pas déclarées, la faisabilité reste `UNKNOWN`; leur absence
+ne constitue ni zéro ni une preuve de disponibilité. Les bénéfices inconnus
+restent `NA` et un objectif partiellement documenté n'est pas déclaré atteint.
+Les trois profils gardent les objectifs indépendants : bénéfice carbone
+comparatif conditionnel, eau nette ACV seulement si un facteur compatible
+existe, et nombre entier de mégots. Le risque
 proxy historique de risque hydrique est lu depuis `IMPACT_PROXY_CONFIG` et sa
 version effective est tracée; ce volume potentiellement exposé n'est ni une
 quantité d'eau consommée ACV, ni une eau réellement dépolluée. Il ne constitue
-pas une cible d'économie d'eau. Les hypothèses de rendement, composition, récupération et
+pas une cible d'économie d'eau. Les hypothèses de rendement, composition, récupération e
 incorporation sont versionnées mais non calibrées (« Inventé par GPT 6.2 sol
 élevé ») ; l'optimum est limité aux positions explorées. Le bilan comparatif
 BNR 2021 est porté par kg de matière secondaire effectivement incorporée, pas
@@ -1089,12 +1116,10 @@ contribuent pas comme s'il s'agissait d'aluminium.
 Le dossier [`19_SCENARIOS_OPENAI_15_MILLIARDS_ET_FIN_DE_VIE.md`](../specs/empreinte-ia/SPECIFICATIONS_PLAN/19_SCENARIOS_OPENAI_15_MILLIARDS_ET_FIN_DE_VIE.md)
 est une référence `PLAN/HISTORY` des calculs IA et collecte V1, pas une fixture
 numérique du solveur V2. La seule reprise explicite des rendements terrain
-`9,9 kg/person-hour` et `380 butts/person-hour` est leur emploi comme bornes
-`high` hypothétiques de `collection-assumptions-v2.0`; ils ne sont ni des
-mesures ni des maxima physiques. V2 utilise `5 kg/person-hour` et
-`180 butts/person-hour` au niveau central. Le panneau propose initialement un
+`9,9 kg/person-hour` et `380 butts/person-hour` reste historique et ne pilote
+plus le solveur courant. Le panneau propose initialement un
 mix synthétique `50/10/40`, modifiable par l'utilisateur dans les neuf lignes
-de caractérisation massique canoniques. Aucune catégorie terrain n'est
+de caractérisation massique canoniques. Aucune catégorie terrain n'es
 précochée comme observée. Les parts saisies totalisent au plus
 100 %; le reliquat est conservé comme masse non caractérisée, sans facteur.
 Pour chaque matériau, la part orientée vers le recyclage, la fraction traitée
@@ -1105,17 +1130,17 @@ et sa part orientée vers le recyclage (`0,60`) sont deux paramètres distincts,
 pas une reprise du `0,70` d'incorporation unique de V1. Les scénarios IA de
 15 milliards de tokens, leurs facteurs d'énergie et les heures, pourcentages
 et résultats V1 ne paramètrent pas V2. Les facteurs ADEME V2 proviennent du
-registre avec leurs unités par kg MPR; le facteur fournisseur mégot
+registre avec leurs unités par kg MPR; le facteur fournisseur mégo
 `0,0035 kgCO2/butt` garde la qualification de déclaration fournisseur, distincte
-de `kgCO2e`, et n'est pris en compte qu'après sélection explicite d'une part
+de `kgCO2e`, et n'est pris en compte qu'après sélection explicite d'une par
 orientée vers la filière spécialisée compatible et acceptation explicite de la
-comparabilité CO₂/CO₂e. La répartition des destinations et le traitement
+comparabilité CO₂/CO₂e. La répartition des destinations et le traitemen
 conditionnel sont affichés séparément; les fractions exploratoires 30 %, 60 %
-et 90 % proviennent des hypothèses versionnées `collection-assumptions-v2.0`.
+et 90 % proviennent des hypothèses versionnées `collection-mixed-profiles-v3.0`.
 Le nombre collecté, le traitement conditionnel, le bénéfice comparatif éventuel,
 le risque de pollution potentielle et l'eau nette ACV (NA en l'absence de
 facteur compatible) restent des restitutions distinctes. Les connaissances
-toxicologiques citées pour nicotine, métaux, écotoxicité, transfert au sol et
+toxicologiques citées pour nicotine, métaux, écotoxicité, transfert au sol e
 microplastiques décrivent des études délimitées; elles ne définissent aucun
 coefficient universel de toxicité ou d'eau dépolluée, ni un effet général
 quantifié sur la biodiversité. Ces facteurs ne s'appliquent pas aux sachets de
@@ -1128,9 +1153,9 @@ Le panneau interactif est accessible dans `/methodologie` et depuis
 reste distinct de l'estimation personnelle. Dans Rapports, une seule estimation
 courante ou un seul snapshot actif owner-scoped est sélectionné ; aucune
 addition, écriture d'historique ou persistance de scénario n'est ajoutée par le
-solveur. Les protections terrain restent canoniques : catégories et
+solveur. Les protections terrain restent canoniques : catégories e
 `collectionAllowed` viennent du catalogue/adaptateur de sécurité, le verre
-cassé est exclu et aucune filière, matière ou facteur métallique n'est déduit
+cassé est exclu et aucune filière, matière ou facteur métallique n'est dédui
 d'une catégorie générique.
 Le résultat est comparatif et pédagogique, jamais une compensation.
 
@@ -1139,7 +1164,7 @@ de mesure requise produit `UNKNOWN`; un mécanisme nul face à une cible positiv
 produit `INFEASIBLE`; un plafond d'heures-personne choisi par l'utilisateur
 peut produire `OVER_BUDGET`. Les sorties décrivent des scénarios et des
 analogies, jamais une neutralisation, un crédit carbone ou une économie d'eau
-physique. La projection retourne aussi la version des règles de collecte et
+physique. La projection retourne aussi la version des règles de collecte e
 les versions effectives des facteurs BNR, fournisseur et proxy terrain.
 L'ancien ratio de « cleanwalks équivalentes » n'est pas utilisé.
 
@@ -1163,31 +1188,31 @@ Les déclarations personnelles facultativement enregistrées sous
 `/reports?tab=empreinte-ia`
 sont des données privées owner-scoped, distinctes des mesures du site, des KPI
 terrain, de la gamification et des snapshots environnementaux du projet. Leur
-normalisation est versionnée (`personal-ai-declaration-v1`) et le snapshot
+normalisation est versionnée (`personal-ai-declaration-v1`) et le snapsho
 conserve séparément la version méthodologique et la provenance des facteurs :
 `methodology_version` identifie la méthode, tandis que `factor_version` liste
 les identifiants/versions du registre effectivement appliqués ou la raison
-explicite de leur indisponibilité. Une région d'inférence normalisée vaut
+explicite de leur indisponibilité. Une région d'inférence normalisée vau
 `null`, `UNKNOWN` ou un code ISO 3166-1 alpha-2 valide; un facteur régional
-compatible absent laisse le résultat carbone en `NA`. Les champs inconnus restent
+compatible absent laisse le résultat carbone en `NA`. Les champs inconnus resten
 `null`; les comptes et catégories
 de tokens explicites à zéro restent `0`. EcoLogits n'est consommé que par une
 requête explicitement qualifiée et non par un agrégat de période. Aucun prompt,
 contenu de conversation, facture, credential ou identifiant brut de compte
-fournisseur n'est stocké. L'utilisateur peut modifier, exclure, réactiver et
-supprimer chaque déclaration; aucune compensation carbone ou hydrique n'est
+fournisseur n'est stocké. L'utilisateur peut modifier, exclure, réactiver e
+supprimer chaque déclaration; aucune compensation carbone ou hydrique n'es
 revendiquée.
 
 Lorsqu'une déclaration est simulée par la matrice, son contrat conserve
 `scenarioSelection` (version, profil U1/U2/U3 ou reconstruction observée,
-qualification du profil, PUE et qualification, niveau natif de raisonnement et
+qualification du profil, PUE et qualification, niveau natif de raisonnement e
 qualification documentaire). Le serveur reconstruit la matrice depuis les
 compteurs de la déclaration et ces choix, vérifie les qualifications, puis
 produit le snapshot central du profil sélectionné; les impacts fournis par le
 client ne sont jamais une entrée de calcul. Le snapshot enregistré et la cible
 transmise au solveur V2 proviennent ainsi du même résultat serveur. Une
 déclaration historique sans sélection garde son snapshot et son chemin de
-recalcul historique. Les simulations interactives de `/methodologie` signalent
+recalcul historique. Les simulations interactives de `/methodologie` signalen
 explicitement les saisies intermédiaires invalides, les ventilations de tokens
 incohérentes et les PUE hors de `[1, 5]`, en français comme en anglais.
 
@@ -1198,7 +1223,7 @@ de la langue et du modèle/tokenizer. Sans conversion empirique documentée,
 l'énergie, le CO₂e et l'eau attribués à l'usage personnel restent `NA`. Les
 scénarios bas/central/haut affichés à part décrivent uniquement une référence
 hypothétique d'un million de tokens selon les facteurs versionnés. Une région
-choisie pour cette simulation est explicitement hypothétique. Le statut gratuit
+choisie pour cette simulation est explicitement hypothétique. Le statut gratui
 ou abonnement, son prix et ses quotas ne sont pas des entrées énergétiques.
 Les usages image/audio sont conservés séparément sans impact quantifié. Cette
 voie ne peut jamais revendiquer de conformité EcoLogits.
@@ -1206,9 +1231,9 @@ voie ne peut jamais revendiquer de conformité EcoLogits.
 **Référence hydrique OpenAI 2026 (scénario distinct).** Le [rapport du 9 décembre
 2026](https://cdn.openai.com/pdf/inference-energy-and-water-use.pdf), section 4
 et tableau 1, estime l'eau consommée par interaction ChatGPT/Codex entière en
-juillet 2026. Le registre conserve médiane, moyenne et P90, respectivement
+juillet 2026. Le registre conserve médiane, moyenne et P90, respectivemen
 0,002 / 0,97 / 1 mL sur site et 0,91 / 11 / 11 mL pour l'électricité des sites
-américains. La variante américaine sans allocation hydroélectrique est
+américains. La variante américaine sans allocation hydroélectrique es
 0,55 / 5,7 / 4,9 mL. La médiane sert de référence basse illustrative, pas de
 borne statistique ou physique. Le nombre d'interactions déclaré peut être
 multiplié par ces facteurs; aucun compteur API, profil hypothétique de requêtes
@@ -1234,8 +1259,8 @@ son million de tokens hypothétique, jamais sur les échanges personnels.
 
 Le tableau 1 publie aussi l'énergie totale allouée par interaction : médiane
 0,33 Wh, moyenne 2,9 Wh et P90 2,7 Wh. Le corpus comprend des interactions
-utilisateur ChatGPT/Codex de juillet 2026 avec des modalités texte, image et
-audio; le périmètre inclut serveurs, mémoire, réseau, refroidissement et
+utilisateur ChatGPT/Codex de juillet 2026 avec des modalités texte, image e
+audio; le périmètre inclut serveurs, mémoire, réseau, refroidissement e
 capacité inactive. Ces repères indépendants sont montrés à côté de l'eau, sans
 les convertir en facteur par token ni les attribuer à un usage personnel ou à
 un autre fournisseur. Ils peuvent diverger d'une simulation hybride de longs
@@ -1243,10 +1268,10 @@ contextes lorsque les compteurs d'entrée omettent les tokens de cache lus :
 EcoLogits reste inchangé et conserve ses propres facteurs et résultats.
 
 Un scénario sauvegardé porte le type `SELF_REPORTED_CHAT_USAGE` dans la table
-privée existante, avec provenance utilisateur, et conserve les tokens et
+privée existante, avec provenance utilisateur, et conserve les tokens e
 l'énergie à `null`. La période est requise pour sa sauvegarde. Une contrainte
 owner-scoped empêche son double comptage avec une déclaration/import actif
-chevauchant de même fournisseur; la résolution passe par exclusion et
+chevauchant de même fournisseur; la résolution passe par exclusion e
 rapprochement explicites.
 
 **Comparaisons climatiques cloud et contributions volontaires.** Le panneau
@@ -1254,7 +1279,7 @@ utilise une seule estimation qualifiée et les kWh site déjà calculés (aucune
 nouvelle application du PUE). À énergie site constante, la référence France
 2025 multiplie ces kWh par le facteur de consommation RTE 2025, et la référence
 USA par le proxy historique américain versionné du registre. Aucune région
-inconnue ne reçoit un facteur par défaut; ses émissions attribuables restent
+inconnue ne reçoit un facteur par défaut; ses émissions attribuables resten
 `NA`. Les usages locaux, mixtes ou sans environnement cloud établi sont hors
 périmètre. Il s'agit d'une comparaison de réseau, non de modèles de qualité
 équivalente, d'une mesure d'infrastructure ou d'une ACV complète. L'ACV
@@ -1267,7 +1292,7 @@ Les références de prix, dates, devises, méthodes et liens sont possédées pa
 `ai-climate-contributions.ts` (prix commerciaux, pas des facteurs physiques).
 Montant indicatif = cible kgCO₂e / 1000 × prix par tonne; devises séparées,
 minimums et disponibilité à vérifier. Les contributions à des projets, les
-émissions évitées, les retraits certifiés et leur livraison effective sont
+émissions évitées, les retraits certifiés et leur livraison effective son
 séparés. Le Label bas-carbone n'a pas de tarif universel. Le bénévolat, le
 réemploi et la restauration de milieux n'ont pas d'attribution carbone sans
 preuve spécifique. La distance automobile est une comparaison pédagogique
@@ -1281,7 +1306,7 @@ national Citeo 2024 (source :
 https://bo.citeo.com/sites/default/files/2025-09/250827_SC_RA_CITEO_2025_WEB.pdf#page=55) est une
 statistique de recyclage d'emballages, non un taux de recyclabilité intrinsèque
 ou une probabilité applicable aux déchets trouvés. Le classement illustratif
-est par kg collecté selon la part orientée, la part traitée, le rendement
+est par kg collecté selon la part orientée, la part traitée, le rendemen
 d'incorporation et le facteur BNR par kg MPR; les objets d'une même matière
 partagent le facteur. Les consignes de tri locales et règles de sécurité
 restent prioritaires. Le graphique comparatif des masses relit les flux
@@ -1294,24 +1319,24 @@ recyclage désactivé et résidu non caractérisé restent distincts. Aucune
 modification des équations, décisions, traces ou snapshots du solveur V2.
 
 **Taux territoriaux et composition résiduelle additionnelle.** Les statistiques
-`collection-territorial-references.ts` sont des repères massiques datés et
+`collection-territorial-references.ts` sont des repères massiques datés e
 sourcés, jamais des facteurs physiques ni des paramètres automatiques du
 solveur. Le recyclage global (recyclage matière et organique / tous déchets du
 périmètre), le captage (collecte séparée / gisement de la filière), la sortie
 du tri (masse dirigée au recyclage / collecte entrante), la part dirigée au
-recyclage rapportée au gisement, les taux REP emballages/papiers et le rendement
+recyclage rapportée au gisement, les taux REP emballages/papiers et le rendemen
 de réincorporation (MPR / masse traitée) restent distincts. Aucune multiplication
 aveugle de ces taux, aucune imputation nationale à une commune. Les taux de
 captage Paris sont bruts selon le RPQS; MODECOM France métropolitaine cible
 les flux conformes, hors déchèteries. Les périmètres et millésimes des taux
 globaux diffèrent; le RPQS Paris 2025 est publié mais non vérifié dans ce lot.
 Le potentiel de valorisation du bac gris n'est pas la composition des déchets
-de rue et ne mesure pas leur recyclabilité. Les sources et dénominateurs sont
+de rue et ne mesure pas leur recyclabilité. Les sources et dénominateurs son
 portés par le référentiel contextuel, pas dupliqués en coefficients BNR.
 
 La composition additionnelle `residual-composition-2026.12-v1` est une
 hypothèse utilisateur non calibrée : r = masse d'ordures résiduelles ajoutées /
-masse hors flux résiduel additionnel et hors mégots. Par défaut r = 0,5, soit
+masse hors flux résiduel additionnel et hors mégots. Par défaut r = 0,5, soi
 1/3 de la masse totale hors mégots; 50 % du total correspond à r = 1. Les parts
 existantes (y compris les refus et le reliquat non caractérisé) sont multipliées
 par 1/(1+r), le flux `mixed-residual-extra` reçoit r/(1+r). Les fractions
@@ -1320,7 +1345,7 @@ Ce flux utilise la catégorie terrain `mixed_residual`, uniquement après
 confirmation de son admissibilité par le catalogue de sécurité. Il n'est pas
 une nouvelle catégorie de pesée ou de caractérisation persistée, et ne
 s'ajoute pas à un `householdWasteKg` déjà inclus. Les observations et le
-contrat de mesure des Actions ne changent pas. Les déchets ménagers qui sont
+contrat de mesure des Actions ne changent pas. Les déchets ménagers qui son
 identifiés comme recyclables restent dans les flux matière; aucun tri de sac
 fermé ni manipulation de contenu inconnu n'est autorisé. Le ratio peut être
 nul, ou changé par l'utilisateur; la productivité est en kg total hors mégots.
@@ -1334,7 +1359,7 @@ récupération et stockage ne donnent aucun crédit BNR. Le diagramme parisien
 avec récupération d'énergie; il ne constitue pas une preuve de destination
 pour un ramassage. Les émissions induites du flux résiduel supplémentaire sont estimables par
 proxy (registre `waste_treatment`), séparément du solveur. Les crédits réels
-de substitution énergétique et le bénéfice net contre abandon restent `NA`. Une comparaison climatique nette exigerait composition (notamment
+de substitution énergétique et le bénéfice net contre abandon restent `NA`. Une comparaison climatique nette exigerait composition (notammen
 carbone fossile), transport marginal, émissions de traitement, énergie
 substituée et scénario sans ramassage sur frontière et horizon compatibles.
 Aucun de ces postes n'est déduit des taux territoriaux ni ajouté au BNR.
@@ -1345,7 +1370,7 @@ incohérence de masse ou de flux rend le registre indisponible. Pour une masse
 collectée C, orientée et traitée T, réincorporée I (avec 0 <= I <= T <= C),
 C - T est la fraction non traitée, de destination non démontrée, et T - I
 est une perte après traitement. Les pertes après traitement ne sont pas
-facturées une seconde fois via un proxy OMR, car le périmètre du BNR et
+facturées une seconde fois via un proxy OMR, car le périmètre du BNR e
 leur devenir doivent être vérifiés. Les autres flux non recyclés et le
 résidu additionnel sont comptés une seule fois; le réemploi et les filières
 spécialisées restent distincts. La masse résiduelle identifiée (hors mégots)
@@ -1364,7 +1389,7 @@ avec les données révisées ou les millésimes des autres publications.
 **Traitement résiduel, énergie et biodiversité.** Le panneau annexe distingue le flux `mixed-residual-extra`, les autres flux
 non orientés au recyclage et la fraction orientée mais non traitée de la
 position choisie (elle peut ne pas satisfaire les contraintes). Les facteurs ADEME repris par la Banque de
-France (rapport 2024, publié 2025) sont des impacts induits de collecte et
+France (rapport 2024, publié 2025) sont des impacts induits de collecte e
 traitement OMR : 0,374 kgCO₂e/kg pour incinération, 0,412 pour stockage. Ils
 ne sont ni des émissions directes de cheminée ni des mesures des déchets de
 rue. Les deux scénarios de filière et leur différence ne prouvent aucun
@@ -1378,23 +1403,23 @@ la destination réelle.
 
 Le rapport Syctom 2024, p. 72, décrit 1710753 t incinérées dans ses trois
 installations, 2425517 MWh de vapeur et 155251 MWh électriques vendus.
-MWh/t = kWh/kg; extrapolation moyenne à la masse hypothétiquement entièrement
+MWh/t = kWh/kg; extrapolation moyenne à la masse hypothétiquement entièremen
 incinérée avec récupération, pas rendement marginal. La substitution brute
 illustrative combine cette énergie et les anciens facteurs ADEME chaleur
 0,279 et électricité 0,084 kgCO₂e/kWh. Ces facteurs historiques non datés ne
-décrivent pas la substitution actuelle, et le résultat n’est pas déduit
+décrivent pas la substitution actuelle, et le résultat n’est pas dédui
 automatiquement des émissions induites ni du bilan IA. Le seuil chaleur
 seule est le rapport facteur incinération / kWh chaleur par kg; le
 contrefactuel sans ramassage n’est pas établi.
 
-Les services écosystémiques (régulation, approvisionnement, culturels) sont
+Les services écosystémiques (régulation, approvisionnement, culturels) son
 présentés séparément. Le suivi OSPAR peut quantifier objets/100 m, objets/m²
 et masses par matière avant/après avec même protocole. Le module facultatif
 `collection-ecosystem-monitoring.ts` utilise deux comptages entiers sur un
 même périmètre et un même protocole explicitement confirmés, et une surface
 ou longueur positive si disponible. Différence signée avant - après, taux
 relatif seulement si avant > 0, densités sans conversion en carbone ou
-valeur monétaire. Les observations restent locales à l'interface et ne sont
+valeur monétaire. Les observations restent locales à l'interface et ne son
 pas enregistrées. Les effets sur les
 fonctions écologiques et leur valeur monétaire nécessitent une étude locale.
 La valeur de l’action pour le climat (France Stratégie 2025, 256 €2023/tCO₂e)
@@ -1417,7 +1442,7 @@ nouvelle équation du solveur, compensation carbone, récompense ou persistance.
 ## Repères de traçabilité des transformations scientifiques
 
 Ce tableau est un index de découverte du code et des preuves, non un second
-registre de facteurs. Les coefficients, unités, versions, hypothèses et
+registre de facteurs. Les coefficients, unités, versions, hypothèses e
 limitations restent dans les sections propriétaires et les registres runtime.
 Les chemins ci-dessous sont relatifs à `apps/web/src/lib/`.
 
@@ -1437,7 +1462,7 @@ Le couplage entre versions TypeScript et migrations SQL est contrôlé par `npm 
 La chaîne scientifique doit conserver une identité de source, la distinction
 mesuré/déclaré/dérivé/proxy/NA, la version effectivement utilisée, le périmètre,
 les unités et la politique d'arrondi. Une projection de rapport n'est pas une
-nouvelle mesure. Une projection publique ne doit pas recalculer silencieusement
+nouvelle mesure. Une projection publique ne doit pas recalculer silencieusemen
 une version historique. Pour un changement de formule, suivre les consommateurs
 et les migrations, ainsi que `scripts/checks/check-scientific-formula-version.mjs`
 et les tests de versionnement concernés. Un test nommé integration n'est pas
@@ -1450,9 +1475,9 @@ Le simulateur de collecte V2 expose les scénarios bas, central et haut de
 dans le parcours. Les valeurs, unités, notes, sources, version et provenance
 portées par ce registre restent la référence; un scénario choisi ou personnalisé
 ne constitue jamais une observation. L’analyse réutilise le solveur V2 intégré
-et ne change aucune équation ni aucun facteur physique. Les variations sont
+et ne change aucune équation ni aucun facteur physique. Les variations son
 univariées autour de l'entrée courante et gardent sa composition, ses objectifs,
-ses destinations, ses facteurs et son contexte. Une variation de recyclage est
+ses destinations, ses facteurs et son contexte. Une variation de recyclage es
 marquée incompatible si aucune filière de recyclage n'est présente.
 
 Pour chaque indicateur, la solidité S/10 est la note documentaire de
@@ -1477,7 +1502,7 @@ illustrative en observation.
 
 Les rendements exploratoires de 2/5/9,9 kg de déchets hors mégots par
 personne-heure et de 60/180/380 mégots par personne-heure portent la provenance
-« Inventé par GPT 6.2 sol élevé », datée du 4 décembre 2026; ils restent
+« Inventé par GPT 6.2 sol élevé », datée du 4 décembre 2026; ils resten
 `HYPOTHESIS/PROXY`, non calibrés et non probabilistes. Le scénario haut de
 9,9 kg/h est rapproché du calcul écossais de 1,5 sac de 6,6 kg/h, contexte
 britannique, tandis que 175 mégots/h à Anchorage et environ 378 mégots/h sur un
@@ -1491,7 +1516,7 @@ Les fractions d'orientation vers recyclage et d'incorporation (0,30/0,60/0,90
 et 0,50/0,75/0,90), ainsi que la fraction traitée dans une filière mégots
 sélectionnée (0,30/0,60/0,90), sont des choix exploratoires, S=1/10; aucune
 n'est un taux national ou une mesure industrielle. Le mix central historique
-50 % plastique / 10 % aluminium / 40 % verre et ses variantes 70/5/25 et
+50 % plastique / 10 % aluminium / 40 % verre et ses variantes 70/5/25 e
 30/30/40 sont des compositions fictives S=1/10 pour analyse de sensibilité,
 jamais des mélanges observés.
 
@@ -1502,9 +1527,9 @@ qualifie la source dans ce périmètre, pas la probabilité de recyclage d'une
 collecte inconnue. Sources primaires :
 [ADEME, plastique](https://economie-circulaire.ademe.fr/bnr/plastiques),
 [aluminium](https://economie-circulaire.ademe.fr/bnr/aluminium),
-[verre](https://economie-circulaire.ademe.fr/bnr/verre) et
+[verre](https://economie-circulaire.ademe.fr/bnr/verre) e
 [rapport BNR 2012–2021](https://presse.ademe.fr/wp-content/uploads/2024/03/Bilan-national-du-recyclage-2012-2021.pdf).
-Le bénéfice n'est attribuable qu'à la matière comparable effectivement
+Le bénéfice n'est attribuable qu'à la matière comparable effectivemen
 incorporée; aucun poste ne doit être compté deux fois.
 
 Le proxy historique `500 L_risk/mégot` conserve S=1/10, et non 3/10. L'ADEME
@@ -1537,7 +1562,7 @@ avec limites; 7–8 source robuste au périmètre compatible; 9 convergence
 validée; 10 mesure directement applicable, traçable et avec incertitude
 documentée. Pour chaque variation isolée, `D=max(|(Y_bas−Y_c)/Y_c|,
 |(Y_haut−Y_c)/Y_c|)`, `I=10×min(1,D)` et `P=(10−S)×I/10`. La solidité
-pondérée est `sum(S×D)/sum(D)` pour les seules sensibilités renseignées et
+pondérée est `sum(S×D)/sum(D)` pour les seules sensibilités renseignées e
 comparables; elle n'utilise pas l'influence plafonnée I comme poids. Zéro
 central, faisabilité modifiée, donnée absente, dénominateur nul ou frontière
 incompatible rend l'indicateur et l'agrégat `NA`, avec la raison conservée.
@@ -1564,7 +1589,7 @@ de sources, ne permet donc pas d'inférer un rendement horaire par tâche.
 
 Une calibration future devra s'appuyer progressivement sur observations
 terrain vérifiables qui relient, dans une même action et une période définie,
-la quantité collectée pesée/comptée, le nombre de personnes ayant réellement
+la quantité collectée pesée/comptée, le nombre de personnes ayant réellemen
 effectué la tâche, leur durée effective affectée à cette tâche, le type de
 déchet, le contexte et les conditions pertinentes, avec provenance, unité,
 contrôle qualité et couverture des valeurs manquantes. Les déchets et mégots
@@ -1572,9 +1597,9 @@ nécessitent des durées de tâche séparées pour estimer des rendements distin
 Les agrégats actuels peuvent informer un niveau de référence par unité, mais ne
 remplacent pas ces observations. La durée totale d'une action ne suffit pas à
 attribuer des heures-personnes à une tâche. Tant que les mesures compatibles
-ne sont pas disponibles et validées, conserver les valeurs hypothétiques et
+ne sont pas disponibles et validées, conserver les valeurs hypothétiques e
 leurs notes d'origine; remplacer ensuite les hypothèses une à une, versionner
 le paramètre et la formule, garder la provenance, comparer l'ancien et le
 nouveau résultat et documenter toute rupture de frontière ou de couverture.
 
-L'intégration produit expose quatre usages du même moteur : minimisation de l'effort requis pour les objectifs actifs via `solveAiCleanwalkGoalsV2`, maximisation du bénéfice carbone connu sous un plafond horaire via `maximizeCarbonInBudgetV2`, préparation d'une priorité écologique locale par `classifyLocalCollectionCandidates` et répartition personnalisée par le pourcentage d'effort préféré. La classification locale suit les catégories observées, leur ordre déclaré et la politique de sécurité existante; elle ne calcule aucun score ni facteur de toxicité et ne change pas les équations du solveur. Le mode budget demande un plafond saisi. La meilleure position reste le meilleur résultat admissible parmi les 101 positions inspectées, jamais un optimum global démontré. L'estimation EcoLogits et les méthodes complémentaires CleanMyMap demeurent des sources distinctes de paramètres d'entrée, sans fusion de leurs frontières physiques ou provenances. Les dimensions humaines, sociales, géopolitiques et territoriales non commensurables sont orientées vers les ressources pédagogiques `/learn/comprendre`; elles ne sont converties ni en CO₂e ni en équivalent de collecte.
+L'intégration produit expose quatre usages du même moteur : minimisation de l'effort requis pour les objectifs actifs via `solveAiCleanwalkGoalsV2`, maximisation du bénéfice carbone connu sous un plafond horaire via `maximizeCarbonInBudgetV2`, préparation d'une priorité écologique locale par `classifyLocalCollectionCandidates` et sélection d'un des trois profils mixtes fixes. La classification locale suit les catégories observées, leur ordre déclaré et la politique de sécurité existante; elle ne calcule aucun score ni facteur de toxicité et ne change pas les équations du solveur. Le mode budget utilise un plafond horaire explicite ou le plafond dérivé des disponibilités déclarées dans le calendrier; une série d'événements sans disponibilité cumulée vérifiée demeure inconnue. Le mode budget compare uniquement les trois profils fixes et ne revendique aucun optimum global. L'estimation EcoLogits et les méthodes complémentaires CleanMyMap demeurent des sources distinctes de paramètres d'entrée, sans fusion de leurs frontières physiques ou provenances. Les dimensions humaines, sociales, géopolitiques et territoriales non commensurables sont orientées vers les ressources pédagogiques `/learn/comprendre`; elles ne sont converties ni en CO₂e ni en équivalent de collecte.

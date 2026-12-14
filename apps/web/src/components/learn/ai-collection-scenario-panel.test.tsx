@@ -10,11 +10,11 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let container: HTMLDivElement;
 let root: Root;
 
-async function mount() {
+async function mount(isFrench = true) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  await act(async () => { root.render(<AiCollectionScenarioPanel carbonTargetKgCo2e={0} sourceLabel="test" isFrench />); });
+  await act(async () => { root.render(<AiCollectionScenarioPanel carbonTargetKgCo2e={0} sourceLabel="test" isFrench={isFrench} />); });
 }
 
 async function changeInput(input: HTMLInputElement, value: string) {
@@ -63,6 +63,20 @@ afterEach(async () => {
 });
 
 describe("AiCollectionScenarioPanel interactions", () => {
+  it("renders the mixed-profile and time controls in English", async () => {
+    await mount(false);
+    expect(container.textContent).toContain("Hypothetical mixed profile");
+    expect(container.textContent).toContain("AI consumption and delivery time");
+    expect(container.textContent).toContain("Verified cumulative availability");
+    expect(container.textContent).not.toContain("101 scanned positions");
+  });
+
+  it("keeps multi-event feasibility unknown without verified cumulative availability", async () => {
+    await mount();
+    await setLabeledInput("Nombre de cleanwalks", "3");
+    expect(container.textContent).toContain("Disponibilité cumulée inconnue : les événements multiples ne sont pas additionnés.");
+    expect(container.textContent).not.toContain("Statut : Scénario réalisable");
+  });
   it("updates recycling charts from the existing composition controls and the selected estimate", async () => {
     await mount();
     const cloudEstimate = { executionEnvironment: "cloud_api", physicalTotals: { facilityEnergyKwh: 345, operationalKgCo2e: 120.75 } };
@@ -122,24 +136,26 @@ describe("AiCollectionScenarioPanel interactions", () => {
     expect(container.querySelector('a[href="/learn/comprendre"]')?.textContent).toContain("Explorer les ressources pédagogiques");
   });
 
-  it("shows feasible selected and optimal positions when carbon is disabled and only the butt target applies", async () => {
+  it("keeps availability unknown until accessible quantities are declared", async () => {
     await mount();
     await observeDefaultCompositionCategories();
     await setCheckbox("Confirmer que le flux verre", true);
     await setCheckbox("Comparer au carbone opérationnel", false);
 
-    expect(container.textContent).toContain("Statut : Scénario réalisable");
+    expect(container.textContent).toContain("Statut : Données insuffisantes");
     expect(container.textContent).toContain("Disponibilité localeAucune quantité mesurée fournie");
-    expect(container.textContent).toContain("Position choisie · 50 %");
-    expect(container.textContent).toContain("Meilleure position parmi les 101 positions explorées ·");
+    expect(container.textContent).toContain("Position choisie · Central");
     expect(container.textContent).toContain("Eau indépendanteObjectif désactivé");
     expect(container.textContent).toContain("Le proxy de risque hydrique ne mesure pas un volume réellement dépollué");
-    expect(container.textContent).toContain("Les objectifs de collecte reposent sur des hypothèses élaborées par GPT-6.2 Sol en raisonnement élevé le 4 décembre 2026.");
+    expect(container.textContent).toContain("Les objectifs de collecte reposent sur des profils élaborés par GPT-6.2 Sol en raisonnement élevé le 14 décembre 2026.");
     expect(container.textContent).toContain("EcoLogits ne calcule ni ne valide ces objectifs.");
     const traceElement = [...container.querySelectorAll("pre")].find((pre) => pre.textContent?.includes("waterRiskProxy"));
     expect(traceElement).toBeTruthy();
     const trace = JSON.parse(traceElement!.textContent!) as { assumptions: { waterRiskProxy: { value: number; solidity: number } } };
     expect(trace.assumptions.waterRiskProxy).toMatchObject({ value: 500, solidity: 1 });
+    await setLabeledInput("Masse totale maximale accessible", "7.5");
+    await setLabeledInput("Mégots entiers accessibles", "450");
+    expect(container.textContent).toContain("Statut : Scénario réalisable");
   });
 
   it("keeps budget-mode status tied to the budget result while retaining real independent target status", async () => {
@@ -150,17 +166,17 @@ describe("AiCollectionScenarioPanel interactions", () => {
     await changeInput([...container.querySelectorAll<HTMLInputElement>("input")].find((input) => input.closest("label")?.textContent?.includes("Plafond de temps volontaire"))!, "2");
     await setLabeledSelect("Mode de planification", "budget");
 
-    expect(container.textContent).toContain("Statut : Scénario réalisable");
-    expect(container.textContent).toContain("Meilleure position parmi les 101 positions explorées");
-    expect(container.textContent).toContain("Mégots indépendantsScénario réalisable");
+    expect(container.textContent).toContain("Statut : Données insuffisantes");
+    expect(container.textContent).not.toContain("Meilleure position parmi les 3 profils mixtes");
+    expect(container.textContent).toContain("Mégots indépendantsDonnées insuffisantes");
     expect(container.textContent).toContain("Eau indépendanteObjectif désactivé");
   });
 
-  it("exposes all four planning modes and routes local priorities through the canonical safety classifier", async () => {
+  it("exposes supported planning modes and routes local priorities through the canonical safety classifier", async () => {
     await mount();
     const mode = [...container.querySelectorAll("select")].find((item) => item.getAttribute("aria-label") === "Mode de planification");
     expect(mode).toBeTruthy();
-    expect([...mode!.options].map((option) => option.value)).toEqual(["effort", "budget", "local", "custom"]);
+    expect([...mode!.options].map((option) => option.value)).toEqual(["effort", "budget", "local"]);
     await observeDefaultCompositionCategories();
     await setCheckbox("Confirmer que le flux verre", true);
     await setLabeledSelect("Mode de planification", "local");
@@ -168,8 +184,7 @@ describe("AiCollectionScenarioPanel interactions", () => {
     expect(container.textContent).toContain("Priorité locale déclarée, sans score de toxicité");
     expect(container.textContent).toContain("Plastique");
     expect(container.textContent).toContain("À signaler ou confier à une filière spécialisée: Pile et batterie");
-    await setLabeledSelect("Mode de planification", "custom");
-    expect([...container.querySelectorAll("input[type=range]")]).toHaveLength(1);
+    expect([...container.querySelectorAll("input[type=range]")]).toHaveLength(0);
   });
 
   it("requires a time cap for the carbon-budget mode", async () => {
@@ -268,19 +283,17 @@ describe("AiCollectionScenarioPanel interactions", () => {
     expect(trace.assumptions.buttDestinations[1]?.carbonPerTreatedButt).toBeNull();
   });
 
-  it("updates the treated fraction with the existing low, central and high scenarios", async () => {
+  it("keeps independent treatment sensitivities and selectable mixed profiles", async () => {
     await mount();
     await observeDefaultCompositionCategories();
     await setCheckbox("Confirmer que le flux verre", true);
     await setLabeledInput("Part orientée vers la filière spécialisée acceptant les mégots (%)", "100");
     await setCheckbox("Comparer au carbone opérationnel", false);
     expect(container.textContent).toContain("60 % (Central)");
-    await setLabeledSelect("Scénario de rendement non calibré", "low");
-    expect(container.textContent).toContain("30 % (Bas)");
-    await setLabeledSelect("Scénario de rendement non calibré", "central");
-    expect(container.textContent).toContain("60 % (Central)");
-    await setLabeledSelect("Scénario de rendement non calibré", "high");
-    expect(container.textContent).toContain("90 % (Haut)");
+    await setLabeledSelect("Profil mixte hypothétique", "butts-dominant");
+    expect(container.textContent).toContain("Dominante mégots");
+    await setLabeledSelect("Profil mixte hypothétique", "waste-dominant");
+    expect(container.textContent).toContain("Dominante déchets");
   });
 
   it("exposes editable assumptions and reproducible S/I/P sensitivity from the V2 engine", async () => {
@@ -290,11 +303,10 @@ describe("AiCollectionScenarioPanel interactions", () => {
     await setCheckbox("Comparer au carbone opérationnel", false);
 
     expect(container.textContent).toContain("Valeurs non calibrées");
-    expect(container.textContent).toContain("waste-rate (kg/person-hour)259.9");
-    await setLabeledInput("Déchets personnalisés", "7");
+    expect(container.textContent).toContain("recycling-fraction (fraction)");
     const trace = [...container.querySelectorAll("pre")].find((pre) => pre.textContent?.includes("wasteRate"));
     expect(trace).toBeTruthy();
-    expect(JSON.parse(trace!.textContent!) as { inputs: { wasteRate: number } }).toMatchObject({ inputs: { wasteRate: 7 } });
+    expect(JSON.parse(trace!.textContent!) as { inputs: { wasteRate: number; collectionProfileId: string } }).toMatchObject({ inputs: { wasteRate: 5, collectionProfileId: "central" } });
 
     const summary = [...container.querySelectorAll("summary")].find((item) => item.textContent?.includes("Sensibilités reproductibles"));
     expect(summary).toBeTruthy();

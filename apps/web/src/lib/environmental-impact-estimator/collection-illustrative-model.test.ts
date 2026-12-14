@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { analyzeCollectionSensitivity } from "./collection-sensitivity-analysis";
 import { maximizeCarbonInBudgetV2, solveAiCleanwalkGoalsV2 } from "./ai-cleanwalk-goal-solver-v2";
 import { illustrativeInput, scenarioVariationsForInput } from "./collection-illustrative-model";
-import { COLLECTION_ASSUMPTIONS } from "./collection-scenario-parameters";
 import { resolveButtProviderFactor, resolveCollectionMaterialFactors } from "./collection-science-adapter";
 import { IMPACT_PROXY_CONFIG } from "@/lib/gamification/progression/impact-proxy-config";
 
@@ -24,18 +23,16 @@ const options = {
 };
 
 describe("integrated collection scenario sensitivities", () => {
+  it("passes one of the three fixed profiles through the shared illustrative-input owner", () => {
+    const input = illustrativeInput({ ...options, profileId: "butts-dominant" });
+    expect(input).toMatchObject({ collectionProfileId: "butts-dominant", wasteRate: 5, buttRate: 300, preferredPercent: 60 });
+  });
+
   it("varies canonical assumptions around the characterized input without changing its other conditions", () => {
     const input = illustrativeInput(options, "central");
     const variations = scenarioVariationsForInput(input);
-    const waste = variations.find(({ id }) => id === "waste-rate")!;
-    const butts = variations.find(({ id }) => id === "butt-rate")!;
     const recycling = variations.find(({ id }) => id === "recycling-fraction")!;
-
-    expect(waste.low.wasteRate).toBe(COLLECTION_ASSUMPTIONS.wasteRate.low);
-    expect(waste.high.wasteRate).toBe(COLLECTION_ASSUMPTIONS.wasteRate.high);
-    expect(butts.low.buttRate).toBe(COLLECTION_ASSUMPTIONS.buttRate.low);
-    expect(butts.high.buttRate).toBe(COLLECTION_ASSUMPTIONS.buttRate.high);
-    expect(waste.low.targets).toBe(input.targets);
+    expect(variations.some(({ id }) => id === "waste-rate" || id === "butt-rate")).toBe(false);
     for (const candidate of [recycling.low, recycling.high]) {
       expect(candidate.materials.reduce((sum, flow) => sum + flow.share, 0)).toBeCloseTo(1);
       expect(candidate.targets).toBe(input.targets);
@@ -80,8 +77,7 @@ describe("integrated collection scenario sensitivities", () => {
     const input = illustrativeInput(options, "central");
     const result = analyzeCollectionSensitivity(input, scenarioVariationsForInput(input));
     expect(Object.keys(result)).toEqual(["hours", "mass", "butts", "carbon", "water", "fossilEnergy"]);
-    expect(result.hours.assumptions.find(({ id }) => id === "waste-rate")?.reason).toBeNull();
-    expect(result.hours.assumptions.find(({ id }) => id === "waste-rate")?.influence).not.toBeNull();
-    expect(result.hours.assumptions.find(({ id }) => id === "butt-rate")?.influence).not.toBeNull();
+    expect(result.hours.assumptions.some(({ id }) => id === "waste-rate" || id === "butt-rate")).toBe(false);
+    expect(result.hours.assumptions.some(({ id }) => id === "recycling-fraction")).toBe(true);
   });
 });

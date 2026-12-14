@@ -1,6 +1,6 @@
 /** Scenario factory using canonical factors; no assertion of observed collection. */
 import type { Factor, Input, MaterialFlow, ButtFlow } from './ai-cleanwalk-goal-solver-v2';
-import { COLLECTION_ASSUMPTIONS, COLLECTION_ASSUMPTIONS_VERSION, COLLECTION_ILLUSTRATIVE_MIX, collectionScenario, type ScenarioLevel } from './collection-scenario-parameters';
+import { COLLECTION_ASSUMPTIONS, COLLECTION_ASSUMPTIONS_VERSION, COLLECTION_ILLUSTRATIVE_MIX, collectionProfile, collectionScenario, type CollectionProfileId, type ScenarioLevel } from './collection-scenario-parameters';
 import type { Variation } from './collection-sensitivity-analysis';
 export type IllustrativeOptions = {
     targets: Input['targets'];
@@ -20,9 +20,11 @@ export type IllustrativeOptions = {
         fossilEnergy?: Partial<Record<'PLASTIC' | 'ALUMINIUM' | 'GLASS', Factor>>;
     };
     mix?: 'plasticHeavy' | 'central' | 'metalRich';
+    profileId?: CollectionProfileId;
 };
 export function illustrativeInput(options: IllustrativeOptions, level: ScenarioLevel = 'central', override: Partial<ReturnType<typeof collectionScenario>> = {}): Input {
     const s = { ...collectionScenario(level), ...override };
+    const profile = collectionProfile(options.profileId ?? 'central');
     const composition = COLLECTION_ILLUSTRATIVE_MIX[options.mix ?? 'central'];
     const mix = [['PLASTIC', composition.PLASTIC, options.factors.plastic], ['ALUMINIUM', composition.ALUMINIUM, options.factors.aluminium], ['GLASS', composition.GLASS, options.factors.glass]] as const;
     const materials: MaterialFlow[] = options.useRecyclingScenario ? mix.flatMap(([material, share, f]) => [
@@ -32,7 +34,7 @@ export function illustrativeInput(options: IllustrativeOptions, level: ScenarioL
     // An assumed non-recycling residual scenario is a separate explicit choice. Do not silently convert UNKNOWN to zero.
     const buttFlows: ButtFlow[] = options.useQualifiedButtScenario ? [{ id: 'qualified-provider', share: 1, destination: 'SPECIALIZED', treatedFraction: s.buttTreatmentFraction, acceptsComparability: options.factors.providerButt !== null, carbonPerTreatedButt: options.factors.providerButt, waterPerTreatedButt: null }] : [{ id: 'no-qualified-recycling', share: 1, destination: options.unqualifiedButtDestination, treatedFraction: null, acceptsComparability: false, carbonPerTreatedButt: null, waterPerTreatedButt: null }];
     // The residual destinations are explicit scenarios, never an inferred observation.
-    return { targets: options.targets, materials, buttFlows, wasteRate: s.wasteRate, buttRate: s.buttRate, rateVersion: COLLECTION_ASSUMPTIONS_VERSION, preferredPercent: options.preferredPercent, maxPersonHours: options.maxPersonHours, riskLitersPerButt: options.factors.risk, residualDestination: options.residualDestination };
+    return { targets: options.targets, materials, buttFlows, wasteRate: profile.wasteKgPerPersonHour, buttRate: profile.buttsPerPersonHour, collectionProfileId: profile.id, rateVersion: COLLECTION_ASSUMPTIONS_VERSION, preferredPercent: profile.ratio, maxPersonHours: options.maxPersonHours, riskLitersPerButt: options.factors.risk, residualDestination: options.residualDestination };
 }
 export function scenarioVariations(options: IllustrativeOptions): Variation[] {
     const variations: Variation[] = Object.entries(COLLECTION_ASSUMPTIONS).filter(([key]) => options.useRecyclingScenario || !['recyclingFraction', 'incorporationYield'].includes(key)).filter(([key]) => options.useQualifiedButtScenario || key !== 'buttTreatmentFraction').map(([key, a]) => ({ id: a.id, solidity: a.solidity, low: illustrativeInput(options, 'central', { [key]: a.low }), high: illustrativeInput(options, 'central', { [key]: a.high }) }));

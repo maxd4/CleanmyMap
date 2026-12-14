@@ -1,10 +1,10 @@
-import { COLLECTION_ASSUMPTIONS, COLLECTION_ASSUMPTIONS_VERSION, type ScenarioLevel } from "./collection-scenario-parameters";
+import { COLLECTION_ASSUMPTIONS_PROVENANCE, COLLECTION_ASSUMPTIONS_VERSION, COLLECTION_PROFILES, collectionProfile, type CollectionProfileId, type ScenarioLevel } from "./collection-scenario-parameters";
 
 /** Pure successor of ai-cleanwalk-goal-solver.ts, with no UI or database dependency.
  * Registry adapter must resolve qualified factors from the existing owner; no second BNR registry.
  * Fixed mix and grid, not a global mixed-integer optimum. Positive goals are minimum thresholds.
  */
-export const COLLECTION_SCIENCE_VERSION = 'collection-comparison-v2.1';
+export const COLLECTION_SCIENCE_VERSION = 'collection-comparison-v2.2';
 export type Target = {
     mode: 'DISABLED';
 } | {
@@ -53,7 +53,10 @@ export type Input = {
     buttRate: number;
     rateVersion: string;
     preferredPercent: number;
+    collectionProfileId?: CollectionProfileId;
     maxPersonHours?: number | null;
+    timeAvailabilityUnknown?: boolean;
+    availabilityUnknown?: boolean;
     maxWasteKg?: number | null;
     maxButts?: number | null;
     availableByMaterialKg?: Readonly<Record<string, number>>;
@@ -86,6 +89,9 @@ export type Position = {
     } | null;
     fossilEnergy: Quantity | null;
     waterRiskLiters: number | null;
+    theoreticalTarget: Record<Metric, number | null>;
+    realizableTarget: Record<Metric, number | null>;
+    deviations: Record<Metric, number | null>;
     constraints: Record<Metric, 'DISABLED' | 'UNKNOWN' | 'MET' | 'UNMET'>;
     reasons: string[];
     materials: {
@@ -115,23 +121,23 @@ function buildScientificTrace(i: Input, operation: "TARGET_SOLVE" | "CARBON_BUDG
     const factors = [i.riskLitersPerButt, ...i.materials.flatMap(row => [row.carbonPerKgMpr, row.waterPerKgMpr, row.fossilEnergyPerKgMpr]), ...i.buttFlows.flatMap(row => [row.carbonPerTreatedButt, row.waterPerTreatedButt])]
         .filter((factor): factor is Factor => factor != null);
     const versionedRate = (key: "wasteRate" | "buttRate", usedValue: number) => {
-        const record = COLLECTION_ASSUMPTIONS[key];
-        const selectedScenarioValue = level ? record[level] : null;
-        return { id: record.id, version: i.rateVersion, value: usedValue, canonicalScenarioValue: selectedScenarioValue, unit: record.unit, solidity: record.solidity, provenance: i.scientificContext?.provenance ?? record.provenance, scope: record.scope, sources: record.sources, matchesVersionedScenario: i.rateVersion === COLLECTION_ASSUMPTIONS_VERSION && selectedScenarioValue === usedValue };
+        const profile = collectionProfile(i.collectionProfileId ?? 'central');
+        const canonicalScenarioValue = key === 'wasteRate' ? profile.wasteKgPerPersonHour : profile.buttsPerPersonHour;
+        return { id: key === 'wasteRate' ? 'waste-rate' : 'butt-rate', version: i.rateVersion, value: usedValue, canonicalScenarioValue, unit: key === 'wasteRate' ? 'kg/person-hour' : 'butts/person-hour', solidity: 2, provenance: i.scientificContext?.provenance ?? COLLECTION_ASSUMPTIONS_PROVENANCE, scope: 'Fixed mixed collection profile; uncalibrated hypothesis.', sources: ['documentation/product/SCIENTIFIC_PROTOCOL.md'], matchesVersionedScenario: i.rateVersion === COLLECTION_ASSUMPTIONS_VERSION && canonicalScenarioValue === usedValue };
     };
     return {
         schemaVersion: "collection-solver-trace-v1" as const,
         chain: "COLLECTION_TARGETS" as const,
         engine: { id: "ai-cleanwalk-goal-solver-v2", version: COLLECTION_SCIENCE_VERSION, operation },
         qualification: "HYPOTHESIS_PROXY_UNCALIBRATED" as const,
-        provenance: i.scientificContext?.provenance ?? COLLECTION_ASSUMPTIONS.wasteRate.provenance,
+        provenance: i.scientificContext?.provenance ?? COLLECTION_ASSUMPTIONS_PROVENANCE,
         scenarioLevel: level ?? null,
         scenarioAssumptionsVersion: i.rateVersion,
         inputs: structuredClone(i),
         assumptions: {
             wasteProductivity: versionedRate("wasteRate", i.wasteRate),
             buttProductivity: versionedRate("buttRate", i.buttRate),
-            timeAllocationToButtsPercent: i.preferredPercent,
+            collectionProfileId: i.collectionProfileId ?? "central",
             targets: structuredClone(i.targets),
             limits: { maxPersonHours: i.maxPersonHours ?? null, maxWasteKg: i.maxWasteKg ?? null, maxButts: i.maxButts ?? null, availableByMaterialKg: structuredClone(i.availableByMaterialKg ?? null) },
             materialCompositionAndRoutes: structuredClone(i.materials),
@@ -144,17 +150,17 @@ function buildScientificTrace(i: Input, operation: "TARGET_SOLVE" | "CARBON_BUDG
             "Temps requis = temps affecté aux déchets + temps affecté aux mégots, selon wasteRate et buttRate versionnés.",
             "Mégots entiers = discrétisation entière appliquée par le solveur V2; les flux/fractions de traitement s'appliquent ensuite aux quantités traitées.",
             "Contributions carbone/eau/énergie fossile connues = quantités × facteurs de filière et rendements; toute part inconnue conserve le total à NA.",
-            operation === "TARGET_SOLVE" ? "Le solveur compare séparément les objectifs activés aux contributions compatibles à chaque allocation explorée." : "Le mode budget scanne les allocations sous le plafond, choisit le bénéfice carbone connu maximal et ne constitue pas un optimum global continu/discret.",
+            operation === "TARGET_SOLVE" ? "Le solveur compare les objectifs aux résultats compatibles de chacun des trois profils mixtes." : "Le mode budget compare les trois profils mixtes sous le plafond et ne constitue pas un optimum global continu/discret.",
         ],
         resultSelection: selection,
         selectedResult: structuredClone(selection.selectedResult),
         warning: {
-            fr: "Les objectifs de collecte reposent sur des hypothèses élaborées par GPT-6.2 Sol en raisonnement élevé le 4 décembre 2026. Ces hypothèses ne sont pas calibrées expérimentalement. EcoLogits ne calcule ni ne valide ces objectifs. Ils ne constituent pas une preuve de compensation environnementale.",
-            en: "Collection goals rely on assumptions developed by GPT-6.2 Sol in high reasoning mode on December 4, 2026. These assumptions have not been experimentally calibrated. EcoLogits neither calculates nor validates these goals. They are not evidence of environmental compensation.",
+            fr: "Les objectifs de collecte reposent sur des profils élaborés par GPT-6.2 Sol en raisonnement élevé le 14 décembre 2026. Ces hypothèses ne sont pas calibrées expérimentalement. EcoLogits ne calcule ni ne valide ces objectifs. Ils ne constituent pas une preuve de compensation environnementale.",
+            en: "Collection goals rely on profiles developed by GPT-6.2 Sol in high reasoning mode on December 14, 2026. These assumptions have not been experimentally calibrated. EcoLogits neither calculates nor validates these goals. They are not evidence of environmental compensation.",
         },
         limits: [
             "Cette trace porte exclusivement sur les objectifs de collecte; EcoLogits ne calcule, ne valide ni ne compense ces résultats.",
-            "Les taux de productivité et autres hypothèses versionnées proviennent de GPT-6.2 Sol en raisonnement élevé le 4 décembre 2026; ils ne sont pas calibrés expérimentalement.",
+            "Les profils mixtes versionnés proviennent de GPT-6.2 Sol en raisonnement élevé le 14 décembre 2026; ils ne sont pas calibrés expérimentalement.",
             "Les facteurs environnementaux conservent leurs références externes indépendamment des hypothèses de productivité et de collecte.",
             "Les masses, filières, traitements ou facteurs manquants demeurent inconnus; les totaux incomplets ne sont pas ramenés à zéro.",
         ],
@@ -278,7 +284,7 @@ function quantity<T extends {
 }
 function sum(a: Quantity, b: Quantity): Quantity { const knownContribution = a.knownContribution + b.knownContribution; if (!Number.isFinite(knownContribution))
     throw new Error('Non-finite projection'); return { knownContribution, total: a.total === null || b.total === null ? null : knownContribution, coverage: null }; }
-function empty(percent: number, status: Status, reason: string, i: Input): Position { return { percent, actualButtPercent: null, status, requiredPersonHours: null, wasteKg: null, buttsCount: null, carbon: null, water: null, coverageByStream: null, fossilEnergy: null, waterRiskLiters: null, constraints: Object.fromEntries(metrics.map(m => [m, i.targets[m].mode === 'DISABLED' ? 'DISABLED' : 'UNKNOWN'])) as Position['constraints'], reasons: [reason], materials: [], buttFlows: [] }; }
+function empty(percent: number, status: Status, reason: string, i: Input): Position { return { percent, actualButtPercent: null, status, requiredPersonHours: null, wasteKg: null, buttsCount: null, carbon: null, water: null, coverageByStream: null, fossilEnergy: null, waterRiskLiters: null, theoreticalTarget: { carbon: null, water: null, butts: null }, realizableTarget: { carbon: null, water: null, butts: null }, deviations: { carbon: null, water: null, butts: null }, constraints: Object.fromEntries(metrics.map(m => [m, i.targets[m].mode === 'DISABLED' ? 'DISABLED' : 'UNKNOWN'])) as Position['constraints'], reasons: [reason], materials: [], buttFlows: [] }; }
 function materialMassLimit(i: Input): number {
     const shares = new Map<string, number>();
     for (const row of i.materials)
@@ -292,7 +298,7 @@ function materialMassLimit(i: Input): number {
     return limit;
 }
 function project(i: Input, percent: number, mass: number, n: number): Position {
-    const wt = mass === 0 ? 0 : mass / i.wasteRate, bt = n === 0 ? 0 : n / i.buttRate, h = wt + bt;
+    const wt = mass === 0 ? 0 : mass / i.wasteRate, bt = n === 0 ? 0 : n / i.buttRate, h = Math.max(wt, bt);
     if (![mass, h, n, n * i.riskLitersPerButt.value].every(Number.isFinite) || !Number.isSafeInteger(n) || mass < 0 || mass > Number.MAX_SAFE_INTEGER || h > Number.MAX_SAFE_INTEGER || n < 0)
         return empty(percent, 'UNKNOWN', 'NUMERIC_LIMIT', i);
     const wasteCarbon = quantity(i.materials, mass, r => materialFactor(r, 'carbon')), buttCarbon = quantity(i.buttFlows, n, r => buttFactor(r, 'carbon'));
@@ -322,12 +328,24 @@ function project(i: Input, percent: number, mass: number, n: number): Position {
             status = 'UNKNOWN';
         reasons.push('UNKNOWN_CONSTRAINT');
     }
+    if (i.timeAvailabilityUnknown) {
+        status = 'UNKNOWN';
+        reasons.push('CUMULATIVE_AVAILABILITY_UNKNOWN');
+    }
+    if (i.availabilityUnknown) {
+        status = 'UNKNOWN';
+        reasons.push('COLLECTION_AVAILABILITY_UNKNOWN');
+    }
     const waterRiskLiters = n * i.riskLitersPerButt.value;
     const contribution = (amount: number, factor: number | null) => amount === 0 ? 0 : factor === null ? null : amount * factor;
-    return { percent, actualButtPercent: h === 0 ? null : 100 * bt / h, status, requiredPersonHours: h, wasteKg: mass, buttsCount: n, carbon, water, coverageByStream, fossilEnergy, waterRiskLiters, constraints, reasons, materials: i.materials.map(r => { const collectedKg = mass * r.share; const orientedKg = r.destination === 'UNKNOWN' ? null : collectedKg; const treatedKg = collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? collectedKg * (r.treatedFraction ?? 1) : r.treatedFraction == null ? null : collectedKg * r.treatedFraction; return { id: r.id, material: r.material, collectedKg, orientedKg, treatedKg, incorporatedKg: collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? (r.incorporationYield === null || treatedKg === null ? null : treatedKg * r.incorporationYield) : 0, recyclingCarbon: contribution(collectedKg, materialFactor(r, 'carbon')), netWaterSavings: contribution(collectedKg, materialFactor(r, 'water')), fossilEnergySavings: contribution(collectedKg, materialFactor(r, 'fossilEnergy')), treatmentEmissionsKgCo2e: null, netTreatmentClimateKgCo2e: null }; }), buttFlows: i.buttFlows.map(r => ({ id: r.id, destination: r.destination, expectedAllocatedCount: n * r.share, expectedTreatedCount: n * r.share === 0 ? 0 : r.destination === 'UNKNOWN' || r.treatedFraction === null ? null : n * r.share * r.treatedFraction, carbonKnownContributionKgCo2e: contribution(n * r.share, buttFactor(r, 'carbon')) })) };
+    const theoreticalTarget = Object.fromEntries(metrics.map((m) => [m, i.targets[m].mode === 'ACTIVE' ? i.targets[m].value : null])) as Position['theoreticalTarget'];
+    const realizableTarget = outputs;
+    const deviations = Object.fromEntries(metrics.map((m) => [m, theoreticalTarget[m] === null || realizableTarget[m] === null ? null : Math.max(0, theoreticalTarget[m]! - realizableTarget[m]!)])) as Position['deviations'];
+    return { percent, actualButtPercent: h === 0 ? null : 100 * bt / h, status, requiredPersonHours: h, wasteKg: mass, buttsCount: n, carbon, water, coverageByStream, fossilEnergy, waterRiskLiters, theoreticalTarget, realizableTarget, deviations, constraints, reasons, materials: i.materials.map(r => { const collectedKg = mass * r.share; const orientedKg = r.destination === 'UNKNOWN' ? null : collectedKg; const treatedKg = collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? collectedKg * (r.treatedFraction ?? 1) : r.treatedFraction == null ? null : collectedKg * r.treatedFraction; return { id: r.id, material: r.material, collectedKg, orientedKg, treatedKg, incorporatedKg: collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? (r.incorporationYield === null || treatedKg === null ? null : treatedKg * r.incorporationYield) : 0, recyclingCarbon: contribution(collectedKg, materialFactor(r, 'carbon')), netWaterSavings: contribution(collectedKg, materialFactor(r, 'water')), fossilEnergySavings: contribution(collectedKg, materialFactor(r, 'fossilEnergy')), treatmentEmissionsKgCo2e: null, netTreatmentClimateKgCo2e: null }; }), buttFlows: i.buttFlows.map(r => ({ id: r.id, destination: r.destination, expectedAllocatedCount: n * r.share, expectedTreatedCount: n * r.share === 0 ? 0 : r.destination === 'UNKNOWN' || r.treatedFraction === null ? null : n * r.share * r.treatedFraction, carbonKnownContributionKgCo2e: contribution(n * r.share, buttFactor(r, 'carbon')) })) };
 }
 function solvePosition(i: Input, percent: number): Position {
-    const p = percent / 100, d = (1 - p) * i.wasteRate, b = p * i.buttRate;
+    const profile = collectionProfile(i.collectionProfileId ?? (percent >= 50 ? 'butts-dominant' : percent <= 25 ? 'waste-dominant' : 'central'));
+    const d = profile.wasteKgPerPersonHour, b = profile.buttsPerPersonHour;
     // Continuous lower bound for the requested split. Unknowns do not erase known objectives.
     const rates = { carbon: sum(quantity(i.materials, d, r => materialFactor(r, 'carbon')), quantity(i.buttFlows, b, r => buttFactor(r, 'carbon'))).total, water: sum(quantity(i.materials, d, r => materialFactor(r, 'water')), quantity(i.buttFlows, b, r => buttFactor(r, 'water'))).total, butts: b };
     let h = 0, solvable = 0, active = 0;
@@ -356,21 +374,24 @@ function solvePosition(i: Input, percent: number): Position {
         return empty(percent, 'UNKNOWN', 'NO_KNOWN_TARGET', i);
     if (!Number.isFinite(h) || !Number.isFinite(h * d) || !Number.isSafeInteger(Math.ceil(h * b)))
         return empty(percent, 'UNKNOWN', 'NUMERIC_LIMIT', i);
-    // Reserve the entire time for integer butts. Keep continuous waste allocation.
-    // The actual split may differ from preference. Never advertise a global discrete optimum.
-    const mass = h * d, n = Math.ceil(h * b);
-    return project(i, percent, mass, n);
+    if (i.targets.butts.mode === 'ACTIVE' && Math.floor(h * b) < i.targets.butts.value) h = i.targets.butts.value / b;
+    const feasibleHours = Math.min(h, i.maxPersonHours ?? Infinity, materialMassLimit(i) / d, (i.maxButts ?? Infinity) / b);
+    const finalMass = feasibleHours * d, finalButts = Math.floor(feasibleHours * b);
+    return project({ ...i, collectionProfileId: profile.id, wasteRate: profile.wasteKgPerPersonHour, buttRate: profile.buttsPerPersonHour }, percent, finalMass, finalButts);
 }
 export function solveAiCleanwalkGoalsV2(i: Input) {
     assertInput(i);
-    const positions = Array.from({ length: 101 }, (_, p) => solvePosition(i, p));
+    const positions = COLLECTION_PROFILES.map((profile) => solvePosition({ ...i, collectionProfileId: profile.id, wasteRate: profile.wasteKgPerPersonHour, buttRate: profile.buttsPerPersonHour }, profile.ratio));
     const eligible = positions.filter(p => p.status === 'FEASIBLE_SCENARIO');
     const optimal = eligible.reduce<Position | null>((best, p) => best === null || p.requiredPersonHours! < best.requiredPersonHours! || (p.requiredPersonHours === best.requiredPersonHours && Math.abs(p.percent - i.preferredPercent) < Math.abs(best.percent - i.preferredPercent)) ? p : best, null);
-    const independent = Object.fromEntries(metrics.map(m => [m, i.targets[m].mode === 'ACTIVE' ? solvePosition({ ...i, targets: Object.fromEntries(metrics.map(k => [k, k === m ? i.targets[k] : { mode: 'DISABLED' }])) as Input['targets'] }, i.preferredPercent) : null])) as Record<Metric, Position | null>;
+    const independent = Object.fromEntries(metrics.map(m => [m, i.targets[m].mode === 'ACTIVE' ? solvePosition({ ...i, targets: Object.fromEntries(metrics.map(k => [k, k === m ? i.targets[k] : { mode: 'DISABLED' }])) as Input['targets'] }, collectionProfile(i.collectionProfileId ?? 'central').ratio) : null])) as Record<Metric, Position | null>;
     const factorVersions = [i.rateVersion, ...new Set([i.riskLitersPerButt, ...i.materials.flatMap(r => [r.carbonPerKgMpr, r.waterPerKgMpr, r.fossilEnergyPerKgMpr]), ...i.buttFlows.flatMap(r => [r.carbonPerTreatedButt, r.waterPerTreatedButt])].filter((f): f is Factor => f != null).map(f => `${f.id}@${f.version}`))];
-    const selected = positions[i.preferredPercent];
+    const selectedProfile = i.collectionProfileId ?? 'central';
+    const selected = positions.find((position) => position.percent === collectionProfile(selectedProfile).ratio) ?? positions[1];
+    const activeProfile = collectionProfile(selectedProfile);
+    const effectiveInput = { ...i, collectionProfileId: activeProfile.id, wasteRate: activeProfile.wasteKgPerPersonHour, buttRate: activeProfile.buttsPerPersonHour };
     const overallStatus = eligible.length ? 'HAS_FEASIBLE_POSITION' : positions.some(p => p.status === 'UNKNOWN' || p.status === 'NOT_FOUND') ? 'UNRESOLVED' : 'NO_FEASIBLE_POSITION';
-    return { scienceVersion: COLLECTION_SCIENCE_VERSION, factorVersions, scenarioInput: structuredClone(i), scientificTrace: buildScientificTrace(i, "TARGET_SOLVE", { selectedPercent: selected.percent, optimalPercent: optimal?.percent ?? null, status: overallStatus, selectedResult: selected }), positions, selected, eligiblePercents: eligible.map(p => p.percent), optimal, independent, overallStatus };
+    return { scienceVersion: COLLECTION_SCIENCE_VERSION, factorVersions, scenarioInput: structuredClone(effectiveInput), scientificTrace: buildScientificTrace(effectiveInput, "TARGET_SOLVE", { selectedPercent: selected.percent, optimalPercent: optimal?.percent ?? null, status: overallStatus, selectedResult: selected }), positions, selected, eligiblePercents: eligible.map(p => p.percent), optimal, independent, overallStatus };
 }
 /** Fixed-mix, fixed-share budget scan. Does not claim a global discrete optimum. */
 export function maximizeCarbonInBudgetV2(i: Input) {
@@ -378,13 +399,13 @@ export function maximizeCarbonInBudgetV2(i: Input) {
     if (i.maxPersonHours == null)
         throw new Error('Budget required');
     const cap = i.maxPersonHours;
-    const positions = Array.from({ length: 101 }, (_, p) => {
-        const mass = Math.min(cap * (1 - p / 100) * i.wasteRate, materialMassLimit(i));
-        const n = Math.min(Math.floor(cap * p / 100 * i.buttRate), i.maxButts ?? Infinity);
-        return project(i, p, mass, n);
+    const positions = COLLECTION_PROFILES.map((profile) => {
+        const mass = Math.min(cap * profile.wasteKgPerPersonHour, materialMassLimit(i));
+        const n = Math.min(Math.floor(cap * profile.buttsPerPersonHour), i.maxButts ?? Infinity);
+        return project({ ...i, collectionProfileId: profile.id, wasteRate: profile.wasteKgPerPersonHour, buttRate: profile.buttsPerPersonHour }, profile.ratio, mass, n);
     });
     const zero = project(i, i.preferredPercent, 0, 0);
     const optimal = [...positions, zero].filter(p => p.status === 'FEASIBLE_SCENARIO' && p.carbon?.total != null).reduce<Position | null>((best, p) => best === null || p.carbon!.total! > best.carbon!.total! || (p.carbon!.total === best.carbon!.total && p.requiredPersonHours! < best.requiredPersonHours!) ? p : best, null);
-    const selected = positions[i.preferredPercent];
+    const selected = positions.find((position) => position.percent === collectionProfile(i.collectionProfileId ?? 'central').ratio) ?? positions[1];
     return { positions, optimal, selected, hasUnknownCarbonCandidates: positions.some(p => p.carbon?.total == null), scientificTrace: buildScientificTrace(i, "CARBON_BUDGET_SCAN", { selectedPercent: selected.percent, optimalPercent: optimal?.percent ?? null, status: selected.status, selectedResult: selected }) };
 }
