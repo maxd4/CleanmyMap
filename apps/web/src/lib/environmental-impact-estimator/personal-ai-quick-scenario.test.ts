@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { estimateQuickChatScenario, type QuickChatScenarioInput } from "./personal-ai-quick-scenario";
+import { findAiModelSelection } from "./model-catalog";
 
 const scenario = (overrides: Partial<QuickChatScenarioInput> = {}): QuickChatScenarioInput => ({
   chatbot: "CHATGPT", chatbotLabel: null, accessMode: "FREE", frequency: "WEEKLY", exchanges: 8,
@@ -69,5 +70,16 @@ describe("estimateQuickChatScenario", () => {
   it("requires a safe short label only for an unlisted chatbot", () => {
     expect(() => estimateQuickChatScenario(scenario({ chatbot: "OTHER", chatbotLabel: null }))).toThrow("requis uniquement");
     expect(() => estimateQuickChatScenario(scenario({ chatbot: "OTHER", chatbotLabel: "Mon service" }))).not.toThrow();
+  });
+
+  it.each([
+    ["mistralai/glm-5.3", "Z.ai"],
+    ["xai/grok-4.7", "xAI"],
+    ["tencent/hy4-flash", "Tencent"],
+  ])("retains creator identity for %s when persisted provider category is OTHER", (modelId, creator) => {
+    const result = estimateQuickChatScenario(scenario({ modelCanonical: modelId }));
+    expect(result.declaration.modelCanonical).toBe(modelId);
+    expect(result.declaration.provider).toBe("OTHER");
+    expect(findAiModelSelection(result.declaration.modelCanonical)?.publisher).toBe(creator);
   });
 });

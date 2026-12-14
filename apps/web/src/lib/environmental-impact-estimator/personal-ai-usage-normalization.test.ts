@@ -4,7 +4,7 @@ import { normalizePersonalAiDeclaration, toPersonalAiEstimatorInput, type Person
 import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration, parsePersonalAiNormalizedDeclaration, personalAiDeclarationSchema } from "./personal-ai-declaration-http";
 import { getScientificFactor } from "./scientific-registry";
 import { estimatePersonalAiScenarioMatrix } from "./personal-ai-scenario-estimator";
-import { AI_MODEL_REASONING_CONTROLS } from "./model-catalog";
+import { AI_MODEL_REASONING_CONTROLS, listAiModelSelections } from "./model-catalog";
 
 function declaration(overrides: Partial<PersonalAiDeclarationDraft> = {}): PersonalAiDeclarationDraft {
   return {
@@ -55,6 +55,36 @@ describe("personal AI declaration normalization", () => {
     expect(() => parsePersonalAiDeclaration(declaration({
       provider: "OPENAI", modelCanonical: "openai/gpt-6-luna", modelReasoningLevel: "unsupported",
     }))).toThrow();
+  });
+
+  it.each(listAiModelSelections().map(({ id }) => [id]))("round-trips model %s across declaration, EcoLogits and hybrid scenario paths", (modelCanonical) => {
+    const reasoning = AI_MODEL_REASONING_CONTROLS.find((control) => control.modelId === modelCanonical);
+    const level = reasoning?.levels[0] ?? null;
+    const declared = parsePersonalAiDeclaration(declaration({
+      provider: "OTHER", modelCanonical, granularity: "AGGREGATE", requestCount: 1,
+      tokens: { ...declaration().tokens, inputTotal: 1_000, outputTotal: 200 },
+      scenarioSelection: {
+        version: "personal-ai-scenario-selection-v1", usageProfileId: "U2", usageProfileQualification: "ASSUMPTION",
+        pue: 1.15, pueQualification: "ASSUMPTION", nativeReasoningLevel: level,
+        nativeReasoningQualification: level ? "DOCUMENTED" : null,
+      },
+    }));
+    const restored = parsePersonalAiNormalizedDeclaration(declared);
+    expect(restored.modelCanonical).toBe(modelCanonical);
+    expect(restored.scenarioSelection?.usageProfileQualification).toBe("ASSUMPTION");
+    const input = toPersonalAiEstimatorInput(restored);
+    const ecoLogitsPath = calculatePersonalAiDeclaration(restored).snapshot;
+    const hybridPath = estimatePersonalAiScenarioMatrix({
+      input,
+      requestProfiles: [{ count: 1, inputTokens: 1_000, outputTokens: 200, qualification: "ASSUMPTION" }],
+      hostingScenarios: [{ id: "declared-test-host", region: "UNKNOWN", pue: 1.15, qualification: "ASSUMPTION" }],
+      ...(level && reasoning ? { nativeReasoningSetting: {
+        value: level, provider: "Other", modelId: modelCanonical, source: reasoning.source, qualification: "DOCUMENTED" as const,
+      } } : {}),
+    });
+    expect(ecoLogitsPath.scientificTrace.model.id).toBe(modelCanonical);
+    expect(hybridPath.modelId).toBe(modelCanonical);
+    expect(hybridPath.cases[0]?.usageProfile.qualification).toBe("ASSUMPTION");
   });
 
   it("keeps quick app and model creator distinct while rejecting measured counters and unsafe chatbot labels", () => {
@@ -267,6 +297,15 @@ describe("personal AI declaration normalization", () => {
     expect(toPersonalAiEstimatorInput(local).localPower).toEqual({ watts: 60, durationSeconds: 3600 });
     const cloud = normalizePersonalAiDeclaration(declaration({ energy: { ...declaration().energy, kwh: 0.4, boundary: "FACILITY", evidence: "MEASURED" } }));
     expect(toPersonalAiEstimatorInput(cloud).energyMeasurement).toEqual({ kwh: 0.4, boundary: "FACILITY", evidence: "MEASURED" });
+  });
+
+  it("rejects local execution for proprietary or weight-availability-unknown catalog identities", () => {
+    expect(() => normalizePersonalAiDeclaration(declaration({ modelCanonical: "openai/gpt-6.3-astra", execution: "LOCAL", access: "LOCAL_OWNED" })))
+      .toThrow(/poids ouverts sont explicitement établis/);
+    expect(() => normalizePersonalAiDeclaration(declaration({ modelCanonical: "xai/grok-4.7", execution: "LOCAL", access: "LOCAL_OWNED" })))
+      .toThrow(/poids ouverts sont explicitement établis/);
+    expect(normalizePersonalAiDeclaration(declaration({ modelCanonical: "meta/muse-spark-open", execution: "LOCAL", access: "LOCAL_OWNED" })).modelCanonical)
+      .toBe("meta/muse-spark-open");
   });
 
   it("does not infer a factor region from a declared region outside supported factors", () => {

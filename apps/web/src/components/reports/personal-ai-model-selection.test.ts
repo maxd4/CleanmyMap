@@ -34,9 +34,31 @@ describe("shared AI selector access modes", () => {
     for (const publisher of ["Meta", "Alibaba", "DeepSeek"]) {
       for (const model of eligibleAiModels("LOCAL", publisher)) {
         const canonical = findAiModel(model.id);
-        expect(canonical).toBeDefined();
-        expect(["open_weights", "open_source"]).toContain(canonical?.weightsAvailability);
+        if (canonical) expect(["open_weights", "open_source"]).toContain(canonical.weightsAvailability);
+        else expect(model.selectionDetails?.availability).toBe("OPEN_WEIGHTS_LOCAL_OR_CLOUD");
       }
+    }
+  });
+
+  it("uses reference metadata for new open weight and cloud-only identities without guessing local access", () => {
+    for (const [publisher, modelId] of [
+      ["Meta", "meta/muse-spark-open"],
+      ["Tencent", "tencent/hy4-flash"],
+      ["MiniMax AI", "minimax/minimax-m3.1-flash"],
+      ["NVIDIA", "nvidia/nemotron-3-ultra-550b-a55b"],
+      ["Mistral AI", "mistralai/mistral-large-3"],
+    ]) {
+      expect(eligibleAiModels("CLOUD", publisher).map((model) => model.id)).toContain(modelId);
+      expect(eligibleAiModels("LOCAL", publisher).map((model) => model.id)).toContain(modelId);
+    }
+    for (const [publisher, modelId] of [
+      ["OpenAI", "openai/gpt-6.3-astra"],
+      ["Anthropic", "anthropic/claude-sonnet-5"],
+      ["Google", "google/gemini-4-neon"],
+      ["xAI", "xai/grok-4.7"],
+    ]) {
+      expect(eligibleAiModels("CLOUD", publisher).map((model) => model.id)).toContain(modelId);
+      expect(eligibleAiModels("LOCAL", publisher).map((model) => model.id)).not.toContain(modelId);
     }
   });
 });

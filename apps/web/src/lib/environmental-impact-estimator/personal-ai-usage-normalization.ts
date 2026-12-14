@@ -267,6 +267,13 @@ export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft
   if (draft.energy.idleWatts !== null && draft.energy.averageWatts === null) throw new Error("La puissance à vide exige la puissance moyenne");
   if (draft.energy.kwh !== null && draft.energy.averageWatts !== null) throw new Error("Choisir une seule méthode de mesure énergétique");
   if (draft.execution === "LOCAL") {
+    const localModel = canonicalModel ? findAiModel(canonicalModel.id) : undefined;
+    const localReference = canonicalModel ? findAiModelArchitectureReference(canonicalModel.id) : undefined;
+    const localWeightsEstablished = localModel?.weightsAvailability === "open_weights" || localModel?.weightsAvailability === "open_source" ||
+      localReference?.selectionDetails?.availability === "OPEN_WEIGHTS_LOCAL_OR_CLOUD";
+    if (canonicalModel && !localWeightsEstablished) {
+      throw new Error("Une exécution locale exige un modèle canonique dont les poids ouverts sont explicitement établis");
+    }
     if (draft.energy.boundary !== null && draft.energy.boundary !== "LOCAL_WALL") throw new Error("Une mesure locale doit être qualifiée LOCAL_WALL");
     if (draft.access !== "LOCAL_OWNED" && draft.access !== "UNKNOWN") throw new Error("Un calcul local doit déclarer un accès LOCAL_OWNED ou inconnu");
   } else {

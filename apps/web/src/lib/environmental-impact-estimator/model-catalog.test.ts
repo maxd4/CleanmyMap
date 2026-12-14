@@ -17,12 +17,17 @@ import { resolveEcologitsModelReference, resolveEcologitsReferenceIdentity } fro
 import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
 import { TRAINING_IMPACT_EVIDENCE } from "./training-impact";
 
+const referenceAliases = AI_MODEL_ARCHITECTURE_REFERENCES.flatMap((reference) => reference.aliases.map((alias) => [reference.id, alias] as const));
+
 describe("model-catalog", () => {
   it("keeps qualified training evidence on the canonical exact model record", () => {
     const llama = AI_MODEL_CATALOG.find((model) => model.id === "meta-llama/llama-3.1-8b-instruct");
     const trainingRecordId = "meta-llama/llama-3.1-8b-instruct:pretraining";
     expect(llama?.notes).toContain(trainingRecordId);
     expect(TRAINING_IMPACT_EVIDENCE.find((proof) => proof.recordId === trainingRecordId)?.modelId).toBe(llama?.id);
+  });
+  it.each(referenceAliases)("resolves alias %s to canonical identity for %s", (id, alias) => {
+    expect(findAiModelSelection(alias)?.id).toBe(id);
   });
   it("keeps native reasoning controls source-backed and model-specific", () => {
     const modelIds = new Set<string>();
@@ -94,7 +99,7 @@ describe("model-catalog", () => {
       const selection = listAiModelSelections().find((item) => item.id === id);
       expect(selection?.publisher).toBe(reference.publisher);
     }
-    expect(AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "openai/gpt-6.1-terra")?.evidence).toBe("SELECTION_ONLY");
+    expect(AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "openai/gpt-6.1-terra")?.evidence).toBe("ECOLOGITS_REFERENCE");
     for (const id of ids) {
       const declaration = estimatePersonalAiFootprint({ modelId: id, textUsage: { totalTokens: 1_000 }, region: "UNKNOWN" });
       expect(declaration.scientificTrace.method).toBe("GENERIC_FALLBACK");
@@ -141,6 +146,52 @@ describe("model-catalog", () => {
     expect(qwen).toMatchObject({ evidence: "EXTERNAL_DOCUMENTED", architecture: { type: "dense", active: 27, total: 27 } });
   });
 
+  it.each([
+    ["openai/gpt-6.3-astra", "GPT-6.3 Astra", "OpenAI", "SELECTION_ONLY"],
+    ["openai/gpt-5.6-sol", "GPT-5.6 Sol", "OpenAI", "ECOLOGITS_REFERENCE"],
+    ["anthropic/claude-sonnet-5", "Claude Sonnet 5", "Anthropic", "ECOLOGITS_REFERENCE"],
+    ["google/gemini-4-neon", "Gemini 4 Neon", "Google", "ECOLOGITS_REFERENCE"],
+    ["google/gemini-4-hydrogen", "Gemini 4 Hydrogen", "Google", "ECOLOGITS_REFERENCE"],
+    ["google/gemini-4-carbon", "Gemini 4 Carbon", "Google", "ECOLOGITS_REFERENCE"],
+    ["google/gemini-3.7-flash", "Gemini 3.7 Flash", "Google", "ECOLOGITS_REFERENCE"],
+    ["mistralai/mistral-large-3", "Mistral Large 3", "Mistral AI", "EXTERNAL_DOCUMENTED"],
+    ["xai/grok-4.7", "Grok 4.7", "xAI", "SELECTION_ONLY"],
+    ["xai/grok-4.6", "Grok 4.6", "xAI", "SELECTION_ONLY"],
+    ["meta/muse-spark-open", "Muse Spark Open", "Meta", "EXTERNAL_DOCUMENTED"],
+    ["tencent/hy4-flash", "Hy4 Flash", "Tencent", "EXTERNAL_DOCUMENTED"],
+    ["minimax/minimax-m3.1-flash", "MiniMax M3.1 Flash", "MiniMax AI", "EXTERNAL_DOCUMENTED"],
+    ["nvidia/nemotron-3-ultra-550b-a55b", "NVIDIA Nemotron 3 Ultra 550B-A55B", "NVIDIA", "EXTERNAL_DOCUMENTED"],
+  ] as const)("resolves priority model %s and alias %s without inventing evidence", (id, alias, creator, evidence) => {
+    const selection = findAiModelSelection(id);
+    expect(selection).toMatchObject({ id, name: alias, publisher: creator });
+    expect(findAiModelSelection(alias)?.id).toBe(id);
+    const reference = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === id);
+    expect(reference?.evidence).toBe(evidence);
+    if (reference?.evidence === "ECOLOGITS_REFERENCE") {
+      expect(resolveEcologitsReferenceIdentity(reference.ecologitsReference).status).not.toBe("UNAVAILABLE");
+    }
+    if (evidence === "SELECTION_ONLY") {
+      const estimate = estimatePersonalAiFootprint({ modelId: id, textUsage: { totalTokens: 1_000 }, region: "UNKNOWN" });
+      expect(estimate.scientificTrace.method).toBe("GENERIC_FALLBACK");
+      expect(estimate.scientificTrace.architecture.activeParametersBillion).toBeNull();
+    }
+  });
+
+  it("keeps Meta, Tencent, MiniMax and NVIDIA architecture limits and local weights eligibility explicit", () => {
+    expect(AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "meta/muse-spark-open")).toMatchObject({
+      architecture: { type: "moe", active: 42, total: 816 }, selectionDetails: { availability: "OPEN_WEIGHTS_LOCAL_OR_CLOUD", license: "Muse Model License" },
+    });
+    const hy4 = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "tencent/hy4-flash");
+    const nemotron = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "nvidia/nemotron-3-ultra-550b-a55b");
+    expect(hy4 && "limitations" in hy4 ? hy4.limitations.join(" ") : "").toContain("no global GQA conversion");
+    expect(nemotron && "limitations" in nemotron ? nemotron.limitations.join(" ") : "").toContain("No global GQA geometry");
+    expect(AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "minimax/minimax-m3.1-flash")).toMatchObject({
+      architecture: { type: "moe", active: 23, total: 428 }, selectionDetails: { availability: "OPEN_WEIGHTS_LOCAL_OR_CLOUD", reasoningLevels: ["low", "medium", "high", "xhigh", "max"] },
+    });
+    const glm = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "mistralai/glm-5.3");
+    expect(glm).toMatchObject({ publisher: "Z.ai", aliases: expect.arrayContaining(["zai/glm-5.3"]) });
+  });
+
   it("keeps the requested proprietary EcoLogits 0.12.0 estimates versioned and non-vendor-confirmed", () => {
     const expected = new Map([
       ["openai/gpt-6-luna", [3.8, 11, 38]], ["openai/gpt-5.4", [45, 150, 450]],
@@ -166,7 +217,10 @@ describe("model-catalog", () => {
       expect(resolution.provenance).toMatchObject({ referenceVersion: "0.12.0", unit: "billion_parameters", confidence: "LOW", domain: "upstream_architectural_estimate_not_vendor_disclosure" });
     }
     const terra = AI_MODEL_ARCHITECTURE_REFERENCES.find((item) => item.id === "openai/gpt-6.1-terra");
-    expect(terra?.evidence).toBe("SELECTION_ONLY");
+    expect(terra?.evidence).toBe("ECOLOGITS_REFERENCE");
+    if (terra?.evidence === "ECOLOGITS_REFERENCE") {
+      expect(resolveEcologitsReferenceIdentity(terra.ecologitsReference).status).toBe("RANGE_OR_WARNING");
+    }
   });
 
   it("keeps public architecture types explicit and only exposes complete global head geometries", () => {
