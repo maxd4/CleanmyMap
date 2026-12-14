@@ -88,7 +88,7 @@ describe("ChatMessageItem behavior", () => {
     const documentLink = documentRenderer.root.findByType("a");
     expect(documentLink.props.href).toBe("https://cdn.example.test/private/report.pdf");
     expect(documentLink.props.target).toBe("_blank");
-    expect(documentLink.props.rel).toBe("noreferrer");
+    expect(documentLink.props.rel).toBe("noopener noreferrer");
     documentRenderer.unmount();
 
     const imageRenderer = renderMessage({

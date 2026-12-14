@@ -4,7 +4,7 @@ import { renderMarkdown } from "./route-markdown";
 describe("documentation markdown links", () => {
   it("keeps valid links and titles equivalent to the supported markdown contract", () => {
     expect(renderMarkdown("[CleanMyMap](https://cleanmymap.fr)")).toContain(
-      '<a href="https://cleanmymap.fr" target="_blank" rel="noopener noreferrer">CleanMyMap</a>',
+      '<a href="https://cleanmymap.fr" target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">CleanMyMap</a>',
     );
   });
 
