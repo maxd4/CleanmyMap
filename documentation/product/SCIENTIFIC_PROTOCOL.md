@@ -1679,10 +1679,24 @@ Le moteur `environmental-recommendation-engine.ts` produit trois ordres de
 priorité explicites à partir des entrées déclarées, du catalogue canonique des
 contributions et des résultats de `solveAiCleanwalkGoalsV2`. Il ne recalcule
 aucun facteur de collecte et ne prétend pas optimiser mathématiquement les
-actions. Les contraintes inconnues (éligibilité, coût, durée ou moyens humains)
+actions. Les contraintes inconnues (éligibilité administrative, sécurité,
+conditions d'application, coût total, durée, horizon ou moyens humains)
 restent marquées « nécessite des informations »; une contrainte explicitement
-défavorable exclut l'action. Les bénéfices `NA` ne sont jamais convertis en
-quantités.
+défavorable exclut l'action. Un tarif en EUR/tonne ou USD/tonne reste un coût
+total `NA` tant qu'une quantité et une conversion monétaire qualifiées ne sont
+pas disponibles. Une capacité de mobilisation ou une disponibilité horaire
+inconnue reste inconnue; elle n'est remplacée ni par un participant ni par zéro.
+Les bénéfices `NA` ne sont jamais convertis en quantités.
+
+La collecte retenue par le solveur V2 consomme d'abord la disponibilité horaire
+commune. Les actions complémentaires ne peuvent utiliser que le solde établi;
+une disponibilité inconnue ne permet pas de déclarer leur faisabilité. Les
+écarts résiduels décrivent la position de collecte effectivement retenue. Les
+titres, conditions, étapes et notes proviennent de la langue sélectionnée dans
+le catalogue FR/EN; la langue ne change pas les résultats physiques. Les
+budgets cumulés sont réservés dans l'ordre de priorité déclaré, et une
+ressource inconnue empêche de qualifier comme réalisables les actions
+ultérieures qui en dépendent.
 
 Les réductions à la source sont séparées des financements de projets et de la
 séquestration. Carbone opérationnel, énergie, eau et autres indicateurs restent
