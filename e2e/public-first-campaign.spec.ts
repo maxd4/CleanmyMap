@@ -259,7 +259,27 @@ test.describe("campaign 1 - public reading and late authentication", () => {
         await page.getByRole("tab", { name: "Paramètres", exact: true }).click();
       }
       const pointToPointRadio = page.getByRole("radio", { name: "Départ → arrivée", exact: true });
+      await page.evaluate(() => {
+        const browserWindow = window as Window & { __routeTopologyChanges?: Array<{ checked: boolean; value: string }> };
+        browserWindow.__routeTopologyChanges = [];
+        document.addEventListener("change", (event) => {
+          const target = event.target;
+          if (target instanceof HTMLInputElement && target.name === "route-topology") {
+            browserWindow.__routeTopologyChanges?.push({ checked: target.checked, value: target.value });
+          }
+        }, true);
+      });
       await page.locator('label[for="route-topology-point_to_point"]').click();
+      const topologyEvidence = await page.evaluate(() => ({
+        changes: (window as Window & { __routeTopologyChanges?: Array<{ checked: boolean; value: string }> }).__routeTopologyChanges ?? [],
+        checked: document.querySelector<HTMLInputElement>('#route-topology-point_to_point')?.checked ?? false,
+        savedTopology: JSON.parse(window.localStorage.getItem("cmm_action_draft") ?? "null")?.routeTopology ?? null,
+      }));
+      expect(topologyEvidence, "route topology change event, controlled radio and persisted draft").toMatchObject({
+        changes: [{ checked: true, value: "point_to_point" }],
+        checked: true,
+        savedTopology: "point_to_point",
+      });
       await expect(pointToPointRadio).toBeChecked();
       await page.getByRole("combobox", { name: /Arrivée/ }).fill("Place de la République");
       await expect(page.getByRole("combobox", { name: /Arrivée/ })).toHaveValue("Place de la République");

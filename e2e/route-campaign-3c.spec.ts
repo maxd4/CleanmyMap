@@ -182,8 +182,10 @@ async function ensureAuthenticated(page: Page): Promise<"dev-bypass" | "clerk"> 
     throw new Error("No authenticated route surface and Clerk worker identity is unavailable.");
   }
 
-  await page.getByRole("link", { name: "Se connecter pour calculer" }).click();
-  await expect(page).toHaveURL(/\/sign-in\?redirect_url=%2Factions%2Fnew%3Fpanel%3Ditineraire$/);
+  const signInLink = page.getByRole("link", { name: "Se connecter pour calculer" });
+  const signInHref = await signInLink.getAttribute("href");
+  await signInLink.click();
+  await expect(page, `anonymous route sign-in link href=${signInHref ?? "missing"}`).toHaveURL(/\/sign-in\?redirect_url=%2Factions%2Fnew%3Fpanel%3Ditineraire$/);
   await clerk.signIn({ page, emailAddress: email });
   await page.waitForFunction(() => Boolean(window.Clerk?.user && window.Clerk?.session));
   await page.goto("/sections/route", { waitUntil: "domcontentloaded" });
