@@ -1,6 +1,8 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import sharp from "sharp";
+import { gitExecutable } from "../../../scripts/ci/git-executable.mjs";
 import { readFileNoFollow, resolvePathWithinRoot } from "../../../scripts/ci/safe-paths.mjs";
 
 export const CAPTURE_TOOL_NAME = "capture-pages.mjs";
@@ -58,15 +60,39 @@ export function isCaptureToolEvidenceValid(provenance, expectedRunnerSha) {
   return tool === CAPTURE_TOOL_NAME && provenance?.captureToolSha256 === expectedRunnerSha;
 }
 
-export async function hashCaptureRuntimeSource(repositoryRoot, runtimeSource) {
-  if (typeof runtimeSource !== "string" || !runtimeSource) return null;
+export async function hashCaptureSource(repositoryRoot, relativeSource, {
+  sourceRoot = repositoryRoot,
+  expectedRuntimeSha = null,
+} = {}) {
+  if (typeof relativeSource !== "string" || !relativeSource) return null;
   try {
-    const sourcePath = resolvePathWithinRoot(repositoryRoot, runtimeSource.replace(/^\.\//u, ""));
+    const repositoryPath = relativeSource.replaceAll("\\", "/").replace(/^\.\//u, "");
+    if (!repositoryPath || path.posix.isAbsolute(repositoryPath) || repositoryPath.split("/").includes("..")) return null;
+    const sourcePath = resolvePathWithinRoot(sourceRoot, repositoryPath);
     const { bytes } = await readFileNoFollow(sourcePath, { maxBytes: Number.MAX_SAFE_INTEGER, label: "capture runtime source" });
+    if (expectedRuntimeSha !== null) {
+      if (!SHA40.test(expectedRuntimeSha)) return null;
+      const expectedBlob = execFileSync(gitExecutable(), ["rev-parse", "--verify", `${expectedRuntimeSha}:${repositoryPath}`], {
+        cwd: repositoryRoot,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+      const actualBlob = execFileSync(gitExecutable(), ["hash-object", "--stdin"], {
+        cwd: repositoryRoot,
+        input: bytes,
+        encoding: "utf8",
+        stdio: ["pipe", "pipe", "ignore"],
+      }).trim();
+      if (!expectedBlob || actualBlob !== expectedBlob) return null;
+    }
     return createHash("sha256").update(bytes).digest("hex");
   } catch {
     return null;
   }
+}
+
+export async function hashCaptureRuntimeSource(repositoryRoot, runtimeSource, options = {}) {
+  return hashCaptureSource(repositoryRoot, runtimeSource, options);
 }
 
 export function isRuntimeSourceEvidenceValid(provenance, expectedPath, expectedSha256) {

@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   CANDIDATE_FAMILIES,
@@ -121,7 +122,7 @@ function materializeGitTree(candidateTreeRoot, entries, blobs) {
   }
 }
 
-function materializeCandidate(repositoryRoot, candidateRef, scripts) {
+export function materializeCandidate(repositoryRoot, candidateRef, scripts) {
   const candidateSha = git(repositoryRoot, ["rev-parse", "--verify", `${candidateRef}^{commit}`]);
   const lifecycle = createCandidateMaterialization({
     repositoryRoot,
@@ -154,7 +155,7 @@ function materializeCandidate(repositoryRoot, candidateRef, scripts) {
   }
 }
 
-function fingerprintCandidateTree(candidateTreeRoot, trackedPaths) {
+export function fingerprintCandidateTree(candidateTreeRoot, trackedPaths) {
   const hash = createHash("sha256");
 
   for (const relativePath of [...trackedPaths].sort((left, right) => left.localeCompare(right, "en"))) {
@@ -251,9 +252,11 @@ function run() {
   return exitCode;
 }
 
-try {
-  process.exitCode = run();
-} catch (error) {
-  console.error(`[static-candidate-runner] ${error instanceof Error ? error.message : String(error)}`);
-  process.exitCode = 1;
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+  try {
+    process.exitCode = run();
+  } catch (error) {
+    console.error(`[static-candidate-runner] ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  }
 }

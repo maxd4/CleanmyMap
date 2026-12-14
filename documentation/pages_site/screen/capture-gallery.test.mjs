@@ -294,6 +294,25 @@ test("gallery rejects text named WebP, forged fingerprints, and mismatched runti
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
+test("gallery rejects altered provenance even when the sidecar checksum is recomputed", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-tampered-provenance-"));
+  try {
+    const written = await writeCampaign(root);
+    const sidecarPath = path.join(written.runDir, "captures/image.provenance.json");
+    const sidecar = JSON.parse(await fs.readFile(sidecarPath, "utf8"));
+    sidecar.runtimeSourceSha256 = "d".repeat(64);
+    const sidecarBytes = Buffer.from(JSON.stringify(sidecar));
+    await fs.writeFile(sidecarPath, sidecarBytes);
+    const runPath = path.join(written.runDir, "run-manifest.json");
+    const run = JSON.parse(await fs.readFile(runPath, "utf8"));
+    run.captures[written.key].artifacts[0].provenanceSha256 = sha256(sidecarBytes);
+    await fs.writeFile(runPath, JSON.stringify(run));
+    const item = getItem(await gallery(root), written);
+    assert.equal(item.status, "invalid-provenance");
+    assert.deepEqual(item.validationFailures.includes("runtimeSourceSha"), true);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
 test("gallery rejects stale or inconsistent preferences, dimensions, role, and sidecar hashes", async (t) => {
   const cases = [
     ["manifest", { manifestSha256: "a".repeat(64) }],

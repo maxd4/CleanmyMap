@@ -5,9 +5,10 @@ import { fileURLToPath } from "node:url";
 import { getCandidateTreeSha } from "../../../scripts/ci/validation-evidence.mjs";
 import { readFileNoFollow, resolvePathWithinRoot } from "../../../scripts/ci/safe-paths.mjs";
 import { buildCaptureKey, createDerivedCaptureId, parseCaptureKey } from "./capture-key.mjs";
-import { hashCaptureRuntimeSource, inspectCaptureImageTechnicalEvidence, isCaptureToolEvidenceValid, isRuntimeAttestationSidecarValid, isRuntimeAttestationValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
+import { hashCaptureRuntimeSource, hashCaptureSource, inspectCaptureImageTechnicalEvidence, isCaptureToolEvidenceValid, isRuntimeAttestationSidecarValid, isRuntimeAttestationValid, isRuntimeSourceEvidenceValid } from "./capture-provenance.mjs";
 import { resolveCaptureViewAvailability } from "./capture-availability.mjs";
 import { acquireCaptureRunWriteLock } from "./capture-run-lock.mjs";
+import { fingerprintCandidateTree, materializeCandidate } from "../../../scripts/ci/run-static-candidate-check.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(screenRoot, "../../..");
@@ -65,14 +66,15 @@ function safePathWithin(root, relativePath) {
   } catch { return null; }
 }
 
-async function expectedCaptureInputs(manifest, sourceManifestFile = manifestPath) {
-  const manifestSha = await hashFile(sourceManifestFile);
-  const runnerSha = await hashFile(path.join(screenRoot, "capture-pages.mjs"));
+async function expectedCaptureInputs(manifest, sourceManifestFile = manifestPath, { sourceRoot = repoRoot, expectedRuntimeSha = null } = {}) {
+  const manifestSha = expectedRuntimeSha === null ? await hashFile(sourceManifestFile) : null;
+  const runnerSha = await hashCaptureSource(repoRoot, "documentation/pages_site/screen/capture-pages.mjs", { sourceRoot, expectedRuntimeSha });
+  const attestedManifestSha = await hashCaptureSource(repoRoot, "documentation/pages_site/screen/capture-manifest.json", { sourceRoot, expectedRuntimeSha });
   const targets = new Map();
   for (const route of manifest.routes ?? []) {
     if (route.classification !== "AUTOMATED") continue;
     const views = route.captureViews?.length ? route.captureViews : [{ id: "default", route: route.captureUrl ?? route.route, sessionProfile: route.sessionProfile }];
-    const runtimeSourceSha = await hashCaptureRuntimeSource(repoRoot, route.runtimeSource);
+    const runtimeSourceSha = await hashCaptureRuntimeSource(repoRoot, route.runtimeSource, { sourceRoot, expectedRuntimeSha });
     for (const view of views) {
       const captureId = view.capture_id ?? createDerivedCaptureId(route.routePattern, view.id);
       const role = view.sessionProfile ?? route.sessionProfile ?? route.accessScenarios?.[0]?.sessionProfile ?? "unknown";
@@ -87,7 +89,7 @@ async function expectedCaptureInputs(manifest, sourceManifestFile = manifestPath
       }
     }
   }
-  return { manifestSha, runnerSha, targets };
+  return { manifestSha: expectedRuntimeSha === null ? manifestSha : attestedManifestSha, runnerSha, targets };
 }
 
 async function listRunManifests(root) {
@@ -219,8 +221,8 @@ async function indexRunArtifacts(root, expected) {
   return index;
 }
 
-export async function buildGalleryData(manifest, artifactRoot = runRoot, { expectedRuntimeSha = process.env.CMM_CAPTURE_EXPECTED_RUNTIME_SHA ?? null, manifestFile = manifestPath } = {}) {
-  const input = await expectedCaptureInputs(manifest, manifestFile);
+export async function buildGalleryData(manifest, artifactRoot = runRoot, { expectedRuntimeSha = process.env.CMM_CAPTURE_EXPECTED_RUNTIME_SHA ?? null, manifestFile = manifestPath, sourceRoot = repoRoot } = {}) {
+  const input = await expectedCaptureInputs(manifest, manifestFile, { sourceRoot, expectedRuntimeSha });
   input.expectedRuntimeSha = expectedRuntimeSha;
   input.expectedRuntimeValid = isSha(expectedRuntimeSha);
   input.expectedRuntimeTreeSha = input.expectedRuntimeValid ? getCandidateTreeSha(repoRoot, expectedRuntimeSha) : "";
@@ -320,11 +322,18 @@ for(const element of document.querySelectorAll('.filters input,.filters select')
 }
 
 async function generateGallery({ manifestFile = manifestPath, artifactRoot = runRoot, outputFile = path.join(artifactRoot, "gallery.html"), expectedRuntimeSha = process.env.CMM_CAPTURE_EXPECTED_RUNTIME_SHA ?? null } = {}) {
-  const manifest = await readJson(manifestFile);
-  const data = await buildGalleryData(manifest, artifactRoot, { expectedRuntimeSha, manifestFile });
+  const materialization = isSha(expectedRuntimeSha) ? materializeCandidate(repoRoot, expectedRuntimeSha, ["documentation/pages_site/screen/capture-manifest.json", "documentation/pages_site/screen/capture-pages.mjs"]) : null;
+  try {
+  const sourceRoot = materialization?.candidateTreeRoot ?? repoRoot;
+  const candidateFingerprint = materialization ? fingerprintCandidateTree(sourceRoot, materialization.trackedPaths) : null;
+  const candidateManifest = materialization ? path.join(sourceRoot, "documentation/pages_site/screen/capture-manifest.json") : manifestFile;
+  const manifest = await readJson(candidateManifest);
+  const data = await buildGalleryData(manifest, artifactRoot, { expectedRuntimeSha, manifestFile: candidateManifest, sourceRoot });
+  if (materialization && fingerprintCandidateTree(sourceRoot, materialization.trackedPaths) !== candidateFingerprint) throw new Error("Materialized capture candidate changed while generating the gallery.");
   await fs.mkdir(path.dirname(outputFile), { recursive: true });
   await fs.writeFile(outputFile, renderGallery(data), { flag: "w" });
   return { outputFile, itemCount: data.items.length, counts: Object.fromEntries([...new Set(data.items.map((item) => item.status))].map((status) => [status, data.items.filter((item) => item.status === status).length])) };
+  } finally { materialization?.cleanup(); }
 }
 
 export async function recordVisualReview({ runId, captureId, reviewer, decision, examinedImageSha256, expectedRuntimeSha, artifactRoot = runRoot } = {}) {
@@ -346,7 +355,15 @@ export async function recordVisualReview({ runId, captureId, reviewer, decision,
       || (run.status !== "completed" && captureStatuses.some((status) => !["success", "failed"].includes(status)))) {
       throw new Error("Visual review is forbidden while the capture run is still being written.");
     }
-    const data = await buildGalleryData(await readJson(manifestPath), artifactRoot, { expectedRuntimeSha });
+    const materialization = materializeCandidate(repoRoot, expectedRuntimeSha, ["documentation/pages_site/screen/capture-manifest.json", "documentation/pages_site/screen/capture-pages.mjs"]);
+    let data;
+    try {
+      const sourceRoot = materialization.candidateTreeRoot;
+      const candidateFingerprint = fingerprintCandidateTree(sourceRoot, materialization.trackedPaths);
+      const candidateManifest = path.join(sourceRoot, "documentation/pages_site/screen/capture-manifest.json");
+      data = await buildGalleryData(await readJson(candidateManifest), artifactRoot, { expectedRuntimeSha, manifestFile: candidateManifest, sourceRoot });
+      if (fingerprintCandidateTree(sourceRoot, materialization.trackedPaths) !== candidateFingerprint) throw new Error("Materialized capture candidate changed while validating a visual review.");
+    } finally { materialization.cleanup(); }
     const item = data.items.find((candidate) => candidate.runId === runId && candidate.capture_id === captureId);
     if (!item || item.technicalStatus !== "valid" || !item.sha256) {
       throw new Error("Visual review can only be recorded for a technically valid capture in the expected runtime.");
