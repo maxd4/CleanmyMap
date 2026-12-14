@@ -114,6 +114,7 @@ export function QuizSessionPanel({
     selectedOptionsLabel,
     correctOptionsLabel,
     displayOptions,
+    canonicalOptions,
     sourceIsExternal,
     collectiveRevealLabel,
     shouldHideChoices,
@@ -281,6 +282,7 @@ export function QuizSessionPanel({
             showAnswer={showAnswer}
             questionFormatLabel={questionFormatLabel}
             displayOptions={displayOptions}
+            canonicalOptions={canonicalOptions}
             sourceIsExternal={sourceIsExternal}
             collectiveRevealLabel={collectiveRevealLabel}
             shouldHideChoices={shouldHideChoices}

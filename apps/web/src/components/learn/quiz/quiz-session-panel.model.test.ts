@@ -87,4 +87,33 @@ describe("quiz-session-panel.model", () => {
       "La réponse attendue et la piste de révision sont affichées immédiatement.",
     );
   });
+
+  it("keeps canonical answer identity while presenting a localized option list", () => {
+    const localizedQuestion = {
+      ...question,
+      localized: {
+        options: {
+          fr: question.options!,
+          en: ["Used syringe", "Broken glass", "Empty can"],
+        },
+      },
+    };
+    const model = buildQuizSessionPanelModel({
+      locale: "en",
+      question: localizedQuestion,
+      questionIndex: 0,
+      selectedOptions: [question.options![0]],
+      showAnswer: true,
+      showChoices: true,
+      isSchoolMode: false,
+      isCollectiveMode: false,
+      lastCheckResult: false,
+      nextReasoningType: null,
+    });
+
+    expect(model.displayOptions).toEqual(["Used syringe", "Broken glass", "Empty can"]);
+    expect(model.canonicalOptions).toEqual(question.options);
+    expect(model.selectedOptionsLabel).toBe("Used syringe");
+    expect(model.correctOptionsLabel).toBe("Used syringe, Broken glass");
+  });
 });

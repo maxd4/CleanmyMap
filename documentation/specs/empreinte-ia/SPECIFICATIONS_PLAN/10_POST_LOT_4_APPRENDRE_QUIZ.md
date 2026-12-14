@@ -1,6 +1,6 @@
 # R4 (ancien lot 10) : contenus Apprendre et quiz
 
-**Statut : PLAN / CONDITIONAL.** Révision du 04/12/2026, base SHA: `82e2d434deb26091507fc0f6d303c4100329139c`. Ce texte ne prouve aucune intégration. référence historique au commit SHA: `82e2d434deb26091507fc0f6d303c4100329139c`.
+**Statut : PLAN / CONDITIONAL.** Révision du 14/12/2026. Le lot R4 est intégré dans l’historique Git, mais sa réception demeure partielle jusqu’à vérification bilingue et navigateur desktop/mobile. La banque contient 14 identifiants R4 (9 recyclage, 5 IA); les contrats de source doivent conserver explicitement `needsReview` à travers la normalisation. Le facteur fournisseur mégots (63 kg CO₂ déclarés / 18 000 mégots) reste une simulation opt-in, conditionnée par une filière qualifiée, l’acceptation et la destination, non vérifiée par ACV indépendante et inapplicable à l’incinération ou à une collecte sans filière. Le proxy ADEME 500 L reste un risque potentiel, pas une économie d’eau. La publication du code ne vaut pas réception globale.
 
 
 Après R3 et V2. Réutiliser les pages et cartes existantes `/learn/comprendre`, `/sections/recycling`, `/learn/sentrainer` si toujours canoniques, et liens vers Reports et Méthodologie. Aucune nouvelle page ou source scientifique concurrente.

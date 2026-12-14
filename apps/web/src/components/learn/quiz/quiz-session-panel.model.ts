@@ -87,10 +87,6 @@ function getAnswerLabel(options: readonly string[]): string {
   return options.join(", ");
 }
 
-function getCorrectAnswerLabel(answer: QuizQuestion["answer"]): string {
-  return Array.isArray(answer) ? answer.join(", ") : answer;
-}
-
 export type QuizSessionPanelModelInput = {
   locale: SupportedLocale;
   question: QuizQuestion;
@@ -117,6 +113,7 @@ export type QuizSessionPanelModel = {
   selectedOptionsLabel: string;
   correctOptionsLabel: string;
   displayOptions: readonly string[];
+  canonicalOptions: readonly string[];
   sourceIsExternal: boolean;
   collectiveRevealLabel: string;
   shouldHideChoices: boolean;
@@ -147,13 +144,20 @@ export function buildQuizSessionPanelModel({
     progressValue: questionIndex + 1,
     answerFeedbackTitle: getAnswerFeedbackTitle(question, lastCheckResult),
     answerFeedbackBody: getAnswerFeedbackBody(question, lastCheckResult),
-    selectedOptionsLabel: getAnswerLabel(selectedOptions),
-    correctOptionsLabel: getCorrectAnswerLabel(question.answer),
+    selectedOptionsLabel: getAnswerLabel(selectedOptions.map((option) => {
+      const index = question.options?.indexOf(option) ?? -1;
+      return index >= 0 ? getQuizLocalizedTextListFallback(locale, question.localized?.options, question.options ?? [])[index] : option;
+    })),
+    correctOptionsLabel: getAnswerLabel((Array.isArray(question.answer) ? question.answer : [question.answer]).map((answer) => {
+      const index = question.options?.indexOf(answer) ?? -1;
+      return index >= 0 ? getQuizLocalizedTextListFallback(locale, question.localized?.options, question.options ?? [])[index] : answer;
+    })),
     displayOptions: getQuizLocalizedTextListFallback(
       locale,
       question.localized?.options,
       question.options ?? [],
     ),
+    canonicalOptions: question.options ?? [],
     sourceIsExternal: Boolean(question.sourceUrl?.startsWith("http")),
     collectiveRevealLabel:
       isSchoolMode && isCollectiveMode

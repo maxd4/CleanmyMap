@@ -32,6 +32,7 @@ type QuizSessionQuestionProps = {
   showAnswer: boolean;
   questionFormatLabel: string;
   displayOptions: readonly string[];
+  canonicalOptions: readonly string[];
   sourceIsExternal: boolean;
   collectiveRevealLabel: string;
   shouldHideChoices: boolean;
@@ -57,6 +58,7 @@ export function QuizSessionQuestion({
   showAnswer,
   questionFormatLabel,
   displayOptions,
+  canonicalOptions,
   sourceIsExternal,
   collectiveRevealLabel,
   shouldHideChoices,
@@ -204,26 +206,26 @@ export function QuizSessionQuestion({
               key={index}
               onClick={() =>
                 !showAnswer &&
-                (question.type === "multiple-select" ? onToggleOption(option) : onSelectOption(option))
+                (question.type === "multiple-select" ? onToggleOption(canonicalOptions[index] ?? option) : onSelectOption(canonicalOptions[index] ?? option))
               }
               className={cn(
                 "flex w-full items-center gap-3 rounded-xl border text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:ring-offset-white",
                 isSchoolMode ? "min-h-16 px-5 py-5 text-lg" : "p-4",
-                question.type === "multiple-select" && selectedOptions.includes(option)
+                question.type === "multiple-select" && selectedOptions.includes(canonicalOptions[index] ?? option)
                   ? "border-emerald-500 bg-emerald-50 text-emerald-900"
-                  : selectedOption === option
+                  : selectedOption === (canonicalOptions[index] ?? option)
                   ? "border-emerald-500 bg-emerald-50 text-emerald-900"
                   : "border-slate-200 bg-white hover:border-slate-300",
                 showAnswer && "cursor-not-allowed opacity-60",
               )}
               disabled={showAnswer}
-              aria-pressed={question.type === "multiple-select" ? selectedOptions.includes(option) : selectedOption === option}
+              aria-pressed={question.type === "multiple-select" ? selectedOptions.includes(canonicalOptions[index] ?? option) : selectedOption === (canonicalOptions[index] ?? option)}
             >
               {question.type === "multiple-select" ? (
                 <span
                   className={cn(
                     "flex h-5 w-5 shrink-0 items-center justify-center rounded border cmm-text-caption font-black transition",
-                    selectedOptions.includes(option)
+                    selectedOptions.includes(canonicalOptions[index] ?? option)
                       ? "border-emerald-500 bg-emerald-500 text-white"
                       : "border-slate-300 bg-white text-transparent",
                   )}

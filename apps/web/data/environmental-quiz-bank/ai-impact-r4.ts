@@ -9,8 +9,22 @@ const RECYCLING_REVIEW = { label: "Revoir les filières de recyclage", href: "/s
 const UNDERSTANDING_REVIEW = { label: "Relire les repères scientifiques", href: "/learn/comprendre" };
 
 function sourced(question: R4Question): QuizQuestion {
+  const needsReviewById: Record<string, boolean> = {
+    "r4-r01": true, "r4-r02": false, "r4-r03": false, "r4-r04": true,
+    "r4-r05": true, "r4-r06": false, "r4-r07": false, "r4-r08": true,
+    "r4-r09": true, "r4-a01": false, "r4-a02": true, "r4-a03": true,
+    "r4-a04": false, "r4-a05": true,
+  };
+  const options = [...(question.options ?? [])];
+  if (options.length < 2) throw new Error(`R4 options are missing: ${question.id}`);
+  const correctIndex = options.indexOf(question.answer as string);
+  const shift = (Number(question.id.match(/(\d+)$/)?.[1] ?? 0) % (options.length - 1)) + 1;
+  const reorderedOptions = options.map((_, index) => options[(index + shift) % options.length]);
+  if (correctIndex < 0) throw new Error(`R4 answer is missing from options: ${question.id}`);
   return {
     ...question,
+    options: reorderedOptions,
+    needsReview: question.needsReview ?? needsReviewById[question.id],
     type: "multiple-choice",
     isLocalRule: false,
     localScope: "national",
@@ -77,8 +91,8 @@ export const AI_IMPACT_R4_QUIZ_QUESTIONS: QuizQuestion[] = [
     explanation: "Le BNR distingue collecte, tri, préparation, pertes et incorporation. Un déchet ramassé n’est pas nécessairement régénéré puis substitué à une matière primaire; sans preuve du flux aval, on ne lui attribue pas le bénéfice d’incorporation.",
     reasoningType: "cas-limites",
     format: "cas-limites",
-    sourceUrl: "https://economie-circulaire.ademe.fr/bnr/plastiques",
-    sourceLabel: "ADEME — Le recyclage des plastiques en France, données BNR",
+    sourceUrl: BNR_REPORT,
+    sourceLabel: BNR_REPORT_LABEL,
     sourceType: "institutionnelle",
     confidenceLevel: "élevé",
   }),
@@ -134,8 +148,8 @@ export const AI_IMPACT_R4_QUIZ_QUESTIONS: QuizQuestion[] = [
     explanation: "L’ADEME décrit les étapes de collecte, de préparation du calcin, de contrôle de qualité et d’incorporation. Le taux de calcin dépend du type de verre, des débouchés et de la qualité; le verre collecté ne garantit pas à lui seul une substitution de matière primaire.",
     reasoningType: "terrain",
     format: "situations-terrain",
-    sourceUrl: "https://economie-circulaire.ademe.fr/bnr/verre",
-    sourceLabel: "ADEME — Le recyclage du verre en France, données BNR",
+    sourceUrl: BNR_REPORT,
+    sourceLabel: BNR_REPORT_LABEL,
     sourceType: "institutionnelle",
     confidenceLevel: "élevé",
   }),
@@ -161,15 +175,15 @@ export const AI_IMPACT_R4_QUIZ_QUESTIONS: QuizQuestion[] = [
   sourced({
     id: "r4-r08",
     category: "tri-recyclage",
-    question: "Une action évite peut-être un mégot au sol, mais aucun scénario local ne mesure les incendies ou le traitement d’eau évités. Quel crédit est défendable ?",
-    answer: "Aucun crédit chiffré générique d’incendie ou de traitement d’eau; documenter le risque et le scénario sans inventer un évitement.",
+    question: "Dans quelle condition le facteur déclaratif de recyclage d’un mégot peut-il être utilisé ?",
+    answer: "Uniquement en simulation opt-in, si une filière qualifiée accepte le mégot et si le facteur fournisseur reste signalé comme non vérifié par une ACV indépendante.",
     options: [
-      "Aucun crédit chiffré générique d’incendie ou de traitement d’eau; documenter le risque et le scénario sans inventer un évitement.",
-      "Déduire automatiquement 500 L d’eau traitée et une quantité fixe de CO₂ par mégot.",
-      "Convertir le nombre de mégots en feux de végétation évités selon une moyenne nationale.",
-      "Comptabiliser comme économie réelle tout volume d’eau potentiellement exposé.",
+      "Uniquement en simulation opt-in, si une filière qualifiée accepte le mégot et si le facteur fournisseur reste signalé comme non vérifié par une ACV indépendante.",
+      "L’appliquer à tout mégot ramassé, quelle que soit sa destination finale.",
+      "Le traiter comme une ACV indépendante et un crédit carbone déjà réalisé.",
+      "L’activer pour une incinération ou une collecte sans preuve d’acceptation par la filière.",
     ],
-    explanation: "Une prévention plausible n’établit ni contrefactuel local, ni volume effectivement traité, ni incendie qui aurait eu lieu. Le risque de pollution et la valeur d’une action terrain restent décrits sans crédit physique non démontré.",
+    explanation: "Le registre historique mentionne un facteur fournisseur de 63 kg de CO₂ déclarés pour 18 000 mégots (3,5 g par mégot). Il reste déclaratif, non vérifié par une ACV indépendante et opt-in uniquement : filière qualifiée, acceptation et destination compatibles doivent être documentées. Il ne s’applique ni à l’incinération ni à une collecte sans filière; le proxy de 500 L reste un risque potentiel, jamais une économie d’eau.",
     reasoningType: "terrain",
     format: "consequences-indirectes",
     sourceUrl: METHOD_SOURCE,
@@ -199,15 +213,15 @@ export const AI_IMPACT_R4_QUIZ_QUESTIONS: QuizQuestion[] = [
   sourced({
     id: "r4-a01",
     category: "impact-methodologie",
-    question: "Une fiche de modèle annonce des billions de tokens d’entraînement, mais aucune énergie mesurée. Que peut-on calculer ?",
-    answer: "Le volume de tokens seulement; il ne fournit pas une consommation d’énergie ni un rapport de pollution.",
+    question: "Une fiche de modèle annonce un volume de tokens et publie séparément des heures GPU et des estimations d’énergie ou d’émissions. Que prouvent les tokens seuls ?",
+    answer: "Le volume de données traité seulement; les tokens ne mesurent pas l’énergie, qui doit être lue dans ses données distinctes et leurs hypothèses.",
     options: [
-      "Le volume de tokens seulement; il ne fournit pas une consommation d’énergie ni un rapport de pollution.",
+      "Le volume de données traité seulement; les tokens ne mesurent pas l’énergie, qui doit être lue dans ses données distinctes et leurs hypothèses.",
       "Les kWh d’entraînement en assimilant chaque token à une unité d’énergie constante.",
       "Le rapport entre tokens d’entraînement et d’usage comme rapport de CO₂e.",
       "L’énergie de l’entraînement en multipliant les tokens par l’énergie d’une requête utilisateur.",
     ],
-    explanation: "Un nombre de tokens est un volume de données traité. Il ne révèle pas à lui seul l’équipement, sa puissance, sa durée, le PUE, le mix électrique ni la frontière mesurée; les tokens ne sont donc pas un proxy de pollution universel.",
+    explanation: "La fiche Llama 3.1 publie des tokens, mais également des heures GPU et des estimations d’énergie/émissions selon des hypothèses indiquées. Les tokens seuls ne révèlent pas l’équipement, sa puissance, sa durée, le PUE, le mix ni la frontière; ils ne constituent pas un proxy d’énergie universel.",
     reasoningType: "comparaison",
     format: "comparaisons",
     sourceUrl: "https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3_1/MODEL_CARD.md",

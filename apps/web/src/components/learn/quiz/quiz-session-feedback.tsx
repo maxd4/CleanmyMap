@@ -174,7 +174,7 @@ export function QuizSessionFeedback({
               </p>
             </div>
           ) : null}
-          {question.type === "multiple-select" ? (
+          {question.type === "multiple-select" || lastCheckResult === false ? (
             <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
               <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-emerald-200">
                 {getQuizUiCopy(locale, "session.expectedAnswersLabel")}
