@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
+import { measureArtifactRunBytes, reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
 import {
   ALL_CI_E2E_PROJECTS,
   FULL_COMPATIBILITY_PROJECTS,
@@ -27,8 +27,15 @@ export function writePublicE2EEvidence({ repositoryRoot = process.cwd(), runId =
   const outputPath = join(repositoryRoot, outputRoot, ...relativeFile.split("/"));
   const bytes = Buffer.byteLength(contents);
   if (bytes > maximumBytes) throw new Error(`PUBLIC_EVIDENCE_SIZE_LIMIT_EXCEEDED:${bytes}:${maximumBytes}`);
+  // check() measures the whole run directory, so reserve its existing contents
+  // plus this file. Same-run reservations serialize writers across processes.
+  const runRoot = join(repositoryRoot, outputRoot);
+  const existing = existsSync(runRoot) ? measureArtifactRunBytes(runRoot, { limitBytes: PUBLIC_EVIDENCE_MAX_BYTES }) : { bytes: 0, error: null, exceeded: false };
+  if (existing.error || existing.exceeded) throw new Error(`PUBLIC_EVIDENCE_EXISTING_RUN_INVALID:${existing.error ?? existing.bytes}`);
+  const runReservationBytes = existing.bytes + bytes + 4096;
+  if (runReservationBytes > PUBLIC_EVIDENCE_MAX_BYTES) throw new Error(`PUBLIC_EVIDENCE_RUN_SIZE_LIMIT_EXCEEDED:${runReservationBytes}:${PUBLIC_EVIDENCE_MAX_BYTES}`);
   const reservation = reserveArtifactFamily({ repositoryRoot, family: "ci", type: "public-evidence", runId,
-    outputPath: join(repositoryRoot, outputRoot), maximumBytes: bytes + 4096 });
+    outputPath: runRoot, maximumBytes: runReservationBytes });
   const temporary = `${outputPath}.${process.pid}.${randomUUID()}.tmp`;
   try {
     mkdirSync(dirname(outputPath), { recursive: true });

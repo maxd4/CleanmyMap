@@ -138,6 +138,8 @@ test("public evidence writes under a reserved run path and refuses a competing w
     const output = writePublicE2EEvidence({ repositoryRoot: root, runId: "run-42", relativeFile: "summary.json", contents: "{}\n" });
     assert.equal(output, join(outputRoot, "summary.json"));
     assert.equal(readFileSync(output, "utf8"), "{}\n");
+    const diagnostic = writePublicE2EEvidence({ repositoryRoot: root, runId: "run-42", relativeFile: "evidence/diagnostic.json", contents: "{\"ok\":true}\n" });
+    assert.equal(readFileSync(diagnostic, "utf8"), "{\"ok\":true}\n");
   } finally {
     reservation?.release();
     rmSync(container, { recursive: true, force: true });
