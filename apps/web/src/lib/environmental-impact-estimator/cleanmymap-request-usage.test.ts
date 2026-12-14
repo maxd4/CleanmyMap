@@ -35,6 +35,36 @@ describe("physical inference energy from explicit request records", () => {
     expect(report.nonCalculableShare).toBe(1);
     expect(report.energy).toBeNull();
   });
+  it("keeps valid imported energy when another individual exceeds the documented context", () => {
+    const architecture = { layers: 80, modelDimension: 8192, queryProjectionDimension: 8192, headDimension: 128,
+      kvDimension: 1024, queryHeads: 64, kvHeads: 8, attentionMechanism: "GQA" as const, modelVersion: "2.5",
+      contextLengthTokens: 100, source: "https://example.test/unverified-config.json" };
+    const valid = { ...rec("mixed-valid", 40, 5), model: "qwen/qwen-2.5-72b-instruct", modelVersion: "2.5", architecture };
+    const overContext = { ...rec("mixed-over-context", 120, 5), model: "qwen/qwen-2.5-72b-instruct", modelVersion: "2.5", architecture };
+    const report = estimatePhysicalInferences([valid, overContext]);
+    const validOnly = estimatePhysicalInferences([valid]);
+    expect(report.energy?.gpuJ).toBeCloseTo(validOnly.energy!.gpuJ);
+    expect(report.individualShare).toBe(.5);
+    expect(report.nonCalculableShare).toBe(.5);
+    expect(report.memoryCapacityAssessments).toHaveLength(2);
+    expect(report.qualifications).toContain("OUTSIDE_CONTEXT_VALIDATION");
+    expect(report.qualifications).toContain("IMPORTED_ARCHITECTURE_UNVERIFIED");
+  });
+  it("keeps KV memory unknown when declared precision contradicts imported architecture metadata", () => {
+    const architecture = { layers: 32, modelDimension: 4096, queryProjectionDimension: 4096, headDimension: 128,
+      kvDimension: 1024, queryHeads: 32, kvHeads: 8, attentionMechanism: "GQA" as const,
+      kvPrecisionBits: 16, modelVersion: "3.1", source: "https://example.test/llama-config.json" };
+    const report = estimatePhysicalInferences([{ ...rec("kv-precision-conflict", 100, 10), model: "meta-llama/llama-3.1-8b-instruct",
+      modelVersion: "3.1", architecture, kvPrecisionBits: 8 }]);
+    expect(report.energy).toBeNull();
+    expect(report.memoryCapacityAssessments[0]).toMatchObject({ status: "INDETERMINATE", kvCacheBytesAtReferenceBatch: null });
+    expect(report.memoryCapacity.maxKvCacheBytesAtReferenceBatch).toBeNull();
+    expect(report.qualifications).toContain("KV_PRECISION_CONFLICTS_WITH_CONFIGURATION");
+  });
+  it("reports NA rather than zero when no KV capacity is calculable", () => {
+    const report = estimatePhysicalInferences([{ ...rec("unknown-capacity", 10, 5), model: "model-without-catalog-entry", modelVersion: "v1" }]);
+    expect(report.memoryCapacity.maxKvCacheBytesAtReferenceBatch).toBeNull();
+  });
   it("retains known counters in partial records and keeps unknown latency null", () => {
     const [parsed] = parseCodexInferenceTraceJsonl(JSON.stringify({ inference_call_id:"partial", model:"example", latency_ms:null, usage:{input_tokens:40,cached_input_tokens:10,output_tokens:null} }));
     const [record] = estimatePhysicalInferences([parsed!]).records;

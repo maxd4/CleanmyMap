@@ -23,6 +23,10 @@ beforeEach(() => {
     ? JSON.stringify({ schema:"cmm-physical-inferences-v1", records:[
       { inferenceId:"partial", timestamp:null, model:"meta-llama/llama-3.1-70b-instruct", modelVersion:"3.1", processedInputTokens:null, cacheReadTokens:0, cacheWriteTokens:0, outputTokens:10, outputVisibleTokens:null, outputReasoningTokens:null, latencyMs:null, architecture:null, region:null, accelerator:null, provider:null, acceleratorCount:null, batchSize:null, weightPrecisionBits:null, kvPrecisionBits:null },
     ] })
+    : this.name === "unknown-capacity.json"
+    ? JSON.stringify({ schema:"cmm-physical-inferences-v1", records:[
+      { inferenceId:"unknown", timestamp:null, model:"unknown-model", modelVersion:"v1", processedInputTokens:10, cacheReadTokens:0, cacheWriteTokens:0, outputTokens:2, outputVisibleTokens:null, outputReasoningTokens:null, latencyMs:null, architecture:null, region:null, accelerator:null, provider:null, acceleratorCount:null, batchSize:null, weightPrecisionBits:null, kvPrecisionBits:null },
+    ] })
     : this.name.endsWith(".jsonl")
     ? JSON.stringify({ inference_call_id:"request-1", model:"example-model", timestamp:"2026-12-11T12:00:00Z", usage:{ input_tokens:12, cached_input_tokens:5, cache_write_input_tokens:2, output_tokens:4 } })
     : JSON.stringify({ type:"token_usage_record", payload:{ session_id:"session-1", usage:{ input_tokens:100, output_tokens:10 } } })); } });
@@ -54,6 +58,14 @@ describe("PersonalAiInferenceImport", () => {
     await act(async () => { input.dispatchEvent(new Event("change", { bubbles:true })); await new Promise(resolve => setTimeout(resolve, 0)); });
     expect(container.textContent).toContain("Énergie hybride : NA");
     expect(container.textContent).toContain("Capacité KV au batch de référence 16 : 0 compatibles, 0 dépassements, 1 indéterminées sur 1 requêtes");
+  });
+  it("shows NA rather than a zero GiB maximum when no KV capacity is calculable", async () => {
+    await act(async () => root.render(<PersonalAiInferenceImport isFrench />));
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { configurable:true, value:[new File(["unknown counters"], "unknown-capacity.json")] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles:true })); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(container.textContent).toContain("maximum KV observé ou borne inférieure NA");
+    expect(container.textContent).not.toContain("0 GiB");
   });
   it("does not reinterpret a session counter as an inference", async () => {
     await act(async () => root.render(<PersonalAiInferenceImport isFrench />));

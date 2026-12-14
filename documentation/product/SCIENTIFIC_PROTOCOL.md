@@ -452,6 +452,20 @@ Le facteur par défaut configurable est `0,35 kgCO₂e/kWh` pour des serveurs ma
 
 ### Convergence scientifique des estimateurs (CleanMyMap et « Mon empreinte IA »)
 
+#### Import local d’inférences : calcul partiel — CURRENT
+
+L’import d’inférences expurgé évalue la capacité mémoire et l’énergie
+individuellement. Une limite de contexte ou une contradiction de précision KV
+écarte uniquement la contribution énergétique de la requête concernée; les
+autres requêtes calculables restent agrégées. Les taux de couverture énergétique
+sont fondés sur les requêtes effectivement calculées. Les compteurs et
+qualifications mémoire restent indépendants de cette couverture. La précision
+KV déclarée est comparée aux métadonnées architecturales documentées; une
+contradiction donne une capacité indéterminée et une qualification explicite.
+Le maximum KV reste `NA` si aucune capacité n’est calculable, jamais zéro par
+défaut. L’import reste local au navigateur et n’envoie pas le contenu du
+fichier. Les équations et les huit termes énergétiques restent inchangés.
+
 #### Veille des modèles populaires — politique de qualification
 
 Le workflow [`ai-model-catalog-watch.yml`](../../.github/workflows/ai-model-catalog-watch.yml)

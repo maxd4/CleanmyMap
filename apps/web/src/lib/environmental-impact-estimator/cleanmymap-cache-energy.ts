@@ -211,14 +211,22 @@ function sumGeneratedAttentionPairs(output: number, requests: number): number {
   return (requests - remainder) * base * (base - 1) / 2 + remainder * (base + 1) * base / 2;
 }
 
+/** Resolve the effective KV precision once and reject disagreement with documented architecture metadata. */
+export function resolveKvPrecisionBits(architectureBits: number | null | undefined, importedBits: number | null | undefined, fallbackBits: number | null = CACHE_ENERGY_REFERENCE.kvBits): number | null {
+  if (architectureBits != null && ![4, 8, 16, 32].includes(architectureBits)) throw new Error("INVALID_KV_PRECISION");
+  if (importedBits != null && ![4, 8, 16, 32].includes(importedBits)) throw new Error("INVALID_KV_PRECISION");
+  if (importedBits != null && architectureBits != null && importedBits !== architectureBits) {
+    throw new Error("KV_PRECISION_CONFLICTS_WITH_DOCUMENTED_CONFIGURATION");
+  }
+  return architectureBits ?? importedBits ?? fallbackBits;
+}
+
 function scenarioPrecisionAndBatch(input: CacheEnergyInput): { batchSize: number; kvPrecisionBits: number } {
   const batchSize = input.batchSize ?? CACHE_ENERGY_REFERENCE.batchSize;
-  const kvPrecisionBits = input.architecture.kvPrecisionBits ?? input.kvPrecisionBits ?? CACHE_ENERGY_REFERENCE.kvBits;
+  const kvPrecisionBits = resolveKvPrecisionBits(input.architecture.kvPrecisionBits, input.kvPrecisionBits);
+  if (kvPrecisionBits === null) throw new Error("INVALID_KV_PRECISION");
   tokenCount(batchSize);
   if (batchSize < 1) throw new Error("INVALID_BATCH_SIZE");
-  if (![4, 8, 16, 32].includes(kvPrecisionBits)) throw new Error("INVALID_KV_PRECISION");
-  if (input.kvPrecisionBits !== undefined && input.architecture.kvPrecisionBits != null
-    && input.kvPrecisionBits !== input.architecture.kvPrecisionBits) throw new Error("KV_PRECISION_CONFLICTS_WITH_DOCUMENTED_CONFIGURATION");
   return { batchSize, kvPrecisionBits };
 }
 
@@ -267,21 +275,27 @@ export function assessReferenceBatchMemory(input: Readonly<{
   }
   const knownSequenceLength = counters.reduce<number>((sum, value) => sum + (value ?? 0), 0);
   if (!Number.isSafeInteger(knownSequenceLength)) return { status: "INDETERMINATE", kvCacheBytesAtReferenceBatch: null };
-  const kvPrecisionBits = input.architecture.kvPrecisionBits ?? input.kvPrecisionBits ?? CACHE_ENERGY_REFERENCE.kvBits;
-  if (![4, 8, 16, 32].includes(kvPrecisionBits)) return { status: "INDETERMINATE", kvCacheBytesAtReferenceBatch: null };
+  let kvPrecisionBits: number;
   try {
-    validateModel(input.model);
-    validateCacheArchitecture(input.architecture);
-    const capacity = calculateMemoryCapacity({ model: input.model, architecture: input.architecture,
-      meanSequenceLength: knownSequenceLength, maximumObservedSequenceLength: knownSequenceLength,
-      batchSize: CACHE_ENERGY_REFERENCE.batchSize, kvPrecisionBits });
-    const complete = counters.every(value => value !== null);
-    const fits = capacity.referenceBatchFits === true;
-    return { status: !fits ? "EXCEEDS" : complete ? "COMPATIBLE" : "INDETERMINATE",
-      kvCacheBytesAtReferenceBatch: capacity.kvCacheBytesAtReferenceBatch };
-  } catch {
-    return { status: "INDETERMINATE", kvCacheBytesAtReferenceBatch: null };
+    const resolved = resolveKvPrecisionBits(input.architecture.kvPrecisionBits, input.kvPrecisionBits);
+    if (resolved === null) return { status: "INDETERMINATE", kvCacheBytesAtReferenceBatch: null };
+    kvPrecisionBits = resolved;
   }
+  catch (error) {
+    if (error instanceof Error && error.message === "KV_PRECISION_CONFLICTS_WITH_DOCUMENTED_CONFIGURATION") {
+      return { status: "INDETERMINATE", kvCacheBytesAtReferenceBatch: null };
+    }
+    throw error;
+  }
+  validateModel(input.model);
+  validateCacheArchitecture(input.architecture);
+  const capacity = calculateMemoryCapacity({ model: input.model, architecture: input.architecture,
+    meanSequenceLength: knownSequenceLength, maximumObservedSequenceLength: knownSequenceLength,
+    batchSize: CACHE_ENERGY_REFERENCE.batchSize, kvPrecisionBits });
+  const complete = counters.every(value => value !== null);
+  const fits = capacity.referenceBatchFits === true;
+  return { status: !fits ? "EXCEEDS" : complete ? "COMPATIBLE" : "INDETERMINATE",
+    kvCacheBytesAtReferenceBatch: capacity.kvCacheBytesAtReferenceBatch };
 }
 
 function resolveObservedContext(input: CacheEnergyInput) {

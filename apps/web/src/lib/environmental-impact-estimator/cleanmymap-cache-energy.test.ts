@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CACHE_ENERGY_REFERENCE, calculateGpuCount, deriveHybridArchitecture, estimateCacheGpuEnergy, estimateSimpleReferenceEnergy, projectCacheEnergy } from "./cleanmymap-cache-energy";
+import { assessReferenceBatchMemory, CACHE_ENERGY_REFERENCE, calculateGpuCount, deriveHybridArchitecture, estimateCacheGpuEnergy, estimateSimpleReferenceEnergy, projectCacheEnergy } from "./cleanmymap-cache-energy";
 import { estimateUnsplitTokens, projectRegionalCacheEnergy } from "./cleanmymap-cache-regional";
 
 const model = { activeParameters: 24e9, totalParameters: 24e9 };
@@ -59,6 +59,11 @@ describe("cache-aware GH200 hybrid equations 13–22", () => {
       architecture: { layers: 48, modelDimension: 2048, queryProjectionDimension: 4096, headDimension: 128,
         kvDimension: 512, queryHeads: 32, kvHeads: 4, attentionMechanism: "GQA", qualification: "DOCUMENTED_ARCHITECTURE" },
     })).toThrow("UNSUPPORTED_REFERENCE_ATTENTION_GEOMETRY");
+  });
+
+  it("does not hide unexpected invalid-model errors in the independent memory assessment", () => {
+    expect(() => assessReferenceBatchMemory({ model: { activeParameters: 0, totalParameters: 0 }, architecture,
+      processedInputTokens: 10, cacheReadTokens: 0, outputTokens: 2 })).toThrow("INVALID_MODEL_PARAMETERS");
   });
 
   it("does not collapse equal aggregates with different request distributions", () => {
