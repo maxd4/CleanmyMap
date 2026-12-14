@@ -106,11 +106,13 @@ describe("cache-aware GH200 hybrid equations 13–22", () => {
       requestContextTokens: [10, 990] });
     expect(partial.memoryCapacity.qualification).toBe("INCOMPLETE_OBSERVATION");
     expect(partial.memoryCapacity.scenarioBatchFits).toBeNull();
+    expect(partial.memoryCapacity.referenceBatchFits).toBeNull();
     expect(partial.memoryCapacity.estimatedMeanScenarioBatchFits).toBe(true);
     const complete = estimateCacheGpuEnergy({ split: { processed: 1_000, read: 0, output: 10 }, requests: 2, assumedContext: 1_000, model, architecture,
       requestContextTokens: [10, 990], requestOutputTokens: [0, 10] });
     expect(complete.memoryCapacity.qualification).toBe("OBSERVED_MAX_SEQUENCE");
     expect(complete.memoryCapacity.scenarioBatchFits).toBe(true);
+    expect(complete.memoryCapacity.referenceBatchFits).toBe(true);
     expect(complete.memoryCapacity.kvCacheBytesPerSequence).toBeGreaterThan(partial.memoryCapacity.kvCacheBytesPerSequence);
 
     const skewed = estimateCacheGpuEnergy({ split: { processed: 23_010, read: 0, output: 0 }, requests: 2, assumedContext: 23_000,
@@ -118,6 +120,7 @@ describe("cache-aware GH200 hybrid equations 13–22", () => {
       requestContextTokens: [10, 23_000], requestOutputTokens: [0, 0], batchSize: 16 });
     expect(skewed.memoryCapacity.estimatedMeanScenarioBatchFits).toBe(true);
     expect(skewed.memoryCapacity.scenarioBatchFits).toBe(false);
+    expect(skewed.memoryCapacity.referenceBatchFits).toBe(false);
   });
 
   it("reconstructs mean input context from volume and requests and validates observed histograms", () => {
@@ -129,9 +132,17 @@ describe("cache-aware GH200 hybrid equations 13–22", () => {
       assumedContext: 32_000, model, architecture,
       contextDistribution: [{ inputTokens: 200, outputTokens: 20, requests: 2 }, { inputTokens: 200, outputTokens: 20, requests: 3 }] });
     expect(histogram).toMatchObject({ requests: 5, meanContext: 200, contextQualification: "OBSERVED_DISTRIBUTION" });
+    const partialHistogram = estimateCacheGpuEnergy({ split: { processed: 600, read: 400, output: 100 }, requests: null,
+      assumedContext: 32_000, model, architecture,
+      contextDistribution: [{ inputTokens: 200, outputTokens: 20, requests: 2 }, { inputTokens: 200, outputTokens: null, requests: 3 }] });
+    expect(partialHistogram).toMatchObject({ requests: 5, contextQualification: "OBSERVED_DISTRIBUTION" });
     expect(() => estimateCacheGpuEnergy({ split: { processed: 600, read: 400, output: 100 }, requests: 6,
       assumedContext: 32_000, model, architecture,
       contextDistribution: [{ inputTokens: 200, outputTokens: 20, requests: 5 }] })).toThrow("REQUEST_CONTEXT_COUNT_MISMATCH");
+    expect(() => estimateCacheGpuEnergy({ split: { processed: 600, read: 400, output: 100 }, requests: null,
+      assumedContext: 32_000, model, architecture,
+      contextDistribution: [{ inputTokens: 200, outputTokens: 51, requests: 2 }, { inputTokens: 200, outputTokens: null, requests: 3 }] }))
+      .toThrow("CONTEXT_HISTOGRAM_TOTAL_MISMATCH");
   });
 
   it("charges cached context once through attention, with no fixed per-token cache discount or second read", () => {

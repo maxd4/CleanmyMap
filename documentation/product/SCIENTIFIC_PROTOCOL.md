@@ -1705,7 +1705,8 @@ Les compteurs et distributions observées sont contrôlés contre toutes les
 bornes de contexte démontrables : entrées maximales, sorties maximales,
 séquences dont les deux côtés sont connus et moyenne combinée reconstruite.
 Une distribution partielle n'efface pas les vérifications possibles sur ses
-bins renseignés; les inconnues ne deviennent pas des zéros.
+bins renseignés; les inconnues ne deviennent pas des zéros. Les sorties connues
+des bins partiels ne peuvent dépasser le total de sortie déclaré.
 
 Le dimensionnement mémoire distingue le maximum de séquence observé de la
 capacité calculée à partir d'une longueur moyenne. Le maximum observé sert à
@@ -1714,6 +1715,12 @@ incomplète, une moyenne compatible ne suffit pas à établir la compatibilité
 mémoire; le résultat reste indéterminé, sauf si même la borne moyenne dépasse
 l'allocation. Les sensibilités batch, PUE et précision KV conservent le même
 remplissage de contexte et les autres paramètres du scénario.
+
+À l'import, chaque enregistrement d'inférence explicite fournit ses propres
+compteurs de contexte et de sortie au contrôle mémoire. Le rapport sépare les
+requêtes compatibles, celles qui dépassent l'allocation de référence et celles
+dont la compatibilité reste indéterminée; l'inconnu n'est pas compté comme un
+dépassement.
 
 Ces contrôles qualifient le scénario analytique GH200 du moteur CleanMyMap.
 Ils ne modifient pas les résultats, frontières physiques ni qualifications

@@ -236,8 +236,11 @@ function resolveObservedContext(input: CacheEnergyInput) {
   if (distribution && distribution.some(bin => !Number.isSafeInteger(bin.requests) || bin.requests < 1
     || !Number.isSafeInteger(bin.inputTokens) || bin.inputTokens < 0
     || (bin.outputTokens !== null && (!Number.isSafeInteger(bin.outputTokens) || bin.outputTokens < 0)))) throw new Error("INVALID_CONTEXT_HISTOGRAM");
+  const knownHistogramOutput = distribution?.reduce((sum, bin) => sum + (bin.outputTokens ?? 0) * bin.requests, 0) ?? 0;
+  const completeHistogramOutput = distribution?.every(bin => bin.outputTokens !== null) ?? false;
   if (distribution && (distribution.reduce((sum, bin) => sum + bin.inputTokens * bin.requests, 0) !== split.processed + split.read
-    || (distribution.every(bin => bin.outputTokens !== null) && distribution.reduce((sum, bin) => sum + (bin.outputTokens ?? 0) * bin.requests, 0) !== split.output))) throw new Error("CONTEXT_HISTOGRAM_TOTAL_MISMATCH");
+    || knownHistogramOutput > split.output
+    || (completeHistogramOutput && knownHistogramOutput !== split.output))) throw new Error("CONTEXT_HISTOGRAM_TOTAL_MISMATCH");
   const context = split.processed + split.read;
   const output = split.output;
   const meanContext = count === 0 ? 0 : requestContextTokens ? context / count

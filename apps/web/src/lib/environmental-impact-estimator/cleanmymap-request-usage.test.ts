@@ -61,7 +61,18 @@ describe("physical inference energy from explicit request records", () => {
     expect(report.qualifications).toContain("REFERENCE_GH200_SUBSTITUTION");
     expect(report.qualifications).toContain("OUTSIDE_CONTEXT_VALIDATION");
     expect(report.qualifications).toContain("KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE");
-    expect(report.energy?.memoryCapacity).toMatchObject({ checkedInferences: 1, fitsWeightOnlyReference: 0 });
+    expect(report.energy?.memoryCapacity).toMatchObject({ checkedInferences: 1, fitsWeightOnlyReference: 0,
+      exceedsWeightOnlyReference: 1, indeterminateWeightOnlyReference: 0 });
+  });
+  it("qualifies reference memory from each imported inference and keeps all three capacity states separate", () => {
+    const report = estimatePhysicalInferences([
+      { ...rec("reference-fit", 804, 50), cacheReadTokens: 10 },
+      { ...rec("reference-exceeds", 0, 10), cacheReadTokens: 30_000 },
+    ]);
+    expect(report.energy?.memoryCapacity).toMatchObject({ checkedInferences: 2, fitsWeightOnlyReference: 1,
+      exceedsWeightOnlyReference: 1, indeterminateWeightOnlyReference: 0 });
+    expect(report.qualifications).toContain("KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE");
+    expect(report.qualifications).not.toContain("KV_CAPACITY_INDETERMINATE");
   });
   it("checks weights and KV against versioned physical capacity without assuming missing deployment precision", () => {
     const base = { ...rec("capacity", 1_000, 10), model: "meta-llama/llama-3.1-8b-instruct", accelerator: "NVIDIA A100 40 GB", acceleratorCount: 1, batchSize: 1,
