@@ -1,6 +1,7 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { buildActionDataContract } from "../apps/web/src/lib/actions/contracts/contract-model";
 import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
 
 function parseCsvRecords(csv: string): string[][] {
@@ -91,7 +92,22 @@ function buildPublicMapPayload(items: PublicMapItem[]): PublicMapPayload {
     status: "ok",
     count: items.length,
     daysWindow: null,
-    items,
+    items: items.map((item) => ({
+      ...item,
+      contract: buildActionDataContract({
+        id: item.id,
+        type: "action",
+        status: item.status,
+        source: item.source,
+        createdByClerkId: null,
+        observedAt: item.action_date,
+        locationLabel: item.location_label,
+        latitude: item.latitude,
+        longitude: item.longitude,
+        wasteKg: item.waste_kg,
+        cigaretteButts: item.cigarette_butts,
+      }),
+    })),
     isTruncated: false,
     partialSource: false,
     sourceHealth: {
@@ -236,23 +252,47 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       await expect(page.getByRole("radio", { name: "Cleanwalk" })).toBeVisible();
       await expect(page.getByRole("radio", { name: "Plogging" })).toBeVisible();
 
+      const itineraryModeRadio = page.getByRole("radio", { name: "Itinéraire Boucle ou parcours." });
+      await page.locator("label").filter({ has: itineraryModeRadio }).click();
+      await expect(itineraryModeRadio).toBeChecked();
+      if (viewport.width < 1024) {
+        await page.getByRole("tab", { name: "Paramètres", exact: true }).click();
+      }
       const pointToPointRadio = page.getByRole("radio", { name: "Départ → arrivée", exact: true });
-      await expect(async () => {
-        await pointToPointRadio.click();
-        await expect(pointToPointRadio).toBeChecked({ timeout: 1_000 });
-      }).toPass({ timeout: 10_000 });
+      await page.locator('label[for="route-topology-point_to_point"]').click();
+      await expect(pointToPointRadio).toBeChecked();
       await page.getByRole("combobox", { name: /Arrivée/ }).fill("Place de la République");
       await expect(page.getByRole("combobox", { name: /Arrivée/ })).toHaveValue("Place de la République");
 
-      await expect(page.getByRole("region", { name: "Itinéraire facultatif" })).toBeVisible();
-      await expect(page.getByRole("heading", { name: /Itinéraire facultatif|Terrain/ })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Équipe et logistique" })).toBeVisible();
+      const fixedAreaRadio = page.getByRole("radio", { name: /Zone fixe/ });
+      await page.locator("label").filter({ has: fixedAreaRadio }).click();
+      await expect(fixedAreaRadio).toBeChecked();
+      await page.locator("label").filter({ has: itineraryModeRadio }).click();
+      await expect(itineraryModeRadio).toBeChecked();
+      if (viewport.width < 1024) {
+        await page.getByRole("tab", { name: "Paramètres", exact: true }).click();
+      }
+      await expect(page.getByRole("radio", { name: "Départ → arrivée", exact: true })).toBeChecked();
+      await expect(page.getByRole("combobox", { name: /Arrivée/ })).toHaveValue("Place de la République");
+
+      await expect(page.getByRole("region", { name: "Terrain et parcours" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Terrain", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Matériel et préparation" })).toBeVisible();
       await expect(page.getByLabel("Message aux participants")).toBeVisible();
       await page.getByLabel("Message aux participants").fill("Merci d’arriver dix minutes avant.");
       await expect(page.getByLabel("Équipement personnalisé")).toBeVisible();
-      await expect(page.getByText("Sécurité et accessibilité", { exact: true })).toBeVisible();
+      await expect(page.getByText("Sécurité", { exact: true })).toBeVisible();
       await expect(page.getByText("Logistique et checklist", { exact: true })).toBeVisible();
 
+      await expect(page.getByRole("combobox", { name: /Arrivée/ })).toHaveValue("Place de la République");
+      await expect(page.getByLabel("Message aux participants")).toHaveValue("Merci d’arriver dix minutes avant.");
+
+      await page.reload();
+      await expect(page.getByRole("region", { name: "Organiser l’action" })).toBeVisible();
+      if (viewport.width < 1024) {
+        await page.getByRole("tab", { name: "Paramètres", exact: true }).click();
+      }
+      await expect(page.getByRole("radio", { name: "Départ → arrivée", exact: true })).toBeChecked();
       await expect(page.getByRole("combobox", { name: /Arrivée/ })).toHaveValue("Place de la République");
       await expect(page.getByLabel("Message aux participants")).toHaveValue("Merci d’arriver dix minutes avant.");
 
@@ -268,19 +308,15 @@ test.describe("campaign 1 - public reading and late authentication", () => {
   });
 
   test("signalement exposes location and entry controls before authentication", async ({ page }) => {
-    const privateObservationResponses: number[] = [];
-    page.on("response", (response) => {
+    const waitForAnonymousObservations = () => page.waitForResponse((response) => {
       const url = new URL(response.url());
-      if (url.pathname === "/api/signalements/me") {
-        privateObservationResponses.push(response.status());
-      }
+      return url.pathname === "/api/signalements/me" && response.request().method() === "GET";
     });
+    const initialObservationsResponse = waitForAnonymousObservations();
     await page.goto("/signalement?lat=48.8566&lng=2.3522");
     await dismissCookies(page);
     await page.waitForLoadState("load");
-    if (privateObservationResponses.length > 0) {
-      expect(privateObservationResponses).toContain(401);
-    }
+    expect((await initialObservationsResponse).status()).toBe(401);
     await expect(page.getByRole("heading", { name: "01 • État observé du lieu", exact: true })).toBeVisible();
     await expect(page.getByRole("group", { name: "État observé du lieu" })).toBeVisible();
     await expect(page.getByText("Localisé", { exact: true })).toBeVisible();
@@ -292,7 +328,11 @@ test.describe("campaign 1 - public reading and late authentication", () => {
     const submit = page.getByRole("button", { name: "Signaler la pollution" });
     await expect(submit).toBeEnabled();
     await submit.click();
-    await expect(page.getByRole("link", { name: /Se connecter et reprendre/i })).toBeVisible();
+    const resumeLink = page.getByRole("link", { name: /Se connecter et reprendre/i });
+    await expect(resumeLink).toBeVisible();
+    const resumeUrl = new URL((await resumeLink.getAttribute("href"))!, "http://localhost:3000");
+    expect(resumeUrl.pathname).toBe("/sign-in");
+    expect(resumeUrl.searchParams.get("redirect_url")).toBe("/signalement");
     const draft = await page.evaluate(() =>
       JSON.parse(window.sessionStorage.getItem("cmm:signalement:pending-draft:v1") ?? "null"),
     );
@@ -301,6 +341,18 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       selectedCategories: [expect.any(String)],
     });
     expect(draft).not.toHaveProperty("location");
+
+    const reloadedObservationsResponse = waitForAnonymousObservations();
+    await page.reload();
+    expect((await reloadedObservationsResponse).status()).toBe(401);
+    await expect(page.locator('button[id^="quick-signalement-waste-"]').first()).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Signaler la pollution" }).click();
+    await expect(resumeLink).toBeVisible();
+    expect(new URL((await resumeLink.getAttribute("href"))!, "http://localhost:3000").searchParams.get("redirect_url")).toBe("/signalement");
+    const restoredDraft = await page.evaluate(() =>
+      JSON.parse(window.sessionStorage.getItem("cmm:signalement:pending-draft:v1") ?? "null"),
+    );
+    expect(restoredDraft).toMatchObject(draft);
   });
 
   test("empty public map keeps the export unavailable", async ({ page }) => {

@@ -354,8 +354,8 @@ test("route V1 is inert on load and anonymous access stays fail closed", async (
 
 test("open and loop itinerary modes remain selectable in desktop and mobile layouts", async ({ page }) => {
   await openRoute(page);
-  const loop = page.getByRole("radio", { name: "Boucle" });
-  const open = page.getByRole("radio", { name: "Départ / arrivée" });
+  const loop = page.getByRole("radio", { name: "Boucle Départ et arrivée identiques.", exact: true });
+  const open = page.getByRole("radio", { name: /^Départ \/ arrivée/ });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(loop).toBeVisible();
