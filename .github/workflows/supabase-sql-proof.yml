@@ -44,6 +44,8 @@ on:
       - "e2e/security-02-two-sessions.mjs"
       - "scripts/ci/run-supabase-sql-proof.mjs"
       - "scripts/ci/run-supabase-sql-proof.test.mjs"
+      - "scripts/ci/sql-proof-artifact-upload-gate.mjs"
+      - "scripts/ci/sql-proof-artifact-upload-gate.test.mjs"
       - "scripts/ci/inspect-supabase-contract.mjs"
       - "scripts/ci/inspect-supabase-contract.test.mjs"
       - "scripts/ci/diagnose-supabase-start.mjs"
@@ -268,10 +270,14 @@ jobs:
         run: node scripts/ci/run-supabase-sql-proof.mjs --finalize-workflow-evidence
 
       - name: Stage SQL evidence for convergence
+        id: stage_sql_evidence
         if: always()
         run: |
           if [ -f artifacts/ci/supabase-sql-evidence.json ]; then
             node scripts/checks/stage-public-e2e-artifact.mjs --sql-source=artifacts/ci/supabase-sql-evidence.json
+            echo "sql_evidence_available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "sql_evidence_available=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Validate public SQL evidence
@@ -279,8 +285,16 @@ jobs:
         if: always()
         run: node scripts/checks/check-public-e2e-artifact.mjs artifacts/ci/public-evidence/${{ github.run_id }}
 
+      - name: Authorize SQL evidence upload
+        id: authorize_sql_evidence_upload
+        if: always()
+        env:
+          SQL_EVIDENCE_PREPARED: ${{ steps.stage_sql_evidence.outputs.sql_evidence_available }}
+          SQL_EVIDENCE_PRIVACY_OUTCOME: ${{ steps.validate_evidence.outcome }}
+        run: node scripts/ci/sql-proof-artifact-upload-gate.mjs
+
       - name: Upload complete SQL proof evidence
-        if: always() && hashFiles('artifacts/ci/public-evidence/${{ github.run_id }}/evidence/supabase-sql.json') != '' && steps.validate_evidence.outcome == 'success'
+        if: always() && steps.authorize_sql_evidence_upload.outputs.upload_allowed == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: cleanmymap-supabase-sql-evidence
