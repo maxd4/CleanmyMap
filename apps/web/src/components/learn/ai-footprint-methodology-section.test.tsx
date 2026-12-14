@@ -14,7 +14,7 @@ describe("AiFootprintMethodologySection", () => {
     expect(markup).toContain("Minimiser l’effort nécessaire");
     expect(markup).toContain("Maximiser le bénéfice carbone sous plafond horaire");
     expect(markup).toContain("Prioriser les catégories écologiques locales admissibles");
-    expect(markup).toContain("Répartir selon mes préférences mégots / autres déchets");
+    expect(markup).toContain("Profil mixte hypothétique");
     expect(markup).toContain("Les valeurs sont des sensibilités, non un intervalle de confiance statistique");
     expect(markup).toContain("Eau nette consommée selon ACV");
     expect(markup).toContain("ne mesure pas un volume réellement dépollué");

@@ -40,8 +40,11 @@ describe("AiFootprintMethodologySection interactions", () => {
     expect(host.textContent).toContain("ne constitue jamais une cible d’économie d’eau");
     const planningMode = host.querySelector<HTMLSelectElement>('select[aria-label="Mode de planification"]');
     expect(planningMode).toBeTruthy();
-    changeValue(planningMode!, "custom");
-    expect(host.querySelector('input[type="range"]')).toBeTruthy();
+    expect([...planningMode!.options].map((option) => option.value)).toEqual(["effort", "budget", "local"]);
+    const mixedProfile = [...host.querySelectorAll("label")]
+      .find((label) => label.textContent?.includes("Profil mixte hypothétique"))?.querySelector("select");
+    expect(mixedProfile).toBeTruthy();
+    changeValue(mixedProfile!, "butts-dominant");
     const residualDestination = [...host.querySelectorAll("label")]
       .find((label) => label.textContent?.includes("Destination hypothétique du résidu"))?.querySelector("select");
     expect(residualDestination).toBeTruthy();
@@ -67,6 +70,15 @@ describe("AiFootprintMethodologySection interactions", () => {
       .find((label) => label.textContent?.includes("Comparer au carbone opérationnel"))?.querySelector<HTMLInputElement>('input[type="checkbox"]');
     expect(carbonComparison).toBeTruthy();
     act(() => { if (carbonComparison!.checked) carbonComparison!.click(); });
+    expect(host.querySelector('[role="status"]')?.textContent).toContain("Données insuffisantes");
+    const availableMass = [...host.querySelectorAll("label")]
+      .find((label) => label.textContent?.includes("Masse totale maximale accessible"))?.querySelector("input");
+    const availableButts = [...host.querySelectorAll("label")]
+      .find((label) => label.textContent?.includes("Mégots entiers accessibles"))?.querySelector("input");
+    expect(availableMass).toBeTruthy();
+    expect(availableButts).toBeTruthy();
+    changeValue(availableMass!, "7.5");
+    changeValue(availableButts!, "450");
     expect(host.querySelector('[role="status"]')?.textContent).toContain("Scénario réalisable");
     expect(host.textContent).toContain("Position choisie");
     expect(host.textContent).toContain("CO₂e indépendant");
