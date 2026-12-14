@@ -118,6 +118,7 @@ export type CacheMemoryCapacity = Readonly<{
   scenarioBatchSize: number;
   kvPrecisionBits: number;
 }>;
+export type ReferenceMemoryFit = "COMPATIBLE" | "EXCEEDS" | "INDETERMINATE";
 export type CacheHybridComponents = Readonly<{
   prefillComputeJ: number;
   prefillAttentionComputeJ: number;
@@ -219,6 +220,68 @@ function scenarioPrecisionAndBatch(input: CacheEnergyInput): { batchSize: number
   if (input.kvPrecisionBits !== undefined && input.architecture.kvPrecisionBits != null
     && input.kvPrecisionBits !== input.architecture.kvPrecisionBits) throw new Error("KV_PRECISION_CONFLICTS_WITH_DOCUMENTED_CONFIGURATION");
   return { batchSize, kvPrecisionBits };
+}
+
+function calculateMemoryCapacity(input: Readonly<{
+  model: HybridModelParameters; architecture: HybridArchitecture; meanSequenceLength: number;
+  maximumObservedSequenceLength: number | null; batchSize: number; kvPrecisionBits: number;
+}>): CacheMemoryCapacity {
+  const { model, architecture, meanSequenceLength, maximumObservedSequenceLength, batchSize, kvPrecisionBits } = input;
+  const kvBitsPerToken = 2 * architecture.layers * architecture.kvDimension * kvPrecisionBits;
+  const weightBytes = CACHE_ENERGY_REFERENCE.parameterMemoryMultiplier * model.totalParameters * CACHE_ENERGY_REFERENCE.weightBits / 8;
+  const meanKvCacheBytesPerSequence = kvBitsPerToken * meanSequenceLength / 8;
+  const observedKvCacheBytesPerSequence = maximumObservedSequenceLength === null ? null : kvBitsPerToken * maximumObservedSequenceLength / 8;
+  const kvCacheBytesPerSequence = observedKvCacheBytesPerSequence ?? meanKvCacheBytesPerSequence;
+  const kvCacheBytesAtReferenceBatch = kvCacheBytesPerSequence * CACHE_ENERGY_REFERENCE.batchSize;
+  const kvCacheBytesAtScenarioBatch = kvCacheBytesPerSequence * batchSize;
+  const gpuCount = calculateGpuCount(model.totalParameters);
+  const allocatedGpuMemoryBytes = gpuCount * CACHE_ENERGY_REFERENCE.gpuMemoryBytes;
+  const estimatedMeanReferenceBatchFits = weightBytes + meanKvCacheBytesPerSequence * CACHE_ENERGY_REFERENCE.batchSize <= allocatedGpuMemoryBytes;
+  const estimatedMeanScenarioBatchFits = weightBytes + meanKvCacheBytesPerSequence * batchSize <= allocatedGpuMemoryBytes;
+  return {
+    weightBytes, kvCacheBytesPerSequence, kvCacheBytesAtReferenceBatch, kvCacheBytesAtScenarioBatch,
+    gpuCountForWeightOnlyReference: gpuCount, allocatedGpuMemoryBytes,
+    referenceBatchFits: observedKvCacheBytesPerSequence !== null
+      ? weightBytes + kvCacheBytesAtReferenceBatch <= allocatedGpuMemoryBytes
+      : estimatedMeanReferenceBatchFits ? null : false,
+    estimatedMeanReferenceBatchFits,
+    scenarioBatchFits: observedKvCacheBytesPerSequence !== null
+      ? weightBytes + kvCacheBytesAtScenarioBatch <= allocatedGpuMemoryBytes
+      : estimatedMeanScenarioBatchFits ? null : false,
+    estimatedMeanScenarioBatchFits,
+    qualification: observedKvCacheBytesPerSequence !== null ? "OBSERVED_MAX_SEQUENCE"
+      : "INCOMPLETE_OBSERVATION",
+    scenarioBatchSize: batchSize, kvPrecisionBits,
+  };
+}
+
+/** A known-counter lower bound can prove exceedance; it can establish fit only when all counters are known. */
+export function assessReferenceBatchMemory(input: Readonly<{
+  model: HybridModelParameters; architecture: HybridArchitecture;
+  processedInputTokens: number | null; cacheReadTokens: number | null; outputTokens: number | null;
+  kvPrecisionBits?: number | null;
+}>): Readonly<{ status: ReferenceMemoryFit; kvCacheBytesAtReferenceBatch: number | null }> {
+  const counters = [input.processedInputTokens, input.cacheReadTokens, input.outputTokens];
+  if (counters.some(value => value !== null && (!Number.isSafeInteger(value) || value < 0))) {
+    return { status: "INDETERMINATE", kvCacheBytesAtReferenceBatch: null };
+  }
+  const knownSequenceLength = counters.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  if (!Number.isSafeInteger(knownSequenceLength)) return { status: "INDETERMINATE", kvCacheBytesAtReferenceBatch: null };
+  const kvPrecisionBits = input.architecture.kvPrecisionBits ?? input.kvPrecisionBits ?? CACHE_ENERGY_REFERENCE.kvBits;
+  if (![4, 8, 16, 32].includes(kvPrecisionBits)) return { status: "INDETERMINATE", kvCacheBytesAtReferenceBatch: null };
+  try {
+    validateModel(input.model);
+    validateCacheArchitecture(input.architecture);
+    const capacity = calculateMemoryCapacity({ model: input.model, architecture: input.architecture,
+      meanSequenceLength: knownSequenceLength, maximumObservedSequenceLength: knownSequenceLength,
+      batchSize: CACHE_ENERGY_REFERENCE.batchSize, kvPrecisionBits });
+    const complete = counters.every(value => value !== null);
+    const fits = capacity.referenceBatchFits === true;
+    return { status: !fits ? "EXCEEDS" : complete ? "COMPATIBLE" : "INDETERMINATE",
+      kvCacheBytesAtReferenceBatch: capacity.kvCacheBytesAtReferenceBatch };
+  } catch {
+    return { status: "INDETERMINATE", kvCacheBytesAtReferenceBatch: null };
+  }
 }
 
 function resolveObservedContext(input: CacheEnergyInput) {
@@ -337,13 +400,8 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
   const components = [prefillComputeJ, prefillAttentionComputeJ, generationComputeJ, generationAttentionComputeJ,
     kvReadsJ, kvWritesJ, parameterAccessJ, serverJ, gpuJ, itJ];
   if (!components.every(finiteNonNegative)) throw new Error("NON_FINITE_ENERGY");
-  const weightBytes = CACHE_ENERGY_REFERENCE.parameterMemoryMultiplier * model.totalParameters * CACHE_ENERGY_REFERENCE.weightBits / 8;
-  const meanKvCacheBytesPerSequence = kvBitsPerToken * meanSequenceLength / 8;
-  const observedKvCacheBytesPerSequence = maximumObservedSequenceLength === null ? null : kvBitsPerToken * maximumObservedSequenceLength / 8;
-  const kvCacheBytesPerSequence = observedKvCacheBytesPerSequence ?? meanKvCacheBytesPerSequence;
-  const kvCacheBytesAtReferenceBatch = kvCacheBytesPerSequence * CACHE_ENERGY_REFERENCE.batchSize;
-  const kvCacheBytesAtScenarioBatch = kvCacheBytesPerSequence * batchSize;
-  const allocatedGpuMemoryBytes = gpuCount * CACHE_ENERGY_REFERENCE.gpuMemoryBytes;
+  const memoryCapacity = calculateMemoryCapacity({ model, architecture, meanSequenceLength, maximumObservedSequenceLength,
+    batchSize, kvPrecisionBits });
   const importedAccelerator = typeof input.importedAccelerator === "string" && input.importedAccelerator.trim() ? input.importedAccelerator.trim() : null;
   const extrapolations = {
     parameterSize: active < CACHE_ENERGY_REFERENCE.calibratedActiveParametersMin || active > CACHE_ENERGY_REFERENCE.calibratedActiveParametersMax,
@@ -358,19 +416,9 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
     outsideCalibrationRange: extrapolations.parameterSize,
     architecture, parameters: model,
     extrapolations,
-    memoryCapacity: { weightBytes, kvCacheBytesPerSequence, kvCacheBytesAtReferenceBatch, kvCacheBytesAtScenarioBatch, gpuCountForWeightOnlyReference: gpuCount,
-      allocatedGpuMemoryBytes, referenceBatchFits: observedKvCacheBytesPerSequence !== null
-        ? weightBytes + kvCacheBytesAtReferenceBatch <= allocatedGpuMemoryBytes
-        : weightBytes + meanKvCacheBytesPerSequence * CACHE_ENERGY_REFERENCE.batchSize > allocatedGpuMemoryBytes ? false : null,
-      estimatedMeanReferenceBatchFits: weightBytes + meanKvCacheBytesPerSequence * CACHE_ENERGY_REFERENCE.batchSize <= allocatedGpuMemoryBytes,
-      scenarioBatchFits: observedKvCacheBytesPerSequence !== null
-        ? weightBytes + kvCacheBytesAtScenarioBatch <= allocatedGpuMemoryBytes
-        : weightBytes + meanKvCacheBytesPerSequence * batchSize > allocatedGpuMemoryBytes ? false : null,
-      estimatedMeanScenarioBatchFits: weightBytes + meanKvCacheBytesPerSequence * batchSize <= allocatedGpuMemoryBytes,
-      qualification: observedKvCacheBytesPerSequence !== null ? "OBSERVED_MAX_SEQUENCE"
-        : contextQualification === "UNIFORM_AGGREGATE_PROXY" || contextQualification === "HYPOTHETICAL_REQUEST_COUNT"
-          ? "MEAN_SEQUENCE_ESTIMATE" : "INCOMPLETE_OBSERVATION",
-      scenarioBatchSize: batchSize, kvPrecisionBits },
+    memoryCapacity: { ...memoryCapacity, qualification: maximumObservedSequenceLength !== null ? "OBSERVED_MAX_SEQUENCE"
+      : contextQualification === "UNIFORM_AGGREGATE_PROXY" || contextQualification === "HYPOTHETICAL_REQUEST_COUNT"
+        ? "MEAN_SEQUENCE_ESTIMATE" : "INCOMPLETE_OBSERVATION" },
     hardwareScenario: { referenceAccelerator: CACHE_ENERGY_REFERENCE.referenceAccelerator, importedAccelerator,
       usesGh200ReferenceSubstitution: extrapolations.hardware },
   };

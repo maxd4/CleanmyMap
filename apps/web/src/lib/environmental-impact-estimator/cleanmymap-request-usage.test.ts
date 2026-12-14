@@ -74,6 +74,21 @@ describe("physical inference energy from explicit request records", () => {
     expect(report.qualifications).toContain("KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE");
     expect(report.qualifications).not.toContain("KV_CAPACITY_INDETERMINATE");
   });
+  it("uses known individual counters to prove lower-bound exceedance and keeps incomplete fits indeterminate", () => {
+    const report = estimatePhysicalInferences([
+      { ...rec("partial-exceeds", 0, 10), processedInputTokens: null, cacheReadTokens: 30_000 },
+      { ...rec("partial-unknown", 10, 10), processedInputTokens: null, cacheReadTokens: 0 },
+    ]);
+    expect(report.energy).toBeNull();
+    expect(report.memoryCapacityAssessments).toEqual([
+      expect.objectContaining({ inferenceId: "partial-exceeds", status: "EXCEEDS" }),
+      expect.objectContaining({ inferenceId: "partial-unknown", status: "INDETERMINATE" }),
+    ]);
+    expect(report.memoryCapacity).toMatchObject({ checkedInferences: 2, fitsWeightOnlyReference: 0,
+      exceedsWeightOnlyReference: 1, indeterminateWeightOnlyReference: 1 });
+    expect(report.qualifications).toContain("KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE");
+    expect(report.qualifications).toContain("KV_CAPACITY_INDETERMINATE");
+  });
   it("checks weights and KV against versioned physical capacity without assuming missing deployment precision", () => {
     const base = { ...rec("capacity", 1_000, 10), model: "meta-llama/llama-3.1-8b-instruct", accelerator: "NVIDIA A100 40 GB", acceleratorCount: 1, batchSize: 1,
       weightPrecisionBits: 16, kvPrecisionBits: 16 };

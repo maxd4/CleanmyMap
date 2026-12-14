@@ -1,4 +1,4 @@
-import { CACHE_ENERGY_REFERENCE, estimateCacheGpuEnergy, projectCacheEnergy, type CacheHybridComponents, type HybridArchitecture, type HybridAttentionMechanism, type HybridModelParameters } from "./cleanmymap-cache-energy";
+import { assessReferenceBatchMemory, CACHE_ENERGY_REFERENCE, estimateCacheGpuEnergy, projectCacheEnergy, type CacheHybridComponents, type HybridArchitecture, type HybridAttentionMechanism, type HybridModelParameters, type ReferenceMemoryFit } from "./cleanmymap-cache-energy";
 import { tokenCount, type TokenSplit } from "./cleanmymap-token-split";
 import { findAiAcceleratorProfile, findAiModel, findAiModelArchitectureReference, listAiModelSelections } from "./model-catalog";
 
@@ -57,6 +57,8 @@ export type PhysicalInferenceReport = Readonly<{
   nonCalculableShare: number;
   energyStatus: "COMPLETE" | "PARTIAL" | "NA";
   hardwareCapacityAssessments: readonly Readonly<{ inferenceId: string; accelerator: string | null; status: "FITS_THEORETICAL_LOWER_BOUND" | "EXCEEDS_PHYSICAL_CAPACITY" | "INDETERMINATE"; requiredBytes: number | null; availableBytes: number | null; source: string | null; reason: string }>[];
+  memoryCapacityAssessments: readonly Readonly<{ inferenceId: string; status: ReferenceMemoryFit; kvCacheBytesAtReferenceBatch: number | null }>[];
+  memoryCapacity: Readonly<{ checkedInferences: number; fitsWeightOnlyReference: number; exceedsWeightOnlyReference: number; indeterminateWeightOnlyReference: number; maxKvCacheBytesAtReferenceBatch: number }>;
   energy: Readonly<CacheHybridComponents & { gpuJ: number; itJ: number; facilityJ: number; memoryCapacity: { checkedInferences: number; fitsWeightOnlyReference: number; exceedsWeightOnlyReference: number; indeterminateWeightOnlyReference: number; maxKvCacheBytesAtReferenceBatch: number }; importedAccelerators: readonly string[] }> | null;
   qualifications: readonly ("COMPLETE_RESULT" | "PARTIAL_RESULT" | "INCOMPLETE_COUNTERS" | "UNRESOLVED_ARCHITECTURE" | "MODEL_VERSION_MISMATCH" | "UNSUPPORTED_ATTENTION_ARCHITECTURE" | "UNSUPPORTED_REFERENCE_ATTENTION_GEOMETRY" | "IMPORT_CONTRADICTS_CANONICAL_ARCHITECTURE" | "IMPORTED_ARCHITECTURE_UNVERIFIED" | "CACHE_ONLY_UNMODELED" | "OUTSIDE_CALIBRATION_RANGE" | "OUTSIDE_CONTEXT_VALIDATION" | "REFERENCE_SHAPE_ASSUMPTION" | "REFERENCE_GH200_SUBSTITUTION" | "KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE" | "KV_CAPACITY_INDETERMINATE" | "HARDWARE_CAPACITY_EXCEEDS_PROFILE" | "HARDWARE_CAPACITY_UNVERIFIED" | "HYPOTHETICAL_REQUEST_COUNT" | "UNIFORM_AGGREGATE_PROXY")[];
 }>;
@@ -363,6 +365,21 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
     kvPrecisionBits: record.infrastructure.kvPrecisionBits ?? undefined,
     importedAccelerator: record.infrastructure.accelerator,
   }));
+  const memoryCapacityAssessments = records.map((record) => {
+    const model = resolveHybridModelParameters(record.model);
+    const configuration = resolveHybridModelConfiguration(record.model, record.modelVersion, record.architecture);
+    const assessment = model && configuration ? assessReferenceBatchMemory({ model, architecture: configuration.architecture,
+      processedInputTokens: record.processedInputTokens, cacheReadTokens: record.cacheReadTokens,
+      outputTokens: record.outputTokens, kvPrecisionBits: record.infrastructure.kvPrecisionBits }) : null;
+    return { inferenceId: record.inferenceId, status: assessment?.status ?? "INDETERMINATE" as const,
+      kvCacheBytesAtReferenceBatch: assessment?.kvCacheBytesAtReferenceBatch ?? null };
+  });
+  const memoryCapacity = { checkedInferences: memoryCapacityAssessments.length,
+    fitsWeightOnlyReference: memoryCapacityAssessments.filter(item => item.status === "COMPATIBLE").length,
+    exceedsWeightOnlyReference: memoryCapacityAssessments.filter(item => item.status === "EXCEEDS").length,
+    indeterminateWeightOnlyReference: memoryCapacityAssessments.filter(item => item.status === "INDETERMINATE").length,
+    maxKvCacheBytesAtReferenceBatch: Math.max(0, ...memoryCapacityAssessments
+      .map(item => item.kvCacheBytesAtReferenceBatch).filter((value): value is number => value !== null)) };
   const qualifications = new Set<PhysicalInferenceReport["qualifications"][number]>();
   if (records.some(record => record.split === null)) qualifications.add("INCOMPLETE_COUNTERS");
   if (records.some(record => record.split !== null && resolveHybridModelParameters(record.model) === null)) qualifications.add("UNRESOLVED_ARCHITECTURE");
@@ -385,13 +402,13 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
   const hardwareCapacityAssessments = records.map(assessHardwareCapacity).filter((assessment): assessment is NonNullable<typeof assessment> => assessment !== null);
   if (hardwareCapacityAssessments.some((assessment) => assessment.status === "EXCEEDS_PHYSICAL_CAPACITY")) qualifications.add("HARDWARE_CAPACITY_EXCEEDS_PROFILE");
   if (hardwareCapacityAssessments.some((assessment) => assessment.status === "INDETERMINATE")) qualifications.add("HARDWARE_CAPACITY_UNVERIFIED");
+  if (memoryCapacity.exceedsWeightOnlyReference > 0) qualifications.add("KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE");
+  if (memoryCapacity.indeterminateWeightOnlyReference > 0) qualifications.add("KV_CAPACITY_INDETERMINATE");
   for (const row of energyRows) {
     if (row.outsideCalibrationRange) qualifications.add("OUTSIDE_CALIBRATION_RANGE");
     if (row.extrapolations.contextLength) qualifications.add("OUTSIDE_CONTEXT_VALIDATION");
     if (row.extrapolations.architecture) qualifications.add("REFERENCE_SHAPE_ASSUMPTION");
     if (row.extrapolations.hardware) qualifications.add("REFERENCE_GH200_SUBSTITUTION");
-    if (row.memoryCapacity.referenceBatchFits === false) qualifications.add("KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE");
-    if (row.memoryCapacity.referenceBatchFits === null) qualifications.add("KV_CAPACITY_INDETERMINATE");
     if (row.contextQualification === "HYPOTHETICAL_REQUEST_COUNT") qualifications.add("HYPOTHETICAL_REQUEST_COUNT");
     if (row.contextQualification === "UNIFORM_AGGREGATE_PROXY") qualifications.add("UNIFORM_AGGREGATE_PROXY");
   }
@@ -407,11 +424,7 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
     if (projection.facilityEnergyKwh === null) return null;
     return { ...components, gpuJ, itJ: gpuJ + components.serverJ,
       facilityJ: projection.facilityEnergyKwh * 3_600_000,
-      memoryCapacity: { checkedInferences: energyRows.length,
-        fitsWeightOnlyReference: energyRows.filter(row => row.memoryCapacity.referenceBatchFits === true).length,
-        exceedsWeightOnlyReference: energyRows.filter(row => row.memoryCapacity.referenceBatchFits === false).length,
-        indeterminateWeightOnlyReference: energyRows.filter(row => row.memoryCapacity.referenceBatchFits === null).length,
-        maxKvCacheBytesAtReferenceBatch: Math.max(...energyRows.map(row => row.memoryCapacity.kvCacheBytesAtReferenceBatch)) },
+      memoryCapacity,
       importedAccelerators: [...new Set(usable.map(({ record }) => record.infrastructure.accelerator).filter((value): value is string => value !== null))].sort() };
   })();
   const total = records.length + conflicts.size + aggregateEstimatedCount;
@@ -424,7 +437,7 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
   return { records, duplicatesIgnored, conflictingIds: [...conflicts].sort(), unknownModelCount: records.filter((r) => r.model === null).length,
     unresolvedArchitectureCount: records.filter((r) => r.split !== null && !resolveHybridModelConfiguration(r.model, r.modelVersion, r.architecture)).length,
     individualShare: total === 0 ? 0 : individuallyCovered / total,
-    aggregateEstimatedShare: total === 0 ? 0 : aggregateEstimatedCount / total,
+    aggregateEstimatedShare: total === 0 ? 0 : aggregateEstimatedCount / total, memoryCapacityAssessments, memoryCapacity,
     nonCalculableShare, energyStatus, energy, hardwareCapacityAssessments, qualifications: [...qualifications] };
 }
 

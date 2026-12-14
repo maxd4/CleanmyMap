@@ -1731,10 +1731,15 @@ l'allocation. Les sensibilités batch, PUE et précision KV conservent le même
 remplissage de contexte et les autres paramètres du scénario.
 
 À l'import, chaque enregistrement d'inférence explicite fournit ses propres
-compteurs de contexte et de sortie au contrôle mémoire. Le rapport sépare les
-requêtes compatibles, celles qui dépassent l'allocation de référence et celles
-dont la compatibilité reste indéterminée; l'inconnu n'est pas compté comme un
-dépassement.
+compteurs de contexte et de sortie au contrôle mémoire, indépendamment de la
+complétude nécessaire au calcul énergétique. Les compteurs connus forment une
+borne inférieure : si cette borne dépasse l'allocation de référence, le
+dépassement est démontré; une compatibilité n'est établie que lorsque les
+compteurs et l'architecture nécessaires sont complets. Sinon, le statut reste
+indéterminé. Le rapport classe toutes les requêtes importées dans ces trois
+états; une requête indéterminée n'est pas comptée comme un dépassement. Dans un
+histogramme partiel, les sorties renseignées restent bornées par le total de
+sortie déclaré.
 
 Ces contrôles qualifient le scénario analytique GH200 du moteur CleanMyMap.
 Ils ne modifient pas les résultats, frontières physiques ni qualifications
