@@ -90,6 +90,7 @@ export type Position = {
     fossilEnergy: Quantity | null;
     waterRiskLiters: number | null;
     theoreticalTarget: Record<Metric, number | null>;
+    projectedTarget: Record<Metric, number | null>;
     realizableTarget: Record<Metric, number | null>;
     deviations: Record<Metric, number | null>;
     constraints: Record<Metric, 'DISABLED' | 'UNKNOWN' | 'MET' | 'UNMET'>;
@@ -147,7 +148,7 @@ function buildScientificTrace(i: Input, operation: "TARGET_SOLVE" | "CARBON_BUDG
         factors: [...new Map(factors.map(factor => [`${factor.id}@${factor.version}`, structuredClone(factor)])).values()],
         equations: [
             "Déchets collectés = masse projetée × parts massiques des flux.",
-            "Temps requis = temps affecté aux déchets + temps affecté aux mégots, selon wasteRate et buttRate versionnés.",
+            "Durée de collecte simultanée = max(masse projetée / wasteRate, mégots entiers / buttRate); les deux flux partagent les mêmes heures-personnes.",
             "Mégots entiers = discrétisation entière appliquée par le solveur V2; les flux/fractions de traitement s'appliquent ensuite aux quantités traitées.",
             "Contributions carbone/eau/énergie fossile connues = quantités × facteurs de filière et rendements; toute part inconnue conserve le total à NA.",
             operation === "TARGET_SOLVE" ? "Le solveur compare les objectifs aux résultats compatibles de chacun des trois profils mixtes." : "Le mode budget compare les trois profils mixtes sous le plafond et ne constitue pas un optimum global continu/discret.",
@@ -284,7 +285,7 @@ function quantity<T extends {
 }
 function sum(a: Quantity, b: Quantity): Quantity { const knownContribution = a.knownContribution + b.knownContribution; if (!Number.isFinite(knownContribution))
     throw new Error('Non-finite projection'); return { knownContribution, total: a.total === null || b.total === null ? null : knownContribution, coverage: null }; }
-function empty(percent: number, status: Status, reason: string, i: Input): Position { return { percent, actualButtPercent: null, status, requiredPersonHours: null, wasteKg: null, buttsCount: null, carbon: null, water: null, coverageByStream: null, fossilEnergy: null, waterRiskLiters: null, theoreticalTarget: { carbon: null, water: null, butts: null }, realizableTarget: { carbon: null, water: null, butts: null }, deviations: { carbon: null, water: null, butts: null }, constraints: Object.fromEntries(metrics.map(m => [m, i.targets[m].mode === 'DISABLED' ? 'DISABLED' : 'UNKNOWN'])) as Position['constraints'], reasons: [reason], materials: [], buttFlows: [] }; }
+function empty(percent: number, status: Status, reason: string, i: Input): Position { const theoreticalTarget = Object.fromEntries(metrics.map((m) => [m, i.targets[m].mode === 'ACTIVE' ? i.targets[m].value : null])) as Position['theoreticalTarget']; return { percent, actualButtPercent: null, status, requiredPersonHours: null, wasteKg: null, buttsCount: null, carbon: null, water: null, coverageByStream: null, fossilEnergy: null, waterRiskLiters: null, theoreticalTarget, projectedTarget: { carbon: null, water: null, butts: null }, realizableTarget: { carbon: null, water: null, butts: null }, deviations: { carbon: null, water: null, butts: null }, constraints: Object.fromEntries(metrics.map(m => [m, i.targets[m].mode === 'DISABLED' ? 'DISABLED' : 'UNKNOWN'])) as Position['constraints'], reasons: [reason], materials: [], buttFlows: [] }; }
 function materialMassLimit(i: Input): number {
     const shares = new Map<string, number>();
     for (const row of i.materials)
@@ -339,9 +340,11 @@ function project(i: Input, percent: number, mass: number, n: number): Position {
     const waterRiskLiters = n * i.riskLitersPerButt.value;
     const contribution = (amount: number, factor: number | null) => amount === 0 ? 0 : factor === null ? null : amount * factor;
     const theoreticalTarget = Object.fromEntries(metrics.map((m) => [m, i.targets[m].mode === 'ACTIVE' ? i.targets[m].value : null])) as Position['theoreticalTarget'];
-    const realizableTarget = outputs;
+    const projectedTarget = outputs;
+    const availabilityUnknown = i.timeAvailabilityUnknown === true || i.availabilityUnknown === true;
+    const realizableTarget = availabilityUnknown ? { carbon: null, water: null, butts: null } : outputs;
     const deviations = Object.fromEntries(metrics.map((m) => [m, theoreticalTarget[m] === null || realizableTarget[m] === null ? null : Math.max(0, theoreticalTarget[m]! - realizableTarget[m]!)])) as Position['deviations'];
-    return { percent, actualButtPercent: h === 0 ? null : 100 * bt / h, status, requiredPersonHours: h, wasteKg: mass, buttsCount: n, carbon, water, coverageByStream, fossilEnergy, waterRiskLiters, theoreticalTarget, realizableTarget, deviations, constraints, reasons, materials: i.materials.map(r => { const collectedKg = mass * r.share; const orientedKg = r.destination === 'UNKNOWN' ? null : collectedKg; const treatedKg = collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? collectedKg * (r.treatedFraction ?? 1) : r.treatedFraction == null ? null : collectedKg * r.treatedFraction; return { id: r.id, material: r.material, collectedKg, orientedKg, treatedKg, incorporatedKg: collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? (r.incorporationYield === null || treatedKg === null ? null : treatedKg * r.incorporationYield) : 0, recyclingCarbon: contribution(collectedKg, materialFactor(r, 'carbon')), netWaterSavings: contribution(collectedKg, materialFactor(r, 'water')), fossilEnergySavings: contribution(collectedKg, materialFactor(r, 'fossilEnergy')), treatmentEmissionsKgCo2e: null, netTreatmentClimateKgCo2e: null }; }), buttFlows: i.buttFlows.map(r => ({ id: r.id, destination: r.destination, expectedAllocatedCount: n * r.share, expectedTreatedCount: n * r.share === 0 ? 0 : r.destination === 'UNKNOWN' || r.treatedFraction === null ? null : n * r.share * r.treatedFraction, carbonKnownContributionKgCo2e: contribution(n * r.share, buttFactor(r, 'carbon')) })) };
+    return { percent, actualButtPercent: h === 0 ? null : 100 * bt / h, status, requiredPersonHours: h, wasteKg: mass, buttsCount: n, carbon, water, coverageByStream, fossilEnergy, waterRiskLiters, theoreticalTarget, projectedTarget, realizableTarget, deviations, constraints, reasons, materials: i.materials.map(r => { const collectedKg = mass * r.share; const orientedKg = r.destination === 'UNKNOWN' ? null : collectedKg; const treatedKg = collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? collectedKg * (r.treatedFraction ?? 1) : r.treatedFraction == null ? null : collectedKg * r.treatedFraction; return { id: r.id, material: r.material, collectedKg, orientedKg, treatedKg, incorporatedKg: collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? (r.incorporationYield === null || treatedKg === null ? null : treatedKg * r.incorporationYield) : 0, recyclingCarbon: contribution(collectedKg, materialFactor(r, 'carbon')), netWaterSavings: contribution(collectedKg, materialFactor(r, 'water')), fossilEnergySavings: contribution(collectedKg, materialFactor(r, 'fossilEnergy')), treatmentEmissionsKgCo2e: null, netTreatmentClimateKgCo2e: null }; }), buttFlows: i.buttFlows.map(r => ({ id: r.id, destination: r.destination, expectedAllocatedCount: n * r.share, expectedTreatedCount: n * r.share === 0 ? 0 : r.destination === 'UNKNOWN' || r.treatedFraction === null ? null : n * r.share * r.treatedFraction, carbonKnownContributionKgCo2e: contribution(n * r.share, buttFactor(r, 'carbon')) })) };
 }
 function solvePosition(i: Input, percent: number): Position {
     const profile = collectionProfile(i.collectionProfileId ?? (percent >= 50 ? 'butts-dominant' : percent <= 25 ? 'waste-dominant' : 'central'));
@@ -375,6 +378,15 @@ function solvePosition(i: Input, percent: number): Position {
     if (!Number.isFinite(h) || !Number.isFinite(h * d) || !Number.isSafeInteger(Math.ceil(h * b)))
         return empty(percent, 'UNKNOWN', 'NUMERIC_LIMIT', i);
     if (i.targets.butts.mode === 'ACTIVE' && Math.floor(h * b) < i.targets.butts.value) h = i.targets.butts.value / b;
+    const continuousButts = Math.floor(h * b);
+    const continuousPreview = project(i, percent, h * d, continuousButts);
+    if (metrics.some((metric) => i.targets[metric].mode === 'ACTIVE' && continuousPreview.constraints[metric] === 'UNMET')) {
+        // A continuous rate can satisfy the target while floor rounding removes
+        // part of the simultaneous butt stream. Advance to its next whole-butt
+        // boundary, then apply the same material, butt and time ceilings below.
+        const nextButtBoundary = (continuousButts + 1) / b;
+        if (Number.isFinite(nextButtBoundary)) h = Math.max(h, nextButtBoundary + TOL * Math.max(1, nextButtBoundary));
+    }
     const feasibleHours = Math.min(h, i.maxPersonHours ?? Infinity, materialMassLimit(i) / d, (i.maxButts ?? Infinity) / b);
     const finalMass = feasibleHours * d, finalButts = Math.floor(feasibleHours * b);
     return project({ ...i, collectionProfileId: profile.id, wasteRate: profile.wasteKgPerPersonHour, buttRate: profile.buttsPerPersonHour }, percent, finalMass, finalButts);

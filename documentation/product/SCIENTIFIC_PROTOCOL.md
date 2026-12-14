@@ -1072,6 +1072,15 @@ ou 20 mégots/kg. Les deux flux sont simultanés : les durées ne s'additionnen
 pas. Les anciens taux v2.0 et traces historiques restent préservés et ne son
 pas réinterprétés comme profils courants.
 
+La durée effective des deux flux est H = max(M / 5, N / R), où R est le taux
+de mégots du profil. Le solveur discrétise N à l'entier inférieur et vérifie
+ensuite les objectifs avec cette valeur entière; si l'arrondi fait manquer un
+objectif connu, il avance à la prochaine frontière entière de mégots, sous
+réserve des plafonds déclarés. La trace conserve séparément les objectifs
+théoriques, les projections conditionnelles du profil et les quantités
+réalisables. Une disponibilité cumulée inconnue laisse la réalisation et
+l'écart à NA, sans effacer l'objectif théorique.
+
 Les sensibilités de composition, de recyclage, de traitement et de rendemen
 restent indépendantes des trois profils. La résolution temporelle distingue
 période de consommation IA, horizon de réalisation, disponibilité individuelle,

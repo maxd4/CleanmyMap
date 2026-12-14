@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { AiCollectionScenarioPanel } from "./ai-collection-scenario-panel";
+import { WASTE_CATEGORY_DEFINITIONS } from "@/lib/waste/catalog";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -34,9 +35,10 @@ async function setCheckbox(labelText: string, checked: boolean) {
   });
 }
 
-async function observeDefaultCompositionCategories() {
-  for (const policyLabel of ["Plastique (basic_ppe_ok)", "Métal (basic_ppe_with_care)", "Verre (basic_ppe_with_care)", "Déchet résiduel mélangé (basic_ppe_with_care)"]) {
-    await setCheckbox(policyLabel, true);
+async function observeDefaultCompositionCategories(isFrench = true) {
+  for (const slug of ["plastic", "metal", "glass", "mixed_residual"] as const) {
+    const category = WASTE_CATEGORY_DEFINITIONS[slug];
+    await setCheckbox(`${category.labels[isFrench ? "fr" : "en"]} (${category.pickupPolicy})`, true);
   }
 }
 
@@ -65,9 +67,13 @@ afterEach(async () => {
 describe("AiCollectionScenarioPanel interactions", () => {
   it("renders the mixed-profile and time controls in English", async () => {
     await mount(false);
+    await observeDefaultCompositionCategories(false);
+    await setCheckbox("Confirm the glass stream", true);
+    await setCheckbox("Compare against estimated operational carbon", false);
     expect(container.textContent).toContain("Hypothetical mixed profile");
     expect(container.textContent).toContain("AI consumption and delivery time");
     expect(container.textContent).toContain("Verified cumulative availability");
+    expect(container.textContent).toContain("Target / conditional projection / realizable / deviation");
     expect(container.textContent).not.toContain("101 scanned positions");
   });
 
@@ -145,6 +151,7 @@ describe("AiCollectionScenarioPanel interactions", () => {
     expect(container.textContent).toContain("Statut : Données insuffisantes");
     expect(container.textContent).toContain("Disponibilité localeAucune quantité mesurée fournie");
     expect(container.textContent).toContain("Position choisie · Central");
+    expect(container.textContent).toContain("Objectif / projection conditionnelle / réalisable / écart");
     expect(container.textContent).toContain("Eau indépendanteObjectif désactivé");
     expect(container.textContent).toContain("Le proxy de risque hydrique ne mesure pas un volume réellement dépollué");
     expect(container.textContent).toContain("Les objectifs de collecte reposent sur des profils élaborés par GPT-6.2 Sol en raisonnement élevé le 14 décembre 2026.");

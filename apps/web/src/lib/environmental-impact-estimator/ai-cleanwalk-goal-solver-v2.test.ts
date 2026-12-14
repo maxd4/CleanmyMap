@@ -35,13 +35,40 @@ it('records the fixed mixed profile assumptions without accepting legacy product
     assert.ok(lowRate.scientificTrace.factors.some(f => f.id === 'fixture' && f.value === 2.702));
     assert.ok(lowRate.scientificTrace.limits.some(limit => limit.includes('EcoLogits ne calcule, ne valide ni ne compense')));
 });
+it('keeps discrete corrections inside the declared butt and time ceilings', () => {
+    const buttRate = 200;
+    const target = (5 * 2.702 + buttRate * .1) * (1.4 / buttRate);
+    const r = solveAiCleanwalkGoalsV2(input({ collectionProfileId: 'central', maxButts: 1, maxPersonHours: .01, targets: { carbon: active(target), water: disabled, butts: disabled }, buttFlows: [{ ...butts, destination: 'SPECIALIZED', treatedFraction: 1, acceptsComparability: true, carbonPerTreatedButt: bc(.1) }] })).selected;
+    assert.ok(r.buttsCount! <= 1);
+    assert.ok(r.requiredPersonHours! <= .01);
+    assert.equal(r.status, 'NOT_FOUND');
+    assert.equal(r.constraints.carbon, 'UNMET');
+});
 it('uses the finalized V2.2 identifier for mixed collection profiles', () => { assert.equal(COLLECTION_SCIENCE_VERSION, 'collection-comparison-v2.2'); });
 it('does not use 500 L risk as a water constraint', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: disabled, water: active(500), butts: active(1) }, preferredPercent: 100 })); assert.equal(r.selected.status, 'UNKNOWN'); assert.equal(r.selected.buttsCount, 1); assert.equal(r.selected.waterRiskLiters, 500); assert.equal(r.selected.water?.total, null); });
 it('keeps an adverse known water contribution incomplete when the simultaneous butt stream is unknown', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: active(1), water: active(0), butts: disabled }, materials: [{ ...material, waterPerKgMpr: w(-2) }] })); assert.equal(r.selected.status, 'UNKNOWN'); assert.equal(r.selected.constraints.water, 'UNKNOWN'); assert.equal(r.selected.water?.total, null); });
 it('zero activity is a known zero even if factors are missing', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: active(0), water: active(0), butts: active(0) }, materials: [{ ...material, carbonPerKgMpr: null }] })); assert.equal(r.selected.status, 'FEASIBLE_SCENARIO'); assert.equal(r.selected.requiredPersonHours, 0); assert.equal(r.selected.water?.total, 0); });
 it('retains floor rounding for whole cigarette butts under a mixed profile', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: active(.001), water: disabled, butts: disabled }, preferredPercent: 40 })); assert.equal(r.selected.buttsCount, 0); assert.ok(r.selected.wasteKg! > 0); });
+it('resolves discrete carbon thresholds after butt flooring for all three profiles', () => {
+    for (const [collectionProfileId, buttRate] of [['butts-dominant', 300], ['central', 200], ['waste-dominant', 100]] as const) {
+        const buttCarbon = bc(.1);
+        const carbonRatePerHour = 5 * 2.702 + buttRate * buttCarbon.value;
+        const target = carbonRatePerHour * (1.4 / buttRate);
+        const result: ReturnType<typeof solveAiCleanwalkGoalsV2>['selected'] = solveAiCleanwalkGoalsV2(input({
+            collectionProfileId,
+            targets: { carbon: active(target), water: disabled, butts: disabled },
+            buttFlows: [{ ...butts, destination: 'SPECIALIZED', treatedFraction: 1, acceptsComparability: true, carbonPerTreatedButt: buttCarbon }],
+        })).selected;
+        assert.ok(result.buttsCount! >= 2);
+        assert.ok(result.carbon!.total! >= target - 1e-10);
+        assert.ok(result.requiredPersonHours! >= 2 / buttRate);
+    }
+});
 it('returns a capped realizable result and retains the unmet target deviation', () => { const i = input({ targets: { carbon: active(10), water: disabled, butts: disabled }, preferredPercent: 40 }); const r = solveAiCleanwalkGoalsV2({ ...i, maxPersonHours: .1 }).selected; assert.equal(r.requiredPersonHours, .1); assert.equal(r.status, 'NOT_FOUND'); assert.ok(r.deviations.carbon! > 0); });
-it('does not claim a realizable target when cumulative event availability is unknown', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: active(1), water: disabled, butts: disabled }, timeAvailabilityUnknown: true })).selected; assert.equal(r.status, 'UNKNOWN'); assert.ok(r.reasons.includes('CUMULATIVE_AVAILABILITY_UNKNOWN')); });
+it('keeps projected and theoretical targets distinct from realizable targets when cumulative availability is unknown', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: active(1), water: disabled, butts: disabled }, timeAvailabilityUnknown: true })).selected; assert.equal(r.status, 'UNKNOWN'); assert.ok(r.reasons.includes('CUMULATIVE_AVAILABILITY_UNKNOWN')); assert.equal(r.theoreticalTarget.carbon, 1); assert.ok(r.projectedTarget.carbon! >= 1); assert.equal(r.realizableTarget.carbon, null); assert.equal(r.deviations.carbon, null); });
+it('does not present conditional outputs as realizable when collection availability is unknown', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: active(1), water: disabled, butts: disabled }, availabilityUnknown: true })).selected; assert.equal(r.status, 'UNKNOWN'); assert.equal(r.projectedTarget.carbon, 1); assert.equal(r.realizableTarget.carbon, null); assert.equal(r.deviations.carbon, null); });
+it('preserves active theoretical targets when no position can be resolved', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: active(7), water: disabled, butts: disabled }, materials: [{ ...material, destination: 'UNKNOWN', carbonPerKgMpr: null, incorporationYield: null }] })).selected; assert.equal(r.status, 'UNKNOWN'); assert.equal(r.theoreticalTarget.carbon, 7); assert.equal(r.projectedTarget.carbon, null); assert.equal(r.realizableTarget.carbon, null); });
+it('uses simultaneous elapsed time in the scientific trace equation', () => { const r = solveAiCleanwalkGoalsV2(input()); assert.ok(r.scientificTrace.equations.includes('Durée de collecte simultanée = max(masse projetée / wasteRate, mégots entiers / buttRate); les deux flux partagent les mêmes heures-personnes.')); assert.ok(!r.scientificTrace.equations.some((equation) => equation.includes('temps affecté aux déchets + temps affecté aux mégots'))); });
 it('integer butt target uses the simultaneous central profile rather than a single-stream allocation', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: disabled, water: disabled, butts: active(100) }, collectionProfileId: 'central' })); assert.ok(r.selected.buttsCount! >= 100); close(r.selected.requiredPersonHours, .5); close(r.selected.wasteKg, 2.5); });
 it('unknown environmental factors leave a positive target unresolved rather than claiming infeasibility', () => { assert.equal(solveAiCleanwalkGoalsV2(input({ materials: [{ ...material, destination: 'UNKNOWN', incorporationYield: null, carbonPerKgMpr: null }] })).selected.status, 'UNKNOWN'); });
 it('known contribution survives mixed unknown destination without claiming total', () => { const r = solveAiCleanwalkGoalsV2(input({ targets: { carbon: disabled, water: disabled, butts: active(180) }, collectionProfileId: 'central', preferredPercent: 40, materials: [{ ...material, share: .7, incorporationYield: .8 }, { ...material, id: 'unknown', share: .3, destination: 'UNKNOWN', incorporationYield: null, carbonPerKgMpr: null }] })); assert.equal(r.selected.status, 'FEASIBLE_SCENARIO'); close(r.selected.wasteKg, 4.5); close(r.selected.carbon?.knownContribution, 4.5 * .7 * .8 * 2.702); assert.equal(r.selected.carbon?.total, null); close(r.selected.coverageByStream?.wasteCarbon, .7); });
