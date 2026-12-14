@@ -73,6 +73,7 @@ const FREQUENCY_LABELS: Record<PersonalAiQuickScenario["frequency"], string> = {
 
 export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench = true }: { isSignedIn: boolean; isLoaded: boolean; isFrench?: boolean }) {
   const [form, setForm] = useState<FormState>(emptyForm);
+  const [modelCreator, setModelCreator] = useState<string | null>(null);
   const [result, setResult] = useState<QuickChatScenarioResult | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -85,6 +86,7 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
       const saved = fromSaved(row);
       if (!saved) return;
       setForm(saved);
+      setModelCreator(compatibleAiPublisher(saved.modelCanonical, saved.provider ?? "MANUAL"));
       setResult(null);
       setEditingId(row.id);
       setError("");
@@ -137,6 +139,7 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
   function cancelEdit() {
     setEditingId(null);
     setForm(emptyForm());
+    setModelCreator(null);
     setResult(null);
     setError("");
     setMessage("");
@@ -148,7 +151,7 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
       <h2 id="personal-ai-quick-title" className="mt-1 text-xl font-black text-slate-950">Estimation rapide</h2>
       <p className="mt-2 max-w-3xl text-sm text-slate-700">Décrivez votre usage sans prompt ni compte fournisseur. Les longueurs restent des caractères visibles déclarés; elles ne sont pas converties en tokens.</p>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <PersonalAiModelSelection locale={isFrench ? "fr" : "en"} environment={form.execution ?? "CLOUD"} publisher={compatibleAiPublisher(form.modelCanonical, form.provider ?? quickChatProviderFor(form.chatbot))} modelId={form.modelCanonical ?? ""} access={form.access ?? "UNKNOWN"} reasoning={form.modelReasoningLevel ?? ""} applicationName={form.applicationName ?? ""} professionalProfile={(form.professionalProfile ?? "") as AiProfessionalProfile | ""} onEnvironment={(execution) => { setField("execution", execution); setField("access", execution === "LOCAL" ? "LOCAL_OWNED" : "UNKNOWN"); }} onPublisher={(publisher) => setField("provider", aiProviderForPublisher(publisher))} onModel={(modelId) => { setField("modelCanonical", modelId || null); if (modelId) setField("provider", aiProviderForPublisher(compatibleAiPublisher(modelId, "MANUAL"))); setField("modelReasoningLevel", null); }} onAccess={(access) => setField("access", access)} onReasoning={(value) => setField("modelReasoningLevel", value || null)} onApplicationName={(value) => setField("applicationName", value || null)} onProfessionalProfile={(value) => setField("professionalProfile", value || null)} />
+        <PersonalAiModelSelection locale={isFrench ? "fr" : "en"} environment={form.execution ?? "CLOUD"} publisher={modelCreator ?? compatibleAiPublisher(form.modelCanonical, form.provider ?? quickChatProviderFor(form.chatbot))} modelId={form.modelCanonical ?? ""} access={form.access ?? "UNKNOWN"} reasoning={form.modelReasoningLevel ?? ""} applicationName={form.applicationName ?? ""} professionalProfile={(form.professionalProfile ?? "") as AiProfessionalProfile | ""} onEnvironment={(execution) => { setField("execution", execution); setField("access", execution === "LOCAL" ? "LOCAL_OWNED" : "UNKNOWN"); }} onPublisher={setModelCreator} onModel={(modelId) => { setField("modelCanonical", modelId || null); if (modelId) { const publisher = compatibleAiPublisher(modelId, "MANUAL"); setModelCreator(publisher); setField("provider", aiProviderForPublisher(publisher)); } setField("modelReasoningLevel", null); }} onAccess={(access) => setField("access", access)} onReasoning={(value) => setField("modelReasoningLevel", value || null)} onApplicationName={(value) => setField("applicationName", value || null)} onProfessionalProfile={(value) => setField("professionalProfile", value || null)} />
         <label className="grid gap-1 text-sm text-slate-800">Chatbot
           <select value={form.chatbot} onChange={(event) => {
             const chatbot = event.target.value as FormState["chatbot"];

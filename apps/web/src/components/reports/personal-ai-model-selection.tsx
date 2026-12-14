@@ -34,7 +34,8 @@ const models = listAiModelSelections();
 export function eligibleAiModels(environment: "CLOUD" | "LOCAL", publisher: string) {
   return models.filter((model) => {
     const record = findAiModel(model.id);
-    return (!publisher || model.publisher === publisher) && (environment === "CLOUD" || record?.weightsAvailability !== "proprietary");
+    const locallyAvailable = record !== undefined && (record.weightsAvailability === "open_weights" || record.weightsAvailability === "open_source");
+    return (!publisher || model.publisher === publisher) && (environment === "CLOUD" || locallyAvailable);
   });
 }
 export function reasoningLevels(modelId: string) { return AI_MODEL_REASONING_CONTROLS.find((control) => control.modelId === modelId); }

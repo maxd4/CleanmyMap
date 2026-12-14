@@ -27,6 +27,17 @@ async function click(button: HTMLButtonElement) {
   await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
 }
 
+async function selectLabeled(labelText: string, value: string) {
+  const control = [...container.querySelectorAll<HTMLSelectElement>("select")]
+    .find((select) => select.closest("label")?.textContent?.includes(labelText));
+  if (!control) throw new Error(`Select not found: ${labelText}`);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(control, value);
+    control.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  return control;
+}
+
 afterEach(async () => {
   if (root) await act(async () => root.unmount());
   container?.remove();
@@ -488,6 +499,42 @@ describe("personal AI declaration client", () => {
     expect(profileSelectors.length).toBe(2);
     expect(profileSelectors[0]!.options.length).toBe(5);
     expect([...profileSelectors[0]!.options].slice(1).map((option) => option.value)).toEqual(["CODE", "ECONOMY", "ART", "BIBLIOGRAPHY"]);
+  });
+
+  it("preserves Alibaba creator filtering in the detailed declaration when provider remains OTHER", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [], hasMore: false }), { status: 200 })));
+    await mount(<PersonalAiDeclarationClient showQuickScenario={false} />);
+
+    const creator = await selectLabeled("Entreprise créatrice du modèle", "Alibaba");
+    const model = [...container.querySelectorAll<HTMLSelectElement>("select")]
+      .find((select) => select.closest("label")?.textContent?.includes("Modèle exact et version"))!;
+    expect(creator.value).toBe("Alibaba");
+    expect([...model.options].map((option) => option.value)).toContain("Qwen/Qwen2.5-Math-7B");
+    expect([...model.options].map((option) => option.value)).not.toContain("deepseek-ai/deepseek-r1-distill-qwen-7b");
+
+    await selectLabeled("Environnement", "LOCAL");
+    expect(creator.value).toBe("Alibaba");
+    expect([...model.options].map((option) => option.value)).toContain("Qwen/Qwen2.5-Math-7B");
+    expect([...model.options].map((option) => option.value)).not.toContain("openai/gpt-6.2-sol");
+  });
+
+  it("preserves DeepSeek creator filtering in the quick scenario across environment changes", async () => {
+    await mount(<PersonalAiQuickScenarioClient isSignedIn={false} isLoaded />);
+    const creator = await selectLabeled("Entreprise créatrice du modèle", "DeepSeek");
+    const model = [...container.querySelectorAll<HTMLSelectElement>("select")]
+      .find((select) => select.closest("label")?.textContent?.includes("Modèle exact et version"))!;
+    expect(creator.value).toBe("DeepSeek");
+    expect([...model.options].map((option) => option.value)).toContain("deepseek-ai/deepseek-r1-distill-qwen-7b");
+    expect([...model.options].map((option) => option.value)).not.toContain("meta-llama/llama-3.1-8b-instruct");
+
+    await selectLabeled("Environnement", "LOCAL");
+    expect(creator.value).toBe("DeepSeek");
+    expect([...model.options].map((option) => option.value)).toContain("deepseek-ai/deepseek-r1-distill-qwen-7b");
+    expect([...model.options].map((option) => option.value)).toContain("deepseek-ai/deepseek-v3");
+
+    await selectLabeled("Environnement", "CLOUD");
+    expect(creator.value).toBe("DeepSeek");
+    expect([...model.options].map((option) => option.value)).toContain("deepseek-ai/deepseek-v3");
   });
 
   it("projects the OpenAI water reference from declared interactions, not tokens or the provider's unknown footprint", async () => {
