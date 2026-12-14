@@ -18,6 +18,7 @@ import {
   type QuizReviewTarget,
 } from "@/lib/learning/quiz/quiz-review-targets";
 import {
+  getQuizLocalizedTextFallback,
   getQuizLocalizedTextListFallback,
   getQuizUiCopy,
 } from "@/lib/learning/quiz/quiz-i18n";
@@ -56,6 +57,7 @@ function getResolvedErrorType(question: QuizQuestion): QuizErrorTypeId {
 export function getAnswerFeedbackTitle(
   question: QuizQuestion,
   lastCheckResult: boolean | null,
+  locale: SupportedLocale = "fr",
 ): string {
   return question.type === "flashcard"
     ? Array.isArray(question.answer)
@@ -63,24 +65,25 @@ export function getAnswerFeedbackTitle(
       : question.answer
     : lastCheckResult === true
       ? question.type === "multiple-select"
-        ? "Bonne combinaison"
-        : "Réponse correcte"
+        ? getQuizUiCopy(locale, "session.answer.combination")
+        : getQuizUiCopy(locale, "session.answer.correct")
       : lastCheckResult === false
-        ? "Réponse incorrecte"
-        : "Réponse attendue";
+        ? getQuizUiCopy(locale, "session.answer.incorrect")
+        : getQuizUiCopy(locale, "session.answer.expected");
 }
 
 export function getAnswerFeedbackBody(
   question: QuizQuestion,
   lastCheckResult: boolean | null,
+  locale: SupportedLocale = "fr",
 ): string {
   return question.type === "flashcard"
-    ? "La réponse attendue et la piste de révision sont affichées immédiatement."
+    ? getQuizUiCopy(locale, "session.flashcardExpectedBody")
     : lastCheckResult === true
-      ? question.feedbackCorrect ?? "Bonne réponse : tu as appliqué le bon mécanisme."
+      ? getQuizLocalizedTextFallback(locale, question.localized?.feedbackCorrect, question.feedbackCorrect ?? getQuizUiCopy(locale, "session.feedback.correctFallback"))
       : question.type === "multiple-select"
-        ? question.feedbackWrong ?? "Erreur pédagogique : le corrigé montre les cases attendues et les exclusions utiles."
-        : question.feedbackWrong ?? "Erreur pédagogique : le corrigé explique pourquoi la réponse attendue est la bonne.";
+        ? getQuizLocalizedTextFallback(locale, question.localized?.feedbackWrong, question.feedbackWrong ?? getQuizUiCopy(locale, "session.feedback.wrongMultipleFallback"))
+        : getQuizLocalizedTextFallback(locale, question.localized?.feedbackWrong, question.feedbackWrong ?? getQuizUiCopy(locale, "session.feedback.wrongFallback"));
 }
 
 function getAnswerLabel(options: readonly string[]): string {
@@ -91,6 +94,7 @@ export type QuizSessionPanelModelInput = {
   locale: SupportedLocale;
   question: QuizQuestion;
   questionIndex: number;
+  selectedOption?: string;
   selectedOptions: readonly string[];
   showAnswer: boolean;
   showChoices: boolean;
@@ -123,6 +127,7 @@ export function buildQuizSessionPanelModel({
   locale,
   question,
   questionIndex,
+  selectedOption,
   selectedOptions,
   showAnswer,
   showChoices,
@@ -133,6 +138,9 @@ export function buildQuizSessionPanelModel({
 }: QuizSessionPanelModelInput): QuizSessionPanelModel {
   const reviewTarget = getResolvedReviewTarget(question);
   const resolvedErrorType = getResolvedErrorType(question);
+  const selectedCanonicalOptions = question.type === "multiple-select"
+    ? selectedOptions
+    : selectedOption ? [selectedOption] : [];
 
   return {
     nextReasoningTypeLabel: nextReasoningType,
@@ -142,9 +150,9 @@ export function buildQuizSessionPanelModel({
     resolvedErrorType,
     errorTargetFollowUp: getQuizErrorFollowUp(resolvedErrorType),
     progressValue: questionIndex + 1,
-    answerFeedbackTitle: getAnswerFeedbackTitle(question, lastCheckResult),
-    answerFeedbackBody: getAnswerFeedbackBody(question, lastCheckResult),
-    selectedOptionsLabel: getAnswerLabel(selectedOptions.map((option) => {
+    answerFeedbackTitle: getAnswerFeedbackTitle(question, lastCheckResult, locale),
+    answerFeedbackBody: getAnswerFeedbackBody(question, lastCheckResult, locale),
+    selectedOptionsLabel: getAnswerLabel(selectedCanonicalOptions.map((option) => {
       const index = question.options?.indexOf(option) ?? -1;
       return index >= 0 ? getQuizLocalizedTextListFallback(locale, question.localized?.options, question.options ?? [])[index] : option;
     })),

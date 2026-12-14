@@ -4,6 +4,8 @@ import { QUIZ_QUESTIONS } from "./quiz-question-bank";
 import { auditQuizQuestion } from "./quiz-quality-audit";
 import { matchesQuizAccessType } from "./quiz-access-types";
 import { getQuizReviewTarget } from "./quiz-review-targets";
+import { isQuizAnswerCorrect } from "./quiz-answer-evaluation";
+import { buildQuizSessionPanelModel } from "../../../components/learn/quiz/quiz-session-panel.model";
 
 const r4Questions = QUIZ_QUESTION_BANK.filter((question) => question.id.startsWith("r4-"));
 const normalizedR4Questions = QUIZ_QUESTIONS.filter((question) => question.id.startsWith("r4-"));
@@ -37,6 +39,51 @@ describe("R4 scientific learning questions", () => {
         sourceLabel: raw.sourceLabel,
         needsReview: raw.needsReview,
       });
+    }
+  });
+
+  it("localizes every prompt, option, explanation, source and correction in both languages", () => {
+    expect(normalizedR4Questions).toHaveLength(14);
+    for (const question of normalizedR4Questions) {
+      const localized = question.localized;
+      expect(localized?.question?.en, question.id).toBeTruthy();
+      expect(localized?.explanation?.en, question.id).toBeTruthy();
+      expect(localized?.sourceLabel?.en, question.id).toBeTruthy();
+      expect(localized?.misconception?.en, question.id).toBeTruthy();
+      expect(localized?.feedbackCorrect?.en, question.id).toBeTruthy();
+      expect(localized?.feedbackWrong?.en, question.id).toBeTruthy();
+      expect(localized?.options?.fr, question.id).toEqual(question.options);
+      expect(localized?.options?.en, question.id).toHaveLength(question.options?.length ?? 0);
+      const answerIndex = question.options?.indexOf(question.answer as string) ?? -1;
+      expect(answerIndex, question.id).toBeGreaterThanOrEqual(0);
+      expect(localized?.options?.en?.[answerIndex], question.id).toBeTruthy();
+      expect(question.structure.content.localized?.options?.en, question.id).toEqual(localized?.options?.en);
+      expect(question.structure.source.sourceUrl, question.id).toBe(question.sourceUrl);
+      expect(question.structure.source.sourceLabel, question.id).toBe(question.sourceLabel);
+
+      const wrongAnswer = question.options?.find((option) => option !== question.answer);
+      expect(isQuizAnswerCorrect(question, question.answer as string), question.id).toBe(true);
+      expect(isQuizAnswerCorrect(question, wrongAnswer ?? ""), question.id).toBe(false);
+      for (const locale of ["fr", "en"] as const) {
+        const model = buildQuizSessionPanelModel({
+          locale,
+          question,
+          questionIndex: 0,
+          selectedOption: wrongAnswer ?? "",
+          selectedOptions: [wrongAnswer ?? ""],
+          showAnswer: true,
+          showChoices: true,
+          isSchoolMode: false,
+          isCollectiveMode: false,
+          lastCheckResult: false,
+          nextReasoningType: null,
+        });
+        expect(model.displayOptions, `${question.id} ${locale}`).toEqual(localized?.options?.[locale]);
+        expect(model.selectedOptionsLabel, `${question.id} ${locale}`).toBe(localized?.options?.[locale]?.[question.options?.indexOf(wrongAnswer ?? "") ?? -1]);
+        expect(model.correctOptionsLabel, `${question.id} ${locale}`).toBe(localized?.options?.[locale]?.[answerIndex]);
+        expect(model.answerFeedbackTitle, `${question.id} ${locale}`).toBe(locale === "fr" ? "Réponse incorrecte" : "Incorrect answer");
+        expect(model.answerFeedbackBody, `${question.id} ${locale}`).toBe(localized?.feedbackWrong?.[locale]);
+      }
     }
   });
 

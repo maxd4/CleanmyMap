@@ -32,15 +32,21 @@ describe("learn comprendre sections", () => {
 
   it("links the AI energy and carbon content to the existing public calculator", () => {
     const french = renderToStaticMarkup(<LearnScaleSection locale="fr" />);
+    const english = renderToStaticMarkup(<LearnScaleSection locale="en" />);
     expect(french).toContain('href="/reports?tab=empreinte-ia"');
     expect(french).toContain("Ouvrir le calculateur d&#x27;empreinte IA");
     expect(french).toContain('href="/learn/sentrainer?mode=donnees-scientifiques"');
     expect(french).toContain("Réviser les repères scientifiques");
+    expect(english).toContain('href="/learn/sentrainer?mode=donnees-scientifiques"');
+    expect(english).toContain("Review scientific concepts");
   });
 
   it("links water and recycling concepts to the existing sorting quiz mode", () => {
     const french = renderToStaticMarkup(<LearnScaleSection locale="fr" />);
+    const english = renderToStaticMarkup(<LearnScaleSection locale="en" />);
     expect(french).toContain('href="/learn/sentrainer?mode=tri-securite"');
     expect(french).toContain("Réviser le tri et l’eau");
+    expect(english).toContain('href="/learn/sentrainer?mode=tri-securite"');
+    expect(english).toContain("Review sorting and water");
   });
 });

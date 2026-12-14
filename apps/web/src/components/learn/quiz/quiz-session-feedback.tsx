@@ -17,12 +17,18 @@ import type {
   QuizErrorTypeId,
 } from "@/lib/learning/quiz/quiz-error-grid";
 import type { QuizReviewFollowUp } from "@/lib/learning/quiz/quiz-review-targets";
+import { getQuizAccessType } from "@/lib/learning/quiz/quiz-access-types";
+import {
+  getQuizErrorTypeLabel,
+  getQuizReviewReason,
+  getQuizReviewTargetLabel,
+  getQuizSeverityLabel,
+} from "@/lib/learning/quiz/quiz-i18n";
 
 type QuizSessionFeedbackProps = {
   locale: SupportedLocale;
   question: QuizQuestion;
   lastCheckResult: boolean | null;
-  selectedOption: string;
   answerFeedbackTitle: string;
   answerFeedbackBody: string;
   resolvedErrorType: QuizErrorTypeId;
@@ -36,7 +42,6 @@ export function QuizSessionFeedback({
   locale,
   question,
   lastCheckResult,
-  selectedOption,
   answerFeedbackTitle,
   answerFeedbackBody,
   resolvedErrorType,
@@ -77,7 +82,7 @@ export function QuizSessionFeedback({
         </div>
         <div className="flex-1">
           <p className="mb-1 text-xs font-black uppercase tracking-widest text-slate-400">
-            Feedback immédiat
+            {getQuizUiCopy(locale, "session.feedbackImmediate")}
           </p>
           <p className="text-xl font-bold leading-tight cmm-text-primary">
             {answerFeedbackTitle}
@@ -86,15 +91,15 @@ export function QuizSessionFeedback({
           {lastCheckResult === false && resolvedErrorType ? (
             <div className="mt-4 rounded-2xl border border-red-100 bg-white p-4">
               <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-red-700">
-                Erreur pédagogique
+                {getQuizUiCopy(locale, "session.pedagogicalError")}
               </p>
-              <p className="mt-2 text-sm font-bold text-red-950">{resolvedErrorType}</p>
+              <p className="mt-2 text-sm font-bold text-red-950">{getQuizErrorTypeLabel(locale, resolvedErrorType)}</p>
               {question.misconception ? (
-                <p className="mt-1 text-sm text-red-900/80">{question.misconception}</p>
+                <p className="mt-1 text-sm text-red-900/80">{getQuizLocalizedTextFallback(locale, question.localized?.misconception, question.misconception)}</p>
               ) : null}
               {question.severity ? (
                 <p className="mt-2 text-xs font-bold uppercase tracking-[0.16em] text-red-700/80">
-                  Gravité: {question.severity}
+                  {getQuizUiCopy(locale, "session.severityLabel")}: {getQuizSeverityLabel(locale, question.severity)}
                 </p>
               ) : null}
             </div>
@@ -102,30 +107,30 @@ export function QuizSessionFeedback({
           {lastCheckResult === false && resolvedErrorType ? (
             <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4">
               <p className="cmm-text-caption font-black uppercase tracking-[0.18em] text-emerald-200">
-                Suite utile
+                {getQuizUiCopy(locale, "session.usefulNextStep")}
               </p>
               <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-bold text-white">{errorTargetFollowUp.label}</p>
-                  <p className="mt-1 text-sm text-white">{errorTargetFollowUp.reason}</p>
+                  <p className="text-sm font-bold text-white">{getQuizReviewTargetLabel(locale, errorTargetFollowUp.href, errorTargetFollowUp.label)}</p>
+                  <p className="mt-1 text-sm text-white">{getQuizReviewReason(locale, errorTargetFollowUp.href, errorTargetFollowUp.reason)}</p>
                 </div>
                 <span className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5 cmm-text-caption font-black uppercase tracking-[0.14em] text-white">
-                  {getQuizUiCopy(locale, "session.school.recommendedModeLabel")} : {errorTargetFollowUp.modeLabel}
+                  {getQuizUiCopy(locale, "session.school.recommendedModeLabel")} : {getQuizUiCopy(locale, getQuizAccessType(errorTargetFollowUp.modeId).labelKey)}
                 </span>
               </div>
               <Link
                 href={errorTargetFollowUp.href}
-                aria-label={`${errorTargetFollowUp.label} - ${errorTargetFollowUp.reason}`}
+                aria-label={`${getQuizReviewTargetLabel(locale, errorTargetFollowUp.href, errorTargetFollowUp.label)} - ${getQuizReviewReason(locale, errorTargetFollowUp.href, errorTargetFollowUp.reason)}`}
                 className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1.5 text-sm font-bold text-white transition hover:bg-white/15"
               >
-                Revoir la rubrique liée à l&apos;erreur
+                {getQuizUiCopy(locale, "session.reviewRelatedError")}
                 <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>
           ) : null}
           {lastCheckResult === false ? (
             <p className="mt-2 text-sm font-medium italic text-red-600">
-              Votre réponse : {question.type === "multiple-select" ? selectedOptionsLabel : selectedOption}
+              {getQuizUiCopy(locale, "session.selectedAnswer")} {selectedOptionsLabel}
             </p>
           ) : null}
         </div>
@@ -188,16 +193,16 @@ export function QuizSessionFeedback({
             </p>
             <Link
               href={reviewTargetFollowUp.href}
-              aria-label={`${reviewTargetFollowUp.label} - ${reviewTargetFollowUp.reason}`}
+              aria-label={`${getQuizReviewTargetLabel(locale, reviewTargetFollowUp.href, reviewTargetFollowUp.label)} - ${getQuizReviewReason(locale, reviewTargetFollowUp.href, reviewTargetFollowUp.reason)}`}
               className="mt-2 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1.5 text-sm font-bold text-white transition hover:bg-white/15"
             >
-              {reviewTargetFollowUp.label}
+              {getQuizReviewTargetLabel(locale, reviewTargetFollowUp.href, reviewTargetFollowUp.label)}
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
-            <p className="mt-3 text-xs text-white">{reviewTargetFollowUp.reason}</p>
+            <p className="mt-3 text-xs text-white">{getQuizReviewReason(locale, reviewTargetFollowUp.href, reviewTargetFollowUp.reason)}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5 cmm-text-caption font-black uppercase tracking-[0.14em] text-white">
-                {getQuizUiCopy(locale, "session.school.recommendedModeLabel")} : {reviewTargetFollowUp.modeLabel}
+                {getQuizUiCopy(locale, "session.school.recommendedModeLabel")} : {getQuizUiCopy(locale, getQuizAccessType(reviewTargetFollowUp.modeId).labelKey)}
               </span>
                 <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 cmm-text-caption font-black uppercase tracking-[0.14em] text-white">
                 {getQuizUiCopy(locale, "session.school.revisionLabel")}

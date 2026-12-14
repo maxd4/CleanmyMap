@@ -6,6 +6,7 @@ import { QuizSessionPanel } from "./quiz-session-panel";
 import { QUIZ_REVIEW_TARGETS } from "@/lib/learning/quiz/quiz-review-targets";
 import type { QuizQuestion } from "@/lib/learning/quiz/quiz-question-contract";
 import type { QuizSessionSummary } from "@/lib/learning/quiz/quiz-session-types";
+import { QUIZ_QUESTIONS } from "@/lib/learning/quiz/quiz-question-bank";
 
 type QuizPanelProps = React.ComponentProps<typeof QuizSessionPanel>;
 
@@ -49,6 +50,33 @@ const defaultQuizPanelProps = (
 };
 
 describe("QuizSessionPanel", () => {
+  it("renders an R4 single-choice correction and review path in English", () => {
+    const question = QUIZ_QUESTIONS.find((item) => item.id === "r4-r01");
+    expect(question).toBeTruthy();
+    const incorrect = question!.options!.find((option) => option !== question!.answer)!;
+    const markup = renderToStaticMarkup(
+      React.createElement(
+        QuizSessionPanel,
+        defaultQuizPanelProps({
+          locale: "en",
+          question: question!,
+          selectedOption: incorrect,
+          selectedOptions: [incorrect],
+          showAnswer: true,
+          lastCheckResult: false,
+        }),
+      ),
+    );
+
+    expect(markup).toContain("Your answer:");
+    expect(markup).toContain(incorrect === question!.options![0] ? question!.localized!.options!.en![0] : question!.localized!.options!.en![question!.options!.indexOf(incorrect)]);
+    expect(markup).not.toContain("Votre réponse");
+    expect(markup).toContain("ADEME — Stop cigarette butts in public spaces");
+    expect(markup).toContain("Immediate feedback");
+    expect(markup).toContain("Review the related topic");
+    expect(markup).toContain("Incorrect answer");
+  });
+
   it("renders an explanation and a review destination for the correction", () => {
     const question: QuizQuestion = {
       id: "test-tri-1",
@@ -101,7 +129,7 @@ describe("QuizSessionPanel", () => {
     expect(markup).toContain("aria-live=\"polite\"");
     expect(markup).toContain("type=\"button\"");
     expect(markup).toContain("mauvaise compréhension d&#x27;une filière de tri");
-    expect(markup).toContain("Gravité: medium");
+    expect(markup).toContain("Gravité: modérée");
     expect(markup).toContain("Un emballage propre et vide suit généralement la filière des emballages");
     expect(markup).toContain("Votre réponse : Le jeter au compost");
   });

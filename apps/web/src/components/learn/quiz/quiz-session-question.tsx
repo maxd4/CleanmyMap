@@ -6,8 +6,10 @@ import type {
 } from "@/lib/learning/cognitive-principles";
 import type { QuizQuestion } from "@/lib/learning/quiz/quiz-question-contract";
 import {
+  getQuizConfidenceLabel,
   getQuizLocalizedTextFallback,
   getQuizUiCopy,
+  getQuizSourceTypeLabel,
 } from "@/lib/learning/quiz/quiz-i18n";
 import {
   getQuizStateLabel,
@@ -144,10 +146,10 @@ export function QuizSessionQuestion({
             </span>
           )}
           <span className="rounded-full bg-white px-2 py-1 font-black uppercase tracking-[0.14em] text-sky-700">
-            {question.sourceType}
+            {getQuizSourceTypeLabel(locale, question.sourceType)}
           </span>
           <span className="rounded-full bg-white px-2 py-1 font-black uppercase tracking-[0.14em] text-sky-700">
-            {question.confidenceLevel}
+            {getQuizConfidenceLabel(locale, question.confidenceLevel)}
           </span>
           {question.isLocalRule ? (
             <span className="rounded-full bg-white px-2 py-1 font-black uppercase tracking-[0.14em] text-amber-700">

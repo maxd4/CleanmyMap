@@ -370,4 +370,66 @@ test.describe("campaign 3B — public surfaces and late authentication", () => {
     expect(desktopQuizWidth).toBeGreaterThan(900);
     await assertNoPageErrors(page, "quiz-picker");
   });
+
+  test("R4: English source, keyboard correction and review path remain usable on mobile", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("cleanmymap.locale", "en");
+      document.cookie = "cleanmymap.locale=en; path=/; max-age=31536000; samesite=lax";
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/learn/comprendre", { waitUntil: "domcontentloaded" });
+    await dismissCookies(page);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.getByRole("tab", { name: "Essentials" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("tab", { name: "Orders of magnitude" })).toHaveAttribute("aria-selected", "true");
+    const recyclingEntry = page.getByRole("link", { name: "Review sorting and water" });
+    await expect(recyclingEntry).toHaveAttribute("href", "/learn/sentrainer?mode=tri-securite");
+    const scienceEntry = page.getByRole("link", { name: "Review scientific concepts" });
+    await expect(scienceEntry).toHaveAttribute("href", "/learn/sentrainer?mode=donnees-scientifiques");
+    await scienceEntry.click();
+    await expect(page).toHaveURL(/\/learn\/sentrainer\?mode=donnees-scientifiques/);
+    await expect(page.getByRole("progressbar")).toBeVisible({ timeout: 20_000 });
+
+    const r4Prompt = /^(?:An API endpoint identifies|A scenario includes net water|A model card reports|In a teaching scenario|A quantised|A provider reports|A study of platform workers)/;
+    let incorrectR4FeedbackFound = false;
+    for (let questionIndex = 0; questionIndex < 8; questionIndex += 1) {
+      const prompts = await page.locator("#quiz-architecture p").allTextContents();
+      if (prompts.some((text) => r4Prompt.test(text.trim()))) {
+        const sourceBlock = page.getByText("Source", { exact: true }).locator("..");
+        await expect(sourceBlock).toBeVisible();
+        const sourceText = await sourceBlock.innerText();
+        expect(sourceText).toMatch(/ADEME|CleanMyMap/);
+        const firstOption = page.locator('#quiz-architecture button[aria-pressed="false"]').first();
+        const selectedAnswer = await firstOption.innerText();
+        await firstOption.focus();
+        await page.keyboard.press("Enter");
+        await page.getByRole("button", { name: "Check answer" }).focus();
+        await page.keyboard.press("Enter");
+        const incorrectTitle = page.getByText("Incorrect answer", { exact: true });
+        if (await incorrectTitle.isVisible().catch(() => false)) {
+          await expect(page.getByText(`Your answer: ${selectedAnswer}`, { exact: true })).toBeVisible();
+          await expect(sourceBlock).toContainText(/ADEME|CleanMyMap/);
+          await expect(page.getByText("Pedagogical explanation", { exact: true })).toBeVisible();
+          await expect(page.getByRole("link", { name: /Understand/ }).first()).toBeVisible();
+          await expect(page.locator('a[href="/learn/comprendre"]').first()).toBeVisible();
+          incorrectR4FeedbackFound = true;
+          break;
+        }
+      }
+      const nextQuestion = page.getByRole("button", { name: "Question suivante", exact: true });
+      if (questionIndex < 7 && await nextQuestion.isVisible().catch(() => false)) await nextQuestion.click();
+    }
+    expect(incorrectR4FeedbackFound).toBe(true);
+    const mobileWidth = await page.evaluate(() => ({ viewport: window.innerWidth, document: document.documentElement.scrollWidth }));
+    expect(mobileWidth.document).toBeLessThanOrEqual(mobileWidth.viewport);
+    await assertNoPageErrors(page, "R4 English feedback");
+    evidence.push({
+      id: "E2E-3B-R4-EN",
+      PAGE: "PAGE_OK",
+      INTERACTION: "INTERACTION_OK",
+      END_TO_END: "END_TO_END_OK",
+      proof: "Apprendre exposed both existing quiz links; keyboard-selected incorrect answer showed localized correction, source and review path at 390px",
+    });
+  });
 });

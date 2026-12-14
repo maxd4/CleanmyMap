@@ -80,6 +80,50 @@ export type QuizUiCopyKey =
   | "session.feedbackLabel"
   | "session.expectedAnswersLabel"
   | "session.reviewTargetLabel"
+  | "session.feedbackImmediate"
+  | "session.pedagogicalError"
+  | "session.severityLabel"
+  | "session.usefulNextStep"
+  | "session.reviewRelatedError"
+  | "session.selectedAnswer"
+  | "session.answer.correct"
+  | "session.answer.incorrect"
+  | "session.answer.combination"
+  | "session.answer.expected"
+  | "session.feedback.correctFallback"
+  | "session.feedback.wrongFallback"
+  | "session.feedback.wrongMultipleFallback"
+  | "session.flashcardExpected"
+  | "session.flashcardExpectedBody"
+  | "session.miniChallengeTitle"
+  | "session.miniChallengeBody"
+  | "session.miniChallengeLaunch"
+  | "session.reviewQuality"
+  | "session.confidence.high"
+  | "session.confidence.medium"
+  | "session.confidence.low"
+  | "session.severity.high"
+  | "session.severity.medium"
+  | "session.severity.low"
+  | "session.sourceType.institutionnelle"
+  | "session.sourceType.scientifique"
+  | "session.sourceType.associative"
+  | "session.sourceType.presse"
+  | "session.sourceType.interne"
+  | "session.sourceType.estimation"
+  | "errorType.nuance"
+  | "errorType.recyclingStream"
+  | "errorType.simplistic"
+  | "errorType.estimation"
+  | "errorType.indirectImpact"
+  | "reviewTarget.understand"
+  | "reviewTarget.practice"
+  | "reviewTarget.sortingGuide"
+  | "reviewTarget.methodology"
+  | "reviewReason.understand"
+  | "reviewReason.practice"
+  | "reviewReason.sortingGuide"
+  | "reviewReason.methodology"
   | "session.checkAnswer"
   | "session.viewSummary"
   | "session.demo.bannerLabel"
@@ -217,6 +261,50 @@ export const QUIZ_UI_COPY: Record<QuizUiCopyKey, QuizLocalizedText> = {
   "session.feedbackLabel": { fr: "Retour pédagogique", en: "Pedagogical feedback" },
   "session.expectedAnswersLabel": { fr: "Réponses attendues", en: "Expected answers" },
   "session.reviewTargetLabel": { fr: "À revoir dans", en: "Review in" },
+  "session.feedbackImmediate": { fr: "Feedback immédiat", en: "Immediate feedback" },
+  "session.pedagogicalError": { fr: "Erreur pédagogique", en: "Learning point" },
+  "session.severityLabel": { fr: "Gravité", en: "Severity" },
+  "session.usefulNextStep": { fr: "Suite utile", en: "Useful next step" },
+  "session.reviewRelatedError": { fr: "Revoir la rubrique liée à l'erreur", en: "Review the related topic" },
+  "session.selectedAnswer": { fr: "Votre réponse :", en: "Your answer:" },
+  "session.answer.correct": { fr: "Réponse correcte", en: "Correct answer" },
+  "session.answer.incorrect": { fr: "Réponse incorrecte", en: "Incorrect answer" },
+  "session.answer.combination": { fr: "Bonne combinaison", en: "Correct combination" },
+  "session.answer.expected": { fr: "Réponse attendue", en: "Expected answer" },
+  "session.feedback.correctFallback": { fr: "Bonne réponse : tu as appliqué le bon mécanisme.", en: "Correct: you applied the relevant mechanism." },
+  "session.feedback.wrongFallback": { fr: "Erreur pédagogique : le corrigé explique pourquoi la réponse attendue est la bonne.", en: "The explanation shows why the expected answer is correct." },
+  "session.feedback.wrongMultipleFallback": { fr: "Erreur pédagogique : le corrigé montre les cases attendues et les exclusions utiles.", en: "The correction shows the expected choices and useful exclusions." },
+  "session.flashcardExpected": { fr: "Réponse attendue", en: "Expected answer" },
+  "session.flashcardExpectedBody": { fr: "La réponse attendue et la piste de révision sont affichées immédiatement.", en: "The expected answer and review prompt are shown immediately." },
+  "session.miniChallengeTitle": { fr: "Mini-défi", en: "Mini challenge" },
+  "session.miniChallengeBody": { fr: "Change de type de raisonnement pour varier le défi et garder l'élan.", en: "Try a different type of reasoning for a new challenge and keep your momentum." },
+  "session.miniChallengeLaunch": { fr: "Lancer le mini-défi", en: "Start the mini challenge" },
+  "session.reviewQuality": { fr: "Qualité du rappel ?", en: "How confident was your recall?" },
+  "session.confidence.high": { fr: "élevé", en: "high" },
+  "session.confidence.medium": { fr: "moyen", en: "medium" },
+  "session.confidence.low": { fr: "faible", en: "low" },
+  "session.severity.high": { fr: "élevée", en: "high" },
+  "session.severity.medium": { fr: "modérée", en: "medium" },
+  "session.severity.low": { fr: "faible", en: "low" },
+  "session.sourceType.institutionnelle": { fr: "institutionnelle", en: "institutional" },
+  "session.sourceType.scientifique": { fr: "scientifique", en: "scientific" },
+  "session.sourceType.associative": { fr: "associative", en: "non-profit" },
+  "session.sourceType.presse": { fr: "presse", en: "press" },
+  "session.sourceType.interne": { fr: "interne", en: "internal" },
+  "session.sourceType.estimation": { fr: "estimation", en: "estimate" },
+  "errorType.nuance": { fr: "manque de nuance", en: "missing nuance" },
+  "errorType.recyclingStream": { fr: "mauvaise compréhension d'une filière de tri", en: "misunderstanding of the actual recycling stream" },
+  "errorType.simplistic": { fr: "raisonnement trop simpliste", en: "oversimplified reasoning" },
+  "errorType.estimation": { fr: "mauvaise estimation", en: "misjudged estimate" },
+  "errorType.indirectImpact": { fr: "impact indirect ignoré", en: "overlooked indirect impact" },
+  "reviewTarget.understand": { fr: "Comprendre", en: "Understand" },
+  "reviewTarget.practice": { fr: "S'entraîner", en: "Practice" },
+  "reviewTarget.sortingGuide": { fr: "Guide du tri", en: "Sorting guide" },
+  "reviewTarget.methodology": { fr: "Méthodologie", en: "Methodology" },
+  "reviewReason.understand": { fr: "Cette rubrique remet le cadre avant de repartir sur des questions plus ciblées.", en: "Revisit this section's scientific context before trying more focused questions." },
+  "reviewReason.practice": { fr: "Une session mêlée permet de vérifier si le réflexe tient sans indice.", en: "A mixed session checks whether the reasoning holds without a hint." },
+  "reviewReason.sortingGuide": { fr: "Le guide du tri recadre la filière réelle avant de rejouer la question.", en: "Check the actual recycling stream in the guide before trying the question again." },
+  "reviewReason.methodology": { fr: "La méthodologie aide à retrouver l'échelle et les limites de lecture.", en: "Review the method to check the scale and limits of the evidence." },
   "session.checkAnswer": { fr: "Vérifier la réponse", en: "Check answer" },
   "session.viewSummary": { fr: "Voir le bilan", en: "View summary" },
   "session.demo.bannerLabel": { fr: "Mode démo" },
@@ -369,4 +457,66 @@ export function getQuizLocalizedTextListFallback(
 
 export function getQuizUiCopy(locale: SupportedLocale, key: QuizUiCopyKey): string {
   return getQuizLocalizedText(locale, QUIZ_UI_COPY[key]);
+}
+
+const QUIZ_SOURCE_TYPE_COPY: Record<string, QuizUiCopyKey> = {
+  institutionnelle: "session.sourceType.institutionnelle",
+  scientifique: "session.sourceType.scientifique",
+  associative: "session.sourceType.associative",
+  presse: "session.sourceType.presse",
+  interne: "session.sourceType.interne",
+  estimation: "session.sourceType.estimation",
+};
+
+const QUIZ_REVIEW_TARGET_COPY: Record<string, { label: QuizUiCopyKey; reason: QuizUiCopyKey }> = {
+  "/learn/comprendre": { label: "reviewTarget.understand", reason: "reviewReason.understand" },
+  "/learn/sentrainer": { label: "reviewTarget.practice", reason: "reviewReason.practice" },
+  "/sections/recycling": { label: "reviewTarget.sortingGuide", reason: "reviewReason.sortingGuide" },
+  "/methodologie": { label: "reviewTarget.methodology", reason: "reviewReason.methodology" },
+};
+
+const QUIZ_ERROR_TYPE_COPY: Record<string, QuizUiCopyKey> = {
+  "manque de nuance": "errorType.nuance",
+  "mauvaise compréhension d'une filière de tri": "errorType.recyclingStream",
+  "raisonnement trop simpliste": "errorType.simplistic",
+  "mauvaise estimation": "errorType.estimation",
+  "impact indirect ignoré": "errorType.indirectImpact",
+};
+
+export function getQuizSourceTypeLabel(locale: SupportedLocale, sourceType: string | undefined): string {
+  const key = sourceType ? QUIZ_SOURCE_TYPE_COPY[sourceType] : undefined;
+  return key ? getQuizUiCopy(locale, key) : sourceType ?? "";
+}
+
+export function getQuizConfidenceLabel(locale: SupportedLocale, confidence: string | undefined): string {
+  const key: Record<string, QuizUiCopyKey> = {
+    élevé: "session.confidence.high",
+    moyen: "session.confidence.medium",
+    faible: "session.confidence.low",
+  };
+  return confidence && key[confidence] ? getQuizUiCopy(locale, key[confidence]) : confidence ?? "";
+}
+
+export function getQuizSeverityLabel(locale: SupportedLocale, severity: string | undefined): string {
+  const key: Record<string, QuizUiCopyKey> = {
+    high: "session.severity.high",
+    medium: "session.severity.medium",
+    low: "session.severity.low",
+  };
+  return severity && key[severity] ? getQuizUiCopy(locale, key[severity]) : severity ?? "";
+}
+
+export function getQuizErrorTypeLabel(locale: SupportedLocale, errorType: string): string {
+  const key = QUIZ_ERROR_TYPE_COPY[errorType];
+  return key ? getQuizUiCopy(locale, key) : errorType;
+}
+
+export function getQuizReviewTargetLabel(locale: SupportedLocale, href: string, fallback: string): string {
+  const copy = QUIZ_REVIEW_TARGET_COPY[href];
+  return copy ? getQuizUiCopy(locale, copy.label) : fallback;
+}
+
+export function getQuizReviewReason(locale: SupportedLocale, href: string, fallback: string): string {
+  const copy = QUIZ_REVIEW_TARGET_COPY[href];
+  return copy ? getQuizUiCopy(locale, copy.reason) : fallback;
 }

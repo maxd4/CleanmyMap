@@ -122,6 +122,7 @@ export function QuizSessionPanel({
     locale,
     question,
     questionIndex,
+    selectedOption,
     selectedOptions,
     showAnswer,
     showChoices,
@@ -306,7 +307,6 @@ export function QuizSessionPanel({
                 locale={locale}
                 question={question}
                 lastCheckResult={lastCheckResult}
-                selectedOption={selectedOption}
                 answerFeedbackTitle={answerFeedbackTitle}
                 answerFeedbackBody={answerFeedbackBody}
                 resolvedErrorType={resolvedErrorType}
@@ -319,18 +319,17 @@ export function QuizSessionPanel({
                   {shouldOfferMiniChallenge && lastCheckResult === true && nextReasoningTypeLabel ? (
                 <div className="rounded-3xl border border-violet-200 bg-violet-50/60 p-6 shadow-sm">
                   <p className="mb-2 text-[11px] font-black uppercase tracking-widest text-violet-600 md:text-xs">
-                    Mini-défi
+                    {getQuizUiCopy(locale, "session.miniChallengeTitle")}
                   </p>
                   <p className="cmm-text-small cmm-text-secondary">
-                    Passe au type de raisonnement {nextReasoningTypeLabel} pour varier le défi et
-                    garder l&apos;élan.
+                    {getQuizUiCopy(locale, "session.miniChallengeBody")}
                   </p>
                   <button
                     type="button"
                     onClick={onStartMiniChallenge}
                     className={`${INTERACTIVE_FOCUS_RING} mt-4 inline-flex items-center justify-center rounded-2xl bg-violet-600 px-4 py-3 text-sm font-black uppercase tracking-widest text-white shadow-lg shadow-violet-500/20 transition hover:bg-violet-700`}
                   >
-                    Lancer le mini-défi
+                    {getQuizUiCopy(locale, "session.miniChallengeLaunch")}
                   </button>
                 </div>
               ) : null}
@@ -338,7 +337,7 @@ export function QuizSessionPanel({
               {lastCheckResult === true && !hasReviewedToday ? (
                 <div className="rounded-3xl border border-violet-100 bg-violet-50/50 p-6">
                   <p className="mb-4 text-center text-[11px] font-black uppercase tracking-widest text-violet-600 md:text-xs">
-                    Qualité du rappel ?
+                    {getQuizUiCopy(locale, "session.reviewQuality")}
                   </p>
                   <div className="grid grid-cols-2 gap-4">
                     <button

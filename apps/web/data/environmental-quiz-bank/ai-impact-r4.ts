@@ -1,8 +1,195 @@
 import type { QuizQuestion } from "../../src/lib/learning/quiz/quiz-question-contract.ts";
+import { buildQuizErrorGrid, type QuizErrorTypeId } from "../../src/lib/learning/quiz/quiz-error-grid.ts";
+import type { QuizQuestionLocalizedFields } from "../../src/lib/learning/quiz/quiz-i18n.ts";
 
 type R4Question = Pick<QuizQuestion,
-  "id" | "category" | "question" | "answer" | "options" | "explanation" | "reasoningType" | "format" | "sourceUrl" | "sourceLabel" | "sourceType" | "confidenceLevel" | "needsReview" | "reviewTarget"
+  "id" | "category" | "question" | "answer" | "options" | "explanation" | "reasoningType" | "format" | "sourceUrl" | "sourceLabel" | "sourceType" | "confidenceLevel" | "needsReview" | "reviewTarget" | "misconception" | "feedbackCorrect" | "feedbackWrong"
 >;
+
+const R4_ENGLISH_CONTENT: Record<string, { question: string; options: readonly string[]; explanation: string; sourceLabel: string }> = {
+  "r4-r01": {
+    question: "ADEME says that one cigarette butt can pollute up to 500 litres of water. What can we conclude from the reference used by CleanMyMap?",
+    options: [
+      "It illustrates a potential pollution risk, not water consumed, saved or cleaned.",
+      "Every collected cigarette butt restores exactly 500 litres of drinking water.",
+      "Every collected cigarette butt automatically avoids treating 500 litres of wastewater.",
+      "The figure measures the water used to make a cigarette filter.",
+    ],
+    explanation: "ADEME describes potential pollution. CleanMyMap keeps 500 L per cigarette butt as a conventional proxy for water risk; it is not a measure of consumption, a volume actually cleaned or guaranteed water savings.",
+    sourceLabel: "ADEME — Stop cigarette butts in public spaces (page accessed 11 December 2026)",
+  },
+  "r4-r02": {
+    question: "In the National Recycling Review 2012–2021 scenario for recycled plastic incorporated into production, how should the carbon and water results be read?",
+    options: [
+      "The assessed scenario can be favourable for carbon while remaining unfavourable for water resource use.",
+      "A carbon benefit always guarantees net water savings in every recycling stream.",
+      "Carbon and water results are the same indicator and can be added together.",
+      "The scenario proves that plastic recycling is always unfavourable for carbon.",
+    ],
+    explanation: "The report assesses a defined stream and scenario, whose boundaries can produce different signs for different indicators. This result cannot be generalised to every resin, region or process.",
+    sourceLabel: "ADEME — National Recycling Review 2012–2021, environmental assessment (published 2024)",
+  },
+  "r4-r03": {
+    question: "Which flow unit matters when applying a National Recycling Review benefit to recycled material?",
+    options: [
+      "Recycled feedstock actually incorporated into production, within the study boundary.",
+      "Any mass collected, even when its composition, sorting or destination is unknown.",
+      "The mass put in a bin marked recyclable before sorting.",
+      "The waste weight multiplied by the number of people at the collection event.",
+    ],
+    explanation: "The report distinguishes collection, sorting, preparation, losses and incorporation. Collected waste is not necessarily regenerated and used in place of primary material; without evidence of the downstream flow, the incorporation benefit cannot be assigned.",
+    sourceLabel: "ADEME — National Recycling Review 2012–2021, environmental assessment (published 2024)",
+  },
+  "r4-r04": {
+    question: "A net water estimate for recycling is requested, but the flow composition and applicable factor are unknown. Which result is justified?",
+    options: [
+      "NA until the composition, factor and comparable system boundary are established.",
+      "The average of plastic, glass and aluminium factors, even though their shares are unknown.",
+      "Zero litres because no measurement is available.",
+      "The 500 L per cigarette butt proxy applied to all collected material.",
+    ],
+    explanation: "An unknown value is not zero. Without composition, destination and a compatible water factor, contributions cannot be calculated or replaced with an invented average.",
+    sourceLabel: "CleanMyMap — AI footprint scope and methodology",
+  },
+  "r4-r05": {
+    question: "An API endpoint identifies a provider and model but not the execution region. Which electricity intensity should be assigned?",
+    options: [
+      "No region can be inferred from the endpoint alone; the region and its electricity mix remain unknown until documented.",
+      "The electricity mix of the country where the provider is headquartered.",
+      "The French mix because the user's app is in French.",
+      "The global average mix presented as a measurement of the actual region.",
+    ],
+    explanation: "A model or endpoint identity does not prove where computation physically runs. CleanMyMap must keep the region unknown rather than substitute a headquarters location or arbitrary mix.",
+    sourceLabel: "CleanMyMap — AI footprint scope and methodology",
+  },
+  "r4-r06": {
+    question: "In glass recycling, when can cullet reduce the use of primary resources?",
+    options: [
+      "When it is collected, prepared to the required quality and actually incorporated into a suitable glass production process.",
+      "As soon as a glass item is put in a bin, regardless of its quality or destination.",
+      "Only when glass is crushed and used without sorting in a new product.",
+      "At every collection, even when cullet is exported or sent to another stream.",
+    ],
+    explanation: "ADEME describes collection, cullet preparation, quality checks and incorporation. Cullet rates depend on glass type, outlets and quality; collected glass alone does not guarantee substitution of primary material.",
+    sourceLabel: "ADEME — National Recycling Review 2012–2021, environmental assessment (published 2024)",
+  },
+  "r4-r07": {
+    question: "Why should a National Recycling Review benefit for recycled aluminium not be assigned to all collected metal?",
+    options: [
+      "The benefit applies to the secondary flow incorporated in the assessed scenario, after collection and preparation.",
+      "Because secondary aluminium never avoids the use of primary material.",
+      "Because collecting aluminium is already a measure of CO₂ avoided, without any downstream step.",
+      "Because the aluminium factor can also be applied to glass and plastic.",
+    ],
+    explanation: "The factor belongs to a specific material, unit and study boundary. Collection alone proves neither preparation yield, incorporation nor equivalent substitution of primary aluminium.",
+    sourceLabel: "ADEME — National Recycling Review 2012–2021, environmental assessment (published 2024)",
+  },
+  "r4-r08": {
+    question: "Under what conditions can the declared cigarette butt recycling factor be used?",
+    options: [
+      "Only in an opt-in simulation, if a qualified recycling stream accepts the cigarette butt and the supplier factor remains labelled as not independently verified by an LCA.",
+      "Apply it to every cigarette butt collected, whatever its final destination.",
+      "Treat it as an independently verified LCA and a realised carbon credit.",
+      "Activate it for incineration or collection without proof that a recycling stream accepted the material.",
+    ],
+    explanation: "The historical register lists a supplier-declared factor of 63 kg CO₂ for 18,000 cigarette butts (3.5 g each). It remains declared, not independently LCA-verified and opt-in only: a qualified stream, acceptance and a compatible destination must be documented. It does not apply to incineration or collection without a stream; the 500 L proxy remains potential risk, never water savings.",
+    sourceLabel: "CleanMyMap — AI footprint scope and methodology",
+  },
+  "r4-r09": {
+    question: "A scenario includes net water consumed in an LCA and litres of water potentially exposed to pollution. Can they be added?",
+    options: [
+      "No. They represent different mechanisms and system boundaries and must remain separate.",
+      "Yes. Litres are always interchangeable regardless of the indicator.",
+      "Yes, after subtracting the risk proxy from the consumed volume.",
+      "Yes, if the water is measured in the same country, even without a shared counterfactual.",
+    ],
+    explanation: "Water consumed by a process and a volume potentially exposed to pollution describe different things. No net total can be calculated by adding or subtracting them without a demonstrated compatible method.",
+    sourceLabel: "CleanMyMap — AI footprint scope and methodology",
+  },
+  "r4-a01": {
+    question: "A model card reports a token volume and separately publishes GPU hours and energy or emissions estimates. What do the tokens alone establish?",
+    options: [
+      "Only the volume of data processed; tokens do not measure energy, which must be read from separate data and assumptions.",
+      "Training kWh, by treating each token as a fixed unit of energy.",
+      "The ratio of training to usage tokens as a CO₂e ratio.",
+      "Training energy by multiplying tokens by the energy of a user request.",
+    ],
+    explanation: "The Llama 3.1 model card reports tokens as well as GPU hours and energy/emissions estimates with stated assumptions. Tokens alone do not reveal hardware, power, duration, PUE, electricity mix or system boundary; they are not a universal energy proxy.",
+    sourceLabel: "Meta — Llama 3.1 Model Card (2024), token and training data reported separately",
+  },
+  "r4-a02": {
+    question: "In a teaching scenario, training energy is divided by a hypothetical number U of users. What does this division change?",
+    options: [
+      "The illustrative accounting share per person, but neither historical training energy nor its physical measurement.",
+      "It erases development energy once U is large enough.",
+      "It proves that each user actually consumed the same share of training energy.",
+      "It automatically turns an app's subscriber count into users of this specific model.",
+    ],
+    explanation: "U is a deliberate assumption, not a measured model audience. Division illustrates an accounting allocation; historical total energy remains unchanged and this allocation is not added to an individual's footprint.",
+    sourceLabel: "CleanMyMap — AI footprint scope and allocation rules",
+  },
+  "r4-a03": {
+    question: "A quantised or distilled version is described as lighter. What evidence supports a conclusion about energy payback?",
+    options: [
+      "A qualified incremental cost and measured savings for a comparable task, with the same acceptable boundary and quality.",
+      "The word quantisation appearing in the model card.",
+      "The number of training tokens used for the derived model.",
+      "A shorter distillation phase than full pre-training, without usage measurements.",
+    ],
+    explanation: "Quantisation, distillation and fine-tuning are distinct phases, not proof of net savings. A payback threshold needs incremental development energy and measured energy reduction for the same task and boundary at acceptable quality.",
+    sourceLabel: "Meta — Llama 3.2 Model Card (2024), distilled versions and post-training phases",
+  },
+  "r4-a04": {
+    question: "A provider reports a market-based value close to zero. Which interpretation avoids confusing it with the physical electricity used?",
+    options: [
+      "The market-based method reflects contractual instruments; it does not mean that electricity use or physical emissions are zero.",
+      "It proves that the data centre used no grid electricity.",
+      "It always replaces the location-based method and its physical region.",
+      "It measures each request's energy from the electricity contract.",
+    ],
+    explanation: "The GHG Protocol distinguishes a method based on the grid where consumption occurs from one based on contractual instruments. These accounting methods do not change the physical amount of electricity used.",
+    sourceLabel: "GHG Protocol — Scope 2 Guidance, location-based and market-based methods",
+  },
+  "r4-a05": {
+    question: "A study of platform workers describes annotation tasks and varied working conditions. Which conclusion is cautious?",
+    options: [
+      "These cases highlight labour issues to examine, but do not establish a universal human-impact quantity per token or user.",
+      "Every request necessarily requires the same amount of human work.",
+      "Token counts reveal annotators' pay and exposure.",
+      "A study of the platform economy proves that all AI annotation follows the same conditions.",
+    ],
+    explanation: "The ILO report covers the wider platform economy, not AI annotation alone. It does not measure a universal relationship between tokens, working time, pay or exposure; these qualitative issues remain distinct from footprint indicators.",
+    sourceLabel: "ILO — World Employment and Social Outlook 2021, digital labour platforms",
+  },
+};
+
+const R4_ERROR_COPY: Partial<Record<QuizErrorTypeId, { misconception: string; correct: string; wrong: string }>> = {
+  "manque de nuance": {
+    misconception: "The real case requires a qualified judgement rather than a binary answer.",
+    correct: "Correct: you kept the necessary nuance.",
+    wrong: "The situation needs a nuanced reading, not an all-or-nothing answer.",
+  },
+  "mauvaise compréhension d'une filière de tri": {
+    misconception: "A theoretical recycling possibility was confused with what the stream actually does.",
+    correct: "Correct: you distinguished potential from the stream's actual outcome.",
+    wrong: "Collection alone does not show that material was prepared, incorporated or substituted for primary material.",
+  },
+  "raisonnement trop simpliste": {
+    misconception: "One factor was overemphasised even though several factors interact.",
+    correct: "Correct: you avoided an oversimplified conclusion.",
+    wrong: "This case requires several factors to be considered together rather than in isolation.",
+  },
+  "mauvaise estimation": {
+    misconception: "The evidence boundary or order of magnitude was misread.",
+    correct: "Correct: your conclusion respects the available evidence and its scale.",
+    wrong: "The available evidence does not justify replacing an unknown value with zero or an invented factor.",
+  },
+  "impact indirect ignoré": {
+    misconception: "Downstream effects or effects at a distance were underestimated.",
+    correct: "Correct: you considered the indirect effects.",
+    wrong: "The conclusion must include downstream effects and the limits of the evidence.",
+  },
+};
 
 const LAST_CHECKED_AT = "2026-12-11";
 const RECYCLING_REVIEW = { label: "Revoir les filières de recyclage", href: "/sections/recycling" };
@@ -21,9 +208,35 @@ function sourced(question: R4Question): QuizQuestion {
   const shift = (Number(question.id.match(/(\d+)$/)?.[1] ?? 0) % (options.length - 1)) + 1;
   const reorderedOptions = options.map((_, index) => options[(index + shift) % options.length]);
   if (correctIndex < 0) throw new Error(`R4 answer is missing from options: ${question.id}`);
+  const english = R4_ENGLISH_CONTENT[question.id];
+  if (!english || english.options.length !== options.length) throw new Error(`R4 English localization is incomplete: ${question.id}`);
+  const reorderedEnglishOptions = english.options.map((_, index) => english.options[(index + shift) % english.options.length]);
+  const errorGrid = buildQuizErrorGrid({
+    category: question.category,
+    question: question.question,
+    reasoningType: question.reasoningType,
+    type: "multiple-choice",
+    format: question.format,
+    reviewTarget: question.reviewTarget,
+  });
+  const errorCopy = R4_ERROR_COPY[errorGrid.errorType] ?? {
+    misconception: "A limit in the evidence or method was overlooked.",
+    correct: "Correct: the conclusion follows the available evidence.",
+    wrong: "The correction explains the relevant evidence and its limits.",
+  };
+  const localized: QuizQuestionLocalizedFields = {
+    question: { fr: question.question, en: english.question },
+    options: { fr: reorderedOptions, en: reorderedEnglishOptions },
+    explanation: { fr: question.explanation, en: english.explanation },
+    sourceLabel: { fr: question.sourceLabel ?? "", en: english.sourceLabel },
+    misconception: { fr: question.misconception ?? errorGrid.misconception, en: errorCopy.misconception },
+    feedbackCorrect: { fr: question.feedbackCorrect ?? errorGrid.feedbackCorrect, en: errorCopy.correct },
+    feedbackWrong: { fr: question.feedbackWrong ?? errorGrid.feedbackWrong, en: errorCopy.wrong },
+  };
   return {
     ...question,
     options: reorderedOptions,
+    localized,
     needsReview: question.needsReview ?? needsReviewById[question.id],
     type: "multiple-choice",
     isLocalRule: false,
