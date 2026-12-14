@@ -272,12 +272,20 @@ test.describe("campaign 1 - public reading and late authentication", () => {
       await page.locator('label[for="route-topology-point_to_point"]').click();
       const topologyEvidence = await page.evaluate(() => ({
         changes: (window as Window & { __routeTopologyChanges?: Array<{ checked: boolean; value: string }> }).__routeTopologyChanges ?? [],
-        checked: document.querySelector<HTMLInputElement>('#route-topology-point_to_point')?.checked ?? false,
+        radios: Array.from(document.querySelectorAll<HTMLInputElement>('input[name="route-topology"]')).map((radio) => {
+          const rect = radio.getBoundingClientRect();
+          return {
+            id: radio.id,
+            value: radio.value,
+            checked: radio.checked,
+            visible: rect.width > 0 && rect.height > 0 && getComputedStyle(radio).visibility !== "hidden",
+            labelCount: document.querySelectorAll(`label[for="${radio.id}"]`).length,
+          };
+        }),
         savedTopology: JSON.parse(window.localStorage.getItem("cmm_action_draft") ?? "null")?.routeTopology ?? null,
       }));
-      expect(topologyEvidence, "route topology change event, controlled radio and persisted draft").toMatchObject({
+      expect(topologyEvidence, `route topology DOM/state evidence at ${viewport.width}px`).toMatchObject({
         changes: [{ checked: true, value: "point_to_point" }],
-        checked: true,
         savedTopology: "point_to_point",
       });
       await expect(pointToPointRadio).toBeChecked();
