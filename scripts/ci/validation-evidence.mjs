@@ -270,6 +270,38 @@ export function verifyDynamicCandidateMaterialization({ repositoryRoot, candidat
   }
 }
 
+export function verifyCiCheckoutCandidate({ repositoryRoot = process.cwd(), candidateSha, expectedSha } = {}) {
+  const fail = (reason) => ({ verified: false, reason });
+  if (!COMMIT_SHA_PATTERN.test(String(candidateSha ?? ""))
+    || !COMMIT_SHA_PATTERN.test(String(expectedSha ?? ""))) return fail("CI_CHECKOUT_SHA_MISSING");
+  const root = path.resolve(repositoryRoot);
+  try {
+    const head = execFileSync(gitExecutable(), ["rev-parse", "--verify", "HEAD^{commit}"], {
+      cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    if (head !== candidateSha || head !== expectedSha) return fail("CI_CHECKOUT_SHA_MISMATCH");
+    const candidateTreeSha = execFileSync(gitExecutable(), ["rev-parse", "--verify", `${head}^{tree}`], {
+      cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    if (!COMMIT_SHA_PATTERN.test(candidateTreeSha)) return fail("CI_CHECKOUT_TREE_MISSING");
+    const status = execFileSync(gitExecutable(), ["status", "--porcelain", "--untracked-files=no"], {
+      cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    if (status) return fail("CI_CHECKOUT_TRACKED_FILES_CHANGED");
+    const proof = {
+      verified: true,
+      method: "github-actions-checkout-v1",
+      candidateSha: head,
+      candidateTreeSha,
+      repositoryRoot: root,
+    };
+    proof.proofSha = createHash("sha256").update(JSON.stringify(proof)).digest("hex");
+    return proof;
+  } catch {
+    return fail("CI_CHECKOUT_GIT_VERIFICATION_FAILED");
+  }
+}
+
 export function isVerifiedDynamicCandidateEvidence(attestation, candidateSha, candidateTreeSha) {
   if (attestation?.verified !== true || attestation.method !== "materialized-git-tree-v1"
     || attestation.candidateSha !== candidateSha || attestation.candidateTreeSha !== candidateTreeSha

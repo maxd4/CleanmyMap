@@ -168,6 +168,42 @@ test("fingerprints the immutable executed candidate when canonical HEAD advances
   }
 });
 
+test("qualifies GitHub's direct checkout only after matching the committed SHA, tree, and clean tracked files", (t) => {
+  const root = fixture(t);
+  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  execFileSync("git", ["config", "user.name", "Fixture"], { cwd: root });
+  execFileSync("git", ["config", "user.email", "fixture@example.invalid"], { cwd: root });
+  execFileSync("git", ["add", "e2e/route.spec.ts", "apps/web/src/page.tsx"], { cwd: root });
+  execFileSync("git", ["commit", "--quiet", "-m", "CI checkout"], { cwd: root });
+  const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const tree = execFileSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: root, encoding: "utf8" }).trim();
+  const keys = ["GITHUB_ACTIONS", "GITHUB_SHA", "CMM_DYNAMIC_CANDIDATE_ROOT", "CMM_DYNAMIC_CANDIDATE_SHA", "CMM_VALIDATION_CANDIDATE_SHA", "CMM_VALIDATION_SCOPE", "CMM_CANDIDATE_SCOPE"];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  try {
+    process.env.GITHUB_ACTIONS = "true";
+    process.env.GITHUB_SHA = sha;
+    for (const key of keys.slice(2)) delete process.env[key];
+    const identity = resolveInvestigationCandidateIdentity({ repositoryRoot: root });
+    assert.deepEqual({ sha: identity.sha, treeSha: identity.treeSha, scope: identity.scope, attestable: identity.attestable },
+      { sha, treeSha: tree, scope: "CI_CHECKOUT", attestable: true });
+    assert.equal(identity.attestationMethod, "github-actions-checkout-v1");
+
+    recordInvestigationAttempts({ repositoryRoot: root, candidateIdentity: identity,
+      failures: [{ signature, signatureId: createInvestigationSignatureId(signature) }], relevantFiles: ["e2e/route.spec.ts"] });
+    const state = JSON.parse(readFileSync(path.join(root, VALIDATION_INVESTIGATION_RELATIVE_PATH), "utf8"));
+    assert.deepEqual(state.attempts[0].candidate, { sha, treeSha: tree, scope: "CI_CHECKOUT", attestable: true, attestationMethod: "github-actions-checkout-v1" });
+    assert.equal(state.attempts[0].fingerprintScope, "CI_CHECKOUT");
+
+    writeFileSync(path.join(root, "apps/web/src/page.tsx"), "export const status = 200;\n");
+    assert.equal(resolveInvestigationCandidateIdentity({ repositoryRoot: root }).attestable, false);
+    writeFileSync(path.join(root, "apps/web/src/page.tsx"), "export const status = 500;\n");
+    process.env.GITHUB_SHA = "f".repeat(40);
+    assert.equal(resolveInvestigationCandidateIdentity({ repositoryRoot: root }).attestable, false);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  }
+});
+
 test("serializes concurrent writers and leaves a complete atomically replaced registry", async (t) => {
   const root = fixture(t);
   const modulePath = fileURLToPath(new URL("./validation-investigation-state.mjs", import.meta.url));

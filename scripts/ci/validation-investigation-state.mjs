@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import * as safePathTools from "./safe-paths.mjs";
 import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
 import { verifyDynamicCandidateMaterialization } from "./validation-evidence.mjs";
+import { verifyCiCheckoutCandidate } from "./validation-evidence.mjs";
 
 const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot
   ?? safePathTools.default?.resolvePathWithinRoot;
@@ -135,9 +136,11 @@ function mutateState(repositoryRoot, requestedPath, mutate) {
 export function resolveInvestigationCandidateIdentity({ repositoryRoot = process.cwd(), candidateSha, candidateScope } = {}) {
   const root = path.resolve(repositoryRoot);
   const dynamicRoot = String(process.env.CMM_DYNAMIC_CANDIDATE_ROOT ?? "").trim();
-  const sha = String(candidateSha ?? process.env.CMM_DYNAMIC_CANDIDATE_SHA ?? process.env.CMM_VALIDATION_CANDIDATE_SHA ?? "").trim();
+  const isGitHubActions = process.env.GITHUB_ACTIONS === "true";
+  const sha = String(candidateSha ?? process.env.CMM_DYNAMIC_CANDIDATE_SHA ?? process.env.CMM_VALIDATION_CANDIDATE_SHA
+    ?? (isGitHubActions ? process.env.GITHUB_SHA : "") ?? "").trim();
   const requestedScope = String(candidateScope ?? process.env.CMM_VALIDATION_SCOPE ?? process.env.CMM_CANDIDATE_SCOPE
-    ?? (dynamicRoot ? "DYNAMIC_CANDIDATE" : "WORKTREE_LIVE")).trim().toUpperCase();
+    ?? (dynamicRoot ? "DYNAMIC_CANDIDATE" : isGitHubActions ? "CI_CHECKOUT" : "WORKTREE_LIVE")).trim().toUpperCase();
   if (requestedScope === "DYNAMIC_CANDIDATE" && dynamicRoot && /^[0-9a-f]{40}$/i.test(sha)) {
     const canonicalRoot = path.resolve(process.env.CMM_CANONICAL_REPO_ROOT ?? root);
     const proof = verifyDynamicCandidateMaterialization({ repositoryRoot: canonicalRoot, candidateRoot: dynamicRoot, candidateSha: sha });
@@ -148,6 +151,19 @@ export function resolveInvestigationCandidateIdentity({ repositoryRoot = process
       attestable: true,
       sourceRoot: path.resolve(dynamicRoot),
       attestationMethod: proof.method,
+    };
+    return { sha: "UNVERIFIED", treeSha: "UNVERIFIED", scope: "WORKTREE_LIVE", attestable: false, sourceRoot: root, attestationReason: proof.reason };
+  }
+  if (requestedScope === "CI_CHECKOUT" && /^[0-9a-f]{40}$/i.test(sha)) {
+    const proof = verifyCiCheckoutCandidate({ repositoryRoot: root, candidateSha: sha, expectedSha: process.env.GITHUB_SHA });
+    if (proof.verified) return {
+      sha,
+      treeSha: proof.candidateTreeSha,
+      scope: "CI_CHECKOUT",
+      attestable: true,
+      sourceRoot: root,
+      attestationMethod: proof.method,
+      attestationSha: proof.proofSha,
     };
     return { sha: "UNVERIFIED", treeSha: "UNVERIFIED", scope: "WORKTREE_LIVE", attestable: false, sourceRoot: root, attestationReason: proof.reason };
   }
@@ -202,8 +218,9 @@ function stateCandidateIdentity(identity) {
   return {
     sha: identity?.attestable === true ? identity.sha : "UNVERIFIED",
     treeSha: identity?.attestable === true ? identity.treeSha : "UNVERIFIED",
-    scope: identity?.attestable === true ? "DYNAMIC_CANDIDATE" : "WORKTREE_LIVE",
+    scope: identity?.attestable === true ? identity.scope : "WORKTREE_LIVE",
     attestable: identity?.attestable === true,
+    ...(identity?.attestable === true && identity.attestationMethod ? { attestationMethod: identity.attestationMethod } : {}),
   };
 }
 
@@ -213,14 +230,21 @@ export function recordInvestigationAttempts({
   const requestedScope = String(candidateIdentity?.scope ?? "").toUpperCase();
   const canAttestDynamic = candidateIdentity?.attestable === true && requestedScope === "DYNAMIC_CANDIDATE"
     && /^[0-9a-f]{40}$/i.test(String(candidateIdentity?.sha ?? "")) && sourceRoot;
+  const canAttestCiCheckout = candidateIdentity?.attestable === true && requestedScope === "CI_CHECKOUT"
+    && /^[0-9a-f]{40}$/i.test(String(candidateIdentity?.sha ?? ""));
   const proof = canAttestDynamic
     ? verifyDynamicCandidateMaterialization({ repositoryRoot, candidateRoot: sourceRoot, candidateSha: candidateIdentity.sha })
-    : { verified: false, reason: "MUTABLE_OR_UNVERIFIED_SOURCE" };
+    : canAttestCiCheckout
+      ? verifyCiCheckoutCandidate({ repositoryRoot, candidateSha: candidateIdentity.sha, expectedSha: process.env.GITHUB_SHA })
+      : { verified: false, reason: "MUTABLE_OR_UNVERIFIED_SOURCE" };
+  const proofMatches = proof.verified && proof.candidateTreeSha === candidateIdentity?.treeSha;
+  const safeScope = proofMatches ? requestedScope : "WORKTREE_LIVE";
   const safeIdentity = {
-    sha: proof.verified ? candidateIdentity.sha : "UNVERIFIED",
-    treeSha: proof.verified && proof.candidateTreeSha === candidateIdentity.treeSha ? candidateIdentity.treeSha : "UNVERIFIED",
-    scope: proof.verified && proof.candidateTreeSha === candidateIdentity.treeSha ? "DYNAMIC_CANDIDATE" : "WORKTREE_LIVE",
-    attestable: proof.verified && proof.candidateTreeSha === candidateIdentity?.treeSha,
+    sha: proofMatches ? candidateIdentity.sha : "UNVERIFIED",
+    treeSha: proofMatches ? candidateIdentity.treeSha : "UNVERIFIED",
+    scope: safeScope,
+    attestable: proofMatches,
+    ...(proofMatches && candidateIdentity.attestationMethod ? { attestationMethod: candidateIdentity.attestationMethod } : {}),
   };
   const selectedFailures = failures.length > 0 ? failures : [{ signature: { category: "unknown", code: "INCOMPLETE_DIAGNOSTIC" }, signatureId: createInvestigationSignatureId({ category: "unknown", code: "INCOMPLETE_DIAGNOSTIC" }) }];
   const attested = safeIdentity.attestable;
@@ -238,7 +262,7 @@ export function recordInvestigationAttempts({
       signature,
       candidate: safeIdentity,
       relevantFingerprint: fingerprint,
-      fingerprintScope: attested ? "DYNAMIC_CANDIDATE" : "WORKTREE_LIVE_UNATTESTED",
+      fingerprintScope: attested ? safeIdentity.scope : "WORKTREE_LIVE_UNATTESTED",
       relevantFiles: files,
       hypothesisVerified: [],
       corrections: [],

@@ -11,6 +11,7 @@ import {
 import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
 import { pruneArtifactRetention } from "../dev/artifact-retention.mjs";
 import * as validationEvidence from "./validation-evidence.mjs";
+import { verifyCiCheckoutCandidate } from "./validation-evidence.mjs";
 import { generateRegistry } from "./browser-anomaly-registry.mjs";
 import { readFileNoFollowSync, resolvePathWithinRoot } from "./safe-paths.mjs";
 
@@ -688,6 +689,7 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
       candidateSha: candidateIdentity?.attestable ? candidateIdentity.sha : null,
       candidateTreeSha: candidateIdentity?.attestable ? candidateIdentity.treeSha : null,
       scope: candidateIdentity?.scope ?? "UNVERIFIED",
+      attestationMethod: candidateIdentity?.attestationMethod ?? null,
       attestable: candidateIdentity?.attestable === true,
       completedAt: new Date().toISOString(),
     },
@@ -803,12 +805,14 @@ export class CompactPlaywrightDiagnosticsReporter {
 
   onEnd(result) {
     let candidateIdentity = this.candidateIdentity;
-    if (candidateIdentity.attestable) {
-      const currentProof = verifyDynamicCandidateMaterialization({
-        repositoryRoot: this.repositoryRoot,
-        candidateRoot: this.candidateSourceRoot,
-        candidateSha: candidateIdentity.sha,
-      });
+    if (candidateIdentity.attestable && ["DYNAMIC_CANDIDATE", "CI_CHECKOUT"].includes(candidateIdentity.scope)) {
+      const currentProof = candidateIdentity.scope === "DYNAMIC_CANDIDATE"
+        ? verifyDynamicCandidateMaterialization({
+          repositoryRoot: this.repositoryRoot,
+          candidateRoot: this.candidateSourceRoot,
+          candidateSha: candidateIdentity.sha,
+        })
+        : verifyCiCheckoutCandidate({ repositoryRoot: this.repositoryRoot, candidateSha: candidateIdentity.sha, expectedSha: process.env.GITHUB_SHA });
       if (!currentProof.verified || currentProof.candidateTreeSha !== candidateIdentity.treeSha) {
         candidateIdentity = { sha: "UNVERIFIED", treeSha: "UNVERIFIED", scope: "WORKTREE_LIVE", attestable: false, attestationReason: currentProof.reason ?? "CANDIDATE_TREE_CHANGED" };
       }

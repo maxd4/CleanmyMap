@@ -13,6 +13,7 @@ import {
   createCandidateFingerprint,
   getCandidateSha,
   getWorktreeCandidateFiles,
+  verifyCiCheckoutCandidate,
   removePathWithRetry,
 } from "./validation-evidence.mjs";
 import { gitExecutable } from "./git-executable.mjs";
@@ -70,6 +71,34 @@ function runConcurrentOwner(root) {
     child.once("close", (code, signal) => resolve({ code, signal, stdout, stderr }));
   });
 }
+
+test("GitHub checkout evidence binds the requested SHA and Git tree to clean tracked files", () => {
+  const root = makeRoot();
+  try {
+    git(root, ["init", "--quiet"]);
+    git(root, ["config", "user.email", "validation-test.local"]);
+    git(root, ["config", "user.name", "Validation Evidence Test"]);
+    fs.writeFileSync(path.join(root, "source.txt"), "committed source\n");
+    git(root, ["add", "source.txt"]);
+    git(root, ["commit", "--quiet", "-m", "CI checkout"]);
+    const sha = git(root, ["rev-parse", "HEAD"]);
+    const tree = git(root, ["rev-parse", "HEAD^{tree}"]);
+    const proof = verifyCiCheckoutCandidate({ repositoryRoot: root, candidateSha: sha, expectedSha: sha });
+    assert.equal(proof.verified, true);
+    assert.equal(proof.method, "github-actions-checkout-v1");
+    assert.equal(proof.candidateSha, sha);
+    assert.equal(proof.candidateTreeSha, tree);
+    assert.equal(verifyCiCheckoutCandidate({ repositoryRoot: root, candidateSha: sha, expectedSha: "a".repeat(40) }).verified, false);
+
+    fs.appendFileSync(path.join(root, "source.txt"), "changed after checkout\n");
+    const dirty = verifyCiCheckoutCandidate({ repositoryRoot: root, candidateSha: sha, expectedSha: sha });
+    assert.equal(dirty.verified, false);
+    assert.equal(dirty.reason, "CI_CHECKOUT_TRACKED_FILES_CHANGED");
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
 
 test("refuses to recover an existing FULL lock that is still uninitialized", () => {
   const root = makeRoot();
