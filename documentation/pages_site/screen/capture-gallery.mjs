@@ -19,6 +19,19 @@ const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const safeJson = (value) => JSON.stringify(value).replaceAll("<", "\\u003c").replaceAll(">", "\\u003e").replaceAll("&", "\\u0026");
 const safeRunId = (value) => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$/u.test(value);
 
+function hasConfidentialityFlag(...records) {
+  return records.some((record) => record && typeof record === "object" && (
+    record.confidential === true
+    || record.confidentialityFlag === true
+    || record.privacyClassification === "confidential"
+    || record.confidentiality === "confidential"
+    || record.privacy === "confidential"
+    || record.reviewCategory === "confidential"
+    || record.privacy?.excludeFromHumanReview === true
+    || record.privacy?.humanReviewEligible === false
+  ));
+}
+
 async function readJson(filePath) {
   const { bytes } = await readFileNoFollow(filePath, { maxBytes: Number.MAX_SAFE_INTEGER });
   return JSON.parse(bytes.toString("utf8"));
@@ -71,11 +84,11 @@ async function expectedCaptureInputs(manifest, sourceManifestFile = manifestPath
   const runnerSha = await hashCaptureSource(repoRoot, "documentation/pages_site/screen/capture-pages.mjs", { sourceRoot, expectedRuntimeSha });
   const attestedManifestSha = await hashCaptureSource(repoRoot, "documentation/pages_site/screen/capture-manifest.json", { sourceRoot, expectedRuntimeSha });
   const targets = new Map();
-  for (const route of manifest.routes ?? []) {
+  for (const [routeIndex, route] of (manifest.routes ?? []).entries()) {
     if (route.classification !== "AUTOMATED") continue;
     const views = route.captureViews?.length ? route.captureViews : [{ id: "default", route: route.captureUrl ?? route.route, sessionProfile: route.sessionProfile }];
     const runtimeSourceSha = await hashCaptureRuntimeSource(repoRoot, route.runtimeSource, { sourceRoot, expectedRuntimeSha });
-    for (const view of views) {
+    for (const [viewIndex, view] of views.entries()) {
       const captureId = view.capture_id ?? createDerivedCaptureId(route.routePattern, view.id);
       const role = view.sessionProfile ?? route.sessionProfile ?? route.accessScenarios?.[0]?.sessionProfile ?? "unknown";
       for (const viewport of ["desktop", "mobile"]) {
@@ -168,6 +181,7 @@ async function verifyArtifact(root, runDir, run, key, target, artifact, expected
       visualReview: getVisualReview(run, target, imageSha),
       runtimeSha: provenance.runtimeSha ?? null,
       runtimeSourceSha256: provenance.runtimeSourceSha256 ?? null,
+      confidentialityFlag: hasConfidentialityFlag(provenance),
     };
   } catch { return { valid: false }; }
 }
@@ -213,6 +227,7 @@ async function indexRunArtifacts(root, expected) {
         runtimeSha: run.runtimeSha ?? null,
         capturedAt: capture.updatedAt ?? run.createdAt ?? null,
         captureStatus: capture.status ?? "unknown",
+        confidentialityFlag: hasConfidentialityFlag(run, capture),
         runIdentityValid,
         artifacts,
       });
@@ -228,9 +243,9 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
   input.expectedRuntimeTreeSha = input.expectedRuntimeValid ? getCandidateTreeSha(repoRoot, expectedRuntimeSha) : "";
   const artifacts = await indexRunArtifacts(artifactRoot, input);
   const items = [];
-  for (const route of manifest.routes ?? []) {
+  for (const [routeIndex, route] of (manifest.routes ?? []).entries()) {
     const views = route.captureViews?.length ? route.captureViews : [{ id: "default", route: route.captureUrl ?? route.route, sessionProfile: route.sessionProfile }];
-    for (const view of views) {
+    for (const [viewIndex, view] of views.entries()) {
       const captureId = view.capture_id ?? createDerivedCaptureId(route.routePattern, view.id);
       const role = view.sessionProfile ?? route.sessionProfile ?? route.accessScenarios?.[0]?.sessionProfile ?? "unknown";
       for (const viewport of ["desktop", "mobile"]) {
@@ -242,15 +257,20 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
         const records = artifacts.get(key) ?? [];
         const campaignRecords = input.expectedRuntimeValid ? records.filter((candidate) => candidate.runtimeSha === expectedRuntimeSha) : [];
         const sortedRecords = [...campaignRecords].sort((a, b) => String(b.capturedAt ?? "").localeCompare(String(a.capturedAt ?? "")) || String(b.runId).localeCompare(String(a.runId)));
-        const successful = sortedRecords.find((candidate) => candidate.runIdentityValid && candidate.artifacts.some((entry) => entry.valid));
+        const successful = sortedRecords.find((candidate) => candidate.runIdentityValid && candidate.artifacts.some((entry) => entry.valid && !entry.confidentialityFlag));
         const record = successful ?? sortedRecords[0] ?? null;
         if (route.classification === "PURE_REDIRECT") status = technicalStatus = "redirect";
         else if (route.classification === "PATTERN_ONLY") status = technicalStatus = "pattern-no-render";
         else if (!input.expectedRuntimeValid && records.length) status = technicalStatus = "runtime-expectation-required";
         else if (!record && records.some((candidate) => candidate.runtimeSha !== expectedRuntimeSha)) status = technicalStatus = "runtime-mismatch";
         else if (record?.captureStatus === "failed") status = technicalStatus = "capture-failed";
-        else if (record?.runIdentityValid && record.artifacts.some((entry) => entry.valid)) {
-          artifact = record.artifacts.find((entry) => entry.valid);
+        else if (hasConfidentialityFlag(route, view, record) || record?.artifacts.some((entry) => entry.confidentialityFlag)) {
+          artifact = record?.artifacts.find((entry) => entry.valid) ?? null;
+          status = technicalStatus = "confidential";
+          visualStatus = "excluded";
+        }
+        else if (record?.runIdentityValid && record.artifacts.some((entry) => entry.valid && !entry.confidentialityFlag)) {
+          artifact = record.artifacts.find((entry) => entry.valid && !entry.confidentialityFlag);
           status = artifact.visualReview?.decision === "accepted" ? "visually-validated"
             : artifact.visualReview?.decision === "rejected" ? "visual-review-rejected" : "awaiting-visual-review";
           technicalStatus = "valid";
@@ -258,8 +278,17 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
         } else if (resolveCaptureViewAvailability(route, view).status === "required-before-capture") status = technicalStatus = "fixture-missing";
         else if (record) status = technicalStatus = "invalid-provenance";
         else status = technicalStatus = "missing";
+        const reviewCategory = status === "awaiting-visual-review" ? "review"
+          : status === "visual-review-rejected" ? "retry"
+            : status === "capture-failed" ? "failed"
+              : status === "fixture-missing" ? "fixture"
+                : status === "confidential" ? "confidential"
+                  : ["redirect", "pattern-no-render"].includes(status) ? "outside"
+                    : ["missing", "runtime-mismatch", "runtime-expectation-required"].includes(status) ? "session"
+                      : "other";
         items.push({
           family: route.ownerFiche?.replace(/^\.\//u, "").split(/[\\/]/u)[1] ?? "sans-famille",
+          navigationOrder: routeIndex * 1000 + viewIndex,
           route: route.route,
           surface_id: route.surface_id ?? null,
           expectedCapture: !["PURE_REDIRECT", "PATTERN_ONLY"].includes(route.classification),
@@ -276,14 +305,15 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
           tab: view.expectedQuery?.tab ?? null,
           viewport,
           status,
+          reviewCategory,
           technicalStatus,
           visualStatus,
           classification: route.classification,
           ownerFiche: route.ownerFiche ?? null,
           runtimeSource: route.runtimeSource ?? null,
           runId: record?.runId ?? null,
-          image: artifact?.image ?? null,
-          provenance: artifact?.provenance ?? null,
+          image: status === "confidential" ? null : artifact?.image ?? null,
+          provenance: status === "confidential" ? null : artifact?.provenance ?? null,
           sha256: artifact?.sha256 ?? null,
           capturedAt: artifact?.capturedAt ?? null,
           browser: artifact?.browser ?? null,
@@ -298,27 +328,52 @@ export async function buildGalleryData(manifest, artifactRoot = runRoot, { expec
       }
     }
   }
-  return { generatedAt: new Date().toISOString(), manifestType: manifest.manifestType, items };
+  return { generatedAt: new Date().toISOString(), manifestType: manifest.manifestType, expectedRuntimeSha, items };
 }
 
 export function renderGallery(data) {
-  const payload = safeJson(data);
+  const browserData = {
+    ...data,
+    items: (data.items ?? []).map((item) => {
+      if (item.reviewCategory !== "confidential" && !hasConfidentialityFlag(item)) return item;
+      const {
+        family, navigationOrder, surface_id, expectedCapture, capture_id, title, pageTitle,
+        type, surfaceKind, captureType, route, routePattern, role, view, tab, viewport,
+        status, reviewCategory, technicalStatus, visualStatus, classification, runId,
+        sha256: imageSha256, capturedAt, browser, mode, theme, language,
+        runtimeSourceSha256, runtimeSha, visualReview, validationFailures,
+      } = item;
+      return {
+        family, navigationOrder, surface_id, expectedCapture, capture_id, title, pageTitle,
+        type, surfaceKind, captureType, route, routePattern, role, view, tab, viewport,
+        status, reviewCategory: "confidential", technicalStatus, visualStatus,
+        classification, runId, sha256: imageSha256, capturedAt, browser, mode, theme,
+        language, runtimeSourceSha256, runtimeSha, visualReview, validationFailures,
+        image: null, provenance: null,
+      };
+    }),
+  };
+  const payload = safeJson(browserData);
   return `<!doctype html>
-<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Galerie des captures du site</title>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CleanMyMap · Revue des captures</title>
 <style>
-:root{font:15px/1.45 system-ui,sans-serif;color:#17221e;background:#f4f6f3}body{margin:0}header{position:sticky;top:0;background:#fff;border-bottom:1px solid #d5ded8;padding:1rem 2vw;z-index:2}h1{font-size:1.35rem;margin:0 0 .75rem}.filters{display:flex;flex-wrap:wrap;gap:.55rem}input,select{font:inherit;padding:.45rem;border:1px solid #aebbb2;border-radius:.35rem;background:#fff}.grid{padding:1rem 2vw;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:1rem}.card{background:white;border:1px solid #d5ded8;border-radius:.5rem;padding:.8rem;min-width:0}.card h2{font-size:1rem;margin:.1rem 0}.meta{font-size:.84rem;color:#42534a;overflow-wrap:anywhere}.pair{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.7rem}.shot{min-width:0}.shot img{width:100%;height:auto;display:block;border:1px solid #d5ded8}.placeholder{min-height:100px;display:grid;place-items:center;text-align:center;background:#f3f5f3;color:#526158;border:1px dashed #aebbb2}.tag{display:inline-block;background:#e8eee9;border-radius:1rem;padding:.12rem .5rem;margin:.25rem .25rem 0 0}.status-invalid,.status-blocked{background:#ffeadf}.status-manual{background:#eee9fa}.counts{margin-top:.45rem;color:#526158}.open{display:block;font-size:.82rem;margin:.3rem 0}.empty{padding:2rem;text-align:center}@media(max-width:650px){header{position:static}.grid{padding:.65rem}.pair{grid-template-columns:1fr 1fr;font-size:.8rem}.card{padding:.55rem}}
-</style>
-<header><h1>Galerie des captures documentaires</h1><p>Comparaison desktop/mobile des surfaces du manifeste.</p><div class="filters"><input id="search" type="search" placeholder="Rechercher titre ou URL"><select id="family"><option value="">Toutes les familles</option></select><select id="route"><option value="">Toutes les routes</option></select><select id="subview"><option value="">Toutes les sous-vues</option></select><select id="role"><option value="">Tous les rôles</option></select><select id="type"><option value="">Tous les types</option></select><select id="status"><option value="">Tous les statuts</option></select></div><div class="counts" id="counts"></div></header><main class="grid" id="grid"></main>
+*{box-sizing:border-box}:root{font:15px/1.5 system-ui,sans-serif;color:#172820;background:#f5f7f5;--line:#d6dfd8;--green:#176343;--muted:#58695f}body{margin:0}button,select{font:inherit}button{cursor:pointer;background:white;border:1px solid var(--line);border-radius:8px;padding:.55rem .85rem;color:inherit}button:hover:not(:disabled){background:#e8f2eb}button:disabled{opacity:.48;cursor:default}button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #228a65;outline-offset:3px}a{color:var(--green)}[hidden]{display:none!important}header{background:white;border-bottom:1px solid var(--line);padding:16px clamp(14px,3vw,40px);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}h1{font-size:20px;margin:0}.muted{color:var(--muted);font-size:13px}nav.tabs{display:flex;gap:6px;flex-wrap:wrap}nav.tabs button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}main{max-width:1760px;margin:auto;padding:16px clamp(12px,3vw,36px)}.intro{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px}.progress{font-size:14px;font-weight:650}progress{width:160px;height:9px;accent-color:var(--green);vertical-align:middle;margin-left:8px}.nav{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;background:#f5f7f5;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.nav select{min-width:0;flex:1;background:white;border:1px solid var(--line);border-radius:8px;padding:.6rem;max-width:100%}.nav strong{min-width:65px;text-align:center}.heading{margin:18px 0 12px}.heading h2{font-size:22px;margin:0}.heading .meta{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.pair{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:14px}.shot{background:white;border:1px solid var(--line);border-radius:12px;min-width:0;overflow:hidden}.shot-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}.shot-head h3{margin:0;font-size:15px}.image-area{height:clamp(280px,68vh,880px);overflow:auto;background:#edf1ee;padding:8px;overscroll-behavior:contain}.image-area img{display:block;width:100%;height:auto;margin:auto;max-width:1440px}.mobile .image-area img{max-width:430px}.image-area a{display:block}.placeholder{height:100%;min-height:110px;display:grid;place-items:center;text-align:center;color:var(--muted);padding:18px}.decision{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:12px 14px}.decision button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}.decision button[data-decision=rejected][aria-pressed=true]{background:#984622;border-color:#984622}.details{border-top:1px solid var(--line);padding:8px 14px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.details summary{cursor:pointer}.details dl{margin:8px 0;display:grid;grid-template-columns:max-content 1fr;gap:4px 12px}.details dd{margin:0}.error{color:#8f421f}.inventory-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}.metric,.inventory-group{background:white;border:1px solid var(--line);border-radius:10px;padding:12px}.metric strong{display:block;font-size:22px}.inventory-group{margin:10px 0}.inventory-group summary{cursor:pointer;font-weight:650}.footer-note{margin-top:16px;font-size:13px;color:var(--muted)}@media(max-width:720px){.pair{grid-template-columns:1fr}.image-area{height:58vh}.nav select{flex-basis:100%;order:4}.heading h2{font-size:19px}.intro progress{width:90px}}
+</style></head><body>
+<header><div><h1>CleanMyMap · Revue des captures</h1><p class="muted" id="campaign"></p></div><nav class="tabs" aria-label="Vue de la galerie"><button id="reviewTab" aria-pressed="true">À examiner</button><button id="inventoryTab" aria-pressed="false">Inventaire et blocages</button></nav></header>
+<main><section id="reviewView"><div class="intro"><div><span class="progress" id="progressText" aria-live="polite"></span><progress id="progressBar" value="0" max="1"></progress><p class="muted">Parcourez les captures éligibles. Vos décisions restent des brouillons locaux.</p></div><button id="export" disabled>Exporter mes décisions</button></div><nav class="nav" aria-label="Navigation entre les surfaces"><button id="previous">Précédent</button><strong id="position" aria-live="polite"></strong><button id="next">Suivant</button><select id="jump" aria-label="Aller directement à une surface"></select></nav><div class="heading" id="heading"></div><div class="pair" id="pair"></div><p class="footer-note">Ouvrez une image pour la voir en pleine résolution. Les flèches gauche et droite changent de surface. Une décision locale n’enregistre pas de validation canonique.</p><p id="storageNotice" class="footer-note" hidden>La sauvegarde locale est indisponible : exportez vos décisions avant de fermer cette page.</p></section><section id="inventoryView" hidden><h2>Inventaire et blocages</h2><p class="muted">Les captures manquantes, échouées, refusées et exclues restent dans cette vue secondaire.</p><div id="metrics" class="inventory-summary"></div><div id="inventory"></div></section></main>
 <script type="application/json" id="data">${payload}</script><script>
-const data=JSON.parse(document.getElementById('data').textContent),items=data.items;
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const labels={'awaiting-visual-review':'Provenance valide · revue visuelle requise','visually-validated':'Validation visuelle effective','visual-review-rejected':'Revue visuelle refusée','invalid-provenance':'Provenance invalide',missing:'Capture manquante','runtime-expectation-required':'SHA de campagne requis','runtime-mismatch':'Runtime différent','capture-failed':'Échec de capture','fixture-missing':'Fixture manquante',manual:'Surface manuelle','pattern-no-render':'Pattern sans rendu',redirect:'Redirection'};
-const fields={family:'family',route:'route',subview:'view',role:'role',type:'type',status:'status'};
-for(const [id,key] of Object.entries(fields)){const select=document.getElementById(id);for(const value of [...new Set(items.map(x=>x[key]).filter(Boolean))].sort()){const option=document.createElement('option');option.value=value;option.textContent=value;select.append(option)}}
-function render(){const query=document.getElementById('search').value.toLocaleLowerCase('fr');const groups=new Map();for(const x of items){const key=[x.surface_id||x.routePattern,x.capture_id?.replace(/-(?:desktop|mobile)$/,'')||x.view,x.role].join('|');if(!groups.has(key))groups.set(key,{});groups.get(key)[x.viewport]=x}const filtered=[...groups.values()].filter(pair=>{const a=pair.desktop||pair.mobile;return Object.entries(fields).every(([id,key])=>{const value=document.getElementById(id).value;return !value||[pair.desktop,pair.mobile].filter(Boolean).some(x=>x[key]===value)})&&(!query||[a.title,a.pageTitle,a.route,a.routePattern,a.url,a.view,a.family].join(' ').toLocaleLowerCase('fr').includes(query))});const expected=filtered.flatMap(pair=>Object.values(pair).filter(x=>x?.expectedCapture!==false));const validated=expected.filter(x=>x.visualStatus==='validated').length;const noRender=filtered.flatMap(pair=>Object.values(pair).filter(x=>x?.expectedCapture===false)).length;document.getElementById('counts').textContent=validated+'/'+expected.length+' cibles viewport validées · '+noRender+' entrées sans rendu (hors progression)';const html=[];for(const pair of filtered){const a=pair.desktop||pair.mobile;const shots=['desktop','mobile'].map(viewport=>{const x=pair[viewport];if(!x)return '<section class="placeholder">Cible '+viewport+' absente</section>';return '<section class="shot"><span class="tag">'+esc(viewport)+' · '+esc(labels[x.status]||x.status)+'</span><span class="tag">'+esc(x.surfaceKind||'réelle')+' · '+esc(x.type)+'</span>'+(x.image?'<a class="open" target="_blank" rel="noopener" href="'+esc(x.image)+'">Ouvrir en pleine résolution</a><a href="'+esc(x.image)+'"><img loading="lazy" src="'+esc(x.image)+'" alt="'+esc(x.title)+' · '+esc(viewport)+'"></a>':'<div class="placeholder">'+esc(labels[x.status]||x.status)+(x.status==='fixture-missing'?' · fixture requise':'')+'</div>')+(x.sha256?'<div class="meta">SHA-256 '+esc(x.sha256)+'<br>Rendu '+esc(x.capturedAt||'')+' · '+esc(x.browser||'')+' · '+esc(x.mode||'')+' · thème '+esc(x.theme||'')+' · '+esc(x.language||'')+'<br>Runtime SHA-256 '+esc(x.runtimeSourceSha256||'')+'<br><a href="'+esc(x.provenance||'#')+'">Métadonnées de provenance</a></div>':'')+'</section>'}).join('');html.push('<article class="card"><h2>'+esc(a.title||a.pageTitle||a.route)+' <small>('+esc(a.view)+')</small></h2><div class="meta">'+esc(a.family)+' · '+esc(a.surfaceKind||'réelle')+' · '+esc(a.type)+' · '+esc(a.route)+' · rôle '+esc(a.role)+' · '+esc(a.url)+'</div><div class="pair">'+shots+'</div><div class="meta"><a href="'+esc(a.ownerFiche?'../../../documentation/pages_site/'+a.ownerFiche.replace('./',''):'#')+'">Fiche propriétaire</a> · '+esc(a.classification)+'</div></article>')}document.getElementById('grid').innerHTML=html.join('')||'<p class="empty">Aucun résultat.</p>'}
-for(const element of document.querySelectorAll('.filters input,.filters select'))element.addEventListener('input',render);render();
-</script></html>`;
+"use strict";const data=JSON.parse(document.getElementById("data").textContent),items=data.items||[],byId=id=>document.getElementById(id),E=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+const names={"00-homepage":"Accueil","01-accueil-pilotage":"Accueil et pilotage","02-agir":"Agir","03-cartographie-impact":"Cartographie et impact","04-reseau-discussions":"Réseau et discussions","05-apprendre":"Apprendre","06-auth-onboarding":"Connexion et inscription","07-legal":"Informations légales","08-systeme-utilitaires":"Système et utilitaires","09-admin-superadmin":"Administration","10-print-export":"Impression et export","sans-famille":"Autres surfaces"},reasons={retry:"À reprendre",failed:"Échec de capture",fixture:"Fixture requise",confidential:"Exclue pour confidentialité",outside:"Hors capture",session:"Capture ou session indisponible",other:"Autre statut"};
+const expectedRuntimeSha=data.expectedRuntimeSha,eligible=items.filter(x=>x.reviewCategory==="review"&&x.technicalStatus==="valid"&&x.image&&/^[a-f0-9]{64}$/u.test(x.sha256||"")&&x.runtimeSha===expectedRuntimeSha&&!x.confidentialityFlag),eligibleIds=new Set(eligible.map(x=>x.capture_id)),byCaptureId=new Map(items.map(x=>[x.capture_id,x]));
+const safeImagePath=p=>typeof p==="string"&&/^[A-Za-z0-9._/-]+$/u.test(p)&&!p.startsWith("/")&&!p.split("/").includes("..")&&p.endsWith(".webp"),key=x=>[x.surface_id||x.routePattern,x.capture_id?.replace(/-(?:desktop|mobile)$/u,"")||x.view,x.role].join("|"),groupMap=new Map();for(const x of items){if(!x.expectedCapture)continue;const k=key(x);if(!groupMap.has(k))groupMap.set(k,{});groupMap.get(k)[x.viewport]=x}const groups=[...groupMap.values()].filter(g=>Object.values(g).some(x=>eligibleIds.has(x.capture_id))).sort((a,b)=>{const x=a.desktop||a.mobile,y=b.desktop||b.mobile,fx=Number.parseInt(x.family,10),fy=Number.parseInt(y.family,10);return(Number.isFinite(fx)?fx:999)-(Number.isFinite(fy)?fy:999)||(x.navigationOrder??0)-(y.navigationOrder??0)||String(x.title).localeCompare(String(y.title),"fr")});
+let index=0;const decisions=new Map(),storageKey="cmm-human-draft-v1:"+(expectedRuntimeSha||"unknown");try{const saved=JSON.parse(localStorage.getItem(storageKey)||"[]");if(Array.isArray(saved))for(const v of saved){const x=byCaptureId.get(v?.capture_id);if(eligibleIds.has(v?.capture_id)&&v.runtimeSha===x.runtimeSha&&v.imageSha256===x.sha256&&["accepted","rejected"].includes(v.decision))decisions.set(v.capture_id,v)}const probe=storageKey+":probe";localStorage.setItem(probe,"1");localStorage.removeItem(probe)}catch{byId("storageNotice").hidden=false}function save(){try{localStorage.setItem(storageKey,JSON.stringify([...decisions.values()]))}catch{byId("storageNotice").hidden=false}}
+function progress(){const n=decisions.size;byId("progressText").textContent=n+" / "+eligible.length+" images examinées";byId("progressBar").max=eligible.length||1;byId("progressBar").value=n;byId("export").disabled=!n}
+function imageFor(x,viewport){const root=E("section","shot "+viewport),top=E("div","shot-head");top.append(E("h3",null,viewport==="desktop"?"Desktop":"Mobile"));root.append(top);const area=E("div","image-area");root.append(area);if(!x||!eligibleIds.has(x.capture_id)||!safeImagePath(x.image)){area.append(E("div","placeholder",x?reasons[x.reviewCategory]||"Capture indisponible":"Capture indisponible"));return root}const a=E("a");a.href=x.image;a.target="_blank";a.rel="noopener noreferrer";a.setAttribute("aria-label","Ouvrir la capture "+(x.title||x.route)+" en pleine résolution");top.append(a);const img=E("img");img.alt=(x.title||x.route)+" · "+viewport;a.append(img);area.append(a);const row=E("div","decision"),buttons=[],state=E("span","muted");function refresh(){const d=decisions.get(x.capture_id);for(const b of buttons)b.setAttribute("aria-pressed",String(d?.decision===b.dataset.decision));state.textContent=d?(d.decision==="accepted"?"Acceptée (brouillon)":"À reprendre (brouillon)"):"Non examinée"}for(const [decision,label] of [["accepted","Accepter"],["rejected","À reprendre"]]){const b=E("button",null,label);b.dataset.decision=decision;b.disabled=true;b.addEventListener("click",()=>{if(!img.complete||!img.naturalWidth)return;const old=decisions.get(x.capture_id);if(old?.decision===decision)decisions.delete(x.capture_id);else decisions.set(x.capture_id,{capture_id:x.capture_id,runId:x.runId,runtimeSha:x.runtimeSha,imageSha256:x.sha256,decision,reviewedAt:new Date().toISOString()});save();refresh();progress()});buttons.push(b);row.append(b)}row.append(state);root.append(row);refresh();img.addEventListener("load",()=>{if(img.naturalWidth)buttons.forEach(b=>b.disabled=false)});img.addEventListener("error",()=>{area.replaceChildren(E("div","placeholder error","Image introuvable dans le run de captures."));buttons.forEach(b=>b.disabled=true)});img.src=x.image;const details=E("details","details");details.append(E("summary",null,"Détails techniques"));const dl=E("dl");for(const [label,value] of [["Identifiant",x.capture_id],["Run",x.runId],["Rôle",x.role],["SHA runtime",x.runtimeSha],["SHA-256 image",x.sha256],["Date UTC",x.capturedAt],["Navigateur",x.browser],["Provenance runtime",x.runtimeSourceSha256]])dl.append(E("dt",null,label),E("dd",null,value||"Non renseigné"));details.append(dl);if(x.provenance){const link=E("a",null,"Ouvrir le fichier de provenance");link.href=x.provenance;link.target="_blank";link.rel="noopener noreferrer";details.append(link)}root.append(details);return root}
+function render(){const g=groups[index];byId("position").textContent=groups.length?(index+1)+" / "+groups.length:"0 / 0";byId("previous").disabled=index<=0;byId("next").disabled=index>=groups.length-1;byId("jump").value=String(index);byId("heading").replaceChildren();byId("pair").replaceChildren();if(!g){byId("heading").append(E("p",null,"Aucune capture éligible à examiner pour ce SHA."));return}const x=g.desktop||g.mobile;byId("heading").append(E("p","muted",names[x.family]||x.family),E("h2",null,[x.pageTitle&&x.pageTitle!==x.title?x.pageTitle:null,x.title||x.route].filter(Boolean).join(" · ")),E("p","heading meta",(x.url||x.route)+" · "+x.role+(x.surfaceKind==="QA"?" · Aperçu QA":"")));byId("pair").append(imageFor(g.desktop,"desktop"),imageFor(g.mobile,"mobile"))}function move(n){index=Math.max(0,Math.min(groups.length-1,n));render()}
+const familyOptions=new Map();groups.forEach((g,i)=>{const x=g.desktop||g.mobile;let og=familyOptions.get(x.family);if(!og){og=E("optgroup");og.label=names[x.family]||x.family;familyOptions.set(x.family,og);byId("jump").append(og)}const o=E("option",null,[x.pageTitle&&x.pageTitle!==x.title?x.pageTitle:null,x.title||x.route,x.role!=="anonymous"?"("+x.role+")":null].filter(Boolean).join(" · "));o.value=String(i);og.append(o)});
+for(const category of ["retry","failed","fixture","confidential","outside","session","other"]){const rows=items.filter(x=>x.reviewCategory===category);if(!rows.length)continue;const metric=E("div","metric");metric.append(E("strong",null,String(rows.length)),E("span","muted",reasons[category]));byId("metrics").append(metric);const detail=E("details","inventory-group");detail.append(E("summary",null,reasons[category]+" ("+rows.length+")"));for(const x of rows)detail.append(E("p","muted",[x.title||x.route,x.viewport,x.role].filter(Boolean).join(" · ")));byId("inventory").append(detail)}
+byId("previous").onclick=()=>move(index-1);byId("next").onclick=()=>move(index+1);byId("jump").onchange=e=>move(Number(e.target.value));document.addEventListener("keydown",e=>{if(byId("reviewView").hidden||e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|SELECT|TEXTAREA|BUTTON|A|SUMMARY)$/u.test(e.target.tagName)||e.target.closest(".image-area"))return;if(e.key==="ArrowLeft")move(index-1);if(e.key==="ArrowRight")move(index+1)});byId("export").onclick=()=>{if(!decisions.size)return;const out={schemaVersion:1,kind:"human-review-draft",runtimeSha:expectedRuntimeSha,canonicalReview:false,decisions:[...decisions.values()]},url=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)+"\\n"],{type:"application/json"})),a=E("a");a.href=url;a.download="cleanmymap-revue-humaine-brouillon.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};function switchView(review){byId("reviewView").hidden=!review;byId("inventoryView").hidden=review;byId("reviewTab").setAttribute("aria-pressed",String(review));byId("inventoryTab").setAttribute("aria-pressed",String(!review))}byId("reviewTab").onclick=()=>switchView(true);byId("inventoryTab").onclick=()=>switchView(false);byId("campaign").textContent="SHA "+(expectedRuntimeSha||"non déterminé")+" · "+eligible.length+" captures recevables";progress();render();
+</script></body></html>`;
 }
 
 async function generateGallery({ manifestFile = manifestPath, artifactRoot = runRoot, outputFile = path.join(artifactRoot, "gallery.html"), expectedRuntimeSha = process.env.CMM_CAPTURE_EXPECTED_RUNTIME_SHA ?? null } = {}) {

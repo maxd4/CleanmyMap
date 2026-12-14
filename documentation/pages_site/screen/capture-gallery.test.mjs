@@ -150,10 +150,11 @@ test("gallery recognizes real WebP provenance but leaves visual acceptance pendi
     assert.equal(item.type, written.captureType);
     const run = JSON.parse(await fs.readFile(path.join(written.runDir, "run-manifest.json"), "utf8"));
     assert.equal(isRuntimeAttestationSidecarValid(run, written.provenance, campaignTreeSha), true);
-    const html = renderGallery({ items: [item] });
-    assert.match(html, /revue visuelle requise/u);
-    for (const id of ["family", "route", "subview", "role", "type", "status"]) assert.match(html, new RegExp(`id="${id}"`, "u"));
-    assert.match(html, /Toutes les sous-vues/u);
+    const html = renderGallery({ items: [item], expectedRuntimeSha: campaignSha });
+    assert.match(html, /Précédent/u);
+    assert.match(html, /Suivant/u);
+    assert.match(html, /Détails techniques/u);
+    assert.doesNotMatch(html, /id="search"|id="family"|id="route"|id="subview"|id="role"|id="type"|id="status"/u);
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
@@ -199,7 +200,7 @@ test("visual review requires the examined image digest and rejects active runs",
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
-test("gallery marks local QA surfaces separately and retains both viewport slots", async () => {
+test("gallery keeps missing QA surfaces in the compact secondary inventory", async () => {
   const preview = captureManifest.routes.find((route) => route.route === "/preview/actions/new");
   const view = preview.captureViews[0];
   const records = ["desktop", "mobile"].map((viewport) => ({
@@ -217,44 +218,69 @@ test("gallery marks local QA surfaces separately and retains both viewport slots
     view: view.id,
     viewport,
     status: "missing",
+    reviewCategory: "fixture",
+    expectedCapture: true,
     ownerFiche: preview.ownerFiche,
     classification: preview.classification,
-  }));
-  const html = renderGallery({ items: records });
-  assert.match(html, /Prévisualisation QA du formulaire canonique/u);
-  assert.match(html, /réelle/u);
-  assert.match(html, /QA/u);
-  assert.match(html, /Cible '\+viewport\+' absente/u);
-});
-
-test("gallery filters capture pairs by family, route, subview, role, type, and status", async () => {
-  const preview = captureManifest.routes.find((route) => route.route === "/preview/actions/new");
-  const view = preview.captureViews[0];
-  const items = ["desktop", "mobile"].map((viewport) => ({
-    surface_id: preview.surface_id, capture_id: `${view.capture_id}-${viewport}`, title: view.title,
-    pageTitle: preview.pageTitle, type: view.type, surfaceKind: "QA", route: preview.route,
-    routePattern: preview.routePattern, url: view.route, family: "08-systeme-utilitaires",
-    role: "anonymous", view: view.id, viewport, status: viewport === "desktop" ? "missing" : "fixture-missing",
-    ownerFiche: preview.ownerFiche, classification: preview.classification,
   }));
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
-    await page.setContent(renderGallery({ items }));
-    const cards = page.locator("#grid .card");
-    assert.equal(await cards.count(), 1);
-    for (const [selector, value] of [["#family", "08-systeme-utilitaires"], ["#route", "/preview/actions/new"], ["#subview", "default"], ["#role", "anonymous"], ["#type", "QA"], ["#status", "fixture-missing"]]) {
-      await page.locator(selector).selectOption(value);
-      assert.equal(await cards.count(), 1, `${selector} should retain the matching pair`);
-    }
-    const pairText = await cards.first().innerText();
-    assert.match(pairText, /desktop · Capture manquante/u);
-    assert.match(pairText, /mobile · Fixture manquante/u);
-    await page.locator("#search").fill("unmatchable query");
-    assert.equal(await cards.count(), 0);
+    await page.setContent(renderGallery({ items: records, expectedRuntimeSha: campaignSha }));
+    assert.equal(await page.locator("#pair .shot").count(), 0);
+    await page.getByRole("button", { name: "Inventaire et blocages" }).click();
+    assert.match(await page.locator("#inventory").innerText(), /Fixture requise/u);
+    assert.equal(await page.locator("#inventory details").count(), 1);
   } finally { await browser.close(); }
 });
 
+test("human gallery navigates one responsive capture pair, supports keyboard and jumps, and withholds private links", async () => {
+  const items = [];
+  for (const [capture, title, family, order] of [["capture-a", "Accueil", "00-homepage", 0], ["capture-b", "Apprendre", "05-apprendre", 1]]) {
+    for (const viewport of ["desktop", "mobile"]) items.push({
+      family, navigationOrder: order, surface_id: capture, capture_id: `${capture}-${viewport}`, title,
+      pageTitle: title, type: "PAGE", route: `/${title.toLowerCase()}`, routePattern: `/${title.toLowerCase()}`,
+      url: `/${title.toLowerCase()}`, role: "anonymous", view: "default", viewport, expectedCapture: true,
+      status: "awaiting-visual-review", reviewCategory: "review", technicalStatus: "valid", visualStatus: "pending",
+      runId: "human-run", runtimeSha: campaignSha, sha256: "a".repeat(64), image: "human-run/captures/image.webp",
+      provenance: "human-run/captures/image.provenance.json", runtimeSourceSha256: "b".repeat(64), capturedAt: "2026-12-14T00:00:00Z",
+    });
+  }
+  items.push({ capture_id: "private-desktop", expectedCapture: true, viewport: "desktop", role: "benevole", status: "confidential", reviewCategory: "confidential", technicalStatus: "confidential", image: null, provenance: null, privateSourcePath: "private-secret/captures/hidden.webp", title: "Privé" });
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+    await page.route("https://gallery.test/**", async (route) => {
+      if (route.request().resourceType() === "image") await route.fulfill({ status: 200, contentType: "image/webp", body: await sharp({ create: { width: 1440, height: 900, channels: 3, background: "#23804c" } }).webp().toBuffer() });
+      else await route.fulfill({ status: 200, contentType: "text/html", body: renderGallery({ items, expectedRuntimeSha: campaignSha }) });
+    });
+    await page.goto("https://gallery.test/review");
+    await page.waitForSelector("#pair img");
+    assert.equal(await page.locator("#pair .shot").count(), 2);
+    assert.equal(await page.locator("#heading h2").innerText(), "Accueil");
+    assert.equal(await page.locator("#pair img").count(), 2);
+    const exportedData = await page.locator("#data").textContent();
+    assert.equal(exportedData.includes("private-secret/captures/hidden.webp"), false);
+    assert.equal(exportedData.includes("human-run/captures/image.webp"), true);
+    assert.equal(await page.locator("#pair .details").first().evaluate((el) => el.open), false);
+    assert.equal(await page.locator("#pair .shot a").first().getAttribute("href"), "human-run/captures/image.webp");
+    assert.equal(await page.locator("#pair .shot a").first().getAttribute("target"), "_blank");
+    await page.locator("body").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.locator("#heading h2").innerText(), "Apprendre");
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(await page.locator("#heading h2").innerText(), "Accueil");
+    await page.locator("#jump").selectOption("1");
+    assert.equal(await page.locator("#heading h2").innerText(), "Apprendre");
+    await page.getByRole("button", { name: "Inventaire et blocages" }).click();
+    assert.match(await page.locator("#inventory").innerText(), /Exclue pour confidentialité/u);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    await page.getByRole("button", { name: "À examiner" }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.locator("#pair").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length), 1);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  } finally { await browser.close(); }
+});
 test("visual review records require bounded and exact provenance metadata", () => {
   const valid = createVisualReviewRecord({ captureId: "capture-x-desktop", imageSha256: "a".repeat(64), runtimeSha: campaignSha, reviewer: "reviewer", decision: "accepted", reviewedAt: "2026-12-04T12:00:00.000Z" });
   assert.equal(valid.decision, "accepted");
@@ -277,6 +303,31 @@ test("gallery accepts valid expected-campaign evidence even when its fixture is 
     assert.equal(item.technicalStatus, "valid");
     assert.equal(item.visualStatus, "pending");
     assert.equal(item.image !== null, true);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test("gallery strips image and provenance paths for a capture flagged as confidential", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-confidential-"));
+  try {
+    const written = await writeCampaign(root);
+    const manifest = {
+      ...captureManifest,
+      routes: captureManifest.routes.map((route) => route.routePattern !== written.route.routePattern ? route : {
+        ...route,
+        captureViews: route.captureViews.map((view) => view.id === written.view.id
+          ? { ...view, privacyClassification: "confidential" }
+          : view),
+      }),
+    };
+    const data = await buildGalleryData(manifest, root, { expectedRuntimeSha: campaignSha });
+    const item = getItem(data, written);
+    assert.equal(item.reviewCategory, "confidential");
+    assert.equal(item.image, null);
+    assert.equal(item.provenance, null);
+    const html = renderGallery(data);
+    assert.equal(html.includes("captures/image.webp"), false);
+    assert.equal(html.includes("captures/image.provenance.json"), false);
+    assert.equal(html.includes(written.imageSha256), true);
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
@@ -424,16 +475,19 @@ test("multi-run reception selects only the expected runtime and reports failures
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
-test("redirect and pattern inventory rows do not inflate capture progress", async () => {
+test("redirect and pattern inventory rows stay out of the human review queue", async () => {
   const items = [
     { surface_id: "public", capture_id: "capture-public-desktop", view: "default", role: "anonymous", viewport: "desktop", expectedCapture: true, visualStatus: "validated", status: "visually-validated" },
-    { surface_id: "redirect", capture_id: "capture-redirect-desktop", view: "default", role: "anonymous", viewport: "desktop", expectedCapture: false, visualStatus: "not-reviewed", status: "redirect" },
-    { surface_id: "pattern", capture_id: "capture-pattern-mobile", view: "default", role: "anonymous", viewport: "mobile", expectedCapture: false, visualStatus: "not-reviewed", status: "pattern-no-render" },
+    { surface_id: "redirect", capture_id: "capture-redirect-desktop", view: "default", role: "anonymous", viewport: "desktop", expectedCapture: false, reviewCategory: "outside", visualStatus: "not-reviewed", status: "redirect" },
+    { surface_id: "pattern", capture_id: "capture-pattern-mobile", view: "default", role: "anonymous", viewport: "mobile", expectedCapture: false, reviewCategory: "outside", visualStatus: "not-reviewed", status: "pattern-no-render" },
   ];
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
-    await page.setContent(renderGallery({ items }));
-    assert.match(await page.locator("#counts").innerText(), /1\/1 cibles viewport validées · 2 entrées sans rendu/u);
+    await page.setContent(renderGallery({ items, expectedRuntimeSha: campaignSha }));
+    assert.equal(await page.locator("#pair .shot").count(), 0);
+    assert.match(await page.locator("#campaign").innerText(), /0 captures recevables/u);
+    await page.getByRole("button", { name: "Inventaire et blocages" }).click();
+    assert.match(await page.locator("#inventory").innerText(), /Hors capture/u);
   } finally { await browser.close(); }
 });
