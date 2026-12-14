@@ -32,8 +32,9 @@ function section(title: string, rows: string): string {
 }
 
 export function exportFormAsPdf(form: ExportForm, actorName: string): boolean {
-  const win = window.open("", "_blank", "noopener,noreferrer");
+  const win = window.open("", "_blank");
   if (!win) return false;
+  win.opener = null;
 
   const date = new Intl.DateTimeFormat("fr-FR", {
     dateStyle: "long",

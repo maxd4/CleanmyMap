@@ -78,7 +78,7 @@ function readNextInlineMarkdownLink(
   const safeTitle = destination.title ? ` title="${escapeHtml(destination.title)}"` : "";
   return {
     kind: "link",
-    text: `${value.slice(cursor, openBracket)}<a href="${escapeHtml(destination.href)}" target="_blank" rel="noopener noreferrer"${safeTitle}>${label}</a>`,
+    text: `${value.slice(cursor, openBracket)}<a href="${escapeHtml(destination.href)}" target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint"${safeTitle}>${label}</a>`,
     nextCursor: destination.end + 1,
   };
 }

@@ -5,7 +5,7 @@ type TraceValue = null | undefined | string | number | boolean | TraceValue[] | 
 function renderValue(value: TraceValue, key: string, depth: number, isFrench: boolean): ReactNode {
   if (value == null) return <span className="text-slate-500">{isFrench ? "Indisponible (NA)" : "Unavailable (NA)"}</span>;
   if (typeof value === "string") {
-    if (isValidHttpUrl(value)) return <a className="break-all text-rose-800 underline" href={value} target="_blank" rel="noreferrer">{value}</a>;
+    if (isValidHttpUrl(value)) return <a className="break-all text-rose-800 underline" href={value} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">{value}</a>;
     const translated: Record<string, [string, string]> = {
       MEASURED_QUALIFIED: ["Mesure énergétique qualifiée", "Qualified energy measurement"],
       ECOLOGITS_DOCUMENTED_ARCHITECTURE: ["EcoLogits sur architecture documentée", "EcoLogits on documented architecture"],

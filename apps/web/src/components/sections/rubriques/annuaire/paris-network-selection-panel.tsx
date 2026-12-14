@@ -45,7 +45,7 @@ function RelationDetails({ relation, actors, fr, onClose, onSelectActor }: Pick<
       <p>{relation.summary}</p>
       <p>{relation.source.certainty === "verifie" ? (fr ? "Lien documenté" : "Documented link") : (fr ? "Lien à confirmer" : "Link to confirm")} · {relation.source.verifiedAt}</p>
       {relation.relationType === "action_commune" ? <p>{count === null ? (fr ? "Fréquence non renseignée" : "Frequency unknown") : count + (fr ? " opération(s) sur 12 mois" : " operation(s) in 12 months")}</p> : null}
-      {isSafeHttpUrl(relation.source.url) ? <a href={relation.source.url} target="_blank" rel="noopener noreferrer" className="break-words text-violet-200 underline">{relation.source.label}</a> : null}
+      {isSafeHttpUrl(relation.source.url) ? <a href={relation.source.url} target="_blank" rel="noopener noreferrer" className="break-words text-violet-200 underline" aria-describedby="cmm-new-tab-hint">{relation.source.label}</a> : null}
     </>}
   </section>;
 }

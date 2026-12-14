@@ -135,7 +135,7 @@ export function QuizSessionQuestion({
               target="_blank"
               rel="noreferrer noopener"
               className="font-bold text-sky-950 underline decoration-sky-300 underline-offset-2"
-            >
+             aria-describedby="cmm-new-tab-hint">
               {getQuizLocalizedTextFallback(locale, question.localized?.sourceLabel, question.sourceLabel ?? "")}
             </a>
           ) : (

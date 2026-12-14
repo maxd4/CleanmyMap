@@ -139,7 +139,7 @@ export const OfficialMapsList = memo(function OfficialMapsList({
           key={idx}
           href={link.href}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
           initial={{ opacity: 1, y: 10 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
@@ -202,9 +202,9 @@ export const SelectedPointsGrid = memo(function SelectedPointsGrid({
               <a
                 href={point.sourceUrl}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 text-sm font-black text-emerald-500 hover:text-emerald-400 transition-colors"
-              >
+               aria-describedby="cmm-new-tab-hint">
                 {fr ? point.sourceLabel.fr : point.sourceLabel.en}
                 <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
               </a>

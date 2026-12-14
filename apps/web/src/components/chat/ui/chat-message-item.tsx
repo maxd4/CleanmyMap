@@ -259,9 +259,9 @@ function ChatAttachment({
       <a
         href={url}
         target="_blank"
-        rel="noreferrer"
+        rel="noopener noreferrer"
         className={`inline-flex items-center gap-3 rounded-xl border p-3 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 ${channelTone}`}
-      >
+       aria-describedby="cmm-new-tab-hint">
         <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${iconTone}`}>
           <FileText size={16} />
         </div>

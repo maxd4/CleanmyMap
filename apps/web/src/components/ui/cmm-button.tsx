@@ -20,6 +20,9 @@ export type CmmButtonGroupLayout ="inline" |"two-column";
 export interface CmmButtonProps {
  children: ReactNode;
  href?: string;
+ rel?: string;
+ download?: boolean | string;
+ openInNewTab?: boolean;
  prefetch?: boolean;
  onClick?: () => void;
  tone?: ButtonTone;
@@ -45,6 +48,7 @@ export interface CmmButtonProps {
 }
 
 type CmmButtonChildProps = {
+ children?: ReactNode;
  className?: string;
  onClick?: (event: MouseEvent<HTMLElement>) => void;
  disabled?: boolean;
@@ -53,11 +57,34 @@ type CmmButtonChildProps = {
  "aria-label"?: string;
  "aria-busy"?: boolean;
  "aria-disabled"?: boolean;
+ target?: string;
+ rel?: string;
+ download?: boolean | string;
 };
+
+const CONSULTABLE_DOCUMENT = /\.(?:pdf|png|jpe?g|gif|webp|svg|avif|txt|md|docx?|xlsx?|pptx?)(?:$|[?#])/i;
+
+function shouldOpenInNewTab(href: string, explicit?: boolean) {
+ if (/^(?:mailto|tel):/i.test(href)) return false;
+ if (explicit === true) return true;
+ if (CONSULTABLE_DOCUMENT.test(href)) return true;
+
+ try {
+  const url = new URL(href, "https://cleanmymap.invalid");
+  if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+  if (url.origin !== "https://cleanmymap.invalid") return true;
+  return url.pathname.startsWith("/docs/") || url.pathname.startsWith("/documentation/");
+ } catch {
+  return false;
+ }
+}
 
 export function CmmButton({
  children,
  href,
+ rel,
+ download,
+ openInNewTab,
  prefetch = false,
  onClick,
  tone ="secondary",
@@ -102,6 +129,20 @@ export function CmmButton({
   "aria-busy": loading || undefined,
   "aria-disabled": blocked || undefined,
  };
+ const childHref = asChild && isValidElement(children)
+  ? (children.props as CmmButtonChildProps & { href?: string }).href
+  : undefined;
+ const childDownload = asChild && isValidElement(children)
+  ? (children.props as CmmButtonChildProps).download
+  : undefined;
+ const policyHref = href ?? childHref;
+ const effectiveDownload = download ?? childDownload;
+ const opensInNewTab = Boolean(policyHref && effectiveDownload === undefined && shouldOpenInNewTab(policyHref, openInNewTab));
+ const linkTarget = opensInNewTab ? "_blank" : undefined;
+ const linkRel = linkTarget === "_blank"
+  ? Array.from(new Set([...(rel ?? "").split(/\s+/).filter(Boolean), "noopener", "noreferrer"])).join(" ")
+  : rel;
+ const accessibleLabel = ariaLabel && opensInNewTab ? `${ariaLabel} (ouvre dans un nouvel onglet)` : ariaLabel;
 
  if (href) {
  return (
@@ -109,14 +150,18 @@ export function CmmButton({
   href={href}
   id={id}
   prefetch={prefetch}
+  target={linkTarget}
+  rel={linkRel}
+  download={download}
   className={classes}
   onClick={handleClick}
-  aria-label={ariaLabel}
+  aria-label={accessibleLabel}
   title={title}
   tabIndex={blocked ? -1 : undefined}
   {...stateProps}
  >
  {children}
+ {opensInNewTab && !ariaLabel ? <span className="sr-only"> (ouvre dans un nouvel onglet)</span> : null}
  </Link>
  );
  }
@@ -137,7 +182,12 @@ export function CmmButton({
      childOnClick?.(event);
      onClick?.();
     },
-    "aria-label": ariaLabel ?? child.props["aria-label"],
+    "aria-label": accessibleLabel ?? (opensInNewTab && child.props["aria-label"]
+      ? `${child.props["aria-label"]} (ouvre dans un nouvel onglet)`
+      : child.props["aria-label"]),
+    target: linkTarget ?? child.props.target,
+    rel: linkRel ?? child.props.rel,
+    download: download ?? child.props.download,
     title: title ?? child.props.title,
     "aria-busy": loading || child.props["aria-busy"] || undefined,
     "aria-disabled": blocked || child.props["aria-disabled"] || undefined,
@@ -148,7 +198,9 @@ export function CmmButton({
     childProps.disabled = blocked;
    }
 
-   return cloneElement(child, childProps);
+   return cloneElement(child, childProps, child.props.children, opensInNewTab && !ariaLabel && !child.props["aria-label"]
+    ? <span className="sr-only"> (ouvre dans un nouvel onglet)</span>
+    : null);
  }
 
  return (

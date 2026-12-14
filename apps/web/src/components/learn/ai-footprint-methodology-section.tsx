@@ -107,9 +107,9 @@ function EcoLogitsMethodologySection({ isFrench }: Props) {
       {matrixResult.error ? <p role="alert" className="mt-3 text-sm font-semibold text-rose-800">{matrixResult.error}</p> : null}
       {matrix && selectedScenario && <PersonalAiScenarioResults matrix={matrix} selectedProfileId={profileId} onProfileChange={setProfileId} isFrench={fr} />}
       <ul aria-label={fr ? "Sources du scénario" : "Scenario sources"} className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs text-rose-700">
-        <li><a href="https://analysesetdonnees.rte-france.com/bilan-electrique-2025/emissions" target="_blank" rel="noreferrer" className="underline underline-offset-4">RTE 2025</a></li>
-        <li><a href="https://www.epa.gov/egrid" target="_blank" rel="noreferrer" className="underline underline-offset-4">EPA eGRID</a></li>
-        <li><a href="https://ecologits.ai" target="_blank" rel="noreferrer" className="underline underline-offset-4">EcoLogits · DAG officiel</a></li>
+        <li><a href="https://analysesetdonnees.rte-france.com/bilan-electrique-2025/emissions" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4" aria-describedby="cmm-new-tab-hint">RTE 2025</a></li>
+        <li><a href="https://www.epa.gov/egrid" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4" aria-describedby="cmm-new-tab-hint">EPA eGRID</a></li>
+        <li><a href="https://ecologits.ai" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4" aria-describedby="cmm-new-tab-hint">EcoLogits · DAG officiel</a></li>
       </ul>
       <p className="mt-4 text-sm text-slate-700">{fr ? "Les comparables ne sont retenus qu’avec équivalence documentée et pondération justifiée. Aucun impact IA estimé ne constitue une compensation de la pollution ou de la collecte." : "Comparable models are used only with documented equivalence and justified weighting. No estimated AI impact constitutes compensation for pollution or cleanup."}</p>
     </CmmCard>

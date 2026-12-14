@@ -38,9 +38,9 @@ function ExternalSourceLink({
     <a
       href={source.url}
       target="_blank"
-      rel="noreferrer"
+      rel="noopener noreferrer"
       className="inline-flex items-center gap-1 font-semibold cmm-text-primary underline decoration-amber-300 underline-offset-2 hover:text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-    >
+     aria-describedby="cmm-new-tab-hint">
       {source.label[locale]}
       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
     </a>
@@ -98,9 +98,9 @@ export function LearnNumeriqueThemePanel({
                       <a
                         href={NUMERIQUE_GMAIL_SUBSCRIPTIONS_SHORTCUT}
                         target="_blank"
-                        rel="noreferrer"
+                        rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 font-black cmm-text-primary underline decoration-amber-300 underline-offset-2 hover:text-amber-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-                      >
+                       aria-describedby="cmm-new-tab-hint">
                         {locale === "fr" ? "Essayer le raccourci /#sub" : "Try the /#sub shortcut"}
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       </a>

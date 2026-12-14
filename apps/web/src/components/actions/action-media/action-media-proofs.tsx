@@ -64,7 +64,7 @@ function ActionMediaProofsView({
         {snapshot.items.slice(0, 3).map((item, index) => {
           const hasDimensions = item.width !== null && item.height !== null;
           return (
-            <a key={item.id} href={item.signedUrl} target="_blank" rel="noreferrer" className="group block overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm transition hover:border-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60" aria-label={`Ouvrir la photo de bilan ${index + 1}`}>
+            <a key={item.id} href={item.signedUrl} target="_blank" rel="noopener noreferrer" className="group block overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm transition hover:border-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60" aria-label={`Ouvrir la photo de bilan ${index + 1}`} aria-describedby="cmm-new-tab-hint">
               <span className="block overflow-hidden" style={{ aspectRatio: hasDimensions ? `${item.width} / ${item.height}` : "4 / 3" }}>
                 <Image src={item.signedUrl} loader={passthroughImageLoader} alt={`Photo de bilan ${index + 1}`} width={item.width ?? 1200} height={item.height ?? 900} unoptimized loading="lazy" decoding="async" className="h-full w-full object-cover transition group-hover:scale-[1.03]" />
               </span>

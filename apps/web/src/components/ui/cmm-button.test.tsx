@@ -100,6 +100,31 @@ describe("CmmButton", () => {
     expect(source).toContain("event.stopPropagation()");
   });
 
+  it("opens external and consultable document links safely with an accessible new-tab name", () => {
+    for (const href of ["https://example.test/guide", "/files/guide.pdf?token=signed", "/docs/development/guide"]) {
+      const markup = renderToStaticMarkup(
+        <CmmButton href={href} ariaLabel="Consulter le document">Consulter</CmmButton>,
+      );
+
+      expect(markup).toContain('target="_blank"');
+      expect(markup).toContain('rel="noopener noreferrer"');
+      expect(markup).toContain('aria-label="Consulter le document (ouvre dans un nouvel onglet)"');
+    }
+  });
+
+  it("preserves internal, mail and telephone navigation and keeps downloads in the current context", () => {
+    for (const href of ["/actions", "#documents", "mailto:a@example.test", "tel:+33123456789"]) {
+      const markup = renderToStaticMarkup(<CmmButton href={href}>Ouvrir</CmmButton>);
+      expect(markup).not.toContain('target="_blank"');
+    }
+
+    const download = renderToStaticMarkup(
+      <CmmButton href="https://storage.example.test/report.pdf" download="rapport.pdf">Télécharger</CmmButton>,
+    );
+    expect(download).toContain('download="rapport.pdf"');
+    expect(download).not.toContain('target="_blank"');
+  });
+
   it("marks loading controls busy without replacing their label", () => {
     const markup = renderToStaticMarkup(
       <CmmButton loading tone="primary">
@@ -125,6 +150,18 @@ describe("CmmButton", () => {
     expect(markup).toContain('aria-label="Ouvrir le profil"');
     expect(markup).toContain('data-cmm-button-tone="tertiary"');
     expect(markup).toContain(">Profil</a>");
+  });
+
+  it("applies the external resource policy through asChild", () => {
+    const markup = renderToStaticMarkup(
+      <CmmButton asChild>
+        <Link href="https://example.test/guide">Guide externe</Link>
+      </CmmButton>,
+    );
+
+    expect(markup).toContain('target="_blank"');
+    expect(markup).toContain('rel="noopener noreferrer"');
+    expect(markup).toContain("ouvre dans un nouvel onglet");
   });
 
   it("defines dimensions, states, modes and reduced-motion behavior in CSS", () => {

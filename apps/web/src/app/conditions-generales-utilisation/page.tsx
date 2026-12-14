@@ -252,8 +252,10 @@ const legalSections: LegalSection[] = [
           <code>AGPL-3.0-only</code>. Le texte complet est publié dans le{" "}
           <a
             href="https://github.com/maxd4/CleanMyMap/blob/main/LICENSE"
+            target="_blank"
+            rel="noopener noreferrer"
             className={legalLinkClass}
-          >
+           aria-describedby="cmm-new-tab-hint">
             fichier LICENSE
           </a>
           . Cette licence concerne le code du logiciel et ne s&apos;étend pas

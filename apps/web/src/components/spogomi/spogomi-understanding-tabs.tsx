@@ -433,9 +433,9 @@ export function SpogomiUnderstandingTabs({
                 {copy.examples.map((example) => (
                   <li key={example.id}>
                     <span>{example.text}</span>{" "}
-                    <a href={example.sourceUrl} target="_blank" rel="noreferrer" className="font-bold text-slate-800 underline hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500">{example.sourceLabel}</a>
+                    <a href={example.sourceUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-slate-800 underline hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" aria-describedby="cmm-new-tab-hint">{example.sourceLabel}</a>
                     {example.additionalSources?.map((source) => (
-                      <a key={source.href} href={source.href} target="_blank" rel="noreferrer" className="ml-2 font-bold text-slate-800 underline hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500">{source.label}</a>
+                      <a key={source.href} href={source.href} target="_blank" rel="noopener noreferrer" className="ml-2 font-bold text-slate-800 underline hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" aria-describedby="cmm-new-tab-hint">{source.label}</a>
                     ))}
                   </li>
                 ))}
@@ -450,11 +450,11 @@ export function SpogomiUnderstandingTabs({
         <h2 id="spogomi-documents-title" className="text-2xl font-black text-slate-950">{copy.documentsTitle}</h2>
         <p className="cmm-text-body">{copy.documentsDescription}</p>
         <div className="grid gap-3 md:grid-cols-2">{copy.officialSources.map((source) => <CmmCard key={source.href} as="article" tone="slate" variant="glass" className="space-y-2 p-4">
-          <h3 className="font-black text-slate-950"><a href={source.href} target="_blank" rel="noopener noreferrer" className="underline decoration-2 underline-offset-2 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">{source.label}</a></h3>
+          <h3 className="font-black text-slate-950"><a href={source.href} target="_blank" rel="noopener noreferrer" className="underline decoration-2 underline-offset-2 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700" aria-describedby="cmm-new-tab-hint">{source.label}</a></h3>
           <p className="cmm-text-small">{source.description}</p>
           <p className="text-xs text-slate-600">{copy.sourceVerifiedOn} {source.verifiedAt}</p>
         </CmmCard>)}</div>
-        <CmmCard tone="emerald" variant="glass" className="space-y-3 p-5"><h3 className="text-lg font-black text-emerald-950">{copy.rulesHistoricalExamplesTitle}</h3><ul className="list-disc space-y-3 pl-5 text-sm leading-6">{copy.examples.map((example) => <li key={example.id}><span>{example.text}</span>{" "}<a href={example.sourceUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-emerald-900 underline">{example.sourceLabel}</a>{example.additionalSources?.map((source) => <a key={source.href} href={source.href} target="_blank" rel="noopener noreferrer" className="ml-2 font-bold text-emerald-900 underline">{source.label}</a>)}</li>)}</ul></CmmCard>
+        <CmmCard tone="emerald" variant="glass" className="space-y-3 p-5"><h3 className="text-lg font-black text-emerald-950">{copy.rulesHistoricalExamplesTitle}</h3><ul className="list-disc space-y-3 pl-5 text-sm leading-6">{copy.examples.map((example) => <li key={example.id}><span>{example.text}</span>{" "}<a href={example.sourceUrl} target="_blank" rel="noopener noreferrer" className="font-bold text-emerald-900 underline" aria-describedby="cmm-new-tab-hint">{example.sourceLabel}</a>{example.additionalSources?.map((source) => <a key={source.href} href={source.href} target="_blank" rel="noopener noreferrer" className="ml-2 font-bold text-emerald-900 underline" aria-describedby="cmm-new-tab-hint">{source.label}</a>)}</li>)}</ul></CmmCard>
         <p className="cmm-text-small rounded-xl border border-slate-200 bg-white/80 p-4">{copy.pdfAvailabilityNote}</p>
       </section>
     </div>

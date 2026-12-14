@@ -169,6 +169,33 @@ Dans le rapport, classifier tout blocage parmi `AUTH_SESSION`,
 - préserver les contrats, composants et consommateurs existants avant toute
   modification de structure.
 
+## Ouverture des liens et documents
+
+- La politique canonique est portée par `CmmButton` pour les liens d'action :
+  les URL HTTP(S) externes et ressources documentaires consultables (PDF,
+  images et documents) s'ouvrent dans un nouvel onglet avec
+  `rel="noopener noreferrer"` et une indication accessible ; les routes
+  internes ordinaires, fragments, parcours de redirection et
+  d'authentification restent dans l'onglet courant. `/docs/` et
+  `/documentation/` sont des ressources documentaires et s'ouvrent dans un
+  nouvel onglet.
+- Les liens HTML et `next/link` directs qui pointent explicitement vers une URL
+  externe ou un document consultable suivent la même règle. Indiquer
+  l'ouverture dans un nouvel onglet dans le libellé visible ou accessible.
+  Appliquer `target="_blank"` et `rel="noopener noreferrer"` ensemble.
+- Les téléchargements utilisent l'attribut `download` ou l'ouverture
+  programmée d'un téléchargement et ne naviguent pas vers le fichier. Les URL
+  signées Supabase Storage restent intactes et ne sont ni reconstruites ni
+  privées de leurs paramètres.
+- `mailto:` et `tel:` restent des liens natifs du gestionnaire utilisateur.
+  Les ouvertures programmatiques de consultation utilisent une fenêtre
+  distincte et ne remplacent pas la page active. Ne pas intercepter
+  globalement les clics ni définir de `base target`.
+- Exécuter `npm run check:link-opening-policy -w apps/web` pour contrôler les
+  liens HTML et Next `Link` statiques externes/documentaires ; les liens
+  dynamiques doivent passer par `CmmButton` ou déclarer explicitement la
+  politique et leur intention de consultation/téléchargement.
+
 ## Modularité préventive web
 
 Avant d'écrire une fonctionnalité substantielle ou d'ajouter une responsabilité

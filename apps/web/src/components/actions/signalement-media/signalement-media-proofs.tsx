@@ -164,10 +164,10 @@ export function SignalementMediaProofsView({
               key={item.id}
               href={item.signedUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="group block overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm transition hover:border-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60 dark:border-slate-700 dark:bg-slate-900"
               aria-label={`Ouvrir la preuve photo ${index + 1} du signalement`}
-            >
+             aria-describedby="cmm-new-tab-hint">
               <span
                 className="block overflow-hidden"
                 style={{

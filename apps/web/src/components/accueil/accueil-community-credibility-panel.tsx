@@ -112,9 +112,9 @@ export function HomeCommunityCredibilityPanel() {
                       key={title}
                       href={href}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className={cardClassName}
-                    >
+                     aria-describedby="cmm-new-tab-hint">
                       {content}
                     </a>
                   ) : (

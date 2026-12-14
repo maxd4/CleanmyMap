@@ -36,6 +36,7 @@ export default function RootLayout({
         <WebSiteJsonLd />
       </head>
       <body className="relative isolate flex min-h-screen flex-col overflow-x-hidden bg-background font-sans text-foreground">
+        <span id="cmm-new-tab-hint" className="sr-only">Ouvre dans un nouvel onglet.</span>
         <RootLayoutProviders clerkRuntime={clerkRuntime}>{children}</RootLayoutProviders>
       </body>
     </html>

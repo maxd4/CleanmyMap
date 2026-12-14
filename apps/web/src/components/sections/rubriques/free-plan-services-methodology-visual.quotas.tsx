@@ -129,9 +129,9 @@ export function FreePlanServicesMethodologyVisualQuotas({
             <a
               href={githubStats.htmlUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-[11px] font-black uppercase tracking-[0.18em] text-slate-600 shadow-[0_10px_30px_-24px_rgba(15,23,42,0.24)] transition hover:border-slate-300 hover:text-slate-900"
-            >
+             aria-describedby="cmm-new-tab-hint">
               <ExternalLink size={14} />
               {isFrench ? "Ouvrir le repo GitHub" : "Open GitHub repo"}
             </a>
@@ -213,9 +213,9 @@ export function FreePlanServicesMethodologyVisualQuotas({
                   <a
                     href={selectedService.linkHref}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-[11px] font-black uppercase tracking-[0.18em] text-rose-700 transition hover:bg-rose-100"
-                  >
+                   aria-describedby="cmm-new-tab-hint">
                     <ExternalLink size={14} />
                     {selectedService.linkLabel ?? "Ouvrir le repo"}
                   </a>
@@ -227,9 +227,9 @@ export function FreePlanServicesMethodologyVisualQuotas({
                   <a
                     href={selectedService.linkHref}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-4 py-2 text-[11px] font-black uppercase tracking-[0.18em] text-rose-700 transition hover:bg-rose-100"
-                  >
+                   aria-describedby="cmm-new-tab-hint">
                     <ExternalLink size={14} />
                     {selectedService.linkLabel ?? "Ouvrir le repo"}
                   </a>
@@ -304,6 +304,9 @@ export function FreePlanServicesMethodologyVisualQuotas({
           <div className="mt-4 grid gap-3 md:grid-cols-1">
             <a
               href="/docs/plans/rapport_impact/quotas_plans_methodologie.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-describedby="cmm-new-tab-hint"
               className="rounded-2xl border border-rose-200 bg-white px-4 py-4 transition hover:border-rose-300 hover:bg-rose-50"
             >
               <p className="text-sm font-black text-slate-950">

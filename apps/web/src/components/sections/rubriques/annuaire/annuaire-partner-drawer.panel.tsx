@@ -114,7 +114,7 @@ function AnnuaireDrawerFooter({
           ariaLabel={`${isEditorial ? (fr ? "Consulter la ressource" : "View resource") : fr ? "Engager le contact" : "Get in touch"} — ${entry.name}`}
           className="flex-[2]"
         >
-          <a href={publicDestination.url} target="_blank" rel="noopener noreferrer">
+          <a href={publicDestination.url} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">
             <span>
               {isEditorial
                 ? fr

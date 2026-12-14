@@ -111,8 +111,9 @@ export default async function AdminServicesPage() {
  <a
  href={`/api/reports/governance-monthly?month=${latestGovernanceReport.reportMonth}`}
  target="_blank"
+ rel="noopener noreferrer"
  className="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 cmm-text-small font-black uppercase tracking-[0.18em] text-white transition hover:bg-slate-800"
- >
+  aria-describedby="cmm-new-tab-hint">
  Télécharger le PDF
  </a>
  ) : null}
@@ -230,8 +231,9 @@ export default async function AdminServicesPage() {
  key={report.reportMonth}
  href={`/api/reports/governance-monthly?month=${report.reportMonth}`}
  target="_blank"
+ rel="noopener noreferrer"
  className="rounded-xl border border-slate-200 bg-slate-50 p-4 transition hover:border-slate-300 hover:bg-white"
- >
+  aria-describedby="cmm-new-tab-hint">
  <p className="text-sm font-semibold cmm-text-primary">
  {new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(report.reportMonth))}
  </p>

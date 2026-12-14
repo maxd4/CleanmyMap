@@ -199,7 +199,7 @@ export default async function SpogomiPublicEventPage({
             {regulationReferenceHref && selectedDivision.regulationVersion ? <p className="mt-1 text-sm text-slate-800">Règlement de cette division · version {selectedDivision.regulationVersion} · référence publiée par l’organisation.</p> : <p role="status" className="mt-1 text-sm font-semibold text-amber-900">Le règlement applicable à cette division n’est pas encore disponible publiquement.</p>}
           </div>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
-            {regulationReferenceHref ? <a href={regulationReferenceHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline decoration-2 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">Consulter le règlement publié · {selectedDivision.regulationVersion}</a> : null}
+            {regulationReferenceHref ? <a href={regulationReferenceHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline decoration-2 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700" aria-describedby="cmm-new-tab-hint">Consulter le règlement publié · {selectedDivision.regulationVersion}</a> : null}
             <Link href={`/spogomi/reglements-documents?division=${regulationGuideAnchor}#${regulationGuideAnchor}`} className="inline-flex min-h-11 items-center font-bold text-emerald-900 underline decoration-2 underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700">Guide général {selectedDivisionType === "world_cup" ? "World Cup" : "Casual"}</Link>
           </div>
         </CmmCard> : null}
@@ -320,9 +320,9 @@ export default async function SpogomiPublicEventPage({
                     <a
                       href={event.organizer.officialSiteUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex min-h-11 items-center font-bold text-emerald-800 hover:underline"
-                    >
+                     aria-describedby="cmm-new-tab-hint">
                       Site officiel validé
                     </a>
                   ) : null}

@@ -40,6 +40,34 @@ qui affiche un état d’attente distinct doit utiliser `loading` sur l’action
 réserver `role="status"`/`aria-live="polite"` à l’annonce de l’opération, pas à
 chaque icône ou skeleton individuel.
 
+## Ouverture des liens et documents
+
+Les liens d'action de consultation HTTP(S) externes et les fichiers
+documentaires consultables (PDF, images et documents bureautiques) ouvrent un
+nouvel onglet par défaut via `CmmButton`. La primitive ajoute
+`rel="noopener noreferrer"` et une indication accessible « ouvre dans un
+nouvel onglet ». `openInNewTab` permet d'exprimer cette intention pour une URL
+dynamique qui ne peut pas être classée à partir de son extension.
+
+Les routes CleanMyMap, les ancres, les redirections fonctionnelles et les
+parcours d'authentification restent dans l'onglet actif, à l'exception des
+ressources documentaires internes sous `/docs/` et `/documentation/`.
+`mailto:` et `tel:`
+gardent la délégation native au gestionnaire configuré par l'utilisateur.
+`download` conserve la sémantique de téléchargement et ne force pas
+l'ouverture du document. Ne pas reconstruire une URL signée Supabase Storage
+ni retirer ses paramètres.
+
+Les liens directs HTML et `next/link` appliquent aussi
+`target="_blank" rel="noopener noreferrer"` aux consultations externes et
+documentaires et signalent l'ouverture dans un nouvel onglet dans leur texte
+visible ou accessible. Les liens dynamiques utilisent une primitive avec une
+intention déclarée. Les ouvertures programmatiques de consultation préouvrent
+un contexte distinct sans remplacer la page CleanMyMap ; les exports par
+téléchargement gardent leur flux de téléchargement. Aucun intercepteur global
+de clics ni `base target` n'est utilisé. Le contrôle statique ciblé est
+`npm run check:link-opening-policy -w apps/web`.
+
 ## Intentions et dimensions
 
 | Contrat | Usage |

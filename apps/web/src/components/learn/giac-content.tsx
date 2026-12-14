@@ -33,7 +33,7 @@ export function GIECContent() {
                 <div><h4 className="font-bold cmm-text-primary">Leviers étudiés</h4><ul className="mt-1 list-disc space-y-1 pl-5 cmm-text-body">{report.solutions.map((item) => <li key={item}>{item}</li>)}</ul></div>
               </div>
             </details>
-            <a href={report.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 font-semibold text-amber-900 underline underline-offset-4 dark:text-amber-200">{fr ? "Résumé officiel pour les décideurs" : "Official summary for policymakers"}<ExternalLink className="h-4 w-4" aria-hidden="true" /></a>
+            <a href={report.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 font-semibold text-amber-900 underline underline-offset-4 dark:text-amber-200" aria-describedby="cmm-new-tab-hint">{fr ? "Résumé officiel pour les décideurs" : "Official summary for policymakers"}<ExternalLink className="h-4 w-4" aria-hidden="true" /></a>
           </CmmCard>
         ))}
       </div>

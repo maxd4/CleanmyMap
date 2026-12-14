@@ -115,7 +115,7 @@ export function FrenchAnnualImpactComparison({ series, isFrench = true }: {
                 <p className="mt-1">{reference.provenance[isFrench ? "fr" : "en"]} · {reference.version}</p>
                 <p className="mt-1">{reference.limitations[isFrench ? "fr" : "en"]}</p>
                 {reference.sourceUrls.map((url) => safeHttpUrl(url)
-                  ? <a className="mt-1 block break-all text-rose-800 underline" href={url} key={url} rel="noreferrer" target="_blank">{text.openSource}: {url}</a>
+                  ? <a className="mt-1 block break-all text-rose-800 underline" href={url} key={url} rel="noopener noreferrer" target="_blank" aria-describedby="cmm-new-tab-hint">{text.openSource}: {url}</a>
                   : null)}
               </details>
             </th>

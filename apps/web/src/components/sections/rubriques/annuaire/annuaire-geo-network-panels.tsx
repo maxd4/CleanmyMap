@@ -58,7 +58,7 @@ export function AnnuaireIncidentRelationsPanel({
           ) : null}
         </div>
       </div>
-      {selectedEntity.publicAddressLabel ? <p className="text-xs cmm-text-primary">{fr ? "Adresse" : "Address"} : {selectedEntity.publicAddressSource ? <a href={selectedEntity.publicAddressSource} target="_blank" rel="noopener noreferrer" className="underline">{selectedEntity.publicAddressLabel}</a> : selectedEntity.publicAddressLabel}{!selectedEntity.coords ? " · " + (fr ? "Géocodage non établi" : "Geocode not established") : ""}</p> : null}
+      {selectedEntity.publicAddressLabel ? <p className="text-xs cmm-text-primary">{fr ? "Adresse" : "Address"} : {selectedEntity.publicAddressSource ? <a href={selectedEntity.publicAddressSource} target="_blank" rel="noopener noreferrer" className="underline" aria-describedby="cmm-new-tab-hint">{selectedEntity.publicAddressLabel}</a> : selectedEntity.publicAddressLabel}{!selectedEntity.coords ? " · " + (fr ? "Géocodage non établi" : "Geocode not established") : ""}</p> : null}
       {incidentRelations.length === 0 ? (
         <p className="text-xs cmm-text-secondary">
           {fr

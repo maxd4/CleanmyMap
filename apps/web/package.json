@@ -14,6 +14,7 @@
     "build:clean": "node ../../scripts/dev/clean-dev-cache.mjs && npm run build",
     "start": "next start",
     "lint": "eslint src --max-warnings=0",
+    "check:link-opening-policy": "node scripts/check-link-opening-policy.mjs",
     "typecheck": "next typegen && tsc --noEmit --pretty false",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage --pool=forks --maxWorkers=4",

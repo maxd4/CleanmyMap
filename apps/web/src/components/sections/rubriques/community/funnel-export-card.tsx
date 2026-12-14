@@ -10,9 +10,9 @@ function CommunityFunnelExportCard() {
  <a
  href="/api/community/funnel.csv?days=90&limit=600"
  target="_blank"
- rel="noreferrer"
+ rel="noopener noreferrer"
  className="rounded-lg border border-slate-300 bg-white px-3 py-2 cmm-text-caption font-semibold cmm-text-secondary transition hover:bg-slate-100"
- >
+  aria-describedby="cmm-new-tab-hint">
  Export CSV funnel community
  </a>
  </div>

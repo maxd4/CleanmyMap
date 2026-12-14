@@ -52,8 +52,8 @@ export function RouteList({
                     className="inline-flex items-center gap-1 rounded-full border border-emerald-200/14 bg-emerald-400/10 px-3 py-1.5 cmm-text-small font-semibold text-emerald-50/88 transition hover:border-emerald-200/30 hover:bg-emerald-400/16"
                     href={`https://www.google.com/maps/search/?api=1&query=${item.latitude},${item.longitude}`}
                     target="_blank"
-                    rel="noreferrer"
-                  >
+                    rel="noopener noreferrer"
+                   aria-describedby="cmm-new-tab-hint">
                     {fr ? "Ouvrir GPS" : "Open GPS"}
                   </a>
                 ) : null}

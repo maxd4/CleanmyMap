@@ -23,7 +23,7 @@ export function ThemeVisualBlock({ locale, theme }: { locale: LearnLocale; theme
         ))}
       </div>
       <p className="flex items-start gap-2 cmm-text-small cmm-text-primary"><ShieldAlert size={18} className="shrink-0" aria-hidden="true" />{locale === "fr" ? "Ne pas manipuler un déchet inconnu ou dangereux lors d’une collecte. Le signaler." : "Do not handle unknown or hazardous waste during a cleanup. Report it."}</p>
-      <a href="https://quefairedemesdechets.ademe.fr/categories/emballages/" className="cmm-text-small font-semibold underline cmm-text-primary" target="_blank" rel="noopener noreferrer">{locale === "fr" ? "Consignes de tri · ADEME" : "Sorting guidance · ADEME"}</a>
+      <a href="https://quefairedemesdechets.ademe.fr/categories/emballages/" className="cmm-text-small font-semibold underline cmm-text-primary" target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">{locale === "fr" ? "Consignes de tri · ADEME" : "Sorting guidance · ADEME"}</a>
     </CmmCard>
   );
   if (theme !== "compost") return null;
@@ -40,7 +40,7 @@ export function ThemeVisualBlock({ locale, theme }: { locale: LearnLocale; theme
         <div className="rounded-xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)] p-3"><h4 className="font-bold cmm-text-primary">{locale === "fr" ? "Trop humide / mauvaises odeurs" : "Too wet / unpleasant smells"}</h4><p className="cmm-text-small cmm-text-secondary">{locale === "fr" ? "Ajouter des matières sèches et aérer." : "Add dry materials and aerate."}</p></div>
         <div className="rounded-xl border border-[color:var(--border-default)] bg-[color:var(--bg-elevated)] p-3"><h4 className="font-bold cmm-text-primary">{locale === "fr" ? "Trop sec" : "Too dry"}</h4><p className="cmm-text-small cmm-text-secondary">{locale === "fr" ? "Humidifier progressivement et mélanger." : "Moisten gradually and mix."}</p></div>
       </div>
-      <a href="https://agirpourlatransition.ademe.fr/particuliers/reduire-dechets/composter-pailler/regles-pour-reussir-compost" className="cmm-text-small font-semibold underline cmm-text-primary" target="_blank" rel="noopener noreferrer">{locale === "fr" ? "Réussir son compost · ADEME" : "Composting guidance · ADEME"}</a>
+      <a href="https://agirpourlatransition.ademe.fr/particuliers/reduire-dechets/composter-pailler/regles-pour-reussir-compost" className="cmm-text-small font-semibold underline cmm-text-primary" target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">{locale === "fr" ? "Réussir son compost · ADEME" : "Composting guidance · ADEME"}</a>
     </CmmCard>
   );
 }

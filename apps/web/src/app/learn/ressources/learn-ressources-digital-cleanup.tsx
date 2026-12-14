@@ -76,9 +76,9 @@ export function LearnMailboxCleanupSection({ locale }: { locale: LearnLocale }) 
             <a
               href="https://support.google.com/mail/answer/15621070?co=GENIE.Platform%3DDesktop&hl=fr"
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-amber-200 bg-amber-100 px-4 py-2 text-sm font-black text-amber-900 transition hover:-translate-y-[1px] hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70"
-            >
+             aria-describedby="cmm-new-tab-hint">
               {locale === "fr" ? "Aide Gmail" : "Gmail help"}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </a>

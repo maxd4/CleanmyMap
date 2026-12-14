@@ -84,7 +84,7 @@ export function SpogomiLocationPicker({
         </output>
       </div>
       {googleMapsHref ? (
-        <a href={googleMapsHref} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-emerald-800 underline decoration-emerald-300 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+        <a href={googleMapsHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-emerald-800 underline decoration-emerald-300 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500" aria-describedby="cmm-new-tab-hint">
           Ouvrir ce point dans Google Maps <ExternalLink size={15} aria-hidden="true" />
         </a>
       ) : null}

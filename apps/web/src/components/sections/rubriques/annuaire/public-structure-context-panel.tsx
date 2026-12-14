@@ -13,7 +13,7 @@ function SourceLink({ id, fr }: { id: string; fr: boolean }) {
   if (!source) return null;
   return (
     <li className="break-words">
-      <a href={source.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 cmm-text-info focus-visible:ring-2 focus-visible:ring-violet-500">
+      <a href={source.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 cmm-text-info focus-visible:ring-2 focus-visible:ring-violet-500" aria-describedby="cmm-new-tab-hint">
         {source.label}
       </a>
       <span className="block cmm-text-secondary">

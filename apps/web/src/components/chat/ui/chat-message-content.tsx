@@ -26,7 +26,7 @@ export function ChatMessageContent({ content, tone }: ChatMessageContentProps) {
               "underline decoration-current underline-offset-2 break-words",
               isLight ? "text-pink-700 hover:text-pink-900" : "text-pink-300 hover:text-pink-200",
             )}
-          >
+           aria-describedby="cmm-new-tab-hint">
             {part.value}
           </a>
         ) : (

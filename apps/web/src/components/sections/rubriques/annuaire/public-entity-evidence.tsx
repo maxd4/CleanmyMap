@@ -10,7 +10,7 @@ import { DrawerSection } from "./public-directory-details";
 export type OpenPublicEntity = (ref: CanonicalPublicEntityRef) => void;
 export function PublicEvidenceLink({ url, children }: { url?: string | null; children: ReactNode }) {
   return url && isSafeHttpUrl(url) && !isPrivateOrUnauthorizedInviteUrl(url)
-    ? <a href={url} target="_blank" rel="noopener noreferrer" className="break-words cmm-text-info underline underline-offset-2">{children}</a>
+    ? <a href={url} target="_blank" rel="noopener noreferrer" className="break-words cmm-text-info underline underline-offset-2" aria-describedby="cmm-new-tab-hint">{children}</a>
     : <span>{children}</span>;
 }
 export function PublicEntityLink({ entity, onOpen, children }: { entity: CanonicalPublicEntityRef; onOpen?: OpenPublicEntity; children: ReactNode }) {

@@ -222,7 +222,7 @@ export function ParisNetwork3DBubble({
         {actor.schoolProfile ? <section className="space-y-1">
           <p>UAI : {actor.schoolProfile.uai} · {actor.schoolProfile.level === "lycee_general" ? "Lycée général" : "École élémentaire"} · {actor.schoolProfile.sector === "public" ? "Public" : "Privé hors contrat"}</p>
           {new Set(actor.schoolProfile.addresses.map(a => a.label)).size > 1 ? <p className="text-amber-300">{fr ? "Adresses divergentes, à confirmer." : "Conflicting addresses, to confirm."}</p> : null}
-          <ul>{actor.schoolProfile.addresses.map(a => <li key={a.sourceUrl}><a href={a.sourceUrl} target="_blank" rel="noreferrer" className="underline">{a.label} (source)</a></li>)}</ul>
+          <ul>{actor.schoolProfile.addresses.map(a => <li key={a.sourceUrl}><a href={a.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline" aria-describedby="cmm-new-tab-hint">{a.label} (source)</a></li>)}</ul>
         </section> : null}
         {getScheduledOperationsForActor(actor.id).map(op => <details key={op.id} className="rounded-lg border border-amber-400/30 p-2"><summary className="cursor-pointer font-semibold text-amber-300">{op.label} · {fr ? "programmée" : "scheduled"}</summary><div className="mt-2"><ScheduledOperationDetails operation={op} fr={fr}/></div></details>)}
         {/* 3b. Financement (uniquement si documenté) */}
@@ -238,7 +238,7 @@ export function ParisNetwork3DBubble({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-bold text-emerald-200 underline decoration-emerald-400/50 underline-offset-2 hover:text-white"
-                >
+                 aria-describedby="cmm-new-tab-hint">
                   <span>{fr ? "Source" : "Source"}</span>
                   <ExternalLink size={10} aria-hidden="true" />
                 </a>
@@ -299,7 +299,7 @@ export function ParisNetwork3DBubble({
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-bold text-sky-200 underline decoration-sky-400/50 underline-offset-2 hover:text-white"
-                  >
+                   aria-describedby="cmm-new-tab-hint">
                     <span>{ch.label}</span>
                     <ExternalLink size={11} aria-hidden="true" />
                   </a>
@@ -323,7 +323,7 @@ export function ParisNetwork3DBubble({
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-bold text-violet-200 underline decoration-violet-400/50 underline-offset-2 hover:text-white"
-                  >
+                   aria-describedby="cmm-new-tab-hint">
                     <span>{ch.label}</span>
                     <ExternalLink size={11} aria-hidden="true" />
                   </a>
@@ -347,7 +347,7 @@ export function ParisNetwork3DBubble({
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-bold text-white underline decoration-violet-400/50 underline-offset-2 hover:text-violet-200"
-                  >
+                   aria-describedby="cmm-new-tab-hint">
                     <span>{fr ? "Site web officiel" : "Official website"}</span>
                     <ExternalLink size={11} aria-hidden="true" />
                   </a>
@@ -360,7 +360,7 @@ export function ParisNetwork3DBubble({
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-semibold text-slate-200 underline decoration-white/30 underline-offset-2 hover:text-white"
-                  >
+                   aria-describedby="cmm-new-tab-hint">
                     <span>{ch.label}</span>
                     <ExternalLink size={11} aria-hidden="true" />
                   </a>
@@ -381,7 +381,7 @@ export function ParisNetwork3DBubble({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline hover:text-slate-200"
-              >
+               aria-describedby="cmm-new-tab-hint">
                 Source : {actor.provenance.sourceLabel}
               </a>
             ) : (

@@ -41,7 +41,7 @@ export function AnnuaireActorCard({row,fr,compact,onOpen,onMap,onInstitution}:Pr
       {onMap&&row.canLocate&&row.mapId?<CmmButton type="button" size="sm" tone="tertiary" variant="ghost" ariaLabel={(fr?"Localiser ":"Locate ")+name} onClick={()=>onMap(row.mapId!)}><MapPin size={16} aria-hidden="true"/></CmmButton>:null}
       {onMap&&row.mapId?<CmmButton type="button" size="sm" tone="tertiary" variant="ghost" ariaLabel={(fr?"Explorer le réseau de ":"Explore network of ")+name} onClick={()=>onMap(row.mapId!)}><Network size={16} aria-hidden="true"/></CmmButton>:null}
       {onInstitution&&p.identity.institutionId?<CmmButton type="button" size="sm" tone="tertiary" variant="ghost" ariaLabel={(fr?"Voir dans les services publics : ":"View public services: ")+name} onClick={()=>onInstitution(p.identity.institutionId!)}><Landmark size={16} aria-hidden="true"/></CmmButton>:null}
-      {row.destination?<CmmButton asChild size="sm" tone="tertiary" variant="ghost" ariaLabel={(fr?"Ouvrir le canal public de ":"Open public channel of ")+name}><a href={row.destination} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true"/></a></CmmButton>:null}
+      {row.destination?<CmmButton asChild size="sm" tone="tertiary" variant="ghost" ariaLabel={(fr?"Ouvrir le canal public de ":"Open public channel of ")+name}><a href={row.destination} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint"><ExternalLink size={16} aria-hidden="true"/></a></CmmButton>:null}
     </div>
   </CmmCard>;
 }

@@ -14,7 +14,7 @@ import { ActionFormalitiesEmailComposer } from "./action-formalities-email-compo
 const ARRONDISSEMENTS = Array.from({ length: 20 }, (_, i) => i + 1);
 
 function SourceLink({ source }: { source: ParisContactSource }) {
-  return <p className="break-words text-xs text-emerald-900/75">Source : <a className="underline" href={source.url} target="_blank" rel="noreferrer">{source.title}</a> · vérifiée le {source.verifiedOn}</p>;
+  return <p className="break-words text-xs text-emerald-900/75">Source : <a className="underline" href={source.url} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">{source.title}</a> · vérifiée le {source.verifiedOn}</p>;
 }
 
 function areaLabel(numbers: readonly number[]) {
@@ -56,7 +56,7 @@ export function ActionFormalitiesParisContactPanel({
       </CmmDisclosure>
       {municipalNeeds.length ? <>
       <p className="text-sm font-semibold">Canal recommandé : formulaire officiel pour les demandes courantes. Les champs effectivement proposés restent à vérifier lors de la saisie.</p>
-      <a href={PARIS_CLEANING_FORM_URL} target="_blank" rel="noreferrer" className="cmm-button max-w-full whitespace-normal" data-cmm-button-tone="primary" data-cmm-button-size="sm" data-cmm-button-variant="pill">Ouvrir le formulaire officiel Paris.fr</a>
+      <a href={PARIS_CLEANING_FORM_URL} target="_blank" rel="noopener noreferrer" className="cmm-button max-w-full whitespace-normal" data-cmm-button-tone="primary" data-cmm-button-size="sm" data-cmm-button-variant="pill" aria-describedby="cmm-new-tab-hint">Ouvrir le formulaire officiel Paris.fr</a>
       {summary ? <div className="space-y-1"><textarea aria-label="Informations à préparer" readOnly value={summary} rows={5} className="w-full rounded-lg border bg-white p-2 text-sm" /><button type="button" className="cmm-button" onClick={async () => { try { await navigator.clipboard.writeText(summary); setCopyState("copied"); } catch { setCopyState("failed"); } }}>Copier les informations</button><p role="status" className="text-xs">{copyState === "copied" ? "Informations copiées." : copyState === "failed" ? "Sélectionnez le texte pour le copier." : ""}</p></div> : null}
       <CmmDisclosure summary="Contact complémentaire, relance ou formulaire indisponible" tone="sky" size="sm">
       {areaUnknown || !support.divisions.length ? <p role="status" className="text-sm text-amber-950">Aucune division identifiée. Précisez le secteur ou utilisez le formulaire officiel.</p> :
@@ -81,14 +81,14 @@ export function ActionFormalitiesParisContactPanel({
                   <ActionFormalitiesEmailComposer key={`${draftKey}:${contact.id}:${areaLabel(emailScope)}:${municipalNeeds.join(",")}`} formality={contactFormality} actionData={action} recipientEmail={contact.email} contactScope={areaLabel(emailScope)} needs={municipalNeeds} />
                 </CmmDisclosure> : null}
               </> : null}
-              {uncovered.length ? <p className="text-xs">Pas de courriel vérifié pour {areaLabel(uncovered)}. Téléphone ou <a href={contact.officialChannel.url} target="_blank" rel="noreferrer" className="underline">canal officiel</a>.</p> : null}
+              {uncovered.length ? <p className="text-xs">Pas de courriel vérifié pour {areaLabel(uncovered)}. Téléphone ou <a href={contact.officialChannel.url} target="_blank" rel="noopener noreferrer" className="underline" aria-describedby="cmm-new-tab-hint">canal officiel</a>.</p> : null}
             </article>;
           })}
         </div>}
       </CmmDisclosure>
       </> : null}
       {needs.includes("communication") ? <CmmDisclosure summary={`Mairies · relais facultatifs (${support.townHalls.length})`} tone="emerald" size="sm">
-        {support.townHalls.length ? <ul className="space-y-2">{support.townHalls.map(hall => <li key={hall.id} className="min-w-0 rounded-lg bg-white p-2 text-sm"><p className="font-semibold">{hall.label} · {areaLabel(hall.arrondissements)}</p><p>{hall.administrativeAddress} (administrative)</p><p><a href={`tel:${hall.phone.replaceAll(" ","")}`} className="underline">{hall.phone}</a> · <a href={hall.officialChannel} target="_blank" rel="noreferrer" className="underline">Site officiel</a></p><SourceLink source={hall.source}/></li>)}</ul> : <p role="status" className="text-sm">Aucune mairie identifiée pour la sélection.</p>}
+        {support.townHalls.length ? <ul className="space-y-2">{support.townHalls.map(hall => <li key={hall.id} className="min-w-0 rounded-lg bg-white p-2 text-sm"><p className="font-semibold">{hall.label} · {areaLabel(hall.arrondissements)}</p><p>{hall.administrativeAddress} (administrative)</p><p><a href={`tel:${hall.phone.replaceAll(" ","")}`} className="underline">{hall.phone}</a> · <a href={hall.officialChannel} target="_blank" rel="noopener noreferrer" className="underline" aria-describedby="cmm-new-tab-hint">Site officiel</a></p><SourceLink source={hall.source}/></li>)}</ul> : <p role="status" className="text-sm">Aucune mairie identifiée pour la sélection.</p>}
       </CmmDisclosure> : null}
       {needs.includes("association") ? <CmmDisclosure summary={`Associations et réseaux pertinents (${support.associations.length})`} tone="emerald" size="sm">
         <p className="mb-2 text-xs">Pistes de contact selon le périmètre documenté. Aucun partenariat ni prêt de matériel présumé.</p>
@@ -97,7 +97,7 @@ export function ActionFormalitiesParisContactPanel({
           <p>{actor.parisZone.label} · secteur concerné : {areaLabel(matchedArrondissements)}</p>
           <p className="text-xs">{actor.activities.join(" · ")}</p>
           <SourceLink source={{title:actor.provenance.sourceLabel,url:actor.provenance.sourceUrl,verifiedOn:actor.verifiedAt}}/>
-          <a href={contact.url} className="underline" target="_blank" rel="noreferrer">{contact.label}</a>
+          <a href={contact.url} className="underline" target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">{contact.label}</a>
           {contact.email ? <p className="break-all"><a href={`mailto:${contact.email}`} className="underline">{contact.email}</a></p> : <p className="text-xs">Aucun courriel vérifié ; utiliser le canal officiel.</p>}
           <SourceLink source={contact.source}/>
           {contact.equipmentNote ? <p className="text-xs">{contact.equipmentNote}</p> : null}

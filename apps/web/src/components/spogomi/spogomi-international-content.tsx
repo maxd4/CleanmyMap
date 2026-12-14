@@ -187,9 +187,9 @@ export function SpogomiInternationalContent({
                     <a
                       href={event.sourceUrl}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-emerald-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                    >
+                     aria-describedby="cmm-new-tab-hint">
                       {copy.source}: {event.sourceLabel}
                       <ExternalLink size={14} aria-hidden="true" />
                     </a>
@@ -236,9 +236,9 @@ export function SpogomiInternationalContent({
                   <a
                     href={item.href}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex min-h-10 items-center gap-2 text-sm font-bold text-emerald-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                  >
+                   aria-describedby="cmm-new-tab-hint">
                     {item.sourceLabel}
                     <ExternalLink size={14} aria-hidden="true" />
                   </a>
@@ -261,9 +261,9 @@ export function SpogomiInternationalContent({
                   <a
                     href={source.href}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="inline-flex min-h-10 items-center gap-2 font-bold text-emerald-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                  >
+                   aria-describedby="cmm-new-tab-hint">
                     {source.label[locale]}
                     <ExternalLink size={15} aria-hidden="true" />
                   </a>

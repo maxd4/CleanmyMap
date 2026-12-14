@@ -84,7 +84,7 @@ export function HomeFooter() {
               target="_blank"
               rel="noopener noreferrer"
               className="cmm-footer-contact-link group rounded-xl border border-slate-700/80 bg-slate-950/55 transition-all hover:border-slate-500 hover:bg-slate-900/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50"
-            >
+             aria-describedby="cmm-new-tab-hint">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900/70 transition-colors group-hover:bg-slate-800/80">
                 <InstagramMark size={18} className="h-4 w-4 text-white" />
               </div>
@@ -98,7 +98,7 @@ export function HomeFooter() {
               target="_blank"
               rel="noopener noreferrer"
               className="cmm-footer-contact-link group rounded-xl border border-slate-700/80 bg-slate-950/55 transition-all hover:border-slate-500 hover:bg-slate-900/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-300/50"
-            >
+             aria-describedby="cmm-new-tab-hint">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900/70 transition-colors group-hover:bg-slate-800/80">
                 <GitBranch className="h-4 w-4 text-white" aria-hidden="true" />
               </div>

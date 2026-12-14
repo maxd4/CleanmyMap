@@ -55,7 +55,7 @@ function AnnuaireDrawerOverviewSection({
           <p className="text-xs font-semibold cmm-text-secondary">{fr ? "Adresse publique documentée" : "Documented public address"}</p>
           <p className="text-sm font-semibold cmm-text-primary">{entry.publicAddress.label}</p>
           <p className="mt-1 text-xs cmm-text-secondary">{fr ? "Adresse d'établissement ; ne vaut pas autorisation d'accès ou de dépôt." : "Establishment address; not permission to enter or drop off waste."}</p>
-          {normalizePublicWebUrl(entry.publicAddress.sourceUrl) ? <a href={normalizePublicWebUrl(entry.publicAddress.sourceUrl)!} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs cmm-text-primary underline">{fr ? "Source consultée le" : "Source checked on"} {entry.publicAddress.checkedAt}</a> : null}
+          {normalizePublicWebUrl(entry.publicAddress.sourceUrl) ? <a href={normalizePublicWebUrl(entry.publicAddress.sourceUrl)!} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs cmm-text-primary underline" aria-describedby="cmm-new-tab-hint">{fr ? "Source consultée le" : "Source checked on"} {entry.publicAddress.checkedAt}</a> : null}
         </div>
       ) : entry.provenance === "editorial_seed" ? (
         <div className="rounded-xl border border-dashed border-[var(--cmm-surface-border)] p-3 text-xs cmm-text-secondary">
@@ -264,7 +264,7 @@ function AnnuaireDrawerContactsSection({
             variant="default"
             ariaLabel={`${fr ? "Consulter le site" : "Visit website"} — ${entry.name}`}
           >
-            <a href={websiteUrl} target="_blank" rel="noopener noreferrer">
+            <a href={websiteUrl} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">
               <Globe size={16} className="mr-2" aria-hidden="true" />
               {fr ? "Consulter le site" : "Visit website"}
             </a>
@@ -281,7 +281,7 @@ function AnnuaireDrawerContactsSection({
             {fr ? "Site indisponible" : "Website unavailable"}
           </CmmButton>
         )}
-        {extraChannels.map(channel=><a key={channel.url} href={channel.url} target="_blank" rel="noopener noreferrer" className="underline cmm-text-info">{channel.label}</a>)}
+        {extraChannels.map(channel=><a key={channel.url} href={channel.url} target="_blank" rel="noopener noreferrer" className="underline cmm-text-info" aria-describedby="cmm-new-tab-hint">{channel.label}</a>)}
         {publicDestination ? (
           <CmmButton
             asChild
@@ -289,7 +289,7 @@ function AnnuaireDrawerContactsSection({
             variant="default"
             ariaLabel={`${publicDestination.label} — ${entry.name}`}
           >
-            <a href={publicDestination.url} target="_blank" rel="noopener noreferrer">
+            <a href={publicDestination.url} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">
               <MessageSquare size={16} className="mr-2" aria-hidden="true" />
               {isEditorial
                 ? fr
@@ -350,7 +350,7 @@ function AnnuaireDrawerSourcesSection({
                 rel="noopener noreferrer"
                 aria-label={`${resource.label} — ${entry.name}`}
                 className="block rounded-xl border border-[var(--cmm-surface-border)] p-3 hover:border-violet-500/40"
-              >
+               aria-describedby="cmm-new-tab-hint">
                 <p className="text-sm font-semibold cmm-text-primary">{resource.label}</p>
                 {resource.description ? (
                   <p className="mt-1 text-xs cmm-text-secondary">{resource.description}</p>

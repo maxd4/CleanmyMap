@@ -39,7 +39,8 @@ describe("exportFormAsPdf", () => {
     vi.stubGlobal("window", { open });
 
     expect(exportFormAsPdf(form, "Camille Martin")).toBe(true);
-    expect(open).toHaveBeenCalledWith("", "_blank", "noopener,noreferrer");
+    expect(open).toHaveBeenCalledWith("", "_blank");
+    expect(popup.opener).toBeNull();
     expect(popup.document.open).toHaveBeenCalledOnce();
     expect(popup.document.write).toHaveBeenCalledOnce();
     expect(popup.document.close).toHaveBeenCalledOnce();

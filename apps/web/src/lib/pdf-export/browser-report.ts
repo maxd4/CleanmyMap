@@ -33,7 +33,9 @@ export function assertReportRendererCompatibility(payload: PdfReportPayload): vo
 }
 
 export function prepareReportWindow(): Window | null {
-  return window.open("", "_blank");
+  const reportWindow = window.open("", "_blank");
+  if (reportWindow) reportWindow.opener = null;
+  return reportWindow;
 }
 
 export function renderReportWindow(

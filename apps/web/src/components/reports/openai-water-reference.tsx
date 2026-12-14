@@ -38,7 +38,7 @@ export function OpenAiWaterQueryReference({ count, region, isFrench = true }: { 
     <p className="mt-3 text-xs text-slate-600">{isFrench
       ? "Énergie totale par interaction : médiane 0,33 Wh, moyenne 2,9 Wh, P90 2,7 Wh. Les composantes d’eau ont des distributions marginales distinctes et ne s’additionnent pas. Eau indirecte uniquement pour la référence américaine sélectionnée. L’étude inclut des interactions texte, image et audio, ainsi que l’énergie des serveurs, du refroidissement et de la capacité inactive; elle exclut entraînement et fabrication. Ces valeurs ne définissent aucun facteur universel par token. "
       : "Total energy per interaction: median 0.33 Wh, mean 2.9 Wh, P90 2.7 Wh. Water components have distinct marginal distributions and are not added together. Indirect water applies only to the selected US reference. The study includes text, image and audio interactions, and server, cooling and idle-capacity energy; it excludes training and manufacturing. These values do not define a universal per-token factor. "}
-      <a className="underline" href={reference.sourceUrl} target="_blank" rel="noreferrer">{isFrench ? "Source : OpenAI, 9 décembre 2026, tableau 1" : "Source: OpenAI, December 9, 2026, Table 1"} ({reference.statistics[0]?.totalEnergy.factorVersion}).</a></p>
+      <a className="underline" href={reference.sourceUrl} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">{isFrench ? "Source : OpenAI, 9 décembre 2026, tableau 1" : "Source: OpenAI, December 9, 2026, Table 1"} ({reference.statistics[0]?.totalEnergy.factorVersion}).</a></p>
   </CmmCard>;
 }
 
@@ -48,6 +48,6 @@ export function OpenAiDirectWaterReference({ estimate, isFrench }: { estimate: P
   const { liters, itEnergyKwh, litersPerKwhIt, factors } = reference;
   return <div className="mt-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-700" aria-label={isFrench ? "Référence eau directe du scénario bas" : "Low-energy direct water reference"}>
     <p><strong>{isFrench ? "Référence eau directe du scénario bas" : "Low-energy direct water reference"} : {format(liters, isFrench)} L.</strong> {format(itEnergyKwh, isFrench)} kWh IT × {format(litersPerKwhIt, isFrench)} L/kWh IT.</p>
-    <p className="mt-1 text-xs">{isFrench ? "Proxy indépendant calculé avec l’énergie basse et le rapport des moyennes OpenAI. Ce n’est pas une WUE basse ou médiane, ni une mesure personnelle. Le total d’eau reste inchangé." : "Independent proxy using low IT energy and the ratio of OpenAI’s means. It is not a low or median WUE or a personal measurement. Total water remains unchanged."} <a className="underline" href={reference.sourceUrl} target="_blank" rel="noreferrer">OpenAI, 2026-12-09 ({factors[0]?.version})</a>.</p>
+    <p className="mt-1 text-xs">{isFrench ? "Proxy indépendant calculé avec l’énergie basse et le rapport des moyennes OpenAI. Ce n’est pas une WUE basse ou médiane, ni une mesure personnelle. Le total d’eau reste inchangé." : "Independent proxy using low IT energy and the ratio of OpenAI’s means. It is not a low or median WUE or a personal measurement. Total water remains unchanged."} <a className="underline" href={reference.sourceUrl} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">OpenAI, 2026-12-09 ({factors[0]?.version})</a>.</p>
   </div>;
 }

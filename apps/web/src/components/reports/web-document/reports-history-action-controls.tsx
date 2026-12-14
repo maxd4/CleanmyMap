@@ -286,8 +286,8 @@ function HistoryPublicationFeedback({
         className="mt-2 inline-block font-semibold underline"
         href={publicationPreview.documentUrl}
         target="_blank"
-        rel="noreferrer"
-      >
+        rel="noopener noreferrer"
+       aria-describedby="cmm-new-tab-hint">
         Consulter le document réellement accessible
       </a>
     </CmmFeedback>

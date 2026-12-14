@@ -29,7 +29,7 @@ function SupportQuestion({ question, locale, index }: { question: QuizSchoolKitQ
         <div><dt className="font-semibold cmm-text-primary">{fr ? "Explication courte" : "Short explanation"}</dt><dd lang="fr" className="cmm-text-body">{question.explanation}</dd></div>
         <div className="rounded-xl bg-[color:var(--bg-muted)] p-3"><dt className="font-semibold cmm-text-primary">{fr ? "À retenir" : "Takeaway"}</dt><dd lang="fr" className="cmm-text-body">{question.takeaway}</dd></div>
       </dl>
-      {status?.kind === "source" ? <a href={status.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold underline underline-offset-2 cmm-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600"><span lang="fr">{status.label}</span><ArrowRight size={14} aria-hidden="true" /></a> : null}
+      {status?.kind === "source" ? <a href={status.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold underline underline-offset-2 cmm-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600" aria-describedby="cmm-new-tab-hint"><span lang="fr">{status.label}</span><ArrowRight size={14} aria-hidden="true" /></a> : null}
     </CmmCard>
   );
 }

@@ -27,7 +27,7 @@ export function PublicCleanlinessCoverageTable({ dataset, fr, onSelect }: { data
           <td className="border-b border-white/10 p-2">{renderNodes(row.dpe)}</td><td className="border-b border-white/10 p-2">{renderNodes(row.dpmp)}</td>
           <td className="border-b border-white/10 p-2">{renderNodes([...row.dgs, ...row.dgaep])}{renderHolders(row.delegates)}</td>
           <td className="border-b border-white/10 p-2">{renderNodes(row.reqRoles)}{renderHolders(row.reqHolders)}</td><td className="border-b border-white/10 p-2">{renderNodes(row.field)}</td>
-          <td className="border-b border-white/10 p-2">{row.contacts.length ? row.contacts.map(c => <a key={c.label + c.url} href={c.url} target="_blank" rel="noreferrer" className="block text-sky-200 underline">{c.kind === 'official_portal' ? labels.portal : c.label}</a>) : labels.unknown}</td>
+          <td className="border-b border-white/10 p-2">{row.contacts.length ? row.contacts.map(c => <a key={c.label + c.url} href={c.url} target="_blank" rel="noopener noreferrer" className="block text-sky-200 underline" aria-describedby="cmm-new-tab-hint">{c.kind === 'official_portal' ? labels.portal : c.label}</a>) : labels.unknown}</td>
           <td className="border-b border-white/10 p-2">{(Object.keys(row.gaps) as (keyof typeof row.gaps)[]).filter(key => row.gaps[key]).map(key => labels.gapNames[key]).join(', ') || (fr ? 'Aucune dans ce périmètre' : 'None in this scope')}</td>
         </tr>)}</tbody>
       </table>

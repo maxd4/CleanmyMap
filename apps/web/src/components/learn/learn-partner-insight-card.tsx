@@ -134,7 +134,7 @@ export function LearnPartnerInsightCard({
         </div>
 
         <CmmButton asChild tone="secondary" variant="pill" className="min-h-11 px-4 py-2.5 cmm-text-caption font-black uppercase tracking-[0.16em]">
-          <a href={sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`${sourceName[locale]} - ${buttonLabel}`}>
+          <a href={sourceUrl} target="_blank" rel="noopener noreferrer" aria-label={`${sourceName[locale]} - ${buttonLabel}`} aria-describedby="cmm-new-tab-hint">
             {buttonLabel}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </a>

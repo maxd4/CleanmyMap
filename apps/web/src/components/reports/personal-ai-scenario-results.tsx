@@ -119,7 +119,7 @@ export function PersonalAiScenarioResults({ matrix, selectedProfileId, onProfile
         if (!architecture) return [];
         return [<li key={entry}>{entry}: {evidenceLabel(architecture.evidence, false, isFrench)} — {architecture.activeParametersBillion} B actifs / {architecture.totalParametersBillion} B totaux; {isFrench ? "confiance" : "confidence"}: {architecture.confidence ?? (isFrench ? "non fournie" : "not provided")}; {isFrench ? "revue" : "reviewed"}: {architecture.reviewedOn ?? (isFrench ? "non datée" : "undated")}</li>];
       })}</ul>
-      {sources.length > 0 && <ul aria-label={text.sources} className="mt-3 space-y-1 text-sm">{sources.map((source) => <li key={source}>{isHttpUrl(source) ? <a href={source} target="_blank" rel="noreferrer" className="break-all text-rose-800 underline">{source}</a> : <span>{source}</span>}</li>)}</ul>}
+      {sources.length > 0 && <ul aria-label={text.sources} className="mt-3 space-y-1 text-sm">{sources.map((source) => <li key={source}>{isHttpUrl(source) ? <a href={source} target="_blank" rel="noopener noreferrer" className="break-all text-rose-800 underline" aria-describedby="cmm-new-tab-hint">{source}</a> : <span>{source}</span>}</li>)}</ul>}
       <ScientificTraceDetails isFrench={isFrench} trace={{ matrix: matrix.scientificTrace, profile: scenario.usageProfile, hosting: scenario.hosting, architectures: scenario.architectures, individualComparisons: scenario.individualComparisons.map(({ id, source, result }) => ({ id, source, trace: result.scientificTrace })), results: Object.fromEntries(entries.map((key) => [key, scenario.results[key].scientificTrace])), limits: scenario.limits }} />
     </details>
   </section>;
