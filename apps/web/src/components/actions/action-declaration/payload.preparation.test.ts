@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyPreparationDataToForm, buildCreateActionPayload, buildPreparationDataFromForm, createInitialFormState } from "./payload";
 import { buildBaseForm } from "./payload.test-fixtures";
+import { resolveActionExpectedParticipants } from "@/lib/actions/preparation-contract";
 
 describe("action declaration payload données de préparation", () => {
   it("persists an explicit plogging selection and keeps old actions unselected", () => {
@@ -161,10 +162,15 @@ describe("action declaration payload données de préparation", () => {
       initiator: { kind: "external_structure", organizerType: "school", name: "Université Exemple" },
       partners: [{ organizerType: "local_authority", name: "Ville Exemple", role: "logistics" }],
       participantOrigins: [{ category: "Étudiants volontaires" }],
+      primaryExpectedParticipants: 7,
+      independentExpectedParticipants: 2,
+      expectedTeamCount: 3,
+      coorganizers: [{ structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e", organizerType: "association", organizerId: "association-verified", name: "Collectif local", expectedParticipants: 4 }],
     };
     const preparation = buildPreparationDataFromForm(form);
     const hydrated = applyPreparationDataToForm(createInitialFormState("Alice", "action"), preparation);
     expect(hydrated.organizationalRelations).toEqual(form.organizationalRelations);
+    expect(resolveActionExpectedParticipants({ legacyTotal: Number(hydrated.volunteersCount), relations: hydrated.organizationalRelations })).toEqual({ primary: 7, total: 13 });
   });
 
   it("round-trips explicit organizer reference provenance without inferring it for older drafts", () => {

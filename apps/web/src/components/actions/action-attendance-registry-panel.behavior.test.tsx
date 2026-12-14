@@ -39,6 +39,14 @@ async function setInput(input: HTMLInputElement, value: string) {
   });
 }
 
+async function setSelect(select: HTMLSelectElement, value: string) {
+  await act(async () => {
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await Promise.resolve();
+  });
+}
+
 function fieldInput(host: HTMLElement, labelText: string): HTMLInputElement | null {
   return [...host.querySelectorAll<HTMLElement>(".cmm-field")]
     .find((field) => field.querySelector("label")?.textContent?.includes(labelText))
@@ -53,6 +61,100 @@ afterEach(() => {
 });
 
 describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
+  it("synchronizes structure callbacks only after member_add and assign_structure succeed, retaining both for conflict retries", async () => {
+    const orgA = "org-a";
+    const orgB = "org-b";
+    let roster = [{ ...entry("entry-1", "Alex Martin"), planning_structure_key: orgA }];
+    const requestBodies: Array<Record<string, unknown>> = [];
+    const callbackOrder: string[] = [];
+    const failedByOperation = new Map<string, number>([["member_add", 1], ["assign_structure", 1]]);
+    const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        requestBodies.push(body);
+        const operation = String(body.operation);
+        if ((failedByOperation.get(operation) ?? 0) > 0) {
+          failedByOperation.set(operation, (failedByOperation.get(operation) ?? 0) - 1);
+          return response({ error: "Le registre a changé. Réessayez." }, 409);
+        }
+        if (operation === "member_add") {
+          const created = { ...entry("entry-new", String(body.displayLabel)), planning_structure_key: String(body.structureKey), revision: 1 };
+          roster = [...roster, created];
+          return response({ entry: created });
+        }
+        if (operation === "assign_structure") {
+          const updated = { ...roster.find((row) => row.id === body.entryId)!, planning_structure_key: String(body.structureKey), revision: 2 };
+          roster = roster.map((row) => row.id === updated.id ? updated : row);
+          return response({ entry: updated });
+        }
+        throw new Error(`Unexpected operation ${operation}`);
+      }
+      return response({ actionId: "action-1", entries: roster, teams: [], structures: [], declared: { total: 1, adults: null, retired: null, children: null }, canMarkPresent: true });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const mounted = harness.mount(<ActionAttendanceRegistryPanel
+      actionId="action-1"
+      mode="preparation"
+      plannedStructures={[
+        { structureKey: orgA, name: "Association A", organizerType: "association", organizerId: orgA, expectedParticipants: 1, isPrimary: true, isIndependent: false },
+        { structureKey: orgB, name: "Association B", organizerType: "association", organizerId: orgB, expectedParticipants: 0, isPrimary: false, isIndependent: false },
+      ]}
+      onParticipantAdded={(structureKey) => callbackOrder.push(`added:${structureKey}`)}
+      onStructureMoved={(source, target) => callbackOrder.push(`moved:${source}:${target}`)}
+    />);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+
+    const addInput = mounted.querySelector<HTMLInputElement>('section[aria-label="Sans équipe"] .cmm-field input');
+    const addOrigin = mounted.querySelector<HTMLSelectElement>('select[aria-label="Origine de la nouvelle personne sans équipe"]');
+    const addButton = [...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Ajouter une personne sans équipe");
+    if (!addInput || !addOrigin || !addButton) throw new Error("unassigned participant controls missing");
+    await setInput(addInput, "Camille Durand");
+    await setSelect(addOrigin, orgA);
+    await act(async () => { addButton.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(callbackOrder).toEqual([]);
+    expect(mounted.textContent).toContain("Le registre a changé. Réessayez.");
+    expect(addInput.value).toBe("Camille Durand");
+    await act(async () => { addButton.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(callbackOrder).toEqual([`added:${orgA}`]);
+    expect(requestBodies.filter((body) => body.operation === "member_add")).toHaveLength(2);
+    expect(requestBodies[0].requestId).toBe(requestBodies[1].requestId);
+    expect(roster.filter((row) => row.id === "entry-new")).toHaveLength(1);
+
+    const moveSelect = mounted.querySelector<HTMLSelectElement>('select[aria-label="Structure de Alex Martin"]');
+    if (!moveSelect) throw new Error("structure assignment control missing");
+    await setSelect(moveSelect, orgB);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(callbackOrder).toEqual([`added:${orgA}`]);
+    const refreshedMoveSelect = mounted.querySelector<HTMLSelectElement>('select[aria-label="Structure de Alex Martin"]');
+    if (!refreshedMoveSelect) throw new Error("structure assignment control missing after conflict refresh");
+    await setSelect(refreshedMoveSelect, orgB);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(callbackOrder).toEqual([`added:${orgA}`, `moved:${orgA}:${orgB}`]);
+    expect(roster.find((row) => row.id === "entry-1")?.planning_structure_key).toBe(orgB);
+  });
+
+  it("does not synchronize a structure count when the server refuses member_add", async () => {
+    const onParticipantAdded = vi.fn();
+    const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => init?.method === "POST"
+      ? response({ error: "Accès refusé." }, 403)
+      : response({ actionId: "action-1", entries: active, teams: [], structures: [], declared: { total: 3, adults: null, retired: null, children: null }, canMarkPresent: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const mounted = harness.mount(<ActionAttendanceRegistryPanel
+      actionId="action-1"
+      mode="preparation"
+      plannedStructures={[{ structureKey: "org-a", name: "Association A", organizerType: "association", organizerId: "org-a", expectedParticipants: 1, isPrimary: true, isIndependent: false }]}
+      onParticipantAdded={onParticipantAdded}
+    />);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    const input = mounted.querySelector<HTMLInputElement>('section[aria-label="Sans équipe"] .cmm-field input');
+    const button = [...mounted.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => candidate.textContent === "Ajouter une personne sans équipe");
+    if (!input || !button) throw new Error("unassigned participant controls missing");
+    await setInput(input, "Refusée");
+    await act(async () => { button.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(onParticipantAdded).not.toHaveBeenCalled();
+    expect(mounted.textContent).not.toContain("Refusée");
+  });
+
   it("waits for a persisted actionId, then reuses the same roster through preparation, day, and bilan", async () => {
     const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
       if (init?.method === "POST") return response({ entry: active[0] });
