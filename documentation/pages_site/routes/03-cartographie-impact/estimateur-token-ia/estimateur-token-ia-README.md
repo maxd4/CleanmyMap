@@ -13,3 +13,12 @@ Cette page ajoute un accès direct à la vue « Mon empreinte IA » sans créer 
 Le sélecteur commun garde les identités prioritaires, alias et créateurs du catalogue canonique. Les références EcoLogits utilisent le paquet installé; une absence ou un avertissement conserve sa qualification et peut laisser un indicateur à `NA`. Les modèles propriétaires restent cloud-only. Une exécution locale sélectionnée exige des poids explicitement ouverts. Les architectures sparse, hybrides et LatentMoE ne sont jamais ramenées à une géométrie GQA globale. GPT-6.3 Astra et les modèles sans architecture exploitable restent sélectionnables avec repli générique, sans chiffre présenté comme propre au modèle. Les contrôles d'effort natifs n'apparaissent que pour les modèles et niveaux documentés.
 
 Une estimation reste une estimation, pas une mesure électrique validée. Aucun résultat n’est enregistré sans l’action et les protections déjà prévues pour cette capacité.
+
+La veille hebdomadaire OpenRouter est un mécanisme de réception : elle peut
+signaler une identité absente ou une version nouvelle, sans modifier la
+sélection ni activer un moteur. Une issue déclenche la vérification des alias,
+du créateur et de l'hébergeur, des sources officielles, de la référence
+EcoLogits exacte et des limites scientifiques. L'intégration éventuelle passe
+ensuite par le catalogue canonique, les tests des deux parcours de déclaration,
+des moteurs et de la sauvegarde/restauration, puis par la documentation
+scientifique. Voir la [procédure et configuration de la veille GitHub](../../../../operations/github-governance.md#veille-du-catalogue-ia).

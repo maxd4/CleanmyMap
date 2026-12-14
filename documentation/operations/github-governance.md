@@ -189,6 +189,40 @@ Supabase. Cette documentation ne contient aucune valeur secrète.
   diagnostic indépendant et ne suffit pas à publier une nouvelle mesure
   canonique.
 
+### Veille du catalogue IA
+
+[`ai-model-catalog-watch.yml`](../../.github/workflows/ai-model-catalog-watch.yml)
+complète `ecologits-science-watch.yml` : lundi à 09:17 UTC et déclenchement
+`workflow_dispatch`. Le script Node `scripts/ai-model-catalog-watch.mjs`
+demande les classements journaliers OpenRouter pour les sept derniers jours
+UTC complets. Il contrôle dates, volumes et doublons, ignore la ligne agrégée
+`other` et réutilise les résolveurs de `model-catalog.ts`. Le classement mesure
+les usages mondiaux sur OpenRouter seulement; il ne représente pas la France.
+Le créateur reste inconnu tant qu'une source officielle ne l'établit pas, et
+l'hébergeur fourni par OpenRouter reste un champ distinct.
+
+**Configuration manuelle encore requise avant la première exécution** : importer
+la clé OpenRouter dans GitHub → Settings → Secrets and variables → Actions →
+Repository secrets, sous le nom exact `OPENROUTER_API_KEY`. Ne jamais la mettre
+dans le dépôt ou une variable publique. Le workflow utilise `GITHUB_TOKEN` avec
+`contents: read` et `issues: write`; ses exécutions sont sérialisées. Il crée
+une issue assignée à `maxd4` par identité ou version manquante, avec un
+marqueur stable contrôlé dans la liste paginée de toutes les issues ouvertes
+et fermées avant création. Une identité
+reconnue sous alias ne crée pas d'issue; les identités ambiguës et les erreurs
+API, réseau, données ou configuration sont signalées séparément. Sans nouveauté,
+aucune issue n'est créée.
+
+Pour traiter une alerte : vérifier l'identifiant, la version, les alias, le
+créateur et l'hébergeur; consulter une source officielle du fournisseur et la
+référence EcoLogits exacte; qualifier licence, poids, modalités, raisonnement,
+architecture et limites; puis décider séparément de la sélection et des
+capacités de calcul. Toute intégration passe par le catalogue canonique, les
+tests comportementaux des moteurs et de la persistance, la documentation
+scientifique, puis la publication normale. L'alerte ne modifie jamais le
+catalogue ou les calculs automatiquement. Clôturer l'issue après intégration
+qualifiée ou décision de non-intégration documentée.
+
 ## Reproductibilité locale des workflows
 
 Inventaire historique initial du `2026-08-23`, corrigé sur les points de

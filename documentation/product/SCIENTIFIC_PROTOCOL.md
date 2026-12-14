@@ -452,6 +452,35 @@ Le facteur par défaut configurable est `0,35 kgCO₂e/kWh` pour des serveurs ma
 
 ### Convergence scientifique des estimateurs (CleanMyMap et « Mon empreinte IA »)
 
+#### Veille des modèles populaires — politique de qualification
+
+Le workflow [`ai-model-catalog-watch.yml`](../../.github/workflows/ai-model-catalog-watch.yml)
+lit chaque lundi le classement journalier OpenRouter des sept derniers jours
+UTC complets. Ce classement compte les tokens acheminés par OpenRouter; il
+décrit les usages mondiaux sur cette plateforme et ne représente pas les usages
+de la France ni l'ensemble des usages mondiaux. Les lignes `other` agrégées sont
+exclues. Une présence, même un seul jour, peut ouvrir une issue de revue; elle
+ne constitue ni une preuve de qualité, ni une validation scientifique, ni une
+instruction d'intégration.
+
+Avant toute intégration, vérifier l'identifiant exact, la version, les alias,
+le créateur et l'hébergeur séparément. Qualifier les affirmations avec une
+source officielle du créateur, versionnée si possible, et consigner licence,
+modalités, niveaux de raisonnement, statut des poids, paramètres publiés et
+limites. Un identifiant de service OpenRouter ne prouve pas à lui seul
+l'identité du créateur ou de l'hébergeur. Rechercher une référence EcoLogits
+exacte; n'en transférer aucune valeur entre versions sans identité établie.
+Une absence de documentation reste `NA`. La sélection d'une identité peut être
+ajoutée sans activer de capacité numérique propre au modèle; les moteurs ne
+reçoivent que les références et hypothèses explicitement qualifiées suivant
+leurs méthodes existantes. Aucune architecture dense, sparse, hybride, GQA ou
+valeur énergétique ne peut être extrapolée par la veille.
+
+L'issue est un signal de travail. La revue vérifie les sources et l'état du
+catalogue; le lot d'intégration met à jour le catalogue canonique, les contrats
+documentaires et les tests comportementaux avant publication. L'issue est
+clôturée après intégration qualifiée ou décision de non-intégration consignée.
+
 #### Preuves publiques d'entraînement et d'inférence IA
 
 `training-impact.ts` est l'unique owner des preuves publiques par modèle, version
