@@ -228,7 +228,7 @@ async function main() {
   const budgetResults = await concurrentPair(budgetWrite(1000), budgetWrite(2000));
   assert.equal(budgetResults.filter((result) => result.status === "fulfilled").length, 1, "only one concurrent create can win the initial budget revision");
   assert.equal(budgetResults.filter((result) => result.status === "rejected").length, 1, "stale concurrent budget create must be rejected");
-  assert.match(String(budgetResults.find((result) => result.status === "rejected")?.reason?.message), /40001|revision conflict/i);
+  assert.match(String(budgetResults.find((result) => result.status === "rejected")?.reason?.message), /PT409|revision conflict/i);
   const budgetCount = await query(`select count(*)::int as count, max(revision)::int as revision from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS';`);
   assert.match(budgetCount.stdout, /count\s*\|\s*1[\s\S]*revision\s*\|\s*1/);
 
@@ -240,7 +240,7 @@ async function main() {
   assert.match(updatedBudget.stdout, /revision\s*\|\s*2/);
 
   currentPhase = "STALE_BUDGET_DELETE";
-  await assertQuerySqlState(budgetWrite(null, 1), "40001");
+  await assertQuerySqlState(budgetWrite(null, 1), "PT409");
   const stillPresent = await query(`select count(*)::int as count from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS' and target is not null;`);
   assert.match(stillPresent.stdout, /count\s*\|\s*1/);
 
@@ -256,7 +256,7 @@ async function main() {
   const recreated = await query(budgetWrite(1000, 3));
   assert.match(recreated.stdout, /revision\s*\|\s*4/);
   currentPhase = "BUDGET_DELETE_RECREATE_STALE_CAS";
-  await assertQuerySqlState(budgetWrite(9000, 2), "40001");
+  await assertQuerySqlState(budgetWrite(9000, 2), "PT409");
   currentPhase = "BUDGET_DELETE_RECREATE_VERIFY_PRESERVED";
   const preservedRecreation = await query(`select revision::text || ':' || target::text as cas_state from public.personal_ai_monthly_budgets where owner_clerk_id = '${owner}' and month_utc = '2098-02-01' and metric = 'TOKENS';`);
   assert.match(preservedRecreation.stdout, /4:1000/);

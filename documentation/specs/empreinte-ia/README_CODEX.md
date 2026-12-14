@@ -27,6 +27,8 @@ Ordre de suivi : **E1–E4 → S1–S5 → R0–R11**. Cet ordre expose les fond
 
 ## Preuves R0 conservées
 
+Le CAS des budgets personnels conserve son verrou consultatif, sa révision monotone et ses permissions service-role. Un décalage métier de révision utilise `PT409` pour être traité comme un conflit HTTP permanent; `40001` désigne un véritable échec PostgreSQL de sérialisation.
+
 - **PostgreSQL/RLS, écritures server-only, import atomique et concurrence : `PASS`, preuve d'intégration ciblée** dans le run [48705139393](https://github.com/maxd4/CleanMyMap/actions/runs/48705139393), candidat SHA `4c4e4bc9837e30b88f6b88585cd53e1c62ede502`, provenance `COMMITTED_SNAPSHOT`. La lane éphémère a exécuté 106/106 assertions de `personal-ai-declarations-rls.pgtap.sql` et le scénario multi-session `personal-ai-write-concurrency.mjs`. La pgTAP couvre le refus d'écriture directe authentifiée, l'isolation A/B/anonyme et le rollback d'import multi-ligne.
 - **E2E authentifié Personal AI : `PASS`, 7/7 scénarios** dans le run [48705139320](https://github.com/maxd4/CleanMyMap/actions/runs/48705139320), même SHA d'origine et test `e2e/personal-ai-authenticated.test.ts`. Quatre scénarios métier couvrent sauvegarde privée, cycle CRUD/exclusion/réactivation, confirmation d'import normalisé et disparition de l'historique privé à la déconnexion ; les autres couvrent setup/authentification/teardown.
 - Ces preuves restent attachées à leur SHA d'origine ; aucune validation historique n'est relancée pour les rattacher à une nouvelle révision documentaire.

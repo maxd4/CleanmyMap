@@ -52,11 +52,21 @@ describe("private personal AI budgets API", () => {
       monthUtc: "2026-03", metric: "TOKENS", currency: "EUR", target: 100, alertEnabled: false, alertPercent: 80, expectedRevision: 0,
     }) }));
     expect(invalid.status).toBe(400);
-    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "40001" } });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "PT409" } });
     const conflict = await PUT(new Request("https://example.test/api/personal-ai/budgets", { method: "PUT", body: JSON.stringify({
       monthUtc: "2026-03", metric: "TOKENS", currency: null, target: 100, alertEnabled: false, alertPercent: 80, expectedRevision: 4,
     }) }));
     expect(conflict.status).toBe(409);
+  });
+
+  it("does not map a PostgreSQL serialization failure to a business conflict", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "40001" } });
+    const response = await PUT(new Request("https://example.test/api/personal-ai/budgets", { method: "PUT", body: JSON.stringify({
+      monthUtc: "2026-03", metric: "TOKENS", currency: null, target: 100, alertEnabled: false, alertPercent: 80, expectedRevision: 4,
+    }) }));
+    expect(response.status).toBe(503);
+    error.mockRestore();
   });
 
   it("removes a budget only with its current revision", async () => {

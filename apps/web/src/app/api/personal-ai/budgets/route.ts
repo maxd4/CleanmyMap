@@ -60,7 +60,7 @@ export async function PUT(request: Request) {
       p_alert_percent: input.alertPercent, p_expected_revision: input.expectedRevision,
     });
     if (error) {
-      if (error.code === "40001") return NextResponse.json({ error: "Ce budget a changé dans un autre onglet. Rechargez-le avant de réessayer." }, { status: 409, headers: noStore });
+      if (error.code === "PT409") return NextResponse.json({ error: "Ce budget a changé dans un autre onglet. Rechargez-le avant de réessayer." }, { status: 409, headers: noStore });
       throw error;
     }
     const item = Array.isArray(data) ? data[0] : data;
