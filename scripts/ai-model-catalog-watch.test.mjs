@@ -88,7 +88,8 @@ test("resolves model observations without treating hoster as creator", () => {
   const result = buildModelObservations([{ id: "xai/grok-4-7", dates: [dates[0]], bestRank: 1, volumes: [{ date: dates[0], tokens: "3" }] }], [
     { id: "xai/grok-4-7", canonical_slug: "xai/grok-4-7", name: "Grok 4.7", top_provider: { name: "Some Cloud Host" } },
   ])[0];
-  assert.match(result.creator, /Unverified OpenRouter model-ID namespace/);
+  assert.match(result.creator, /Unknown/);
+  assert.equal(result.namespaceHint, "xai");
   assert.equal(result.hoster, "Some Cloud Host");
   assert.equal(result.classification.kind, "alias");
 });
