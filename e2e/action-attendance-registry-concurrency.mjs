@@ -96,6 +96,7 @@ try {
   const final = await run(`select display_label || ':' || revision::text || ':' || (select count(*)::text from public.action_attendance_entry_audit where action_id = e.action_id and entry_id = e.id and operation = 'rename') from public.action_attendance_entries e where e.id = '${entryId}'::uuid;`);
   assert.equal(final.stdout.trim(), "Winner:2:1", "only the winning update and its audit record must persist");
 
+  proofPhase = "role_assignment_two_session_conflict";
   const roleWriterA = run(`
     begin;
     set local role service_role;
@@ -106,6 +107,7 @@ try {
     select pg_sleep(1.5);
     commit;
   `);
+  const roleWriterAResult = roleWriterA.then((value) => ({ value }), (error) => ({ error }));
   await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${roleWriterAName}' and state = 'active' and wait_event = 'PgSleep') then 'ROLE_A_LOCKED' else 'ROLE_A_NOT_LOCKED' end;`, "ROLE_A_LOCKED");
   const roleWriterB = run(`
     begin;
@@ -116,10 +118,15 @@ try {
     select public.set_action_attendance_entry_field_roles('${actionId}'::uuid, '${entryId}'::uuid, 2, array['weighing_lead'], 'attendance-role-b', '33333333-3333-4333-8333-333333333411'::uuid);
     commit;
   `);
+  // The stale writer is expected to reject as soon as the first writer commits.
+  // Attach its rejection handler immediately, while waiting for writer A, so
+  // Node does not treat the expected PostgreSQL conflict as unhandled.
+  const roleWriterBResult = roleWriterB.then((value) => ({ value }), (error) => ({ error }));
   await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${roleWriterBName}' and wait_event_type = 'Lock') then 'ROLE_B_WAITING' else 'ROLE_B_NOT_WAITING' end;`, "ROLE_B_WAITING");
-  await roleWriterA;
-  let staleRoleFailure;
-  try { await roleWriterB; } catch (error) { staleRoleFailure = error; }
+  const roleWriterAOutcome = await roleWriterAResult;
+  if (roleWriterAOutcome.error) throw roleWriterAOutcome.error;
+  const roleWriterBOutcome = await roleWriterBResult;
+  const staleRoleFailure = roleWriterBOutcome.error;
   assert.ok(staleRoleFailure, "the second concurrent role replacement must fail after the first commits");
   assert.match(`${staleRoleFailure.message ?? ""}\n${staleRoleFailure.stderr ?? ""}\n${staleRoleFailure.stdout ?? ""}`, /40001|action_attendance_entry_revision_conflict/i);
   const roleFinal = await run(`select (select string_agg(role_code, ',') from public.action_field_role_assignments where action_id=e.action_id and attendance_entry_id=e.id and assignment_status='active') || ':' || e.revision::text || ':' || (select count(*)::text from public.action_attendance_entry_audit where action_id=e.action_id and entry_id=e.id and operation='field_roles_set') from public.action_attendance_entries e where e.id='${entryId}'::uuid;`);
