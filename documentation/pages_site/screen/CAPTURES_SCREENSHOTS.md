@@ -24,4 +24,6 @@ node documentation/pages_site/screen/capture-gallery.mjs --import-reviews <fichi
 
 L'import valide l'ensemble avant la première écriture, puis réutilise les contrôles de `recordVisualReview()` sous verrou de run. Les runs actifs, identités/SHA périmés, images changées, provenances invalides et captures confidentielles sont refusés. Une revue existante n'est jamais remplacée; la réimportation strictement identique est sans effet. Après import effectif, la galerie est régénérée pour le SHA du JSON et affiche les statuts canoniques enregistrés. Une capture modifiée ou retentée doit recevoir une nouvelle revue. Les labels de revue et observations restent locaux et ne doivent pas contenir de données personnelles.
 
+La prévalidation du lot ne sert pas de preuve d'écriture : sous le verrou du run, les octets de l'image et du sidecar de provenance sont relus et leurs empreintes, attestations et règles de confidentialité revalidées pour chaque décision. Le contrôle est répété immédiatement avant le remplacement atomique du manifeste; un changement intervenu depuis la prévalidation empêche l'enregistrement.
+
 Le manifeste, les sélections et les sessions sont documentés dans [`screen/README.md`](./README.md). Ces sorties QA ne sont pas ajoutées aux fiches propriétaires sans revue humaine distincte.

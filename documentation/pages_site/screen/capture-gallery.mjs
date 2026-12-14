@@ -238,8 +238,8 @@ async function indexRunArtifacts(root, expected) {
   return index;
 }
 
-export async function buildGalleryData(manifest, artifactRoot = runRoot, { expectedRuntimeSha = process.env.CMM_CAPTURE_EXPECTED_RUNTIME_SHA ?? null, manifestFile = manifestPath, sourceRoot = repoRoot } = {}) {
-  const input = await expectedCaptureInputs(manifest, manifestFile, { sourceRoot, expectedRuntimeSha });
+export async function buildGalleryData(manifest, artifactRoot = runRoot, { expectedRuntimeSha = process.env.CMM_CAPTURE_EXPECTED_RUNTIME_SHA ?? null, manifestFile = manifestPath, sourceRoot = repoRoot, expectedInput = null } = {}) {
+  const input = expectedInput ?? await expectedCaptureInputs(manifest, manifestFile, { sourceRoot, expectedRuntimeSha });
   input.expectedRuntimeSha = expectedRuntimeSha;
   input.expectedRuntimeValid = isSha(expectedRuntimeSha);
   input.expectedRuntimeTreeSha = input.expectedRuntimeValid ? getCandidateTreeSha(repoRoot, expectedRuntimeSha) : "";
@@ -393,22 +393,67 @@ async function generateGallery({ manifestFile = manifestPath, artifactRoot = run
   } finally { materialization?.cleanup(); }
 }
 
-async function createReviewValidationContext(expectedRuntimeSha, artifactRoot) {
+export async function createReviewValidationContext(expectedRuntimeSha, artifactRoot) {
   const materialization = materializeCandidate(repoRoot, expectedRuntimeSha, ["documentation/pages_site/screen/capture-manifest.json", "documentation/pages_site/screen/capture-pages.mjs"]);
   try {
     const sourceRoot = materialization.candidateTreeRoot;
     const candidateFingerprint = fingerprintCandidateTree(sourceRoot, materialization.trackedPaths);
     const candidateManifest = path.join(sourceRoot, "documentation/pages_site/screen/capture-manifest.json");
-    const data = await buildGalleryData(await readJson(candidateManifest), artifactRoot, { expectedRuntimeSha, manifestFile: candidateManifest, sourceRoot });
+    const manifest = await readJson(candidateManifest);
+    const expected = await expectedCaptureInputs(manifest, candidateManifest, { sourceRoot, expectedRuntimeSha });
+    expected.expectedRuntimeSha = expectedRuntimeSha;
+    expected.expectedRuntimeTreeSha = getCandidateTreeSha(repoRoot, expectedRuntimeSha);
+    const data = await buildGalleryData(manifest, artifactRoot, { expectedRuntimeSha, manifestFile: candidateManifest, sourceRoot, expectedInput: expected });
     if (fingerprintCandidateTree(sourceRoot, materialization.trackedPaths) !== candidateFingerprint) throw new Error("Materialized capture candidate changed while validating a visual review.");
-    return { materialization, sourceRoot, candidateFingerprint, data, expectedRuntimeSha, artifactRoot: path.resolve(artifactRoot) };
+    return { materialization, sourceRoot, candidateFingerprint, manifest, expected, data, expectedRuntimeSha, artifactRoot: path.resolve(artifactRoot) };
   } catch (error) {
     materialization.cleanup();
     throw error;
   }
 }
 
-async function applyVisualReview({ runId, captureId, reviewer, decision, examinedImageSha256, expectedRuntimeSha, note, reviewedAt, artifactRoot = runRoot } = {}, { dryRun = false, idempotent = false, validationContext = null } = {}) {
+async function revalidateReviewArtifact({ context, run, runId, captureId, examinedImageSha256, artifactRoot }) {
+  if (fingerprintCandidateTree(context.sourceRoot, context.materialization.trackedPaths) !== context.candidateFingerprint) {
+    throw new Error("Batch visual review candidate changed while validating reviews.");
+  }
+  const item = context.data.items.find((candidate) => candidate.runId === runId && candidate.capture_id === captureId);
+  if (!item || item.technicalStatus !== "valid" || !item.sha256) {
+    throw new Error("Visual review can only be recorded for a technically valid capture with its examined image SHA-256.");
+  }
+  if (item.sha256 !== examinedImageSha256) throw new Error("Examined image SHA-256 does not match the captured image.");
+  const expectedEntry = [...context.expected.targets.entries()].find(([, target]) => target.captureId === captureId
+    && target.route.routePattern === item.routePattern && target.role === item.role);
+  if (!expectedEntry) throw new Error("Visual review capture is absent from the attested capture manifest.");
+  const [captureKey, target] = expectedEntry;
+  const capture = run.captures?.[captureKey];
+  if (!capture || capture.status !== "success" || hasConfidentialityFlag(run, capture, target.route, target.view)) {
+    throw new Error("Visual review is forbidden for confidential or changed capture data.");
+  }
+  const selectedArtifact = (capture.artifacts ?? []).find((artifact) => {
+    const imagePath = safePathWithin(path.join(artifactRoot, runId), artifact.image);
+    const provenancePath = safePathWithin(path.join(artifactRoot, runId), artifact.provenance);
+    return imagePath && provenancePath
+      && path.relative(artifactRoot, imagePath).split(path.sep).join("/") === item.image
+      && path.relative(artifactRoot, provenancePath).split(path.sep).join("/") === item.provenance;
+  });
+  if (!selectedArtifact) throw new Error("Visual review image or provenance paths changed after prevalidation.");
+  const fresh = await verifyArtifact(artifactRoot, path.join(artifactRoot, runId), run, captureKey, target, selectedArtifact, context.expected);
+  if (!fresh.valid || fresh.confidentialityFlag || hasConfidentialityFlag(run, capture, target.route, target.view, fresh)) {
+    throw new Error("Visual review image, provenance, or confidentiality status changed after prevalidation.");
+  }
+  if (fresh.sha256 !== examinedImageSha256 || fresh.runtimeSha !== context.expectedRuntimeSha) {
+    throw new Error("Visual review image or runtime digest changed after prevalidation.");
+  }
+  const selection = run.selections?.find((entry) => entry.capture_id === captureId);
+  if (!selection || selection.captureKey !== captureKey || selection.surface_id !== target.surfaceId
+    || selection.captureType !== target.captureType || selection.captureTitle !== target.captureTitle
+    || selection.sessionProfile !== target.role || selection.viewport !== target.viewport) {
+    throw new Error("Visual review selection identity no longer matches the attested capture.");
+  }
+  return fresh;
+}
+
+export async function applyVisualReview({ runId, captureId, reviewer, decision, examinedImageSha256, expectedRuntimeSha, note, reviewedAt, artifactRoot = runRoot } = {}, { dryRun = false, idempotent = false, validationContext = null } = {}) {
   if (!safeRunId(runId) || typeof captureId !== "string" || !captureId || !isSha(expectedRuntimeSha)
     || !/^[a-f0-9]{64}$/u.test(examinedImageSha256 ?? "") || !["accepted", "rejected"].includes(decision)) {
     throw new TypeError("Visual review requires a run id, capture id, exact examined image SHA-256, explicit decision, and runtime SHA.");
@@ -416,6 +461,7 @@ async function applyVisualReview({ runId, captureId, reviewer, decision, examine
   const runDir = safePathWithin(artifactRoot, runId);
   if (!runDir) throw new Error("Visual review run directory is invalid.");
   const releaseLock = await acquireCaptureRunWriteLock(runDir);
+  let ownedContext = null;
   try {
     const runFile = safePathWithin(artifactRoot, `${runId}/run-manifest.json`);
     if (!runFile) throw new Error("Visual review run manifest path is invalid.");
@@ -427,27 +473,12 @@ async function applyVisualReview({ runId, captureId, reviewer, decision, examine
       || (run.status !== "completed" && captureStatuses.some((status) => !["success", "failed"].includes(status)))) {
       throw new Error("Visual review is forbidden while the capture run is still being written.");
     }
-    let data;
-    if (validationContext) {
-      if (validationContext.expectedRuntimeSha !== expectedRuntimeSha || validationContext.artifactRoot !== path.resolve(artifactRoot)
-        || fingerprintCandidateTree(validationContext.sourceRoot, validationContext.materialization.trackedPaths) !== validationContext.candidateFingerprint) {
-        throw new Error("Batch visual review candidate or artifact scope changed while validating reviews.");
-      }
-      data = validationContext.data;
-    } else {
-      const context = await createReviewValidationContext(expectedRuntimeSha, artifactRoot);
-      try { data = context.data; }
-      finally { context.materialization.cleanup(); }
+    if (validationContext && (validationContext.expectedRuntimeSha !== expectedRuntimeSha || validationContext.artifactRoot !== path.resolve(artifactRoot))) {
+      throw new Error("Batch visual review candidate or artifact scope changed while validating reviews.");
     }
-    const item = data.items.find((candidate) => candidate.runId === runId && candidate.capture_id === captureId);
-    if (!item || item.technicalStatus !== "valid" || !item.sha256) {
-      throw new Error("Visual review can only be recorded for a technically valid capture in the expected runtime.");
-    }
-    if (item.sha256 !== examinedImageSha256) throw new Error("Examined image SHA-256 does not match the captured image.");
-    const selection = run.selections?.find((entry) => entry.capture_id === captureId);
-    if (!selection || selection.surface_id !== item.surface_id || selection.captureType !== item.type || selection.captureTitle !== item.title) {
-      throw new Error("Visual review selection identity does not match surface_id, capture_id, type, and title.");
-    }
+    ownedContext = validationContext ? null : await createReviewValidationContext(expectedRuntimeSha, artifactRoot);
+    const context = validationContext ?? ownedContext;
+    await revalidateReviewArtifact({ context, run, runId, captureId, examinedImageSha256, artifactRoot });
     run.visualReviews ??= [];
     const review = createVisualReviewRecord({ captureId, imageSha256: examinedImageSha256, runtimeSha: expectedRuntimeSha, reviewer, decision, note, reviewedAt });
     const existing = run.visualReviews.find((candidate) => candidate.capture_id === captureId && candidate.imageSha256 === examinedImageSha256);
@@ -465,9 +496,18 @@ async function applyVisualReview({ runId, captureId, reviewer, decision, examine
     if (!currentBytes.equals(initialBytes)) throw new Error("Capture run manifest changed during visual review; retry against the current run.");
     const temporary = `${runFile}.${process.pid}.${Date.now()}.tmp`;
     await fs.writeFile(temporary, `${JSON.stringify(run, null, 2)}\n`, { flag: "wx" });
-    await fs.rename(temporary, runFile);
+    try {
+      const finalBytes = (await readFileNoFollow(runFile, { maxBytes: 16 * 1024 * 1024, label: "capture run manifest" })).bytes;
+      if (!finalBytes.equals(initialBytes)) throw new Error("Capture run manifest changed during visual review; retry against the current run.");
+      await revalidateReviewArtifact({ context, run: JSON.parse(finalBytes.toString("utf8")), runId, captureId, examinedImageSha256, artifactRoot });
+      await fs.rename(temporary, runFile);
+    } catch (error) {
+      await fs.rm(temporary, { force: true });
+      throw error;
+    }
     return { review, alreadyRecorded: false };
   } finally {
+    ownedContext?.materialization.cleanup();
     await releaseLock();
   }
 }

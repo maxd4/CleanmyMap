@@ -12,7 +12,7 @@ import { captureManifest } from "./capture-routes.mjs";
 import { buildCaptureKey, parseCaptureKey } from "./capture-key.mjs";
 import { CAPTURE_TOOL_NAME, createCaptureRuntimeSidecarEvidence, isRuntimeAttestationSidecarValid } from "./capture-provenance.mjs";
 import { expandCaptureTargets } from "./capture-pages.mjs";
-import { buildGalleryData, createVisualReviewRecord, importVisualReviewBatch, recordVisualReview, renderGallery } from "./capture-gallery.mjs";
+import { applyVisualReview, buildGalleryData, createReviewValidationContext, createVisualReviewRecord, importVisualReviewBatch, recordVisualReview, renderGallery } from "./capture-gallery.mjs";
 
 const screenRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(screenRoot, "../../..");
@@ -331,6 +331,57 @@ test("batch review import preflights exact image identity, records once, and is 
     assert.equal(item.visualReview.note, "Visuellement conforme");
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
+
+test("canonical review rechecks changed image bytes after batch prevalidation", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-review-stale-image-"));
+  let context;
+  try {
+    const written = await writeCampaign(root);
+    context = await createReviewValidationContext(campaignSha, root);
+    const imagePath = path.join(written.runDir, "captures/image.webp");
+    const sidecarPath = path.join(written.runDir, "captures/image.provenance.json");
+    const runPath = path.join(written.runDir, "run-manifest.json");
+    const updatedImage = await sharp({ create: { width: 1440, height: 1100, channels: 4, background: "#a52845" } }).webp({ lossless: true }).toBuffer();
+    await fs.writeFile(imagePath, updatedImage);
+    const provenance = JSON.parse(await fs.readFile(sidecarPath, "utf8"));
+    provenance.imageSha256 = sha256(updatedImage);
+    const sidecarBytes = Buffer.from(JSON.stringify(provenance));
+    await fs.writeFile(sidecarPath, sidecarBytes);
+    const run = JSON.parse(await fs.readFile(runPath, "utf8"));
+    run.captures[written.key].artifacts[0].sha256 = sha256(updatedImage);
+    run.captures[written.key].artifacts[0].provenanceSha256 = sha256(sidecarBytes);
+    await fs.writeFile(runPath, JSON.stringify(run));
+    await assert.rejects(applyVisualReview({ runId: "run-a", captureId: written.captureId, reviewer: "reviewer local", decision: "accepted", examinedImageSha256: written.imageSha256, expectedRuntimeSha: campaignSha, artifactRoot: root }, { validationContext: context }), /image or runtime digest changed after prevalidation/u);
+    assert.equal(JSON.parse(await fs.readFile(runPath, "utf8")).visualReviews.length, 0);
+  } finally {
+    context?.materialization.cleanup();
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("canonical review rechecks confidentiality after batch prevalidation", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pages-gallery-review-private-race-"));
+  let context;
+  try {
+    const written = await writeCampaign(root);
+    context = await createReviewValidationContext(campaignSha, root);
+    const sidecarPath = path.join(written.runDir, "captures/image.provenance.json");
+    const runPath = path.join(written.runDir, "run-manifest.json");
+    const provenance = JSON.parse(await fs.readFile(sidecarPath, "utf8"));
+    provenance.confidentialityFlag = true;
+    const sidecarBytes = Buffer.from(JSON.stringify(provenance));
+    await fs.writeFile(sidecarPath, sidecarBytes);
+    const run = JSON.parse(await fs.readFile(runPath, "utf8"));
+    run.captures[written.key].artifacts[0].provenanceSha256 = sha256(sidecarBytes);
+    await fs.writeFile(runPath, JSON.stringify(run));
+    await assert.rejects(applyVisualReview({ runId: "run-a", captureId: written.captureId, reviewer: "reviewer local", decision: "accepted", examinedImageSha256: written.imageSha256, expectedRuntimeSha: campaignSha, artifactRoot: root }, { validationContext: context }), /confidential/u);
+    assert.equal(JSON.parse(await fs.readFile(runPath, "utf8")).visualReviews.length, 0);
+  } finally {
+    context?.materialization.cleanup();
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
 test("visual review records require bounded and exact provenance metadata", () => {
   const valid = createVisualReviewRecord({ captureId: "capture-x-desktop", imageSha256: "a".repeat(64), runtimeSha: campaignSha, reviewer: "reviewer", decision: "accepted", note: "  Vérifiée  ", reviewedAt: "2026-12-04T12:00:00.000Z" });
   assert.equal(valid.decision, "accepted");
