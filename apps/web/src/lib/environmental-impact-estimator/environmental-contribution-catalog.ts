@@ -26,6 +26,12 @@ export type ContributionEffort = {
   basis: "FIXED" | "PER_PARTICIPANT" | "PER_UNIT" | "RECURRING";
   recurrence: "ONCE" | "MONTHLY" | "ANNUAL" | "AS_NEEDED";
   limit: number | null;
+  scope: string;
+  sourceId: string;
+  sourceUrl: string;
+  reviewedOn: string;
+  evidence: ContributionEvidence;
+  referenceScenario: string;
 };
 
 export type EnvironmentalContribution = {
@@ -53,7 +59,7 @@ const NA = (indicator: ContributionIndicator, scope: string, sourceId: string, s
   scope, sourceId, sourceUrl, reviewedOn: ENVIRONMENTAL_CONTRIBUTION_CATALOG_REVIEWED_ON,
   evidence, referenceScenario: "Comparaison à établir pour chaque action; aucun bénéfice individuel universel documenté.", status: "NA",
 });
-const UNKNOWN_EFFORT = (unit: ContributionEffort["unit"]): ContributionEffort => ({ amount: null, unit, basis: "FIXED", recurrence: "AS_NEEDED", limit: null });
+const UNKNOWN_EFFORT = (unit: ContributionEffort["unit"]): ContributionEffort => ({ amount: null, unit, basis: "FIXED", recurrence: "AS_NEEDED", limit: null, scope: "Effort par action; aucun montant ou délai individualisé établi.", sourceId: "ademe-dacc", sourceUrl: "https://accompagner-changements-comportements.ademe.fr/catalogue-des-actions", reviewedOn: ENVIRONMENTAL_CONTRIBUTION_CATALOG_REVIEWED_ON, evidence: "OFFICIAL_GUIDANCE", referenceScenario: "Aucune quantité universelle documentée pour une action générique; devis, accès, site et organisation à confirmer localement." });
 const ADEME_DACC = "https://accompagner-changements-comportements.ademe.fr/catalogue-des-actions";
 const ADEME_TRANSITION = "https://agirpourlatransition.ademe.fr/";
 const IMPACT_CO2 = "https://impactco2.fr/";
@@ -106,7 +112,7 @@ export const ENVIRONMENTAL_CONTRIBUTIONS: readonly EnvironmentalContribution[] =
     const sourceId = item.name === "Repair Café Paris" ? "repair-cafe-paris" : item.name === "Vite Plus d'Arbres" ? "vite-plus-d-arbres" : "lpo-actions";
     return action({ id: `climate.existing-action-${index + 1}`, category: item.name === "Repair Café Paris" ? "repair-reuse" : "ecological-restoration", actors: ACTORS, applicationConditions: ["Consulter l'organisateur pour les conditions, dates, places et encadrement."], steps: [item.fr], cost: UNKNOWN_EFFORT("EUR"), duration: UNKNOWN_EFFORT("calendar-day"), humanResources: UNKNOWN_EFFORT("person-hour"), impactClass: "ECOLOGICAL_NON_CARBON", reversibility: "PROJECT_DEPENDENT", benefits: { biodiversity: NA("biodiversity", "Bénéfice local non quantifié.", sourceId, item.url) }, sourceIds: [sourceId], notes: [item.fr], localized: { fr: { title: item.name, conditions: ["Consulter l'organisateur pour les conditions, dates, places et encadrement."], steps: [item.fr], notes: [item.fr] }, en: { title: item.name, conditions: ["Check the organizer for eligibility, dates, places and supervision."], steps: [item.en], notes: [item.en] } } });
   }),
-  ...CLIMATE_CONTRIBUTION_OFFERS.map((offer) => action({ id: `climate.offer-${offer.id}`, category: "climate-finance", actors: ACTORS, applicationConditions: ["Vérifier livraison, méthodologie, statut du crédit et conditions commerciales à la date d'achat."], steps: [offer.note.fr, "Comparer le projet et les preuves avant tout achat."], cost: { amount: offer.perTonne, unit: offer.currency === "EUR" ? "EUR/tonne" : "USD/tonne", basis: "PER_UNIT", recurrence: "ONCE", limit: null }, duration: UNKNOWN_EFFORT("calendar-day"), humanResources: UNKNOWN_EFFORT("person-hour"), impactClass: offer.kind === "REMOVAL" ? "SEQUESTRATION" : "PROJECT_FINANCE", reversibility: offer.kind === "REMOVAL" ? "LONG_TERM_RISK" : "PROJECT_DEPENDENT", benefits: { "operational-carbon": NA("operational-carbon", "Prix catalogue daté dans ai-climate-contributions; projet, livraison et attribution financeur non établis ici.", "ai-climate-contributions", offer.source, "QUALITATIVE") }, sourceIds: ["ai-climate-contributions"], notes: [offer.note.fr, `Prix affiché ${offer.perTonne ?? "NA"} ${offer.currency}/t dans la référence ${CONTRIBUTION_REFERENCE_VERSION}, revue ${CONTRIBUTION_REVIEWED_ON}; prix variable, pas un prix universel du carbone.`], localized: { fr: { title: offer.name, conditions: ["Vérifier livraison, méthodologie, statut du crédit et conditions commerciales à la date d'achat."], steps: [offer.note.fr, "Comparer le projet et les preuves avant tout achat."], notes: [offer.note.fr] }, en: { title: offer.name, conditions: ["Verify delivery, methodology, credit status and commercial terms at purchase."], steps: [offer.note.en, "Compare the project and evidence before purchase."], notes: [offer.note.en] } } })),
+  ...CLIMATE_CONTRIBUTION_OFFERS.map((offer) => action({ id: `climate.offer-${offer.id}`, category: "climate-finance", actors: ACTORS, applicationConditions: ["Vérifier livraison, méthodologie, statut du crédit et conditions commerciales à la date d'achat."], steps: [offer.note.fr, "Comparer le projet et les preuves avant tout achat."], cost: { amount: offer.perTonne, unit: offer.currency === "EUR" ? "EUR/tonne" : "USD/tonne", basis: "PER_UNIT", recurrence: "ONCE", limit: null, scope: "Prix affiché par tonne par l'offre, taxes et conditions selon la source; ne constitue pas un bénéfice carbone.", sourceId: "ai-climate-contributions", sourceUrl: offer.source, reviewedOn: CONTRIBUTION_REVIEWED_ON, evidence: "QUALITATIVE", referenceScenario: "Tarif affiché dans le registre commercial à la date de revue; disponibilité, livraison et retrait à revalider auprès du fournisseur." }, duration: UNKNOWN_EFFORT("calendar-day"), humanResources: UNKNOWN_EFFORT("person-hour"), impactClass: offer.kind === "REMOVAL" ? "SEQUESTRATION" : "PROJECT_FINANCE", reversibility: offer.kind === "REMOVAL" ? "LONG_TERM_RISK" : "PROJECT_DEPENDENT", benefits: { "operational-carbon": NA("operational-carbon", "Prix catalogue daté dans ai-climate-contributions; projet, livraison et attribution financeur non établis ici.", "ai-climate-contributions", offer.source, "QUALITATIVE") }, sourceIds: ["ai-climate-contributions"], notes: [offer.note.fr, `Prix affiché ${offer.perTonne ?? "NA"} ${offer.currency}/t dans la référence ${CONTRIBUTION_REFERENCE_VERSION}, revue ${CONTRIBUTION_REVIEWED_ON}; prix variable, pas un prix universel du carbone.`], localized: { fr: { title: offer.name, conditions: ["Vérifier livraison, méthodologie, statut du crédit et conditions commerciales à la date d'achat."], steps: [offer.note.fr, "Comparer le projet et les preuves avant tout achat."], notes: [offer.note.fr] }, en: { title: offer.name, conditions: ["Verify delivery, methodology, credit status and commercial terms at purchase."], steps: [offer.note.en, "Compare the project and evidence before purchase."], notes: [offer.note.en] } } })),
 ];
 
 export const ENVIRONMENTAL_CONTRIBUTION_SOURCES = {
@@ -134,6 +140,11 @@ export function validateEnvironmentalContributionCatalog(catalog: readonly Envir
     for (const sourceId of item.sourceIds) if (!(sourceId in ENVIRONMENTAL_CONTRIBUTION_SOURCES)) errors.push(`${item.id}: unknown source ${sourceId}`);
     if (item.cost.amount !== null && (!Number.isFinite(item.cost.amount) || item.cost.amount < 0)) errors.push(`${item.id}: invalid cost`);
     if (item.duration.amount !== null && (!Number.isFinite(item.duration.amount) || item.duration.amount < 0)) errors.push(`${item.id}: invalid duration`);
+    for (const [kind, effort] of [["cost", item.cost], ["duration", item.duration], ["humanResources", item.humanResources]] as const) {
+      if (!effort.unit || !effort.scope || !effort.sourceId || !effort.sourceUrl || !effort.reviewedOn || !effort.evidence || !effort.referenceScenario) errors.push(`${item.id}.${kind}: incomplete quantity provenance`);
+      if (!(effort.sourceId in ENVIRONMENTAL_CONTRIBUTION_SOURCES)) errors.push(`${item.id}.${kind}: unknown source ${effort.sourceId}`);
+      if (effort.amount === null && effort.referenceScenario.trim().length === 0) errors.push(`${item.id}.${kind}: NA quantity needs a reason`);
+    }
     for (const [indicator, benefit] of Object.entries(item.benefits)) {
       if (!benefit || !benefit.unit || !benefit.scope || !benefit.sourceId || !benefit.sourceUrl || !benefit.referenceScenario) errors.push(`${item.id}.${indicator}: incomplete evidence`);
       if (benefit?.status === "NA" && benefit.value !== null) errors.push(`${item.id}.${indicator}: NA benefit must not contain a numeric value`);

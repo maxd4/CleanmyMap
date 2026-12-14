@@ -37,5 +37,6 @@ describe("canonical environmental contribution catalog", () => {
     const base = ENVIRONMENTAL_CONTRIBUTIONS[0]!;
     expect(validateEnvironmentalContributionCatalog([base, base])).toContain(`${base.id}: duplicate identifier`);
     expect(validateEnvironmentalContributionCatalog([{ ...base, benefits: { energy: { ...base.benefits.energy!, value: 5 } } }])).toContain(`${base.id}.energy: NA benefit must not contain a numeric value`);
+    expect(validateEnvironmentalContributionCatalog([{ ...base, cost: { ...base.cost, sourceId: "missing-source" } }])).toContain(`${base.id}.cost: unknown source missing-source`);
   });
 });

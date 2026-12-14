@@ -34,8 +34,10 @@ référence variable, jamais un prix universel du carbone.
   carbone sans méthode, périmètre et données appropriés.
 
 Chaque bénéfice porte indicateur, unité, périmètre, source, date de revue,
-niveau de preuve et scénario de référence. Les liens officiels et références
-existantes sont maintenus dans `ENVIRONMENTAL_CONTRIBUTION_SOURCES`; les
+niveau de preuve et scénario de référence. Les coûts, durées et ressources
+portent les mêmes métadonnées de provenance, y compris lorsque la quantité
+est inconnue. Les liens officiels et références existantes sont maintenus dans
+`ENVIRONMENTAL_CONTRIBUTION_SOURCES`; les
 conditions concrètes (autorisation, saison, sécurité, accessibilité et
 encadrement) restent à vérifier auprès des responsables locaux.
 
