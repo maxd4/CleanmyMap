@@ -99,6 +99,8 @@ describe("action creation entry point", () => {
     }));
     expect(html).toContain('data-initial-panel="itineraire"');
     expect(html).toContain('data-initial-map-location="48.8566,2.3522"');
+    expect(html).toContain('data-sign-in-href="/sign-in?redirect_url=%2Factions%2Fnew%3Fpanel%3Ditineraire%26section%3Dpreparer%26lat%3D48.8566%26lng%3D2.3522"');
+    expect(html).toContain('data-sign-up-href="/sign-up?redirect_url=%2Factions%2Fnew%3Fpanel%3Ditineraire%26section%3Dpreparer%26lat%3D48.8566%26lng%3D2.3522"');
   });
 
   it("keeps the action metadata in French", () => {

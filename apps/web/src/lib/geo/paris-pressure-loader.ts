@@ -1,5 +1,6 @@
 import "server-only";
-import snapshot from "@/../data/geospatial/paris-pressure-snapshot.json";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { ParisPressureSnapshot } from "./paris-pressure-contract";
 import { PARIS_PRESSURE_SNAPSHOT_SCHEMA_VERSION } from "./paris-pressure-contract";
 
@@ -14,6 +15,15 @@ function isSnapshot(value: unknown): value is ParisPressureSnapshot {
     Array.isArray(candidate.sources)
   );
 }
+let cachedSnapshot: ParisPressureSnapshot | null | undefined;
+
 export function loadParisPressureSnapshot(): ParisPressureSnapshot | null {
-  return isSnapshot(snapshot) ? snapshot : null;
+  if (cachedSnapshot !== undefined) return cachedSnapshot;
+  try {
+    const snapshot: unknown = JSON.parse(readFileSync(join(process.cwd(), "data/geospatial/paris-pressure-snapshot.json"), "utf8"));
+    cachedSnapshot = isSnapshot(snapshot) ? snapshot : null;
+  } catch {
+    cachedSnapshot = null;
+  }
+  return cachedSnapshot;
 }

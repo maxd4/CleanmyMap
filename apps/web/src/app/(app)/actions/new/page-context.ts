@@ -92,6 +92,7 @@ export async function resolveNewActionPageContext(
     from,
     fromEventId,
     identity,
+    initialMapLocation,
     panel,
     requestedTab,
     section,
@@ -148,6 +149,7 @@ async function resolveActionCreationRoute({
   from,
   fromEventId,
   identity,
+  initialMapLocation,
   panel,
   requestedTab,
   section,
@@ -159,6 +161,7 @@ async function resolveActionCreationRoute({
   from?: string;
   fromEventId?: string;
   identity: Awaited<ReturnType<typeof getCurrentUserIdentity>>;
+  initialMapLocation: { latitude: number; longitude: number } | null;
   panel: ActionCreationPanelId;
   requestedTab?: string;
   section: ActionCreationSectionId;
@@ -172,7 +175,7 @@ async function resolveActionCreationRoute({
   return {
     tab,
     initialSpace: normalizeActionCreationSpace(space, { actionId, tab }),
-    returnUrl: buildActionReturnUrl({ fromEventId, actionId, duplicateFromActionId, from, panel, section, tab }),
+    returnUrl: buildActionReturnUrl({ fromEventId, actionId, duplicateFromActionId, from, panel, section, tab, initialMapLocation }),
   };
 }
 
@@ -223,6 +226,7 @@ function buildActionReturnUrl({
   panel,
   section,
   tab,
+  initialMapLocation,
 }: {
   fromEventId?: string;
   actionId?: string;
@@ -231,6 +235,7 @@ function buildActionReturnUrl({
   panel: ActionCreationPanelId;
   section: ActionCreationSectionId;
   tab: ActionCreationTab;
+  initialMapLocation: { latitude: number; longitude: number } | null;
 }): string {
   const returnParams = new URLSearchParams();
   if (panel !== "pre-formulaire") returnParams.set("panel", panel);
@@ -240,6 +245,10 @@ function buildActionReturnUrl({
   if (actionId) returnParams.set("actionId", actionId);
   if (duplicateFromActionId) returnParams.set("duplicateFrom", duplicateFromActionId);
   if (from) returnParams.set("from", from);
+  if (initialMapLocation) {
+    returnParams.set("lat", String(initialMapLocation.latitude));
+    returnParams.set("lng", String(initialMapLocation.longitude));
+  }
   const query = returnParams.toString();
   return query ? `/actions/new?${query}` : "/actions/new";
 }

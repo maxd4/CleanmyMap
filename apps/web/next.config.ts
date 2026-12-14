@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
     "/*": [DOCUMENTATION_TRACE_GLOB],
   },
   outputFileTracingIncludes: {
+    "/*": ["data/geospatial/paris-pressure-snapshot.json"],
     "/docs/*": PUBLIC_DOCUMENTATION_TRACE_FILES.docs,
     "/api/documentation/*": PUBLIC_DOCUMENTATION_TRACE_FILES.api,
   },

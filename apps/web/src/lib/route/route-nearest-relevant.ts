@@ -9,7 +9,7 @@ import {
   ROUTE_POLLUTION_RELEVANCE_POLICY,
   type RoutePollutionRelevanceAssessment,
 } from "./route-pollution-relevance";
-import parisPressureSnapshot from "../../../data/geospatial/paris-pressure-snapshot.json";
+import { loadParisPressureSnapshot } from "@/lib/geo/paris-pressure-loader";
 import { pointInParisPressureGeometry } from "@/lib/geo/paris-pressure-geometry-core.mjs";
 import type { ParisPressureGeometry } from "@/lib/geo/paris-pressure-spatial-types";
 import { createRouteRoutingOperationBudget, type RouteRoutingOperationBudget } from "./route-routing-operation-budget";
@@ -141,7 +141,7 @@ function inParis(point: Coordinate): boolean {
     point[1] >= PARIS_INTRA_MUROS_BOUNDS.west &&
     point[1] <= PARIS_INTRA_MUROS_BOUNDS.east;
   if (!insideEnvelope) return false;
-  return parisPressureSnapshot.zones.some((zone: { geometry: unknown }) =>
+  return (loadParisPressureSnapshot()?.zones ?? []).some((zone) =>
     pointInParisPressureGeometry(
       { latitude: point[0], longitude: point[1] },
       zone.geometry as ParisPressureGeometry,

@@ -107,7 +107,36 @@ describe("before-action resume hydration", () => {
     expect(preserved.locationLabel).toBe("Parc choisi");
     expect(preserved.departureLocationLabel).toBe("Entrée nord");
     expect(preserved.latitude).toBe("48.86");
-    expect(preserved.longitude).toBe("2.3522");
+    expect(preserved.longitude).toBe("");
+  });
+
+  it("keeps user-edited timing and refuses half of a map coordinate pair", () => {
+    const form = {
+      ...buildBeforeActionInitialForm(["Maxence"], "Maxence", "action"),
+      actionDate: "2026-10-12",
+      departureTime: "09:15",
+      latitude: "48.86",
+      longitude: "",
+    };
+    const prepared = applyPreparationContextToForm(form, {
+      actionId: null,
+      locationLabel: "Paris",
+      actionDate: "2026-10-13",
+      departureTime: "08:30",
+      latitude: "48.85",
+      longitude: "2.35",
+      initialMapHint: true,
+      plannerHandoff: null,
+      confirmedSelection: { actionDate: "2026-10-14", departureTime: "08:00", source: "weather-slot" },
+      preparationChecklist: null,
+      suggestedMaterials: null,
+      materialsProvided: null,
+      recommendedMaterials: null,
+    });
+    expect(prepared.actionDate).toBe("2026-10-12");
+    expect(prepared.departureTime).toBe("09:15");
+    expect(prepared.latitude).toBe("48.86");
+    expect(prepared.longitude).toBe("");
   });
 
   it("rehydrates structured preparation choices without inventing timing", () => {

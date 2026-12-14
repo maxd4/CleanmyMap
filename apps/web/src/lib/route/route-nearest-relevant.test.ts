@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import { shortestPedestrianAccessFromSources, type PedestrianNetworkGraph } from "./pedestrian-network";
 import {
   buildRouteNearestRelevantProbePoints,

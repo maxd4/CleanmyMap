@@ -43,19 +43,22 @@ export function applyPreparationContextToForm(
     ...(context.initialMapHint ? {
       locationLabel: form.locationLabel.trim() || context.locationLabel,
       departureLocationLabel: form.departureLocationLabel.trim() || context.locationLabel,
-      latitude: form.latitude.trim() || context.latitude,
-      longitude: form.longitude.trim() || context.longitude,
+      ...( !form.latitude.trim() && !form.longitude.trim() && context.latitude.trim() && context.longitude.trim()
+        ? { latitude: context.latitude, longitude: context.longitude }
+        : {}),
     } : {}),
-    actionDate: selection?.actionDate || form.actionDate.trim() || context.actionDate,
-    departureTime: departureTime && (selection?.departureTime || !form.departureTime.trim())
+    actionDate: form.actionDate.trim() || selection?.actionDate || context.actionDate,
+    departureTime: departureTime && !form.departureTime.trim()
       ? departureTime
       : form.departureTime,
-    preparationChecklist: context.preparationChecklist ?? form.preparationChecklist,
-    suggestedMaterials: context.suggestedMaterials ?? form.suggestedMaterials,
-    materialsProvided: context.materialsProvided ?? form.materialsProvided,
-    recommendedMaterials: context.recommendedMaterials ?? form.recommendedMaterials,
-    equipmentInventory: context.equipmentInventory ?? form.equipmentInventory,
-    refreshmentsProvided: context.refreshmentsProvided ?? form.refreshmentsProvided,
+    preparationChecklist: form.preparationChecklist.some((item) => item.checked)
+      ? form.preparationChecklist
+      : context.preparationChecklist ?? form.preparationChecklist,
+    suggestedMaterials: form.suggestedMaterials.length ? form.suggestedMaterials : context.suggestedMaterials ?? form.suggestedMaterials,
+    materialsProvided: form.materialsProvided.trim() || context.materialsProvided || form.materialsProvided,
+    recommendedMaterials: form.recommendedMaterials.trim() || context.recommendedMaterials || form.recommendedMaterials,
+    equipmentInventory: Object.keys(form.equipmentInventory).length ? form.equipmentInventory : context.equipmentInventory ?? form.equipmentInventory,
+    refreshmentsProvided: form.refreshmentsProvided ?? context.refreshmentsProvided ?? form.refreshmentsProvided,
   };
 }
 
@@ -101,6 +104,7 @@ export function usePlannerActionHandoffHydration({
   preparationContext?: ActionPreparationContext;
 }) {
   const hydratedRef = useRef(false);
+  const appliedContextRef = useRef<ActionPreparationContext | undefined>(undefined);
   const formRef = useRef(form);
   const onFormChangeRef = useRef(onFormChange);
   const preparationContextRef = useRef(preparationContext);
@@ -110,18 +114,29 @@ export function usePlannerActionHandoffHydration({
     preparationContextRef.current = preparationContext;
   }, [form, onFormChange, preparationContext]);
   useEffect(() => {
-    if (initialActionId || hydratedRef.current) return;
-    hydratedRef.current = true;
+    if (initialActionId) return;
+    if (hydratedRef.current) {
+      const context = preparationContextRef.current;
+      if (context && context !== appliedContextRef.current) {
+        const preparedWithContext = applyPreparationContextToForm(formRef.current, context);
+        appliedContextRef.current = context;
+        setForm(preparedWithContext);
+        onFormChangeRef.current?.(preparedWithContext);
+      }
+      return;
+    }
     const handoff = consumePlannerActionHandoff();
     const currentForm = formRef.current;
     const draft = loadDraftSnapshot(currentForm, currentForm.recordType)?.form;
     if (!handoff && !draft && !hasPreparationContextData(preparationContextRef.current)) return;
+    hydratedRef.current = true;
     const prepared = handoff
       ? mergePlannerHandoffIntoForm(draft ?? currentForm, handoff)
       : sanitizePreActionFormForEditing(draft ?? currentForm);
     const preparedWithContext = applyPreparationContextToForm(prepared, preparationContextRef.current);
+    appliedContextRef.current = preparationContextRef.current;
     setForm(preparedWithContext);
     onFormChangeRef.current?.(preparedWithContext);
     if (handoff) saveDraft(preparedWithContext);
-  }, [initialActionId, setForm]);
+  }, [initialActionId, preparationContext, setForm]);
 }
