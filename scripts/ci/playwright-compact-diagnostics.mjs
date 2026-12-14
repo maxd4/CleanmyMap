@@ -3,27 +3,47 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  createInvestigationSignatureId,
-  recordInvestigationAttempts,
-  resolveInvestigationCandidateIdentity,
-} from "./validation-investigation-state.mjs";
-import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
-import { pruneArtifactRetention } from "../dev/artifact-retention.mjs";
+import * as investigationState from "./validation-investigation-state.mjs";
+import * as redactionTools from "./diagnostic-redaction.mjs";
+import * as artifactRetention from "../dev/artifact-retention.mjs";
 import * as validationEvidence from "./validation-evidence.mjs";
 import { verifyCiCheckoutCandidate } from "./validation-evidence.mjs";
-import { generateRegistry } from "./browser-anomaly-registry.mjs";
-import { readFileNoFollowSync, resolvePathWithinRoot } from "./safe-paths.mjs";
+import * as anomalyRegistry from "./browser-anomaly-registry.mjs";
+import * as safePathTools from "./safe-paths.mjs";
 
 const DEFAULT_LIMIT_BYTES = 4096;
 const PRIVATE_OUTPUT_DIRECTORY = "artifacts/ci/playwright-diagnostics";
 const UUID = /\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi;
 const MAX_HISTORICAL_PROOF_BYTES = 8 * 1024 * 1024;
+const createInvestigationSignatureId = investigationState.createInvestigationSignatureId
+  ?? investigationState.default?.createInvestigationSignatureId;
+const recordInvestigationAttempts = investigationState.recordInvestigationAttempts
+  ?? investigationState.default?.recordInvestigationAttempts;
+const resolveInvestigationCandidateIdentity = investigationState.resolveInvestigationCandidateIdentity
+  ?? investigationState.default?.resolveInvestigationCandidateIdentity;
+const redactDiagnosticSecrets = redactionTools.redactDiagnosticSecrets ?? redactionTools.default?.redactDiagnosticSecrets;
+const pruneArtifactRetention = artifactRetention.pruneArtifactRetention ?? artifactRetention.default?.pruneArtifactRetention;
 const verifyDynamicCandidateMaterialization = validationEvidence.verifyDynamicCandidateMaterialization
   ?? validationEvidence.default?.verifyDynamicCandidateMaterialization;
+const generateRegistry = anomalyRegistry.generateRegistry ?? anomalyRegistry.default?.generateRegistry;
+const readFileNoFollowSync = safePathTools.readFileNoFollowSync ?? safePathTools.default?.readFileNoFollowSync;
+const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot ?? safePathTools.default?.resolvePathWithinRoot;
 
-if (typeof verifyDynamicCandidateMaterialization !== "function") {
-  throw new Error("HOST_ENVIRONMENT: validation-evidence.mjs exposes no compatible dynamic-candidate verifier.");
+const requiredReporterHelpers = {
+  createInvestigationSignatureId,
+  recordInvestigationAttempts,
+  resolveInvestigationCandidateIdentity,
+  redactDiagnosticSecrets,
+  pruneArtifactRetention,
+  verifyDynamicCandidateMaterialization,
+  generateRegistry,
+  readFileNoFollowSync,
+  resolvePathWithinRoot,
+};
+for (const [name, helper] of Object.entries(requiredReporterHelpers)) {
+  if (typeof helper !== "function") {
+    throw new Error(`HOST_ENVIRONMENT: Playwright reporter helper ${name} is unavailable through ESM/CJS interop.`);
+  }
 }
 
 function clean(value, max = 500) {
@@ -689,8 +709,8 @@ export function buildCompactPlaywrightDiagnostic(report, { maxBytes = DEFAULT_LI
       candidateSha: candidateIdentity?.attestable ? candidateIdentity.sha : null,
       candidateTreeSha: candidateIdentity?.attestable ? candidateIdentity.treeSha : null,
       scope: candidateIdentity?.scope ?? "UNVERIFIED",
-      attestationMethod: candidateIdentity?.attestationMethod ?? null,
       attestable: candidateIdentity?.attestable === true,
+      attestationMethod: candidateIdentity?.attestationMethod ?? null,
       completedAt: new Date().toISOString(),
     },
     stats,

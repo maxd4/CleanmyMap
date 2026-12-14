@@ -12,6 +12,8 @@ Cette page ajoute un accès direct à la vue « Mon empreinte IA » sans créer 
 
 Le sélecteur commun garde les identités prioritaires, alias et créateurs du catalogue canonique. Les références EcoLogits utilisent le paquet installé; une absence ou un avertissement conserve sa qualification et peut laisser un indicateur à `NA`. Les modèles propriétaires restent cloud-only. Une exécution locale sélectionnée exige des poids explicitement ouverts. Les architectures sparse, hybrides et LatentMoE ne sont jamais ramenées à une géométrie GQA globale. GPT-6.3 Astra et les modèles sans architecture exploitable restent sélectionnables avec repli générique, sans chiffre présenté comme propre au modèle. Les contrôles d'effort natifs n'apparaissent que pour les modèles et niveaux documentés.
 
+Le filtre de créateur ne vaut pas déclaration de fournisseur. Lorsqu'un modèle exact est effacé, la déclaration détaillée revient au fournisseur `MANUAL`; le scénario rapide revient au fournisseur associé au chatbot déclaré, ou `OTHER` si celui-ci est inconnu. La sélection d'un autre modèle exact rétablit le fournisseur compatible avec son créateur. Les déclarations historiques non modifiées restent intactes.
+
 Une estimation reste une estimation, pas une mesure électrique validée. Aucun résultat n’est enregistré sans l’action et les protections déjà prévues pour cette capacité.
 
 Le moteur hybride distingue les limites versionnées du modèle/API des

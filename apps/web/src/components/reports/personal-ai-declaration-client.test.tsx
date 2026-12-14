@@ -537,6 +537,75 @@ describe("personal AI declaration client", () => {
     expect([...model.options].map((option) => option.value)).toContain("deepseek-ai/deepseek-v3");
   });
 
+  it.each(["clear", "creator", "environment"] as const)("resets the detailed declaration provider on %s and saves the current selection", async (transition) => {
+    const requests: unknown[] = [];
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init: RequestInit = {}) => {
+      if (init.method !== "POST") return new Response(JSON.stringify({ items: [], hasMore: false }), { status: 200 });
+      const body = JSON.parse(String(init.body)) as unknown;
+      requests.push(body);
+      const declaration = parsePersonalAiDeclaration(body);
+      return new Response(JSON.stringify({ item: { id: "provider-reset", status: "ACTIVE", declaration, snapshot: calculatePersonalAiDeclaration(declaration).snapshot, created_at: "2026-12-14T00:00:00.000Z" } }), { status: 201 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiDeclarationClient showQuickScenario={false} />);
+    await selectLabeled("Entreprise créatrice du modèle", "OpenAI");
+    await selectLabeled("Modèle exact et version", "openai/gpt-6-luna");
+    await selectLabeled("Niveau de raisonnement", "high");
+    const total = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((input) => input.closest("label")?.textContent?.includes("Total de tokens période"))!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(total, "1000");
+      total.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    if (transition === "clear") await selectLabeled("Modèle exact et version", "");
+    if (transition === "creator") await selectLabeled("Entreprise créatrice du modèle", "Anthropic");
+    if (transition === "environment") await selectLabeled("Environnement", "LOCAL");
+    expect(total.value).toBe("1000");
+    expect([...container.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")).toBe(false);
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ provider: "MANUAL", modelCanonical: null, modelReasoningLevel: null, tokens: { aggregateTotal: 1000 } });
+    expect(parsePersonalAiDeclaration(requests[0])).toMatchObject({ provider: "MANUAL", modelCanonical: null });
+    expect(container.querySelector('[data-declaration-id="provider-reset"]')).not.toBeNull();
+  });
+
+  it.each(["clear", "creator", "environment"] as const)("restores the chatbot provider on %s in the quick scenario", async (transition) => {
+    const requests: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init: RequestInit = {}) => {
+      const body = JSON.parse(String(init.body)) as unknown;
+      requests.push(body);
+      const declaration = parsePersonalAiDeclaration(body);
+      return new Response(JSON.stringify({ item: { declaration } }), { status: 201 });
+    }));
+    await mount(<PersonalAiQuickScenarioClient isSignedIn isLoaded />);
+    await selectLabeled("Chatbot", "CLAUDE");
+    await selectLabeled("Entreprise créatrice du modèle", "OpenAI");
+    await selectLabeled("Modèle exact et version", "openai/gpt-6-luna");
+    await selectLabeled("Niveau de raisonnement", "high");
+    const periodUnknown = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")!.set!.call(periodUnknown, false);
+      periodUnknown.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const dates = container.querySelectorAll<HTMLInputElement>('input[type="date"]');
+    await act(async () => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      setValue.call(dates[0], "2026-11-01"); dates[0]!.dispatchEvent(new Event("change", { bubbles: true }));
+      setValue.call(dates[1], "2026-11-02"); dates[1]!.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer sans compte")!);
+    if (transition === "clear") await selectLabeled("Modèle exact et version", "");
+    if (transition === "creator") await selectLabeled("Entreprise créatrice du modèle", "Anthropic");
+    if (transition === "environment") await selectLabeled("Environnement", "LOCAL");
+    expect([...container.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Enregistrer mon scénario")).toBe(false);
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer sans compte")!);
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer mon scénario")!);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ provider: "ANTHROPIC", modelCanonical: null, modelReasoningLevel: null, quickScenario: { chatbot: "CLAUDE" } });
+    expect(parsePersonalAiDeclaration(requests[0])).toMatchObject({ provider: "ANTHROPIC", modelCanonical: null });
+  });
+
   it("projects the OpenAI water reference from declared interactions, not tokens or the provider's unknown footprint", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

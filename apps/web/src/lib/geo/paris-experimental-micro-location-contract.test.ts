@@ -24,6 +24,10 @@ describe("experimental micro-location snapshot freshness contract", () => {
     expect(isParisExperimentalMicroLocationSnapshot(experimentalSnapshot, Date.parse("2026-12-14T00:00:00.000Z"))).toBe(true);
     if (isParisExperimentalMicroLocationSnapshot(experimentalSnapshot, Date.parse("2026-12-14T00:00:00.000Z"))) {
       expect(experimentalSnapshot.rankingContribution).toBe("inactive");
+      expect(experimentalSnapshot.records).toHaveLength(7_024);
+      expect(experimentalSnapshot.records.every((record) => record.geometry !== null)).toBe(true);
+      expect(new Set(experimentalSnapshot.records.map((record) => `${record.source}:${record.id}`)).size).toBe(7_024);
+      expect(experimentalSnapshot.records.every((record) => record.rankingContribution === "inactive")).toBe(true);
     }
   });
 

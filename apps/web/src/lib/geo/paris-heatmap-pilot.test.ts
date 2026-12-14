@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import pilotData from "@/../data/geospatial/paris-heatmap-pilot.json";
-import pressureSnapshot from "@/../data/geospatial/paris-pressure-snapshot.json";
 import {
   buildParisHeatmapPilot,
   getParisHeatmapPilotReferenceScores,
@@ -9,8 +9,11 @@ import {
   type ParisHeatmapPilotSnapshot,
 } from "./paris-heatmap-pilot";
 import { pointInParisPressureGeometry } from "./paris-pressure-geometry-core.mjs";
+import { loadParisPressureSnapshot } from "./paris-pressure-loader";
 
 describe("paris predictive polarized heatmap pilot", () => {
+  const pressureSnapshot = loadParisPressureSnapshot();
+  if (!pressureSnapshot) throw new Error("Paris pressure fixture is invalid.");
   it("splits the versioned OSM ways into deterministic short segments", () => {
     const first = splitParisHeatmapPilotWays();
     const second = splitParisHeatmapPilotWays();
@@ -25,7 +28,7 @@ describe("paris predictive polarized heatmap pilot", () => {
 
   it("keeps every published segment inside exactly one real 5e/6e IRIS polygon", () => {
     const zones = pressureSnapshot.zones.filter((zone) =>
-      ["75105", "75106"].includes(zone.arrondissementCode) && zone.geometry,
+      (zone.arrondissementCode === "75105" || zone.arrondissementCode === "75106") && zone.geometry,
     );
     const segments = splitParisHeatmapPilotWays();
 

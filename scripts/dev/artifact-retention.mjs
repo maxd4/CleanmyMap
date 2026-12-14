@@ -2,11 +2,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { gitExecutable } from "../ci/git-executable.mjs";
-import { getArtifactReservationSummary, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
-import { assertSafeDirectoryRoot, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
+import * as gitTools from "../ci/git-executable.mjs";
+import * as candidateLifecycle from "../ci/candidate-lifecycle.mjs";
+import * as safePathTools from "../ci/safe-paths.mjs";
 import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
 import { validateDuplicationPublicationProof } from "../ci/duplication-publication.mjs";
+
+const gitExecutable = gitTools.gitExecutable ?? gitTools.default?.gitExecutable;
+const withArtifactLifecycleLock = candidateLifecycle.withArtifactLifecycleLock
+  ?? candidateLifecycle.default?.withArtifactLifecycleLock;
+const getArtifactReservationSummary = candidateLifecycle.getArtifactReservationSummary
+  ?? candidateLifecycle.default?.getArtifactReservationSummary;
+const assertSafeDirectoryRoot = safePathTools.assertSafeDirectoryRoot ?? safePathTools.default?.assertSafeDirectoryRoot;
+const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot ?? safePathTools.default?.resolvePathWithinRoot;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RAW_RETENTION_MS = 7 * DAY_MS;

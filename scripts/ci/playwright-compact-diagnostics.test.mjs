@@ -515,6 +515,51 @@ test("reporter does not attach a mutable run to the SHA observed after HEAD adva
   assert.notEqual(state.attempts[0].candidate.sha, secondSha);
 });
 
+test("reporter attests the exact clean GitHub checkout and revokes that identity when tracked source changes", (context) => {
+  const directory = mkdtempSync(join(tmpdir(), "cmm-playwright-ci-checkout-"));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  execFileSync("git", ["init", "--quiet"], { cwd: directory });
+  execFileSync("git", ["config", "user.name", "Fixture"], { cwd: directory });
+  execFileSync("git", ["config", "user.email", "fixture@example.invalid"], { cwd: directory });
+  const spec = join(directory, "e2e/pilot.spec.ts");
+  mkdirSync(join(directory, "e2e"), { recursive: true });
+  writeFileSync(spec, "test('pilot', () => {});\n");
+  execFileSync("git", ["add", "e2e/pilot.spec.ts"], { cwd: directory });
+  execFileSync("git", ["commit", "--quiet", "-m", "CI checkout"], { cwd: directory });
+  const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: directory, encoding: "utf8" }).trim();
+  const tree = execFileSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: directory, encoding: "utf8" }).trim();
+  const keys = ["GITHUB_ACTIONS", "GITHUB_SHA", "CMM_DYNAMIC_CANDIDATE_ROOT", "CMM_DYNAMIC_CANDIDATE_SHA", "CMM_VALIDATION_CANDIDATE_SHA", "CMM_VALIDATION_SCOPE", "CMM_CANDIDATE_SCOPE", "CMM_CANONICAL_REPO_ROOT"];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  try {
+    process.env.GITHUB_ACTIONS = "true";
+    process.env.GITHUB_SHA = sha;
+    for (const key of keys.slice(2)) delete process.env[key];
+    const reporter = new CompactPlaywrightDiagnosticsReporter({ repositoryRoot: directory, executionId: "gh-42-a1-ci-checkout", outputFile: "diagnostic.json", investigationStateFile: false });
+    assert.equal(reporter.candidateIdentity.attestable, true);
+    assert.equal(reporter.candidateIdentity.treeSha, tree);
+    reporter.onBegin({ projects: [] }, { allTests: () => [] });
+    reporter.onEnd(report([{ message: "terminal assertion failure", scenario: "pilot" }]));
+    const diagnostic = JSON.parse(readFileSync(join(directory, "diagnostic.json"), "utf8"));
+    assert.equal(diagnostic.execution.candidateSha, sha);
+    assert.equal(diagnostic.execution.candidateTreeSha, tree);
+    assert.equal(diagnostic.execution.scope, "CI_CHECKOUT");
+    assert.equal(diagnostic.execution.attestationMethod, "github-actions-checkout-v1");
+    assert.equal(diagnostic.execution.attestable, true);
+
+    const changedReporter = new CompactPlaywrightDiagnosticsReporter({ repositoryRoot: directory, executionId: "gh-42-a1-changed-checkout", outputFile: "changed.json", investigationStateFile: false });
+    assert.equal(changedReporter.candidateIdentity.attestable, true);
+    writeFileSync(spec, "test('changed after reporter start', () => {});\n");
+    changedReporter.onBegin({ projects: [] }, { allTests: () => [] });
+    changedReporter.onEnd(report([{ message: "terminal assertion failure", scenario: "pilot" }]));
+    const changed = JSON.parse(readFileSync(join(directory, "changed.json"), "utf8"));
+    assert.equal(changed.execution.candidateSha, null);
+    assert.equal(changed.execution.candidateTreeSha, null);
+    assert.equal(changed.execution.attestable, false);
+  } finally {
+    for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  }
+});
+
 test("classifies the committed-runtime guard as an infrastructure preflight blocker", () => {
   const result = buildCompactPlaywrightDiagnostic({ status: "failed" }, {
     observedErrors: [{ error: new Error("Visual evidence requires committed application and pilot-harness paths."), phase: "runner" }],
@@ -626,49 +671,4 @@ test("requires equal browser projects and execution conditions", () => {
   assert.equal(compareCompactDiagnostics(currentDiagnostic([], [entry], { projects: ["firefox"] }), base).reason, "PROJECT_MISMATCH");
   assert.equal(compareCompactDiagnostics(currentDiagnostic([], [entry], { conditionsHash: "different" }), base).reason, "EXECUTION_CONDITIONS_MISMATCH");
   assert.equal(compareCompactDiagnostics({ ...currentDiagnostic([], [entry]), execution: { scope: "COMMITTED_SNAPSHOT" } }, base).reason, "SCOPE_MISMATCH");
-});
-
-test("reporter attests the exact clean GitHub checkout and revokes that identity when tracked source changes", (context) => {
-  const directory = mkdtempSync(join(tmpdir(), "cmm-playwright-ci-checkout-"));
-  context.after(() => rmSync(directory, { recursive: true, force: true }));
-  execFileSync("git", ["init", "--quiet"], { cwd: directory });
-  execFileSync("git", ["config", "user.name", "Fixture"], { cwd: directory });
-  execFileSync("git", ["config", "user.email", "fixture@example.invalid"], { cwd: directory });
-  const spec = join(directory, "e2e/pilot.spec.ts");
-  mkdirSync(join(directory, "e2e"), { recursive: true });
-  writeFileSync(spec, "test('pilot', () => {});\n");
-  execFileSync("git", ["add", "e2e/pilot.spec.ts"], { cwd: directory });
-  execFileSync("git", ["commit", "--quiet", "-m", "CI checkout"], { cwd: directory });
-  const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: directory, encoding: "utf8" }).trim();
-  const tree = execFileSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: directory, encoding: "utf8" }).trim();
-  const keys = ["GITHUB_ACTIONS", "GITHUB_SHA", "CMM_DYNAMIC_CANDIDATE_ROOT", "CMM_DYNAMIC_CANDIDATE_SHA", "CMM_VALIDATION_CANDIDATE_SHA", "CMM_VALIDATION_SCOPE", "CMM_CANDIDATE_SCOPE", "CMM_CANONICAL_REPO_ROOT"];
-  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
-  try {
-    process.env.GITHUB_ACTIONS = "true";
-    process.env.GITHUB_SHA = sha;
-    for (const key of keys.slice(2)) delete process.env[key];
-    const reporter = new CompactPlaywrightDiagnosticsReporter({ repositoryRoot: directory, executionId: "gh-42-a1-ci-checkout", outputFile: "diagnostic.json", investigationStateFile: false });
-    assert.equal(reporter.candidateIdentity.attestable, true);
-    assert.equal(reporter.candidateIdentity.treeSha, tree);
-    reporter.onBegin({ projects: [] }, { allTests: () => [] });
-    reporter.onEnd(report([{ message: "terminal assertion failure", scenario: "pilot" }]));
-    const diagnostic = JSON.parse(readFileSync(join(directory, "diagnostic.json"), "utf8"));
-    assert.equal(diagnostic.execution.candidateSha, sha);
-    assert.equal(diagnostic.execution.candidateTreeSha, tree);
-    assert.equal(diagnostic.execution.scope, "CI_CHECKOUT");
-    assert.equal(diagnostic.execution.attestationMethod, "github-actions-checkout-v1");
-    assert.equal(diagnostic.execution.attestable, true);
-
-    const changedReporter = new CompactPlaywrightDiagnosticsReporter({ repositoryRoot: directory, executionId: "gh-42-a1-changed-checkout", outputFile: "changed.json", investigationStateFile: false });
-    assert.equal(changedReporter.candidateIdentity.attestable, true);
-    writeFileSync(spec, "test('changed after reporter start', () => {});\n");
-    changedReporter.onBegin({ projects: [] }, { allTests: () => [] });
-    changedReporter.onEnd(report([{ message: "terminal assertion failure", scenario: "pilot" }]));
-    const changed = JSON.parse(readFileSync(join(directory, "changed.json"), "utf8"));
-    assert.equal(changed.execution.candidateSha, null);
-    assert.equal(changed.execution.candidateTreeSha, null);
-    assert.equal(changed.execution.attestable, false);
-  } finally {
-    for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
-  }
 });

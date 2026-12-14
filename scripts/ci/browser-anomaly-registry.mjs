@@ -3,9 +3,14 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync,
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
-import { withArtifactLifecycleLock } from "./candidate-lifecycle.mjs";
-import { resolvePathWithinRoot } from "./safe-paths.mjs";
-import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
+import * as candidateLifecycle from "./candidate-lifecycle.mjs";
+import * as safePathTools from "./safe-paths.mjs";
+import * as redactionTools from "./diagnostic-redaction.mjs";
+
+const withArtifactLifecycleLock = candidateLifecycle.withArtifactLifecycleLock
+  ?? candidateLifecycle.default?.withArtifactLifecycleLock;
+const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot ?? safePathTools.default?.resolvePathWithinRoot;
+const redactDiagnosticSecrets = redactionTools.redactDiagnosticSecrets ?? redactionTools.default?.redactDiagnosticSecrets;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const REGISTRY_DIRECTORY = "documentation/operations/audits/browser-anomalies";

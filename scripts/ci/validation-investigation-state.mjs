@@ -3,12 +3,15 @@ import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, re
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as safePathTools from "./safe-paths.mjs";
-import { redactDiagnosticSecrets } from "./diagnostic-redaction.mjs";
-import { verifyDynamicCandidateMaterialization } from "./validation-evidence.mjs";
+import * as redactionTools from "./diagnostic-redaction.mjs";
+import * as validationEvidence from "./validation-evidence.mjs";
 import { verifyCiCheckoutCandidate } from "./validation-evidence.mjs";
 
 const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot
   ?? safePathTools.default?.resolvePathWithinRoot;
+const redactDiagnosticSecrets = redactionTools.redactDiagnosticSecrets ?? redactionTools.default?.redactDiagnosticSecrets;
+const verifyDynamicCandidateMaterialization = validationEvidence.verifyDynamicCandidateMaterialization
+  ?? validationEvidence.default?.verifyDynamicCandidateMaterialization;
 if (typeof resolvePathWithinRoot !== "function") {
   throw new Error("HOST_ENVIRONMENT: safe-paths.mjs exposes no compatible bounded path resolver.");
 }

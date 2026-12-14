@@ -3,9 +3,19 @@ import path from "node:path";
 import os from "node:os";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { assertSafeDirectoryRoot, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolveLexicalPathWithinRoot, resolvePathWithinRoot, unlinkIfUnchangedSync } from "./safe-paths.mjs";
-import { gitExecutable } from "./git-executable.mjs";
-import { resolveReferencedArtifacts } from "../dev/artifact-retention.mjs";
+import * as safePathTools from "./safe-paths.mjs";
+import * as gitTools from "./git-executable.mjs";
+import * as artifactRetention from "../dev/artifact-retention.mjs";
+
+const assertSafeDirectoryRoot = safePathTools.assertSafeDirectoryRoot ?? safePathTools.default?.assertSafeDirectoryRoot;
+const readFileNoFollowSync = safePathTools.readFileNoFollowSync ?? safePathTools.default?.readFileNoFollowSync;
+const removeDirectoryIfUnchangedSync = safePathTools.removeDirectoryIfUnchangedSync ?? safePathTools.default?.removeDirectoryIfUnchangedSync;
+const resolveLexicalPathWithinRoot = safePathTools.resolveLexicalPathWithinRoot ?? safePathTools.default?.resolveLexicalPathWithinRoot;
+const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot ?? safePathTools.default?.resolvePathWithinRoot;
+const unlinkIfUnchangedSync = safePathTools.unlinkIfUnchangedSync ?? safePathTools.default?.unlinkIfUnchangedSync;
+const gitExecutable = gitTools.gitExecutable ?? gitTools.default?.gitExecutable;
+const resolveReferencedArtifacts = artifactRetention.resolveReferencedArtifacts
+  ?? artifactRetention.default?.resolveReferencedArtifacts;
 
 export const CANDIDATE_MARKER = ".cleanmymap-candidate.json";
 export const ARTIFACT_STORAGE_LIMITS = Object.freeze({

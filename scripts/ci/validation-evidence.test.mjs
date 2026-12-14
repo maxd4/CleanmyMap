@@ -13,8 +13,8 @@ import {
   createCandidateFingerprint,
   getCandidateSha,
   getWorktreeCandidateFiles,
-  verifyCiCheckoutCandidate,
   removePathWithRetry,
+  verifyCiCheckoutCandidate,
 } from "./validation-evidence.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 
@@ -98,7 +98,6 @@ test("GitHub checkout evidence binds the requested SHA and Git tree to clean tra
     removePathWithRetry(root, { recursive: true });
   }
 });
-
 
 test("refuses to recover an existing FULL lock that is still uninitialized", () => {
   const root = makeRoot();

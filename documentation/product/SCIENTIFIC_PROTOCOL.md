@@ -1673,6 +1673,23 @@ le paramètre et la formule, garder la provenance, comparer l'ancien et le
 nouveau résultat et documenter toute rupture de frontière ou de couverture.
 
 L'intégration produit expose quatre usages du même moteur : minimisation de l'effort requis pour les objectifs actifs via `solveAiCleanwalkGoalsV2`, maximisation du bénéfice carbone connu sous un plafond horaire via `maximizeCarbonInBudgetV2`, préparation d'une priorité écologique locale par `classifyLocalCollectionCandidates` et sélection d'un des trois profils mixtes fixes. La classification locale suit les catégories observées, leur ordre déclaré et la politique de sécurité existante; elle ne calcule aucun score ni facteur de toxicité et ne change pas les équations du solveur. Le mode budget utilise un plafond horaire explicite ou le plafond dérivé des disponibilités déclarées dans le calendrier; une série d'événements sans disponibilité cumulée vérifiée demeure inconnue. Le mode budget compare uniquement les trois profils fixes et ne revendique aucun optimum global. L'estimation EcoLogits et les méthodes complémentaires CleanMyMap demeurent des sources distinctes de paramètres d'entrée, sans fusion de leurs frontières physiques ou provenances. Les dimensions humaines, sociales, géopolitiques et territoriales non commensurables sont orientées vers les ressources pédagogiques `/learn/comprendre`; elles ne sont converties ni en CO₂e ni en équivalent de collecte.
+# Moteur déterministe de recommandations environnementales
+
+Le moteur `environmental-recommendation-engine.ts` produit trois ordres de
+priorité explicites à partir des entrées déclarées, du catalogue canonique des
+contributions et des résultats de `solveAiCleanwalkGoalsV2`. Il ne recalcule
+aucun facteur de collecte et ne prétend pas optimiser mathématiquement les
+actions. Les contraintes inconnues (éligibilité, coût, durée ou moyens humains)
+restent marquées « nécessite des informations »; une contrainte explicitement
+défavorable exclut l'action. Les bénéfices `NA` ne sont jamais convertis en
+quantités.
+
+Les réductions à la source sont séparées des financements de projets et de la
+séquestration. Carbone opérationnel, énergie, eau et autres indicateurs restent
+distincts. Les profils d'acteur sont déclarés; les permissions ne les
+déterminent pas. Le profil professionnel ne modifie aucun coefficient
+physique. Le classement constitue une règle explicable de priorités et de
+départage stable, pas un optimum environnemental global.
 
 # Limites de contexte et capacité mémoire du moteur hybride
 
