@@ -44,10 +44,13 @@ chaque icône ou skeleton individuel.
 
 Les liens d'action de consultation HTTP(S) externes et les fichiers
 documentaires consultables (PDF, images et documents bureautiques) ouvrent un
-nouvel onglet par défaut via `CmmButton`. La primitive ajoute
-`rel="noopener noreferrer"` et une indication accessible « ouvre dans un
-nouvel onglet ». `openInNewTab` permet d'exprimer cette intention pour une URL
-dynamique qui ne peut pas être classée à partir de son extension.
+nouvel onglet par défaut via `CmmButton`. La primitive ajoute les protections
+`noopener noreferrer` en conservant les tokens `rel` fournis par les composants
+enfants `asChild`, y compris quand ceux-ci déclarent explicitement
+`target="_blank"`. L'indication accessible est localisée (« ouvre dans un
+nouvel onglet » / « opens in a new tab »). `openInNewTab` permet d'exprimer
+cette intention pour une URL dynamique qui ne peut pas être classée à partir
+de son extension.
 
 Les routes CleanMyMap, les ancres, les redirections fonctionnelles et les
 parcours d'authentification restent dans l'onglet actif, à l'exception des
@@ -66,7 +69,9 @@ intention déclarée. Les ouvertures programmatiques de consultation préouvrent
 un contexte distinct sans remplacer la page CleanMyMap ; les exports par
 téléchargement gardent leur flux de téléchargement. Aucun intercepteur global
 de clics ni `base target` n'est utilisé. Le contrôle statique ciblé est
-`npm run check:link-opening-policy -w apps/web`.
+`npm run check:link-opening-policy -w apps/web`. Le détecteur partage le même
+classifieur d'URL que `CmmButton`, notamment pour les URL protocol-relative et
+les documents `.md`/`.markdown`.
 
 ## Intentions et dimensions
 

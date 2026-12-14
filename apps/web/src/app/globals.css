@@ -17,3 +17,8 @@
 @import "../styles/print.css";
 @import "../styles/utilities.css";
 @import "../styles/motion.css";
+
+html:lang(en) #cmm-new-tab-hint [lang="fr"],
+html:not(:lang(en)) #cmm-new-tab-hint [lang="en"] {
+  display: none;
+}

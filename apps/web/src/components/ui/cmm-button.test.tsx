@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import Link from "next/link";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { SitePreferencesProvider } from "@/components/ui/site-preferences-provider";
 import {
   CmmButton,
   CmmButtonGroup,
@@ -17,6 +18,8 @@ const css = [
   readFileSync(new URL("../../styles/display-modes.css", import.meta.url), "utf8"),
 ].join("\n");
 const source = readFileSync(new URL("./cmm-button.tsx", import.meta.url), "utf8");
+const layoutSource = readFileSync(new URL("../../app/layout.tsx", import.meta.url), "utf8");
+const globalStyles = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
 
 const BUTTON_TONES: ButtonTone[] = [
   "primary",
@@ -101,7 +104,7 @@ describe("CmmButton", () => {
   });
 
   it("opens external and consultable document links safely with an accessible new-tab name", () => {
-    for (const href of ["https://example.test/guide", "/files/guide.pdf?token=signed", "/docs/development/guide"]) {
+    for (const href of ["https://example.test/guide", "//cdn.example.test/guide", "/files/guide.pdf?token=signed", "/docs/development/guide", "/guides/intro.markdown?lang=en"]) {
       const markup = renderToStaticMarkup(
         <CmmButton href={href} ariaLabel="Consulter le document">Consulter</CmmButton>,
       );
@@ -123,6 +126,19 @@ describe("CmmButton", () => {
     );
     expect(download).toContain('download="rapport.pdf"');
     expect(download).not.toContain('target="_blank"');
+
+    const nativeHandler = renderToStaticMarkup(
+      <CmmButton href="mailto:a@example.test" openInNewTab>Contacter</CmmButton>,
+    );
+    expect(nativeHandler).not.toContain('target="_blank"');
+
+    const asChildDownload = renderToStaticMarkup(
+      <CmmButton asChild>
+        <a href="/files/manual.pdf" download="manual.pdf">Télécharger</a>
+      </CmmButton>,
+    );
+    expect(asChildDownload).toContain('download="manual.pdf"');
+    expect(asChildDownload).not.toContain('target="_blank"');
   });
 
   it("marks loading controls busy without replacing their label", () => {
@@ -162,6 +178,41 @@ describe("CmmButton", () => {
     expect(markup).toContain('target="_blank"');
     expect(markup).toContain('rel="noopener noreferrer"');
     expect(markup).toContain("ouvre dans un nouvel onglet");
+  });
+
+  it("preserves child rel tokens and secures an explicitly blank child link", () => {
+    const markup = renderToStaticMarkup(
+      <CmmButton asChild rel="external nofollow">
+        <Link href="/profile" target="_blank" rel="ugc" aria-label="Profil">Profil</Link>
+      </CmmButton>,
+    );
+
+    expect(markup).toContain('target="_blank"');
+    expect(markup).toContain('rel="external nofollow ugc noopener noreferrer"');
+    expect(markup).toContain('aria-label="Profil (ouvre dans un nouvel onglet)"');
+  });
+
+  it("localizes new-tab names to the active French or English preference", () => {
+    const french = renderToStaticMarkup(
+      <SitePreferencesProvider initialLocale="fr">
+        <CmmButton href="https://example.test/guide" ariaLabel="Consulter">Guide</CmmButton>
+      </SitePreferencesProvider>,
+    );
+    const english = renderToStaticMarkup(
+      <SitePreferencesProvider initialLocale="en">
+        <CmmButton href="https://example.test/guide" ariaLabel="Read">Guide</CmmButton>
+      </SitePreferencesProvider>,
+    );
+
+    expect(french).toContain('aria-label="Consulter (ouvre dans un nouvel onglet)"');
+    expect(english).toContain('aria-label="Read (opens in a new tab)"');
+  });
+
+  it("localizes the shared accessible hint according to the document language", () => {
+    expect(layoutSource).toContain('<span lang="fr">Ouvre dans un nouvel onglet.</span>');
+    expect(layoutSource).toContain('<span lang="en">Opens in a new tab.</span>');
+    expect(globalStyles).toContain('html:lang(en) #cmm-new-tab-hint [lang="fr"]');
+    expect(globalStyles).toContain('html:not(:lang(en)) #cmm-new-tab-hint [lang="en"]');
   });
 
   it("defines dimensions, states, modes and reduced-motion behavior in CSS", () => {

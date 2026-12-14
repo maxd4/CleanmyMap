@@ -173,8 +173,9 @@ Dans le rapport, classifier tout blocage parmi `AUTH_SESSION`,
 
 - La politique canonique est portée par `CmmButton` pour les liens d'action :
   les URL HTTP(S) externes et ressources documentaires consultables (PDF,
-  images et documents) s'ouvrent dans un nouvel onglet avec
-  `rel="noopener noreferrer"` et une indication accessible ; les routes
+  images et documents Markdown compris) s'ouvrent dans un nouvel onglet avec
+  `rel="noopener noreferrer"` et une indication accessible localisée FR/EN ;
+  les routes
   internes ordinaires, fragments, parcours de redirection et
   d'authentification restent dans l'onglet courant. `/docs/` et
   `/documentation/` sont des ressources documentaires et s'ouvrent dans un
@@ -195,6 +196,11 @@ Dans le rapport, classifier tout blocage parmi `AUTH_SESSION`,
   liens HTML et Next `Link` statiques externes/documentaires ; les liens
   dynamiques doivent passer par `CmmButton` ou déclarer explicitement la
   politique et leur intention de consultation/téléchargement.
+- `CmmButton` et `check-link-opening-policy.mjs` partagent le même classifieur
+  d'URL : il couvre notamment les liens externes protocol-relative (`//...`),
+  les documents `.md`/`.markdown`, les routes documentaires et les schémas
+  `mailto:`/`tel:`. `asChild` conserve les tokens `rel` existants et sécurise
+  tout `target="_blank"` explicite.
 
 ## Modularité préventive web
 

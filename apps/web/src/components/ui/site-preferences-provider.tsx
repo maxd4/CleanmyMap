@@ -12,6 +12,7 @@ import {
   startTransition,
 } from "react";
 import {
+  DEFAULT_LOCALE,
   parseDisplayMode,
   STORAGE_KEYS,
   type DisplayMode,
@@ -247,4 +248,8 @@ export function useSitePreferences(): SitePreferencesContextValue {
     throw new Error("useSitePreferences must be used inside SitePreferencesProvider");
   }
   return context;
+}
+
+export function useOptionalSiteLocale(): Locale {
+  return useContext(SitePreferencesContext)?.locale ?? DEFAULT_LOCALE;
 }
