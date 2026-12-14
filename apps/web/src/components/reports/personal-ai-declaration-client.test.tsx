@@ -146,9 +146,12 @@ describe("personal AI declaration client", () => {
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(profile, "CODE"); profile.dispatchEvent(new Event("change", { bubbles: true })); });
     const calculate = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer");
     expect(calculate).toBeTruthy();
-    const aggregateTotal = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((input) => input.closest("label")?.textContent?.includes("Total de tokens période"))!;
+    const aggregateLabel = [...container.querySelectorAll<HTMLElement>("[data-token-volume]")].find((input) => input.textContent?.includes("Total de tokens période"))!;
+    const aggregateTotal = aggregateLabel.querySelector<HTMLInputElement>("input")!;
+    const aggregateUnit = aggregateLabel.querySelector<HTMLSelectElement>("select")!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(aggregateUnit, "BILLIONS"); aggregateUnit.dispatchEvent(new Event("change", { bubbles: true })); });
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(aggregateTotal, "15000000000");
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(aggregateTotal, "15");
       aggregateTotal.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await click(calculate!);
@@ -184,8 +187,10 @@ describe("personal AI declaration client", () => {
     await click([...row!.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Modifier")!);
     expect([...container.querySelectorAll<HTMLInputElement>('input[maxlength="80"]')].filter((item) => item.closest("label")?.textContent?.includes("Application utilisée")).at(-1)?.value).toBe("ChatGPT");
     expect([...container.querySelectorAll<HTMLSelectElement>("select")].filter((item) => item.closest("label")?.textContent?.includes("Profil professionnel")).at(-1)?.value).toBe("CODE");
-    const restoredAggregateTotal = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((input) => input.closest("label")?.textContent?.includes("Total de tokens période"))!;
-    expect(restoredAggregateTotal.value).toBe("15000000000");
+    const restoredAggregateLabel = [...container.querySelectorAll<HTMLElement>("[data-token-volume]")].find((input) => input.textContent?.includes("Total de tokens période"))!;
+    const restoredAggregateTotal = restoredAggregateLabel.querySelector<HTMLInputElement>("input")!;
+    expect(restoredAggregateTotal.value).toBe("15");
+    expect(restoredAggregateLabel.querySelector("select")?.value).toBe("BILLIONS");
     const saveEdit = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer la modification");
     expect(saveEdit).toBeTruthy();
     await click(saveEdit!);
@@ -249,6 +254,7 @@ describe("personal AI declaration client", () => {
       }
       for (const input of container.querySelectorAll<HTMLInputElement>('input[type="number"], input[type="text"]')) {
         const fieldName = input.closest("label")?.textContent ?? "";
+        if (input.closest("[data-token-volume]")) continue;
         if (fieldName.includes("Total de tokens période")) continue;
         if (fieldName.includes("PUE déclaré")) { setValue.call(input, "1.15"); input.dispatchEvent(new Event("input", { bubbles: true })); continue; }
         if (fieldName.includes("Puissance moyenne") || fieldName.includes("Durée de mesure") || fieldName.includes("Puissance à vide")) continue;
@@ -273,7 +279,7 @@ describe("personal AI declaration client", () => {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(model, "openai/gpt-6-luna");
       model.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    const total = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((item) => item.closest("label")?.textContent?.includes("Total de tokens période"))!;
+    const total = [...container.querySelectorAll<HTMLInputElement>('[data-token-volume] input')].find((item) => item.closest("label")?.textContent?.includes("Total de tokens période"))!;
     await act(async () => { setValue.call(total, "15000000000"); total.dispatchEvent(new Event("input", { bubbles: true })); });
     const advanced = container.querySelector("details")!;
     await act(async () => { advanced.open = true; advanced.dispatchEvent(new Event("toggle", { bubbles: true })); });
@@ -329,7 +335,7 @@ describe("personal AI declaration client", () => {
     const setInput = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
     const model = [...container.querySelectorAll<HTMLSelectElement>("select")].filter((item) => item.closest("label")?.textContent?.includes("Modèle exact et version")).at(-1)!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(model, "openai/gpt-6-luna"); model.dispatchEvent(new Event("change", { bubbles: true })); });
-    const total = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((item) => item.closest("label")?.textContent?.includes("Total de tokens période"))!;
+    const total = [...container.querySelectorAll<HTMLInputElement>('[data-token-volume] input')].find((item) => item.closest("label")?.textContent?.includes("Total de tokens période"))!;
     await act(async () => { setInput.call(total, "15000000000"); total.dispatchEvent(new Event("input", { bubbles: true })); });
     const advanced = container.querySelector("details")!;
     await act(async () => { advanced.open = true; advanced.dispatchEvent(new Event("toggle", { bubbles: true })); });
@@ -551,7 +557,7 @@ describe("personal AI declaration client", () => {
     await selectLabeled("Entreprise créatrice du modèle", "OpenAI");
     await selectLabeled("Modèle exact et version", "openai/gpt-6-luna");
     await selectLabeled("Niveau de raisonnement", "high");
-    const total = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((input) => input.closest("label")?.textContent?.includes("Total de tokens période"))!;
+    const total = [...container.querySelectorAll<HTMLInputElement>('[data-token-volume] input')].find((input) => input.closest("label")?.textContent?.includes("Total de tokens période"))!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(total, "1000");
       total.dispatchEvent(new Event("input", { bubbles: true }));

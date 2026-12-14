@@ -10,6 +10,7 @@ import { estimatePersonalAiScenarioMatrix, type PersonalAiScenarioMatrix } from 
 import { normalizePersonalAiDeclaration, toPersonalAiEstimatorInput, type PersonalAiDeclarationDraft, type PersonalAiNormalizedDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-usage-normalization";
 import { AiCollectionScenarioPanel } from "@/components/learn/ai-collection-scenario-panel";
 import { PersonalAiQuickScenarioClient } from "./personal-ai-quick-scenario-client";
+import { TokenVolumeInput } from "./token-volume-input";
 import { PersonalAiScenarioResults } from "./personal-ai-scenario-results";
 import { FrenchAnnualImpactComparison } from "./french-annual-impact-comparison";
 import { AiClimateContributionsPanel } from "./ai-climate-contributions-panel";
@@ -336,6 +337,9 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
   const fields = (values: Array<[string, string, (value: string) => void, string?]>) => values.map(([label, value, onChange, type = "number"]) => (
     <label key={label} className="grid gap-1 text-sm text-slate-800">{label}<input type={type} min={type === "number" ? "0" : undefined} step={type === "number" ? "any" : undefined} value={value} onChange={(event) => onChange(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950" /></label>
   ));
+  const tokenField = (label: string, key: "aggregateTotal" | "inputTotal" | "inputUncached" | "cacheRead" | "cacheWrite" | "outputVisible" | "outputReasoning" | "outputTotal", referenceTotal: string | null = null, denominatorLabel?: string) => (
+    <TokenVolumeInput key={key} label={label} value={nullableNumber(form[key])} onChange={(value) => setField(key, value === null ? "" : String(value))} locale={locale} sourceKey={editingId} allowPercent={referenceTotal !== null} referenceTotal={referenceTotal === null ? null : nullableNumber(referenceTotal)} denominatorLabel={denominatorLabel} />
+  );
 
   return <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-8 sm:px-6">
     <header><p className="text-sm font-bold uppercase tracking-wide text-rose-700">Apprendre · calcul personnel</p><h2 className="mt-2 text-3xl font-black text-slate-950">Mon empreinte IA</h2><p className="mt-3 max-w-3xl text-slate-700">Déclarez une période d’usage et consultez une estimation à partir des données disponibles. Les champs laissés vides restent inconnus; aucune conversation ni aucun prompt ne sont demandés.</p></header>
@@ -350,7 +354,15 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
         {fields([["Nom de modèle déclaré (facultatif)", form.modelRaw, (v) => setField("modelRaw", v), "text"], ["Opérateur d’inférence (facultatif)", form.operator, (v) => setField("operator", v), "text"]])}
       </div>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        {fields([["Total de tokens période (si ventilation inconnue)", form.aggregateTotal, (v) => setField("aggregateTotal", v)], ["Tokens d’entrée déclarés", form.inputTotal, (v) => setField("inputTotal", v)], ["Tokens d’entrée non cachés", form.inputUncached, (v) => setField("inputUncached", v)], ["Cache lu (tokens)", form.cacheRead, (v) => setField("cacheRead", v)], ["Cache écrit (tokens)", form.cacheWrite, (v) => setField("cacheWrite", v)], ["Tokens de sortie visibles", form.outputVisible, (v) => setField("outputVisible", v)], ["Tokens de raisonnement", form.outputReasoning, (v) => setField("outputReasoning", v)], ["Total sortie déclaré", form.outputTotal, (v) => setField("outputTotal", v)], ["Nombre de requêtes déclaré", form.requestCount, (v) => setField("requestCount", v)]])}
+        {tokenField("Total de tokens période (si ventilation inconnue)", "aggregateTotal")}
+        {tokenField("Tokens d’entrée déclarés", "inputTotal")}
+        {tokenField("Tokens d’entrée non cachés", "inputUncached", form.inputTotal, "% des tokens d’entrée")}
+        {tokenField("Cache lu (tokens)", "cacheRead", form.inputTotal, "% des tokens d’entrée")}
+        {tokenField("Cache écrit (tokens)", "cacheWrite", form.inputTotal, "% des tokens d’entrée")}
+        {tokenField("Tokens de sortie visibles", "outputVisible", form.reasoningRelation === "INCLUDED" ? form.outputTotal : null, "% des tokens de sortie")}
+        {tokenField("Tokens de raisonnement", "outputReasoning", form.reasoningRelation === "INCLUDED" ? form.outputTotal : null, "% des tokens de sortie")}
+        {tokenField("Total sortie déclaré", "outputTotal")}
+        {fields([["Nombre de requêtes déclaré", form.requestCount, (v) => setField("requestCount", v)]])}
         <label className="grid gap-1 text-sm text-slate-800">Relation du raisonnement<select value={form.reasoningRelation} onChange={(e) => setField("reasoningRelation", e.target.value as FormState["reasoningRelation"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="UNKNOWN">Inconnue</option><option value="INCLUDED">Inclus dans la sortie</option><option value="ADDITIONAL">S’ajoute à la sortie visible</option></select></label>
       </div>
       <details open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)} className="mt-5 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-bold text-slate-900">Données avancées, multimodalité et énergie</summary>
@@ -361,6 +373,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
         </div>
       </details>
       <p className="mt-4 text-sm text-slate-600">Une valeur vide reste inconnue; zéro doit être saisi explicitement. Les coûts et forfaits ne sont pas estimés.</p>
+      <p className="mt-2 text-xs text-slate-500">Les pourcentages calculent une ventilation hypothétique. Les compteurs absolus restent des valeurs déclarées.</p>
       <div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">Calculer</button>{isSignedIn && estimate && ((hasDraftEstimate && selectedScenarioSourceId === "draft") || editingId) ? <button type="button" onClick={() => void save()} disabled={busy || !normalized || (!editingId && (!hasDraftEstimate || selectedScenarioSourceId !== "draft"))} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setModelCreator(null); resetSimulation(); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700">Annuler la modification</button> : null}</div>
       {!isSignedIn && isLoaded && estimate ? <p className="mt-3 text-sm text-slate-700">Le calcul reste anonyme sur cette page. <a className="font-bold underline" href="/sign-in?redirect_url=%2Freports%3Ftab%3Dempreinte-ia">Connectez-vous pour enregistrer cette déclaration</a>.</p> : null}
       {error ? <p role="alert" className="mt-3 text-sm font-semibold text-rose-800">{error}</p> : null}{message ? <p role="status" className="mt-3 text-sm font-semibold text-emerald-800">{message}</p> : null}
