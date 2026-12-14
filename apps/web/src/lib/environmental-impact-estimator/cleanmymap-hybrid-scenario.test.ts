@@ -114,4 +114,49 @@ describe("CleanMyMap cache-aware scenario integration", () => {
     expect(unknownContext.status).toBe("NA");
     expect(unknownContext.reasons).toContain("CONTEXT_DISTRIBUTION_NOT_DECLARED");
   });
+
+  it("uses measured mean context before a model-specific window-fill hypothesis and checks model limits", () => {
+    const observed = estimateCleanMyMapHybridScenario({ groups: [{
+      split: { processed: 100, read: 100, output: 20 }, requests: 2, model: "meta-llama/llama-3.1-8b-instruct",
+    }], contextTokens: 32_000, contextFillRatio: 0.9, batchSize: 1, kvPrecisionBits: 16,
+      infrastructure, allowAgenticContextHypothesis: false, allowProprietaryReferenceShape: false });
+    expect(observed.status, observed.reasons.join(", ")).toBe("COMPLETE");
+    expect(observed.low.rows[0]).toMatchObject({ meanContext: 100, requests: 2, contextQualification: "UNIFORM_AGGREGATE_PROXY" });
+    expect(observed.contextFillRatio).toBeNull();
+    expect(observed.assumedContextTokens).toBeNull();
+
+    const hypothesized = estimateCleanMyMapHybridScenario({ groups: [{
+      split: { processed: 100_000, read: 0, output: 1_000 }, requests: null, model: "meta-llama/llama-3.1-8b-instruct",
+    }], contextTokens: 32_000, contextFillRatio: 0.25, batchSize: 1, kvPrecisionBits: 16,
+      infrastructure, allowAgenticContextHypothesis: true, allowProprietaryReferenceShape: false });
+    expect(hypothesized.status).toBe("COMPLETE");
+    expect(hypothesized.low.rows[0]?.contextQualification).toBe("HYPOTHETICAL_REQUEST_COUNT");
+    expect(hypothesized.contextLimitSources[0]).toMatchObject({ contextWindowTokens: 131_072 });
+    expect(hypothesized.assumedContextTokens).toBeNull();
+
+    const appWithoutEffectiveLimit = estimateCleanMyMapHybridScenario({ groups: [{
+      split: { processed: 100, read: 0, output: 10 }, requests: null, model: "meta-llama/llama-3.1-8b-instruct", application: "claude-code",
+    }], contextTokens: 32_000, contextFillRatio: 0.5, batchSize: 1, kvPrecisionBits: 16,
+      infrastructure, allowAgenticContextHypothesis: true, allowProprietaryReferenceShape: false });
+    expect(appWithoutEffectiveLimit.status).toBe("NA");
+    expect(appWithoutEffectiveLimit.reasons).toContain("CONTEXT_WINDOW_UNAVAILABLE");
+
+    const overInputLimit = estimateCleanMyMapHybridScenario({ groups: [{
+      split: { processed: 140_000, read: 0, output: 1_000 }, requests: 1, model: "meta-llama/llama-3.1-8b-instruct",
+    }], contextTokens: 32_000, batchSize: 1, kvPrecisionBits: 16,
+      infrastructure, allowAgenticContextHypothesis: false, allowProprietaryReferenceShape: false });
+    expect(overInputLimit.status).toBe("NA");
+    expect(overInputLimit.reasons).toContain("CONTEXT_EXCEEDS_MODEL_LIMIT");
+  });
+
+  it("keeps a provider-deployment context source visible without applying it to the Anthropic API", () => {
+    const scenario = estimateCleanMyMapHybridScenario({ groups: [{
+      split: { processed: 100, read: 0, output: 10 }, requests: 1, model: "anthropic/claude-sonnet-5",
+    }], contextTokens: 32_000, batchSize: 1, kvPrecisionBits: 16,
+      infrastructure, allowAgenticContextHypothesis: false, allowProprietaryReferenceShape: false });
+    expect(scenario.contextLimitSources[0]).toMatchObject({
+      modelVersion: "Claude Sonnet 5 on Amazon Bedrock", application: "api", scope: "PROVIDER_DEPLOYMENT",
+      applied: false, contextWindowTokens: null, documentedContextWindowTokens: 1_000_000,
+    });
+  });
 });

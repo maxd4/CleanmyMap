@@ -14,6 +14,19 @@ Le sélecteur commun garde les identités prioritaires, alias et créateurs du c
 
 Une estimation reste une estimation, pas une mesure électrique validée. Aucun résultat n’est enregistré sans l’action et les protections déjà prévues pour cette capacité.
 
+Le moteur hybride distingue les limites versionnées du modèle/API des
+restrictions de l'application et de la configuration effective. Les longueurs
+par requête et distributions observées sont prioritaires; volume d'entrée et
+nombre de requêtes seuls donnent une moyenne reconstruite, explicitement
+qualifiée de proxy agrégé uniforme. Si seule la fenêtre effective est connue,
+les sensibilités modifiables à 25 %, 50 % et 90 % sont des hypothèses et non
+des statistiques d'usage. Les limites combinées et distinctes, ainsi que la
+capacité mémoire du scénario, sont contrôlées lorsqu'elles sont documentées.
+Une limite API n'est pas appliquée à Codex, Claude Code ou Antigravity sans
+source liée à cette application. Une hypothèse générique reste clairement
+générique; aucune architecture inconnue ni longueur de contexte selon le
+profil professionnel n'est inventée.
+
 La veille hebdomadaire OpenRouter est un mécanisme de réception : elle peut
 signaler une identité absente ou une version nouvelle, sans modifier la
 sélection ni activer un moteur. Une issue déclenche la vérification des alias,

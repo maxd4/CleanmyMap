@@ -3,6 +3,8 @@ import { CACHE_ENERGY_REFERENCE, CONTEXT_SENSITIVITIES, deriveHybridArchitecture
 import { projectRegionalCacheEnergy, type CacheInfrastructure } from "./cleanmymap-cache-regional";
 import { resolveHybridModelConfiguration } from "./cleanmymap-request-usage";
 import { findAiModelArchitectureReference, listAiModelSelections } from "./model-catalog";
+import { findAiModelContextLimits } from "./ai-model-context-limits";
+import { resolveApplicationContextLimits, type AiApplicationId } from "./ai-application-context";
 import type { TokenSplit } from "./cleanmymap-token-split";
 
 export const AGENTIC_CONTEXT_SCENARIOS = CONTEXT_SENSITIVITIES;
@@ -10,7 +12,16 @@ export const HYBRID_BATCH_SCENARIOS = [4, 16, 64] as const;
 export const HYBRID_PUE_SCENARIOS = [1.1, 1.2, 1.4] as const;
 export const HYBRID_KV_PRECISION_SCENARIOS = [8, 16] as const;
 
-export type HybridScenarioGroup = Readonly<{ split: TokenSplit; requests: number | null; model: string | null }>;
+export type HybridScenarioGroup = Readonly<{
+  split: TokenSplit;
+  requests: number | null;
+  model: string | null;
+  application?: AiApplicationId;
+  /** Observed prompt token length for each request; output can stay aggregate. */
+  requestContextTokens?: readonly number[];
+  requestOutputTokens?: readonly number[];
+  contextDistribution?: readonly Readonly<{ inputTokens: number; outputTokens: number | null; requests: number }>[];
+}>;
 type Bound = Readonly<{ model: HybridModelParameters; architecture: HybridArchitecture; usesReferenceShape: boolean }>;
 type RowEstimate = CacheGpuEstimate & Readonly<{ groupIndex: number; modelId: string }>;
 const ALLOWED_PROPRIETARY_REFERENCE_WARNINGS = new Set(["model-arch-not-released", "model-arch-multimodal"]);
@@ -85,7 +96,7 @@ export function listHybridScenarioModelOptions(): readonly Readonly<{ id: string
 
 function runBound(
   groups: readonly HybridScenarioGroup[], boundIndex: 0 | 1, options: {
-    contextTokens: number; batchSize: number; kvPrecisionBits: number; infra: CacheInfrastructure; allowReferenceShape: boolean;
+    contextTokens: number; contextFillRatio: number | null; batchSize: number; kvPrecisionBits: number; infra: CacheInfrastructure; allowReferenceShape: boolean;
   },
 ): { rows: readonly RowEstimate[]; evaluated: readonly RowEstimate[]; reasons: readonly string[]; memoryFailures: readonly number[] } {
   const rows: RowEstimate[] = [];
@@ -95,10 +106,25 @@ function runBound(
   for (const [groupIndex, group] of groups.entries()) {
     if (group.split.read > 0 && group.split.output === 0) { reasons.add("CACHE_ONLY_WITHOUT_GENERATION"); continue; }
     const bounds = modelBounds(group.model, options.allowReferenceShape);
-    const bound = bounds?.[boundIndex];
+    const rawBound = bounds?.[boundIndex];
+    const modelLimits = findAiModelContextLimits(group.model);
+    const appId = group.application ?? "api";
+    const { override: appOverride } = resolveApplicationContextLimits(group.model ?? "", appId);
+    const modelWindowAllowed = appId === "api" && modelLimits?.scope !== "PROVIDER_DEPLOYMENT";
+    const effectiveWindow = appOverride?.contextWindowTokens ?? (modelWindowAllowed ? modelLimits?.contextWindowTokens ?? null : null);
+    const bound = rawBound ? { ...rawBound, architecture: { ...rawBound.architecture,
+      contextLengthTokens: effectiveWindow,
+      maxInputTokens: appOverride?.maxInputTokens ?? (modelWindowAllowed ? modelLimits?.maxInputTokens ?? null : null),
+      maxOutputTokens: appOverride?.maxOutputTokens ?? (modelWindowAllowed ? modelLimits?.maxOutputTokens ?? null : null),
+    } } : null;
     if (!bound) { reasons.add("MODEL_OR_ARCHITECTURE_UNAVAILABLE"); continue; }
+    if (options.contextFillRatio !== null && effectiveWindow === null) { reasons.add("CONTEXT_WINDOW_UNAVAILABLE"); continue; }
+    const groupRequests = group.requests ?? group.requestContextTokens?.length
+      ?? group.contextDistribution?.reduce((sum, bin) => sum + bin.requests, 0) ?? null;
+    const assumedContext = options.contextFillRatio !== null && effectiveWindow !== null
+      ? Math.max(1, Math.floor(effectiveWindow * options.contextFillRatio)) : options.contextTokens;
     try {
-      const estimate = estimateCacheGpuEnergy({ ...group, ...bound, assumedContext: options.contextTokens,
+      const estimate = estimateCacheGpuEnergy({ ...group, requests: groupRequests, ...bound, assumedContext,
         batchSize: options.batchSize, kvPrecisionBits: bound.architecture.kvPrecisionBits ?? options.kvPrecisionBits,
         importedAccelerator: CACHE_ENERGY_REFERENCE.referenceAccelerator });
       const row = { ...estimate, groupIndex, modelId: group.model ?? "unknown" };
@@ -136,11 +162,15 @@ export function estimateCleanMyMapHybridScenario(input: {
   infrastructure: CacheInfrastructure;
   allowAgenticContextHypothesis: boolean;
   allowProprietaryReferenceShape: boolean;
+  contextFillRatio?: number | null;
 }) {
-  const hasUnknownRequestCount = input.groups.some(group => group.requests === null);
+  if (input.contextFillRatio != null && (!Number.isFinite(input.contextFillRatio) || input.contextFillRatio <= 0 || input.contextFillRatio > 1)) throw new Error("INVALID_CONTEXT_FILL_RATIO");
+  const resolvedRequests = (group: HybridScenarioGroup) => group.requests ?? group.requestContextTokens?.length
+    ?? group.contextDistribution?.reduce((sum, bin) => sum + bin.requests, 0) ?? null;
+  const hasUnknownRequestCount = input.groups.some(group => resolvedRequests(group) === null);
   const contextNotQualified = hasUnknownRequestCount && !input.allowAgenticContextHypothesis;
-  const groups = input.groups.filter(group => group.requests !== null || input.allowAgenticContextHypothesis);
-  const options = { contextTokens: input.contextTokens, batchSize: input.batchSize, kvPrecisionBits: input.kvPrecisionBits,
+  const groups = input.groups.filter(group => resolvedRequests(group) !== null || input.allowAgenticContextHypothesis);
+  const options = { contextTokens: input.contextTokens, contextFillRatio: input.contextFillRatio ?? null, batchSize: input.batchSize, kvPrecisionBits: input.kvPrecisionBits,
     infra: input.infrastructure, allowReferenceShape: input.allowProprietaryReferenceShape };
   const lowRows = runBound(groups, 0, options);
   const highRows = runBound(groups, 1, options);
@@ -194,7 +224,7 @@ export function estimateCleanMyMapHybridScenario(input: {
     proprietaryReferenceTextOnly: referenceShapesUsed,
     usesArchitecturalRange: low.rows.some((row, index) => row.parameters.activeParameters !== high.rows[index]?.parameters.activeParameters
       || row.parameters.totalParameters !== high.rows[index]?.parameters.totalParameters),
-    assumedContextTokens: hasUnknownRequestCount && input.allowAgenticContextHypothesis ? input.contextTokens : null,
+    assumedContextTokens: hasUnknownRequestCount && input.allowAgenticContextHypothesis && input.contextFillRatio == null ? input.contextTokens : null,
     assumedBatchSize: input.batchSize, assumedKvPrecisionBits: kvPrecisionAssumed ? input.kvPrecisionBits : null,
     kvPrecisionAssumed, kvPrecisionBitsUsed,
     extrapolations: {
@@ -208,6 +238,25 @@ export function estimateCleanMyMapHybridScenario(input: {
       maxKvBytes: Math.max(0, ...[...lowRows.evaluated, ...highRows.evaluated].map(row => row.memoryCapacity.kvCacheBytesAtScenarioBatch)),
       batchSize: input.batchSize, kvPrecisionBits: kvPrecisionBitsUsed },
     requestCount: low.rows.reduce((sum, row) => sum + row.requests, 0),
+    contextFillRatio: hasUnknownRequestCount && input.allowAgenticContextHypothesis ? input.contextFillRatio ?? null : null,
+    contextLimitSources: [...new Map(input.groups.flatMap(group => {
+      const context = findAiModelContextLimits(group.model);
+      const app = resolveApplicationContextLimits(group.model ?? "", group.application ?? "api");
+      const canUseModelWindow = (group.application ?? "api") === "api" && context?.scope !== "PROVIDER_DEPLOYMENT";
+      const source = app.override?.source ?? context?.source ?? null;
+      if (!source) return [];
+      return [[`${group.model}:${group.application ?? "api"}`, { modelId: group.model, application: group.application ?? "api",
+        modelVersion: app.override?.modelVersion ?? context?.modelVersion ?? null,
+        scope: app.override ? "APPLICATION_OVERRIDE" : context?.scope ?? "UNAVAILABLE",
+        applied: Boolean(app.override || (canUseModelWindow && context)),
+        contextWindowTokens: app.override?.contextWindowTokens ?? (canUseModelWindow ? context?.contextWindowTokens ?? null : null),
+        documentedContextWindowTokens: app.override?.contextWindowTokens ?? context?.contextWindowTokens ?? null,
+        maxInputTokens: app.override?.maxInputTokens ?? (canUseModelWindow ? context?.maxInputTokens ?? null : null),
+        maxOutputTokens: app.override?.maxOutputTokens ?? (canUseModelWindow ? context?.maxOutputTokens ?? null : null),
+        source, sourceVersion: app.override?.sourceVersion ?? context?.sourceVersion ?? "unknown",
+        reviewedOn: context?.reviewedOn ?? "2026-12-14", applicationBehavior: app.policy?.behavior ?? "" }]];
+    })).values()],
+    contextUsageQualification: [...new Set([...low.rows, ...high.rows].map(row => row.contextQualification))],
     uniformDistribution: [...low.rows, ...high.rows].some(row => row.contextQualification === "UNIFORM_AGGREGATE_PROXY"),
     hypotheticalRequestCount: [...low.rows, ...high.rows].some(row => row.contextQualification === "HYPOTHETICAL_REQUEST_COUNT"),
   } as const;

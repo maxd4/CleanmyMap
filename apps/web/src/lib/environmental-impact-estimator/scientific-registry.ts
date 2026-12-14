@@ -14,7 +14,6 @@
  * 6. Diagnostic déterministe de qualité des données : aucun score de confiance numérique arbitraire.
  * 7. Absence totale de double comptage (IT vs PUE, eau directe/indirecte, carbone/ACV).
  */
-
 import { OPENAI_TOTAL_ENERGY_REFERENCE_FACTORS } from "./openai-total-energy-reference-factors";
 
 type ScientificProofStatus =
@@ -40,7 +39,7 @@ export type AiModelDocumentedConfiguration = Readonly<{
   kvHeads: number | null;
   headDimension: number | null;
   kvCacheDimension: number | null;
-  contextLengthTokens: number | null;
+  contextLengthTokens: number | null; maxInputTokens?: number | null; maxOutputTokens?: number | null;
   weightPrecisionBits: number | null;
   kvPrecisionBits: number | null;
   expertCount: number | null;
@@ -803,7 +802,6 @@ export const AI_MODEL_REASONING_CONTROLS = [
   { modelId: "openai/gpt-6.1-terra", levels: ["none", "low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6.1-terra" },
   { modelId: "moonshotai/kimi-k3.1-pro", levels: ["max"], source: "https://huggingface.co/moonshotai/Kimi-K3.1-Pro" },
 ] as const;
-
 
 export type AiModelArchitectureScenario = {
   readonly activeParametersBillion: number;

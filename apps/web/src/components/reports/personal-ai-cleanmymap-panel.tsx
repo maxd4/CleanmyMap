@@ -63,7 +63,8 @@ function ProviderPreview({ rows, isFrench }: { rows: readonly PersonalAiImportRo
     for (const {declaration: d} of rows) {
       if (d.execution !== "CLOUD" || d.quickScenario || d.energy.kwh !== null || d.energy.averageWatts !== null || [d.modality.images, d.modality.audioMinutes, d.modality.videoSeconds].some(v=>v!==null&&v>0)) throw new Error("OUT_OF_SCOPE");
       const split = splitFromCounters(d.tokens); if (!split) throw new Error("UNKNOWN");
-      groups.push({ split, requests: d.granularity === "PER_REQUEST" ? 1 : d.requestCount, model: d.modelCanonical ?? d.modelRaw });
+      groups.push({ split, requests: d.granularity === "PER_REQUEST" ? 1 : d.requestCount, model: d.modelCanonical ?? d.modelRaw,
+        ...(d.granularity === "PER_REQUEST" ? { requestContextTokens: [split.processed + split.read], requestOutputTokens: [split.output] } : {}) });
     }
     // Reject the aggregate if it cannot be represented safely.
     tokenCount(groups.reduce((sum,g)=>sum+tokenTotal(g.split),0));

@@ -1,6 +1,7 @@
 import { AI_PRIORITY_MODEL_REFERENCES } from "./model-catalog-priority-references";
 import type { AiModelSelectionDetails } from "./model-selection-types";
 import type { AiModelDocumentedConfiguration, MultimodalCategory, ScientificConfidenceLevel } from "./scientific-registry";
+import type { AiModelContextLimits } from "./ai-model-context-limits-types";
 export { AI_ACCELERATOR_PROFILES, AI_MODEL_REASONING_CONTROLS, findAiAcceleratorProfile } from "./scientific-registry";
 export type { AiAcceleratorProfile, AiModelAttentionArchitecture, AiModelDocumentedConfiguration, AiModelArchitectureScenario } from "./scientific-registry";
 /**
@@ -30,7 +31,7 @@ export type AiModelArchitecture = {
   readonly activeParametersBillion: number | null;
   /** Indique si le modèle est un modèle de raisonnement (reasoning / thinking model) */
   readonly isReasoningModel: boolean; /** Exact documented shape for cache-aware estimation, when available. */
-  readonly cacheEnergyArchitecture?: Readonly<{ layers: number; modelDimension: number; queryHeads: number; kvHeads: number; headDimension: number; attentionMechanism: "MHA" | "GQA" | "MQA"; source: string; sourceVersion?: string; reviewedOn?: string; contextLengthTokens?: number; weightPrecisionBits?: number | null; kvPrecisionBits?: number | null }>;
+  readonly cacheEnergyArchitecture?: Readonly<{ layers: number; modelDimension: number; queryHeads: number; kvHeads: number; headDimension: number; attentionMechanism: "MHA" | "GQA" | "MQA"; source: string; sourceVersion?: string; reviewedOn?: string; contextLengthTokens?: number; maxInputTokens?: number | null; maxOutputTokens?: number | null; weightPrecisionBits?: number | null; kvPrecisionBits?: number | null }>;
   readonly documentedConfiguration?: AiModelDocumentedConfiguration;
 };
 
@@ -559,7 +560,7 @@ export type AiModelArchitectureReference = (
       readonly name: string;
       readonly publisher: string;
       readonly evidence: "ECOLOGITS_REFERENCE";
-      readonly ecologitsReference: { readonly provider: string; readonly name: string; readonly exactVersion?: true };
+      readonly ecologitsReference: { readonly provider: string; readonly name: string; readonly exactVersion?: true }; readonly contextLimits?: AiModelContextLimits;
       readonly supersededHypothesis?: Readonly<{ source: string; scenarios: Readonly<Record<"low" | "central" | "high", { readonly active: number; readonly total: number }>>; limitations: readonly string[] }>;
     }
   | {
@@ -567,7 +568,7 @@ export type AiModelArchitectureReference = (
       readonly aliases: readonly string[];
       readonly name: string;
       readonly publisher: string;
-      readonly evidence: "EXTERNAL_DOCUMENTED";
+      readonly evidence: "EXTERNAL_DOCUMENTED"; readonly contextLimits?: AiModelContextLimits;
       readonly version?: string;
       readonly reviewedOn?: string;
       readonly confidence?: ScientificConfidenceLevel;
@@ -584,6 +585,7 @@ export type AiModelArchitectureReference = (
       readonly name: string;
       readonly publisher: string;
       readonly evidence: "CMM_HYPOTHESIS";
+      readonly contextLimits?: never;
       readonly source: string;
       readonly sourceUrls: readonly string[];
       readonly reviewedOn: string;
@@ -602,7 +604,7 @@ export type AiModelArchitectureReference = (
       readonly aliases: readonly string[];
       readonly name: string;
       readonly publisher: string;
-      readonly evidence: "EXTERNAL_DOCUMENTED_ASYMMETRIC";
+      readonly evidence: "EXTERNAL_DOCUMENTED_ASYMMETRIC"; readonly contextLimits?: AiModelContextLimits;
       readonly version?: string;
       readonly reviewedOn?: string;
       readonly confidence?: ScientificConfidenceLevel;
@@ -618,6 +620,7 @@ export type AiModelArchitectureReference = (
       readonly name: string;
       readonly publisher: string;
       readonly evidence: "CONFLICTING_SOURCES";
+      readonly contextLimits?: never;
       readonly source: string;
       readonly limitations: readonly string[];
     }
@@ -627,7 +630,7 @@ export type AiModelArchitectureReference = (
       readonly aliases: readonly string[];
       readonly name: string;
       readonly publisher: string;
-      readonly evidence: "SELECTION_ONLY";
+      readonly evidence: "SELECTION_ONLY"; readonly contextLimits?: AiModelContextLimits;
       readonly source: string;
       readonly limitations: readonly string[];
     }

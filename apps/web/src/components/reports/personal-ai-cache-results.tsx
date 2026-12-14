@@ -6,11 +6,27 @@ import { CACHE_ENERGY_REFERENCE } from "@/lib/environmental-impact-estimator/cle
 import { estimateUnsplitTokens, type CacheRegion } from "@/lib/environmental-impact-estimator/cleanmymap-cache-regional";
 import { sumTokenSplits, type TokenSplit } from "@/lib/environmental-impact-estimator/cleanmymap-token-split";
 import { AGENTIC_CONTEXT_SCENARIOS, estimateCleanMyMapHybridScenario, HYBRID_BATCH_SCENARIOS, HYBRID_KV_PRECISION_SCENARIOS, HYBRID_PUE_SCENARIOS, requiresProprietaryReferenceShape } from "@/lib/environmental-impact-estimator/cleanmymap-hybrid-scenario";
+import { AI_APPLICATION_CONTEXT_POLICIES, AI_CONTEXT_FILL_SENSITIVITIES, resolveApplicationContextLimits, type AiApplicationId } from "@/lib/environmental-impact-estimator/ai-application-context";
+import { findAiModelContextLimits } from "@/lib/environmental-impact-estimator/ai-model-context-limits";
 
-export type CacheGroup = { split: TokenSplit; requests: number | null; model: string | null };
+export type CacheGroup = {
+  split: TokenSplit;
+  requests: number | null;
+  model: string | null;
+  requestContextTokens?: readonly number[];
+  requestOutputTokens?: readonly number[];
+  contextDistribution?: readonly { inputTokens: number; outputTokens: number | null; requests: number }[];
+};
 export type CacheSimulationInput = { groups: readonly CacheGroup[]; totalOnly?: never } | { totalOnly: number; groups?: never };
 const optional = (s: string) => s.trim() === "" ? null : Number(s);
 const formatNumber = (fr: boolean, value: number, maximumFractionDigits = 2) => new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumFractionDigits }).format(value);
+function effectiveContextWindowTokens(modelId: string | null, application: AiApplicationId): number | null {
+  const { override } = resolveApplicationContextLimits(modelId ?? "", application);
+  if (override) return override.contextWindowTokens;
+  if (application !== "api") return null;
+  const model = findAiModelContextLimits(modelId);
+  return model?.scope === "PROVIDER_DEPLOYMENT" ? null : model?.contextWindowTokens ?? null;
+}
 export function PersonalAiCacheResults({ input, isFrench, provenance }: { input: CacheSimulationInput; isFrench: boolean; provenance: string }) {
   const fr = isFrench;
   const [region, setRegion] = useState<CacheRegion>("UNKNOWN");
@@ -20,21 +36,35 @@ export function PersonalAiCacheResults({ input, isFrench, provenance }: { input:
   const [batch, setBatch] = useState("16");
   const [kvBits, setKvBits] = useState("16");
   const [agenticContext, setAgenticContext] = useState(false);
+  const [application, setApplication] = useState<AiApplicationId>("api");
+  const [contextFill, setContextFill] = useState("0.5");
   const [referenceShape, setReferenceShape] = useState(false);
   const [collection, setCollection] = useState(false);
   const [showSensitivities, setShowSensitivities] = useState(false);
   const format = (v: number | null, unit = "") => v === null ? "NA" : `${new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumSignificantDigits: 5 }).format(v)}${unit ? ` ${unit}` : ""}`;
   const infra = { region, pue: optional(pue), wue: optional(wue) };
-  const groups = input.groups ?? [];
-  const hasUnknownRequestCount = groups.some(group => group.requests === null);
+  const groups = (input.groups ?? []).map(group => ({ ...group, application }));
+  const hasUnknownRequestCount = groups.some(group => group.requests === null && !group.requestContextTokens && !group.contextDistribution);
+  const hasModelContextWindow = groups.length > 0 && groups.every(group => {
+    const windowTokens = effectiveContextWindowTokens(group.model, application);
+    return typeof windowTokens === "number" && Number.isSafeInteger(windowTokens) && windowTokens > 0;
+  });
+  const hasUnknownEffectiveContextWindow = groups.some(group => effectiveContextWindowTokens(group.model, application) === null);
   const needsReferenceShape = groups.some(group => requiresProprietaryReferenceShape(group.model));
-  const runHybrid = (contextTokens: number, batchSize: number, pueValue: number | null, kvPrecisionBits: number) =>
+  const runHybrid = (contextTokens: number, batchSize: number, pueValue: number | null, kvPrecisionBits: number, fillRatio: number | null = null) =>
     estimateCleanMyMapHybridScenario({ groups, contextTokens, batchSize, kvPrecisionBits,
       infrastructure: { ...infra, pue: pueValue }, allowAgenticContextHypothesis: agenticContext,
-      allowProprietaryReferenceShape: referenceShape });
+      allowProprietaryReferenceShape: referenceShape, contextFillRatio: fillRatio });
   const result = input.groups
-    ? runHybrid(Number(context), Number(batch), optional(pue), Number(kvBits))
+    ? runHybrid(Number(context), Number(batch), optional(pue), Number(kvBits), hasUnknownRequestCount && agenticContext && hasModelContextWindow ? Number(contextFill) : null)
     : null;
+  const contextQualificationLabels = result?.contextUsageQualification.map(qualification => ({
+    PER_REQUEST: fr ? "contexte et sortie observés par requête" : "observed input and output per request",
+    PER_REQUEST_INPUT_WITH_AGGREGATE_OUTPUT: fr ? "contexte observé par requête; sorties agrégées" : "observed input per request; output remains aggregate",
+    OBSERVED_DISTRIBUTION: fr ? "distribution de contexte observée" : "observed context distribution",
+    UNIFORM_AGGREGATE_PROXY: fr ? "moyenne reconstruite; proxy agrégé uniforme" : "reconstructed mean; uniform aggregate proxy",
+    HYPOTHETICAL_REQUEST_COUNT: fr ? "nombre de requêtes hypothétique" : "hypothetical request count",
+  }[qualification])).join(" · ") ?? "";
   const kvPrecisionAssumed = result?.kvPrecisionAssumed ?? true;
   const displayedKvBits = kvPrecisionAssumed ? kvBits : String(result?.kvPrecisionBitsUsed[0] ?? kvBits);
   let totalOnlyPhysical: ReturnType<typeof estimateUnsplitTokens> | null = null;
@@ -49,7 +79,9 @@ export function PersonalAiCacheResults({ input, isFrench, provenance }: { input:
     }
   } catch { totalOnlyPhysical = null; }
   const contextSensitivity = showSensitivities && hasUnknownRequestCount && agenticContext
-    ? AGENTIC_CONTEXT_SCENARIOS.map(value => ({ value, estimate: runHybrid(value, Number(batch), optional(pue), Number(kvBits)) })) : [];
+    ? hasModelContextWindow
+      ? AI_CONTEXT_FILL_SENSITIVITIES.map(fill => ({ value: fill, estimate: runHybrid(Number(context), Number(batch), optional(pue), Number(kvBits), fill) }))
+      : AGENTIC_CONTEXT_SCENARIOS.map(value => ({ value, estimate: runHybrid(value, Number(batch), optional(pue), Number(kvBits)) })) : [];
   const batchSensitivity = showSensitivities && input.groups ? HYBRID_BATCH_SCENARIOS.map(value => ({ value, estimate: runHybrid(Number(context), value, optional(pue), Number(kvBits)) })) : [];
   const kvSensitivity = showSensitivities && input.groups && kvPrecisionAssumed ? HYBRID_KV_PRECISION_SCENARIOS.map(value => ({ value, estimate: runHybrid(Number(context), Number(batch), optional(pue), value) })) : [];
   const pueSensitivity = showSensitivities && input.groups ? HYBRID_PUE_SCENARIOS.map(value => ({ value, estimate: runHybrid(Number(context), Number(batch), value, Number(kvBits)) })) : [];
@@ -68,8 +100,10 @@ export function PersonalAiCacheResults({ input, isFrench, provenance }: { input:
     <p className="text-xs text-slate-700">{split ? (fr ? "Scénario GH200 de référence explicite · moteur Vartziotis cache-aware · simulation exploratoire, non mesurée. EcoLogits reste inchangé; ses équations ne chargent pas explicitement les longues lectures de cache, ce qui peut créer un écart important." : "Explicit GH200 reference scenario · Vartziotis cache-aware engine · exploratory, not measured. EcoLogits remains unchanged; its equations do not explicitly charge long cache reads, which can create a large difference.") : (fr ? "Référence générique historique, sans effet du cache." : "Historical generic reference, without cache effects.")}</p>
     <div className="grid gap-2 sm:grid-cols-2 text-sm">
       <label className="grid gap-1">{fr ? "Région d'inférence" : "Inference region"}<select value={region} className="rounded border p-2" onChange={event => setRegion(event.target.value === "FR" ? "FR" : event.target.value === "US" ? "US" : "UNKNOWN")}><option value="UNKNOWN">{fr ? "Inconnue" : "Unknown"}</option><option value="FR">France · RTE 2025</option><option value="US">USA · proxy 2024</option></select></label>
-      {hasUnknownRequestCount && <fieldset className="grid gap-1 sm:col-span-2"><legend className="font-medium">{fr ? "Distribution agentique sans contexte mesuré" : "Agentic distribution without measured context"}</legend><label className="flex items-start gap-2"><input type="checkbox" checked={agenticContext} onChange={event => setAgenticContext(event.target.checked)}/><span>{fr ? "Activer les hypothèses CleanMyMap (non appliquées automatiquement aux usages conversationnels)" : "Use CleanMyMap assumptions (not applied automatically to conversational usage)"}</span></label>{agenticContext ? <label className="grid gap-1">{fr ? "Contexte hypothétique par requête" : "Assumed context per request"}<select className="rounded border p-2" value={context} onChange={event => setContext(event.target.value)}>{AGENTIC_CONTEXT_SCENARIOS.map(value => <option key={value} value={value}>{formatNumber(fr, value)} tokens</option>)}</select></label> : <p className="text-xs text-slate-600">{fr ? "Sans nombre de requêtes ni choix explicite agentique, l’agrégat reste NA; les compteurs importés sont conservés." : "Without a request count and explicit agentic choice, the aggregate remains NA; imported counters are retained."}</p>}</fieldset>}
+      {input.groups && <label className="grid gap-1">{fr ? "Application de traitement" : "Processing application"}<select className="rounded border p-2" value={application} onChange={event => setApplication(event.target.value as AiApplicationId)}>{AI_APPLICATION_CONTEXT_POLICIES.map(policy => <option key={policy.id} value={policy.id}>{policy.name}</option>)}</select></label>}
+      {hasUnknownRequestCount && <fieldset className="grid gap-1 sm:col-span-2"><legend className="font-medium">{fr ? "Distribution agentique sans contexte mesuré" : "Agentic distribution without measured context"}</legend><label className="flex items-start gap-2"><input type="checkbox" checked={agenticContext} onChange={event => setAgenticContext(event.target.checked)}/><span>{fr ? "Activer une hypothèse explicite CleanMyMap (pas une mesure ni une statistique fournisseur)" : "Enable an explicit CleanMyMap hypothesis (not a measurement or provider statistic)"}</span></label>{agenticContext ? hasModelContextWindow ? <label className="grid gap-1">{fr ? "Remplissage hypothétique de la fenêtre effective" : "Hypothetical effective-window fill"}<select className="rounded border p-2" value={contextFill} onChange={event => setContextFill(event.target.value)}>{AI_CONTEXT_FILL_SENSITIVITIES.map(value => <option key={value} value={value}>{Math.round(value * 100)}%</option>)}</select></label> : <label className="grid gap-1">{fr ? "Taille générique hypothétique par requête (non propre au modèle)" : "Generic hypothetical context per request (not model-specific)"}<select className="rounded border p-2" value={context} onChange={event => setContext(event.target.value)}>{AGENTIC_CONTEXT_SCENARIOS.map(value => <option key={value} value={value}>{formatNumber(fr, value)} tokens</option>)}</select></label> : <p className="text-xs text-slate-600">{fr ? "Sans nombre de requêtes ni hypothèse agentique explicite, l’agrégat reste NA; les compteurs importés sont conservés." : "Without request counts or an explicit agentic hypothesis, aggregates remain NA; imported counters are retained."}</p>}</fieldset>}
     </div>
+    {result && <details className="text-xs"><summary className="cursor-pointer">{fr ? "Limites de contexte : modèle et application" : "Context limits: model and application"}</summary><p className="mt-1">{AI_APPLICATION_CONTEXT_POLICIES.find(policy => policy.id === application)?.behavior}</p><ul className="mt-1 list-disc pl-5">{result.contextLimitSources.length ? result.contextLimitSources.map(source => <li key={`${source.modelId}:${source.application}`}>{source.modelId} · v{source.modelVersion ?? "NA"} · {source.application} · {source.applied ? (fr ? `${formatNumber(fr, source.contextWindowTokens ?? 0, 0)} tokens appliqués` : `${formatNumber(fr, source.contextWindowTokens ?? 0, 0)} tokens applied`) : (fr ? `${source.scope} · ${formatNumber(fr, source.documentedContextWindowTokens ?? 0, 0)} tokens documentés, non appliqués ici` : `${source.scope} · ${formatNumber(fr, source.documentedContextWindowTokens ?? 0, 0)} documented tokens, not applied here`)} · {source.sourceVersion} · {source.reviewedOn} · <a className="underline" href={source.source} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">{fr ? "source" : "source"}</a></li>) : <li>{fr ? "Aucune limite versionnée exploitable pour cette identité/application; aucun plafond n'est inventé." : "No versioned limit is available for this model/application identity; no ceiling is invented."}</li>}</ul>{hasUnknownEffectiveContextWindow && <p>{fr ? "La fenêtre effective de certaines identités pour cette application n'est pas documentée; leurs sensibilités restent NA." : "The effective window for some identities in this application is undocumented; their model-specific sensitivities remain NA."}</p>}</details>}
     {input.groups && <details className="text-sm"><summary className="cursor-pointer font-medium">{fr ? "Hypothèses d’infrastructure CleanMyMap" : "CleanMyMap infrastructure assumptions"}</summary><div className="grid gap-2 sm:grid-cols-2 mt-2">
       <label className="grid gap-1">{fr ? "Batch supposé" : "Assumed batch"}<select className="rounded border p-2 min-w-0" value={batch} onChange={event => setBatch(event.target.value)}>{HYBRID_BATCH_SCENARIOS.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
       <label className="grid gap-1">{fr ? "Précision KV (hypothèse si inconnue)" : "KV precision (assumption if unknown)"}<select className="rounded border p-2 min-w-0" disabled={!kvPrecisionAssumed} value={displayedKvBits} onChange={event => setKvBits(event.target.value)}>{HYBRID_KV_PRECISION_SCENARIOS.map(value => <option key={value} value={value}>{value} bits</option>)}</select>{!kvPrecisionAssumed && <span className="text-xs">{fr ? "Précision fixée par la configuration documentée." : "Precision fixed by the documented configuration."}</span>}</label>
@@ -81,9 +115,10 @@ export function PersonalAiCacheResults({ input, isFrench, provenance }: { input:
     {needsReferenceShape && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={referenceShape} onChange={event => setReferenceShape(event.target.checked)}/><span>{fr ? "Activer la simulation hypothétique de plage EcoLogits avec la forme GQA de référence" : "Enable a hypothetical EcoLogits range simulation with the reference GQA shape"}<span className="block text-xs text-amber-900">{fr ? "Consentement explicite requis. La plage amont n’est pas une architecture confirmée; reconstruction GQA non validée (N ≈ 12 L d², rapport 80/8192, dimension KV 1024). Pour les modèles multimodaux, seul le périmètre textuel est simulé. Les avertissements EcoLogits restent attachés au résultat, qui n’est jamais une donnée fournisseur ni une déclaration persistée." : "Explicit consent required. The upstream range is not a confirmed architecture; GQA reconstruction is unvalidated (N ≈ 12 L d², ratio 80/8192, KV dimension 1024). For multimodal models, only the qualified text scope is simulated. EcoLogits warnings remain attached to the result, which is never provider data or a persisted declaration."}</span></span></label>}
     {!physical ? null : <>
       {result && result.status !== "NA" && <>
-        <p className="text-xs">{formatNumber(fr, result.requestCount, 0)} {fr ? "requêtes" : "requests"} · {result.hypotheticalRequestCount ? (fr ? "nombre hypothétique dérivé du contexte choisi" : "hypothetical count derived from selected context") : result.uniformDistribution ? (fr ? "distribution uniforme supposée pour les agrégats" : "assumed uniform aggregate distribution") : (fr ? "requêtes individuelles disponibles" : "individual requests available")} · {result.calculableCount}/{result.rowsCount} {fr ? "groupes calculables" : "calculable groups"}.</p>
+        <p className="text-xs">{formatNumber(fr, result.requestCount, 0)} {fr ? "requêtes" : "requests"} · {contextQualificationLabels} · {result.calculableCount}/{result.rowsCount} {fr ? "groupes calculables" : "calculable groups"}.</p>
         {result.contextNotQualified && <p className="text-xs text-amber-900">{fr ? "Résultat partiel : les groupes sans contexte mesuré ni distribution agentique déclarée restent hors calcul." : "Partial result: groups without measured context or a declared agentic distribution are excluded."}</p>}
         {result.assumedContextTokens !== null && <p className="text-xs">{fr ? `Scénario agentique CleanMyMap : contexte ${formatNumber(fr, result.assumedContextTokens, 0)} tokens, batch ${result.assumedBatchSize}, PUE ${formatNumber(fr, Number(pue), 2)}, KV ${result.assumedKvPrecisionBits === null ? `${result.kvPrecisionBitsUsed.join("/")} bits documentés` : `${result.assumedKvPrecisionBits} bits supposés`}.` : `CleanMyMap agentic scenario: ${formatNumber(fr, result.assumedContextTokens, 0)}-token context, batch ${result.assumedBatchSize}, PUE ${formatNumber(fr, Number(pue), 2)}, KV ${result.assumedKvPrecisionBits === null ? `${result.kvPrecisionBitsUsed.join("/")} documented bits` : `${result.assumedKvPrecisionBits} assumed bits`}.`}</p>}
+        {result.contextFillRatio !== null && <p className="text-xs">{fr ? `Sensibilité hypothétique : remplissage de ${Math.round(result.contextFillRatio * 100)} % de la fenêtre effective sourcée; ce n'est pas une statistique d'usage.` : `Hypothetical sensitivity: ${Math.round(result.contextFillRatio * 100)}% of the sourced effective window; this is not usage telemetry.`}</p>}
         {result.usesReferenceShape && <p className="text-xs text-amber-900">{fr ? "Architecture propriétaire reconstruite comme hypothèse GQA non validée." : "Proprietary architecture reconstructed as an unvalidated GQA hypothesis."}</p>}
         {result.proprietaryReferenceWarnings.length > 0 && <div className="text-xs text-amber-900" role="note"><p>{fr ? "Référence EcoLogits incertaine; simulation limitée au texte qualifié, sans confirmation d’architecture." : "Uncertain EcoLogits reference; simulation limited to qualified text scope, with no architecture confirmation."}</p><ul className="list-disc pl-5">{result.proprietaryReferenceWarnings.map(({ modelId, code }) => <li key={`${modelId}-${code}`}>{modelId}: {code}</li>)}</ul>{result.proprietaryReferenceLimitations.map(limitation => <p key={limitation}>{limitation}</p>)}</div>}
         {result.usesArchitecturalRange && <p className="text-xs">{fr ? `Centre architectural : moyenne géométrique des énergies aux deux bornes (${format(result.low.physical.facilityEnergyKwh, "kWh")} / ${format(physical.facilityEnergyKwh, "kWh")} / ${format(result.high.physical.facilityEnergyKwh, "kWh")}); ce centre n’est pas une médiane observée.` : `Architectural center: geometric mean of energy at both bounds (${format(result.low.physical.facilityEnergyKwh, "kWh")} / ${format(physical.facilityEnergyKwh, "kWh")} / ${format(result.high.physical.facilityEnergyKwh, "kWh")}); this center is not an observed median.`}</p>}
@@ -110,7 +145,7 @@ export function PersonalAiCacheResults({ input, isFrench, provenance }: { input:
       {input.groups && result?.status !== "NA" && <div className="space-y-2">
         <button type="button" className="text-sm font-medium underline" aria-expanded={showSensitivities} onClick={() => setShowSensitivities(open => !open)}>{fr ? "Sensibilités du scénario" : "Scenario sensitivities"}</button>
         {showSensitivities && <div className="space-y-2">
-          {contextSensitivity.length > 0 && renderSensitivity(fr ? "Sensibilité au contexte" : "Context sensitivity", contextSensitivity.map(({ value, estimate }) => ({ label: `${formatNumber(fr, value, 0)} tokens`, result: estimate })))}
+          {contextSensitivity.length > 0 && renderSensitivity(fr ? "Sensibilité au contexte" : "Context sensitivity", contextSensitivity.map(({ value, estimate }) => ({ label: hasModelContextWindow ? `${Math.round(value * 100)}%` : `${formatNumber(fr, value, 0)} tokens (générique)`, result: estimate })))}
           {batchSensitivity.length > 0 && renderSensitivity(fr ? "Sensibilité au batch" : "Batch sensitivity", batchSensitivity.map(({ value, estimate }) => ({ label: `Batch ${value}`, result: estimate })))}
           {kvSensitivity.length > 0 && renderSensitivity(fr ? "Sensibilité à la précision KV (cache)" : "KV-cache precision sensitivity", kvSensitivity.map(({ value, estimate }) => ({ label: `${value} bits`, result: estimate })))}
           {pueSensitivity.length > 0 && renderSensitivity(fr ? "Sensibilité infrastructurelle au PUE" : "Infrastructure sensitivity to PUE", pueSensitivity.map(({ value, estimate }) => ({ label: `PUE ${formatNumber(fr, value, 2)}`, result: estimate })))}

@@ -34,6 +34,14 @@ describe("PersonalAiCacheResults hybrid model", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("Résultat NA");
   });
 
+  it("qualifies exact input and output lengths per request in the hybrid result", async () => {
+    await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
+      split: { processed: 100, read: 20, output: 10 }, requests: 1, model: "meta-llama/llama-3.1-70b-instruct",
+      requestContextTokens: [120], requestOutputTokens: [10],
+    }] }} provenance="JSONL" />));
+    expect(container.textContent).toContain("contexte et sortie observés par requête");
+  });
+
   it("requires consent and keeps EcoLogits warning and text-only qualifications visible", async () => {
     await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
       split: { processed: 100, read: 50, output: 20 }, requests: 1, model: "openai/gpt-5.4",
@@ -54,12 +62,16 @@ describe("PersonalAiCacheResults hybrid model", () => {
     await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
       split: { processed: 100, read: 50, output: 20 }, requests: null, model: "meta-llama/llama-3.1-70b-instruct",
     }] }} provenance="ccusage" />));
-    expect(container.textContent).toContain("Sans nombre de requêtes ni choix explicite agentique, l’agrégat reste NA");
+    expect(container.textContent).toContain("Sans nombre de requêtes ni hypothèse agentique explicite, l’agrégat reste NA");
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("choisissez explicitement l’hypothèse agentique");
     const checkbox = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
     await act(async () => { checkbox.click(); });
-    expect(container.textContent).toContain("32 000 tokens");
+    expect(container.textContent).toContain("Remplissage hypothétique de la fenêtre effective");
+    expect(container.textContent).toContain("25%");
+    expect(container.textContent).toContain("50%");
+    expect(container.textContent).toContain("90%");
     expect(container.textContent).toContain("Batch supposé");
+    expect(container.textContent).toContain("nombre de requêtes hypothétique");
     expect(container.textContent).toContain("Précision KV");
     expect(container.textContent).toContain("PUE du site");
     const sensitivity = [...container.querySelectorAll("button")].find(button => button.textContent?.includes("Sensibilités du scénario"));

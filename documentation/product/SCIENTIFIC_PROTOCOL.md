@@ -908,6 +908,37 @@ au PUE restent séparées. Pour une plage de paramètres, le centre énergétiqu
 est la moyenne géométrique des énergies calculées aux deux bornes; ce n'est pas
 une médiane observée.
 
+Les limites de contexte sont des contraintes, jamais des observations d'usage.
+Le catalogue canonique distingue l'identité/version du modèle, l'API ou le
+déploiement documenté, l'application cliente et sa configuration effective.
+Chaque plafond exploité porte une source officielle, un identifiant/version de
+source, une date de revue et ses limites; une fenêtre d'un déploiement tiers
+n'est pas transférée à l'API du fournisseur ni à une application cliente.
+Pour une requête, le moteur privilégie les longueurs observées d'entrée/sortie,
+puis les distributions observées; si seuls volume d'entrée et requêtes sont
+connus, leur quotient est une moyenne reconstruite qualifiée comme proxy
+agrégé uniforme, qui ne révèle pas la distribution réelle ni son maximum.
+Quand seule la fenêtre effective est connue, les sensibilités 25 %, 50 % et
+90 % sont des hypothèses modifiables de remplissage, jamais une statistique
+observée. Le plafond combiné entrée + sortie, les limites d'entrée/sortie
+distinctes et la mémoire poids + cache KV sont contrôlés lorsqu'ils sont
+documentés; la mémoire théorique ne prouve pas l'exécutabilité. Sans contexte
+effectif documenté, aucune sensibilité propre au modèle n'est calculée. Un
+scénario générique explicitement choisi reste générique.
+
+Les politiques Codex/Work, Claude Code et Antigravity sont séparées des
+capacités API. Les fenêtres d'application ne sont renseignées que si une source
+officielle les associe à une version et à un modèle précis. Claude Code expose
+une compaction automatique configurable et Antigravity indique un avertissement
+à 80 %; ni l'un ni l'autre ne fournit ici un seuil universel de compaction
+transposable à tous les modèles. Les budgets des règles Antigravity sont des
+sous-budgets, pas la fenêtre du modèle. Les profils Code, Économie, Art et
+Bibliographie personnalisent uniquement les conseils pédagogiques; ils ne
+modifient jamais la longueur de contexte, les paramètres physiques ni les
+coefficients énergétiques. Les architectures sparse, hybrides ou spécifiques
+gardent leurs propres limites et mécanismes; elles ne sont jamais ramenées à
+une GQA globale.
+
 Le tableau II donne, pour l'appel typique Claude Sonnet 4.6, 804 tokens nouveaux,
 153 355 tokens lus en cache et 389 tokens générés, avec un résultat hybride
 cache-aware de 11,5 Wh. Ce nombre publié n'est pas reproduit comme vecteur

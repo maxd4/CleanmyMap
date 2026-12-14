@@ -70,6 +70,37 @@ describe("cache-aware GH200 hybrid equations 13–22", () => {
     expect(concentrated.contextQualification).toBe("UNIFORM_AGGREGATE_PROXY");
   });
 
+  it("uses request-level context and output pairs before aggregate reconstruction", () => {
+    const exact = estimateCacheGpuEnergy({ split: { processed: 100, read: 0, output: 20 }, requests: 2, assumedContext: 100, model,
+      architecture: { ...architecture, contextLengthTokens: 100, maxInputTokens: 80, maxOutputTokens: 20 },
+      requestContextTokens: [20, 80], requestOutputTokens: [20, 0] });
+    const aggregate = estimateCacheGpuEnergy({ split: { processed: 100, read: 0, output: 20 }, requests: 2, assumedContext: 100, model, architecture });
+    expect(exact).toMatchObject({ meanContext: 50, maximumObservedInputContext: 80, contextQualification: "PER_REQUEST" });
+    expect(exact.kvReadsJ).toBeLessThan(aggregate.kvReadsJ);
+    expect(() => estimateCacheGpuEnergy({ split: { processed: 100, read: 0, output: 20 }, requests: 2, assumedContext: 100, model,
+      architecture: { ...architecture, maxInputTokens: 79 }, requestContextTokens: [20, 80], requestOutputTokens: [20, 0] })).toThrow("MODEL_INPUT_LIMIT_EXCEEDED");
+    expect(() => estimateCacheGpuEnergy({ split: { processed: 100, read: 0, output: 20 }, requests: 2, assumedContext: 100, model,
+      architecture: { ...architecture, contextLengthTokens: 79 }, requestContextTokens: [20, 80], requestOutputTokens: [20, 0] })).toThrow("CONTEXT_EXCEEDS_MODEL_LIMIT");
+    expect(() => estimateCacheGpuEnergy({ split: { processed: 100, read: 0, output: 20 }, requests: 2, assumedContext: 100, model,
+      architecture: { ...architecture, maxOutputTokens: 9 }, requestContextTokens: [20, 80], requestOutputTokens: [20, 0] })).toThrow("MODEL_OUTPUT_LIMIT_EXCEEDED");
+    expect(() => estimateCacheGpuEnergy({ split: { processed: 100, read: 0, output: 20 }, requests: 2, assumedContext: 100, model, architecture,
+      requestContextTokens: [20, 70] })).toThrow("INVALID_REQUEST_CONTEXT_DISTRIBUTION");
+  });
+
+  it("reconstructs mean input context from volume and requests and validates observed histograms", () => {
+    const aggregate = estimateCacheGpuEnergy({ split: { processed: 600, read: 400, output: 100 }, requests: 5,
+      assumedContext: 32_000, model, architecture });
+    expect(aggregate.meanContext).toBe(200);
+    expect(aggregate.contextQualification).toBe("UNIFORM_AGGREGATE_PROXY");
+    const histogram = estimateCacheGpuEnergy({ split: { processed: 600, read: 400, output: 100 }, requests: null,
+      assumedContext: 32_000, model, architecture,
+      contextDistribution: [{ inputTokens: 200, outputTokens: 20, requests: 2 }, { inputTokens: 200, outputTokens: 20, requests: 3 }] });
+    expect(histogram).toMatchObject({ requests: 5, meanContext: 200, contextQualification: "OBSERVED_DISTRIBUTION" });
+    expect(() => estimateCacheGpuEnergy({ split: { processed: 600, read: 400, output: 100 }, requests: 6,
+      assumedContext: 32_000, model, architecture,
+      contextDistribution: [{ inputTokens: 200, outputTokens: 20, requests: 5 }] })).toThrow("REQUEST_CONTEXT_COUNT_MISMATCH");
+  });
+
   it("charges cached context once through attention, with no fixed per-token cache discount or second read", () => {
     const fresh = calc(68_000, 0, 247);
     const cached = calc(5_000, 63_000, 247);

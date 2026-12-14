@@ -26,6 +26,8 @@ export type ImportedDocumentedArchitecture = Readonly<Pick<HybridArchitecture, "
   weightPrecisionBits?: number | null;
   kvPrecisionBits?: number | null;
   contextLengthTokens?: number | null;
+  maxInputTokens?: number | null;
+  maxOutputTokens?: number | null;
   modelVersion: string | null;
 }>;
 export type PhysicalInferenceInput = Omit<PhysicalInferenceRecord, "split" | "infrastructure" | "architecture" | "processedInputTokens" | "cacheReadTokens" | "outputTokens" | "cacheWriteTokens" | "outputVisibleTokens" | "outputReasoningTokens"> & Partial<Pick<PhysicalInferenceRecord, "cacheWriteTokens" | "outputVisibleTokens" | "outputReasoningTokens">> & {
@@ -96,13 +98,21 @@ function hasCompatibleGlobalHeadGeometry(attention: HybridAttentionMechanism, qu
   return attention === "MQA" && kvHeads === 1;
 }
 
+function validOptionalTokenLimit(value: unknown): boolean {
+  return value === undefined || value === null || (typeof value === "number" && Number.isSafeInteger(value) && value >= 1);
+}
+
+function validImportedArchitectureShape(raw: Record<string, unknown>, mechanisms: readonly string[]): raw is Record<string, unknown> & { source: string } {
+  return Number.isSafeInteger(raw.layers) && Number.isSafeInteger(raw.modelDimension) && Number.isSafeInteger(raw.kvDimension)
+    && Number(raw.layers) >= 1 && Number(raw.modelDimension) >= 1 && Number(raw.kvDimension) >= 1
+    && typeof raw.source === "string" && raw.source.length <= 500 && mechanisms.includes(String(raw.attentionMechanism));
+}
+
 function parseImportedArchitecture(value: unknown): ImportedDocumentedArchitecture | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const raw = value as Record<string, unknown>;
   const mechanisms = ["MHA", "GQA", "MQA", "MLA", "SPARSE", "LOCAL", "HYBRID", "UNKNOWN"] as const;
-  if (!Number.isSafeInteger(raw.layers) || !Number.isSafeInteger(raw.modelDimension) || !Number.isSafeInteger(raw.kvDimension)
-    || Number(raw.layers) < 1 || Number(raw.modelDimension) < 1 || Number(raw.kvDimension) < 1
-    || typeof raw.source !== "string" || raw.source.length > 500 || !mechanisms.includes(raw.attentionMechanism as typeof mechanisms[number])) return null;
+  if (!validImportedArchitectureShape(raw, mechanisms)) return null;
   let source: URL;
   try { source = new URL(raw.source); } catch { return null; }
   if ((source.protocol !== "https:" && source.protocol !== "http:") || source.username || source.password) return null;
@@ -111,6 +121,8 @@ function parseImportedArchitecture(value: unknown): ImportedDocumentedArchitectu
   const weightPrecisionBits = raw.weightPrecisionBits === undefined ? undefined : raw.weightPrecisionBits;
   const kvPrecisionBits = raw.kvPrecisionBits === undefined ? undefined : raw.kvPrecisionBits;
   const contextLengthTokens = raw.contextLengthTokens === undefined ? undefined : raw.contextLengthTokens;
+  const maxInputTokens = raw.maxInputTokens === undefined ? undefined : raw.maxInputTokens;
+  const maxOutputTokens = raw.maxOutputTokens === undefined ? undefined : raw.maxOutputTokens;
   const queryProjectionDimension = raw.queryProjectionDimension === undefined ? undefined : raw.queryProjectionDimension;
   const headDimension = raw.headDimension === undefined ? undefined : raw.headDimension;
   const validPrecision = (bits: unknown) => bits === undefined || bits === null
@@ -119,13 +131,16 @@ function parseImportedArchitecture(value: unknown): ImportedDocumentedArchitectu
     || (queryProjectionDimension !== undefined && (!Number.isSafeInteger(queryProjectionDimension) || Number(queryProjectionDimension) < 1))
     || (headDimension !== undefined && (!Number.isSafeInteger(headDimension) || Number(headDimension) < 1))
     || !validPrecision(weightPrecisionBits) || !validPrecision(kvPrecisionBits)
-    || (contextLengthTokens !== undefined && contextLengthTokens !== null && (!Number.isSafeInteger(contextLengthTokens) || Number(contextLengthTokens) < 1))) return null;
+    || !validOptionalTokenLimit(contextLengthTokens) || !validOptionalTokenLimit(maxInputTokens)
+    || !validOptionalTokenLimit(maxOutputTokens)) return null;
   return { layers: Number(raw.layers), modelDimension: Number(raw.modelDimension), kvDimension: Number(raw.kvDimension),
     ...(queryHeads === undefined ? {} : { queryHeads: Number(queryHeads) }), ...(kvHeads === undefined ? {} : { kvHeads: Number(kvHeads) }),
     ...(queryProjectionDimension === undefined ? {} : { queryProjectionDimension: Number(queryProjectionDimension) }), ...(headDimension === undefined ? {} : { headDimension: Number(headDimension) }),
     ...(weightPrecisionBits === undefined ? {} : { weightPrecisionBits: weightPrecisionBits === null ? null : Number(weightPrecisionBits) }),
     ...(kvPrecisionBits === undefined ? {} : { kvPrecisionBits: kvPrecisionBits === null ? null : Number(kvPrecisionBits) }),
     ...(contextLengthTokens === undefined ? {} : { contextLengthTokens: contextLengthTokens === null ? null : Number(contextLengthTokens) }),
+    ...(maxInputTokens === undefined ? {} : { maxInputTokens: maxInputTokens === null ? null : Number(maxInputTokens) }),
+    ...(maxOutputTokens === undefined ? {} : { maxOutputTokens: maxOutputTokens === null ? null : Number(maxOutputTokens) }),
     attentionMechanism: raw.attentionMechanism as ImportedDocumentedArchitecture["attentionMechanism"], source: source.href, modelVersion: safeLabel(raw.modelVersion, 100) };
 }
 
@@ -143,6 +158,7 @@ function canonicalHybridGeometry(modelName: string): CanonicalHybridGeometry | n
     queryProjectionDimension: exactShape.queryHeads * exactShape.headDimension, headDimension: exactShape.headDimension,
     kvDimension: exactShape.kvHeads * exactShape.headDimension, queryHeads: exactShape.queryHeads, kvHeads: exactShape.kvHeads,
     contextLengthTokens: exactShape.contextLengthTokens, kvPrecisionBits: exactShape.kvPrecisionBits,
+    maxInputTokens: exactShape.maxInputTokens, maxOutputTokens: exactShape.maxOutputTokens,
     attentionMechanism: exactShape.attentionMechanism, qualification: "DOCUMENTED_ARCHITECTURE", source: exactShape.source,
   } };
   const configuration = catalog?.architecture.documentedConfiguration
@@ -161,6 +177,7 @@ function canonicalHybridGeometry(modelName: string): CanonicalHybridGeometry | n
       queryProjectionDimension: queryProjectionDimension ?? undefined, headDimension: configuration.headDimension ?? undefined,
       kvDimension: kvDimension ?? 0, queryHeads: configuration.queryHeads ?? undefined, kvHeads: configuration.kvHeads ?? undefined,
       contextLengthTokens: configuration.contextLengthTokens, kvPrecisionBits: configuration.kvPrecisionBits,
+      maxInputTokens: configuration.maxInputTokens, maxOutputTokens: configuration.maxOutputTokens,
       attentionMechanism: configuration.attention, qualification: "DOCUMENTED_ARCHITECTURE",
       source: catalog?.verifiableSources[0] ?? referenceSource,
     } };
@@ -169,6 +186,7 @@ function canonicalHybridGeometry(modelName: string): CanonicalHybridGeometry | n
     layers: configuration.layers, modelDimension: configuration.modelDimension, queryProjectionDimension,
     headDimension: configuration.headDimension, kvDimension, queryHeads: configuration.queryHeads, kvHeads: configuration.kvHeads,
     contextLengthTokens: configuration.contextLengthTokens, kvPrecisionBits: configuration.kvPrecisionBits,
+    maxInputTokens: configuration.maxInputTokens, maxOutputTokens: configuration.maxOutputTokens,
     attentionMechanism: configuration.attention, qualification: "DOCUMENTED_ARCHITECTURE",
     source: catalog?.verifiableSources[0] ?? referenceSource,
   } };

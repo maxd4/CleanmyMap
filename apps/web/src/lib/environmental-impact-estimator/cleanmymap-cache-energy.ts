@@ -71,6 +71,8 @@ export type HybridArchitecture = Readonly<{
   queryHeads?: number;
   kvHeads?: number;
   contextLengthTokens?: number | null;
+  maxInputTokens?: number | null;
+  maxOutputTokens?: number | null;
   kvPrecisionBits?: number | null;
   attentionMechanism: HybridAttentionMechanism;
   qualification: "DOCUMENTED_ARCHITECTURE" | "IMPORTED_METADATA_UNVERIFIED" | "EXPLICIT_LLAMA_REFERENCE_SHAPE";
@@ -79,6 +81,11 @@ export type HybridArchitecture = Readonly<{
 export type CacheEnergyInput = Readonly<{
   split: TokenSplit;
   requests: number | null;
+  /** Observed prompt length for each request; output tokens remain aggregate unless requestOutputTokens is supplied. */
+  requestContextTokens?: readonly number[];
+  requestOutputTokens?: readonly number[];
+  /** Aggregated observed histogram. Its bins must partition the supplied aggregate input/output counters. */
+  contextDistribution?: readonly Readonly<{ inputTokens: number; outputTokens: number | null; requests: number }>[];
   assumedContext: number;
   model: HybridModelParameters;
   architecture: HybridArchitecture;
@@ -122,9 +129,10 @@ export type CacheGpuEstimate = CacheHybridComponents & Readonly<{
   itJ: number;
   requests: number;
   meanContext: number;
+  maximumObservedInputContext: number | null;
   batchSize: number;
   kvPrecisionBits: number;
-  contextQualification: "PER_REQUEST" | "UNIFORM_AGGREGATE_PROXY" | "HYPOTHETICAL_REQUEST_COUNT";
+  contextQualification: "PER_REQUEST" | "PER_REQUEST_INPUT_WITH_AGGREGATE_OUTPUT" | "OBSERVED_DISTRIBUTION" | "UNIFORM_AGGREGATE_PROXY" | "HYPOTHETICAL_REQUEST_COUNT";
   outsideCalibrationRange: boolean;
   architecture: HybridArchitecture;
   parameters: HybridModelParameters;
@@ -209,6 +217,43 @@ function scenarioPrecisionAndBatch(input: CacheEnergyInput): { batchSize: number
   return { batchSize, kvPrecisionBits };
 }
 
+function resolveObservedContext(input: CacheEnergyInput) {
+  const { split, requests } = input;
+  const distribution = input.contextDistribution;
+  const requestContextTokens = input.requestContextTokens;
+  const requestOutputTokens = input.requestOutputTokens;
+  const derivedRequestCount = requestContextTokens?.length ?? (distribution ? distribution.reduce((sum, bin) => sum + bin.requests, 0) : null);
+  const count = derivedRequestCount ?? requestCount(input);
+  if (requests !== null && derivedRequestCount !== null && requests !== derivedRequestCount) throw new Error("REQUEST_CONTEXT_COUNT_MISMATCH");
+  if (requestOutputTokens && (requestOutputTokens.length !== count || requestOutputTokens.some(value => !Number.isSafeInteger(value) || value < 0))) throw new Error("INVALID_REQUEST_OUTPUT_DISTRIBUTION");
+  if (requestContextTokens && (requestContextTokens.some(value => !Number.isSafeInteger(value) || value < 0)
+    || requestContextTokens.reduce((sum, value) => sum + value, 0) !== split.processed + split.read)) throw new Error("INVALID_REQUEST_CONTEXT_DISTRIBUTION");
+  if (requestOutputTokens && requestOutputTokens.reduce((sum, value) => sum + value, 0) !== split.output) throw new Error("REQUEST_OUTPUT_TOTAL_MISMATCH");
+  if (distribution && distribution.some(bin => !Number.isSafeInteger(bin.requests) || bin.requests < 1
+    || !Number.isSafeInteger(bin.inputTokens) || bin.inputTokens < 0
+    || (bin.outputTokens !== null && (!Number.isSafeInteger(bin.outputTokens) || bin.outputTokens < 0)))) throw new Error("INVALID_CONTEXT_HISTOGRAM");
+  if (distribution && (distribution.reduce((sum, bin) => sum + bin.inputTokens * bin.requests, 0) !== split.processed + split.read
+    || (distribution.every(bin => bin.outputTokens !== null) && distribution.reduce((sum, bin) => sum + (bin.outputTokens ?? 0) * bin.requests, 0) !== split.output))) throw new Error("CONTEXT_HISTOGRAM_TOTAL_MISMATCH");
+  const context = split.processed + split.read;
+  const output = split.output;
+  const meanContext = count === 0 ? 0 : requestContextTokens ? context / count
+    : distribution ? distribution.reduce((sum, bin) => sum + bin.inputTokens * bin.requests, 0) / count : context / count;
+  const meanSequenceLength = count === 0 ? 0 : (context + output) / count;
+  const maximumObservedInputContext = requestContextTokens ? requestContextTokens.reduce((maximum, value) => Math.max(maximum, value), 0)
+    : distribution ? distribution.reduce((maximum, bin) => Math.max(maximum, bin.inputTokens), 0) : null;
+  const maximumObservedOutput = requestOutputTokens ? requestOutputTokens.reduce((maximum, value) => Math.max(maximum, value), 0)
+    : distribution?.every(bin => bin.outputTokens !== null) ? distribution.reduce((maximum, bin) => Math.max(maximum, bin.outputTokens ?? 0), 0) : null;
+  const observedCombinedMaximum = requestContextTokens && requestOutputTokens
+    ? requestContextTokens.reduce((maximum, tokens, index) => Math.max(maximum, tokens + requestOutputTokens[index]!), 0)
+    : distribution?.every(bin => bin.outputTokens !== null)
+      ? distribution.reduce((maximum, bin) => Math.max(maximum, bin.inputTokens + (bin.outputTokens ?? 0)), 0) : null;
+  const contextQualification = requestContextTokens && requestOutputTokens ? "PER_REQUEST"
+    : requestContextTokens ? "PER_REQUEST_INPUT_WITH_AGGREGATE_OUTPUT"
+      : distribution ? "OBSERVED_DISTRIBUTION" : requests === null ? "HYPOTHETICAL_REQUEST_COUNT" : "UNIFORM_AGGREGATE_PROXY" as CacheGpuEstimate["contextQualification"];
+  return { count, context, output, meanContext, meanSequenceLength, maximumObservedInputContext, maximumObservedOutput,
+    observedCombinedMaximum, requestContextTokens, requestOutputTokens, contextQualification };
+}
+
 /** Energy equations 13–22. Equation 23 is embodied carbon and is outside this engine. Aggregates use an explicit uniform distribution. */
 export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimate {
   const { split, assumedContext, model } = input;
@@ -218,14 +263,16 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
   const { batchSize, kvPrecisionBits } = scenarioPrecisionAndBatch(input);
   const architecture = input.architecture;
   validateCacheArchitecture(architecture);
-  const n = requestCount(input);
+  const { count: n, context, output, meanContext, meanSequenceLength, maximumObservedInputContext, maximumObservedOutput,
+    observedCombinedMaximum, requestContextTokens, requestOutputTokens, contextQualification } = resolveObservedContext(input);
   const fresh = split.processed;
-  const output = split.output;
-  const context = fresh + split.read;
-  const meanContext = n === 0 ? 0 : context / n;
-  const meanSequenceLength = n === 0 ? 0 : (context + output) / n;
-  if (architecture.contextLengthTokens != null && ((input.requests === null && assumedContext > architecture.contextLengthTokens)
-    || meanSequenceLength > architecture.contextLengthTokens)) throw new Error("CONTEXT_EXCEEDS_MODEL_LIMIT");
+  if (architecture.maxInputTokens != null && (maximumObservedInputContext !== null
+    ? maximumObservedInputContext > architecture.maxInputTokens : n > 0 && meanContext > architecture.maxInputTokens)) throw new Error("MODEL_INPUT_LIMIT_EXCEEDED");
+  if (architecture.maxOutputTokens != null && (maximumObservedOutput !== null
+    ? maximumObservedOutput > architecture.maxOutputTokens : n > 0 && output > architecture.maxOutputTokens * n)) throw new Error("MODEL_OUTPUT_LIMIT_EXCEEDED");
+  if (architecture.contextLengthTokens != null) {
+    if (observedCombinedMaximum !== null ? observedCombinedMaximum > architecture.contextLengthTokens : meanSequenceLength > architecture.contextLengthTokens) throw new Error("CONTEXT_EXCEEDS_MODEL_LIMIT");
+  }
   const active = model.activeParameters;
   const activeBillions = active / 1e9;
   const ratio = active / CACHE_ENERGY_REFERENCE.parameterReference;
@@ -234,7 +281,11 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
   const attentionScale = CACHE_ENERGY_REFERENCE.attentionBase + CACHE_ENERGY_REFERENCE.attentionScale * ratio ** CACHE_ENERGY_REFERENCE.attentionExponent;
   const { layers, modelDimension, kvDimension } = architecture;
   const kvBitsPerToken = 2 * layers * kvDimension * kvPrecisionBits;
-  const attentionPositions = output * meanContext + sumGeneratedAttentionPairs(output, n);
+  const attentionPositions = requestContextTokens && requestOutputTokens
+    ? requestContextTokens.reduce((sum, tokens, index) => sum + tokens * requestOutputTokens[index]! + requestOutputTokens[index]! * (requestOutputTokens[index]! - 1) / 2, 0)
+    : input.contextDistribution?.every(bin => bin.outputTokens !== null)
+      ? input.contextDistribution.reduce((sum, bin) => { const out = bin.outputTokens ?? 0; return sum + bin.requests * (bin.inputTokens * out + out * (out - 1) / 2); }, 0)
+      : output * meanContext + sumGeneratedAttentionPairs(output, n);
   // T_fresh and T_ctx are distributed independently only in aggregate proxy mode.
   const prefillAttentionProducts = n === 0 ? 0 : fresh * meanContext;
   const computeFactor = CACHE_ENERGY_REFERENCE.tensorCoreJPerOperation;
@@ -286,8 +337,8 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
   };
   return {
     prefillComputeJ, prefillAttentionComputeJ, generationComputeJ, generationAttentionComputeJ,
-    kvReadsJ, kvWritesJ, parameterAccessJ, serverJ, gpuJ, itJ, requests: n, meanContext, batchSize, kvPrecisionBits,
-    contextQualification: input.requests === null ? "HYPOTHETICAL_REQUEST_COUNT" : n <= 1 ? "PER_REQUEST" : "UNIFORM_AGGREGATE_PROXY",
+    kvReadsJ, kvWritesJ, parameterAccessJ, serverJ, gpuJ, itJ, requests: n, meanContext, maximumObservedInputContext, batchSize, kvPrecisionBits,
+    contextQualification,
     outsideCalibrationRange: extrapolations.parameterSize,
     architecture, parameters: model,
     extrapolations,
