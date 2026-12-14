@@ -113,7 +113,11 @@ test("only the independent SQL proof lane stages the SQL attestation", () => {
   const workflow = read(".github/workflows/supabase-sql-proof.yml");
   assert.doesNotMatch(staging, /supabase-sql-evidence|inventorySqlProofs/);
   assert.match(workflow, /supabase-sql-evidence\.json/);
-  assert.match(workflow, /evidence\/supabase-sql\.json/);
+  assert.match(workflow, /id: stage_sql_evidence[\s\S]*?sql_evidence_available=true[\s\S]*?sql_evidence_available=false/);
+  assert.match(workflow, /SQL_EVIDENCE_PREPARED: \$\{\{ steps\.stage_sql_evidence\.outputs\.sql_evidence_available \}\}/);
+  assert.match(workflow, /SQL_EVIDENCE_PRIVACY_OUTCOME: \$\{\{ steps\.validate_evidence\.outcome \}\}/);
+  assert.match(workflow, /id: authorize_sql_evidence_upload[\s\S]*?sql-proof-artifact-upload-gate\.mjs/);
+  assert.match(workflow, /if: always\(\) && steps\.authorize_sql_evidence_upload\.outputs\.upload_allowed == 'true'/);
   assert.match(validator, /evidence\\\//);
   assert.match(validator, /\.json/);
 });
