@@ -26,6 +26,7 @@ Lecture de la colonne `Exception UI ?` :
 | Route | Raison | Palette conservée |
 |---|---|---|
 | `/reports` | Page d'impact rouge conservée comme exception visuelle du bloc Cartographie & Impact | Rouge d'impact |
+| `/estimateur-token-ia` | Estimateur partagé avec l'onglet Mon empreinte IA des Rapports | Rouge d'impact, exception `reports-impact` |
 | `/gamification` | Variante d'impact rouge, même logique visuelle que les pages d'impact | Rouge d'impact |
 
 ## Routes avec rappel de complétion non bloquant
@@ -120,6 +121,7 @@ Ces familles ne sont pas des exceptions de bloc. Elles suivent un système visue
 | `/sandbox` | Alias vers `/sections/sandbox` | Cartographie & Impact | n/a | Redirection sans UI propre |
 | `/sections/sandbox` | Canonique (section) | Cartographie & Impact | non | Palette `sky` |
 | `/reports` | Canonique | Cartographie & Impact | non | Palette `red` |
+| `/estimateur-token-ia` | Canonique | Cartographie & Impact | oui | Palette `red`, exception `reports-impact` |
 | `/gamification` | Alias vers `/sections/gamification` | Cartographie & Impact | n/a | Redirection sans UI propre |
 | `/sections/gamification` | Canonique (section) | Cartographie & Impact | non | Palette `red` |
 

@@ -47,6 +47,7 @@ describe("navigation dropdown item icons", () => {
     expect(getNavigationDropdownItemAccent("act", "new")).toBe("emerald");
     expect(getNavigationDropdownItemAccent("visualize", "map")).toBe("sky");
     expect(getNavigationDropdownItemAccent("visualize", "reports")).toBe("red");
+    expect(getNavigationDropdownItemAccent("visualize", "estimateur-token-ia")).toBe("red");
     expect(getNavigationDropdownItemAccent("network", "open-data")).toBe("indigo");
     expect(getNavigationDropdownItemAccent("network", "community")).toBe("pink");
     expect(getNavigationDropdownItemAccent("learn", "learn-comprendre")).toBe("yellow");

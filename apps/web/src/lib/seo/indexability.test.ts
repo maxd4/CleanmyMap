@@ -33,6 +33,7 @@ describe("indexability helpers", () => {
     expect(publicSitemapPaths).not.toContain("/sign-up");
 
     expect(publicSitemapPaths).toContain("/actions/map");
+    expect(publicSitemapPaths).toContain("/estimateur-token-ia");
     expect(publicSitemapPaths).toContain("/spogomi");
     expect(publicSitemapPaths).toContain("/spogomi/reglements-documents");
     expect(publicSitemapPaths).toContain("/actions/new");

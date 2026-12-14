@@ -1,6 +1,6 @@
 # Cartographie & Impact
 
-Vue cartographique, méthodologie, progression et rapports d'impact.
+Vue cartographique, méthodologie, progression, rapports d'impact et estimateur token IA.
 
 ## Fiche de bloc
 
@@ -30,7 +30,7 @@ Ne pas lui attribuer une famille documentaire définitive sans décision produit
 
 - carte : sky ;
 - méthodologie : sky dans le runtime actuel ;
-- rapports et gamification : variante red ;
+- rapports, estimateur token IA et gamification : variante red ;
 - toute exception doit rester nommée et testée.
 
 ## Snapshots

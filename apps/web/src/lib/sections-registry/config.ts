@@ -70,6 +70,16 @@ export const RUBRIQUE_REGISTRY = [
     availability: "available", implementation: "finalized",
   },
   {
+    id: "estimateur-token-ia",
+    categoryId: "analysis",
+    priority: 31,
+    kind: "app-route",
+    route: "/estimateur-token-ia",
+    label: { fr: "Estimateur token IA", en: "AI token estimator" },
+    description: { fr: "Estimer l’impact environnemental des usages d’IA", en: "Estimate the environmental impact of AI usage" },
+    availability: "available", implementation: "finalized",
+  },
+  {
     id: "methodologie",
     categoryId: "analysis",
     priority: 32,

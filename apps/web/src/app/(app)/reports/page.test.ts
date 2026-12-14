@@ -302,10 +302,7 @@ describe("/reports page contract", () => {
       "generation", "generation", "analysis", "empreinte-ia", "quotas", "empreinte-ia", "quotas",
     ]);
     const aiContent = authenticatedAi?.props?.aiFootprintContent as React.ReactElement;
-    const aiContentChildren = (aiContent.props as { children: React.ReactElement[] }).children;
-    expect(aiContentChildren.map((child) => (child.type as { name?: string }).name)).toEqual([
-      "PersonalAiReportsMethodTabs", "TrainingImpactEducation",
-    ]);
+    expect((aiContent.type as { name?: string }).name).toBe("PersonalAiFootprintContent");
     expect(mocks.getReportGenerationSnapshotById).not.toHaveBeenCalled();
   });
 

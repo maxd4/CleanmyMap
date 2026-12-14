@@ -146,6 +146,7 @@ function applyImplicitRouteOverrides(
 
   if (
     isRoute(pathname, "/reports") ||
+    isRoute(pathname, "/estimateur-token-ia") ||
     isRoute(pathname, "/gamification") ||
     isRoute(pathname, "/sections/gamification") ||
     isRoute(pathname, "/sections/leaderboard")

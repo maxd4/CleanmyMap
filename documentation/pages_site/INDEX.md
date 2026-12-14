@@ -80,6 +80,7 @@ tests runtime restent la preuve opérationnelle de cet alignement.
 | /actions/new | `HYBRID` | `INDEX` | `SITEMAP` | `SELF` |
 | /signalement | `HYBRID` | `INDEX` | `SITEMAP` | `SELF` |
 | /reports | `HYBRID` | `INDEX` | `SITEMAP` | `SELF` |
+| /estimateur-token-ia | `HYBRID` | `INDEX` | `SITEMAP` | `SELF` |
 | /spogomi | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /spogomi/reglements-documents | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /spogomi/[eventSlug] | `PUBLIC` | `INDEX` | `INTERNAL_ONLY` | `SELF` |
@@ -312,6 +313,7 @@ primaire du bloc Agir.
 | `/sections/gamification` | [Progression & badges](./routes/03-cartographie-impact/gamification/gamification-README.md) | `auth-disabled-gate` | red, exception `reports-impact` | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 | `/sections/leaderboard` | [Classement public](./routes/03-cartographie-impact/leaderboard/leaderboard-README.md) | `public-visible` ; noindex ; consultation sans compte | red, exception `reports-impact` | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 | `/reports` | [Rapports d'impact](./routes/03-cartographie-impact/reports/reports-README.md) | synthèse publique ; génération/historique compte connecté ; export détaillé tout compte connecté, quota 1/jour | red | `apps/web/src/app/(app)/reports/page.tsx` |
+| `/estimateur-token-ia` | [Estimateur token IA](./routes/03-cartographie-impact/estimateur-token-ia/estimateur-token-ia-README.md) | estimation publique ; sauvegarde, imports et historique selon les protections existantes | red, exception `reports-impact` | `apps/web/src/app/(app)/estimateur-token-ia/page.tsx` |
 
 ### Alias Cartographie & Impact
 

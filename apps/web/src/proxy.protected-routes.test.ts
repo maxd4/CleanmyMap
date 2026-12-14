@@ -62,6 +62,8 @@ describe("proxy route context", () => {
 
     expect(isProtectedAppPage("/actions/new")).toBe(false);
     expect(isClerkContextOnlyRoute("/actions/new")).toBe(true);
+    expect(isProtectedAppPage("/estimateur-token-ia")).toBe(false);
+    expect(isClerkContextOnlyRoute("/estimateur-token-ia")).toBe(true);
 
     for (const alias of ["/partners/network", "/partners/network/pepite"]) {
       expect(isProtectedAppPage(alias)).toBe(false);

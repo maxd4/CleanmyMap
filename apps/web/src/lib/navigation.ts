@@ -134,7 +134,7 @@ const COMMON_PROFILE_SPACE_PAGES: Omit<
   "home"
 > = {
   act: ACT_VISIBLE_ROUTE_IDS,
-  visualize: ["map", "methodologie", "reports", "gamification"],
+  visualize: ["map", "methodologie", "reports", "estimateur-token-ia", "gamification"],
   impact: [],
   network: ["messagerie", "annuaire", "open-data", "funding"],
   connect: [],

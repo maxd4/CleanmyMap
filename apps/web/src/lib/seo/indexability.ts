@@ -24,6 +24,7 @@ export const PUBLIC_APP_SITEMAP_PATHS = [
   "/politique-confidentialite",
   "/politique-cookies",
   "/reports",
+  "/estimateur-token-ia",
   "/signalement",
   "/spogomi",
   "/spogomi/reglements-documents",

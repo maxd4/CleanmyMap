@@ -147,6 +147,10 @@ describe("page-families resolver", () => {
       id: "cartographie-impact",
       exceptionId: "reports-impact",
     });
+    expect(resolvePageFamily("/estimateur-token-ia")).toMatchObject({
+      id: "cartographie-impact",
+      exceptionId: "reports-impact",
+    });
 
     expect(resolvePageFamily("/gamification")).toMatchObject({
       id: "cartographie-impact",

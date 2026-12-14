@@ -128,7 +128,7 @@ testées et documentées.
 | `methodologie-impact` | `/methodologie` | Cartographie & Impact, variante rouge |
 | `weather-operations` | `/sections/weather` et `/actions/new?panel=meteo` | famille Agir |
 | `join-action` | `/sections/rejoindre-une-action` et alias `/sections/rejoindre-un-formulaire` | famille Agir |
-| `reports-impact` | rapports / gamification concernés | variante rouge Cartographie & Impact |
+| `reports-impact` | rapports, estimateur token IA et gamification concernés | variante rouge Cartographie & Impact |
 | `partners-indigo` | `/partners/*` | variante partenaires du réseau |
 | `error-429` | `/error/429` | état système dédié |
 

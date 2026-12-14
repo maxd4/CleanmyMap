@@ -56,8 +56,10 @@ describe("navigation display modes", () => {
         const linksIn = (spaces: typeof sommaire) => spaces.flatMap((space) => space.items.map((item) => item.href));
         const displayed = linksIn(sommaire);
         const primary = linksIn(ribbon);
+        const visualize = sommaire.find((space) => space.id === "visualize")?.items.map((item) => item.href) ?? [];
 
         expect(sommaire.find((space) => space.id === "visualize")?.items.map((item) => item.href)).toContain("/sections/leaderboard");
+        expect(visualize.indexOf("/estimateur-token-ia")).toBe(visualize.indexOf("/reports") + 1);
         expect(sommaire.find((space) => space.id === "learn")?.items.map((item) => item.href)).toContain("/learn/ecole");
         expect(sommaire.find((space) => space.id === "act")?.items.map((item) => item.href)).toContain("/sections/trash-spotter");
         expect(displayed.filter((href) => sommaireOnlyRoutes.includes(href))).toHaveLength(sommaireOnlyRoutes.length);
@@ -92,6 +94,7 @@ describe("navigation display modes", () => {
       "map",
       "methodologie",
       "reports",
+      "estimateur-token-ia",
       "gamification",
     ]);
     expect(spaces.flatMap((space) => space.items.map((item) => item.routeId))).not.toContain("leaderboard");
@@ -228,6 +231,7 @@ describe("navigation display modes", () => {
       "map",
       "methodologie",
       "reports",
+      "estimateur-token-ia",
       "gamification",
     ]);
   });

@@ -10,7 +10,7 @@ type NavigationDropdownStyle = CSSProperties & Record<string, string>;
 type AccentPair = [BlockAccent, BlockAccent?];
 
 const DEFAULT_NAVIGATION_ACCENT: BlockAccent = "amber";
-const VISUALIZE_IMPACT_ROUTE_IDS = new Set(["methodologie", "reports", "gamification"]);
+const VISUALIZE_IMPACT_ROUTE_IDS = new Set(["methodologie", "reports", "estimateur-token-ia", "gamification"]);
 const NETWORK_DISCUSSION_ROUTE_IDS = new Set(["community", "feedback", "messagerie"]);
 
 const NAVIGATION_SPACE_ACCENT_PAIRS: Record<NavigationBlockId, AccentPair> = {

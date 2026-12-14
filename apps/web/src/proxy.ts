@@ -44,6 +44,7 @@ export const PROTECTED_APP_PAGE_ROUTE_PREFIXES = [
 export const CLERK_CONTEXT_ROUTE_PREFIXES = [
   "/pilotage",
   "/reports",
+  "/estimateur-token-ia",
   "/spogomi",
   "/actions/new",
   "/signalement",
@@ -282,6 +283,7 @@ export const APP_SHELL_ROUTE_PREFIXES = [
   "/prints",
   PROFIL_ROUTE,
   "/reports",
+  "/estimateur-token-ia",
   "/sections",
   "/signalement",
   SPONSOR_PORTAL_ROUTE,
@@ -376,6 +378,7 @@ export const config = {
     "/sponsor-portal(.*)",
     "/pilotage(.*)",
     "/reports(.*)",
+    "/estimateur-token-ia(.*)",
     "/spogomi(.*)",
     "/actions/new(.*)",
     "/signalement(.*)",
