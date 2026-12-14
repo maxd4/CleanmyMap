@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PersonalAiCacheResults } from "./personal-ai-cache-results";
+import { estimateCleanMyMapHybridScenario, HYBRID_BATCH_SCENARIOS, HYBRID_KV_PRECISION_SCENARIOS, HYBRID_PUE_SCENARIOS } from "@/lib/environmental-impact-estimator/cleanmymap-hybrid-scenario";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let container: HTMLDivElement;
@@ -78,6 +79,33 @@ describe("PersonalAiCacheResults hybrid model", () => {
     expect(sensitivity).toBeDefined();
     await act(async () => { sensitivity!.click(); });
     expect(container.textContent).toContain("Sensibilité au contexte");
+  });
+
+  it("keeps the selected context fill constant in batch, PUE and KV sensitivities", async () => {
+    const groups = [{ split: { processed: 100, read: 50, output: 20 }, requests: null, model: "meta-llama/llama-3.1-70b-instruct" }];
+    await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups }} provenance="ccusage" />));
+    const hypothesis = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    await act(async () => { hypothesis.click(); });
+    const fill = [...container.querySelectorAll("select")].find(select => select.parentElement?.textContent?.includes("Remplissage hypothétique")) as HTMLSelectElement;
+    await act(async () => { fill.value = "0.9"; fill.dispatchEvent(new Event("change", { bubbles: true })); });
+    const toggle = [...container.querySelectorAll("button")].find(button => button.textContent?.includes("Sensibilités du scénario"))!;
+    await act(async () => { toggle.click(); });
+
+    const format = (value: number | null) => value === null ? "NA" : `${new Intl.NumberFormat("fr-FR", { maximumSignificantDigits: 5 }).format(value)} kWh`;
+    const displayedValue = (estimate: ReturnType<typeof estimateCleanMyMapHybridScenario>) =>
+      `${format(estimate.low.physical.facilityEnergyKwh)} / ${format(estimate.center.siteKwh)} / ${format(estimate.high.physical.facilityEnergyKwh)}`;
+    const expected = (batchSize: number, pue: number, kvPrecisionBits: number) => estimateCleanMyMapHybridScenario({
+      groups: groups.map(group => ({ ...group, application: "api" as const })), contextTokens: 32_000, batchSize, kvPrecisionBits,
+      infrastructure: { region: "UNKNOWN", pue, wue: null }, allowAgenticContextHypothesis: true,
+      allowProprietaryReferenceShape: false, contextFillRatio: 0.9,
+    });
+    const sensitivityRows = (title: string) => {
+      const details = [...container.querySelectorAll("details")].find(item => item.querySelector("summary")?.textContent === title)!;
+      return [...details.querySelectorAll("dd")].map(item => item.textContent);
+    };
+    expect(sensitivityRows("Sensibilité au batch")).toEqual(HYBRID_BATCH_SCENARIOS.map(value => displayedValue(expected(value, 1.2, 16))));
+    expect(sensitivityRows("Sensibilité à la précision KV (cache)")).toEqual(HYBRID_KV_PRECISION_SCENARIOS.map(value => displayedValue(expected(16, 1.2, value))));
+    expect(sensitivityRows("Sensibilité infrastructurelle au PUE")).toEqual(HYBRID_PUE_SCENARIOS.map(value => displayedValue(expected(16, value, 16))));
   });
 
   it("renders the complementary climate contribution and collection owners from the same cache-aware estimate", async () => {

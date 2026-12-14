@@ -109,8 +109,12 @@ export type CacheMemoryCapacity = Readonly<{
   kvCacheBytesAtScenarioBatch: number;
   gpuCountForWeightOnlyReference: number;
   allocatedGpuMemoryBytes: number;
-  referenceBatchFits: boolean;
-  scenarioBatchFits: boolean;
+  referenceBatchFits: boolean | null;
+  estimatedMeanReferenceBatchFits: boolean;
+  /** null means available averages cannot establish memory compatibility for observed sequences. */
+  scenarioBatchFits: boolean | null;
+  estimatedMeanScenarioBatchFits: boolean;
+  qualification: "OBSERVED_MAX_SEQUENCE" | "MEAN_SEQUENCE_ESTIMATE" | "INCOMPLETE_OBSERVATION";
   scenarioBatchSize: number;
   kvPrecisionBits: number;
 }>;
@@ -241,17 +245,22 @@ function resolveObservedContext(input: CacheEnergyInput) {
   const meanSequenceLength = count === 0 ? 0 : (context + output) / count;
   const maximumObservedInputContext = requestContextTokens ? requestContextTokens.reduce((maximum, value) => Math.max(maximum, value), 0)
     : distribution ? distribution.reduce((maximum, bin) => Math.max(maximum, bin.inputTokens), 0) : null;
+  const knownOutputs = distribution?.flatMap(bin => bin.outputTokens === null ? [] : [bin.outputTokens]) ?? [];
   const maximumObservedOutput = requestOutputTokens ? requestOutputTokens.reduce((maximum, value) => Math.max(maximum, value), 0)
-    : distribution?.every(bin => bin.outputTokens !== null) ? distribution.reduce((maximum, bin) => Math.max(maximum, bin.outputTokens ?? 0), 0) : null;
+    : distribution ? (knownOutputs.length ? Math.max(...knownOutputs) : null) : null;
   const observedCombinedMaximum = requestContextTokens && requestOutputTokens
     ? requestContextTokens.reduce((maximum, tokens, index) => Math.max(maximum, tokens + requestOutputTokens[index]!), 0)
+    : distribution ? distribution.reduce((maximum, bin) => bin.outputTokens === null ? maximum
+      : Math.max(maximum, bin.inputTokens + bin.outputTokens), 0) : null;
+  const maximumObservedSequenceLength = requestContextTokens && requestOutputTokens
+    ? observedCombinedMaximum
     : distribution?.every(bin => bin.outputTokens !== null)
       ? distribution.reduce((maximum, bin) => Math.max(maximum, bin.inputTokens + (bin.outputTokens ?? 0)), 0) : null;
   const contextQualification = requestContextTokens && requestOutputTokens ? "PER_REQUEST"
     : requestContextTokens ? "PER_REQUEST_INPUT_WITH_AGGREGATE_OUTPUT"
       : distribution ? "OBSERVED_DISTRIBUTION" : requests === null ? "HYPOTHETICAL_REQUEST_COUNT" : "UNIFORM_AGGREGATE_PROXY" as CacheGpuEstimate["contextQualification"];
   return { count, context, output, meanContext, meanSequenceLength, maximumObservedInputContext, maximumObservedOutput,
-    observedCombinedMaximum, requestContextTokens, requestOutputTokens, contextQualification };
+    observedCombinedMaximum, maximumObservedSequenceLength, requestContextTokens, requestOutputTokens, contextQualification };
 }
 
 /** Energy equations 13–22. Equation 23 is embodied carbon and is outside this engine. Aggregates use an explicit uniform distribution. */
@@ -264,14 +273,17 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
   const architecture = input.architecture;
   validateCacheArchitecture(architecture);
   const { count: n, context, output, meanContext, meanSequenceLength, maximumObservedInputContext, maximumObservedOutput,
-    observedCombinedMaximum, requestContextTokens, requestOutputTokens, contextQualification } = resolveObservedContext(input);
+    observedCombinedMaximum, maximumObservedSequenceLength, requestContextTokens, requestOutputTokens, contextQualification } = resolveObservedContext(input);
   const fresh = split.processed;
   if (architecture.maxInputTokens != null && (maximumObservedInputContext !== null
     ? maximumObservedInputContext > architecture.maxInputTokens : n > 0 && meanContext > architecture.maxInputTokens)) throw new Error("MODEL_INPUT_LIMIT_EXCEEDED");
   if (architecture.maxOutputTokens != null && (maximumObservedOutput !== null
     ? maximumObservedOutput > architecture.maxOutputTokens : n > 0 && output > architecture.maxOutputTokens * n)) throw new Error("MODEL_OUTPUT_LIMIT_EXCEEDED");
   if (architecture.contextLengthTokens != null) {
-    if (observedCombinedMaximum !== null ? observedCombinedMaximum > architecture.contextLengthTokens : meanSequenceLength > architecture.contextLengthTokens) throw new Error("CONTEXT_EXCEEDS_MODEL_LIMIT");
+    if ((maximumObservedInputContext !== null && maximumObservedInputContext > architecture.contextLengthTokens)
+      || (maximumObservedOutput !== null && maximumObservedOutput > architecture.contextLengthTokens)
+      || (observedCombinedMaximum !== null && observedCombinedMaximum > architecture.contextLengthTokens)
+      || meanSequenceLength > architecture.contextLengthTokens) throw new Error("CONTEXT_EXCEEDS_MODEL_LIMIT");
   }
   const active = model.activeParameters;
   const activeBillions = active / 1e9;
@@ -323,8 +335,9 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
     kvReadsJ, kvWritesJ, parameterAccessJ, serverJ, gpuJ, itJ];
   if (!components.every(finiteNonNegative)) throw new Error("NON_FINITE_ENERGY");
   const weightBytes = CACHE_ENERGY_REFERENCE.parameterMemoryMultiplier * model.totalParameters * CACHE_ENERGY_REFERENCE.weightBits / 8;
-  const meanGeneratedTokens = n === 0 ? 0 : output / n;
-  const kvCacheBytesPerSequence = kvBitsPerToken * (meanContext + meanGeneratedTokens) / 8;
+  const meanKvCacheBytesPerSequence = kvBitsPerToken * meanSequenceLength / 8;
+  const observedKvCacheBytesPerSequence = maximumObservedSequenceLength === null ? null : kvBitsPerToken * maximumObservedSequenceLength / 8;
+  const kvCacheBytesPerSequence = observedKvCacheBytesPerSequence ?? meanKvCacheBytesPerSequence;
   const kvCacheBytesAtReferenceBatch = kvCacheBytesPerSequence * CACHE_ENERGY_REFERENCE.batchSize;
   const kvCacheBytesAtScenarioBatch = kvCacheBytesPerSequence * batchSize;
   const allocatedGpuMemoryBytes = gpuCount * CACHE_ENERGY_REFERENCE.gpuMemoryBytes;
@@ -343,8 +356,18 @@ export function estimateCacheGpuEnergy(input: CacheEnergyInput): CacheGpuEstimat
     architecture, parameters: model,
     extrapolations,
     memoryCapacity: { weightBytes, kvCacheBytesPerSequence, kvCacheBytesAtReferenceBatch, kvCacheBytesAtScenarioBatch, gpuCountForWeightOnlyReference: gpuCount,
-      allocatedGpuMemoryBytes, referenceBatchFits: weightBytes + kvCacheBytesAtReferenceBatch <= allocatedGpuMemoryBytes,
-      scenarioBatchFits: weightBytes + kvCacheBytesAtScenarioBatch <= allocatedGpuMemoryBytes, scenarioBatchSize: batchSize, kvPrecisionBits },
+      allocatedGpuMemoryBytes, referenceBatchFits: observedKvCacheBytesPerSequence !== null
+        ? weightBytes + kvCacheBytesAtReferenceBatch <= allocatedGpuMemoryBytes
+        : weightBytes + meanKvCacheBytesPerSequence * CACHE_ENERGY_REFERENCE.batchSize > allocatedGpuMemoryBytes ? false : null,
+      estimatedMeanReferenceBatchFits: weightBytes + meanKvCacheBytesPerSequence * CACHE_ENERGY_REFERENCE.batchSize <= allocatedGpuMemoryBytes,
+      scenarioBatchFits: observedKvCacheBytesPerSequence !== null
+        ? weightBytes + kvCacheBytesAtScenarioBatch <= allocatedGpuMemoryBytes
+        : weightBytes + meanKvCacheBytesPerSequence * batchSize > allocatedGpuMemoryBytes ? false : null,
+      estimatedMeanScenarioBatchFits: weightBytes + meanKvCacheBytesPerSequence * batchSize <= allocatedGpuMemoryBytes,
+      qualification: observedKvCacheBytesPerSequence !== null ? "OBSERVED_MAX_SEQUENCE"
+        : contextQualification === "UNIFORM_AGGREGATE_PROXY" || contextQualification === "HYPOTHETICAL_REQUEST_COUNT"
+          ? "MEAN_SEQUENCE_ESTIMATE" : "INCOMPLETE_OBSERVATION",
+      scenarioBatchSize: batchSize, kvPrecisionBits },
     hardwareScenario: { referenceAccelerator: CACHE_ENERGY_REFERENCE.referenceAccelerator, importedAccelerator,
       usesGh200ReferenceSubstitution: extrapolations.hardware },
   };

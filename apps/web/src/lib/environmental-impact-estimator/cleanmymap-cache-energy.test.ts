@@ -87,6 +87,39 @@ describe("cache-aware GH200 hybrid equations 13–22", () => {
       requestContextTokens: [20, 70] })).toThrow("INVALID_REQUEST_CONTEXT_DISTRIBUTION");
   });
 
+  it("rejects every demonstrated context bound when output detail is missing or partial", () => {
+    expect(() => estimateCacheGpuEnergy({ split: { processed: 100, read: 0, output: 20 }, requests: 2, assumedContext: 100, model,
+      architecture: { ...architecture, contextLengthTokens: 79 }, requestContextTokens: [20, 80] }))
+      .toThrow("CONTEXT_EXCEEDS_MODEL_LIMIT");
+    expect(() => estimateCacheGpuEnergy({ split: { processed: 60, read: 0, output: 30 }, requests: 2, assumedContext: 100, model,
+      architecture: { ...architecture, contextLengthTokens: 40 },
+      contextDistribution: [{ inputTokens: 30, outputTokens: 20, requests: 1 }, { inputTokens: 30, outputTokens: null, requests: 1 }] }))
+      .toThrow("CONTEXT_EXCEEDS_MODEL_LIMIT");
+    expect(() => estimateCacheGpuEnergy({ split: { processed: 60, read: 0, output: 30 }, requests: 2, assumedContext: 100, model,
+      architecture: { ...architecture, contextLengthTokens: 40 },
+      contextDistribution: [{ inputTokens: 50, outputTokens: null, requests: 1 }, { inputTokens: 10, outputTokens: 30, requests: 1 }] }))
+      .toThrow("CONTEXT_EXCEEDS_MODEL_LIMIT");
+  });
+
+  it("qualifies observed maximum sequence memory separately from mean estimates", () => {
+    const partial = estimateCacheGpuEnergy({ split: { processed: 1_000, read: 0, output: 10 }, requests: 2, assumedContext: 1_000, model, architecture,
+      requestContextTokens: [10, 990] });
+    expect(partial.memoryCapacity.qualification).toBe("INCOMPLETE_OBSERVATION");
+    expect(partial.memoryCapacity.scenarioBatchFits).toBeNull();
+    expect(partial.memoryCapacity.estimatedMeanScenarioBatchFits).toBe(true);
+    const complete = estimateCacheGpuEnergy({ split: { processed: 1_000, read: 0, output: 10 }, requests: 2, assumedContext: 1_000, model, architecture,
+      requestContextTokens: [10, 990], requestOutputTokens: [0, 10] });
+    expect(complete.memoryCapacity.qualification).toBe("OBSERVED_MAX_SEQUENCE");
+    expect(complete.memoryCapacity.scenarioBatchFits).toBe(true);
+    expect(complete.memoryCapacity.kvCacheBytesPerSequence).toBeGreaterThan(partial.memoryCapacity.kvCacheBytesPerSequence);
+
+    const skewed = estimateCacheGpuEnergy({ split: { processed: 23_010, read: 0, output: 0 }, requests: 2, assumedContext: 23_000,
+      model: { activeParameters: 8e9, totalParameters: 8e9 }, architecture,
+      requestContextTokens: [10, 23_000], requestOutputTokens: [0, 0], batchSize: 16 });
+    expect(skewed.memoryCapacity.estimatedMeanScenarioBatchFits).toBe(true);
+    expect(skewed.memoryCapacity.scenarioBatchFits).toBe(false);
+  });
+
   it("reconstructs mean input context from volume and requests and validates observed histograms", () => {
     const aggregate = estimateCacheGpuEnergy({ split: { processed: 600, read: 400, output: 100 }, requests: 5,
       assumedContext: 32_000, model, architecture });

@@ -3,8 +3,8 @@ import { CACHE_ENERGY_REFERENCE, CONTEXT_SENSITIVITIES, deriveHybridArchitecture
 import { projectRegionalCacheEnergy, type CacheInfrastructure } from "./cleanmymap-cache-regional";
 import { resolveHybridModelConfiguration } from "./cleanmymap-request-usage";
 import { findAiModelArchitectureReference, listAiModelSelections } from "./model-catalog";
-import { findAiModelContextLimits } from "./ai-model-context-limits";
-import { resolveApplicationContextLimits, type AiApplicationId } from "./ai-application-context";
+import { resolveEffectiveAiModelContextLimits } from "./ai-model-context-limits";
+import type { AiApplicationId } from "./ai-application-context";
 import type { TokenSplit } from "./cleanmymap-token-split";
 
 export const AGENTIC_CONTEXT_SCENARIOS = CONTEXT_SENSITIVITIES;
@@ -107,21 +107,19 @@ function runBound(
     if (group.split.read > 0 && group.split.output === 0) { reasons.add("CACHE_ONLY_WITHOUT_GENERATION"); continue; }
     const bounds = modelBounds(group.model, options.allowReferenceShape);
     const rawBound = bounds?.[boundIndex];
-    const modelLimits = findAiModelContextLimits(group.model);
     const appId = group.application ?? "api";
-    const { override: appOverride } = resolveApplicationContextLimits(group.model ?? "", appId);
-    const modelWindowAllowed = appId === "api" && modelLimits?.scope !== "PROVIDER_DEPLOYMENT";
-    const effectiveWindow = appOverride?.contextWindowTokens ?? (modelWindowAllowed ? modelLimits?.contextWindowTokens ?? null : null);
+    const effectiveLimits = resolveEffectiveAiModelContextLimits(group.model, appId);
+    const effectiveWindow = effectiveLimits.contextWindowTokens;
     const bound = rawBound ? { ...rawBound, architecture: { ...rawBound.architecture,
       contextLengthTokens: effectiveWindow,
-      maxInputTokens: appOverride?.maxInputTokens ?? (modelWindowAllowed ? modelLimits?.maxInputTokens ?? null : null),
-      maxOutputTokens: appOverride?.maxOutputTokens ?? (modelWindowAllowed ? modelLimits?.maxOutputTokens ?? null : null),
+      maxInputTokens: effectiveLimits.maxInputTokens,
+      maxOutputTokens: effectiveLimits.maxOutputTokens,
     } } : null;
     if (!bound) { reasons.add("MODEL_OR_ARCHITECTURE_UNAVAILABLE"); continue; }
-    if (options.contextFillRatio !== null && effectiveWindow === null) { reasons.add("CONTEXT_WINDOW_UNAVAILABLE"); continue; }
     const groupRequests = group.requests ?? group.requestContextTokens?.length
       ?? group.contextDistribution?.reduce((sum, bin) => sum + bin.requests, 0) ?? null;
-    const assumedContext = options.contextFillRatio !== null && effectiveWindow !== null
+    if (options.contextFillRatio !== null && groupRequests === null && effectiveWindow === null) { reasons.add("CONTEXT_WINDOW_UNAVAILABLE"); continue; }
+    const assumedContext = options.contextFillRatio !== null && groupRequests === null && effectiveWindow !== null
       ? Math.max(1, Math.floor(effectiveWindow * options.contextFillRatio)) : options.contextTokens;
     try {
       const estimate = estimateCacheGpuEnergy({ ...group, requests: groupRequests, ...bound, assumedContext,
@@ -129,7 +127,7 @@ function runBound(
         importedAccelerator: CACHE_ENERGY_REFERENCE.referenceAccelerator });
       const row = { ...estimate, groupIndex, modelId: group.model ?? "unknown" };
       evaluated.push(row);
-      if (!estimate.memoryCapacity.scenarioBatchFits) {
+      if (estimate.memoryCapacity.scenarioBatchFits === false) {
         reasons.add("MEMORY_CAPACITY_EXCEEDED"); memoryFailures.push(groupIndex); continue;
       }
       rows.push(row);
@@ -202,7 +200,11 @@ export function estimateCleanMyMapHybridScenario(input: {
   const memoryChecked = [...candidateIndices].filter(index => evaluatedByGroup.has(index)).length;
   const memoryFits = [...candidateIndices].filter(index => {
     const endpoints = [...lowRows.evaluated, ...highRows.evaluated].filter(row => row.groupIndex === index);
-    return endpoints.length === 2 && endpoints.every(row => row.memoryCapacity.scenarioBatchFits);
+    return endpoints.length === 2 && endpoints.every(row => row.memoryCapacity.scenarioBatchFits === true);
+  }).length;
+  const memoryUnknown = [...candidateIndices].filter(index => {
+    const endpoints = [...lowRows.evaluated, ...highRows.evaluated].filter(row => row.groupIndex === index);
+    return endpoints.length === 2 && endpoints.some(row => row.memoryCapacity.scenarioBatchFits === null);
   }).length;
   const includedRows = [...selectedLow, ...selectedHigh];
   const referenceShapesUsed = includedRows.some(row => row.architecture.qualification === "EXPLICIT_LLAMA_REFERENCE_SHAPE");
@@ -235,26 +237,26 @@ export function estimateCleanMyMapHybridScenario(input: {
     },
     memory: { fitsAtScenarioBatch: memoryFits,
       checked: memoryChecked,
+      indeterminate: memoryUnknown,
       maxKvBytes: Math.max(0, ...[...lowRows.evaluated, ...highRows.evaluated].map(row => row.memoryCapacity.kvCacheBytesAtScenarioBatch)),
       batchSize: input.batchSize, kvPrecisionBits: kvPrecisionBitsUsed },
     requestCount: low.rows.reduce((sum, row) => sum + row.requests, 0),
     contextFillRatio: hasUnknownRequestCount && input.allowAgenticContextHypothesis ? input.contextFillRatio ?? null : null,
     contextLimitSources: [...new Map(input.groups.flatMap(group => {
-      const context = findAiModelContextLimits(group.model);
-      const app = resolveApplicationContextLimits(group.model ?? "", group.application ?? "api");
-      const canUseModelWindow = (group.application ?? "api") === "api" && context?.scope !== "PROVIDER_DEPLOYMENT";
-      const source = app.override?.source ?? context?.source ?? null;
+      const limits = resolveEffectiveAiModelContextLimits(group.model, group.application ?? "api");
+      const context = limits.model;
+      const source = limits.source;
       if (!source) return [];
       return [[`${group.model}:${group.application ?? "api"}`, { modelId: group.model, application: group.application ?? "api",
-        modelVersion: app.override?.modelVersion ?? context?.modelVersion ?? null,
-        scope: app.override ? "APPLICATION_OVERRIDE" : context?.scope ?? "UNAVAILABLE",
-        applied: Boolean(app.override || (canUseModelWindow && context)),
-        contextWindowTokens: app.override?.contextWindowTokens ?? (canUseModelWindow ? context?.contextWindowTokens ?? null : null),
-        documentedContextWindowTokens: app.override?.contextWindowTokens ?? context?.contextWindowTokens ?? null,
-        maxInputTokens: app.override?.maxInputTokens ?? (canUseModelWindow ? context?.maxInputTokens ?? null : null),
-        maxOutputTokens: app.override?.maxOutputTokens ?? (canUseModelWindow ? context?.maxOutputTokens ?? null : null),
-        source, sourceVersion: app.override?.sourceVersion ?? context?.sourceVersion ?? "unknown",
-        reviewedOn: context?.reviewedOn ?? "2026-12-14", applicationBehavior: app.policy?.behavior ?? "" }]];
+        modelVersion: limits.modelVersion,
+        scope: limits.scope,
+        applied: limits.applied,
+        contextWindowTokens: limits.contextWindowTokens,
+        documentedContextWindowTokens: limits.override?.contextWindowTokens ?? context?.contextWindowTokens ?? null,
+        maxInputTokens: limits.maxInputTokens,
+        maxOutputTokens: limits.maxOutputTokens,
+        source, sourceVersion: limits.sourceVersion ?? "unknown",
+        reviewedOn: context?.reviewedOn ?? "2026-12-14", applicationBehavior: limits.applicationBehavior }]];
     })).values()],
     contextUsageQualification: [...new Set([...low.rows, ...high.rows].map(row => row.contextQualification))],
     uniformDistribution: [...low.rows, ...high.rows].some(row => row.contextQualification === "UNIFORM_AGGREGATE_PROXY"),

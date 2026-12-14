@@ -6,8 +6,8 @@ import { CACHE_ENERGY_REFERENCE } from "@/lib/environmental-impact-estimator/cle
 import { estimateUnsplitTokens, type CacheRegion } from "@/lib/environmental-impact-estimator/cleanmymap-cache-regional";
 import { sumTokenSplits, type TokenSplit } from "@/lib/environmental-impact-estimator/cleanmymap-token-split";
 import { AGENTIC_CONTEXT_SCENARIOS, estimateCleanMyMapHybridScenario, HYBRID_BATCH_SCENARIOS, HYBRID_KV_PRECISION_SCENARIOS, HYBRID_PUE_SCENARIOS, requiresProprietaryReferenceShape } from "@/lib/environmental-impact-estimator/cleanmymap-hybrid-scenario";
-import { AI_APPLICATION_CONTEXT_POLICIES, AI_CONTEXT_FILL_SENSITIVITIES, resolveApplicationContextLimits, type AiApplicationId } from "@/lib/environmental-impact-estimator/ai-application-context";
-import { findAiModelContextLimits } from "@/lib/environmental-impact-estimator/ai-model-context-limits";
+import { AI_APPLICATION_CONTEXT_POLICIES, AI_CONTEXT_FILL_SENSITIVITIES, type AiApplicationId } from "@/lib/environmental-impact-estimator/ai-application-context";
+import { resolveEffectiveAiModelContextLimits } from "@/lib/environmental-impact-estimator/ai-model-context-limits";
 
 export type CacheGroup = {
   split: TokenSplit;
@@ -20,13 +20,6 @@ export type CacheGroup = {
 export type CacheSimulationInput = { groups: readonly CacheGroup[]; totalOnly?: never } | { totalOnly: number; groups?: never };
 const optional = (s: string) => s.trim() === "" ? null : Number(s);
 const formatNumber = (fr: boolean, value: number, maximumFractionDigits = 2) => new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumFractionDigits }).format(value);
-function effectiveContextWindowTokens(modelId: string | null, application: AiApplicationId): number | null {
-  const { override } = resolveApplicationContextLimits(modelId ?? "", application);
-  if (override) return override.contextWindowTokens;
-  if (application !== "api") return null;
-  const model = findAiModelContextLimits(modelId);
-  return model?.scope === "PROVIDER_DEPLOYMENT" ? null : model?.contextWindowTokens ?? null;
-}
 export function PersonalAiCacheResults({ input, isFrench, provenance }: { input: CacheSimulationInput; isFrench: boolean; provenance: string }) {
   const fr = isFrench;
   const [region, setRegion] = useState<CacheRegion>("UNKNOWN");
@@ -46,17 +39,18 @@ export function PersonalAiCacheResults({ input, isFrench, provenance }: { input:
   const groups = (input.groups ?? []).map(group => ({ ...group, application }));
   const hasUnknownRequestCount = groups.some(group => group.requests === null && !group.requestContextTokens && !group.contextDistribution);
   const hasModelContextWindow = groups.length > 0 && groups.every(group => {
-    const windowTokens = effectiveContextWindowTokens(group.model, application);
+    const windowTokens = resolveEffectiveAiModelContextLimits(group.model, application).contextWindowTokens;
     return typeof windowTokens === "number" && Number.isSafeInteger(windowTokens) && windowTokens > 0;
   });
-  const hasUnknownEffectiveContextWindow = groups.some(group => effectiveContextWindowTokens(group.model, application) === null);
+  const hasUnknownEffectiveContextWindow = groups.some(group => resolveEffectiveAiModelContextLimits(group.model, application).contextWindowTokens === null);
   const needsReferenceShape = groups.some(group => requiresProprietaryReferenceShape(group.model));
   const runHybrid = (contextTokens: number, batchSize: number, pueValue: number | null, kvPrecisionBits: number, fillRatio: number | null = null) =>
     estimateCleanMyMapHybridScenario({ groups, contextTokens, batchSize, kvPrecisionBits,
       infrastructure: { ...infra, pue: pueValue }, allowAgenticContextHypothesis: agenticContext,
       allowProprietaryReferenceShape: referenceShape, contextFillRatio: fillRatio });
+  const selectedContextFill = hasUnknownRequestCount && agenticContext && hasModelContextWindow ? Number(contextFill) : null;
   const result = input.groups
-    ? runHybrid(Number(context), Number(batch), optional(pue), Number(kvBits), hasUnknownRequestCount && agenticContext && hasModelContextWindow ? Number(contextFill) : null)
+    ? runHybrid(Number(context), Number(batch), optional(pue), Number(kvBits), selectedContextFill)
     : null;
   const contextQualificationLabels = result?.contextUsageQualification.map(qualification => ({
     PER_REQUEST: fr ? "contexte et sortie observés par requête" : "observed input and output per request",
@@ -82,9 +76,9 @@ export function PersonalAiCacheResults({ input, isFrench, provenance }: { input:
     ? hasModelContextWindow
       ? AI_CONTEXT_FILL_SENSITIVITIES.map(fill => ({ value: fill, estimate: runHybrid(Number(context), Number(batch), optional(pue), Number(kvBits), fill) }))
       : AGENTIC_CONTEXT_SCENARIOS.map(value => ({ value, estimate: runHybrid(value, Number(batch), optional(pue), Number(kvBits)) })) : [];
-  const batchSensitivity = showSensitivities && input.groups ? HYBRID_BATCH_SCENARIOS.map(value => ({ value, estimate: runHybrid(Number(context), value, optional(pue), Number(kvBits)) })) : [];
-  const kvSensitivity = showSensitivities && input.groups && kvPrecisionAssumed ? HYBRID_KV_PRECISION_SCENARIOS.map(value => ({ value, estimate: runHybrid(Number(context), Number(batch), optional(pue), value) })) : [];
-  const pueSensitivity = showSensitivities && input.groups ? HYBRID_PUE_SCENARIOS.map(value => ({ value, estimate: runHybrid(Number(context), Number(batch), value, Number(kvBits)) })) : [];
+  const batchSensitivity = showSensitivities && input.groups ? HYBRID_BATCH_SCENARIOS.map(value => ({ value, estimate: runHybrid(Number(context), value, optional(pue), Number(kvBits), selectedContextFill) })) : [];
+  const kvSensitivity = showSensitivities && input.groups && kvPrecisionAssumed ? HYBRID_KV_PRECISION_SCENARIOS.map(value => ({ value, estimate: runHybrid(Number(context), Number(batch), optional(pue), value, selectedContextFill) })) : [];
+  const pueSensitivity = showSensitivities && input.groups ? HYBRID_PUE_SCENARIOS.map(value => ({ value, estimate: runHybrid(Number(context), Number(batch), value, Number(kvBits), selectedContextFill) })) : [];
   const split = input.groups ? sumTokenSplits(input.groups.map(g => g.split)) : null;
   const physical = result && result.status !== "NA" ? {
     gpuKwh: result.center.gpuJ === null ? null : result.center.gpuJ / 3_600_000,
@@ -126,7 +120,7 @@ export function PersonalAiCacheResults({ input, isFrench, provenance }: { input:
         {result.extrapolations.size && <p className="text-xs text-amber-900">{fr ? "Extrapolation de taille : paramètres actifs hors de la plage initiale de 8–72 B." : "Size extrapolation: active parameters outside the initial 8–72B range."}</p>}
         {result.extrapolations.context && <p className="text-xs text-amber-900">{fr ? "Extrapolation de contexte : longues lectures de cache ou volumes au-delà des requêtes courtes de la calibration." : "Context extrapolation: long cache reads or volumes beyond the calibration’s short requests."}</p>}
         {result.extrapolations.architecture && <p className="text-xs text-amber-900">{fr ? "Extrapolation architecturale : dimensions reconstruites, non documentées directement." : "Architecture extrapolation: dimensions reconstructed, not directly documented."}</p>}
-        <p className="text-xs">{fr ? `Capacité au batch ${result.memory.batchSize}, KV ${result.memory.kvPrecisionBits.join("/")} bits : ${result.memory.fitsAtScenarioBatch}/${result.memory.checked} cas dans l’allocation GPU poids seuls; cache KV maximal ${format(result.memory.maxKvBytes / (1024 ** 3), "GiB")}. Le nombre de GPU de référence n’est pas redimensionné.` : `Capacity at batch ${result.memory.batchSize}, ${result.memory.kvPrecisionBits.join("/")}-bit KV: ${result.memory.fitsAtScenarioBatch}/${result.memory.checked} cases fit the weight-only GPU allocation; maximum KV cache ${format(result.memory.maxKvBytes / (1024 ** 3), "GiB")}. Reference GPU count is unchanged.`}</p>
+        <p className="text-xs">{fr ? `Capacité au batch ${result.memory.batchSize}, KV ${result.memory.kvPrecisionBits.join("/")} bits : ${result.memory.fitsAtScenarioBatch}/${result.memory.checked} cas établis dans l’allocation GPU poids seuls; ${result.memory.indeterminate} compatibilités indéterminées faute de maximum de séquence observé; cache KV maximal estimé ${format(result.memory.maxKvBytes / (1024 ** 3), "GiB")}. Le nombre de GPU de référence n’est pas redimensionné.` : `Capacity at batch ${result.memory.batchSize}, ${result.memory.kvPrecisionBits.join("/")}-bit KV: ${result.memory.fitsAtScenarioBatch}/${result.memory.checked} cases established within the weight-only GPU allocation; ${result.memory.indeterminate} compatibilities remain unknown without an observed maximum sequence; estimated maximum KV cache ${format(result.memory.maxKvBytes / (1024 ** 3), "GiB")}. Reference GPU count is unchanged.`}</p>
         <div className="grid gap-1" aria-label={fr ? "Décomposition énergétique hybride" : "Hybrid energy breakdown"}>
           {([[fr ? "Prétraitement des entrées nouvelles" : "Fresh input prefill", result.low.prefillComputeJ, result.high.prefillComputeJ],
             [fr ? "Attention du prétraitement" : "Prefill attention", result.low.prefillAttentionComputeJ, result.high.prefillAttentionComputeJ],

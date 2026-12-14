@@ -3,6 +3,7 @@ import { CACHE_ENERGY_REFERENCE, CONTEXT_SENSITIVITIES, estimateCacheGpuEnergy }
 import { estimateCleanMyMapHybridScenario, geometricMeanEnergyBounds, listHybridScenarioModelOptions, requiresProprietaryReferenceShape } from "./cleanmymap-hybrid-scenario";
 import { resolveEcologitsReferenceIdentity } from "./ecologits-model-reference";
 import { findAiModelArchitectureReference } from "./model-catalog";
+import { findAiModelContextLimits, resolveEffectiveAiModelContextLimits } from "./ai-model-context-limits";
 
 const billionTokenWorkload = { split: { processed: 17_000_000, read: 980_000_000, output: 3_000_000 }, requests: null, model: "meta-llama/llama-3.1-70b-instruct" } as const;
 const infrastructure = { region: "US" as const, pue: 1.2, wue: null };
@@ -20,7 +21,8 @@ describe("CleanMyMap cache-aware scenario integration", () => {
     const baseline = estimateCacheGpuEnergy({ split: { processed: 100, read: 50, output: 20 }, requests: 1, assumedContext: 32_000, model, architecture });
     expect(baseline.batchSize).toBe(CACHE_ENERGY_REFERENCE.batchSize);
     expect(baseline.kvPrecisionBits).toBe(CACHE_ENERGY_REFERENCE.kvBits);
-    expect(baseline.memoryCapacity.scenarioBatchFits).toBe(baseline.memoryCapacity.referenceBatchFits);
+    expect(baseline.memoryCapacity.scenarioBatchFits).toBeNull();
+    expect(baseline.memoryCapacity.qualification).toBe("MEAN_SEQUENCE_ESTIMATE");
     const batch4 = estimateCacheGpuEnergy({ split: { processed: 100, read: 50, output: 20 }, requests: 1, assumedContext: 32_000, model, architecture, batchSize: 4 });
     const kv8 = estimateCacheGpuEnergy({ split: { processed: 100, read: 50, output: 20 }, requests: 1, assumedContext: 32_000, model, architecture, kvPrecisionBits: 8 });
     expect(batch4.serverJ).not.toBe(baseline.serverJ);
@@ -70,7 +72,8 @@ describe("CleanMyMap cache-aware scenario integration", () => {
     expect(enabled.low.rows[0]?.parameters.totalParameters / 1e9).toBe(450);
     expect(enabled.high.rows[0]?.parameters.totalParameters / 1e9).toBe(450);
     expect(enabled.memory.checked).toBe(1);
-    expect(enabled.memory.fitsAtScenarioBatch).toBe(1);
+    expect(enabled.memory.fitsAtScenarioBatch).toBe(0);
+    expect(enabled.memory.indeterminate).toBe(1);
     expect(enabled.low.rows[0]?.memoryCapacity.scenarioBatchSize).toBe(1);
     expect(enabled.low.rows[0]?.meanContext).toBeGreaterThan(0);
     expect(enabled.low.rows[0]?.meanContext).toBeLessThanOrEqual(32_000);
@@ -147,6 +150,28 @@ describe("CleanMyMap cache-aware scenario integration", () => {
       infrastructure, allowAgenticContextHypothesis: false, allowProprietaryReferenceShape: false });
     expect(overInputLimit.status).toBe("NA");
     expect(overInputLimit.reasons).toContain("CONTEXT_EXCEEDS_MODEL_LIMIT");
+  });
+
+  it("preserves source-backed Phi-4 context limits through the shared application resolver", () => {
+    expect(findAiModelContextLimits("Phi-4")).toMatchObject({ modelVersion: "phi-4", contextWindowTokens: 16_384, scope: "MODEL_CARD" });
+    expect(resolveEffectiveAiModelContextLimits("microsoft/phi-4", "api")).toMatchObject({ contextWindowTokens: 16_384, applied: true });
+    const overWindow = estimateCleanMyMapHybridScenario({ groups: [{
+      split: { processed: 17_000, read: 0, output: 1 }, requests: 1, model: "microsoft/phi-4",
+    }], contextTokens: 32_000, batchSize: 1, kvPrecisionBits: 16,
+      infrastructure, allowAgenticContextHypothesis: false, allowProprietaryReferenceShape: false });
+    expect(overWindow.status).toBe("NA");
+    expect(overWindow.reasons).toContain("CONTEXT_EXCEEDS_MODEL_LIMIT");
+  });
+
+  it("does not require a context-window hypothesis when request counters already reconstruct context", () => {
+    const scenario = estimateCleanMyMapHybridScenario({ groups: [{
+      split: { processed: 100, read: 0, output: 10 }, requests: 1, model: "meta-llama/llama-3.1-8b-instruct", application: "claude-code",
+    }], contextTokens: 32_000, contextFillRatio: 0.5, batchSize: 1, kvPrecisionBits: 16,
+      infrastructure, allowAgenticContextHypothesis: true, allowProprietaryReferenceShape: false });
+    expect(scenario.status).toBe("COMPLETE");
+    expect(scenario.reasons).not.toContain("CONTEXT_WINDOW_UNAVAILABLE");
+    expect(scenario.low.rows[0]?.contextQualification).toBe("UNIFORM_AGGREGATE_PROXY");
+    expect(scenario.contextFillRatio).toBeNull();
   });
 
   it("keeps a provider-deployment context source visible without applying it to the Anthropic API", () => {

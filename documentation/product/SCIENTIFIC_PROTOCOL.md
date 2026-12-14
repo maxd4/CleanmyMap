@@ -1673,3 +1673,31 @@ le paramètre et la formule, garder la provenance, comparer l'ancien et le
 nouveau résultat et documenter toute rupture de frontière ou de couverture.
 
 L'intégration produit expose quatre usages du même moteur : minimisation de l'effort requis pour les objectifs actifs via `solveAiCleanwalkGoalsV2`, maximisation du bénéfice carbone connu sous un plafond horaire via `maximizeCarbonInBudgetV2`, préparation d'une priorité écologique locale par `classifyLocalCollectionCandidates` et sélection d'un des trois profils mixtes fixes. La classification locale suit les catégories observées, leur ordre déclaré et la politique de sécurité existante; elle ne calcule aucun score ni facteur de toxicité et ne change pas les équations du solveur. Le mode budget utilise un plafond horaire explicite ou le plafond dérivé des disponibilités déclarées dans le calendrier; une série d'événements sans disponibilité cumulée vérifiée demeure inconnue. Le mode budget compare uniquement les trois profils fixes et ne revendique aucun optimum global. L'estimation EcoLogits et les méthodes complémentaires CleanMyMap demeurent des sources distinctes de paramètres d'entrée, sans fusion de leurs frontières physiques ou provenances. Les dimensions humaines, sociales, géopolitiques et territoriales non commensurables sont orientées vers les ressources pédagogiques `/learn/comprendre`; elles ne sont converties ni en CO₂e ni en équivalent de collecte.
+
+# Limites de contexte et capacité mémoire du moteur hybride
+
+La résolution des limites de contexte est partagée entre l'interface et le
+moteur. Elle conserve une limite de configuration documentée si sa source, sa
+version et sa révision sont établies, y compris pour une référence absente du
+catalogue sélectionnable. Une limite de modèle n'est appliquée qu'à son
+périmètre compatible; les plafonds de déploiement ne sont pas transférés à
+l'API ni aux applications. Une limite publiée décrit une capacité, pas le
+remplissage observé d'une requête.
+
+Les compteurs et distributions observées sont contrôlés contre toutes les
+bornes de contexte démontrables : entrées maximales, sorties maximales,
+séquences dont les deux côtés sont connus et moyenne combinée reconstruite.
+Une distribution partielle n'efface pas les vérifications possibles sur ses
+bins renseignés; les inconnues ne deviennent pas des zéros.
+
+Le dimensionnement mémoire distingue le maximum de séquence observé de la
+capacité calculée à partir d'une longueur moyenne. Le maximum observé sert à
+vérifier le cache KV nécessaire au batch. Si la distribution des séquences est
+incomplète, une moyenne compatible ne suffit pas à établir la compatibilité
+mémoire; le résultat reste indéterminé, sauf si même la borne moyenne dépasse
+l'allocation. Les sensibilités batch, PUE et précision KV conservent le même
+remplissage de contexte et les autres paramètres du scénario.
+
+Ces contrôles qualifient le scénario analytique GH200 du moteur CleanMyMap.
+Ils ne modifient pas les résultats, frontières physiques ni qualifications
+EcoLogits, et ne convertissent ni inconnues ni résultats `NA` en valeurs.
