@@ -452,7 +452,17 @@ Le facteur par défaut configurable est `0,35 kgCO₂e/kWh` pour des serveurs ma
 
 ### Convergence scientifique des estimateurs (CleanMyMap et « Mon empreinte IA »)
 
-#### Import local d’inférences : calcul partiel — CURRENT
+#### Parcours commun de saisie
+
+Les routes `/estimateur-token-ia` et `/reports?tab=empreinte-ia` partagent un
+sélecteur de données : estimation à partir de l’usage sans tokens, compteurs
+connus, ou fichier de consommation. Les formulaires correspondants restent
+ceux des owners existants; les modes sont conservés montés afin qu’une
+transition ne supprime pas une saisie locale. Ce sélecteur d’entrée n’est pas
+une preuve d’éligibilité scientifique. Les méthodes, frontières, consentements,
+qualifications, couverture et valeurs `NA` proviennent toujours du calculateur
+et de l’importeur effectifs. Les résultats des moteurs indépendants ne sont
+pas additionnés.
 
 L’import d’inférences expurgé évalue la capacité mémoire et l’énergie
 individuellement. Une limite de contexte ou une contradiction de précision KV

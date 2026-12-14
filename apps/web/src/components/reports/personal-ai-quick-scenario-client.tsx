@@ -7,6 +7,7 @@ import { AiClimateContributionsPanel } from "./ai-climate-contributions-panel";
 import { PersonalAiModelSelection, aiProviderForPublisher, compatibleAiPublisher, type AiProfessionalProfile } from "./personal-ai-model-selection";
 import { estimateQuickChatScenario, quickChatProviderFor, type QuickChatScenarioInput, type QuickChatScenarioResult } from "@/lib/environmental-impact-estimator/personal-ai-quick-scenario";
 import type { PersonalAiDeclarationDraft, PersonalAiQuickScenario } from "@/lib/environmental-impact-estimator/personal-ai-usage-normalization";
+import { PersonalAiResultCards } from "./personal-ai-result-cards";
 
 type DeclarationRow = {
   id: string;
@@ -71,7 +72,7 @@ const FREQUENCY_LABELS: Record<PersonalAiQuickScenario["frequency"], string> = {
   DAILY: "chaque jour", MULTIPLE_DAILY: "plusieurs fois par jour", UNKNOWN: "inconnue",
 };
 
-export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench = true }: { isSignedIn: boolean; isLoaded: boolean; isFrench?: boolean }) {
+export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench = true, unifiedAction = false }: { isSignedIn: boolean; isLoaded: boolean; isFrench?: boolean; unifiedAction?: boolean }) {
   const [form, setForm] = useState<FormState>(emptyForm);
   const [modelCreator, setModelCreator] = useState<string | null>(null);
   const [result, setResult] = useState<QuickChatScenarioResult | null>(null);
@@ -147,11 +148,9 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
 
   return <div className="grid gap-6">
     <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-quick-title">
-      <p className="text-sm font-bold uppercase tracking-wide text-rose-700">Sans facture ni tokens</p>
-      <h2 id="personal-ai-quick-title" className="mt-1 text-xl font-black text-slate-950">Estimation rapide</h2>
-      <p className="mt-2 max-w-3xl text-sm text-slate-700">Décrivez votre usage sans prompt ni compte fournisseur. Les longueurs restent des caractères visibles déclarés; elles ne sont pas converties en tokens.</p>
+      {!unifiedAction && <><p className="text-sm font-bold uppercase tracking-wide text-rose-700">Sans facture ni tokens</p><h2 id="personal-ai-quick-title" className="mt-1 text-xl font-black text-slate-950">Estimation rapide</h2><p className="mt-2 max-w-3xl text-sm text-slate-700">Décrivez votre usage sans prompt ni compte fournisseur. Les longueurs restent des caractères visibles déclarés; elles ne sont pas converties en tokens.</p></>}
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <PersonalAiModelSelection locale={isFrench ? "fr" : "en"} environment={form.execution ?? "CLOUD"} publisher={modelCreator ?? compatibleAiPublisher(form.modelCanonical, form.provider ?? quickChatProviderFor(form.chatbot))} modelId={form.modelCanonical ?? ""} access={form.access ?? "UNKNOWN"} reasoning={form.modelReasoningLevel ?? ""} applicationName={form.applicationName ?? ""} professionalProfile={(form.professionalProfile ?? "") as AiProfessionalProfile | ""} onEnvironment={(execution) => { setField("execution", execution); setField("access", execution === "LOCAL" ? "LOCAL_OWNED" : "UNKNOWN"); }} onPublisher={setModelCreator} onModel={(modelId) => { setField("modelCanonical", modelId || null); if (modelId) { const publisher = compatibleAiPublisher(modelId, "MANUAL"); setModelCreator(publisher); setField("provider", aiProviderForPublisher(publisher)); } else { setField("provider", quickChatProviderFor(form.chatbot)); } setField("modelReasoningLevel", null); }} onAccess={(access) => setField("access", access)} onReasoning={(value) => setField("modelReasoningLevel", value || null)} onApplicationName={(value) => setField("applicationName", value || null)} onProfessionalProfile={(value) => setField("professionalProfile", value || null)} />
+        <PersonalAiModelSelection locale={isFrench ? "fr" : "en"} compact={unifiedAction} environment={form.execution ?? "CLOUD"} publisher={modelCreator ?? compatibleAiPublisher(form.modelCanonical, form.provider ?? quickChatProviderFor(form.chatbot))} modelId={form.modelCanonical ?? ""} access={form.access ?? "UNKNOWN"} reasoning={form.modelReasoningLevel ?? ""} applicationName={form.applicationName ?? ""} professionalProfile={(form.professionalProfile ?? "") as AiProfessionalProfile | ""} onEnvironment={(execution) => { setField("execution", execution); setField("access", execution === "LOCAL" ? "LOCAL_OWNED" : "UNKNOWN"); }} onPublisher={setModelCreator} onModel={(modelId) => { setField("modelCanonical", modelId || null); if (modelId) { const publisher = compatibleAiPublisher(modelId, "MANUAL"); setModelCreator(publisher); setField("provider", aiProviderForPublisher(publisher)); } else { setField("provider", quickChatProviderFor(form.chatbot)); } setField("modelReasoningLevel", null); }} onAccess={(access) => setField("access", access)} onReasoning={(value) => setField("modelReasoningLevel", value || null)} onApplicationName={(value) => setField("applicationName", value || null)} onProfessionalProfile={(value) => setField("professionalProfile", value || null)} />
         <label className="grid gap-1 text-sm text-slate-800">Chatbot
           <select value={form.chatbot} onChange={(event) => {
             const chatbot = event.target.value as FormState["chatbot"];
@@ -207,7 +206,7 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
         </label>
       </div>
       <div className="mt-5 flex flex-wrap gap-3">
-        <button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">Calculer sans compte</button>
+        <button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">{unifiedAction ? (isFrench ? "Calculer mon empreinte" : "Calculate my footprint") : (isFrench ? "Calculer sans compte" : "Calculate without an account")}</button>
         {isSignedIn && result && result.declaration.periodStartUtc !== null ? <button type="button" onClick={() => void save()} disabled={busy} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer mon scénario"}</button> : null}
         {editingId ? <button type="button" onClick={cancelEdit} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700">Annuler la modification</button> : null}
       </div>
@@ -219,6 +218,9 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
     </CmmCard>
 
     {result ? <>
+      <PersonalAiResultCards locale={isFrench ? "fr" : "en"} energyKwh={result.personalEstimate.physicalTotals.facilityEnergyKwh} carbonKg={result.personalEstimate.physicalTotals.operationalKgCo2e} waterLiters={result.personalEstimate.physicalTotals.totalWaterLiters} method="generic" methodLabel={isFrench ? "Scénario générique qualifié" : "Qualified generic scenario"} fallbackReason={isFrench ? "Les échanges déclarés ne révèlent pas les tokens ni l’infrastructure." : "Declared exchanges do not reveal token counts or infrastructure."}/>
+      <section className="rounded-2xl border border-sky-300 bg-sky-50 p-4" aria-label={isFrench ? "Équivalence en collecte de déchets" : "Waste collection equivalence"}><h3 className="text-lg font-bold text-sky-950">{isFrench ? "Équivalence en collecte de déchets" : "Waste collection equivalence"}</h3><p className="mt-2 text-sm text-sky-950">{isFrench ? "Indisponible : le scénario générique ne fournit pas de cible carbone qualifiée. Cette comparaison ne constitue pas une compensation environnementale." : "Unavailable: the generic scenario does not provide a qualified carbon target. This comparison is not an environmental offset."}</p></section>
+      <details className="rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-semibold">{isFrench ? "Interpréter ce résultat · simulation de référence et détails" : "Interpret this result · reference simulation and details"}</summary>
       <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-quick-activity-title">
         <h3 id="personal-ai-quick-activity-title" className="text-lg font-black text-slate-950">Votre activité déclarée</h3>
         <p className="mt-2 text-sm text-slate-700">Chatbot : {result.declaration.quickScenario?.chatbot === "OTHER" ? result.declaration.quickScenario.chatbotLabel : CHATBOT_LABELS[result.declaration.quickScenario?.chatbot ?? "UNKNOWN"]} · offre : {result.declaration.quickScenario?.accessMode === "FREE" ? "gratuite" : result.declaration.quickScenario?.accessMode === "SUBSCRIPTION" ? "abonnement" : "inconnue"} · fréquence : {FREQUENCY_LABELS[result.declaration.quickScenario?.frequency ?? "UNKNOWN"]}.</p>
@@ -237,6 +239,7 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
         {result.referenceSimulation.scenarios.filter(({ scenario }) => scenario === "central").map(({ estimate }) => <AiClimateContributionsPanel key="central" estimate={estimate} isFrench />)}
         <p className="mt-3 text-xs text-slate-600">Les émissions dépendent uniquement de la région hypothétique et des facteurs disponibles; toute région ou tout facteur inconnu conserve le résultat correspondant à NA. Aucune conformité EcoLogits ni compensation n’est revendiquée.</p>
       </CmmCard>
+      </details>
     </> : null}
   </div>;
 }

@@ -308,7 +308,7 @@ describe("personal AI declaration client", () => {
     vi.stubGlobal("fetch", fetchMock);
     await mount(<PersonalAiDeclarationClient locale="en" />);
 
-    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculate")!);
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
     expect(container.textContent).toContain("Scientific trace of the saved snapshot");
     const savedRow = container.querySelector('[data-declaration-id="snapshot-trace"]');

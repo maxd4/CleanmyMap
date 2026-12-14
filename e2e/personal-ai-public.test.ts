@@ -350,6 +350,34 @@ test("anonymous user extracts a textual invoice cost locally without inventing t
   expect(privateRequests).toBe(0);
 });
 
+test("unified AI estimator presentation renders all locale, theme and viewport combinations", async ({ page }, testInfo) => {
+  for (const locale of ["fr", "en"] as const) for (const theme of ["light", "dark"] as const) for (const viewport of ["desktop", "mobile"] as const) {
+    await page.setViewportSize(viewport === "desktop" ? { width: 1440, height: 960 } : { width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto("/");
+    await page.evaluate(({ locale: nextLocale, theme: nextTheme }) => { localStorage.setItem("cleanmymap.locale", nextLocale); localStorage.setItem("cleanmymap.theme", nextTheme); }, { locale, theme });
+    await page.goto("/estimateur-token-ia");
+    await dismissRejectedCookieBanner(page);
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    const estimateTab = page.getByRole("tab", { name: locale === "fr" ? "Estimer mon empreinte" : "Estimate my footprint" });
+    const understandTab = page.getByRole("tab", { name: locale === "fr" ? "Comprendre la démarche" : "Understand the approach" });
+    await expect(estimateTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("radio", { name: new RegExp(locale === "fr" ? "Je connais mon utilisation" : "I know my usage") })).toBeVisible();
+    await page.getByRole("button", { name: locale === "fr" ? "Calculer mon empreinte" : "Calculate my footprint" }).click();
+    const results = page.getByTestId("personal-ai-result-summary");
+    await expect(results).toBeVisible();
+    await expect(results.getByText(locale === "fr" ? "Électricité" : "Electricity")).toBeVisible();
+    await expect(results.getByText(locale === "fr" ? "Empreinte carbone" : "Carbon footprint")).toBeVisible();
+    await expect(results.getByText(locale === "fr" ? "Eau" : "Water")).toBeVisible();
+    await understandTab.click();
+    await expect(understandTab).toHaveAttribute("aria-selected", "true");
+    await expect(estimateTab).toHaveAttribute("aria-selected", "false");
+    await estimateTab.click();
+    await expect(results).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`after-${locale}-${theme}-${viewport}.png`), fullPage: true });
+  }
+});
+
 for (const locale of ["fr", "en"] as const) {
 test(`AI scenario reaches public Actions by keyboard in ${locale} without persisting or sending its inputs`, async ({ page }) => {
   const marker = "7319042681";

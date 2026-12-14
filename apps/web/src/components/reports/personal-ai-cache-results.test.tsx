@@ -113,7 +113,7 @@ describe("PersonalAiCacheResults hybrid model", () => {
       split: { processed: 100, read: 50, output: 20 }, requests: 1, model: "meta-llama/llama-3.1-70b-instruct",
     }] }} provenance="API" />));
     expect(container.textContent).toContain("Contributions climatiques");
-    expect(container.textContent).toContain("Comparer ce scénario à une collecte illustrative");
+    expect(container.textContent).toContain("Afficher l’équivalence en collecte de déchets");
     expect(container.textContent).toContain("EcoLogits reste inchangé");
   });
 });

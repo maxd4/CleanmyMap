@@ -52,7 +52,7 @@ export function TrainingImpactEducation({ locale = "fr" }: { locale?: "fr" | "en
     </div>
     <p className="mt-3 text-sm">{fr ? "Les comparaisons énergie/énergie exigent modèle, version, phase compatible et frontière qualifiée identiques. Les ratios de tokens ne sont jamais des ratios de pollution." : "Energy-to-energy comparisons require the same model, version, compatible phase and qualified boundary. Token ratios are never pollution ratios."}</p>
 
-    <details className="mt-5 rounded-xl border border-indigo-200 bg-indigo-50 p-4" open>
+    <details className="mt-5 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
       <summary className="cursor-pointer font-semibold">{fr ? "Simulations fictives personnalisables" : "Customizable fictional simulations"}</summary>
       <p className="mt-1 text-sm">{fr ? "Valeurs locales temporaires au composant : elles ne sont ni enregistrées ni envoyées. Le total historique ne change pas." : "Temporary values held only in this component: they are neither stored nor sent. The historical total does not change."}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
