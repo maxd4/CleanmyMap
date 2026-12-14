@@ -12,10 +12,13 @@ import { isAboveHard, isAboveReview } from "../checks/top-heavy-policy.mjs";
 import { validateCoverageEvidence } from "../checks/coverage-evidence.mjs";
 import { aggregateCoverage } from "../checks/coverage-policy.mjs";
 import { readHumanDecisionsFromView } from "./generate-modularity-radar.mjs";
+import { measureArtifactRunBytes, reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
+import { pruneArtifactRetention } from "../dev/artifact-retention.mjs";
+import { randomUUID } from "node:crypto";
 import ts from "typescript";
 
 export const ARCHITECTURE_AUDIT_SCHEMA_VERSION = 3;
-export const ARCHITECTURE_AUDIT_ROOT = "artifacts/architecture";
+export const ARCHITECTURE_AUDIT_ROOT = "artifacts/reports";
 export const ARCHITECTURE_SCAN_ROOTS = Object.freeze(["apps/web/src", "apps/mobile", "scripts"]);
 export const ARCHITECTURE_BASELINES = Object.freeze([
   "scripts/checks/complexity-baseline.json",
@@ -695,14 +698,49 @@ function option(args, name) {
   return args.find((value) => value.startsWith(prefix))?.slice(prefix.length) ?? null;
 }
 
+export function writeArchitectureAuditArtifact({ root, artifact, outputPath = null } = {}) {
+  if (!/^[a-f0-9]{40}$/i.test(artifact?.sourceSha ?? "")) throw new Error("Architecture audit requires an exact source SHA.");
+  const runId = artifact.sourceSha.toLowerCase();
+  const runRoot = path.join(ARCHITECTURE_AUDIT_ROOT, "architecture", runId);
+  const absoluteRunRoot = path.resolve(root, runRoot);
+  const output = path.resolve(root, outputPath ?? path.join(runRoot, "architecture.json"));
+  if (output !== path.join(absoluteRunRoot, "architecture.json")) throw new Error("Architecture audit output must use its canonical artifacts/reports path.");
+  const contents = `${JSON.stringify(artifact, null, 2)}\n`;
+  const existing = fs.existsSync(absoluteRunRoot)
+    ? measureArtifactRunBytes(absoluteRunRoot, { limitBytes: 768 * 1024 ** 2 })
+    : { bytes: 0, error: null, exceeded: false };
+  if (existing.error || existing.exceeded) throw new Error(`Architecture audit existing run cannot be measured: ${existing.error ?? existing.bytes}`);
+  const outputStat = fs.existsSync(output) ? fs.lstatSync(output) : null;
+  if (outputStat?.isSymbolicLink() || (outputStat && !outputStat.isFile())) throw new Error("Architecture audit output is not a regular file.");
+  const outputSize = outputStat?.size ?? 0;
+  const reservationOptions = { repositoryRoot: root, family: "reports", type: "architecture", runId,
+    outputPath: absoluteRunRoot, maximumBytes: existing.bytes - outputSize + Buffer.byteLength(contents) + 4096 };
+  let reservation;
+  try { reservation = reserveArtifactFamily(reservationOptions); }
+  catch (error) {
+    if (!/ARTIFACT_FAMILY_RUN_LIMIT_REACHED|ARTIFACT_FAMILY_BUDGET_EXCEEDED/.test(error?.message ?? "")) throw error;
+    pruneArtifactRetention({ root, apply: true, scope: "architecture", keepRecentShaCount: 2, logger: () => {} });
+    reservation = reserveArtifactFamily(reservationOptions);
+  }
+  const temporary = `${output}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    fs.mkdirSync(path.dirname(output), { recursive: true });
+    fs.writeFileSync(temporary, contents, { encoding: "utf8", flag: "wx" });
+    fs.renameSync(temporary, output);
+    reservation.check();
+    return output;
+  } finally {
+    fs.rmSync(temporary, { force: true });
+    reservation.release();
+  }
+}
+
 export function main(args = process.argv.slice(2)) {
   try {
     const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
     const ref = parseRepositoryRef(args) ?? "HEAD";
     const artifact = buildArchitectureAudit({ root, ref });
-    const output = path.resolve(root, option(args, "output") ?? `${ARCHITECTURE_AUDIT_ROOT}/${artifact.sourceSha}/architecture.json`);
-    fs.mkdirSync(path.dirname(output), { recursive: true });
-    fs.writeFileSync(output, `${JSON.stringify(artifact, null, 2)}\n`, "utf8");
+    const output = writeArchitectureAuditArtifact({ root, artifact, outputPath: option(args, "output") });
     if (args.includes("--require-current")) assertArchitectureAuditFresh(artifact, artifact.freshness.auditedHead);
     console.log(`ARCHITECTURE_AUDIT_STATUS: ${artifact.freshness.status}`);
     console.log(`ARCHITECTURE_AUDIT_SHA: ${artifact.sourceSha}`);

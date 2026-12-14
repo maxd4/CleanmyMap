@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 
 import {
   assertArchitectureAuditFresh,
@@ -12,6 +13,7 @@ import {
   coverageAvailability,
   formatUnresolvedImportSummary,
   readModularitySnapshot,
+  writeArchitectureAuditArtifact,
 } from "./architecture-audit.mjs";
 import { collectArchitectureRows, collectMeasuredRows } from "../checks/top-heavy-measurement.mjs";
 import { isAboveReview } from "../checks/top-heavy-policy.mjs";
@@ -113,6 +115,30 @@ test("freshness assertion rejects an artifact attached to another SHA", () => {
   assert.equal(assertArchitectureAuditFresh(artifact, sha), artifact);
   assert.throws(() => assertArchitectureAuditFresh(artifact, "b".repeat(40)), /not current/);
   assert.throws(() => assertArchitectureAuditFresh({ ...artifact, freshness: { status: "HISTORICAL_SNAPSHOT" } }, sha), /not current/);
+});
+
+test("architecture audit writes through its canonical reports reservation", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-architecture-output-"));
+  const oldShas = ["1", "2", "3"].map((digit) => digit.repeat(40));
+  try {
+    execFileSync("git", ["init", "--quiet"], { cwd: root });
+    oldShas.forEach((sha, index) => {
+      const directory = path.join(root, "artifacts", "reports", "architecture", sha);
+      fs.mkdirSync(directory, { recursive: true });
+      const report = path.join(directory, "architecture.json");
+      fs.writeFileSync(report, JSON.stringify({ sourceSha: sha }));
+      const old = new Date(Date.now() - (60 - index * 10) * 24 * 60 * 60 * 1000);
+      fs.utimesSync(report, old, old);
+    });
+    const artifact = { sourceSha: SHA_A, schemaVersion: 3, imports: { edges: [] } };
+    const output = writeArchitectureAuditArtifact({ root, artifact });
+    assert.equal(path.relative(root, output).replaceAll("\\", "/"), `artifacts/reports/architecture/${SHA_A}/architecture.json`);
+    assert.deepEqual(JSON.parse(fs.readFileSync(output, "utf8")), artifact);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "reports", "architecture", oldShas[0])), false);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "reports", "architecture", oldShas[1])), true);
+    assert.equal(fs.existsSync(path.join(root, "artifacts", "reports", "architecture", oldShas[2])), true);
+    assert.throws(() => writeArchitectureAuditArtifact({ root, artifact, outputPath: "artifacts/architecture/legacy.json" }), /canonical artifacts\/reports path/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test("architecture audit reads deferred decisions from the separate registry", () => {

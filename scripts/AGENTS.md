@@ -678,6 +678,12 @@ owner ambigu.
 Le générateur `assemble-impact-report.mjs` écrit uniquement sous
 `artifacts/reports/product/current/` et réserve jusqu'à 16 Mio avant de créer
 ou remplacer le rapport.
+L'audit d'architecture écrit sous `artifacts/reports/architecture/<SHA>/` et
+réserve sa taille mesurée avant écriture. Si l'admission atteint la limite de
+trois SHA, son owner de rétention peut retirer uniquement un rapport vérifié,
+âgé d'au moins 30 jours, non suivi, non référencé et hors des trois SHA récents;
+les racines historiques `artifacts/architecture/` restent préservées jusqu'à
+leur migration vérifiée.
 
 Le monitor global reste obligatoire : cible inactive 2 Gio, blocage à 5 Gio,
 15 Gio libres avant campagne lourde, 10 Gio par run temporaire et arrêt sous

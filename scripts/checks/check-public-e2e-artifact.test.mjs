@@ -112,11 +112,19 @@ test("stages only the exact failed run's bounded compact diagnostic", () => {
     };
     const diagnosticDirectory = join(repositoryRoot, "artifacts", "ci", "playwright-diagnostics", candidateSha);
     mkdirSync(diagnosticDirectory, { recursive: true });
-    writeFileSync(join(diagnosticDirectory, `${executionId}.json`), JSON.stringify(diagnostic));
+    const diagnosticFile = join(diagnosticDirectory, `${executionId}.json`);
+    writeFileSync(diagnosticFile, JSON.stringify(diagnostic));
+    writeFileSync(`${diagnosticFile}.behavior.json`, JSON.stringify({ kind: "playwright-behavioral-proof", execution: { id: executionId } }));
     const env = { E2E_OUTCOME: "failure", GITHUB_SHA: candidateSha, GITHUB_RUN_ID: "42", GITHUB_RUN_ATTEMPT: "1" };
 
     const compactContents = readFailedCompactPlaywrightDiagnostic({ repositoryRoot, env });
     assert.equal(compactContents, `${JSON.stringify(diagnostic)}\n`);
+    rmSync(diagnosticFile);
+    assert.equal(readFailedCompactPlaywrightDiagnostic({ repositoryRoot, env }), null, "a behavioral companion is not a compact diagnostic");
+    writeFileSync(diagnosticFile, JSON.stringify(diagnostic));
+    writeFileSync(join(diagnosticDirectory, `${executionId}-other.json`), JSON.stringify(diagnostic));
+    assert.equal(readFailedCompactPlaywrightDiagnostic({ repositoryRoot, env }), null, "ambiguous compact diagnostics remain rejected");
+    rmSync(join(diagnosticDirectory, `${executionId}-other.json`));
     writePublicE2EEvidence({ repositoryRoot, runId: "42", relativeFile: "evidence/playwright-diagnostic.json", contents: compactContents, maximumBytes: 4096 });
     assert.deepEqual(validatePublicE2EArtifact(join(repositoryRoot, PUBLIC_E2E_ARTIFACT_ROOT, "42"), { allowedRoot: join(repositoryRoot, PUBLIC_E2E_ARTIFACT_ROOT) }), []);
     assert.equal(readFailedCompactPlaywrightDiagnostic({ repositoryRoot, env: { ...env, E2E_OUTCOME: "success" } }), null);
@@ -135,11 +143,13 @@ test("public evidence writes under a reserved run path and refuses a competing w
     assert.throws(() => writePublicE2EEvidence({ repositoryRoot: root, runId: "run-42", relativeFile: "summary.json", contents: "{}\n" }), /ARTIFACT_OUTPUT_ALREADY_RESERVED/);
     reservation.release();
     reservation = null;
-    const output = writePublicE2EEvidence({ repositoryRoot: root, runId: "run-42", relativeFile: "summary.json", contents: "{}\n" });
+    const summary = `${"s".repeat(5 * 1024)}\n`;
+    const output = writePublicE2EEvidence({ repositoryRoot: root, runId: "run-42", relativeFile: "summary.json", contents: summary });
     assert.equal(output, join(outputRoot, "summary.json"));
-    assert.equal(readFileSync(output, "utf8"), "{}\n");
-    const diagnostic = writePublicE2EEvidence({ repositoryRoot: root, runId: "run-42", relativeFile: "evidence/diagnostic.json", contents: "{\"ok\":true}\n" });
-    assert.equal(readFileSync(diagnostic, "utf8"), "{\"ok\":true}\n");
+    assert.equal(readFileSync(output, "utf8"), summary);
+    const diagnosticContents = `${"d".repeat(5 * 1024)}\n`;
+    const diagnostic = writePublicE2EEvidence({ repositoryRoot: root, runId: "run-42", relativeFile: "evidence/diagnostic.json", contents: diagnosticContents });
+    assert.equal(readFileSync(diagnostic, "utf8"), diagnosticContents);
   } finally {
     reservation?.release();
     rmSync(container, { recursive: true, force: true });
