@@ -15,10 +15,13 @@
 | B09 | ENG-14 | Cible 50 kg, réalisé 60 kg | Reste 0, surplus 10 ; empreinte IA inchangée |
 | B10 | ENG-14 | Déclaration traverse une frontière mensuelle, eau inconnue | Pas de ventilation inventée, NA/couverture |
 | B11 | ENG-14 | Ancien membre corrige sa source | Agrégat historique réconcilié sans réouverture de l'accès organisationnel |
-| C01 | ENG-15 | Association organise 23 kg/900 mégots ; trois salariés attribuent 15 kg/600 à entreprise, deux autres 8 kg/300 à personnel | Total événement 23/900 inchangé ; parts engagement 15/600 et 8/300, jamais 46/1800 |
+| C01 | ENG-15 | 100 kg, deux structures, récupération personnelle de 10 kg puis apport à la première | Historiques 50/50, collectif 45/45 puis attribué 55/45, total physique 100 |
 
 | C00 | ENG-15 | Préparation avec zéro, une ou plusieurs structures, partenaire de soutien et fiche annuaire sans espace | Seules les structures sélectionnées partagent 1/N ; équipes mixtes et effectif global, rattachement opérationnel indépendant |
 | C00b | ENG-15 | Réclamation après collecte puis choix personnel | Confirmation requise, choix indépendant ou structure déclarée, aucune adhésion ni droit créé ; liaison manuelle ordinaire refusée |
+| C01b | ENG-15 | Structure sans espace, puis activation vérifiée | Part réservée puis retrouvée sans duplication |
+| C01c | ENG-15 | Apport externe refusé puis autorisé, retrait ou correction concurrente | Autorisation active, révision unique, audit et conservation |
+| C01d | ENG-15 | Métrique inconnue, collecteurs incomplets et arrondis | NA conservé, aucun crédit non démontré, somme conservée à la précision publiée |
 | C02 | ENG-15 | Membre de deux entreprises choisit l'une | Une seule affectation effective ; concurrent refusé ou idempotent |
 | C03 | ENG-15 | Action interne, sur invitation, externe publique, individuelle | Seules parts admissibles ; aucune publication privée, aucune substitution d'organisateur |
 | C04 | ENG-15 | Inscription seule, présence en attente, non collecteur, action annulée | Aucun crédit de réalisation |

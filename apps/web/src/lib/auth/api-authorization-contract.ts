@@ -1,3 +1,4 @@
+import { collectionDistributionAuthorizationContract } from "./api-authorization-contract.collection-distribution";
 import type { ApiAuthorizationContract } from "./api-authorization-contract.types";
 import { assertNoApiAuthorizationContractKeyCollisions } from "./api-authorization-contract.assembly";
 import { accountAnalyticsAuthorizationContract } from "./api-authorization-contract.account-analytics";
@@ -16,6 +17,7 @@ export type {
 const contractFragments = [
   { name: "account-analytics", contract: accountAnalyticsAuthorizationContract },
   { name: "actions", contract: actionsAuthorizationContract },
+  { name: "collection-distribution", contract: collectionDistributionAuthorizationContract },
   { name: "admin-community", contract: adminCommunityAuthorizationContract },
   { name: "chat", contract: chatAuthorizationContract },
   { name: "platform", contract: platformAuthorizationContract },
@@ -37,6 +39,7 @@ assertNoApiAuthorizationContractKeyCollisions(contractFragments);
 export const API_AUTHORIZATION_CONTRACT = {
   ...accountAnalyticsAuthorizationContract,
   ...actionsAuthorizationContract,
+  ...collectionDistributionAuthorizationContract,
   ...adminCommunityAuthorizationContract,
   ...chatAuthorizationContract,
   ...platformAuthorizationContract,

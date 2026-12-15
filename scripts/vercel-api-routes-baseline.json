@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "apiRouteCount": 273,
+  "apiRouteCount": 276,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -734,6 +734,27 @@
       "reason": "Gestion des déclarations IA personnelles et de leurs partages autorisés.",
       "costContract": "GET/POST authentifiés, au plus 20 organisations, validation serveur et RPC de permissions ; réponse privée via le helper Personal AI.",
       "reviewedAt": "2026-12-15"
+    },
+    {
+      "route": "apps/web/src/app/api/actions/[actionId]/collection-distribution/route.ts",
+      "introducedBy": "WORKTREE-CANDIDATE",
+      "reason": "Décision individuelle privée et audit des attributions de collecte.",
+      "costContract": "GET/PUT limités à une action, acteur authentifié, contrôle transactionnel des révisions et permissions, private/no-store.",
+      "reviewedAt": "2026-12-15"
+    },
+    {
+      "route": "apps/web/src/app/api/organizations/[organizationId]/collection-distribution/route.ts",
+      "introducedBy": "WORKTREE-CANDIDATE",
+      "reason": "Agrégats privés et autorisation des apports externes de l’organisation.",
+      "costContract": "GET borné à 500 actions par groupes de quatre ; PUT réservé aux responsables, private/no-store.",
+      "reviewedAt": "2026-12-15"
+    },
+    {
+      "route": "apps/web/src/app/api/collection-distribution/route.ts",
+      "introducedBy": "WORKTREE-CANDIDATE",
+      "reason": "Solde personnel privé des parts de collecte.",
+      "costContract": "GET authentifié limité à 500 actions par groupes de quatre, projection du titulaire et réponse private/no-store.",
+      "reviewedAt": "2026-12-15"
     }
   ],
   "apiRoutes": [
@@ -761,6 +782,7 @@
     "apps/web/src/app/api/actions/[actionId]/buddy/route.ts",
     "apps/web/src/app/api/actions/[actionId]/cancel/route.ts",
     "apps/web/src/app/api/actions/[actionId]/collection-contributors/route.ts",
+    "apps/web/src/app/api/actions/[actionId]/collection-distribution/route.ts",
     "apps/web/src/app/api/actions/[actionId]/day/route.ts",
     "apps/web/src/app/api/actions/[actionId]/demographic-share-consent/route.ts",
     "apps/web/src/app/api/actions/[actionId]/duplicate/route.ts",
@@ -832,6 +854,7 @@
     "apps/web/src/app/api/chat/share-destinations/route.ts",
     "apps/web/src/app/api/chat/spogomi/route.ts",
     "apps/web/src/app/api/chat/users/route.ts",
+    "apps/web/src/app/api/collection-distribution/route.ts",
     "apps/web/src/app/api/community/bug-reports/[reportId]/screenshot/finalize/route.ts",
     "apps/web/src/app/api/community/bug-reports/[reportId]/screenshot/intent/route.ts",
     "apps/web/src/app/api/community/bug-reports/[reportId]/screenshot/route.ts",
@@ -896,6 +919,7 @@
     "apps/web/src/app/api/mobile/actions/route.ts",
     "apps/web/src/app/api/newsletter/subscribe/route.ts",
     "apps/web/src/app/api/notifications/preferences/route.ts",
+    "apps/web/src/app/api/organizations/[organizationId]/collection-distribution/route.ts",
     "apps/web/src/app/api/organizations/environmental-reports/public/route.ts",
     "apps/web/src/app/api/organizations/environmental-reports/route.ts",
     "apps/web/src/app/api/organizations/route.ts",

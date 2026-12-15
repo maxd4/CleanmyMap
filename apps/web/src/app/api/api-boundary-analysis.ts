@@ -47,6 +47,8 @@ export const contractedApiRoutes = new Set([
   "personal-ai/declarations/[id]/revisions",
   "actions/[actionId]/accessibility-support",
   "organizations",
+  "collection-distribution",
+  "organizations/[organizationId]/collection-distribution",
 ]);
 
 export const apiRoot = dirname(fileURLToPath(import.meta.url));

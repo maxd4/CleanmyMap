@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { CollectionPartChoice } from "./collection-part-choice";
 
 const responseSchema = z.object({
   options: z.array(z.object({ key: z.string().uuid(), name: z.string() })),
@@ -37,7 +38,7 @@ export function ParticipationStructureChoice({ actionId }: { actionId: string })
     } catch { setError("Choix refusé ou modifié. Rechargez la page avant de réessayer."); }
     finally { setBusy(false); }
   }
-  return <section className="space-y-2 rounded-xl bg-slate-50 p-3">
+  return <><section className="space-y-2 rounded-xl bg-slate-50 p-3">
     {choice ? <>
       <label className="block text-sm font-semibold">Structure de ma participation
         <select className="mt-1 min-h-10 w-full rounded-lg border bg-white px-3" value={selected} disabled={busy} onChange={(event) => setSelected(event.target.value)}>
@@ -49,5 +50,5 @@ export function ParticipationStructureChoice({ actionId }: { actionId: string })
       <button type="button" className="min-h-10 rounded-lg border px-3 text-sm font-semibold" disabled={busy || (choice.revision > 0 && selected === (choice.key ?? ""))} onClick={() => { void save(); }}>Enregistrer mon choix</button>
     </> : !error ? <p role="status">Chargement du choix de structure…</p> : null}
     {error ? <p role="alert">{error}</p> : null}
-  </section>;
+  </section>{choice && <CollectionPartChoice actionId={actionId} />}</>;
 }

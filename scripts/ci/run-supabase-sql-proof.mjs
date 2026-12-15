@@ -52,6 +52,7 @@ const CONTRACT_MARKERS = new Map([
 ]);
 
 const MULTISESSION_PROOFS = new Map([
+  ["e2e/collection-part-distribution-concurrency.mjs", /Collection distribution two-session revision conflict and conservation passed\./],
   ["e2e/collective-environmental-action-concurrency.mjs", /EXECUTED_DB_CONTRACT: Collective environmental action two-session idempotency and consent revocation passed\./],
   ["e2e/action-equipment-needs-concurrency.mjs", /Equipment authorization two-session publication and manager-revocation races passed\./],
   ["e2e/action-attendance-registry-concurrency.mjs", /Attendance registry idempotent retry, role-assignment two-session conflict, explicit reactivation uniqueness and atomic batch-team concurrency passed\./],
@@ -172,6 +173,14 @@ SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-attendance-ordinal-composi
   "public.action_field_role_assignments",
   "public.private_profile_demographic_preferences",
   "public.action_attendance_demographic_share_consents",
+]);
+SQL_PROOF_OBJECTS.set("e2e/collection-part-distribution-concurrency.mjs", ["public.action_collection_part_decisions", "public.set_collection_part_decision"]);
+SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/collection-part-distribution.pgtap.sql", [
+  "public.action_collection_part_decisions", "public.read_collection_distribution",
+  "public.set_collection_part_decision", "public.read_collection_part_audit",
+  "public.set_external_collection_parts", "public.list_collection_distribution_actions",
+  "public.list_my_collection_distribution_actions", "private.collection_distribution_source",
+  "private.collection_distribution_structures", "private.collection_part_destination_allowed", "private.collection_part_action_destination_allowed",
 ]);
 SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-collection-structures.pgtap.sql", [
   "public.actions",

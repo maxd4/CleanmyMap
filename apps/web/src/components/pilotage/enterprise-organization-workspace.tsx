@@ -1,3 +1,4 @@
+import { OrganizationCollectionDistribution } from "./organization-collection-distribution";
 "use client";
 import { useEffect, useState } from "react";
 import { CmmCard } from "@/components/ui/cmm-card";
@@ -137,6 +138,7 @@ export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationConte
         {activeTab === "campaigns" ? <OrganizationCampaignsPanel workspace={workspace} locale={locale} busy={busy} onMutate={(organizationId,command)=>void mutate(organizationId,command)} /> : null}
       </section>
       <section role="tabpanel" id="enterprise-panel-reports" aria-labelledby="enterprise-tab-reports" hidden={activeTab!=="reports"}>
+        {activeTab === "reports" && (workspace.role === "owner" || workspace.role === "manager") && <OrganizationCollectionDistribution key={selected} organizationId={selected} locale={locale} />}
         {activeTab === "reports" && <OrganizationEnvironmentalReports key={selected + ":" + reportRevision} organizationId={selected} locale={locale} canManage={workspace.role === "owner" || workspace.role === "manager"} />}
         {activeTab === "reports" ? <OrganizationRseReportsPanel key={`${selected}|${workspace.site_id ?? ""}`} locale={locale} active organizationId={selected} workspace={workspace} siteId={siteId} onSiteChange={setSiteId} campaignId={campaignId} onCampaignChange={setCampaignId} from={from} onFromChange={setFrom} to={to} onToChange={setTo} onImpactDraft={()=>setReportRevision(v=>v+1)} /> : null}
       </section><section role="tabpanel" id="enterprise-panel-opportunities" aria-labelledby="enterprise-tab-opportunities" hidden={activeTab!=="opportunities"}>{activeTab === "opportunities" ? <EnterpriseOpportunitiesPanel locale={locale} /> : null}</section><section role="tabpanel" id="enterprise-panel-communication" aria-labelledby="enterprise-tab-communication" hidden={activeTab!=="communication"}>{activeTab === "communication" ? <EnterpriseCommunicationPanel workspace={workspace} locale={locale} onOpenReports={() => setActiveTab("reports")} /> : null}</section></>:null}

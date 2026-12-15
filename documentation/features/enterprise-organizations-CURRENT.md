@@ -17,6 +17,10 @@ de la migration forward-only locale reste à valider sur une base PostgreSQL
 
 La preuve PostgreSQL ciblée du roster a réussi sur le SHA `bf7b599aa7917ade285d9c75ca5204edb14c10ee` : 83 assertions planifiées, exécutées et réussies, zéro échec (run `46280839816`, artefact SQL `15317588048`, cible `enterprise-organization-foundation.pgtap.sql`). Les trois comparaisons ordonnent les deux côtés de façon identique et attendent les rôles/états métier explicites, sans modifier le RPC. La réception navigateur entreprise multi-compte et sa matrice responsive restent à exécuter dans la lane Clerk Development avec PostgreSQL éphémère; l'ancien run E2E en échec au setup Clerk ne constitue pas une preuve du scénario entreprise.
 
+## Répartition des collectes
+
+Le panneau Bilans RSE présente séparément les collectes organisées et coorganisées, la quote-part historique, les parts transférées, les apports internes et externes, et les quantités attribuées et disponibles. Le serveur vérifie le rôle de responsable et résout les identités canoniques. L’autorisation des apports externes est désactivée par défaut et sa modification est auditée. Les données individuelles restent privées. Les projections utilisent les décisions versionnées ENG-15 et le moteur de participation existant. Les affectations aux objectifs IA sont réservées au lot 3. La migration `20261226000011` suit le workflow de convergence protégé.
+
 ## Accès et parcours
 
 Un compte Clerk avec une adhésion active ou une invitation valide voit l’accès « Espace entreprise » depuis `/dashboard` et l’onglet organisation de `/sponsor-portal`, quel que soit son rôle actif. Ce rôle reste une préférence de parcours; l’autorisation vient de l’adhésion serveur. Les routes `/api/organizations` et `/api/reports/organization` dérivent l’acteur de la session, refusent les scopes étrangers et retournent des réponses privées `no-store`.

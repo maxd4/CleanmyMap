@@ -1,3 +1,4 @@
+import { PersonalCollectionBalance } from "@/components/actions/personal-collection-balance";
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -399,6 +400,7 @@ export function PastActionsPanel({
 
   return (
     <section className="space-y-4 rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm md:p-5">
+      {authenticated && <PersonalCollectionBalance fr={fr} />}
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-2xl font-black tracking-tight text-slate-950">{fr ? "Actions passées" : "Past actions"}</h2>

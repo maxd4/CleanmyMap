@@ -67,6 +67,7 @@ export const CLERK_CONTEXT_API_ROUTE_PREFIXES = [
   "/api/analytics",
   "/api/chat",
   "/api/community",
+  "/api/collection-distribution",
   "/api/contact",
   "/api/email",
   "/api/environmental-impact",
