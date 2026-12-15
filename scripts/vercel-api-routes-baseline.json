@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "apiRouteCount": 277,
+  "apiRouteCount": 278,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -9,6 +9,13 @@
     "reviewedAt": "2026-10-09"
   },
   "additionalChangeJustifications": [
+    {
+      "route": "apps/web/src/app/api/gamification/interstructure-cooperation/[actionId]/route.ts",
+      "introducedBy": "0907cbcdc05ffe9671038e7c359bd259bef8a895",
+      "reason": "Projection publique minimale de la reconnaissance interstructures d’une action, avec révocation immédiate.",
+      "costContract": "Une lecture RPC bornée par identifiant d’action, sans données personnelles et sans cache partagé ; les actions privées restent inaccessibles.",
+      "reviewedAt": "2026-12-15"
+    },
     {
       "route": "apps/web/src/app/api/environmental-goals/route.ts",
       "introducedBy": "fb381912927180bd4b47b991778342344563104d",
@@ -896,6 +903,7 @@
     "apps/web/src/app/api/gamification/analytics/points/route.ts",
     "apps/web/src/app/api/gamification/badges/[userId]/route.ts",
     "apps/web/src/app/api/gamification/badges/list/route.ts",
+    "apps/web/src/app/api/gamification/interstructure-cooperation/[actionId]/route.ts",
     "apps/web/src/app/api/gamification/leaderboard/public/route.ts",
     "apps/web/src/app/api/gamification/leaderboard/route.ts",
     "apps/web/src/app/api/gamification/me/acknowledge-reconciliation/route.ts",

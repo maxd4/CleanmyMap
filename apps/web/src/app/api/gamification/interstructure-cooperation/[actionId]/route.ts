@@ -3,10 +3,12 @@ import { z } from "zod";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { CURRENT_INTERSTRUCTURE_COOPERATION } from "@/lib/gamification/progression/current-milestones";
 
+// Vercel: dynamic reads reflect current publication and revocation immediately.
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export async function GET(_request: Request, context: { params: Promise<{ actionId: string }> }) {
   const id = z.string().uuid().safeParse((await context.params).actionId);
+  // Cache justification: a withdrawn public recognition must not remain available.
   const headers = { "Cache-Control": "no-store" };
   if (!id.success) return NextResponse.json({ error: "Invalid action" }, { status: 400, headers });
   const result = await getSupabaseServerClient(true).rpc("read_public_interstructure_cooperation", { p_action: id.data });
