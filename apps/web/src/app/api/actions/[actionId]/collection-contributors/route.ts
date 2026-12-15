@@ -5,6 +5,7 @@ import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
+// Justification cache : La répartition privée dépend des permissions courantes de l’organisateur.
 export const dynamic = "force-dynamic";
 const inputSchema = z.object({
   keys: z.array(z.string().uuid()).max(20),
@@ -24,6 +25,7 @@ export async function PUT(request: Request, context: { params: Promise<{ actionI
     p_keys: input.data.keys, p_expected: input.data.expectedKeys,
   });
   const status = result.error?.code === "42501" ? 403 : result.error?.code === "PT409" ? 409 : result.error ? 400 : 200;
+  // Justification no-store : La répartition privée dépend des permissions courantes de l’organisateur.
   return NextResponse.json(result.error ? { error: "Modification refusée ou état modifié." } : result.data, {
     status, headers: { "Cache-Control": "private, no-store" },
   });

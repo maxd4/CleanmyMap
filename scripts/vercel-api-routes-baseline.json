@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "apiRouteCount": 265,
+  "apiRouteCount": 273,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -706,6 +706,34 @@
       "introducedBy": "289f7b7d411b2291a682c3f4fb9dbaab944f28b4",
       "reason": "Versioned collective environmental reports with explicit publication and revocation.",
       "costContract": "Private/no-store for membership data; public reads return only the currently authorized aggregate."
+    },
+    {
+      "route": "apps/web/src/app/api/actions/[actionId]/collection-contributors/route.ts",
+      "introducedBy": "9223a364403164245a735d274f8e2257a62092aa",
+      "reason": "Modification autorisée des structures contributives d’une action.",
+      "costContract": "PUT borné à 20 identifiants ; autorisation organisateur et contrôle transactionnel des révisions côté serveur, réponse private/no-store.",
+      "reviewedAt": "2026-12-15"
+    },
+    {
+      "route": "apps/web/src/app/api/actions/[actionId]/participation-structure/route.ts",
+      "introducedBy": "9223a364403164245a735d274f8e2257a62092aa",
+      "reason": "Choix privé de structure par le titulaire d’une participation confirmée.",
+      "costContract": "GET/PUT limités à une action et au titulaire authentifié ; mutation versionnée par RPC serveur, réponse private/no-store.",
+      "reviewedAt": "2026-12-15"
+    },
+    {
+      "route": "apps/web/src/app/api/personal-ai/action-projection/route.ts",
+      "introducedBy": "4826edf990ec9d629fe3c7cd75fad6c4a67c4880",
+      "reason": "Lecture de la projection IA personnelle liée à une action.",
+      "costContract": "GET authentifié limité à un identifiant et au propriétaire ; réponse privée via le helper Personal AI.",
+      "reviewedAt": "2026-12-15"
+    },
+    {
+      "route": "apps/web/src/app/api/personal-ai/scoped/route.ts",
+      "introducedBy": "4826edf990ec9d629fe3c7cd75fad6c4a67c4880",
+      "reason": "Gestion des déclarations IA personnelles et de leurs partages autorisés.",
+      "costContract": "GET/POST authentifiés, au plus 20 organisations, validation serveur et RPC de permissions ; réponse privée via le helper Personal AI.",
+      "reviewedAt": "2026-12-15"
     }
   ],
   "apiRoutes": [
@@ -732,6 +760,7 @@
     "apps/web/src/app/api/actions/[actionId]/buddy/requests/[requestId]/proposals/route.ts",
     "apps/web/src/app/api/actions/[actionId]/buddy/route.ts",
     "apps/web/src/app/api/actions/[actionId]/cancel/route.ts",
+    "apps/web/src/app/api/actions/[actionId]/collection-contributors/route.ts",
     "apps/web/src/app/api/actions/[actionId]/day/route.ts",
     "apps/web/src/app/api/actions/[actionId]/demographic-share-consent/route.ts",
     "apps/web/src/app/api/actions/[actionId]/duplicate/route.ts",
@@ -748,6 +777,7 @@
     "apps/web/src/app/api/actions/[actionId]/participant-impact/route.ts",
     "apps/web/src/app/api/actions/[actionId]/participant-visibility/route.ts",
     "apps/web/src/app/api/actions/[actionId]/participation-claim/route.ts",
+    "apps/web/src/app/api/actions/[actionId]/participation-structure/route.ts",
     "apps/web/src/app/api/actions/[actionId]/private-code/route.ts",
     "apps/web/src/app/api/actions/[actionId]/public/route.ts",
     "apps/web/src/app/api/actions/[actionId]/publish/route.ts",
@@ -872,11 +902,13 @@
     "apps/web/src/app/api/parcours/brigade-verte/route.ts",
     "apps/web/src/app/api/partners/onboarding-requests/route.ts",
     "apps/web/src/app/api/partners/published-directory/route.ts",
+    "apps/web/src/app/api/personal-ai/action-projection/route.ts",
     "apps/web/src/app/api/personal-ai/budgets/route.ts",
     "apps/web/src/app/api/personal-ai/declarations/[id]/revisions/route.ts",
     "apps/web/src/app/api/personal-ai/declarations/[id]/route.ts",
     "apps/web/src/app/api/personal-ai/declarations/route.ts",
     "apps/web/src/app/api/personal-ai/imports/route.ts",
+    "apps/web/src/app/api/personal-ai/scoped/route.ts",
     "apps/web/src/app/api/pilotage/overview/route.ts",
     "apps/web/src/app/api/recycling/breakdown/route.ts",
     "apps/web/src/app/api/reports/actions.csv/route.ts",
