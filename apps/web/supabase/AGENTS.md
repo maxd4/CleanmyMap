@@ -137,6 +137,11 @@ une preuve SQL exécutée.
 
 ## Validation Supabase ciblée
 
+Sur Supabase Production, interdire les tests de concurrence, de saturation,
+de charge et les tests destructifs. Exécuter ces scénarios uniquement dans un
+environnement isolé. Les contrôles de production restent des lectures autorisées
+ou les opérations de déploiement explicitement demandées.
+
 Avant de clôturer un changement de migration ou de contrat SQL, exécuter les
 contrôles statiques ci-dessous et les tests comportementaux concernés. Réserver
 les preuves PostgreSQL éphémères aux changements `SENSITIVE` et à l'analyse

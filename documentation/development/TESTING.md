@@ -15,9 +15,11 @@ Pour les ressources partagées, exercer la concurrence pertinente dans un
 environnement isolé. Utiliser des dépendances simulées pour les pannes locales
 et les environnements éphémères pour les contrats réels nécessaires.
 
-Les tests de saturation, les tests de charge et les tests de concurrence
-destructifs sont interdits en production. Les contrôles statiques détectent des motifs explicites et ne
-prouvent pas à eux seuls le respect des budgets à l'exécution.
+Sur Supabase Production, les tests de concurrence sont interdits, même sans
+effet destructif. Les tests de saturation, de charge et les tests destructifs
+sont également interdits en production. Les contrôles statiques détectent des
+motifs explicites et ne prouvent pas à eux seuls le respect des budgets à
+l'exécution.
 
 ## Développement courant
 
