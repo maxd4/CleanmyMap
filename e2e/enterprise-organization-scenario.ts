@@ -481,8 +481,9 @@ export async function exerciseEnterpriseOrganization({ page, browser }: { page: 
     expect([403, 404]).toContain(internalDirectJoin);
 
     await page.locator('input[type="email"]').fill(memberEmail);
-    await page.getByLabel(/^Rôle$|^Role$/).selectOption("site_manager");
-    await page.getByLabel(/^Établissement$|^Site$/).selectOption({ label: "E2E Local" });
+    const invitationForm = page.locator('input[type="email"]').locator("xpath=ancestor::form[1]");
+    await invitationForm.locator("select").nth(0).selectOption("site_manager");
+    await invitationForm.locator("select").nth(1).selectOption({ label: "E2E Local" });
     await page.getByRole("button", { name: /Inviter|Invite/ }).click();
     await expect(page.getByText(/Compte sans nom.*(Gestionnaire de site|Site manager).*pending/)).toBeVisible();
 
@@ -599,6 +600,27 @@ export async function exerciseEnterpriseOrganization({ page, browser }: { page: 
     await memberPage.getByRole("button", { name: /Annuler l’inscription|Cancel registration/ }).click();
     await memberPage.getByRole("button", { name: /Annuler la demande|Cancel request/ }).click();
     await expect(memberPage.getByText(/Aucune inscription active|No active registration/)).toBeVisible();
+    const membershipId = await page.evaluate(async organizationId => {
+      const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
+      const workspace = (await response.json()).workspace as { members: Array<{ id: string; member_role: string; state: string }> };
+      return workspace.members.find(member => member.member_role === "site_manager" && member.state === "active")?.id;
+    }, orgId);
+    expect(membershipId).toBeTruthy();
+    for (const role of ["manager", "member"] as const) {
+      const assignmentStatus = await page.evaluate(async ({ organizationId, membershipId, role }) => {
+        const response = await fetch("/api/organizations", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ organizationId, requestId: crypto.randomUUID(), operation: "membership_assignment", membershipId, role, siteId: null }),
+        });
+        return response.status;
+      }, { organizationId: orgId, membershipId, role });
+      expect(assignmentStatus).toBe(200);
+      await expect.poll(() => memberPage.evaluate(async ({ organizationId, otherActionId }) => {
+        const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
+        const workspace = (await response.json()).workspace as { role: string; actions: Array<{ id: string }> };
+        return { status: response.status, role: workspace.role, hasOtherSite: workspace.actions.some(action => action.id === otherActionId) };
+      }, { organizationId: orgId, otherActionId })).toEqual({ status: 200, role, hasOtherSite: true });
+    }
     const forbiddenInviteStatus = await memberPage.evaluate(async ({ organizationId, email }) => {
       const response = await fetch("/api/organizations", {
         method: "POST",
