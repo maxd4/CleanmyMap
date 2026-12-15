@@ -153,6 +153,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "e2e/community-helper-skills-concurrency.mjs",
     "e2e/enterprise-internal-action-concurrency.mjs",
     "e2e/enterprise-organization-concurrency.mjs",
+    "e2e/environmental-goal-allocation-concurrency.mjs",
     "e2e/external-action-sync-concurrency.mjs",
     "e2e/gamification-reconciliation-concurrency.mjs",
     "e2e/personal-ai-write-concurrency.mjs",

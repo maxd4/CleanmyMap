@@ -9,6 +9,7 @@ import type { PersonalAiFootprintEstimate } from "@/lib/environmental-impact-est
 import { calculateClimateContributions } from "@/lib/environmental-impact-estimator/ai-climate-contributions";
 import { ENVIRONMENTAL_CONTRIBUTIONS } from "@/lib/environmental-impact-estimator/environmental-contribution-catalog";
 import { personalAiSnapshotIdentity } from "@/lib/environmental-impact-estimator/personal-ai-snapshot-identity";
+import { GoalAdoption } from "./environmental-goal-workspace";
 
 const DRAFT_KEY = "cmm-personal-ai-sign-in-draft-v1";
 export function takePersonalAiSignInDraft(): unknown | null {
@@ -23,7 +24,7 @@ export function takePersonalAiSignInDraft(): unknown | null {
   } catch { return null; }
 }
 
-type Organization = { id: string; name: string };
+type Organization = { id: string; name: string; kind: string; canManage?: boolean };
 export function PersonalAiPostEstimateActions({ locale, signedIn, estimate, draft }: {
   locale: "fr" | "en"; signedIn: boolean; estimate: PersonalAiFootprintEstimate; draft: PersonalAiDeclarationDraft;
 }) {
@@ -33,13 +34,13 @@ export function PersonalAiPostEstimateActions({ locale, signedIn, estimate, draf
   const [plan, setPlan] = useState(false);
   const [intent, setIntent] = useState<"save" | "cleanwalk" | null>(null);
   const [organizations, setOrganizations] = useState<Organization[] | null>(null);
-  const [scope, setScope] = useState<"personal" | "company" | "both">("personal");
+  const [scope, setScope] = useState<"personal" | "organization">("personal");
   const [selected, setSelected] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState<{ id: string; identity: string; organization?: string } | null>(null);
+  const [saved, setSaved] = useState<{ id: string; identity: string; organization?: string; canAdopt: boolean } | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<{ key: string; id: string } | null>(null);
@@ -93,7 +94,7 @@ export function PersonalAiPostEstimateActions({ locale, signedIn, estimate, draf
         router.push("/actions/new?aiBilan=" + encodeURIComponent(saved.id)); return;
       }
       const declaration = { ...draft, periodStartUtc: start + "T00:00:00.000Z", periodEndUtc: end + "T00:00:00.000Z" };
-      const personal = scope !== "company";
+      const personal = scope === "personal";
       const orgs = scope === "personal" ? [] : [selected];
       const key = JSON.stringify({ declaration, identity, personal, orgs });
       if (request.current?.key !== key) request.current = { key, id: crypto.randomUUID() };
@@ -101,7 +102,8 @@ export function PersonalAiPostEstimateActions({ locale, signedIn, estimate, draf
         body: JSON.stringify({ requestId: request.current.id, declaration, snapshotIdentity: identity, personal, organizations: orgs }) });
       const data = await response.json() as { id?: string; error?: string };
       if (!response.ok || !data.id) throw new Error(data.error ?? t("Enregistrement indisponible.", "Save unavailable."));
-      setSaved({ id: data.id, identity, organization: scope === "company" ? selected : undefined }); setIntent(null); setConfirmed(true);
+      setSaved({ id: data.id, identity, organization: scope === "organization" ? selected : undefined,
+        canAdopt: scope === "personal" || Boolean(organizations?.find(o => o.id === selected)?.canManage) }); setIntent(null); setConfirmed(true);
       window.dispatchEvent(new Event("personal-ai-declarations-updated"));
       if (intent === "cleanwalk") router.push("/actions/new?aiBilan=" + encodeURIComponent(data.id));
     } catch (cause) { setError(cause instanceof Error ? cause.message : t("Enregistrement indisponible.", "Save unavailable.")); }
@@ -111,12 +113,15 @@ export function PersonalAiPostEstimateActions({ locale, signedIn, estimate, draf
   return <section className="space-y-4" aria-label={t("Passer à l’action", "Next actions")}>
     <div className="flex flex-wrap justify-center gap-3">
       <CmmButton tone="critical" size="lg" type="button" onClick={() => setPlan(value => !value)}>{t("Construire mon plan d’action", "Build my action plan")}</CmmButton>
-      <CmmButton tone="critical" size="lg" type="button" onClick={() => begin("save")}>{t("Lier ce bilan à mon compte", "Link this report to my account")}</CmmButton>
+      <CmmButton tone="critical" size="lg" type="button" onClick={() => begin("save")}>{t("Lier ce bilan à un espace", "Link this report to a workspace")}</CmmButton>
     </div>
     {confirmed && saved && <p role="status" className="rounded-lg border border-emerald-500 p-3">{t("Bilan enregistré.", "Report saved.")}{" "}
       <a className="underline" href={saved.organization
         ? "/reports?tab=empreinte-ia&aiOrganization=" + encodeURIComponent(saved.organization) + "#organization-ai-" + saved.id
         : "/reports?tab=empreinte-ia#personal-ai-declaration-" + saved.id}>{t("Accéder au bilan", "View report")}</a></p>}
+    {confirmed && saved?.canAdopt && <GoalAdoption key={saved.id} locale={locale}
+      scope={saved.organization ? { kind: "organization", id: saved.organization } : { kind: "personal" }}
+      source={{ kind: "declaration", id: saved.id, version: null }} />}
     {error && !intent && <p role="alert">{error}</p>}
     {plan && <div className="grid gap-3 lg:grid-cols-3">
       <CmmCard tone="slate" size="md"><h3 className="font-bold">{t("Financer un projet environnemental", "Fund an environmental project")}</h3>
@@ -137,7 +142,7 @@ export function PersonalAiPostEstimateActions({ locale, signedIn, estimate, draf
     </div>}
     <dialog ref={dialog} onClose={() => setIntent(null)} onCancel={() => { if (!busy) setIntent(null); }}
       className="m-auto max-h-[90vh] w-[min(92vw,32rem)] rounded-xl border bg-white p-5 text-slate-950 shadow-xl backdrop:bg-black/50 dark:bg-slate-900 dark:text-slate-100">
-      <h3 className="text-lg font-bold">{t("Enregistrer le bilan privé", "Save private report")}</h3>
+      <h3 className="text-lg font-bold">{t("Lier le bilan privé", "Link private report")}</h3>
       <form className="mt-3 space-y-3" onSubmit={event => { event.preventDefault(); void submit(); }}>
         {(!draft.periodStartUtc || !draft.periodEndUtc) && <fieldset className="grid gap-2 sm:grid-cols-2"><legend className="font-semibold">{t("Période du bilan", "Report period")}</legend>
           <label>{t("Début", "Start")}<input type="date" required value={start} onChange={event => setStart(event.target.value)} className="block w-full rounded border p-2 dark:bg-slate-800" /></label>
@@ -145,10 +150,10 @@ export function PersonalAiPostEstimateActions({ locale, signedIn, estimate, draf
         </fieldset>}
         {intent === "save" && organizations === null && <p role="status">{t("Chargement des organisations…", "Loading organizations…")}</p>}
         {intent === "save" && organizations && organizations.length > 0 && <fieldset className="space-y-2"><legend className="font-semibold">{t("Rattacher à", "Link to")}</legend>
-          {([["personal", t("Mon espace personnel", "My personal space")], ["company", t("Mon entreprise", "My company")], ["both", t("Mon espace personnel et mon entreprise", "Personal space and company")]] as const).map(([value, label]) =>
+          {([["personal", t("Mon compte personnel", "My personal account")], ["organization", t("Une organisation", "An organization")]] as const).map(([value, label]) =>
             <label key={value} className="flex gap-2"><input type="radio" name="scope" checked={scope === value} onChange={() => setScope(value)} />{label}</label>)}
-          {scope !== "personal" && <label>{t("Entreprise", "Company")}<select required value={selected} onChange={event => setSelected(event.target.value)} className="block w-full rounded border p-2 dark:bg-slate-800">
-            <option value="">{t("Choisir", "Choose")}</option>{organizations.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}</select></label>}
+          {scope !== "personal" && <label>{t("Entreprise ou association", "Company or association")}<select required value={selected} onChange={event => setSelected(event.target.value)} className="block w-full rounded border p-2 dark:bg-slate-800">
+            <option value="">{t("Choisir", "Choose")}</option>{organizations.map(org => <option key={org.id} value={org.id}>{org.name} · {org.kind === "association" ? t("Association", "Association") : t("Entreprise", "Company")}</option>)}</select></label>}
         </fieldset>}
         {error && <p role="alert">{error}</p>}
         <div className="flex flex-wrap gap-2"><CmmButton type="submit" tone="critical" disabled={busy || (intent === "save" && organizations === null)}>{busy ? t("Enregistrement…", "Saving…") : t("Enregistrer", "Save")}</CmmButton>

@@ -29,6 +29,11 @@
 | C06 | ENG-15 | Révision d'une part de 5 à 3 kg | Une seule part effective de 3 kg, recalcul des objectifs |
 | C07 | ENG-15 | Part affectée à l'entreprise, partage de preuve, changement de bénéficiaire | XP, badges, participation et total physique invariants ; partage distinct d'affectation |
 | C08 | ENG-15 | Même part affectée à deux plans | Allocation totale limitée à la part admissible |
+| C09 | ENG-15 | Adoption d’un objectif et collecte antérieure | Progression initiale nulle, aucune affectation automatique |
+| C10 | ENG-15 | 100 kg disponibles, 60 puis 40 kg sur deux objectifs | Solde nul, dépassement et concurrence refusés |
+| C11 | ENG-15 | Source réduite après mobilisation | Déficit corrigé sur les affectations récentes, audit et notification |
+| C12 | ENG-15 | Publication et révocation, source modifiée | Agrégats autorisés uniquement, progression périmée masquée |
+| B12 | ENG-14 | Rattachement personnel ou organisation active | Un seul bénéficiaire, anciens doublons à résoudre explicitement |
 | D01 | ENG-16 | Don prévu 50 EUR, versé puis documenté | Une seule dépense de 50 EUR ; CO2e NA sans preuve compatible |
 | D02 | ENG-16 | Don 50 EUR et 25 USD | Montants séparés, pas de conversion forcée |
 | D03 | ENG-16 | Contribution annulée, corrigée ou transférée | Progression réconciliée et audit minimisé |

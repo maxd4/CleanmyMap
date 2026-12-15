@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { requireAuthenticatedAccess } from "@/lib/authz";
-import { listOrganizations } from "@/lib/organizations/service";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration, PersonalAiDeclarationInputError } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
 import { personalAiSnapshotIdentity } from "@/lib/environmental-impact-estimator/personal-ai-snapshot-identity";
@@ -10,7 +9,7 @@ const scopeSchema = z.object({
   requestId: z.string().uuid(), declaration: z.unknown(), snapshotIdentity: z.string().regex(/^[a-f0-9]{64}$/),
   personal: z.boolean(), organizations: z.array(z.string().uuid()).max(20),
 }).strict().refine(value => (value.personal || value.organizations.length > 0)
-  && new Set(value.organizations).size === value.organizations.length);
+  && value.organizations.length <= 1 && value.personal === (value.organizations.length === 0));
 
 export async function GET(request: Request) {
   const access = await requireAuthenticatedAccess();
@@ -28,9 +27,8 @@ export async function GET(request: Request) {
       if (error) return personalAiJson({ error: "Accès indisponible" }, error.code === "42501" ? 403 : 503);
       return personalAiJson({ items: data });
     }
-    const memberships = await listOrganizations(access.userId);
-    return personalAiJson({ organizations: memberships.filter(m => m.state === "active" && (m.member_role === "owner" || m.member_role === "manager"))
-      .map(m => ({ id: m.organization_id, name: m.organization_name })) });
+    const { data, error } = await getSupabaseAdminClient().rpc("list_personal_ai_destinations", { p_actor: access.userId });
+    return error ? personalAiJson({ error: "Lecture indisponible" }, 503) : personalAiJson({ organizations: data });
   } catch { return personalAiJson({ error: "Lecture indisponible" }, 503); }
 }
 

@@ -39,7 +39,7 @@ export function PersonalAiCleanwalkPrefill({ form, updateFields, enabled }: {
       }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
   }, [enabled]);
-  if (failed) return <p role="alert">{t("Le bilan IA est inaccessible. La création liée ne peut pas aboutir.", "The AI report is inaccessible. Linked creation cannot proceed.")}</p>;
+  if (failed) return <p role="status">{t("Le contexte prévisionnel du bilan IA est inaccessible.", "The projected AI report context is unavailable.")}</p>;
   if (!projection) return null;
   const format = (value: number | null) => value === null ? "NA" : new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "en-US", { maximumFractionDigits: 2 }).format(value);
   const { goals } = projection;

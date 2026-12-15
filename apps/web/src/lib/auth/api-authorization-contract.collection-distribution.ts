@@ -1,6 +1,20 @@
 import type { ApiAuthorizationContract } from "./api-authorization-contract.types";
 
 export const collectionDistributionAuthorizationContract = {
+  "environmental-goals": {
+    GET: {
+      expected: "Only the owner or authorized organization manager reads reconciled goal balances",
+      dimensions: ["authentication", "ownership", "business permission"],
+      actual: "requireAuthenticatedAccess and syncGoalBalance check the actor and reconcile in the SQL RPC",
+      evidence: ["requireAuthenticatedAccess", "syncGoalBalance", "private, no-store"], evidenceScope: "module",
+    },
+    POST: {
+      expected: "Only authorized actors adopt, allocate, revoke or publish goals",
+      dimensions: ["authentication", "ownership", "business permission", "audit"],
+      actual: "requireAuthenticatedAccess gates strict commands; adoptGoal and syncGoalBalance use authorized SQL RPCs",
+      evidence: ["requireAuthenticatedAccess", "adoptGoal", "syncGoalBalance", "private, no-store"], evidenceScope: "module",
+    },
+  },
   "collection-distribution": {
     GET: {
       expected: "A participant reads only their own collection balance",

@@ -1,5 +1,12 @@
 # Protocole scientifique
 
+Les objectifs de collecte issus du solveur V2 restent des équivalences
+conditionnelles. Seules les quotes-parts admissibles peuvent être affectées
+volontairement en kg hors mégots ou en mégots. Les heures restent prévisionnelles
+en l’absence de présence individuelle établie. Une affectation ne démontre
+aucune compensation carbone, économie d’eau ou incorporation réelle. Les
+facteurs scientifiques et les empreintes IA historiques restent inchangés.
+
 Ce document definit la methode de calcul des indicateurs utilises par CleanMyMap.
 Les indicateurs sont des proxys de lecture et de pilotage, pas une mesure scientifique absolue.
 

@@ -34,6 +34,28 @@ La projection réutilise `allocateActionParticipantImpact` et les mesures canoni
 Les décisions sont conservées dans `action_collection_part_decisions` sans quantité éditable. Le RPC serveur verrouille l’action et les participations, contrôle la révision source, la révision de décision, le bénéficiaire et l’identité de l’acteur. Une requête identique est idempotente. Une correction par responsable habilité ou administrateur exige un motif. Les organisations actives peuvent autoriser les apports externes. Une modification d’adhésion ne transfère aucune part existante. Les RPC sont réservés au serveur et les audits sont filtrés selon le périmètre.
 
 Dans ce lot, aucune nouvelle affectation à un objectif IA n’est créée. Le mobilisé reste nul pour les nouvelles projections sans affectation active. Le lot 3 traite l’intégration des engagements et la migration des anciens liens directs. Les vues restent privées et ne publient aucun registre nominatif.
+## Affectations du lot 3
+
+Une affectation volontaire consomme le solde de son bénéficiaire et de sa
+métrique. Le registre conserve la référence de l’action, les quantités en
+unités entières, le motif, l’auteur et les corrections. Le serveur réutilise la
+projection des quotes-parts. Les RPC vérifient les révisions et verrouillent les
+sources avant toute affectation. Une révocation restitue uniquement la quantité
+encore admissible. Les corrections retirent le déficit des affectations les plus
+récentes de la source et notifient les responsables concernés.
+
+Les anciens liens directs restent consultables comme historique. Ils ne créent
+aucune affectation réalisée. Une modification de source est réconciliée à la
+lecture et avant toute nouvelle affectation. Le changement de quote-part déclenche
+également une tentative de réconciliation immédiate. En cas d’échec, la reprise
+reste possible à la prochaine lecture. Une progression publique périmée est
+masquée jusqu’à réconciliation.
+
+Les responsables habilités révoquent une quantité depuis leur espace. Les
+administrateurs autorisés disposent d’un audit ciblé par identifiant et peuvent
+réduire une affectation avec motif. Cette opération ne leur permet pas de
+mobiliser le solde d’autrui.
+
 ## Qualification scientifique
 
 La collecte réalisée réduit un objectif de collecte (kg et mégots) et, si documenté, de temps effectivement consacré. La substitution carbone BNR nécessite matière qualifiée et incorporation/filière documentées, non seulement poids ramassé. Les 500 L/mégot sont un proxy de risque, jamais des litres consommés évités. Aucun crédit CO2e automatique par mégot ; scénario prestataire CO2 conditionnel seulement. Aucune conversion kWh fossile en kWh électriques compensés. Réutiliser le lot 13 et le registre scientifique. Un objectif de plan hypothétique reste distinct d'une mesure réalisée.

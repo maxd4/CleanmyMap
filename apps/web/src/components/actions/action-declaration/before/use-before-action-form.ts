@@ -121,7 +121,6 @@ function useBeforeActionFormRuntime({
   initialActionId,
   duplicateFromActionId,
   organizationLink,
-  collectiveEnvironmentalLink,
   initialRecordType = "action",
   onPassToComplete,
   onFormChange,
@@ -206,7 +205,7 @@ function useBeforeActionFormRuntime({
     onFormChangeRef.current?.(form);
   }, [duplicateFromActionId, duplicateLoadedFor, form, initialActionId]);
   const { updateField, updateFields } = useBeforeActionFieldUpdates({ form, draftActionId: persistedActionId, creationRequestId, linkedEventId, submissionState, persistenceStatus, isAuthenticated, setForm, onFormChange, setPersistenceStatus, setSubmissionState, setErrorMessage, setValidationIssues, setValidationIssueFields });
-  const handleSubmit = useBeforeActionSubmission({ form, submissionState, actionId: persistedActionId, creationRequestId, linkedEventId, organizationLink, collectiveEnvironmentalLink, userMetadata, isAuthenticated, persistenceStatus, setSubmissionState, setPersistenceStatus, setErrorMessage, setValidationIssues, setValidationIssueFields, setCreatedId, setPublishedAction, setPublishedAt, onActionPersisted });
+  const handleSubmit = useBeforeActionSubmission({ form, submissionState, actionId: persistedActionId, creationRequestId, linkedEventId, organizationLink, userMetadata, isAuthenticated, persistenceStatus, setSubmissionState, setPersistenceStatus, setErrorMessage, setValidationIssues, setValidationIssueFields, setCreatedId, setPublishedAction, setPublishedAt, onActionPersisted });
   const { requestPublish, cancelPublication, confirmPublish } = useBeforeActionPublication({ createdId, publishedAt, publicationState, setForm, setPublishedAction, setCreatedId, setPublishedAt, setPublicationState, setPublicationError, setPublicationConfirmationOpen });
   const shareLink = createdId ? `/sections/rejoindre-une-action?actionId=${encodeURIComponent(createdId)}` : null;
   const summaryNote = useMemo(() => buildPreActionSummaryNote(form), [form]);

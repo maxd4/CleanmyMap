@@ -24,6 +24,7 @@ import { PersonalAiCollectionImpact, PersonalAiImpactFlow } from "./personal-ai-
 import { AiWorkspaceOutput, AiWorkspaceActions } from "./personal-ai-estimator-workspace";
 import { PersonalAiOrganizationHistory } from "./personal-ai-organization-history";
 import { PersonalAiPostEstimateActions, takePersonalAiSignInDraft } from "./personal-ai-post-estimate-actions";
+import { GoalAdoption, GoalBalance } from "./environmental-goal-workspace";
 import { calculatePersonalAiDeclarationFromMatrix, parsePersonalAiDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
 import { DEFAULT_API_PRICING, calculateApiEquivalent, type ApiPricingInput } from "@/lib/environmental-impact-estimator/ai-api-equivalent";
 import { PersonalAiApiEquivalentCard, PersonalAiApiPricingFields } from "./personal-ai-api-equivalent";
@@ -579,7 +580,8 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       {scenarioEstimate && selectedScenarioSourceId !== "draft" ? <><OpenAiDirectWaterReference estimate={scenarioEstimate} isFrench={locale === "fr"} /><AiClimateContributionsPanel estimate={scenarioEstimate} isFrench={locale === "fr"} /></> : null}
       {scenarioEstimate ? <AiCollectionScenarioPanel carbonTargetKgCo2e={scenarioEstimate.physicalTotals.operationalKgCo2e} cloudEstimate={scenarioEstimate} sourceLabel={scenarioSourceLabel} isFrench={locale === "fr"} compact={unifiedAction} /> : null}
     </section> : null}</AiWorkspaceOutput>
-    {unifiedAction && isSignedIn && <AiWorkspaceActions><PersonalAiOrganizationHistory isFrench={locale === "fr"} /></AiWorkspaceActions>}
+    {unifiedAction && isSignedIn && <AiWorkspaceActions><PersonalAiOrganizationHistory isFrench={locale === "fr"} />
+      <GoalBalance scope={{ kind: "personal" }} locale={locale} /></AiWorkspaceActions>}
     {unifiedAction && estimate && hasDraftEstimate && selectedScenarioSourceId === "draft" && scenarioMatrix && <AiWorkspaceActions>
       <PersonalAiPostEstimateActions locale={locale} signedIn={isSignedIn} estimate={estimate}
         draft={{
@@ -624,6 +626,8 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
           <ul className="mt-4 grid gap-3">
             {historyItems.map((item) => (
               <li key={item.id} id={`personal-ai-declaration-${item.id}`} data-testid="personal-ai-declaration-row" data-declaration-id={item.id} className="rounded-xl border border-slate-200 bg-white p-4">
+                {unifiedAction && item.status === "ACTIVE" && <GoalAdoption locale={locale} scope={{ kind: "personal" }}
+                  source={{ kind: "declaration", id: item.id, version: null }} />}
                 <p className="font-bold text-slate-950 dark:text-slate-100">
                   {item.declaration.quickScenario
                     ? `Estimation rapide · ${item.declaration.quickScenario.chatbot === "OTHER" ? item.declaration.quickScenario.chatbotLabel : item.declaration.quickScenario.chatbot}`

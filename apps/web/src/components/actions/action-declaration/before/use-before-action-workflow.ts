@@ -324,7 +324,6 @@ export function useBeforeActionSubmission({
   creationRequestId,
   linkedEventId,
   organizationLink,
-  collectiveEnvironmentalLink,
   userMetadata,
   isAuthenticated,
   persistenceStatus,
@@ -344,7 +343,6 @@ export function useBeforeActionSubmission({
   creationRequestId: string | null;
   linkedEventId?: string;
   organizationLink?: ActionBeforeDeclarationFormProps["organizationLink"];
-  collectiveEnvironmentalLink?: ActionBeforeDeclarationFormProps["collectiveEnvironmentalLink"];
   userMetadata: ActionBeforeDeclarationFormProps["userMetadata"];
   isAuthenticated: boolean;
   persistenceStatus: BeforeActionPersistenceStatus;
@@ -379,9 +377,6 @@ export function useBeforeActionSubmission({
       userMetadata,
       organizationLink: actionId ? null : organizationLink,
     });
-    if (!actionId && collectiveEnvironmentalLink && !payload.personalAiDeclarationId) {
-      payload.collectiveEnvironmentalLink = collectiveEnvironmentalLink;
-    }
     setSubmissionState("pending"); setErrorMessage(null); setValidationIssues([]); setValidationIssueFields([]);
     try {
       const result = await persistBeforeAction(

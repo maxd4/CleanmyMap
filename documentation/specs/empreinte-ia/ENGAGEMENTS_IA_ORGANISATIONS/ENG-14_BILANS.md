@@ -2,6 +2,20 @@
 
 **PLAN.** Objectif : enregistrer une estimation IA dans un seul bilan de destination, consolider les usages et les engagements sans duplications, sécuriser la lecture collective. Dépendances et owners : [README](README_CODEX.md).
 
+## Rattachement et adoption
+
+Le parcours lié accepte un compte personnel ou une organisation active
+explicitement choisie. Un membre peut déclarer son propre usage professionnel.
+La gestion d’un objectif collectif reste réservée aux responsables autorisés.
+Les anciens rattachements multiples restent consultables comme historique et
+doivent être résolus explicitement avant une nouvelle consolidation.
+
+L’adoption volontaire crée une version d’objectif à partir d’une déclaration ou
+d’une version de bilan. Elle conserve la référence, la qualification, les cibles
+et la méthode. Un même plan ne crée qu’un objectif effectif par bénéficiaire.
+Une révision conserve les versions précédentes et révoque la publication de la
+version précédente. L’enregistrement d’une estimation ne crée aucun objectif.
+
 ## Contrats métier
 
 - Une déclaration conserve sa source canonique, sa période [début, fin[ UTC, l'auteur authentifié, la provenance, le statut actif/exclu, la normalisation et le snapshot de calcul serveur versionné. Étendre l'owner existant plutôt que créer une seconde table de faits IA. Distinguer auteur, propriétaire responsable de la source, bénéficiaire comptable et audience autorisée. Ces noms sont conceptuels ; adapter au schéma existant.

@@ -52,6 +52,7 @@ const CONTRACT_MARKERS = new Map([
 ]);
 
 const MULTISESSION_PROOFS = new Map([
+  ["e2e/environmental-goal-allocation-concurrency.mjs", /Environmental goal allocation concurrent balance conservation passed\./],
   ["e2e/collection-part-distribution-concurrency.mjs", /Collection distribution two-session revision conflict and conservation passed\./],
   ["e2e/collective-environmental-action-concurrency.mjs", /EXECUTED_DB_CONTRACT: Collective environmental action two-session idempotency and consent revocation passed\./],
   ["e2e/action-equipment-needs-concurrency.mjs", /Equipment authorization two-session publication and manager-revocation races passed\./],
@@ -175,6 +176,16 @@ SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-attendance-ordinal-composi
   "public.action_attendance_demographic_share_consents",
 ]);
 SQL_PROOF_OBJECTS.set("e2e/collection-part-distribution-concurrency.mjs", ["public.action_collection_part_decisions", "public.set_collection_part_decision"]);
+SQL_PROOF_OBJECTS.set("e2e/environmental-goal-allocation-concurrency.mjs", [
+  "public.environmental_goal_allocations", "public.sync_environmental_goal_balance",
+]);
+SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/environmental-goal-allocations.pgtap.sql", [
+  "public.environmental_goals", "public.environmental_goal_versions", "public.environmental_goal_sources",
+  "public.environmental_goal_allocations", "public.environmental_goal_events", "public.adopt_environmental_goal",
+  "public.sync_environmental_goal_balance", "public.set_environmental_goal_publication",
+  "public.read_public_environmental_goals", "public.save_personal_ai_scoped",
+  "public.admin_environmental_goal_audit", "public.admin_revoke_environmental_allocation",
+]);
 SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/collection-part-distribution.pgtap.sql", [
   "public.action_collection_part_decisions", "public.read_collection_distribution",
   "public.set_collection_part_decision", "public.read_collection_part_audit",

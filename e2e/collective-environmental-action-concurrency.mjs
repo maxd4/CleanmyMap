@@ -17,8 +17,7 @@ const action = (requestId = request) => `select action_id,replayed from public.c
   jsonb_build_object('created_by_clerk_id','eng-concurrent','client_request_id','${requestId}',
     'action_date',current_date+10,'location_label','Concurrency fixture','action_phase','pre_action',
     'duration_minutes',0,'volunteers_count',1,
-    'access_mode','public','_collective_environmental_link',
-    jsonb_build_object('report_id','${report}','publish_aggregate',true)),
+    'access_mode','public'),
   '[]','[]','eng-concurrent','${requestId}','same-fingerprint',false);`;
 
 async function concurrent(first, second) {
@@ -59,10 +58,17 @@ async function main() {
   if (workers.some(x => x.status === "rejected")) throw workers.find(x => x.status === "rejected").reason;
   assert.equal(workers.filter(x => x.status === "fulfilled").length, 2, "both identical requests must settle");
   const state = await query(`select count(*)::int as links from public.environmental_report_action_links where report_id='${report}';`);
-  assert.match(state.stdout, /links\s*\|\s*1/i);
+  assert.match(state.stdout, /links\s*\|\s*0/i, "new actions never directly credit a report");
   const actions = await query(`select count(*)::int as actions from public.actions
     where created_by_clerk_id='eng-concurrent' and client_request_id='${request}';`);
   assert.match(actions.stdout, /actions\s*\|\s*1/i);
+  // Seed a pre-migration historical link to exercise consent revocation.
+  await query(`begin;
+    alter table public.environmental_report_action_links disable trigger reject_new_collective_environmental_credit;
+    insert into public.environmental_report_action_links(action_id,report_id,actor,publish_aggregate)
+    select id,'${report}','eng-concurrent',true from public.actions where created_by_clerk_id='eng-concurrent' and client_request_id='${request}';
+    alter table public.environmental_report_action_links enable trigger reject_new_collective_environmental_credit;
+    commit;`);
   phase = "concurrent_revocation";
   const race = await concurrent(action("00000000-0000-4000-8000-000000000835"),
     `select public.set_environmental_engagement('${report}','eng-concurrent',false);`);

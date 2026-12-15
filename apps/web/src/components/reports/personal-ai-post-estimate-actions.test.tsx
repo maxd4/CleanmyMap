@@ -54,7 +54,7 @@ describe("post-estimate actions", () => {
       });
     };
     await change(dates[0], "2026-01-01"); await change(dates[1], "2026-02-01");
-    await act(async () => { host.querySelectorAll<HTMLInputElement>('input[name="scope"]')[2].click(); });
+    await act(async () => { host.querySelectorAll<HTMLInputElement>('input[name="scope"]')[1].click(); });
     expect(host.textContent).toContain("Example");
     await change(host.querySelector("select")!, org);
     const form = host.querySelector("dialog form")!;
@@ -64,7 +64,7 @@ describe("post-estimate actions", () => {
     });
     const writes = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(writes).toHaveLength(1);
-    expect(JSON.parse(String(writes[0][1]?.body))).toMatchObject({ personal: true, organizations: [org] });
+    expect(JSON.parse(String(writes[0][1]?.body))).toMatchObject({ personal: false, organizations: [org] });
     expect(host.textContent).toContain("Report saved");
   });
   it("consumes a temporary sign-in draft once and rejects expired drafts", () => {

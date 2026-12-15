@@ -71,7 +71,9 @@ export async function GET(request: Request) {
   if (error) return NextResponse.json({ error: "Service indisponible." }, { status: 503, headers });
   try {
     const reports = z.array(z.object({ id: z.string().uuid() }).passthrough()).parse(data);
-    return NextResponse.json({ reports: await projectEnvironmentalContributions(reports, true) }, { headers });
+    const goals = await client.rpc("read_public_environmental_goals", { p_org: org.success ? org.data : null, p_entry: entry });
+    if (goals.error) throw Error();
+    return NextResponse.json({ reports: await projectEnvironmentalContributions(reports, true), goals: goals.data }, { headers });
   } catch {
     return NextResponse.json({ error: "Contributions indisponibles." }, { status: 503, headers });
   }

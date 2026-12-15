@@ -1,5 +1,13 @@
 # R10 (ancien lot 15) : affectation unique des parts et extension RSE
 
+## Extension du lot 3
+
+Le bénéficiaire dispose de soldes dérivés des quotes-parts ENG-15. Les objectifs
+versionnés sont adoptés séparément. Les affectations volontaires consomment les
+soldes par métrique et par source. Les anciens liens directs restent historiques.
+Voir les contrats [ENG-14](../ENGAGEMENTS_IA_ORGANISATIONS/ENG-14_BILANS.md) et
+[ENG-15](../ENGAGEMENTS_IA_ORGANISATIONS/ENG-15_COLLECTES.md).
+
 **Statut : PLAN / CONDITIONAL.** Révision du 04/12/2026, base SHA: `82e2d434deb26091507fc0f6d303c4100329139c`. Ce texte ne prouve aucune intégration. référence historique au commit SHA: `82e2d434deb26091507fc0f6d303c4100329139c`.
 
 
@@ -13,7 +21,7 @@ Choix explicite du participant, serveur vérifie identités, source, droit, stat
 
 ## Distribution du lot 2
 
-Le contrat de distribution ENG-15 sépare le résultat physique, les historiques et les attributions effectives. Les décisions versionnées et leur audit sont conservés sans copier les quantités. Les parts d’annuaire restent réservées. Les projections privées Web et Mobile utilisent les sources canoniques de participation. La mobilisation vers les objectifs IA et la migration des liens directs restent au lot 3. La réception SQL et la convergence Supabase sont suivies par les workflows protégés.
+Le contrat de distribution ENG-15 sépare le résultat physique, les historiques et les attributions effectives. Les décisions versionnées et leur audit sont conservés sans copier les quantités. Les parts d’annuaire restent réservées. Les projections privées Web et Mobile utilisent les sources canoniques de participation. Le lot 3 ajoute la mobilisation volontaire vers les objectifs et conserve les liens directs comme historique sans crédit automatique. La réception SQL et la convergence Supabase sont suivies par les workflows protégés.
 
 ## Jalon 2 : intégrer au bilan RSE existant
 

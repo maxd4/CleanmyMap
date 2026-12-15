@@ -86,7 +86,38 @@ export async function setCollectionDistribution(input: {
     p_org: input.organizationId, p_reason: input.reason,
   });
   check(error);
-  return data;
+  // The participant's decision is already committed. A failed refresh must not
+  // prevent recovery; subsequent balance reads and spends reconcile again.
+  try {
+    const updated = await readCollectionDistribution(input.actionId, input.actor, input.scopeOrg ?? null, true);
+    const values: Record<string, { wasteKg: number | null; butts: number | null }> = {};
+    for (const p of updated.source.participants) {
+      if (p.participation_status === "confirmed") values["personal:" + p.user_id] = { wasteKg: 0, butts: 0 };
+    }
+    const known = { wasteKg: updated.projection.wasteKg.unassigned !== null, butts: updated.projection.butts.unassigned !== null };
+    for (const metric of ["wasteKg","butts"] as const) {
+      const projection = updated.projection[metric];
+      const scale = metric === "wasteKg" ? 1_000_000 : 1;
+      for (const p of updated.source.participants) {
+        const key = "personal:" + p.user_id;
+        if (values[key]) values[key][metric] = Math.round((projection.personal.get(p.id) ?? 0) * scale);
+      }
+      for (const [key, org] of projection.organizations) {
+        if (!key.startsWith("org:")) continue;
+        const owner = "organization:" + key.slice(4);
+        values[owner] ??= { wasteKg: 0, butts: 0 };
+        values[owner][metric] = Math.round(org.effective * scale);
+      }
+    }
+    const refresh = await getSupabaseServerClient(true).rpc("refresh_environmental_goal_action", {
+      p_action: input.actionId, p_actor: input.actor, p_org: input.scopeOrg ?? null, p_revision: updated.revision,
+      p_decisions: Object.fromEntries(updated.source.participants.map(p => [p.id, p.revision])),
+      p_quantities: { known, values },
+    });
+    return { ...data, goalReconciliation: refresh.error ? "pending" : "completed" };
+  } catch {
+    return { ...data, goalReconciliation: "pending" };
+  }
 }
 
 export async function readOrganizationCollectionDistribution(actor: string, organizationId: string) {

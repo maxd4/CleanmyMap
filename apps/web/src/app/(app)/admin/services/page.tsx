@@ -1,4 +1,5 @@
 import { AdminAccessState } from"@/components/ui/admin-access-state";
+import { EnvironmentalGoalAuditPanel } from "@/components/admin/environmental-goal-audit-panel";
 import { DeferredCodexUsagePanel } from"@/components/admin/codex-usage-panel";
 import { EnvironmentalImpactCapturePanel } from"@/components/admin/environmental-impact-capture-panel";
 import { FreePlanServicesPanel } from"@/components/admin/free-plan-services-panel";
@@ -59,6 +60,7 @@ export default async function AdminServicesPage() {
  <div id="environmental-impact">
  <EnvironmentalImpactCapturePanel />
  </div>
+ <EnvironmentalGoalAuditPanel />
 
  <VisionTrainingPanel metrics={await loadVisionTrainingMetrics()} />
 
