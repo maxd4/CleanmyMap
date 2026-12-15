@@ -1,5 +1,7 @@
 # Gouvernance locale — `apps/mobile`
 
+Appliquer le [contrat de défaillance bornée](../../documentation/operations/platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources) aux synchronisations, buffers et reprises hors ligne. Préserver les données et l'identité lors de l'annulation ou de l'épuisement du budget.
+
 Héritage : gouvernance racine → ce périmètre mobile. `apps/mobile` est
 `CURRENT / ACTIVE DEVELOPMENT`, pas `LEGACY` : c'est une application
 déployable distincte du web, officiellement rouverte par le lot M0, mais

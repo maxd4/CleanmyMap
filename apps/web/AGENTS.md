@@ -12,6 +12,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # Gouvernance locale — `apps/web`
 
+Les évolutions significatives respectent le [contrat de défaillance bornée](../../documentation/operations/platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources), notamment pour les appels serveur, calculs et tâches automatiques.
+
 Ce fichier hérite de la gouvernance racine. Il ajoute uniquement les règles
 propres à l'application web ; les règles spécialisées des API, de Supabase et
 des scripts sont définies dans les `AGENTS.md` de ces sous-arbres.

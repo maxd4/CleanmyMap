@@ -94,6 +94,14 @@ interdit; les migrations éditables résident uniquement dans
 
 ### R03 — Validation proportionnée
 
+Toute fonctionnalité nouvelle ou modification significative utilisant des
+ressources ou traitements automatiques respecte le
+[contrat de défaillance bornée](documentation/operations/platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources).
+Implémenter et tester les bornes applicables, justifier les autres et suivre
+le [guide de validation](documentation/development/TESTING.md#validation-des-bornes-de-ressources).
+Les tests de saturation, de charge et les tests de concurrence destructifs
+sont interdits en production.
+
 Les exécutions de tests et preuves de navigateur suivent aussi les garde-fous
 opérationnels de [`documentation/development/validation-execution-guardrails.md`](documentation/development/validation-execution-guardrails.md)
 pour le rattachement au worktree, la sélection effective, les relances et

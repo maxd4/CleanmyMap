@@ -270,6 +270,11 @@ jobs:
       - name: Scientific formula identity and SQL parity
         run: node scripts/checks/check-scientific-formula-version.mjs
 
+      - name: Check retry SQLSTATEs in changed migrations
+        env:
+          RETRY_SQL_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'push' && github.event.before || 'origin/main' }}
+        run: node scripts/audits/audit-supabase-migration-trees.mjs --ref="$CANDIDATE_SHA" --retry-base-ref="$RETRY_SQL_BASE"
+
       - name: Install workflow audit parser
         if: needs.scope.outputs.github_actions_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
         run: npm ci --ignore-scripts

@@ -9,9 +9,31 @@ import { it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   auditMigrationTree,
+  findExplicitRetrySqlstateViolations,
+  findNewRetrySqlstateViolations,
   findPublishedMigrationRewriteViolations,
   findLegacySpotsRuntimeSurfaceViolations,
 } from "./audit-supabase-migration-trees.mjs";
+
+it("rejects explicit retry SQLSTATEs while preserving business codes and native errors", () => {
+  const inspect = (sql) => findExplicitRetrySqlstateViolations("example.sql", sql);
+  assert.equal(inspect("raise exception 'stale' using errcode = '40001';").length, 1);
+  assert.equal(inspect("raise exception using errcode := '40P01', message = 'stale';").length, 1);
+  assert.equal(inspect("raise sqlstate '40001' using message = 'retry';").length, 1);
+  assert.deepEqual(inspect("-- raise exception 'stale' using errcode = '40001';\nraise exception 'stale' using errcode = 'PT409';"), []);
+  assert.deepEqual(inspect("exception when serialization_failure then raise;"), []);
+});
+
+it("checks changed migrations without rejecting unchanged historical SQL", () => {
+  const old = "raise exception 'stale' using errcode = '40001';";
+  const baseline = createView({ [`apps/web/supabase/migrations/${publishedMigration}`]: `${old}\n` });
+  const candidates = new Map([
+    [publishedMigration, { content: `${old}\r\n` }],
+    ["20260102000000_new.sql", { content: old }],
+    ["20260103000000_safe.sql", { content: "raise exception 'stale' using errcode = 'PT409';" }],
+  ]);
+  assert.deepEqual(findNewRetrySqlstateViolations(candidates, baseline).map((entry) => entry.split(":")[0]), ["20260102000000_new.sql"]);
+});
 
 const auditScript = fileURLToPath(new URL("./audit-supabase-migration-trees.mjs", import.meta.url));
 const publishedMigration = "20260101000000_published.sql";

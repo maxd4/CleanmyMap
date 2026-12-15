@@ -93,6 +93,17 @@ clés idempotentes, protections serveur et chemins de reprise. Une opération
 immédiate peut mettre à jour l'interface optimistement, mais son statut reste
 en attente jusqu'à la réponse serveur attendue.
 
+## Bornes des opérations de persistance
+
+Appliquer le [contrat de défaillance bornée](../operations/platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources)
+aux lectures, écritures, synchronisations et traitements automatiques. Fixer la
+taille des lots et des pages, la croissance et la rétention, ainsi que le budget
+de reprise selon les garanties du fournisseur et le besoin métier. Signaler les
+résultats partiels et conserver les clés d'idempotence et les révisions lors
+d'une reprise. Un conflit de révision exige une résolution explicite. Ne pas le
+réessayer automatiquement comme une erreur transitoire. Préserver transactions,
+ownership et RLS lors d'une indisponibilité ou d'une reprise hors ligne.
+
 ## Limites de la politique
 
 Cette politique ne justifie pas :

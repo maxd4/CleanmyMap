@@ -1,5 +1,7 @@
 # Gouvernance locale — `apps/web/supabase`
 
+Appliquer le [contrat de défaillance bornée](../../../documentation/operations/platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources) aux RPC, requêtes et migrations. Ne pas émettre `40001` ou `40P01` pour un conflit métier permanent. Les erreurs transactionnelles natives conservent leurs codes.
+
 Héritage : gouvernance racine → `apps/web/AGENTS.md` → ce périmètre Supabase.
 Ces règles concernent la configuration et les migrations du workspace web.
 

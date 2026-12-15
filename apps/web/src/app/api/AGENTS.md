@@ -3,6 +3,8 @@
 Héritage : gouvernance racine → `apps/web/AGENTS.md` → ce périmètre API.
 Ce fichier ne remplace pas les invariants globaux de sécurité et de validation.
 
+Pour les appels en aval, appliquer le [contrat de défaillance bornée](../../../../../documentation/operations/platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources). Une erreur métier permanente termine la reprise et conserve son statut HTTP approprié.
+
 ## Contrat d'une route
 
 - vérifier l'AuthN et l'AuthZ dans le handler, même lorsqu'un proxy ou une

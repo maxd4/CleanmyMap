@@ -1,4 +1,17 @@
 rules:
+  - id: cleanmymap-no-unbounded-retry-on-error
+    languages: [javascript, typescript]
+    message: "Une reprise après erreur doit avoir un nombre maximal de tentatives et une condition de sortie."
+    severity: ERROR
+    patterns:
+      - pattern-inside: |
+          while (true) { ... }
+      - pattern-either:
+          - pattern: |
+              try { ... } catch ($ERR) { continue; }
+          - pattern: |
+              try { ... } catch { continue; }
+
   - id: cleanmymap-no-service-role-in-client-component
     languages: [typescript]
     message: "SUPABASE_SERVICE_ROLE_KEY est réservé au serveur et ne doit pas apparaître dans un composant client."

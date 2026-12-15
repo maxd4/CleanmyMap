@@ -201,6 +201,33 @@ function stripSqlComments(sql) {
   return output;
 }
 
+// Inspect only newly introduced migration files. Historical migrations remain
+// replayable, and native PostgreSQL serialization/deadlock errors propagate.
+export function findExplicitRetrySqlstateViolations(name, sql) {
+  const executable = stripSqlComments(sql);
+  const raises = executable.matchAll(/\braise\s+(?:exception\b|sqlstate\s+'[0-9A-Z]{5}')[^;]*;/gi);
+  const violations = [];
+  for (const [statement] of raises) {
+    const code = statement.match(/\b(?:errcode\s*(?:=|:=)\s*|sqlstate\s+)'(40001|40P01)'/i)?.[1];
+    if (code) violations.push(`${name}: explicit SQLSTATE ${code.toUpperCase()} may trigger automatic retries; use a business error code for permanent conflicts`);
+  }
+  return violations;
+}
+
+export function findNewRetrySqlstateViolations(candidateMigrations, baselineView) {
+  const violations = [];
+  for (const [name, migration] of candidateMigrations) {
+    const file = `${canonicalDir}/${name}`;
+    if (baselineView.exists(file) && baselineView.blobId?.(file) === migration.blobId && migration.blobId) continue;
+    if (baselineView.exists(file)) {
+      const baseline = normalizeMigrationContent(baselineView.readBinary(file));
+      if (baseline.replaceAll("\r\n", "\n") === migration.content.replaceAll("\r\n", "\n")) continue;
+    }
+    violations.push(...findExplicitRetrySqlstateViolations(name, migration.content));
+  }
+  return violations;
+}
+
 export function findLegacySpotsRuntimeSurfaceViolations(name, normalizedSql) {
   const violations = [];
 
@@ -354,6 +381,8 @@ function main() {
   const staged = process.argv.includes("--staged");
   const baseArgument = process.argv.find((value) => value.startsWith("--base-ref="));
   const baseRef = baseArgument ? baseArgument.slice("--base-ref=".length) : null;
+  const retryBaseArgument = process.argv.find((value) => value.startsWith("--retry-base-ref="));
+  const retryBaseRef = retryBaseArgument?.slice("--retry-base-ref=".length) || null;
   if (staged && (ref || baseRef)) {
     console.error("Supabase migration audit failed: --staged cannot be combined with Git refs.");
     process.exitCode = 2;
@@ -386,6 +415,17 @@ function main() {
     for (const violation of result.migrationGuardViolations) console.error(`- ${violation}`);
     process.exitCode = 2;
     return;
+  }
+  if (staged || baseRef || retryBaseRef) {
+    const baselineView = createRepositoryView({ root: repoRoot, ref: staged ? "HEAD" : retryBaseRef || baseRef });
+    const retryViolations = findNewRetrySqlstateViolations(result.canonicalMigrations, baselineView);
+    if (retryViolations.length) {
+      console.error("\nExplicit retry SQLSTATE violations in changed migrations:");
+      for (const violation of retryViolations) console.error(`- ${violation}`);
+      process.exitCode = 2;
+      return;
+    }
+    console.log("- explicit retry SQLSTATEs in changed migrations: none");
   }
   if (staged || baseRef) {
     const historyStartedAt = performance.now();

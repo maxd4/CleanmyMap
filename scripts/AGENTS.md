@@ -1,5 +1,7 @@
 # Gouvernance locale — `scripts`
 
+Appliquer le [contrat de défaillance bornée](../documentation/operations/platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources) aux scripts et contrôles. Borner aussi leurs diagnostics, processus enfants et reprises.
+
 Héritage : gouvernance racine → ce périmètre scripts. Ce fichier concerne les
 contrôles, audits, helpers CI, nettoyage, données, design, développement,
 médias et rapports présents sous `scripts/`.

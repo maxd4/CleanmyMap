@@ -1,5 +1,45 @@
 # Gouvernance des coûts plateforme — CleanMyMap
 
+## Défaillance bornée et maîtrise des ressources
+
+Toute opération, y compris en échec, doit borner le travail et les ressources
+qu'elle peut engager. Cette règle s'applique aux nouvelles fonctionnalités et
+aux modifications significatives Web, Mobile, backend et tooling qui utilisent
+le réseau, SQL, Storage, des calculs importants ou des traitements automatiques.
+Pour chaque dimension, définir une limite fondée sur le métier, la capacité
+technique ou le contrat fournisseur, l'implémenter et la tester. Justifier toute
+dimension non applicable avec un niveau de détail proportionné au risque.
+
+| Dimension | Contrat à établir |
+| --- | --- |
+| Entrées | Taille, cardinalité, profondeur et complexité maximales avant traitement. |
+| Sorties | Volume maximal, pagination et signal explicite des résultats partiels. |
+| Temps | Timeout, annulation et budget global couvrant aussi les reprises. |
+| Tentatives | Maximum, conditions de reprise, délai progressif et distinction des erreurs permanentes et transitoires. |
+| Concurrence | Limite locale ou distribuée selon les ressources réellement partagées. |
+| Mémoire | Allocations, caches, buffers et timers bornés, libérés à la fin ou à l'annulation. |
+| Persistance | Croissance, rétention, idempotence et intégrité des données. |
+| Dépendances | Quotas, indisponibilité, isolation et comportement dégradé explicite. |
+| Erreurs | Classification correcte, journaux bornés et télémétrie proportionnée. |
+| Sécurité | AuthN, AuthZ, RLS, ownership et confidentialité préservés en mode dégradé. |
+| Validation | Cas positifs, négatifs, limites et défaillances pertinents selon le risque. |
+
+Les boucles sans borne, reprises de conflits permanents, files illimitées,
+accumulations mémoire incontrôlées, fan-out non maîtrisés et troncatures
+silencieuses sont interdits. Un mécanisme de protection doit lui-même limiter
+son coût et ne pas amplifier une panne en cascade. Une erreur métier de révision
+ne doit pas être présentée comme une erreur transactionnelle à reprendre.
+Appliquer progressivement ces règles aux corrections du code existant en
+priorisant les risques démontrés. Les preuves attendues figurent dans le
+[guide de validation](../development/TESTING.md#validation-des-bornes-de-ressources).
+
+Les contrôles CI existants repèrent les reprises explicites sans sortie après
+erreur et les nouveaux `RAISE` SQL émettant `40001` ou `40P01`. L'audit SQL
+compare les migrations modifiées à la base Git afin de préserver l'historique
+publié. Ces contrôles ciblent des formes syntaxiques précises. Les budgets,
+annulations, quotas et limites distribuées restent à démontrer par les tests
+du comportement concerné.
+
 ## Objet, portée et statut
 
 Ce document est la **source `CURRENT` unique** pour les décisions durables de coût,

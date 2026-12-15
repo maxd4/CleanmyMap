@@ -7,6 +7,8 @@ import { resolveCandidateSha, writeQualityEvidence } from "../checks/quality-evi
 const fixtureRoot = path.join(REPOSITORY_ROOT, "scripts", "security", "semgrep", "fixtures");
 
 const cases = [
+  { fixture: "unbounded-retry.ts", target: "apps/web/src/.semgrep-retry-positive.ts", rule: "cleanmymap-no-unbounded-retry-on-error", expected: true },
+  { fixture: "bounded-retry.ts", target: "apps/web/src/.semgrep-retry-negative.ts", rule: "cleanmymap-no-unbounded-retry-on-error", expected: false },
   { fixture: "client-service-role.tsx", target: "apps/web/src/.semgrep-client.tsx", rule: "cleanmymap-no-service-role-in-client-component", expected: true },
   { fixture: "server-service-role.ts", target: "apps/web/src/.semgrep-server.ts", rule: "cleanmymap-no-service-role-in-client-component", expected: false },
   { fixture: "mobile-service-role.ts", target: "apps/mobile/.semgrep-mobile-positive.ts", rule: "cleanmymap-no-service-role-in-mobile", expected: true },

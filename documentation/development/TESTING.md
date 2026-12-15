@@ -2,6 +2,23 @@
 
 Guide canonique de validation du dépôt CleanMyMap.
 
+## Validation des bornes de ressources
+
+Pour une fonctionnalité nouvelle ou une modification significative concernée par
+le [contrat de défaillance bornée](../operations/platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources),
+tester les bornes applicables et justifier les dimensions sans objet. Couvrir
+selon le risque le cas nominal, les entrées invalides, la limite exacte et son
+dépassement, l'annulation, l'épuisement des tentatives et les erreurs permanentes.
+Vérifier le nombre d'appels et leur arrêt, la libération des ressources et le
+maintien des permissions, de l'idempotence et des données en mode dégradé.
+Pour les ressources partagées, exercer la concurrence pertinente dans un
+environnement isolé. Utiliser des dépendances simulées pour les pannes locales
+et les environnements éphémères pour les contrats réels nécessaires.
+
+Les tests de saturation, les tests de charge et les tests de concurrence
+destructifs sont interdits en production. Les contrôles statiques détectent des motifs explicites et ne
+prouvent pas à eux seuls le respect des budgets à l'exécution.
+
 ## Développement courant
 
 `DEVELOPMENT` est le mode par défaut. Choisir les contrôles selon le changement
