@@ -16,6 +16,9 @@ type BootstrapQueueRow = {
 };
 // Explicit administrator verification, separate from ordinary partner publication.
 const schema = z.object({ entryId: z.string().trim().min(1).max(255), organizerRef: z.string().trim().min(1).max(255), mandateVerified: z.literal(true), cleanMyMapFounderVerified: z.boolean().optional(), requestId: z.string().uuid() }).strict();
+const reviewSchema = z.object({ claimId: z.string().uuid(), approve: z.boolean(),
+  organizerRef: z.string().trim().min(1).max(255).nullable(), mandateVerified: z.boolean(),
+  founderVerified: z.boolean().default(false), requestId: z.string().uuid() }).strict();
 // Justification: mandate and applicant identity data must never enter a shared cache.
 function json(body: unknown, status = 200) { return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } }); }
 
@@ -27,6 +30,19 @@ export async function GET(request: Request) {
 
   try {
     const client = getSupabaseServerClient(true);
+    if (new URL(request.url).searchParams.get("view") === "claims") {
+      const { data, error } = await client.rpc("list_organization_directory_claims");
+      if (error) return json({ error: "Demandes indisponibles." }, 503);
+      const rows = (data ?? []) as { claim_id: string; entry_id: string; claimant: string; organization_name: string; organization_type: string; legal_identity: string | null }[];
+      const ids = [...new Set(rows.slice(0,100).map(row => row.claimant))];
+      const users = ids.length ? (await (await clerkClient()).users.getUserList({ userId: ids, limit: ids.length })).data : [];
+      return json({ claims: rows.slice(0,100).map(row => {
+        const user = users.find(item => item.id === row.claimant);
+        return { claimId: row.claim_id, entryId: row.entry_id, name: row.organization_name, type: row.organization_type,
+          legalIdentity: row.legal_identity, email: user?.emailAddresses.find(e => e.id === user.primaryEmailAddressId)?.emailAddress ?? null,
+          accountAvailable: Boolean(user) };
+      }), hasMore: rows.length > 100 });
+    }
     const { data: queue, error } = await client.rpc("list_organization_bootstrap_queue");
     if (error) return json({ error: "Demandes indisponibles." }, 503);
     const rows = (queue ?? []) as BootstrapQueueRow[];
@@ -58,7 +74,29 @@ export async function POST(request: Request) {
   if (!access.ok) return json({ error: "Accès refusé." }, access.status);
   const rate = await enforceServerRateLimitForAuthenticatedUser(request, access.userId, { limit: 5, window: 60 });
   if (rate) { rate.headers.set("Cache-Control", "private, no-store"); return rate; }
-  const parsed = schema.safeParse(await request.json().catch(() => null));
+  const body: unknown = await request.json().catch(() => null);
+  const review = reviewSchema.safeParse(body);
+  if (review.success) {
+    const c = review.data;
+    if (c.approve && (!c.mandateVerified || !c.organizerRef)) return json({ error: "Mandat vérifié requis." }, 400);
+    try {
+      const client = getSupabaseServerClient(true);
+      const queue = await client.rpc("list_organization_directory_claims");
+      const row = (queue.data as { claim_id: string; claimant: string; organization_type: string; organization_name: string; legal_identity: string | null }[] | null)?.find(x => x.claim_id === c.claimId);
+      if (queue.error || !row) return json({ error: "Demande indisponible." }, 409);
+      if (c.approve) {
+        if (c.founderVerified && row.organization_name.trim().toLowerCase() !== "cleanmymap") return json({ error: "Identité incompatible." }, 409);
+        if (row.legal_identity !== c.organizerRef) return json({ error: "Identité incompatible." }, 409);
+        await (await clerkClient()).users.getUser(row.claimant);
+        const organizer = await resolveActionOrganizer({ supabase: client, organizerType: row.organization_type === "association" ? "association" : "company", organizerId: c.organizerRef });
+        if (organizer.organizerId !== c.organizerRef) return json({ error: "Référence non vérifiée." }, 409);
+      }
+      const { error } = await client.rpc("review_organization_directory_claim", { p_claim: c.claimId, p_ref: c.organizerRef,
+        p_admin: access.userId, p_approve: c.approve, p_request: c.requestId, p_founder: c.approve && c.founderVerified });
+      return error ? json({ error: "Vérification refusée." }, error.code === "42501" ? 403 : 409) : json({ ok: true });
+    } catch { return json({ error: "Vérification indisponible." }, 503); }
+  }
+  const parsed = schema.safeParse(body);
   if (!parsed.success) return json({ error: "Mandat vérifié et référence obligatoires." }, 400);
   try {
     const client = getSupabaseServerClient(true);

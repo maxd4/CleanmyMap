@@ -82,7 +82,9 @@ export function AnnuaireSection({ initialTab }: { initialTab?: string | string[]
       const url = new URL(window.location.href);
       const tabs = url.searchParams.getAll("tab");
       setView(resolveAnnuaireView(tabs.length > 1 ? tabs : tabs[0], url.hash));
-      setSelectedDirectoryRef(null);
+      const entryId = url.searchParams.get("entryId");
+      setSelectedDirectoryRef(entryId && entryId.length <= 255 && resolveAnnuaireView(tabs.length > 1 ? tabs : tabs[0], url.hash) === "directory"
+        ? { annuaireEntryId: entryId } : null);
     };
     sync();
     window.addEventListener("popstate", sync);
@@ -97,6 +99,7 @@ export function AnnuaireSection({ initialTab }: { initialTab?: string | string[]
     setView(next);
     if (window.location.pathname !== "/sections/annuaire") return;
     const url = new URL(window.location.href);
+    url.searchParams.delete("entryId");
     const href = buildAnnuaireViewHref(url, next);
     if (href !== `${url.pathname}${url.search}${url.hash}`) window.history.pushState(null, "", href);
   }

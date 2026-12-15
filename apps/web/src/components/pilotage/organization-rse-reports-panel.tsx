@@ -16,6 +16,7 @@ type Props = {
   onFromChange: (value: string) => void;
   to: string;
   onToChange: (value: string) => void;
+  onImpactDraft?: () => void;
 };
 
 type Metric = { value: number | null; known: number; total: number; coverage?: number | null };
@@ -69,6 +70,19 @@ export function OrganizationRseReportsPanel(props: Props & { locale: "fr" | "en"
   const error = errorResult?.signature === signature ? errorResult.message : "";
   const busy = busySignature === signature;
   const canManage = workspace.role !== "member";
+  const [draftStatus, setDraftStatus] = useState<"saved" | "error" | null>(null);
+  const [draftBusy, setDraftBusy] = useState(false);
+  async function createImpactDraft() {
+    setDraftBusy(true); setDraftStatus(null);
+    try {
+      const response = await fetch("/api/organizations/environmental-reports", { method: "POST", cache: "no-store",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation: "impact_draft",
+          title: (isEn ? "Impact report " : "Bilan d’impact ") + from + " – " + to,
+          scope: { organizationId, siteId: siteId || null, campaignId: campaignId || null, from, to } }) });
+      if (!response.ok) throw Error();
+      setDraftStatus("saved"); props.onImpactDraft?.();
+    } catch { setDraftStatus("error"); } finally { setDraftBusy(false); }
+  }
   const labels = metricLabels[locale];
   const history = historyResult?.organizationId === organizationId ? historyResult.value : null;
   const historyError = historyErrorFor === organizationId;
@@ -244,6 +258,11 @@ export function OrganizationRseReportsPanel(props: Props & { locale: "fr" | "en"
     <div className="flex flex-wrap gap-2"><button type="button" disabled={!active || busy || !from || !to || (Boolean(compareFrom) !== Boolean(compareTo))} onClick={() => void load("summary")}>{text.calculate}</button>
       <button type="button" disabled={!active || busy || !from || !to || !canManage} onClick={() => void load("csv")}>{text.export}</button>
       <button type="button" disabled={!active || busy || !from || !to || !canManage} onClick={() => void generatePdf()}>{text.generatePdf}</button>
+      {(workspace.role === "owner" || workspace.role === "manager") && <button type="button" disabled={!active || draftBusy || !from || !to}
+        onClick={() => void createImpactDraft()}>{isEn ? "Create aggregate publication draft" : "Créer un brouillon d’impact agrégé"}</button>}
+      {draftStatus && <p role={draftStatus === "error" ? "alert" : "status"}>{draftStatus === "saved"
+        ? (isEn ? "Private draft created. Review it before publishing." : "Brouillon privé créé. Vérifiez-le avant publication.")
+        : (isEn ? "Draft unavailable. At least three eligible actions are required." : "Brouillon indisponible. Trois actions admissibles sont nécessaires.")}</p>}
     </div>
     {!canManage ? <p>{text.memberNote}</p> : null}
     {canManage ? <section aria-label={text.history} className="space-y-2"><h3 className="font-semibold">{text.history}</h3>{historyBusy ? <p role="status">{text.loading}</p> : null}{historyError ? <p role="alert">{text.unavailable}</p> : null}<ul className="space-y-2">{(history?.rows ?? []).map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 p-3"><span>{row.report} · {row.period} · {row.perimeter} · {row.generatedAt}</span><span className="flex gap-2"><a href={`/api/reports/generations/${encodeURIComponent(row.id)}/pdf?theme=impact`}>{text.download}</a><a href={`/api/reports/generations/${encodeURIComponent(row.id)}/csv`}>{text.downloadCsv}</a><button type="button" onClick={() => void replay(row.id)}>{text.replay}</button></span></li>)}</ul></section> : null}

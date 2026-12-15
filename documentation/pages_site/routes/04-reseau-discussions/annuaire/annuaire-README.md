@@ -140,3 +140,13 @@ validations de checkout ne constituent pas une preuve de déploiement ou de prod
 Les propositions, objectifs exclus et évolutions éventuelles sont séparés des
 fonctionnalités `CURRENT` dans les fiches liées.
 
+## Organisations administrées
+
+Une fiche partenaire publiée peut être revendiquée pour demander la
+vérification d’un mandat. La gestion apparaît uniquement aux responsables
+autorisés. Les sections Actions, Bilans d’impact et Engagements utilisent les
+projections publiques canoniques lorsqu’elles disposent de données. Les
+contributions publiques associées exigent leur consentement explicite. Le lien
+direct `?tab=directory&entryId=…` ouvre la fiche correspondante.
+Le contrat de persistance et de publication figure dans
+[enterprise-organizations-CURRENT](../../../../features/enterprise-organizations-CURRENT.md).

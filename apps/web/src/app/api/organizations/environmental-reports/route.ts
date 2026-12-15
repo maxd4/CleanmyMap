@@ -4,10 +4,15 @@ import { requireAuthenticatedAccess } from "@/lib/authz";
 import { enforceServerRateLimitForAuthenticatedUser } from "@/lib/rate-limit/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { projectEnvironmentalContributions } from "@/lib/organizations/environmental-contributions";
+import { organizationReportScopeSchema } from "@/lib/organizations/contracts";
+import { loadOrganizationReport } from "@/lib/organizations/report";
+import { summarizeOrganizationReport } from "@/lib/organizations/report-summary";
 export const runtime = "nodejs";
 // no-store and force-dynamic ensure revocation and membership changes take effect on the next request.
 export const dynamic = "force-dynamic";
 const command = z.discriminatedUnion("operation", [
+  z.object({ operation: z.literal("impact_draft"), scope: organizationReportScopeSchema,
+    title: z.string().trim().min(1).max(120) }).strict(),
   z.object({ operation: z.literal("version"), organizationId: z.string().uuid(), reportId: z.string().uuid().nullable(),
     title: z.string().trim().min(1).max(120), source: z.enum(["cleanmymap_2027","authorized_declarations"]),
     publish: z.boolean().default(false), expected: z.number().int().positive().nullable() }).strict(),
@@ -56,6 +61,17 @@ export async function POST(request: Request) {
   if (!parsed.success) return json({ error: "Paramètres invalides." }, 400);
   const c = parsed.data;
   const client = getSupabaseServerClient(true);
+  if (c.operation === "impact_draft") {
+    try {
+      const rows = await loadOrganizationReport(auth.actor, c.scope);
+      const s = summarizeOrganizationReport(rows);
+      const metrics = { actions: s.actions, massDeclaredKg: s.massDeclaredKg, butts: s.butts,
+        participationsCumulative: s.participationsCumulative, actionDurationMinutes: s.actionDurationMinutes };
+      const { data, error } = await client.rpc("create_organization_impact_report", { p_org: c.scope.organizationId,
+        p_actor: auth.actor, p_title: c.title, p_metrics: metrics });
+      return error ? failure(error) : json({ ok: true, id: data });
+    } catch { return json({ error: "Bilan indisponible ou périmètre refusé." }, 403); }
+  }
   const result = c.operation === "engagement"
     ? await client.rpc("set_environmental_engagement", { p_report: c.reportId, p_actor: auth.actor, p_active: c.active })
     : c.operation === "configure"

@@ -1,0 +1,38 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), rows: vi.fn(), contract: vi.fn(), dto: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc: mocks.rpc }) }));
+vi.mock("@/lib/actions/persistence/queries", () => ({ fetchActionRows: mocks.rows }));
+vi.mock("@/lib/actions/unified-source/contracts", () => ({ toActionContract: mocks.contract }));
+vi.mock("@/lib/actions/public-dto", () => ({ toPublicActionListItem: mocks.dto }));
+vi.mock("@/lib/organizations/environmental-contributions", () => ({ projectEnvironmentalContributions: vi.fn() }));
+beforeEach(() => { vi.resetAllMocks(); });
+describe("public organization directory", () => {
+  it("returns only canonical public action fields and never the raw record", async () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    mocks.rpc.mockImplementation(async (name: string) => name === "public_organization_directory_action_ids"
+      ? { data: [{ action_id: id }] } : { data: true });
+    mocks.rows.mockResolvedValue([{ id, private: "secret" }]);
+    mocks.contract.mockImplementation(x => x);
+    mocks.dto.mockReturnValue({ id, action_date: "2026-01-01", location_label: "Paris", private: "secret" });
+    const { GET } = await import("./route");
+    const response = await GET(new Request("https://example.test/api?entryId=entry&view=directory"));
+    expect(await response.json()).toEqual({ managed: true, actions: [{ id, date: "2026-01-01", location: "Paris" }] });
+    expect(mocks.rows).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ requirePublicCompletedActions: true }));
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+  it("fails closed when the publication scope is unavailable", async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
+    const { GET } = await import("./route");
+    expect((await GET(new Request("https://example.test/api?entryId=entry&view=directory"))).status).toBe(503);
+    expect(mocks.rows).not.toHaveBeenCalled();
+  });
+  it("rechecks contribution consent before returning associated actions", async () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    let scopes = 0;
+    mocks.rpc.mockImplementation(async (name: string) => name === "public_environmental_reports_by_entry"
+      ? { data: [{ id }] } : { data: ++scopes === 1 ? [{ report_id: id, action_id: id, phase: "post_action_complete" }] : [] });
+    mocks.rows.mockResolvedValue([]);
+    const { GET } = await import("./route");
+    expect((await GET(new Request("https://example.test/api?entryId=entry&view=contributions"))).status).toBe(503);
+  });
+});

@@ -134,3 +134,28 @@ contrôle de périmètre avant et après lecture. Seules les actions publiques
 approuvées et publiées sont agrégées. Les actions internes et leurs données ne
 figurent pas dans cette projection. La lecture est bornée à 500 actions par
 réponse et échoue explicitement au-delà.
+## Identité commune avec l’annuaire
+
+`organizations.partner_entry_id` est obligatoire et unique. La fiche du bloc 4
+reste la fiche partenaire canonique. Le bloc 1 ouvre cette fiche par son ID et
+les responsables peuvent modifier sa description et son site public. Le nom,
+la référence d’organisateur et les preuves de mandat restent contrôlés par le
+parcours de vérification. La projection publique utilise
+`CanonicalPublicEntityProjection`.
+
+Une revendication d’une fiche acceptée crée une demande privée en attente.
+L’administration vérifie le mandat et la référence dans le registre des
+organisateurs avant de créer l’organisation et son responsable dans une
+transaction. Une fiche déjà administrée suit le parcours d’invitation existant.
+Une demande seule n’accorde aucun droit. La révocation de la fiche source
+suspend l’accès à l’organisation. Le scénario CleanMyMap 2027 peut être
+initialisé après attestation explicite du fondateur par l’administration.
+
+Les bilans restent privés par défaut. Chaque version publiée est sélectionnée
+indépendamment et sa révocation la retire des lectures publiques. Un brouillon
+d’impact agrégé peut être créé depuis le périmètre RSE autorisé avec au moins
+trois actions admissibles. Il utilise la synthèse canonique et exclut les
+identifiants, les lignes individuelles et les PDF privés. Les engagements et
+les Cleanwalks associées suivent les règles de consentement et de visibilité
+des contributions. Les informations des membres et les données administratives
+restent privées.

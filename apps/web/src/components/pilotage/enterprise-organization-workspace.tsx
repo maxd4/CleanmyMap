@@ -7,6 +7,7 @@ import { OrganizationCollectionParticipation } from "@/components/pilotage/organ
 import { ActionCreationShell } from "@/components/actions/action-creation-shell";
 import type { ActionCreationShellProps } from "@/components/actions/action-creation-shell.types";
 import { OrganizationEnvironmentalReports } from "@/components/pilotage/organization-environmental-reports";
+import { OrganizationDirectoryProfile } from "@/components/pilotage/organization-directory-profile";
 import { OrganizationRseReportsPanel } from "@/components/pilotage/organization-rse-reports-panel";
 import { OrganizationOverviewPanel } from "@/components/pilotage/organization-overview-panel";
 import { OrganizationCampaignsPanel } from "@/components/pilotage/organization-campaigns-panel";
@@ -29,7 +30,7 @@ async function json(url: string, init?: RequestInit) {
 function post(command: Record<string,unknown>) {
   return json("/api/organizations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...command,requestId:crypto.randomUUID()})});
 }
-export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationContext=null}:{locale?:"fr"|"en";actionCreationContext?:ActionCreationContext|null}) {
+export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationContext=null,initialOrganizationId}:{locale?:"fr"|"en";actionCreationContext?:ActionCreationContext|null;initialOrganizationId?:string}) {
   const isEn=locale==="en";
   const roleLabels={owner:isEn?"Owner":"Responsable",manager:isEn?"Manager":"Gestionnaire",site_manager:isEn?"Site manager":"Gestionnaire de site",member:isEn?"Member":"Membre"};
   const ui=isEn?{
@@ -43,6 +44,7 @@ export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationConte
   const [workspaceScope,setWorkspaceScope]=useState("");
   const [offset,setOffset]=useState(0);
   const [refresh,setRefresh]=useState(0);
+  const [reportRevision,setReportRevision]=useState(0);
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -68,12 +70,12 @@ export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationConte
       if(controller.signal.aborted)return;
       const rows=organizationMembershipListSchema.parse(data.memberships);
       setMemberships(rows);
-      setSelected(prev=>rows.some(row=>row.organization_id===prev&&row.state==="active")?prev:rows.find(row=>row.state==="active")?.organization_id??"");
+      setSelected(prev=>rows.some(row=>row.organization_id===prev&&row.state==="active")?prev:rows.some(row=>row.organization_id===initialOrganizationId&&row.state==="active")?initialOrganizationId??"":rows.find(row=>row.state==="active")?.organization_id??"");
       setError("");
     }).catch(()=>{if(!controller.signal.aborted){setMemberships([]);setSelected("");setError(ui.unavailable);}})
       .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return()=>controller.abort();
-  },[refresh,ui.unavailable]);
+  },[refresh,ui.unavailable,initialOrganizationId]);
   useEffect(()=>{
     const controller=new AbortController();
     const scope=`${selected}|${offset}|${refresh}`;
@@ -98,7 +100,8 @@ export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationConte
       <button disabled={busy} onClick={()=>{setWorkspace(null);setRefresh(v=>v+1);}}>{ui.refresh}</button>
       {error?<p role="alert">{error}</p>:null}
     </CmmCard>
-    {workspace&&workspace.id===selected&&workspaceScope.startsWith(`${selected}|${offset}|`)?<><CmmCard className="space-y-3"><h2 className="font-bold">{workspace.name}</h2><p>{roleLabels[workspace.role]}</p></CmmCard>
+    {workspace&&workspace.id===selected&&workspaceScope.startsWith(`${selected}|${offset}|`)?<><CmmCard className="space-y-3"><h2 className="font-bold">{workspace.name}</h2><p>{roleLabels[workspace.role]}</p>
+      <OrganizationDirectoryProfile key={selected} organizationId={selected} locale={locale} canManage={workspace.role==="owner"||workspace.role==="manager"} /></CmmCard>
       <div role="tablist" aria-label={isEn?"Organization workspace":"Espace organisation"} className="flex flex-wrap gap-2">
         {([["team",isEn?"Team":"Équipe"],["collections",isEn?"Collections":"Collectes"],["sites",isEn?"Locations":"Établissements"],["campaigns",isEn?"Campaigns":"Campagnes"],["reports",isEn?"Impact reports":"Bilans RSE"],["opportunities",isEn?"Opportunities":"Opportunités"],["communication",isEn?"Communication":"Communication"],["overview",isEn?"Overview":"Vue d’ensemble"]] as const).map(([id,label])=><button key={id} type="button" role="tab" id={`enterprise-tab-${id}`} aria-controls={`enterprise-panel-${id}`} aria-selected={activeTab===id} tabIndex={activeTab===id?0:-1} onClick={()=>setActiveTab(id)} onKeyDown={event=>{const ids=["team","collections","sites","campaigns","reports","opportunities","communication","overview"] as const;let index=ids.indexOf(id);if(event.key==="Home")index=0;else if(event.key==="End")index=ids.length-1;else if(event.key==="ArrowRight"||event.key==="ArrowDown")index=(index+1)%ids.length;else if(event.key==="ArrowLeft"||event.key==="ArrowUp")index=(index+ids.length-1)%ids.length;else return;event.preventDefault();const target=ids[index];setActiveTab(target);event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`#enterprise-tab-${target}`)?.focus();}}>{label}</button>)}
       </div>
@@ -134,8 +137,8 @@ export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationConte
         {activeTab === "campaigns" ? <OrganizationCampaignsPanel workspace={workspace} locale={locale} busy={busy} onMutate={(organizationId,command)=>void mutate(organizationId,command)} /> : null}
       </section>
       <section role="tabpanel" id="enterprise-panel-reports" aria-labelledby="enterprise-tab-reports" hidden={activeTab!=="reports"}>
-        {activeTab === "reports" && <OrganizationEnvironmentalReports key={selected} organizationId={selected} locale={locale} canManage={workspace.role === "owner" || workspace.role === "manager"} />}
-        {activeTab === "reports" ? <OrganizationRseReportsPanel key={`${selected}|${workspace.site_id ?? ""}`} locale={locale} active organizationId={selected} workspace={workspace} siteId={siteId} onSiteChange={setSiteId} campaignId={campaignId} onCampaignChange={setCampaignId} from={from} onFromChange={setFrom} to={to} onToChange={setTo} /> : null}
+        {activeTab === "reports" && <OrganizationEnvironmentalReports key={selected + ":" + reportRevision} organizationId={selected} locale={locale} canManage={workspace.role === "owner" || workspace.role === "manager"} />}
+        {activeTab === "reports" ? <OrganizationRseReportsPanel key={`${selected}|${workspace.site_id ?? ""}`} locale={locale} active organizationId={selected} workspace={workspace} siteId={siteId} onSiteChange={setSiteId} campaignId={campaignId} onCampaignChange={setCampaignId} from={from} onFromChange={setFrom} to={to} onToChange={setTo} onImpactDraft={()=>setReportRevision(v=>v+1)} /> : null}
       </section><section role="tabpanel" id="enterprise-panel-opportunities" aria-labelledby="enterprise-tab-opportunities" hidden={activeTab!=="opportunities"}>{activeTab === "opportunities" ? <EnterpriseOpportunitiesPanel locale={locale} /> : null}</section><section role="tabpanel" id="enterprise-panel-communication" aria-labelledby="enterprise-tab-communication" hidden={activeTab!=="communication"}>{activeTab === "communication" ? <EnterpriseCommunicationPanel workspace={workspace} locale={locale} onOpenReports={() => setActiveTab("reports")} /> : null}</section></>:null}
   </div>;
 }

@@ -12,6 +12,49 @@ type Application = {
   applicantEmail: string | null;
   applicantAccountAvailable: boolean;
 };
+type Claim = { claimId: string; entryId: string; name: string; type: string; legalIdentity: string | null; email: string | null; accountAvailable: boolean };
+
+function DirectoryClaimReview({ locale }: { locale: "fr" | "en" }) {
+  const fr = locale === "fr";
+  const [claims, setClaims] = useState<Claim[]>([]);
+  const [selected, setSelected] = useState("");
+  const [verified, setVerified] = useState(false);
+  const [founder, setFounder] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/admin/organizations/bootstrap?view=claims", { cache: "no-store", signal: controller.signal })
+      .then(r => { if (!r.ok) throw Error(); return r.json(); })
+      .then(data => setClaims(data.claims)).catch(() => { if (!controller.signal.aborted) setError(true); });
+    return () => controller.abort();
+  }, []);
+  const claim = claims.find(row => row.claimId === selected);
+  async function review(approve: boolean) {
+    if (!claim || (approve && (!verified || !claim.accountAvailable || !claim.legalIdentity))) return;
+    setBusy(true); setError(false);
+    try {
+      const r = await fetch("/api/admin/organizations/bootstrap", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ claimId: claim.claimId, approve, mandateVerified: verified,
+          organizerRef: approve ? claim.legalIdentity : null, founderVerified: founder, requestId: crypto.randomUUID() }) });
+      if (!r.ok) throw Error();
+      setClaims(rows => rows.filter(row => row.claimId !== claim.claimId)); setSelected(""); setVerified(false); setFounder(false);
+    } catch { setError(true); } finally { setBusy(false); }
+  }
+  return <section className="space-y-2"><h3>{fr ? "Revendications de fiches" : "Directory claims"}</h3>
+    {error && <p role="alert">{fr ? "Demandes indisponibles ou refusées." : "Requests unavailable or refused."}</p>}
+    {claims.length > 0 && <label>{fr ? "Demande" : "Request"} <select value={selected} onChange={e => { setSelected(e.target.value); setVerified(false); setFounder(false); }}>
+      <option value="">—</option>{claims.map(row => <option key={row.claimId} value={row.claimId}>{row.name} · {row.email ?? "NA"}</option>)}
+    </select></label>}
+    {claim && <div><p>{claim.type} · {claim.legalIdentity ?? "NA"} · {claim.email ?? "NA"}</p>
+      <label><input type="checkbox" checked={verified} onChange={e => setVerified(e.target.checked)} /> {fr ? "Mandat et identité vérifiés" : "Mandate and identity verified"}</label>
+      {claim.name.trim().toLowerCase() === "cleanmymap" && <label><input type="checkbox" checked={founder} onChange={e => setFounder(e.target.checked)} />
+        {fr ? "Fondateur vérifié et publication du scénario 2027 autorisée" : "Founder verified and 2027 scenario publication authorized"}</label>}
+      <button disabled={busy || !verified || !claim.accountAvailable || !claim.legalIdentity} onClick={() => void review(true)}>{fr ? "Approuver" : "Approve"}</button>
+      <button disabled={busy} onClick={() => void review(false)}>{fr ? "Refuser" : "Reject"}</button>
+    </div>}
+  </section>;
+}
 
 export function OrganizationBootstrapReviewPanel({ locale = "fr" }: { locale?: "fr" | "en" }) {
   const isEn = locale === "en";
@@ -77,6 +120,7 @@ export function OrganizationBootstrapReviewPanel({ locale = "fr" }: { locale?: "
   }
 
   return <CmmCard className="space-y-4">
+    <DirectoryClaimReview locale={locale} />
     <h2 className="text-lg font-bold">{copy.heading}</h2>
     {loading ? <p role="status">{copy.loading}</p> : null}
     {!loading && !applications.length && !error ? <p>{copy.empty}</p> : null}

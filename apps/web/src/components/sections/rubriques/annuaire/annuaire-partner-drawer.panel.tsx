@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { projectPublicEntity,type CanonicalPublicEntityProjection,type CanonicalPublicEntityRef } from "@/lib/partners/public-entity-projection";
 import { PublicEntityDetails } from "./public-entity-details";
 import { PublicDirectoryDetails } from "./public-directory-details";
+import { OrganizationPublicSections } from "./organization-public-sections";
 
 type DrawerCommonProps = { entry: EnrichedAnnuaireEntry; fr: boolean };
 
@@ -214,7 +215,11 @@ export function AnnuairePartnerDrawerPanel({
           onClose={onClose}
         />:<div className="flex items-start justify-between gap-3 border-b border-[var(--cmm-surface-border)] p-5"><div><span className="block text-xs font-semibold cmm-text-primary">{fr ? "Ressource éditoriale" : "Editorial resource"}</span><h2 id={drawerTitleId} className="text-xl font-bold cmm-text-primary">{projection?.identity.name}</h2></div><CmmButton ref={closeButtonRef} type="button" tone="tertiary" onClick={onClose} ariaLabel={fr?"Fermer la fiche":"Close profile"}><X size={20} aria-hidden="true"/></CmmButton></div>}
         <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-6">
-          {projection ? <PublicEntityDetails projection={projection} fr={fr} onOpen={onOpenEntity}/> : entry?<PublicDirectoryDetails entry={entry} fr={fr} />:null}
+          {projection?.directoryEntry?.provenance === "published_partner" ? <section><h3 className="font-semibold">{fr ? "Présentation" : "Overview"}</h3>
+            <PublicEntityDetails projection={projection} fr={fr} onOpen={onOpenEntity}/></section> :
+            projection ? <PublicEntityDetails projection={projection} fr={fr} onOpen={onOpenEntity}/> : entry?<PublicDirectoryDetails entry={entry} fr={fr} />:null}
+          {projection?.directoryEntry?.provenance === "published_partner" &&
+            <OrganizationPublicSections key={projection.directoryEntry.id} entryId={projection.directoryEntry.id} kind={projection.directoryEntry.kind} fr={fr} />}
         </div>
         {entry?<AnnuaireDrawerFooter
           entry={entry}

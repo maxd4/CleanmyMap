@@ -80,6 +80,20 @@ const MULTISESSION_PROOFS = new Map([
 // references. A test may read shared tables without owning every contract on
 // those tables; only declared objects participate in migration selection.
 export const SQL_PROOF_OBJECTS = new Map([
+  ["apps/web/supabase/tests/organization-directory-convergence.pgtap.sql", [
+    "public.organization_directory_claims",
+    "public.request_organization_directory_claim",
+    "public.list_organization_directory_claims",
+    "public.review_organization_directory_claim",
+    "public.read_organization_directory_profile",
+    "public.update_organization_directory_profile",
+    "public.public_organization_directory_action_ids",
+    "public.organization_directory_access",
+    "public.public_organization_directory_managed",
+    "public.create_organization_impact_report",
+    "public.organization_environmental_report_versions",
+    "public.initialize_cleanmymap_environmental_report",
+  ]],
   ["apps/web/supabase/tests/action-attendance-multiple-team-leaders.pgtap.sql", [
     "public.action_field_role_assignments",
     "public.reconcile_action_field_roles_for_entry",

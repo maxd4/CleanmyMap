@@ -45,6 +45,7 @@ export async function projectEnvironmentalContributions<T extends { id: string }
   if (JSON.stringify(initial) !== JSON.stringify(final)) throw Error("Contribution scope changed");
   const scenarios = new Map<number, ReturnType<typeof resolveAiCollectionProjection>>();
   return reports.map(report => {
+    if ("aggregate" in report && z.object({ source: z.literal("organization_impact") }).safeParse(report.aggregate).success) return report;
     const scoped = final.filter(x => x.report_id === report.id).flatMap(x => {
       const contract = contracts.get(x.action_id);
       return contract?.type === "action" && contract.status === "approved" &&

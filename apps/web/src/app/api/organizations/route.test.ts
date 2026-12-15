@@ -7,7 +7,9 @@ const mocks = vi.hoisted(() => ({
   readOrganization: vi.fn(),
   readOrganizationCampaignCalendar: vi.fn(),
   mutateOrganization: vi.fn(),
+  rpc: vi.fn(),
 }));
+vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc: mocks.rpc }) }));
 
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: mocks.requireAuthenticatedAccess }));
 vi.mock("@/lib/rate-limit/server", () => ({ enforceServerRateLimitForAuthenticatedUser: mocks.rateLimit }));
@@ -31,6 +33,27 @@ beforeEach(() => {
 afterEach(() => vi.clearAllMocks());
 
 describe("/api/organizations", () => {
+  it("binds directory claims to the session and never accepts a claimant from the browser", async () => {
+    const { POST } = await import("./route");
+    mocks.rpc.mockResolvedValue({ data: "claim-id", error: null });
+    const request = (body: object) => new Request("https://example.test/api/organizations", {
+      method: "POST", body: JSON.stringify(body) });
+    expect((await POST(request({ operation: "claim_directory", entryId: "entry", actor: "other" }))).status).toBe(400);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect((await POST(request({ operation: "claim_directory", entryId: "entry" }))).status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("request_organization_directory_claim", { p_entry: "entry", p_actor: "clerk-session-user" });
+  });
+  it("denies directory access and rejects unsafe public URLs", async () => {
+    const { GET, POST } = await import("./route");
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
+    const denied = await GET(new Request("https://example.test/api/organizations?view=directory_profile&organizationId=00000000-0000-4000-8000-000000000001"));
+    expect(denied.status).toBe(403);
+    mocks.rpc.mockClear();
+    const invalid = await POST(new Request("https://example.test/api/organizations", { method: "POST", body: JSON.stringify({
+      operation: "update_directory", organizationId: "00000000-0000-4000-8000-000000000001", description: "Public", websiteUrl: "javascript:alert(1)" }) }));
+    expect(invalid.status).toBe(400);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
   it("refuses anonymous reads before loading organization data", async () => {
     mocks.requireAuthenticatedAccess.mockResolvedValue({ ok: false, status: 401 });
     const { GET } = await import("./route");

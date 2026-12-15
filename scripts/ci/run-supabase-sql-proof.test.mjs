@@ -114,6 +114,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "apps/web/supabase/tests/gps-point-lifecycle-boundary.pgtap.sql",
     "apps/web/supabase/tests/newsletter-server-boundary.pgtap.sql",
     "apps/web/supabase/tests/notifications-decision-boundary.pgtap.sql",
+    "apps/web/supabase/tests/organization-directory-convergence.pgtap.sql",
     "apps/web/supabase/tests/organization-environmental-contributions.pgtap.sql",
     "apps/web/supabase/tests/organization-environmental-reports.pgtap.sql",
     "apps/web/supabase/tests/pedestrian-observation-cache-lease-atomicity.pgtap.sql",

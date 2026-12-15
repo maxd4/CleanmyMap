@@ -3,12 +3,16 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 
 const aggregate = z.object({
-  source: z.enum(["cleanmymap_2027","authorized_declarations"]),
+  source: z.enum(["cleanmymap_2027","authorized_declarations","organization_impact"]),
   status: z.string(), carbonKg: z.number().nullable(),
   carbonLowKg: z.number().optional(), carbonHighKg: z.number().optional(), tokens: z.number().optional(),
   wasteTargetKg: z.number().nullable(), buttsTarget: z.number().nullable(),
   personHoursTarget: z.number().nullable(), financialTargetEur: z.number().nullable(),
   realized: z.null(), paidEur: z.null(),
+  impact: z.object({ actions: z.number(), massDeclaredKg: z.object({ value: z.number().nullable(), known: z.number(), total: z.number() }),
+    butts: z.object({ value: z.number().nullable(), known: z.number(), total: z.number() }),
+    participationsCumulative: z.object({ value: z.number().nullable(), known: z.number(), total: z.number() }),
+    actionDurationMinutes: z.object({ value: z.number().nullable(), known: z.number(), total: z.number() }) }).optional(),
 });
 const report = z.object({ id: z.string().uuid(), title: z.string(), version: z.number().int().positive(),
   aggregate, published: z.boolean().nullable().optional(), organizationName: z.string().optional(),
@@ -27,6 +31,17 @@ function display(n: number | null | undefined, locale: "fr" | "en") {
 }
 export function EnvironmentalReportSummary({ row, locale }: { row: Report; locale: "fr" | "en" }) {
   const fr = locale === "fr"; const a = row.aggregate; const p = row.progress;
+  if (a.source === "organization_impact") return <article className="space-y-2 border rounded p-3">
+    <h3 className="font-semibold">{row.title} · v{row.version}</h3>
+    <p>{fr ? "Bilan d’impact agrégé" : "Aggregate impact report"}</p>
+    {a.impact && <dl>
+      <div><dt>{fr ? "Actions terminées" : "Completed actions"}</dt><dd>{display(a.impact.actions, locale)}</dd></div>
+      {([[a.impact.massDeclaredKg, fr ? "Masse déclarée (kg)" : "Reported mass (kg)"],
+        [a.impact.butts, fr ? "Mégots" : "Butts"], [a.impact.participationsCumulative, fr ? "Participations cumulées" : "Cumulative participations"],
+        [a.impact.actionDurationMinutes, fr ? "Durées des actions (min)" : "Action durations (min)"]] as const).map(([metric, label]) =>
+        <div key={label}><dt>{label}</dt><dd>{display(metric.value, locale)} · {metric.known}/{metric.total}</dd></div>)}
+    </dl>}
+  </article>;
   function remaining(target: number | null, metric: { value: number | null; known: number; total: number } | undefined) {
     if (target === null || !metric || metric.known !== metric.total) return "NA";
     return display(Math.max(0, target - (metric.value ?? 0)), locale);
@@ -96,7 +111,7 @@ export function OrganizationEnvironmentalReports({ organizationId, locale, canMa
       <button disabled={busy}>{fr ? "Créer un bilan privé" : "Create private report"}</button>
     </form>
     {rows.map(row => <div key={row.id + ":" + row.version}><EnvironmentalReportSummary row={row} locale={locale} />
-      <button disabled={busy} onClick={() => void send({ operation: "configure", reportId: row.id,
+      {row.aggregate.source !== "organization_impact" && <><button disabled={busy} onClick={() => void send({ operation: "configure", reportId: row.id,
         open: !row.open, invitee: null, allow: null })}>
         {row.open ? (fr ? "Fermer les contributions" : "Close contributions") : (fr ? "Ouvrir les contributions" : "Open contributions")}
       </button>
@@ -105,18 +120,18 @@ export function OrganizationEnvironmentalReports({ organizationId, locale, canMa
         <button disabled={busy}>{fr ? "Autoriser" : "Authorize"}</button>
         <button type="button" disabled={busy || !invitee.trim()} onClick={() => void send({ operation: "configure", reportId: row.id, open: Boolean(row.open), invitee, allow: false })}>
           {fr ? "Révoquer l’autorisation" : "Revoke access"}</button>
-      </form>
+      </form></>}
       <button disabled={busy} onClick={() => void send({ operation: "publication", reportId: row.id, version: row.published ? null : row.version })}>
         {row.published ? (fr ? "Révoquer la publication" : "Revoke publication") : (fr ? "Publier cette version" : "Publish this version")}
       </button>
-      <button disabled={busy} onClick={() => void send({ operation: "version", reportId: row.id, title: row.title,
+      {row.aggregate.source !== "organization_impact" && <button disabled={busy} onClick={() => void send({ operation: "version", reportId: row.id, title: row.title,
         source: row.aggregate.source, expected: Math.max(...rows.filter(r => r.id === row.id).map(r => r.version)), publish: false })}>
         {fr ? "Créer une nouvelle version" : "Create new version"}
-      </button>
+      </button>}
     </div>)}
   </section>;
 }
-export function PublicEnvironmentalReports({ locale = "fr", organizationId, entryId }: { locale?: "fr" | "en"; organizationId?: string; entryId?: string }) {
+export function PublicEnvironmentalReports({ locale = "fr", organizationId, entryId, section }: { locale?: "fr" | "en"; organizationId?: string; entryId?: string; section?: "reports" | "engagements" }) {
   const [rows, setRows] = useState<Report[]>([]); const [error, setError] = useState(false);
   const [active, setActive] = useState<string[]>([]); const [message, setMessage] = useState(""); const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -140,12 +155,14 @@ export function PublicEnvironmentalReports({ locale = "fr", organizationId, entr
       setMessage(""); setRevision(v => v + 1);
     } catch { setMessage(locale === "fr" ? "Connexion requise ou engagement indisponible." : "Sign in required or engagement unavailable."); }
   }
-  return <section className="space-y-3"><h2 className="font-bold">{locale === "fr" ? "Bilans environnementaux publics" : "Public environmental reports"}</h2>
+  const visible = section === "engagements" ? rows.filter(row => row.open || active.includes(row.id)) : rows;
+  if (section && !error && !visible.length) return null;
+  return <section className="space-y-3"><h2 className="font-bold">{section === "engagements" ? (locale === "fr" ? "Engagements" : "Commitments") : (locale === "fr" ? "Bilans environnementaux publics" : "Public environmental reports")}</h2>
     {error && <p role="alert">{locale === "fr" ? "Service indisponible." : "Service unavailable."}</p>}
     {!error && rows.length === 0 && <p>{locale === "fr" ? "Aucun bilan public disponible." : "No public reports available."}</p>}
     {message && <p role="alert">{message}</p>}
-    {rows.map(row => <div key={row.id + ":" + row.version}><EnvironmentalReportSummary row={row} locale={locale} />
-      {(row.open || active.includes(row.id)) && <button onClick={() => void engage(row.id)}>{active.includes(row.id) ? (locale === "fr" ? "Quitter cet engagement" : "Leave this commitment")
+    {visible.map(row => <div key={row.id + ":" + row.version}>{section === "engagements" ? <h3>{row.title}</h3> : <EnvironmentalReportSummary row={row} locale={locale} />}
+      {section !== "reports" && (row.open || active.includes(row.id)) && <button onClick={() => void engage(row.id)}>{active.includes(row.id) ? (locale === "fr" ? "Quitter cet engagement" : "Leave this commitment")
         : (locale === "fr" ? "Rejoindre cet engagement" : "Join this commitment")}</button>}</div>)}
   </section>;
 }
