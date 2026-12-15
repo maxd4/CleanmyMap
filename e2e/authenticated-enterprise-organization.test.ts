@@ -315,7 +315,7 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(publicRow).toHaveCount(0);
     const linkForm = collectionPanel.getByLabel(/Action admissible|Eligible action/).locator("xpath=ancestor::form[1]");
     await linkForm.getByLabel(/Action admissible|Eligible action/).selectOption(actionId);
-    await linkForm.getByLabel(/^Établissement$|^Site$/).selectOption(localSiteId);
+    await linkForm.locator("select").nth(1).selectOption(localSiteId);
     const relinked = page.waitForResponse(response => response.request().method() === "POST"
       && new URL(response.url()).pathname === "/api/organizations"
       && response.request().postDataJSON()?.operation === "link_action");
