@@ -484,8 +484,12 @@ export async function exerciseEnterpriseOrganization({ page, browser }: { page: 
     const invitationForm = page.locator('input[type="email"]').locator("xpath=ancestor::form[1]");
     await invitationForm.locator("select").nth(0).selectOption("site_manager");
     await invitationForm.locator("select").nth(1).selectOption({ label: "E2E Local" });
+    const invitationResponse = page.waitForResponse(response => response.request().method() === "POST"
+      && new URL(response.url()).pathname === "/api/organizations"
+      && response.request().postDataJSON()?.operation === "invite");
     await page.getByRole("button", { name: /Inviter|Invite/ }).click();
-    await expect(page.getByText(/Compte sans nom.*(Gestionnaire de site|Site manager).*pending/)).toBeVisible();
+    expect((await invitationResponse).status()).toBe(200);
+    await expect(page.getByRole("listitem").filter({ hasText: /(?:Gestionnaire de site|Site manager).*pending/ })).toBeVisible();
 
     await memberPage.goto("/dashboard");
     const memberWorkspaceLink = memberPage.getByRole("link", { name: /Espace entreprise|Organization workspace/ });
@@ -700,8 +704,8 @@ export async function exerciseEnterpriseOrganization({ page, browser }: { page: 
       ] : []),
       ...(allActionList ? [{ label: "actions", sql: `delete from public.actions where id in (${allActionList});` }] : []),
       { label: "action_organizations", sql: `delete from public.action_organizations where organization_id in (${orgIdList});` },
-      { label: "organization_sites", sql: `delete from public.organization_sites where organization_id in (${orgIdList});` },
       { label: "organization_memberships", sql: `delete from public.organization_memberships where organization_id in (${orgIdList});` },
+      { label: "organization_sites", sql: `delete from public.organization_sites where organization_id in (${orgIdList});` },
       { label: "organizations", sql: `delete from public.organizations where id in (${orgIdList});` },
       { label: "organizer_directory_entries", sql: `delete from public.organizer_directory_entries where id in (${organizerRefList});` },
       { label: "partner_annuaire_entries", sql: `delete from public.partner_annuaire_entries where id in (${entryIdList});` },
