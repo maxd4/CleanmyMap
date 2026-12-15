@@ -6,7 +6,7 @@ import { PersonalAiImportClient } from "./personal-ai-import-client";
 import { PersonalAiCcusageImport } from "./personal-ai-ccusage-import";
 import { PersonalAiInferenceImport } from "./personal-ai-inference-import";
 import { PersonalAiCacheResults, type CacheGroup } from "./personal-ai-cache-results";
-import { splitFromCounters, splitFromPercentages, tokenCount, tokenTotal, type TokenSplit } from "@/lib/environmental-impact-estimator/cleanmymap-token-split";
+import { resolveTokenBreakdown, splitFromCounters, tokenCount, tokenTotal, type TokenSplit } from "@/lib/environmental-impact-estimator/cleanmymap-token-split";
 import type { PersonalAiImportRow } from "@/lib/environmental-impact-estimator/ai-personal-import";
 import type { CcusageReport } from "@/lib/environmental-impact-estimator/cleanmymap-ccusage";
 import { listHybridScenarioModelOptions } from "@/lib/environmental-impact-estimator/cleanmymap-hybrid-scenario";
@@ -14,17 +14,12 @@ import { TokenVolumeInput } from "./token-volume-input";
 
 const inputStyle = "w-full min-w-0 rounded border border-slate-300 bg-white px-2 py-1.5 text-slate-950";
 function requiredCount(s: string) { if (!s.trim()) throw new Error("UNKNOWN"); return tokenCount(Number(s)); }
-function numeric(s: string) { if (!s.trim()) throw new Error("UNKNOWN"); return Number(s); }
 function CountField({ label, value, setValue, step = "1", max }: { label: string; value: string; setValue: (v: string) => void; step?: string; max?: number }) {
   return <label className="grid gap-1 text-sm min-w-0">{label}<input type="number" min="0" max={max} step={step} value={value} onChange={e => setValue(e.target.value)} className={inputStyle}/></label>;
 }
-function TokenField({ label, value, setValue, isFrench, referenceTotal, denominatorLabel, percentage = false }: { label: string; value: string; setValue: (v: string) => void; isFrench: boolean; referenceTotal?: number | null; denominatorLabel?: string; percentage?: boolean }) {
+function TokenField({ label, value, setValue, isFrench }: { label: string; value: string; setValue: (v: string) => void; isFrench: boolean }) {
   const parsed = value.trim() ? Number(value) : null;
-  let effective: number | null = Number.isSafeInteger(parsed) ? parsed : null;
-  if (percentage && referenceTotal !== null && referenceTotal !== undefined && Number.isFinite(parsed)) {
-    try { effective = splitFromPercentages(referenceTotal, Number(parsed), 0).read; } catch { effective = null; }
-  }
-  return <TokenVolumeInput label={label} value={effective} onChange={next => { if (!percentage) setValue(next === null ? "" : String(next)); }} locale={isFrench ? "fr" : "en"} allowPercent={referenceTotal !== undefined} referenceTotal={referenceTotal ?? null} denominatorLabel={denominatorLabel} initialUnit={percentage ? "PERCENT" : undefined} initialAmount={percentage ? value : undefined} onPercentChange={percentage ? next => setValue(next === null ? "" : String(next)) : undefined}/>;
+  return <TokenVolumeInput label={label} value={Number.isSafeInteger(parsed) ? parsed : null} onChange={next => setValue(next === null ? "" : String(next))} locale={isFrench ? "fr" : "en"}/>;
 }
 function SplitSummary({ split, isFrench }: { split: TokenSplit; isFrench: boolean }) {
   const fr = isFrench; const total = tokenTotal(split); const fmt = new Intl.NumberFormat(fr ? "fr-FR" : "en-US");
@@ -41,16 +36,34 @@ function ManualTokens({ isFrench, percentages }: { isFrench: boolean; percentage
   const [write, setWrite] = useState("");
   const [reasoning, setReasoning] = useState("");
   const [model, setModel] = useState("");
+  const [cacheIsPercent, setCacheIsPercent] = useState(true);
+  const [outputIsPercent, setOutputIsPercent] = useState(true);
+  let allocated: (number | null)[] = [null, null];
   let split: TokenSplit | null = null; let count: number | null = null;
   try {
-    split = percentages ? splitFromPercentages(requiredCount(total), numeric(cache), numeric(output)) : { processed: requiredCount(processed), read: requiredCount(cache), output: requiredCount(output) };
+    if (percentages) {
+      const totalCount = total.trim() ? requiredCount(total) : null;
+      const percent = (s: string) => s.trim() ? Number(s.replace(",", ".")) : null;
+      allocated = resolveTokenBreakdown(totalCount, [cacheIsPercent || !cache.trim() ? null : requiredCount(cache), outputIsPercent || !output.trim() ? null : requiredCount(output)],
+        [cacheIsPercent ? percent(cache) : null, outputIsPercent ? percent(output) : null]);
+      if (totalCount === null || allocated[0] == null || allocated[1] == null) throw new Error("UNKNOWN");
+      split = { processed: totalCount - allocated[0] - allocated[1], read: allocated[0], output: allocated[1] };
+    } else split = { processed: requiredCount(processed), read: requiredCount(cache), output: requiredCount(output) };
     if (!percentages && ((write.trim() && requiredCount(write) > split.processed) || (reasoning.trim() && requiredCount(reasoning) > split.output))) throw new Error("SUBSET");
     const sum = tokenTotal(split); count = requests.trim() ? requiredCount(requests) : null;
     if (count === 0 && sum > 0) throw new Error("COUNT");
   } catch { split = null; }
+  function percentageField(label: string, index: number, raw: string, setRaw: (value: string) => void, isPercent: boolean, setPercent: (value: boolean) => void) {
+    const reference = total.trim() && Number.isSafeInteger(Number(total)) && Number(total) >= 0 ? Number(total) : null;
+    return <TokenVolumeInput label={label} value={allocated[index] ?? null} locale={fr ? "fr" : "en"} allowPercent referenceTotal={reference}
+      denominatorLabel={fr ? "% des tokens totaux" : "% of total tokens"} initialUnit={isPercent ? "PERCENT" : undefined} initialAmount={isPercent ? raw : undefined}
+      onChange={value => { if (!isPercent) setRaw(value === null ? "" : String(value)); }}
+      onPercentChange={value => { if (isPercent) setRaw(value === null ? "" : String(value)); }}
+      onUnitChange={unit => { if (unit === "PERCENT") { setPercent(true); setRaw(""); } else if (isPercent) { setPercent(false); setRaw(allocated[index] == null ? "" : String(allocated[index])); } }} />;
+  }
   return <div className="space-y-3">
     <label className="grid gap-1 text-sm min-w-0">{fr ? "Modèle du référentiel architectural" : "Model from the architectural registry"}<select value={model} onChange={event => setModel(event.target.value)} className={inputStyle}><option value="">{fr ? "Inconnu : résultat hybride NA" : "Unknown: hybrid result NA"}</option>{listHybridScenarioModelOptions().map(option => <option key={option.id} value={option.id}>{option.name}{option.requiresReferenceShape ? (fr ? ` · plage EcoLogits (${option.warningCodes.join(", ")}), hypothèse GQA explicite requise` : ` · EcoLogits range (${option.warningCodes.join(", ")}); explicit GQA assumption required`) : ""}</option>)}</select></label>
-    {percentages ? <><TokenField label={fr ? "Total de tokens" : "Total tokens"} value={total} setValue={setTotal} isFrench={fr}/><div className="grid grid-cols-2 gap-2"><TokenField label={fr ? "Cache lu" : "Cache read"} value={cache} setValue={setCache} isFrench={fr} referenceTotal={total.trim() ? Number(total) : null} denominatorLabel={fr ? "% des tokens totaux" : "% of total tokens"} percentage/><TokenField label={fr ? "Sortie" : "Output"} value={output} setValue={setOutput} isFrench={fr} referenceTotal={total.trim() ? Number(total) : null} denominatorLabel={fr ? "% des tokens totaux" : "% of total tokens"} percentage/></div><p className="text-xs">{fr ? "Entrée traitée = total − cache lu − sortie. Les arrondis entiers conservent le total. La ventilation reste hypothétique." : "Processed input = total − cache read − output. Integer rounding preserves the total. The split remains hypothetical."}</p></> : <>
+{percentages ? <><TokenField label={fr ? "Total de tokens" : "Total tokens"} value={total} setValue={setTotal} isFrench={fr}/><div className="grid grid-cols-2 gap-2">{percentageField(fr ? "Cache lu" : "Cache read", 0, cache, setCache, cacheIsPercent, setCacheIsPercent)}{percentageField(fr ? "Sortie" : "Output", 1, output, setOutput, outputIsPercent, setOutputIsPercent)}</div><p className="text-xs">{fr ? "Entrée traitée = total − cache lu − sortie. Les arrondis entiers conservent le total. La ventilation reste hypothétique." : "Processed input = total − cache read − output. Integer rounding preserves the total. The split remains hypothetical."}</p></> : <>
       <div className="grid gap-2 sm:grid-cols-3"><TokenField label={fr ? "Entrée traitée (cache écrit inclus)" : "Processed input (incl. cache writes)"} value={processed} setValue={setProcessed} isFrench={fr}/><TokenField label={fr ? "Cache lu" : "Cache read"} value={cache} setValue={setCache} isFrench={fr}/><TokenField label={fr ? "Sortie (raisonnement inclus)" : "Output (incl. reasoning)"} value={output} setValue={setOutput} isFrench={fr}/></div>
       <details className="text-sm"><summary className="cursor-pointer">{fr ? "Ventilation avancée" : "Advanced breakdown"}</summary><div className="grid gap-2 sm:grid-cols-2 mt-2"><TokenField label={fr ? "Dont cache écrit (facultatif)" : "Of which cache writes (optional)"} value={write} setValue={setWrite} isFrench={fr}/><TokenField label={fr ? "Dont raisonnement (facultatif)" : "Of which reasoning (optional)"} value={reasoning} setValue={setReasoning} isFrench={fr}/></div><p className="text-xs">{fr ? "Sous-ensembles, non additionnés aux trois compteurs." : "Subsets, not added to the three counters."}</p></details>
     </>}

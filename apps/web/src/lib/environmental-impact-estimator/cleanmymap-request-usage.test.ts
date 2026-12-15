@@ -61,6 +61,30 @@ describe("physical inference energy from explicit request records", () => {
     expect(report.memoryCapacity.maxKvCacheBytesAtReferenceBatch).toBeNull();
     expect(report.qualifications).toContain("KV_PRECISION_CONFLICTS_WITH_CONFIGURATION");
   });
+  it.each([4, 8, 16])("uses imported %i-bit KV precision for both memory and energy when the catalog does not document it", (bits) => {
+    const report = estimatePhysicalInferences([{ ...rec(`kv-${bits}`, 1000, 100), kvPrecisionBits: bits }]);
+    const reference = estimatePhysicalInferences([{ ...rec("reference", 1000, 100), kvPrecisionBits: 16 }]);
+    expect(report.energyStatus).toBe("COMPLETE");
+    expect(report.qualifications).not.toContain("KV_PRECISION_CONFLICTS_WITH_CONFIGURATION");
+    expect(report.memoryCapacity.maxKvCacheBytesAtReferenceBatch).toBe(reference.memoryCapacity.maxKvCacheBytesAtReferenceBatch! * bits / 16);
+    expect(report.energy!.kvReadsJ).toBeCloseTo(reference.energy!.kvReadsJ * bits / 16);
+    expect(report.energy!.kvWritesJ).toBeCloseTo(reference.energy!.kvWritesJ * bits / 16);
+  });
+  it("uses imported architecture precision when the infrastructure precision is absent", () => {
+    const architecture = { layers: 80, modelDimension: 8192, queryProjectionDimension: 8192, headDimension: 128,
+      kvDimension: 1024, queryHeads: 64, kvHeads: 8, attentionMechanism: "GQA" as const,
+      kvPrecisionBits: 8, modelVersion: "3.1", source: "https://example.test/llama-config.json" };
+    const fromArchitecture = estimatePhysicalInferences([{ ...rec("architecture", 1000, 100), architecture }]);
+    const fromInfrastructure = estimatePhysicalInferences([{ ...rec("infrastructure", 1000, 100), kvPrecisionBits: 8 }]);
+    expect(fromArchitecture.energy?.kvReadsJ).toBeCloseTo(fromInfrastructure.energy!.kvReadsJ);
+    expect(fromArchitecture.memoryCapacity.maxKvCacheBytesAtReferenceBatch).toBe(fromInfrastructure.memoryCapacity.maxKvCacheBytesAtReferenceBatch);
+  });
+  it("retains the reference scenario when precision is absent without reporting a conflict", () => {
+    const unknown = estimatePhysicalInferences([rec("unknown", 1000, 100)]);
+    const explicit = estimatePhysicalInferences([{ ...rec("explicit", 1000, 100), kvPrecisionBits: 16 }]);
+    expect(unknown.energy?.kvReadsJ).toBeCloseTo(explicit.energy!.kvReadsJ);
+    expect(unknown.qualifications).not.toContain("KV_PRECISION_CONFLICTS_WITH_CONFIGURATION");
+  });
   it("reports NA rather than zero when no KV capacity is calculable", () => {
     const report = estimatePhysicalInferences([{ ...rec("unknown-capacity", 10, 5), model: "model-without-catalog-entry", modelVersion: "v1" }]);
     expect(report.memoryCapacity.maxKvCacheBytesAtReferenceBatch).toBeNull();

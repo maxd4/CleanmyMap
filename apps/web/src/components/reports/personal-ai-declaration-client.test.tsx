@@ -49,6 +49,45 @@ describe("personal AI declaration client", () => {
     clerk.useUser.mockReturnValue({ isSignedIn: true, isLoaded: true, user: { id: "account-a" } });
   });
 
+  it("saves the displayed mixed allocation and its hypothetical qualification", async () => {
+    let saved: ReturnType<typeof parsePersonalAiDeclaration> | undefined;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      if (String(input).includes("?limit=50")) return new Response(JSON.stringify({ items: [], hasMore: false }), { status: 200 });
+      saved = parsePersonalAiDeclaration(JSON.parse(String(init.body)));
+      const { snapshot } = calculatePersonalAiDeclaration(saved);
+      return new Response(JSON.stringify({ item: { id: "allocation", status: "ACTIVE", declaration: saved, snapshot, created_at: "2026-12-07T00:00:00.000Z" } }), { status: 201 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiDeclarationClient />);
+    const field = (label: string) => [...container.querySelectorAll<HTMLElement>("[data-token-volume]")].find(element => element.querySelector("span")?.textContent === label)!;
+    const change = async (control: HTMLInputElement | HTMLSelectElement, value: string) => {
+      await act(async () => {
+        const prototype = control instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLSelectElement.prototype;
+        Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(control, value);
+        control.dispatchEvent(new Event(control instanceof HTMLInputElement ? "input" : "change", { bubbles: true }));
+      });
+    };
+    await change(field("Tokens d’entrée déclarés").querySelector("input")!, "3");
+    await change(field("Total sortie déclaré").querySelector("input")!, "2");
+    const cache = field("Cache lu (tokens)");
+    const write = field("Cache écrit (tokens)");
+    await change(cache.querySelector("select")!, "PERCENT");
+    await change(cache.querySelector("input")!, "50");
+    await change(write.querySelector("select")!, "PERCENT");
+    await change(write.querySelector("input")!, "50");
+    expect(write.textContent).toContain("1 · tokens réels");
+    await change(cache.querySelector("select")!, "TOKENS");
+    expect(cache.querySelector("input")!.value).toBe("2");
+    await change(field("Tokens d’entrée déclarés").querySelector("input")!, "");
+    expect(write.textContent).toContain("NA tokens");
+    await change(field("Tokens d’entrée déclarés").querySelector("input")!, "3");
+    await click([...container.querySelectorAll("button")].find(button => button.textContent?.trim() === "Calculer")!);
+    await click([...container.querySelectorAll("button")].find(button => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
+    expect(saved?.tokens).toMatchObject({ inputTotal: 3, inputUncached: 0, cacheRead: 2, cacheWrite: 1, outputTotal: 2 });
+    expect(saved?.tokenPercentages).toEqual({ cacheWrite: 50 });
+    expect(saved?.hypotheticalTokenFields).toContain("cacheRead");
+  });
+
   it("isolates private snapshots across account changes and ignores late responses", async () => {
     let resolveA!: (response: Response) => void;
     let activeUserId = "account-a";

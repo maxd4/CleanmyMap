@@ -8,6 +8,7 @@ import { AI_MODEL_REASONING_CONTROLS, findAiModelSelection } from "@/lib/environ
 import { PersonalAiModelSelection, aiProviderForPublisher, compatibleAiPublisher, type AiProfessionalProfile } from "./personal-ai-model-selection";
 import { estimatePersonalAiScenarioMatrix, type PersonalAiScenarioMatrix } from "@/lib/environmental-impact-estimator/personal-ai-scenario-estimator";
 import { normalizePersonalAiDeclaration, toPersonalAiEstimatorInput, type PersonalAiDeclarationDraft, type PersonalAiNormalizedDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-usage-normalization";
+import { resolvePersonalAiTokenPercentages, TOKEN_PERCENTAGE_FIELDS, type TokenPercentageField, type TokenPercentages } from "@/lib/environmental-impact-estimator/personal-ai-token-percentages";
 import { AiCollectionScenarioPanel } from "@/components/learn/ai-collection-scenario-panel";
 import { PersonalAiQuickScenarioClient } from "./personal-ai-quick-scenario-client";
 import { TokenVolumeInput } from "./token-volume-input";
@@ -62,10 +63,10 @@ function nullableNumber(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
-function toDraft(form: FormState): PersonalAiDeclarationDraft {
+function toDraft(form: FormState, percentages: TokenPercentages = {}, assumptions: TokenPercentageField[] = []): PersonalAiDeclarationDraft {
   const start = new Date(`${form.periodStart}T00:00:00.000Z`).toISOString();
   const end = new Date(`${form.periodEnd}T00:00:00.000Z`).toISOString();
-  return {
+  const draft: PersonalAiDeclarationDraft = {
     provider: form.provider,
     source: form.source,
     sourceVersion: null,
@@ -95,17 +96,26 @@ function toDraft(form: FormState): PersonalAiDeclarationDraft {
       averageWatts: nullableNumber(form.averageWatts), durationSeconds: nullableNumber(form.durationSeconds), idleWatts: nullableNumber(form.idleWatts),
     },
   };
+  draft.tokens = resolvePersonalAiTokenPercentages(draft.tokens, percentages);
+  if (Object.keys(percentages).length) draft.tokenPercentages = percentages;
+  const derived = (["inputUncached", "cacheRead", "cacheWrite"] as const).filter(field => !form[field].trim() && !(field in percentages) && draft.tokens[field] !== null);
+  if (derived.length) draft.derivedTokenFields = [...derived];
+  const inputIsHypothetical = (["inputUncached", "cacheRead", "cacheWrite"] as const).some(field => field in percentages || assumptions.includes(field));
+  const knownAssumptions = [...new Set([...assumptions, ...(inputIsHypothetical ? derived : [])])].filter(field => draft.tokens[field] !== null);
+  if (knownAssumptions.length) draft.hypotheticalTokenFields = knownAssumptions;
+  return draft;
 }
 
 function formFromDraft(draft: PersonalAiNormalizedDeclaration): FormState {
   const value = (input: number | null | undefined) => input == null ? "" : String(input);
+  const counter = (field: TokenPercentageField) => draft.derivedTokenFields?.includes(field) ? "" : value(draft.tokens[field]);
   return {
     ...emptyForm(), periodStart: draft.periodStartUtc?.slice(0, 10) ?? "", periodEnd: draft.periodEndUtc?.slice(0, 10) ?? "",
     provider: draft.provider, source: draft.source, granularity: draft.granularity, modelRaw: draft.modelRaw ?? "",
     modelCanonical: draft.modelCanonical ?? "", operator: draft.operator ?? "", execution: draft.execution,
     applicationName: draft.applicationName ?? "", professionalProfile: draft.professionalProfile ?? "",
     inferenceRegion: draft.inferenceRegion ?? "", access: draft.access, requestCount: value(draft.requestCount),
-    inputTotal: value(draft.tokens.inputTotal), inputUncached: value(draft.tokens.inputUncached), cacheRead: value(draft.tokens.cacheRead), cacheWrite: value(draft.tokens.cacheWrite),
+    inputTotal: value(draft.tokens.inputTotal), inputUncached: counter("inputUncached"), cacheRead: counter("cacheRead"), cacheWrite: counter("cacheWrite"),
     outputVisible: value(draft.tokens.outputVisible), outputReasoning: value(draft.tokens.outputReasoning), outputTotal: value(draft.tokens.outputTotal), reasoningRelation: draft.tokens.reasoningRelation,
     images: value(draft.modality.images), audioMinutes: value(draft.modality.audioMinutes), videoSeconds: value(draft.modality.videoSeconds),
     aggregateTotal: value(draft.tokens.aggregateTotal ?? (
@@ -127,6 +137,8 @@ export function PersonalAiDeclarationClient({ locale = "fr", showQuickScenario =
 
 function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, showQuickScenario, unifiedAction }: { isSignedIn: boolean; isLoaded: boolean; userId: string | null; locale: "fr" | "en"; showQuickScenario: boolean; unifiedAction: boolean }) {
   const [form, setForm] = useState<FormState>(emptyForm);
+  const [percentages, setPercentages] = useState<TokenPercentages>({});
+  const [assumptions, setAssumptions] = useState<TokenPercentageField[]>([]);
   const [modelCreator, setModelCreator] = useState<string | null>(null);
   const [estimate, setEstimate] = useState<PersonalAiFootprintEstimate | null>(null);
   const [hasDraftEstimate, setHasDraftEstimate] = useState(false);
@@ -184,8 +196,12 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
 
   const normalized = useMemo(() => {
     if (!estimate) return null;
-    try { return normalizePersonalAiDeclaration(toDraft(form)); } catch { return null; }
-  }, [estimate, form]);
+    try { return normalizePersonalAiDeclaration(toDraft(form, percentages, assumptions)); } catch { return null; }
+  }, [estimate, form, percentages, assumptions]);
+
+  const displayedTokens = useMemo(() => {
+    try { return toDraft(form, percentages).tokens; } catch { return null; }
+  }, [form, percentages]);
 
   function setField<K extends keyof FormState>(field: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -198,7 +214,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
   function calculate() {
     setError(""); setMessage("");
     try {
-      const declaration = normalizePersonalAiDeclaration(toDraft(form));
+      const declaration = normalizePersonalAiDeclaration(toDraft(form, percentages, assumptions));
       const estimatorInput = toPersonalAiEstimatorInput(declaration);
       const pue = scenarioPue.trim() ? Number(scenarioPue) : declaration.execution === "LOCAL" ? 1 : 1.15;
       const selection = findAiModelSelection(declaration.modelCanonical);
@@ -235,7 +251,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
   async function save() {
     const requestUserId = userId;
     if (!normalized || !requestUserId || (!editingId && (!hasDraftEstimate || selectedScenarioSourceId !== "draft"))) return;
-    const baseDraft = toDraft(form);
+    const baseDraft = toDraft(form, percentages, assumptions);
     const selectedCase = scenarioMatrix?.cases.find((item) => item.usageProfile.id === scenarioProfileId);
     const storedSelection = editingId ? items.find((item) => item.id === editingId)?.declaration.scenarioSelection : undefined;
     if (scenarioMatrix && !selectedCase) {
@@ -266,7 +282,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       if (userId !== requestUserId) return;
       if (editingId) setItems((current) => current.map((item) => item.id === editingId ? payload.item : item));
       else setItems((current) => [payload.item, ...current]);
-      setEditingId(null); setForm(emptyForm()); setModelCreator(null); resetSimulation();
+      setEditingId(null); setForm(emptyForm()); setPercentages({}); setAssumptions([]); setModelCreator(null); resetSimulation();
       setEstimate(payload.item.snapshot); setSelectedScenarioSourceId(payload.item.id);
       setMessage("Déclaration enregistrée dans votre espace privé.");
     } catch (cause) {
@@ -292,7 +308,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
     if (!response.ok) { setError("Suppression indisponible."); return; }
     if (userId !== requestUserId) return;
     setItems((current) => current.filter((row) => row.id !== item.id));
-    if (editingId === item.id) { setEditingId(null); setForm(emptyForm()); setModelCreator(null); resetSimulation(); }
+    if (editingId === item.id) { setEditingId(null); setForm(emptyForm()); setPercentages({}); setAssumptions([]); setModelCreator(null); resetSimulation(); }
   }
 
   async function loadMore() {
@@ -339,9 +355,34 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
     <label key={label} className="grid gap-1 text-sm text-slate-800">{label}<input type={type} min={type === "number" ? "0" : undefined} step={type === "number" ? "any" : undefined} value={value} onChange={(event) => onChange(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950" /></label>
   ));
   const t = (fr: string, en: string) => locale === "fr" ? fr : en;
-  const tokenField = (label: string, key: "aggregateTotal" | "inputTotal" | "inputUncached" | "cacheRead" | "cacheWrite" | "outputVisible" | "outputReasoning" | "outputTotal", referenceTotal: string | null = null, denominatorLabel?: string) => (
-    <TokenVolumeInput key={key} label={label} value={nullableNumber(form[key])} onChange={(value) => setField(key, value === null ? "" : String(value))} locale={locale} sourceKey={editingId} allowPercent={referenceTotal !== null} referenceTotal={referenceTotal === null ? null : nullableNumber(referenceTotal)} denominatorLabel={denominatorLabel} />
-  );
+  const tokenField = (label: string, key: "aggregateTotal" | "inputTotal" | "inputUncached" | "cacheRead" | "cacheWrite" | "outputVisible" | "outputReasoning" | "outputTotal", referenceTotal: string | null = null, denominatorLabel?: string) => {
+    const field = TOKEN_PERCENTAGE_FIELDS.find(item => item === key);
+    const isPercent = field !== undefined && field in percentages;
+    const value = field && displayedTokens ? displayedTokens[field] : isPercent ? null : nullableNumber(form[key]);
+    const changePercentage = (next: number | null) => {
+      if (!field) return;
+      if (field in percentages && Object.is(percentages[field], next)) return;
+      setPercentages(current => Object.is(current[field], next) && field in current ? current : { ...current, [field]: next });
+      setField(key, "");
+    };
+    return <TokenVolumeInput key={key} label={label} value={value} onChange={(next) => {
+      if (!isPercent) {
+        if (field && next !== value) setAssumptions(current => current.filter(item => item !== field));
+        setField(key, next === null ? "" : String(next));
+      }
+    }} locale={locale} sourceKey={editingId}
+      allowPercent={referenceTotal !== null || isPercent} referenceTotal={referenceTotal === null ? null : nullableNumber(referenceTotal)} denominatorLabel={denominatorLabel}
+      initialUnit={isPercent ? "PERCENT" : undefined} initialAmount={isPercent ? String(percentages[field!] ?? "") : undefined}
+      onPercentChange={isPercent ? changePercentage : undefined} onUnitChange={(unit) => {
+        if (!field) return;
+        if (unit === "PERCENT") { changePercentage(null); return; }
+        if (isPercent) {
+          setPercentages(current => { const next = { ...current }; delete next[field]; return next; });
+          setAssumptions(current => [...new Set([...current, field, ...(displayedTokens?.inputUncached != null && !form.inputUncached.trim() && (field === "cacheRead" || field === "cacheWrite") ? ["inputUncached" as const] : [])])]);
+          setField(key, value === null ? "" : String(value));
+        }
+      }} />;
+  };
 
   return <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-8 sm:px-6">
     {!unifiedAction && <header><p className="text-sm font-bold uppercase tracking-wide text-rose-700">Apprendre · calcul personnel</p><h2 className="mt-2 text-3xl font-black text-slate-950">Mon empreinte IA</h2><p className="mt-3 max-w-3xl text-slate-700">Déclarez une période d’usage et consultez une estimation à partir des données disponibles. Les champs laissés vides restent inconnus; aucune conversation ni aucun prompt ne sont demandés.</p></header>}
@@ -382,7 +423,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       </details>
       <p className="mt-4 text-sm text-slate-600">Une valeur vide reste inconnue; zéro doit être saisi explicitement. Les coûts et forfaits ne sont pas estimés.</p>
       <p className="mt-2 text-xs text-slate-500">Les pourcentages calculent une ventilation hypothétique. Les compteurs absolus restent des valeurs déclarées.</p>
-      <div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">{unifiedAction ? (locale === "fr" ? "Calculer mon empreinte" : "Calculate my footprint") : (locale === "fr" ? "Calculer" : "Calculate")}</button>{isSignedIn && estimate && ((hasDraftEstimate && selectedScenarioSourceId === "draft") || editingId) ? <button type="button" onClick={() => void save()} disabled={busy || !normalized || (!editingId && (!hasDraftEstimate || selectedScenarioSourceId !== "draft"))} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setModelCreator(null); resetSimulation(); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700">Annuler la modification</button> : null}</div>
+      <div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">{unifiedAction ? (locale === "fr" ? "Calculer mon empreinte" : "Calculate my footprint") : (locale === "fr" ? "Calculer" : "Calculate")}</button>{isSignedIn && estimate && ((hasDraftEstimate && selectedScenarioSourceId === "draft") || editingId) ? <button type="button" onClick={() => void save()} disabled={busy || !normalized || (!editingId && (!hasDraftEstimate || selectedScenarioSourceId !== "draft"))} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setPercentages({}); setAssumptions([]); setModelCreator(null); resetSimulation(); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700">Annuler la modification</button> : null}</div>
       {!isSignedIn && isLoaded && estimate ? <p className="mt-3 text-sm text-slate-700">Le calcul reste anonyme sur cette page. <a className="font-bold underline" href="/sign-in?redirect_url=%2Freports%3Ftab%3Dempreinte-ia">Connectez-vous pour enregistrer cette déclaration</a>.</p> : null}
       {error ? <p role="alert" className="mt-3 text-sm font-semibold text-rose-800">{error}</p> : null}{message ? <p role="status" className="mt-3 text-sm font-semibold text-emerald-800">{message}</p> : null}
     </CmmCard>
@@ -445,6 +486,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
                   {item.declaration.periodEndUtc ? ` – ${item.declaration.periodEndUtc.slice(0, 10)} UTC` : ""}
                   {" · "}{item.status === "ACTIVE" ? "Active" : "Exclue"}
                 </p>
+                {(Object.keys(item.declaration.tokenPercentages ?? {}).length > 0 || Boolean(item.declaration.hypotheticalTokenFields?.length)) && <p className="mt-1 text-sm text-slate-600">{t("Ventilation des tokens hypothétique", "Hypothetical token allocation")}</p>}
                 <p className="mt-1 text-sm text-slate-700">
                   CO₂e : {number(item.snapshot.physicalTotals.operationalKgCo2e)} kg · eau : {number(item.snapshot.physicalTotals.totalWaterLiters)} L · tokens : {number(item.declaration.tokens?.logicalTotal ?? null)}
                 </p>
@@ -460,7 +502,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
                         window.dispatchEvent(new CustomEvent("personal-ai-edit-chat-scenario", { detail: item }));
                       } else {
                         resetSimulation();
-                        setForm(formFromDraft(item.declaration)); setModelCreator(compatibleAiPublisher(item.declaration.modelCanonical, item.declaration.provider)); setEditingId(item.id); setEstimate(item.snapshot); setScenarioMatrix(null);
+                        setForm(formFromDraft(item.declaration)); setPercentages(item.declaration.tokenPercentages ?? {}); setAssumptions(item.declaration.hypotheticalTokenFields ?? []); setModelCreator(compatibleAiPublisher(item.declaration.modelCanonical, item.declaration.provider)); setEditingId(item.id); setEstimate(item.snapshot); setScenarioMatrix(null);
                         setScenarioProfileId(item.declaration.scenarioSelection?.usageProfileId ?? "U2");
                         setScenarioPue(item.declaration.scenarioSelection ? String(item.declaration.scenarioSelection.pue) : "");
                         setScenarioPueQualification(item.declaration.scenarioSelection?.pueQualification ?? "ASSUMPTION");

@@ -1768,3 +1768,18 @@ sortie déclaré.
 Ces contrôles qualifient le scénario analytique GH200 du moteur CleanMyMap.
 Ils ne modifient pas les résultats, frontières physiques ni qualifications
 EcoLogits, et ne convertissent ni inconnues ni résultats `NA` en valeurs.
+
+La saisie manuelle résout ensemble les pourcentages et volumes absolus à partir
+du total de référence. L'allocation entière canonique conserve les compteurs
+déclarés et affecte les résidus d'arrondi selon `splitFromPercentages`. Un
+pourcentage sans dénominateur reste inconnu. Un compteur complémentaire est
+reconstitué uniquement lorsque le total et les autres catégories le déterminent.
+Les pourcentages, compteurs dérivés et valeurs hypothétiques converties en
+volumes absolus sont conservés dans la déclaration enregistrée pour la réédition.
+Les conventions de cache et de raisonnement du fournisseur restent applicables.
+
+À l'import, la précision KV documentée et les précisions explicitement importées
+sont comparées avant tout recours à la référence. La même précision effective
+alimente mémoire et énergie. En l'absence de précision documentée ou importée,
+le scénario de référence reste hypothétique et est signalé comme tel. La capacité
+matérielle réelle reste indéterminée si la précision du déploiement est inconnue.

@@ -43,6 +43,15 @@ export const personalAiDeclarationSchema = z.object({
     outputTotal: nullableCount,
     reasoningRelation: z.enum(["INCLUDED", "ADDITIONAL", "UNKNOWN"]),
   }).strict(),
+  tokenPercentages: z.object({
+    inputUncached: z.number().finite().min(0).max(100).nullable().optional(),
+    cacheRead: z.number().finite().min(0).max(100).nullable().optional(),
+    cacheWrite: z.number().finite().min(0).max(100).nullable().optional(),
+    outputVisible: z.number().finite().min(0).max(100).nullable().optional(),
+    outputReasoning: z.number().finite().min(0).max(100).nullable().optional(),
+  }).strict().optional(),
+  hypotheticalTokenFields: z.array(z.enum(["inputUncached", "cacheRead", "cacheWrite", "outputVisible", "outputReasoning"])).max(5).optional(),
+  derivedTokenFields: z.array(z.enum(["inputUncached", "cacheRead", "cacheWrite"])).max(3).optional(),
   modality: z.object({
     images: nullableCount,
     audioMinutes: nullableMeasure,

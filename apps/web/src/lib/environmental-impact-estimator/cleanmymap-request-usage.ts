@@ -60,7 +60,7 @@ export type PhysicalInferenceReport = Readonly<{
   memoryCapacityAssessments: readonly Readonly<{ inferenceId: string; status: ReferenceMemoryFit; kvCacheBytesAtReferenceBatch: number | null }>[];
   memoryCapacity: MemoryCapacitySummary;
   energy: Readonly<CacheHybridComponents & { gpuJ: number; itJ: number; facilityJ: number; memoryCapacity: MemoryCapacitySummary; importedAccelerators: readonly string[] }> | null;
-  qualifications: readonly ("COMPLETE_RESULT" | "PARTIAL_RESULT" | "INCOMPLETE_COUNTERS" | "UNRESOLVED_ARCHITECTURE" | "MODEL_VERSION_MISMATCH" | "UNSUPPORTED_ATTENTION_ARCHITECTURE" | "UNSUPPORTED_REFERENCE_ATTENTION_GEOMETRY" | "IMPORT_CONTRADICTS_CANONICAL_ARCHITECTURE" | "IMPORTED_ARCHITECTURE_UNVERIFIED" | "CACHE_ONLY_UNMODELED" | "OUTSIDE_CALIBRATION_RANGE" | "OUTSIDE_CONTEXT_VALIDATION" | "REFERENCE_SHAPE_ASSUMPTION" | "REFERENCE_GH200_SUBSTITUTION" | "KV_PRECISION_CONFLICTS_WITH_CONFIGURATION" | "KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE" | "KV_CAPACITY_INDETERMINATE" | "HARDWARE_CAPACITY_EXCEEDS_PROFILE" | "HARDWARE_CAPACITY_UNVERIFIED" | "HYPOTHETICAL_REQUEST_COUNT" | "UNIFORM_AGGREGATE_PROXY")[];
+  qualifications: readonly ("COMPLETE_RESULT" | "PARTIAL_RESULT" | "INCOMPLETE_COUNTERS" | "UNRESOLVED_ARCHITECTURE" | "MODEL_VERSION_MISMATCH" | "UNSUPPORTED_ATTENTION_ARCHITECTURE" | "UNSUPPORTED_REFERENCE_ATTENTION_GEOMETRY" | "IMPORT_CONTRADICTS_CANONICAL_ARCHITECTURE" | "IMPORTED_ARCHITECTURE_UNVERIFIED" | "CACHE_ONLY_UNMODELED" | "OUTSIDE_CALIBRATION_RANGE" | "OUTSIDE_CONTEXT_VALIDATION" | "REFERENCE_SHAPE_ASSUMPTION" | "REFERENCE_GH200_SUBSTITUTION" | "KV_PRECISION_REFERENCE_ASSUMPTION" | "KV_PRECISION_CONFLICTS_WITH_CONFIGURATION" | "KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE" | "KV_CAPACITY_INDETERMINATE" | "HARDWARE_CAPACITY_EXCEEDS_PROFILE" | "HARDWARE_CAPACITY_UNVERIFIED" | "HYPOTHETICAL_REQUEST_COUNT" | "UNIFORM_AGGREGATE_PROXY")[];
 }>;
 
 type MemoryCapacitySummary = Readonly<{ checkedInferences: number; fitsWeightOnlyReference: number; exceedsWeightOnlyReference: number; indeterminateWeightOnlyReference: number; maxKvCacheBytesAtReferenceBatch: number | null }>;
@@ -276,14 +276,10 @@ function assessHardwareCapacity(record: PhysicalInferenceRecord) {
   const catalog = findAiModel(record.model);
   const configWeightBits = reference?.evidence === "EXTERNAL_DOCUMENTED" ? reference.configuration?.weightPrecisionBits
     : catalog?.architecture.cacheEnergyArchitecture?.weightPrecisionBits;
-  const configKvBits = reference?.evidence === "EXTERNAL_DOCUMENTED" ? reference.configuration?.kvPrecisionBits
-    : catalog?.architecture.cacheEnergyArchitecture?.kvPrecisionBits;
   const weightBits = record.infrastructure.weightPrecisionBits ?? record.architecture?.weightPrecisionBits ?? configWeightBits ?? null;
   let kvBits: number;
   try {
-    const documentedOrImported = resolveKvPrecisionBits(configKvBits, record.architecture?.kvPrecisionBits, record.infrastructure.kvPrecisionBits);
-    if (documentedOrImported === null) return unknown("KV precision is not documented for this deployment.");
-    const effective = resolveKvPrecisionBits(documentedOrImported, record.infrastructure.kvPrecisionBits, null);
+    const effective = resolveImportedKvPrecision(record, architecture.architecture);
     if (effective === null) return unknown("KV precision is not documented for this deployment.");
     kvBits = effective;
   }
@@ -305,11 +301,15 @@ function assessHardwareCapacity(record: PhysicalInferenceRecord) {
     requiredBytes, availableBytes, source: profile.source, reason: `Theoretical weights plus KV cache (${weightBits}-bit weights, ${kvBits}-bit KV, batch ${record.infrastructure.batchSize}, context ${contextTokens}); omits activations, workspaces, fragmentation and runtime overhead.` };
 }
 
+function resolveImportedKvPrecision(record: PhysicalInferenceRecord, architecture: HybridArchitecture): number | null {
+  const documentedOrImported = resolveKvPrecisionBits(architecture.kvPrecisionBits, record.architecture?.kvPrecisionBits, null);
+  return resolveKvPrecisionBits(documentedOrImported, record.infrastructure.kvPrecisionBits, null);
+}
+
 function hasKvPrecisionConflict(record: PhysicalInferenceRecord, configuration = resolveHybridModelConfiguration(record.model, record.modelVersion, record.architecture)): boolean {
   if (!configuration) return false;
   try {
-    const effective = resolveKvPrecisionBits(configuration.architecture.kvPrecisionBits, record.architecture?.kvPrecisionBits);
-    resolveKvPrecisionBits(effective, record.infrastructure.kvPrecisionBits);
+    resolveImportedKvPrecision(record, configuration.architecture);
     return false;
   } catch (error) {
     if (error instanceof Error && error.message === "KV_PRECISION_CONFLICTS_WITH_DOCUMENTED_CONFIGURATION") return true;
@@ -390,7 +390,7 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
     const configuration = resolveHybridModelConfiguration(record.model, record.modelVersion, record.architecture);
     const assessment = model && configuration && !hasKvPrecisionConflict(record, configuration) ? assessReferenceBatchMemory({ model, architecture: configuration.architecture,
       processedInputTokens: record.processedInputTokens, cacheReadTokens: record.cacheReadTokens,
-      outputTokens: record.outputTokens, kvPrecisionBits: record.infrastructure.kvPrecisionBits }) : null;
+      outputTokens: record.outputTokens, kvPrecisionBits: resolveImportedKvPrecision(record, configuration.architecture) }) : null;
     return { inferenceId: record.inferenceId, status: assessment?.status ?? "INDETERMINATE" as const,
       kvCacheBytesAtReferenceBatch: assessment?.kvCacheBytesAtReferenceBatch ?? null };
   });
@@ -405,7 +405,7 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
         split, requests: 1, assumedContext: 68_000, model, architecture, measuredLatencyMs: record.latencyMs,
         requestContextTokens: [split.processed + split.read], requestOutputTokens: [split.output],
         batchSize: record.infrastructure.batchSize ?? undefined,
-        kvPrecisionBits: record.infrastructure.kvPrecisionBits ?? undefined,
+        kvPrecisionBits: resolveImportedKvPrecision(record, architecture) ?? undefined,
         importedAccelerator: record.infrastructure.accelerator,
       }) });
     } catch (error) {
@@ -432,6 +432,10 @@ export function estimatePhysicalInferences(inputs: readonly PhysicalInferenceInp
   if (records.some(record => record.split !== null && resolveHybridModelParameters(record.model) !== null
     && !resolveHybridModelConfiguration(record.model, record.modelVersion, record.architecture))) qualifications.add("UNRESOLVED_ARCHITECTURE");
   if (records.some(record => hasKvPrecisionConflict(record))) qualifications.add("KV_PRECISION_CONFLICTS_WITH_CONFIGURATION");
+  if (records.some(record => {
+    const configuration = resolveHybridModelConfiguration(record.model, record.modelVersion, record.architecture);
+    return configuration !== null && !hasKvPrecisionConflict(record, configuration) && resolveImportedKvPrecision(record, configuration.architecture) === null;
+  })) qualifications.add("KV_PRECISION_REFERENCE_ASSUMPTION");
   if (records.some(record => hasNonTransposableDocumentedProjection(record.model, record.modelVersion))) qualifications.add("UNSUPPORTED_REFERENCE_ATTENTION_GEOMETRY");
   if (records.some(importContradictsCanonicalGeometry)) qualifications.add("IMPORT_CONTRADICTS_CANONICAL_ARCHITECTURE");
   if (records.some(record => { const model = findAiModel(record.model); return Boolean(record.split && record.modelVersion && model && model.version !== record.modelVersion); })) qualifications.add("MODEL_VERSION_MISMATCH");

@@ -8,7 +8,7 @@ const labels = {
   en: { unit: "Unit", tokens: "Tokens", thousands: "Thousands", millions: "Millions", billions: "Billions", percent: "%", actual: "actual tokens", invalid: "Invalid value: enter a decimal that converts to a whole token count in this unit.", unknown: "NA tokens", denominator: "% of reference tokens" },
 } as const;
 
-export function TokenVolumeInput({ label, value, onChange, locale = "fr", allowPercent = false, referenceTotal = null, denominatorLabel, sourceKey, initialUnit, initialAmount, onPercentChange }: {
+export function TokenVolumeInput({ label, value, onChange, locale = "fr", allowPercent = false, referenceTotal = null, denominatorLabel, sourceKey, initialUnit, initialAmount, onPercentChange, onUnitChange }: {
   label: string;
   value: number | null;
   onChange: (value: number | null) => void;
@@ -20,6 +20,7 @@ export function TokenVolumeInput({ label, value, onChange, locale = "fr", allowP
   initialUnit?: TokenVolumeUnit;
   initialAmount?: string;
   onPercentChange?: (value: number | null) => void;
+  onUnitChange?: (unit: TokenVolumeUnit) => void;
 }) {
   const fr = locale === "fr";
   const t = labels[fr ? "fr" : "en"];
@@ -48,7 +49,12 @@ export function TokenVolumeInput({ label, value, onChange, locale = "fr", allowP
   }, [value, sourceKey, unit, validValue, initialAmount, initialUnit]);
 
   useEffect(() => {
-    if (unit !== "PERCENT" || referenceTotal === null || !amount.trim()) return;
+    if (unit !== "PERCENT") return;
+    if (referenceTotal === null || !amount.trim()) {
+      lastReported.current = null;
+      onChangeRef.current(null);
+      return;
+    }
     try {
       const next = parseTokenVolume(amount, "PERCENT", referenceTotal);
       lastReported.current = next;
@@ -59,6 +65,7 @@ export function TokenVolumeInput({ label, value, onChange, locale = "fr", allowP
 
   function changeUnit(next: TokenVolumeUnit) {
     if ((next === "PERCENT" && !allowPercent) || next === unit) return;
+    onUnitChange?.(next);
     if (next === "PERCENT") {
       setUnit(next); setAmount(""); setInvalid(false); lastReported.current = null; onChange(null); onPercentChange?.(null);
       return;

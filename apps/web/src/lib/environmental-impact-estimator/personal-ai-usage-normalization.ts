@@ -1,6 +1,7 @@
 import { AI_MODEL_REASONING_CONTROLS, findAiModel, findAiModelArchitectureReference, findAiModelSelection } from "./model-catalog";
 import type { PersonalAiFootprintInput } from "./personal-ai-estimator";
 import { isCountryCode } from "../user-location-preference";
+import { resolvePersonalAiTokenPercentages, TOKEN_PERCENTAGE_FIELDS, type TokenPercentageField, type TokenPercentages } from "./personal-ai-token-percentages";
 
 export const PERSONAL_AI_DECLARATION_VERSION = "personal-ai-declaration-v1";
 
@@ -60,6 +61,12 @@ export type PersonalAiDeclarationDraft = {
     outputTotal: number | null;
     reasoningRelation: "INCLUDED" | "ADDITIONAL" | "UNKNOWN";
   };
+  /** User-entered percentages describe hypothetical token allocations. */
+  tokenPercentages?: TokenPercentages;
+  /** Absolute values converted from a hypothetical allocation retain this qualification. */
+  hypotheticalTokenFields?: TokenPercentageField[];
+  /** Counters reconstructed as the remainder of an input total. */
+  derivedTokenFields?: TokenPercentageField[];
   modality: {
     images: number | null;
     audioMinutes: number | null;
@@ -221,6 +228,31 @@ function normalizeTokenCounters(draft: PersonalAiDeclarationDraft): PersonalAiNo
   return tokens;
 }
 
+function validateTokenAllocationMetadata(draft: PersonalAiDeclarationDraft): void {
+  if (draft.hypotheticalTokenFields && (draft.source !== "MANUAL" || draft.provenance !== "USER_DECLARED"
+    || new Set(draft.hypotheticalTokenFields).size !== draft.hypotheticalTokenFields.length
+    || draft.hypotheticalTokenFields.some(field => !TOKEN_PERCENTAGE_FIELDS.includes(field) || draft.tokens[field] === null))) {
+    throw new Error("Qualification de ventilation hypothétique invalide");
+  }
+  if (draft.derivedTokenFields && (draft.source !== "MANUAL" || new Set(draft.derivedTokenFields).size !== draft.derivedTokenFields.length
+    || draft.derivedTokenFields.some(field => !["inputUncached", "cacheRead", "cacheWrite"].includes(field) || draft.tokens[field] === null))) {
+    throw new Error("Qualification de compteur dérivé invalide");
+  }
+  if (draft.derivedTokenFields?.length) {
+    const original = { ...draft.tokens };
+    for (const field of draft.derivedTokenFields) original[field] = null;
+    const resolved = resolvePersonalAiTokenPercentages(original, draft.tokenPercentages ?? {});
+    if (draft.derivedTokenFields.some(field => resolved[field] !== draft.tokens[field])) throw new Error("Compteur dérivé incohérent");
+  }
+  if (draft.tokenPercentages) {
+    if (draft.provenance !== "USER_DECLARED" || draft.source !== "MANUAL") throw new Error("Une ventilation hypothétique exige une déclaration manuelle");
+    const resolved = resolvePersonalAiTokenPercentages(draft.tokens, draft.tokenPercentages);
+    for (const field of TOKEN_PERCENTAGE_FIELDS) {
+      if (resolved[field] !== draft.tokens[field]) throw new Error("Ventilation hypothétique incohérente avec les compteurs");
+    }
+  }
+}
+
 export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft): PersonalAiNormalizedDeclaration {
   const hasStart = draft.periodStartUtc !== null;
   const hasEnd = draft.periodEndUtc !== null;
@@ -248,6 +280,7 @@ export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft
     const controls = canonicalModel && AI_MODEL_REASONING_CONTROLS.find((control) => control.modelId === canonicalModel.id);
     if (!controls?.levels.includes(draft.modelReasoningLevel as never)) throw new Error("modelReasoningLevel non documenté pour ce modèle");
   }
+  validateTokenAllocationMetadata(draft);
   const tokens = normalizeTokenCounters(draft);
   assertCount(draft.modality.images, "modality.images");
   assertMeasure(draft.modality.audioMinutes, "modality.audioMinutes");
