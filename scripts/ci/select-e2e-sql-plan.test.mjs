@@ -1235,6 +1235,19 @@ test("manual DEVELOPMENT can target one active mapped E2E file without expanding
   }), /only for workflow_dispatch DEVELOPMENT/);
 });
 
+test("manual enterprise collections proof selects only the collections spec", () => {
+  const target = "e2e/authenticated-enterprise-collections.test.ts";
+  const plan = planE2eAndSql({
+    eventName: "workflow_dispatch",
+    validationMode: "DEVELOPMENT",
+    targetE2eFiles: [target],
+    activeE2eFiles: [target, "e2e/authenticated-enterprise-organization.test.ts"],
+  });
+  assert.equal(plan.playwright_projects, "enterprise organization");
+  assert.equal(plan.playwright_test_files, target);
+  assert.equal(plan.sql_should_run, false);
+});
+
 test("manual DEVELOPMENT SQL targets are selected only from the canonical proof inventory", () => {
   const target = "apps/web/supabase/tests/action-needs-contract.pgtap.sql";
   const plan = planE2eAndSql({

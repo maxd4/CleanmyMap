@@ -214,8 +214,9 @@ export const CI_EXECUTABLE_PROJECTS = Object.freeze([
   {
     name: "enterprise organization",
     requiresAuth: true,
-    specPatterns: [/^e2e\/authenticated-enterprise-organization\.(?:spec|test)\.ts$/],
+    specPatterns: [/^e2e\/authenticated-enterprise-(?:organization|collections)\.(?:spec|test)\.ts$/],
     dependencyPrefixes: [
+      "e2e/enterprise-organization-scenario.ts",
       "apps/web/src/app/api/organizations/",
       "apps/web/src/app/api/admin/organizations/",
       "apps/web/src/app/api/reports/organization/",

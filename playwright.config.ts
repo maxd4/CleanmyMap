@@ -196,7 +196,7 @@ export default defineConfig({
     },
     {
       name: "enterprise organization",
-      testMatch: /authenticated-enterprise-organization\.(?:spec|test)\.ts/,
+      testMatch: /authenticated-enterprise-(?:organization|collections)\.(?:spec|test)\.ts/,
       dependencies: ["global setup"],
       use: { ...devices["Desktop Chrome"] },
     },
