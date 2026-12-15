@@ -66,6 +66,10 @@ select lives_ok(format('select public.sync_environmental_goal_balance(%L,%L,%L,%
   'organization',org,'goal-owner',pg_temp.goal_sources(action_id,100000000),
   pg_temp.goal_command(goal_b,'"all"',gen_random_uuid())),'allocate remaining balance') from goal_fixture;
 select is((select sum(quantity)::bigint from public.environmental_goal_allocations where goal_id=goal_b),40000000::bigint,'all uses remainder') from goal_fixture;
+-- now() is constant within this test transaction. Establish the allocation
+-- chronology explicitly so the newest-first correction does not depend on UUIDs.
+update public.environmental_goal_allocations set created_at=now()-interval '1 minute'
+  where goal_id=(select goal_a from goal_fixture);
 select lives_ok(format('select public.sync_environmental_goal_balance(%L,%L,%L,%L,null)',
   'organization',org,'goal-owner',pg_temp.goal_sources(action_id,90000000)),'reconcile corrected source') from goal_fixture;
 select is((select sum(quantity)::bigint from public.environmental_goal_allocations where goal_id in (goal_a,goal_b)),90000000::bigint,'only deficit removed') from goal_fixture;
