@@ -16,6 +16,7 @@ const session = sql => `begin; set local role service_role;
 const action = (requestId = request) => `select action_id,replayed from public.create_action_with_relations(
   jsonb_build_object('created_by_clerk_id','eng-concurrent','client_request_id','${requestId}',
     'action_date',current_date+10,'location_label','Concurrency fixture','action_phase','pre_action',
+    'duration_minutes',0,'volunteers_count',1,
     'access_mode','public','_collective_environmental_link',
     jsonb_build_object('report_id','${report}','publish_aggregate',true)),
   '[]','[]','eng-concurrent','${requestId}','same-fingerprint',false);`;
@@ -77,7 +78,8 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(error => {
-    console.error(`PROOF_PHASE=${phase} SQLSTATE=${extractSqlState(error) ?? "unknown"}`);
+    const column = String(error?.message ?? "").match(/null value in column "([a-z_]{1,60})"/i)?.[1];
+    console.error(`PROOF_PHASE=${phase}${column ? "." + column : ""} SQLSTATE=${extractSqlState(error) ?? "unknown"}`);
     process.exitCode = 1;
   });
 }
