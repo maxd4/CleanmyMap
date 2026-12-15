@@ -38,8 +38,13 @@ select is(public.read_public_interstructure_cooperation(action_id),true,'two sel
 insert into public.action_collection_part_decisions(participant_id,revision,request_id,actor,decision,source_revision)
   select participant_id,2,gen_random_uuid(),'manager','collective','fixture' from recognition_fixture;
 select is((select count(*)::int from public.list_collective_spirit_evidence('recognition-person')),0,'a manager correction cannot confirm for the participant');
-update public.actions set preparation_data=jsonb_set(preparation_data,'{organizationalRelations,collectionContributorKeys}',
-  '["00000000-0000-4000-8000-000000000001"]') where id=(select action_id from recognition_fixture);
+do $$
+declare a uuid:=(select action_id from recognition_fixture); prior jsonb;
+begin
+  select preparation_data #> '{organizationalRelations,collectionContributorKeys}' into prior from public.actions where id=a;
+  perform public.set_action_collection_contributors(a,'recognition-owner',gen_random_uuid(),
+    '["00000000-0000-4000-8000-000000000001"]',prior);
+end $$;
 select is(public.read_public_interstructure_cooperation(action_id),false,'a partner alone does not qualify') from recognition_fixture;
 update public.actions set access_mode='internal' where id=(select action_id from recognition_fixture);
 select is(public.read_public_interstructure_cooperation(action_id),null::boolean,'internal action is not public') from recognition_fixture;
