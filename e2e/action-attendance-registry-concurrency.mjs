@@ -82,14 +82,10 @@ try {
     select public.mutate_action_attendance_entry('${actionId}'::uuid, 'attendance-registry-b', '${renameBRequestId}'::uuid, 'rename', '${entryId}'::uuid, 1, '{"display_label":"Loser"}'::jsonb);
     commit;
   `);
+  const writerBResult = writerB.then((value) => ({ value }), (error) => ({ error }));
   await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${writerBName}' and wait_event_type = 'Lock') then 'WRITER_B_WAITING' else 'WRITER_B_NOT_WAITING' end;`, "WRITER_B_WAITING");
   await writerA;
-  let staleFailure;
-  try {
-    await writerB;
-  } catch (error) {
-    staleFailure = error;
-  }
+  const staleFailure = (await writerBResult).error;
   assert.ok(staleFailure, "the second update must fail after the first commits");
   assert.match(`${staleFailure.message ?? ""}\n${staleFailure.stderr ?? ""}\n${staleFailure.stdout ?? ""}`, /PT409.*revision_conflict/i);
 
@@ -152,7 +148,10 @@ try {
     set local role service_role;
     select set_config('request.jwt.claims', '{"role":"service_role","sub":"attendance-reactivation-setup"}', true);
     select set_config('request.jwt.claim.role', 'service_role', true);
-    select public.mutate_action_attendance_entry('${actionId}'::uuid, 'attendance-reactivation-setup', '33333333-3333-4333-8333-333333333397'::uuid, 'add', null, null, '{"display_label":"Linked person","clerk_user_id":"attendance-registry-linked-member"}'::jsonb);
+    -- Historical linked-entry restoration fixture; ordinary linking is forbidden.
+    reset role;
+    select public.mutate_action_attendance_entry_legacy('${actionId}'::uuid, 'attendance-reactivation-setup', '33333333-3333-4333-8333-333333333397'::uuid, 'add', null, null, '{"display_label":"Linked person","clerk_user_id":"attendance-registry-linked-member"}'::jsonb);
+    set local role service_role;
     select public.mutate_action_attendance_entry('${actionId}'::uuid, 'attendance-reactivation-setup', '33333333-3333-4333-8333-333333333398'::uuid, 'delete', (select id from public.action_attendance_entries where action_id = '${actionId}'::uuid and clerk_user_id = 'attendance-registry-linked-member'), 1, '{}'::jsonb);
     commit;
   `);
@@ -166,7 +165,10 @@ try {
     select set_config('request.jwt.claims', '{"role":"service_role","sub":"attendance-reactivation-a"}', true);
     select set_config('request.jwt.claim.role', 'service_role', true);
     select set_config('application_name', '${restoreWriterAName}', true);
-    select public.mutate_action_attendance_entry('${actionId}'::uuid, 'attendance-reactivation-a', '${restoreARequestId}'::uuid, 'add', null, null, '{"display_label":"Restored person A","clerk_user_id":"attendance-registry-linked-member"}'::jsonb);
+    -- Historical linked-entry restoration fixture; ordinary linking is forbidden.
+    reset role;
+    select public.mutate_action_attendance_entry_legacy('${actionId}'::uuid, 'attendance-reactivation-a', '${restoreARequestId}'::uuid, 'add', null, null, '{"display_label":"Restored person A","clerk_user_id":"attendance-registry-linked-member"}'::jsonb);
+    set local role service_role;
     select pg_sleep(1.5);
     commit;
   `);
@@ -177,17 +179,16 @@ try {
     select set_config('request.jwt.claims', '{"role":"service_role","sub":"attendance-reactivation-b"}', true);
     select set_config('request.jwt.claim.role', 'service_role', true);
     select set_config('application_name', '${restoreWriterBName}', true);
-    select public.mutate_action_attendance_entry('${actionId}'::uuid, 'attendance-reactivation-b', '${restoreBRequestId}'::uuid, 'add', null, null, '{"display_label":"Restored person B","clerk_user_id":"attendance-registry-linked-member"}'::jsonb);
+    -- Historical linked-entry restoration fixture; ordinary linking is forbidden.
+    reset role;
+    select public.mutate_action_attendance_entry_legacy('${actionId}'::uuid, 'attendance-reactivation-b', '${restoreBRequestId}'::uuid, 'add', null, null, '{"display_label":"Restored person B","clerk_user_id":"attendance-registry-linked-member"}'::jsonb);
+    set local role service_role;
     commit;
   `);
+  const restoreWriterBResult = restoreWriterB.then((value) => ({ value }), (error) => ({ error }));
   await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${restoreWriterBName}' and wait_event_type = 'Lock') then 'RESTORE_B_WAITING' else 'RESTORE_B_NOT_WAITING' end;`, "RESTORE_B_WAITING");
   await restoreWriterA;
-  let duplicateRestoreFailure;
-  try {
-    await restoreWriterB;
-  } catch (error) {
-    duplicateRestoreFailure = error;
-  }
+  const duplicateRestoreFailure = (await restoreWriterBResult).error;
   assert.ok(duplicateRestoreFailure, "the second concurrent restore must fail after the first commits");
   assert.match(`${duplicateRestoreFailure.message ?? ""}\n${duplicateRestoreFailure.stderr ?? ""}\n${duplicateRestoreFailure.stdout ?? ""}`, /23505|entry_already_linked/i);
   const restored = await run(`select id::text || ':' || attendance_status || ':' || revision::text || ':' || (select count(*)::text from public.action_attendance_entry_audit where action_id = e.action_id and entry_id = e.id and request_id in ('${restoreARequestId}'::uuid, '${restoreBRequestId}'::uuid)) from public.action_attendance_entries e where e.id = '${linkedEntryId}'::uuid and deleted_at is null;`);
@@ -235,10 +236,10 @@ try {
       jsonb_build_array(jsonb_build_object('teamId','${batchTeamId}','revision',1)));
     commit;
   `);
+  const batchWriterBResult = batchWriterB.then((value) => ({ value }), (error) => ({ error }));
   await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${batchWriterBName}' and wait_event_type = 'Lock') then 'BATCH_B_WAITING' else 'BATCH_B_NOT_WAITING' end;`, "BATCH_B_WAITING");
   await batchWriterA;
-  let batchStaleFailure;
-  try { await batchWriterB; } catch (error) { batchStaleFailure = error; }
+  const batchStaleFailure = (await batchWriterBResult).error;
   assert.ok(batchStaleFailure, "a concurrent batch with a stale team revision must fail atomically");
   assert.match(`${batchStaleFailure.message ?? ""}\n${batchStaleFailure.stderr ?? ""}\n${batchStaleFailure.stdout ?? ""}`, /PT409.*revision_conflict/i);
   const batchFinal = await run(`select count(m.entry_id)::text || ':' || t.revision::text || ':' || (select count(*)::text from public.action_attendance_team_audit where action_id=t.action_id and operation='member_assign_many') from public.action_attendance_teams t left join public.action_attendance_team_members m on m.team_id=t.id and m.action_id=t.action_id where t.id='${batchTeamId}'::uuid group by t.action_id,t.revision;`);

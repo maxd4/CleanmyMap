@@ -88,7 +88,7 @@ select ok(exists (
 ), 'restoration audit records the deleted before-state and active after-state');
 select is((select count(*)::integer from public.action_attendance_entry_audit where entry_id = (select entry_id from attendance_reactivation_fixture)), 3, 'initial sync, removal, and restoration each have one audit event');
 
-select is((public.mutate_action_attendance_entry(
+select is((public.mutate_action_attendance_entry_legacy(
   (select action_id from attendance_reactivation_fixture), 'attendance-reactivation-organizer',
   (select restore_request_id from attendance_reactivation_fixture), 'add', null, null,
   '{"display_label":"Compte lié restauré","clerk_user_id":"attendance-reactivation-member","attendance_status":"unknown"}'::jsonb

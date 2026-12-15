@@ -23,8 +23,7 @@ async function waitForActivity(sql, marker, timeoutMs = 8_000) {
 }
 
 async function deniedAfterLock(writer, message) {
-  let failure;
-  try { await writer; } catch (error) { failure = error; }
+  const { error: failure } = await writer;
   assert.ok(failure, message);
   assert.match(String(failure.message), /42501|access_denied/i, message);
 }
@@ -79,7 +78,7 @@ try {
     select set_config('application_name','${visibilityMutation}',true);
     select public.set_action_equipment_commitment('${visibilityActionId}'::uuid,'${visibilityNeedId}'::uuid,'equipment-volunteer-race',1);
     commit;
-  `);
+  `).then((value) => ({ value }), (error) => ({ error }));
   await waitForActivity(`select case when exists(select 1 from pg_stat_activity where application_name='${visibilityMutation}' and wait_event_type='Lock') then 'VISIBILITY_MUTATION_WAITING' else 'VISIBILITY_MUTATION_NOT_WAITING' end`, "VISIBILITY_MUTATION_WAITING");
   await hideAction;
   await deniedAfterLock(promiseAfterHide, "a promise must be denied when the action is hidden before the locked mutation proceeds");
@@ -105,7 +104,7 @@ try {
     select set_config('application_name','${managerMutation}',true);
     select public.set_action_equipment_received('${managementActionId}'::uuid,'${managementNeedId}'::uuid,1,1,'equipment-concurrency-manager');
     commit;
-  `);
+  `).then((value) => ({ value }), (error) => ({ error }));
   await waitForActivity(`select case when exists(select 1 from pg_stat_activity where application_name='${managerMutation}' and wait_event_type='Lock') then 'MANAGER_MUTATION_WAITING' else 'MANAGER_MUTATION_NOT_WAITING' end`, "MANAGER_MUTATION_WAITING");
   await revokeOrganizer;
   await deniedAfterLock(receiptAfterRevoke, "receipt must be denied when organizer rights are revoked before the locked mutation proceeds");

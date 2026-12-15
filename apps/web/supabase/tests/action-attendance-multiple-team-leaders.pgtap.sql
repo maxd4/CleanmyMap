@@ -1,4 +1,6 @@
 begin;
+-- Historical account-link fixture, isolated to this rolled-back transaction.
+grant execute on function public.mutate_action_attendance_entry_legacy(uuid,text,uuid,text,uuid,integer,jsonb) to service_role;
 select plan(31);
 
 select has_column('public', 'action_attendance_team_members', 'is_leader', 'team leadership is a property of each canonical membership');
@@ -60,7 +62,7 @@ select throws_ok(format('select public.set_action_attendance_entry_field_roles(%
 select public.set_action_attendance_entry_field_roles(action_id, entry_b, 2, array['weighing_lead'], 'multi-leader-test', '66666666-6666-4666-8666-666666666607') from multi_leader_fixture;
 insert into public.action_field_role_assignments(action_id, user_id, attendance_entry_id, role_code, assignment_status, assigned_by_clerk_id)
 select action_id, 'user_linked_fixture', null, 'equipment_lead', 'revoked', 'original-field-role-assignor' from multi_leader_fixture;
-select public.link_action_attendance_entry_and_reconcile_coorganizer(action_id, 'multi-leader-test', null, '66666666-6666-4666-8666-666666666608', entry_b, 'user_linked_fixture', 3) from multi_leader_fixture;
+select public.mutate_action_attendance_entry_legacy(action_id, 'multi-leader-test', '66666666-6666-4666-8666-666666666608', 'link', entry_b, 3, '{"clerk_user_id":"user_linked_fixture"}') from multi_leader_fixture;
 select is((select count(*)::integer from public.action_field_role_assignments r join multi_leader_fixture f on f.action_id=r.action_id where r.attendance_entry_id=f.entry_b and r.user_id='user_linked_fixture' and r.role_code='weighing_lead' and r.assignment_status='active'), 1, 'linking an entry reconciles its active operational assignment to the account');
 select is((select count(*)::integer from public.action_field_role_assignments r join multi_leader_fixture f on f.action_id=r.action_id where r.attendance_entry_id=f.entry_b and r.user_id='user_linked_fixture' and r.role_code='equipment_lead' and r.assignment_status='revoked' and r.assigned_by_clerk_id='original-field-role-assignor'), 1, 'account linking preserves revoked role history and its original attribution');
 select is((select count(*)::integer from public.action_field_role_assignments r join multi_leader_fixture f on f.action_id=r.action_id where r.attendance_entry_id=f.entry_b and r.user_id is null and r.role_code='coorganizer' and r.assignment_status='active'), 1, 'linking does not duplicate forecast coorganization into operational assignments');

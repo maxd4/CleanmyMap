@@ -61,8 +61,8 @@ insert into public.action_participants(action_id,user_id,participation_status,pa
 select throws_ok(format('select public.action_participation_structure_choice(%L,%L,false,null,null)',action_id,'outsider'),
   'P0002','participation_unavailable','other accounts cannot read participation choices') from collection_fixture;
 select is(public.action_participation_structure_choice(action_id,'collection-member',true,null,0)->>'revision','1','participant explicitly chooses independence') from collection_fixture;
-select throws_ok(format('select public.action_participation_structure_choice(%L,%L,true,%L,1)',action_id,'collection-member','22222222-2222-4222-8222-222222222222'),
-  '22023','structure_not_declared','undeclared support cannot be chosen') from collection_fixture;
+select throws_ok(format('select public.action_participation_structure_choice(%L,%L,true,%L,1)',action_id,'collection-member','99999999-9999-4999-8999-999999999999'),
+  '22023','structure_not_declared','undeclared structure cannot be chosen') from collection_fixture;
 select is(public.action_participation_structure_choice(action_id,'collection-member',true,'00000000-0000-4000-8000-000000000001',1)->>'revision','2','participant can choose a declared structure') from collection_fixture;
 select throws_ok(format('select public.action_participation_structure_choice(%L,%L,true,null,1)',action_id,'collection-member'),
   'PT409','revision_conflict','stale personal choice rejected') from collection_fixture;
