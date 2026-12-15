@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { PublicEnvironmentalReports } from "@/components/pilotage/organization-environmental-reports";
+import { InterstructureCooperation } from "@/components/actions/interstructure-cooperation";
 
 const actionResponse = z.object({ actions: z.array(z.object({ id: z.string().uuid(), date: z.string(), location: z.string() })) });
 type Action = z.infer<typeof actionResponse>["actions"][number];
@@ -35,7 +36,8 @@ export function OrganizationPublicSections({ entryId, kind, fr }: { entryId: str
     } catch { setClaimState("error"); }
   }
   function actionList(rows: Action[]) {
-    return <ul>{rows.map(row => <li key={row.id}><a href={"/actions/map?actionId=" + encodeURIComponent(row.id)}>{row.date} · {row.location}</a></li>)}</ul>;
+    return <ul>{rows.map(row => <li key={row.id}><a href={"/actions/map?actionId=" + encodeURIComponent(row.id)}>{row.date} · {row.location}</a>
+      <InterstructureCooperation actionId={row.id} fr={fr} /></li>)}</ul>;
   }
   if (!eligible) return null;
   return <div className="space-y-4">

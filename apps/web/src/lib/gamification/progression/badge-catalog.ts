@@ -2,13 +2,14 @@ import { SPECIALIZATION_VISUALS, COLLECTION_VISUALS } from "./badge-visual-ident
 import {
   CURRENT_MILESTONES,
   CURRENT_SCHOOL_COLLECTIVE_RECOGNITIONS,
+  CURRENT_INTERSTRUCTURE_COOPERATION,
 } from "./current-milestones";
 import { CURRENT_INFINITE_PROGRESSIONS } from "./current-progressions";
 import type {
   GamificationBadgeDefinition,
   GamificationProgressionDefinition,
   MilestoneDefinition,
-  SchoolCollectiveRecognitionDefinition,
+  ActionCollectiveRecognitionDefinition,
 } from "./progression-types";
 import { TERRAIN_SPECIALIZATIONS } from "./terrain-specializations";
 import { TERRITORIAL_LEGEND_LEVELS } from "../territorial-legends/types";
@@ -53,12 +54,12 @@ function milestoneBadgeDefinition(
   };
 }
 
-function schoolCollectiveBadgeDefinition(
-  recognition: SchoolCollectiveRecognitionDefinition,
+function actionCollectiveBadgeDefinition(
+  recognition: ActionCollectiveRecognitionDefinition,
 ): GamificationBadgeDefinition {
   return {
     id: recognition.badgeId,
-    family: `school-action:${recognition.id}`,
+    family: recognition.id === "interstructure_cooperation" ? "action-collective:interstructure_cooperation" : `school-action:${recognition.id}`,
     status: "CURRENT",
     label: recognition.label,
     scale: "one_shot",
@@ -165,7 +166,8 @@ export const CURRENT_BADGE_DEFINITIONS = [
   ...CURRENT_TERRAIN_SPECIALIZATION_BADGE_DEFINITIONS,
   ...CURRENT_ENGAGEMENT_COLLECTION_BADGE_DEFINITIONS,
   ...CURRENT_MILESTONES.map(milestoneBadgeDefinition),
-  ...CURRENT_SCHOOL_COLLECTIVE_RECOGNITIONS.map(schoolCollectiveBadgeDefinition),
+  ...CURRENT_SCHOOL_COLLECTIVE_RECOGNITIONS.map(actionCollectiveBadgeDefinition),
+  actionCollectiveBadgeDefinition(CURRENT_INTERSTRUCTURE_COOPERATION),
   ...CURRENT_SPOGOMI_BADGE_DEFINITIONS,
   ...CURRENT_TERRITORIAL_LEGEND_BADGE_DEFINITIONS,
 ] as const satisfies readonly GamificationBadgeDefinition[];

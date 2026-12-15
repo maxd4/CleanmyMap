@@ -67,6 +67,18 @@ export async function syncGoalBalance(scope: GoalScope, actor: string, command: 
   return result.data;
 }
 
+/** Read reconciled allocations in the same canonical units as the goal workspace. */
+export async function readGoalMobilization(scope: GoalScope, actor: string) {
+  const result = await syncGoalBalance(scope, actor);
+  const parsed = z.object({ goals: z.array(z.object({
+    progress: z.object({ wasteKg: z.number().nonnegative().optional(), butts: z.number().nonnegative().optional() }),
+  })) }).parse(result);
+  return {
+    wasteKg: parsed.goals.reduce((sum, goal) => sum + (goal.progress.wasteKg ?? 0), 0) / 1_000_000,
+    butts: parsed.goals.reduce((sum, goal) => sum + (goal.progress.butts ?? 0), 0),
+  };
+}
+
 export async function adoptGoal(scope: GoalScope, actor: string, input: {
   source: GoalSource; requestId: string; title: string; goalId: string | null; expected: number | null; reason: string;
 }) {

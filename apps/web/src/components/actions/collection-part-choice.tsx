@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
 const schema = z.object({
+  cooperation: z.literal("interstructure_cooperation").nullable().optional(),
   sourceRevision: z.string(), expectedRevision: z.number().int().nonnegative(),
   decision: z.enum(["collective", "personal", "organization"]), organizationId: z.string().uuid().nullable(),
   wasteKg: z.number().nullable(), butts: z.number().nullable(),
@@ -11,17 +12,17 @@ const schema = z.object({
 });
 type View = z.infer<typeof schema>;
 
-export function CollectionPartChoice({ actionId }: { actionId: string }) {
+export function CollectionPartChoice({ actionId, fr }: { actionId: string; fr: boolean }) {
   const [open, setOpen] = useState(false);
   return <section>
     <button type="button" className="rounded border px-3 py-2" aria-expanded={open} onClick={() => setOpen(value => !value)}>
       Attribution de ma part
     </button>
-    {open && <CollectionPartChoiceForm actionId={actionId} />}
+    {open && <CollectionPartChoiceForm actionId={actionId} fr={fr} />}
   </section>;
 }
 
-function CollectionPartChoiceForm({ actionId }: { actionId: string }) {
+function CollectionPartChoiceForm({ actionId, fr }: { actionId: string; fr: boolean }) {
   const [view, setView] = useState<View | null>(null);
   const [decision, setDecision] = useState<View["decision"]>("collective");
   const [organization, setOrganization] = useState("");
@@ -60,6 +61,7 @@ function CollectionPartChoiceForm({ actionId }: { actionId: string }) {
   const change = () => { requestId.current = null; setError(""); };
   return <section className="space-y-2 rounded-xl border bg-white p-3" aria-label="Attribution de ma collecte">
     <h3 className="font-semibold">Attribution de ma part</h3>
+    {view.cooperation && <p>{fr ? "Coopération interstructures · reconnaissance collective sans XP" : "Interstructure cooperation · collective recognition without XP"}</p>}
     <p>Déchets {view.wasteKg === null ? "NA" : `${view.wasteKg} kg`} ({qualification(view.wasteKind)}) · Mégots {view.butts ?? "NA"} ({qualification(view.buttsKind)})</p>
     <label className="block">Décision
       <select className="block w-full rounded border p-2" value={decision} disabled={busy}

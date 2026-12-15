@@ -19,6 +19,7 @@ export type {
   GamificationBadgeDefinition,
   CurrentSchoolCollectiveRecognitionId,
   SchoolCollectiveRecognitionDefinition,
+  ActionCollectiveRecognitionDefinition,
   MilestoneDefinition,
   GamificationMechanicDefinition,
   GamificationProgressionDefinition,

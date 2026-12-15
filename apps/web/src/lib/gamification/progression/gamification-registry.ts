@@ -180,6 +180,7 @@ const GAMIFICATION_EVENT_REGISTRY: Record<
     classification: "milestone",
     milestoneId: "mobilisateur",
   },
+  collective_contribution_confirmed: { classification: "milestone", milestoneId: "esprit_collectif" },
   action_participation_recovered: {
     classification: "milestone",
     milestoneId: "participation_retrouvee",

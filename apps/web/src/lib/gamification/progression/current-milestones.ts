@@ -5,6 +5,7 @@ import {
   type GamificationVisibility,
   type MilestoneDefinition,
   type SchoolCollectiveRecognitionDefinition,
+  type ActionCollectiveRecognitionDefinition,
 } from "./progression-types";
 import { ENGAGEMENT_MILESTONES } from "./engagement-expansion-policy";
 
@@ -51,6 +52,7 @@ export const CURRENT_MILESTONES = [
   defineCurrentMilestone({ id: "mesure_tracable", label: "Mesure traçable", description: "Première action validée avec une mesure environnementale et une provenance conformes.", sourceDomain: "mesures déchets et mégots selon le contrat CURRENT", factKey: "mesure_tracable", xpAwarded: 0, oneShot: true }),
   defineCurrentMilestone({ id: "tri_documente", label: "Tri documenté", description: "Première action validée avec une ventilation canonique multi-flux réelle.", sourceDomain: "ventilation canonique des déchets", factKey: "tri_documente", xpAwarded: 0, oneShot: true }),
   defineCurrentMilestone({ id: "formalites_preparees", label: "Formalités préparées", description: "Première action dont les formalités requises sont préparées et finalisées dans le workflow.", sourceDomain: "qualification applicable + workflow des formalités", factKey: "formalites_preparees", xpAwarded: 0, oneShot: true }),
+  defineCurrentMilestone({ id: "esprit_collectif", label: "Esprit collectif", description: "Première quote-part positive maintenue dans le collectif ou apportée à une structure autorisée par le participant.", sourceDomain: "participation confirmée + décision personnelle explicite + quote-part canonique positive", factKey: "collective_contribution_confirmed", xpAwarded: 0, oneShot: true, introducedInRulesRevision: 19 }),
   defineCurrentMilestone({ id: "participation_retrouvee", label: "Participation retrouvée", description: "Première réclamation post-action finalement confirmée selon le workflow CURRENT.", sourceDomain: "action_participants.confirmed + participation_source=post_action_claim", factKey: "participation_retrouvee", xpAwarded: 0, oneShot: true }),
   defineCurrentMilestone({ id: "parrainage_utile", label: "Parrainage utile", description: "Première contribution utile confirmée d’un invité issu d’une filiation valide.", sourceDomain: "filiation + referral_contributions validées", factKey: "first_invitee_contribution", xpAwarded: 2, oneShot: true }),
   defineCurrentMilestone({ id: "premiere_moderation", label: "Première modération", description: "Premier dossier de modération éligible réellement résolu.", sourceDomain: "admin_operations_audit / dossiers de modération uniques", factKey: "premiere_moderation", xpAwarded: 0, oneShot: true, visibility: "authorized_moderation", introducedInRulesRevision: 17 }),
@@ -131,3 +133,19 @@ export const CURRENT_SCHOOL_COLLECTIVE_RECOGNITIONS = [
     scope: "action",
   },
 ] as const satisfies readonly SchoolCollectiveRecognitionDefinition[];
+
+export const CURRENT_INTERSTRUCTURE_COOPERATION = {
+  id: "interstructure_cooperation",
+  label: "Coopération interstructures",
+  description: "Action finalisée admissible réunissant au moins deux structures contributives explicitement sélectionnées.",
+  sourceDomain: "actions finalisées + structures contributives canoniques sélectionnées",
+  factKey: "validated_interstructure_collection",
+  badgeId: "interstructure_cooperation",
+  visibility: "action_collective",
+  rulesVersion: CURRENT_GAMIFICATION_RULES_VERSION,
+  introducedInRulesRevision: 19,
+  xpAwarded: 0,
+  xpPolicy: { kind: "none", reason: "Reconnaissance collective attachée à l’action, sans XP." },
+  oneShot: true,
+  scope: "action",
+} as const satisfies ActionCollectiveRecognitionDefinition;

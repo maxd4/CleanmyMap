@@ -621,3 +621,29 @@ Toute modification du moteur doit vérifier ensemble :
 - sécurité si une permission ou une surface privilégiée change.
 
 Ne pas introduire une seconde documentation des seuils ou des familles de badges.
+
+## Contributions collectives et objectifs
+
+La révision 19 ajoute le jalon personnel one-shot `esprit_collectif` en
+`BADGE_ONLY`. Une participation confirmée à une action finalisée admissible
+doit présenter une quote-part canonique strictement positive et une décision
+personnelle explicite de maintien collectif ou d’apport à une organisation
+autorisée. Les deux choix ont la même valeur. La décision courante est relue
+depuis les preuves métier. Une lecture indisponible préserve le mécanisme lors
+de la réconciliation. Le badge Participation retrouvée reste indépendant.
+
+La reconnaissance `interstructure_cooperation` appartient à l’action. Sa
+projection est reconstruite depuis les structures contributives canoniques
+explicitement sélectionnées, avec deux identités d’annuaire distinctes au
+minimum. Les partenaires non collecteurs et les identités non résolues sont
+exclus. La projection publique vérifie la visibilité de l’action et ne renvoie
+aucune identité individuelle. La reconnaissance possède une identité logique
+stable par action et ne produit aucun XP.
+
+Les paliers des objectifs sont calculés depuis les affectations effectives du
+solveur et du registre existants. Les seuils 25, 50, 75 et 100 % sont descriptifs,
+réversibles après correction et plafonnés à 100 %. La première mobilisation
+et l’achèvement sont des indications contextuelles sans badge ni XP. Les
+cibles qualitatives et horizons projetés ne sont pas des réalisations mesurées.
+Les récompenses terrain continuent de dépendre de l’historique personnel
+canonique, indépendamment de la destination des parts.

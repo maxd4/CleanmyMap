@@ -11,17 +11,17 @@ const responseSchema = z.object({
 });
 type Choice = z.infer<typeof responseSchema>;
 
-export function ParticipationStructureChoice({ actionId }: { actionId: string }) {
+export function ParticipationStructureChoice({ actionId, fr }: { actionId: string; fr: boolean }) {
   const [open, setOpen] = useState(false);
   return <section>
     <button type="button" className="rounded border px-3 py-2" aria-expanded={open} onClick={() => setOpen(value => !value)}>
       Structure de ma participation
     </button>
-    {open && <ParticipationStructureForm actionId={actionId} />}
+    {open && <ParticipationStructureForm actionId={actionId} fr={fr} />}
   </section>;
 }
 
-function ParticipationStructureForm({ actionId }: { actionId: string }) {
+function ParticipationStructureForm({ actionId, fr }: { actionId: string; fr: boolean }) {
   const [choice, setChoice] = useState<Choice | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -60,5 +60,5 @@ function ParticipationStructureForm({ actionId }: { actionId: string }) {
       <button type="button" className="min-h-10 rounded-lg border px-3 text-sm font-semibold" disabled={busy || (choice.revision > 0 && selected === (choice.key ?? ""))} onClick={() => { void save(); }}>Enregistrer mon choix</button>
     </> : !error ? <p role="status">Chargement du choix de structure…</p> : null}
     {error ? <p role="alert">{error}</p> : null}
-  </section>{choice && <CollectionPartChoice actionId={actionId} />}</>;
+  </section>{choice && <CollectionPartChoice actionId={actionId} fr={fr} />}</>;
 }

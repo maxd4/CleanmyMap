@@ -1,0 +1,59 @@
+import { z } from "zod";
+import { extractActionMetadataFromNotes } from "@/lib/actions/metadata";
+import { buildParticipantImpactKey } from "./group-participation-impact-read";
+import { projectCollectionDistribution, type DistributionSource } from "./collection-distribution";
+
+const nullableNumber = z.number().finite().nonnegative().nullable();
+const participant = z.object({
+  id: z.string().uuid(), user_id: z.string(), participation_status: z.string(),
+  collection_status: z.enum(["collected", "not_collected"]).nullable().optional(),
+  individual_waste_kg: z.union([z.number(), z.string()]).nullable().optional(),
+  individual_waste_condition: z.string().nullable().optional(),
+  individual_waste_measurement_method: z.string().nullable().optional(),
+  individual_waste_normalization_version: z.string().nullable().optional(),
+  individual_cigarette_butts_count: z.union([z.number(), z.string()]).nullable().optional(),
+  individual_cigarette_butts_mass_kg: z.union([z.number(), z.string()]).nullable().optional(),
+  individual_cigarette_butts_condition: z.string().nullable().optional(),
+  individual_cigarette_butts_provenance: z.string().nullable().optional(),
+  individual_cigarette_butts_conversion_version: z.string().nullable().optional(),
+  individual_cigarette_butts_lots: z.unknown().optional(),
+  individual_impact_measured_by: z.string().nullable().optional(),
+  individual_impact_measured_at: z.string().nullable().optional(),
+}).passthrough();
+const snapshot = z.object({
+  revision: z.string().regex(/^[a-f0-9]{32}$/),
+  action: z.object({ waste_kg: nullableNumber, cigarette_butts: nullableNumber,
+    collectors_count: nullableNumber, notes: z.string().nullable() }).passthrough(),
+  participants: z.array(participant).max(1000),
+  structures: z.array(z.object({ key: z.string().uuid(), entryId: z.string(), organizationId: z.string().uuid().nullable() })),
+  decisions: z.array(z.object({ participant_id: z.string().uuid(), revision: z.number().int().positive(),
+    decision: z.enum(["collective", "personal", "organization"]), organization_id: z.string().uuid().nullable(),
+    contribution_origin: z.enum(["internal", "external"]).nullable() })),
+  options: z.array(z.object({ id: z.string().uuid(), name: z.string().nullable() })),
+  organizationRole: z.enum(["organizer", "coorganizer"]).nullable(),
+});
+
+export class CollectionDistributionError extends Error {
+  constructor(public readonly status: number) { super("Collection distribution unavailable"); }
+}
+
+export function parseCollectionDistribution(data: unknown, actionId: string) {
+  const parsed = snapshot.parse(data);
+  const participantKeys = parsed.participants.filter(p => p.participation_status === "confirmed")
+    .map(p => buildParticipantImpactKey(actionId, p.user_id));
+  if (new Set(participantKeys).size !== participantKeys.length) throw new CollectionDistributionError(409);
+  const decisions = new Map(parsed.decisions.map(d => [d.participant_id, d]));
+  const source: DistributionSource = {
+    wasteKg: parsed.action.waste_kg, butts: parsed.action.cigarette_butts,
+    collectorsCount: parsed.action.collectors_count,
+    attributionVersion: extractActionMetadataFromNotes(parsed.action.notes).collectionAttributionVersion ?? null,
+    structures: parsed.structures,
+    participants: parsed.participants.map(p => {
+      const d = decisions.get(p.id);
+      return { id: p.id, user_id: p.user_id, participation_status: p.participation_status,
+        collection_status: p.collection_status ?? null, measurement: p,
+        decision: d?.decision ?? null, organizationId: d?.organization_id ?? null, revision: d?.revision ?? 0, origin: d?.contribution_origin ?? null };
+    }),
+  };
+  return { source, revision: parsed.revision, options: parsed.options, organizationRole: parsed.organizationRole, projection: projectCollectionDistribution(source) };
+}

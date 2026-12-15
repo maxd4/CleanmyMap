@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { EnvironmentalGoalRecognition } from "@/components/reports/environmental-goal-recognition";
 import { GoalAdoption, GoalBalance, publicGoalSchema } from "@/components/reports/environmental-goal-workspace";
 
 const aggregate = z.object({
@@ -159,6 +160,7 @@ export function PublicEnvironmentalReports({ locale = "fr", organizationId, entr
     {!error && rows.length === 0 && <p>{locale === "fr" ? "Aucun bilan public disponible." : "No public reports available."}</p>}
     {message && <p role="alert">{message}</p>}
     {section !== "engagements" && goals.map(goal => <article key={goal.id} className="space-y-1 rounded border p-3">
+      <EnvironmentalGoalRecognition targets={goal.targets} progress={goal.progress} locale={locale} />
       <h3>{goal.title} · v{goal.version}</h3>
       {(["wasteKg","butts"] as const).map(metric => {
         const divisor = metric === "wasteKg" ? 1_000_000 : 1;

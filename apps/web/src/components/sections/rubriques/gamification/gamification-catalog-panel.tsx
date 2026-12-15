@@ -1,6 +1,7 @@
 "use client";
 
 import { BadgeEmblem } from "@/components/gamification/badge-emblem";
+import { interstructureRecognitionText } from "@/lib/environmental-impact-estimator/environmental-goal-recognition";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
@@ -126,7 +127,9 @@ function RewardLabel({ item, fr }: { item: Milestone; fr: boolean }) {
 
 function Details({ item, fr }: { item: Progression | Milestone; fr: boolean }) {
   return <CmmDisclosure summary={fr ? "Conditions et détails" : "Requirements and details"} size="sm" tone="slate">
-    <p className="cmm-text-small cmm-text-secondary">{item.description}</p>
+    <p className="cmm-text-small cmm-text-secondary">{!fr && item.id === "esprit_collectif"
+      ? "First positive share explicitly retained in the collective or contributed to an authorized organization."
+      : item.description}</p>
     {"currentValue" in item && item.id === "product_feedback" ? <div className="mt-2 space-y-2">
       <p className="cmm-text-small cmm-text-secondary">{fr ? "Seuls les retours utiles acceptés par le compte max comptent. Les doublons et l’envoi seul ne donnent pas d’XP." : "Only useful feedback accepted by the max account counts. Duplicates and submission alone grant no XP."}</p>
       <CmmButton href="/sections/feedback#bug" size="sm" tone="secondary">{fr ? "Envoyer un feedback" : "Send feedback"}</CmmButton>
@@ -157,9 +160,10 @@ function ProgressionCard({ item, fr, acquired }: { item: Progression; fr: boolea
 
 function MilestoneCard({ item, fr }: { item: Milestone; fr: boolean }) {
   const acquired = item.state === "completed";
+  const label = !fr && item.id === "esprit_collectif" ? "Collective spirit" : item.label;
   return <article id={`milestone-${item.id}`} tabIndex={-1} className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-4 min-w-0 space-y-3">
-    <div className="flex items-start gap-3"><BadgeEmblem missionId={item.id} label={item.label} acquired={acquired} compact />
-      <div className="min-w-0 flex-1"><h3 className="font-bold cmm-text-primary">{item.label}</h3><p className="text-xs font-semibold cmm-text-secondary">{acquired ? (fr ? "Acquis" : "Acquired") : item.state === "in_progress" ? (fr ? "En cours" : "In progress") : (fr ? "À débloquer" : "To unlock")}</p></div></div>
+    <div className="flex items-start gap-3"><BadgeEmblem missionId={item.id} label={label} acquired={acquired} compact />
+      <div className="min-w-0 flex-1"><h3 className="font-bold cmm-text-primary">{label}</h3><p className="text-xs font-semibold cmm-text-secondary">{acquired ? (fr ? "Acquis" : "Acquired") : item.state === "in_progress" ? (fr ? "En cours" : "In progress") : (fr ? "À débloquer" : "To unlock")}</p></div></div>
     {item.isNewSinceLastRulesMigration ? <p className="text-xs font-bold text-emerald-800">{fr ? "Nouveau" : "New"}</p> : null}
     {item.state === "in_progress" && typeof item.progressCurrent === "number" && typeof item.progressTarget === "number" ? <p className="text-sm tabular-nums font-bold">{item.progressCurrent}/{item.progressTarget}</p> : null}
     {item.state === "in_progress" && typeof item.progressPercent === "number" ? <Meter value={item.progressPercent} label={item.label} /> : null}
@@ -191,6 +195,14 @@ export function GamificationCatalogPanel({ summary, loading, error, locale, view
   const title = view === "acquired" ? (fr ? "Vos acquis" : "Your achievements") : view === "active" ? (fr ? "En cours" : "In progress") : view === "discover" ? (fr ? "À débloquer" : "To unlock") : (fr ? "Album de récompenses" : "Reward album");
   return <section aria-label={title} className="space-y-5">
     <h2 className="text-xl font-bold cmm-text-primary">{title}</h2>
+    {view === "badges" && <CmmCard tone="slate">
+      <div className="flex items-start gap-3">
+        <BadgeEmblem missionId="interstructure_cooperation" label={interstructureRecognitionText(fr ? "fr" : "en").title} acquired={false} variant="mission" compact />
+        <div><h3 className="font-bold">{interstructureRecognitionText(fr ? "fr" : "en").title}</h3>
+          <p>{interstructureRecognitionText(fr ? "fr" : "en").description}</p>
+          <p>{fr ? "Reconnaissance de l’action, sans XP personnel." : "Action recognition, without personal XP."}</p></div>
+      </div>
+    </CmmCard>}
     {!progressions.length && !milestones.length && !engagementCollections.length ? <CmmCard tone="slate"><p className="cmm-text-body cmm-text-primary">{fr ? "Aucune réalisation dans cette catégorie pour le moment." : "No achievements in this category yet."}</p></CmmCard> : null}
     {engagementCollections.length ? <section className="space-y-3"><h3 className="font-bold cmm-text-primary">{fr ? "Collections d’engagement" : "Engagement collections"}</h3><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{engagementCollections.map((collection) => <EngagementCollectionCard key={collection.id} collection={collection} fr={fr} view={view} />)}</div></section> : null}
     <div id="gamification-progressions" tabIndex={-1} className="space-y-3 scroll-mt-24">

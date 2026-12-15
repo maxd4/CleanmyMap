@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireCollectionDistributionAccess } from "@/lib/actions/participation/collection-distribution-access";
+import { assessInterstructureCooperation } from "@/lib/gamification/progression/interstructure-cooperation";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { CollectionDistributionError, readCollectionDistribution, setCollectionDistribution } from "@/lib/actions/participation/collection-distribution.server";
@@ -46,6 +47,7 @@ export async function GET(request: Request, context: Context) {
     const person = view.source.participants.find(p => p.user_id === access.userId && p.participation_status === "confirmed");
     if (!person) return reply({ error: "Participation indisponible." }, 404);
     return reply({
+      cooperation: assessInterstructureCooperation(view.source)?.id ?? null,
       sourceRevision: view.revision, expectedRevision: person.revision,
       decision: person.decision ?? "collective", organizationId: person.organizationId,
       wasteKg: view.projection.wasteKg.historical.get(person.id) ?? null,

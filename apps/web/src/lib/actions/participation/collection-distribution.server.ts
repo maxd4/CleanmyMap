@@ -1,43 +1,10 @@
 import "server-only";
 import { z } from "zod";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { extractActionMetadataFromNotes } from "@/lib/actions/metadata";
-import { buildParticipantImpactKey } from "./group-participation-impact-read";
-import { projectCollectionDistribution, type DistributionDecision, type DistributionSource } from "./collection-distribution";
+import { parseCollectionDistribution, CollectionDistributionError } from "./collection-distribution-snapshot";
+import type { DistributionDecision } from "./collection-distribution";
 
-const nullableNumber = z.number().finite().nonnegative().nullable();
-const participant = z.object({
-  id: z.string().uuid(), user_id: z.string(), participation_status: z.string(),
-  collection_status: z.enum(["collected", "not_collected"]).nullable().optional(),
-  individual_waste_kg: z.union([z.number(), z.string()]).nullable().optional(),
-  individual_waste_condition: z.string().nullable().optional(),
-  individual_waste_measurement_method: z.string().nullable().optional(),
-  individual_waste_normalization_version: z.string().nullable().optional(),
-  individual_cigarette_butts_count: z.union([z.number(), z.string()]).nullable().optional(),
-  individual_cigarette_butts_mass_kg: z.union([z.number(), z.string()]).nullable().optional(),
-  individual_cigarette_butts_condition: z.string().nullable().optional(),
-  individual_cigarette_butts_provenance: z.string().nullable().optional(),
-  individual_cigarette_butts_conversion_version: z.string().nullable().optional(),
-  individual_cigarette_butts_lots: z.unknown().optional(),
-  individual_impact_measured_by: z.string().nullable().optional(),
-  individual_impact_measured_at: z.string().nullable().optional(),
-}).passthrough();
-const snapshot = z.object({
-  revision: z.string().regex(/^[a-f0-9]{32}$/),
-  action: z.object({ waste_kg: nullableNumber, cigarette_butts: nullableNumber,
-    collectors_count: nullableNumber, notes: z.string().nullable() }).passthrough(),
-  participants: z.array(participant).max(1000),
-  structures: z.array(z.object({ key: z.string().uuid(), entryId: z.string(), organizationId: z.string().uuid().nullable() })),
-  decisions: z.array(z.object({ participant_id: z.string().uuid(), revision: z.number().int().positive(),
-    decision: z.enum(["collective", "personal", "organization"]), organization_id: z.string().uuid().nullable(),
-    contribution_origin: z.enum(["internal", "external"]).nullable() })),
-  options: z.array(z.object({ id: z.string().uuid(), name: z.string().nullable() })),
-  organizationRole: z.enum(["organizer", "coorganizer"]).nullable(),
-});
-
-export class CollectionDistributionError extends Error {
-  constructor(public readonly status: number) { super("Collection distribution unavailable"); }
-}
+export { CollectionDistributionError };
 function check(error: { code?: string } | null) {
   if (error) throw new CollectionDistributionError(error.code === "42501" ? 403 : error.code === "PT409" ? 409 : error.code === "P0002" ? 404 : 400);
 }
@@ -47,24 +14,7 @@ export async function readCollectionDistribution(actionId: string, actor: string
     p_action: actionId, p_actor: actor, p_org: organizationId, p_summary: summary,
   });
   check(error);
-  const parsed = snapshot.parse(data);
-  const participantKeys = parsed.participants.filter(p => p.participation_status === "confirmed")
-    .map(p => buildParticipantImpactKey(actionId, p.user_id));
-  if (new Set(participantKeys).size !== participantKeys.length) throw new CollectionDistributionError(409);
-  const decisions = new Map(parsed.decisions.map(d => [d.participant_id, d]));
-  const source: DistributionSource = {
-    wasteKg: parsed.action.waste_kg, butts: parsed.action.cigarette_butts,
-    collectorsCount: parsed.action.collectors_count,
-    attributionVersion: extractActionMetadataFromNotes(parsed.action.notes).collectionAttributionVersion ?? null,
-    structures: parsed.structures,
-    participants: parsed.participants.map(p => {
-      const d = decisions.get(p.id);
-      return { id: p.id, user_id: p.user_id, participation_status: p.participation_status,
-        collection_status: p.collection_status ?? null, measurement: p,
-        decision: d?.decision ?? null, organizationId: d?.organization_id ?? null, revision: d?.revision ?? 0, origin: d?.contribution_origin ?? null };
-    }),
-  };
-  return { source, revision: parsed.revision, options: parsed.options, organizationRole: parsed.organizationRole, projection: projectCollectionDistribution(source) };
+  return parseCollectionDistribution(data, actionId);
 }
 
 export async function setCollectionDistribution(input: {
@@ -86,6 +36,17 @@ export async function setCollectionDistribution(input: {
     p_org: input.organizationId, p_reason: input.reason,
   });
   check(error);
+  // Rebuild the participant's canonical badge state after a decision or correction.
+  let recognitionReconciliation: "completed" | "pending" = "pending";
+  try {
+    const { reconcileUserGamification } = await import("@/lib/gamification/reconciliation/gamification-reconciliation");
+    await reconcileUserGamification(getSupabaseServerClient(true), person.user_id, {
+      reconcileTerritorialLegends: false, persistReceipt: false, reasonCategory: "other",
+    });
+    recognitionReconciliation = "completed";
+  } catch {
+    // The existing reconciliation workflow can retry from the canonical evidence.
+  }
   // The participant's decision is already committed. A failed refresh must not
   // prevent recovery; subsequent balance reads and spends reconcile again.
   try {
@@ -114,9 +75,9 @@ export async function setCollectionDistribution(input: {
       p_decisions: Object.fromEntries(updated.source.participants.map(p => [p.id, p.revision])),
       p_quantities: { known, values },
     });
-    return { ...data, goalReconciliation: refresh.error ? "pending" : "completed" };
+    return { ...data, recognitionReconciliation, goalReconciliation: refresh.error ? "pending" : "completed" };
   } catch {
-    return { ...data, goalReconciliation: "pending" };
+    return { ...data, recognitionReconciliation, goalReconciliation: "pending" };
   }
 }
 
@@ -147,13 +108,25 @@ export async function readOrganizationCollectionDistribution(actor: string, orga
     return { organized, coorganized, historical: known ? historical : null, collective: known ? collective : null,
       received: known ? received : null, internal: known ? internal : null, external: known ? external : null,
       transferred: known ? historical - collective : null, effective: known ? effective : null, known, unknown,
-      mobilized: known ? 0 : null, available: known ? effective : null };
+      mobilized: null, available: null };
   };
+  const contributors = new Set<string>();
+  let participations = 0;
+  for (const view of views) {
+    for (const person of view.source.participants) {
+      if (person.participation_status !== "confirmed" || person.collection_status === "not_collected") continue;
+      const positive = (["wasteKg", "butts"] as const).some(key =>
+        view.projection[key].unassigned !== null && (view.projection[key].historical.get(person.id) ?? 0) > 0);
+      if (!positive || (!view.organizationRole && !(person.decision === "organization" && person.organizationId === organizationId))) continue;
+      contributors.add(person.user_id);
+      participations++;
+    }
+  }
   const decisions = views.flatMap((view, index) => view.source.participants
     .filter(p => p.decision === "organization" && p.organizationId === organizationId)
     .map(p => ({ actionId: ids[index], participantId: p.id, sourceRevision: view.revision, expectedRevision: p.revision })));
   if (decisions.length > 1000) throw new CollectionDistributionError(400);
-  return { actionCount: ids.length, organizedCount: views.filter(v => v.organizationRole === "organizer").length,
+  return { actionCount: ids.length, uniqueContributors: contributors.size, participations, organizedCount: views.filter(v => v.organizationRole === "organizer").length,
     coorganizedCount: views.filter(v => v.organizationRole === "coorganizer").length,
     wasteKg: metrics("wasteKg"), butts: metrics("butts"), decisions };
 }
@@ -189,7 +162,17 @@ export async function readPersonalCollectionDistribution(actor: string) {
       if (view.projection[key].unassigned !== null) { assignedKnown++; assigned += view.projection[key].personal.get(person.id) ?? 0; }
     }
     return { historical: known ? historical : null, assigned: assignedKnown ? assigned : null,
-      mobilized: assignedKnown ? 0 : null, available: assignedKnown ? assigned : null, known, unknown };
+      mobilized: null, available: null, known, unknown };
   };
-  return { actionCount: ids.length, wasteKg: metrics("wasteKg"), butts: metrics("butts") };
+  const history = views.flatMap((view, index) => {
+    const person = view.source.participants.find(p => p.user_id === actor && p.participation_status === "confirmed");
+    if (!person || (person.decision !== "collective" && person.decision !== "organization")) return [];
+    const amount = (key: "wasteKg" | "butts") => view.projection[key].unassigned === null
+      ? null : view.projection[key].historical.get(person.id) ?? null;
+    const wasteKg = amount("wasteKg"), butts = amount("butts");
+    if (!(wasteKg !== null && wasteKg > 0) && !(butts !== null && butts > 0)) return [];
+    return [{ actionId: ids[index], decision: person.decision, organizationId: person.organizationId, wasteKg, butts }];
+  });
+  return { actionCount: ids.length, collectiveActionCount: history.length, history,
+    wasteKg: metrics("wasteKg"), butts: metrics("butts") };
 }

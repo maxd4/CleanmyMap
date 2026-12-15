@@ -58,6 +58,7 @@ export const MILESTONE_VISUALS = {
   mesure_tracable: visual("one_shot","scale"),
   tri_documente: visual("one_shot","list-checks"),
   formalites_preparees: visual("one_shot","file-check"),
+  esprit_collectif: visual("one_shot","heart-handshake"),
   participation_retrouvee: visual("one_shot","user-round-check"),
   parrainage_utile: visual("one_shot","user-plus"),
   premiere_moderation: visual("one_shot","shield-check"),
@@ -76,6 +77,7 @@ export const MILESTONE_VISUALS = {
   "engagement_milestone:contributeur_complet": visual("one_shot","star"),
 } as const satisfies Record<CurrentMilestoneId, VisualIdentity>;
 const COLLECTIVE_VISUALS = {
+  interstructure_cooperation: visual("one_shot","handshake"),
   school_first_mission: visual("one_shot","school"),
   school_documented_sorting: visual("one_shot","recycle"),
   school_field_debrief: visual("one_shot","clipboard-check"),

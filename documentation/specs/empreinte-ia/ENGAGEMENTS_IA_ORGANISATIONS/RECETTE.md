@@ -51,6 +51,16 @@
 
 ## Invariants transverses
 
+### Valorisation ENG-15
+
+| Cas | Vérification |
+| --- | --- |
+| V01 | Maintien et apport positifs confirmés donnent le même badge personnel sans XP. Une réclamation conserve son badge propre. |
+| V02 | Les changements de destination, révocations et corrections reconstruisent une seule reconnaissance stable. Une lecture indisponible conserve les droits existants. |
+| V03 | Deux structures contributives sélectionnées et résolues reconnaissent l’action. Un partenaire seul, un doublon ou une identité non résolue ne suffisent pas. |
+| V04 | Les seuils 25, 50, 75 et 100 % reculent après correction ou révision de cible. Aucun XP ou badge supplémentaire. |
+| V05 | Les historiques Mohs et XP restent fondés sur les mesures personnelles. Les vues publiques ne divulguent aucune destination individuelle. |
+
 - Somme des parts physiques attribuables <= total source compatible ; somme des allocations de progression <= part effective. Une vue opérationnelle n'est pas une source de crédit additionnelle.
 - Un événement réalisé, une source IA ou une contribution financière possède une seule identité effective ; révision et correction ne sont pas une deuxième réalisation.
 - Aucun retrait de l'empreinte historique ; pas de conversion euro, litre de risque hydrique, kg de déchets ou énergie fossile en compensation IA.

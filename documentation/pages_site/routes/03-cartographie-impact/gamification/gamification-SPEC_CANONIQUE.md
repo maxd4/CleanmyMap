@@ -491,3 +491,17 @@ depuis la cloche ou le tableau de bord, et non une visite implicite de la page.
 - [XP, réconciliation et collection SPOGOMI](./gamification-xp-spogomi.md)
 
 Ces sous-documents constituent la même spécification canonique. Aucune autre fiche route-first n'est touchée.
+
+## Coopération et engagements
+
+La révision 19 reconnaît le premier maintien collectif ou apport personnel
+explicitement confirmé et positif avec le badge sans XP Esprit collectif.
+Participation retrouvée conserve son fait générateur propre. Les actions
+admissibles avec au moins deux structures contributives sélectionnées et
+résolues dans l’annuaire affichent Coopération interstructures à l’échelle
+de l’action. La projection publique respecte la visibilité de l’action.
+
+Les objectifs affichent des paliers descriptifs à 25, 50, 75 et 100 % des
+quantités affectées. Une correction ou révocation recalcule les paliers.
+Première mobilisation et Engagement réalisé restent contextuels. La
+progression ne crée aucun crédit climatique, badge supplémentaire ou XP.

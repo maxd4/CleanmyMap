@@ -63,3 +63,16 @@ La collecte réalisée réduit un objectif de collecte (kg et mégots) et, si do
 ## STOP CONDITION
 
 Un membre peut affecter sa part confirmée à un bilan personnel ou à son organisation, y compris après participation à une Action d'un organisateur externe ; aucune duplication, fuite privée, modification de mesure ni régression d'XP. Exécuter les cas ENG-15 dans [RECETTE](RECETTE.md), mettre à jour les owners CURRENT et publier conformément à AGENTS.md.
+
+## Valorisation des contributions
+
+Le maintien et l’apport explicitement confirmés d’une part positive peuvent
+déclencher une seule reconnaissance personnelle Esprit collectif sans XP.
+Les historiques de terrain restent inchangés. La reconnaissance
+Coopération interstructures porte sur une action admissible et deux structures
+contributives canoniques distinctes au minimum. Les comptes de contributeurs
+uniques et de participations cumulées sont distincts.
+
+Les jalons des objectifs sont recalculés depuis les affectations effectives.
+Les seuils ne créent aucun crédit supplémentaire. Les projections, financements
+et objectifs atteints ne constituent pas une preuve de compensation carbone.

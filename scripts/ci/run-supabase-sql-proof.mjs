@@ -193,6 +193,10 @@ SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/collection-part-distribution.pgta
   "public.list_my_collection_distribution_actions", "private.collection_distribution_source",
   "private.collection_distribution_structures", "private.collection_part_destination_allowed", "private.collection_part_action_destination_allowed",
 ]);
+SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/collective-recognition.pgtap.sql", [
+  "public.list_collective_spirit_evidence", "public.read_public_interstructure_cooperation",
+  "public.action_collection_part_decisions", "private.collection_distribution_structures",
+]);
 SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-collection-structures.pgtap.sql", [
   "public.actions",
   "private.action_collection_keys_valid",

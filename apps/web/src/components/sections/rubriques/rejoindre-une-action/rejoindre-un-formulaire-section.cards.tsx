@@ -294,7 +294,7 @@ export function ActionCard({
         </>
       ) : null}
       {authenticated && item.actionPhase === "post_action_complete" && item.participationStatus === "confirmed"
-        ? <ParticipationStructureChoice actionId={item.id} /> : null}
+        ? <ParticipationStructureChoice actionId={item.id} fr={fr} /> : null}
 
       <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-500">
         <span className="flex flex-wrap items-center gap-2">

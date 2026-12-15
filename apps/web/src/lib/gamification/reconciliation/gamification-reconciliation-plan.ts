@@ -106,6 +106,7 @@ const CURRENT_SOURCE_TABLES = new Set([
   "actions",
   "action_milestones",
   "action_participants",
+  "action_collection_part_decisions",
   "user_visited_places",
   "quiz_type_progress",
   "quiz_type_balance_progress",

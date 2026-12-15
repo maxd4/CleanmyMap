@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { EnvironmentalGoalRecognition } from "./environmental-goal-recognition";
 
 type Scope = { kind: "personal" } | { kind: "organization"; id: string };
 type Source = { kind: "declaration" | "report"; id: string; version: number | null };
@@ -129,6 +130,7 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
       <h3 className="font-semibold">{g.title} · v{g.version}</h3>
       <p>{fr ? "Horizon du plan" : "Plan horizon"} · {fr ? "Heures-personnes prévues" : "Projected person-hours"} {g.targets.personHours == null ? "NA" : format(g.targets.personHours, locale)}</p>
       <p className="text-sm">{g.methodology.periodStart ?? "NA"} – {g.methodology.periodEnd ?? "NA"} · {g.methodology.collection ?? "NA"}</p>
+      <EnvironmentalGoalRecognition targets={g.targets} progress={g.progress} locale={locale} />
       {(["wasteKg","butts"] as const).map(metric => {
         const target = g.targets[metric]; const progress = g.progress[metric] ?? 0; const unit = metric === "wasteKg" ? "kg" : fr ? "mégots" : "butts";
         const divisor = scale[metric]; const free = available(metric);

@@ -10,8 +10,8 @@ describe("badge mission identity and grade separation", () => {
     expect(values.filter(v=>v.scale==="participant")).toHaveLength(7);
     expect(values.filter(v=>v.scale==="collection")).toHaveLength(10);
   });
-  it("keeps all 25 one-shot identities and fails closed for unknown identifiers", () => {
-    expect(Object.keys(MILESTONE_VISUALS)).toHaveLength(25);
+  it("keeps all 26 one-shot identities and fails closed for unknown identifiers", () => {
+    expect(Object.keys(MILESTONE_VISUALS)).toHaveLength(26);
     expect(getBadgeVisualIdentity("constructor")).toBeNull();
     expect(getBadgeVisualIdentity("unknown")).toBeNull();
     expect(getBadgeVisualIdentity("terrain_specialization:cigarette_butts")).toEqual({scale:"participant",icon:"cigarette"});

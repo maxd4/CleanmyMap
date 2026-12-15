@@ -66,6 +66,7 @@ export function buildCurrentMilestones(input: {
     trace_fondatrice: loopEvent ?? firstTraceEvent,
     boucle_bouclee: loopEvent,
     mobilisateur: mobilizerEvent,
+    esprit_collectif: recordedEvent(events, "collective_contribution_confirmed"),
     participation_retrouvee: participationRecoveredEvent,
     donnee_exemplaire: exemplaryDataEvent,
     parcours_documente: documentedRouteEvent,

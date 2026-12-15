@@ -102,7 +102,7 @@ describe("CURRENT gamification registry", () => {
     expect(CURRENT_INFINITE_PROGRESSIONS.find((entry) => entry.id === "product_feedback"))
       .toMatchObject({ label: "Amélioration du produit", metric: "accepted_product_feedbacks" });
 
-    expect(CURRENT_MILESTONES).toHaveLength(25);
+    expect(CURRENT_MILESTONES).toHaveLength(26);
     expect(CURRENT_MILESTONES.every((entry) =>
       (entry.xpAwarded > 0 && entry.category === "XP_MILESTONE") ||
       (entry.xpAwarded === 0 && entry.category === "BADGE_ONLY"),

@@ -8,7 +8,7 @@ const metric = z.object({
   effective: z.number().nullable(), mobilized: z.number().nullable(), available: z.number().nullable(), known: z.number(), unknown: z.number(),
 });
 const decision = z.object({ actionId: z.string().uuid(), participantId: z.string().uuid(), sourceRevision: z.string(), expectedRevision: z.number().int() });
-const schema = z.object({ actionCount: z.number(), organizedCount: z.number(), coorganizedCount: z.number(), acceptsExternal: z.boolean(), wasteKg: metric, butts: metric, decisions: z.array(decision) });
+const schema = z.object({ uniqueContributors: z.number().optional(), participations: z.number().optional(), actionCount: z.number(), organizedCount: z.number(), coorganizedCount: z.number(), acceptsExternal: z.boolean(), wasteKg: metric, butts: metric, decisions: z.array(decision) });
 type View = z.infer<typeof schema>;
 
 type Props = { organizationId: string; locale: "fr" | "en" };
@@ -72,6 +72,8 @@ function OrganizationCollectionDistributionPanel({ organizationId, locale }: Pro
     {error && <p role="alert">{error}</p>}
     {view && <>
       <p>{en ? "Organized actions" : "Collectes organisées"} {view.organizedCount} · {en ? "Co-organized" : "Coorganisées"} {view.coorganizedCount}</p>
+      <p>{en ? "Unique confirmed contributors" : "Contributeurs uniques confirmés"} · {view.uniqueContributors ?? "NA"}</p>
+      <p>{en ? "Cumulative participations" : "Participations cumulées"} · {view.participations ?? "NA"}</p>
       <label className="flex items-center gap-2"><input type="checkbox" checked={view.acceptsExternal} disabled={busy}
         onChange={event => { void toggle(event.target.checked); }} />
         {en ? "Accept external contributions" : "Autoriser les apports externes"}

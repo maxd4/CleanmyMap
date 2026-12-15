@@ -1,4 +1,5 @@
 "use client";
+import { InterstructureCooperation } from "@/components/actions/interstructure-cooperation";
 import { PersonalCollectionBalance } from "@/components/actions/personal-collection-balance";
 
 import { useEffect, useMemo, useState } from "react";
@@ -197,7 +198,7 @@ function PastActionCardActions({
       </div> : null}
       {authenticated && claimState?.participationStatus === "confirmed" ? <CmmButton href={`/sections/messagerie?channel=action&actionId=${encodeURIComponent(item.id)}`} tone="secondary" variant="pill" className="w-full justify-center text-xs">{fr ? "Discussion de l’action" : "Action discussion"}</CmmButton> : null}
       {authenticated && claimState?.participationStatus === "confirmed" ? <ParticipantVisibilityConsentControl actionId={item.id} fr={fr} /> : null}
-      {authenticated && claimState?.participationStatus === "confirmed" ? <ParticipationStructureChoice actionId={item.id} /> : null}
+      {authenticated && claimState?.participationStatus === "confirmed" ? <ParticipationStructureChoice actionId={item.id} fr={fr} /> : null}
       <CmmButton href={buildJoinActionTabHref("past", item.id)} tone="tertiary" variant="pill" className="w-full justify-center text-xs">{fr ? "Voir le retour et les prochaines actions" : "View the retrospective and next actions"}</CmmButton>
       <SpogomiContextLink actionId={item.id} />
       {claimError ? <p className="text-xs font-semibold text-rose-700" role="alert">{claimError}</p> : null}
@@ -243,6 +244,7 @@ function PastActionCard({
       <div className="space-y-3">
         <PastActionCardSummary item={item} fr={fr} onShareAction={onShareAction} />
         <PastActionCardAttribution claimState={claimState} fr={fr} />
+        <InterstructureCooperation actionId={item.id} fr={fr} />
         <PastActionCardActions item={item} fr={fr} authenticated={authenticated} claimState={claimState} claiming={claiming} claimError={claimError} onRequestClaim={onRequestClaim} />
         {focused && continuity ? <PublicActionContinuity state={continuity} fr={fr} /> : null}
       </div>

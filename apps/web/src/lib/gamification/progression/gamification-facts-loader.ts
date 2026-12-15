@@ -4,6 +4,7 @@ import { getCurrentUserIdentity } from "@/lib/authz";
 import { appendCounterFacts } from "./gamification-counter-facts";
 import { loadCleanZoneFacts } from "./gamification-clean-zone-facts";
 import { buildActionFacts } from "./gamification-action-facts";
+import { loadCollectiveSpiritFacts } from "./collective-spirit-facts";
 import { buildParticipationReferralFacts } from "./gamification-community-facts";
 import { loadProductFeedbackFacts } from "./gamification-feedback-facts";
 import { loadGeometryContributionFacts } from "./gamification-geometry-facts";
@@ -96,6 +97,15 @@ async function loadCurrentGamificationFacts(
       terrainSpecializationEvidence,
       territorialLegendAwardFacts,
     }, moderationApplicable);
+  let collectivePreserved: string[] = [];
+  if (participantResult.length > 0) {
+    try {
+      facts.push(...await loadCollectiveSpiritFacts(supabase, userId));
+    } catch {
+      // An unavailable evidence source cannot invalidate an existing award.
+      collectivePreserved = ["esprit_collectif"];
+    }
+  }
   const applicableMechanicIds = [...new Set(
     GAMIFICATION_REGISTRY
       .filter((mechanic) => mechanic.category !== "NON_GAMIFIED")
@@ -121,6 +131,7 @@ async function loadCurrentGamificationFacts(
     preservedMechanicIds: [
       "learning",
       ...(moderationApplicable ? [] : ["moderation"]),
+      ...collectivePreserved,
     ],
     engagementCollections,
   };

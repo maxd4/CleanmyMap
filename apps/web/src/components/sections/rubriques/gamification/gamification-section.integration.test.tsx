@@ -15,6 +15,7 @@ vi.mock("@/components/sections/rubriques/shared", () => ({
 }));
 
 vi.mock("@/components/ui/site-preferences-provider", () => ({
+  useOptionalSiteLocale: () => "fr",
   useSitePreferences: () => ({
     locale: "fr",
     theme: "light",

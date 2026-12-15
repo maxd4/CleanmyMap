@@ -1,7 +1,7 @@
 export type ProgressionStatusPhase = "pending" | "validated" | "rejected";
 
-export const CURRENT_GAMIFICATION_RULES_VERSION = "gamification-2026.11-v1" as const;
-export const CURRENT_GAMIFICATION_RULES_REVISION = 18 as const;
+export const CURRENT_GAMIFICATION_RULES_VERSION = "gamification-2026.12-v1" as const;
+export const CURRENT_GAMIFICATION_RULES_REVISION = 19 as const;
 
 export type GamificationCategory =
   | "XP_PROGRESSION"
@@ -69,6 +69,7 @@ export type ProgressionEventType =
   | "first_trace_utile"
   | "action_loop_completed"
   | "action_mobilizer"
+  | "collective_contribution_confirmed"
   | "action_participation_recovered"
   | "action_exemplary_data"
   | "action_documented_route"
@@ -139,6 +140,7 @@ export type CurrentMilestoneId =
   | "mesure_tracable"
   | "tri_documente"
   | "formalites_preparees"
+  | "esprit_collectif"
   | "participation_retrouvee"
   | "parrainage_utile"
   | "premiere_moderation"
@@ -215,6 +217,12 @@ export type SchoolCollectiveRecognitionDefinition = {
   xpPolicy: { kind: "none"; reason: string };
   oneShot: true;
   scope: "action";
+};
+
+/** Action-scoped recognition shares the collective badge contract. */
+export type ActionCollectiveRecognitionDefinition = Omit<SchoolCollectiveRecognitionDefinition, "id" | "badgeId"> & {
+  id: string;
+  badgeId: string;
 };
 
 export interface MilestoneDefinition {

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireCollectionDistributionAccess } from "@/lib/actions/participation/collection-distribution-access";
+import { readGoalMobilization } from "@/lib/environmental-impact-estimator/environmental-goals.server";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { CollectionDistributionError, readExternalCollectionParts, readOrganizationCollectionDistribution, setExternalCollectionParts } from "@/lib/actions/participation/collection-distribution.server";
 
@@ -22,7 +23,11 @@ export async function GET(request: Request, context: Context) {
   if (!id.success) return reply({ error: "Identifiant invalide." }, 400);
   try {
     const open = await readExternalCollectionParts(access.userId, id.data);
-    return reply({ ...await readOrganizationCollectionDistribution(access.userId, id.data), acceptsExternal: open });
+    const balance = await readOrganizationCollectionDistribution(access.userId, id.data);
+    const mobilized = await readGoalMobilization({ kind: "organization", id: id.data }, access.userId).catch(() => null);
+    const metrics = (key: "wasteKg" | "butts") => ({ ...balance[key], mobilized: mobilized?.[key] ?? null,
+      available: mobilized && balance[key].effective !== null ? Math.max(0, balance[key].effective - mobilized[key]) : null });
+    return reply({ ...balance, wasteKg: metrics("wasteKg"), butts: metrics("butts"), acceptsExternal: open });
   } catch (error) { return failure(error); }
 }
 export async function PUT(request: Request, context: Context) {
