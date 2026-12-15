@@ -1,5 +1,5 @@
-import { PersonalCollectionBalance } from "@/components/actions/personal-collection-balance";
 "use client";
+import { PersonalCollectionBalance } from "@/components/actions/personal-collection-balance";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";

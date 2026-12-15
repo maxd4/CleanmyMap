@@ -1,5 +1,3 @@
-import { mobileRequest } from "../../shared/lib/mobile-api-client";
-
 export type MobileCollectionDecision = "collective" | "personal" | "organization";
 export type MobileCollectionView = {
   sourceRevision: string; expectedRevision: number; decision: MobileCollectionDecision;
@@ -28,11 +26,13 @@ export function decodeMobileCollectionView(value: unknown): MobileCollectionView
     organizationId: value.organizationId, wasteKg: value.wasteKg, butts: value.butts, options };
 }
 export async function loadMobileCollectionView(actionId: string) {
+  const { mobileRequest } = await import("../../shared/lib/mobile-api-client");
   return decodeMobileCollectionView(await mobileRequest<unknown>(`/api/actions/${encodeURIComponent(actionId)}/collection-distribution`));
 }
 export async function saveMobileCollectionDecision(actionId: string, command: {
   requestId: string; sourceRevision: string; expectedRevision: number; decision: MobileCollectionDecision; organizationId: string | null;
 }) {
+  const { mobileRequest } = await import("../../shared/lib/mobile-api-client");
   await mobileRequest(`/api/actions/${encodeURIComponent(actionId)}/collection-distribution`, {
     method: "PUT", body: JSON.stringify({ ...command, reason: null }),
   });

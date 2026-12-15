@@ -4,7 +4,11 @@ import { runLocalPsqlQuery } from "./supabase-local-psql.mjs";
 const action = "33333333-3333-4333-8333-333333333811";
 const participant = "33333333-3333-4333-8333-333333333812";
 const actor = "collection-distribution-proof";
-const run = sql => runLocalPsqlQuery(sql, { timeoutMs: 15000, rawError: true, tuplesOnly: true });
+const run = sql => runLocalPsqlQuery(`\\set QUIET 1
+set request.jwt.claim.role = 'service_role';
+set request.jwt.claims = '{"role":"service_role","sub":"collection-distribution-proof"}';
+\\set QUIET 0
+${sql}`, { timeoutMs: 15000, rawError: true, tuplesOnly: true });
 const cleanup = `delete from public.actions where id='${action}' and created_by_clerk_id='${actor}';`;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(name, condition) {

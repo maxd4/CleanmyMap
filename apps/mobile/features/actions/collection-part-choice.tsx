@@ -1,6 +1,5 @@
 import React, { useRef, useState } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
-import { randomUUID } from "expo-crypto";
 import { loadMobileCollectionView, saveMobileCollectionDecision, type MobileCollectionDecision, type MobileCollectionView } from "./collection-distribution";
 
 export function MobileCollectionPartChoice({ actionId }: { actionId: string }) {
@@ -22,8 +21,10 @@ export function MobileCollectionPartChoice({ actionId }: { actionId: string }) {
   async function save() {
     if (!view) return;
     setBusy(true); setError("");
-    request.current ??= randomUUID();
-    try { accept(await saveMobileCollectionDecision(actionId, { requestId: request.current, sourceRevision: view.sourceRevision,
+    try {
+      const { randomUUID } = await import("expo-crypto");
+      request.current ??= randomUUID();
+      accept(await saveMobileCollectionDecision(actionId, { requestId: request.current, sourceRevision: view.sourceRevision,
       expectedRevision: view.expectedRevision, decision, organizationId: decision === "organization" ? organization : null })); }
     catch { setError("Choix non confirmé. Rechargez la participation si elle a changé."); }
     finally { setBusy(false); }

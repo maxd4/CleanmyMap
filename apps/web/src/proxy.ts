@@ -396,6 +396,7 @@ export const config = {
     "/api/analytics(.*)",
     "/api/chat(.*)",
     "/api/community(.*)",
+    "/api/collection-distribution(.*)",
     "/api/contact(.*)",
     "/api/email(.*)",
     "/api/environmental-impact(.*)",

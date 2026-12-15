@@ -1,5 +1,5 @@
-import { OrganizationCollectionDistribution } from "./organization-collection-distribution";
 "use client";
+import { OrganizationCollectionDistribution } from "./organization-collection-distribution";
 import { useEffect, useState } from "react";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { OrganizationTeamPanel } from "@/components/pilotage/organization-team-panel";
