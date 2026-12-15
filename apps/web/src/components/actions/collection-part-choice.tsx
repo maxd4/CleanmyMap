@@ -6,6 +6,7 @@ const schema = z.object({
   sourceRevision: z.string(), expectedRevision: z.number().int().nonnegative(),
   decision: z.enum(["collective", "personal", "organization"]), organizationId: z.string().uuid().nullable(),
   wasteKg: z.number().nullable(), butts: z.number().nullable(),
+  wasteKind: z.enum(["individual", "quote_part"]).nullable(), buttsKind: z.enum(["individual", "quote_part"]).nullable(),
   options: z.array(z.object({ id: z.string().uuid(), name: z.string().nullable() })),
 });
 type View = z.infer<typeof schema>;
@@ -59,7 +60,7 @@ function CollectionPartChoiceForm({ actionId }: { actionId: string }) {
   const change = () => { requestId.current = null; setError(""); };
   return <section className="space-y-2 rounded-xl border bg-white p-3" aria-label="Attribution de ma collecte">
     <h3 className="font-semibold">Attribution de ma part</h3>
-    <p>Déchets {view.wasteKg === null ? "NA" : `${view.wasteKg} kg`} · Mégots {view.butts ?? "NA"}</p>
+    <p>Déchets {view.wasteKg === null ? "NA" : `${view.wasteKg} kg`} ({qualification(view.wasteKind)}) · Mégots {view.butts ?? "NA"} ({qualification(view.buttsKind)})</p>
     <label className="block">Décision
       <select className="block w-full rounded border p-2" value={decision} disabled={busy}
         onChange={event => { change(); setDecision(z.enum(["collective", "personal", "organization"]).parse(event.target.value)); }}>
@@ -81,3 +82,4 @@ function CollectionPartChoiceForm({ actionId }: { actionId: string }) {
     {error && <p role="alert">{error}</p>}
   </section>;
 }
+function qualification(kind: "individual" | "quote_part" | null) { return kind === "individual" ? "mesure individuelle" : kind === "quote_part" ? "quote-part estimée" : "NA"; }

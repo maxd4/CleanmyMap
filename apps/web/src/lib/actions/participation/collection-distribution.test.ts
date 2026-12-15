@@ -22,6 +22,7 @@ describe("collection distribution", () => {
     expect(result.organizations.get("org:A")).toEqual({ historical: 50, collective: 45, received: 0, internal: 0, external: 0, effective: 45 });
     expect(result.organizations.get("org:B")?.effective).toBe(45);
     expect(result.personal.get("one")).toBe(10);
+    expect(result.provenance.get("one")).toBe("individual");
     initial.participants[0].decision = "organization";
     initial.participants[0].organizationId = "A";
     const transferred = projectCollectionDistribution(initial).wasteKg;
@@ -45,6 +46,7 @@ describe("collection distribution", () => {
     input.participants.reverse();
     const second = projectCollectionDistribution(input);
     expect([...first.butts.historical].sort()).toEqual([...second.butts.historical].sort());
+    expect(first.butts.provenance.get("a")).toBe("quote_part");
     expect([...first.butts.historical.values()].reduce((a, b) => a + b, 0)).toBe(5);
     expect([...first.wasteKg.organizations.values()].reduce((n, o) => n + o.effective, 0)).toBe(1);
   });

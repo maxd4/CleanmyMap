@@ -24,6 +24,7 @@ export type DistributionSource = {
 export type DistributionMetric = {
   physical: number | null;
   historical: Map<string, number>;
+  provenance: Map<string, "individual" | "quote_part">;
   personal: Map<string, number>;
   organizations: Map<string, { historical: number; collective: number; received: number; internal: number; external: number; effective: number }>;
   unassigned: number | null;
@@ -74,14 +75,16 @@ export function projectCollectionDistribution(source: DistributionSource): Recor
   const project = (metric: Metric): DistributionMetric => {
     const scale = scales[metric];
     const raw = metric === "wasteKg" ? source.wasteKg : source.butts;
-    const empty = (): DistributionMetric => ({ physical: raw, historical: new Map(), personal: new Map(), organizations: new Map(), unassigned: null });
+    const empty = (): DistributionMetric => ({ physical: raw, historical: new Map(), provenance: new Map(), personal: new Map(), organizations: new Map(), unassigned: null });
     if (raw === null) {
       const result = empty();
       for (const [id, allocation] of allocations) {
         const value = metric === "wasteKg" ? allocation.wasteKg : allocation.cigaretteButts;
         const kind = metric === "wasteKg" ? allocation.wasteKind : allocation.cigaretteButtsKind;
         const inconsistent = metric === "wasteKg" ? allocation.wasteInconsistent : allocation.cigaretteButtsInconsistent;
-        if (proven.has(id) && kind === "individual" && value !== null && !inconsistent) result.historical.set(id, value);
+        if (proven.has(id) && kind === "individual" && value !== null && !inconsistent) {
+          result.historical.set(id, value); result.provenance.set(id, kind);
+        }
       }
       return result;
     }
@@ -99,6 +102,12 @@ export function projectCollectionDistribution(source: DistributionSource): Recor
     if (sum > total + 0.00001) return empty();
     const shares = integerShares(Math.min(total, Math.round(sum)), values);
     const historical = new Map([...shares].map(([id, n]) => [id, n / scale]));
+    const provenance: DistributionMetric["provenance"] = new Map();
+    for (const id of historical.keys()) {
+      const a = allocations.get(id);
+      const kind = metric === "wasteKg" ? a?.wasteKind : a?.cigaretteButtsKind;
+      if (kind === "individual" || kind === "quote_part") provenance.set(id, kind);
+    }
     const personal = new Map<string, number>();
     const orgs: DistributionMetric["organizations"] = new Map();
     let transferred = 0;
@@ -131,7 +140,7 @@ export function projectCollectionDistribution(source: DistributionSource): Recor
       historical: o.historical / scale, collective: o.collective / scale,
       received: o.received / scale, internal: o.internal / scale, external: o.external / scale, effective: (o.collective + o.received) / scale,
     }]));
-    return { physical: total / scale, historical, personal, organizations,
+    return { physical: total / scale, historical, provenance, personal, organizations,
       unassigned: (keys.length ? 0 : total - transferred) / scale };
   };
   return { wasteKg: project("wasteKg"), butts: project("butts") };

@@ -5,7 +5,7 @@ vi.mock("../shared/lib/mobile-api-client", () => ({ mobileRequest: vi.fn() }));
 
 const valid = {
   sourceRevision: "a".repeat(32), expectedRevision: 2, decision: "organization",
-  organizationId: "00000000-0000-4000-8000-000000000001", wasteKg: null, butts: 10,
+  organizationId: "00000000-0000-4000-8000-000000000001", wasteKg: null, butts: 10, wasteKind: null, buttsKind: "individual",
   options: [{ id: "00000000-0000-4000-8000-000000000001", name: null }],
 };
 

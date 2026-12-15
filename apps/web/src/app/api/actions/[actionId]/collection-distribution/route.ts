@@ -49,7 +49,9 @@ export async function GET(request: Request, context: Context) {
       sourceRevision: view.revision, expectedRevision: person.revision,
       decision: person.decision ?? "collective", organizationId: person.organizationId,
       wasteKg: view.projection.wasteKg.historical.get(person.id) ?? null,
-      butts: view.projection.butts.historical.get(person.id) ?? null, options: view.options,
+      butts: view.projection.butts.historical.get(person.id) ?? null,
+      wasteKind: view.projection.wasteKg.provenance.get(person.id) ?? null,
+      buttsKind: view.projection.butts.provenance.get(person.id) ?? null, options: view.options,
     });
   } catch (error) { return failure(error); }
 }

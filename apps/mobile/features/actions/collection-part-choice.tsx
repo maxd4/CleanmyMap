@@ -39,7 +39,7 @@ export function MobileCollectionPartChoice({ actionId }: { actionId: string }) {
   return <View style={{ gap: 8, paddingVertical: 8 }}>
     <Text accessibilityRole="header">Attribution de ma part</Text>
     {!view ? button("Consulter ma part", false, () => { void load(); }) : <>
-      <Text>Déchets {view.wasteKg ?? "NA"} kg · Mégots {view.butts ?? "NA"}</Text>
+      <Text>Déchets {view.wasteKg === null ? "NA" : `${view.wasteKg} kg`} ({qualification(view.wasteKind)}) · Mégots {view.butts ?? "NA"} ({qualification(view.buttsKind)})</Text>
       {([["collective", "Maintenir dans le collectif"], ["personal", "Récupérer pour mon compte"], ["organization", "Apporter à une structure"]] as const)
         .map(([value, label]) => button(label, decision === value, () => chooseDecision(value)))}
       {decision === "organization" && view.options.map(option => button(option.name ?? option.id, organization === option.id,
@@ -49,3 +49,4 @@ export function MobileCollectionPartChoice({ actionId }: { actionId: string }) {
     {error ? <Text accessibilityRole="alert">{error}</Text> : null}
   </View>;
 }
+function qualification(kind: "individual" | "quote_part" | null) { return kind === "individual" ? "mesure individuelle" : kind === "quote_part" ? "quote-part estimée" : "NA"; }
