@@ -57,16 +57,10 @@ function parseJson(result, label) {
 
 function parseSlurpedPages(result, label) {
   const payload = parseJson(result, label);
-  if (!Array.isArray(payload)) {
-    throw new Error(`${label} did not return a JSON array`);
+  if (!Array.isArray(payload) || payload.length === 0 || !payload.every(Array.isArray)) {
+    throw new Error(label + " did not return paginated JSON arrays");
   }
-  if (payload.every((entry) => Array.isArray(entry))) {
-    return payload.flat();
-  }
-  if (payload.every((entry) => entry !== null && typeof entry === "object" && !Array.isArray(entry))) {
-    return payload;
-  }
-  throw new Error(`${label} returned malformed paginated entries`);
+  return payload.flat();
 }
 
 function parseGithubReleaseArgs(argv = []) {
@@ -78,6 +72,8 @@ function isLatestCompletedRunSuperseded(run, allRuns) {
   if (run.status !== "completed" || ["success", "skipped", "neutral"].includes(run.conclusion)) {
     return false;
   }
+  // Dispatch inputs can select different validation modes.
+  if (run.event !== "push" || !Number.isSafeInteger(run.run_number) || run.run_number < 1) return false;
   const runOrder = Number.isFinite(run.run_number) ? run.run_number : Date.parse(run.created_at ?? "") || 0;
   return allRuns.some((candidate) => {
     if (
@@ -90,6 +86,7 @@ function isLatestCompletedRunSuperseded(run, allRuns) {
     ) {
       return false;
     }
+    if (!Number.isSafeInteger(candidate.run_number) || candidate.run_number < 1) return false;
     const candidateOrder = Number.isFinite(candidate.run_number)
       ? candidate.run_number
       : Date.parse(candidate.created_at ?? "") || 0;
@@ -119,12 +116,13 @@ export function evaluateGithubRelease({
   });
 
   if (!/^[a-f0-9]{40}$/i.test(sha ?? "")) return fail("Invalid candidate SHA");
+  if (defaultBranch !== "main") return fail("Unexpected default branch");
   const validObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
   const validAlerts = (x) => Array.isArray(x) && x.every((e) => validObject(e) && e.state === "open");
   if (![dependabot, codeScanning, secretScanning].every(validAlerts)) {
     return fail("Invalid or non-open alerts payload");
   }
-  if (!Array.isArray(runs) || !runs.every((r) => validObject(r) && r.head_sha === sha && typeof r.path === "string" && typeof r.status === "string")) {
+  if (!Array.isArray(runs) || !runs.every((r) => validObject(r) && r.head_sha === sha && typeof r.path === "string" && r.path.length > 0 && typeof r.head_branch === "string" && r.head_branch.length > 0 && typeof r.event === "string" && r.event.length > 0 && typeof r.status === "string")) {
     return fail("Malformed or wrong-SHA workflow evidence");
   }
   if (!Array.isArray(rulesets) || !rulesets.every((r) => validObject(r) && typeof r.enforcement === "string" && typeof r.target === "string" && Array.isArray(r.rules) && Array.isArray(r.bypass_actors))) {
@@ -156,7 +154,7 @@ export function evaluateGithubRelease({
     !completed.some((r) =>
       r.path === p
       && r.head_branch === defaultBranch
-      && ["push", "workflow_dispatch"].includes(r.event)
+      && r.event === "push"
       && r.conclusion === "success"));
   const openAlerts = dependabot.length + codeScanning.length + secretScanning.length;
 
@@ -177,7 +175,7 @@ export function fetchGithubReleaseEvidence({ repo, sha, runner = defaultRunner }
     throw new Error("Invalid candidate SHA");
   }
   const repoMeta = parseJson(runner(["api", `repos/${repo}`]), "repository metadata");
-  if (!repoMeta || repoMeta.full_name?.toLowerCase() !== repo.toLowerCase() || typeof repoMeta.default_branch !== "string") {
+  if (!repoMeta || repoMeta.full_name?.toLowerCase() !== repo.toLowerCase() || repoMeta.default_branch !== "main") {
     throw new Error("Repository identity or default_branch mismatch");
   }
 
@@ -263,6 +261,7 @@ function main() {
     console.log(`WORKFLOW_RUNS_FOR_SHA: ${evidence.runs.length}`);
     console.log(`GITHUB_RULESETS_OBSERVED: ${summary.rulesetsObserved ? "yes" : "no"}`);
     console.log(`PROTECTION_VERIFIED: ${summary.protectionVerified ? "yes" : "no"}`);
+    console.log("RELEASE_PROOF: NOT_EVALUATED");
     if (summary.reason) console.log(`BLOCK_REASON: ${summary.reason}`);
     console.log(`CONTROL_STATUS: ${summary.status}`);
     if (summary.status !== "PASS") process.exitCode = 1;

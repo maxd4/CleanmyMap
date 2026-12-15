@@ -92,6 +92,10 @@ for (const [label, overrides, expected] of [
   ["pending", { runs: [ciRun, codeqlRun({ status: "queued", conclusion: null })] }, "NOT_RUN"],
   ["failed integration", { runs: [...githubBaseline.runs, workflowRun(".github/workflows/supabase-sql-proof.yml", { conclusion: "failure" })] }, "FAIL"],
   ["superseded run on same workflow+SHA+branch+event", { runs: [ciRun, codeqlRun({ conclusion: "failure", run_number: 1 }), codeqlRun({ conclusion: "success", run_number: 2 })] }, "PASS"],
+  ["dispatch cannot establish push validation", { runs: [ciRun, codeqlRun({ event: "workflow_dispatch" })] }, "NOT_RUN"],
+  ["different dispatch scenarios cannot supersede", { runs: [...githubBaseline.runs, workflowRun(".github/workflows/ci.yml", { event: "workflow_dispatch", conclusion: "failure", run_number: 2 }), workflowRun(".github/workflows/ci.yml", { event: "workflow_dispatch", run_number: 3 })] }, "FAIL"],
+  ["unexpected default branch", { defaultBranch: "other" }, "BLOCKED_ACCESS"],
+  ["missing event", { runs: [{ ...ciRun, event: undefined }, codeqlRun()] }, "BLOCKED_ACCESS"],
   ["wrong branch", { runs: [ciRun, codeqlRun({ head_branch: "other" })] }, "NOT_RUN"],
   ["unknown conclusion", { runs: [ciRun, codeqlRun({ conclusion: "unexpected" })] }, "BLOCKED_ACCESS"],
   ["no rule details", { rulesets: [{ id: 1 }] }, "BLOCKED_ACCESS"],
@@ -145,6 +149,14 @@ test("GitHub release transport paginates rulesets/runs and fails closed on error
     }),
     /Incomplete or inconsistent workflow runs pagination/,
   );
+
+  for (const payload of [[], [{ state: "open" }], [null], {}]) {
+    assert.throws(() => fetchGithubReleaseEvidence({
+      repo: "maxd4/CleanmyMap", sha: githubSha,
+      runner: (args) => args.join(" ").includes("dependabot/alerts")
+        ? { status: 0, stdout: JSON.stringify(payload) } : okResponses.get(args.join(" ")),
+    }), /paginated JSON arrays/);
+  }
 
   for (const [label, runPayload, pattern] of [
     ["empty pages", [], /did not return any page/],

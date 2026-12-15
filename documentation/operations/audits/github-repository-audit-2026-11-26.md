@@ -10,7 +10,7 @@ des 7662 fichiers ni pentest n'est revendiqué.
 
 | Priorité | Constat et preuve | Décision |
 |---|---|---|
-| P0 | audit-github-release.mjs retourne PASS avec un run arbitraire réussi, des rulesets vides ou une réponse d'alertes non-tableau ; trois reproductions de la fonction actuelle | Candidat de correction et tests dans [la spec](../../specs/github-release-proof/README_CODEX.md), à intégrer avant nouvelle attestation de release |
+| P0 | audit-github-release.mjs retourne PASS avec un run arbitraire réussi, des rulesets vides ou une réponse d'alertes non-tableau ; trois reproductions de la fonction actuelle | Correction réceptionnée dans l’owner du contrôle et ses tests ; voir le suivi technique |
 | P0 | SQL proof 45818202674 (528788ab) et 45817228967 (83aba800) échoués ; job 139903517159 indique SUPABASE_SQL_EVIDENCE FAIL, cause exacte non prouvée par le log compact | Récupérer l'artefact d'evidence 15117276058 si accessible, diagnostiquer la première preuve en échec et corriger sa cause. Aucun SQL distant pour simuler la preuve |
 | P1 | Rulesets actifs : protection d'historique (deletion/non_fast_forward, sans bypass), restriction d'update (rôle administrateur et intégration autorisée) ; aucun required status check | Conserver la protection actuelle et le workflow coordonné. Une gate distante prépublication nécessiterait une décision de workflow ; ne pas l'activer aveuglément sur main |
 | P1 | web-governance sélectionné par docs_only ou web_code_relevant ; diff mixte documentation + Mobile/Python et diff Dependabot isolé peuvent échapper aux checks transversaux | Corriger la sélection, sans imposer les lanes applicatives hors scope |
@@ -57,6 +57,17 @@ Ne publier ni secret, ni liste de credentials, ni résultat brut sensible.
 Les accès aux détails des règles classiques, permissions Actions,
 environments, secrets, variables, collaborateurs et alertes ont été refusés
 ou non pris en charge. L'absence de visibilité n'est pas un défaut de réglage.
+
+## Réception SPEC-GH-001 — 2026-12-15
+
+Le contrôle actif vérifie les alertes, règles et runs du SHA exact. Les runs
+push de CI et CodeQL sur main sont nécessaires. Un dispatch ne prouve pas
+le scénario de validation et ne remplace pas un push. Les échecs de dispatch
+ne sont pas neutralisés par un autre dispatch. Le contrôle GitHub ne fournit
+aucune attestation FULL ou autorisation de déploiement. Un SHA non publié
+peut manquer de runs et reste sans preuve de release. SEC-005/010 conservent
+la responsabilité des contrôles de sécurité transverses. La gouvernance CI
+couvre les changements documentaires mixtes et Dependabot seul.
 
 ## Suivi technique (2026-11-26)
 
