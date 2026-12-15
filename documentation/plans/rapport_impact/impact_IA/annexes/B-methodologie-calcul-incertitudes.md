@@ -16,6 +16,107 @@ Elle documente :
 
 Les mécanismes physiques généraux des data centers, de l'eau, des semi-conducteurs et des équipements sont décrits en Partie II-B.
 
+### Scénario de clôture 2027 — projection au 31 décembre 2026
+
+Le développement effectif couvre environ huit mois. Le scénario déclaratif prévisionnel retient **150 Md de tokens**. La clôture est projetée au 31 décembre 2026 ; les compteurs disponibles ne constituent pas une mesure exhaustive du projet.
+
+| Modèle | Md | Cache lu | Entrée hors cache | Sortie |
+| --- | ---: | ---: | ---: | ---: |
+| Codex GPT-6 Luna Medium | 100 | 97 % | 2,5 % | 0,5 % |
+| Codex GPT-5.4 Mini High | 20 | 96,5 % | 2,5 % | 1 % |
+| Antigravity Gemini 3.8 Flash | 20 | 90 % | 9 % | 1 % |
+| ChatGPT GPT-6 Sol High | 8 | 70 % | 25 % | 5 % |
+| Claude Sonnet 5.5 | 2 | 95 % | 4 % | 1 % |
+| **Total** | **150** | **141,8 Md** | **6,88 Md** | **1,32 Md** |
+
+Les 8 Md ChatGPT et 2 Md Claude sont hypothétiques. Les autres volumes et les répartitions sont des déclarations de scénario, sans preuve par requête. Le raisonnement inclus dans les sorties n'est pas ajouté une seconde fois. Les 100 EUR d'API ne permettent aucune déduction de tokens.
+
+| Résultat de scénario | Bas | Central | Haut |
+| --- | ---: | ---: | ---: |
+| Électricité du site, MWh | 11,83 | 19,25 | 31,33 |
+| Carbone US, tCO₂e | 4,14 | 6,74 | 10,96 |
+| Carbone FR, kgCO₂e | 237 | 385 | 627 |
+| Eau indirecte US, m³ | 53,5 | 87,0 | 141,6 |
+
+Ces valeurs sont des PROXY issus d'une simulation. Les scénarios bas et haut utilisent les bornes de paramètres actifs des références EcoLogits ; le centre est la moyenne géométrique des deux résultats agrégés. Ce ne sont pas des intervalles de confiance. Voir Annexe B pour les hypothèses, limites et sensibilités.
+
+L'équivalent tarifaire standard du scénario 2026 est de **17 312,50 USD** avec lecture de cache et **64 910 USD** sans cache, soit **47 597,50 USD** d'économie théorique. Les abonnements et la dépense API réelle restent distincts. Les coûts d'écriture, de stockage et d'outils ne sont pas inclus faute de données.
+
+### Calcul reproductible et qualification
+
+Le moteur `cleanmymap-cache-energy` applique le modèle analytique de Vartziotis et al. aux lectures de cache, au préremplissage et à la génération. Le moteur régional applique le PUE de 1,20 à l'énergie IT (GPU et serveur). Le scénario suppose des séquences de 16 000 tokens, un batch de 4 et un KV de 16 bits sur GH200. Le nombre de requêtes est estimé par plafond du nombre total de tokens divisé par 16 000, par modèle. La géométrie GQA dérivée par `deriveHybridArchitecture` est une forme de référence hypothétique.
+
+Les plages actives en milliards de paramètres sont respectivement 3,8–11 ; 56–158 ; 75–200 ; 38–112 ; 29–88. Les paramètres totaux retenus sont 38 ; 56–158 ; 750 ; 375 ; 293 Md. Ces nombres proviennent des estimations EcoLogits installées, avec avertissements sur les architectures propriétaires. La référence Gemini 3.8 Flash d'EcoLogits cite des pages Gemini 3.6 Flash. Les plages 75–200 et 750 Md sont donc utilisées comme hypothèses exploratoires pour 3.8, sans confirmation de son architecture. Aucune géométrie GQA réelle n'est établie pour ces modèles.
+
+Reproduction depuis la racine avec `node scripts/reports/cleanmymap-impact-2027.mjs` et contrôle par `node --test scripts/reports/cleanmymap-impact-2027.test.mjs`. Le script vérifie les plages contre la version installée d'EcoLogits et signale une dérive. Les facteurs génériques et les snapshots du runtime restent inchangés.
+
+Le carbone est calculé avec 0,35 kgCO₂e/kWh (proxy US) ou 0,020 kgCO₂e/kWh (RTE France 2025). L'eau indirecte US utilise 4,52 L/kWh de site. L'eau directe et la localisation réelle restent NA. Aucune WUE OpenAI n'est appliquée aux autres fournisseurs. Une ACV complète, incluant la fabrication, ne peut être établie à partir de ces seules données.
+
+### Travaux sur le cache
+
+- [Harvard Systems Group](https://systems.seas.harvard.edu/blog/agentic-traces-freeinference/) décrit 209 Md de tokens d'entrée et 12 000 sessions de production ; 97,4 % des entrées des requêtes renseignant le cache sont des lectures. Le périmètre diffère de CleanMyMap.
+- [Nixon et al., arXiv:2612.11778](https://arxiv.org/abs/2612.11778) étudient la réutilisation des préfixes et la rétention du KV ; 15 minutes capturent une grande part de la réutilisation pratique de leur trace.
+- [Vartziotis et al., arXiv:2611.20873](https://arxiv.org/abs/2611.20873) observent 94,8 % de lectures de cache sur les tokens rapportés dans leur étude. Leur modèle énergétique reste analytique et non validé sur les longs contextes cachés.
+- [Yang et al., arXiv:2611.22238](https://arxiv.org/abs/2611.22238) montrent que retirer du contexte peut augmenter le coût avec remise de cache et modifier le nombre d'étapes. Les prix et les boucles agentiques influencent les résultats.
+
+Ces études motivent une sensibilité au cache et au contexte. Elles ne mesurent aucun taux propre à CleanMyMap.
+
+### Sensibilités du scénario 2027
+
+À sorties constantes, un cache uniforme de 0 %, 50 % et 100 % des entrées donne respectivement 24,86, 21,83 et 18,79 MWh au centre. Avec le partage de cache initial, les contextes de 4 000, 32 000 et 128 000 tokens donnent 16,92, 22,41 et 40,97 MWh. Les valeurs sont des simulations indépendantes. Les bornes de paramètres et les écarts entre modèles sont détaillés par le script.
+
+Le facteur régional transforme la même énergie en carbone. À 19,25 MWh, le proxy US produit 6,74 t et le facteur FR 385 kg. L'eau US reste un proxy indirect ; aucun facteur d'eau directe n'est supposé.
+
+### Tarifs de référence au 15 décembre 2026
+
+Prix USD par million de tokens, ordre lecture / entrée fraîche / sortie. Luna 0,01 / 0,10 / 0,50 ; Mini 0,075 / 0,75 / 4,50 ; Gemini 0,075 / 0,75 / 3,75 ; Sol 0,20 / 2 / 10 ; Claude 0,10 / 2 / 10. Les prix proviennent des pages [OpenAI](https://developers.openai.com/api/docs/pricing), [Google](https://ai.google.dev/gemini-api/docs/pricing) et [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing). Le tarif Gemini indiqué vaut jusqu'au 31 décembre 2026 ; Google annonce ensuite un doublement. Les écritures et le stockage de cache, les outils, les taxes et les remises sont exclus. Les seuils de contexte sont supposés non atteints. L'équivalent ne représente aucune facture réelle.
+
+### Sensibilité aux modèles et aux paramètres
+
+Les contributions électriques ci-dessous correspondent aux bornes actives de chaque référence, en MWh de site. Les bornes sont simultanées et ne représentent pas des quantiles statistiques.
+
+| Modèle | Bas | Haut |
+| --- | ---: | ---: |
+| Luna | 0,353 | 0,502 |
+| Mini | 0,675 | 4,562 |
+| Gemini | 6,426 | 15,824 |
+| Sol | 4,198 | 10,038 |
+| Claude | 0,178 | 0,401 |
+
+Gemini et Sol dominent les bornes. Retirer un modèle exige de recalculer la moyenne géométrique des sommes restantes. Le batch 16 donne 7,78 MWh au centre dans le même moteur, sous réserve de faisabilité matérielle non établie. À batch 4, les PUE 1,10 et 1,40 donnent 17,65 et 22,46 MWh. La capacité réelle des serveurs, la latence et la répartition des requêtes restent inconnues.
+
+### Équivalent tarifaire par modèle
+
+| Modèle | Avec cache, USD | Sans cache, USD |
+| --- | ---: | ---: |
+| Luna | 1 470 | 10 200 |
+| Mini | 2 722,50 | 15 750 |
+| Gemini | 3 450 | 15 600 |
+| Sol | 9 120 | 19 200 |
+| Claude | 550 | 4 160 |
+| Total | 17 312,50 | 64 910 |
+
+Au tarif Gemini annoncé pour janvier 2027, le total devient 20 762,50 USD avec cache et 80 510 USD sans cache. La différence théorique devient 59 747,50 USD. Les coûts de stockage et d'écriture du cache restent exclus.
+
+### Postes complémentaires
+
+| Poste | Information disponible | Traitement |
+| --- | --- | --- |
+| Images | Environ 130 générations ou modifications déclarées historiquement | Facteur et impact NA, hors total textuel |
+| PDF | Nombre, pages et traitement dédiés NA | Impact NA ; distinguer tokens déjà inclus |
+| ZIP | Taille et traitements dédiés NA | Impact NA |
+| Recherches | Nombre de requêtes externes NA | Impact et coût séparés NA |
+| Outils et traitements informatiques externes | Volumes et consommation attribuables NA | Impact NA ; éviter de recompter les tokens des échanges |
+| API | 100 EUR déclarés | Dépense seule, aucun volume déduit |
+
+Les audits historiques des services restent limités à leurs fenêtres documentées. Leurs impacts physiques attribuables sont NA. Les bénéfices des actions de terrain ne sont pas soustraits à l'empreinte numérique.
+
+### Bilans antérieurs — HISTORY
+
+Les bilans de 15, 20 et 35 Md sont conservés comme scénarios historiques. Le cas illustratif de décembre associait 15 Md Codex déclarés à 5 Md ChatGPT supposés, soit 20 Md consolidés. Voir le [protocole scientifique](../../../../product/SCIENTIFIC_PROTOCOL.md) pour ce cas et ses limites. Le scénario 35 Md de septembre associait 25 Md Codex attribués par hypothèse (50 % de 50 Md déclarés sur deux comptes) et 10 Md de token-équivalents pour les autres plateformes. Il utilisait 0,30 kWh par million au centre, soit 10,5 MWh. Les anciens résultats restent consultables dans l'historique Git et les sections historiques de l'annexe B. Ils ne s'ajoutent pas au scénario de 150 Md.
+
+Les sections historiques B.4 à B.14 ci-dessous conservent les conventions et calculs antérieurs à la clôture 2027. Les facteurs génériques restent inchangés.
+
 ## B.1 Statut des données
 
 Six statuts sont utilisés.
@@ -570,22 +671,16 @@ La formulation correcte est donc :
 
 La formulation « ACV complète de CleanMyMap = 5 tCO₂e » serait incorrecte.
 
-## B.15 Tableau central des scénarios
+## B.15 Tableau central des scénarios 2027
 
-| Indicateur | Bas | Central | Haut | Statut |
-| --- | ---: | ---: | ---: | --- |
-| activité IA | 35 Md token-eq | 35 Md token-eq | 35 Md token-eq | `DECLARED + ASSUMPTION` |
-| coefficient énergétique | 0,06 kWh/M token-eq | 0,30 | 0,60 | `ASSUMPTION` |
-| énergie calculée | 2,1 MWh | 10,5 MWh | 21 MWh | `PROXY` |
-| énergie affichée | ≈ 2 MWh | **≈ 10 MWh** | ≈ 20 MWh | arrondi |
-| CO₂e opérationnel | 0,74 t | **3,68 t** | 7,35 t | `PROXY` |
-| CO₂e affiché | ≈ 0,7 t | **≈ 3,7 t** | ≈ 7,4 t | arrondi |
-| eau indirecte calculée | 9,5 m³ | 47,5 m³ | 94,9 m³ | `PROXY` |
-| eau affichée | ≈ 10 m³ | **≈ 45 m³** | ≈ 95 m³ | arrondi |
-| ACV partielle +30 % | 0,96 t | 4,78 t | 9,56 t | `ASSUMPTION + PROXY` |
-| ACV partielle affichée | ≈ 1 t | **≈ 5 t** | ≈ 10 t | arrondi |
+| Indicateur | Bas | Central | Haut |
+| --- | ---: | ---: | ---: |
+| Énergie site, MWh | 11,83 | 19,25 | 31,33 |
+| Carbone US, tCO₂e | 4,14 | 6,74 | 10,96 |
+| Carbone FR, kgCO₂e | 237 | 385 | 627 |
+| Eau indirecte US, m³ | 53,5 | 87,0 | 141,6 |
 
-Le tableau n'est pas un intervalle de confiance statistique. Il montre la dépendance du résultat au coefficient énergétique de scénario.
+Le centre est la moyenne géométrique des bornes agrégées. Les résultats restent hypothétiques.
 
 ## B.16 Services numériques hors IA
 
@@ -622,7 +717,7 @@ service present
 0
 ```
 
-Ils ne sont pas ajoutés arbitrairement aux 10 MWh du scénario IA.
+Ils ne sont pas ajoutés au scénario IA de 19,25 MWh.
 
 ## B.17 Matériel, impressions et déplacements
 
@@ -764,9 +859,7 @@ Le rapport n'est ni :
 
 Il s'agit d'une **évaluation de projet**, construite pour rendre les ordres de grandeur et les arbitrages explicites.
 
-La chaîne centrale retenue est :
-
-> **35 Md token-équivalents → ≈ 10 MWh → ≈ 3,7 tCO₂e électrique proxy → ≈ 45 m³ d'eau indirecte proxy → ≈ 5 tCO₂e en ACV partielle centrale de sensibilité.**
+Le scénario de clôture retient 150 Md de tokens hypothétiques et déclaratifs, pour 19,25 MWh au centre, 6,74 tCO₂e US et 87,0 m³ d'eau indirecte US. Les résultats restent sensibles aux hypothèses décrites en tête de l'annexe.
 
 La règle finale est :
 

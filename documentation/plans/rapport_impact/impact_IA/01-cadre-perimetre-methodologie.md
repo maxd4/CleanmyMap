@@ -234,91 +234,21 @@ Ces nombres ne mesurent ni la qualité, ni la valeur produite, ni la consommatio
 
 ## Reconstruction de l'activité IA
 
-### Compteurs Codex déclarés
+**Clôture prévisionnelle 2027** — 150 Md de tokens déclaratifs pour environ huit mois de développement effectif. Le scénario GH200 avec cache donne 11,83 / 19,25 / 31,33 MWh, 4,14 / 6,74 / 10,96 tCO₂e US, 385 kgCO₂e FR au centre et 87,0 m³ d'eau indirecte US au centre. Les volumes ChatGPT (8 Md) et Claude (2 Md) sont hypothétiques. Les impacts des images, outils et services restent NA.
 
-Deux comptes Codex sont utilisés :
+### Télémétrie historique locale
 
-| Compte | Volume déclaré |
-| --- | ---: |
-| Compte principal | **35 milliards de tokens** |
-| Compte secondaire | **15 milliards de tokens** |
-| **Total déclaré** | **50 milliards de tokens** |
+Du 11 juillet au 18 septembre 2026, 39 sessions ont été identifiées, dont 33 avec compteurs exploitables (84,62 %). La reconstruction tous projets confondus compte 1 867 497 074 entrées, dont 1 818 120 704 lectures de cache et 49 376 370 entrées hors cache, ainsi que 7 303 361 sorties, soit 1 874 800 435 tokens. Les 2 387 146 tokens de raisonnement sont inclus dans les sorties. Le taux de cache des entrées est de 97,36 %. Les répétitions, resets et diminutions ont été traités lors de la reconstruction. L'attribution exacte à CleanMyMap et le taux sur toute la période restent NA. Ces observations ne sont pas ajoutées au scénario.
 
-Ces volumes ne sont pas exclusivement liés à CleanMyMap.
+### Bilans antérieurs — HISTORY
 
-### Attribution centrale à CleanMyMap
-
-L'hypothèse retenue attribue **50 %** du volume Codex total au projet :
-
-\[
-50\ \text{Md} \times 50\% = 25\ \text{Md}
-\]
-
-Des essais temporaires ont aussi été réalisés avec d'autres plateformes — notamment Antigravity, Windsurf, Cursor et Claude Sonnet via AWS. Faute de compteurs homogènes, leur activité est représentée par une convention correspondant à **20 % du total Codex déclaré** :
-
-\[
-50\ \text{Md} \times 20\% = 10\ \text{Md de token\text{-}équivalents}
-\]
-
-Le scénario central d'activité devient donc :
-
-\[
-25\ \text{Md} + 10\ \text{Md}
-=
-35\ \text{Md de token\text{-}équivalents}
-\]
-
-Statut :
-
-```text
-AI_ACTIVITY_CENTRAL = 35 Md token-equivalents
-EVIDENCE = DECLARED + ASSUMPTION
-EXACT_TOTAL = NA
-```
-
-Le terme **token-équivalent** n'affirme pas que tous les fournisseurs utilisent la même unité physique ou le même coût d'inférence. Il sert uniquement à construire un scénario d'activité commun.
-
-### Télémétrie locale partielle
-
-Une reconstruction locale récente couvre environ **69,9 jours**, du 11 juillet au 18 septembre 2026. Sur cette fenêtre, 39 sessions uniques ont été identifiées ; 33 disposent de compteurs exploitables, soit une couverture métrique d'environ **84,62 %**.
-
-Le total observé sur cette fenêtre, tous projets confondus, est d'environ **1,875 milliard de tokens**. Les entrées observées sont très majoritairement marquées comme mises en cache.
-
-Cette télémétrie sert de **contrôle de cohérence**, pas de total historique. Elle ne doit ni être ajoutée aux 50 milliards déclarés ni être extrapolée mécaniquement aux mois absents.
+Les bilans de 15, 20 et 35 Md sont conservés comme scénarios historiques. Le cas illustratif de décembre associait 15 Md Codex déclarés à 5 Md ChatGPT supposés, soit 20 Md consolidés. Voir le [protocole scientifique](../../../product/SCIENTIFIC_PROTOCOL.md) pour ce cas et ses limites. Le scénario 35 Md de septembre associait 25 Md Codex attribués par hypothèse (50 % de 50 Md déclarés sur deux comptes) et 10 Md de token-équivalents pour les autres plateformes. Il utilisait 0,30 kWh par million au centre, soit 10,5 MWh. Les anciens résultats restent consultables dans l'historique Git et les sections historiques de l'annexe B. Ils ne s'ajoutent pas au scénario de 150 Md.
 
 ## Hypothèse environnementale centrale
 
-La Partie II-A retient désormais une chaîne de lecture volontairement arrondie :
+La Partie II-A et l'Annexe B détaillent le calcul GH200 avec cache, les facteurs régionaux et les postes exclus. La localisation effective des requêtes reste inconnue. Le facteur US de 0,35 kgCO₂e/kWh est un proxy régional.
 
-> **35 Md token-équivalents → ≈ 10 MWh → ≈ 3,7 tCO₂e de composante électrique proxy → ≈ 45 m³ d'eau indirecte proxy → ≈ 5 tCO₂e en ACV partielle centrale de sensibilité.**
-
-Ces valeurs n'ont pas toutes le même statut :
-
-| Valeur | Statut |
-| --- | --- |
-| 35 Md token-équivalents | `DECLARED + ASSUMPTION` |
-| ≈ 10 MWh | `PROXY` |
-| ≈ 3,7 tCO₂e | `PROXY` |
-| ≈ 45 m³ d'eau indirecte | `PROXY` |
-| ≈ 5 tCO₂e ACV partielle | `ASSUMPTION + PROXY` |
-
-Les calculs détaillés et les valeurs intermédiaires non arrondies sont conservés en Annexe B.
-
-### Le facteur carbone n'est pas un facteur OpenAI mesuré
-
-Le rapport utilise actuellement **0,35 kgCO₂e/kWh** comme proxy configurable pour une électricité associée à des serveurs majoritairement américains. Ce facteur est issu du cadre méthodologique interne CleanMyMap fondé sur des références EPA eGRID / EIA.
-
-Il ne doit pas être décrit comme :
-
-```text
-facteur d'émission OpenAI
-```
-
-car OpenAI ne publie pas un facteur carbone moyen unique permettant d'attribuer chaque requête à un mix électrique précis.
-
-La localisation et le contrat énergétique peuvent fortement modifier la composante carbone. À titre d'exemple, OpenAI indique que Stargate Norway doit fonctionner entièrement à partir d'électricité renouvelable. Ce cas montre qu'une infrastructure particulière peut avoir une composante électrique beaucoup moins carbonée ; il ne permet pas d'extrapoler ce facteur à l'ensemble des calculs OpenAI.
-
-### Nucléaire et renouvelables
+## Nucléaire et renouvelables
 
 Le mix électrique modifie fortement le **carbone opérationnel**, mais pas le nombre de kWh consommés.
 

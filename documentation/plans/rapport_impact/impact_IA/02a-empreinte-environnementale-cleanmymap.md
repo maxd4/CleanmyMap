@@ -112,247 +112,58 @@ Une dépense financière, un quota ou un compteur de tokens constitue une inform
 
 ## Reconstruction de l'activité IA
 
-### Compteurs Codex déclarés
+### Scénario de clôture 2027 — projection au 31 décembre 2026
 
-Les deux comptes Codex fournissent l'ordre de grandeur déclaré suivant :
+Le développement effectif couvre environ huit mois. Le scénario déclaratif prévisionnel retient **150 Md de tokens**. La clôture est projetée au 31 décembre 2026 ; les compteurs disponibles ne constituent pas une mesure exhaustive du projet.
 
-| Compte | Volume déclaré |
-| --- | ---: |
-| Compte principal | **35 milliards de tokens** |
-| Compte secondaire | **15 milliards de tokens** |
-| **Total Codex déclaré** | **50 milliards de tokens** |
+| Modèle | Md | Cache lu | Entrée hors cache | Sortie |
+| --- | ---: | ---: | ---: | ---: |
+| Codex GPT-6 Luna Medium | 100 | 97 % | 2,5 % | 0,5 % |
+| Codex GPT-5.4 Mini High | 20 | 96,5 % | 2,5 % | 1 % |
+| Antigravity Gemini 3.8 Flash | 20 | 90 % | 9 % | 1 % |
+| ChatGPT GPT-6 Sol High | 8 | 70 % | 25 % | 5 % |
+| Claude Sonnet 5.5 | 2 | 95 % | 4 % | 1 % |
+| **Total** | **150** | **141,8 Md** | **6,88 Md** | **1,32 Md** |
 
-Statut : `DECLARED`.
+Les 8 Md ChatGPT et 2 Md Claude sont hypothétiques. Les autres volumes et les répartitions sont des déclarations de scénario, sans preuve par requête. Le raisonnement inclus dans les sorties n'est pas ajouté une seconde fois. Les 100 EUR d'API ne permettent aucune déduction de tokens.
 
-Ces 50 milliards représentent le volume déclaré sur les deux comptes, tous usages confondus. Ils ne sont donc pas assimilés directement à CleanMyMap.
-
-### Part attribuée à CleanMyMap
-
-L'hypothèse centrale attribue **50 %** du volume Codex total au développement de CleanMyMap :
-
-\[
-50\ \text{Md} \times 50\% = 25\ \text{Md de tokens}
-\]
-
-Le résultat retenu pour Codex est donc :
-
-> **25 milliards de tokens Codex attribués à CleanMyMap par hypothèse.**
-
-Statut : `DECLARED + ASSUMPTION`.
-
-Cette valeur ne signifie pas que 25 milliards de tokens ont été identifiés session par session comme appartenant au dépôt CleanMyMap. Elle représente une convention d'attribution explicite.
-
-### Autres plateformes testées
-
-Antigravity, Windsurf, Cursor et Claude Sonnet via AWS ont été utilisés pendant des périodes plus courtes. Leur historique de tokens n'est pas homogène avec celui de Codex.
-
-Le rapport n'invente donc pas un compteur fournisseur par fournisseur. L'hypothèse retenue ajoute un équivalent d'activité correspondant à **20 % du total Codex déclaré** :
-
-\[
-50\ \text{Md} \times 20\% = 10\ \text{Md de token\text{-}équivalents}
-\]
-
-Ces 10 milliards ne sont pas des tokens réellement mesurés chez Google, Anthropic, Cursor ou Windsurf. Le terme **token-équivalent** signifie uniquement : _volume d'activité ramené à l'échelle du compteur Codex afin de construire un scénario commun_.
-
-### Hypothèse centrale d'activité
-
-Le total central retenu est :
-
-\[
-25\ \text{Md}
-+
-10\ \text{Md}
-=
-35\ \text{Md de token\text{-}équivalents}
-\]
-
-> **HYPOTHÈSE CENTRALE : 35 milliards de token-équivalents attribués au développement de CleanMyMap entre mi-février et septembre 2026.**
-
-Statut : `DECLARED + ASSUMPTION`.
-
-Le total exact reste :
-
-```text
-EXACT_AI_TOTAL = NA
-```
-
-Aucun volume supplémentaire de ChatGPT n'est ajouté à ces 35 milliards faute de compteur distinct suffisamment fiable et afin d'éviter un double comptage avec les usages déjà intégrés aux comptes et outils de développement.
-
-## Télémétrie Codex locale disponible
-
-Une reconstruction locale apporte un contrôle de cohérence, mais elle ne couvre pas toute la période du projet ni tous les comptes.
-
-### Fenêtre observée
-
-```text
-2026-07-11T01:44:03.623Z
-→
-2026-09-18T22:57:18.689Z
-```
-
-La fenêtre représente environ **69,9 jours**. Les périodes antérieures absentes ne sont jamais interprétées comme une consommation nulle.
-
-### Qualité de la reconstruction
-
-| Indicateur | Valeur |
-| --- | ---: |
-| Fichiers rollout bruts | 42 |
-| Sessions uniques | 39 |
-| Copies dédupliquées | 3 |
-| Sessions avec compteurs exploitables | 33 |
-| Sessions sans compteurs exploitables | 6 |
-| Lignes JSONL valides analysées | 101 552 |
-| Lignes JSONL invalides | 0 |
-| Couverture des métriques | **33/39 = 84,62 %** |
-
-Les compteurs exploitables sont reconstruits à partir de compteurs cumulatifs. La reconstruction distingue répétitions, deltas, resets et diminutions. Les tokens de raisonnement inclus dans les sorties ne sont pas additionnés une seconde fois.
-
-### Volumes observés
-
-| Métrique | Volume observé |
-| --- | ---: |
-| `input_tokens` | 1 867 497 074 |
-| `cached_input_tokens` | 1 818 120 704 |
-| `uncached_input_tokens` | 49 376 370 |
-| `cache_write_input_tokens` | 0 |
-| `output_tokens` | 7 303 361 |
-| `reasoning_output_tokens` | 2 387 146 |
-| `total_tokens` | **1 874 800 435** |
-
-Sur cette fenêtre, les entrées mises en cache représentent environ **97,36 % des `input_tokens` observés**.
-
-Cette télémétrie ne remplace pas l'hypothèse centrale de 35 milliards de token-équivalents :
-
-- elle porte sur une période récente ;
-- elle ne couvre pas les premiers mois du projet ;
-- elle ne couvre pas nécessairement les deux comptes de manière exhaustive ;
-- elle ne couvre pas les autres fournisseurs ;
-- sa fenêtre n'est pas équivalente à la période projet complète.
-
-Le taux de cache de 97,36 % ne doit donc pas être extrapolé mécaniquement à toute la période.
-
-## Pourquoi les tokens ne sont pas des kWh
-
-Un token n'a pas de consommation énergétique universelle.
-
-La charge dépend notamment :
-
-- du modèle ;
-- de la longueur du contexte ;
-- de la présence ou non d'un cache ;
-- de la part d'entrée nouvelle ;
-- de la quantité de sortie générée ;
-- du raisonnement interne ;
-- du matériel utilisé ;
-- du batching et du taux d'utilisation des accélérateurs ;
-- de l'infrastructure et de la région du fournisseur.
-
-Google a par exemple publié pour son propre environnement une mesure d'environ **0,24 Wh** pour un prompt texte médian de Gemini Apps, avec environ **0,03 gCO₂e** et **0,26 mL d'eau** [@google_measuring_the_1]. Cette valeur décrit un système et une distribution de requêtes précis ; elle ne constitue pas un facteur générique applicable à un agent de code à long contexte.
-
-Les **35 milliards de token-équivalents** sont donc un indicateur d'activité, pas une unité physique.
-
-## Scénarios énergétiques
-
-Faute de facteur fournisseur complet et homogène, cette partie utilise une **analyse de sensibilité** exprimée en `kWh par million de token-équivalents`.
-
-| Scénario | Coefficient effectif | Électricité calculée | Affichage synthétique |
+| Résultat de scénario | Bas | Central | Haut |
 | --- | ---: | ---: | ---: |
-| Bas | 0,06 kWh / million | 2,1 MWh | ≈ 2 MWh |
-| Central | 0,30 kWh / million | 10,5 MWh | **≈ 10 MWh** |
-| Haut | 0,60 kWh / million | 21 MWh | ≈ 20 MWh |
+| Électricité du site, MWh | 11,83 | 19,25 | 31,33 |
+| Carbone US, tCO₂e | 4,14 | 6,74 | 10,96 |
+| Carbone FR, kgCO₂e | 237 | 385 | 627 |
+| Eau indirecte US, m³ | 53,5 | 87,0 | 141,6 |
 
-Ces coefficients sont des `ASSUMPTION + PROXY`, pas des mesures fournisseur.
+Ces valeurs sont des PROXY issus d'une simulation. Les scénarios bas et haut utilisent les bornes de paramètres actifs des références EcoLogits ; le centre est la moyenne géométrique des deux résultats agrégés. Ce ne sont pas des intervalles de confiance. Voir [Annexe B](./annexes/B-methodologie-calcul-incertitudes.md) pour les hypothèses, limites et sensibilités.
 
-Le calcul central est :
+L'équivalent tarifaire standard du scénario 2026 est de **17 312,50 USD** avec lecture de cache et **64 910 USD** sans cache, soit **47 597,50 USD** d'économie théorique. Les abonnements et la dépense API réelle restent distincts. Les coûts d'écriture, de stockage et d'outils ne sont pas inclus faute de données.
 
-\[
-35\,000\ \text{millions de token-eq}
-\times
-0,30\ \text{kWh/million}
-=
-10\,500\ \text{kWh}
-\]
+### Télémétrie historique locale
 
-soit **10,5 MWh calculés**, présentés dans la synthèse comme **≈ 10 MWh**.
+Du 11 juillet au 18 septembre 2026, 39 sessions ont été identifiées, dont 33 avec compteurs exploitables (84,62 %). La reconstruction tous projets confondus compte 1 867 497 074 entrées, dont 1 818 120 704 lectures de cache et 49 376 370 entrées hors cache, ainsi que 7 303 361 sorties, soit 1 874 800 435 tokens. Les 2 387 146 tokens de raisonnement sont inclus dans les sorties. Le taux de cache des entrées est de 97,36 %. Les répétitions, resets et diminutions ont été traités lors de la reconstruction. L'attribution exacte à CleanMyMap et le taux sur toute la période restent NA. Ces observations ne sont pas ajoutées au scénario.
 
-La valeur physique exacte reste `NA`.
+### Bilans antérieurs — HISTORY
 
-Cette estimation ne doit pas être additionnée à un ancien calcul fondé sur les heures de développement : les deux méthodes cherchent à représenter le même poste.
+Les bilans de 15, 20 et 35 Md sont conservés comme scénarios historiques. Le cas illustratif de décembre associait 15 Md Codex déclarés à 5 Md ChatGPT supposés, soit 20 Md consolidés. Voir le [protocole scientifique](../../../product/SCIENTIFIC_PROTOCOL.md) pour ce cas et ses limites. Le scénario 35 Md de septembre associait 25 Md Codex attribués par hypothèse (50 % de 50 Md déclarés sur deux comptes) et 10 Md de token-équivalents pour les autres plateformes. Il utilisait 0,30 kWh par million au centre, soit 10,5 MWh. Les anciens résultats restent consultables dans l'historique Git et les sections historiques de l'annexe B. Ils ne s'ajoutent pas au scénario de 150 Md.
 
-## Empreinte carbone associée à l'électricité
+### Calcul reproductible et qualification
 
-Le protocole scientifique CleanMyMap retient actuellement, lorsque la région électrique exacte n'est pas connue, un facteur configurable de **0,35 kgCO₂e/kWh** pour un calcul proxy associé à des serveurs majoritairement américains.
+Le moteur `cleanmymap-cache-energy` applique le modèle analytique de Vartziotis et al. aux lectures de cache, au préremplissage et à la génération. Le moteur régional applique le PUE de 1,20 à l'énergie IT (GPU et serveur). Le scénario suppose des séquences de 16 000 tokens, un batch de 4 et un KV de 16 bits sur GH200. Le nombre de requêtes est estimé par plafond du nombre total de tokens divisé par 16 000, par modèle. La géométrie GQA dérivée par `deriveHybridArchitecture` est une forme de référence hypothétique.
 
-\[
-CO₂e = E_{kWh} \times 0,35
-\]
+Les plages actives en milliards de paramètres sont respectivement 3,8–11 ; 56–158 ; 75–200 ; 38–112 ; 29–88. Les paramètres totaux retenus sont 38 ; 56–158 ; 750 ; 375 ; 293 Md. Ces nombres proviennent des estimations EcoLogits installées, avec avertissements sur les architectures propriétaires. La référence Gemini 3.8 Flash d'EcoLogits cite des pages Gemini 3.6 Flash. Les plages 75–200 et 750 Md sont donc utilisées comme hypothèses exploratoires pour 3.8, sans confirmation de son architecture. Aucune géométrie GQA réelle n'est établie pour ces modèles.
 
-| Scénario | Électricité | CO₂e électrique proxy |
-| --- | ---: | ---: |
-| Bas | 2 100 kWh | ≈ 0,74 tCO₂e |
-| Central | 10 500 kWh | **3,675 tCO₂e ≈ 3,7 tCO₂e** |
-| Haut | 21 000 kWh | ≈ 7,35 tCO₂e |
+Reproduction depuis la racine avec `node scripts/reports/cleanmymap-impact-2027.mjs` et contrôle par `node --test scripts/reports/cleanmymap-impact-2027.test.mjs`. Le script vérifie les plages contre la version installée d'EcoLogits et signale une dérive. Les facteurs génériques et les snapshots du runtime restent inchangés.
 
-Le facteur `0,35 kgCO₂e/kWh` est un **proxy CleanMyMap**. Il ne doit pas être présenté comme un facteur moyen d'OpenAI.
+Le carbone est calculé avec 0,35 kgCO₂e/kWh (proxy US) ou 0,020 kgCO₂e/kWh (RTE France 2025). L'eau indirecte US utilise 4,52 L/kWh de site. L'eau directe et la localisation réelle restent NA. Aucune WUE OpenAI n'est appliquée aux autres fournisseurs. Une ACV complète, incluant la fabrication, ne peut être établie à partir de ces seules données.
 
-Le mix électrique peut fortement modifier le carbone associé à une même quantité d'énergie, mais il ne modifie pas la quantité d'énergie elle-même : **10 MWh restent 10 MWh** quel que soit le mix. Les comparaisons détaillées entre mix bas-carbone, renouvelables, nucléaire et réseaux plus carbonés relèvent de l'Annexe B et de la Partie II-B.
+### Travaux sur le cache
 
-## Empreinte hydrique
+- [Harvard Systems Group](https://systems.seas.harvard.edu/blog/agentic-traces-freeinference/) décrit 209 Md de tokens d'entrée et 12 000 sessions de production ; 97,4 % des entrées des requêtes renseignant le cache sont des lectures. Le périmètre diffère de CleanMyMap.
+- [Nixon et al., arXiv:2612.11778](https://arxiv.org/abs/2612.11778) étudient la réutilisation des préfixes et la rétention du KV ; 15 minutes capturent une grande part de la réutilisation pratique de leur trace.
+- [Vartziotis et al., arXiv:2611.20873](https://arxiv.org/abs/2611.20873) observent 94,8 % de lectures de cache sur les tokens rapportés dans leur étude. Leur modèle énergétique reste analytique et non validé sur les longs contextes cachés.
+- [Yang et al., arXiv:2611.22238](https://arxiv.org/abs/2611.22238) montrent que retirer du contexte peut augmenter le coût avec remise de cache et modifier le nombre d'étapes. Les prix et les boucles agentiques influencent les résultats.
 
-L'eau est traitée séparément afin d'éviter de confondre eau directe de refroidissement et eau indirecte associée à la production d'électricité.
-
-La méthodologie CleanMyMap utilise actuellement un proxy de **4,52 L/kWh** pour l'eau indirecte liée à l'électricité.
-
-\[
-W_{indirect} = E_{kWh} \times 4,52
-\]
-
-| Scénario | Électricité | Eau indirecte calculée | Affichage synthétique |
-| --- | ---: | ---: | ---: |
-| Bas | 2 100 kWh | ≈ 9,5 m³ | ≈ 10 m³ |
-| Central | 10 500 kWh | ≈ 47,5 m³ | **≈ 45 m³** |
-| Haut | 21 000 kWh | ≈ 94,9 m³ | ≈ 95 m³ |
-
-La valeur éditoriale centrale **≈ 45 m³** est cohérente avec l'arrondi de l'énergie centrale à **≈ 10 MWh**. La valeur de calcul **≈ 47,5 m³** reste conservée pour la reproductibilité.
-
-Cette valeur ne représente pas l'eau directe réellement consommée par les centres de données utilisés par les fournisseurs :
-
-```text
-DIRECT_DATA_CENTER_WATER = NA
-```
-
-Les bénéfices terrain de CleanMyMap ne sont jamais soustraits de cette empreinte hydrique.
-
-## ACV partielle centrale
-
-Le carbone opérationnel ne représente pas tout le cycle de vie. La fabrication des accélérateurs, des serveurs, des équipements électriques et de refroidissement ainsi que la construction des infrastructures peuvent ajouter une composante incorporée.
-
-Faute d'allocation spécifique aux infrastructures réellement sollicitées par CleanMyMap, le rapport utilise la convention de sensibilité définie en Annexe B :
-
-```text
-PARTIAL_LCA_SENSITIVITY_UPLIFT = +30 %
-```
-
-Statut : `ASSUMPTION + PROXY`.
-
-Pour le scénario central :
-
-\[
-3,675\ \text{tCO₂e}
-\times
-1,30
-=
-4,7775\ \text{tCO₂e}
-\]
-
-soit :
-
-```text
-PARTIAL_LCA_CENTRAL_CALCULATED ≈ 4,8 tCO2e
-PARTIAL_LCA_CENTRAL_DISPLAYED  ≈ 5 tCO2e
-```
-
-Cette valeur est une **ACV partielle centrale de sensibilité**, pas une ACV complète d'OpenAI ou de CleanMyMap. L'entraînement des modèles, l'allocation exacte des GPU, les réseaux, plusieurs postes amont et l'ensemble des impacts physiques non attribuables restent `NA`.
+Ces études motivent une sensibilité au cache et au contexte. Elles ne mesurent aucun taux propre à CleanMyMap.
 
 ## Génération d'images
 
@@ -498,7 +309,7 @@ LWS_WATER = NA
 | Clerk | 4 utilisateurs visibles | snapshot disponible | `NA` |
 | LWS | rôle DNS confirmé | état observé | `NA` ; hébergement web non démontré |
 
-Ces métriques renforcent la preuve d'usage des services, mais elles ne sont **pas intégrées aux ≈ 10 MWh du scénario central IA**. Les additionner à l'aide de facteurs arbitraires donnerait une précision fictive et pourrait provoquer un double comptage.
+Ces métriques renforcent la preuve d'usage des services, mais elles ne sont **pas intégrées aux 19,25 MWh du scénario central IA**. Les additionner à l'aide de facteurs arbitraires donnerait une précision fictive et pourrait provoquer un double comptage.
 
 La règle est :
 
@@ -570,90 +381,25 @@ Les déplacements liés aux cleanwalks, rencontres de partenaires ou autres acti
 
 ## Synthèse quantitative
 
-### Poste principal et limites
+**Clôture prévisionnelle 2027** — 150 Md de tokens déclaratifs pour environ huit mois de développement effectif. Le scénario GH200 avec cache donne 11,83 / 19,25 / 31,33 MWh, 4,14 / 6,74 / 10,96 tCO₂e US, 385 kgCO₂e FR au centre et 87,0 m³ d'eau indirecte US au centre. Les volumes ChatGPT (8 Md) et Claude (2 Md) sont hypothétiques. Les impacts des images, outils et services restent NA.
 
-| Élément | Valeur retenue | Statut |
-| --- | ---: | --- |
-| Tokens Codex déclarés, deux comptes | 50 Md | `DECLARED` |
-| Part Codex attribuée à CleanMyMap | 25 Md | `DECLARED + ASSUMPTION` |
-| Autres plateformes | 10 Md token-équivalents | `DECLARED + ASSUMPTION` |
-| **Activité IA centrale CleanMyMap** | **35 Md token-équivalents** | **`DECLARED + ASSUMPTION`** |
-| Énergie centrale calculée | 10,5 MWh | `ASSUMPTION + PROXY` |
-| **Énergie centrale affichée** | **≈ 10 MWh** | arrondi du proxy |
-| CO₂e électrique calculé | 3,675 tCO₂e | `PROXY` |
-| **CO₂e électrique affiché** | **≈ 3,7 tCO₂e** | arrondi du proxy |
-| Eau indirecte calculée | ≈ 47,5 m³ | `PROXY` |
-| **Eau indirecte affichée** | **≈ 45 m³** | arrondi du proxy |
-| ACV partielle centrale calculée | ≈ 4,8 tCO₂e | `ASSUMPTION + PROXY` |
-| **ACV partielle centrale affichée** | **≈ 5 tCO₂e** | arrondi du scénario |
-| Eau directe data centers | NA | `NA` |
-| Impact physique exact Vercel / Supabase / GitHub / Clerk / LWS | NA | `NA` |
-| Achat matériel induit par le projet | 0 | `DECLARED` |
-| Carbone incorporé incrémental dû à un achat | 0 | `DERIVED` |
-| ACV attributionnelle du matériel existant | NA | `NA` |
-| Électricité locale du PC | NA | `NA` |
-| Impression | 0 | `DECLARED` |
-| Encre | 0 | `DECLARED` |
-| Déplacements de développement numérique | 0 | `DECLARED` |
-| Impact des ~130 images | NA | `DECLARED + NA` |
+### Postes complémentaires
 
-### Lecture correcte
+| Poste | Information disponible | Traitement |
+| --- | --- | --- |
+| Images | Environ 130 générations ou modifications déclarées historiquement | Facteur et impact NA, hors total textuel |
+| PDF | Nombre, pages et traitement dédiés NA | Impact NA ; distinguer tokens déjà inclus |
+| ZIP | Taille et traitements dédiés NA | Impact NA |
+| Recherches | Nombre de requêtes externes NA | Impact et coût séparés NA |
+| Outils | Nombre d'appels NA | Impact NA ; ne pas recompter les tokens des échanges |
+| Traitements informatiques externes | Temps machine et consommation NA | Impact NA |
+| API | 100 EUR déclarés | Dépense seule, aucun volume déduit |
 
-La chaîne quantitative centrale est :
+Les audits historiques des services restent limités à leurs fenêtres documentées. Leurs impacts physiques attribuables sont NA. Les bénéfices des actions de terrain ne sont pas soustraits à l'empreinte numérique.
 
-```text
-35 Md token-equivalents
-→ 10,5 MWh calculés
-→ ≈ 10 MWh affichés
-→ 3,675 tCO2e calculées
-→ ≈ 3,7 tCO2e affichées
-→ 47,5 m3 d'eau indirecte calculés
-→ ≈ 45 m3 affichés
-→ ≈ 4,8 tCO2e en ACV partielle de sensibilité
-→ ≈ 5 tCO2e affichées
-```
+### Principales incertitudes
 
-Ces chiffres ne constituent pas une mesure fournisseur. Ils reposent sur des hypothèses de scénario et des proxys documentés en Annexe B.
-
-L'audit des services externes améliore la preuve de l'**activité numérique** du projet, mais il ne modifie pas ce total : aucun facteur défendable ne permet actuellement de convertir les 120 déploiements Vercel, les 1 437 événements Supabase, les 2 340 runs GitHub Actions ou les quatre utilisateurs Clerk en kWh, CO₂e ou eau propres à CleanMyMap.
-
-## Principales incertitudes
-
-### Attribution de l'activité IA
-
-L'hypothèse `50 % Codex + 20 % équivalent autres plateformes` est déclarative. Elle structure le bilan mais n'est pas démontrée session par session sur toute la période.
-
-### Hétérogénéité des modèles
-
-Les 35 milliards de token-équivalents mélangent plusieurs modèles, fournisseurs, contextes et mécanismes de cache. Ils ne correspondent pas à une unité énergétique homogène.
-
-### Cache
-
-La fenêtre locale récente montre environ 97,36 % d'input mis en cache, mais cette proportion ne peut pas être extrapolée à toute la période.
-
-### Fenêtres de service incomplètes
-
-La fenêtre d'audit des services commence le 18 mars alors que le projet commence mi-février. La période antérieure est `UNKNOWN / NOT AUDITED`.
-
-Vercel est encore plus limité : les 120 déploiements visibles ne couvrent que le 10 au 13 septembre.
-
-### Localisation
-
-La région électrique réelle des calculs IA n'est pas connue requête par requête. Le facteur carbone de `0,35 kgCO₂e/kWh` reste donc un proxy de travail.
-
-### Eau
-
-Le facteur de `4,52 L/kWh` représente une eau indirecte proxy. Il ne mesure pas l'eau directe réellement consommée par les fournisseurs.
-
-### Matériel et infrastructure
-
-L'ACV partielle de ≈ 5 tCO₂e est une analyse de sensibilité, pas une allocation exhaustive des infrastructures effectivement utilisées.
-
-L'ACV des équipements personnels déjà possédés reste `NA`.
-
-### Services applicatifs
-
-L'activité de Vercel, Supabase, GitHub Actions, Clerk et LWS est désormais mieux documentée, mais leur consommation physique attribuable reste `NA`.
+Les paramètres actifs, la géométrie GQA, le contexte, le batch et la localisation sont hypothétiques. Les taux de cache sont des hypothèses par modèle. La couverture des services et des postes complémentaires reste partielle. L'eau directe et l'ACV complète restent NA.
 
 ## Risques de double comptage
 
@@ -735,16 +481,6 @@ Les deux familles peuvent être rapprochées pour discuter de l'utilité du proj
 
 ## Bilan de la Partie II-A
 
-Le développement de CleanMyMap a utilisé intensivement plusieurs systèmes d'IA entre **mi-février et septembre 2026**. Les historiques disponibles ne permettent pas de mesurer exhaustivement l'activité fournisseur par fournisseur. Le rapport retient donc une hypothèse centrale transparente de **35 milliards de token-équivalents**, construite à partir de **50 milliards de tokens Codex déclarés sur deux comptes**, dont 50 % sont attribués au projet, auxquels s'ajoute un équivalent de 20 % pour les plateformes temporairement testées.
+**Clôture prévisionnelle 2027** — 150 Md de tokens déclaratifs pour environ huit mois de développement effectif. Le scénario GH200 avec cache donne 11,83 / 19,25 / 31,33 MWh, 4,14 / 6,74 / 10,96 tCO₂e US, 385 kgCO₂e FR au centre et 87,0 m³ d'eau indirecte US au centre. Les volumes ChatGPT (8 Md) et Claude (2 Md) sont hypothétiques. Les impacts des images, outils et services restent NA.
 
-La télémétrie Codex locale récente confirme qu'un volume brut de tokens peut être dominé par du contexte mis en cache ; elle ne permet pas d'extrapoler un taux de cache unique à toute la période.
-
-Avec la méthode de sensibilité retenue, le scénario central correspond à **10,5 MWh calculés**, présentés comme **≈ 10 MWh**, puis à **≈ 3,7 tCO₂e** pour la composante électrique proxy et **≈ 45 m³ d'eau indirecte** dans la synthèse. L'ajout de la convention d'ACV partielle conduit à **≈ 4,8 tCO₂e calculées**, présentées comme **≈ 5 tCO₂e**.
-
-L'audit des services externes renforce maintenant la preuve d'usage : **120 déploiements Vercel visibles sur une fenêtre du 10 au 13 septembre**, **1 437 événements funnel et quatre buckets Supabase**, **2 340 runs GitHub Actions sur la fenêtre du 18 mars au 18 septembre**, **quatre utilisateurs Clerk visibles**, et **LWS confirmé comme opérateur DNS**. Ces faits ne fournissent toutefois pas de conversion physique défendable : l'énergie, le CO₂e et l'eau attribuables à ces services restent `NA`.
-
-La frontière matérielle est également explicite : **aucun achat de PC ou téléphone n'est déclaré comme induit par CleanMyMap**, donc le carbone incorporé incrémental dû à un achat est dérivé à zéro ; l'ACV attributionnelle du matériel existant et l'électricité locale du PC restent `NA`. Impression, encre et déplacements de développement sont des zéros `DECLARED`, non des observations instrumentées.
-
-La règle finale est donc :
-
-> **mesurer quand c'est possible, distinguer déclaration et observation, dériver seulement avec une formule explicite, utiliser les proxys comme proxys, respecter les fenêtres réellement auditées et laisser `NA` ce qui ne peut pas être attribué proprement.**
+Les résultats sont reproductibles avec le script indiqué en Annexe B. Les audits historiques des services restent valables dans leurs seules fenêtres observées.

@@ -1,5 +1,5 @@
 ---
-title: "Bilan d'impact IA — CleanMyMap"
+title: "Bilan d'impact IA 2027 — CleanMyMap"
 subtitle: "Audit environnemental, social et méthodologique de l'usage de l'intelligence artificielle dans le monde et à l'echelle du projet CleanMyMap"
 author: "Maxence Deroome"
 date: "16 mai 2026"
@@ -55,8 +55,8 @@ CleanMyMap doit être évalué comme un système technique et opérationnel, pas
 
 ## Résultats principaux
 
-- Le modèle central retient **35 Md token-équivalent** (**DECLARED + ASSUMPTION**) et calcule **10,5 MWh**, **3,675 tCO₂e électrique** et **47,5 m³ d'eau indirecte** comme **PROXY**; l'affichage arrondi est ≈ **10 MWh**, ≈ **3,7 tCO₂e** et ≈ **45 m³**.
-- L'ACV partielle est de **4,8 tCO₂e** (≈ **5 tCO₂e** affichées), sous statuts **ASSUMPTION + PROXY**. L'usage exact ChatGPT hors Codex, les facteurs physiques des images et les impacts physiques des services restent **NA** lorsqu'ils ne sont pas audités.
+- **Clôture prévisionnelle 2027** — 150 Md de tokens déclaratifs pour environ huit mois de développement effectif. Le scénario GH200 avec cache donne 11,83 / 19,25 / 31,33 MWh, 4,14 / 6,74 / 10,96 tCO₂e US, 385 kgCO₂e FR au centre et 87,0 m³ d'eau indirecte US au centre. Les volumes ChatGPT (8 Md) et Claude (2 Md) sont hypothétiques. Les impacts des images, outils et services restent NA.
+- L'équivalent API standard est de **17 312,50 USD** avec cache et **64 910 USD** sans cache, soit **47 597,50 USD** d'économie théorique aux tarifs 2026 retenus. Les coûts annexes sont exclus.
 - L'IA peut améliorer la productivité de développement sur des tâches ciblées comme la génération de code, la documentation, la correction d'erreurs ou la simplification de parcours, mais ce gain n'est pertinent que s'il ne provoque pas d'inflation technique.
 - Les bénéfices potentiels du projet restent réels si l'outil transforme des signalements dispersés en données localisées, modérées, exportables et utiles à l'action de terrain.
 - Les limites restent structurantes : dépendance à des plateformes privées, exposition aux choix d'architecture, difficulté à auditer certains coûts et risque de faire croître l'empreinte logicielle sans gain terrain mesurable.

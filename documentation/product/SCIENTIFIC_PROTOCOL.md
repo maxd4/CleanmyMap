@@ -16,17 +16,13 @@ Le vocabulaire de statut est strictement limité à `OBSERVED`, `DERIVED`,
 devient pas un impact physique sans mesure ou facteur audité : elle est alors
 affichée comme activité + `NA`.
 
-La période projet va de mi-février à septembre 2026. La fenêtre auditée des
-services va du 18 mars au 18 septembre 2026; l'usage des services antérieur au
-18 mars est `UNKNOWN / NOT AUDITED`.
+Le développement effectif couvre environ huit mois. La clôture prévisionnelle est fixée au 31 décembre 2026. La fenêtre historique auditée des services va du 18 mars au 18 septembre ; les périodes non couvertes restent inconnues.
 
-Le modèle central utilise 35 Md token-équivalent (`DECLARED + ASSUMPTION`) e
-retient comme proxys 10,5 MWh, 3,675 tCO2e électrique et 47,5 m³ d'eau
-indirecte (affichés ≈10 MWh, ≈3,7 tCO2e et ≈45 m³). L'ACV partielle est de
-4,8 tCO2e (affichée ≈5 tCO2e, `ASSUMPTION + PROXY`). L'usage exact ChatGPT
-hors Codex, l'énergie/CO2e/eau des quelque 130 images et les impacts physiques
-des services SaaS restent `NA` faute d'audit exploitable. Aucun token n'es
-reconstruit à partir d'heures, et aucune valeur `NA` n'est convertie en zéro.
+Le scénario déclaratif 2027 retient 150 Md de tokens, dont 141,8 Md de lectures de cache, 6,88 Md d'entrées fraîches et 1,32 Md de sorties. Les 8 Md ChatGPT et 2 Md Claude sont hypothétiques. La télémétrie locale de juillet à septembre couvre tous les projets et indique 97,36 % de cache sur les entrées observées. Elle ne s'ajoute pas au scénario.
+
+Le modèle GH200 avec séquence de 16 000 tokens, batch 4, KV 16 bits, PUE 1,20 et GQA hypothétique donne 11,83 / 19,25 / 31,33 MWh. Les proxys correspondants sont 4,14 / 6,74 / 10,96 tCO₂e US, 385 kgCO₂e FR au centre et 87,0 m³ d'eau indirecte US au centre. La référence EcoLogits Gemini 3.8 cite des pages 3.6 ; sa géométrie reste hypothétique. Les bilans de 15, 20 et 35 Md restent HISTORY. Les facteurs génériques et snapshots restent inchangés.
+
+Voir la [méthode et les sensibilités](../plans/rapport_impact/impact_IA/annexes/B-methodologie-calcul-incertitudes.md) et le [script reproductible](../../scripts/reports/cleanmymap-impact-2027.mjs). Les impacts des images, PDF, ZIP, recherches et outils restent NA. Les 100 EUR d'API ne permettent aucune déduction de tokens.
 
 ## Schema de travail
 
