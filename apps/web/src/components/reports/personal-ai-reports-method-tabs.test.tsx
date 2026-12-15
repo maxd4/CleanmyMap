@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { act, useState } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PersonalAiReportsMethodTabs } from "./personal-ai-reports-method-tabs";
@@ -10,12 +10,6 @@ import { AiWorkspaceOutput, PersonalAiEstimatorWorkspace } from "./personal-ai-e
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 vi.mock("@clerk/nextjs", () => ({ useUser: () => ({ isSignedIn: false, isLoaded: true }) }));
 vi.mock("./personal-ai-declaration-client", () => ({ PersonalAiDeclarationClient: () => <div data-testid="tokens-mode">Tokens</div> }));
-vi.mock("./personal-ai-quick-scenario-client", () => ({ PersonalAiQuickScenarioClient: () => {
-  const [value, setValue] = useState("");
-  return <div data-testid="weekly-mode"><input aria-label="Usage" value={value} onChange={event => setValue(event.target.value)} />
-    <AiWorkspaceOutput><p>Weekly result</p></AiWorkspaceOutput></div>;
-} }));
-vi.mock("./personal-ai-unified-import", () => ({ PersonalAiUnifiedImport: () => <div data-testid="invoice-mode">Import</div> }));
 vi.mock("./training-impact-education", () => ({ TrainingImpactEducation: () => <p>Pedagogical content</p> }));
 
 describe("shared AI estimator workspace", () => {
@@ -30,47 +24,48 @@ describe("shared AI estimator workspace", () => {
     if (root) await act(async () => root?.unmount());
     container?.remove(); root = undefined; container = undefined;
   });
-  it("offers three functional modes and keeps their state while switching", async () => {
+  it("keeps unavailable modes disabled and never mounts their forms", async () => {
     const el = await render(<PersonalAiReportsMethodTabs locale="fr" />);
     const radios = [...el.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
-    expect(radios.map(r => r.parentElement?.textContent?.trim())).toEqual(["Nombre de tokens", "Utilisation hebdomadaire", "Import d’une facture"]);
+    expect(radios.map(r => r.value)).toEqual(["tokens", "weekly", "invoice"]);
+    expect(radios.map(r => r.disabled)).toEqual([false, true, true]);
+    await act(async () => { radios[1]?.click(); radios[2]?.click(); });
     expect(radios[0]?.checked).toBe(true);
-    await act(async () => radios[1]?.click());
-    const input = el.querySelector<HTMLInputElement>('input[aria-label="Usage"]')!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "12");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    expect(el.textContent).toContain("Weekly result");
-    await act(async () => radios[2]?.click());
-    expect(el.textContent).not.toContain("Weekly result");
-    expect(el.querySelector('[data-testid="invoice-mode"]')?.parentElement?.hidden).toBe(false);
-    await act(async () => radios[1]?.click());
-    expect(input.value).toBe("12");
-    expect(el.textContent).toContain("Weekly result");
+    expect(el.querySelector('[data-testid="tokens-mode"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="weekly-mode"]')).toBeNull();
+    expect(el.querySelector('[data-testid="invoice-mode"]')).toBeNull();
   });
-  it("retains input across the two main tabs", async () => {
+  it("retains token input across the two main tabs", async () => {
     const el = await render(<PersonalAiFootprintContent locale="fr" />);
     const tabs = [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     expect(tabs.map(t => t.textContent)).toEqual(["Estimer mon empreinte", "Comprendre la démarche"]);
-    await act(async () => el.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]?.click());
-    const input = el.querySelector<HTMLInputElement>('input[aria-label="Usage"]')!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "42");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      tabs[1]?.click();
-    });
+    await act(async () => root?.render(<PersonalAiFootprintContent locale="fr" />));
+    const input = el.querySelector<HTMLInputElement>('input[type="radio"]')!;
+    await act(async () => tabs[1]?.click());
     await act(async () => tabs[0]?.click());
-    expect(input.value).toBe("42");
+    expect(el.querySelector('input[type="radio"]')).toBe(input);
+    expect(input.checked).toBe(true);
   });
   it("shows three qualified indicators with zero distinct from NA and neutral mixed provenance", async () => {
     const el = await render(<PersonalAiEstimatorWorkspace mode="tokens" onModeChange={() => {}} isFrench
-      panels={{ tokens: <PersonalAiResultCards locale="fr" energyKwh={0} carbonKg={null} waterLiters={3} method="mixed" methodLabel="Mixed" />, weekly: null, invoice: null }} />);
+      panels={{ tokens: { form: <AiWorkspaceOutput><PersonalAiResultCards locale="fr" energyKwh={0} carbonKg={null} waterLiters={3} method="mixed" methodLabel="Mixed" /></AiWorkspaceOutput> } }} />);
     const summary = el.querySelector('[data-testid="personal-ai-result-summary"]')!;
     expect(summary.textContent).toContain("Électricité");
     expect(summary.textContent).toContain("0 kWh");
     expect(summary.textContent).toContain("NA");
     expect(summary.textContent).toContain("Eau");
     expect(summary.textContent).toContain("sources multiples");
+  });
+  it("colors each indicator by its actual source and keeps measurements neutral", async () => {
+    const el = await render(<PersonalAiEstimatorWorkspace isFrench panels={{ tokens: { form:
+      <AiWorkspaceOutput><PersonalAiResultCards locale="fr" energyKwh={1} carbonKg={2} waterLiters={3}
+        method="mixed" methodLabel="Mixed" indicators={{
+          facilityEnergyKwh: { method: "ECOLOGITS_DOCUMENTED_ARCHITECTURE" },
+          operationalKgCo2e: { method: "GENERIC_FALLBACK" },
+          totalWaterLiters: { method: "MEASURED" },
+        }} /></AiWorkspaceOutput> } }} />);
+    const summary = el.querySelector('[data-testid="personal-ai-result-summary"]')!;
+    expect([...summary.querySelectorAll("[data-cmm-card-tone]")].map(card => card.getAttribute("data-cmm-card-tone")))
+      .toEqual(["emerald", "sky", "slate"]);
   });
 });

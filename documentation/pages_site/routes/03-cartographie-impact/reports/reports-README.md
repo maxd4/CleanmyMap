@@ -163,14 +163,16 @@ objectifs théoriques, bénéfices de recyclage conditionnels et collectes
 réalisées restent distincts de l'empreinte IA. Les impacts humains, sociaux,
 géopolitiques et territoriaux non commensurables sont accessibles dans
 `/learn/comprendre`.
-# Composition UX « Mon empreinte IA » (mise à jour 2026-12-14)
+# Composition UX « Mon empreinte IA »
 
-L’onglet Reports « Mon empreinte IA » réutilise `PersonalAiFootprintContent`, comme `/estimateur-token-ia`. Il conserve deux onglets principaux et les formulaires montés entre changements d’onglet. Les explications pédagogiques et simulations de formation sont dans « Comprendre la démarche »; la route canonique Méthodologie porte les équations et sources, et Apprendre les connaissances générales.
+Reports réutilise `PersonalAiFootprintContent` avec
+[la route de l’estimateur](../estimateur-token-ia/estimateur-token-ia-README.md).
+Les deux onglets principaux conservent la saisie. Seul le formulaire tokens
+est monté. Les modes hebdomadaire et facture restent visibles et désactivés.
+Leur code et leurs données historiques sont conservés.
 
-Les cartes utilisent le vert uniquement pour une provenance EcoLogits et le bleu uniquement pour CleanMyMap. Mesures directes, résultats mixtes et résultats génériques restent neutres; les erreurs et avertissements conservent leurs couleurs sémantiques. La couleur signale une provenance, sans qualifier la validité scientifique. L’équivalence de collecte utilise une source unique et ne constitue pas une compensation environnementale.
-
-### Composition de Mon empreinte IA
-
-La vue réutilise le parcours de [l’estimateur](../estimateur-token-ia/estimateur-token-ia-README.md). Les deux onglets internes servent à estimer et à comprendre la démarche. Le formulaire et le schéma des résultats sont côte à côte sur ordinateur et empilés sur mobile. Un dépôt local détecte le format avant de déléguer la validation à l’importeur existant. Les déclarations privées et les confirmations restent soumises aux permissions habituelles.
-
-Les couleurs des résultats indiquent la provenance effective. Les mesures, scénarios génériques et résultats mixtes restent neutres. Les détails scientifiques et les contraintes de collecte sont accessibles dans des sections repliées.
+Le schéma actualisé automatiquement distingue EcoLogits en vert, CleanMyMap en
+bleu et la comparaison de collecte V2 en rouge. Les mesures directes et
+provenances mixtes restent neutres. Les données inconnues restent NA.
+Les paramètres avancés et les traces sont repliés. L’enregistrement privé
+reste volontaire et soumis aux permissions habituelles.

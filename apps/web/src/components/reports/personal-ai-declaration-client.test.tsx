@@ -49,6 +49,33 @@ describe("personal AI declaration client", () => {
     clerk.useUser.mockReturnValue({ isSignedIn: true, isLoaded: true, user: { id: "account-a" } });
   });
 
+  it("previews token changes automatically without a calculation button or an account", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true, user: null });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiDeclarationClient unifiedAction showQuickScenario={false} />);
+    const input = container.querySelector<HTMLInputElement>("[data-token-volume] input")!;
+    const change = async (value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')).toBeNull();
+    await change("1000");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')).not.toBeNull();
+    expect([...container.querySelectorAll("button")].some(button => button.textContent?.trim() === "Calculer")).toBe(false);
+    await change("2000");
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')).toBeNull();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')).not.toBeNull();
+    await change("");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("saves the displayed mixed allocation and its hypothetical qualification", async () => {
     let saved: ReturnType<typeof parsePersonalAiDeclaration> | undefined;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {

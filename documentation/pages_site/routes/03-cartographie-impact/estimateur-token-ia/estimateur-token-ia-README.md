@@ -37,16 +37,35 @@ EcoLogits exacte et des limites scientifiques. L'intégration éventuelle passe
 ensuite par le catalogue canonique, les tests des deux parcours de déclaration,
 des moteurs et de la sauvegarde/restauration, puis par la documentation
 scientifique. Voir la [procédure et configuration de la veille GitHub](../../../../operations/github-governance.md#veille-du-catalogue-ia).
-# Composition UX commune (mise à jour 2026-12-14)
+# Composition UX commune
 
-La route partage avec Reports le composant `PersonalAiFootprintContent` : deux onglets principaux (« Estimer mon empreinte » et « Comprendre la démarche ») dont les panneaux restent montés pour conserver la saisie. Dans l’estimation, les trois modes d’entrée précèdent le formulaire, le calcul, les trois indicateurs environnementaux et l’équivalence de collecte. Les détails et hypothèses restent consultables dans les sections dépliables.
+La route et Reports réutilisent `PersonalAiFootprintContent` avec deux onglets
+principaux, « Estimer mon empreinte » et « Comprendre la démarche ». Le panneau
+d’estimation reste monté lors du changement d’onglet pour conserver la saisie.
 
-La couleur des cartes de résultats indique uniquement la provenance effective : vert pour EcoLogits, bleu pour CleanMyMap. Les mesures directes, scénarios génériques et résultats mixtes restent neutres; avertissements et erreurs conservent leurs couleurs sémantiques. Cette exception locale est une indication de provenance, pas une qualification de qualité, de précision ou de performance. La comparaison de collecte n’est pas une compensation environnementale.
+Seul le mode « Nombre de tokens » est disponible. Les choix hebdomadaire et
+facture restent visibles et désactivés. Leurs formulaires ne sont pas montés et
+leurs calculs ne sont pas déclenchés. Les importeurs et historiques existants
+restent conservés dans leurs propriétaires respectifs.
 
-## Parcours de saisie et de résultats
+Le formulaire tokens et les résultats occupent chacun une moitié de la largeur
+sur ordinateur et sont empilés sur mobile. Les volumes, unités, pourcentages
+et ventilations facultatives utilisent les contrôles existants. Une modification
+valide actualise automatiquement l’aperçu local. L’enregistrement reste une
+action volontaire soumise à authentification. Les paramètres secondaires et
+les traces scientifiques sont repliés par défaut.
 
-`PersonalAiEstimatorWorkspace` affiche une question avec trois modes « Nombre de tokens », « Utilisation hebdomadaire » et « Import d’une facture ». Les panneaux restent montés pendant les changements de mode et d’onglet. Sur grand écran, le formulaire et les résultats occupent chacun une moitié de la largeur. Sur mobile, ils se suivent verticalement. Le bouton « Calculer » déclenche le calcul du mode actif sans exiger de connexion.
+Le schéma utilise la provenance effective de chaque indicateur. Le vert
+identifie EcoLogits et le bleu CleanMyMap, y compris son scénario générique
+explicitement qualifié. Les mesures directes, valeurs indisponibles et
+provenances mixtes restent neutres. La carte rouge locale identifie la
+comparaison de collecte issue du solveur V2. Elle ne constitue pas une
+compensation environnementale. Les erreurs et avertissements conservent leurs
+couleurs sémantiques. Les valeurs inconnues et les contraintes de collecte non
+établies restent qualifiées et accessibles dans les détails.
 
-Le dépôt de fichier détecte localement les exports de fournisseurs, les relevés ccusage et les traces d’inférences explicites. Les importeurs existants valident les données et demandent les confirmations nécessaires. Un format ccusage sans application identifiable demande ce renseignement. Les options spécialisées restent accessibles dans les paramètres avancés. L’enregistrement et la confirmation d’import conservent leurs contrôles d’accès.
-
-Le schéma présente les indicateurs du calcul actif et préserve les valeurs indisponibles. Les contributions, sources, sensibilités et traces sont repliées par défaut. L’équivalence utilise le solveur de collecte existant et conserve les objectifs, contraintes et qualifications dans ses détails.
+La projection initiale de collecte utilise le mélange illustratif central et
+les rendements hypothétiques du catalogue. Aucun crédit mégots fournisseur
+n’est activé implicitement. La disponibilité et la sécurité locales restent
+inconnues. La modification des paramètres ouvre le scénario local du même
+solveur, avec ses contrôles de qualification.

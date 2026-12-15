@@ -97,7 +97,7 @@ export function TokenVolumeInput({ label, value, onChange, locale = "fr", allowP
     ["TOKENS", t.tokens], ["THOUSANDS", t.thousands], ["MILLIONS", t.millions], ["BILLIONS", t.billions],
     ...(allowPercent ? [["PERCENT", t.percent] as [TokenVolumeUnit, string]] : []),
   ];
-  return <label data-token-volume="true" className="grid min-w-0 gap-1 text-sm text-slate-800">
+  return <label data-token-volume="true" className="grid min-w-0 gap-1 text-sm text-slate-800 dark:text-slate-100">
     <span>{label}</span>
     <span className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
       <input type="text" inputMode="decimal" value={amount} aria-invalid={invalid} onChange={(event) => changeAmount(event.target.value)} className="min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950" />

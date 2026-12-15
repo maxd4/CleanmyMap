@@ -65,6 +65,14 @@ afterEach(async () => {
 });
 
 describe("AiCollectionScenarioPanel interactions", () => {
+  it("shows a conditional V2 collection projection before local constraints are supplied", async () => {
+    await mount(true);
+    await act(async () => { root.render(<AiCollectionScenarioPanel carbonTargetKgCo2e={120.75} sourceLabel="test" isFrench compact />); });
+    const card = container.querySelector('[data-cmm-card-tone="red"]');
+    expect(card?.textContent).toContain("Projection hypothétique");
+    expect(card?.textContent).toContain("h-personne");
+    expect(card?.textContent).toContain("ne constitue pas une compensation");
+  });
   it("renders the mixed-profile and time controls in English", async () => {
     await mount(false);
     await observeDefaultCompositionCategories(false);
