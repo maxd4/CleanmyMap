@@ -36,6 +36,7 @@ const actionPhaseSchema = z.enum([
   "post_action_complete",
 ]);
 const actionContextSchema = z.enum(["citizen", "company", "school"]);
+const collectiveEnvironmentalLinkSchema = z.object({ reportId: z.string().uuid(), publishAggregate: z.boolean() }).strict();
 const organizationLinkSchema = z.object({
   organizationId: z.string().uuid(),
   siteId: z.string().uuid().nullable(),
@@ -287,6 +288,7 @@ function addWasteCharacterizationCoherenceIssue(
 
 const createActionLegacyBaseSchema = z.object({
   personalAiDeclarationId: z.string().uuid().optional(),
+  collectiveEnvironmentalLink: collectiveEnvironmentalLinkSchema.optional(),
   organizationLink: organizationLinkSchema.optional(),
   ...commonActionIdentitySchemaFields,
   recordType: z.enum(["action", "clean_place", "spot"]).optional(),
@@ -338,6 +340,7 @@ const createActionLegacySchema = createActionLegacyBaseSchema
 
 const createActionContractSchema = z.object({
   personalAiDeclarationId: z.string().uuid().optional(),
+  collectiveEnvironmentalLink: collectiveEnvironmentalLinkSchema.optional(),
   organizationLink: organizationLinkSchema.optional(),
   type: z.enum(["action", "clean_place", "spot"]),
   source: z.string().min(1).max(80),
@@ -440,6 +443,7 @@ export const createActionSchema = z
     (value): CreateActionPayload => ({
       ...normalizeCreatePayload(value as CreateActionPayload | ActionContractCreatePayload),
       ...("personalAiDeclarationId" in value && value.personalAiDeclarationId ? { personalAiDeclarationId: value.personalAiDeclarationId } : {}),
+    ...("collectiveEnvironmentalLink" in value && value.collectiveEnvironmentalLink ? { collectiveEnvironmentalLink: value.collectiveEnvironmentalLink } : {}),
       ...("organizationLink" in value && value.organizationLink ? { organizationLink: value.organizationLink } : {}),
     }),
   );

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAuthenticatedAccess } from "@/lib/authz";
 import { enforceServerRateLimitForAuthenticatedUser } from "@/lib/rate-limit/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { projectEnvironmentalContributions } from "@/lib/organizations/environmental-contributions";
 export const runtime = "nodejs";
 // no-store and force-dynamic ensure revocation and membership changes take effect on the next request.
 export const dynamic = "force-dynamic";
@@ -12,6 +13,9 @@ const command = z.discriminatedUnion("operation", [
     publish: z.boolean().default(false), expected: z.number().int().positive().nullable() }).strict(),
   z.object({ operation: z.literal("publication"), organizationId: z.string().uuid(), reportId: z.string().uuid(),
     version: z.number().int().positive().nullable() }).strict(),
+  z.object({ operation: z.literal("engagement"), reportId: z.string().uuid(), active: z.boolean() }).strict(),
+  z.object({ operation: z.literal("configure"), organizationId: z.string().uuid(), reportId: z.string().uuid(),
+    open: z.boolean(), invitee: z.string().trim().min(1).max(255).nullable(), allow: z.boolean().nullable() }).strict(),
 ]);
 // Justification: private/no-store protects membership-scoped report data.
 function json(body: unknown, status = 200) {
@@ -31,10 +35,19 @@ function failure(error: { code?: string }) {
 export async function GET(request: Request) {
   const auth = await access(request);
   if (!auth.ok) return auth.response;
-  const org = z.string().uuid().safeParse(new URL(request.url).searchParams.get("organizationId"));
+  const params = new URL(request.url).searchParams;
+  if (params.get("view") === "engagements") {
+    const { data, error } = await getSupabaseServerClient(true).rpc("list_environmental_engagements", { p_actor: auth.actor });
+    return error ? failure(error) : json({ engagements: data });
+  }
+  const org = z.string().uuid().safeParse(params.get("organizationId"));
   if (!org.success) return json({ error: "Organisation invalide." }, 400);
   const { data, error } = await getSupabaseServerClient(true).rpc("read_organization_environmental_reports", { p_org: org.data, p_actor: auth.actor });
-  return error ? failure(error) : json({ reports: data });
+  if (error) return failure(error);
+  try {
+    const reports = z.array(z.object({ id: z.string().uuid() }).passthrough()).parse(data);
+    return json({ reports: await projectEnvironmentalContributions(reports, false) });
+  } catch { return json({ error: "Contributions indisponibles." }, 503); }
 }
 export async function POST(request: Request) {
   const auth = await access(request);
@@ -43,7 +56,12 @@ export async function POST(request: Request) {
   if (!parsed.success) return json({ error: "Paramètres invalides." }, 400);
   const c = parsed.data;
   const client = getSupabaseServerClient(true);
-  const result = c.operation === "version"
+  const result = c.operation === "engagement"
+    ? await client.rpc("set_environmental_engagement", { p_report: c.reportId, p_actor: auth.actor, p_active: c.active })
+    : c.operation === "configure"
+    ? await client.rpc("configure_environmental_engagement", { p_org: c.organizationId, p_report: c.reportId,
+        p_actor: auth.actor, p_open: c.open, p_invitee: c.invitee, p_allow: c.allow })
+    : c.operation === "version"
     ? await client.rpc("write_organization_environmental_report", { p_org: c.organizationId, p_actor: auth.actor,
         p_report: c.reportId, p_title: c.title, p_source: c.source, p_publish: c.publish, p_expected: c.expected })
     : await client.rpc("set_organization_environmental_publication", { p_org: c.organizationId, p_actor: auth.actor,

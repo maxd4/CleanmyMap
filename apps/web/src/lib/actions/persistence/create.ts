@@ -154,6 +154,7 @@ export async function persistActionWithRelations(
     manualParticipants: ResolvedActionParticipant[];
     clientRequestId?: string;
     personalAiDeclarationId?: string;
+    collectiveEnvironmentalLink?: { reportId: string; publishAggregate: boolean };
     organizationLink?: { organizationId: string; siteId: string | null; requestId: string };
   },
 ): Promise<ActionCreationResult> {
@@ -179,6 +180,7 @@ export async function persistActionWithRelations(
   if (params.personalAiDeclarationId && !aiProjection) throw new ActionCreationPersistenceError("Bilan IA inaccessible.");
   const action = {
     ...params.baseInsert,
+    ...(params.collectiveEnvironmentalLink ? { _collective_environmental_link: { report_id: params.collectiveEnvironmentalLink.reportId, publish_aggregate: params.collectiveEnvironmentalLink.publishAggregate } } : {}),
     ...(aiProjection ? { _personal_ai_link: { declaration_id: params.personalAiDeclarationId, projection: aiProjection } } : {}),
     client_request_id: params.clientRequestId ?? null,
     // This value is assigned at the authenticated server boundary. It is not
@@ -414,6 +416,9 @@ export async function createAction(
   supabase: SupabaseClient,
   params: CreateActionParams,
 ): Promise<ActionCreationResult> {
+  if (params.payload.collectiveEnvironmentalLink && (params.payload.personalAiDeclarationId || !params.clientRequestId || params.payload.actionPhase !== "pre_action" || (params.payload.recordType && params.payload.recordType !== "action"))) {
+    throw new ActionCreationPersistenceError("Une action ne peut être liée qu’à un seul bilan lors de sa création.");
+  }
   if (params.payload.personalAiDeclarationId && (!params.clientRequestId || params.payload.actionPhase !== "pre_action" || (params.payload.recordType && params.payload.recordType !== "action"))) {
     throw new ActionCreationPersistenceError("Le rattachement IA exige une création d’action idempotente.");
   }
@@ -437,6 +442,7 @@ export async function createAction(
     manualParticipants: params.manualParticipants ?? [],
     clientRequestId: params.clientRequestId,
     personalAiDeclarationId: context.payload.personalAiDeclarationId,
+    collectiveEnvironmentalLink: context.payload.collectiveEnvironmentalLink,
     organizationLink: context.payload.organizationLink && params.clientRequestId
       ? {
           ...context.payload.organizationLink,
@@ -451,7 +457,7 @@ export async function createAction(
     actionId: created.id,
     payload: context.payload,
     status: params.status,
-    skipTrainingExamples: params.skipTrainingExamples || Boolean(context.payload.personalAiDeclarationId),
+    skipTrainingExamples: params.skipTrainingExamples || Boolean(context.payload.personalAiDeclarationId || context.payload.collectiveEnvironmentalLink),
   });
 
   return { id: String(created.id) };

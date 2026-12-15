@@ -29,6 +29,7 @@
         "e2e/enterprise-internal-action-concurrency.mjs",
         "e2e/action-equipment-needs-concurrency.mjs",
         "e2e/enterprise-organization-concurrency.mjs",
+        "e2e/collective-environmental-action-concurrency.mjs",
         "e2e/external-action-sync-concurrency.mjs",
         "e2e/external-action-sync-e2e.mjs",
         "e2e/personal-ai-write-concurrency.mjs",

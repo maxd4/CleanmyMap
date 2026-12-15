@@ -23,6 +23,7 @@ import { normalizeActionPreparationContract } from "../preparation-contract";
 
 export type ActionContractCreatePayload = {
   personalAiDeclarationId?: string;
+  collectiveEnvironmentalLink?: { reportId: string; publishAggregate: boolean };
   organizationLink?: CreateActionPayload["organizationLink"];
   type: ActionRecordType;
   source: string;
@@ -183,6 +184,7 @@ export function toContractCreatePayload(
 ): ActionContractCreatePayload {
   return {
     ...(payload.personalAiDeclarationId ? { personalAiDeclarationId: payload.personalAiDeclarationId } : {}),
+    ...(payload.collectiveEnvironmentalLink ? { collectiveEnvironmentalLink: payload.collectiveEnvironmentalLink } : {}),
     ...(payload.organizationLink ? { organizationLink: payload.organizationLink } : {}),
     type: payload.recordType ?? "action",
     source: "web_form",
@@ -381,6 +383,7 @@ function buildNormalizedContractPayload(
 ): CreateActionPayload {
   return {
     ...(payload.personalAiDeclarationId ? { personalAiDeclarationId: payload.personalAiDeclarationId } : {}),
+    ...(payload.collectiveEnvironmentalLink ? { collectiveEnvironmentalLink: payload.collectiveEnvironmentalLink } : {}),
     ...(payload.organizationLink ? { organizationLink: payload.organizationLink } : {}),
     ...buildNormalizedIdentityFields(payload, context),
     ...buildNormalizedLocationFields(payload, context),

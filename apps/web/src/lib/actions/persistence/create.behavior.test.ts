@@ -112,6 +112,24 @@ describe("createAction behavioral persistence orchestration", () => {
     expect(fixture.rpc).not.toHaveBeenCalled();
   });
 
+  it("passes the collective link to atomic creation and rejects a second AI link", async () => {
+    const fixture = harness({ action_id: "action-collective", replayed: false });
+    const link = { reportId: "00000000-0000-4000-8000-000000000001", publishAggregate: true };
+    await createAction(fixture.client, {
+      userId: "user-1", payload: payload({ actionPhase: "pre_action", collectiveEnvironmentalLink: link }),
+      organizers: [], clientRequestId: "request-collective",
+    });
+    expect(fixture.rpc).toHaveBeenCalledWith("create_action_with_relations", expect.objectContaining({
+      p_action: expect.objectContaining({ _collective_environmental_link: { report_id: link.reportId, publish_aggregate: true } }),
+    }));
+    fixture.rpc.mockClear();
+    await expect(createAction(fixture.client, {
+      userId: "user-1", payload: payload({ actionPhase: "pre_action", collectiveEnvironmentalLink: link,
+        personalAiDeclarationId: link.reportId }), organizers: [], clientRequestId: "request-other",
+    })).rejects.toThrow("un seul bilan");
+    expect(fixture.rpc).not.toHaveBeenCalled();
+  });
+
   it("passes the count of resolved spontaneous organizers into canonical provenance", async () => {
     const fixture = harness({ action_id: "action-spontaneous", replayed: false });
     const organizers = [{ userId: "organizer-1", displayName: "Compte réel", handle: "compte-reel", isPrimary: true, sourceToken: "organizer-1" }];

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useBeforeActionForm } from "./use-before-action-form";
+import { CollectiveEnvironmentalSelector } from "./collective-environmental-selector";
 import { PersonalAiCleanwalkPrefill } from "./personal-ai-cleanwalk-prefill";
 import type { ActionBeforeDeclarationFormProps } from "./model";
 import {
@@ -58,6 +59,7 @@ export function ActionBeforeDeclarationForm({
   actionBar,
 }: ActionBeforeDeclarationFormProps) {
   const [searchCountryCode, setSearchCountryCode] = useState<CountryCode>(countryCode ?? DEFAULT_COUNTRY_CODE);
+  const [collectiveEnvironmentalLink, setCollectiveEnvironmentalLink] = useState<{ reportId: string; publishAggregate: boolean } | null>(null);
   const [shareActionId, setShareActionId] = useState<string | null>(null);
   const focusValidationField = (field?: string) => {
     onEditDefinition?.(field);
@@ -94,7 +96,7 @@ export function ActionBeforeDeclarationForm({
     onContinueComplete,
     persistenceStatus = "clean",
     retryDraftPersistence,
-  } = useBeforeActionForm({ actorNameOptions, defaultActorName, isAuthenticated, userMetadata, linkedEventId, initialActionId, duplicateFromActionId, organizationLink, initialRecordType, onPassToComplete, onFormChange, onActionPersisted, preparationContext });
+  } = useBeforeActionForm({ actorNameOptions, defaultActorName, isAuthenticated, userMetadata, linkedEventId, initialActionId, duplicateFromActionId, organizationLink, collectiveEnvironmentalLink, initialRecordType, onPassToComplete, onFormChange, onActionPersisted, preparationContext });
   const planner = renderRoutePlanner && !publishedAt && submissionState !== "pending" ? renderRoutePlanner({
     form,
     actionId: createdId ?? initialActionId ?? null,
@@ -148,5 +150,7 @@ export function ActionBeforeDeclarationForm({
   /> : null;
   const formView = <ActionBeforeFormView activeSection={activeSection} onEditDefinition={focusValidationField} form={form} submissionState={submissionState} validationIssues={validationIssues} validationIssueFields={validationIssueFields} errorMessage={errorMessage} countryCode={searchCountryCode} onCountryCodeChange={setSearchCountryCode} userMetadata={userMetadata} updateField={updateField} updateFields={updateFields} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={() => setShowGroupJoinHelp((current) => !current)} invitationStatuses={invitationStatuses} handleSubmit={handleSubmit} guidedReadiness={guidedReadiness} persistenceStatus={persistenceStatus} actionId={createdId} organizationScoped={Boolean(organizationLink)} organizationName={organizationLink?.organizationName} isExistingAction={Boolean(initialActionId)} onFormalitiesReadiness={onFormalitiesReadiness} onRetryDraftLoad={retryDraftPersistence} actionBar={resolvedActionBar} routePlanner={planner} initialRouteMode={initialRouteMode} publicationControls={retainedPublication} publicationPending={publicationState === "pending"} />;
   const aiPrefill = <PersonalAiCleanwalkPrefill form={form} updateFields={updateFields} enabled={isAuthenticated && !initialActionId && !isHydratingAction} />;
-  return plannerOnly ? <>{planner ?? <p role="status">Le planificateur n’est pas disponible pour cette action.</p>}</> : unifiedForm ? <>{aiPrefill}{formView}</> : <>{aiPrefill}{formView}{planner}</>;
+  const collectiveSelector = isAuthenticated && !initialActionId && !createdId && !isHydratingAction
+    ? <CollectiveEnvironmentalSelector value={collectiveEnvironmentalLink} onChange={setCollectiveEnvironmentalLink} /> : null;
+  return plannerOnly ? <>{planner ?? <p role="status">Le planificateur n’est pas disponible pour cette action.</p>}</> : unifiedForm ? <>{aiPrefill}{collectiveSelector}{formView}</> : <>{aiPrefill}{collectiveSelector}{formView}{planner}</>;
 }

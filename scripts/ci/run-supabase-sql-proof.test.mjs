@@ -114,6 +114,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "apps/web/supabase/tests/gps-point-lifecycle-boundary.pgtap.sql",
     "apps/web/supabase/tests/newsletter-server-boundary.pgtap.sql",
     "apps/web/supabase/tests/notifications-decision-boundary.pgtap.sql",
+    "apps/web/supabase/tests/organization-environmental-contributions.pgtap.sql",
     "apps/web/supabase/tests/organization-environmental-reports.pgtap.sql",
     "apps/web/supabase/tests/pedestrian-observation-cache-lease-atomicity.pgtap.sql",
     "apps/web/supabase/tests/pedestrian-risk-projection-pagination-contract.pgtap.sql",
@@ -146,6 +147,7 @@ test("inventory includes all current pgTAP, SQL contract and multi-session proof
     "e2e/action-organizer-mutation-concurrency.mjs",
     "e2e/action-reconciliation-concurrency.mjs",
     "e2e/action-role-attestation-concurrency.mjs",
+    "e2e/collective-environmental-action-concurrency.mjs",
     "e2e/community-helper-skills-concurrency.mjs",
     "e2e/enterprise-internal-action-concurrency.mjs",
     "e2e/enterprise-organization-concurrency.mjs",
@@ -384,7 +386,7 @@ test("attendance team concurrency proof uses scoped fixtures and two-session ser
   assert.match(source, /attendance-teams-writer-a/);
   assert.match(source, /attendance-teams-writer-b/);
   assert.match(source, /waitForActivity/);
-  assert.match(source, /40001\|revision_conflict/);
+  assert.match(source, /PT409\.\*revision_conflict/);
   assert.match(source, /created_by_clerk_id = 'attendance-teams-setup'/);
 });
 

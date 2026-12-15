@@ -108,3 +108,29 @@ Les responsables owner et manager créent des versions privées depuis les décl
 Le scénario 2027 est une hypothèse agrégée, sans création de déclarations personnelles. Son activation pour CleanMyMap dépend de la vérification administrative du mandat et du compte responsable. Les collectes, paiements et bénéfices non prouvés restent NA. Les bilans RSE existants conservent leur périmètre et leur historique.
 
 Le bootstrap accepte les associations dont la demande et la fiche sont acceptées et dont la référence est vérifiée par l’administration. Une identité de collectif sans référence vérifiée nécessite un parcours d’admission distinct.
+
+## Engagements et contributions des actions
+
+Les responsables owner et manager ouvrent ou ferment les contributions d’un bilan.
+Un bilan privé exige une invitation nominative. Une invitation et un engagement
+ne créent aucune adhésion ni permission de gestion dans l’organisation. Le
+compte rejoint volontairement le bilan et peut quitter son engagement. La
+révocation d’une invitation ou le départ retire les contributions de la
+projection et révoque leur consentement public. Rejoindre à nouveau ne restaure
+pas ce consentement.
+
+Le formulaire de création propose un rattachement facultatif à un engagement
+ouvert, avec sélection du bilan et autorisation explicite des agrégats pour un
+bilan public. Un seul bilan personnel ou collectif peut être lié à une action.
+La duplication ne reprend aucun rattachement. L’organisateur peut être distinct
+de l’organisation bénéficiaire.
+
+La migration `20261226000004` ajoute les invitations, engagements et liens.
+Les tables sont protégées par RLS et accessibles par RPC serveur contrôlées.
+La création verrouille le bilan et vérifie l’engagement dans la transaction de
+création idempotente. Le lien est unique par action et supprimé avec celle-ci.
+Les lectures recalculent la projection depuis les actions admissibles, avec
+contrôle de périmètre avant et après lecture. Seules les actions publiques
+approuvées et publiées sont agrégées. Les actions internes et leurs données ne
+figurent pas dans cette projection. La lecture est bornée à 500 actions par
+réponse et échoue explicitement au-delà.

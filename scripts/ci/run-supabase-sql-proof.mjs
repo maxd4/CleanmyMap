@@ -52,6 +52,7 @@ const CONTRACT_MARKERS = new Map([
 ]);
 
 const MULTISESSION_PROOFS = new Map([
+  ["e2e/collective-environmental-action-concurrency.mjs", /EXECUTED_DB_CONTRACT: Collective environmental action two-session idempotency and consent revocation passed\./],
   ["e2e/action-equipment-needs-concurrency.mjs", /Equipment authorization two-session publication and manager-revocation races passed\./],
   ["e2e/action-attendance-registry-concurrency.mjs", /Attendance registry idempotent retry, role-assignment two-session conflict, explicit reactivation uniqueness and atomic batch-team concurrency passed\./],
   ["e2e/action-attendance-teams-concurrency.mjs", /Action attendance team idempotency and two-session revision conflict passed\./],

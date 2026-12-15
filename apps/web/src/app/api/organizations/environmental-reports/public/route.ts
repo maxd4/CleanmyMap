@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { projectEnvironmentalContributions } from "@/lib/organizations/environmental-contributions";
 export const runtime = "nodejs";
 // no-store and force-dynamic ensure revocation and membership changes take effect on the next request.
 export const dynamic = "force-dynamic";
@@ -17,6 +18,11 @@ export async function GET(request: Request) {
   const { data, error } = entry !== null ? await client.rpc("public_environmental_reports_by_entry", { p_entry: entry }) : org.success
     ? await client.rpc("public_organization_environmental_reports", { p_org: org.data })
     : await client.rpc("list_public_organization_environmental_reports");
-  return error ? NextResponse.json({ error: "Service indisponible." }, { status: 503, headers })
-    : NextResponse.json({ reports: data }, { headers });
+  if (error) return NextResponse.json({ error: "Service indisponible." }, { status: 503, headers });
+  try {
+    const reports = z.array(z.object({ id: z.string().uuid() }).passthrough()).parse(data);
+    return NextResponse.json({ reports: await projectEnvironmentalContributions(reports, true) }, { headers });
+  } catch {
+    return NextResponse.json({ error: "Contributions indisponibles." }, { status: 503, headers });
+  }
 }

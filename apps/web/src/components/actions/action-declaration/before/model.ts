@@ -39,6 +39,7 @@ export type ActionBeforeDeclarationFormProps = {
   linkedEventId?: string;
   initialActionId?: string | null;
   duplicateFromActionId?: string | null;
+  collectiveEnvironmentalLink?: { reportId: string; publishAggregate: boolean } | null;
   /** Verified organization context for atomic canonical creation; ignored on edits. */
   organizationLink?: { organizationId: string; siteId: string | null; organizationName?: string } | null;
   /** Keep the current host route when this canonical form is embedded in another workspace. */

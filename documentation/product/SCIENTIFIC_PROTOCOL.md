@@ -1835,3 +1835,16 @@ La carte informative utilise un référentiel tarifaire indépendant des calculs
 Le scénario CleanMyMap 2027 conserve 150 milliards de tokens hypothétiques, 6,74 tCO₂e centrales et 4,14 à 10,96 t en sensibilité. Les objectifs illustratifs sont 5 400 kg, 216 000 mégots, 1 081 heures-personnes et 310 EUR envisagés. Ces valeurs ne prouvent aucune collecte ni aucun versement. Voir le [rapport d’impact](../plans/rapport_impact/impact_IA/09-plan-reduction-impacts.md) pour les hypothèses du solveur V2.
 
 Les versions collectives dérivées utilisent uniquement les snapshots IA explicitement partagés avec l’organisation. Une valeur manquante rend l’agrégat carbone indisponible. La publication porte sur une projection agrégée autorisée. Les données individuelles et les identifiants privés restent protégés. Les objectifs et réalisations restent distincts.
+## Contributions aux bilans collectifs
+
+Les contributions sont rattachées à une action canonique unique. Une action en
+préparation compte comme prévue. Les indicateurs réalisés utilisent uniquement
+les actions terminées admissibles et les données renseignées dans la projection
+Reports. Chaque somme conserve sa couverture. Les heures individuelles restent
+NA en l’absence de durées de présence établies. Les objectifs restants sont
+calculés uniquement lorsque la couverture de l’indicateur est complète.
+
+Le solveur V2 fournit une projection conditionnelle distincte pour le scénario
+CleanMyMap 2027. Une collecte déclarée ne démontre ni recyclage ni émissions
+évitées. Les bénéfices et versements restent NA sans preuves compatibles. Aucun
+résultat projeté ou versement ne se soustrait à l’empreinte IA initiale.

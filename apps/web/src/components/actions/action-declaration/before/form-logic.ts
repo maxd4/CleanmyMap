@@ -159,6 +159,7 @@ export function buildBeforeActionPayload({
   return {
     ...payload,
     ...(typeof window !== "undefined" && !new URLSearchParams(window.location.search).has("actionId")
+      && !new URLSearchParams(window.location.search).has("duplicateFrom")
       && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(new URLSearchParams(window.location.search).get("aiBilan") ?? "")
       ? { personalAiDeclarationId: new URLSearchParams(window.location.search).get("aiBilan")! } : {}),
     ...(actionOrganizationLink ? { organizationLink: actionOrganizationLink } : {}),

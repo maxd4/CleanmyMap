@@ -453,7 +453,7 @@ async function persistStandardActionSubmission(params: {
 
   await invalidateActionSnapshots(created.id);
 
-  if (!params.deferGamification && !params.payload.personalAiDeclarationId) {
+  if (!params.deferGamification && !params.payload.personalAiDeclarationId && !params.payload.collectiveEnvironmentalLink) {
     await runActionCreationProgressionSideEffects({
       supabase: params.supabase,
       userId: params.userId,
@@ -461,7 +461,7 @@ async function persistStandardActionSubmission(params: {
       locationLabel: params.payload.locationLabel,
     });
   }
-  const retentionLoop = params.payload.personalAiDeclarationId ? null : await buildActionRetentionLoop(
+  const retentionLoop = params.payload.personalAiDeclarationId || params.payload.collectiveEnvironmentalLink ? null : await buildActionRetentionLoop(
     params.supabase,
     params.userId,
     created.id,
