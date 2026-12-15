@@ -115,7 +115,7 @@ export async function transitionSpogomiEvent(params: {
     p_actor_clerk_id: params.actorClerkId,
   });
   if (result.error) {
-    if (result.error.code === "40001" || result.error.code === "23505") throw new Error("Conflict: l’événement a changé entre-temps. Rechargez le cockpit avant de réessayer.");
+    if ((result.error.code === "PT409" || result.error.code === "40001") || result.error.code === "23505") throw new Error("Conflict: l’événement a changé entre-temps. Rechargez le cockpit avant de réessayer.");
     throw result.error;
   }
   if (!result.data || typeof result.data !== "object" || Array.isArray(result.data)) throw new Error("La transition SPOGOMI est invalide.");
@@ -146,7 +146,7 @@ export async function setSpogomiTeamClosureDecision(params: {
     p_actor_clerk_id: params.actorClerkId,
   });
   if (result.error) {
-    if (result.error.code === "40001" || result.error.code === "23505") throw new Error("Conflict: la décision de clôture a changé entre-temps.");
+    if ((result.error.code === "PT409" || result.error.code === "40001") || result.error.code === "23505") throw new Error("Conflict: la décision de clôture a changé entre-temps.");
     throw result.error;
   }
   return result.data;

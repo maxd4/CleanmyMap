@@ -88,7 +88,7 @@ try {
   let staleFailure;
   try { await writerB; } catch (error) { staleFailure = error; }
   assert.ok(staleFailure, "the second team mutation must fail after the first commits");
-  assert.match(`${staleFailure.message ?? ""}\n${staleFailure.stderr ?? ""}\n${staleFailure.stdout ?? ""}`, /40001|revision_conflict/i);
+  assert.match(`${staleFailure.message ?? ""}\n${staleFailure.stderr ?? ""}\n${staleFailure.stdout ?? ""}`, /PT409.*revision_conflict/i);
 
   const final = await run(`select name || ':' || revision::text || ':' || (select count(*)::text from public.action_attendance_team_audit where action_id = t.action_id and team_id = t.id and operation = 'team_rename') || ':' || (select count(*)::text from public.action_attendance_team_audit where action_id = t.action_id and request_id = '${createRequestId}'::uuid) from public.action_attendance_teams t where t.id = '${teamId}'::uuid;`);
   assert.equal(final.stdout.trim(), "Concurrent winner:3:1:1", "only the winning rename and one idempotent create audit must persist");

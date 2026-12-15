@@ -274,7 +274,7 @@ async function main() {
   assert.ok(originalRevisionId, "the idempotent scientific revision must expose its stable identity");
   const timestampRetry = await query(revisionWrite({ ...firstRevisionSnapshot, generatedAt: "2098-01-02T00:00:00.000Z" }));
   assert.match(timestampRetry.stdout, new RegExp(`id\\s*\\|\\s*${originalRevisionId}`, "i"));
-  await assertQuerySqlState(revisionWrite({ ...firstRevisionSnapshot, physicalTotals: { operationalKgCo2e: 2 } }), "40001");
+  await assertQuerySqlState(revisionWrite({ ...firstRevisionSnapshot, physicalTotals: { operationalKgCo2e: 2 } }), "PT409");
   const revisionCount = await query(`select count(*)::int as count from public.personal_ai_scientific_revisions where owner_clerk_id = '${owner}' and declaration_id = '${id}' and methodology_version = 'method-v2';`);
   assert.match(revisionCount.stdout, /count\s*\|\s*1/);
 

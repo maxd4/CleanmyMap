@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSensitiveExpectedDigests, readLocalMigrations, runPreflight } from "./supabase-migration-preflight.mjs";
 import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
+import { inspectVercelProjectCompatibility } from "./deploy-validation.mjs";
 
 const REPOSITORY = "maxd4/CleanMyMap";
 const PROJECT = "trktzkgujgpgsgkoyndn";
@@ -128,7 +129,46 @@ function reportIssue(code, pending = []) {
   else gh(["issue", "create", "--title", ISSUE_TITLE, "--body", body, "--assignee", "maxd4"]);
 }
 
-export function runConvergence() {
+async function verifyWebCompatibility(pending) {
+  const guarded = pending.map((id) => fs.readdirSync("apps/web/supabase/migrations")
+    .find((file) => file.startsWith(`${id}_`))).filter((file) => file &&
+      fs.readFileSync(path.join("apps/web/supabase/migrations", file), "utf8").includes("-- WEB_COMPATIBILITY_REQUIRED: pt409-v1"));
+  if (!guarded.length) return;
+  const token = process.env.VERCEL_TOKEN?.trim();
+  const teamId = process.env.VERCEL_ORG_ID?.trim() || "";
+  if (!token) throw new Error("WEB_COMPATIBILITY_AUTH_UNAVAILABLE");
+  const get = async (endpoint) => {
+    const url = new URL(endpoint, "https://api.vercel.com");
+    if (teamId) url.searchParams.set("teamId", teamId);
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error("WEB_COMPATIBILITY_API_UNAVAILABLE");
+    return response.json();
+  };
+  const alias = await get("/v4/aliases/cleanmymap.fr");
+  const projectId = process.env.VERCEL_PROJECT_ID?.trim() || alias.projectId;
+  if (!projectId) throw new Error("WEB_COMPATIBILITY_PROJECT_UNVERIFIED");
+  const project = await inspectVercelProjectCompatibility({ repositoryRoot: process.cwd(), token, projectId, teamId });
+  if (!project.valid) throw new Error("WEB_COMPATIBILITY_PROJECT_UNVERIFIED");
+  if (alias.projectId !== projectId || !alias.deploymentId || alias.deletedAt) throw new Error("WEB_COMPATIBILITY_ALIAS_UNVERIFIED");
+  const deployment = await get(`/v13/deployments/${encodeURIComponent(alias.deploymentId)}`);
+  const meta = deployment.meta ?? {};
+  const cliSha = meta.cleanmymapProvenanceVersion === "1" && /^[0-9a-f]{40}$/i.test(meta.cleanmymapGitSha ?? "")
+    && /^[0-9a-f]{64}$/i.test(meta.cleanmymapValidationFingerprint ?? "")
+    && /^[0-9a-f]{40}$/i.test(meta.cleanmymapTreeSha ?? "")
+    && spawnSync("git", ["rev-parse", "--verify", `${meta.cleanmymapGitSha}^{tree}`], { encoding: "utf8" }).stdout?.trim() === meta.cleanmymapTreeSha
+    ? meta.cleanmymapGitSha : null;
+  const sha = deployment.gitSource?.sha ?? meta.githubCommitSha ?? meta.gitCommitSha ?? cliSha;
+  if (deployment.projectId !== projectId || deployment.target !== "production" || deployment.readyState !== "READY" ||
+      !/^[0-9a-f]{40}$/i.test(sha ?? "")) throw new Error("WEB_COMPATIBILITY_DEPLOYMENT_UNVERIFIED");
+  for (const file of guarded) {
+    const introduced = command("git", ["log", "--diff-filter=A", "-n", "1", "--format=%H", "--", `apps/web/supabase/migrations/${file}`]);
+    if (!introduced || spawnSync("git", ["merge-base", "--is-ancestor", introduced, sha]).status !== 0 ||
+      spawnSync("git", ["diff", "--quiet", sha, "HEAD", "--", "apps/web/src"]).status !== 0)
+      throw new Error("WEB_COMPATIBILITY_NOT_DEPLOYED");
+  }
+}
+
+export async function runConvergence() {
   let pending = [];
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-supabase-convergence-"));
   try {
@@ -149,6 +189,7 @@ export function runConvergence() {
       const backup = ensureBackup();
       if (backup !== "VERIFIED") return backup;
     }
+    await verifyWebCompatibility(pending);
     const args = ["--dry-run", `--evidence=${proof?.file ?? noEvidence}`];
     const final = runPreflight({ argv: args });
     if (convergenceDecision(final) !== "READY" || JSON.stringify(final.pending) !== JSON.stringify(pending)) {
@@ -180,7 +221,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (process.argv.includes("--report-link-failure")) {
     reportIssue("PROJECT_LINK_FAILED");
   } else {
-    const result = runConvergence();
+    const result = await runConvergence();
     console.log(`SUPABASE_CONVERGENCE: ${result}`);
     if (result === "BLOCKED") process.exitCode = 1;
   }

@@ -506,8 +506,8 @@ async function concurrentFieldOperationScheduleConfiguration() {
       p_expected_updated_at: null,
     })));
   assert.equal(initialResults.filter((result) => !result.error).length, 1, "exactly one concurrent initial schedule configuration must commit");
-  assert.equal(initialResults.filter((result) => result.error?.code === "40001").length, 1, "the concurrent initial schedule configuration must be rejected as stale");
-  assert.equal(initialResults.filter((result) => result.error && result.error.code !== "40001").length, 0, "the rejected initial schedule configuration must fail only on the version conflict");
+  assert.equal(initialResults.filter((result) => result.error?.code === "PT409").length, 1, "the concurrent initial schedule configuration must be rejected as stale");
+  assert.equal(initialResults.filter((result) => result.error && result.error.code !== "PT409").length, 0, "the rejected initial schedule configuration must fail only on the version conflict");
   const initialWinnerIndex = initialResults.findIndex((result) => !result.error);
 
   const persisted = await must(
@@ -534,8 +534,8 @@ async function concurrentFieldOperationScheduleConfiguration() {
       p_expected_updated_at: persisted.updated_at,
     })));
   assert.equal(updateResults.filter((result) => !result.error).length, 1, "exactly one concurrent schedule update must commit");
-  assert.equal(updateResults.filter((result) => result.error?.code === "40001").length, 1, "the stale schedule update must be rejected by optimistic version control");
-  assert.equal(updateResults.filter((result) => result.error && result.error.code !== "40001").length, 0, "the rejected schedule update must fail only on the version conflict, not chronology validation");
+  assert.equal(updateResults.filter((result) => result.error?.code === "PT409").length, 1, "the stale schedule update must be rejected by optimistic version control");
+  assert.equal(updateResults.filter((result) => result.error && result.error.code !== "PT409").length, 0, "the rejected schedule update must fail only on the version conflict, not chronology validation");
   const updateWinnerIndex = updateResults.findIndex((result) => !result.error);
   const winningUpdate = updateCandidates[updateWinnerIndex];
 
@@ -722,7 +722,7 @@ async function concurrentConsolidationPublication() {
   ]);
   assert.equal(results.filter((result) => !result.error).length, 1, "exactly one concurrent publication must commit from the shared preview");
   assert.equal(
-    results.filter((result) => result.error?.code === "40001" && result.error.message === "The SPOGOMI source snapshot changed since the preview").length,
+    results.filter((result) => result.error?.code === "PT409" && result.error.message === "The SPOGOMI source snapshot changed since the preview").length,
     1,
     `the other concurrent publication must reject its stale source snapshot; rpc errors: ${JSON.stringify(results.map(({ error }) => error && ({ code: error.code, message: error.message, details: error.details })))}`,
   );
@@ -902,7 +902,7 @@ async function concurrentClosureCorrectionAndRankingPublication() {
     }),
   ]);
   assert.equal(correction.error, null, "the concurrent closure correction must commit");
-  assert.ok(publication.error === null || publication.error.code === "40001", "publication must either commit before the correction or reject its stale snapshot");
+  assert.ok(publication.error === null || publication.error.code === "PT409", "publication must either commit before the correction or reject its stale snapshot");
 
   const certified = await must(
     await sessionA.from("spogomi_official_rankings").select("id").eq("event_id", event.id).eq("division_id", division.id).eq("status", "certified"),

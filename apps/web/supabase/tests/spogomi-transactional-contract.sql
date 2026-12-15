@@ -419,7 +419,7 @@ begin
     );
     raise exception 'stale source publication unexpectedly succeeded';
   exception when others then
-    if sqlstate <> '40001' then raise; end if;
+    if sqlstate <> 'PT409' then raise; end if;
   end;
 
   select source_hash, projection_revision into v_current_hash, v_current_revision

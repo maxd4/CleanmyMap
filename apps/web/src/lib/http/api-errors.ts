@@ -80,7 +80,7 @@ function extractErrorDetails(error: unknown): { message: string; code: string | 
  */
 function categorizeError(error: unknown): ErrorCategory {
   const { message, code } = extractErrorDetails(error);
-  if (code === "40001") {
+  if ((code === "PT409" || code === "40001")) {
     return "conflict";
   }
   const normalized = message.toLowerCase();

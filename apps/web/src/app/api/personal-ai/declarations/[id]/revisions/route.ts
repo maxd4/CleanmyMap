@@ -69,7 +69,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       p_expected_snapshot: row.snapshot, p_methodology_version: calculated.methodologyVersion,
       p_factor_version: calculated.factorVersion, p_revised_snapshot: calculated.snapshot,
     });
-    if (error?.code === "40001") return NextResponse.json({ error: "La déclaration a changé. Rechargez-la avant de recommencer." }, { status: 409, headers: noStore });
+    if (error?.code === "PT409" || error?.code === "40001") return NextResponse.json({ error: "La déclaration a changé. Rechargez-la avant de recommencer." }, { status: 409, headers: noStore });
     if (error) throw error;
     const item = Array.isArray(data) ? data[0] : data;
     return item ? NextResponse.json({ item: projectRevision(item as Record<string, unknown>) }, { status: 201, headers: noStore }) : NextResponse.json({ error: "Révision indisponible" }, { status: 503, headers: noStore });

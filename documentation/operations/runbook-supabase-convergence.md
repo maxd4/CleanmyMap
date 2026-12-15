@@ -99,6 +99,12 @@ ne bloque pas l'application. Un blocage réel crée ou met à jour une issue
 unique assignée à `maxd4`. Une preuve ou une permission manquante reste
 bloquante. Les protections de l'environnement GitHub demeurent applicables.
 
+Une migration portant `WEB_COMPATIBILITY_REQUIRED: pt409-v1` exige aussi
+un déploiement Vercel Production READY vérifié sur l'alias public, dont le SHA
+inclut la migration et dont les sources Web correspondent au candidat. Le token
+Vercel existant sert uniquement à cette lecture. En cas d'accès indisponible
+ou de version incompatible, la convergence reste bloquée et crée une issue.
+
 Le résultat `ALIGNED` après application exige un historique sans migration
 en attente. Une publication Git seule ne constitue aucune preuve d'application.
 Les tests de charge, de saturation, de concurrence destructrice et les

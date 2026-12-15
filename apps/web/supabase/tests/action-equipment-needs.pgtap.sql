@@ -184,7 +184,7 @@ select lives_ok($test$ select public.set_action_equipment_received('00000000-000
 delete from public.action_organizers where action_id='00000000-0000-4000-8000-000000000846' and organizer_clerk_id='equipment-coorganizer';
 select throws_ok($test$ select public.set_action_equipment_received('00000000-0000-4000-8000-000000000846','00000000-0000-4000-8000-000000000855',2,2,'equipment-coorganizer') $test$,'42501','action_equipment_management_access_denied','revoked organizer cannot record a later receipt');
 select is((select received_quantity from public.action_equipment_needs where id='00000000-0000-4000-8000-000000000855'), 1, 'revoked organizer denial does not mutate the receipt');
-select throws_ok($test$ select public.set_action_equipment_received('00000000-0000-4000-8000-000000000843','00000000-0000-4000-8000-000000000851',1,5,'equipment-manager') $test$,'40001','action_equipment_need_stale','stale receipt revision is rejected');
+select throws_ok($test$ select public.set_action_equipment_received('00000000-0000-4000-8000-000000000843','00000000-0000-4000-8000-000000000851',1,5,'equipment-manager') $test$,'PT409','action_equipment_need_stale','stale receipt revision is rejected');
 select is((select received_quantity from public.action_equipment_needs where id='00000000-0000-4000-8000-000000000851'), 4, 'stale receipt rollback leaves the stored quantity unchanged');
 
 select lives_ok($test$ update public.actions set preparation_data='{"equipmentNeeds":[{"id":"00000000-0000-4000-8000-000000000851","catalogKey":"glovesPairs","quantity":9}]}'::jsonb where id='00000000-0000-4000-8000-000000000843' $test$,'removing a need from preparation deactivates it transactionally');

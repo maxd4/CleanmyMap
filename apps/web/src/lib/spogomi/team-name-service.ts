@@ -16,7 +16,7 @@ function parseRenamedTeam(value: unknown): RenamedTeam {
 }
 
 function teamNameRpcError(error: TeamNameRpcError): Error {
-  if (error.code === "40001") {
+  if ((error.code === "PT409" || error.code === "40001")) {
     return new Error("Conflict: le pseudonyme de cette équipe a changé entre-temps. Rechargez la page puis réessayez.");
   }
   if (error.code === "23505" || /already used|déjà utilisé|duplicate/i.test(error.message ?? "")) {

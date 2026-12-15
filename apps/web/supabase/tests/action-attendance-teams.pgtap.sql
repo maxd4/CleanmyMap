@@ -156,7 +156,7 @@ select throws_ok(format($sql$select public.mutate_action_attendance_team_batch(%
   (select action_id from attendance_team_fixture),'44444444-4444-4444-8444-444444444421',
   jsonb_build_array(jsonb_build_object('entryId',(select entry_b::text from attendance_team_fixture),'targetTeamId',(select team_b::text from attendance_team_fixture))),
   jsonb_build_array(jsonb_build_object('teamId',(select team_b from attendance_team_fixture),'revision',4))),
-  '40001',null,'stale team revisions reject the entire batch');
+  'PT409',null,'stale team revisions reject the entire batch');
 
 reset role;
 select * from finish();

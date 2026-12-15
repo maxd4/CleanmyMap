@@ -82,7 +82,7 @@ select throws_ok($$select public.mutate_action_attendance_entry_coorganizer(
 select throws_ok($$select public.mutate_action_attendance_entry_coorganizer(
   'd22e3f01-8b2f-4dc2-a836-c4b4810a0001', 'creator-account', null,
   'd22e3f01-8b2f-4dc2-a836-c4b4810a0032', 'd22e3f01-8b2f-4dc2-a836-c4b4810a0021', false, 1)$$,
-  '40001', 'action_attendance_entry_revision_conflict', 'a stale attendance revision rejects a coorganizer change');
+  'PT409', 'action_attendance_entry_revision_conflict', 'a stale attendance revision rejects a coorganizer change');
 select is((select revision::text || ':' || count(*) filter (where role_code = 'coorganizer' and assignment_status = 'active')::text
   from public.action_attendance_entries e left join public.action_field_role_assignments r
     on r.action_id = e.action_id and r.attendance_entry_id = e.id
@@ -135,7 +135,7 @@ select throws_ok($$select public.link_action_attendance_entry_and_reconcile_coor
 select throws_ok($$select public.link_action_attendance_entry_and_reconcile_coorganizer(
   'd22e3f01-8b2f-4dc2-a836-c4b4810a0001', 'creator-account', null,
   'd22e3f01-8b2f-4dc2-a836-c4b4810a0032', 'd22e3f01-8b2f-4dc2-a836-c4b4810a0023', 'stale-account', 0)$$,
-  '40001', 'action_attendance_entry_revision_conflict', 'link RPC rejects an obsolete forecast revision');
+  'PT409', 'action_attendance_entry_revision_conflict', 'link RPC rejects an obsolete forecast revision');
 select is((select clerk_user_id is null and revision = 1
   and (select count(*) from public.action_field_role_assignments where action_id = e.action_id and attendance_entry_id = e.id and role_code = 'coorganizer' and assignment_status = 'active') = 1
   from public.action_attendance_entries e where e.action_id = 'd22e3f01-8b2f-4dc2-a836-c4b4810a0001' and e.id = 'd22e3f01-8b2f-4dc2-a836-c4b4810a0023'),

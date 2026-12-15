@@ -266,7 +266,7 @@ begin
      where id = v_cancel_request_id;
     raise exception 'a cancelled admission accepted a decision rewrite';
   exception when others then
-    if sqlstate <> '40001' or position('terminal_immutable' in sqlerrm) = 0 then
+    if sqlstate <> 'PT409' or position('terminal_immutable' in sqlerrm) = 0 then
       raise;
     end if;
   end;
@@ -357,7 +357,7 @@ begin
      where id = v_registration_request_id;
     raise exception 'an approved admission accepted a decision rewrite';
   exception when others then
-    if sqlstate <> '40001' or position('terminal_immutable' in sqlerrm) = 0 then
+    if sqlstate <> 'PT409' or position('terminal_immutable' in sqlerrm) = 0 then
       raise;
     end if;
   end;
@@ -416,7 +416,7 @@ begin
      where id = v_rejected_request_id;
     raise exception 'a rejected admission accepted a resolution rewrite';
   exception when others then
-    if sqlstate <> '40001' or position('terminal_immutable' in sqlerrm) = 0 then
+    if sqlstate <> 'PT409' or position('terminal_immutable' in sqlerrm) = 0 then
       raise;
     end if;
   end;

@@ -237,7 +237,7 @@ export async function saveSpogomiTeamSubmission(params: {
     p_items: submissionRpcItems(params.input.items),
   });
   if (rpc.error) {
-    if (rpc.error.code === "23505" || rpc.error.code === "40001") throw new Error("Conflict: cette version a changé entre-temps.");
+    if (rpc.error.code === "23505" || (rpc.error.code === "PT409" || rpc.error.code === "40001")) throw new Error("Conflict: cette version a changé entre-temps.");
     throw rpc.error;
   }
   return rpc.data;
@@ -345,7 +345,7 @@ export async function reviewSpogomiTeamSubmission(params: {
     p_actor_kind: params.actorKind,
   });
   if (rpc.error) {
-    if (rpc.error.code === "40001" || rpc.error.code === "23514") throw new Error("Conflict: la décision ou le règlement a changé entre-temps.");
+    if ((rpc.error.code === "PT409" || rpc.error.code === "40001") || rpc.error.code === "23514") throw new Error("Conflict: la décision ou le règlement a changé entre-temps.");
     throw rpc.error;
   }
   return rpc.data;

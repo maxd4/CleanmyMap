@@ -79,7 +79,7 @@ select throws_ok($$select * from public.spogomi_update_division_regulation(
   'spogomi-regulation-pgtap', 'casual-test-v1', 'incomplete', null,
   '{"rounding":null,"penalties":[],"eligibility":null,"tiebreakers":[]}'::jsonb,
   '{"casual":{"minMembers":2,"maxMembers":4}}'::jsonb, '[]'::jsonb, '[]'::jsonb
-)$$, '40001', null, 'a stale revision is rejected');
+)$$, 'PT409', null, 'a stale revision is rejected');
 
 select lives_ok($$insert into public.spogomi_teams (id, event_id, division_id, team_number, public_name)
   values ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 1, 'Fixture team')$$, 'a fixture team can be created');

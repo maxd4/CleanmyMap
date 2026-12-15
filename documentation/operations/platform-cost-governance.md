@@ -33,6 +33,11 @@ Appliquer progressivement ces règles aux corrections du code existant en
 priorisant les risques démontrés. Les preuves attendues figurent dans le
 [guide de validation](../development/TESTING.md#validation-des-bornes-de-ressources).
 
+Les conflits métier déterministes exposés par PostgREST utilisent `PT409`.
+Les SQLSTATE transactionnels natifs restent propagés par PostgreSQL. Voir
+l'[inventaire des conflits](postgrest-business-conflict-inventory.md) pour la
+convergence des RPC et des consommateurs HTTP.
+
 Les contrôles CI existants repèrent les reprises explicites sans sortie après
 erreur et les nouveaux `RAISE` SQL émettant `40001` ou `40P01`. L'audit SQL
 compare les migrations modifiées à la base Git afin de préserver l'historique

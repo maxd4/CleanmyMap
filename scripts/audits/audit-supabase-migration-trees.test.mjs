@@ -20,6 +20,9 @@ it("rejects explicit retry SQLSTATEs while preserving business codes and native 
   assert.equal(inspect("raise exception 'stale' using errcode = '40001';").length, 1);
   assert.equal(inspect("raise exception using errcode := '40P01', message = 'stale';").length, 1);
   assert.equal(inspect("raise sqlstate '40001' using message = 'retry';").length, 1);
+  assert.equal(inspect("raise exception using errcode = 'serialization_failure';").length, 1);
+  assert.equal(inspect("raise deadlock_detected;").length, 1);
+  assert.equal(inspect("raise exception using errcode = 'deadlock_detected';").length, 1);
   assert.deepEqual(inspect("-- raise exception 'stale' using errcode = '40001';\nraise exception 'stale' using errcode = 'PT409';"), []);
   assert.deepEqual(inspect("exception when serialization_failure then raise;"), []);
 });

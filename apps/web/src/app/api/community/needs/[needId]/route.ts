@@ -102,7 +102,7 @@ export async function PATCH(
     const result = await update;
     if (result.error) {
       if (typeof result.error === "object" && result.error !== null && "code" in result.error &&
-        ((result.error as { code?: unknown }).code === "23514" || (result.error as { code?: unknown }).code === "40001")) {
+        ((result.error as { code?: unknown }).code === "23514" || (result.error as { code?: unknown }).code === "PT409" || (result.error as { code?: unknown }).code === "40001")) {
         return conflictResponse();
       }
       throw result.error;

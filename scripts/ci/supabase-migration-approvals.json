@@ -2,6 +2,63 @@
   "version": 1,
   "approvals": [
     {
+      "id": "20261225000001",
+      "path": "apps/web/supabase/migrations/20261225000001_business_conflicts_http_409.sql",
+      "sha256": "7b06928925e1c8cf1ae144a8df8ab655319aa713fcc4c73b02446d280c313173",
+      "kind": "SCOPED_INTEGRATION_CONTRACT",
+      "justification": "Replace explicit business conflict SQLSTATEs across scientific revisions, participation and SPOGOMI. Verify catalog signatures and targeted behavioral and concurrency contracts.",
+      "proofs": [
+        {
+          "path": "apps/web/supabase/tests/business-conflicts-http-409.pgtap.sql",
+          "sha256": "5c8cdaf794fa301a36febce84417143a9427e25d6fa223deb9610bd4a15b9bc2"
+        },
+        {
+          "path": "apps/web/supabase/tests/action-attendance-demographic-categories.pgtap.sql",
+          "sha256": "d4a2bca13865d9b4729ee265143451dc584ba7f037611a465ef73c0d0bb6896a"
+        },
+        {
+          "path": "apps/web/supabase/tests/action-attendance-multiple-team-leaders.pgtap.sql",
+          "sha256": "91704c290abd4d5122865bcd50f5cf34562922e4180739cc18117fd3c7ea1fe8"
+        },
+        {
+          "path": "apps/web/supabase/tests/action-attendance-teams.pgtap.sql",
+          "sha256": "604847376289122e5d50261f22cc36d3a5d5c04ac82da06d40a76f831c6d7cf9"
+        },
+        {
+          "path": "apps/web/supabase/tests/action-equipment-needs.pgtap.sql",
+          "sha256": "2e79f48070f71cb846d6071dfbc3e5c9c73ac8eb6aeacf67cc13d7907f7b64f6"
+        },
+        {
+          "path": "apps/web/supabase/tests/action-need-offers-contract.pgtap.sql",
+          "sha256": "e8bf40295a546137bd3de70cb89726a1b731ffeff1635175c202235e57a6d86a"
+        },
+        {
+          "path": "apps/web/supabase/tests/action-organizer-atomic-mutations.pgtap.sql",
+          "sha256": "4e8dbb0fd8b95a94f519bea2e44f0c6b01178207a41fca45622409accf976780"
+        },
+        {
+          "path": "apps/web/supabase/tests/spogomi-division-regulation-configuration.pgtap.sql",
+          "sha256": "4f51c74b352371d4e84dec3ffead6b12eb295e036bf72f962465695d20800880"
+        },
+        {
+          "path": "e2e/personal-ai-write-concurrency.mjs",
+          "sha256": "642f09272ea9f4a944686170087f22a58159e1f09a6e269a84ec2fc6affbf872"
+        },
+        {
+          "path": "e2e/action-attendance-registry-concurrency.mjs",
+          "sha256": "2f1a657f78c5699d36fd067a3c63ad5db73c1729e7dcfcf167840a46391abe1f"
+        },
+        {
+          "path": "e2e/action-attendance-teams-concurrency.mjs",
+          "sha256": "2d332947e97de9962842e45412d717da873600f8580b21cfa303366893fcacfb"
+        },
+        {
+          "path": "e2e/spogomi-concurrency.mjs",
+          "sha256": "e8319dfb5c67ee0ccbe0b9662052b9e8de13dab15a4d069b36a21ed671609634"
+        }
+      ]
+    },
+    {
       "id": "20261223000001",
       "path": "apps/web/supabase/migrations/20261223000001_personal_ai_action_and_organization_links.sql",
       "sha256": "74e264d4d9f8bea3eebb0570b6635bb4293ed05b96d026651deec4da51d9d7db",

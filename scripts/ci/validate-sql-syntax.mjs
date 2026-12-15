@@ -114,15 +114,26 @@ export async function validateSqlText(sql, filePath = "<input>") {
   // libpg_query's WASM wrapper uses a stack allocator whose state is not
   // reliably reusable across unrelated files; isolate one parser instance per
   // file so a valid file cannot inherit a corrupted parse buffer.
-  const pgQuery = await new PgQueryModule();
+  let pgQuery = await new PgQueryModule();
   const errors = [];
   const pgTapCalls = [];
 
   let searchFrom = 0;
+  let statementsParsed = 0;
   for (const statement of splitSqlStatements(source)) {
+    if (statementsParsed > 0 && statementsParsed % 8 === 0) pgQuery = await new PgQueryModule();
+    statementsParsed++;
     const sourceOffset = source.indexOf(statement, searchFrom);
     searchFrom = sourceOffset + statement.length;
-    const parsed = pgQuery.parse(statement);
+    let parsed;
+    try {
+      parsed = pgQuery.parse(statement);
+    } catch {
+      // The WASM allocator can become exhausted on a long migration.
+      // Retry the same statement once with a fresh parser.
+      pgQuery = await new PgQueryModule();
+      parsed = pgQuery.parse(statement);
+    }
     if (parsed.error) {
       const { line, column } = lineAndColumn(source, sourceOffset + parsed.error.cursorpos);
       errors.push({

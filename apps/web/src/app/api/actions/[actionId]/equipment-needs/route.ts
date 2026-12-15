@@ -98,7 +98,7 @@ export async function POST(request: Request, context: Context) {
   } catch (error) {
     const code = (error as { code?: string })?.code;
     if (code === "42501") return json({ error: "Action introuvable." }, 404);
-    if (code === "40001" || code === "P0001") return json({ error: "Cette donnée a changé. Rechargez les besoins." }, 409);
+    if ((code === "PT409" || code === "40001") || code === "P0001") return json({ error: "Cette donnée a changé. Rechargez les besoins." }, 409);
     if (code === "P0002") return json({ error: "Besoin introuvable." }, 404);
     if (code === "22023") return json({ error: "Quantité invalide." }, 400);
     return handleApiError(error, "POST /api/actions/[actionId]/equipment-needs");

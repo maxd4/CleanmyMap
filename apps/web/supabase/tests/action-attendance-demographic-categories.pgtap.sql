@@ -123,14 +123,14 @@ select throws_ok(format($sql$select public.mutate_action_attendance_demographic_
 
 select throws_ok(format($sql$select public.mutate_action_attendance_entry(%L, 'organizer-demo', '10000000-0000-4000-8000-000000000003', 'category_set', %L, 1, '{"demographic_category":"retired"}'::jsonb)$sql$,
   (select action_id from attendance_demographic_fixture), (select primary_three from attendance_demographic_fixture)),
-  '40001', null, 'individual stale revision is rejected');
+  'PT409', null, 'individual stale revision is rejected');
 select is((select demographic_category from public.action_attendance_entries where id=(select primary_three from attendance_demographic_fixture)), 'child', 'stale individual request leaves the category unchanged');
 select throws_ok(format($sql$select public.mutate_action_attendance_demographic_batch(%L, 'organizer-demo', '10000000-0000-4000-8000-000000000004', %L::jsonb)$sql$,
   (select action_id from attendance_demographic_fixture),
   jsonb_build_array(
     jsonb_build_object('entryId', (select primary_one from attendance_demographic_fixture), 'expectedRevision', 1, 'category', 'child'),
     jsonb_build_object('entryId', (select primary_three from attendance_demographic_fixture), 'expectedRevision', 1, 'category', 'retired')
-  )), '40001', null, 'one stale member rejects the entire grouped mutation');
+  )), 'PT409', null, 'one stale member rejects the entire grouped mutation');
 select is((select demographic_category_source from public.action_attendance_entries where id=(select primary_one from attendance_demographic_fixture)), 'forecast_default', 'failed batch rolls back an earlier valid assignment');
 select is((select demographic_category from public.action_attendance_entries where id=(select primary_one from attendance_demographic_fixture)), 'adult', 'failed batch rolls back the earlier category value');
 select throws_ok(format($sql$select public.mutate_action_attendance_entry(%L, 'organizer-demo', '10000000-0000-4000-8000-000000000005', 'category_set', %L, 1, '{"demographic_category":"child"}'::jsonb)$sql$,

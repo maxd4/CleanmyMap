@@ -121,7 +121,7 @@ export class SpogomiCompositionProtectionError extends Error {
 }
 
 function compositionRpcError(error: { code?: string; message?: string }): Error {
-  if (error.code === "40001") return new Error("Conflict: la composition SPOGOMI a changé entre-temps. Rechargez la page puis réessayez.");
+  if ((error.code === "PT409" || error.code === "40001")) return new Error("Conflict: la composition SPOGOMI a changé entre-temps. Rechargez la page puis réessayez.");
   const message = error.message ?? "";
   if (error.code === "42501" || /explicit audited correction|versioned correction|direct SPOGOMI team changes/i.test(message)) {
     return new SpogomiCompositionProtectionError(

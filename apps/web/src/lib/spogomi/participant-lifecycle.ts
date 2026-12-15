@@ -13,7 +13,7 @@ function mapError(error: unknown): SpogomiParticipantLifecycleError {
   const code = error && typeof error === "object" && typeof (error as { code?: unknown }).code === "string" ? (error as { code: string }).code : null;
   if (code === "P0002") return new SpogomiParticipantLifecycleError("Participant SPOGOMI introuvable.", "not_found");
   if (code === "42501") return new SpogomiParticipantLifecycleError("Vous ne pouvez pas vous désister de ce participant.", "forbidden");
-  if (code === "40001" || code === "23505") return new SpogomiParticipantLifecycleError("L’état du participant a changé, rechargez la fiche.", "conflict");
+  if ((code === "PT409" || code === "40001") || code === "23505") return new SpogomiParticipantLifecycleError("L’état du participant a changé, rechargez la fiche.", "conflict");
   return new SpogomiParticipantLifecycleError("Le désistement SPOGOMI n’a pas pu être enregistré.", "validation");
 }
 

@@ -75,7 +75,7 @@ async function authorizeAction(actionId: string, userId: string) {
 
 function mutationStatus(error: unknown): number {
   const value = error as { code?: string };
-  if (value.code === "40001" || value.code === "23505") return 409;
+  if ((value.code === "PT409" || value.code === "40001") || value.code === "23505") return 409;
   if (value.code === "P0001") return 409;
   if (value.code === "22023") return 400;
   if (value.code === "P0002") return 404;

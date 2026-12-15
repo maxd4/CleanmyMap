@@ -12,7 +12,7 @@ export function actionNeedOfferMutationErrorResponse(error: unknown): NextRespon
       { status: 403 },
     );
   }
-  if (code === "23505" || code === "40001" || code === "23514") {
+  if (code === "23505" || (code === "PT409" || code === "40001") || code === "23514") {
     return NextResponse.json(
       { error: "L'offre a déjà été traitée ou le besoin n'est plus disponible.", kind: "conflict" },
       { status: 409 },

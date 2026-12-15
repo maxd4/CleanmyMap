@@ -85,7 +85,7 @@ function toDomainRegulation(divisionId: string, input: DivisionRegulationInput):
 }
 
 function translateRpcError(error: { code?: string; message?: string }) {
-  if (error.code === "40001") throw new Error("Conflict: la révision de préparation a changé.");
+  if ((error.code === "PT409" || error.code === "40001")) throw new Error("Conflict: la révision de préparation a changé.");
   if (error.code === "23514" || error.code === "22023") throw new Error(`Validation: ${error.message ?? "le règlement est incohérent."}`);
   if (error.code === "42501") throw new Error("Forbidden: la configuration du règlement est réservée à l’organisateur.");
   throw error;

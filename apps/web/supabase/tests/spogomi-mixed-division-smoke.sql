@@ -309,7 +309,7 @@ begin
       'mixed', '{"casual":{"minMembers":2,"maxMembers":4}}'::jsonb, 'published', 'hidden'
     );
     raise exception 'an obsolete metadata revision was accepted';
-  exception when serialization_failure then
+  exception when sqlstate 'PT409' then
     null;
   end;
 

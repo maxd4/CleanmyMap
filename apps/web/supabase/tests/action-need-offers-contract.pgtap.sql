@@ -289,7 +289,7 @@ select throws_ok(
       (select id from public.action_need_offers where offered_by_clerk_id = 'helper-4'),
       'offer-manager', 'accept'
     )$$,
-  '40001', null,
+  'PT409', null,
   'acceptance is rejected when the need closes during the workflow'
 );
 set local role postgres;

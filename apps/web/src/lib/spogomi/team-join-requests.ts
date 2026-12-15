@@ -47,7 +47,7 @@ function mapError(error: unknown): SpogomiTeamJoinRequestError {
     ? (error as { code: string }).code
     : null;
   if (code === "P0002") return new SpogomiTeamJoinRequestError("Cette équipe n’est pas disponible.", "unavailable");
-  if (code === "23505" || code === "40001") return new SpogomiTeamJoinRequestError("Une demande ou une liaison existe déjà pour ce compte.", "conflict");
+  if (code === "23505" || (code === "PT409" || code === "40001")) return new SpogomiTeamJoinRequestError("Une demande ou une liaison existe déjà pour ce compte.", "conflict");
   if (code === "42501") return new SpogomiTeamJoinRequestError("Cette décision n’est pas autorisée.", "forbidden");
   return new SpogomiTeamJoinRequestError("La demande de rattachement n’a pas pu être traitée.", "validation");
 }

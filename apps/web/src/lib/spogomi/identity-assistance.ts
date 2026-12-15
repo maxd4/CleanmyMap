@@ -43,7 +43,7 @@ function mapError(error: unknown): SpogomiIdentityAssistanceError {
     ? (error as { code: string }).code
     : null;
   if (code === "P0002") return new SpogomiIdentityAssistanceError("Cette demande n’est pas disponible.", "unavailable");
-  if (code === "40001") return new SpogomiIdentityAssistanceError("Cette demande a déjà été traitée.", "conflict");
+  if ((code === "PT409" || code === "40001")) return new SpogomiIdentityAssistanceError("Cette demande a déjà été traitée.", "conflict");
   if (code === "42501") return new SpogomiIdentityAssistanceError("Une vérification indépendante est requise avant cette décision.", "validation");
   return new SpogomiIdentityAssistanceError("La demande d’assistance n’a pas pu être enregistrée.", "validation");
 }

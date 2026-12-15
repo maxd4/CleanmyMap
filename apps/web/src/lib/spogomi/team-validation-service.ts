@@ -7,7 +7,7 @@ export class SpogomiTeamValidationError extends Error {
 function mapError(error: unknown): SpogomiTeamValidationError {
   const row = error && typeof error === "object" ? error as { code?: string; message?: string } : {};
   if (row.code === "42501") return new SpogomiTeamValidationError("Cette action exige une autorisation adaptée.", "forbidden");
-  if (row.code === "40001") return new SpogomiTeamValidationError("La composition ou les preuves ont changé. Rechargez l’équipe.", "stale");
+  if ((row.code === "PT409" || row.code === "40001")) return new SpogomiTeamValidationError("La composition ou les preuves ont changé. Rechargez l’équipe.", "stale");
   if (row.code === "P0002") return new SpogomiTeamValidationError("Équipe SPOGOMI introuvable.", "unavailable");
   return new SpogomiTeamValidationError("Les preuves de validation de l’équipe sont incomplètes ou indisponibles.", "validation");
 }

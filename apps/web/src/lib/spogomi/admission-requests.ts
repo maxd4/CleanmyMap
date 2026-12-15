@@ -39,7 +39,7 @@ function mapError(error: unknown): SpogomiAdmissionRequestError {
   const code = errorCode(error);
   const message = errorMessage(error);
   if (code === "P0002") return new SpogomiAdmissionRequestError("Cette édition n’est pas disponible pour ce parcours.", "unavailable");
-  if (code === "23505" || code === "40001") return mapConflict(message);
+  if (code === "23505" || (code === "PT409" || code === "40001")) return mapConflict(message);
   if (code === "42501") return mapForbidden(message);
   if (code === "22023") return new SpogomiAdmissionRequestError("La division ou les informations de la demande sont invalides.", "validation");
   return new SpogomiAdmissionRequestError("La demande SPOGOMI n’a pas pu être traitée.", "validation");

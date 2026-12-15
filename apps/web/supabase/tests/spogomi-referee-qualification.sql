@@ -312,7 +312,7 @@ begin
   begin
     perform public.spogomi_submit_referee_quiz(v_event_id, v_casual_id, v_user_a, 'stale-quiz-version', v_answers_all_correct);
     raise exception 'stale quiz version was not rejected';
-  exception when sqlstate '40001' then
+  exception when sqlstate 'PT409' then
     get stacked diagnostics v_sqlerrm = message_text;
     if v_sqlerrm is distinct from 'spogomi_referee_quiz_stale' then
       raise exception 'unexpected stale quiz error message: %', v_sqlerrm;

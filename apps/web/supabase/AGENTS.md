@@ -2,6 +2,10 @@
 
 Appliquer le [contrat de défaillance bornée](../../../documentation/operations/platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources) aux RPC, requêtes et migrations. Ne pas émettre `40001` ou `40P01` pour un conflit métier permanent. Les erreurs transactionnelles natives conservent leurs codes.
 
+Les refus déterministes de révision, de transition et de rejeu utilisent `PT409`
+lorsqu'ils représentent un conflit HTTP. Les exceptions natives sont propagées
+sans réécriture. Voir l'[inventaire des conflits](../../../documentation/operations/postgrest-business-conflict-inventory.md).
+
 Héritage : gouvernance racine → `apps/web/AGENTS.md` → ce périmètre Supabase.
 Ces règles concernent la configuration et les migrations du workspace web.
 

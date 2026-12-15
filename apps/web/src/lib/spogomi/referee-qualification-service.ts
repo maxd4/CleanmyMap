@@ -80,7 +80,7 @@ const applicationSchema = z.object({
 function mapError(error: unknown): SpogomiRefereeQualificationError {
   const code = error && typeof error === "object" && typeof (error as { code?: unknown }).code === "string" ? (error as { code: string }).code : "";
   const message = error && typeof error === "object" && typeof (error as { message?: unknown }).message === "string" ? (error as { message: string }).message : "";
-  if (code === "40001" || message.includes("stale")) return new SpogomiRefereeQualificationError("Le règlement ou la version du quiz a changé. Rechargez la qualification.", "stale");
+  if ((code === "PT409" || code === "40001") || message.includes("stale")) return new SpogomiRefereeQualificationError("Le règlement ou la version du quiz a changé. Rechargez la qualification.", "stale");
   if (code === "42900") return new SpogomiRefereeQualificationError("Le nombre de tentatives est temporairement limité. Réessayez plus tard.", "rate_limited");
   if (code === "P0002") return new SpogomiRefereeQualificationError("Cette édition ou cette division n’est pas disponible.", "unavailable");
   if (code === "42501") return new SpogomiRefereeQualificationError("La qualification arbitre n’est pas disponible dans cet état.", "forbidden");

@@ -10,7 +10,7 @@ export class SpogomiTeamSelectionError extends Error {
 function mapped(error: unknown): SpogomiTeamSelectionError {
   const row = error && typeof error === "object" ? error as { code?: string; message?: string } : {};
   if (row.code === "42501") return new SpogomiTeamSelectionError("Le parcours collectif n’est pas autorisé dans cet état ou pour ce compte.", "forbidden");
-  if (row.code === "40001") return new SpogomiTeamSelectionError("Le dossier ou la décision a changé. Rechargez la file.", "conflict");
+  if ((row.code === "PT409" || row.code === "40001")) return new SpogomiTeamSelectionError("Le dossier ou la décision a changé. Rechargez la file.", "conflict");
   if (row.code === "23505") return new SpogomiTeamSelectionError("Une candidature active ou une identité existe déjà pour cette édition.", "conflict");
   if (row.code === "P0002") return new SpogomiTeamSelectionError("La candidature est introuvable.", "unavailable");
   if (row.code === "23514" || row.code === "22023") return new SpogomiTeamSelectionError(row.message ?? "Les informations de candidature sont invalides.", "validation");

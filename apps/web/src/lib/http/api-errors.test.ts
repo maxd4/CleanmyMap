@@ -46,11 +46,11 @@ describe("handleApiError with validated Supabase errors", () => {
     }
   });
 
-  it("maps PostgreSQL serialization_failure (SQLSTATE 40001) to HTTP 409 conflict without leaking SQL details", async () => {
+  it.each(["PT409", "40001"])("maps conflict code %s to HTTP 409 without leaking SQL details", async (code) => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       const response = handleApiError(
-        { code: "40001", message: "SPOGOMI event changed since the route preview" },
+        { code, message: "SPOGOMI event changed since the route preview" },
         "spogomi.route.manual",
       );
       const body = await response.json();

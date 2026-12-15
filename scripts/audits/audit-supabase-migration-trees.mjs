@@ -205,10 +205,11 @@ function stripSqlComments(sql) {
 // replayable, and native PostgreSQL serialization/deadlock errors propagate.
 export function findExplicitRetrySqlstateViolations(name, sql) {
   const executable = stripSqlComments(sql);
-  const raises = executable.matchAll(/\braise\s+(?:exception\b|sqlstate\s+'[0-9A-Z]{5}')[^;]*;/gi);
+  const raises = executable.matchAll(/\braise\s+(?:exception\b|(?:sqlstate|serialization_failure|deadlock_detected)\b)[^;]*;/gi);
   const violations = [];
   for (const [statement] of raises) {
-    const code = statement.match(/\b(?:errcode\s*(?:=|:=)\s*|sqlstate\s+)'(40001|40P01)'/i)?.[1];
+    const code = statement.match(/\b(?:errcode\s*(?:=|:=)\s*|sqlstate\s+)'(40001|40P01|serialization_failure|deadlock_detected)'/i)?.[1]
+      ?? statement.match(/^raise\s+(serialization_failure|deadlock_detected)\b/i)?.[1];
     if (code) violations.push(`${name}: explicit SQLSTATE ${code.toUpperCase()} may trigger automatic retries; use a business error code for permanent conflicts`);
   }
   return violations;

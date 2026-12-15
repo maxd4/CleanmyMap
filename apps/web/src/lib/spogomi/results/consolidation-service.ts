@@ -357,7 +357,7 @@ export async function publishSpogomiConsolidation(params: {
     p_published_by_clerk_id: params.publishedByClerkId,
   });
   if (rpc.error) {
-    if (rpc.error.code === "40001" || rpc.error.code === "23514") throw new Error(`Conflict: ${rpc.error.message}`);
+    if ((rpc.error.code === "PT409" || rpc.error.code === "40001") || rpc.error.code === "23514") throw new Error(`Conflict: ${rpc.error.message}`);
     throw rpc.error;
   }
   const data: unknown = rpc.data;
