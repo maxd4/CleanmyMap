@@ -238,7 +238,7 @@ test("two Clerk Development accounts share only their authorized organization wo
     const internalVisibility = page.getByRole("radio", { name: /Interne, membres de l’organisation|Internal, organization members only/ });
     await internalVisibility.click();
     await expect(internalVisibility).toBeChecked();
-    await page.getByRole("button", { name: /Préparer et publier|Prepare and publish/ }).click();
+    await expect(page.getByRole("button", { name: "Enregistrer le brouillon" })).toBeVisible();
     const internalCreationResponse = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/actions");
     await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
     const createdInternalResponse = await internalCreationResponse;
