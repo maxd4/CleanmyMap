@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(16);
 insert into public.partner_onboarding_requests(
   id,submitted_by_user_id,organization_name,organization_type,legal_identity,
   contact_name,contact_channel,contact_details,motivation,status,creator_state
@@ -30,7 +30,8 @@ $$;
 select ok(not has_function_privilege('authenticated','public.save_personal_ai_scoped(text,uuid,jsonb,jsonb,jsonb,jsonb,text,text,boolean,uuid[])','EXECUTE'),'browser cannot write scoped reports');
 select ok(not has_function_privilege('authenticated','public.read_personal_ai_scoped(text,uuid)','EXECUTE'),'browser cannot impersonate an organization reader');
 select ok(not has_table_privilege('authenticated','public.personal_ai_action_links','SELECT'),'private action links are not publicly readable');
-select throws_ok($$select pg_temp.ai_save('outsider','00000000-0000-4000-8000-000000000313','{}',true)$$,'42501',null,'outsider cannot link an organization');
+select throws_ok($$select pg_temp.ai_save('outsider','00000000-0000-4000-8000-000000000313','{}',false)$$,'42501',null,'outsider cannot link an organization');
+select throws_ok($$select pg_temp.ai_save('ai-owner','00000000-0000-4000-8000-000000000313','{}',true)$$,'22023',null,'personal and organization ownership are exclusive');
 select lives_ok($$select pg_temp.ai_save('ai-owner','00000000-0000-4000-8000-000000000313','{}',false)$$,'owner can save company-only report');
 select is((select count(*)::int from public.personal_ai_link_requests where owner_clerk_id='ai-owner'),1,'one canonical request');
 select is((select personal_visibility from public.personal_ai_declarations where owner_clerk_id='ai-owner'),false,'company-only report is absent from personal history');

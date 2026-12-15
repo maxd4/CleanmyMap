@@ -38,11 +38,11 @@ values
  ('00000000-0000-4000-8000-000000000822','carol',current_date,'Public completed','approved','post_action_complete','public','visible','approved',now(),'real',5,200),
  ('00000000-0000-4000-8000-000000000823','carol',current_date,'Internal','approved','post_action_complete','internal','visible','approved',now(),'real',10,100);
 -- Historical links predate voluntary allocations. Seed only this legacy fixture.
-alter table public.environmental_report_action_links disable trigger reject_new_collective_environmental_credit;
+alter table public.environmental_report_action_links disable trigger reject_new_collective_action_credit;
 insert into public.environmental_report_action_links(action_id,report_id,actor,publish_aggregate)
 select id,(select report_id from eng_fixture),'carol',true from public.actions
 where id in ('00000000-0000-4000-8000-000000000821','00000000-0000-4000-8000-000000000822','00000000-0000-4000-8000-000000000823');
-alter table public.environmental_report_action_links enable trigger reject_new_collective_environmental_credit;
+alter table public.environmental_report_action_links enable trigger reject_new_collective_action_credit;
 select is((select count(*)::integer from public.environmental_report_contribution_ids(array[(select report_id from eng_fixture)],true)),2,'internal actions excluded');
 select is((select count(*)::integer from public.environmental_report_contribution_ids(array[(select report_id from eng_fixture)],true) where phase='post_action_complete'),1,'only completed actions count as realized');
 select throws_ok(format('insert into public.environmental_report_action_links values(%L,%L,%L,true)',

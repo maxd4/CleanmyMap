@@ -64,10 +64,10 @@ async function main() {
   assert.match(actions.stdout, /actions\s*\|\s*1/i);
   // Seed a pre-migration historical link to exercise consent revocation.
   await query(`begin;
-    alter table public.environmental_report_action_links disable trigger reject_new_collective_environmental_credit;
+    alter table public.environmental_report_action_links disable trigger reject_new_collective_action_credit;
     insert into public.environmental_report_action_links(action_id,report_id,actor,publish_aggregate)
     select id,'${report}','eng-concurrent',true from public.actions where created_by_clerk_id='eng-concurrent' and client_request_id='${request}';
-    alter table public.environmental_report_action_links enable trigger reject_new_collective_environmental_credit;
+    alter table public.environmental_report_action_links enable trigger reject_new_collective_action_credit;
     commit;`);
   phase = "concurrent_revocation";
   const race = await concurrent(action("00000000-0000-4000-8000-000000000835"),
