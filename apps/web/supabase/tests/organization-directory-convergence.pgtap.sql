@@ -1,5 +1,5 @@
 begin;
-select plan(32);
+select plan(35);
 select ok((select relrowsecurity from pg_class where oid='public.organization_directory_claims'::regclass),'claims use RLS');
 select ok(not has_table_privilege('authenticated','public.organization_directory_claims','SELECT'),'claims are private');
 select ok(not has_table_privilege('service_role','public.organization_directory_claims','INSERT'),'claims require checked RPC');
@@ -59,5 +59,17 @@ select throws_ok($$select public.update_organization_directory_profile(
   (select id from public.organizations where partner_entry_id='test-directory-convergence'),'claimant','Again',null)$$,'42501',null,'revoked owner cannot edit');
 select is(public.public_organization_directory_managed('test-directory-convergence'),false,'withdrawn entry not public');
 select ok(not has_function_privilege('anon','public.read_organization_directory_profile(uuid,text)','EXECUTE'),'profile requires server boundary');
+insert into public.partner_onboarding_requests(id,submitted_by_user_id,organization_name,organization_type,legal_identity,contact_name,contact_channel,contact_details,motivation,status,creator_state)
+values ('00000000-0000-4000-8000-000000000923','original-founder-entry','CleanMyMap','association','founder-ref','Contact','email','test@example.test','Test','accepted','accepted');
+insert into public.partner_annuaire_entries(id,source_request_id,publication_status,reviewed_at,reviewed_by_user_id,public_data)
+values ('test-directory-founder','00000000-0000-4000-8000-000000000923','accepted',now(),'reviewer','{}');
+select public.request_organization_directory_claim('test-directory-founder','verified-founder');
+select lives_ok($$select public.review_organization_directory_claim(
+  (select id from public.organization_directory_claims where entry_id='test-directory-founder'),
+  'founder-ref','admin',true,'00000000-0000-4000-8000-000000000924',true)$$,'verified claimant can initialize scenario');
+select is(jsonb_array_length(public.public_environmental_reports_by_entry('test-directory-founder')),1,'founder scenario published');
+select throws_ok($$select public.initialize_cleanmymap_environmental_report(
+  (select id from public.organizations where partner_entry_id='test-directory-founder'),'admin','original-founder-entry')$$,
+  '42501',null,'original submitter without ownership cannot initialize');
 select * from finish();
 rollback;
