@@ -10,19 +10,17 @@ export function ActionAttendanceTeamCompositionSection({
   expectedTeamCount,
   participantTotal,
   onParticipantAdded,
-  onStructureMoved,
 }: {
   actionId?: string | null;
   structures: ActionAttendanceStructureSnapshot[];
   expectedTeamCount: number;
   participantTotal: number;
   onParticipantAdded?: (structureKey: string) => void;
-  onStructureMoved?: (sourceStructureKey: string | null, targetStructureKey: string | null) => void;
 }) {
   if (!actionId) return <p role="note" data-testid="team-registry-requires-draft" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
     Enregistrez le brouillon de l’action pour activer le registre privé. Cet enregistrement ne publie pas l’action.
   </p>;
-  return <PersistedTeamComposition actionId={actionId} structures={structures} expectedTeamCount={expectedTeamCount} participantTotal={participantTotal} onParticipantAdded={onParticipantAdded} onStructureMoved={onStructureMoved} />;
+  return <PersistedTeamComposition actionId={actionId} structures={structures} expectedTeamCount={expectedTeamCount} participantTotal={participantTotal} onParticipantAdded={onParticipantAdded} />;
 }
 
 function PersistedTeamComposition({
@@ -31,14 +29,12 @@ function PersistedTeamComposition({
   expectedTeamCount,
   participantTotal,
   onParticipantAdded,
-  onStructureMoved,
 }: {
   actionId: string;
   structures: ActionAttendanceStructureSnapshot[];
   expectedTeamCount: number;
   participantTotal: number;
   onParticipantAdded?: (structureKey: string) => void;
-  onStructureMoved?: (sourceStructureKey: string | null, targetStructureKey: string | null) => void;
 }) {
   const { snapshot, loadState, errorMessage, busyKey, mutate, refresh } = useActionAttendanceRegistry(actionId);
   if (loadState === "forbidden") return null;
@@ -55,7 +51,6 @@ function PersistedTeamComposition({
     onMutate={async (mutation) => {
       const result = await mutate(mutation);
       if (mutation.operation === "member_add" && mutation.structureKey) onParticipantAdded?.(mutation.structureKey);
-      if (mutation.operation === "assign_structure") onStructureMoved?.(mutation.sourceStructureKey ?? null, mutation.structureKey ?? null);
       return result;
     }}
   />;

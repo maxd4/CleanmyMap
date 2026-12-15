@@ -2,6 +2,13 @@
 
 **PLAN.** Objectif : créditer les objectifs volontaires de collecte du bénéficiaire choisi à partir de la part réelle ou estimée admissible du participant, y compris les Actions externes à son organisation. Dépend de ENG-14.
 
+Le lot de préparation distingue les structures contributives, sélectionnées
+explicitement, des organisateurs et partenaires de soutien. La répartition
+organisationnelle est égale à 1/N et reste indépendante du rattachement des
+équipes. Le choix personnel après confirmation est conservé séparément, sans
+adhésion ni droit de gestion. Ce lot ne crée aucun solde mobilisable ni
+affectation à un objectif IA.
+
 ## Source unique et éligibilité
 
 Réutiliser `allocateActionParticipantImpact`, `individual-impact.ts`, `group-participation-impact-read.ts`, les participations finales et les mécanismes de revendication/validation existants. L'identité logique de la part est Action + participant + métrique, sa valeur effective dépend de la révision canonique ; conserver la provenance mesurée/estimée, version et référence. Ne pas persister de nouvelle valeur éditable de collecte. Les mesures de mégots et déchets hors mégots ne sont pas interchangeables ; une mesure inconnue reste NA. Ne pas présumer que le poids total exclut les mégots si le contrat source ne le garantit pas.

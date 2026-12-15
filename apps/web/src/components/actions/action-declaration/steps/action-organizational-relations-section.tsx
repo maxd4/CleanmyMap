@@ -5,11 +5,14 @@ import type { OrganizerType } from "@/lib/actions/organizer-type";
 import { ORGANIZER_TYPE_OPTIONS } from "@/lib/actions/organizer-type";
 import type { ActionOrganizationalPartner, ActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
 import type { FormState } from "../model";
+import { collectionStructureOptions, collectionStructureShares } from "@/lib/actions/participation/collection-structures";
 
 type Props = {
   form: FormState;
   updateField: <K extends keyof FormState>(key: K, value: FormState[K]) => void;
   embedded?: boolean;
+  actionId?: string | null;
+  isExistingAction?: boolean;
 };
 
 const partnerRoles: Array<{ value: ActionOrganizationalPartner["role"]; label: string }> = [
@@ -55,16 +58,58 @@ function getRelationCopy(organizerType: OrganizerType | "") {
   };
 }
 
-export function ActionOrganizationalRelationsSection({ form, updateField, embedded = false }: Props) {
+export function ActionOrganizationalRelationsSection({ form, updateField, embedded = false, actionId, isExistingAction = false }: Props) {
   const relations = form.organizationalRelations;
   const partnerKeyPrefix = useId();
   const [partnerKeys, setPartnerKeys] = useState<string[]>([]);
   const [nextPartnerKey, setNextPartnerKey] = useState(0);
+  const [directory, setDirectory] = useState<Array<{ id: string; name: string; kind: string }>>([]);
+  const [directoryError, setDirectoryError] = useState<string | null>(null);
+  const [pendingKeys, setPendingKeys] = useState<string[] | null>(null);
+  const [savingKeys, setSavingKeys] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const currentPartners = relations.partners ?? [];
   const renderedPartnerKeys = currentPartners.map((_, index) => partnerKeys[index] ?? `${partnerKeyPrefix}-external-${index}`);
   const copy = getRelationCopy(form.organizerType);
   const update = (next: ActionOrganizationalRelations) => updateField("organizationalRelations", next);
   const initiator = relations.initiator;
+  const collectionOptions = collectionStructureOptions(form.organizerName, form.organizerType === "spontaneous", relations);
+  const selectedKeys = pendingKeys ?? relations.collectionContributorKeys ?? [];
+  const shares = collectionStructureShares(collectionOptions, selectedKeys);
+  async function loadDirectory() {
+    try {
+      const response = await fetch("/api/partners/published-directory", { cache: "no-store" });
+      if (!response.ok) throw new Error("Annuaire indisponible.");
+      const body: unknown = await response.json();
+      const items = body && typeof body === "object" && "items" in body && Array.isArray(body.items) ? body.items : [];
+      setDirectory(items.flatMap((item: unknown) => {
+        if (!item || typeof item !== "object" || !("id" in item) || !("name" in item) || !("kind" in item)) return [];
+        return typeof item.id === "string" && typeof item.name === "string" && typeof item.kind === "string"
+          ? [{ id: item.id, name: item.name, kind: item.kind }] : [];
+      }));
+      setDirectoryError(null);
+    } catch { setDirectoryError("Impossible de charger l’annuaire."); }
+  }
+  function toggleContributor(key: string) {
+    const next = selectedKeys.includes(key) ? selectedKeys.filter((item) => item !== key) : [...selectedKeys, key];
+    if (isExistingAction && actionId) setPendingKeys(next);
+    else update({ ...relations, collectionContributorKeys: next });
+  }
+  async function saveContributors() {
+    if (!actionId || pendingKeys === null) return;
+    setSavingKeys(true);
+    try {
+      const response = await fetch(`/api/actions/${encodeURIComponent(actionId)}/collection-contributors`, {
+        method: "PUT", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ keys: pendingKeys, expectedKeys: relations.collectionContributorKeys ?? null }),
+      });
+      if (!response.ok) throw new Error("Modification refusée ou bilan modifié. Rechargez l’action.");
+      update({ ...relations, collectionContributorKeys: pendingKeys });
+      setPendingKeys(null);
+      setSaveError(null);
+    } catch (error) { setSaveError(error instanceof Error ? error.message : "Enregistrement impossible."); }
+    finally { setSavingKeys(false); }
+  }
   const declaredStructures = [
     ...(form.organizerName.trim() ? [{ structureKey: "00000000-0000-4000-8000-000000000001", name: form.organizerName.trim(), organizerType: defaultExternalType(form.organizerType) }] : []),
     ...(relations.coorganizers ?? []).filter(({ name }) => name.trim()).map(({ structureKey, name, organizerType }) => ({ structureKey, name: name.trim(), organizerType })),
@@ -126,13 +171,14 @@ export function ActionOrganizationalRelationsSection({ form, updateField, embedd
         {currentPartners.map((partner, index) => (
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_auto]" key={renderedPartnerKeys[index]}>
             <label className="text-xs font-medium text-emerald-950">Structure partenaire
-              <select className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" value={partner.structureKey ?? "external"} onChange={(event) => {
+              <select className="mt-1 min-h-11 w-full rounded-lg border border-emerald-200 bg-white px-3 text-sm" disabled={Boolean(partner.directoryEntryId)} value={partner.directoryEntryId ? "directory" : partner.structureKey ?? "external"} onChange={(event) => {
                 const selected = declaredStructures.find(({ structureKey }) => structureKey === event.target.value);
                 update({ ...relations, partners: replacePartner(relations.partners ?? [], index, selected
                   ? { ...partner, structureKey: selected.structureKey, organizerType: selected.organizerType, name: selected.name }
                   : { ...partner, structureKey: undefined, name: "" }) });
               }}>
                 <option value="external">Nouvelle structure partenaire</option>
+                {partner.directoryEntryId ? <option value="directory">Fiche de l’annuaire</option> : null}
                 {declaredStructures.map((structure) => <option key={structure.structureKey} value={structure.structureKey}>{structure.name}</option>)}
               </select>
             </label>
@@ -155,7 +201,39 @@ export function ActionOrganizationalRelationsSection({ form, updateField, embedd
         {(relations.partners?.length ?? 0) < 10 ? (
           <button type="button" className="min-h-11 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-sm font-semibold text-emerald-900" onClick={() => { setPartnerKeys([...renderedPartnerKeys, `${partnerKeyPrefix}-partner-${nextPartnerKey}`]); setNextPartnerKey(nextPartnerKey + 1); update({ ...relations, partners: [...currentPartners, { organizerType: defaultPartnerType(form.organizerType), name: "", role: "other" }] }); }}>Ajouter un partenaire</button>
         ) : null}
+        {(relations.partners?.length ?? 0) < 10 ? <div className="space-y-2">
+          <button type="button" className="min-h-11 rounded-lg border px-3 text-sm" onClick={() => { void loadDirectory(); }}>Choisir un partenaire dans l’annuaire</button>
+          {directoryError ? <p role="alert">{directoryError}</p> : null}
+          {directory.length ? <label className="block text-sm">Structure référencée
+            <select className="mt-1 min-h-11 w-full rounded-lg border bg-white px-3" value="" onChange={(event) => {
+              const entry = directory.find(({ id }) => id === event.target.value);
+              if (!entry || currentPartners.some((partner) => partner.directoryEntryId === entry.id)) return;
+              const organizerType = entry.kind === "association" ? "association" : entry.kind === "entreprise" || entry.kind === "commerce" ? "company" : entry.kind === "etablissement_enseignement" ? "school" : "collective";
+              setPartnerKeys([...renderedPartnerKeys, `${partnerKeyPrefix}-partner-${nextPartnerKey}`]);
+              setNextPartnerKey(nextPartnerKey + 1);
+              update({ ...relations, partners: [...currentPartners, { structureKey: crypto.randomUUID(), directoryEntryId: entry.id, organizerType, name: entry.name, role: "other" }] });
+            }}>
+              <option value="">Sélectionner une fiche publique</option>
+              {directory.filter((entry) => entry.kind !== "evenement" && !currentPartners.some((partner) => partner.directoryEntryId === entry.id)).map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+            </select>
+          </label> : null}
+        </div> : null}
       </div>
+
+      <fieldset className="space-y-2 rounded-lg border border-emerald-200 bg-white p-3">
+        <legend className="font-semibold">Répartition de la collecte</legend>
+        <p className="text-xs">Les partenaires de soutien seuls reçoivent 0 %. Les structures sélectionnées se partagent également les résultats admissibles.</p>
+        {collectionOptions.map((structure) => {
+          const share = shares.find(({ key }) => key === structure.key);
+          return <label key={structure.key} className="flex min-h-10 items-center gap-2 text-sm">
+            <input type="checkbox" checked={selectedKeys.includes(structure.key)} disabled={savingKeys} onChange={() => toggleContributor(structure.key)} />
+            <span className="flex-1">{structure.name} · Participer à la répartition de la collecte</span>
+            <output>{share ? `1/${share.denominator} · ${(100 / share.denominator).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %` : "0 %"}</output>
+          </label>;
+        })}
+        {isExistingAction && pendingKeys !== null && actionId ? <button type="button" className="min-h-11 rounded-lg border px-3 font-semibold" disabled={savingKeys} onClick={() => { void saveContributors(); }}>Confirmer la modification de la répartition</button> : null}
+        {saveError ? <p role="alert">{saveError}</p> : null}
+      </fieldset>
 
       <label className="block text-sm font-medium text-emerald-950">Origines descriptives facultatives des participants
         <span className="mt-1 block font-normal text-emerald-950">{copy.originHint}</span>

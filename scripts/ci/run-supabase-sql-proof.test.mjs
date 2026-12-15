@@ -250,6 +250,11 @@ test("action attendance teams pgTAP plan matches its assertion count", () => {
   assertPgTapPlanMatchesAssertions(sql, "action attendance teams");
 });
 
+test("action collection and participation pgTAP plan matches its assertion count", () => {
+  const path = new URL("../../apps/web/supabase/tests/action-collection-structures.pgtap.sql", import.meta.url);
+  assertPgTapPlanMatchesAssertions(readFileSync(path, "utf8"), "action collection and participation");
+});
+
 test("action attendance team composition pgTAP plan matches its assertion count", () => {
   const path = new URL("../../apps/web/supabase/tests/action-attendance-team-composition.pgtap.sql", import.meta.url);
   const sql = readFileSync(path, "utf8");

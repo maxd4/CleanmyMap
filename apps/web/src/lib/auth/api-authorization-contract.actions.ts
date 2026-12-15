@@ -263,6 +263,31 @@ export const actionsAuthorizationContract = {
       ],
     },
   },
+  "actions/[actionId]/collection-contributors": {
+    PUT: {
+      expected: "Only an action manager can explicitly revise collection contributors",
+      dimensions: ["authentication", "business permission", "audit", "ownership"],
+      actual: "requireActionRequestAccess supplies the actor to set_action_collection_contributors, which locks the action and checks management, declared identities and the expected selection",
+      evidence: ["requireActionRequestAccess", "set_action_collection_contributors"],
+      evidenceScope: "module",
+    },
+  },
+  "actions/[actionId]/participation-structure": {
+    GET: {
+      expected: "A confirmed participant can read their own structure choice after completion",
+      dimensions: ["authentication", "ownership"],
+      actual: "requireAuthenticatedAccess and action_participation_structure_choice restrict the private response to the authenticated participant",
+      evidence: ["requireAuthenticatedAccess", "action_participation_structure_choice", "private, no-store"],
+      evidenceScope: "module",
+    },
+    PUT: {
+      expected: "A confirmed participant can revise only their own action-local structure choice",
+      dimensions: ["authentication", "ownership", "audit"],
+      actual: "requireAuthenticatedAccess supplies the actor to action_participation_structure_choice, which checks confirmation, declared structure and revision under lock",
+      evidence: ["requireAuthenticatedAccess", "action_participation_structure_choice", "private, no-store"],
+      evidenceScope: "module",
+    },
+  },
   "actions/[actionId]/attendance-registry": {
     GET: {
       expected: "The creator and verified coorganizers may manage the private preparation register; operational attendance mutations remain limited to action managers; linked account categories require active action-scoped consent",
@@ -274,8 +299,8 @@ export const actionsAuthorizationContract = {
     POST: {
       expected: "The creator and verified coorganizers may mutate preparation entries, teams, and coorganizer relations; only action managers may mark attendance or assign operational roles; coorganizer writes are individual, transactional, audited, idempotent, and permission-checked in the RPC",
       dimensions: ["authentication", "business permission", "ownership", "audit"],
-      actual: "requireActionRequestAccess + canManageActionFormEditors authorize preparation writes; mark and field_roles_set additionally require canManageAction; the organizer_set and link RPCs recheck creator/coorganizer/global-manager scope while locking the action and participant, then audit the coorganization and account reconciliation atomically",
-      evidence: ["requireActionRequestAccess", "canManageActionFormEditors", "canManageAction", "mutate_action_attendance_entry_coorganizer", "link_action_attendance_entry_and_reconcile_coorganizer", "privateRegistryJson", "projectAttendanceAccountDemographics", "private, no-store"],
+      actual: "requireActionRequestAccess + canManageActionFormEditors authorize preparation writes; mark and field_roles_set additionally require canManageAction; manual account linking and individual structure assignment are denied; team structure changes use a permission-checked RPC",
+      evidence: ["requireActionRequestAccess", "canManageActionFormEditors", "canManageAction", "mutate_action_attendance_entry_coorganizer", "set_action_attendance_team_structure", "privateRegistryJson", "projectAttendanceAccountDemographics", "private, no-store"],
       evidenceScope: "module",
     },
   },

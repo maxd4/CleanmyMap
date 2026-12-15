@@ -127,6 +127,11 @@ un compte Clerk doit être l'organisateur autorisé ou disposer d'une inscriptio
 
 ## Règles de comportement
 
+Après confirmation d’une participation à une action finalisée, le titulaire peut
+choisir une structure déclarée ou rester indépendant depuis sa carte personnelle.
+Le choix versionné ne crée aucune adhésion, aucun mandat ni droit de gestion.
+Il reste distinct de l’équipe de préparation et de la répartition de la collecte.
+
 - Le flux doit eviter la double saisie.
 - Le formulaire rejoint doit deja exister et etre visible selon le contrat de publication ; une approbation administrative n'est pas une condition suffisante ou nécessaire isolée.
 - Le formulaire complet reste le seul parcours qui expose la récolte finale, la validation scientifique et les scores.

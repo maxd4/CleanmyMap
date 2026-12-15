@@ -10,6 +10,7 @@ import { buildCommunityEventHref } from "@/lib/community/event-links";
 import { buildSignInRedirectHref } from "@/lib/auth/redirect-url";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { ParticipantVisibilityConsentControl } from "@/components/actions/participant-visibility-consent-control";
+import { ParticipationStructureChoice } from "@/components/actions/participation-structure-choice";
 import { SpogomiContextLink } from "@/components/spogomi/spogomi-context-link";
 import { formatBusinessDurationMinutes } from "@/lib/actions/time-contract";
 import { buildJoinActionTabHref } from "@/lib/sections/join-action-routes";
@@ -195,6 +196,7 @@ function PastActionCardActions({
       </div> : null}
       {authenticated && claimState?.participationStatus === "confirmed" ? <CmmButton href={`/sections/messagerie?channel=action&actionId=${encodeURIComponent(item.id)}`} tone="secondary" variant="pill" className="w-full justify-center text-xs">{fr ? "Discussion de l’action" : "Action discussion"}</CmmButton> : null}
       {authenticated && claimState?.participationStatus === "confirmed" ? <ParticipantVisibilityConsentControl actionId={item.id} fr={fr} /> : null}
+      {authenticated && claimState?.participationStatus === "confirmed" ? <ParticipationStructureChoice actionId={item.id} /> : null}
       <CmmButton href={buildJoinActionTabHref("past", item.id)} tone="tertiary" variant="pill" className="w-full justify-center text-xs">{fr ? "Voir le retour et les prochaines actions" : "View the retrospective and next actions"}</CmmButton>
       <SpogomiContextLink actionId={item.id} />
       {claimError ? <p className="text-xs font-semibold text-rose-700" role="alert">{claimError}</p> : null}

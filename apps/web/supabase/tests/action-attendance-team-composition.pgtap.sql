@@ -1,4 +1,7 @@
 begin;
+-- Historical fixture setup only. The transaction rolls back these temporary grants.
+grant execute on function public.mutate_action_attendance_entry_legacy(uuid,text,uuid,text,uuid,integer,jsonb) to service_role;
+
 select plan(31);
 
 select has_column('public', 'action_attendance_teams', 'planning_structure_key', 'teams retain a stable originating structure');
@@ -81,13 +84,13 @@ insert into public.profiles(id,display_name) values ('attendance-demographic-no-
 insert into public.private_profile_demographic_preferences(user_id,demographic_category) values ('attendance-demographic-consented','retired');
 insert into public.action_attendance_demographic_share_consents(action_id,user_id,consent_version,consented_at)
   values((select action_id from composition_fixture),'attendance-demographic-consented','demographic-category-share-v1',now());
-select public.mutate_action_attendance_entry(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444508','add',null,null,
+select public.mutate_action_attendance_entry_legacy(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444508','add',null,null,
   '{"display_label":"Compte sans partage","clerk_user_id":"attendance-demographic-no-consent"}'::jsonb) from composition_fixture f;
 select is((select demographic_category||':'||demographic_category_source from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and clerk_user_id='attendance-demographic-no-consent' and deleted_at is null),'adult:forecast_default','an account category is ignored without active action consent');
-select public.mutate_action_attendance_entry(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444509','add',null,null,
+select public.mutate_action_attendance_entry_legacy(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444509','add',null,null,
   '{"display_label":"Compte partagé","clerk_user_id":"attendance-demographic-consented"}'::jsonb) from composition_fixture f;
 select is((select demographic_category||':'||demographic_category_source from public.action_attendance_entries where action_id=(select action_id from composition_fixture) and clerk_user_id='attendance-demographic-consented' and deleted_at is null),'retired:account_preference','an active holder consent allows the personal category to be resolved');
-select public.mutate_action_attendance_entry(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444510','category_set',
+select public.mutate_action_attendance_entry_legacy(f.action_id,'organizer-a','44444444-4444-4444-8444-444444444510','category_set',
   (select id from public.action_attendance_entries where action_id=f.action_id and clerk_user_id='attendance-demographic-consented' and deleted_at is null),
   (select revision from public.action_attendance_entries where action_id=f.action_id and clerk_user_id='attendance-demographic-consented' and deleted_at is null),
   '{"demographic_category":"child"}'::jsonb) from composition_fixture f;

@@ -1,11 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { CmmField, CmmInput } from "@/components/ui/cmm-field";
-import { fetchParticipantPage } from "./action-participant-picker-search";
-import { labelForUser, type ChatUserOption } from "./action-participant-picker-model";
 import { useActionAttendanceRegistry } from "./use-action-attendance-registry";
 import { ActionFieldRolesPanel } from "./action-field-roles-panel";
 import { ActionRoleAttestationsPanel } from "./action-role-attestations-panel";
@@ -31,14 +29,10 @@ export function ActionAttendanceRegistryEntryPoint({ actionId, mode }: { actionI
   return <ActionAttendanceRegistryPanel actionId={actionId} mode={mode} />;
 }
 
-export function ActionAttendanceRegistryPanel({ actionId, mode, showEquipmentNeeds = true, plannedStructures, expectedTeamCount = 0, participantTotal, onParticipantAdded, onStructureMoved }: { actionId: string; mode: AttendanceRegistryMode; showEquipmentNeeds?: boolean; plannedStructures?: ActionAttendanceStructureSnapshot[]; expectedTeamCount?: number; participantTotal?: number; onParticipantAdded?: (structureKey: string) => void; onStructureMoved?: (sourceStructureKey: string | null, targetStructureKey: string | null) => void }) {
+export function ActionAttendanceRegistryPanel({ actionId, mode, showEquipmentNeeds = true, plannedStructures, expectedTeamCount = 0, participantTotal, onParticipantAdded }: { actionId: string; mode: AttendanceRegistryMode; showEquipmentNeeds?: boolean; plannedStructures?: ActionAttendanceStructureSnapshot[]; expectedTeamCount?: number; participantTotal?: number; onParticipantAdded?: (structureKey: string) => void }) {
   const { snapshot, loadState, errorMessage, busyKey, mutate, refresh } = useActionAttendanceRegistry(actionId);
   const [label, setLabel] = useState("");
-  const [selectedUser, setSelectedUser] = useState<ChatUserOption | null>(null);
-  const [accountResults, setAccountResults] = useState<ChatUserOption[]>([]);
-  const [accountError, setAccountError] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
-  const searchSequence = useRef(0);
 
   const activeEntries = useMemo(() => (snapshot?.entries ?? []).filter((entry) => entry.deleted_at === null), [snapshot]);
   const registrations = snapshot?.registrations ?? [];
@@ -48,22 +42,11 @@ export function ActionAttendanceRegistryPanel({ actionId, mode, showEquipmentNee
   const counts = useMemo(() => activeEntries.reduce((total, entry) => ({ ...total, [entry.attendance_status]: total[entry.attendance_status] + 1 }), { unknown: 0, present: 0, absent: 0 }), [activeEntries]);
   if (loadState === "forbidden") return null;
 
-  async function searchAccounts(value: string) {
-    const sequence = ++searchSequence.current;
-    if (value.trim().length < 2) { setAccountResults([]); setAccountError(null); return; }
-    try {
-      const page = await fetchParticipantPage("/api/chat/users", value.trim(), 0, undefined, true);
-      if (sequence === searchSequence.current) { setAccountResults(page.items); setAccountError(null); }
-    } catch (error) {
-      if (sequence === searchSequence.current) { setAccountResults([]); setAccountError(error instanceof Error ? error.message : "Recherche indisponible."); }
-    }
-  }
-
   async function add(status: "unknown" | "present") {
     if (!label.trim()) return;
     try {
-      await mutate({ operation: "add", displayLabel: label.trim(), clerkUserId: selectedUser?.id, attendanceStatus: status });
-      setLabel(""); setSelectedUser(null); setAccountResults([]);
+      await mutate({ operation: "add", displayLabel: label.trim(), attendanceStatus: status });
+      setLabel("");
     } catch { /* Keep the draft visible for retry. */ }
   }
 
@@ -97,14 +80,11 @@ export function ActionAttendanceRegistryPanel({ actionId, mode, showEquipmentNee
           {mode === "bilan" ? <div className="border-t border-slate-200 pt-2 text-sm"><strong>Présents par catégorie indiquée :</strong> Enfants {demographics.observed.childrenCount} · Adultes {demographics.observed.adultCount} · Retraités {demographics.observed.retiredCount}</div> : null}
         </section>
         <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-3" aria-label="Ajouter une personne au registre">
-          <CmmField label="Identité" hint="Saisissez un libellé minimal. Évitez les données médicales, coordonnées ou informations inutiles, surtout pour les mineurs. Vous pouvez rechercher un compte (facultatif) ; le lien n’est créé qu’après une sélection explicite."><CmmInput value={label} maxLength={160} autoComplete="off" onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void add("unknown"); } }} onChange={(event) => { setLabel(event.target.value); setSelectedUser(null); void searchAccounts(event.target.value); }} /></CmmField>
-          {selectedUser ? <p className="text-sm">Compte choisi : {labelForUser(selectedUser)} <button type="button" className="underline" onClick={() => setSelectedUser(null)}>Retirer</button></p> : null}
-          {accountError ? <p role="alert" className="text-sm text-amber-800">{accountError}</p> : null}
-          {accountResults.length ? <ul className="max-h-36 space-y-1 overflow-y-auto rounded-xl border p-2" aria-label="Résultats des comptes">{accountResults.map((user) => <li key={user.id}><button type="button" className="min-h-10 w-full rounded-lg px-2 text-left hover:bg-violet-50 focus-visible:outline focus-visible:outline-2" onClick={() => { setSelectedUser(user); setLabel(labelForUser(user)); setAccountResults([]); }}>{labelForUser(user)} — utiliser ce compte</button></li>)}</ul> : null}
+          <CmmField label="Identité" hint="Saisissez un libellé minimal. Évitez les données sensibles, surtout pour les mineurs. Le bénévole peut réclamer sa participation après la collecte."><CmmInput value={label} maxLength={160} autoComplete="off" onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void add("unknown"); } }} onChange={(event) => { setLabel(event.target.value); }} /></CmmField>
           <div className="flex flex-wrap gap-2"><CmmButton type="button" tone="primary" disabled={!label.trim() || Boolean(busyKey)} onClick={() => { void add("unknown"); }}>Ajouter à la liste</CmmButton><CmmButton type="button" disabled={!label.trim() || !snapshot.canMarkPresent || Boolean(busyKey)} onClick={() => { void add("present"); }}>Ajouter comme présent</CmmButton></div>
         </section>
         <CmmField label="Rechercher dans la liste"><CmmInput value={filter} onChange={(event) => setFilter(event.target.value)} /></CmmField>
-        <ActionAttendanceTeamsEditor entries={activeEntries} teams={snapshot.teams ?? []} structures={plannedStructures ?? snapshot.structures ?? []} expectedTeamCount={expectedTeamCount} participantTotal={participantTotal ?? activeEntries.length} filter={filter} canMarkPresent={snapshot.canMarkPresent} busyKey={busyKey} errorMessage={errorMessage} onMutate={async (mutation: RegistryMutation) => { const result = await mutate(mutation); if (mutation.operation === "member_add" && mutation.structureKey) onParticipantAdded?.(mutation.structureKey); if (mutation.operation === "assign_structure") onStructureMoved?.(mutation.sourceStructureKey ?? null, mutation.structureKey ?? null); return result; }} />
+        <ActionAttendanceTeamsEditor entries={activeEntries} teams={snapshot.teams ?? []} structures={plannedStructures ?? snapshot.structures ?? []} expectedTeamCount={expectedTeamCount} participantTotal={participantTotal ?? activeEntries.length} filter={filter} canMarkPresent={snapshot.canMarkPresent} busyKey={busyKey} errorMessage={errorMessage} onMutate={async (mutation: RegistryMutation) => { const result = await mutate(mutation); if (mutation.operation === "member_add" && mutation.structureKey) onParticipantAdded?.(mutation.structureKey); return result; }} />
         {registrationsWithoutEntry.length ? <div className="space-y-2 rounded-xl border border-sky-100 bg-sky-50/50 p-3"><h4 className="font-bold text-sky-950">Inscriptions sans identité d’appel liée</h4><ul className="space-y-1 text-sm">{registrationsWithoutEntry.map((registration) => <li key={registration.userId} className="break-all">Compte Clerk · {registration.userId} · {registration.status === "confirmed" ? "Inscription confirmée" : registration.status === "pending" ? "Inscription à confirmer" : "Inscription annulée"}</li>)}</ul><p className="text-xs text-slate-700">Ces lignes restent des inscriptions existantes. Les afficher ne crée aucune entrée de présence.</p></div> : null}
         <p className="text-xs text-slate-600">« Retirer de la liste » est une suppression logique, auditée jusqu’à l’échéance de rétention. L’effacement définitif suit la politique de conservation ou une demande RGPD traitée par le canal officiel.</p>
         </section>

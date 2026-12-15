@@ -319,6 +319,7 @@ export type ActionOrganizationalPartner = {
   name: string;
   role: "material" | "logistics" | "funding" | "participants" | "other";
   structureKey?: string;
+  directoryEntryId?: string;
 };
 type ActionCoorganizingStructure = {
   structureKey: string;
@@ -336,6 +337,8 @@ export type ActionOrganizationalRelations = {
   primaryExpectedParticipants?: number;
   independentExpectedParticipants?: number;
   expectedTeamCount?: number;
+  /** Explicit collection contributors. Absence preserves the historical undeclared state. */
+  collectionContributorKeys?: string[];
 };
 
 const PARTNER_ROLES = new Set(["material", "logistics", "funding", "participants", "other"]);
@@ -364,9 +367,15 @@ export function normalizeActionOrganizationalRelations(
       if (!isNonSpontaneousOrganizerType(candidate.organizerType) || typeof candidate.name !== "string" || typeof candidate.role !== "string" || !PARTNER_ROLES.has(candidate.role)) return [];
       const name = candidate.name.trim();
       const structureKey = typeof candidate.structureKey === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidate.structureKey) ? candidate.structureKey : undefined;
-      return name.length > 0 && name.length <= 120 ? [{ organizerType: candidate.organizerType, name, role: candidate.role as ActionOrganizationalPartner["role"], ...(structureKey ? { structureKey } : {}) }] : [];
+      const directoryEntryId = typeof candidate.directoryEntryId === "string" && candidate.directoryEntryId.trim().length <= 200 ? candidate.directoryEntryId.trim() : "";
+      return name.length > 0 && name.length <= 120 ? [{ organizerType: candidate.organizerType, name, role: candidate.role as ActionOrganizationalPartner["role"], ...(structureKey ? { structureKey } : {}), ...(directoryEntryId ? { directoryEntryId } : {}) }] : [];
     }).slice(0, 10);
     if (partners.length) result.partners = partners;
+  }
+  if (Array.isArray(source.collectionContributorKeys)) {
+    result.collectionContributorKeys = [...new Set(source.collectionContributorKeys.filter((key): key is string =>
+      typeof key === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)
+    ))].slice(0, 20);
   }
   if (Array.isArray(source.participantOrigins)) {
     const seenOrigins = new Set<string>();

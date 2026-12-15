@@ -70,9 +70,34 @@ plus de référent d’accueil.
 
 ## Structures et effectifs prévisionnels
 
-Le formulaire conserve la structure principale en premier, puis des structures
-coorganisatrices ordonnées avec une clé UUID stable, ainsi qu’une catégorie de
-participants indépendants. L’effectif total déclaré est dérivé de ces groupes.
+Le formulaire demande un effectif prévisionnel global et un nombre d’équipes.
+Les anciens effectifs par structure restent lisibles dans les données historiques.
+Les équipes peuvent mélanger les participants et portent, si nécessaire, leur
+propre rattachement opérationnel dans `planning_structure_key`. Une structure
+contributive unique est attribuée automatiquement. Avec plusieurs structures,
+chaque équipe peut être attribuée ou rester non attribuée. Une redistribution
+conserve les rattachements encore compatibles. Aucun rattachement d’équipe ne
+détermine la répartition environnementale.
+
+La sélection explicite des structures contributives est conservée dans
+`organizationalRelations.collectionContributorKeys`. Les partenaires issus de
+l’annuaire peuvent contribuer sans espace organisationnel. Les partenaires de
+soutien seuls restent à 0 %. Chaque structure sélectionnée reçoit une fraction
+exacte de 1/N des résultats admissibles. Les pourcentages affichés sont arrondis
+pour la lecture. Les changements après publication passent par
+`set_action_collection_contributors`, avec contrôle des droits, comparaison de
+l’état attendu et audit versionné. Une identité contributive publiée ne peut
+être modifiée directement dans le formulaire.
+
+L’éditeur ordinaire ne lie aucun compte et ne choisit aucune structure
+individuelle. La réclamation après l’action passe par le parcours de validation
+existant. Une fois la participation confirmée, son titulaire choisit sa
+structure ou « Participant indépendant ». Le choix privé est versionné et ne
+crée aucun droit, mandat ou adhésion. Les liens historiques et les corrections
+administratives autorisées restent conservés.
+
+Les emplacements historiques sont synchronisés par action, structure et ordinal
+et restent privés.
 Après sauvegarde, le registre privé crée des emplacements prévisionnels
 inconnus, stables par action, structure et ordinal. Ils n’ont aucun compte lié
 et ne créent ni inscription confirmée, ni présence, ni participation finale.

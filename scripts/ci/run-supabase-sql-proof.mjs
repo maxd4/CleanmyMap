@@ -173,6 +173,25 @@ SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-attendance-ordinal-composi
   "public.private_profile_demographic_preferences",
   "public.action_attendance_demographic_share_consents",
 ]);
+SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-collection-structures.pgtap.sql", [
+  "public.actions",
+  "private.action_collection_keys_valid",
+  "private.action_collection_identity",
+  "private.guard_action_collection_keys",
+  "private.action_participation_structure_options",
+  "public.action_collection_planning_audit",
+  "public.action_participation_structure_choices",
+  "public.set_action_collection_contributors",
+  "public.set_action_attendance_team_structure",
+  "public.action_participation_structure_choice",
+  "public.mutate_action_attendance_entry",
+  "public.mutate_action_attendance_entry_legacy",
+  "public.mutate_action_attendance_team_composition",
+  "public.mutate_action_attendance_team_composition_legacy",
+  "public.create_action_attendance_team_for_structure",
+  "public.create_action_attendance_team_for_structure_legacy",
+  "public.link_action_attendance_entry_and_reconcile_coorganizer",
+]);
 SQL_PROOF_OBJECTS.set("e2e/action-attendance-composition-concurrency.mjs", [
   "public.assign_action_attendance_structure_with_count_sync",
   "public.mutate_action_attendance_team_composition",

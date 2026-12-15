@@ -5,6 +5,7 @@ import type { ActionParticipationReviewItem, JoinableActionItem } from "@/lib/ac
 import { usesRegistrationStore } from "@/lib/actions/participation/action-phase";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { ParticipantVisibilityConsentControl } from "@/components/actions/participant-visibility-consent-control";
+import { ParticipationStructureChoice } from "@/components/actions/participation-structure-choice";
 import { formatCount, formatDate } from "./rejoindre-un-formulaire-section.format";
 import { ActionThumbnail } from "./rejoindre-un-formulaire-section.illustrations";
 import { ActionCardActions } from "./rejoindre-un-formulaire-section.card-actions";
@@ -292,6 +293,8 @@ export function ActionCard({
           {item.participationStatus === "confirmed" ? <ActionRidesPanel actionId={item.id} fr={fr} /> : null}
         </>
       ) : null}
+      {authenticated && item.actionPhase === "post_action_complete" && item.participationStatus === "confirmed"
+        ? <ParticipationStructureChoice actionId={item.id} /> : null}
 
       <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4 text-xs text-slate-500">
         <span className="flex flex-wrap items-center gap-2">

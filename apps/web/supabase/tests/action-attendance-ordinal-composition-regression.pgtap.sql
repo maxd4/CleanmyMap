@@ -1,4 +1,7 @@
 begin;
+-- Historical fixture setup only. The transaction rolls back these temporary grants.
+grant execute on function public.mutate_action_attendance_team_composition_legacy(uuid,text,uuid,text,uuid,jsonb,jsonb) to service_role;
+
 select plan(15);
 
 create temp table composition_regression_fixture(
@@ -77,16 +80,16 @@ insert into public.private_profile_demographic_preferences(user_id,demographic_c
 insert into public.action_attendance_demographic_share_consents(action_id,user_id,consent_version,consented_at) select action_id,user_id,'demographic-category-share-v1',now()
   from composition_regression_fixture cross join (values('attendance-ordinal-consented'),('attendance-ordinal-revoked'),('attendance-ordinal-explicit')) u(user_id);
 update public.action_attendance_demographic_share_consents set revoked_at=now() where action_id=(select action_id from composition_regression_fixture) and user_id='attendance-ordinal-revoked';
-select public.mutate_action_attendance_team_composition(f.action_id,'attendance-ordinal-owner','33333333-3333-4333-8333-333333333509','member_add',null,'[]'::jsonb,
+select public.mutate_action_attendance_team_composition_legacy(f.action_id,'attendance-ordinal-owner','33333333-3333-4333-8333-333333333509','member_add',null,'[]'::jsonb,
   '{"displayLabel":"Sans consentement","structureKey":"00000000-0000-4000-8000-000000000001","clerkUserId":"attendance-ordinal-no-consent"}'::jsonb) from composition_regression_fixture f;
 select is((select demographic_category||':'||demographic_category_source from public.action_attendance_entries where action_id=(select action_id from composition_regression_fixture) and clerk_user_id='attendance-ordinal-no-consent' and deleted_at is null),'adult:forecast_default','member_add ignores preference without action consent');
-select public.mutate_action_attendance_team_composition(f.action_id,'attendance-ordinal-owner','33333333-3333-4333-8333-333333333510','member_add',null,'[]'::jsonb,
+select public.mutate_action_attendance_team_composition_legacy(f.action_id,'attendance-ordinal-owner','33333333-3333-4333-8333-333333333510','member_add',null,'[]'::jsonb,
   '{"displayLabel":"Consentement actif","structureKey":"00000000-0000-4000-8000-000000000001","clerkUserId":"attendance-ordinal-consented"}'::jsonb) from composition_regression_fixture f;
 select is((select demographic_category||':'||demographic_category_source from public.action_attendance_entries where action_id=(select action_id from composition_regression_fixture) and clerk_user_id='attendance-ordinal-consented' and deleted_at is null),'retired:account_preference','member_add uses a personally chosen category with active consent');
-select public.mutate_action_attendance_team_composition(f.action_id,'attendance-ordinal-owner','33333333-3333-4333-8333-333333333511','member_add',null,'[]'::jsonb,
+select public.mutate_action_attendance_team_composition_legacy(f.action_id,'attendance-ordinal-owner','33333333-3333-4333-8333-333333333511','member_add',null,'[]'::jsonb,
   '{"displayLabel":"Consentement révoqué","structureKey":"00000000-0000-4000-8000-000000000001","clerkUserId":"attendance-ordinal-revoked"}'::jsonb) from composition_regression_fixture f;
 select is((select demographic_category||':'||demographic_category_source from public.action_attendance_entries where action_id=(select action_id from composition_regression_fixture) and clerk_user_id='attendance-ordinal-revoked' and deleted_at is null),'adult:forecast_default','member_add ignores a revoked preference');
-select public.mutate_action_attendance_team_composition(f.action_id,'attendance-ordinal-owner','33333333-3333-4333-8333-333333333512','member_add',null,'[]'::jsonb,
+select public.mutate_action_attendance_team_composition_legacy(f.action_id,'attendance-ordinal-owner','33333333-3333-4333-8333-333333333512','member_add',null,'[]'::jsonb,
   '{"displayLabel":"Catégorie explicite","structureKey":"00000000-0000-4000-8000-000000000001","clerkUserId":"attendance-ordinal-explicit","demographicCategory":"child"}'::jsonb) from composition_regression_fixture f;
 select is((select demographic_category||':'||demographic_category_source from public.action_attendance_entries where action_id=(select action_id from composition_regression_fixture) and clerk_user_id='attendance-ordinal-explicit' and deleted_at is null),'child:organizer','member_add gives explicit action category priority over a consented preference');
 

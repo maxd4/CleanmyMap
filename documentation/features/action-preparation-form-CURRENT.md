@@ -38,16 +38,21 @@ contrats distincts.
 
 ## Coordination et participants
 
-- La structure principale, les coorganisatrices, leurs effectifs et les
-  participants indépendants sont réunis avec les partenaires et l’origine de
+- La structure principale et les coorganisatrices sont réunies avec les partenaires et l’origine de
   l’initiative dans la section des structures. Un partenaire peut référencer
   une structure déjà déclarée sans la ressaisir; ce lien ne donne aucun droit
   d’organisation. Les origines descriptives des participants restent libres.
+- Une fiche publique de l’annuaire peut être sélectionnée comme partenaire,
+  même sans espace organisationnel. La case de participation à la collecte
+  sélectionne les seuls bénéficiaires de la répartition égale. Les rôles de
+  soutien seuls valent 0 %. Les fractions 1/N sont affichées en lecture seule.
+  Après publication, la modification est explicite et auditée par une RPC
+  autorisée. Les effectifs prévisionnels sont globaux.
 - Les comptes organisateurs restent séparés des structures et des partenaires.
 - « Action spontanée » désigne le cadre global sans structure organisatrice.
   Ses participants sont individuels et le créateur conserve la gestion sans
-  être inscrit par défaut; lier explicitement son compte dans le registre
-  permet de le compter parmi les participants. Dans une action organisée, les
+  être inscrit par défaut. Après l’action, une réclamation confirmée permet
+  au titulaire de choisir sa structure de participation. Dans une action organisée, les
   personnes individuelles restent une origine de participation, jamais une
   structure partenaire.
 - Un seul nombre d’équipes est défini pour l’effectif total. L’aperçu répartit

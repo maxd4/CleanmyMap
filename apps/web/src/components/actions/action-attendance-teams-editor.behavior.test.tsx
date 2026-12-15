@@ -22,8 +22,8 @@ const team = (id: string, name: string, member_entry_ids: string[] = [], revisio
   updated_by: "manager", updated_at: "2026-11-23T08:00:00.000Z", member_entry_ids, leader_entry_ids: [],
 });
 const structures: ActionAttendanceStructureSnapshot[] = [
-  { structureKey: "org-a", name: "Association A", organizerType: "association", organizerId: "org-a", expectedParticipants: 1, isPrimary: true, isIndependent: false },
-  { structureKey: "org-b", name: "Association B", organizerType: "association", organizerId: "org-b", expectedParticipants: 1, isPrimary: false, isIndependent: false },
+  { structureKey: "org-a", name: "Association A", organizerType: "association", organizerId: "org-a", expectedParticipants: 1, isPrimary: true, isIndependent: false, isCollectionContributor: true },
+  { structureKey: "org-b", name: "Association B", organizerType: "association", organizerId: "org-b", expectedParticipants: 1, isPrimary: false, isIndependent: false, isCollectionContributor: true },
   { structureKey: "00000000-0000-4000-8000-000000000002", name: "À titre individuel", organizerType: null, organizerId: null, expectedParticipants: 1, isPrimary: false, isIndependent: true },
 ];
 
@@ -31,10 +31,10 @@ let host: HTMLDivElement;
 let root: Root;
 let mutate: ReturnType<typeof vi.fn<(...args: [Omit<AttendanceRegistryMutationRequest, "requestId">]) => Promise<void>>>;
 
-function render(people = [entry("a", "Alice", "org-a"), entry("b", "Benoît", "org-b"), entry("i", "Inès")], teams = [team("one", "Équipe 1", ["a"]), team("two", "Équipe 2", ["b"])] as ActionAttendanceTeamSnapshot[], expectedTeamCount = 2) {
+function render(people = [entry("a", "Alice", "org-a"), entry("b", "Benoît", "org-b"), entry("i", "Inès")], teams = [team("one", "Équipe 1", ["a"]), team("two", "Équipe 2", ["b"])] as ActionAttendanceTeamSnapshot[], expectedTeamCount = 2, availableStructures = structures) {
   mutate = vi.fn(async () => undefined);
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
-  act(() => root.render(<ActionAttendanceTeamsEditor entries={people} teams={teams} structures={structures} expectedTeamCount={expectedTeamCount} participantTotal={people.length} busyKey={null} onMutate={async (request) => { await mutate(request); }} />));
+  act(() => root.render(<ActionAttendanceTeamsEditor entries={people} teams={teams} structures={availableStructures} expectedTeamCount={expectedTeamCount} participantTotal={people.length} busyKey={null} onMutate={async (request) => { await mutate(request); }} />));
   return host;
 }
 
@@ -50,6 +50,17 @@ async function click(button: HTMLButtonElement | null) { if (!button) throw new 
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks(); });
 
 describe("ActionAttendanceTeamsEditor", () => {
+  it("assigns a preparation structure to the team only and hides the selector for one contributor", async () => {
+    const mounted = render();
+    const selector = mounted.querySelector<HTMLSelectElement>('select[aria-label="Structure de Équipe 1"]');
+    if (!selector) throw new Error("Team structure selector missing");
+    await setValue(selector, "org-b");
+    expect(mutate).toHaveBeenLastCalledWith({ operation: "team_structure_set", teamId: "one", structureKey: "org-b", expectedRevisions: [{ teamId: "one", revision: 1 }] });
+    act(() => root.unmount());
+    host.remove();
+    const single = render(undefined, undefined, 2, [structures[0]!]);
+    expect(single.querySelector('select[aria-label^="Structure de "]')).toBeNull();
+  });
   it("renders all team cards and the unassigned area together with origin labels and colors", () => {
     const mounted = render();
     expect(mounted.querySelector('[role="tablist"]')).toBeNull();
@@ -97,14 +108,17 @@ describe("ActionAttendanceTeamsEditor", () => {
     expect(mutate).toHaveBeenLastCalledWith({ operation: "member_add", teamId: "one", displayLabel: "Camille Durand", structureKey: "00000000-0000-4000-8000-000000000002" });
   });
 
-  it("can add an opted-in account to the register while keeping the person without a team", async () => {
-    const mounted = render([entry("forecast", "Personne prévue")], []);
-    const input = mounted.querySelector<HTMLInputElement>('section[aria-label="Sans équipe"] .cmm-field input')!;
-    await setValue(input, "Créatrice");
-    const origin = mounted.querySelector<HTMLSelectElement>('select[aria-label="Origine de la nouvelle personne sans équipe"]')!;
-    await setValue(origin, "org-a");
-    await click([...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Ajouter une personne sans équipe") ?? null);
-    expect(mutate).toHaveBeenLastCalledWith({ operation: "member_add", displayLabel: "Créatrice", structureKey: "org-a" });
+  it("adds a roster entry without choosing an account or individual structure", async () => {
+    const mounted = render([entry("forecast", "Personne prevue")], []);
+    const section = mounted.querySelector('section[aria-label="Sans equipe"]') ?? mounted.querySelector('section[aria-label="Sans \u00e9quipe"]');
+    expect(mounted.querySelector('input[placeholder="Rechercher un compte"]')).toBeNull();
+    expect(mounted.querySelector('select[aria-label^="Origine de la nouvelle"]')).toBeNull();
+    const input = mounted.querySelector<HTMLInputElement>('section[aria-label="Sans \u00e9quipe"] .cmm-field input');
+    if (!input || !section) throw new Error("Unassigned controls missing");
+    await setValue(input, "Creator");
+    const button = [...section.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.startsWith("Ajouter une personne"));
+    await click(button ?? null);
+    expect(mutate).toHaveBeenLastCalledWith({ operation: "member_add", displayLabel: "Creator", structureKey: "00000000-0000-4000-8000-000000000002" });
   });
 
   it("shows source-derived badges and assigns cumulative field roles to an anonymous entry", async () => {

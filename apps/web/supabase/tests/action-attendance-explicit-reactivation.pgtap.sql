@@ -1,4 +1,7 @@
 begin;
+-- Historical fixture setup only. The transaction rolls back these temporary grants.
+grant execute on function public.mutate_action_attendance_entry_legacy(uuid,text,uuid,text,uuid,integer,jsonb) to service_role;
+
 select plan(27);
 
 select ok(
@@ -63,7 +66,7 @@ update public.action_registrations
 select is((select count(*)::integer from public.action_attendance_entries e where e.action_id = (select action_id from attendance_reactivation_fixture) and e.clerk_user_id = 'attendance-reactivation-member'), 1, 'registration synchronization never creates a second row after an explicit removal');
 select is((select deleted_at is not null from public.action_attendance_entries where id = (select entry_id from attendance_reactivation_fixture)), true, 'registration synchronization does not resurrect the removed entry');
 
-select public.mutate_action_attendance_entry(
+select public.mutate_action_attendance_entry_legacy(
   (select action_id from attendance_reactivation_fixture), 'attendance-reactivation-organizer',
   (select restore_request_id from attendance_reactivation_fixture), 'add', null, null,
   '{"display_label":"Compte lié restauré","clerk_user_id":"attendance-reactivation-member","attendance_status":"unknown"}'::jsonb

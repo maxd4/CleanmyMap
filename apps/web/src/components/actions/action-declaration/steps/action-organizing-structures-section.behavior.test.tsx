@@ -22,40 +22,32 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const harness = createReactDomHarness();
 afterEach(() => harness.cleanup());
 
-describe("ActionOrganizingStructuresSection registry synchronization", () => {
-  it("keeps one registry and updates only the affected structure counts before payload round-trip", async () => {
+describe("ActionOrganizingStructuresSection global planning", () => {
+  it("uses one global count and one team count without per-structure inputs", async () => {
     const form = buildBaseForm();
     form.volunteersCount = "10";
-    form.organizerName = "Association principale";
+    form.organizerName = "Primary";
     form.organizationalRelations = {
-      primaryExpectedParticipants: 5,
-      independentExpectedParticipants: 2,
-      expectedTeamCount: 2,
-      coorganizers: [{ structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e", organizerType: "association", organizerId: "association-partenaire", name: "Association partenaire", expectedParticipants: 3 }],
+      primaryExpectedParticipants: 5, independentExpectedParticipants: 2, expectedTeamCount: 2,
+      coorganizers: [{ structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e", organizerType: "association", organizerId: null, name: "Partner", expectedParticipants: 3 }],
     };
     const updateFields = vi.fn();
-    const mounted = harness.mount(<ActionOrganizingStructuresSection
-      form={form}
-      updateFields={updateFields}
-      userMetadata={{ userId: "clerk-owner" }}
-      actionId="action-saved"
-      unifiedPreparation
-    />);
-
+    const mounted = harness.mount(<ActionOrganizingStructuresSection form={form} updateFields={updateFields}
+      userMetadata={{ userId: "owner" }} actionId="action-saved" unifiedPreparation />);
+    const count = mounted.querySelector<HTMLInputElement>('input[aria-label^="Effectif"]');
+    expect(count?.value).toBe("10");
+    expect(mounted.querySelectorAll('input[type="number"]')).toHaveLength(2);
     expect(mounted.querySelectorAll('[data-testid="unique-attendance-registry"]')).toHaveLength(1);
-    const add = [...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("ajout après succès serveur"));
-    const move = [...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("transfert après succès serveur"));
-    if (!add || !move) throw new Error("registry callbacks not rendered");
-    await act(async () => { add.click(); });
+    if (!count) throw new Error("Global count missing");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(count, "12");
+      count.dispatchEvent(new Event("input", { bubbles: true }));
+      count.dispatchEvent(new Event("change", { bubbles: true }));
+    });
     expect(updateFields).toHaveBeenLastCalledWith(expect.objectContaining({
-      organizationalRelations: expect.objectContaining({ primaryExpectedParticipants: 6, independentExpectedParticipants: 2, coorganizers: [{ structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e", organizerType: "association", organizerId: "association-partenaire", name: "Association partenaire", expectedParticipants: 3 }] }),
-      volunteersCount: "11",
-    }));
-
-    await act(async () => { move.click(); });
-    expect(updateFields).toHaveBeenLastCalledWith(expect.objectContaining({
-      organizationalRelations: expect.objectContaining({ primaryExpectedParticipants: 5, independentExpectedParticipants: 2, coorganizers: [{ structureKey: "71c7013e-ace8-4a82-bf27-108f9b1d995e", organizerType: "association", organizerId: "association-partenaire", name: "Association partenaire", expectedParticipants: 4 }] }),
-      volunteersCount: "11",
+      volunteersCount: "12",
+      organizationalRelations: expect.objectContaining({ primaryExpectedParticipants: 0, independentExpectedParticipants: 12,
+        coorganizers: [expect.objectContaining({ expectedParticipants: 0 })] }),
     }));
   });
 });

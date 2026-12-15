@@ -39,14 +39,6 @@ async function setInput(input: HTMLInputElement, value: string) {
   });
 }
 
-async function setSelect(select: HTMLSelectElement, value: string) {
-  await act(async () => {
-    select.value = value;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-    await Promise.resolve();
-  });
-}
-
 function fieldInput(host: HTMLElement, labelText: string): HTMLInputElement | null {
   return [...host.querySelectorAll<HTMLElement>(".cmm-field")]
     .find((field) => field.querySelector("label")?.textContent?.includes(labelText))
@@ -61,76 +53,12 @@ afterEach(() => {
 });
 
 describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
-  it("synchronizes structure callbacks only after member_add and assign_structure succeed, retaining both for conflict retries", async () => {
-    const orgA = "org-a";
-    const orgB = "org-b";
-    let roster = [{ ...entry("entry-1", "Alex Martin"), planning_structure_key: orgA }];
-    const requestBodies: Array<Record<string, unknown>> = [];
-    const callbackOrder: string[] = [];
-    const failedByOperation = new Map<string, number>([["member_add", 1], ["assign_structure", 1]]);
-    const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-      if (init?.method === "POST") {
-        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-        requestBodies.push(body);
-        const operation = String(body.operation);
-        if ((failedByOperation.get(operation) ?? 0) > 0) {
-          failedByOperation.set(operation, (failedByOperation.get(operation) ?? 0) - 1);
-          return response({ error: "Le registre a changé. Réessayez." }, 409);
-        }
-        if (operation === "member_add") {
-          const created = { ...entry("entry-new", String(body.displayLabel)), planning_structure_key: String(body.structureKey), revision: 1 };
-          roster = [...roster, created];
-          return response({ entry: created });
-        }
-        if (operation === "assign_structure") {
-          const updated = { ...roster.find((row) => row.id === body.entryId)!, planning_structure_key: String(body.structureKey), revision: 2 };
-          roster = roster.map((row) => row.id === updated.id ? updated : row);
-          return response({ entry: updated });
-        }
-        throw new Error(`Unexpected operation ${operation}`);
-      }
-      return response({ actionId: "action-1", entries: roster, teams: [], structures: [], declared: { total: 1, adults: null, retired: null, children: null }, canMarkPresent: true });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    const mounted = harness.mount(<ActionAttendanceRegistryPanel
-      actionId="action-1"
-      mode="preparation"
-      plannedStructures={[
-        { structureKey: orgA, name: "Association A", organizerType: "association", organizerId: orgA, expectedParticipants: 1, isPrimary: true, isIndependent: false },
-        { structureKey: orgB, name: "Association B", organizerType: "association", organizerId: orgB, expectedParticipants: 0, isPrimary: false, isIndependent: false },
-      ]}
-      onParticipantAdded={(structureKey) => callbackOrder.push(`added:${structureKey}`)}
-      onStructureMoved={(source, target) => callbackOrder.push(`moved:${source}:${target}`)}
-    />);
-    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-
-    const addInput = mounted.querySelector<HTMLInputElement>('section[aria-label="Sans équipe"] .cmm-field input');
-    const addOrigin = mounted.querySelector<HTMLSelectElement>('select[aria-label="Origine de la nouvelle personne sans équipe"]');
-    const addButton = [...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Ajouter une personne sans équipe");
-    if (!addInput || !addOrigin || !addButton) throw new Error("unassigned participant controls missing");
-    await setInput(addInput, "Camille Durand");
-    await setSelect(addOrigin, orgA);
-    await act(async () => { addButton.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(callbackOrder).toEqual([]);
-    expect(mounted.textContent).toContain("Le registre a changé. Réessayez.");
-    expect(addInput.value).toBe("Camille Durand");
-    await act(async () => { addButton.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(callbackOrder).toEqual([`added:${orgA}`]);
-    expect(requestBodies.filter((body) => body.operation === "member_add")).toHaveLength(2);
-    expect(requestBodies[0].requestId).toBe(requestBodies[1].requestId);
-    expect(roster.filter((row) => row.id === "entry-new")).toHaveLength(1);
-
-    const moveSelect = mounted.querySelector<HTMLSelectElement>('select[aria-label="Structure de Alex Martin"]');
-    if (!moveSelect) throw new Error("structure assignment control missing");
-    await setSelect(moveSelect, orgB);
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(callbackOrder).toEqual([`added:${orgA}`]);
-    const refreshedMoveSelect = mounted.querySelector<HTMLSelectElement>('select[aria-label="Structure de Alex Martin"]');
-    if (!refreshedMoveSelect) throw new Error("structure assignment control missing after conflict refresh");
-    await setSelect(refreshedMoveSelect, orgB);
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    expect(callbackOrder).toEqual([`added:${orgA}`, `moved:${orgA}:${orgB}`]);
-    expect(roster.find((row) => row.id === "entry-1")?.planning_structure_key).toBe(orgB);
+  it("keeps individual structure selection out of the roster", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => response({ actionId: "action-1", entries: active, declared: { total: 3, adults: 2, retired: 0, children: 1 }, canMarkPresent: true })));
+    const mounted = harness.mount(<ActionAttendanceRegistryPanel actionId="action-1" mode="preparation" />);
+    await harness.flush();
+    expect(mounted.querySelector('select[aria-label^="Structure de "]')).toBeNull();
+    expect(mounted.querySelector('input[placeholder="Rechercher un compte"]')).toBeNull();
   });
 
   it("does not synchronize a structure count when the server refuses member_add", async () => {
@@ -178,7 +106,7 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     expect(mounted.querySelector('[data-testid="action-attendance-registry-preparation"]')).not.toBeNull();
     expect(mounted.textContent).toContain("Les inscriptions confirmées apparaissent ici");
     expect(mounted.textContent).toContain("Saisissez un libellé minimal.");
-    expect(mounted.textContent).toContain("Évitez les données médicales, coordonnées ou informations inutiles, surtout pour les mineurs.");
+    expect(mounted.textContent).toContain("Le bénévole peut réclamer sa participation après la collecte.");
     expect(mounted.querySelectorAll('[data-testid="action-attendance-teams"] article')).toHaveLength(3);
     expect(mounted.textContent).toContain("Présent");
     expect([...mounted.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Présent")?.disabled).toBe(true);
@@ -315,62 +243,21 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     expect(panel.querySelector('[data-testid="action-attendance-teams"] article[aria-label^="Alex"]')).not.toBeNull();
     await setInput(identity, "Équipe du pont");
     expect(requests).toHaveLength(0);
-    expect(mounted.textContent).toContain("Vous pouvez rechercher un compte (facultatif)");
+    expect(mounted.textContent).toContain("Le b\u00e9n\u00e9vole peut r\u00e9clamer sa participation");
     const addButton = [...panel.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Ajouter à la liste");
     await act(async () => { addButton?.click(); await Promise.resolve(); await Promise.resolve(); });
     expect(requests[0]).toMatchObject({ operation: "add", displayLabel: "Équipe du pont", attendanceStatus: "unknown" });
     expect(requests[0]).not.toHaveProperty("clerkUserId");
   });
 
-  it("exposes explicit account linking and preserves identity/status when the server accepts it", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-      if (String(url).includes("/api/chat/users")) return response({ users: [{ id: "user_123", handle: "alex", display_name: "Alex Martin" }] });
-      if (init?.method === "POST") {
-        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-        requests.push(body);
-        const linked = { ...active[0], clerk_user_id: "user_123", provenance: "organizer_link" as const, revision: 2 };
-        active = [linked, ...active.slice(1)];
-        return response({ entry: linked });
-      }
-      return response({ actionId: "action-1", entries: active, declared: { total: 3, adults: 2, retired: 0, children: 1 }, canMarkPresent: true });
-    }));
+  it("does not offer manual account linking in entry operations", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => response({ actionId: "action-1", entries: active, declared: { total: 3, adults: 2, retired: 0, children: 1 }, canMarkPresent: true })));
     const mounted = harness.mount(<ActionAttendanceRegistryPanel actionId="action-1" mode="day" />);
-    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    const operations = mounted.querySelector<HTMLDetailsElement>('details > summary[aria-label="Opérations pour Alex Martin"]')?.parentElement;
-    if (!(operations instanceof HTMLDetailsElement)) throw new Error("entry operations missing");
-    operations.open = true;
-    const accountSearch = operations.querySelector<HTMLInputElement>('input[placeholder="Rechercher un compte"]');
-    if (!accountSearch) throw new Error("account search missing");
-    await setInput(accountSearch, "alex");
-    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    const result = [...operations.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Associer"));
-    await act(async () => { result?.click(); await Promise.resolve(); await Promise.resolve(); });
-    expect(requests[0]).toMatchObject({ operation: "link", entryId: "entry-1", expectedRevision: 1, clerkUserId: "user_123" });
-    expect(active[0]).toMatchObject({ display_label: "Alex Martin", attendance_status: "unknown", observed_at: null, clerk_user_id: "user_123" });
-    expect(active[1]).toMatchObject({ display_label: "Alex Martin", attendance_status: "present", clerk_user_id: null });
+    await harness.flush();
+    expect(mounted.querySelector('input[placeholder="Rechercher un compte"]')).toBeNull();
+    expect(mounted.querySelector('details > summary[aria-label^="Op\u00e9rations pour"]')).not.toBeNull();
   });
 
-  it("keeps the link target available after a 409 duplicate or a network failure", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-      if (String(url).includes("/api/chat/users")) return response({ users: [{ id: "user_123", handle: "alex", display_name: "Alex Martin" }] });
-      if (init?.method === "POST") return response({ error: "Cette entrée a changé. Rechargez le registre." }, 409);
-      return response({ actionId: "action-1", entries: active, declared: { total: 3, adults: 2, retired: 0, children: 1 }, canMarkPresent: true });
-    }));
-    const mounted = harness.mount(<ActionAttendanceRegistryPanel actionId="action-1" mode="day" />);
-    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    const operations = mounted.querySelector<HTMLDetailsElement>('details > summary[aria-label="Opérations pour Alex Martin"]')?.parentElement;
-    if (!(operations instanceof HTMLDetailsElement)) throw new Error("entry operations missing");
-    operations.open = true;
-    const accountSearch = operations.querySelector<HTMLInputElement>('input[placeholder="Rechercher un compte"]');
-    if (!accountSearch) throw new Error("account search missing");
-    await setInput(accountSearch, "alex");
-    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    const result = [...operations.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Associer"));
-    await act(async () => { result?.click(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
-    expect(mounted.textContent).toContain("Cette entrée a changé. Rechargez le registre.");
-    expect(operations.querySelector<HTMLInputElement>('input[placeholder="Rechercher un compte"]')?.value).toBe("alex");
-    expect([...operations.querySelectorAll<HTMLButtonElement>("button")].some((button) => button.textContent?.includes("Associer"))).toBe(true);
-  });
 
   it("announces network failures and retains the identity draft for retry", async () => {
     let postCount = 0;

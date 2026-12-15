@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionAttendanceEntryRow, ActionAttendanceTeamRow, ActionAttendanceTeamSnapshot } from "@/types/database";
 
-export type AttendanceRegistryOperation = "add" | "rename" | "delete" | "link" | "mark" | "category_set";
+export type AttendanceRegistryOperation = "add" | "rename" | "delete" | "mark" | "category_set";
 export type AttendanceTeamOperation = "team_create" | "team_rename" | "team_delete" | "member_assign" | "member_assign_many" | "leader_set" | "member_add" | "auto_distribute";
 export type AttendanceTeamBatchAssignment = { entryId: string; targetTeamId: string | null };
 
@@ -12,7 +12,7 @@ function rpcError(error: { message: string; code?: string }, fallback: string): 
 }
 
 export function isAttendanceRegistryOperation(operation: string): operation is AttendanceRegistryOperation {
-  return operation === "add" || operation === "rename" || operation === "delete" || operation === "link" || operation === "mark" || operation === "category_set";
+  return operation === "add" || operation === "rename" || operation === "delete" || operation === "mark" || operation === "category_set";
 }
 
 export function isAttendanceTeamOperation(operation: string): operation is AttendanceTeamOperation {
@@ -28,27 +28,6 @@ export type AttendanceRegistryMutation = {
   expectedRevision?: number | null;
   payload?: Record<string, string | null>;
 };
-
-export async function assignActionAttendanceStructure(
-  supabase: SupabaseClient,
-  params: { actionId: string; actorClerkId: string; requestId: string; entryId: string; expectedRevision: number; structureKey: string | null },
-): Promise<ActionAttendanceEntryRow> {
-  const result = await supabase.rpc("assign_action_attendance_structure_with_count_sync", {
-    p_action_id: params.actionId,
-    p_actor_clerk_id: params.actorClerkId,
-    p_request_id: params.requestId,
-    p_entry_id: params.entryId,
-    p_expected_revision: params.expectedRevision,
-    p_structure_key: params.structureKey,
-  });
-  if (result.error) {
-    const error = new Error(result.error.message);
-    if ("code" in result.error) Object.assign(error, { code: result.error.code });
-    throw error;
-  }
-  if (!result.data || typeof result.data !== "object") throw new Error("Attendance structure assignment returned an invalid result.");
-  return result.data as ActionAttendanceEntryRow;
-}
 
 export async function createActionAttendanceTeamForStructure(
   supabase: SupabaseClient,

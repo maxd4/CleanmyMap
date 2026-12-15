@@ -1,4 +1,3 @@
-import { clerkClient } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { canManageAction, canManageActionFormEditors } from "@/lib/actions/permissions";
@@ -6,10 +5,11 @@ import { loadActionById } from "@/lib/actions/store";
 import { loadActionOrganizerRowsForAction } from "@/lib/actions/participation/organizers";
 import { loadActionRegistrationProjectionForAction } from "@/lib/actions/participation/registration-records";
 import { normalizeActionFieldRoleCodes } from "@/lib/actions/field-roles";
-import { assignActionAttendanceStructure, createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch, mutateActionAttendanceTeamComposition, setActionAttendanceTeamLeader } from "@/lib/actions/participation/attendance-registry";
+import { createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, isAttendanceTeamOperation, listActionAttendanceEntries, listActionAttendanceTeams, mutateActionAttendanceDemographicBatch, mutateActionAttendanceEntry, mutateActionAttendanceTeam, mutateActionAttendanceTeamBatch, mutateActionAttendanceTeamComposition, setActionAttendanceTeamLeader } from "@/lib/actions/participation/attendance-registry";
 import { projectAttendanceAccountDemographics } from "@/lib/actions/participation/attendance-demographic-projection";
 import { deriveAttendanceDemographicSummary } from "@/lib/actions/participation/attendance-demographics";
 import { normalizeActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
+import { collectionStructureOptions } from "@/lib/actions/participation/collection-structures";
 import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
 import { getCurrentUserIdentity } from "@/lib/authz";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ actionId: string }> };
 const mutationSchema = z.object({
   requestId: z.string().uuid(),
-  operation: z.enum(["add", "rename", "delete", "link", "mark", "category_set", "category_set_many", "assign_structure", "team_create", "team_rename", "team_delete", "member_assign", "member_assign_many", "leader_set", "member_add", "auto_distribute", "field_roles_set", "organizer_set"]),
+  operation: z.enum(["add", "rename", "delete", "link", "mark", "category_set", "category_set_many", "assign_structure", "team_create", "team_rename", "team_delete", "team_structure_set", "member_assign", "member_assign_many", "leader_set", "member_add", "auto_distribute", "field_roles_set", "organizer_set"]),
   entryId: z.string().uuid().nullable().optional(),
   expectedRevision: z.number().int().positive().nullable().optional(),
   displayLabel: z.string().max(320).optional(),
@@ -135,11 +135,15 @@ export async function GET(request: Request, context: Context) {
       ...(relations?.coorganizers ?? []).map((structure) => ({ structureKey: structure.structureKey, name: structure.name, organizerType: structure.organizerType, organizerId: structure.organizerId, expectedParticipants: structure.expectedParticipants, isPrimary: false, isIndependent: false })),
       { structureKey: "00000000-0000-4000-8000-000000000002", name: "À titre individuel", organizerType: null, organizerId: null, expectedParticipants: relations?.independentExpectedParticipants ?? 0, isPrimary: false, isIndependent: true },
     ];
+    const selected = new Set(relations?.collectionContributorKeys ?? []);
+    const directoryStructures = collectionStructureOptions(access.action.organizer_name, access.action.organizer_type === "spontaneous", relations)
+      .filter(({ key }) => !structures.some((structure) => structure.structureKey === key))
+      .map(({ key, name }) => ({ structureKey: key, name, organizerType: null, organizerId: null, expectedParticipants: 0, isPrimary: false, isIndependent: false }));
     const projection = await projectAttendanceAccountDemographics(access.supabase, access.action.id, {
       actionId: access.action.id,
       entries: roleEntries,
       teams,
-      structures,
+      structures: [...structures, ...directoryStructures].map((structure) => ({ ...structure, isCollectionContributor: selected.has(structure.structureKey) })),
       registrations,
       declared: {
         total: access.action.volunteers_count ?? null,
@@ -161,6 +165,9 @@ export async function POST(request: Request, context: Context) {
   const parsed = mutationSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return privateJson({ error: "Paramètres invalides.", details: parsed.error.flatten().fieldErrors }, 400);
   const input = parsed.data;
+  if (input.operation === "link" || input.operation === "assign_structure" || input.clerkUserId !== undefined) {
+    return privateJson({ error: "Le rattachement individuel est réservé à la réclamation du participant et aux corrections administratives." }, 403);
+  }
   const teamOperation = isAttendanceTeamOperation(input.operation);
   if (!teamOperation && ((input.operation === "add" && !input.displayLabel) || (["rename", "link", "delete", "mark", "category_set", "assign_structure"].includes(input.operation) && (!input.entryId || !input.expectedRevision)))) {
     return privateJson({ error: "Les paramètres de cette opération sont incomplets." }, 400);
@@ -176,7 +183,6 @@ export async function POST(request: Request, context: Context) {
     return privateJson({ error: "Les paramètres de cette opération d’équipe sont incomplets." }, 400);
   }
   if (input.operation === "rename" && !input.displayLabel) return privateJson({ error: "Le libellé est requis." }, 400);
-  if (input.operation === "link" && !input.clerkUserId) return privateJson({ error: "Le compte Clerk est requis." }, 400);
   if (input.operation === "mark" && !input.attendanceStatus) return privateJson({ error: "Le pointage est requis." }, 400);
   if (input.operation === "category_set" && !input.demographicCategory) return privateJson({ error: "La catégorie démographique est requise." }, 400);
   if (input.operation === "category_set_many" && !input.categoryAssignments?.length) return privateJson({ error: "Sélectionnez des personnes et une catégorie." }, 400);
@@ -187,6 +193,16 @@ export async function POST(request: Request, context: Context) {
     const { actionId } = await context.params;
     const access = await authorizeAction(actionId.trim(), auth.userId);
     if (!access.ok) return privateJson({ error: access.status === 404 ? "Action introuvable." : "Accès refusé." }, access.status);
+    if (input.operation === "team_structure_set") {
+      const revision = input.expectedRevisions?.find(({ teamId }) => teamId === input.teamId)?.revision;
+      if (!input.teamId || revision === undefined || input.structureKey === undefined) return privateJson({ error: "Paramètres incomplets." }, 400);
+      const result = await access.supabase.rpc("set_action_attendance_team_structure", {
+        p_action_id: access.action.id, p_actor: auth.userId, p_request_id: input.requestId,
+        p_team_id: input.teamId, p_revision: revision, p_key: input.structureKey,
+      });
+      if (result.error) throw Object.assign(new Error(result.error.message), { code: result.error.code });
+      return privateRegistryJson(access.supabase, access.action.id, { teamMutation: result.data });
+    }
     if ((input.operation === "mark" || input.operation === "field_roles_set"
       || (input.operation === "add" && input.attendanceStatus === "present")) && !access.canManage) {
       return privateJson({ error: "Cette opération nécessite une responsabilité opérationnelle sur l’action." }, 403);
@@ -221,7 +237,6 @@ export async function POST(request: Request, context: Context) {
       if (result.error) throw Object.assign(new Error(result.error.message), { code: result.error.code });
       return privateRegistryJson(access.supabase, access.action.id, { fieldRoleMutation: result.data });
     }
-    const clerkUserId = input.clerkUserId?.trim();
     if (input.operation === "category_set_many") {
       const assignments = input.categoryAssignments;
       if (!assignments?.length) return privateJson({ error: "Sélectionnez des personnes et une catégorie." }, 400);
@@ -233,31 +248,8 @@ export async function POST(request: Request, context: Context) {
       });
       return privateRegistryJson(access.supabase, access.action.id, { demographicMutation });
     }
-    if (input.operation === "assign_structure") {
-      const entryId = input.entryId;
-      const expectedRevision = input.expectedRevision;
-      if (input.structureKey === undefined || !entryId || expectedRevision == null) return privateJson({ error: "La structure et l’entrée de destination sont requises." }, 400);
-      const entry = await assignActionAttendanceStructure(access.supabase, {
-        actionId: access.action.id,
-        actorClerkId: auth.userId,
-        requestId: input.requestId,
-        entryId,
-        expectedRevision,
-        structureKey: input.structureKey,
-      });
-      return privateRegistryJson(access.supabase, access.action.id, { entry });
-    }
-    if (((input.operation === "add" || input.operation === "member_add") && clerkUserId) || input.operation === "link") {
-      if (!clerkUserId?.startsWith("user_")) return privateJson({ error: "Le compte Clerk est invalide." }, 400);
-      try {
-        await (await clerkClient()).users.getUser(clerkUserId);
-      } catch {
-        return privateJson({ error: "Le compte Clerk n’existe pas." }, 400);
-      }
-    }
     const payload: Record<string, string | null> = {};
     if (input.displayLabel !== undefined) payload.display_label = input.displayLabel;
-    if (clerkUserId) payload.clerk_user_id = clerkUserId;
     if (input.attendanceStatus) payload.attendance_status = input.attendanceStatus;
     if (input.demographicCategory) payload.demographic_category = input.demographicCategory;
     if (isAttendanceTeamOperation(input.operation)) {
@@ -307,7 +299,7 @@ export async function POST(request: Request, context: Context) {
           teamId: input.teamId,
           expectedRevisions: input.expectedRevisions,
           payload: input.operation === "member_add"
-            ? { displayLabel: input.displayLabel!, structureKey: input.structureKey!, clerkUserId: clerkUserId ?? null, ...(input.demographicCategory ? { demographicCategory: input.demographicCategory } : {}) }
+            ? { displayLabel: input.displayLabel!, structureKey: input.structureKey!, ...(input.demographicCategory ? { demographicCategory: input.demographicCategory } : {}) }
             : { teamCount: String(input.teamCount) },
         });
         return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
@@ -327,19 +319,6 @@ export async function POST(request: Request, context: Context) {
       return privateRegistryJson(access.supabase, access.action.id, { teamMutation });
     }
     if (!isAttendanceRegistryOperation(input.operation)) return privateJson({ error: "Cette opération du registre n’est pas reconnue." }, 400);
-    if (input.operation === "link") {
-      const { data: result, error } = await access.supabase.rpc("link_action_attendance_entry_and_reconcile_coorganizer", {
-        p_action_id: access.action.id,
-        p_actor_clerk_id: auth.userId,
-        p_active_role: access.identity?.activeRole ?? null,
-        p_request_id: input.requestId,
-        p_entry_id: input.entryId,
-        p_clerk_user_id: clerkUserId!,
-        p_expected_revision: input.expectedRevision,
-      });
-      if (error) throw Object.assign(new Error(error.message), { code: error.code });
-      return privateRegistryJson(access.supabase, access.action.id, result);
-    }
     const entry = await mutateActionAttendanceEntry(access.supabase, {
       actionId: access.action.id,
       actorClerkId: auth.userId,

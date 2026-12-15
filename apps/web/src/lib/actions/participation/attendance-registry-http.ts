@@ -26,11 +26,12 @@ export type ActionAttendanceStructureSnapshot = {
   expectedParticipants: number;
   isPrimary: boolean;
   isIndependent: boolean;
+  isCollectionContributor?: boolean;
 };
 
 export type AttendanceRegistryMutationRequest = {
   requestId: string;
-  operation: "add" | "rename" | "delete" | "link" | "mark" | "category_set" | "category_set_many" | "assign_structure" | "team_create" | "team_rename" | "team_delete" | "member_assign" | "leader_set" | "member_assign_many" | "member_add" | "auto_distribute" | "field_roles_set" | "organizer_set";
+  operation: "add" | "rename" | "delete" | "link" | "mark" | "category_set" | "category_set_many" | "assign_structure" | "team_create" | "team_rename" | "team_delete" | "team_structure_set" | "member_assign" | "leader_set" | "member_assign_many" | "member_add" | "auto_distribute" | "field_roles_set" | "organizer_set";
   entryId?: string;
   expectedRevision?: number;
   displayLabel?: string;

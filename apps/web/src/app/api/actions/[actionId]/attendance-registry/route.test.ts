@@ -168,15 +168,15 @@ describe("private action attendance registry routes", () => {
     expect(response.status).toBe(409);
   });
 
-  it("maps duplicate Clerk links to HTTP 409 without retrying a merge", async () => {
+  it("rejects manual account links without invoking a merge", async () => {
     mocks.roleRpc.mockResolvedValue({ data: null, error: { code: "23505", message: "duplicate key" } });
     const response = await POST(new Request("https://example.test", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10031", operation: "link", entryId: "fb144215-e3a8-4537-a0eb-895c42763ac3", expectedRevision: 2, clerkUserId: "user_123" }),
     }), context);
-    expect(response.status).toBe(409);
-    expect(mocks.roleRpc).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(403);
+    expect(mocks.roleRpc).not.toHaveBeenCalled();
   });
 
   it("returns declared counts only after organizer authorization", async () => {
@@ -229,7 +229,7 @@ describe("private action attendance registry routes", () => {
     const response = await POST(new Request("https://example.test", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10052", operation: "member_add", teamId: "92d2e402-cb35-41ef-9aa4-a7466fabdc7b", displayLabel: "Participant", structureKey: "00000000-0000-4000-8000-000000000001", clerkUserId: "user_123" }),
+      body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10052", operation: "member_add", teamId: "92d2e402-cb35-41ef-9aa4-a7466fabdc7b", displayLabel: "Participant", structureKey: "00000000-0000-4000-8000-000000000001" }),
     }), context);
     const body = await response.json();
     expect(response.status).toBe(200);
@@ -398,17 +398,15 @@ describe("private action attendance registry routes", () => {
     expect(response.status).toBe(403);
   });
 
-  it("promotes a linked forecast coorganizer with an individual relation mutation", async () => {
+  it("rejects manual account linking even for an action manager", async () => {
     mocks.roleAssignments.mockReturnValue([{ id: "forecast-role-1", attendance_entry_id: "00000000-0000-4000-8000-000000000003", user_id: null, role_code: "coorganizer" }]);
     mocks.mutate.mockResolvedValue({ id: "00000000-0000-4000-8000-000000000003", clerk_user_id: "user_123", display_label: "Participant lié" });
     const response = await POST(new Request("https://example.test", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10065", operation: "link", entryId: "00000000-0000-4000-8000-000000000003", expectedRevision: 4, clerkUserId: "user_123" }),
     }), context);
-    expect(response.status).toBe(200);
-    expect(mocks.roleRpc).toHaveBeenCalledWith("link_action_attendance_entry_and_reconcile_coorganizer", expect.objectContaining({
-      p_clerk_user_id: "user_123", p_entry_id: "00000000-0000-4000-8000-000000000003", p_expected_revision: 4,
-    }));
+    expect(response.status).toBe(403);
+    expect(mocks.roleRpc).not.toHaveBeenCalled();
     expect(mocks.syncOrganizers).not.toHaveBeenCalled();
   });
 
@@ -439,14 +437,14 @@ describe("private action attendance registry routes", () => {
     expect(mocks.mutate).not.toHaveBeenCalled();
   });
 
-  it("routes structure moves and batch team assignments through server-only RPC owners", async () => {
+  it("rejects individual structure moves and routes batch team assignments through the registry", async () => {
     const structureKey = "00000000-0000-4000-8000-000000000002";
     const assignResponse = await POST(new Request("https://example.test", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ requestId: "b8ea39b4-30bb-44b8-a827-a59371b10032", operation: "assign_structure", entryId: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", expectedRevision: 2, structureKey }),
     }), context);
-    expect(assignResponse.status).toBe(200);
-    expect(mocks.assignStructure).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ entryId: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", expectedRevision: 2, structureKey }));
+    expect(assignResponse.status).toBe(403);
+    expect(mocks.assignStructure).not.toHaveBeenCalled();
 
     const assignments = [{ entryId: "ca16f48d-e2ea-45a1-8596-19fa0fdd25cf", targetTeamId: "92d2e402-cb35-41ef-9aa4-a7466fabdc7b" }];
     const batchResponse = await POST(new Request("https://example.test", {
