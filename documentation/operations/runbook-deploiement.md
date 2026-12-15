@@ -8,12 +8,11 @@ Le projet Vercel `web` (`apps/web`, Next.js, Node 24) est relié au dépôt
 release utilise le SHA exact déjà publié sur `main`, puis une candidate
 Vercel inspectée et testée avant promotion.
 
-Le profil `DEPLOY` est indépendant de `FULL`. Il vérifie le scope Web du SHA
-publié, les chemins, les secrets, le build Web, le préflight Vercel, les tests
-comportementaux associés et les contrôles de migration nécessaires. Il ne lance
-pas Mobile, Python, couverture globale, matrice Playwright exhaustive ni audits
-architecturaux sans lien démontré. Un checkout canonique dirty est acceptable
-uniquement si le candidat est matérialisé depuis son SHA Git immuable.
+La réception utilise les preuves CI compatibles du SHA publié, les contrôles
+de sécurité obligatoires et le build natif Vercel. Le profil local `DEPLOY`
+n’est pas un prérequis. Ne pas matérialiser de candidat local ni réinstaller de
+dépendances pour cette réception. Les protections du budget d’artefacts restent
+applicables aux campagnes locales qui les utilisent.
 
 ## Publier le candidat
 
@@ -32,36 +31,21 @@ uniquement si le candidat est matérialisé depuis son SHA Git immuable.
 
 ## Contrôler, promouvoir et confirmer la Production
 
-Matérialiser le SHA publié avec le runner candidat dynamique et exécuter le
-profil DEPLOY sur ce snapshot pour le build, le préflight Vercel, les contrôles
-de sécurité, les tests ciblés et les migrations nécessaires. Créer d'abord une
-candidate Preview depuis le SHA publié. Inspecter le SHA et le dépôt, puis
-exécuter le smoke Preview avec un accès Vercel authentifié. Les déploiements
-Preview protégés par SSO ne doivent pas être testés par un fetch anonyme.
+Vérifier les preuves CI applicables au SHA et compléter uniquement les contrôles
+obligatoires manquants. Pour une évolution de schéma, vérifier les preuves,
+la sauvegarde et la compatibilité Web exigées par le workflow Supabase protégé.
+Créer une Preview native depuis le dépôt Git connecté. Inspecter le SHA et
+le dépôt, puis exécuter le smoke Preview avec un accès Vercel authentifié.
+Les Preview protégées par SSO ne doivent pas être testées par un fetch anonyme.
 
-Promouvoir seulement après ces contrôles. Vercel rebâtit une Preview promue avec
-les variables d'environnement Production. Attendre le nouveau deployment
-Production `READY`, puis vérifier sa provenance Git exacte avant de continuer.
-Exécuter enfin DEPLOY sur le même snapshot et l'URL publique Production pour
-attester le smoke final :
-
-```powershell
-node scripts/ci/run-dynamic-candidate-check.mjs `
-  --ref=<sha-publie> --command=node --dependency-mode=isolated -- `
-  scripts/ci/run_validation_mode.mjs --mode=DEPLOY `
-  --candidate-scope=DYNAMIC_CANDIDATE `
-  --deployment-id=<id-production-verifie> `
-  --deployment-url=https://cleanmymap.fr
-```
-
-Le smoke accepte une URL HTTPS Preview `.vercel.app` ou le domaine public
-Production; il échoue si l'URL manque ou est invalide. Le gate de release
-exige les contrôles DEPLOY prévus et le smoke réussi. Vérifier aussi que
-`cleanmymap.fr` et `www.cleanmymap.fr` pointent vers le deployment Production
-final, puis contrôler `https://cleanmymap.fr/api/health`,
-`https://cleanmymap.fr/api/uptime` et le parcours public touché par les
-changements. Pour les évolutions d'authentification, contrôler également les
-parcours Clerk concernés.
+Promouvoir après ces contrôles et l’autorisation du propriétaire. Attendre
+Production `READY`, vérifier sa provenance Git exacte et les alias
+`cleanmymap.fr` et `www.cleanmymap.fr`. Contrôler
+`https://cleanmymap.fr/api/health`, `https://cleanmymap.fr/api/uptime` et
+le parcours concerné. Consigner les identifiants Vercel et le SHA attesté.
+Le workflow Supabase protégé assure les migrations. Vérifier `ALIGNED` et
+zéro migration en attente. Conserver un rollback compatible avec le schéma
+effectivement appliqué.
 
 Si le smoke ou les vérifications post-promotion échouent, restaurer le dernier
 deployment `READY` précédemment vérifié via le rollback Vercel. Contrôler à
