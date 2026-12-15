@@ -1,12 +1,12 @@
-# Plans : file d'exécution Codex
+# Plans locaux de CleanMyMap
 
-**Statut : PLAN / EXECUTION.** Cet index est la file locale des chantiers exécutables à la racine de `documentation/plans/`. La [roadmap produit priorisée](../product/roadmap-priorisee.md) reste l'autorité des priorités globales ; les [candidats actifs](../specs/README.md) et les défauts critiques réellement démontrés priment sur les extensions. Le [programme 2027](../development/roadmap-2027-dev-web-mobile-codex.md) fournit le contexte temporel, pas une deuxième file.
+**Statut : PLAN / EXECUTION.** Cet index décrit les plans locaux à la racine de `documentation/plans/`. Le [backlog opérationnel externe](../../CHATGPT.md#backlog-opérationnel-chatgptcodex) est référencé par `CHATGPT.md`. La [roadmap produit priorisée](../product/roadmap-priorisee.md) reste l'autorité des priorités globales ; les [candidats actifs](../specs/README.md) et les défauts critiques réellement démontrés priment sur les extensions. Le [programme 2027](../development/roadmap-2027-dev-web-mobile-codex.md) fournit le contexte temporel.
 
-## Ordre d'exécution
+## Ordre des plans locaux
 
-Ouvrir les fichiers ci-dessous dans l'ordre, un à la fois. Chaque fichier contient le prompt et son contrat détaillé ; partir du checkout actuel, ne pas répéter les acquis et traiter les sous-lots selon leur ordre interne. Clôturer chaque périmètre par ses preuves et sa STOP CONDITION ; si un accès, accord, donnée, preuve ou candidat indispensable manque, noter BLOCKED/CONDITIONAL et poursuivre le rang indépendant suivant. Ne pas activer un chantier dépendant d'un rang bloqué. Réception et publication suivent AGENTS.md ; aucune exécution ni activation n'est attestée par cet index.
+Consulter les plans dans l’ordre indiqué selon le chantier concerné. Partir du checkout actuel, ne pas répéter les acquis et traiter les sous-lots selon leur ordre interne. Clôturer chaque périmètre par ses preuves et sa STOP CONDITION ; si un accès, accord, donnée, preuve ou candidat indispensable manque, noter BLOCKED/CONDITIONAL et poursuivre le rang indépendant suivant. Ne pas activer un chantier dépendant d'un rang bloqué. Réception et publication suivent AGENTS.md ; aucune exécution ni activation n'est attestée par cet index.
 
-| Rang | Priorité | Prompt | Dépendance / condition |
+| Rang | Priorité | Plan | Dépendance / condition |
 |---:|---|---|---|
 | 01 | P0/P1 | [Convergence UI/UX](./PLAN_MACRO_LOTS_UI_UX_CODEX.md) | Owners et preuves existantes ; phases natives conditionnelles |
 | 02 | P0 | [Réception des parcours Web](./audit-parcours-web.md) | Surfaces stabilisées après lots UI/UX et candidats actifs |

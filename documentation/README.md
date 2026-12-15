@@ -5,6 +5,10 @@ La politique des sources privées complémentaires et leur hiérarchie figurent 
 Point d'entrée de la documentation technique, produit et opérationnelle du
 projet.
 
+Le [backlog opérationnel ChatGPT/Codex](../CHATGPT.md#backlog-opérationnel-chatgptcodex)
+est géré dans le Google Sheets référencé par `CHATGPT.md`, qui porte les règles
+d’utilisation. Les plans et contrats du dépôt conservent leurs responsabilités.
+
 L'objectif est une structure lisible et durable, pas une arborescence figée.
 La documentation continuera d'évoluer avec le produit.
 
