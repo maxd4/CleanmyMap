@@ -26,5 +26,5 @@ async function respond(request: Request, context: Context, set: boolean) {
     status, headers: { "Cache-Control": "private, no-store" },
   });
 }
-export function GET(request: Request, context: Context) { return respond(request, context, false); }
-export function PUT(request: Request, context: Context) { return respond(request, context, true); }
+export async function GET(request: Request, context: Context) { return respond(request, context, false); }
+export async function PUT(request: Request, context: Context) { return respond(request, context, true); }
