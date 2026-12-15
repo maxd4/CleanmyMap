@@ -207,7 +207,8 @@ export function useJoinFormSectionActions({
   }
 
   async function submitLeave(actionId: string) {
-    const currentItem = items.find((item) => item.id === actionId) ?? null;
+    const currentItem = items.find((item) => item.id === actionId)
+      ?? historyItems.find((item) => item.id === actionId) ?? null;
     setLeavingId(actionId);
     setNotice(null);
 

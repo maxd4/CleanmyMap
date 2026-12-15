@@ -170,6 +170,23 @@ describe("useJoinFormSectionActions behavior", () => {
     hook.renderer.unmount();
   });
 
+  it("removes a cancelled registration from active history when the action is no longer upcoming", async () => {
+    const pending = { ...item, awaitingApproval: true, participationStatus: "pending" as const };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json({ status: "ok", authenticated: true, count: 0, items: [], history: [pending] }))
+      .mockResolvedValueOnce(json({ status: "ok", actionId: "action-1", alreadyCancelled: false, joinedAt: "2098-12-01T10:00:00Z", participationStatus: "cancelled", participationSource: "group_form", participationUpdatedAt: null, participantsCount: 0 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const hook = renderHook(vi.fn(), "org-alpha");
+    await act(async () => { await flush(); });
+    act(() => hook.state.requestLeave("action-1"));
+    await act(async () => { await hook.state.confirmPendingLeave(); });
+    expect(hook.state.historyItems[0]).toMatchObject({ awaitingApproval: false, participationStatus: "cancelled" });
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/actions/action-1/group-join", expect.objectContaining({
+      method: "DELETE", body: JSON.stringify({ organizationId: "org-alpha" }),
+    }));
+    hook.renderer.unmount();
+  });
+
   it("loads public history, confirms a pending request and keeps it separate from presence", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(json({ status: "ok", authenticated: true, count: 1, items: [item], history: [] }))

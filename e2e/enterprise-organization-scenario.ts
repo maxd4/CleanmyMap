@@ -602,8 +602,19 @@ export async function exerciseEnterpriseOrganization({ page, browser }: { page: 
     await upcomingTab.press("ArrowRight");
     await expect(memberPage.getByRole("tab", { name: /Mes inscriptions|My registrations/ })).toHaveAttribute("aria-selected", "true");
     await memberPage.getByRole("button", { name: /Annuler l’inscription|Cancel registration/ }).click();
+    const publicCancellation = memberPage.waitForResponse(response => response.request().method() === "DELETE"
+      && new URL(response.url()).pathname === `/api/actions/${actionId}/group-join`);
     await memberPage.getByRole("button", { name: /Annuler la demande|Cancel request/ }).click();
-    await expect(memberPage.getByText(/Aucune inscription active|No active registration/)).toBeVisible();
+    const cancelledPublic = await publicCancellation;
+    expect(cancelledPublic.status()).toBe(200);
+    expect(await cancelledPublic.json()).toMatchObject({ actionId, participationStatus: "cancelled" });
+    await expect(memberPage.getByRole("tabpanel", { name: /Mes inscriptions|My registrations/ })
+      .getByText("E2E organization collection")).toHaveCount(0);
+    await expect.poll(() => memberPage.evaluate(async organizationId => {
+      const response = await fetch(`/api/actions/group-join?organizationId=${organizationId}&limit=100&historyLimit=200`);
+      const body = await response.json() as { history: Array<{ id: string; participationStatus: string }> };
+      return body.history;
+    }, orgId)).toEqual(expect.arrayContaining([expect.objectContaining({ id: actionId, participationStatus: "cancelled" })]));
     const membershipId = await page.evaluate(async organizationId => {
       const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
       const workspace = (await response.json()).workspace as { members: Array<{ id: string; member_role: string; state: string }> };
