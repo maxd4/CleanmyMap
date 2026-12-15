@@ -63,7 +63,11 @@ Ces études motivent une sensibilité au cache et au contexte. Elles ne mesurent
 
 ### Sensibilités du scénario 2027
 
-À sorties constantes, un cache uniforme de 0 %, 50 % et 100 % des entrées donne respectivement 24,86, 21,83 et 18,79 MWh au centre. Avec le partage de cache initial, les contextes de 4 000, 32 000 et 128 000 tokens donnent 16,92, 22,41 et 40,97 MWh. Les valeurs sont des simulations indépendantes. Les bornes de paramètres et les écarts entre modèles sont détaillés par le script.
+À sorties constantes, un cache uniforme de 0 %, 50 % et 100 % des entrées donne respectivement 24,86, 21,83 et 18,79 MWh au centre. Avec le partage initial, les contextes de 4 000, 32 000 et 128 000 tokens donnent 16,92, 22,41 et 40,97 MWh comme sensibilités mathématiques. Les deux derniers centres ne sont pas des scénarios matériellement compatibles avec le dimensionnement retenu.
+
+Le moteur estime la mémoire des poids et du KV pour une séquence moyenne hypothétique. À batch 4, la borne basse Mini demande 174,25 Go à 32 000 tokens et 293,78 Go à 128 000 tokens, pour 160 Go alloués. À 128 000 tokens, la borne haute Luna demande 183,47 Go pour 160 Go. Le script conserve ces qualifications et les extrapolations par borne. Une borne dépassant la capacité exclut le centre et la borne concernés des résultats compatibles. Les valeurs mathématiques restent disponibles séparément. À 16 000 tokens, les deux bornes passent le contrôle de mémoire moyenne hypothétique. La distribution réelle des séquences et le matériel réel restent inconnus.
+
+Les limites de contexte et de sortie documentées sont vérifiées séparément à partir des références fournisseurs enregistrées dans le script. Elles ne démontrent pas la disponibilité mémoire. Les tarifs du 15 décembre sont figés dans le snapshot du script, indépendamment du catalogue courant.
 
 Le facteur régional transforme la même énergie en carbone. À 19,25 MWh, le proxy US produit 6,74 t et le facteur FR 385 kg. L'eau US reste un proxy indirect ; aucun facteur d'eau directe n'est supposé.
 
@@ -213,6 +217,10 @@ valeur éditoriale affichée
 ```
 
 Les calculs conservent suffisamment de précision pour rester reproductibles. Les synthèses utilisent des ordres de grandeur simples.
+
+#### HISTORY — convention du scénario 35 Md
+
+Les paragraphes suivants décrivent les anciens affichages du scénario 35 Md. Pour 2027, les calculs conservent leur précision et les résultats affichés sont arrondis directement à la précision indiquée, sans arrondir préalablement l'énergie.
 
 Ainsi, le scénario central est calculé autour de **10,5 MWh**, mais est présenté dans le texte comme **≈ 10 MWh**.
 
