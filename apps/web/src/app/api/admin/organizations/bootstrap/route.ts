@@ -10,12 +10,12 @@ export const runtime = "nodejs";
 type BootstrapQueueRow = {
   entry_id: string;
   organization_name: string;
-  organization_type: "entreprise" | "commerce";
+  organization_type: "entreprise" | "commerce" | "association";
   legal_identity: string | null;
   submitted_by_clerk_id: string;
 };
 // Explicit administrator verification, separate from ordinary partner publication.
-const schema = z.object({ entryId: z.string().trim().min(1).max(255), organizerRef: z.string().trim().min(1).max(255), mandateVerified: z.literal(true), requestId: z.string().uuid() }).strict();
+const schema = z.object({ entryId: z.string().trim().min(1).max(255), organizerRef: z.string().trim().min(1).max(255), mandateVerified: z.literal(true), cleanMyMapFounderVerified: z.boolean().optional(), requestId: z.string().uuid() }).strict();
 // Justification: mandate and applicant identity data must never enter a shared cache.
 function json(body: unknown, status = 200) { return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } }); }
 
@@ -62,17 +62,24 @@ export async function POST(request: Request) {
   if (!parsed.success) return json({ error: "Mandat vérifié et référence obligatoires." }, 400);
   try {
     const client = getSupabaseServerClient(true);
-    const organizer = await resolveActionOrganizer({ supabase: client, organizerType: "company", organizerId: parsed.data.organizerRef });
-    if (organizer.organizerId !== parsed.data.organizerRef) return json({ error: "Référence non vérifiée." }, 409);
     const entry = await client.from("partner_annuaire_entries").select("source_request_id,publication_status").eq("id", parsed.data.entryId).maybeSingle();
     if (entry.error) return json({ error: "Source indisponible." }, 503);
     if (!entry.data || entry.data.publication_status !== "accepted") return json({ error: "Mandat non admissible." }, 409);
-    const source = await client.from("partner_onboarding_requests").select("submitted_by_user_id,status,organization_type,legal_identity").eq("id", entry.data.source_request_id).maybeSingle();
+    const source = await client.from("partner_onboarding_requests").select("submitted_by_user_id,status,organization_type,legal_identity,organization_name").eq("id", entry.data.source_request_id).maybeSingle();
     if (source.error) return json({ error: "Source indisponible." }, 503);
-    if (!source.data || source.data.status !== "accepted" || !["entreprise","commerce"].includes(source.data.organization_type) || source.data.legal_identity !== organizer.organizerId) return json({ error: "Mandat non admissible." }, 409);
+    if (!source.data || source.data.status !== "accepted" || !["entreprise","commerce","association"].includes(source.data.organization_type) || source.data.legal_identity !== parsed.data.organizerRef) return json({ error: "Mandat non admissible." }, 409);
+    if (parsed.data.cleanMyMapFounderVerified && source.data.organization_name.trim().toLowerCase() !== "cleanmymap") return json({ error: "Identité incompatible." }, 409);
+    const organizer = await resolveActionOrganizer({ supabase: client, organizerType: source.data.organization_type === "association" ? "association" : "company", organizerId: parsed.data.organizerRef });
+    if (organizer.organizerId !== parsed.data.organizerRef) return json({ error: "Référence non vérifiée." }, 409);
     await (await clerkClient()).users.getUser(source.data.submitted_by_user_id);
     const { data, error } = await client.rpc("bootstrap_organization", { p_entry: parsed.data.entryId, p_ref: organizer.organizerId, p_actor: access.userId, p_request: parsed.data.requestId });
     if (error) return json({ error: "Activation non aboutie." }, error.code === "42501" ? 403 : error.code === "23505" || error.code === "22023" ? 409 : 503);
+    if (parsed.data.cleanMyMapFounderVerified) {
+      const seeded = await client.rpc("initialize_cleanmymap_environmental_report", {
+        p_org: data, p_admin: access.userId, p_owner: source.data.submitted_by_user_id,
+      });
+      if (seeded.error) return json({ error: "Initialisation du bilan indisponible. Réessayer après vérification." }, 409);
+    }
     return json({ organizationId: data });
   } catch { return json({ error: "Activation non aboutie." }, 503); }
 }

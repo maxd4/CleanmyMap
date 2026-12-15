@@ -123,7 +123,8 @@ describe("admin organization bootstrap mandate boundary", () => {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(requestBody),
     }));
     expect(response.status).toBe(409);
-    expect(mocks.from).not.toHaveBeenCalled();
+    expect(mocks.from).toHaveBeenCalledWith("partner_annuaire_entries");
+    expect(mocks.getUser).not.toHaveBeenCalled();
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 

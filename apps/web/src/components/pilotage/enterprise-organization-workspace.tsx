@@ -6,6 +6,7 @@ import { OrganizationCollectionsPanel } from "@/components/pilotage/organization
 import { OrganizationCollectionParticipation } from "@/components/pilotage/organization-collection-participation";
 import { ActionCreationShell } from "@/components/actions/action-creation-shell";
 import type { ActionCreationShellProps } from "@/components/actions/action-creation-shell.types";
+import { OrganizationEnvironmentalReports } from "@/components/pilotage/organization-environmental-reports";
 import { OrganizationRseReportsPanel } from "@/components/pilotage/organization-rse-reports-panel";
 import { OrganizationOverviewPanel } from "@/components/pilotage/organization-overview-panel";
 import { OrganizationCampaignsPanel } from "@/components/pilotage/organization-campaigns-panel";
@@ -133,6 +134,7 @@ export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationConte
         {activeTab === "campaigns" ? <OrganizationCampaignsPanel workspace={workspace} locale={locale} busy={busy} onMutate={(organizationId,command)=>void mutate(organizationId,command)} /> : null}
       </section>
       <section role="tabpanel" id="enterprise-panel-reports" aria-labelledby="enterprise-tab-reports" hidden={activeTab!=="reports"}>
+        {activeTab === "reports" && <OrganizationEnvironmentalReports key={selected} organizationId={selected} locale={locale} canManage={workspace.role === "owner" || workspace.role === "manager"} />}
         {activeTab === "reports" ? <OrganizationRseReportsPanel key={`${selected}|${workspace.site_id ?? ""}`} locale={locale} active organizationId={selected} workspace={workspace} siteId={siteId} onSiteChange={setSiteId} campaignId={campaignId} onCampaignChange={setCampaignId} from={from} onFromChange={setFrom} to={to} onToChange={setTo} /> : null}
       </section><section role="tabpanel" id="enterprise-panel-opportunities" aria-labelledby="enterprise-tab-opportunities" hidden={activeTab!=="opportunities"}>{activeTab === "opportunities" ? <EnterpriseOpportunitiesPanel locale={locale} /> : null}</section><section role="tabpanel" id="enterprise-panel-communication" aria-labelledby="enterprise-tab-communication" hidden={activeTab!=="communication"}>{activeTab === "communication" ? <EnterpriseCommunicationPanel workspace={workspace} locale={locale} onOpenReports={() => setActiveTab("reports")} /> : null}</section></>:null}
   </div>;

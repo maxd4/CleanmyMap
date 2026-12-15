@@ -8,7 +8,7 @@ type Application = {
   entryId: string;
   organizationName: string;
   legalIdentity: string | null;
-  organizationType: "entreprise" | "commerce";
+  organizationType: "entreprise" | "commerce" | "association";
   applicantEmail: string | null;
   applicantAccountAvailable: boolean;
 };
@@ -19,6 +19,7 @@ export function OrganizationBootstrapReviewPanel({ locale = "fr" }: { locale?: "
   const [selectedId, setSelectedId] = useState("");
   const [organizerRef, setOrganizerRef] = useState("");
   const [mandateVerified, setMandateVerified] = useState(false);
+  const [founderVerified, setFounderVerified] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -59,13 +60,14 @@ export function OrganizationBootstrapReviewPanel({ locale = "fr" }: { locale?: "
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entryId: selected.entryId, organizerRef: organizerRef.trim(), mandateVerified: true, requestId: crypto.randomUUID() }),
+        body: JSON.stringify({ entryId: selected.entryId, organizerRef: organizerRef.trim(), mandateVerified: true, cleanMyMapFounderVerified: founderVerified, requestId: crypto.randomUUID() }),
       });
       if (!response.ok) throw new Error(copy.refused);
       setApplications((current) => current.filter((application) => application.entryId !== selected.entryId));
       setSelectedId("");
       setOrganizerRef("");
       setMandateVerified(false);
+      setFounderVerified(false);
       setMessage(copy.success);
     } catch {
       setError(copy.refused);
@@ -85,6 +87,7 @@ export function OrganizationBootstrapReviewPanel({ locale = "fr" }: { locale?: "
         setSelectedId(nextId);
         setOrganizerRef(applications.find((application) => application.entryId === nextId)?.legalIdentity ?? "");
         setMandateVerified(false);
+        setFounderVerified(false);
         setError("");
       }}>
         <option value="">{copy.choose}</option>
@@ -107,6 +110,11 @@ export function OrganizationBootstrapReviewPanel({ locale = "fr" }: { locale?: "
         <input type="checkbox" checked={mandateVerified} disabled={busy || !selected.applicantAccountAvailable} onChange={(event) => setMandateVerified(event.target.checked)} />
         <span>{copy.verify}</span>
       </label>
+      {selected.organizationName.trim().toLowerCase() === "cleanmymap" && <label className="flex items-start gap-2">
+        <input type="checkbox" checked={founderVerified} disabled={busy || !selected.applicantAccountAvailable}
+          onChange={event => setFounderVerified(event.target.checked)} />
+        <span>{isEn ? "I verified that the applicant is the CleanMyMap founder and authorize publication of the 2027 scenario." : "J’ai vérifié que le déposant est le fondateur de CleanMyMap et j’autorise la publication du scénario 2027."}</span>
+      </label>}
       <CmmButton type="submit" disabled={busy || !selected.applicantAccountAvailable || !mandateVerified || !organizerRef.trim()}>
         {busy ? copy.loading : copy.activate}
       </CmmButton>

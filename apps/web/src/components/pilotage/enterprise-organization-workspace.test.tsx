@@ -4,6 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EnterpriseOrganizationWorkspace } from "./enterprise-organization-workspace";
 
+vi.mock("@/components/pilotage/organization-environmental-reports", () => ({ OrganizationEnvironmentalReports: () => null }));
+
 vi.mock("@/components/actions/action-creation-shell", () => ({
   ActionCreationShell: ({ organizationLink, initialActionId, initialSpace }: { organizationLink?: { organizationId: string; siteId: string | null }; initialActionId?: string; initialSpace?: string }) => createElement("output", { "data-testid": "action-creation-context", "data-organization": organizationLink?.organizationId ?? "", "data-site": organizationLink?.siteId ?? "central", "data-action": initialActionId ?? "", "data-space": initialSpace ?? "" }),
 }));

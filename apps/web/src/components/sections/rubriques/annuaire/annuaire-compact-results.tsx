@@ -30,6 +30,7 @@ export function AnnuaireCompactResults({
   const rows = entities ? entities.map(entity => ({ id: entity.id, name: entity.name, detail: entity.publicAddressLabel ?? entity.indicators.activityScopeLabel })) : entries.map(entry => ({ id: entry.id, name: entry.name, detail: formatAnnuaireCoverage(entry) }));
   return (
     <div className="min-w-0 space-y-3">
+      <a href="/bilans-environnementaux-publics" className="underline">{fr ? "Bilans environnementaux publics" : "Public environmental reports"}</a>
       <ul
         aria-label={fr ? "Résultats de l'annuaire" : "Directory results"}
         className="m-0 flex list-none flex-col gap-2 p-0"
@@ -54,6 +55,7 @@ export function AnnuaireCompactResults({
                 {entry.detail}
               </span>
             </button>
+            {!entities && <a className="text-sm underline" href={"/bilans-environnementaux-publics?entryId=" + encodeURIComponent(entry.id)}>{fr ? "Bilans publics" : "Public reports"}</a>}
           </li>
         ))}
       </ul>
