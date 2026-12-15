@@ -1,6 +1,6 @@
 # Extension transversale de la gamification
 
-**Statut : réception en cours.** La politique, les neuf collections et les neuf jalons `engagement-expansion-v1` sont intégrés au runtime et relèvent de `CURRENT`; l'économie et la persistance transactionnelle restent en validation. Les extensions conditionnelles décrites plus bas restent `PLAN` tant que leur preuve métier propre n'existe pas. La réception demeure distincte de celle du moteur. Aucune reconstruction globale de production, mutation de progression en production, migration ou activation conditionnelle n'est autorisée par ce document.
+**Statut : réception en cours.** La politique et ses neuf collections et neuf jalons ont rejoint le runtime, désormais `engagement-expansion-v2`. Les copies candidates v1 et leur manifeste ont été retirés après vérification de leur remplacement et des tests de l'owner courant. L'économie et la persistance transactionnelle restent en validation. Les extensions conditionnelles décrites plus bas restent `PLAN` tant que leur preuve métier propre n'existe pas. La réception demeure distincte de celle du moteur. Aucune reconstruction globale de production, mutation de progression en production, migration ou activation conditionnelle n'est autorisée par ce document.
 
 ## Objectif et arbitrages
 
@@ -8,14 +8,13 @@ Couvrir toutes les familles fonctionnelles, mais récompenser les résultats uti
 
 Les montants proposés sont une décision de conception, pas une mesure d'impact ou d'efficacité de rétention. Les trois nouveaux bonus récurrents sont plafonnés ensemble à +0,5 XP par action au franchissement d'un palier ; le premier palier vaut zéro pour ne pas doubler les one-shot existants. Les bonus terrain historiques et les XP de base sont préservés. Les quatre nouveaux jalons XP sont plafonnés par conception à +2,5 XP au total par compte, réconciliables. Les autres collections/jalons ne donnent pas d'XP supplémentaire. Vérifier sur un échantillon synthétique et sur des dry-runs autorisés que l'économie et les niveaux restent proportionnés ; aucune calibration empirique n'est acquise.
 
-## Jalon 1 : politique candidate déjà produite
+## Jalon 1 : politique reçue
 
-Deux fichiers complets, nouveaux, à intégrer dans l'owner existant (pas un deuxième moteur) :
-
-| Candidat relatif à candidates/ | Destination | Base |
-|---|---|---|
-| apps/web/src/lib/gamification/progression/engagement-expansion-policy.ts | même chemin hors candidates/ | nouveau |
-| apps/web/src/lib/gamification/progression/engagement-expansion-policy.test.ts | même chemin hors candidates/ | nouveau |
+La politique courante et ses tests sont détenus par
+[`engagement-expansion-policy.ts`](../../../apps/web/src/lib/gamification/progression/engagement-expansion-policy.ts).
+Le contrat économique a évolué depuis le candidat v1. Le test ciblé de l'owner
+v2 passe avec 10 scénarios. Les décisions conditionnelles restent suivies par
+[l’inventaire produit](../../product/gamification-inventory.md).
 
 `ENGAGEMENT_COLLECTIONS` et `ENGAGEMENT_MILESTONES` sont l'unique définition candidate des 18 mécaniques. Les montants, identités et conditions sont directement dans le code ; ne pas recopier un autre registre de valeurs. Les neuf collections sont illimitées au sens produit : 1, 3, 5, 10, 20, puis tous les 10. Les budgets de preuve sont une borne de sécurité de lecture, pas un plafond économique silencieux. Une famille affiche le badge actuel, le prochain, le rang et le nombre restant ; l'album ne matérialise pas une infinité d'objets UI.
 

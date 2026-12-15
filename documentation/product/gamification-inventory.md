@@ -38,7 +38,7 @@ modération`, `Première validation de participation`, `Première correction
 d’impact justifiée` et `Modérateur polyvalent`. Les autres idées de cet
 inventaire restent descriptives et ne sont pas des mécanismes CURRENT.
 
-L'extension runtime `engagement-expansion-v1` est `CURRENT` pour ses neuf
+L'extension runtime `engagement-expansion-v2` est `CURRENT` pour ses neuf
 collections (`mobilisation`, `mesures`, `tri`, `formalites`, `parcours`,
 `parrainage`, `bugs`, `idees`, `ameliorations`) et ses neuf jalons one-shot
 (`terrain_cartographie`, `terrain_apprentissage`, `bilan_complet`,

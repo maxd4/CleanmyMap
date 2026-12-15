@@ -9,7 +9,7 @@ recopie ni les seuils de progression ni les familles de badges.
 
 ## Contrats CURRENT
 
-- L'extension `engagement-expansion-v1` ajoute neuf collections privées et
+- L'extension `engagement-expansion-v2` ajoute neuf collections privées et
   neuf jalons au registre/réconciliateur existants. Les preuves viennent des
   owners action, participation, géométrie, zone, apprentissage, parrainage et
   feedback ; aucune preuve d'interface n'est générée. La projection expose les
