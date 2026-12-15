@@ -147,7 +147,7 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
   }
 
   return <div className="grid gap-6">
-    <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-quick-title">
+    <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby={unifiedAction ? undefined : "personal-ai-quick-title"} aria-label={unifiedAction ? (isFrench ? "Modèle et utilisation" : "Model and usage") : undefined}>
       {!unifiedAction && <><p className="text-sm font-bold uppercase tracking-wide text-rose-700">Sans facture ni tokens</p><h2 id="personal-ai-quick-title" className="mt-1 text-xl font-black text-slate-950">Estimation rapide</h2><p className="mt-2 max-w-3xl text-sm text-slate-700">Décrivez votre usage sans prompt ni compte fournisseur. Les longueurs restent des caractères visibles déclarés; elles ne sont pas converties en tokens.</p></>}
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <PersonalAiModelSelection locale={isFrench ? "fr" : "en"} compact={unifiedAction} environment={form.execution ?? "CLOUD"} publisher={modelCreator ?? compatibleAiPublisher(form.modelCanonical, form.provider ?? quickChatProviderFor(form.chatbot))} modelId={form.modelCanonical ?? ""} access={form.access ?? "UNKNOWN"} reasoning={form.modelReasoningLevel ?? ""} applicationName={form.applicationName ?? ""} professionalProfile={(form.professionalProfile ?? "") as AiProfessionalProfile | ""} onEnvironment={(execution) => { setField("execution", execution); setField("access", execution === "LOCAL" ? "LOCAL_OWNED" : "UNKNOWN"); }} onPublisher={setModelCreator} onModel={(modelId) => { setField("modelCanonical", modelId || null); if (modelId) { const publisher = compatibleAiPublisher(modelId, "MANUAL"); setModelCreator(publisher); setField("provider", aiProviderForPublisher(publisher)); } else { setField("provider", quickChatProviderFor(form.chatbot)); } setField("modelReasoningLevel", null); }} onAccess={(access) => setField("access", access)} onReasoning={(value) => setField("modelReasoningLevel", value || null)} onApplicationName={(value) => setField("applicationName", value || null)} onProfessionalProfile={(value) => setField("professionalProfile", value || null)} />
@@ -158,52 +158,57 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
             if (!form.modelCanonical) setField("provider", quickChatProviderFor(chatbot));
             if (chatbot !== "OTHER") setField("chatbotLabel", null);
           }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">
-            <option value="UNKNOWN">Je ne sais pas</option><option value="CHATGPT">ChatGPT</option><option value="CLAUDE">Claude</option><option value="GEMINI">Gemini</option><option value="COPILOT">Copilot</option><option value="MISTRAL">Mistral</option><option value="PERPLEXITY">Perplexity</option><option value="OTHER">Autre</option>
+            <option value="UNKNOWN">{isFrench ? "Je ne sais pas" : "I don’t know"}</option><option value="CHATGPT">ChatGPT</option><option value="CLAUDE">Claude</option><option value="GEMINI">Gemini</option><option value="COPILOT">Copilot</option><option value="MISTRAL">Mistral</option><option value="PERPLEXITY">Perplexity</option><option value="OTHER">{isFrench ? "Autre" : "Other"}</option>
           </select>
         </label>
-        {form.chatbot === "OTHER" ? <label className="grid gap-1 text-sm text-slate-800">Nom du chatbot (facultatif)
+        {form.chatbot === "OTHER" ? <label className="grid gap-1 text-sm text-slate-800">{isFrench ? "Nom du chatbot (facultatif)" : "Chatbot name (optional)"}
           <input maxLength={80} value={form.chatbotLabel ?? ""} onChange={(event) => setField("chatbotLabel", event.target.value || null)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950" />
         </label> : null}
+        <label className="grid gap-1 text-sm text-slate-800">{isFrench ? "Fréquence approximative" : "Approximate frequency"}
+          <select value={form.frequency} onChange={(event) => setField("frequency", event.target.value as FormState["frequency"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">
+            <option value="UNKNOWN">{isFrench ? "Je ne sais pas" : "I don’t know"}</option><option value="OCCASIONAL">{isFrench ? "Occasionnelle" : "Occasional"}</option><option value="WEEKLY">{isFrench ? "Environ une fois par semaine" : "About once a week"}</option><option value="SEVERAL_WEEKLY">{isFrench ? "Plusieurs fois par semaine" : "Several times a week"}</option><option value="DAILY">{isFrench ? "Chaque jour" : "Every day"}</option><option value="MULTIPLE_DAILY">{isFrench ? "Plusieurs fois par jour" : "Several times a day"}</option>
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm text-slate-800">{isFrench ? "Nombre d’échanges sur cette période (facultatif)" : "Number of exchanges in this period (optional)"}
+          <input type="number" min="0" step="1" value={form.exchanges ?? ""} onChange={(event) => setField("exchanges", parseOptionalInteger(event.target.value))} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950" />
+        </label>
+        <details open={unifiedAction ? undefined : true} className="rounded-lg border border-slate-200 p-3 sm:col-span-2">
+        <summary className="cursor-pointer font-semibold text-slate-900">{isFrench ? "Période et paramètres avancés" : "Period and advanced settings"}</summary>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
         <label className="flex items-center gap-2 text-sm text-slate-800"><input type="checkbox" checked={form.periodUnknown} onChange={(event) => {
           setField("periodUnknown", event.target.checked);
           if (event.target.checked) { setField("periodStart", ""); setField("periodEnd", ""); }
-        }} /> Je ne sais pas la période
+        }} /> {isFrench ? "Je ne sais pas la période" : "I don’t know the period"}
         </label>
-        <label className="grid gap-1 text-sm text-slate-800">Période (début inclus, fin exclue)
+        <label className="grid gap-1 text-sm text-slate-800">{isFrench ? "Début de l’activité (UTC, inclus)" : "Period start (UTC, inclusive)"}
           <input type="date" disabled={form.periodUnknown} value={form.periodStart} onChange={(event) => { setField("periodStart", event.target.value); setField("periodUnknown", false); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950 disabled:bg-slate-100" />
         </label>
-        <label className="grid gap-1 text-sm text-slate-800">Fin de période (UTC)
+        <label className="grid gap-1 text-sm text-slate-800">{isFrench ? "Fin de période (UTC, exclue)" : "Period end (UTC, exclusive)"}
           <input type="date" disabled={form.periodUnknown} value={form.periodEnd} onChange={(event) => { setField("periodEnd", event.target.value); setField("periodUnknown", false); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950 disabled:bg-slate-100" />
         </label>
-        <label className="grid gap-1 text-sm text-slate-800">Fréquence approximative
-          <select value={form.frequency} onChange={(event) => setField("frequency", event.target.value as FormState["frequency"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">
-            <option value="UNKNOWN">Je ne sais pas</option><option value="OCCASIONAL">Occasionnelle</option><option value="WEEKLY">Environ une fois par semaine</option><option value="SEVERAL_WEEKLY">Plusieurs fois par semaine</option><option value="DAILY">Chaque jour</option><option value="MULTIPLE_DAILY">Plusieurs fois par jour</option>
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm text-slate-800">Nombre d’échanges sur cette période (facultatif)
-          <input type="number" min="0" step="1" value={form.exchanges ?? ""} onChange={(event) => setField("exchanges", parseOptionalInteger(event.target.value))} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950" />
-        </label>
-        <label className="grid gap-1 text-sm text-slate-800">Longueur habituelle d’une question, en caractères (facultatif)
+        <label className="grid gap-1 text-sm text-slate-800">{isFrench ? "Longueur habituelle d’une question, en caractères (facultatif)" : "Typical question length, in characters (optional)"}
           <input type="number" min="0" max="1000000" step="1" value={form.questionCharacters ?? ""} onChange={(event) => setField("questionCharacters", parseOptionalInteger(event.target.value))} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950" />
         </label>
-        <label className="grid gap-1 text-sm text-slate-800">Longueur habituelle d’une réponse, en caractères (facultatif)
+        <label className="grid gap-1 text-sm text-slate-800">{isFrench ? "Longueur habituelle d’une réponse, en caractères (facultatif)" : "Typical answer length, in characters (optional)"}
           <input type="number" min="0" max="1000000" step="1" value={form.answerCharacters ?? ""} onChange={(event) => setField("answerCharacters", parseOptionalInteger(event.target.value))} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950" />
         </label>
-        <label className="grid gap-1 text-sm text-slate-800">Offre utilisée (n’influence pas le calcul énergétique)
+        <label className="grid gap-1 text-sm text-slate-800">{isFrench ? "Offre utilisée (n’influence pas le calcul énergétique)" : "Plan used (does not affect energy calculation)"}
           <select value={form.accessMode} onChange={(event) => setField("accessMode", event.target.value as FormState["accessMode"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">
-            <option value="UNKNOWN">Je ne sais pas</option><option value="FREE">Gratuite</option><option value="SUBSCRIPTION">Abonnement</option>
+            <option value="UNKNOWN">{isFrench ? "Je ne sais pas" : "I don’t know"}</option><option value="FREE">{isFrench ? "Gratuite" : "Free"}</option><option value="SUBSCRIPTION">{isFrench ? "Abonnement" : "Subscription"}</option>
           </select>
         </label>
-        {(["imageUse", "audioUse"] as const).map((field) => <label key={field} className="grid gap-1 text-sm text-slate-800">{field === "imageUse" ? "Utilisation d’images" : "Utilisation audio"}
+        {(["imageUse", "audioUse"] as const).map((field) => <label key={field} className="grid gap-1 text-sm text-slate-800">{field === "imageUse" ? (isFrench ? "Utilisation d’images" : "Image use") : (isFrench ? "Utilisation audio" : "Audio use")}
           <select value={form[field] === null ? "UNKNOWN" : form[field] ? "YES" : "NO"} onChange={(event) => setField(field, event.target.value === "UNKNOWN" ? null : event.target.value === "YES")} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">
-            <option value="UNKNOWN">Je ne sais pas</option><option value="YES">Oui, non quantifiable ici</option><option value="NO">Non</option>
+            <option value="UNKNOWN">{isFrench ? "Je ne sais pas" : "I don’t know"}</option><option value="YES">{isFrench ? "Oui, non quantifiable ici" : "Yes, not quantifiable here"}</option><option value="NO">{isFrench ? "Non" : "No"}</option>
           </select>
         </label>)}
-        <label className="grid gap-1 text-sm text-slate-800">Simulation régionale séparée (hypothétique)
+        <label className="grid gap-1 text-sm text-slate-800">{isFrench ? "Simulation régionale séparée (hypothétique)" : "Separate regional simulation (hypothetical)"}
           <select value={form.hypotheticalRegion} onChange={(event) => setField("hypotheticalRegion", event.target.value as FormState["hypotheticalRegion"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">
-            <option value="UNKNOWN">Aucune région hypothétique</option><option value="FR">France — simulation</option><option value="US">États-Unis — simulation</option>
+            <option value="UNKNOWN">{isFrench ? "Aucune région hypothétique" : "No hypothetical region"}</option><option value="FR">France — simulation</option><option value="US">{isFrench ? "États-Unis — simulation" : "United States — simulation"}</option>
           </select>
         </label>
+        </div>
+        </details>
       </div>
       <div className="mt-5 flex flex-wrap gap-3">
         <button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">{unifiedAction ? (isFrench ? "Calculer mon empreinte" : "Calculate my footprint") : (isFrench ? "Calculer sans compte" : "Calculate without an account")}</button>
@@ -235,8 +240,8 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
         <h3 id="personal-ai-reference-simulation-title" className="text-lg font-black text-slate-950">Simulation indépendante : 1 million de tokens hypothétiques</h3>
         <p className="mt-2 text-sm text-slate-700">Cette simulation n’est pas déduite de vos échanges et ne représente pas votre consommation. Les scénarios bas, central et haut sont des sensibilités, pas des bornes garanties. Région de la simulation : {result.referenceSimulation.region === "UNKNOWN" ? "inconnue — aucune hypothèse géographique" : `${result.referenceSimulation.region} — hypothèse choisie`}.</p>
         <dl className="mt-4 grid gap-3 sm:grid-cols-3">{result.referenceSimulation.scenarios.map(({ scenario, factorId, factorVersion, estimate }) => <div key={scenario} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="font-bold capitalize text-slate-950">{scenario}</dt><dd className="mt-2 text-sm text-slate-700">Énergie site : {number(estimate.physicalTotals.facilityEnergyKwh)} kWh<br />CO₂e opérationnel : {number(estimate.physicalTotals.operationalKgCo2e)} kg<br />Eau directe : {number(estimate.physicalTotals.directWaterLiters)} L<br />Eau indirecte : {number(estimate.physicalTotals.indirectWaterLiters)} L</dd><dd className="mt-2 text-xs text-slate-600">Facteur {factorId}@{factorVersion}; méthode {estimate.methodologyTrace.version}.</dd></div>)}</dl>
-        {result.referenceSimulation.scenarios.filter(({ scenario }) => scenario === "low").map(({ estimate }) => <OpenAiDirectWaterReference key="low" estimate={estimate} isFrench />)}
-        {result.referenceSimulation.scenarios.filter(({ scenario }) => scenario === "central").map(({ estimate }) => <AiClimateContributionsPanel key="central" estimate={estimate} isFrench />)}
+        {result.referenceSimulation.scenarios.filter(({ scenario }) => scenario === "low").map(({ estimate }) => <OpenAiDirectWaterReference key="low" estimate={estimate} isFrench={isFrench} />)}
+        {result.referenceSimulation.scenarios.filter(({ scenario }) => scenario === "central").map(({ estimate }) => <AiClimateContributionsPanel key="central" estimate={estimate} isFrench={isFrench} />)}
         <p className="mt-3 text-xs text-slate-600">Les émissions dépendent uniquement de la région hypothétique et des facteurs disponibles; toute région ou tout facteur inconnu conserve le résultat correspondant à NA. Aucune conformité EcoLogits ni compensation n’est revendiquée.</p>
       </CmmCard>
       </details>

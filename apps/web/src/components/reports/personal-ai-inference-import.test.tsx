@@ -34,6 +34,20 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); container.remove(); Reflect.deleteProperty(File.prototype, "text"); vi.unstubAllGlobals(); });
 
 describe("PersonalAiInferenceImport", () => {
+  it("waits for the calculation action in the unified flow and clears results for a new file", async () => {
+    await act(async () => root.render(<PersonalAiInferenceImport isFrench={false} requireCalculation />));
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { configurable: true, value: [new File(["local"], "calls.jsonl")] });
+    await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(container.querySelector("[data-testid=personal-ai-result-summary]")).toBeNull();
+    const calculate = [...container.querySelectorAll("button")].find(button => button.textContent === "Calculate my footprint")!;
+    await act(async () => calculate.click());
+    expect(container.querySelector("[data-testid=personal-ai-result-summary]")?.textContent).toContain("Carbon footprint");
+    expect(container.textContent).toContain("Waste collection equivalence");
+    Object.defineProperty(input, "files", { configurable: true, value: [] });
+    await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(container.querySelector("[data-testid=personal-ai-result-summary]")).toBeNull();
+  });
   it("parses explicit call identities locally and offers only redacted export", async () => {
     const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
     await act(async () => root.render(<PersonalAiInferenceImport isFrench />));

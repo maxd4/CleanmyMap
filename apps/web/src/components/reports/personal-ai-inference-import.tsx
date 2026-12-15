@@ -2,24 +2,32 @@
 
 import { useRef, useState } from "react";
 import { estimatePhysicalInferences, exportRedactedInferenceRecords, parseCodexInferenceTraceJsonl, parseRedactedInferenceExport, type PhysicalInferenceReport } from "@/lib/environmental-impact-estimator/cleanmymap-request-usage";
+import { PersonalAiResultCards } from "./personal-ai-result-cards";
 
 const MAX_BYTES = 10_000_000;
-export function PersonalAiInferenceImport({ isFrench }: { isFrench: boolean }) {
+export function PersonalAiInferenceImport({ isFrench, requireCalculation = false }: { isFrench: boolean; requireCalculation?: boolean }) {
   const [report, setReport] = useState<PhysicalInferenceReport | null>(null);
+  const [pending, setPending] = useState<ReturnType<typeof parseRedactedInferenceExport> | null>(null);
   const [redacted, setRedacted] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
   const fr = isFrench;
+  function calculate(inputs: ReturnType<typeof parseRedactedInferenceExport>) {
+    try {
+      const next = estimatePhysicalInferences(inputs);
+      setReport(next); setRedacted(exportRedactedInferenceRecords(next.records));
+    } catch { setError(fr ? "Export local expurgé non reconnu ou invalide; aucun contenu n'a été transmis." : "Redacted local export is unrecognized or invalid; no content was transmitted."); }
+  }
   async function load(file?: File) {
     const version = ++generation.current;
-    setReport(null); setRedacted(null); setError(null);
+    setReport(null); setPending(null); setRedacted(null); setError(null);
     if (!file) return;
     if (file.size > MAX_BYTES) { setError(fr ? "Fichier trop volumineux (10 Mo maximum)." : "File too large (10 MB maximum)."); return; }
     try {
       const inputs = file.name.toLowerCase().endsWith(".jsonl") ? parseCodexInferenceTraceJsonl(await file.text()) : parseRedactedInferenceExport(JSON.parse(await file.text()) as unknown);
       if (generation.current !== version) return;
-      const next = estimatePhysicalInferences(inputs);
-      setReport(next); setRedacted(exportRedactedInferenceRecords(next.records));
+      if (requireCalculation) setPending(inputs);
+      else calculate(inputs);
     } catch { if (generation.current === version) setError(fr ? "Export local expurgé non reconnu ou invalide; aucun contenu n'a été transmis." : "Redacted local export is unrecognized or invalid; no content was transmitted."); }
   }
   const percent = (n: number) => new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { style: "percent", maximumFractionDigits: 1 }).format(n);
@@ -34,8 +42,13 @@ export function PersonalAiInferenceImport({ isFrench }: { isFrench: boolean }) {
   return <section className="space-y-3" aria-label={fr ? "Données par requête" : "Per-request data"}>
     <p className="text-sm">{fr ? "Import local d'un export expurgé contenant uniquement des identifiants d'inférence, dates, modèles, compteurs et métadonnées techniques. Les sessions, tours et réponses avec outils ne sont pas interprétés comme des inférences." : "Locally import a redacted export containing only inference IDs, dates, models, counters and technical metadata. Sessions, turns and tool responses are not treated as inferences."}</p>
     <label className="grid gap-1 text-sm">{fr ? "Trace Codex ou export expurgé (JSONL/JSON)" : "Codex trace or redacted export (JSONL/JSON)"}<input type="file" accept="application/json,.json,.jsonl,application/x-ndjson" onChange={event => void load(event.currentTarget.files?.[0])} /></label>
+    {requireCalculation && pending && !report && <button type="button" className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white" onClick={() => calculate(pending)}>{fr ? "Calculer mon empreinte" : "Calculate my footprint"}</button>}
     {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
-    {report && <div className="space-y-2 text-sm" role="status">
+    {report && requireCalculation && <>
+      <PersonalAiResultCards locale={fr ? "fr" : "en"} energyKwh={report.energy ? report.energy.facilityJ / 3_600_000 : null} carbonKg={null} waterLiters={null} method={report.energy ? "cleanmymap" : "unknown"} methodLabel={report.energy ? (fr ? "Scénario hybride de référence GH200" : "GH200 reference hybrid scenario") : "NA"} fallbackReason={fr ? "Couverture limitée aux requêtes calculables ; carbone et eau non qualifiés." : "Coverage is limited to calculable requests; carbon and water are unqualified."}/>
+      <section className="rounded-2xl border border-sky-300 bg-sky-50 p-4 text-sky-950"><h3 className="font-bold">{fr ? "Équivalence en collecte de déchets" : "Waste collection equivalence"}</h3><p className="mt-2 text-sm">{fr ? "Indisponible sans cible carbone qualifiée. Cette comparaison ne constitue pas une compensation environnementale." : "Unavailable without a qualified carbon target. This comparison is not an environmental offset."}</p></section>
+    </>}
+    {report && <details open={!requireCalculation || undefined} className="space-y-2"><summary className="cursor-pointer font-semibold">{fr ? "Couverture et détails scientifiques" : "Coverage and scientific details"}</summary><div className="space-y-2 text-sm" role="status">
       <p>{fr ? "Couverture de ce fichier seulement · inférences explicitement identifiées" : "This file only · explicitly identified inferences"}: {report.records.length} · {fr ? "modèles inconnus" : "unknown models"}: {report.unknownModelCount} · {fr ? "architectures non calculables" : "unmodelled architectures"}: {report.unresolvedArchitectureCount} · {fr ? "doublons exacts ignorés" : "exact duplicates ignored"}: {report.duplicatesIgnored} · {fr ? "identifiants contradictoires exclus" : "conflicting IDs excluded"}: {report.conflictingIds.length}</p>
       {report.qualifications.length > 0 && <p>{fr ? "Qualifications scientifiques manquantes ou limites : " : "Scientific qualifications or limits: "}{report.qualifications.map((qualification) => ({ COMPLETE_RESULT: fr ? "résultat énergétique complet" : "complete energy result", PARTIAL_RESULT: fr ? "résultat énergétique partiel" : "partial energy result", INCOMPLETE_COUNTERS: fr ? "compteurs incomplets" : "incomplete counters", UNRESOLVED_ARCHITECTURE: fr ? "dimensions ou version d’architecture non résolues" : "architecture dimensions or version unresolved", MODEL_VERSION_MISMATCH: fr ? "version importée différente du modèle catalogué" : "imported version differs from catalogued model", UNSUPPORTED_ATTENTION_ARCHITECTURE: fr ? "attention MLA, sparse, locale ou hybride hors modèle" : "MLA, sparse, local or hybrid attention out of scope", UNSUPPORTED_REFERENCE_ATTENTION_GEOMETRY: fr ? "projection Q distincte de d_model : transfert des équations non démontré (NA)" : "Q projection differs from d_model: equation transfer not demonstrated (NA)", IMPORT_CONTRADICTS_CANONICAL_ARCHITECTURE: fr ? "métadonnées importées contradictoires avec l’architecture canonique" : "imported metadata contradicts canonical architecture", IMPORTED_ARCHITECTURE_UNVERIFIED: fr ? "architecture importée non vérifiée indépendamment" : "imported architecture not independently verified", CACHE_ONLY_UNMODELED: fr ? "lecture cache seule non modélisable (NA)" : "cache-only read is not modeled (NA)", OUTSIDE_CALIBRATION_RANGE: fr ? "taille du modèle hors plage calibrée" : "model size outside calibration range", OUTSIDE_CONTEXT_VALIDATION: fr ? "contexte ou sortie hors validation" : "context or output outside validation", REFERENCE_SHAPE_ASSUMPTION: fr ? "forme architecturale de référence supposée" : "reference architecture shape assumed", REFERENCE_GH200_SUBSTITUTION: fr ? "coefficients GH200 de référence, matériel importé différent ou inconnu" : "reference GH200 coefficients; imported hardware differs or is unknown", KV_PRECISION_CONFLICTS_WITH_CONFIGURATION: fr ? "précision KV importée contradictoire avec la configuration documentée" : "imported KV precision contradicts documented configuration", KV_CAPACITY_EXCEEDS_WEIGHT_ONLY_REFERENCE: fr ? "poids + cache KV dépassent l’allocation GPU de référence (inchangée)" : "weights + KV cache exceed reference GPU allocation (unchanged)", KV_CAPACITY_INDETERMINATE: fr ? "compatibilité mémoire indéterminée faute de compteurs ou d'architecture suffisants" : "memory compatibility is indeterminate without sufficient counters or architecture", HARDWARE_CAPACITY_EXCEEDS_PROFILE: fr ? "minimum théorique poids + cache dépasse le profil matériel" : "theoretical weights + KV minimum exceeds hardware profile", HARDWARE_CAPACITY_UNVERIFIED: fr ? "capacité matérielle indéterminée faute de métadonnées suffisantes" : "hardware capacity is indeterminate without sufficient metadata", HYPOTHETICAL_REQUEST_COUNT: fr ? "nombre de requêtes hypothétique" : "hypothetical request count", UNIFORM_AGGREGATE_PROXY: fr ? "proxy agrégé uniforme" : "uniform aggregate proxy" }[qualification])).join(" · ")}</p>}
       {report.hardwareCapacityAssessments.length > 0 && <ul aria-label={fr ? "Évaluation théorique de capacité mémoire" : "Theoretical memory capacity assessment"} className="space-y-1">{report.hardwareCapacityAssessments.map((assessment) => <li key={assessment.inferenceId}>{assessment.accelerator ?? (fr ? "Accélérateur inconnu" : "Unknown accelerator")}: {assessment.status === "FITS_THEORETICAL_LOWER_BOUND" ? (fr ? "le minimum théorique poids + cache KV tient" : "theoretical weights + KV cache minimum fits") : assessment.status === "EXCEEDS_PHYSICAL_CAPACITY" ? (fr ? "dépasse la capacité physique" : "exceeds physical capacity") : (fr ? "indéterminé" : "indeterminate")}{assessment.requiredBytes !== null && assessment.availableBytes !== null ? ` · ${new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumFractionDigits: 2 }).format(assessment.requiredBytes / 1024 ** 3)} / ${new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumFractionDigits: 2 }).format(assessment.availableBytes / 1024 ** 3)} GiB` : ""}. {assessment.reason} {assessment.source && <a className="underline" href={assessment.source} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">Source</a>}</li>)}</ul>}
@@ -46,6 +59,6 @@ export function PersonalAiInferenceImport({ isFrench }: { isFrench: boolean }) {
       <p>{fr ? "Les sommes sont calculées requête par requête; l'énergie des lectures KV est intégrée une fois au terme d'attention. Le contenu du fichier reste dans ce navigateur." : "Energies are calculated per inference and summed; KV reads are included once in the attention term. The file remains in this browser."}</p>
       {report.records.length === 0 && <p>{fr ? "Aucun appel d'inférence explicite n'a été trouvé. Les compteurs de session/tour restent agrégés et ne sont pas répartis arbitrairement." : "No explicit inference call was found. Session/turn counters remain aggregate and are not arbitrarily split."}</p>}
       {redacted && report.records.length > 0 && <button type="button" className="rounded border px-3 py-1 underline" onClick={() => { const url = URL.createObjectURL(new Blob([redacted], { type: "application/json" })); const link = document.createElement("a"); link.href = url; link.download = "cleanmymap-inferences-redacted.json"; link.click(); URL.revokeObjectURL(url); }}>{fr ? "Télécharger l'export local expurgé" : "Download redacted local export"}</button>}
-    </div>}
+    </div></details>}
   </section>;
 }

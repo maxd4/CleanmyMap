@@ -63,7 +63,15 @@ function TotalTokens({ isFrench }: { isFrench: boolean }) {
   let count: number | null = null; try { count = requiredCount(total); } catch { /* incomplete */ }
   return <div className="space-y-3"><TokenField label={fr ? "Total de tokens" : "Total tokens"} value={total} setValue={setTotal} isFrench={fr}/><p className="text-xs">{fr ? "Sans ventilation, aucun effet du cache n'est calculable. Les trois scénarios historiques restent des repères." : "Without a split, cache effects cannot be calculated. The three historical scenarios remain references."}</p>{count !== null && <PersonalAiCacheResults input={{totalOnly:count}} isFrench={fr} provenance={fr ? "Volume total non ventilé" : "Undifferentiated token total"}/>}</div>;
 }
-function ProviderPreview({ rows, isFrench }: { rows: readonly PersonalAiImportRow[]; isFrench: boolean }) {
+function ImportCalculation({ isFrench, required, children }: { isFrench: boolean; required: boolean; children: ReactNode }) {
+  const [calculated, setCalculated] = useState(false);
+  if (!required) return children;
+  return <div className="space-y-3">
+    {!calculated && <button type="button" className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white" onClick={() => setCalculated(true)}>{isFrench ? "Calculer mon empreinte" : "Calculate my footprint"}</button>}
+    {calculated && children}
+  </div>;
+}
+function ProviderPreview({ rows, isFrench, requireCalculation = false }: { rows: readonly PersonalAiImportRow[]; isFrench: boolean; requireCalculation?: boolean }) {
   const fr = isFrench;
   const [cloudConfirmed, setCloudConfirmed] = useState(false);
   if (!rows.length) return null;
@@ -78,19 +86,33 @@ function ProviderPreview({ rows, isFrench }: { rows: readonly PersonalAiImportRo
     // Reject the aggregate if it cannot be represented safely.
     tokenCount(groups.reduce((sum,g)=>sum+tokenTotal(g.split),0));
   } catch { return <p className="text-sm">{fr ? "Projection sensible au cache indisponible sur cette sélection : compteurs incomplets, mesure prioritaire, multimodalité ou exécution locale. Conservez les données et choisissez une méthode compatible." : "Cache-aware projection unavailable for this selection: incomplete counters, priority measurement, multimodal use or local execution. Keep the data and choose a compatible method."}</p>; }
-  return <div className="space-y-2"><label className="flex gap-2 text-sm"><input type="checkbox" checked={cloudConfirmed} onChange={event => setCloudConfirmed(event.target.checked)}/>{fr ? "Je confirme que les lignes sélectionnées concernent des usages cloud." : "I confirm the selected records describe cloud usage."}</label>{cloudConfirmed && <PersonalAiCacheResults input={{groups}} isFrench={fr} provenance={fr ? "Relevés sélectionnés, couverture limitée aux lignes importées" : "Selected records, coverage limited to imported rows"}/>}</div>;
+  return <div className="space-y-2"><label className="flex gap-2 text-sm"><input type="checkbox" checked={cloudConfirmed} onChange={event => setCloudConfirmed(event.target.checked)}/>{fr ? "Je confirme que les lignes sélectionnées concernent des usages cloud." : "I confirm the selected records describe cloud usage."}</label>{cloudConfirmed && <ImportCalculation isFrench={fr} required={requireCalculation}><PersonalAiCacheResults input={{groups}} isFrench={fr} provenance={fr ? "Relevés sélectionnés, couverture limitée aux lignes importées" : "Selected records, coverage limited to imported rows"}/></ImportCalculation>}</div>;
 }
-function ImportedTokens({ isFrench }: { isFrench: boolean }) {
+function ImportSourceChoice({ label, choices }: { label: string; choices: { id: string; label: string; content: ReactNode }[] }) {
+  const [selected, setSelected] = useState(choices[0]?.id ?? "");
+  return <div className="space-y-3">
+    <label className="grid max-w-md gap-1 text-sm font-semibold">{label}<select value={selected} onChange={(event) => setSelected(event.target.value)} className={inputStyle}>{choices.map((choice) => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</select></label>
+    {choices.map((choice) => <div key={choice.id} hidden={selected !== choice.id}>{choice.content}</div>)}
+  </div>;
+}
+function ImportedTokens({ isFrench, requireCalculation = false }: { isFrench: boolean; requireCalculation?: boolean }) {
   const [ccusage, setCcusage] = useState<CcusageReport|null>(null);
   const [cloudConfirmed, setCloudConfirmed] = useState(false);
   const fr = isFrench;
-  return <PersonalAiMethodTabStrip label={fr ? "Source du relevé" : "Report source"} tabs={[
-    {id:"ccusage",label:"ccusage",content:<div className="space-y-3"><PersonalAiCcusageImport isFrench={fr} onReport={report => { setCcusage(report); setCloudConfirmed(false); }}/>{ccusage && ccusage.rows.length > 0 && <><SplitSummary split={ccusage.split} isFrench={fr}/><label className="flex gap-2 text-sm"><input type="checkbox" checked={cloudConfirmed} onChange={event => setCloudConfirmed(event.target.checked)}/>{fr ? "Je confirme que les usages de ce relevé concernent des modèles cloud." : "I confirm this report contains cloud model usage."}</label>{cloudConfirmed && ccusage.remainder === 0 && <PersonalAiCacheResults input={{groups:ccusage.rows.map(r=>({split:r.split,requests:null,model:r.model}))}} isFrench={fr} provenance={fr ? "ccusage : relevé agrégé local, non exhaustif et non persisté" : "ccusage: local aggregate, incomplete coverage, not persisted"}/>}</>}</div>},
-    {id:"provider",label:fr ? "API / CSV / facture" : "API / CSV / invoice",content:<PersonalAiImportClient renderSimulation={rows=><ProviderPreview key={rows.map(row=>row.normalizedContentHash).join(":")} rows={rows} isFrench={fr}/>}/>},
+  return <ImportSourceChoice label={fr ? "Source du relevé agrégé" : "Aggregate report source"} choices={[
+    {id:"ccusage",label:"ccusage",content:<div className="space-y-3"><PersonalAiCcusageImport isFrench={fr} onReport={report => { setCcusage(report); setCloudConfirmed(false); }}/>{ccusage && ccusage.rows.length > 0 && <><SplitSummary split={ccusage.split} isFrench={fr}/><label className="flex gap-2 text-sm"><input type="checkbox" checked={cloudConfirmed} onChange={event => setCloudConfirmed(event.target.checked)}/>{fr ? "Je confirme que les usages de ce relevé concernent des modèles cloud." : "I confirm this report contains cloud model usage."}</label>{cloudConfirmed && ccusage.remainder === 0 && <ImportCalculation isFrench={fr} required={requireCalculation}><PersonalAiCacheResults input={{groups:ccusage.rows.map(r=>({split:r.split,requests:null,model:r.model}))}} isFrench={fr} provenance={fr ? "ccusage : relevé agrégé local, non exhaustif et non persisté" : "ccusage: local aggregate, incomplete coverage, not persisted"}/></ImportCalculation>}</>}</div>},
+    {id:"provider",label:fr ? "API / CSV / facture" : "API / CSV / invoice",content:<PersonalAiImportClient renderSimulation={rows=><ProviderPreview key={rows.map(row=>row.normalizedContentHash).join(":")} rows={rows} isFrench={fr} requireCalculation={requireCalculation}/>}/>},
   ]}/>;
 }
-export function PersonalAiCleanMyMapPanel({ isFrench, allowImports, quickContent }: { isFrench: boolean; allowImports: boolean; quickContent?: ReactNode }) {
+export function PersonalAiCleanMyMapPanel({ isFrench, allowImports, quickContent, importsOnly = false }: { isFrench: boolean; allowImports: boolean; quickContent?: ReactNode; importsOnly?: boolean }) {
   const fr = isFrench;
+  if (importsOnly && allowImports) return <CmmCard as="section" tone="slate" variant="glass" size="lg" className="space-y-3 min-w-0">
+    <h2 className="text-lg font-bold">{fr ? "Importer une consommation" : "Import usage"}</h2>
+    <ImportSourceChoice label={fr ? "Type de fichier" : "File type"} choices={[
+      { id: "requests", label: fr ? "Requêtes individuelles" : "Individual requests", content: <PersonalAiInferenceImport isFrench={fr} requireCalculation/> },
+      { id: "aggregate", label: fr ? "Relevé agrégé" : "Aggregate report", content: <ImportedTokens isFrench={fr} requireCalculation/> },
+    ]}/>
+  </CmmCard>;
   return <CmmCard as="section" tone="slate" variant="glass" size="lg" className="space-y-3 min-w-0"><h2 className="text-lg font-bold">{fr ? "Estimation CleanMyMap" : "CleanMyMap estimate"}</h2><p className="text-xs">{fr ? "Choisissez les données les plus détaillées dont vous disposez. Calculs exploratoires cloud, sans enregistrement des résultats ni récompense. Les mesures qualifiées restent prioritaires." : "Choose the most detailed data you have. Exploratory cloud calculations, without saving results or granting rewards. Qualified measurements take priority."}</p><PersonalAiMethodTabStrip activateOnQuickEdit={quickContent ? "quick" : undefined} label={fr ? "Qualité des données de tokens" : "Token data quality"} tabs={[
     ...(allowImports ? [{id:"requests",label:fr ? "1. Données par requête" : "1. Per-request data",content:<PersonalAiInferenceImport isFrench={fr}/>}, {id:"import",label:fr ? "2. Relevés agrégés" : "2. Aggregate reports",content:<ImportedTokens isFrench={fr}/>}]:[]),
     {id:"counts",label:fr ? `${allowImports ? 3 : 1}. Compteurs` : `${allowImports ? 3 : 1}. Counters`,content:<ManualTokens isFrench={fr} percentages={false}/>},
