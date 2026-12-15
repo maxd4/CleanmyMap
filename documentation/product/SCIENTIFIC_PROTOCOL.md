@@ -1848,3 +1848,110 @@ Le solveur V2 fournit une projection conditionnelle distincte pour le scénario
 CleanMyMap 2027. Une collecte déclarée ne démontre ni recyclage ni émissions
 évitées. Les bénéfices et versements restent NA sans preuves compatibles. Aucun
 résultat projeté ou versement ne se soustrait à l’empreinte IA initiale.
+
+## Bilan climatique conventionnel des collectes — lot A
+
+Le registre scientifique et le solveur V2 restent les sources des facteurs et
+des projections. Le scénario `collection-climate-exploratory-2026.12-v1`
+est une hypothèse non calibrée. Les masses caractérisées fournies priment.
+Hors mégots, il propose 1/2 de recyclables hors verre, 1/6 de verre et 1/3 de
+résidus. Les recyclables hors verre comprennent 70 % de plastique, 20 %
+d'aluminium et 10 % d'acier en masse. Les fractions exactes 1/6 et 1/3
+préservent la conservation.
+
+| Hypothèse | Défavorable | Central | Favorable |
+|---|---:|---:|---:|
+| Admission hors verre | 30 % | 60 % | 90 % |
+| Incorporation après traitement hors verre | 50 % | 75 % | 90 % |
+| Admission verre | 60 % | 85 % | 95 % |
+| Incorporation après traitement verre | 85 % | 95 % | 98 % |
+
+L'orientation, l'admission, le traitement et l'incorporation sont distincts.
+Le scénario suppose le traitement de toute la masse admise. Les taux décrivent
+un lot hypothétique et ne sont ni des taux nationaux de recyclage ni des
+teneurs en matière recyclée. Les refus avant admission et pertes après
+traitement restent séparés. Une destination inconnue reste inconnue.
+
+### Références et divergence du verre
+
+Le [BNR ADEME 2012–2021](https://www.ademe.fr/wp-content/uploads/2024/12/Bilan-national-du-recyclage-2012-2021.pdf)
+indique 1 948 kgCO₂e/t de MPR de verre au tableau de bord p. 77 et 948
+kgCO₂e/t aux résultats détaillés p. 86. Le rapport 2 410 ktCO₂e / 2 540 kt
+de calcin donne 0,94882 kgCO₂e/kg. La moyenne pondérée de 2 240 × 928 et
+300 × 1 095 kgCO₂e/t donne environ 947,72 kgCO₂e/t. Ces contrôles étayent
+0,948 comme candidat exploratoire `2021.2-exploratory`. La version
+`2021.1` conserve 1,948 pour les snapshots historiques. La divergence exige
+une confirmation de l'évaluation détaillée ou de l'ADEME avant qualification
+d'un objectif carbone utilisant ce facteur. Le solveur conserve la projection
+conditionnelle et marque la contrainte carbone correspondante inconnue.
+Les facteurs plastique 2,702, aluminium 6,407 et acier 1,578 sont exprimés
+en kgCO₂e/kg de MPR incorporée. Papier/carton et matières non caractérisées
+restent sans facteur carbone compatible.
+
+### Solde et frontières
+
+Le bénéfice de référence est la somme des masses incorporées multipliées
+par leurs facteurs BNR compatibles. Les émissions de traitement utilisent
+les proxies OMR 0,374 kgCO₂e/kg incinéré et 0,412 kgCO₂e/kg stocké,
+issus de la [Banque de France, complément durabilité 2024, p. 9](https://www.banque-france.fr/system/files/2025-06/BDF-ACPR_Rapport-durabilite-2024_Complement-RSE.pdf#page=9).
+La sensibilité [OCDE 2022](https://www.oecd.org/content/dam/oecd/en/publications/reports/2022/02/global-plastics-outlook_a653d1c9/de747aef-en.pdf#page=187)
+utilise 2,3 kgCO₂e/kg de refus plastiques incinérés. Elle remplace le proxy
+OMR sur ces masses. Les frontières OCDE et OMR diffèrent. Les proxies OMR
+pour métaux et verre restent des simplifications non validées. La projection
+énergétique Syctom reste séparée, sans crédit marginal automatique.
+
+Le solde conventionnel signé soustrait les seules charges supplémentaires
+compatibles au bénéfice de référence. Le BNR inclut déjà collecte, tri,
+recyclage, substitution et fin de vie conventionnelle. Qualifier les frontières
+des refus et pertes avant d'ajouter un traitement. Les déplacements
+supplémentaires utilisent des trajets aller-retour et des facteurs versionnés
+compatibles en véhicule-km ou personne-km, avec déduplication du covoiturage.
+Matériel, logistique et autres charges restent inconnus en l'absence de données.
+Le sous-total signé est conditionnel et conserve les valeurs négatives.
+Les postes manquants empêchent de présenter un bilan complet. Le bénéfice net
+réel contre absence d'action reste NA sans contrefactuel et frontières établis.
+Les mégots restent distincts des masses et nécessitent leur propre preuve.
+
+### Fixtures exploratoires, 120 kg hors mégots
+
+42 kg plastique, 12 kg aluminium, 6 kg acier, 20 kg verre et 40 kg résiduels.
+Pour ces fixtures, les refus sont supposés incinérés et leur traitement est
+supposé supplémentaire au BNR. Les pertes après traitement restent séparées.
+
+| Grandeur | Défavorable | Central | Favorable |
+|---|---:|---:|---:|
+| Admis (kg) | 30 | 53 | 73 |
+| Incorporé (kg) | 19,20 | 43,15 | 67,22 |
+| Pertes après traitement (kg) | 10,80 | 9,85 | 5,78 |
+| Résidus initiaux et refus avant admission (kg) | 90 | 67 | 47 |
+| Refus plastiques (kg) | 29,40 | 16,80 | 4,20 |
+| Bénéfice BNR (kgCO₂e) | 39,645 | 105,2364 | 179,51892 |
+| Émissions OMR (kgCO₂e) | 33,66 | 25,058 | 17,578 |
+| Solde partiel OMR (kgCO₂e) | 5,985 | 80,1784 | 161,94092 |
+| Émissions avec sensibilité plastique (kgCO₂e) | 90,2844 | 57,4148 | 25,6672 |
+| Solde partiel avec sensibilité plastique (kgCO₂e) | -50,6394 | 47,8216 | 153,85172 |
+| Après 17 kgCO₂e de déplacements hypothétiques | -67,6394 | 30,8216 | 136,85172 |
+
+Ces calculs ne mesurent aucune action. Admission + résidus = 120 kg,
+incorporation + pertes = admission. Les 17 kgCO₂e sont une charge illustrative.
+Les frontières des pertes, le matériel et le contrefactuel restent à établir.
+
+### Conséquences pour CleanMyMap 2027
+
+Le [script 2027](../../scripts/reports/cleanmymap-engagements-2027.mjs)
+conserve explicitement la version historique du verre et le mélange 50/10/40.
+Avec ce mélange historique et 60 % × 75 %, remplacer seulement 1,948 par
+0,948 donne 2,3709 kgCO₂e/kg MPR en moyenne et environ 6 317 kg collectés
+pour une cible ronde de 6 740 kgCO₂e, avant charges résiduelles. Cette
+sensibilité ne révise aucun engagement publié. Une révision explicite devra
+recalculer les entrées exactes et qualifier les frontières. Les estimations
+IA, rapports historiques et snapshots restent inchangés. Les rapports et
+estimateurs présentent les résultats comme conditionnels et conservent les
+historiques physiques et récompenses terrain.
+
+Une future évaluation multicritère BNR/EF 3.1 reste `PLAN / CONDITIONAL`,
+selon [R7/R11](../specs/empreinte-ia/SPECIFICATIONS_PLAN/18_POST_LOT_16_BENEFICES_MULTIDIMENSIONNELS.md).
+Elle exige des inventaires de matière, filières, transport, versions,
+unités et contrefactuels compatibles. Chaque dimension conserve sa couverture
+et ses valeurs NA. Aucun score BNR, conversion automatique en CO₂e ou
+ACV multicritère complète n'est établi.

@@ -135,7 +135,8 @@ describe("scientific-registry", () => {
       "openai-inference-total-energy-mean-2026",
       "openai-inference-total-energy-p90-2026",
     ]);
-    expect(listScientificFactors({ scope: "waste_treatment" })).toHaveLength(4);
+    expect(listScientificFactors({ scope: "waste_treatment" })).toHaveLength(5);
+    expect(getScientificFactor("oecd-plastic-incineration-direct-2022", "2022.1").value).toBe(2.3);
     expect(listScientificFactors({ scope: "ai_inference_energy" })).toHaveLength(3);
   });
 

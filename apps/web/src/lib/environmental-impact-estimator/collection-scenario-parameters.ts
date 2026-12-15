@@ -68,3 +68,16 @@ export const COLLECTION_ILLUSTRATIVE_MIX = {
     central: { PLASTIC: .5, ALUMINIUM: .1, GLASS: .4 },
     metalRich: { PLASTIC: .3, ALUMINIUM: .3, GLASS: .4 },
 } as const;
+
+/** Separate from the historical illustrative mix and productivity versions. */
+export const COLLECTION_CLIMATE_REFERENCE = {
+    version: 'collection-climate-exploratory-2026.12-v1',
+    qualification: 'HYPOTHESIS/PROXY',
+    provenance: 'Hypothèses exploratoires du porteur, 15 décembre 2026, non calibrées sur des actions.',
+    // Exact fractions avoid rounding 16.67% and 33.33% during mass conservation.
+    shares: { PLASTIC: 0.5 * 0.7, ALUMINIUM: 0.5 * 0.2, STEEL: 0.5 * 0.1, GLASS: 1 / 6, MIXED_RESIDUAL: 1 / 3 },
+    admission: { low: .30, central: .60, high: .90 },
+    incorporation: { low: .50, central: .75, high: .90 },
+    glassAdmission: { low: .60, central: .85, high: .95 },
+    glassIncorporation: { low: .85, central: .95, high: .98 },
+} as const;

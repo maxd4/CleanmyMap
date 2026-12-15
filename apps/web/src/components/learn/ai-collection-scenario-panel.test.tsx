@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { AiCollectionScenarioPanel } from "./ai-collection-scenario-panel";
+import { ACTION_WASTE_CHARACTERIZATION_CATEGORIES } from "@/lib/waste";
 import { WASTE_CATEGORY_DEFINITIONS } from "@/lib/waste/catalog";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -36,9 +37,23 @@ async function setCheckbox(labelText: string, checked: boolean) {
 }
 
 async function observeDefaultCompositionCategories(isFrench = true) {
+  await useCharacterizedSample(isFrench);
   for (const slug of ["plastic", "metal", "glass", "mixed_residual"] as const) {
     const category = WASTE_CATEGORY_DEFINITIONS[slug];
     await setCheckbox(`${category.labels[isFrench ? "fr" : "en"]} (${category.pickupPolicy})`, true);
+  }
+}
+
+async function useCharacterizedSample(isFrench = true) {
+  await setCheckbox(isFrench ? "Utiliser la composition exploratoire non mesurée" : "Use the unmeasured exploratory composition", false);
+  const fieldset = [...container.querySelectorAll("fieldset")].find(element =>
+    element.querySelector("legend")?.textContent?.includes(isFrench ? "Composition massique caractérisée" : "Characterized mass composition"));
+  const inputs = [...(fieldset?.querySelectorAll<HTMLInputElement>("input") ?? [])].filter(input =>
+    input.closest("label")?.textContent?.includes(isFrench ? "Part de la masse (%)" : "Mass share (%)"));
+  for (const [slug, value] of [["plastic", "50"], ["metal", "10"], ["glass", "40"]] as const) {
+    const index = ACTION_WASTE_CHARACTERIZATION_CATEGORIES.findIndex(category => category.slug === slug);
+    if (!inputs[index]) throw new Error("Missing characterized sample input");
+    await changeInput(inputs[index], value);
   }
 }
 
@@ -65,6 +80,22 @@ afterEach(async () => {
 });
 
 describe("AiCollectionScenarioPanel interactions", () => {
+  it("keeps the reference composition hypothetical and exposes the disputed glass and signed balance", async () => {
+    await mount();
+    for (const slug of ["plastic", "metal", "glass", "mixed_residual"] as const) {
+      const category = WASTE_CATEGORY_DEFINITIONS[slug];
+      await setCheckbox(`${category.labels.fr} (${category.pickupPolicy})`, true);
+    }
+    await setCheckbox("Confirmer que le flux verre", true);
+    expect(container.textContent).toContain("Solde climatique exploratoire signé");
+    const trace = [...container.querySelectorAll("pre")].find(element => element.textContent?.includes("collection-climate-exploratory-2026.12-v1"));
+    expect(trace).toBeTruthy();
+    const input = JSON.parse(trace!.textContent!).inputs as { materials: Array<{ material: string; share: number; carbonPerKgMpr: { version: string } | null }> };
+    expect(input.materials.find(flow => flow.material === "PLASTIC")?.share).toBeCloseTo(.35);
+    expect(input.materials.find(flow => flow.material === "GLASS")?.carbonPerKgMpr?.version).toBe("2021.2-exploratory");
+    await setCheckbox("Sensibilité OCDE", true);
+    expect(container.textContent).toContain("OECD_SENSITIVITY");
+  });
   it("shows a conditional V2 collection projection before local constraints are supplied", async () => {
     await mount(true);
     await act(async () => { root.render(<AiCollectionScenarioPanel carbonTargetKgCo2e={120.75} sourceLabel="test" isFrench compact />); });
@@ -118,6 +149,7 @@ describe("AiCollectionScenarioPanel interactions", () => {
 
   it("includes the additional residual stream once and requires safe characterization", async () => {
     await mount();
+    await useCharacterizedSample();
     for (const policyLabel of ["Plastique (basic_ppe_ok)", "Métal (basic_ppe_with_care)", "Verre (basic_ppe_with_care)"]) await setCheckbox(policyLabel, true);
     await setCheckbox("Confirmer que le flux verre", true);
     expect(container.textContent).not.toContain("Position choisie");
@@ -236,7 +268,7 @@ describe("AiCollectionScenarioPanel interactions", () => {
     expect(container.textContent).toContain("STEEL · metal-recycling");
     expect(container.textContent).toContain("uncharacterized-mass");
     expect(container.textContent).toContain("Carbone connu :");
-    expect(container.textContent).toContain("Bilan carbone complet");
+    expect(container.textContent).toContain("Bilan comparatif de référence");
     expect(container.textContent).toContain("NA");
   });
 

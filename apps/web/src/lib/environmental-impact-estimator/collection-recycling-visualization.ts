@@ -12,7 +12,7 @@ const examples = [
   { material: "GLASS", category: "glass", fr: "Bouteilles, pots et bocaux en verre intacts", en: "Intact glass bottles and jars", nationalRate: 84 },
 ] as const;
 export type RecyclingCategory = typeof examples[number]["category"];
-export type RecyclingSettings = Readonly<Record<RecyclingCategory, { orientation: number | null; treatment: number | null; yield: number | null }>>;
+export type RecyclingSettings = Readonly<Record<RecyclingCategory, { orientation: number | null; admission?: number | null; treatment: number | null; yield: number | null }>>;
 function validFraction(value: number | null): value is number {
   return value !== null && Number.isFinite(value) && value >= 0 && value <= 1;
 }
@@ -25,18 +25,20 @@ export function rankRecyclingExamples(settings: RecyclingSettings, enabled: bool
   return examples.map(example => {
     const fractions = settings[example.category];
     const factor = resolveCollectionMaterialFactors(example.material, example.category, true).carbon;
-    const complete = validFraction(fractions.orientation) && validFraction(fractions.treatment) && validFraction(fractions.yield);
+    const admission = fractions.admission === undefined ? 1 : fractions.admission;
+    const complete = validFraction(fractions.orientation) && validFraction(admission) && validFraction(fractions.treatment) && validFraction(fractions.yield);
     const flow: MaterialFlow = {
       id: `reference-${example.material}`, material: example.material, share: 1,
       destination: "RECYCLING", collectionAllowed: true,
-      treatedFraction: fractions.treatment, incorporationYield: fractions.yield,
+      admissionFraction: fractions.admission, treatedFraction: fractions.treatment, incorporationYield: fractions.yield,
       carbonPerKgMpr: factor, waterPerKgMpr: null,
     };
     const creditPerRoutedKg = complete ? materialFactor(flow, "carbon") : null;
     const oriented = !enabled ? 0 : validFraction(fractions.orientation) ? fractions.orientation : null;
     const knownCreditPerCollectedKg = oriented === 0 ? 0 : oriented === null || creditPerRoutedKg === null ? null : nonNegative(oriented * creditPerRoutedKg);
-    const incorporatedFraction = oriented === 0 ? 0 : oriented === null || !validFraction(fractions.treatment) || !validFraction(fractions.yield) ? null : oriented * fractions.treatment * fractions.yield;
-    return { ...example, factor, orientation: oriented, incorporatedFraction, knownCreditPerCollectedKg };
+    const incorporatedFraction = oriented === 0 ? 0 : oriented === null || !validFraction(admission) || !validFraction(fractions.treatment) || !validFraction(fractions.yield) ? null : oriented * admission * fractions.treatment * fractions.yield;
+    return { ...example, factor, orientation: oriented, admission: fractions.admission ?? null,
+      treatment: fractions.treatment, incorporatedFraction, knownCreditPerCollectedKg };
   }).sort((a, b) => (b.knownCreditPerCollectedKg ?? -Infinity) - (a.knownCreditPerCollectedKg ?? -Infinity) || a.material.localeCompare(b.material));
 }
 

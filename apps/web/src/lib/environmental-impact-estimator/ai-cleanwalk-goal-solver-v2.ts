@@ -1,4 +1,5 @@
 import { COLLECTION_ASSUMPTIONS_PROVENANCE, COLLECTION_ASSUMPTIONS_VERSION, COLLECTION_PROFILES, collectionProfile, type CollectionProfileId, type ScenarioLevel } from "./collection-scenario-parameters";
+import { projectCollectionClimateBalance, type CollectionClimateScenario } from "./collection-treatment-ledger";
 
 /** Pure successor of ai-cleanwalk-goal-solver.ts, with no UI or database dependency.
  * Registry adapter must resolve qualified factors from the existing owner; no second BNR registry.
@@ -30,6 +31,8 @@ export type MaterialFlow = {
     share: number;
     destination: Destination;
     collectionAllowed: boolean;
+    /** Conditional admission after orientation. Absent for historical composite rates. */
+    admissionFraction?: number | null;
     treatedFraction?: number | null;
     incorporationYield: number | null;
     carbonPerKgMpr: Factor | null;
@@ -65,6 +68,9 @@ export type Input = {
     residualDestination?: Destination;
     /** Provenance supplied by the scenario owner; never inferred from output values. */
     scientificContext?: { readonly scenarioLevel: ScenarioLevel; readonly provenance: string };
+    /** Opt-in signed scenario projection; historical carbon targets retain their reference basis. */
+    climateScenario?: CollectionClimateScenario;
+    collectionClimateReferenceVersion?: string;
 };
 type Quantity = {
     knownContribution: number;
@@ -73,6 +79,7 @@ type Quantity = {
 };
 type Status = 'FEASIBLE_SCENARIO' | 'INFEASIBLE' | 'UNKNOWN' | 'OVER_BUDGET' | 'NOT_FOUND';
 export type Position = {
+    climateBalance?: ReturnType<typeof projectCollectionClimateBalance>;
     percent: number;
     actualButtPercent: number | null;
     status: Status;
@@ -100,6 +107,7 @@ export type Position = {
         material: string;
         collectedKg: number;
         orientedKg: number | null;
+        admittedKg?: number | null;
         treatedKg: number | null;
         incorporatedKg: number | null;
         recyclingCarbon: number | null;
@@ -225,6 +233,8 @@ function assertInput(i: Input) {
             assertNumber(r.incorporationYield, 'incorporationYield', 1);
         if (r.treatedFraction != null)
             assertNumber(r.treatedFraction, 'treatedFraction', 1);
+        if (r.admissionFraction != null)
+            assertNumber(r.admissionFraction, 'admissionFraction', 1);
         if (r.destination !== 'RECYCLING' && r.incorporationYield !== null && r.incorporationYield !== 0)
             throw new Error('No incorporation outside recycling');
         assertFactor(r.carbonPerKgMpr, true, ['kgCO2e/kg_MPR']);
@@ -248,7 +258,9 @@ export function materialFactor(r: MaterialFlow, metric: 'carbon' | 'water' | 'fo
     if (r.incorporationYield === 0)
         return 0;
     const f = metric === 'carbon' ? r.carbonPerKgMpr : metric === 'water' ? r.waterPerKgMpr : r.fossilEnergyPerKgMpr;
-    return r.incorporationYield === null || f == null ? null : (r.treatedFraction ?? 1) * r.incorporationYield * f.value;
+    return r.incorporationYield === null || f == null || r.admissionFraction === null
+        || (r.admissionFraction !== undefined && r.treatedFraction == null)
+        ? null : (r.admissionFraction ?? 1) * (r.treatedFraction ?? 1) * r.incorporationYield * f.value;
 }
 function buttFactor(r: ButtFlow, metric: 'carbon' | 'water'): number | null {
     if (r.destination === 'UNKNOWN')
@@ -298,7 +310,7 @@ function materialMassLimit(i: Input): number {
     }
     return limit;
 }
-function project(i: Input, percent: number, mass: number, n: number): Position {
+function projectReference(i: Input, percent: number, mass: number, n: number): Position {
     const wt = mass === 0 ? 0 : mass / i.wasteRate, bt = n === 0 ? 0 : n / i.buttRate, h = Math.max(wt, bt);
     if (![mass, h, n, n * i.riskLitersPerButt.value].every(Number.isFinite) || !Number.isSafeInteger(n) || mass < 0 || mass > Number.MAX_SAFE_INTEGER || h > Number.MAX_SAFE_INTEGER || n < 0)
         return empty(percent, 'UNKNOWN', 'NUMERIC_LIMIT', i);
@@ -308,7 +320,10 @@ function project(i: Input, percent: number, mass: number, n: number): Position {
     const coverageByStream = { wasteCarbon: wasteCarbon.coverage, buttCarbon: buttCarbon.coverage, wasteWater: wasteWater.coverage, buttWater: buttWater.coverage };
     const fossilEnergy = quantity(i.materials, mass, r => materialFactor(r, 'fossilEnergy'));
     const outputs = { carbon: carbon.total, water: water.total, butts: n };
-    const constraints = Object.fromEntries(metrics.map(m => { const t = i.targets[m], v = outputs[m]; return [m, t.mode === 'DISABLED' ? 'DISABLED' : t.mode === 'UNKNOWN' || v === null ? 'UNKNOWN' : v >= t.value - 1e-12 * Math.abs(t.value) ? 'MET' : 'UNMET']; })) as Position['constraints'];
+    const contestedGlass = i.materials.some(row => row.share > 0 && row.destination === 'RECYCLING'
+        && row.carbonPerKgMpr?.id === 'ademe-bnr-glass-incorporation-2021-exploratory'
+        && row.carbonPerKgMpr.version === '2021.2-exploratory');
+    const constraints = Object.fromEntries(metrics.map(m => { const t = i.targets[m], v = outputs[m]; return [m, t.mode === 'DISABLED' ? 'DISABLED' : t.mode === 'UNKNOWN' || v === null || (m === 'carbon' && contestedGlass) ? 'UNKNOWN' : v >= t.value - 1e-12 * Math.abs(t.value) ? 'MET' : 'UNMET']; })) as Position['constraints'];
     const reasons: string[] = [];
     let status: Status = 'FEASIBLE_SCENARIO';
     if (i.maxPersonHours != null && h > i.maxPersonHours + 1e-12 * Math.abs(i.maxPersonHours)) {
@@ -342,9 +357,16 @@ function project(i: Input, percent: number, mass: number, n: number): Position {
     const theoreticalTarget = Object.fromEntries(metrics.map((m) => [m, i.targets[m].mode === 'ACTIVE' ? i.targets[m].value : null])) as Position['theoreticalTarget'];
     const projectedTarget = outputs;
     const availabilityUnknown = i.timeAvailabilityUnknown === true || i.availabilityUnknown === true;
-    const realizableTarget = availabilityUnknown ? { carbon: null, water: null, butts: null } : outputs;
+    const realizableTarget = availabilityUnknown ? { carbon: null, water: null, butts: null }
+        : contestedGlass && i.targets.carbon.mode === 'ACTIVE' ? { ...outputs, carbon: null } : outputs;
     const deviations = Object.fromEntries(metrics.map((m) => [m, theoreticalTarget[m] === null || realizableTarget[m] === null ? null : Math.max(0, theoreticalTarget[m]! - realizableTarget[m]!)])) as Position['deviations'];
-    return { percent, actualButtPercent: h === 0 ? null : 100 * bt / h, status, requiredPersonHours: h, wasteKg: mass, buttsCount: n, carbon, water, coverageByStream, fossilEnergy, waterRiskLiters, theoreticalTarget, projectedTarget, realizableTarget, deviations, constraints, reasons, materials: i.materials.map(r => { const collectedKg = mass * r.share; const orientedKg = r.destination === 'UNKNOWN' ? null : collectedKg; const treatedKg = collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? collectedKg * (r.treatedFraction ?? 1) : r.treatedFraction == null ? null : collectedKg * r.treatedFraction; return { id: r.id, material: r.material, collectedKg, orientedKg, treatedKg, incorporatedKg: collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? (r.incorporationYield === null || treatedKg === null ? null : treatedKg * r.incorporationYield) : 0, recyclingCarbon: contribution(collectedKg, materialFactor(r, 'carbon')), netWaterSavings: contribution(collectedKg, materialFactor(r, 'water')), fossilEnergySavings: contribution(collectedKg, materialFactor(r, 'fossilEnergy')), treatmentEmissionsKgCo2e: null, netTreatmentClimateKgCo2e: null }; }), buttFlows: i.buttFlows.map(r => ({ id: r.id, destination: r.destination, expectedAllocatedCount: n * r.share, expectedTreatedCount: n * r.share === 0 ? 0 : r.destination === 'UNKNOWN' || r.treatedFraction === null ? null : n * r.share * r.treatedFraction, carbonKnownContributionKgCo2e: contribution(n * r.share, buttFactor(r, 'carbon')) })) };
+    return { percent, actualButtPercent: h === 0 ? null : 100 * bt / h, status, requiredPersonHours: h, wasteKg: mass, buttsCount: n, carbon, water, coverageByStream, fossilEnergy, waterRiskLiters, theoreticalTarget, projectedTarget, realizableTarget, deviations, constraints, reasons, materials: i.materials.map(r => { const collectedKg = mass * r.share; const orientedKg = r.destination === 'UNKNOWN' ? null : collectedKg; const admittedKg = collectedKg === 0 ? 0 : r.destination === 'RECYCLING' && r.admissionFraction != null ? collectedKg * r.admissionFraction : null; const treatedKg = collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? (r.admissionFraction === null || (r.admissionFraction !== undefined && r.treatedFraction == null) ? null : (admittedKg ?? collectedKg) * (r.treatedFraction ?? 1)) : r.treatedFraction == null ? null : collectedKg * r.treatedFraction; return { id: r.id, material: r.material, collectedKg, orientedKg, admittedKg, treatedKg, incorporatedKg: collectedKg === 0 ? 0 : r.destination === 'UNKNOWN' ? null : r.destination === 'RECYCLING' ? (r.incorporationYield === null || treatedKg === null ? null : treatedKg * r.incorporationYield) : 0, recyclingCarbon: contribution(collectedKg, materialFactor(r, 'carbon')), netWaterSavings: contribution(collectedKg, materialFactor(r, 'water')), fossilEnergySavings: contribution(collectedKg, materialFactor(r, 'fossilEnergy')), treatmentEmissionsKgCo2e: null, netTreatmentClimateKgCo2e: null }; }), buttFlows: i.buttFlows.map(r => ({ id: r.id, destination: r.destination, expectedAllocatedCount: n * r.share, expectedTreatedCount: n * r.share === 0 ? 0 : r.destination === 'UNKNOWN' || r.treatedFraction === null ? null : n * r.share * r.treatedFraction, carbonKnownContributionKgCo2e: contribution(n * r.share, buttFactor(r, 'carbon')) })) };
+}
+function project(i: Input, percent: number, mass: number, n: number): Position {
+    const position = projectReference(i, percent, mass, n);
+    return i.climateScenario && position.wasteKg !== null
+        ? { ...position, climateBalance: projectCollectionClimateBalance(i, position, i.climateScenario) }
+        : position;
 }
 function solvePosition(i: Input, percent: number): Position {
     const profile = collectionProfile(i.collectionProfileId ?? (percent >= 50 ? 'butts-dominant' : percent <= 25 ? 'waste-dominant' : 'central'));

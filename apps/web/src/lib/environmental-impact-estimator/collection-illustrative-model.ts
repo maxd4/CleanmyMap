@@ -1,7 +1,42 @@
 /** Scenario factory using canonical factors; no assertion of observed collection. */
 import type { Factor, Input, MaterialFlow, ButtFlow } from './ai-cleanwalk-goal-solver-v2';
-import { COLLECTION_ASSUMPTIONS, COLLECTION_ASSUMPTIONS_VERSION, COLLECTION_ILLUSTRATIVE_MIX, collectionProfile, collectionScenario, type CollectionProfileId, type ScenarioLevel } from './collection-scenario-parameters';
+import { COLLECTION_ASSUMPTIONS, COLLECTION_ASSUMPTIONS_VERSION, COLLECTION_CLIMATE_REFERENCE, COLLECTION_ILLUSTRATIVE_MIX, collectionProfile, collectionScenario, type CollectionProfileId, type ScenarioLevel } from './collection-scenario-parameters';
+import { resolveCollectionMaterialFactors, type QualifiedMaterial } from './collection-science-adapter';
+import type { CollectionClimateScenario } from './collection-treatment-ledger';
 import type { Variation } from './collection-sensitivity-analysis';
+
+/** Build a hypothetical mass composition only when no characterized flows were
+ * supplied. Existing observed flows retain their own shares and qualifications. */
+export function referenceCollectionClimateInput(
+    base: Input, level: ScenarioLevel, residualDestination: 'UNKNOWN' | 'NO_RECYCLING_CREDIT' | 'INCINERATION_WITH_RECOVERY' | 'INCINERATION_NO_RECOVERY' | 'LANDFILL',
+    climateScenario: CollectionClimateScenario, characterizedMaterials?: readonly MaterialFlow[],
+): Input {
+    const ref = COLLECTION_CLIMATE_REFERENCE;
+    const materials: MaterialFlow[] = characterizedMaterials ? [...characterizedMaterials] : [];
+    if (!characterizedMaterials) {
+        const categories = { PLASTIC: 'plastic', ALUMINIUM: 'metal', STEEL: 'metal', GLASS: 'glass' } as const;
+        for (const material of Object.keys(categories) as (keyof typeof categories)[]) {
+            const factors = resolveCollectionMaterialFactors(material as QualifiedMaterial, categories[material], true);
+            materials.push({
+                id: `${material}-recycling`, material, share: ref.shares[material],
+                destination: 'RECYCLING', collectionAllowed: true,
+                admissionFraction: material === 'GLASS' ? ref.glassAdmission[level] : ref.admission[level],
+                treatedFraction: 1, // Hypothesis of treatment of all admitted material.
+                incorporationYield: material === 'GLASS' ? ref.glassIncorporation[level] : ref.incorporation[level],
+                carbonPerKgMpr: factors.carbon, waterPerKgMpr: null, fossilEnergyPerKgMpr: factors.fossilEnergy,
+            });
+        }
+        materials.push({
+            id: 'mixed-residual-extra', material: 'MIXED_RESIDUAL', share: ref.shares.MIXED_RESIDUAL,
+            destination: residualDestination, collectionAllowed: true, treatedFraction: null,
+            incorporationYield: null, carbonPerKgMpr: null, waterPerKgMpr: null,
+        });
+    }
+    return { ...base, materials, climateScenario, residualDestination,
+        collectionClimateReferenceVersion: characterizedMaterials ? undefined : ref.version,
+        scientificContext: characterizedMaterials ? base.scientificContext
+            : { scenarioLevel: level, provenance: `${ref.version} · ${ref.provenance}` } };
+}
 export type IllustrativeOptions = {
     targets: Input['targets'];
     preferredPercent: number;
@@ -50,6 +85,20 @@ export function scenarioVariations(options: IllustrativeOptions): Variation[] {
  * for the user's current composition.
  */
 export function scenarioVariationsForInput(input: Input): Variation[] {
+    if (input.collectionClimateReferenceVersion === COLLECTION_CLIMATE_REFERENCE.version) {
+        const reference = COLLECTION_CLIMATE_REFERENCE;
+        const vary = (glass: boolean, key: "admissionFraction" | "incorporationYield", value: number): Input => ({
+            ...input,
+            materials: input.materials.map(flow => flow.destination === "RECYCLING" && (flow.material === "GLASS") === glass
+                ? { ...flow, [key]: value } : flow),
+        });
+        return [
+            { id: "reference-non-glass-admission", solidity: 1, low: vary(false, "admissionFraction", reference.admission.low), high: vary(false, "admissionFraction", reference.admission.high) },
+            { id: "reference-non-glass-incorporation", solidity: 1, low: vary(false, "incorporationYield", reference.incorporation.low), high: vary(false, "incorporationYield", reference.incorporation.high) },
+            { id: "reference-glass-admission", solidity: 1, low: vary(true, "admissionFraction", reference.glassAdmission.low), high: vary(true, "admissionFraction", reference.glassAdmission.high) },
+            { id: "reference-glass-incorporation", solidity: 1, low: vary(true, "incorporationYield", reference.glassIncorporation.low), high: vary(true, "incorporationYield", reference.glassIncorporation.high) },
+        ];
+    }
     const recyclingUnavailable = input.materials.some((flow) => flow.id.endsWith('-no-credit'))
         || !input.materials.some((flow) => flow.id.endsWith('-recycling'));
     const buttTreatmentUnavailable = !input.buttFlows.some((flow) => flow.destination === 'SPECIALIZED');

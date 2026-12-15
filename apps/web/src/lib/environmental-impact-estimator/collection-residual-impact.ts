@@ -22,6 +22,15 @@ function numeric(id: string, unit: "kgCO2e/kg" | "kgCO2e/kWh") {
   if (factor.scope !== "waste_treatment" || factor.unit !== unit || factor.value === null || !Number.isFinite(factor.value) || factor.value < 0) throw new Error("Invalid residual impact factor");
   return factor.value;
 }
+/** Explicit sensitivity replaces the OMR proxy on the same plastic mass. */
+export function collectionDisposalFactor(route: "INCINERATION" | "LANDFILL", plasticSensitivity: boolean): number {
+  if (route === "INCINERATION" && plasticSensitivity) {
+    const factor = getScientificFactor("oecd-plastic-incineration-direct-2022", "2022.1");
+    if (factor.scope !== "waste_treatment" || factor.unit !== "kgCO2e/kg" || factor.value === null || !Number.isFinite(factor.value) || factor.value < 0) throw new Error("Invalid plastic incineration factor");
+    return factor.value;
+  }
+  return numeric(route === "INCINERATION" ? "ademe-omr-incineration-impacts-reference" : "ademe-omr-landfill-impacts-reference", "kgCO2e/kg");
+}
 function validMass(value: number | null | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
 }

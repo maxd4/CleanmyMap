@@ -142,4 +142,12 @@
 
 ### Scénarios de collecte V2 — modes produits
 
+Le panneau distingue la composition exploratoire non mesurée des masses
+caractérisées saisies. Le bilan climatique affiche bénéfice de recyclage,
+émissions de traitement, charges supplémentaires et sous-total signé avec les
+postes inconnus. La sensibilité OCDE remplace le proxy OMR sur les refus
+plastiques incinérés. Le facteur verre exploratoire reste contesté et ne
+qualifie pas la contrainte carbone. Le bénéfice net contre absence d'action
+reste indisponible. Voir le [protocole scientifique](../../../../product/SCIENTIFIC_PROTOCOL.md).
+
 L'estimation EcoLogits personnelle peut alimenter le panneau depuis l'estimation courante ou un unique snapshot actif owner-scoped. Les imports, factures, historiques, API, périodes, provenances et déduplication restent ceux de leurs owners; le scénario ne les agrège ni ne les modifie et n'ajoute aucune persistance. Le panneau propose minimisation d'effort, bénéfice carbone sous plafond horaire, priorité locale selon catégories et sécurité, et répartition personnalisée mégots/autres déchets. Les quantités, contraintes, temps, hypothèses et sensibilités sont des projections; toute meilleure position est limitée aux 101 positions explorées. Les bénéfices de recyclage sont conditionnels aux filières et traitements déclarés. Ils restent séparés de l'empreinte IA, des objectifs théoriques et des collectes réalisées. L'ordre local n'utilise aucun score de toxicité. Les impacts humains, sociaux, géopolitiques et territoriaux non commensurables sont accessibles dans `/learn/comprendre`, sans conversion en indicateur carbone.

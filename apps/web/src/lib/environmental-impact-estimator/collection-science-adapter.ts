@@ -40,12 +40,14 @@ export function isOrdinaryCollectionEligible(category: WasteCategorySlug) {
     const entry = getWasteCategory(category);
     return (entry.pickupPolicy === 'basic_ppe_ok' || entry.pickupPolicy === 'basic_ppe_with_care') && (entry.hazardLevel === 'low' || entry.hazardLevel === 'caution');
 }
-export function resolveCollectionMaterialFactors(material: QualifiedMaterial, category: WasteCategorySlug, confirmedCompatible: boolean) {
+export function resolveCollectionMaterialFactors(material: QualifiedMaterial, category: WasteCategorySlug, confirmedCompatible: boolean, glassVersion: '2021.1' | '2021.2-exploratory' = '2021.2-exploratory') {
     const entry = ids[material];
     if (!confirmedCompatible || !entry || entry.category !== category || !isOrdinaryCollectionEligible(category))
         return { carbon: null, water: null, fossilEnergy: null };
-    const resolve = (id: string | null, unit: string) => id === null ? null : toFactor(getScientificFactor(id, '2021.1'), unit, 8);
-    return { carbon: resolve(entry.carbon, 'kgCO2e/kg_MPR'), water: null, fossilEnergy: resolve(entry.energy, 'kWh_fossil/kg_MPR') };
+    const resolve = (id: string | null, unit: string, version = '2021.1') => id === null ? null : toFactor(getScientificFactor(id, version), unit, version === '2021.2-exploratory' ? 1 : 8);
+    const carbonId = material === 'GLASS' && glassVersion === '2021.2-exploratory'
+        ? 'ademe-bnr-glass-incorporation-2021-exploratory' : entry.carbon;
+    return { carbon: resolve(carbonId, 'kgCO2e/kg_MPR', material === 'GLASS' ? glassVersion : '2021.1'), water: null, fossilEnergy: resolve(entry.energy, 'kWh_fossil/kg_MPR') };
 }
 export function resolveButtProviderFactor(accepted: boolean): Factor | null {
     if (!accepted)

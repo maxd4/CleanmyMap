@@ -16,7 +16,7 @@ const flows = [row("PLASTIC", .3), row("ALUMINIUM", .06), row("GLASS", .24), row
 describe("recycling reference and composition visualization", () => {
   it("ranks material-level factors using the editable fractions, not national rates", () => {
     const ranked = rankRecyclingExamples(settings, true);
-    expect(ranked.map(item => item.material)).toEqual(["ALUMINIUM", "PLASTIC", "GLASS", "STEEL"]);
+    expect(ranked.map(item => item.material)).toEqual(["ALUMINIUM", "PLASTIC", "STEEL", "GLASS"]);
     expect(ranked[0]!.knownCreditPerCollectedKg).toBeCloseTo(6.407 * .45);
     expect(ranked[0]!.incorporatedFraction).toBeCloseTo(.45);
     expect(ranked[0]!.nationalRate).toBe(40);
@@ -29,6 +29,13 @@ describe("recycling reference and composition visualization", () => {
     const changed = rankRecyclingExamples({ ...settings, plastic: { ...central, treatment: .5, yield: .5 } }, true);
     expect(changed.find(item => item.material === "PLASTIC")!.incorporatedFraction).toBeCloseTo(.15);
   });
+  it("keeps admission and post-treatment incorporation separate for the reference scenario", () => {
+    const ranked = rankRecyclingExamples({ ...settings, glass: { orientation: 1, admission: .85, treatment: 1, yield: .95 } }, true);
+    const glass = ranked.find(item => item.material === "GLASS")!;
+    expect(glass.admission).toBe(.85);
+    expect(glass.incorporatedFraction).toBeCloseTo(.85 * .95);
+    expect(glass.knownCreditPerCollectedKg).toBeCloseTo(.85 * .95 * .948);
+  });
   it("distinguishes disabled, zero and invalid settings", () => {
     expect(rankRecyclingExamples(settings, false).every(item => item.knownCreditPerCollectedKg === 0 && item.incorporatedFraction === 0)).toBe(true);
     expect(rankRecyclingExamples({ ...settings, metal: { ...central, orientation: null } }, true).filter(item => item.category === "metal").every(item => item.knownCreditPerCollectedKg === null)).toBe(true);
@@ -36,7 +43,7 @@ describe("recycling reference and composition visualization", () => {
   });
   it("projects the exact composition using V2 recycling contributions, retaining unknown residuals", () => {
     const result = projectKnownRecyclingComparison({ materials: flows }, 120.75, 6.9)!;
-    const rate = .45 * (.5 * 2.702 + .1 * 6.407 + .4 * 1.948);
+    const rate = .45 * (.5 * 2.702 + .1 * 6.407 + .4 * .948);
     expect(result.knownRate).toBeCloseTo(rate);
     expect(result.currentKg).toBeCloseTo(120.75 / rate);
     expect(result.franceKg).toBeCloseTo(6.9 / rate);

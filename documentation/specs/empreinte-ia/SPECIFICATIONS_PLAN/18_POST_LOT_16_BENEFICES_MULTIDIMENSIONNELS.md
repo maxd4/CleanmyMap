@@ -5,6 +5,23 @@
 
 Le solveur V2 reçoit la partie hypothétique et scientifique du lot historique. R7 traite uniquement les faits terrain personnels ; R11 prolonge la projection professionnelle. Aucun second moteur d'impact, registre, compteur, score ou crédit XP. Les trois familles ne sont jamais sommées : empreinte IA, bénéfices terrain, engagement humain/territorial.
 
+## Perspective BNR et EF 3.1 — PLAN / CONDITIONAL
+
+Le lot A du [protocole scientifique](../../../product/SCIENTIFIC_PROTOCOL.md)
+décrit le solde climatique conventionnel signé et les frontières de traitement.
+R7 et R11 pourront consommer ses projections qualifiées selon les droits et
+les parts effectives, en répartissant bénéfices et charges une seule fois.
+Le portefeuille volontaire reste distinct du bilan de l'ensemble des actions.
+Les valeurs négatives, inconnues et couvertures restent visibles.
+
+Une évaluation multicritère inspirée du BNR et d'EF 3.1 reste conditionnée à
+des inventaires et facteurs compatibles par matière, filière, unité et période,
+avec frontières et scénario sans action documentés. Les dimensions eau,
+ressources, particules, acidification et autres impacts gardent leurs unités
+et couvertures propres. Aucun score BNR agrégé ni conversion automatique en
+CO₂e, euros ou XP n'est prévu. Les observations de terrain restent distinctes
+des projections d'ACV.
+
 ## R7 : faits terrain et filières
 
 À partir de la part personnelle effective R6 et des sources Actions, exposer quantité réellement attribuée et provenance, destination connue/inconnue, masse collectée/orientée/traitée/réincorporée, filière prévue distincte de confirmée. L'owner Organizations CURRENT indique que le modèle courant ne porte pas la destination finale : ne pas l'inférer des catégories. Examiner les données de caractérisation et leurs révisions, préserver le résidu inconnu ; si aucune source d'attestation n'existe, prévoir la plus petite extension chez Actions par acteur habilité, source/date/preuve, état/transition/version et contrôle serveur. Une coche, un bac ou une déclaration de recyclage ne prouvent pas incorporation réelle. Pas d'édition de la masse d'une part depuis Reports ; pas de migration appliquée sans preuve/autorisation. Respecter actions internes et leur visibilité. Ne pas attribuer une fraction de filière à une personne sans correspondance qualifiée ; sinon projection conditionnelle distincte ou NA.

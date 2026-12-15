@@ -13,7 +13,9 @@ const { IMPACT_PROXY_CONFIG: proxy } = jiti(path.join(source, "lib/gamification/
 
 export function calculateEngagements(targetKgCo2e) {
   const factor = (material, category) => {
-    const result = resolveCollectionMaterialFactors(material, category, true).carbon;
+    // The 2027 snapshot uses the historical glass factor and mix. Preserve its
+    // reproducibility until a separately reviewed engagement revision is issued.
+    const result = resolveCollectionMaterialFactors(material, category, true, "2021.1").carbon;
     if (!result) throw new Error("Missing qualified carbon factor: " + material);
     return result;
   };
