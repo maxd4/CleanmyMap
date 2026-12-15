@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
-import { estimatePersonalAiScenarioMatrix } from "./personal-ai-scenario-estimator";
+import { estimatePersonalAiScenarioMatrix, type PersonalAiScenarioMatrix } from "./personal-ai-scenario-estimator";
 import { AI_MODEL_REASONING_CONTROLS, findAiModelSelection } from "./model-catalog";
 import {
   PERSONAL_AI_DECLARATION_VERSION,
@@ -155,13 +155,7 @@ export function calculatePersonalAiDeclaration(payload: StoredPersonalAiDeclarat
         source: control.source, qualification: "DOCUMENTED" as const,
       } } : {}),
     });
-    const selected = matrix.cases.find((item) => item.usageProfile.id === selection.usageProfileId);
-    if (!selected) throw new PersonalAiDeclarationInputError();
-    if (selection.usageProfileQualification !== selected.usageProfile.qualification
-      || selection.nativeReasoningQualification !== (matrix.nativeReasoningSetting?.qualification ?? null)) {
-      throw new PersonalAiDeclarationInputError();
-    }
-    estimate = selectPersonalAiReferenceEstimate(selected.results);
+    return calculatePersonalAiDeclarationFromMatrix(payload, matrix);
   } else {
     estimate = estimatePersonalAiFootprint(input);
   }
@@ -170,6 +164,24 @@ export function calculatePersonalAiDeclaration(payload: StoredPersonalAiDeclarat
   return {
     methodologyVersion: estimate.version,
     factorVersion,
+    snapshot: payload.apiPricing ? { ...estimate, apiEquivalent: calculateApiEquivalent(payload) } : estimate,
+  };
+}
+
+/** Assemble a local preview from its already calculated matrix. Server callers must
+ * use calculatePersonalAiDeclaration, which independently computes the matrix. */
+export function calculatePersonalAiDeclarationFromMatrix(payload: StoredPersonalAiDeclaration, matrix: PersonalAiScenarioMatrix) {
+  const selection = payload.scenarioSelection;
+  const selected = matrix.cases.find(item => item.usageProfile.id === selection?.usageProfileId);
+  if (!selection || !selected || selection.usageProfileQualification !== selected.usageProfile.qualification
+    || selection.nativeReasoningLevel !== (matrix.nativeReasoningSetting?.value ?? null)
+    || selection.nativeReasoningQualification !== (matrix.nativeReasoningSetting?.qualification ?? null)) {
+    throw new PersonalAiDeclarationInputError();
+  }
+  const estimate = applyPersonalAiPhysicalRefinement(selectPersonalAiReferenceEstimate(selected.results), payload);
+  return {
+    methodologyVersion: estimate.version,
+    factorVersion: getAppliedFactorVersion(estimate, payload.inferenceRegion),
     snapshot: payload.apiPricing ? { ...estimate, apiEquivalent: calculateApiEquivalent(payload) } : estimate,
   };
 }

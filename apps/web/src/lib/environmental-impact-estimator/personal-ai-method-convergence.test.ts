@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as scenarioEstimator from "./personal-ai-scenario-estimator";
 import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration } from "./personal-ai-declaration-http";
 import { estimatePersonalAiScenarioMatrix } from "./personal-ai-scenario-estimator";
 import { toPersonalAiEstimatorInput, type PersonalAiDeclarationDraft } from "./personal-ai-usage-normalization";
@@ -29,6 +30,19 @@ function withReferenceSelection(value: PersonalAiDeclarationDraft) {
 }
 
 describe("method convergence", () => {
+  it("recalculates the scientific matrix independently on the server for persistence", () => {
+    const declaration = withReferenceSelection(draft);
+    const spy = vi.spyOn(scenarioEstimator, "estimatePersonalAiScenarioMatrix");
+    try {
+      const first = calculatePersonalAiDeclaration(declaration);
+      expect(spy).toHaveBeenCalledTimes(1);
+      const second = calculatePersonalAiDeclaration(declaration);
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(second.factorVersion).toBe(first.factorVersion);
+      expect(second.snapshot.physicalTotals).toEqual(first.snapshot.physicalTotals);
+      expect(second.snapshot.scientificTrace.method).toBe(first.snapshot.scientificTrace.method);
+    } finally { spy.mockRestore(); }
+  });
   it("uses EcoLogits by default and returns to it after disabling the physical extension", () => {
     const baseline = calculatePersonalAiDeclaration(withReferenceSelection(draft)).snapshot;
     expect(baseline.scientificTrace.method).toMatch(/^ECOLOGITS/);

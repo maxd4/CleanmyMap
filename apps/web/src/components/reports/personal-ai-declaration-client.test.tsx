@@ -7,6 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PersonalAiDeclarationClient } from "./personal-ai-declaration-client";
 import { PersonalAiQuickScenarioClient } from "./personal-ai-quick-scenario-client";
 import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration, personalAiDeclarationSchema } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
+import { estimatePersonalAiScenarioMatrix } from "@/lib/environmental-impact-estimator/personal-ai-scenario-estimator";
+
+vi.mock("@/lib/environmental-impact-estimator/personal-ai-scenario-estimator", async importOriginal => {
+  const original = await importOriginal<typeof import("@/lib/environmental-impact-estimator/personal-ai-scenario-estimator")>();
+  return { ...original, estimatePersonalAiScenarioMatrix: vi.fn(original.estimatePersonalAiScenarioMatrix) };
+});
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -49,7 +55,29 @@ afterEach(async () => {
 
 describe("personal AI declaration client", () => {
   beforeEach(() => {
+    vi.mocked(estimatePersonalAiScenarioMatrix).mockClear();
     clerk.useUser.mockReturnValue({ isSignedIn: true, isLoaded: true, user: { id: "account-a" } });
+  });
+
+  it("calculates once per scientific input and reuses the matrix for non-scientific changes", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true, user: null });
+    await mount(<PersonalAiDeclarationClient unifiedAction showQuickScenario={false} />);
+    const input = container.querySelector<HTMLInputElement>("[data-token-volume] input")!;
+    const change = async (value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+    };
+    await change("1000");
+    expect(estimatePersonalAiScenarioMatrix).toHaveBeenCalledTimes(1);
+    const refine = [...container.querySelectorAll("details")].find(d => d.querySelector("summary")?.textContent?.includes("Affiner l’estimation"))!;
+    await act(async () => { refine.querySelector<HTMLInputElement>("input[type=checkbox]")!.click(); });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+    expect(estimatePersonalAiScenarioMatrix).toHaveBeenCalledTimes(1);
+    await change("2000");
+    expect(estimatePersonalAiScenarioMatrix).toHaveBeenCalledTimes(2);
   });
 
   it("previews token changes automatically without a calculation button or an account", async () => {

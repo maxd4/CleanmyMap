@@ -24,7 +24,7 @@ import { PersonalAiCollectionImpact, PersonalAiImpactFlow } from "./personal-ai-
 import { AiWorkspaceOutput, AiWorkspaceActions } from "./personal-ai-estimator-workspace";
 import { PersonalAiOrganizationHistory } from "./personal-ai-organization-history";
 import { PersonalAiPostEstimateActions, takePersonalAiSignInDraft } from "./personal-ai-post-estimate-actions";
-import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
+import { calculatePersonalAiDeclarationFromMatrix, parsePersonalAiDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
 import { DEFAULT_API_PRICING, calculateApiEquivalent, type ApiPricingInput } from "@/lib/environmental-impact-estimator/ai-api-equivalent";
 import { PersonalAiApiEquivalentCard, PersonalAiApiPricingFields } from "./personal-ai-api-equivalent";
 import { applyPersonalAiPhysicalRefinement } from "@/lib/environmental-impact-estimator/personal-ai-method-convergence";
@@ -321,7 +321,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       if (!defaultProfile) throw new Error("Aucun scénario calculable n’est disponible pour ces données.");
       setScenarioProfileId(defaultProfile.usageProfile.id);
       setScenarioMatrix(matrix);
-      const displayed = unifiedAction && complete ? calculatePersonalAiDeclaration(parsePersonalAiDeclaration({
+      const displayed = unifiedAction && complete ? calculatePersonalAiDeclarationFromMatrix(parsePersonalAiDeclaration({
         ...toDraft(form, percentages, assumptions), modelReasoningLevel: nativeReasoningLevel || null,
         scenarioSelection: {
           version: "personal-ai-scenario-selection-v1", usageProfileId: defaultProfile.usageProfile.id,
@@ -330,7 +330,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
           nativeReasoningLevel: matrix.nativeReasoningSetting?.value ?? null,
           nativeReasoningQualification: matrix.nativeReasoningSetting?.qualification ?? null,
         },
-      })).snapshot : applyPersonalAiPhysicalRefinement(selectPersonalAiReferenceEstimate(defaultProfile.results), declaration);
+      }), matrix).snapshot : applyPersonalAiPhysicalRefinement(selectPersonalAiReferenceEstimate(defaultProfile.results), declaration);
       setEstimate(displayed);
       setHasDraftEstimate(complete);
       setSelectedScenarioSourceId("draft");
