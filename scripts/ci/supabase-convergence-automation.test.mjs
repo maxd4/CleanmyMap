@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { backupDecision, convergenceDecision } from "./supabase-convergence-automation.mjs";
+import fs from "node:fs";
+import { assertMainStable, assertPreflightStable, backupDecision, convergenceDecision, selectWebContracts,
+  verifyContractSources, verifyDeployment, verifyRpcSignatures } from "./supabase-convergence-automation.mjs";
 
 const projectRef = "trktzkgujgpgsgkoyndn";
 const now = Date.parse("2026-12-15T12:00:00Z");
@@ -31,4 +33,56 @@ test("only the verified target and a conforming preflight can advance", () => {
   assert.equal(convergenceDecision({ ...base, status: "DIVERGED" }), "BLOCKED");
   assert.equal(convergenceDecision({ ...base, status: "BLOCKED", causes: [{ code: "SENSITIVE_PROOF_INVALID" }] }), "PROOF_REQUIRED");
   assert.equal(convergenceDecision({ ...base, status: "BLOCKED", causes: [{ code: "SENSITIVE_PROOF_INVALID" }, { code: "MIGRATION_HISTORY_DIVERGED" }] }), "BLOCKED");
+});
+
+const migrationRoot = "apps/web/supabase/migrations";
+const migrations = fs.readdirSync(migrationRoot).filter((file) => file.endsWith(".sql")).sort()
+  .map((file) => ({ id: file.split("_")[0], sql: fs.readFileSync(`${migrationRoot}/${file}`, "utf8") }));
+const alias = { projectId: "project", deploymentId: "deployment" };
+const deployment = { id: "deployment", projectId: "project", target: "production", readyState: "READY",
+  gitSource: { sha: "a".repeat(40) } };
+
+test("independent Web changes do not require a deployment for ordinary migrations", () => {
+  assert.deepEqual(selectWebContracts([{ id: "ordinary", sql: "create table example(id int);" }]), []);
+  assert.equal(verifyDeployment({ alias, deployment, projectId: "project" }).sha, "a".repeat(40));
+});
+
+test("reviewed guarded migrations bind SQL signatures and deployed callers without main Web identity", () => {
+  const contracts = selectWebContracts(migrations);
+  assert.equal(contracts.length, 5);
+  assert.doesNotThrow(() => verifyRpcSignatures(contracts, migrations));
+  assert.doesNotThrow(() => verifyContractSources(contracts, (file) =>
+    fs.readFileSync(`apps/web/src/${file}`, "utf8")));
+  assert.throws(() => selectWebContracts([{ id: "new", sql: "-- WEB_COMPATIBILITY_REQUIRED: pt409-v1" }]), /REVIEW_REQUIRED/);
+  assert.throws(() => selectWebContracts([{ id: "20261226000007", sql: "-- WEB_COMPATIBILITY_REQUIRED: unknown" }]), /CONTRACT_UNKNOWN/);
+});
+
+test("incompatible RPC signatures and missing deployed callers block", () => {
+  const contracts = selectWebContracts(migrations);
+  assert.throws(() => verifyRpcSignatures(contracts, [...migrations, {
+    sql: "create or replace function public.sync_environmental_goal_balance(k text) returns jsonb",
+  }]), /RPC_CONTRACT_INCOMPATIBLE/);
+  assert.throws(() => verifyContractSources(contracts, () => '"PT409"'), /CONTRACT_INCOMPATIBLE/);
+  assert.throws(() => verifyContractSources(contracts, () => null), /CONTRACT_INCOMPATIBLE/);
+});
+
+test("an unverified, wrong-project or non-production deployment cannot authorize compatibility", () => {
+  for (const invalid of [{ ...deployment, id: "other" }, { ...deployment, projectId: "other" },
+    { ...deployment, target: "preview" }, { ...deployment, readyState: "BUILDING" },
+    { ...deployment, gitSource: {} }]) {
+    assert.throws(() => verifyDeployment({ alias, deployment: invalid, projectId: "project" }), /UNVERIFIED/);
+  }
+  assert.throws(() => verifyDeployment({ alias: { ...alias, deletedAt: 1 }, deployment, projectId: "project" }), /UNVERIFIED/);
+});
+
+test("main and the exact preflight queue must remain stable through application", () => {
+  const initial = { projectRef, status: "BLOCKED", causes: [{ code: "SENSITIVE_PROOF_INVALID" }],
+    pending: ["a", "b"], pendingCount: 2 };
+  const final = { ...initial, status: "READY_TO_APPLY", causes: [] };
+  assert.doesNotThrow(() => assertPreflightStable(initial, final));
+  assert.doesNotThrow(() => assertMainStable("a", "a"));
+  assert.throws(() => assertMainStable("a", "b"), /CANDIDATE_CHANGED/);
+  assert.throws(() => assertPreflightStable(initial, { ...final, pending: ["b", "a"] }), /PREFLIGHT_CHANGED/);
+  assert.throws(() => assertPreflightStable(initial, { ...final, pending: ["a"] }), /PREFLIGHT_CHANGED/);
+  assert.throws(() => assertPreflightStable(initial, { ...final, status: "BLOCKED" }), /PREFLIGHT_CHANGED/);
 });

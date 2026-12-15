@@ -155,7 +155,11 @@ test("protected job delegates application to the canonical guarded automation", 
   assert.match(workflow, /node scripts\/ci\/supabase-convergence-automation\.mjs/);
   assert.match(workflow, /issues: write/);
   assert.match(workflow, /actions: write/);
-  assert.doesNotMatch(workflow, /VERCEL_TOKEN|resolve-vercel-runtime-proof|--runtime-proof=/);
+  assert.match(workflow, /VERCEL_TOKEN: \$\{\{ secrets\.VERCEL_TOKEN \}\}/);
+  assert.doesNotMatch(workflow, /resolve-vercel-runtime-proof|--runtime-proof=|vercel deploy/i);
+  const automation = fs.readFileSync(path.join(repositoryRoot, "scripts/ci/supabase-convergence-automation.mjs"), "utf8");
+  assert.match(automation, /fetch\(url, \{ headers: \{ Authorization:/);
+  assert.doesNotMatch(automation, /vercel\s+(?:deploy|promote)|fetch\(url,\s*\{\s*method:/i);
 });
 
 test("read-only convergence monitoring accepts ALIGNED and READY_TO_APPLY while blocking BLOCKED and DIVERGED", () => {

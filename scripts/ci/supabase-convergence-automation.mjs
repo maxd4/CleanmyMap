@@ -129,11 +129,96 @@ function reportIssue(code, pending = []) {
   else gh(["issue", "create", "--title", ISSUE_TITLE, "--body", body, "--assignee", "maxd4"]);
 }
 
-async function verifyWebCompatibility(pending) {
-  const guarded = pending.map((id) => fs.readdirSync("apps/web/supabase/migrations")
-    .find((file) => file.startsWith(`${id}_`))).filter((file) => file &&
-      fs.readFileSync(path.join("apps/web/supabase/migrations", file), "utf8").includes("-- WEB_COMPATIBILITY_REQUIRED: pt409-v1"));
-  if (!guarded.length) return;
+// Each entry binds a guarded migration to its deployed Web callers and tests.
+// The SQL proof separately attests the exact current migration inputs.
+const WEB_CONTRACTS = {
+  "20261225000001": {
+    sources: [["lib/http/api-errors.ts"]],
+    tests: ["lib/http/api-errors.test.ts"],
+  },
+  "20261226000007": {
+    sources: [["app/api/organizations/route.ts", "request_organization_directory_claim"]],
+    tests: ["app/api/organizations/route.test.ts"],
+  },
+  "20261226000009": {
+    sources: [["app/api/actions/[actionId]/participation-structure/route.ts", "action_participation_structure_choice"],
+      ["app/api/actions/[actionId]/collection-contributors/route.ts", "set_action_collection_contributors"]],
+    tests: ["app/api/actions/[actionId]/collection-and-participation-routes.test.ts"],
+  },
+  "20261226000011": {
+    sources: [["lib/actions/participation/collection-distribution.server.ts", "set_collection_part_decision"]],
+    tests: ["lib/actions/participation/collection-distribution.test.ts"],
+  },
+  "20261226000012": {
+    sources: [["lib/environmental-impact-estimator/environmental-goals.server.ts", "sync_environmental_goal_balance"]],
+    tests: ["lib/environmental-impact-estimator/environmental-goals.server.test.ts"],
+  },
+};
+
+export function selectWebContracts(migrations) {
+  const selected = [];
+  for (const { id, sql } of migrations) {
+    if (!/^[\t ]*-- WEB_COMPATIBILITY_REQUIRED:/m.test(sql)) continue;
+    if (!/^[\t ]*-- WEB_COMPATIBILITY_REQUIRED: pt409-v1[\t ]*$/m.test(sql)) {
+      throw new Error("WEB_CONTRACT_UNKNOWN");
+    }
+    const contract = WEB_CONTRACTS[id];
+    if (!contract) throw new Error("WEB_CONTRACT_REVIEW_REQUIRED");
+    selected.push(contract);
+  }
+  return selected;
+}
+
+export function verifyContractSources(contracts, readSource) {
+  for (const contract of contracts) {
+    for (const [file, rpc] of contract.sources) {
+      const source = readSource(file);
+      if (typeof source !== "string" || !source.includes('"PT409"') ||
+        (rpc && !source.includes(`.rpc("${rpc}"`))) throw new Error("WEB_CONTRACT_INCOMPATIBLE");
+    }
+  }
+}
+
+const RPC_ARGUMENTS = {
+  request_organization_directory_claim: ["p_entry", "p_actor"],
+  action_participation_structure_choice: ["p_action_id", "p_actor", "p_set", "p_key", "p_expected_revision"],
+  set_action_collection_contributors: ["p_action_id", "p_actor", "p_request_id", "p_keys", "p_expected"],
+  set_collection_part_decision: ["p_action", "p_actor", "p_participant", "p_request", "p_source", "p_expected", "p_decision", "p_org", "p_reason"],
+  sync_environmental_goal_balance: ["k", "owner_id", "actor", "sources", "command"],
+};
+
+export function verifyRpcSignatures(contracts, migrations) {
+  const names = new Set(contracts.flatMap((contract) => contract.sources.map(([, rpc]) => rpc).filter(Boolean)));
+  for (const name of names) {
+    const expected = RPC_ARGUMENTS[name];
+    if (!expected) throw new Error("WEB_RPC_CONTRACT_UNKNOWN");
+    let signature = null;
+    const declaration = new RegExp(`\\bcreate\\s+(?:or\\s+replace\\s+)?function\\s+public\\.${name}\\s*\\(([^)]*)\\)`, "gi");
+    const removal = new RegExp(`\\b(?:drop\\s+function(?:\\s+if\\s+exists)?|alter\\s+function)\\s+public\\.${name}\\s*\\(`, "i");
+    for (const { sql } of migrations) {
+      // A later alteration needs review unless a new declaration follows it.
+      const events = [...sql.matchAll(declaration)].map((match) => ({ index: match.index, args: match[1] }));
+      const removed = removal.exec(sql);
+      if (removed) events.push({ index: removed.index, args: null });
+      for (const event of events.sort((a, b) => a.index - b.index)) signature = event.args;
+    }
+    const args = signature?.split(",").map((arg) => arg.trim().match(/^([a-z_][a-z0-9_]*)\s+.+$/i)?.[1]?.toLowerCase());
+    if (!args || args.some((arg) => !arg) || args.length !== expected.length ||
+      expected.some((arg) => !args.includes(arg))) throw new Error("WEB_RPC_CONTRACT_INCOMPATIBLE");
+  }
+}
+
+export function verifyDeployment({ alias, deployment, projectId, cliSha = null }) {
+  const meta = deployment?.meta ?? {};
+  const sha = deployment?.gitSource?.sha ?? meta.githubCommitSha ?? meta.gitCommitSha ?? cliSha;
+  if (!projectId || alias?.projectId !== projectId || !alias.deploymentId || alias.deletedAt ||
+    deployment?.id !== alias.deploymentId || deployment.projectId !== projectId ||
+    deployment.target !== "production" || deployment.readyState !== "READY" ||
+    !/^[0-9a-f]{40}$/i.test(sha ?? "")) throw new Error("WEB_COMPATIBILITY_DEPLOYMENT_UNVERIFIED");
+  return { sha, deploymentId: alias.deploymentId };
+}
+
+async function deployedWeb() {
   const token = process.env.VERCEL_TOKEN?.trim();
   const teamId = process.env.VERCEL_ORG_ID?.trim() || "";
   if (!token) throw new Error("WEB_COMPATIBILITY_AUTH_UNAVAILABLE");
@@ -146,10 +231,9 @@ async function verifyWebCompatibility(pending) {
   };
   const alias = await get("/v4/aliases/cleanmymap.fr");
   const projectId = process.env.VERCEL_PROJECT_ID?.trim() || alias.projectId;
-  if (!projectId) throw new Error("WEB_COMPATIBILITY_PROJECT_UNVERIFIED");
+  if (!projectId || !alias.deploymentId || alias.deletedAt) throw new Error("WEB_COMPATIBILITY_ALIAS_UNVERIFIED");
   const project = await inspectVercelProjectCompatibility({ repositoryRoot: process.cwd(), token, projectId, teamId });
   if (!project.valid) throw new Error("WEB_COMPATIBILITY_PROJECT_UNVERIFIED");
-  if (alias.projectId !== projectId || !alias.deploymentId || alias.deletedAt) throw new Error("WEB_COMPATIBILITY_ALIAS_UNVERIFIED");
   const deployment = await get(`/v13/deployments/${encodeURIComponent(alias.deploymentId)}`);
   const meta = deployment.meta ?? {};
   const cliSha = meta.cleanmymapProvenanceVersion === "1" && /^[0-9a-f]{40}$/i.test(meta.cleanmymapGitSha ?? "")
@@ -157,15 +241,140 @@ async function verifyWebCompatibility(pending) {
     && /^[0-9a-f]{40}$/i.test(meta.cleanmymapTreeSha ?? "")
     && spawnSync("git", ["rev-parse", "--verify", `${meta.cleanmymapGitSha}^{tree}`], { encoding: "utf8" }).stdout?.trim() === meta.cleanmymapTreeSha
     ? meta.cleanmymapGitSha : null;
-  const sha = deployment.gitSource?.sha ?? meta.githubCommitSha ?? meta.gitCommitSha ?? cliSha;
-  if (deployment.projectId !== projectId || deployment.target !== "production" || deployment.readyState !== "READY" ||
-      !/^[0-9a-f]{40}$/i.test(sha ?? "")) throw new Error("WEB_COMPATIBILITY_DEPLOYMENT_UNVERIFIED");
-  for (const file of guarded) {
-    const introduced = command("git", ["log", "--diff-filter=A", "-n", "1", "--format=%H", "--", `apps/web/supabase/migrations/${file}`]);
-    if (!introduced || spawnSync("git", ["merge-base", "--is-ancestor", introduced, sha]).status !== 0 ||
-      spawnSync("git", ["diff", "--quiet", sha, "HEAD", "--", "apps/web/src"]).status !== 0)
-      throw new Error("WEB_COMPATIBILITY_NOT_DEPLOYED");
+  const result = verifyDeployment({ alias, deployment, projectId, cliSha });
+  if (spawnSync("git", ["cat-file", "-e", `${result.sha}^{commit}`]).status !== 0 ||
+    spawnSync("git", ["merge-base", "--is-ancestor", result.sha, "HEAD"]).status !== 0) {
+    throw new Error("WEB_COMPATIBILITY_SOURCE_UNVERIFIED");
   }
+  return result;
+}
+
+// These probes exercise the deployed RPC adapters with PostgreSQL conflict and
+// authorization errors. They run only in the disposable source snapshot.
+const WEB_PROBES = {
+  "app/api/organizations/route.test.ts": `
+import { test, expect, vi } from "vitest";
+const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: async () => ({ ok: true, userId: "actor" }) }));
+vi.mock("@/lib/rate-limit/server", () => ({ enforceServerRateLimitForAuthenticatedUser: async () => null }));
+vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc: mocks.rpc }) }));
+vi.mock("@/lib/organizations/service", () => ({}));
+import { POST } from "./app/api/organizations/route";
+test.each([["PT409", 409], ["42501", 403]])("directory RPC %s", async (code, status) => {
+  mocks.rpc.mockResolvedValue({ error: { code } });
+  const response = await POST(new Request("https://example.test", { method: "POST",
+    body: JSON.stringify({ operation: "claim_directory", entryId: "entry" }) }));
+  expect(response.status).toBe(status);
+  expect(mocks.rpc).toHaveBeenCalledWith("request_organization_directory_claim", { p_entry: "entry", p_actor: "actor" });
+});
+`,
+  "lib/actions/participation/collection-distribution.test.ts": `
+import { test, expect, vi } from "vitest";
+const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc: mocks.rpc }) }));
+import { readCollectionDistribution } from "./lib/actions/participation/collection-distribution.server";
+test.each([["PT409", 409], ["42501", 403]])("distribution RPC %s", async (code, status) => {
+  mocks.rpc.mockResolvedValue({ error: { code } });
+  await expect(readCollectionDistribution("action", "actor")).rejects.toMatchObject({ status });
+  expect(mocks.rpc).toHaveBeenCalledWith("read_collection_distribution",
+    { p_action: "action", p_actor: "actor", p_org: null, p_summary: false });
+});
+`,
+  "lib/environmental-impact-estimator/environmental-goals.server.test.ts": `
+import { test, expect, vi } from "vitest";
+const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc: mocks.rpc }) }));
+import { syncGoalBalance } from "./lib/environmental-impact-estimator/environmental-goals.server";
+test.each([["PT409", 409], ["42501", 403]])("goal RPC %s", async (code, status) => {
+  mocks.rpc.mockResolvedValueOnce({ data: [], error: null }).mockResolvedValueOnce({ error: { code } });
+  await expect(syncGoalBalance({ kind: "personal" }, "actor")).rejects.toMatchObject({ status });
+  expect(mocks.rpc).toHaveBeenLastCalledWith("sync_environmental_goal_balance",
+    { k: "personal", owner_id: "actor", actor: "actor", sources: [], command: null });
+});
+`,
+};
+
+export function verifyWebSnapshot(deployment, contracts, directory) {
+  const sha = deployment.sha;
+  // The installed test toolchain must match the deployed snapshot's inputs.
+  if (spawnSync("git", ["diff", "--quiet", sha, "HEAD", "--", "package-lock.json", "package.json",
+    "apps/web/package.json", "apps/web/vitest.config.mts", "apps/web/tsconfig.json"]).status !== 0) {
+    throw new Error("WEB_CONTRACT_PROOF_UNAVAILABLE");
+  }
+  const snapshot = path.join(directory, "web-snapshot");
+  fs.mkdirSync(snapshot);
+  const archive = path.join(directory, "web.tar");
+  const fd = fs.openSync(archive, "w");
+  try {
+    const result = spawnSync("git", ["archive", "--format=tar", sha, "apps/web/src", "apps/web/vitest.config.mts",
+      "apps/web/tsconfig.json", "apps/web/package.json"], { stdio: ["ignore", fd, "pipe"], timeout: 120000 });
+    if (result.status !== 0 || fs.fstatSync(fd).size > 256 * 1024 * 1024) throw new Error("WEB_CONTRACT_PROOF_UNAVAILABLE");
+  } finally { fs.closeSync(fd); }
+  const unpack = spawnSync("tar", ["-xf", archive, "-C", snapshot], { timeout: 120000, windowsHide: true });
+  if (unpack.status !== 0) throw new Error("WEB_CONTRACT_PROOF_UNAVAILABLE");
+  const webRoot = path.join(snapshot, "apps/web");
+  fs.symlinkSync(path.resolve("node_modules"), path.join(snapshot, "node_modules"), process.platform === "win32" ? "junction" : "dir");
+  if (fs.existsSync("apps/web/node_modules")) {
+    fs.symlinkSync(path.resolve("apps/web/node_modules"), path.join(webRoot, "node_modules"), process.platform === "win32" ? "junction" : "dir");
+  }
+  verifyContractSources(contracts, (file) => {
+    try { return fs.readFileSync(path.join(webRoot, "src", file), "utf8"); } catch { return null; }
+  });
+  const tests = [...new Set(contracts.flatMap((contract) => contract.tests))];
+  for (const [index, test] of [...tests].entries()) {
+    if (!WEB_PROBES[test]) continue;
+    const probe = `compatibility-convergence-${index}.test.ts`;
+    const probePath = path.join(webRoot, "src", probe);
+    fs.writeFileSync(probePath, WEB_PROBES[test], { flag: "wx" });
+    tests.push(probe);
+  }
+  const report = path.join(directory, "web-contract-results.json");
+  const vitest = path.resolve("node_modules/vitest/vitest.mjs");
+  const result = spawnSync(process.execPath, [vitest, "run", "--maxWorkers=2", "--reporter=json", `--outputFile=${report}`,
+    ...tests.map((file) => `src/${file}`)], { cwd: webRoot, encoding: "utf8", timeout: 180000, maxBuffer: 8 * 1024 * 1024, windowsHide: true });
+  let evidence;
+  try { evidence = JSON.parse(fs.readFileSync(report, "utf8")); } catch { throw new Error("WEB_CONTRACT_PROOF_UNAVAILABLE"); }
+  if (result.status !== 0 || evidence.success !== true || !tests.every((file) =>
+    evidence.testResults?.some((suite) => path.relative(webRoot, suite.name).replaceAll("\\", "/") === `src/${file}`
+      && suite.status === "passed" && suite.assertionResults?.some((test) => test.status === "passed")
+      && suite.assertionResults.every((test) => test.status === "passed")))) {
+    throw new Error("WEB_CONTRACT_INCOMPATIBLE");
+  }
+  console.log(`WEB_CONTRACTS_PASS: deployment=${deployment.deploymentId} sha=${sha} tests=${tests.join(",")}`);
+}
+
+async function verifyWebCompatibility(pending, directory, proof) {
+  const root = "apps/web/supabase/migrations";
+  const files = fs.readdirSync(root);
+  const migrations = pending.map((id) => {
+    const matches = files.filter((file) => file.startsWith(`${id}_`));
+    if (matches.length !== 1) throw new Error("MIGRATION_FILE_UNVERIFIED");
+    return { id, sql: fs.readFileSync(path.join(root, matches[0]), "utf8") };
+  });
+  const contracts = selectWebContracts(migrations);
+  if (!contracts.length) return null;
+  // Guarded SQL must be covered by the same validated, exact-input SQL proof.
+  const sensitive = new Set(readLocalMigrations().filter((entry) => entry.riskClass === "SENSITIVE").map((entry) => entry.id));
+  if (!proof || migrations.some(({ id, sql }) => sql.includes("-- WEB_COMPATIBILITY_REQUIRED:") && !sensitive.has(id))) {
+    throw new Error("WEB_CONTRACT_SQL_PROOF_REQUIRED");
+  }
+  verifyRpcSignatures(contracts, files.filter((file) => file.endsWith(".sql")).sort()
+    .map((file) => ({ sql: fs.readFileSync(path.join(root, file), "utf8") })));
+  const deployment = await deployedWeb();
+  verifyWebSnapshot(deployment, contracts, directory);
+  return deployment;
+}
+
+export function assertPreflightStable(initial, final) {
+  if (convergenceDecision(final) !== "READY" || JSON.stringify(final.pending) !== JSON.stringify(initial.pending)) {
+    throw new Error("PREFLIGHT_CHANGED");
+  }
+}
+
+export function assertMainStable(expected, observed) {
+  if (expected !== observed) throw new Error("CANDIDATE_CHANGED");
 }
 
 export async function runConvergence() {
@@ -189,13 +398,12 @@ export async function runConvergence() {
       const backup = ensureBackup();
       if (backup !== "VERIFIED") return backup;
     }
-    await verifyWebCompatibility(pending);
+    const webDeployment = await verifyWebCompatibility(pending, directory, proof);
     const args = ["--dry-run", `--evidence=${proof?.file ?? noEvidence}`];
     const final = runPreflight({ argv: args });
-    if (convergenceDecision(final) !== "READY" || JSON.stringify(final.pending) !== JSON.stringify(pending)) {
-      throw new Error("PREFLIGHT_CHANGED");
-    }
-    if (assertCandidate() !== sha) throw new Error("CANDIDATE_CHANGED");
+    assertPreflightStable(initial, final);
+    if (webDeployment && JSON.stringify(await deployedWeb()) !== JSON.stringify(webDeployment)) throw new Error("WEB_DEPLOYMENT_CHANGED");
+    assertMainStable(sha, assertCandidate());
     console.log(`APPLYING: project=${PROJECT} candidate=${sha} migrations=${pending.join(",")} proof=${proof?.runId ?? "NOT_REQUIRED"}`);
     const apply = spawnSync("npx", ["supabase", "db", "push", "--linked", "--yes"], {
       cwd: path.resolve("apps/web"), encoding: "utf8", timeout: 15 * 60_000, maxBuffer: 8 * 1024 * 1024,

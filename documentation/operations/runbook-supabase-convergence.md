@@ -99,11 +99,25 @@ ne bloque pas l'application. Un blocage réel crée ou met à jour une issue
 unique assignée à `maxd4`. Une preuve ou une permission manquante reste
 bloquante. Les protections de l'environnement GitHub demeurent applicables.
 
-Une migration portant `WEB_COMPATIBILITY_REQUIRED: pt409-v1` exige aussi
-un déploiement Vercel Production READY vérifié sur l'alias public, dont le SHA
-inclut la migration et dont les sources Web correspondent au candidat. Le token
-Vercel existant sert uniquement à cette lecture. En cas d'accès indisponible
-ou de version incompatible, la convergence reste bloquée et crée une issue.
+Une migration portant `WEB_COMPATIBILITY_REQUIRED: pt409-v1` exige une
+compatibilité attestée avec le déploiement Production READY servi par l'alias
+public. Le contrôle vérifie le projet, l'identité du déploiement et son SHA
+Git, puis les signatures RPC SQL de la file et les adaptateurs Web concernés.
+Les tests ciblés s'exécutent sur un instantané jetable des sources de ce SHA,
+avec les dépendances verrouillées correspondantes. Les sondes vérifient les
+réponses aux conflits PT409 et aux refus 42501. Une modification Web indépendante
+sur `main` n'invalide pas ces preuves.
+
+Les preuves SQL existantes restent réutilisables lorsque leurs entrées exactes
+correspondent. L'identité des fichiers de migration seule ne prouve aucune
+compatibilité Web. Les contrats concernés sont liés aux preuves SQL des entrées
+exactes et à leurs tests Web. Une migration gardée inconnue demande une revue
+du contrat. Une modification SQL invalide les preuves SQL correspondantes.
+Une incompatibilité effective ou une preuve indispensable impossible à obtenir
+maintient la file bloquée. Un nouveau déploiement peut être demandé au propriétaire
+uniquement si nécessaire pour résoudre cette incompatibilité ou obtenir cette
+preuve. Le workflow consulte Vercel en lecture seule et ne déploie jamais.
+Il revérifie le déploiement, la file et `main` avant application.
 
 Le résultat `ALIGNED` après application exige un historique sans migration
 en attente. Une publication Git seule ne constitue aucune preuve d'application.
