@@ -1248,6 +1248,15 @@ test("manual enterprise collections proof selects only the collections spec", ()
   assert.equal(plan.sql_should_run, false);
 });
 
+test("internal organization access migration selects its scoped PostgreSQL proof", () => {
+  const plan = planE2eAndSql({
+    eventName: "push",
+    validationMode: "DEVELOPMENT",
+    changedFiles: ["apps/web/supabase/migrations/20261226000021_enterprise_organization_internal_action_read.sql"],
+  });
+  assert.ok(plan.sql_proof_targets.includes("apps/web/supabase/tests/enterprise-internal-action-access.pgtap.sql"));
+});
+
 test("manual DEVELOPMENT SQL targets are selected only from the canonical proof inventory", () => {
   const target = "apps/web/supabase/tests/action-needs-contract.pgtap.sql";
   const plan = planE2eAndSql({

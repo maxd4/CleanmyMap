@@ -1,6 +1,6 @@
 -- PostgreSQL behavior for organization-only Actions, access isolation and retained registrations.
 begin;
-select plan(31);
+select plan(39);
 
 insert into public.partner_onboarding_requests(
   id,submitted_by_user_id,organization_name,organization_type,legal_identity,
@@ -70,6 +70,22 @@ reset role;
 select set_config('test.internal_action_id',coalesce(
   (select id::text from public.actions where client_request_id='internal-action-create'),
   '00000000-0000-4000-8000-000000000699'),true);
+select ok(has_function_privilege('service_role','public.can_read_internal_organization_action(uuid,text)','EXECUTE'),'server can check internal action access');
+select ok(not has_function_privilege('authenticated','public.can_read_internal_organization_action(uuid,text)','EXECUTE'),'browser cannot supply an actor to the access check');
+select ok(public.can_read_internal_organization_action(current_setting('test.internal_action_id')::uuid,'clerk-internal-owner-a'),'active owner can read the linked internal action');
+select ok(public.can_read_internal_organization_action(current_setting('test.internal_action_id')::uuid,'clerk-internal-member-a'),'active member can read the linked internal action');
+select ok(not public.can_read_internal_organization_action(current_setting('test.internal_action_id')::uuid,'clerk-internal-owner-b'),'foreign owner cannot read the internal action');
+insert into public.organization_memberships(organization_id,clerk_user_id,member_role,state,site_id)
+select id,'clerk-internal-site-manager','site_manager','active',current_setting('test.internal_site_id')::uuid
+from public.organizations where id=current_setting('test.internal_alpha_org_id')::uuid;
+select ok(public.can_read_internal_organization_action(current_setting('test.internal_action_id')::uuid,'clerk-internal-site-manager'),'site manager can read the matching site');
+insert into public.organization_sites(id,organization_id,name)
+values ('00000000-0000-4000-8000-000000000616',current_setting('test.internal_alpha_org_id')::uuid,'Other site');
+update public.organization_memberships set site_id='00000000-0000-4000-8000-000000000616' where clerk_user_id='clerk-internal-site-manager';
+select ok(not public.can_read_internal_organization_action(current_setting('test.internal_action_id')::uuid,'clerk-internal-site-manager'),'site manager cannot read another site');
+update public.organization_memberships set state='revoked' where clerk_user_id='clerk-internal-member-a';
+select ok(not public.can_read_internal_organization_action(current_setting('test.internal_action_id')::uuid,'clerk-internal-member-a'),'revocation removes internal action access');
+update public.organization_memberships set state='active' where clerk_user_id='clerk-internal-member-a';
 select is((select count(*)::integer from public.actions where id=current_setting('test.internal_action_id')::uuid),
   1,'canonical internal Action creation persisted exactly one action');
 select is((select site_id from public.action_organizations where action_id=current_setting('test.internal_action_id')::uuid),current_setting('test.internal_site_id')::uuid,'authorized establishment is attached during canonical creation');

@@ -110,25 +110,11 @@ export async function resolveOrganizationActionIdentity(
 }
 
 export async function canAccessOrganizationAction(actor: string, actionId: string): Promise<boolean> {
-  const { data, error } = await getSupabaseServerClient(true)
-    .from("action_organizations")
-    .select("organization_id")
-    .eq("action_id", actionId);
+  const { data, error } = await getSupabaseServerClient(true).rpc("can_read_internal_organization_action", {
+    p_action: actionId, p_actor: actor,
+  });
   check(error);
-  const organizationIds = new Set((Array.isArray(data) ? data : []).flatMap((row: { organization_id?: unknown }) => typeof row.organization_id === "string" ? [row.organization_id] : []));
-  if (!organizationIds.size) return false;
-  const memberships = await listOrganizations(actor);
-  for (const membership of memberships) {
-    if (membership.state !== "active" || !organizationIds.has(membership.organization_id)) continue;
-    try {
-      const workspace = await readOrganization(actor, membership.organization_id, 0);
-      if (workspace.actions.some((action) => action.id === actionId)) return true;
-    } catch (error) {
-      if (error instanceof OrganizationServiceError && error.status === 403) continue;
-      throw error;
-    }
-  }
-  return false;
+  return data === true;
 }
 
 export async function readOrganizationCampaignCalendar(actor: string, organizationId: string) {

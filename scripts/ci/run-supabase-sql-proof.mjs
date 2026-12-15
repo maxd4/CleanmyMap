@@ -150,6 +150,7 @@ export const SQL_PROOF_OBJECTS = new Map([
   ]],
   ["apps/web/supabase/tests/enterprise-internal-action-access.pgtap.sql", [
     "public.prevent_linked_action_organizer_substitution",
+    "public.can_read_internal_organization_action",
   ]],
   ["apps/web/supabase/tests/action-statistical-public-views.pgtap.sql", [
     "public.actions_map_feed",

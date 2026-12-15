@@ -374,6 +374,10 @@ function planE2eAndSqlBase({
   }
 
   if (hasOnlyRecognizedDomainSchema && enterpriseOrganizationMigrations.length > 0 && spogomiMigrations.length === 0) {
+    if (enterpriseOrganizationMigrations.some((file) => /enterprise_organization_internal_action_read/.test(file))) {
+      sqlTargets.add("apps/web/supabase/tests/enterprise-internal-action-access.pgtap.sql");
+      projects.add("enterprise organization");
+    }
     if (enterpriseOrganizationMigrations.some((file) => /internal_organization_action_access|protect_linked_action_organizer_identity/.test(file))) {
       sqlTargets.add("apps/web/supabase/tests/enterprise-internal-action-access.pgtap.sql");
       sqlTargets.add("apps/web/supabase/tests/enterprise-action-lifecycle-behavior.pgtap.sql");
