@@ -90,7 +90,8 @@ export function TokenVolumeInput({ label, value, onChange, locale = "fr", allowP
     }
   }
 
-  const actual = Number.isSafeInteger(validValue) && validValue !== null
+  const actual = value === null && !amount.trim() && unit !== "PERCENT" ? (fr ? "En attente" : "Awaiting input")
+    : Number.isSafeInteger(validValue) && validValue !== null
     ? new Intl.NumberFormat(fr ? "fr-FR" : "en-US").format(validValue)
     : t.unknown;
   const unitOptions: Array<[TokenVolumeUnit, string]> = [

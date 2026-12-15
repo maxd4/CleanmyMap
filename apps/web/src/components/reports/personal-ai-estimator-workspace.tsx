@@ -35,8 +35,8 @@ export function PersonalAiEstimatorWorkspace({ onModeChange, panels, isFrench }:
 }) {
   const id = useId();
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
-  return <div className="grid min-w-0 items-start gap-5 lg:grid-cols-2" data-testid="personal-ai-estimator-workspace">
-      <div className="min-w-0 space-y-4">
+  return <div className="grid min-w-0 items-stretch gap-4 lg:grid-cols-2 [&:has(details[open])]:items-start" data-testid="personal-ai-estimator-workspace">
+      <div className="flex min-w-0 flex-col gap-3">
         <CmmCard size="md" variant="outlined">
           <fieldset className="min-w-0 space-y-2">
             <legend className="mb-2 text-base font-semibold">{isFrench ? "Comment estimer votre empreinte ?" : "How would you like to estimate your footprint?"}</legend>
@@ -49,12 +49,9 @@ export function PersonalAiEstimatorWorkspace({ onModeChange, panels, isFrench }:
         </CmmCard>
         <WorkspaceContext.Provider value={{ target, active: true }}>{panels.tokens.form}</WorkspaceContext.Provider>
       </div>
-      <section className="min-w-0" aria-label={isFrench ? "Résultats" : "Results"}>
-        <div ref={setTarget} className="peer space-y-3" />
+      <section className="flex min-w-0 flex-col" aria-label={isFrench ? "Résultats" : "Results"}>
+        <div ref={setTarget} className="flex flex-1 flex-col gap-3" />
         {panels.tokens.results}
-        <p className="rounded-xl border border-slate-400/40 p-4 text-sm text-slate-600 peer-empty:block hidden dark:text-slate-300">
-          {isFrench ? "Les résultats apparaîtront ici après le calcul." : "Your results will appear here after calculation."}
-        </p>
       </section>
   </div>;
 }

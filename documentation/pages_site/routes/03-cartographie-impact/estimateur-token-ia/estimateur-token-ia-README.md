@@ -55,6 +55,13 @@ valide actualise automatiquement l’aperçu local. L’enregistrement reste une
 action volontaire soumise à authentification. Les paramètres secondaires et
 les traces scientifiques sont repliés par défaut.
 
+Le schéma complet est visible dès l’ouverture. Une donnée attendue affiche
+« En attente de saisie », une valeur non calculable affiche NA et un zéro
+calculé reste affiché comme tel. La modification d’une entrée invalide
+immédiatement l’aperçu précédent. Une ventilation incomplète peut afficher
+un aperçu du total déclaré, sans autoriser son enregistrement. Sur mobile,
+le questionnaire précède le schéma et les deux boutons de navigation dorés.
+
 Le schéma utilise la provenance effective de chaque indicateur. Le vert
 identifie EcoLogits et le bleu CleanMyMap, y compris son scénario générique
 explicitement qualifié. Les mesures directes, valeurs indisponibles et

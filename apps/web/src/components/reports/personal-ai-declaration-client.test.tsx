@@ -61,19 +61,71 @@ describe("personal AI declaration client", () => {
         input.dispatchEvent(new Event("input", { bubbles: true }));
       });
     };
-    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')).toBeNull();
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).toContain("En attente de saisie");
     await change("1000");
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
-    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')).not.toBeNull();
+    const first = container.querySelector('[data-testid="personal-ai-result-summary"]')!.textContent;
+    expect(first).not.toContain("En attente de saisie");
     expect([...container.querySelectorAll("button")].some(button => button.textContent?.trim() === "Calculer")).toBe(false);
     await change("2000");
-    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')).toBeNull();
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).toContain("En attente de saisie");
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
-    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).not.toBe(first);
+    await change("0");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).toContain("0");
     await change("");
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
-    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')).toBeNull();
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).toContain("En attente de saisie");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("invalidates the preview on model changes and keeps advanced fields closed until opened", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true, user: null });
+    await mount(<PersonalAiDeclarationClient unifiedAction showQuickScenario={false} />);
+    const advanced = [...container.querySelectorAll("details")].find(item => item.querySelector("summary")?.textContent?.includes("Données avancées"))!;
+    expect(advanced.open).toBe(false);
+    const input = container.querySelector<HTMLInputElement>("[data-token-volume] input")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "1000");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+    const model = [...container.querySelectorAll<HTMLSelectElement>("select")].find(item => item.options.length > 10 && item.querySelector('option[value*="/"]'))!;
+    const next = [...model.options].find(option => option.value)!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(model, next.value);
+      model.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).toContain("En attente de saisie");
+    await act(async () => { advanced.open = true; });
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+    expect(advanced.open).toBe(true);
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).not.toContain("En attente de saisie");
+  });
+
+  it("previews an incomplete breakdown without allowing it to be saved", async () => {
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
+      async () => new Response(JSON.stringify({ items: [], hasMore: false }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(<PersonalAiDeclarationClient unifiedAction showQuickScenario={false} />);
+    const fields = [...container.querySelectorAll<HTMLInputElement>("[data-token-volume] input")];
+    const change = async (input: HTMLInputElement, value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    await change(fields[0], "1000");
+    await change(fields[1], "800");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).not.toContain("En attente de saisie");
+    expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("Enregistrer dans mon espace privé"))).toBe(false);
+    await change(fields[2], "200");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+    expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("Enregistrer dans mon espace privé"))).toBe(true);
+    expect(fetchMock.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
   });
 
   it("saves the displayed mixed allocation and its hypothetical qualification", async () => {
