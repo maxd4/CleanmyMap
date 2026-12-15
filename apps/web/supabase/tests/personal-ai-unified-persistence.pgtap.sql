@@ -18,7 +18,7 @@ select '{
     "cacheTokenHours":null,"uniformRequestInputTokens":null,"subscription":null,"paid":null},
   "physicalRefinement":{"version":"cache-aware-v1","batchSize":1,"kvPrecisionBits":16,
     "allowReferenceShape":true,"allowUniformContext":true,"assumedContextTokens":32000}
-}'::jsonb as declaration, '{"scientificTrace":{"method":"CLEANMYMAP_CACHE_HYBRID"},"physicalTotals":{"facilityEnergyKwh":42}}'::jsonb as snapshot;
+}'::jsonb as declaration, '{"scientificTrace":{"method":"CLEANMYMAP_CACHE_HYBRID"},"physicalTotals":{"facilityEnergyKwh":42},"methodologyTrace":{"version":"test-v1"}}'::jsonb as snapshot;
 create temporary table saved_unified as
 select id from public.save_personal_ai_declaration_for_owner(
   'unified-pgtap-owner', null, (select declaration from unified_fixture), null,
