@@ -231,15 +231,17 @@ test("two Clerk Development accounts share only their authorized organization wo
     await expect(organizationSite.locator("option", { hasText: "E2E Local" })).toHaveCount(1);
     await organizationSite.selectOption({ label: "E2E Local" });
     const internalTitle = "E2E internal collection";
-    await page.getByLabel("Titre de l’action").fill(internalTitle);
-    await page.getByLabel("Date prévue").fill("2030-06-12");
-    await page.locator("#before-departure-location").fill("E2E Internal authorized site");
-    await page.locator("#before-departure-location").press("Escape");
     const internalVisibility = page.getByRole("radio", { name: /Interne, membres de l’organisation|Internal, organization members only/ });
     await expect(async () => {
       await internalVisibility.click();
       await expect(internalVisibility).toBeChecked({ timeout: 1_000 });
     }).toPass({ timeout: 10_000 });
+    await page.getByLabel("Titre de l’action").fill(internalTitle);
+    await page.getByLabel("Date prévue").fill("2030-06-12");
+    await page.locator("#before-departure-location").fill("E2E Internal authorized site");
+    await page.locator("#before-departure-location").press("Escape");
+    await expect(page.locator("#before-departure-location")).toHaveValue("E2E Internal authorized site");
+    await expect(page.getByLabel("Date prévue")).toHaveValue("2030-06-12");
     await expect(page.getByRole("button", { name: "Enregistrer le brouillon" })).toBeVisible();
     const saveDraft = page.getByRole("button", { name: "Enregistrer le brouillon" });
     const formValidity = await saveDraft.evaluate((button: HTMLButtonElement) => ({
