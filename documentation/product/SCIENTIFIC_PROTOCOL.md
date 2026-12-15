@@ -1815,3 +1815,7 @@ Le propriétaire peut retirer un partage d’entreprise depuis les rapports, mê
 après révocation de son accès à l’entreprise. Retirer le dernier partage
 conserve le bilan dans son espace privé. La révocation ne modifie aucun résultat
 scientifique et ne supprime pas l’action publique créée séparément.
+
+## Équivalent financier API
+
+La carte informative utilise un référentiel tarifaire indépendant des calculs environnementaux. Les tarifs, hypothèses, limites de couverture, règles de versionnement et procédure de veille figurent dans [le protocole tarifaire](AI_API_PRICING.md). Les snapshots conservent la version et les qualifications effectivement utilisées.

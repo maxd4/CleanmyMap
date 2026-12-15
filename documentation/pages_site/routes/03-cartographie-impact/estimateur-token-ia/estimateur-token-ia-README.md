@@ -92,3 +92,5 @@ lecture et écriture. Le serveur vérifie la concordance du snapshot affiché.
 Les bilans d’entreprise sont accessibles dans la section dédiée des rapports
 pour les responsables autorisés. Voir le protocole scientifique pour les
 qualifications et les limites.
+
+La carte « Équivalent API » suit les résultats environnementaux et précède les équivalences de collecte. Ses détails restent repliés par défaut. Les paramètres tarifaires avancés et les qualifications sont partagés avec Reports. Voir le [protocole tarifaire](../../../../product/AI_API_PRICING.md).

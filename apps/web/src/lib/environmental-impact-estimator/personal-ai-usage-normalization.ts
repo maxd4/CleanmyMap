@@ -2,6 +2,8 @@ import { AI_MODEL_REASONING_CONTROLS, findAiModel, findAiModelArchitectureRefere
 import type { PersonalAiFootprintInput } from "./personal-ai-estimator";
 import { isCountryCode } from "../user-location-preference";
 import { resolvePersonalAiTokenPercentages, TOKEN_PERCENTAGE_FIELDS, type TokenPercentageField, type TokenPercentages } from "./personal-ai-token-percentages";
+import type { ApiPricingInput } from "./ai-api-equivalent";
+import { apiPricingSchema } from "./ai-api-pricing-schema";
 
 export const PERSONAL_AI_DECLARATION_VERSION = "personal-ai-declaration-v1";
 
@@ -30,6 +32,8 @@ type PersonalAiScenarioSelection = {
 };
 
 export type PersonalAiDeclarationDraft = {
+  /** Optional, versioned financial comparison. Historical declarations may omit it. */
+  apiPricing?: ApiPricingInput;
   provider: "MANUAL" | "OPENAI" | "ANTHROPIC" | "GOOGLE" | "MISTRAL" | "OTHER";
   source: "MANUAL" | "PROVIDER_EXPORT" | "PROVIDER_DASHBOARD" | "LOCAL_LOG";
   sourceVersion: string | null;
@@ -254,6 +258,7 @@ function validateTokenAllocationMetadata(draft: PersonalAiDeclarationDraft): voi
 }
 
 export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft): PersonalAiNormalizedDeclaration {
+  if (draft.apiPricing !== undefined) apiPricingSchema.parse(draft.apiPricing);
   const hasStart = draft.periodStartUtc !== null;
   const hasEnd = draft.periodEndUtc !== null;
   if (hasStart !== hasEnd) throw new Error("Les bornes de période doivent être présentes ensemble");

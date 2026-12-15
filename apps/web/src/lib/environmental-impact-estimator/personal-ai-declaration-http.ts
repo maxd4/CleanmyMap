@@ -9,12 +9,15 @@ import {
   type PersonalAiDeclarationDraft,
 } from "./personal-ai-usage-normalization";
 import { getScientificFactor, resolveElectricityFactorForRegion } from "./scientific-registry";
+import { apiPricingSchema } from "./ai-api-pricing-schema";
+import { calculateApiEquivalent } from "./ai-api-equivalent";
 
 const nullableCount = z.number().int().safe().nonnegative().nullable();
 const nullableMeasure = z.number().finite().nonnegative().nullable();
 const nullableLabel = (max: number) => z.string().max(max).nullable();
 
 export const personalAiDeclarationSchema = z.object({
+  apiPricing: apiPricingSchema.optional(),
   provider: z.enum(["MANUAL", "OPENAI", "ANTHROPIC", "GOOGLE", "MISTRAL", "OTHER"]),
   source: z.enum(["MANUAL", "PROVIDER_EXPORT", "PROVIDER_DASHBOARD", "LOCAL_LOG"]),
   sourceVersion: nullableLabel(80),
@@ -159,7 +162,7 @@ export function calculatePersonalAiDeclaration(payload: StoredPersonalAiDeclarat
   return {
     methodologyVersion: estimate.version,
     factorVersion,
-    snapshot: estimate,
+    snapshot: payload.apiPricing ? { ...estimate, apiEquivalent: calculateApiEquivalent(payload) } : estimate,
   };
 }
 

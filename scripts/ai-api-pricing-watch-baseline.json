@@ -1,0 +1,26 @@
+{
+  "openai": {
+    "url": "https://developers.openai.com/api/docs/pricing.md",
+    "sha256": "3a7d5ede83b10b7af3a18f9da410cc5d383d3fb5ff787dc9e2ce4ed45f2dce02"
+  },
+  "anthropic": {
+    "url": "https://platform.claude.com/docs/en/about-claude/pricing.md",
+    "sha256": "57276283f06e6350e9314baebe1e124874ffdeca1735407ce49a7c6651337429"
+  },
+  "google": {
+    "url": "https://ai.google.dev/gemini-api/docs/pricing",
+    "sha256": "52a5542c34519580584c83518ea1d779c49718eb0e0b31bc0b0b085936f0ef60"
+  },
+  "mistral": {
+    "url": "https://docs.mistral.ai/inference/pricing.md",
+    "sha256": "b2622494d7794cb9b6d0ac55d32426e28e05a12194679fdda6384da600ad5a50"
+  },
+  "deepseek": {
+    "url": "https://api-docs.deepseek.com/quick_start/pricing/",
+    "sha256": "101743740eac85cf32fb08bc968f0feb9f9e54ea85a957e75fe636f6ffc0240a"
+  },
+  "alibaba": {
+    "url": "https://help.aliyun.com/en/model-studio/qwen3-30b-a3b",
+    "sha256": "50049d33e5097d5a29e7ffb8ad4ab1ea53ea0d506a2f6eb10bc262b8ce981a89"
+  }
+}

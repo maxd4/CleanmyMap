@@ -25,8 +25,11 @@ import { AiWorkspaceOutput, AiWorkspaceActions } from "./personal-ai-estimator-w
 import { PersonalAiOrganizationHistory } from "./personal-ai-organization-history";
 import { PersonalAiPostEstimateActions, takePersonalAiSignInDraft } from "./personal-ai-post-estimate-actions";
 import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
+import { DEFAULT_API_PRICING, calculateApiEquivalent, type ApiPricingInput } from "@/lib/environmental-impact-estimator/ai-api-equivalent";
+import { PersonalAiApiEquivalentCard, PersonalAiApiPricingFields } from "./personal-ai-api-equivalent";
 
 type FormState = {
+  apiPricing: ApiPricingInput;
   periodStart: string; periodEnd: string; provider: PersonalAiDeclarationDraft["provider"];
   source: PersonalAiDeclarationDraft["source"]; granularity: PersonalAiDeclarationDraft["granularity"];
   modelRaw: string; modelCanonical: string; operator: string; execution: PersonalAiDeclarationDraft["execution"];
@@ -54,6 +57,7 @@ function utcDay(offsetDays: number): string {
 
 function emptyForm(): FormState {
   return {
+    apiPricing: { ...DEFAULT_API_PRICING, priceAsOf: utcDay(0) },
     periodStart: utcDay(0), periodEnd: utcDay(1), provider: "MANUAL", source: "MANUAL", granularity: "UNKNOWN",
     modelRaw: "", modelCanonical: "", operator: "", execution: "CLOUD", applicationName: "", professionalProfile: "", inferenceRegion: "", access: "API", requestCount: "", aggregateTotal: "",
     inputTotal: "", inputUncached: "", cacheRead: "", cacheWrite: "", outputVisible: "", outputReasoning: "", outputTotal: "", reasoningRelation: "UNKNOWN",
@@ -72,6 +76,7 @@ function toDraft(form: FormState, percentages: TokenPercentages = {}, assumption
   const start = form.periodStart ? new Date(`${form.periodStart}T00:00:00.000Z`).toISOString() : null;
   const end = form.periodEnd ? new Date(`${form.periodEnd}T00:00:00.000Z`).toISOString() : null;
   const draft: PersonalAiDeclarationDraft = {
+    apiPricing: form.apiPricing,
     provider: form.provider,
     source: form.source,
     sourceVersion: null,
@@ -146,6 +151,7 @@ function formFromDraft(draft: PersonalAiNormalizedDeclaration): FormState {
   const counter = (field: TokenPercentageField) => draft.derivedTokenFields?.includes(field) ? "" : value(draft.tokens[field]);
   return {
     ...emptyForm(), periodStart: draft.periodStartUtc?.slice(0, 10) ?? "", periodEnd: draft.periodEndUtc?.slice(0, 10) ?? "",
+    apiPricing: draft.apiPricing ?? DEFAULT_API_PRICING,
     provider: draft.provider, source: draft.source, granularity: draft.granularity, modelRaw: draft.modelRaw ?? "",
     modelCanonical: draft.modelCanonical ?? "", operator: draft.operator ?? "", execution: draft.execution,
     applicationName: draft.applicationName ?? "", professionalProfile: draft.professionalProfile ?? "",
@@ -261,6 +267,13 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
   const displayedTokens = useMemo(() => {
     try { return toDraft(form, percentages).tokens; } catch { return null; }
   }, [form, percentages]);
+  const apiEquivalent = useMemo(() => {
+    if (!estimate) return null;
+    if (estimate.apiEquivalent) return estimate.apiEquivalent;
+    if (selectedScenarioSourceId !== "draft") return null;
+    try { return calculateApiEquivalent(previewDraft(form, percentages, assumptions).declaration); }
+    catch { return null; }
+  }, [estimate, selectedScenarioSourceId, form, percentages, assumptions]);
 
   function setField<K extends keyof FormState>(field: K, value: FormState[K]) {
     if (unifiedAction) setAutoPreview(true);
@@ -474,6 +487,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
     <CmmCard as="section" tone="slate" variant={unifiedAction ? "outlined" : "glass"} size={unifiedAction ? "md" : "lg"}>
       {!unifiedAction && <h2 className="text-xl font-black text-slate-950 dark:text-slate-100">{t("Déclaration d’usage", "Usage declaration")}</h2>}
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2"><PersonalAiApiPricingFields locale={locale} value={form.apiPricing} onChange={value => setField("apiPricing", value)} /></div>
         {!unifiedAction && fields([["Début de période (UTC)", form.periodStart, (v) => setField("periodStart", v), "date"], ["Fin exclusive (UTC)", form.periodEnd, (v) => setField("periodEnd", v), "date"]])}
         {!unifiedAction && <label className="grid gap-1 text-sm text-slate-800 dark:text-slate-100">{t("Source déclarée", "Declared source")}<select value={form.source} onChange={(e) => setField("source", e.target.value as FormState["source"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">{[["MANUAL", t("Saisie manuelle", "Manual entry")], ["PROVIDER_EXPORT", t("Export fournisseur", "Provider export")], ["PROVIDER_DASHBOARD", t("Tableau de bord fournisseur", "Provider dashboard")], ["LOCAL_LOG", t("Journal local", "Local log")]].map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>}
         {!unifiedAction && <label className="grid gap-1 text-sm text-slate-800 dark:text-slate-100">Granularité<select value={form.granularity} onChange={(e) => setField("granularity", e.target.value as FormState["granularity"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="UNKNOWN">Inconnue</option><option value="AGGREGATE">Agrégat de période</option><option value="PER_REQUEST">Requête explicitement ventilée</option></select></label>}
@@ -524,6 +538,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
           </p>
         </div>
         <PersonalAiImpactFlow totals={null} isFrench={locale === "fr"} pending={!error} />
+        <PersonalAiApiEquivalentCard result={null} locale={locale} />
       </CmmCard>
       <PersonalAiCollectionImpact position={null} isFrench={locale === "fr"} pending={!error}
         statusLabel={error ? t("Calcul indisponible", "Calculation unavailable") : t("Comparaison illustrative, sans compensation.", "Illustrative comparison, without offsetting.")} />
@@ -533,6 +548,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       <p className="mt-2 text-sm text-slate-700 dark:text-slate-100">{t("Qualité des données", "Data quality")} : <strong>{estimate.dataQuality}</strong>. {t("Les valeurs NA sont indisponibles, jamais assimilées à zéro.", "NA values are unavailable and are never treated as zero.")}</p></>}
       {unifiedAction && !hasDraftEstimate && selectedScenarioSourceId === "draft" && <p className="text-sm text-slate-600 dark:text-slate-300">{t("Aperçu provisoire du total déclaré. Complétez la ventilation pour enregistrer.", "Provisional preview of the declared total. Complete the breakdown to save.")}</p>}
       <PersonalAiResultCards indicators={estimate.scientificTrace.indicators} locale={locale} energyKwh={estimate.physicalTotals.facilityEnergyKwh} carbonKg={estimate.physicalTotals.operationalKgCo2e} waterLiters={estimate.physicalTotals.totalWaterLiters} method={estimate.scientificTrace.method.startsWith("ECOLOGITS") ? "ecologits" : estimate.scientificTrace.method === "CLEANMYMAP_EQUIVALENCE" ? "cleanmymap" : estimate.scientificTrace.method === "MEASURED" ? "measured" : estimate.scientificTrace.method === "AGGREGATED_MIXED" ? "mixed" : estimate.scientificTrace.method === "UNAVAILABLE" ? "unknown" : "generic"} methodLabel={estimate.scientificTrace.method.replaceAll("_", " ")} fallbackReason={estimate.scientificTrace.method === "GENERIC_FALLBACK" ? (unifiedAction ? (scenarioMatrix?.cases.find(item => item.usageProfile.id === scenarioProfileId)?.architectures.low ? t("La valeur centrale utilise la référence générique indépendante. Les scénarios d’architecture figurent dans les détails.", "The central value uses the independent generic reference. Architecture scenarios are available in the details.") : t("Architecture ou compteurs de génération insuffisamment documentés.", "Architecture or generation counters are insufficiently documented.")) : estimate.methodologyNotes[0]) : null}/>
+      <PersonalAiApiEquivalentCard result={apiEquivalent} locale={locale} />
       <details className="mt-4 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-semibold">{locale === "fr" ? "Détails, contributions, comparaison et méthode" : "Details, contributions, comparison and method"}</summary>
       {scenarioMatrix ? <PersonalAiScenarioResults matrix={scenarioMatrix} selectedProfileId={scenarioProfileId} onProfileChange={(id) => { if (unifiedAction) { setAutoPreview(true); setEstimate(null); setHasDraftEstimate(false); setScenarioMatrix(null); setSelectedScenarioSourceId(""); } setScenarioProfileId(id); }} isFrench={locale === "fr"} /> : <><dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{[["Énergie IT", estimate.physicalTotals.itEnergyKwh, "kWh"], ["Énergie site", estimate.physicalTotals.facilityEnergyKwh, "kWh"], ["Énergie murale locale", estimate.physicalTotals.localWallEnergyKwh ?? null, "kWh"], ["CO₂e opérationnel", estimate.physicalTotals.operationalKgCo2e, "kgCO₂e"], ["Eau directe", estimate.physicalTotals.directWaterLiters, "L"], ["Eau indirecte", estimate.physicalTotals.indirectWaterLiters, "L"], ["Eau totale", estimate.physicalTotals.totalWaterLiters, "L"], ["ACV partielle", estimate.physicalTotals.partialLcaKgCo2e, "kgCO₂e"]].map(([label, value, unit]) => <div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-600 dark:text-slate-100">{label}</dt><dd className="mt-1 font-bold tabular-nums text-slate-950 dark:text-slate-100">{number(value as number | null)} {unit}</dd></div>)}</dl><FrenchAnnualImpactComparison series={[{ label: { fr: "Cette estimation", en: "This estimate" }, amounts: estimate.educationalComparisonAmounts }]} isFrench={locale === "fr"} /><OpenAiDirectWaterReference estimate={estimate} isFrench={locale === "fr"} /><AiClimateContributionsPanel estimate={estimate} isFrench={locale === "fr"} /><details className="mt-4 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-semibold">{locale === "fr" ? "Hypothèses et méthode de calcul" : "Assumptions and calculation method"}</summary><ScientificTraceDetails isFrench={locale === "fr"} trace={estimate.scientificTrace} /></details></>}
       <p className="mt-4 text-sm text-slate-700 dark:text-slate-100">{estimate.methodologyNotes.join(" ")}</p><p className="mt-2 text-xs text-slate-600 dark:text-slate-100">Méthode {estimate.methodologyTrace.version} · facteurs versionnés {estimate.version} · aucune compensation carbone ou hydrique revendiquée.</p>

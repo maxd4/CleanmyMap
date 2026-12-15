@@ -34,7 +34,20 @@ export function buildCcusageCommand(agent: CcusageAgent, start: string, end: str
   const name = `usage-${agent}-${start}-${end}.json`;
   return prefix + (shell === "powershell" ? `${base} | Out-File -Encoding utf8 ${name}` : `${base} > ${name}`);
 }
-export type CcusageRow = { day: string; agent: string; model: string | null; split: TokenSplit; remainder: number; fallbackModel: boolean };
+export type CcusageRow = { day: string; agent: string; model: string | null; split: TokenSplit; remainder: number; fallbackModel: boolean;
+  pricingUsage?: { inputUncached: number | null; cacheRead: number | null; cacheWrite: number | null; cacheWrite1h: number | null; outputTotal: number | null; reasoningOutput: number | null; toolReportedUsd: number | null; storedCostUsd: number | null; estimatedPricing: boolean } };
+function pricingUsage(obj: Obj): NonNullable<CcusageRow["pricingUsage"]> {
+  const optionalCount = (value: unknown) => value == null ? null : tokenCount(value);
+  const cost = obj.totalCost ?? obj.costUSD ?? obj.cost;
+  if (cost != null && (typeof cost !== "number" || !Number.isFinite(cost) || cost < 0)) throw new Error("CCUSAGE_INVALID_COST");
+  if (obj.storedCost != null && (typeof obj.storedCost !== "number" || !Number.isFinite(obj.storedCost) || obj.storedCost < 0 || typeof cost === "number" && obj.storedCost > cost)) throw new Error("CCUSAGE_INVALID_COST");
+  const write1h = optionalCount(obj.cacheCreation1hTokens);
+  if (write1h !== null && (obj.cacheCreationTokens == null || write1h > tokenCount(obj.cacheCreationTokens))) throw new Error("CCUSAGE_CACHE_TTL_MISMATCH");
+  return { inputUncached: optionalCount(obj.inputTokens), cacheRead: optionalCount(obj.cacheReadTokens),
+    cacheWrite: optionalCount(obj.cacheCreationTokens), cacheWrite1h: write1h, outputTotal: optionalCount(obj.outputTokens),
+    reasoningOutput: optionalCount(obj.reasoningOutputTokens), toolReportedUsd: typeof cost === "number" ? cost : null,
+    storedCostUsd: typeof obj.storedCost === "number" ? obj.storedCost : null, estimatedPricing: obj.estimatedPricing === true };
+}
 function counters(obj: Obj, totalRequired: boolean) {
   // Current ccusage disjoint counters, not provider raw input_tokens semantics.
   const input = tokenCount(obj.inputTokens), writes = tokenCount(obj.cacheCreationTokens);
@@ -61,9 +74,9 @@ function modelRows(obj: Obj, day: string, agent: string): CcusageRow[] {
   if (Array.isArray(obj.modelBreakdowns) && obj.models !== undefined) throw new Error("CCUSAGE_AMBIGUOUS_MODEL_BREAKDOWN");
   const breakdowns = Array.isArray(obj.modelBreakdowns) ? obj.modelBreakdowns.map(v => { const m = record(v); return [label(m.modelName), m] as const; })
     : obj.models !== undefined ? Object.entries(record(obj.models)).map(([key,v]) => [label(key), record(v)] as const) : [];
-  if (breakdowns.length === 0) return [{ day, agent, model: null, ...parent, fallbackModel: false }];
+  if (breakdowns.length === 0) return [{ day, agent, model: null, ...parent, fallbackModel: false, pricingUsage: pricingUsage(obj) }];
   if (breakdowns.length > MAX_ROWS || new Set(breakdowns.map(([key]) => key)).size !== breakdowns.length) throw new Error("CCUSAGE_DUPLICATE_MODEL");
-  const rows = breakdowns.map(([model, m]) => ({ day, agent, model: m.isFallback === true ? null : model, ...counters(m, false), fallbackModel: m.isFallback === true }));
+  const rows: CcusageRow[] = breakdowns.map(([model, m]) => ({ day, agent, model: m.isFallback === true ? null : model, ...counters(m, false), fallbackModel: m.isFallback === true, pricingUsage: pricingUsage(m) }));
   const remainder = reconcile(parent, rows);
   // Preserve unallocated activity, without treating it as cache or output.
   if (remainder > 0) rows.push({ day, agent, model: null, split: { processed: 0, read: 0, output: 0 }, remainder, fallbackModel: false });

@@ -30,3 +30,6 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+      - name: Check official API pricing sources for review
+        if: ${{ !cancelled() }}
+        run: node scripts/ai-api-pricing-watch.mjs

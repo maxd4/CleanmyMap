@@ -67,6 +67,8 @@ export type PersonalAiEducationalComparisonAmounts = Readonly<{
 }>;
 
 export type PersonalAiFootprintEstimate = {
+  /** Financial comparison, independent of the environmental calculation. */
+  apiEquivalent?: import("./ai-api-equivalent").ApiEquivalent;
   accountingScope: AccountingScopeType;
   version: string;
   generatedAt: string;

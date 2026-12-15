@@ -192,3 +192,5 @@ lecture et écriture. Le serveur vérifie la concordance du snapshot affiché.
 Les bilans d’entreprise sont accessibles dans la section dédiée des rapports
 pour les responsables autorisés. Voir le protocole scientifique pour les
 qualifications et les limites.
+
+La composition commune affiche également la carte « Équivalent API », avec ses détails et paramètres tarifaires avancés repliés. Le calcul et les snapshots suivent le [protocole tarifaire](../../../../product/AI_API_PRICING.md).
