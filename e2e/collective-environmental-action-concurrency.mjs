@@ -66,8 +66,12 @@ async function main() {
   phase = "concurrent_revocation";
   const race = await concurrent(action("00000000-0000-4000-8000-000000000835"),
     `select public.set_environmental_engagement('${report}','eng-concurrent',false);`);
+  phase = "revocation_worker";
+  if (race[1].status === "rejected") throw race[1].reason;
   assert.equal(race[1].status, "fulfilled", "revocation must succeed");
-  if (race[0].status === "rejected") assert.equal(extractSqlState(race[0].reason), "42501");
+  phase = "creation_worker";
+  if (race[0].status === "rejected" && extractSqlState(race[0].reason) !== "42501") throw race[0].reason;
+  phase = "consent_verification";
   const consent = await query(`select count(*)::int as consent from public.environmental_report_action_links
     where report_id='${report}' and publish_aggregate;`);
   assert.match(consent.stdout, /consent\s*\|\s*0/i);
