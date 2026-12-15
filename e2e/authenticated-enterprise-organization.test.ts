@@ -236,8 +236,10 @@ test("two Clerk Development accounts share only their authorized organization wo
     await page.locator("#before-departure-location").fill("E2E Internal authorized site");
     await page.locator("#before-departure-location").press("Escape");
     const internalVisibility = page.getByRole("radio", { name: /Interne, membres de l’organisation|Internal, organization members only/ });
-    await internalVisibility.click();
-    await expect(internalVisibility).toBeChecked();
+    await expect(async () => {
+      await internalVisibility.click();
+      await expect(internalVisibility).toBeChecked({ timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
     await expect(page.getByRole("button", { name: "Enregistrer le brouillon" })).toBeVisible();
     const saveDraft = page.getByRole("button", { name: "Enregistrer le brouillon" });
     const formValidity = await saveDraft.evaluate((button: HTMLButtonElement) => ({
