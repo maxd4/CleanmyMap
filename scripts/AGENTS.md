@@ -144,6 +144,26 @@ statut documentaire et leur publication ne vaut ni validation ni promotion en
   L'historique déjà sur `origin/main` est la transition explicite; ne pas le
   réécrire. Un préfixe conforme indépendant peut être poussé sans propager un
   commit non conforme, si cela ne requiert pas de réécriture.
+- Le vérificateur `scripts/ci/remote-commit-attribution.mjs` partage le contrat
+  d'attribution avec `publish-commit-attribution.mjs` et `publish-main.mjs`.
+  Une contribution distante est une paire linéaire de commits : commit
+  d'intention sans changement de tree, enfant du SHA de base attendu, puis
+  commit candidat référant cette intention. Le payload lie SHA/tree de base,
+  tree et chemins candidats exacts, périmètre et état des preuves. Le vérificateur
+  rejette une preuve vide ou mal formée, un commit intercalé non attribué, une
+  base différente ou un SHA/tree/chemin divergent. Il établit l'intégrité de
+  l'attribution, pas la véracité d'une sortie de test. Rapporter séparément les
+  preuves locales, checks GitHub du SHA exact, preuves distantes et validations
+  `NOT_RUN`; ne jamais promouvoir un statut absent en `PASS`.
+- Le circuit distant n'est autorisé qu'à l'acteur GitHub authentifié déjà permis
+  par les protections. Les objets sont créés via Git Database API; `main` est mis
+  à jour par `updateRefs` GraphQL avec `beforeOid` égal au SHA courant attendu,
+  `afterOid` candidat et `force: false`. Refus de SHA, fast-forward ou ruleset
+  signifie relire et reconstruire depuis la nouvelle base ou s'arrêter. Ne pas
+  modifier les règles, contourner les checks, créer une branche de publication
+  ou ajouter un second publisher. À la réconciliation locale, vérifier les
+  paires distantes avant tout fast-forward/fusion; préserver le worktree et les
+  hunks étrangers et isoler les divergences incompatibles.
 - Avant toute écriture, relire la version actuelle, examiner les écarts à
   `HEAD`, identifier le travail préexistant et vérifier l'empreinte avant
   l'application ciblée. En cas de changement concurrent, relire et réappliquer

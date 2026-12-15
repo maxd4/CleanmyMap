@@ -6,6 +6,7 @@ import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { gitExecutable } from "./git-executable.mjs";
+import { verifyRemoteAttributedRange } from "./remote-commit-attribution.mjs";
 
 function normalizePath(file) {
   return String(file).replaceAll("\\", "/").replace(/^\.\//, "");
@@ -330,7 +331,29 @@ export function verifyPublishedCommitAttributions({ remoteSha, candidateSha, run
   const commitsResult = runGitCommand(["rev-list", "--reverse", `${remoteSha}..${candidateSha}`]);
   if (commitsResult.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot enumerate the commits being published.");
   const inventory = [];
-  for (const commitSha of commitsResult.stdout.split(/\r?\n/).map((sha) => sha.trim()).filter(Boolean)) {
+  const commits = commitsResult.stdout.split(/\r?\n/).map((sha) => sha.trim()).filter(Boolean);
+  let remoteAttributed = new Map();
+  try {
+    for (const commit of verifyRemoteAttributedRange({ repositoryRoot, baseSha: remoteSha, candidateSha })) {
+      remoteAttributed.set(commit.parentSha, { kind: "intent", result: null });
+      remoteAttributed.set(commit.commitSha, { kind: "candidate", result: commit });
+    }
+  } catch (error) {
+    const remoteIntentPresent = commits.some((commitSha) => {
+      const message = runGitCommand(["show", "-s", "--format=%B", commitSha]);
+      return message.status === 0 && /^CleanMyMap-Remote-Intent:/im.test(message.stdout);
+    });
+    if (remoteIntentPresent) throw error;
+  }
+  for (const commitSha of commits) {
+    if (remoteAttributed.get(commitSha)?.kind === "intent") continue;
+    const remoteCandidate = remoteAttributed.get(commitSha)?.result;
+    if (remoteCandidate) {
+      inventory.push({ commitSha, parents: [remoteCandidate.parentSha], treeSha: remoteCandidate.treeSha,
+        changedPaths: remoteCandidate.files, attested: true, attribution: "remote-parent-intent",
+        evidence: remoteCandidate.evidence });
+      continue;
+    }
     const facts = commitGitFacts({ repositoryRoot, commitSha, runGitCommand });
     const attestation = verifyCommitAttestation({ repositoryRoot, facts, runGitCommand });
     let provenanceRecorded = false;

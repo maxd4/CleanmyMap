@@ -269,6 +269,40 @@ un invariant de sécurité ou d'intégrité, ni masquer un `FAIL` observé.
 de ce publisher sans forcer le push. Après publication, vérifier que le SHA
 publié est présent sur `origin/main`.
 
+Deux modes de publication sont autorisés et gardent les mêmes invariants.
+Codex local conserve exclusivement le workflow `npm run publish:main`, les
+intentions locales et ses hooks. ChatGPT distant peut, sans checkout local,
+construire des blobs, un arbre, un commit d'intention sans changement de tree
+parenté au SHA courant attendu, puis le commit candidat parenté à cette
+intention. L'intention embarque un manifeste JSON encodé en base64url dans le
+trailer `CleanMyMap-Remote-Intent`; elle lie le SHA et l'arbre de base, l'arbre
+candidat, la liste triée exacte des chemins, le périmètre et les preuves avec
+leurs statuts. Le commit candidat référence le commit d'intention avec
+`CleanMyMap-Remote-Intent-Commit`. Le vérificateur de scripts est l'owner de ce
+contrat et refuse les commits incomplets, les plages mêlées à des commits
+étrangers, les changements de chemins non déclarés et les preuves absentes.
+Cette preuve d'intégrité Git ne certifie pas à elle seule qu'une commande a
+réussi : les preuves locales, les checks GitHub sur le SHA exact, les preuves
+distantes et `NOT_RUN` restent distincts et fidèlement qualifiés.
+
+Après création des objets, la seule mise à jour distante admise est
+`updateRefs` GraphQL sur `refs/heads/main`, avec `beforeOid` égal au SHA de base
+lu, `afterOid` égal au commit candidat et `force: false`. Un échec de comparaison,
+de fast-forward ou de ruleset arrête la mise à jour; relire `main`, vérifier la
+compatibilité et reconstruire l'intention depuis cette nouvelle base. Ne jamais
+réessayer avec une autre valeur attendue, forcer, créer une voie de contournement
+ou modifier les protections. Les permissions préexistantes de l'acteur
+authentifié et les rulesets GitHub déterminent l'autorisation; ce protocole
+n'accorde aucun bypass. Relire le SHA publié et les checks GitHub séparément.
+
+Au prochain passage local, le publisher vérifie les paires d'intention distantes
+avant de réconcilier `origin/main`. Il ne réécrit pas ces commits. Le fast-forward
+ou la fusion locale reste soumise au contrôle d'attribution existant, aux verrous
+et à la conservation des hunks étrangers. Si une paire est invalide ou une
+concurrence incompatible, isoler le candidat dépendant sans écraser le travail
+local ou distant. Les deux modes utilisent le même historique et vérificateur,
+sans second publisher ni registre parallèle.
+
 Les chemins autorisés ne suffisent pas à établir l'attribution : l'index
 isolé part de `HEAD` et n'intègre que le patch exact du lot. Avant toute
 écriture, relire la version actuelle, examiner ses écarts à `HEAD`, identifier
@@ -358,8 +392,9 @@ indépendant. Construire chaque candidat dans l'index isolé décrit dans
 Attester les hunks exacts, y compris les opérations binaires, créations,
 suppression et renommages (chemins source et destination). Le commit doit
 correspondre exactement au parent, à l'arbre et aux chemins du candidat.
-Ne jamais pousser directement : utiliser le publisher canonique après le
-commit validé. Ne jamais contourner hooks,
+Codex local ne pousse jamais directement : utiliser le publisher canonique
+après le commit validé. Le seul circuit distant séparé est le protocole
+ChatGPT API ci-dessus. Ne jamais contourner hooks,
 secrets, AuthN/AuthZ, RLS, intégrité des données ou protections concurrentes.
 La publication Git, l'intégration et la réception de release restent distinctes. Un
 push prouve seulement le SHA effectivement présent sur la branche distante.

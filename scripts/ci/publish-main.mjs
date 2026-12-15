@@ -991,11 +991,14 @@ export async function publishMain({
         throw new Error(`origin/main is not the validated DEPLOY base ${expectedRemoteSha}; publication is blocked.`);
       }
       if (isAncestor(runGitCommand, candidateSha, remoteSha)) {
+        verifyAttributions({ repositoryRoot, remoteSha: candidateSha, candidateSha: remoteSha, runGitCommand });
         candidateSha = reconcileRemoteFastForward(runGitCommand, candidateSha, remoteSha, acquireFinalizationLock);
         continue;
       } else {
+        assertMergeTreeConflictFree(candidateSha, remoteSha, runGitCommand);
+        const sharedBase = gitText(runGitCommand, ["merge-base", candidateSha, remoteSha]);
+        verifyAttributions({ repositoryRoot, remoteSha: sharedBase, candidateSha: remoteSha, runGitCommand });
         const localSha = candidateSha;
-        assertMergeTreeConflictFree(localSha, remoteSha, runGitCommand);
         if (!acquireFinalizationLock) throw new Error("PUBLISH_MERGE_FINALIZATION_LOCK_REQUIRED: cannot advance main to a merge candidate without the shared publication lock.");
         const previousLockToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
         const finalizationLock = acquireFinalizationLock({ candidateSha: localSha });

@@ -123,6 +123,19 @@ preuves impératives de sécurité et d'intégrité.
   divergente. Ne pas fabriquer rétroactivement une intention depuis Git seul;
   l'historique déjà publié est la frontière de transition. Publier les préfixes
   conformes sans inclure un commit non conforme ni réécrire l'historique.
+- Deux circuits coexistent sans nouvelle exemption. Codex local conserve
+  `npm run publish:main`. ChatGPT distant, lorsqu'il dispose des permissions
+  GitHub déjà autorisées, peut créer les blobs, tree et commits par API sans
+  checkout. Il lie l'intention préalable au SHA/tree attendu, au tree candidat,
+  aux chemins exacts, au périmètre et aux preuves qualifiées dans le trailer
+  distant défini par `AGENTS.md` et vérifié par les scripts CI. Il met à jour
+  `main` uniquement par GraphQL `updateRefs` avec `beforeOid` égal au SHA lu et
+  `force: false`. Tout refus de SHA, fast-forward ou ruleset impose une
+  réconciliation et reconstruction, jamais un retry forcé. La présence du
+  commit sur `main` ne transforme pas les preuves `NOT_RUN`, locales ou CI en
+  réussite; relire le SHA et les checks GitHub séparément. Codex vérifie ces
+  commits distants à sa prochaine réconciliation avant de préserver et poursuivre
+  ses changements locaux. Aucun hunks étranger n'est absorbé par cette reprise.
 - Toute demande d'implémentation ou de publication couvre l'autorisation
   permanente du propriétaire pour la récupération contrôlée d'une chaîne locale
   non publiable nécessaire au lot. Après vérification d'un manifeste stable et
@@ -176,6 +189,13 @@ change ou devient inexact. Supabase local/Docker reste interdit; les migrations
 ChatGPT peut préparer une implémentation complète lorsque le contexte suffit;
 ne pas livrer de squelette, faux succès ou donnée simulée présentée comme réelle.
 Une question ou un audit read-only n'exige ni artefact permanent ni commit.
+Le protocole hybride reste obligatoire pour les chantiers substantiels : code
+candidat, patches, tests, documentation, manifestes et recettes autonomes dans
+`documentation/specs/<chantier>/`, sans recopier le runtime inchangé. Le prompt
+exécutable et son ordre restent exclusivement dans l'onglet dédié du classeur
+Google Sheets privé. Retirer les candidats progressivement après preuve de
+réception, transfert des seules connaissances durables manquantes et vérification
+des consommateurs.
 
 ## Validation et compte rendu
 
