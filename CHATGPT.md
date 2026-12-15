@@ -56,6 +56,17 @@ lots `DEVELOPMENT`, leur publication ou la convergence Supabase. Conserver les
 échecs observés et renforcer les tests comportementaux rapides ainsi que les
 preuves impératives de sécurité et d'intégrité.
 
+Lorsqu'une revue de commits conduit ChatGPT à rédiger un prompt correctif qui
+touche au runtime, ce prompt rend obligatoire un renforcement substantiel des
+tests au-delà du scénario de régression. Il demande de couvrir le périmètre
+directement concerné, y compris les fonctions et branches préexistantes,
+owners, dépendances et consommateurs pertinents, puis de rapporter les mesures
+comparables avant/après et les lacunes restantes selon
+[`testing-quality-coverage.md`](documentation/development/testing-quality-coverage.md).
+Le prompt respecte les politiques distinctes Web, Mobile, Node et Python ainsi
+que la suspension de l'enforcement. Une correction exclusivement documentaire
+reste exemptée de tests runtime artificiels.
+
 ## Contribution et coordination
 
 - Lire les sources canoniques et les règles scoped qui concernent réellement

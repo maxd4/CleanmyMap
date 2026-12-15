@@ -74,6 +74,14 @@ ni commit, ni push, ni convergence Supabase, ni clôture d'un lot DEVELOPMENT.
 Conserver tout `FAIL` réellement observé et distinguer sa réception différée
 de l'état `SUSPENDED / NOT_RUN` des campagnes non exécutées.
 
+Tout prompt correctif runtime rédigé par ChatGPT après revue de commits exige
+également un renforcement substantiel et une mesure ciblée des tests sur sa
+surface fonctionnelle concernée. Appliquer la boucle et le compte rendu par
+fichier définis dans
+[`testing-quality-coverage.md`](./testing-quality-coverage.md#corrections-runtime-apres-revue-de-commits).
+L'enforcement V8 reste suspendu et les changements exclusivement documentaires
+ne nécessitent pas de tests runtime artificiels.
+
 Les preuves `PASS`, `FAIL`, `BLOCKED`, `PENDING` et `NOT_RUN` restent
 identifiables. Une preuve absente ou non exécutée n'est pas un succès. En cas
 d'échec, lire d'abord le diagnostic compact, isoler la cause et relancer

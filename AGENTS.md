@@ -155,6 +155,14 @@ appartiennent. `FULL` est réservé aux audits globaux explicitement demandés.
 validations runtime complémentaires ne conditionnent pas la publication Git;
 aucun d'eux n'est prérequis au push.
 
+Tout prompt correctif ChatGPT rédigé après une revue de commits et visant le
+runtime exige un renforcement substantiel des tests sur le périmètre directement
+concerné, au-delà du scénario de régression initial. Le prompt demande les
+mesures avant/après, les scénarios métier et les lacunes résiduelles selon
+[`testing-quality-coverage.md`](documentation/development/testing-quality-coverage.md).
+Cette exigence ne transforme pas les corrections documentaires en tests runtime
+artificiels et ne réactive pas l'enforcement suspendu.
+
 ### R04 — Contrats et documentation
 
 Chaque comportement a un owner canonique. Mettre à jour un contrat ou une fiche

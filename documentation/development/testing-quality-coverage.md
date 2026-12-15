@@ -70,6 +70,41 @@ qu'un fichier dépasse cette marge. Les tests artificiels, mocks excessifs,
 assertions tautologiques et changements opportunistes des cibles nominales,
 baselines, exclusions ou dénominateurs sont interdits.
 
+## Corrections runtime après revue de commits
+
+Tout prompt correctif rédigé par ChatGPT à la suite d'une revue de commits et
+touchant au runtime prévoit un renforcement substantiel des tests au-delà du
+seul scénario de régression observé. La portée est bornée au comportement
+corrigé et à ses propriétaires métier, fichiers touchés, dépendances et
+consommateurs pertinents. Elle inclut le code préexistant insuffisamment testé
+dans cette même surface, sans devenir un audit global.
+
+Le prompt demande d'examiner les fonctions, branches, conditions, transitions,
+erreurs et invariants insuffisamment couverts, puis d'ajouter autant de tests
+comportementaux pertinents que nécessaire pour atteindre ou se rapprocher
+significativement des objectifs nominaux définis ci-dessus. Il ne fixe pas de
+quota artificiel de tests. Les scénarios prioritaires comprennent les
+permissions et refus, limites, erreurs, concurrence, idempotence, persistance et
+effets de bord lorsque ces comportements appartiennent au contrat. Pour
+Supabase, privilégier les preuves PostgreSQL, pgTAP, RLS et concurrence sur les
+environnements éphémères autorisés.
+
+La boucle ciblée comprend une mesure initiale, l'analyse des déficits par
+fichier, l'ajout de tests, une nouvelle mesure, puis l'inspection des branches
+et chemins critiques encore non couverts et l'ajout d'autres tests pertinents.
+Le compte rendu fournit, pour chaque fichier mesurable, les quatre métriques
+avant et après, les gains réellement observés et les lacunes critiques
+résiduelles avec leur raison. Les cibles Web sont celles de
+`coverage-policy.mjs`; Mobile, Node et Python gardent leurs producteurs,
+métriques et politiques distincts. Les mesures globales ou des périmètres
+incompatibles ne servent pas à fabriquer une comparaison. Les corrections
+exclusivement documentaires sont exemptées de tests runtime artificiels.
+
+`COVERAGE_ENFORCEMENT_SUSPENDED` demeure à `true` pendant cette démarche. Cette
+exigence ne modifie aucun seuil, ratchet, baseline, exclusion ni gate bloquant.
+Un écart numérique résiduel n'empêche pas la publication conforme; le travail
+de test demeure substantiel et les limites sont rapportées sans maquillage.
+
 L'implémentation attribue chaque fichier Web instrumentable à un owner primaire
 déterministe : sécurité d'abord, puis API/persistance, métier, UI explicitement
 présentative, les chemins explicitement qualifiés non critiques, ou
@@ -365,8 +400,10 @@ exécution, le compte rendu doit conserver `DB_SEMANTICS_NOT_EXECUTED`.
 
 Cette section s'applique à tout lot de couverture qui vise plusieurs fonctions,
 routes, services, propriétaires runtime ou invariants métier. Elle ne transforme
-pas une correction locale en campagne globale et ne s'applique pas à un simple
-changement documentaire ou à une régression isolée sans objectif de couverture.
+pas une correction locale en campagne globale. Pour les prompts correctifs après
+revue de commits, la portée ciblée définie dans « Corrections runtime après revue
+de commits » s'applique aussi lorsqu'une seule régression a déclenché le travail.
+Les changements exclusivement documentaires restent hors de ce périmètre.
 
 ### Matrice d'acceptation obligatoire
 
