@@ -238,15 +238,18 @@ test("two Clerk Development accounts share only their authorized organization wo
       await expect(page.getByText(/La collecte est réservée aux membres actifs|The collection is limited to active members/)).toBeVisible({ timeout: 1_000 });
     }).toPass({ timeout: 15_000 });
     await expect(internalVisibility).toBeChecked();
-    await page.getByLabel("Titre de l’action").fill(internalTitle);
-    await page.getByLabel("Date prévue").fill("2030-06-12");
     await expect(async () => {
       await page.locator("#before-departure-location").fill("E2E Internal authorized site");
       await expect(page.getByText("Adresse sans coordonnées", { exact: true })).toBeVisible({ timeout: 1_000 });
     }).toPass({ timeout: 10_000 });
     await page.locator("#before-departure-location").press("Escape");
     await expect(page.locator("#before-departure-location")).toHaveValue("E2E Internal authorized site");
-    await expect(page.getByLabel("Date prévue")).toHaveValue("2030-06-12");
+    await expect(async () => {
+      await page.getByLabel("Titre de l’action").fill(internalTitle);
+      await page.getByLabel("Date prévue").fill("2030-06-12");
+      await expect(page.getByLabel("Date prévue")).toHaveValue("2030-06-12", { timeout: 1_000 });
+      await expect(page.getByLabel("Titre de l’action")).toHaveValue(internalTitle, { timeout: 1_000 });
+    }).toPass({ timeout: 10_000 });
     await expect(page.getByRole("button", { name: "Enregistrer le brouillon" })).toBeVisible();
     const saveDraft = page.getByRole("button", { name: "Enregistrer le brouillon" });
     const formValidity = await saveDraft.evaluate((button: HTMLButtonElement) => ({
