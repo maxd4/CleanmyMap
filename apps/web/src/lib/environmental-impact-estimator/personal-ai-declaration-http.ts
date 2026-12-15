@@ -11,12 +11,19 @@ import {
 import { getScientificFactor, resolveElectricityFactorForRegion } from "./scientific-registry";
 import { apiPricingSchema } from "./ai-api-pricing-schema";
 import { calculateApiEquivalent } from "./ai-api-equivalent";
+import { applyPersonalAiPhysicalRefinement } from "./personal-ai-method-convergence";
+import { selectPersonalAiReferenceEstimate } from "./personal-ai-reference-selection";
 
 const nullableCount = z.number().int().safe().nonnegative().nullable();
 const nullableMeasure = z.number().finite().nonnegative().nullable();
 const nullableLabel = (max: number) => z.string().max(max).nullable();
 
 export const personalAiDeclarationSchema = z.object({
+  physicalRefinement: z.object({ version: z.literal("cache-aware-v1"), batchSize: z.number().int().min(1).max(1024),
+    kvPrecisionBits: z.union([z.literal(4), z.literal(8), z.literal(16), z.literal(32)]),
+    allowReferenceShape: z.boolean(), allowUniformContext: z.boolean(), assumedContextTokens: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    contextDistribution: z.array(z.object({ inputTokens: z.number().int().safe().nonnegative(),
+      outputTokens: nullableCount, requests: z.number().int().safe().positive() }).strict()).min(1).max(200).optional() }).strict().optional(),
   apiPricing: apiPricingSchema.optional(),
   provider: z.enum(["MANUAL", "OPENAI", "ANTHROPIC", "GOOGLE", "MISTRAL", "OTHER"]),
   source: z.enum(["MANUAL", "PROVIDER_EXPORT", "PROVIDER_DASHBOARD", "LOCAL_LOG"]),
@@ -154,10 +161,11 @@ export function calculatePersonalAiDeclaration(payload: StoredPersonalAiDeclarat
       || selection.nativeReasoningQualification !== (matrix.nativeReasoningSetting?.qualification ?? null)) {
       throw new PersonalAiDeclarationInputError();
     }
-    estimate = selected.results.central;
+    estimate = selectPersonalAiReferenceEstimate(selected.results);
   } else {
     estimate = estimatePersonalAiFootprint(input);
   }
+  estimate = applyPersonalAiPhysicalRefinement(estimate, payload);
   const factorVersion = getAppliedFactorVersion(estimate, payload.inferenceRegion);
   return {
     methodologyVersion: estimate.version,
@@ -181,6 +189,9 @@ function getAppliedFactorVersion(
   const hasTextActivity = (estimate.modalities.text.activityCount ?? 0) > 0;
   const formula = estimate.methodologyTrace.formula;
   const usesEcologits = formula.includes("E_GPU");
+  if (estimate.scientificTrace.physicalEngine.id === "cleanmymap-cache-hybrid") {
+    for (const factor of estimate.scientificTrace.factors) applied.add(`${factor.id}@${factor.version}`);
+  }
 
   if (hasTextActivity && formula.includes("Tokens / 1M")) {
     const scenarioFactorId = estimate.scenario === "low"

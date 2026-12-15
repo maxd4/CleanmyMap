@@ -5,7 +5,7 @@ type FootprintMethod = "ecologits" | "cleanmymap" | "measured" | "mixed" | "gene
 
 function indicatorTone(method: string | undefined): "slate" | "emerald" | "sky" {
   if (method?.startsWith("ECOLOGITS")) return "emerald";
-  if (method === "CLEANMYMAP_EQUIVALENCE" || method === "GENERIC_FALLBACK") return "sky";
+  if (method === "CLEANMYMAP_EQUIVALENCE" || method === "CLEANMYMAP_CACHE_HYBRID" || method === "GENERIC_FALLBACK") return "sky";
   return "slate";
 }
 

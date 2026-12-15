@@ -32,6 +32,9 @@ type PersonalAiScenarioSelection = {
 };
 
 export type PersonalAiDeclarationDraft = {
+  physicalRefinement?: { version: "cache-aware-v1"; batchSize: number; kvPrecisionBits: 4 | 8 | 16 | 32;
+    allowReferenceShape: boolean; allowUniformContext: boolean; assumedContextTokens: number;
+    contextDistribution?: readonly { inputTokens: number; outputTokens: number | null; requests: number }[] };
   /** Optional, versioned financial comparison. Historical declarations may omit it. */
   apiPricing?: ApiPricingInput;
   provider: "MANUAL" | "OPENAI" | "ANTHROPIC" | "GOOGLE" | "MISTRAL" | "OTHER";

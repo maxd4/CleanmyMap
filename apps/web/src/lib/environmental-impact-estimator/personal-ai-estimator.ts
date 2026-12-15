@@ -77,7 +77,7 @@ function buildUnmeasuredTextImpacts(activityCount: number | null, methodologyNot
   });
 }
 
-function computeRegionalPhysicalTotals(params: {
+export function computeRegionalPhysicalTotals(params: {
   itEnergyKwhRaw: number;
   pue: number;
   region: AccountingRegion;

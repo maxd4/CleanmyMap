@@ -94,3 +94,13 @@ pour les responsables autorisés. Voir le protocole scientifique pour les
 qualifications et les limites.
 
 La carte « Équivalent API » suit les résultats environnementaux et précède les équivalences de collecte. Ses détails restent repliés par défaut. Les paramètres tarifaires avancés et les qualifications sont partagés avec Reports. Voir le [protocole tarifaire](../../../../product/AI_API_PRICING.md).
+
+### Convergence méthodologique
+
+Le formulaire partagé privilégie EcoLogits lorsque les données et l’architecture
+le permettent. « Affiner l’estimation » propose l’extension physique cache-aware
+CleanMyMap avec les consentements nécessaires. Ouvrir les détails ou renseigner
+le prix API ne change pas la méthode. Désactiver l’extension rétablit la référence.
+Les incompatibilités et les sensibilités restent qualifiées. Les résultats
+environnementaux, la collecte V2, le plan d’action et l’enregistrement utilisent
+la même estimation. Voir [le protocole scientifique](../../../../product/SCIENTIFIC_PROTOCOL.md).

@@ -807,25 +807,36 @@ L'entrée historique `measuredEnergyKwh` conserve son interprétation IT pour
 une qualification `PER_REQUEST` explicite et `requestCount` absent ou égal à
 1; les agrégats non ventilés restent des scénarios proxy ou `NA`.
 
-La matrice de scénarios de l'estimateur reconstruit les agrégats en profils de
-requêtes représentatifs, en conservant les compteurs disponibles et en
-qualifiant explicitement les répartitions non observées. La résolution sui
-l'ordre mesure énergétique qualifiée, architecture EcoLogits exacte,
-l'architecture externe documentée, les bornes basse/haute EcoLogits, les
-hypothèses CMM explicitement choisies, puis le scénario générique historique.
-Le DAG officiel EcoLogits reste l'unique moteur physique. Par défaut, une
-plage EcoLogits ne fournit que ses bornes basse et haute; la valeur centrale
-est le scénario générique indépendant, jamais le milieu automatique de la
-plage. L'option de simulation architecturale permet explicitement d'ajouter un
-milieu arithmétique `CMM_HYPOTHESIS`; il est qualifié d'hypothèse, n'est pas une
-médiane statistique et ne devient pas un fait fournisseur. Les hypothèses CMM
-cataloguées ne sont évaluées que dans cette simulation choisie. Déclarations,
-snapshots persistés et recalculs historiques utilisent le mode par défaut e
-ne reçoivent pas ces hypothèses exploratoires. Aucun point central n'es
-inféré; les pondérations de comparables restent désactivées et leurs résultats
-restent individuels. Les bornes sont des sensibilités, jamais des intervalles
-de confiance statistiques. Le niveau natif de raisonnement reste une
-métadonnée sans multiplicateur énergétique.
+La composition commune privilégie le DAG officiel EcoLogits pour les données
+compatibles. Une mesure énergétique qualifiée reste prioritaire. La matrice
+reconstruit les agrégats en profils de requêtes en conservant les compteurs et
+qualifie les répartitions non observées. Lorsqu’une référence EcoLogits fournit
+une plage sans scalaire central, les bornes sont calculées par le DAG. Le point
+affiché est la moyenne géométrique des deux résultats par indicateur, avec les
+bornes conservées dans le snapshot. Cette sensibilité CleanMyMap ne constitue
+ni un paramètre architectural publié ni un intervalle de confiance statistique.
+Les replis génériques restent qualifiés lorsque les données nécessaires manquent.
+
+« Affiner l’estimation » est fermé par défaut. Son ouverture, les métadonnées
+et le prix API ne modifient pas la méthode. L’activation de l’extension physique
+entrées/cache/attention KV appelle le modèle analytique CleanMyMap versionné
+dans `cleanmymap-cache-energy.ts`. Il remplace l’énergie physique de référence
+pour cette charge. Le serveur, le GPU et le PUE sont comptés une seule fois.
+Les facteurs régionaux existants projettent le carbone et l’eau, selon leur
+périmètre. Les impacts incorporés et l’ACV non modélisés restent NA. Cette
+extension ne constitue pas un calcul officiel EcoLogits.
+
+Les compteurs entrée, cache lu et sortie sont requis pour l’extension. Les
+géométries documentées sont privilégiées. Une géométrie GQA de référence pour
+un modèle propriétaire et une distribution uniforme des requêtes exigent
+chacune un consentement explicite. Les limites de contexte et les conflits de
+précision KV sont contrôlés par les owners existants. Une capacité mémoire
+indéterminée reste qualifiée comme telle. Une extension incompatible rend le
+résultat indisponible avec sa raison. Sa désactivation rétablit la référence
+compatible. L’affichage, la collecte V2, le plan d’action et le snapshot serveur
+consomment la même estimation retenue. Les simulations indépendantes restent
+accessibles dans les espaces pédagogiques dédiés.
+
 L'hébergement se teste séparément; une région inconnue ne reçoit aucun facteur
 américain par défaut.
 Le formulaire peut conserver un total agrégé sans fabriquer de comptes d'entrée

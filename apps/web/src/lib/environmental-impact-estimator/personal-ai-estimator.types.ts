@@ -67,6 +67,10 @@ export type PersonalAiEducationalComparisonAmounts = Readonly<{
 }>;
 
 export type PersonalAiFootprintEstimate = {
+  referenceSensitivity?: { qualification: "GEOMETRIC_SENSITIVITY_NOT_CONFIDENCE_INTERVAL";
+    lower: Readonly<Record<string, number | null>>; upper: Readonly<Record<string, number | null>> };
+  physicalRefinement?: { status: "APPLIED" | "UNAVAILABLE" | "MEASUREMENT_PRIORITY"; reasons: readonly string[];
+    components?: Readonly<Record<string, number>>; memory?: { scenarioBatchFits: boolean | null; estimatedMeanScenarioBatchFits: boolean } };
   /** Financial comparison, independent of the environmental calculation. */
   apiEquivalent?: import("./ai-api-equivalent").ApiEquivalent;
   accountingScope: AccountingScopeType;
@@ -128,10 +132,10 @@ export type PersonalAiFootprintEstimate = {
 export type AiFootprintScientificTrace = {
   readonly schemaVersion: "ai-footprint-calculation-trace-v1";
   readonly chain: "AI_ENVIRONMENTAL_FOOTPRINT";
-  readonly method: "MEASURED" | "ECOLOGITS_DOCUMENTED_ARCHITECTURE" | "ECOLOGITS_ESTIMATED_ARCHITECTURE" | "CLEANMYMAP_EQUIVALENCE" | "GENERIC_FALLBACK" | "AGGREGATED_MIXED" | "UNAVAILABLE";
+  readonly method: "MEASURED" | "ECOLOGITS_DOCUMENTED_ARCHITECTURE" | "ECOLOGITS_ESTIMATED_ARCHITECTURE" | "CLEANMYMAP_EQUIVALENCE" | "CLEANMYMAP_CACHE_HYBRID" | "GENERIC_FALLBACK" | "AGGREGATED_MIXED" | "UNAVAILABLE";
   readonly qualification: "OBSERVED" | "DECLARED" | "DERIVED" | "ASSUMPTION" | "PROXY" | "NA" | "MIXED";
   readonly estimator: { readonly id: "personal-ai-estimator"; readonly version: string };
-  readonly physicalEngine: { readonly id: "ecologits-official-dag" | "cleanmymap-historical-fallback" | "mixed-per-request" | "none"; readonly packageVersion: string | null; readonly coreVersion: string | null; readonly sourceCommit: string | null };
+  readonly physicalEngine: { readonly id: "ecologits-official-dag" | "cleanmymap-cache-hybrid" | "cleanmymap-historical-fallback" | "mixed-per-request" | "none"; readonly packageVersion: string | null; readonly coreVersion: string | null; readonly sourceCommit: string | null };
   readonly model: { readonly id: string | null; readonly name: string | null; readonly publisher: string | null; readonly version: string | null };
   readonly architecture: { readonly type: string | null; readonly isReasoningModel: boolean | null; readonly evidence: string | null; readonly activeParametersBillion: number | null; readonly totalParametersBillion: number | null; readonly source: string | null; readonly sourceUrls: readonly string[]; readonly reviewedOn: string | null; readonly confidence: string | null; readonly notes: readonly string[] };
   readonly availableArchitecture: { readonly evidence: string | null; readonly activeParametersBillion: number | null; readonly totalParametersBillion: number | null; readonly source: string | null; readonly sourceUrls: readonly string[]; readonly reviewedOn: string | null; readonly confidence: string | null; readonly notes: readonly string[] } | null;
