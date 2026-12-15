@@ -326,6 +326,267 @@ Aucun objectif ne doit transformer une donnée manquante en zéro si le modèle 
 
 ---
 
+## Extensions prospectives des contributions environnementales
+
+**Statut `PLAN / PROPOSITION`.** Ces extensions restent à arbitrer. Les variantes
+d'autorisation, le mécénat et les pilotes sont `CONDITIONAL`. Les exemples
+ci-dessous sont hypothétiques et ne prouvent aucun partenariat, versement ou
+résultat environnemental. Le socle est décrit par
+[ENG-14](../../specs/empreinte-ia/ENGAGEMENTS_IA_ORGANISATIONS/ENG-14_BILANS.md),
+[ENG-15](../../specs/empreinte-ia/ENGAGEMENTS_IA_ORGANISATIONS/ENG-15_COLLECTES.md)
+et [ENG-16](../../specs/empreinte-ia/ENGAGEMENTS_IA_ORGANISATIONS/ENG-16_CONTRIBUTIONS.md).
+Les objectifs d'équivalence de l'empreinte IA constituent le premier usage
+prévu. Les propositions suivantes ne modifient pas le périmètre des lots
+ENG-14/15 et ne demandent aucune table, route ou permission anticipée.
+
+### Deux modes de suivi
+
+| Mode | Règle |
+|---|---|
+| Suivi statistique non consommant | Un bilan annuel, une campagne opérationnelle ou une vue territoriale décrit les faits de son périmètre. Une action peut figurer dans plusieurs vues. Les consolidations physiques dédupliquent les actions et aucun solde n'est débité. |
+| Affectation exclusive | Une quantité admissible est volontairement consacrée à une cible. Le solde disponible du propriétaire diminue du même montant et cette quantité ne peut plus alimenter une autre cible exclusive. |
+
+Une campagne peut afficher les deux modes avec des libellés distincts. Ne pas
+additionner leurs valeurs. Réafficher une affectation existante dans un bilan
+ne crée aucun débit supplémentaire. Un rapport RSE ordinaire ne consomme aucun
+solde.
+
+### Quantités et provenance
+
+| Projection | Signification et effet d'une affectation |
+|---|---|
+| Impact physique | Mesure canonique de l'action, inchangée par l'affectation. |
+| Historique personnel | Quote-part des participations confirmées, conservée avec les reconnaissances terrain. |
+| Historique organisationnel | Quote-part des collectes organisées ou coorganisées, distincte des apports externes. |
+| Impact attribué | Quantités détenues après distribution et transferts autorisés. La mobilisation seule ne les modifie pas. |
+| Impact mobilisé | Quantités affectées aux objectifs exclusifs. Augmente à hauteur de l'affectation valide. |
+| Solde mobilisable | Quantités attribuées encore admissibles et non mobilisées. Diminue du montant affecté. |
+| Progression des engagements | Quantités admissibles reçues par la cible exclusive, distinctes des statistiques d'activité. |
+
+Conserver la provenance par source, métrique, propriétaire et révision.
+La distribution de la quote-part entière d'un participant reste distincte
+de l'utilisation éventuellement partielle de son solde. Pour chaque source
+et métrique, allocations effectives + reliquat non attribué = quantité
+admissible. Pour chaque propriétaire, mobilisé + disponible = quantité
+attribuée admissible, sans double affectation.
+
+Exemple hypothétique pour une association, en masse hors mégots. Son
+historique organisé de 1 200 kg reste inchangé après distribution et apports
+externes aboutissant à 1 000 kg attribués.
+
+| Destination | Quantité |
+|---|---:|
+| Objectif IA | 300 kg |
+| Campagne solidaire | 200 kg |
+| Engagement RSE volontaire | 150 kg |
+| Programme de mécénat distinct | 100 kg |
+| Disponible | 250 kg |
+| Total attribué | 1 000 kg |
+
+Les 750 kg mobilisés ne peuvent alimenter une autre cible exclusive. Les
+actions sources restent visibles dans les rapports opérationnels autorisés.
+
+### Extensions proposées
+
+#### P1 — Campagnes environnementales solidaires
+
+Un porteur habilité pourrait ouvrir une campagne à des contributions de
+collectes externes. Exemples hypothétiques, un million de mégots en 2027,
+dix tonnes hors mégots, une campagne universitaire commune ou la protection
+des océans. Le parcours envisagé présente cible, période, porteur, périmètre
+et conditions, puis permet de sélectionner un solde admissible, confirmer
+l'affectation et suivre sa progression avec une confirmation traçable.
+Une contribution depuis Lyon à une campagne parisienne reste une collecte
+réalisée à Lyon.
+
+Réutiliser les engagements et les campagnes organisationnelles
+(`organization_campaigns`) décrites dans le
+[contrat des organisations](../enterprise-organizations-CURRENT.md).
+Deux variantes restent à arbitrer. Un apport préalable peut créditer le solde
+du porteur, dont le responsable habilité le mobilise ensuite. Une affectation
+directe volontaire vers une campagne ouverte débite le solde de l'émetteur
+sans créditer le solde libre du porteur. Cette seconde variante exige un
+contrat futur d'autorisation entre propriétaires. Ne jamais comptabiliser
+les deux chemins pour la même quantité.
+
+#### P1 — Soutien numérique aux associations
+
+Un bénévole pourrait conserver son historique de participation et les
+récompenses terrain tout en apportant sa quote-part entière à une structure
+admissible, organisatrice ou tierce, sous réserve de ses droits de réception.
+Une structure sans espace conserve son historique collectif et ses attributions
+réservées à son identité. Elle ne reçoit pas de nouveaux apports individuels
+hors contrat autorisé. Le porteur peut présenter les apports reçus, les
+quantités mobilisées et les projets soutenus avec leur provenance.
+
+#### P1 — Attestations numériques de contribution
+
+Un relevé ou une attestation d'affectation pourrait préciser le propriétaire,
+la période, la nature des activités, l'historique, les affectations actives
+par type, la date de génération, la provenance, la qualification des données
+et le caractère historique ou courant du document. Exemple hypothétique pour
+un bénévole, sous réserve que l'affectation directe soit autorisée et qu'aucune
+autre part ne reste non distribuée.
+
+| Indicateur | Valeur |
+|---|---:|
+| Historique personnel | 150 kg |
+| Quotes-parts apportées à des associations | 60 kg |
+| Quantité attribuée personnellement | 90 kg |
+| Mobilisée pour une campagne | 30 kg |
+| Mobilisée pour l'objectif IA | 40 kg |
+| Disponible | 20 kg |
+
+Réutiliser les PDF historiques et liens de partage révocables des rapports
+si leurs contrats le permettent. Séparer l'instantané du statut actuel de
+validité des sources. Le document ne crée aucun crédit et ne déplace aucune
+quantité. Le partage exclut présences, estimations IA, affiliations, preuves
+privées et identifiants techniques non nécessaires. Aucun label de certification
+indépendante, reçu fiscal ou attestation de neutralité n'est présumé.
+
+#### P2 — Défis coopératifs interstructures
+
+Associations, entreprises, collectifs et établissements pourraient partager
+une cible sans classement individuel ni rassemblement physique obligatoire.
+Réutiliser campagnes et engagements pour les jalons et retours de progression.
+Une action coorganisée compte une fois dans le total physique, tandis que les
+affectations suivent les allocations effectives.
+
+#### P2 — Engagements RSE annuels
+
+Une entreprise pourrait suivre collectes, apports reçus et engagements
+volontaires annuels ou pluriannuels. Les KPI historiques restent non
+consommants. Une cible exclusive volontaire utilise le solde attribué. Les
+vues par établissement, campagne et période respectent les permissions et
+dédupliquent les consolidations entre sites. Les bilans RSE existants restent
+distincts d'une certification ESG, d'une conformité CSRD automatique ou d'un
+crédit réglementaire.
+
+#### P2 — Programmes pédagogiques
+
+Un établissement ou porteur habilité pourrait proposer un programme de
+sensibilisation soutenu par des contributions. Quantités consacrées, ateliers
+réalisés et participants aux ateliers restent trois indicateurs distincts.
+Aucune conversion automatique de kilogrammes en heures d'enseignement ou en
+élèves sensibilisés. Privilégier les projections collectives minimisées,
+sans données nominatives de mineurs ni nouveau type de compte scolaire anticipé.
+
+#### P2 — Engagements environnementaux événementiels
+
+Un festival, une course ou un événement associatif pourrait porter une
+campagne volontaire. Présenter séparément les collectes autour du site et
+les apports externes. L'organisation de l'événement, les collectes et les
+engagements restent des faits distincts. Aucune compensation de l'événement
+ni collecte sur place ne peut être déduite des apports externes.
+
+#### P3 — Mécénat environnemental participatif (CONDITIONAL)
+
+Un partenaire pourrait s'engager à financer un projet selon les réalisations
+admissibles d'une campagne. Exemple entièrement hypothétique, 2 EUR par kg
+hors mégots consacré à la campagne, plafonné à 5 000 EUR.
+
+```text
+Montant déclenché = min(plafond, taux contractuel × quantité admissible)
+```
+
+Pour une cible de 2 500 kg et 1 800 kg admissibles, la progression est de
+72 % et le montant théorique déclenché de 3 600 EUR. Le montant effectivement
+versé reste inconnu sans preuve adaptée. Le taux décrit une condition de
+financement. Il ne représente ni un prix des déchets, ni un facteur physique,
+ni la valeur monétaire d'une quote-part. Le bénévole ne vend rien, ne reçoit
+aucun paiement et n'acquiert aucune créance. Le financeur peut déclarer son
+soutien documenté sans s'attribuer le résultat physique.
+
+- Un mécénat indépendant auquel une quantité est consacrée consomme le solde
+  comme toute affectation exclusive.
+- Si un partenaire finance une campagne existante selon sa progression, le
+  montant dérive de cette progression canonique. Aucun second débit ni seconde
+  revendication de masse. Le financement reste une métrique distincte en EUR.
+
+Définir financeur, bénéficiaire, période, métriques admissibles, plafond,
+conditions écrites, corrections, preuves et accord du partenaire. Distinguer
+prévu, engagé, déclenché selon les conditions, versé et justifié. Une correction
+de collecte n'efface pas un versement effectué. Traiter les écarts selon les
+conditions convenues. Examiner la faisabilité juridique et financière avant
+un pilote. Réutiliser les contrats pertinents d'ENG-16 et le domaine de
+financement approprié sans détourner les flux destinés à CleanMyMap. Aucun
+encaissement automatique, intermédiaire de paiement ou avantage fiscal présumé.
+
+### Architecture, sécurité et limites
+
+Réutiliser le futur moteur commun de distribution des quotes-parts et de
+mobilisation des soldes pour les cibles exclusives. Éviter un moteur ou des
+tables propres à chaque type d'objectif. Les rapports, campagnes, attestations
+et vues communautaires lisent les projections canoniques avec leurs droits.
+
+Seul le propriétaire ou son responsable habilité peut mobiliser son solde.
+Une adhésion à un engagement ne donne aucun droit de gestion. Une affectation
+externe future exige une campagne ouverte et une autorisation explicite.
+Vérifier les droits côté serveur et appliquer RLS et grants. Aucun agrégat
+ne doit révéler une action privée ou des données nominatives sans droit.
+Un retrait de publication ne supprime pas automatiquement les données internes
+encore valides.
+
+Une correction, récupération ou annulation de source réconcilie les
+affectations concernées en conservant les historiques valides et les identités
+logiques. Une révocation restitue uniquement le disponible encore admissible.
+Prévoir audit minimisé et notifications sans bloquer injustement le droit du
+participant. Une révision ou un rattachement multiple ne crée aucune seconde
+source.
+
+Seules les unités additives compatibles sont mobilisables. Séparer masses hors
+mégots, mégots et autres unités. Une durée d'action ne prouve pas les heures
+individuelles. Actions, personnes uniques, territoires et ratios relèvent de
+projections dédiées. Conserver couverture, méthode, statut de mesure et valeurs
+NA. Aucun bénéfice hydrique ou énergétique, crédit carbone ou compensation
+climatique ne peut être déduit sans démonstration. Exclure monnaies d'impact,
+jetons échangeables, NFT, marketplaces, revente de quotes-parts et conversions
+monétaires automatiques.
+
+### Présentation et gamification
+
+Afficher séparément historique, attribué, disponible et mobilisé. Présenter
+sur la campagne le porteur, la cible, la période, les conditions, l'origine
+des contributions et les quantités effectivement affectées. La confirmation
+indique le débit et le restant. Les valeurs prévisionnelles, incomplètes ou
+indisponibles restent qualifiées comme telles.
+
+Le [moteur de gamification](../gamification/GAMIFICATION_ENGINE.md) et la
+[doctrine non compétitive](../../product/gamification-non-competitive.md)
+restent les références. Reconnaissances proposées à arbitrer, Solidarité
+environnementale pour une première contribution effective, Soutien associatif
+pour un premier apport, Coopération interrégionale pour un programme commun
+documenté et Impact partagé pour des engagements distincts. Vérifier les
+reconnaissances existantes, notamment « Esprit collectif ». Privilégier les
+remerciements contextuels et jalons visuels sans XP. Un badge `BADGE_ONLY`
+unique suppose un fait nouveau vérifiable. Les paliers 25/50/75/100 % sont
+réversibles. Aucun point par kg, bonus lié à l'argent, classement des dons ou
+récompense pour fractionnements, transferts et révocations répétés. Aucune
+reconnaissance ne rend publiques des données privées.
+
+### Roadmap conditionnelle et réception future
+
+| Ordre | Chantier | Condition d'ouverture et décision |
+|---|---|---|
+| P0 | Réception ENG-14/15 et gamification associée | Démontrer la cohérence des distributions, soldes, affectations et historiques. |
+| P1 | Campagne solidaire pilote et soutien associatif | Porteur identifié, usage réel et accord sur le mode d'affectation. Vérifier calcul et autorisations avec une campagne existante. |
+| P1 | Relevé ou attestation | Provenance, partage et révocation fiables, document compréhensible sans double attribution. |
+| P2 | Défis interstructures, RSE, pédagogie, événement | Retour du pilote et demande documentée, réutilisation du socle. |
+| P3 | Mécénat participatif | Partenaire et projet identifiés, conditions écrites et faisabilité examinée, plafond et preuve de versement. |
+
+Préparer pour chaque lot des scénarios de réception couvrant la même action
+dans deux rapports non consommants, le refus d'une seconde affectation,
+les apports hors territoire, les deux chemins de contribution, les comptes
+multi-organisations, les annulations et récupérations concurrentes, les
+révisions des objectifs et attestations, le plafond de mécénat, la distinction
+engagement financier/versement, la perte d'autorisation et les badges non
+dupliqués. Les preuves transactionnelles et de persistance restent distinctes
+des tests de calcul et d'affichage.
+
+Cette roadmap reste conditionnelle. L'intérêt utilisateur, la couverture des
+données et la charge opérationnelle restent à éprouver. Aucun lancement,
+partenariat ni financement n'est acquis.
+
 ## Architecture logique cible
 
 ```text
