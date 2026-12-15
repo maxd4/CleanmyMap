@@ -773,6 +773,9 @@ Les rapports ne projettent pas les mesures personnelles des participants.
 
 ## Mon empreinte IA et objectifs de collecte — CURRENT
 
+Le [plan volontaire 2027 de CleanMyMap](../plans/rapport_impact/impact_IA/09-plan-reduction-impacts.md#engagement-volontaire-2027--collecte-et-contribution-climatique) applique le solveur V2 aux cibles illustratives de 4,14, 6,74 et 10,96 tCO₂e. Les projections de collecte et la contribution envisagée restent distinctes des réalisations et de l'empreinte IA.
+
+
 Le registre scientifique partagé conserve le facteur France 2024 comme valeur
 par défaut historique. `electricity-fr-rte-consumption-2025` (20,0 gCO₂e/kWh)
 est une variante régionale opt-in; elle ne prouve pas le lieu d'inférence d'un

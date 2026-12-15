@@ -262,13 +262,57 @@ Réalisme : élevé.
 Limites : ne compense pas directement l'empreinte matérielle.
 Le choix du commun doit être cohérent avec les usages réels.
 
+### Engagement volontaire 2027 — collecte et contribution climatique
+
+Le projet propose un plan volontaire fondé sur le bilan IA prévisionnel de 150 Md de tokens. Le scénario opérationnel central de 6,74 tCO₂e sert de cible illustrative de comparaison, avec 4,14 t en borne basse et 10,96 t en borne haute. Ces valeurs proviennent du scénario GH200 avec cache et du proxy électrique US de la [Partie II-A](./02a-empreinte-environnementale-cleanmymap.md). Leur localisation et leur consommation réelles restent inconnues.
+
+#### Objectif théorique de collecte
+
+Le solveur V2 utilise le profil central `collection-mixed-profiles-v3.0`, avec 5 kg de déchets hors mégots et 200 mégots par heure-personne. Les deux flux sont collectés simultanément. La composition hypothétique en masse est de 50 % de plastique, 10 % d'aluminium et 40 % de verre. On suppose 60 % orientés vers le recyclage et 75 % d'incorporation de cette fraction. Aucun crédit fournisseur n'est retenu pour les mégots.
+
+Les facteurs du Bilan national du recyclage ADEME 2012–2021 sont ceux du registre canonique, version 2021.1. Ils valent 2,702 kgCO₂e/kg de matière première de recyclage incorporée pour le plastique, 6,407 pour l'aluminium et 1,948 pour le verre. Ils représentent un proxy de substitution dans le périmètre du recyclage. Ils ne s'appliquent pas directement à chaque kilogramme ramassé.
+
+`M × 0,60 × 0,75 × (0,50 × 2,702 + 0,10 × 6,407 + 0,40 × 1,948)` donne le bénéfice de substitution illustratif en kgCO₂e pour M kg collectés. Le solveur discrétise les mégots et calcule les heures comme le maximum de M / 5 et N / 200.
+
+| Cible illustrative | Masse hors mégots | Mégots entiers | Heures-personnes | Cleanwalks de 2 h, 20 personnes | Cleanwalks de 2 h, 50 personnes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 4,14 tCO₂e | 3,32 t | 132 808 | 664,04 | 17 | 7 |
+| 6,74 tCO₂e | 5,41 t | 216 215 | 1 081,08 | 28 | 11 |
+| 10,96 tCO₂e | 8,79 t | 351 590 | 1 757,95 | 44 | 18 |
+
+Les événements sont arrondis à l'entier supérieur après division des heures par 40 ou 100 heures-personnes. Au centre, les valeurs de présentation sont environ 5,4 tonnes, 216 000 mégots et 1 081 heures-personnes. Les 28 ou 11 événements supposent une présence complète pendant deux heures et excluent préparation et déplacement. La disponibilité des déchets, les effectifs et les filières restent à établir.
+
+La projection centrale suppose environ 3,24 t orientées vers le recyclage et 2,43 t incorporées. Ces quantités demeurent conditionnelles. Le solde sans crédit de recyclage ne signifie pas que son traitement réel est sans émissions. Les bénéfices des mégots restent hors crédit carbone. Le modèle ne quantifie pas le bilan net des déplacements, de la collecte et des traitements réels.
+
+Reproduction avec `node scripts/reports/cleanmymap-engagements-2027.mjs` et contrôle par `node --test scripts/reports/cleanmymap-engagements-2027.test.mjs`. Le script utilise le solveur V2, le profil illustratif et les facteurs du registre via leur adaptateur. Voir les [facteurs ADEME](https://economie-circulaire.ademe.fr/bnr/) et le [protocole scientifique](../../../product/SCIENTIFIC_PROTOCOL.md).
+
+#### Contribution climatique volontaire envisagée
+
+La contribution proposée est de **310 EUR** au programme Action Carbone Solidaire de GoodPlanet. Le tarif affiché est de 28 EUR/tCO₂e. La borne haute donne 10,96 × 28 = 306,88 EUR, arrondis à 310 EUR pour le budget. À ce tarif, 310 EUR correspondent arithmétiquement à environ 11,07 t de référence tarifaire. Aucun paiement, crédit délivré ou retrait de crédit n'est constaté à ce stade.
+
+Le programme indique financer un portefeuille de projets et ne garantit généralement pas une affectation choisie. Le [compostage des déchets à Dschang au Cameroun](https://www.goodplanet.org/fr/projet/biens-et-services-essentiels/compostage-dechets-cameroun/) illustre une action cohérente avec CleanMyMap. La valorisation organique peut réduire le méthane issu de la décomposition en décharge. Cet exemple ne préjuge pas de l'affectation de la contribution. Les conditions sont décrites par [GoodPlanet pour les entreprises](https://don.goodplanet.org/contribution-a-la-neutralite-carbone-entreprises/) et sur la [page de contribution](https://don.goodplanet.org/contribution-a-la-neutralite-carbone/).
+
+Le financement envisagé, un certificat de contribution, les crédits éventuellement délivrés après vérification, les émissions évitées et la séquestration sont des objets distincts. La réduction de méthane relève d'émissions évitées. Une séquestration demanderait une preuve spécifique de stockage et de permanence. Aucun crédit, résultat d'émissions ou neutralité carbone du projet n'est revendiqué.
+
+#### Suivi des engagements
+
+| Étape | Preuve à réunir | État au bilan prévisionnel |
+| --- | --- | --- |
+| Préparer les cleanwalks | Calendrier, partenaires, sécurité et filières acceptées | À planifier |
+| Collecter | Actions datées, personnes et heures, pesées par matériau, comptage des mégots | Réalisations non documentées |
+| Trier et traiter | Bordereaux de destination et masses réellement incorporées | NA |
+| Vérifier le bénéfice | Facteurs applicables, données de traitement et limites de l'ACV | NA |
+| Contribuer à GoodPlanet | Justificatif de versement puis certificat, conditions et éventuelle preuve de retrait | 310 EUR envisagés, versement non établi |
+
+Les résultats réels seront suivis séparément des objectifs et projections. Les bénéfices de collecte et la contribution financière ne sont jamais soustraits de l'empreinte IA. Les actions locales restent utiles pour la pollution et la mobilisation, sans équivalence physique garantie avec les émissions du développement.
+
 ### Actions locales de dépollution mesurées
 
 Mécanisme : organiser ou rejoindre des cleanwalks locales avec comptage simple : nombre de participants, distance moyenne de déplacement, kg ou sacs collectés, mégots, photos limitées, zone nettoyée, transmission éventuelle à la collectivité.
 
 Impacts ciblés : pollution locale, mobilisation, données terrain, crédibilité du projet.
 
-Type d'effet : compensation qualitative et action environnementale directe.
+Type d'effet : action environnementale locale et bénéfice qualitatif.
 
 Impact potentiel : élevé localement, mais pas équivalent à une compensation carbone totale.
 

@@ -481,6 +481,9 @@ Les deux familles peuvent être rapprochées pour discuter de l'utilité du proj
 
 ## Bilan de la Partie II-A
 
+Le [plan volontaire 2027](./09-plan-reduction-impacts.md#engagement-volontaire-2027--collecte-et-contribution-climatique) utilise la cible illustrative de 6,74 tCO₂e et les bornes 4,14–10,96 t. Les projections de collecte et la contribution envisagée restent séparées de l'empreinte IA.
+
+
 **Clôture prévisionnelle 2027** — 150 Md de tokens déclaratifs pour environ huit mois de développement effectif. Le scénario GH200 avec cache donne 11,83 / 19,25 / 31,33 MWh, 4,14 / 6,74 / 10,96 tCO₂e US, 385 kgCO₂e FR au centre et 87,0 m³ d'eau indirecte US au centre. Les volumes ChatGPT (8 Md) et Claude (2 Md) sont hypothétiques. Les impacts des images, outils et services restent NA.
 
 Les résultats sont reproductibles avec le script indiqué en Annexe B. Les audits historiques des services restent valables dans leurs seules fenêtres observées.

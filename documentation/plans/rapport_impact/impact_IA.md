@@ -61,6 +61,8 @@ CleanMyMap doit être évalué comme un système technique et opérationnel, pas
 - Les bénéfices potentiels du projet restent réels si l'outil transforme des signalements dispersés en données localisées, modérées, exportables et utiles à l'action de terrain.
 - Les limites restent structurantes : dépendance à des plateformes privées, exposition aux choix d'architecture, difficulté à auditer certains coûts et risque de faire croître l'empreinte logicielle sans gain terrain mesurable.
 
+Le [plan volontaire 2027](./impact_IA/09-plan-reduction-impacts.md#engagement-volontaire-2027--collecte-et-contribution-climatique) prévoit une projection de collecte et une contribution climatique de 310 EUR envisagée. Les réalisations restent à documenter.
+
 ## Enseignements stratégiques
 
 L'IA doit être évaluée comme un arbitrage, pas comme une solution par défaut. La question centrale est de savoir si une fonctionnalité augmente assez l'utilité réelle de CleanMyMap pour justifier son coût numérique, ses effets sociaux et sa dépendance technique. Le triptyque Vercel + Supabase + Clerk illustre bien ce point : l'efficacité opérationnelle peut coexister avec un risque de verrouillage, de centralisation et de dépendance organisationnelle. À ce niveau, la bonne question n'est pas seulement « est-ce que ça marche ? », mais « à quel coût, avec quels risques, et sous quelle gouvernance ? ».
