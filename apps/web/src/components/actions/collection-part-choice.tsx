@@ -11,6 +11,16 @@ const schema = z.object({
 type View = z.infer<typeof schema>;
 
 export function CollectionPartChoice({ actionId }: { actionId: string }) {
+  const [open, setOpen] = useState(false);
+  return <section>
+    <button type="button" className="rounded border px-3 py-2" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      Attribution de ma part
+    </button>
+    {open && <CollectionPartChoiceForm actionId={actionId} />}
+  </section>;
+}
+
+function CollectionPartChoiceForm({ actionId }: { actionId: string }) {
   const [view, setView] = useState<View | null>(null);
   const [decision, setDecision] = useState<View["decision"]>("collective");
   const [organization, setOrganization] = useState("");

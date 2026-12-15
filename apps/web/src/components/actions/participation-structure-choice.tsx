@@ -12,6 +12,16 @@ const responseSchema = z.object({
 type Choice = z.infer<typeof responseSchema>;
 
 export function ParticipationStructureChoice({ actionId }: { actionId: string }) {
+  const [open, setOpen] = useState(false);
+  return <section>
+    <button type="button" className="rounded border px-3 py-2" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      Structure de ma participation
+    </button>
+    {open && <ParticipationStructureForm actionId={actionId} />}
+  </section>;
+}
+
+function ParticipationStructureForm({ actionId }: { actionId: string }) {
   const [choice, setChoice] = useState<Choice | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

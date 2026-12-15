@@ -11,7 +11,17 @@ const decision = z.object({ actionId: z.string().uuid(), participantId: z.string
 const schema = z.object({ actionCount: z.number(), organizedCount: z.number(), coorganizedCount: z.number(), acceptsExternal: z.boolean(), wasteKg: metric, butts: metric, decisions: z.array(decision) });
 type View = z.infer<typeof schema>;
 
-export function OrganizationCollectionDistribution({ organizationId, locale }: { organizationId: string; locale: "fr" | "en" }) {
+type Props = { organizationId: string; locale: "fr" | "en" };
+export function OrganizationCollectionDistribution(props: Props) {
+  const [open, setOpen] = useState(false);
+  return <section>
+    <button type="button" className="rounded border px-3 py-2" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      {props.locale === "en" ? "View collection distribution" : "Consulter la répartition des collectes"}
+    </button>
+    {open && <OrganizationCollectionDistributionPanel {...props} />}
+  </section>;
+}
+function OrganizationCollectionDistributionPanel({ organizationId, locale }: Props) {
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

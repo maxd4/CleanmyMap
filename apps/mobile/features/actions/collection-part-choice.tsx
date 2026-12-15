@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { Text, TouchableOpacity, View } from "react-native";
 import { loadMobileCollectionView, saveMobileCollectionDecision, type MobileCollectionDecision, type MobileCollectionView } from "./collection-distribution";
 
@@ -8,9 +8,9 @@ export function MobileCollectionPartChoice({ actionId }: { actionId: string }) {
   const [organization, setOrganization] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const request = useRef<string | null>(null);
+  const [request, setRequest] = useState<string | null>(null);
   function accept(next: MobileCollectionView) {
-    setView(next); setDecision(next.decision); setOrganization(next.organizationId ?? ""); request.current = null;
+    setView(next); setDecision(next.decision); setOrganization(next.organizationId ?? ""); setRequest(null);
   }
   async function load() {
     setBusy(true); setError("");
@@ -23,12 +23,15 @@ export function MobileCollectionPartChoice({ actionId }: { actionId: string }) {
     setBusy(true); setError("");
     try {
       const { randomUUID } = await import("expo-crypto");
-      request.current ??= randomUUID();
-      accept(await saveMobileCollectionDecision(actionId, { requestId: request.current, sourceRevision: view.sourceRevision,
+      const requestId = request ?? randomUUID();
+      setRequest(requestId);
+      accept(await saveMobileCollectionDecision(actionId, { requestId, sourceRevision: view.sourceRevision,
       expectedRevision: view.expectedRevision, decision, organizationId: decision === "organization" ? organization : null })); }
     catch { setError("Choix non confirmé. Rechargez la participation si elle a changé."); }
     finally { setBusy(false); }
   }
+  function chooseDecision(value: MobileCollectionDecision) { setRequest(null); setDecision(value); }
+  function chooseOrganization(value: string) { setRequest(null); setOrganization(value); }
   const button = (label: string, selected: boolean, action: () => void) => <TouchableOpacity key={label}
     accessibilityRole="button" accessibilityState={{ selected, disabled: busy }} disabled={busy}
     onPress={action} style={{ padding: 8, borderWidth: 1, borderColor: selected ? "#059669" : "#cbd5e1", borderRadius: 8 }}>
@@ -38,9 +41,9 @@ export function MobileCollectionPartChoice({ actionId }: { actionId: string }) {
     {!view ? button("Consulter ma part", false, () => { void load(); }) : <>
       <Text>Déchets {view.wasteKg ?? "NA"} kg · Mégots {view.butts ?? "NA"}</Text>
       {([["collective", "Maintenir dans le collectif"], ["personal", "Récupérer pour mon compte"], ["organization", "Apporter à une structure"]] as const)
-        .map(([value, label]) => button(label, decision === value, () => { request.current = null; setDecision(value); }))}
+        .map(([value, label]) => button(label, decision === value, () => chooseDecision(value)))}
       {decision === "organization" && view.options.map(option => button(option.name ?? option.id, organization === option.id,
-        () => { request.current = null; setOrganization(option.id); }))}
+        () => chooseOrganization(option.id)))}
       {(decision !== "organization" || organization) && button("Confirmer mon choix", false, () => { void save(); })}
     </>}
     {error ? <Text accessibilityRole="alert">{error}</Text> : null}
