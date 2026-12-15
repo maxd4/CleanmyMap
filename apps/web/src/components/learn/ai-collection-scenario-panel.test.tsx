@@ -37,14 +37,14 @@ async function setCheckbox(labelText: string, checked: boolean) {
 }
 
 async function observeDefaultCompositionCategories(isFrench = true) {
-  await useCharacterizedSample(isFrench);
+  await renderCharacterizedSample(isFrench);
   for (const slug of ["plastic", "metal", "glass", "mixed_residual"] as const) {
     const category = WASTE_CATEGORY_DEFINITIONS[slug];
     await setCheckbox(`${category.labels[isFrench ? "fr" : "en"]} (${category.pickupPolicy})`, true);
   }
 }
 
-async function useCharacterizedSample(isFrench = true) {
+async function renderCharacterizedSample(isFrench = true) {
   await setCheckbox(isFrench ? "Utiliser la composition exploratoire non mesurée" : "Use the unmeasured exploratory composition", false);
   const fieldset = [...container.querySelectorAll("fieldset")].find(element =>
     element.querySelector("legend")?.textContent?.includes(isFrench ? "Composition massique caractérisée" : "Characterized mass composition"));
@@ -149,7 +149,7 @@ describe("AiCollectionScenarioPanel interactions", () => {
 
   it("includes the additional residual stream once and requires safe characterization", async () => {
     await mount();
-    await useCharacterizedSample();
+    await renderCharacterizedSample();
     for (const policyLabel of ["Plastique (basic_ppe_ok)", "Métal (basic_ppe_with_care)", "Verre (basic_ppe_with_care)"]) await setCheckbox(policyLabel, true);
     await setCheckbox("Confirmer que le flux verre", true);
     expect(container.textContent).not.toContain("Position choisie");
