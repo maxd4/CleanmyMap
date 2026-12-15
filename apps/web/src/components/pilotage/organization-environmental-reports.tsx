@@ -130,7 +130,7 @@ export function OrganizationEnvironmentalReports({ organizationId, locale, canMa
 export function PublicEnvironmentalReports({ locale = "fr", organizationId, entryId, section }: { locale?: "fr" | "en"; organizationId?: string; entryId?: string; section?: "reports" | "engagements" }) {
   const [rows, setRows] = useState<Report[]>([]); const [error, setError] = useState(false);
   const [goals, setGoals] = useState<z.infer<typeof publicGoalSchema>[]>([]);
-  const [active, setActive] = useState<string[]>([]); const [message, setMessage] = useState(""); const [revision, setRevision] = useState(0);
+  const [message, setMessage] = useState(""); const [revision, setRevision] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/organizations/environmental-reports/public" + (entryId ? "?entryId=" + encodeURIComponent(entryId) : organizationId ? "?organizationId=" + organizationId : ""),
@@ -138,22 +138,17 @@ export function PublicEnvironmentalReports({ locale = "fr", organizationId, entr
       .then(data => { setRows(responseSchema.parse(data).reports);
         setGoals(z.object({ goals: z.array(publicGoalSchema).default([]) }).parse(data).goals); setError(false); })
       .catch(() => { if (!controller.signal.aborted) { setRows([]); setGoals([]); setError(true); } });
-    fetch("/api/organizations/environmental-reports?view=engagements", { cache: "no-store", signal: controller.signal })
-      .then(r => r.ok ? r.json() : null)
-      .then(data => { const parsed = z.object({ engagements: z.array(z.object({ id: z.string().uuid(), active: z.boolean() })) }).safeParse(data);
-        if (parsed.success) setActive(parsed.data.engagements.filter(x => x.active).map(x => x.id)); })
-      .catch(() => undefined);
     return () => controller.abort();
   }, [organizationId, entryId, revision]);
   async function engage(id: string) {
     try {
       const r = await fetch("/api/organizations/environmental-reports", { method: "POST",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation: "engagement", reportId: id, active: !active.includes(id) }) });
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ operation: "engagement", reportId: id, active: true }) });
       if (!r.ok) throw Error();
-      setMessage(""); setRevision(v => v + 1);
+      setMessage(locale === "fr" ? "Engagement rejoint. Vous pouvez le quitter depuis votre espace personnel." : "Commitment joined. You can leave it from your personal space."); setRevision(v => v + 1);
     } catch { setMessage(locale === "fr" ? "Connexion requise ou engagement indisponible." : "Sign in required or engagement unavailable."); }
   }
-  const visible = section === "engagements" ? rows.filter(row => row.open || active.includes(row.id)) : rows;
+  const visible = section === "engagements" ? rows.filter(row => row.open) : rows;
   if (section && !error && !visible.length && (section !== "reports" || !goals.length)) return null;
   return <section className="space-y-3"><h2 className="font-bold">{section === "engagements" ? (locale === "fr" ? "Engagements" : "Commitments") : (locale === "fr" ? "Bilans environnementaux publics" : "Public environmental reports")}</h2>
     {error && <p role="alert">{locale === "fr" ? "Service indisponible." : "Service unavailable."}</p>}
@@ -172,7 +167,6 @@ export function PublicEnvironmentalReports({ locale = "fr", organizationId, entr
       <p className="text-sm">{locale === "fr" ? "Équivalence environnementale conditionnelle." : "Conditional environmental equivalence."}</p>
     </article>)}
     {visible.map(row => <div key={row.id + ":" + row.version}>{section === "engagements" ? <h3>{row.title}</h3> : <EnvironmentalReportSummary row={row} locale={locale} />}
-      {section !== "reports" && (row.open || active.includes(row.id)) && <button onClick={() => void engage(row.id)}>{active.includes(row.id) ? (locale === "fr" ? "Quitter cet engagement" : "Leave this commitment")
-        : (locale === "fr" ? "Rejoindre cet engagement" : "Join this commitment")}</button>}</div>)}
+      {section !== "reports" && row.open && <button onClick={() => void engage(row.id)}>{locale === "fr" ? "Rejoindre cet engagement" : "Join this commitment"}</button>}</div>)}
   </section>;
 }

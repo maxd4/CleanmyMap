@@ -6,6 +6,7 @@ import { resolvePageFamily } from "@/lib/ui/page-families";
 import { ReportsPageTabs } from "./reports-page-tabs";
 import type { ReportsPageTabId } from "./reports-page-tabs";
 import type { Locale } from "@/lib/ui/preferences";
+import { MyEnvironmentalEngagements } from "@/components/pilotage/my-environmental-engagements";
 
 type ReportsPageV2LayoutProps = {
   activeTab: ReportsPageTabId;
@@ -75,6 +76,7 @@ export function ReportsPageV2Layout({
                 ? quotasContent
                 : null}
           {activeTab === "generation" ? <div className="mt-8 space-y-4">{filesSection}{librarySection}</div> : null}
+          {activeTab === "analysis" ? <MyEnvironmentalEngagements locale={locale} /> : null}
         </div>
       </CmmGridItem>
     </CmmGrid>

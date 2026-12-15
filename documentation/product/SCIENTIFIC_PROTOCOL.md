@@ -1828,6 +1828,11 @@ Le choix de période est demandé à l’enregistrement si elle manque. La saisi
 avant connexion est conservée temporairement dans la session du navigateur,
 puis consommée à la reprise.
 
+Les liens directs historiques des actions aux bilans restent consultables selon
+leurs permissions. Depuis `20261226000012`, ils ne créent aucun crédit.
+La mobilisation des quantités passe par une affectation volontaire du solde
+admissible à un objectif personnel ou organisationnel.
+
 Le propriétaire peut retirer un partage d’entreprise depuis les rapports, même
 après révocation de son accès à l’entreprise. Retirer le dernier partage
 conserve le bilan dans son espace privé. La révocation ne modifie aucun résultat

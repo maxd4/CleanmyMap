@@ -132,13 +132,14 @@ révocation d’une invitation ou le départ retire les contributions de la
 projection et révoque leur consentement public. Rejoindre à nouveau ne restaure
 pas ce consentement.
 
-Le formulaire de création propose un rattachement facultatif à un engagement
-ouvert, avec sélection du bilan et autorisation explicite des agrégats pour un
-bilan public. Un seul bilan personnel ou collectif peut être lié à une action.
-La duplication ne reprend aucun rattachement. L’organisateur peut être distinct
-de l’organisation bénéficiaire.
+L’espace authentifié des rapports présente les engagements accessibles au compte,
+y compris les invitations privées. Le destinataire peut rejoindre ou quitter un
+engagement admissible. Le catalogue et les fiches publiques restent limités aux
+projections publiées. Les quantités sont mobilisées par affectation volontaire
+depuis le solde admissible, sans rattachement direct dans le formulaire Actions.
+Une autorisation explicite reste nécessaire pour publier les agrégats.
 
-La migration `20261226000004` ajoute les invitations, engagements et liens.
+La migration `20261226000004` conserve les invitations, engagements et liens historiques.
 Les tables sont protégées par RLS et accessibles par RPC serveur contrôlées.
 La création verrouille le bilan et vérifie l’engagement dans la transaction de
 création idempotente. Le lien est unique par action et supprimé avec celle-ci.
