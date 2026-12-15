@@ -82,11 +82,10 @@ try {
     select public.mutate_action_attendance_team('${actionId}'::uuid, 'attendance-teams-b', '${renameBRequestId}'::uuid, 'team_rename', '${teamId}'::uuid, null, null,
       jsonb_build_array(jsonb_build_object('teamId', '${teamId}'::uuid, 'revision', 2)), '{"name":"Concurrent loser"}'::jsonb);
     commit;
-  `);
+  `).then(() => null, (error) => error);
   await waitForActivity(`select case when exists (select 1 from pg_stat_activity where application_name = '${writerBName}' and wait_event_type = 'Lock') then 'WRITER_B_WAITING' else 'WRITER_B_NOT_WAITING' end;`, "WRITER_B_WAITING");
   await writerA;
-  let staleFailure;
-  try { await writerB; } catch (error) { staleFailure = error; }
+  const staleFailure = await writerB;
   assert.ok(staleFailure, "the second team mutation must fail after the first commits");
   assert.match(`${staleFailure.message ?? ""}\n${staleFailure.stderr ?? ""}\n${staleFailure.stdout ?? ""}`, /PT409.*revision_conflict/i);
 
