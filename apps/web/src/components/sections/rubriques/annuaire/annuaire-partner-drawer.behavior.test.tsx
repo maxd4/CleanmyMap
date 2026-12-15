@@ -56,9 +56,11 @@ vi.mock("@/components/ui/cmm-button", async () => {
   return { CmmButton };
 });
 
-vi.mock("lucide-react", () => {
+vi.mock("lucide-react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("lucide-react")>();
   const Icon = () => React.createElement("span");
   return {
+    ...actual,
     ArrowRight: Icon,
     Building2: Icon,
     ChevronDown: Icon,

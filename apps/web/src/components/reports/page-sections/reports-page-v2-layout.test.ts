@@ -1,7 +1,9 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ReportsPageV2Layout } from "./reports-page-v2-layout";
+
+vi.mock("@/components/pilotage/my-environmental-engagements", () => ({ MyEnvironmentalEngagements: () => null }));
 
 describe("ReportsPageV2Layout", () => {
   it("renders only the active tab content", () => {
