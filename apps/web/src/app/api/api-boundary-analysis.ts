@@ -48,6 +48,7 @@ export const contractedApiRoutes = new Set([
   "actions/[actionId]/accessibility-support",
   "organizations",
   "collection-distribution",
+  "environmental-goals",
   "organizations/[organizationId]/collection-distribution",
 ]);
 

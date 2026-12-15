@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "apiRouteCount": 276,
+  "apiRouteCount": 277,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -9,6 +9,13 @@
     "reviewedAt": "2026-10-09"
   },
   "additionalChangeJustifications": [
+    {
+      "route": "apps/web/src/app/api/environmental-goals/route.ts",
+      "introducedBy": "fb381912927180bd4b47b991778342344563104d",
+      "reason": "Espace privé de gestion des objectifs et affectations environnementales, avec correction administrative ciblée.",
+      "costContract": "Authentification et autorisation serveur, 20 requêtes par minute par utilisateur, 500 sources et 1 000 affectations au maximum par espace ; réponses private/no-store et aucun traitement périodique.",
+      "reviewedAt": "2026-12-15"
+    },
     {
       "route": "apps/web/src/app/api/personal-ai/budgets/route.ts",
       "introducedBy": "b47d765a2e09ef9ee84a642515a4b611cd1f1645",
@@ -880,6 +887,7 @@
     "apps/web/src/app/api/cron/storage-usage/route.ts",
     "apps/web/src/app/api/documentation/[slug]/route.ts",
     "apps/web/src/app/api/email/test/route.ts",
+    "apps/web/src/app/api/environmental-goals/route.ts",
     "apps/web/src/app/api/environmental-impact/route.ts",
     "apps/web/src/app/api/funding/aggregate/route.ts",
     "apps/web/src/app/api/funding/checkout-status/route.ts",

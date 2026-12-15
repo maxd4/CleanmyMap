@@ -6,6 +6,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { adoptGoal, goalCommand, goalScope, goalSource, GoalError, syncGoalBalance } from "@/lib/environmental-impact-estimator/environmental-goals.server";
 
 export const runtime = "nodejs";
+// Justification: private no-store balances must reflect revocation and source corrections on every request.
 export const dynamic = "force-dynamic";
 const command = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("adopt"), scope: goalScope, source: goalSource, requestId: z.string().uuid(),
@@ -20,6 +21,7 @@ const command = z.discriminatedUnion("operation", [
     reason: z.string().trim().min(1).max(500) }).strict(),
 ]);
 function json(body: unknown, status = 200) {
+  // Justification: no-store keeps private balances and publication revocation current.
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 async function access(request: Request) {
