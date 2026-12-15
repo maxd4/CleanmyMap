@@ -54,6 +54,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("isolates an AI handoff from the existing new-action draft", () => {
+  const { store, browserWindow } = installLocalStorage();
+  const draft = createInitialFormState("Alice");
+  saveDraft(draft);
+  const original = store.get(ACTION_DECLARATION_DRAFT_KEY);
+  Object.assign(browserWindow, { location: { search: "?aiBilan=00000000-0000-4000-8000-000000000001" } });
+  saveDraft({ ...draft, actionTitle: "AI handoff" });
+  expect(store.get(ACTION_DECLARATION_DRAFT_KEY)).toBe(original);
+  expect(store.has(ACTION_DECLARATION_DRAFT_KEY + ":ai:00000000-0000-4000-8000-000000000001")).toBe(true);
+  clearDraft();
+  expect(store.get(ACTION_DECLARATION_DRAFT_KEY)).toBe(original);
+});
+
 describe("action declaration draft storage", () => {
   it("restores incomplete coorganizers and invalid draft headcounts for validation", () => {
     installLocalStorage();

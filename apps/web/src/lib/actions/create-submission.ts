@@ -453,7 +453,7 @@ async function persistStandardActionSubmission(params: {
 
   await invalidateActionSnapshots(created.id);
 
-  if (!params.deferGamification) {
+  if (!params.deferGamification && !params.payload.personalAiDeclarationId) {
     await runActionCreationProgressionSideEffects({
       supabase: params.supabase,
       userId: params.userId,
@@ -461,7 +461,7 @@ async function persistStandardActionSubmission(params: {
       locationLabel: params.payload.locationLabel,
     });
   }
-  const retentionLoop = await buildActionRetentionLoop(
+  const retentionLoop = params.payload.personalAiDeclarationId ? null : await buildActionRetentionLoop(
     params.supabase,
     params.userId,
     created.id,

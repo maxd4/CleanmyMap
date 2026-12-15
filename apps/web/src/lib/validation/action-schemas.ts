@@ -286,6 +286,7 @@ function addWasteCharacterizationCoherenceIssue(
 }
 
 const createActionLegacyBaseSchema = z.object({
+  personalAiDeclarationId: z.string().uuid().optional(),
   organizationLink: organizationLinkSchema.optional(),
   ...commonActionIdentitySchemaFields,
   recordType: z.enum(["action", "clean_place", "spot"]).optional(),
@@ -336,6 +337,7 @@ const createActionLegacySchema = createActionLegacyBaseSchema
   });
 
 const createActionContractSchema = z.object({
+  personalAiDeclarationId: z.string().uuid().optional(),
   organizationLink: organizationLinkSchema.optional(),
   type: z.enum(["action", "clean_place", "spot"]),
   source: z.string().min(1).max(80),
@@ -437,6 +439,7 @@ export const createActionSchema = z
   .transform(
     (value): CreateActionPayload => ({
       ...normalizeCreatePayload(value as CreateActionPayload | ActionContractCreatePayload),
+      ...("personalAiDeclarationId" in value && value.personalAiDeclarationId ? { personalAiDeclarationId: value.personalAiDeclarationId } : {}),
       ...("organizationLink" in value && value.organizationLink ? { organizationLink: value.organizationLink } : {}),
     }),
   );

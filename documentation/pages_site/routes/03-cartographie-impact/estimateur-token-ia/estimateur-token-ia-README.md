@@ -76,3 +76,19 @@ les rendements hypothétiques du catalogue. Aucun crédit mégots fournisseur
 n’est activé implicitement. La disponibilité et la sécurité locales restent
 inconnues. La modification des paramètres ouvre le scénario local du même
 solveur, avec ses contrôles de qualification.
+
+### Passage à l’action et rattachement IA
+
+La composition commune propose un plan compact après calcul, avec financement
+indicatif, Cleanwalk préremplie depuis la projection V2 et conseils du catalogue.
+La comparaison ne constitue pas une compensation. Les objectifs restent
+prévisionnels et leur publication exige un partage explicite dans le formulaire
+d’action. Aucun résultat de collecte ou récompense n’est créé à ce stade.
+
+L’enregistrement volontaire demande une période si nécessaire. Après connexion,
+l’utilisateur choisit son espace personnel, une entreprise autorisée, ou les
+deux. Un bilan canonique porte les rattachements privés, contrôlés à chaque
+lecture et écriture. Le serveur vérifie la concordance du snapshot affiché.
+Les bilans d’entreprise sont accessibles dans la section dédiée des rapports
+pour les responsables autorisés. Voir le protocole scientifique pour les
+qualifications et les limites.

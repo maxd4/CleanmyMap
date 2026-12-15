@@ -1783,3 +1783,35 @@ sont comparées avant tout recours à la référence. La même précision effect
 alimente mémoire et énergie. En l'absence de précision documentée ou importée,
 le scénario de référence reste hypothétique et est signalé comme tel. La capacité
 matérielle réelle reste indéterminée si la précision du déploiement est inconnue.
+
+### Passage à l’action et rattachement privé du bilan IA
+
+Les deux surfaces partagent les mêmes commandes après calcul. Les montants
+indicatifs utilisent le carbone opérationnel et les tarifs documentés dans
+`ai-climate-contributions.ts`, dans la devise du catalogue. Un prix absent ou
+un résultat incompatible reste NA. Financement, émissions évitées et retrait
+de carbone sont des catégories distinctes. Les conseils proviennent du catalogue
+environnemental et ne quantifient aucun bénéfice sans mesure.
+
+La projection centrale de collecte utilise le même résolveur V2 pour le schéma
+et la création de Cleanwalk. Les quantités et heures-personne restent
+conditionnelles, la disponibilité locale étant inconnue. Elles sont conservées
+dans une relation privée versionnée avec la référence du bilan, ses méthodes et
+sa qualification. Seuls les objectifs explicitement ajoutés à la description
+publique sont partagés. La création ne génère aucune récompense et la projection
+ne constitue pas un résultat de collecte validé ni une compensation.
+
+L’enregistrement recalcule le snapshot côté serveur et vérifie son identité
+scientifique avec celle de l’aperçu, hors horodatage du calcul. Les rattachements
+personnels et d’entreprise référencent une ligne canonique unique. Les droits
+d’entreprise sont vérifiés à l’écriture et à chaque lecture selon les rôles
+actifs et le mandat vérifié. Un identifiant de requête rend les répétitions
+idempotentes. Les snapshots liés sont immuables sur leurs champs scientifiques.
+Le choix de période est demandé à l’enregistrement si elle manque. La saisie
+avant connexion est conservée temporairement dans la session du navigateur,
+puis consommée à la reprise.
+
+Le propriétaire peut retirer un partage d’entreprise depuis les rapports, même
+après révocation de son accès à l’entreprise. Retirer le dernier partage
+conserve le bilan dans son espace privé. La révocation ne modifie aucun résultat
+scientifique et ne supprime pas l’action publique créée séparément.

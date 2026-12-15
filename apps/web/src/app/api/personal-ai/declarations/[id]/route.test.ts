@@ -65,9 +65,18 @@ describe("personal AI declaration item API", () => {
     }), context);
     expect(response.status).toBe(409);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(mocks.select).toHaveBeenCalledWith("source_identity_hash");
+    expect(mocks.select).toHaveBeenCalledWith("source_identity_hash, scoped_snapshot");
     expect(mocks.eq).toHaveBeenCalledWith("owner_clerk_id", "clerk-owner-a");
     expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("preserves a linked scientific snapshot and allows no content overwrite", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: { source_identity_hash: null, scoped_snapshot: true }, error: null });
+    const response = await PATCH(new Request("https://example.test", {
+      method: "PATCH", body: JSON.stringify({ declaration: manualDeclaration }),
+    }), context);
+    expect(response.status).toBe(409);
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 

@@ -12,7 +12,7 @@ const modes = [
 ] as const;
 type ModePanel = Readonly<{ form: ReactNode; results?: ReactNode }>;
 
-const WorkspaceContext = createContext<{ target: HTMLElement | null; active: boolean } | null>(null);
+const WorkspaceContext = createContext<{ target: HTMLElement | null; actionsTarget: HTMLElement | null; active: boolean } | null>(null);
 const OutputPlacementContext = createContext(false);
 
 export function useAiEstimatorWorkspace() {
@@ -27,6 +27,12 @@ export function AiWorkspaceOutput({ children }: { children: ReactNode }) {
   return workspace.active && workspace.target ? createPortal(<OutputPlacementContext.Provider value>{children}</OutputPlacementContext.Provider>, workspace.target) : null;
 }
 
+export function AiWorkspaceActions({ children }: { children: ReactNode }) {
+  const workspace = useContext(WorkspaceContext);
+  if (!workspace) return <>{children}</>;
+  return workspace.actionsTarget ? createPortal(children, workspace.actionsTarget) : null;
+}
+
 export function PersonalAiEstimatorWorkspace({ onModeChange, panels, isFrench }: {
   mode?: AiEstimatorMode;
   onModeChange?: (mode: AiEstimatorMode) => void;
@@ -35,6 +41,7 @@ export function PersonalAiEstimatorWorkspace({ onModeChange, panels, isFrench }:
 }) {
   const id = useId();
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const [actionsTarget, setActionsTarget] = useState<HTMLDivElement | null>(null);
   return <div className="grid min-w-0 items-stretch gap-4 lg:grid-cols-2 [&:has(details[open])]:items-start" data-testid="personal-ai-estimator-workspace">
       <div className="flex min-w-0 flex-col gap-3">
         <CmmCard size="md" variant="outlined">
@@ -47,11 +54,12 @@ export function PersonalAiEstimatorWorkspace({ onModeChange, panels, isFrench }:
             </label>)}
           </fieldset>
         </CmmCard>
-        <WorkspaceContext.Provider value={{ target, active: true }}>{panels.tokens.form}</WorkspaceContext.Provider>
+        <WorkspaceContext.Provider value={{ target, actionsTarget, active: true }}>{panels.tokens.form}</WorkspaceContext.Provider>
       </div>
       <section className="flex min-w-0 flex-col" aria-label={isFrench ? "Résultats" : "Results"}>
         <div ref={setTarget} className="flex flex-1 flex-col gap-3" />
         {panels.tokens.results}
       </section>
+      <div ref={setActionsTarget} className="min-w-0 empty:hidden lg:col-span-2" />
   </div>;
 }

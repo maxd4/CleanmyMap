@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ access: vi.fn(), rpc: vi.fn(), memberships: vi.fn() }));
+vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: mocks.access }));
+vi.mock("@/lib/supabase/server", () => ({ getSupabaseAdminClient: () => ({ rpc: mocks.rpc }) }));
+vi.mock("@/lib/organizations/service", () => ({ listOrganizations: mocks.memberships }));
+import { DELETE, GET, POST } from "./route";
+import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
+import { personalAiSnapshotIdentity } from "@/lib/environmental-impact-estimator/personal-ai-snapshot-identity";
+
+const org = "00000000-0000-4000-8000-000000000001";
+const id = "00000000-0000-4000-8000-000000000002";
+const declaration = {
+  provider: "MANUAL", source: "MANUAL", sourceVersion: null, provenance: "USER_DECLARED", granularity: "UNKNOWN",
+  periodStartUtc: "2026-01-01T00:00:00.000Z", periodEndUtc: "2026-02-01T00:00:00.000Z",
+  modelRaw: null, modelCanonical: null, operator: null, execution: "CLOUD", inferenceRegion: null, access: "API", requestCount: null,
+  tokens: { inputTotal: null, inputUncached: null, cacheRead: null, cacheWrite: null, outputVisible: null, outputReasoning: null, outputTotal: null, reasoningRelation: "UNKNOWN" },
+  modality: { images: null, audioMinutes: null, videoSeconds: null },
+  energy: { kwh: null, boundary: null, evidence: null, averageWatts: null, durationSeconds: null, idleWatts: null },
+};
+async function body() {
+  const snapshot = calculatePersonalAiDeclaration(parsePersonalAiDeclaration(declaration)).snapshot;
+  return { requestId: id, declaration, snapshotIdentity: await personalAiSnapshotIdentity(snapshot), personal: true, organizations: [org] };
+}
+function request(value: unknown) {
+  return new Request("http://localhost/api/personal-ai/scoped", { method: "POST", body: JSON.stringify(value) });
+}
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.access.mockResolvedValue({ ok: true, userId: "owner" });
+  mocks.rpc.mockResolvedValue({ data: id, error: null });
+});
+
+describe("scoped personal AI reports", () => {
+  it("denies anonymous writes before reading or writing a report", async () => {
+    mocks.access.mockResolvedValue({ ok: false });
+    expect((await POST(request(await body()))).status).toBe(401);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("rejects a changed scientific snapshot and duplicate organizations", async () => {
+    const input = await body();
+    expect((await POST(request({ ...input, snapshotIdentity: "0".repeat(64) }))).status).toBe(409);
+    expect((await POST(request({ ...input, organizations: [org, org] }))).status).toBe(400);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("passes the verified owner and a single canonical snapshot to the atomic RPC", async () => {
+    const input = await body();
+    expect((await POST(request(input))).status).toBe(201);
+    expect(mocks.rpc).toHaveBeenCalledWith("save_personal_ai_scoped", expect.objectContaining({
+      p_actor: "owner", p_request_id: id, p_personal: true, p_organizations: [org],
+      p_snapshot: expect.objectContaining({ version: expect.any(String) }),
+    }));
+  });
+  it("preserves the displayed scenario and qualifications when a period is supplied on save", async () => {
+    const draft = { ...declaration, periodStartUtc: null, periodEndUtc: null,
+      tokens: { ...declaration.tokens, aggregateTotal: 1000 },
+      scenarioSelection: { version: "personal-ai-scenario-selection-v1", usageProfileId: "U2",
+        usageProfileQualification: "ASSUMPTION", pue: 1.15, pueQualification: "ASSUMPTION",
+        nativeReasoningLevel: null, nativeReasoningQualification: null } };
+    const displayed = calculatePersonalAiDeclaration(parsePersonalAiDeclaration(draft)).snapshot;
+    const input = { ...await body(), declaration: { ...draft, periodStartUtc: declaration.periodStartUtc,
+      periodEndUtc: declaration.periodEndUtc }, snapshotIdentity: await personalAiSnapshotIdentity(displayed) };
+    expect((await POST(request(input))).status).toBe(201);
+    expect(mocks.rpc).toHaveBeenCalledWith("save_personal_ai_scoped", expect.objectContaining({
+      p_snapshot: expect.objectContaining({ version: displayed.version, physicalTotals: displayed.physicalTotals }),
+    }));
+  });
+  it("reports revoked organization permissions and conflicting replays", async () => {
+    const input = await body();
+    mocks.rpc.mockResolvedValueOnce({ error: { code: "42501" } }).mockResolvedValueOnce({ error: { code: "23505" } });
+    expect((await POST(request(input))).status).toBe(403);
+    expect((await POST(request(input))).status).toBe(409);
+  });
+  it("requires ownership for revocation and lists only the authenticated owner's shares", async () => {
+    mocks.rpc.mockResolvedValue({ error: { code: "42501" } });
+    const result = await DELETE(new Request("http://localhost/api/personal-ai/scoped", {
+      method: "DELETE", body: JSON.stringify({ declarationId: id, organizationId: org }),
+    }));
+    expect(result.status).toBe(403);
+    expect(mocks.rpc).toHaveBeenCalledWith("revoke_personal_ai_share", { p_actor: "owner", p_declaration: id, p_org: org });
+    await GET(new Request("http://localhost/api/personal-ai/scoped?mine=1"));
+    expect(mocks.rpc).toHaveBeenCalledWith("list_personal_ai_shares", { p_actor: "owner" });
+  });
+  it("only offers active managers and rechecks authorization when reading an organization", async () => {
+    mocks.memberships.mockResolvedValue([
+      { organization_id: org, organization_name: "A", member_role: "owner", state: "active" },
+      { organization_id: id, organization_name: "B", member_role: "member", state: "active" },
+      { organization_id: id, organization_name: "C", member_role: "manager", state: "pending" },
+    ]);
+    const result = await GET(new Request("http://localhost/api/personal-ai/scoped"));
+    expect(await result.json()).toEqual({ organizations: [{ id: org, name: "A" }] });
+    mocks.rpc.mockResolvedValue({ error: { code: "42501" } });
+    expect((await GET(new Request("http://localhost/api/personal-ai/scoped?organization=" + org))).status).toBe(403);
+  });
+});

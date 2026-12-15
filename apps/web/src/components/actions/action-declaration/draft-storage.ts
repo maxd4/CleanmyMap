@@ -145,6 +145,11 @@ type DraftStorageKeys = {
 
 function resolveDraftStorageKeys(actionId: string | null): DraftStorageKeys {
   if (!actionId) {
+    // An AI handoff must never overwrite or hydrate an unrelated new-action draft.
+    const aiBilan = typeof window === "undefined" ? null : new URLSearchParams(window.location?.search ?? "").get("aiBilan");
+    if (aiBilan && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(aiBilan)) {
+      return { storageKey: `${ACTION_DECLARATION_DRAFT_KEY}:ai:${aiBilan}`, dateKey: `${ACTION_DECLARATION_DRAFT_DATE_KEY}:ai:${aiBilan}` };
+    }
     return {
       storageKey: ACTION_DECLARATION_DRAFT_KEY,
       dateKey: ACTION_DECLARATION_DRAFT_DATE_KEY,

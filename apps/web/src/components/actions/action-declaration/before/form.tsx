@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useBeforeActionForm } from "./use-before-action-form";
+import { PersonalAiCleanwalkPrefill } from "./personal-ai-cleanwalk-prefill";
 import type { ActionBeforeDeclarationFormProps } from "./model";
 import {
   ActionBeforeHydrationView,
@@ -146,5 +147,6 @@ export function ActionBeforeDeclarationForm({
     onContinueComplete={onContinueComplete} onShare={setShareActionId}
   /> : null;
   const formView = <ActionBeforeFormView activeSection={activeSection} onEditDefinition={focusValidationField} form={form} submissionState={submissionState} validationIssues={validationIssues} validationIssueFields={validationIssueFields} errorMessage={errorMessage} countryCode={searchCountryCode} onCountryCodeChange={setSearchCountryCode} userMetadata={userMetadata} updateField={updateField} updateFields={updateFields} showGroupJoinHelp={showGroupJoinHelp} onToggleGroupJoinHelp={() => setShowGroupJoinHelp((current) => !current)} invitationStatuses={invitationStatuses} handleSubmit={handleSubmit} guidedReadiness={guidedReadiness} persistenceStatus={persistenceStatus} actionId={createdId} organizationScoped={Boolean(organizationLink)} organizationName={organizationLink?.organizationName} isExistingAction={Boolean(initialActionId)} onFormalitiesReadiness={onFormalitiesReadiness} onRetryDraftLoad={retryDraftPersistence} actionBar={resolvedActionBar} routePlanner={planner} initialRouteMode={initialRouteMode} publicationControls={retainedPublication} publicationPending={publicationState === "pending"} />;
-  return plannerOnly ? <>{planner ?? <p role="status">Le planificateur n’est pas disponible pour cette action.</p>}</> : unifiedForm ? formView : <>{formView}{planner}</>;
+  const aiPrefill = <PersonalAiCleanwalkPrefill form={form} updateFields={updateFields} enabled={isAuthenticated && !initialActionId && !isHydratingAction} />;
+  return plannerOnly ? <>{planner ?? <p role="status">Le planificateur n’est pas disponible pour cette action.</p>}</> : unifiedForm ? <>{aiPrefill}{formView}</> : <>{aiPrefill}{formView}{planner}</>;
 }

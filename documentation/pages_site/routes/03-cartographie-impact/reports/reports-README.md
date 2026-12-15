@@ -176,3 +176,19 @@ bleu et la comparaison de collecte V2 en rouge. Les mesures directes et
 provenances mixtes restent neutres. Les données inconnues restent NA.
 Les paramètres avancés et les traces sont repliés. L’enregistrement privé
 reste volontaire et soumis aux permissions habituelles.
+
+### Passage à l’action et rattachement IA
+
+La composition commune propose un plan compact après calcul, avec financement
+indicatif, Cleanwalk préremplie depuis la projection V2 et conseils du catalogue.
+La comparaison ne constitue pas une compensation. Les objectifs restent
+prévisionnels et leur publication exige un partage explicite dans le formulaire
+d’action. Aucun résultat de collecte ou récompense n’est créé à ce stade.
+
+L’enregistrement volontaire demande une période si nécessaire. Après connexion,
+l’utilisateur choisit son espace personnel, une entreprise autorisée, ou les
+deux. Un bilan canonique porte les rattachements privés, contrôlés à chaque
+lecture et écriture. Le serveur vérifie la concordance du snapshot affiché.
+Les bilans d’entreprise sont accessibles dans la section dédiée des rapports
+pour les responsables autorisés. Voir le protocole scientifique pour les
+qualifications et les limites.

@@ -12,6 +12,9 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const clerk = vi.hoisted(() => ({ useUser: vi.fn() }));
 vi.mock("@clerk/nextjs", () => ({ useUser: clerk.useUser }));
+vi.mock("next/navigation", async importOriginal => ({
+  ...await importOriginal<typeof import("next/navigation")>(), useRouter: () => ({ push: vi.fn() }),
+}));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -121,10 +124,10 @@ describe("personal AI declaration client", () => {
     await change(fields[1], "800");
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
     expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).not.toContain("En attente de saisie");
-    expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("Enregistrer dans mon espace privé"))).toBe(false);
+    expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("Lier ce bilan à mon compte"))).toBe(false);
     await change(fields[2], "200");
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
-    expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("Enregistrer dans mon espace privé"))).toBe(true);
+    expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("Lier ce bilan à mon compte"))).toBe(true);
     expect(fetchMock.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
   });
 

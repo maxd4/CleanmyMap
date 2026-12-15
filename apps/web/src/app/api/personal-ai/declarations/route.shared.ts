@@ -33,6 +33,13 @@ export class PersonalAiImportedDeclarationEditError extends Error {
   }
 }
 
+export class PersonalAiLinkedDeclarationEditError extends Error {
+  constructor() {
+    super("Un bilan lié conserve son snapshot scientifique. Excluez-le ou supprimez-le avant de créer un nouveau bilan.");
+    this.name = "PersonalAiLinkedDeclarationEditError";
+  }
+}
+
 export class PersonalAiStorageOperationError extends Error {
   constructor(readonly operation: string, readonly step: string, readonly technicalCode: string, readonly constraint?: string) {
     super("Personal AI storage operation failed");
@@ -106,6 +113,7 @@ export async function listPersonalAiDeclarations(params: { userId: string; limit
     const { data, error } = await client.from("personal_ai_declarations")
       .select("*")
       .eq("owner_clerk_id", params.userId)
+      .eq("personal_visibility", true)
       .order("created_at", { ascending: false })
       .order("id", { ascending: true })
       .range(params.offset, params.offset + params.limit);
@@ -170,13 +178,14 @@ export async function updatePersonalAiDeclaration(params: { userId: string; id: 
   if (update.declaration !== undefined) {
     const client = await requireSupabaseClerkRlsClient();
     const { data: existing, error: lookupError } = await client.from("personal_ai_declarations")
-      .select("source_identity_hash")
+      .select("source_identity_hash, scoped_snapshot")
       .eq("id", params.id)
       .eq("owner_clerk_id", params.userId)
       .maybeSingle();
     if (lookupError) throw lookupError;
     if (!existing) throw new PersonalAiDeclarationNotFoundError();
     if (existing.source_identity_hash !== null) throw new PersonalAiImportedDeclarationEditError();
+    if (existing.scoped_snapshot) throw new PersonalAiLinkedDeclarationEditError();
 
     const declaration = parsePersonalAiDeclaration(update.declaration);
     requirePersistableQuickPeriod(declaration);

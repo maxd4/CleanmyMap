@@ -21,7 +21,10 @@ import { PersonalAiLedgerPanel } from "./personal-ai-ledger-panel";
 import { PersonalAiRevisions } from "./personal-ai-revisions";
 import { PersonalAiResultCards } from "./personal-ai-result-cards";
 import { PersonalAiCollectionImpact, PersonalAiImpactFlow } from "./personal-ai-impact-flow";
-import { AiWorkspaceOutput } from "./personal-ai-estimator-workspace";
+import { AiWorkspaceOutput, AiWorkspaceActions } from "./personal-ai-estimator-workspace";
+import { PersonalAiOrganizationHistory } from "./personal-ai-organization-history";
+import { PersonalAiPostEstimateActions, takePersonalAiSignInDraft } from "./personal-ai-post-estimate-actions";
+import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
 
 type FormState = {
   periodStart: string; periodEnd: string; provider: PersonalAiDeclarationDraft["provider"];
@@ -40,7 +43,7 @@ type FormState = {
 
 type DeclarationRow = {
   id: string; status: "ACTIVE" | "EXCLUDED"; declaration: PersonalAiNormalizedDeclaration;
-  snapshot: PersonalAiFootprintEstimate; created_at: string; source_identity_hash?: string | null;
+  snapshot: PersonalAiFootprintEstimate; created_at: string; source_identity_hash?: string | null; scoped_snapshot?: boolean;
 };
 
 function utcDay(offsetDays: number): string {
@@ -66,8 +69,8 @@ function nullableNumber(value: string): number | null {
 }
 
 function toDraft(form: FormState, percentages: TokenPercentages = {}, assumptions: TokenPercentageField[] = []): PersonalAiDeclarationDraft {
-  const start = new Date(`${form.periodStart}T00:00:00.000Z`).toISOString();
-  const end = new Date(`${form.periodEnd}T00:00:00.000Z`).toISOString();
+  const start = form.periodStart ? new Date(`${form.periodStart}T00:00:00.000Z`).toISOString() : null;
+  const end = form.periodEnd ? new Date(`${form.periodEnd}T00:00:00.000Z`).toISOString() : null;
   const draft: PersonalAiDeclarationDraft = {
     provider: form.provider,
     source: form.source,
@@ -168,7 +171,7 @@ export function PersonalAiDeclarationClient({ locale = "fr", showQuickScenario =
 }
 
 function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, showQuickScenario, unifiedAction }: { isSignedIn: boolean; isLoaded: boolean; userId: string | null; locale: "fr" | "en"; showQuickScenario: boolean; unifiedAction: boolean }) {
-  const [form, setForm] = useState<FormState>(emptyForm);
+  const [form, setForm] = useState<FormState>(() => unifiedAction ? { ...emptyForm(), periodStart: "", periodEnd: "" } : emptyForm());
   const [percentages, setPercentages] = useState<TokenPercentages>({});
   const [assumptions, setAssumptions] = useState<TokenPercentageField[]>([]);
   const [modelCreator, setModelCreator] = useState<string | null>(null);
@@ -192,6 +195,27 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
   const [advanced, setAdvanced] = useState(false);
   const [error, setError] = useState("");
   const [historyFilters, setHistoryFilters] = useState({ provider: "", status: "", execution: "", source: "", modality: "", model: "", start: "", end: "" });
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || !unifiedAction) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const saved = takePersonalAiSignInDraft();
+      if (!saved) return;
+      let draft: PersonalAiNormalizedDeclaration;
+      try { draft = parsePersonalAiDeclaration(saved); } catch { return; }
+      setForm(formFromDraft(draft)); setPercentages(draft.tokenPercentages ?? {});
+      setAssumptions(draft.hypotheticalTokenFields ?? []);
+      const selection = draft.scenarioSelection;
+      if (selection) {
+        setScenarioProfileId(selection.usageProfileId); setScenarioPue(String(selection.pue));
+        setScenarioPueQualification(selection.pueQualification); setNativeReasoningLevel(selection.nativeReasoningLevel ?? "");
+      }
+      setAutoPreview(true);
+    });
+    return () => { active = false; };
+  }, [isLoaded, isSignedIn, unifiedAction]);
 
   function resetSimulation() {
     setAutoPreview(false);
@@ -265,7 +289,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
         hostingScenarios: [{
           id: "DECLARATION_SELECTED_HOSTING", region: estimatorInput.region, pue,
           qualification: scenarioPueQualification,
-          source: scenarioPueQualification === "DECLARED" ? "PUE déclaré par l'utilisateur" : "PUE hypothétique par défaut conservé avec sa qualification",
+          source: scenarioPueQualification === "DECLARED" ? "PUE déclaré par l'utilisateur" : "PUE hypothétique par défaut",
         }],
         nativeReasoningSetting: reasoning ? {
           value: nativeReasoningLevel, provider: selection!.publisher, modelId: selection!.id, source: reasoning.source, qualification: "DOCUMENTED",
@@ -277,7 +301,17 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       if (!defaultProfile) throw new Error("Aucun scénario calculable n’est disponible pour ces données.");
       setScenarioProfileId(defaultProfile.usageProfile.id);
       setScenarioMatrix(matrix);
-      setEstimate(defaultProfile.results.central);
+      const displayed = unifiedAction && complete ? calculatePersonalAiDeclaration(parsePersonalAiDeclaration({
+        ...toDraft(form, percentages, assumptions), modelReasoningLevel: nativeReasoningLevel || null,
+        scenarioSelection: {
+          version: "personal-ai-scenario-selection-v1", usageProfileId: defaultProfile.usageProfile.id,
+          usageProfileQualification: defaultProfile.usageProfile.qualification, pue: defaultProfile.hosting.pue,
+          pueQualification: defaultProfile.hosting.qualification ?? scenarioPueQualification,
+          nativeReasoningLevel: matrix.nativeReasoningSetting?.value ?? null,
+          nativeReasoningQualification: matrix.nativeReasoningSetting?.qualification ?? null,
+        },
+      })).snapshot : defaultProfile.results.central;
+      setEstimate(displayed);
       setHasDraftEstimate(complete);
       setSelectedScenarioSourceId("draft");
     } catch (cause) {
@@ -465,7 +499,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       <details open={!unifiedAction && advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)} className="mt-5 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-bold text-slate-900 dark:text-slate-100">{t("Données avancées, multimodalité et énergie", "Advanced data, modalities and energy")}</summary>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {unifiedAction && fields([[t("Nombre de requêtes déclaré", "Declared request count"), form.requestCount, (v) => setField("requestCount", v)]])}
-          {unifiedAction && fields([[t("Début de période (UTC)", "Period start (UTC)"), form.periodStart, (v) => setField("periodStart", v), "date"], [t("Fin exclusive (UTC)", "Exclusive end (UTC)"), form.periodEnd, (v) => setField("periodEnd", v), "date"], [t("Nom de modèle déclaré (facultatif)", "Declared model name (optional)"), form.modelRaw, (v) => setField("modelRaw", v), "text"], [t("Opérateur d’inférence (facultatif)", "Inference operator (optional)"), form.operator, (v) => setField("operator", v), "text"]])}
+          {unifiedAction && fields([[t("Nom de modèle déclaré (facultatif)", "Declared model name (optional)"), form.modelRaw, (v) => setField("modelRaw", v), "text"], [t("Opérateur d’inférence (facultatif)", "Inference operator (optional)"), form.operator, (v) => setField("operator", v), "text"]])}
           {unifiedAction && <label className="grid gap-1 text-sm text-slate-800 dark:text-slate-100">{t("Source déclarée", "Declared source")}<select value={form.source} onChange={(e) => setField("source", e.target.value as FormState["source"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">{[["MANUAL", t("Saisie manuelle", "Manual entry")], ["PROVIDER_EXPORT", t("Export fournisseur", "Provider export")], ["PROVIDER_DASHBOARD", t("Tableau de bord fournisseur", "Provider dashboard")], ["LOCAL_LOG", t("Journal local", "Local log")]].map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>}
           {unifiedAction && <><label className="grid gap-1 text-sm text-slate-800 dark:text-slate-100">Granularité<select value={form.granularity} onChange={(e) => setField("granularity", e.target.value as FormState["granularity"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="UNKNOWN">Inconnue</option><option value="AGGREGATE">Agrégat de période</option><option value="PER_REQUEST">Requête explicitement ventilée</option></select></label><label className="grid gap-1 text-sm text-slate-800 dark:text-slate-100">Relation du raisonnement<select value={form.reasoningRelation} onChange={(e) => setField("reasoningRelation", e.target.value as FormState["reasoningRelation"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="UNKNOWN">Inconnue</option><option value="INCLUDED">Inclus dans la sortie</option><option value="ADDITIONAL">S’ajoute à la sortie visible</option></select></label></>}
           {fields([[t("Région physique connue (code ISO alpha-2 ou UNKNOWN)", "Known physical region (ISO alpha-2 or UNKNOWN)"), form.inferenceRegion, (v) => setField("inferenceRegion", v), "text"], [t("PUE déclaré ou hypothétique (facultatif)", "Declared or hypothetical PUE (optional)"), scenarioPue, (v) => { if (unifiedAction) setAutoPreview(true); setScenarioPue(v); setScenarioPueQualification(v.trim() ? "DECLARED" : "ASSUMPTION"); setEstimate(null); setHasDraftEstimate(false); setScenarioMatrix(null); setSelectedScenarioSourceId(""); }], [t("Images (compte déclaré)", "Images (declared count)"), form.images, (v) => setField("images", v)], [t("Audio (minutes)", "Audio (minutes)"), form.audioMinutes, (v) => setField("audioMinutes", v)], [t("Vidéo (secondes)", "Video (seconds)"), form.videoSeconds, (v) => setField("videoSeconds", v)], [t("Énergie mesurée/déclarée (kWh)", "Measured/declared energy (kWh)"), form.energyKwh, (v) => setField("energyKwh", v)], [t("Puissance moyenne locale (W)", "Local average power (W)"), form.averageWatts, (v) => setField("averageWatts", v)], [t("Durée de mesure locale (s)", "Local measurement duration (s)"), form.durationSeconds, (v) => setField("durationSeconds", v)], [t("Puissance à vide locale (W)", "Local idle power (W)"), form.idleWatts, (v) => setField("idleWatts", v)]])}
@@ -475,8 +509,8 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       </details>
       {!unifiedAction && <><p className="mt-4 text-sm text-slate-600 dark:text-slate-100">Une valeur vide reste inconnue; zéro doit être saisi explicitement. Les coûts et forfaits ne sont pas estimés.</p>
       <p className="mt-2 text-xs text-slate-500">Les pourcentages calculent une ventilation hypothétique. Les compteurs absolus restent des valeurs déclarées.</p></>}
-      <div className="mt-5 flex flex-wrap gap-3">{!unifiedAction && <button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">{locale === "fr" ? "Calculer" : "Calculate"}</button>}{isSignedIn && estimate && ((hasDraftEstimate && selectedScenarioSourceId === "draft") || editingId) ? <button type="button" onClick={() => void save()} disabled={busy || !normalized || (!editingId && (!hasDraftEstimate || selectedScenarioSourceId !== "draft"))} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setPercentages({}); setAssumptions([]); setModelCreator(null); resetSimulation(); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700 dark:text-slate-100">Annuler la modification</button> : null}</div>
-      {!isSignedIn && isLoaded && estimate ? <p className="mt-3 text-sm text-slate-700 dark:text-slate-100">{t("Le calcul reste anonyme sur cette page.", "Calculations can be made anonymously.")} <a className="font-bold underline" href="/sign-in?redirect_url=%2Freports%3Ftab%3Dempreinte-ia">{t("Connectez-vous pour enregistrer cette déclaration", "Sign in to save this declaration")}</a>.</p> : null}
+      <div className="mt-5 flex flex-wrap gap-3">{!unifiedAction && <button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">{locale === "fr" ? "Calculer" : "Calculate"}</button>}{!unifiedAction && isSignedIn && estimate && ((hasDraftEstimate && selectedScenarioSourceId === "draft") || editingId) ? <button type="button" onClick={() => void save()} disabled={busy || !normalized || (!editingId && (!hasDraftEstimate || selectedScenarioSourceId !== "draft"))} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setPercentages({}); setAssumptions([]); setModelCreator(null); resetSimulation(); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700 dark:text-slate-100">Annuler la modification</button> : null}</div>
+      {!unifiedAction && !isSignedIn && isLoaded && estimate ? <p className="mt-3 text-sm text-slate-700 dark:text-slate-100">{t("Le calcul reste anonyme sur cette page.", "Calculations can be made anonymously.")} <a className="font-bold underline" href="/sign-in?redirect_url=%2Freports%3Ftab%3Dempreinte-ia">{t("Connectez-vous pour enregistrer cette déclaration", "Sign in to save this declaration")}</a>.</p> : null}
       {error ? <p role="alert" className="mt-3 text-sm font-semibold text-rose-800">{error}</p> : null}{message ? <p role="status" className="mt-3 text-sm font-semibold text-emerald-800">{message}</p> : null}
     </CmmCard>
 
@@ -520,6 +554,22 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       {scenarioEstimate && selectedScenarioSourceId !== "draft" ? <><OpenAiDirectWaterReference estimate={scenarioEstimate} isFrench={locale === "fr"} /><AiClimateContributionsPanel estimate={scenarioEstimate} isFrench={locale === "fr"} /></> : null}
       {scenarioEstimate ? <AiCollectionScenarioPanel carbonTargetKgCo2e={scenarioEstimate.physicalTotals.operationalKgCo2e} cloudEstimate={scenarioEstimate} sourceLabel={scenarioSourceLabel} isFrench={locale === "fr"} compact={unifiedAction} /> : null}
     </section> : null}</AiWorkspaceOutput>
+    {unifiedAction && isSignedIn && <AiWorkspaceActions><PersonalAiOrganizationHistory isFrench={locale === "fr"} /></AiWorkspaceActions>}
+    {unifiedAction && estimate && hasDraftEstimate && selectedScenarioSourceId === "draft" && scenarioMatrix && <AiWorkspaceActions>
+      <PersonalAiPostEstimateActions locale={locale} signedIn={isSignedIn} estimate={estimate}
+        draft={{
+          ...toDraft(form, percentages, assumptions), modelReasoningLevel: nativeReasoningLevel || null,
+          scenarioSelection: {
+            version: "personal-ai-scenario-selection-v1",
+            usageProfileId: scenarioMatrix.cases.find(item => item.usageProfile.id === scenarioProfileId)!.usageProfile.id,
+            usageProfileQualification: scenarioMatrix.cases.find(item => item.usageProfile.id === scenarioProfileId)!.usageProfile.qualification,
+            pue: scenarioMatrix.cases.find(item => item.usageProfile.id === scenarioProfileId)!.hosting.pue,
+            pueQualification: scenarioMatrix.cases.find(item => item.usageProfile.id === scenarioProfileId)!.hosting.qualification ?? scenarioPueQualification,
+            nativeReasoningLevel: scenarioMatrix.nativeReasoningSetting?.value ?? null,
+            nativeReasoningQualification: scenarioMatrix.nativeReasoningSetting?.qualification ?? null,
+          },
+        }} />
+    </AiWorkspaceActions>}
 
     {isSignedIn ? <details open={unifiedAction ? undefined : true}>
       <summary className={unifiedAction ? "cursor-pointer text-sm font-semibold" : "sr-only"}>{t("Mes déclarations privées", "My private declarations")}</summary>
@@ -548,7 +598,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
         ) : (
           <ul className="mt-4 grid gap-3">
             {historyItems.map((item) => (
-              <li key={item.id} data-testid="personal-ai-declaration-row" data-declaration-id={item.id} className="rounded-xl border border-slate-200 bg-white p-4">
+              <li key={item.id} id={`personal-ai-declaration-${item.id}`} data-testid="personal-ai-declaration-row" data-declaration-id={item.id} className="rounded-xl border border-slate-200 bg-white p-4">
                 <p className="font-bold text-slate-950 dark:text-slate-100">
                   {item.declaration.quickScenario
                     ? `Estimation rapide · ${item.declaration.quickScenario.chatbot === "OTHER" ? item.declaration.quickScenario.chatbotLabel : item.declaration.quickScenario.chatbot}`
@@ -564,7 +614,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
                 <details className="mt-3 rounded-lg border border-slate-200 p-3"><summary className="cursor-pointer font-semibold">{locale === "fr" ? "Trace scientifique du snapshot enregistré" : "Scientific trace of the saved snapshot"}</summary><ScientificTraceDetails isFrench={locale === "fr"} trace={item.snapshot.scientificTrace} /></details>
                 <PersonalAiRevisions declarationId={item.id} imported={Boolean(item.source_identity_hash)} />
                 <div className="mt-3 flex flex-wrap gap-3 text-sm">
-                  {unifiedAction && item.declaration.quickScenario ? <span className="text-slate-700 dark:text-slate-100">Scénario hebdomadaire conservé en lecture seule.</span> : item.source_identity_hash ? (
+                  {item.scoped_snapshot ? <span className="text-slate-700 dark:text-slate-100">{t("Bilan lié, snapshot scientifique conservé.", "Linked report with a preserved scientific snapshot.")}</span> : unifiedAction && item.declaration.quickScenario ? <span className="text-slate-700 dark:text-slate-100">Scénario hebdomadaire conservé en lecture seule.</span> : item.source_identity_hash ? (
                     <span className="text-slate-700 dark:text-slate-100">Pour modifier ce relevé, réimportez la source.</span>
                   ) : (
                     <button type="button" className="font-bold text-rose-800 underline" onClick={() => {

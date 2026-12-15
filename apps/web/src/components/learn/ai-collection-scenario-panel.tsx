@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { resolveAiCollectionProjection } from "@/lib/environmental-impact-estimator/ai-collection-projection";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { PersonalAiCollectionImpact } from "@/components/reports/personal-ai-impact-flow";
 import { CollectionTerritorialContext } from "./collection-territorial-context";
@@ -34,7 +35,7 @@ import {
   COLLECTION_ASSUMPTIONS_VERSION,
   type ScenarioLevel,
 } from "@/lib/environmental-impact-estimator/collection-scenario-parameters";
-import { illustrativeInput, scenarioVariationsForInput } from "@/lib/environmental-impact-estimator/collection-illustrative-model";
+import { scenarioVariationsForInput } from "@/lib/environmental-impact-estimator/collection-illustrative-model";
 import { analyzeCollectionSensitivity } from "@/lib/environmental-impact-estimator/collection-sensitivity-analysis";
 import {
   classifyLocalCollectionCandidates,
@@ -100,7 +101,6 @@ function makeFactor(value: number, id: string, version: string, unit: string, so
 }
 
 export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, cloudEstimate, sourceLabel, isFrench, compact = false }: Props & { compact?: boolean }) {
-  const [customized, setCustomized] = useState(false);
   const [level] = useState<ScenarioLevel>("central");
   const [profileId, setProfileId] = useState<CollectionProfileId>("central");
   const [customParameters, setCustomParameters] = useState({ buttTreatmentFraction: "" });
@@ -296,22 +296,9 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, cloudEstimate, s
   // The initial comparison uses the documented hypothetical mix. Local
   // availability and safe handling are unverified, so it remains conditional.
   const illustrativePosition = useMemo(() => {
-    if (!compact || customized || carbonTargetKgCo2e === null || !Number.isFinite(carbonTargetKgCo2e) || carbonTargetKgCo2e < 0) return null;
-    const plastic = resolveCollectionMaterialFactors("PLASTIC", "plastic", true).carbon;
-    const aluminium = resolveCollectionMaterialFactors("ALUMINIUM", "metal", true).carbon;
-    const glass = resolveCollectionMaterialFactors("GLASS", "glass", true).carbon;
-    if (!plastic || !aluminium || !glass) return null;
-    const scenario = illustrativeInput({
-      targets: { carbon: { mode: "ACTIVE", value: carbonTargetKgCo2e }, water: { mode: "DISABLED" }, butts: { mode: "DISABLED" } },
-      preferredPercent: 40, profileId: "central", maxPersonHours: null,
-      useRecyclingScenario: true, useQualifiedButtScenario: false,
-      residualDestination: "NO_RECYCLING_CREDIT", unqualifiedButtDestination: "NO_RECYCLING_CREDIT",
-      factors: { plastic, aluminium, glass, providerButt: null,
-        risk: makeFactor(IMPACT_PROXY_CONFIG.factors.waterLitersPerCigaretteButt, "impact-proxy-water-risk-per-butt",
-          IMPACT_PROXY_CONFIG.effectiveVersion, "L_risk/butt", IMPACT_PROXY_CONFIG.sources.water, "pedagogical_equivalence", 1) },
-    });
-    return solveAiCleanwalkGoalsV2({ ...scenario, availabilityUnknown: true, timeAvailabilityUnknown: true }).selected;
-  }, [compact, customized, carbonTargetKgCo2e]);
+    if (!compact) return null;
+    return resolveAiCollectionProjection(carbonTargetKgCo2e);
+  }, [compact, carbonTargetKgCo2e]);
 
   const sensitivity = useMemo(() => input && (optimizationMode !== "budget" || input.maxPersonHours !== null)
     ? analyzeCollectionSensitivity(input, scenarioVariationsForInput(input), "PREFERRED", optimizationMode === "budget" ? "CARBON_BUDGET_SCAN" : "TARGET_SOLVE")
@@ -447,7 +434,7 @@ export function AiCollectionScenarioPanel({ carbonTargetKgCo2e, cloudEstimate, s
         : position ? statusLabel(position.status, fr) : (fr
         ? "Données insuffisantes. Ouvrez les profils et contraintes pour qualifier les déchets et leur manipulation."
         : "Insufficient data. Open profiles and constraints to qualify waste and safe handling.")} />
-    <details onChangeCapture={() => setCustomized(true)}><summary className="cursor-pointer text-sm">{fr ? "Profils et contraintes" : "Profiles and constraints"}</summary>
+    <details><summary className="cursor-pointer text-sm">{fr ? "Profils et contraintes" : "Profiles and constraints"}</summary>
       {illustrativePosition && <p className="mt-2 text-sm">{fr
         ? "La projection utilise le mélange illustratif central, les rendements hypothétiques et aucun crédit pour les mégots. Modifiez les paramètres pour établir un scénario local."
         : "The projection uses the central illustrative mix, hypothetical yields and no credit for butts. Edit the parameters to establish a local scenario."}</p>}

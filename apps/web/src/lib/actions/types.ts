@@ -532,6 +532,7 @@ export type ActionDrawing = {
 
 export type CreateActionPayload = {
   /** Enterprise link request carried only to the atomic create RPC. */
+  personalAiDeclarationId?: string;
   organizationLink?: { organizationId: string; siteId: string | null };
   actorName?: string;
   associationName?: string;

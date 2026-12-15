@@ -153,6 +153,7 @@ export async function persistActionWithRelations(
     organizerRequirement?: "required" | "optional";
     manualParticipants: ResolvedActionParticipant[];
     clientRequestId?: string;
+    personalAiDeclarationId?: string;
     organizationLink?: { organizationId: string; siteId: string | null; requestId: string };
   },
 ): Promise<ActionCreationResult> {
@@ -171,8 +172,14 @@ export async function persistActionWithRelations(
       );
     }
   }
+  const aiProjection = params.personalAiDeclarationId
+    ? await (await import("@/lib/environmental-impact-estimator/personal-ai-action-projection.server"))
+      .getOwnedPersonalAiActionProjection(params.userId, params.personalAiDeclarationId)
+    : null;
+  if (params.personalAiDeclarationId && !aiProjection) throw new ActionCreationPersistenceError("Bilan IA inaccessible.");
   const action = {
     ...params.baseInsert,
+    ...(aiProjection ? { _personal_ai_link: { declaration_id: params.personalAiDeclarationId, projection: aiProjection } } : {}),
     client_request_id: params.clientRequestId ?? null,
     // This value is assigned at the authenticated server boundary. It is not
     // accepted from the browser payload and the SQL wrapper enforces it again.
@@ -407,6 +414,9 @@ export async function createAction(
   supabase: SupabaseClient,
   params: CreateActionParams,
 ): Promise<ActionCreationResult> {
+  if (params.payload.personalAiDeclarationId && (!params.clientRequestId || params.payload.actionPhase !== "pre_action" || (params.payload.recordType && params.payload.recordType !== "action"))) {
+    throw new ActionCreationPersistenceError("Le rattachement IA exige une création d’action idempotente.");
+  }
   if (params.payload.organizationLink && (!params.clientRequestId || params.payload.recordType === "clean_place" || params.payload.recordType === "spot")) {
     throw new ActionCreationPersistenceError("Le rattachement entreprise exige une création d’action idempotente.");
   }
@@ -426,6 +436,7 @@ export async function createAction(
     organizerRequirement: params.organizerRequirement,
     manualParticipants: params.manualParticipants ?? [],
     clientRequestId: params.clientRequestId,
+    personalAiDeclarationId: context.payload.personalAiDeclarationId,
     organizationLink: context.payload.organizationLink && params.clientRequestId
       ? {
           ...context.payload.organizationLink,
@@ -440,7 +451,7 @@ export async function createAction(
     actionId: created.id,
     payload: context.payload,
     status: params.status,
-    skipTrainingExamples: params.skipTrainingExamples,
+    skipTrainingExamples: params.skipTrainingExamples || Boolean(context.payload.personalAiDeclarationId),
   });
 
   return { id: String(created.id) };
