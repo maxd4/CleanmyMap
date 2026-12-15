@@ -12,6 +12,7 @@ export function qualifiesCollectiveSpirit(view: Pick<View, "source" | "projectio
   const people = view.source.participants.filter(p => p.user_id === actor && p.participation_status === "confirmed" && p.collection_status !== "not_collected");
   if (people.length !== 1) return false;
   const person = people[0]!;
+  if (person.revision <= 0 || person.decisionActor !== actor) return false;
   if (person.decision !== "collective" && !(person.decision === "organization" && person.organizationId)) return false;
   return (["wasteKg", "butts"] as const).some(metric =>
     view.projection[metric].unassigned !== null && (view.projection[metric].historical.get(person.id) ?? 0) > 0);
@@ -31,13 +32,18 @@ export async function loadCollectiveSpiritFacts(client: SupabaseClient, actor: s
         p_action: row.action_id, p_actor: actor, p_org: null, p_summary: true,
       });
       if (response.error) throw new Error("Collective contribution snapshot unavailable");
-      return { row, qualified: qualifiesCollectiveSpirit(parseCollectionDistribution(response.data, row.action_id), actor) };
+      const view = parseCollectionDistribution(response.data, row.action_id);
+      const person = view.source.participants.find(p => p.user_id === actor);
+      if (person?.revision && (!person.decisionActor || !person.decisionAt)) {
+        throw new Error("Collective contribution snapshot unavailable");
+      }
+      return { row, decidedAt: person?.decisionAt, qualified: qualifiesCollectiveSpirit(view, actor) };
     }));
     const first = batch.find(item => item.qualified);
     if (first) return [sourceFact({
       mechanicId: "esprit_collectif", eventType: "collective_contribution_confirmed",
       sourceTable: "action_collection_part_decisions", sourceId: `collective-spirit:${actor}`,
-      occurredOn: occurredOnFrom(first.row.decided_at), xpAwarded: 0, metadata: { actionId: first.row.action_id },
+      occurredOn: occurredOnFrom(first.decidedAt), xpAwarded: 0, metadata: { actionId: first.row.action_id },
     })];
   }
   return [];

@@ -10,7 +10,7 @@ function source(decision: "collective" | "personal" | "organization" | null): Di
   return {
     wasteKg: 10, butts: 4, collectorsCount: 1, attributionVersion: "collectors-v1",
     structures: [{ key: "a", entryId: "11111111-1111-4111-8111-111111111111", organizationId: null }],
-    participants: [{ id: "p", user_id: "u", participation_status: "confirmed", collection_status: "collected",
+    participants: [{ id: "p", user_id: "u", participation_status: "confirmed", collection_status: "collected", decisionActor: "u",
       measurement: {}, decision, organizationId: decision === "organization" ? "org" : null, revision: 1 }],
   };
 }
@@ -52,6 +52,19 @@ describe("collective recognition", () => {
     const client = { rpc: vi.fn().mockResolvedValue({ error: { code: "503" }, data: null }) };
     await expect(loadCollectiveSpiritFacts(client as never, "u")).rejects.toThrow("unavailable");
   });
+  it("preserves reconciliation on an incomplete decision snapshot", async () => {
+    const actionId = "11111111-1111-4111-8111-111111111111";
+    const participantId = "22222222-2222-4222-8222-222222222222";
+    const client = { rpc: vi.fn(async (name: string) => name === "list_collective_spirit_evidence"
+      ? { error: null, data: [{ action_id: actionId, decided_at: "2026-12-15T10:00:00Z" }] }
+      : { error: null, data: {
+        revision: "a".repeat(32), action: { waste_kg: 10, cigarette_butts: 4, collectors_count: 1, notes: null },
+        participants: [{ id: participantId, user_id: "u", participation_status: "confirmed" }],
+        structures: [], decisions: [{ participant_id: participantId, revision: 1, decision: "collective", organization_id: null, contribution_origin: null }],
+        options: [], organizationRole: null,
+      } }) };
+    await expect(loadCollectiveSpiritFacts(client as never, "u")).rejects.toThrow("unavailable");
+  });
   it("rebuilds the same one-shot identity after a destination change and removes it after revocation", async () => {
     const actionId = "11111111-1111-4111-8111-111111111111";
     const participantId = "22222222-2222-4222-8222-222222222222";
@@ -64,7 +77,7 @@ describe("collective recognition", () => {
         revision: "a".repeat(32), action: { waste_kg: 10, cigarette_butts: 4, collectors_count: 1, notes: null },
         participants: [{ id: participantId, user_id: "u", participation_status: "confirmed", collection_status: "collected" }],
         structures: [{ key: organizationId, entryId: "directory-a", organizationId }],
-        decisions: [{ participant_id: participantId, revision: 1, decision, organization_id: decision === "organization" ? organizationId : null,
+        decisions: [{ participant_id: participantId, revision: 1, actor: "u", created_at: "2026-12-15T10:00:00Z", decision, organization_id: decision === "organization" ? organizationId : null,
           contribution_origin: null }], options: [], organizationRole: null,
       } };
     }) };
@@ -75,6 +88,28 @@ describe("collective recognition", () => {
     expect(second[0]?.sourceId).toBe(first[0]?.sourceId);
     decision = "personal";
     expect(await loadCollectiveSpiritFacts(client as never, "u")).toEqual([]);
+  });
+  it("rejects an administrative correction between discovery and the current snapshot", async () => {
+    const actionId = "11111111-1111-4111-8111-111111111111";
+    const participantId = "22222222-2222-4222-8222-222222222222";
+    let actor = "admin";
+    let decision = "collective";
+    const client = { rpc: vi.fn(async (name: string) => name === "list_collective_spirit_evidence"
+      ? { error: null, data: [{ action_id: actionId, decided_at: "2026-12-14T10:00:00Z" }] }
+      : { error: null, data: {
+        revision: "b".repeat(32), action: { waste_kg: 10, cigarette_butts: 4, collectors_count: 1, notes: null },
+        participants: [{ id: participantId, user_id: "u", participation_status: "confirmed", collection_status: "collected" }],
+        structures: [{ key: "33333333-3333-4333-8333-333333333333", entryId: "directory-a", organizationId: null }],
+        decisions: [{ participant_id: participantId, revision: 2, actor, created_at: "2026-12-15T10:00:00Z",
+          decision, organization_id: null, contribution_origin: null }], options: [], organizationRole: null,
+      } }) };
+    expect(await loadCollectiveSpiritFacts(client as never, "u")).toEqual([]);
+    decision = "personal";
+    expect(await loadCollectiveSpiritFacts(client as never, "u")).toEqual([]);
+    actor = "u"; decision = "collective";
+    const facts = await loadCollectiveSpiritFacts(client as never, "u");
+    expect(facts).toHaveLength(1);
+    expect(facts[0]?.occurredOn).toBe("2026-12-15");
   });
   it("counts unique selected directory identities only", () => {
     const s = source("collective");

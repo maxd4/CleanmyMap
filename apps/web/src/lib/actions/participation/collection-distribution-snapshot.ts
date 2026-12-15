@@ -28,6 +28,7 @@ const snapshot = z.object({
   structures: z.array(z.object({ key: z.string().uuid(), entryId: z.string(), organizationId: z.string().uuid().nullable() })),
   decisions: z.array(z.object({ participant_id: z.string().uuid(), revision: z.number().int().positive(),
     decision: z.enum(["collective", "personal", "organization"]), organization_id: z.string().uuid().nullable(),
+    actor: z.string().optional(), created_at: z.string().optional(),
     contribution_origin: z.enum(["internal", "external"]).nullable() })),
   options: z.array(z.object({ id: z.string().uuid(), name: z.string().nullable() })),
   organizationRole: z.enum(["organizer", "coorganizer"]).nullable(),
@@ -52,7 +53,8 @@ export function parseCollectionDistribution(data: unknown, actionId: string) {
       const d = decisions.get(p.id);
       return { id: p.id, user_id: p.user_id, participation_status: p.participation_status,
         collection_status: p.collection_status ?? null, measurement: p,
-        decision: d?.decision ?? null, organizationId: d?.organization_id ?? null, revision: d?.revision ?? 0, origin: d?.contribution_origin ?? null };
+        decision: d?.decision ?? null, organizationId: d?.organization_id ?? null, revision: d?.revision ?? 0,
+        decisionActor: d?.actor ?? null, decisionAt: d?.created_at ?? null, origin: d?.contribution_origin ?? null };
     }),
   };
   return { source, revision: parsed.revision, options: parsed.options, organizationRole: parsed.organizationRole, projection: projectCollectionDistribution(source) };

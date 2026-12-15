@@ -10,6 +10,8 @@ export type DistributionParticipant = {
   decision: DistributionDecision | null;
   organizationId: string | null;
   revision: number;
+  decisionActor?: string | null;
+  decisionAt?: string | null;
   origin?: "internal" | "external" | null;
 };
 export type DistributionStructure = { key: string; entryId: string; organizationId: string | null };
