@@ -8,6 +8,7 @@ import { PersonalAiModelSelection, aiProviderForPublisher, compatibleAiPublisher
 import { estimateQuickChatScenario, quickChatProviderFor, type QuickChatScenarioInput, type QuickChatScenarioResult } from "@/lib/environmental-impact-estimator/personal-ai-quick-scenario";
 import type { PersonalAiDeclarationDraft, PersonalAiQuickScenario } from "@/lib/environmental-impact-estimator/personal-ai-usage-normalization";
 import { PersonalAiResultCards } from "./personal-ai-result-cards";
+import { AiWorkspaceOutput } from "./personal-ai-estimator-workspace";
 
 type DeclarationRow = {
   id: string;
@@ -211,7 +212,7 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
         </details>
       </div>
       <div className="mt-5 flex flex-wrap gap-3">
-        <button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">{unifiedAction ? (isFrench ? "Calculer mon empreinte" : "Calculate my footprint") : (isFrench ? "Calculer sans compte" : "Calculate without an account")}</button>
+        <button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-semibold text-white hover:bg-rose-800">{unifiedAction ? (isFrench ? "Calculer" : "Calculate") : (isFrench ? "Calculer sans compte" : "Calculate without an account")}</button>
         {isSignedIn && result && result.declaration.periodStartUtc !== null ? <button type="button" onClick={() => void save()} disabled={busy} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer mon scénario"}</button> : null}
         {editingId ? <button type="button" onClick={cancelEdit} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700">Annuler la modification</button> : null}
       </div>
@@ -222,7 +223,7 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
       {message ? <p role="status" className="mt-3 text-sm font-semibold text-emerald-800">{message}</p> : null}
     </CmmCard>
 
-    {result ? <>
+    <AiWorkspaceOutput>{result ? <>
       <PersonalAiResultCards locale={isFrench ? "fr" : "en"} energyKwh={result.personalEstimate.physicalTotals.facilityEnergyKwh} carbonKg={result.personalEstimate.physicalTotals.operationalKgCo2e} waterLiters={result.personalEstimate.physicalTotals.totalWaterLiters} method="generic" methodLabel={isFrench ? "Scénario générique qualifié" : "Qualified generic scenario"} fallbackReason={isFrench ? "Les échanges déclarés ne révèlent pas les tokens ni l’infrastructure." : "Declared exchanges do not reveal token counts or infrastructure."}/>
       <section className="rounded-2xl border border-sky-300 bg-sky-50 p-4" aria-label={isFrench ? "Équivalence en collecte de déchets" : "Waste collection equivalence"}><h3 className="text-lg font-bold text-sky-950">{isFrench ? "Équivalence en collecte de déchets" : "Waste collection equivalence"}</h3><p className="mt-2 text-sm text-sky-950">{isFrench ? "Indisponible : le scénario générique ne fournit pas de cible carbone qualifiée. Cette comparaison ne constitue pas une compensation environnementale." : "Unavailable: the generic scenario does not provide a qualified carbon target. This comparison is not an environmental offset."}</p></section>
       <details className="rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-semibold">{isFrench ? "Interpréter ce résultat · simulation de référence et détails" : "Interpret this result · reference simulation and details"}</summary>
@@ -245,6 +246,6 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
         <p className="mt-3 text-xs text-slate-600">Les émissions dépendent uniquement de la région hypothétique et des facteurs disponibles; toute région ou tout facteur inconnu conserve le résultat correspondant à NA. Aucune conformité EcoLogits ni compensation n’est revendiquée.</p>
       </CmmCard>
       </details>
-    </> : null}
+    </> : null}</AiWorkspaceOutput>
   </div>;
 }

@@ -21,7 +21,7 @@ it("keeps dates and optional settings collapsed in the unified English form", as
     expect(dates?.closest("details")?.open).toBe(false);
     expect(container.textContent).toContain("Period and advanced settings");
     expect(container.textContent).toContain("Approximate frequency");
-    expect(container.querySelector("button")?.textContent).toBe("Calculate my footprint");
+    expect(container.querySelector("button")?.textContent).toBe("Calculate");
   } finally {
     await act(async () => root.unmount());
     container.remove();

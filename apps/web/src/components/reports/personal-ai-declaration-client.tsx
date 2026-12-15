@@ -20,6 +20,7 @@ import { ScientificTraceDetails } from "@/components/environmental-impact-estima
 import { PersonalAiLedgerPanel } from "./personal-ai-ledger-panel";
 import { PersonalAiRevisions } from "./personal-ai-revisions";
 import { PersonalAiResultCards } from "./personal-ai-result-cards";
+import { AiWorkspaceOutput } from "./personal-ai-estimator-workspace";
 
 type FormState = {
   periodStart: string; periodEnd: string; provider: PersonalAiDeclarationDraft["provider"];
@@ -96,6 +97,14 @@ function toDraft(form: FormState, percentages: TokenPercentages = {}, assumption
       averageWatts: nullableNumber(form.averageWatts), durationSeconds: nullableNumber(form.durationSeconds), idleWatts: nullableNumber(form.idleWatts),
     },
   };
+  // The total remains a consistency check when a complete breakdown is supplied.
+  const tokens = draft.tokens;
+  if (tokens.aggregateTotal !== null && [tokens.inputTotal, tokens.outputTotal, tokens.inputUncached, tokens.cacheRead, tokens.cacheWrite, tokens.outputVisible, tokens.outputReasoning].some(value => value !== null)) {
+    if (tokens.inputTotal === null || tokens.outputTotal === null || tokens.inputTotal + tokens.outputTotal !== tokens.aggregateTotal) {
+      throw new Error("Le total doit correspondre aux totaux d’entrée et de sortie renseignés.");
+    }
+    tokens.aggregateTotal = null;
+  }
   draft.tokens = resolvePersonalAiTokenPercentages(draft.tokens, percentages);
   if (Object.keys(percentages).length) draft.tokenPercentages = percentages;
   const derived = (["inputUncached", "cacheRead", "cacheWrite"] as const).filter(field => !form[field].trim() && !(field in percentages) && draft.tokens[field] !== null);
@@ -384,11 +393,11 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       }} />;
   };
 
-  return <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 py-8 sm:px-6">
+  return <div className={unifiedAction ? "grid min-w-0 gap-4" : "mx-auto grid w-full max-w-5xl gap-6 px-4 py-8 sm:px-6"}>
     {!unifiedAction && <header><p className="text-sm font-bold uppercase tracking-wide text-rose-700">Apprendre · calcul personnel</p><h2 className="mt-2 text-3xl font-black text-slate-950">Mon empreinte IA</h2><p className="mt-3 max-w-3xl text-slate-700">Déclarez une période d’usage et consultez une estimation à partir des données disponibles. Les champs laissés vides restent inconnus; aucune conversation ni aucun prompt ne sont demandés.</p></header>}
     {showQuickScenario && <PersonalAiQuickScenarioClient isSignedIn={isSignedIn === true} isLoaded={isLoaded} isFrench={locale === "fr"} />}
-    <CmmCard as="section" tone="slate" variant="glass" size="lg">
-      <h2 className="text-xl font-black text-slate-950">{unifiedAction ? t("Modèle et consommation", "Model and usage") : t("Déclaration d’usage", "Usage declaration")}</h2>
+    <CmmCard as="section" tone="slate" variant={unifiedAction ? "outlined" : "glass"} size={unifiedAction ? "md" : "lg"}>
+      {!unifiedAction && <h2 className="text-xl font-black text-slate-950">{t("Déclaration d’usage", "Usage declaration")}</h2>}
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         {!unifiedAction && fields([["Début de période (UTC)", form.periodStart, (v) => setField("periodStart", v), "date"], ["Fin exclusive (UTC)", form.periodEnd, (v) => setField("periodEnd", v), "date"]])}
         {!unifiedAction && <label className="grid gap-1 text-sm text-slate-800">{t("Source déclarée", "Declared source")}<select value={form.source} onChange={(e) => setField("source", e.target.value as FormState["source"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">{[["MANUAL", t("Saisie manuelle", "Manual entry")], ["PROVIDER_EXPORT", t("Export fournisseur", "Provider export")], ["PROVIDER_DASHBOARD", t("Tableau de bord fournisseur", "Provider dashboard")], ["LOCAL_LOG", t("Journal local", "Local log")]].map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>}
@@ -397,10 +406,11 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
         {!unifiedAction && fields([[t("Nom de modèle déclaré (facultatif)", "Declared model name (optional)"), form.modelRaw, (v) => setField("modelRaw", v), "text"], [t("Opérateur d’inférence (facultatif)", "Inference operator (optional)"), form.operator, (v) => setField("operator", v), "text"]])}
       </div>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        {tokenField(t("Total de tokens période (si ventilation inconnue)", "Period token total (if split unknown)"), "aggregateTotal")}
-        {tokenField(t("Tokens d’entrée déclarés", "Declared input tokens"), "inputTotal")}
-        {unifiedAction && <>{tokenField(t("Total sortie déclaré", "Declared output total"), "outputTotal")}</>}
+        {tokenField(unifiedAction ? t("Nombre total de tokens", "Total tokens") : t("Total de tokens période (si ventilation inconnue)", "Period token total (if split unknown)"), "aggregateTotal")}
+        {!unifiedAction && tokenField(t("Tokens d’entrée déclarés", "Declared input tokens"), "inputTotal")}
         {unifiedAction && <details className="rounded-lg border border-slate-200 p-3 sm:col-span-2"><summary className="cursor-pointer font-semibold">{t("Ventilation des tokens", "Token breakdown")}</summary><div className="mt-3 grid gap-4 sm:grid-cols-2">
+          {tokenField(t("Tokens d’entrée déclarés", "Declared input tokens"), "inputTotal")}
+          {tokenField(t("Total sortie déclaré", "Declared output total"), "outputTotal")}
           {tokenField(t("Tokens d’entrée non cachés", "Uncached input tokens"), "inputUncached", form.inputTotal, t("% des tokens d’entrée", "% of input tokens"))}
           {tokenField(t("Cache lu (tokens)", "Cache read (tokens)"), "cacheRead", form.inputTotal, t("% des tokens d’entrée", "% of input tokens"))}
           {tokenField(t("Cache écrit (tokens)", "Cache write (tokens)"), "cacheWrite", form.inputTotal, t("% des tokens d’entrée", "% of input tokens"))}
@@ -408,11 +418,12 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
           {tokenField(t("Tokens de raisonnement", "Reasoning tokens"), "outputReasoning", form.reasoningRelation === "INCLUDED" ? form.outputTotal : null, t("% des tokens de sortie", "% of output tokens"))}
         </div></details>}
         {!unifiedAction && <>{tokenField("Tokens d’entrée non cachés", "inputUncached", form.inputTotal, "% des tokens d’entrée")}{tokenField("Cache lu (tokens)", "cacheRead", form.inputTotal, "% des tokens d’entrée")}{tokenField("Cache écrit (tokens)", "cacheWrite", form.inputTotal, "% des tokens d’entrée")}{tokenField("Tokens de sortie visibles", "outputVisible", form.reasoningRelation === "INCLUDED" ? form.outputTotal : null, "% des tokens de sortie")}{tokenField("Tokens de raisonnement", "outputReasoning", form.reasoningRelation === "INCLUDED" ? form.outputTotal : null, "% des tokens de sortie")}{tokenField("Total sortie déclaré", "outputTotal")}</>}
-        {fields([[t("Nombre de requêtes déclaré", "Declared request count"), form.requestCount, (v) => setField("requestCount", v)]])}
+        {!unifiedAction && fields([[t("Nombre de requêtes déclaré", "Declared request count"), form.requestCount, (v) => setField("requestCount", v)]])}
         {!unifiedAction && <label className="grid gap-1 text-sm text-slate-800">Relation du raisonnement<select value={form.reasoningRelation} onChange={(e) => setField("reasoningRelation", e.target.value as FormState["reasoningRelation"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="UNKNOWN">Inconnue</option><option value="INCLUDED">Inclus dans la sortie</option><option value="ADDITIONAL">S’ajoute à la sortie visible</option></select></label>}
       </div>
       <details open={!unifiedAction && advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)} className="mt-5 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-bold text-slate-900">{t("Données avancées, multimodalité et énergie", "Advanced data, modalities and energy")}</summary>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {unifiedAction && fields([[t("Nombre de requêtes déclaré", "Declared request count"), form.requestCount, (v) => setField("requestCount", v)]])}
           {unifiedAction && fields([[t("Début de période (UTC)", "Period start (UTC)"), form.periodStart, (v) => setField("periodStart", v), "date"], [t("Fin exclusive (UTC)", "Exclusive end (UTC)"), form.periodEnd, (v) => setField("periodEnd", v), "date"], [t("Nom de modèle déclaré (facultatif)", "Declared model name (optional)"), form.modelRaw, (v) => setField("modelRaw", v), "text"], [t("Opérateur d’inférence (facultatif)", "Inference operator (optional)"), form.operator, (v) => setField("operator", v), "text"]])}
           {unifiedAction && <label className="grid gap-1 text-sm text-slate-800">{t("Source déclarée", "Declared source")}<select value={form.source} onChange={(e) => setField("source", e.target.value as FormState["source"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">{[["MANUAL", t("Saisie manuelle", "Manual entry")], ["PROVIDER_EXPORT", t("Export fournisseur", "Provider export")], ["PROVIDER_DASHBOARD", t("Tableau de bord fournisseur", "Provider dashboard")], ["LOCAL_LOG", t("Journal local", "Local log")]].map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>}
           {unifiedAction && <><label className="grid gap-1 text-sm text-slate-800">Granularité<select value={form.granularity} onChange={(e) => setField("granularity", e.target.value as FormState["granularity"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="UNKNOWN">Inconnue</option><option value="AGGREGATE">Agrégat de période</option><option value="PER_REQUEST">Requête explicitement ventilée</option></select></label><label className="grid gap-1 text-sm text-slate-800">Relation du raisonnement<select value={form.reasoningRelation} onChange={(e) => setField("reasoningRelation", e.target.value as FormState["reasoningRelation"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="UNKNOWN">Inconnue</option><option value="INCLUDED">Inclus dans la sortie</option><option value="ADDITIONAL">S’ajoute à la sortie visible</option></select></label></>}
@@ -421,38 +432,41 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
           <label className="grid gap-1 text-sm text-slate-800">Preuve énergétique<select value={form.energyEvidence ?? ""} onChange={(e) => setField("energyEvidence", (e.target.value || null) as FormState["energyEvidence"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="">Inconnue</option><option value="MEASURED">Mesurée</option><option value="DECLARED">Déclarée</option><option value="ASSUMPTION">Hypothèse</option></select></label>
         </div>
       </details>
-      <p className="mt-4 text-sm text-slate-600">Une valeur vide reste inconnue; zéro doit être saisi explicitement. Les coûts et forfaits ne sont pas estimés.</p>
-      <p className="mt-2 text-xs text-slate-500">Les pourcentages calculent une ventilation hypothétique. Les compteurs absolus restent des valeurs déclarées.</p>
-      <div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">{unifiedAction ? (locale === "fr" ? "Calculer mon empreinte" : "Calculate my footprint") : (locale === "fr" ? "Calculer" : "Calculate")}</button>{isSignedIn && estimate && ((hasDraftEstimate && selectedScenarioSourceId === "draft") || editingId) ? <button type="button" onClick={() => void save()} disabled={busy || !normalized || (!editingId && (!hasDraftEstimate || selectedScenarioSourceId !== "draft"))} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setPercentages({}); setAssumptions([]); setModelCreator(null); resetSimulation(); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700">Annuler la modification</button> : null}</div>
+      {!unifiedAction && <><p className="mt-4 text-sm text-slate-600">Une valeur vide reste inconnue; zéro doit être saisi explicitement. Les coûts et forfaits ne sont pas estimés.</p>
+      <p className="mt-2 text-xs text-slate-500">Les pourcentages calculent une ventilation hypothétique. Les compteurs absolus restent des valeurs déclarées.</p></>}
+      <div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">{locale === "fr" ? "Calculer" : "Calculate"}</button>{isSignedIn && estimate && ((hasDraftEstimate && selectedScenarioSourceId === "draft") || editingId) ? <button type="button" onClick={() => void save()} disabled={busy || !normalized || (!editingId && (!hasDraftEstimate || selectedScenarioSourceId !== "draft"))} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setPercentages({}); setAssumptions([]); setModelCreator(null); resetSimulation(); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700">Annuler la modification</button> : null}</div>
       {!isSignedIn && isLoaded && estimate ? <p className="mt-3 text-sm text-slate-700">Le calcul reste anonyme sur cette page. <a className="font-bold underline" href="/sign-in?redirect_url=%2Freports%3Ftab%3Dempreinte-ia">Connectez-vous pour enregistrer cette déclaration</a>.</p> : null}
       {error ? <p role="alert" className="mt-3 text-sm font-semibold text-rose-800">{error}</p> : null}{message ? <p role="status" className="mt-3 text-sm font-semibold text-emerald-800">{message}</p> : null}
     </CmmCard>
 
-    {estimate ? <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-results-title">
-      <h2 id="personal-ai-results-title" className="text-xl font-black text-slate-950">{t("Résultats qualifiés", "Qualified results")}</h2>
-      <p className="mt-2 text-sm text-slate-700">{t("Qualité des données", "Data quality")} : <strong>{estimate.dataQuality}</strong>. {t("Les valeurs NA sont indisponibles, jamais assimilées à zéro.", "NA values are unavailable and are never treated as zero.")}</p>
-      <PersonalAiResultCards locale={locale} energyKwh={estimate.physicalTotals.facilityEnergyKwh} carbonKg={estimate.physicalTotals.operationalKgCo2e} waterLiters={estimate.physicalTotals.totalWaterLiters} method={estimate.scientificTrace.method.startsWith("ECOLOGITS") ? "ecologits" : estimate.scientificTrace.method === "CLEANMYMAP_EQUIVALENCE" ? "cleanmymap" : estimate.scientificTrace.method === "MEASURED" ? "measured" : estimate.scientificTrace.method === "AGGREGATED_MIXED" ? "mixed" : "generic"} methodLabel={estimate.scientificTrace.method.replaceAll("_", " ")} fallbackReason={estimate.scientificTrace.method === "GENERIC_FALLBACK" ? estimate.methodologyNotes[0] : null}/>
+    <AiWorkspaceOutput>{estimate ? <CmmCard as="section" tone="slate" variant={unifiedAction ? "outlined" : "glass"} size={unifiedAction ? "md" : "lg"} aria-label={t("Résultats qualifiés", "Qualified results")}>
+      {!unifiedAction && <><h2 id="personal-ai-results-title" className="text-xl font-black text-slate-950">{t("Résultats qualifiés", "Qualified results")}</h2>
+      <p className="mt-2 text-sm text-slate-700">{t("Qualité des données", "Data quality")} : <strong>{estimate.dataQuality}</strong>. {t("Les valeurs NA sont indisponibles, jamais assimilées à zéro.", "NA values are unavailable and are never treated as zero.")}</p></>}
+      <PersonalAiResultCards locale={locale} energyKwh={estimate.physicalTotals.facilityEnergyKwh} carbonKg={estimate.physicalTotals.operationalKgCo2e} waterLiters={estimate.physicalTotals.totalWaterLiters} method={estimate.scientificTrace.method.startsWith("ECOLOGITS") ? "ecologits" : estimate.scientificTrace.method === "CLEANMYMAP_EQUIVALENCE" ? "cleanmymap" : estimate.scientificTrace.method === "MEASURED" ? "measured" : estimate.scientificTrace.method === "AGGREGATED_MIXED" ? "mixed" : estimate.scientificTrace.method === "UNAVAILABLE" ? "unknown" : "generic"} methodLabel={estimate.scientificTrace.method.replaceAll("_", " ")} fallbackReason={estimate.scientificTrace.method === "GENERIC_FALLBACK" ? (unifiedAction ? (scenarioMatrix?.cases.find(item => item.usageProfile.id === scenarioProfileId)?.architectures.low ? t("La valeur centrale utilise la référence générique indépendante. Les scénarios d’architecture figurent dans les détails.", "The central value uses the independent generic reference. Architecture scenarios are available in the details.") : t("Architecture ou compteurs de génération insuffisamment documentés.", "Architecture or generation counters are insufficiently documented.")) : estimate.methodologyNotes[0]) : null}/>
       <details className="mt-4 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-semibold">{locale === "fr" ? "Détails, contributions, comparaison et méthode" : "Details, contributions, comparison and method"}</summary>
       {scenarioMatrix ? <PersonalAiScenarioResults matrix={scenarioMatrix} selectedProfileId={scenarioProfileId} onProfileChange={setScenarioProfileId} isFrench={locale === "fr"} /> : <><dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{[["Énergie IT", estimate.physicalTotals.itEnergyKwh, "kWh"], ["Énergie site", estimate.physicalTotals.facilityEnergyKwh, "kWh"], ["Énergie murale locale", estimate.physicalTotals.localWallEnergyKwh ?? null, "kWh"], ["CO₂e opérationnel", estimate.physicalTotals.operationalKgCo2e, "kgCO₂e"], ["Eau directe", estimate.physicalTotals.directWaterLiters, "L"], ["Eau indirecte", estimate.physicalTotals.indirectWaterLiters, "L"], ["Eau totale", estimate.physicalTotals.totalWaterLiters, "L"], ["ACV partielle", estimate.physicalTotals.partialLcaKgCo2e, "kgCO₂e"]].map(([label, value, unit]) => <div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-600">{label}</dt><dd className="mt-1 font-bold tabular-nums text-slate-950">{number(value as number | null)} {unit}</dd></div>)}</dl><FrenchAnnualImpactComparison series={[{ label: { fr: "Cette estimation", en: "This estimate" }, amounts: estimate.educationalComparisonAmounts }]} isFrench={locale === "fr"} /><OpenAiDirectWaterReference estimate={estimate} isFrench={locale === "fr"} /><AiClimateContributionsPanel estimate={estimate} isFrench={locale === "fr"} /><details className="mt-4 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-semibold">{locale === "fr" ? "Hypothèses et méthode de calcul" : "Assumptions and calculation method"}</summary><ScientificTraceDetails isFrench={locale === "fr"} trace={estimate.scientificTrace} /></details></>}
       <p className="mt-4 text-sm text-slate-700">{estimate.methodologyNotes.join(" ")}</p><p className="mt-2 text-xs text-slate-600">Méthode {estimate.methodologyTrace.version} · facteurs versionnés {estimate.version} · aucune compensation carbone ou hydrique revendiquée.</p>
       <ul aria-label={locale === "fr" ? "Sources scientifiques" : "Scientific sources"} className="mt-3 grid gap-1 text-sm">{estimate.methodologyTrace.sources.map((source) => { let url = false; try { const parsed = new URL(source); url = (parsed.protocol === "http:" || parsed.protocol === "https:") && !/\s/.test(source); } catch { /* Bibliographic citation, not a URL. */ } return <li key={source} className="break-words">{url ? <a className="text-rose-800 underline" href={source} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">{source}</a> : <span>{source}</span>}</li>; })}</ul></details>
-    </CmmCard> : null}
+    </CmmCard> : null}</AiWorkspaceOutput>
 
-    {(estimate || visibleItems.some((item) => item.status === "ACTIVE")) ? <section className="grid gap-3 rounded-2xl border border-sky-300 bg-sky-50 p-4" aria-labelledby="ai-collection-source-title">
-      <h2 id="ai-collection-source-title" className="text-lg font-bold text-sky-950">{t("Équivalence en collecte de déchets", "Waste collection equivalence")}</h2>
-      <p className="text-sm text-sky-950">{t("Cette comparaison illustrative ne constitue pas une compensation environnementale.", "This illustrative comparison is not an environmental offset.")}</p>
+    <AiWorkspaceOutput>{(estimate || (!unifiedAction && visibleItems.some((item) => item.status === "ACTIVE"))) ? <section className={unifiedAction ? "grid gap-3" : "grid gap-3 rounded-2xl border border-sky-300 bg-sky-50 p-4 dark:bg-sky-950/40"} aria-label={t("Équivalence en collecte de déchets", "Waste collection equivalence")}>
+      {!unifiedAction && <><h2 id="ai-collection-source-title" className="text-lg font-bold text-sky-950">{t("Équivalence en collecte de déchets", "Waste collection equivalence")}</h2>
+      <p className="text-sm text-sky-950">{t("Cette comparaison illustrative ne constitue pas une compensation environnementale.", "This illustrative comparison is not an environmental offset.")}</p></>}
+      <details open={!unifiedAction || undefined}>
+      {unifiedAction && <summary className="cursor-pointer text-sm">{t("Choisir une autre source", "Choose another source")}</summary>}
       <label className="grid gap-1 text-sm font-semibold text-slate-800">{t("Source unique pour le scénario de collecte", "Single source for the collection scenario")}
         <select value={selectedScenarioSourceId} onChange={(event) => setSelectedScenarioSourceId(event.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">
           <option value="">{t("Choisir une estimation sans les cumuler", "Choose one estimate")}</option>
           {hasDraftEstimate ? <option value="draft">{t("Estimation courante (non enregistrée)", "Current estimate (not saved)")}</option> : null}
           {visibleItems.filter((item) => item.status === "ACTIVE").map((item) => <option key={item.id} value={item.id}>{item.declaration.source} · {item.declaration.periodStartUtc?.slice(0, 10) ?? "période inconnue"} · {item.id.slice(0, 8)}</option>)}
         </select>
-      </label>
+      </label></details>
       {scenarioEstimate && selectedScenarioSourceId !== "draft" ? <><OpenAiDirectWaterReference estimate={scenarioEstimate} isFrench={locale === "fr"} /><AiClimateContributionsPanel estimate={scenarioEstimate} isFrench={locale === "fr"} /></> : null}
-      {scenarioEstimate ? <AiCollectionScenarioPanel carbonTargetKgCo2e={scenarioEstimate.physicalTotals.operationalKgCo2e} cloudEstimate={scenarioEstimate} sourceLabel={scenarioSourceLabel} isFrench={locale === "fr"} /> : null}
-    </section> : null}
+      {scenarioEstimate ? <AiCollectionScenarioPanel carbonTargetKgCo2e={scenarioEstimate.physicalTotals.operationalKgCo2e} cloudEstimate={scenarioEstimate} sourceLabel={scenarioSourceLabel} isFrench={locale === "fr"} compact={unifiedAction} /> : null}
+    </section> : null}</AiWorkspaceOutput>
 
-    {isSignedIn ? (
+    {isSignedIn ? <details open={unifiedAction ? undefined : true}>
+      <summary className={unifiedAction ? "cursor-pointer text-sm font-semibold" : "sr-only"}>{t("Mes déclarations privées", "My private declarations")}</summary>
       <CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-history-title">
         <h2 id="personal-ai-history-title" className="text-xl font-black text-slate-950">Mes déclarations privées</h2>
         <PersonalAiLedgerPanel complete={!hasMore} loading={historyLoading} error={historyError} rows={visibleItems.map((item) => ({
@@ -526,6 +540,6 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
           </button>
         ) : null}
       </CmmCard>
-    ) : null}
+    </details> : null}
   </div>;
 }

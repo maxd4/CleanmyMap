@@ -1,3 +1,6 @@
+import { AiWorkspaceOutput, useAiEstimatorWorkspace } from "./personal-ai-estimator-workspace";
+import { PersonalAiImpactFlow } from "./personal-ai-impact-flow";
+
 type FootprintMethod = "ecologits" | "cleanmymap" | "measured" | "mixed" | "generic" | "unknown";
 
 function amount(value: number | null | undefined, locale: "fr" | "en", unit: string) {
@@ -24,6 +27,15 @@ export function PersonalAiResultCards({ locale, energyKwh, carbonKg, waterLiters
   fallbackReason?: string | null;
 }) {
   const fr = locale === "fr";
+  const workspace = useAiEstimatorWorkspace();
+  if (workspace) return <AiWorkspaceOutput><PersonalAiImpactFlow isFrench={fr}
+    totals={{ facilityEnergyKwh: energyKwh, operationalKgCo2e: carbonKg, totalWaterLiters: waterLiters }}
+    tone={method === "ecologits" ? "emerald" : method === "cleanmymap" ? "sky" : "slate"}
+    methodLabel={method === "measured" ? (fr ? "Mesure qualifiée" : "Qualified measurement")
+      : method === "mixed" ? (fr ? "Résultat à sources multiples" : "Mixed-source result")
+      : method === "generic" ? (fr ? "Scénario générique CleanMyMap" : "Generic CleanMyMap scenario")
+      : methodLabel}
+    warning={fallbackReason ?? (method === "unknown" ? (fr ? "Données insuffisantes pour un calcul qualifié." : "Insufficient data for a qualified calculation.") : null)} /></AiWorkspaceOutput>;
   const cards = [
     [fr ? "Électricité" : "Electricity", energyKwh, "kWh"],
     [fr ? "Empreinte carbone" : "Carbon footprint", carbonKg, "kgCO₂e"],

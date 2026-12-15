@@ -168,3 +168,9 @@ géopolitiques et territoriaux non commensurables sont accessibles dans
 L’onglet Reports « Mon empreinte IA » réutilise `PersonalAiFootprintContent`, comme `/estimateur-token-ia`. Il conserve deux onglets principaux et les formulaires montés entre changements d’onglet. Les explications pédagogiques et simulations de formation sont dans « Comprendre la démarche »; la route canonique Méthodologie porte les équations et sources, et Apprendre les connaissances générales.
 
 Les cartes utilisent le vert uniquement pour une provenance EcoLogits et le bleu uniquement pour CleanMyMap. Mesures directes, résultats mixtes et résultats génériques restent neutres; les erreurs et avertissements conservent leurs couleurs sémantiques. La couleur signale une provenance, sans qualifier la validité scientifique. L’équivalence de collecte utilise une source unique et ne constitue pas une compensation environnementale.
+
+### Composition de Mon empreinte IA
+
+La vue réutilise le parcours de [l’estimateur](../estimateur-token-ia/estimateur-token-ia-README.md). Les deux onglets internes servent à estimer et à comprendre la démarche. Le formulaire et le schéma des résultats sont côte à côte sur ordinateur et empilés sur mobile. Un dépôt local détecte le format avant de déléguer la validation à l’importeur existant. Les déclarations privées et les confirmations restent soumises aux permissions habituelles.
+
+Les couleurs des résultats indiquent la provenance effective. Les mesures, scénarios génériques et résultats mixtes restent neutres. Les détails scientifiques et les contraintes de collecte sont accessibles dans des sections repliées.

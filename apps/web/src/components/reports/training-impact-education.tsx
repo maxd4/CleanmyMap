@@ -38,11 +38,12 @@ export function TrainingImpactEducation({ locale = "fr" }: { locale?: "fr" | "en
   const tasks = amortizationTasks(Number(development), Number(oldTask), Number(newTask), true, true);
   const formattedDate = (date: string) => date;
 
-  return <section aria-labelledby="training-impact-title" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+  return <section aria-labelledby="training-impact-title" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
     <h2 id="training-impact-title" className="text-xl font-bold">{fr ? "Comprendre les modèles : au-delà de l'empreinte environnementale mesurable" : "Understanding models: beyond measurable environmental footprints"}</h2>
     <p className="mt-2 text-sm text-slate-700">{fr ? "Ces preuves publiques décrivent des phases et frontières précises. Elles sont pédagogiques et ne s'ajoutent pas à votre bilan, à votre défi ou à vos XP." : "These public records describe specific phases and boundaries. They are educational and are not added to your personal balance, challenge, or XP."}</p>
 
-    <h3 className="mt-5 font-semibold">{fr ? "Preuves d'entraînement et d'inférence" : "Training and inference evidence"}</h3>
+    <details className="mt-5">
+    <summary className="cursor-pointer font-semibold">{fr ? "Preuves d'entraînement et d'inférence" : "Training and inference evidence"}</summary>
     <div className="mt-2 min-w-0 max-w-full overflow-x-auto">
       <table className="w-full min-w-[760px] border-collapse text-left text-sm">
         <caption className="sr-only">{fr ? "Registre des preuves scientifiques" : "Scientific evidence registry"}</caption>
@@ -51,6 +52,7 @@ export function TrainingImpactEducation({ locale = "fr" }: { locale?: "fr" | "en
       </table>
     </div>
     <p className="mt-3 text-sm">{fr ? "Les comparaisons énergie/énergie exigent modèle, version, phase compatible et frontière qualifiée identiques. Les ratios de tokens ne sont jamais des ratios de pollution." : "Energy-to-energy comparisons require the same model, version, compatible phase and qualified boundary. Token ratios are never pollution ratios."}</p>
+    </details>
 
     <details className="mt-5 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
       <summary className="cursor-pointer font-semibold">{fr ? "Simulations fictives personnalisables" : "Customizable fictional simulations"}</summary>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useUser } from "@clerk/nextjs";
 import { CmmCard } from "@/components/ui/cmm-card";
 import { parseCodexRolloutJsonlStream, parsePersonalAiJson, parsePersonalAiTextualPdf, type PersonalAiImportResult, type PersonalAiImportRow } from "@/lib/environmental-impact-estimator/ai-personal-import";
@@ -35,7 +35,7 @@ function formatToken(value: number | null): string {
   return value === null ? "NA" : new Intl.NumberFormat("fr-FR").format(value);
 }
 
-export function PersonalAiImportClient({ renderSimulation }: { renderSimulation?: (rows: readonly PersonalAiImportRow[]) => ReactNode } = {}) {
+export function PersonalAiImportClient({ renderSimulation, externalFile }: { renderSimulation?: (rows: readonly PersonalAiImportRow[]) => ReactNode; externalFile?: File | null } = {}) {
   const { isSignedIn, isLoaded } = useUser();
   const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -198,7 +198,12 @@ export function PersonalAiImportClient({ renderSimulation }: { renderSimulation?
     });
   }
 
-  return <div className="grid gap-5"><CmmCard as="section" tone="slate" variant="glass" size="lg" aria-labelledby="personal-ai-import-title">
+  const loadFile = useRef(chooseFile);
+  useEffect(() => { loadFile.current = chooseFile; });
+  useEffect(() => { if (externalFile !== undefined) void loadFile.current(externalFile ?? undefined); }, [externalFile]);
+
+  return <div className="grid gap-5"><CmmCard as="section" tone="slate" variant="glass" size="lg" aria-label="Importer un relevé">
+    {externalFile === undefined && <>
     <h2 id="personal-ai-import-title" className="text-xl font-black text-slate-950">Importer un relevé</h2>
     <p className="mt-2 text-sm text-slate-700">Les fichiers sont analysés dans votre navigateur. Seules les lignes normalisées sont envoyées après confirmation. Aucun prompt, transcript, fichier brut ou identifiant fournisseur n&apos;est transmis.</p>
     <div className="mt-4 rounded-xl border-2 border-dashed border-slate-300 bg-white p-5 text-center" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void chooseFile(event.dataTransfer.files[0]); }}>
@@ -207,7 +212,7 @@ export function PersonalAiImportClient({ renderSimulation }: { renderSimulation?
       <button type="button" className="mt-3 rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800" onClick={() => fileInput.current?.click()}>Choisir un fichier</button>
       {file ? <p className="mt-2 break-all text-xs text-slate-600">{file.name} · {new Intl.NumberFormat("fr-FR").format(file.size)} octets</p> : null}
       <p className="mt-3 text-xs text-slate-600">Limites : JSON/CSV 10 Mo et 20 000 lignes; JSONL Codex 50 Mo et 250 000 lignes; PDF textuel 5 Mo et 20 pages. Aucun OCR.</p>
-    </div>
+    </div></>}
 
     {headers.length > 0 ? <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
       <h3 className="font-bold text-slate-900">Confirmer le mapping CSV</h3>
@@ -220,6 +225,8 @@ export function PersonalAiImportClient({ renderSimulation }: { renderSimulation?
     </div> : null}
 
     {preview.length > 0 ? <div className="mt-5">
+      <details open={externalFile === undefined || undefined} className="mb-3 text-sm">
+      <summary className={externalFile !== undefined ? "cursor-pointer" : "sr-only"}>{`Aperçu · ${preview.length} ligne(s)`}</summary>
       <h3 className="font-bold text-slate-900">Aperçu · {preview.length} ligne(s)</h3>
       <p className="mt-1 text-sm text-slate-700">{preview.length} ligne(s) analysée(s), {rejectedCount} rejetée(s).</p>
       <p className="mt-1 text-sm text-slate-700">{Object.entries(summary).map(([key, value]) => `${STATUS_LABELS[key as keyof typeof STATUS_LABELS]} : ${value}`).join(" · ")}</p>
@@ -229,6 +236,7 @@ export function PersonalAiImportClient({ renderSimulation }: { renderSimulation?
           <span><strong>{STATUS_LABELS[item.status]}</strong> · {item.row.metadata.provider} · {item.row.declaration.sourceVersion ?? "Version de source inconnue"} · {item.row.declaration.modelRaw ?? "Modèle inconnu"}<br />Période : {item.row.declaration.periodStartUtc ?? "inconnue"}{item.row.declaration.periodEndUtc ? ` – ${item.row.declaration.periodEndUtc}` : ""} · région : {item.row.declaration.inferenceRegion ?? "inconnue"} · fraîcheur : {item.row.metadata.freshnessUtc ?? "inconnue"} · requêtes : {item.row.declaration.requestCount ?? "NA"}<br />Entrée {formatToken(item.row.declaration.tokens.inputTotal)} · sortie {formatToken(item.row.declaration.tokens.outputTotal)} · coût {item.row.costAmount ?? "NA"} {item.row.costCurrency ?? ""}</span>
         </label>
       </li>)}</ul>
+      </details>
       {renderSimulation?.(preview.flatMap((item, index) => selected.has(index) && (item.status === "READY" || item.status === "PARTIAL" || item.status === "REVISION") ? [item.row] : []))}
       {isSignedIn ? <button type="button" onClick={() => void confirm()} disabled={busy || selected.size === 0} className="mt-4 rounded-lg bg-rose-700 px-4 py-2 font-bold text-white disabled:opacity-50">{busy ? "Confirmation…" : `Confirmer ${selected.size} ligne(s)`}</button>
         : <p className="mt-4 text-sm text-slate-700">L&apos;aperçu reste anonyme. <a className="font-bold underline" href="/sign-in?redirect_url=%2Freports%3Ftab%3Dempreinte-ia">Connectez-vous pour confirmer l&apos;import</a>.</p>}

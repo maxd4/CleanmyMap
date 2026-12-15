@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { estimatePhysicalInferences, exportRedactedInferenceRecords, parseCodexInferenceTraceJsonl, parseRedactedInferenceExport, type PhysicalInferenceReport } from "@/lib/environmental-impact-estimator/cleanmymap-request-usage";
 import { PersonalAiResultCards } from "./personal-ai-result-cards";
+import { AiWorkspaceOutput } from "./personal-ai-estimator-workspace";
 
 const MAX_BYTES = 10_000_000;
-export function PersonalAiInferenceImport({ isFrench, requireCalculation = false }: { isFrench: boolean; requireCalculation?: boolean }) {
+export function PersonalAiInferenceImport({ isFrench, requireCalculation = false, externalFile }: { isFrench: boolean; requireCalculation?: boolean; externalFile?: File | null }) {
   const [report, setReport] = useState<PhysicalInferenceReport | null>(null);
   const [pending, setPending] = useState<ReturnType<typeof parseRedactedInferenceExport> | null>(null);
   const [redacted, setRedacted] = useState<string | null>(null);
@@ -30,6 +31,9 @@ export function PersonalAiInferenceImport({ isFrench, requireCalculation = false
       else calculate(inputs);
     } catch { if (generation.current === version) setError(fr ? "Export local expurgé non reconnu ou invalide; aucun contenu n'a été transmis." : "Redacted local export is unrecognized or invalid; no content was transmitted."); }
   }
+  const loadFile = useRef(load);
+  useEffect(() => { loadFile.current = load; });
+  useEffect(() => { if (externalFile !== undefined) void loadFile.current(externalFile ?? undefined); }, [externalFile]);
   const percent = (n: number) => new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { style: "percent", maximumFractionDigits: 1 }).format(n);
   const capacity = report?.memoryCapacity;
   const maxKv = capacity?.maxKvCacheBytesAtReferenceBatch === null || capacity?.maxKvCacheBytesAtReferenceBatch === undefined
@@ -40,13 +44,13 @@ export function PersonalAiInferenceImport({ isFrench, requireCalculation = false
     : `KV capacity at reference batch 16: ${capacity.fitsWeightOnlyReference} compatible, ${capacity.exceedsWeightOnlyReference} exceedances, ${capacity.indeterminateWeightOnlyReference} indeterminate out of ${capacity.checkedInferences} inferences; maximum observed KV or lower bound ${maxKv}. Reference sizing is unchanged.`
     : null;
   return <section className="space-y-3" aria-label={fr ? "Données par requête" : "Per-request data"}>
-    <p className="text-sm">{fr ? "Import local d'un export expurgé contenant uniquement des identifiants d'inférence, dates, modèles, compteurs et métadonnées techniques. Les sessions, tours et réponses avec outils ne sont pas interprétés comme des inférences." : "Locally import a redacted export containing only inference IDs, dates, models, counters and technical metadata. Sessions, turns and tool responses are not treated as inferences."}</p>
-    <label className="grid gap-1 text-sm">{fr ? "Trace Codex ou export expurgé (JSONL/JSON)" : "Codex trace or redacted export (JSONL/JSON)"}<input type="file" accept="application/json,.json,.jsonl,application/x-ndjson" onChange={event => void load(event.currentTarget.files?.[0])} /></label>
-    {requireCalculation && pending && !report && <button type="button" className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white" onClick={() => calculate(pending)}>{fr ? "Calculer mon empreinte" : "Calculate my footprint"}</button>}
+    {externalFile === undefined && <p className="text-sm">{fr ? "Import local d'un export expurgé contenant uniquement des identifiants d'inférence, dates, modèles, compteurs et métadonnées techniques. Les sessions, tours et réponses avec outils ne sont pas interprétés comme des inférences." : "Locally import a redacted export containing only inference IDs, dates, models, counters and technical metadata. Sessions, turns and tool responses are not treated as inferences."}</p>}
+    {externalFile === undefined && <label className="grid gap-1 text-sm">{fr ? "Trace Codex ou export expurgé (JSONL/JSON)" : "Codex trace or redacted export (JSONL/JSON)"}<input type="file" accept="application/json,.json,.jsonl,application/x-ndjson" onChange={event => void load(event.currentTarget.files?.[0])} /></label>}
+    {requireCalculation && pending && !report && <button type="button" className="rounded-lg bg-rose-700 px-4 py-2 font-semibold text-white" onClick={() => calculate(pending)}>{fr ? "Calculer" : "Calculate"}</button>}
     {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
     {report && requireCalculation && <>
       <PersonalAiResultCards locale={fr ? "fr" : "en"} energyKwh={report.energy ? report.energy.facilityJ / 3_600_000 : null} carbonKg={null} waterLiters={null} method={report.energy ? "cleanmymap" : "unknown"} methodLabel={report.energy ? (fr ? "Scénario hybride de référence GH200" : "GH200 reference hybrid scenario") : "NA"} fallbackReason={fr ? "Couverture limitée aux requêtes calculables ; carbone et eau non qualifiés." : "Coverage is limited to calculable requests; carbon and water are unqualified."}/>
-      <section className="rounded-2xl border border-sky-300 bg-sky-50 p-4 text-sky-950"><h3 className="font-bold">{fr ? "Équivalence en collecte de déchets" : "Waste collection equivalence"}</h3><p className="mt-2 text-sm">{fr ? "Indisponible sans cible carbone qualifiée. Cette comparaison ne constitue pas une compensation environnementale." : "Unavailable without a qualified carbon target. This comparison is not an environmental offset."}</p></section>
+      <AiWorkspaceOutput><section className="rounded-2xl border border-sky-300 bg-sky-50 p-4 text-sky-950 dark:bg-sky-950/40 dark:text-sky-100"><h3 className="font-bold">{fr ? "Équivalence en collecte de déchets" : "Waste collection equivalence"}</h3><p className="mt-2 text-sm">{fr ? "Indisponible sans cible carbone qualifiée. Cette comparaison ne constitue pas une compensation environnementale." : "Unavailable without a qualified carbon target. This comparison is not an environmental offset."}</p></section></AiWorkspaceOutput>
     </>}
     {report && <details open={!requireCalculation || undefined} className="space-y-2"><summary className="cursor-pointer font-semibold">{fr ? "Couverture et détails scientifiques" : "Coverage and scientific details"}</summary><div className="space-y-2 text-sm" role="status">
       <p>{fr ? "Couverture de ce fichier seulement · inférences explicitement identifiées" : "This file only · explicitly identified inferences"}: {report.records.length} · {fr ? "modèles inconnus" : "unknown models"}: {report.unknownModelCount} · {fr ? "architectures non calculables" : "unmodelled architectures"}: {report.unresolvedArchitectureCount} · {fr ? "doublons exacts ignorés" : "exact duplicates ignored"}: {report.duplicatesIgnored} · {fr ? "identifiants contradictoires exclus" : "conflicting IDs excluded"}: {report.conflictingIds.length}</p>

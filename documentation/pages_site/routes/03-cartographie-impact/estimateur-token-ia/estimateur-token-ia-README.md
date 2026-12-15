@@ -42,3 +42,11 @@ scientifique. Voir la [procédure et configuration de la veille GitHub](../../..
 La route partage avec Reports le composant `PersonalAiFootprintContent` : deux onglets principaux (« Estimer mon empreinte » et « Comprendre la démarche ») dont les panneaux restent montés pour conserver la saisie. Dans l’estimation, les trois modes d’entrée précèdent le formulaire, le calcul, les trois indicateurs environnementaux et l’équivalence de collecte. Les détails et hypothèses restent consultables dans les sections dépliables.
 
 La couleur des cartes de résultats indique uniquement la provenance effective : vert pour EcoLogits, bleu pour CleanMyMap. Les mesures directes, scénarios génériques et résultats mixtes restent neutres; avertissements et erreurs conservent leurs couleurs sémantiques. Cette exception locale est une indication de provenance, pas une qualification de qualité, de précision ou de performance. La comparaison de collecte n’est pas une compensation environnementale.
+
+## Parcours de saisie et de résultats
+
+`PersonalAiEstimatorWorkspace` affiche une question avec trois modes « Nombre de tokens », « Utilisation hebdomadaire » et « Import d’une facture ». Les panneaux restent montés pendant les changements de mode et d’onglet. Sur grand écran, le formulaire et les résultats occupent chacun une moitié de la largeur. Sur mobile, ils se suivent verticalement. Le bouton « Calculer » déclenche le calcul du mode actif sans exiger de connexion.
+
+Le dépôt de fichier détecte localement les exports de fournisseurs, les relevés ccusage et les traces d’inférences explicites. Les importeurs existants valident les données et demandent les confirmations nécessaires. Un format ccusage sans application identifiable demande ce renseignement. Les options spécialisées restent accessibles dans les paramètres avancés. L’enregistrement et la confirmation d’import conservent leurs contrôles d’accès.
+
+Le schéma présente les indicateurs du calcul actif et préserve les valeurs indisponibles. Les contributions, sources, sensibilités et traces sont repliées par défaut. L’équivalence utilise le solveur de collecte existant et conserve les objectifs, contraintes et qualifications dans ses détails.

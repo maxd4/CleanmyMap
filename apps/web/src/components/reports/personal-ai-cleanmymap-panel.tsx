@@ -11,6 +11,8 @@ import type { PersonalAiImportRow } from "@/lib/environmental-impact-estimator/a
 import type { CcusageReport } from "@/lib/environmental-impact-estimator/cleanmymap-ccusage";
 import { listHybridScenarioModelOptions } from "@/lib/environmental-impact-estimator/cleanmymap-hybrid-scenario";
 import { TokenVolumeInput } from "./token-volume-input";
+import { AiWorkspaceOutput, useAiEstimatorWorkspace } from "./personal-ai-estimator-workspace";
+import { PersonalAiResultCards } from "./personal-ai-result-cards";
 
 const inputStyle = "w-full min-w-0 rounded border border-slate-300 bg-white px-2 py-1.5 text-slate-950";
 function requiredCount(s: string) { if (!s.trim()) throw new Error("UNKNOWN"); return tokenCount(Number(s)); }
@@ -78,15 +80,17 @@ function TotalTokens({ isFrench }: { isFrench: boolean }) {
 }
 function ImportCalculation({ isFrench, required, children }: { isFrench: boolean; required: boolean; children: ReactNode }) {
   const [calculated, setCalculated] = useState(false);
+  const workspace = useAiEstimatorWorkspace();
   if (!required) return children;
   return <div className="space-y-3">
-    {!calculated && <button type="button" className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white" onClick={() => setCalculated(true)}>{isFrench ? "Calculer mon empreinte" : "Calculate my footprint"}</button>}
-    {calculated && children}
+    {!calculated && <button type="button" className="rounded-lg bg-rose-700 px-4 py-2 font-semibold text-white" onClick={() => setCalculated(true)}>{isFrench ? "Calculer" : "Calculate"}</button>}
+    {calculated && (workspace ? <details className="text-sm"><summary className="cursor-pointer">{isFrench ? "Détails scientifiques" : "Scientific details"}</summary>{children}</details> : children)}
   </div>;
 }
-function ProviderPreview({ rows, isFrench, requireCalculation = false }: { rows: readonly PersonalAiImportRow[]; isFrench: boolean; requireCalculation?: boolean }) {
+export function ProviderPreview({ rows, isFrench, requireCalculation = false }: { rows: readonly PersonalAiImportRow[]; isFrench: boolean; requireCalculation?: boolean }) {
   const fr = isFrench;
   const [cloudConfirmed, setCloudConfirmed] = useState(false);
+  const workspace = useAiEstimatorWorkspace();
   if (!rows.length) return null;
   const groups: CacheGroup[] = [];
   try {
@@ -98,7 +102,16 @@ function ProviderPreview({ rows, isFrench, requireCalculation = false }: { rows:
     }
     // Reject the aggregate if it cannot be represented safely.
     tokenCount(groups.reduce((sum,g)=>sum+tokenTotal(g.split),0));
-  } catch { return <p className="text-sm">{fr ? "Projection sensible au cache indisponible sur cette sélection : compteurs incomplets, mesure prioritaire, multimodalité ou exécution locale. Conservez les données et choisissez une méthode compatible." : "Cache-aware projection unavailable for this selection: incomplete counters, priority measurement, multimodal use or local execution. Keep the data and choose a compatible method."}</p>; }
+  } catch {
+    const reason = fr ? "Projection cache indisponible pour cette sélection : compteurs incomplets, mesure prioritaire, multimodalité ou exécution locale." : "Cache-aware projection unavailable for this selection: incomplete counters, priority measurement, multimodal use or local execution.";
+    return <><p className="text-sm">{reason}</p>{workspace && <ImportCalculation isFrench={fr} required={requireCalculation}>
+      <PersonalAiResultCards locale={fr ? "fr" : "en"} energyKwh={null} carbonKg={null} waterLiters={null} method="unknown" methodLabel="NA" fallbackReason={reason} />
+      <AiWorkspaceOutput><section className="rounded-xl border border-sky-300 bg-sky-50 p-4 text-sky-950 dark:bg-sky-950/40 dark:text-sky-100">
+        <h3 className="font-semibold">{fr ? "Équivalence en collecte de déchets" : "Waste collection equivalence"}</h3>
+        <p className="text-sm">{fr ? "NA · cible carbone indisponible. Cette comparaison ne constitue pas une compensation." : "N/A · carbon target unavailable. This comparison is not an offset."}</p>
+      </section></AiWorkspaceOutput>
+    </ImportCalculation>}</>;
+  }
   return <div className="space-y-2"><label className="flex gap-2 text-sm"><input type="checkbox" checked={cloudConfirmed} onChange={event => setCloudConfirmed(event.target.checked)}/>{fr ? "Je confirme que les lignes sélectionnées concernent des usages cloud." : "I confirm the selected records describe cloud usage."}</label>{cloudConfirmed && <ImportCalculation isFrench={fr} required={requireCalculation}><PersonalAiCacheResults input={{groups}} isFrench={fr} provenance={fr ? "Relevés sélectionnés, couverture limitée aux lignes importées" : "Selected records, coverage limited to imported rows"}/></ImportCalculation>}</div>;
 }
 function ImportSourceChoice({ label, choices }: { label: string; choices: { id: string; label: string; content: ReactNode }[] }) {
