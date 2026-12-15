@@ -139,32 +139,41 @@ versionnés restent permis ; un défaut secondaire de découverte est signalé e
 
 Règles de cycle de vie de `documentation/specs/` :
 
-- le dossier ne contient que les candidats non consommés, les instructions
-  nécessaires à l'intégration/réception, les décisions encore nécessaires et
-  les preuves manquantes des chantiers actifs ;
-- aucun `README_CODEX.md`, manifeste ou autre fichier de `specs/` n'est une
-  source `CURRENT` du produit, du runtime ou de la gouvernance. Les contrôles
-  documentaires doivent rejeter ce classement ;
-- toute connaissance durable est intégrée dans l'owner documentaire canonique
-  existant, dans le même lot que le code. Ne pas créer de fiche miroir ni
-  recopier une décision déjà présente ;
-- les décisions futures encore pertinentes rejoignent les plans existants avec
-  le statut `PLAN` ou `CONDITIONAL` ; ne pas créer un second plan ou registre ;
-- les preuves historiques restent accessibles dans Git et les artefacts de
-  validation. Ne pas garder de journal d'exécution permanent dans `specs/` ;
-- la réception complète impose de vérifier consommateurs et références, puis
-  d'absorber uniquement les connaissances durables absentes des owners et de
-  supprimer tout le sous-dossier candidat, README et manifestes compris ;
-- un candidat partiellement intégré conserve uniquement les éléments encore
-  nécessaires à sa réception ;
-- interdire la duplication documentaire et la réapplication de candidats déjà
-  consommés. Ne pas déplacer les candidats supprimés dans un dossier d'archives.
+- Chaque chantier candidat substantiel possède un dossier autonome
+  `documentation/specs/<chantier>/` contenant les candidats complets ou patches
+  ciblés, la base exacte, le manifeste d’intégrité, les tests, la recette,
+  les décisions et les sources utiles. Ne pas recopier le runtime inchangé.
+  Une petite correction autonome ne nécessite pas de dossier artificiel.
+- Le prompt exécutable et son ordre résident dans l’onglet privé
+  « spec <nom du chantier> » du classeur actif. Les prérequis obligatoires
+  sont identifiés par ID et chaque lot porte une STOP CONDITION. Les instructions
+  techniques et la recette restent utilisables depuis Git, sans dépendance
+  runtime ni divulgation du classeur.
+- Les specs ouvertes ont une priorité indicative sur les chantiers ordinaires.
+  La sécurité, les dépendances obligatoires, les writers actifs et les
+  autorisations priment. Un lot bloqué ne déclenche aucun autre lot.
+- À chaque réception, établir la consommation exacte du candidat, vérifier
+  ses consommateurs et transférer seulement les connaissances durables
+  manquantes vers les owners CURRENT. Retirer les candidats consommés dans
+  le même lot conforme, avec leurs références devenues inutiles. Conserver
+  les éléments encore nécessaires et actualiser leur manifeste.
+- À réception complète, supprimer le sous-dossier entier, README et manifestes
+  compris. Les décisions futures rejoignent les owners PLAN/CONDITIONAL
+  existants sans activation implicite. Les preuves restent dans Git et les
+  artefacts de validation, sans archive miroir.
+- Une référence de `documentation/specs/README.md` devenue obsolète peut être
+  corrigée de façon ciblée lors du retrait prouvé du dossier. Préserver le
+  programme historique jusqu’à sa clôture. Après clôture du programme,
+  remplacer l’index par le README court prévu par la politique documentaire.
 
-Le registre `documentation/specs/README.md` reste un index temporaire tant que
-des chantiers suivis dans cette zone sont actifs. Une fois le programme clos,
-le remplacer par un README court décrivant le rôle temporaire et le cycle de vie
-de `specs/`, accompagné d'un exemple minimal de matrice d'acceptation. Ne pas
-modifier le README du programme avant cette clôture.
+Le README court final décrit le rôle temporaire de specs et son cycle de vie,
+avec un exemple minimal de matrice d’acceptation. Ne pas réécrire le programme
+historique avant sa clôture.
+
+Aucun README_CODEX.md ou manifeste de specs ne constitue un contrat CURRENT.
+Les owners documentaires portent les contrats durables dans le même lot que
+le code. Les contrôles documentaires doivent rejeter un classement CURRENT
+des candidats et toute contradiction canonique.
 
 Règles générales :
 

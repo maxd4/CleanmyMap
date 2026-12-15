@@ -56,21 +56,36 @@ Ces dossiers ne sont pas des domaines métier concurrents :
   un domaine peut vivre directement dans ce domaine ;
 - `sessions/` : contexte, mémoire et historique de sessions ; jamais source
   `CURRENT` du produit ou du runtime ;
-- `specs/` : zone strictement temporaire de réception des chantiers actifs. Elle
-  ne contient que les candidats non consommés, instructions d'intégration,
-  décisions encore nécessaires et preuves manquantes. Aucun fichier de cette
-  zone (y compris README_CODEX et manifestes) n'est une source `CURRENT` du
-  produit, du runtime ou de la gouvernance. Toute connaissance durable rejoint
-  son owner canonique existant dans le même lot que le code ; les décisions
-  futures encore pertinentes rejoignent les plans existants avec statut `PLAN`
-  ou `CONDITIONAL`. Les preuves historiques restent dans Git et les artefacts
-  de validation : pas de journal d'exécution permanent dans `specs/`.
-  À réception complète, vérifier les consommateurs et références, absorber
-  uniquement les connaissances durables absentes des owners, puis supprimer le
-  sous-dossier entier, README et manifestes compris. Une réception partielle ne
-  conserve que les éléments nécessaires à sa clôture. Ne jamais dupliquer une
-  source documentaire ni réappliquer un candidat consommé ; aucun dossier
-  d'archives ne reçoit les candidats supprimés.
+- `specs/` : zone temporaire de réception des chantiers actifs.
+  Aucun candidat ou manifeste de cette zone ne constitue un contrat CURRENT.
+  Les contrats durables rejoignent leurs owners existants avec le code,
+  sans fiche miroir ni journal permanent d’exécution.
+  - Chaque chantier candidat substantiel possède un dossier autonome
+    `documentation/specs/<chantier>/` contenant les candidats complets ou patches
+    ciblés, la base exacte, le manifeste d’intégrité, les tests, la recette,
+    les décisions et les sources utiles. Ne pas recopier le runtime inchangé.
+    Une petite correction autonome ne nécessite pas de dossier artificiel.
+  - Le prompt exécutable et son ordre résident dans l’onglet privé
+    « spec <nom du chantier> » du classeur actif. Les prérequis obligatoires
+    sont identifiés par ID et chaque lot porte une STOP CONDITION. Les instructions
+    techniques et la recette restent utilisables depuis Git, sans dépendance
+    runtime ni divulgation du classeur.
+  - Les specs ouvertes ont une priorité indicative sur les chantiers ordinaires.
+    La sécurité, les dépendances obligatoires, les writers actifs et les
+    autorisations priment. Un lot bloqué ne déclenche aucun autre lot.
+  - À chaque réception, établir la consommation exacte du candidat, vérifier
+    ses consommateurs et transférer seulement les connaissances durables
+    manquantes vers les owners CURRENT. Retirer les candidats consommés dans
+    le même lot conforme, avec leurs références devenues inutiles. Conserver
+    les éléments encore nécessaires et actualiser leur manifeste.
+  - À réception complète, supprimer le sous-dossier entier, README et manifestes
+    compris. Les décisions futures rejoignent les owners PLAN/CONDITIONAL
+    existants sans activation implicite. Les preuves restent dans Git et les
+    artefacts de validation, sans archive miroir.
+  - Une référence de `documentation/specs/README.md` devenue obsolète peut être
+    corrigée de façon ciblée lors du retrait prouvé du dossier. Préserver le
+    programme historique jusqu’à sa clôture. Après clôture du programme,
+    remplacer l’index par le README court prévu par la politique documentaire.
 - `quarto-templates/` et `_quarto*.yml` : outillage de publication documentaire,
   pas documentation métier.
 

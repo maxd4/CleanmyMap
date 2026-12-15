@@ -6,35 +6,29 @@ domaine gardent leurs propres responsabilités.
 
 ## Backlog opérationnel ChatGPT/Codex
 
-Le [Google Sheets du backlog](https://docs.google.com/spreadsheets/d/1zkoIV-4hx9vU6IkYXzMa_JOyKHKRwTT5NevNV-Fkd6A/edit)
-est le référentiel canonique externe des prompts en attente ou transmis à
-Codex. Ces deux états ne sont pas distingués. Le Google Docs antérieur n’est
-plus une source active. Le classeur ne remplace ni `main`, ni les contrats
-métier, ni la documentation canonique du dépôt.
+Le classeur Google Sheets privé actif et son onglet « Mode d’emploi » constituent
+l’unique file de prompts. Le classeur est identifié par le canal privé autorisé
+du propriétaire. Le dépôt et ses contrats restent la référence du développement.
+Les copies et sauvegardes ne sont jamais des files d’exécution.
 
-Avant de rédiger un prompt, de prendre une décision technique significative
-ou d’intervenir sur un chantier existant, ChatGPT consulte les onglets
-concernés, vérifie les prompts, leurs dépendances et contradictions, puis
-confronte les travaux prévus à l’état actuel de `main`. Privilégier la
-correction d’un prompt existant à l’accumulation de correctifs.
+Avant rédaction ou exécution, consulter le Mode d’emploi, vérifier le classeur
+actif, puis les prompts concernés, leur ordre, leurs prérequis obligatoires par
+ID et leur STOP CONDITION. Confronter les contrats et preuves à `main`.
+Une demande nominative reste limitée au lot demandé.
 
-ChatGPT peut modifier, remplacer ou consolider directement les prompts
-existants dans le classeur en conservant leurs identifiants. Les nouveaux
-prompts sont transmis exclusivement dans la conversation ChatGPT avec un
-identifiant unique et un titre. Leur ajout au backlog relève de l’utilisateur.
-Une instruction obsolète du backlog cède devant une décision explicite plus
-récente de l’utilisateur.
+ChatGPT peut éditer ou ajouter des prompts sur demande explicite du propriétaire,
+en respectant les protections et vérifications du Mode d’emploi. Avant toute
+réécriture, fusion ou modification structurelle, vérifier la sauvegarde native
+horodatée et son contenu selon ce protocole.
+Les agents d’exécution mettent à jour uniquement les colonnes B et C de leurs
+propres lots selon ce protocole. Relire la ligne avant écriture, préserver les
+entrées de suivi et signaler les conflits. Ne pas modifier A, les onglets, les
+protections ou le partage au titre d’une exécution.
 
-Respecter les onglets par chantier, actuellement Empreinte IA, Sécurité et
-SPOGOMI. Chaque cellule de la colonne A contient un prompt complet, sous la
-forme `ID | Titre`, une ligne vide, puis le texte intégral. Aucun statut,
-sous-onglet ou métadonnée supplémentaire n’est requis.
-
-L’absence d’un prompt ne prouve pas sa réalisation. Une modification du
-classeur ne modifie pas une tâche déjà transmise à Codex. Si l’accès est
-indisponible, le signaler et poursuivre à partir des sources accessibles sans
-prétendre avoir consulté le backlog. Ne pas recopier ses contenus dans GitHub,
-rendre le document public ou introduire de dépendance runtime à Google Sheets.
+Ne pas recopier dans Git les prompts, identifiants de backlog, statuts ou
+historiques de suivi. Ne pas publier les liens privés ni créer de dépendance
+runtime à Sheets. Une modification de la file ne change pas une tâche déjà
+transmise et un statut seul ne prouve pas sa réception.
 
 ## Communication
 
