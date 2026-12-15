@@ -239,9 +239,21 @@ test("two Clerk Development accounts share only their authorized organization wo
     await internalVisibility.click();
     await expect(internalVisibility).toBeChecked();
     await expect(page.getByRole("button", { name: "Enregistrer le brouillon" })).toBeVisible();
+    const saveDraft = page.getByRole("button", { name: "Enregistrer le brouillon" });
+    const formValidity = await saveDraft.evaluate((button: HTMLButtonElement) => ({
+      hasForm: Boolean(button.form),
+      invalid: Array.from(button.form?.elements ?? [])
+        .filter((element): element is HTMLInputElement => element instanceof HTMLInputElement && !element.validity.valid)
+        .map(element => element.id || element.name || element.type),
+    }));
+    expect(formValidity).toEqual({ hasForm: true, invalid: [] });
     const internalCreationResponse = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/actions");
-    await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
-    const createdInternalResponse = await internalCreationResponse;
+    await saveDraft.click();
+    const createdInternalResponse = await internalCreationResponse.catch(async () => {
+      const validationFields = await page.locator('[aria-invalid="true"]').evaluateAll(elements => elements.map(element => element.id || element.getAttribute("name") || element.tagName));
+      const formError = await page.getByText(/Indiquez un titre pour enregistrer|Sélectionnez une structure ou un cadre|Indiquez le point de rendez-vous|La lecture du brouillon local/).count();
+      throw new Error(`Action draft did not submit: invalid fields=${JSON.stringify(validationFields)}, known form error=${formError}`);
+    });
     const createdInternalBody = await createdInternalResponse.text();
     expect(createdInternalResponse.status(), createdInternalBody).toBe(201);
     const createdInternal = JSON.parse(createdInternalBody) as { id?: string };
