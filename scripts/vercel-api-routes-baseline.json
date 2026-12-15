@@ -694,6 +694,18 @@
       "reason": "Dépôt et décision des preuves de défi d’une équipe pour un événement SPOGOMI.",
       "costContract": "Limitation de débit, autorisation de l’équipe et de l’événement, validation des médias et mutations limitées à la preuve ciblée.",
       "reviewedAt": "2026-12-03"
+    },
+    {
+      "route": "apps/web/src/app/api/organizations/environmental-reports/public/route.ts",
+      "introducedBy": "289f7b7d411b2291a682c3f4fb9dbaab944f28b4",
+      "reason": "Versioned collective environmental reports with explicit publication and revocation.",
+      "costContract": "Private/no-store for membership data; public reads return only the currently authorized aggregate."
+    },
+    {
+      "route": "apps/web/src/app/api/organizations/environmental-reports/route.ts",
+      "introducedBy": "289f7b7d411b2291a682c3f4fb9dbaab944f28b4",
+      "reason": "Versioned collective environmental reports with explicit publication and revocation.",
+      "costContract": "Private/no-store for membership data; public reads return only the currently authorized aggregate."
     }
   ],
   "apiRoutes": [
@@ -854,6 +866,8 @@
     "apps/web/src/app/api/mobile/actions/route.ts",
     "apps/web/src/app/api/newsletter/subscribe/route.ts",
     "apps/web/src/app/api/notifications/preferences/route.ts",
+    "apps/web/src/app/api/organizations/environmental-reports/public/route.ts",
+    "apps/web/src/app/api/organizations/environmental-reports/route.ts",
     "apps/web/src/app/api/organizations/route.ts",
     "apps/web/src/app/api/parcours/brigade-verte/route.ts",
     "apps/web/src/app/api/partners/onboarding-requests/route.ts",

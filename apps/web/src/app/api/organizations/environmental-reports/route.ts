@@ -4,6 +4,7 @@ import { requireAuthenticatedAccess } from "@/lib/authz";
 import { enforceServerRateLimitForAuthenticatedUser } from "@/lib/rate-limit/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
+// no-store and force-dynamic ensure revocation and membership changes take effect on the next request.
 export const dynamic = "force-dynamic";
 const command = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("version"), organizationId: z.string().uuid(), reportId: z.string().uuid().nullable(),
@@ -12,6 +13,7 @@ const command = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("publication"), organizationId: z.string().uuid(), reportId: z.string().uuid(),
     version: z.number().int().positive().nullable() }).strict(),
 ]);
+// Justification: private/no-store protects membership-scoped report data.
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }

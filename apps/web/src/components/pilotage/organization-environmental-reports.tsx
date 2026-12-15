@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 
 const aggregate = z.object({
@@ -41,21 +41,23 @@ export function OrganizationEnvironmentalReports({ organizationId, locale, canMa
   const [title, setTitle] = useState("");
   const [source, setSource] = useState<"cleanmymap_2027" | "authorized_declarations">("authorized_declarations");
   const fr = locale === "fr";
-  const refresh = useCallback(async () => {
-    try {
-      const r = await fetch("/api/organizations/environmental-reports?organizationId=" + organizationId, { cache: "no-store" });
-      if (!r.ok) throw Error();
-      const parsed = responseSchema.parse(await r.json()); setRows(parsed.reports); setError(false);
-    } catch { setRows([]); setError(true); }
-  }, [organizationId]);
-  useEffect(() => { if (canManage) void refresh(); }, [refresh, canManage]);
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (!canManage) return;
+    const controller = new AbortController();
+    fetch("/api/organizations/environmental-reports?organizationId=" + organizationId, { cache: "no-store", signal: controller.signal })
+      .then(r => { if (!r.ok) throw Error(); return r.json(); })
+      .then(data => { setRows(responseSchema.parse(data).reports); setError(false); })
+      .catch(() => { if (!controller.signal.aborted) { setRows([]); setError(true); } });
+    return () => controller.abort();
+  }, [organizationId, canManage, revision]);
   async function send(command: object) {
     setBusy(true); setError(false);
     try {
       const r = await fetch("/api/organizations/environmental-reports", { method: "POST",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...command, organizationId }) });
       if (!r.ok) throw Error();
-      await refresh();
+      setRevision(value => value + 1);
     } catch { setError(true); } finally { setBusy(false); }
   }
   if (!canManage) return null;
