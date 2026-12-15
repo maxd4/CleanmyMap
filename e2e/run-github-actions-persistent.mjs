@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { readFileNoFollow } from "../scripts/ci/safe-paths.mjs";
+import { assertE2eCampaignAllowed } from "../scripts/ci/e2e-campaign-policy.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -298,6 +299,7 @@ export async function assertUnmappedSpecsExecutedInReport(
 }
 
 async function runPersistentE2E() {
+  assertE2eCampaignAllowed();
   assertClerkDevelopmentSecrets();
   const projects = resolvePersistentProjects();
   const testFiles = resolvePersistentTestFiles(process.env.PLAYWRIGHT_TEST_FILES, projects);

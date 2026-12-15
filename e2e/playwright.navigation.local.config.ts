@@ -1,4 +1,7 @@
 import path from "node:path";
+import { assertE2eCampaignAllowed } from "../scripts/ci/e2e-campaign-policy.mjs";
+
+if (!process.argv.includes("--list")) assertE2eCampaignAllowed();
 import { defineConfig, devices } from "@playwright/test";
 import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
 

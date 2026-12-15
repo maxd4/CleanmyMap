@@ -15,6 +15,7 @@ import {
 } from "./spogomi-cachan-local-app.mjs";
 import { operationalInstantAt, teamSubmissionIdempotencyKey } from "./spogomi-cachan-inputs.mjs";
 import { assertManifestFormation, buildManifestFormation } from "./spogomi-cachan-formation.mjs";
+import { assertE2eCampaignAllowed, resolveE2eCampaignPolicy } from "../scripts/ci/e2e-campaign-policy.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const fixtureRoot = path.join(root, "documentation", "features", "spogomi-references", "fixtures");
@@ -30,7 +31,13 @@ const observerId = "synthetic-cachan-integration-observer";
 const operationalDate = process.env.SPOGOMI_OPERATIONAL_DATE ?? "2030-06-01";
 const marker = "DEMONSTRATION / NON OFFICIEL";
 const steps = [];
-const runBrowserScenario = process.env.CMM_SPOGOMI_RUN_BROWSER !== "false";
+const browserPolicy = resolveE2eCampaignPolicy({
+  eventName: "workflow_dispatch",
+  ownerAuthorization: process.env.CMM_E2E_OWNER_AUTHORIZATION,
+});
+const runBrowserScenario = process.env.CMM_SPOGOMI_RUN_BROWSER === "true"
+  || (process.env.CMM_SPOGOMI_RUN_BROWSER !== "false" && !browserPolicy.suspended);
+if (runBrowserScenario) assertE2eCampaignAllowed();
 let ownerServer = null;
 let observerServer = null;
 let createdEventId = null;

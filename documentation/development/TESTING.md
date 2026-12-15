@@ -47,15 +47,19 @@ Lorsqu'un déploiement Production est demandé, suivre
 `documentation/operations/runbook-deploiement.md` et réutiliser les preuves CI
 du SHA publié; aucun pipeline DEPLOY local ne le conditionne.
 
-### Suspension temporaire des campagnes E2E automatiques
+### Suspension temporaire des campagnes E2E
 
 Du 13 décembre 2026 au 13 mars 2027 inclus, `scripts/ci/e2e-campaign-policy.mjs`
-suspend les campagnes E2E applicatives automatiques déclenchées par un push et
-la campagne E2E complète hebdomadaire. Le plan du workflow indique
-`SUSPENDED / NOT_RUN`; cette campagne n'est ni exécutée ni présentée comme
-`PASS`. La règle expire après le 13 mars 2027 et les déclenchements automatiques
-reprennent sans modification manuelle. Les dispatchs manuels `DEVELOPMENT`,
-`FULL` et `RELEASE` restent disponibles.
+suspend les campagnes E2E applicatives automatiques et manuelles, y compris
+les scénarios ciblés et relances. Le plan indique `SUSPENDED / NOT_RUN`.
+Une demande explicite du propriétaire portant sur les E2E est nécessaire pour
+une exception, y compris en `FULL` ou `RELEASE`. Le dispatch exige une
+référence à cette demande et vérifie l'identité du propriétaire du dépôt.
+En local, l'autorisation doit être fournie par le propriétaire dans
+`CMM_E2E_OWNER_AUTHORIZATION` avec sa référence. Les agents ne doivent jamais
+la créer eux-mêmes ni contourner la suspension par une autre commande ou
+campagne. La règle expire après le 13 mars 2027 UTC et les suites reprennent
+automatiquement.
 
 Cette suspension ne désactive pas typecheck, ESLint, build, tests unitaires ou
 métier ciblés, audits CodeQL/sécurité/gouvernance, preuves PostgreSQL/RLS/RPC/
@@ -63,6 +67,12 @@ concurrence/intégrité des migrations, portabilité des scripts ni tests
 SPOGOMI indépendants de Playwright. Les changements sensibles gardent leurs
 preuves comportementales adaptées au risque. Une obligation E2E ne doit plus
 être ajoutée systématiquement aux critères de clôture des lots de développement.
+Privilégier des tests unitaires, comportementaux et d'intégration rapides qui
+exercent les transitions, refus et cas limites du périmètre, en respectant la
+politique de couverture existante. Les preuves E2E complémentaires ne bloquent
+ni commit, ni push, ni convergence Supabase, ni clôture d'un lot DEVELOPMENT.
+Conserver tout `FAIL` réellement observé et distinguer sa réception différée
+de l'état `SUSPENDED / NOT_RUN` des campagnes non exécutées.
 
 Les preuves `PASS`, `FAIL`, `BLOCKED`, `PENDING` et `NOT_RUN` restent
 identifiables. Une preuve absente ou non exécutée n'est pas un succès. En cas

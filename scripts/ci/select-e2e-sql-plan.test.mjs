@@ -81,7 +81,7 @@ test("SPOGOMI helper changes retain business integration and leave browser suspe
   assert.doesNotMatch(lane, /playwright install|start-supabase|require-clerk|SUPABASE_SERVICE_ROLE_KEY/i);
 });
 
-test("weekly campaign is suspended but manual DEVELOPMENT and FULL/RELEASE remain executable", () => {
+test("weekly, manual and targeted campaigns require explicit owner authorization during suspension", () => {
   const schedule = planE2eAndSql({ eventName: "schedule", now: "2027-02-01T12:00:00Z" });
   assert.equal(schedule.e2e_campaign_status, "SUSPENDED");
   assert.equal(schedule.e2e_status, "NOT_RUN");
@@ -95,14 +95,25 @@ test("weekly campaign is suspended but manual DEVELOPMENT and FULL/RELEASE remai
     activeE2eFiles: ["e2e/action-sharing.spec.ts"],
     now: "2027-02-01T12:00:00Z",
   });
-  assert.equal(manualDevelopment.e2e_should_run, true);
-  assert.equal(manualDevelopment.e2e_campaign_status, "");
+  assert.equal(manualDevelopment.e2e_should_run, false);
+  assert.equal(manualDevelopment.e2e_campaign_status, "SUSPENDED");
+  assert.equal(manualDevelopment.e2e_status, "NOT_RUN");
+  const authorized = planE2eAndSql({
+    eventName: "workflow_dispatch", validationMode: "DEVELOPMENT",
+    targetE2eFiles: ["e2e/action-sharing.spec.ts"], activeE2eFiles: ["e2e/action-sharing.spec.ts"],
+    ownerE2eAuthorization: "owner request", now: "2027-02-01T12:00:00Z",
+  });
+  assert.equal(authorized.run_persistent_e2e, true);
 
   for (const validationMode of ["FULL", "RELEASE"]) {
     const explicit = planE2eAndSql({ eventName: "workflow_dispatch", validationMode, now: "2027-02-01T12:00:00Z" });
-    assert.equal(explicit.e2e_should_run, true);
-    assert.equal(explicit.run_persistent_e2e, true);
-    assert.equal(explicit.run_spogomi_browser, true);
+    assert.equal(explicit.e2e_should_run, false);
+    assert.equal(explicit.run_persistent_e2e, false);
+    assert.equal(explicit.run_spogomi_browser, false);
+    assert.equal(explicit.sql_should_run, true);
+    const authorized = planE2eAndSql({ eventName: "workflow_dispatch", validationMode,
+      ownerE2eAuthorization: "owner request", now: "2027-02-01T12:00:00Z" });
+    assert.equal(authorized.run_persistent_e2e, true);
   }
 });
 
@@ -135,9 +146,9 @@ test("SPOGOMI business integration stays selected while only its browser step is
   assert.equal(after.run_spogomi_browser, true);
 
   const manual = planE2eAndSql({ eventName: "workflow_dispatch", validationMode: "DEVELOPMENT", changedFiles, now: "2027-01-15T12:00:00Z" });
-  assert.equal(manual.e2e_campaign_status, "");
+  assert.equal(manual.e2e_campaign_status, "SUSPENDED");
   assert.equal(manual.run_spogomi_integration, true);
-  assert.equal(manual.run_spogomi_browser, true);
+  assert.equal(manual.run_spogomi_browser, false);
 
   const workflow = fs.readFileSync(path.resolve(import.meta.dirname, "../../.github/workflows/e2e-supabase.yml"), "utf8");
   assert.match(workflow, /needs\.plan\.outputs\.run_spogomi_browser == 'true'.*playwright_cache/s);

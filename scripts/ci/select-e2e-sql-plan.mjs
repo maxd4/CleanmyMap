@@ -531,6 +531,7 @@ export function planE2eAndSql(options = {}) {
   const policy = resolveE2eCampaignPolicy({
     eventName: options.eventName,
     now: options.now,
+    ownerAuthorization: options.ownerE2eAuthorization,
   });
   const shouldSuspend = policy.suspended && (options.eventName === "schedule" || plan.e2e_should_run);
   if (!shouldSuspend) {
@@ -668,7 +669,7 @@ function writeGithubSummary(plan) {
   if (!summaryPath || plan.e2e_campaign_status !== "SUSPENDED") return;
   fs.appendFileSync(
     summaryPath,
-    `## Application E2E campaign\n\n**SUSPENDED / NOT_RUN** — automatic browser campaign paused through ${plan.e2e_suspension_end_date} (UTC). No application browser campaign was executed. Independently selected SPOGOMI HTTP/PostgreSQL integration can still run; its result is reported separately from this campaign.\n\nSQL proof selection, SPOGOMI helper tests, and portable script checks remain independent.\n`,
+    `## Application E2E campaign\n\n**SUSPENDED / NOT_RUN** — browser campaign paused through ${plan.e2e_suspension_end_date} (UTC). Independently selected SPOGOMI HTTP/PostgreSQL integration can still run; its result is reported separately.\n\nSQL proof selection, SPOGOMI helper tests, and portable script checks remain independent.\n`,
     "utf8",
   );
 }
@@ -712,7 +713,7 @@ function main() {
   const proofTargetsByMigration = new Map(migrationProofPlan.requiredByMigration.map(({ migrationId, proofPaths }) => [migrationId, proofPaths]));
   const migrationProofFilesByFile = Object.fromEntries(changedMigrationAnalyses
     .map(([file, analysis]) => [file, proofTargetsByMigration.get(analysis.id) ?? []]));
-  const plan = planE2eAndSql({ changedFiles, activeE2eFiles, targetE2eFiles, targetSqlFiles, eventName, validationMode, manualProofMode, scopeUncertain, migrationRiskByFile, migrationProofFilesByFile, now: new Date() });
+  const plan = planE2eAndSql({ changedFiles, activeE2eFiles, targetE2eFiles, targetSqlFiles, eventName, validationMode, manualProofMode, scopeUncertain, migrationRiskByFile, migrationProofFilesByFile, ownerE2eAuthorization: process.env.CMM_E2E_OWNER_AUTHORIZATION, now: new Date() });
   const inputsDigest = computeContentDigest(candidateSha);
   const outputs = {
     ...plan,

@@ -110,13 +110,17 @@ l'invalidation des preuves devenues obsolètes.
 Choisir les tests et contrôles à partir de la surface d'impact transitive, des
 responsabilités touchées et des contrats modifiés, et non des seuls fichiers
 édités. Un chantier transversal couvre les contrôles de gouvernance, les contrats
-scientifiques, les tests comportementaux et les parcours E2E concernés.
-Une campagne E2E applicative n'est pas une obligation systématique pour les
-lots `DEVELOPMENT` : la politique centralisée dans
-`scripts/ci/e2e-campaign-policy.mjs` suspend les campagnes automatiques des
-push et la campagne hebdomadaire du 13 décembre 2026 au 13 mars 2027 inclus.
-Le plan les marque `SUSPENDED / NOT_RUN`; les commandes manuelles et les modes
-`FULL`/`RELEASE` restent disponibles. Les contrôles ciblés maintenus, notamment
+scientifiques et les tests comportementaux concernés. Les parcours E2E suivent
+la suspension et les conditions d'autorisation ci-dessous.
+La politique centralisée dans `scripts/ci/e2e-campaign-policy.mjs` suspend les
+campagnes E2E du 13 décembre 2026 au 13 mars 2027 inclus, y compris les
+dispatchs manuels, scénarios ciblés et relances de jobs. Seule une demande
+explicite du propriétaire portant sur les E2E autorise une exception. Les agents
+ne doivent pas contourner la suspension par une commande locale, un autre
+workflow ou une campagne alternative, ni fournir eux-mêmes une autorisation.
+Les campagnes suspendues sont `SUSPENDED / NOT_RUN`. Les preuves E2E
+complémentaires ne conditionnent ni commit, ni push, ni convergence Supabase,
+ni clôture des lots `DEVELOPMENT`. Les contrôles ciblés maintenus, notamment
 les preuves PostgreSQL/RLS/concurrence et les intégrations indépendantes de
 Playwright, restent proportionnés au risque.
 Commencer par la validation ciblée et élargir si un impact partagé ou un résultat

@@ -26,6 +26,11 @@ on:
         required: false
         default: ""
         type: string
+      owner_e2e_authorization:
+        description: "Explicit owner request reference for E2E during suspension"
+        required: false
+        default: ""
+        type: string
   push:
     branches:
       - main
@@ -326,6 +331,7 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           VALIDATION_MODE: ${{ inputs.validation_mode }}
           TARGET_E2E_FILES: ${{ inputs.target_e2e_files }}
+          CMM_E2E_OWNER_AUTHORIZATION: ${{ github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.owner_e2e_authorization || '' }}
         run: node scripts/ci/select-e2e-sql-plan.mjs
 
   script-portability:
@@ -437,6 +443,8 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    env:
+      CMM_E2E_OWNER_AUTHORIZATION: ${{ github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.owner_e2e_authorization || '' }}
 
     steps:
       - name: Checkout

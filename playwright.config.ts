@@ -1,5 +1,8 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { assertE2eCampaignAllowed } from "./scripts/ci/e2e-campaign-policy.mjs";
+
+if (!process.argv.includes("--list")) assertE2eCampaignAllowed();
 import { createRejectedCookieConsentStorageState } from "./e2e/browser-validation-consent.mjs";
 import { loadWebEnvironment } from "./e2e/clerk-environment.mjs";
 import { buildClerkCampaignId, resolveClerkExecutionId, resolveClerkRunArtifacts } from "./e2e/clerk-lifecycle.mjs";

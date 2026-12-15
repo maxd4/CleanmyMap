@@ -35,7 +35,10 @@ identique déjà réussie sur le même SHA sans justification liée au candidat 
 réserver les audits globaux aux changements transversaux. La relecture de
 `main`, des règles scoped, du code et des tests concernés reste obligatoire.
 
-Après un échec CI/Playwright/SQL, utiliser d'abord le diagnostic structuré et
+Après un échec CI/Playwright/SQL, utiliser d'abord le diagnostic structuré.
+Pendant la suspension E2E, conserver les échecs et différer la réception
+navigateur sauf demande explicite du propriétaire portant sur les E2E.
+Les preuves SQL restent exécutables. Hors suspension,
 rejouer le plus petit scénario sélectionné par les owners E2E/SQL existants,
 avec son setup et ses dépendances requis. Les échecs de démarrage, de DB,
 d'authentification ou de découverte de tests sont traités avant les assertions
@@ -48,7 +51,7 @@ causale distincte et son indice avant toute relance. Le registre est local,
 ignoré par Git, et ne remplace aucune preuve ni aucun contrôle du hook ou de la
 CI. Étendre les contrôles après réussite ciblée uniquement si le risque ou le
 résultat l'exige, puis valider les obligations applicables sur le candidat
-exact. Les campagnes E2E applicatives automatiques sur push et hebdomadaires
+exact. Les campagnes E2E applicatives automatiques et manuelles
 sont `SUSPENDED / NOT_RUN` du 13 décembre 2026 au 13 mars 2027 inclus; cette
 règle ne réduit pas les preuves SQL, sécurité, intégrité, portabilité ou les
 validations comportementales proportionnées. Maintenir la politique V8

@@ -1,10 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { assertE2eCampaignAllowed } from "../scripts/ci/e2e-campaign-policy.mjs";
 import { createRejectedCookieConsentStorageState } from "./browser-validation-consent.mjs";
 import { loadWebEnvironment } from "./clerk-environment.mjs";
 import { buildClerkCampaignId, resolveClerkExecutionId, resolveClerkRunArtifacts } from "./clerk-lifecycle.mjs";
 
+if (!process.argv.includes("--list")) assertE2eCampaignAllowed();
 const clerkEnvironmentSource = loadWebEnvironment();
 console.log(`CLERK_ENV_SOURCE=${clerkEnvironmentSource.envFileSource}; keyPair=${clerkEnvironmentSource.clerkKeySource}`);
 const baseURL = process.env.CMM_VISUAL_PILOT_BASE_URL ?? "http://localhost:3000";

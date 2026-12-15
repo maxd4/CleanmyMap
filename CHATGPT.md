@@ -47,12 +47,14 @@ validations ciblées selon le changement et réutiliser les preuves compatibles.
 `FULL` est réservé à une demande explicite d'audit global. Les corrections de
 dette technique, audits généraux et réception de release n'entrent pas
 automatiquement dans un lot produit.
-Les campagnes E2E applicatives automatiques sur push et la campagne complète
-hebdomadaire sont suspendues du 13 décembre 2026 au 13 mars 2027 inclus par
-`scripts/ci/e2e-campaign-policy.mjs`. Ne pas demander systématiquement de
-campagne E2E pour clôturer un lot `DEVELOPMENT`; garder les validations
-comportementales ciblées et les contrôles de sécurité/intégrité adaptés au
-risque. Les commandes manuelles et `FULL`/`RELEASE` restent disponibles.
+Les campagnes E2E sont suspendues du 13 décembre 2026 au 13 mars 2027 inclus
+par `scripts/ci/e2e-campaign-policy.mjs`, y compris les dispatchs manuels,
+scénarios ciblés et relances. Seule une demande explicite du propriétaire
+portant sur les E2E autorise une exception. Aucun contournement local ou par
+workflow alternatif n'est permis. Les E2E complémentaires ne bloquent pas les
+lots `DEVELOPMENT`, leur publication ou la convergence Supabase. Conserver les
+échecs observés et renforcer les tests comportementaux rapides ainsi que les
+preuves impératives de sécurité et d'intégrité.
 
 ## Contribution et coordination
 
