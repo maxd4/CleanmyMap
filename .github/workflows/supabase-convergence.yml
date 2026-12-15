@@ -7,6 +7,19 @@ concurrency:
   cancel-in-progress: false
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/supabase/migrations/**"
+      - ".github/workflows/supabase-convergence.yml"
+      - "scripts/ci/supabase-convergence-automation*"
+      - "scripts/ci/supabase-convergence-gate.mjs"
+      - "scripts/ci/supabase-migration-preflight*"
+      - "scripts/ci/supabase-migration-approvals.json"
+  workflow_run:
+    workflows: ["supabase-sql-proof-ephemeral", "Supabase encrypted backup"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: "15 3 * * *"
@@ -16,20 +29,26 @@ env:
   SUPABASE_PROJECT_REF: trktzkgujgpgsgkoyndn
 
 jobs:
-  monitor:
-    name: Monitor read-only Supabase convergence
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+  converge:
+    name: Apply verified canonical migration queue
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     environment: supabase-production
     permissions:
       contents: read
+      actions: write
+      issues: write
 
     steps:
       - name: Checkout trusted main control source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.sha }}
+          ref: main
           fetch-depth: 0
           persist-credentials: false
 
@@ -43,58 +62,30 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Link the verified Supabase project
+        id: link
+        continue-on-error: true
         working-directory: apps/web
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
-          if [ -z "${SUPABASE_DB_PASSWORD:-}" ]; then
-            echo "SUPABASE_DB_PASSWORD is required for the linked PostgreSQL read-only checks; configure the existing protected secret before retrying."
-            exit 1
-          fi
+          set -euo pipefail
+          test -n "${SUPABASE_ACCESS_TOKEN:-}"
+          test -n "${SUPABASE_DB_PASSWORD:-}"
           npx supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
 
-      - name: Run read-only convergence preflight
-        id: preflight
+      - name: Reconcile, verify evidence and apply when ready
+        if: steps.link.outcome == 'success'
         env:
+          GH_TOKEN: ${{ github.token }}
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: |
-          set +e
-          npm run supabase:migration:preflight -- --dry-run > "$RUNNER_TEMP/supabase-preflight.log" 2>&1
-          preflight_exit=$?
-          set -e
-          cat "$RUNNER_TEMP/supabase-preflight.log"
-          status=$(sed -n 's/^PREFLIGHT_STATUS: //p' "$RUNNER_TEMP/supabase-preflight.log" | tail -n 1)
-          first=$(sed -n 's/^FIRST_BLOCKING_MIGRATION: //p' "$RUNNER_TEMP/supabase-preflight.log" | tail -n 1)
-          action=$(sed -n 's/^ACTION_REQUIRED: //p' "$RUNNER_TEMP/supabase-preflight.log" | tail -n 1)
-          pending_count=$(sed -n 's/^PENDING_MIGRATIONS: //p' "$RUNNER_TEMP/supabase-preflight.log" | tail -n 1)
-          oldest_pending=$(sed -n 's/^PENDING: //p' "$RUNNER_TEMP/supabase-preflight.log" | head -n 1)
-          oldest_pending=${oldest_pending:-NONE}
-          oldest_age_days=NOT_APPLICABLE
-          if [[ "$oldest_pending" =~ ^[0-9]{14}$ ]]; then
-            oldest_date="${oldest_pending:0:4}-${oldest_pending:4:2}-${oldest_pending:6:2}"
-            if oldest_epoch=$(date -u -d "$oldest_date" +%s 2>/dev/null); then
-              now_epoch=$(date -u +%s)
-              oldest_age_days=$(((now_epoch - oldest_epoch) / 86400))
-              if (( oldest_age_days < 0 )); then oldest_age_days=0; fi
-            else
-              oldest_age_days=UNKNOWN
-            fi
-          fi
-          {
-            echo "## Supabase migration convergence (read-only)"
-            echo "- Status: \`$status\`"
-            echo "- Pending migrations: \`${pending_count:-UNKNOWN}\`"
-            echo "- Oldest pending migration: \`$oldest_pending\` (\`${oldest_age_days}\` days)"
-            echo "- First blocking migration: \`${first:-NONE}\`"
-            echo "- Required action: ${action:-not reported}"
-            echo "- Remote writes: \`NONE\` (canonical application via linked Supabase CLI)"
-          } >> "$GITHUB_STEP_SUMMARY"
-          node scripts/ci/supabase-convergence-postflight.mjs "$GITHUB_EVENT_NAME" "$status" "$preflight_exit"
+        run: node scripts/ci/supabase-convergence-automation.mjs
 
-      - name: Verify migration trees and critical SQL contracts
+      - name: Report a failed project link
+        if: steps.link.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          npm run audit:supabase-migration-trees
-          node --test scripts/ci/supabase-migration-preflight.test.mjs scripts/audits/audit-supabase-migration-trees.test.mjs
-          npm run test -w apps/web -- src/lib/supabase/migration-contracts/action-rides-transactions-migration.test.ts src/lib/supabase/migration-contracts/public-action-map-reconstruction-projection.test.ts
+          node scripts/ci/supabase-convergence-automation.mjs --report-link-failure
+          exit 1

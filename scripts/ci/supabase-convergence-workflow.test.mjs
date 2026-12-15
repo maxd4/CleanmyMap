@@ -67,18 +67,18 @@ function passingEvidence(overrides = {}) {
   };
 }
 
-test("Supabase convergence workflow is read-only monitoring without remote writes", () => {
-  assert.doesNotMatch(workflow, /^\s+push:/m);
-  assert.doesNotMatch(workflow, /workflow_run:/);
-  assert.doesNotMatch(workflow, /pull_request:/);
-  assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /schedule:/);
-  assert.match(workflow, /permissions:\s*\{\}/);
-  assert.match(workflow, /group:\s*supabase-production-migrations/);
-  assert.match(workflow, /cancel-in-progress:\s*false/);
-  assert.match(workflow, /environment:\s*supabase-production/);
-  assert.match(workflow, /Checkout trusted main control source[\s\S]*?ref: \$\{\{ github\.sha \}\}/);
-  assert.doesNotMatch(workflow, /db push --linked --yes/);
+test("Supabase convergence is serialized and restricted to trusted main", () => {
+  const config = yaml.load(workflow);
+  assert.deepEqual(config.concurrency, { group: "supabase-production-migrations", "cancel-in-progress": false });
+  assert.deepEqual(config.on.push.branches, ["main"]);
+  assert.ok(config.on.push.paths.includes("apps/web/supabase/migrations/**"));
+  assert.deepEqual(config.on.workflow_run.workflows, ["supabase-sql-proof-ephemeral", "Supabase encrypted backup"]);
+  assert.ok(config.on.schedule && Object.hasOwn(config.on, "workflow_dispatch"));
+  assert.equal(config.on.pull_request, undefined);
+  assert.equal(config.jobs.converge.environment, "supabase-production");
+  assert.match(config.jobs.converge.if, /refs\/heads\/main/);
+  assert.match(config.jobs.converge.if, /head_repository.full_name == github.repository/);
+  assert.match(workflow, /ref: main/);
   assert.doesNotMatch(workflow, /migration repair|db reset|CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION/i);
 });
 
@@ -149,29 +149,13 @@ test("manual migration isolation is read-only and cannot attest convergence", ()
   assert.match(fs.readFileSync(path.join(repositoryRoot, "scripts", "ci", "supabase-convergence-gate.mjs"), "utf8"), /proofMode === "DIAGNOSTIC"/);
 });
 
-test("production secrets are scoped to the protected non-PR read-only monitoring job", () => {
-  assert.match(workflow, /SUPABASE_ACCESS_TOKEN:\s*\$\{\{ secrets\.SUPABASE_ACCESS_TOKEN \}\}/);
-  assert.match(workflow, /SUPABASE_DB_PASSWORD:\s*\$\{\{ secrets\.SUPABASE_DB_PASSWORD \}\}/);
-  assert.match(workflow, /SUPABASE_DB_PASSWORD is required for the linked PostgreSQL read-only checks/);
+test("protected job delegates application to the canonical guarded automation", () => {
+  assert.match(workflow, /SUPABASE_ACCESS_TOKEN: \$\{\{ secrets\.SUPABASE_ACCESS_TOKEN \}\}/);
+  assert.match(workflow, /SUPABASE_DB_PASSWORD: \$\{\{ secrets\.SUPABASE_DB_PASSWORD \}\}/);
+  assert.match(workflow, /node scripts\/ci\/supabase-convergence-automation\.mjs/);
+  assert.match(workflow, /issues: write/);
+  assert.match(workflow, /actions: write/);
   assert.doesNotMatch(workflow, /VERCEL_TOKEN|resolve-vercel-runtime-proof|--runtime-proof=/);
-  assert.match(workflow, /supabase:migration:preflight -- --dry-run/);
-  assert.match(workflow, /Run read-only convergence preflight[\s\S]*?SUPABASE_DB_PASSWORD:\s*\$\{\{ secrets\.SUPABASE_DB_PASSWORD \}\}/);
-});
-
-test("read-only convergence summary reports pending count and age of the oldest pending migration", () => {
-  assert.match(workflow, /PENDING_MIGRATIONS: \/\/p/);
-  assert.match(workflow, /PENDING: \/\/p/);
-  assert.match(workflow, /Oldest pending migration/);
-  assert.match(workflow, /oldest_age_days=\$\(\(\(now_epoch - oldest_epoch\) \/ 86400\)\)/);
-  assert.match(workflow, /Pending migrations:.*pending_count:-UNKNOWN/s);
-});
-
-test("the workflow verifies migration trees and critical static contracts without running pgTAP remotely", () => {
-  assert.match(workflow, /supabase-convergence-postflight\.mjs "\$GITHUB_EVENT_NAME" "\$status" "\$preflight_exit"/);
-  assert.match(workflow, /audit:supabase-migration-trees/);
-  assert.match(workflow, /action-rides-transactions-migration\.test\.ts/);
-  assert.match(workflow, /public-action-map-reconstruction-projection\.test\.ts/);
-  assert.doesNotMatch(workflow, /run-supabase-sql-proof\.mjs/);
 });
 
 test("read-only convergence monitoring accepts ALIGNED and READY_TO_APPLY while blocking BLOCKED and DIVERGED", () => {

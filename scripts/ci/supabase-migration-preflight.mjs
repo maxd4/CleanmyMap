@@ -12,7 +12,7 @@ import {
   runSupabase,
 } from "./audit-supabase-release.mjs";
 import { findRlsContractFindings } from "../../apps/web/scripts/supabase-security-advisors.mjs";
-import { classifyMigrationSql, findSqlContractCompatibilityIssues, splitSqlStatements, stripSqlComments } from "./supabase-migration-sql.mjs";
+import { classifyMigrationSql, findSqlContractCompatibilityIssues, reviewedMigrationApprovals, splitSqlStatements, stripSqlComments } from "./supabase-migration-sql.mjs";
 import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
 import { inventorySqlProofs, SQL_PROOF_OBJECTS } from "./run-supabase-sql-proof.mjs";
 import { CANONICAL_PROOF_INPUTS } from "./supabase-sql-proof-lifecycle.mjs";
@@ -365,7 +365,12 @@ export function proofFilesForMigration(analysis, root = repoRoot, providedInvent
 export function resolveSqlProofPlan(analyses = [], { root = repoRoot, extraProofPaths = [] } = {}) {
   const inventory = inventorySqlProofs(root);
   const requiredByMigration = analyses.map((analysis) => {
-    const declared = (analysis.approval?.proofs ?? []).map((proof) => proof.path);
+    const scopedContract = reviewedMigrationApprovals.find((entry) => entry.kind === "SCOPED_INTEGRATION_CONTRACT"
+      && entry.id === analysis.id && entry.path === `apps/web/supabase/migrations/${analysis.file}`
+      && entry.sha256 === analysis.sqlSha256 && typeof entry.justification === "string" && entry.justification.trim()
+      && Array.isArray(entry.proofs) && entry.proofs.length > 0
+      && entry.proofs.every((proof) => typeof proof.path === "string" && /^[0-9a-f]{64}$/i.test(proof.sha256)));
+    const declared = (scopedContract?.proofs ?? analysis.approval?.proofs ?? []).map((proof) => proof.path);
     const proofPaths = [...new Set([...(declared.length > 0 ? declared : proofFilesForMigration(analysis, root, inventory)), ...extraProofPaths])].sort();
     return { migrationId: analysis.id ?? "UNKNOWN_MIGRATION", proofPaths };
   });

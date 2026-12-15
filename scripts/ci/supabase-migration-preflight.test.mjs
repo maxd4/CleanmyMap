@@ -13,6 +13,17 @@ function alignedHistory(localIds = ["20261113000001", "20261114000001"], remoteI
   return { localIds, remoteIds, pending: localIds.slice(remoteIds.length), aligned: remoteIds.every((id, index) => id === localIds[index]) };
 }
 
+test("scopes sensitive proof only for the exact reviewed migration content", () => {
+  const migrations = readLocalMigrations().filter((entry) => ["20261223000001", "20261224000001"].includes(entry.id));
+  const plan = resolveSqlProofPlan(migrations);
+  assert.equal(plan.requiredByMigration.length, 2);
+  assert.ok(plan.requiredByMigration[0].proofPaths.includes("apps/web/supabase/tests/personal-ai-scoped-links.pgtap.sql"));
+  assert.ok(plan.requiredByMigration[1].proofPaths.includes("apps/web/supabase/tests/personal-ai-unified-persistence.pgtap.sql"));
+  assert.ok(plan.requiredTargets.includes("e2e/personal-ai-write-concurrency.mjs"));
+  const changed = resolveSqlProofPlan([{ ...migrations[0], sqlSha256: "0".repeat(64) }]);
+  assert.ok(changed.requiredTargets.length > plan.requiredByMigration[0].proofPaths.length);
+});
+
 const readyContext = { projectRef: "a".repeat(20), projectMatched: true, authSource: "NATIVE_CREDENTIAL_STORE" };
 
 test("reads multiple explicitly supplied SQL evidence artifacts without falling back when one is missing", () => {

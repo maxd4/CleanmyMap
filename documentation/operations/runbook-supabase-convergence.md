@@ -9,11 +9,13 @@ sont conformes ; aucune confirmation supplémentaire n'est demandée. Une
 précondition manquante ou une erreur d'application maintient uniquement la file
 concernée en attente jusqu'à résolution, puis le cycle reprend automatiquement.
 
-Le workflow `.github/workflows/supabase-convergence.yml` est un mécanisme de
-**surveillance strictement read-only** (`workflow_dispatch` et `schedule`
-quotidien). Il n'applique jamais de migration sur la base distante et ne dépend
-d'aucun `workflow_run` ni d'aucune égalité entre un SHA testé et le `HEAD`
-courant de `main`.
+Le workflow `.github/workflows/supabase-convergence.yml` applique la file
+canonique publiée dans l'environnement protégé `supabase-production`. Il se
+déclenche sur publication de migrations ou de ses contrôles, à la fin des
+preuves SQL ou de la sauvegarde, quotidiennement à 03:15 UTC et sur demande.
+Les applications sont sérialisées. Le workflow vérifie le projet, l'historique,
+les preuves obligatoires et la stabilité de `main` avant l'appel à la CLI liée.
+Il utilise les secrets existants de l'environnement protégé.
 
 Les workflows `.github/workflows/supabase-sql-proof.yml`
 (`supabase-sql-proof-ephemeral`), `.github/workflows/e2e-supabase.yml`
@@ -26,8 +28,9 @@ déclenchent pas de reconstruction PostgreSQL.
 
 ## 1. Procédure canonique d'application par CLI liée
 
-Après publication des migrations sur `main`, Codex applique la file selon cette
-séquence sérialisée :
+Après publication des migrations sur `main`, le workflow applique la file
+selon cette séquence sérialisée. Les commandes ci-dessous permettent le diagnostic
+et la vérification des étapes :
 
 1. **Identité et projet cible** : vérifier `CLI_AUTH` (`npx supabase projects list`)
    et la visibilité du projet cible `trktzkgujgpgsgkoyndn` ainsi que la cible liée.
@@ -79,20 +82,27 @@ séquence sérialisée :
    (`PENDING_MIGRATIONS: 0`), relire `npx supabase migration list --linked` et
    comparer les Advisors security/performance `BEFORE`/`AFTER`.
 
-## 2. Surveillance GitHub Actions (read-only)
+## 2. Convergence GitHub Actions
 
-`.github/workflows/supabase-convergence.yml` conserve :
+Le workflow utilise le préflight et le validateur de preuves canoniques. Une
+preuve SQL absente déclenche la lane éphémère existante sur `main`. Pour une
+file sensible, une sauvegarde chiffrée récente et vérifiée est requise. Le
+workflow réutilise la sauvegarde existante ou demande le workflow de sauvegarde
+si elle a expiré. La vérification inclut l'intégrité, la restauration isolée
+et la récupération du fichier chiffré. Le délai maximal de 24 heures limite la
+fenêtre de perte potentielle pour une opération sensible.
 
-- `permissions: {}` au niveau workflow et `contents: read` au niveau job ;
-- `concurrency: group: supabase-production-migrations, cancel-in-progress: false` ;
-- `environment: supabase-production` avec uniquement `SUPABASE_ACCESS_TOKEN`
-  et `SUPABASE_DB_PASSWORD` ;
-- aucun déclencheur `pull_request`, `push` ou `workflow_run` ;
-- exécution read-only de `npm run supabase:migration:preflight -- --dry-run`,
-  résumé du nombre de migrations en attente et de l'ancienneté de la plus
-  ancienne, contrôle `supabase-convergence-postflight.mjs` (acceptant `ALIGNED`
-  et `READY_TO_APPLY` en mode read-only, bloquant `BLOCKED` et `DIVERGED`),
-  `audit:supabase-migration-trees` et tests statiques critiques.
+Les événements de fin de preuve et de sauvegarde relancent la convergence.
+Les preuves compatibles sont reconnues par leurs empreintes exactes et leur
+provenance GitHub. Un échec de CI sans rapport avec les contrats de la file
+ne bloque pas l'application. Un blocage réel crée ou met à jour une issue
+unique assignée à `maxd4`. Une preuve ou une permission manquante reste
+bloquante. Les protections de l'environnement GitHub demeurent applicables.
+
+Le résultat `ALIGNED` après application exige un historique sans migration
+en attente. Une publication Git seule ne constitue aucune preuve d'application.
+Les tests de charge, de saturation, de concurrence destructrice et les
+réinitialisations sont interdits en production.
 
 ## 3. Interdictions permanentes
 
@@ -145,6 +155,6 @@ sans mesure reproductible d'un gain et vérification de l'identité des versions
 Validations locales du contrat de convergence :
 
 ```text
-node --test scripts/ci/supabase-convergence-workflow.test.mjs scripts/ci/supabase-migration-preflight.test.mjs
+node --test scripts/ci/supabase-convergence-automation.test.mjs scripts/ci/supabase-convergence-workflow.test.mjs scripts/ci/supabase-migration-preflight.test.mjs
 npm run check:github-actions
 ```

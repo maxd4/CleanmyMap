@@ -403,7 +403,9 @@ Les secrets restent côté serveur; valider les entrées non fiables et
 l'autorisation au serveur. Préserver les données existantes et appliquer le
 moindre privilège. Les mutations distantes (déploiement, migration production,
 suppression, notification ou écriture en base) exigent une demande explicite.
-La publication Git suit R05 dès qu'un lot conforme est terminé. Un déploiement
+La publication Git suit R05 dès qu'un lot conforme est terminé. La convergence automatique des migrations Supabase publiées est autorisée via
+le workflow protégé décrit dans le runbook Supabase, sous réserve de ses
+contrôles obligatoires. Un déploiement
 Production est une opération distincte, exécutée à la demande depuis le SHA
 publié selon `documentation/operations/runbook-deploiement.md`; il ne requiert
 pas le pipeline local DEPLOY. Aucun déploiement ne découle d'un push seul.

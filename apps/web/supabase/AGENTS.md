@@ -11,15 +11,12 @@ Ces règles concernent la configuration et les migrations du workspace web.
 
 Docker local, WSL, conteneurs et runtime Supabase local sont en pause sur le
 poste utilisateur. Codex ne les installe, ne les démarre, ne les sonde et ne
-les arrête pas. Le chemin d'application autorisé est la CLI Supabase contre le
-projet explicitement lié, après contrôles read-only. Dès qu'une file publiée
-atteint `READY_TO_APPLY` et que les preuves obligatoires, le backup requis par
-le risque et les contrôles de cible sont conformes, Codex l'applique par
-`npx supabase db push --linked --yes` dans le même lot, sans confirmation
-répétée. Une précondition manquante ou un échec d'application bloque seulement
-la file concernée jusqu'à résolution, puis Codex reprend automatiquement. La
-lane CI éphémère éventuellement utilisée pour un replay PostgreSQL reste une
-capacité de runner séparée, pas un fallback local.
+les arrête pas. Le workflow protégé `supabase-convergence.yml` applique
+automatiquement la file publiée par la CLI liée lorsque cible, historique,
+préflight, preuves et sauvegarde requise sont conformes. Les événements de
+preuve et sauvegarde, la publication et le calendrier assurent la reprise.
+Codex diagnostique les blocages selon le runbook sans contourner les contrôles
+ni lancer une application concurrente. La lane éphémère CI reste séparée.
 
 - `apps/web/supabase/migrations/` est l'unique arbre de migrations éditable et
   canonique ;
@@ -261,34 +258,24 @@ Il émet un des statuts suivants :
 
 Le préflight ne possède aucun mode d'application et ne doit jamais être
 remplacé par `migration repair`, `db reset`, une DDL manuelle ou une écriture
-hors du workflow CLI canonique. Un statut favorable autorise seulement la
-décision séparée d'application complète avec `db push --linked --yes`, après
-relecture des contrôles et autorisation correspondante. Les tests du contrat
+hors du workflow CLI canonique. Un statut favorable permet au workflow protégé
+d'appliquer la file avec `db push --linked --yes` après vérification de la cible,
+des preuves et de la sauvegarde requise. Les tests du contrat
 du préflight sont exécutables par :
 
 ```bash
 node --test scripts/ci/supabase-migration-preflight.test.mjs
 ```
 
-La surveillance distante publiée est portée par
-`.github/workflows/supabase-convergence.yml` en mode **strictement read-only**
-(`workflow_dispatch` et `schedule`) : elle exécute le préflight canonique,
-rapporte l'état de la file et les contrats critiques, et n'applique jamais de
-migration sur la base distante. L'application canonique unique s'effectue par
-Codex via la CLI Supabase liée (`npx supabase db push --linked --yes`), après
-vérification de l'identité CLI et du projet cible, réconciliation des
-historiques, préflight `READY_TO_APPLY`, analyse des risques et des preuves
-(ordinaires proportionnées, ou preuves PostgreSQL/RLS/concurrence par
-empreintes exactes pour les migrations sensibles) et backup vérifié selon le
-risque, suivi du postflight `ALIGNED`, de la relecture d'historique et des
-Advisors. Lorsque toutes ces conditions sont réunies pour une file publiée,
-`READY_TO_APPLY` déclenche immédiatement son application dans le même lot, sans
-confirmation supplémentaire. Une précondition manquante ou une erreur SQL
-bloque cette file jusqu'à résolution, puis l'application reprend dès que les
-contrôles sont conformes. Une publication Git reste indépendante de
-l'application Production ; aucune reprise aveugle, réparation d'historique ou DDL
-manuelle n'est autorisée. La procédure opérationnelle canonique est
-`documentation/operations/runbook-supabase-convergence.md`.
+Le workflow `.github/workflows/supabase-convergence.yml` applique la file
+canonique publiée dans l'environnement protégé, après les contrôles de cible,
+d'historique, de preuves et de sauvegarde définis dans le
+[runbook](../../../documentation/operations/runbook-supabase-convergence.md).
+Il sérialise les applications et reprend automatiquement après disponibilité
+des preuves. Tout blocage réel est suivi dans une issue dédupliquée.
+Aucune réparation d'historique, DDL manuelle ou application concurrente
+n'est autorisée. Les tests destructifs, de charge et de concurrence sont
+interdits en production.
 
 Une migration déjà appliquée se corrige exclusivement par une migration
 forward-only. Une migration publiée mais absente de l'historique du projet lié

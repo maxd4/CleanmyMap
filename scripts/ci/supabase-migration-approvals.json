@@ -2,6 +2,68 @@
   "version": 1,
   "approvals": [
     {
+      "id": "20261223000001",
+      "path": "apps/web/supabase/migrations/20261223000001_personal_ai_action_and_organization_links.sql",
+      "sha256": "74e264d4d9f8bea3eebb0570b6635bb4293ed05b96d026651deec4da51d9d7db",
+      "kind": "SCOPED_INTEGRATION_CONTRACT",
+      "justification": "Private sharing, ownership, snapshot immutability and action creation compatibility.",
+      "proofs": [
+        {
+          "path": "apps/web/supabase/tests/personal-ai-scoped-links.pgtap.sql",
+          "sha256": "6aade72d833a0e4e4c0ef38ed6a4fab0f4d84c97cdb12efaad8c5ebaceb4beeb"
+        },
+        {
+          "path": "apps/web/supabase/tests/personal-ai-declarations-rls.pgtap.sql",
+          "sha256": "e19dab7cda15aefe54700b1b58517f12cb29ac99b43c6aa60b969d0f7b733e7f"
+        },
+        {
+          "path": "e2e/personal-ai-write-concurrency.mjs",
+          "sha256": "3cae6644f2c3ae2580dfbbaa719de49fa7ad87b32b2815066e7898d32e97bfd9"
+        },
+        {
+          "path": "apps/web/supabase/tests/enterprise-action-creation-atomic-link.pgtap.sql",
+          "sha256": "f9effd977292e7e5ca0a6d373eb55cb62145c868001a2027da4aef1ce257e1f8"
+        },
+        {
+          "path": "apps/web/supabase/tests/enterprise-internal-action-access.pgtap.sql",
+          "sha256": "c21503d41431d512f113be7e458ec895e3e68e600a4f042727b24487201d5960"
+        },
+        {
+          "path": "apps/web/supabase/tests/action-event-timezones-integrity.pgtap.sql",
+          "sha256": "00ad81f32413b4e93484618b50e47ac97ee012a07e5be7ffa98ebe16553fa7d6"
+        },
+        {
+          "path": "apps/web/supabase/tests/action-server-boundary.pgtap.sql",
+          "sha256": "91531a954327191a60584e6394de8afffd9b5557e5a8bcdf2956489cf2edbb57"
+        }
+      ]
+    },
+    {
+      "id": "20261224000001",
+      "path": "apps/web/supabase/migrations/20261224000001_personal_ai_unified_declaration.sql",
+      "sha256": "ea04e36efde70aa9d9909bbdda59c472267911e002408b811ea0a27c1e8116d2",
+      "kind": "SCOPED_INTEGRATION_CONTRACT",
+      "justification": "Unified metadata validation, existing declaration and sharing compatibility.",
+      "proofs": [
+        {
+          "path": "apps/web/supabase/tests/personal-ai-unified-persistence.pgtap.sql",
+          "sha256": "d84e260038d3d1577ae800490f19a91c948f1cfb791220e27920d951feb7abbc"
+        },
+        {
+          "path": "apps/web/supabase/tests/personal-ai-declarations-rls.pgtap.sql",
+          "sha256": "e19dab7cda15aefe54700b1b58517f12cb29ac99b43c6aa60b969d0f7b733e7f"
+        },
+        {
+          "path": "apps/web/supabase/tests/personal-ai-scoped-links.pgtap.sql",
+          "sha256": "6aade72d833a0e4e4c0ef38ed6a4fab0f4d84c97cdb12efaad8c5ebaceb4beeb"
+        },
+        {
+          "path": "apps/web/supabase/tests/personal-ai-quick-scenario-product-identity.pgtap.sql",
+          "sha256": "47796dd09bf5d6bf56fb1004af0d0867b46aba16111f78a22715f11863a1bc31"
+        }
+      ]
+    },
+    {
       "id": "20261122000004",
       "path": "apps/web/supabase/migrations/20261122000004_action_accessibility_welcome_contact_role.sql",
       "sha256": "852da682aaccb16f639f2c46f162ec7a6ffb1fc5af4840df5be32ec4400e2e11",
