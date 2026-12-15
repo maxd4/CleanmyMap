@@ -7,9 +7,11 @@ import { addConcurrencyBarrier, concurrencyCoordinatorSql, extractSqlState } fro
 const key = 918273646709;
 const report = "00000000-0000-4000-8000-000000000831";
 const request = "00000000-0000-4000-8000-000000000832";
-const query = sql => runLocalPsqlQuery(sql, { timeoutMs: 20000, errorLabel: "Collective action concurrency proof" });
+const query = sql => runLocalPsqlQuery(sql, { timeoutMs: 20000, rawError: true });
+let phase = "fixture";
 const session = sql => `begin; set local role service_role;
   select set_config('request.jwt.claims','{"role":"service_role","sub":"system"}',true);
+  select set_config('request.jwt.claim.role','service_role',true);
   ${sql} commit;`;
 const action = (requestId = request) => `select action_id,replayed from public.create_action_with_relations(
   jsonb_build_object('created_by_clerk_id','eng-concurrent','client_request_id','${requestId}',
@@ -51,13 +53,16 @@ async function main() {
     update public.organization_environmental_reports set published_version=1 where id='${report}';
     select public.set_environmental_engagement('${report}','eng-concurrent',true);
     commit;`);
+  phase = "concurrent_create";
   const workers = await concurrent(action(), action());
+  if (workers.some(x => x.status === "rejected")) throw workers.find(x => x.status === "rejected").reason;
   assert.equal(workers.filter(x => x.status === "fulfilled").length, 2, "both identical requests must settle");
   const state = await query(`select count(*)::int as links from public.environmental_report_action_links where report_id='${report}';`);
   assert.match(state.stdout, /links\s*\|\s*1/i);
   const actions = await query(`select count(*)::int as actions from public.actions
     where created_by_clerk_id='eng-concurrent' and client_request_id='${request}';`);
   assert.match(actions.stdout, /actions\s*\|\s*1/i);
+  phase = "concurrent_revocation";
   const race = await concurrent(action("00000000-0000-4000-8000-000000000835"),
     `select public.set_environmental_engagement('${report}','eng-concurrent',false);`);
   assert.equal(race[1].status, "fulfilled", "revocation must succeed");
@@ -71,5 +76,8 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch(error => { console.error(error.message); process.exitCode = 1; });
+  main().catch(error => {
+    console.error(`PROOF_PHASE=${phase} SQLSTATE=${extractSqlState(error) ?? "unknown"}`);
+    process.exitCode = 1;
+  });
 }

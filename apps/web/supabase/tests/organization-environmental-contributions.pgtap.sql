@@ -30,6 +30,8 @@ select lives_ok(format('select public.set_environmental_engagement(%L,%L,true)',
 select lives_ok(format('select public.set_environmental_engagement(%L,%L,true)',(select report_id from eng_fixture),'carol'),'second public engagement joins');
 select is(public.organization_actor_role((select org_id from eng_fixture),'bob'),null,'public engagement grants no management');
 select set_config('cleanmymap.action_creation_provenance','real',true);
+select set_config('request.jwt.claims','{"role":"service_role","sub":"eng-fixture"}',true);
+select set_config('request.jwt.claim.role','service_role',true);
 insert into public.actions(id,created_by_clerk_id,action_date,location_label,status,action_phase,access_mode,moderation_visibility,review_state,published_at,data_provenance,waste_kg,cigarette_butts)
 values
  ('00000000-0000-4000-8000-000000000821','carol',current_date,'Public planned','approved','pre_action','public','visible','approved',now(),'real',null,null),
