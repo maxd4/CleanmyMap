@@ -152,10 +152,10 @@ describe("personal AI declaration client", () => {
     await change(fields[1], "800");
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
     expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).not.toContain("En attente de saisie");
-    expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("Lier ce bilan à mon compte"))).toBe(false);
+    expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("Lier ce bilan à un espace"))).toBe(false);
     await change(fields[2], "200");
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
-    expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("Lier ce bilan à mon compte"))).toBe(true);
+    expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("Lier ce bilan à un espace"))).toBe(true);
     expect(fetchMock.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
   });
 

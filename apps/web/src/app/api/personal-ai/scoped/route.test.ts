@@ -1,9 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ access: vi.fn(), rpc: vi.fn(), memberships: vi.fn() }));
+const mocks = vi.hoisted(() => ({ access: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: mocks.access }));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseAdminClient: () => ({ rpc: mocks.rpc }) }));
-vi.mock("@/lib/organizations/service", () => ({ listOrganizations: mocks.memberships }));
 import { DELETE, GET, POST } from "./route";
 import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
 import { personalAiSnapshotIdentity } from "@/lib/environmental-impact-estimator/personal-ai-snapshot-identity";
@@ -20,7 +19,7 @@ const declaration = {
 };
 async function body() {
   const snapshot = calculatePersonalAiDeclaration(parsePersonalAiDeclaration(declaration)).snapshot;
-  return { requestId: id, declaration, snapshotIdentity: await personalAiSnapshotIdentity(snapshot), personal: true, organizations: [org] };
+  return { requestId: id, declaration, snapshotIdentity: await personalAiSnapshotIdentity(snapshot), personal: false, organizations: [org] };
 }
 function request(value: unknown) {
   return new Request("http://localhost/api/personal-ai/scoped", { method: "POST", body: JSON.stringify(value) });
@@ -41,13 +40,23 @@ describe("scoped personal AI reports", () => {
     const input = await body();
     expect((await POST(request({ ...input, snapshotIdentity: "0".repeat(64) }))).status).toBe(409);
     expect((await POST(request({ ...input, organizations: [org, org] }))).status).toBe(400);
+    expect((await POST(request({ ...input, personal: true }))).status).toBe(400);
+    expect((await POST(request({ ...input, organizations: [] }))).status).toBe(400);
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it("saves a personal report without an organization destination", async () => {
+    const input = { ...await body(), personal: true, organizations: [] };
+    expect((await POST(request(input))).status).toBe(201);
+    expect(mocks.rpc).toHaveBeenCalledWith("save_personal_ai_scoped", expect.objectContaining({
+      p_actor: "owner", p_personal: true, p_organizations: [],
+    }));
   });
   it("passes the verified owner and a single canonical snapshot to the atomic RPC", async () => {
     const input = await body();
     expect((await POST(request(input))).status).toBe(201);
     expect(mocks.rpc).toHaveBeenCalledWith("save_personal_ai_scoped", expect.objectContaining({
-      p_actor: "owner", p_request_id: id, p_personal: true, p_organizations: [org],
+      p_actor: "owner", p_request_id: id, p_personal: false, p_organizations: [org],
       p_snapshot: expect.objectContaining({ version: expect.any(String) }),
     }));
   });
@@ -81,14 +90,11 @@ describe("scoped personal AI reports", () => {
     await GET(new Request("http://localhost/api/personal-ai/scoped?mine=1"));
     expect(mocks.rpc).toHaveBeenCalledWith("list_personal_ai_shares", { p_actor: "owner" });
   });
-  it("only offers active managers and rechecks authorization when reading an organization", async () => {
-    mocks.memberships.mockResolvedValue([
-      { organization_id: org, organization_name: "A", member_role: "owner", state: "active" },
-      { organization_id: id, organization_name: "B", member_role: "member", state: "active" },
-      { organization_id: id, organization_name: "C", member_role: "manager", state: "pending" },
-    ]);
+  it("lists authorized destinations and rechecks authorization when reading an organization", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: [{ id: org, name: "A", kind: "association" }], error: null });
     const result = await GET(new Request("http://localhost/api/personal-ai/scoped"));
-    expect(await result.json()).toEqual({ organizations: [{ id: org, name: "A" }] });
+    expect(await result.json()).toEqual({ organizations: [{ id: org, name: "A", kind: "association" }] });
+    expect(mocks.rpc).toHaveBeenCalledWith("list_personal_ai_destinations", { p_actor: "owner" });
     mocks.rpc.mockResolvedValue({ error: { code: "42501" } });
     expect((await GET(new Request("http://localhost/api/personal-ai/scoped?organization=" + org))).status).toBe(403);
   });

@@ -40,7 +40,7 @@ describe("PersonalAiInferenceImport", () => {
     Object.defineProperty(input, "files", { configurable: true, value: [new File(["local"], "calls.jsonl")] });
     await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); await new Promise(resolve => setTimeout(resolve, 0)); });
     expect(container.querySelector("[data-testid=personal-ai-result-summary]")).toBeNull();
-    const calculate = [...container.querySelectorAll("button")].find(button => button.textContent === "Calculate my footprint")!;
+    const calculate = [...container.querySelectorAll("button")].find(button => button.textContent === "Calculate")!;
     await act(async () => calculate.click());
     expect(container.querySelector("[data-testid=personal-ai-result-summary]")?.textContent).toContain("Carbon footprint");
     expect(container.textContent).toContain("Waste collection equivalence");

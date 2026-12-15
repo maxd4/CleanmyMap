@@ -1,3 +1,4 @@
+import { selectPersonalAiReferenceEstimate } from "./personal-ai-reference-selection";
 import { describe, expect, it } from "vitest";
 import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
 import { normalizePersonalAiDeclaration, toPersonalAiEstimatorInput, type PersonalAiDeclarationDraft } from "./personal-ai-usage-normalization";
@@ -166,14 +167,15 @@ describe("personal AI declaration normalization", () => {
     }));
     const input = { ...toPersonalAiEstimatorInput(declared), pue: 1.18 };
     const control = AI_MODEL_REASONING_CONTROLS.find((item) => item.modelId === "openai/gpt-6-luna")!;
-    const expected = estimatePersonalAiScenarioMatrix({
+    const matrix = estimatePersonalAiScenarioMatrix({
       input,
       hostingScenarios: [{ id: "DECLARATION_SELECTED_HOSTING", region: input.region, pue: 1.18, qualification: "DECLARED", source: "PUE déclaré par l'utilisateur" }],
       nativeReasoningSetting: {
         value: "high", provider: "OpenAI", modelId: "openai/gpt-6-luna",
         source: control.source, qualification: "DOCUMENTED",
       },
-    }).cases.find((item) => item.usageProfile.id === "U3")!.results.central;
+    });
+    const expected = selectPersonalAiReferenceEstimate(matrix.cases.find((item) => item.usageProfile.id === "U3")!.results);
     const calculated = calculatePersonalAiDeclaration(declared).snapshot;
     expect(calculated.physicalTotals).toEqual(expected.physicalTotals);
     expect(calculated.methodologyTrace).toEqual(expected.methodologyTrace);
@@ -187,7 +189,7 @@ describe("personal AI declaration normalization", () => {
       tokens: { ...declaration().tokens, inputTotal: 1_000, outputTotal: 1_000 }, scenarioSelection: selection,
     }));
     const terraSnapshot = calculatePersonalAiDeclaration(terra).snapshot;
-    expect(terraSnapshot.scientificTrace.method).toBe("GENERIC_FALLBACK");
+    expect(terraSnapshot.scientificTrace.method).toBe("ECOLOGITS_ESTIMATED_ARCHITECTURE");
     expect(terraSnapshot.scientificTrace.architecture.activeParametersBillion).toBeNull();
     expect(terra.modelCanonical).toBe("openai/gpt-6.1-terra");
 

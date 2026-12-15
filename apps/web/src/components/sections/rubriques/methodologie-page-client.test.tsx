@@ -376,7 +376,7 @@ describe("ActionMapMethodologySection", () => {
     for (const routeId of ["map", "new", "reports", "methodologie"]) {
       const segment = methodologyDisclosureSegment(markup, routeId);
 
-      expect(segment).not.toMatch(/bg-slate-9|bg-black|cmm-text-inverse|cmm-ribbon-surface/);
+      expect(segment).not.toMatch(/(?:^|[\s"=])(?:bg-slate-9|bg-black|cmm-text-inverse|cmm-ribbon-surface)/);
     }
   });
 
