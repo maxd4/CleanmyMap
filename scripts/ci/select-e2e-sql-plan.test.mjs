@@ -1289,3 +1289,14 @@ test("SQL proof workflow exposes strict catalog selection through manual DEVELOP
   assert.match(workflow, /CMM_SUPABASE_SQL_TARGETS: \$\{\{ needs\.plan\.outputs\.sql_proof_targets \}\}/);
   assert.match(workflow, /SQL_PROOF_TARGETS: \$\{\{ needs\.plan\.outputs\.sql_proof_targets \}\}/);
 });
+
+test("association detach selects scoped organization proofs", () => {
+  const plan = planE2eAndSql({
+    eventName: "push",
+    validationMode: "DEVELOPMENT",
+    changedFiles: ["apps/web/supabase/migrations/20261226000020_enterprise_organization_association_action_detach.sql"],
+  });
+  assert.equal(plan.validate_all_sql, false);
+  assert.ok(plan.sql_proof_targets.split(",").includes("apps/web/supabase/tests/enterprise-association-action-detach.pgtap.sql"));
+  assert.ok(plan.playwright_projects.split(",").includes("enterprise organization"));
+});

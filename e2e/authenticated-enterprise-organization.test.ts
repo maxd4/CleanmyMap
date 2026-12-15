@@ -234,7 +234,7 @@ test("two Clerk Development accounts share only their authorized organization wo
     await page.getByLabel("Titre de l’action").fill(internalTitle);
     await page.getByLabel("Date prévue").fill("2030-06-12");
     await page.locator("#before-departure-location").fill("E2E Internal authorized site");
-    await page.getByRole("option", { name: /Utiliser « E2E Internal authorized site »/ }).click();
+    await page.locator("#before-departure-location").press("Escape");
     await page.getByRole("radio", { name: /Interne, membres de l’organisation|Internal, organization members only/ }).check();
     await page.getByRole("button", { name: /Préparer et publier|Prepare and publish/ }).click();
     const internalCreationResponse = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/actions");
@@ -276,6 +276,31 @@ test("two Clerk Development accounts share only their authorized organization wo
       const workspace = (await response.json()).workspace as { actions: Array<{ id: string; site_id: string | null }> };
       return workspace.actions.find(action => action.id === actionId)?.site_id;
     }, { organizationId: orgId, actionId: internalActionId })).toBe(localSiteId);
+
+    // Detach and relink through the authenticated workspace without copying the Action.
+    const collectionPanel = page.locator("#enterprise-panel-collections");
+    const internalRow = collectionPanel.getByRole("listitem").filter({ hasText: internalTitle });
+    page.once("dialog", dialog => { void dialog.accept(); });
+    const detached = page.waitForResponse(response => response.request().method() === "POST"
+      && new URL(response.url()).pathname === "/api/organizations"
+      && response.request().postDataJSON()?.operation === "detach_action");
+    await internalRow.getByRole("button", { name: /Retirer de l’organisation|Remove from organization/ }).click();
+    expect((await detached).status()).toBe(200);
+    await expect(internalRow).toHaveCount(0);
+    const linkForm = collectionPanel.getByLabel(/Action admissible|Eligible action/).locator("xpath=ancestor::form[1]");
+    await linkForm.getByLabel(/Action admissible|Eligible action/).selectOption(internalActionId);
+    await linkForm.getByLabel(/^Établissement$|^Site$/).selectOption(localSiteId);
+    const relinked = page.waitForResponse(response => response.request().method() === "POST"
+      && new URL(response.url()).pathname === "/api/organizations"
+      && response.request().postDataJSON()?.operation === "link_action");
+    await linkForm.getByRole("button", { name: /^Rattacher$|^Link$/ }).click();
+    expect((await relinked).status()).toBe(200);
+    await expect(internalRow).toBeVisible();
+    await expect.poll(async () => page.evaluate(async ({ organizationId, actionId }) => {
+      const response = await fetch(`/api/organizations?organizationId=${organizationId}`);
+      const workspace = (await response.json()).workspace as { actions: Array<{ id: string; site_id: string | null }> };
+      return workspace.actions.filter(action => action.id === actionId).map(action => action.site_id);
+    }, { organizationId: orgId, actionId: internalActionId })).toEqual([localSiteId]);
 
     await page.getByRole("tab", { name: /Campagnes|Campaigns/ }).click();
     await page.getByLabel(/Nom|Name/).fill("E2E campagne multisite");

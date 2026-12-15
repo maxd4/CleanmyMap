@@ -82,6 +82,7 @@ const MULTISESSION_PROOFS = new Map([
 // references. A test may read shared tables without owning every contract on
 // those tables; only declared objects participate in migration selection.
 export const SQL_PROOF_OBJECTS = new Map([
+  ["apps/web/supabase/tests/enterprise-association-action-detach.pgtap.sql", ["public.unlink_organization_action"]],
   ["apps/web/supabase/tests/organization-environmental-reports.pgtap.sql", [
     "public.initialize_cleanmymap_environmental_report",
   ]],

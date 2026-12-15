@@ -390,6 +390,12 @@ function planE2eAndSqlBase({
     } else {
       sqlTargets.add("apps/web/supabase/tests/enterprise-organization-foundation.pgtap.sql");
     }
+    if (enterpriseOrganizationMigrations.some((file) => /enterprise_organization_association_action_detach/.test(file))) {
+      sqlTargets.add("apps/web/supabase/tests/enterprise-association-action-detach.pgtap.sql");
+      sqlTargets.add("apps/web/supabase/tests/enterprise-action-detach-audit.pgtap.sql");
+      sqlTargets.add("apps/web/supabase/tests/enterprise-action-lifecycle-behavior.pgtap.sql");
+      projects.add("enterprise organization");
+    }
     if (enterpriseOrganizationMigrations.some((file) => /reconcile_brigade_verte_historical_actions/.test(file))) {
       sqlTargets.add("apps/web/supabase/tests/brigade-verte-historical-reconciliation.pgtap.sql");
       sqlTargets.add("e2e/action-reconciliation-concurrency.mjs");
