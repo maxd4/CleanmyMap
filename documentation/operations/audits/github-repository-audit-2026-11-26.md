@@ -63,7 +63,10 @@ ou non pris en charge. L'absence de visibilité n'est pas un défaut de réglage
 Le contrôle actif vérifie les alertes, règles et runs du SHA exact. Les runs
 push de CI et CodeQL sur main sont nécessaires. Un dispatch ne prouve pas
 le scénario de validation et ne remplace pas un push. Les échecs de dispatch
-ne sont pas neutralisés par un autre dispatch. Le contrôle GitHub ne fournit
+ne sont pas neutralisés par un autre dispatch. Seule une tentative ultérieure
+réussie du même run, avec le même workflow, SHA, branche et événement, peut
+remplacer un échec. La liste REST expose normalement la dernière tentative.
+Deux runs distincts peuvent sélectionner des scénarios différents. Le contrôle GitHub ne fournit
 aucune attestation FULL ou autorisation de déploiement. Un SHA non publié
 peut manquer de runs et reste sans preuve de release. SEC-005/010 conservent
 la responsabilité des contrôles de sécurité transverses. La gouvernance CI

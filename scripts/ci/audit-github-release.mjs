@@ -69,29 +69,20 @@ function parseGithubReleaseArgs(argv = []) {
 }
 
 function isLatestCompletedRunSuperseded(run, allRuns) {
-  if (run.status !== "completed" || ["success", "skipped", "neutral"].includes(run.conclusion)) {
-    return false;
-  }
-  // Dispatch inputs can select different validation modes.
-  if (run.event !== "push" || !Number.isSafeInteger(run.run_number) || run.run_number < 1) return false;
-  const runOrder = Number.isFinite(run.run_number) ? run.run_number : Date.parse(run.created_at ?? "") || 0;
-  return allRuns.some((candidate) => {
-    if (
-      candidate.path !== run.path
-      || candidate.head_sha !== run.head_sha
-      || candidate.head_branch !== run.head_branch
-      || candidate.event !== run.event
-      || candidate.status !== "completed"
-      || candidate.conclusion !== "success"
-    ) {
-      return false;
-    }
-    if (!Number.isSafeInteger(candidate.run_number) || candidate.run_number < 1) return false;
-    const candidateOrder = Number.isFinite(candidate.run_number)
-      ? candidate.run_number
-      : Date.parse(candidate.created_at ?? "") || 0;
-    return candidateOrder > runOrder;
-  });
+  if (run.status !== "completed" || ["success", "skipped", "neutral"].includes(run.conclusion)) return false;
+  // Separate runs can select different SQL, E2E or CI scopes even at the same SHA.
+  // A rerun of the same run preserves its original event and inputs.
+  if (!Number.isSafeInteger(run.id) || run.id < 1 || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) return false;
+  return allRuns.some((candidate) =>
+    candidate.id === run.id
+    && candidate.path === run.path
+    && candidate.head_sha === run.head_sha
+    && candidate.head_branch === run.head_branch
+    && candidate.event === run.event
+    && candidate.status === "completed"
+    && candidate.conclusion === "success"
+    && Number.isSafeInteger(candidate.run_attempt)
+    && candidate.run_attempt > run.run_attempt);
 }
 
 export function evaluateGithubRelease({
