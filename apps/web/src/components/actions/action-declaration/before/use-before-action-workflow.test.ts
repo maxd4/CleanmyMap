@@ -178,6 +178,14 @@ describe("before-action resume hydration", () => {
     expect(merged.actionDate).toBe("2026-10-11");
   });
 
+  it("preserves the entered date and complete location during late draft hydration", () => {
+    const initial = buildBeforeActionInitialForm(["Maxence"], "Maxence", "action");
+    const local = { ...initial, actionDate: "2030-06-12", departureLocationLabel: "Site autorisé", latitude: "48.85", longitude: "2.35" };
+    const restored = { ...initial, actionDate: "2028-01-01", departureLocationLabel: "Ancien site", latitude: "48.8", longitude: "2.3", actionTitle: "Titre du brouillon" };
+    const merged = mergeBeforeActionHydrationWithLocalChanges(initial, local, restored);
+    expect(merged).toMatchObject({ actionDate: "2030-06-12", departureLocationLabel: "Site autorisé", latitude: "48.85", longitude: "2.35", actionTitle: "Titre du brouillon" });
+  });
+
   it("keeps the persisted primary when a local draft rehydrates an existing action", () => {
     const initialForm = buildBeforeActionInitialForm(["Maxence"], "Maxence", "action");
     const localDraft = {

@@ -36,6 +36,14 @@ describe("GET /api/actions/group-join", () => {
     expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
   });
 
+  it("rejects client action IDs combined with an organization scope", async () => {
+    const { GET } = await import("./route");
+    const response = await GET(new Request("http://localhost/api/actions/group-join?organizationId=00000000-0000-4000-8000-000000000071&actionIds=00000000-0000-4000-8000-000000000051&limit=100"));
+    expect(response.status).toBe(422);
+    expect(readOrganizationMock).not.toHaveBeenCalled();
+    expect(getSupabaseServerClientMock).not.toHaveBeenCalled();
+  });
+
   it("keeps organization authorization isolated and rejects a revoked membership", async () => {
     getCurrentUserIdentityMock.mockResolvedValue({ userId: "former-member" });
     const { OrganizationServiceError } = await import("@/lib/organizations/service");

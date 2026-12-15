@@ -206,6 +206,22 @@ describe("useBeforeActionForm duplicate hydration", () => {
     expect(changedOnFormChange).toHaveBeenLastCalledWith(expect.objectContaining({ actionTitle: "Saisie locale" }));
   });
 
+  it("keeps edited dates and locations when a delayed duplicate response arrives", async () => {
+    const request = createDeferred<ActionDuplicatePrefill>();
+    fetchActionDuplicatePrefillMock.mockReturnValue(request.promise);
+    const capture = createHookCapture();
+    const renderer = await mountHarness("source-a", vi.fn(), capture.onReady);
+    try {
+      await act(async () => {
+        capture.latest.current?.updateFields({ actionDate: "2030-06-12", departureLocationLabel: "Site local", locationLabel: "Site local", latitude: "48.85", longitude: "2.35" });
+      });
+      await act(async () => { request.resolve(duplicatePrefill); });
+      expect(capture.latest.current?.form).toMatchObject({
+        actionDate: "2030-06-12", departureLocationLabel: "Site local", locationLabel: "Site local", latitude: "48.85", longitude: "2.35",
+      });
+    } finally { await act(async () => renderer.unmount()); }
+  });
+
   it("ignores a late response from the previous duplicate source", async () => {
     const requestA = createDeferred<ActionDuplicatePrefill>();
     const requestB = createDeferred<ActionDuplicatePrefill>();

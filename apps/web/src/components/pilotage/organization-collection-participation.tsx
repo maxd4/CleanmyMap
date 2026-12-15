@@ -14,8 +14,7 @@ type Tab = "upcoming" | "registered" | "history";
 function buildListUrl(actions: Collection[], organizationId: string): string | null {
   if (actions.length === 0) return null;
   const params = new URLSearchParams({ limit: "100", historyLimit: "200", organizationId });
-  const actionIds = actions.map(({ id }) => id);
-  if (actionIds.length) params.set("actionIds", actionIds.join(","));
+  // The server resolves action IDs from the authorized organization workspace.
   return `/api/actions/group-join?${params.toString()}`;
 }
 

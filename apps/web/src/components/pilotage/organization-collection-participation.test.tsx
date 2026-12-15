@@ -66,13 +66,13 @@ describe("organization collection participation", () => {
   beforeEach(() => { mocks.useActions.mockReset(); });
   afterEach(() => { document.body.innerHTML = ""; });
 
-  it("requests only linked action IDs and keeps invitation-only collections out of the public join list", () => {
+  it("requests the authorized organization scope without conflicting action IDs and excludes non-eligible collections", () => {
     mocks.useActions.mockReturnValue(actionState());
     const html = renderToStaticMarkup(<OrganizationCollectionParticipation workspace={workspace} locale="fr" />);
     expect(mocks.useActions).toHaveBeenCalledWith(expect.objectContaining({
       fr: true,
       organizationId,
-      listUrl: expect.stringContaining(`actionIds=${includedId}%2C${privateId}`),
+      listUrl: `/api/actions/group-join?limit=100&historyLimit=200&organizationId=${organizationId}`,
     }));
     expect(html).toContain("Collecte publique");
     expect(html).toContain("Gants obligatoires");

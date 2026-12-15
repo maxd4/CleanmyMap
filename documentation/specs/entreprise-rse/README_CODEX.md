@@ -1,6 +1,6 @@
 # Candidats actifs Entreprise / RSE
 
-**Statut : réception partielle.** Le parcours collectes du lot 02 est intégré. Les règles métier durables sont décrites dans le [contrat Entreprise CURRENT](../../features/enterprise-organizations-CURRENT.md). Les patches et fixtures fondatrices consommés ont été supprimés ; ne pas les recréer ni les réappliquer.
+**Statut : réception partielle.** Le parcours collectes du lot 02 est intégré dans Git. Les règles métier durables sont décrites dans le [contrat Entreprise CURRENT](../../features/enterprise-organizations-CURRENT.md). Les patches et fixtures fondatrices consommés ont été supprimés ; ne pas les recréer ni les réappliquer.
 
 ## Invariants à préserver
 
@@ -12,7 +12,7 @@
 
 ## Réception encore ouverte
 
-- Les assertions roster 59, 62 et 66 ont été corrigées en gardant les identités, rôles et états attendus; la CI ciblée du correctif est verte. La réception navigateur authentifiée multi-compte et responsive reste à exécuter dans la lane Clerk Development avec PostgreSQL éphémère. Ne pas relancer une campagne E2E globale.
+- Lot 02 : les assertions roster 59, 62 et 66 et les contrats SQL ciblés ont réussi. La preuve SQL du contrôle privé d'accès aux collectes a réussi sur `902d59f98bbe2b9817821802daf327aa2cdeebaf` (run `49659466423`). Le scénario navigateur `49662978726` a échoué avant l'inscription publique : l'URL de l'interface combinait un périmètre organisation et des identifiants d'actions, combinaison refusée par l'API. Le correctif et les tests comportementaux ciblés sont intégrés dans Git. La réception navigateur reste ouverte jusqu'à une preuve réussie. Les migrations `20261226000020` et `20261226000021` sont absentes de l'historique lié lors de la dernière lecture ; leur application dépend de la convergence canonique de la file. Ne pas les appliquer isolément ni relancer une campagne globale.
 - La migration `20261128000008_organization_private_report_history.sql` figure dans l'historique Supabase lié; ne pas la réappliquer. Les contrats SQL ciblés des rapports privés ont réussi, mais il reste à réceptionner le parcours navigateur authentifié privé (PDF/CSV et historique) avant d'affirmer la clôture du lot 03. Le candidat ZIP et son manifeste ont été consommés : leurs 54 cibles sont présentes dans le commit publié 57277c93b1b7e6b8bdc3d0d879c0d7505eda029d, puis ont évolué avec leurs owners. La réception navigateur reste ouverte.
 - Préserver les cloisonnements public/interne, les autorisations serveur, les quotas et l'absence de partage/publication externe des bilans privés.
 
