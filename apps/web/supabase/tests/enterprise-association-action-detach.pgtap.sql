@@ -18,6 +18,7 @@ $test$,'verified association bootstraps');
 insert into public.organization_memberships(organization_id,clerk_user_id,member_role,state)
 select id,'clerk-association-member','member','active' from public.organizations where partner_entry_id='test-association-detach';
 
+select set_config('test.association_org',(select id::text from public.organizations where partner_entry_id='test-association-detach'),true);
 set local role service_role;
 select lives_ok($test$
   select * from public.create_action_with_relations(
@@ -28,7 +29,7 @@ select lives_ok($test$
       'location_label','Association proof location','waste_kg',0,'cigarette_butts',0,
       'volunteers_count',1,'duration_minutes',0,'status','pending','action_phase','pre_action','access_mode','internal',
       '_enterprise_organization_link',jsonb_build_object(
-        'organization_id',(select id from public.organizations where partner_entry_id='test-association-detach'),
+        'organization_id',current_setting('test.association_org')::uuid,
         'site_id',null,'request_id','00000000-0000-4000-8000-000000000223'::uuid
       )
     ),
@@ -36,35 +37,44 @@ select lives_ok($test$
     '[]'::jsonb,'clerk-association-owner','association-detach-create','association-detach-fingerprint',true
   )
 $test$,'canonical creation atomically links the association action');
+reset role;
+select set_config('test.association_action',(select id::text from public.actions where client_request_id='association-detach-create'),true);
 select is((select count(*)::integer from public.action_organizations l join public.actions a on a.id=l.action_id
   where a.client_request_id='association-detach-create'),1,'one canonical association link exists');
+set local role service_role;
 select throws_ok($test$
   select public.unlink_organization_action(
-    (select id from public.organizations where partner_entry_id='test-association-detach'),'clerk-association-member',
-    (select id from public.actions where client_request_id='association-detach-create'),null,
+    current_setting('test.association_org')::uuid,'clerk-association-member',
+    current_setting('test.association_action')::uuid,null,
     '00000000-0000-4000-8000-000000000224')
 $test$,'42501','manager required','member cannot detach');
+reset role;
+set local role service_role;
 select lives_ok($test$
   select public.unlink_organization_action(
-    (select id from public.organizations where partner_entry_id='test-association-detach'),'clerk-association-owner',
-    (select id from public.actions where client_request_id='association-detach-create'),null,
+    current_setting('test.association_org')::uuid,'clerk-association-owner',
+    current_setting('test.association_action')::uuid,null,
     '00000000-0000-4000-8000-000000000225')
 $test$,'owner detaches the association action');
+reset role;
 select is((select count(*)::integer from public.action_organizations l join public.actions a on a.id=l.action_id
   where a.client_request_id='association-detach-create'),0,'detach removes the link');
 select is((select count(*)::integer from public.actions where client_request_id='association-detach-create'),1,'canonical action survives');
+set local role service_role;
 select lives_ok($test$
   select public.unlink_organization_action(
-    (select id from public.organizations where partner_entry_id='test-association-detach'),'clerk-association-owner',
-    (select id from public.actions where client_request_id='association-detach-create'),null,
+    current_setting('test.association_org')::uuid,'clerk-association-owner',
+    current_setting('test.association_action')::uuid,null,
     '00000000-0000-4000-8000-000000000225')
 $test$,'exact detach retry replays');
+reset role;
 select is((select count(*)::integer from public.organization_audit where request_id='00000000-0000-4000-8000-000000000225'
   and operation='unlink_action'),1,'detach has one audit record');
+set local role service_role;
 select lives_ok($test$
   select public.link_organization_action(
-    (select id from public.organizations where partner_entry_id='test-association-detach'),'clerk-association-owner',
-    (select id from public.actions where client_request_id='association-detach-create'),null,
+    current_setting('test.association_org')::uuid,'clerk-association-owner',
+    current_setting('test.association_action')::uuid,null,
     '00000000-0000-4000-8000-000000000226')
 $test$,'owner relinks the same canonical action');
 reset role;

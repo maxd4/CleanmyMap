@@ -235,7 +235,9 @@ test("two Clerk Development accounts share only their authorized organization wo
     await page.getByLabel("Date prévue").fill("2030-06-12");
     await page.locator("#before-departure-location").fill("E2E Internal authorized site");
     await page.locator("#before-departure-location").press("Escape");
-    await page.getByRole("radio", { name: /Interne, membres de l’organisation|Internal, organization members only/ }).check();
+    const internalVisibility = page.getByRole("radio", { name: /Interne, membres de l’organisation|Internal, organization members only/ });
+    await internalVisibility.click();
+    await expect(internalVisibility).toBeChecked();
     await page.getByRole("button", { name: /Préparer et publier|Prepare and publish/ }).click();
     const internalCreationResponse = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/actions");
     await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
