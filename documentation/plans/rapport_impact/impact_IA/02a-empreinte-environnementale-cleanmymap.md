@@ -84,6 +84,10 @@ VERCEL_VISIBLE_DEPLOYMENT_WINDOW
 
 Ces fenêtres servent à documenter ce qui est réellement visible. Elles ne doivent pas être extrapolées comme si elles couvraient uniformément toute la durée du projet.
 
+### Couverture de la phase pré-Git
+
+La [chronologie de la Partie I](./01-cadre-perimetre-methodologie.md) rapporte les expérimentations Python / Colab de mi-février, le prototype Streamlit et la transition web. Le témoignage du fondateur décrit plusieurs dizaines d'heures de développement assisté, principalement avec DeepSeek. Les traces Git accessibles commencent le 5 mars 2026 et documentent du code, sans mesurer les usages des services. Les consommations DeepSeek, Google Colab et Streamlit restent `NA` faute de télémétrie exploitable. Les heures déclarées de travail ne permettent pas de calculer des tokens ou une énergie. Cette phase élargit l'incertitude de couverture du bilan. Aucun volume n'est ajouté arbitrairement au scénario de 150 milliards de tokens, et aucun facteur d'extrapolation n'est appliqué.
+
 ## Inventaire des usages d'IA réellement mobilisés
 
 ### Outils principaux
@@ -92,6 +96,7 @@ Le développement n'a pas reposé sur un seul modèle ni sur un seul compte.
 
 | Outil ou famille d'outils | Usage retenu dans l'inventaire | Statut |
 | --- | --- | --- |
+| DeepSeek — phase expérimentale | assistant principal selon le témoignage du fondateur, volume non quantifié | `DECLARED` pour l'usage, `NA` pour le volume |
 | Codex — compte principal | développement, audits, refactorisations, tests, documentation | `DECLARED` |
 | Codex — compte secondaire | complément de capacité et sessions de développement | `DECLARED` |
 | Google / Antigravity | essais et développement pendant une période limitée | `DECLARED` |
