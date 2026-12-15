@@ -68,7 +68,7 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | `public-ai-discovery` | Réceptionné ; dossier candidat supprimé après intégration | Sources SEO canoniques et contrôles de crawl publics |
 | `design-system-premium` | Réception partielle | Garder uniquement la clôture I3 ; les patches I1/I2 consommés sont retirés |
 | `empreinte-ia` | Partiellement reçu, plusieurs travaux conditionnels | Candidats et décisions nécessaires aux preuves et lots encore autorisés |
-| `entreprise-rse` | Lot 02 intégré ; compléments et réception encore ouverts | Candidats lot 03 et preuves manquantes ; migrations déjà enregistrées non réappliquées |
+| `entreprise-rse` | Lots 02 et 03 intégrés ; réception navigateur ouverte | Candidats lot 03 consommés ; migrations déjà enregistrées non réappliquées |
 | `formalites-territoriales` | Intégré partiellement ; réception non complète | Complétude territoriale, Mobile et preuves encore manquantes |
 | `funding-ui`, `open-data-sciences`, `reports-ui` | Réceptionnés ; supprimés | Owners canoniques financement, Open Data et Rapports |
 | `gamification-engine-refactor` | Réception en cours ; retrait après validations finales | Dette structurelle résiduelle et preuve cycles |
@@ -76,7 +76,6 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | [`gamification-economy-calibration`](./gamification-economy-calibration/README_CODEX.md) | CANDIDATE / NON ACTIVÉ | Économie v3 recalibrée sur une action mensuelle ; réception, transition historique, projections et preuves SQL/navigateur ouvertes |
 | `messagerie-ui` | Candidat actif | UI et isolation SQL, séparément réceptionnées |
 | `mobile-strava-like` | Candidat actif / tranche A | [Mobile Strava-like](./mobile-strava-like/README_CODEX.md) : carte native et historique personnel ; programme restant PLAN |
-| `methodologie-ui` | Consommé ; aucun candidat restant | Owner canonique `/methodologie`; publication locale à reprendre selon ligne 19 |
 | `suppression-charte-dark` | Historique sans chantier autorisé ; aucun travail à reprendre | Contrat du design system canonique |
 
 Les plans fournis à la racine de ce dossier restent des instructions de programme en cours. Les tâches closes ne doivent pas être réappliquées. Une fois tous les lots reçus, cet index sera remplacé par un README court décrivant seulement le rôle temporaire et le cycle de vie de `specs/`.

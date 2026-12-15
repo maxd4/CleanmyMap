@@ -369,20 +369,6 @@
       }
     },
     {
-      "file": "candidates/apps/mobile/App.tsx",
-      "kind": "file",
-      "sha256": "469719c9a11e876b2f7891aa0bf53f0d1173f4263d913d6484f3d13f1d6944f7",
-      "targetPaths": [
-        "apps/mobile/App.tsx"
-      ],
-      "sourceFingerprints": {
-        "apps/mobile/App.tsx": "78e3dd5126f831a336b3eea0fc4b4f10e194ae32f0ec98e77d88b19d8c53a91f"
-      },
-      "targetFingerprints": {
-        "apps/mobile/App.tsx": "469719c9a11e876b2f7891aa0bf53f0d1173f4263d913d6484f3d13f1d6944f7"
-      }
-    },
-    {
       "file": "candidates/apps/mobile/README.md",
       "kind": "file",
       "sha256": "82642f5f886fbd9adb15d0e850595807e598c03b42231f5a693baab007c2c4e0",

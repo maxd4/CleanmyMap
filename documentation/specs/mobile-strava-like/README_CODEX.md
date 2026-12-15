@@ -1,5 +1,9 @@
 # Mobile Strava-like : chantier de développement intégral
 
+La copie candidate de `apps/mobile/App.tsx`, identique à l'owner publié,
+a été retirée après réussite des six tests ciblés du shell et de ses contrats.
+Les preuves sur appareils et les tranches restantes restent à réceptionner.
+
 Statut : CANDIDATE / PLAN. Base 95166fb7c2864ccf1b8fd56dd677731aa530ce1d. Aucun fichier runtime n'est activé par ce dossier. L'autorisation de concevoir l'application complète ne constitue pas une preuve de production.
 
 ## Architecture et réception progressive

@@ -1,5 +1,7 @@
 # Refonte messagerie Web et navigation colorée
 
+Les 2 tests et 12 sources candidats identiques aux owners publiés ont été retirés après les tests ciblés. Les sources et preuves encore utiles restent conservées.
+
 Statut : CANDIDATE. Base de lecture : a7fb3775a08fe853b6a77af1967c8af2d4e26e2e. Les fichiers sous candidates/ reprennent les chemins cibles; les BASE_FILES*.json identifient les sources lues. Ce dossier ne modifie pas le runtime ni les migrations actives. Ne pas copier aveuglément un fichier complet: comparer son diff à la base lue puis intégrer uniquement les hunks pertinents sur le checkout réel en préservant les autres writers.
 
 ## Décisions et contrats
