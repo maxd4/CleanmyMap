@@ -117,7 +117,8 @@ export function usePlannerActionHandoffHydration({
     if (initialActionId) return;
     if (hydratedRef.current) {
       const context = preparationContextRef.current;
-      if (context && context !== appliedContextRef.current) {
+      // The parent may echo the same preparation data in a new object after onFormChange.
+      if (context && JSON.stringify(context) !== JSON.stringify(appliedContextRef.current)) {
         const preparedWithContext = applyPreparationContextToForm(formRef.current, context);
         appliedContextRef.current = context;
         setForm(preparedWithContext);
