@@ -23,6 +23,7 @@ describe("GET historical scientific JSON", () => {
     requireAuthenticatedAccessMock.mockResolvedValueOnce({ ok: false, status: 401, error: "Unauthorized" });
     const response = await invoke();
     expect(response.status).toBe(401);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(getSnapshotMock).not.toHaveBeenCalled();
   });
 

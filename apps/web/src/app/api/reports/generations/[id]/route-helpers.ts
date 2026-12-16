@@ -5,6 +5,7 @@ import { OrganizationServiceError } from "@/lib/organizations/service";
 import { InvalidReportGenerationIdError, type ReportGenerationSnapshotRecord } from "@/lib/reports/report-generation-history-store";
 import { getAccessibleReportGenerationSnapshot, revalidateOrganizationReportScope } from "@/lib/reports/organization-report-history-access";
 import { InvalidReportGenerationSnapshotError } from "@/lib/reports/report-generation-payload";
+import { withPrivateNoStore } from "../route-cache";
 
 type ReportGeneration = ReportGenerationSnapshotRecord | null;
 
@@ -24,7 +25,7 @@ export async function requireReportGenerationAccess(): Promise<
   { ok: true; userId: string } | Response
 > {
   const access = await requireAuthenticatedAccess();
-  if (!access.ok) return unauthorizedJsonResponse({ hint: access.error });
+  if (!access.ok) return withPrivateNoStore(unauthorizedJsonResponse({ hint: access.error }));
   return { ok: true, userId: access.userId };
 }
 
@@ -36,38 +37,32 @@ export async function executeReportGenerationRoute(
   try {
     const generation = await getAccessibleReportGenerationSnapshot(userId, id);
     if (!generation) {
-      return NextResponse.json(
-        { error: "Rapport historique introuvable." },
-        { status: 404, headers: { "Cache-Control": "private, no-store" } },
-      );
+      return withPrivateNoStore(NextResponse.json({ error: "Rapport historique introuvable." }, { status: 404 }));
     }
-    const response = render(generation);
+    const response = withPrivateNoStore(render(generation));
     if (generation.scopeKind === "organization" && generation.organizationScope) {
       await revalidateOrganizationReportScope(userId, generation.organizationScope);
     }
     return response;
   } catch (error) {
     if (error instanceof OrganizationServiceError && (error.status === 403 || error.status === 409)) {
-      return NextResponse.json(
+      return withPrivateNoStore(NextResponse.json(
         { error: error.status === 403 ? "Le périmètre n'est plus autorisé." : "Le périmètre a changé pendant la lecture du rapport." },
-        { status: error.status, headers: { "Cache-Control": "private, no-store" } },
-      );
+        { status: error.status },
+      ));
     }
     if (error instanceof InvalidReportGenerationIdError) {
-      return NextResponse.json(
-        { error: "Identifiant de rapport invalide." },
-        { status: 400, headers: { "Cache-Control": "private, no-store" } },
-      );
+      return withPrivateNoStore(NextResponse.json({ error: "Identifiant de rapport invalide." }, { status: 400 }));
     }
     if (error instanceof InvalidReportGenerationSnapshotError) {
-      return NextResponse.json(
+      return withPrivateNoStore(NextResponse.json(
         { error: "Le snapshot historique est invalide ou incompatible." },
-        { status: 422, headers: { "Cache-Control": "private, no-store" } },
-      );
+        { status: 422 },
+      ));
     }
-    return NextResponse.json(
+    return withPrivateNoStore(NextResponse.json(
       { error: "Impossible d'exporter le rapport historique." },
-      { status: 503, headers: { "Cache-Control": "private, no-store" } },
-    );
+      { status: 503 },
+    ));
   }
 }

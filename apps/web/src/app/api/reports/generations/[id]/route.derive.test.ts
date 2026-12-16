@@ -512,4 +512,31 @@ describe("POST /api/reports/generations/[id]", () => {
     expect(uncertainResponse.status).toBe(503);
     expect(uncertainResponse.headers.get("Cache-Control")).toBe("private, no-store");
   });
+
+  it("enforces private, no-store on auth/rate-limit boundary and keeps 403/503 when quota release fails", async () => {
+    requireAuthenticatedAccessMock.mockResolvedValueOnce({ ok: false, status: 401, error: "Unauthorized" });
+    const unauth = await POST(request(), { params: Promise.resolve({ id: sourceId }) });
+    expect(unauth.status).toBe(401);
+    expect(unauth.headers.get("Cache-Control")).toBe("private, no-store");
+
+    createRateLimitResponseMock.mockReturnValueOnce(new Response(JSON.stringify({ error: "rate" }), { status: 429, headers: { "Retry-After": "12" } }));
+    const rateLimited = await POST(request(), { params: Promise.resolve({ id: sourceId }) });
+    expect(rateLimited.status).toBe(429);
+    expect(rateLimited.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(rateLimited.headers.get("Retry-After")).toBe("12");
+
+    const orgScope = { organizationId: "33333333-3333-4333-8333-333333333333", siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" };
+    getSnapshotMock.mockResolvedValueOnce({ ...source, scopeKind: "organization", scopeValue: orgScope.organizationId, organizationScope: orgScope });
+    revalidateMock.mockReset().mockRejectedValueOnce(new OrganizationServiceErrorMock(403));
+    releaseQuotaMock.mockRejectedValueOnce(new Error("quota release failed"));
+    const forbidden = await POST(request(), { params: Promise.resolve({ id: sourceId }) });
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.headers.get("Cache-Control")).toBe("private, no-store");
+
+    getSnapshotMock.mockResolvedValueOnce({ ...source, scopeKind: "organization", scopeValue: orgScope.organizationId, organizationScope: orgScope });
+    revalidateMock.mockReset().mockRejectedValueOnce(new OrganizationServiceErrorMock(503));
+    const unavailable = await POST(request(), { params: Promise.resolve({ id: sourceId }) });
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.headers.get("Cache-Control")).toBe("private, no-store");
+  });
 });

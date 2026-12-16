@@ -752,4 +752,77 @@ describe("POST /api/reports/generations", () => {
     expect(quotaResponse.status).toBe(429);
     expect(quotaResponse.headers.get("Cache-Control")).toBe("private, no-store");
   });
+
+  it("enforces private, no-store at the HTTP boundary across auth, rate limit, validation, input, persistence and audit failures", async () => {
+    requireAuthenticatedAccessMock.mockResolvedValueOnce({ ok: false, status: 401, error: "Unauthorized" });
+    const unauth = await POST(postRequest(validPayload));
+    expect(unauth.status).toBe(401);
+    expect(unauth.headers.get("Cache-Control")).toBe("private, no-store");
+
+    rateLimitMocks.createServerRateLimitResponse.mockReturnValueOnce(
+      new Response(JSON.stringify({ error: "rate" }), { status: 429, headers: { "Retry-After": "12" } }),
+    );
+    const rateLimited = await POST(postRequest(validPayload));
+    expect(rateLimited.status).toBe(429);
+    expect(rateLimited.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(rateLimited.headers.get("Retry-After")).toBe("12");
+
+    const invalid = await POST(postRequest({ invalid: true }));
+    expect(invalid.status).toBe(400);
+    expect(invalid.headers.get("Cache-Control")).toBe("private, no-store");
+
+    organizationBuilderMock.mockRejectedValueOnce(new organizationErrorClasses.ErrorType(403));
+    const orgInputForbidden = await POST(postRequest({
+      input: { type: "organization", scope: { organizationId: "33333333-3333-4333-8333-333333333333", siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" } },
+      detailLevel: "default",
+      modules: validPayload.modules,
+      theme: "impact",
+    }));
+    expect(orgInputForbidden.status).toBe(403);
+    expect(orgInputForbidden.headers.get("Cache-Control")).toBe("private, no-store");
+
+    persistReportGenerationMock.mockRejectedValueOnce(new Error("insert failed"));
+    resolveDirectReportGenerationPersistenceMock.mockResolvedValueOnce({ kind: "not_persisted" });
+    const persistFailed = await POST(postRequest(validPayload));
+    expect(persistFailed.status).toBe(503);
+    expect(persistFailed.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("does not mask 403/409/503 pre-persistence revalidation when quota release or error audit fails", async () => {
+    const orgScope = {
+      organizationId: "33333333-3333-4333-8333-333333333333",
+      siteId: null,
+      campaignId: null,
+      from: "2026-01-01",
+      to: "2026-12-31",
+    };
+    const orgInput = {
+      ...multiInput,
+      scopeKind: "organization",
+      scopeValue: orgScope.organizationId,
+      scopeLabel: "Organisation test",
+      payload: {
+        ...validSnapshotPayload,
+        snapshotMetadata: {
+          ...multiInput.payload.snapshotMetadata,
+          scope: { kind: "organization", value: orgScope.organizationId, label: "Organisation test" },
+          organizationScope: orgScope,
+        },
+      },
+    };
+
+    organizationBuilderMock.mockResolvedValueOnce(orgInput);
+    revalidateOrganizationScopeMock.mockReset().mockRejectedValueOnce(new organizationErrorClasses.ErrorType(403));
+    releaseReportExportSlotMock.mockRejectedValueOnce(new Error("quota release failed"));
+    appendAdminOperationAuditMock.mockRejectedValueOnce(new Error("audit sink down"));
+    const forbidden = await POST(postRequest({ input: { type: "organization", scope: orgScope }, detailLevel: "default", modules: validPayload.modules, theme: "impact" }));
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.headers.get("Cache-Control")).toBe("private, no-store");
+
+    organizationBuilderMock.mockResolvedValueOnce(orgInput);
+    revalidateOrganizationScopeMock.mockReset().mockRejectedValueOnce(new organizationErrorClasses.ErrorType(503));
+    const unavailable = await POST(postRequest({ input: { type: "organization", scope: orgScope }, detailLevel: "default", modules: validPayload.modules, theme: "impact" }));
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.headers.get("Cache-Control")).toBe("private, no-store");
+  });
 });

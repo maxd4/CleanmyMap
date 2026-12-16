@@ -9,6 +9,7 @@ import {
 import { listAccessibleOrganizationReportHistory } from "@/lib/reports/organization-report-history-access";
 import { OrganizationServiceError } from "@/lib/organizations/service";
 import { createServerRateLimitResponse, verifyRateLimit } from "@/lib/rate-limit/server";
+import { withPrivateNoStore } from "./route-cache";
 import { generateReportGeneration } from "./route.generation";
 
 export const runtime = "nodejs";
@@ -34,15 +35,13 @@ const historyQuerySchema = z.object({
 export async function GET(request: Request) {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) {
-    const unauthorized = unauthorizedJsonResponse({ hint: access.error });
-    unauthorized.headers.set("Cache-Control", "private, no-store");
-    return unauthorized;
+    return withPrivateNoStore(unauthorizedJsonResponse({ hint: access.error }));
   }
 
   const url = new URL(request.url);
   const parsed = historyQuerySchema.safeParse(Object.fromEntries(url.searchParams.entries()));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Paramètres d’historique invalides." }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
+    return withPrivateNoStore(NextResponse.json({ error: "Paramètres d’historique invalides." }, { status: 400 }));
   }
 
   const filters: ReportGenerationHistoryFilters = {
@@ -58,26 +57,23 @@ export async function GET(request: Request) {
     const history = parsed.data.organizationId
       ? await listAccessibleOrganizationReportHistory(access.userId, parsed.data.organizationId, filters)
       : await listReportGenerationHistoryPage(access.userId, filters);
-    // Cache justification: personal and organization history require fresh owner or current-membership authorization.
-    return NextResponse.json(history, { headers: { "Cache-Control": "private, no-store" } });
+    return withPrivateNoStore(NextResponse.json(history));
   } catch (error) {
     if (error instanceof OrganizationServiceError) {
-      return NextResponse.json({ error: error.status === 403 ? "Périmètre non autorisé." : error.status === 409 ? "Le périmètre a changé; actualisez l’historique." : "Historique temporairement indisponible." }, { status: error.status, headers: { "Cache-Control": "private, no-store" } });
+      return withPrivateNoStore(NextResponse.json({ error: error.status === 403 ? "Périmètre non autorisé." : error.status === 409 ? "Le périmètre a changé; actualisez l’historique." : "Historique temporairement indisponible." }, { status: error.status }));
     }
     console.error("Report generation history listing failed", {
       userId: access.userId,
       error: error instanceof Error ? error.message : "unknown_error",
     });
-    return NextResponse.json({ error: "Historique temporairement indisponible." }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
+    return withPrivateNoStore(NextResponse.json({ error: "Historique temporairement indisponible." }, { status: 503 }));
   }
 }
 
 export async function POST(request: Request) {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) {
-    const unauthorized = unauthorizedJsonResponse({ hint: access.error });
-    unauthorized.headers.set("Cache-Control", "private, no-store");
-    return unauthorized;
+    return withPrivateNoStore(unauthorizedJsonResponse({ hint: access.error }));
   }
 
   const rateLimit = await verifyRateLimit(request, { limit: 5, window: 60 });
@@ -87,9 +83,8 @@ export async function POST(request: Request) {
     rateLimit,
   );
   if (rateLimitResponse) {
-    rateLimitResponse.headers.set("Cache-Control", "private, no-store");
-    return rateLimitResponse;
+    return withPrivateNoStore(rateLimitResponse);
   }
 
-  return generateReportGeneration(access.userId, request);
+  return withPrivateNoStore(await generateReportGeneration(access.userId, request));
 }

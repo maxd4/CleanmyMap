@@ -118,10 +118,17 @@ export async function generateReportGeneration(actorUserId: string, request: Req
   const prePersistAuthResponse = await revalidateOrganizationGenerationScope(actorUserId, resolved.input);
   if (prePersistAuthResponse) {
     await releaseReportExportSlot({ userId: actorUserId, quotaDay: quota.reservation.quotaDay }).catch(() => undefined);
-    await auditReportGenerationError(operationId, actorUserId, {
-      stage: "authorization",
-      code: prePersistAuthResponse.status === 403 ? "organization_scope_unavailable" : prePersistAuthResponse.status === 409 ? "organization_scope_changed" : "organization_report_unavailable",
-    });
+    try {
+      await auditReportGenerationError(operationId, actorUserId, {
+        stage: "authorization",
+        code: prePersistAuthResponse.status === 403 ? "organization_scope_unavailable" : prePersistAuthResponse.status === 409 ? "organization_scope_changed" : "organization_report_unavailable",
+      });
+    } catch (auditError) {
+      console.error("Report generation pre-persistence authorization audit failed", {
+        operationId,
+        error: auditError instanceof Error ? auditError.message : "unknown_error",
+      });
+    }
     return prePersistAuthResponse;
   }
   const persisted = await persistReportGenerationWithQuota({

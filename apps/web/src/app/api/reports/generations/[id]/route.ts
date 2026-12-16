@@ -6,6 +6,7 @@ import { InvalidReportGenerationIdError } from "@/lib/reports/report-generation-
 import { getAccessibleReportGenerationSnapshot } from "@/lib/reports/organization-report-history-access";
 import { InvalidReportGenerationSnapshotError } from "@/lib/reports/report-generation-payload";
 import { createServerRateLimitResponse, verifyRateLimit } from "@/lib/rate-limit/server";
+import { withPrivateNoStore } from "../route-cache";
 import { deriveReportGeneration, type DerivationFailure } from "./route.derivation";
 
 export const runtime = "nodejs";
@@ -19,7 +20,7 @@ export async function GET(
   { params }: ReportGenerationRouteContext,
 ) {
   const access = await requireAuthenticatedAccess();
-  if (!access.ok) return unauthorizedJsonResponse({ hint: access.error });
+  if (!access.ok) return withPrivateNoStore(unauthorizedJsonResponse({ hint: access.error }));
   const { id } = await params;
   try {
     const generation = await getAccessibleReportGenerationSnapshot(access.userId, id);
@@ -103,16 +104,13 @@ export async function POST(
   { params }: ReportGenerationRouteContext,
 ) {
   const access = await requireAuthenticatedAccess();
-  if (!access.ok) return unauthorizedJsonResponse({ hint: access.error });
+  if (!access.ok) return withPrivateNoStore(unauthorizedJsonResponse({ hint: access.error }));
   const rateLimit = await verifyRateLimit(request, { limit: 5, window: 60 });
   const rateLimitResponse = createServerRateLimitResponse(rateLimit.allowed, rateLimit.retryAfter, rateLimit);
-  if (rateLimitResponse) return rateLimitResponse;
+  if (rateLimitResponse) return withPrivateNoStore(rateLimitResponse);
   const operationId = `report-derivation-${crypto.randomUUID()}`;
   const { id } = await params;
   const result = await deriveReportGeneration({ id, userId: access.userId, operationId });
-  if (result.kind === "failure") return mapDerivationFailure(result.failure);
-  return NextResponse.json(
-    { item: result.item, generation: result.generation },
-    { headers: { "Cache-Control": "private, no-store" } },
-  );
+  if (result.kind === "failure") return withPrivateNoStore(mapDerivationFailure(result.failure));
+  return withPrivateNoStore(NextResponse.json({ item: result.item, generation: result.generation }));
 }
