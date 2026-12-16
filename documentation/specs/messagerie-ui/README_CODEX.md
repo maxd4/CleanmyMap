@@ -1,8 +1,6 @@
 # Refonte messagerie Web et navigation colorée
 
-Les 2 tests et 12 sources candidats identiques aux owners publiés ont été retirés après les tests ciblés. Les sources et preuves encore utiles restent conservées.
-
-Statut : CANDIDATE. Base de lecture : a7fb3775a08fe853b6a77af1967c8af2d4e26e2e. Les fichiers sous candidates/ reprennent les chemins cibles; les BASE_FILES*.json identifient les sources lues. Ce dossier ne modifie pas le runtime ni les migrations actives. Ne pas copier aveuglément un fichier complet: comparer son diff à la base lue puis intégrer uniquement les hunks pertinents sur le checkout réel en préservant les autres writers.
+**Statut : lot 01 UI/rôle réceptionné et publié ; candidats UI retirés. Lot 02 SQL/API SPOGOMI conservé.** Les sources et tests du lot 01 UI/rôle ont été intégrés sur `main` et leurs candidats UI sous `candidates/` (`actions.css`, `topic-presentation.ts`, `role-topic-priority.ts`, `role-topic-priority.test.ts`, `use-chat-action-discussions.ts` et `BASE_FILES_UI.json`) ont été supprimés. Seuls restent conservés ici les candidats SQL/API SPOGOMI (`candidates/apps/web/src/app/api/chat/spogomi/route.ts`, `candidates/apps/web/src/lib/chat/spogomi-chat-contract.ts` et `SQL_CANDIDATE_NOT_APPLIED/`). Ne pas copier aveuglément un fichier complet : comparer son diff à la base lue puis intégrer uniquement les hunks pertinents sur le checkout réel en préservant les autres writers.
 
 ## Décisions et contrats
 

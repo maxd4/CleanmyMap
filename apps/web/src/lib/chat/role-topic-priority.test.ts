@@ -19,6 +19,7 @@ describe("messaging role presentation", () => {
     const result = prioritizeChatTopics(groups, role, "community");
     expect(result[0]?.topicIds).toContain(first);
     expect(result.flatMap(group => group.topicIds).sort()).toEqual(groups.flatMap(group => group.topicIds).sort());
+    expect(result.flatMap(group => group.topicIds)).not.toContain("spogomi");
     expect(canAccessChatChannel("admin_elu", { roleLabel: role, hasArrondissement: false, hasGreaterParisZone: false, zoneContext: null })).toBe(institutional);
   });
 });
