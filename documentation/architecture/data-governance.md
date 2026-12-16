@@ -522,11 +522,12 @@ aux lieux ponctuels explicitement résolus et ne garantissent ni disponibilité,
 ni soutien, ni reprise des déchets. La recherche complémentaire IGN/DILA
 résout les communes à partir de la géométrie enregistrée d'une pré-action
 autorisée ; IGN intersecte le point, la ligne ou le polygone. Le catalogue
-interroge les types de services réellement renvoyés par DILA, avec pages de
-100, plafond de 500 lignes de compétence et de 120 fiches par commune, et
-signale les plafonds comme couverture partielle. La requête est limitée à
-12 communes, les détails DILA sont chargés par groupes de 15 et le cache
-mémoire ne garde que les résultats complets durant six heures. Ces bornes
+interroge les types de services réellement renvoyés par DILA selon les plafonds
+et la politique de cache définis dans l'owner canonique
+[Domaine Actions — Formalités](../../apps/web/src/lib/actions/README.md#formalités-territoriales-et-couverture),
+et signale tout dépassement comme couverture partielle. La complétude technique
+d'une recherche DILA ne vaut jamais exhaustivité territoriale : celle-ci
+demeure non démontrée. Ces bornes
 protègent le fournisseur mais ne constituent pas une preuve d'exhaustivité.
 Les résultats DILA ne prouvent ni compétence de collecte ni accord. Seules des
 coordonnées et géométries nécessaires à la résolution sont transmises aux
