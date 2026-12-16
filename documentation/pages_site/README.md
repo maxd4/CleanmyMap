@@ -129,10 +129,9 @@ Le statut d'un artefact est déterminé par son rôle et son nom canonique :
 
 | Artefact | Statut | Règle |
 |---|---|---|
-| `*-README.md` | `CURRENT` | source fonctionnelle canonique de la page |
+| `*-README.md` | `CURRENT` | source fonctionnelle canonique obligatoire par route |
 | `*-presentation-detaillee.md` | `CURRENT / PLAN`, **optionnel** | le conserver seulement pour un complément fonctionnel précis, tenu à jour, distinct du README ; annoter toute cible non livrée `PLAN` |
-| `*-liste-propositions-a-traiter.md` | `PLAN`, **optionnel** | conserver plusieurs propositions concrètes et non exécutées ; supprimer les listes vides ou les tâches génériques |
-| `*-objectifs-non-pertinents.md` | `HISTORY`, **optionnel** | conserver les refus réellement décidés avec leur portée ou motif ; supprimer les trames « aucune idée écartée » |
+| `*-objectifs-non-pertinents.md` | `HISTORY`, **optionnel** | conserver les refus motivés comme mémoire produit avec leur portée ou motif ; supprimer les trames « aucune idée écartée » |
 | captures et screenshots | `SNAPSHOT` | photographie figée, jamais source de vérité |
 
 Une présentation détaillée peut donc contenir des parties `CURRENT` et `PLAN`,
@@ -174,11 +173,11 @@ résolution des familles.
 
 ## Propositions et idées écartées
 
-Dans le modèle route-first, une liste `PLAN` ou une mémoire de rejet `HISTORY`
-ne reste comme document séparé que lorsqu'elle contient plusieurs décisions
-réelles et distinctes. Les idées vides, statuts « à compléter » et tâches
-génériques relèvent du README ou sont supprimés. Un refus daté et motivé ne
-doit pas disparaître au prétexte de réduire le nombre de fichiers.
+- Les propositions opérationnelles d'évolution appartiennent exclusivement au backlog Google Sheets canonique référencé par [`CHATGPT.md`](../../CHATGPT.md#backlog-opérationnel-chatgptcodex) ; aucun nouveau fichier `*-liste-propositions-a-traiter.md` ne doit être créé dans `documentation/pages_site/`.
+- Les décisions futures et contrats non implémentés restent documentés `PLAN` dans les sources appropriées (`pages_site/plans/` ou sections `PLAN` dédiées).
+- Les exclusions fonctionnelles applicables restent documentées `CURRENT` dans la fiche canonique concernée.
+- Les refus motivés restent conservés comme mémoire produit (`*-objectifs-non-pertinents.md`, statut `HISTORY`) afin de ne pas être reproposés sans nouvelle décision explicite.
+- Une fiche README canonique (`*-README.md`) demeure obligatoire par route.
 
 ## Captures
 

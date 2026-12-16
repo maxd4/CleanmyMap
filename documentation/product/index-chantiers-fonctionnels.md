@@ -16,7 +16,7 @@ Partir de la [roadmap priorisée](roadmap-priorisee.md) pour décider de l'ordre
 
 | ID | Chantier | Source de décision ou d'orientation principale | État de réception / suite |
 |---|---|---|---|
-| 01 | Apprentissage et pédagogie | [Backlog Apprendre](../pages_site/routes/05-apprendre/apprendre-liste-propositions-a-traiter.md) | PARTIEL : correctif de progression publié et candidat consommé ; reprendre le backlog restant. |
+| 01 | Apprentissage et pédagogie | [Bloc Apprendre](../pages_site/routes/05-apprendre/apprendre-README.md) ; [file Sheets](../../CHATGPT.md#backlog-opérationnel-chatgptcodex) | PARTIEL : correctif de progression publié et candidat consommé ; propositions opérationnelles dans Sheets. |
 | 02 | Quiz et mémorisation | Même backlog + [rappels cognitifs](specification-rappels-cognitifs.md) | Socle existant ; requalifier révision et preuves anti-rejeu. |
 | 03 | Mode École | Même backlog, section 5 | LEARN-4 reçu selon le registre ; extensions scolaires à requalifier. |
 | 04 | Cartographie et prédiction de la pollution | [Heatmap et pilote](../architecture/paris-street-pollution-heatmap.md) ; [index des plans](../plans/README.md) | Pilote documenté ; calibration et généralisation non prouvées. |
@@ -48,7 +48,7 @@ Partir de la [roadmap priorisée](roadmap-priorisee.md) pour décider de l'ordre
 
 **Finalité et surfaces.** Permettre de passer d'une question concrète à un contenu court, sourcé et à une prochaine étape utile. Les pages canoniques du [bloc Apprendre](../pages_site/routes/05-apprendre/apprendre-README.md) sont Comprendre, Bonnes pratiques, S'entraîner et École. Mon empreinte IA est désormais une vue de `/reports?tab=empreinte-ia` ; l'ancienne route `/learn/empreinte-ia` redirige vers cette vue (voir 09 et 11). Le hub et la page Ressources autonomes sont déjà intégrés aux surfaces existantes ; ne pas les recréer.
 
-**Source propriétaire du backlog.** [Propositions à traiter](../pages_site/routes/05-apprendre/apprendre-liste-propositions-a-traiter.md), sections 1 à 3. Les numéros d'origine sont conservés pour rechercher exactement les décisions. Le [registre NON_PERTINENT](../pages_site/routes/05-apprendre/apprendre-objectifs-non-pertinents.md) prévaut sur les anciennes idées refusées.
+**Sources de vérité.** [Bloc Apprendre](../pages_site/routes/05-apprendre/apprendre-README.md) et [registre NON_PERTINENT](../pages_site/routes/05-apprendre/apprendre-objectifs-non-pertinents.md) (les propositions opérationnelles sont gérées dans le classeur Google Sheets référencé par [`CHATGPT.md`](../../CHATGPT.md#backlog-opérationnel-chatgptcodex)). Les numéros d'origine restent conservés comme repères historiques des décisions.
 
 | Groupe | Périmètre à requalifier | Résultat utile attendu |
 |---|---|---|
@@ -66,7 +66,7 @@ Partir de la [roadmap priorisée](roadmap-priorisee.md) pour décider de l'ordre
 
 **Finalité.** Approfondir les connaissances sans créer un LMS ni multiplier des banques de questions. Le quiz et la progression d'apprentissage existent ; réutiliser le moteur individuel et les formats canoniques.
 
-**Sources de vérité.** [Backlog, section 4](../pages_site/routes/05-apprendre/apprendre-liste-propositions-a-traiter.md), [spécification des rappels cognitifs](specification-rappels-cognitifs.md) pour les intentions et labels, [cartographie des compétences](../features/quiz/quiz_competences_map.md) pour une analyse contextualisée de la couverture (ne pas traiter son nombre historique de questions comme le catalogue courant). Les règles XP sont celles du [moteur gamification](../features/gamification/GAMIFICATION_ENGINE.md), pas celles du document cognitif.
+**Sources de vérité.** [Bloc Apprendre](../pages_site/routes/05-apprendre/apprendre-README.md), [spécification des rappels cognitifs](specification-rappels-cognitifs.md) pour les intentions et labels, [cartographie des compétences](../features/quiz/quiz_competences_map.md) pour une analyse contextualisée de la couverture (ne pas traiter son nombre historique de questions comme le catalogue courant). Les règles XP sont celles du [moteur gamification](../features/gamification/GAMIFICATION_ENGINE.md), pas celles du document cognitif.
 
 | Groupe | Périmètre à requalifier |
 |---|---|
@@ -83,7 +83,7 @@ Partir de la [roadmap priorisée](roadmap-priorisee.md) pour décider de l'ordre
 
 **Socle documenté.** Le mode École est une page canonique du bloc Apprendre et une porte d'entrée vers les ateliers. La promesse sans compte élève reste applicable.
 
-**Sources de vérité.** [Backlog Apprendre, section 5](../pages_site/routes/05-apprendre/apprendre-liste-propositions-a-traiter.md), [fiche d'entrée du bloc](../pages_site/routes/05-apprendre/apprendre-README.md) et fiche de la route retrouvée depuis l'[index des pages](../pages_site/INDEX.md). Les [plans d'ateliers](../plans/README.md) ne constituent pas des preuves de réalisation scolaire.
+**Sources de vérité.** [Fiche d'entrée du bloc](../pages_site/routes/05-apprendre/apprendre-README.md), [fiche Mode École](../pages_site/routes/05-apprendre/learn-ecole/learn-ecole-README.md) et l'[index des pages](../pages_site/INDEX.md). Les [plans d'ateliers](../plans/README.md) ne constituent pas des preuves de réalisation scolaire.
 
 | Fonction | Détail du périmètre à requalifier |
 |---|---|

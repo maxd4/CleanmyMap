@@ -15,6 +15,7 @@ import {
 } from "./pages-site-route-drift-routes.mjs";
 import {
   findBrokenCanonicalMarkdownLinks,
+  findForbiddenProposalLists,
   hasExactCurrentScopePlaceholder,
   loadCanonicalRouteDocs,
   loadPageFamilyContract,
@@ -116,6 +117,10 @@ export async function runPagesSiteRouteDriftAudit() {
     ]);
 
   const brokenCanonicalMarkdownLinks = await findBrokenCanonicalMarkdownLinks({ repoRoot: REPO_ROOT, routesRoot: ROUTES_ROOT });
+  const forbiddenProposalLists = await findForbiddenProposalLists({
+    repoRoot: REPO_ROOT,
+    pagesSiteRoot: path.join(REPO_ROOT, "documentation", "pages_site"),
+  });
   const indexEntries = extractIndexEntries(indexContent);
   const docs = await loadCanonicalRouteDocs({
     indexEntries,
@@ -262,6 +267,7 @@ export async function runPagesSiteRouteDriftAudit() {
     incompleteNuclei: docs.incompleteNuclei,
     canonicalReadmesWithScopePlaceholder: docs.canonicalReadmesWithScopePlaceholder,
     brokenCanonicalMarkdownLinks,
+    forbiddenProposalLists,
     indexReadmeTargetsMissing: docs.indexReadmeTargetsMissing,
     indexReadmeTargetsOutsideRoutes: docs.indexReadmeTargetsOutsideRoutes,
     pageFamilyContractErrors: pageFamilyContract.errors,

@@ -75,5 +75,4 @@ Toute évolution de collecte doit déclencher une revue RGPD et sécurité.
 ## Fichiers associés
 
 - [Présentation détaillée](./admin-quiz-bank-presentation-detaillee.md)
-- [Propositions à traiter](./admin-quiz-bank-liste-propositions-a-traiter.md)
 - [Objectifs non pertinents](./admin-quiz-bank-objectifs-non-pertinents.md)

@@ -155,6 +155,20 @@ export function hasExactCurrentScopePlaceholder(content) {
   return String(content ?? "").split(/\r?\n/).some((line) => line.trim() === "- **Scope** : à corriger");
 }
 
+export async function findForbiddenProposalLists({ repoRoot, pagesSiteRoot }) {
+  try {
+    const stats = await fs.stat(pagesSiteRoot);
+    if (!stats.isDirectory()) return [];
+  } catch {
+    return [];
+  }
+  const files = await walkFiles(
+    pagesSiteRoot,
+    (_absolute, name) => name.endsWith("-liste-propositions-a-traiter.md") || name === "liste-propositions-a-traiter.md",
+  );
+  return files.map((absolute) => normalizeRelativePath(path.relative(repoRoot, absolute)));
+}
+
 async function fileExists(filePath) {
   try {
     const stats = await fs.stat(filePath);

@@ -42,4 +42,3 @@ Une idée écartée ne revient que si un besoin nouveau, mesuré et documenté a
 
 - `admin-quiz-bank-README.md`
 - `admin-quiz-bank-presentation-detaillee.md`
-- `admin-quiz-bank-liste-propositions-a-traiter.md`

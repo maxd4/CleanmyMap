@@ -126,7 +126,6 @@ présence structurée d’un organisateur ne vaut pas vérification externe.
 ## Fichiers liés
 
 - `learn-ecole-presentation-detaillee.md`
-- `learn-ecole-liste-propositions-a-traiter.md`
 - `learn-ecole-objectifs-non-pertinents.md`
 
 ## Code principal

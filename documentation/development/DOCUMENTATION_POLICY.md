@@ -190,7 +190,13 @@ Règles générales :
 `README.md` porte les conventions locales et `INDEX.md` l'inventaire maître.
 
 `documentation/pages_site/routes/` est la documentation fonctionnelle canonique
-page par page. Lorsqu'un lot modifie durablement une page, sa fiche `CURRENT`
+page par page, avec une fiche `*-README.md` obligatoire par route. Les
+propositions opérationnelles appartiennent exclusivement au backlog Google
+Sheets référencé par [`CHATGPT.md`](../../CHATGPT.md#backlog-opérationnel-chatgptcodex) ;
+aucun nouveau fichier `*-liste-propositions-a-traiter.md` n'est autorisé. Les
+décisions futures et contrats non implémentés restent documentés `PLAN`, les
+exclusions fonctionnelles applicables restent `CURRENT`, et les refus motivés
+restent conservés comme mémoire produit (`HISTORY`). Lorsqu'un lot modifie durablement une page, sa fiche `CURRENT`
 doit être mise à jour dans le même lot. Cette maintenance sémantique est
 limitée aux fiches concernées et couvre le parcours, l'accès visible, les rôles
 et scopes visibles, les CTA, le contenu et les données affichées, les états et

@@ -308,6 +308,7 @@ export function hasPagesSiteRouteDrift(report) {
     report.runtimeAccessErrors,
     report.canonicalReadmesWithScopePlaceholder,
     report.brokenCanonicalMarkdownLinks ?? [],
+    report.forbiddenProposalLists ?? [],
   ].some((items) => items.length > 0);
 }
 
@@ -434,6 +435,10 @@ ${toMarkdownJsonList(report.indexReadmeTargetsOutsideRoutes)}
 ## Liens relatifs des fiches CURRENT invalides
 
 ${toMarkdownJsonList(report.brokenCanonicalMarkdownLinks ?? [])}
+
+## Listes locales de propositions interdites
+
+${toMarkdownList(report.forbiddenProposalLists ?? [])}
 
 ## Noyaux documentaires incomplets
 

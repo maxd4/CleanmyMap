@@ -90,5 +90,4 @@ Les anciennes URLs sont conservées comme redirections de compatibilité.
 ## Références
 
 - [Présentation détaillée](./weather-presentation-detaillee.md)
-- [Propositions à traiter](./weather-liste-propositions-a-traiter.md)
 - [Objectifs non pertinents](./weather-objectifs-non-pertinents.md)

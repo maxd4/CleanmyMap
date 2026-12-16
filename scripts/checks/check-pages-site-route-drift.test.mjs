@@ -3,7 +3,8 @@ import test from "node:test";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { findBrokenCanonicalMarkdownLinks, loadCanonicalRouteDocs } from "./pages-site-route-drift-documents.mjs";
+import { findBrokenCanonicalMarkdownLinks, findForbiddenProposalLists, loadCanonicalRouteDocs } from "./pages-site-route-drift-documents.mjs";
+import { hasPagesSiteRouteDrift } from "./pages-site-route-drift-report.mjs";
 
 import {
   extractIndexEntries,
@@ -316,7 +317,7 @@ test("les liens CURRENT sont contrôlés sans scanner PLAN ni les URLs de naviga
       "[Supprimé](./ancien.md)",
     ].join("\n"), "utf8");
     await writeFile(path.join(page, "demo-presentation-detaillee.md"), "# Présentation\n", "utf8");
-    await writeFile(path.join(page, "demo-liste-propositions-a-traiter.md"), "[PLAN](./absent-plan.md)\n", "utf8");
+    await writeFile(path.join(page, "demo-objectifs-non-pertinents.md"), "[HISTORY](./absent-plan.md)\n", "utf8");
     assert.deepEqual(
       await findBrokenCanonicalMarkdownLinks({ repoRoot: root, routesRoot }),
       [{ file: "documentation/pages_site/routes/02-agir/demo/demo-README.md", line: 5, target: "./ancien.md" }],
@@ -344,6 +345,53 @@ test("les fichiers compagnons d'une route sont facultatifs, les liens restent co
     const optionalPresentation = await loadCanonicalRouteDocs({ indexEntries, indexPath, repoRoot: root, routesRoot });
     assert.deepEqual(optionalPresentation.incompleteNuclei, []);
     assert.deepEqual(await findBrokenCanonicalMarkdownLinks({ repoRoot: root, routesRoot }), []);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("findForbiddenProposalLists détecte les fichiers *-liste-propositions-a-traiter.md et bloque la dérive", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "cmm-pages-proposal-lists-"));
+  const pagesSiteRoot = path.join(root, "documentation", "pages_site");
+  const routeFolder = path.join(pagesSiteRoot, "routes", "02-agir", "demo");
+  try {
+    await mkdir(routeFolder, { recursive: true });
+    await writeFile(path.join(routeFolder, "demo-README.md"), "# Demo\n", "utf8");
+    await writeFile(path.join(routeFolder, "demo-objectifs-non-pertinents.md"), "# Refus\n", "utf8");
+    assert.deepEqual(await findForbiddenProposalLists({ repoRoot: root, pagesSiteRoot }), []);
+
+    await writeFile(path.join(routeFolder, "demo-liste-propositions-a-traiter.md"), "# Backlog\n", "utf8");
+    const found = await findForbiddenProposalLists({ repoRoot: root, pagesSiteRoot });
+    assert.deepEqual(found, ["documentation/pages_site/routes/02-agir/demo/demo-liste-propositions-a-traiter.md"]);
+    assert.equal(hasPagesSiteRouteDrift({
+      codeRoutesMissingFromIndex: [],
+      sectionRoutesMissingFromIndex: [],
+      indexRoutesMissingFromRuntime: [],
+      indexRoutesMissingCanonicalDoc: [],
+      incompleteNuclei: [],
+      indexReadmeTargetsMissing: [],
+      indexReadmeTargetsOutsideRoutes: [],
+      pageFamilyContractErrors: [],
+      runtimeFamilyErrors: [],
+      duplicateIndexRoutes: [],
+      canonicalRoutesWithMultipleDocs: [],
+      canonicalRoutesMissingPackage: [],
+      aliasesWithCanonicalPackages: [],
+      genericPatternsWithCanonicalPackages: [],
+      orphanPagePackages: [],
+      packagesWithMultipleCanonicalRoutes: [],
+      packagesWithInvalidCanonicalReadmes: [],
+      packageIdentityMismatches: [],
+      canonicalRoutesWithWrongPackageFamily: [],
+      invalidCanonicalReadmeLocations: [],
+      unknownPackageFamilies: [],
+      unexpectedFamilyDirectories: [],
+      documentedAccessContradictions: [],
+      runtimeAccessErrors: [],
+      canonicalReadmesWithScopePlaceholder: [],
+      brokenCanonicalMarkdownLinks: [],
+      forbiddenProposalLists: found,
+    }), true);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

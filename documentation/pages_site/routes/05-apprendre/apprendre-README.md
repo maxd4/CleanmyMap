@@ -10,7 +10,7 @@ L’inventaire exhaustif des routes canoniques, alias et fiches est tenu dans
 
 ## Décisions produit et backlog
 
-- [`apprendre-liste-propositions-a-traiter.md`](./apprendre-liste-propositions-a-traiter.md) porte le backlog fonctionnel retenu pour le bloc.
+- Les propositions opérationnelles d'évolution sont gérées exclusivement dans le classeur Google Sheets canonique référencé par [`CHATGPT.md`](../../../../CHATGPT.md#backlog-opérationnel-chatgptcodex).
 - [`apprendre-objectifs-non-pertinents.md`](./apprendre-objectifs-non-pertinents.md) conserve les propositions explicitement écartées afin qu'elles ne soient pas reproposées sans nouvelle décision produit.
 
 ## Surfaces intégrées
