@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 const organizationBuilderMock = vi.hoisted(() => vi.fn());
+const revalidateOrganizationScopeMock = vi.hoisted(() => vi.fn());
 const organizationErrorClasses = vi.hoisted(() => ({ ErrorType: class OrganizationServiceError extends Error { constructor(public status: number) { super(); } } }));
 vi.mock("@/lib/reports/organization-report-generation", () => ({ buildOrganizationReportGenerationInput: organizationBuilderMock }));
+vi.mock("@/lib/reports/organization-report-history-access", () => ({ revalidateOrganizationReportScope: revalidateOrganizationScopeMock }));
 vi.mock("@/lib/organizations/service", () => ({ OrganizationServiceError: organizationErrorClasses.ErrorType }));
 import { multiInput, validPayload, validSnapshotPayload } from "@/__tests__/support/reports-generations-fixtures";
 import type { ReportGenerationHistoryInput } from "@/lib/reports/report-generation-history-contract";
@@ -665,5 +667,89 @@ describe("POST /api/reports/generations", () => {
 
     expect(response.status).toBe(200);
     expect(persistReportGenerationMock.mock.calls.at(-1)?.[0]).toMatchObject({ createdByClerkId: "user-1" });
+  });
+
+  it("withholds organization generation and releases quota when revoked before persistence", async () => {
+    const orgScope = {
+      organizationId: "33333333-3333-4333-8333-333333333333",
+      siteId: null,
+      campaignId: null,
+      from: "2026-01-01",
+      to: "2026-12-31",
+    };
+    organizationBuilderMock.mockResolvedValueOnce({
+      ...multiInput,
+      scopeKind: "organization",
+      scopeValue: orgScope.organizationId,
+      scopeLabel: "Organisation test",
+      payload: {
+        ...validSnapshotPayload,
+        snapshotMetadata: {
+          ...multiInput.payload.snapshotMetadata,
+          scope: { kind: "organization", value: orgScope.organizationId, label: "Organisation test" },
+          organizationScope: orgScope,
+        },
+      },
+    });
+    revalidateOrganizationScopeMock.mockReset().mockRejectedValueOnce(new organizationErrorClasses.ErrorType(403));
+
+    const response = await POST(postRequest({
+      input: { type: "organization", scope: orgScope },
+      detailLevel: "default",
+      modules: validPayload.modules,
+      theme: "impact",
+    }));
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(persistReportGenerationMock).not.toHaveBeenCalled();
+    expect(releaseReportExportSlotMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([403, 409] as const)("withholds organization generation without refunding quota when scope changes (%i) after persistence", async (status) => {
+    const orgScope = {
+      organizationId: "33333333-3333-4333-8333-333333333333",
+      siteId: null,
+      campaignId: null,
+      from: "2026-01-01",
+      to: "2026-12-31",
+    };
+    organizationBuilderMock.mockResolvedValueOnce({
+      ...multiInput,
+      scopeKind: "organization",
+      scopeValue: orgScope.organizationId,
+      scopeLabel: "Organisation test",
+      payload: {
+        ...validSnapshotPayload,
+        snapshotMetadata: {
+          ...multiInput.payload.snapshotMetadata,
+          scope: { kind: "organization", value: orgScope.organizationId, label: "Organisation test" },
+          organizationScope: orgScope,
+        },
+      },
+    });
+    revalidateOrganizationScopeMock.mockReset().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new organizationErrorClasses.ErrorType(status));
+
+    const response = await POST(postRequest({
+      input: { type: "organization", scope: orgScope },
+      detailLevel: "default",
+      modules: validPayload.modules,
+      theme: "impact",
+    }));
+    const body = await response.json();
+
+    expect(response.status).toBe(status);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(body).not.toHaveProperty("item");
+    expect(body).not.toHaveProperty("payload");
+    expect(persistReportGenerationMock).toHaveBeenCalledTimes(1);
+    expect(releaseReportExportSlotMock).not.toHaveBeenCalled();
+  });
+
+  it("sets private, no-store on generation error responses", async () => {
+    getReportExportAvailabilityMock.mockResolvedValueOnce("used");
+    const quotaResponse = await POST(postRequest(validPayload));
+    expect(quotaResponse.status).toBe(429);
+    expect(quotaResponse.headers.get("Cache-Control")).toBe("private, no-store");
   });
 });

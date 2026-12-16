@@ -388,4 +388,37 @@ describe("GET /api/reports/generations/[id]/pdf", () => {
     expect((await GET(request(), { params: Promise.resolve({ id: generationId }) })).status).toBe(422);
     expect(claimMock).not.toHaveBeenCalled();
   });
+
+  it("withholds organization PDF when access is revoked during final delivery audit", async () => {
+    const scope = { organizationId: generationId, siteId: null, campaignId: null, from: "2026-01-01", to: "2026-12-31" };
+    snapshotMock.mockResolvedValueOnce({ ...generation, scopeKind: "organization", organizationScope: scope });
+    claimMock.mockResolvedValueOnce({ kind: "ready", artifact: { ...artifact, status: "ready", byteSize: 8 } });
+    downloadMock.mockResolvedValueOnce({ data: new Blob(["%PDF-secret"], { type: "application/pdf" }), error: null });
+    revalidateMock.mockReset().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new OrganizationServiceError(403));
+
+    const response = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(response.headers.get("Content-Type")).not.toBe("application/pdf");
+    expect(await response.text()).not.toContain("%PDF-secret");
+    expect(auditMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("sets private, no-store on PDF error and 202 in-progress responses", async () => {
+    const invalidTheme = await GET(new Request(`http://localhost/api/reports/generations/${generationId}/pdf?theme=invalid`), { params: Promise.resolve({ id: generationId }) });
+    expect(invalidTheme.status).toBe(400);
+    expect(invalidTheme.headers.get("Cache-Control")).toBe("private, no-store");
+
+    snapshotMock.mockResolvedValueOnce(null);
+    const missing = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get("Cache-Control")).toBe("private, no-store");
+
+    claimMock.mockResolvedValueOnce({ kind: "rendering", artifact });
+    waitMock.mockResolvedValueOnce(null);
+    const inProgress = await GET(request(), { params: Promise.resolve({ id: generationId }) });
+    expect(inProgress.status).toBe(202);
+    expect(inProgress.headers.get("Cache-Control")).toBe("private, no-store");
+  });
 });

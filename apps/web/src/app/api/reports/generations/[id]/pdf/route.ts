@@ -26,6 +26,8 @@ export const maxDuration = 60;
 
 type ReportPdfRouteContext = { params: Promise<{ id: string }> };
 
+const PRIVATE_NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
+
 function parseTheme(value: string | null): ReportPdfArtifactTheme | null {
   return value === null || value === "impact" ? "impact" : value === "scientific" ? "scientific" : null;
 }
@@ -175,12 +177,16 @@ async function deliverReportPdfArtifact(params: {
 
 export async function GET(request: Request, { params }: ReportPdfRouteContext) {
   const access = await requireAuthenticatedAccess();
-  if (!access.ok) return unauthorizedJsonResponse({ hint: access.error });
+  if (!access.ok) {
+    const unauthorized = unauthorizedJsonResponse({ hint: access.error });
+    unauthorized.headers.set("Cache-Control", "private, no-store");
+    return unauthorized;
+  }
 
   const operationId = `report-pdf-${crypto.randomUUID()}`;
   const { id } = await params;
   const theme = parseTheme(new URL(request.url).searchParams.get("theme"));
-  if (!theme) return NextResponse.json({ error: "Thème PDF invalide." }, { status: 400 });
+  if (!theme) return NextResponse.json({ error: "Thème PDF invalide." }, { status: 400, headers: PRIVATE_NO_STORE_HEADERS });
 
   let generation;
   try {
@@ -189,26 +195,26 @@ export async function GET(request: Request, { params }: ReportPdfRouteContext) {
     if (error instanceof OrganizationServiceError && (error.status === 403 || error.status === 409)) {
       return NextResponse.json(
         { error: error.status === 403 ? "Le périmètre n'est plus autorisé." : "Le périmètre a changé pendant la lecture du PDF." },
-        { status: error.status, headers: { "Cache-Control": "private, no-store" } },
+        { status: error.status, headers: PRIVATE_NO_STORE_HEADERS },
       );
     }
     if (error instanceof InvalidReportGenerationIdError) {
-      return NextResponse.json({ error: "Identifiant de rapport invalide." }, { status: 400 });
+      return NextResponse.json({ error: "Identifiant de rapport invalide." }, { status: 400, headers: PRIVATE_NO_STORE_HEADERS });
     }
     if (error instanceof InvalidReportGenerationSnapshotError) {
-      return NextResponse.json({ error: "Le snapshot historique est invalide ou incompatible." }, { status: 422 });
+      return NextResponse.json({ error: "Le snapshot historique est invalide ou incompatible." }, { status: 422, headers: PRIVATE_NO_STORE_HEADERS });
     }
     await auditFailure({ operationId, actorUserId: access.userId, targetId: id, code: "snapshot_unavailable" });
-    return NextResponse.json({ error: "Impossible de charger le rapport historique." }, { status: 503 });
+    return NextResponse.json({ error: "Impossible de charger le rapport historique." }, { status: 503, headers: PRIVATE_NO_STORE_HEADERS });
   }
-  if (!generation) return NextResponse.json({ error: "Rapport historique introuvable." }, { status: 404 });
+  if (!generation) return NextResponse.json({ error: "Rapport historique introuvable." }, { status: 404, headers: PRIVATE_NO_STORE_HEADERS });
 
   try {
     assertReportRendererCompatibility(generation.snapshot);
   } catch (error) {
     if (error instanceof IncompatibleReportRendererError) {
       await auditFailure({ operationId, actorUserId: access.userId, targetId: generation.id, code: "renderer_incompatible" });
-      return NextResponse.json({ error: "Le renderer historique n'est plus disponible pour ce rapport." }, { status: 422 });
+      return NextResponse.json({ error: "Le renderer historique n'est plus disponible pour ce rapport." }, { status: 422, headers: PRIVATE_NO_STORE_HEADERS });
     }
     throw error;
   }
@@ -228,19 +234,12 @@ export async function GET(request: Request, { params }: ReportPdfRouteContext) {
     if ("kind" in downloaded) {
       return NextResponse.json(
         { error: "Le PDF est en cours de préparation. Réessayez dans quelques instants.", code: "pdf_render_in_progress" },
-        { status: 202, headers: { "Retry-After": "2" } },
+        { status: 202, headers: { "Retry-After": "2", ...PRIVATE_NO_STORE_HEADERS } },
       );
     }
     if (!downloaded.data) throw new Error("PDF artifact recovery did not complete.");
     if (generation.scopeKind === "organization" && generation.organizationScope) {
-      try {
-        await revalidateOrganizationReportScope(access.userId, generation.organizationScope);
-      } catch (error) {
-        if (error instanceof OrganizationServiceError && (error.status === 403 || error.status === 409)) {
-          return NextResponse.json({ error: error.status === 403 ? "Le périmètre n'est plus autorisé." : "Le périmètre a changé pendant la génération du PDF." }, { status: error.status, headers: { "Cache-Control": "private, no-store" } });
-        }
-        throw error;
-      }
+      await revalidateOrganizationReportScope(access.userId, generation.organizationScope);
     }
     try {
       await appendAdminOperationAudit({
@@ -261,6 +260,9 @@ export async function GET(request: Request, { params }: ReportPdfRouteContext) {
       });
       await auditFailure({ operationId, actorUserId: access.userId, targetId: generation.id, code: "audit_failed_after_pdf_ready" });
     }
+    if (generation.scopeKind === "organization" && generation.organizationScope) {
+      await revalidateOrganizationReportScope(access.userId, generation.organizationScope);
+    }
     return new Response(downloaded.data, {
       status: 200,
       headers: {
@@ -268,7 +270,7 @@ export async function GET(request: Request, { params }: ReportPdfRouteContext) {
         "Content-Disposition": `attachment; filename="${attachmentFilename(generation.filename)}"; filename*=UTF-8''${encodeURIComponent(attachmentFilename(generation.filename))}`,
         "Content-Length": String(downloaded.data.size),
         // Cache justification: generated PDFs contain private owner-scoped report data.
-        "Cache-Control": "private, no-store",
+        ...PRIVATE_NO_STORE_HEADERS,
         "X-Report-Pdf-Renderer-Version": REPORT_PDF_ARTIFACT_RENDERER_VERSION,
       },
     });
@@ -276,11 +278,11 @@ export async function GET(request: Request, { params }: ReportPdfRouteContext) {
     if (error instanceof OrganizationServiceError && (error.status === 403 || error.status === 409)) {
       return NextResponse.json(
         { error: error.status === 403 ? "Le périmètre n'est plus autorisé." : "Le périmètre a changé pendant la génération du PDF." },
-        { status: error.status, headers: { "Cache-Control": "private, no-store" } },
+        { status: error.status, headers: PRIVATE_NO_STORE_HEADERS },
       );
     }
     console.error("Report PDF generation or delivery failed", { operationId, generationId: generation.id, theme, error });
     await auditFailure({ operationId, actorUserId: access.userId, targetId: generation.id, code: "pdf_delivery_failed" });
-    return NextResponse.json({ error: "Le PDF est indisponible pour le moment." }, { status: 503 });
+    return NextResponse.json({ error: "Le PDF est indisponible pour le moment." }, { status: 503, headers: PRIVATE_NO_STORE_HEADERS });
   }
 }

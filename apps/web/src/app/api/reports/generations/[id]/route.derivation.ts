@@ -6,7 +6,10 @@ import {
   persistDerivedReportGeneration,
   resolveDerivedReportGenerationPersistence,
 } from "@/lib/reports/report-generation-history-store";
-import { getAccessibleReportGenerationSnapshot } from "@/lib/reports/organization-report-history-access";
+import {
+  getAccessibleReportGenerationSnapshot,
+  revalidateOrganizationReportScope,
+} from "@/lib/reports/organization-report-history-access";
 import { InvalidReportGenerationSnapshotError } from "@/lib/reports/report-generation-payload";
 import {
   assertReportGenerationCanBeDerived,
@@ -220,6 +223,23 @@ async function auditDerivationSuccess(params: {
   }
 }
 
+async function revalidateOrganizationDerivationScope(
+  userId: string,
+  source: Source,
+): Promise<DerivationFailure | null> {
+  if (source.scopeKind !== "organization" || !source.organizationScope) return null;
+  try {
+    await revalidateOrganizationReportScope(userId, source.organizationScope);
+    return null;
+  } catch (error) {
+    if (error instanceof OrganizationServiceError) {
+      if (error.status === 403) return { kind: "forbidden" };
+      if (error.status === 409) return { kind: "scope_changed" };
+    }
+    return { kind: "source_unavailable" };
+  }
+}
+
 export async function deriveReportGeneration(params: {
   id: string;
   userId: string;
@@ -250,6 +270,19 @@ export async function deriveReportGeneration(params: {
   }
   const quota = await reserveDerivationQuota(params.operationId, params.userId, sourceResult.source.id);
   if ("failure" in quota) return { kind: "failure", failure: quota.failure };
+  const prePersistFailure = await revalidateOrganizationDerivationScope(params.userId, sourceResult.source);
+  if (prePersistFailure) {
+    await releaseReportExportSlot({ userId: params.userId, quotaDay: quota.quotaDay }).catch(() => undefined);
+    await auditDerivationFailure({
+      operationId: params.operationId,
+      userId: params.userId,
+      targetId: sourceResult.source.id,
+      details: { operation: "derive_report_generation", stage: "authorization", code: prePersistFailure.kind },
+      message: "Report derived generation pre-persistence authorization audit failed",
+      context: { operationId: params.operationId, sourceGenerationId: sourceResult.source.id },
+    });
+    return { kind: "failure", failure: prePersistFailure };
+  }
   const generationId = randomUUID();
   const generatedAt = new Date().toISOString();
   const persisted = await persistDerivation({
@@ -268,6 +301,8 @@ export async function deriveReportGeneration(params: {
     generationId: persisted.item.id,
   });
   if (auditFailure) return { kind: "failure", failure: auditFailure };
+  const postPersistFailure = await revalidateOrganizationDerivationScope(params.userId, sourceResult.source);
+  if (postPersistFailure) return { kind: "failure", failure: postPersistFailure };
   return {
     kind: "success",
     item: persisted.item,

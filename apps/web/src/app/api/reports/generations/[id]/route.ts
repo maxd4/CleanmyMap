@@ -62,22 +62,22 @@ function mapDerivationFailure(failure: DerivationFailure) {
     return NextResponse.json({ error: "Identifiant de rapport invalide." }, { status: 400, headers });
   }
   if (failure.kind === "invalid_snapshot") {
-    return NextResponse.json({ error: "Le snapshot historique est invalide ou incompatible." }, { status: 422 });
+    return NextResponse.json({ error: "Le snapshot historique est invalide ou incompatible." }, { status: 422, headers });
   }
   if (failure.kind === "source_unavailable") {
-    return NextResponse.json({ error: "Impossible de charger le rapport historique." }, { status: 503 });
+    return NextResponse.json({ error: "Impossible de charger le rapport historique." }, { status: 503, headers });
   }
   if (failure.kind === "not_found") {
-    return NextResponse.json({ error: "Rapport historique introuvable." }, { status: 404 });
+    return NextResponse.json({ error: "Rapport historique introuvable." }, { status: 404, headers });
   }
   if (failure.kind === "incompatible") {
-    return NextResponse.json({ error: "Ce snapshot ne contient pas les versions nécessaires pour créer une nouvelle version." }, { status: 422 });
+    return NextResponse.json({ error: "Ce snapshot ne contient pas les versions nécessaires pour créer une nouvelle version." }, { status: 422, headers });
   }
   if (failure.kind === "quota_unavailable") {
-    return NextResponse.json({ error: "Quota d'export temporairement indisponible." }, { status: 503 });
+    return NextResponse.json({ error: "Quota d'export temporairement indisponible." }, { status: 503, headers });
   }
   if (failure.kind === "quota_exceeded") {
-    return NextResponse.json({ error: "Un export détaillé a déjà été utilisé aujourd'hui.", quotaDay: failure.quotaDay }, { status: 429 });
+    return NextResponse.json({ error: "Un export détaillé a déjà été utilisé aujourd'hui.", quotaDay: failure.quotaDay }, { status: 429, headers });
   }
   if (failure.kind === "persistence_uncertain") {
     return NextResponse.json({
@@ -85,7 +85,7 @@ function mapDerivationFailure(failure: DerivationFailure) {
       code: "persistence_uncertain",
       persisted: "unknown",
       generationId: failure.generationId,
-    }, { status: 503 });
+    }, { status: 503, headers });
   }
   if (failure.kind === "audit_failed") {
     return NextResponse.json({
@@ -93,9 +93,9 @@ function mapDerivationFailure(failure: DerivationFailure) {
       code: "audit_failed_after_persistence",
       persisted: true,
       generationId: failure.generationId,
-    }, { status: 503 });
+    }, { status: 503, headers });
   }
-  return NextResponse.json({ error: "Impossible d'enregistrer la nouvelle version du rapport." }, { status: 503 });
+  return NextResponse.json({ error: "Impossible d'enregistrer la nouvelle version du rapport." }, { status: 503, headers });
 }
 
 export async function POST(

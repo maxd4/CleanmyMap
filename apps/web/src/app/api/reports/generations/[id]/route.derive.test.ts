@@ -11,6 +11,7 @@ const releaseQuotaMock = vi.hoisted(() => vi.fn());
 const verifyRateLimitMock = vi.hoisted(() => vi.fn());
 const createRateLimitResponseMock = vi.hoisted(() => vi.fn());
 const auditMock = vi.hoisted(() => vi.fn());
+const revalidateMock = vi.hoisted(() => vi.fn());
 const OrganizationServiceErrorMock = vi.hoisted(() => class OrganizationServiceError extends Error { constructor(public status: number) { super(); } });
 
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: requireAuthenticatedAccessMock }));
@@ -21,7 +22,10 @@ vi.mock("@/lib/reports/report-generation-history-store", () => ({
   resolveDerivedReportGenerationPersistence: resolvePersistenceMock,
   InvalidReportGenerationIdError: class InvalidReportGenerationIdError extends Error {},
 }));
-vi.mock("@/lib/reports/organization-report-history-access", () => ({ getAccessibleReportGenerationSnapshot: getSnapshotMock }));
+vi.mock("@/lib/reports/organization-report-history-access", () => ({
+  getAccessibleReportGenerationSnapshot: getSnapshotMock,
+  revalidateOrganizationReportScope: revalidateMock,
+}));
 vi.mock("@/lib/reports/report-export-quota", () => ({
   reserveReportExportSlot: reserveQuotaMock,
   releaseReportExportSlot: releaseQuotaMock,
@@ -443,5 +447,69 @@ describe("POST /api/reports/generations/[id]", () => {
     expect(getSnapshotMock).toHaveBeenCalledWith("owner-2", sourceId);
     expect(persistDerivedMock.mock.calls.at(-1)?.[0]).toMatchObject({ createdByClerkId: "owner-2" });
     expect(reserveQuotaMock).toHaveBeenCalledWith("owner-2");
+  });
+
+  it("withholds organization derivation and releases quota when revoked before persistence", async () => {
+    const orgScope = {
+      organizationId: "33333333-3333-4333-8333-333333333333",
+      siteId: null,
+      campaignId: null,
+      from: "2026-01-01",
+      to: "2026-12-31",
+    };
+    getSnapshotMock.mockResolvedValueOnce({
+      ...source,
+      scopeKind: "organization",
+      scopeValue: orgScope.organizationId,
+      organizationScope: orgScope,
+    });
+    revalidateMock.mockReset().mockRejectedValueOnce(new OrganizationServiceErrorMock(403));
+
+    const response = await POST(request(), { params: Promise.resolve({ id: sourceId }) });
+
+    expect(response.status).toBe(403);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(persistDerivedMock).not.toHaveBeenCalled();
+    expect(releaseQuotaMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([403, 409] as const)("withholds derived organization snapshot without refunding quota when scope changes (%i) after persistence", async (status) => {
+    const orgScope = {
+      organizationId: "33333333-3333-4333-8333-333333333333",
+      siteId: null,
+      campaignId: null,
+      from: "2026-01-01",
+      to: "2026-12-31",
+    };
+    getSnapshotMock.mockResolvedValueOnce({
+      ...source,
+      scopeKind: "organization",
+      scopeValue: orgScope.organizationId,
+      organizationScope: orgScope,
+    });
+    revalidateMock.mockReset().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new OrganizationServiceErrorMock(status));
+
+    const response = await POST(request(), { params: Promise.resolve({ id: sourceId }) });
+    const body = await response.json();
+
+    expect(response.status).toBe(status);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(body).not.toHaveProperty("item");
+    expect(body).not.toHaveProperty("generation");
+    expect(persistDerivedMock).toHaveBeenCalledTimes(1);
+    expect(releaseQuotaMock).not.toHaveBeenCalled();
+  });
+
+  it("sets private, no-store on derivation error responses", async () => {
+    reserveQuotaMock.mockResolvedValueOnce({ allowed: false, quotaDay: "2026-10-17" });
+    const quotaResponse = await POST(request(), { params: Promise.resolve({ id: sourceId }) });
+    expect(quotaResponse.status).toBe(429);
+    expect(quotaResponse.headers.get("Cache-Control")).toBe("private, no-store");
+
+    persistDerivedMock.mockRejectedValueOnce(new Error("uncertain"));
+    resolvePersistenceMock.mockResolvedValueOnce({ kind: "uncertain" });
+    const uncertainResponse = await POST(request(), { params: Promise.resolve({ id: sourceId }) });
+    expect(uncertainResponse.status).toBe(503);
+    expect(uncertainResponse.headers.get("Cache-Control")).toBe("private, no-store");
   });
 });

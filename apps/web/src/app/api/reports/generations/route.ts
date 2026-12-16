@@ -34,13 +34,15 @@ const historyQuerySchema = z.object({
 export async function GET(request: Request) {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) {
-    return unauthorizedJsonResponse({ hint: access.error });
+    const unauthorized = unauthorizedJsonResponse({ hint: access.error });
+    unauthorized.headers.set("Cache-Control", "private, no-store");
+    return unauthorized;
   }
 
   const url = new URL(request.url);
   const parsed = historyQuerySchema.safeParse(Object.fromEntries(url.searchParams.entries()));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Paramètres d’historique invalides." }, { status: 400 });
+    return NextResponse.json({ error: "Paramètres d’historique invalides." }, { status: 400, headers: { "Cache-Control": "private, no-store" } });
   }
 
   const filters: ReportGenerationHistoryFilters = {
@@ -66,14 +68,16 @@ export async function GET(request: Request) {
       userId: access.userId,
       error: error instanceof Error ? error.message : "unknown_error",
     });
-    return NextResponse.json({ error: "Historique temporairement indisponible." }, { status: 503 });
+    return NextResponse.json({ error: "Historique temporairement indisponible." }, { status: 503, headers: { "Cache-Control": "private, no-store" } });
   }
 }
 
 export async function POST(request: Request) {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) {
-    return unauthorizedJsonResponse({ hint: access.error });
+    const unauthorized = unauthorizedJsonResponse({ hint: access.error });
+    unauthorized.headers.set("Cache-Control", "private, no-store");
+    return unauthorized;
   }
 
   const rateLimit = await verifyRateLimit(request, { limit: 5, window: 60 });
@@ -83,6 +87,7 @@ export async function POST(request: Request) {
     rateLimit,
   );
   if (rateLimitResponse) {
+    rateLimitResponse.headers.set("Cache-Control", "private, no-store");
     return rateLimitResponse;
   }
 

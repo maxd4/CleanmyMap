@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { buildPdfReportFilename } from "@/lib/pdf-export/simple-pdf";
+import { OrganizationServiceError } from "@/lib/organizations/service";
+import { revalidateOrganizationReportScope } from "@/lib/reports/organization-report-history-access";
 import {
   getReportExportAvailability,
   getReportExportQuotaDay,
+  releaseReportExportSlot,
   reserveReportExportSlot,
 } from "@/lib/reports/report-export-quota";
+import type { ReportGenerationHistoryInput } from "@/lib/reports/report-generation-history-contract";
 import {
   auditReportGenerationError,
   auditReportGenerationSuccess,
@@ -13,6 +17,8 @@ import {
   type ReportGenerationReservation,
 } from "./route.persistence";
 import { parseReportGenerationRequest, resolveReportGenerationInput } from "./route.input";
+
+const PRIVATE_NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
 async function reserveReportGenerationQuota(operationId: string, actorUserId: string): Promise<
   { reservation: ReportGenerationReservation } | { response: NextResponse }
@@ -25,13 +31,13 @@ async function reserveReportGenerationQuota(operationId: string, actorUserId: st
         response: NextResponse.json({
           error: "Un export détaillé a déjà été utilisé aujourd'hui.",
           quotaDay: reservation.quotaDay,
-        }, { status: 429 }),
+        }, { status: 429, headers: PRIVATE_NO_STORE_HEADERS }),
       };
     }
     return { reservation };
   } catch {
     await auditReportGenerationError(operationId, actorUserId, { stage: "quota", code: "quota_unavailable" });
-    return { response: NextResponse.json({ error: "Quota d'export temporairement indisponible." }, { status: 503 }) };
+    return { response: NextResponse.json({ error: "Quota d'export temporairement indisponible." }, { status: 503, headers: PRIVATE_NO_STORE_HEADERS }) };
   }
 }
 
@@ -58,7 +64,29 @@ async function mapPostPersistenceAuditFailure(
     code: "audit_failed_after_persistence",
     persisted: true,
     generationId,
-  }, { status: 503 });
+  }, { status: 503, headers: PRIVATE_NO_STORE_HEADERS });
+}
+
+async function revalidateOrganizationGenerationScope(
+  actorUserId: string,
+  input: ReportGenerationHistoryInput,
+): Promise<NextResponse | null> {
+  if (input.scopeKind !== "organization") return null;
+  const organizationScope = input.payload.snapshotMetadata?.organizationScope;
+  if (!organizationScope) return null;
+  try {
+    await revalidateOrganizationReportScope(actorUserId, organizationScope);
+    return null;
+  } catch (error) {
+    const serviceError = error instanceof OrganizationServiceError ? error : null;
+    const status = serviceError?.status === 403 ? 403 : serviceError?.status === 409 ? 409 : 503;
+    const message = status === 403
+      ? "Périmètre organisationnel non autorisé."
+      : status === 409
+        ? "Le périmètre du rapport a changé pendant sa génération."
+        : "Bilan organisationnel temporairement indisponible.";
+    return NextResponse.json({ error: message }, { status, headers: PRIVATE_NO_STORE_HEADERS });
+  }
 }
 
 export async function generateReportGeneration(actorUserId: string, request: Request): Promise<NextResponse> {
@@ -80,13 +108,22 @@ export async function generateReportGeneration(actorUserId: string, request: Req
     return NextResponse.json({
       error: "Un export détaillé a déjà été utilisé aujourd'hui.",
       quotaDay: getReportExportQuotaDay(),
-    }, { status: 429 });
+    }, { status: 429, headers: PRIVATE_NO_STORE_HEADERS });
   }
 
   const resolved = await resolveReportGenerationInput(parsed.request, operationId, actorUserId, generationId);
   if ("response" in resolved) return resolved.response;
   const quota = await reserveReportGenerationQuota(operationId, actorUserId);
   if ("response" in quota) return quota.response;
+  const prePersistAuthResponse = await revalidateOrganizationGenerationScope(actorUserId, resolved.input);
+  if (prePersistAuthResponse) {
+    await releaseReportExportSlot({ userId: actorUserId, quotaDay: quota.reservation.quotaDay }).catch(() => undefined);
+    await auditReportGenerationError(operationId, actorUserId, {
+      stage: "authorization",
+      code: prePersistAuthResponse.status === 403 ? "organization_scope_unavailable" : prePersistAuthResponse.status === 409 ? "organization_scope_changed" : "organization_report_unavailable",
+    });
+    return prePersistAuthResponse;
+  }
   const persisted = await persistReportGenerationWithQuota({
     operationId,
     actorUserId,
@@ -106,9 +143,11 @@ export async function generateReportGeneration(actorUserId: string, request: Req
     });
     return mapPostPersistenceAuditFailure(operationId, actorUserId, persisted.item.id);
   }
+  const postPersistAuthResponse = await revalidateOrganizationGenerationScope(actorUserId, resolved.input);
+  if (postPersistAuthResponse) return postPersistAuthResponse;
   return NextResponse.json({
     item: persisted.item,
     payload: resolved.input.payload,
     filename: buildPdfReportFilename({ rubrique: resolved.input.payload.rubrique, periode: resolved.input.payload.periode }),
-  }, { headers: { "Cache-Control": "private, no-store" } });
+  }, { headers: PRIVATE_NO_STORE_HEADERS });
 }
