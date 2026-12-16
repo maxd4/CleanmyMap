@@ -5,12 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { gitExecutable } from "./git-executable.mjs";
-import { finalizeCommitAttribution, prepareCommitAttributionIntent } from "./publish-commit-attribution.mjs";
+import { finalizeCommitAttribution, finalizeMergeCommitAttribution, prepareCommitAttributionIntent, verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
 import { verifyRemoteAttributedCommit, verifyRemoteAttributedRange } from "./remote-commit-attribution.mjs";
-import { verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
 
-function git(root, args, input) {
-  return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", input, stdio: ["pipe", "pipe", "pipe"] }).trim();
+function git(root, args, input, env) {
+  return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", input, env: env ? { ...process.env, ...env } : process.env, stdio: ["pipe", "pipe", "pipe"] }).trim();
 }
 
 function fixture(t) {
@@ -25,7 +24,7 @@ function fixture(t) {
   return { root, base: git(root, ["rev-parse", "HEAD"]), baseTree: git(root, ["rev-parse", "HEAD^{tree}"]) };
 }
 
-function remoteCommit({ root, base, baseTree, files = ["lot.md"], evidence = [{ kind: "node-tests", status: "PASS", source: "local: node --test" }] }) {
+function remoteCommit({ root, base, baseTree, files = ["lot.md"], evidence = [{ kind: "node-tests", status: "PASS", source: "local: node --test" }], intentDate, candidateDate }) {
   const intent = { schemaVersion: 1, kind: "remote-commit-attribution-intent", baseSha: base, baseTreeSha: baseTree, treeSha: "", paths: files, scope: "remote contribution", evidence };
   for (const file of files) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -34,23 +33,40 @@ function remoteCommit({ root, base, baseTree, files = ["lot.md"], evidence = [{ 
   git(root, ["add", "--", ...files]);
   const tree = git(root, ["write-tree"]);
   intent.treeSha = tree;
-  const finalizedIntent = git(root, ["commit-tree", baseTree, "-p", base, "-m", `Remote contribution intent\n\nCleanMyMap-Remote-Intent: ${Buffer.from(JSON.stringify(intent)).toString("base64url")}`]);
-  const commit = git(root, ["commit-tree", tree, "-p", finalizedIntent, "-m", `Remote contribution\n\nCleanMyMap-Remote-Intent-Commit: ${finalizedIntent}`]);
+  const intentEnv = intentDate ? { GIT_AUTHOR_DATE: intentDate, GIT_COMMITTER_DATE: intentDate } : undefined;
+  const candidateEnv = candidateDate ? { GIT_AUTHOR_DATE: candidateDate, GIT_COMMITTER_DATE: candidateDate } : undefined;
+  const finalizedIntent = git(root, ["commit-tree", baseTree, "-p", base, "-m", `Remote contribution intent\n\nCleanMyMap-Remote-Intent: ${Buffer.from(JSON.stringify(intent)).toString("base64url")}`], undefined, intentEnv);
+  const commit = git(root, ["commit-tree", tree, "-p", finalizedIntent, "-m", `Remote contribution\n\nCleanMyMap-Remote-Intent-Commit: ${finalizedIntent}`], undefined, candidateEnv);
   git(root, ["reset", "--hard", "--quiet", commit]);
   return { commit, intentSha: finalizedIntent };
 }
 
-function localAttestedCommit(root, file, content) {
+function localAttestedCommit(root, file, content, commitDate) {
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
   fs.writeFileSync(path.join(root, file), content);
   git(root, ["add", "--", file]);
   const parentSha = git(root, ["rev-parse", "HEAD"]);
   const treeSha = git(root, ["write-tree"]);
   const files = git(root, ["diff", "--name-only", "--no-renames", "-z", parentSha, treeSha]).split("\0").filter(Boolean).sort();
   const intent = prepareCommitAttributionIntent({ repositoryRoot: root, parentSha, treeSha, files, scope: `local contribution ${file}`, evidence: [{ kind: "node-tests", status: "PASS" }] });
-  git(root, ["commit", "--quiet", "-m", `Local contribution\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`]);
+  const env = commitDate ? { GIT_AUTHOR_DATE: commitDate, GIT_COMMITTER_DATE: commitDate } : undefined;
+  git(root, ["commit", "--quiet", "-m", `Local contribution\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`], undefined, env);
   const commitSha = git(root, ["rev-parse", "HEAD"]);
   finalizeCommitAttribution({ repositoryRoot: root, commitSha, parentSha, treeSha, files, intentId: intent.intentId, evidence: intent.evidence });
   return commitSha;
+}
+
+function attestedMerge({ root, firstParent, secondParent, mergeDate }) {
+  git(root, ["reset", "--hard", "--quiet", firstParent]);
+  git(root, ["merge", "--no-ff", "--no-commit", secondParent]);
+  const treeSha = git(root, ["write-tree"]);
+  const mergeFiles = git(root, ["diff", "--name-only", "--no-renames", "-z", firstParent, treeSha]).split("\0").filter(Boolean).sort();
+  const intent = prepareCommitAttributionIntent({ repositoryRoot: root, parentSha: firstParent, parentShas: [firstParent, secondParent], treeSha, files: mergeFiles, evidence: [{ kind: "merge-resolution-test", status: "PASS" }] });
+  const env = mergeDate ? { GIT_AUTHOR_DATE: mergeDate, GIT_COMMITTER_DATE: mergeDate } : undefined;
+  const mergeSha = git(root, ["commit-tree", treeSha, "-p", firstParent, "-p", secondParent, "-m", `Attested merge\n\nCleanMyMap-Attribution-Intent: ${intent.intentId}`], undefined, env);
+  git(root, ["reset", "--hard", "--quiet", mergeSha]);
+  finalizeMergeCommitAttribution({ repositoryRoot: root, commitSha: mergeSha, intentId: intent.intentId, files: [], publisher: "merge test" });
+  return mergeSha;
 }
 
 test("remote API intent binds expected base, tree, paths, evidence and candidate parent", (t) => {
@@ -217,4 +233,80 @@ test("remote verification rejects invalid intent payloads, modified intent trees
   assert.throws(() => verifyRemoteAttributedCommit({ repositoryRoot: ctx.root, commitSha: changedCandidate }), /INTENT_COMMIT_MUST_NOT_CHANGE_FILES/);
   const wrongReference = git(ctx.root, ["commit-tree", candidateTree, "-p", pair.intentSha, "-m", `Candidate\n\nCleanMyMap-Remote-Intent-Commit: ${ctx.base}`]);
   assert.throws(() => verifyRemoteAttributedCommit({ repositoryRoot: ctx.root, commitSha: wrongReference }), /CANDIDATE_REFERENCE_MISMATCH/);
+});
+
+function ts(offsetSeconds) {
+  return new Date(Date.now() + offsetSeconds * 1000).toISOString();
+}
+
+test("publication verification accepts merged ChatGPT and Codex histories regardless of rev-list date order and preserves local changes", (t) => {
+  for (const dates of [
+    { local: ts(60), intent: ts(120), candidate: ts(180), merge: ts(240) },
+    { intent: ts(60), local: ts(120), candidate: ts(180), merge: ts(240) },
+  ]) {
+    const ctx = fixture(t);
+    const localSha = localAttestedCommit(ctx.root, "codex.md", "codex\n", dates.local);
+    git(ctx.root, ["reset", "--hard", "--quiet", ctx.base]);
+    const remote = remoteCommit({
+      root: ctx.root,
+      base: ctx.base,
+      baseTree: ctx.baseTree,
+      files: ["chatgpt.md"],
+      intentDate: dates.intent,
+      candidateDate: dates.candidate,
+    });
+    const mergeSha = attestedMerge({ root: ctx.root, firstParent: localSha, secondParent: remote.commit, mergeDate: dates.merge });
+
+    fs.writeFileSync(path.join(ctx.root, "README.md"), "base\nunstaged\n");
+    fs.writeFileSync(path.join(ctx.root, "keep-staged.md"), "staged\n");
+    git(ctx.root, ["add", "keep-staged.md"]);
+    fs.writeFileSync(path.join(ctx.root, "keep-untracked.md"), "untracked\n");
+    const statusBefore = git(ctx.root, ["status", "--porcelain"]);
+
+    const inventory = verifyPublishedCommitAttributions({ repositoryRoot: ctx.root, remoteSha: ctx.base, candidateSha: mergeSha });
+    assert.deepEqual(new Set(inventory.map((entry) => entry.commitSha)), new Set([localSha, remote.commit, mergeSha]));
+    assert.equal(inventory.length, 3);
+    assert.ok(inventory.every((entry) => entry.attested));
+    assert.equal(git(ctx.root, ["status", "--porcelain"]), statusBefore);
+  }
+});
+
+test("publication verification accepts multiple remote contributions across consecutive merges", (t) => {
+  const ctx = fixture(t);
+  const local1 = localAttestedCommit(ctx.root, "codex-1.md", "codex 1\n", ts(60));
+  git(ctx.root, ["reset", "--hard", "--quiet", ctx.base]);
+  const remote1 = remoteCommit({ root: ctx.root, base: ctx.base, baseTree: ctx.baseTree, files: ["remote-1.md"], intentDate: ts(120), candidateDate: ts(180) });
+  const merge1 = attestedMerge({ root: ctx.root, firstParent: local1, secondParent: remote1.commit, mergeDate: ts(240) });
+
+  const merge1Tree = git(ctx.root, ["rev-parse", `${merge1}^{tree}`]);
+  const local2 = localAttestedCommit(ctx.root, "codex-2.md", "codex 2\n", ts(300));
+  git(ctx.root, ["reset", "--hard", "--quiet", merge1]);
+  const remote2 = remoteCommit({ root: ctx.root, base: merge1, baseTree: merge1Tree, files: ["remote-2.md"], intentDate: ts(360), candidateDate: ts(420) });
+  const merge2 = attestedMerge({ root: ctx.root, firstParent: local2, secondParent: remote2.commit, mergeDate: ts(480) });
+
+  const inventory = verifyPublishedCommitAttributions({ repositoryRoot: ctx.root, remoteSha: ctx.base, candidateSha: merge2 });
+  assert.deepEqual(new Set(inventory.map((entry) => entry.commitSha)), new Set([local1, remote1.commit, merge1, local2, remote2.commit, merge2]));
+  assert.equal(inventory.length, 6);
+});
+
+test("publication verification rejects unattested secondary branch commits and incomplete remote pairs in merges", (t) => {
+  const ctx = fixture(t);
+  const localSha = localAttestedCommit(ctx.root, "codex.md", "codex\n", ts(60));
+  git(ctx.root, ["reset", "--hard", "--quiet", ctx.base]);
+  fs.writeFileSync(path.join(ctx.root, "rogue.md"), "unattested\n");
+  git(ctx.root, ["add", "rogue.md"]);
+  git(ctx.root, ["commit", "--quiet", "-m", "unattested secondary branch"]);
+  const rogueSha = git(ctx.root, ["rev-parse", "HEAD"]);
+  const badMerge = attestedMerge({ root: ctx.root, firstParent: localSha, secondParent: rogueSha, mergeDate: ts(180) });
+  assert.throws(() => verifyPublishedCommitAttributions({ repositoryRoot: ctx.root, remoteSha: ctx.base, candidateSha: badMerge }), /PUBLISH_ATTRIBUTION_MISSING/);
+
+  const ctx2 = fixture(t);
+  const local2 = localAttestedCommit(ctx2.root, "codex.md", "codex\n", ts(60));
+  git(ctx2.root, ["reset", "--hard", "--quiet", ctx2.base]);
+  const remote2 = remoteCommit({ root: ctx2.root, base: ctx2.base, baseTree: ctx2.baseTree, files: ["remote.md"], intentDate: ts(120), candidateDate: ts(180) });
+  const rogueBranchOffIntent = localAttestedCommit(ctx2.root, "branch-off-intent.md", "bad\n", ts(210));
+  // Move branch-off-intent to be parented directly to remote2.intentSha:
+  const rogueOffIntentSha = git(ctx2.root, ["commit-tree", git(ctx2.root, ["rev-parse", `${rogueBranchOffIntent}^{tree}`]), "-p", remote2.intentSha, "-m", "Rogue child of intent"]);
+  const mergeWithBadIntentChild = attestedMerge({ root: ctx2.root, firstParent: local2, secondParent: rogueOffIntentSha, mergeDate: ts(240) });
+  assert.throws(() => verifyPublishedCommitAttributions({ repositoryRoot: ctx2.root, remoteSha: ctx2.base, candidateSha: mergeWithBadIntentChild }), /REMOTE_ATTRIBUTION_INCOMPLETE_INTENT_PAIR|PUBLISH_ATTRIBUTION_MISSING/);
 });

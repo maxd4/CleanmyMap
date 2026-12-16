@@ -328,49 +328,103 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href &
 }
 
 export function verifyPublishedCommitAttributions({ remoteSha, candidateSha, runGitCommand = (args) => runGitResult(repositoryRoot, args), repositoryRoot = process.cwd() }) {
-  const commitsResult = runGitCommand(["rev-list", "--reverse", `${remoteSha}..${candidateSha}`]);
+  if (remoteSha && candidateSha && remoteSha !== candidateSha) {
+    const ancestor = runGitCommand(["merge-base", "--is-ancestor", remoteSha, candidateSha]);
+    if (ancestor.status !== 0) {
+      throw new Error(`REMOTE_ATTRIBUTION_BASE_MISMATCH: ${candidateSha} does not descend from ${remoteSha}.`);
+    }
+  }
+  const commitsResult = runGitCommand(["rev-list", "--reverse", "--parents", `${remoteSha}..${candidateSha}`]);
   if (commitsResult.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot enumerate the commits being published.");
+
+  const commits = commitsResult.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
+    const [sha, ...parents] = line.split(/\s+/);
+    const message = runGitCommand(["show", "-s", "--format=%B", sha]);
+    if (message.status !== 0) throw new Error(`PUBLISH_ATTRIBUTION_UNVERIFIED: cannot inspect commit message for ${sha}.`);
+    return {
+      sha,
+      parents,
+      remoteIntentTrailers: [...message.stdout.matchAll(/^CleanMyMap-Remote-Intent\s*:/gim)],
+      remoteCandidateTrailers: [...message.stdout.matchAll(/^CleanMyMap-Remote-Intent-Commit\s*:/gim)],
+      localIntentTrailers: [...message.stdout.matchAll(/^CleanMyMap-Attribution-Intent\s*:/gim)],
+    };
+  });
+
+  const rangeSet = new Set(commits.map((commit) => commit.sha));
+  const childrenByParent = new Map();
+  const remoteIntents = new Map();
+  const remoteCandidates = new Map();
+  for (const commit of commits) {
+    for (const parentSha of commit.parents) {
+      const children = childrenByParent.get(parentSha) ?? [];
+      children.push(commit.sha);
+      childrenByParent.set(parentSha, children);
+    }
+    if (commit.remoteIntentTrailers.length > 0 && commit.remoteCandidateTrailers.length === 0) {
+      if (commit.remoteIntentTrailers.length !== 1 || commit.localIntentTrailers.length !== 0) {
+        throw new Error(`REMOTE_ATTRIBUTION_TRAILER_MISMATCH: ${commit.sha} has ambiguous or malformed remote intent trailers.`);
+      }
+      if (commit.parents.length !== 1) {
+        throw new Error(`REMOTE_ATTRIBUTION_INCOMPLETE_INTENT_PAIR: ${commit.sha} must have one parent.`);
+      }
+      remoteIntents.set(commit.sha, commit);
+    } else if (commit.remoteCandidateTrailers.length > 0) {
+      if (commit.remoteIntentTrailers.length !== 0) {
+        throw new Error(`REMOTE_ATTRIBUTION_TRAILER_MISMATCH: ${commit.sha} has ambiguous remote trailers.`);
+      }
+      if (commit.remoteCandidateTrailers.length !== 1 || commit.localIntentTrailers.length !== 0) {
+        throw new Error(`REMOTE_ATTRIBUTION_INCOMPLETE_INTENT_PAIR: ${commit.sha} has ambiguous or malformed remote candidate trailers.`);
+      }
+      remoteCandidates.set(commit.sha, commit);
+    } else if (commit.localIntentTrailers.length > 1) {
+      throw new Error(`PUBLISH_ATTRIBUTION_INTENT_INVALID: ${commit.sha} has ambiguous local intent trailers.`);
+    }
+  }
+
+  for (const [intentSha] of remoteIntents) {
+    const children = childrenByParent.get(intentSha) ?? [];
+    if (children.length !== 1 || !remoteCandidates.has(children[0])) {
+      throw new Error(`REMOTE_ATTRIBUTION_INCOMPLETE_INTENT_PAIR: ${intentSha} is not paired with one unambiguous remote candidate.`);
+    }
+  }
+
+  const verifiedRemoteBySha = new Map();
+  const pairedIntents = new Set();
+  for (const [candSha] of remoteCandidates) {
+    const remoteCandidate = verifyRemoteAttributedCommit({ repositoryRoot, commitSha: candSha });
+    if (!remoteIntents.has(remoteCandidate.parentSha) || pairedIntents.has(remoteCandidate.parentSha)) {
+      throw new Error(`REMOTE_ATTRIBUTION_INCOMPLETE_INTENT_PAIR: ${candSha} references an unverified or duplicate remote intent.`);
+    }
+    if (!rangeSet.has(remoteCandidate.baseSha) && remoteCandidate.baseSha !== remoteSha) {
+      const baseAncestor = runGitCommand(["merge-base", "--is-ancestor", remoteCandidate.baseSha, remoteSha]);
+      if (baseAncestor.status !== 0) {
+        throw new Error(`REMOTE_ATTRIBUTION_BASE_MISMATCH: ${candSha} does not continue the attributed range from ${remoteSha}.`);
+      }
+    }
+    pairedIntents.add(remoteCandidate.parentSha);
+    verifiedRemoteBySha.set(candSha, remoteCandidate);
+  }
+
   const inventory = [];
-  const commits = commitsResult.stdout.split(/\r?\n/).map((sha) => sha.trim()).filter(Boolean);
-  for (let index = 0; index < commits.length; index += 1) {
-    const commitSha = commits[index];
-    const message = runGitCommand(["show", "-s", "--format=%B", commitSha]);
-    if (message.status !== 0) throw new Error(`PUBLISH_ATTRIBUTION_UNVERIFIED: cannot inspect commit message for ${commitSha}.`);
-    const remoteIntentTrailers = [...message.stdout.matchAll(/^CleanMyMap-Remote-Intent\s*:/gim)];
-    const remoteCandidateTrailers = [...message.stdout.matchAll(/^CleanMyMap-Remote-Intent-Commit\s*:/gim)];
-    const localIntentTrailers = [...message.stdout.matchAll(/^CleanMyMap-Attribution-Intent\s*:/gim)];
-    if (remoteIntentTrailers.length > 0 || remoteCandidateTrailers.length > 0) {
-      if (remoteIntentTrailers.length !== 1 || remoteCandidateTrailers.length !== 0 || localIntentTrailers.length !== 0) {
-        throw new Error(`REMOTE_ATTRIBUTION_TRAILER_MISMATCH: ${commitSha} has ambiguous or malformed remote intent trailers.`);
-      }
-      const candidateSha = commits[index + 1];
-      if (!candidateSha) throw new Error("REMOTE_ATTRIBUTION_INCOMPLETE_INTENT_PAIR");
-      const candidateMessage = runGitCommand(["show", "-s", "--format=%B", candidateSha]);
-      if (candidateMessage.status !== 0) throw new Error(`PUBLISH_ATTRIBUTION_UNVERIFIED: cannot inspect commit message for ${candidateSha}.`);
-      const candidateIntentTrailers = [...candidateMessage.stdout.matchAll(/^CleanMyMap-Remote-Intent\s*:/gim)];
-      const candidateReferenceTrailers = [...candidateMessage.stdout.matchAll(/^CleanMyMap-Remote-Intent-Commit\s*:/gim)];
-      const candidateLocalTrailers = [...candidateMessage.stdout.matchAll(/^CleanMyMap-Attribution-Intent\s*:/gim)];
-      if (candidateIntentTrailers.length !== 0 || candidateReferenceTrailers.length !== 1 || candidateLocalTrailers.length !== 0) {
-        throw new Error(`REMOTE_ATTRIBUTION_INCOMPLETE_INTENT_PAIR: ${commitSha} is not followed by one unambiguous remote candidate.`);
-      }
-      const remoteCandidate = verifyRemoteAttributedCommit({ repositoryRoot, commitSha: candidateSha });
-      const expectedBaseSha = index === 0 ? remoteSha : commits[index - 1];
-      if (remoteCandidate.parentSha !== commitSha || remoteCandidate.baseSha !== expectedBaseSha) {
-        throw new Error(`REMOTE_ATTRIBUTION_BASE_MISMATCH: ${candidateSha} does not continue the attributed range from ${expectedBaseSha}.`);
-      }
-      inventory.push({ commitSha: candidateSha, parents: [remoteCandidate.parentSha], treeSha: remoteCandidate.treeSha,
-        changedPaths: remoteCandidate.files, attested: true, attribution: "remote-parent-intent",
-        evidence: remoteCandidate.evidence });
-      index += 1;
+  for (const commit of commits) {
+    if (remoteIntents.has(commit.sha)) continue;
+    const remoteCandidate = verifiedRemoteBySha.get(commit.sha);
+    if (remoteCandidate) {
+      inventory.push({
+        commitSha: commit.sha,
+        parents: [remoteCandidate.parentSha],
+        treeSha: remoteCandidate.treeSha,
+        changedPaths: remoteCandidate.files,
+        attested: true,
+        attribution: "remote-parent-intent",
+        evidence: remoteCandidate.evidence,
+      });
       continue;
     }
-    if (localIntentTrailers.length > 0 && localIntentTrailers.length !== 1) {
-      throw new Error(`PUBLISH_ATTRIBUTION_INTENT_INVALID: ${commitSha} has ambiguous local intent trailers.`);
-    }
-    const facts = commitGitFacts({ repositoryRoot, commitSha, runGitCommand });
+    const facts = commitGitFacts({ repositoryRoot, commitSha: commit.sha, runGitCommand });
     const attestation = verifyCommitAttestation({ repositoryRoot, facts, runGitCommand });
     let provenanceRecorded = false;
-    try { recordCommitProvenance({ repositoryRoot, commitSha, runGitCommand }); provenanceRecorded = true; }
+    try { recordCommitProvenance({ repositoryRoot, commitSha: commit.sha, runGitCommand }); provenanceRecorded = true; }
     catch { /* Commit attestation is mandatory; the secondary provenance projection is optional. */ }
     inventory.push({ ...facts, lotOwner: facts.author, attested: true, patchSha256: attestation.patchSha256, provenanceRecorded });
   }
