@@ -944,7 +944,13 @@ async function runValidationModeAttempt(
         });
         const publishedSha = await (runtime.publishMain ?? publishMain)({
           expectedRemoteSha: finalScope.publicationBaseSha,
+          expectedCandidateSha: committed.commitSha,
+          attributedCandidateSha: committed.commitSha,
+          attributedCommitShas: [committed.commitSha],
         });
+        if (publishedSha !== committed.commitSha) {
+          throw new Error(`DEPLOY_PUBLICATION_CANDIDATE_MISMATCH: expected ${committed.commitSha}, received ${publishedSha}.`);
+        }
         log(`PUBLISHED_MAIN_SHA: ${publishedSha}`);
         log(`PUBLISHED_TREE_SHA: ${finalTreeSha}`);
         return 0;

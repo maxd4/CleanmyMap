@@ -312,6 +312,37 @@ export function assessInvestigationRetry({
   });
 }
 
+// Reserve under the same lock as diagnostic attempts so separate publisher
+// invocations cannot each spend the full budget for an unchanged candidate.
+export function resolvePublicationSession({ repositoryRoot = process.cwd(), stateFile, technicalCandidateSha }) {
+  const entries = readState(repositoryRoot, stateFile).attempts.filter((entry) => entry.kind === "attempt"
+    && entry.signature?.operation === "reconcile" && entry.technicalCandidateSha === technicalCandidateSha);
+  const latest = entries.at(-1);
+  return latest ? { candidateSha: latest.candidate.sha, commitShas: latest.attributedCommitShas ?? [] } : null;
+}
+
+export function reservePublicationAttempt({ repositoryRoot = process.cwd(), stateFile, candidateSha, baseSha, maxAttempts, operation = "push", technicalCandidateSha, attributedCommitShas = [] }) {
+  if (!candidateSha || !baseSha || !Number.isInteger(maxAttempts) || maxAttempts < 1) {
+    throw new Error("PUBLISH_ATTEMPT_IDENTITY_INVALID: candidate, base and a positive limit are required.");
+  }
+  if (!["push", "reconcile"].includes(operation)) throw new Error("PUBLISH_ATTEMPT_IDENTITY_INVALID: unknown operation.");
+  const signature = { category: "publication", operation, candidateSha, baseSha };
+  const signatureId = createInvestigationSignatureId(signature);
+  return mutateState(repositoryRoot, stateFile, (state) => {
+    const previous = state.attempts.filter((entry) => entry.kind === "attempt" && entry.signatureId === signatureId);
+    const limit = Math.min(maxAttempts, ...previous.map((entry) => entry.attemptLimit ?? maxAttempts));
+    if (previous.length >= limit) {
+      throw new Error(`PUBLISH_ATTEMPT_BUDGET_EXHAUSTED: ${candidateSha} against ${baseSha} (${previous.length}/${limit}).`);
+    }
+    state.attempts.push({ kind: "attempt", timestamp: new Date().toISOString(), signatureId, signature,
+      candidate: { sha: candidateSha, scope: "PUSH_CANDIDATE" }, attemptLimit: limit,
+      ...(operation === "reconcile" ? { technicalCandidateSha: technicalCandidateSha ?? candidateSha, attributedCommitShas } : {}),
+      relevantFingerprint: signatureId, fingerprintScope: "PUSH_CANDIDATE", relevantFiles: [],
+      hypothesisVerified: [], corrections: [], result: "PUBLICATION_ATTEMPT", nextAction: "Inspect the publication result." });
+    return { write: true, value: { attempt: previous.length + 1, limit } };
+  });
+}
+
 function parseCli(argv) {
   const options = { _: [] };
   for (const value of argv) {

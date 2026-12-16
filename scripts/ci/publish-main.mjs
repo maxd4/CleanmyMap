@@ -9,6 +9,7 @@ import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 import { finalizeCommitAttribution, finalizeMergeCommitAttribution, prepareCommitAttributionIntent, recordPublicationProvenance, verifyCommitAttributionIntent, verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
+import { reservePublicationAttempt, resolvePublicationSession } from "./validation-investigation-state.mjs";
 
 const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_BACKOFF_MS = 1_000;
@@ -955,14 +956,26 @@ export async function publishMain({
   coverageGate = null,
   verifyAuthorization = verifyGitHubPushAuthorization,
   expectedRemoteSha = "",
+  expectedCandidateSha = "",
+  attributedCandidateSha = "",
+  attributedCommitShas = [],
   mergeTreeDropPaths = [],
   acquireFinalizationLock = null,
   verifyAttributions = verifyPublishedCommitAttributions,
+  reserveAttempt = reservePublicationAttempt,
 } = {}) {
   assertMain(runGitCommand);
   assertNoOperationInProgress(runGitCommand);
   let candidateSha = null;
-  let sessionCandidateSha = null;
+  const attributedCandidate = attributedCandidateSha || expectedCandidateSha;
+  let sessionCandidateSha = attributedCandidate || null;
+  let sessionCommitShas = null;
+
+  const reserveReconciliation = (attempt, technicalCandidateSha = candidateSha) => {
+    if (attempt >= maxAttempts) throw new Error("Publication reconciliation attempts exhausted.");
+    reserveAttempt({ repositoryRoot, candidateSha: sessionCandidateSha, baseSha: "reconciliation", operation: "reconcile", maxAttempts: maxAttempts - 1,
+      technicalCandidateSha, attributedCommitShas: sessionCommitShas });
+  };
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     const fetchStartedAt = performance.now();
@@ -973,10 +986,33 @@ export async function publishMain({
     }
 
     const currentCandidateSha = assertLocalMainMatchesCandidate(runGitCommand, "when establishing or refreshing the candidate");
+    if (expectedCandidateSha && currentCandidateSha !== expectedCandidateSha) {
+      throw new Error(`DEPLOY_CANDIDATE_CHANGED: validated candidate ${expectedCandidateSha}, found ${currentCandidateSha}.`);
+    }
+    if (sessionCommitShas === null) {
+      const resumed = !sessionCandidateSha ? resolvePublicationSession({ repositoryRoot, technicalCandidateSha: currentCandidateSha }) : null;
+      sessionCandidateSha ??= resumed?.candidateSha ?? currentCandidateSha;
+      sessionCommitShas = [...new Set([...attributedCommitShas, ...(resumed?.commitShas ?? []), sessionCandidateSha])];
+      if (sessionCommitShas.some((sha) => !isAncestor(runGitCommand, sha, sessionCandidateSha))) {
+        throw new Error("PUBLISH_SESSION_ATTRIBUTION_INVALID: an attributed commit is outside the frozen candidate.");
+      }
+      log(`SESSION_CANDIDATE_SHA: ${sessionCandidateSha}; ATTRIBUTED_COMMITS: ${sessionCommitShas.join(",")}`);
+    }
     if (candidateSha !== currentCandidateSha) {
+      if (sessionCandidateSha && !isAncestor(runGitCommand, sessionCandidateSha, currentCandidateSha)) {
+        throw new Error(`PUBLISH_LOCAL_CANDIDATE_DIVERGED: ${currentCandidateSha} does not contain attributed candidate ${sessionCandidateSha}.`);
+      }
+      if (candidateSha === null && sessionCandidateSha && sessionCandidateSha !== currentCandidateSha) {
+        verifyAttributions({ repositoryRoot, remoteSha: sessionCandidateSha, candidateSha: currentCandidateSha, runGitCommand });
+      }
+      if (candidateSha !== null && currentCandidateSha !== candidateSha) {
+        if (!isAncestor(runGitCommand, candidateSha, currentCandidateSha)) {
+          throw new Error(`PUBLISH_LOCAL_CANDIDATE_DIVERGED: ${currentCandidateSha} does not descend from ${candidateSha}.`);
+        }
+        verifyAttributions({ repositoryRoot, remoteSha: candidateSha, candidateSha: currentCandidateSha, runGitCommand });
+      }
       if (candidateSha !== null) log(`Local main advanced compatibly during validation; recalculating candidate ${currentCandidateSha}.`);
       candidateSha = currentCandidateSha;
-      sessionCandidateSha = currentCandidateSha;
     }
 
     const remoteSha = gitText(runGitCommand, ["rev-parse", "origin/main"]);
@@ -989,7 +1025,7 @@ export async function publishMain({
     }
 
     if (!isAncestor(runGitCommand, remoteSha, candidateSha)) {
-      if (expectedRemoteSha) {
+      if (expectedRemoteSha || expectedCandidateSha) {
         throw new Error(`origin/main is not the validated DEPLOY base ${expectedRemoteSha}; publication is blocked.`);
       }
       if (isAncestor(runGitCommand, candidateSha, remoteSha)) {
@@ -1006,14 +1042,17 @@ export async function publishMain({
         const previousLockToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;
         const finalizationLock = acquireFinalizationLock({ candidateSha: localSha });
         if (finalizationLock) process.env.CMM_FINALIZATION_LOCK_TOKEN = finalizationLock.token;
+        let createdMergeSha;
         try {
           const { mergeSha, treeSha, intentId } = createMergeCommit({ repositoryRoot, localSha, remoteSha, runGitCommand, mergeTreeDropPaths });
+          createdMergeSha = mergeSha;
           const mergeFetch = runGitCommand(["fetch", "origin", "main"]);
           if (mergeFetch.status !== 0) throw new Error(`Merge finalization fetch failed: ${(mergeFetch.stderr || mergeFetch.stdout).trim()}`);
           const latestLocal = assertLocalMainMatchesCandidate(runGitCommand, "before merge candidate ref update");
           const latestRemote = gitText(runGitCommand, ["rev-parse", "origin/main"]);
           if (latestLocal !== localSha || latestRemote !== remoteSha) {
             log("A writer advanced a parent during merge preparation; rebuilding the isolated merge candidate.");
+            reserveReconciliation(attempt, latestLocal);
             continue;
           }
           const mergeIdentity = gitText(runGitCommand, ["rev-list", "--parents", "-n", "1", mergeSha]).split(/\s+/);
@@ -1030,6 +1069,7 @@ export async function publishMain({
           catch (error) {
             if (/Local main advanced during merge finalization/.test(error instanceof Error ? error.message : String(error))) {
               log("Local main advanced during merge finalization; rebuilding from the current refs.");
+              reserveReconciliation(attempt);
               continue;
             }
             throw error;
@@ -1040,7 +1080,8 @@ export async function publishMain({
           if (previousLockToken === undefined) delete process.env.CMM_FINALIZATION_LOCK_TOKEN;
           else process.env.CMM_FINALIZATION_LOCK_TOKEN = previousLockToken;
         }
-        log(`Created attributed two-parent merge candidate ${mergeSha}; revalidating the exact candidate.`);
+        log(`Created attributed two-parent merge candidate ${createdMergeSha}; revalidating the exact candidate.`);
+        reserveReconciliation(attempt, createdMergeSha);
         continue;
       }
     }
@@ -1048,6 +1089,7 @@ export async function publishMain({
     assertCandidateIsCurrent(runGitCommand, candidateSha, "immediately before push");
     const attributionStartedAt = performance.now();
     const attestedCandidateSha = selectLatestAttestedPrefix({ repositoryRoot, remoteSha, candidateSha, runGitCommand, verifyAttributions, log });
+    if (expectedCandidateSha && attestedCandidateSha !== expectedCandidateSha) throw new Error("DEPLOY_CANDIDATE_CHANGED: cannot publish an alternate prefix.");
     let publishSha = attestedCandidateSha;
     if (coverageGate) {
       const coverageStartedAt = performance.now();
@@ -1058,6 +1100,7 @@ export async function publishMain({
             throw new Error("PUBLISH_VALIDATED_PREFIX_INVALID: selected candidate is not a non-empty prefix of the current push range.");
           }
           publishSha = coverage.publishCandidateSha;
+          if (expectedCandidateSha && publishSha !== expectedCandidateSha) throw new Error("DEPLOY_CANDIDATE_CHANGED: publication cannot select a different prefix.");
           log(`A later local commit is blocked at ${coverage.blockedAtSha ?? candidateSha}: ${coverage.blockedReason ?? "required validation failed"}; publishing validated prefix ${publishSha} and preserving the remaining commits locally.`);
         }
         logElapsed("PUBLISH_COVERAGE_GATE", coverageStartedAt);
@@ -1086,8 +1129,9 @@ export async function publishMain({
       if (finalFetch.status !== 0) throw new Error(`Finalization fetch failed: ${(finalFetch.stderr || finalFetch.stdout).trim()}`);
       const lockedCandidateSha = assertLocalMainMatchesCandidate(runGitCommand, "after acquiring publication finalization");
       if (lockedCandidateSha !== candidateSha) {
-        candidateSha = lockedCandidateSha;
-        log(`Local main advanced before finalization; retrying exact candidate ${candidateSha}.`);
+        if (expectedCandidateSha) throw new Error(`DEPLOY_CANDIDATE_CHANGED: validated candidate ${expectedCandidateSha}, found ${lockedCandidateSha}.`);
+        log(`Local main advanced before finalization; inspecting ${lockedCandidateSha} on the next attempt.`);
+        reserveReconciliation(attempt, lockedCandidateSha);
         continue;
       }
       const lockedRemoteSha = gitText(runGitCommand, ["rev-parse", "origin/main"]);
@@ -1095,15 +1139,17 @@ export async function publishMain({
         if (expectedRemoteSha) throw new Error(`origin/main changed during DEPLOY publication: expected ${expectedRemoteSha}, found ${lockedRemoteSha}.`);
         if (lockedRemoteSha === candidateSha) {
           log(`main already converged at candidate ${candidateSha} during finalization.`);
-          return candidateSha;
+          return sessionCandidateSha;
         }
         log(`origin/main advanced during validation; recalculating candidate requirements from ${lockedRemoteSha}.`);
+        reserveReconciliation(attempt);
         continue;
       }
       if (resolveSinglePushDestination(runGitCommand) !== pushUrl) {
         throw new Error("PUBLISH_PUSH_DESTINATION_CHANGED: origin push destination changed during authorization verification.");
       }
       const pushStartedAt = performance.now();
+      reserveAttempt({ repositoryRoot, candidateSha: publishSha, baseSha: remoteSha, maxAttempts });
       const push = runGitCommand(["push", "origin", `${publishSha}:refs/heads/main`]);
       logElapsed("PUBLISH_PUSH_WITH_HOOKS", pushStartedAt);
       const pushOutput = `${push.stdout ?? ""}\n${push.stderr ?? ""}`;
@@ -1117,7 +1163,6 @@ export async function publishMain({
         throw new Error(`Post-push fetch failed: ${(verifyFetch.stderr || verifyFetch.stdout).trim()}`);
       }
 
-      assertCandidateIsCurrent(runGitCommand, candidateSha, "after push verification");
       const publishedSha = gitText(runGitCommand, ["rev-parse", "origin/main"]);
       if (publishedSha === publishSha) {
         try { recordPublicationProvenance({ repositoryRoot, candidateSha: publishSha, commitShas: rangeResult.stdout.split(/\r?\n/).filter(Boolean), publisher: publisherAuthorization?.login ?? publisherAuthorization?.username ?? "unknown" }); }
@@ -1127,20 +1172,17 @@ export async function publishMain({
         } else {
           log(`Published main at candidate ${publishSha}.`);
         }
-        return publishSha;
+        return isAncestor(runGitCommand, sessionCandidateSha, publishSha) ? sessionCandidateSha : publishSha;
       }
 
       if (isAncestor(runGitCommand, publishSha, publishedSha)) {
-        if (publishSha !== candidateSha) {
-          log(`A compatible writer advanced origin/main after prefix ${publishSha}; re-fetch before another publication decision.`);
-          continue;
+        verifyAttributions({ repositoryRoot, remoteSha: publishSha, candidateSha: publishedSha, runGitCommand });
+        const localAfterPush = assertLocalMainMatchesCandidate(runGitCommand, "after push verification");
+        if (publishSha === candidateSha && localAfterPush === candidateSha) {
+          reconcileRemoteFastForward(runGitCommand, candidateSha, publishedSha, acquireFinalizationLock);
         }
-        candidateSha = reconcileRemoteFastForward(runGitCommand, candidateSha, publishedSha, acquireFinalizationLock);
-        if (candidateSha === publishedSha) {
-          log(`Published attributed candidate ${publishSha}; reconciled compatible remote advancement to ${publishedSha}.`);
-          return publishSha;
-        }
-        continue;
+        log(`Published ${publishSha}; verified remote advancement to ${publishedSha} without changing the attributed candidate.`);
+        return isAncestor(runGitCommand, sessionCandidateSha, publishedSha) ? sessionCandidateSha : publishSha;
       }
 
       throw new Error("origin/main advanced to an incompatible SHA after push; resolve the divergence explicitly before publishing.");

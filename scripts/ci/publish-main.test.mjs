@@ -17,6 +17,7 @@ import {
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { removePathWithRetry } from "./validation-evidence.mjs";
 import { prepareCommitAttributionIntent, readCommitAttributionIntent, readCommitProvenance, readPublicationQueue, recoverPostCommitAttribution } from "./publish-commit-attribution.mjs";
+import { reservePublicationAttempt } from "./validation-investigation-state.mjs";
 
 function fixtureRepository() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-candidate-"));
@@ -163,12 +164,113 @@ function fakeGit({
 function publishMain(options = {}) {
   // State-machine fixtures stub attestation inventory; tests of the real
   // publication boundary use publishMainImpl without this override.
-  return publishMainImpl({ verifyAttributions: () => [], verifyAuthorization: async () => ({ login: "publisher" }), ...options });
+  return publishMainImpl({ verifyAttributions: () => [], verifyAuthorization: async () => ({ login: "publisher" }), reserveAttempt: () => {}, ...options });
 }
 
 function pushCalls(fake) {
   return fake.calls.filter((args) => args[0] === "push");
 }
+
+test("keeps the first attributed candidate when a later local writer advances before publication", async () => {
+  const fake = fakeGit({
+    parents: { candidate: "base", foreign: "candidate" },
+    onFetch: ({ fetchCount, state }) => {
+      if (fetchCount === 2) { state.local = "foreign"; state.branch = "foreign"; }
+    },
+  });
+  const result = await publishMain({ runGitCommand: fake.runGitCommand, sleep: async () => {} });
+  assert.equal(result, "candidate");
+  assert.deepEqual(pushCalls(fake), [["push", "origin", "foreign:refs/heads/main"]]);
+});
+
+test("rejects an unattested remote descendant after a successful push before checkout reconciliation", async () => {
+  const fake = fakeGit({ parents: { candidate: "base", foreign: "candidate" }, onPush: ({ state }) => { state.remote = "foreign"; } });
+  const verified = [];
+  await assert.rejects(publishMain({
+    runGitCommand: fake.runGitCommand,
+    verifyAttributions: ({ remoteSha, candidateSha }) => {
+      verified.push([remoteSha, candidateSha]);
+      if (remoteSha === "candidate" && candidateSha === "foreign") throw new Error("FOREIGN_UNATTESTED");
+    },
+    acquireFinalizationLock: () => ({ token: "test", nested: true, release() {} }),
+  }), /FOREIGN_UNATTESTED/);
+  assert.ok(verified.some(([base, tip]) => base === "candidate" && tip === "foreign"));
+  assert.equal(fake.state.local, "candidate");
+  assert.equal(fake.calls.some((args) => args[0] === "update-ref"), false);
+});
+
+test("DEPLOY refuses a substituted local descendant even with an unchanged remote base", async () => {
+  const fake = fakeGit({
+    parents: { candidate: "base", foreign: "candidate" },
+    onFetch: ({ fetchCount, state }) => {
+      if (fetchCount === 2) { state.local = "foreign"; state.branch = "foreign"; }
+    },
+  });
+  await assert.rejects(publishMain({ runGitCommand: fake.runGitCommand, expectedRemoteSha: "base", expectedCandidateSha: "candidate", sleep: async () => {} }), /DEPLOY.*CANDIDATE|validated DEPLOY candidate/i);
+  assert.equal(pushCalls(fake).length, 0);
+});
+
+test("publication retry exhaustion survives a new publisher invocation", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-publish-budget-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const fake = fakeGit({ pushResults: [{ status: 1, stdout: "", stderr: "rejected non-fast-forward" }] });
+  const options = { repositoryRoot: root, runGitCommand: fake.runGitCommand, maxAttempts: 2, sleep: async () => {}, reserveAttempt: reservePublicationAttempt };
+  await assert.rejects(publishMain(options), /failed|exhausted|budget/i);
+  assert.equal(pushCalls(fake).length, 2);
+  await assert.rejects(publishMain(options), /budget|exhausted/i);
+  assert.equal(pushCalls(fake).length, 2, "restarting the command must not reset the budget");
+});
+
+test("reconciliation retry exhaustion survives restarting before any push", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-reconcile-budget-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const fake = fakeGit({ pushResults: [{ status: 1, stderr: "permission denied" }], parents: { candidate: "base", foreign: "candidate" }, onFetch: ({ fetchCount, state }) => {
+    if (fetchCount === 2) { state.local = "foreign"; state.branch = "foreign"; }
+  } });
+  const options = { repositoryRoot: root, runGitCommand: fake.runGitCommand, maxAttempts: 2, reserveAttempt: reservePublicationAttempt };
+  await assert.rejects(publishMain(options), /permission denied/);
+  assert.equal(pushCalls(fake).length, 1);
+  const restarted = fakeGit({ local: "foreign", parents: { candidate: "base", foreign: "candidate", next: "foreign" }, onFetch: ({ fetchCount, state }) => {
+    if (fetchCount === 2) { state.local = "next"; state.branch = "next"; }
+  } });
+  await assert.rejects(publishMain({ ...options, runGitCommand: restarted.runGitCommand }), /PUBLISH_ATTEMPT_BUDGET_EXHAUSTED/);
+  assert.equal(pushCalls(restarted).length, 0);
+});
+
+test("refuses an unverified local advance and a divergent local replacement", async () => {
+  for (const [foreign, parent] of [["foreign", "candidate"], ["foreign", "other"]]) {
+    const fake = fakeGit({ parents: { candidate: "base", [foreign]: parent }, onFetch: ({ fetchCount, state }) => {
+      if (fetchCount === 2) { state.local = foreign; state.branch = foreign; }
+    } });
+    await assert.rejects(publishMain({ runGitCommand: fake.runGitCommand, verifyAttributions: ({ remoteSha, candidateSha }) => {
+      if (remoteSha === "candidate" && candidateSha === foreign) throw new Error("LOCAL_UNATTESTED");
+    } }), /LOCAL_UNATTESTED|PUBLISH_LOCAL_CANDIDATE_DIVERGED/);
+    assert.equal(pushCalls(fake).length, 0);
+  }
+});
+
+test("explicit attributed identity survives an already published foreign descendant", async () => {
+  const fake = fakeGit({ local: "foreign", remote: "foreign", parents: { candidate: "base", foreign: "candidate" } });
+  const result = await publishMain({ runGitCommand: fake.runGitCommand, attributedCandidateSha: "candidate" });
+  assert.equal(result, "candidate");
+  assert.equal(pushCalls(fake).length, 0);
+});
+
+test("keeps the task identity when a foreign technical candidate is published during finalization", async () => {
+  const fake = fakeGit({ parents: { candidate: "base", foreign: "candidate" }, onFetch: ({ fetchCount, state }) => {
+    if (fetchCount === 2) { state.local = "foreign"; state.branch = "foreign"; }
+    if (fetchCount === 4) state.remote = "foreign";
+  } });
+  assert.equal(await publishMain({ runGitCommand: fake.runGitCommand }), "candidate");
+  assert.equal(pushCalls(fake).length, 0);
+});
+
+test("DEPLOY refuses a validated prefix substitution", async () => {
+  const fake = fakeGit({ parents: { candidate: "prior", prior: "base" } });
+  await assert.rejects(publishMain({ runGitCommand: fake.runGitCommand, expectedRemoteSha: "base", expectedCandidateSha: "candidate",
+    coverageGate: () => ({ publishCandidateSha: "prior" }) }), /DEPLOY_CANDIDATE_CHANGED/);
+  assert.equal(pushCalls(fake).length, 0);
+});
 
 test("publishes exactly the immutable candidate SHA with an explicit refspec", async () => {
   const fake = fakeGit({
@@ -653,7 +755,7 @@ test("blocks a new local commit created between candidate capture and push", asy
   assert.equal(pushCalls(fake).length, 0);
 });
 
-test("blocks a new local commit created between push and final verification", async () => {
+test("recognizes publication without touching a new local commit created after push", async () => {
   const fake = fakeGit({
     parents: { candidate: "base", local2: "candidate" },
     onPush: ({ state }) => {
@@ -662,10 +764,8 @@ test("blocks a new local commit created between push and final verification", as
     },
   });
 
-  await assert.rejects(
-    publishMain({ runGitCommand: fake.runGitCommand, sleep: async () => {} }),
-    /Local main changed after push verification.*candidate candidate.*Reconcile/,
-  );
+  assert.equal(await publishMain({ runGitCommand: fake.runGitCommand, sleep: async () => {} }), "candidate");
+  assert.equal(fake.state.local, "local2");
   assert.deepEqual(pushCalls(fake), [["push", "origin", "candidate:refs/heads/main"]]);
 });
 
@@ -760,7 +860,7 @@ test("keeps bounded retries for a transient concurrent push rejection", async ()
   assert.equal(fake.calls.filter((args) => args[0] === "fetch").length, 5);
 });
 
-test("revalidates a compatible local commit that arrives during publisher validation", async () => {
+test("revalidates a compatible local advance while keeping the attributed candidate", async () => {
   const fake = fakeGit({
     parents: { candidate: "base", local2: "candidate" },
     onHeadRead: ({ headReads, state }) => {
@@ -772,18 +872,16 @@ test("revalidates a compatible local commit that arrives during publisher valida
   });
 
   const validatedCandidates = [];
-  const attributedCommits = [{ commitSha: "candidate", files: ["AGENTS.md"] }];
   const published = await publishMain({
     runGitCommand: fake.runGitCommand,
     sleep: async () => {},
     backoffMs: 1,
     coverageGate: ({ candidateSha }) => {
       validatedCandidates.push(candidateSha);
-      if (candidateSha === "candidate") attributedCommits.push({ commitSha: "local2", files: ["AGENTS.md"] });
     },
-    attributedCommits,
+    attributedCandidateSha: "candidate",
   });
-  assert.equal(published, "local2");
+  assert.equal(published, "candidate");
   assert.deepEqual(validatedCandidates, ["candidate", "local2"]);
   assert.deepEqual(pushCalls(fake), [["push", "origin", "local2:refs/heads/main"]]);
 });

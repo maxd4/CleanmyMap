@@ -4,19 +4,41 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, 
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
   assessInvestigationRetry,
   createInvestigationSignatureId,
   recordInvestigationAttempts,
+  reservePublicationAttempt,
   resolveInvestigationCandidateIdentity,
   VALIDATION_INVESTIGATION_RELATIVE_PATH,
 } from "./validation-investigation-state.mjs";
 import { CANDIDATE_FAMILIES, createCandidateMaterialization } from "./candidate-lifecycle.mjs";
 
 const signature = { phase: "test", scenario: "route › loads", file: "e2e/route.spec.ts", line: 42, assertion: "Expected: 200", expected: "200", actual: "500", code: "ASSERTION", category: "assertion" };
+
+test("publication budget persists across processes and changes only for a different candidate or base", (t) => {
+  const root = fixture(t);
+  const moduleUrl = new URL("./validation-investigation-state.mjs", import.meta.url).href;
+  const run = (candidate, base, limit) => {
+    const code = `import { reservePublicationAttempt } from ${JSON.stringify(moduleUrl)};
+      console.log(JSON.stringify(reservePublicationAttempt({ repositoryRoot: process.env.CMM_TEST_ROOT,
+        candidateSha: process.env.CMM_TEST_CANDIDATE, baseSha: process.env.CMM_TEST_BASE, maxAttempts: Number(process.env.CMM_TEST_LIMIT) })));`;
+    return spawnSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8", env: {
+      ...process.env, CMM_TEST_ROOT: root, CMM_TEST_CANDIDATE: candidate, CMM_TEST_BASE: base, CMM_TEST_LIMIT: String(limit),
+    } });
+  };
+  assert.deepEqual(reservePublicationAttempt({ repositoryRoot: root, candidateSha: "task", baseSha: "base", maxAttempts: 2 }), { attempt: 1, limit: 2 });
+  assert.deepEqual(JSON.parse(run("task", "base", 5).stdout), { attempt: 2, limit: 2 });
+  const exhausted = run("task", "base", 5);
+  assert.notEqual(exhausted.status, 0);
+  assert.match(exhausted.stderr, /PUBLISH_ATTEMPT_BUDGET_EXHAUSTED/);
+  assert.deepEqual(JSON.parse(run("task", "new-base", 2).stdout), { attempt: 1, limit: 2 });
+  assert.deepEqual(JSON.parse(run("new-task", "base", 2).stdout), { attempt: 1, limit: 2 });
+  assert.throws(() => reservePublicationAttempt({ repositoryRoot: root, candidateSha: "", baseSha: "base", maxAttempts: 2 }), /IDENTITY_INVALID/);
+});
 
 function fixture(t) {
   const root = mkdtempSync(path.join(tmpdir(), "cmm-investigation-"));

@@ -1106,7 +1106,7 @@ function publicationProof(baseSha) {
   };
 }
 
-function publicationRuntime(root, { runCheck, publishMain = async () => "published", coverageGate = async () => {}, releaseGate = async () => {}, commitCandidate: commitCandidateImpl, log = () => {} } = {}) {
+function publicationRuntime(root, { runCheck, publishMain = async ({ expectedCandidateSha }) => expectedCandidateSha, coverageGate = async () => {}, releaseGate = async () => {}, commitCandidate: commitCandidateImpl, log = () => {} } = {}) {
   return {
     repositoryRoot: root,
     interactive: false,
@@ -1189,7 +1189,7 @@ test("publishes a candidate based on origin/main when Production Vercel is older
       const { expectedRemoteSha } = options;
       publishBaseSha = expectedRemoteSha;
       publisherOptions = options;
-      return "published";
+      return options.expectedCandidateSha;
     },
   });
   try {
@@ -1197,7 +1197,8 @@ test("publishes a candidate based on origin/main when Production Vercel is older
     assert.equal(releaseBaseSha, fixture.baseSha);
     assert.equal(publishBaseSha, fixture.baseSha);
     assert.notEqual(fixture.productionSha, fixture.baseSha);
-    assert.equal(Object.hasOwn(publisherOptions, "attributedCommits"), false);
+    assert.match(publisherOptions.expectedCandidateSha, /^[0-9a-f]{40}$/);
+    assert.equal(publisherOptions.attributedCandidateSha, publisherOptions.expectedCandidateSha);
     assert.equal(coverageGateCalled, false);
   } finally {
     removeFixture(fixture.root);
@@ -1222,6 +1223,21 @@ test("refuses publication when origin/main advances after the validated capture"
   } finally {
     removeFixture(fixture.root);
   }
+});
+
+test("DEPLOY pins the validated commit and rejects a substituted publication result", async () => {
+  let pinned;
+  const fixture = await runAutoPublicationFixture({
+    publishMain: async ({ expectedCandidateSha }) => {
+      pinned = expectedCandidateSha;
+      return "f".repeat(40);
+    },
+  });
+  try {
+    const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: fixture.root, encoding: "utf8" }).trim();
+    assert.equal(pinned, head);
+    assert.equal(fixture.result, 1);
+  } finally { removeFixture(fixture.root); }
 });
 
 test("rebuilds and fully revalidates a candidate after a concurrent disjoint parent commit", async () => {
@@ -1317,10 +1333,10 @@ test("restores the caller Git index and removes the temporary index after prefli
 test("auto-publishes only after a completely green DEPLOY candidate", async () => {
   let published = false;
   const fixture = await runAutoPublicationFixture({
-    publishMain: async ({ expectedRemoteSha }) => {
+    publishMain: async ({ expectedRemoteSha, expectedCandidateSha }) => {
       assert.match(expectedRemoteSha, /^[0-9a-f]{40}$/);
       published = true;
-      return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+      return expectedCandidateSha;
     },
   });
   try {
@@ -1340,7 +1356,7 @@ test("orders candidate validation, exact commit, final gates, then publication",
     commitCandidate: async (options) => { events.push("commit"); return commitCandidate(options); },
     releaseGate: async () => { events.push("release-gate"); },
     coverageGate: async () => { events.push("coverage-gate"); },
-    publishMain: async () => { events.push("publish"); return "published"; },
+    publishMain: async ({ expectedCandidateSha }) => { events.push("publish"); return expectedCandidateSha; },
   });
   try {
     assert.equal(fixture.result, 0);
