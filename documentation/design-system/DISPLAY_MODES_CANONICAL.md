@@ -88,3 +88,5 @@ contenu, au navigateur, à l'état cache et aux conditions d'exécution; des
 ressources servies depuis le cache ou sans taille mesurable restent qualifiées
 comme telles. Aucune économie énergétique, amélioration cognitive ou réduction
 d'empreinte carbone n'est revendiquée.
+
+Les exécutions navigateur historiques (`8352ce94f` : `7 PASS / 15 FAIL`, `5206baaed` : `4 PASS / 6 FAIL`) et le benchmark `e039a5513` (écart isolé de `1 015` octets / `1` requête sur des routes de repli avec interception Playwright désactivant le cache HTTP, tailles média ambiguës, heap Chromium approximatif, RTT Playwright distinct de l'INP et absence de mesure CPU) restent des constats historiques non convertis en `PASS` : aucune conformité AA exhaustive ni économie énergétique n'est revendiquée, et les contrôles `DEVELOPMENT` (gouvernances `check:text-colors`, `check:page-header`, `check:motion`, `check:indicators`, `design-system:board` et tests comportementaux `49/49`) priment sans blocage E2E.

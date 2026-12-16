@@ -12,7 +12,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 |---|---|---|
 | 01 SEC | Réceptionné | Contrats sécurité existants |
 | 02 SYNC-A | Runtime intégré ; réception des preuves SQL à confirmer | `documentation/plans/synchronisation-actions-externes.md` |
-| 03 DS-BASE / DS-FINAL | I1/I2 reçus ; I3 `PARTIEL / BLOQUE` (pilote E2E `SUSPENDED / NOT_RUN`) | [design-system-premium](./design-system-premium/README_CODEX.md) |
+| 03 DS-BASE / DS-FINAL | Réceptionné (`DEVELOPMENT`) ; dossier supprimé | [Index Design System](../design-system/README.md) et [CONTRAT MODES](../design-system/DISPLAY_MODES_CANONICAL.md) |
 | 04–06 ANN | Réceptionnés ; candidats supprimés | Fiches canoniques Annuaire |
 | 07 DATA | Réceptionné ; candidat supprimé | Fiches canoniques Open Data |
 | 08 FUND | Réceptionné ; candidat supprimé | Fiches canoniques financement |
@@ -28,7 +28,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 20 REPORTS-HUB | Runtime et documentation intégrés localement (`7fdbc8840`, tests typés `3fa8ad4e5`) ; validations ciblées et couverture V8 PASS ; publication refusée par le pre-push sur le commit antérieur `5bc2e3e780766d26e646f6e9a0e243385300d2e2` (gate V8 ciblé, diagnostic détaillé non conservé) | Fiches canoniques Rapports, Méthodologie, Empreinte IA, Mon espace et Open Data ; publication à reprendre après correction attribuée du blocage partagé |
 | 21 CHAT | Réceptionné ; dossier candidat supprimé | [Fiche canonique Messagerie](../pages_site/routes/04-reseau-discussions/messagerie/messagerie-README.md) et [Permissions SPOGOMI](../security/authorization-capabilities-spogomi.md) |
 | 22 AI-PROOF | Actif, preuves à compléter | [empreinte-ia](./empreinte-ia/README_CODEX.md) |
-| 23 DS-FINAL | I3 `PARTIEL / BLOQUE` : board régénéré et gouvernances design system `PASS` ; pilote navigateur `SUSPENDED / NOT_RUN` (2026-12-13 → 2027-03-13) | [design-system-premium](./design-system-premium/README_CODEX.md) |
+| 23 DS-FINAL | Réceptionné (`DEVELOPMENT`) : board régénéré, gouvernances `PASS`, dossier supprimé (E2E non bloquant) | [Index Design System](../design-system/README.md) |
 
 ## Réconciliation de l'inventaire initial
 
@@ -36,7 +36,7 @@ Les 18 dossiers de départ et les 42 patches numérotés sont réconciliés ci-d
 
 | Dossier initial | Candidats | État et preuve de consommation |
 |---|---|---|
-| `design-system-premium` | `01`–`03` | I1/I2 intégrés (`0ba42a949`, `e8f5b931b`), candidats retirés ; I3 reste ouvert, voir fiche dédiée |
+| `design-system-premium` | `01`–`03` | I1/I2 intégrés (`0ba42a949`, `e8f5b931b`), I3 clôturé (`DEVELOPMENT`), dossier supprimé |
 | `annuaire-ui` | `06`–`17` | Intégrés en plusieurs lots, catalogue final `945f0e05b`; candidats supprimés |
 | `dashboard-ui` | `01`–`04` | Intégrés (`085f5eba5`), candidats supprimés |
 | `pilotage-ui` | `01`–`05` | Intégrés (`31503ecc5`), candidats supprimés |
@@ -64,9 +64,9 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | `ai-discovery-p0`, `ai-discovery-p1-p2` | Réceptionnés ; supprimés | Sources canoniques enrichies, aucune candidature restante |
 | `annuaire-ui` | Réceptionné ; supprimé | Owners route-first Annuaire |
 | `cross-platform-compatibility` | Candidat actif | [Compatibilité Web, portabilité et sobriété](./cross-platform-compatibility/README_CODEX.md) |
-| `display-modes-experience` | `PARTIEL / BLOQUE` (parité/tests `49/49` et gouvernances `PASS` ; jalon 3 `SUSPENDED / NOT_RUN` jusqu'au 2027-03-13) | [Clôture du programme de réception](./display-modes-experience/README_CODEX.md) |
+| `display-modes-experience` | Réceptionné (`DEVELOPMENT`) ; dossier supprimé | [DISPLAY_MODES_CANONICAL](../design-system/DISPLAY_MODES_CANONICAL.md) et [MOTION_TRANSITIONS](../design-system/MOTION_TRANSITIONS.md) |
 | `public-ai-discovery` | Réceptionné ; dossier candidat supprimé après intégration | Sources SEO canoniques et contrôles de crawl publics |
-| `design-system-premium` | `PARTIEL / BLOQUE` | Gouvernance/board I3 vérifiés ; clôture E2E `SUSPENDED / NOT_RUN` jusqu'au 2027-03-13 sans autorisation E2E |
+| `design-system-premium` | Réceptionné (`DEVELOPMENT`) ; dossier supprimé | [Index Design System](../design-system/README.md) et [UI_EXCEPTION_PAGES](../design-system/UI_EXCEPTION_PAGES.md) |
 | `empreinte-ia` | Partiellement reçu, plusieurs travaux conditionnels | Candidats et décisions nécessaires aux preuves et lots encore autorisés |
 | `entreprise-rse` | Réceptionné ; dossier supprimé | [Contrat organisations CURRENT](../features/enterprise-organizations-CURRENT.md) |
 | `formalites-territoriales` | Réceptionné ; dossier supprimé | [Domaine Actions — Formalités](../../apps/web/src/lib/actions/README.md#formalités-territoriales-et-couverture) et [fiche `/actions/new`](../pages_site/routes/02-agir/actions-new/actions-new-README.md) |
