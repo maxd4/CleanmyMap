@@ -73,17 +73,12 @@ conservés uniquement en compatibilité historique.
 - **Chargement, données absentes, erreur** : distinguer ces états sans simuler un niveau, un badge ou une attribution.
 - **Classement opt-in** : affichage uniquement sur la route publique dédiée et seulement pour les comptes ayant accepté la publication.
 
-## Références legacy
-
-- Référence legacy non versionnée dans le dépôt actuel ; consulter les documents canoniques de cette page et ne pas recréer l'ancien chemin.
-
-## Notes d audit
+## Notes d'audit
 
 - Le [README de la rubrique](./gamification-README.md) est la source fonctionnelle canonique ; cette présentation complète uniquement ses parcours et ses limites.
 - `/gamification` reste un alias de compatibilité vers cette section canonique.
 - La source canonique des règles de gamification vit dans [gamification-SPEC_CANONIQUE.md](./gamification-SPEC_CANONIQUE.md).
-- Les conventions de scopes temporels et le résumé de l interface cible vivent dans [gamification-scope-ui-notes.md](./gamification-scope-ui-notes.md).
-- Les dossiers legacy de `documentation/pages_site/` restent lisibles pour transition, mais ils ne sont plus la référence principale.
+- Les conventions de scopes temporels et le résumé de l'interface cible vivent dans [gamification-scope-ui-notes.md](./gamification-scope-ui-notes.md).
 
 ## Liens de travail
 

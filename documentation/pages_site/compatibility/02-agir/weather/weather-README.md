@@ -46,6 +46,8 @@ le fuseau IANA validé de l’action correspondant à ce jour et à ce lieu vér
 non géocodée ou une date hors horizon conserve un état explicite sans météo de
 fallback.
 
+Les niveaux, durées et listes d’équipement sont dérivés par `evaluateWeatherRisk` et les helpers de préparation ; ils ne déduisent ni le relief, ni l'état du sol, ni l'accessibilité ou un niveau d'effort réel. Une date hors horizon Open-Meteo conserve l'état `Prévision indisponible`, et une saisie sans géocodage vérifié affiche `Localisation à préciser` sans prévision sur les coordonnées nationales par défaut.
+
 ## Contrat runtime
 
 - `ActionCreationShell` rend `WeatherSection` dans le panneau `meteo`.
@@ -89,5 +91,4 @@ Les anciennes URLs sont conservées comme redirections de compatibilité.
 
 ## Références
 
-- [Présentation détaillée](./weather-presentation-detaillee.md)
 - [Objectifs non pertinents](./weather-objectifs-non-pertinents.md)

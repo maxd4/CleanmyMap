@@ -1,35 +1,22 @@
 # Gamification - Objectifs non pertinents
 
-Ce document sert de mémoire locale de rejet produit pour la rubrique gamification.
+**Statut : `HISTORY` — mémoire de rejet produit.**
 
-But:
+## Décisions historiques réhabilitées ou déjà couvertes (non exclues)
 
-- éviter de reproposer en boucle des objectifs qui ont déjà été écartés;
-- garder la trace des idées explorées;
-- distinguer ce qui est déjà adopté de ce qui doit rester hors du périmètre par défaut.
+- `Première trace utile`, `Trace fondatrice`, `Organisation` (ancien libellé : `Actions créées`) : objectifs retenus (`CURRENT`).
+- `Régularité mensuelle` : proposition réhabilitée et reclassée dans les objectifs validés ; conservée ici pour mémoire historique uniquement, sans valoir exclusion actuelle.
+- La `zone sensible apaisée` reste une métrique historique à preuve figée et ne doit pas être réintroduite comme axe XP (`CURRENT`).
 
-Les objectifs déjà retenus dans le projet ne figurent pas ici.
+## Formes et objectifs écartés par défaut
 
-- `Première trace utile`;
-- `Trace fondatrice`;
-- `Organisation` (ancien libellé d affichage: `Actions créées`).
-
-La zone sensible apaisée n'est pas un objectif de progression CURRENT : elle
-est conservée comme métrique historique à preuve figée et ne doit pas être
-réintroduite comme axe XP.
-
-Les idées suivantes ont été reclassées dans les objectifs validés et ne doivent plus être traitées comme écartées:
-
-- `Régularité mensuelle`;
-
-Les formes de gamification suivantes ont été proposées puis non retenues à ce stade. Elles doivent rester écartées par défaut tant qu une décision produit explicite ne les réhabilite pas:
-
-- `Séries et régularité` - streak mensuel, participation consécutive, continuité;
-- `Missions et quêtes` - objectifs courts, clairs, ponctuels;
-- `Défis coopératifs` - objectifs d équipe, de quartier, d association;
-- `Mécaniques d apprentissage` autonomes ajoutées en parallèle du moteur actuel — ne remet pas en cause la progression CURRENT `Apprentissage` déjà livrée;
-- `Réputation utile` - historique d actions fiables, qualité des contributions, confiance;
-- `Défis saisonniers` - campagnes temporaires thématiques.
+Formes non retenues à ce stade :
+- `Séries et régularité` (streak consécutif, distinct de la `Régularité mensuelle` validée) ;
+- `Missions et quêtes` (objectifs courts ponctuels) ;
+- `Défis coopératifs` (objectifs d'équipe, de quartier ou d'association) ;
+- `Mécaniques d'apprentissage` autonomes parallèles au moteur actuel (sans remettre en cause la progression `CURRENT` `Apprentissage`) ;
+- `Réputation utile` (historique de confiance/fiabilité) ;
+- `Défis saisonniers` (campagnes temporaires thématiques).
 
 ## Liste des objectifs écartés
 

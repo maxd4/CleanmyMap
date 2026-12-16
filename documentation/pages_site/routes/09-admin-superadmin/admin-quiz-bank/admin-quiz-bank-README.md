@@ -72,7 +72,8 @@ réponse brute
 
 Toute évolution de collecte doit déclencher une revue RGPD et sécurité.
 
+Les métriques et snapshots serveur sont construits via `QUIZ_QUESTIONS`, `buildQuizBankAdminSnapshot(...)`, `loadQuizPedagogicalMetricsSnapshot(...)`, `summarizeQuizPedagogicalMetrics(...)` et rendus par `QuizBankAdminView`. Toute pagination ou mise en cache supplémentaire exige une mesure préalable de coût de construction et de taille de payload.
+
 ## Fichiers associés
 
-- [Présentation détaillée](./admin-quiz-bank-presentation-detaillee.md)
 - [Objectifs non pertinents](./admin-quiz-bank-objectifs-non-pertinents.md)

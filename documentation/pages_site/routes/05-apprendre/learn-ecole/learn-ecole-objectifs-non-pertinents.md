@@ -49,5 +49,4 @@ Si le contexte change, documenter :
 ## Liens utiles
 
 - `learn-ecole-README.md`
-- `learn-ecole-presentation-detaillee.md`
 - `documentation/product/gamification-non-competitive.md`

@@ -125,7 +125,6 @@ présence structurée d’un organisateur ne vaut pas vérification externe.
 
 ## Fichiers liés
 
-- `learn-ecole-presentation-detaillee.md`
 - `learn-ecole-objectifs-non-pertinents.md`
 
 ## Code principal
@@ -184,7 +183,9 @@ apps/web/src/lib/learning/quiz/school/README.md
   sont pas inventées pour remplir trois emplacements. Aucune réponse n’est
   envoyée ni encodée dans l’URL.
 - Le bilan propose trois notions, trois actions possibles dans le collège et
-  jusqu’à trois ressources validées d’Île-de-France, Paris étant prioritaire.
+  jusqu’à trois ressources validées d’Île-de-France, Paris étant prioritaire
+  (par exemple l’Académie du Climat, la Maison Paris Nature ou un lieu ressource
+  « Apprendre dehors »).
   Les lieux et programmes sont des prolongements possibles, jamais des
   partenariats CleanMyMap ; disponibilités, tarifs et réservations doivent être
   revérifiés sur leurs sites officiels.

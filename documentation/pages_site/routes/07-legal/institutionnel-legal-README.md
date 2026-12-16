@@ -16,5 +16,6 @@ Contacts et pages institutionnelles / juridiques, sobres et cohérentes entre el
 ## Notes
 
 - Les fiches de cette famille suivent le format d'audit standard du dossier `pages_site`.
+- Les pages juridiques renvoient vers un dispositif commun de consentement : deux choix explicites (**Tout accepter** / **Tout refuser**) au premier niveau conservés 6 mois, lien permanent **Gérer mes cookies** dans le footer, nettoyage à l'expiration et arrêt des traceurs (y compris une instance PostHog déjà initialisée) lors du retrait.
 - Les snapshots sont colocalisés dans le dossier de chaque page canonique,
   sous `screenshots/desktop/` ou `screenshots/mobile/`.
