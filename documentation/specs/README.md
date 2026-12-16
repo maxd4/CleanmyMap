@@ -69,7 +69,7 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | `design-system-premium` | Réception partielle | Garder uniquement la clôture I3 ; les patches I1/I2 consommés sont retirés |
 | `empreinte-ia` | Partiellement reçu, plusieurs travaux conditionnels | Candidats et décisions nécessaires aux preuves et lots encore autorisés |
 | `entreprise-rse` | Réceptionné ; dossier supprimé | [Contrat organisations CURRENT](../features/enterprise-organizations-CURRENT.md) |
-| `formalites-territoriales` | Intégré partiellement ; réception non complète | Complétude territoriale, Mobile et preuves encore manquantes |
+| `formalites-territoriales` | Réceptionné ; dossier supprimé | [Domaine Actions — Formalités](../../apps/web/src/lib/actions/README.md#formalités-territoriales-et-couverture) et [fiche `/actions/new`](../pages_site/routes/02-agir/actions-new/actions-new-README.md) |
 | `funding-ui`, `open-data-sciences`, `reports-ui` | Réceptionnés ; supprimés | Owners canoniques financement, Open Data et Rapports |
 | `gamification-engine-refactor` | Réception en cours ; retrait après validations finales | Dette structurelle résiduelle et preuve cycles |
 | `gamification-expansion` | PLAN / CONDITIONAL | Reçu moteur CURRENT ; extensions, PostgreSQL/AuthZ et décisions produit restent ouverts |

@@ -4,6 +4,13 @@ Ce dossier porte le domaine Actions côté application web : contrats de
 données, validation, calculs d'impact et de qualité, géométrie, participation,
 signalement, stockage et adaptateurs d'export.
 
+## Formalités territoriales et couverture
+
+- **Sources officielles interrogées côté serveur** : `IGN API Carto` (`apicarto.ign.fr/api/limites-administratives/commune`) pour l’intersection géométrique, `API GEO` (`geo.api.gouv.fr`) pour communes/EPCI, `DILA Annuaire` (`api-lannuaire.service-public.gouv.fr`) pour les fiches de compétence géographique, ainsi que les règles vérifiées `Paris.fr` (AOT Ville + accord distinct Préfecture de police) et `Service-Public` (F21899).
+- **Sources documentaires non interrogées au runtime** : `BANATIC`, `SINOE / ADEME`, `DataAsso / API Association` (pas d’annuaire géographique ouvert de contacts personnels) et `INPN / OFB` restent des liens d’orientation sans résolution automatique de compétence ou de gestionnaire.
+- **Limites et non-exhaustivité** : la résolution est bornée à `12` communes par action, `200` lignes de compétence et `30` fiches détaillées par commune, et `48` requêtes DILA par action ; tout dépassement ou indisponibilité retourne un état `partial` ou `unknown` (jamais « complet » ni exhaustif). Un point de collecte, un itinéraire ou un département persisté ne prouve pas la compétence juridique locale ; aucune permission, disponibilité de matériel ou accord n’est inféré, et les contacts complémentaires restent éditables sans envoi automatique.
+- **Suivi déclaratif** : les statuts `not_started → prepared → sent → receipt_received → authorization_obtained | refused` sont des déclarations datées côté serveur ; hors règle locale vérifiée, le cadre national reste `unknown` sans bloquer la création d’action.
+
 ## Structure
 
 ```text
