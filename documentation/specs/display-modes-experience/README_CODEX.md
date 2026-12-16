@@ -1,9 +1,14 @@
 # Réception des modes d’affichage Web
 
-**État : réception ouverte; les 19 candidats de code sont consommés et retirés.**
+**État : `PARTIEL / BLOQUE` (jalon 3 bloqué par la suspension E2E `SUSPENDED / NOT_RUN` ; les 19 candidats de code sont consommés et retirés).**
 Les contrats durables sont dans [DISPLAY_MODES_CANONICAL](../../design-system/DISPLAY_MODES_CANONICAL.md),
 [MOTION_TRANSITIONS](../../design-system/MOTION_TRANSITIONS.md) et les fiches
 `/reglages` et `/sections/gamification`.
+
+### Vérification au 17 décembre 2026
+- **Jalon 1 (parité fonctionnelle, initialisation sans flash et persistance)** : `PASS` ciblé (`7` fichiers Vitest, `49/49` tests passés sur `HEAD` pour `display-mode-initializer`, `navigation.display-mode`, `site-preferences-controls`, `site-preferences-locale-sync`, `site-preferences.behavior`, `server-preferences` et `preferences`).
+- **Gouvernance motion/couleurs/titres/indicateurs** : `check:motion`, `check:text-colors`, `check:page-header`, `check:indicators`, `check-documentation-governance` et `check:path-integrity` `PASS`.
+- **Blocage E2E (`SUSPENDED / NOT_RUN`)** : la réception du jalon 3 (convergence visuelle des trois modes avec `SPEC-DS-001` via `npm run test:e2e:visual-pilot`) est suspendue du `2026-12-13` au `2027-03-13` inclus par `scripts/ci/e2e-campaign-policy.mjs` sans autorisation explicite E2E du propriétaire. Ce dossier reste donc conservé en `PARTIEL / BLOQUE`.
 
 ## État des quatre jalons
 
