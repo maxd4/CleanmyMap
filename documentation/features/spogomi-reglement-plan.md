@@ -1,6 +1,6 @@
 # Règlement externe et questions ouvertes
 
-> Module associé à [spogomi.md](./spogomi.md). Statut : PLAN.
+> Module associé à [spogomi.md](./spogomi.md). Statut : `AUDIT` / référence réglementaire datée (clauses d'évolution conditionnelles `PLAN`).
 
 ## 17 bis. Addendum public vérifié — contrat à intégrer (PLAN)
 

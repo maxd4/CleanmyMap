@@ -1,6 +1,6 @@
 # Roadmap 2027 : terrain, gouvernance, partenariats et financement
 
-> **Statut : `PLAN / EXECUTION 2027` ; objectifs proposés, résultats non acquis.**
+> **Statut : `PLAN / programme hors code` ; objectifs proposés, résultats non acquis.**
 >
 > **Périmètre :** tout ce qui se déroule hors du développement de CleanMyMap : expérimentation de cleanwalks, entretiens, partenariats, communauté, communication, financement, modèle économique, organisation, cadre juridique, sécurité des événements, accompagnement Pépite et pilotage.
 >

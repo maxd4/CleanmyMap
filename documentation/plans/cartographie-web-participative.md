@@ -1,20 +1,4 @@
-# Prompt Codex : Cartographie participative du site
-
-**Statut : PLAN / EXECUTION.** Rang 03 dans la [file d'exécution](./README.md). Priorité : P1.
-
-## Instructions à exécuter
-
-Exécuter les jalons 1 à 4 : inventaire fiable, projection publique distincte du snapshot interne, onglet Cartographie du site dans /explorer, Feedback contextualisé et évaluations structurées avec droits et confidentialité. Réutiliser le classeur éditorial et les owners existants ; aucune migration de page sur simple suggestion.
-
-Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
-
-**STOP CONDITION :** Inventaire et onglet utilisables, données internes non divulguées, boucle Feedback et évaluations conformes, tests de génération, navigation et autorisation réussis.
-
-## Contrat détaillé et provenance
-
-Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
-
-## Cartographie participative du site web
+# Cartographie participative du site web
 
 **Statut : PLAN / décision produit, non implémenté.**  
 **Périmètre : WEB_ONLY.** Référence initiale : `64b4946667d4ce81d5d259ead55e4bdae465e1b1` (25 novembre 2026).
@@ -106,23 +90,7 @@ Ne pas encoder les évaluations dans le texte d'un ticket. Le POST Feedback actu
 
 Les retours suivent la qualification et le suivi existants ; accepted ne signifie pas shipped. Aucun retour ne modifie directement le classeur, une note ou une route. L'éditeur qualifie et, si retenu, met à jour le classeur canonique, relance l'export et référence la livraison. Les décisions de réorganisation dans Pistes UX restent éditoriales ; les idées brutes n'y sont pas synchronisées automatiquement. La reconnaissance éventuelle utilise exclusivement les règles Feedback/gamification existantes.
 
-## 6. Priorités et jalons d'implémentation
-
-1. **P0 Inventaire fiable :** compléter les recherches inverses de liens et les onglets ; confronter index aux pages App Router et registry, aliases, guards et tests. Vérifier points d'entrée pour profils et modes réels. URL_ONLY uniquement après recherche complète des liens statiques/dynamiques et vérification du parcours ; sinon UNKNOWN. Définir identifiants et publication par visibilité dans le classeur, valider notes inconnues.
-2. **P0 Projection et Sommaire :** générateur déterministe, validation, deux projections, navigation d'onglets et UI responsive accessible, maintien du sommaire existant. Test de non-divulgation des données internes.
-3. **P1 Contribution :** formulaire contextualisé via Feedback, reprise de connexion, owner history, modération, lien Feedback ; évaluation structurée unique par compte/page, agrégats séparés et synthèses approuvées. Aucun deuxième stockage de tickets ; stockage minimal des évaluations seulement si aucun owner adapté n'existe.
-4. **P1 Réception :** audit des routes/entrées/onglets, captures desktop/mobile des vues publiques et administratives, documentation CURRENT des seules routes affectées, mise à jour du contrôle de dérive si nécessaire. Les migrations d'autres pages restent des lots séparés, après décision humaine basée sur l'audit.
-
-### Validation et STOP CONDITION
-
-- Génération reproductible, tests de schéma/relations/alias, droits de visibilité, nulls et entrées malveillantes ; échec contrôlé conserve l'artefact valide. Comparaison de la projection aux feuilles et au SHA de runtime exact, rapport de couverture.
-- Tests navigation : défaut Rubriques, deep link, retour navigateur, filtres, rôle, modes, URL invalide, clavier, responsive et aucun lien de ressource fabriqué.
-- Tests d'intégration : utilisateur anonyme ne voit jamais le snapshot interne ; connecté non admin non plus ; admin autorisé voit l'inventaire complet ; feedback anonyme refusé à l'envoi, proposition valide owner-scoped, cible falsifiée refusée, double submit sans duplication, autres sources Feedback non régressées. Respecter les preuves d'intégration réelles et les harness autorisés.
-- Tests d'évaluation : bornes et enums, une ligne par compte/page, modification et retrait sans double comptage, droits/RLS, agrégats et dénominateurs distincts, seuil de confidentialité, aucun transfert de note communautaire vers direction, aucun chiffre d'usage observé sans instrumentation. Tests d'import des champs bruts de Vue projet par page_id, séparateurs ignorés et formules de présentation jamais exécutées.
-- Exécuter les contrôles documentaires et Web pertinents, typecheck/lint, tests ciblés, couverture attribuable et CI du candidat ; ne pas annoncer de déploiement sans preuve. Vérifier accessibilité, rendu desktop/mobile et lien de retour vers Mes retours.
-- STOP CONDITION : classeur canonique maintenu et export reproductible, vue publique et vue habilitée consultables sans fuite, onglets et points d'entrée traçables, propositions persistées dans Feedback et retrouvables par leur auteur, évaluations uniques modifiables et agrégats vérifiés, direction et communauté indépendantes, ancien Sommaire intact, documentation et tests alignés, inconnues explicitement qualifiées. Aucun changement de navigation primaire ou de permissions métier hors lot.
-
-## 7. Références et limites
+## 6. Références et limites
 
 - [Index route-first](../pages_site/INDEX.md) ; [matrice produit](../product/matrice-rubriques.md) ; [gouvernance documentaire](../AGENTS.md).
 - Owners inspectés au SHA initial : `apps/web/src/lib/navigation.ts`, `apps/web/src/lib/sections-registry/config.ts`, `apps/web/src/app/(app)/explorer/page.tsx`, `apps/web/src/components/sections/rubriques/feedback-section.tsx`, `apps/web/src/app/api/community/bug-reports/route.ts`.

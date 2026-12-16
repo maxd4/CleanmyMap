@@ -1,8 +1,11 @@
-# Plan d'implémentation — CleanMyMap
+# Roadmap priorisée — CleanMyMap
 
-> **Type :** plan `PLAN` d'exécution produit/technique. Aucune tâche n'est
-> présumée exécutée sans preuve séparée ; les contrats runtime, juridiques et
-> scientifiques restent propriétaires de leurs sources spécialisées.
+> **Statut : `CURRENT` — cadrage stratégique, distinct de l'exécution.** Ce
+> document fixe l'ordre de priorité produit et les critères d'arrêt globaux.
+> L'exécution opérationnelle passe par la file canonique référencée dans
+> `CHATGPT.md`. Aucun jalon n'est présumé livré sans preuve séparée ; les
+> contrats runtime, juridiques et scientifiques restent propriétaires de leurs
+> sources spécialisées.
 
 ## 1. Principe et ordre de priorité
 
@@ -41,61 +44,9 @@ Le web est la surface complète. La V1 mobile est en développement actif mais *
 | I-11 | P2 conditionnel | Amélioration CPU offline | Seulement après profilage et gain reproductible |
 | I-12 | FUTURE | Entrepôt/analytique distribué | Un besoin, volume, coûts et règles de confidentialité démontrés avant tout choix |
 
-L'ordre I-06 à I-08 est technique et ne remplace pas les STOP CONDITIONS et priorités globales de `roadmap-priorisee.md`.
+L'ordre I-06 à I-08 est technique et ne remplace pas les STOP CONDITIONS et priorités globales ci-dessus.
 
-## 3. Lots Codex bornés pour la qualité des données
-
-### Lot A : exhaustivité des archives Actions
-
-**Constat code :** `apps/web/scripts/export-actions-backup.mjs` charge les identifiants en chunks puis les relations ; `fetchRowsForIds` n'applique pas de pagination explicite aux résultats de chaque groupe.
-
-**Décision :** rendre exhaustive et déterministe la lecture de chaque groupe, sans altérer le format `action-backup-contract.mjs` version 2 ni les règles de restauration.
-
-**Travail local :** modifier seulement le chemin d'export et les tests directs/consommateurs nécessaires. Ajouter des cas dépassant 1 000 relations par lot d'identifiants, ordre stable, doublons, retour d'erreur et aucune archive « valide » en cas de lecture incomplète.
-
-**STOP CONDITION :** l'intégralité des lignes attendues est dans le backup, les comptes cohérents et les tests exécutés passent. Pas de refonte du format de sauvegarde.
-
-### Lot B : mesure de la charge SQL
-
-**Chemins à diagnostiquer en priorité :**
-
-- `apps/web/src/app/api/recycling/breakdown/route.ts` et `lib/recycling/breakdown.ts` : snapshot dérivé depuis des contrats Actions ; actuellement un `limit: 2000` est transmis au loader.
-- `apps/web/src/app/api/reports/governance-monthly/route.ts` pour `quality=1` : revue mensuelle depuis le loader unifié, `limit: 2000`.
-- `apps/web/src/lib/gamification/progression/progression-ranking-batch.ts` : pages de 1 000 et groupes d'identifiants de 500, mais accumulation des résultats.
-
-**Décision :** **diagnostic read-only d'abord**. Prouver durée, nombre de requêtes, volume transféré, capacité à représenter toute la population requise, mémoire et coût.
-
-**STOP CONDITION :** rapport de trois chemins avec mesures ou limitations explicitement qualifiées ; identifier les corrections uniquement si parité et bénéfice sont démontrables. Aucune migration avant cette preuve.
-
-### Lot C : agrégations PostgreSQL ciblées
-
-**Condition d'ouverture :** lot B a montré une requête croissante et un agrégat dont l'équivalence métier peut être conservée.
-
-**Décision :** réutiliser RPC, vues, index et snapshots existants. Déplacer les `WHERE`, `COUNT` et `GROUP BY` adaptés dans PostgreSQL. Ne pas reproduire approximativement le parsing des métadonnées scientifiques depuis `notes` si le contrat est actuellement propriétaire TypeScript.
-
-**Preuves :** mêmes valeurs avant/après sur fixtures réalistes (incluant `NULL`, visibilité cachée, données historiques, statut, périmètre), mêmes permissions et projection API ; amélioration mesurée.
-
-**STOP CONDITION :** gain démontré et parité maintenue, ou absence de modification si le calcul SQL serait inexact. Si une nouvelle RPC est nécessaire, migration append-only, tests RLS et revue des grants.
-
-### Lot D : fiabilité de `maintenance/python`
-
-**Constat code :** `maintenance/python/src/analytics.py` emploie Pandas ; `compute_advanced_kpis` convertit actuellement des valeurs non numériques ou manquantes en zéro pour certains agrégats.
-
-**Décision :** séparer clairement absence de mesure et zéro observé, en tenant compte du statut legacy éventuel des consommateurs. Ne pas inventer de facteur scientifique et ne pas importer Python dans le runtime Next.js.
-
-**Preuves :** DataFrames vides, `None`/NaN, zéro, dates invalides, valeurs négatives et couverture partielle ; justification documentée de tout changement de résultat.
-
-**STOP CONDITION :** sémantique cohérente avec `SCIENTIFIC_PROTOCOL.md` et tests Python ; ou conservation explicitement justifiée d'un contrat historique non consommé.
-
-### Lot E : benchmarking CPU offline
-
-**Condition d'ouverture :** profilage d'un véritable traitement CPU-bound dans `maintenance/python`.
-
-**Décision :** comparer séquentiel et `ProcessPoolExecutor`, coût de sérialisation, RAM, nombre de workers et déterminisme. Aucune parallélisation automatique des appels Supabase ou d'un serveur web.
-
-**STOP CONDITION :** intégration seulement si un gain significatif reproductible justifie la complexité ; sinon ne rien modifier.
-
-## 4. Priorités produit héritées et conditions d'arrêt
+## 3. Priorités produit héritées et conditions d'arrêt
 
 Les priorités produit ci-dessous sont conservées de l'ancienne roadmap parce
 qu'elles décrivent des conditions de preuve, et non une liste de fonctionnalités
@@ -262,39 +213,14 @@ action réelle → données fiables → rapport exploitable
 → acteur qui l'utilise → valeur documentée → action suivante facilitée
 ```
 
-## 5. Non-chantiers assumés
+## 4. Non-chantiers assumés
 
 - **MongoDB :** pas de deuxième base métier ; PostgreSQL reste l'owner des données persistantes.
 - **Spark :** pas de moteur distribué sans besoin de calcul distribué prouvé.
 - **BigQuery :** envisager plus tard un entrepôt si sources externes, volumétrie, séparation analytique, coût, droit d'usage et sécurité le justifient.
 - **Nouvelle abstraction générique d'agrégation :** aucune sans usages concrets multiples et absence de propriétaire existant.
 
-## 6. Séquencement opérationnel
-
-```text
-1. Qualifier un besoin et un critère d'acceptation.
-2. Lire le code CURRENT, les consommateurs, les tests et les règles scoped.
-3. Fixer les invariants, cas interdits, métriques de preuve et STOP CONDITION.
-4. Intégrer un lot focalisé ; éviter de lancer les autres lots en parallèle lorsqu'ils partagent une RPC, migration ou contrat.
-5. Valider sur le candidat local : tests ciblés, qualité, build et DB isolée selon le risque.
-6. Commit/push par Codex suivant MAIN-ONLY / MULTI-WRITER COORDONNÉ.
-7. Relire la publication sur main ; comparer résultats et conditions d'arrêt.
-8. Clore ; ne pas créer de nouvelle tâche pour une dette périphérique non bloquante.
-```
-
-**Répartition :** ChatGPT conçoit la correction et fournit les contrats/prompt bornés. Codex confronte au checkout, intègre, étend les tests, exécute les validations et publie suivant la gouvernance. Les rapports d'exécution Codex ne remplacent pas la revue indépendante.
-
-## 7. Exigences minimales pour tout lot
-
-- Au moins un scénario nouveau et pertinent protégeant l'invariant réellement modifié.
-- Tests positifs, négatifs et limites proportionnés : `NULL`, zéro, donnée masquée, usager étranger, doublon, pagination, concurrent, ancien enregistrement si applicable.
-- Documentation canonique mise à jour seulement en cas de changement durable.
-- Aucune nouvelle table, RPC, index, dépendance ou plateforme sans preuve de nécessité.
-- Aucune mutation de production implicite pour valider.
-- Bilans distinguant `TEST_PRÉSENT`, `TEST_EXÉCUTÉ`, `TEST_PASSÉ`, `GATE_PASSÉ`, `MIGRATION_APPLIQUÉE` et `RUNTIME_OBSERVÉ`.
-- Si le code publié satisfait le critère, ne pas générer automatiquement un prompt de correction.
-
-## 8. Livrables de suivi et points de décision
+## 5. Livrables de suivi et points de décision
 
 | Livrable | Contenu minimal | Autorité |
 |---|---|---|
@@ -307,7 +233,7 @@ action réelle → données fiables → rapport exploitable
 
 **Revue de plan :** si la dernière version de `main` a déjà intégré un chantier, supprimer son étape d'intégration. Si une estimation ne repose pas sur des données de workload, elle reste hypothétique. Aucun résultat de test ni état distant ne doit être inventé.
 
-## 9. Références
+## 6. Références
 
 - `documentation/product/roadmap-priorisee.md`.
 - `documentation/product/vision-et-objectifs.md`.

@@ -1,20 +1,4 @@
-# Prompt Codex : Calques explicables de la carte d'itinéraire
-
-**Statut : PLAN / EXECUTION.** Rang 09 dans la [file d'exécution](./README.md). Priorité : P1.
-
-## Instructions à exécuter
-
-Exécuter L1 à L4 sur les projections réellement disponibles : panneau de calques, légendes, repères canoniques, explication du résultat, contrôle de consommation. Réutiliser Leaflet et la projection segmentaire. Ne pas inventer contribution, confiance, zone évitée ou fréquence de nettoiement. Tester bascule, sélection, accessibilité, couverture, absence de recalcul non nécessaire et cohérence carte/planner.
-
-Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
-
-**STOP CONDITION :** Calques disponibles utilisables et explicables, limites visibles, aucune seconde formule ni requête redondante.
-
-## Contrat détaillé et provenance
-
-Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
-
-## Plan | Calques explicables de la carte de création d'itinéraire
+# Plan | Calques explicables de la carte de création d'itinéraire
 
 **Statut : PLAN, prolongement du pilote CURRENT.** Référence lue le 25 novembre 2026 : `e718cedcb545dcfe98fb8d3259875593ce60c3be`. Surface canonique : `/actions/new?panel=itineraire` ; `/sections/route` est une redirection de compatibilité. Voir [méthodologie du planner](../architecture/methodologie-creation-itineraire.md) et [projection segmentaire](../architecture/paris-street-pollution-heatmap.md).
 
@@ -54,20 +38,9 @@ Un bouton flottant accessible « Calques » ouvre un panneau compact, avec trois
 
 Réutiliser les primitives du design system, FR/EN, clavier, focus, fermeture et retour focus, légendes lisibles et alternatives non chromatiques. Ne pas déclencher un recalcul planner lors d'une simple bascule de calque, ni multiplier les appels fournisseurs. Charger les données lourdes uniquement si nécessaires, réutiliser le cache/projection serveur, borne d'emprise, simplification et limites déjà définies. Les couches de repères n'élargissent pas le scope public du produit.
 
-## Lots d'intégration
+## Structure des évolutions (L1 à L4)
 
-### L1. Convergence du socle et panneau
-
-Auditer composants, `route-section`, contrats, tests, consommateurs /actions/new, carte Action et Trash Spotter. Préserver le rendu segmentaire, ajouter le panneau et brancher Déchets/Mégots/Mixte ainsi que les couches trajets/groupes existantes ; états partiels, sélection et confiance. Ne pas modifier le classement ni la calibration. Tests unitaires du choix des couches et rendu réel desktop/mobile. **STOP :** sélection, couches existantes, légende et interactions préservées, pas de requête inutile ou de donnée fabriquée.
-
-### L2. Repères canoniques et couches explicatives
-
-Réutiliser la projection Trash Spotter actionnable et les données réellement exposables d'événements, affluence, propreté, morphologie et éventuellement serviceabilité. Si un contrat serveur manque, ajouter le plus petit delta versionné de projection cartographique (pas de nouveau modèle), avec provenance et couverture, tests positifs/négatifs et contrôle des données publiques. L'import de nouvelles sources reste dans [le plan données externes](./donnees-externes-cartographie-dechets.md) ; ne pas le dupliquer. **STOP :** couches disponibles fidèles, passé/futur distincts, repères partagés, manques affichés sans faux zéro.
-
-### L3. Résultat local et explication du choix
-
-Vérifier si priorité locale, valeur bénévole et raisons de non-sélection existent dans la trace/selection serveur. Si oui, exposer la projection minimale liée au même snapshot et à sa version ; sinon planifier l'extension d'explicabilité, sans inventer de coefficient ni de score par segment. Éviter de recompter le malus morphologique et le risque. Ajouter clic « Pourquoi cette zone ? » et zones évitées uniquement sur décisions tracées. **STOP :** détail cohérent avec le résultat exact du serveur, raisons réellement connues, calques absents explicitement signalés ; les évolutions de modèle restent conditionnées à leurs plans scientifiques.
-
-### L4. Réception et consommation
-
-Valider les trois familles, superpositions, route/groupe, repli hors pilote, donnée absente et partielle, viewport borné, zoom et sélection, performance mesurée sans seuil inventé, réseau, accessibilité et responsive ; conversion de coordonnées GeoJSON [lon,lat] / Leaflet [lat,lon], compatibilité des snapshots et absence de fuite. Rejouer A10 du [plan d'audit](./audit-parcours-web.md) sur le delta. Intégrer les contrats durables dans les owners et retirer les candidats consommés selon gouvernance. **STOP :** couches réellement alimentées testées, inconnues explicites, aucune régression planner, data ou droits ; publication vérifiée. Une couche encore sans contrat n'est pas déclarée livrée.
+- **L1 (socle et panneau)** : préserver le rendu segmentaire, brancher Déchets/Mégots/Mixte et les couches trajets/groupes existantes sans modifier le classement ni la calibration.
+- **L2 (repères canoniques et couches explicatives)** : réutiliser Trash Spotter actionnable et les données exposables (événements, affluence, propreté, morphologie, serviceabilité) ; l'import de nouvelles sources relève de [`donnees-externes-cartographie-dechets.md`](./donnees-externes-cartographie-dechets.md).
+- **L3 (résultat local et explication du choix)** : exposer priorité locale, valeur bénévole et raisons de non-sélection uniquement lorsqu'elles existent dans la trace serveur (clic « Pourquoi cette zone ? » et zones évitées sur décisions tracées).
+- **L4 (réception et consommation)** : valider conversion `[lon,lat]` / `[lat,lon]`, compatibilité des snapshots, absence de fuite et non-régression avec [`audit-parcours-web.md`](./audit-parcours-web.md) (rang A10). Une couche sans contrat serveur n'est pas déclarée livrée.

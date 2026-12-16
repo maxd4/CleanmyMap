@@ -1,20 +1,4 @@
-# Prompt Codex : Interopérabilité et multidiffusion des collectes
-
-**Statut : PLAN / EXECUTION.** Rang 05 dans la [file d'exécution](./README.md). Priorité : P1 conditionnel.
-
-## Instructions à exécuter
-
-Après réception du socle de synchronisation, qualifier API Engagement, JeVeuxAider et les partenaires. Réutiliser le moteur existant pour l'entrée publique autorisée, la déduplication et la diffusion. Ne pas activer les canaux, candidatures nominatives, annonceur ou agendas sans droits et accords démontrés.
-
-Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
-
-**STOP CONDITION :** Pilote autorisé, identité et provenance stables, diffusion et candidatures vérifiées ; canaux sans droit/accès explicitement non activés.
-
-## Contrat détaillé et provenance
-
-Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
-
-## Interopérabilité des collectes citoyennes avec API Engagement
+# Interopérabilité des collectes citoyennes avec API Engagement
 
 **Statut : PLAN / PROPOSITION.** Aucun partenariat, accès, déploiement ou nouveau comportement CURRENT n'est affirmé par ce document.
 
@@ -189,7 +173,7 @@ Si le widget officiel ne couvre pas un besoin concret (par exemple un agenda des
 
 Le périmètre affiché est choisi avec le site hôte : ses propres actions, les collectes autour d'une commune, ou un réseau local volontaire. Aucune obligation pour les associations de changer leur site, leur outil de recrutement ou leur identité graphique.
 
-## 8. Démarches partenaires et jalons
+## 8. Jalons et conditions d'activation
 
 | Jalon | Résultat attendu | Dépendance / arrêt |
 | --- | --- | --- |
@@ -200,38 +184,9 @@ Le périmètre affiché est choisi avec le site hôte : ses propres actions, les
 | J4 : coordination | Rattachement ou pré-action de la Brigade Verte via le moteur existant, après mandat et droit de réutilisation opérationnelle | L'accès diffuseur seul ne suffit pas ; inscriptions privées indépendantes |
 | J5 : extension | Agendas locaux et autres associations volontaires | Utilité observée, accords spécifiques ; annonceur CleanMyMap différé jusqu'à réouverture explicite |
 
-Les démarches J0 et J1 peuvent avancer en parallèle. La coordination peut avancer indépendamment si un canal direct autorisé répond au besoin sans seconde publication. Aucun flux annonceur nouveau n'est une dépendance du pilote. Ne pas construire toutes les intégrations en parallèle.
+Les démarches J0 et J1 restent indépendantes ; la coordination peut avancer si un canal direct autorisé répond au besoin sans seconde publication. Aucun flux annonceur nouveau n'est une dépendance du pilote. Les contacts et négociations détaillés, conventions et identifiants privés restent dans les outils de pilotage autorisés, pas dans GitHub. Aucune démarche ou activation n'est effectuée par ce document.
 
-Les contacts et négociations détaillés, conventions et identifiants privés restent dans les outils de pilotage autorisés, pas dans GitHub. Aucune démarche ou activation n'est effectuée par ce document.
-
-## 9. Recette et critères de réception
-
-| Scénario | Preuve attendue |
-| --- | --- |
-| Lecture limitée aux filtres autorisés | Inventaire paginé complet dans le périmètre choisi ; erreurs, exclusions et limites explicites |
-| Mission externe affichée | Contenu fidèle, attribution, lien de candidature valide et tracking conforme |
-| Mission non affichée | Motif et feedback conforme à la configuration partenaire |
-| Deux canaux pour la même occurrence | Une action métier au maximum après preuve de correspondance ; aucune boucle de publication |
-| Mission générale ou données temporelles incomplètes | Pas de création d'occurrence inventée |
-| Source indisponible ou réponse partielle | Pas de suppression, de duplication ni de faux état certain |
-| Mission native ouverte et autorisée (option annonceur différée) | Une seule projection conforme si réouverture et accord explicite |
-| Mission importée, privée, expirée ou sportive non qualifiée | Exclusion du flux annonceur, même après modification locale |
-| Annulation ou fermeture native | Retrait du flux, propagation observée ; historique local préservé |
-| Site associatif tiers | Affichage conforme aux droits, filtres, attribution, candidature et absence de secrets |
-| Révocation ou incident | Arrêt indépendant du flux, pas d'écriture ni de nouvelle diffusion interdite |
-| Données de bénévoles et résultats | Aucune fuite, création de compte ou présence fictive ; pas de confusion avec statistiques API |
-
-Indicateurs proposés, à mesurer sans objectif chiffré inventé : nombre de missions éligibles uniques, part des plateformes et organisations couvertes, doublons/conflicts, délai publication -> visibilité, taux de liens valides, refus motivés, impressions, clics/candidatures attribuables, temps de double saisie évité et coût de fonctionnement. Définir le dénominateur de chaque mesure ; compter les événements uniques séparément des annonces et des candidatures. Aucune somme des présences estimées à partir des impressions.
-
-**STOP CONDITION du pilote de diffusion :** un périmètre autorisé de missions réelles est lisible, affichable et correctement attribué, les obligations de diffusion/feedback sont vérifiées, aucun doublon métier ni effet interdit, et l'organisateur pilote confirme l'utilité. Si l'accès reste bloqué, documenter la preuve manquante et ne pas déclarer le pilote opérationnel.
-
-**STOP CONDITION publication unique interplateformes :** la Brigade Verte publie une seule collecte sur le canal source convenu, celle-ci est effectivement affichée sur J'agis pour la nature, Un Geste pour la Mer et CleanMyMap avec le même canal de candidature ; mise à jour et retrait vérifiés, aucune seconde publication ni duplication métier. Si un partenaire refuse ou reste non raccordé, le pilote interplateformes est incomplet. L'option annonceur CleanMyMap reste différée et ne bloque pas ce pilote.
-
-**STOP CONDITION coopération locale :** au moins un site volontaire affiche un agenda conforme via une solution approuvée, sans double saisie supplémentaire ni redistribution non autorisée. La généralisation reste une décision ultérieure.
-
-Les validations runtime, tests de non-régression, couverture, RLS et preuves d'intégration devront accompagner les futurs lots au niveau de risque approprié. Ce document seul ne déclenche aucune modification du runtime.
-
-## 10. Sources publiques et références
+## 9. Sources publiques et références
 
 Consultation le 26/11/2026, documentation fournisseur susceptible d'évoluer :
 

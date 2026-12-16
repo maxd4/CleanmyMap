@@ -1,20 +1,4 @@
-# Prompt Codex : Qualification et pilotes de données externes
-
-**Statut : PLAN / EXECUTION.** Rang 07 dans la [file d'exécution](./README.md). Priorité : P1 conditionnel.
-
-## Instructions à exécuter
-
-Exécuter X0 pour chaque source prioritaire (licence, accès, date, couverture, granularité, coût, échantillon, données personnelles), puis X1 et suivants uniquement pour les sources éligibles. Pilotes bornés OpenLitterMap/ADEME et réemploi OSM lorsque les droits sont établis. Distinguer observation, historique et infrastructure ; vérifier import idempotent, déduplication et projection. Aucun effet sur le classement sans preuve.
-
-Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
-
-**STOP CONDITION :** Chaque source candidate prioritaire possède une décision documentée ; les pilotes éligibles sont importés et validés, les autres non activés.
-
-## Contrat détaillé et provenance
-
-Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
-
-## Plan | Données externes de déchets, historique et infrastructures
+# Plan | Données externes de déchets, historique et infrastructures
 
 **Statut : PLAN / INVENTAIRE CANDIDAT.** Référence dépôt lue le 25 novembre 2026 : `e718cedcb545dcfe98fb8d3259875593ce60c3be`. Le recensement fourni est daté du 23 octobre 2026 ; licences, accès, fréquence, couverture et conditions indiquées ci-dessous sont des pistes issues de ce recensement, **non revérifiées lors de cette réécriture**. Vérification primaire par source et par jeu de données avant ingestion, redistribution ou activation. Pas de garantie de couverture nationale ou de temps réel.
 
@@ -117,16 +101,8 @@ Séparer présence actuelle ou hypothèse de présence, intérêt du nettoyage, 
 
 Ne pas convertir photo ou comptage en masse sans méthode et preuve scientifique. Les densités historiques et la repollution heuristique ne sont pas des observations. Les stations de surveillance ne deviennent jamais automatiquement des arrêts de collecte.
 
-## Lots d'intégration et critères
+## Conditions d'activation et qualification
 
-**X0. Qualification documentaire et technique.** Pour chaque source prioritaire, relever lien primaire, jeu, licence précise/version, conditions/API autorisée, dates réelles, statut, couverture et granularité, volume, coût/quotas, formats, champs, médias, données personnelles, test d'échantillon et attribution. Rechercher import déjà existant et recouvrements. **STOP :** décision documentée `eligible`, `historical_only`, `partnership_required` ou `blocked`, sans activation si droit non établi.
-
-**X1. Pilotes complémentaires.** OpenLitterMap pour observations et ADEME pour points de collecte, plus réutilisation OSM déjà disponible. Import limité, idempotent, provenance et états, filtrage et déduplication, tests d'erreur/partiel, projection cartographique séparée et contrôle sécurité. Distinguer données sources et données canoniques ; pas d'effet sur classement tant que qualification et raccordement ne sont prouvés. **STOP :** import réel autorisé sur périmètre borné, tests et lecture de projection, ou blocage explicite par source.
-
-**X2. Historique territorial.** Plastic Origins et Dans Ma Rue, puis autres collectivités, littoral et statistiques seulement si besoin et droits. Réutiliser les snapshots et projections existants, distinguer mesure de campagne, historique de collecte et statistique, éviter doublons EMODnet/OSPAR. **STOP :** contexte historique exploitable, dates et résolution fiables, aucune conversion en pollution courante.
-
-**X3. Partenariats.** Priorité MerTerre et Surfrider, puis World Cleanup Day, associations et autres plateformes. Demander enregistrements géolocalisés datés, méthodes, unités, statut, identifiant et droits explicites, plutôt que chiffres agrégés seuls. Aucun connecteur réel non autorisé. **STOP :** accès contractualisé et pilote validé, ou attente documentée ; ne pas bloquer les autres sources.
-
-**X4. Consommation planner, carte et Open Data.** Raccorder uniquement les observations admissibles aux mécanismes existants, avec validation de la fraîcheur, de la sécurité et de l'absence de double comptage ; infrastructures distinctes et historique visible selon licence. Les calques sont régis par [leur plan](./calques-carte-itineraire.md), la calibration par [le plan scientifique](./calibration-scientifique-planner.md). Tester les cas du tableau, source coupée, conflit de droits, géométrie incorrecte, réimport, retrait, exposition publique et non-régression des actions natives. **STOP :** intégrations effectivement autorisées et prouvées, limites affichées, docs propriétaires et tests alignés, publication vérifiée ; sources bloquées non présentées comme intégrées.
+Chaque source candidate est qualifiée avant ingestion selon les statuts `eligible`, `historical_only`, `partnership_required` ou `blocked`, sans activation si les droits ou licences (ODbL, Licence Ouverte, accords partenaires) ne sont pas établis. Les calques associés relèvent de [`calques-carte-itineraire.md`](./calques-carte-itineraire.md) et la calibration de [`calibration-scientifique-planner.md`](./calibration-scientifique-planner.md).
 
 Aucune source n'est ici déclarée importée, validée ou connectée. Ne pas mettre en production une source simplement parce qu'elle figure dans cet inventaire.

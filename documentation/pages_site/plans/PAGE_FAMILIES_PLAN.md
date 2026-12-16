@@ -86,23 +86,3 @@ surfaces partagent réellement le même contrat et que cette centralisation
 réduit une duplication mesurable.
 
 Ne pas étendre `page-families` à tous les composants visuels par principe.
-
-## Critères de clôture
-
-Le plan peut être fermé lorsque :
-
-```txt
-[ ] recycling / compost / climate ont reçu une décision explicite
-[ ] aucune contradiction connue route ↔ famille ↔ fiche n'est ouverte
-[ ] chaque exception structurante reste couverte par test
-[ ] le contrôle de dérive est vert sur le périmètre courant
-[ ] aucun travail restant ne nécessite un backlog page-families dédié
-```
-
-Une fois ces critères remplis :
-
-- supprimer ce plan ;
-- conserver uniquement [`PAGE_FAMILIES.md`](../PAGE_FAMILIES.md) comme contrat
-  courant ;
-- ne pas créer de nouveau document de progression sauf nouveau chantier
-  explicitement décidé.

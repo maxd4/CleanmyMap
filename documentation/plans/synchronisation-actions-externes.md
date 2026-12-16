@@ -1,20 +1,4 @@
-# Prompt Codex : Synchronisation opérationnelle des actions externes
-
-**Statut : PLAN / EXECUTION.** Rang 04 dans la [file d'exécution](./README.md). Priorité : P1.
-
-## Instructions à exécuter
-
-Le socle SYNC-A est documenté comme intégré dans specs/README.md : vérifier et compléter uniquement les écarts et preuves manquantes. Exécuter B pour les sources autorisées ; exécuter C uniquement après preuve d'accord, base juridique et accès nominatif. Respecter rapprochement, idempotence, propriété des champs et reprises.
-
-Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
-
-**STOP CONDITION :** Socle reçu et flux autorisés idempotents, traçables et testés ; inscriptions privées désactivées tant que les conditions ne sont pas prouvées.
-
-## Contrat détaillé et provenance
-
-Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
-
-## Synchronisation automatique des actions externes
+# Synchronisation automatique des actions externes
 
 **Statut : `PLAN`**. Spécification de chantier, non preuve de fonctionnalité déployée.
 
@@ -165,11 +149,9 @@ Réutiliser le Dashboard/Pilotage et la reprise d'action `/actions/new`. Permett
 
 Sur le formulaire, afficher « Synchronisée depuis » et liens source, fraîcheur, champs à compléter et arbitrages. Sur une action publiée, indiquer le canal d'inscription de référence selon les conditions de diffusion. Ne pas ouvrir une seconde inscription publique par défaut si la plateforme d'origine reste gestionnaire ; la collecte de contacts sur CleanMyMap n'est pas nécessaire au pilote. Ne jamais exposer d'identifiants personnels, de comptes tiers ou de détails privés dans les projections publiques.
 
-## 7. Lots d'intégration et preuves attendues
+## 7. État des lots et conditions d'activation
 
 ### Lot A : socle et création automatique
-
-Implémenter abonnement borné et révocable, normalisation des événements, réservation durable de l'identité source avant création canonique, rapprochement, création automatique de pré-actions, reprise après interruption, conflits, actualisation des champs et traitement des annulations. Le cron prépare les pré-actions ; seule la commande administrative les publie automatiquement si elles sont admissibles. La suppression administrative persistée empêche toute recréation. Réutiliser les owners listés. Tests sur adaptateurs synthétiques représentant les deux sources ; aucun endpoint réel fictif. Le moteur doit fonctionner de bout en bout dans la lane de test même si aucun accès opérateur n'est disponible.
 
 **État Lot A (28 novembre 2026) :** moteur complet (`apps/web/src/lib/actions/external-sync/engine.ts`, `engine-handlers.ts`, `matching.ts`, `store.ts`, `url-guard.ts`), migrations `20261126000005`–`20261126000011`, puis convergence `20261127000003_external_action_sync_applied_convergence.sql` publiées. Le cron `external-action-sync` prépare les pré-actions ; la route admin conserve la publication explicite et les connecteurs externes restent désactivés. Les contrats d'écriture restent réservés à `service_role`; aucun changement runtime ou contrat métier n'a été apporté lors de la restauration des preuves ci-dessous.
 
@@ -181,51 +163,27 @@ Le run antérieur `46089069703` avait mis en évidence deux problèmes de fixtur
 
 ### Lot B : activation des sources autorisées
 
-Conditionnel à l'obtention d'au moins un accès officiel ou accord documenté : ajouter l'adaptateur réel selon le canal fourni, exécuter une lecture bornée et un dry-run sans écriture, vérifier les mappings et les correspondances avec la Brigade Verte, puis activer uniquement le périmètre validé après décision du porteur. Les sources opérationnelles autorisées doivent pouvoir être raccordées au même moteur, indépendamment de leur disponibilité. Les deux adaptateurs directs existants restent conservés et désactivés ; une éventuelle nouvelle source exige une qualification du contrat et des preuves, pas un branchement automatique du catalogue de diffusion. Aucun test ne doit publier en production une action fictive. Si les accès manquent, le lot reste bloqué et ne justifie ni scraping ni création d'un import manuel alternatif.
+Conditionnel à l'obtention d'au moins un accès officiel ou accord documenté : les deux adaptateurs directs existants restent conservés et désactivés ; une éventuelle nouvelle source exige une qualification du contrat et des preuves. En l'absence d'accès autorisé, le lot reste bloqué et ne justifie ni scraping ni création d'un import manuel alternatif.
 
 ### Lot C : inscriptions automatiques
 
-Conditionnel à l'accès technique et juridique privé autorisé. Implémenter le contrat de la section 5, sur les mêmes références d'action, avec rapprochements explicites, annulations, rétention, émargement et tests. Ne pas considérer ce lot livré par la seule présence d'un adaptateur fictif.
+Conditionnel à l'accès technique et juridique privé autorisé (section 5), sur les mêmes références d'action, avec rapprochements explicites, annulations, rétention et émargement.
 
-### Matrice minimale de validation
+### Invariants métier du pilote
 
-| Scénario | Résultat exigé |
+| Cas | Règle invariante |
 | --- | --- |
-| Nouvelle annonce complète découverte par cron | Une seule pré-action privée, récupérable dans le formulaire existant, sans publication ni effet de gamification. |
+| Nouvelle annonce complète découverte par cron | Une seule pré-action privée, sans publication ni effet de gamification. |
 | Commande administrative de synchronisation | Crée puis publie automatiquement les formulaires admissibles ; aucune gamification avant finalisation admissible. |
 | Commande manuelle par un organisateur non-admin | Refusée côté serveur, sans écriture. |
-| Suppression administrative suivie d'une source ou d'une révision nouvelle | Tombstone audité conservé ; aucune recréation ou rattachement à une action native étrangère. |
-| Même annonce répétée, relance après erreur, jobs concurrents | Une seule action et un lien externe unique ; aucun effet doublé. |
-| Deux annonces du même événement, deux sources, titres différents | Une seule action si identité établie, deux références ; sinon revue. |
-| Deux événements distincts le même jour ou parcours récurrent | Aucune fusion abusive. |
-| Action manuelle préexistante | Rattachement sûr ou revue ; pas de doublon silencieux. |
-| Horaire absent, date contradictoire, texte invalide | Proposition à compléter ou conflit ; aucun champ inventé. |
+| Suppression administrative suivie d'une révision | Tombstone audité conservé ; aucune recréation ou rattachement à une action native étrangère. |
+| Deux annonces du même événement, deux sources | Une seule action si identité établie, deux références ; sinon revue. Deux événements distincts le même jour : aucune fusion abusive. |
 | Édition locale suivie d'une révision source | Valeur locale préservée ; arbitrage si conflit. |
-| Annulation explicite versus source indisponible/partielle | Traitements distincts ; aucune suppression ou fausse finalisation. |
-| Événement passé | Pas de création automatique rétroactive. |
-| Abonnement désactivé, mandat révoqué ou ID d'organisation tiers | Refus d'écriture, aucune fuite. |
-| URL hostile, redirection, réponse volumineuse, HTML hostile | Rejet/neutralisation et traitement borné. |
-| Inscription externe confirmée (lot C) | Identité privée, présence inconnue, pas de compte ou d'XP. |
-| Annulation externe, doublon de personne, présence déjà marquée | État distinct, revue du doublon, observation préservée. |
-| Rétention expirée et relance d'import (lot C) | Purge effective, aucune résurrection nominative. |
+| Annulation explicite vs source indisponible | Traitements distincts ; aucune suppression ou fausse finalisation. Événement passé : pas de création rétroactive. |
+| Abonnement désactivé, mandat révoqué ou ID tiers | Refus d'écriture, aucune fuite. URL hostile/redirection : rejet et traitement borné. |
+| Inscription externe confirmée (lot C) | Identité privée, présence `unknown`, pas de compte ou d'XP ; purge respectée après rétention. |
 
-Tests unitaires de mapping et rapprochement, tests de routes et comportements Web, E2E de reprise du formulaire, preuves PostgreSQL/RLS et concurrence dans la lane éphémère canonique, contrôles documentaires et consommateurs partagés. Préserver les snapshots publics, exports, notifications, rapports, registre et gamification. Distinguer résultat exécuté, test statique, simulation et preuve réelle. Si la DB n'est pas exécutée, déclarer `DB_SEMANTICS_NOT_EXECUTED` selon le contrat projet.
-
-## 8. Conditions d'arrêt
-
-**Lot A terminé :** avec deux sources simulées et un organisateur de test explicitement habilité, le cron prépare et la commande administrative crée/reprend puis publie automatiquement une action unique admissible ; reprise après expiration de verrou, réessai concurrent, changement d'identité de parcours/date, tombstone, modification et conflit sont démontrés en PostgreSQL/RLS. La gamification n'intervient qu'après finalisation admissible. Aucun accès externe non autorisé. Les docs distinguent moteur livré et intégrations inactives.
-
-**Lot B terminé :** les sources effectivement autorisées sont validées sur des données d'événements réels, sans écriture non voulue ; la Brigade Verte retrouve une nouvelle pré-action automatiquement. Le statut des autres sources est indiqué. En l'absence d'accès autorisé, ne pas déclarer la synchronisation réelle opérationnelle.
-
-**Lot C terminé :** une inscription externe autorisée et sa modification/annulation alimentent le registre privé de l'action correspondante sans ressaisie, sans présence fictive et sans duplication ; droits, purge et intégrité démontrés.
-
-Indicateurs de pilote : délai réel entre publication et création, taux de champs préremplis, doublons résiduels, conflits à traiter, temps de saisie évité, fréquence des erreurs et couverture des inscriptions. Ne fixer aucun gain chiffré ni SLA non mesuré. Validation humaine avec la Brigade Verte avant généralisation.
-
-## 9. Intégration documentaire
-
-Cette spécification est un `PLAN` dans `documentation/plans/`. Référencer le chantier depuis `documentation/product/roadmap-priorisee.md` et les index pertinents sans modifier l'ordre des autres chantiers P0. Mettre à jour au fil des livraisons les owners `documentation/features/group-action.md`, documentation d'Actions, sécurité, gouvernance des données, exploitation et parcours concernés. Une fois le chantier clos, absorber les décisions durables dans les contrats canoniques et historiser le plan conformément à `documentation/AGENTS.md`. Ne pas déclarer un accord, une activation ou un traitement de données privé non démontré comme `CURRENT`.
-
-## 10. Sources et démarches externes
+## 8. Sources et démarches externes
 
 Sources publiques consultées le 24/11/2026 :
 

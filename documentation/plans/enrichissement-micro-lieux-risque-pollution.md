@@ -1,20 +1,4 @@
-# Prompt Codex : Micro-lieux et risque de pollution
-
-**Statut : PLAN / EXECUTION.** Rang 10 dans la [file d'exécution](./README.md). Priorité : P2 conditionnel.
-
-## Instructions à exécuter
-
-Préserver le snapshot OSM et le calque pilote 5e/6e documentés. Exécuter phase 0, catalogue, droits et échantillons indépendamment de l'activation. Ne poursuivre phases 1 à 4 que lorsque les conditions d'entrée de la section 2 sont démontrées. Appliquer taxonomie, contrat spatial, déduplication, recalcul borné et 13 scénarios de la section 10. Aucun coefficient actif sans calibration indépendante.
-
-Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
-
-**STOP CONDITION :** Catalogue et pilote conservés et vérifiés ; seules les phases admissibles sont intégrées, aucun score non calibré activé ; conditions manquantes identifiées.
-
-## Contrat détaillé et provenance
-
-Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
-
-## PLAN | Enrichissement du risque de pollution par les infrastructures et micro-lieux urbains
+# PLAN | Enrichissement du risque de pollution par les infrastructures et micro-lieux urbains
 
 **Statut : `PLAN / PARTIAL PILOT` - snapshot OSM et calque UI livrés ; contrat complet différé.**<br>
 **Objet :** conserver le catalogue des données urbaines et le contrat d'intégration future des micro-lieux dans les scores prédictifs de mégots et de déchets de CleanMyMap.<br>
@@ -265,49 +249,10 @@ Lister et qualifier les catalogues publics
 - **Données personnelles** : ne pas exposer des identifiants nominatifs, historiques ou localisations privées ; appliquer minimisation, périmètre public et règles AuthZ existantes.
 - **Résilience** : indisponibilité fournisseur, export malformé, retrait d'une donnée, retour arrière vers dernier snapshot valide, aucune modification silencieuse du modèle publié.
 
-## 9. Programme d'exécution ultérieur, sans codage immédiat
+## 9. Conditions d'activation scientifique et de reprise
 
-### Phase 0 - Préparation documentaire et mesure de référence
-
-- Vérifier les **conditions d'entrée**, le `main` courant, les owners, les consommateurs, les tests et le périmètre réel Paris intra-muros.
-- Produire un inventaire **machine-vérifiable uniquement si un pipeline consommateur le justifie**, avec URL, ID source, licence, millésime, nombre d'objets utilisables, précision et taux de couverture.
-- Fixer les métriques de référence de la heatmap et du générateur (qualité et performances) et choisir les échantillons d'observation terrain.
-
-**STOP :** le catalogue est fiable, le pipeline existant est compris, les hypothèses et métriques de référence sont explicites. Aucun score nouveau activé.
-
-### Phase 1 - Import des référentiels P0 et raccordement géographique
-
-- Réutiliser le graphe existant et préparer OSM/IGN/BAN/MOS selon besoin ; importer les **terrasses, commerces, arrêts, accès, bancs/corbeilles, marchés et espaces verts** dont la licence et la qualité sont acceptables.
-- Dédupliquer les entités et calculer un rattachement aux tronçons avec preuve géométrique, sans inventer de `left/right`.
-- Générer des fixtures et contrôles de couverture, de doublons et de géométries.
-
-**STOP :** jeu de micro-lieux versionné et reproductible, géométriquement fiable sur le secteur pilote ; aucun effet numérique non justifié.
-
-### Phase 2 - Modèle local et restitution explicable
-
-- Définir dans l'owner existant la redistribution ou le remplacement des contributions IRIS par catégorie de risque.
-- Ajouter une couche hotspots/segments consommant **le même snapshot** que le générateur d'itinéraires ; afficher confiance, état `UNKNOWN` et sources.
-- Couvrir les quartiers à profils contrastés : résidentiel, transport, commerce/restauration, parc/entrées, marché et petites rues.
-
-**STOP :** comportement déterministe, versionné, reproductible, performant, sans double comptage ni régression de sécurité/itinéraire, validé par tests exécutés.
-
-### Phase 3 - Calibration terrain indépendante
-
-- Recueillir des relevés homogènes : **mégots comptés / 100 m de tronçon inspecté**, **autres déchets comptés / 100 m** ; si la largeur réellement inspectée est connue, analyser également par surface. Les kilogrammes sont une métrique complémentaire, pas interchangeable avec les comptages.
-- Documenter date, heure, durée, météo, largeur/surface inspectée, proximité des POI, dernière opération de nettoyage **si documentée**, mode d'échantillonnage, observateur, qualité et absence réelle de mesure.
-- Tester sur rues, secteurs et périodes **indépendants de l'étalonnage**, pas seulement sur des données voisines du même lieu.
-- Comparer la baseline IRIS, le modèle de segments sans POI et le modèle avec POI, par classe et avec vérification des faux hotspots ; mesurer calibration, erreurs de classement, couverture et incertitude, ainsi que coûts et temps de calcul.
-- N'activer les poids et les seuils en production que si un bénéfice défendable et reproductible est démontré ; sinon conserver les POI comme couche exploratoire sans augmentation automatique du risque.
-
-**STOP :** les gains ou limites sont mesurés, les coefficients sont documentés et versionnés, les tests et les données d'évaluation sont traçables. `NON PROUVÉ` reste le statut en l'absence de preuve.
-
-### Phase 4 - Extension et maintenance
-
-- Étendre aux sources P1 puis P2 **si elles apportent un gain marginal démontré** ; adapter les sources municipales d'autres communes sans créer une formule différente par ville.
-- Ajouter, seulement si disponibles et licenciées, flux piétons, horaires réalistes, cendriers vérifiés et informations de nettoyage.
-- Définir un protocole périodique d'actualisation de sources et de recalibration, avec suivi de dérive et réversion.
-
-**STOP :** mise à jour reproductible, modèle parcimonieux, transparence des limites locales, coûts d'exploitation maîtrisés.
+- L'activation de poids ou de seuils en production reste subordonnée aux conditions d'entrée de la section 2 et à une calibration indépendante sur relevés homogènes (**mégots comptés / 100 m** et **autres déchets comptés / 100 m**, avec largeur/surface inspectée si connue) séparés spatialement et temporellement des données d'entraînement ; sans gain reproductible démontré, les POI restent une couche exploratoire sans majoration automatique.
+- L'extension aux sources P1 puis P2 dépend de la démonstration d'un gain marginal, sans formule différente par ville.
 
 ## 10. Scénarios d'acceptation obligatoires à la reprise
 
@@ -360,13 +305,5 @@ Les références suivantes sont des **portails sources**, pas une preuve d'impor
 - [IGN BD TOPO](https://geoservices.ign.fr/bdtopo)
 - [Base Adresse Nationale](https://adresse.data.gouv.fr/outils/telechargements)
 - [Apur, données de commerces](https://www.apur.org/fr/open-data-cartes/open-data/base-donnees-commerces-parisiens)
-
-### Procédure de reprise obligatoire
-
-1. Re-lire `main` et les sources canoniques avant toute décision ; ce document peut être dépassé.
-2. Vérifier si les propositions heatmap et annotations ont réellement été intégrées ; ne pas recréer un document déjà canonique ni une seconde table de calcul.
-3. Confirmer pour chaque source **un export téléchargeable, son schéma, sa licence, sa couverture, son millésime et sa qualité** avant de coder son import.
-4. Adapter le périmètre au plus petit lot complet, avec tests exécutables, documentation `CURRENT` des contrats réellement modifiés, vérifications des consommateurs carte et itinéraire.
-5. Ne clôturer un lot que lorsque sa `STOP CONDITION` est effectivement démontrée et que les preuves de validation sont conservées.
 
 **État final de ce document : `PLAN / DEFERRED`. Aucune donnée importée, aucune formule ajoutée, aucun hotspot implémenté, aucun test exécuté.**

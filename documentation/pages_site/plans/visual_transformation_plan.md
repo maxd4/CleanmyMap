@@ -20,17 +20,9 @@ Ce plan ne doit pas être exécuté comme une refonte globale. Il complète `doc
 
 Réduire les murs de texte et améliorer la compréhension des pages clés avec des visualisations utiles, sans dégrader les performances, l'accessibilité, le mobile ni le design system CleanMyMap.
 
-## Règles de priorité
+## Conditions d'activation
 
-Avant chaque lot :
-
-1. vérifier l'état réel de la page et des composants ;
-2. lire la fiche canonique `pages_site` de la route ;
-3. lire le design system applicable ;
-4. vérifier les composants déjà existants pour éviter les doublons ;
-5. ne traiter qu'un lot à la fois.
-
-Ne pas lancer ce plan sur une page qui possède encore un bug fonctionnel, une incohérence de données ou un chantier de sécurité prioritaire.
+Vérifier l'état réel de la page, la fiche `pages_site`, le design system et les composants existants ; ne pas lancer sur une page présentant un bug fonctionnel, une incohérence de données ou un chantier de sécurité prioritaire.
 
 ## Contraintes critiques
 
@@ -145,26 +137,3 @@ Pour chaque idée, répondre à ces cinq questions :
 5. Quel test prouve que la transformation n'a pas dégradé la page ?
 
 Si une réponse manque, ne pas implémenter l'idée.
-
-## Critères de fin d'un lot
-
-- la page reste fonctionnellement identique ou mieux définie ;
-- le texte visible est réduit sans perte d'information essentielle ;
-- la visualisation répond à une question claire ;
-- aucune dépendance superflue n'est ajoutée ;
-- accessibilité et mobile sont vérifiés ;
-- la fiche `pages_site` ou la liste de propositions locale est mise à jour si nécessaire.
-
-## Exemple d’instruction pour un lot préalablement validé
-
-```text
-Améliore visuellement une seule page CleanMyMap à partir de ce plan.
-
-Objectif : réduire une surcharge textuelle ou améliorer la compréhension avec un visuel utile.
-
-Avant toute modification : lis la fiche canonique de la route, le design system pertinent et l'état réel du code. Réutilise l'existant et ne crée aucun doublon.
-
-Contraintes : une seule transformation principale par lot ; pas de nouvelle dépendance sans nécessité ; mobile, clavier et prefers-reduced-motion obligatoires ; contenu essentiel accessible sans hover ni animation ; aucun chiffre ni source inventés.
-
-Livrable : modification ciblée, validations pertinentes, résumé du gain obtenu et risques restants.
-```

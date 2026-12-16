@@ -1,9 +1,10 @@
-# Prompts complémentaires
+# Prompts complémentaires — Générateur d'itinéraires
 
-1. Intègre les patches 00 à 03 et les fichiers candidats de `documentation/specs/generateur-itineraires/README_CODEX.md`. Termine les lots 01/02 : raccord au formulaire courant, preuve, persistance scindée par scope, mode guidé, concurrence et alternatives. Corrige les incompatibilités réelles, exécute R01 à R08 et actualise les owners documentaires. Publie selon AGENTS.md. STOP CONDITION : attachement automatique et reprise démontrés, sans résultat obsolète ni mutation étrangère.
+Les prompts exécutables ont été transférés vers la file canonique privée référencée par [`CHATGPT.md`](../../../CHATGPT.md#backlog-opérationnel-chatgptcodex).
 
-2. Applique 04 et termine `03-operationnel.md` et `04-ux-ui.md` : arrivée, groupes, comparaison de version, Jour J, interface carte-first responsive et choix terrain. Conserve les composants/contrats existants. Exécute R09 à R11 et mets à jour la documentation canonique. STOP CONDITION : parcours ouvert/fermé utilisable du formulaire au terrain, rendu desktop/mobile observé.
+Référence structurelle des 6 lots du dossier (voir [`README_CODEX.md`](./README_CODEX.md) et [`tests/MATRICE.md`](./tests/MATRICE.md)) :
 
-3. Applique 05 et implémente `05-science.md` dans les owners géospatiaux actuels. Importe les sources fiables hors hot path, déduplique et conserve les signaux nouveaux non calibrés hors classement actif. Vérifie R12/R13, la provenance et les limites, puis documente et publie le lot. STOP CONDITION : signaux expérimentaux traçables sans régression de score ni coefficient inventé.
-
-4. Termine `06-calques.md` après les contrats des lots précédents. Ajoute les calques disponibles et accès contextuels au planner canonique ; aucune duplication de moteur, projection ou AuthZ. Exécute R14/R15, actualise les fiches concernées, publie et réceptionne les seuls candidats consommés. STOP CONDITION : accès contextuels et explications vérifiés, specs temporaires supprimées après réception complète.
+- **Lots 1 et 2 (Rattachement et fiabilité)** : patches `00` à `03` + candidats `candidates/`, `01-rattachement.md`, `02-fiabilite.md` (R01 à R08).
+- **Lots 3 et 4 (Opérationnel et UX/UI)** : patch `04`, `03-operationnel.md`, `04-ux-ui.md` (R09 à R11).
+- **Lot 5 (Science)** : patch `05`, `05-science.md` (R12, R13).
+- **Lot 6 (Calques)** : `06-calques.md` (R14, R15).

@@ -1,5 +1,7 @@
 # Radar de modularisation et dette structurelle
 
+> **Statut documentaire : `GENERATED / SNAPSHOT`** — sortie reproductible générée par `scripts/reports/generate-modularity-radar.mjs`.
+
 <!-- RADAR:GENERATED:BEGIN -->
 ## A. En-tête snapshot
 

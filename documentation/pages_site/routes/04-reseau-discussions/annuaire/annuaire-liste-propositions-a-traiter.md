@@ -1,10 +1,6 @@
 # Annuaire des acteurs — propositions réellement restantes
 
-**Statut : `PLAN` — propositions non implémentées**
-
-Ce document ne décrit pas des fonctionnalités disponibles. Une proposition ne doit
-passer dans `CURRENT` qu'après implémentation, tests et mise à jour de la fiche
-présentation détaillée.
+**Statut : `PLAN` — propositions conditionnelles non implémentées.** Ce document ne décrit pas des fonctionnalités disponibles.
 
 ## Orientation des visualiseurs territoriaux
 

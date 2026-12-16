@@ -1,20 +1,4 @@
-# Prompt Codex : Étude socio-démographique du risque
-
-**Statut : PLAN / EXECUTION.** Rang 12 dans la [file d'exécution](./README.md). Priorité : P3 recherche différée.
-
-## Instructions à exécuter
-
-Exécuter l'étude comparative hors échantillon A/B/C de la section 7, avec unités homogènes, appariement de rues, analyses de sensibilité, couverture et biais. Matrices numériques = hypothèses de simulation. Neutraliser le revenu en runtime tant qu'une amélioration indépendante et une analyse de biais acceptable ne sont pas démontrées. Éviter le double comptage de densité ; conserver les résultats négatifs.
-
-Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
-
-**STOP CONDITION :** Étude reproductible et décision explicite fondée sur des preuves ; à défaut de données ou de gain démontré, maintien du modèle CURRENT sans activation.
-
-## Contrat détaillé et provenance
-
-Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
-
-## PLAN | Matrice de pondération socio-démographique de la heatmap par tronçons
+# PLAN | Matrice de pondération socio-démographique de la heatmap par tronçons
 
 **Projet :** CleanMyMap
 **Statut :** `PLAN / DEFERRED / HYPOTHESIS`, non implémenté, non calibré
@@ -215,17 +199,6 @@ Cette hypothèse doit être confrontée à des **mesures indépendantes** et non
 6. **Ne pas activer automatiquement une majoration liée aux revenus en production** tant qu'une amélioration indépendante n'est pas démontrée et que l'analyse des biais n'est pas acceptable. Si l'effet disparaît après contrôle, garder `M_rev = 1,00` en production et conserver la matrice comme hypothèse historisée.
 
 **Risque de stigmatisation et d'erreur écologique :** un quartier à faible revenu peut aussi être très bien entretenu ; un quartier aisé peut concentrer des mégots devant ses terrasses ou transports. Une corrélation à l'échelle IRIS ne permet pas d'inférer les comportements des habitants, visiteurs ou travailleurs. Le modèle sert à orienter une **inspection de l'espace public**, jamais à catégoriser des personnes, attribuer des fautes ou déterminer un accès à un service.
-
-### Conditions d'entrée pour Codex (plus tard)
-
-- Récupérer et vérifier les fichiers de revenus réellement diffusés, les variables, millésimes, licences, secrets, taux d'imputation, géométries et taux de jointure.
-- Relire le `main`, les règles scoped, le contrat zonal, le plan polarisé, les consommateurs carte/planner et les tests.
-- Ajouter la composante de revenu uniquement dans l'owner du calcul de risque existant, avec version de modèle et trace; éviter un deuxième moteur socio-démographique.
-- Maintenir `M_dens = 1,00` tant que le modèle CURRENT inclut la pression résidentielle.
-- Respecter `null/unknown`, la non-duplication des facteurs, le plafonnement, la conservation de la cible zonale après écrêtage et la séparation des scores mégots / déchets.
-- Ne pas ajouter de polygones IRIS visibles à la heatmap ; conserver une UI de rues et points cliquables.
-- Tester absence de revenus, secret, jointure décalée, communes sans IRIS, cas de saturation, neutralité, conservation des moyennes et impact différentiel entre quartiers.
-- Documenter les résultats expérimentaux ; **STOP CONDITION :** décisions et tests de la matrice validés hors production, sans activation du facteur revenu avant preuve empirique.
 
 ## 8. Sources et traçabilité
 

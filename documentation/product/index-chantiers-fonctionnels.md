@@ -1,8 +1,8 @@
 # Index de découverte des 13 chantiers fonctionnels
 
-**Rôle :** index thématique, distinct de la [file d'exécution ordonnée](../plans/README.md).
+**Rôle :** index documentaire thématique, distinct de la [file d'exécution](../../CHATGPT.md#backlog-opérationnel-chatgptcodex) et des [plans de référence](../plans/README.md).
 
-> **Statut : PLAN / INDEX INTERNE**, mise à jour du 1er décembre 2026 après deux passes hybrides, sur `1200d6c312e7151581debdc3d768de98784cce88` (revue initiale du 27 novembre sur `47db47ea289cbdcbfac77483d18e818ba2a2d5a0`). Ce fichier centralise les chemins et la lecture des intentions produit dispersées dans le dépôt. Il ne constitue ni une nouvelle roadmap, ni un registre de fonctionnalités CURRENT, ni une autorisation de lancer simultanément tous les chantiers. Les propriétaires spécialisés restent les seules sources de leurs contrats et arbitrages. Les points ci-dessous sont des résumés de routage, non des spécifications concurrentes.
+> **Statut : `CURRENT` / index documentaire**, mise à jour du 1er décembre 2026 après deux passes hybrides, sur `1200d6c312e7151581debdc3d768de98784cce88` (revue initiale du 27 novembre sur `47db47ea289cbdcbfac77483d18e818ba2a2d5a0`). Le statut `CURRENT` porte uniquement sur le rôle d'indexation documentaire et ne constitue ni une preuve de fonctionnalité livrée, ni une nouvelle roadmap, ni une autorisation de lancer simultanément tous les chantiers. Les propriétaires spécialisés restent les seules sources de leurs contrats et arbitrages. Les points ci-dessous sont des résumés de routage, non des spécifications concurrentes.
 
 ## Mode d'emploi
 

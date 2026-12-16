@@ -1,6 +1,6 @@
-# Backlog d'audit GitHub — exécutable par Codex
+# Backlog d'audit GitHub (archive historique)
 
-> **Statut : `AUDIT / SNAPSHOT` historique — ne pas traiter comme `CURRENT`.**
+> **Statut : `AUDIT / SNAPSHOT` historique — jamais une file active, ne pas traiter comme `CURRENT`.**
 >
 > Cette archive conserve la confrontation réalisée le **13 juillet 2026** sur
 > `maxd4/CleanmyMap`, branche `main`, au SHA

@@ -1,10 +1,8 @@
-# Banque de quiz — Liste des propositions à traiter
+# Banque de quiz — Propositions produit (`PLAN`)
 
-## Proposition 1 — Protéger le contrat admin-only par test
+**Statut : `PLAN`.**
 
-Priorité : haute.
-
-Cas :
+## 1. Contrat d'accès admin-only
 
 ```txt
 anonyme → notFound
@@ -14,32 +12,10 @@ admin → page rendue
 
 Ne pas supposer que `max` est autorisé si le code ne le dit pas.
 
-## Proposition 2 — Vérifier la couverture des sources
+## 2. Couverture des sources
 
-Priorité : haute.
+Pour chaque question nécessitant une preuve : source présente, URL valide si applicable, statut de vérification explicite, aucune source inventée.
 
-Pour chaque question nécessitant une preuve :
+## 3. Pagination conditionnelle
 
-- source présente ;
-- URL valide si applicable ;
-- statut de vérification explicite ;
-- aucune source inventée.
-
-## Proposition 3 — Mesurer avant pagination
-
-Priorité : basse.
-
-Ne paginer ou virtualiser que si :
-
-- nombre de questions ;
-- taille du snapshot ;
-- temps serveur ;
-- temps de rendu
-
-justifient le changement.
-
-## Règle
-
-Une proposition terminée quitte ce fichier.
-
-Les décisions durables vont dans la fiche canonique ou la documentation learning adaptée.
+Ne paginer ou virtualiser que si le nombre de questions, la taille du snapshot, le temps serveur ou le temps de rendu le justifient.

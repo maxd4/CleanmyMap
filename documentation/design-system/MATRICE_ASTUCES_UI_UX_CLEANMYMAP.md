@@ -1,6 +1,6 @@
 # Matrice UI/UX CleanMyMap : usages, opportunités et contre-indications
 
-> **Statut : `AUDIT / PLAN`, non normatif.** Inventaire documenté et pistes conditionnelles : aucune ligne n’impose à elle seule un changement produit.
+> **Statut : `AUDIT`, non normatif.** Inventaire documenté et pistes conditionnelles : aucune ligne n’impose à elle seule un changement produit.
 >
 > **Référence auditée :** [`maxd4/CleanmyMap`](https://github.com/maxd4/CleanmyMap), branche `main`, SHA [`7839eef5be070fc6ae80cfb767577d4201abe176`](https://github.com/maxd4/CleanmyMap/commit/7839eef5be070fc6ae80cfb767577d4201abe176), rapprochement final effectué le 27 octobre 2026.
 >
@@ -152,7 +152,7 @@ sur toutes les pages.
 | 47 | `EXISTING_VERIFIED` | `selectedActionId` partagé entre carte et tableau. | Extension annuaire carte/liste seulement si un identifiant canonique existe. |
 | 48 | `EXISTING_VERIFIED` | Aide progressive du pré-formulaire, `aria-expanded`/`aria-controls` et contrat de divulgation. | Les consignes, erreurs et risques restent visibles. |
 
-Les statuts `PARTIEL` des IDs 6, 11, 13, 14, 15, 19, 20 et 44 sont des
+Les statuts `PARTIEL` des IDs 3, 6, 11, 13, 14, 15, 19, 20 et 44 sont des
 limites de périmètre ou de preuve, pas des échecs silencieux. Aucun ID ne
 nécessite ici `BLOCKED` : les opportunités restantes ont soit un owner
 existant, soit une contre-indication ou une preuve explicitement suffisante
@@ -187,7 +187,7 @@ pour ne pas ajouter de fonctionnalité.
 
 - **Une seule matrice** tant que les deux tableaux sont facilement consultables ; ne pas créer de document par astuce. Une scission future n’est pertinente que si une famille acquiert des responsables distincts, des mises à jour indépendantes ou une densité qui gêne réellement la lecture. Le fichier racine devra alors rester un index avec liens, et non dupliquer les tableaux.
 - Avant de qualifier une extension de « manque », vérifier code courant, callers, consommateurs, tests et impact concret. Les recommandations conditionnelles ne sont **pas** un backlog d’implémentation validé.
-- Lors d’une mise à jour, conserver les numéros, les termes source et le statut `AUDIT / PLAN`. Relire `main` publié, noter la date et le SHA et ne modifier que les lignes affectées. La section C porte les statuts finaux du lot 12 ; ne pas ajouter de chiffres variables inutiles aux documents `CURRENT` du design system.
+- Lors d’une mise à jour, conserver les numéros, les termes source et le statut `AUDIT` non normatif. Relire `main` publié, noter la date et le SHA et ne modifier que les lignes affectées. La section C porte les statuts finaux du lot 12 ; ne pas ajouter de chiffres variables inutiles aux documents `CURRENT` du design system.
 - Conserver les chemins relatifs à la racine du dépôt selon la convention de lecture ; si un chemin disparaît, vérifier son remplaçant avant de reporter la preuve. Les routes citées sont des destinations indicatives, jamais des assertions sur leur contenu actuel.
 - Les changements fonctionnels futurs sont documentés dans leur contrat propriétaire et dans les fiches `CURRENT` réellement affectées, **pas** en recopiant ici la logique métier, l’AuthZ ou le SQL.
 - Vérifications minimales pour un changement **uniquement documentaire** : intégrité Markdown, 48 lignes numérotées sans doublon dans A/B et C, liens documentaires internes, maintien des 20 techniques de la vidéo, statut non normatif, cohérence avec la documentation canonique et diff ciblé. Aucun test du runtime ne peut être déclaré passé sans exécution.

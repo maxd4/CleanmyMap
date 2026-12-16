@@ -1,20 +1,4 @@
-# Prompt Codex : Annotations et corrections de pollution
-
-**Statut : PLAN / EXECUTION.** Rang 11 dans la [file d'exécution](./README.md). Priorité : P2 conditionnel.
-
-## Instructions à exécuter
-
-Après stabilisation du modèle segmentaire et preuve du gate §1.2, exécuter A à F dans l'ordre défini. Réutiliser le modèle unique et les observations existantes. Implémenter les quatre commandes administratives avec AuthZ, réversibilité, audit, bornes et résolution attestée ; prouver les transitions et la concurrence. Relier les projections versionnées à la carte et au planner. Ne pas attendre l'activation d'un facteur socio-démographique.
-
-Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
-
-**STOP CONDITION :** Les quatre commandes et la persistance des observations respectent les invariants de la section 12 ; carte/planner cohérents, autorisations et preuves exécutées.
-
-## Contrat détaillé et provenance
-
-Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
-
-## PLAN | Calque communautaire de pollution et annotations administratives
+# PLAN | Calque communautaire de pollution et annotations administratives
 
 **Statut documentaire : `PLAN`, non implémenté.**
 
@@ -314,20 +298,7 @@ Chaque mutation a un auteur authentifié, une date, un motif, une géométrie, u
 - La carte, la couche de risque et le planner doivent lire **la même version publiée** ; ne pas créer un cache admin concurrent.
 - Recalcul global seulement si le graphe, la normalisation ou le modèle scientifique le nécessite.
 
-## 10. Lots futurs d'intégration
-
-| Lot | Périmètre borné | Sortie requise |
-|---|---|---|
-| A. Contrat de classes et corrections | Deux scores, mixte, cinq classes, décalages ±20 et cas `null` | Scorer pur et tests de frontières |
-| B. Géométries et persistance admin | Sélection de sous-tronçons/polygones, conservation de provenance, audit, AuthZ et conflits | API/migration strictement nécessaires et tests |
-| C. Calque communautaire | Couches vectorielles, légende, lecture des scores et quatre actions administratives | Carte publique lisible, édition protégée |
-| D. Observations actives et clôture | Réemploi `spot` / `clean_place`, géométrie nettoyée, clôture partielle et chronologie | Cycle de vie sans faux nettoyage |
-| E. Connexion au planner/cache | Scores corrigés, spots prioritaires, recalcul local, multi-groupes, diagnostics | Carte et itinéraires cohérents sur la même version |
-| F. Validation terrain et publication | Scénarios réels, limites de performance, revue des permissions, mise à jour documentaire | Vérification de l'objectif et arrêt du chantier |
-
-Les lots sont un **découpage cible**, pas une autorisation de migration ni un diagnostic de code encore non écrit. Au démarrage, vérifier l'absence d'équivalent et adapter l'allowlist aux owners réels. Éviter la création d'abstractions ou de documents concurrents.
-
-## 11. Scénarios d'acceptation obligatoires
+## 10. Invariants et scénarios d'acceptation
 
 1. **Ruelle sous-estimée :** `waste=35`, correction `+1` -> `55` ; classe `2 -> 3`. Le score de base reste `35`.
 2. **Saturation :** `cigaretteButts=92`, correction `+1` -> `100` ; retrait revient au résultat attendu, avec audit complet.
@@ -346,23 +317,7 @@ Les lots sont un **découpage cible**, pas une autorisation de migration ni un d
 15. **Régression cartographique :** `clean_place` conserve son traitement visuel spécifique ; les cinq niveaux de risque n'utilisent pas sa couleur de preuve.
 16. **Publication atomique :** aucune carte ni recommandation ne mélange scores de deux versions incompatibles.
 
-## 12. Conditions de clôture (`STOP CONDITION`)
-
-Le chantier sera considéré complet seulement lorsque :
-
-- les quatre commandes fonctionnent sur sous-tronçons et polygones admissibles ;
-- les corrections sont bornées, réversibles, auditées, et n'écrasent pas le modèle scientifique ;
-- « Pollué » reste visible jusqu'à résolution attestée et ne disparaît pas sur simple passage ;
-- « Propre » conserve une temporalité et ne devient pas un `0` prédictif permanent ;
-- l'optimiseur et la carte utilisent les mêmes projections versionnées ;
-- la sécurité des rôles, des mutations et des données est vérifiée par des tests appropriés ;
-- les références de modèle, contraintes et écarts de données sont présentés honnêtement ;
-- les tests pertinents ont réellement été exécutés et les défauts du lot corrigés ;
-- la documentation canonique est synchronisée et le plan est requalifié en historique ou fermé.
-
-Aucune affirmation de test réussi, de migration appliquée ou de comportement déployé n'est faite par ce document.
-
-## 13. Sources canoniques à relire avant exécution
+## 11. Sources canoniques à relire avant exécution
 
 - `documentation/architecture/paris-pressure-risk-model.md` : calcul et provenance des risques IRIS existants.
 - `documentation/architecture/paris-municipal-cleaning-serviceability.md` : serviceabilité municipale et limites.

@@ -1,7 +1,7 @@
 # Décisions produit — identité visuelle des badges de gamification
 
-**Statut documentaire : `PLAN / DECISION RECORD`**
-**Décision : direction retenue, implémentation finale différée.**
+**Statut documentaire : `CURRENT` (registre des décisions produit retenues) — implémentation visuelle finale différée (`PLAN`).**
+**Décision : direction retenue, implémentation finale différée ; ce statut ne promeut pas l'implémentation différée en `CURRENT`.**
 
 ## 1. Pourquoi ce document existe
 

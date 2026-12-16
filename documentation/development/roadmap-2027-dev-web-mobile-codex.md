@@ -1,14 +1,14 @@
 # Roadmap 2027 : développement web, mobile et IA avec Codex
 
-**Rôle :** horizon et programme de référence ; ne pas lancer ce document comme un chantier indépendant de la [file d'exécution](../plans/README.md).
+**Rôle :** horizon et programme prévisionnel de référence ; ne pas lancer ce document comme un chantier indépendant de la [file d'exécution](../../CHATGPT.md#backlog-opérationnel-chatgptcodex) ni des [plans de référence](../plans/README.md).
 
-> **Statut : `PLAN / EXECUTION 2027` ; document prévisionnel, non attestation d'implémentation.**
+> **Statut : `PLAN / horizon prévisionnel`, sans file exécutable ; non attestation d'implémentation.**
 >
 > **Périmètre :** code, expérience utilisateur, API, données, sécurité, tests, infrastructure et application native `apps/mobile` de CleanMyMap. L'IA désigne ici principalement l'assistance au développement par Codex ; toute fonctionnalité d'IA destinée aux utilisateurs demeure conditionnelle.
 >
 > **Horizon :** novembre 2026 à décembre 2027. Dates trimestrielles indicatives, à replanifier selon les preuves terrain et la capacité de développement.
 >
-> **Autorité :** ce fichier décline dans le temps `documentation/product/roadmap-priorisee.md`. Il **ne crée pas un second ordre canonique** et ne remplace ni le code sur `main`, ni les contrats de domaine, ni le plan déjà existant `documentation/plans/PLAN_MACRO_LOTS_UI_UX_CODEX.md`. Pour les actions sans code, voir [`roadmap-2027-hors-code.md`](../operations/roadmap-2027-hors-code.md).
+> **Autorité :** ce fichier décline dans le temps `documentation/product/roadmap-priorisee.md`. Il **ne crée pas un second ordre canonique** et ne remplace ni le code sur `main`, ni les contrats de domaine, ni la clôture historique `documentation/plans/PLAN_MACRO_LOTS_UI_UX_CODEX.md` (matrice UI/UX). Pour les actions sans code, voir [`roadmap-2027-hors-code.md`](../operations/roadmap-2027-hors-code.md).
 
 ## 1. Objectif produit et règle de décision
 

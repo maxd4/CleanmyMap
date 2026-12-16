@@ -1,20 +1,4 @@
-# Prompt Codex : Référents de l'entretien de quartier
-
-**Statut : PLAN / EXECUTION.** Rang 06 dans la [file d'exécution](./README.md). Priorité : P1 conditionnel.
-
-## Instructions à exécuter
-
-Exécuter le macro-lot initial de la section 8 : enrichir l'Annuaire et les référentiels territoriaux existants à partir de sources datées et vérifiées. Séparer fonction, institution, personne, territoire et relation ; aucune nouvelle table, rôle, affectation ou coopération fictive. Préserver la confidentialité.
-
-Partir du checkout actuel, appliquer les règles racine et scoped, préserver les changements étrangers et les preuves compatibles. Traiter les sous-lots indépendants autorisés avec leurs tests proportionnés, actualiser les owners CURRENT affectés et publier selon le publisher canonique. Les références datées ci-dessous ne prouvent pas le runtime actuel. Ne pas activer une phase conditionnelle sans ses preuves ; signaler BLOCKED/CONDITIONAL et poursuivre les rangs indépendants. Ne pas réexécuter un acquis.
-
-**STOP CONDITION :** Projections et données éditoriales pertinentes intégrées avec provenance, tests de l'Annuaire réussis ; coordination avancée maintenue conditionnelle.
-
-## Contrat détaillé et provenance
-
-Le contenu suivant fait partie du prompt : appliquer ses décisions, phases, sources et invariants spécialisés. Les anciennes indications de statut, d'ordre global ou de publication cèdent devant les règles courantes et la file ci-dessus. Les gates scientifiques, juridiques et de sécurité ne sont jamais levés par cette reformulation. Les anciennes consignes de création du présent fichier sont consommées.
-
-## Référents de l'entretien du quartier et coordination citoyenne à Paris
+# Référents de l'entretien du quartier et coordination citoyenne à Paris
 
 **Statut : PLAN.** Recherche institutionnelle actualisée le 24 novembre 2026. Les preuves sont datées et qualifiées individuellement. Les éléments relatifs à la Ville sont distincts de la cible produit CleanMyMap. Aucun mandat, partenariat municipal ni accès à un système de la Ville n'est acquis.
 
@@ -188,27 +172,7 @@ Le document `documentation/product/ambition-territoriale-paris.md`, fourni préc
 
 Décision : enrichir d'abord les données éditoriales et leurs projections existantes. Le modèle détaillé d'affectation et la coordination opérationnelle restent PLAN tant que le socle territorial et les engagements ne sont pas démontrés. Pas de nouvelle table Supabase, rôle Clerk, route publique indépendante ou dépendance pour ce premier lot.
 
-## 8. Prompt Codex : macro-lot initial
-
-```text
-Intégrer documentation/plans/referents-entretien-quartier-paris.md comme cadrage PLAN du dispositif REQ et enrichir les référentiels territoriaux existants.
-
-Réutiliser l'Annuaire, paris-cleanwalk-network, le catalogue territorial et la géographie canonique pour documenter DDCT, DGAEP, REQ, services municipaux et conseils de quartier sans créer un annuaire parallèle.
-
-Conserver les identifiants existants. Distinguer institution, unité, fonction, affectation et coopération. Référencer les sources officielles et leurs dates, distinguer 35 recrutements annoncés, cible de 117 périmètres et effectifs réellement connus. Ne créer aucun agent fictif, aucune affectation déduite, aucune relation opérationnelle non prouvée ni aucun partenariat CleanMyMap.
-
-Présenter les missions des REQ et leurs liens institutionnels avec la mairie, la DPE, la DPMP, la DVD et la DEVE dans les projections existantes. Ne pas utiliser les arêtes d'opérations conjointes pour représenter une hiérarchie administrative ; privilégier une description sourcée si le contrat relationnel ne le permet pas.
-
-Les contacts de recrutement restent des pistes professionnelles de prospection, non des titulaires REQ ni des contacts grand public par défaut. Appliquer la qualification de preuve de la section 4 : Régine Merlin est attestée au 14 septembre 2026 dans le 8e ; les référents des 9e et 10e sont historiques ; Frédérique Lancestremère dirige la DDCT mais le coordinateur opérationnel demeure inconnu ; Julie Bastide est une piste d'orientation. Ne pas réactiver les anciens contacts du 20e comme responsables actuels. Ne pas publier les noms ou coordonnées nominatives lorsque la finalité publique ne les justifie pas. N'introduire aucun traitement nominatif privé ni droit applicatif automatique.
-
-Actualiser les documents canoniques du réseau et de la stratégie territoriale sans dupliquer le cadrage. Préserver les travaux locaux fournis par l'utilisateur. L'intégration des géométries fines, des affectations opérationnelles et des workflows de coopération reste conditionnelle ; aucune nouvelle migration ou fonctionnalité spéculative dans ce lot.
-
-Tester unicité des acteurs, provenance, catégories, distinction entre cible et état courant, absence de fausses relations et absence de régression des projections existantes.
-
-STOP CONDITION : dispositif REQ correctement documenté et identifiable dans les surfaces existantes, données et sources cohérentes, tests pertinents réussis, aucun engagement fictif. Publier conformément à AGENTS.md.
-```
-
-## 9. Sources publiques
+## 8. Sources publiques
 
 Consultation le 24 novembre 2026. Les informations historiques sont datées dans le texte ; une date de consultation ne vaut pas preuve d'actualité de l'affectation.
 

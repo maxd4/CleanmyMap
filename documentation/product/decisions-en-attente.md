@@ -1,22 +1,6 @@
 # Decisions en attente
 
-## Decision tree des arbitrages produit
-```mermaid
-flowchart TD
-  A[Decision a arbitrer] --> B{Bloque-t-elle un lot critique ?}
-  B -- Oui --> B1[Escalade prioritaire 24h]
-  B -- Non --> C[Mettre en file arbitrage hebdo]
-  B1 --> D{Impact utilisateur eleve ?}
-  D -- Oui --> D1[Prototype + validation rapide]
-  D -- Non --> D2[Decision owner produit]
-  C --> E{Besoin donnees supplementaires ?}
-  E -- Oui --> E1[Collecte metriques/tests]
-  E -- Non --> F[Decision en comite produit]
-  D1 --> G[Action suivante assignee]
-  D2 --> G
-  E1 --> F
-  F --> G
-```
+**Statut : `PLAN` — arbitrages produit ouverts.** Ce registre ne prouve aucune capacité `CURRENT`.
 
 ## A arbitrer
 - Niveau de priorisation des recommandations proactives Itineraire IA.
@@ -140,21 +124,6 @@ minimisation, le scope et le contrôle serveur correspondants. En l’absence de
 relation organisationnelle persistée, aucune capacité privée, pouvoir sur une
 autre organisation ou visibilité propre à un « réseau » ne doit être déduit du
 parcours.
-
-### Critères de clôture du futur chantier
-
-Avant toute implémentation, la décision devra distinguer explicitement :
-
-1. les éléments de parcours UX et de personnalisation d’interface ;
-2. les surfaces produit réellement nécessaires ;
-3. les projections de données autorisées et leurs limites ;
-4. les capacités serveur éventuelles, chacune avec son scope et son garde ;
-5. les données et pouvoirs explicitement exclus.
-
-La clôture de cet arbitrage ne devra ajouter aucun privilège implicite à
-`scientifique` ou `entreprise` et ne devra pas transformer un rôle ou un CTA en
-relation organisationnelle persistée.
-
 
 ## Réception entreprise et RSE (27 novembre 2026)
 

@@ -1,47 +1,15 @@
-# Mode École — Liste des propositions à traiter
+# Mode École — Propositions produit (`PLAN`)
 
-But : conserver uniquement les améliorations retenues mais non encore exécutées.
+**Statut : `PLAN`.** Conserve les exigences et garde-fous produit du Mode École non encore clôturés.
 
-## Proposition 1 — Tester la banque scolaire
+## 1. Qualité et vérification de la banque scolaire
 
-Priorité : haute.
+Vérifier pour chaque question : exactitude, formulation adaptée aux niveaux 6e/5e/4e/3e, réponse correcte, explication, source accessible et statut de vérification explicite (aucune question incertaine présentée comme certaine).
 
-Vérifier pour chaque question :
+## 2. Préservation de la promesse « sans compte élève »
 
-- exactitude ;
-- formulation adaptée aux niveaux 6e/5e/4e/3e ;
-- réponse correcte ;
-- explication ;
-- source ;
-- statut de vérification.
+Toute évolution future doit préserver l'absence de collecte d'identité élève ; toute collecte éventuelle exigerait une décision explicite.
 
-Terminé quand :
+## 3. Lien de retour historique (`/learn/ressources`)
 
-- aucune question incertaine n'est présentée comme certaine ;
-- les sources sont accessibles et cohérentes ;
-- un test protège la structure de la banque.
-
-## Proposition 2 — Ajouter un test de non-régression de la promesse « sans compte élève »
-
-Priorité : moyenne.
-
-Objectif :
-
-éviter qu'une future évolution collecte une identité élève tout en conservant le texte actuel.
-
-Terminé quand :
-
-- le contrat de la page est documenté ;
-- toute collecte future exige une décision explicite.
-
-## Proposition 3 — Vérifier le lien de retour
-
-Priorité : faible.
-
-Le chemin historique `/learn/ressources` a été mentionné comme cible de retour, alors que le registre route-first ne le présente pas comme une destination autonome. Vérifier le CTA et le comportement effectifs dans le checkout courant avant de décider d'un éventuel correctif : ce fichier `PLAN` ne prouve pas que le lien existe encore dans l'UI.
-
-## Règle
-
-Une proposition terminée quitte ce fichier.
-
-Le résultat durable est reporté dans la fiche canonique seulement s'il change le contrat de la page.
+Le chemin historique `/learn/ressources` a été mentionné comme cible de retour, alors que le registre route-first ne le présente pas comme une destination autonome. Vérifier le CTA effectif dans le checkout courant avant toute modification.
