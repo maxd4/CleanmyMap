@@ -34,10 +34,21 @@ describe("chat topic presentation groups", () => {
     expect(getChatTopicIdsForPresentationScope("territory", "mon_territoire")).toBeNull();
   });
 
-  it("uses both persisted topics for an aggregate admin group", () => {
+  it("uses both persisted topics for an aggregate admin group and returns null for non-aggregate or empty channels", () => {
     expect(getChatTopicIdsForPresentationScope("admin_elu", "priorites")).toEqual([
       "arbitrages",
       "priorites",
     ]);
+    expect(getChatTopicIdsForPresentationScope("admin_elu", "suivi_decisions")).toEqual(["suivi_decisions"]);
+    expect(getChatTopicIdsForPresentationScope("admin_elu", null)).toBeNull();
+    expect(getChatTopicIdsForPresentationScope("community", "appel_aux_benevoles")).toEqual([
+      "relais_associatif",
+      "appel_aux_benevoles",
+      "demande_diffusion",
+    ]);
+    expect(getChatTopicPresentationGroups("dm")).toEqual([]);
+    expect(getChatTopicPresentationGroups("bug_report")).toEqual([]);
+    expect(getChatTopicPresentationGroups("action")).toEqual([]);
+    expect(getChatTopicPresentationGroup("dm", "relais_associatif")).toBeNull();
   });
 });
