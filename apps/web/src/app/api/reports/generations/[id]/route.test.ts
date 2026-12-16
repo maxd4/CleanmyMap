@@ -3,9 +3,13 @@ vi.mock("server-only", () => ({}));
 
 const requireAuthenticatedAccessMock = vi.hoisted(() => vi.fn());
 const getSnapshotMock = vi.hoisted(() => vi.fn());
+const OrganizationServiceErrorMock = vi.hoisted(() => class OrganizationServiceError extends Error { constructor(public status: number) { super(); } });
 
 vi.mock("@/lib/authz", () => ({
   requireAuthenticatedAccess: requireAuthenticatedAccessMock,
+}));
+vi.mock("@/lib/organizations/service", () => ({
+  OrganizationServiceError: OrganizationServiceErrorMock,
 }));
 
 vi.mock("@/lib/reports/report-generation-history-store", () => ({
@@ -68,6 +72,7 @@ describe("GET /api/reports/generations/[id]", () => {
     const response = await GET(request(), { params: Promise.resolve({ id }) });
 
     expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(getSnapshotMock).toHaveBeenCalledWith("user-1", id);
     await expect(response.json()).resolves.toEqual({ generation });
   });
@@ -88,6 +93,16 @@ describe("GET /api/reports/generations/[id]", () => {
       params: Promise.resolve({ id }),
     });
     expect(invalidSnapshotResponse.status).toBe(422);
+
+    getSnapshotMock.mockRejectedValueOnce(new OrganizationServiceErrorMock(403));
+    const forbiddenResponse = await GET(request(), { params: Promise.resolve({ id }) });
+    expect(forbiddenResponse.status).toBe(403);
+    expect(forbiddenResponse.headers.get("Cache-Control")).toBe("private, no-store");
+
+    getSnapshotMock.mockRejectedValueOnce(new OrganizationServiceErrorMock(409));
+    const conflictResponse = await GET(request(), { params: Promise.resolve({ id }) });
+    expect(conflictResponse.status).toBe(409);
+    expect(conflictResponse.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it("does not disclose another user's generation and maps storage failures", async () => {

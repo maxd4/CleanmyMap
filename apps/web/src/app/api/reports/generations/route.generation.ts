@@ -110,5 +110,5 @@ export async function generateReportGeneration(actorUserId: string, request: Req
     item: persisted.item,
     payload: resolved.input.payload,
     filename: buildPdfReportFilename({ rubrique: resolved.input.payload.rubrique, periode: resolved.input.payload.periode }),
-  });
+  }, { headers: { "Cache-Control": "private, no-store" } });
 }

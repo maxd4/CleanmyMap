@@ -68,7 +68,7 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | `public-ai-discovery` | Réceptionné ; dossier candidat supprimé après intégration | Sources SEO canoniques et contrôles de crawl publics |
 | `design-system-premium` | Réception partielle | Garder uniquement la clôture I3 ; les patches I1/I2 consommés sont retirés |
 | `empreinte-ia` | Partiellement reçu, plusieurs travaux conditionnels | Candidats et décisions nécessaires aux preuves et lots encore autorisés |
-| `entreprise-rse` | Lots 02 et 03 intégrés ; réception navigateur ouverte | Candidats lot 03 consommés ; migrations déjà enregistrées non réappliquées |
+| `entreprise-rse` | Réceptionné ; dossier supprimé | [Contrat organisations CURRENT](../features/enterprise-organizations-CURRENT.md) |
 | `formalites-territoriales` | Intégré partiellement ; réception non complète | Complétude territoriale, Mobile et preuves encore manquantes |
 | `funding-ui`, `open-data-sciences`, `reports-ui` | Réceptionnés ; supprimés | Owners canoniques financement, Open Data et Rapports |
 | `gamification-engine-refactor` | Réception en cours ; retrait après validations finales | Dette structurelle résiduelle et preuve cycles |

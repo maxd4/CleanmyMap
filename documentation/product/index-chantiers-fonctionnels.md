@@ -25,7 +25,7 @@ Partir de la [roadmap priorisée](roadmap-priorisee.md) pour décider de l'ordre
 | 07 | Communauté et engagement citoyen | [Dimension communautaire](dimension-communautaire.md) | Socle existant ; messagerie et notifications mobiles à recevoir. |
 | 08 | Objectifs, défis et campagnes | [Objectifs mesurables et progression collective](../features/reports/impact-goals-and-progression.md) | PLAN : étendre les campagnes existantes seulement après qualification. |
 | 09 | Rapports d'impact et parcours scientifique | [Paramètres rapports](../features/reports/reports-generation-parameters.md) ; [décisions ouvertes](decisions-en-attente.md) | Quatre onglets publiés ; réception fonctionnelle et extensions ouvertes. |
-| 10 | Entreprises, associations et RSE | [Contrat organisations CURRENT](../features/enterprise-organizations-CURRENT.md) ; [persona](persona-entreprise-rse.md) | Socle organisations documenté ; preuves multicomptes et PDF privés ouverts. |
+| 10 | Entreprises, associations et RSE | [Contrat organisations CURRENT](../features/enterprise-organizations-CURRENT.md) ; [persona](persona-entreprise-rse.md) | Socle organisations et rapports privés intégrés ; dossier `entreprise-rse` retiré. |
 | 11 | Empreinte environnementale de l'IA | [Passation](../specs/empreinte-ia/README_CODEX.md) ; [arbitrages 24](../specs/empreinte-ia/SPECIFICATIONS_PLAN/24_ARBITRAGES_PREUVES_ET_PRIORITES.md) | Socle publié dans Rapports ; réception SQL/RLS/E2E et lot 3 ouverts. |
 | 12 | Mobile inspiré de Strava | [README mobile](../../apps/mobile/README.md) ; [matrice fonctionnelle](../../apps/mobile/MATRICE_STRAVA_CLEANMYMAP_MOBILE.md) | CANDIDATE : 75 artefacts, tests renforcés ; intégration native restante. |
 | 13 | Extension de la gamification | [Moteur](../features/gamification/GAMIFICATION_ENGINE.md) ; [manifeste expansion](../specs/gamification-expansion/README_CODEX.md) | PARTIEL : 18 mécaniques intégrées selon manifeste ; réconciliation corrigée ; économie v3 non activée. |
@@ -206,7 +206,7 @@ Partir de la [roadmap priorisée](roadmap-priorisee.md) pour décider de l'ordre
 
 ## 10. Entreprises, associations et RSE
 
-**Source de vérité prioritaire.** Le [contrat Organisations entreprise CURRENT](../features/enterprise-organizations-CURRENT.md) est plus précis pour l'état livré que les listes d'idées du [persona](persona-entreprise-rse.md), les [arbitrages](decisions-en-attente.md) et le [manifeste candidat](../specs/entreprise-rse/README_CODEX.md). Ceux-ci ne permettent pas de requalifier les fonctionnalités déjà décrites comme absentes.
+**Source de vérité prioritaire.** Le [contrat Organisations entreprise CURRENT](../features/enterprise-organizations-CURRENT.md) est plus précis pour l'état livré que les listes d'idées du [persona](persona-entreprise-rse.md) et les [arbitrages](decisions-en-attente.md). Ceux-ci ne permettent pas de requalifier les fonctionnalités déjà décrites comme absentes.
 
 **Socle documenté :** workspace `/sponsor-portal?tab=organization`, bootstrap administratif, adhésions/invitations, transfert de responsabilité, établissements, rattachement d'action admissible, campagnes et bilan privé agrégé/CSV. La source rapporte une preuve pgTAP éphémère au candidat identifié ; elle ne démontre pas l'état de la base liée ni un E2E navigateur→Supabase réel.
 

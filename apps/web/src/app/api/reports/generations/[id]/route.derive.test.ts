@@ -11,8 +11,10 @@ const releaseQuotaMock = vi.hoisted(() => vi.fn());
 const verifyRateLimitMock = vi.hoisted(() => vi.fn());
 const createRateLimitResponseMock = vi.hoisted(() => vi.fn());
 const auditMock = vi.hoisted(() => vi.fn());
+const OrganizationServiceErrorMock = vi.hoisted(() => class OrganizationServiceError extends Error { constructor(public status: number) { super(); } });
 
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: requireAuthenticatedAccessMock }));
+vi.mock("@/lib/organizations/service", () => ({ OrganizationServiceError: OrganizationServiceErrorMock }));
 vi.mock("@/lib/reports/report-generation-history-store", () => ({
   getReportGenerationSnapshotById: getSnapshotMock,
   persistDerivedReportGeneration: persistDerivedMock,
@@ -154,6 +156,18 @@ describe("POST /api/reports/generations/[id]", () => {
   it("refuses a third-party or incompatible source before quota", async () => {
     getSnapshotMock.mockResolvedValueOnce(null);
     await expect(POST(request(), { params: Promise.resolve({ id: sourceId }) })).resolves.toMatchObject({ status: 404 });
+    expect(reserveQuotaMock).not.toHaveBeenCalled();
+
+    getSnapshotMock.mockRejectedValueOnce(new OrganizationServiceErrorMock(403));
+    const forbiddenResponse = await POST(request(), { params: Promise.resolve({ id: sourceId }) });
+    expect(forbiddenResponse.status).toBe(403);
+    expect(forbiddenResponse.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(reserveQuotaMock).not.toHaveBeenCalled();
+
+    getSnapshotMock.mockRejectedValueOnce(new OrganizationServiceErrorMock(409));
+    const conflictResponse = await POST(request(), { params: Promise.resolve({ id: sourceId }) });
+    expect(conflictResponse.status).toBe(409);
+    expect(conflictResponse.headers.get("Cache-Control")).toBe("private, no-store");
     expect(reserveQuotaMock).not.toHaveBeenCalled();
 
     getSnapshotMock.mockResolvedValueOnce({

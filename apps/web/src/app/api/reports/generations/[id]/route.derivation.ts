@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { appendAdminOperationAudit } from "@/lib/admin/audit/operation-audit";
+import { OrganizationServiceError } from "@/lib/organizations/service";
 import {
   InvalidReportGenerationIdError,
   persistDerivedReportGeneration,
@@ -18,6 +19,8 @@ type Source = NonNullable<Awaited<ReturnType<typeof getAccessibleReportGeneratio
 type Item = Awaited<ReturnType<typeof persistDerivedReportGeneration>>;
 
 export type DerivationFailure =
+  | { kind: "forbidden" }
+  | { kind: "scope_changed" }
   | { kind: "invalid_id" }
   | { kind: "invalid_snapshot" }
   | { kind: "source_unavailable" }
@@ -38,6 +41,10 @@ async function resolveDerivationSource(id: string, userId: string): Promise<{ so
     const source = await getAccessibleReportGenerationSnapshot(userId, id);
     return source ? { source } : { failure: { kind: "not_found" } };
   } catch (error) {
+    if (error instanceof OrganizationServiceError) {
+      if (error.status === 403) return { failure: { kind: "forbidden" } };
+      if (error.status === 409) return { failure: { kind: "scope_changed" } };
+    }
     if (error instanceof InvalidReportGenerationIdError) return { failure: { kind: "invalid_id" } };
     if (error instanceof InvalidReportGenerationSnapshotError) return { failure: { kind: "invalid_snapshot" } };
     return { failure: { kind: "source_unavailable" } };
