@@ -314,6 +314,7 @@ primaire du bloc Agir.
 | `/sections/leaderboard` | [Classement public](./routes/03-cartographie-impact/leaderboard/leaderboard-README.md) | `public-visible` ; noindex ; consultation sans compte | red, exception `reports-impact` | `apps/web/src/app/(app)/sections/[sectionId]/page.tsx` |
 | `/reports` | [Rapports d'impact](./routes/03-cartographie-impact/reports/reports-README.md) | synthèse publique ; génération/historique compte connecté ; export détaillé tout compte connecté, quota 1/jour | red | `apps/web/src/app/(app)/reports/page.tsx` |
 | `/estimateur-token-ia` | [Estimateur token IA](./routes/03-cartographie-impact/estimateur-token-ia/estimateur-token-ia-README.md) | estimation publique ; sauvegarde, imports et historique selon les protections existantes | red, exception `reports-impact` | `apps/web/src/app/(app)/estimateur-token-ia/page.tsx` |
+| `/bilans-environnementaux-publics` | [Bilans environnementaux publics](./routes/03-cartographie-impact/bilans-environnementaux-publics/bilans-environnementaux-publics-README.md) | `public-visible` ; consultation publique ; engagement authentifié | secours (fallback explicite) | `apps/web/src/app/bilans-environnementaux-publics/page.tsx` |
 
 ### Alias Cartographie & Impact
 
