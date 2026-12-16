@@ -17,6 +17,18 @@ Les applications sont sérialisées. Le workflow vérifie le projet, l'historiqu
 les preuves obligatoires et la stabilité de `main` avant l'appel à la CLI liée.
 Il utilise les secrets existants de l'environnement protégé.
 
+La réception d'un prompt suit ses migrations attribuées et celles dont elles
+dépendent. Conserver le préflight de toute la file et le workflow automatique,
+puis vérifier dans l'historique distant l'application exacte de toutes les
+migrations requises par ce prompt. Une migration ultérieure étrangère ne
+prolonge pas cette réception : rapporter séparément
+`TASK_MIGRATIONS_APPLIED` et l'état global (`ALIGNED`, `READY_TO_APPLY` ou
+autre statut du préflight). Ne pas appliquer manuellement un sous-ensemble ni
+relancer la convergence à la main pour poursuivre les migrations étrangères;
+la file complète et le workflow protégé en restent responsables. Les preuves,
+backups, séquencement, autorisations et contrôles obligatoires s'appliquent
+toujours à l'ensemble de la file.
+
 Les workflows `.github/workflows/supabase-sql-proof.yml`
 (`supabase-sql-proof-ephemeral`), `.github/workflows/e2e-supabase.yml`
 (`e2e-supabase-ephemeral`) et

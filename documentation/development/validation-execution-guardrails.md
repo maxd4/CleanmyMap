@@ -3,6 +3,26 @@
 Ces règles complètent `AGENTS.md` pour éviter les relances inutiles et les
 preuves rattachées au mauvais contenu.
 
+## Périmètre figé par prompt
+
+Au début de chaque prompt, consigner `SESSION_START_SHA`, la portée attribuée
+par ses intentions/attestations et sa `STOP CONDITION` dans le contexte de
+travail. Garder ce SHA fixe jusqu'à la clôture. Un commit poussé par le
+publisher pendant une réconciliation appartient à son intention d'origine et
+ne rejoint pas le prompt courant. Une nouvelle pointe `main` n'élargit jamais
+sa portée.
+
+Ne relancer aucun `FULL`, build, mesure de couverture, audit, déploiement,
+migration ou push uniquement parce que `main` a avancé. Réutiliser toute preuve
+compatible selon ses entrées exactes. Après une correction, invalider seulement
+les preuves dont le code, la fixture, la configuration, les dépendances ou le
+scope ont changé. Une fois les commits attribués atteignables depuis
+`origin/main`, la publication est acquise; une avance compatible ultérieure
+n'impose ni nouveau push ni nouvelle réception. Conserver les protections
+multi-writer, hooks, intentions, index isolés et réconciliation canonique.
+Un conflit réel suit sa procédure existante et ne justifie jamais checkout
+historique, écrasement ou bypass.
+
 ## Avant chaque exécution
 
 - Vérifier le worktree et l'index pour les fichiers réellement chargés par le
@@ -63,6 +83,12 @@ preuves rattachées au mauvais contenu.
   langues, largeurs ou thèmes déjà couverts par un témoin ciblé sauf exigence
   d'acceptation, risque démontré ou demande explicite. `FULL` reste réservé à
   une demande explicite et ne doit pas être lancé implicitement.
+- Le budget de tentatives d'un prompt ne repart pas à zéro quand une commande
+  est relancée. Réutiliser `validation-investigation-state.mjs` pour compter les
+  signatures persistantes. Après épuisement, aucun retry identique sans
+  correction ou hypothèse causale distincte étayée par un nouvel indice.
+  L'attente d'un verrou n'est pas une reconstruction; conserver les bornes
+  existantes des publishers et runners.
 
 ## Attribution causale et clôture CI
 
@@ -87,3 +113,8 @@ contrôle incomplet à une réussite. Rapporter séparément les tests ciblés,
 campagnes élargies, preuves AuthN et validations de publication.
 Pour une preuve manquante, limiter le rapport à son statut, sa cause concrète,
 ce qui a été vérifié et la preuve restant à obtenir.
+Inclure aussi `SESSION_START_SHA`, les commits attribués au prompt, le SHA
+effectivement validé, le SHA publié, le SHA déployé si applicable et le SHA
+`origin/main` observé à la clôture. Lister les preuves manquantes et blocages
+propres au lot séparément des commits étrangers et des états globaux (notamment
+la convergence complète de la base).

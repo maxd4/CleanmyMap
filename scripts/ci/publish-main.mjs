@@ -962,6 +962,7 @@ export async function publishMain({
   assertMain(runGitCommand);
   assertNoOperationInProgress(runGitCommand);
   let candidateSha = null;
+  let sessionCandidateSha = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     const fetchStartedAt = performance.now();
@@ -975,12 +976,13 @@ export async function publishMain({
     if (candidateSha !== currentCandidateSha) {
       if (candidateSha !== null) log(`Local main advanced compatibly during validation; recalculating candidate ${currentCandidateSha}.`);
       candidateSha = currentCandidateSha;
+      sessionCandidateSha = currentCandidateSha;
     }
 
     const remoteSha = gitText(runGitCommand, ["rev-parse", "origin/main"]);
     if (candidateSha === remoteSha) {
       log(`main already converged at candidate ${candidateSha}.`);
-      return candidateSha;
+      return sessionCandidateSha;
     }
     if (expectedRemoteSha && remoteSha !== expectedRemoteSha) {
       throw new Error(`origin/main changed during DEPLOY publication: expected ${expectedRemoteSha}, found ${remoteSha}.`);
@@ -993,7 +995,8 @@ export async function publishMain({
       if (isAncestor(runGitCommand, candidateSha, remoteSha)) {
         verifyAttributions({ repositoryRoot, remoteSha: candidateSha, candidateSha: remoteSha, runGitCommand });
         candidateSha = reconcileRemoteFastForward(runGitCommand, candidateSha, remoteSha, acquireFinalizationLock);
-        continue;
+        log(`Attributed task candidate ${sessionCandidateSha} is already reachable from origin/main; reconciled local main to ${candidateSha}.`);
+        return sessionCandidateSha;
       } else {
         assertMergeTreeConflictFree(candidateSha, remoteSha, runGitCommand);
         const sharedBase = gitText(runGitCommand, ["merge-base", candidateSha, remoteSha]);
@@ -1134,8 +1137,8 @@ export async function publishMain({
         }
         candidateSha = reconcileRemoteFastForward(runGitCommand, candidateSha, publishedSha, acquireFinalizationLock);
         if (candidateSha === publishedSha) {
-          log(`Published candidate ${candidateSha}; remote advanced compatibly and was reconciled explicitly.`);
-          return candidateSha;
+          log(`Published attributed candidate ${publishSha}; reconciled compatible remote advancement to ${publishedSha}.`);
+          return publishSha;
         }
         continue;
       }

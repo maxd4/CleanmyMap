@@ -54,6 +54,7 @@ function fakeGit({
   local = "candidate",
   remote = "base",
   parents = { candidate: "base" },
+  onFetch,
   onHeadRead,
   onPush,
   changedFiles = ["AGENTS.md"],
@@ -88,7 +89,10 @@ function fakeGit({
       return { status: 0, stdout: `${destinations.join("\n")}\n`, stderr: "" };
     }
     if (args[0] === "rev-parse" && args[1] === "--verify") return { status: 1, stdout: "", stderr: "" };
-    if (args[0] === "fetch") return { status: 0, stdout: "", stderr: "" };
+    if (args[0] === "fetch") {
+      onFetch?.({ fetchCount: calls.filter((entry) => entry[0] === "fetch").length, state });
+      return { status: 0, stdout: "", stderr: "" };
+    }
     if (args[0] === "rev-parse" && args[1] === "HEAD") {
       headReads += 1;
       onHeadRead?.({ headReads, state });
@@ -673,18 +677,60 @@ test("reconciles a compatible remote fast-forward after the candidate push", asy
     },
   });
 
+  const validated = [];
   const published = await publishMain({
     runGitCommand: fake.runGitCommand,
+    coverageGate: ({ candidateSha }) => { validated.push(candidateSha); },
     sleep: async () => {},
     backoffMs: 1,
     acquireFinalizationLock: () => ({ token: "post-push-fast-forward-test", nested: true, release() {} }),
   });
 
-  assert.equal(published, "remote2");
+  assert.equal(published, "candidate", "the task result remains its attributed candidate after a foreign descendant is reconciled");
+  assert.deepEqual(validated, ["candidate"], "a compatible foreign advancement does not rerun candidate validation");
   assert.equal(fake.state.local, "remote2");
   assert.equal(fake.state.remote, "remote2");
   assert.deepEqual(pushCalls(fake), [["push", "origin", "candidate:refs/heads/main"]]);
   assert.ok(fake.calls.some((args) => args[0] === "update-ref" && args[1] === "refs/heads/main"));
+});
+
+test("recognizes an already published task candidate beneath repeated compatible remote advances", async () => {
+  const fake = fakeGit({
+    parents: { candidate: "base", remote2: "candidate", remote3: "remote2" },
+    onFetch: ({ fetchCount, state }) => {
+      if (fetchCount === 2) state.remote = "remote2";
+      if (fetchCount === 3) state.remote = "remote3";
+    },
+  });
+  const validated = [];
+  const result = await publishMain({
+    runGitCommand: fake.runGitCommand,
+    coverageGate: ({ candidateSha }) => { validated.push(candidateSha); },
+    sleep: async () => {},
+    acquireFinalizationLock: () => ({ token: "pre-push-advance-test", nested: true, release() {} }),
+  });
+  assert.equal(result, "candidate");
+  assert.equal(fake.state.local, "remote3");
+  assert.equal(fake.state.remote, "remote3");
+  assert.deepEqual(validated, ["candidate"]);
+  assert.equal(pushCalls(fake).length, 0);
+});
+
+test("stops after the configured transient push attempts are exhausted", async () => {
+  const fake = fakeGit({
+    pushResults: [
+      { status: 1, stdout: "", stderr: "rejected non-fast-forward" },
+      { status: 1, stdout: "", stderr: "rejected non-fast-forward" },
+    ],
+  });
+  let sleeps = 0;
+  await assert.rejects(
+    publishMain({ runGitCommand: fake.runGitCommand, maxAttempts: 2, sleep: async () => { sleeps += 1; } }),
+    /Publication retries exhausted|git push candidate candidate:refs\/heads\/main failed/,
+  );
+  assert.equal(pushCalls(fake).length, 2);
+  assert.equal(sleeps, 1);
+  assert.equal(fake.state.remote, "base");
 });
 
 test("keeps bounded retries for a transient concurrent push rejection", async () => {
@@ -913,6 +959,7 @@ test("fast-forward materializes remote-only files without disturbing dirty local
     execFileSync("git", ["init", "--bare", "--initial-branch=main", "--quiet", bare]);
     execFileSync("git", ["remote", "add", "origin", bare], { cwd: root });
     execFileSync("git", ["push", "origin", "main"], { cwd: root });
+    const taskCandidateSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
     execFileSync("git", ["clone", "--quiet", bare, remoteClone]);
     execFileSync("git", ["config", "user.name", "Remote writer"], { cwd: remoteClone });
     execFileSync("git", ["config", "user.email", "remote@example.invalid"], { cwd: remoteClone });
@@ -935,7 +982,7 @@ test("fast-forward materializes remote-only files without disturbing dirty local
       acquireFinalizationLock: () => ({ token: "fast-forward-integration-test", nested: false, release() {} }),
     });
     const remoteSha = execFileSync("git", ["rev-parse", "origin/main"], { cwd: root, encoding: "utf8" }).trim();
-    assert.equal(reconciled, remoteSha);
+    assert.equal(reconciled, taskCandidateSha, "publisher reports the session candidate, not an unrelated remote descendant");
     assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), remoteSha);
     assert.equal(fs.readFileSync(path.join(root, "remote.md"), "utf8").replaceAll("\r\n", "\n"), "remote fast-forward lot\n");
     const stagedPaths = execFileSync("git", ["diff", "--cached", "--name-only"], { cwd: root, encoding: "utf8" }).split(/\r?\n/).filter(Boolean);

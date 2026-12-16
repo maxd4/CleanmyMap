@@ -173,6 +173,11 @@ sans lien direct au lot; la signaler si elle affecte réellement le résultat.
 
 ### R05 — Git partagé et publication
 
+Au début de chaque prompt, noter dans son contexte de travail `SESSION_START_SHA`,
+le périmètre attribué et la `STOP CONDITION`. Ce SHA reste fixe jusqu'à la
+clôture et apparaît dans le compte rendu. Ne pas créer de registre global pour
+cette note de session.
+
 Le travail reste sur `main`; ne pas créer branche, clone ou worktree. **Chaque
 lot fonctionnel terminé et conforme est commité et poussé immédiatement sur `main`**, même
 si le prompt ne le redemande pas. Avant publication, synchroniser `origin/main`
@@ -213,6 +218,42 @@ puis publier immédiatement tous les commits en attente éligibles, même s'ils
 sont indépendants du chantier courant, avec `npm run publish:main`. Vérifier
 ensuite la référence distante et l'état réconcilié. Ne jamais intégrer les
 modifications non committées étrangères à cette procédure.
+
+L'exécution d'un prompt suit séparément ses commits attribués, établis par les
+intentions et attestations existantes, son candidat validé et son résultat de
+publication. Un commit étranger publié lors d'une réconciliation peut devoir
+être intégré par le publisher, mais n'entre pas pour autant dans les commits du
+prompt en cours. Les nouveaux SHA distants ne changent ni son périmètre, ni sa
+`STOP CONDITION`, ni sa liste de preuves requises.
+
+Une réconciliation ou une avance étrangère de `main` ne déclenche jamais à elle
+seule un nouveau `FULL`, build, rapport de couverture, audit, déploiement,
+migration ou push. Réutiliser les preuves dont les sources, la configuration,
+le scope et les entrées exactes n'ont pas changé; après correction, relancer
+uniquement celles invalidées. La publication du prompt est acquise quand tous
+ses commits attribués sont atteignables depuis `origin/main`. Si `main` avance
+ensuite de façon compatible, enregistrer séparément sa pointe et ne pas répéter
+le push du candidat déjà publié.
+
+Pour les migrations, vérifier l'application des migrations nécessaires au
+prompt selon le runbook Supabase et conserver le préflight de toute la file ainsi
+que le workflow protégé. Distinguer `TASK_MIGRATIONS_APPLIED` de la convergence
+globale; les migrations étrangères ultérieures restent à la charge de la file
+automatique et ne prolongent pas la réception du prompt. Pour un déploiement
+explicitement autorisé, figer le SHA de release publié, vérifier son identité
+exacte et ne jamais remplacer le candidat par une pointe `main` ultérieure. Si
+une évolution concurrente invalide la compatibilité ou une preuve impérative,
+rapporter le blocage sur ce SHA sans poursuivre `main`.
+
+Les limites d'essais et reconstructions s'appliquent au prompt entier, y compris
+après redémarrage d'une commande. Le registre local existant
+`validation-investigation-state.mjs` conserve les tentatives de signatures de
+validation; les boucles Git du publisher gardent leur borne d'exécution. Ne pas
+réinitialiser un budget épuisé en relançant la même commande. Une nouvelle
+tentative exige une correction ou un indice causal pertinent, selon le contrôle
+existant. À la clôture, rapporter séparément `SESSION_START_SHA`, les commits
+attribués, le SHA validé, le SHA publié, le SHA déployé s'il y a lieu, la pointe
+`origin/main` observée et les preuves ou blocages restants.
 
 À chaque même déclencheur, gérer aussi l'état dirty sans exiger un working tree
 globalement propre. Inventorier `tracked`, `untracked` et `staged`, en séparant

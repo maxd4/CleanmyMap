@@ -29,6 +29,17 @@ applicables aux campagnes locales qui les utilisent.
    Ne pas attribuer une provenance à un ancien déploiement dont le SHA n'est
    pas attesté.
 
+Au début de la release, noter `SESSION_START_SHA` et figer
+`RELEASE_CANDIDATE_SHA` au commit publié et autorisé. Relire la pointe distante
+avant la Preview et avant la promotion; ne jamais substituer automatiquement
+une pointe `main` plus récente. Si `main` a avancé et que le candidat n'est plus
+la pointe attendue par ce runbook, classer `RELEASE_CANDIDATE_STALE`, arrêter la
+release et rapporter les deux SHA ainsi que la vérification de compatibilité
+manquante. Une release distincte nécessite son propre périmètre et une
+autorisation explicite. Ne pas répéter build, candidate Vercel ou promotion
+uniquement en réaction à l'avance distante. Les budgets d'essais du lot
+s'appliquent jusqu'à la clôture, y compris si une commande est relancée.
+
 ## Contrôler, promouvoir et confirmer la Production
 
 Vérifier les preuves CI applicables au SHA et compléter uniquement les contrôles
@@ -46,6 +57,12 @@ le parcours concerné. Consigner les identifiants Vercel et le SHA attesté.
 Le workflow Supabase protégé assure les migrations. Vérifier `ALIGNED` et
 zéro migration en attente. Conserver un rollback compatible avec le schéma
 effectivement appliqué.
+
+Le compte rendu de release sépare `SESSION_START_SHA`,
+`RELEASE_CANDIDATE_SHA`, SHA vérifié par Vercel, SHA réellement déployé,
+`origin/main` observé à la clôture, les preuves CI/compatibilité et tout
+blocage. Une pointe Git plus récente ne devient jamais le SHA déployé sans
+nouvelle autorisation.
 
 Si le smoke ou les vérifications post-promotion échouent, restaurer le dernier
 deployment `READY` précédemment vérifié via le rollback Vercel. Contrôler à

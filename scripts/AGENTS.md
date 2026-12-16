@@ -144,6 +144,15 @@ statut documentaire et leur publication ne vaut ni validation ni promotion en
   L'historique déjà sur `origin/main` est la transition explicite; ne pas le
   réécrire. Un préfixe conforme indépendant peut être poussé sans propager un
   commit non conforme, si cela ne requiert pas de réécriture.
+- À chaque prompt, noter `SESSION_START_SHA`, la portée attribuée par intention
+  et attestation, et la `STOP CONDITION`. Les commits publiés par réconciliation
+  restent hors du lot courant. Une avance étrangère ne relance aucun contrôle
+  coûteux par défaut; réutiliser les preuves dont les entrées ne changent pas et
+  répéter uniquement les contrôles invalidés. Une fois les commits attribués
+  atteignables depuis `origin/main`, une avance compatible ultérieure ne demande
+  pas un autre push. Les tentatives s'additionnent à l'échelle du prompt et des
+  invocations, selon `validation-investigation-state.mjs`; aucun retry identique
+  après épuisement sans cause nouvelle et vérifiée.
 - Le vérificateur `scripts/ci/remote-commit-attribution.mjs` partage le contrat
   d'attribution avec `publish-commit-attribution.mjs` et `publish-main.mjs`.
   Une contribution distante est une paire linéaire de commits : commit

@@ -69,6 +69,14 @@ reste exemptée de tests runtime artificiels.
 
 ## Contribution et coordination
 
+Au début de chaque prompt, consigner `SESSION_START_SHA`, son périmètre attribué
+et sa `STOP CONDITION` dans le contexte de travail. Cette base ne suit pas les
+avancées de `main`. Distinguer les commits du prompt par leurs intentions et
+attestations; une publication étrangère par le publisher ne les lui attribue pas.
+Appliquer la réutilisation des preuves, les bornes d'essais et le rapport de
+clôture définis dans `AGENTS.md` R05 et
+[`validation-execution-guardrails.md`](documentation/development/validation-execution-guardrails.md).
+
 - Lire les sources canoniques et les règles scoped qui concernent réellement
   le changement. Les anciens échanges, index QMD et plans ne remplacent pas le
   code ou les contrats actuels.
