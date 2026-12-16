@@ -76,6 +76,7 @@ const MULTISESSION_PROOFS = new Map([
   ["e2e/enterprise-internal-action-concurrency.mjs", /EXECUTED_DB_CONTRACT: Internal Action join and organization membership revocation serialize across two PostgreSQL sessions\./],
   ["e2e/security-02-two-sessions.mjs", /SECURITY-02 two-session PostgreSQL contract passed\./],
   ["e2e/spogomi-concurrency.mjs", /EXECUTED_DB_CONTRACT: SPOGOMI composition, lock, GPX, certificate, consolidation and closure republication safety passed\./],
+  ["e2e/spogomi-event-chat-concurrency.mjs", /EXECUTED_DB_CONTRACT: SPOGOMI event chat two-session withdrawal and state-change serialization passed\./],
 ]);
 
 // Object-level ownership for proofs whose scope is narrower than their SQL

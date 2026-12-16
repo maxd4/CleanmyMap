@@ -411,7 +411,12 @@ function planE2eAndSqlBase({
     !files.some((file) => SHARED_SQL_INFRA_FILES.has(file) || SHARED_E2E_INFRA_FILES.has(file))
   ) {
     const migrationNames = spogomiMigrations.join(" ").toLowerCase();
-    const targetedContracts = /referee|reviewer|team/.test(migrationNames)
+    const targetedContracts = /chat/.test(migrationNames)
+      ? [
+          "apps/web/supabase/tests/spogomi-event-chat.pgtap.sql",
+          "e2e/spogomi-event-chat-concurrency.mjs",
+        ]
+      : /referee|reviewer|team/.test(migrationNames)
       ? SPOGOMI_SQL_CONTRACTS.filter((target) => /referee-qualification|team-referees/.test(target))
       : /registration|admission|volunteer|capacity|quiz/.test(migrationNames)
         ? SPOGOMI_SQL_CONTRACTS.filter((target) => /registration-quiz|volunteer-help-proposals/.test(target))

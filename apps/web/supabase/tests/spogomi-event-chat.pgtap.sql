@@ -1,5 +1,5 @@
 begin;
-select plan(56);
+select plan(60);
 
 select has_column('public', 'app_messages', 'spogomi_event_id', 'event id is stored on canonical chat messages');
 select has_column('public', 'app_messages', 'spogomi_room', 'room is stored on canonical chat messages');
@@ -129,6 +129,53 @@ select is(public.read_spogomi_chat_room_for_server('chat-fixture-revoked', 'b100
 select is(public.send_spogomi_chat_message_for_server('chat-fixture-revoked', 'b1000000-0000-4000-8000-000000000001', 'general', 'after withdraw'), null, 'withdrawal revokes room write access');
 select is(public.read_spogomi_chat_room_for_server('chat-fixture-member', 'b1000000-0000-4000-8000-000000000001', 'general', null, gen_random_uuid(), null), null, 'unpaired pagination cursor is rejected');
 select is((select count(*) from public.app_messages where channel_type = 'spogomi_event'), 5::bigint, 'five event messages stored in existing app_messages only');
+
+select throws_ok(
+  $$insert into public.app_messages (sender_id, channel_type, spogomi_event_id, spogomi_room, content, message_kind) values ('chat-fixture-member', 'spogomi_event', 'b1000000-0000-4000-8000-000000000001', null, 'null room', 'message')$$,
+  '23514', null,
+  'CHECK constraint rejects spogomi_event message with NULL spogomi_room'
+);
+select throws_ok(
+  $$insert into public.app_messages (sender_id, channel_type, spogomi_event_id, spogomi_room, content, message_kind) values ('chat-fixture-member', 'spogomi_event', 'b1000000-0000-4000-8000-000000000001', 'all', 'invalid room', 'message')$$,
+  '23514', null,
+  'CHECK constraint rejects spogomi_event message with invalid spogomi_room'
+);
+select throws_ok(
+  $$insert into public.app_messages (sender_id, channel_type, spogomi_event_id, spogomi_room, topic_id, content, message_kind) values ('chat-fixture-member', 'spogomi_event', 'b1000000-0000-4000-8000-000000000001', 'general', 'relais_associatif', 'incompatible scope', 'message')$$,
+  '23514', null,
+  'CHECK constraint rejects spogomi_event message with non-null topic_id'
+);
+
+do $$
+declare i int;
+begin
+  for i in 1..51 loop
+    perform public.send_spogomi_chat_message_for_server('chat-fixture-member', 'b1000000-0000-4000-8000-000000000001', 'teams', 'paged-msg-' || i);
+  end loop;
+end;
+$$;
+select ok(
+  (
+    with p1 as (
+      select public.read_spogomi_chat_room_for_server('chat-fixture-member', 'b1000000-0000-4000-8000-000000000001', 'teams') as res
+    ),
+    p2 as (
+      select public.read_spogomi_chat_room_for_server(
+        'chat-fixture-member',
+        'b1000000-0000-4000-8000-000000000001',
+        'teams',
+        (res->'nextCursor'->>'createdAt')::timestamptz,
+        (res->'nextCursor'->>'id')::uuid,
+        null
+      ) as res2
+      from p1
+    )
+    select jsonb_array_length((select res->'messages' from p1)) = 50
+      and (select res->'nextCursor' from p1) is not null
+      and jsonb_array_length((select res2->'messages' from p2)) = 2
+  ),
+  'keyset pagination returns 50 messages with nextCursor then remaining 2 messages'
+);
 
 reset role;
 alter table public.app_messages disable trigger reject_legacy_spogomi_chat_insert;
