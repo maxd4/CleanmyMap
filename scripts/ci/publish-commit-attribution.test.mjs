@@ -291,6 +291,17 @@ test("merge resolution attribution records both parents, result tree, and path p
   const mergeAttestation = JSON.parse(fs.readFileSync(path.join(commonDir, "cleanmymap-commit-attribution", "attestations", `${merge}.json`), "utf8"));
   assert.deepEqual(mergeAttestation.parents, [local, remote]);
   assert.equal(mergeAttestation.treeSha, result.treeSha);
+  const verifiedRange = verifyPublishedCommitAttributions({
+    repositoryRoot: root,
+    remoteSha: remote,
+    candidateSha: merge,
+    runGitCommand: (args) => {
+      try { return { status: 0, stdout: execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" }; }
+      catch (error) { return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "" }; }
+    },
+  });
+  assert.deepEqual(verifiedRange.map((entry) => entry.commitSha), [local, merge]);
+  assert.ok(verifiedRange.every((entry) => entry.attested), "a pre-attested conflict-resolution merge remains accepted in a publication range");
 });
 
 test("published ancestral attribution is accepted when verifying a later range", (t) => {
