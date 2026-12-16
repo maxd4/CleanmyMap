@@ -73,7 +73,7 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | `funding-ui`, `open-data-sciences`, `reports-ui` | Réceptionnés ; supprimés | Owners canoniques financement, Open Data et Rapports |
 | `gamification-engine-refactor` | Réception en cours ; retrait après validations finales | Dette structurelle résiduelle et preuve cycles |
 | `gamification-expansion` | PLAN / CONDITIONAL | Reçu moteur CURRENT ; extensions, PostgreSQL/AuthZ et décisions produit restent ouverts |
-| [`gamification-economy-calibration`](./gamification-economy-calibration/README_CODEX.md) | CANDIDATE / NON ACTIVÉ | Économie v3 recalibrée sur une action mensuelle ; réception, transition historique, projections et preuves SQL/navigateur ouvertes |
+| [`gamification-economy-calibration`](./gamification-economy-calibration/README_CODEX.md) | `PARTIEL / BLOQUE` (code v3 raccordé, Vitest `155/155` `729/729` `PASS` ; arbitrage transition, preuve SQL éphémère et E2E `SUSPENDED / NOT_RUN` ouverts) | Économie v3 recalibrée sur une action mensuelle ; transition historique et preuves SQL/navigateur ouvertes |
 | `messagerie-ui` | Réceptionné ; dossier supprimé | [Fiche canonique Messagerie](../pages_site/routes/04-reseau-discussions/messagerie/messagerie-README.md) et [Permissions SPOGOMI](../security/authorization-capabilities-spogomi.md) |
 | `mobile-strava-like` | Candidat actif / tranche A | [Mobile Strava-like](./mobile-strava-like/README_CODEX.md) : carte native et historique personnel ; programme restant PLAN |
 | `suppression-charte-dark` | Historique sans chantier autorisé ; aucun travail à reprendre | Contrat du design system canonique |

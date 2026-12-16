@@ -21,6 +21,12 @@ Ordre de confiance :
 
 Le code et les tests priment si une divergence apparaît.
 
+## État du raccordement économique v3
+
+Les modules de progression publiés sur `main` utilisent désormais `engagement-economy-v3` (`economy-calibration.ts`), `progression-rules-v3` (`progression-rules.ts`), `economyLevel` (`progression-formulas.ts`), ainsi que les types `economy_base_credit` et `economy_tier_unlock` (`gamification-rules.ts`, `current-milestones.ts`, `engagement-expansion-policy.ts`), avec un niveau maximum de `500` et les 33 identités visuelles de `badge-visual-identity.ts` / `BadgeEmblem`.
+
+Cette intégration code ne vaut ni migration distante, ni recalcul rétroactif des anciens XP sans contrat de transition explicite, ni validation finale des preuves SQL/pgTAP éphémères et navigateur (voir [`calibration-economie-xp.md`](./calibration-economie-xp.md) et [`gamification-economy-calibration/README_CODEX.md`](../../specs/gamification-economy-calibration/README_CODEX.md)).
+
 ## Légendes territoriales — contrat annuel intersurface
 
 Le moteur serveur des Légendes territoriales est détenu par

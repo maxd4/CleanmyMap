@@ -1,6 +1,6 @@
 # Calibration de l'économie XP et des badges
 
-> Statut : `PLAN / ETUDE DE CALIBRATION`. Analyse documentaire et calculs synthétiques exécutés le 30 novembre 2026 à partir du code publié au SHA `02e453ee37c32352553cee5e890836d7cea6bb44` (règles gamification révision 18, niveaux progression-rules-v2). Les chiffres de la variante proposée ne sont ni des règles CURRENT, ni des mesures utilisateurs, ni une preuve de rétention. Aucun changement de ledger, de schéma, de niveau, de badge ou de production n'est autorisé par cette fiche seule.
+> Statut : `PLAN / ETUDE DE CALIBRATION` (mise à jour de traçabilité au 17 décembre 2026). L'étude initiale du 30 novembre 2026 comparait le barème V2 (`progression-rules-v2`) à la première variante PLAN. Depuis, l'implémentation `engagement-economy-v3` (`economy-calibration.ts`, `progression-rules-v3`, `economyLevel`, `economy_base_credit` / `economy_tier_unlock`) est raccordée sur `main` avec `155/155` fichiers Vitest (`729/729` tests) `PASS`, mais **l'arbitrage de transition historique des anciens XP, les preuves SQL/pgTAP éphémères et les preuves navigateur (`SUSPENDED / NOT_RUN`) restent ouverts**. L'hypothèse de conception « 1 action/mois · 500 mégots · 5 kg » n'est pas une statistique d'usage mesurée. Aucun recalcul rétroactif ni mutation de production n'est autorisé sans contrat de transition validé.
 
 ## 1. Objectif et sources propriétaires
 

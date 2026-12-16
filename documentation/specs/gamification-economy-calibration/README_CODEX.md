@@ -1,8 +1,13 @@
 # Calibration économique v3 : rythme bénévole mensuel
 
-Les 7 tests et 10 sources candidats identiques aux owners publiés ont été retirés après les tests ciblés. Les sources encore nécessaires aux candidats restants restent conservées.
+**Statut : `PARTIEL / BLOQUE`.** Le code v3 (`engagement-economy-v3` dans `economy-calibration.ts`, `progression-rules-v3` dans `progression-rules.ts`, `economyLevel` dans `progression-formulas.ts`, `economy_base_credit` / `economy_tier_unlock` dans `gamification-rules.ts`, `current-milestones.ts`, `engagement-expansion-policy.ts`, ainsi que la migration `*_gamification_daily_celebration.sql` et son test `gamification-daily-celebration.pgtap.sql`) est déjà raccordé sur `main` ; `155` fichiers Vitest gamification (`729/729` tests) passent sur `HEAD`.
 
-**Statut : CANDIDATE / NON ACTIVÉ / réception incomplète.** Base économique étudiée `6b37c433b8a712716c27e707acf219742dbbc194`. Extension identité des badges et base du manifeste : `7499a820710c3f47908bcc8ec2f6fc7937ee4ae4`. Le dossier contient 21 fichiers complets, dont 2 fichiers de tests (1 Vitest, 1 pgTAP). La correspondance exacte source/cible et les empreintes SHA-256 sont dans [CANDIDATE.manifest.json](./CANDIDATE.manifest.json), format canonique v2. Le manifeste historique est conservé dans Git, pas comme deuxième contrat concurrent. Ne pas copier en masse : plusieurs changements dépendent d'une transition historique et d'adaptateurs restant à raccorder. Aucun runtime, migration, ledger, classement ou déploiement n'est modifié par ce dossier.
+Les blocages qui empêchent la clôture `TERMINE` et le retrait de ce dossier sont :
+1. **Preuves SQL / pgTAP distantes** : `Supabase local/Docker` est interdit par `AGENTS.md` ; la preuve PostgreSQL/pgTAP et concurrence de la célébration quotidienne et de la transition reste à exécuter sur la lane CI éphémère dédiée.
+2. **Preuves navigateur** : les campagnes Playwright sont `SUSPENDED / NOT_RUN` du `2026-12-13` au `2027-03-13` (`scripts/ci/e2e-campaign-policy.mjs`) sans autorisation explicite E2E.
+3. **Arbitrage de transition historique** : aucun recalcul rétroactif des anciens XP sous v3 sans contrat/arbitrage explicite de transition et dry-run vérifié.
+
+Ce dossier reste donc conservé en `PARTIEL / BLOQUE` (manifeste historique v2 et candidats de référence conservés pour traçabilité sans écraser les owners publiés).
 
 La [fiche d'étude antérieure](../../features/gamification/calibration-economie-xp.md) reste une photographie de la comparaison V2 / première variante PLAN. Le présent candidat remplace uniquement sa proposition de barème, pas les contrats CURRENT. Référence produit fournie par le porteur : **un bénévole très actif réalise environ une action par mois, collecte 500 mégots et 5 kg de déchets par action**. Hypothèse de conception, non statistique d'usage mesurée. Ne pas attribuer le total de groupe à chaque participant ; les quantités ci-dessous ne sont personnelles que si le contrat scientifique le démontre.
 
