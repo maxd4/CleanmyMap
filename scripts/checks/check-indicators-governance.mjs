@@ -128,7 +128,7 @@ forbidText(
 const gamificationScope = extractScope(
   sources.gamification,
   "export function GamificationStatePill",
-  "export function GamificationMetricChip",
+  "function GamificationMetricChip",
 );
 for (const marker of ['vide: "muted"', 'actif: "sky"', 'debloque: "emerald"']) {
   requireText("gamification", marker, `GamificationStatePill tone mapping is missing: ${marker}`);
@@ -191,13 +191,13 @@ for (const forbidden of [
 }
 
 const mapScope = extractScope(sources.map, "export function GeometryTooltipContent");
-if (count(mapScope, "<CmmBadge") !== 3) {
-  violations.push(`${files.map}: geometry tooltip must render exactly three CmmBadge capsules`);
+if (count(mapScope, "<CmmBadge") !== 2) {
+  violations.push(`${files.map}: geometry tooltip must render exactly two CmmBadge capsules`);
 }
 for (const marker of [
   "geometryPointsLabel",
   "geometryMetricLabel",
-  "geometryConfidenceLabel",
+  "projectionConfidenceLabel",
   "shape=\"pill\"",
 ]) {
   if (!mapScope.includes(marker)) {

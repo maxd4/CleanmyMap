@@ -12,7 +12,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 |---|---|---|
 | 01 SEC | Réceptionné | Contrats sécurité existants |
 | 02 SYNC-A | Runtime intégré ; réception des preuves SQL à confirmer | `documentation/plans/synchronisation-actions-externes.md` |
-| 03 DS-BASE / DS-FINAL | I1/I2 reçus ; I3 reste ouvert | [design-system-premium](./design-system-premium/README_CODEX.md) |
+| 03 DS-BASE / DS-FINAL | I1/I2 reçus ; I3 `PARTIEL / BLOQUE` (pilote E2E `SUSPENDED / NOT_RUN`) | [design-system-premium](./design-system-premium/README_CODEX.md) |
 | 04–06 ANN | Réceptionnés ; candidats supprimés | Fiches canoniques Annuaire |
 | 07 DATA | Réceptionné ; candidat supprimé | Fiches canoniques Open Data |
 | 08 FUND | Réceptionné ; candidat supprimé | Fiches canoniques financement |
@@ -28,7 +28,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 20 REPORTS-HUB | Runtime et documentation intégrés localement (`7fdbc8840`, tests typés `3fa8ad4e5`) ; validations ciblées et couverture V8 PASS ; publication refusée par le pre-push sur le commit antérieur `5bc2e3e780766d26e646f6e9a0e243385300d2e2` (gate V8 ciblé, diagnostic détaillé non conservé) | Fiches canoniques Rapports, Méthodologie, Empreinte IA, Mon espace et Open Data ; publication à reprendre après correction attribuée du blocage partagé |
 | 21 CHAT | Réceptionné ; dossier candidat supprimé | [Fiche canonique Messagerie](../pages_site/routes/04-reseau-discussions/messagerie/messagerie-README.md) et [Permissions SPOGOMI](../security/authorization-capabilities-spogomi.md) |
 | 22 AI-PROOF | Actif, preuves à compléter | [empreinte-ia](./empreinte-ia/README_CODEX.md) |
-| 23 DS-FINAL | I3 actif ; board régénéré ; contrôles et audit route exécutés, rendu multi-famille/AA incomplet | [design-system-premium](./design-system-premium/README_CODEX.md) |
+| 23 DS-FINAL | I3 `PARTIEL / BLOQUE` : board régénéré et gouvernances design system `PASS` ; pilote navigateur `SUSPENDED / NOT_RUN` (2026-12-13 → 2027-03-13) | [design-system-premium](./design-system-premium/README_CODEX.md) |
 
 ## Réconciliation de l'inventaire initial
 
@@ -66,7 +66,7 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | `cross-platform-compatibility` | Candidat actif | [Compatibilité Web, portabilité et sobriété](./cross-platform-compatibility/README_CODEX.md) |
 | `display-modes-experience` | Runtime intégré ; candidats consommés ; réception visuelle encore ouverte | [Clôture du programme de réception](./display-modes-experience/README_CODEX.md) |
 | `public-ai-discovery` | Réceptionné ; dossier candidat supprimé après intégration | Sources SEO canoniques et contrôles de crawl publics |
-| `design-system-premium` | Réception partielle | Garder uniquement la clôture I3 ; les patches I1/I2 consommés sont retirés |
+| `design-system-premium` | `PARTIEL / BLOQUE` | Gouvernance/board I3 vérifiés ; clôture E2E `SUSPENDED / NOT_RUN` jusqu'au 2027-03-13 sans autorisation E2E |
 | `empreinte-ia` | Partiellement reçu, plusieurs travaux conditionnels | Candidats et décisions nécessaires aux preuves et lots encore autorisés |
 | `entreprise-rse` | Réceptionné ; dossier supprimé | [Contrat organisations CURRENT](../features/enterprise-organizations-CURRENT.md) |
 | `formalites-territoriales` | Réceptionné ; dossier supprimé | [Domaine Actions — Formalités](../../apps/web/src/lib/actions/README.md#formalités-territoriales-et-couverture) et [fiche `/actions/new`](../pages_site/routes/02-agir/actions-new/actions-new-README.md) |

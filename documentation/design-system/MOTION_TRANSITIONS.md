@@ -6,9 +6,9 @@ Motion sert au feedback, à la compréhension d’un changement d’état ou à 
 transition utile. Elle reste proportionnée au contexte et ne devient pas une
 animation décorative par défaut.
 
-L’invariant de toute animation progressive est `visible par défaut / fail-open` :
-le contenu métier ne dépend jamais du démarrage d’un runtime d’animation pour
-être consultable.
+L’invariant de toute animation progressive (`progressive enhancement fail-open`) est
+`visible par défaut / fail-open` : le contenu métier ne dépend jamais du
+démarrage d’un runtime d’animation pour être consultable.
 
 Une animation ne doit jamais être nécessaire pour rendre visible un contenu
 essentiel.
@@ -57,7 +57,7 @@ doivent utiliser `useReducedMotion()` pour respecter cette préférence.
 Le `MotionConfig` unique du provider de préférences reste commun : il propage
 `prefers-reduced-motion` à tous les descendants Motion et force le mouvement
 réduit en mode `sobre`. Un chargement conditionnel qui retirerait puis
-réinsérerait ce provider pourrait remonter les formulaires et perdre leur état.
+réinsérerait ce provider pourrait provoquer un `remount` des formulaires et perdre leur état. Les animations fonctionnelles ponctuelles synchronisées par `requestAnimationFrame` restent limitées aux transitions utiles.
 
 Les reveals automatiques décoratifs sont absents du runtime : ils ne chargent
 ni moteur, ni hook, ni chunk différé. Les sections restent visibles sans

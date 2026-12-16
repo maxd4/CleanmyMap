@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-11-29T16:53:23.261Z",
+  "generatedAt": "2026-12-16T23:26:21.172Z",
   "stats": {
     "tokens": 8,
     "blocks": 5,
     "effects": 6,
-    "ui": 18,
-    "hooks": 108,
+    "ui": 17,
+    "hooks": 107,
     "visibleBlockIds": [
       "home",
       "act",
@@ -56,12 +56,12 @@
       "display-mode-initializer.tsx",
       "error-message.tsx",
       "family-rubrique-card.tsx",
-      "identity-profile-banner.tsx",
       "inline-field-error.tsx",
       "modal-frame.tsx",
       "navigation-grid.tsx",
       "network-toast.tsx",
       "page-header.tsx",
+      "page-palette-initializer.tsx",
       "page-reading-template.tsx",
       "page-structure.tsx",
       "permission-error-state.tsx",
@@ -111,7 +111,6 @@
       "cookie-consent-banner",
       "error-message",
       "global-search",
-      "identity-profile-banner",
       "network-toast",
       "notification-bell",
       "permission-error-state",
@@ -122,13 +121,13 @@
     "provenance": {
       "verified": false,
       "measuredContent": "worktree",
-      "referenceGitSha": "bc34b5fb14dd5cb0d945c6429e534d9dff56cd34",
+      "referenceGitSha": "b9e62b37be5c99047f230ae8ef4c23ee5f65a690",
       "consumerGraph": {
         "report": "architecture-import-graph",
         "verified": false,
         "measuredSource": "filesystem",
         "gitSha": null,
-        "referenceGitSha": "bc34b5fb14dd5cb0d945c6429e534d9dff56cd34"
+        "referenceGitSha": "b9e62b37be5c99047f230ae8ef4c23ee5f65a690"
       }
     }
   },
@@ -267,7 +266,7 @@
       "surface": "bg-[rgba(0,18,32,0.78)] backdrop-blur-xl",
       "surfaceMuted": "bg-[rgba(0,12,22,0.55)] backdrop-blur-md",
       "borderStrong": "border-sky-400/38",
-      "summary": "Carte des actions, Méthodologie, Rapports d'impact, Progression et badges",
+      "summary": "Carte des actions, Méthodologie, Rapports d'impact, Estimateur token IA",
       "items": [
         {
           "label": "Carte des actions",
@@ -286,6 +285,13 @@
         {
           "label": "Rapports d'impact",
           "route": "/reports",
+          "sourceCategory": "Analyse & Contexte",
+          "exposedBlock": "Cartographie & Impact",
+          "meta": "Analyse & Contexte / Cartographie & Impact"
+        },
+        {
+          "label": "Estimateur token IA",
+          "route": "/estimateur-token-ia",
           "sourceCategory": "Analyse & Contexte",
           "exposedBlock": "Cartographie & Impact",
           "meta": "Analyse & Contexte / Cartographie & Impact"
@@ -353,14 +359,21 @@
       "surface": "bg-[rgba(255,249,217,0.94)] backdrop-blur-xl",
       "surfaceMuted": "bg-[rgba(255,238,188,0.84)] backdrop-blur-md",
       "borderStrong": "border-amber-300",
-      "summary": "Vulgarisation, S'entraîner, Bonnes pratiques",
+      "summary": "Comprendre, Bonnes pratiques, S'entraîner, École et ateliers pédagogiques",
       "items": [
         {
-          "label": "Vulgarisation",
+          "label": "Comprendre",
           "route": "/learn/comprendre",
           "sourceCategory": "Analyse & Contexte",
           "exposedBlock": "Apprendre",
           "meta": "Analyse & Contexte / Apprendre"
+        },
+        {
+          "label": "Bonnes pratiques",
+          "route": "/learn/bonnes-pratiques",
+          "sourceCategory": "Guide & Outils",
+          "exposedBlock": "Apprendre",
+          "meta": "Guide & Outils / Apprendre"
         },
         {
           "label": "S'entraîner",
@@ -370,8 +383,8 @@
           "meta": "Guide & Outils / Apprendre"
         },
         {
-          "label": "Bonnes pratiques",
-          "route": "/learn/bonnes-pratiques",
+          "label": "École et ateliers pédagogiques",
+          "route": "/learn/ecole",
           "sourceCategory": "Guide & Outils",
           "exposedBlock": "Apprendre",
           "meta": "Guide & Outils / Apprendre"
@@ -418,7 +431,7 @@
         ],
         [
           "--glass-bg",
-          "rgba(255, 255, 255, 0.7)"
+          "var(--bg-elevated)"
         ]
       ]
     },
@@ -903,7 +916,8 @@
         "apps/web/src/app/layout.tsx"
       ],
       "tests": [
-        "apps/web/src/components/ui/capture-mode-initializer.test.ts"
+        "apps/web/src/components/ui/capture-mode-initializer.test.ts",
+        "apps/web/src/components/ui/display-mode-initializer.test.ts"
       ],
       "surfaceBoundary": "web"
     },
@@ -1045,6 +1059,7 @@
         "apps/web/src/components/accueil/accueil-community-activity-panel.tsx",
         "apps/web/src/components/accueil/accueil-community-credibility-panel.tsx",
         "apps/web/src/components/accueil/accueil-hero.tsx",
+        "apps/web/src/components/accueil/accueil-navigation-schema.tsx",
         "apps/web/src/components/actions/action-attendance-registry-panel.tsx",
         "apps/web/src/components/actions/action-attendance-teams-editor.tsx",
         "apps/web/src/components/actions/action-creation-action-bar.tsx",
@@ -1052,14 +1067,19 @@
         "apps/web/src/components/actions/action-day-view.tsx",
         "apps/web/src/components/actions/action-declaration/action-declaration-form-content.tsx",
         "apps/web/src/components/actions/action-declaration/action-declaration-form-sections.tsx",
-        "apps/web/src/components/actions/action-declaration/before/action-before-verification-section.tsx",
+        "apps/web/src/components/actions/action-declaration/before/action-before-route-planner.tsx",
         "apps/web/src/components/actions/action-declaration/before/action-route-refresh-panel.tsx",
+        "apps/web/src/components/actions/action-declaration/before/action-schedule-weather.tsx",
         "apps/web/src/components/actions/action-declaration/before/form-status-views.tsx",
+        "apps/web/src/components/actions/action-declaration/before/identity-and-sharing-section.tsx",
+        "apps/web/src/components/actions/action-declaration/before/personal-ai-cleanwalk-prefill.tsx",
         "apps/web/src/components/actions/action-declaration/before/planned-action-schedule-fields.tsx",
         "apps/web/src/components/actions/action-declaration/before/preparation-equipment-fields.tsx",
+        "apps/web/src/components/actions/action-declaration/before/preparation-equipment-needs-fields.tsx",
         "apps/web/src/components/actions/action-declaration/before/private-action-access-section.tsx",
         "apps/web/src/components/actions/action-declaration/before/terrain-map-panel.tsx",
         "apps/web/src/components/actions/action-declaration/steps/ActionStepReview.tsx",
+        "apps/web/src/components/actions/action-declaration/steps/action-organizing-structures-section.tsx",
         "apps/web/src/components/actions/action-declaration/ui/action-declaration-export-picker-footer.view.tsx",
         "apps/web/src/components/actions/action-declaration/ui/action-declaration-export-picker-history.view.tsx",
         "apps/web/src/components/actions/action-declaration/ui/action-declaration-export-picker-sharing.view.tsx",
@@ -1069,6 +1089,7 @@
         "apps/web/src/components/actions/action-formalities-metropolitan-contacts.tsx",
         "apps/web/src/components/actions/action-formalities-qualification-view.tsx",
         "apps/web/src/components/actions/action-formalities-workflow-panel.tsx",
+        "apps/web/src/components/actions/action-history-context-link.tsx",
         "apps/web/src/components/actions/action-media/action-media-proofs.tsx",
         "apps/web/src/components/actions/action-participant-impact-editor.tsx",
         "apps/web/src/components/actions/action-participant-picker-views.tsx",
@@ -1089,6 +1110,7 @@
         "apps/web/src/components/actions/my-observations-section.tsx",
         "apps/web/src/components/actions/organizer-combobox.tsx",
         "apps/web/src/components/actions/participant-visibility-consent-control.tsx",
+        "apps/web/src/components/actions/private-action-code-join-dialog.tsx",
         "apps/web/src/components/actions/private-action-invite-page.tsx",
         "apps/web/src/components/actions/signalement-media/signalement-media-proofs.tsx",
         "apps/web/src/components/admin/admin-max-tools.tsx",
@@ -1099,6 +1121,7 @@
         "apps/web/src/components/chat/chat-context-sidebar.tsx",
         "apps/web/src/components/chat/ui/chat-feed-states.tsx",
         "apps/web/src/components/dashboard/dashboard-account-controls.tsx",
+        "apps/web/src/components/dashboard/dashboard-collective-panel.tsx",
         "apps/web/src/components/dashboard/dashboard-engagement-panel.tsx",
         "apps/web/src/components/dashboard/dashboard-home-panel.tsx",
         "apps/web/src/components/dashboard/dashboard-notifications-section.tsx",
@@ -1127,9 +1150,9 @@
         "apps/web/src/components/learn/learn-practice-theme-tabs.tsx",
         "apps/web/src/components/learn/learn-rubric-shell.tsx",
         "apps/web/src/components/learn/learn-tri-context-section.tsx",
-        "apps/web/src/components/learn/learn-visual-intro-shared.tsx",
         "apps/web/src/components/learn/quiz/quiz-access-picker.tsx",
         "apps/web/src/components/learn/quiz/quiz-individual-picker.tsx",
+        "apps/web/src/components/learn/quiz/quiz-school-kit-page.tsx",
         "apps/web/src/components/learn/quiz/school/quiz-school-level-launcher.tsx",
         "apps/web/src/components/learn/quiz/school/quiz-school-picker.tsx",
         "apps/web/src/components/map/ActionStoriesCarousel.tsx",
@@ -1157,6 +1180,8 @@
         "apps/web/src/components/reports/admin-workflow/step-confirm.tsx",
         "apps/web/src/components/reports/ai-markdown-export-confirmation.tsx",
         "apps/web/src/components/reports/page-sections/reports-page-v2-layout.tsx",
+        "apps/web/src/components/reports/personal-ai-footprint-content.tsx",
+        "apps/web/src/components/reports/personal-ai-post-estimate-actions.tsx",
         "apps/web/src/components/reports/reports-analysis-dashboard.tsx",
         "apps/web/src/components/reports/reports-web-document-history-sharing-panel.tsx",
         "apps/web/src/components/reports/reports-web-document-history-sharing.tsx",
@@ -1183,11 +1208,7 @@
         "apps/web/src/components/sections/rubriques/compare-section-view.tsx",
         "apps/web/src/components/sections/rubriques/compost/compost-map-canvas.tsx",
         "apps/web/src/components/sections/rubriques/compost/compost-section.tsx",
-        "apps/web/src/components/sections/rubriques/elus-section-navigation.tsx",
-        "apps/web/src/components/sections/rubriques/elus-section-states.tsx",
-        "apps/web/src/components/sections/rubriques/elus-section-zones-panel.tsx",
         "apps/web/src/components/sections/rubriques/elus-section.tsx",
-        "apps/web/src/components/sections/rubriques/feedback/feedback-header.tsx",
         "apps/web/src/components/sections/rubriques/feedback/feedback-history.tsx",
         "apps/web/src/components/sections/rubriques/feedback/feedback-section-dashboard-guidance.tsx",
         "apps/web/src/components/sections/rubriques/feedback/feedback-section-discussion.tsx",
@@ -1264,6 +1285,8 @@
         "apps/web/src/components/spogomi/spogomi-reviewer-management.tsx",
         "apps/web/src/components/spogomi/spogomi-route-editor.tsx",
         "apps/web/src/components/spogomi/spogomi-team-access-links.tsx",
+        "apps/web/src/components/spogomi/spogomi-team-application-card.tsx",
+        "apps/web/src/components/spogomi/spogomi-team-applications-panel.tsx",
         "apps/web/src/components/spogomi/spogomi-team-join-button.tsx",
         "apps/web/src/components/spogomi/spogomi-team-join-requests-panel.tsx",
         "apps/web/src/components/spogomi/spogomi-team-referee-slot.tsx",
@@ -1325,12 +1348,11 @@
         "apps/web/src/components/actions/action-attendance-registry-panel.tsx",
         "apps/web/src/components/actions/action-creation-legal-panel.tsx",
         "apps/web/src/components/actions/action-creation-shell-completion.tsx",
-        "apps/web/src/components/actions/action-creation-shell-sections.tsx",
         "apps/web/src/components/actions/action-creation-shell-workflow.tsx",
         "apps/web/src/components/actions/action-day-view.tsx",
         "apps/web/src/components/actions/action-declaration/action-declaration-form-content.tsx",
         "apps/web/src/components/actions/action-declaration/before/action-before-form-view.tsx",
-        "apps/web/src/components/actions/action-declaration/before/action-before-verification-section.tsx",
+        "apps/web/src/components/actions/action-declaration/before/action-before-sectioned-content.tsx",
         "apps/web/src/components/actions/action-declaration/before/action-route-refresh-panel.tsx",
         "apps/web/src/components/actions/action-declaration/before/essential-action-section.tsx",
         "apps/web/src/components/actions/action-declaration/before/form-status-views.tsx",
@@ -1361,6 +1383,7 @@
         "apps/web/src/components/gamification/leaderboard-panel.tsx",
         "apps/web/src/components/gamification/profile-gamification-summary.tsx",
         "apps/web/src/components/gamification/referral-profile-tabs.tsx",
+        "apps/web/src/components/learn/ai-collection-scenario-panel.tsx",
         "apps/web/src/components/learn/ai-footprint-methodology-section.tsx",
         "apps/web/src/components/learn/giac-content.tsx",
         "apps/web/src/components/learn/learn-behavior-awareness-section.tsx",
@@ -1408,9 +1431,15 @@
         "apps/web/src/components/profil/engagement/engagement-dossier-page.tsx",
         "apps/web/src/components/profil/impact-profile-authenticated-view.tsx",
         "apps/web/src/components/profil/impact-profile-page.tsx",
+        "apps/web/src/components/reports/openai-water-reference.tsx",
+        "apps/web/src/components/reports/personal-ai-cleanmymap-panel.tsx",
         "apps/web/src/components/reports/personal-ai-declaration-client.tsx",
+        "apps/web/src/components/reports/personal-ai-estimator-workspace.tsx",
+        "apps/web/src/components/reports/personal-ai-impact-flow.tsx",
         "apps/web/src/components/reports/personal-ai-import-client.tsx",
+        "apps/web/src/components/reports/personal-ai-post-estimate-actions.tsx",
         "apps/web/src/components/reports/personal-ai-quick-scenario-client.tsx",
+        "apps/web/src/components/reports/personal-ai-usage-coverage-panel.tsx",
         "apps/web/src/components/reports/reports-analysis-dashboard.tsx",
         "apps/web/src/components/reports/reports-web-document.tsx",
         "apps/web/src/components/reports/web-document/reports-web-document-preparation.tsx",
@@ -1419,7 +1448,6 @@
         "apps/web/src/components/sections/rubriques/annuaire/annuaire-exploration-view.tsx",
         "apps/web/src/components/sections/rubriques/elus-section-overview-panel.tsx",
         "apps/web/src/components/sections/rubriques/elus-section.tsx",
-        "apps/web/src/components/sections/rubriques/feedback/feedback-header.tsx",
         "apps/web/src/components/sections/rubriques/feedback/questionnaire-card.tsx",
         "apps/web/src/components/sections/rubriques/funding-section.tsx",
         "apps/web/src/components/sections/rubriques/gamification/gamification-catalog-panel.tsx",
@@ -1461,6 +1489,8 @@
         "apps/web/src/components/spogomi/spogomi-practical-information.tsx",
         "apps/web/src/components/spogomi/spogomi-preparation-workspace-view.tsx",
         "apps/web/src/components/spogomi/spogomi-public-results.tsx",
+        "apps/web/src/components/spogomi/spogomi-public-teams-section.tsx",
+        "apps/web/src/components/spogomi/spogomi-quiz-inspection-panel.tsx",
         "apps/web/src/components/spogomi/spogomi-referee-application-card.tsx",
         "apps/web/src/components/spogomi/spogomi-registration-quiz.tsx",
         "apps/web/src/components/spogomi/spogomi-registration-readiness-card.tsx",
@@ -1475,6 +1505,7 @@
         "apps/web/src/components/ui/permission-error-state.tsx"
       ],
       "tests": [
+        "apps/web/src/components/ui/cmm-card.behavior.test.tsx",
         "apps/web/src/components/ui/cmm-card.test.tsx"
       ],
       "surfaceBoundary": "web"
@@ -1551,12 +1582,12 @@
       "colocatedTest": "apps/web/src/components/ui/cmm-disclosure.test.tsx",
       "consumers": [
         "apps/web/src/app/conditions-generales-utilisation/legal-accordion.tsx",
+        "apps/web/src/components/accueil/accueil-community-credibility-panel.tsx",
         "apps/web/src/components/actions/action-creation-legal-panel.tsx",
-        "apps/web/src/components/actions/action-declaration/before/action-before-verification-section.tsx",
+        "apps/web/src/components/actions/action-declaration/before/action-schedule-weather.tsx",
         "apps/web/src/components/actions/action-declaration/before/identity-and-sharing-section.tsx",
         "apps/web/src/components/actions/action-declaration/before/planned-action-location-section.tsx",
         "apps/web/src/components/actions/action-declaration/before/planned-action-schedule-fields.tsx",
-        "apps/web/src/components/actions/action-declaration/before/planned-action-volunteer-section.tsx",
         "apps/web/src/components/actions/action-declaration/before/planned-action-waste-section.tsx",
         "apps/web/src/components/actions/action-declaration/before/preparation-accessibility-fields.tsx",
         "apps/web/src/components/actions/action-declaration/before/preparation-and-safety-section.tsx",
@@ -1572,6 +1603,7 @@
         "apps/web/src/components/gamification/leaderboard-panel.tsx",
         "apps/web/src/components/learn/learn-national-context-section.tsx",
         "apps/web/src/components/learn/learn-practice-theme-selection.tsx",
+        "apps/web/src/components/reports/reports-analysis-dashboard.tsx",
         "apps/web/src/components/sections/rubriques/annuaire/annuaire-directory-catalog.tsx",
         "apps/web/src/components/sections/rubriques/annuaire/annuaire-filters-card.tsx",
         "apps/web/src/components/sections/rubriques/community/community-events-components.tsx",
@@ -1647,6 +1679,7 @@
         "apps/web/src/components/reports/reports-web-document-history-sharing-panel.tsx",
         "apps/web/src/components/reports/web-document/reports-history-action-controls.tsx",
         "apps/web/src/components/reports/web-document/reports-web-document-delivery.tsx",
+        "apps/web/src/components/sections/rubriques/actors-section.tsx",
         "apps/web/src/components/sections/rubriques/annuaire/annuaire-section.tsx",
         "apps/web/src/components/sections/rubriques/annuaire/paris-network-contribution-card.tsx",
         "apps/web/src/components/sections/rubriques/rgpd-request-form.parts.tsx",
@@ -1686,8 +1719,8 @@
         "apps/web/src/components/actions/action-declaration/before/preparation-and-safety-section.tsx",
         "apps/web/src/components/actions/action-declaration/before/preparation-checklist-fields.tsx",
         "apps/web/src/components/actions/action-declaration/before/preparation-equipment-fields.tsx",
+        "apps/web/src/components/actions/action-declaration/before/preparation-equipment-needs-fields.tsx",
         "apps/web/src/components/actions/action-declaration/before/preparation-material-fields.tsx",
-        "apps/web/src/components/actions/action-declaration/before/preparation-planning-fields.tsx",
         "apps/web/src/components/actions/action-declaration/before/preparation-security-fields.tsx",
         "apps/web/src/components/actions/action-declaration/before/terrain-action-section.tsx",
         "apps/web/src/components/actions/action-declaration/operational-route-editor.tsx",
@@ -1729,6 +1762,7 @@
       "variants": [],
       "colocatedTest": null,
       "consumers": [
+        "apps/web/src/app/(app)/estimateur-token-ia/page.tsx",
         "apps/web/src/app/(app)/prints/report/page.tsx",
         "apps/web/src/components/profil/engagement/engagement-dossier-page.tsx",
         "apps/web/src/components/reports/page-sections/reports-page-v2-layout.tsx",
@@ -1755,7 +1789,9 @@
       "consumers": [
         "apps/web/src/app/error/429/page.tsx",
         "apps/web/src/app/not-found.tsx",
+        "apps/web/src/components/actions/action-attendance-teams-editor.tsx",
         "apps/web/src/components/navigation/app-navigation-block-dropdown.tsx",
+        "apps/web/src/components/reports/personal-ai-impact-flow.tsx",
         "apps/web/src/components/spogomi/spogomi-action-info.tsx",
         "apps/web/src/components/spogomi/spogomi-international-content.tsx",
         "apps/web/src/components/spogomi/spogomi-orientation-tabs.tsx",
@@ -1774,20 +1810,16 @@
       "folder": "ui",
       "exports": [
         "CmmPill",
-        "CmmPillGroup",
-        "CmmPillGroupProps",
         "CmmPillProps",
         "PillTone"
       ],
       "propsTypes": [
-        "CmmPillGroupProps",
         "CmmPillProps"
       ],
       "variants": [],
       "colocatedTest": null,
       "consumers": [
         "apps/web/src/components/actions/action-creation-legal-panel.tsx",
-        "apps/web/src/components/actions/action-declaration/before/action-before-verification-section.tsx",
         "apps/web/src/components/actions/action-declaration/before/form-status-views.tsx",
         "apps/web/src/components/actions/action-declaration/before/persistence-status.tsx",
         "apps/web/src/components/actions/action-formalities-qualification-view.tsx"
@@ -1848,6 +1880,7 @@
         "apps/web/src/app/(app)/partners/onboarding/page.tsx",
         "apps/web/src/app/(app)/profil/[profile]/page.tsx",
         "apps/web/src/app/(app)/spogomi/page.tsx",
+        "apps/web/src/app/(app)/spogomi/reglements-documents/page.tsx",
         "apps/web/src/app/(app)/sponsor-portal/page.tsx",
         "apps/web/src/app/conditions-generales-utilisation/page.tsx",
         "apps/web/src/app/contact/page.tsx",
@@ -1907,7 +1940,6 @@
         "apps/web/src/components/sections/rubriques/actors-section-view.tsx",
         "apps/web/src/components/sections/rubriques/climate/climate-section-view.tsx",
         "apps/web/src/components/sections/rubriques/compare-section-view.tsx",
-        "apps/web/src/components/sections/rubriques/elus-section-states.tsx",
         "apps/web/src/components/sections/rubriques/recycling-section.tsx",
         "apps/web/src/components/sections/rubriques/route/route-section.tsx",
         "apps/web/src/components/ui/async-panel-controls.tsx"
@@ -2001,7 +2033,7 @@
       "variants": [],
       "colocatedTest": null,
       "consumers": [
-        "apps/web/src/app/layout.tsx"
+        "apps/web/src/components/layout/root-layout-head.tsx"
       ],
       "tests": [
         "apps/web/src/components/ui/display-mode-initializer.test.ts"
@@ -2047,19 +2079,6 @@
       "surfaceBoundary": "web"
     },
     {
-      "path": "apps/web/src/components/ui/identity-profile-banner.tsx",
-      "folder": "ui",
-      "exports": [
-        "IdentityProfileBanner"
-      ],
-      "propsTypes": [],
-      "variants": [],
-      "colocatedTest": null,
-      "consumers": [],
-      "tests": [],
-      "surfaceBoundary": "web"
-    },
-    {
       "path": "apps/web/src/components/ui/inline-field-error.tsx",
       "folder": "ui",
       "exports": [
@@ -2094,7 +2113,6 @@
       "path": "apps/web/src/components/ui/navigation-grid.tsx",
       "folder": "ui",
       "exports": [
-        "NavigationGrid",
         "NavigationGridItem"
       ],
       "propsTypes": [],
@@ -2148,6 +2166,7 @@
         "apps/web/src/app/(app)/admin/quiz-bank/page.tsx",
         "apps/web/src/app/(app)/admin/services/page.tsx",
         "apps/web/src/app/(app)/dashboard/page.tsx",
+        "apps/web/src/app/(app)/estimateur-token-ia/page.tsx",
         "apps/web/src/app/(app)/missions/[id]/page.tsx",
         "apps/web/src/app/(app)/partners/dashboard/page.tsx",
         "apps/web/src/app/(app)/partners/onboarding/page.tsx",
@@ -2159,6 +2178,7 @@
         "apps/web/src/app/(app)/spogomi/mes-evenements/page.tsx",
         "apps/web/src/app/(app)/spogomi/nouveau/page.tsx",
         "apps/web/src/app/(app)/spogomi/page.tsx",
+        "apps/web/src/app/(app)/spogomi/reglements-documents/page.tsx",
         "apps/web/src/app/(app)/sponsor-portal/page.tsx",
         "apps/web/src/app/admin/brigade-verte/[actionId]/page.tsx",
         "apps/web/src/app/admin/brigade-verte/page.tsx",
@@ -2185,10 +2205,8 @@
         "apps/web/src/components/profil/impact-profile-page.tsx",
         "apps/web/src/components/reports/page-sections/reports-page-v2-layout.tsx",
         "apps/web/src/components/sections/rubriques/connect-section-view.tsx",
-        "apps/web/src/components/sections/rubriques/feedback/feedback-header.tsx",
         "apps/web/src/components/sections/rubriques/feedback/feedback-section-dashboard-header.tsx",
         "apps/web/src/components/sections/rubriques/feedback/feedback-section-discussion.tsx",
-        "apps/web/src/components/sections/rubriques/gamification/gamification-shell.tsx",
         "apps/web/src/components/sections/rubriques/gamification/index.tsx",
         "apps/web/src/components/sections/rubriques/governance-page.tsx",
         "apps/web/src/components/sections/rubriques/methodologie-page-client.tsx",
@@ -2207,6 +2225,23 @@
       ],
       "tests": [
         "apps/web/src/components/ui/page-header.test.tsx"
+      ],
+      "surfaceBoundary": "web"
+    },
+    {
+      "path": "apps/web/src/components/ui/page-palette-initializer.tsx",
+      "folder": "ui",
+      "exports": [
+        "PagePaletteInitializer"
+      ],
+      "propsTypes": [],
+      "variants": [],
+      "colocatedTest": null,
+      "consumers": [
+        "apps/web/src/components/layout/deferred-global-chrome.tsx"
+      ],
+      "tests": [
+        "apps/web/src/components/ui/vibrant-background.behavior.test.tsx"
       ],
       "surfaceBoundary": "web"
     },
@@ -2407,13 +2442,13 @@
       "folder": "ui",
       "exports": [
         "SitePreferencesProvider",
+        "useOptionalSiteLocale",
         "useSitePreferences"
       ],
       "propsTypes": [],
       "variants": [],
       "colocatedTest": null,
       "consumers": [
-        "apps/web/src/app/layout.tsx",
         "apps/web/src/app/learn/bonnes-pratiques/client.tsx",
         "apps/web/src/app/learn/comprendre/client.tsx",
         "apps/web/src/app/learn/ressources/learn-ressources-client.tsx",
@@ -2421,8 +2456,11 @@
         "apps/web/src/components/account/account-identity-chip.tsx",
         "apps/web/src/components/account/account-settings-section.tsx",
         "apps/web/src/components/account/use-account-setup-controller.ts",
+        "apps/web/src/components/accueil/accueil-community-credibility-panel.tsx",
         "apps/web/src/components/accueil/accueil-hero.tsx",
         "apps/web/src/components/actions/action-creation-shell.tsx",
+        "apps/web/src/components/actions/action-declaration/before/personal-ai-cleanwalk-prefill.tsx",
+        "apps/web/src/components/actions/action-history-context-link.tsx",
         "apps/web/src/components/actions/actions-history-list.tsx",
         "apps/web/src/components/actions/operation-audit-timeline.tsx",
         "apps/web/src/components/admin/creator-inbox/use-creator-inbox.ts",
@@ -2433,9 +2471,12 @@
         "apps/web/src/components/chat/topic-network-graph.tsx",
         "apps/web/src/components/chat/ui/chat-message-item.tsx",
         "apps/web/src/components/dashboard/dashboard-notifications-section.tsx",
+        "apps/web/src/components/gamification/GamificationCelebrationHost.tsx",
         "apps/web/src/components/gamification/infinite-badges/BadgeModal.tsx",
         "apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx",
         "apps/web/src/components/layout/app-shell-surface.tsx",
+        "apps/web/src/components/layout/deferred-global-chrome.tsx",
+        "apps/web/src/components/layout/root-layout-providers.tsx",
         "apps/web/src/components/learn/environmental-policy-explorer.tsx",
         "apps/web/src/components/learn/giac-content.tsx",
         "apps/web/src/components/learn/impact-order-of-magnitude.tsx",
@@ -2455,6 +2496,7 @@
         "apps/web/src/components/reports/admin-workflow/step-filter.tsx",
         "apps/web/src/components/reports/admin-workflow/step-journal.tsx",
         "apps/web/src/components/reports/admin-workflow/step-preview.tsx",
+        "apps/web/src/components/reports/reports-analysis-dashboard.tsx",
         "apps/web/src/components/sections/rubriques/actors-section.tsx",
         "apps/web/src/components/sections/rubriques/annuaire/annuaire-section.tsx",
         "apps/web/src/components/sections/rubriques/climate/climate-section.tsx",
@@ -2463,7 +2505,6 @@
         "apps/web/src/components/sections/rubriques/connect-section.tsx",
         "apps/web/src/components/sections/rubriques/elus-section.tsx",
         "apps/web/src/components/sections/rubriques/feedback-section.tsx",
-        "apps/web/src/components/sections/rubriques/feedback/feedback-header.tsx",
         "apps/web/src/components/sections/rubriques/feedback/questionnaire-card.tsx",
         "apps/web/src/components/sections/rubriques/funding-section.tsx",
         "apps/web/src/components/sections/rubriques/gamification/index.tsx",
@@ -2480,13 +2521,15 @@
         "apps/web/src/components/sections/rubriques/shared.tsx",
         "apps/web/src/components/sections/rubriques/trash-spotter-section.tsx",
         "apps/web/src/components/sections/rubriques/weather/weather-section.tsx",
-        "apps/web/src/components/ui/identity-profile-banner.tsx",
+        "apps/web/src/components/ui/cmm-button.tsx",
         "apps/web/src/components/ui/site-preferences-controls.tsx",
-        "apps/web/src/lib/animations/use-gsap-reveal.ts",
+        "apps/web/src/components/ui/vibrant-background.tsx",
         "apps/web/src/lib/i18n/use-translation.ts"
       ],
       "tests": [
+        "apps/web/src/app/(app)/actions/new/page.test.ts",
         "apps/web/src/components/account/account-settings-section.test.tsx",
+        "apps/web/src/components/actions/action-history-context-link.test.tsx",
         "apps/web/src/components/admin/creator-inbox/use-creator-inbox.test.tsx",
         "apps/web/src/components/admin/role-management-panel.test.tsx",
         "apps/web/src/components/learn/learn-vulgarisation-magnitude-comparator.test.ts",
@@ -2498,6 +2541,7 @@
         "apps/web/src/components/sections/rubriques/section-renderer.contract.test.ts",
         "apps/web/src/components/sections/rubriques/shared.pending.test.ts",
         "apps/web/src/components/sections/rubriques/trash-spotter-section.behavior.test.tsx",
+        "apps/web/src/components/ui/cmm-button.test.tsx",
         "apps/web/src/components/ui/site-preferences-controls.test.tsx",
         "apps/web/src/components/ui/site-preferences.behavior.test.tsx"
       ],
@@ -2721,6 +2765,7 @@
         "apps/web/src/components/actions/action-declaration/before/use-before-action-form.ts"
       ],
       "tests": [
+        "apps/web/src/components/actions/action-declaration/before/planner-form-attachment.behavior.test.tsx",
         "apps/web/src/components/actions/action-declaration/before/preparation-accessibility-fields.behavior.test.tsx",
         "apps/web/src/components/actions/action-declaration/before/preparation-checklist-fields.behavior.test.tsx",
         "apps/web/src/components/actions/action-declaration/before/use-before-action-recovery.test.tsx",
@@ -2993,7 +3038,8 @@
       ],
       "colocalized": true,
       "consumers": [
-        "apps/web/src/components/actions/action-attendance-registry-panel.tsx"
+        "apps/web/src/components/actions/action-attendance-registry-panel.tsx",
+        "apps/web/src/components/actions/action-attendance-team-composition-section.tsx"
       ],
       "tests": [],
       "surfaceBoundary": "web"
@@ -3043,7 +3089,6 @@
       "colocalized": true,
       "consumers": [
         "apps/web/src/components/actions/action-day-view.tsx",
-        "apps/web/src/components/actions/action-declaration/before/action-before-verification-section.tsx",
         "apps/web/src/components/actions/action-declaration/before/preparation-equipment-fields.tsx",
         "apps/web/src/components/sections/rubriques/rejoindre-une-action/rejoindre-un-formulaire-section.practical-info.tsx"
       ],
@@ -3984,21 +4029,6 @@
       "surfaceBoundary": "web"
     },
     {
-      "path": "apps/web/src/lib/animations/use-gsap-reveal.ts",
-      "hooks": [
-        "useGsapReveal"
-      ],
-      "colocalized": true,
-      "consumers": [
-        "apps/web/src/components/accueil/accueil-community-credibility-reveal.tsx",
-        "apps/web/src/components/dashboard/dashboard-entrance.tsx"
-      ],
-      "tests": [
-        "apps/web/src/lib/animations/use-gsap-reveal.test.ts"
-      ],
-      "surfaceBoundary": "web"
-    },
-    {
       "path": "apps/web/src/lib/auth/use-effective-auth-state.tsx",
       "hooks": [
         "useEffectiveAuthState"
@@ -4162,7 +4192,6 @@
         "DEFAULT_COUNTRY_CODE",
         "GreaterParisLocationPreference",
         "ISO_3166_ALPHA_2_CODES",
-        "TERRITORY_PREFERENCES_METADATA_KEY",
         "TerritoryLocationLevel",
         "TerritoryLocationPreference",
         "TerritoryLocationSelection",

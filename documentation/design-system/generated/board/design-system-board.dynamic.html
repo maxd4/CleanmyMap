@@ -1332,7 +1332,7 @@
         </article>
         <article class="stat">
           <div class="k">UI</div>
-          <div class="v">18</div>
+          <div class="v">17</div>
           <div class="d">Boutons, champs, navbar, cards et états.</div>
         </article>
         <article class="hero-source">
@@ -1779,7 +1779,7 @@
     "surface": "bg-[rgba(0,18,32,0.78)] backdrop-blur-xl",
     "surfaceMuted": "bg-[rgba(0,12,22,0.55)] backdrop-blur-md",
     "borderStrong": "border-sky-400/38",
-    "summary": "Carte des actions, Méthodologie, Rapports d'impact, Progression et badges",
+    "summary": "Carte des actions, Méthodologie, Rapports d'impact, Estimateur token IA",
     "items": [
       {
         "label": "Carte des actions",
@@ -1798,6 +1798,13 @@
       {
         "label": "Rapports d'impact",
         "route": "/reports",
+        "sourceCategory": "Analyse & Contexte",
+        "exposedBlock": "Cartographie & Impact",
+        "meta": "Analyse & Contexte / Cartographie & Impact"
+      },
+      {
+        "label": "Estimateur token IA",
+        "route": "/estimateur-token-ia",
         "sourceCategory": "Analyse & Contexte",
         "exposedBlock": "Cartographie & Impact",
         "meta": "Analyse & Contexte / Cartographie & Impact"
@@ -1865,14 +1872,21 @@
     "surface": "bg-[rgba(255,249,217,0.94)] backdrop-blur-xl",
     "surfaceMuted": "bg-[rgba(255,238,188,0.84)] backdrop-blur-md",
     "borderStrong": "border-amber-300",
-    "summary": "Vulgarisation, S'entraîner, Bonnes pratiques",
+    "summary": "Comprendre, Bonnes pratiques, S'entraîner, École et ateliers pédagogiques",
     "items": [
       {
-        "label": "Vulgarisation",
+        "label": "Comprendre",
         "route": "/learn/comprendre",
         "sourceCategory": "Analyse & Contexte",
         "exposedBlock": "Apprendre",
         "meta": "Analyse & Contexte / Apprendre"
+      },
+      {
+        "label": "Bonnes pratiques",
+        "route": "/learn/bonnes-pratiques",
+        "sourceCategory": "Guide & Outils",
+        "exposedBlock": "Apprendre",
+        "meta": "Guide & Outils / Apprendre"
       },
       {
         "label": "S'entraîner",
@@ -1882,8 +1896,8 @@
         "meta": "Guide & Outils / Apprendre"
       },
       {
-        "label": "Bonnes pratiques",
-        "route": "/learn/bonnes-pratiques",
+        "label": "École et ateliers pédagogiques",
+        "route": "/learn/ecole",
         "sourceCategory": "Guide & Outils",
         "exposedBlock": "Apprendre",
         "meta": "Guide & Outils / Apprendre"
@@ -1930,7 +1944,7 @@
       ],
       [
         "--glass-bg",
-        "rgba(255, 255, 255, 0.7)"
+        "var(--bg-elevated)"
       ]
     ]
   },

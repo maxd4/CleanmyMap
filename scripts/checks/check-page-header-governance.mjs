@@ -39,6 +39,7 @@ const rawH1Allowlist = new Map([
   ["apps/web/src/lib/actions/exports/export-form-pdf.ts", "PDF/export renderer"],
   ["apps/web/src/lib/pdf-export/generate-pdf-html.ts", "PDF/export renderer"],
   ["apps/web/src/lib/pdf-export/official-report-html.ts", "PDF/export renderer"],
+  ["apps/web/src/app/preview/actions/new/page.tsx", "QA preview tool heading"],
 ]);
 
 const forbiddenTypographyClass = /(?:^|\s)(?:text-|font-|leading-|tracking-|max-w-|whitespace-|line-clamp-)/;

@@ -204,6 +204,7 @@ nouvelle variante de `PageHeader`.
 | état du formulaire de déclaration | Message de statut remplaçant le formulaire, pas un titre de route | `components/actions/action-declaration/before/form-status-views.tsx` |
 | rendu PDF et rapports exportés | Titres du document généré hors DOM de page interactive | `components/reports/web-document/report-cover-sections.tsx`, `components/sections/rubriques/route/route-pdf-export.ts`, `lib/pdf-export/` |
 | refus d'accès partenaire | Titre local à l'état d'accès refusé de la route partenaires | `app/(app)/partners/dashboard/page.tsx` |
+| `/preview/actions/new` | Titre dédié à l'outil QA local de prévisualisation du formulaire | `app/preview/actions/new/page.tsx` |
 
 Les exceptions sont gardées dans l'allowlist du garde-fou `check:page-header`.
 Toute nouvelle exception doit être ajoutée ici et dans ce garde-fou avec une
