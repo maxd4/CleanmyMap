@@ -1276,9 +1276,9 @@ test("rebuilds and fully revalidates a candidate after a concurrent disjoint par
       }
       return commitCandidate(options);
     },
-    publishMain: async ({ expectedRemoteSha }) => {
+    publishMain: async ({ expectedCandidateSha, expectedRemoteSha }) => {
       publishedParents.push(expectedRemoteSha);
-      return execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+      return expectedCandidateSha;
     },
   });
 

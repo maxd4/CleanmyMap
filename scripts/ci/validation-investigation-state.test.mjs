@@ -19,24 +19,27 @@ import { CANDIDATE_FAMILIES, createCandidateMaterialization } from "./candidate-
 
 const signature = { phase: "test", scenario: "route › loads", file: "e2e/route.spec.ts", line: 42, assertion: "Expected: 200", expected: "200", actual: "500", code: "ASSERTION", category: "assertion" };
 
-test("publication budget persists across processes and changes only for a different candidate or base", (t) => {
+test("publication budget persists across processes, base advances, and technical candidate changes without resetting", (t) => {
   const root = fixture(t);
   const moduleUrl = new URL("./validation-investigation-state.mjs", import.meta.url).href;
-  const run = (candidate, base, limit) => {
+  const run = (candidate, base, limit, technicalCandidate = "") => {
     const code = `import { reservePublicationAttempt } from ${JSON.stringify(moduleUrl)};
       console.log(JSON.stringify(reservePublicationAttempt({ repositoryRoot: process.env.CMM_TEST_ROOT,
-        candidateSha: process.env.CMM_TEST_CANDIDATE, baseSha: process.env.CMM_TEST_BASE, maxAttempts: Number(process.env.CMM_TEST_LIMIT) })));`;
+        candidateSha: process.env.CMM_TEST_CANDIDATE, baseSha: process.env.CMM_TEST_BASE, maxAttempts: Number(process.env.CMM_TEST_LIMIT),
+        ...(process.env.CMM_TEST_TECH ? { technicalCandidateSha: process.env.CMM_TEST_TECH } : {}) })));`;
     return spawnSync(process.execPath, ["--input-type=module", "-e", code], { encoding: "utf8", env: {
-      ...process.env, CMM_TEST_ROOT: root, CMM_TEST_CANDIDATE: candidate, CMM_TEST_BASE: base, CMM_TEST_LIMIT: String(limit),
+      ...process.env, CMM_TEST_ROOT: root, CMM_TEST_CANDIDATE: candidate, CMM_TEST_BASE: base, CMM_TEST_LIMIT: String(limit), CMM_TEST_TECH: technicalCandidate,
     } });
   };
-  assert.deepEqual(reservePublicationAttempt({ repositoryRoot: root, candidateSha: "task", baseSha: "base", maxAttempts: 2 }), { attempt: 1, limit: 2 });
-  assert.deepEqual(JSON.parse(run("task", "base", 5).stdout), { attempt: 2, limit: 2 });
-  const exhausted = run("task", "base", 5);
-  assert.notEqual(exhausted.status, 0);
-  assert.match(exhausted.stderr, /PUBLISH_ATTEMPT_BUDGET_EXHAUSTED/);
-  assert.deepEqual(JSON.parse(run("task", "new-base", 2).stdout), { attempt: 1, limit: 2 });
-  assert.deepEqual(JSON.parse(run("new-task", "base", 2).stdout), { attempt: 1, limit: 2 });
+  assert.deepEqual(reservePublicationAttempt({ repositoryRoot: root, candidateSha: "task", baseSha: "base-1", maxAttempts: 2, technicalCandidateSha: "tech-1" }), { attempt: 1, limit: 2 });
+  assert.deepEqual(JSON.parse(run("task", "base-2", 5, "tech-2").stdout), { attempt: 2, limit: 2 });
+  const exhaustedSameBase = run("task", "base-2", 5, "tech-2");
+  assert.notEqual(exhaustedSameBase.status, 0);
+  assert.match(exhaustedSameBase.stderr, /PUBLISH_ATTEMPT_BUDGET_EXHAUSTED/);
+  const exhaustedNewBase = run("task", "base-3", 2, "tech-3");
+  assert.notEqual(exhaustedNewBase.status, 0);
+  assert.match(exhaustedNewBase.stderr, /PUBLISH_ATTEMPT_BUDGET_EXHAUSTED/);
+  assert.deepEqual(JSON.parse(run("new-task", "base-1", 2).stdout), { attempt: 1, limit: 2 });
   assert.throws(() => reservePublicationAttempt({ repositoryRoot: root, candidateSha: "", baseSha: "base", maxAttempts: 2 }), /IDENTITY_INVALID/);
 });
 

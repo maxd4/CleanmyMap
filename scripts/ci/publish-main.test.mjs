@@ -221,6 +221,19 @@ test("publication retry exhaustion survives a new publisher invocation", async (
   assert.equal(pushCalls(fake).length, 2, "restarting the command must not reset the budget");
 });
 
+test("publication retry exhaustion survives foreign remote base advances across invocations", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-publish-foreign-budget-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const first = fakeGit({ remote: "base-1", parents: { candidate: "base-1" }, pushResults: [{ status: 1, stdout: "", stderr: "rejected non-fast-forward" }] });
+  const options = { repositoryRoot: root, attributedCandidateSha: "candidate", runGitCommand: first.runGitCommand, maxAttempts: 2, sleep: async () => {}, reserveAttempt: reservePublicationAttempt };
+  await assert.rejects(publishMain(options), /failed|exhausted|budget/i);
+  assert.equal(pushCalls(first).length, 2);
+
+  const second = fakeGit({ remote: "base-2", parents: { candidate: "base-2" } });
+  await assert.rejects(publishMain({ ...options, runGitCommand: second.runGitCommand }), /PUBLISH_ATTEMPT_BUDGET_EXHAUSTED/);
+  assert.equal(pushCalls(second).length, 0, "a foreign remote base advance must not reset the lot push budget");
+});
+
 test("reconciliation retry exhaustion survives restarting before any push", async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-reconcile-budget-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -1150,7 +1163,7 @@ test("refuses a merge candidate when the mandatory attribution registry is unava
       acquireFinalizationLock: () => ({ token: "fixture-lock", release() {} }),
       log: (message) => publisherLogs.push(message),
     }), /ENOTDIR|PUBLISH_ATTRIBUTION/);
-    assert.deepEqual(publisherLogs, []);
+    assert.deepEqual(publisherLogs, [`SESSION_CANDIDATE_SHA: ${localSha}; ATTRIBUTED_COMMITS: ${localSha}`]);
     assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), localSha);
     assert.equal(execFileSync("git", ["rev-parse", "origin/main"], { cwd: root, encoding: "utf8" }).trim(), remoteSha);
     assert.equal(fs.readFileSync(path.join(root, "README.md"), "utf8"), "unstaged foreign\n");

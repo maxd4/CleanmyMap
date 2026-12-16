@@ -326,17 +326,21 @@ export function reservePublicationAttempt({ repositoryRoot = process.cwd(), stat
     throw new Error("PUBLISH_ATTEMPT_IDENTITY_INVALID: candidate, base and a positive limit are required.");
   }
   if (!["push", "reconcile"].includes(operation)) throw new Error("PUBLISH_ATTEMPT_IDENTITY_INVALID: unknown operation.");
-  const signature = { category: "publication", operation, candidateSha, baseSha };
+  const signature = { category: "publication", operation, candidateSha, baseSha, ...(technicalCandidateSha ? { technicalCandidateSha } : {}) };
   const signatureId = createInvestigationSignatureId(signature);
   return mutateState(repositoryRoot, stateFile, (state) => {
-    const previous = state.attempts.filter((entry) => entry.kind === "attempt" && entry.signatureId === signatureId);
+    const previous = state.attempts.filter((entry) => entry.kind === "attempt"
+      && entry.signature?.category === "publication"
+      && entry.signature?.operation === operation
+      && entry.signature?.candidateSha === candidateSha);
     const limit = Math.min(maxAttempts, ...previous.map((entry) => entry.attemptLimit ?? maxAttempts));
     if (previous.length >= limit) {
       throw new Error(`PUBLISH_ATTEMPT_BUDGET_EXHAUSTED: ${candidateSha} against ${baseSha} (${previous.length}/${limit}).`);
     }
     state.attempts.push({ kind: "attempt", timestamp: new Date().toISOString(), signatureId, signature,
       candidate: { sha: candidateSha, scope: "PUSH_CANDIDATE" }, attemptLimit: limit,
-      ...(operation === "reconcile" ? { technicalCandidateSha: technicalCandidateSha ?? candidateSha, attributedCommitShas } : {}),
+      ...(technicalCandidateSha ? { technicalCandidateSha } : {}),
+      ...(attributedCommitShas?.length ? { attributedCommitShas } : {}),
       relevantFingerprint: signatureId, fingerprintScope: "PUSH_CANDIDATE", relevantFiles: [],
       hypothesisVerified: [], corrections: [], result: "PUBLICATION_ATTEMPT", nextAction: "Inspect the publication result." });
     return { write: true, value: { attempt: previous.length + 1, limit } };

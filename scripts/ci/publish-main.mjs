@@ -1149,7 +1149,14 @@ export async function publishMain({
         throw new Error("PUBLISH_PUSH_DESTINATION_CHANGED: origin push destination changed during authorization verification.");
       }
       const pushStartedAt = performance.now();
-      reserveAttempt({ repositoryRoot, candidateSha: publishSha, baseSha: remoteSha, maxAttempts });
+      reserveAttempt({
+        repositoryRoot,
+        candidateSha: sessionCandidateSha,
+        baseSha: remoteSha,
+        maxAttempts,
+        technicalCandidateSha: publishSha,
+        attributedCommitShas: sessionCommitShas,
+      });
       const push = runGitCommand(["push", "origin", `${publishSha}:refs/heads/main`]);
       logElapsed("PUBLISH_PUSH_WITH_HOOKS", pushStartedAt);
       const pushOutput = `${push.stdout ?? ""}\n${push.stderr ?? ""}`;
