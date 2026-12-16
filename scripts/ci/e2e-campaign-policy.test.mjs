@@ -28,6 +28,36 @@ test("only explicit owner dispatch authorization permits a browser during suspen
   assert.doesNotThrow(() => assertE2eCampaignAllowed({}, "2027-03-14T00:00:00Z"));
 });
 
+test("suspension boundaries are evaluated in UTC and invalid dates fail closed", () => {
+  assert.equal(resolveE2eCampaignPolicy({ eventName: "push", now: "2026-12-13T00:30:00+01:00" }).suspended, false);
+  assert.equal(resolveE2eCampaignPolicy({ eventName: "push", now: "2026-12-13T01:00:00+01:00" }).suspended, true);
+  assert.equal(resolveE2eCampaignPolicy({ eventName: "push", now: "2027-03-14T13:59:59+14:00" }).suspended, true);
+  assert.equal(resolveE2eCampaignPolicy({ eventName: "push", now: "2027-03-14T14:00:00+14:00" }).suspended, false);
+  assert.throws(() => resolveE2eCampaignPolicy({ eventName: "push", now: "not-a-date" }), /valid date/);
+});
+
+test("authorization is a non-empty string scoped only to workflow dispatch", () => {
+  for (const ownerAuthorization of [undefined, "", " \t ", 1, {}, ["owner request"]]) {
+    assert.equal(resolveE2eCampaignPolicy({ eventName: "workflow_dispatch", now: during, ownerAuthorization }).suspended, true);
+  }
+  for (const eventName of ["push", "pull_request", "schedule", "workflow_run"]) {
+    assert.equal(resolveE2eCampaignPolicy({ eventName, now: during, ownerAuthorization: "owner request" }).suspended, true);
+  }
+  assert.equal(resolveE2eCampaignPolicy({ eventName: "workflow_dispatch", now: during, ownerAuthorization: "owner request" }).suspended, false);
+  assert.throws(() => assertE2eCampaignAllowed({ CMM_E2E_OWNER_AUTHORIZATION: 1 }, during), /SUSPENDED \/ NOT_RUN/);
+});
+
+test("policy result never reports a suspended campaign as planned or successful", () => {
+  const suspended = resolveE2eCampaignPolicy({ eventName: "workflow_dispatch", now: during });
+  assert.deepEqual({ suspended: suspended.suspended, campaignStatus: suspended.campaignStatus, e2eStatus: suspended.e2eStatus }, {
+    suspended: true, campaignStatus: "SUSPENDED", e2eStatus: "NOT_RUN",
+  });
+  const resumed = resolveE2eCampaignPolicy({ eventName: "push", now: "2027-03-14T00:00:00Z" });
+  assert.deepEqual({ suspended: resumed.suspended, campaignStatus: resumed.campaignStatus, e2eStatus: resumed.e2eStatus }, {
+    suspended: false, campaignStatus: "PLANNED", e2eStatus: null,
+  });
+});
+
 test("workflow verifies the dispatch owner and local browser entry points use the guard", () => {
   const workflow = read(".github/workflows/e2e-supabase.yml");
   assert.match(workflow, /github\.actor == github\.repository_owner && github\.triggering_actor == github\.repository_owner && inputs\.owner_e2e_authorization/);

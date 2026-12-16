@@ -18,5 +18,7 @@ test("SPOGOMI Cachan integration consumes the canonical fixture and real browser
   assert.match(source, /\/api\/spogomi\/events/);
   assert.match(source, /chromium\.launch/);
   assert.match(source, /export\.xlsx/);
-  assert.match(source, /EXECUTED_SPOGOMI_INTEGRATION/);
+  assert.match(source, /EXECUTED_SPOGOMI_BUSINESS_INTEGRATION/);
+  assert.doesNotMatch(source, /EXECUTED_SPOGOMI_INTEGRATION/,
+    "the test must follow the current business integration marker, not accept the retired marker");
 });

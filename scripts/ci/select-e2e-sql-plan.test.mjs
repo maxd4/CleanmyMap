@@ -117,6 +117,96 @@ test("weekly, manual and targeted campaigns require explicit owner authorization
   }
 });
 
+test("automatic, pull request, scheduled and retry paths stay suspended while SQL remains selectable", () => {
+  const e2ePaths = [
+    "e2e/action-sharing.spec.ts",
+    "e2e/spogomi-cachan-integration.mjs",
+    "e2e/dashboard-clerk-validation.test.ts",
+  ];
+  for (const eventName of ["push", "pull_request", "schedule", "workflow_run"]) {
+    for (const changedE2eFile of e2ePaths) {
+      const plan = planE2eAndSql({
+        eventName,
+        validationMode: "DEVELOPMENT",
+        changedFiles: [changedE2eFile, "apps/web/supabase/tests/spogomi-team-referees.pgtap.sql"],
+        activeE2eFiles: e2ePaths,
+        now: "2027-02-01T12:00:00Z",
+      });
+      assert.equal(plan.e2e_campaign_status, "SUSPENDED", `${eventName} ${changedE2eFile}`);
+      assert.equal(plan.e2e_status, "NOT_RUN");
+      assert.equal(plan.e2e_should_run, false);
+      assert.equal(plan.run_persistent_e2e, false);
+      assert.equal(plan.run_spogomi_browser, false);
+      assert.equal(plan.playwright_projects, "");
+      assert.equal(plan.playwright_test_files, "");
+      assert.equal(plan.sql_should_run, true, "independent SQL proof selection must survive browser suspension");
+      if (eventName === "schedule") assert.equal(plan.validate_all_sql, true);
+      else assert.ok(plan.sql_proof_targets.includes("spogomi-team-referees.pgtap.sql"));
+    }
+  }
+
+  const manual = planE2eAndSql({
+    eventName: "workflow_dispatch",
+    validationMode: "DEVELOPMENT",
+    targetE2eFiles: ["e2e/action-sharing.spec.ts"],
+    activeE2eFiles: ["e2e/action-sharing.spec.ts"],
+    now: "2027-02-01T12:00:00Z",
+  });
+  assert.equal(manual.e2e_campaign_status, "SUSPENDED");
+  assert.equal(manual.e2e_status, "NOT_RUN");
+  assert.equal(manual.run_persistent_e2e, false);
+  assert.equal(manual.playwright_projects, "");
+  assert.equal(manual.sql_should_run, false);
+});
+
+test("only an explicitly authorized targeted DEVELOPMENT dispatch resumes the selected browser", () => {
+  for (const ownerE2eAuthorization of [undefined, "", " \t ", 1, {}, ["owner request"]]) {
+    const plan = planE2eAndSql({
+      eventName: "workflow_dispatch",
+      validationMode: "DEVELOPMENT",
+      targetE2eFiles: ["e2e/action-sharing.spec.ts"],
+      activeE2eFiles: ["e2e/action-sharing.spec.ts"],
+      ownerE2eAuthorization,
+      now: "2027-02-01T12:00:00Z",
+    });
+    assert.equal(plan.e2e_campaign_status, "SUSPENDED");
+    assert.equal(plan.e2e_status, "NOT_RUN");
+    assert.equal(plan.run_persistent_e2e, false);
+    assert.equal(plan.sql_should_run, false);
+  }
+
+  const authorized = planE2eAndSql({
+    eventName: "workflow_dispatch",
+    validationMode: "DEVELOPMENT",
+    targetE2eFiles: ["e2e/action-sharing.spec.ts"],
+    activeE2eFiles: ["e2e/action-sharing.spec.ts"],
+    ownerE2eAuthorization: "owner request for E2E",
+    now: "2027-02-01T12:00:00Z",
+  });
+  assert.equal(authorized.e2e_campaign_status, "");
+  assert.equal(authorized.run_persistent_e2e, true);
+  assert.equal(authorized.playwright_test_files, "e2e/action-sharing.spec.ts");
+  assert.equal(authorized.sql_should_run, false);
+});
+
+test("SQL-only manual proofs remain independent of E2E authorization and suspension", () => {
+  const target = "apps/web/supabase/tests/spogomi-team-referees.sql";
+  for (const ownerE2eAuthorization of [undefined, "owner request for E2E"]) {
+    const plan = planE2eAndSql({
+      eventName: "workflow_dispatch",
+      validationMode: "DEVELOPMENT",
+      targetSqlFiles: [target],
+      ownerE2eAuthorization,
+      now: "2027-02-01T12:00:00Z",
+    });
+    assert.equal(plan.sql_should_run, true);
+    assert.equal(plan.sql_proof_targets, target);
+    assert.equal(plan.e2e_should_run, false);
+    assert.equal(plan.run_persistent_e2e, false);
+    assert.equal(plan.run_spogomi_browser, false);
+  }
+});
+
 test("push automatic campaigns resume after the suspension window", () => {
   const plan = planE2eAndSql({
     eventName: "push",

@@ -159,7 +159,10 @@ test("missing or production Clerk credentials fail closed without logging values
   }));
 
   const helper = read("e2e/run-github-actions-persistent.mjs");
-  assert.match(helper, /async function runPersistentE2E\(\)\s*\{\s*assertClerkDevelopmentSecrets\(\);/);
+  assert.match(helper, /async function runPersistentE2E\(\)\s*\{\s*assertE2eCampaignAllowed\(\);\s*assertClerkDevelopmentSecrets\(\);/,
+    "the suspension guard must reject a direct runner invocation before Clerk credential validation or setup");
+  assert.match(helper, /if \(process\.argv\.includes\("require-clerk"\)\)\s*\{\s*assertClerkDevelopmentSecrets\(\);/,
+    "the workflow's credential preflight must remain independent and fail closed");
   assert.doesNotMatch(helper, /console\.(?:log|error)\([^\n]*(?:TOKEN|KEY|credential)/i);
 });
 
