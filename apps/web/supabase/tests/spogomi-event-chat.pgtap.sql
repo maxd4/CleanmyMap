@@ -1,5 +1,5 @@
 begin;
-select plan(43);
+select plan(56);
 
 select has_column('public', 'app_messages', 'spogomi_event_id', 'event id is stored on canonical chat messages');
 select has_column('public', 'app_messages', 'spogomi_room', 'room is stored on canonical chat messages');
@@ -34,6 +34,8 @@ select lives_ok($$insert into public.actions (id, created_by_clerk_id, action_da
 );
 select lives_ok($$insert into public.profiles (id, display_name, role_label) values
   ('chat-fixture-member', 'Chat fixture member', 'benevole'),
+  ('chat-fixture-other', 'Chat fixture other', 'benevole'),
+  ('chat-fixture-revoked', 'Chat fixture revoked', 'benevole'),
   ('chat-fixture-admin', 'Chat fixture admin', 'admin')
 on conflict (id) do nothing$$,
   'synthetic chat profiles can be created'
@@ -63,6 +65,8 @@ set local role postgres;
 
 select lives_ok($$insert into public.spogomi_participants (event_id, external_reference, display_name, registration_status, account_link_status, clerk_id) values
   ('b1000000-0000-4000-8000-000000000001', 'chat-e1-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
+  ('b1000000-0000-4000-8000-000000000001', 'chat-e1-other', 'Other', 'registered', 'verified', 'chat-fixture-other'),
+  ('b1000000-0000-4000-8000-000000000001', 'chat-e1-revoked', 'Revoked', 'registered', 'verified', 'chat-fixture-revoked'),
   ('b1000000-0000-4000-8000-000000000002', 'chat-e2-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
   ('b1000000-0000-4000-8000-000000000003', 'chat-draft-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
   ('b1000000-0000-4000-8000-000000000004', 'chat-cancelled-member', 'Member', 'registered', 'verified', 'chat-fixture-member'),
@@ -106,8 +110,25 @@ select isnt(public.send_spogomi_chat_message_for_server('chat-fixture-member', '
 select isnt(public.send_spogomi_chat_message_for_server('chat-fixture-member', 'b1000000-0000-4000-8000-000000000002', 'general', 'second event text'), null, 'same member can post to second event without sharing scope');
 select is(jsonb_array_length(public.read_spogomi_chat_room_for_server('chat-fixture-member', 'b1000000-0000-4000-8000-000000000001', 'general')->'messages'), 1, 'room read returns only its event and room');
 select is(jsonb_array_length(public.read_spogomi_chat_room_for_server('chat-fixture-member', 'b1000000-0000-4000-8000-000000000002', 'general')->'messages'), 1, 'same room in another event has separate history');
+select is(public.read_spogomi_chat_room_for_server('chat-fixture-member', 'b1000000-0000-4000-8000-000000000001', 'coordination')->'messages'->0->>'content', 'coordination text', 'coordination room only returns coordination messages');
+select is(public.read_spogomi_chat_room_for_server('chat-fixture-member', 'b1000000-0000-4000-8000-000000000001', 'teams')->'messages'->0->>'content', 'teams text', 'teams room only returns teams messages');
+select is(jsonb_array_length(public.read_spogomi_chat_room_for_server('chat-fixture-member', 'b1000000-0000-4000-8000-000000000001', 'general', null, null, 'general')->'messages'), 1, 'room search matches messages in the selected room');
+select is(jsonb_array_length(public.read_spogomi_chat_room_for_server('chat-fixture-member', 'b1000000-0000-4000-8000-000000000001', 'general', null, null, 'second event')->'messages'), 0, 'room search does not leak messages from another event');
+select is(jsonb_array_length(public.list_spogomi_chat_events_for_server('chat-fixture-other', null)->'events'), 1, 'second user sees only the event where they are verified and registered');
+select is(public.spogomi_chat_event_for_server('chat-fixture-other', 'b1000000-0000-4000-8000-000000000002'), null, 'second user cannot resolve an event they did not join');
+select is(public.read_spogomi_chat_room_for_server('chat-fixture-other', 'b1000000-0000-4000-8000-000000000002', 'general'), null, 'second user cannot read another event room');
+select is(public.send_spogomi_chat_message_for_server('chat-fixture-other', 'b1000000-0000-4000-8000-000000000002', 'general', 'cross-event denied'), null, 'second user cannot post to another event room');
+select isnt(public.send_spogomi_chat_message_for_server('chat-fixture-revoked', 'b1000000-0000-4000-8000-000000000001', 'general', 'before withdraw'), null, 'registered user can post before withdrawal');
+reset role;
+set local role postgres;
+update public.spogomi_participants set registration_status = 'withdrawn' where external_reference = 'chat-e1-revoked';
+set local role service_role;
+select is(public.spogomi_chat_event_for_server('chat-fixture-revoked', 'b1000000-0000-4000-8000-000000000001'), null, 'withdrawal revokes event resolution');
+select is(jsonb_array_length(public.list_spogomi_chat_events_for_server('chat-fixture-revoked', null)->'events'), 0, 'withdrawal removes event from directory');
+select is(public.read_spogomi_chat_room_for_server('chat-fixture-revoked', 'b1000000-0000-4000-8000-000000000001', 'general'), null, 'withdrawal revokes room read access');
+select is(public.send_spogomi_chat_message_for_server('chat-fixture-revoked', 'b1000000-0000-4000-8000-000000000001', 'general', 'after withdraw'), null, 'withdrawal revokes room write access');
 select is(public.read_spogomi_chat_room_for_server('chat-fixture-member', 'b1000000-0000-4000-8000-000000000001', 'general', null, gen_random_uuid(), null), null, 'unpaired pagination cursor is rejected');
-select is((select count(*) from public.app_messages where channel_type = 'spogomi_event'), 4::bigint, 'four event messages stored in existing app_messages only');
+select is((select count(*) from public.app_messages where channel_type = 'spogomi_event'), 5::bigint, 'five event messages stored in existing app_messages only');
 
 reset role;
 alter table public.app_messages disable trigger reject_legacy_spogomi_chat_insert;

@@ -114,4 +114,36 @@ describe("/api/chat/spogomi", () => {
     mocks.rpc.mockResolvedValueOnce({ data: "not-a-uuid", error: null });
     expect((await POST(new Request("http://localhost/api/chat/spogomi", { method: "POST", body: JSON.stringify({ eventId, room: "general", content: "Salut" }) }))).status).toBe(503);
   });
+
+  it("forwards search and pagination cursors and returns 404 when membership is revoked before insert", async () => {
+    const { GET, POST } = await import("./route");
+    mocks.rpc.mockResolvedValueOnce({
+      data: {
+        event: { id: eventId, name: "Collecte", state: "registration_open", startsAt: "2026-01-01T00:00:00Z" },
+        messages: [],
+        nextCursor: null,
+      },
+      error: null,
+    });
+    const beforeAt = "2026-11-20T10:00:00Z";
+    const readRes = await GET(new Request(`http://localhost/api/chat/spogomi?eventId=${eventId}&room=teams&beforeAt=${encodeURIComponent(beforeAt)}&beforeId=${messageId}&q=gants`));
+    expect(readRes.status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("read_spogomi_chat_room_for_server", {
+      p_actor: "clerk-member",
+      p_event: eventId,
+      p_room: "teams",
+      p_before_at: beforeAt,
+      p_before_id: messageId,
+      p_query: "gants",
+    });
+
+    mocks.rpc.mockResolvedValueOnce({ data: { id: eventId, name: "Collecte", state: "registration_open", startsAt: "2026-01-01T00:00:00Z" }, error: null });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: null });
+    const revoked = await POST(new Request("http://localhost/api/chat/spogomi", {
+      method: "POST",
+      body: JSON.stringify({ eventId, room: "teams", content: "Dernier message" }),
+    }));
+    expect(revoked.status).toBe(404);
+    expect(revoked.headers.get("cache-control")).toBe("private, no-store");
+  });
 });

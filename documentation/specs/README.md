@@ -26,7 +26,7 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 18 LEARN-4 | Réceptionné ; candidat consommé | Fiches canoniques Mode École |
 | 19 METHOD | Intégré localement ; validations ciblées et E2E PASS ; publication en attente de la plage partagée | Fiche canonique `/methodologie` ; candidat et plan de transfert consommés |
 | 20 REPORTS-HUB | Runtime et documentation intégrés localement (`7fdbc8840`, tests typés `3fa8ad4e5`) ; validations ciblées et couverture V8 PASS ; publication refusée par le pre-push sur le commit antérieur `5bc2e3e780766d26e646f6e9a0e243385300d2e2` (gate V8 ciblé, diagnostic détaillé non conservé) | Fiches canoniques Rapports, Méthodologie, Empreinte IA, Mon espace et Open Data ; publication à reprendre après correction attribuée du blocage partagé |
-| 21 CHAT | Lot 01 UI/rôle réceptionné et publié (candidats UI retirés) ; lot 02 SQL/API SPOGOMI conservé en attente de preuves DB | [messagerie-ui](./messagerie-ui/README_CODEX.md) |
+| 21 CHAT | Réceptionné ; dossier candidat supprimé | [Fiche canonique Messagerie](../pages_site/routes/04-reseau-discussions/messagerie/messagerie-README.md) et [Permissions SPOGOMI](../security/authorization-capabilities-spogomi.md) |
 | 22 AI-PROOF | Actif, preuves à compléter | [empreinte-ia](./empreinte-ia/README_CODEX.md) |
 | 23 DS-FINAL | I3 actif ; board régénéré ; contrôles et audit route exécutés, rendu multi-famille/AA incomplet | [design-system-premium](./design-system-premium/README_CODEX.md) |
 
@@ -50,7 +50,7 @@ Les 18 dossiers de départ et les 42 patches numérotés sont réconciliés ci-d
 | `bonnes-pratiques-ui` | `01-bonnes-pratiques.patch` | Intégré (`f13cfa3ab`), candidat consommé |
 | `ecole-ui` | `01-ecole.patch` | Intégré sur `origin/main` (`d205aff9f`), candidat consommé |
 | `cartographie-ui` | candidats complets consommés | Runtime intégré ; compléments de réception navigateur publiés ; correctif de ciblage des filtres cartographiques en attente de preuve CI persistante, voir ligne 13 |
-| `messagerie-ui` | candidats SQL/API SPOGOMI uniquement (UI retirés) | Lot 01 UI/rôle reçu et publié ; SQL/API SPOGOMI en attente de réception DB (ligne 21) |
+| `messagerie-ui` | candidats UI et SQL/API SPOGOMI consommés ; dossier supprimé | Lots 01 et 02 reçus et publiés ; preuves PostgreSQL portées par `spogomi-event-chat.pgtap.sql` (ligne 21) |
 | `gamification-ui` | candidats consommés ; réception navigateur authentifiée exécutée, mutation persistée réservée à la lane éphémère | Moteur actif et expansion conditionnelle restent distincts ; réception finale selon la ligne 14 |
 | `empreinte-ia` | solveur collecte V2 reçu, lots 0+08/1/2 et plans futurs | Contrats runtime reçus selon fiche; preuves SQL/RLS et E2E encore requises; roadmap future reste PLAN/CONDITIONAL (ligne 22) |
 | `suppression-charte-dark` | plan historique | Non autorisé et contradictoire avec le contrat premium courant ; aucune action runtime ni candidate à reprendre |
@@ -74,7 +74,7 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | `gamification-engine-refactor` | Réception en cours ; retrait après validations finales | Dette structurelle résiduelle et preuve cycles |
 | `gamification-expansion` | PLAN / CONDITIONAL | Reçu moteur CURRENT ; extensions, PostgreSQL/AuthZ et décisions produit restent ouverts |
 | [`gamification-economy-calibration`](./gamification-economy-calibration/README_CODEX.md) | CANDIDATE / NON ACTIVÉ | Économie v3 recalibrée sur une action mensuelle ; réception, transition historique, projections et preuves SQL/navigateur ouvertes |
-| `messagerie-ui` | Lot 01 UI/rôle reçu ; SQL/API SPOGOMI actif | UI réceptionnée et candidats UI retirés ; isolation SQL SPOGOMI à réceptionner |
+| `messagerie-ui` | Réceptionné ; dossier supprimé | [Fiche canonique Messagerie](../pages_site/routes/04-reseau-discussions/messagerie/messagerie-README.md) et [Permissions SPOGOMI](../security/authorization-capabilities-spogomi.md) |
 | `mobile-strava-like` | Candidat actif / tranche A | [Mobile Strava-like](./mobile-strava-like/README_CODEX.md) : carte native et historique personnel ; programme restant PLAN |
 | `suppression-charte-dark` | Historique sans chantier autorisé ; aucun travail à reprendre | Contrat du design system canonique |
 

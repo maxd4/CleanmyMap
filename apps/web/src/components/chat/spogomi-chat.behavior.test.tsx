@@ -113,4 +113,23 @@ describe("SPOGOMI chat UI behavior", () => {
     expect(tree.root.findAllByProps({ role: "alert" }).length).toBe(1);
     act(() => tree.unmount());
   });
+
+  it("resets directory pagination on account switch and keeps two events distinct", async () => {
+    function SwitchableDirectory({ owner }: { owner: string }) {
+      const directory = useSpogomiRoomDirectory(owner);
+      return <SpogomiRoomDirectory directory={directory} selected={null} onSelect={vi.fn()} />;
+    }
+    const eventTwo: SpogomiChatEvent = { id: "00000000-0000-4000-8000-000000000009", name: "Collecte Lyon", startsAt: "2026-11-22T10:00:00Z", state: "certified" };
+    swrData = { events: [event, eventTwo], nextCursor: "00000000-0000-4000-8000-000000000099" };
+    let tree!: ReturnType<typeof create>;
+    act(() => { tree = create(<SwitchableDirectory owner="member-1" />); });
+    expect(tree.root.findAllByType("h4").map(n => n.children.filter(c => typeof c === "string").join(""))).toEqual(["Nettoyage", "Collecte Lyon"]);
+    await act(async () => {
+      tree.root.findAllByType("button").find(b => b.children.join("").includes("Autres événements"))?.props.onClick();
+    });
+    expect(swr.mock.calls.at(-1)?.[0]).toEqual(["/api/chat/spogomi", "member-1", "00000000-0000-4000-8000-000000000099"]);
+    act(() => { tree.update(<SwitchableDirectory owner="member-2" />); });
+    expect(swr.mock.calls.at(-1)?.[0]).toEqual(["/api/chat/spogomi", "member-2", ""]);
+    act(() => tree.unmount());
+  });
 });
