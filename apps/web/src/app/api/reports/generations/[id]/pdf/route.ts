@@ -26,6 +26,8 @@ export const maxDuration = 60;
 
 type ReportPdfRouteContext = { params: Promise<{ id: string }> };
 
+// Cache justification: private report PDFs contain confidential organization data
+// and require fresh authorization checks on every request before delivery.
 const PRIVATE_NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
 function parseTheme(value: string | null): ReportPdfArtifactTheme | null {

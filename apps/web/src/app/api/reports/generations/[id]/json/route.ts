@@ -7,6 +7,8 @@ import {
 } from "../route-helpers";
 
 export const runtime = "nodejs";
+// Cache justification: private report JSON exports contain confidential organization data
+// and require fresh authorization checks on every request before delivery (Cache-Control: private, no-store).
 
 type RouteContext = { params: Promise<{ id: string }> };
 

@@ -52,6 +52,8 @@ export async function GET(
 }
 
 function mapDerivationFailure(failure: DerivationFailure) {
+  // Cache justification: private report snapshots and derivation errors contain confidential
+  // organization data and require fresh authorization checks on every request before delivery.
   const headers = { "Cache-Control": "private, no-store" };
   if (failure.kind === "forbidden") {
     return NextResponse.json({ error: "Le périmètre n'est plus autorisé." }, { status: 403, headers });

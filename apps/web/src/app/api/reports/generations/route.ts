@@ -13,6 +13,8 @@ import { withPrivateNoStore } from "./route-cache";
 import { generateReportGeneration } from "./route.generation";
 
 export const runtime = "nodejs";
+// Cache justification: private report history and newly generated snapshots contain confidential
+// organization data and require fresh authorization checks on every request (Cache-Control: private, no-store).
 const reportThemeSchema = z.enum(["impact", "scientific"]);
 const periodIdSchema = z.enum([
   "thirty_days",
