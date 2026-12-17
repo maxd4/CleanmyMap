@@ -21,7 +21,7 @@ declare
   d_pers uuid := gen_random_uuid();
   g_prev uuid;
   fp text;
-  snap jsonb := '{"physicalTotals":{"operationalKgCo2e":100}}'::jsonb;
+  snap jsonb := '{"physicalTotals":{"operationalKgCo2e":100},"methodologyTrace":{}}'::jsonb;
   decl_json jsonb := jsonb_build_object(
     'normalizationVersion', 'personal-ai-declaration-v1',
     'provider', 'MANUAL',

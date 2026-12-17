@@ -9,6 +9,8 @@ select function_privs_are('public', 'list_admin_action_discussions', array['text
 
 reset role;
 set local role postgres;
+select set_config('request.jwt.claims', '{"role":"service_role","sub":"act-disc-owner"}', true);
+select set_config('request.jwt.claim.role', 'service_role', true);
 
 insert into public.profiles (id, display_name, role_label, active_role_label) values
   ('act-disc-owner', 'Owner', 'coordinateur', 'coordinateur'),
