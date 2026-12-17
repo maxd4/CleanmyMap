@@ -79,7 +79,12 @@ les actions ni recalculer les KPI. Le JSON porte le schéma versionné
 effectivement rendus, les unités connues, les versions réellement présentes et
 les limites. Le CSV est une projection longue des cellules de ces mêmes
 indicateurs et tables, avec identifiant stable, origine, unité, valeur et
-statut ; une cellule absente reste vide avec `NA`, jamais zéro. Les statuts
+statut ; une cellule absente reste vide avec `NA`, jamais zéro. Les colonnes
+de traçabilité ajoutées après `status` portent le chemin source dans le
+snapshot et ses versions persistées (schéma, template, renderer, filtres,
+proxys et règles qualité). Une version absente reste une cellule vide ;
+aucune version du runtime courant n'est substituée à une version historique.
+Les statuts
 `OBSERVED`, `DERIVED`, `DECLARED`, `ASSUMPTION`, `PROXY` et `NA` ne sont
 exportés que lorsqu'ils sont connus du snapshot ou de la projection canonique ;
 les statuts non historisés restent explicitement inconnus. Les indicateurs

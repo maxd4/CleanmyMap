@@ -55,6 +55,8 @@ describe("GET historical scientific CSV", () => {
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     const body = await response.text();
     expect(body).toContain("generation_id");
+    expect(body).toContain("snapshot_source,snapshot_schema_version");
+    expect(body).toContain("snapshot.data.rows");
     expect(body).toContain("DECLARED");
     expect(body).toContain("NA");
   });

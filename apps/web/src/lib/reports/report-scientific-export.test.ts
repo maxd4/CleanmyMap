@@ -84,6 +84,22 @@ describe("report scientific exports", () => {
     expect(csv).toContain("Méthodologie & fiabilité");
   });
 
+  it("appends the snapshot source and persisted versions to each CSV cell", () => {
+    const record = generation();
+    const csv = buildReportScientificCsv(record);
+    expect(csv.split("\r\n")[0]).toContain(
+      "status,snapshot_source,snapshot_schema_version,template_version,renderer_version,filters_version,advanced_filters_version,proxy_version,quality_rules_version",
+    );
+    expect(csv).toContain(",PROXY,snapshot.data.rows,2,reports-template-v1,official-report-html-v1,reports-generation-filters-v1,reports-advanced-filters-v1,impact-proxy-v1,quality-v1");
+    expect(csv).toContain(",snapshot.data.chapters[0].rows,2,");
+    const legacy = generation({
+      snapshot: { ...record.snapshot, snapshotSchemaVersion: undefined, snapshotMetadata: undefined },
+    });
+    const legacyCsv = buildReportScientificCsv(legacy);
+    expect(legacyCsv).toContain(",PROXY,snapshot.data.rows,,,,,,,\r\n");
+    expect(legacyCsv).not.toContain("impact-proxy-v1");
+  });
+
   it("exports concise indicators even when the concise snapshot has no tables", () => {
     const record = generation({
       detailLevel: "concis",
@@ -177,7 +193,7 @@ describe("report scientific exports", () => {
       observedText: { value: "OBSERVED", status: null },
       derivedText: { value: "DERIVED", status: null },
     });
-    expect(csv).toMatch(/,zero,Zéro,,0,\r\n/);
+    expect(csv).toContain(",zero,Zéro,,0,,snapshot.data.rows,");
     expect(csv).not.toContain(",n/a,");
     expect(csv).not.toContain(",OBSERVED,OBSERVED");
   });
