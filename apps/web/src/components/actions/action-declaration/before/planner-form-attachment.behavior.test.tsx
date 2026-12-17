@@ -3,7 +3,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FormState } from "../model";
-import type { PlannerActionHandoff } from "@/lib/route/route-operational";
+import { isOperationalRoute, type PlannerActionHandoff } from "@/lib/route/route-operational";
 import {
   buildVerifiedRouteCalibrationContext,
   buildRoutePlannerSnapshot,
@@ -127,6 +127,31 @@ describe("planner attachment into the canonical form workflow", () => {
       routeCalibrationContext: handoff.routeCalibrationContext,
       plannerProof: handoff.plannerProof,
     });
+  });
+
+  it("refuses a structurally valid route that differs from its signed snapshot before updating the draft", () => {
+    const now = new Date("2027-01-10T08:00:00.000Z");
+    const valid = makeValidHandoff(now);
+    const initial = {
+      ...buildBeforeActionFallbackForm(["Test"], "Test", "action"),
+      organizationalRelations: { expectedTeamCount: 1 },
+    };
+    const updateFields = vi.fn();
+    const original = valid.operationalRoute.routes[0]!;
+    const shifted: [number, number] = [48.852, 2.351];
+    const mismatches = [
+      { ...original.geometry, distanceKm: original.geometry.distanceKm + 1 },
+      { ...original.geometry, coordinates: original.geometry.coordinates.map((point, index) => index === 1 ? shifted : point) },
+    ];
+
+    for (const geometry of mismatches) {
+      const operationalRoute = { ...valid.operationalRoute, routes: [{ ...original, geometry }] };
+      expect(isOperationalRoute(operationalRoute)).toBe(true);
+      expect(verifyRoutePlannerProof({ proof: valid.plannerProof, snapshot: valid.routeCalibrationContext!.plannerSnapshot!, now }).ok).toBe(true);
+      expect(attachPlannerRecommendation(initial, { ...valid, operationalRoute }, null, updateFields, now.getTime())).toBe(false);
+    }
+    expect(updateFields).not.toHaveBeenCalled();
+    expect(initial.plannerProof).toBeFalsy();
   });
 
   it("refuses missing, expired, foreign-action, and team-count-mismatched handoffs without changing the form", () => {

@@ -344,7 +344,10 @@ Dans le formulaire de pré-action, une recommandation valide est appliquée
 directement au brouillon courant comme parcours prévu : elle ne crée pas une
 action supplémentaire et ne déclenche pas de navigation. Le formulaire
 conserve ensemble la géométrie opérationnelle, le contexte de calibration, la
-preuve planner et les paramètres réellement soumis. Les résultats d'une
+preuve planner et les paramètres réellement soumis. Avant ce rattachement,
+le client exige la correspondance exacte des géométries par groupe avec le
+snapshot, selon le même contrat de provenance que le serveur ; un écart
+laisse le brouillon inchangé. Les résultats d'une
 requête invalidée ou d'un autre contexte ne sont pas appliqués. Une alternative
 reste une comparaison jusqu'à son acceptation explicite. Les options et le
 mode guidé du planner sont conservés dans le brouillon de l'action afin de

@@ -3,6 +3,7 @@ import { normalizeClockTime } from "@/lib/actions/time-contract";
 import { isOperationalRoute, type PlannerActionHandoff } from "@/lib/route/route-operational";
 import { isRoutePlannerProofShape } from "@/lib/route/route-planner-proof-contract";
 import { isRouteCalibrationContext } from "@/lib/route/route-calibration";
+import { operationalRouteMatchesPlannerSnapshot } from "@/lib/route/route-provenance";
 import type { RouteOptions, RouteRecommendationOrigin } from "@/lib/route/route-response-contract";
 import type { FormState } from "../model";
 
@@ -80,6 +81,7 @@ export function buildPlannerAttachmentUpdates(
   if (!isOperationalRoute(route) || !route.routes.length || route.routes.some(({ geometry }) => geometry.coordinates.length < 2)) return null;
   if (!isRoutePlannerProofShape(plannerProof) || !Number.isFinite(now) || Date.parse(plannerProof.expiresAt) <= now || plannerProof.expiresAt !== handoff.expiresAt) return null;
   if (!isRouteCalibrationContext(calibration) || !calibration.plannerSnapshot) return null;
+  if (!operationalRouteMatchesPlannerSnapshot(route, calibration.plannerSnapshot)) return null;
 
   const expectedTeams = form.organizationalRelations?.expectedTeamCount;
   if (expectedTeams && route.plannerGroupCount !== expectedTeams) return null;
