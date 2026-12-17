@@ -725,7 +725,7 @@ La correction pré-application introduit le helper interne `private.action_colle
 
 ```text
 20261226000026_BEFORE_HASH: 4ceb83d54833be8f302a6a2a9aa8b780b93f4860fd13f3d8d1eefd434863f5c0
-20261226000026_AFTER_HASH:  86775e0e8a742dad6a31e6eaad12162dc121a3748170d10748c5a792077aa9ee
+20261226000026_AFTER_HASH:  763846d9610b0d01351121c4cdebdb6342c523ca2470a9c85f6f96f8873256a2
 ```
 
 ## Interdiction

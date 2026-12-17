@@ -141,7 +141,6 @@ begin
           on e.id = p->>'directoryEntryId'
          and e.publication_status = 'accepted'
         where p->>'structureKey' = k
-          and coalesce(btrim(p->>'name'), '') <> ''
           and (
             nullif(e.public_data->>'organizerDirectoryId', '') is null
             or (

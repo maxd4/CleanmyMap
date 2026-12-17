@@ -65,6 +65,7 @@ begin
 
   insert into public.actions(id,created_by_clerk_id,action_date,location_label,status,action_phase,organizer_type,organizer_id,organizer_name,volunteers_count,data_provenance)
     values(la,'unique-struct-owner',current_date-1,'Legacy duplicate fixture','approved','post_action_complete','association','unique-ref-a','Org A',0,'real');
+  alter table public.actions disable trigger actions_guard_collection_keys;
   update public.actions set preparation_data=jsonb_build_object('organizationalRelations',jsonb_build_object(
     'coorganizers',jsonb_build_array(
       jsonb_build_object('structureKey',k_coorg_a,'name','Org A Coorg','organizerType','association','organizerId','unique-ref-a','expectedParticipants',0),
@@ -79,6 +80,7 @@ begin
   waste_kg=100,
   cigarette_butts=60
   where id=la;
+  alter table public.actions enable trigger actions_guard_collection_keys;
 
   insert into unique_struct_fixture values(a,la,oa,ob,k_coorg_a,k_coorg_b1,k_coorg_b2,k_hom1,k_hom2,k_part_a,k_part_only,private.collection_distribution_source(la)->>'revision');
 end $$;

@@ -80,7 +80,7 @@ const APPROVED_PUBLISHED_REWRITE_HASHES = new Map([
   // by calling private.action_collection_identity(actions, text) instead of a row helper,
   // and dropped organizationId + UUID validation. Repaired pre-application per ADR-006.
   ["20261226000026_unique_contributive_structure_identity.sql", new Set([
-    "86775e0e8a742dad6a31e6eaad12162dc121a3748170d10748c5a792077aa9ee",
+    "763846d9610b0d01351121c4cdebdb6342c523ca2470a9c85f6f96f8873256a2",
   ])],
 ]);
 
