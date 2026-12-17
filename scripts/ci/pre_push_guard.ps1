@@ -317,8 +317,8 @@ function Invoke-GuardStep {
         )
 
         $normalized = $Path.Replace("\\", "/")
-        if ($normalized -match "^(apps/web/src|apps/mobile|scripts)/") {
-            return $normalized -match "\.(js|jsx|ts|tsx|mjs|cjs)$" -or
+        if ($normalized -match "^(apps/web/src|apps/web/scripts|apps/web/data|apps/mobile|scripts|maintenance/python|apps/web/supabase/tests)/") {
+            return $normalized -match "\.(js|jsx|ts|tsx|mjs|cjs|mts|cts|py|sql)$" -or
                 $normalized -match "/duplication-" -or
                 $normalized.EndsWith("/check-duplication.mjs")
         }
@@ -329,6 +329,7 @@ function Invoke-GuardStep {
             "scripts/checks/duplication-runtime-baseline.json",
             "scripts/checks/duplication-tests-baseline.json",
             "scripts/checks/duplication-data-baseline.json",
+            "scripts/checks/duplication-sql-tests-baseline.json",
             "scripts/checks/duplication-justifications.json",
             "scripts/ci/duplication-publication.mjs",
             "package.json",

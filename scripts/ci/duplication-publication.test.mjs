@@ -20,13 +20,14 @@ import {
 } from "./duplication-publication.mjs";
 
 const REPOSITORY_ROOT = resolve(import.meta.dirname, "../..");
-const SCOPES = ["runtime", "tests", "fixtures/data"];
+const SCOPES = ["runtime", "tests", "fixtures/data", "sql-tests"];
 const CANONICAL_METRICS_BASELINE = JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-metrics-baseline.json"), "utf8"));
 const CANONICAL_JUSTIFICATIONS = JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-justifications.json"), "utf8"));
 const CANONICAL_NATIVE_BASELINES = {
   runtime: JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-runtime-baseline.json"), "utf8")),
   tests: JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-tests-baseline.json"), "utf8")),
   "fixtures/data": JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-data-baseline.json"), "utf8")),
+  "sql-tests": JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-sql-tests-baseline.json"), "utf8")),
 };
 
 function git(args) {
@@ -573,6 +574,9 @@ test("publication proof accepts coherent PASS and PASS_WITH_GRACE statuses", () 
 test("the publication gate is required only for duplication-relevant candidates", () => {
   assert.equal(isDuplicationRelevantFile("documentation/development/testing-quality-structure.md"), false);
   assert.equal(isDuplicationRelevantFile("apps/web/src/lib/example.ts"), true);
+  assert.equal(isDuplicationRelevantFile("apps/web/scripts/example.mjs"), true);
+  assert.equal(isDuplicationRelevantFile("maintenance/python/src/example.py"), true);
+  assert.equal(isDuplicationRelevantFile("apps/web/supabase/tests/example.pgtap.sql"), true);
   assert.equal(isDuplicationRelevantFile("scripts/checks/duplication-policy.mjs"), true);
   const result = runDuplicationPublicationGate({
     repositoryRoot: REPOSITORY_ROOT,

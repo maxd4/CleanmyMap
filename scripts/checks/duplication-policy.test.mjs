@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
 import {
+  buildJscpdArguments,
+  classifyCloneRuntimeAttribution,
   compareDuplicationMetrics,
   computeDuplicationPolicyFingerprint,
   DUPLICATION_GRACE,
@@ -16,10 +20,12 @@ import {
   DUPLICATION_TARGET_PERCENTAGE,
   DUPLICATION_TOOL,
   DUPLICATION_TOOL_VERSION,
+  duplicationRuntimeForPath,
   evaluateDuplicationTarget,
   readJscpdFingerprints,
   readJscpdMetrics,
   readJscpdOccurrences,
+  summarizeDuplicationByRuntime,
   validateDuplicationJustificationsRegistry,
   validateDuplicationMetricsBaseline,
 } from "./duplication-policy.mjs";
@@ -37,6 +43,7 @@ const BASELINE = {
     runtime: { files: 10, lines: 1000, tokens: 10000, clones: 2, fingerprints: 2, duplicatedLines: 20, duplicatedTokens: 200, percentage: 2, percentageTokens: 2 },
     tests: { files: 10, lines: 10000, tokens: 100000, clones: 3, fingerprints: 3, duplicatedLines: 300, duplicatedTokens: 3000, percentage: 3, percentageTokens: 3 },
     "fixtures/data": { files: 1, lines: 100, tokens: 1000, clones: 0, fingerprints: 0, duplicatedLines: 0, duplicatedTokens: 0, percentage: 0, percentageTokens: 0 },
+    "sql-tests": { files: 2, lines: 200, tokens: 2000, clones: 0, fingerprints: 0, duplicatedLines: 0, duplicatedTokens: 0, percentage: 0, percentageTokens: 0 },
   },
 };
 
@@ -44,6 +51,7 @@ const NATIVE_BASELINES = {
   runtime: { version: 1, fingerprints: { "a1b2c3d4e5f60718": 1 } },
   tests: { version: 1, fingerprints: { "b1c2d3e4f5061728": 1, "c1d2e3f405162738": 1 } },
   "fixtures/data": { version: 1, fingerprints: {} },
+  "sql-tests": { version: 1, fingerprints: {} },
 };
 const CURRENT_JUSTIFICATIONS = JSON.parse(readFileSync(path.join(import.meta.dirname, "duplication-justifications.json"), "utf8"));
 
@@ -466,7 +474,7 @@ test("a valid KEEP_INTENTIONAL registry entry targets a current native fingerpri
     nativeBaselines: NATIVE_BASELINES,
     currentFingerprintsByScope: { tests: new Set(["b1c2d3e4f5061728"]) },
   });
-  assert.deepEqual(result.counts, { runtime: 0, tests: 1, "fixtures/data": 0 });
+  assert.deepEqual(result.counts, { runtime: 0, tests: 1, "fixtures/data": 0, "sql-tests": 0 });
   assert.equal(result.keepIntentional, 1);
   assert.equal(result.noActionNoise, 0);
 });
@@ -647,4 +655,142 @@ test("a new fingerprint remains blocking independently of the KEEP registry", ()
   );
   assert.equal(comparison.status, "FAIL");
   assert.ok(comparison.failures.some((failure) => failure.includes("new clone fingerprints")));
+});
+
+test("runtime attribution separates Web, Mobile, Node (including apps/web/scripts), Python, SQL and transversal clones", () => {
+  assert.equal(duplicationRuntimeForPath("apps/web/src/lib/foo.ts"), "web");
+  assert.equal(duplicationRuntimeForPath("apps/web/data/quiz.ts"), "web");
+  assert.equal(duplicationRuntimeForPath("apps/web/scripts/reconcile.mjs"), "node");
+  assert.equal(duplicationRuntimeForPath("scripts/checks/duplication-policy.mjs"), "node");
+  assert.equal(duplicationRuntimeForPath("apps/mobile/App.tsx"), "mobile");
+  assert.equal(duplicationRuntimeForPath("maintenance/python/src/analytics.py"), "python");
+  assert.equal(duplicationRuntimeForPath("apps/web/supabase/tests/rls.pgtap.sql"), "sql");
+
+  const cross = classifyCloneRuntimeAttribution(
+    { path: "apps/mobile/shared/id.ts", startLine: 1, endLine: 10 },
+    { path: "apps/web/src/lib/id.ts", startLine: 5, endLine: 14 },
+  );
+  assert.equal(cross.isCrossRuntime, true);
+  assert.equal(cross.attribution, "transversal");
+  assert.equal(cross.pairKey, "mobile+web");
+
+  const summary = summarizeDuplicationByRuntime([
+    {
+      fingerprint: "1111111111111111",
+      occurrenceA: { path: "apps/web/scripts/a.mjs", startLine: 1, endLine: 10 },
+      occurrenceB: { path: "scripts/b.mjs", startLine: 1, endLine: 10 },
+    },
+    {
+      fingerprint: "2222222222222222",
+      occurrenceA: { path: "apps/mobile/a.ts", startLine: 1, endLine: 8 },
+      occurrenceB: { path: "apps/web/src/b.ts", startLine: 1, endLine: 8 },
+    },
+  ]);
+  assert.equal(summary.byRuntime.node.intraRuntimeClones, 1);
+  assert.equal(summary.byRuntime.mobile.crossRuntimeClones, 1);
+  assert.equal(summary.byRuntime.web.crossRuntimeClones, 1);
+  assert.equal(summary.transversalPairs["mobile+web"].clonePairs, 1);
+});
+
+test("canonical metrics baseline is valid and preserves historicalReference", () => {
+  const repoRoot = path.resolve(import.meta.dirname, "../..");
+  const baseline = JSON.parse(readFileSync(path.join(repoRoot, "scripts/checks/duplication-metrics-baseline.json"), "utf8"));
+  validateDuplicationMetricsBaseline(baseline);
+  assert.equal(baseline.historicalReference?.sourceCommit, "b480d91d12e847fe43af4ee1627e3aa9b7f5c3a2");
+  assert.ok(baseline.historicalReference?.scopes?.runtime);
+  assert.ok(baseline.scopes["sql-tests"]);
+});
+
+test("jscpd detects duplications in .mjs, .cjs, .mts, .cts, .py, .sql and .test.mjs while respecting scope separation and exclusions", () => {
+  const repoRoot = path.resolve(import.meta.dirname, "../..");
+  const jscpdRunner = path.join(repoRoot, "node_modules", "jscpd", "run-jscpd.js");
+  const root = mkdtempSync(path.join(os.tmpdir(), "cmm-jscpd-ext-test-"));
+  const baselinePath = path.join(root, "baseline.json");
+  writeFileSync(baselinePath, JSON.stringify({ version: 1, fingerprints: {} }), "utf8");
+
+  const jsBody = (fn) => [
+    `export function ${fn}(alpha, beta, gamma) {`,
+    "  const stepOne = alpha + beta + 10;",
+    "  const stepTwo = stepOne * gamma + 20;",
+    "  const stepThree = stepTwo - alpha + beta + 30;",
+    "  const stepFour = stepThree * 2 + alpha - gamma;",
+    "  return [stepOne, stepTwo, stepThree, stepFour, alpha, beta, gamma].join(':');",
+    "}",
+  ].join("\n");
+  const pyBody = (fn) => [
+    `def ${fn}(alpha, beta, gamma, delta):`,
+    "    step_one = (alpha + beta + 10) * (gamma + 1)",
+    "    step_two = (step_one * gamma + 20) - (delta + 2)",
+    "    step_three = (step_two - alpha + beta + 30) + delta",
+    "    step_four = (step_three * 2 + alpha - gamma) * (beta + 3)",
+    "    return f'{step_one}:{step_two}:{step_three}:{step_four}:{alpha}:{beta}:{gamma}:{delta}'",
+  ].join("\n");
+  const sqlBody = (fn) => [
+    `CREATE OR REPLACE FUNCTION public.${fn}(alpha integer, beta integer, gamma integer)`,
+    "RETURNS integer LANGUAGE plpgsql AS $$",
+    "DECLARE step_one integer; step_two integer; step_three integer;",
+    "BEGIN",
+    "  step_one := alpha + beta + 10;",
+    "  step_two := step_one * gamma + 20;",
+    "  step_three := step_two - alpha + beta + 30;",
+    "  RETURN step_three * 2 + alpha - gamma;",
+    "END $$;",
+  ].join("\n");
+
+  try {
+    const runtimeDir = path.join(root, "runtime");
+    const testsDir = path.join(root, "tests");
+    const sqlDir = path.join(root, "sql");
+    const ignoredVenv = path.join(runtimeDir, ".venv", "lib");
+    const ignoredCandidates = path.join(runtimeDir, "CANDIDATS_LOT_99");
+    mkdirSync(runtimeDir, { recursive: true });
+    mkdirSync(testsDir, { recursive: true });
+    mkdirSync(sqlDir, { recursive: true });
+    mkdirSync(ignoredVenv, { recursive: true });
+    mkdirSync(ignoredCandidates, { recursive: true });
+
+    for (const ext of ["mjs", "cjs", "mts", "cts"]) {
+      writeFileSync(path.join(runtimeDir, `sample.${ext}`), `${jsBody("dupA")}\n${jsBody("dupB")}\n`, "utf8");
+    }
+    writeFileSync(path.join(runtimeDir, "sample.py"), `${pyBody("dup_a")}\n${pyBody("dup_b")}\n`, "utf8");
+    writeFileSync(path.join(ignoredVenv, "ignored.py"), `${pyBody("ign_a")}\n${pyBody("ign_b")}\n`, "utf8");
+    writeFileSync(path.join(ignoredCandidates, "ignored.ts"), `${jsBody("candA")}\n${jsBody("candB")}\n`, "utf8");
+
+    writeFileSync(path.join(testsDir, "sample.test.mjs"), `${jsBody("testDupA")}\n${jsBody("testDupB")}\n`, "utf8");
+    writeFileSync(path.join(testsDir, "test_sample.py"), `${pyBody("test_dup_a")}\n${pyBody("test_dup_b")}\n`, "utf8");
+
+    writeFileSync(path.join(sqlDir, "sample.pgtap.sql"), `${sqlBody("sql_dup_a")}\n${sqlBody("sql_dup_b")}\n`, "utf8");
+
+    const runJscpd = (targetDir, scopeName) => {
+      const outDir = mkdtempSync(path.join(root, "out-"));
+      const args = buildJscpdArguments(scopeName, baselinePath, outDir, "json");
+      const patternIdx = args.indexOf("--pattern");
+      const rest = args.slice(patternIdx);
+      execFileSync(process.execPath, [jscpdRunner, targetDir, ...rest], { cwd: repoRoot, stdio: "pipe" });
+      return JSON.parse(readFileSync(path.join(outDir, "jscpd-report.json"), "utf8"));
+    };
+
+    const runtimeReport = runJscpd(runtimeDir, "runtime");
+    assert.equal(runtimeReport.statistics.total.sources, 5);
+    assert.ok(runtimeReport.statistics.total.clones >= 4);
+    const runtimeFilesWithClones = new Set(
+      (runtimeReport.duplicates ?? []).flatMap((dup) => [path.basename(dup.firstFile.name), path.basename(dup.secondFile.name)]),
+    );
+    for (const expectedFile of ["sample.mjs", "sample.cjs", "sample.mts", "sample.cts", "sample.py"]) {
+      assert.ok(runtimeFilesWithClones.has(expectedFile), `expected clone detection in ${expectedFile}`);
+    }
+
+    const runtimeOnTests = runJscpd(testsDir, "runtime");
+    assert.equal(runtimeOnTests.statistics.total.sources, 0);
+
+    const testsReport = runJscpd(testsDir, "tests");
+    assert.equal(testsReport.statistics.total.sources, 2);
+    assert.equal(testsReport.statistics.total.clones, 2);
+
+    const sqlReport = runJscpd(sqlDir, "sql-tests");
+    assert.equal(sqlReport.statistics.total.sources, 1);
+    assert.equal(sqlReport.statistics.total.clones, 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

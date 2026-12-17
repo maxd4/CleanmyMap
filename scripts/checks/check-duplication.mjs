@@ -11,10 +11,13 @@ import {
   compareDuplicationMetrics,
   DUPLICATION_SCOPES,
   DUPLICATION_TOOL_VERSION,
+  duplicationRuntimeForPath,
   nativeBaselineFingerprintCount,
   readJscpdFingerprints,
   readJscpdMetrics,
   readJscpdOccurrences,
+  resolveDuplicationPath,
+  summarizeDuplicationByRuntime,
   validateDuplicationJustificationsRegistry,
   validateDuplicationMetricsBaseline,
 } from "./duplication-policy.mjs";
@@ -23,12 +26,9 @@ import { resolveCandidateSha, writeQualityEvidence } from "./quality-evidence.mj
 import { normalizeQualityScope, pathInQualityScope, scopeMetadata } from "./quality-scope.mjs";
 
 function occurrencePathInQualityScope(file, scope) {
-  if (pathInQualityScope(file, scope)) return true;
-  const normalized = String(file ?? "").replaceAll("\\", "/").replace(/^\.\//, "");
-  const candidatePrefixes = scope === "web"
-    ? ["apps/web/", "apps/web/src/"]
-    : scope === "mobile" ? ["apps/mobile/"] : [];
-  return candidatePrefixes.some((prefix) => pathInQualityScope(`${prefix}${normalized}`, scope));
+  const resolved = resolveDuplicationPath(file, repositoryRoot);
+  if (scope === "web" && duplicationRuntimeForPath(resolved, repositoryRoot) === "node") return false;
+  return pathInQualityScope(resolved, scope);
 }
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -115,6 +115,7 @@ function runScope(scopeName, baseline, { reportDirectory = null } = {}) {
     const sarifReport = JSON.parse(fs.readFileSync(sarifPath, "utf8"));
     const fingerprints = readJscpdFingerprints(sarifReport);
     const occurrences = readJscpdOccurrences(jscpdReport, sarifReport, scopeName);
+    const runtimeBreakdown = summarizeDuplicationByRuntime(occurrences, repositoryRoot);
     const comparison = compareDuplicationMetrics(metrics, baseline.scopes[scopeName], scopeName);
     const execution = {
       status: result.status === 0 && result.signal === null && !result.error ? "PASS" : "FAIL",
@@ -141,6 +142,7 @@ function runScope(scopeName, baseline, { reportDirectory = null } = {}) {
       metrics,
       fingerprints,
       occurrences,
+      runtimeBreakdown,
       reportArtifacts,
       execution,
       executionFailures,
@@ -278,6 +280,16 @@ export function formatDuplicationReport({ results, justificationReport = null, t
     lines.push(`  DUPLICATED_TOKENS_DELTA: ${comparison.deltas?.duplicatedTokens ?? "n/a"}`);
     lines.push(`  LINE_PERCENTAGE_POINT_DELTA: ${comparison.deltas?.linePercentagePoints?.toFixed(6) ?? "n/a"}`);
     lines.push(`  TOKEN_PERCENTAGE_POINT_DELTA: ${comparison.deltas?.tokenPercentagePoints?.toFixed(6) ?? "n/a"}`);
+    if (result.runtimeBreakdown?.byRuntime && Object.keys(result.runtimeBreakdown.byRuntime).length > 0) {
+      const runtimeSummary = Object.entries(result.runtimeBreakdown.byRuntime)
+        .map(([runtimeName, stats]) => `${runtimeName}=${stats.clonePairs}(${stats.fingerprints}fp)`)
+        .join(" ");
+      lines.push(`  RUNTIME_BREAKDOWN: ${runtimeSummary}`);
+      const transversal = Object.entries(result.runtimeBreakdown.transversalPairs ?? {});
+      if (transversal.length > 0) {
+        lines.push(`  TRANSVERSAL_CLONES: ${transversal.map(([pair, stats]) => `${pair}=${stats.clonePairs}`).join(" ")}`);
+      }
+    }
     for (const failure of comparison.failures) lines.push(`  FAIL_REASON: ${failure}`);
   }
   if (justificationReport) {

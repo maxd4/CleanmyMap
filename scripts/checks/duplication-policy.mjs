@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 
-export const DUPLICATION_POLICY_VERSION = 2;
+export const DUPLICATION_POLICY_VERSION = 3;
 export const DUPLICATION_TOOL = "jscpd";
 export const DUPLICATION_TOOL_VERSION = "5.4.3";
 export const DUPLICATION_MIN_LINES = 5;
@@ -32,52 +34,210 @@ export const DUPLICATION_GRACE = Object.freeze({
     maxDuplicatedLinesIncrease: 0,
     maxDuplicatedTokensIncrease: 0,
   }),
+  "sql-tests": Object.freeze({
+    maxLinePercentagePointIncrease: 0.15,
+    maxTokenPercentagePointIncrease: 0.15,
+    maxDuplicatedLinesIncrease: 150,
+    maxDuplicatedTokensIncrease: 1500,
+  }),
 });
 
 const COMMON_IGNORES = [
   "**/node_modules/**",
   "**/.next/**",
+  "**/.expo/**",
+  "**/.turbo/**",
+  "**/dist/**",
+  "**/build/**",
   "**/generated/**",
   "**/vendor/**",
   "**/coverage/**",
   "**/*.snap",
   "**/__snapshots__/**",
+  "**/.venv/**",
+  "**/venv/**",
+  "**/__pycache__/**",
+  "**/.pytest_cache/**",
+  "**/artifacts/**",
+  "**/documentation/**",
+  "**/CANDIDATS_LOT_*/**",
+  "**/candidates/**",
+];
+
+const TEST_IGNORES = [
+  "**/*.test.*",
+  "**/*.spec.*",
+  "**/__tests__/**",
+  "**/tests/**",
+  "**/test_*.py",
+  "**/*_test.py",
+  "**/conftest.py",
+];
+
+const FIXTURE_DATA_IGNORES = [
+  "**/fixtures/**",
+  "**/*.fixtures.*",
+  "**/*.test-fixtures.*",
+  "**/test-fixtures.*",
+  "**/mocks/**",
+  "**/*.mocks.*",
+  "**/snapshots/**",
+  "**/data/**",
 ];
 
 export const DUPLICATION_SCOPES = Object.freeze({
   runtime: Object.freeze({
-    paths: ["apps/web/src", "apps/mobile", "scripts"],
-    pattern: "**/*.{ts,tsx,js,jsx}",
+    paths: ["apps/web/src", "apps/mobile", "scripts", "apps/web/scripts", "maintenance/python"],
+    pattern: "**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,py}",
     ignores: [
       ...COMMON_IGNORES,
-      "**/*.test.*",
-      "**/*.spec.*",
-      "**/__tests__/**",
-      "**/tests/**",
-      "**/fixtures/**",
-      "**/mocks/**",
-      "**/snapshots/**",
-      "**/data/**",
+      ...TEST_IGNORES,
+      ...FIXTURE_DATA_IGNORES,
     ],
   }),
   tests: Object.freeze({
-    paths: ["apps/web/src", "apps/mobile", "scripts"],
-    pattern: "**/*.{test,spec}.{ts,tsx,js,jsx}",
+    paths: ["apps/web/src", "apps/mobile", "scripts", "apps/web/scripts", "maintenance/python"],
+    pattern: "**/{*.{test,spec}.{ts,tsx,js,jsx,mjs,cjs,mts,cts},test_*.py,*_test.py,conftest.py}",
     ignores: COMMON_IGNORES,
   }),
   "fixtures/data": Object.freeze({
-    paths: ["apps/web/src/data", "apps/web/src/lib/data", "scripts/data"],
-    pattern: "**/*.{ts,tsx,js,jsx}",
+    paths: [
+      "apps/web/data",
+      "apps/web/src/data",
+      "apps/web/src/lib/data",
+      "apps/web/src/fixtures",
+      "scripts/data",
+      "maintenance/python/src/fixtures",
+      "apps/web/src/__tests__/support",
+      "apps/mobile/tests/support",
+    ],
+    pattern: "**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,py}",
     ignores: [
-      "**/node_modules/**",
-      "**/generated/**",
-      "**/vendor/**",
-      "**/coverage/**",
-      "**/*.snap",
-      "**/__snapshots__/**",
+      ...COMMON_IGNORES,
+      ...TEST_IGNORES,
     ],
   }),
+  "sql-tests": Object.freeze({
+    paths: ["apps/web/supabase/tests"],
+    pattern: "**/*.sql",
+    ignores: COMMON_IGNORES,
+  }),
 });
+
+export const DUPLICATION_PATH_PREFIXES = Object.freeze([
+  "apps/web/src/",
+  "apps/web/scripts/",
+  "apps/web/data/",
+  "apps/web/supabase/tests/",
+  "apps/mobile/",
+  "scripts/",
+  "maintenance/python/",
+  "apps/web/src/data/",
+  "apps/web/src/lib/data/",
+  "apps/web/src/fixtures/",
+  "scripts/data/",
+  "maintenance/python/src/fixtures/",
+  "apps/web/src/__tests__/support/",
+  "apps/mobile/tests/support/",
+]);
+
+const KNOWN_ROOT_PREFIXES = [
+  "apps/web/scripts/",
+  "apps/web/supabase/",
+  "apps/web/src/",
+  "apps/web/data/",
+  "apps/web/",
+  "apps/mobile/",
+  "scripts/",
+  "maintenance/python/",
+];
+
+export function resolveDuplicationPath(filePath, repositoryRoot = process.cwd()) {
+  const normalized = normalizeOccurrencePath(String(filePath ?? ""));
+  if (!normalized) return "";
+  if (KNOWN_ROOT_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
+    return normalized;
+  }
+  if (repositoryRoot) {
+    for (const prefix of DUPLICATION_PATH_PREFIXES) {
+      const candidate = `${prefix}${normalized}`;
+      if (fs.existsSync(path.join(repositoryRoot, ...candidate.split("/")))) {
+        return candidate;
+      }
+    }
+    if (fs.existsSync(path.join(repositoryRoot, ...normalized.split("/")))) {
+      return normalized;
+    }
+  }
+  return normalized;
+}
+
+export function duplicationRuntimeForPath(filePath, repositoryRoot = process.cwd()) {
+  const normalized = resolveDuplicationPath(filePath, repositoryRoot);
+  if (normalized === "apps/web/scripts" || normalized.startsWith("apps/web/scripts/")) return "node";
+  if (normalized === "scripts" || normalized.startsWith("scripts/")) return "node";
+  if (normalized === "apps/web/supabase" || normalized.startsWith("apps/web/supabase/")) return "sql";
+  if (normalized === "apps/web" || normalized.startsWith("apps/web/")) return "web";
+  if (normalized === "apps/mobile" || normalized.startsWith("apps/mobile/")) return "mobile";
+  if (normalized === "maintenance/python" || normalized.startsWith("maintenance/python/")) return "python";
+  if (normalized.endsWith(".py")) return "python";
+  if (normalized.endsWith(".sql")) return "sql";
+  return "unknown";
+}
+
+export function classifyCloneRuntimeAttribution(occurrenceA, occurrenceB, repositoryRoot = process.cwd()) {
+  const runtimeA = duplicationRuntimeForPath(occurrenceA?.path, repositoryRoot);
+  const runtimeB = duplicationRuntimeForPath(occurrenceB?.path, repositoryRoot);
+  const isCrossRuntime = runtimeA !== runtimeB;
+  const runtimes = isCrossRuntime ? [runtimeA, runtimeB].sort() : [runtimeA];
+  return {
+    runtimeA,
+    runtimeB,
+    isCrossRuntime,
+    runtimes,
+    attribution: isCrossRuntime ? "transversal" : runtimeA,
+    pairKey: isCrossRuntime ? runtimes.join("+") : runtimeA,
+  };
+}
+
+export function summarizeDuplicationByRuntime(occurrences = [], repositoryRoot = process.cwd()) {
+  const byRuntime = {};
+  const transversalPairs = {};
+  for (const occurrence of occurrences) {
+    const info = classifyCloneRuntimeAttribution(occurrence.occurrenceA, occurrence.occurrenceB, repositoryRoot);
+    const linesA = Math.max(0, (occurrence.occurrenceA?.endLine ?? 0) - (occurrence.occurrenceA?.startLine ?? 1) + 1);
+    const linesB = Math.max(0, (occurrence.occurrenceB?.endLine ?? 0) - (occurrence.occurrenceB?.startLine ?? 1) + 1);
+    const recordRuntime = (runtimeName, lines) => {
+      const entry = byRuntime[runtimeName] ?? { clonePairs: 0, intraRuntimeClones: 0, crossRuntimeClones: 0, pairedLines: 0, fingerprints: new Set() };
+      entry.clonePairs += 1;
+      if (info.isCrossRuntime) entry.crossRuntimeClones += 1;
+      else entry.intraRuntimeClones += 1;
+      entry.pairedLines += lines;
+      if (occurrence.fingerprint) entry.fingerprints.add(occurrence.fingerprint);
+      byRuntime[runtimeName] = entry;
+    };
+    if (info.isCrossRuntime) {
+      recordRuntime(info.runtimeA, linesA);
+      recordRuntime(info.runtimeB, linesB);
+      const pairEntry = transversalPairs[info.pairKey] ?? { clonePairs: 0, pairedLines: 0, fingerprints: new Set() };
+      pairEntry.clonePairs += 1;
+      pairEntry.pairedLines += linesA + linesB;
+      if (occurrence.fingerprint) pairEntry.fingerprints.add(occurrence.fingerprint);
+      transversalPairs[info.pairKey] = pairEntry;
+    } else {
+      recordRuntime(info.runtimeA, linesA + linesB);
+    }
+  }
+  const finalize = (map) => Object.fromEntries(
+    Object.entries(map)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, entry]) => [key, { ...entry, fingerprints: entry.fingerprints.size }]),
+  );
+  return {
+    byRuntime: finalize(byRuntime),
+    transversalPairs: finalize(transversalPairs),
+  };
+}
 
 export function computeDuplicationPolicyFingerprint(policyDescriptor) {
   return crypto
@@ -369,9 +529,7 @@ function evidenceCoversOccurrence(evidence, occurrence) {
   const normalizedEvidence = evidence.replaceAll("\\", "/");
   const normalizedPath = normalizeOccurrencePath(occurrence.path);
   const pathMatches = normalizedEvidence.includes(normalizedPath)
-    || normalizedEvidence.includes(`apps/web/src/${normalizedPath}`)
-    || normalizedEvidence.includes(`apps/mobile/${normalizedPath}`)
-    || normalizedEvidence.includes(`scripts/${normalizedPath}`);
+    || DUPLICATION_PATH_PREFIXES.some((prefix) => normalizedEvidence.includes(`${prefix}${normalizedPath}`));
   return pathMatches;
 }
 

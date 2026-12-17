@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import {
   buildJscpdArguments,
   compareDuplicationMetrics,
+  DUPLICATION_PATH_PREFIXES,
   readJscpdFingerprints,
   readJscpdMetrics,
   readJscpdOccurrences,
@@ -357,9 +358,7 @@ function resolveOccurrencePath(value, records) {
   const normalized = normalize(value);
   const candidates = [
     normalized,
-    `apps/web/src/${normalized}`,
-    `apps/mobile/${normalized}`,
-    `scripts/${normalized}`,
+    ...DUPLICATION_PATH_PREFIXES.map((prefix) => `${prefix}${normalized}`),
   ];
   return candidates.find((candidate) => records.has(candidate)) ?? normalized;
 }

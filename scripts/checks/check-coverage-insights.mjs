@@ -14,14 +14,15 @@ import {
 } from "./coverage-policy.mjs";
 import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
 import { REPORT_DEFINITIONS, validateSonarCoverageReports } from "./prepare-sonarqube-coverage.mjs";
-import { normalizeQualityScope } from "./quality-scope.mjs";
+import { DUPLICATION_SCOPES as POLICY_DUPLICATION_SCOPES } from "./duplication-policy.mjs";
 import { normalizeCoverageSourcePath, normalizeCoverageSummarySources } from "./coverage-source-paths.mjs";
 
 const COVERAGE_INSIGHTS_SCHEMA_VERSION = 1;
 export const COVERAGE_WARNING_THRESHOLD = 80;
 export const DUPLICATION_WARNING_THRESHOLD = 3;
 
-const DUPLICATION_SCOPES = Object.freeze(["runtime", "tests", "fixtures/data"]);
+import { normalizeQualityScope } from "./quality-scope.mjs";
+const DUPLICATION_SCOPES = Object.freeze(Object.keys(POLICY_DUPLICATION_SCOPES));
 
 function normalize(value) { return String(value ?? "").replaceAll("\\", "/").replace(/^\.\//, ""); }
 

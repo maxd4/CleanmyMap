@@ -58,9 +58,9 @@ documentation textuelle, `C` = manifestes/configuration, `CI` = YAML/PS1/hooks,
 | Contrôle distinct | W | M | S | E | WJ | MJ | SJ | PY | SQL | D | C | CI | CSS | H/SVG | A |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `quality:dead-code` (Knip) | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | ◐ | — | — | — | ◐ | — | — | — | — |
-| `quality:duplication` (jscpd) — runtime | ✓ | ✓ | ✓ | — | — | — | — | — | — | — | — | — | — | — | — |
-| `quality:duplication` (jscpd) — tests | ◐ | ◐ | ✓ | — | — | — | ◐ | — | — | — | — | — | — | — | — |
-| `quality:duplication` (jscpd) — fixtures/data | ◐ | — | ◐ | — | — | — | — | — | — | — | — | — | — | — | — |
+| `quality:duplication` (jscpd) — runtime | ✓ | ✓ | ✓ | — | — | — | — | ✓ | — | — | — | — | — | — | — |
+| `quality:duplication` (jscpd) — tests | ◐ | ◐ | ✓ | — | — | — | ◐ | ✓ | ✓ | — | — | — | — | — | — |
+| `quality:duplication` (jscpd) — fixtures/data | ◐ | ◐ | ◐ | — | — | — | — | ◐ | — | — | — | — | — | — | — |
 | `quality:top-heavy` (Node.js / politique interne) | ✓ | ✓ | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | `quality:complexity` (ESLint / politique interne) | ✓ | ✓ | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | `quality:cycles` (GitNexus) | ◐ | ◐ | ◐ | — | ◐ | ◐ | ◐ | — | — | — | — | — | — | — | — |
@@ -131,9 +131,9 @@ documentation textuelle, `C` = manifestes/configuration, `CI` = YAML/PS1/hooks,
   (`TypeScript 7.0.2` hors de la peer range de `typescript-eslint 8.71.2`). Le
   Mobile reste mesuré par projet compatible ; cela ne se confond ni avec
   l'ESLint Web général ni avec le typecheck Web.
-- `quality:duplication` ne couvre pas le dépôt sans distinction : ses trois
-  scopes sont explicitement runtime, tests et `fixtures/data`, avec des
-  patterns et exclusions différents.
+- `quality:duplication` ne couvre pas le dépôt sans distinction : ses quatre
+  scopes sont explicitement `runtime`, `tests`, `fixtures/data` et `sql-tests`, avec des
+  patterns, extensions (`.ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts/.py/.sql`) et exclusions différents (les migrations SQL append-only restent exclues).
 - `quality:coverage`, mutation et les rapports SonarQube ne couvrent que des
   fichiers instrumentés, mutés ou importés par un rapport valide. Une absence
   de rapport est `NOT_MEASURED`, pas une couverture nulle.
@@ -165,7 +165,7 @@ d'exécution pour le SHA de cette photographie.
 |---|---|---|---|---|
 | Gates Quality Audit | `npm run audit:quality -- <mode>` ; runner Node | [`run-quality-audit.mjs`](../../scripts/audits/run-quality-audit.mjs), policies `scripts/checks/*` ; cinq gates et six auxiliaires | artefacts liés au SHA ; baseline et justification restent propriétaires des gates ; `all` ne rescane pas indépendamment | manuel, `FULL`/audit ; rapport et manifeste du même SHA/runId |
 | Dead code | `npm run quality:dead-code` ; Knip | [`dead-code-policy.mjs`](../../scripts/checks/dead-code-policy.mjs), [`knip.json`](../../scripts/knip.json) ; entrées et exports du workspace configuré | ignorements Knip et qualifications `CURRENT` ; pas de SQL/Markdown comme code exécutable | gate Quality ; provenance du rapport Knip |
-| Duplication | `npm run quality:duplication` ; jscpd | [`duplication-policy.mjs`](../../scripts/checks/duplication-policy.mjs), [`check-duplication.mjs`](../../scripts/checks/check-duplication.mjs) ; `package.json`/`package-lock.json` déclarent et résolvent `5.4.1`, tandis que `DUPLICATION_TOOL_VERSION` et le message d'absence de runner restent `5.3.0` | vendor, generated, coverage, snapshots ; tests et data changent de scope ; la version effectivement exécutée n'est pas prouvée dans cette photographie | gate Quality ; baselines/fingerprints associés à la politique `5.3.0` |
+| Duplication | `npm run quality:duplication` ; jscpd | [`duplication-policy.mjs`](../../scripts/checks/duplication-policy.mjs), [`check-duplication.mjs`](../../scripts/checks/check-duplication.mjs) ; `jscpd 5.4.3`, scopes `runtime`, `tests`, `fixtures/data`, `sql-tests` (`.ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts/.py/.sql`, incluant `apps/web/scripts` et `maintenance/python`) | `.venv`, `node_modules`, `vendor`, `generated`, `coverage`, `artifacts`, `CANDIDATS_LOT_*`, `candidates`, `migrations/` append-only ; attribution par runtime (`web`, `mobile`, `node`, `python`, `sql`, `transversal`) | gate Quality ; baselines/fingerprints associés à la politique v3 |
 | Taille / top-heavy | `npm run quality:top-heavy` ; Node.js | [`check-top-heavy-files.mjs`](../../scripts/checks/check-top-heavy-files.mjs), [`top-heavy-measurement.mjs`](../../scripts/checks/top-heavy-measurement.mjs), [`top-heavy-policy.mjs`](../../scripts/checks/top-heavy-policy.mjs) ; `apps/web/src` et `apps/mobile`, `.ts/.tsx` via `collectMeasuredRows()` | seuils REVIEW/HARD et baseline existante ; `generated` seulement sur provenance démontrée ; `collectArchitectureRows()` reste hors du gate | gate Quality ; rapport de politique |
 | Complexité cyclomatique / longueur | `npm run quality:complexity` ; ESLint + politique interne | [`check-complexity-policy.mjs`](../../scripts/checks/check-complexity-policy.mjs), [`complexity-baseline.json`](../../scripts/checks/complexity-baseline.json) ; Web/mobile TS/TSX | scripts, E2E et documentation hors roots par défaut ; seuils et baseline ne sont pas recalculés ici | gate Quality ; rapport de policy |
 | Complexité cognitive / maintenabilité locale | `npm run quality:maintainability` ; ESLint, `typescript-eslint`, `eslint-plugin-sonarjs` | [`check-maintainability.mjs`](../../scripts/checks/check-maintainability.mjs) ; `apps/web/src` et `apps/mobile`, `.ts/.tsx` ; règles SonarJS sélectionnées seulement | pas de `recommended` SonarJS complet ; mesure informative, sans ratchet historique bloquant | audit auxiliaire ; `WORKTREE_LIVE`, avec relation aux métriques complexity |

@@ -155,9 +155,9 @@ pour autant une protection `ENFORCE` ; chaque scope doit rester
 le ratchet historique et les justifications ne sont pas simultanément
 ratifiables.
 
-La duplication est mesurée par `jscpd` 5.3.0 avec des baselines natives
-séparées pour le runtime, les tests et les data/fixtures, ainsi qu'une baseline
-métrique dans `scripts/checks/duplication-metrics-baseline.json`. Cette dernière
+La duplication est mesurée par `jscpd` 5.4.3 avec des baselines natives
+séparées pour `runtime`, `tests`, `fixtures/data` et `sql-tests` (tests pgTAP sous `apps/web/supabase/tests`), ainsi qu'une baseline
+métrique dans `scripts/checks/duplication-metrics-baseline.json` (qui conserve `historicalReference` pour distinguer l'élargissement de périmètre des régressions réelles). Les scopes couvrent les extensions `.ts/.tsx/.js/.jsx/.mjs/.cjs/.mts/.cts/.py` (et `.sql` pour `sql-tests`) sur `apps/web/src`, `apps/mobile`, `scripts`, `apps/web/scripts`, `maintenance/python`, `apps/web/data` et `apps/web/supabase/tests`, avec attribution par runtime (`web`, `mobile`, `node`, `python`, `sql` et `transversal`). Les migrations SQL append-only (`apps/web/supabase/migrations/`), `schema-catalog.READ_ONLY.sql`, les dépendances (`.venv`, `node_modules`, `vendor`), artefacts, fichiers générés et candidats documentaires (`CANDIDATS_LOT_*`, `candidates`) sont exclus. Cette dernière
 contient le fingerprint SHA-256 de la politique courante. Toute modification de
 l'outil, de sa version, des seuils, des scopes, des patterns ou des exclusions
 rend la baseline métrique stale ; son évolution doit être ratifiée explicitement.

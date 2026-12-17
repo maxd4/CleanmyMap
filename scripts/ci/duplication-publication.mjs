@@ -26,7 +26,7 @@ export const DUPLICATION_PUBLICATION_SCHEMA_VERSION = 2;
 const DUPLICATION_PUBLICATION_ROOT = path.join("artifacts", "duplication-publication");
 const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const HASH_PATTERN = /^[0-9a-f]{64}$/i;
-const SCOPES = Object.freeze(["runtime", "tests", "fixtures/data"]);
+const SCOPES = Object.freeze(["runtime", "tests", "fixtures/data", "sql-tests"]);
 const SOURCE_FILES = Object.freeze([
   "scripts/checks/duplication-policy.mjs",
   "scripts/checks/check-duplication.mjs",
@@ -34,12 +34,14 @@ const SOURCE_FILES = Object.freeze([
   "scripts/checks/duplication-runtime-baseline.json",
   "scripts/checks/duplication-tests-baseline.json",
   "scripts/checks/duplication-data-baseline.json",
+  "scripts/checks/duplication-sql-tests-baseline.json",
   "scripts/checks/duplication-justifications.json",
 ]);
 const NATIVE_BASELINE_PATHS = Object.freeze({
   runtime: "scripts/checks/duplication-runtime-baseline.json",
   tests: "scripts/checks/duplication-tests-baseline.json",
   "fixtures/data": "scripts/checks/duplication-data-baseline.json",
+  "sql-tests": "scripts/checks/duplication-sql-tests-baseline.json",
 });
 
 function normalizePath(value) {
@@ -96,8 +98,16 @@ function candidateScope() {
 
 export function isDuplicationRelevantFile(file) {
   const normalized = normalizePath(file);
-  if (normalized.startsWith("apps/web/src/") || normalized.startsWith("apps/mobile/") || normalized.startsWith("scripts/")) {
-    return /\.(?:js|jsx|ts|tsx|mjs|cjs)$/.test(normalized)
+  if (
+    normalized.startsWith("apps/web/src/")
+    || normalized.startsWith("apps/web/scripts/")
+    || normalized.startsWith("apps/web/data/")
+    || normalized.startsWith("apps/mobile/")
+    || normalized.startsWith("scripts/")
+    || normalized.startsWith("maintenance/python/")
+    || normalized.startsWith("apps/web/supabase/tests/")
+  ) {
+    return /\.(?:js|jsx|ts|tsx|mjs|cjs|mts|cts|py|sql)$/.test(normalized)
       || normalized.includes("/duplication-")
       || normalized.endsWith("/check-duplication.mjs");
   }
@@ -161,7 +171,7 @@ function validateProofShape(proof, candidateSha) {
     throw new Error("Duplication publication proof tool identity is incompatible.");
   }
   if (!Array.isArray(proof.scopes) || proof.scopes.length !== SCOPES.length || proof.scopes.map((scope) => scope.name).sort().join(",") !== SCOPES.slice().sort().join(",")) {
-    throw new Error("Duplication publication proof must attest exactly the three canonical scopes.");
+    throw new Error("Duplication publication proof must attest exactly the canonical scopes.");
   }
   if (!Array.isArray(proof.sourceFiles) || proof.sourceFiles.length !== SOURCE_FILES.length) {
     throw new Error("Duplication publication proof source manifest is incomplete.");
