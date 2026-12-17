@@ -37,6 +37,11 @@ npm run mobile:test -- <fichier-ou-motif>
 npm run test:scripts -- <fichier-ou-motif>
 ```
 
+Pour accélérer les boucles `DEVELOPMENT` sans dupliquer les contrôles :
+- `npm run checks:changed:quick` et `npm run checks:staged:quick` valident rapidement la surface modifiée ou indexée sans lancer le build complet ni l'intégralité des suites ;
+- `npm run discover:related-tests` (sur un graphe d'imports vérifié) et la sélection `DEVELOPMENT` de `npm run test:scripts` ne retiennent que les tests liés par imports ou ressources littérales (`readFileSync`/JSON), avec repli automatique sur la suite complète si le graphe est incomplet ;
+- en cas d'échec SQL éphémère, `run-supabase-sql-proof.mjs` émet un résumé borné et expurgé de tous les échecs (`SUPABASE_SQL_FAILURE[...]`) et `validation-investigation-state.mjs` impose une hypothèse causale distincte après deux échecs de même signature.
+
 Tout lot conforme est commité et poussé immédiatement sur `main`. Les hooks
 bloquent les invariants critiques et les risques directement introduits; les
 tests complémentaires et audits non critiques sont exécutés en CI ou consignés

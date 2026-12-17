@@ -7,6 +7,7 @@ import {
   inventorySqlProofs,
   attestProofResult,
   buildSqlInvestigationFailures,
+  formatSqlProofFailureSummary,
   main,
   parsePgTapOutput,
   reportMainRejection,
@@ -1136,4 +1137,64 @@ test("targeted SQL proof selection runs only requested targets and continues acr
   assert.equal(report.records[1].outcome, "PASS");
   assert.equal(typeof report.records[0].durationMs, "number");
   assert.equal(report.timingSummary.count, 2);
+});
+
+test("main prints a bounded redacted summary of all failed SQL proof records without secrets", async () => {
+  const report = {
+    outcome: "FAIL",
+    records: [
+      {
+        path: "apps/web/supabase/tests/first.pgtap.sql",
+        outcome: "FAIL",
+        evidenceArtifact: "artifacts/ci/supabase-sql-evidence.json",
+        counts: { planned: 10, executed: 10, passed: 9, failed: 1 },
+        failure: {
+          category: "ASSERTION_FAILED",
+          phase: "TAP",
+          sqlstate: "23514",
+          sourceLine: 48,
+          constraint: "personal_ai_snapshot_shape token=super-secret-value",
+          routine: "enforce_association_action_review_contract",
+          failedAssertions: [3, 8],
+        },
+      },
+      {
+        path: "apps/web/supabase/tests/second.pgtap.sql",
+        outcome: "FAIL",
+        evidenceArtifact: "artifacts/ci/supabase-sql-evidence.json",
+        counts: { planned: 5, executed: 2, passed: 2, failed: 0 },
+        failure: { category: "UNCAUGHT_SQL_ERROR", sqlstate: "23503", sourceLine: 74 },
+      },
+      {
+        path: "apps/web/supabase/tests/passing.pgtap.sql",
+        outcome: "PASS",
+      },
+    ],
+  };
+
+  const fullSummary = formatSqlProofFailureSummary(report);
+  assert.match(fullSummary, /SUPABASE_SQL_FAILURE\[1\/2\]: file=apps\/web\/supabase\/tests\/first\.pgtap\.sql/);
+  assert.match(fullSummary, /sqlstate=23514/);
+  assert.match(fullSummary, /line=48/);
+  assert.match(fullSummary, /assertions=3,8/);
+  assert.match(fullSummary, /SUPABASE_SQL_FAILURE\[2\/2\]: file=apps\/web\/supabase\/tests\/second\.pgtap\.sql/);
+  assert.doesNotMatch(fullSummary, /passing\.pgtap\.sql/);
+  assert.doesNotMatch(fullSummary, /super-secret-value/);
+
+  const bounded = formatSqlProofFailureSummary(report, { maxFailures: 1 });
+  assert.match(bounded, /SUPABASE_SQL_FAILURE_TRUNCATED: omitted=1/);
+
+  const originalConsoleError = console.error;
+  const captured = [];
+  console.error = (...args) => captured.push(args.join(" "));
+  try {
+    assert.equal(await main(async () => { throw new Error("sql failed"); }, { readReport: () => report }), 1);
+    assert.equal(await main(async () => { throw new Error("sql failed"); }, { readReport: () => { throw new Error("ENOENT"); } }), 1);
+  } finally {
+    console.error = originalConsoleError;
+  }
+  const output = captured.join("\n");
+  assert.match(output, /SUPABASE_SQL_FAILURE\[1\/2\]/);
+  assert.match(output, /SUPABASE_SQL_FAILURE\[2\/2\]/);
+  assert.doesNotMatch(output, /super-secret-value/);
 });
