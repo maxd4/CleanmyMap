@@ -103,9 +103,9 @@ describe("CURRENT action one-shot milestones", () => {
     const assessments = assessmentMap();
 
     expect([...assessments.values()].every((assessment) => assessment.qualified)).toBe(true);
-    expect(assessments.get("boucle_bouclee")?.xpAwarded).toBe(1);
-    expect(assessments.get("mobilisateur")?.xpAwarded).toBe(1);
-    expect(assessments.get("donnee_exemplaire")?.xpAwarded).toBe(1);
+    expect(assessments.get("boucle_bouclee")?.xpAwarded).toBe(0.5);
+    expect(assessments.get("mobilisateur")?.xpAwarded).toBe(0);
+    expect(assessments.get("donnee_exemplaire")?.xpAwarded).toBe(0.25);
     expect(assessments.get("parcours_documente")?.xpAwarded).toBe(0);
     expect(assessments.get("mesure_tracable")?.xpAwarded).toBe(0);
     expect(assessments.get("tri_documente")?.xpAwarded).toBe(0);

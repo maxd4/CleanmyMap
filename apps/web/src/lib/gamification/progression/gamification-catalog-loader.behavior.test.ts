@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadGamificationCatalog } from "./gamification-catalog-loader";
 import {
-  buildProgressionFacts,
-  loadGamificationCatalog,
-  type CatalogProgressionInputs,
-} from "./gamification-catalog-loader";
+  buildEconomyProgressionFacts,
+  buildEconomyProjectionFromCounts,
+  buildLearningCatalogFact,
+} from "./gamification-catalog-progression-facts";
 
 const countersMock = vi.hoisted(() => vi.fn());
 const cleanZonesMock = vi.hoisted(() => vi.fn());
@@ -48,7 +49,7 @@ function createSupabase(rows: Array<{ action_id?: string | null }>, error: { mes
   return { from: vi.fn(() => chain) } as unknown as SupabaseClient;
 }
 
-function baseInputs(): CatalogProgressionInputs {
+function baseInputs() {
   return {
     counters: {
       participationCount: 2,
@@ -63,7 +64,7 @@ function baseInputs(): CatalogProgressionInputs {
     balance: { balancedCycles: 1, totalValidated: 2 },
     cartographyCount: 5,
     productFeedbackCount: 0,
-  } as unknown as CatalogProgressionInputs;
+  };
 }
 
 beforeEach(() => {
@@ -88,28 +89,47 @@ beforeEach(() => {
 });
 
 describe("gamification catalog loader behavior", () => {
-  it("builds all CURRENT progression facts at zero and non-zero boundaries", () => {
-    const zero = buildProgressionFacts({
-      ...baseInputs(),
-      cleanZoneSources: [],
-      productFeedbackCount: undefined,
-      counters: { ...baseInputs().counters, participationCount: 0, completeActionsCount: 0, visitedPlacesCount: 0 },
-      learning: { totalCorrectAnswers: 0, tiers: [] } as never,
-      regularity: { activeMonthsTotal: 0 } as never,
-      balance: { balancedCycles: 0, totalValidated: 0 } as never,
-      cartographyCount: 0,
-    });
+  it("builds all CURRENT progression facts via V3 economy projection at zero and non-zero boundaries", () => {
+    const zeroProjection = buildEconomyProjectionFromCounts("user-1", {
+      participation: 0,
+      organisation: 0,
+      exploration: 0,
+      clean_zones: 0,
+      cartography: 0,
+      versatility: 0,
+      product_feedback: 0,
+    }, { activeMonthsCount: 0 });
+    const zero = {
+      ...buildEconomyProgressionFacts(zeroProjection),
+      learning: buildLearningCatalogFact({ totalCorrectAnswers: 0, tiers: [] } as never),
+    };
     expect(Object.keys(zero)).toEqual(expect.arrayContaining([
       "participation", "organisation", "exploration", "clean_zones", "regularity", "versatility", "learning", "cartography", "product_feedback",
     ]));
-    expect(zero.product_feedback.currentValue).toBe(0);
-    expect(zero.product_feedback.started).toBe(false);
+    expect(zero.product_feedback?.currentValue).toBe(0);
+    expect(zero.product_feedback?.started).toBe(false);
+    expect(zero.participation?.visualGrades?.current).toBeNull();
+    expect(zero.participation?.visualGrades?.next.threshold).toBe(1);
 
-    const positive = buildProgressionFacts(baseInputs());
-    expect(positive.participation.started).toBe(true);
-    expect(positive.learning.currentValue).toBe(2);
-    expect(positive.cartography.continuationTitle?.(10)).toBe("Cartographe 10");
-    expect(positive.product_feedback.continuationTitle?.(5)).toBe("Retour accepté 5");
+    const positiveProjection = buildEconomyProjectionFromCounts("user-1", {
+      participation: 2,
+      organisation: 3,
+      exploration: 4,
+      clean_zones: 1,
+      cartography: 5,
+      versatility: 1,
+      product_feedback: 0,
+    }, { activeMonthsCount: 2 });
+    const positive = {
+      ...buildEconomyProgressionFacts(positiveProjection),
+      learning: buildLearningCatalogFact(baseInputs().learning as never),
+    };
+    expect(positive.participation?.started).toBe(true);
+    expect(positive.participation?.visualGrades?.current?.threshold).toBe(1);
+    expect(positive.participation?.visualGrades?.next.threshold).toBe(3);
+    expect(positive.clean_zones?.currentValue).toBe(1);
+    expect(positive.learning?.currentValue).toBe(2);
+    expect(positive.cartography?.tiers.at(-1)?.threshold).toBe(6);
   });
 
   it("loads a private catalog, deduplicates geometry and excludes unauthorized moderation", async () => {
@@ -129,6 +149,25 @@ describe("gamification catalog loader behavior", () => {
     expect(catalog.some((item) => item.id === "moderation")).toBe(false);
     expect(catalog.find((item) => item.id === "cartography")).toMatchObject({ state: "in_progress" });
     expect(catalog.every((item) => item.isNewSinceLastRulesMigration === true || item.isNewSinceLastRulesMigration === false)).toBe(true);
+
+    const injectedCatalog = await loadGamificationCatalog(createSupabase([]), "user-1", {
+      actionRows: [],
+      progressionEvents: Promise.resolve([]),
+      rulesMigrationState: { currentAppliedRulesRevision: 20, lastAcknowledgedRulesRevision: 19 },
+      economyV3: buildEconomyProjectionFromCounts("user-1", {
+        participation: 3,
+        organisation: 1,
+        exploration: 0,
+        clean_zones: 2,
+        cartography: 0,
+        versatility: 0,
+        product_feedback: 0,
+      }, { activeMonthsCount: 2 }),
+    });
+    expect(injectedCatalog.find((item) => item.id === "clean_zones")?.progression).toMatchObject({
+      currentValue: 2,
+      nextThreshold: 3,
+    });
   });
 
   it("adds moderation only after the authorization predicate succeeds and surfaces geometry failures", async () => {

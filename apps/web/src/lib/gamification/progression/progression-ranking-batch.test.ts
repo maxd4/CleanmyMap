@@ -1,6 +1,6 @@
 import { appendActionMetadataToNotes } from "@/lib/actions/metadata";
 import { describe, expect, it, vi } from "vitest";
-import { buildProgressionFacts } from "./gamification-catalog-progression-facts";
+import { buildEconomyProgressionFacts } from "./gamification-catalog-progression-facts";
 import { loadActionRowsForUser } from "../progression-data";
 import { buildIndividualLeaderboardCandidates } from "./progression-ranking";
 import { loadLeaderboardBatchData } from "./progression-ranking-batch";
@@ -9,7 +9,7 @@ vi.mock("./gamification-catalog-progression-facts", async () => {
   const actual = await vi.importActual<typeof import("./gamification-catalog-progression-facts")>("./gamification-catalog-progression-facts");
   return {
     ...actual,
-    buildProgressionFacts: vi.fn(actual.buildProgressionFacts),
+    buildEconomyProgressionFacts: vi.fn(actual.buildEconomyProgressionFacts),
   };
 });
 
@@ -175,13 +175,13 @@ describe("batch user leaderboard source", () => {
       { ...buildValidatedForm("action-mixed"), id: "form-mixed-test", is_test: true },
     ];
     const { supabase } = buildBatchSupabase(fixture);
-    const progressionFactsMock = vi.mocked(buildProgressionFacts);
+    const economyFactsMock = vi.mocked(buildEconomyProgressionFacts);
 
-    progressionFactsMock.mockClear();
+    economyFactsMock.mockClear();
     const batch = await loadLeaderboardBatchData(supabase as never);
 
-    expect(progressionFactsMock.mock.calls).toHaveLength(1);
-    expect(progressionFactsMock.mock.calls[0]?.[0].counters.eligibleFormsCount).toBe(1);
+    expect(economyFactsMock.mock.calls).toHaveLength(1);
+    expect(economyFactsMock.mock.calls[0]?.[0].progressions.find((p) => p.family === "organisation")?.count).toBe(1);
     expect(batch.badgeCounts.has("user-1")).toBe(true);
   });
 
@@ -207,12 +207,12 @@ describe("batch user leaderboard source", () => {
       { ...buildValidatedForm("action-none"), id: "form-none-draft", status: "draft" },
     ];
     const { supabase } = buildBatchSupabase(fixture);
-    const progressionFactsMock = vi.mocked(buildProgressionFacts);
+    const economyFactsMock = vi.mocked(buildEconomyProgressionFacts);
 
-    progressionFactsMock.mockClear();
+    economyFactsMock.mockClear();
     await loadLeaderboardBatchData(supabase as never);
 
-    expect(progressionFactsMock.mock.calls.map(([input]) => input.counters.eligibleFormsCount)).toEqual([2, 2, 0]);
+    expect(economyFactsMock.mock.calls.map(([projection]) => projection.progressions.find((p) => p.family === "organisation")?.count)).toEqual([1, 1, 0]);
   });
 
   it("keeps the indexed form count bounded for a large deterministic batch", async () => {
@@ -226,13 +226,13 @@ describe("batch user leaderboard source", () => {
       { ...buildValidatedForm(String(action.id)), id: `form-${action.id}-2` },
     ]);
     const { supabase } = buildBatchSupabase(fixture);
-    const progressionFactsMock = vi.mocked(buildProgressionFacts);
+    const economyFactsMock = vi.mocked(buildEconomyProgressionFacts);
 
-    progressionFactsMock.mockClear();
+    economyFactsMock.mockClear();
     await loadLeaderboardBatchData(supabase as never);
 
-    expect(progressionFactsMock).toHaveBeenCalledTimes(1001);
-    expect(progressionFactsMock.mock.calls.every(([input]) => input.counters.eligibleFormsCount === 2)).toBe(true);
+    expect(economyFactsMock).toHaveBeenCalledTimes(1001);
+    expect(economyFactsMock.mock.calls.every(([projection]) => projection.progressions.find((p) => p.family === "organisation")?.count === 1)).toBe(true);
   });
 
   it("keeps database reads paged and never loads a catalog per user", async () => {
@@ -267,6 +267,13 @@ describe("batch user leaderboard source", () => {
       buildAction("structured-unorganized", "user-1", "2026-03-10", "Association test", "association"),
     ];
     fixture.action_organizers = [{ id: "organizer-1", action_id: "organized", organizer_clerk_id: "user-1" }];
+    fixture.action_geometry_contributions = [
+      { contributor_clerk_id: "user-1", action_id: "spontaneous-owned", validation_state: "accepted" },
+      { contributor_clerk_id: "user-1", action_id: "organized", validation_state: "rejected" },
+    ];
+    fixture.progression_events = [
+      { user_id: "user-1", event_type: "action_loop_completed", source_table: "action_milestones", source_id: "action-milestone:boucle_bouclee", status_phase: "validated", xp_awarded: 0.5, occurred_on: "2026-01-10", metadata: { actionId: "spontaneous-owned" } },
+    ];
     fixture.forms = fixture.actions.map((action) => buildValidatedForm(String(action.id)));
     const { supabase, calls } = buildBatchSupabase(fixture);
 
@@ -275,7 +282,7 @@ describe("batch user leaderboard source", () => {
 
     const callCountBeforeBatch = calls.length;
     const batch = await loadLeaderboardBatchData(supabase as never);
-    expect(batch.badgeCounts.get("user-1")).toEqual({ badgeTotal: 2, gradeCount: 2, oneShotCount: 0 });
+    expect(batch.badgeCounts.get("user-1")).toEqual({ badgeTotal: 7, gradeCount: 5, oneShotCount: 2 });
     expect(calls.slice(callCountBeforeBatch).filter((call) => call.table === "actions").map((call) => call.orders)).toEqual([
       ["created_by_clerk_id", "id"],
       ["id"],

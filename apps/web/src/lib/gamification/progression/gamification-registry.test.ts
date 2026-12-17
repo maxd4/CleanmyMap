@@ -108,7 +108,9 @@ describe("CURRENT gamification registry", () => {
       (entry.xpAwarded === 0 && entry.category === "BADGE_ONLY"),
     )).toBe(true);
     expect(CURRENT_MILESTONES.find((entry) => entry.id === "parrainage_utile"))
-      .toMatchObject({ category: "XP_MILESTONE", xpPolicy: { kind: "fixed_one_shot", amount: 2 } });
+      .toMatchObject({ category: "BADGE_ONLY", xpPolicy: { kind: "none" } });
+    expect(CURRENT_MILESTONES.find((entry) => entry.id === "boucle_bouclee"))
+      .toMatchObject({ category: "XP_MILESTONE", xpPolicy: { kind: "fixed_one_shot", amount: 0.5 } });
     expect(CURRENT_MILESTONES.find((entry) => entry.id === "participation_retrouvee"))
       .toMatchObject({ category: "BADGE_ONLY", xpPolicy: { kind: "none" } });
     expect(CURRENT_MILESTONES.filter((entry) => entry.id.startsWith("premiere_") || entry.id === "moderateur_polyvalent")
@@ -121,9 +123,6 @@ describe("CURRENT gamification registry", () => {
         "boucle_bouclee",
         "donnee_exemplaire",
         "moderateur_polyvalent",
-        "mobilisateur",
-        "parrainage_utile",
-        "premiere_trace_utile",
         "spogomi_first_referee",
         "engagement_milestone:terrain_cartographie",
         "engagement_milestone:terrain_apprentissage",

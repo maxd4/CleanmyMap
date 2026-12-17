@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ECONOMY_MILESTONE_XP } from "@/lib/gamification/progression/economy-calibration";
 import type { GamificationSourceFact } from "@/lib/gamification/progression/gamification-reconstruction";
 import { readAllSpogomiPages } from "./pagination";
 import { isEligibleSpogomiMissionParticipant, type SpogomiRecognitionParticipant } from "./recognition";
@@ -26,7 +27,7 @@ function buildFirstRefereeFact(input: { missions: Row[]; participants: Row[]; ev
   const mission = ordered[0]?.mission;
   if (!mission) return null;
   const event = input.events.get(String(mission.event_id))!;
-  return { mechanicId: "spogomi_first_referee", eventType: "spogomi_first_referee_certified", sourceTable: "spogomi_recognition_attestations", sourceId: input.userId, occurredOn: typeof event.starts_at === "string" ? event.starts_at : String(mission.certified_at), statusPhase: "validated", xpAwarded: 1, eligible: true, badgeId: "spogomi_first_referee", metadata: { missionId: String(mission.id), eventId: String(mission.event_id), certificationVersion: String(mission.certification_version) } };
+  return { mechanicId: "spogomi_first_referee", eventType: "spogomi_first_referee_certified", sourceTable: "spogomi_recognition_attestations", sourceId: input.userId, occurredOn: typeof event.starts_at === "string" ? event.starts_at : String(mission.certified_at), statusPhase: "validated", xpAwarded: ECONOMY_MILESTONE_XP.spogomi_first_referee, eligible: true, badgeId: "spogomi_first_referee", metadata: { missionId: String(mission.id), eventId: String(mission.event_id), certificationVersion: String(mission.certification_version) } };
 }
 
 /** Returns at most one current fact so the first-referee milestone stays one-shot. */

@@ -1,7 +1,12 @@
 import { isCurrentActionValidated } from "./action-milestones";
 import { computeActionBalanceSummary } from "./action-balance-calculation";
 import { collectEligibleCleanZoneSources, type CleanZoneCanonicalRow } from "./clean-zones";
-import { BASE_CURRENT_PROGRESSION_IDS, buildProgressionFacts, type CatalogProgressionInputs } from "./gamification-catalog-progression-facts";
+import {
+  BASE_CURRENT_PROGRESSION_IDS,
+  buildEconomyProgressionFacts,
+  buildEconomyProjectionFromCounts,
+  buildLearningCatalogFact,
+} from "./gamification-catalog-progression-facts";
 import { buildGamificationCatalog, milestoneFactsFromStates } from "./gamification-catalog";
 import { countCurrentLeaderboardBadges, type CurrentLeaderboardBadgeCounts } from "./leaderboard-badges";
 import { buildCurrentMilestones, type MilestoneEvent } from "./milestones";
@@ -107,7 +112,7 @@ export function buildBadgeCounts(
   const result = new Map<string, CurrentLeaderboardBadgeCounts>();
 
   for (const userId of userIds) {
-    result.set(userId, buildUserBadgeCounts(userId, context, eligibleFormsByAction, eligibleActionIds));
+    result.set(userId, buildUserBadgeCounts(userId, context, eligibleActionIds));
   }
   return result;
 }
@@ -115,7 +120,6 @@ export function buildBadgeCounts(
 function buildUserBadgeCounts(
   userId: string,
   context: BadgeCountContext,
-  eligibleFormsByAction: Map<string, number>,
   eligibleActionIds: Set<string>,
 ): CurrentLeaderboardBadgeCounts {
   const rows = context.rowsByUser.get(userId) ?? [];
@@ -136,27 +140,36 @@ function buildUserBadgeCounts(
       .filter((actionId): actionId is string => Boolean(actionId)),
   ).size;
   const productFeedbackCount = buildProductFeedbackFacts(context.feedbackByUser.get(userId) ?? []).count;
-  const eligibleFormsCount = [...new Set(rows.map((row) => row.id))]
-    .reduce((sum, actionId) => sum + (eligibleFormsByAction.get(actionId) ?? 0), 0);
-  const counters: CatalogProgressionInputs["counters"] = {
-    approvedActionsCount: rows.filter((row) => row.status === "approved").length,
-    completeActionsCount: completeActions.length,
-    visitedPlacesCount: context.visitedByUser.get(userId)?.length ?? 0,
-    eligibleFormsCount,
-    participationCount: new Set(
-      (context.participantsByUser.get(userId) ?? [])
-        .filter((row) => row.participation_status === "confirmed")
-        .map((row) => row.action_id)
-        .filter(Boolean),
-    ).size,
-  };
+  const participationCount = new Set(
+    (context.participantsByUser.get(userId) ?? [])
+      .filter((row) => row.participation_status === "confirmed")
+      .map((row) => row.action_id)
+      .filter(Boolean),
+  ).size;
+  const visitedPlacesCount = context.visitedByUser.get(userId)?.length ?? 0;
   const events = asMilestoneEvents(context.eventsByUser.get(userId) ?? []);
-  const milestones = buildCurrentMilestones({ completeActionsCount: counters.completeActionsCount, events });
+  const milestones = buildCurrentMilestones({ completeActionsCount: completeActions.length, events });
   const applicableMilestoneIds = CURRENT_MILESTONES
     .filter((milestone) => milestone.visibility !== "authorized_moderation" && milestone.visibility !== "not_exposed")
     .map((milestone) => milestone.id);
+  const economyProjection = buildEconomyProjectionFromCounts(
+    userId,
+    {
+      participation: participationCount,
+      organisation: completeActions.length,
+      exploration: visitedPlacesCount,
+      clean_zones: cleanSources.length,
+      cartography: cartographyCount,
+      versatility: balance.balancedCycles,
+      product_feedback: productFeedbackCount,
+    },
+    { activeMonthsCount: regularity.activeMonthsTotal },
+  );
   const catalog = buildGamificationCatalog({
-    progressions: buildProgressionFacts({ counters, cleanZoneSources: cleanSources, learning, regularity, balance, cartographyCount, productFeedbackCount }),
+    progressions: {
+      ...buildEconomyProgressionFacts(economyProjection),
+      learning: buildLearningCatalogFact(learning),
+    },
     milestones: milestoneFactsFromStates(milestones, { invitedUsersCount: 0 }),
     applicableProgressionIds: BASE_CURRENT_PROGRESSION_IDS,
     applicableMilestoneIds,

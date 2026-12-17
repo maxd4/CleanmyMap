@@ -1,7 +1,7 @@
 export type ProgressionStatusPhase = "pending" | "validated" | "rejected";
 
 export const CURRENT_GAMIFICATION_RULES_VERSION = "gamification-2026.12-v1" as const;
-export const CURRENT_GAMIFICATION_RULES_REVISION = 19 as const;
+export const CURRENT_GAMIFICATION_RULES_REVISION = 20 as const;
 
 export type GamificationCategory =
   | "XP_PROGRESSION"

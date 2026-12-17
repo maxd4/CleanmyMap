@@ -55,7 +55,7 @@ export async function buildParticipationReferralFacts(
       sourceTable: "referral_contributions",
       sourceId: `referral-contribution:${child.id}`,
       occurredOn: contribution.proof.occurredOn,
-      xpAwarded: 2,
+      xpAwarded: 0,
       metadata: {
         inviteeUserId: child.id,
         contributionSourceTable: "actions",

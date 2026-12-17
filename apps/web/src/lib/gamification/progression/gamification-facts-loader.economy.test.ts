@@ -149,6 +149,33 @@ describe("gamification-facts-loader economy v3 wiring & prospective transition",
     expect(facts.sourceFacts.some((f) => f.eventType === "first_trace_utile")).toBe(true);
     expect(facts.preservedMechanicIds).toContain("learning");
     expect(facts.preservedMechanicIds).toContain("moderation");
+    expect(facts.progressionCounters).toMatchObject({
+      participation: 1,
+      organisation: 1,
+      exploration: 1,
+      clean_zones: 0,
+    });
+
+    // Clean zone distinct proof count must not double-count economy_base_credit + economy_tier_unlock events
+    const cleanZoneTables = {
+      ...tables,
+      trash_spotter_spots: [
+        {
+          id: "cz-1",
+          user_id: userId,
+          spot_type: "clean_place",
+          status: "cleaned",
+          latitude: 48.85,
+          longitude: 2.35,
+          notes: "Zone propre",
+          validated_at: "2026-12-01T10:00:00Z",
+          cleaned_at: "2026-12-01T10:00:00Z",
+        },
+      ],
+    };
+    const czFacts = await loadCurrentGamificationFacts(makeSupabaseMock(cleanZoneTables), userId, { readOnlyAuthorization: true });
+    expect(czFacts.sourceFacts.filter((f) => f.mechanicId === "clean_zones").length).toBe(2);
+    expect(czFacts.progressionCounters?.clean_zones).toBe(1);
 
     // Active engine DB errors are never masked
     const failingActiveMock = {

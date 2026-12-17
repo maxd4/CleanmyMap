@@ -78,8 +78,8 @@ describe("buildGamificationSummary", () => {
     });
     expect(summary.milestones.find((item) => item.id === "premiere_trace_utile")?.xpContribution).toBe(1);
     expect(summary.milestones.find((item) => item.id === "premiere_trace_utile")).toMatchObject({
-      awardCategory: "XP_MILESTONE",
-      grantsXp: true,
+      awardCategory: "BADGE_ONLY",
+      grantsXp: false,
     });
     expect(summary.xpReconciliation).toMatchObject({
       progressionXp: 2,

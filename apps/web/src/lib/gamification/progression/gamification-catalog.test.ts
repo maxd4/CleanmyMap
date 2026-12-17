@@ -105,14 +105,24 @@ describe("buildGamificationCatalog", () => {
   });
 
   it("uses the canonical category and rules revision instead of inferring XP", () => {
-    const items = buildGamificationCatalog(buildInput());
-    const milestone = items.find((item) => item.kind === "milestone")!;
+    const items = buildGamificationCatalog({
+      ...buildInput(),
+      applicableMilestoneIds: ["boucle_bouclee", "parrainage_utile"] as const,
+      milestones: {
+        boucle_bouclee: { achieved: true, achievedAt: "2026-12-10" },
+        parrainage_utile: { achieved: true, achievedAt: "2026-12-11" },
+      },
+    });
+    const xpMilestone = items.find((item) => item.id === "boucle_bouclee")!;
+    const badgeOnlyMilestone = items.find((item) => item.id === "parrainage_utile")!;
 
-    expect(milestone.category).toBe("XP_MILESTONE");
-    expect(milestone.awardCategory).toBe("XP_MILESTONE");
-    expect(milestone.grantsXp).toBe(true);
-    expect(milestone.introducedInRulesRevision).toBe(1);
-    expect(milestone.isNewSinceLastRulesMigration).toBe(false);
+    expect(xpMilestone.category).toBe("XP_MILESTONE");
+    expect(xpMilestone.awardCategory).toBe("XP_MILESTONE");
+    expect(xpMilestone.grantsXp).toBe(true);
+    expect(xpMilestone.introducedInRulesRevision).toBe(17);
+    expect(badgeOnlyMilestone.category).toBe("BADGE_ONLY");
+    expect(badgeOnlyMilestone.grantsXp).toBe(false);
+    expect(badgeOnlyMilestone.isNewSinceLastRulesMigration).toBe(false);
   });
 
   it("keeps NEW orthogonal to an already started or completed mechanic", () => {

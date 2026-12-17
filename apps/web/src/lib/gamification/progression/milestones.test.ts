@@ -9,10 +9,10 @@ describe("CURRENT milestones", () => {
     const loop = milestones.find((milestone) => milestone.id === "boucle_bouclee");
     const referral = milestones.find((milestone) => milestone.id === "parrainage_utile");
 
-    expect(firstTrace).toMatchObject({ unlocked: false, xpAwarded: 1, recordedXp: 0 });
+    expect(firstTrace).toMatchObject({ unlocked: false, xpAwarded: 0, recordedXp: 0 });
     expect(foundingTrace).toMatchObject({ unlocked: false, xpAwarded: 0, recordedXp: 0 });
     expect(loop).toMatchObject({ unlocked: false, xpAwarded: 0.5, recordedXp: 0 });
-    expect(referral).toMatchObject({ unlocked: false, xpAwarded: 2 });
+    expect(referral).toMatchObject({ unlocked: false, xpAwarded: 0 });
   });
 
   it("uses one validated loop event for Boucle bouclée and Trace fondatrice", () => {
@@ -48,13 +48,14 @@ describe("CURRENT milestones", () => {
         event_type: "community_referral_invite",
         status_phase: "validated",
         source_id: "referral-contribution:invitee-1",
-        xp_awarded: 2,
+        xp_awarded: 0,
       }],
     });
 
     expect(milestones.find((milestone) => milestone.id === "parrainage_utile")).toMatchObject({
       unlocked: true,
-      recordedXp: 2,
+      xpAwarded: 0,
+      recordedXp: 0,
       proofSourceId: "referral-contribution:invitee-1",
     });
   });

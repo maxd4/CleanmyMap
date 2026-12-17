@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ECONOMY_MILESTONE_XP } from "./economy-calibration";
 import { DETERMINISTIC_FALLBACK_OCCURRED_ON } from "./gamification-fact-timestamps";
 import { sourceFact } from "./gamification-fact-builders";
 import type { GamificationSourceFact } from "./gamification-reconstruction";
@@ -45,7 +46,7 @@ function buildModerationOneShotFacts(
       sourceTable: "admin_operations_audit",
       sourceId: `${userId}:moderation-first-participation`,
       occurredOn: participation.occurredOn,
-      xpAwarded: 0,
+      xpAwarded: ECONOMY_MILESTONE_XP.premiere_validation_participation,
       metadata: { caseId: participation.caseId },
     }));
   }
@@ -57,7 +58,7 @@ function buildModerationOneShotFacts(
       sourceTable: "admin_operations_audit",
       sourceId: `${userId}:moderation-first-impact-correction`,
       occurredOn: impact.occurredOn,
-      xpAwarded: 0,
+      xpAwarded: ECONOMY_MILESTONE_XP.premiere_correction_impact_justifiee,
       metadata: { caseId: impact.caseId },
     }));
   }
@@ -69,7 +70,7 @@ function buildModerationOneShotFacts(
       sourceTable: "admin_operations_audit",
       sourceId: `${userId}:moderation-multi-family`,
       occurredOn: first?.occurredOn ?? DETERMINISTIC_FALLBACK_OCCURRED_ON,
-      xpAwarded: 1,
+      xpAwarded: ECONOMY_MILESTONE_XP.moderateur_polyvalent,
       metadata: { families: [...families] },
     }));
   }

@@ -37,6 +37,8 @@ describe("SPOGOMI first referee facts", () => {
     await expect(loadSpogomiFirstRefereeFact(fakeSupabase(validResponses({ attendanceStatus: "absent" })), "user-1")).resolves.toBeNull();
     await expect(loadSpogomiFirstRefereeFact(fakeSupabase(validResponses({ actionParticipation: [{ data: [], count: 0, error: null }] })), "user-1")).resolves.toBeNull();
     await expect(loadSpogomiFirstRefereeFact(fakeSupabase(validResponses({ eventState: "draft" })), "user-1")).resolves.toBeNull();
+    await expect(loadSpogomiFirstRefereeFact(fakeSupabase({ spogomi_participants: [{ data: [], count: 0, error: null }] }), "user-1")).resolves.toBeNull();
+    await expect(loadSpogomiFirstRefereeFact(fakeSupabase({ ...validResponses(), spogomi_recognition_attestations: [{ data: [], count: 0, error: null }] }), "user-1")).resolves.toBeNull();
   });
 
   it("fails closed when a participant page is missing", async () => {
@@ -66,7 +68,7 @@ describe("SPOGOMI first referee facts", () => {
     responses.action_participants = [{ data: [{ id: "ap-1", action_id: "action-1" }, { id: "ap-2", action_id: "action-2" }], count: 2, error: null }];
 
     await expect(loadSpogomiFirstRefereeFact(fakeSupabase(responses), "user-1")).resolves.toMatchObject({
-      xpAwarded: 1,
+      xpAwarded: 0.5,
       metadata: { missionId: "mission-early", eventId: "event-2", certificationVersion: "early-v1" },
     });
   });

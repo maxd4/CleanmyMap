@@ -99,7 +99,7 @@ describe("action milestone rebuild", () => {
       validationQualityGrades: new Map([[first.id, "A"]]),
     })).resolves.toBeGreaterThan(0);
     const firstCount = insertedEvents.length;
-    expect(insertedEvents.filter((row) => row.xp_awarded === 1)).toHaveLength(3);
+    expect(insertedEvents.filter((row) => Number(row.xp_awarded) > 0).map((row) => row.xp_awarded).sort()).toEqual([0.25, 0.5]);
 
     await expect(awardActionMilestonesForUser(supabase as never, "user-1", [first], {
       validationQualityGrades: new Map([[first.id, "A"]]),

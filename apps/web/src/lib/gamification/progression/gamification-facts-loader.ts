@@ -102,7 +102,7 @@ async function loadCurrentGamificationFacts(
     ? await getCurrentUserIdentity({ userId, readOnly: true, strict: true }).catch(() => null)
     : await getCurrentUserIdentity({ userId }).catch(() => null);
   const moderationApplicable = canViewModerationProgression(identity, userId);
-  const { facts, actionState, quizState, engagementCollections, economyV3 } =
+  const { facts, quizState, engagementCollections, economyV3 } =
     await buildCurrentGamificationFactState(supabase, userId, {
       actions,
       counters,
@@ -130,19 +130,22 @@ async function loadCurrentGamificationFacts(
       .map((mechanic) => mechanic.id),
   )].sort((left, right) => left < right ? -1 : left > right ? 1 : 0);
 
+  const economyCount = (family: (typeof economyV3.progressions)[number]["family"]) =>
+    economyV3.progressions.find((entry) => entry.family === family)?.count ?? 0;
+
   return {
     userId,
     sourceFacts: facts,
     progressionCounters: {
-      participation: counters.participationCount,
-      exploration: counters.visitedPlacesCount,
-      clean_zones: facts.filter((fact) => fact.mechanicId === "clean_zones").length,
-      organisation: actionState.validatedActions.length,
-      regularity: actionState.regularityCount,
-      versatility: actionState.balance.balancedCycles,
+      participation: economyCount("participation"),
+      exploration: economyCount("exploration"),
+      clean_zones: economyCount("clean_zones"),
+      organisation: economyCount("organisation"),
+      regularity: economyCount("regularity"),
+      versatility: economyCount("versatility"),
       learning: quizState.totalCorrectAnswers,
-      cartography: geometryContributionFacts.length,
-      product_feedback: productFeedback.count,
+      cartography: economyCount("cartography"),
+      product_feedback: economyCount("product_feedback"),
     },
     applicableMechanicIds,
     preservedMechanicIds: [

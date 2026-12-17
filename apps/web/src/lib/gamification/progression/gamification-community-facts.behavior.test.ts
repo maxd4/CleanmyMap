@@ -51,7 +51,9 @@ describe("community referral fact builder", () => {
     expect(facts[0]).toMatchObject({ mechanicId: "participation_retrouvee", sourceId: "participation-retrieved:user-1" });
     expect(facts[1]).toMatchObject({
       mechanicId: "parrainage_utile",
+      eventType: "community_referral_invite",
       sourceId: "referral-contribution:child-1",
+      xpAwarded: 0,
       metadata: { contributionSourceId: "early" },
     });
   });

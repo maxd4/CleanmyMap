@@ -121,6 +121,7 @@ async function loadUserProgressionInputs(
     loadGamificationCatalog(supabase, userId, {
       progressionEvents: progressionEventsPromise,
       rulesMigrationState: rulesMigrationStatePromise,
+      economyV3: currentFactsPromise.then((facts) => facts.economyV3),
     }),
     progressionEventsPromise,
     rulesMigrationStatePromise,

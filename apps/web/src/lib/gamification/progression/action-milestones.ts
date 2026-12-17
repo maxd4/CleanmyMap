@@ -5,6 +5,7 @@ import type { ActionFormalitiesWorkflowState } from "@/lib/actions/formalities/w
 import type { ActionPreparationData, ActionWasteBreakdown } from "@/lib/actions/types";
 import { hasCigaretteButtsMeasurement } from "@/lib/waste/cigarette-butts";
 import type { ActionQualityGrade } from "@/lib/actions/quality/quality-rules";
+import { ECONOMY_MILESTONE_XP } from "./economy-calibration";
 import type { ActionRow, ProgressionEventType } from "./progression-types";
 
 const ACTION_MILESTONE_IDS = [
@@ -22,7 +23,7 @@ export type ActionMilestoneId = (typeof ACTION_MILESTONE_IDS)[number];
 export type ActionMilestoneAssessment = {
   id: ActionMilestoneId;
   eventType: ProgressionEventType;
-  xpAwarded: 0 | 1;
+  xpAwarded: number;
   qualified: boolean;
   reason: string;
 };
@@ -45,11 +46,10 @@ export const ACTION_MILESTONE_EVENT_TYPES: Record<ActionMilestoneId, Progression
   formalites_preparees: "action_formalities_prepared",
 };
 
-const XP_MILESTONES = new Set<ActionMilestoneId>([
-  "boucle_bouclee",
-  "mobilisateur",
-  "donnee_exemplaire",
-]);
+const ACTION_MILESTONE_XP: Partial<Record<ActionMilestoneId, number>> = {
+  boucle_bouclee: ECONOMY_MILESTONE_XP.boucle_bouclee,
+  donnee_exemplaire: ECONOMY_MILESTONE_XP.donnee_exemplaire,
+};
 
 function preparationDataFor(action: ActionRow): ActionPreparationData {
   return action.preparation_data ?? {};
@@ -230,7 +230,7 @@ export function assessActionMilestones(input: ActionMilestoneInput): ActionMiles
   return ACTION_MILESTONE_IDS.map((id) => ({
     id,
     eventType: ACTION_MILESTONE_EVENT_TYPES[id],
-    xpAwarded: XP_MILESTONES.has(id) ? 1 : 0,
+    xpAwarded: ACTION_MILESTONE_XP[id] ?? 0,
     qualified: qualifications[id].qualified,
     reason: qualifications[id].reason,
   }));
