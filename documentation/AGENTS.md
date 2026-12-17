@@ -60,11 +60,15 @@ Ces dossiers ne sont pas des domaines métier concurrents :
   Aucun candidat ou manifeste de cette zone ne constitue un contrat CURRENT.
   Les contrats durables rejoignent leurs owners existants avec le code,
   sans fiche miroir ni journal permanent d’exécution.
-  - Chaque chantier candidat substantiel possède un dossier autonome
+  - La contribution intégrable rejoint directement ses owners et chemins
+    définitifs, selon le [contrat de contribution ChatGPT](../CHATGPT.md#contribution-directe-et-complément-codex).
+    Réserver cette zone aux candidats dont l'intégration directe sûre est
+    matériellement empêchée. Chaque chantier candidat substantiel qui en a
+    réellement besoin possède un dossier autonome
     `documentation/specs/<chantier>/` contenant les candidats complets ou patches
     ciblés, la base exacte, le manifeste d’intégrité, les tests, la recette,
     les décisions et les sources utiles. Ne pas recopier le runtime inchangé.
-    Une petite correction autonome ne nécessite pas de dossier artificiel.
+    Un lot intégrable, même substantiel, ne nécessite pas de dossier artificiel.
   - Le prompt exécutable et son ordre résident dans l’onglet privé
     « spec <nom du chantier> » du classeur actif. Les prérequis obligatoires
     sont identifiés par ID et chaque lot porte une STOP CONDITION. Les instructions

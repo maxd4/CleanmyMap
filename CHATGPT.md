@@ -217,16 +217,112 @@ risque. Une fiche `CURRENT` est mise à jour seulement si le contrat concerné
 change ou devient inexact. Supabase local/Docker reste interdit; les migrations
 éditables sont limitées à `apps/web/supabase/migrations/`.
 
-ChatGPT peut préparer une implémentation complète lorsque le contexte suffit;
-ne pas livrer de squelette, faux succès ou donnée simulée présentée comme réelle.
-Une question ou un audit read-only n'exige ni artefact permanent ni commit.
-Le protocole hybride reste obligatoire pour les chantiers substantiels : code
-candidat, patches, tests, documentation, manifestes et recettes autonomes dans
-`documentation/specs/<chantier>/`, sans recopier le runtime inchangé. Le prompt
-exécutable et son ordre restent exclusivement dans l'onglet dédié du classeur
-Google Sheets privé. Retirer les candidats progressivement après preuve de
-réception, transfert des seules connaissances durables manquantes et vérification
-des consommateurs.
+### Contribution directe et complément Codex
+
+Pour une demande d'implémentation, ChatGPT analyse, décide et réalise lui-même
+le maximum de travail fiable. Le mode normal est la contribution directe
+au chemin définitif, suivie de la publication attribuée sur main selon
+R05 de [AGENTS.md](./AGENTS.md). Une question ou une revue read-only
+n'autorise pas de modification.
+
+Avant de créer un fichier, identifier l'owner, ses consommateurs, les
+conventions scoped, les tests, les changements concurrents et les
+équivalents existants. Privilégier des lots cohérents et indépendamment
+utilisables : modules métier purs, classifications, validateurs,
+producteurs et projections de diagnostics, tests unitaires ou
+comportementaux, tests de contrats, fixtures, mocks et helpers réellement
+consommés, types et schémas validés, composants autonomes et documentation
+canonique. Les extensions usuelles TS/TSX, JS/MJS/CJS, Python, JSON, CSS et
+SQL ne constituent pas une autorisation à elles seules.
+
+Intégrer directement les modules et leurs consommateurs nécessaires,
+sans créer de code dormant, d'API parallèle, de test volontairement rouge
+ou de fichier orphelin destiné à un raccordement hypothétique. Un module
+indépendamment utile et couvert peut être publié avant les consommateurs
+additionnels. Les modifications d'un runner volumineux, d'une frontière
+AuthZ, d'un contrat persistant ou d'un contrôle Git restent ciblées :
+préserver exactement les parties hors lot et les invariants. Ne pas
+réécrire intégralement un gros fichier pour faciliter la transmission.
+Pour lockfiles, baselines, migrations et sorties générées, respecter
+leurs owners, outils de génération et validations spécifiques ; ne
+jamais fabriquer une mesure, un fichier généré ou une preuve.
+
+Exécuter les validations réellement accessibles et publier les lots
+conformes via le circuit distant autorisé. Conserver les preuves
+impératives de sécurité, d'intégrité et de publication ; si elles
+manquent, ne pas promouvoir un candidat en runtime. Qualifier les
+validations non impératives indisponibles sans annoncer de PASS.
+Le statut Git ne vaut ni validation runtime ni réception.
+
+Après publication, le complément Codex identifie le SHA attribué, les
+fichiers intégrés, les contrats et validations restant nécessaires.
+Codex récupère les contributions distantes par le mécanisme de
+réconciliation canonique, préserve les changements locaux des autres
+writers, réutilise les preuves compatibles et complète uniquement les
+raccordements, tests, validations runtime et corrections démontrées qui
+restent à faire. Ne pas lui demander de recopier, recréer ou publier une
+seconde fois les fichiers déjà présents sur main.
+
+Le protocole hybride reste une méthode de coordination, pas une obligation
+de livraison indirecte. Réserver patchs et `documentation/specs/<chantier>/`
+aux candidats qui ne peuvent pas être intégrés ou publiés de façon sûre
+au chemin définitif. Un candidat substantiel réellement nécessaire suit
+le cycle documentaire existant ; expliquer le blocage concret et ne pas
+recopier le runtime inchangé. Les dossiers actifs existants sont
+préservés jusqu'à consommation vérifiée. Le prompt exécutable et son
+ordre restent exclusivement dans le classeur privé lorsque la tâche y
+est enregistrée. Aucun lancement automatique de Codex ou consommation
+de quota sans demande autorisée.
+
+## Sources du projet ChatGPT (25 emplacements)
+
+Sélection opérationnelle pour le projet ChatGPT, non registre de gouvernance
+concurrent. Le propriétaire conserve trois documents privés de passation,
+de revue de commits et de protocole hybride : `regle-passation.md`,
+`COMMIT_REVIEW_PROTOCOL.md` et `gpt-codex-hybride.md`. Leurs contenus
+ne sont pas à recopier dans Git. Ils occupent trois emplacements sur 25 ;
+les 22 autres sont les sources suivantes du dépôt. Cet inventaire est
+une recommandation de contexte, pas une liste des seuls documents
+autorisés à consulter.
+
+| N° | Chemin canonique sur main | Utilité | Nom conseillé dans les sources du projet |
+|---:|---|---|---|
+| 1 | [`AGENTS.md`](./AGENTS.md) | Règles universelles, sécurité, Git et réception | `AGENTS.md` |
+| 2 | [`CHATGPT.md`](./CHATGPT.md) | Contribution directe, coordination et sélection des sources | `CHATGPT.md` |
+| 3 | [`documentation/AGENTS.md`](./documentation/AGENTS.md) | Gouvernance documentaire | `DOCUMENTATION_AGENTS.md` |
+| 4 | [`scripts/AGENTS.md`](./scripts/AGENTS.md) | Scripts, CI, audits, artefacts et publication | `SCRIPTS_AGENTS.md` |
+| 5 | [`apps/web/AGENTS.md`](./apps/web/AGENTS.md) | Contraintes Next.js et Web | `WEB_AGENTS.md` |
+| 6 | [`apps/mobile/AGENTS.md`](./apps/mobile/AGENTS.md) | Contraintes Expo, React Native et Mobile | `MOBILE_AGENTS.md` |
+| 7 | [`documentation/development/DOCUMENTATION_POLICY.md`](./documentation/development/DOCUMENTATION_POLICY.md) | Owners, statuts et cycle de vie | `DOCUMENTATION_POLICY.md` |
+| 8 | [`documentation/README.md`](./documentation/README.md) | Navigation des domaines documentaires | `DOCUMENTATION_README.md` |
+| 9 | [`documentation/architecture/master-architecture.md`](./documentation/architecture/master-architecture.md) | Architecture globale et frontières | `MASTER_ARCHITECTURE.md` |
+| 10 | [`documentation/architecture/data-governance.md`](./documentation/architecture/data-governance.md) | Sources de vérité et intégrité des données | `DATA_GOVERNANCE.md` |
+| 11 | [`documentation/security/authz-authn-regles.md`](./documentation/security/authz-authn-regles.md) | Authentification, autorisation et frontières API | `AUTHZ_AUTHN_REGLES.md` |
+| 12 | [`documentation/security/SECURITY.md`](./documentation/security/SECURITY.md) | Doctrine de sécurité interne | `SECURITY_DOCTRINE.md` |
+| 13 | [`documentation/product/vision-et-objectifs.md`](./documentation/product/vision-et-objectifs.md) | Vision produit et exigences | `VISION_OBJECTIFS.md` |
+| 14 | [`documentation/product/SCIENTIFIC_PROTOCOL.md`](./documentation/product/SCIENTIFIC_PROTOCOL.md) | Méthodes, unités et limites scientifiques | `SCIENTIFIC_PROTOCOL.md` |
+| 15 | [`documentation/design-system/Design-system.md`](./documentation/design-system/Design-system.md) | Contrats visuels transverses | `DESIGN_SYSTEM.md` |
+| 16 | [`documentation/development/TESTING.md`](./documentation/development/TESTING.md) | Stratégie de validation et niveaux de preuve | `TESTING.md` |
+| 17 | [`documentation/development/validation-execution-guardrails.md`](./documentation/development/validation-execution-guardrails.md) | Exécution proportionnée, sélection et réutilisation des preuves | `VALIDATION_EXECUTION_GUARDRAILS.md` |
+| 18 | [`documentation/development/testing-quality-coverage.md`](./documentation/development/testing-quality-coverage.md) | Couverture, duplication et réception | `TESTING_QUALITY_COVERAGE.md` |
+| 19 | [`documentation/development/testing-quality-structure.md`](./documentation/development/testing-quality-structure.md) | Duplication, cycles et structure des tests | `TESTING_QUALITY_STRUCTURE.md` |
+| 20 | [`documentation/development/testing-quality-audits.md`](./documentation/development/testing-quality-audits.md) | Diagnostics, orchestration et preuves des audits | `TESTING_QUALITY_AUDITS.md` |
+| 21 | [`documentation/development/conventions-modularisation.md`](./documentation/development/conventions-modularisation.md) | Responsabilités, modularisation et classification | `CONVENTIONS_MODULARISATION.md` |
+| 22 | [`documentation/development/file-naming-conventions.md`](./documentation/development/file-naming-conventions.md) | Nommage des fichiers et conventions applicables | `FILE_NAMING_CONVENTIONS.md` |
+
+Actualiser ces copies depuis le même SHA publié de main, conserver le
+chemin d'origine et identifier la révision. Ne pas fusionner plusieurs
+contrats dans une copie sans provenance ; ne pas créer de doublons de noms
+AGENTS.md. Si un document évolue, remplacer sa copie, ne pas ajouter une
+version concurrente. La sélection couvre gouvernance, sécurité,
+architecture, produit, science, UI et qualité ; elle favorise les owners
+durables plutôt que les snapshots et les index spécialisés. Les contrats
+de domaine non chargés (modes d'affichage, cartographie, gamification,
+routes, migrations, etc.) restent à lire directement dans Git quand ils
+sont concernés. `system-overview.md` est une façade de compatibilité,
+et ne doit pas consommer un emplacement en plus de master-architecture.
+La liste n'implique ni synchronisation automatique des sources du projet
+ChatGPT ni accès au contenu privé par Codex.
 
 ## Validation et compte rendu
 

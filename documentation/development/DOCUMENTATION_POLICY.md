@@ -16,6 +16,10 @@ ChatGPT et Codex consultent Drive uniquement lorsque pertinent, via le connecteu
 
 Distinguer `CURRENT`, `PLAN`, `HISTORY`, `SNAPSHOT`, propositions et preuves réellement observées. Aucun document privé ne remplace la vérification du code courant. Aucune synchronisation automatique ni copie de données privées vers GitHub sans autorisation explicite. Ne publier aucun lien ou identifiant Drive privé.
 
+La sélection des 22 sources Git recommandées pour le projet ChatGPT et les
+règles d'actualisation des copies figurent dans [CHATGPT.md](../../CHATGPT.md#sources-du-projet-chatgpt-25-emplacements).
+Ces copies ne remplacent jamais la lecture du main courant.
+
 ## Quand documenter
 
 Documenter uniquement une connaissance durable pertinente, notamment :
@@ -139,11 +143,14 @@ versionnés restent permis ; un défaut secondaire de découverte est signalé e
 
 Règles de cycle de vie de `documentation/specs/` :
 
-- Chaque chantier candidat substantiel possède un dossier autonome
-  `documentation/specs/<chantier>/` contenant les candidats complets ou patches
-  ciblés, la base exacte, le manifeste d’intégrité, les tests, la recette,
-  les décisions et les sources utiles. Ne pas recopier le runtime inchangé.
-  Une petite correction autonome ne nécessite pas de dossier artificiel.
+- Les contributions directement intégrables sont publiées au chemin définitif,
+  même pour un chantier substantiel, selon [CHATGPT.md](../../CHATGPT.md#contribution-directe-et-complément-codex).
+  La zone specs est réservée aux candidats dont l'intégration directe sûre est
+  matériellement empêchée, conformément à [la gouvernance documentaire](../AGENTS.md).
+  Un chantier candidat substantiel nécessitant cette zone possède un dossier
+  autonome `documentation/specs/<chantier>/` avec candidats complets ou patches
+  ciblés, base exacte, manifeste d’intégrité, tests, recette, décisions et sources
+  utiles. Ne pas recopier le runtime inchangé ni créer de dossier artificiel.
 - Le prompt exécutable et son ordre résident dans l’onglet privé
   « spec <nom du chantier> » du classeur actif. Les prérequis obligatoires
   sont identifiés par ID et chaque lot porte une STOP CONDITION. Les instructions
