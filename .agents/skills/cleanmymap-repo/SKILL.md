@@ -20,6 +20,30 @@ Commencer par l'état Git et les instructions de la zone. Lire le comportement,
 ses consommateurs directs, ses tests et le contrat canonique concernés. QMD
 facilite la découverte; les fichiers réels et le checkout font foi.
 
+## Séquence d'exécution (5 étapes)
+
+Appliquer `AGENTS.md` (`R01`–`R06`) et
+[`documentation/development/validation-execution-guardrails.md`](../../../documentation/development/validation-execution-guardrails.md)
+en cinq étapes :
+
+1. **CONCEPTION** : identifier l'owner, les invariants, les consommateurs
+   directs/indirects, les contrats impactés, les critères d'acceptation et la
+   `STOP CONDITION` avant toute écriture substantielle.
+2. **IMPLEMENTATION** : livrer le lot complet (consommateurs, registres, AuthZ,
+   tests et documentation `CURRENT` concernés). En SQL, vérifier signatures,
+   types, contraintes, grants et fixtures avant modification
+   (`apps/web/supabase/AGENTS.md`).
+3. **VALIDATION** : exécuter les tests discriminants du domaine et de ses
+   frontières sur le candidat exact ; distinguer statique, comportemental et
+   intégration ; corriger les régressions du lot.
+4. **PUBLICATION** : publier via `npm run publish:main` sans attendre les
+   preuves complémentaires non impératives ; vérifier les commits attribués sur
+   `origin/main` et consulter les résultats CI du SHA.
+5. **CLOTURE** : séparer `implémenté`, `committé`, `publié`, `validé`, `migré`,
+   `déployé` et `réceptionné` ; une preuve suspendue (`SUSPENDED / NOT_RUN`) ne
+   bloque jamais une clôture `DEVELOPMENT` ; ne jamais clôturer un objectif
+   réellement incomplet.
+
 ## Conduite
 
 - `AGENTS.md` est l'unique owner des règles universelles. Les règles scoped

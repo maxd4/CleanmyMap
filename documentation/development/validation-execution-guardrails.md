@@ -3,6 +3,28 @@
 Ces règles complètent `AGENTS.md` pour éviter les relances inutiles et les
 preuves rattachées au mauvais contenu.
 
+## Séquence opérationnelle (5 étapes)
+
+En complément de `AGENTS.md` (`R01`–`R06`), tout lot suit cinq étapes :
+
+1. **CONCEPTION** : fixer `SESSION_START_SHA`, owner, invariants,
+   consommateurs directs/indirects, contrats impactés, critères d'acceptation et
+   `STOP CONDITION` avant toute écriture substantielle.
+2. **IMPLEMENTATION** : réaliser le lot complet (consommateurs, registres, AuthZ,
+   tests et documentation `CURRENT` concernés) ; pour SQL, vérifier signatures,
+   types, contraintes, grants et fixtures avant édition (`apps/web/supabase/AGENTS.md`).
+3. **VALIDATION** : exécuter les tests discriminants du domaine et de ses
+   frontières sur le candidat exact ; distinguer tests statiques,
+   comportementaux et preuves d'intégration ; corriger les régressions
+   attribuables au lot.
+4. **PUBLICATION** : publier les lots conformes via `npm run publish:main` sans
+   attendre les preuves complémentaires non impératives ; vérifier les commits
+   attribués sur `origin/main` et consulter les résultats CI du SHA.
+5. **CLOTURE** : distinguer `implémenté`, `committé`, `publié`, `validé`,
+   `migré`, `déployé` et `réceptionné` ; ne jamais traiter une preuve
+   complémentaire suspendue (`SUSPENDED / NOT_RUN`) comme un blocage de clôture
+   `DEVELOPMENT`, et ne pas clôturer un objectif réellement incomplet.
+
 ## Périmètre figé par prompt
 
 Au début de chaque prompt, consigner `SESSION_START_SHA`, la portée attribuée

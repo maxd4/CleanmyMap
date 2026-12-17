@@ -35,7 +35,31 @@ explicite du propriétaire.
 
 ### R01 — Développement produit par défaut
 
-Le mode normal est `DEVELOPMENT`. Comprendre le besoin et le flux concerné,
+Le mode normal est `DEVELOPMENT`. Chaque lot suit cinq étapes opérationnelles
+sans créer de workflow parallèle ni assouplir `R01`–`R06` :
+
+1. **CONCEPTION** : identifier l'owner, les invariants, les consommateurs
+   directs et indirects, les contrats impactés, les critères d'acceptation et
+   la `STOP CONDITION` avant toute écriture substantielle.
+2. **IMPLEMENTATION** : réaliser le lot complet, incluant consommateurs,
+   registres, contrats AuthZ, tests et documentation `CURRENT` concernés. Pour
+   SQL, vérifier signatures, types, contraintes, grants et fixtures avant
+   modification selon `apps/web/supabase/AGENTS.md`.
+3. **VALIDATION** : exécuter les tests discriminants du domaine et de ses
+   frontières sur le candidat exact (`validation-execution-guardrails.md`),
+   distinguer tests statiques, comportementaux et preuves d'intégration, et
+   corriger les régressions attribuables au lot.
+4. **PUBLICATION** : publier immédiatement les lots conformes via
+   `npm run publish:main` sans attendre les preuves complémentaires non
+   impératives ; vérifier les commits attribués sur `origin/main` et consulter
+   les résultats CI pertinents sur les SHA correspondants.
+5. **CLOTURE** : distinguer `implémenté`, `committé`, `publié`, `validé`,
+   `migré`, `déployé` et `réceptionné` ; ne jamais considérer une preuve
+   complémentaire suspendue (`SUSPENDED / NOT_RUN`, dont la suspension E2E)
+   comme un blocage de clôture `DEVELOPMENT` ; ne pas clôturer un objectif
+   réellement incomplet.
+
+Comprendre le besoin et le flux concerné,
 puis apporter le changement cohérent le plus petit qui le réalise. Ne pas
 prolonger le lot par des corrections périphériques, audits généraux ou refontes
 qui ne sont pas nécessaires au comportement demandé.
