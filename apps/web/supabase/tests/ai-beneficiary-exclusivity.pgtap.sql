@@ -88,7 +88,7 @@ select throws_ok(format('select public.read_environmental_goal_source(%L,%L,%L,%
 select throws_ok(format('select public.adopt_environmental_goal(%L,%L,%L,%L,null,null,%L,%L,%L,%L,%L)',
   'organization',org_a,'ai-excl-owner',gen_random_uuid(),'Blocked','{"wasteKg":1000,"butts":1}','{"collection":"fixture"}',
   jsonb_build_object('kind','declaration','id',decl_double,'version',null,'fingerprint','deadbeef')::text,'Should fail'),
-  'PT409','source_changed','adopt_environmental_goal rejects ambiguous declaration before goal creation') from ai_excl_fixture;
+  '42501','source_forbidden','adopt_environmental_goal rejects ambiguous declaration before goal creation') from ai_excl_fixture;
 
 select throws_ok(format('select public.read_environmental_goal_source(%L,%L,%L,%L,%L,null)','organization',org_a,'ai-excl-owner','declaration',decl_multi),
   '42501','source_forbidden','multi-org declaration cannot feed org goal before resolution') from ai_excl_fixture;

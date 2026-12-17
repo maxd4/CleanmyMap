@@ -69,13 +69,17 @@ insert into public.action_registrations (action_id, user_id, registration_status
   ('d1000000-0000-4000-8000-000000000001', 'act-disc-phase-mismatch', 'confirmed')
 on conflict (action_id, user_id) do update set registration_status = excluded.registration_status;
 
-insert into public.action_conversation_members (conversation_id, user_id, access_source) values
-  ('e1000000-0000-4000-8000-000000000001', 'act-disc-legacy-member', 'action_participant')
+insert into public.action_conversation_members (conversation_id, user_id, access_source)
+select c.id, 'act-disc-legacy-member', 'action_participant'
+from public.action_conversations c
+where c.action_id = 'd1000000-0000-4000-8000-000000000001'
 on conflict (conversation_id, user_id) do nothing;
 
-insert into public.action_conversation_exclusions (conversation_id, user_id, excluded_by_user_id, active) values
-  ('e1000000-0000-4000-8000-000000000001', 'act-disc-excluded', 'act-disc-owner', true),
-  ('e1000000-0000-4000-8000-000000000001', 'act-disc-max-excluded', 'act-disc-owner', true)
+insert into public.action_conversation_exclusions (conversation_id, user_id, excluded_by_user_id, active)
+select c.id, u.user_id, 'act-disc-owner', true
+from public.action_conversations c
+cross join (values ('act-disc-excluded'), ('act-disc-max-excluded')) as u(user_id)
+where c.action_id = 'd1000000-0000-4000-8000-000000000001'
 on conflict (conversation_id, user_id) do update set active = true;
 
 set local role authenticated;
