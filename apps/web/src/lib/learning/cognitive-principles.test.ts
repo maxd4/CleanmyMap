@@ -4,6 +4,8 @@ import {
   COGNITIVE_RUBRICS,
   COGNITIVE_QUIZ_STATE_LABELS,
   buildMixedQuizOrder,
+  formatCognitiveDate,
+  getSRSReviewTime,
   getQuizStateFromStats,
   getQuizStateLabel,
   summarizeQuizStates,
@@ -127,6 +129,43 @@ describe("cognitive principles helpers", () => {
     expect(summary.counts.due).toBe(1);
     expect(summary.counts.mastered).toBe(1);
     expect(summary.nextReviewAt).toBe("2026-04-29T11:55:00.000Z");
+  });
+
+  it("does not present initialization timestamps or malformed dates as scheduled reviews", () => {
+    const untouched = {
+      question_id: "new",
+      next_review_at: now.toISOString(),
+      success_count: 0,
+      failure_count: 0,
+      streak: 0,
+      ease_factor: 2.5,
+      mastery_level: 0,
+    };
+    const malformed = {
+      ...untouched,
+      question_id: "invalid",
+      success_count: 1,
+      streak: 1,
+      next_review_at: "invalid",
+    };
+    const scheduled = {
+      ...malformed,
+      question_id: "scheduled",
+      next_review_at: "2026-04-30T12:00:00.000Z",
+    };
+
+    expect(getQuizStateFromStats(malformed, now)).toBe("due");
+    expect(getSRSReviewTime(malformed, now)).toBe(now.getTime());
+    expect(summarizeQuizStates({ new: untouched, invalid: malformed }, ["new", "invalid"], now)).toEqual({
+      counts: { new: 1, failed: 0, due: 1, mastered: 0 },
+      total: 2,
+      nextReviewAt: null,
+    });
+    expect(summarizeQuizStates({ new: untouched, invalid: malformed, scheduled }, ["invalid", "new", "scheduled"], now).nextReviewAt)
+      .toBe(scheduled.next_review_at);
+    expect(formatCognitiveDate("invalid", "fr")).toBe("Date de révision indisponible");
+    expect(formatCognitiveDate("invalid", "en")).toBe("Review date unavailable");
+    expect(formatCognitiveDate(null, "fr")).toBe("Aucune révision planifiée");
   });
 
   it("returns localized labels for the quiz states", () => {

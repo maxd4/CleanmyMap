@@ -70,7 +70,7 @@ export function EnvironmentalQuiz({
   const currentQuestionState = useMemo(() => question ? getQuizStateFromStats(currentQuestionStats) : null, [currentQuestionStats, question]);
   const { nextReasoningType, nextReasoningTypeQuestions } = data;
   const shouldOfferMiniChallenge = correctStreak >= 2 && nextReasoningType !== null && nextReasoningTypeQuestions.length > 0;
-  const currentQuestionReviewDate = useMemo(() => formatCognitiveDate(currentQuestionStats?.next_review_at ?? null, locale), [currentQuestionStats, locale]);
+  const currentQuestionReviewDate = useMemo(() => formatCognitiveDate(currentQuestionState === "new" ? null : currentQuestionStats?.next_review_at ?? null, locale), [currentQuestionState, currentQuestionStats, locale]);
   const currentQuestionSeenToday = useMemo(() => Boolean(currentQuestionStats?.last_seen_at?.includes(new Date().toISOString().split("T")[0])), [currentQuestionStats]);
   const sessionSummary = useMemo(() => buildQuizSessionSummary({
     score,

@@ -29,6 +29,15 @@ Ce dossier contient les modules de domaine, contrats et règles partagées par l
 
 Pour une évolution de contenu, vérifier les IDs, la cohérence de l'assemblage, la source scientifique et les tests de banque/qualité pertinents. Ne pas inventer de quantité totale de questions à partir d'un ancien snapshot documentaire.
 
+## Dates de révision Quiz
+
+Le résumé et la session n'affichent pas les dates d'initialisation des
+questions jamais travaillées comme des révisions programmées. Une date
+invalide d'une question déjà travaillée la laisse à revoir, sans inventer
+une échéance ni la présenter comme maîtrisée. Le tri utilise le temps de
+référence de la session lorsque l'échéance est illisible. Ces règles de
+lecture ne modifient ni les statistiques enregistrées ni les intervalles SRS.
+
 ## Direction des dépendances
 
 Les composants de `apps/web/src/components/learn/` peuvent consommer les modules de ce dossier. L'inverse est interdit : aucun module sous `lib/learning/` ne doit importer `components/learn/`, par alias ou par chemin relatif.

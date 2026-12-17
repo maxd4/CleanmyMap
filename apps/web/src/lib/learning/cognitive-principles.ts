@@ -164,7 +164,7 @@ export function getQuizStateFromStats(
     return "failed";
   }
 
-  if (nextReviewTime <= nowTime) {
+  if (!Number.isFinite(nextReviewTime) || nextReviewTime <= nowTime) {
     return "due";
   }
 
@@ -191,6 +191,8 @@ export function summarizeQuizStates(
 
     if (
       stats &&
+      state !== "new" &&
+      Number.isFinite(Date.parse(stats.next_review_at)) &&
       (!nextReviewAt ||
         new Date(stats.next_review_at).getTime() < new Date(nextReviewAt).getTime())
     ) {
@@ -212,15 +214,12 @@ const QUIZ_STATE_PRIORITY: Record<CognitiveQuizStateId, number> = {
   mastered: 3,
 };
 
-function getSRSReviewTime(
+export function getSRSReviewTime(
   stats: SRSStats | undefined,
   now: Date,
 ): number {
-  if (!stats) {
-    return now.getTime();
-  }
-
-  return new Date(stats.next_review_at).getTime();
+  const reviewTime = stats ? Date.parse(stats.next_review_at) : NaN;
+  return Number.isFinite(reviewTime) ? reviewTime : now.getTime();
 }
 
 function interleaveByCategory<T extends CognitiveQuizQuestionLike>(
@@ -317,6 +316,9 @@ export function formatCognitiveDate(
   }
 
   const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) {
+    return locale === "fr" ? "Date de révision indisponible" : "Review date unavailable";
+  }
   return new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "en-US", {
     dateStyle: "medium",
     timeStyle: "short",

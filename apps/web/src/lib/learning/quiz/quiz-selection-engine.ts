@@ -1,6 +1,7 @@
 import type { SRSStats } from "@/lib/gamification/progression/quiz-srs";
 import {
   getQuizStateFromStats,
+  getSRSReviewTime,
   type CognitiveQuizStateId,
 } from "@/lib/learning/cognitive-principles";
 import {
@@ -223,14 +224,6 @@ function getCategoryIndex(mode: QuizAccessTypeId, category: QuizQuestionCategory
   const sequence = getQuizAccessType(mode).categories;
   const index = sequence.indexOf(category);
   return index === -1 ? sequence.length : index;
-}
-
-function getSRSReviewTime(stats: SRSStats | undefined, now: Date): number {
-  if (!stats) {
-    return now.getTime();
-  }
-
-  return new Date(stats.next_review_at).getTime();
 }
 
 function getResolvedSkill(question: QuizSelectionQuestionLike): QuizSkillId {
