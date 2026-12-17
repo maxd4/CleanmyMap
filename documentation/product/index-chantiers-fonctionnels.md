@@ -28,7 +28,7 @@ Partir de la [roadmap priorisée](roadmap-priorisee.md) pour décider de l'ordre
 | 10 | Entreprises, associations et RSE | [Contrat organisations CURRENT](../features/enterprise-organizations-CURRENT.md) ; [persona](persona-entreprise-rse.md) | Socle organisations et rapports privés intégrés ; dossier `entreprise-rse` retiré. |
 | 11 | Empreinte environnementale de l'IA | [Passation](../specs/empreinte-ia/README_CODEX.md) ; [arbitrages 24](../specs/empreinte-ia/SPECIFICATIONS_PLAN/24_ARBITRAGES_PREUVES_ET_PRIORITES.md) | Socle publié dans Rapports ; réception SQL/RLS/E2E et lot 3 ouverts. |
 | 12 | Mobile inspiré de Strava | [README mobile](../../apps/mobile/README.md) ; [matrice fonctionnelle](../../apps/mobile/MATRICE_STRAVA_CLEANMYMAP_MOBILE.md) | CANDIDATE : 75 artefacts, tests renforcés ; intégration native restante. |
-| 13 | Extension de la gamification | [Moteur](../features/gamification/GAMIFICATION_ENGINE.md) ; [manifeste expansion](../specs/gamification-expansion/README_CODEX.md) | PARTIEL : 18 mécaniques intégrées selon manifeste ; réconciliation corrigée ; économie v3 non activée. |
+| 13 | Extension de la gamification | [Moteur](../features/gamification/GAMIFICATION_ENGINE.md) ; [inventaire gamification](../product/gamification-inventory.md) | REÇU (`engagement-expansion-v2`) : 18 mécaniques intégrées et réconciliées ; décisions futures maintenues `PLAN` dans l'inventaire ; transition `economy v3` suivie par `SPEC-GCAL-001`. |
 
 ## Réception après les deux passes hybrides (1er décembre 2026)
 
@@ -266,7 +266,7 @@ Partir de la [roadmap priorisée](roadmap-priorisee.md) pour décider de l'ordre
 
 ## 13. Extension de la gamification
 
-**Sources de vérité.** [Spécification canonique CURRENT](../pages_site/routes/03-cartographie-impact/gamification/gamification-SPEC_CANONIQUE.md), [Moteur CURRENT](../features/gamification/GAMIFICATION_ENGINE.md), [direction non compétitive](gamification-non-competitive.md), [inventaire des surfaces](gamification-inventory.md) et [extension candidate](../specs/gamification-expansion/README_CODEX.md). Le refactor du moteur est intégré ; sa réception structurelle finale reste suivie dans son dossier temporaire. L'extension demeure un chantier distinct avec ses propres décisions et preuves. Le registre runtime est l'autorité des IDs, règles et catégories ; l'inventaire produit n'est pas un second registre.
+**Sources de vérité.** [Spécification canonique CURRENT](../pages_site/routes/03-cartographie-impact/gamification/gamification-SPEC_CANONIQUE.md), [Moteur CURRENT](../features/gamification/GAMIFICATION_ENGINE.md), [direction non compétitive](gamification-non-competitive.md) et [inventaire des surfaces](gamification-inventory.md). Le refactor du moteur et l'extension `engagement-expansion-v2` sont intégrés et leurs dossiers temporaires retirés ; les décisions conditionnelles restent `PLAN` dans l'inventaire. Le registre runtime est l'autorité des IDs, règles et catégories ; l'inventaire produit n'est pas un second registre.
 
 | Groupe | Travail restant d'après les manifestes |
 |---|---|
