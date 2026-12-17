@@ -295,7 +295,8 @@ for (const checkoutStep of checkoutSteps) {
   assert.match(checkoutStep, /persist-credentials:\s*false/);
 }
 assert.equal((ciWorkflow.match(/persist-credentials: false/g) ?? []).length, checkoutSteps.length);
-assert.equal((ciWorkflow.match(/node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/g) ?? []).length, 12);
+assert.equal((ciWorkflow.match(/node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/g) ?? []).length, 13);
+assert.match(ciWorkflow.match(/  scope:[\s\S]*?\n\n  secret-audit:/)?.[0] ?? "", /uses: actions\/setup-node@[\s\S]*?node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/);
 assert.equal((ciWorkflow.match(/check-node-version-contract\.mjs/g) ?? []).length, 7);
 assert.doesNotMatch(ciWorkflow, /check:agent-skills/);
 assert.match(ciWorkflow, /scripts\/checks\/check-documentation-governance\.mjs/);
