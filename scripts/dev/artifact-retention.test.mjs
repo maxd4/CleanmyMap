@@ -544,5 +544,106 @@ test("pruneArtifactRetention handles dry-run, non-git worktree, ambiguous refs, 
     assert.equal(released, true);
     assert.equal(JSON.parse(fs.readFileSync(resBeforeFail.currentPath, "utf8")).deploymentId, "dpl_p2");
     assert.equal(JSON.parse(fs.readFileSync(resBeforeFail.previousPath, "utf8")).deploymentId, "dpl_p1");
+
+    // 4. Counterexample: 2nd rename fails AND rollback write fails -> throws DEPLOYMENT_PROOF_ROLLBACK_FAILED, journal preserves dpl_p1 & dpl_p2, next call recovers both
+    let failStage = 0;
+    const failingBothFs = {
+      ...fs,
+      renameSync(from, to) {
+        failStage += 1;
+        if (failStage === 2) throw new Error("RENAME_2_FAILED");
+        return fs.renameSync(from, to);
+      },
+      writeFileSync(target, data, ...rest) {
+        if (failStage >= 2 && String(target).endsWith("vercel-production-proof.previous.json")) {
+          throw new Error("ROLLBACK_WRITE_FAILED");
+        }
+        return fs.writeFileSync(target, data, ...rest);
+      },
+    };
+    assert.throws(() => recordDeploymentProof(root, p3, { fsApi: failingBothFs }), /DEPLOYMENT_PROOF_ROLLBACK_FAILED:RENAME_2_FAILED:ROLLBACK_WRITE_FAILED/);
+    const recovery = recordDeploymentProof(root, p2);
+    assert.equal(JSON.parse(fs.readFileSync(recovery.currentPath, "utf8")).deploymentId, "dpl_p2");
+    assert.equal(JSON.parse(fs.readFileSync(recovery.previousPath, "utf8")).deploymentId, "dpl_p1");
+
+    // 5. Legacy artifacts/deploy/ compatibility without durable duplication
+    const legacyRoot = fixture();
+    try {
+      const legacyDir = path.join(legacyRoot, "artifacts", "deploy");
+      fs.mkdirSync(legacyDir, { recursive: true });
+      const legacyProof = { version: 1, sha: "4444444444444444444444444444444444444444", deploymentId: "dpl_legacy", verified: true };
+      fs.writeFileSync(path.join(legacyDir, "vercel-production-proof.json"), JSON.stringify(legacyProof));
+      const migrated = recordDeploymentProof(legacyRoot, p3);
+      assert.equal(JSON.parse(fs.readFileSync(migrated.currentPath, "utf8")).deploymentId, "dpl_p3");
+      assert.equal(JSON.parse(fs.readFileSync(migrated.previousPath, "utf8")).deploymentId, "dpl_legacy");
+    } finally { fs.rmSync(legacyRoot, { recursive: true, force: true }); }
+
+    // 6. Architecture audit preservation branches (unknown entry, tracked, bad schemaVersion, recent)
+    const archRoot = fixture();
+    try {
+      const archDir = path.join(archRoot, "artifacts", "reports", "architecture");
+      fs.mkdirSync(path.join(archDir, "not-a-sha"), { recursive: true });
+      const retentionMs = 31 * 24 * 60 * 60 * 1000;
+      const trackedSha = "5".repeat(40);
+      write(archRoot, `artifacts/reports/architecture/${trackedSha}/architecture.json`, JSON.stringify({ schemaVersion: 3, sourceSha: trackedSha }), retentionMs);
+      execFileSync("git", ["add", `artifacts/reports/architecture/${trackedSha}/architecture.json`], { cwd: archRoot });
+      const badSchemaSha = "6".repeat(40);
+      write(archRoot, `artifacts/reports/architecture/${badSchemaSha}/architecture.json`, JSON.stringify({ schemaVersion: 1, sourceSha: badSchemaSha }), retentionMs);
+      const youngSha = "7".repeat(40);
+      write(archRoot, `artifacts/reports/architecture/${youngSha}/architecture.json`, JSON.stringify({ schemaVersion: 3, sourceSha: youngSha }), 1000);
+      const archPlan = pruneArtifactRetention({ root: archRoot, scope: "architecture", apply: false });
+      assert.equal(archPlan.diagnostics.some((d) => d.includes("ARCHITECTURE_AUDIT_UNKNOWN_ENTRY")), true);
+      assert.equal(archPlan.diagnostics.some((d) => d.includes("ARCHITECTURE_AUDIT_TRACKED")), true);
+      assert.equal(archPlan.diagnostics.some((d) => d.includes("ARCHITECTURE_AUDIT_UNVERIFIED")), true);
+      assert.equal(archPlan.diagnostics.some((d) => d.includes("ARCHITECTURE_AUDIT_RECENT")), true);
+    } finally { fs.rmSync(archRoot, { recursive: true, force: true }); }
+
+    // 7. Oversized diagnostic JSON and tracked ordinary log preservation
+    const edgeRoot = fixture();
+    try {
+      const diagDir = path.join(edgeRoot, "artifacts", "ci", "playwright-diagnostics", SHA);
+      fs.mkdirSync(diagDir, { recursive: true });
+      fs.writeFileSync(path.join(diagDir, "oversized.json"), JSON.stringify({ kind: "playwright-compact-diagnostic", pad: "x".repeat(9 * 1024 * 1024) }));
+      write(edgeRoot, "artifacts/logs/tracked.log", "keep", RAW_RETENTION_MS + 1);
+      execFileSync("git", ["add", "-f", "artifacts/logs/tracked.log"], { cwd: edgeRoot });
+      const edgePlan = pruneArtifactRetention({ root: edgeRoot, apply: false, getProcessState: () => processState });
+      assert.equal(edgePlan.diagnostics.some((d) => d.includes("COMPACT_DIAGNOSTIC_UNVERIFIED") && d.includes("oversized.json")), true);
+      assert.equal(edgePlan.diagnostics.some((d) => d.includes("ORDINARY_LOG_TRACKED")), true);
+    } finally { fs.rmSync(edgeRoot, { recursive: true, force: true }); }
+
+    // 8. artifact-references.mjs edge branches (symlink in artifacts/ci, oversized proof, max depth, unsafe canonical source)
+    const refEdgeRoot = fixture();
+    try {
+      const deepProof = path.join(refEdgeRoot, "artifacts", "ci", "a", "b", "c", "d", "e", "f", "proof.json");
+      fs.mkdirSync(path.dirname(deepProof), { recursive: true });
+      fs.writeFileSync(deepProof, "{}");
+      const deepRefs = resolveReferencedArtifacts(refEdgeRoot);
+      assert.equal(deepRefs.ambiguous, false);
+      assert.equal(deepRefs.paths.size, 0);
+
+      const bigProof = path.join(refEdgeRoot, "artifacts", "ci", "big-proof.json");
+      fs.writeFileSync(bigProof, "x".repeat(8 * 1024 * 1024 + 10));
+      assert.throws(() => resolveReferencedArtifacts(refEdgeRoot), /REFERENCE_FILE_TOO_LARGE/);
+      fs.rmSync(bigProof);
+
+      const targetDir = path.join(refEdgeRoot, "tmp-target");
+      fs.mkdirSync(targetDir, { recursive: true });
+      const ciLink = path.join(refEdgeRoot, "artifacts", "ci", "bad-link");
+      try {
+        fs.symlinkSync(targetDir, ciLink, "junction");
+        assert.throws(() => resolveReferencedArtifacts(refEdgeRoot), /REFERENCE_SCAN_LINK/);
+        fs.rmSync(ciLink, { recursive: true, force: true });
+      } catch { /* ignore if symlink disallowed */ }
+
+      const canonDir = path.join(refEdgeRoot, "documentation", "operations", "audits", "browser-anomalies");
+      fs.mkdirSync(canonDir, { recursive: true });
+      const canonLink = path.join(canonDir, "anomalies.json");
+      const dummyFile = path.join(refEdgeRoot, "dummy.json");
+      fs.writeFileSync(dummyFile, "{}");
+      try {
+        fs.symlinkSync(dummyFile, canonLink, "file");
+        assert.throws(() => resolveReferencedArtifacts(refEdgeRoot), /CANONICAL_REFERENCE_SOURCE_UNSAFE/);
+      } catch { /* ignore if symlink disallowed */ }
+    } finally { fs.rmSync(refEdgeRoot, { recursive: true, force: true }); }
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

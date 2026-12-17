@@ -257,6 +257,34 @@ function compactDiagnosticType(root, relativePath) {
   }
 }
 
+function restoreProofFile(fsApi, targetPath, rawBuffer) {
+  if (rawBuffer !== null) {
+    fsApi.writeFileSync(targetPath, rawBuffer);
+  } else if (fsApi.existsSync(targetPath)) {
+    fsApi.unlinkSync(targetPath);
+  }
+}
+
+function recoverDeploymentProofIfNeeded(fsApi, recoveryPath, currentPath, previousPath) {
+  if (!fsApi.existsSync(recoveryPath)) return false;
+  const journal = JSON.parse(fsApi.readFileSync(recoveryPath, "utf8"));
+  restoreProofFile(fsApi, currentPath, typeof journal?.current === "string" ? Buffer.from(journal.current, "utf8") : null);
+  restoreProofFile(fsApi, previousPath, typeof journal?.previous === "string" ? Buffer.from(journal.previous, "utf8") : null);
+  fsApi.unlinkSync(recoveryPath);
+  return true;
+}
+
+function parseVerifiedProof(rawBuffer) {
+  if (!rawBuffer) return null;
+  try {
+    const parsed = JSON.parse(rawBuffer.toString("utf8"));
+    if (parsed && parsed.verified === true && typeof parsed.sha === "string" && typeof parsed.deploymentId === "string") {
+      return parsed;
+    }
+  } catch { /* ignore unreadable prior proof */ }
+  return null;
+}
+
 function recordDeploymentProof(root, proof, { reserve = reserveArtifactFamily, fsApi = fs } = {}) {
   if (!proof || typeof proof !== "object" || proof.verified !== true
     || typeof proof.sha !== "string" || !/^[0-9a-f]{40}$/i.test(proof.sha.trim())
@@ -277,6 +305,9 @@ function recordDeploymentProof(root, proof, { reserve = reserveArtifactFamily, f
   assertSafeDirectoryRoot(deployDir, { label: "deploy proof directory" });
   const currentPath = resolvePathWithinRoot(normalizedRoot, `${deployRelative}/vercel-production-proof.json`, { label: "current deploy proof" });
   const previousPath = resolvePathWithinRoot(normalizedRoot, `${deployRelative}/vercel-production-proof.previous.json`, { label: "previous deploy proof" });
+  const recoveryPath = resolvePathWithinRoot(normalizedRoot, "artifacts/ci/deploy-proof/vercel-production-proof.rollback.json", { label: "deploy proof rollback journal" });
+  const legacyCurrentPath = resolvePathWithinRoot(normalizedRoot, "artifacts/deploy/vercel-production-proof.json", { label: "legacy current deploy proof" });
+  const legacyPreviousPath = resolvePathWithinRoot(normalizedRoot, "artifacts/deploy/vercel-production-proof.previous.json", { label: "legacy previous deploy proof" });
   const reservation = reserve({
     repositoryRoot: normalizedRoot,
     family: "ci",
@@ -288,18 +319,20 @@ function recordDeploymentProof(root, proof, { reserve = reserveArtifactFamily, f
   const tempFiles = [];
   try {
     return withArtifactLifecycleLock(normalizedRoot, () => {
+      recoverDeploymentProofIfNeeded(fsApi, recoveryPath, currentPath, previousPath);
       const existingCurrentRaw = fsApi.existsSync(currentPath) ? fsApi.readFileSync(currentPath) : null;
       const existingPreviousRaw = fsApi.existsSync(previousPath) ? fsApi.readFileSync(previousPath) : null;
+      const legacyCurrentRaw = !existingCurrentRaw && fsApi.existsSync(legacyCurrentPath) ? fsApi.readFileSync(legacyCurrentPath) : null;
+      const legacyPreviousRaw = !existingPreviousRaw && fsApi.existsSync(legacyPreviousPath) ? fsApi.readFileSync(legacyPreviousPath) : null;
+
+      const priorCurrent = parseVerifiedProof(existingCurrentRaw) ?? parseVerifiedProof(legacyCurrentRaw);
       let previous = null;
-      if (existingCurrentRaw) {
-        try {
-          const parsed = JSON.parse(existingCurrentRaw.toString("utf8"));
-          if (parsed && parsed.verified === true && typeof parsed.sha === "string"
-            && (parsed.sha !== proof.sha || parsed.deploymentId !== proof.deploymentId)) {
-            previous = parsed;
-          }
-        } catch { /* ignore unreadable prior proof; do not overwrite previous rollback proof */ }
+      if (priorCurrent && (priorCurrent.sha !== proof.sha || priorCurrent.deploymentId !== proof.deploymentId)) {
+        previous = priorCurrent;
+      } else if (!existingPreviousRaw && legacyPreviousRaw) {
+        previous = parseVerifiedProof(legacyPreviousRaw);
       }
+
       const previousPayload = previous ? `${JSON.stringify(previous, null, 2)}\n` : null;
       const effectivePreviousBytes = previousPayload
         ? Buffer.byteLength(previousPayload, "utf8")
@@ -319,19 +352,28 @@ function recordDeploymentProof(root, proof, { reserve = reserveArtifactFamily, f
       tempFiles.push(currTmp);
       fsApi.writeFileSync(currTmp, payload, "utf8");
 
+      fsApi.writeFileSync(recoveryPath, `${JSON.stringify({
+        version: 1,
+        current: existingCurrentRaw ? existingCurrentRaw.toString("utf8") : null,
+        previous: existingPreviousRaw ? existingPreviousRaw.toString("utf8") : null,
+      })}\n`, "utf8");
+
       try {
         if (prevTmp) fsApi.renameSync(prevTmp, previousPath);
         fsApi.renameSync(currTmp, currentPath);
         reservation.check();
+        if (fsApi.existsSync(recoveryPath)) fsApi.unlinkSync(recoveryPath);
       } catch (error) {
-        try {
-          if (existingPreviousRaw !== null) fsApi.writeFileSync(previousPath, existingPreviousRaw);
-          else if (fsApi.existsSync(previousPath)) fsApi.unlinkSync(previousPath);
-        } catch { /* best-effort rollback */ }
-        try {
-          if (existingCurrentRaw !== null) fsApi.writeFileSync(currentPath, existingCurrentRaw);
-          else if (fsApi.existsSync(currentPath)) fsApi.unlinkSync(currentPath);
-        } catch { /* best-effort rollback */ }
+        const rollbackErrors = [];
+        try { restoreProofFile(fsApi, previousPath, existingPreviousRaw); }
+        catch (rollbackError) { rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : String(rollbackError)); }
+        try { restoreProofFile(fsApi, currentPath, existingCurrentRaw); }
+        catch (rollbackError) { rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : String(rollbackError)); }
+        if (rollbackErrors.length > 0) {
+          const primaryMessage = error instanceof Error ? error.message : String(error);
+          throw new Error(`DEPLOYMENT_PROOF_ROLLBACK_FAILED:${primaryMessage}:${rollbackErrors.join(";")}`, { cause: error });
+        }
+        try { if (fsApi.existsSync(recoveryPath)) fsApi.unlinkSync(recoveryPath); } catch { /* ignore journal cleanup */ }
         throw error;
       }
       return { currentPath, previousPath: fsApi.existsSync(previousPath) ? previousPath : null };

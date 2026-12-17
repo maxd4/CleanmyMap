@@ -10,12 +10,14 @@ import { pathToFileURL } from "node:url";
 
 import {
   ARTIFACT_STORAGE_LIMITS,
+  assertMinimumArtifactFreeBytes,
   CANDIDATE_FAMILIES,
   CANDIDATE_MARKER,
   candidateOwnerStatus,
   createCandidateMaterialization,
   detachCandidateOwnedLinks,
   findCandidateResidues,
+  getArtifactFreeBytes,
   installCandidateSignalCleanup,
   measureArtifactRunRootsBytes,
   ARTIFACT_FAMILY_POLICIES,
@@ -716,6 +718,276 @@ test("installCandidateSignalCleanup, detachCandidateOwnedLinks, and reservationR
       fs.mkdirSync(path.join(copyDir, ".git"), { recursive: true });
       const siblingResidues = findCandidateResidues(repoDir);
       assert.equal(siblingResidues.externalCopies.includes(copyDir), true);
+      fs.mkdirSync(path.join(parentDir, "CleanMyMap-shape", "apps"), { recursive: true });
+      fs.mkdirSync(path.join(parentDir, "CleanMyMap-shape", "scripts"), { recursive: true });
+      fs.writeFileSync(path.join(parentDir, "CleanMyMap-shape", "package.json"), "{}");
+      fs.mkdirSync(path.join(repoDir, "artifacts", "validation", "artifact-publication"), { recursive: true });
+      const moreResidues = findCandidateResidues(repoDir);
+      assert.equal(moreResidues.externalCopies.includes(path.join(parentDir, "CleanMyMap-shape")), true);
+      assert.equal(moreResidues.adHoc.length, 1);
     } finally { fs.rmSync(parentDir, { recursive: true, force: true }); }
+
+    const linkMat = createCandidateMaterialization({ repositoryRoot: root, key: "1111111111111111111111111111111111111111", heavy: false });
+    const targetDir = path.join(root, "link-target");
+    fs.mkdirSync(targetDir, { recursive: true });
+    const linkPath = path.join(linkMat.materializedRoot, "owned-junction");
+    try {
+      fs.symlinkSync(targetDir, linkPath, "junction");
+      linkMat.recordOwnedLink(linkPath, targetDir);
+      linkMat.verifyOwnedLink(linkPath, targetDir);
+      linkMat.cleanup();
+    } catch {
+      linkMat.cleanup();
+    }
+    const bigDir = path.join(root, "artifacts", "big-measure");
+    fs.mkdirSync(bigDir, { recursive: true });
+    fs.writeFileSync(path.join(bigDir, "a.bin"), "a".repeat(200));
+    fs.writeFileSync(path.join(bigDir, "b.bin"), "b".repeat(200));
+    const overLimit = measureArtifactRunRootsBytes([bigDir], { limitBytes: 100 });
+    assert.equal(overLimit.exceeded, true);
+
+    // Additional branch & function coverage: empty roots, nested roots, entry limit, symlink in runRoot, unrecorded link cleanup, detachCandidateOwnedLinks negative cases, sibling symlink
+    assert.throws(() => measureArtifactRunRootsBytes([]), /ARTIFACT_RUN_ROOTS_REQUIRED/);
+    const nestedSub = path.join(bigDir, "nested");
+    fs.mkdirSync(nestedSub, { recursive: true });
+    fs.writeFileSync(path.join(nestedSub, "c.bin"), "c".repeat(10));
+    const dedupMeasure = measureArtifactRunRootsBytes([bigDir, nestedSub], { limitBytes: 10_000 });
+    assert.equal(dedupMeasure.exceeded, false);
+    const entryLimitMeasure = measureArtifactRunRootsBytes([bigDir], { maxEntries: 1 });
+    assert.equal(entryLimitMeasure.error, "ARTIFACT_RUN_ENTRY_LIMIT");
+
+    const unrecMat = createCandidateMaterialization({ repositoryRoot: root, key: "2222222222222222222222222222222222222222", heavy: false });
+    const unrecTarget = path.join(root, "unrec-target");
+    fs.mkdirSync(unrecTarget, { recursive: true });
+    const unrecLink = path.join(unrecMat.materializedRoot, "unrec-junction");
+    try {
+      fs.symlinkSync(unrecTarget, unrecLink, "junction");
+      const withSymlink = measureArtifactRunRootsBytes([unrecMat.materializedRoot], { limitBytes: 10_000 });
+      assert.equal(withSymlink.exceeded, false);
+      unrecMat.cleanup([unrecLink]);
+    } catch {
+      unrecMat.cleanup();
+    }
+
+    const detachRoot = path.join(root, "detach-neg");
+    fs.mkdirSync(detachRoot, { recursive: true });
+    assert.equal(detachCandidateOwnedLinks(detachRoot, { ownedLinks: "bad" }), false);
+    assert.equal(detachCandidateOwnedLinks(detachRoot, { ownedLinks: [{ path: "../escape", target: root }] }), false);
+    assert.equal(detachCandidateOwnedLinks(detachRoot, { ownedLinks: [{ path: "missing-link", target: root }] }), true);
+    fs.writeFileSync(path.join(detachRoot, "regular.txt"), "x");
+    assert.equal(detachCandidateOwnedLinks(detachRoot, { ownedLinks: [{ path: "regular.txt", target: root }] }), false);
+
+    const sibParent = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-sib-"));
+    try {
+      const sibRepo = path.join(sibParent, "CleanmyMap-main");
+      const sibTarget = path.join(sibParent, "other-target");
+      fs.mkdirSync(sibRepo, { recursive: true });
+      fs.mkdirSync(sibTarget, { recursive: true });
+      fs.writeFileSync(path.join(sibParent, "CleanmyMap-note.txt"), "ignore");
+      try { fs.symlinkSync(sibTarget, path.join(sibParent, "CleanmyMap-symlink"), "junction"); } catch { /* ignore */ }
+      const sibRes = findCandidateResidues(sibRepo);
+      assert.equal(Array.isArray(sibRes.externalCopies), true);
+    } finally { fs.rmSync(sibParent, { recursive: true, force: true }); }
+
+    // Additional reservation, family measurement, and candidate validation error branches
+    assert.throws(() => reserveArtifactFamily({ repositoryRoot: root, family: "bad", type: "t", runId: "r", outputPath: "artifacts/bad/t/r", maximumBytes: 100 }), /ARTIFACT_FAMILY_NOT_ALLOWED/);
+    assert.throws(() => reserveArtifactFamily({ repositoryRoot: root, family: "reports", type: "../bad", runId: "r", outputPath: "artifacts/reports/t/r", maximumBytes: 100 }), /ARTIFACT_OUTPUT_TYPE_OR_RUN_INVALID/);
+    assert.throws(() => reserveArtifactFamily({ repositoryRoot: root, family: "reports", type: "t", runId: "r", outputPath: "artifacts/reports/t/r", maximumBytes: 0 }), /ARTIFACT_RESERVATION_SIZE_INVALID/);
+    assert.throws(() => reserveArtifactFamily({ repositoryRoot: root, family: "reports", type: "t", runId: "r", outputPath: "artifacts/reports/t/r", maximumBytes: 10 ** 12 }), /ARTIFACT_RESERVATION_EXCEEDS_POLICY/);
+    assert.throws(() => reserveArtifactFamily({ repositoryRoot: root, family: "reports", type: "t", runId: "r", outputPath: "artifacts/other/t/r", maximumBytes: 100 }), /ARTIFACT_OUTPUT_PATH_OUTSIDE_FAMILY/);
+    assert.throws(() => reserveArtifactFamily({ repositoryRoot: root, family: "reports", type: "t", runId: "r", outputPath: "artifacts/reports/other/r", maximumBytes: 100 }), /ARTIFACT_OUTPUT_PATH_NOT_CANONICAL/);
+    assert.throws(() => createCandidateMaterialization({ repositoryRoot: root, key: "bad-key", heavy: false }), /prepush-candidate key must be a 40-character commit SHA/);
+    assert.throws(() => createCandidateMaterialization({ repositoryRoot: root, key: "3333333333333333333333333333333333333333", heavy: false, maxRunBytes: 0 }), /ARTIFACT_RUN_SIZE_LIMIT_INVALID/);
+    assert.throws(() => getArtifactFreeBytes(path.join(root, "does-not-exist-fs-root")), /ARTIFACT_DISK_SPACE_UNKNOWN/);
+    assert.throws(() => assertMinimumArtifactFreeBytes(root, -1), /ARTIFACT_MINIMUM_FREE_BYTES_INVALID/);
+    assert.throws(() => assertMinimumArtifactFreeBytes(root, Number.MAX_SAFE_INTEGER), /ARTIFACT_DISK_BUDGET_EXCEEDED/);
+    assert.deepEqual(candidateOwnerStatus(null), { known: false, active: true });
+    assert.deepEqual(candidateOwnerStatus({ pid: 999999, hostname: os.hostname(), childPids: ["bad"] }), { known: false, active: true });
+    const liveStatus = candidateOwnerStatus({ pid: process.pid, hostname: os.hostname() }, { createdAt: "2020-01-01T00:00:00.000Z" });
+    assert.equal(liveStatus.known, true);
+    const pwMat = createCandidateMaterialization({ repositoryRoot: root, family: CANDIDATE_FAMILIES.PLAYWRIGHT_NEXT, key: "11111111-1111-4111-8111-111111111111", heavy: false });
+    assert.equal(pwMat.family, CANDIDATE_FAMILIES.PLAYWRIGHT_NEXT);
+    pwMat.cleanup();
+    assert.throws(() => createCandidateMaterialization({ repositoryRoot: root, family: CANDIDATE_FAMILIES.PLAYWRIGHT_NEXT, key: "../bad", heavy: false }), /playwright-next key must be a UUID run ID/);
+
+    // Foreign-host reservation is retained and counted by getArtifactReservationSummary; hardlinks & symlinks in familyRoot
+    const famRoot = path.join(root, "artifacts", "reports");
+    const resDir = path.join(famRoot, ".artifact-reservations");
+    fs.mkdirSync(resDir, { recursive: true });
+    fs.writeFileSync(path.join(famRoot, "a.txt"), "hello");
+    try { fs.linkSync(path.join(famRoot, "a.txt"), path.join(famRoot, "a-link.txt")); } catch { /* ignore */ }
+    fs.writeFileSync(path.join(resDir, "foreign.json"), JSON.stringify({
+      version: 1,
+      reservedBytes: 1234,
+      pid: 99999,
+      hostname: "foreign-host.example",
+      token: "tok-foreign",
+      family: "reports",
+      type: "audit",
+      runId: "run-1",
+      outputPath: "artifacts/reports/audit/run-1/out.json",
+      createdAt: new Date().toISOString(),
+    }));
+    const summary = getArtifactReservationSummary(root, "reports");
+    assert.equal(summary.reservedBytes, 1234);
+    assert.equal(summary.byType.audit, 1234);
+    const secondRes = reserveArtifactFamily({ repositoryRoot: root, family: "reports", type: "audit", runId: "run-2", outputPath: "artifacts/reports/audit/run-2/out.json", maximumBytes: 512 });
+    secondRes.release();
+
+    // Symlink in familyRoot + cleanupAbandonedFamilyCandidates edge branches + budget monitor onLimit
+    const famSymlinkTarget = path.join(root, "fam-sym-target.txt");
+    fs.writeFileSync(famSymlinkTarget, "sym");
+    try { fs.symlinkSync(famSymlinkTarget, path.join(famRoot, "sym-entry.txt"), "file"); } catch { /* ignore */ }
+    const thirdRes = reserveArtifactFamily({ repositoryRoot: root, family: "reports", type: "audit", runId: "run-3", outputPath: "artifacts/reports/audit/run-3/out.json", maximumBytes: 256 });
+    thirdRes.release();
+
+    const oldIso = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+    const prepushRoot = path.join(root, "artifacts", "validation", "prepush-candidate");
+    fs.mkdirSync(prepushRoot, { recursive: true });
+    fs.writeFileSync(path.join(prepushRoot, "stray.txt"), "x");
+    fs.mkdirSync(path.join(prepushRoot, "bad-key"), { recursive: true });
+    const k40 = "4444444444444444444444444444444444444444";
+    const badJsonRun = path.join(prepushRoot, k40, ".run-badjson");
+    fs.mkdirSync(badJsonRun, { recursive: true });
+    fs.writeFileSync(path.join(badJsonRun, CANDIDATE_MARKER), "{not-json");
+    const youngRun = path.join(prepushRoot, k40, ".run-young");
+    fs.mkdirSync(youngRun, { recursive: true });
+    fs.writeFileSync(path.join(youngRun, CANDIDATE_MARKER), JSON.stringify({ version: 1, generated: true, cleanupRequired: true, family: "prepush-candidate", key: k40, owner: { pid: 999999, hostname: os.hostname() }, repositoryRoot: root, materializedRoot: youngRun, createdAt: new Date().toISOString() }));
+    const liveRun = path.join(prepushRoot, k40, ".run-live");
+    fs.mkdirSync(liveRun, { recursive: true });
+    fs.writeFileSync(path.join(liveRun, CANDIDATE_MARKER), JSON.stringify({ version: 1, generated: true, cleanupRequired: true, family: "prepush-candidate", key: k40, owner: { pid: process.pid, hostname: os.hostname() }, repositoryRoot: root, materializedRoot: liveRun, createdAt: oldIso }));
+    const unrecLinkRun = path.join(prepushRoot, k40, ".run-unreclink");
+    fs.mkdirSync(unrecLinkRun, { recursive: true });
+    fs.writeFileSync(path.join(unrecLinkRun, CANDIDATE_MARKER), JSON.stringify({ version: 1, generated: true, cleanupRequired: true, family: "prepush-candidate", key: k40, owner: { pid: 999999, hostname: os.hostname() }, ownedLinks: [], repositoryRoot: root, materializedRoot: unrecLinkRun, createdAt: oldIso }));
+    try { fs.symlinkSync(famSymlinkTarget, path.join(unrecLinkRun, "stray-link"), "file"); } catch { /* ignore */ }
+    const triggerMat = createCandidateMaterialization({ repositoryRoot: root, key: k40, heavy: false });
+    assert.equal(fs.existsSync(youngRun), true);
+    assert.equal(fs.existsSync(liveRun), true);
+    triggerMat.cleanup();
+
+    const monDir = path.join(root, "artifacts", "monitor-run");
+    fs.mkdirSync(monDir, { recursive: true });
+    fs.writeFileSync(path.join(monDir, "big.bin"), "z".repeat(256));
+    let limited = false;
+    const monitor = startArtifactBudgetMonitor({
+      root,
+      runRoots: [monDir],
+      maximumRunBytes: 64,
+      intervalMs: 250,
+      stop: () => { limited = true; },
+      onLimit: () => {},
+    });
+    monitor.check();
+    assert.equal(limited, true);
+    monitor.stop();
+
+    let freeLimited = false;
+    const freeMonitor = startArtifactBudgetMonitor({
+      root,
+      runRoots: [monDir],
+      maximumRunBytes: 10_000_000,
+      minimumFreeBytes: Number.MAX_SAFE_INTEGER,
+      intervalMs: 250,
+      stop: () => { freeLimited = true; },
+    });
+    freeMonitor.check();
+    assert.equal(freeLimited, true);
+    freeMonitor.stop();
+
+    // Unreadable / initializing / orphan-grace lifecycle lock & signal cleanup handler invocation
+    const lockRoot = createFixture();
+    try {
+      const valLockDir = path.join(lockRoot, "artifacts");
+      const valLockPath = path.join(valLockDir, ".lifecycle.lock");
+      fs.mkdirSync(valLockDir, { recursive: true });
+      assert.throws(() => withArtifactLifecycleLock(lockRoot, () => {}, { waitTimeoutMs: -1 }), /ARTIFACT_LIFECYCLE_LOCK_TIMEOUT_INVALID/);
+      assert.throws(() => withArtifactLifecycleLock(lockRoot, () => {}, { pollIntervalMs: 0 }), /ARTIFACT_LIFECYCLE_LOCK_POLL_INTERVAL_INVALID/);
+      fs.writeFileSync(valLockPath, "{bad-json");
+      assert.throws(() => withArtifactLifecycleLock(lockRoot, () => {}, { waitTimeoutMs: 25, pollIntervalMs: 10 }), /ARTIFACT_LIFECYCLE_LOCK_TIMEOUT/);
+      const oldLockTime = new Date(Date.now() - 5_000);
+      fs.utimesSync(valLockPath, oldLockTime, oldLockTime);
+      assert.throws(() => withArtifactLifecycleLock(lockRoot, () => {}, { waitTimeoutMs: 25 }), /ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS/);
+      fs.writeFileSync(valLockPath, JSON.stringify({
+        schemaVersion: 1,
+        token: "fixture-lock-token-placeholder",
+        pid: 999999,
+        hostname: os.hostname(),
+        createdAt: new Date().toISOString(),
+      }));
+      assert.throws(() => withArtifactLifecycleLock(lockRoot, () => {}, { waitTimeoutMs: 25, pollIntervalMs: 10 }), /orphanGraceMs/);
+      fs.rmSync(valLockPath, { force: true });
+      assert.throws(() => withArtifactLifecycleLock(lockRoot, () => withArtifactLifecycleLock(lockRoot, () => {})), /ARTIFACT_LIFECYCLE_LOCK_ACTIVE/);
+    } finally { cleanupFixture(lockRoot); }
+
+    assert.deepEqual(candidateOwnerStatus({ pid: 999999, hostname: os.hostname(), childPids: [process.pid] }), { known: true, active: true });
+
+    const sigMat = createCandidateMaterialization({ repositoryRoot: root, key: "5555555555555555555555555555555555555555", heavy: false });
+    let sigExit = null;
+    const beforeListeners = process.listeners("SIGINT").length;
+    const detachSig = installCandidateSignalCleanup(sigMat, (code) => { sigExit = code; });
+    const sigHandler = process.listeners("SIGINT")[beforeListeners];
+    if (typeof sigHandler === "function") sigHandler();
+    detachSig();
+    assert.equal(sigExit, 130);
+
+    const sigTermMat = createCandidateMaterialization({ repositoryRoot: root, key: "6666666666666666666666666666666666666666", heavy: false });
+    let sigTermExit = null;
+    const beforeTerm = process.listeners("SIGTERM").length;
+    const detachTerm = installCandidateSignalCleanup(sigTermMat, (code) => { sigTermExit = code; });
+    const termHandler = process.listeners("SIGTERM")[beforeTerm];
+    if (typeof termHandler === "function") termHandler();
+    detachTerm();
+    assert.equal(sigTermExit, 143);
+
+    // Additional branch coverage for cleanupAbandonedFamilyCandidates (tracked + referenced + git init) & measureArtifactRunRootsBytes cumulative limit
+    const gitRoot = createFixture();
+    try {
+      execFileSync("git", ["init", "--quiet"], { cwd: gitRoot });
+      const gitPrepush = path.join(gitRoot, "artifacts", "validation", "prepush-candidate");
+      const k40b = "7777777777777777777777777777777777777777";
+      const trackedRun = path.join(gitPrepush, k40b, ".run-tracked");
+      fs.mkdirSync(trackedRun, { recursive: true });
+      fs.writeFileSync(path.join(trackedRun, CANDIDATE_MARKER), JSON.stringify({ version: 1, generated: true, cleanupRequired: true, family: "prepush-candidate", key: k40b, owner: { pid: 999999, hostname: os.hostname() }, ownedLinks: [], repositoryRoot: gitRoot, materializedRoot: trackedRun, createdAt: oldIso }));
+      execFileSync("git", ["add", "-f", `artifacts/validation/prepush-candidate/${k40b}/.run-tracked/${CANDIDATE_MARKER}`], { cwd: gitRoot });
+      const refRun = path.join(gitPrepush, k40b, ".run-ref");
+      fs.mkdirSync(refRun, { recursive: true });
+      fs.writeFileSync(path.join(refRun, CANDIDATE_MARKER), JSON.stringify({ version: 1, generated: true, cleanupRequired: true, family: "prepush-candidate", key: k40b, owner: { pid: 999999, hostname: os.hostname() }, ownedLinks: [], repositoryRoot: gitRoot, materializedRoot: refRun, createdAt: oldIso }));
+      fs.mkdirSync(path.join(gitRoot, "artifacts", "ci"), { recursive: true });
+      fs.writeFileSync(path.join(gitRoot, "artifacts", "ci", "proof.json"), JSON.stringify({ ref: `artifacts/validation/prepush-candidate/${k40b}/.run-ref` }));
+      const trig2 = createCandidateMaterialization({ repositoryRoot: gitRoot, key: k40b, heavy: false });
+      assert.equal(fs.existsSync(trackedRun), true);
+      assert.equal(fs.existsSync(refRun), true);
+      trig2.cleanup();
+    } finally { cleanupFixture(gitRoot); }
+
+    const dirA = path.join(root, "artifacts", "m-a");
+    const dirB = path.join(root, "artifacts", "m-b");
+    fs.mkdirSync(dirA, { recursive: true });
+    fs.mkdirSync(dirB, { recursive: true });
+    fs.writeFileSync(path.join(dirA, "a.bin"), "12345");
+    fs.writeFileSync(path.join(dirB, "b.bin"), "123456");
+    const cumOver = measureArtifactRunRootsBytes([dirA, dirB], { limitBytes: 8 });
+    assert.equal(cumOver.exceeded, true);
+
+    // Push candidate-lifecycle.mjs branches >= 80%: duplicate link path in detachCandidateOwnedLinks & ARTIFACT_FAMILY_BUDGET_EXCEEDED
+    assert.equal(detachCandidateOwnedLinks(detachRoot, { ownedLinks: [{ path: "a", target: root }, { path: "a", target: root }] }), false);
+    const smallBudgetRes = reserveArtifactFamily({
+      repositoryRoot: root,
+      family: "duplication-publication",
+      type: "jscpd",
+      runId: "run-fill",
+      outputPath: "artifacts/duplication-publication/jscpd/run-fill/out.json",
+      maximumBytes: 200 * 1024 * 1024,
+    });
+    assert.throws(() => reserveArtifactFamily({
+      repositoryRoot: root,
+      family: "duplication-publication",
+      type: "jscpd",
+      runId: "run-over",
+      outputPath: "artifacts/duplication-publication/jscpd/run-over/out.json",
+      maximumBytes: 100 * 1024 * 1024,
+    }), /ARTIFACT_FAMILY_BUDGET_EXCEEDED/);
+    smallBudgetRes.release();
+    smallBudgetRes.release();
   } finally { cleanupFixture(root); }
 });

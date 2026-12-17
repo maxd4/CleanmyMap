@@ -1024,6 +1024,46 @@ test("resolveDeployCandidate rejects no-diff, non-web-only, no-web-diff, and fai
     assert.equal(pythonScope.valid, false);
     assert.equal(pythonScope.reason, "DEPLOY_SCOPE_NOT_WEB_ONLY");
 
+    // Preserve distinct Mobile contract (non-web diff when no web files changed)
+    const mobileRoot = makeRepository();
+    try {
+      commitWebChange(mobileRoot, "app.tsx");
+      const mSha1 = git(mobileRoot, ["rev-parse", "HEAD"]);
+      fs.mkdirSync(path.join(mobileRoot, "apps", "mobile"), { recursive: true });
+      fs.writeFileSync(path.join(mobileRoot, "apps", "mobile", "App.tsx"), "export const m = 1;\n");
+      git(mobileRoot, ["add", "."]);
+      git(mobileRoot, ["commit", "-m", "chore: mobile change"]);
+      git(mobileRoot, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+      const mobileScope = await resolveDeployCandidate({
+        repositoryRoot: mobileRoot,
+        deploymentReference: { sha: mSha1, deploymentId: "dpl_m" },
+        deploymentProof: { ...proof(mSha1), deploymentId: "dpl_m" },
+        persistDeploymentProof: false,
+      });
+      assert.equal(mobileScope.valid, false);
+      assert.equal(mobileScope.reason, "DEPLOY_NO_WEB_DIFF");
+    } finally {
+      removePathWithRetry(mobileRoot, { recursive: true });
+    }
+
+    // Cover resolveVercelCliEntry + requestVercelApiWithCli via VERCEL_CLI_ENTRY
+    const cliStub = path.join(root, "vercel-cli-stub.mjs");
+    fs.writeFileSync(cliStub, "console.log(JSON.stringify({ id: 'prj_cli', name: 'web', rootDirectory: 'apps/web', nodeVersion: '24.x', link: { type: 'github', org: 'maxd4', repo: 'CleanmyMap' } }));\n");
+    const prevCliEntry = process.env.VERCEL_CLI_ENTRY;
+    process.env.VERCEL_CLI_ENTRY = cliStub;
+    try {
+      const cliCheck = await inspectVercelProjectCompatibility({
+        repositoryRoot: root,
+        projectId: "prj_cli",
+        token: "",
+      });
+      assert.equal(cliCheck.valid, true);
+    } finally {
+      if (prevCliEntry === undefined) delete process.env.VERCEL_CLI_ENTRY;
+      else process.env.VERCEL_CLI_ENTRY = prevCliEntry;
+      if (fs.existsSync(cliStub)) fs.unlinkSync(cliStub);
+    }
+
     const missingAuth = await inspectVercelProjectCompatibility({
       repositoryRoot: root,
       projectId: "",
@@ -1050,6 +1090,39 @@ test("resolveDeployCandidate rejects no-diff, non-web-only, no-web-diff, and fai
     assert.equal(incompatible.valid, false);
     assert.equal(incompatible.reason, "DEPLOY_VERCEL_PROJECT_INCOMPATIBLE");
 
+    // Additional branch coverage for inspectVercelCandidateDeployment & inspectVercelProductionBootstrap
+    const noTokenBootstrap = await inspectVercelProductionBootstrap({ repositoryRoot: root, projectId: "prj_1", token: "", fetchImpl: undefined });
+    assert.equal(noTokenBootstrap.valid, false);
+
+    const badHttpProd = await inspectVercelProduction({
+      repositoryRoot: root,
+      projectId: "prj_1",
+      token: "tok_1",
+      fetchImpl: async () => new Response("err", { status: 500 }),
+    });
+    assert.equal(badHttpProd.valid, false);
+
+    const badCand = await inspectVercelCandidateDeployment({
+      repositoryRoot: root,
+      candidateSha: sha1,
+      candidateTreeSha: "tree_1",
+      validationFingerprint: "fp_1",
+      projectId: "prj_1",
+      token: "tok_1",
+      fetchImpl: async () => new Response("err", { status: 500 }),
+    });
+    assert.equal(badCand.valid, false);
+
+    // Cover BOOTSTRAP_UNVERIFIED_PRODUCTION normalization branch
+    const bootRef = await resolveDeployCandidate({
+      repositoryRoot: root,
+      publicationReference: { mode: "BOOTSTRAP_UNVERIFIED_PRODUCTION", verified: true, provider: "vercel", projectId: "prj_1" },
+      bootstrapUnverifiedProduction: true,
+      persistDeploymentProof: false,
+      vercelClient: async () => ({ valid: true, reference: { mode: "BOOTSTRAP_UNVERIFIED_PRODUCTION", verified: true } }),
+    });
+    assert.equal(typeof bootRef.valid, "boolean");
+
     const failedBootstrap = await resolveDeployCandidate({
       repositoryRoot: root,
       vercelClient: async () => ({ valid: false, reason: "DEPLOY_BOOTSTRAP_PRODUCTION_UNVERIFIED" }),
@@ -1057,6 +1130,99 @@ test("resolveDeployCandidate rejects no-diff, non-web-only, no-web-diff, and fai
     });
     assert.equal(failedBootstrap.valid, false);
     assert.equal(failedBootstrap.reason, "DEPLOY_BOOTSTRAP_PRODUCTION_UNVERIFIED");
+
+    // Additional branch coverage for empty Vercel API payloads & legacy deploymentReference normalization
+    const emptyCompat = await inspectVercelProjectCompatibility({
+      repositoryRoot: root,
+      projectId: "prj_1",
+      token: "tok_1",
+      fetchImpl: async () => new Response(JSON.stringify({}), { status: 200 }),
+    });
+    assert.equal(emptyCompat.valid, false);
+    assert.equal(emptyCompat.reason, "DEPLOY_VERCEL_PROJECT_INCOMPATIBLE");
+
+    const emptyProd = await inspectVercelProduction({
+      repositoryRoot: root,
+      proof: { deploymentId: "dpl_1", productionAlias: "cleanmymap.fr" },
+      projectId: "prj_1",
+      token: "tok_1",
+      fetchImpl: async () => new Response(JSON.stringify({}), { status: 200 }),
+    });
+    assert.equal(emptyProd.valid, false);
+    assert.equal(emptyProd.reason, "DEPLOY_VERCEL_PROVENANCE_MISMATCH");
+
+    const emptyBootAlias = await inspectVercelProductionBootstrap({
+      repositoryRoot: root,
+      projectId: "prj_1",
+      token: "tok_1",
+      fetchImpl: async () => new Response(JSON.stringify({}), { status: 200 }),
+    });
+    assert.equal(emptyBootAlias.valid, false);
+    assert.equal(emptyBootAlias.reason, "DEPLOY_BOOTSTRAP_PRODUCTION_ALIAS_UNRESOLVED");
+
+    const emptyBootMismatch = await inspectVercelProductionBootstrap({
+      repositoryRoot: root,
+      projectId: "prj_1",
+      token: "tok_1",
+      fetchImpl: async (url) => new Response(JSON.stringify(String(url).includes("/aliases/") ? { deploymentId: "dpl_1" } : {}), { status: 200 }),
+    });
+    assert.equal(emptyBootMismatch.valid, false);
+    assert.equal(emptyBootMismatch.reason, "DEPLOY_BOOTSTRAP_PRODUCTION_INSPECTION_MISMATCH");
+
+    const invalidCandArgs = await inspectVercelCandidateDeployment({ repositoryRoot: root, deploymentId: "", candidateSha: "bad", projectId: "" });
+    assert.equal(invalidCandArgs.valid, false);
+    assert.equal(invalidCandArgs.reason, "DEPLOY_CANDIDATE_DEPLOYMENT_ARGUMENTS_INVALID");
+
+    const emptyCand = await inspectVercelCandidateDeployment({
+      repositoryRoot: root,
+      deploymentId: "dpl_1",
+      candidateSha: sha1,
+      projectId: "prj_1",
+      token: "tok_1",
+      fetchImpl: async () => new Response(JSON.stringify({}), { status: 200 }),
+    });
+    assert.equal(emptyCand.valid, false);
+
+    const legacyRef = await resolveDeployCandidate({
+      repositoryRoot: root,
+      deploymentReference: {
+        commitSha: sha1,
+        source: "vercel",
+        environment: "production",
+        deploymentUid: "dpl_1",
+        alias: "cleanmymap.fr",
+        verified: false,
+      },
+      persistDeploymentProof: false,
+    });
+    assert.equal(legacyRef.valid, false);
+
+    // Non-Error rejection & null vercelClient response branches
+    const strErrCompat = await inspectVercelProjectCompatibility({
+      repositoryRoot: root,
+      projectId: "prj_1",
+      token: "tok_1",
+      fetchImpl: async () => { throw "string-network-err"; },
+    });
+    assert.equal(strErrCompat.valid, false);
+    assert.equal(strErrCompat.detail, "string-network-err");
+
+    const strErrProd = await inspectVercelProduction({
+      repositoryRoot: root,
+      proof: { deploymentId: "dpl_1", productionAlias: "cleanmymap.fr" },
+      projectId: "prj_1",
+      token: "tok_1",
+      fetchImpl: async () => { throw "string-prod-err"; },
+    });
+    assert.equal(strErrProd.valid, false);
+    assert.equal(strErrProd.detail, "string-prod-err");
+
+    const nullVercelBoot = await resolveDeployCandidate({
+      repositoryRoot: root,
+      vercelClient: async () => ({ valid: false, reason: "DEPLOY_VERCEL_VERIFICATION_UNAVAILABLE" }),
+      persistDeploymentProof: false,
+    });
+    assert.equal(nullVercelBoot.valid, false);
   } finally {
     removePathWithRetry(root, { recursive: true });
   }

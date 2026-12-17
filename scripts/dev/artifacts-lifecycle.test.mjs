@@ -653,11 +653,80 @@ test("inventoryRetainedCandidates and runArtifactsLifecycle dry-run classify eli
     assert.throws(() => runArtifactsLifecycleCli(["--candidate-family=invalid"], { root }), /Unsupported candidate family/);
     assert.throws(() => runArtifactsLifecycleCli(["--unknown-flag"], { root }), /Unsupported option/);
 
+    // Cover metadataTree defaults, non-existent path error, and findOwnedCandidates with metadataOnly=false BEFORE prepareHeavyArtifactBudget cleans eligibleRun
+    const treeMissing = metadataTree(path.join(root, "does-not-exist"));
+    assert.equal(treeMissing.errors, 1);
+    const treeDefault = metadataTree(path.join(root, "artifacts"));
+    assert.equal(treeDefault.files >= 1, true);
+    const fullOwned = findOwnedCandidates(root, new Set(), Date.now(), { known: true, active: false }, undefined, { metadataOnly: false });
+    assert.equal(fullOwned.candidates.length >= 1, true);
+
     try {
-      const budget = prepareHeavyArtifactBudget({ root, logger: () => {}, getProcessState: () => ({ known: true, active: false }) });
+      const budget = prepareHeavyArtifactBudget({ root, logger: () => {} });
       assert.equal(typeof budget.inactiveBytes, "number");
     } catch (error) {
       assert.match(error.message, /ARTIFACT_DISK_BUDGET_EXCEEDED/);
+    }
+
+    // Cover pathKind branches (PROTECTED, EVIDENCE, UNKNOWN, REGENERABLE)
+    assert.equal(pathKind("quality-audits/x"), "PROTECTED");
+    assert.equal(pathKind("ci/public-evidence/x"), "EVIDENCE");
+    assert.equal(pathKind("reports/x"), "EVIDENCE");
+    assert.equal(pathKind("validation/playwright-web-next/x"), "REGENERABLE");
+    assert.equal(pathKind("unclassified/x"), "UNKNOWN");
+
+    // Hardlinked file in metadataTree
+    const hlDir = path.join(root, "artifacts", "hardlinks");
+    fs.mkdirSync(hlDir, { recursive: true });
+    const hlA = path.join(hlDir, "a.bin");
+    const hlB = path.join(hlDir, "b.bin");
+    fs.writeFileSync(hlA, "1234567890");
+    try { fs.linkSync(hlA, hlB); } catch { /* ignore if FS lacks hardlinks */ }
+    const hlTree = metadataTree(hlDir, () => {}, () => {}, () => {}, () => {});
+    assert.equal(hlTree.files, 2);
+
+    // Cover runArtifactsLifecycleCli and default callbacks
+    assert.throws(() => runArtifactsLifecycleCli(["--candidate-family=invalid"], { root }), /Unsupported candidate family scope/);
+    assert.throws(() => runArtifactsLifecycleCli(["--unknown-flag"], { root }), /Unsupported option/);
+    runArtifactsLifecycleCli(["--summary"], { root });
+    runArtifactsLifecycleCli(["--retained-candidates", "--candidate-family=prepush-candidate"], { root });
+    runArtifactsLifecycleCli(["--apply", "--candidate-family=prepush-candidate"], { root });
+    runArtifactsLifecycleCli([], { root });
+    const pwRetained = inventoryRetainedCandidates({ root, families: ["playwright-next"] });
+    assert.equal(Array.isArray(pwRetained.rows ?? pwRetained), true);
+    const pwApply = runArtifactsLifecycle({ root, apply: true, candidateFamilies: ["playwright-next"], logger: () => {}, getProcessState: () => ({ known: true, active: false }) });
+    assert.equal(Array.isArray(pwApply.deleted), true);
+    // Cover inventoryRetainedCandidates array-marker & missing-key branches
+    const arrMarkerRun = path.join(root, "artifacts", "validation", "prepush-candidate", "fedcba9876543210fedcba9876543210fedcba98", ".run-arrmarker");
+    fs.mkdirSync(arrMarkerRun, { recursive: true });
+    fs.writeFileSync(path.join(arrMarkerRun, CANDIDATE_MARKER), "[]");
+    const arrRetained = inventoryRetainedCandidates({ root, families: ["prepush-candidate"] });
+    assert.equal(Array.isArray(arrRetained.rows ?? arrRetained), true);
+
+    // Cover findOwnedCandidates with default options & prepareHeavyArtifactBudget REFERENCE_SCAN_AMBIGUOUS
+    const defaultOwned = findOwnedCandidates(root);
+    assert.equal(Array.isArray(defaultOwned.candidates), true);
+    const defaultInv = inventoryArtifacts(root, { known: true, active: false });
+    assert.equal(typeof defaultInv.uniqueBytes, "number");
+    const defaultProc = hasActiveNextProcess(root);
+    assert.equal(typeof defaultProc.active, "boolean");
+    const defaultDryRun = runArtifactsLifecycle({ root, apply: false, getProcessState: () => ({ known: true, active: false }) });
+    assert.equal(Array.isArray(defaultDryRun.candidates), true);
+    const candWithLink = writeCandidate(root, { key: "abcdef0123456789abcdef0123456789abcdef01" });
+    const candLinkTarget = path.join(root, "cand-link-target");
+    fs.mkdirSync(candLinkTarget, { recursive: true });
+    try { fs.symlinkSync(candLinkTarget, path.join(candWithLink, "sub-link"), "junction"); } catch { /* ignore */ }
+    const invWithLink = inventoryArtifacts(root, { known: true, active: false });
+    assert.equal(invWithLink.files >= 1, true);
+    const ciDir = path.join(root, "artifacts", "ci");
+    const linkTarget = path.join(root, "artifacts", "ci-target");
+    fs.mkdirSync(ciDir, { recursive: true });
+    fs.mkdirSync(linkTarget, { recursive: true });
+    try {
+      fs.symlinkSync(linkTarget, path.join(ciDir, "ambiguous-link"), "junction");
+      assert.throws(() => prepareHeavyArtifactBudget({ root, logger: () => {}, getProcessState: () => ({ known: true, active: false }) }), /REFERENCE_SCAN_AMBIGUOUS/);
+    } catch (error) {
+      if (!String(error?.message).includes("REFERENCE_SCAN_AMBIGUOUS")) throw error;
     }
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
