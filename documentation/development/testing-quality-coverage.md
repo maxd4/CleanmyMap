@@ -123,19 +123,34 @@ Pour chaque création ou modification runtime :
 
 1. Identifier les owners, consommateurs directs et indirects, dépendances et
    invariants concernés.
-2. Mesurer la couverture initiale par fichier.
+2. Mesurer la couverture et la duplication initiales sur le périmètre attribué
+   (`npm run audit:quality -- coverage-duplication`).
 3. Cartographier tous les chemins pertinents, fonctions, conditions, branches et
    transitions.
 4. Construire une matrice des scénarios attendus.
 5. Ajouter les tests comportementaux positifs, négatifs, limites, erreurs,
-   permissions, concurrence, idempotence et persistance applicables.
+   permissions, concurrence, idempotence et persistance applicables (sans
+   introduire de nouveaux tests strictement identiques).
 6. Couvrir également les chemins préexistants insuffisamment testés dans le
    périmètre directement concerné.
 7. Exécuter les véritables points d'entrée et vérifier les contrats entre
    modules, scripts, workflows et services (pour Supabase : preuves
    PostgreSQL, pgTAP, RLS et concurrence sur environnements éphémères).
-8. Mesurer la couverture obtenue, analyser les déficits résiduels et poursuivre
-   les ajouts jusqu'à atteindre les objectifs.
+8. Mesurer la couverture et la duplication finales sur le périmètre attribué,
+   traiter les duplications significatives dans les fichiers modifiés ou
+   justifier les répétitions intentionnelles conservées, et poursuivre les
+   ajouts jusqu'à atteindre les objectifs. La dette historique hors périmètre
+   ne bloque pas une correction indépendante.
+
+### Objectifs d'amélioration de la duplication (distincts des seuils bloquants)
+
+- `runtime` : maintenir puis réduire progressivement sous **1 %** ;
+- `tests` : atteindre moins de **3 %** ;
+- `fixtures/data` : éviter toute régression injustifiée (`0` nouveau clone).
+
+Ces objectifs d'amélioration orientent la trajectoire qualité sans remplacer les
+seuils bloquants du ratchet canonique. Toute modification artificielle des
+seuils, exclusions, baselines, assertions ou classifications est interdite.
 
 Ne jamais s'arrêter au seul test de reproduction du défaut initial. Toute
 exception résiduelle nécessite une justification précise et un arbitrage
@@ -163,7 +178,12 @@ Le contrôle `npm run check:reception` (`scripts/checks/check-reception.mjs` et
 - les métriques manquantes (`NOT_MEASURED` refusé, hors métriques Cobertura
   non publiées pour Python) ;
 - les scénarios critiques non validés et preuves discriminantes manquantes ;
-- les exceptions non autorisées (refusées sans arbitrage explicite).
+- les exceptions non autorisées (refusées sans arbitrage explicite) ;
+- la duplication via les rapports attestés (`--coverage-duplication-report` ou
+  `duplication`) : refus en cas de nouveaux clones injustifiés, de nouveaux tests
+  strictement identiques, de duplications significatives non traitées dans les
+  fichiers modifiés, de preuve absente ou périmée, ou de métriques/politique
+  manipulées (sans bloquer sur la dette historique hors périmètre).
 
 Ce contrôle est informatif pour la publication et **ne doit jamais devenir un
 hook bloquant le push**.

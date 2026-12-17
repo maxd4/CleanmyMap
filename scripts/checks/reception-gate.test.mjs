@@ -12,7 +12,7 @@ import {
   evaluateCandidateFileCoverage,
   getApplicableCoverageMetrics,
 } from "./coverage-policy.mjs";
-import { evaluateReception, inferRuntimeScope, isInstrumentableRuntimeFile } from "./reception-gate.mjs";
+import { DUPLICATION_IMPROVEMENT_TARGETS, evaluateReception, inferRuntimeScope, isInstrumentableRuntimeFile } from "./reception-gate.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SHA_A = "a".repeat(40);
@@ -267,4 +267,117 @@ test("inferRuntimeScope and isInstrumentableRuntimeFile distinguish runtime vs n
   assert.equal(isInstrumentableRuntimeFile("scripts/checks/reception-gate.mjs"), true);
   assert.equal(isInstrumentableRuntimeFile("scripts/checks/reception-gate.test.mjs"), false);
   assert.equal(isInstrumentableRuntimeFile("documentation/development/TESTING.md"), false);
+});
+
+test("reception refuses new clones, identical new tests, and unjustified modified-file duplication", () => {
+  const baseInput = {
+    candidateSha: SHA_A,
+    expectedCandidateSha: SHA_A,
+    expectedFiles: ["apps/web/src/lib/auth/session.ts"],
+    files: [{
+      path: "apps/web/src/lib/auth/session.ts",
+      before: fullMetrics(85, 100),
+      after: fullMetrics(95, 100),
+    }],
+    scenarios: ["auth_session_valid", "auth_session_rejected"],
+    duplicationRequired: true,
+  };
+
+  const withNewClone = evaluateReception({
+    ...baseInput,
+    duplication: { proofSha: SHA_A, proofStatus: "MEASURED", newCloneFingerprints: ["abcdef1234567890"] },
+  });
+  assert.equal(withNewClone.verdict, "PARTIEL");
+  assert.ok(withNewClone.blockingReasons.includes("NEW_CLONE_FINGERPRINTS"));
+
+  const withIdenticalTests = evaluateReception({
+    ...baseInput,
+    duplication: { proofSha: SHA_A, proofStatus: "MEASURED", newCloneFingerprints: 0, identicalNewTests: 1 },
+  });
+  assert.equal(withIdenticalTests.verdict, "PARTIEL");
+  assert.ok(withIdenticalTests.blockingReasons.includes("IDENTICAL_NEW_TESTS"));
+
+  const withModifiedDup = evaluateReception({
+    ...baseInput,
+    duplication: { proofSha: SHA_A, proofStatus: "MEASURED", newCloneFingerprints: 0, unjustifiedModifiedFileClones: 2 },
+  });
+  assert.equal(withModifiedDup.verdict, "PARTIEL");
+  assert.ok(withModifiedDup.blockingReasons.includes("UNJUSTIFIED_MODIFIED_FILE_DUPLICATION"));
+});
+
+test("reception refuses absent, stale, or manipulated duplication proofs and policy overrides", () => {
+  const baseInput = {
+    candidateSha: SHA_A,
+    expectedCandidateSha: SHA_A,
+    expectedFiles: ["apps/web/src/lib/auth/session.ts"],
+    files: [{
+      path: "apps/web/src/lib/auth/session.ts",
+      after: fullMetrics(95, 100),
+    }],
+    scenarios: ["auth_session_valid"],
+    duplicationRequired: true,
+  };
+
+  const missing = evaluateReception(baseInput);
+  assert.equal(missing.verdict, "PARTIEL");
+  assert.ok(missing.blockingReasons.includes("DUPLICATION_NOT_MEASURED"));
+
+  const stale = evaluateReception({
+    ...baseInput,
+    duplication: { proofSha: SHA_B, proofStatus: "MEASURED", newCloneFingerprints: 0 },
+  });
+  assert.equal(stale.verdict, "PARTIEL");
+  assert.ok(stale.staleProofs.some((p) => p.code === "DUPLICATION_PROOF_STALE"));
+
+  const manipulatedMetrics = evaluateReception({
+    ...baseInput,
+    duplication: {
+      proofSha: SHA_A,
+      proofStatus: "MEASURED",
+      scopes: { runtime: { lines: 100, duplicatedLines: 150, tokens: 500, duplicatedTokens: 100, newClones: 0 } },
+    },
+  });
+  assert.equal(manipulatedMetrics.verdict, "PARTIEL");
+  assert.ok(manipulatedMetrics.blockingReasons.includes("MANIPULATED_METRICS_OR_POLICY"));
+
+  const withOverride = evaluateReception({
+    ...baseInput,
+    duplication: { proofSha: SHA_A, proofStatus: "MEASURED", newCloneFingerprints: 0 },
+    policyOverrides: { threshold: 50 },
+  });
+  assert.equal(withOverride.verdict, "PARTIEL");
+  assert.ok(withOverride.blockingReasons.includes("MANIPULATED_METRICS_OR_POLICY"));
+});
+
+test("reception accepts clean joint coverage and duplication while exposing improvement targets", () => {
+  const clean = evaluateReception({
+    candidateSha: SHA_A,
+    expectedCandidateSha: SHA_A,
+    expectedFiles: ["apps/web/src/lib/auth/session.ts"],
+    files: [{
+      path: "apps/web/src/lib/auth/session.ts",
+      before: fullMetrics(80, 100),
+      after: fullMetrics(95, 100),
+    }],
+    scenarios: ["auth_session_valid", "auth_session_rejected"],
+    duplicationRequired: true,
+    duplication: {
+      proofSha: SHA_A,
+      proofStatus: "MEASURED",
+      newCloneFingerprints: 0,
+      identicalNewTests: 0,
+      unjustifiedModifiedFileClones: 0,
+      scopes: {
+        runtime: { lines: 1000, duplicatedLines: 9, tokens: 10000, duplicatedTokens: 90, newClones: 0 },
+      },
+    },
+  });
+  assert.equal(clean.verdict, "TERMINÉ");
+  assert.equal(clean.receptionStatus, "RECEPTIONNE");
+  assert.equal(clean.duplication.status, "PASS");
+  assert.equal(clean.duplication.historicalOutOfScopeIgnored, true);
+  assert.deepEqual(clean.duplication.improvementTargets, DUPLICATION_IMPROVEMENT_TARGETS);
+  assert.equal(DUPLICATION_IMPROVEMENT_TARGETS.runtime.maxPercentage, 1.0);
+  assert.equal(DUPLICATION_IMPROVEMENT_TARGETS.tests.maxPercentage, 3.0);
+  assert.equal(DUPLICATION_IMPROVEMENT_TARGETS["fixtures/data"].maxNewClones, 0);
 });

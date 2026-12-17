@@ -39,8 +39,8 @@ ou lorsqu'un lot doit être publié.
   bloquants lorsqu'ils sont concernés. Envoyer les compléments à la CI.
 - Ne pas retarder la publication pour une validation complémentaire
   `BLOCKED`, `PENDING` ou `NOT_RUN` ni pour les seuils numériques de couverture
-  pendant `COVERAGE_ENFORCEMENT_SUSPENDED = true` (`npm run check:reception` ne
-  bloque jamais le push). La présenter sous son vrai statut, avec sa cause
+  pendant `COVERAGE_ENFORCEMENT_SUSPENDED = true` (`npm run check:reception` et
+  la maîtrise conjointe couverture/duplication ne bloquent jamais le push). La présenter sous son vrai statut, avec sa cause
   concrète, les contrôles exécutés, l'état de réception (`PARTIEL` vs `TERMINÉ`)
   et la preuve restante.
 - Ne jamais contourner un contrôle obligatoire, une protection de branche, un

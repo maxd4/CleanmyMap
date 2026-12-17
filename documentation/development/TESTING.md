@@ -79,15 +79,19 @@ ni commit, ni push, ni convergence Supabase, ni clôture d'un lot DEVELOPMENT.
 Conserver tout `FAIL` réellement observé et distinguer sa réception différée
 de l'état `SUSPENDED / NOT_RUN` des campagnes non exécutées.
 
-Toute création ou modification runtime (y compris suite à une revue de commits,
-quel que soit l'agent) suit la boucle obligatoire de tests, les objectifs de
-réception par fichier et le compte rendu complet définis dans
+Toute création ou modification runtime ou de tests (y compris suite à une revue
+de commits, quel que soit l'agent) suit la boucle obligatoire de tests, de
+maîtrise de la duplication, les objectifs de réception par fichier et le compte
+rendu complet définis dans
 [`testing-quality-coverage.md`](./testing-quality-coverage.md#corrections-runtime-apres-revue-de-commits)
-et contrôlables via `npm run check:reception`. L'enforcement V8 global reste
-suspendu pour la publication Git (`COVERAGE_ENFORCEMENT_SUSPENDED = true`),
-mais la réception `TERMINÉ` / `réceptionné` reste interdite tant que les cibles
-et preuves ne sont pas atteintes (verdict `PARTIEL`). Les changements
-exclusivement documentaires ne nécessitent pas de tests runtime artificiels.
+et contrôlables via `npm run check:reception` et
+`npm run audit:quality -- coverage-duplication`. L'enforcement V8 global reste
+suspendu pour la publication Git (`COVERAGE_ENFORCEMENT_SUSPENDED = true`, sans
+nouveau hook bloquant), mais la réception `TERMINÉ` / `réceptionné` reste
+interdite tant que les cibles de couverture, l'absence de nouveaux tests
+identiques ou clones injustifiés et les preuves ne sont pas atteintes (verdict
+`PARTIEL`). Les changements exclusivement documentaires ne nécessitent pas de
+tests runtime artificiels.
 
 Les preuves `PASS`, `FAIL`, `BLOCKED`, `PENDING` et `NOT_RUN` restent
 identifiables. Une preuve absente ou non exécutée n'est pas un succès. En cas

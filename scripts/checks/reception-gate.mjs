@@ -16,6 +16,12 @@ import { gitExecutable } from "../ci/git-executable.mjs";
 
 const FULL_SHA_RE = /^[0-9a-f]{40}$/i;
 
+export const DUPLICATION_IMPROVEMENT_TARGETS = Object.freeze({
+  runtime: Object.freeze({ maxPercentage: 1.0, goal: "REDUCE_BELOW_1_PERCENT" }),
+  tests: Object.freeze({ maxPercentage: 3.0, goal: "REDUCE_BELOW_3_PERCENT" }),
+  "fixtures/data": Object.freeze({ maxNewClones: 0, goal: "ZERO_UNJUSTIFIED_REGRESSION" }),
+});
+
 function toPosix(filePath) {
   return String(filePath ?? "").replaceAll("\\", "/").replace(/^\.\//, "");
 }
@@ -125,6 +131,9 @@ export function evaluateReception({
   discriminatingProof = null,
   integrationProofs = [],
   exceptions = [],
+  duplication = undefined,
+  duplicationRequired = false,
+  policyOverrides = null,
 } = {}) {
   const staleProofs = [];
   if (!candidateSha || !FULL_SHA_RE.test(candidateSha)) {
@@ -294,7 +303,75 @@ export function evaluateReception({
   if (unvalidatedCriticalScenarios.length > 0) blockingReasons.push("UNVALIDATED_CRITICAL_SCENARIOS");
   if (unauthorizedExceptions.length > 0) blockingReasons.push("UNAUTHORIZED_EXCEPTIONS");
 
-  const isReceived = blockingReasons.length === 0;
+  const duplicationFindings = [];
+  const hasDuplicationPayload = duplication !== undefined && duplication !== null;
+  if (policyOverrides && typeof policyOverrides === "object" && Object.keys(policyOverrides).length > 0) {
+    blockingReasons.push("MANIPULATED_METRICS_OR_POLICY");
+    duplicationFindings.push({ code: "MANIPULATED_METRICS_OR_POLICY", reason: "Artificial threshold, exclusion, or baseline overrides are forbidden." });
+  }
+  if (duplicationRequired && !hasDuplicationPayload) {
+    blockingReasons.push("DUPLICATION_NOT_MEASURED");
+    duplicationFindings.push({ code: "DUPLICATION_NOT_MEASURED", reason: "Attested duplication report is required for reception." });
+  } else if (hasDuplicationPayload) {
+    if (duplication.proofStatus === "NOT_MEASURED") {
+      blockingReasons.push("DUPLICATION_NOT_MEASURED");
+      duplicationFindings.push({ code: "DUPLICATION_NOT_MEASURED" });
+    }
+    if (duplication.proofStatus === "STALE" || (duplication.proofSha && expectedCandidateSha && duplication.proofSha.toLowerCase() !== expectedCandidateSha.toLowerCase())) {
+      staleProofs.push({ code: "DUPLICATION_PROOF_STALE", proofSha: duplication.proofSha ?? null, expectedCandidateSha });
+      duplicationFindings.push({ code: "DUPLICATION_PROOF_STALE" });
+    }
+    for (const scopeMetrics of Object.values(duplication.scopes ?? {})) {
+      if (!scopeMetrics || typeof scopeMetrics !== "object") continue;
+      const { lines, tokens, duplicatedLines, duplicatedTokens, newClones } = scopeMetrics;
+      if (
+        (lines !== undefined && (!Number.isInteger(lines) || lines < 0))
+        || (tokens !== undefined && (!Number.isInteger(tokens) || tokens < 0))
+        || (duplicatedLines !== undefined && (!Number.isInteger(duplicatedLines) || duplicatedLines < 0 || (Number.isInteger(lines) && duplicatedLines > lines)))
+        || (duplicatedTokens !== undefined && (!Number.isInteger(duplicatedTokens) || duplicatedTokens < 0 || (Number.isInteger(tokens) && duplicatedTokens > tokens)))
+        || (newClones !== undefined && (!Number.isInteger(newClones) || newClones < 0))
+      ) {
+        blockingReasons.push("MANIPULATED_METRICS_OR_POLICY");
+        duplicationFindings.push({ code: "MANIPULATED_DUPLICATION_METRICS" });
+        break;
+      }
+    }
+    const newCloneCount = Array.isArray(duplication.newCloneFingerprints)
+      ? duplication.newCloneFingerprints.length
+      : Number(duplication.newCloneFingerprints ?? 0);
+    if (!Number.isInteger(newCloneCount) || newCloneCount < 0) {
+      blockingReasons.push("MANIPULATED_METRICS_OR_POLICY");
+      duplicationFindings.push({ code: "INVALID_NEW_CLONE_COUNT" });
+    } else if (newCloneCount > 0) {
+      blockingReasons.push("NEW_CLONE_FINGERPRINTS");
+      duplicationFindings.push({ code: "NEW_CLONE_FINGERPRINTS", count: newCloneCount });
+    }
+    const identicalTestsCount = Array.isArray(duplication.identicalNewTests)
+      ? duplication.identicalNewTests.length
+      : Number(duplication.identicalNewTests ?? 0);
+    if (!Number.isInteger(identicalTestsCount) || identicalTestsCount < 0) {
+      blockingReasons.push("MANIPULATED_METRICS_OR_POLICY");
+    } else if (identicalTestsCount > 0) {
+      blockingReasons.push("IDENTICAL_NEW_TESTS");
+      duplicationFindings.push({ code: "IDENTICAL_NEW_TESTS", count: identicalTestsCount });
+    }
+    const modifiedDupCount = Array.isArray(duplication.unjustifiedModifiedFileClones)
+      ? duplication.unjustifiedModifiedFileClones.length
+      : Number(duplication.unjustifiedModifiedFileClones ?? 0);
+    if (!Number.isInteger(modifiedDupCount) || modifiedDupCount < 0) {
+      blockingReasons.push("MANIPULATED_METRICS_OR_POLICY");
+    } else if (modifiedDupCount > 0) {
+      blockingReasons.push("UNJUSTIFIED_MODIFIED_FILE_DUPLICATION");
+      duplicationFindings.push({ code: "UNJUSTIFIED_MODIFIED_FILE_DUPLICATION", count: modifiedDupCount });
+    }
+  }
+
+  if (staleProofs.length > 0 && !blockingReasons.includes("STALE_PROOF")) {
+    blockingReasons.push("STALE_PROOF");
+  }
+
+  const uniqueBlockingReasons = [...new Set(blockingReasons)];
+  const isReceived = uniqueBlockingReasons.length === 0;
 
   return {
     verdict: isReceived ? "TERMINÉ" : "PARTIEL",
@@ -302,7 +379,7 @@ export function evaluateReception({
     candidateSha: candidateSha ?? null,
     expectedCandidateSha: expectedCandidateSha ?? null,
     baseRef: baseRef ?? null,
-    blockingReasons,
+    blockingReasons: uniqueBlockingReasons,
     files: fileResults,
     filesUnderTarget,
     omittedFiles,
@@ -311,6 +388,12 @@ export function evaluateReception({
     unvalidatedCriticalScenarios,
     authorizedExceptions,
     unauthorizedExceptions,
+    duplication: {
+      status: !hasDuplicationPayload ? (duplicationRequired ? "NOT_MEASURED" : "NOT_PROVIDED") : duplicationFindings.length > 0 ? "FAIL" : "PASS",
+      findings: duplicationFindings,
+      improvementTargets: DUPLICATION_IMPROVEMENT_TARGETS,
+      historicalOutOfScopeIgnored: true,
+    },
     scenariosExecuted: Array.isArray(scenarios) ? scenarios : [],
     discriminatingProof: discriminatingProof ?? null,
     integrationProofs: Array.isArray(integrationProofs) ? integrationProofs : [],

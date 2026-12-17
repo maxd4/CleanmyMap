@@ -61,8 +61,9 @@ sans créer de workflow parallèle ni assouplir `R01`–`R06` :
    ou `réceptionné` si les objectifs de tests ciblés, la couverture par
    fichier et les preuves discriminantes définis dans
    [`testing-quality-coverage.md`](documentation/development/testing-quality-coverage.md)
-   ne sont pas atteints : publier progressivement les corrections conformes,
-   mais maintenir le verdict `PARTIEL` tant que la réception reste insatisfaite.
+   (couverture et duplication contrôlées conjointement) ne sont pas atteints :
+   publier progressivement les corrections conformes, mais maintenir le verdict
+   `PARTIEL` tant que la réception reste insatisfaite.
 
 Comprendre le besoin et le flux concerné,
 puis apporter le changement cohérent le plus petit qui le réalise. Ne pas
@@ -184,17 +185,27 @@ appartiennent. `FULL` est réservé aux audits globaux explicitement demandés.
 validations runtime complémentaires ne conditionnent pas la publication Git;
 aucun d'eux n'est prérequis au push.
 
-Toute création ou modification runtime (y compris suite à une revue de commits,
-quel que soit l'agent — ChatGPT, Codex, Gemini ou autre) suit la boucle
-obligatoire de développement, de tests discriminants et de réception par fichier
-définie dans
+Toute création ou modification runtime ou de tests (y compris suite à une revue
+de commits, quel que soit l'agent — ChatGPT, Codex, Gemini ou autre) suit la
+boucle obligatoire de développement, de tests discriminants et de réception
+conjointe (couverture et duplication) par fichier définie dans
 [`testing-quality-coverage.md`](documentation/development/testing-quality-coverage.md)
-et contrôlable via `npm run check:reception`. La publication Git reste non
-bloquée par les seuils numériques tant que `COVERAGE_ENFORCEMENT_SUSPENDED`
-vaut `true`, mais la clôture `TERMINE` / `réceptionné` exige l'atteinte des
-objectifs par fichier, des scénarios comportementaux applicables et des
-preuves discriminantes sans compensation par moyenne globale. Les corrections
-exclusivement documentaires restent exemptées de tests runtime artificiels.
+et contrôlable via `npm run check:reception` et
+`npm run audit:quality -- coverage-duplication`. La réception exige mesure
+initiale et finale sur le périmètre attribué, atteinte des objectifs de
+couverture existants, absence de nouveaux tests strictement identiques et de
+nouveaux clones injustifiés, traitement ou justification des duplications
+significatives dans les fichiers modifiés (sans bloquer sur la dette historique
+hors périmètre ni contourner seuils, exclusions, baselines ou classifications).
+Les objectifs d'amélioration (`runtime < 1 %`, `tests < 3 %`, aucune régression
+injustifiée sur `fixtures/data`) restent distincts des seuils bloquants du
+ratchet. La publication Git reste non bloquée par les seuils numériques tant que
+`COVERAGE_ENFORCEMENT_SUSPENDED` vaut `true` (sans nouveau hook bloquant), mais
+la clôture `TERMINE` / `réceptionné` exige l'atteinte des objectifs par fichier,
+des scénarios comportementaux applicables, de la maîtrise de la duplication et
+des preuves discriminantes sans compensation par moyenne globale. Les
+corrections exclusivement documentaires restent exemptées de tests runtime
+artificiels.
 
 ### R04 — Contrats et documentation
 

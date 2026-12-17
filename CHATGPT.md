@@ -56,19 +56,25 @@ lots `DEVELOPMENT`, leur publication ou la convergence Supabase. Conserver les
 échecs observés et renforcer les tests comportementaux rapides ainsi que les
 preuves impératives de sécurité et d'intégrité.
 
-Pour toute création ou modification runtime (y compris un prompt correctif
-rédigé après revue de commits), appliquer la boucle obligatoire de tests et
-les objectifs de réception par fichier définis dans `AGENTS.md` et
+Pour toute création ou modification runtime ou de tests (y compris un prompt
+correctif rédigé après revue de commits), appliquer la boucle obligatoire de
+tests, la maîtrise de la duplication et les objectifs de réception par fichier
+définis dans `AGENTS.md` et
 [`testing-quality-coverage.md`](documentation/development/testing-quality-coverage.md),
-vérifiables via `npm run check:reception`. Ne jamais s'arrêter au seul scénario
-de régression initial : couvrir les fonctions, branches, conditions, transitions,
-owners, dépendances, consommateurs et chemins préexistants insuffisamment testés
-du périmètre directement concerné, avec preuves discriminantes et mesures
-avant/après par fichier (numérateurs/dénominateurs). La suspension
-`COVERAGE_ENFORCEMENT_SUSPENDED = true` préserve la publication Git non bloquée,
-mais interdit de déclarer `TERMINE` ou `réceptionné` tant que les objectifs de
-réception ne sont pas atteints (maintenir `PARTIEL`). Une correction
-exclusivement documentaire reste exemptée de tests runtime artificiels.
+vérifiables via `npm run check:reception` et
+`npm run audit:quality -- coverage-duplication`. Ne jamais s'arrêter au seul
+scénario de régression initial : couvrir les fonctions, branches, conditions,
+transitions, owners, dépendances, consommateurs et chemins préexistants
+insuffisamment testés du périmètre directement concerné, vérifier l'absence de
+nouveaux tests identiques et de clones injustifiés, traiter ou justifier les
+duplications significatives dans les fichiers modifiés (sans bloquer sur la
+dette historique hors périmètre) et appuyer la réception sur des rapports
+attestés avec mesures avant/après par fichier (numérateurs/dénominateurs). La
+suspension `COVERAGE_ENFORCEMENT_SUSPENDED = true` préserve la publication Git
+non bloquée (sans nouveau hook bloquant), mais interdit de déclarer `TERMINE`
+ou `réceptionné` tant que les objectifs de réception couverture et duplication
+ne sont pas atteints (maintenir `PARTIEL`). Une correction exclusivement
+documentaire reste exemptée de tests runtime artificiels.
 
 ## Contribution et coordination
 

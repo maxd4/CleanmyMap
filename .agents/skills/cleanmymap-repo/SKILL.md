@@ -41,10 +41,10 @@ en cinq étapes :
    `origin/main` et consulter les résultats CI du SHA.
 5. **CLOTURE** : séparer `implémenté`, `committé`, `publié`, `validé`, `migré`,
    `déployé` et `réceptionné` ; une preuve suspendue (`SUSPENDED / NOT_RUN`) ne
-   bloque jamais une clôture `DEVELOPMENT` ; pour un lot runtime, maintenir `PARTIEL`
-   tant que les cibles par fichier et preuves de réception
+   bloque jamais une clôture `DEVELOPMENT` ; pour un lot runtime ou tests, maintenir `PARTIEL`
+   tant que les cibles par fichier, la maîtrise de la duplication et preuves de réception
    ([`testing-quality-coverage.md`](../../../documentation/development/testing-quality-coverage.md),
-   `npm run check:reception`) ne sont pas atteintes.
+   `npm run check:reception`, `npm run audit:quality -- coverage-duplication`) ne sont pas atteintes.
 
 ## Conduite
 
