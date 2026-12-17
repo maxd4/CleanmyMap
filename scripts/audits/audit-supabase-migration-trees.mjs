@@ -76,6 +76,12 @@ const APPROVED_PUBLISHED_REWRITE_HASHES = new Map([
     "3d5dac960566b166fafbc654651cf465d0b5dd3b65372d69a31fa522d4889451",
     "4db026bed48cf077d6a0659ae7f780cf3bdabef9129aa05b5e5ab03ca9fa9499",
   ])],
+  // Pending migration 20261226000026 failed replay (SQLSTATE 42883, run 50053576319)
+  // by calling private.action_collection_identity(actions, text) instead of a row helper,
+  // and dropped organizationId + UUID validation. Repaired pre-application per ADR-006.
+  ["20261226000026_unique_contributive_structure_identity.sql", new Set([
+    "86775e0e8a742dad6a31e6eaad12162dc121a3748170d10748c5a792077aa9ee",
+  ])],
 ]);
 
 function normalizeMigrationContent(content) {

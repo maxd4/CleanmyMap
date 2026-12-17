@@ -717,6 +717,17 @@ dans leur fonction propriétaire et ne change aucun contrat d'autorisation.
 20261209000001_CORRECTION_AFTER_HASH:  26141c2ea0f3a6c4cac149d0ef7416ab515c05bd753a55bdadf2b583af53a934
 ```
 
+## Exception de replay pré-application — `20261226000026`
+
+Le replay isolé `isolate-replay` (run `50053576319` sur `815a3d16e7f4b7c24bd2cf8caa7ec96b518035b9`) a confirmé que `20261226000026_unique_contributive_structure_identity.sql` échoue à l'application (`SQLSTATE 42883`) après le préfixe de 631 migrations réussies : la migration appelait `private.action_collection_identity(public.actions, text)` alors que la fonction canonique définie par `20261226000009` accepte `(public.actions, jsonb)` et retourne un `jsonb`. L'historique distant vérifié sur `trktzkgujgpgsgkoyndn` s'arrête à `20261226000021` : `20261226000026` n'est pas appliquée et aucune migration forward-only ultérieure ne peut s'exécuter avant elle.
+
+La correction pré-application introduit le helper interne `private.action_collection_contributor_row(public.actions, text)`, préserve `organizationId` dans `private.collection_distribution_structures(public.actions)` (requis par `collection-distribution-snapshot.ts`), conserve la validation UUID et la garde `organizer_type <> 'spontaneous'` de `private.action_collection_keys_valid`, et maintient les permissions existantes. Elle n'autorise ni `migration repair`, ni DDL manuelle, ni application distante implicite.
+
+```text
+20261226000026_BEFORE_HASH: 4ceb83d54833be8f302a6a2a9aa8b780b93f4860fd13f3d8d1eefd434863f5c0
+20261226000026_AFTER_HASH:  86775e0e8a742dad6a31e6eaad12162dc121a3748170d10748c5a792077aa9ee
+```
+
 ## Interdiction
 
 Ne pas maintenir indéfiniment deux copies manuelles sans contrôle de synchronisation.

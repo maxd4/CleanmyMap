@@ -98,4 +98,22 @@ describe("collection distribution", () => {
     expect(result.wasteKg.historical.size).toBe(0);
     expect(result.wasteKg.organizations.get("org:A")?.effective).toBe(50);
   });
+
+  it("conserves wasteKg and butts across deduplicated structures preserving organizationId", () => {
+    const result = projectCollectionDistribution({
+      wasteKg: 100,
+      butts: 60,
+      collectorsCount: 1,
+      attributionVersion: null,
+      structures: [
+        { key: "00000000-0000-4000-8000-000000000001", entryId: "unique-dir-a", organizationId: "org-a" },
+        { key: "11111111-1111-4111-8111-111111111102", entryId: "unique-dir-b", organizationId: "org-b" },
+      ],
+      participants: [],
+    });
+    expect(result.wasteKg.organizations.get("org:org-a")?.effective).toBe(50);
+    expect(result.wasteKg.organizations.get("org:org-b")?.effective).toBe(50);
+    expect(result.butts.organizations.get("org:org-a")?.effective).toBe(30);
+    expect(result.butts.organizations.get("org:org-b")?.effective).toBe(30);
+  });
 });

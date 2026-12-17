@@ -1,5 +1,5 @@
 begin;
-select plan(11);
+select plan(13);
 select set_config('cleanmymap.action_creation_provenance','real',true);
 select set_config('request.jwt.claims','{"role":"service_role","sub":"unique-struct-owner"}',true);
 select set_config('request.jwt.claim.role','service_role',true);
@@ -43,6 +43,8 @@ begin
           ('unique-dir-only','00000000-0000-4000-8000-000000000973','accepted',now(),'reviewer','{"name":"Dir Only"}');
   insert into public.organizations(id,partner_entry_id,organizer_ref,verified_by_clerk_id)
     values(oa,'unique-dir-a','unique-ref-a','reviewer'),(ob,'unique-dir-b','unique-ref-b','reviewer');
+  insert into public.organization_memberships(organization_id,clerk_user_id,member_role,state)
+    values(oa,'unique-struct-owner','owner','active'),(ob,'unique-struct-owner-b','owner','active');
 
   insert into public.actions(id,created_by_clerk_id,action_date,location_label,status,action_phase,organizer_type,organizer_id,organizer_name,volunteers_count,data_provenance)
     values(a,'unique-struct-owner',current_date+1,'Unique structure fixture','pending','pre_action','association','unique-ref-a','Homonyme',0,'real');
@@ -116,16 +118,24 @@ select is((private.collection_distribution_structures(a)->0->>'role'),'organizer
   'deduplication deterministically keeps primary organizer role first')
 from public.actions a join unique_struct_fixture f on f.legacy_action_id=a.id;
 
-select is((select sum((x->>'wasteKg')::numeric) from jsonb_array_elements(public.read_collection_distribution(legacy_action_id,'unique-struct-owner',null,true)->'structures') x),
-  100::numeric,'waste_kg is conserved across deduplicated structures (50 + 50 = 100)')
+select throws_ok(format('select public.read_collection_distribution(%L,%L,%L,true)',legacy_action_id,'outsider',org_a),
+  '42501','organization_forbidden','outsider cannot read organization collection distribution')
 from unique_struct_fixture;
 
-select is((select sum((x->>'cigaretteButts')::numeric) from jsonb_array_elements(public.read_collection_distribution(legacy_action_id,'unique-struct-owner',null,true)->'structures') x),
-  60::numeric,'cigarette_butts is conserved across deduplicated structures (30 + 30 = 60)')
+select is((public.read_collection_distribution(legacy_action_id,'unique-struct-owner',org_a,true)->'action'->>'waste_kg')::numeric,
+  100::numeric,'raw SQL distribution snapshot preserves action waste_kg (100) before TypeScript projection')
 from unique_struct_fixture;
 
-select is((select count(*)::integer from jsonb_array_elements(public.read_collection_distribution(legacy_action_id,'unique-struct-owner',null,true)->'structures') x where (x->>'wasteKg')::numeric=50),
-  2,'each unique canonical identity receives exactly 1/2 share')
+select is((public.read_collection_distribution(legacy_action_id,'unique-struct-owner',org_a,true)->'action'->>'cigarette_butts')::numeric,
+  60::numeric,'raw SQL distribution snapshot preserves action cigarette_butts (60) before TypeScript projection')
+from unique_struct_fixture;
+
+select is((select count(*)::integer from jsonb_array_elements(public.read_collection_distribution(legacy_action_id,'unique-struct-owner',org_a,true)->'structures') x where (x->>'organizationId') is not null),
+  2,'raw SQL distribution structures preserve organizationId for both deduplicated workspaces')
+from unique_struct_fixture;
+
+select is(jsonb_array_length(public.read_collection_distribution(legacy_action_id,'unique-struct-owner',org_a,true)->'structures'),
+  2,'raw SQL distribution exposes exactly 2 unique structures for TypeScript equal-share projection')
 from unique_struct_fixture;
 
 select * from finish();
