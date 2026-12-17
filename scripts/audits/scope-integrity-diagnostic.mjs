@@ -1,0 +1,828 @@
+#!/usr/bin/env node
+
+import fs from "node:fs";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { performance } from "node:perf_hooks";
+
+import { gitExecutable } from "../ci/git-executable.mjs";
+import { createRepositoryView, normalizeRepositoryPath } from "../checks/repository-view.mjs";
+import {
+  classifyRepositoryFile,
+  normalizeQualityScope,
+} from "../checks/quality-scope.mjs";
+import { isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
+import { REPORT_DEFINITIONS } from "../checks/prepare-sonarqube-coverage.mjs";
+import {
+  DUPLICATION_SCOPES,
+  isPathAdmissibleForDuplicationScope,
+} from "../checks/duplication-policy.mjs";
+import { classifyFile as classifyNamingFile } from "../checks/check-file-naming.mjs";
+import { SOURCE_ROOTS as MAINTAINABILITY_SOURCE_ROOTS } from "../checks/check-maintainability.mjs";
+import { inventorySqlProofs } from "../ci/run-supabase-sql-proof.mjs";
+import { QUALITY_AUDIT_ROOT } from "./quality-audit-storage.mjs";
+
+export const SCOPE_INTEGRITY_TOOLS = Object.freeze([
+  "coverage",
+  "duplication",
+  "naming",
+  "import-graph-cycles",
+  "complexity-maintainability",
+  "structure",
+  "knip",
+  "test-selection-sql",
+]);
+
+export const SCOPE_INTEGRITY_STATUSES = Object.freeze([
+  "MEASURED",
+  "EXCLUDED_JUSTIFIED",
+  "NOT_MEASURED",
+  "UNCLASSIFIED",
+  "INCONSISTENT",
+]);
+
+export const BLIND_SPOT_CODES = Object.freeze({
+  EXECUTABLE_UNCOVERED_BY_ANY_TOOL: "EXECUTABLE_UNCOVERED_BY_ANY_TOOL",
+  RUNTIME_CLASSIFIED_AS_FIXTURE_OR_DATA: "RUNTIME_CLASSIFIED_AS_FIXTURE_OR_DATA",
+  TEST_HELPER_CLASSIFIED_AS_RUNTIME: "TEST_HELPER_CLASSIFIED_AS_RUNTIME",
+  FORGOTTEN_EXTENSION: "FORGOTTEN_EXTENSION",
+  CONTRADICTORY_EXCLUSION: "CONTRADICTORY_EXCLUSION",
+  INCOMPATIBLE_MULTI_CATEGORY_SELECTION: "INCOMPATIBLE_MULTI_CATEGORY_SELECTION",
+  CONFIG_INVENTORY_DRIFT: "CONFIG_INVENTORY_DRIFT",
+  UNCOVERED_NEW_FILE: "UNCOVERED_NEW_FILE",
+  OBSOLETE_REFERENCE_OR_ENTRYPOINT: "OBSOLETE_REFERENCE_OR_ENTRYPOINT",
+});
+
+const SUPPORTED_SCOPES = new Set(["web", "mobile", "node", "python", "all"]);
+const SOURCE_CONTENT_INSPECT_RE = /\.(?:[cm]?[jt]sx?)$/i;
+const MAINTAINABILITY_EXT_RE = /\.(?:mjs|ts|tsx)$/;
+const IMPORT_GRAPH_EXT_RE = /\.(?:[cm]?[jt]sx?)$/i;
+const IMPORT_GRAPH_ROOTS = Object.freeze(["apps/web/src", "apps/mobile", "scripts", "e2e"]);
+const COMPLEXITY_EXT_RE = /\.(?:[cm]?[jt]sx?)$/i;
+const COMPLEXITY_ROOTS = Object.freeze(["apps/web/src", "apps/mobile", "scripts"]);
+const STRUCTURE_EXT_RE = /\.(?:[cm]?[jt]sx?)$/i;
+const STRUCTURE_ROOTS = Object.freeze(["apps/web/src", "apps/mobile", "scripts"]);
+const IGNORED_TREE_SEGMENTS = new Set([
+  "node_modules", ".git", ".next", ".expo", ".turbo", "dist", "build",
+  "coverage", ".venv", "venv", "__pycache__", ".pytest_cache", "artifacts", "vendor",
+]);
+
+function defaultGit(args, root) {
+  return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8" }).trim();
+}
+
+export function normalizeScopeIntegrityScope(rawScope = "all") {
+  const value = String(rawScope ?? "all").trim().toLowerCase();
+  if (SUPPORTED_SCOPES.has(value)) return value;
+  return normalizeQualityScope(rawScope);
+}
+
+export function parseScopeIntegrityOptions(argv = process.argv.slice(2)) {
+  const files = [];
+  let hasExplicitFiles = false;
+  for (const arg of argv) {
+    if (arg.startsWith("--files=")) {
+      hasExplicitFiles = true;
+      files.push(...arg.slice("--files=".length).split(",").map((s) => s.trim()).filter(Boolean));
+    } else if (arg.startsWith("--file=")) {
+      hasExplicitFiles = true;
+      const val = arg.slice("--file=".length).trim();
+      if (val) files.push(val);
+    }
+  }
+  const baseRef = argv.find((arg) => arg.startsWith("--base-ref="))?.slice("--base-ref=".length) ?? null;
+  const strict = argv.includes("--strict");
+  const rawScope = argv.find((arg) => arg.startsWith("--scope="))?.slice("--scope=".length) ?? "all";
+  return {
+    scope: normalizeScopeIntegrityScope(rawScope),
+    files,
+    hasExplicitFiles,
+    baseRef,
+    strict,
+  };
+}
+
+function globToRegExp(globPattern) {
+  const normalized = normalizeRepositoryPath(globPattern);
+  let regex = "^";
+  let i = 0;
+  while (i < normalized.length) {
+    const ch = normalized[i];
+    if (ch === "*" && normalized[i + 1] === "*") {
+      if (normalized[i + 2] === "/") {
+        regex += "(?:.*/)?";
+        i += 3;
+      } else {
+        regex += ".*";
+        i += 2;
+      }
+    } else if (ch === "*") {
+      regex += "[^/]*";
+      i += 1;
+    } else if (ch === "?") {
+      regex += "[^/]";
+      i += 1;
+    } else if (ch === "{") {
+      const close = normalized.indexOf("}", i);
+      if (close > i) {
+        const options = normalized.slice(i + 1, close).split(",").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+        regex += `(?:${options.join("|")})`;
+        i = close + 1;
+      } else {
+        regex += "\\{";
+        i += 1;
+      }
+    } else {
+      regex += ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      i += 1;
+    }
+  }
+  regex += "$";
+  return new RegExp(regex);
+}
+
+function compilePatternList(patterns = []) {
+  const positive = [];
+  const negative = [];
+  for (const raw of patterns) {
+    const trimmed = String(raw ?? "").trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith("!")) {
+      negative.push(globToRegExp(trimmed.slice(1)));
+    } else {
+      positive.push(globToRegExp(trimmed));
+    }
+  }
+  return { positive, negative };
+}
+
+function matchesCompiledPatterns(relPath, compiled) {
+  if (!compiled || compiled.positive.length === 0) return false;
+  if (!compiled.positive.some((re) => re.test(relPath))) return false;
+  if (compiled.negative.some((re) => re.test(relPath))) return false;
+  return true;
+}
+
+function readFreshJsonIfExists(filePath, fsApi) {
+  try {
+    if (!fsApi.existsSync(filePath)) return null;
+    return JSON.parse(fsApi.readFileSync(filePath, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function readFreshTextIfExists(filePath, fsApi) {
+  try {
+    if (!fsApi.existsSync(filePath)) return null;
+    return fsApi.readFileSync(filePath, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+function parseLcovMeasuredFiles(lcovText, sourceRoot) {
+  if (!lcovText) return null;
+  const files = new Set();
+  for (const line of lcovText.split(/\r?\n/)) {
+    if (!line.startsWith("SF:")) continue;
+    const raw = line.slice(3).trim().replaceAll("\\", "/").replace(/^\.\//, "");
+    if (!raw) continue;
+    if (sourceRoot && sourceRoot !== "." && !raw.startsWith(`${sourceRoot}/`) && !path.posix.isAbsolute(raw)) {
+      files.add(`${sourceRoot}/${raw}`);
+    } else {
+      files.add(raw);
+    }
+  }
+  return files;
+}
+
+function loadFreshToolEvidence({ root, auditedSha, fsApi }) {
+  const evidence = {
+    coverageMeasuredByScope: new Map(),
+    duplicationMeasuredFiles: null,
+    namingMeasured: false,
+    cyclesMeasuredFiles: null,
+    complexityMeasuredFiles: null,
+    maintainabilityMeasuredFiles: null,
+    structureMeasuredFiles: null,
+    knipMeasured: false,
+    sqlProofFiles: null,
+  };
+
+  for (const def of REPORT_DEFINITIONS) {
+    if (def.lcovPath) {
+      const lcov = readFreshTextIfExists(path.join(root, def.lcovPath), fsApi);
+      if (lcov) {
+        evidence.coverageMeasuredByScope.set(def.scope, parseLcovMeasuredFiles(lcov, def.sourceRoot));
+      }
+    }
+  }
+
+  if (auditedSha && /^[0-9a-f]{40}$/i.test(auditedSha)) {
+    const shaDir = path.join(root, QUALITY_AUDIT_ROOT, auditedSha);
+    if (fsApi.existsSync(shaDir)) {
+      let entries = [];
+      try {
+        entries = fsApi.readdirSync(shaDir);
+      } catch {
+        entries = [];
+      }
+      const latestReport = (auditName) => {
+        const match = entries
+          .filter((name) => name.startsWith(`${auditName}--`) && name.endsWith("--report.json"))
+          .sort()
+          .pop();
+        return match ? readFreshJsonIfExists(path.join(shaDir, match), fsApi) : null;
+      };
+
+      const dup = latestReport("duplication");
+      if (dup && Array.isArray(dup.files)) {
+        evidence.duplicationMeasuredFiles = new Set(dup.files.map((f) => normalizeRepositoryPath(f.path ?? f)));
+      }
+      const comp = latestReport("complexity");
+      if (comp && Array.isArray(comp.files)) {
+        evidence.complexityMeasuredFiles = new Set(comp.files.map((f) => normalizeRepositoryPath(f.file ?? f.path ?? f)));
+      }
+      const maint = latestReport("maintainability");
+      if (maint && Array.isArray(maint.files)) {
+        evidence.maintainabilityMeasuredFiles = new Set(maint.files.map((f) => normalizeRepositoryPath(f.file ?? f.path ?? f)));
+      }
+      const cyc = latestReport("cycles");
+      if (cyc && cyc.status && cyc.status !== "NOT_RUN" && cyc.status !== "SKIPPED_BY_POLICY") {
+        evidence.cyclesMeasuredFiles = new Set();
+      }
+      const struct = latestReport("structure");
+      if (struct && Array.isArray(struct.files)) {
+        evidence.structureMeasuredFiles = new Set(struct.files.map((f) => normalizeRepositoryPath(f.file ?? f.path ?? f)));
+      }
+      const dead = latestReport("dead-code");
+      if (dead && dead.status && dead.status !== "NOT_RUN") {
+        evidence.knipMeasured = true;
+      }
+    }
+  }
+
+  try {
+    const sqlProofs = inventorySqlProofs({ repositoryRoot: root });
+    if (Array.isArray(sqlProofs)) {
+      evidence.sqlProofFiles = new Set(sqlProofs.map((p) => normalizeRepositoryPath(p.relativePath ?? p)));
+    }
+  } catch {
+    evidence.sqlProofFiles = null;
+  }
+
+  return evidence;
+}
+
+function loadKnipConfig(root, fsApi) {
+  const knipPath = path.join(root, "scripts", "knip.json");
+  const config = readFreshJsonIfExists(knipPath, fsApi);
+  if (!config || !config.workspaces) return null;
+  const workspaces = [];
+  for (const [wsRoot, ws] of Object.entries(config.workspaces)) {
+    const prefix = wsRoot === "." ? "" : `${normalizeRepositoryPath(wsRoot)}/`;
+    const qualify = (pattern) => {
+      const neg = pattern.startsWith("!");
+      const clean = normalizeRepositoryPath(neg ? pattern.slice(1) : pattern);
+      const full = prefix ? `${prefix}${clean}` : clean;
+      return neg ? `!${full}` : full;
+    };
+    const projectPatterns = (ws.project ?? ["**/*.{js,mjs,cjs,ts,tsx,mts,cts}"]).map(qualify);
+    const entryPatterns = (ws.entry ?? []).map(qualify);
+    const ignorePatterns = (ws.ignore ?? []).map(qualify);
+    workspaces.push({
+      wsRoot,
+      prefix,
+      rawEntry: ws.entry ?? [],
+      rawIgnoreIssues: Object.keys(ws.ignoreIssues ?? {}),
+      projectCompiled: compilePatternList(projectPatterns),
+      entryCompiled: compilePatternList(entryPatterns),
+      ignoreCompiled: compilePatternList(ignorePatterns),
+    });
+  }
+  return workspaces;
+}
+
+function matchesKnip(filePath, knipWorkspaces) {
+  if (!knipWorkspaces) return { applicable: false, included: false, reason: "NO_KNIP_CONFIG" };
+  for (const ws of knipWorkspaces) {
+    if (ws.prefix && !filePath.startsWith(ws.prefix)) continue;
+    if (matchesCompiledPatterns(filePath, ws.ignoreCompiled)) {
+      return { applicable: true, included: false, workspace: ws.wsRoot, reason: "KNIP_IGNORE_PATTERN" };
+    }
+    if (matchesCompiledPatterns(filePath, ws.projectCompiled) || matchesCompiledPatterns(filePath, ws.entryCompiled)) {
+      return { applicable: true, included: true, workspace: ws.wsRoot, reason: null };
+    }
+  }
+  return { applicable: false, included: false, reason: "OUTSIDE_KNIP_WORKSPACE_PROJECT" };
+}
+
+function matchesScopeFilter(classification, filePath, scope) {
+  if (scope === "all") return true;
+  if (scope === "web") return classification.productScope === "web";
+  if (scope === "mobile") return classification.productScope === "mobile";
+  if (scope === "node") return classification.runtime === "node";
+  if (scope === "python") return classification.runtime === "python";
+  return true;
+}
+
+function shouldInspectContent(filePath) {
+  if (!SOURCE_CONTENT_INSPECT_RE.test(filePath)) return false;
+  return /(?:^|\/)(?:data|config|constants|types|fixtures?|helpers?|support|mocks?)(?:\/|\.|$)/i.test(filePath);
+}
+
+function buildDefaultPolicies({ root, fsApi }) {
+  return {
+    reportDefinitions: REPORT_DEFINITIONS,
+    isInstrumentableCoverage: isInstrumentableCoveragePath,
+    duplicationScopes: DUPLICATION_SCOPES,
+    isDuplicationAdmissible: isPathAdmissibleForDuplicationScope,
+    classifyNaming: classifyNamingFile,
+    maintainabilityRoots: MAINTAINABILITY_SOURCE_ROOTS,
+    maintainabilityExtRe: MAINTAINABILITY_EXT_RE,
+    importGraphRoots: IMPORT_GRAPH_ROOTS,
+    importGraphExtRe: IMPORT_GRAPH_EXT_RE,
+    complexityRoots: COMPLEXITY_ROOTS,
+    complexityExtRe: COMPLEXITY_EXT_RE,
+    structureRoots: STRUCTURE_ROOTS,
+    structureExtRe: STRUCTURE_EXT_RE,
+    knipWorkspaces: loadKnipConfig(root, fsApi),
+  };
+}
+
+function evaluateCoverageTool(filePath, classification, policies, freshEvidence) {
+  const matchingDefs = policies.reportDefinitions.filter((def) => {
+    if (def.sourceRoot === ".") return filePath.startsWith("scripts/");
+    return filePath.startsWith(`${def.sourceRoot}/`);
+  });
+  if (matchingDefs.length > 1) {
+    return {
+      expectedInclusion: true,
+      effectiveInclusion: null,
+      exclusionReason: null,
+      divergence: "INCOMPATIBLE_MULTI_CATEGORY_SELECTION",
+      status: "INCONSISTENT",
+      scopesMatched: matchingDefs.map((d) => d.scope),
+    };
+  }
+  const def = matchingDefs[0] ?? null;
+  const expected = def
+    ? policies.isInstrumentableCoverage(filePath, { scope: def.scope })
+    : false;
+  const measuredSet = def ? freshEvidence.coverageMeasuredByScope.get(def.scope) ?? null : null;
+  const effective = measuredSet ? measuredSet.has(filePath) : null;
+
+  if (!expected) {
+    return {
+      expectedInclusion: false,
+      effectiveInclusion: effective,
+      exclusionReason: `NON_INSTRUMENTABLE_${classification.nature.toUpperCase()}`,
+      divergence: effective === true ? "UNEXPECTED_COVERAGE_INCLUSION" : null,
+      status: effective === true ? "INCONSISTENT" : "EXCLUDED_JUSTIFIED",
+    };
+  }
+  if (!def) {
+    return {
+      expectedInclusion: true,
+      effectiveInclusion: false,
+      exclusionReason: "NO_COVERAGE_PRODUCER_FOR_ROOT",
+      divergence: "EXECUTABLE_MISSING_COVERAGE_PRODUCER",
+      status: "INCONSISTENT",
+    };
+  }
+  if (measuredSet === null) {
+    return {
+      expectedInclusion: true,
+      effectiveInclusion: null,
+      exclusionReason: null,
+      divergence: null,
+      status: "NOT_MEASURED",
+    };
+  }
+  return {
+    expectedInclusion: true,
+    effectiveInclusion: effective,
+    exclusionReason: effective ? null : "MISSING_FROM_FRESH_COVERAGE_REPORT",
+    divergence: effective ? null : "MISSING_FROM_FRESH_COVERAGE_REPORT",
+    status: effective ? "MEASURED" : "INCONSISTENT",
+  };
+}
+
+function evaluateDuplicationTool(filePath, classification, policies, freshEvidence) {
+  const scopeNames = Object.keys(policies.duplicationScopes);
+  const matchedScopes = scopeNames.filter((scopeName) => policies.isDuplicationAdmissible(filePath, scopeName));
+
+  if (matchedScopes.length > 1) {
+    return {
+      expectedInclusion: true,
+      effectiveInclusion: null,
+      exclusionReason: null,
+      divergence: "INCOMPATIBLE_MULTI_CATEGORY_SELECTION",
+      status: "INCONSISTENT",
+      matchedScopes,
+    };
+  }
+
+  const expectsRuntime = classification.nature === "executable"
+    && ["web", "mobile", "node", "python"].includes(classification.runtime)
+    && !filePath.startsWith("apps/web/scripts/");
+  const expectsTest = classification.nature === "test" && !filePath.endsWith(".pgtap.sql");
+  const expectsSqlTest = (classification.runtime === "postgresql" && classification.nature !== "migration"
+    && (filePath.startsWith("apps/web/supabase/tests/") || filePath.startsWith("e2e/")));
+
+  if (classification.nature === "test-support" && matchedScopes.includes("runtime")) {
+    return {
+      expectedInclusion: false,
+      effectiveInclusion: true,
+      exclusionReason: null,
+      divergence: BLIND_SPOT_CODES.TEST_HELPER_CLASSIFIED_AS_RUNTIME,
+      status: "INCONSISTENT",
+      matchedScopes,
+    };
+  }
+
+  if (classification.nature === "executable" && matchedScopes.includes("fixtures/data")) {
+    return {
+      expectedInclusion: true,
+      effectiveInclusion: true,
+      exclusionReason: null,
+      divergence: BLIND_SPOT_CODES.RUNTIME_CLASSIFIED_AS_FIXTURE_OR_DATA,
+      status: "INCONSISTENT",
+      matchedScopes,
+    };
+  }
+
+  const expected = expectsRuntime || expectsTest || expectsSqlTest || matchedScopes.length > 0;
+  if (!expected) {
+    return {
+      expectedInclusion: false,
+      effectiveInclusion: false,
+      exclusionReason: `EXCLUDED_${classification.nature.toUpperCase()}`,
+      divergence: null,
+      status: "EXCLUDED_JUSTIFIED",
+      matchedScopes,
+    };
+  }
+
+  if (matchedScopes.length === 0) {
+    return {
+      expectedInclusion: true,
+      effectiveInclusion: false,
+      exclusionReason: "OMITTED_FROM_DUPLICATION_SCOPES",
+      divergence: expectsSqlTest ? "MISSING_SQL_TEST_SCOPE" : "OMITTED_FROM_DUPLICATION_SCOPES",
+      status: "INCONSISTENT",
+      matchedScopes,
+    };
+  }
+
+  const effective = freshEvidence.duplicationMeasuredFiles
+    ? freshEvidence.duplicationMeasuredFiles.has(filePath)
+    : null;
+  return {
+    expectedInclusion: true,
+    effectiveInclusion: effective,
+    exclusionReason: null,
+    divergence: null,
+    status: effective === null ? "NOT_MEASURED" : "MEASURED",
+    matchedScopes,
+  };
+}
+
+function evaluateNamingTool(filePath, classification, policies) {
+  const namingKind = policies.classifyNaming(filePath);
+  const expected = classification.nature === "executable" || classification.nature === "test" || classification.nature === "test-support";
+  if (!expected) {
+    return {
+      expectedInclusion: false,
+      effectiveInclusion: false,
+      exclusionReason: `NON_CODE_${classification.nature.toUpperCase()}`,
+      divergence: null,
+      status: "EXCLUDED_JUSTIFIED",
+    };
+  }
+  if (classification.nature === "test-support" && namingKind === "tests") {
+    return {
+      expectedInclusion: true,
+      effectiveInclusion: true,
+      exclusionReason: null,
+      divergence: "TEST_HELPER_CLASSIFIED_AS_TEST_EXECUTABLE",
+      status: "INCONSISTENT",
+    };
+  }
+  return {
+    expectedInclusion: true,
+    effectiveInclusion: true,
+    exclusionReason: null,
+    divergence: null,
+    status: "MEASURED",
+  };
+}
+
+function evaluateRootPatternTool(filePath, classification, roots, extRe, freshMeasuredSet, { allowTests = false } = {}) {
+  const inRoot = roots.some((rootPrefix) => filePath === rootPrefix || filePath.startsWith(`${rootPrefix}/`));
+  const isCode = classification.nature === "executable" || (allowTests && classification.nature === "test");
+  const expected = inRoot && isCode && ["web", "mobile", "node"].includes(classification.runtime);
+  if (!expected) {
+    return {
+      expectedInclusion: false,
+      effectiveInclusion: false,
+      exclusionReason: inRoot ? `EXCLUDED_${classification.nature.toUpperCase()}` : "OUTSIDE_TOOL_ROOTS",
+      divergence: null,
+      status: "EXCLUDED_JUSTIFIED",
+    };
+  }
+  if (!extRe.test(filePath)) {
+    return {
+      expectedInclusion: true,
+      effectiveInclusion: false,
+      exclusionReason: "EXTENSION_NOT_MATCHED",
+      divergence: BLIND_SPOT_CODES.FORGOTTEN_EXTENSION,
+      status: "INCONSISTENT",
+    };
+  }
+  const effective = freshMeasuredSet ? freshMeasuredSet.has(filePath) : null;
+  return {
+    expectedInclusion: true,
+    effectiveInclusion: effective,
+    exclusionReason: null,
+    divergence: null,
+    status: effective === null ? "NOT_MEASURED" : "MEASURED",
+  };
+}
+
+function evaluateKnipTool(filePath, classification, policies, freshEvidence) {
+  const match = matchesKnip(filePath, policies.knipWorkspaces);
+  const isJsTs = /\.(?:[cm]?[jt]sx?)$/i.test(filePath) && classification.nature !== "type-declaration";
+  if (!isJsTs || classification.nature === "generated" || classification.nature === "fixture") {
+    return {
+      expectedInclusion: false,
+      effectiveInclusion: match.included,
+      exclusionReason: `NON_JS_TS_${classification.nature.toUpperCase()}`,
+      divergence: null,
+      status: "EXCLUDED_JUSTIFIED",
+    };
+  }
+  if (!match.included) {
+    return {
+      expectedInclusion: true,
+      effectiveInclusion: false,
+      exclusionReason: match.reason,
+      divergence: match.reason === "KNIP_IGNORE_PATTERN" ? null : "NOT_COVERED_BY_KNIP_PROJECT",
+      status: match.reason === "KNIP_IGNORE_PATTERN" ? "EXCLUDED_JUSTIFIED" : "INCONSISTENT",
+    };
+  }
+  return {
+    expectedInclusion: true,
+    effectiveInclusion: freshEvidence.knipMeasured ? true : null,
+    exclusionReason: null,
+    divergence: null,
+    status: freshEvidence.knipMeasured ? "MEASURED" : "NOT_MEASURED",
+  };
+}
+
+function evaluateTestSelectionSqlTool(filePath, classification, freshEvidence) {
+  const isSqlTest = classification.runtime === "postgresql"
+    && classification.nature !== "migration"
+    && (filePath.startsWith("apps/web/supabase/tests/") || filePath.startsWith("e2e/"));
+  const isJsTest = classification.nature === "test";
+  if (!isSqlTest && !isJsTest) {
+    return {
+      expectedInclusion: false,
+      effectiveInclusion: false,
+      exclusionReason: "NOT_A_TEST_OR_SQL_PROOF",
+      divergence: null,
+      status: "EXCLUDED_JUSTIFIED",
+    };
+  }
+  if (isSqlTest && freshEvidence.sqlProofFiles) {
+    const effective = freshEvidence.sqlProofFiles.has(filePath);
+    return {
+      expectedInclusion: true,
+      effectiveInclusion: effective,
+      exclusionReason: effective ? null : "SQL_PROOF_NOT_INVENTORIED",
+      divergence: effective ? null : "SQL_PROOF_NOT_INVENTORIED",
+      status: effective ? "MEASURED" : "INCONSISTENT",
+    };
+  }
+  return {
+    expectedInclusion: true,
+    effectiveInclusion: null,
+    exclusionReason: null,
+    divergence: null,
+    status: "NOT_MEASURED",
+  };
+}
+
+function detectObsoleteReferences({ candidateSet, policies }) {
+  const findings = [];
+  if (policies.knipWorkspaces) {
+    for (const ws of policies.knipWorkspaces) {
+      const checkLiteralList = (list, label) => {
+        for (const item of list) {
+          if (/[*?!{}]/.test(item)) continue;
+          const full = ws.prefix ? `${ws.prefix}${normalizeRepositoryPath(item)}` : normalizeRepositoryPath(item);
+          if (!candidateSet.has(full)) {
+            findings.push({
+              code: BLIND_SPOT_CODES.OBSOLETE_REFERENCE_OR_ENTRYPOINT,
+              tool: "knip",
+              file: full,
+              detail: `${label} '${full}' absent du candidat Git`,
+              severity: "warning",
+            });
+          }
+        }
+      };
+      checkLiteralList(ws.rawEntry, "knip.entry");
+      checkLiteralList(ws.rawIgnoreIssues, "knip.ignoreIssues");
+    }
+  }
+  return findings;
+}
+
+export async function runScopeIntegrityDiagnostic({
+  root = process.cwd(),
+  auditedSha = null,
+  scope = "all",
+  baseRef = null,
+  files = [],
+  hasExplicitFiles = false,
+  strict = false,
+  view = null,
+  policies: customPolicies = null,
+  freshReports = null,
+  fsApi = fs,
+  gitRunner = defaultGit,
+} = {}) {
+  const startMs = performance.now();
+  const activeScope = normalizeScopeIntegrityScope(scope);
+  const resolvedSha = auditedSha ?? (view ? "HEAD" : gitRunner(["rev-parse", "HEAD"], root));
+  const repoView = view ?? createRepositoryView({ root, mode: "git", ref: resolvedSha });
+  const rawCandidateFiles = repoView.listFiles().map(normalizeRepositoryPath);
+  const rawCandidateSet = new Set(rawCandidateFiles);
+  const allCandidateFiles = rawCandidateFiles
+    .filter((f) => !f.split("/").some((seg) => IGNORED_TREE_SEGMENTS.has(seg)));
+  const candidateSet = new Set(allCandidateFiles);
+
+  let selectedFiles = allCandidateFiles;
+  let selectionMode = "FULL_CANDIDATE";
+  if (hasExplicitFiles || (Array.isArray(files) && files.length > 0)) {
+    selectionMode = "EXPLICIT_FILES";
+    const normalizedExplicit = [...new Set(files.map(normalizeRepositoryPath).filter(Boolean))];
+    selectedFiles = normalizedExplicit;
+  } else if (baseRef) {
+    selectionMode = "BASE_REF_DIFF";
+    const diffOut = gitRunner(["diff", "--name-only", "--no-renames", "--diff-filter=ACMRTUXB", `${baseRef}..${resolvedSha}`], root);
+    const diffFiles = diffOut.split(/\r?\n/).map(normalizeRepositoryPath).filter(Boolean);
+    selectedFiles = [...new Set(diffFiles)];
+  }
+
+  const policies = { ...buildDefaultPolicies({ root, fsApi }), ...(customPolicies ?? {}) };
+  const freshEvidence = freshReports ?? loadFreshToolEvidence({ root, auditedSha: resolvedSha, fsApi });
+
+  const fileRows = [];
+  const findings = [];
+  const toolCounts = Object.fromEntries(
+    SCOPE_INTEGRITY_TOOLS.map((tool) => [tool, { MEASURED: 0, EXCLUDED_JUSTIFIED: 0, NOT_MEASURED: 0, UNCLASSIFIED: 0, INCONSISTENT: 0 }]),
+  );
+
+  for (const filePath of selectedFiles) {
+    const existsInCandidate = candidateSet.has(filePath);
+    let content = null;
+    if (existsInCandidate && shouldInspectContent(filePath)) {
+      try {
+        content = repoView.readText(filePath);
+      } catch {
+        content = null;
+      }
+    }
+    const classification = classifyRepositoryFile(filePath, { content });
+    if (!matchesScopeFilter(classification, filePath, activeScope)) continue;
+
+    if (classification.nature === "other" && /\.(?:[cm]?[jt]sx?|py|sql)$/i.test(filePath)) {
+      findings.push({
+        code: "UNCLASSIFIED_SOURCE_FILE",
+        tool: "quality-scope",
+        file: filePath,
+        detail: `Fichier source non classifié (${classification.nature})`,
+        severity: "error",
+      });
+    }
+
+    const tools = {
+      coverage: evaluateCoverageTool(filePath, classification, policies, freshEvidence),
+      duplication: evaluateDuplicationTool(filePath, classification, policies, freshEvidence),
+      naming: evaluateNamingTool(filePath, classification, policies),
+      "import-graph-cycles": evaluateRootPatternTool(filePath, classification, policies.importGraphRoots, policies.importGraphExtRe, freshEvidence.cyclesMeasuredFiles, { allowTests: true }),
+      "complexity-maintainability": evaluateRootPatternTool(filePath, classification, policies.maintainabilityRoots, policies.maintainabilityExtRe, freshEvidence.maintainabilityMeasuredFiles),
+      structure: evaluateRootPatternTool(filePath, classification, policies.structureRoots, policies.structureExtRe, freshEvidence.structureMeasuredFiles, { allowTests: true }),
+      knip: evaluateKnipTool(filePath, classification, policies, freshEvidence),
+      "test-selection-sql": evaluateTestSelectionSqlTool(filePath, classification, freshEvidence),
+    };
+
+    for (const [toolName, evaluation] of Object.entries(tools)) {
+      toolCounts[toolName][evaluation.status] += 1;
+      if (evaluation.status === "INCONSISTENT" && evaluation.divergence) {
+        findings.push({
+          code: evaluation.divergence,
+          tool: toolName,
+          file: filePath,
+          detail: `${toolName}: ${evaluation.divergence}`,
+          severity: "error",
+        });
+      }
+    }
+
+    const expectedAnywhere = Object.values(tools).some((t) => t.expectedInclusion);
+    if (classification.nature === "executable" && !expectedAnywhere) {
+      findings.push({
+        code: selectionMode === "FULL_CANDIDATE" ? BLIND_SPOT_CODES.EXECUTABLE_UNCOVERED_BY_ANY_TOOL : BLIND_SPOT_CODES.UNCOVERED_NEW_FILE,
+        tool: "all",
+        file: filePath,
+        detail: `Fichier exécutable absent de tous les périmètres (${classification.runtime})`,
+        severity: "error",
+      });
+    }
+
+    fileRows.push({
+      path: filePath,
+      existsInCandidate,
+      classification,
+      tools,
+    });
+  }
+
+  if (selectionMode === "FULL_CANDIDATE" && activeScope === "all") {
+    findings.push(...detectObsoleteReferences({ candidateSet: rawCandidateSet, policies }));
+  }
+
+  const errorFindings = findings.filter((f) => f.severity === "error");
+  const status = errorFindings.length > 0 && strict ? "FAIL" : errorFindings.length > 0 ? "WARN" : "PASS";
+  const durationMs = Math.round(performance.now() - startMs);
+
+  return {
+    schemaVersion: 1,
+    kind: "quality-scope-integrity",
+    status,
+    attentionRequired: findings.length > 0,
+    blocking: strict && errorFindings.length > 0,
+    strict,
+    scope: activeScope,
+    selectionMode,
+    baseRef,
+    auditedSha: resolvedSha,
+    durationMs,
+    summary: {
+      totalFilesEvaluated: fileRows.length,
+      totalFindings: findings.length,
+      errorFindings: errorFindings.length,
+      warningFindings: findings.length - errorFindings.length,
+      toolCounts,
+    },
+    findings,
+    files: fileRows,
+  };
+}
+
+export function summarizeScopeIntegrityForIndex(report) {
+  if (!report) return null;
+  return {
+    status: report.status,
+    scope: report.scope,
+    auditedSha: report.auditedSha,
+    totalFilesEvaluated: report.summary?.totalFilesEvaluated ?? 0,
+    totalFindings: report.summary?.totalFindings ?? 0,
+    errorFindings: report.summary?.errorFindings ?? 0,
+    warningFindings: report.summary?.warningFindings ?? 0,
+    toolCounts: report.summary?.toolCounts ?? {},
+    topFindings: (report.findings ?? []).slice(0, 25),
+  };
+}
+
+export function formatScopeIntegrityReport(report) {
+  const lines = [
+    "# Audit d'intégrité des périmètres (`scope-integrity`)",
+    "",
+    `- Statut : **${report.status}** (strict: ${report.strict ? "oui" : "non"})`,
+    `- Périmètre : \`${report.scope}\` (${report.selectionMode})`,
+    `- SHA candidat : \`${report.auditedSha}\``,
+    `- Fichiers évalués : ${report.summary.totalFilesEvaluated} | Durée : ${report.durationMs} ms`,
+    `- Anomalies / angles morts : ${report.summary.totalFindings} (erreurs: ${report.summary.errorFindings}, avertissements: ${report.summary.warningFindings})`,
+    "",
+    "## Couverture des outils",
+    "",
+    "| Outil | MEASURED | EXCLUDED_JUSTIFIED | NOT_MEASURED | INCONSISTENT |",
+    "| --- | ---: | ---: | ---: | ---: |",
+  ];
+  for (const tool of SCOPE_INTEGRITY_TOOLS) {
+    const c = report.summary.toolCounts[tool];
+    lines.push(`| ${tool} | ${c.MEASURED} | ${c.EXCLUDED_JUSTIFIED} | ${c.NOT_MEASURED} | ${c.INCONSISTENT} |`);
+  }
+  if (report.findings.length > 0) {
+    lines.push("", "## Angles morts et contradictions détectés (top 30)", "");
+    for (const f of report.findings.slice(0, 30)) {
+      lines.push(`- [${f.severity.toUpperCase()}] \`${f.code}\` (${f.tool}) — \`${f.file}\` : ${f.detail}`);
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}

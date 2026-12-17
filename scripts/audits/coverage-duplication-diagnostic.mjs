@@ -29,6 +29,10 @@ import { evaluateReception, inferRuntimeScope } from "../checks/reception-gate.m
 import { validateDuplicationPublicationProof } from "../ci/duplication-publication.mjs";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { readOfflineQualityRun } from "../reports/quality-file-index.mjs";
+import {
+  runScopeIntegrityDiagnostic,
+  summarizeScopeIntegrityForIndex,
+} from "./scope-integrity-diagnostic.mjs";
 
 const RUNTIMES = Object.freeze(["web", "mobile", "node", "python"]);
 const CRITICALITY_WEIGHTS = Object.freeze({
@@ -803,6 +807,21 @@ export async function runCoverageDuplicationDiagnostic({
       ? "PARTIAL"
       : "PASS";
 
+  let scopeIntegrity = null;
+  try {
+    const scopeReport = await runScopeIntegrityDiagnostic({
+      root,
+      auditedSha,
+      scope: activeScope,
+      ...(targetFiles ? { files: targetFiles, hasExplicitFiles: true } : {}),
+      fsApi,
+      gitRunner,
+    });
+    scopeIntegrity = summarizeScopeIntegrityForIndex(scopeReport);
+  } catch {
+    scopeIntegrity = null;
+  }
+
   return {
     schemaVersion: 1,
     kind: "quality-coverage-duplication",
@@ -812,6 +831,7 @@ export async function runCoverageDuplicationDiagnostic({
     blocking: false,
     scope: activeScope,
     auditedSha,
+    ...(scopeIntegrity ? { scopeIntegrity } : {}),
     selection: {
       mode: targetFiles ? (hasExplicitFiles || files?.length ? "EXPLICIT_FILES" : baseRef ? "BASE_REF_DIFF" : "WORKTREE_CHANGED") : "SCOPE_ALL",
       empty: false,
@@ -863,6 +883,7 @@ export function formatCoverageDuplicationReport(report) {
     `COVERAGE_DUPLICATION_DIAGNOSTIC scope=${report.scope} files=${report.summary.totalFiles} dupFiles=${report.summary.filesWithDuplication} totalMs=${report.timing.totalMs}`,
     `  COVERAGE_STATUS: ${report.provenance.coverage.measurementStatus} (${Object.entries(report.provenance.coverage.scopes).map(([k, v]) => `${k}=${v}`).join(", ") || "none"})`,
     `  DUPLICATION_SOURCE: ${report.provenance.duplication.source} (${report.provenance.duplication.scopesMeasured.join(",")})`,
+    ...(report.scopeIntegrity ? [`  SCOPE_INTEGRITY: ${report.scopeIntegrity.status} (evaluated=${report.scopeIntegrity.totalFilesEvaluated}, findings=${report.scopeIntegrity.totalFindings}, errors=${report.scopeIntegrity.errorFindings})`] : []),
     `  TIMING_MS: coverage=${report.timing.coverageMs} duplication=${report.timing.duplicationMs} aggregation=${report.timing.aggregationMs} total=${report.timing.totalMs}`,
   ];
   const top = (report.files ?? []).slice(0, 15);

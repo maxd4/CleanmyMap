@@ -19,6 +19,7 @@ import { FILE_KIND_POLICY, isAboveHard, isAboveReview } from "../checks/top-heav
 import { createCorrelationSignalsFromAuditResults } from "./generate-modularity-radar.mjs";
 import { buildArchitectureCouplingProjection, buildArchitectureCouplingFromRepository } from "./quality-index-architecture.mjs";
 import { buildQualityFileIndexTriage } from "./quality-index-triage.mjs";
+import { summarizeScopeIntegrityForIndex } from "../audits/scope-integrity-diagnostic.mjs";
 
 export { buildArchitectureCouplingProjection, buildArchitectureCouplingFromRepository };
 
@@ -1164,6 +1165,7 @@ export function buildQualityFileIndex({ run, mode = "OFFLINE", generatedAt = new
   const projectedCandidateGroups = projectCandidateGroups(candidateGroups);
   const comparison = buildQualityAuditHistoryComparison({ currentRun: run, previousRun, previousRunError, requested: comparisonRequested });
   const triage = buildQualityFileIndexTriage({ files: finalFiles, audits: categorySummaries, source, candidateGroups: projectedCandidateGroups, comparison });
+  const scopeIntegrity = summarizeScopeIntegrityForIndex(run.reports?.["scope-integrity"] ?? null);
   return {
     schemaVersion: QUALITY_INDEX_SCHEMA_VERSION,
     kind: "quality-file-index",
@@ -1173,6 +1175,7 @@ export function buildQualityFileIndex({ run, mode = "OFFLINE", generatedAt = new
     runId: run.runId,
     source,
     comparison,
+    ...(scopeIntegrity ? { scopeIntegrity } : {}),
     correlation: {
       state: correlationSignals.measured ? "PRESENT" : "NOT_MEASURED",
       detail: correlationSignals.detail,

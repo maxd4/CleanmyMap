@@ -148,6 +148,19 @@ if ($existingPythonFiles.Count -gt 0) {
     }
 }
 
+$policyOrConfigFiles = @($changedFiles | Where-Object {
+    $_ -eq "scripts/knip.json" -or
+    $_ -eq "scripts/checks/quality-scope.mjs" -or
+    $_ -eq "scripts/checks/prepare-sonarqube-coverage.mjs" -or
+    $_ -eq "scripts/audits/scope-integrity-diagnostic.mjs" -or
+    $_ -match "^scripts/checks/.*-policy\.mjs$"
+})
+if ($policyOrConfigFiles.Count -gt 0 -and -not $StagedOnly) {
+    Invoke-Step "scope-integrity (policy/config drift check)" {
+        & node scripts/audits/run-quality-audit.mjs scope-integrity
+    }
+}
+
 if ($IncludeBuild) {
     Invoke-Step "next build (apps/web)" {
         & $npmCommand --prefix apps/web run build
