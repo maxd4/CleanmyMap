@@ -6,7 +6,7 @@ import { execFileSync, spawn } from "node:child_process";
 import test from "node:test";
 import { CANDIDATE_MARKER, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { pruneArtifactRetention, RAW_RETENTION_MS } from "./artifact-retention.mjs";
-import { findOwnedCandidates, hasActiveNextProcess, inventoryArtifacts, inventoryRetainedCandidates, metadataTree, prepareHeavyArtifactBudget, runArtifactsLifecycle } from "./artifacts-lifecycle.mjs";
+import { findOwnedCandidates, hasActiveNextProcess, inventoryArtifacts, inventoryRetainedCandidates, metadataTree, ownerStatus, pathKind, prepareHeavyArtifactBudget, runArtifactsLifecycle, runArtifactsLifecycleCli } from "./artifacts-lifecycle.mjs";
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifacts-lifecycle-"));
@@ -636,5 +636,28 @@ test("inventoryRetainedCandidates and runArtifactsLifecycle dry-run classify eli
     });
     assert.equal(dry.deleted.length, 0);
     assert.equal(fs.existsSync(eligibleRun), true);
+
+    const origWrite = process.stdout.write.bind(process.stdout);
+    const chunks = [];
+    process.stdout.write = (chunk) => { chunks.push(String(chunk)); return true; };
+    try {
+      runArtifactsLifecycleCli(["--summary"], { root });
+      runArtifactsLifecycleCli(["--retained-candidates", "--candidate-family=prepush-candidate"], { root });
+      runArtifactsLifecycleCli([], { root });
+    } finally {
+      process.stdout.write = origWrite;
+    }
+    assert.equal(chunks.length >= 2, true);
+    assert.equal(JSON.parse(chunks[0]).files >= 0, true);
+    assert.equal(Array.isArray(JSON.parse(chunks[1]).rows), true);
+    assert.throws(() => runArtifactsLifecycleCli(["--candidate-family=invalid"], { root }), /Unsupported candidate family/);
+    assert.throws(() => runArtifactsLifecycleCli(["--unknown-flag"], { root }), /Unsupported option/);
+
+    try {
+      const budget = prepareHeavyArtifactBudget({ root, logger: () => {}, getProcessState: () => ({ known: true, active: false }) });
+      assert.equal(typeof budget.inactiveBytes, "number");
+    } catch (error) {
+      assert.match(error.message, /ARTIFACT_DISK_BUDGET_EXCEEDED/);
+    }
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

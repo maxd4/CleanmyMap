@@ -826,7 +826,7 @@ export function prepareHeavyArtifactBudget({ root = defaultRoot, logger = consol
   return { ...finalReport, inactiveBytes, freeBytes };
 }
 
-function main(argv = process.argv.slice(2)) {
+function main(argv = process.argv.slice(2), { root = defaultRoot } = {}) {
   const familyFlag = argv.find((arg) => arg.startsWith("--candidate-family="));
   const candidateFamilies = familyFlag ? familyFlag.slice("--candidate-family=".length).split(",") : null;
   if (candidateFamilies && (!candidateFamilies.length || candidateFamilies.some((family) => !["prepush-candidate", "playwright-next"].includes(family)))) throw new Error("Unsupported candidate family scope.");
@@ -835,7 +835,7 @@ function main(argv = process.argv.slice(2)) {
   const unknownFlags = argv.filter((arg) => arg !== "--apply" && arg !== "--verbose" && arg !== "--retained-candidates" && arg !== "--summary" && arg !== familyFlag);
   if (unknownFlags.length) throw new Error(`Unsupported option: ${unknownFlags.join(" ")}`);
   if (summaryOnly) {
-    const report = inventoryArtifacts(defaultRoot, hasActiveNextProcess(defaultRoot));
+    const report = inventoryArtifacts(root, hasActiveNextProcess(root));
     process.stdout.write(`${JSON.stringify({ root: report.artifactRoot, files: report.files, directories: report.directories,
       logicalBytes: report.logicalBytes, uniqueBytes: report.uniqueBytes, protectedProofBytes: report.protectedProofBytes,
       activeRunBytes: report.activeRunBytes, unknownRetainedBytes: report.unknownRetainedBytes,
@@ -847,10 +847,10 @@ function main(argv = process.argv.slice(2)) {
     return;
   }
   if (retainedCandidates) {
-    process.stdout.write(`${JSON.stringify(inventoryRetainedCandidates({ root: defaultRoot, families: candidateFamilies ?? undefined }), null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(inventoryRetainedCandidates({ root, families: candidateFamilies ?? undefined }), null, 2)}\n`);
     return;
   }
-  runArtifactsLifecycle({ apply: argv.includes("--apply"), candidateFamilies, onProgress: (progress) => {
+  runArtifactsLifecycle({ root, apply: argv.includes("--apply"), candidateFamilies, onProgress: (progress) => {
     console.log(`[artifacts] progress phase=${progress.phase} entries=${progress.entries} files=${progress.files} directories=${progress.directories} logicalBytes=${progress.logicalBytes} elapsedMs=${progress.elapsedMs} rssBytes=${progress.rssBytes} peakRssBytes=${progress.peakRssBytes}`);
   } });
 }
@@ -859,4 +859,4 @@ if (directScriptPath) {
   try { main(); } catch (error) { console.error(`[artifacts] BLOCKED: ${error.message}`); process.exitCode = 1; }
 }
 
-export { DAY_MS, findOwnedCandidates, hasActiveNextProcess, inventoryArtifacts, metadataTree, ownerStatus, pathKind, runArtifactsLifecycle };
+export { DAY_MS, findOwnedCandidates, hasActiveNextProcess, inventoryArtifacts, metadataTree, ownerStatus, pathKind, runArtifactsLifecycle, main as runArtifactsLifecycleCli };

@@ -14,7 +14,9 @@ import {
   CANDIDATE_MARKER,
   candidateOwnerStatus,
   createCandidateMaterialization,
+  detachCandidateOwnedLinks,
   findCandidateResidues,
+  installCandidateSignalCleanup,
   measureArtifactRunRootsBytes,
   ARTIFACT_FAMILY_POLICIES,
   getArtifactReservationSummary,
@@ -682,5 +684,38 @@ test("findCandidateResidues classifies generated, unknown, empty key, file entri
     assert.equal(residues.adHoc.length, 1);
     assert.equal(residues.generated.length, 1);
     assert.equal(residues.unknown.length, 4);
+  } finally { cleanupFixture(root); }
+});
+
+test("installCandidateSignalCleanup, detachCandidateOwnedLinks, and reservationRecords edge cases", () => {
+  const root = createFixture();
+  try {
+    const mat = createCandidateMaterialization({ repositoryRoot: root, key: "0123456789abcdef0123456789abcdef01234567", heavy: false });
+    assert.throws(() => mat.setChildProcess(0), /positive integer/);
+    const exits = [];
+    const unregister = installCandidateSignalCleanup(mat, (code) => exits.push(code));
+    process.emit("SIGINT");
+    assert.deepEqual(exits, [130]);
+    assert.equal(fs.existsSync(mat.materializedRoot), false);
+    mat.cleanup(); // idempotent after signal cleanup
+    unregister();
+
+    assert.equal(detachCandidateOwnedLinks(root, { ownedLinks: [] }), true);
+
+    const badResDir = path.join(root, "artifacts", "ci", ".artifact-reservations");
+    fs.mkdirSync(badResDir, { recursive: true });
+    fs.writeFileSync(path.join(badResDir, "bad.json"), JSON.stringify({ version: 2 }));
+    assert.throws(() => getArtifactReservationSummary(root, "ci"), /ARTIFACT_RESERVATION_INVALID/);
+
+    // External sibling copy detection in findCandidateResidues
+    const parentDir = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-parent-"));
+    try {
+      const repoDir = path.join(parentDir, "CleanmyMap-main");
+      const copyDir = path.join(parentDir, "CleanmyMap-copy");
+      fs.mkdirSync(repoDir, { recursive: true });
+      fs.mkdirSync(path.join(copyDir, ".git"), { recursive: true });
+      const siblingResidues = findCandidateResidues(repoDir);
+      assert.equal(siblingResidues.externalCopies.includes(copyDir), true);
+    } finally { fs.rmSync(parentDir, { recursive: true, force: true }); }
   } finally { cleanupFixture(root); }
 });

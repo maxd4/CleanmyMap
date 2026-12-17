@@ -1010,19 +1010,45 @@ test("resolveDeployCandidate rejects no-diff, non-web-only, no-web-diff, and fai
     assert.equal(nonWeb.valid, false);
     assert.equal(nonWeb.reason, "DEPLOY_NO_WEB_DIFF");
 
-    fs.mkdirSync(path.join(root, "apps", "mobile"), { recursive: true });
-    fs.writeFileSync(path.join(root, "apps", "mobile", "App.tsx"), "export const m = 1;\n");
+    fs.mkdirSync(path.join(root, "maintenance", "python"), { recursive: true });
+    fs.writeFileSync(path.join(root, "maintenance", "python", "tool.py"), "x = 1\n");
     git(root, ["add", "."]);
-    git(root, ["commit", "-m", "chore: mobile change"]);
+    git(root, ["commit", "-m", "chore: python change"]);
     git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
-    const mobileScope = await resolveDeployCandidate({
+    const pythonScope = await resolveDeployCandidate({
       repositoryRoot: root,
       deploymentReference: { sha: sha1, deploymentId: "dpl_same" },
       deploymentProof: { ...proof(sha1), deploymentId: "dpl_same" },
       persistDeploymentProof: false,
     });
-    assert.equal(mobileScope.valid, false);
-    assert.equal(mobileScope.reason, "DEPLOY_NO_WEB_DIFF");
+    assert.equal(pythonScope.valid, false);
+    assert.equal(pythonScope.reason, "DEPLOY_SCOPE_NOT_WEB_ONLY");
+
+    const missingAuth = await inspectVercelProjectCompatibility({
+      repositoryRoot: root,
+      projectId: "",
+      token: "",
+    });
+    assert.equal(missingAuth.valid, false);
+    assert.equal(missingAuth.reason, "DEPLOY_VERCEL_AUTH_UNAVAILABLE");
+
+    const fetchError = await inspectVercelProjectCompatibility({
+      repositoryRoot: root,
+      projectId: "prj_1",
+      token: "tok_1",
+      fetchImpl: async () => { throw new Error("network down"); },
+    });
+    assert.equal(fetchError.valid, false);
+    assert.equal(fetchError.reason, "DEPLOY_VERCEL_VERIFICATION_UNAVAILABLE");
+
+    const incompatible = await inspectVercelProjectCompatibility({
+      repositoryRoot: root,
+      projectId: "prj_1",
+      token: "tok_1",
+      fetchImpl: async () => new Response(JSON.stringify({ id: "prj_1", name: "other", rootDirectory: "apps/other", nodeVersion: "20.x", link: { repo: "maxd4/CleanmyMap" } }), { status: 200 }),
+    });
+    assert.equal(incompatible.valid, false);
+    assert.equal(incompatible.reason, "DEPLOY_VERCEL_PROJECT_INCOMPATIBLE");
 
     const failedBootstrap = await resolveDeployCandidate({
       repositoryRoot: root,

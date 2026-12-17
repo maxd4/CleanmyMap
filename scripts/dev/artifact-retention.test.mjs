@@ -503,5 +503,46 @@ test("pruneArtifactRetention handles dry-run, non-git worktree, ambiguous refs, 
     const written = recordDeploymentProof(root, proof);
     assert.equal(JSON.parse(fs.readFileSync(written.currentPath, "utf8")).deploymentId, "dpl_ok");
     assert.equal(written.previousPath, null);
+
+    // 1. Existing previous.json size is accounted for even when current deployment is unchanged
+    const pad = "y".repeat(60 * 1024);
+    const p1 = { version: 1, sha: "1111111111111111111111111111111111111111", deploymentId: "dpl_p1", verified: true, pad };
+    const p2 = { version: 1, sha: "2222222222222222222222222222222222222222", deploymentId: "dpl_p2", verified: true, pad };
+    recordDeploymentProof(root, p1);
+    const resP2 = recordDeploymentProof(root, p2);
+    // Corrupt previous.json to 70 KiB and replay same current p2 -> must fail pre-mutation
+    fs.writeFileSync(resP2.previousPath, "z".repeat(70 * 1024));
+    assert.throws(() => recordDeploymentProof(root, p2), /DEPLOYMENT_PROOF_TOO_LARGE/);
+    assert.equal(JSON.parse(fs.readFileSync(resP2.currentPath, "utf8")).deploymentId, "dpl_p2");
+
+    // Restore valid p1 as previous, then test rename failure on 2nd rename (after previousPath was renamed)
+    recordDeploymentProof(root, p1);
+    const resBeforeFail = recordDeploymentProof(root, p2);
+    const p3 = { version: 1, sha: "3333333333333333333333333333333333333333", deploymentId: "dpl_p3", verified: true };
+    let renameCount = 0;
+    const failingRenameFs = {
+      ...fs,
+      renameSync(from, to) {
+        renameCount += 1;
+        if (renameCount === 2) throw new Error("EXDEV_SIMULATED");
+        return fs.renameSync(from, to);
+      },
+    };
+    assert.throws(() => recordDeploymentProof(root, p3, { fsApi: failingRenameFs }), /EXDEV_SIMULATED/);
+    assert.equal(JSON.parse(fs.readFileSync(resBeforeFail.currentPath, "utf8")).deploymentId, "dpl_p2");
+    assert.equal(JSON.parse(fs.readFileSync(resBeforeFail.previousPath, "utf8")).deploymentId, "dpl_p1");
+    assert.equal(fs.readdirSync(path.dirname(resBeforeFail.currentPath)).some((n) => n.includes(".tmp-")), false);
+
+    // 3. reservation.check() failure must roll back both current and previous proofs and release reservation
+    let released = false;
+    assert.throws(() => recordDeploymentProof(root, p3, {
+      reserve: () => ({
+        check() { throw new Error("ARTIFACT_OUTPUT_RESERVATION_EXCEEDED:ci:999999"); },
+        release() { released = true; },
+      }),
+    }), /ARTIFACT_OUTPUT_RESERVATION_EXCEEDED/);
+    assert.equal(released, true);
+    assert.equal(JSON.parse(fs.readFileSync(resBeforeFail.currentPath, "utf8")).deploymentId, "dpl_p2");
+    assert.equal(JSON.parse(fs.readFileSync(resBeforeFail.previousPath, "utf8")).deploymentId, "dpl_p1");
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

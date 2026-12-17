@@ -257,7 +257,7 @@ function compactDiagnosticType(root, relativePath) {
   }
 }
 
-function recordDeploymentProof(root, proof) {
+function recordDeploymentProof(root, proof, { reserve = reserveArtifactFamily, fsApi = fs } = {}) {
   if (!proof || typeof proof !== "object" || proof.verified !== true
     || typeof proof.sha !== "string" || !/^[0-9a-f]{40}$/i.test(proof.sha.trim())
     || typeof proof.deploymentId !== "string" || !proof.deploymentId.trim()) {
@@ -273,11 +273,11 @@ function recordDeploymentProof(root, proof) {
   const normalizedRoot = path.resolve(root);
   const deployRelative = "artifacts/ci/deploy-proof/current";
   const deployDir = path.join(normalizedRoot, deployRelative);
-  fs.mkdirSync(deployDir, { recursive: true });
+  fsApi.mkdirSync(deployDir, { recursive: true });
   assertSafeDirectoryRoot(deployDir, { label: "deploy proof directory" });
   const currentPath = resolvePathWithinRoot(normalizedRoot, `${deployRelative}/vercel-production-proof.json`, { label: "current deploy proof" });
   const previousPath = resolvePathWithinRoot(normalizedRoot, `${deployRelative}/vercel-production-proof.previous.json`, { label: "previous deploy proof" });
-  const reservation = reserveArtifactFamily({
+  const reservation = reserve({
     repositoryRoot: normalizedRoot,
     family: "ci",
     type: "deploy-proof",
@@ -288,10 +288,12 @@ function recordDeploymentProof(root, proof) {
   const tempFiles = [];
   try {
     return withArtifactLifecycleLock(normalizedRoot, () => {
+      const existingCurrentRaw = fsApi.existsSync(currentPath) ? fsApi.readFileSync(currentPath) : null;
+      const existingPreviousRaw = fsApi.existsSync(previousPath) ? fsApi.readFileSync(previousPath) : null;
       let previous = null;
-      if (fs.existsSync(currentPath)) {
+      if (existingCurrentRaw) {
         try {
-          const parsed = JSON.parse(fs.readFileSync(currentPath, "utf8"));
+          const parsed = JSON.parse(existingCurrentRaw.toString("utf8"));
           if (parsed && parsed.verified === true && typeof parsed.sha === "string"
             && (parsed.sha !== proof.sha || parsed.deploymentId !== proof.deploymentId)) {
             previous = parsed;
@@ -299,26 +301,44 @@ function recordDeploymentProof(root, proof) {
         } catch { /* ignore unreadable prior proof; do not overwrite previous rollback proof */ }
       }
       const previousPayload = previous ? `${JSON.stringify(previous, null, 2)}\n` : null;
-      const previousBytes = previousPayload ? Buffer.byteLength(previousPayload, "utf8") : 0;
-      if (previousBytes > maxSingleProofBytes || payloadBytes + previousBytes > maxTotalBytes) {
+      const effectivePreviousBytes = previousPayload
+        ? Buffer.byteLength(previousPayload, "utf8")
+        : (existingPreviousRaw ? existingPreviousRaw.byteLength : 0);
+      if (effectivePreviousBytes > maxSingleProofBytes || payloadBytes + effectivePreviousBytes > maxTotalBytes) {
         throw new Error("DEPLOYMENT_PROOF_TOO_LARGE");
       }
-      if (previousPayload) {
-        const prevTmp = path.join(deployDir, `.vercel-production-proof.previous.tmp-${process.pid}-${Date.now()}.json`);
-        tempFiles.push(prevTmp);
-        fs.writeFileSync(prevTmp, previousPayload, "utf8");
-        fs.renameSync(prevTmp, previousPath);
-      }
+
+      const prevTmp = previousPayload
+        ? path.join(deployDir, `.vercel-production-proof.previous.tmp-${process.pid}-${Date.now()}.json`)
+        : null;
       const currTmp = path.join(deployDir, `.vercel-production-proof.tmp-${process.pid}-${Date.now()}.json`);
+      if (prevTmp) {
+        tempFiles.push(prevTmp);
+        fsApi.writeFileSync(prevTmp, previousPayload, "utf8");
+      }
       tempFiles.push(currTmp);
-      fs.writeFileSync(currTmp, payload, "utf8");
-      fs.renameSync(currTmp, currentPath);
-      reservation.check();
-      return { currentPath, previousPath: fs.existsSync(previousPath) ? previousPath : null };
+      fsApi.writeFileSync(currTmp, payload, "utf8");
+
+      try {
+        if (prevTmp) fsApi.renameSync(prevTmp, previousPath);
+        fsApi.renameSync(currTmp, currentPath);
+        reservation.check();
+      } catch (error) {
+        try {
+          if (existingPreviousRaw !== null) fsApi.writeFileSync(previousPath, existingPreviousRaw);
+          else if (fsApi.existsSync(previousPath)) fsApi.unlinkSync(previousPath);
+        } catch { /* best-effort rollback */ }
+        try {
+          if (existingCurrentRaw !== null) fsApi.writeFileSync(currentPath, existingCurrentRaw);
+          else if (fsApi.existsSync(currentPath)) fsApi.unlinkSync(currentPath);
+        } catch { /* best-effort rollback */ }
+        throw error;
+      }
+      return { currentPath, previousPath: fsApi.existsSync(previousPath) ? previousPath : null };
     });
   } finally {
     for (const tmp of tempFiles) {
-      try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch { /* ignore temp cleanup failure */ }
+      try { if (fsApi.existsSync(tmp)) fsApi.unlinkSync(tmp); } catch { /* ignore temp cleanup failure */ }
     }
     reservation.release();
   }
