@@ -25,6 +25,30 @@ export type GamificationFacts = {
   /** Mechanics whose evidence is intentionally unavailable; persisted rights must remain untouched. */
   preservedMechanicIds?: readonly string[];
   engagementCollections?: readonly { id: string; label: string; count: number; currentTier: number; nextTier: number }[];
+  economyV3?: {
+    policyVersion: string;
+    facts: readonly {
+      mechanicId: string;
+      eventType: "economy_base_credit" | "economy_tier_unlock";
+      sourceTable: "economy_proofs";
+      sourceId: string;
+      occurredOn: string;
+      xpAwarded: number;
+      threshold?: number;
+      metadata: Record<string, unknown>;
+    }[];
+    progressions: readonly {
+      family: string;
+      count: number;
+      current: number;
+      next: number;
+      grade: number;
+      gradeRank: number;
+      gradesReached: readonly number[];
+      nextGrade: number;
+      reached: readonly number[];
+    }[];
+  };
 };
 
 export type ExpectedGamificationEvent = {

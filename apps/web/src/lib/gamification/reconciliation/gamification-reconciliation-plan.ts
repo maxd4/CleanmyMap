@@ -119,6 +119,7 @@ const CURRENT_SOURCE_TABLES = new Set([
   "community_bug_reports",
   "engagement_composite",
   "action_role_attestations",
+  "economy_proofs",
 ]);
 
 function asGamificationMetadata(value: unknown): Record<string, unknown> {
@@ -489,4 +490,64 @@ export async function loadGamificationReconciliationSnapshot(
     stats,
   });
   return { facts, expected, persisted, profile, stats, plan };
+}
+
+export type EconomyTransitionDryRunReport = {
+  userId: string;
+  boundaryOn: string;
+  policyVersion: string;
+  xpBefore: number;
+  xpAfter: number;
+  xpDelta: number;
+  levelBefore: number | null;
+  levelAfter: number | null;
+  badgesAdded: string[];
+  badgesRemoved: string[];
+  eventsAdded: GamificationEventChange[];
+  eventsUpdated: GamificationEventChange[];
+  eventsRemoved: GamificationEventChange[];
+  eventsPreservedCount: number;
+  mutated: false;
+};
+
+/** Strictly non-mutating prospective transition dry-run for owner arbitrage. */
+export function buildEconomyTransitionDryRun(params: {
+  userId: string;
+  boundaryOn: string;
+  policyVersion: string;
+  rules: GamificationRulesV1;
+  prospectiveFacts: GamificationFacts;
+  persisted: readonly PersistedGamificationEvent[];
+  profile?: GamificationReconciliationProfile | null;
+  stats?: UserProgressionStats | null;
+}): EconomyTransitionDryRunReport {
+  const expected = computeExpectedGamificationState(params.userId, params.prospectiveFacts, params.rules);
+  const plan = buildGamificationReconciliationPlan({
+    userId: params.userId,
+    rules: params.rules,
+    expected,
+    persisted: params.persisted,
+    profile: params.profile,
+    stats: params.stats,
+  });
+  const preservedHistorical = params.persisted.filter(
+    (event) => event.occurred_on < params.boundaryOn && event.source_table !== "economy_proofs",
+  ).length;
+  return {
+    userId: params.userId,
+    boundaryOn: params.boundaryOn,
+    policyVersion: params.policyVersion,
+    xpBefore: plan.xpBefore,
+    xpAfter: plan.xpExpected,
+    xpDelta: plan.xpDelta,
+    levelBefore: plan.levelBefore,
+    levelAfter: plan.levelAfter,
+    badgesAdded: plan.badgesAdded,
+    badgesRemoved: plan.badgesRemoved,
+    eventsAdded: plan.eventsToAdd,
+    eventsUpdated: plan.eventsToUpdate,
+    eventsRemoved: plan.eventsToRemove,
+    eventsPreservedCount: preservedHistorical,
+    mutated: false,
+  };
 }

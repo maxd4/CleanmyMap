@@ -1,11 +1,10 @@
 # Calibration économique v3 : rythme bénévole mensuel
 
-**Statut : `PARTIEL / BLOQUE`.** Le code v3 (`engagement-economy-v3` dans `economy-calibration.ts`, `progression-rules-v3` dans `progression-rules.ts`, `economyLevel` dans `progression-formulas.ts`, `economy_base_credit` / `economy_tier_unlock` dans `gamification-rules.ts`, `current-milestones.ts`, `engagement-expansion-policy.ts`, ainsi que la migration `*_gamification_daily_celebration.sql` et son test `gamification-daily-celebration.pgtap.sql`) est déjà raccordé sur `main` ; `155` fichiers Vitest gamification (`729/729` tests) passent sur `HEAD`.
+**Statut : `PARTIEL` (raccordement moteur, frontière prospective et dry-run prêts pour arbitrage ; preuve SQL éphémère en attente CI).** Le code v3 (`engagement-economy-v3` dans `economy-calibration.ts`, `progression-rules-v3` dans `progression-rules.ts`, `economyLevel` dans `progression-formulas.ts`, `economy_base_credit` / `economy_tier_unlock` dans `gamification-rules.ts`, `current-milestones.ts`, `engagement-expansion-policy.ts`, `gamification-facts-loader.ts` raccordé à `buildEconomyFacts` et `buildRelatedActionEconomyProofs`, `gamification-reconciliation-plan.ts` avec `economy_proofs` et `buildEconomyTransitionDryRun`, ainsi que la migration `20261130000090_gamification_daily_celebration.sql` et `gamification-daily-celebration.pgtap.sql` enregistré dans `run-supabase-sql-proof.mjs`) est intégré sur `main`.
 
-Les blocages qui empêchent la clôture `TERMINE` et le retrait de ce dossier sont :
-1. **Preuves SQL / pgTAP distantes** : `Supabase local/Docker` est interdit par `AGENTS.md` ; la preuve PostgreSQL/pgTAP et concurrence de la célébration quotidienne et de la transition reste à exécuter sur la lane CI éphémère dédiée.
-2. **Preuves navigateur** : les campagnes Playwright sont `SUSPENDED / NOT_RUN` du `2026-12-13` au `2027-03-13` (`scripts/ci/e2e-campaign-policy.mjs`) sans autorisation explicite E2E.
-3. **Arbitrage de transition historique** : aucun recalcul rétroactif des anciens XP sous v3 sans contrat/arbitrage explicite de transition et dry-run vérifié.
+Les éléments restant à valider avant retrait définitif de ce dossier sont :
+1. **Arbitrage de transition prospective** : validation explicite de la date frontière `boundaryOn` via `buildEconomyTransitionDryRun` (`legacy_v2` reste actif par défaut sans recalcul rétroactif ni mutation distante).
+2. **Preuve SQL / pgTAP éphémère en CI** : `Supabase local/Docker` est interdit par `AGENTS.md` ; l'exécution de `gamification-daily-celebration.pgtap.sql` est enregistrée dans `scripts/ci/run-supabase-sql-proof.mjs` pour la lane CI éphémère. Les preuves E2E ne conditionnent pas la clôture `DEVELOPMENT` (`SUSPENDED / NOT_RUN`).
 
 Ce dossier reste donc conservé en `PARTIEL / BLOQUE` (manifeste historique v2 et candidats de référence conservés pour traçabilité sans écraser les owners publiés).
 

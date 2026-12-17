@@ -200,6 +200,10 @@ SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/collective-recognition.pgtap.sql"
   "public.list_collective_spirit_evidence", "public.read_public_interstructure_cooperation",
   "public.action_collection_part_decisions", "private.collection_distribution_structures",
 ]);
+SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/gamification-daily-celebration.pgtap.sql", [
+  "public.enqueue_gamification_daily_celebration",
+  "public.app_notifications",
+]);
 SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-collection-structures.pgtap.sql", [
   "public.actions",
   "private.action_collection_keys_valid",
