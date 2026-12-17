@@ -6,7 +6,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { gitExecutable } from "../ci/git-executable.mjs";
-import { ARTIFACT_FAMILY_POLICIES, CANDIDATE_MARKER, candidateOwnerStatus, getArtifactReservationSummary, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
+import { ARTIFACT_FAMILY_POLICIES, ARTIFACT_STORAGE_LIMITS, CANDIDATE_MARKER, candidateOwnerStatus, getArtifactReservationSummary, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { assertSafeDirectoryRoot, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import { pruneArtifactRetention, resolveReferencedArtifacts } from "./artifact-retention.mjs";
 
@@ -23,7 +23,8 @@ const MAX_TREE_ENTRIES = 3_000_000;
 
 function pathKind(relativePath) {
   const normalized = relativePath.replaceAll("\\", "/");
-  if (/^(quality-audits|backups|exports)(\/|$)/.test(normalized)) return "PROTECTED";
+  if (/^(quality-audits|backups|exports|deploy)(\/|$)/.test(normalized)) return "PROTECTED";
+  if (/(^|\/)\.[^/]+\.remove-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/|$)/i.test(normalized)) return "REGENERABLE";
   if (/^(validation\/(prepush-candidate|playwright-next))(\/|$)/.test(normalized)) return "REGENERABLE";
   if (/^validation\/(?:playwright-.+-next|(?:visual-pilot|compatibility)-next|cross-platform-compat-next(?:-target)?)(\/|$)/i.test(normalized)) return "REGENERABLE";
   if (/^(coverage-publication|duplication-publication|ci\/public-evidence|ci\/security-evidence|ci\/quality-evidence)(\/|$)/.test(normalized)) return "EVIDENCE";
@@ -330,6 +331,12 @@ function isTrackedPath(relativePath, tracked) {
   return false;
 }
 
+const INTERRUPTED_QUARANTINE_NAME = /^\..+\.remove-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isInterruptedQuarantineDirectory(name) {
+  return INTERRUPTED_QUARANTINE_NAME.test(name);
+}
+
 function findOwnedCandidates(root, tracked, now = Date.now(), processState = hasActiveNextProcess(root), onProgress = () => {}, { metadataOnly = false, families = ["prepush-candidate", "playwright-next"] } = {}) {
   const familyRoot = path.join(root, "artifacts", "validation");
   const candidates = [];
@@ -350,12 +357,32 @@ function findOwnedCandidates(root, tracked, now = Date.now(), processState = has
         if (!run.isDirectory() || run.isSymbolicLink()) { diagnostics.push(`${family}/${key.name}/${run.name}:UNKNOWN_ENTRY`); continue; }
         const targetPath = path.join(keyPath, run.name);
         try { assertSafeDirectoryRoot(targetPath, { label: "candidate materialization" }); } catch { diagnostics.push(`${path.relative(root, targetPath)}:UNSAFE_MATERIALIZATION`); continue; }
+        const rel = path.relative(root, targetPath).replaceAll("\\", "/");
+        if (isInterruptedQuarantineDirectory(run.name)) {
+          let quarantineStat;
+          try { quarantineStat = fs.lstatSync(targetPath); } catch { diagnostics.push(`${rel}:INTERRUPTED_CLEANUP_STAT_FAILED`); continue; }
+          const ageMs = now - quarantineStat.mtimeMs;
+          if (!processState?.known || processState.active || !Number.isFinite(ageMs) || ageMs < MIN_CANDIDATE_AGE_MS || isTrackedPath(rel, tracked)) {
+            diagnostics.push(`${rel}:INTERRUPTED_CLEANUP_PRESERVED`);
+            continue;
+          }
+          if (metadataOnly) {
+            candidates.push({ path: rel, absolutePath: targetPath, family: "interrupted-cleanup", key: key.name, bytes: 0, files: 0, fingerprint: null, markerCreatedAt: new Date(quarantineStat.mtimeMs).toISOString(), markerOwner: null });
+            continue;
+          }
+          const tree = metadataTree(targetPath, () => {}, (progress) => onProgress({ ...progress, phase: `${family}/${key.name}/${run.name}` }));
+          if (tree.errors || tree.symlinks > 0) {
+            diagnostics.push(`${rel}:INTERRUPTED_CLEANUP_UNSAFE:${tree.errors ? "SCAN_ERROR" : "CONTAINS_LINKS"}`);
+            continue;
+          }
+          candidates.push({ path: rel, absolutePath: targetPath, family: "interrupted-cleanup", key: key.name, bytes: tree.uniqueBytes, files: tree.files, fingerprint: fingerprint(tree), markerCreatedAt: new Date(quarantineStat.mtimeMs).toISOString(), markerOwner: null });
+          continue;
+        }
         const markerResult = markerInfo(targetPath, { root, family, key: key.name });
         const marker = markerResult.marker;
         if (!marker) { diagnostics.push(`${path.relative(root, targetPath)}:UNKNOWN_PROVENANCE:${markerResult.reason}`); continue; }
         const status = ownerStatus(marker.owner, os.hostname(), marker.createdAt);
         const ageMs = now - Date.parse(marker.createdAt);
-        const rel = path.relative(root, targetPath).replaceAll("\\", "/");
         if (status !== "ABSENT" || !Number.isFinite(ageMs) || ageMs < MIN_CANDIDATE_AGE_MS || isTrackedPath(rel, tracked)) {
           diagnostics.push(`${rel}:${status === "ACTIVE" ? "ACTIVE" : status === "UNKNOWN" ? "OWNER_UNKNOWN" : ageMs < 0 ? "FUTURE_MARKER_TIME" : ageMs < MIN_CANDIDATE_AGE_MS ? "NOT_EXPIRED" : isTrackedPath(rel, tracked) ? "TRACKED" : "NOT_SAFE"}`);
           continue;
@@ -644,13 +671,13 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
   const retention = pruneArtifactRetention({ root, apply: false, getProcessState, logger });
   logger(`[artifacts] mode=${apply ? "apply" : "dry-run"} files=${report.files} directories=${report.directories} logical=${report.logicalBytes} unique=${report.uniqueBytes} symlinks-skipped=${report.symlinks} errors=${report.errors}`);
   const classifiedBytes = report.protectedProofBytes + report.activeRunBytes + report.unknownRetainedBytes + report.regenerableDeletableBytes + report.otherRetainedBytes;
-  logger(`[artifacts] protectedProofs=${report.protectedProofBytes} activeRuns=${report.activeRunBytes} unknownRetained=${report.unknownRetainedBytes} regenerableDeletable=${report.regenerableDeletableBytes} otherRetained=${report.otherRetainedBytes} classified=${classifiedBytes} target=2147483648 bytes`);
+  logger(`[artifacts] protectedProofs=${report.protectedProofBytes} activeRuns=${report.activeRunBytes} unknownRetained=${report.unknownRetainedBytes} regenerableDeletable=${report.regenerableDeletableBytes} otherRetained=${report.otherRetainedBytes} classified=${classifiedBytes} target=${ARTIFACT_STORAGE_LIMITS.targetInactiveBytes} bytes`);
   for (const budget of report.familyBudgets ?? []) logger(`[artifacts] family=${budget.family} uniqueBytes=${budget.uniqueBytes} logicalBytes=${budget.logicalBytes} reservedBytes=${budget.reservations} activeRuns=${budget.activeRuns} removableBytes=${budget.removableBytes} limit=${budget.maximumRetainedBytes} overBudget=${budget.overBudget}`);
   if (report.unclassifiedUniqueBytes) logger(`[artifacts] unclassified historical roots=${report.unclassifiedUniqueBytes} bytes; preserved pending owner/reference verification`);
   if (report.classificationDriftBytes !== 0) logger(`[artifacts] preserve classification scan drift=${report.classificationDriftBytes} bytes as unverified volume`);
-  if (report.uniqueBytes > 5 * 1024 ** 3) logger("[artifacts] ALERT: total volume exceeds 5 GiB; protected evidence will not be deleted to meet the quota.");
+  if (report.uniqueBytes > ARTIFACT_STORAGE_LIMITS.blockInactiveBytes) logger("[artifacts] ALERT: total volume exceeds 10 GiB; protected evidence will not be deleted to meet the quota.");
   if (classifiedBytes !== report.uniqueBytes) logger("[artifacts] ALERT: volume classification does not balance; preserve all candidates.");
-  if (report.uniqueBytes - report.protectedProofBytes - report.activeRunBytes > 2 * 1024 ** 3) logger("[artifacts] ALERT: volume outside protected proofs and active runs exceeds the 2 GiB target; inspect retained unknowns and evidence.");
+  if (report.uniqueBytes - report.protectedProofBytes - report.activeRunBytes > ARTIFACT_STORAGE_LIMITS.targetInactiveBytes) logger("[artifacts] ALERT: volume outside protected proofs and active runs exceeds the 3 GiB target; inspect retained unknowns and evidence.");
   for (const row of report.groups.slice(0, MAX_INVENTORY_ROWS)) logger(`${row.category.padEnd(13)} ${String(row.files).padStart(8)} files ${String(row.uniqueBytes).padStart(14)} bytes ${row.path}`);
   logger(`[artifacts] verified inactive generated outputs=${report.candidates.length} bytes=${report.candidates.reduce((sum, entry) => sum + entry.bytes, 0)}`);
   for (const candidate of report.candidates) logger(`[artifacts] ${apply ? "delete" : "dry-run"} ${candidate.path} (${candidate.bytes} bytes; created ${candidate.markerCreatedAt})`);
@@ -675,6 +702,9 @@ function runArtifactsLifecycle({ root = defaultRoot, apply = false, logger = con
         const latestProcessState = getProcessState();
         const fresh = legacyNextCandidate(root, { name: path.basename(candidate.absolutePath), isDirectory: () => true, isSymbolicLink: () => false }, tracked, Date.now(), latestProcessState);
         if (latestProcessState.active || !latestProcessState.known || !fresh || fresh.fingerprint !== expected.fingerprint) continue;
+      } else if (candidate.family === "interrupted-cleanup") {
+        const latestProcessState = getProcessState();
+        if (latestProcessState.active || !latestProcessState.known || !isInterruptedQuarantineDirectory(path.basename(candidate.absolutePath))) continue;
       } else {
         currentMarker = markerInfo(candidate.absolutePath, { root, family: candidate.family, key: candidate.key }).marker;
         if (!currentMarker || path.resolve(currentMarker.repositoryRoot) !== path.resolve(root)
@@ -727,17 +757,17 @@ export function prepareHeavyArtifactBudget({ root = defaultRoot, logger = consol
   const blockers = [];
   if (finalReport.errors) blockers.push(`INVENTORY_ERRORS:${finalReport.errors}`);
   if (finalReport.diagnostics.some((entry) => entry.startsWith("REFERENCE_SCAN_AMBIGUOUS"))) blockers.push("REFERENCE_SCAN_AMBIGUOUS");
-  if (inactiveBytes > 5 * 1024 ** 3) blockers.push(`INACTIVE_ARTIFACT_BUDGET_EXCEEDED:${inactiveBytes}`);
+  if (inactiveBytes > ARTIFACT_STORAGE_LIMITS.blockInactiveBytes) blockers.push(`INACTIVE_ARTIFACT_BUDGET_EXCEEDED:${inactiveBytes}`);
   if (blockers.length) {
     const error = new Error(`ARTIFACT_DISK_BUDGET_EXCEEDED: ${blockers.join(",")}`);
     error.code = "ARTIFACT_DISK_BUDGET_EXCEEDED";
     error.report = finalReport;
     throw error;
   }
-  if (inactiveBytes > 2 * 1024 ** 3) logger(`[artifacts] WARNING inactive volume ${inactiveBytes} bytes exceeds 2 GiB target`);
+  if (inactiveBytes > ARTIFACT_STORAGE_LIMITS.targetInactiveBytes) logger(`[artifacts] WARNING inactive volume ${inactiveBytes} bytes exceeds 3 GiB target`);
   const freeBytes = availableBytes(root);
-  if (freeBytes === null || freeBytes < 15 * 1024 ** 3) {
-    const error = new Error(`ARTIFACT_DISK_BUDGET_EXCEEDED: free=${freeBytes ?? "UNKNOWN"} minimum=${15 * 1024 ** 3}`);
+  if (freeBytes === null || freeBytes < ARTIFACT_STORAGE_LIMITS.minimumFreeBytesBeforeHeavyRun) {
+    const error = new Error(`ARTIFACT_DISK_BUDGET_EXCEEDED: free=${freeBytes ?? "UNKNOWN"} minimum=${ARTIFACT_STORAGE_LIMITS.minimumFreeBytesBeforeHeavyRun}`);
     error.code = "ARTIFACT_DISK_BUDGET_EXCEEDED";
     error.report = finalReport;
     throw error;

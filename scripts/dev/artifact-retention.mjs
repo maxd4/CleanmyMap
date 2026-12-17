@@ -338,6 +338,52 @@ export function resolveReferencedArtifacts(root) {
   };
 }
 
+const DEFAULT_DIAGNOSTIC_MAX_RUNS_PER_TYPE = 2;
+
+function diagnosticMaxRunsPerType() {
+  const policies = candidateLifecycle.ARTIFACT_FAMILY_POLICIES ?? candidateLifecycle.default?.ARTIFACT_FAMILY_POLICIES;
+  return policies?.ci?.typeRules?.diagnostics?.maximumRuns ?? DEFAULT_DIAGNOSTIC_MAX_RUNS_PER_TYPE;
+}
+
+function compactDiagnosticType(relativePath) {
+  const base = path.basename(relativePath, ".json");
+  const stripped = base.replace(/^local-\d+-[0-9a-f-]+-?/i, "").replace(/^[0-9a-f]{7,40}-?/i, "");
+  return stripped || "default";
+}
+
+function recordDeploymentProof(root, proof) {
+  if (!proof || typeof proof !== "object" || proof.verified !== true || typeof proof.sha !== "string" || !proof.sha.trim()) {
+    throw new Error("DEPLOYMENT_PROOF_INVALID");
+  }
+  const normalizedRoot = path.resolve(root);
+  const deployRelative = "artifacts/deploy";
+  const deployDir = path.join(normalizedRoot, deployRelative);
+  fs.mkdirSync(deployDir, { recursive: true });
+  assertSafeDirectoryRoot(deployDir, { label: "deploy proof directory" });
+  const currentPath = resolvePathWithinRoot(normalizedRoot, `${deployRelative}/vercel-production-proof.json`, { label: "current deploy proof" });
+  const previousPath = resolvePathWithinRoot(normalizedRoot, `${deployRelative}/vercel-production-proof.previous.json`, { label: "previous deploy proof" });
+  return withArtifactLifecycleLock(normalizedRoot, () => {
+    let previous = null;
+    if (fs.existsSync(currentPath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(currentPath, "utf8"));
+        if (parsed && parsed.verified === true && typeof parsed.sha === "string" && parsed.sha !== proof.sha) {
+          previous = parsed;
+        }
+      } catch { /* ignore unreadable prior proof; do not overwrite previous rollback proof */ }
+    }
+    if (previous) {
+      const prevTmp = path.join(deployDir, `.vercel-production-proof.previous.tmp-${process.pid}-${Date.now()}.json`);
+      fs.writeFileSync(prevTmp, `${JSON.stringify(previous, null, 2)}\n`, "utf8");
+      fs.renameSync(prevTmp, previousPath);
+    }
+    const currTmp = path.join(deployDir, `.vercel-production-proof.tmp-${process.pid}-${Date.now()}.json`);
+    fs.writeFileSync(currTmp, `${JSON.stringify(proof, null, 2)}\n`, "utf8");
+    fs.renameSync(currTmp, currentPath);
+    return { currentPath, previousPath: fs.existsSync(previousPath) ? previousPath : null };
+  });
+}
+
 function inspectPlans({ root, now, tracked, references, processState, scope = "all", proofValidators, keepRecentShaCount = 3 }) {
   const plans = [];
   const diagnostics = [];
@@ -379,15 +425,31 @@ function inspectPlans({ root, now, tracked, references, processState, scope = "a
       }
     } catch (error) { diagnostics.push(`COMPACT_DIAGNOSTICS_PRESERVED:${error.message}`); }
   }
+  const unreferencedDiagnostics = [];
   for (const relative of [...diagnosticTargets, ...LEGACY_DIAGNOSTICS.filter((item) => pathStatus(root, item).exists && !pathStatus(root, item).unsafe)]) {
     try {
       const tree = treeInfo(root, relative);
       if (!tree.files.length) continue;
       if (isTracked(relative, tracked)) diagnostics.push(`COMPACT_DIAGNOSTIC_TRACKED:${relative}`);
       else if (references.includes(relative)) diagnostics.push(`COMPACT_DIAGNOSTIC_REFERENCED:${relative}`);
-      else if (now - tree.newestMtime < DIAGNOSTIC_RETENTION_MS) diagnostics.push(`COMPACT_DIAGNOSTIC_YOUNGER_THAN_30D:${relative}`);
-      else plans.push({ kind: "compact-diagnostic", paths: [relative], bytes: tree.bytes, fingerprints: [tree.fingerprint], files: tree.files.length });
+      else unreferencedDiagnostics.push({ relative, tree, type: compactDiagnosticType(relative) });
     } catch (error) { diagnostics.push(`COMPACT_DIAGNOSTIC_PRESERVED:${relative}:${error.message}`); }
+  }
+  const diagnosticsByType = new Map();
+  for (const item of unreferencedDiagnostics) {
+    const list = diagnosticsByType.get(item.type) ?? [];
+    list.push(item);
+    diagnosticsByType.set(item.type, list);
+  }
+  for (const items of diagnosticsByType.values()) {
+    const sorted = items.toSorted((a, b) => b.tree.newestMtime - a.tree.newestMtime || a.relative.localeCompare(b.relative));
+    sorted.forEach((item, index) => {
+      if (index < diagnosticMaxRunsPerType() && now - item.tree.newestMtime < DIAGNOSTIC_RETENTION_MS) {
+        diagnostics.push(`COMPACT_DIAGNOSTIC_YOUNGER_THAN_30D:${item.relative}`);
+      } else {
+        plans.push({ kind: "compact-diagnostic", paths: [item.relative], bytes: item.tree.bytes, fingerprints: [item.tree.fingerprint], files: item.tree.files.length });
+      }
+    });
   }
   const logFiles = [];
   const artifactsRoot = path.join(root, "artifacts");
@@ -478,4 +540,4 @@ export function pruneArtifactRetention({ root, apply = false, now = Date.now(), 
   return { ...report, plans: report.plans.filter((plan) => !deletedKeys.has(plan.paths.join("\0"))), deleted };
 }
 
-export { DIAGNOSTIC_RETENTION_MS, PUBLICATION_ARCHIVE_KEEP_RECENT_SHA_COUNT, PUBLICATION_ARCHIVE_RETENTION_MS, RAW_RETENTION_MS };
+export { DEFAULT_DIAGNOSTIC_MAX_RUNS_PER_TYPE, DIAGNOSTIC_RETENTION_MS, PUBLICATION_ARCHIVE_KEEP_RECENT_SHA_COUNT, PUBLICATION_ARCHIVE_RETENTION_MS, RAW_RETENTION_MS, recordDeploymentProof };

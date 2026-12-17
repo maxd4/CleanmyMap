@@ -585,12 +585,12 @@ restent conservés. Pour la couverture, la preuve validée doit aussi appartenir
 au dossier SHA examiné ; une preuve réutilisable d'un autre SHA ne suffit pas.
 Toute preuve mal formée ou structure inconnue reste protégée.
 Backups, exports, références ambiguës et provenance inconnue restent aussi
-protégés. Le volume visé est ≤2 Gio hors preuves protégées et sorties actives.
+protégés. Le volume visé est ≤3 Gio hors preuves protégées et sorties actives.
 Le budget est contraignant : le runner attend l'acquisition du verrou de
 campagne, exécute ensuite le cleaner canonique et réobserve le volume avant
-toute matérialisation ; il bloque au-delà de 5 Gio inactifs ou sous 15 Gio libres.
+toute matérialisation ; il bloque au-delà de 10 Gio inactifs ou sous 15 Gio libres.
 Une découverte Playwright --list ne nettoie pas et ne matérialise pas de candidate.
-Au-delà de 2 Gio inactifs il signale le dépassement sans supprimer de preuve.
+Au-delà de 3 Gio inactifs il signale le dépassement sans supprimer de preuve.
 Les materializations dynamiques sont surveillées : plafond de 10 Gio par run
 et arrêt contrôlé dès que l'espace libre passe sous 3 Gio. Les candidats
 abandonnés gardent le délai minimal de 24 h. Ces seuils sont partagés depuis
@@ -719,7 +719,7 @@ trois SHA, son owner de rétention peut retirer uniquement un rapport vérifié,
 les racines historiques `artifacts/architecture/` restent préservées jusqu'à
 leur migration vérifiée.
 
-Le monitor global reste obligatoire : cible inactive 2 Gio, blocage à 5 Gio,
+Le monitor global reste obligatoire : cible inactive 3 Gio, blocage à 10 Gio,
 15 Gio libres avant campagne lourde, 10 Gio par run temporaire et arrêt sous
 3 Gio libres. `artifacts:inventory -- --summary` publie également les budgets mesurés et
 les racines historiques non classées; celles-ci restent préservées et toute

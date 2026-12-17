@@ -68,11 +68,11 @@ qu'après preuve d'une identité complète et de l'absence du propriétaire.
 L'inventaire présente des catégories exclusives : preuves protégées, runs
 actifs, résidus inconnus conservés, sorties régénérables supprimables et autres
 preuves conservées. Les octets uniques sont attribués une seule fois ; un
-balayage de références ambigu bloque les suppressions. Le volume cible est ≤2
+balayage de références ambigu bloque les suppressions. Le volume cible est ≤3
 Gio hors preuves protégées et runs actifs. Avant Playwright, FULL/DEPLOY,
 coverage et audit qualité, le runner exécute ce cleaner puis observe à nouveau
-le budget. Plus de 5 Gio d'artefacts inactifs ou moins de 15 Gio libres bloque
-le lancement ; plus de 2 Gio inactifs avertit sans supprimer de preuve. Chaque
+le budget. Plus de 10 Gio d'artefacts inactifs ou moins de 15 Gio libres bloque
+le lancement ; plus de 3 Gio inactifs avertit sans supprimer de preuve. Chaque
 matérialisation dynamique est limitée à 10 Gio et surveillée toutes les
 5 secondes ; sous 3 Gio libres, le processus enfant reçoit SIGTERM et son arbre
 est arrêté. Les rapports Playwright/logs ciblés expirent après 7 jours et les
@@ -203,8 +203,8 @@ lien symbolique ou d'une jonction. La lecture d'inventaire des réservations ne
 modifie jamais les fichiers; les réservations mortes ne sont récupérées que
 sous le verrou d'admission. Une limite de rétention atteinte n'autorise une
 rotation que si l'owner canonique prouve qu'un run est supprimable; sinon la
-génération est refusée. Les limites globales restent 2 Gio cible inactive,
-blocage à 5 Gio, 15 Gio libres avant campagne lourde, 10 Gio par run et arrêt
+génération est refusée. Les limites globales restent 3 Gio cible inactive,
+blocage à 10 Gio, 15 Gio libres avant campagne lourde, 10 Gio par run et arrêt
 sous 3 Gio libres.
 Le rapport assemblé utilise `artifacts/reports/product/current/` avec une
 réservation locale de 16 Mio avant écriture.

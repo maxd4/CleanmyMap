@@ -505,3 +505,23 @@ test("does not enumerate a candidate family through a junction", (t) => {
     assert.equal(result.diagnostics.some((entry) => entry.includes("UNSAFE_OR_UNREADABLE_FAMILY")), true);
   } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(external, { recursive: true, force: true }); }
 });
+
+test("resumes and removes expired interrupted quarantine directories when no process is active", () => {
+  const root = fixture();
+  try {
+    const quarantine = path.join(root, "artifacts", "validation", "prepush-candidate", "0123456789abcdef0123456789abcdef01234567", "..run-aborted.remove-0cd6627c-4dee-47fc-92d7-2c716ca8cae5");
+    fs.mkdirSync(quarantine, { recursive: true });
+    fs.writeFileSync(path.join(quarantine, "partial.bin"), "stale");
+    const oldTime = new Date(Date.now() - 48 * 60 * 60 * 1000);
+    fs.utimesSync(quarantine, oldTime, oldTime);
+
+    const activeRes = runArtifactsLifecycle({ root, apply: true, logger: () => {}, getProcessState: () => ({ known: true, active: true }) });
+    assert.equal(activeRes.deleted.length, 0);
+    assert.equal(fs.existsSync(quarantine), true);
+
+    const cleanRes = runArtifactsLifecycle({ root, apply: true, logger: () => {}, getProcessState: () => ({ known: true, active: false }) });
+    assert.equal(cleanRes.deleted.length, 1);
+    assert.equal(cleanRes.deleted[0].family, "interrupted-cleanup");
+    assert.equal(fs.existsSync(quarantine), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

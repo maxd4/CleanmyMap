@@ -165,8 +165,8 @@ les environnements distants ne reçoivent aucun état synthétique.
 
 Une campagne Playwright lourde acquiert d'abord son verrou de campagne, puis
 exécute le nettoyage canonique et contrôle les volumes avant de matérialiser le
-candidat. Si les artefacts inactifs dépassent 5 Gio ou si l'espace libre est
-sous 15 Gio, la campagne reste bloquée. La cible est 2 Gio inactifs au plus ;
+candidat. Si les artefacts inactifs dépassent 10 Gio ou si l'espace libre est
+sous 15 Gio, la campagne reste bloquée. La cible est 3 Gio inactifs au plus ;
 chaque run est limité à 10 Gio et reçoit un arrêt contrôlé sous 3 Gio libres.
 Les commandes de découverte playwright test --list ne nettoient pas et ne
 créent pas de materialization.
@@ -566,12 +566,12 @@ seulement si le propriétaire local et ses enfants sont absents, le chemin n'est
 pas suivi ni référencé, le parcours est sans erreur et tous les liens ont une
 provenance concordante. Les marqueurs historiques sans provenance de liens
 restent conservés. La rétention des
-quality-audits reste gérée par son owner canonique. Le quota cible est ≤2 Go
-hors preuves protégées et runs actifs. Les 5 Gio d'artefacts inactifs forment
+quality-audits reste gérée par son owner canonique. Le quota cible est ≤3 Gio
+hors preuves protégées et runs actifs. Les 10 Gio d'artefacts inactifs forment
 un seuil bloquant : avant Playwright, FULL/DEPLOY, coverage et audits qualité,
 le lanceur passe par le cleaner canonique puis vérifie de nouveau le volume et
-l'espace libre. Il bloque si le volume inactif reste supérieur à 5 Gio ou si
-moins de 15 Gio sont libres. Au-dessus de la cible de 2 Gio, il émet un
+l'espace libre. Il bloque si le volume inactif reste supérieur à 10 Gio ou si
+moins de 15 Gio sont libres. Au-dessus de la cible de 3 Gio, il émet un
 avertissement et conserve les preuves. Les runs dynamiques sont surveillés à
 10 Gio maximum et sont interrompus proprement si l'espace libre tombe sous
 3 Gio. Le délai de 24 h des candidats abandonnés est uniforme, sans exception
@@ -638,7 +638,7 @@ Ces tests n'établissent ni le
 respect effectif du quota par chaque producteur non encore raccordé, ni la
 réduction du volume local. Garder distincts les volumes logiques, les octets
 uniques et l'espace physique libre. Les contrôles globaux restent : cible
-inactive 2 Gio, blocage à 5 Gio, 15 Gio libres avant campagne lourde, 10 Gio
+inactive 3 Gio, blocage à 10 Gio, 15 Gio libres avant campagne lourde, 10 Gio
 maximum par run temporaire et arrêt sous 3 Gio libres.
 `assemble-impact-report.mjs` écrit sous `reports/product/current/` avec une
 réservation de 16 Mio; son test de saturation vérifie le refus sans création.

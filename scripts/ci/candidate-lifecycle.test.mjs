@@ -9,6 +9,7 @@ import test from "node:test";
 import { pathToFileURL } from "node:url";
 
 import {
+  ARTIFACT_STORAGE_LIMITS,
   CANDIDATE_FAMILIES,
   CANDIDATE_MARKER,
   candidateOwnerStatus,
@@ -126,6 +127,15 @@ test("reservation rejects a destination under a symbolic link or junction", (t) 
     }), /symbolic-link|redirected|Unsafe/i);
     assert.deepEqual(fs.readdirSync(external), []);
   } finally { cleanupFixture(root); cleanupFixture(external); }
+});
+
+test("exposes centralized 3 GiB / 10 GiB storage thresholds and 2-run diagnostic cap", () => {
+  assert.equal(ARTIFACT_STORAGE_LIMITS.targetInactiveBytes, 3 * 1024 ** 3);
+  assert.equal(ARTIFACT_STORAGE_LIMITS.blockInactiveBytes, 10 * 1024 ** 3);
+  assert.equal(ARTIFACT_STORAGE_LIMITS.minimumFreeBytesBeforeHeavyRun, 15 * 1024 ** 3);
+  assert.equal(ARTIFACT_STORAGE_LIMITS.maximumTemporaryRunBytes, 10 * 1024 ** 3);
+  assert.equal(ARTIFACT_STORAGE_LIMITS.stopRunBelowFreeBytes, 3 * 1024 ** 3);
+  assert.equal(ARTIFACT_FAMILY_POLICIES.ci.typeRules.diagnostics.maximumRuns, 2);
 });
 
 test("validation allows a bounded active run above its inactive family ceiling", () => {
@@ -610,4 +620,13 @@ test("candidate creation refuses a junction in a validation parent", (t) => {
     assert.throws(() => createCandidateMaterialization({ repositoryRoot: root, key: "0123456789abcdef0123456789abcdef01234567" }), /symbolic-link|redirected|Unsafe/);
     assert.deepEqual(fs.readdirSync(external), []);
   } finally { cleanupFixture(root); cleanupFixture(external); }
+});
+
+test("exposes centralized 3 GiB / 10 GiB storage thresholds and 2-run diagnostic cap", () => {
+  assert.equal(ARTIFACT_STORAGE_LIMITS.targetInactiveBytes, 3 * 1024 ** 3);
+  assert.equal(ARTIFACT_STORAGE_LIMITS.blockInactiveBytes, 10 * 1024 ** 3);
+  assert.equal(ARTIFACT_STORAGE_LIMITS.minimumFreeBytesBeforeHeavyRun, 15 * 1024 ** 3);
+  assert.equal(ARTIFACT_STORAGE_LIMITS.maximumTemporaryRunBytes, 10 * 1024 ** 3);
+  assert.equal(ARTIFACT_STORAGE_LIMITS.stopRunBelowFreeBytes, 3 * 1024 ** 3);
+  assert.equal(ARTIFACT_FAMILY_POLICIES.ci.typeRules.diagnostics.maximumRuns, 2);
 });

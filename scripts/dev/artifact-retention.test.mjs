@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
-import { pruneArtifactRetention, RAW_RETENTION_MS, DIAGNOSTIC_RETENTION_MS, resolveReferencedArtifacts } from "./artifact-retention.mjs";
+import { pruneArtifactRetention, RAW_RETENTION_MS, DIAGNOSTIC_RETENTION_MS, recordDeploymentProof, resolveReferencedArtifacts } from "./artifact-retention.mjs";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const processState = { known: true, active: false };
@@ -346,4 +346,52 @@ test("refuses retention through a junction", (t) => {
     assert.equal(result.deleted.length, 0);
     assert.equal(fs.existsSync(path.join(report, "index.html")), true);
   } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(outside, { recursive: true, force: true }); }
+});
+
+test("rotates compact diagnostics to at most two unreferenced runs per type and preserves referenced ones", () => {
+  const root = fixture();
+  try {
+    const dir = path.join(root, "artifacts", "ci", "playwright-diagnostics", SHA);
+    fs.mkdirSync(dir, { recursive: true });
+    const now = Date.now();
+    const files = [
+      { name: "local-1-00000001-0000-4000-8000-000000000001-smoke.json", ageMs: 1_000 },
+      { name: "local-2-00000002-0000-4000-8000-000000000002-smoke.json", ageMs: 2_000 },
+      { name: "local-3-00000003-0000-4000-8000-000000000003-smoke.json", ageMs: 3_000 },
+      { name: "local-4-00000004-0000-4000-8000-000000000004-smoke.json", ageMs: 4_000 },
+    ];
+    for (const item of files) {
+      const target = path.join(dir, item.name);
+      fs.writeFileSync(target, JSON.stringify({ ok: false }));
+      const ts = new Date(now - item.ageMs);
+      fs.utimesSync(target, ts, ts);
+    }
+    const proofDir = path.join(root, "artifacts", "validation", "proof");
+    fs.mkdirSync(proofDir, { recursive: true });
+    fs.writeFileSync(path.join(proofDir, "proof.json"), JSON.stringify({ diag: `artifacts/ci/playwright-diagnostics/${SHA}/${files[3].name}` }));
+
+    const result = clean(root, { includes: (candidate) => candidate.endsWith(files[3].name) });
+    assert.equal(result.deleted.length, 1);
+    assert.equal(result.deleted[0].paths[0].endsWith(files[2].name), true);
+    assert.equal(fs.existsSync(path.join(dir, files[0].name)), true);
+    assert.equal(fs.existsSync(path.join(dir, files[1].name)), true);
+    assert.equal(fs.existsSync(path.join(dir, files[2].name)), false);
+    assert.equal(fs.existsSync(path.join(dir, files[3].name)), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("atomically replaces deployment proof and keeps previous verified proof for rollback", () => {
+  const root = fixture();
+  try {
+    const first = { version: 1, sha: "1111111111111111111111111111111111111111", deploymentId: "dpl_1", verified: true };
+    const second = { version: 1, sha: "2222222222222222222222222222222222222222", deploymentId: "dpl_2", verified: true };
+    const res1 = recordDeploymentProof(root, first);
+    assert.equal(res1.previousPath, null);
+    assert.equal(JSON.parse(fs.readFileSync(res1.currentPath, "utf8")).sha, first.sha);
+
+    const res2 = recordDeploymentProof(root, second);
+    assert.ok(res2.previousPath);
+    assert.equal(JSON.parse(fs.readFileSync(res2.currentPath, "utf8")).sha, second.sha);
+    assert.equal(JSON.parse(fs.readFileSync(res2.previousPath, "utf8")).sha, first.sha);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
