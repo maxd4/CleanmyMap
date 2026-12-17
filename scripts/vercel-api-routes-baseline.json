@@ -859,6 +859,7 @@
     "apps/web/src/app/api/admin/role-accounts/route.ts",
     "apps/web/src/app/api/admin/storage-usage/route.ts",
     "apps/web/src/app/api/analytics/funnel/route.ts",
+    "apps/web/src/app/api/chat/action-discussions/route.ts",
     "apps/web/src/app/api/chat/action-exclusions/route.ts",
     "apps/web/src/app/api/chat/contact-requests/route.ts",
     "apps/web/src/app/api/chat/inbox/route.ts",

@@ -37,7 +37,7 @@ insert into public.actions (
   (
     'd1000000-0000-4000-8000-000000000002', 'act-disc-owner', 'Owner', 'CleanAssoc', 'association',
     current_date + 5, 'Canal Saint-Martin', 'approved', null, null, null,
-    now() - interval '1 day', 'visible', 'invitation',
+    now() - interval '1 day', 'visible', 'invite_link',
     'post_action_complete', 8, 60, '{"actionTitle":"Collecte Canal"}'::jsonb
   ),
   (

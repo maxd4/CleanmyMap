@@ -62,9 +62,9 @@ begin
     values(oa,'ai-excl-owner','owner','active'),(ob,'ai-excl-owner','member','revoked');
 
   insert into public.personal_ai_declarations(id,owner_clerk_id,status,personal_visibility,methodology_version,factor_version,period_start_utc,period_end_utc,declaration,snapshot)
-    values(d_double,'ai-excl-owner','ACTIVE',true,'v1','f1',now()-interval '30 days',now(),decl_json,snap),
-          (d_multi,'ai-excl-owner','ACTIVE',false,'v1','f1',now()-interval '30 days',now(),decl_json,snap),
-          (d_pers,'ai-excl-owner','ACTIVE',true,'v1','f1',now()-interval '30 days',now(),decl_json,snap);
+    values(d_double,'ai-excl-owner','ACTIVE',true,'v1','f1','2026-01-01T00:00:00.000Z'::timestamptz,'2026-02-01T00:00:00.000Z'::timestamptz,decl_json,snap),
+          (d_multi,'ai-excl-owner','ACTIVE',false,'v1','f1','2026-01-01T00:00:00.000Z'::timestamptz,'2026-02-01T00:00:00.000Z'::timestamptz,decl_json,snap),
+          (d_pers,'ai-excl-owner','ACTIVE',true,'v1','f1','2026-01-01T00:00:00.000Z'::timestamptz,'2026-02-01T00:00:00.000Z'::timestamptz,decl_json,snap);
 
   insert into public.personal_ai_organization_links(declaration_id,organization_id,linked_by_clerk_id)
     values(d_double,oa,'ai-excl-owner'),
