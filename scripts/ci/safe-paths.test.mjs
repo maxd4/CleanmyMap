@@ -4,7 +4,21 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { assertSafeDirectoryRoot, assertSafeExternalPath, readFileNoFollow, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolvePathWithinRoot, unlinkIfUnchangedSync } from "./safe-paths.mjs";
+import { assertSafeDirectoryRoot, assertSafeExternalPath, openRegularFileNoFollowSync, readFileNoFollow, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolvePathWithinRoot, unlinkIfUnchangedSync } from "./safe-paths.mjs";
+
+test("opens only existing regular files and leaves ownership with the caller", () => {
+  const root = fixture();
+  try {
+    const file = path.join(root, "reports", "report.json");
+    const { descriptor, stat } = openRegularFileNoFollowSync(file);
+    try { assert.equal(stat.isFile(), true); assert.equal(fs.readFileSync(descriptor, "utf8"), "{}\n"); }
+    finally { fs.closeSync(descriptor); }
+    assert.throws(() => openRegularFileNoFollowSync(path.join(root, "missing")), (error) => error.code === "ENOENT");
+    assert.throws(() => openRegularFileNoFollowSync(root));
+    assert.throws(() => fs.openSync(file, "wx"), (error) => error.code === "EEXIST");
+    assert.equal(fs.readFileSync(file, "utf8"), "{}\n");
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-safe-paths-"));

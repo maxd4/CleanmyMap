@@ -73,20 +73,21 @@ function commitPatchHash({ repositoryRoot, parentSha, treeSha, runGitCommand = n
   const patchPath = path.join(temporaryDirectory, "candidate.patch");
   let descriptor;
   try {
-    descriptor = fs.openSync(patchPath, "wx", 0o600);
+    descriptor = fs.openSync(patchPath, "wx+", 0o600);
     const result = spawnSync(gitExecutable(), ["diff", "--binary", "--full-index", parentSha, treeSha, "--"], {
       cwd: repositoryRoot,
       stdio: ["ignore", descriptor, "pipe"],
       windowsHide: true,
     });
-    fs.closeSync(descriptor);
-    descriptor = undefined;
     if ((result.status ?? 1) !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot fingerprint the candidate patch.");
     const hash = createHash("sha256");
-    descriptor = fs.openSync(patchPath, "r");
     const chunk = Buffer.allocUnsafe(1024 * 1024);
     let bytesRead;
-    while ((bytesRead = fs.readSync(descriptor, chunk, 0, chunk.length, null)) > 0) hash.update(chunk.subarray(0, bytesRead));
+    let position = 0;
+    while ((bytesRead = fs.readSync(descriptor, chunk, 0, chunk.length, position)) > 0) {
+      hash.update(chunk.subarray(0, bytesRead));
+      position += bytesRead;
+    }
     fs.closeSync(descriptor);
     descriptor = undefined;
     return hash.digest("hex");

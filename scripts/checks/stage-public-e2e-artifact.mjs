@@ -5,6 +5,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSy
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { measureArtifactRunBytes, reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
+import { readFileNoFollowSync } from "../ci/safe-paths.mjs";
 import {
   ALL_CI_E2E_PROJECTS,
   FULL_COMPATIBILITY_PROJECTS,
@@ -128,9 +129,9 @@ export function readFailedCompactPlaywrightDiagnostic({ repositoryRoot = process
       && entry.name.length > expectedPrefix.length + ".json".length);
   if (files.length !== 1) return null;
   const sourcePath = join(realDirectory, files[0].name);
-  const sourceStat = lstatSync(sourcePath);
-  if (!sourceStat.isFile() || sourceStat.isSymbolicLink() || sourceStat.size > 4096) return null;
-  const contents = readFileSync(sourcePath, "utf8");
+  let contents;
+  try { contents = readFileNoFollowSync(sourcePath, { maxBytes: 4096, label: "compact diagnostic" }).bytes.toString("utf8"); }
+  catch { return null; }
   let diagnostic;
   try { diagnostic = JSON.parse(contents); } catch { return null; }
   if (diagnostic?.kind !== "playwright-compact-diagnostic" ||

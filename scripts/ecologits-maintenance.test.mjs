@@ -3,7 +3,23 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { check, classifyMaintenanceState, compareModels, compareNamedRecords, isUnavailableNpmVersion, readReceipt, resolveInstalledPackageVersion, validateReleaseTarget, versionFromTag } from "./ecologits-maintenance.mjs";
+import { check, classifyMaintenanceState, compareModels, compareNamedRecords, isUnavailableNpmVersion, readReceipt, resolveInstalledPackageVersion, resolveOutputPath, validateReleaseTarget, validateSourceUrl, versionFromTag } from "./ecologits-maintenance.mjs";
+
+test("rejects untrusted sources and output paths before access", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "ecologits-path-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const credentials = new URL("https://api.github.com/x");
+  credentials.username = "user";
+  for (const url of ["http://api.github.com/x", "https://api.github.com.evil.test/x", credentials.href, "https://api.github.com:8443/x", "file:///tmp/x", "https://pypi.org/other"]) {
+    assert.throws(() => validateSourceUrl(url), /Untrusted/);
+  }
+  assert.equal(validateSourceUrl("https://api.github.com/repos/example"), "https://api.github.com/repos/example");
+  assert.equal(validateSourceUrl("https://pypi.org/pypi/ecologits/json"), "https://pypi.org/pypi/ecologits/json");
+  assert.equal(resolveOutputPath("reports/result.json", root), path.join(root, "reports", "result.json"));
+  for (const output of ["../escape.json", path.resolve(root, "outside.json"), "reports/../../escape.json"]) {
+    assert.throws(() => resolveOutputPath(output, root));
+  }
+});
 
 const state = (overrides = {}) => classifyMaintenanceState({
   installed: "3.1.0", locked: "3.1.0", runtimeInstalled: "3.1.0", receiptVersion: "3.1.0",

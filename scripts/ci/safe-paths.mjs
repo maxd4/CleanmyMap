@@ -35,14 +35,27 @@ function assertPathMatchesHandle(filePath, handleStat, label) {
   }
 }
 
+// Keep the verified descriptor open so callers can stream the same file.
+export function openRegularFileNoFollowSync(filePath, { maxBytes = Number.MAX_SAFE_INTEGER, label = "file" } = {}) {
+  const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0);
+  const descriptor = fs.openSync(filePath, flags);
+  try {
+    const stat = fs.fstatSync(descriptor);
+    assertBoundedRegularFile(stat, filePath, maxBytes);
+    assertPathMatchesHandle(filePath, stat, label);
+    return { descriptor, stat };
+  } catch (error) {
+    fs.closeSync(descriptor);
+    throw error;
+  }
+}
+
 export function readFileNoFollowSync(filePath, { maxBytes = 16 * 1024, label = "file" } = {}) {
-  const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
   let descriptor;
   try {
-    descriptor = fs.openSync(filePath, flags);
-    const before = fs.fstatSync(descriptor);
-    assertBoundedRegularFile(before, filePath, maxBytes);
-    assertPathMatchesHandle(filePath, before, label);
+    const opened = openRegularFileNoFollowSync(filePath, { maxBytes, label });
+    descriptor = opened.descriptor;
+    const before = opened.stat;
     const bytes = fs.readFileSync(descriptor);
     const after = fs.fstatSync(descriptor);
     if (after.dev !== before.dev || after.ino !== before.ino || bytes.byteLength > maxBytes) {

@@ -7,6 +7,7 @@ import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { gitExecutable } from "./git-executable.mjs";
+import { readFileNoFollowSync } from "./safe-paths.mjs";
 import { finalizeCommitAttribution, finalizeMergeCommitAttribution, prepareCommitAttributionIntent, recordPublicationProvenance, verifyCommitAttributionIntent, verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 import { reservePublicationAttempt, resolvePublicationSession } from "./validation-investigation-state.mjs";
@@ -106,7 +107,8 @@ function candidateFingerprint(repositoryRoot, candidateFiles) {
       const stat = fs.lstatSync(absolute);
       hash.update(stat.isSymbolicLink() ? "120000" : (stat.mode & 0o111) ? "100755" : "100644");
       hash.update("\0");
-      hash.update(stat.isSymbolicLink() ? fs.readlinkSync(absolute) : fs.readFileSync(absolute));
+      if (stat.isSymbolicLink()) hash.update(fs.readlinkSync(absolute));
+      else hash.update(readFileNoFollowSync(absolute, { maxBytes: Number.MAX_SAFE_INTEGER, label: "publication candidate" }).bytes);
     } catch (error) {
       if (error?.code !== "ENOENT") throw error;
       hash.update("<deleted>");
@@ -186,9 +188,10 @@ function readWorktreeRecoveryEntry(repositoryRoot, file) {
     return { entry: { path: normalized, state: "symlink", mode: stat.mode & 0o7777, size: bytes.length, sha256: sha256(bytes) }, bytes };
   }
   if (!stat.isFile()) throw new Error("DEPLOY_PUBLICATION_RECOVERY_FILE_UNSUPPORTED: " + normalized);
-  const bytes = fs.readFileSync(absolute);
+  const opened = readFileNoFollowSync(absolute, { maxBytes: Number.MAX_SAFE_INTEGER, label: "publication recovery entry" });
+  const bytes = opened.bytes;
   const after = fs.lstatSync(absolute);
-  if (!after.isFile() || after.isSymbolicLink() || after.size !== stat.size || after.mtimeMs !== stat.mtimeMs || after.ino !== stat.ino) {
+  if (!after.isFile() || after.isSymbolicLink() || opened.stat.dev !== stat.dev || opened.stat.ino !== stat.ino || after.dev !== stat.dev || after.size !== stat.size || after.mtimeMs !== stat.mtimeMs || after.ino !== stat.ino) {
     throw new Error("DEPLOY_PUBLICATION_RECOVERY_WORKTREE_CHANGED: " + normalized);
   }
   return { entry: { path: normalized, state: "file", mode: stat.mode & 0o7777, size: bytes.length, sha256: sha256(bytes) }, bytes };

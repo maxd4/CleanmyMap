@@ -14,8 +14,8 @@ export const PRICING_SOURCES = {
 
 export function pricingFingerprint(body) {
   // Ignore markup and whitespace. Changes are review signals, never automatic price updates.
-  const text = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  const text = body.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   if (text.length < 200) throw new Error("Pricing source response is too short");
   return createHash("sha256").update(text).digest("hex");
 }

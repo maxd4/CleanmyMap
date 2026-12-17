@@ -211,9 +211,7 @@ function architectureAuditPlans(root, now, tracked, references, diagnostics, kee
       }
       const reportPath = `${relative}/architecture.json`;
       const absoluteReport = resolvePathWithinRoot(root, reportPath, { label: "architecture audit report" });
-      const reportStat = fs.lstatSync(absoluteReport);
-      if (!reportStat.isFile() || reportStat.isSymbolicLink()) throw new Error("REPORT_NOT_REGULAR_FILE");
-      const report = JSON.parse(fs.readFileSync(absoluteReport, "utf8"));
+      const report = JSON.parse(safePathTools.readFileNoFollowSync(absoluteReport, { maxBytes: Number.MAX_SAFE_INTEGER, label: "architecture audit report" }).bytes.toString("utf8"));
       if (report?.schemaVersion !== 3 || String(report?.sourceSha ?? "").toLowerCase() !== entry.name.toLowerCase()) throw new Error("REPORT_IDENTITY_INVALID");
       const tree = treeInfo(root, relative);
       candidates.push({ relative, sha: entry.name.toLowerCase(), newestMtime: tree.newestMtime, tree });
@@ -231,11 +229,7 @@ function architectureAuditPlans(root, now, tracked, references, diagnostics, kee
 function compactDiagnosticType(root, relativePath) {
   try {
     const absolute = resolvePathWithinRoot(root, relativePath, { label: "compact diagnostic metadata" });
-    const stat = fs.lstatSync(absolute);
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_DIAGNOSTIC_BYTES) {
-      return { valid: false, reason: "DIAGNOSTIC_FILE_UNSAFE_OR_TOO_LARGE" };
-    }
-    const parsed = JSON.parse(fs.readFileSync(absolute, "utf8"));
+    const parsed = JSON.parse(safePathTools.readFileNoFollowSync(absolute, { maxBytes: MAX_DIAGNOSTIC_BYTES, label: "compact diagnostic" }).bytes.toString("utf8"));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return { valid: false, reason: "DIAGNOSTIC_JSON_NOT_OBJECT" };
     }
@@ -260,14 +254,15 @@ function compactDiagnosticType(root, relativePath) {
 function restoreProofFile(fsApi, targetPath, rawBuffer) {
   if (rawBuffer !== null) {
     fsApi.writeFileSync(targetPath, rawBuffer);
-  } else if (fsApi.existsSync(targetPath)) {
-    fsApi.unlinkSync(targetPath);
+  } else {
+    try { fsApi.unlinkSync(targetPath); } catch (error) { if (error?.code !== "ENOENT") throw error; }
   }
 }
 
 function recoverDeploymentProofIfNeeded(fsApi, recoveryPath, currentPath, previousPath) {
-  if (!fsApi.existsSync(recoveryPath)) return false;
-  const journal = JSON.parse(fsApi.readFileSync(recoveryPath, "utf8"));
+  let raw;
+  try { raw = fsApi.readFileSync(recoveryPath, "utf8"); } catch (error) { if (error?.code === "ENOENT") return false; throw error; }
+  const journal = JSON.parse(raw);
   restoreProofFile(fsApi, currentPath, typeof journal?.current === "string" ? Buffer.from(journal.current, "utf8") : null);
   restoreProofFile(fsApi, previousPath, typeof journal?.previous === "string" ? Buffer.from(journal.previous, "utf8") : null);
   fsApi.unlinkSync(recoveryPath);

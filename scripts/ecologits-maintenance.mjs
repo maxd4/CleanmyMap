@@ -4,6 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { reserveArtifactFamily } from "./ci/candidate-lifecycle.mjs";
+import { resolvePathWithinRoot } from "./ci/safe-paths.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const receiptPath = path.join(root, "apps/web/src/lib/environmental-impact-estimator/ecologits-reception.json");
@@ -15,8 +16,30 @@ export async function readReceipt(filePath = receiptPath) {
   return JSON.parse(await fs.readFile(filePath, "utf8"));
 }
 
+export function validateSourceUrl(value) {
+  const url = new URL(value);
+  const origins = new Set(["https://raw.githubusercontent.com", "https://registry.npmjs.org", "https://api.github.com"]);
+  if (url.username || url.password || (!origins.has(url.origin) && url.href !== pythonApi)) {
+    throw new Error("Untrusted EcoLogits source URL");
+  }
+  return url.href;
+}
+
+export function resolveOutputPath(relativePath, outputRoot = root) {
+  return resolvePathWithinRoot(outputRoot, relativePath, { label: "EcoLogits output" });
+}
+
+async function writeOutput(relativePath, contents) {
+  const destination = resolveOutputPath(relativePath);
+  const temporary = `${destination}.${process.pid}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(temporary, contents, { flag: "wx" });
+    await fs.rename(temporary, destination);
+  } finally { await fs.rm(temporary, { force: true }); }
+}
+
 async function json(url) {
-  const response = await fetch(url, { headers: { accept: "application/json", "user-agent": "CleanMyMap-EcoLogits-watch" } });
+  const response = await fetch(validateSourceUrl(url), { redirect: "error", headers: { accept: "application/json", "user-agent": "CleanMyMap-EcoLogits-watch" } });
   if (!response.ok) throw new Error(`GET ${url} failed with HTTP ${response.status}`);
   return response.json();
 }
@@ -197,7 +220,7 @@ export async function check(targetVersion) {
 }
 
 async function jsonText(url) {
-  const response = await fetch(url, { headers: { accept: "application/json", "user-agent": "CleanMyMap-EcoLogits-watch" } });
+  const response = await fetch(validateSourceUrl(url), { redirect: "error", headers: { accept: "application/json", "user-agent": "CleanMyMap-EcoLogits-watch" } });
   if (!response.ok) throw new Error(`GET ${url} failed with HTTP ${response.status}`);
   return response.text();
 }
@@ -260,15 +283,15 @@ export async function main(args = process.argv.slice(2)) {
     modelRegistryUrl: `https://github.com/mlco2/ecologits/blob/${target.reference.version}/ecologits/data/models.json`,
   };
   npmInstall(version);
-  await fs.writeFile(receiptPath, `${JSON.stringify(after, null, 2)}\n`);
-  await fs.writeFile(vectorsPath, toVectorFile(spec));
+  await writeOutput(path.relative(root, receiptPath), `${JSON.stringify(after, null, 2)}\n`);
+  await writeOutput(path.relative(root, vectorsPath), toVectorFile(spec));
   const report = { before, after: await check(version), migration: { package: npmExact.version, sourceTag: latestTagRelease.tag_name, modifiedHistoricalSnapshots: false, pushed: false } };
   if (report.after.receiptVersion !== version || report.after.locked !== version
     || (report.after.runtimeInstalled !== null && report.after.runtimeInstalled !== version)) {
     throw new Error(`Post-migration EcoLogits state does not match ${version}: receipt=${report.after.receiptVersion}, lock=${report.after.locked}, runtime=${report.after.runtimeInstalled}`);
   }
-  const reportDirectory = path.join(root, "artifacts/reports/science/ecologits");
-  const reportPath = path.join(reportDirectory, "migration-current.json");
+  const reportDirectory = resolveOutputPath("artifacts/reports/science/ecologits");
+  const reportPath = resolveOutputPath("artifacts/reports/science/ecologits/migration-current.json");
   const serializedReport = `${JSON.stringify(report, null, 2)}\n`;
   const reservation = reserveArtifactFamily({ repositoryRoot: root, family: "reports", type: "science", runId: "ecologits",
     outputPath: reportDirectory, maximumBytes: Buffer.byteLength(serializedReport) + 4096 });

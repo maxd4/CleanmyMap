@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
+import { readFileNoFollowSync } from "./safe-paths.mjs";
 import path, { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,7 +32,16 @@ function resolveRelativeFile(importer, specifier, root) {
     ...JS_EXTENSIONS.map((ext) => `${basePath}${ext}`),
     ...JS_EXTENSIONS.map((ext) => path.join(basePath, `index${ext}`)),
   ];
-  const resolved = candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile());
+  const resolved = candidates.find((candidate) => {
+    let fd;
+    try {
+      fd = openSync(candidate, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+      return fstatSync(fd).isFile();
+    } catch (error) {
+      if (["ENOENT", "ENOTDIR", "EISDIR"].includes(error?.code)) return false;
+      throw error;
+    } finally { if (fd !== undefined) closeSync(fd); }
+  });
   if (!resolved) throw new Error(`Unresolved local SQL proof dependency '${specifier}' from ${importer}`);
   const relative = path.relative(root, resolved).replaceAll("\\", "/");
   if (relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)) {
@@ -77,19 +87,24 @@ export function sqlProofDependencyEvidence(
     if (visited.has(current)) continue;
     visited.add(current);
     const fullPath = resolve(root, current);
-    if (!existsSync(fullPath) || !statSync(fullPath).isFile()) continue;
+    let contents;
+    try { contents = readFileNoFollowSync(fullPath, { maxBytes: Number.MAX_SAFE_INTEGER, label: "SQL proof dependency" }).bytes.toString("utf8"); }
+    catch (error) {
+      if (error?.code === "ENOENT" || error?.code === "ENOTDIR") continue;
+      throw error;
+    }
     if (!targetSet.has(current)) {
-      const normalized = readFileSync(fullPath, "utf8").replace(/\r\n/g, "\n");
+      const normalized = contents.replace(/\r\n/g, "\n");
       dependencies.set(current, createHash("sha256").update(normalized, "utf8").digest("hex"));
     }
     if (/\.(?:[cm]?[jt]sx?)$/i.test(current)) {
-      const sourceText = readFileSync(fullPath, "utf8");
+      const sourceText = contents;
       for (const specifier of scanStaticJsImports(sourceText, current)) {
         const dep = resolveRelativeFile(current, specifier, root);
         if (dep && !visited.has(dep)) queue.push(dep);
       }
     } else if (/\.sql$/i.test(current)) {
-      const sqlText = readFileSync(fullPath, "utf8");
+      const sqlText = contents;
       for (const match of sqlText.matchAll(/^\s*\\ir?\s+([^\s;]+)/gm)) {
         const specifier = match[1].replace(/^['"]|['"]$/g, "");
         if (specifier.startsWith(":")) throw new Error(`Dynamic psql include in ${current}`);
@@ -399,8 +414,10 @@ export function finalizeWorkflowEvidence({ candidateSha, evidencePath, readFileS
   let consolidatedCount = null;
   if (report.outcome === "PASS") {
     let allSources = [report];
-    if (existsSync(partialPath)) {
-      const partialSources = flattenEvidenceSources(JSON.parse(readFile(partialPath, "utf8")));
+    let partialRaw;
+    try { partialRaw = readFile(partialPath, "utf8"); } catch (error) { if (error?.code !== "ENOENT") throw error; }
+    if (partialRaw !== undefined) {
+      const partialSources = flattenEvidenceSources(JSON.parse(partialRaw));
       if (partialSources.length === 0 || partialSources.some((source) => source?.outcome !== "PASS")) {
         throw new Error("Partial reused SQL evidence is malformed or non-PASS.");
       }
@@ -421,8 +438,9 @@ export function finalizeWorkflowEvidence({ candidateSha, evidencePath, readFileS
         for (const record of source.records ?? []) {
           if (record?.status !== "INTEGRATION_PROOF" || record?.outcome !== "PASS") continue;
           const targetFullPath = path.join(repositoryRoot, record.path);
-          if (!existsSync(targetFullPath)) continue;
-          const actualSha = createHash("sha256").update(readFile(targetFullPath)).digest("hex");
+          let targetBytes;
+          try { targetBytes = readFile(targetFullPath); } catch (error) { if (error?.code === "ENOENT") continue; throw error; }
+          const actualSha = createHash("sha256").update(targetBytes).digest("hex");
           if (record.contentSha256 !== actualSha) continue;
           try {
             const targetDeps = sqlProofDependencyEvidence([record.path], repositoryRoot);

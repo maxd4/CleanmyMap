@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 import { gitExecutable } from "./git-executable.mjs";
+import { openRegularFileNoFollowSync } from "./safe-paths.mjs";
 import { finalizeCommitAttribution, prepareCommitAttributionIntent, readCommitAttributionIntent, verifyCommitAttributionIntent } from "./publish-commit-attribution.mjs";
 
 const gitBin = gitExecutable();
@@ -29,18 +30,26 @@ function writePayload(root, relative, bytes, payloads) {
   payloads.push({ path: relative.replaceAll("\\", "/"), size: bytes.length, sha256: sha256(bytes) });
 }
 function hashFile(file) {
-  const fd = fs.openSync(file, "r"); const hash = createHash("sha256"); const buffer = Buffer.allocUnsafe(1024 * 1024); let size = 0;
+  const { descriptor: fd } = openRegularFileNoFollowSync(file, { label: "recovery file" }); const hash = createHash("sha256"); const buffer = Buffer.allocUnsafe(1024 * 1024); let size = 0;
   try { let count; while ((count = fs.readSync(fd, buffer, 0, buffer.length, null)) > 0) { hash.update(buffer.subarray(0, count)); size += count; } }
   finally { fs.closeSync(fd); }
   return { size, sha256: hash.digest("hex") };
 }
 function writeWorktreePayload(root, snapshotRoot, relative, targetRelative, payloads) {
   const source = safePath(root, relative); const target = safePath(snapshotRoot, targetRelative); fs.mkdirSync(path.dirname(target), { recursive: true });
-  const before = fs.lstatSync(source); if (!before.isFile() || before.isSymbolicLink()) throw new Error(`RECOVERY_WORKTREE_CHANGED:${relative}`);
-  const inputFd = fs.openSync(source, "r"); const outputFd = fs.openSync(target, "wx", 0o400); const hash = createHash("sha256"); const buffer = Buffer.allocUnsafe(1024 * 1024); let size = 0;
-  try { let count; while ((count = fs.readSync(inputFd, buffer, 0, buffer.length, null)) > 0) { const chunk = buffer.subarray(0, count); hash.update(chunk); fs.writeSync(outputFd, chunk); size += count; } fs.fsyncSync(outputFd); }
-  finally { fs.closeSync(inputFd); fs.closeSync(outputFd); }
-  const after = fs.lstatSync(source); if (!after.isFile() || after.isSymbolicLink() || before.ino !== after.ino || before.size !== after.size || before.mtimeMs !== after.mtimeMs || size !== before.size) throw new Error(`RECOVERY_WORKTREE_CHANGED:${relative}`);
+  const { descriptor: inputFd, stat: before } = openRegularFileNoFollowSync(source, { label: "recovery worktree file" });
+  let outputFd; const hash = createHash("sha256"); const buffer = Buffer.allocUnsafe(1024 * 1024); let size = 0;
+  try {
+    outputFd = fs.openSync(target, "wx", 0o400);
+    let count;
+    while ((count = fs.readSync(inputFd, buffer, 0, buffer.length, null)) > 0) {
+      const chunk = buffer.subarray(0, count); hash.update(chunk);
+      let offset = 0; while (offset < count) offset += fs.writeSync(outputFd, chunk, offset, count - offset);
+      size += count;
+    }
+    fs.fsyncSync(outputFd);
+  } finally { fs.closeSync(inputFd); if (outputFd !== undefined) fs.closeSync(outputFd); }
+  const after = fs.lstatSync(source); if (!after.isFile() || after.isSymbolicLink() || before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size || before.mtimeMs !== after.mtimeMs || size !== before.size) throw new Error(`RECOVERY_WORKTREE_CHANGED:${relative}`);
   const digest = hash.digest("hex"); payloads.push({ path: targetRelative.replaceAll("\\", "/"), size, sha256: digest }); return { size, sha256: digest };
 }
 function readWorktreeFile(root, relative) {

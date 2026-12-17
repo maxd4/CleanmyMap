@@ -1,11 +1,12 @@
 import fs from "node:fs";
 import { StringDecoder } from "node:string_decoder";
+import { openRegularFileNoFollowSync } from "../ci/safe-paths.mjs";
 
 const DEFAULT_STREAM_THRESHOLD_BYTES = 128 * 1024 * 1024;
 const READ_CHUNK_BYTES = 4 * 1024 * 1024;
 
-function createJsonStreamCursor(filePath, chunkBytes = READ_CHUNK_BYTES) {
-  const fd = fs.openSync(filePath, "r");
+function createJsonStreamCursor(filePath, chunkBytes = READ_CHUNK_BYTES, descriptor) {
+  const fd = descriptor ?? openRegularFileNoFollowSync(filePath, { label: "quality index" }).descriptor;
   const buffer = Buffer.allocUnsafe(chunkBytes);
   const decoder = new StringDecoder("utf8");
   let text = "";
@@ -234,8 +235,8 @@ const ZONES_TOP_LEVEL_KEYS = new Set([
   "summary",
 ]);
 
-export function readQualityIndexForZones(filePath, { chunkBytes = READ_CHUNK_BYTES } = {}) {
-  const cursor = createJsonStreamCursor(filePath, chunkBytes);
+export function readQualityIndexForZones(filePath, { chunkBytes = READ_CHUNK_BYTES, descriptor } = {}) {
+  const cursor = createJsonStreamCursor(filePath, chunkBytes, descriptor);
   try {
     cursor.expect("{");
     cursor.skipWhitespace();
@@ -272,11 +273,12 @@ export function readQualityIndexForZones(filePath, { chunkBytes = READ_CHUNK_BYT
 }
 
 export function readQualityIndexInput(filePath, { streamThresholdBytes = DEFAULT_STREAM_THRESHOLD_BYTES } = {}) {
-  const size = fs.statSync(filePath).size;
-  if (size <= streamThresholdBytes) {
-    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+  const { descriptor, stat } = openRegularFileNoFollowSync(filePath, { label: "quality index" });
+  if (stat.size <= streamThresholdBytes) {
+    try { return JSON.parse(fs.readFileSync(descriptor, "utf8")); }
+    finally { fs.closeSync(descriptor); }
   }
-  return readQualityIndexForZones(filePath);
+  return readQualityIndexForZones(filePath, { descriptor });
 }
 
 const QUERY_TOP_LEVEL_KEYS = new Set([
