@@ -115,10 +115,10 @@ test("matrix across extensions, paths, responsibilities and real analyzer output
   assert.equal(webDataRuntimeRow.classification.nature, "executable");
   assert.equal(webDataRuntimeRow.tools.duplication.divergence, BLIND_SPOT_CODES.RUNTIME_CLASSIFIED_AS_FIXTURE_OR_DATA);
 
-  // Colocalized test helper must be flagged if duplication runtime scope includes it
+  // Colocalized test helper is properly excluded from duplication runtime scope
   const helperRow = report.files.find((f) => f.path === "apps/web/src/app/api/actions/route.test.helpers.ts");
   assert.equal(helperRow.classification.nature, "test-support");
-  assert.equal(helperRow.tools.duplication.divergence, BLIND_SPOT_CODES.TEST_HELPER_CLASSIFIED_AS_RUNTIME);
+  assert.equal(helperRow.tools.duplication.status, "EXCLUDED_JUSTIFIED");
 
   // Migrations and .d.ts must be EXCLUDED_JUSTIFIED for coverage and duplication
   const migrationRow = report.files.find((f) => f.path === "apps/web/supabase/migrations/20261201000000_init.sql");

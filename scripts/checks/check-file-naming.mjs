@@ -21,8 +21,8 @@ function extensionlessName(file) {
   return fileName(file).replace(/\.(?:[cm]?ts|tsx|[cm]?js|jsx|py|sql|json|ya?ml|mdx?|txt|toml|ini)$/, "");
 }
 
-function isTypeScriptFile(file) {
-  return /\.(?:[cm]?ts|tsx)$/.test(fileName(file));
+function isJsOrTsFile(file) {
+  return /\.(?:[cm]?[jt]sx?)$/.test(fileName(file));
 }
 
 function isPythonFile(file) {
@@ -108,12 +108,12 @@ export function classifyFile(file) {
   const classified = classifyRepositoryFile(normalized);
   if (classified.nature === "documentation") return "documentation";
   if (classified.nature === "migration") return "migrations SQL";
-  if (classified.isNextReserved && isTypeScriptFile(normalized)) return "Next reserved";
+  if (classified.isNextReserved && isJsOrTsFile(normalized)) return "Next reserved";
   if (classified.runtime === "python" && isPythonFile(normalized)) return "Python";
   if (classified.nature === "test-support") return "test support";
   if (classified.nature === "test") return "tests";
-  if (classified.nature === "configuration" || (isConfigFile(normalized) && !isTypeScriptFile(normalized))) return "config";
-  if (isTypeScriptFile(normalized)) return "TS/TSX";
+  if (classified.nature === "configuration" || (isConfigFile(normalized) && !isJsOrTsFile(normalized))) return "config";
+  if (isJsOrTsFile(normalized)) return "TS/TSX";
   if (name.endsWith(".sql")) return "SQL";
   return "other";
 }
@@ -122,13 +122,21 @@ function pythonNameIsValid(stem) {
   return /^_?[a-z0-9]+(?:_[a-z0-9]+)*$/.test(stem) || stem === "__init__";
 }
 
+function pythonTestNameIsValid(name, file) {
+  if (!/(?:^|\/)tests\//.test(normalizePath(file))) return true;
+  return /^(?:test_[a-z0-9_]+|[a-z0-9_]+_test|conftest|__init__)\.py$/.test(name);
+}
+
 function migrationNameIsValid(name) {
   return /^\d{14}_[a-z0-9]+(?:_[a-z0-9]+)*\.sql$/.test(name);
 }
 
 function testNameIsValid(name, file) {
-  return /^.+\.test\.(?:ts|tsx)$/.test(name)
-    || (normalizePath(file).startsWith("e2e/") && /^.+\.spec\.ts$/.test(name));
+  const testMatch = name.match(/^(.+)\.test\.(?:[cm]?[jt]sx?)$/);
+  if (testMatch) {
+    return classifyStyle(testMatch[1]) === "kebab-case";
+  }
+  return normalizePath(file).startsWith("e2e/") && /^.+\.spec\.(?:ts|mts|js|mjs)$/.test(name);
 }
 
 export function findNamingViolations(trackedFiles) {
@@ -141,13 +149,15 @@ export function findNamingViolations(trackedFiles) {
     if (category === "TS/TSX") {
       const observedStyle = classifyStyle(stem);
       if (observedStyle !== "kebab-case") violations.push({ path: file, rule: "ts-tsx-kebab-case", observedStyle });
-    } else if (category === "test support" && isTypeScriptFile(file)) {
+    } else if (category === "test support" && isJsOrTsFile(file)) {
       const observedStyle = classifyStyle(stem);
       if (observedStyle !== "kebab-case") violations.push({ path: file, rule: "test-support-kebab-case", observedStyle });
-    } else if (category === "tests" && isTypeScriptFile(file) && !testNameIsValid(name, file)) {
+    } else if (category === "tests" && isJsOrTsFile(file) && !testNameIsValid(name, file)) {
       violations.push({ path: file, rule: "test-suffix", observedStyle: "legacy-test-name" });
     } else if (category === "Python" && !pythonNameIsValid(stem)) {
       violations.push({ path: file, rule: "python-snake-case", observedStyle: classifyStyle(stem) });
+    } else if (category === "Python" && !pythonTestNameIsValid(name, file)) {
+      violations.push({ path: file, rule: "python-pytest-naming", observedStyle: "non-pytest-name" });
     } else if (category === "migrations SQL" && !migrationNameIsValid(name)) {
       violations.push({ path: file, rule: "supabase-timestamped-migration", observedStyle: "legacy-migration-name" });
     }
@@ -203,6 +213,18 @@ export function findNamingReviewCandidates(trackedFiles, baseline = {}) {
         rule: "generic-basename",
         blocking: false,
         reason: `basename '${stem}.ts' may hide the owning responsibility`,
+      });
+    }
+    if (
+      classifyFile(file) === "test support"
+      && /\.(?:test|tests)\.[^.]+\.(?:[cm]?[jt]sx?)$/.test(fileName(file))
+      && !/\.(?:test-helpers|test-fixtures|test-mocks)\.(?:[cm]?[jt]sx?)$/.test(fileName(file))
+    ) {
+      addReviewCandidate(candidates, {
+        path: file,
+        rule: "legacy-test-support-suffix",
+        blocking: false,
+        reason: "prefer module.test-helpers.<ext>, module.test-fixtures.<ext>, or module.test-mocks.<ext>",
       });
     }
   }

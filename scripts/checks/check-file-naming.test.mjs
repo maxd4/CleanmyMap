@@ -5,7 +5,14 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
 
-import { classifyFile, findNamingViolations, runNamingCheck, validateNaming } from "./check-file-naming.mjs";
+import {
+  classifyFile,
+  findNamingReviewCandidates,
+  findNamingViolations,
+  runNamingCheck,
+  summarizeTrackedFiles,
+  validateNaming,
+} from "./check-file-naming.mjs";
 
 function fixtureBaseline(exceptions = []) { return { version: 1, exceptions }; }
 
@@ -129,4 +136,58 @@ test("a removed support exception cannot allow a non-kebab support name to reapp
     baseline: fixtureBaseline(),
   });
   assert.deepEqual(result.newViolations.map(({ path: file }) => file), ["tests/support/NewHelper.ts"]);
+});
+
+test("enforces kebab-case, test-suffix, specialized test-support, and pytest conventions across .mjs/.cjs/.mts/.cts/.js/.py", () => {
+  const valid = findNamingViolations([
+    "scripts/checks/my-check.mjs",
+    "scripts/checks/my-check.test.mjs",
+    "scripts/checks/my-legacy.cjs",
+    "scripts/checks/my-legacy.test.cjs",
+    "apps/web/src/lib/helper.mts",
+    "apps/web/src/lib/helper.test.mts",
+    "apps/web/src/lib/common.cts",
+    "apps/web/src/lib/common.test.cts",
+    "apps/web/src/lib/actions/route.test-helpers.ts",
+    "apps/web/src/lib/actions/route.test-fixtures.ts",
+    "apps/web/src/lib/actions/route.test-mocks.ts",
+    "maintenance/python/tests/test_metrics.py",
+    "maintenance/python/tests/metrics_test.py",
+    "maintenance/python/tests/conftest.py",
+    "maintenance/python/tests/__init__.py",
+  ]);
+  assert.deepEqual(valid, []);
+
+  const invalid = findNamingViolations([
+    "scripts/checks/BadModule.mjs",
+    "scripts/checks/BadModule.cjs",
+    "apps/web/src/lib/bad_module.mts",
+    "apps/web/src/lib/BadTest.test.mjs",
+    "maintenance/python/tests/helper.py",
+    "maintenance/python/src/BadPython.py",
+  ]);
+  assert.deepEqual(invalid, [
+    { path: "apps/web/src/lib/bad_module.mts", rule: "ts-tsx-kebab-case", observedStyle: "snake_case" },
+    { path: "apps/web/src/lib/BadTest.test.mjs", rule: "test-suffix", observedStyle: "legacy-test-name" },
+    { path: "maintenance/python/src/BadPython.py", rule: "python-snake-case", observedStyle: "PascalCase" },
+    { path: "maintenance/python/tests/helper.py", rule: "python-pytest-naming", observedStyle: "non-pytest-name" },
+    { path: "scripts/checks/BadModule.cjs", rule: "ts-tsx-kebab-case", observedStyle: "PascalCase" },
+    { path: "scripts/checks/BadModule.mjs", rule: "ts-tsx-kebab-case", observedStyle: "PascalCase" },
+  ]);
+});
+
+test("findNamingReviewCandidates flags legacy test-support suffixes and summarizes categories", () => {
+  const files = [
+    "apps/web/src/app/api/actions/route.test.harness.ts",
+    "apps/web/src/app/api/actions/route.test-helpers.ts",
+    "apps/web/src/lib/utils.ts",
+  ];
+  const candidates = findNamingReviewCandidates(files, {});
+  assert.ok(candidates.some((c) => c.path === "apps/web/src/app/api/actions/route.test.harness.ts" && c.rule === "legacy-test-support-suffix"));
+  assert.ok(!candidates.some((c) => c.path === "apps/web/src/app/api/actions/route.test-helpers.ts" && c.rule === "legacy-test-support-suffix"));
+  assert.ok(candidates.some((c) => c.path === "apps/web/src/lib/utils.ts" && c.rule === "generic-basename"));
+
+  const summary = summarizeTrackedFiles(files);
+  assert.equal(summary["test support"], 2);
+  assert.equal(summary["TS/TSX"], 1);
 });

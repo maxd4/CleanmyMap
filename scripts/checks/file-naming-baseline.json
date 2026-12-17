@@ -3,26 +3,213 @@
   "reviewedRef": "732f0bc4f2dd9b25faa8e5e0bfc02e027384f48e",
   "audit": {
     "trackedFiles": 5050,
-    "tsTsxApplicative": { "kebabCase": 1943, "pascalCase": 13, "camelCase": 1, "exceptions": 1 },
-    "testsTsTsx": { "targetTestTsx": 1298, "historicalExceptions": 17 },
-    "testSupportTsTsx": { "kebabCase": 63, "other": 1 },
-    "python": { "pep8SnakeCase": 52 },
-    "migrationsSql": { "timestampedSnakeCase": 262 }
+    "tsTsxApplicative": {
+      "kebabCase": 1943,
+      "pascalCase": 13,
+      "camelCase": 1,
+      "exceptions": 1
+    },
+    "testsTsTsx": {
+      "targetTestTsx": 1298,
+      "historicalExceptions": 17
+    },
+    "testSupportTsTsx": {
+      "kebabCase": 63,
+      "other": 1
+    },
+    "python": {
+      "pep8SnakeCase": 52
+    },
+    "migrationsSql": {
+      "timestampedSnakeCase": 262
+    }
   },
   "exceptions": [
-    { "path": "apps/mobile/App.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical filename retained without mass rename" },
-    { "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepHarvest.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" },
-    { "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepIdentity.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" },
-    { "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepLocation.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "legacy PascalCase component retained for import compatibility" },
-    { "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepReview.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" },
-    { "path": "apps/web/src/components/gamification/GamificationCelebrationHost.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" },
-    { "path": "apps/web/src/components/gamification/GamificationToast.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" },
-    { "path": "apps/web/src/components/gamification/infinite-badges/BadgeModal.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" },
-    { "path": "apps/web/src/components/gamification/infinite-badges/InfiniteBadge.model.ts", "rule": "ts-tsx-kebab-case", "observedStyle": "exception", "reason": "historical filename retained without mass rename" },
-    { "path": "apps/web/src/components/gamification/infinite-badges/InfiniteBadge.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" },
-    { "path": "apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" },
-    { "path": "apps/web/src/components/gamification/infinite-badges/InfiniteBadgesPanel.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" },
-    { "path": "apps/web/src/components/gamification/infinite-badges/useInfiniteBadgeController.ts", "rule": "ts-tsx-kebab-case", "observedStyle": "camelCase", "reason": "historical filename retained without mass rename" },
-    { "path": "apps/web/src/components/map/ActionStoriesCarousel.tsx", "rule": "ts-tsx-kebab-case", "observedStyle": "PascalCase", "reason": "historical component filename retained without mass rename" }
+    {
+      "path": "apps/mobile/App.tsx",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "PascalCase",
+      "reason": "historical filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepHarvest.tsx",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "PascalCase",
+      "reason": "historical component filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepIdentity.tsx",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "PascalCase",
+      "reason": "historical component filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepLocation.tsx",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "PascalCase",
+      "reason": "legacy PascalCase component retained for import compatibility"
+    },
+    {
+      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepReview.tsx",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "PascalCase",
+      "reason": "historical component filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/gamification/GamificationCelebrationHost.tsx",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "PascalCase",
+      "reason": "historical component filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/gamification/GamificationToast.tsx",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "PascalCase",
+      "reason": "historical component filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/gamification/infinite-badges/BadgeModal.tsx",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "PascalCase",
+      "reason": "historical component filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/gamification/infinite-badges/InfiniteBadge.model.ts",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "exception",
+      "reason": "historical filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/gamification/infinite-badges/InfiniteBadge.tsx",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "PascalCase",
+      "reason": "historical component filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "PascalCase",
+      "reason": "historical component filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/gamification/infinite-badges/InfiniteBadgesPanel.tsx",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "PascalCase",
+      "reason": "historical component filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/gamification/infinite-badges/useInfiniteBadgeController.ts",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "camelCase",
+      "reason": "historical filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/map/ActionStoriesCarousel.tsx",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "PascalCase",
+      "reason": "historical component filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/actions/action-declaration/steps/ActionOrganizationalRelationsSection.behavior.test.tsx",
+      "rule": "test-suffix",
+      "observedStyle": "legacy-test-name",
+      "reason": "historical PascalCase test filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/actions/action-declaration/steps/ActionOrganizerTypeChoices.test.tsx",
+      "rule": "test-suffix",
+      "observedStyle": "legacy-test-name",
+      "reason": "historical PascalCase test filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepHarvest.test.tsx",
+      "rule": "test-suffix",
+      "observedStyle": "legacy-test-name",
+      "reason": "historical PascalCase test filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepIdentity.test.tsx",
+      "rule": "test-suffix",
+      "observedStyle": "legacy-test-name",
+      "reason": "historical PascalCase test filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepReview.test.tsx",
+      "rule": "test-suffix",
+      "observedStyle": "legacy-test-name",
+      "reason": "historical PascalCase test filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/gamification/GamificationCelebrationHost.behavior.test.tsx",
+      "rule": "test-suffix",
+      "observedStyle": "legacy-test-name",
+      "reason": "historical PascalCase test filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/gamification/GamificationToast.test.tsx",
+      "rule": "test-suffix",
+      "observedStyle": "legacy-test-name",
+      "reason": "historical PascalCase test filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/gamification/infinite-badges/InfiniteBadge.model.test.ts",
+      "rule": "test-suffix",
+      "observedStyle": "legacy-test-name",
+      "reason": "historical PascalCase test filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/gamification/infinite-badges/useInfiniteBadgeController.test.ts",
+      "rule": "test-suffix",
+      "observedStyle": "legacy-test-name",
+      "reason": "historical camelCase test filename retained without mass rename"
+    },
+    {
+      "path": "apps/web/src/components/map/ActionStoriesCarousel.test.ts",
+      "rule": "test-suffix",
+      "observedStyle": "legacy-test-name",
+      "reason": "historical PascalCase test filename retained without mass rename"
+    },
+    {
+      "path": "scripts/ci/pre_push_guard.test.mjs",
+      "rule": "test-suffix",
+      "observedStyle": "legacy-test-name",
+      "reason": "historical snake_case script test retained without mass rename"
+    },
+    {
+      "path": "scripts/ci/run_validation_mode.mjs",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "snake_case",
+      "reason": "historical snake_case script retained without mass rename"
+    },
+    {
+      "path": "scripts/ci/run_validation_mode.test.mjs",
+      "rule": "test-suffix",
+      "observedStyle": "legacy-test-name",
+      "reason": "historical snake_case script test retained without mass rename"
+    },
+    {
+      "path": "scripts/dev/session_bootstrap.mjs",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "snake_case",
+      "reason": "historical snake_case script retained without mass rename"
+    },
+    {
+      "path": "scripts/dev/update_session_memory.mjs",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "snake_case",
+      "reason": "historical snake_case script retained without mass rename"
+    },
+    {
+      "path": "scripts/dev/update_session_memory.test.mjs",
+      "rule": "test-suffix",
+      "observedStyle": "legacy-test-name",
+      "reason": "historical snake_case script test retained without mass rename"
+    },
+    {
+      "path": "scripts/media/resize_homepage.js",
+      "rule": "ts-tsx-kebab-case",
+      "observedStyle": "snake_case",
+      "reason": "historical snake_case script retained without mass rename"
+    }
   ]
 }

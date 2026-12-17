@@ -9,12 +9,12 @@ fichiers suivis par Git :
 
 | Surface | Convention actuelle |
 | --- | --- |
-| Fichiers applicatifs TS/TSX | `kebab-case`, avec les noms en plusieurs segments séparés par `.` conservés lorsqu’ils sont eux-mêmes en `kebab-case` (`route.shared.ts`, `feature.model.ts`) |
+| Fichiers applicatifs JS/TS | `kebab-case` sur `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, avec les noms multi-segments séparés par `.` conservés lorsqu'ils sont eux-mêmes en `kebab-case` (`route.shared.ts`, `feature.model.ts`) |
 | Symboles React, classes et types | `PascalCase` dans le code, indépendamment du nom de fichier |
 | Fonctions et variables TS | `camelCase` dans le code |
-| Tests exécutables TS/TSX | `<target>.test.ts` ou `<target>.test.tsx` ; les specs Playwright historiques sont baselinées |
-| Helpers, fixtures et scénarios de tests | classés séparément ; TypeScript en `kebab-case`, sans suffixe `.test` artificiel |
-| Python | modules PEP 8 en `snake_case` ; les modules privés `_name.py` sont valides |
+| Tests exécutables JS/TS | `<module>.test.<extension>` (`kebab-case`) sur `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs` ; les specs Playwright sous `e2e/` suivent `<module>.spec.<ts\|mts\|js\|mjs>` |
+| Helpers, fixtures et mocks colocalisés | `<module>.test-helpers.<ext>`, `<module>.test-fixtures.<ext>`, `<module>.test-mocks.<ext>` (`kebab-case`, sans suffixe terminal `.test.<ext>`) ; les supports partagés résident dans le répertoire de support propre au runtime |
+| Python | modules PEP 8 en `snake_case` (`_name.py` valide) et conventions `pytest` sous `tests/` (`test_*.py`, `*_test.py`, `conftest.py`) |
 | Migrations Supabase | `YYYYMMDDHHMMSS_snake_case.sql` |
 | Fichiers réservés Next.js | noms imposés (`page.tsx`, `route.ts`, `layout.tsx`, etc.), explicitement exemptés |
 | Configuration et documentation | classées et auditées, mais non soumises à une normalisation cosmétique dans ce lot |

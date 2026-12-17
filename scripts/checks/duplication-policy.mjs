@@ -233,6 +233,7 @@ export function isPathAdmissibleForDuplicationScope(filePath, scopeName) {
 
   if (scopeName === "fixtures/data") return true;
   if (scopeName === "runtime") {
+    if (nature === "test-support" || nature === "fixture" || nature === "static-data") return false;
     if (segments.some((seg) => ["__tests__", "tests", "mocks", "snapshots"].includes(seg))) return false;
     return true;
   }
