@@ -59,6 +59,24 @@ verre cassé, les médicaments et les déchets sanitaires restent applicables.
 La validation serveur signale une caractérisation supérieure au total lorsque
 les intervalles de mesure ne sont plus compatibles.
 
+## Offres documentées de filière mégots
+
+Le contrat public code-first `lib/waste/cigarette-butt-offers.ts` référence
+les identifiants de l'annuaire et de l'organisation publique existants.
+Il sépare opérateur, rôle, destination annoncée, conditions d'admission,
+modalités de remise, prix et preuve datée. Les prix non connus restent
+`null`, un devis ne signifie pas gratuit et l'enlèvement REP gratuit
+reste conditionnel au contrat de la collectivité. Les capacités annoncées
+par un fabricant sont commerciales, sans conversion scientifique implicite.
+Les sources consultées le 17 décembre 2026 sont des déclarations publiques,
+pas des devis signés ni une preuve de traitement. Aucune adresse
+professionnelle n'est considérée comme un dépôt autorisé.
+
+Le contrat ne crée ni annuaire, ni partenariat, ni commande, ni stockage
+de lots. Le choix de filière et son intégration aux interfaces restent
+distincts. Les conditions de reprise des mégots au sol sont inconnues tant
+qu'elles ne sont pas confirmées. Voir l'étude [Valorisation des mégots](../product/valorisation-megots.md).
+
 ## Persistance future
 
 La capacité actuelle ne nécessite pas de table : le registre code-first est la
