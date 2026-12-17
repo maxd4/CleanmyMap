@@ -1,8 +1,6 @@
 # Refonte du moteur de gamification (hors refonte UI)
 
-Les 10 tests et 6 sources candidats identiques aux owners publiés ont été retirés après les contrôles ciblés. Les sources encore nécessaires aux candidats restants restent conservées.
-
-**Statut : CANDIDATE / réception requise.** Sources runtime lues au SHA 492c24d9f6dc8b6220da5a8403b204ff529681b2, premier candidat publié à ce SHA ; BASE_FILES.json conserve les blobs exacts lus initialement à 2acc756a6e2994ed012965c23fe41bdc10ffda6f, inchangés sur les destinations. Ne pas imposer un checkout historique.
+**Statut : Réceptionné et publié sur `main` ; tous les candidats (`candidates/`) retirés.** L'ensemble des 56 fichiers candidats restants (extractions registre, classification, réconciliation/reçus, projection, reconstruction, Légendes territoriales, pagination bornée des preuves, parrainage et documentation) a été requalifié contre `main` : 14 étaient identiques au checkout courant et 42 étaient déjà intégrés et enrichis par les lots ultérieurs (`economy v3`, `engagement v2`, contributions collectives, élimination des cycles runtime et code mort). Suite `apps/web/src/lib/gamification` (`112` fichiers, `582` tests) et `typecheck` `PASS`. Les limites SQL/AuthZ historiques ci-dessous restent documentées sans activation implicite.
 
 ## Décisions et jalons
 
