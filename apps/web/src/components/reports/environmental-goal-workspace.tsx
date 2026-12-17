@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { GOAL_METRIC_SCALE, projectGoalMetricBalance, type GoalMetric } from "@/lib/environmental-impact-estimator/goal-balance-projection";
 import { EnvironmentalGoalRecognition } from "./environmental-goal-recognition";
 
 type Scope = { kind: "personal" } | { kind: "organization"; id: string };
@@ -25,8 +26,8 @@ type Balance = z.infer<typeof balance>;
 export const publicGoalSchema = goal.pick({ id: true, version: true, title: true, targets: true })
   .extend({ progress: metricValues.nullable() });
 const endpoint = "/api/environmental-goals";
-const scale = { wasteKg: 1_000_000, butts: 1 } as const;
-type Metric = keyof typeof scale;
+const scale = GOAL_METRIC_SCALE;
+type Metric = GoalMetric;
 function format(n: number, locale: "fr" | "en") {
   return new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "en-GB", { maximumFractionDigits: 6 }).format(n);
 }
@@ -85,12 +86,9 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
     window.addEventListener("environmental-goals-updated", reload);
     return () => { controller.abort(); window.removeEventListener("environmental-goals-updated", reload); };
   }, [org, revision, reload]);
-  const available = (metric: Metric) => {
-    const rows = data?.sources.filter(s => s.metric === metric) ?? [];
-    if (!data || rows.some(s => s.quantity === null)) return null;
-    return rows.reduce((n, s) => n + (s.quantity ?? 0), 0)
-      - data.goals.reduce((n, g) => n + (g.progress[metric] ?? 0), 0);
-  };
+  const metricBalance = (metric: Metric) => data
+    ? projectGoalMetricBalance(data.sources, data.goals, metric)
+    : { assigned: null, mobilized: 0, available: null, known: 0, unknown: 0 };
   async function confirm() {
     if (!confirmation || busy) return;
     setBusy(true);
@@ -133,13 +131,13 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
       <EnvironmentalGoalRecognition targets={g.targets} progress={g.progress} locale={locale} />
       {(["wasteKg","butts"] as const).map(metric => {
         const target = g.targets[metric]; const progress = g.progress[metric] ?? 0; const unit = metric === "wasteKg" ? "kg" : fr ? "mégots" : "butts";
-        const divisor = scale[metric]; const free = available(metric);
+        const divisor = scale[metric]; const balanceSummary = metricBalance(metric); const free = balanceSummary.available;
         return <div key={metric} className="space-y-1">
           <p>{unit} · {fr ? "Cible" : "Target"} {format((target ?? 0) / divisor, locale)} · {fr ? "Affecté" : "Allocated"} {format(progress / divisor, locale)}
             {" · "}{fr ? "Reste" : "Remaining"} {format(Math.max(0, (target ?? 0) - progress) / divisor, locale)}
             {" · "}{fr ? "Surplus" : "Surplus"} {format(Math.max(0, progress - (target ?? 0)) / divisor, locale)}</p>
           <p>{fr ? "Progression" : "Progress"} {target ? format(100 * progress / target, locale) + " %" : "NA"}</p>
-          <p>{fr ? "Solde mobilisable" : "Available balance"} {free === null ? "NA" : format(free / divisor, locale)}</p>
+          <p>{fr ? "Solde mobilisable" : "Available balance"} {free === null ? "NA" : format(free / divisor, locale)}{balanceSummary.unknown > 0 ? (fr ? ` (hors ${balanceSummary.unknown} action(s) inconnue(s))` : ` (excluding ${balanceSummary.unknown} unknown action(s))`) : ""}</p>
           <label>{fr ? "Quantité" : "Quantity"} <input type="number" min="0" step={metric === "wasteKg" ? ".000001" : "1"} value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
           <button type="button" disabled={busy || free === null || free <= 0} onClick={() => prepare(g.id, metric, false)}>{fr ? "Affecter une contribution" : "Allocate contribution"}</button>{" "}
           <button type="button" disabled={busy || free === null || free <= 0} onClick={() => prepare(g.id, metric, true)}>{fr ? "Mobiliser tout le solde" : "Allocate entire balance"}</button>

@@ -4,6 +4,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { readCollectionDistribution } from "@/lib/actions/participation/collection-distribution.server";
 import { resolveAiCollectionProjection } from "./ai-collection-projection";
 import { COLLECTION_SCIENCE_VERSION } from "./ai-cleanwalk-goal-solver-v2";
+import { projectGoalMetricBalance, toDisplayGoalMetricBalance } from "./goal-balance-projection";
 
 export const goalScope = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("personal") }).strict(),
@@ -37,17 +38,19 @@ function units(value: number | null | undefined, scale: number) {
 
 // Use the lot 2 projector for every source. Only this server can submit its
 // quantities to the SQL synchronization RPC.
-export async function syncGoalBalance(scope: GoalScope, actor: string, command: z.infer<typeof goalCommand> | null = null) {
+async function reconcileGoalBalanceWithViews(scope: GoalScope, actor: string, command: z.infer<typeof goalCommand> | null = null) {
   const client = getSupabaseServerClient(true);
   const { data, error } = scope.kind === "personal"
     ? await client.rpc("list_my_collection_distribution_actions", { p_actor: actor })
     : await client.rpc("list_collection_distribution_actions", { p_actor: actor, p_org: scope.id });
   check(error);
   const ids = z.array(z.string().uuid()).max(500).parse(data);
+  const views: Awaited<ReturnType<typeof readCollectionDistribution>>[] = [];
   const sources: { actionId: string; revision: string; decisions: Record<string, number>; wasteKg: number | null; butts: number | null }[] = [];
   for (let i = 0; i < ids.length; i += 4) {
-    const views = await Promise.all(ids.slice(i, i + 4).map(id => readCollectionDistribution(id, actor, scope.kind === "organization" ? scope.id : null, true)));
-    views.forEach((view, index) => {
+    const batch = await Promise.all(ids.slice(i, i + 4).map(id => readCollectionDistribution(id, actor, scope.kind === "organization" ? scope.id : null, true)));
+    views.push(...batch);
+    batch.forEach((view, index) => {
       const metric = (key: "wasteKg" | "butts") => {
         const p = view.projection[key];
         if (p.unassigned === null) return null;
@@ -64,18 +67,34 @@ export async function syncGoalBalance(scope: GoalScope, actor: string, command: 
     ...scopeArgs(scope, actor), sources, command,
   });
   check(result.error);
-  return result.data;
+  return { result: result.data, ids, views };
 }
 
-/** Read reconciled allocations in the same canonical units as the goal workspace. */
-export async function readGoalMobilization(scope: GoalScope, actor: string) {
-  const result = await syncGoalBalance(scope, actor);
-  const parsed = z.object({ goals: z.array(z.object({
+export async function syncGoalBalance(scope: GoalScope, actor: string, command: z.infer<typeof goalCommand> | null = null) {
+  return (await reconcileGoalBalanceWithViews(scope, actor, command)).result;
+}
+
+const reconciledBalanceSchema = z.object({
+  goals: z.array(z.object({
     progress: z.object({ wasteKg: z.number().nonnegative().optional(), butts: z.number().nonnegative().optional() }),
-  })) }).parse(result);
+  })),
+  sources: z.array(z.object({
+    metric: z.enum(["wasteKg", "butts"]),
+    quantity: z.number().int().nonnegative().nullable(),
+  })),
+});
+
+/** Reconcile sources and goal allocations in a single locked pass for distribution APIs. */
+export async function readReconciledCollectionBalance(scope: GoalScope, actor: string) {
+  const { result, ids, views } = await reconcileGoalBalanceWithViews(scope, actor, null);
+  const parsed = reconciledBalanceSchema.parse(result);
   return {
-    wasteKg: parsed.goals.reduce((sum, goal) => sum + (goal.progress.wasteKg ?? 0), 0) / 1_000_000,
-    butts: parsed.goals.reduce((sum, goal) => sum + (goal.progress.butts ?? 0), 0),
+    ids,
+    views,
+    metrics: {
+      wasteKg: toDisplayGoalMetricBalance(projectGoalMetricBalance(parsed.sources, parsed.goals, "wasteKg"), "wasteKg"),
+      butts: toDisplayGoalMetricBalance(projectGoalMetricBalance(parsed.sources, parsed.goals, "butts"), "butts"),
+    },
   };
 }
 

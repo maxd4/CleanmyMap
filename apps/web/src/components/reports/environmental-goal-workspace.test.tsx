@@ -47,4 +47,23 @@ describe("environmental goal balance", () => {
       command: { operation: "allocate", goalId: id, metric: "wasteKg", quantity: "all", reason: "Collecte validée" },
     });
   });
+
+  it("allows mobilizing known quantities while surfacing unknown actions", async () => {
+    const partialData = {
+      ...data,
+      sources: [
+        { metric: "wasteKg", quantity: 60000000 },
+        { metric: "wasteKg", quantity: null },
+        { metric: "butts", quantity: null },
+      ],
+    };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(partialData)));
+    vi.stubGlobal("fetch", fetchMock);
+    await act(async () => { root.render(<GoalBalance scope={{ kind: "personal" }} locale="fr" />); });
+    await act(async () => { await Promise.resolve(); });
+    expect(host.textContent).toContain("60 (hors 1 action(s) inconnue(s))");
+    const buttons = [...host.querySelectorAll("button")];
+    expect(buttons.find(b => b.textContent?.includes("Mobiliser tout"))?.disabled).toBe(false);
+    expect(buttons.filter(b => b.textContent?.includes("Mobiliser tout"))[1]?.disabled).toBe(true);
+  });
 });

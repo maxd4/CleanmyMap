@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({ rpc: vi.fn(), read: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc: mocks.rpc }) }));
 vi.mock("@/lib/actions/participation/collection-distribution.server", () => ({ readCollectionDistribution: mocks.read }));
-import { syncGoalBalance, GoalError } from "./environmental-goals.server";
+import { syncGoalBalance, readReconciledCollectionBalance, GoalError } from "./environmental-goals.server";
 
 const action = "00000000-0000-4000-8000-000000000001";
 const org = "00000000-0000-4000-8000-000000000002";
@@ -45,5 +45,36 @@ describe("goal source synchronization", () => {
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501" } });
     await expect(syncGoalBalance({ kind: "organization", id: org }, "outsider")).rejects.toMatchObject({ status: 403 });
     expect(GoalError).toBeDefined();
+  });
+
+  it("reconciles assigned, mobilized, and available in one pass and propagates revision conflicts", async () => {
+    const unknown = { ...source, wasteKg: null };
+    mocks.rpc.mockImplementation(async (name: string) => name.startsWith("list_")
+      ? { data: [action, "00000000-0000-4000-8000-000000000009"], error: null }
+      : {
+          data: {
+            goals: [{ progress: { wasteKg: 20_000_000, butts: 15 } }],
+            sources: [
+              { metric: "wasteKg", quantity: 90_000_000 },
+              { metric: "wasteKg", quantity: null },
+              { metric: "butts", quantity: 90 },
+            ],
+          },
+          error: null,
+        });
+    mocks.read
+      .mockResolvedValueOnce({ source, revision: "a".repeat(32), projection: projectCollectionDistribution(source) })
+      .mockResolvedValueOnce({ source: unknown, revision: "b".repeat(32), projection: projectCollectionDistribution(unknown) });
+
+    const reconciled = await readReconciledCollectionBalance({ kind: "organization", id: org }, "manager");
+    expect(reconciled.metrics.wasteKg).toEqual({ assigned: 90, mobilized: 20, available: 70, known: 1, unknown: 1 });
+    expect(reconciled.metrics.butts).toEqual({ assigned: 90, mobilized: 15, available: 75, known: 1, unknown: 0 });
+    expect(mocks.read).toHaveBeenCalledTimes(2);
+
+    mocks.rpc.mockImplementation(async (name: string) => name.startsWith("list_")
+      ? { data: [action], error: null }
+      : { data: null, error: { code: "PT409" } });
+    mocks.read.mockResolvedValueOnce({ source, revision: "a".repeat(32), projection: projectCollectionDistribution(source) });
+    await expect(readReconciledCollectionBalance({ kind: "personal" }, "member")).rejects.toMatchObject({ status: 409 });
   });
 });

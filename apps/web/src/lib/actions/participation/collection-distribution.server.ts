@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { GoalError, readReconciledCollectionBalance } from "@/lib/environmental-impact-estimator/environmental-goals.server";
 import { parseCollectionDistribution, CollectionDistributionError } from "./collection-distribution-snapshot";
 import type { DistributionDecision } from "./collection-distribution";
 
@@ -82,14 +83,14 @@ export async function setCollectionDistribution(input: {
 }
 
 export async function readOrganizationCollectionDistribution(actor: string, organizationId: string) {
-  const client = getSupabaseServerClient(true);
-  const { data, error } = await client.rpc("list_collection_distribution_actions", { p_actor: actor, p_org: organizationId });
-  check(error);
-  const ids = z.array(z.string().uuid()).max(500).parse(data);
-  const views: Awaited<ReturnType<typeof readCollectionDistribution>>[] = [];
-  for (let index = 0; index < ids.length; index += 4) {
-    views.push(...await Promise.all(ids.slice(index, index + 4).map(id => readCollectionDistribution(id, actor, organizationId, true))));
+  let reconciled: Awaited<ReturnType<typeof readReconciledCollectionBalance>>;
+  try {
+    reconciled = await readReconciledCollectionBalance({ kind: "organization", id: organizationId }, actor);
+  } catch (error) {
+    if (error instanceof GoalError) throw new CollectionDistributionError(error.status);
+    throw error;
   }
+  const { ids, views, metrics: reconciledMetrics } = reconciled;
   const metrics = (key: "wasteKg" | "butts") => {
     let organized: number | null = 0, coorganized: number | null = 0;
     for (const view of views) {
@@ -97,18 +98,20 @@ export async function readOrganizationCollectionDistribution(actor: string, orga
       if (view.organizationRole === "organizer") organized = physical === null || organized === null ? null : organized + physical;
       if (view.organizationRole === "coorganizer") coorganized = physical === null || coorganized === null ? null : coorganized + physical;
     }
-    let historical = 0, collective = 0, received = 0, internal = 0, external = 0, effective = 0, known = 0, unknown = 0;
+    let historical = 0, collective = 0, received = 0, internal = 0, external = 0, known = 0;
     for (const view of views) {
       const value = view.projection[key].organizations.get("org:" + organizationId);
-      if (view.projection[key].unassigned === null) { unknown++; continue; }
+      if (view.projection[key].unassigned === null) continue;
       if (!value) continue;
       known++; historical += value.historical; collective += value.collective; received += value.received;
-      internal += value.internal; external += value.external; effective += value.effective;
+      internal += value.internal; external += value.external;
     }
+    const balanced = reconciledMetrics[key];
     return { organized, coorganized, historical: known ? historical : null, collective: known ? collective : null,
       received: known ? received : null, internal: known ? internal : null, external: known ? external : null,
-      transferred: known ? historical - collective : null, effective: known ? effective : null, known, unknown,
-      mobilized: null, available: null };
+      transferred: known ? historical - collective : null, effective: balanced.assigned,
+      known: balanced.known, unknown: balanced.unknown,
+      mobilized: balanced.mobilized, available: balanced.available };
   };
   const contributors = new Set<string>();
   let participations = 0;
@@ -145,24 +148,25 @@ export async function readExternalCollectionParts(actor: string, organizationId:
 }
 
 export async function readPersonalCollectionDistribution(actor: string) {
-  const { data, error } = await getSupabaseServerClient(true).rpc("list_my_collection_distribution_actions", { p_actor: actor });
-  check(error);
-  const ids = z.array(z.string().uuid()).max(500).parse(data);
-  const views: Awaited<ReturnType<typeof readCollectionDistribution>>[] = [];
-  for (let index = 0; index < ids.length; index += 4) {
-    views.push(...await Promise.all(ids.slice(index, index + 4).map(id => readCollectionDistribution(id, actor, null, true))));
+  let reconciled: Awaited<ReturnType<typeof readReconciledCollectionBalance>>;
+  try {
+    reconciled = await readReconciledCollectionBalance({ kind: "personal" }, actor);
+  } catch (error) {
+    if (error instanceof GoalError) throw new CollectionDistributionError(error.status);
+    throw error;
   }
+  const { ids, views, metrics: reconciledMetrics } = reconciled;
   const metrics = (key: "wasteKg" | "butts") => {
-    let historical = 0, assigned = 0, known = 0, unknown = 0, assignedKnown = 0;
+    let historical = 0, known = 0;
     for (const view of views) {
       const person = view.source.participants.find(p => p.user_id === actor && p.participation_status === "confirmed");
       const value = person ? view.projection[key].historical.get(person.id) : undefined;
-      if (value === undefined || !person) { unknown++; continue; }
+      if (value === undefined || !person) continue;
       known++; historical += value;
-      if (view.projection[key].unassigned !== null) { assignedKnown++; assigned += view.projection[key].personal.get(person.id) ?? 0; }
     }
-    return { historical: known ? historical : null, assigned: assignedKnown ? assigned : null,
-      mobilized: null, available: null, known, unknown };
+    const balanced = reconciledMetrics[key];
+    return { historical: known ? historical : null, assigned: balanced.assigned,
+      mobilized: balanced.mobilized, available: balanced.available, known: balanced.known, unknown: balanced.unknown };
   };
   const history = views.flatMap((view, index) => {
     const person = view.source.participants.find(p => p.user_id === actor && p.participation_status === "confirmed");
