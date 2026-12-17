@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -12,7 +14,14 @@ import {
   evaluateCandidateFileCoverage,
   getApplicableCoverageMetrics,
 } from "./coverage-policy.mjs";
-import { DUPLICATION_IMPROVEMENT_TARGETS, evaluateReception, inferRuntimeScope, isInstrumentableRuntimeFile } from "./reception-gate.mjs";
+import {
+  DUPLICATION_IMPROVEMENT_TARGETS,
+  detectIdenticalNewTests,
+  evaluateReception,
+  inferRuntimeScope,
+  isInstrumentableRuntimeFile,
+} from "./reception-gate.mjs";
+import { runReceptionCheck } from "./check-reception.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SHA_A = "a".repeat(40);
@@ -188,8 +197,15 @@ test("reception refuses unauthorized exceptions and accepts owner-approved excep
       file: "scripts/reports/generate-coverage-reference.mjs",
       reason: "Legacy branch unreachable without hardware fixture",
       ownerApprovedBy: "Maxence",
-      approvalRef: "OWNER-ARB-2026-12-17",
+      approvalRef: "PR-2026",
     }],
+    duplication: {
+      proofSha: SHA_A,
+      proofStatus: "MEASURED",
+      newCloneFingerprints: 0,
+      identicalNewTests: 0,
+      unjustifiedModifiedFileClones: 0,
+    },
   });
 
   assert.equal(authorized.verdict, "TERMINÉ");
@@ -236,6 +252,13 @@ test("reception passes cleanly when all targets, scenarios, and proofs are satis
     scenarios: ["action_create_positive", "action_create_authz_denied", "python_utils_edge"],
     isCriticalFix: true,
     discriminatingProof: { verified: true, method: "before-after-characterization" },
+    duplication: {
+      proofSha: SHA_A,
+      proofStatus: "MEASURED",
+      newCloneFingerprints: 0,
+      identicalNewTests: 0,
+      unjustifiedModifiedFileClones: 0,
+    },
   });
 
   assert.equal(result.verdict, "TERMINÉ");
@@ -380,4 +403,349 @@ test("reception accepts clean joint coverage and duplication while exposing impr
   assert.equal(DUPLICATION_IMPROVEMENT_TARGETS.runtime.maxPercentage, 1.0);
   assert.equal(DUPLICATION_IMPROVEMENT_TARGETS.tests.maxPercentage, 3.0);
   assert.equal(DUPLICATION_IMPROVEMENT_TARGETS["fixtures/data"].maxNewClones, 0);
+});
+
+test("reception fails closed on empty duplication, missing proofSha, missing counters, 0/0 metrics, non-executed scenarios, and invented approvals", () => {
+  const base = {
+    candidateSha: SHA_A,
+    expectedCandidateSha: SHA_A,
+    expectedFiles: ["apps/web/src/lib/auth/session.ts"],
+    files: [{ path: "apps/web/src/lib/auth/session.ts", after: fullMetrics(95, 100) }],
+    scenarios: ["auth_session_valid"],
+  };
+
+  // 1. Empty duplication {}
+  assert.equal(evaluateReception({ ...base, duplication: {} }).verdict, "PARTIEL");
+  // 2. Missing duplication altogether (mandatory by default)
+  assert.equal(evaluateReception({ ...base }).verdict, "PARTIEL");
+  // 3. Missing proofSha
+  const missingSha = evaluateReception({
+    ...base,
+    duplication: { proofStatus: "MEASURED", newCloneFingerprints: 0, identicalNewTests: 0, unjustifiedModifiedFileClones: 0 },
+  });
+  assert.equal(missingSha.verdict, "PARTIEL");
+  assert.ok(missingSha.staleProofs.some((p) => p.code === "DUPLICATION_PROOF_MISSING_SHA"));
+
+  // 4. Missing counters (must not default to 0)
+  const missingCounters = evaluateReception({
+    ...base,
+    duplication: { proofSha: SHA_A, proofStatus: "MEASURED" },
+  });
+  assert.equal(missingCounters.verdict, "PARTIEL");
+  assert.ok(missingCounters.blockingReasons.includes("DUPLICATION_NOT_MEASURED"));
+
+  // 5. 0/0 coverage metrics on lines/statements
+  const zeroDenom = evaluateReception({
+    ...base,
+    files: [{ path: "apps/web/src/lib/auth/session.ts", after: fullMetrics(0, 0) }],
+    duplication: { proofSha: SHA_A, proofStatus: "MEASURED", newCloneFingerprints: 0, identicalNewTests: 0, unjustifiedModifiedFileClones: 0 },
+  });
+  assert.equal(zeroDenom.verdict, "PARTIEL");
+  assert.ok(zeroDenom.blockingReasons.includes("MISSING_METRICS"));
+
+  // 6. Scenario declared but NOT_RUN
+  const nonExecutedScenario = evaluateReception({
+    ...base,
+    scenarios: [{ id: "auth_session_valid", status: "NOT_RUN" }],
+    duplication: { proofSha: SHA_A, proofStatus: "MEASURED", newCloneFingerprints: 0, identicalNewTests: 0, unjustifiedModifiedFileClones: 0 },
+  });
+  assert.equal(nonExecutedScenario.verdict, "PARTIEL");
+  assert.ok(nonExecutedScenario.blockingReasons.includes("UNVALIDATED_CRITICAL_SCENARIOS"));
+
+  // 7. Invented owner approval (self-approver or invalid ref or not in registry)
+  const inventedApproval = evaluateReception({
+    ...base,
+    files: [{ path: "apps/web/src/lib/auth/session.ts", after: fullMetrics(50, 100) }],
+    exceptions: [{
+      file: "apps/web/src/lib/auth/session.ts",
+      reason: "Waived",
+      ownerApprovedBy: "agent",
+      approvalRef: "invented-ref",
+    }],
+    duplication: { proofSha: SHA_A, proofStatus: "MEASURED", newCloneFingerprints: 0, identicalNewTests: 0, unjustifiedModifiedFileClones: 0 },
+  });
+  assert.equal(inventedApproval.verdict, "PARTIEL");
+  assert.ok(inventedApproval.blockingReasons.includes("UNAUTHORIZED_EXCEPTIONS"));
+
+  const notInRegistry = evaluateReception({
+    ...base,
+    files: [{ path: "apps/web/src/lib/auth/session.ts", after: fullMetrics(50, 100) }],
+    exceptions: [{
+      file: "apps/web/src/lib/auth/session.ts",
+      reason: "Waived",
+      ownerApprovedBy: "Maxence",
+      approvalRef: "PR-999",
+    }],
+    approvedRegistry: [{ file: "apps/web/src/lib/other.ts", ownerApprovedBy: "Maxence", approvalRef: "PR-1" }],
+    duplication: { proofSha: SHA_A, proofStatus: "MEASURED", newCloneFingerprints: 0, identicalNewTests: 0, unjustifiedModifiedFileClones: 0 },
+  });
+  assert.equal(notInRegistry.verdict, "PARTIEL");
+  assert.ok(notInRegistry.blockingReasons.includes("UNAUTHORIZED_EXCEPTIONS"));
+});
+
+test("detectIdenticalNewTests catches strictly identical test bodies below jscpd thresholds", () => {
+  const duplicates = detectIdenticalNewTests({
+    testFiles: ["scripts/checks/a.test.mjs", "scripts/checks/b.test.mjs", "maintenance/python/tests/test_a.py"],
+    readFile: (rel) => {
+      if (rel.endsWith("a.test.mjs")) return 'test("first", () => { assert.equal(1 + 1, 2); });\n';
+      if (rel.endsWith("b.test.mjs")) return 'test("second", () => { assert.equal(1 + 1, 2); });\n';
+      return 'def test_one():\n    assert 1 == 1\ndef test_two():\n    assert 1 == 1\n';
+    },
+  });
+  assert.equal(duplicates.length, 2);
+  assert.equal(duplicates[0].fileA, "scripts/checks/a.test.mjs");
+  assert.equal(duplicates[0].fileB, "scripts/checks/b.test.mjs");
+  assert.equal(duplicates[1].titleA, "test_one");
+  assert.equal(duplicates[1].titleB, "test_two");
+});
+
+test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/unattested reports, and accepts authentic complete reports", () => {
+  const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-check-reception-cli-"));
+  try {
+    const git = (args) => execFileSync("git", args, { cwd: tmpRepo, encoding: "utf8" }).trim();
+    git(["init"]);
+    git(["config", "user.email", "test@example.com"]);
+    git(["config", "user.name", "Test"]);
+
+    fs.mkdirSync(path.join(tmpRepo, "apps/web/src/lib/actions"), { recursive: true });
+    fs.mkdirSync(path.join(tmpRepo, "scripts/checks"), { recursive: true });
+    fs.writeFileSync(path.join(tmpRepo, "apps/web/src/lib/actions/a.ts"), "export const a = 1;\n");
+    fs.writeFileSync(path.join(tmpRepo, "scripts/checks/duplication-justifications.json"), JSON.stringify({
+      schemaVersion: 1,
+      justifications: [{ scope: "runtime", fingerprint: "aaaaaaaaaaaaaaaa", classification: "KEEP_INTENTIONAL", reason: "ok", evidence: "x", reviewedRef: SHA_A }],
+    }));
+    fs.writeFileSync(path.join(tmpRepo, "scripts/checks/duplication-runtime-baseline.json"), JSON.stringify({
+      version: 1,
+      fingerprints: { "bbbbbbbbbbbbbbbb": 1 },
+    }));
+    git(["add", "."]);
+    git(["commit", "-m", "base"]);
+    const baseSha = git(["rev-parse", "HEAD"]);
+
+    // Second commit modifies a.ts and b.ts, plus adds identical tests
+    fs.writeFileSync(path.join(tmpRepo, "apps/web/src/lib/actions/a.ts"), "export const a = 2;\n");
+    fs.writeFileSync(path.join(tmpRepo, "apps/web/src/lib/actions/b.ts"), "export const b = 2;\n");
+    fs.writeFileSync(path.join(tmpRepo, "apps/web/src/lib/actions/a.test.ts"), 'it("t1", () => { expect(1).toBe(1); });\nit("t2", () => { expect(1).toBe(1); });\n');
+    git(["add", "."]);
+    git(["commit", "-m", "feat"]);
+    const headSha = git(["rev-parse", "HEAD"]);
+
+    // 1. Artificially reduced expectedFiles + omitted b.ts -> PARTIEL
+    const reducedReportPath = path.join(tmpRepo, "reduced.json");
+    fs.writeFileSync(reducedReportPath, JSON.stringify({
+      expectedFiles: ["apps/web/src/lib/actions/a.ts"],
+      scenarios: ["s1"],
+    }));
+    const reduced = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${baseSha}`, `--report=${reducedReportPath}`],
+    });
+    assert.equal(reduced.result.verdict, "PARTIEL");
+    assert.ok(reduced.result.blockingReasons.includes("ARTIFICIALLY_REDUCED_PERIMETER"));
+    assert.ok(reduced.result.blockingReasons.includes("OMITTED_FILES"));
+
+    // 2. Unattested covDup report (PUBLICATION_PROOF fails validation) + identical tests -> PARTIEL
+    const covDupPath = path.join(tmpRepo, "covdup.json");
+    fs.writeFileSync(covDupPath, JSON.stringify({
+      auditedSha: headSha,
+      status: "PASS",
+      measurementStatus: "MEASURED",
+      provenance: { duplication: { source: "PUBLICATION_PROOF" } },
+      files: [
+        {
+          path: "apps/web/src/lib/actions/a.ts",
+          runtime: "web",
+          instrumentable: true,
+          coverage: {
+            state: "MEASURED",
+            statements: { covered: 90, total: 100 },
+            lines: { covered: 90, total: 100 },
+            functions: { covered: 9, total: 10 },
+            branches: { covered: 18, total: 20 },
+          },
+          duplication: { fingerprints: ["bbbbbbbbbbbbbbbb"] }, // historical baseline fp
+        },
+        {
+          path: "apps/web/src/lib/actions/b.ts",
+          runtime: "web",
+          instrumentable: true,
+          coverage: { state: "NOT_MEASURED" },
+          duplication: { fingerprints: [] },
+        },
+      ],
+    }));
+    const reportScenariosPath = path.join(tmpRepo, "scenarios.json");
+    fs.writeFileSync(reportScenariosPath, JSON.stringify({ scenarios: ["s1"] }));
+    const unattested = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${baseSha}`, `--report=${reportScenariosPath}`, `--coverage-duplication-report=${covDupPath}`],
+      validateDupProof: () => { throw new Error("invalid proof"); },
+    });
+    assert.equal(unattested.result.verdict, "PARTIEL");
+    assert.ok(unattested.result.blockingReasons.includes("DUPLICATION_NOT_MEASURED"));
+    assert.ok(unattested.result.blockingReasons.includes("OMITTED_FILES")); // b.ts wasn't MEASURED
+    assert.ok(unattested.result.blockingReasons.includes("IDENTICAL_NEW_TESTS"));
+
+    // 3. Fix identical test, mark b.ts MEASURED, pass valid PUBLICATION_PROOF, historical clone bbbbbbbbbbbbbbbb allowed -> TERMINÉ
+    fs.writeFileSync(path.join(tmpRepo, "apps/web/src/lib/actions/a.test.ts"), 'it("t1", () => { expect(1).toBe(1); });\nit("t2", () => { expect(2).toBe(2); });\n');
+    git(["add", "apps/web/src/lib/actions/a.test.ts"]);
+    git(["commit", "-m", "fix test"]);
+    const finalSha = git(["rev-parse", "HEAD"]);
+    fs.writeFileSync(covDupPath, JSON.stringify({
+      auditedSha: finalSha,
+      status: "PASS",
+      measurementStatus: "MEASURED",
+      provenance: { duplication: { source: "PUBLICATION_PROOF" } },
+      files: [
+        {
+          path: "apps/web/src/lib/actions/a.ts",
+          runtime: "web",
+          instrumentable: true,
+          coverage: {
+            state: "MEASURED",
+            statements: { covered: 90, total: 100 },
+            lines: { covered: 90, total: 100 },
+            functions: { covered: 9, total: 10 },
+            branches: { covered: 18, total: 20 },
+          },
+          duplication: { fingerprints: ["bbbbbbbbbbbbbbbb"] },
+        },
+        {
+          path: "apps/web/src/lib/actions/b.ts",
+          runtime: "web",
+          instrumentable: true,
+          coverage: {
+            state: "MEASURED",
+            statements: { covered: 90, total: 100 },
+            lines: { covered: 90, total: 100 },
+            functions: { covered: 9, total: 10 },
+            branches: { covered: 18, total: 20 },
+          },
+          duplication: { fingerprints: [] },
+        },
+      ],
+    }));
+    const valid = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${baseSha}`, `--report=${reportScenariosPath}`, `--coverage-duplication-report=${covDupPath}`, "--strict"],
+      validateDupProof: () => ({ status: "PASS" }),
+    });
+    assert.equal(valid.result.verdict, "TERMINÉ");
+    assert.equal(valid.result.receptionStatus, "RECEPTIONNE");
+    assert.deepEqual(valid.result.blockingReasons, []);
+
+    // 4. JSCPD_SCOPED_RUN with a new non-baseline fingerprint -> NEW_CLONE_FINGERPRINTS & UNJUSTIFIED_MODIFIED_FILE_DUPLICATION
+    fs.writeFileSync(covDupPath, JSON.stringify({
+      auditedSha: finalSha,
+      status: "PASS",
+      measurementStatus: "MEASURED",
+      provenance: { duplication: { source: "JSCPD_SCOPED_RUN" } },
+      files: [
+        {
+          path: "apps/web/src/lib/actions/a.ts",
+          runtime: "web",
+          instrumentable: true,
+          coverage: {
+            state: "MEASURED",
+            statements: { covered: 90, total: 100 },
+            lines: { covered: 90, total: 100 },
+            functions: { covered: 9, total: 10 },
+            branches: { covered: 18, total: 20 },
+          },
+          duplication: { fingerprints: ["cccccccccccccccc"] },
+        },
+        {
+          path: "apps/web/src/lib/actions/b.ts",
+          runtime: "web",
+          instrumentable: true,
+          coverage: {
+            state: "MEASURED",
+            statements: { covered: 90, total: 100 },
+            lines: { covered: 90, total: 100 },
+            functions: { covered: 9, total: 10 },
+            branches: { covered: 18, total: 20 },
+          },
+          duplication: { fingerprints: [] },
+        },
+      ],
+    }));
+    const newFpRes = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${baseSha}`, `--report=${reportScenariosPath}`, `--coverage-duplication-report=${covDupPath}`, "--json"],
+    });
+    assert.equal(newFpRes.result.verdict, "PARTIEL");
+    assert.ok(newFpRes.result.blockingReasons.includes("NEW_CLONE_FINGERPRINTS"));
+    assert.ok(newFpRes.result.blockingReasons.includes("UNJUSTIFIED_MODIFIED_FILE_DUPLICATION"));
+
+    // 4b. --report with duplication object (without --coverage-duplication-report) still checks identical new tests from Git
+    const reportOnlyDupPath = path.join(tmpRepo, "report-only-dup.json");
+    fs.writeFileSync(reportOnlyDupPath, JSON.stringify({
+      coverage: {},
+      duplication: {
+        proofSha: headSha,
+        proofStatus: "PASS",
+        newCloneFingerprints: [],
+        identicalNewTests: [],
+        unjustifiedModifiedFileClones: [],
+      },
+    }));
+    const reportOnlyDupRes = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${baseSha}`, `--report=${reportOnlyDupPath}`],
+    });
+    assert.equal(reportOnlyDupRes.result.verdict, "PARTIEL");
+
+    // 5. Subprocess CLI invocation of check-reception.mjs (--strict exits non-zero when PARTIEL, --json prints valid JSON)
+    const realBaseSha = execFileSync("git", ["rev-parse", "HEAD~1"], { cwd: repositoryRoot, encoding: "utf8" }).trim();
+    const cliOut = execFileSync(process.execPath, [
+      path.join(repositoryRoot, "scripts/checks/check-reception.mjs"),
+      `--base-ref=${realBaseSha}`,
+      "--json",
+    ], { cwd: repositoryRoot, encoding: "utf8" });
+    const parsedCli = JSON.parse(cliOut);
+    assert.ok(["PARTIEL", "TERMINE"].includes(parsedCli.verdict));
+
+    const cliText = execFileSync(process.execPath, [
+      path.join(repositoryRoot, "scripts/checks/check-reception.mjs"),
+      `--base-ref=${realBaseSha}`,
+    ], { cwd: repositoryRoot, encoding: "utf8" });
+    assert.match(cliText, /RECEPTION_VERDICT:/);
+    assert.match(cliText, /DUPLICATION_STATUS:/);
+
+    assert.throws(
+      () => execFileSync(process.execPath, [
+        path.join(repositoryRoot, "scripts/checks/check-reception.mjs"),
+        `--base-ref=${realBaseSha}`,
+        `--report=${reportOnlyDupPath}`,
+        "--strict",
+      ], { cwd: repositoryRoot, encoding: "utf8" }),
+      (error) => error.status === 1
+    );
+
+    // 6. Invalid --report path exits 1 via main() catch; JSCPD_SCOPED_RUN source + missing baseline/justification files fail safely
+    assert.throws(
+      () => execFileSync(process.execPath, [
+        path.join(repositoryRoot, "scripts/checks/check-reception.mjs"),
+        `--base-ref=${realBaseSha}`,
+        `--report=${path.join(tmpRepo, "missing-report.json")}`,
+      ], { cwd: repositoryRoot, encoding: "utf8" }),
+      (error) => error.status === 1
+    );
+
+    fs.writeFileSync(path.join(tmpRepo, "scripts/checks/duplication-justifications.json"), "{invalid");
+    fs.rmSync(path.join(tmpRepo, "scripts/checks/duplication-runtime-baseline.json"), { force: true });
+    const scopedCovDupPath = path.join(tmpRepo, "cov-dup-scoped.json");
+    const scopedCovDup = JSON.parse(fs.readFileSync(covDupPath, "utf8"));
+    scopedCovDup.provenance = { duplication: { source: "JSCPD_SCOPED_RUN", status: "PASS", measurementStatus: "MEASURED" } };
+    scopedCovDup.files[0].duplication.fingerprints = [];
+    fs.writeFileSync(scopedCovDupPath, JSON.stringify(scopedCovDup));
+    const scopedRes = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${baseSha}`, "--current-ref=HEAD", `--report=${reportScenariosPath}`, `--coverage-duplication-report=${scopedCovDupPath}`],
+    });
+    assert.equal(scopedRes.result.duplication.status, "PASS");
+    assert.ok(!scopedRes.result.blockingReasons.includes("MISSING_DUPLICATION_PROOF"));
+  } finally {
+    fs.rmSync(tmpRepo, { recursive: true, force: true });
+  }
 });
