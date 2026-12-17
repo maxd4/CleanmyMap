@@ -3,6 +3,14 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import * as gitTools from "../ci/git-executable.mjs";
+import {
+  DIAGNOSTIC_MAX_RUNS_PER_TYPE,
+  DIAGNOSTIC_RETENTION_MS,
+  PUBLICATION_ARCHIVE_KEEP_RECENT_SHA_COUNT,
+  PUBLICATION_ARCHIVE_RETENTION_MS,
+  RAW_RETENTION_MS,
+} from "../ci/artifact-storage-policy.mjs";
+import { resolveReferencedArtifacts } from "../ci/artifact-references.mjs";
 import * as candidateLifecycle from "../ci/candidate-lifecycle.mjs";
 import * as safePathTools from "../ci/safe-paths.mjs";
 import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
@@ -13,14 +21,11 @@ const withArtifactLifecycleLock = candidateLifecycle.withArtifactLifecycleLock
   ?? candidateLifecycle.default?.withArtifactLifecycleLock;
 const getArtifactReservationSummary = candidateLifecycle.getArtifactReservationSummary
   ?? candidateLifecycle.default?.getArtifactReservationSummary;
+const reserveArtifactFamily = candidateLifecycle.reserveArtifactFamily
+  ?? candidateLifecycle.default?.reserveArtifactFamily;
 const assertSafeDirectoryRoot = safePathTools.assertSafeDirectoryRoot ?? safePathTools.default?.assertSafeDirectoryRoot;
 const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot ?? safePathTools.default?.resolvePathWithinRoot;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const RAW_RETENTION_MS = 7 * DAY_MS;
-const DIAGNOSTIC_RETENTION_MS = 30 * DAY_MS;
-const PUBLICATION_ARCHIVE_RETENTION_MS = 30 * DAY_MS;
-const PUBLICATION_ARCHIVE_KEEP_RECENT_SHA_COUNT = 3;
 const RAW_PLAYWRIGHT_PATHS = Object.freeze([
   "artifacts/playwright/results",
   "artifacts/playwright/report",
@@ -28,14 +33,7 @@ const RAW_PLAYWRIGHT_PATHS = Object.freeze([
 ]);
 const DIAGNOSTIC_ROOT = "artifacts/ci/playwright-diagnostics";
 const LEGACY_DIAGNOSTICS = Object.freeze(["artifacts/ci/playwright-diagnostic.json", "artifacts/ci/playwright-diagnostic-measure.json"]);
-const CANONICAL_REFERENCE_SOURCES = Object.freeze([
-  "documentation/operations/audits/validation-transverse-interactions-2026-08-29.md",
-]);
-const MAX_REFERENCE_FILES = 5_000;
-// Some durable run manifests are larger than a small report. Keep a generous
-// per-file and aggregate cap so references stay readable without unbounded IO.
-const MAX_REFERENCE_FILE_BYTES = 8 * 1024 * 1024;
-const MAX_REFERENCE_SCAN_BYTES = 128 * 1024 * 1024;
+const MAX_DIAGNOSTIC_BYTES = 8 * 1024 * 1024;
 
 function normalized(value) { return value.replaceAll("\\", "/"); }
 
@@ -230,129 +228,39 @@ function architectureAuditPlans(root, now, tracked, references, diagnostics, kee
   }).map((item) => ({ kind: "architecture-audit", paths: [item.relative], bytes: item.tree.bytes, fingerprints: [item.tree.fingerprint], files: item.tree.files.length }));
 }
 
-function referenceFiles(root) {
-  const validationRoot = path.join(root, "artifacts", "validation");
-  const roots = [validationRoot, path.join(root, "artifacts", "ci")];
-  const found = [];
-  let bytes = 0;
-  const visit = (absolute, depth) => {
-    if (found.length > MAX_REFERENCE_FILES) throw new Error("REFERENCE_SCAN_LIMIT");
+function compactDiagnosticType(root, relativePath) {
+  try {
+    const absolute = resolvePathWithinRoot(root, relativePath, { label: "compact diagnostic metadata" });
     const stat = fs.lstatSync(absolute);
-    if (stat.isSymbolicLink()) throw new Error("REFERENCE_SCAN_LINK");
-    if (stat.isFile()) {
-      if (/(?:manifest|proof|evidence|deploy|release|running|investigation|validation|diagnostic).*\.(?:json|md|txt)$/i.test(path.basename(absolute))) {
-        if (stat.size > MAX_REFERENCE_FILE_BYTES) throw new Error("REFERENCE_FILE_TOO_LARGE");
-        bytes += stat.size;
-        if (bytes > MAX_REFERENCE_SCAN_BYTES) throw new Error("REFERENCE_SCAN_BYTE_LIMIT");
-        found.push(absolute);
-      }
-      return;
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_DIAGNOSTIC_BYTES) {
+      return { valid: false, reason: "DIAGNOSTIC_FILE_UNSAFE_OR_TOO_LARGE" };
     }
-    if (!stat.isDirectory() || depth <= 0) return;
-    for (const entry of fs.readdirSync(absolute, { withFileTypes: true })) {
-      const child = path.join(absolute, entry.name);
-      if (entry.isSymbolicLink()) throw new Error("REFERENCE_SCAN_LINK");
-      if (entry.isDirectory() && (entry.name === "prepush-candidate" || entry.name === "playwright-next" || /-next(?:-target)?$/i.test(entry.name))) continue;
-      visit(child, depth - 1);
+    const parsed = JSON.parse(fs.readFileSync(absolute, "utf8"));
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { valid: false, reason: "DIAGNOSTIC_JSON_NOT_OBJECT" };
     }
-  };
-  for (const source of roots) {
-    if (!fs.existsSync(source)) continue;
-    assertSafeDirectoryRoot(source, { label: "artifact reference root" });
-    visit(source, 5);
-  }
-  for (const relative of CANONICAL_REFERENCE_SOURCES) {
-    let absolute;
-    try { absolute = resolvePathWithinRoot(root, relative, { label: "canonical artifact reference source" }); }
-    catch (error) { if (error?.code === "ENOENT") continue; throw error; }
-    let stat;
-    try { stat = fs.lstatSync(absolute); } catch (error) { if (error?.code === "ENOENT") continue; throw error; }
-    if (stat.isSymbolicLink() || !stat.isFile()) throw new Error("CANONICAL_REFERENCE_SOURCE_UNSAFE");
-    if (stat.size > MAX_REFERENCE_FILE_BYTES) throw new Error("REFERENCE_FILE_TOO_LARGE");
-    bytes += stat.size;
-    if (bytes > MAX_REFERENCE_SCAN_BYTES) throw new Error("REFERENCE_SCAN_BYTE_LIMIT");
-    found.push(absolute);
-    if (found.length > MAX_REFERENCE_FILES) throw new Error("REFERENCE_SCAN_LIMIT");
-  }
-  return [...new Set(found)];
-}
-
-function normalizedReferencePath(value) {
-  return value.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/{2,}/g, "/").toLocaleLowerCase("en-US");
-}
-
-function collectArtifactPathTokens(value, output) {
-  if (typeof value === "string") {
-    const matches = value.matchAll(/(?:^|[^A-Za-z0-9._~-])((?:\.\/)?artifacts[\\/][^\s"'`<>()[\]{}|,;]+)/gi);
-    for (const match of matches) {
-      const token = match[1].replace(/^\.\//, "").replace(/[.!?:]+$/g, "");
-      output.add(normalizedReferencePath(token));
+    const explicitType = typeof parsed.diagnosticType === "string" && parsed.diagnosticType.trim()
+      ? parsed.diagnosticType.trim()
+      : typeof parsed.type === "string" && parsed.type.trim()
+        ? parsed.type.trim()
+        : null;
+    if (explicitType) return { valid: true, type: explicitType };
+    if (typeof parsed.kind === "string" && parsed.kind.trim()) {
+      const scope = typeof parsed.execution?.scope === "string" && parsed.execution.scope.trim()
+        ? parsed.execution.scope.trim()
+        : "default";
+      return { valid: true, type: `${parsed.kind.trim()}:${scope}` };
     }
-  } else if (Array.isArray(value)) {
-    for (const entry of value) collectArtifactPathTokens(entry, output);
-  } else if (value && typeof value === "object") {
-    for (const [key, entry] of Object.entries(value)) {
-      collectArtifactPathTokens(key, output);
-      collectArtifactPathTokens(entry, output);
-    }
+    return { valid: true, type: "default" };
+  } catch (error) {
+    return { valid: false, reason: error instanceof Error ? error.message : String(error) };
   }
-}
-
-export function resolveReferencedArtifacts(root) {
-  const files = referenceFiles(root);
-  const paths = new Set();
-  for (const file of files) {
-    let text;
-    try { text = fs.readFileSync(file, "utf8"); }
-    catch { throw new Error("REFERENCE_READ_FAILED"); }
-    if (path.extname(file).toLowerCase() === ".json") {
-      let document;
-      try { document = JSON.parse(text); }
-      catch { throw new Error("REFERENCE_JSON_INVALID"); }
-      collectArtifactPathTokens(document, paths);
-    } else collectArtifactPathTokens(text, paths);
-  }
-  const referencedAncestors = new Set(paths);
-  for (const reference of paths) {
-    let separator = reference.lastIndexOf("/");
-    while (separator > 0) {
-      referencedAncestors.add(reference.slice(0, separator));
-      separator = reference.lastIndexOf("/", separator - 1);
-    }
-  }
-  return {
-    ambiguous: false,
-    paths,
-    includes(relativePath) {
-      const needle = normalizedReferencePath(relativePath);
-      if (referencedAncestors.has(needle)) return true;
-      let candidate = needle;
-      while (candidate) {
-        if (paths.has(candidate)) return true;
-        const separator = candidate.lastIndexOf("/");
-        if (separator < 0) break;
-        candidate = candidate.slice(0, separator);
-      }
-      return false;
-    },
-  };
-}
-
-const DEFAULT_DIAGNOSTIC_MAX_RUNS_PER_TYPE = 2;
-
-function diagnosticMaxRunsPerType() {
-  const policies = candidateLifecycle.ARTIFACT_FAMILY_POLICIES ?? candidateLifecycle.default?.ARTIFACT_FAMILY_POLICIES;
-  return policies?.ci?.typeRules?.diagnostics?.maximumRuns ?? DEFAULT_DIAGNOSTIC_MAX_RUNS_PER_TYPE;
-}
-
-function compactDiagnosticType(relativePath) {
-  const base = path.basename(relativePath, ".json");
-  const stripped = base.replace(/^local-\d+-[0-9a-f-]+-?/i, "").replace(/^[0-9a-f]{7,40}-?/i, "");
-  return stripped || "default";
 }
 
 function recordDeploymentProof(root, proof) {
-  if (!proof || typeof proof !== "object" || proof.verified !== true || typeof proof.sha !== "string" || !proof.sha.trim()) {
+  if (!proof || typeof proof !== "object" || proof.verified !== true
+    || typeof proof.sha !== "string" || !/^[0-9a-f]{40}$/i.test(proof.sha.trim())
+    || typeof proof.deploymentId !== "string" || !proof.deploymentId.trim()) {
     throw new Error("DEPLOYMENT_PROOF_INVALID");
   }
   const normalizedRoot = path.resolve(root);
@@ -362,26 +270,44 @@ function recordDeploymentProof(root, proof) {
   assertSafeDirectoryRoot(deployDir, { label: "deploy proof directory" });
   const currentPath = resolvePathWithinRoot(normalizedRoot, `${deployRelative}/vercel-production-proof.json`, { label: "current deploy proof" });
   const previousPath = resolvePathWithinRoot(normalizedRoot, `${deployRelative}/vercel-production-proof.previous.json`, { label: "previous deploy proof" });
-  return withArtifactLifecycleLock(normalizedRoot, () => {
-    let previous = null;
-    if (fs.existsSync(currentPath)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(currentPath, "utf8"));
-        if (parsed && parsed.verified === true && typeof parsed.sha === "string" && parsed.sha !== proof.sha) {
-          previous = parsed;
-        }
-      } catch { /* ignore unreadable prior proof; do not overwrite previous rollback proof */ }
-    }
-    if (previous) {
-      const prevTmp = path.join(deployDir, `.vercel-production-proof.previous.tmp-${process.pid}-${Date.now()}.json`);
-      fs.writeFileSync(prevTmp, `${JSON.stringify(previous, null, 2)}\n`, "utf8");
-      fs.renameSync(prevTmp, previousPath);
-    }
-    const currTmp = path.join(deployDir, `.vercel-production-proof.tmp-${process.pid}-${Date.now()}.json`);
-    fs.writeFileSync(currTmp, `${JSON.stringify(proof, null, 2)}\n`, "utf8");
-    fs.renameSync(currTmp, currentPath);
-    return { currentPath, previousPath: fs.existsSync(previousPath) ? previousPath : null };
-  });
+  const reservationId = String(proof.deploymentId).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 64) || proof.sha;
+  const reservation = typeof reserveArtifactFamily === "function"
+    ? reserveArtifactFamily({
+      repositoryRoot: normalizedRoot,
+      family: "ci",
+      type: "deploy-proof",
+      runId: reservationId,
+      outputPath: `artifacts/ci/deploy-proof/${reservationId}`,
+      maximumBytes: 64 * 1024,
+    })
+    : null;
+  try {
+    return withArtifactLifecycleLock(normalizedRoot, () => {
+      let previous = null;
+      if (fs.existsSync(currentPath)) {
+        try {
+          const parsed = JSON.parse(fs.readFileSync(currentPath, "utf8"));
+          if (parsed && parsed.verified === true && typeof parsed.sha === "string"
+            && (parsed.sha !== proof.sha || parsed.deploymentId !== proof.deploymentId)) {
+            previous = parsed;
+          }
+        } catch { /* ignore unreadable prior proof; do not overwrite previous rollback proof */ }
+      }
+      if (previous) {
+        const prevTmp = path.join(deployDir, `.vercel-production-proof.previous.tmp-${process.pid}-${Date.now()}.json`);
+        fs.writeFileSync(prevTmp, `${JSON.stringify(previous, null, 2)}\n`, "utf8");
+        fs.renameSync(prevTmp, previousPath);
+      }
+      const payload = `${JSON.stringify(proof, null, 2)}\n`;
+      if (Buffer.byteLength(payload, "utf8") > 64 * 1024) throw new Error("DEPLOYMENT_PROOF_TOO_LARGE");
+      const currTmp = path.join(deployDir, `.vercel-production-proof.tmp-${process.pid}-${Date.now()}.json`);
+      fs.writeFileSync(currTmp, payload, "utf8");
+      fs.renameSync(currTmp, currentPath);
+      return { currentPath, previousPath: fs.existsSync(previousPath) ? previousPath : null };
+    });
+  } finally {
+    if (reservation) reservation.release();
+  }
 }
 
 function inspectPlans({ root, now, tracked, references, processState, scope = "all", proofValidators, keepRecentShaCount = 3 }) {
@@ -432,7 +358,11 @@ function inspectPlans({ root, now, tracked, references, processState, scope = "a
       if (!tree.files.length) continue;
       if (isTracked(relative, tracked)) diagnostics.push(`COMPACT_DIAGNOSTIC_TRACKED:${relative}`);
       else if (references.includes(relative)) diagnostics.push(`COMPACT_DIAGNOSTIC_REFERENCED:${relative}`);
-      else unreferencedDiagnostics.push({ relative, tree, type: compactDiagnosticType(relative) });
+      else {
+        const typeInfo = compactDiagnosticType(root, relative);
+        if (!typeInfo.valid) diagnostics.push(`COMPACT_DIAGNOSTIC_UNVERIFIED:${relative}:${typeInfo.reason}`);
+        else unreferencedDiagnostics.push({ relative, tree, type: typeInfo.type });
+      }
     } catch (error) { diagnostics.push(`COMPACT_DIAGNOSTIC_PRESERVED:${relative}:${error.message}`); }
   }
   const diagnosticsByType = new Map();
@@ -444,7 +374,7 @@ function inspectPlans({ root, now, tracked, references, processState, scope = "a
   for (const items of diagnosticsByType.values()) {
     const sorted = items.toSorted((a, b) => b.tree.newestMtime - a.tree.newestMtime || a.relative.localeCompare(b.relative));
     sorted.forEach((item, index) => {
-      if (index < diagnosticMaxRunsPerType() && now - item.tree.newestMtime < DIAGNOSTIC_RETENTION_MS) {
+      if (index < DIAGNOSTIC_MAX_RUNS_PER_TYPE && now - item.tree.newestMtime < DIAGNOSTIC_RETENTION_MS) {
         diagnostics.push(`COMPACT_DIAGNOSTIC_YOUNGER_THAN_30D:${item.relative}`);
       } else {
         plans.push({ kind: "compact-diagnostic", paths: [item.relative], bytes: item.tree.bytes, fingerprints: [item.tree.fingerprint], files: item.tree.files.length });
@@ -540,4 +470,4 @@ export function pruneArtifactRetention({ root, apply = false, now = Date.now(), 
   return { ...report, plans: report.plans.filter((plan) => !deletedKeys.has(plan.paths.join("\0"))), deleted };
 }
 
-export { DEFAULT_DIAGNOSTIC_MAX_RUNS_PER_TYPE, DIAGNOSTIC_RETENTION_MS, PUBLICATION_ARCHIVE_KEEP_RECENT_SHA_COUNT, PUBLICATION_ARCHIVE_RETENTION_MS, RAW_RETENTION_MS, recordDeploymentProof };
+export { DIAGNOSTIC_MAX_RUNS_PER_TYPE, DIAGNOSTIC_RETENTION_MS, PUBLICATION_ARCHIVE_KEEP_RECENT_SHA_COUNT, PUBLICATION_ARCHIVE_RETENTION_MS, RAW_RETENTION_MS, recordDeploymentProof, resolveReferencedArtifacts };

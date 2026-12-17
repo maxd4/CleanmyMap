@@ -11,6 +11,8 @@ const QUALITY_EVIDENCE_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "checks"
 const QUALITY_AUDIT_POLICY_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "audits", "quality-audit-policy.mjs"), "utf8");
 const GIT_EXECUTABLE_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "ci", "git-executable.mjs"), "utf8");
 const CANDIDATE_LIFECYCLE_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "ci", "candidate-lifecycle.mjs"), "utf8");
+const ARTIFACT_STORAGE_POLICY_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "ci", "artifact-storage-policy.mjs"), "utf8");
+const ARTIFACT_REFERENCES_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "ci", "artifact-references.mjs"), "utf8");
 const SAFE_PATHS_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "ci", "safe-paths.mjs"), "utf8");
 
 function runGit(cwd, args) {
@@ -45,8 +47,9 @@ function runAudit({
   writeFileSync(join(auditsRoot, "quality-audit-policy.mjs"), QUALITY_AUDIT_POLICY_SOURCE);
   writeFileSync(join(ciRoot, "git-executable.mjs"), GIT_EXECUTABLE_SOURCE);
   writeFileSync(join(ciRoot, "candidate-lifecycle.mjs"), CANDIDATE_LIFECYCLE_SOURCE);
+  writeFileSync(join(ciRoot, "artifact-storage-policy.mjs"), ARTIFACT_STORAGE_POLICY_SOURCE);
+  writeFileSync(join(ciRoot, "artifact-references.mjs"), ARTIFACT_REFERENCES_SOURCE);
   writeFileSync(join(ciRoot, "safe-paths.mjs"), SAFE_PATHS_SOURCE);
-  writeFileSync(join(devRoot, "artifact-retention.mjs"), 'export function resolveReferencedArtifacts() { return { ambiguous: false, includes: () => false }; }\n');
 
   try {
     runGit(testRoot, ["init", "--quiet"]);

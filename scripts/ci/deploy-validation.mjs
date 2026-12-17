@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { gitExecutable } from "./git-executable.mjs";
+import { recordDeploymentProof } from "../dev/artifact-retention.mjs";
 import {
   dependencyGraphSnapshotsEqual,
   isDependencyAuditRelevantFile,
@@ -43,9 +44,16 @@ function dirtyWorktreeFiles(repositoryRoot, { includeUntracked = true } = {}) {
     { allowFailure: true },
   )
     .split(/\r?\n/)
-    .map((line) => line.slice(3).trim())
-    .filter(Boolean)
-    .map(normalizePath);
+    .filter((line) => line.length >= 4)
+    .filter((line) => {
+      const file = normalizePath(line.slice(3).trim());
+      if (line.startsWith("?? ") && (file.startsWith("artifacts/deploy/") || file.startsWith("artifacts/ci/deploy-proof/"))) {
+        return false;
+      }
+      return true;
+    })
+    .map((line) => normalizePath(line.slice(3).trim()))
+    .filter(Boolean);
 }
 
 function listDiffFiles(repositoryRoot, baseSha, candidateTreeSha) {
@@ -527,6 +535,8 @@ async function verifyPublicationReference({
   bootstrapUnverifiedProduction = false,
   allowUnpublishedCandidate = false,
   vercelClient,
+  persistDeploymentProof = true,
+  recordProof = recordDeploymentProof,
 } = {}) {
   const reference = normalizePublicationReference({ publicationReference, deploymentReference, deploymentProof });
   if (bootstrapUnverifiedProduction) {
@@ -600,6 +610,9 @@ async function verifyPublicationReference({
   } catch {
     return { valid: false, reference, reason: "DEPLOY_PUBLICATION_NOT_ANCESTOR" };
   }
+  if (persistDeploymentProof && repositoryRoot && typeof recordProof === "function") {
+    reference.recordedProof = recordProof(repositoryRoot, reference);
+  }
   return { valid: true, reference, reason: "DEPLOY_PUBLICATION_REFERENCE_VERIFIED" };
 }
 
@@ -625,6 +638,8 @@ export async function resolveDeployCandidate({
   allowDirtyCandidate = false,
   allowUnpublishedCandidate = false,
   allowedDirtyFiles = [],
+  persistDeploymentProof = true,
+  recordProof = recordDeploymentProof,
 } = {}) {
   const currentSha = git(repositoryRoot, ["rev-parse", "HEAD"], { allowFailure: true });
   const requestedSha = candidateSha || currentSha;
@@ -728,6 +743,8 @@ export async function resolveDeployCandidate({
     bootstrapUnverifiedProduction,
     allowUnpublishedCandidate,
     vercelClient,
+    persistDeploymentProof,
+    recordProof,
   });
   const verifiedPublication = publication;
   result.publicationReference = verifiedPublication.reference;

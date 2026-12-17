@@ -622,11 +622,14 @@ test("candidate creation refuses a junction in a validation parent", (t) => {
   } finally { cleanupFixture(root); cleanupFixture(external); }
 });
 
-test("exposes centralized 3 GiB / 10 GiB storage thresholds and 2-run diagnostic cap", () => {
-  assert.equal(ARTIFACT_STORAGE_LIMITS.targetInactiveBytes, 3 * 1024 ** 3);
-  assert.equal(ARTIFACT_STORAGE_LIMITS.blockInactiveBytes, 10 * 1024 ** 3);
-  assert.equal(ARTIFACT_STORAGE_LIMITS.minimumFreeBytesBeforeHeavyRun, 15 * 1024 ** 3);
-  assert.equal(ARTIFACT_STORAGE_LIMITS.maximumTemporaryRunBytes, 10 * 1024 ** 3);
-  assert.equal(ARTIFACT_STORAGE_LIMITS.stopRunBelowFreeBytes, 3 * 1024 ** 3);
-  assert.equal(ARTIFACT_FAMILY_POLICIES.ci.typeRules.diagnostics.maximumRuns, 2);
+test("artifact storage policy and lifecycle modules import independently without cycles", async () => {
+  const lifecycleSource = fs.readFileSync(path.resolve(import.meta.dirname, "candidate-lifecycle.mjs"), "utf8");
+  assert.doesNotMatch(lifecycleSource, /artifact-retention\.mjs/);
+  const policyMod = await import("./artifact-storage-policy.mjs");
+  const refsMod = await import("./artifact-references.mjs");
+  const retentionMod = await import("../dev/artifact-retention.mjs");
+  assert.equal(policyMod.ARTIFACT_STORAGE_LIMITS, ARTIFACT_STORAGE_LIMITS);
+  assert.equal(policyMod.ARTIFACT_FAMILY_POLICIES, ARTIFACT_FAMILY_POLICIES);
+  assert.equal(typeof refsMod.resolveReferencedArtifacts, "function");
+  assert.equal(typeof retentionMod.pruneArtifactRetention, "function");
 });

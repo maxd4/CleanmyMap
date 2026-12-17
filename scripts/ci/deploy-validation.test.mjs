@@ -944,3 +944,38 @@ test("DYNAMIC_CANDIDATE DEPLOY ignores foreign worktree changes while keeping pr
     removePathWithRetry(root, { recursive: true });
   }
 });
+
+test("resolveDeployCandidate records verified production proof and preserves previous rollback proof", async () => {
+  const root = makeRepository();
+  try {
+    commitWebChange(root, "first.tsx");
+    const sha1 = git(root, ["rev-parse", "HEAD"]);
+    commitWebChange(root, "second.tsx");
+    const sha2 = git(root, ["rev-parse", "HEAD"]);
+    commitWebChange(root, "third.tsx");
+    git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+
+    const first = await resolveDeployCandidate({
+      repositoryRoot: root,
+      deploymentReference: { sha: sha1, deploymentId: "dpl_first" },
+      deploymentProof: { ...proof(sha1), deploymentId: "dpl_first" },
+    });
+    assert.equal(first.valid, true);
+    const currentProof1 = JSON.parse(fs.readFileSync(path.join(root, "artifacts", "deploy", "vercel-production-proof.json"), "utf8"));
+    assert.equal(currentProof1.sha, sha1);
+    assert.equal(currentProof1.deploymentId, "dpl_first");
+
+    const second = await resolveDeployCandidate({
+      repositoryRoot: root,
+      deploymentReference: { sha: sha2, deploymentId: "dpl_second" },
+      deploymentProof: { ...proof(sha2), deploymentId: "dpl_second" },
+    });
+    assert.equal(second.valid, true);
+    const currentProof2 = JSON.parse(fs.readFileSync(path.join(root, "artifacts", "deploy", "vercel-production-proof.json"), "utf8"));
+    const previousProof = JSON.parse(fs.readFileSync(path.join(root, "artifacts", "deploy", "vercel-production-proof.previous.json"), "utf8"));
+    assert.equal(currentProof2.sha, sha2);
+    assert.equal(previousProof.sha, sha1);
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});

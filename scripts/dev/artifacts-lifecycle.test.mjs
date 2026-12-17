@@ -506,22 +506,73 @@ test("does not enumerate a candidate family through a junction", (t) => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(external, { recursive: true, force: true }); }
 });
 
-test("resumes and removes expired interrupted quarantine directories when no process is active", () => {
+test("resumes and removes expired interrupted quarantine directories with verifiable provenance and preserves ambiguous or referenced ones", () => {
   const root = fixture();
   try {
-    const quarantine = path.join(root, "artifacts", "validation", "prepush-candidate", "0123456789abcdef0123456789abcdef01234567", "..run-aborted.remove-0cd6627c-4dee-47fc-92d7-2c716ca8cae5");
-    fs.mkdirSync(quarantine, { recursive: true });
-    fs.writeFileSync(path.join(quarantine, "partial.bin"), "stale");
-    const oldTime = new Date(Date.now() - 48 * 60 * 60 * 1000);
-    fs.utimesSync(quarantine, oldTime, oldTime);
+    const key = "0123456789abcdef0123456789abcdef01234567";
+    const oldIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    const oldTime = new Date(oldIso);
+
+    // 1. Valid interrupted quarantine with verifiable marker
+    const validQuarantine = path.join(root, "artifacts", "validation", "prepush-candidate", key, "..run-aborted.remove-0cd6627c-4dee-47fc-92d7-2c716ca8cae5");
+    fs.mkdirSync(validQuarantine, { recursive: true });
+    fs.writeFileSync(path.join(validQuarantine, "partial.bin"), "stale");
+    fs.writeFileSync(path.join(validQuarantine, CANDIDATE_MARKER), JSON.stringify({
+      version: 1,
+      generated: true,
+      cleanupRequired: true,
+      family: "prepush-candidate",
+      key,
+      runId: ".run-aborted",
+      purpose: "prepush-candidate",
+      repositoryRoot: root,
+      materializedRoot: path.join(root, "artifacts", "validation", "prepush-candidate", key, ".run-aborted"),
+      createdAt: oldIso,
+      owner: { hostname: os.hostname(), pid: 999999 },
+    }));
+    fs.utimesSync(validQuarantine, oldTime, oldTime);
+
+    // 2. Ambiguous quarantine without marker -> must be preserved
+    const ambiguousQuarantine = path.join(root, "artifacts", "validation", "prepush-candidate", key, "..run-nomarker.remove-1cd6627c-4dee-47fc-92d7-2c716ca8cae5");
+    fs.mkdirSync(ambiguousQuarantine, { recursive: true });
+    fs.writeFileSync(path.join(ambiguousQuarantine, "partial.bin"), "keep");
+    fs.utimesSync(ambiguousQuarantine, oldTime, oldTime);
+
+    // 3. Valid marker, but original path is referenced -> must be preserved
+    const referencedQuarantine = path.join(root, "artifacts", "validation", "prepush-candidate", key, "..run-ref.remove-2cd6627c-4dee-47fc-92d7-2c716ca8cae5");
+    fs.mkdirSync(referencedQuarantine, { recursive: true });
+    fs.writeFileSync(path.join(referencedQuarantine, "partial.bin"), "keep-ref");
+    fs.writeFileSync(path.join(referencedQuarantine, CANDIDATE_MARKER), JSON.stringify({
+      version: 1,
+      generated: true,
+      cleanupRequired: true,
+      family: "prepush-candidate",
+      key,
+      runId: ".run-ref",
+      purpose: "prepush-candidate",
+      repositoryRoot: root,
+      materializedRoot: path.join(root, "artifacts", "validation", "prepush-candidate", key, ".run-ref"),
+      createdAt: oldIso,
+      owner: { hostname: os.hostname(), pid: 999999 },
+    }));
+    fs.utimesSync(referencedQuarantine, oldTime, oldTime);
+    const refDir = path.join(root, "artifacts", "validation", "proof");
+    fs.mkdirSync(refDir, { recursive: true });
+    fs.writeFileSync(path.join(refDir, "proof.json"), JSON.stringify({ source: `artifacts/validation/prepush-candidate/${key}/.run-ref` }));
 
     const activeRes = runArtifactsLifecycle({ root, apply: true, logger: () => {}, getProcessState: () => ({ known: true, active: true }) });
     assert.equal(activeRes.deleted.length, 0);
-    assert.equal(fs.existsSync(quarantine), true);
+    assert.equal(fs.existsSync(validQuarantine), true);
 
-    const cleanRes = runArtifactsLifecycle({ root, apply: true, logger: () => {}, getProcessState: () => ({ known: true, active: false }) });
+    const logs = [];
+    const cleanRes = runArtifactsLifecycle({ root, apply: true, logger: (msg) => logs.push(msg), getProcessState: () => ({ known: true, active: false }) });
     assert.equal(cleanRes.deleted.length, 1);
     assert.equal(cleanRes.deleted[0].family, "interrupted-cleanup");
-    assert.equal(fs.existsSync(quarantine), false);
+    assert.equal(fs.existsSync(validQuarantine), false);
+    assert.equal(fs.existsSync(ambiguousQuarantine), true);
+    assert.equal(fs.existsSync(referencedQuarantine), true);
+    assert.equal(cleanRes.diagnostics.some((d) => d.includes("INTERRUPTED_CLEANUP_AMBIGUOUS") && d.includes("run-nomarker")), true);
+    assert.equal(cleanRes.diagnostics.some((d) => d.includes("REFERENCED_CANDIDATE_PRESERVED") && d.includes("run-ref")), true);
+    assert.equal(logs.some((l) => l.includes("inactive=") && l.includes("total=")), true);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

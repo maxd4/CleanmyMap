@@ -393,5 +393,52 @@ test("atomically replaces deployment proof and keeps previous verified proof for
     assert.ok(res2.previousPath);
     assert.equal(JSON.parse(fs.readFileSync(res2.currentPath, "utf8")).sha, second.sha);
     assert.equal(JSON.parse(fs.readFileSync(res2.previousPath, "utf8")).sha, first.sha);
+
+    const sameShaNewDeploy = { version: 1, sha: second.sha, deploymentId: "dpl_3", verified: true };
+    const res3 = recordDeploymentProof(root, sameShaNewDeploy);
+    assert.equal(JSON.parse(fs.readFileSync(res3.currentPath, "utf8")).deploymentId, "dpl_3");
+    assert.equal(JSON.parse(fs.readFileSync(res3.previousPath, "utf8")).deploymentId, "dpl_2");
+
+    assert.throws(() => recordDeploymentProof(root, { verified: false, sha: second.sha, deploymentId: "dpl_4" }), /DEPLOYMENT_PROOF_INVALID/);
+    assert.throws(() => recordDeploymentProof(root, { verified: true, sha: "short", deploymentId: "dpl_4" }), /DEPLOYMENT_PROOF_INVALID/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("rotates compact diagnostics by canonical metadata and protects browser-anomalies/anomalies.json references", () => {
+  const root = fixture();
+  try {
+    const dir = path.join(root, "artifacts", "ci", "playwright-diagnostics", SHA);
+    fs.mkdirSync(dir, { recursive: true });
+    const now = Date.now();
+    const entries = [
+      { name: "11111111-1111-4111-8111-111111111111.json", ageMs: 1_000, body: JSON.stringify({ kind: "playwright-compact-diagnostic", execution: { scope: "PUBLIC" } }) },
+      { name: "22222222-2222-4222-8222-222222222222.json", ageMs: 2_000, body: JSON.stringify({ kind: "playwright-compact-diagnostic", execution: { scope: "PUBLIC" } }) },
+      { name: "33333333-3333-4333-8333-333333333333.json", ageMs: 3_000, body: JSON.stringify({ kind: "playwright-compact-diagnostic", execution: { scope: "PUBLIC" } }) },
+      { name: "44444444-4444-4444-8444-444444444444.json", ageMs: 4_000, body: JSON.stringify({ kind: "playwright-compact-diagnostic", execution: { scope: "PUBLIC" } }) },
+      { name: "55555555-5555-4555-8555-555555555555.json", ageMs: 5_000, body: JSON.stringify({ kind: "playwright-compact-diagnostic", execution: { scope: "AUTHENTICATED" } }) },
+      { name: "corrupted.json", ageMs: 6_000, body: "{invalid-json" },
+    ];
+    for (const item of entries) {
+      const target = path.join(dir, item.name);
+      fs.writeFileSync(target, item.body);
+      const ts = new Date(now - item.ageMs);
+      fs.utimesSync(target, ts, ts);
+    }
+    write(
+      root,
+      "documentation/operations/audits/browser-anomalies/anomalies.json",
+      JSON.stringify({ anomalies: [{ id: "BA-1", diagnosticPath: `artifacts/ci/playwright-diagnostics/${SHA}/${entries[3].name}` }] }),
+    );
+
+    const refs = resolveReferencedArtifacts(root);
+    assert.equal(refs.includes(`artifacts/ci/playwright-diagnostics/${SHA}/${entries[3].name}`), true);
+
+    const result = pruneArtifactRetention({ root, apply: true, getProcessState: () => processState, logger: () => {} });
+    assert.equal(result.deleted.length, 1);
+    assert.equal(result.deleted[0].paths[0].endsWith(entries[2].name), true);
+    assert.equal(fs.existsSync(path.join(dir, entries[3].name)), true);
+    assert.equal(fs.existsSync(path.join(dir, entries[4].name)), true);
+    assert.equal(fs.existsSync(path.join(dir, "corrupted.json")), true);
+    assert.equal(result.diagnostics.some((d) => d.includes("COMPACT_DIAGNOSTIC_UNVERIFIED") && d.includes("corrupted.json")), true);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

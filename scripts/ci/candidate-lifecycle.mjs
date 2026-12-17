@@ -5,7 +5,13 @@ import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import * as safePathTools from "./safe-paths.mjs";
 import * as gitTools from "./git-executable.mjs";
-import * as artifactRetention from "../dev/artifact-retention.mjs";
+import {
+  ARTIFACT_FAMILY_POLICIES,
+  ARTIFACT_STORAGE_LIMITS,
+  CANDIDATE_FAMILIES,
+  CANDIDATE_MARKER,
+} from "./artifact-storage-policy.mjs";
+import { resolveReferencedArtifacts } from "./artifact-references.mjs";
 
 const assertSafeDirectoryRoot = safePathTools.assertSafeDirectoryRoot ?? safePathTools.default?.assertSafeDirectoryRoot;
 const readFileNoFollowSync = safePathTools.readFileNoFollowSync ?? safePathTools.default?.readFileNoFollowSync;
@@ -14,40 +20,18 @@ const resolveLexicalPathWithinRoot = safePathTools.resolveLexicalPathWithinRoot 
 const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot ?? safePathTools.default?.resolvePathWithinRoot;
 const unlinkIfUnchangedSync = safePathTools.unlinkIfUnchangedSync ?? safePathTools.default?.unlinkIfUnchangedSync;
 const gitExecutable = gitTools.gitExecutable ?? gitTools.default?.gitExecutable;
-const resolveReferencedArtifacts = artifactRetention.resolveReferencedArtifacts
-  ?? artifactRetention.default?.resolveReferencedArtifacts;
 
-export const CANDIDATE_MARKER = ".cleanmymap-candidate.json";
-export const ARTIFACT_STORAGE_LIMITS = Object.freeze({
-  targetInactiveBytes: 3 * 1024 ** 3,
-  blockInactiveBytes: 10 * 1024 ** 3,
-  minimumFreeBytesBeforeHeavyRun: 15 * 1024 ** 3,
-  maximumTemporaryRunBytes: 10 * 1024 ** 3,
-  stopRunBelowFreeBytes: 3 * 1024 ** 3,
-});
-const MIB = 1024 ** 2;
-export const ARTIFACT_FAMILY_POLICIES = Object.freeze({
-  validation: { maximumRetainedBytes: 1024 * MIB, maximumActiveRunBytes: 10 * 1024 ** 3, retentionDays: 1, maximumRunsPerType: 1 },
-  ci: { maximumRetainedBytes: 768 * MIB, retentionDays: 7, maximumRunsPerType: 2, typeRules: { diagnostics: { retentionDays: 30, maximumRuns: 2 }, "quality-evidence": { maximumRuns: 32 }, "security-evidence": { maximumRuns: 32 } } },
-  playwright: { maximumRetainedBytes: 512 * MIB, retentionDays: 7, maximumRunsPerType: 2 },
-  "quality-audits": { maximumRetainedBytes: 512 * MIB, retentionDays: null, maximumRunsPerType: 2, retainRecentShaCount: 3, retainLatestComplete: true },
-  "coverage-publication": { maximumRetainedBytes: 768 * MIB, retentionDays: 30, maximumRunsPerType: 2, retainCurrentSha: true, retainRecentShaCount: 3 },
-  "duplication-publication": { maximumRetainedBytes: 256 * MIB, retentionDays: 30, maximumRunsPerType: 2 },
-  reports: { maximumRetainedBytes: 768 * MIB, retentionDays: 30, maximumRunsPerType: 3 },
-  logs: { maximumRetainedBytes: 512 * MIB, retentionDays: 7, maximumRunsPerType: null, maximumFileBytes: 32 * MIB, maximumTypeBytes: 128 * MIB },
-  backups: { maximumRetainedBytes: 1024 * MIB, retentionDays: null, protected: true },
-  exports: { maximumRetainedBytes: 1024 * MIB, retentionDays: 30, maximumRunsPerType: 3 },
-});
+export {
+  ARTIFACT_FAMILY_POLICIES,
+  ARTIFACT_STORAGE_LIMITS,
+  CANDIDATE_FAMILIES,
+  CANDIDATE_MARKER,
+};
 const ARTIFACT_RESERVATION_DIRECTORY = ".artifact-reservations";
 const ARTIFACT_LIFECYCLE_LOCK_WAIT_TIMEOUT_MS = 120_000;
 const ARTIFACT_LIFECYCLE_LOCK_POLL_INTERVAL_MS = 50;
 const VALIDATION_ROOT = ["artifacts", "validation"];
 const heldLifecycleLocks = new Set();
-export const CANDIDATE_FAMILIES = Object.freeze({
-  PREPUSH: "prepush-candidate",
-  PLAYWRIGHT_NEXT: "playwright-next",
-  SUPABASE_INSPECTION: "supabase-inspection",
-});
 
 export function getArtifactFreeBytes(root) {
   try {
