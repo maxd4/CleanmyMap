@@ -279,7 +279,7 @@
       "image-size": "file:apps/mobile/vendor/image-size"
     },
     "@babel/core": "7.29.7",
-    "dompurify": "3.4.18",
+    "dompurify": "3.5.1",
     "fast-uri": "3.1.9",
     "ajv": {
       "fast-uri": "3.1.9"
