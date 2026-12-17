@@ -5,7 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ChatChannelType } from "@/lib/chat/channels";
 import type { ChatTopicId } from "./discussion-guidance";
 import type { ChatTopicPresentationGroup } from "@/lib/chat/topic-presentation";
-import type { ActionListItem } from "@/lib/actions/types";
+import type { ActionDiscussionItem } from "./hooks/use-chat-action-discussions";
 import { ChatSidebarContent } from "./chat-sidebar-sections";
 
 export type ChatSidebarChannel = {
@@ -37,7 +37,7 @@ type ChatSidebarProps = {
   topics: ChatSidebarTopic[];
   tone?: "light" | "dark";
   presentation?: "default" | "messagerie";
-  actionItems?: ActionListItem[];
+  actionItems?: ActionDiscussionItem[];
   activeActionId?: string | null;
   actionLoading?: boolean;
   actionError?: string | null;

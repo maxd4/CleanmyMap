@@ -144,19 +144,41 @@ describe("chat action discussions", () => {
     expect(cancelledItem?.contract?.metadata.preparationData?.actionTitle).toBe("Action annulée");
     expect(unknownItem?.volunteers_count).toBeNull();
     expect(unknownItem?.duration_minutes).toBeNull();
+    expect(unknownItem?.contract?.metadata.durationMinutes).toBeNull();
     expect(unknownItem?.association_name).toBeNull();
   });
 
   it("supports explicit keyset continuation beyond 500 items and resets on account or role switch", async () => {
-    const firstItems = Array.from({ length: 50 }, (_, idx) => item(`item-${idx}`, "2025-06-01", "2025-06-01T00:00:00Z"));
-    const nextCursor = { updatedAt: "2025-06-01T00:00:00Z", id: "conv-49" };
-    const page2Row = rpcRow("beyond-page-1", "2099-05-01");
-    const mock = createSupabaseRpcMock([
-      { data: { items: [page2Row], nextCursor: null }, error: null },
-    ]);
+    const firstItems = Array.from({ length: 50 }, (_, idx) => item(`item-0-${idx}`, "2025-06-01", "2025-06-01T00:00:00Z"));
+    const nextPages: Array<{
+      data: { items: unknown[]; nextCursor: { updatedAt: string; id: string } | null };
+      error: null;
+    }> = Array.from({ length: 9 }, (_, pageOffset) => {
+      const pageNum = pageOffset + 1;
+      return {
+        data: {
+          items: Array.from({ length: 50 }, (_, idx) => rpcRow(`item-${pageNum}-${idx}`, "2025-06-01")),
+          nextCursor: { updatedAt: "2025-06-01T00:00:00Z", id: `conv-${pageNum}-49` },
+        },
+        error: null,
+      };
+    });
+    nextPages.push({
+      data: {
+        items: Array.from({ length: 20 }, (_, idx) =>
+          rpcRow(idx === 19 ? "beyond-500-item" : `item-10-${idx}`, idx === 19 ? "2099-05-01" : "2025-06-01"),
+        ),
+        nextCursor: null,
+      },
+      error: null,
+    });
+    const mock = createSupabaseRpcMock(nextPages);
 
     let state!: ReturnType<typeof useChatActionDiscussions>;
-    let swrData: ActionDiscussionsPage = { items: firstItems, nextCursor };
+    let swrData: ActionDiscussionsPage = {
+      items: firstItems,
+      nextCursor: { updatedAt: "2025-06-01T00:00:00Z", id: "conv-0-49" },
+    };
     const mutate = vi.fn(async () => swrData);
     mocks.swr.mockImplementation(() => ({
       data: swrData,
@@ -176,14 +198,12 @@ describe("chat action discussions", () => {
     expect(state.isTruncated).toBe(true);
     expect(state.items).toHaveLength(50);
 
-    await act(async () => { await state.loadMore(); });
-    expect(mock.rpc).toHaveBeenCalledWith("list_authorized_action_discussions", {
-      p_before_updated_at: nextCursor.updatedAt,
-      p_before_id: nextCursor.id,
-      p_limit: ACTION_CONVERSATIONS_PAGE_SIZE,
-    });
-    expect(state.items).toHaveLength(51);
-    expect(state.items[0]?.id).toBe("beyond-page-1");
+    for (let page = 1; page <= 10; page += 1) {
+      await act(async () => { await state.loadMore(); });
+    }
+    expect(mock.rpc).toHaveBeenCalledTimes(10);
+    expect(state.items).toHaveLength(520);
+    expect(state.items[0]?.id).toBe("beyond-500-item");
     expect(state.hasMore).toBe(false);
     expect(state.isTruncated).toBe(false);
 
@@ -194,7 +214,74 @@ describe("chat action discussions", () => {
     expect(state.hasMore).toBe(false);
 
     act(() => tree.unmount());
-  });
+  }, 15_000);
+
+  it("invalidates memorized continuation on SWR revalidation and ignores late loadMore responses after refresh", async () => {
+    let resolveLate!: (value: { data: unknown; error: unknown }) => void;
+    const latePromise = new Promise<{ data: unknown; error: unknown }>((resolve) => {
+      resolveLate = resolve;
+    });
+    let callCount = 0;
+    const rpc = vi.fn(async () => {
+      callCount += 1;
+      if (callCount === 1) {
+        return {
+          data: {
+            items: [rpcRow("revoked-after-reval", "2025-05-01")],
+            nextCursor: null,
+          },
+          error: null,
+        };
+      }
+      return latePromise;
+    });
+    const supabase = { rpc } as never;
+
+    let swrData: ActionDiscussionsPage = {
+      items: [item("page0-1", "2025-06-01", "2025-06-01T00:00:00Z")],
+      nextCursor: { updatedAt: "2025-06-01T00:00:00Z", id: "conv-page0" },
+    };
+    const mutate = vi.fn(async () => swrData);
+    mocks.swr.mockImplementation(() => ({
+      data: swrData,
+      error: undefined,
+      isLoading: false,
+      mutate,
+    }));
+
+    let state!: ReturnType<typeof useChatActionDiscussions>;
+    function Probe({ userId = "member-1" }: { userId?: string }) {
+      state = useChatActionDiscussions(true, userId, "benevole", supabase);
+      return null;
+    }
+
+    let tree!: ReturnType<typeof create>;
+    act(() => { tree = create(createElement(Probe)); });
+    await act(async () => { await state.loadMore(); });
+    expect(state.items.map((entry) => entry.id)).toEqual(["page0-1", "revoked-after-reval"]);
+
+    // SWR revalidates with updated page0 metadata and without the revoked discussion.
+    swrData = {
+      items: [item("page0-1", "2025-06-02", "2025-06-02T00:00:00Z", "cancelled")],
+      nextCursor: { updatedAt: "2025-06-02T00:00:00Z", id: "conv-page0-new" },
+    };
+    act(() => { tree.update(createElement(Probe)); });
+    expect(state.items.map((entry) => ({ id: entry.id, status: entry.status }))).toEqual([
+      { id: "page0-1", status: "cancelled" },
+    ]);
+
+    // Trigger loadMore, then refresh before it resolves; late response must be ignored.
+    let pendingLoad!: Promise<void>;
+    act(() => { pendingLoad = state.loadMore(); });
+    await act(async () => { await state.refresh(); });
+    await act(async () => {
+      resolveLate({ data: { items: [rpcRow("stale-late-item", "2025-01-01")], nextCursor: null }, error: null });
+      await pendingLoad;
+    });
+    expect(state.items.some((entry) => entry.id === "stale-late-item")).toBe(false);
+
+    act(() => tree.unmount());
+  }, 15_000);
 
   it("handles RPC errors, invalid payloads, and loadMore failures safely", async () => {
     const mock = createSupabaseRpcMock([
@@ -206,8 +293,12 @@ describe("chat action discussions", () => {
 
     let state!: ReturnType<typeof useChatActionDiscussions>;
     const failMock = createSupabaseRpcMock([{ data: null, error: new Error("Timeout") }]);
+    const swrPage: ActionDiscussionsPage = {
+      items: [item("a1", "2025-01-01", "2025-01-01T00:00:00Z")],
+      nextCursor: { updatedAt: "2025-01-01T00:00:00Z", id: "c1" },
+    };
     mocks.swr.mockImplementation(() => ({
-      data: { items: [item("a1", "2025-01-01", "2025-01-01T00:00:00Z")], nextCursor: { updatedAt: "2025-01-01T00:00:00Z", id: "c1" } },
+      data: swrPage,
       error: undefined,
       isLoading: false,
       mutate: vi.fn(),
@@ -222,5 +313,5 @@ describe("chat action discussions", () => {
     expect(state.error).toBe("Timeout");
     expect(state.hasMore).toBe(true);
     act(() => tree.unmount());
-  });
+  }, 15_000);
 });

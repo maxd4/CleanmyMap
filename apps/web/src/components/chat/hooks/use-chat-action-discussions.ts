@@ -14,6 +14,17 @@ export type ActionDiscussionCursor = {
   id: string;
 };
 
+type ActionListContract = NonNullable<ActionListItem["contract"]>;
+
+export type ActionDiscussionItem = Omit<ActionListItem, "duration_minutes" | "contract"> & {
+  duration_minutes: number | null;
+  contract?: Omit<ActionListContract, "metadata"> & {
+    metadata: Omit<ActionListContract["metadata"], "durationMinutes"> & {
+      durationMinutes: number | null;
+    };
+  };
+};
+
 type ProjectedActionDiscussionRow = {
   conversationId?: string;
   updatedAt?: string;
@@ -37,11 +48,11 @@ type ProjectedActionDiscussionRow = {
 
 /** Keyset-paginated response returned by list_authorized_action_discussions. */
 export type ActionDiscussionsPage = {
-  items: ActionListItem[];
+  items: ActionDiscussionItem[];
   nextCursor: ActionDiscussionCursor | null;
 };
 
-function toProjectedActionListItem(row: ProjectedActionDiscussionRow): ActionListItem {
+function toProjectedActionListItem(row: ProjectedActionDiscussionRow): ActionDiscussionItem {
   const hasTemporalOrTitle =
     row.eventStartTime != null ||
     row.eventEndTime != null ||
@@ -62,7 +73,7 @@ function toProjectedActionListItem(row: ProjectedActionDiscussionRow): ActionLis
     waste_kg: null,
     cigarette_butts: null,
     volunteers_count: row.volunteersCount ?? null,
-    duration_minutes: (row.durationMinutes ?? null) as never,
+    duration_minutes: row.durationMinutes ?? null,
     notes: null,
     status: row.status,
     published_at: row.publishedAt ?? null,
@@ -105,7 +116,7 @@ function toProjectedActionListItem(row: ProjectedActionDiscussionRow): ActionLis
               wasteKg: null,
               cigaretteButts: null,
               volunteersCount: row.volunteersCount ?? null,
-              durationMinutes: row.durationMinutes ?? 0,
+              durationMinutes: row.durationMinutes ?? null,
               manualDrawing: null,
             },
           },
@@ -115,26 +126,32 @@ function toProjectedActionListItem(row: ProjectedActionDiscussionRow): ActionLis
 }
 
 export function mergePublishedActionItems(
-  groups: readonly (readonly ActionListItem[])[],
-): ActionListItem[] {
-  const byId = new Map<string, ActionListItem>();
+  groups: readonly (readonly ActionDiscussionItem[])[],
+): ActionDiscussionItem[] {
+  const byId = new Map<string, ActionDiscussionItem>();
   for (const item of groups.flat()) {
     if (!item.published_at) continue;
     byId.set(item.id, item);
   }
   const now = new Date();
-  const entries = [...byId.values()].map((item) => ({
-    item,
-    future: isActionStartInFuture(
-      {
-        action_date: item.action_date,
-        event_start_time: item.contract?.dates.eventStartTime ?? null,
-        action_timezone: item.contract?.dates.actionTimezone,
-        event_start_at: item.contract?.dates.eventStartAt,
-      },
-      now,
-    ),
-  }));
+  const nowMs = now.getTime();
+  const twoDaysMs = 2 * 86_400_000;
+  const entries = [...byId.values()].map((item) => {
+    const parsedDayMs = Date.parse(`${item.action_date}T00:00:00Z`);
+    const future =
+      Number.isFinite(parsedDayMs) && Math.abs(parsedDayMs - nowMs) > twoDaysMs
+        ? parsedDayMs > nowMs
+        : isActionStartInFuture(
+            {
+              action_date: item.action_date,
+              event_start_time: item.contract?.dates.eventStartTime ?? null,
+              action_timezone: item.contract?.dates.actionTimezone,
+              event_start_at: item.contract?.dates.eventStartAt,
+            },
+            now,
+          );
+    return { item, future };
+  });
   entries.sort((left, right) => {
     if (left.future !== right.future) return left.future ? -1 : 1;
     return right.item.action_date.localeCompare(left.item.action_date);
@@ -143,9 +160,9 @@ export function mergePublishedActionItems(
 }
 
 export function filterAccessibleActionDiscussionItems(
-  actions: readonly ActionListItem[],
+  actions: readonly ActionDiscussionItem[],
   conversations: readonly { action_id: string }[],
-): ActionListItem[] {
+): ActionDiscussionItem[] {
   const visibleActionIds = new Set(conversations.map(({ action_id }) => action_id));
   return actions.filter(({ id }) => visibleActionIds.has(id));
 }
@@ -200,9 +217,13 @@ export function useChatActionDiscussions(
     () => (scopeKey && userId && role ? (["chat-action-discussions", userId, role] as const) : null),
     [role, scopeKey, userId],
   );
+  const [epoch, setEpoch] = useState(0);
+
   const [continuation, setContinuation] = useState<{
     scopeKey: string;
-    items: ActionListItem[];
+    baseData: ActionDiscussionsPage | undefined;
+    epoch: number;
+    items: ActionDiscussionItem[];
     nextCursor: ActionDiscussionCursor | null;
     loadingMore: boolean;
     loadMoreError: string | null;
@@ -224,17 +245,28 @@ export function useChatActionDiscussions(
     },
   );
 
-  const activeContinuation = continuation && continuation.scopeKey === scopeKey ? continuation : null;
+  const activeContinuation =
+    continuation &&
+    continuation.scopeKey === scopeKey &&
+    continuation.baseData === data &&
+    continuation.epoch === epoch
+      ? continuation
+      : null;
   const effectiveCursor = activeContinuation ? activeContinuation.nextCursor : data?.nextCursor ?? null;
 
   const loadMore = useCallback(async () => {
     if (!supabase || !scopeKey || !effectiveCursor || activeContinuation?.loadingMore) {
       return;
     }
-    const existingItems = activeContinuation?.items ?? data?.items ?? [];
+    const requestEpoch = epoch;
+    const requestScopeKey = scopeKey;
+    const requestBaseData = data;
+    const existingExtraItems = activeContinuation?.items ?? [];
     setContinuation({
-      scopeKey,
-      items: existingItems,
+      scopeKey: requestScopeKey,
+      baseData: requestBaseData,
+      epoch: requestEpoch,
+      items: existingExtraItems,
       nextCursor: effectiveCursor,
       loadingMore: true,
       loadMoreError: null,
@@ -245,33 +277,59 @@ export function useChatActionDiscussions(
         effectiveCursor,
         ACTION_CONVERSATIONS_PAGE_SIZE,
       );
-      setContinuation({
-        scopeKey,
-        items: mergePublishedActionItems([existingItems, nextPage.items]),
-        nextCursor: nextPage.nextCursor,
-        loadingMore: false,
-        loadMoreError: null,
+      setContinuation((current) => {
+        if (
+          !current ||
+          current.epoch !== requestEpoch ||
+          current.scopeKey !== requestScopeKey ||
+          current.baseData !== requestBaseData
+        ) {
+          return current;
+        }
+        return {
+          scopeKey: requestScopeKey,
+          baseData: requestBaseData,
+          epoch: requestEpoch,
+          items: mergePublishedActionItems([existingExtraItems, nextPage.items]),
+          nextCursor: nextPage.nextCursor,
+          loadingMore: false,
+          loadMoreError: null,
+        };
       });
     } catch (loadError) {
-      setContinuation({
-        scopeKey,
-        items: existingItems,
-        nextCursor: effectiveCursor,
-        loadingMore: false,
-        loadMoreError:
-          loadError instanceof Error ? loadError.message : "Impossible de charger la suite des discussions.",
+      setContinuation((current) => {
+        if (
+          !current ||
+          current.epoch !== requestEpoch ||
+          current.scopeKey !== requestScopeKey ||
+          current.baseData !== requestBaseData
+        ) {
+          return current;
+        }
+        return {
+          scopeKey: requestScopeKey,
+          baseData: requestBaseData,
+          epoch: requestEpoch,
+          items: existingExtraItems,
+          nextCursor: effectiveCursor,
+          loadingMore: false,
+          loadMoreError:
+            loadError instanceof Error ? loadError.message : "Impossible de charger la suite des discussions.",
+        };
       });
     }
-  }, [activeContinuation, data?.items, effectiveCursor, scopeKey, supabase]);
+  }, [activeContinuation, data, effectiveCursor, epoch, scopeKey, supabase]);
 
   const items = useMemo(() => {
     if (!key || error) return [];
     const baseItems = data?.items ?? [];
     if (!activeContinuation) return baseItems;
-    return mergePublishedActionItems([baseItems, activeContinuation.items]);
+    // Append continuation pages after baseItems so refreshed page-0 data always takes precedence.
+    return mergePublishedActionItems([activeContinuation.items, baseItems]);
   }, [activeContinuation, data?.items, error, key]);
 
   const refresh = useCallback(async () => {
+    setEpoch((current) => current + 1);
     setContinuation(null);
     return mutate();
   }, [mutate]);

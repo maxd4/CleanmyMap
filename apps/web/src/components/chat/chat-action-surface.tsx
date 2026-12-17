@@ -1,18 +1,18 @@
 "use client";
 
 import { CalendarDays, MapPin, MessageCircle } from "lucide-react";
-import type { ActionListItem } from "@/lib/actions/types";
+import type { ActionDiscussionItem } from "./hooks/use-chat-action-discussions";
 import { isActionStartInFuture } from "@/lib/actions/temporal";
 import { normalizeIanaTimeZone } from "@/lib/time/civil-date";
 
-function titleFor(item: ActionListItem): string {
+function titleFor(item: ActionDiscussionItem): string {
   return item.contract?.metadata.preparationData?.actionTitle?.trim() || item.location_label;
 }
 
 export type ChatActionDisplayState = "upcoming" | "ongoing" | "past";
 
 export function getChatActionDisplayState(
-  item: ActionListItem,
+  item: ActionDiscussionItem,
   now = new Date(),
 ): ChatActionDisplayState {
   const timeZone = normalizeIanaTimeZone(item.contract?.dates.actionTimezone);
@@ -54,7 +54,7 @@ export function ChatActionSurface({
   onLoadMore,
   tone = "dark",
 }: {
-  items: ActionListItem[];
+  items: ActionDiscussionItem[];
   activeActionId: string | null;
   onSelectAction: (actionId: string) => void;
   loading: boolean;
@@ -69,7 +69,7 @@ export function ChatActionSurface({
   const activeAndCurrentItems = items.filter((item) => getChatActionDisplayState(item) !== "past");
   const pastItems = items.filter((item) => getChatActionDisplayState(item) === "past");
 
-  const renderAction = (item: ActionListItem) => {
+  const renderAction = (item: ActionDiscussionItem) => {
     const state = getChatActionDisplayState(item);
     const active = item.id === activeActionId;
     return (

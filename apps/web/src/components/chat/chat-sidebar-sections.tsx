@@ -7,7 +7,7 @@ import type { ChatTopicId } from "./discussion-guidance";
 import type { ChatSidebarChannel, ChatSidebarTopic } from "./chat-sidebar";
 import { ChatActionSurface } from "./chat-action-surface";
 import { ChatTerritorySelector } from "./chat-territory-selector";
-import type { ActionListItem } from "@/lib/actions/types";
+import type { ActionDiscussionItem } from "./hooks/use-chat-action-discussions";
 
 function ChatSidebarTopics({
   currentChannelType,
@@ -156,7 +156,7 @@ export function ChatSidebarContent({
   topicSectionDescription?: string | null;
   topics: ChatSidebarTopic[];
   tone: "light" | "dark";
-  actionItems: ActionListItem[];
+  actionItems: ActionDiscussionItem[];
   activeActionId: string | null;
   onSelectAction?: (actionId: string) => void;
   actionLoading: boolean;

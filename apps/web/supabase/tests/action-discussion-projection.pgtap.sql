@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(17);
 
 select function_privs_are('public', 'list_authorized_action_discussions', array['timestamp with time zone','uuid','integer'], 'anon', array[]::text[], 'anon cannot execute list_authorized_action_discussions');
 select function_privs_are('public', 'list_authorized_action_discussions', array['timestamp with time zone','uuid','integer'], 'authenticated', array['EXECUTE'], 'authenticated can execute list_authorized_action_discussions');
@@ -7,13 +7,17 @@ select function_privs_are('public', 'list_authorized_action_discussions', array[
 reset role;
 set local role postgres;
 
-insert into public.profiles (id, display_name, role_label) values
-  ('act-disc-owner', 'Owner', 'coordinateur'),
-  ('act-disc-confirmed', 'Confirmed', 'benevole'),
-  ('act-disc-pending', 'Pending', 'benevole'),
-  ('act-disc-excluded', 'Excluded', 'benevole'),
-  ('act-disc-withdrawn', 'Withdrawn', 'benevole')
-on conflict (id) do nothing;
+insert into public.profiles (id, display_name, role_label, active_role) values
+  ('act-disc-owner', 'Owner', 'coordinateur', 'coordinateur'),
+  ('act-disc-confirmed', 'Confirmed', 'benevole', 'benevole'),
+  ('act-disc-pending', 'Pending', 'benevole', 'benevole'),
+  ('act-disc-excluded', 'Excluded', 'benevole', 'benevole'),
+  ('act-disc-withdrawn', 'Withdrawn', 'benevole', 'benevole'),
+  ('act-disc-legacy-member', 'LegacyMember', 'benevole', 'benevole'),
+  ('act-disc-phase-mismatch', 'PhaseMismatch', 'benevole', 'benevole'),
+  ('act-disc-admin', 'Admin', 'admin', 'admin'),
+  ('act-disc-max-excluded', 'MaxExcluded', 'max', 'max')
+on conflict (id) do update set active_role = excluded.active_role;
 
 insert into public.actions (
   id, created_by_clerk_id, actor_name, organizer_name, organizer_type, action_date, location_label,
@@ -32,8 +36,8 @@ insert into public.actions (
   ),
   (
     'd1000000-0000-4000-8000-000000000003', 'act-disc-owner', 'Owner', null, null,
-    current_date + 10, 'Bercy', 'approved', now() - interval '1 day', 'visible', 'public',
-    'post_action_complete', null, 45, '{}'::jsonb
+    current_date + 10, 'Bercy', 'pending', now() - interval '1 day', 'visible', 'public',
+    'pre_action', null, 45, '{}'::jsonb
   );
 
 insert into public.action_conversations (id, action_id, updated_at) values
@@ -45,14 +49,24 @@ on conflict (action_id) do update set updated_at = excluded.updated_at;
 insert into public.action_participants (action_id, user_id, participation_status) values
   ('d1000000-0000-4000-8000-000000000001', 'act-disc-confirmed', 'confirmed'),
   ('d1000000-0000-4000-8000-000000000002', 'act-disc-confirmed', 'confirmed'),
-  ('d1000000-0000-4000-8000-000000000003', 'act-disc-confirmed', 'confirmed'),
+  ('d1000000-0000-4000-8000-000000000003', 'act-disc-phase-mismatch', 'confirmed'),
   ('d1000000-0000-4000-8000-000000000001', 'act-disc-pending', 'pending'),
   ('d1000000-0000-4000-8000-000000000001', 'act-disc-excluded', 'confirmed'),
   ('d1000000-0000-4000-8000-000000000001', 'act-disc-withdrawn', 'cancelled')
 on conflict (action_id, user_id) do update set participation_status = excluded.participation_status;
 
+insert into public.action_registrations (action_id, user_id, registration_status) values
+  ('d1000000-0000-4000-8000-000000000003', 'act-disc-confirmed', 'confirmed'),
+  ('d1000000-0000-4000-8000-000000000001', 'act-disc-phase-mismatch', 'confirmed')
+on conflict (action_id, user_id) do update set registration_status = excluded.registration_status;
+
+insert into public.action_conversation_members (conversation_id, user_id, access_source) values
+  ('e1000000-0000-4000-8000-000000000001', 'act-disc-legacy-member', 'action_participant')
+on conflict (conversation_id, user_id) do nothing;
+
 insert into public.action_conversation_exclusions (conversation_id, user_id, active) values
-  ('e1000000-0000-4000-8000-000000000001', 'act-disc-excluded', true)
+  ('e1000000-0000-4000-8000-000000000001', 'act-disc-excluded', true),
+  ('e1000000-0000-4000-8000-000000000001', 'act-disc-max-excluded', true)
 on conflict (conversation_id, user_id) do update set active = true;
 
 set local role authenticated;
@@ -63,7 +77,7 @@ select set_config('request.jwt.claim.role', 'authenticated', true);
 select is((select count(*) from public.actions where id in ('d1000000-0000-4000-8000-000000000001', 'd1000000-0000-4000-8000-000000000002')), 0::bigint, 'direct actions RLS still hides cancelled and invitation actions from non-owner participant');
 
 -- Yet list_authorized_action_discussions projects all 3 authorized conversations including metadata.
-select is(jsonb_array_length(public.list_authorized_action_discussions(null, null, 50)->'items'), 3, 'confirmed participant receives all 3 authorized discussions including cancelled and invitation actions');
+select is(jsonb_array_length(public.list_authorized_action_discussions(null, null, 50)->'items'), 3, 'confirmed participant receives all 3 authorized discussions across both phases');
 select is((public.list_authorized_action_discussions(null, null, 50)->'items'->2->>'actionTitle'), 'Nettoyage Monceau', 'cancelled discussion preserves actionTitle');
 select is((public.list_authorized_action_discussions(null, null, 50)->'items'->2->>'associationName'), 'CleanAssoc', 'cancelled discussion preserves associationName');
 select is((public.list_authorized_action_discussions(null, null, 50)->'items'->2->>'volunteersCount')::int, 12, 'cancelled discussion preserves volunteersCount');
@@ -91,7 +105,7 @@ select ok(
 -- Unpaired cursor returns NULL.
 select is(public.list_authorized_action_discussions(now(), null, 50), null, 'unpaired keyset cursor returns NULL');
 
--- Pending, excluded, and withdrawn participants receive 0 discussions.
+-- Pending, excluded, withdrawn, legacy member-only, and phase-mismatched participants receive 0 discussions.
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"act-disc-pending"}', true);
 select is(jsonb_array_length(public.list_authorized_action_discussions(null, null, 50)->'items'), 0, 'pending participant is denied conversation access');
 
@@ -100,6 +114,19 @@ select is(jsonb_array_length(public.list_authorized_action_discussions(null, nul
 
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"act-disc-withdrawn"}', true);
 select is(jsonb_array_length(public.list_authorized_action_discussions(null, null, 50)->'items'), 0, 'withdrawn participant is denied conversation access');
+
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"act-disc-legacy-member"}', true);
+select is(jsonb_array_length(public.list_authorized_action_discussions(null, null, 50)->'items'), 0, 'standalone action_conversation_members row no longer grants access');
+
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"act-disc-phase-mismatch"}', true);
+select is(jsonb_array_length(public.list_authorized_action_discussions(null, null, 50)->'items'), 0, 'phase-mismatched registration or participation does not grant access');
+
+-- Active admin/max roles see non-excluded available discussions, while exclusions still block max.
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"act-disc-admin"}', true);
+select ok(jsonb_array_length(public.list_authorized_action_discussions(null, null, 50)->'items') >= 3, 'active admin role sees available action discussions');
+
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"act-disc-max-excluded"}', true);
+select is((select count(*) from jsonb_array_elements(public.list_authorized_action_discussions(null, null, 50)->'items') el where el->>'id' = 'd1000000-0000-4000-8000-000000000001'), 0::bigint, 'active exclusion still overrides max role');
 
 select * from finish();
 rollback;

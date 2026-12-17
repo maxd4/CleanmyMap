@@ -1,4 +1,4 @@
-import type { ActionListItem } from "@/lib/actions/types";
+import type { ActionDiscussionItem } from "./hooks/use-chat-action-discussions";
 import {
   getChatChannelDefinition,
   type ChatChannelType,
@@ -25,7 +25,7 @@ export type ChatShellPresentation = {
   territoryLabel: string | null;
   recipientLabel: string | null;
   activeChannelDefinition: ReturnType<typeof getChatChannelDefinition>;
-  activeAction: ActionListItem | null;
+  activeAction: ActionDiscussionItem | null;
   activeTopic: ChatTopicPresentationGroup | null;
   channelTopics: ChatTopicPresentationGroup[];
   discussionGuidance: ChatEmptyStateCopy;
@@ -41,7 +41,7 @@ function getActiveChannelDescription({
   activeChannelDefinition,
   discussionGuidance,
 }: {
-  activeAction: ActionListItem | null;
+  activeAction: ActionDiscussionItem | null;
   activeChannelDefinition: ReturnType<typeof getChatChannelDefinition>;
   discussionGuidance: ChatEmptyStateCopy;
 }): string {
@@ -60,7 +60,7 @@ function getChatShellMetaItems({
 }: {
   locale: "fr" | "en";
   activeChannelType: ChatChannelType;
-  activeAction: ActionListItem | null;
+  activeAction: ActionDiscussionItem | null;
   activeTopic: ChatTopicPresentationGroup | null;
   discussionGuidance: ChatEmptyStateCopy;
   isLive: boolean;
@@ -101,7 +101,7 @@ function getActiveActionMetaItems({
   activeAction,
   isFrench,
 }: {
-  activeAction: ActionListItem;
+  activeAction: ActionDiscussionItem;
   isFrench: boolean;
 }): ChatMetaItem[] {
   return [
@@ -133,7 +133,7 @@ type ChatShellPresentationParams = {
   effectiveZone: string;
   territoryFocus: number | null;
   locale: "fr" | "en";
-  actionItems: ActionListItem[];
+  actionItems: ActionDiscussionItem[];
   isLive: boolean;
 };
 
