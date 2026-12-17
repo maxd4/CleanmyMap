@@ -124,6 +124,13 @@ describe("identity username and application handle semantics", () => {
     expect(handle).not.toContain("+");
   });
 
+  it("does not fall back to a real name or stored display name in pseudo mode without a handle", () => {
+    expect(resolveIdentityDisplayName(
+      "Ada", "Lovelace", null, "", "user_private", "pseudo",
+      storedProfile({ display_name: "Ada Lovelace", display_name_mode: "pseudo" }),
+    )).toBe("Membre");
+  });
+
   it("preserves historical application handles", () => {
     const parts = resolveIdentityNameParts(
       clerkUser({ username: "old_clerk_username" }),

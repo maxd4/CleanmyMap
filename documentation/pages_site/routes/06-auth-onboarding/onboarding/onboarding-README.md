@@ -203,9 +203,10 @@ précédent.
 La configuration initiale exige un prénom et un nom. Le mode d'identité
 publique est facultatif : le mode `full_name` combine ces deux champs, tandis
 que le mode `pseudo` utilise le `handle` CleanMyMap projeté par Supabase. Une
-absence de handle ne donne pas lieu à une nouvelle source de données ni à une
-invention de pseudonyme ; l'aperçu retombe sur l'identité disponible. Les
-pseudos historiques sont conservés tels quels.
+absence de handle dans le résolveur de nom d'affichage en mode `pseudo`
+ne donne pas lieu à une nouvelle source de données ni à une invention de
+pseudonyme : le libellé générique « Membre » remplace le nom réel et
+l'identifiant Clerk. Les pseudos historiques sont conservés tels quels.
 
 Lorsque Clerk fournit une identité Google, les champs `firstName` et `lastName`
 de l'utilisateur Clerk sont prioritaires. À défaut, les mêmes champs du compte

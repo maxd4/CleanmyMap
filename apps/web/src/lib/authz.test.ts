@@ -202,6 +202,15 @@ describe("authz helpers", () => {
         userId: "user_1",
         mode: "pseudo",
       }),
-    ).toBe("user_1");
+    ).toBe("Membre");
+    expect(
+      __authz_testables.resolveAccountDisplayName({
+        firstName: "Ada",
+        lastName: "Admin",
+        username: "   ",
+        userId: "user_1",
+        mode: "pseudo",
+      }),
+    ).toBe("Membre");
   });
 });

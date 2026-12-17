@@ -39,7 +39,8 @@ export function resolveAccountDisplayName(params: {
   const mode = normalizeDisplayNameMode(params.mode);
 
   if (mode === "pseudo") {
-    return pseudo || fullName || params.userId;
+    // An explicit pseudonym preference must not expose the real name or Clerk ID.
+    return pseudo || "Membre";
   }
 
   return fullName || pseudo || params.userId;
