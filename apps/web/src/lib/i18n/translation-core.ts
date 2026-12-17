@@ -6,10 +6,11 @@ function resolveNestedTranslationValue(
   namespace: string,
   key: string,
 ): unknown {
+  if (!Object.hasOwn(dictionary, namespace)) return undefined;
   let result: unknown = dictionary[namespace];
 
   for (const part of key.split(".")) {
-    if (!result || typeof result !== "object") {
+    if (!result || typeof result !== "object" || !Object.hasOwn(result, part)) {
       return undefined;
     }
     result = (result as Record<string, unknown>)[part];
@@ -23,8 +24,12 @@ export function resolveTranslation(
   namespace: string,
   key: string,
   values?: TranslationValues,
+  fallbackDictionary?: TranslationDictionary,
 ): string {
-  const result = resolveNestedTranslationValue(dictionary, namespace, key);
+  let result = resolveNestedTranslationValue(dictionary, namespace, key);
+  if ((typeof result !== "string" || !result) && fallbackDictionary && fallbackDictionary !== dictionary) {
+    result = resolveNestedTranslationValue(fallbackDictionary, namespace, key);
+  }
   if (typeof result !== "string" || !result) {
     return key;
   }
@@ -33,7 +38,9 @@ export function resolveTranslation(
     return result;
   }
 
-  return Object.entries(values).reduce((acc, [name, value]) => {
-    return acc.replace(new RegExp(`{${name}}`, "g"), String(value));
-  }, result);
+  // Replace placeholders once; replacement values are literal text, not regex
+  // replacements or further interpolation instructions.
+  return result.replace(/\{([^{}]+)\}/g, (placeholder, name: string) =>
+    Object.hasOwn(values, name) ? String(values[name]) : placeholder,
+  );
 }

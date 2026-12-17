@@ -87,6 +87,11 @@ Règles :
 
 Les sources runtime de localisation font foi. Une documentation ne doit pas
 recopier un catalogue de textes destiné à évoluer avec l'interface.
+Le résolveur partagé des catalogues FR/EN utilise la valeur française si la
+traduction anglaise est absente, vide ou invalide ; une clé absente des deux
+catalogues reste une erreur de contenu à corriger. Les substitutions de
+variables sont littérales et non récursives. Le test de parité des catalogues
+vérifie les clés terminales et noms de variables sans figer leur nombre.
 
 ## 5. Qualité des états et interactions UI
 
