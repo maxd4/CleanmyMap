@@ -310,3 +310,66 @@ test("publication verification rejects unattested secondary branch commits and i
   const mergeWithBadIntentChild = attestedMerge({ root: ctx2.root, firstParent: local2, secondParent: rogueOffIntentSha, mergeDate: ts(240) });
   assert.throws(() => verifyPublishedCommitAttributions({ repositoryRoot: ctx2.root, remoteSha: ctx2.base, candidateSha: mergeWithBadIntentChild }), /REMOTE_ATTRIBUTION_INCOMPLETE_INTENT_PAIR|PUBLISH_ATTRIBUTION_MISSING/);
 });
+
+test("historical remote ChatGPT pairs on main remain verifiable across docs, runtime, and tests", () => {
+  const repositoryRoot = process.cwd();
+  const baseSha = "805076110deafdb7ccb4464d532c23810b5c9e5d";
+  const tipSha = "5a3ecb47afa1ae35307effd165d5381aa44198e1";
+  const verified = verifyRemoteAttributedRange({ repositoryRoot, baseSha, candidateSha: tipSha });
+  assert.equal(verified.length, 15);
+  assert.equal(verified[0].parentSha, "77d479ec22040ceff3b265c1444f49fb55286d71");
+  assert.equal(verified[0].commitSha, "b4ee80ba50a63a77d17595fc62ea82b2c8bfd8d1");
+  assert.equal(verified[1].parentSha, "1127e23ff4c81f9a3057c3f2e11fa81e9be84864");
+  assert.equal(verified[1].commitSha, "0ecf50c76e38e193ebb447fcb5c061505ea74ff7");
+  assert.equal(verified[14].commitSha, tipSha);
+
+  const inventory = verifyPublishedCommitAttributions({ repositoryRoot, remoteSha: baseSha, candidateSha: tipSha });
+  assert.equal(inventory.length, 15);
+  assert.ok(inventory.every((entry) => entry.attested && entry.attribution === "remote-parent-intent"));
+  assert.deepEqual(inventory.map((entry) => entry.commitSha), verified.map((entry) => entry.commitSha));
+});
+
+test("stale expected_sha after concurrent main advance is rejected without rewriting commits or disturbing local state", (t) => {
+  const ctx = fixture(t);
+  const first = remoteCommit({ root: ctx.root, base: ctx.base, baseTree: ctx.baseTree, files: ["docs/guide.md", "src/runtime.test.ts", "src/runtime.ts"] });
+
+  // Simulate a stale-base remote pair built against ctx.base while main already advanced to first.commit
+  const staleIntent = {
+    schemaVersion: 1,
+    kind: "remote-commit-attribution-intent",
+    baseSha: ctx.base,
+    baseTreeSha: ctx.baseTree,
+    treeSha: git(ctx.root, ["rev-parse", `${first.commit}^{tree}`]),
+    paths: ["docs/guide.md", "src/runtime.test.ts", "src/runtime.ts"],
+    scope: "stale base attempt",
+    evidence: [{ kind: "remote-tree-review", status: "PASS", source: "github-api" }],
+  };
+  const staleIntentSha = git(ctx.root, [
+    "commit-tree", ctx.baseTree, "-p", ctx.base,
+    "-m", `Stale intent\n\nCleanMyMap-Remote-Intent: ${Buffer.from(JSON.stringify(staleIntent)).toString("base64url")}`,
+  ]);
+  const staleCandidateSha = git(ctx.root, [
+    "commit-tree", staleIntent.treeSha, "-p", staleIntentSha,
+    "-m", `Stale candidate\n\nCleanMyMap-Remote-Intent-Commit: ${staleIntentSha}`,
+  ]);
+
+  assert.throws(
+    () => verifyRemoteAttributedRange({ repositoryRoot: ctx.root, baseSha: first.commit, candidateSha: staleCandidateSha }),
+    /REMOTE_ATTRIBUTION_CONCURRENT_OR_UNATTRIBUTED_INTENT|REMOTE_ATTRIBUTION_BASE_MISMATCH|REMOTE_ATTRIBUTION_INCOMPLETE_INTENT_PAIR/
+  );
+  assert.throws(
+    () => verifyPublishedCommitAttributions({ repositoryRoot: ctx.root, remoteSha: first.commit, candidateSha: staleCandidateSha }),
+    /REMOTE_ATTRIBUTION_BASE_MISMATCH|PUBLISH_ATTRIBUTION_MISSING/
+  );
+
+  // Preserve staged, unstaged, and untracked local changes when verifying valid remote range
+  fs.writeFileSync(path.join(ctx.root, "README.md"), "base\nlocal-unstaged\n");
+  fs.writeFileSync(path.join(ctx.root, "staged.txt"), "local-staged\n");
+  git(ctx.root, ["add", "staged.txt"]);
+  fs.writeFileSync(path.join(ctx.root, "untracked.txt"), "local-untracked\n");
+  const statusBefore = git(ctx.root, ["status", "--porcelain"]);
+  const verified = verifyPublishedCommitAttributions({ repositoryRoot: ctx.root, remoteSha: ctx.base, candidateSha: first.commit });
+  assert.equal(verified.length, 1);
+  assert.equal(verified[0].commitSha, first.commit);
+  assert.equal(git(ctx.root, ["status", "--porcelain"]), statusBefore);
+});

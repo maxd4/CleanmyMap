@@ -414,7 +414,10 @@ ou la fusion locale reste soumise au contrôle d'attribution existant, aux verro
 et à la conservation des hunks étrangers. Si une paire est invalide ou une
 concurrence incompatible, isoler le candidat dépendant sans écraser le travail
 local ou distant. Les deux modes utilisent le même historique et vérificateur,
-sans second publisher ni registre parallèle.
+sans second publisher ni registre parallèle. Toute nouvelle preuve obligatoire,
+hook ou règle de contrôle doit rester compatible avec les deux circuits, en
+s'appuyant sur les objets Git, les attestations ou les preuves CI accessibles
+sans imposer de checkout local au circuit distant ChatGPT.
 
 Les chemins autorisés ne suffisent pas à établir l'attribution : l'index
 isolé part de `HEAD` et n'intègre que le patch exact du lot. Avant toute

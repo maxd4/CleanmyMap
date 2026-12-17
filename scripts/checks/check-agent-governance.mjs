@@ -171,6 +171,8 @@ function validateCurrentWorkflowDoctrine(view, findings) {
     ["implementation continuity", /demande d'implémentation impose une modification effective du code/i],
     ["progressive independent lots", /publier progressivement les lots indépendants cohérents/i],
     ["concrete obstacle for partial closure", /clôture partielle exige un obstacle concret,[\s\S]{0,100}démontré et non résoluble/i],
+    ["remote ChatGPT publication circuit", /CleanMyMap-Remote-Intent[\s\S]{0,400}CleanMyMap-Remote-Intent-Commit[\s\S]{0,800}(?:updateRefs|update_ref)[\s\S]{0,300}force:\s*false/i],
+    ["dual-circuit compatible mandatory proofs", /nouvelle preuve obligatoire[\s\S]{0,200}compatible avec les deux circuits/i],
   ];
   if (!hasExplicitGlobalWorktreePublicationAuthorization(rootPolicyText)) {
     findings.push("AGENTS.md: required universal contract is missing or weakened: explicit global worktree publication authorization.");
@@ -252,8 +254,27 @@ function validateCurrentWorkflowDoctrine(view, findings) {
       findings.push(`${relativePath}: long validation must not be scheduled after a backup commit.`);
     }
   }
-  const normalizedChatgpt = contentOutsideLegacySections(chatgpt ?? "").toLocaleLowerCase("fr-FR");
+  const forbiddenDualCircuitPatterns = [
+    /\b(?:livraison\s+indirecte\s+obligatoire|uniquement\s+via\s+documentation\/specs|interdit\s+de\s+publier\s+directement|jamais\s+directement\s+sur\s+main|protocole\s+hybride\s+(?:est|reste)\s+obligatoire\s+pour\s+toute\s+contribution)\b/i,
+    /\b(?:preuve\s+exclusivement\s+locale\s+obligatoire|checkout\s+local\s+obligatoire\s+pour\s+chatgpt|interdit\s+de\s+publier\s+par\s+api\s+github)\b/i,
+  ];
+  for (const relativePath of governedWorkflowFiles) {
+    const content = contentOutsideLegacySections(readIfPresent(view, relativePath) ?? "");
+    for (const pattern of forbiddenDualCircuitPatterns) {
+      const match = content.match(pattern);
+      if (match) {
+        findings.push(`${relativePath}: dual-circuit regression forbids remote direct contribution or requires local-only proof: ${match[0]}.`);
+      }
+    }
+  }
+  const normalizedChatgpt = contentOutsideLegacySections(chatgpt ?? "").replace(/\s+/g, " ").toLocaleLowerCase("fr-FR");
   if (!normalizedChatgpt.includes("réception indépendante")) findings.push("CHATGPT.md: independent result reception boundary is missing.");
+  if (!normalizedChatgpt.includes("contribution directe") || !normalizedChatgpt.includes("chemin définitif")) {
+    findings.push("CHATGPT.md: direct contribution at definitive paths must remain the normal mode.");
+  }
+  if (!/protocole hybride reste une méthode de coordination,\s*pas une obligation de livraison indirecte/i.test(normalizedChatgpt)) {
+    findings.push("CHATGPT.md: hybrid protocol must remain coordination-only, never mandatory indirect delivery.");
+  }
   if (root && !root.includes("publication Git")) findings.push("AGENTS.md: Git publication boundary is missing.");
   if (!/demande d'implémentation impose une modification effective du code/i.test(root)) {
     findings.push("AGENTS.md: implementation requests must require an effective code change.");
