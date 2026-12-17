@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { gitExecutable } from "../ci/git-executable.mjs";
+import { classifyRepositoryFile } from "./quality-scope.mjs";
 
 export const DUPLICATION_POLICY_VERSION = 4;
 export const DUPLICATION_TOOL = "jscpd";
@@ -215,18 +216,18 @@ export function isPathAdmissibleForDuplicationScope(filePath, scopeName) {
   }
   if (normalized.endsWith(".snap")) return false;
 
-  const base = path.posix.basename(normalized);
-  if (scopeName === "sql-tests") {
-    return normalized.endsWith(".sql");
+  const { nature } = classifyRepositoryFile(normalized);
+  if (nature === "generated" || nature === "documentation" || nature === "migration" || nature === "type-declaration") {
+    return false;
   }
-  const isCodeExt = /\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts|py)$/i.test(normalized);
-  if (!isCodeExt) return false;
-
-  const isTestFile = /\.(?:test|spec)\.[^.]+$/i.test(base)
+  const base = path.posix.basename(normalized);
+  const isTestFile = nature === "test"
+    || /\.(?:test|spec)\.[^.]+$/i.test(base)
     || /^test_.*\.py$/i.test(base)
     || /_test\.py$/i.test(base)
     || base === "conftest.py";
 
+  if (scopeName === "sql-tests") return normalized.endsWith(".sql");
   if (scopeName === "tests") return isTestFile;
   if (isTestFile) return false;
 
@@ -304,16 +305,8 @@ export function resolveDuplicationPath(filePath, repositoryRoot = process.cwd())
 }
 
 function runtimeForKnownPath(normalized) {
-  if (normalized === "apps/web/scripts" || normalized.startsWith("apps/web/scripts/")) return "node";
-  if (normalized === "scripts" || normalized.startsWith("scripts/")) return "node";
-  if (normalized === "apps/web/supabase" || normalized.startsWith("apps/web/supabase/")) return "sql";
-  if (normalized === "e2e" || normalized.startsWith("e2e/")) return normalized.endsWith(".sql") ? "sql" : "node";
-  if (normalized === "apps/web" || normalized.startsWith("apps/web/")) return "web";
-  if (normalized === "apps/mobile" || normalized.startsWith("apps/mobile/")) return "mobile";
-  if (normalized === "maintenance/python" || normalized.startsWith("maintenance/python/")) return "python";
-  if (normalized.endsWith(".py")) return "python";
-  if (normalized.endsWith(".sql")) return "sql";
-  return "unknown";
+  const runtime = classifyRepositoryFile(normalized).runtime;
+  return runtime === "postgresql" ? "sql" : runtime;
 }
 
 export function duplicationRuntimeForPath(filePath, repositoryRoot = process.cwd()) {

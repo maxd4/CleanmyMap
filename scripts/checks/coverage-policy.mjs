@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { normalizeCoverageSourcePath, normalizeCoverageSummarySources } from "./coverage-source-paths.mjs";
+import { classifyRepositoryFile } from "./quality-scope.mjs";
 
 export const COVERAGE_METRICS = Object.freeze([
   "statements",
@@ -897,6 +898,17 @@ const APP_ROUTER_ENTRYPOINTS = new Set([
 
 export function isInstrumentableCoveragePath(file, { scope = "web" } = {}) {
   const normalized = normalizeCoveragePath(file, scope);
+  const fullPath = scope === "web"
+    ? (normalized.startsWith("apps/web/") ? normalized : `apps/web/${normalized}`)
+    : scope === "mobile"
+      ? (normalized.startsWith("apps/mobile/") ? normalized : `apps/mobile/${normalized}`)
+      : scope === "python"
+        ? (normalized.startsWith("maintenance/python/") ? normalized : `maintenance/python/${normalized}`)
+        : normalized;
+  const classified = classifyRepositoryFile(fullPath);
+  if (classified.nature === "generated" || classified.nature === "type-declaration" || classified.nature === "test" || classified.nature === "test-support" || classified.nature === "documentation" || classified.nature === "migration") {
+    return false;
+  }
   if (scope === "python") {
     if (!normalized.endsWith(".py")) return false;
     if (!(normalized.startsWith("src/") || normalized.startsWith("scripts/"))) return false;

@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import ts from "typescript";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { createRepositoryView, parseRepositoryRef } from "../checks/repository-view.mjs";
+import { classifyRepositoryFile } from "../checks/quality-scope.mjs";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../..");
 const sourceExtensions = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
@@ -104,8 +105,8 @@ function listSourceFilesFromView(view, root, directory) {
 
 function isTestFile(filePath, root = repositoryRoot) {
   const relative = normalizePath(filePath, root);
-  return /(^|\/)(?:__tests__|tests?)(\/|$)/.test(relative)
-    || /\.(?:test|spec)\.[^.]+$/.test(relative);
+  const { nature } = classifyRepositoryFile(relative);
+  return nature === "test" || nature === "test-support";
 }
 
 function sourceKind(filePath, root = repositoryRoot) {

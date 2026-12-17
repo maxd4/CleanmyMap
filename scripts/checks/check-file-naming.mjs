@@ -3,15 +3,11 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { gitExecutable } from "../ci/git-executable.mjs";
+import { classifyRepositoryFile, NEXT_RESERVED_BASENAMES } from "./quality-scope.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const DEFAULT_BASELINE_PATH = "scripts/checks/file-naming-baseline.json";
-
-export const NEXT_RESERVED_BASENAMES = new Set([
-  "page", "layout", "loading", "error", "global-error", "not-found", "template", "default",
-  "route", "middleware", "proxy", "instrumentation", "icon", "sitemap", "robots", "manifest",
-  "opengraph-image", "twitter-image",
-]);
+export { NEXT_RESERVED_BASENAMES };
 
 function normalizePath(file) {
   return String(file).replaceAll("\\", "/");
@@ -106,15 +102,17 @@ export function classifyStyle(stem) {
 export function classifyFile(file) {
   const normalized = normalizePath(file);
   const name = fileName(normalized);
-  const stem = extensionlessName(normalized);
-  if (isGeneratedOrVendor(normalized)) return "generated/vendor";
-  if (isDocumentationFile(normalized)) return "documentation";
-  if (isMigrationFile(normalized)) return "migrations SQL";
-  if (isTypeScriptFile(normalized) && NEXT_RESERVED_BASENAMES.has(stem)) return "Next reserved";
-  if (isPythonFile(normalized)) return "Python";
-  if (isTestSupportFile(normalized)) return "test support";
-  if (isTestFile(normalized)) return "tests";
-  if (isConfigFile(normalized)) return "config";
+  if (/(^|\/)(node_modules|vendor|generated|dist|build)(\/|$)/.test(normalized) || /\.generated\./.test(normalized)) {
+    return "generated/vendor";
+  }
+  const classified = classifyRepositoryFile(normalized);
+  if (classified.nature === "documentation") return "documentation";
+  if (classified.nature === "migration") return "migrations SQL";
+  if (classified.isNextReserved && isTypeScriptFile(normalized)) return "Next reserved";
+  if (classified.runtime === "python" && isPythonFile(normalized)) return "Python";
+  if (classified.nature === "test-support") return "test support";
+  if (classified.nature === "test") return "tests";
+  if (classified.nature === "configuration" || (isConfigFile(normalized) && !isTypeScriptFile(normalized))) return "config";
   if (isTypeScriptFile(normalized)) return "TS/TSX";
   if (name.endsWith(".sql")) return "SQL";
   return "other";

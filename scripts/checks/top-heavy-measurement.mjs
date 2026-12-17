@@ -1,4 +1,5 @@
 import path from "node:path";
+import { classifyRepositoryFile } from "./quality-scope.mjs";
 
 export const HEAVY_FILE_EXTENSIONS = new Set([".ts", ".tsx"]);
 export const TOP_HEAVY_SCAN_ROOTS = Object.freeze(["apps/web/src", "apps/mobile"]);
@@ -28,7 +29,7 @@ export function measureContent(content) {
 
 function measureRepositoryFile(view, file) {
   const content = view.readBinary(file);
-  const kind = classifyFileKind(file);
+  const kind = classifyFileKind(file, content);
   return {
     file,
     ...measureContent(content),
@@ -49,19 +50,11 @@ export function collectArchitectureRows(view, scanRoots) {
     .map((file) => measureRepositoryFile(view, file));
 }
 
-export function classifyFileKind(file) {
-  const normalized = file.replaceAll("\\", "/");
-  const fileName = normalized.slice(normalized.lastIndexOf("/") + 1);
-  if (/(?:^|\/)(?:generated|__generated__)(?:\/|$)|(?:^|\/)next-env\.d\.ts$|\.generated\./i.test(normalized)) {
-    return "generated";
-  }
-  if (/(?:(?:^|\/)(?:__tests__|tests?)(?:\/|$)|\.(?:test|spec)(?:\.[^.]+)*\.(?:js|jsx|ts|tsx|mjs|cjs)$)/i.test(normalized)) {
-    return "test";
-  }
-  if (
-    /(?:^|\/)(?:data|config|constants|types)(?:\/|$)/i.test(normalized) ||
-    /(?:^|[-_.])(?:data|config|constants|types)(?:[-_.]|$)/i.test(fileName)
-  ) {
+export function classifyFileKind(file, content = null) {
+  const { nature } = classifyRepositoryFile(file, { content });
+  if (nature === "generated") return "generated";
+  if (nature === "test" || nature === "test-support") return "test";
+  if (nature === "static-data" || nature === "configuration" || nature === "fixture" || nature === "type-declaration") {
     return "data/config";
   }
   return "runtime";

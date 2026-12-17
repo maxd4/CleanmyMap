@@ -28,7 +28,9 @@ test("la classification couvre Web et mobile sans déduire un monolithe de la ta
   assert.equal(classifyFileKind("apps/web/src/lib/feature.ts"), "runtime");
   assert.equal(classifyFileKind("apps/mobile/features/actions/feature.tsx"), "runtime");
   assert.equal(classifyFileKind("apps/mobile/tests/feature.test.ts"), "test");
-  assert.equal(classifyFileKind("apps/mobile/data/catalog.ts"), "data/config");
+  assert.equal(classifyFileKind("apps/mobile/data/catalog.ts"), "runtime");
+  assert.equal(classifyFileKind("apps/mobile/data/catalog.ts", "export const CATALOG = [{ id: 1 }] as const;\n"), "data/config");
+  assert.equal(classifyFileKind("apps/web/src/lib/data/service.ts", "export function loadData() { return 1; }\n"), "runtime");
   assert.equal(classifyFileKind("apps/mobile/generated/schema.ts"), "generated");
   assert.equal(isRegenerableGeneratedFile("apps/mobile/generated/schema.ts", "// @generated\n"), true);
   assert.equal(isRegenerableGeneratedFile("apps/mobile/generated/manual.ts", "export const value = 1;\n"), false);
