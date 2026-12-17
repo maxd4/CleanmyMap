@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import {
   buildJscpdArguments,
+  canonicalizeJscpdReports,
   compareDuplicationMetrics,
   DUPLICATION_SCOPES,
   DUPLICATION_TOOL_VERSION,
@@ -106,15 +107,16 @@ function runScope(scopeName, baseline, { reportDirectory = null } = {}) {
     if (!fs.existsSync(reportPath)) {
       throw new Error(`jscpd report missing for ${scopeName}: ${result.stderr || result.stdout || "no output"}`);
     }
-    const jscpdReport = JSON.parse(fs.readFileSync(reportPath, "utf8"));
-    const metrics = readJscpdMetrics(jscpdReport);
+    const rawJscpdReport = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+    const metrics = readJscpdMetrics(rawJscpdReport);
     const sarifPath = path.join(outputDirectory, "jscpd-report.sarif");
     if (!fs.existsSync(sarifPath)) {
       throw new Error(`jscpd SARIF report missing for ${scopeName}.`);
     }
-    const sarifReport = JSON.parse(fs.readFileSync(sarifPath, "utf8"));
+    const rawSarifReport = JSON.parse(fs.readFileSync(sarifPath, "utf8"));
+    const { report: jscpdReport, sarifReport } = canonicalizeJscpdReports(rawJscpdReport, rawSarifReport, repositoryRoot);
     const fingerprints = readJscpdFingerprints(sarifReport);
-    const occurrences = readJscpdOccurrences(jscpdReport, sarifReport, scopeName);
+    const occurrences = readJscpdOccurrences(jscpdReport, sarifReport, scopeName, { repositoryRoot });
     const runtimeBreakdown = summarizeDuplicationByRuntime(occurrences, repositoryRoot);
     const comparison = compareDuplicationMetrics(metrics, baseline.scopes[scopeName], scopeName);
     const execution = {
@@ -132,8 +134,8 @@ function runScope(scopeName, baseline, { reportDirectory = null } = {}) {
         fs.mkdirSync(scopeDirectory, { recursive: true });
         const persistentJsonPath = path.join(scopeDirectory, "jscpd-report.json");
         const persistentSarifPath = path.join(scopeDirectory, "jscpd-report.sarif");
-        fs.copyFileSync(reportPath, persistentJsonPath);
-        fs.copyFileSync(sarifPath, persistentSarifPath);
+        fs.writeFileSync(persistentJsonPath, `${JSON.stringify(jscpdReport, null, 2)}\n`, "utf8");
+        fs.writeFileSync(persistentSarifPath, `${JSON.stringify(sarifReport, null, 2)}\n`, "utf8");
         return { jsonPath: persistentJsonPath, sarifPath: persistentSarifPath };
       })()
       : null;

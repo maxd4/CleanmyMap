@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
+  canonicalizeJscpdReports,
   compareDuplicationMetrics,
   DUPLICATION_POLICY_FINGERPRINT,
   DUPLICATION_TARGET_PERCENTAGE,
@@ -48,9 +49,10 @@ function normalizePath(value) {
   return String(value).replaceAll("\\", "/").replace(/^\.\//, "");
 }
 
-function resolveRoot(repositoryRoot, configuredRoot = process.env.CMM_DUPLICATION_PUBLICATION_ROOT) {
-  if (!configuredRoot) return path.resolve(repositoryRoot, DUPLICATION_PUBLICATION_ROOT);
-  return path.resolve(configuredRoot);
+function resolveRoot(repositoryRoot, configuredRoot = null) {
+  const targetRoot = configuredRoot ?? process.env.CMM_DUPLICATION_PUBLICATION_ROOT;
+  if (!targetRoot) return path.resolve(repositoryRoot, DUPLICATION_PUBLICATION_ROOT);
+  return path.resolve(targetRoot);
 }
 
 function sha256(value) {
@@ -387,8 +389,11 @@ export function writeDuplicationPublicationProof({
     }
     const jsonPath = path.join(scopeDirectory, "jscpd-report.json");
     const sarifPath = path.join(scopeDirectory, "jscpd-report.sarif");
-    if (path.resolve(result.reportArtifacts.jsonPath) !== path.resolve(jsonPath)) fs.copyFileSync(result.reportArtifacts.jsonPath, jsonPath);
-    if (path.resolve(result.reportArtifacts.sarifPath) !== path.resolve(sarifPath)) fs.copyFileSync(result.reportArtifacts.sarifPath, sarifPath);
+    const rawJsonReport = JSON.parse(fs.readFileSync(result.reportArtifacts.jsonPath, "utf8"));
+    const rawSarifReport = JSON.parse(fs.readFileSync(result.reportArtifacts.sarifPath, "utf8"));
+    const { report: canonicalJsonReport, sarifReport: canonicalSarifReport } = canonicalizeJscpdReports(rawJsonReport, rawSarifReport, repositoryRoot);
+    fs.writeFileSync(jsonPath, `${JSON.stringify(canonicalJsonReport, null, 2)}\n`, "utf8");
+    fs.writeFileSync(sarifPath, `${JSON.stringify(canonicalSarifReport, null, 2)}\n`, "utf8");
     const target = evaluateDuplicationTarget(result.metrics);
     return {
       name: result.scopeName,

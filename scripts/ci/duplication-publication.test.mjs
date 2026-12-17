@@ -585,3 +585,233 @@ test("the publication gate is required only for duplication-relevant candidates"
   });
   assert.equal(result.status, "NOT_REQUIRED");
 });
+
+test("publication proof is portable across producer and consumer checkouts", () => {
+  const producerRoot = mkdtempSync(join(tmpdir(), "cleanmymap-dup-pub-producer-"));
+  const sharedProofRoot = mkdtempSync(join(tmpdir(), "cleanmymap-dup-pub-artifacts-"));
+  try {
+    const candidateSha = git(["rev-parse", "HEAD"]);
+    const results = fixtureResults(producerRoot);
+    // Simulate raw jscpd --absolute output from a different producer checkout
+    for (const result of results) {
+      if (result.scopeName !== "runtime") continue;
+      const json = JSON.parse(readFileSync(result.reportArtifacts.jsonPath, "utf8"));
+      const sarif = JSON.parse(readFileSync(result.reportArtifacts.sarifPath, "utf8"));
+      for (const dup of json.duplicates) {
+        if (dup.firstFile.name.startsWith("apps/")) {
+          dup.firstFile.name = `/producer/checkout/${dup.firstFile.name}`;
+        }
+        if (dup.secondFile.name.startsWith("apps/")) {
+          dup.secondFile.name = `\\\\?\\C:\\producer\\checkout\\${dup.secondFile.name.replaceAll("/", "\\")}`;
+        }
+      }
+      for (const res of sarif.runs[0].results) {
+        if (res.locations[0].physicalLocation.artifactLocation.uri.startsWith("apps/")) {
+          res.locations[0].physicalLocation.artifactLocation.uri = `/producer/checkout/${res.locations[0].physicalLocation.artifactLocation.uri}`;
+        }
+        if (res.locations[1].physicalLocation.artifactLocation.uri.startsWith("apps/")) {
+          res.locations[1].physicalLocation.artifactLocation.uri = `\\\\?\\C:\\producer\\checkout\\${res.locations[1].physicalLocation.artifactLocation.uri.replaceAll("/", "\\")}`;
+        }
+      }
+      writeFileSync(result.reportArtifacts.jsonPath, JSON.stringify(json));
+      writeFileSync(result.reportArtifacts.sarifPath, JSON.stringify(sarif));
+    }
+
+    const previousScope = process.env.CMM_VALIDATION_SCOPE;
+    process.env.CMM_VALIDATION_SCOPE = "CI_CANDIDATE";
+    let written;
+    try {
+      written = writeDuplicationPublicationProof({
+        repositoryRoot: REPOSITORY_ROOT,
+        candidateSha,
+        results,
+        baseline: fixtureBaseline(),
+        justificationReport: fixtureJustifications(),
+        toolVersion: { actual: DUPLICATION_TOOL_VERSION },
+        publicationRoot: sharedProofRoot,
+        runId: "run-test-portable",
+      });
+    } finally {
+      if (previousScope === undefined) delete process.env.CMM_VALIDATION_SCOPE;
+      else process.env.CMM_VALIDATION_SCOPE = previousScope;
+    }
+
+    assert.equal(written.proof.candidateScope, "CI_CANDIDATE");
+    const persistedJson = JSON.parse(readFileSync(join(sharedProofRoot, candidateSha, "run-test-portable", "runtime", "jscpd-report.json"), "utf8"));
+    for (const dup of persistedJson.duplicates) {
+      assert.equal(dup.firstFile.name.startsWith("/producer/"), false);
+      assert.equal(dup.secondFile.name.includes("C:\\producer"), false);
+    }
+
+    const validated = validateDuplicationPublicationProof({
+      repositoryRoot: REPOSITORY_ROOT,
+      candidateSha,
+      publicationRoot: sharedProofRoot,
+    });
+    assert.equal(validated.status, "PASS");
+    assert.equal(validated.proofFile, written.proofPath);
+
+    const gateResult = runDuplicationPublicationGate({
+      repositoryRoot: REPOSITORY_ROOT,
+      candidateSha,
+      changedFiles: ["apps/web/src/lib/example.ts"],
+      publicationRoot: sharedProofRoot,
+    });
+    assert.equal(gateResult.status, "PASS");
+    assert.deepEqual(gateResult.relevantFiles, ["apps/web/src/lib/example.ts"]);
+  } finally {
+    rmSync(producerRoot, { recursive: true, force: true });
+    rmSync(sharedProofRoot, { recursive: true, force: true });
+  }
+});
+
+test("publication proof rejects incompatible schemas, tampered manifests, and incoherent baselines", () => {
+  const root = mkdtempSync(join(tmpdir(), "cleanmymap-dup-pub-rejections-"));
+  try {
+    const candidateSha = git(["rev-parse", "HEAD"]);
+    assert.throws(
+      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha: "short", publicationRoot: root }),
+      /complete candidate SHA/,
+    );
+    assert.throws(
+      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      /proof is missing/,
+    );
+    assert.throws(
+      () => writeDuplicationPublicationProof({
+        repositoryRoot: REPOSITORY_ROOT,
+        candidateSha,
+        results: [{ scopeName: "runtime", metrics: {}, comparison: { status: "PASS", failures: [] }, fingerprints: new Set() }],
+        baseline: fixtureBaseline(),
+        justificationReport: fixtureJustifications(),
+        publicationRoot: root,
+        runId: "run-test-missing-artifacts",
+      }),
+      /cannot attest reports/,
+    );
+    assert.throws(
+      () => writeDuplicationPublicationProof({
+        repositoryRoot: REPOSITORY_ROOT,
+        candidateSha,
+        results: [{ scopeName: "runtime", metrics: {}, comparison: { status: "PASS", failures: [] }, fingerprints: new Set(), reportArtifacts: { jsonPath: "a", sarifPath: "b" } }],
+        baseline: fixtureBaseline(),
+        justificationReport: fixtureJustifications(),
+        publicationRoot: root,
+        runId: "run-test-missing-exec",
+      }),
+      /execution metadata is incomplete/,
+    );
+
+    const runId = "run-test-rejections";
+    const { proofPath } = writeDuplicationPublicationProof({
+      repositoryRoot: REPOSITORY_ROOT,
+      candidateSha,
+      results: fixtureResults(root),
+      baseline: fixtureBaseline(),
+      justificationReport: fixtureJustifications(),
+      toolVersion: { actual: DUPLICATION_TOOL_VERSION },
+      candidateScope: "DYNAMIC_CANDIDATE",
+      publicationRoot: root,
+      runId,
+    });
+    const originalProofText = readFileSync(proofPath, "utf8");
+    const restoreProof = () => writeFileSync(proofPath, originalProofText);
+
+    const mutateAndAssert = (mutate, pattern) => {
+      restoreProof();
+      const proof = JSON.parse(originalProofText);
+      mutate(proof);
+      writeFileSync(proofPath, JSON.stringify(proof));
+      assert.throws(
+        () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+        pattern,
+      );
+    };
+
+    mutateAndAssert((p) => { p.schemaVersion = 999; }, /schema is incompatible/);
+    mutateAndAssert((p) => { p.candidateSha = "0".repeat(40); }, /candidate mismatch/);
+    mutateAndAssert((p) => { p.candidateScope = "WORKTREE"; }, /unsupported candidate scope/);
+    mutateAndAssert((p) => { p.toolVersion = "0.0.0"; }, /tool identity is incompatible/);
+    mutateAndAssert((p) => { p.scopes.pop(); }, /canonical scopes/);
+    mutateAndAssert((p) => { p.sourceFiles.pop(); }, /source manifest is incomplete/);
+    mutateAndAssert((p) => { p.sourceFiles[0].path = p.sourceFiles[1].path; }, /canonical owner files/);
+    mutateAndAssert((p) => { p.sourceFiles[0].sha256 = "bad"; }, /source manifest is malformed/);
+    mutateAndAssert((p) => { p.sourceFiles[0].sha256 = "0".repeat(64); }, /source changed for candidate/);
+    mutateAndAssert((p) => { p.scopes[0].report.jsonSha256 = "bad"; }, /report manifest is incomplete/);
+    mutateAndAssert((p) => { p.scopes[0].report.jsonPath = "../escape.json"; }, /report path is unsafe/);
+    mutateAndAssert((p) => { p.scopes[0].report.jsonPath = "runtime/missing.json"; }, /report is missing/);
+    mutateAndAssert((p) => { p.baselineSourceCommit = "0".repeat(40); }, /baseline source commit is incoherent/);
+    mutateAndAssert((p) => { p.scopes[0].fingerprints = ["deadbeefdeadbeef"]; }, /fingerprints are incoherent/);
+    mutateAndAssert((p) => { p.scopes[0].qualifiedNewFingerprints = ["deadbeefdeadbeef"]; }, /qualified fingerprints are incoherent/);
+    mutateAndAssert((p) => { p.scopes[0].metrics.lines += 1; }, /metrics are incoherent/);
+    mutateAndAssert((p) => { p.scopes[0].baseline.sourceCommit = "0".repeat(40); }, /baseline is incoherent/);
+    mutateAndAssert((p) => { p.scopes[0].baseline.scope.lines += 1; }, /baseline is incoherent/);
+
+    writeFileSync(proofPath, "{not-valid-json");
+    assert.throws(
+      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      /proof is unreadable/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("duplication-publication CLI entrypoint enforces gate on real arguments and exits 1 when blocked", () => {
+  const root = mkdtempSync(join(tmpdir(), "cleanmymap-dup-pub-cli-"));
+  const scriptPath = join(REPOSITORY_ROOT, "scripts/ci/duplication-publication.mjs");
+  try {
+    const notRequiredOut = execFileSync(process.execPath, [
+      scriptPath,
+      "--candidate-ref=HEAD",
+      "--changed-file=documentation/development/testing-quality-structure.md",
+    ], {
+      cwd: REPOSITORY_ROOT,
+      encoding: "utf8",
+      env: { ...process.env, CMM_DUPLICATION_PUBLICATION_ROOT: root },
+    });
+    assert.match(notRequiredOut, /DUPLICATION_PUBLICATION_GATE: NOT_REQUIRED/);
+
+    const candidateSha = git(["rev-parse", "HEAD"]);
+    writeDuplicationPublicationProof({
+      repositoryRoot: REPOSITORY_ROOT,
+      candidateSha,
+      results: fixtureResults(root),
+      baseline: fixtureBaseline(),
+      justificationReport: fixtureJustifications(),
+      toolVersion: { actual: DUPLICATION_TOOL_VERSION },
+      candidateScope: "DYNAMIC_CANDIDATE",
+      publicationRoot: root,
+      runId: "run-test-cli-pass",
+    });
+    const passOut = execFileSync(process.execPath, [
+      scriptPath,
+      "--candidate-ref=HEAD",
+      "--changed-file=apps/web/src/lib/example.ts",
+    ], {
+      cwd: REPOSITORY_ROOT,
+      encoding: "utf8",
+      env: { ...process.env, CMM_DUPLICATION_PUBLICATION_ROOT: root },
+    });
+    assert.match(passOut, /DUPLICATION_PUBLICATION_GATE: PASS/);
+
+    const emptyRoot = join(root, "empty-proofs");
+    mkdirSync(emptyRoot, { recursive: true });
+    assert.throws(() => execFileSync(process.execPath, [
+      scriptPath,
+      "--candidate-ref=HEAD",
+      "--base-ref=HEAD~1",
+    ], {
+      cwd: REPOSITORY_ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, CMM_DUPLICATION_PUBLICATION_ROOT: emptyRoot },
+    }), (error) => {
+      assert.equal(error.status, 1);
+      assert.match(String(error.stderr), /DUPLICATION_PUBLICATION_GATE_BLOCKED|NOT_REQUIRED/);
+      return true;
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

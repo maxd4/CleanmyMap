@@ -160,17 +160,59 @@ const KNOWN_ROOT_PREFIXES = [
 
 function stripRepositoryRootPrefix(normalized, repositoryRoot) {
   if (!repositoryRoot) return normalized;
-  const normalizedRoot = repositoryRoot.replace(/^\\\\\?\\/, "").replaceAll("\\", "/").replace(/\/+$/, "");
+  const normalizedRoot = normalizeOccurrencePath(repositoryRoot).replace(/\/+$/, "");
   if (!normalizedRoot) return normalized;
-  const lower = normalized.toLowerCase();
   const rootPrefix = `${normalizedRoot}/`;
   if (normalized.startsWith(rootPrefix)) {
     return normalized.slice(rootPrefix.length);
   }
-  if (process.platform === "win32" && lower.startsWith(`${normalizedRoot.toLowerCase()}/`)) {
+  const isWindowsRoot = process.platform === "win32" || /^[A-Za-z]:\//.test(normalizedRoot);
+  if (isWindowsRoot && normalized.toLowerCase().startsWith(rootPrefix.toLowerCase())) {
     return normalized.slice(rootPrefix.length);
   }
   return normalized;
+}
+
+function isAbsoluteNormalizedPath(normalized) {
+  return normalized.startsWith("/") || /^[A-Za-z]:\//.test(normalized);
+}
+
+function hasTraversalSegments(normalized) {
+  return normalized.split("/").some((segment) => segment === "..");
+}
+
+function extractRepoRelativeFromAbsolute(normalized, repositoryRoot) {
+  const candidates = new Set();
+  for (let index = 0; index < normalized.length; index += 1) {
+    if (normalized[index] !== "/") continue;
+    const candidate = normalized.slice(index + 1);
+    if (KNOWN_ROOT_PREFIXES.some((prefix) => candidate.startsWith(prefix))) {
+      candidates.add(candidate);
+    }
+  }
+  if (candidates.size === 1) return [...candidates][0];
+  if (candidates.size > 1 && repositoryRoot) {
+    const existing = [...candidates].filter((candidate) => (
+      fs.existsSync(path.join(repositoryRoot, ...candidate.split("/")))
+    ));
+    if (existing.length === 1) return existing[0];
+  }
+  return null;
+}
+
+export function canonicalizeJscpdOccurrencePath(sourcePath, repositoryRoot = null) {
+  const normalized = normalizeOccurrencePath(sourcePath);
+  if (!normalized || hasTraversalSegments(normalized)) return null;
+  const stripped = stripRepositoryRootPrefix(normalized, repositoryRoot);
+  if (!stripped || hasTraversalSegments(stripped)) return null;
+  if (isAbsoluteNormalizedPath(stripped)) {
+    return extractRepoRelativeFromAbsolute(stripped, repositoryRoot);
+  }
+  if (!KNOWN_ROOT_PREFIXES.some((prefix) => stripped.startsWith(prefix)) && repositoryRoot) {
+    const matches = findDuplicationPathMatches(stripped, repositoryRoot);
+    if (matches.length > 1) return null;
+  }
+  return stripped;
 }
 
 export function findDuplicationPathMatches(filePath, repositoryRoot = process.cwd()) {
@@ -489,7 +531,77 @@ function firstInteger(...values) {
 }
 
 function normalizeOccurrencePath(value) {
-  return value.replace(/^\\\\\?\\/, "").replaceAll("\\", "/").replace(/^\.\//, "");
+  return String(value ?? "")
+    .replace(/^file:\/{2,3}(?=[A-Za-z]:)/i, "")
+    .replace(/^file:\/\//i, "")
+    .replace(/^\\\\\?\\/, "")
+    .replaceAll("\\", "/")
+    .replace(/^\.\//, "");
+}
+
+function canonicalizeReportPathOrThrow(sourcePath, repositoryRoot, context) {
+  const canonical = canonicalizeJscpdOccurrencePath(sourcePath, repositoryRoot);
+  if (!canonical) {
+    throw new Error(`jscpd report contains an external or ambiguous path (${context}): ${sourcePath}`);
+  }
+  return canonical;
+}
+
+export function canonicalizeJscpdReports(report, sarifReport, repositoryRoot = process.cwd()) {
+  const nextReport = structuredClone(report);
+  if (Array.isArray(nextReport?.duplicates)) {
+    for (const [index, duplicate] of nextReport.duplicates.entries()) {
+      for (const side of ["firstFile", "secondFile"]) {
+        const location = duplicate?.[side];
+        if (!location || typeof location !== "object") continue;
+        for (const key of ["name", "path", "file", "fileName", "uri"]) {
+          if (typeof location[key] === "string" && location[key].length > 0) {
+            location[key] = canonicalizeReportPathOrThrow(location[key], repositoryRoot, `JSON duplicate ${index + 1} ${side}.${key}`);
+          }
+        }
+      }
+    }
+  }
+  const nextSarif = structuredClone(sarifReport);
+  if (Array.isArray(nextSarif?.runs)) {
+    for (const run of nextSarif.runs) {
+      if (Array.isArray(run?.artifacts)) {
+        for (const [index, artifact] of run.artifacts.entries()) {
+          if (typeof artifact?.location?.uri === "string" && artifact.location.uri.length > 0) {
+            artifact.location.uri = canonicalizeReportPathOrThrow(artifact.location.uri, repositoryRoot, `SARIF artifact ${index + 1}`);
+          }
+        }
+      }
+      if (Array.isArray(run?.results)) {
+        for (const [index, result] of run.results.entries()) {
+          for (const loc of result?.locations ?? []) {
+            if (typeof loc?.physicalLocation?.artifactLocation?.uri === "string" && loc.physicalLocation.artifactLocation.uri.length > 0) {
+              const rawUri = loc.physicalLocation.artifactLocation.uri;
+              const canonicalUri = canonicalizeReportPathOrThrow(rawUri, repositoryRoot, `SARIF result ${index + 1} location`);
+              loc.physicalLocation.artifactLocation.uri = canonicalUri;
+              if (typeof result?.message?.text === "string") {
+                result.message.text = result.message.text.replaceAll(rawUri, canonicalUri);
+              }
+            }
+          }
+          for (const rel of result?.relatedLocations ?? []) {
+            if (typeof rel?.physicalLocation?.artifactLocation?.uri === "string" && rel.physicalLocation.artifactLocation.uri.length > 0) {
+              const rawUri = rel.physicalLocation.artifactLocation.uri;
+              const canonicalUri = canonicalizeReportPathOrThrow(rawUri, repositoryRoot, `SARIF result ${index + 1} relatedLocation`);
+              rel.physicalLocation.artifactLocation.uri = canonicalUri;
+              if (typeof rel?.message?.text === "string") {
+                rel.message.text = rel.message.text.replaceAll(rawUri, canonicalUri);
+              }
+              if (typeof result?.message?.text === "string") {
+                result.message.text = result.message.text.replaceAll(rawUri, canonicalUri);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  return { report: nextReport, sarifReport: nextSarif };
 }
 
 function readJscpdOccurrence(location, repositoryRoot = null) {
@@ -498,8 +610,9 @@ function readJscpdOccurrence(location, repositoryRoot = null) {
   const startLine = firstInteger(location.start, location.startLine, location.startLoc?.line, location.region?.startLine);
   const endLine = firstInteger(location.end, location.endLine, location.endLoc?.line, location.region?.endLine);
   if (!sourcePath || startLine === null || endLine === null || startLine < 1 || endLine < startLine) return null;
-  const normalized = stripRepositoryRootPrefix(normalizeOccurrencePath(sourcePath), repositoryRoot);
-  return { path: normalized, startLine, endLine };
+  const canonicalPath = canonicalizeJscpdOccurrencePath(sourcePath, repositoryRoot);
+  if (!canonicalPath) return null;
+  return { path: canonicalPath, startLine, endLine };
 }
 
 function readSarifOccurrence(result, index, repositoryRoot = null) {

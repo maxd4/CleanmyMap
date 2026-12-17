@@ -7,6 +7,8 @@ import test from "node:test";
 
 import {
   buildJscpdArguments,
+  canonicalizeJscpdOccurrencePath,
+  canonicalizeJscpdReports,
   classifyCloneRuntimeAttribution,
   compareDuplicationMetrics,
   computeDuplicationPolicyFingerprint,
@@ -23,6 +25,7 @@ import {
   duplicationRuntimeForPath,
   evaluateDuplicationTarget,
   findDuplicationPathMatches,
+  nativeBaselineFingerprintCount,
   readJscpdFingerprints,
   readJscpdMetrics,
   readJscpdOccurrences,
@@ -858,6 +861,263 @@ test("resolveDuplicationPath and duplicationRuntimeForPath handle cross-runtime 
     assert.equal(resolveDuplicationPath(absMobile, root), "apps/mobile/utils/shared.ts");
     assert.equal(duplicationRuntimeForPath(absWeb, root), "web");
     assert.equal(duplicationRuntimeForPath(absMobile, root), "mobile");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("readJscpdOccurrences and canonicalizeJscpdReports are portable across producer and consumer checkouts", () => {
+  const producerReport = {
+    duplicates: [{
+      firstFile: { name: "/producer/repo/apps/web/src/lib/authz.ts", start: 10, end: 20 },
+      secondFile: { name: "\\\\?\\C:\\producer\\repo\\apps\\web\\src\\lib\\other.ts", start: 30, end: 40 },
+    }],
+  };
+  const producerSarif = {
+    runs: [{
+      artifacts: [
+        { location: { uri: "file:///producer/repo/apps/web/src/lib/authz.ts" } },
+        { location: { uri: "file:///C:/producer/repo/apps/web/src/lib/other.ts" } },
+      ],
+      results: [{
+        message: { text: "Duplicated at [/producer/repo/apps/web/src/lib/other.ts:30](0)" },
+        locations: [{ physicalLocation: { artifactLocation: { uri: "/producer/repo/apps/web/src/lib/authz.ts" }, region: { startLine: 10, endLine: 20 } } }],
+        relatedLocations: [{
+          message: { text: "Duplicated at \\\\?\\C:\\producer\\repo\\apps\\web\\src\\lib\\other.ts:30" },
+          physicalLocation: { artifactLocation: { uri: "\\\\?\\C:\\producer\\repo\\apps\\web\\src\\lib\\other.ts" }, region: { startLine: 30, endLine: 40 } },
+        }],
+        partialFingerprints: { "jscpdCloneHash/v1": "a1b2c3d4e5f60718" },
+      }],
+    }],
+  };
+
+  const occurrences = readJscpdOccurrences(producerReport, producerSarif, "runtime", { repositoryRoot: "/consumer/repo" });
+  assert.deepEqual(occurrences, [{
+    scope: "runtime",
+    fingerprint: "a1b2c3d4e5f60718",
+    occurrenceA: { path: "apps/web/src/lib/authz.ts", startLine: 10, endLine: 20 },
+    occurrenceB: { path: "apps/web/src/lib/other.ts", startLine: 30, endLine: 40 },
+  }]);
+
+  const canonicalized = canonicalizeJscpdReports(producerReport, producerSarif, "/consumer/repo");
+  assert.equal(canonicalized.report.duplicates[0].firstFile.name, "apps/web/src/lib/authz.ts");
+  assert.equal(canonicalized.report.duplicates[0].secondFile.name, "apps/web/src/lib/other.ts");
+  assert.equal(canonicalized.sarifReport.runs[0].artifacts[0].location.uri, "apps/web/src/lib/authz.ts");
+  assert.equal(canonicalized.sarifReport.runs[0].results[0].partialFingerprints["jscpdCloneHash/v1"], "a1b2c3d4e5f60718");
+  assert.equal(canonicalized.sarifReport.runs[0].results[0].relatedLocations[0].message.text, "Duplicated at apps/web/src/lib/other.ts:30");
+
+  // Case-insensitive Windows drive prefix stripping
+  assert.equal(
+    canonicalizeJscpdOccurrencePath("c:\\Consumer\\Repo\\apps\\web\\src\\lib\\authz.ts", "C:\\consumer\\repo"),
+    "apps/web/src/lib/authz.ts",
+  );
+});
+
+test("real jscpd --absolute report produced under one root validates under a different consumer root", () => {
+  const repoRoot = path.resolve(import.meta.dirname, "../..");
+  const jscpdRunner = path.join(repoRoot, "node_modules", "jscpd", "run-jscpd.js");
+  const producerRoot = mkdtempSync(path.join(os.tmpdir(), "cmm-jscpd-producer-"));
+  const consumerRoot = mkdtempSync(path.join(os.tmpdir(), "cmm-jscpd-consumer-"));
+  const baselinePath = path.join(producerRoot, "baseline.json");
+  const outDir = path.join(producerRoot, "out");
+  try {
+    mkdirSync(path.join(producerRoot, "apps/web/src/lib"), { recursive: true });
+    mkdirSync(path.join(consumerRoot, "apps/web/src/lib"), { recursive: true });
+    mkdirSync(outDir, { recursive: true });
+    writeFileSync(baselinePath, JSON.stringify({ version: 1, fingerprints: {} }), "utf8");
+    const block = [
+      "export function portableClone(alpha: number, beta: number, gamma: number) {",
+      "  const stepOne = alpha + beta + 10;",
+      "  const stepTwo = stepOne * gamma + 20;",
+      "  const stepThree = stepTwo - alpha + beta + 30;",
+      "  const stepFour = stepThree * 2 + alpha - gamma;",
+      "  return [stepOne, stepTwo, stepThree, stepFour, alpha, beta, gamma].join(':');",
+      "}",
+    ].join("\n");
+    writeFileSync(path.join(producerRoot, "apps/web/src/lib/a.ts"), `${block}\n`, "utf8");
+    writeFileSync(path.join(producerRoot, "apps/web/src/lib/b.ts"), `${block}\n`, "utf8");
+    writeFileSync(path.join(consumerRoot, "apps/web/src/lib/a.ts"), `${block}\n`, "utf8");
+    writeFileSync(path.join(consumerRoot, "apps/web/src/lib/b.ts"), `${block}\n`, "utf8");
+
+    execFileSync(process.execPath, [
+      jscpdRunner,
+      "apps/web/src",
+      "--pattern", DUPLICATION_SCOPES.runtime.pattern,
+      "--ignore", DUPLICATION_SCOPES.runtime.ignores.join(","),
+      "--baseline", baselinePath,
+      "--min-lines", String(DUPLICATION_MIN_LINES),
+      "--min-tokens", String(DUPLICATION_MIN_TOKENS),
+      "--reporters", "json,sarif",
+      "--output", outDir,
+      "--absolute",
+      "--silent",
+    ], { cwd: producerRoot, stdio: "pipe" });
+
+    const rawJson = JSON.parse(readFileSync(path.join(outDir, "jscpd-report.json"), "utf8"));
+    const rawSarif = JSON.parse(readFileSync(path.join(outDir, "jscpd-report.sarif"), "utf8"));
+    const occurrencesFromRaw = readJscpdOccurrences(rawJson, rawSarif, "runtime", { repositoryRoot: consumerRoot });
+    assert.equal(occurrencesFromRaw.length, 1);
+    const pathsRaw = [occurrencesFromRaw[0].occurrenceA.path, occurrencesFromRaw[0].occurrenceB.path].sort();
+    assert.deepEqual(pathsRaw, ["apps/web/src/lib/a.ts", "apps/web/src/lib/b.ts"]);
+
+    const { report: canonicalJson, sarifReport: canonicalSarif } = canonicalizeJscpdReports(rawJson, rawSarif, producerRoot);
+    const occurrencesFromCanonical = readJscpdOccurrences(canonicalJson, canonicalSarif, "runtime", { repositoryRoot: consumerRoot });
+    assert.deepEqual(occurrencesFromCanonical, occurrencesFromRaw);
+  } finally {
+    rmSync(producerRoot, { recursive: true, force: true });
+    rmSync(consumerRoot, { recursive: true, force: true });
+  }
+});
+
+test("canonicalizeJscpdOccurrencePath and readJscpdOccurrences reject external, traversal, and ambiguous paths", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "cmm-path-reject-"));
+  try {
+    mkdirSync(path.join(root, "apps/web/src/utils"), { recursive: true });
+    mkdirSync(path.join(root, "apps/mobile/utils"), { recursive: true });
+    mkdirSync(path.join(root, "apps/mobile/scripts"), { recursive: true });
+    writeFileSync(path.join(root, "apps/web/src/utils/shared.ts"), "export const x = 1;\n", "utf8");
+    writeFileSync(path.join(root, "apps/mobile/utils/shared.ts"), "export const x = 2;\n", "utf8");
+    writeFileSync(path.join(root, "apps/mobile/scripts/preflight.mjs"), "export const y = 1;\n", "utf8");
+
+    // Nested known prefix disambiguated by existing file in consumer root
+    assert.equal(
+      canonicalizeJscpdOccurrencePath("/producer/repo/apps/mobile/scripts/preflight.mjs", root),
+      "apps/mobile/scripts/preflight.mjs",
+    );
+
+    // Rejected cases: external, traversal, ambiguous absolute, ambiguous relative
+    assert.equal(canonicalizeJscpdOccurrencePath("/etc/passwd", "/consumer/repo"), null);
+    assert.equal(canonicalizeJscpdOccurrencePath("C:/Windows/System32/drivers/etc/hosts", "/consumer/repo"), null);
+    assert.equal(canonicalizeJscpdOccurrencePath("/producer/outside/file.ts", "/consumer/repo"), null);
+    assert.equal(canonicalizeJscpdOccurrencePath("../outside.ts", root), null);
+    assert.equal(canonicalizeJscpdOccurrencePath("/producer/repo/apps/web/src/../../outside.ts", "/consumer/repo"), null);
+    assert.equal(canonicalizeJscpdOccurrencePath("/home/scripts/checkout/apps/web/src/lib/authz.ts", "/consumer/repo"), null);
+    assert.equal(canonicalizeJscpdOccurrencePath("utils/shared.ts", root), null);
+
+    const makeSarif = (uriA, uriB) => ({
+      runs: [{
+        results: [{
+          locations: [{ physicalLocation: { artifactLocation: { uri: uriA }, region: { startLine: 1, endLine: 5 } } }],
+          relatedLocations: [{ physicalLocation: { artifactLocation: { uri: uriB }, region: { startLine: 1, endLine: 5 } } }],
+          partialFingerprints: { "jscpdCloneHash/v1": "a1b2c3d4e5f60718" },
+        }],
+      }],
+    });
+    const makeJson = (nameA, nameB) => ({
+      duplicates: [{
+        firstFile: { name: nameA, start: 1, end: 5 },
+        secondFile: { name: nameB, start: 1, end: 5 },
+      }],
+    });
+
+    assert.throws(
+      () => readJscpdOccurrences(makeJson("/etc/passwd", "apps/web/src/a.ts"), makeSarif("/etc/passwd", "apps/web/src/a.ts"), "runtime", { repositoryRoot: root }),
+      /invalid JSON source location/,
+    );
+    assert.throws(
+      () => canonicalizeJscpdReports(makeJson("/home/scripts/checkout/apps/web/src/a.ts", "apps/web/src/b.ts"), makeSarif("apps/web/src/a.ts", "apps/web/src/b.ts"), root),
+      /external or ambiguous path/,
+    );
+    assert.throws(
+      () => canonicalizeJscpdReports(makeJson("apps/web/src/a.ts", "apps/web/src/b.ts"), makeSarif("/etc/passwd", "apps/web/src/b.ts"), root),
+      /external or ambiguous path/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("duplication-policy error and edge branches fail closed or classify deterministically", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "cmm-policy-branches-"));
+  try {
+    mkdirSync(path.join(root, "apps/web/src/dup"), { recursive: true });
+    mkdirSync(path.join(root, "apps/web/data/dup"), { recursive: true });
+    writeFileSync(path.join(root, "apps/web/src/dup/item.ts"), "export const a = 1;\n", "utf8");
+    writeFileSync(path.join(root, "apps/web/data/dup/item.ts"), "export const b = 2;\n", "utf8");
+    writeFileSync(path.join(root, "root-level.ts"), "export const c = 3;\n", "utf8");
+
+    assert.deepEqual(findDuplicationPathMatches("", root), []);
+    assert.deepEqual(findDuplicationPathMatches("apps/web/src/dup/item.ts", root), ["apps/web/src/dup/item.ts"]);
+    assert.deepEqual(findDuplicationPathMatches("root-level.ts", root), ["root-level.ts"]);
+    assert.equal(duplicationRuntimeForPath("dup/item.ts", root), "web");
+    assert.equal(duplicationRuntimeForPath("root-level.ts", root), "unknown");
+    assert.equal(duplicationRuntimeForPath("helper.py", root), "python");
+    assert.equal(duplicationRuntimeForPath("query.sql", root), "sql");
+    assert.equal(duplicationRuntimeForPath("", root), "unknown");
+
+    assert.throws(() => buildJscpdArguments("runtime", "b.json", "out", ""), /non-empty string/);
+    assert.throws(() => validateDuplicationMetricsBaseline({ schemaVersion: 1 }), /schemaVersion 2/);
+    assert.throws(() => validateDuplicationMetricsBaseline({ schemaVersion: 2, sourceCommit: "bad" }), /full sourceCommit/);
+    assert.throws(() => validateDuplicationMetricsBaseline({
+      ...BASELINE,
+      minLines: 99,
+    }), /detector thresholds mismatch/);
+    assert.throws(() => validateDuplicationMetricsBaseline({
+      ...BASELINE,
+      scopes: { ...BASELINE.scopes, runtime: { ...BASELINE.scopes.runtime, clones: -1 } },
+    }), /invalid runtime\.clones/);
+
+    assert.throws(() => evaluateDuplicationTarget({ lines: -1, tokens: 10, duplicatedLines: 0, duplicatedTokens: 0 }), /non-negative integer/);
+    assert.throws(() => evaluateDuplicationTarget({ lines: 0, tokens: 10, duplicatedLines: 0, duplicatedTokens: 0 }), /positive totals/);
+    assert.throws(() => nativeBaselineFingerprintCount({ version: 2 }), /version 1/);
+    assert.throws(() => readJscpdFingerprints({ runs: [{ results: [{}] }] }), /jscpdCloneHash\/v1/);
+
+    assert.throws(() => readJscpdOccurrences({ duplicates: [] }, { runs: [{ results: [] }] }, ""), /scope name/);
+    assert.throws(() => readJscpdOccurrences({}, { runs: [{ results: [] }] }, "runtime"), /duplicates is required/);
+    assert.throws(() => readJscpdOccurrences({ duplicates: [] }, {}, "runtime"), /runs\[0\]\.results/);
+    assert.throws(() => readJscpdOccurrences({ duplicates: [{}] }, { runs: [{ results: [{}] }] }, "runtime"), /jscpdCloneHash\/v1/);
+    assert.throws(() => readJscpdOccurrences({
+      duplicates: [{
+        firstFile: { name: "apps/web/src/a.ts", start: 1, end: 5 },
+        secondFile: { name: "apps/web/src/b.ts", start: 1, end: 5 },
+      }],
+    }, {
+      runs: [{
+        results: [{
+          locations: [{ physicalLocation: { artifactLocation: { uri: "apps/web/src/a.ts" }, region: { startLine: 1, endLine: 5 } } }],
+          relatedLocations: [{ physicalLocation: { artifactLocation: { uri: "apps/web/src/other.ts" }, region: { startLine: 1, endLine: 5 } } }],
+          partialFingerprints: { "jscpdCloneHash/v1": "a1b2c3d4e5f60718" },
+        }],
+      }],
+    }, "runtime"), /second source location differs/);
+    assert.throws(() => readJscpdOccurrences({
+      duplicates: [{ firstFile: { name: "apps/web/src/a.ts", start: 1, end: 5 } }],
+    }, {
+      runs: [{
+        results: [{
+          locations: [{ physicalLocation: { artifactLocation: { uri: "apps/web/src/a.ts" }, region: { startLine: 1, endLine: 5 } } }],
+          partialFingerprints: { "jscpdCloneHash/v1": "a1b2c3d4e5f60718" },
+        }],
+      }],
+    }, "runtime"), /two source locations are required/);
+
+    const baseReg = (justifications) => ({ schemaVersion: 1, justifications });
+    const validEntry = {
+      scope: "runtime",
+      fingerprint: "a1b2c3d4e5f60718",
+      classification: "KEEP_INTENTIONAL",
+      reason: "Valid reason.",
+      evidence: "apps/web/src/a.ts:1-5 et apps/web/src/b.ts:1-5",
+      reviewedRef: "21c83ff399cb812c1dba18b1f19411b5fc7833e4",
+    };
+    const opts = { nativeBaselines: { runtime: { version: 1, fingerprints: { a1b2c3d4e5f60718: {} } } } };
+    assert.throws(() => validateDuplicationJustificationsRegistry({ schemaVersion: 2 }, opts), /schemaVersion 1/);
+    assert.throws(() => validateDuplicationJustificationsRegistry({ schemaVersion: 1, justifications: null }, opts), /justifications array/);
+    assert.throws(() => validateDuplicationJustificationsRegistry(baseReg([null]), opts), /must be an object/);
+    assert.throws(() => validateDuplicationJustificationsRegistry(baseReg([{ ...validEntry, scope: "nope" }]), opts), /unknown scope/);
+    assert.throws(() => validateDuplicationJustificationsRegistry(baseReg([{ ...validEntry, fingerprint: "bad" }]), opts), /invalid fingerprint/);
+    assert.throws(() => validateDuplicationJustificationsRegistry(baseReg([validEntry, validEntry]), opts), /duplicate entry/);
+    assert.throws(() => validateDuplicationJustificationsRegistry(baseReg([{ ...validEntry, reason: "  " }]), opts), /non-empty reason/);
+    assert.throws(() => validateDuplicationJustificationsRegistry(baseReg([{ ...validEntry, evidence: "" }]), opts), /non-empty evidence/);
+    assert.throws(() => validateDuplicationJustificationsRegistry(baseReg([{ ...validEntry, reviewedRef: "short" }]), opts), /full reviewedRef SHA/);
+    assert.throws(() => validateDuplicationJustificationsRegistry(baseReg([validEntry]), {
+      ...opts,
+      reviewedRefValidation: { auditedSha: "short", gitRunner: () => {} },
+    }), /full audited SHA/);
+    assert.throws(() => validateDuplicationJustificationsRegistry(baseReg([validEntry]), {
+      ...opts,
+      reviewedRefValidation: { auditedSha: "21c83ff399cb812c1dba18b1f19411b5fc7833e4", gitRunner: null },
+    }), /Git runner/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
