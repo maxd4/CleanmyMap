@@ -373,8 +373,18 @@ function buildDifferentialCoverage({ root, activeScope, baseRef, currentRef, mea
   return { ...result, files: enrichedFiles, byRiskFamily };
 }
 
+const COVERAGE_INSIGHTS_SCOPES = Object.freeze(["web", "mobile", "node", "python", "all"]);
+
+export function normalizeCoverageInsightsScope(scope = "all") {
+  const value = String(scope ?? "all").trim().toLowerCase();
+  if (!COVERAGE_INSIGHTS_SCOPES.includes(value)) {
+    throw new Error(`Unsupported coverage insights scope '${scope}'. Use --scope=web|mobile|node|python|all.`);
+  }
+  return value;
+}
+
 export function buildCoverageInsightsReport({ root = process.cwd(), auditedSha = null, fsApi = fs, reports = REPORT_DEFINITIONS, validateEvidence: validateEvidenceFn = validateCoverageEvidence, validatePublicationProof: validatePublicationProofFn = validateCoveragePublicationProof, validateSonar: validateSonarFn = validateSonarCoverageReports, duplicationReport = null, scope = "all", baseRef = null, currentRef = null, includeUncoveredElements = false, measureChangedLineCoverageFn = measureChangedLineCoverage } = {}) {
-  const activeScope = normalizeQualityScope(scope);
+  const activeScope = normalizeCoverageInsightsScope(scope);
   const startedAt = Date.now();
   const selectedReports = activeScope === "all" ? reports : reports.filter((definition) => definition.scope === activeScope);
   const scopes = selectedReports.map((definition) => buildScope({ root, auditedSha, definition, fsApi, validateEvidence: validateEvidenceFn, validatePublicationProof: validatePublicationProofFn, validateSonar: validateSonarFn, includeUncoveredElements }));
@@ -419,7 +429,7 @@ export function formatCoverageInsightsReport(report) {
 const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMainModule) {
   try {
-    const scope = normalizeQualityScope(process.argv.find((argument) => argument.startsWith("--scope="))?.slice("--scope=".length) ?? "all");
+    const scope = normalizeCoverageInsightsScope(process.argv.find((argument) => argument.startsWith("--scope="))?.slice("--scope=".length) ?? "all");
     const baseRef = process.argv.find((argument) => argument.startsWith("--base-ref="))?.slice("--base-ref=".length) ?? null;
     const currentRef = process.argv.find((argument) => argument.startsWith("--current-ref="))?.slice("--current-ref=".length) ?? null;
     const report = buildCoverageInsightsReport({ scope, baseRef, currentRef });

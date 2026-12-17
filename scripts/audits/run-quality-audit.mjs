@@ -19,7 +19,8 @@ import { runCycleGate } from "../checks/check-cycles.mjs";
 import { runComplexityPolicy } from "../checks/check-complexity-policy.mjs";
 import { runMaintainabilityAudit } from "../checks/check-maintainability.mjs";
 import { runTypeSafetyAudit } from "../checks/check-type-safety.mjs";
-import { buildCoverageInsightsReport, formatCoverageInsightsReport } from "../checks/check-coverage-insights.mjs";
+import { buildCoverageInsightsReport, formatCoverageInsightsReport, normalizeCoverageInsightsScope } from "../checks/check-coverage-insights.mjs";
+import { formatCoverageDuplicationReport, runCoverageDuplicationDiagnostic } from "./coverage-duplication-diagnostic.mjs";
 import { runTopHeavyPolicy } from "../checks/check-top-heavy-files.mjs";
 import { createRepositoryView } from "../checks/repository-view.mjs";
 import {
@@ -48,7 +49,7 @@ import { normalizeQualityScope, scopeMetadata } from "../checks/quality-scope.mj
 
 export const QUALITY_GATE_AUDITS = Object.freeze(["dead-code", "duplication", "top-heavy", "complexity", "cycles"]);
 export const AUXILIARY_AUDITS = Object.freeze(["maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density"]);
-export const AUDIT_MODES = Object.freeze([...QUALITY_GATE_AUDITS, ...AUXILIARY_AUDITS, "all"]);
+export const AUDIT_MODES = Object.freeze([...QUALITY_GATE_AUDITS, ...AUXILIARY_AUDITS, "coverage-duplication", "all"]);
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const ACQUIRED_ARCHITECTURE_DECISIONS = new Set([
   "PROACTIVE_SPLIT",
@@ -68,7 +69,7 @@ export class QualityAuditError extends Error {
 export { QUALITY_AUDIT_ROOT, createAuditPaths };
 
 export function usage() {
-  return `Usage: npm run audit:quality -- <${AUDIT_MODES.join("|")}> [--scope=web|mobile|all]`;
+  return `Usage: npm run audit:quality -- <${AUDIT_MODES.join("|")}> [--scope=web|mobile|node|python|all]`;
 }
 
 export function parseAuditMode(argv = process.argv.slice(2)) {
@@ -79,8 +80,29 @@ export function parseAuditMode(argv = process.argv.slice(2)) {
   return mode;
 }
 
-export function parseAuditScope(argv = process.argv.slice(2)) {
-  return normalizeQualityScope(argv.find((argument) => argument.startsWith("--scope="))?.slice("--scope=".length) ?? "all");
+export function parseAuditScope(argv = process.argv.slice(2), mode = null) {
+  const rawScope = argv.find((argument) => argument.startsWith("--scope="))?.slice("--scope=".length) ?? "all";
+  const resolvedMode = mode ?? argv.find((argument) => !argument.startsWith("--")) ?? null;
+  if (resolvedMode === "coverage-duplication") {
+    return normalizeCoverageInsightsScope(rawScope);
+  }
+  return normalizeQualityScope(rawScope);
+}
+
+export function parseCoverageDuplicationOptions(argv = process.argv.slice(2)) {
+  const files = [];
+  for (const arg of argv) {
+    if (arg.startsWith("--files=")) {
+      files.push(...arg.slice("--files=".length).split(",").map((s) => s.trim()).filter(Boolean));
+    } else if (arg.startsWith("--file=")) {
+      const val = arg.slice("--file=".length).trim();
+      if (val) files.push(val);
+    }
+  }
+  const baseRef = argv.find((arg) => arg.startsWith("--base-ref="))?.slice("--base-ref=".length) ?? null;
+  const changed = argv.includes("--changed");
+  const measure = argv.includes("--measure");
+  return { files, baseRef, changed, measure };
 }
 
 function git(args, root) {
@@ -302,6 +324,9 @@ function preserveMalformedAsyncResult(audit, result) {
 export function attentionRequired(audit, result) {
   if (!result || result.error) return true;
   if (result.status === "SKIPPED_BY_POLICY") return false;
+  if (audit === "coverage-duplication") {
+    return (result.summary?.receptionCounts?.FAIL ?? 0) > 0 || (result.summary?.filesWithDuplication ?? 0) > 0;
+  }
   if (audit === "dead-code") {
     const comparison = result.comparison;
     return !comparison
@@ -446,6 +471,14 @@ function makeSummary({ audit, manifest, result, paths }) {
     "",
     explanation,
   ];
+  if (audit === "coverage-duplication" && result?.summary) {
+    lines.splice(6, 0,
+      `- Total files: ${result.summary.totalFiles} (instrumentable: ${result.summary.instrumentableFiles})`,
+      `- Files with duplication: ${result.summary.filesWithDuplication} (cross-runtime: ${result.summary.crossRuntimeCloneFiles})`,
+      `- Reception verdicts: PASS=${result.summary.receptionCounts?.PASS ?? 0}, FAIL=${result.summary.receptionCounts?.FAIL ?? 0}, NOT_MEASURED=${result.summary.receptionCounts?.NOT_MEASURED ?? 0}`,
+      `- Timing (ms): total=${result.timing?.totalMs ?? "n/a"} (coverage=${result.timing?.coverageMs ?? "n/a"}, duplication=${result.timing?.duplicationMs ?? "n/a"})`,
+    );
+  }
   if (audit === "dead-code" && result?.comparison) {
     lines.splice(6, 0,
       `- Current findings: ${result.comparison.currentCount}`,
@@ -566,6 +599,8 @@ function createAuditExecutors({
   hotspotsRunner,
   testabilityRunner,
   coverageRunner,
+  coverageDuplicationRunner = runCoverageDuplicationDiagnostic,
+  coverageDuplicationOptions = {},
   structureRunner,
   uiDensityRunner,
   runId,
@@ -575,7 +610,7 @@ function createAuditExecutors({
   repositoryViewFactory,
   scope = "all",
 }) {
-  const activeScope = normalizeQualityScope(scope);
+  const activeScope = normalizeCoverageInsightsScope(scope);
   return {
     "dead-code": () => {
       const result = runDeadCodePolicy({ report: runKnipReport(), scope: activeScope });
@@ -600,6 +635,21 @@ function createAuditExecutors({
     testability: () => ({ result: testabilityRunner({ root, auditedSha: auditedHead, scope: activeScope }), readProvenance: "MIXED", validate: isTestabilityResult }),
     structure: () => ({ result: structureRunner({ root, auditedSha: auditedHead, runId, scope: activeScope }), readProvenance: "COMMITTED_SNAPSHOT", validate: isStructureResult }),
     coverage: () => ({ result: coverageRunner({ root, auditedSha: auditedHead, duplicationReport: previousResults.duplication ?? null, scope: activeScope, baseRef: previousResults.baseRef ?? null, includeUncoveredElements: true }), readProvenance: "MIXED", validate: isCoverageResult, format: formatCoverageInsightsReport }),
+    "coverage-duplication": async () => {
+      const result = await coverageDuplicationRunner({
+        root,
+        auditedSha: auditedHead,
+        scope: activeScope,
+        ...coverageDuplicationOptions,
+      });
+      return {
+        result,
+        readProvenance: result?.provenance?.duplication?.readProvenance === "COMMITTED_SNAPSHOT" && result?.provenance?.coverage?.measurementStatus === "MEASURED"
+          ? "COMMITTED_SNAPSHOT"
+          : "MIXED",
+        format: formatCoverageDuplicationReport,
+      };
+    },
     "ui-density": () => ({ result: uiDensityRunner({ root, auditedSha: auditedHead, scope: activeScope }), readProvenance: "COMMITTED_SNAPSHOT", validate: isUiDensityResult, format: formatUiDensityReport }),
     cycles: async () => {
       const result = await cycleRunner({
@@ -648,6 +698,8 @@ export async function executeAudit(
     hotspotsRunner = buildQualityHotspotsReport,
     testabilityRunner = buildQualityTestabilityReport,
     coverageRunner = buildCoverageInsightsReport,
+    coverageDuplicationRunner = runCoverageDuplicationDiagnostic,
+    coverageDuplicationOptions = {},
     structureRunner = buildQualityStructureFromRepository,
     uiDensityRunner = buildUiDensityReport,
     complexityResult = null,
@@ -657,7 +709,7 @@ export async function executeAudit(
     scope = "all",
   } = {},
 ) {
-  const activeScope = normalizeQualityScope(scope);
+  const activeScope = audit === "coverage-duplication" ? normalizeCoverageInsightsScope(scope) : normalizeQualityScope(scope);
   const executor = createAuditExecutors({
     root,
     auditedHead,
@@ -668,6 +720,8 @@ export async function executeAudit(
     hotspotsRunner,
     testabilityRunner,
     coverageRunner,
+    coverageDuplicationRunner,
+    coverageDuplicationOptions,
     structureRunner,
     uiDensityRunner,
     runId,
@@ -750,7 +804,7 @@ function duplicationProjectionMetadata(result) {
   };
 }
 
-async function executeAuditBatch(audits, { engine, root, snapshot, runId, scope = "all" }) {
+async function executeAuditBatch(audits, { engine, root, snapshot, runId, scope = "all", coverageDuplicationOptions = {} }) {
   const results = [];
   for (const audit of audits) {
     const finishMemoryPhase = beginQualityAuditMemoryPhase(`audit:${audit}`);
@@ -764,6 +818,7 @@ async function executeAuditBatch(audits, { engine, root, snapshot, runId, scope 
         complexityResult: previousResults.complexity ?? null,
         previousResults,
         scope,
+        coverageDuplicationOptions,
       });
     } catch (error) {
       raw = audit === "ui-density"
@@ -957,6 +1012,7 @@ export async function runQualityAudit(mode, {
   runId = randomUUID(),
   scope = "all",
   retainResults = true,
+  coverageDuplicationOptions = {},
 } = {}) {
   if (!AUDIT_MODES.includes(mode)) throw new QualityAuditError(`Mode d'audit inconnu. ${usage()}`, "INVALID_MODE");
   const audits = mode === "all" ? [...QUALITY_GATE_AUDITS, ...AUXILIARY_AUDITS] : [mode];
@@ -964,8 +1020,8 @@ export async function runQualityAudit(mode, {
   const activeMarker = await beginActiveAudit({ root, auditedHead: start.auditedHead, runId, fsApi });
 
   try {
-    const activeScope = normalizeQualityScope(scope);
-    const results = await executeAuditBatch(audits, { engine, root, snapshot: start, runId, scope: activeScope });
+    const activeScope = mode === "coverage-duplication" ? normalizeCoverageInsightsScope(scope) : normalizeQualityScope(scope);
+    const results = await executeAuditBatch(audits, { engine, root, snapshot: start, runId, scope: activeScope, coverageDuplicationOptions });
     if (mode === "all") addRadarProjection(results);
 
     const generatedAt = now();
@@ -1019,9 +1075,12 @@ export async function runQualityAudit(mode, {
     }
 
     const retention = await retainRunArtifacts({ root, now, fsApi });
+    const resolvedScopeMeta = ["web", "mobile", "all"].includes(activeScope)
+      ? scopeMetadata(activeScope)
+      : { scope: activeScope, label: activeScope === "node" ? "Node" : "Python", roots: activeScope === "node" ? ["scripts", "apps/web/scripts"] : ["maintenance/python"], transverse: [] };
     return {
       mode,
-      ...scopeMetadata(activeScope),
+      ...resolvedScopeMeta,
       runId,
       status: overallStatus,
       attentionRequired: overallAttention,
@@ -1063,7 +1122,11 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
   try {
     prepareHeavyArtifactBudget({ root: REPOSITORY_ROOT });
     const mode = parseAuditMode();
-    const result = await runQualityAudit(mode, { scope: parseAuditScope(), retainResults: false });
+    const result = await runQualityAudit(mode, {
+      scope: parseAuditScope(process.argv.slice(2), mode),
+      retainResults: false,
+      ...(mode === "coverage-duplication" ? { coverageDuplicationOptions: parseCoverageDuplicationOptions() } : {}),
+    });
     const lines = formatQualityAuditCliResult(result);
     for (const line of lines) {
       if (line.startsWith("QUALITY_AUDIT_PROJECTION_ERROR:") || line.startsWith("QUALITY_AUDIT_RETENTION:")) console.error(line);

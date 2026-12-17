@@ -161,8 +161,12 @@ export function runDuplicationPolicy({
   publicationRoot = process.env.CMM_DUPLICATION_PUBLICATION_ROOT ?? null,
   runScopeFn = runScope,
   scope = "all",
+  scopes = null,
 } = {}) {
   const activeScope = normalizeQualityScope(scope);
+  const selectedScopes = Array.isArray(scopes) && scopes.length > 0
+    ? Object.keys(DUPLICATION_SCOPES).filter((scopeName) => scopes.includes(scopeName))
+    : Object.keys(DUPLICATION_SCOPES);
   const baseline = JSON.parse(fs.readFileSync(metricsBaselinePath, "utf8"));
   assertBaselineFresh(baseline);
   const toolVersion = verifyExecutedJscpdVersion();
@@ -170,7 +174,7 @@ export function runDuplicationPolicy({
   const publicationDirectory = publicationRoot
     ? path.join(path.resolve(publicationRoot), auditedSha, `run-${Date.now()}-${process.pid}`)
     : null;
-  const results = Object.keys(DUPLICATION_SCOPES).map((scopeName) => runScopeFn(scopeName, baseline, {
+  const results = selectedScopes.map((scopeName) => runScopeFn(scopeName, baseline, {
     reportDirectory: publicationDirectory,
   }));
   if (!fs.existsSync(justificationsPath)) {
@@ -183,7 +187,8 @@ export function runDuplicationPolicy({
   const currentFingerprintsByScope = Object.fromEntries(results.map((result) => [result.scopeName, result.fingerprints]));
   const currentOccurrencesByScope = Object.fromEntries(results.map((result) => [result.scopeName, result.occurrences]));
   const justifications = JSON.parse(fs.readFileSync(justificationsPath, "utf8"));
-  const justificationReport = activeScope === "all"
+  const activeJustificationScope = activeScope === "all" && selectedScopes.length === Object.keys(DUPLICATION_SCOPES).length;
+  const justificationReport = activeJustificationScope
     ? validateDuplicationJustificationsRegistry(justifications, {
       nativeBaselines,
       currentFingerprintsByScope,
