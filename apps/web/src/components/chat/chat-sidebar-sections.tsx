@@ -138,6 +138,10 @@ export function ChatSidebarContent({
   onSelectAction,
   actionLoading,
   actionError,
+  actionHasMore = false,
+  actionTruncated = false,
+  actionLoadingMore = false,
+  onLoadMoreActions,
   currentZone,
   profileDefaultZone,
   onSelectZone,
@@ -157,6 +161,10 @@ export function ChatSidebarContent({
   onSelectAction?: (actionId: string) => void;
   actionLoading: boolean;
   actionError: string | null;
+  actionHasMore?: boolean;
+  actionTruncated?: boolean;
+  actionLoadingMore?: boolean;
+  onLoadMoreActions?: () => void;
   currentZone: string;
   profileDefaultZone: string;
   onSelectZone?: (zoneName: string) => void;
@@ -178,7 +186,7 @@ export function ChatSidebarContent({
           {currentChannelType === "territory" && onSelectZone ? <ChatTerritorySelector currentZone={currentZone} profileDefaultZone={profileDefaultZone} onChange={onSelectZone} tone={tone} compact={isMessagerie} /> : null}
         </div>
       </section>
-      {isMessagerie ? <ChatActionSurface items={actionItems} activeActionId={activeActionId} onSelectAction={onSelectAction ?? (() => undefined)} loading={actionLoading} error={actionError} tone={tone} /> : null}
+      {isMessagerie ? <ChatActionSurface items={actionItems} activeActionId={activeActionId} onSelectAction={onSelectAction ?? (() => undefined)} loading={actionLoading} error={actionError} hasMore={actionHasMore} isTruncated={actionTruncated} loadingMore={actionLoadingMore} onLoadMore={onLoadMoreActions} tone={tone} /> : null}
       {adminEluChannel && !adminEluChannel.disabled ? <section className="space-y-2"><ChatSidebarChannelButton {...channelButtonProps} channel={adminEluChannel} overrides={{ label: "Admin & élus", description: "Pilotage, arbitrages et coordination" }} />{currentChannelType === "admin_elu" ? <ChatSidebarTopics {...topicProps} /> : null}</section> : null}
       {!isMessagerie ? <section className="space-y-2"><div className="flex items-center justify-between px-2"><p className={`cmm-text-caption font-semibold ${isLight ? "text-slate-400" : "text-slate-500"}`}>Messages privés</p><span className="text-lg leading-none text-slate-400">+</span></div><ChatSidebarChannelButton {...channelButtonProps} channel={channels.find((channel) => channel.channelType === "dm")} overrides={{ label: "Messages privés", description: "Échanges confidentiels en tête-à-tête" }} /></section> : null}
       {!isMessagerie ? <div className={`mt-auto mx-2 p-4 rounded-2xl flex flex-col gap-2 relative overflow-hidden border ${isLight ? "bg-emerald-50 border-emerald-100" : "bg-emerald-500/10 border-emerald-500/20"}`}><div className="absolute -right-4 -bottom-4 text-emerald-200/50 dark:text-emerald-500/20"><Leaf size={64} /></div><h4 className={`text-xs font-black flex items-center gap-1.5 z-10 ${isLight ? "text-emerald-700" : "text-emerald-400"}`}>Impact ensemble <Leaf size={12} /></h4><p className={`cmm-text-caption leading-relaxed z-10 font-medium ${isLight ? "text-emerald-600/80" : "text-emerald-300/70"}`}>Chaque message partagé rapproche notre territoire d&apos;un environnement plus propre.</p></div> : null}

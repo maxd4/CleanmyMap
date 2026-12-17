@@ -41,6 +41,10 @@ type ChatSidebarProps = {
   activeActionId?: string | null;
   actionLoading?: boolean;
   actionError?: string | null;
+  actionHasMore?: boolean;
+  actionTruncated?: boolean;
+  actionLoadingMore?: boolean;
+  onLoadMoreActions?: () => void;
   onSelectAction?: (actionId: string) => void;
   currentZone?: string;
   profileDefaultZone?: string;
@@ -63,6 +67,10 @@ export const ChatSidebar = memo(function ChatSidebar({
   activeActionId = null,
   actionLoading = false,
   actionError = null,
+  actionHasMore = false,
+  actionTruncated = false,
+  actionLoadingMore = false,
+  onLoadMoreActions,
   onSelectAction,
   currentZone = "",
   profileDefaultZone = "",
@@ -74,7 +82,7 @@ export const ChatSidebar = memo(function ChatSidebar({
   const isMessagerie = presentation === "messagerie";
   return (
     <aside className={`${className || "flex"} custom-scrollbar ${isMessagerie ? "w-full shrink-0 flex-col gap-3 overflow-y-auto border-b p-3 md:w-72 xl:w-80 md:gap-4 md:border-b-0 md:border-r md:p-3" : "w-24 flex-col space-y-6 overflow-y-auto border-r p-4 md:w-80"} ${isLight ? "border-rose-100 bg-rose-50/50" : "border-slate-100 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-900/50"}`}>
-      <ChatSidebarContent channels={channels} currentChannelType={currentChannelType} isLight={isLight} isMessagerie={isMessagerie} onSelectChannel={onSelectChannel} onSelectTopic={onSelectTopic} topicSectionTitle={topicSectionTitle} topicSectionDescription={topicSectionDescription} topics={topics} tone={tone} actionItems={actionItems} activeActionId={activeActionId} onSelectAction={onSelectAction} actionLoading={actionLoading} actionError={actionError} currentZone={currentZone} profileDefaultZone={profileDefaultZone} onSelectZone={onSelectZone} />
+      <ChatSidebarContent channels={channels} currentChannelType={currentChannelType} isLight={isLight} isMessagerie={isMessagerie} onSelectChannel={onSelectChannel} onSelectTopic={onSelectTopic} topicSectionTitle={topicSectionTitle} topicSectionDescription={topicSectionDescription} topics={topics} tone={tone} actionItems={actionItems} activeActionId={activeActionId} onSelectAction={onSelectAction} actionLoading={actionLoading} actionError={actionError} actionHasMore={actionHasMore} actionTruncated={actionTruncated} actionLoadingMore={actionLoadingMore} onLoadMoreActions={onLoadMoreActions} currentZone={currentZone} profileDefaultZone={profileDefaultZone} onSelectZone={onSelectZone} />
       {additionalRooms}
     </aside>
   );

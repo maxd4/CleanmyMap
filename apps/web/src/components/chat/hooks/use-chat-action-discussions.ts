@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import useSWR from "swr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isActionStartInFuture } from "@/lib/actions/temporal";
@@ -8,67 +8,72 @@ import type { ActionListItem, ActionStatus } from "@/lib/actions/types";
 import { useChatSurfaceActivity } from "../chat-surface-activity-context";
 
 export const ACTION_CONVERSATIONS_PAGE_SIZE = 50;
-export const ACTION_CONVERSATIONS_MAX_PAGES = 10;
 
-const ACTION_CONVERSATION_SELECT =
-  "action_id, updated_at, action:actions(id, created_at, actor_name, action_date, location_label, status, published_at, moderation_visibility, event_start_time, event_end_time, action_timezone, event_start_at)";
-
-type ProjectedActionRow = {
+export type ActionDiscussionCursor = {
+  updatedAt: string;
   id: string;
-  created_at: string;
-  actor_name: string | null;
-  action_date: string;
-  location_label: string;
+};
+
+type ProjectedActionDiscussionRow = {
+  conversationId?: string;
+  updatedAt?: string;
+  id: string;
+  createdAt: string;
+  actorName: string | null;
+  associationName?: string | null;
+  organizerType?: ActionListItem["organizer_type"];
+  actionDate: string;
+  locationLabel: string;
   status: ActionStatus;
-  published_at: string | null;
-  moderation_visibility?: "visible" | "hidden" | null;
-  event_start_time?: string | null;
-  event_end_time?: string | null;
-  action_timezone?: string | null;
-  event_start_at?: string | null;
+  publishedAt: string | null;
+  volunteersCount?: number | null;
+  durationMinutes?: number | null;
+  eventStartTime?: string | null;
+  eventEndTime?: string | null;
+  actionTimezone?: string | null;
+  eventStartAt?: string | null;
+  actionTitle?: string | null;
 };
 
-type ActionConversationRow = {
-  action_id: string;
-  updated_at?: string | null;
-  action?: ProjectedActionRow | ProjectedActionRow[] | null;
-};
-
-export type ActionDiscussionsResult = {
+/** Keyset-paginated response returned by list_authorized_action_discussions. */
+export type ActionDiscussionsPage = {
   items: ActionListItem[];
-  isTruncated: boolean;
+  nextCursor: ActionDiscussionCursor | null;
 };
 
-function toMinimalActionListItem(row: ProjectedActionRow): ActionListItem {
-  const hasDates =
-    row.event_start_time != null ||
-    row.event_end_time != null ||
-    row.action_timezone != null ||
-    row.event_start_at != null;
+function toProjectedActionListItem(row: ProjectedActionDiscussionRow): ActionListItem {
+  const hasTemporalOrTitle =
+    row.eventStartTime != null ||
+    row.eventEndTime != null ||
+    row.actionTimezone != null ||
+    row.eventStartAt != null ||
+    (row.actionTitle != null && row.actionTitle.trim().length > 0);
 
   return {
     id: row.id,
-    created_at: row.created_at,
-    actor_name: row.actor_name ?? null,
-    action_date: row.action_date,
-    location_label: row.location_label,
+    created_at: row.createdAt,
+    actor_name: row.actorName ?? null,
+    association_name: row.associationName ?? null,
+    organizer_type: row.organizerType ?? null,
+    action_date: row.actionDate,
+    location_label: row.locationLabel,
     latitude: null,
     longitude: null,
     waste_kg: null,
     cigarette_butts: null,
-    volunteers_count: null,
-    duration_minutes: 0,
+    volunteers_count: row.volunteersCount ?? null,
+    duration_minutes: (row.durationMinutes ?? null) as never,
     notes: null,
     status: row.status,
-    published_at: row.published_at ?? null,
-    ...(hasDates
+    published_at: row.publishedAt ?? null,
+    ...(hasTemporalOrTitle
       ? {
           contract: {
             id: row.id,
             type: "action",
             status: row.status,
             source: "action_conversations",
-            location: { label: row.location_label, latitude: null, longitude: null },
+            location: { label: row.locationLabel, latitude: null, longitude: null },
             geometry: {
               kind: "point",
               coordinates: [],
@@ -78,24 +83,29 @@ function toMinimalActionListItem(row: ProjectedActionRow): ActionListItem {
               origin: "fallback_point",
             },
             dates: {
-              observedAt: row.action_date,
-              createdAt: row.created_at,
+              observedAt: row.actionDate,
+              createdAt: row.createdAt,
               importedAt: null,
               validatedAt: null,
-              eventStartTime: row.event_start_time ?? null,
-              eventEndTime: row.event_end_time ?? null,
-              actionTimezone: row.action_timezone ?? null,
-              eventStartAt: row.event_start_at ?? null,
+              eventStartTime: row.eventStartTime ?? null,
+              eventEndTime: row.eventEndTime ?? null,
+              actionTimezone: row.actionTimezone ?? null,
+              eventStartAt: row.eventStartAt ?? null,
             },
             metadata: {
-              actorName: row.actor_name ?? null,
+              actorName: row.actorName ?? null,
+              associationName: row.associationName ?? null,
+              organizerType: row.organizerType ?? null,
               notes: null,
               notesPlain: null,
               groupJoinEnabled: null,
+              preparationData: row.actionTitle
+                ? { actionTitle: row.actionTitle }
+                : null,
               wasteKg: null,
               cigaretteButts: null,
-              volunteersCount: null,
-              durationMinutes: 0,
+              volunteersCount: row.volunteersCount ?? null,
+              durationMinutes: row.durationMinutes ?? 0,
               manualDrawing: null,
             },
           },
@@ -140,59 +150,69 @@ export function filterAccessibleActionDiscussionItems(
   return actions.filter(({ id }) => visibleActionIds.has(id));
 }
 
-export async function loadAuthorizedActionDiscussions(
+export async function loadAuthorizedActionDiscussionsPage(
   supabase: SupabaseClient,
-): Promise<ActionDiscussionsResult> {
-  const collected: ActionListItem[] = [];
-  let isTruncated = false;
+  cursor: ActionDiscussionCursor | null = null,
+  limit: number = ACTION_CONVERSATIONS_PAGE_SIZE,
+): Promise<ActionDiscussionsPage> {
+  const { data, error } = await supabase.rpc("list_authorized_action_discussions", {
+    p_before_updated_at: cursor?.updatedAt ?? null,
+    p_before_id: cursor?.id ?? null,
+    p_limit: limit,
+  });
 
-  for (let page = 0; page < ACTION_CONVERSATIONS_MAX_PAGES; page += 1) {
-    const fromIndex = page * ACTION_CONVERSATIONS_PAGE_SIZE;
-    const toIndex = fromIndex + ACTION_CONVERSATIONS_PAGE_SIZE - 1;
-    const { data, error } = await supabase
-      .from("action_conversations")
-      .select(ACTION_CONVERSATION_SELECT)
-      .order("updated_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(fromIndex, toIndex);
-
-    if (error) throw error;
-
-    const rows = (data ?? []) as ActionConversationRow[];
-    for (const row of rows) {
-      const action = Array.isArray(row.action) ? row.action[0] ?? null : row.action ?? null;
-      if (!action || !action.published_at || action.moderation_visibility === "hidden") {
-        continue;
-      }
-      collected.push(toMinimalActionListItem(action));
-    }
-
-    if (rows.length < ACTION_CONVERSATIONS_PAGE_SIZE) {
-      break;
-    }
-
-    if (page === ACTION_CONVERSATIONS_MAX_PAGES - 1) {
-      isTruncated = true;
-    }
+  if (error) throw error;
+  if (!data || typeof data !== "object") {
+    return { items: [], nextCursor: null };
   }
 
+  const payload = data as {
+    items?: ProjectedActionDiscussionRow[] | null;
+    nextCursor?: ActionDiscussionCursor | null;
+  };
+  const rows = Array.isArray(payload.items) ? payload.items : [];
+  const mapped = rows
+    .filter((row) => Boolean(row && typeof row.id === "string" && row.publishedAt))
+    .map(toProjectedActionListItem);
+
+  const nextCursor =
+    payload.nextCursor &&
+    typeof payload.nextCursor.updatedAt === "string" &&
+    typeof payload.nextCursor.id === "string"
+      ? payload.nextCursor
+      : null;
+
   return {
-    items: mergePublishedActionItems([collected]),
-    isTruncated,
+    items: mergePublishedActionItems([mapped]),
+    nextCursor,
   };
 }
 
-export function useChatActionDiscussions(enabled: boolean, userId: string | undefined, role: string | null, supabase: SupabaseClient | null) {
+export function useChatActionDiscussions(
+  enabled: boolean,
+  userId: string | undefined,
+  role: string | null,
+  supabase: SupabaseClient | null,
+) {
   const surfaceActive = useChatSurfaceActivity();
+  const scopeKey = enabled && surfaceActive && userId && role && supabase ? `${userId}:${role}` : null;
   const key = useMemo(
-    () => enabled && surfaceActive && userId && role && supabase ? ["chat-action-discussions", userId, role] as const : null,
-    [enabled, role, supabase, surfaceActive, userId],
+    () => (scopeKey && userId && role ? (["chat-action-discussions", userId, role] as const) : null),
+    [role, scopeKey, userId],
   );
-  const { data, error, isLoading, mutate } = useSWR<ActionDiscussionsResult, unknown>(
+  const [continuation, setContinuation] = useState<{
+    scopeKey: string;
+    items: ActionListItem[];
+    nextCursor: ActionDiscussionCursor | null;
+    loadingMore: boolean;
+    loadMoreError: string | null;
+  } | null>(null);
+
+  const { data, error, isLoading, mutate } = useSWR<ActionDiscussionsPage, unknown>(
     key,
     async () => {
-      if (!supabase) return { items: [], isTruncated: false };
-      return loadAuthorizedActionDiscussions(supabase);
+      if (!supabase) return { items: [], nextCursor: null };
+      return loadAuthorizedActionDiscussionsPage(supabase, null, ACTION_CONVERSATIONS_PAGE_SIZE);
     },
     {
       revalidateOnFocus: true,
@@ -204,14 +224,73 @@ export function useChatActionDiscussions(enabled: boolean, userId: string | unde
     },
   );
 
+  const activeContinuation = continuation && continuation.scopeKey === scopeKey ? continuation : null;
+  const effectiveCursor = activeContinuation ? activeContinuation.nextCursor : data?.nextCursor ?? null;
+
+  const loadMore = useCallback(async () => {
+    if (!supabase || !scopeKey || !effectiveCursor || activeContinuation?.loadingMore) {
+      return;
+    }
+    const existingItems = activeContinuation?.items ?? data?.items ?? [];
+    setContinuation({
+      scopeKey,
+      items: existingItems,
+      nextCursor: effectiveCursor,
+      loadingMore: true,
+      loadMoreError: null,
+    });
+    try {
+      const nextPage = await loadAuthorizedActionDiscussionsPage(
+        supabase,
+        effectiveCursor,
+        ACTION_CONVERSATIONS_PAGE_SIZE,
+      );
+      setContinuation({
+        scopeKey,
+        items: mergePublishedActionItems([existingItems, nextPage.items]),
+        nextCursor: nextPage.nextCursor,
+        loadingMore: false,
+        loadMoreError: null,
+      });
+    } catch (loadError) {
+      setContinuation({
+        scopeKey,
+        items: existingItems,
+        nextCursor: effectiveCursor,
+        loadingMore: false,
+        loadMoreError:
+          loadError instanceof Error ? loadError.message : "Impossible de charger la suite des discussions.",
+      });
+    }
+  }, [activeContinuation, data?.items, effectiveCursor, scopeKey, supabase]);
+
+  const items = useMemo(() => {
+    if (!key || error) return [];
+    const baseItems = data?.items ?? [];
+    if (!activeContinuation) return baseItems;
+    return mergePublishedActionItems([baseItems, activeContinuation.items]);
+  }, [activeContinuation, data?.items, error, key]);
+
+  const refresh = useCallback(async () => {
+    setContinuation(null);
+    return mutate();
+  }, [mutate]);
+
   return useMemo(
     () => ({
-      items: key && !error ? data?.items ?? [] : [],
-      isTruncated: key && !error ? data?.isTruncated ?? false : false,
-      error: error instanceof Error ? error.message : error ? "Impossible de charger les actions." : null,
+      items,
+      hasMore: Boolean(key && !error && effectiveCursor),
+      isTruncated: Boolean(key && !error && effectiveCursor),
+      loadingMore: Boolean(activeContinuation?.loadingMore),
+      loadMore,
+      error: error instanceof Error
+        ? error.message
+        : error
+          ? "Impossible de charger les actions."
+          : activeContinuation?.loadMoreError ?? null,
       isLoading,
-      refresh: mutate,
+      refresh,
     }),
-    [data, error, isLoading, mutate, key],
+    [activeContinuation?.loadMoreError, activeContinuation?.loadingMore, effectiveCursor, error, isLoading, items, key, loadMore, refresh],
   );
 }

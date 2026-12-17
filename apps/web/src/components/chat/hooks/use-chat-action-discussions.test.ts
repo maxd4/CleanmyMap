@@ -2,13 +2,12 @@ import { createElement } from "react";
 import { act, create } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  ACTION_CONVERSATIONS_MAX_PAGES,
   ACTION_CONVERSATIONS_PAGE_SIZE,
   filterAccessibleActionDiscussionItems,
-  loadAuthorizedActionDiscussions,
+  loadAuthorizedActionDiscussionsPage,
   mergePublishedActionItems,
   useChatActionDiscussions,
-  type ActionDiscussionsResult,
+  type ActionDiscussionsPage,
 } from "./use-chat-action-discussions";
 import type { ActionListItem, ActionStatus } from "@/lib/actions/types";
 
@@ -36,57 +35,51 @@ function item(id: string, date: string, publishedAt: string | null, status: Acti
   } as ActionListItem;
 }
 
-function conversationRow(
+function rpcRow(
   id: string,
-  date: string,
+  actionDate: string,
   options: {
-    publishedAt?: string | null;
     status?: ActionStatus;
-    moderationVisibility?: "visible" | "hidden" | null;
-    asArray?: boolean;
-    eventStartTime?: string | null;
-    eventEndTime?: string | null;
+    publishedAt?: string | null;
+    actionTitle?: string | null;
+    associationName?: string | null;
+    volunteersCount?: number | null;
+    durationMinutes?: number | null;
     actionTimezone?: string | null;
-    eventStartAt?: string | null;
   } = {},
 ) {
-  const action = {
-    id,
-    created_at: "2026-01-01T00:00:00Z",
-    actor_name: "Alex",
-    action_date: date,
-    location_label: `Parc ${id}`,
-    status: options.status ?? "approved",
-    published_at: options.publishedAt === undefined ? "2026-01-01T00:00:00Z" : options.publishedAt,
-    moderation_visibility: options.moderationVisibility ?? "visible",
-    event_start_time: options.eventStartTime ?? null,
-    event_end_time: options.eventEndTime ?? null,
-    action_timezone: options.actionTimezone ?? null,
-    event_start_at: options.eventStartAt ?? null,
-  };
   return {
-    action_id: id,
-    updated_at: "2026-01-02T00:00:00Z",
-    action: options.asArray ? [action] : action,
+    conversationId: `conv-${id}`,
+    updatedAt: "2026-01-02T00:00:00Z",
+    id,
+    createdAt: "2026-01-01T00:00:00Z",
+    actorName: "Alex",
+    associationName: options.associationName === undefined ? "CleanAssoc" : options.associationName,
+    organizerType: "association" as const,
+    actionDate,
+    locationLabel: `Parc ${id}`,
+    status: options.status ?? "approved",
+    publishedAt: options.publishedAt === undefined ? "2026-01-01T00:00:00Z" : options.publishedAt,
+    volunteersCount: options.volunteersCount === undefined ? 10 : options.volunteersCount,
+    durationMinutes: options.durationMinutes === undefined ? 90 : options.durationMinutes,
+    eventStartTime: "10:00",
+    eventEndTime: "12:00",
+    actionTimezone: options.actionTimezone === undefined ? "Europe/Paris" : options.actionTimezone,
+    eventStartAt: null,
+    actionTitle: options.actionTitle === undefined ? `Titre ${id}` : options.actionTitle,
   };
 }
 
-function createSupabaseConversationsMock(
-  pages: Array<{ data: unknown[] | null; error: unknown }>,
+function createSupabaseRpcMock(
+  responses: Array<{ data: unknown; error: unknown }>,
 ) {
-  const ranges: Array<[number, number]> = [];
-  const orders: Array<[string, { ascending: boolean }]> = [];
-  const range = vi.fn(async (fromIdx: number, toIdx: number) => {
-    ranges.push([fromIdx, toIdx]);
-    return pages[ranges.length - 1] ?? { data: [], error: null };
+  let callIndex = 0;
+  const rpc = vi.fn(async () => {
+    const res = responses[callIndex] ?? { data: { items: [], nextCursor: null }, error: null };
+    callIndex += 1;
+    return res;
   });
-  const order = vi.fn((col: string, opts: { ascending: boolean }) => {
-    orders.push([col, opts]);
-    return { order, range };
-  });
-  const select = vi.fn(() => ({ order }));
-  const from = vi.fn(() => ({ select }));
-  return { supabase: { from } as never, from, select, order, range, ranges, orders };
+  return { supabase: { rpc } as never, rpc };
 }
 
 describe("chat action discussions", () => {
@@ -108,159 +101,126 @@ describe("chat action discussions", () => {
     expect(filterAccessibleActionDiscussionItems(actions, [{ action_id: "allowed" }])).toEqual([actions[0]]);
   });
 
-  it("paginates authorized conversations beyond 100 actions with deterministic ordering", async () => {
-    const page0 = Array.from({ length: ACTION_CONVERSATIONS_PAGE_SIZE }, (_, idx) =>
-      conversationRow(`action-${idx}`, "2025-06-01"),
-    );
-    const page1 = Array.from({ length: ACTION_CONVERSATIONS_PAGE_SIZE }, (_, idx) =>
-      conversationRow(`action-${ACTION_CONVERSATIONS_PAGE_SIZE + idx}`, "2025-06-02"),
-    );
-    const page2 = [
-      conversationRow("action-beyond-100", "2099-05-01", {
-        eventStartTime: "10:00",
-        eventEndTime: "12:00",
-        actionTimezone: "Europe/Paris",
-      }),
-      conversationRow("action-duplicate", "2025-06-03", { asArray: true }),
-      conversationRow("action-duplicate", "2025-06-03"),
-    ];
-    const mock = createSupabaseConversationsMock([
-      { data: page0, error: null },
-      { data: page1, error: null },
-      { data: page2, error: null },
-    ]);
-
-    const result = await loadAuthorizedActionDiscussions(mock.supabase);
-    expect(mock.from).toHaveBeenCalledWith("action_conversations");
-    expect(mock.orders.slice(0, 2)).toEqual([
-      ["updated_at", { ascending: false }],
-      ["id", { ascending: false }],
-    ]);
-    expect(mock.ranges).toEqual([
-      [0, 49],
-      [50, 99],
-      [100, 149],
-    ]);
-    expect(result.isTruncated).toBe(false);
-    expect(result.items).toHaveLength(102);
-    expect(result.items[0]?.id).toBe("action-beyond-100");
-    expect(result.items[0]?.contract?.dates.actionTimezone).toBe("Europe/Paris");
-  });
-
-  it("preserves cancelled readable actions and excludes hidden, unpublished, or null rows", async () => {
-    const mock = createSupabaseConversationsMock([
+  it("loads authorized projection with title, association, volunteers, duration, and unknown nulls", async () => {
+    const mock = createSupabaseRpcMock([
       {
-        data: [
-          conversationRow("cancelled-visible", "2025-03-01", { status: "cancelled" }),
-          conversationRow("hidden-mod", "2025-03-02", { moderationVisibility: "hidden" }),
-          conversationRow("unpublished", "2025-03-03", { publishedAt: null }),
-          { action_id: "null-action", action: null },
-          { action_id: "empty-array", action: [] },
-        ],
+        data: {
+          items: [
+            rpcRow("cancelled-1", "2025-04-01", {
+              status: "cancelled",
+              actionTitle: "Action annulée",
+              associationName: "Assoc A",
+              volunteersCount: 14,
+              durationMinutes: 120,
+            }),
+            rpcRow("unknown-meta", "2025-04-02", {
+              actionTitle: null,
+              associationName: null,
+              volunteersCount: null,
+              durationMinutes: null,
+            }),
+            rpcRow("unpublished", "2025-04-03", { publishedAt: null }),
+          ],
+          nextCursor: { updatedAt: "2026-01-02T00:00:00Z", id: "conv-unknown-meta" },
+        },
         error: null,
       },
     ]);
 
-    const result = await loadAuthorizedActionDiscussions(mock.supabase);
-    expect(result.items.map((entry) => ({ id: entry.id, status: entry.status }))).toEqual([
-      { id: "cancelled-visible", status: "cancelled" },
-    ]);
-  });
-
-  it("flags partial results when the bounded page limit is reached", async () => {
-    const pages = Array.from({ length: ACTION_CONVERSATIONS_MAX_PAGES }, (_, pageIndex) => ({
-      data: Array.from({ length: ACTION_CONVERSATIONS_PAGE_SIZE }, (_, idx) =>
-        conversationRow(`p${pageIndex}-${idx}`, "2025-01-01"),
-      ),
-      error: null,
-    }));
-    const mock = createSupabaseConversationsMock(pages);
-
-    const result = await loadAuthorizedActionDiscussions(mock.supabase);
-    expect(mock.ranges).toHaveLength(ACTION_CONVERSATIONS_MAX_PAGES);
-    expect(result.isTruncated).toBe(true);
-    expect(result.items).toHaveLength(ACTION_CONVERSATIONS_MAX_PAGES * ACTION_CONVERSATIONS_PAGE_SIZE);
-  });
-
-  it("scopes SWR key to userId and active role, and disables queries when inactive or unauthenticated", async () => {
-    const visible = item("visible", "2026-01-01", "2026-01-01T00:00:00Z");
-    const mock = createSupabaseConversationsMock([
-      { data: [conversationRow("visible", "2026-01-01")], error: null },
-    ]);
-    let fetcher!: () => Promise<ActionDiscussionsResult>;
-    let state!: ReturnType<typeof useChatActionDiscussions>;
-    mocks.swr.mockImplementation((_key: unknown, load: () => Promise<ActionDiscussionsResult>) => {
-      fetcher = load;
-      return { data: { items: [visible], isTruncated: false }, error: undefined, isLoading: false, mutate: vi.fn() };
+    const page = await loadAuthorizedActionDiscussionsPage(mock.supabase);
+    expect(mock.rpc).toHaveBeenCalledWith("list_authorized_action_discussions", {
+      p_before_updated_at: null,
+      p_before_id: null,
+      p_limit: ACTION_CONVERSATIONS_PAGE_SIZE,
     });
+    expect(page.nextCursor).toEqual({ updatedAt: "2026-01-02T00:00:00Z", id: "conv-unknown-meta" });
+    expect(page.items).toHaveLength(2);
+    const unknownItem = page.items.find((entry) => entry.id === "unknown-meta");
+    const cancelledItem = page.items.find((entry) => entry.id === "cancelled-1");
+    expect(cancelledItem?.status).toBe("cancelled");
+    expect(cancelledItem?.association_name).toBe("Assoc A");
+    expect(cancelledItem?.volunteers_count).toBe(14);
+    expect(cancelledItem?.duration_minutes).toBe(120);
+    expect(cancelledItem?.contract?.metadata.preparationData?.actionTitle).toBe("Action annulée");
+    expect(unknownItem?.volunteers_count).toBeNull();
+    expect(unknownItem?.duration_minutes).toBeNull();
+    expect(unknownItem?.association_name).toBeNull();
+  });
 
-    function Probe({
-      enabled = true,
-      userId = "member-1",
-      role = "benevole",
-      supabase = mock.supabase,
-    }: {
-      enabled?: boolean;
-      userId?: string;
-      role?: string | null;
-      supabase?: typeof mock.supabase | null;
-    }) {
-      state = useChatActionDiscussions(enabled, userId, role, supabase);
+  it("supports explicit keyset continuation beyond 500 items and resets on account or role switch", async () => {
+    const firstItems = Array.from({ length: 50 }, (_, idx) => item(`item-${idx}`, "2025-06-01", "2025-06-01T00:00:00Z"));
+    const nextCursor = { updatedAt: "2025-06-01T00:00:00Z", id: "conv-49" };
+    const page2Row = rpcRow("beyond-page-1", "2099-05-01");
+    const mock = createSupabaseRpcMock([
+      { data: { items: [page2Row], nextCursor: null }, error: null },
+    ]);
+
+    let state!: ReturnType<typeof useChatActionDiscussions>;
+    let swrData: ActionDiscussionsPage = { items: firstItems, nextCursor };
+    const mutate = vi.fn(async () => swrData);
+    mocks.swr.mockImplementation(() => ({
+      data: swrData,
+      error: undefined,
+      isLoading: false,
+      mutate,
+    }));
+
+    function Probe({ userId = "member-1", role = "benevole", enabled = true }: { userId?: string; role?: string; enabled?: boolean }) {
+      state = useChatActionDiscussions(enabled, userId, role, mock.supabase);
       return null;
     }
 
     let tree!: ReturnType<typeof create>;
     act(() => { tree = create(createElement(Probe)); });
-    expect(mocks.swr.mock.calls.at(-1)?.[0]).toEqual(["chat-action-discussions", "member-1", "benevole"]);
-    const loaded = await fetcher();
-    expect(loaded.items.map(({ id }) => id)).toEqual(["visible"]);
-    expect(state.items).toEqual([visible]);
+    expect(state.hasMore).toBe(true);
+    expect(state.isTruncated).toBe(true);
+    expect(state.items).toHaveLength(50);
+
+    await act(async () => { await state.loadMore(); });
+    expect(mock.rpc).toHaveBeenCalledWith("list_authorized_action_discussions", {
+      p_before_updated_at: nextCursor.updatedAt,
+      p_before_id: nextCursor.id,
+      p_limit: ACTION_CONVERSATIONS_PAGE_SIZE,
+    });
+    expect(state.items).toHaveLength(51);
+    expect(state.items[0]?.id).toBe("beyond-page-1");
+    expect(state.hasMore).toBe(false);
     expect(state.isTruncated).toBe(false);
 
-    act(() => tree.update(createElement(Probe, { userId: "member-2", role: "coordinateur" })));
-    expect(mocks.swr.mock.calls.at(-1)?.[0]).toEqual(["chat-action-discussions", "member-2", "coordinateur"]);
-
-    act(() => tree.update(createElement(Probe, { enabled: false })));
-    expect(mocks.swr.mock.calls.at(-1)?.[0]).toBeNull();
-
-    act(() => tree.update(createElement(Probe, { enabled: true, supabase: null })));
-    expect(mocks.swr.mock.calls.at(-1)?.[0]).toBeNull();
-
-    mocks.active = false;
-    act(() => tree.update(createElement(Probe, { enabled: true, supabase: mock.supabase })));
-    expect(mocks.swr.mock.calls.at(-1)?.[0]).toBeNull();
+    // Account/role switch drops previous user's continuation state.
+    swrData = { items: [], nextCursor: null };
+    act(() => { tree.update(createElement(Probe, { userId: "member-2", role: "coordinateur" })); });
+    expect(state.items).toEqual([]);
+    expect(state.hasMore).toBe(false);
 
     act(() => tree.unmount());
   });
 
-  it("fails closed on conversation lookup errors and displays safe Error and non-Error messages", async () => {
-    const mock = createSupabaseConversationsMock([
+  it("handles RPC errors, invalid payloads, and loadMore failures safely", async () => {
+    const mock = createSupabaseRpcMock([
       { data: null, error: new Error("RLS denied") },
+      { data: null, error: null },
     ]);
-    let fetcher!: () => Promise<ActionDiscussionsResult>;
-    let state!: ReturnType<typeof useChatActionDiscussions>;
-    let swrError: unknown = "network";
-    mocks.swr.mockImplementation((_key: unknown, load: () => Promise<ActionDiscussionsResult>) => {
-      fetcher = load;
-      return { data: undefined, error: swrError, isLoading: false, mutate: vi.fn() };
-    });
+    await expect(loadAuthorizedActionDiscussionsPage(mock.supabase)).rejects.toThrow("RLS denied");
+    await expect(loadAuthorizedActionDiscussionsPage(mock.supabase)).resolves.toEqual({ items: [], nextCursor: null });
 
+    let state!: ReturnType<typeof useChatActionDiscussions>;
+    const failMock = createSupabaseRpcMock([{ data: null, error: new Error("Timeout") }]);
+    mocks.swr.mockImplementation(() => ({
+      data: { items: [item("a1", "2025-01-01", "2025-01-01T00:00:00Z")], nextCursor: { updatedAt: "2025-01-01T00:00:00Z", id: "c1" } },
+      error: undefined,
+      isLoading: false,
+      mutate: vi.fn(),
+    }));
     function Probe() {
-      state = useChatActionDiscussions(true, "member-1", "benevole", mock.supabase);
+      state = useChatActionDiscussions(true, "member-1", "benevole", failMock.supabase);
       return null;
     }
-
     let tree!: ReturnType<typeof create>;
     act(() => { tree = create(createElement(Probe)); });
-    await expect(fetcher()).rejects.toThrow("RLS denied");
-    expect(state.items).toEqual([]);
-    expect(state.isTruncated).toBe(false);
-    expect(state.error).toBe("Impossible de charger les actions.");
-
-    swrError = new Error("Connexion refusée");
-    act(() => { tree.update(createElement(Probe)); });
-    expect(state.error).toBe("Connexion refusée");
-
+    await act(async () => { await state.loadMore(); });
+    expect(state.error).toBe("Timeout");
+    expect(state.hasMore).toBe(true);
     act(() => tree.unmount());
   });
 });

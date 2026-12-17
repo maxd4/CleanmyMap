@@ -48,6 +48,10 @@ export function ChatActionSurface({
   onSelectAction,
   loading,
   error,
+  hasMore = false,
+  isTruncated = false,
+  loadingMore = false,
+  onLoadMore,
   tone = "dark",
 }: {
   items: ActionListItem[];
@@ -55,6 +59,10 @@ export function ChatActionSurface({
   onSelectAction: (actionId: string) => void;
   loading: boolean;
   error: string | null;
+  hasMore?: boolean;
+  isTruncated?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
   tone?: "light" | "dark";
 }) {
   const isLight = tone === "light";
@@ -110,6 +118,21 @@ export function ChatActionSurface({
           </summary>
           <div className="space-y-1 pb-1">{pastItems.map(renderAction)}</div>
         </details>
+      ) : null}
+      {isTruncated ? (
+        <p className="px-2 text-xs text-slate-500" role="status">
+          Affichage partiel : d’autres discussions autorisées sont disponibles.
+        </p>
+      ) : null}
+      {hasMore && onLoadMore ? (
+        <button
+          type="button"
+          onClick={onLoadMore}
+          disabled={loadingMore}
+          className="mx-2 text-xs font-semibold text-pink-700 underline disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-400"
+        >
+          {loadingMore ? "Chargement…" : "Charger plus de discussions"}
+        </button>
       ) : null}
     </section>
   );
