@@ -116,6 +116,19 @@ export type MarkerCategoryResolutionOptions = {
  currentPlaceState?: CurrentPlaceState | null;
 };
 
+/** Presentation only: a score rounded to zero is not a zero collection. */
+export function resolveActionCollectionColorExclusion(
+ item: ActionMapItem,
+): "measurements_missing" | "zero_collection" | null {
+ if (mapItemType(item) !== "action") return null;
+ const amounts = [mapItemWasteKg(item), mapItemCigaretteButts(item)];
+ if (amounts.every((amount) => amount === null)) return "measurements_missing";
+ if (amounts.includes(0) && amounts.every((amount) => amount === null || amount === 0)) {
+   return "zero_collection";
+ }
+ return null;
+}
+
 function resolveCategoryScore(
  item: ActionMapItem,
  references?: PollutionScoreReferences | null,
@@ -143,17 +156,14 @@ export function classifyPollutionColor(
  references?: PollutionScoreReferences | null,
  options: MarkerCategoryResolutionOptions = {},
 ): Exclude<MarkerCategory,"ashtray" |"bin" | "combo"> {
- const wasteKg = mapItemWasteKg(item);
- const butts = mapItemCigaretteButts(item);
- const score = resolveCategoryScore(item, references, options);
-
  if (mapItemType(item) === "clean_place") return"green";
+ if (resolveActionCollectionColorExclusion(item) !== null) return"unavailable";
+ const score = resolveCategoryScore(item, references, options);
  if (score === null) return"unavailable";
  if (score >= ACTION_POLLUTION_COLOR_THRESHOLDS.BLACK) return"black";
  if (score >= ACTION_POLLUTION_COLOR_THRESHOLDS.VIOLET) return"violet";
  if (score >= ACTION_POLLUTION_COLOR_THRESHOLDS.RED) return"red";
  if (score >= ACTION_POLLUTION_COLOR_THRESHOLDS.ORANGE) return"orange";
- if ((wasteKg ?? 0) <= 0 && (butts ?? 0) <= 0) return"blue";
  return"blue";
 }
 

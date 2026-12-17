@@ -13,6 +13,7 @@ import {
   CLEAN_PLACE_COLOR,
   TRASH_SPOTTER_NEUTRAL_COLOR,
   resolveDynamicColor,
+  resolveActionCollectionColorExclusion,
 } from "@/components/actions/map-marker-categories";
 import {
   POLLUTION_SCORE_UNAVAILABLE_COLOR,
@@ -120,6 +121,9 @@ export function resolvePointColor(
   if (itemType === "clean_place") {
     return CLEAN_PLACE_COLOR;
   }
+  if (resolveActionCollectionColorExclusion(item) !== null) {
+    return POLLUTION_SCORE_UNAVAILABLE_COLOR;
+  }
 
   const resolvedScore = resolvePointPollutionScore(
     item,
@@ -152,7 +156,7 @@ export function resolvePointPollutionScore(
   scoreScope: PollutionScoreScope = "global",
 ): number | null {
   const itemType = mapItemType(item);
-  if (itemType === "clean_place") {
+  if (itemType === "clean_place" || resolveActionCollectionColorExclusion(item) !== null) {
     return null;
   }
 

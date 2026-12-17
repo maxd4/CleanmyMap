@@ -9,6 +9,7 @@ import {
   resolveInfrastructureEmoji,
   resolveInfrastructureNeed,
   resolveDynamicColor,
+  resolveActionCollectionColorExclusion,
 } from "./map-marker-categories";
 import type { PollutionScoreReferences } from "@/lib/actions/pollution/pollution-score";
 
@@ -70,6 +71,24 @@ describe("map marker categories", () => {
         references,
       ),
     ).toBe("💰");
+  });
+
+  it.each([
+    [null, null, "measurements_missing"],
+    [0, null, "zero_collection"],
+    [null, 0, "zero_collection"],
+    [0, 0, "zero_collection"],
+  ] as const)("keeps collection %s / %s unclassified (%s)", (waste_kg, cigarette_butts, reason) => {
+    const item = buildItem({ waste_kg, cigarette_butts });
+    expect(resolveActionCollectionColorExclusion(item)).toBe(reason);
+    expect(classifyPollutionColor(item, references, { displayMode: "observed" })).toBe("unavailable");
+    expect(classifyPollutionColor(item, references, { displayMode: "projected_today" })).toBe("unavailable");
+  });
+
+  it("does not exclude a positive measurement even if its score rounds to zero", () => {
+    const item = buildItem({ waste_kg: 0.001, cigarette_butts: null });
+    expect(resolveActionCollectionColorExclusion(item)).toBeNull();
+    expect(classifyPollutionColor(item, references, { displayMode: "observed" })).toBe("blue");
   });
 
   it("keeps a missing V2 reference explicitly unavailable", () => {

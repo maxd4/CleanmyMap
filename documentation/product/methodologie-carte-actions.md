@@ -808,9 +808,10 @@ fallback RPC V2.
 La preview peut réduire le viewport et la limite d'affichage, mais ne possède
 ni moteur de données ni calcul de score/couleur indépendant. À période et
 viewport identiques, elle doit donc produire les mêmes actions éligibles, le
-même score et la même couleur que `/actions/map`. Le gris est réservé à une
-indisponibilité réelle du score ; une référence en chargement utilise l'état de
-chargement dédié.
+même score et la même couleur que `/actions/map`. Le gris indique un
+score indisponible ou une action non classée faute de collecte positive.
+Une référence en chargement conserve son état dédié lorsqu'une classification
+reste possible.
 
 ## 9. Couleurs de la carte d'actions
 
@@ -833,7 +834,15 @@ avec :
 - rouge : niveau fort ;
 - violet : niveau critique ;
 - noir : niveau extrême ;
-- vert : lieu explicitement propre uniquement.
+- vert : lieu explicitement propre uniquement ;
+- gris : action non classée, notamment lorsque les deux mesures sont absentes
+  ou lorsque la collecte déclarée est nulle (au moins un zéro, l'autre
+  mesure nulle ou absente). La valeur absente reste distincte du zéro.
+
+Cette exclusion concerne seulement la présentation cartographique. Une mesure
+strictement positive dont le score est arrondi à zéro conserve la
+classification scientifique si la référence est admissible. Les mesures
+persistées, les références et les formules ne sont pas modifiées.
 
 Les seuils et interpolations exacts doivent être centralisés dans le runtime et réutilisés par la carte, la légende et la page Méthodologie. Les repères de catégorisation actuels sont `0`, `30`, `60`, `80` et `100`, avec une interpolation continue entre les couleurs. Ils ne doivent pas être recopiés dans plusieurs composants.
 

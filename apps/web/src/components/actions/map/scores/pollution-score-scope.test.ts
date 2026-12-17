@@ -140,6 +140,31 @@ describe("pollution score scope", () => {
     }
   });
 
+  it.each([[null, null], [0, null], [null, 0], [0, 0]] as const)(
+    "aligns point and shape colors with marker categories for %s / %s",
+    (wasteKg, cigaretteButts) => {
+      const item = toActionMapItem(buildActionDataContract({
+        id: "action-unclassified",
+        type: "action",
+        status: "approved",
+        source: "actions",
+        observedAt: "2026-09-13",
+        locationLabel: "Lieu test",
+        latitude: 48.85,
+        longitude: 2.35,
+        departmentCode: "01",
+        wasteKg,
+        cigaretteButts,
+        volunteersCount: 1,
+      }));
+      for (const scope of ["global", "department"] as const) {
+        expect(classifyPollutionColor(item, references, { scoreScope: scope, displayMode: "observed" })).toBe("unavailable");
+        expect(resolvePointColor(item, references, "2026-09-13", "observed", null, scope)).toBe(POLLUTION_SCORE_UNAVAILABLE_COLOR);
+        expect(resolvePointColor(item, null, "2026-09-13", "observed", null, scope, true)).toBe(POLLUTION_SCORE_UNAVAILABLE_COLOR);
+      }
+    },
+  );
+
   it("uses the authorized global score and keeps the temporal projection input global", () => {
     const result = resolveActionPollutionScore(buildAction("75"), references, {
       now: "2026-09-13",
