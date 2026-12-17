@@ -47,6 +47,21 @@ Ne pas produire de prompt pour une question de clarification, une revue sans
 défaut démontré ou un travail déjà validé dont aucune action nouvelle n'est
 nécessaire. Une demande explicite de rédaction reste applicable.
 
+## Passation à Codex
+
+Décrire le travail restant, le SHA publié ou le candidat disponible, les
+preuves acquises et les limites. Pour un lot fonctionnel, prévoir ensemble le
+comportement consommé, les tests et la documentation `CURRENT` affectée.
+Identifier les owners, consommateurs, invariants et validations nécessaires.
+Appliquer le [renforcement post-revue](./COMMIT_REVIEW_PROTOCOL.md#renforcement-tests-post-revue)
+aux correctifs runtime justifiés. Réutiliser les preuves compatibles.
+
+Pour un lot XL, ordonner deux à quatre jalons internes sous une même condition
+de clôture. Rappeler la publication canonique applicable et la vérification du
+SHA publié. Une intervention humaine nécessaire précise l'interface, l'ordre
+et la preuve attendue sans demander de secret. Ne pas solliciter un bilan
+Codex si le dépôt et les preuves accessibles suffisent.
+
 La file privée de prompts suit les règles d'accès et de suivi de
 [CHATGPT.md](../../CHATGPT.md). Ne pas publier de conversations ou de données
 privées dans le dépôt.

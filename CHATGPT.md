@@ -267,6 +267,12 @@ manquent, ne pas promouvoir un candidat en runtime. Qualifier les
 validations non impératives indisponibles sans annoncer de PASS.
 Le statut Git ne vaut ni validation runtime ni réception.
 
+Pour un commit fonctionnel, garder un sujet court et un corps proportionné
+permettant de retrouver le besoin, les contrats modifiés, les tests réellement
+exécutés et la documentation affectée. Mentionner les limites utiles à la revue.
+Ne publier aucun secret ni donnée privée. L'intention et les contrôles Git
+restent régis par `AGENTS.md` R05.
+
 Après publication, le complément Codex identifie le SHA attribué, les
 fichiers intégrés, les contrats et validations restant nécessaires.
 Codex récupère les contributions distantes par le mécanisme de
@@ -290,11 +296,11 @@ de quota sans demande autorisée.
 ## Sources du projet ChatGPT
 
 Sélection opérationnelle pour le projet ChatGPT, non registre de gouvernance
-concurrent. Les documents privés de passation et de protocole hybride restent
-soumis au canal autorisé du propriétaire. La rédaction et la revue suivent
-les protocoles [de rédaction](documentation/operations/PROMPT_AUTHORING_PROTOCOL.md)
-et [de revue](documentation/operations/COMMIT_REVIEW_PROTOCOL.md). Adapter la sélection
-ci-dessous au budget de contexte. Cet inventaire est
+concurrent. La passation et la contribution directe suivent les règles de ce
+document et d'[AGENTS.md](AGENTS.md). La rédaction et la revue suivent les
+protocoles [de rédaction](documentation/operations/PROMPT_AUTHORING_PROTOCOL.md)
+et [de revue](documentation/operations/COMMIT_REVIEW_PROTOCOL.md). Adapter la
+sélection ci-dessous au budget de contexte. Cet inventaire est
 une recommandation de contexte, pas une liste des seuls documents
 autorisés à consulter.
 

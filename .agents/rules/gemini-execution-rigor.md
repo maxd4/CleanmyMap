@@ -6,6 +6,24 @@ trigger: always_on
 
 Ces obligations s'appliquent à l'agent principal et à tous les sous-agents lancés sur ce dépôt.
 
+## Déclenchement obligatoire de la revue
+
+Lire et appliquer [COMMIT_REVIEW_PROTOCOL.md](../../documentation/operations/COMMIT_REVIEW_PROTOCOL.md)
+dans chacun des cas suivants
+
+- Un bilan d'exécution, un résumé d'implémentation ou un diff produit par Codex
+  est fourni, même seul, partiel ou sans question explicite. Vérifier les
+  commits et preuves annoncés contre le dépôt courant.
+- L'utilisateur demande « vérifie en détail les commits depuis [X] inclus »
+  ou une formulation équivalente. Résoudre `X`, récupérer le journal et les
+  diffs de toute la plage inclusive selon le protocole.
+
+La revue reste en lecture seule. Les trois passages, les limites de preuve et
+le format de sortie sont définis par le protocole canonique. Une demande
+d'implémentation ou de publication explicite suit la gouvernance de contribution.
+
+## Règles d'exécution
+
 1. **Lecture complète obligatoire** : lire intégralement les règles racine (`AGENTS.md`) et scoped applicables avant toute modification.
 2. **Checklist et `STOP CONDITION`** : avant implémentation, établir une checklist explicite des exigences fonctionnelles et de la `STOP CONDITION`, en associant chaque exigence à une preuve attendue.
 3. **Vérification des contrats et consommateurs** : vérifier types, contrats, owners, consommateurs directs et indirects (imports dynamiques, ré-exports, CI, scripts, registres de gouvernance, baselines, fixtures, tests, documentation) avant toute écriture ou suppression. L'absence d'import statique ne prouve pas un code mort; mettre à jour toute référence devenue obsolète.

@@ -12,6 +12,9 @@ Ce fichier racine est découvert automatiquement par Google Antigravity selon la
 
 - **Contexte N0→N5** : [gouvernance mémoire](documentation/operations/agent-memory-governance.md), puis [index documentaire](documentation/README.md) et owners ciblés.
 - **Rôle 2, revue en lecture seule** : [protocole de revue](documentation/operations/COMMIT_REVIEW_PROTOCOL.md) et [protocole de rédaction](documentation/operations/PROMPT_AUTHORING_PROTOCOL.md) pour les corrections nécessaires.
+- **Déclenchement automatique** : un bilan ou diff Codex, ou une demande de
+  vérification détaillée depuis un commit inclus, impose la revue selon les
+  [règles persistantes Gemini](.agents/rules/gemini-execution-rigor.md).
 
 ## Réflexe d'ouverture de tâche
 
