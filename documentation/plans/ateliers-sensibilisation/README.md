@@ -38,7 +38,7 @@ Les ID 01 à 20 suivent la synthèse Drive. L'extension 04.2 « ÉcoBac » reste
 
 ## Frontière logicielle
 
-Le Mode École actuel reste accessible via `/learn/ecole`, avec ses formats `quiz-30` et `atelier-60` pour la 6e à la 3e. Le futur catalogue Mode Ateliers et les parcours numériques ciblés sont des propositions : ne pas exposer 20 routes jouables ou imposer une parité Web/Mobile. Le plan de l'atelier 04 porte les décisions de développement encore ouvertes. Un support numérique pour la Mini-Assemblée n'est envisagé qu'après utilité démontrée par un pilote.
+Le Mode École actuel reste accessible via `/learn/ecole`, avec ses formats `quiz-30` et `atelier-60` pour la 6e à la 3e. Le [catalogue public Mode Ateliers](../../pages_site/routes/05-apprendre/learn-ateliers/learn-ateliers-README.md) est versionné à `/learn/ateliers` et relié au kit École. Les parcours numériques ciblés restent des propositions : ne pas exposer 20 routes jouables ou imposer une parité Web/Mobile. Le plan de l'atelier 04 porte les décisions de développement encore ouvertes. Un support numérique pour la Mini-Assemblée n'est envisagé qu'après utilité démontrée par un pilote.
 
 Préserver les protections des mineurs et les séances collectives sans compte élève, les quiz sourcés et le refus de publier des contenus non relus. Ne pas transformer un résultat pédagogique, une jauge fictive, un prototype ou un jeu de cartes en bénéfice écologique mesuré. Les droits d'auteur, notamment œuvres, musique et supports tiers, doivent être établis avant toute publication ou exploitation.
 

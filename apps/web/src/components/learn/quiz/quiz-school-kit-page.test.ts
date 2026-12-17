@@ -52,6 +52,7 @@ describe("QuizSchoolKitPage", () => {
     expect(markup).toContain("Une vingtaine d’ateliers en cours de conception");
     expect(markup).toContain("Ressources numériques : Mode École");
     expect(markup).toContain('href="/contact"');
+    expect(markup).toContain('href="/learn/ateliers"');
     expect(markup).toContain("cleanwalk");
     expect(markup.match(/role="tab"/g)).toHaveLength(4);
     expect(markup.match(/role="tabpanel"/g)).toHaveLength(4);

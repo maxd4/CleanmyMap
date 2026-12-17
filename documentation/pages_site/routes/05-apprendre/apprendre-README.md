@@ -19,13 +19,15 @@ L’inventaire exhaustif des routes canoniques, alias et fiches est tenu dans
 |---|---|---|
 | Point de départ | intégré | orientation répartie dans les pages canoniques |
 | Ressources | intégré | ressources principalement intégrées à Bonnes pratiques |
-| École et ateliers pédagogiques | page canonique | vitrine du volet scolaire en conception et accès au kit numérique collectif existant |
+| École et ateliers pédagogiques | page canonique | accès au kit numérique collectif existant et lien vers Mode Ateliers |
+| Mode Ateliers | catalogue public | vingt concepts, nouveaux parcours numériques non disponibles |
 
 ## Sitemap
 
 Le runtime possède des pages :
 
 ```txt
+/learn/ateliers
 /learn/bonnes-pratiques
 /learn/comprendre
 /learn/ecole

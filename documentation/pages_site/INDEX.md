@@ -86,6 +86,7 @@ tests runtime restent la preuve opérationnelle de cet alignement.
 | /spogomi/[eventSlug] | `PUBLIC` | `INDEX` | `INTERNAL_ONLY` | `SELF` |
 | /methodologie | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /explorer | `PUBLIC` | `NOINDEX` | `INTERNAL_ONLY` | `NONE` |
+| /learn/ateliers | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /learn/bonnes-pratiques | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /learn/comprendre | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
 | /learn/ecole | `PUBLIC` | `INDEX` | `SITEMAP` | `SELF` |
@@ -359,6 +360,7 @@ Feedback, mais ne fait pas partie de ce bloc.
 
 | Route | Fiche | Accès | Palette runtime | Source |
 |---|---|---|---|---|
+| `/learn/ateliers` | [Mode Ateliers](./routes/05-apprendre/learn-ateliers/learn-ateliers-README.md) | `public-visible` | apprendre | `apps/web/src/app/learn/ateliers/page.tsx` |
 | `/learn/bonnes-pratiques` | [Bonnes pratiques](./routes/05-apprendre/learn-bonnes-pratiques/learn-bonnes-pratiques-README.md) | `public-visible` | apprendre | `apps/web/src/app/learn/bonnes-pratiques/page.tsx` |
 | `/learn/comprendre` | [Ordres de grandeur](./routes/05-apprendre/learn-comprendre/learn-comprendre-README.md) | `public-visible` | apprendre | `apps/web/src/app/learn/comprendre/page.tsx` |
 | `/learn/sentrainer` | [S'entraîner](./routes/05-apprendre/learn-sentrainer/learn-sentrainer-README.md) | `public-visible` | apprendre | `apps/web/src/app/learn/sentrainer/page.tsx` |

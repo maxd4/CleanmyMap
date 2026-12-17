@@ -81,6 +81,9 @@ export function QuizSchoolKitPage() {
             <div className="space-y-2">
               <h3 className="font-bold cmm-text-primary">{fr ? "En complément des ressources numériques" : "Alongside digital resources"}</h3>
               <p className="cmm-text-body">{fr ? "La sensibilisation peut précéder une cleanwalk pour la préparer, ou la suivre pour revenir sur l’action et ses résultats." : "Awareness activities can come before a cleanwalk to prepare for it, or afterwards to reflect on the action and its results."}</p>
+              <CmmButton href="/learn/ateliers" tone="secondary" variant="pill" className="mt-2 min-h-11 px-4 font-bold">
+                {fr ? "Découvrir le Mode Ateliers" : "Explore workshop mode"}
+              </CmmButton>
               <CmmButton href="/contact" tone="primary" variant="pill" className="mt-2 min-h-11 px-4 font-bold">
                 {fr ? "Échanger sur le projet pédagogique" : "Discuss the educational project"}
               </CmmButton>
