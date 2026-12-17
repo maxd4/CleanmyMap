@@ -46,7 +46,6 @@ begin
   insert into public.organization_memberships(organization_id,clerk_user_id,member_role,state)
     values(oa,'unique-struct-owner','owner','active'),(ob,'unique-struct-owner-b','owner','active');
 
-  alter table public.actions disable trigger actions_guard_collection_keys;
   insert into public.actions(id,created_by_clerk_id,action_date,location_label,status,action_phase,organizer_type,organizer_id,organizer_name,volunteers_count,data_provenance)
     values(la,'unique-struct-owner',current_date-1,'Legacy duplicate fixture','approved','post_action_complete','association','unique-ref-a','Org A',0,'real');
   update public.actions set preparation_data=jsonb_build_object('organizationalRelations',jsonb_build_object(
@@ -57,13 +56,12 @@ begin
     'partners',jsonb_build_array(
       jsonb_build_object('structureKey',k_part_a,'directoryEntryId','unique-dir-a','name','Org A Partner','role','other','organizerType','association')
     ),
-    'collectionContributorKeys',jsonb_build_array('00000000-0000-4000-8000-000000000001',k_coorg_a,k_part_a,k_coorg_b1)
+    'collectionContributorKeys',jsonb_build_array('00000000-0000-4000-8000-000000000001',k_coorg_b1)
   )),
   published_at=now()-interval '1 day',
   waste_kg=100,
   cigarette_butts=60
   where id=la;
-  alter table public.actions enable trigger actions_guard_collection_keys;
 
   insert into public.actions(id,created_by_clerk_id,action_date,location_label,status,action_phase,organizer_type,organizer_id,organizer_name,volunteers_count,data_provenance)
     values(a,'unique-struct-owner',current_date+1,'Unique structure fixture','pending','pre_action','association','unique-ref-a','Homonyme',0,'real');
@@ -112,11 +110,15 @@ select is(jsonb_array_length(private.collection_distribution_structures(a)),5,
   'effective distribution keeps 5 distinct canonical structures including homonyms and directory-only partner')
 from public.actions a join unique_struct_fixture f on f.action_id=a.id;
 
-select is(jsonb_array_length(private.collection_distribution_structures(a)),2,
+select is(jsonb_array_length(private.collection_distribution_structures(jsonb_populate_record(a, jsonb_build_object(
+  'preparation_data', jsonb_set(a.preparation_data, '{organizationalRelations,collectionContributorKeys}', jsonb_build_array('00000000-0000-4000-8000-000000000001', f.coorg_same_as_org_a, f.partner_dir_a, f.coorg_b1))
+)))),2,
   'effective distribution deduplicates legacy duplicate keys across organizer, coorganizer, and partner down to 2 unique structures')
 from public.actions a join unique_struct_fixture f on f.legacy_action_id=a.id;
 
-select is((private.collection_distribution_structures(a)->0->>'role'),'organizer',
+select is((private.collection_distribution_structures(jsonb_populate_record(a, jsonb_build_object(
+  'preparation_data', jsonb_set(a.preparation_data, '{organizationalRelations,collectionContributorKeys}', jsonb_build_array('00000000-0000-4000-8000-000000000001', f.coorg_same_as_org_a, f.partner_dir_a, f.coorg_b1))
+)))->0->>'role'),'organizer',
   'deduplication deterministically keeps primary organizer role first')
 from public.actions a join unique_struct_fixture f on f.legacy_action_id=a.id;
 
