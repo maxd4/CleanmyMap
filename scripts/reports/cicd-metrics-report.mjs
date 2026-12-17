@@ -231,7 +231,7 @@ function getGitHubRuns(repoFullName, workflowFile, limit) {
     "--limit",
     String(limit),
     "--json",
-    "databaseId,workflowName,conclusion,attempt,displayTitle,headBranch,createdAt,startedAt,updatedAt,status,url,headSha",
+    "databaseId,workflowName,conclusion,attempt,displayTitle,headBranch,createdAt,startedAt,updatedAt,status,url,headSha,event",
   ]);
 
   return Array.isArray(data) ? data : [];
@@ -251,6 +251,101 @@ function getGitHubRunJobs(repoFullName, runId) {
   } catch {
     return [];
   }
+}
+
+export function classifyJobStepPhase(stepName) {
+  const name = String(stepName ?? "");
+  if (/(?:checkout|set up node|setup-node|cache|install|npm ci|verify node|docker network|start ephemeral|prepare)/i.test(name)) {
+    return "preparation";
+  }
+  if (/(?:upload|stage|finalize|stop ephemeral|report|artifact|clean|summary)/i.test(name)) {
+    return "closure";
+  }
+  return "validation";
+}
+
+export function separateQueueAndExecutionTimings(run, jobs = []) {
+  const runCreatedAt = Date.parse(run?.createdAt ?? run?.created_at ?? "");
+  const jobList = Array.isArray(jobs) ? jobs : [];
+  if (jobList.length === 0) {
+    return {
+      concurrencyWaitMs: null,
+      runnerQueueMs: null,
+      executionMs: null,
+      phaseBreakdownMs: { preparation: 0, validation: 0, closure: 0 },
+      cancelledJobs: 0,
+    };
+  }
+
+  let firstJobCreatedAt = Infinity;
+  let runnerQueueMs = 0;
+  let executionMs = 0;
+  let cancelledJobs = 0;
+  const phaseBreakdownMs = { preparation: 0, validation: 0, closure: 0 };
+
+  for (const job of jobList) {
+    if (job?.conclusion === "cancelled") cancelledJobs += 1;
+    const jobCreated = Date.parse(job?.created_at ?? "");
+    const jobStarted = Date.parse(job?.started_at ?? "");
+    const jobCompleted = Date.parse(job?.completed_at ?? "");
+
+    if (Number.isFinite(jobCreated)) {
+      firstJobCreatedAt = Math.min(firstJobCreatedAt, jobCreated);
+    }
+    if (Number.isFinite(jobCreated) && Number.isFinite(jobStarted) && jobStarted >= jobCreated) {
+      runnerQueueMs += jobStarted - jobCreated;
+    }
+    if (Number.isFinite(jobStarted) && Number.isFinite(jobCompleted) && jobCompleted >= jobStarted) {
+      executionMs += jobCompleted - jobStarted;
+    }
+    for (const step of job?.steps ?? []) {
+      const stepStart = Date.parse(step?.started_at ?? "");
+      const stepEnd = Date.parse(step?.completed_at ?? "");
+      if (Number.isFinite(stepStart) && Number.isFinite(stepEnd) && stepEnd >= stepStart) {
+        const phase = classifyJobStepPhase(step?.name);
+        phaseBreakdownMs[phase] += stepEnd - stepStart;
+      }
+    }
+  }
+
+  const concurrencyWaitMs = Number.isFinite(runCreatedAt) && Number.isFinite(firstJobCreatedAt) && firstJobCreatedAt >= runCreatedAt
+    ? firstJobCreatedAt - runCreatedAt
+    : null;
+
+  return {
+    concurrencyWaitMs,
+    runnerQueueMs,
+    executionMs,
+    phaseBreakdownMs,
+    cancelledJobs,
+  };
+}
+
+export function detectRedundantRuns(runs = []) {
+  const byWorkflowSha = new Map();
+  for (const run of runs) {
+    if (!run?.headSha) continue;
+    const key = `${run.workflowName ?? "unknown"}::${run.headSha}`;
+    const list = byWorkflowSha.get(key) ?? [];
+    list.push(run);
+    byWorkflowSha.set(key, list);
+  }
+  const redundant = [];
+  for (const group of byWorkflowSha.values()) {
+    if (group.length <= 1) continue;
+    const sorted = [...group].sort((a, b) => Date.parse(a.createdAt ?? 0) - Date.parse(b.createdAt ?? 0));
+    const duplicateDurations = sorted.slice(1).map((r) => getDerivedRunDurationMs(r) ?? 0);
+    redundant.push({
+      workflow: sorted[0].workflowName ?? "unknown",
+      headSha: sorted[0].headSha,
+      count: sorted.length,
+      events: sorted.map((r) => r.event ?? "unknown"),
+      runIds: sorted.map((r) => String(r.databaseId ?? "")),
+      conclusions: sorted.map((r) => r.conclusion ?? "pending"),
+      duplicateDurationMs: duplicateDurations.reduce((sum, v) => sum + v, 0),
+    });
+  }
+  return redundant.sort((a, b) => b.count - a.count || b.duplicateDurationMs - a.duplicateDurationMs);
 }
 
 export function classifyRunFailure(conclusion, attempt = 1, sameWorkflowShaConclusions = []) {
@@ -350,6 +445,8 @@ function analyzeCacheLog(stdout) {
   const lines = stdout.split(/\r?\n/);
   let hitCount = 0;
   let missCount = 0;
+  let npmInstallCount = 0;
+  let fullGitFetchCount = 0;
 
   for (const line of lines) {
     if (/Found in cache\s*@|Cache hit|Cache restored from key|Restored from key/i.test(line)) {
@@ -358,18 +455,50 @@ function analyzeCacheLog(stdout) {
     if (/Cache not found|not found for input keys|npm cache is not found|No cache found/i.test(line)) {
       missCount += 1;
     }
+    if (/added \d+ packages in|npm ci --ignore-scripts/i.test(line)) {
+      npmInstallCount += 1;
+    }
+    if (/fetch-depth:\s*0|--unshallow/i.test(line)) {
+      fullGitFetchCount += 1;
+    }
   }
 
   return {
     hitCount,
     missCount,
+    npmInstallCount,
+    fullGitFetchCount,
   };
+}
+
+function getGitHubArtifactsSummary(repoFullName, runs) {
+  let artifactCount = 0;
+  let totalBytes = 0;
+  for (const run of runs) {
+    const output = runCommand("gh", [
+      "api",
+      `repos/${repoFullName}/actions/runs/${run.databaseId}/artifacts`,
+      "--jq",
+      "{count: (.artifacts | length), bytes: ([.artifacts[].size_in_bytes] | add // 0)}",
+    ], { allowFailure: true });
+    if (!output) continue;
+    try {
+      const parsed = JSON.parse(output);
+      artifactCount += Number(parsed.count ?? 0);
+      totalBytes += Number(parsed.bytes ?? 0);
+    } catch {
+      // Ignore malformed API response for individual run
+    }
+  }
+  return { artifactCount, totalBytes, totalMib: Number((totalBytes / (1024 * 1024)).toFixed(2)) };
 }
 
 function getGitHubCacheStats(repoFullName, runs) {
   const rows = [];
   let totalHits = 0;
   let totalMisses = 0;
+  let totalNpmInstalls = 0;
+  let totalFullGitFetches = 0;
 
   for (const run of runs) {
     const logOutput = runCommand(
@@ -398,9 +527,11 @@ function getGitHubCacheStats(repoFullName, runs) {
       continue;
     }
 
-    const { hitCount, missCount } = analyzeCacheLog(logOutput);
+    const { hitCount, missCount, npmInstallCount, fullGitFetchCount } = analyzeCacheLog(logOutput);
     totalHits += hitCount;
     totalMisses += missCount;
+    totalNpmInstalls += npmInstallCount;
+    totalFullGitFetches += fullGitFetchCount;
     const result =
       hitCount > 0 && missCount > 0
         ? "mixed"
@@ -423,6 +554,8 @@ function getGitHubCacheStats(repoFullName, runs) {
     rows,
     totalHits,
     totalMisses,
+    totalNpmInstalls,
+    totalFullGitFetches,
   };
 }
 
@@ -594,12 +727,29 @@ export async function main() {
     return Number.isFinite(createdAt) && createdAt >= windowStart.getTime();
   });
 
-  const githubRuns = [...ciRuns, ...codeqlRuns];
+  const sqlProofRuns = getGitHubRuns(repo.fullName, "supabase-sql-proof.yml", options.githubLimit).filter((run) => {
+    const createdAt = Date.parse(run.createdAt);
+    return Number.isFinite(createdAt) && createdAt >= windowStart.getTime();
+  });
+
+  const sqlConvergenceRuns = getGitHubRuns(repo.fullName, "supabase-convergence.yml", options.githubLimit).filter((run) => {
+    const createdAt = Date.parse(run.createdAt);
+    return Number.isFinite(createdAt) && createdAt >= windowStart.getTime();
+  });
+
+  const githubRuns = [...ciRuns, ...codeqlRuns, ...sqlProofRuns, ...sqlConvergenceRuns];
   const githubSummary = summarizeByWorkflow(githubRuns);
-  const runsWithJobs = githubRuns.map((run) => ({
-    ...run,
-    jobs: getGitHubRunJobs(repo.fullName, run.databaseId),
-  }));
+  const runsWithJobs = githubRuns.map((run) => {
+    const jobs = getGitHubRunJobs(repo.fullName, run.databaseId);
+    return {
+      ...run,
+      jobs,
+      timings: separateQueueAndExecutionTimings(run, jobs),
+    };
+  });
+  const redundantRuns = detectRedundantRuns(runsWithJobs);
+  const artifactsSummary = getGitHubArtifactsSummary(repo.fullName, githubRuns.slice(0, options.cacheLogLimit));
+  const processMemoryMb = Math.round(process.memoryUsage().rss / (1024 * 1024));
   const reliability = summarizeCicdReliability(runsWithJobs, { githubLimit: options.githubLimit });
   const githubRows = runsWithJobs.map((run) => {
     const jobsCount = run.jobs.length;
@@ -611,6 +761,9 @@ export async function main() {
       run.conclusion ?? "n/a",
       String(jobsCount),
       formatDurationMs(durationMs),
+      formatDurationMs(run.timings.concurrencyWaitMs),
+      formatDurationMs(run.timings.runnerQueueMs),
+      formatDurationMs(run.timings.executionMs),
       formatDateTime(run.startedAt),
       formatDateTime(run.updatedAt),
       run.headBranch ?? "n/a",
@@ -652,10 +805,15 @@ export async function main() {
         summaryByWorkflow: githubSummary,
         runs: githubRows,
         reliability,
+        redundantRuns,
+        artifacts: artifactsSummary,
+        processMemoryMb,
         cache: {
           runs: cacheStats.rows,
           totalHits: cacheStats.totalHits,
           totalMisses: cacheStats.totalMisses,
+          totalNpmInstalls: cacheStats.totalNpmInstalls,
+          totalFullGitFetches: cacheStats.totalFullGitFetches,
         },
       },
       vercel: {
@@ -692,6 +850,9 @@ export async function main() {
         "conclusion",
         "jobs",
         "duration_ms (derived)",
+        "concurrency_wait",
+        "runner_queue",
+        "execution",
         "started_at",
         "updated_at",
         "branch",
@@ -700,6 +861,20 @@ export async function main() {
       githubRows,
     ),
   );
+  lines.push("");
+
+  lines.push(`## Redundant Runs & Artifacts`);
+  lines.push(`- Redundant (workflow, headSha) groups: ${redundantRuns.length}`);
+  lines.push(`- Artifacts scanned: count=${artifactsSummary.artifactCount}, size=${artifactsSummary.totalMib} MiB`);
+  lines.push(`- Collector RSS memory: ${processMemoryMb} MiB`);
+  lines.push(`- Cache/install signals: hits=${cacheStats.totalHits}, misses=${cacheStats.totalMisses}, npm_installs=${cacheStats.totalNpmInstalls}, full_git_fetches=${cacheStats.totalFullGitFetches}`);
+  if (redundantRuns.length > 0) {
+    lines.push("");
+    lines.push(markdownTable(
+      ["workflow", "sha", "runs", "events", "conclusions", "duplicate duration"],
+      redundantRuns.map((r) => [r.workflow, r.headSha.slice(0, 7), String(r.count), r.events.join(","), r.conclusions.join(","), formatDurationMs(r.duplicateDurationMs)]),
+    ));
+  }
   lines.push("");
 
   lines.push(`## GitHub Cache Logs`);

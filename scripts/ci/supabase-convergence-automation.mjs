@@ -171,13 +171,25 @@ export function findProof(
   return null;
 }
 
-function requestProof(sha, targets) {
-  const history = runs("supabase-sql-proof.yml");
+export function requestProof(
+  sha,
+  targets,
+  {
+    listRuns = () => runs("supabase-sql-proof.yml"),
+    dispatchWorkflow = (workflowArgs) => gh(workflowArgs),
+  } = {},
+) {
+  const history = listRuns();
   if (history.some((run) => run.headSha === sha && run.status !== "completed")) return "WAITING_SQL_PROOF";
-  const previous = history.find((run) => run.headSha === sha && run.event === "workflow_dispatch" && run.status === "completed");
-  if (previous) throw new Error(`SQL_PROOF_FAILED_OR_INCOMPATIBLE_${previous.databaseId}`);
+  const previousDispatch = history.find((run) => run.headSha === sha && run.event === "workflow_dispatch" && run.status === "completed");
+  if (previousDispatch) throw new Error(`SQL_PROOF_FAILED_OR_INCOMPATIBLE_${previousDispatch.databaseId}`);
+  const previousFailedPush = history.find((run) =>
+    run.headSha === sha
+    && run.status === "completed"
+    && ["failure", "timed_out", "startup_failure", "action_required"].includes(run.conclusion));
+  if (previousFailedPush) throw new Error(`SQL_PROOF_FAILED_OR_INCOMPATIBLE_${previousFailedPush.databaseId}`);
   if (!targets?.length) throw new Error("SQL_PROOF_TARGETS_MISSING");
-  gh(["workflow", "run", "supabase-sql-proof.yml", "--ref", "main", "-f", "mode=complete-proof",
+  dispatchWorkflow(["workflow", "run", "supabase-sql-proof.yml", "--ref", "main", "-f", "mode=complete-proof",
     "-f", "validation_mode=DEVELOPMENT", "-f", `sql_targets=${targets.join(",")}`]);
   return "REQUESTED_SQL_PROOF";
 }

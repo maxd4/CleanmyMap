@@ -3,7 +3,7 @@ import test from "node:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { assertMainStable, assertPreflightStable, backupDecision, convergenceDecision, findProof, selectWebContracts,
+import { assertMainStable, assertPreflightStable, backupDecision, convergenceDecision, findProof, requestProof, selectWebContracts,
   verifyContractSources, verifyDeployment, verifyRpcSignatures, verifyWebSnapshot } from "./supabase-convergence-automation.mjs";
 import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
 
@@ -198,4 +198,27 @@ test("verifyWebSnapshot rejects missing or non-matching snapshot SHAs cleanly", 
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }
+});
+
+test("requestProof avoids duplicate workflow_dispatch when push already runs or failed on the same SHA", () => {
+  const sha = "a".repeat(40);
+  let dispatched = 0;
+
+  assert.equal(requestProof(sha, ["t1"], {
+    listRuns: () => [{ headSha: sha, status: "in_progress", event: "push", databaseId: 10 }],
+    dispatchWorkflow: () => { dispatched += 1; },
+  }), "WAITING_SQL_PROOF");
+  assert.equal(dispatched, 0);
+
+  assert.throws(() => requestProof(sha, ["t1"], {
+    listRuns: () => [{ headSha: sha, status: "completed", conclusion: "failure", event: "push", databaseId: 11 }],
+    dispatchWorkflow: () => { dispatched += 1; },
+  }), /SQL_PROOF_FAILED_OR_INCOMPATIBLE_11/);
+  assert.equal(dispatched, 0);
+
+  assert.equal(requestProof(sha, ["t1"], {
+    listRuns: () => [{ headSha: sha, status: "completed", conclusion: "success", event: "push", databaseId: 12 }],
+    dispatchWorkflow: () => { dispatched += 1; },
+  }), "REQUESTED_SQL_PROOF");
+  assert.equal(dispatched, 1);
 });

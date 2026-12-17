@@ -11,7 +11,7 @@ Le script lit automatiquement `VERCEL_TOKEN`, `VERCEL_ORG_ID` et `VERCEL_PROJECT
 
 ## Sources
 
-- GitHub Actions API via `gh run list`, `gh run view --log`, et `gh api .../jobs`
+- GitHub Actions API via `gh run list`, `gh run view --log`, `gh api .../jobs` et `gh api .../artifacts` (`ci.yml`, `codeql.yml`, `supabase-sql-proof.yml`, `supabase-convergence.yml`)
 - Vercel Deployment API via `https://api.vercel.com/v6/deployments`
 - Logs de cache via les logs de workflow GitHub Actions
 
@@ -25,6 +25,15 @@ Le script lit automatiquement `VERCEL_TOKEN`, `VERCEL_ORG_ID` et `VERCEL_PROJECT
 - `conclusion`
 - `jobs`
 - `duration_ms (derived)` : calculé depuis `startedAt` et `updatedAt`
+- `concurrency_wait` : attente initiale de concurrence entre `run.createdAt` et la création du premier job (`job.created_at`)
+- `runner_queue` : attente de disponibilité des runners entre `job.created_at` et `job.started_at`
+- `execution` : durée d'exécution cumulée des jobs (`job.completed_at - job.started_at`)
+
+### Redundant Runs & Artifacts
+
+- Groupes `(workflow, headSha)` exécutés plusieurs fois (doublons `push` / `workflow_dispatch`)
+- Nombre et volume (MiB) des artefacts GitHub scannés
+- Mémoire RSS du collecteur, hits/misses de cache, installations `npm` et récupérations Git complètes (`fetch-depth: 0`)
 
 ### GitHub Cache Logs
 
