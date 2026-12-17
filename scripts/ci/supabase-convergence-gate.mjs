@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { reviewedMigrationApprovals } from "./supabase-migration-sql.mjs";
-import { CANONICAL_PROOF_INPUTS } from "./supabase-sql-proof-lifecycle.mjs";
+import { CANONICAL_PROOF_INPUTS, sqlProofDependencyEvidence } from "./supabase-sql-proof-lifecycle.mjs";
+
+const defaultRepoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 const EXPECTED_REPOSITORY = "maxd4/CleanmyMap";
 const EXPECTED_WORKFLOW = "supabase-sql-proof-ephemeral";
@@ -16,7 +21,7 @@ function blocked(reason) {
   return Object.freeze({ mode: "BLOCKED", valid: false, reason });
 }
 
-export function verifyGitHubActionsRun({ repository, workflow, ref, runId, candidateSha } = {}) {
+export function verifyGitHubActionsRun({ repository, workflow, ref, runId, candidateSha, runCommand = execFileSync } = {}) {
   if (repository !== EXPECTED_REPOSITORY) {
     return { ok: false, reason: "ephemeral SQL evidence repository is not canonical" };
   }
@@ -33,7 +38,7 @@ export function verifyGitHubActionsRun({ repository, workflow, ref, runId, candi
     return { ok: false, reason: "ephemeral SQL evidence candidateSha is missing or invalid" };
   }
   try {
-    const raw = execFileSync(
+    const raw = runCommand(
       "gh",
       ["run", "view", String(runId), "--repo", repository, "--json", "workflowName,headBranch,headSha,status,conclusion"],
       { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
@@ -77,6 +82,8 @@ export function validateEphemeralEvidence({
   evidence,
   expectedDigests,
   pendingIds = null,
+  expectedDependenciesByTarget = null,
+  root = defaultRepoRoot,
   verifyGitHubRun = verifyGitHubActionsRun,
 } = {}) {
   if (!expectedDigests || typeof expectedDigests !== "object" || Array.isArray(expectedDigests) || Object.keys(expectedDigests).length === 0) {
@@ -168,6 +175,29 @@ export function validateEphemeralEvidence({
       const expectedSha256 = expectedDigests[record?.path];
       if (expectedSha256 && String(record?.contentSha256 ?? "").toLowerCase() !== String(expectedSha256).toLowerCase()) {
         incompatibleArtifacts.push(`${artifactLabel}: ${record.path}`);
+      }
+      if (expectedSha256 && record?.path) {
+        const sourceDependencies = new Map(
+          (Array.isArray(source.dependencies) ? source.dependencies : []).map((dep) => [
+            dep?.path,
+            String(dep?.contentSha256 ?? "").toLowerCase(),
+          ]),
+        );
+        let requiredForTarget = expectedDependenciesByTarget?.[record.path];
+        if (!requiredForTarget && fs.existsSync(path.join(root, record.path))) {
+          try {
+            requiredForTarget = sqlProofDependencyEvidence([record.path], root);
+          } catch {
+            incompatibleArtifacts.push(`${artifactLabel}: ${record.path}`);
+            continue;
+          }
+        }
+        for (const dep of requiredForTarget ?? []) {
+          const expectedDepSha = expectedDigests[dep.path] ?? dep.contentSha256;
+          if (!expectedDepSha || sourceDependencies.get(dep.path) !== String(expectedDepSha).toLowerCase()) {
+            incompatibleArtifacts.push(`${artifactLabel}: ${dep.path}`);
+          }
+        }
       }
     }
     for (const dep of Array.isArray(source.dependencies) ? source.dependencies : []) {

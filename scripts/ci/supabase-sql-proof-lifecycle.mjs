@@ -395,23 +395,39 @@ export function finalizeWorkflowEvidence({ candidateSha, evidencePath, readFileS
     report.firstFailure ??= { stage: failed.stage, origin: failed.origin, category: failed.failure?.category ?? failed.category ?? "STAGE_NOT_PASSED", ...(failed.sqlstate ? { sqlstate: failed.sqlstate } : {}) };
   }
   const partialPath = path.join(repositoryRoot, "artifacts", "ci", "supabase-sql-reused-partial.json");
-  if (report.outcome === "PASS" && existsSync(partialPath)) {
-    const partialSources = flattenEvidenceSources(JSON.parse(readFile(partialPath, "utf8")));
-    if (partialSources.length === 0 || partialSources.some((source) => source?.outcome !== "PASS")) {
-      throw new Error("Partial reused SQL evidence is malformed or non-PASS.");
+  let finalPayload = report;
+  let consolidatedCount = null;
+  if (report.outcome === "PASS") {
+    let allSources = [report];
+    if (existsSync(partialPath)) {
+      const partialSources = flattenEvidenceSources(JSON.parse(readFile(partialPath, "utf8")));
+      if (partialSources.length === 0 || partialSources.some((source) => source?.outcome !== "PASS")) {
+        throw new Error("Partial reused SQL evidence is malformed or non-PASS.");
+      }
+      allSources = [...partialSources, report];
+      finalPayload = allSources;
+      consolidatedCount = allSources.length;
     }
-    const consolidated = [...partialSources, report];
     const initialTargets = String(process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS ?? "")
       .split(",")
       .map((item) => item.trim())
       .filter(Boolean);
     if (initialTargets.length > 0) {
       const covered = new Set();
-      for (const source of consolidated) {
+      for (const source of allSources) {
+        const sourceDeps = new Map(
+          (Array.isArray(source.dependencies) ? source.dependencies : []).map((dep) => [dep?.path, dep?.contentSha256]),
+        );
         for (const record of source.records ?? []) {
-          if (record?.status === "INTEGRATION_PROOF" && record?.outcome === "PASS") {
-            covered.add(record.path);
+          if (record?.status !== "INTEGRATION_PROOF" || record?.outcome !== "PASS") continue;
+          const targetFullPath = path.join(repositoryRoot, record.path);
+          if (existsSync(targetFullPath)) {
+            const actualSha = createHash("sha256").update(readFile(targetFullPath)).digest("hex");
+            if (record.contentSha256 !== actualSha) continue;
+            const targetDeps = sqlProofDependencyEvidence([record.path], repositoryRoot);
+            if (targetDeps.some((dep) => sourceDeps.get(dep.path) !== dep.contentSha256)) continue;
           }
+          covered.add(record.path);
         }
       }
       const missingInitial = initialTargets.filter((target) => !covered.has(target));
@@ -419,11 +435,10 @@ export function finalizeWorkflowEvidence({ candidateSha, evidencePath, readFileS
         throw new Error(`Consolidated SQL evidence is missing initial targets: ${missingInitial.join(", ")}`);
       }
     }
-    writeReport(consolidated);
-    console.log(`SUPABASE_SQL_EVIDENCE: FINALIZED outcome=${report.outcome} candidate=${candidate} consolidated=${consolidated.length}`);
-    return 0;
   }
-  writeReport(report);
-  console.log(`SUPABASE_SQL_EVIDENCE: FINALIZED outcome=${report.outcome} candidate=${candidate}`);
+  writeReport(finalPayload);
+  console.log(
+    `SUPABASE_SQL_EVIDENCE: FINALIZED outcome=${report.outcome} candidate=${candidate}${consolidatedCount ? ` consolidated=${consolidatedCount}` : ""}`,
+  );
   return report.outcome === "PASS" ? 0 : 1;
 }

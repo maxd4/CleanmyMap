@@ -585,4 +585,30 @@ test("buildSensitiveExpectedDigests and convergence gate enforce transitive SQL 
   });
   assert.equal(blocked.status, "BLOCKED");
   assert.match(blocked.causes[0].detail, /e2e\/supabase-local-psql\.mjs/);
+
+  // Inter-source compensation check: Source B attesting the helper must NEVER compensate for Source A missing it.
+  const sourceA = {
+    ...evidenceWithoutDeps,
+    records: [
+      { path: "e2e/action-attendance-registry-concurrency.mjs", status: "INTEGRATION_PROOF", outcome: "PASS", contentSha256: expected.digests["e2e/action-attendance-registry-concurrency.mjs"] },
+    ],
+  };
+  const sourceB = {
+    ...evidenceWithoutDeps,
+    githubActions: { ...evidenceWithoutDeps.githubActions, runId: "45578866717" },
+    dependencies: sqlProofDependencyEvidence(["e2e/action-attendance-registry-concurrency.mjs"]),
+    records: [
+      { path: "apps/web/supabase/tests/action-attendance-registry.pgtap.sql", status: "INTEGRATION_PROOF", outcome: "PASS", contentSha256: expected.digests["apps/web/supabase/tests/action-attendance-registry.pgtap.sql"] },
+    ],
+  };
+  const compensated = evaluatePreflight({
+    ...readyContext,
+    history: alignedHistory(["20261122000013", "20261122000014"], ["20261122000013"]),
+    dryRunIds: ["20261122000014"],
+    analyses: [sensitiveAnalysis],
+    evidence: [sourceA, sourceB],
+    verifyGitHubRun: () => ({ ok: true }),
+  });
+  assert.equal(compensated.status, "BLOCKED");
+  assert.match(compensated.causes[0].detail, /e2e\/supabase-local-psql\.mjs/);
 });

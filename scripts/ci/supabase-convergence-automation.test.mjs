@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { assertMainStable, assertPreflightStable, backupDecision, convergenceDecision, findProof, selectWebContracts,
-  verifyContractSources, verifyDeployment, verifyRpcSignatures } from "./supabase-convergence-automation.mjs";
+  verifyContractSources, verifyDeployment, verifyRpcSignatures, verifyWebSnapshot } from "./supabase-convergence-automation.mjs";
 import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
 
 const projectRef = "trktzkgujgpgsgkoyndn";
@@ -165,6 +165,36 @@ test("findProof aggregates disjoint compatible runs and rejects invalid or misma
     assert.equal(Array.isArray(flattened), true);
     assert.equal(flattened.length, 2);
     assert.equal(Array.isArray(flattened[0]), false);
+
+    // Exhausted / failing downloads return null without throwing
+    const exhausted = findProof({ pending: ["20261130000002"] }, workDir, {
+      readMigrations: () => [{ id: "20261130000002", path: migPath, riskClass: "SENSITIVE" }],
+      buildDigests: () => ({ digests, missingFiles: [], missingProofDeclarations: [] }),
+      listRuns: () => [
+        { databaseId: 206, status: "completed", conclusion: "success" },
+        { databaseId: 207, status: "completed", conclusion: "success" },
+        { databaseId: 208, status: "completed", conclusion: "success" },
+      ],
+      downloadRun: (runId, dest) => {
+        if (runId === 206) throw new Error("download error");
+        const targetFile = path.join(dest, "supabase-sql.json");
+        fs.writeFileSync(targetFile, runId === 207 ? "[]" : JSON.stringify(runArtifacts["202"]), "utf8");
+        return targetFile;
+      },
+      validate: (args) => validateEphemeralEvidence({ ...args, verifyGitHubRun: () => ({ ok: true }) }),
+    });
+    assert.equal(exhausted, null);
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test("verifyWebSnapshot rejects missing or non-matching snapshot SHAs cleanly", () => {
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-websnap-"));
+  try {
+    const dep = { sha: "a".repeat(40) };
+    const contract = { sources: [["lib/http/api-errors.ts", "ApiError"]] };
+    assert.throws(() => verifyWebSnapshot(dep, [contract], workDir), /WEB_CONTRACT_PROOF_UNAVAILABLE/);
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }

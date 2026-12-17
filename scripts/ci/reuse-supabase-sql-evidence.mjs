@@ -441,7 +441,7 @@ export function tryReuseSqlEvidence({
   };
 }
 
-export function main() {
+export function main(reuseFn = tryReuseSqlEvidence) {
   const dispatch = String(process.env.GITHUB_EVENT_NAME ?? "") === "workflow_dispatch";
   const mode = String(process.env.INPUT_VALIDATION_MODE ?? "DEVELOPMENT").toUpperCase();
   if (!dispatch && String(process.env.GITHUB_EVENT_NAME ?? "") === "schedule") {
@@ -454,7 +454,7 @@ export function main() {
     console.log("SQL_PROOF_REUSE: skipped FULL/RELEASE campaigns are never reused");
     return 0;
   }
-  const result = tryReuseSqlEvidence();
+  const result = reuseFn();
   writeOutput("reused", result.reused ? "true" : "false");
   if (result.reused) writeOutput("source_run_id", result.runId);
   if (result.partial) writeOutput("partial_evidence", "true");

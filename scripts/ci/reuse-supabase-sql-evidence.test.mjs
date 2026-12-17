@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { tryReuseSqlEvidence, validateReusableSqlEvidence } from "./reuse-supabase-sql-evidence.mjs";
+import { main, tryReuseSqlEvidence, validateReusableSqlEvidence } from "./reuse-supabase-sql-evidence.mjs";
 import { finalizeWorkflowEvidence, sqlProofDependencyEvidence } from "./supabase-sql-proof-lifecycle.mjs";
 
 const candidateSha = "a".repeat(40);
@@ -306,6 +306,18 @@ test("partial reuse persists supabase-sql-reused-partial.json and finalizeWorkfl
       createEvidenceReport: () => newReport,
       repositoryRoot: root,
     }), /missing initial targets/);
+
+    // Even when supabase-sql-reused-partial.json is absent, finalizeWorkflowEvidence must verify all initial obligations.
+    fs.rmSync(path.join(root, "artifacts/ci/supabase-sql-reused-partial.json"), { force: true });
+    process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS = `${target},${targetTwo}`;
+    assert.throws(() => finalizeWorkflowEvidence({
+      candidateSha: () => candidateSha,
+      evidencePath: evidenceFile,
+      readFileSync: fs.readFileSync,
+      writeReport: () => {},
+      createEvidenceReport: () => newReport,
+      repositoryRoot: root,
+    }), /missing initial targets/);
   } finally {
     if (prevInitial === undefined) delete process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS; else process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS = prevInitial;
     if (prevBoot === undefined) delete process.env.CMM_STEP_BOOTSTRAP; else process.env.CMM_STEP_BOOTSTRAP = prevBoot;
@@ -320,6 +332,105 @@ test("lifecycle and reuse modules import cleanly without node_modules dependenci
   const lifecycleSrc = fs.readFileSync(path.resolve(process.cwd(), "scripts/ci/supabase-sql-proof-lifecycle.mjs"), "utf8");
   assert.doesNotMatch(lifecycleSrc, /from\s+["']typescript["']/);
   assert.ok(sqlProofDependencyEvidence(["e2e/security-02-two-sessions.mjs"], process.cwd()).some((d) => d.path === "e2e/supabase-local-psql.mjs"));
+});
+
+test("tryReuseSqlEvidence handles gh enumeration failures, malformed artifacts, FULL mode, and main() outputs", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-sql-reuse-edge-"));
+  const prevEvent = process.env.GITHUB_EVENT_NAME;
+  const prevMode = process.env.INPUT_VALIDATION_MODE;
+  const prevOutput = process.env.GITHUB_OUTPUT;
+  try {
+    fs.mkdirSync(path.join(root, "apps/web/supabase/migrations"), { recursive: true });
+    fs.mkdirSync(path.join(root, "apps/web/supabase/tests"), { recursive: true });
+    fs.mkdirSync(path.join(root, "e2e"), { recursive: true });
+    fs.writeFileSync(path.join(root, "apps/web/supabase/seed.sql"), "-- seed", "utf8");
+    const seedInputs = [{ path: "apps/web/supabase/seed.sql", contentSha256: createHash("sha256").update("-- seed").digest("hex") }];
+
+    const enumFail = tryReuseSqlEvidence({
+      candidateSha,
+      repositoryRoot: root,
+      selectedTargets: [],
+      expectedCanonicalInputs: seedInputs,
+      runCommand: () => { throw new Error("gh failed"); },
+      verifyGitHubRun,
+    });
+    assert.equal(enumFail.reused, false);
+    assert.match(enumFail.reason, /could not be enumerated/);
+
+    const badInventory = tryReuseSqlEvidence({
+      candidateSha,
+      repositoryRoot: root,
+      selectedTargets: [],
+      expectedCanonicalInputs: seedInputs,
+      runCommand: () => "{}",
+      verifyGitHubRun,
+    });
+    assert.equal(badInventory.reused, false);
+    assert.match(badInventory.reason, /malformed/);
+
+    // Malformed artifact download, missing json, and bad json all fail closed and return NO_MATCH.
+    const emptyRuns = tryReuseSqlEvidence({
+      candidateSha,
+      repositoryRoot: root,
+      selectedTargets: [],
+      expectedCanonicalInputs: seedInputs,
+      runCommand: (args) => {
+        if (args[0] === "run" && args[1] === "list") {
+          return JSON.stringify([
+            { databaseId: 501, headSha: priorSha, headBranch: "main", status: "completed", conclusion: "success" },
+            { databaseId: 502, headSha: priorSha, headBranch: "main", status: "completed", conclusion: "success" },
+            { databaseId: 503, headSha: priorSha, headBranch: "main", status: "completed", conclusion: "success" },
+          ]);
+        }
+        const runId = args[2];
+        const dir = args[args.indexOf("--dir") + 1];
+        if (runId === "501") throw new Error("download failed");
+        if (runId === "503") fs.writeFileSync(path.join(dir, "supabase-sql.json"), "{bad", "utf8");
+        return "";
+      },
+      verifyGitHubRun,
+    });
+    assert.equal(emptyRuns.reused, false);
+    assert.equal(emptyRuns.rejections.length, 3);
+
+    // Unregistered proof file in apps/web/supabase/tests fails closed on FULL inventory.
+    fs.writeFileSync(path.join(root, "apps/web/supabase/tests/unregistered.sql"), "select 1;", "utf8");
+    const unregistered = tryReuseSqlEvidence({
+      candidateSha,
+      repositoryRoot: root,
+      selectedTargets: [],
+      expectedCanonicalInputs: seedInputs,
+      runCommand: () => "[]",
+      verifyGitHubRun,
+    });
+    assert.equal(unregistered.reused, false);
+    assert.match(unregistered.reason, /unregistered SQL proof/);
+
+    // main() guards for schedule and FULL mode
+    const outFile = path.join(root, "github-output.txt");
+    process.env.GITHUB_OUTPUT = outFile;
+    process.env.GITHUB_EVENT_NAME = "schedule";
+    process.env.INPUT_VALIDATION_MODE = "DEVELOPMENT";
+    assert.equal(main(), 0);
+    process.env.GITHUB_EVENT_NAME = "workflow_dispatch";
+    process.env.INPUT_VALIDATION_MODE = "FULL";
+    assert.equal(main(), 0);
+    process.env.GITHUB_EVENT_NAME = "push";
+    process.env.INPUT_VALIDATION_MODE = "DEVELOPMENT";
+    assert.equal(main(() => ({ reused: true, runId: "999", partial: false, uncoveredTargets: [], reason: "reused ok" })), 0);
+    assert.equal(main(() => ({ reused: false, partial: true, uncoveredTargets: [targetTwo], reason: "partial ok" })), 0);
+    const outText = fs.readFileSync(outFile, "utf8");
+    assert.match(outText, /reused=false/);
+    assert.match(outText, /reused=true/);
+    assert.match(outText, /source_run_id=999/);
+    assert.match(outText, /partial_evidence=true/);
+    assert.match(outText, /uncovered_targets=/);
+  } finally {
+    if (prevEvent === undefined) delete process.env.GITHUB_EVENT_NAME; else process.env.GITHUB_EVENT_NAME = prevEvent;
+    if (prevMode === undefined) delete process.env.INPUT_VALIDATION_MODE; else process.env.INPUT_VALIDATION_MODE = prevMode;
+    if (prevOutput === undefined) delete process.env.GITHUB_OUTPUT; else process.env.GITHUB_OUTPUT = prevOutput;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("tryReuseSqlEvidence aggregates disjoint inter-SHA runs and reports uncovered targets fail-closed", () => {
