@@ -75,7 +75,7 @@ export function validateReceptionException(exception, { approvedRegistry = null 
   if (!Array.isArray(approvedRegistry)) {
     return { valid: false, error: "EXCEPTION_EXTERNAL_REGISTRY_REQUIRED" };
   }
-  const matched = approvedRegistry.some((entry) => (
+  const matched = approvedRegistry.find((entry) => (
     toPosix(entry?.file ?? "") === file
     && String(entry?.ownerApprovedBy ?? "").trim() === ownerApprovedBy
     && String(entry?.approvalRef ?? "").trim() === approvalRef
@@ -85,6 +85,11 @@ export function validateReceptionException(exception, { approvedRegistry = null 
   }
   if (exception.metric !== undefined && exception.metric !== null && !COVERAGE_METRICS.includes(exception.metric)) {
     return { valid: false, error: `EXCEPTION_INVALID_METRIC:${exception.metric}` };
+  }
+  const requestedMetric = exception.metric ?? null;
+  const approvedMetric = matched.metric ?? null;
+  if (approvedMetric !== null && requestedMetric !== approvedMetric) {
+    return { valid: false, error: "EXCEPTION_METRIC_SCOPE_MISMATCH" };
   }
   return {
     valid: true,
@@ -183,7 +188,7 @@ function extractStringLiteral(node) {
   return null;
 }
 
-function extractPythonTestBodies(content) {
+function extractPythonTestBodies(content, filePath = "test.py") {
   const pyScript = [
     "import ast, hashlib, json, sys",
     "src = sys.stdin.read()",
@@ -198,24 +203,25 @@ function extractPythonTestBodies(content) {
     "    out.append({'title': node.name, 'hash': h, 'body': body})",
     "print(json.dumps(out))",
   ].join("\n");
+  let lastError = null;
   for (const pyBin of ["python", "python3"]) {
     try {
       const stdout = execFileSync(pyBin, ["-c", pyScript], {
         input: String(content ?? ""),
         encoding: "utf8",
-        stdio: ["pipe", "pipe", "ignore"],
+        stdio: ["pipe", "pipe", "pipe"],
       });
       return JSON.parse(stdout);
-    } catch {
-      // Try next Python binary or fallback
+    } catch (error) {
+      lastError = error;
     }
   }
-  return [];
+  throw new Error(`PYTHON_TEST_AST_ANALYSIS_FAILED (${filePath}): ${lastError instanceof Error ? lastError.message : String(lastError)}`);
 }
 
 export function extractNormalizedTestBodies(content, filePath = "test.ts") {
   if (filePath.endsWith(".py")) {
-    return extractPythonTestBodies(content);
+    return extractPythonTestBodies(content, filePath);
   }
   const ext = path.posix.extname(toPosix(filePath)).toLowerCase();
   const scriptKind = ext === ".tsx"
@@ -265,33 +271,36 @@ export function extractNormalizedTestBodies(content, filePath = "test.ts") {
   return blocks;
 }
 
-function readGitFilesBatch(repositoryRoot, ref, filePaths) {
+function readGitFilesBatch(repositoryRoot, ref, filePaths, { requiredFiles = null } = {}) {
   const contents = new Map();
   if (!ref || filePaths.length === 0) return contents;
   const specs = filePaths.map((file) => `${ref}:${file}`).join("\n") + "\n";
-  try {
-    const raw = execFileSync(gitExecutable(), ["cat-file", "--batch"], {
-      cwd: repositoryRoot,
-      input: specs,
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ["pipe", "pipe", "ignore"],
-    });
-    let offset = 0;
-    for (const file of filePaths) {
-      const newlineIdx = raw.indexOf(10, offset);
-      if (newlineIdx === -1) break;
-      const header = raw.subarray(offset, newlineIdx).toString("utf8").trim();
-      offset = newlineIdx + 1;
-      if (header.endsWith(" missing")) continue;
-      const parts = header.split(" ");
-      const size = Number.parseInt(parts[2], 10);
-      if (!Number.isInteger(size) || size < 0) break;
-      const body = raw.subarray(offset, offset + size).toString("utf8");
-      contents.set(file, body);
-      offset += size + 1; // skip trailing LF
+  const raw = execFileSync(gitExecutable(), ["cat-file", "--batch"], {
+    cwd: repositoryRoot,
+    input: specs,
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  let offset = 0;
+  for (const file of filePaths) {
+    const newlineIdx = raw.indexOf(10, offset);
+    if (newlineIdx === -1) break;
+    const header = raw.subarray(offset, newlineIdx).toString("utf8").trim();
+    offset = newlineIdx + 1;
+    if (header.endsWith(" missing")) {
+      if (requiredFiles?.has(file)) {
+        throw new Error(`GIT_CANDIDATE_FILE_MISSING: ${ref}:${file}`);
+      }
+      continue;
     }
-  } catch {
-    return contents;
+    const parts = header.split(" ");
+    const size = Number.parseInt(parts[2], 10);
+    if (!Number.isInteger(size) || size < 0) {
+      throw new Error(`GIT_CAT_FILE_MALFORMED_HEADER: ${header}`);
+    }
+    const body = raw.subarray(offset, offset + size).toString("utf8");
+    contents.set(file, body);
+    offset += size + 1; // skip trailing LF
   }
   return contents;
 }
@@ -301,27 +310,23 @@ function listRelevantHistoricalTestFiles(repositoryRoot, candidateRef, targetTes
   const targetSet = new Set(targetTestFiles);
   const targetDirs = new Set(targetTestFiles.map((f) => path.posix.dirname(f)));
   const targetPrefixes = new Set(targetTestFiles.map((f) => f.split("/").slice(0, 2).join("/")));
-  try {
-    const treeOutput = execFileSync(gitExecutable(), ["ls-tree", "-r", "--name-only", candidateRef], {
-      cwd: repositoryRoot,
-      encoding: "utf8",
-      maxBuffer: 32 * 1024 * 1024,
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-    return treeOutput
-      .split(/\r?\n/)
-      .map((line) => toPosix(line).trim())
-      .filter((file) => (
-        file
-        && !targetSet.has(file)
-        && (/\.(?:test|spec)\.(?:js|jsx|ts|tsx|mjs|cjs|mts|cts)$/.test(file)
-          || /(?:^|\/)(?:test_[^/]+|[^/]+_test)\.py$/.test(file))
-        && (targetDirs.has(path.posix.dirname(file))
-          || targetPrefixes.has(file.split("/").slice(0, 2).join("/")))
-      ));
-  } catch {
-    return [];
-  }
+  const treeOutput = execFileSync(gitExecutable(), ["ls-tree", "-r", "--name-only", candidateRef], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return treeOutput
+    .split(/\r?\n/)
+    .map((line) => toPosix(line).trim())
+    .filter((file) => (
+      file
+      && !targetSet.has(file)
+      && (/\.(?:test|spec)\.(?:js|jsx|ts|tsx|mjs|cjs|mts|cts)$/.test(file)
+        || /(?:^|\/)(?:test_[^/]+|[^/]+_test)\.py$/.test(file))
+      && (targetDirs.has(path.posix.dirname(file))
+        || targetPrefixes.has(file.split("/").slice(0, 2).join("/")))
+    ));
 }
 
 export function detectIdenticalNewTests({
@@ -336,24 +341,25 @@ export function detectIdenticalNewTests({
   const normalizedTargets = [...new Set((testFiles ?? []).map(toPosix).filter(Boolean))];
   if (normalizedTargets.length === 0) return [];
 
+  const targetSet = new Set(normalizedTargets);
   const resolvedHistorical = Array.isArray(historicalTestFiles)
-    ? [...new Set(historicalTestFiles.map(toPosix).filter((f) => f && !normalizedTargets.includes(f)))]
+    ? [...new Set(historicalTestFiles.map(toPosix).filter((f) => f && !targetSet.has(f)))]
     : (readFile ? [] : listRelevantHistoricalTestFiles(repositoryRoot, candidateRef, normalizedTargets));
 
   const allCandidateFiles = [...normalizedTargets, ...resolvedHistorical];
-  const candidateCache = readFile ? null : readGitFilesBatch(repositoryRoot, candidateRef, allCandidateFiles);
+  const candidateCache = readFile ? null : readGitFilesBatch(repositoryRoot, candidateRef, allCandidateFiles, { requiredFiles: targetSet });
   const baseCache = (!readBaseFile && baseRef) ? readGitFilesBatch(repositoryRoot, baseRef, allCandidateFiles) : null;
 
   const getCandidateContent = (filePath) => {
     if (readFile) {
-      try { return readFile(filePath); } catch { return null; }
+      return readFile(filePath);
     }
     return candidateCache?.get(filePath) ?? null;
   };
   const getBaseContent = (filePath) => {
     if (!baseRef && !readBaseFile) return null;
     if (readBaseFile) {
-      try { return readBaseFile(filePath); } catch { return null; }
+      return readBaseFile(filePath);
     }
     return baseCache?.get(filePath) ?? null;
   };
@@ -388,7 +394,9 @@ export function detectIdenticalNewTests({
   const candidateCountsInTargets = new Map();
   for (const filePath of normalizedTargets) {
     const content = getCandidateContent(filePath);
-    if (!content) continue;
+    if (content === null || content === undefined) {
+      throw new Error(`IDENTICAL_TESTS_TARGET_UNREADABLE: ${filePath}`);
+    }
     for (const block of extractNormalizedTestBodies(content, filePath)) {
       const nextCount = (candidateCountsInTargets.get(`${filePath}\0${block.hash}`) ?? 0) + 1;
       candidateCountsInTargets.set(`${filePath}\0${block.hash}`, nextCount);
@@ -411,12 +419,35 @@ export function detectIdenticalNewTests({
   return duplicates;
 }
 
-function hasExecutionEvidence(record) {
+export function evaluateIdenticalNewTests(options = {}) {
+  try {
+    const duplicates = detectIdenticalNewTests(options);
+    return { status: "MEASURED", duplicates, error: null };
+  } catch (error) {
+    return {
+      status: "NOT_MEASURED",
+      duplicates: null,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+function hasExecutionEvidence(record, { expectedCandidateSha = null, verifyArtifact = null } = {}) {
   if (!record || typeof record !== "object" || record.status !== "PASS") return false;
+  if (expectedCandidateSha && FULL_SHA_RE.test(expectedCandidateSha)) {
+    if (!record.proofSha || !FULL_SHA_RE.test(record.proofSha) || record.proofSha.toLowerCase() !== expectedCandidateSha.toLowerCase()) {
+      return false;
+    }
+  }
   const hasCommand = typeof record.command === "string" && record.command.trim().length > 0 && record.exitCode === 0;
-  const hasArtifact = typeof record.artifactPath === "string" && record.artifactPath.trim().length > 0;
-  const hasTestCounts = Number.isInteger(record.passed) && record.passed > 0 && (record.failed === undefined || record.failed === 0);
-  return hasCommand || hasArtifact || hasTestCounts;
+  const hasArtifactField = typeof record.artifactPath === "string" && record.artifactPath.trim().length > 0;
+  if (hasArtifactField) {
+    if (typeof verifyArtifact !== "function" || !verifyArtifact(record, expectedCandidateSha)) {
+      return false;
+    }
+    return true;
+  }
+  return hasCommand;
 }
 
 export function evaluateReception({
@@ -435,6 +466,7 @@ export function evaluateReception({
   duplication = undefined,
   duplicationRequired = undefined,
   policyOverrides = null,
+  verifyExecutionArtifact = null,
 } = {}) {
   const staleProofs = [];
   if (!candidateSha || !FULL_SHA_RE.test(candidateSha)) {
@@ -594,8 +626,9 @@ export function evaluateReception({
   const unvalidatedCriticalScenarios = [...(criticalScenariosPending ?? [])];
   const hasRuntimeFiles = fileResults.length > 0 || omittedFiles.length > 0;
   const scenarioList = Array.isArray(scenarios) ? scenarios : [];
-  const executedScenarios = scenarioList.filter((s) => hasExecutionEvidence(s));
-  const nonExecutedScenarios = scenarioList.filter((s) => !hasExecutionEvidence(s));
+  const evidenceOpts = { expectedCandidateSha: expectedCandidateSha ?? candidateSha, verifyArtifact: verifyExecutionArtifact };
+  const executedScenarios = scenarioList.filter((s) => hasExecutionEvidence(s, evidenceOpts));
+  const nonExecutedScenarios = scenarioList.filter((s) => !hasExecutionEvidence(s, evidenceOpts));
   if (hasRuntimeFiles && executedScenarios.length === 0) {
     unvalidatedCriticalScenarios.push("NO_BEHAVIORAL_SCENARIOS_EXECUTED");
   }
@@ -610,8 +643,7 @@ export function evaluateReception({
   }
   const hasValidDiscriminatingProof = Boolean(
     discriminatingProof?.verified === true
-    && hasExecutionEvidence(discriminatingProof)
-    && (!discriminatingProof.proofSha || !expectedCandidateSha || discriminatingProof.proofSha.toLowerCase() === expectedCandidateSha.toLowerCase()),
+    && hasExecutionEvidence(discriminatingProof, evidenceOpts),
   );
   if (isCriticalFix && !hasValidDiscriminatingProof) {
     unvalidatedCriticalScenarios.push("MISSING_DISCRIMINATING_PROOF");

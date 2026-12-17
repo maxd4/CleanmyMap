@@ -9,8 +9,13 @@ import { fileURLToPath } from "node:url";
 import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
 import { validateDuplicationPublicationProof } from "../ci/duplication-publication.mjs";
 import { gitExecutable } from "../ci/git-executable.mjs";
+import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import { validateCoverageEvidence } from "./coverage-evidence.mjs";
+import { normalizeCoverageSourcePath } from "./coverage-source-paths.mjs";
 import {
+  DUPLICATION_SCOPES,
+  DUPLICATION_TOOL_VERSION,
+  listGitCandidateFiles,
   nativeBaselineFingerprintCount,
   readJscpdFingerprints,
   readJscpdOccurrences,
@@ -18,7 +23,7 @@ import {
   validateDuplicationJustificationsRegistry,
 } from "./duplication-policy.mjs";
 import {
-  detectIdenticalNewTests,
+  evaluateIdenticalNewTests,
   evaluateReception,
   getExpectedRuntimeFilesFromGit,
   getExpectedTestFilesFromGit,
@@ -47,27 +52,103 @@ function defaultIsAncestor(baseSha, candidateSha, repositoryRoot) {
   }
 }
 
+function readGitCandidateText(repositoryRoot, candidateSha, relativePath) {
+  return execFileSync(gitExecutable(), ["show", `${candidateSha}:${relativePath}`], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    maxBuffer: 16 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+}
+
+function readSummaryMetricsByFile(rootDir, scope) {
+  const summaryMap = new Map();
+  if (scope === "python") {
+    const xmlPath = path.join(rootDir, "maintenance/python/coverage.xml");
+    if (!existsSync(xmlPath)) return summaryMap;
+    const xml = readFileSync(xmlPath, "utf8");
+    const classRe = /<class\b[^>]*filename="([^"]+)"[^>]*>([\s\S]*?)<\/class>/g;
+    for (const match of xml.matchAll(classRe)) {
+      const rel = match[1].replaceAll("\\", "/").replace(/^\.\//, "");
+      const filePath = rel.startsWith("maintenance/python/") ? rel : `maintenance/python/${rel}`;
+      const lineRe = /<line\b[^>]*number="(\d+)"[^>]*hits="(\d+)"([^>]*)\/?>/g;
+      let linesTotal = 0;
+      let linesCovered = 0;
+      let branchesTotal = 0;
+      let branchesCovered = 0;
+      for (const lm of match[2].matchAll(lineRe)) {
+        linesTotal += 1;
+        if (Number.parseInt(lm[2], 10) > 0) linesCovered += 1;
+        const cc = lm[3].match(/condition-coverage="\d+%\s*\((\d+)\/(\d+)\)"/);
+        if (cc) {
+          branchesCovered += Number.parseInt(cc[1], 10);
+          branchesTotal += Number.parseInt(cc[2], 10);
+        }
+      }
+      summaryMap.set(filePath, {
+        statements: null,
+        lines: { covered: linesCovered, total: linesTotal },
+        functions: null,
+        branches: { covered: branchesCovered, total: branchesTotal },
+      });
+    }
+    return summaryMap;
+  }
+
+  const summaryRel = scope === "web"
+    ? "apps/web/coverage/coverage-summary.json"
+    : scope === "mobile"
+      ? "apps/mobile/coverage/coverage-summary.json"
+      : "scripts/coverage/coverage-summary.json";
+  const summaryPath = path.join(rootDir, ...summaryRel.split("/"));
+  if (!existsSync(summaryPath)) return summaryMap;
+  const raw = JSON.parse(readFileSync(summaryPath, "utf8"));
+  const sourceRoot = scope === "web" ? "apps/web" : scope === "mobile" ? "apps/mobile" : "scripts";
+  for (const [key, entry] of Object.entries(raw)) {
+    if (key === "total" || !entry || typeof entry !== "object") continue;
+    const normalized = normalizeCoverageSourcePath(key, { repositoryRoot: rootDir, sourceRoot });
+    if (!normalized) continue;
+    const toRec = (m) => (m && Number.isInteger(m.covered) && Number.isInteger(m.total) ? { covered: m.covered, total: m.total } : null);
+    summaryMap.set(normalized, {
+      statements: toRec(entry.statements),
+      lines: toRec(entry.lines),
+      functions: toRec(entry.functions),
+      branches: toRec(entry.branches),
+    });
+  }
+  return summaryMap;
+}
+
 function defaultValidateCoverageProof({ repositoryRoot, scope, candidateSha }) {
+  let rootDir = repositoryRoot;
   if (scope === "web" || scope === "mobile") {
     try {
-      return validateCoveragePublicationProof({ repositoryRoot, candidateSha, scope });
+      const pub = validateCoveragePublicationProof({ repositoryRoot, candidateSha, scope });
+      rootDir = pub.root;
     } catch {
-      return validateCoverageEvidence({
+      validateCoverageEvidence({
         repositoryRoot,
         scope,
         expectedCandidateSha: candidateSha,
         candidateRef: candidateSha,
       });
+      rootDir = repositoryRoot;
     }
+  } else {
+    const pub = validateCoveragePublicationProof({ repositoryRoot, candidateSha, scope });
+    rootDir = pub.root;
   }
-  return validateCoveragePublicationProof({ repositoryRoot, candidateSha, scope });
+  return {
+    status: "PASS",
+    root: rootDir,
+    metricsByFile: readSummaryMetricsByFile(rootDir, scope),
+  };
 }
 
-function loadExternalApprovedRegistry(repositoryRoot) {
-  const registryPath = path.join(repositoryRoot, "scripts", "checks", "reception-exceptions.json");
-  if (!existsSync(registryPath)) return [];
+function loadExternalApprovedRegistry(repositoryRoot, candidateSha) {
+  if (!candidateSha) return [];
   try {
-    const raw = JSON.parse(readFileSync(registryPath, "utf8"));
+    const raw = JSON.parse(readGitCandidateText(repositoryRoot, candidateSha, "scripts/checks/reception-exceptions.json"));
     return Array.isArray(raw?.exceptions) ? raw.exceptions : [];
   } catch {
     return [];
@@ -81,17 +162,16 @@ const NATIVE_BASELINE_FILES = Object.freeze({
   "sql-tests": "duplication-sql-tests-baseline.json",
 });
 
-function loadNativeBaselinesByScope(repositoryRoot) {
+function loadNativeBaselinesByScope(repositoryRoot, candidateSha) {
   const baselines = {};
+  if (!candidateSha) return baselines;
   for (const [scopeName, fileName] of Object.entries(NATIVE_BASELINE_FILES)) {
-    const p = path.join(repositoryRoot, "scripts", "checks", fileName);
-    if (!existsSync(p)) continue;
     try {
-      const raw = JSON.parse(readFileSync(p, "utf8"));
+      const raw = JSON.parse(readGitCandidateText(repositoryRoot, candidateSha, `scripts/checks/${fileName}`));
       nativeBaselineFingerprintCount(raw);
       baselines[scopeName] = raw;
     } catch {
-      // Malformed baseline is excluded so no fingerprint is falsely waived
+      // Missing or malformed baseline is excluded so no fingerprint is falsely waived
     }
   }
   return baselines;
@@ -101,7 +181,18 @@ function sha256File(filePath) {
   return createHash("sha256").update(readFileSync(filePath)).digest("hex");
 }
 
-function readVerifiedProofOccurrences({ repositoryRoot, proof, proofFile }) {
+function requiredDuplicationScopesForFiles(files) {
+  const needed = new Set();
+  for (const filePath of files) {
+    if (filePath.endsWith(".sql")) needed.add("sql-tests");
+    else if (/\.(test|spec)\./.test(filePath) || /(?:^|\/)(?:test_[^/]+|[^/]+_test|conftest)\.py$/.test(filePath)) needed.add("tests");
+    else if (/(?:^|\/)(?:data|fixtures|mocks)(?:\/|$)|\.(?:fixtures|test-fixtures|mocks)\./.test(filePath)) needed.add("fixtures/data");
+    else needed.add("runtime");
+  }
+  return [...needed];
+}
+
+function readVerifiedProofOccurrences({ repositoryRoot, proof, proofFile, candidateFiles }) {
   const proofDir = path.dirname(proofFile);
   const occurrencesByScope = {};
   const fingerprintsByScope = {};
@@ -110,40 +201,87 @@ function readVerifiedProofOccurrences({ repositoryRoot, proof, proofFile }) {
     const sarifPath = path.join(proofDir, ...String(scopeEntry.report?.sarifPath ?? "").split("/"));
     const jsonReport = JSON.parse(readFileSync(jsonPath, "utf8"));
     const sarifReport = JSON.parse(readFileSync(sarifPath, "utf8"));
-    occurrencesByScope[scopeEntry.name] = readJscpdOccurrences(jsonReport, sarifReport, scopeEntry.name, { repositoryRoot });
+    occurrencesByScope[scopeEntry.name] = readJscpdOccurrences(jsonReport, sarifReport, scopeEntry.name, { repositoryRoot, candidateFiles });
     fingerprintsByScope[scopeEntry.name] = readJscpdFingerprints(sarifReport);
   }
   return { occurrencesByScope, fingerprintsByScope };
 }
 
-function readVerifiedScopedRunOccurrences({ repositoryRoot, covDup, expectedCandidateSha }) {
+function readVerifiedScopedRunOccurrences({ repositoryRoot, covDup, expectedCandidateSha, requiredScopes, candidateFiles }) {
   if (!covDup?.auditedSha || covDup.auditedSha.toLowerCase() !== expectedCandidateSha.toLowerCase()) {
     throw new Error("JSCPD_SCOPED_RUN auditedSha mismatch.");
+  }
+  const dupProv = covDup.provenance?.duplication;
+  if (!dupProv?.candidateSha || dupProv.candidateSha.toLowerCase() !== expectedCandidateSha.toLowerCase()) {
+    throw new Error("JSCPD_SCOPED_RUN provenance.duplication.candidateSha mismatch.");
+  }
+  const toolActual = typeof dupProv.toolVersion === "object" ? dupProv.toolVersion?.actual : dupProv.toolVersion;
+  if (toolActual !== DUPLICATION_TOOL_VERSION) {
+    throw new Error(`JSCPD_SCOPED_RUN toolVersion mismatch: expected ${DUPLICATION_TOOL_VERSION}.`);
   }
   if (covDup.measurementStatus !== "MEASURED" || covDup.status === "FAIL") {
     throw new Error("JSCPD_SCOPED_RUN measurement status is not passing.");
   }
-  const artifacts = covDup.provenance?.duplication?.reportArtifacts;
+  const artifacts = dupProv.reportArtifacts;
   if (!Array.isArray(artifacts) || artifacts.length === 0) {
     throw new Error("JSCPD_SCOPED_RUN requires verifiable reportArtifacts.");
   }
   const occurrencesByScope = {};
   const fingerprintsByScope = {};
+  const seenScopes = new Set();
   for (const artifact of artifacts) {
-    if (!artifact?.scope || !artifact.jsonPath || !artifact.sarifPath || !artifact.jsonSha256 || !artifact.sarifSha256) {
+    if (!artifact?.scope || !Object.hasOwn(DUPLICATION_SCOPES, artifact.scope)) {
+      throw new Error(`JSCPD_SCOPED_RUN unknown scope: ${artifact?.scope ?? "<missing>"}.`);
+    }
+    if (seenScopes.has(artifact.scope)) {
+      throw new Error(`JSCPD_SCOPED_RUN duplicate scope: ${artifact.scope}.`);
+    }
+    seenScopes.add(artifact.scope);
+    if (!artifact.execution || artifact.execution.status !== "PASS" || artifact.execution.exitCode !== 0 || artifact.execution.signal !== null) {
+      throw new Error(`JSCPD_SCOPED_RUN execution was not successful for ${artifact.scope}.`);
+    }
+    if (!artifact.jsonPath || !artifact.sarifPath || !/^[0-9a-f]{64}$/i.test(artifact.jsonSha256 ?? "") || !/^[0-9a-f]{64}$/i.test(artifact.sarifSha256 ?? "")) {
       throw new Error("JSCPD_SCOPED_RUN report artifact entry is incomplete.");
     }
-    const jsonPath = path.resolve(repositoryRoot, artifact.jsonPath);
-    const sarifPath = path.resolve(repositoryRoot, artifact.sarifPath);
+    const jsonPath = resolvePathWithinRoot(repositoryRoot, artifact.jsonPath, { label: "JSCPD_SCOPED_RUN jsonPath" });
+    const sarifPath = resolvePathWithinRoot(repositoryRoot, artifact.sarifPath, { label: "JSCPD_SCOPED_RUN sarifPath" });
     if (sha256File(jsonPath) !== artifact.jsonSha256 || sha256File(sarifPath) !== artifact.sarifSha256) {
       throw new Error(`JSCPD_SCOPED_RUN report hash mismatch for ${artifact.scope}.`);
     }
     const jsonReport = JSON.parse(readFileSync(jsonPath, "utf8"));
     const sarifReport = JSON.parse(readFileSync(sarifPath, "utf8"));
-    occurrencesByScope[artifact.scope] = readJscpdOccurrences(jsonReport, sarifReport, artifact.scope, { repositoryRoot });
+    occurrencesByScope[artifact.scope] = readJscpdOccurrences(jsonReport, sarifReport, artifact.scope, { repositoryRoot, candidateFiles });
     fingerprintsByScope[artifact.scope] = readJscpdFingerprints(sarifReport);
   }
+  for (const neededScope of requiredScopes) {
+    if (!seenScopes.has(neededScope)) {
+      throw new Error(`JSCPD_SCOPED_RUN missing required scope: ${neededScope}.`);
+    }
+  }
   return { occurrencesByScope, fingerprintsByScope };
+}
+
+function createArtifactVerifier(repositoryRoot) {
+  return (record, expectedCandidateSha) => {
+    if (!record?.artifactPath || !/^[0-9a-f]{64}$/i.test(String(record.artifactSha256 ?? ""))) {
+      return false;
+    }
+    try {
+      const absPath = resolvePathWithinRoot(repositoryRoot, record.artifactPath, { label: "execution artifact" });
+      if (!existsSync(absPath)) return false;
+      if (sha256File(absPath) !== record.artifactSha256.toLowerCase()) return false;
+      if (absPath.toLowerCase().endsWith(".json")) {
+        const parsed = JSON.parse(readFileSync(absPath, "utf8"));
+        const boundSha = parsed?.candidateSha ?? parsed?.auditedSha ?? parsed?.gitHead ?? null;
+        if (expectedCandidateSha && boundSha && String(boundSha).toLowerCase() !== expectedCandidateSha.toLowerCase()) {
+          return false;
+        }
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
 }
 
 function parseArg(argv, prefix) {
@@ -212,10 +350,17 @@ export function runReceptionCheck({
     ]);
     let coverageProofVerified = covDup.auditedSha?.toLowerCase() === expectedCandidateSha.toLowerCase()
       && covDup.measurementStatus === "MEASURED";
+    const verifiedMetricsByFile = new Map();
     if (coverageProofVerified && requiredScopes.size > 0) {
       for (const scope of requiredScopes) {
         try {
-          validateCovProof({ repositoryRoot, scope, candidateSha: expectedCandidateSha });
+          const validatedCov = validateCovProof({ repositoryRoot, scope, candidateSha: expectedCandidateSha });
+          const scopeMap = validatedCov?.metricsByFile instanceof Map
+            ? validatedCov.metricsByFile
+            : readSummaryMetricsByFile(validatedCov?.root ?? repositoryRoot, scope);
+          for (const [filePath, metrics] of scopeMap.entries()) {
+            verifiedMetricsByFile.set(filePath, { scope, metrics });
+          }
         } catch {
           coverageProofVerified = false;
           extraBlockingReasons.push("COVERAGE_EVIDENCE_UNVERIFIED");
@@ -224,23 +369,61 @@ export function runReceptionCheck({
       }
     }
 
-    files = attestedCoverageFiles.map((f) => ({
-      path: f.path,
-      scope: f.runtime,
-      proofSha: covDup.auditedSha,
-      proofStatus: coverageProofVerified ? "MEASURED" : "STALE",
-      after: {
-        statements: f.coverage?.statements?.total !== null && f.coverage?.statements?.total !== undefined ? { covered: f.coverage.statements.covered, total: f.coverage.statements.total } : null,
-        lines: f.coverage?.lines?.total !== null && f.coverage?.lines?.total !== undefined ? { covered: f.coverage.lines.covered, total: f.coverage.lines.total } : null,
-        functions: f.coverage?.functions?.total !== null && f.coverage?.functions?.total !== undefined ? { covered: f.coverage.functions.covered, total: f.coverage.functions.total } : null,
-        branches: f.coverage?.branches?.total !== null && f.coverage?.branches?.total !== undefined ? { covered: f.coverage.branches.covered, total: f.coverage.branches.total } : null,
-      },
-    }));
+    if (coverageProofVerified && verifiedMetricsByFile.size > 0) {
+      for (const decl of attestedCoverageFiles) {
+        const verifiedEntry = verifiedMetricsByFile.get(decl.path);
+        if (!verifiedEntry) {
+          extraBlockingReasons.push("COVERAGE_METRICS_TAMPERED");
+          coverageProofVerified = false;
+          break;
+        }
+        for (const m of ["statements", "lines", "functions", "branches"]) {
+          const declRec = decl.coverage?.[m];
+          const verRec = verifiedEntry.metrics?.[m];
+          if (verRec && declRec && (declRec.covered !== verRec.covered || declRec.total !== verRec.total)) {
+            extraBlockingReasons.push("COVERAGE_METRICS_TAMPERED");
+            coverageProofVerified = false;
+            break;
+          }
+        }
+        if (!coverageProofVerified) break;
+      }
+    }
+
+    const candidateRuntimeFiles = expectedFiles.length > 0
+      ? expectedFiles
+      : attestedCoverageFiles.map((f) => f.path);
+    files = coverageProofVerified
+      ? candidateRuntimeFiles
+        .filter((filePath) => verifiedMetricsByFile.has(filePath))
+        .map((filePath) => {
+          const { scope, metrics } = verifiedMetricsByFile.get(filePath);
+          return {
+            path: filePath,
+            scope,
+            proofSha: expectedCandidateSha,
+            proofStatus: "MEASURED",
+            after: metrics,
+          };
+        })
+      : attestedCoverageFiles.map((f) => ({
+        path: f.path,
+        scope: f.runtime,
+        proofSha: covDup.auditedSha,
+        proofStatus: "STALE",
+        after: {
+          statements: f.coverage?.statements?.total !== null && f.coverage?.statements?.total !== undefined ? { covered: f.coverage.statements.covered, total: f.coverage.statements.total } : null,
+          lines: f.coverage?.lines?.total !== null && f.coverage?.lines?.total !== undefined ? { covered: f.coverage.lines.covered, total: f.coverage.lines.total } : null,
+          functions: f.coverage?.functions?.total !== null && f.coverage?.functions?.total !== undefined ? { covered: f.coverage.functions.covered, total: f.coverage.functions.total } : null,
+          branches: f.coverage?.branches?.total !== null && f.coverage?.branches?.total !== undefined ? { covered: f.coverage.branches.covered, total: f.coverage.branches.total } : null,
+        },
+      }));
 
     const dupSource = covDup.provenance?.duplication?.source;
     let dupProofVerified = false;
     let occurrencesByScope = {};
     let fingerprintsByScope = {};
+    const candidateFiles = listGitCandidateFiles(repositoryRoot, expectedCandidateSha);
     if (dupSource === "PUBLICATION_PROOF") {
       try {
         const validated = validateDupProof({ repositoryRoot, candidateSha: expectedCandidateSha });
@@ -248,6 +431,7 @@ export function runReceptionCheck({
           repositoryRoot,
           proof: validated.proof,
           proofFile: validated.proofFile,
+          candidateFiles,
         }));
         dupProofVerified = true;
       } catch {
@@ -255,10 +439,13 @@ export function runReceptionCheck({
       }
     } else if (dupSource === "JSCPD_SCOPED_RUN") {
       try {
+        const requiredDupScopes = requiredDuplicationScopesForFiles([...expectedFiles, ...expectedTestFiles]);
         ({ occurrencesByScope, fingerprintsByScope } = readVerifiedScopedRunOccurrences({
           repositoryRoot,
           covDup,
           expectedCandidateSha,
+          requiredScopes: requiredDupScopes,
+          candidateFiles,
         }));
         dupProofVerified = true;
       } catch {
@@ -266,12 +453,11 @@ export function runReceptionCheck({
       }
     }
 
-    const nativeBaselinesByScope = loadNativeBaselinesByScope(repositoryRoot);
+    const nativeBaselinesByScope = loadNativeBaselinesByScope(repositoryRoot, expectedCandidateSha);
     const qualifiedByScope = new Set();
-    const justPath = path.join(repositoryRoot, "scripts", "checks", "duplication-justifications.json");
-    if (dupProofVerified && existsSync(justPath)) {
+    if (dupProofVerified && candidateFiles.has("scripts/checks/duplication-justifications.json")) {
       try {
-        const justifications = JSON.parse(readFileSync(justPath, "utf8"));
+        const justifications = JSON.parse(readGitCandidateText(repositoryRoot, expectedCandidateSha, "scripts/checks/duplication-justifications.json"));
         const allScopesPresent = Object.keys(NATIVE_BASELINE_FILES).every((s) => nativeBaselinesByScope[s] && fingerprintsByScope[s]);
         if (allScopesPresent) {
           const justReport = validateDuplicationJustificationsRegistry(justifications, {
@@ -314,46 +500,51 @@ export function runReceptionCheck({
       }
     }
 
-    const identicalTests = baseSha
-      ? detectIdenticalNewTests({
+    const identicalEval = baseSha
+      ? evaluateIdenticalNewTests({
         repositoryRoot,
         candidateRef: expectedCandidateSha,
         baseRef: baseSha,
         testFiles: expectedTestFiles,
       })
-      : [];
+      : { status: "NOT_MEASURED", duplicates: null };
+    if (identicalEval.status !== "MEASURED") {
+      extraBlockingReasons.push("IDENTICAL_TESTS_NOT_MEASURED");
+    }
 
     duplication = {
       proofSha: covDup.auditedSha,
       proofStatus: dupProofVerified ? (dupSource === "PUBLICATION_PROOF" ? "REUSED_PROOF" : "MEASURED") : "NOT_MEASURED",
       newCloneFingerprints: [...new Set(newFingerprints)],
-      identicalNewTests: identicalTests,
+      identicalNewTests: identicalEval.status === "MEASURED" ? identicalEval.duplicates : null,
       unjustifiedModifiedFileClones: unjustifiedModifiedClones,
     };
   } else {
     if (input.duplication || (Array.isArray(input.files) && input.files.length > 0)) {
       extraBlockingReasons.push("UNATTESTED_DECLARATIVE_REPORT");
     }
-    const identicalTests = baseSha && expectedTestFiles.length > 0
-      ? detectIdenticalNewTests({
+    if (baseSha && expectedTestFiles.length > 0) {
+      const identicalEval = evaluateIdenticalNewTests({
         repositoryRoot,
         candidateRef: expectedCandidateSha,
         baseRef: baseSha,
         testFiles: expectedTestFiles,
-      })
-      : [];
-    if (identicalTests.length > 0) {
-      duplication = {
-        proofSha: expectedCandidateSha,
-        proofStatus: "NOT_MEASURED",
-        newCloneFingerprints: [],
-        identicalNewTests: identicalTests,
-        unjustifiedModifiedFileClones: [],
-      };
+      });
+      if (identicalEval.status !== "MEASURED") {
+        extraBlockingReasons.push("IDENTICAL_TESTS_NOT_MEASURED");
+      } else if (identicalEval.duplicates.length > 0) {
+        duplication = {
+          proofSha: expectedCandidateSha,
+          proofStatus: "NOT_MEASURED",
+          newCloneFingerprints: [],
+          identicalNewTests: identicalEval.duplicates,
+          unjustifiedModifiedFileClones: [],
+        };
+      }
     }
   }
 
-  const externalApprovedRegistry = loadExternalApprovedRegistry(repositoryRoot);
+  const externalApprovedRegistry = loadExternalApprovedRegistry(repositoryRoot, expectedCandidateSha);
   const { approvedRegistry: _ignoredAgentRegistry, ...safeInput } = input;
   const result = evaluateReception({
     ...safeInput,
@@ -365,6 +556,7 @@ export function runReceptionCheck({
     duplication,
     duplicationRequired: true,
     approvedRegistry: externalApprovedRegistry,
+    verifyExecutionArtifact: createArtifactVerifier(repositoryRoot),
   });
 
   if (extraBlockingReasons.length > 0) {

@@ -621,14 +621,31 @@ export async function runCoverageDuplicationDiagnostic({
   const neededDupScopes = resolveNeededDuplicationScopes({ scope: activeScope, targetFiles });
   let duplicationSource = loadDuplicationFromProof({ root, auditedSha, fsApi, proofValidator });
   if (!duplicationSource) {
+    const scopedPublicationRoot = auditedSha
+      ? path.join(root, "artifacts", "quality-audits", auditedSha, "jscpd-scoped")
+      : null;
     const dupPolicyResult = duplicationRunner({
+      publicationRoot: scopedPublicationRoot,
       scope: activeScope === "node" || activeScope === "python" ? "all" : activeScope,
       scopes: neededDupScopes,
     });
+    const scopedResults = dupPolicyResult.results ?? [];
+    const reportArtifacts = scopedResults
+      .filter((entry) => entry?.reportArtifacts?.jsonPath && entry?.reportArtifacts?.sarifPath && fsApi.existsSync(entry.reportArtifacts.jsonPath) && fsApi.existsSync(entry.reportArtifacts.sarifPath))
+      .map((entry) => ({
+        scope: entry.scopeName,
+        jsonPath: normalizePath(path.relative(root, entry.reportArtifacts.jsonPath)),
+        sarifPath: normalizePath(path.relative(root, entry.reportArtifacts.sarifPath)),
+        jsonSha256: createHash("sha256").update(fsApi.readFileSync(entry.reportArtifacts.jsonPath)).digest("hex"),
+        sarifSha256: createHash("sha256").update(fsApi.readFileSync(entry.reportArtifacts.sarifPath)).digest("hex"),
+        execution: entry.execution ?? null,
+      }));
     duplicationSource = {
       source: "JSCPD_SCOPED_RUN",
       readProvenance: "WORKTREE_LIVE",
-      results: dupPolicyResult.results ?? [],
+      toolVersion: dupPolicyResult.toolVersion ?? null,
+      reportArtifacts,
+      results: scopedResults,
     };
   }
   const duplicationMs = Math.round(performance.now() - dupStart);
@@ -813,6 +830,9 @@ export async function runCoverageDuplicationDiagnostic({
         source: duplicationSource.source,
         readProvenance: duplicationSource.readProvenance,
         scopesMeasured: neededDupScopes,
+        candidateSha: auditedSha,
+        ...(duplicationSource.toolVersion ? { toolVersion: duplicationSource.toolVersion } : {}),
+        ...(Array.isArray(duplicationSource.reportArtifacts) ? { reportArtifacts: duplicationSource.reportArtifacts } : {}),
       },
     },
     summary: {
