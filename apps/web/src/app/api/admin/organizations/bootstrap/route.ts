@@ -110,14 +110,14 @@ export async function POST(request: Request) {
     const organizer = await resolveActionOrganizer({ supabase: client, organizerType: source.data.organization_type === "association" ? "association" : "company", organizerId: parsed.data.organizerRef });
     if (organizer.organizerId !== parsed.data.organizerRef) return json({ error: "Référence non vérifiée." }, 409);
     await (await clerkClient()).users.getUser(source.data.submitted_by_user_id);
-    const { data, error } = await client.rpc("bootstrap_organization", { p_entry: parsed.data.entryId, p_ref: organizer.organizerId, p_actor: access.userId, p_request: parsed.data.requestId });
+    const { data, error } = await client.rpc("bootstrap_organization_atomic", {
+      p_entry: parsed.data.entryId,
+      p_ref: organizer.organizerId,
+      p_actor: access.userId,
+      p_request: parsed.data.requestId,
+      p_founder: Boolean(parsed.data.cleanMyMapFounderVerified),
+    });
     if (error) return json({ error: "Activation non aboutie." }, error.code === "42501" ? 403 : error.code === "23505" || error.code === "22023" ? 409 : 503);
-    if (parsed.data.cleanMyMapFounderVerified) {
-      const seeded = await client.rpc("initialize_cleanmymap_environmental_report", {
-        p_org: data, p_admin: access.userId, p_owner: source.data.submitted_by_user_id,
-      });
-      if (seeded.error) return json({ error: "Initialisation du bilan indisponible. Réessayer après vérification." }, 409);
-    }
     return json({ organizationId: data });
   } catch { return json({ error: "Activation non aboutie." }, 503); }
 }

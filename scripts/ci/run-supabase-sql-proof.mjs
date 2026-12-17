@@ -200,6 +200,11 @@ SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/collective-recognition.pgtap.sql"
   "public.list_collective_spirit_evidence", "public.read_public_interstructure_cooperation",
   "public.action_collection_part_decisions", "private.collection_distribution_structures",
 ]);
+SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/atomic-cleanmymap-bootstrap.pgtap.sql", [
+  "public.bootstrap_organization_atomic",
+  "public.list_organization_bootstrap_queue",
+  "public.initialize_cleanmymap_environmental_report",
+]);
 SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/gamification-daily-celebration.pgtap.sql", [
   "public.enqueue_gamification_daily_celebration",
   "public.app_notifications",

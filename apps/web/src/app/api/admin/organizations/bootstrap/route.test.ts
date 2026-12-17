@@ -12,7 +12,7 @@ vi.mock("@clerk/nextjs/server", () => ({ clerkClient: async () => ({ users: { ge
 
 const requestBody = { entryId: "entry-alpha", organizerRef: "alpha-ref", mandateVerified: true, requestId: "00000000-0000-4000-8000-000000000001" };
 const entry = { source_request_id: "request-alpha", publication_status: "accepted" };
-const source = { submitted_by_user_id: "submitter-a", status: "accepted", organization_type: "entreprise", legal_identity: "alpha-ref" };
+const source = { submitted_by_user_id: "submitter-a", status: "accepted", organization_type: "entreprise", legal_identity: "alpha-ref", organization_name: "Alpha Corp" };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -145,9 +145,34 @@ describe("admin organization bootstrap mandate boundary", () => {
     }));
     expect(response.status).toBe(200);
     expect(mocks.getUser).toHaveBeenCalledWith("submitter-a");
-    expect(mocks.rpc).toHaveBeenCalledWith("bootstrap_organization", {
-      p_entry: "entry-alpha", p_ref: "alpha-ref", p_actor: "admin-session", p_request: requestBody.requestId,
+    expect(mocks.rpc).toHaveBeenCalledWith("bootstrap_organization_atomic", {
+      p_entry: "entry-alpha", p_ref: "alpha-ref", p_actor: "admin-session", p_request: requestBody.requestId, p_founder: false,
     });
+  });
+
+  it("initializes CleanMyMap founder report atomically and rejects non-CleanMyMap founder flag", async () => {
+    const { POST } = await import("./route");
+    const nonCmm = await POST(new Request("https://example.test/api/admin/organizations/bootstrap", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...requestBody, cleanMyMapFounderVerified: true }),
+    }));
+    expect(nonCmm.status).toBe(409);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+
+    mocks.from.mockImplementation((table: string) => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({
+        data: table === "partner_annuaire_entries" ? entry : { ...source, organization_name: "CleanMyMap" }, error: null,
+      }) }) }),
+    }));
+    const cmm = await POST(new Request("https://example.test/api/admin/organizations/bootstrap", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...requestBody, cleanMyMapFounderVerified: true }),
+    }));
+    expect(cmm.status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledWith("bootstrap_organization_atomic", {
+      p_entry: "entry-alpha", p_ref: "alpha-ref", p_actor: "admin-session", p_request: requestBody.requestId, p_founder: true,
+    });
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
   });
 
   it("blocks rate-limited and malformed activation requests before reading organization data", async () => {
