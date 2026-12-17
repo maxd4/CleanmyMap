@@ -32,11 +32,25 @@ test("CLI parser supports coverage-duplication with web, mobile, node, python, a
   assert.equal(parseAuditScope(["coverage-duplication"]), "all");
   assert.deepEqual(
     parseCoverageDuplicationOptions(["coverage-duplication", "--files=a.ts,b.py", "--file=c.mjs", "--base-ref=origin/main", "--measure"]),
-    { files: ["a.ts", "b.py", "c.mjs"], baseRef: "origin/main", changed: false, measure: true },
+    { files: ["a.ts", "b.py", "c.mjs"], hasExplicitFiles: true, baseRef: "origin/main", changed: false, measure: true },
+  );
+  assert.deepEqual(
+    parseCoverageDuplicationOptions(["coverage-duplication", "--files="]),
+    { files: [], hasExplicitFiles: true, baseRef: null, changed: false, measure: false },
   );
 });
 
-test("mergeDuplicationIntervals avoids double-counting overlapping line ranges", () => {
+test("mergeDuplicationIntervals avoids double-counting overlapping line ranges including identical intervals", () => {
+  const counterExample = mergeDuplicationIntervals([
+    { startLine: 1, endLine: 10, tokens: 100 },
+    { startLine: 1, endLine: 10, tokens: 100 },
+    { startLine: 6, endLine: 15, tokens: 100 },
+  ]);
+  assert.equal(counterExample.duplicatedLines, 15);
+  assert.equal(counterExample.duplicatedTokens, 150);
+  assert.equal(counterExample.rawCloneTokens, 300);
+  assert.equal(counterExample.tokenMeasurementMode, "ESTIMATED_UNIFORM_OVERLAP");
+
   const merged = mergeDuplicationIntervals([
     { startLine: 10, endLine: 20, tokens: 110 },
     { startLine: 15, endLine: 25, tokens: 110 },
@@ -175,7 +189,7 @@ test("default mode reuses compatible duplication proof and attested coverage wit
   }
 });
 
-test("explicit --measure invokes only missing targeted producers and skips already-attested scopes", async () => {
+test("explicit --measure passes exact flags for web/node/python and rejects unvalidated producer reports", async () => {
   const root = tempRoot();
   try {
     const spawned = [];
@@ -185,11 +199,11 @@ test("explicit --measure invokes only missing targeted producers and skips alrea
       auditedSha: SHA,
       scope: "all",
       measure: true,
-      files: ["apps/web/src/a.ts", "scripts/checks/b.mjs"],
+      files: ["apps/web/src/a.ts", "scripts/checks/b.mjs", "maintenance/python/src/c.py"],
       proofValidator: () => { throw new Error("missing proof"); },
       duplicationRunner: () => ({ results: [] }),
       spawnFn: (exe, args) => {
-        spawned.push(args[0]);
+        spawned.push(args);
         return { status: 0 };
       },
       coverageRunner: () => {
@@ -197,17 +211,66 @@ test("explicit --measure invokes only missing targeted producers and skips alrea
         return {
           measurementStatus: covCalls === 1 ? "MIXED" : "MEASURED",
           scopes: [
-            { scope: "web", state: "MEASURED", files: [] },
-            { scope: "node", state: covCalls === 1 ? "NOT_MEASURED" : "MEASURED", files: [] },
+            { scope: "web", state: covCalls === 1 ? "NOT_MEASURED" : "MEASURED", files: [] },
+            { scope: "node", state: "MEASURED", files: [] },
+            { scope: "python", state: covCalls === 1 ? "NOT_MEASURED" : "NOT_MEASURED", files: [] },
           ],
         };
       },
     });
 
-    assert.equal(spawned.length, 1);
-    assert.match(spawned[0], /run-node-coverage\.mjs$/);
-    assert.equal(report.selection.measurementActions.find((a) => a.runtime === "web")?.status, "REUSED_ATTESTED");
-    assert.equal(report.selection.measurementActions.find((a) => a.runtime === "node")?.status, "MEASURED");
+    const webCall = spawned.find((a) => a[0].endsWith("run-targeted-web-coverage.mjs"));
+    assert.ok(webCall);
+    assert.ok(webCall.includes(`--base-ref=${SHA}`));
+    assert.ok(webCall.includes("--zone-files=apps/web/src/a.ts"));
+    assert.ok(webCall.includes("--measure-only"));
+
+    const pyCall = spawned.find((a) => a[0].endsWith("run-python-coverage.mjs"));
+    assert.ok(pyCall);
+    assert.ok(pyCall.includes("--measure"));
+
+    assert.equal(report.selection.measurementActions.find((a) => a.runtime === "node")?.status, "REUSED_ATTESTED");
+    assert.equal(report.selection.measurementActions.find((a) => a.runtime === "web")?.status, "MEASURED");
+    assert.equal(report.selection.measurementActions.find((a) => a.runtime === "python")?.status, "PRODUCER_REPORT_INVALID");
+    assert.equal(report.measurementStatus, "FAILED");
+    assert.equal(report.status, "FAIL");
+    assert.equal(report.receptionStatus, "PARTIEL");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("empty selection never triggers global audit and excluded files are never marked MEASURED", async () => {
+  const root = tempRoot();
+  try {
+    let dupCalled = false;
+    let covCalled = false;
+    const emptyReport = await runCoverageDuplicationDiagnostic({
+      root,
+      auditedSha: SHA,
+      scope: "web",
+      hasExplicitFiles: true,
+      files: [],
+      coverageRunner: () => { covCalled = true; return { scopes: [] }; },
+      duplicationRunner: () => { dupCalled = true; return { results: [] }; },
+    });
+    assert.equal(emptyReport.status, "EMPTY_SELECTION");
+    assert.equal(emptyReport.selection.empty, true);
+    assert.equal(emptyReport.files.length, 0);
+    assert.equal(covCalled, false);
+    assert.equal(dupCalled, false);
+
+    const excludedReport = await runCoverageDuplicationDiagnostic({
+      root,
+      auditedSha: SHA,
+      scope: "all",
+      files: ["documentation/development/TESTING.md"],
+      proofValidator: () => { throw new Error("no proof"); },
+      duplicationRunner: () => ({ results: [{ scopeName: "runtime", duplicates: [], occurrences: [], execution: { status: "PASS" } }] }),
+      coverageRunner: () => ({ measurementStatus: "NOT_MEASURED", scopes: [] }),
+    });
+    assert.equal(excludedReport.files.length, 1);
+    assert.equal(excludedReport.files[0].duplication.state, "EXCLUDED_FROM_SCOPE");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

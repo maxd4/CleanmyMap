@@ -91,10 +91,13 @@ export function parseAuditScope(argv = process.argv.slice(2), mode = null) {
 
 export function parseCoverageDuplicationOptions(argv = process.argv.slice(2)) {
   const files = [];
+  let hasExplicitFiles = false;
   for (const arg of argv) {
     if (arg.startsWith("--files=")) {
+      hasExplicitFiles = true;
       files.push(...arg.slice("--files=".length).split(",").map((s) => s.trim()).filter(Boolean));
     } else if (arg.startsWith("--file=")) {
+      hasExplicitFiles = true;
       const val = arg.slice("--file=".length).trim();
       if (val) files.push(val);
     }
@@ -102,7 +105,7 @@ export function parseCoverageDuplicationOptions(argv = process.argv.slice(2)) {
   const baseRef = argv.find((arg) => arg.startsWith("--base-ref="))?.slice("--base-ref=".length) ?? null;
   const changed = argv.includes("--changed");
   const measure = argv.includes("--measure");
-  return { files, baseRef, changed, measure };
+  return { files, hasExplicitFiles, baseRef, changed, measure };
 }
 
 function git(args, root) {
@@ -1120,9 +1123,13 @@ export function formatQualityAuditCliResult(result) {
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   try {
-    prepareHeavyArtifactBudget({ root: REPOSITORY_ROOT });
     const mode = parseAuditMode();
+    const runId = randomUUID();
+    if (mode !== "coverage-duplication") {
+      prepareHeavyArtifactBudget({ root: REPOSITORY_ROOT });
+    }
     const result = await runQualityAudit(mode, {
+      runId,
       scope: parseAuditScope(process.argv.slice(2), mode),
       retainResults: false,
       ...(mode === "coverage-duplication" ? { coverageDuplicationOptions: parseCoverageDuplicationOptions() } : {}),

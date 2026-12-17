@@ -140,6 +140,7 @@ function runScope(scopeName, baseline, { reportDirectory = null } = {}) {
     return {
       scopeName,
       metrics,
+      duplicates: jscpdReport.duplicates ?? [],
       fingerprints,
       occurrences,
       runtimeBreakdown,

@@ -56,19 +56,22 @@ function defaultGit(args, root) {
 export function resolveSelectedFiles({
   root = process.cwd(),
   scope = "all",
-  files = [],
+  files = null,
+  hasExplicitFiles = false,
   baseRef = null,
   changed = false,
   gitRunner = defaultGit,
 } = {}) {
   const activeScope = normalizeCoverageInsightsScope(scope);
-  const explicit = [...new Set((files ?? []).map(normalizePath).filter(Boolean))];
-  let candidates = explicit;
+  const explicitList = Array.isArray(files) ? files.map(normalizePath).filter(Boolean) : [];
+  const selectionRequested = hasExplicitFiles || explicitList.length > 0 || Boolean(baseRef) || Boolean(changed);
+  if (!selectionRequested) return null;
 
-  if (candidates.length === 0 && baseRef) {
+  let candidates = [...new Set(explicitList)];
+  if (!hasExplicitFiles && explicitList.length === 0 && baseRef) {
     const diffOut = gitRunner(["diff", "--name-only", "--no-renames", "--diff-filter=ACMRTUXB", `${baseRef}..HEAD`], root);
     candidates = diffOut.split(/\r?\n/).map(normalizePath).filter(Boolean);
-  } else if (candidates.length === 0 && changed) {
+  } else if (!hasExplicitFiles && explicitList.length === 0 && changed) {
     const statusOut = gitRunner(["status", "--porcelain"], root);
     candidates = statusOut
       .split(/\r?\n/)
@@ -77,56 +80,82 @@ export function resolveSelectedFiles({
       .filter(Boolean);
   }
 
-  if (candidates.length === 0) return null;
   const unique = [...new Set(candidates)].sort((a, b) => a.localeCompare(b, "en"));
   if (activeScope === "all") return unique;
   return unique.filter((filePath) => duplicationRuntimeForPath(filePath, root) === activeScope);
 }
 
+function mergeLineRanges(intervals) {
+  if (intervals.length === 0) return [];
+  const sorted = [...intervals].sort((a, b) => a.startLine - b.startLine || a.endLine - b.endLine);
+  const merged = [{ startLine: sorted[0].startLine, endLine: sorted[0].endLine }];
+  for (let i = 1; i < sorted.length; i += 1) {
+    const prev = merged[merged.length - 1];
+    const next = sorted[i];
+    if (next.startLine <= prev.endLine) {
+      prev.endLine = Math.max(prev.endLine, next.endLine);
+    } else {
+      merged.push({ startLine: next.startLine, endLine: next.endLine });
+    }
+  }
+  return merged;
+}
+
 export function mergeDuplicationIntervals(occurrences = []) {
   if (!Array.isArray(occurrences) || occurrences.length === 0) {
-    return { duplicatedLines: 0, duplicatedTokens: 0, mergedIntervals: [] };
+    return {
+      duplicatedLines: 0,
+      duplicatedTokens: 0,
+      rawCloneTokens: 0,
+      tokenMeasurementMode: "EXACT",
+      mergedIntervals: [],
+    };
   }
   const sorted = [...occurrences]
     .filter((occ) => Number.isInteger(occ?.startLine) && Number.isInteger(occ?.endLine) && occ.endLine >= occ.startLine)
     .sort((a, b) => a.startLine - b.startLine || a.endLine - b.endLine);
 
   if (sorted.length === 0) {
-    return { duplicatedLines: 0, duplicatedTokens: 0, mergedIntervals: [] };
+    return {
+      duplicatedLines: 0,
+      duplicatedTokens: 0,
+      rawCloneTokens: 0,
+      tokenMeasurementMode: "EXACT",
+      mergedIntervals: [],
+    };
   }
 
-  const merged = [];
-  let current = { startLine: sorted[0].startLine, endLine: sorted[0].endLine };
+  let coveredMerged = [];
   let totalTokens = 0;
+  let rawCloneTokens = 0;
+  let hasOverlap = false;
 
-  // Track covered line ranges to prorate tokens when intervals overlap.
-  const coveredIntervals = [];
   for (const occ of sorted) {
     const spanLines = occ.endLine - occ.startLine + 1;
     let overlappingLines = 0;
-    for (const prev of coveredIntervals) {
+    for (const prev of coveredMerged) {
       const overlapStart = Math.max(occ.startLine, prev.startLine);
       const overlapEnd = Math.min(occ.endLine, prev.endLine);
       if (overlapEnd >= overlapStart) {
         overlappingLines += overlapEnd - overlapStart + 1;
       }
     }
+    if (overlappingLines > 0) hasOverlap = true;
     const uncoveredLines = Math.max(0, spanLines - overlappingLines);
     const occTokens = Number.isFinite(occ.tokens) ? occ.tokens : 0;
+    rawCloneTokens += occTokens;
     totalTokens += spanLines > 0 ? Math.round((uncoveredLines / spanLines) * occTokens) : 0;
-    coveredIntervals.push({ startLine: occ.startLine, endLine: occ.endLine });
-
-    if (occ.startLine <= current.endLine) {
-      current.endLine = Math.max(current.endLine, occ.endLine);
-    } else {
-      merged.push(current);
-      current = { startLine: occ.startLine, endLine: occ.endLine };
-    }
+    coveredMerged = mergeLineRanges([...coveredMerged, { startLine: occ.startLine, endLine: occ.endLine }]);
   }
-  merged.push(current);
 
-  const duplicatedLines = merged.reduce((sum, interval) => sum + (interval.endLine - interval.startLine + 1), 0);
-  return { duplicatedLines, duplicatedTokens: totalTokens, mergedIntervals: merged };
+  const duplicatedLines = coveredMerged.reduce((sum, interval) => sum + (interval.endLine - interval.startLine + 1), 0);
+  return {
+    duplicatedLines,
+    duplicatedTokens: totalTokens,
+    rawCloneTokens,
+    tokenMeasurementMode: hasOverlap ? "ESTIMATED_UNIFORM_OVERLAP" : "EXACT",
+    mergedIntervals: coveredMerged,
+  };
 }
 
 function resolveNeededDuplicationScopes({ scope, targetFiles }) {
@@ -234,6 +263,7 @@ function collectDuplicationByFile({ root, results }) {
 
 function runTargetedCoverageProducers({
   root,
+  auditedSha,
   scope,
   coverageReport,
   targetFiles,
@@ -259,16 +289,23 @@ function runTargetedCoverageProducers({
     let args = [];
     if (runtime === "web") {
       scriptPath = path.join(root, "scripts", "ci", "run-targeted-web-coverage.mjs");
+      const effectiveBaseRef = baseRef || auditedSha;
       const webFiles = (targetFiles ?? []).filter((f) => inferRuntimeScope(f) === "web");
-      if (webFiles.length > 0) args.push(`--files=${webFiles.join(",")}`);
-      else if (baseRef) args.push(`--base-ref=${baseRef}`);
+      if (effectiveBaseRef && /^[0-9a-f]{40}$/i.test(effectiveBaseRef)) {
+        args.push(`--base-ref=${effectiveBaseRef}`);
+      }
+      if (webFiles.length > 0) {
+        args.push(`--zone-files=${webFiles.join(",")}`, "--measure-only");
+      }
     } else if (runtime === "mobile") {
       scriptPath = path.join(root, "scripts", "ci", "run-mobile-coverage.mjs");
       args = ["--measure"];
     } else if (runtime === "node") {
       scriptPath = path.join(root, "scripts", "ci", "run-node-coverage.mjs");
+      args = ["--measure"];
     } else if (runtime === "python") {
       scriptPath = path.join(root, "scripts", "ci", "run-python-coverage.mjs");
+      args = ["--measure"];
     }
 
     if (!scriptPath) continue;
@@ -286,6 +323,7 @@ function runTargetedCoverageProducers({
       exitCode: res.status ?? null,
       elapsedMs,
       script: normalizePath(path.relative(root, scriptPath)),
+      args,
     });
   }
   return actions;
@@ -351,17 +389,58 @@ function buildCoverageBreakdown(coverageEntry, runtime, minimum) {
   return metrics;
 }
 
-function readPreviousCoverageMap({ root, auditedSha, fsApi = fs }) {
+function isFileInAnalyzedDuplicationPerimeter(filePath, neededDupScopes = []) {
+  const normalized = normalizePath(filePath);
+  if (!normalized) return false;
+  if (/(?:^|\/)(?:node_modules|\.next|\.expo|\.turbo|dist|build|generated|vendor|coverage|__snapshots__|\.venv|venv|__pycache__|\.pytest_cache|artifacts|documentation|CANDIDATS_LOT_[^/]+|candidates)(?:\/|$)/.test(normalized)) {
+    return false;
+  }
+  if (/\.snap$/.test(normalized)) return false;
+  if (normalized.endsWith(".sql")) {
+    return neededDupScopes.includes("sql-tests")
+      && (normalized.startsWith("apps/web/supabase/tests/") || normalized.startsWith("e2e/"));
+  }
+  if (!/\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts|py)$/.test(normalized)) return false;
+  const inSupportedRoot = normalized.startsWith("apps/web/src/")
+    || normalized.startsWith("apps/web/scripts/")
+    || normalized.startsWith("apps/web/data/")
+    || normalized.startsWith("apps/mobile/")
+    || normalized.startsWith("scripts/")
+    || normalized.startsWith("maintenance/python/")
+    || normalized.startsWith("e2e/");
+  if (!inSupportedRoot) return false;
+  const isTestFile = /\.(?:test|spec)\./.test(normalized) || /(?:^|\/)(?:test_[^/]+|[^/]+_test|conftest)\.py$/.test(normalized);
+  if (isTestFile) return neededDupScopes.includes("tests");
+  const isFixtureData = normalized.startsWith("apps/web/data/")
+    || normalized.startsWith("apps/web/src/data/")
+    || normalized.startsWith("apps/web/src/lib/data/")
+    || normalized.startsWith("apps/web/src/fixtures/")
+    || normalized.startsWith("scripts/data/")
+    || normalized.startsWith("maintenance/python/src/fixtures/")
+    || normalized.startsWith("apps/web/src/__tests__/support/")
+    || normalized.startsWith("apps/mobile/tests/support/");
+  if (isFixtureData) return neededDupScopes.includes("fixtures/data");
+  return neededDupScopes.includes("runtime");
+}
+
+function readPreviousCoverageMap({ root, auditedSha, baseRef = null, fsApi = fs, gitRunner = defaultGit }) {
   const auditsDir = path.join(root, "artifacts", "quality-audits");
-  if (!fsApi.existsSync(auditsDir)) return new Map();
+  if (!fsApi.existsSync(auditsDir)) return { map: new Map(), referenceSha: null };
   const prevMap = new Map();
   try {
-    const shaDirs = fsApi.readdirSync(auditsDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && /^[0-9a-f]{40}$/i.test(entry.name) && entry.name !== auditedSha)
-      .map((entry) => entry.name)
-      .sort()
-      .reverse();
-    for (const prevSha of shaDirs.slice(0, 3)) {
+    const candidateShas = [];
+    if (baseRef) {
+      const resolvedBase = gitRunner(["rev-parse", "--verify", `${baseRef}^{commit}`], root);
+      if (resolvedBase && resolvedBase !== auditedSha) candidateShas.push(resolvedBase);
+    } else if (auditedSha && /^[0-9a-f]{40}$/i.test(auditedSha)) {
+      const ancestors = gitRunner(["rev-list", "--max-count=10", `${auditedSha}^`], root)
+        .split(/\r?\n/)
+        .map((s) => s.trim())
+        .filter((s) => /^[0-9a-f]{40}$/i.test(s));
+      candidateShas.push(...ancestors);
+    }
+    for (const prevSha of candidateShas) {
+      if (!fsApi.existsSync(path.join(auditsDir, prevSha))) continue;
       const run = readOfflineQualityRun({ root, auditedHead: prevSha, fsApi });
       const cov = run?.reports?.coverage;
       if (cov?.scopes) {
@@ -370,13 +449,13 @@ function readPreviousCoverageMap({ root, auditedSha, fsApi = fs }) {
             if (!prevMap.has(f.path)) prevMap.set(f.path, f);
           }
         }
-        if (prevMap.size > 0) return prevMap;
+        if (prevMap.size > 0) return { map: prevMap, referenceSha: prevSha };
       }
     }
   } catch {
-    return new Map();
+    return { map: new Map(), referenceSha: null };
   }
-  return prevMap;
+  return { map: prevMap, referenceSha: null };
 }
 
 function readSeparateAuditTimings({ root, auditedSha, fsApi = fs }) {
@@ -431,6 +510,7 @@ export async function runCoverageDuplicationDiagnostic({
   auditedSha = null,
   scope = "all",
   files = [],
+  hasExplicitFiles = false,
   baseRef = null,
   changed = false,
   measure = false,
@@ -443,7 +523,48 @@ export async function runCoverageDuplicationDiagnostic({
 } = {}) {
   const totalStart = performance.now();
   const activeScope = normalizeCoverageInsightsScope(scope);
-  const targetFiles = resolveSelectedFiles({ root, scope: activeScope, files, baseRef, changed, gitRunner });
+  const targetFiles = resolveSelectedFiles({ root, scope: activeScope, files, hasExplicitFiles, baseRef, changed, gitRunner });
+
+  if (Array.isArray(targetFiles) && targetFiles.length === 0) {
+    const totalMs = Math.round(performance.now() - totalStart);
+    return {
+      schemaVersion: 1,
+      kind: "quality-coverage-duplication",
+      status: "EMPTY_SELECTION",
+      measurementStatus: "NOT_MEASURED",
+      receptionStatus: "NOT_APPLICABLE",
+      blocking: false,
+      scope: activeScope,
+      auditedSha,
+      selection: {
+        mode: hasExplicitFiles || files?.length ? "EXPLICIT_FILES" : baseRef ? "BASE_REF_DIFF" : "WORKTREE_CHANGED",
+        empty: true,
+        targetFiles: [],
+        baseRef,
+        measureRequested: measure,
+        measurementActions: [],
+      },
+      provenance: {
+        coverage: { measurementStatus: "NOT_MEASURED", scopes: {}, referenceSha: null },
+        duplication: { source: "NOT_RUN", readProvenance: "NOT_RUN", scopesMeasured: [] },
+      },
+      summary: {
+        totalFiles: 0,
+        instrumentableFiles: 0,
+        filesWithDuplication: 0,
+        crossRuntimeCloneFiles: 0,
+        receptionCounts: { PASS: 0, PASS_WITH_TOLERANCE: 0, FAIL: 0, NOT_MEASURED: 0 },
+      },
+      timing: {
+        coverageMs: 0,
+        duplicationMs: 0,
+        aggregationMs: 0,
+        totalMs,
+        comparisonToSeparateAudits: readSeparateAuditTimings({ root, auditedSha, fsApi }),
+      },
+      files: [],
+    };
+  }
 
   const covStart = performance.now();
   const targetRuntimes = targetFiles
@@ -467,6 +588,7 @@ export async function runCoverageDuplicationDiagnostic({
   if (measure) {
     measurementActions = runTargetedCoverageProducers({
       root,
+      auditedSha,
       scope: activeScope,
       coverageReport,
       targetFiles,
@@ -483,6 +605,14 @@ export async function runCoverageDuplicationDiagnostic({
         includeUncoveredElements: true,
         fsApi,
       });
+      for (const action of measurementActions) {
+        if (action.status === "MEASURED") {
+          const refreshed = coverageReport.scopes?.find((entry) => entry.scope === action.runtime);
+          if (!refreshed || refreshed.state !== "MEASURED") {
+            action.status = "PRODUCER_REPORT_INVALID";
+          }
+        }
+      }
     }
   }
   const coverageMs = Math.round(performance.now() - covStart);
@@ -514,7 +644,7 @@ export async function runCoverageDuplicationDiagnostic({
   }
 
   const duplicationByFile = collectDuplicationByFile({ root, results: duplicationSource.results });
-  const prevCoverageMap = readPreviousCoverageMap({ root, auditedSha, fsApi });
+  const { map: prevCoverageMap, referenceSha: prevReferenceSha } = readPreviousCoverageMap({ root, auditedSha, baseRef, fsApi, gitRunner });
 
   const allCandidatePaths = new Set();
   if (targetFiles) {
@@ -575,10 +705,22 @@ export async function runCoverageDuplicationDiagnostic({
       },
     };
 
+    const inDupPerimeter = isFileInAnalyzedDuplicationPerimeter(filePath, neededDupScopes);
+    const dupHasError = duplicationSource.results.some((r) => r.execution?.status === "FAIL");
+    const dupState = !inDupPerimeter
+      ? "EXCLUDED_FROM_SCOPE"
+      : dupHasError || duplicationSource.results.length === 0
+        ? "NOT_MEASURED"
+        : duplicationSource.source === "PUBLICATION_PROOF"
+          ? "REUSED_PROOF"
+          : "MEASURED";
+
     const duplicationSummary = {
-      state: duplicationSource.results.length > 0 ? (duplicationSource.source === "PUBLICATION_PROOF" ? "REUSED_PROOF" : "MEASURED") : "NOT_MEASURED",
+      state: dupState,
       duplicatedLines: mergedDup.duplicatedLines,
       duplicatedTokens: mergedDup.duplicatedTokens,
+      rawCloneTokens: mergedDup.rawCloneTokens,
+      tokenMeasurementMode: mergedDup.tokenMeasurementMode,
       mergedIntervals: mergedDup.mergedIntervals,
       cloneCount: rawOccurrences.length,
       fingerprints,
@@ -627,15 +769,35 @@ export async function runCoverageDuplicationDiagnostic({
   const totalMs = Math.round(performance.now() - totalStart);
   const separateComparison = readSeparateAuditTimings({ root, auditedSha, fsApi });
 
+  const anyProducerFailed = measurementActions.some((a) => a.status === "FAILED" || a.status === "PRODUCER_REPORT_INVALID");
+  const anyDupFailed = duplicationSource.results.some((r) => r.execution?.status === "FAIL");
+  const anyCovIncomplete = rankedFiles.some((f) => f.instrumentable && f.coverage.state !== "MEASURED");
+  const anyDupIncomplete = rankedFiles.some((f) => f.duplication.state === "NOT_MEASURED");
+  const measurementStatus = anyProducerFailed || anyDupFailed
+    ? "FAILED"
+    : (anyCovIncomplete || anyDupIncomplete ? "PARTIAL" : "MEASURED");
+  const receptionStatus = measurementStatus !== "MEASURED"
+    || rankedFiles.some((f) => f.receptionVerdict === "FAIL" || f.duplication.cloneCount > 0)
+    ? "PARTIEL"
+    : "TERMINÉ";
+  const status = measurementStatus === "FAILED"
+    ? "FAIL"
+    : measurementStatus === "PARTIAL"
+      ? "PARTIAL"
+      : "PASS";
+
   return {
     schemaVersion: 1,
     kind: "quality-coverage-duplication",
-    status: "PASS",
+    status,
+    measurementStatus,
+    receptionStatus,
     blocking: false,
     scope: activeScope,
     auditedSha,
     selection: {
-      mode: targetFiles ? (files?.length ? "EXPLICIT_FILES" : baseRef ? "BASE_REF_DIFF" : "WORKTREE_CHANGED") : "SCOPE_ALL",
+      mode: targetFiles ? (hasExplicitFiles || files?.length ? "EXPLICIT_FILES" : baseRef ? "BASE_REF_DIFF" : "WORKTREE_CHANGED") : "SCOPE_ALL",
+      empty: false,
       targetFiles,
       baseRef,
       measureRequested: measure,
@@ -645,6 +807,7 @@ export async function runCoverageDuplicationDiagnostic({
       coverage: {
         measurementStatus: coverageReport.measurementStatus,
         scopes: coverageScopeStates,
+        referenceSha: prevReferenceSha,
       },
       duplication: {
         source: duplicationSource.source,
