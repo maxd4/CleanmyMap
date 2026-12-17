@@ -82,8 +82,16 @@ détermine la répartition environnementale.
 La sélection explicite des structures contributives est conservée dans
 `organizationalRelations.collectionContributorKeys`. Les partenaires issus de
 l’annuaire peuvent contribuer sans espace organisationnel. Les partenaires de
-soutien seuls restent à 0 %. Chaque structure sélectionnée reçoit une fraction
-exacte de 1/N des résultats admissibles. Les pourcentages affichés sont arrondis
+soutien seuls restent à 0 %. Chaque identité contributive canonique
+(`private.action_collection_canonical_identity`) ne reçoit au plus qu’une seule
+quote-part exacte de 1/N des résultats admissibles, indépendamment des rôles
+d’organisateur, coorganisateur et partenaire. Les structures sans espace
+organisationnel et les homonymes sans identifiant canonique restent distincts
+et ne sont jamais fusionnés sur le seul nom. Le formulaire (`collectionStructureOptions` /
+`collectionStructureShares`), la validation transactionnelle (`private.action_collection_keys_valid`)
+et la distribution effective (`private.collection_distribution_structures`) partagent
+ce même résolveur canonique, garantissant l’alignement du dénominateur affiché et
+effectif (migration `20261226000026`). Les pourcentages affichés sont arrondis
 pour la lecture. Les changements après publication passent par
 `set_action_collection_contributors`, avec contrôle des droits, comparaison de
 l’état attendu et audit versionné. Une identité contributive publiée ne peut

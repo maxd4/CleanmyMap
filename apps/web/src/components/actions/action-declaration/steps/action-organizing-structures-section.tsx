@@ -68,7 +68,7 @@ export function ActionOrganizingStructuresSection({
   const legacyCount = /^(0|[1-9]\d*)$/.test(form.volunteersCount) ? Number(form.volunteersCount) : undefined;
   const { primary: primaryCount, total } = resolveActionExpectedParticipants({ legacyTotal: legacyCount, relations });
   const spontaneous = form.organizerType === "spontaneous";
-  const forecastStructures: ActionAttendanceStructureSnapshot[] = collectionStructureOptions(form.organizerName, spontaneous, relations)
+  const forecastStructures: ActionAttendanceStructureSnapshot[] = collectionStructureOptions(form.organizerName, spontaneous, relations, { primaryOrganizerId: form.organizerId })
     .filter(({ key }) => (relations.collectionContributorKeys ?? []).includes(key))
     .map(({ key, name, role }) => ({ structureKey: key, name, organizerType: null, organizerId: null, expectedParticipants: 0, isPrimary: role === "organizer", isIndependent: false, isCollectionContributor: true }));
 

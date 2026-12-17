@@ -73,7 +73,7 @@ export function ActionOrganizationalRelationsSection({ form, updateField, embedd
   const copy = getRelationCopy(form.organizerType);
   const update = (next: ActionOrganizationalRelations) => updateField("organizationalRelations", next);
   const initiator = relations.initiator;
-  const collectionOptions = collectionStructureOptions(form.organizerName, form.organizerType === "spontaneous", relations);
+  const collectionOptions = collectionStructureOptions(form.organizerName, form.organizerType === "spontaneous", relations, { primaryOrganizerId: form.organizerId });
   const selectedKeys = pendingKeys ?? relations.collectionContributorKeys ?? [];
   const shares = collectionStructureShares(collectionOptions, selectedKeys);
   async function loadDirectory() {

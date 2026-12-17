@@ -228,6 +228,13 @@ SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-collection-structures.pgta
   "public.create_action_attendance_team_for_structure_legacy",
   "public.link_action_attendance_entry_and_reconcile_coorganizer",
 ]);
+SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/unique-contributive-structure-identity.pgtap.sql", [
+  "private.action_collection_canonical_identity",
+  "private.action_collection_keys_valid",
+  "private.collection_distribution_structures",
+  "public.set_action_collection_contributors",
+  "public.read_collection_distribution",
+]);
 SQL_PROOF_OBJECTS.set("e2e/action-attendance-composition-concurrency.mjs", [
   "public.assign_action_attendance_structure_with_count_sync",
   "public.mutate_action_attendance_team_composition",

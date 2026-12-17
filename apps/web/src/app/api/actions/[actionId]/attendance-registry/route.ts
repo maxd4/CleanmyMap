@@ -136,7 +136,7 @@ export async function GET(request: Request, context: Context) {
       { structureKey: "00000000-0000-4000-8000-000000000002", name: "À titre individuel", organizerType: null, organizerId: null, expectedParticipants: relations?.independentExpectedParticipants ?? 0, isPrimary: false, isIndependent: true },
     ];
     const selected = new Set(relations?.collectionContributorKeys ?? []);
-    const directoryStructures = collectionStructureOptions(access.action.organizer_name, access.action.organizer_type === "spontaneous", relations)
+    const directoryStructures = collectionStructureOptions(access.action.organizer_name, access.action.organizer_type === "spontaneous", relations, { primaryOrganizerId: access.action.organizer_id })
       .filter(({ key }) => !structures.some((structure) => structure.structureKey === key))
       .map(({ key, name }) => ({ structureKey: key, name, organizerType: null, organizerId: null, expectedParticipants: 0, isPrimary: false, isIndependent: false }));
     const projection = await projectAttendanceAccountDemographics(access.supabase, access.action.id, {

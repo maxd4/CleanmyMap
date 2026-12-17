@@ -25,4 +25,59 @@ describe("collection structures", () => {
     expect(collectionStructureShares(options, [options[0]!.key, options[2]!.key]).map(({ denominator }) => denominator)).toEqual([2, 2]);
     expect(collectionStructureShares(options, undefined)).toEqual([]);
   });
+
+  it("deduplicates the same canonical organizer across organizer, coorganizer, and directory partner roles", () => {
+    const duplicateRelations = {
+      coorganizers: [
+        { structureKey: "11111111-1111-4111-8111-111111111111", organizerType: "association" as const, organizerId: "org-primary", name: "Principal (coorg)", expectedParticipants: 0 },
+        { structureKey: "11111111-1111-4111-8111-111111111112", organizerType: "company" as const, organizerId: "org-second", name: "Partenaire B", expectedParticipants: 0 },
+        { structureKey: "11111111-1111-4111-8111-111111111113", organizerType: "company" as const, organizerId: "org-second", name: "Partenaire B doublon", expectedParticipants: 0 },
+      ],
+      partners: [
+        { structureKey: "22222222-2222-4222-8222-222222222221", directoryEntryId: "dir-primary", organizerType: "association" as const, name: "Principal (annuaire)", role: "participants" as const },
+        { structureKey: "22222222-2222-4222-8222-222222222222", directoryEntryId: "dir-third", organizerType: "collective" as const, name: "Collectif C", role: "other" as const },
+      ],
+    };
+    const options = collectionStructureOptions("Principal", false, duplicateRelations, {
+      primaryOrganizerId: "org-primary",
+      resolvedDirectoryEntryIdsByOrganizerId: { "org-primary": "dir-primary" },
+    });
+    expect(options.map(({ key, role }) => ({ key, role }))).toEqual([
+      { key: PRIMARY_ACTION_STRUCTURE_KEY, role: "organizer" },
+      { key: "11111111-1111-4111-8111-111111111112", role: "coorganizer" },
+      { key: "22222222-2222-4222-8222-222222222222", role: "partner" },
+    ]);
+    const shares = collectionStructureShares(options, options.map(({ key }) => key));
+    expect(shares.map(({ denominator }) => denominator)).toEqual([3, 3, 3]);
+    expect(shares.reduce((sum, { numerator, denominator }) => sum + numerator / denominator, 0)).toBeCloseTo(1, 10);
+  });
+
+  it("never merges homonyms or unresolved structures without an organization identifier", () => {
+    const homonymRelations = {
+      coorganizers: [
+        { structureKey: "11111111-1111-4111-8111-111111111121", organizerType: "association" as const, organizerId: null, name: "Collectif Local", expectedParticipants: 0 },
+        { structureKey: "11111111-1111-4111-8111-111111111122", organizerType: "association" as const, organizerId: null, name: "Collectif Local", expectedParticipants: 0 },
+      ],
+      partners: [],
+    };
+    const options = collectionStructureOptions("Collectif Local", false, homonymRelations, { primaryOrganizerId: null });
+    expect(options).toHaveLength(3);
+    const shares = collectionStructureShares(options, options.map(({ key }) => key));
+    expect(shares.map(({ denominator }) => denominator)).toEqual([3, 3, 3]);
+  });
+
+  it("deduplicates selected shares by canonical identityKey even when options were pre-built", () => {
+    const shares = collectionStructureShares(
+      [
+        { key: PRIMARY_ACTION_STRUCTURE_KEY, name: "Principal", role: "organizer", identityKey: "dir:entry-1" },
+        { key: "11111111-1111-4111-8111-111111111111", name: "Principal alias", role: "coorganizer", identityKey: "dir:entry-1" },
+        { key: "22222222-2222-4222-8222-222222222222", name: "Partenaire", role: "partner", identityKey: "dir:entry-2" },
+      ],
+      [PRIMARY_ACTION_STRUCTURE_KEY, "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"],
+    );
+    expect(shares.map(({ key, denominator }) => ({ key, denominator }))).toEqual([
+      { key: PRIMARY_ACTION_STRUCTURE_KEY, denominator: 2 },
+      { key: "22222222-2222-4222-8222-222222222222", denominator: 2 },
+    ]);
+  });
 });
