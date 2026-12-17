@@ -14,6 +14,26 @@ const requestBody = { entryId: "entry-alpha", organizerRef: "alpha-ref", mandate
 const entry = { source_request_id: "request-alpha", publication_status: "accepted" };
 const source = { submitted_by_user_id: "submitter-a", status: "accepted", organization_type: "entreprise", legal_identity: "alpha-ref", organization_name: "Alpha Corp" };
 
+function makeFromMock(overrides: { reportData?: unknown; reportError?: unknown; sourceData?: unknown; entryData?: unknown } = {}) {
+  return (table: string) => {
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      limit: () => chain,
+      maybeSingle: async () => {
+        if (table === "partner_annuaire_entries") {
+          return { data: overrides.entryData !== undefined ? overrides.entryData : entry, error: null };
+        }
+        if (table === "organization_environmental_reports") {
+          return { data: overrides.reportData ?? null, error: overrides.reportError ?? null };
+        }
+        return { data: overrides.sourceData !== undefined ? overrides.sourceData : source, error: null };
+      },
+    };
+    return chain;
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.requireAdminAccess.mockResolvedValue({ ok: true, userId: "admin-session" });
@@ -21,11 +41,7 @@ beforeEach(() => {
   mocks.resolveActionOrganizer.mockResolvedValue({ organizerId: "alpha-ref" });
   mocks.getUser.mockResolvedValue({ id: "submitter-a" });
   mocks.getUserList.mockResolvedValue({ data: [] });
-  mocks.from.mockImplementation((table: string) => ({
-    select: () => ({ eq: () => ({ maybeSingle: async () => ({
-      data: table === "partner_annuaire_entries" ? entry : source, error: null,
-    }) }) }),
-  }));
+  mocks.from.mockImplementation(makeFromMock());
   mocks.rpc.mockResolvedValue({ data: "00000000-0000-4000-8000-000000000010", error: null });
 });
 afterEach(() => vi.clearAllMocks());
@@ -159,10 +175,9 @@ describe("admin organization bootstrap mandate boundary", () => {
     expect(nonCmm.status).toBe(409);
     expect(mocks.rpc).not.toHaveBeenCalled();
 
-    mocks.from.mockImplementation((table: string) => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({
-        data: table === "partner_annuaire_entries" ? entry : { ...source, organization_name: "CleanMyMap" }, error: null,
-      }) }) }),
+    mocks.from.mockImplementation(makeFromMock({
+      sourceData: { ...source, organization_name: "CleanMyMap" },
+      reportData: null,
     }));
     const cmmFalse = await POST(new Request("https://example.test/api/admin/organizations/bootstrap", {
       method: "POST", headers: { "content-type": "application/json" },
@@ -175,6 +190,10 @@ describe("admin organization bootstrap mandate boundary", () => {
       pendingReportRecovery: true,
     });
 
+    mocks.from.mockImplementation(makeFromMock({
+      sourceData: { ...source, organization_name: "CleanMyMap" },
+      reportData: { id: "report-2027" },
+    }));
     const cmm = await POST(new Request("https://example.test/api/admin/organizations/bootstrap", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ ...requestBody, cleanMyMapFounderVerified: true }),
@@ -189,6 +208,34 @@ describe("admin organization bootstrap mandate boundary", () => {
       p_entry: "entry-alpha", p_ref: "alpha-ref", p_actor: "admin-session", p_request: requestBody.requestId, p_founder: true,
     });
     expect(mocks.rpc).toHaveBeenCalledTimes(2);
+
+    // Idempotent replay with cleanMyMapFounderVerified=false reflects persisted 2027 report=true
+    const idempotentReplay = await POST(new Request("https://example.test/api/admin/organizations/bootstrap", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...requestBody, cleanMyMapFounderVerified: false }),
+    }));
+    expect(idempotentReplay.status).toBe(200);
+    expect(await idempotentReplay.json()).toEqual({
+      organizationId: "00000000-0000-4000-8000-000000000010",
+      founderReportInitialized: true,
+      pendingReportRecovery: false,
+    });
+
+    // Persisted report query failure returns null state without masking organization activation
+    mocks.from.mockImplementation(makeFromMock({
+      sourceData: { ...source, organization_name: "CleanMyMap" },
+      reportError: { message: "report lookup failed" },
+    }));
+    const unknownState = await POST(new Request("https://example.test/api/admin/organizations/bootstrap", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...requestBody, cleanMyMapFounderVerified: true }),
+    }));
+    expect(unknownState.status).toBe(200);
+    expect(await unknownState.json()).toEqual({
+      organizationId: "00000000-0000-4000-8000-000000000010",
+      founderReportInitialized: null,
+      pendingReportRecovery: null,
+    });
   });
 
   it("blocks rate-limited and malformed activation requests before reading organization data", async () => {
@@ -283,5 +330,45 @@ describe("admin organization bootstrap mandate boundary", () => {
       p_request: requestBody.requestId,
       p_founder: false,
     });
+  });
+
+  it("lists directory claims for GET ?view=claims and handles RPC failure safely", async () => {
+    const { GET } = await import("./route");
+    mocks.rpc.mockResolvedValueOnce({
+      data: [{
+        claim_id: "00000000-0000-4000-8000-000000000099",
+        entry_id: "entry-cmm",
+        claimant: "claimant-1",
+        organization_name: "CleanMyMap",
+        organization_type: "association",
+        legal_identity: "cmm-ref",
+      }],
+      error: null,
+    });
+    mocks.getUserList.mockResolvedValueOnce({
+      data: [{
+        id: "claimant-1",
+        primaryEmailAddressId: "e1",
+        emailAddresses: [{ id: "e1", emailAddress: "founder@example.test" }],
+      }],
+    });
+    const okResponse = await GET(new Request("https://example.test/api/admin/organizations/bootstrap?view=claims"));
+    expect(okResponse.status).toBe(200);
+    expect(await okResponse.json()).toEqual({
+      claims: [{
+        claimId: "00000000-0000-4000-8000-000000000099",
+        entryId: "entry-cmm",
+        name: "CleanMyMap",
+        type: "association",
+        legalIdentity: "cmm-ref",
+        email: "founder@example.test",
+        accountAvailable: true,
+      }],
+      hasMore: false,
+    });
+
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "XX000" } });
+    const failResponse = await GET(new Request("https://example.test/api/admin/organizations/bootstrap?view=claims"));
+    expect(failResponse.status).toBe(503);
   });
 });

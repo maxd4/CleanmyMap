@@ -16,6 +16,7 @@ const application = {
 let host: HTMLDivElement;
 let root: Root;
 let getApplicationsResponses: Response[];
+let getClaimsResponses: Response[];
 let postResponses: Response[];
 
 beforeEach(() => {
@@ -26,11 +27,12 @@ beforeEach(() => {
     new Response(JSON.stringify({ applications: [application], hasMore: true }), { status: 200 }),
     new Response(JSON.stringify({ applications: [], hasMore: false }), { status: 200 }),
   ];
+  getClaimsResponses = [];
   postResponses = [];
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url.includes("view=claims")) {
-      return new Response(JSON.stringify({ claims: [], hasMore: false }), { status: 200 });
+      return getClaimsResponses.shift() ?? new Response(JSON.stringify({ claims: [], hasMore: false }), { status: 200 });
     }
     if (init?.method === "POST") {
       return postResponses.shift() ?? new Response(JSON.stringify({ organizationId: "org-1", founderReportInitialized: false, pendingReportRecovery: false }), { status: 200 });
@@ -165,5 +167,79 @@ describe("organization mandate review", () => {
 
     expect(host.textContent).toContain("Organisation activée. Le déposant peut accéder à l’espace.");
     expect(host.textContent).not.toContain("CleanMyMap · association");
+  });
+
+  it("distinguishes POST 200 + refresh failure from activation refusal and rejects malformed GET", async () => {
+    getApplicationsResponses = [
+      new Response(JSON.stringify({ applications: [application], hasMore: false }), { status: 200 }),
+      new Response("{}", { status: 503 }),
+    ];
+    postResponses = [
+      new Response(JSON.stringify({ organizationId: "org-1", founderReportInitialized: false, pendingReportRecovery: false }), { status: 200 }),
+    ];
+
+    await render();
+    const select = host.querySelector("select") as HTMLSelectElement;
+    const setSelect = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+    setSelect?.call(select, application.entryId);
+    await act(async () => { select.dispatchEvent(new Event("change", { bubbles: true })); });
+    const checkbox = host.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    await act(async () => { checkbox.click(); });
+    const activate = [...host.querySelectorAll("button")].find((button) => button.textContent === "Vérifier et activer");
+    await act(async () => {
+      activate?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("l’actualisation de la file a échoué");
+    expect(host.querySelector('[role="alert"]')?.textContent).not.toContain("Vérification ou activation refusée");
+    expect(host.textContent).toContain("Entreprise Alpha");
+  });
+
+  it("rejects malformed GET on initial load instead of showing empty queue", async () => {
+    getApplicationsResponses = [new Response(JSON.stringify({ applications: null }), { status: 200 })];
+    await render();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Demandes temporairement indisponibles.");
+  });
+
+  it("supports directory claim approval with CleanMyMap founder verification and claim rejection", async () => {
+    const claimItem = {
+      claimId: "claim-1",
+      entryId: "entry-cmm",
+      name: "CleanMyMap",
+      type: "association",
+      legalIdentity: "cmm-ref",
+      email: "founder@example.test",
+      accountAvailable: true,
+    };
+    getClaimsResponses = [
+      new Response(JSON.stringify({ claims: [claimItem], hasMore: false }), { status: 200 }),
+    ];
+    getApplicationsResponses = [
+      new Response(JSON.stringify({ applications: [], hasMore: false }), { status: 200 }),
+    ];
+    postResponses = [
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    ];
+
+    await render();
+    const claimSelect = host.querySelector("select") as HTMLSelectElement;
+    const setSelect = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+    setSelect?.call(claimSelect, claimItem.claimId);
+    await act(async () => { claimSelect.dispatchEvent(new Event("change", { bubbles: true })); });
+
+    const checkboxes = [...host.querySelectorAll('input[type="checkbox"]')] as HTMLInputElement[];
+    await act(async () => { checkboxes[0]?.click(); checkboxes[1]?.click(); });
+    const approveBtn = [...host.querySelectorAll("button")].find((button) => button.textContent === "Approuver");
+    await act(async () => {
+      approveBtn?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    const postCall = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(postCall?.[1]?.body))).toMatchObject({
+      claimId: "claim-1", approve: true, founderVerified: true, organizerRef: "cmm-ref",
+    });
+    expect(host.textContent).not.toContain("cmm-ref");
   });
 });

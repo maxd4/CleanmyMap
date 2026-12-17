@@ -119,12 +119,33 @@ export async function POST(request: Request) {
     });
     if (error) return json({ error: "Activation non aboutie." }, error.code === "42501" ? 403 : error.code === "23505" || error.code === "22023" ? 409 : 503);
     const isCleanMyMap = source.data.organization_name.trim().toLowerCase() === "cleanmymap";
-    const founderReportInitialized = isCleanMyMap && Boolean(parsed.data.cleanMyMapFounderVerified);
-    const pendingReportRecovery = isCleanMyMap && !founderReportInitialized;
+    if (!isCleanMyMap) {
+      return json({
+        organizationId: data,
+        founderReportInitialized: false,
+        pendingReportRecovery: false,
+      });
+    }
+    const persistedReport = await client
+      .from("organization_environmental_reports")
+      .select("id, organization_environmental_report_versions!inner(version, source)")
+      .eq("organization_id", data)
+      .eq("organization_environmental_report_versions.version", 1)
+      .eq("organization_environmental_report_versions.source", "cleanmymap_2027")
+      .limit(1)
+      .maybeSingle();
+    if (persistedReport.error) {
+      return json({
+        organizationId: data,
+        founderReportInitialized: null,
+        pendingReportRecovery: null,
+      });
+    }
+    const founderReportInitialized = Boolean(persistedReport.data?.id);
     return json({
       organizationId: data,
       founderReportInitialized,
-      pendingReportRecovery,
+      pendingReportRecovery: !founderReportInitialized,
     });
   } catch { return json({ error: "Activation non aboutie." }, 503); }
 }
