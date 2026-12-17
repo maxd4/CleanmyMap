@@ -1,0 +1,241 @@
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+import { gitExecutable } from "../ci/git-executable.mjs";
+import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
+import { createQualityIndexZip, qualityIndexZipEntryNames } from "../reports/quality-index-zip.mjs";
+
+const EXPECTED_SOURCE_COUNT = 22;
+const PRIVATE_EXCLUDED_DOCUMENTS = Object.freeze([
+  "regle-passation.md",
+  "COMMIT_REVIEW_PROTOCOL.md",
+  "gpt-codex-hybride.md",
+]);
+const PRIVATE_EXCLUDED_SET = new Set(PRIVATE_EXCLUDED_DOCUMENTS.map((name) => name.toLowerCase()));
+const FULL_HASH_PATTERN = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/i;
+
+function normalizePosix(value) {
+  return String(value ?? "").replaceAll("\\", "/").replace(/^\.\//, "").trim();
+}
+
+function isSafeRepoRelativePath(relativePath) {
+  if (!relativePath || relativePath.includes("\0") || relativePath.includes("\\")) return false;
+  if (relativePath.startsWith("/") || /^[A-Za-z]:/.test(relativePath)) return false;
+  const segments = relativePath.split("/");
+  return segments.every((segment) => segment.length > 0 && segment !== "." && segment !== "..");
+}
+
+function isSafeRootFilename(filename) {
+  if (!filename || filename.includes("\0") || filename.includes("/") || filename.includes("\\")) return false;
+  return filename !== "." && filename !== "..";
+}
+
+function assertNotPrivateDocument(candidate) {
+  const normalized = normalizePosix(candidate);
+  const base = path.posix.basename(normalized).toLowerCase();
+  if (PRIVATE_EXCLUDED_SET.has(base) || PRIVATE_EXCLUDED_SET.has(normalized.toLowerCase())) {
+    throw new Error(`CHATGPT_EXPORT_PRIVATE_DOCUMENT_FORBIDDEN: ${candidate}`);
+  }
+}
+
+export function decodeStrictUtf8(buffer, label) {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    throw new Error(`CHATGPT_EXPORT_EMPTY_FILE: ${label}`);
+  }
+  if (buffer.includes(0)) {
+    throw new Error(`CHATGPT_EXPORT_BINARY_OR_NUL: ${label}`);
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+  } catch {
+    throw new Error(`CHATGPT_EXPORT_INVALID_UTF8: ${label}`);
+  }
+}
+
+export function parseChatgptSourcesTable(markdown) {
+  const text = String(markdown ?? "");
+  const sectionMatch = /^##\s+Sources du projet ChatGPT\b[^\n]*$/m.exec(text);
+  if (!sectionMatch) {
+    throw new Error("CHATGPT_EXPORT_SECTION_MISSING: '## Sources du projet ChatGPT' not found in CHATGPT.md.");
+  }
+  const afterHeading = text.slice(sectionMatch.index + sectionMatch[0].length);
+  const nextHeadingMatch = /\n##\s+/.exec(afterHeading);
+  const sectionBody = nextHeadingMatch ? afterHeading.slice(0, nextHeadingMatch.index) : afterHeading;
+
+  const entries = [];
+  const seenPaths = new Set();
+  const seenDestNames = new Set();
+
+  for (const rawLine of sectionBody.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line.startsWith("|")) continue;
+    const cells = line.split("|").slice(1, -1).map((cell) => cell.trim());
+    if (cells.length !== 4) continue;
+    if (!/^\d+$/.test(cells[0])) continue;
+
+    const indexNumber = Number(cells[0]);
+    const pathCell = cells[1];
+    const destCell = cells[3];
+
+    const linkMatch = /^\[`([^`]+)`\]\(([^)]+)\)$/.exec(pathCell);
+    const rawSourcePath = linkMatch ? linkMatch[1] : pathCell.replace(/^`|`$/g, "");
+    const canonicalPath = normalizePosix(rawSourcePath);
+
+    if (linkMatch) {
+      const linkTarget = normalizePosix(linkMatch[2]);
+      if (linkTarget !== canonicalPath) {
+        throw new Error(`CHATGPT_EXPORT_LINK_MISMATCH: row ${indexNumber} label '${canonicalPath}' != link '${linkTarget}'.`);
+      }
+    }
+
+    const destMatch = /^`([^`]+)`$/.exec(destCell);
+    const destName = (destMatch ? destMatch[1] : destCell).trim();
+
+    if (!isSafeRepoRelativePath(canonicalPath)) {
+      throw new Error(`CHATGPT_EXPORT_UNSAFE_SOURCE_PATH: row ${indexNumber} '${canonicalPath}'.`);
+    }
+    if (!isSafeRootFilename(destName)) {
+      throw new Error(`CHATGPT_EXPORT_UNSAFE_DEST_NAME: row ${indexNumber} '${destName}'.`);
+    }
+    assertNotPrivateDocument(canonicalPath);
+    assertNotPrivateDocument(destName);
+
+    const pathKey = canonicalPath.toLowerCase();
+    if (seenPaths.has(pathKey)) {
+      throw new Error(`CHATGPT_EXPORT_DUPLICATE_PATH: ${canonicalPath}`);
+    }
+    seenPaths.add(pathKey);
+
+    const destKey = destName.toLowerCase();
+    if (seenDestNames.has(destKey)) {
+      throw new Error(`CHATGPT_EXPORT_DUPLICATE_DEST_NAME: ${destName}`);
+    }
+    seenDestNames.add(destKey);
+
+    entries.push({ index: indexNumber, sourcePath: canonicalPath, destName });
+  }
+
+  if (entries.length !== EXPECTED_SOURCE_COUNT) {
+    throw new Error(`CHATGPT_EXPORT_INVALID_COUNT: expected ${EXPECTED_SOURCE_COUNT} sources, found ${entries.length}.`);
+  }
+
+  return entries;
+}
+
+function defaultRunGit(repositoryRoot, args, { encoding = "utf8" } = {}) {
+  return execFileSync(gitExecutable(), args, {
+    cwd: repositoryRoot,
+    encoding,
+    maxBuffer: 32 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+export function exportChatgptSources({
+  repositoryRoot = process.cwd(),
+  remoteRef = "origin/main",
+  fetchRemote = true,
+  outputDir = "artifacts/chatgpt-sources",
+  runGit = defaultRunGit,
+} = {}) {
+  if (fetchRemote) {
+    runGit(repositoryRoot, ["fetch", "origin", "main"]);
+  }
+
+  const sourceSha = String(runGit(repositoryRoot, ["rev-parse", remoteRef])).trim();
+  if (!FULL_HASH_PATTERN.test(sourceSha)) {
+    throw new Error(`CHATGPT_EXPORT_INVALID_SHA: ${sourceSha}`);
+  }
+  const shortSha = String(runGit(repositoryRoot, ["rev-parse", "--short=9", sourceSha])).trim();
+
+  let chatgptBuffer;
+  try {
+    chatgptBuffer = runGit(repositoryRoot, ["cat-file", "blob", `${sourceSha}:CHATGPT.md`], { encoding: null });
+  } catch {
+    throw new Error(`CHATGPT_EXPORT_MISSING_CHATGPT_MD: CHATGPT.md not found at ${sourceSha}.`);
+  }
+  const chatgptMarkdown = decodeStrictUtf8(chatgptBuffer, `${sourceSha}:CHATGPT.md`);
+  const entries = parseChatgptSourcesTable(chatgptMarkdown);
+
+  const zipEntries = [];
+  for (const entry of entries) {
+    let blob;
+    try {
+      blob = runGit(repositoryRoot, ["cat-file", "blob", `${sourceSha}:${entry.sourcePath}`], { encoding: null });
+    } catch {
+      throw new Error(`CHATGPT_EXPORT_MISSING_BLOB: ${entry.sourcePath} not found at ${sourceSha}.`);
+    }
+    decodeStrictUtf8(blob, `${sourceSha}:${entry.sourcePath}`);
+    zipEntries.push({ name: entry.destName, data: blob });
+  }
+
+  const zipBuffer = createQualityIndexZip(zipEntries);
+  const actualNames = qualityIndexZipEntryNames(zipBuffer);
+  if (
+    actualNames.length !== EXPECTED_SOURCE_COUNT
+    || JSON.stringify(actualNames) !== JSON.stringify(entries.map((item) => item.destName))
+  ) {
+    throw new Error("CHATGPT_EXPORT_ZIP_INVENTORY_MISMATCH: archive entries do not match the 22 parsed sources.");
+  }
+
+  const zipSha256 = createHash("sha256").update(zipBuffer).digest("hex");
+  const resolvedOutputDir = resolvePathWithinRoot(repositoryRoot, outputDir, { label: "ChatGPT export directory" });
+  const zipFilename = `CleanMyMap-ChatGPT-Sources-${shortSha}.zip`;
+  const zipPath = path.join(resolvedOutputDir, zipFilename);
+  const temporaryPath = `${zipPath}.${process.pid}.tmp`;
+
+  fs.mkdirSync(resolvedOutputDir, { recursive: true });
+  try {
+    fs.writeFileSync(temporaryPath, zipBuffer, { flag: "w" });
+    fs.renameSync(temporaryPath, zipPath);
+  } finally {
+    if (fs.existsSync(temporaryPath)) {
+      fs.rmSync(temporaryPath, { force: true });
+    }
+  }
+
+  return {
+    sourceSha,
+    shortSha,
+    zipPath,
+    zipRelativePath: path.relative(repositoryRoot, zipPath).replaceAll("\\", "/"),
+    zipSha256,
+    exportedCount: entries.length,
+    entries,
+  };
+}
+
+function main() {
+  const args = new Set(process.argv.slice(2));
+  const jsonOutput = args.has("--json");
+  const fetchRemote = !args.has("--no-fetch");
+  const refArg = process.argv.find((arg) => arg.startsWith("--ref="))?.slice("--ref=".length);
+  const result = exportChatgptSources({
+    repositoryRoot: process.cwd(),
+    remoteRef: refArg || "origin/main",
+    fetchRemote,
+  });
+
+  if (jsonOutput) {
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
+
+  console.log(`SOURCE_SHA: ${result.sourceSha}`);
+  console.log(`ZIP_PATH: ${result.zipRelativePath}`);
+  console.log(`ZIP_SHA256: ${result.zipSha256}`);
+  console.log(`EXPORTED_FILES: ${result.exportedCount}`);
+}
+
+const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : "";
+if (invokedPath === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
+}

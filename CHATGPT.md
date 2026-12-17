@@ -329,6 +329,12 @@ et ne doit pas consommer un emplacement en plus de master-architecture.
 La liste n'implique ni synchronisation automatique des sources du projet
 ChatGPT ni accès au contenu privé par Codex.
 
+Pour générer localement une archive reproductible des 22 documents depuis le
+dernier SHA publié sur `origin/main` (sous `artifacts/chatgpt-sources/`),
+exécuter `npm run export:chatgpt-sources`. Cette commande lit uniquement ce
+tableau depuis `origin/main`, exclut les trois documents privés et produit
+`CleanMyMap-ChatGPT-Sources-<SHA-court>.zip` avec son empreinte SHA-256.
+
 ## Validation et compte rendu
 
 Exécuter les validations accessibles selon la surface d'impact transitive,

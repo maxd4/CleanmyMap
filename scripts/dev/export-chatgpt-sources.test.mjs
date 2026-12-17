@@ -1,0 +1,279 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import zlib from "node:zlib";
+import { gitExecutable } from "../ci/git-executable.mjs";
+import { createQualityIndexZip, qualityIndexZipEntryNames } from "../reports/quality-index-zip.mjs";
+import {
+  decodeStrictUtf8,
+  exportChatgptSources,
+  parseChatgptSourcesTable,
+} from "./export-chatgpt-sources.mjs";
+
+function git(root, args, { encoding = "utf8" } = {}) {
+  return execFileSync(gitExecutable(), args, {
+    cwd: root,
+    encoding,
+    maxBuffer: 32 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+function inflateZipEntries(zipBuffer) {
+  const end = zipBuffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  assert.ok(end >= 0, "EOCD header must exist");
+  const count = zipBuffer.readUInt16LE(end + 10);
+  const centralOffset = zipBuffer.readUInt32LE(end + 16);
+  const result = new Map();
+  let cursor = centralOffset;
+  for (let i = 0; i < count; i += 1) {
+    assert.equal(zipBuffer.readUInt32LE(cursor), 0x02014b50);
+    const crc = zipBuffer.readUInt32LE(cursor + 16);
+    const compressedSize = zipBuffer.readUInt32LE(cursor + 20);
+    const uncompressedSize = zipBuffer.readUInt32LE(cursor + 24);
+    const nameLen = zipBuffer.readUInt16LE(cursor + 28);
+    const extraLen = zipBuffer.readUInt16LE(cursor + 30);
+    const commentLen = zipBuffer.readUInt16LE(cursor + 32);
+    const localOffset = zipBuffer.readUInt32LE(cursor + 42);
+    const name = zipBuffer.subarray(cursor + 46, cursor + 46 + nameLen).toString("utf8");
+
+    assert.equal(zipBuffer.readUInt32LE(localOffset), 0x04034b50);
+    const localNameLen = zipBuffer.readUInt16LE(localOffset + 26);
+    const localExtraLen = zipBuffer.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+    const compressed = zipBuffer.subarray(dataStart, dataStart + compressedSize);
+    const data = zlib.inflateRawSync(compressed);
+    assert.equal(data.length, uncompressedSize);
+    if (typeof zlib.crc32 === "function") {
+      assert.equal(zlib.crc32(data) >>> 0, crc);
+    }
+    result.set(name, data);
+    cursor += 46 + nameLen + extraLen + commentLen;
+  }
+  return result;
+}
+
+function buildValidMarkdown(overrides = new Map()) {
+  const rows = [];
+  for (let i = 1; i <= 22; i += 1) {
+    const defaultPath = i === 1 ? "AGENTS.md" : i === 2 ? "CHATGPT.md" : `docs/doc-${i}.md`;
+    const defaultDest = i === 1 ? "AGENTS.md" : i === 2 ? "CHATGPT.md" : `DOC_${i}.md`;
+    const row = overrides.get(i) ?? { sourcePath: defaultPath, linkTarget: defaultPath, destName: defaultDest };
+    rows.push(`| ${i} | [\`${row.sourcePath}\`](./${row.linkTarget}) | Utilite ${i} | \`${row.destName}\` |`);
+  }
+  return [
+    "# Contribution ChatGPT",
+    "",
+    "## Sources du projet ChatGPT (25 emplacements)",
+    "",
+    "| N° | Chemin canonique sur main | Utilité | Nom conseillé dans les sources du projet |",
+    "|---:|---|---|---|",
+    ...rows,
+    "",
+    "## Validation et compte rendu",
+  ].join("\n");
+}
+
+function createFixtureRepo(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-chatgpt-export-"));
+  const bare = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-chatgpt-bare-"));
+  t.after(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(bare, { recursive: true, force: true });
+  });
+  git(bare, ["init", "--bare", "--quiet"]);
+  git(root, ["init", "--quiet"]);
+  git(root, ["config", "user.name", "Test"]);
+  git(root, ["config", "user.email", "test@example.invalid"]);
+  git(root, ["branch", "-M", "main"]);
+  git(root, ["remote", "add", "origin", bare]);
+
+  const markdown = buildValidMarkdown();
+  fs.writeFileSync(path.join(root, "AGENTS.md"), "# AGENTS\nRègles.\n");
+  fs.writeFileSync(path.join(root, "CHATGPT.md"), markdown);
+  fs.mkdirSync(path.join(root, "docs"), { recursive: true });
+  for (let i = 3; i <= 22; i += 1) {
+    fs.writeFileSync(path.join(root, `docs/doc-${i}.md`), `# Document ${i}\nContenu UTF-8 éàù.\n`);
+  }
+  // Private docs that must never be exported
+  fs.writeFileSync(path.join(root, "regle-passation.md"), "PRIVATE_1\n");
+  fs.writeFileSync(path.join(root, "COMMIT_REVIEW_PROTOCOL.md"), "PRIVATE_2\n");
+  fs.writeFileSync(path.join(root, "gpt-codex-hybride.md"), "PRIVATE_3\n");
+
+  git(root, ["add", "."]);
+  git(root, ["commit", "--quiet", "-m", "base 22 sources"]);
+  git(root, ["push", "--quiet", "-u", "origin", "main"]);
+  const baseSha = git(root, ["rev-parse", "HEAD"]).trim();
+  return { root, bare, baseSha };
+}
+
+test("real repository export produces reproducible 22-file ZIP matching exact Git blobs on HEAD", (t) => {
+  const repositoryRoot = process.cwd();
+  const tempOut = path.relative(repositoryRoot, fs.mkdtempSync(path.join(repositoryRoot, "artifacts", "chatgpt-test-")));
+  t.after(() => fs.rmSync(path.join(repositoryRoot, tempOut), { recursive: true, force: true }));
+
+  const first = exportChatgptSources({ repositoryRoot, remoteRef: "HEAD", fetchRemote: false, outputDir: tempOut });
+  const second = exportChatgptSources({ repositoryRoot, remoteRef: "HEAD", fetchRemote: false, outputDir: tempOut });
+
+  assert.equal(first.exportedCount, 22);
+  assert.equal(first.zipSha256, second.zipSha256);
+  const zipBytes1 = fs.readFileSync(first.zipPath);
+  const zipBytes2 = fs.readFileSync(second.zipPath);
+  assert.ok(zipBytes1.equals(zipBytes2), "ZIP bytes must be deterministic for the same SHA");
+  assert.equal(createHash("sha256").update(zipBytes1).digest("hex"), first.zipSha256);
+  assert.match(path.basename(first.zipPath), /^CleanMyMap-ChatGPT-Sources-[0-9a-f]{9}\.zip$/);
+
+  const entryNames = qualityIndexZipEntryNames(zipBytes1);
+  assert.equal(entryNames.length, 22);
+  assert.ok(entryNames.every((name) => !name.includes("/") && !name.includes("\\")));
+  for (const privateDoc of ["regle-passation.md", "COMMIT_REVIEW_PROTOCOL.md", "gpt-codex-hybride.md"]) {
+    assert.ok(!entryNames.some((name) => name.toLowerCase().includes(privateDoc.toLowerCase())));
+  }
+
+  const inflated = inflateZipEntries(zipBytes1);
+  assert.equal(inflated.size, 22);
+  for (const entry of first.entries) {
+    const expectedBlob = git(repositoryRoot, ["cat-file", "blob", `${first.sourceSha}:${entry.sourcePath}`], { encoding: null });
+    assert.ok(inflated.get(entry.destName).equals(expectedBlob), `blob mismatch for ${entry.sourcePath}`);
+  }
+});
+
+test("parseChatgptSourcesTable rejects collisions, missing/extra rows, unsafe paths, link mismatch, and private docs", () => {
+  assert.equal(parseChatgptSourcesTable(buildValidMarkdown()).length, 22);
+  assert.throws(() => parseChatgptSourcesTable("# No section"), /SECTION_MISSING/);
+
+  // 21 rows
+  const tooFew = buildValidMarkdown().replace(/\| 22 \|[^\n]+\n/, "");
+  assert.throws(() => parseChatgptSourcesTable(tooFew), /INVALID_COUNT/);
+
+  // Duplicate destination name (case-insensitive collision)
+  assert.throws(
+    () => parseChatgptSourcesTable(buildValidMarkdown(new Map([[4, { sourcePath: "docs/doc-4.md", linkTarget: "docs/doc-4.md", destName: "doc_3.md" }]]))),
+    /DUPLICATE_DEST_NAME/
+  );
+
+  // Duplicate source path
+  assert.throws(
+    () => parseChatgptSourcesTable(buildValidMarkdown(new Map([[4, { sourcePath: "docs/doc-3.md", linkTarget: "docs/doc-3.md", destName: "DOC_4.md" }]]))),
+    /DUPLICATE_PATH/
+  );
+
+  // Link mismatch
+  assert.throws(
+    () => parseChatgptSourcesTable(buildValidMarkdown(new Map([[4, { sourcePath: "docs/doc-4.md", linkTarget: "docs/other.md", destName: "DOC_4.md" }]]))),
+    /LINK_MISMATCH/
+  );
+
+  // Unsafe paths
+  assert.throws(
+    () => parseChatgptSourcesTable(buildValidMarkdown(new Map([[4, { sourcePath: "../secret.md", linkTarget: "../secret.md", destName: "DOC_4.md" }]]))),
+    /UNSAFE_SOURCE_PATH/
+  );
+  assert.throws(
+    () => parseChatgptSourcesTable(buildValidMarkdown(new Map([[4, { sourcePath: "docs/doc-4.md", linkTarget: "docs/doc-4.md", destName: "sub/DOC_4.md" }]]))),
+    /UNSAFE_DEST_NAME/
+  );
+
+  // Private documents excluded
+  for (const priv of ["regle-passation.md", "COMMIT_REVIEW_PROTOCOL.md", "gpt-codex-hybride.md"]) {
+    assert.throws(
+      () => parseChatgptSourcesTable(buildValidMarkdown(new Map([[4, { sourcePath: priv, linkTarget: priv, destName: "DOC_4.md" }]]))),
+      /PRIVATE_DOCUMENT_FORBIDDEN/
+    );
+    assert.throws(
+      () => parseChatgptSourcesTable(buildValidMarkdown(new Map([[4, { sourcePath: "docs/doc-4.md", linkTarget: "docs/doc-4.md", destName: priv }]]))),
+      /PRIVATE_DOCUMENT_FORBIDDEN/
+    );
+  }
+});
+
+test("decodeStrictUtf8 rejects empty, NUL-containing, and invalid UTF-8 buffers", () => {
+  assert.throws(() => decodeStrictUtf8(Buffer.alloc(0), "empty.md"), /EMPTY_FILE/);
+  assert.throws(() => decodeStrictUtf8(Buffer.from([0x61, 0x00, 0x62]), "nul.md"), /BINARY_OR_NUL/);
+  assert.throws(() => decodeStrictUtf8(Buffer.from([0xff, 0xfe, 0xfd]), "bad.md"), /INVALID_UTF8/);
+});
+
+test("export ignores local staged/unstaged edits, handles concurrent remote advance without mixing revisions, and leaves no partial ZIP on error", (t) => {
+  const { root, baseSha } = createFixtureRepo(t);
+
+  // Dirty local worktree + staged changes on CHATGPT.md and AGENTS.md
+  fs.writeFileSync(path.join(root, "AGENTS.md"), "# DIRTY STAGED AGENTS\n");
+  git(root, ["add", "AGENTS.md"]);
+  fs.writeFileSync(path.join(root, "CHATGPT.md"), "# DIRTY UNSTAGED CHATGPT\n");
+  fs.writeFileSync(path.join(root, "docs/doc-3.md"), "# DIRTY UNSTAGED DOC 3\n");
+
+  const exported = exportChatgptSources({ repositoryRoot: root, remoteRef: "origin/main", fetchRemote: true });
+  assert.equal(exported.sourceSha, baseSha);
+  const inflated = inflateZipEntries(fs.readFileSync(exported.zipPath));
+  assert.equal(inflated.get("AGENTS.md").toString("utf8"), "# AGENTS\nRègles.\n");
+  assert.equal(inflated.get("DOC_3.md").toString("utf8"), "# Document 3\nContenu UTF-8 éàù.\n");
+
+  // Simulate concurrent remote advance during export: rev-parse freezes sha1 while origin/main moves afterward
+  let revParseCalls = 0;
+  const secondCommitTree = (() => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-concurrent-"));
+    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    git(tmp, ["clone", "--quiet", root, "."]);
+    git(tmp, ["config", "user.name", "Concurrent"]);
+    git(tmp, ["config", "user.email", "c@example.invalid"]);
+    fs.writeFileSync(path.join(tmp, "docs/doc-3.md"), "# CONCURRENT DOC 3\n");
+    git(tmp, ["add", "docs/doc-3.md"]);
+    git(tmp, ["commit", "--quiet", "-m", "concurrent advance"]);
+    return git(tmp, ["rev-parse", "HEAD"]).trim();
+  })();
+  assert.notEqual(secondCommitTree, baseSha);
+
+  const customRunGit = (repoRoot, args, opts) => {
+    if (args[0] === "rev-parse" && args[1] === "origin/main") {
+      revParseCalls += 1;
+      return `${baseSha}\n`;
+    }
+    return execFileSync(gitExecutable(), args, { cwd: repoRoot, encoding: opts && "encoding" in opts ? opts.encoding : "utf8", maxBuffer: 32 * 1024 * 1024 });
+  };
+  const pinned = exportChatgptSources({ repositoryRoot: root, fetchRemote: false, runGit: customRunGit });
+  assert.equal(revParseCalls, 1);
+  assert.equal(pinned.sourceSha, baseSha);
+  assert.equal(inflateZipEntries(fs.readFileSync(pinned.zipPath)).get("DOC_3.md").toString("utf8"), "# Document 3\nContenu UTF-8 éàù.\n");
+
+  // Missing blob fails explicitly and leaves no partial output in a fresh directory
+  const failOutDir = "artifacts/chatgpt-fail-out";
+  const missingDocRepo = createFixtureRepo(t);
+  fs.rmSync(path.join(missingDocRepo.root, "docs/doc-22.md"));
+  git(missingDocRepo.root, ["add", "docs/doc-22.md"]);
+  git(missingDocRepo.root, ["commit", "--quiet", "-m", "delete doc-22"]);
+  git(missingDocRepo.root, ["push", "--quiet", "origin", "main"]);
+  assert.throws(
+    () => exportChatgptSources({ repositoryRoot: missingDocRepo.root, outputDir: failOutDir }),
+    /MISSING_BLOB/
+  );
+  assert.equal(fs.existsSync(path.join(missingDocRepo.root, failOutDir)), false);
+});
+
+test("CLI execution succeeds with --no-fetch --ref=HEAD --json and fails cleanly on invalid ref", () => {
+  const stdout = execFileSync(process.execPath, [
+    path.resolve(process.cwd(), "scripts/dev/export-chatgpt-sources.mjs"),
+    "--no-fetch",
+    "--ref=HEAD",
+    "--json",
+  ], { cwd: process.cwd(), encoding: "utf8" });
+  const parsed = JSON.parse(stdout);
+  assert.equal(parsed.exportedCount, 22);
+  assert.ok(fs.existsSync(parsed.zipPath));
+
+  assert.throws(
+    () => execFileSync(process.execPath, [
+      path.resolve(process.cwd(), "scripts/dev/export-chatgpt-sources.mjs"),
+      "--no-fetch",
+      "--ref=refs/heads/nonexistent-branch-for-test",
+    ], { cwd: process.cwd(), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }),
+    (error) => error.status === 1
+  );
+
+  // Non-regression of existing ZIP producer
+  const sampleZip = createQualityIndexZip([{ name: "a.txt", data: Buffer.from("ok") }]);
+  assert.deepEqual(qualityIndexZipEntryNames(sampleZip), ["a.txt"]);
+});
