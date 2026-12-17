@@ -318,6 +318,18 @@ test("partial reuse persists supabase-sql-reused-partial.json and finalizeWorkfl
       createEvidenceReport: () => newReport,
       repositoryRoot: root,
     }), /missing initial targets/);
+
+    // Absent target file on disk with an old PASS record must NEVER pass finalization.
+    fs.rmSync(path.join(root, targetTwo), { force: true });
+    process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS = targetTwo;
+    assert.throws(() => finalizeWorkflowEvidence({
+      candidateSha: () => candidateSha,
+      evidencePath: evidenceFile,
+      readFileSync: fs.readFileSync,
+      writeReport: () => {},
+      createEvidenceReport: () => newReport,
+      repositoryRoot: root,
+    }), /missing initial targets/);
   } finally {
     if (prevInitial === undefined) delete process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS; else process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS = prevInitial;
     if (prevBoot === undefined) delete process.env.CMM_STEP_BOOTSTRAP; else process.env.CMM_STEP_BOOTSTRAP = prevBoot;

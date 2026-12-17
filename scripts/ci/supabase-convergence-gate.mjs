@@ -184,10 +184,15 @@ export function validateEphemeralEvidence({
           ]),
         );
         let requiredForTarget = expectedDependenciesByTarget?.[record.path];
-        if (!requiredForTarget && fs.existsSync(path.join(root, record.path))) {
-          try {
-            requiredForTarget = sqlProofDependencyEvidence([record.path], root);
-          } catch {
+        if (!requiredForTarget) {
+          if (fs.existsSync(path.join(root, record.path))) {
+            try {
+              requiredForTarget = sqlProofDependencyEvidence([record.path], root);
+            } catch {
+              incompatibleArtifacts.push(`${artifactLabel}: ${record.path}`);
+              continue;
+            }
+          } else if (/\.(?:[cm]?[jt]sx?)$/i.test(record.path)) {
             incompatibleArtifacts.push(`${artifactLabel}: ${record.path}`);
             continue;
           }

@@ -421,11 +421,14 @@ export function finalizeWorkflowEvidence({ candidateSha, evidencePath, readFileS
         for (const record of source.records ?? []) {
           if (record?.status !== "INTEGRATION_PROOF" || record?.outcome !== "PASS") continue;
           const targetFullPath = path.join(repositoryRoot, record.path);
-          if (existsSync(targetFullPath)) {
-            const actualSha = createHash("sha256").update(readFile(targetFullPath)).digest("hex");
-            if (record.contentSha256 !== actualSha) continue;
+          if (!existsSync(targetFullPath)) continue;
+          const actualSha = createHash("sha256").update(readFile(targetFullPath)).digest("hex");
+          if (record.contentSha256 !== actualSha) continue;
+          try {
             const targetDeps = sqlProofDependencyEvidence([record.path], repositoryRoot);
             if (targetDeps.some((dep) => sourceDeps.get(dep.path) !== dep.contentSha256)) continue;
+          } catch {
+            continue;
           }
           covered.add(record.path);
         }
