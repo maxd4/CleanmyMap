@@ -70,7 +70,7 @@ Utiliser les commandes natives PowerShell (`Select-Object`, `Select-String`, `Te
 - **Tests Node ciblés (`scripts/`)** : `node --test <fichier.test.mjs>`
 - **Garde-fous pre-commit / surface modifiée** : `npm run precommit:guard` ou `npm run checks:changed`
 - **Gouvernance documentation, agents & skills** : `npm run check:doc-governance` (`check-documentation-governance.mjs` + `check-agent-governance.mjs` + `npm run check:agent-skills`)
-- **Hygiène racine & encodage FR** : `npm run check:root-file-hygiene` et `npm run check:utf8-fr`
+- **Hygiène racine & encodage FR** : `npm run check:root-files` et `npm run check:utf8-fr`
 - **Audit arbre migrations Supabase** : `npm run audit:supabase-migration-trees`
 - **Publication canonique sur `main`** : `npm run publish:main`
 
