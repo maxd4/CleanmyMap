@@ -78,6 +78,9 @@ function createDocumentationFixture() {
   const qualityAuditPolicyRelativePath = "scripts/audits/quality-audit-policy.mjs";
   const gitExecutableRelativePath = "scripts/ci/git-executable.mjs";
   const safePathsRelativePath = "scripts/ci/safe-paths.mjs";
+  const candidateLifecycleRelativePath = "scripts/ci/candidate-lifecycle.mjs";
+  const artifactStoragePolicyRelativePath = "scripts/ci/artifact-storage-policy.mjs";
+  const artifactReferencesRelativePath = "scripts/ci/artifact-references.mjs";
   const publicDocumentationRegistryRelativePath = "apps/web/src/lib/documentation/public-documentation-registry.ts";
   const checkerSource = readFileSync(join(REPO_ROOT, ...checkerRelativePath.split("/")), "utf8");
   const viewSource = readFileSync(join(REPO_ROOT, ...viewRelativePath.split("/")), "utf8").replace(
@@ -86,6 +89,9 @@ function createDocumentationFixture() {
   );
   const gitExecutableSource = readFileSync(join(REPO_ROOT, ...gitExecutableRelativePath.split("/")), "utf8");
   const safePathsSource = readFileSync(join(REPO_ROOT, ...safePathsRelativePath.split("/")), "utf8");
+  const candidateLifecycleSource = readFileSync(join(REPO_ROOT, ...candidateLifecycleRelativePath.split("/")), "utf8");
+  const artifactStoragePolicySource = readFileSync(join(REPO_ROOT, ...artifactStoragePolicyRelativePath.split("/")), "utf8");
+  const artifactReferencesSource = readFileSync(join(REPO_ROOT, ...artifactReferencesRelativePath.split("/")), "utf8");
   const qualityEvidenceSource = readFileSync(join(REPO_ROOT, ...qualityEvidenceRelativePath.split("/")), "utf8");
   const qualityAuditPolicySource = readFileSync(join(REPO_ROOT, ...qualityAuditPolicyRelativePath.split("/")), "utf8");
   const publicDocumentationRegistrySource = readFileSync(join(REPO_ROOT, ...publicDocumentationRegistryRelativePath.split("/")), "utf8");
@@ -106,6 +112,9 @@ function createDocumentationFixture() {
   writeFileSync(join(fixtureRoot, ...qualityAuditPolicyRelativePath.split("/")), qualityAuditPolicySource);
   writeFileSync(join(fixtureRoot, "scripts", "ci", "git-executable.mjs"), gitExecutableSource);
   writeFileSync(join(fixtureRoot, "scripts", "ci", "safe-paths.mjs"), safePathsSource);
+  writeFileSync(join(fixtureRoot, "scripts", "ci", "candidate-lifecycle.mjs"), candidateLifecycleSource);
+  writeFileSync(join(fixtureRoot, "scripts", "ci", "artifact-storage-policy.mjs"), artifactStoragePolicySource);
+  writeFileSync(join(fixtureRoot, "scripts", "ci", "artifact-references.mjs"), artifactReferencesSource);
   writeFileSync(join(fixtureRoot, ...publicDocumentationRegistryRelativePath.split("/")), publicDocumentationRegistrySource);
   writeFileSync(
     join(fixtureRoot, "documentation", "security", "dependency-advisory-governance.md"),

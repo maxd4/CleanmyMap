@@ -560,6 +560,24 @@ test("resumes and removes expired interrupted quarantine directories with verifi
     fs.mkdirSync(refDir, { recursive: true });
     fs.writeFileSync(path.join(refDir, "proof.json"), JSON.stringify({ source: `artifacts/validation/prepush-candidate/${key}/.run-ref` }));
 
+    // 4. Marker without runId -> must be preserved as ambiguous
+    const missingRunIdQuarantine = path.join(root, "artifacts", "validation", "prepush-candidate", key, "..run-norunid.remove-3cd6627c-4dee-47fc-92d7-2c716ca8cae5");
+    fs.mkdirSync(missingRunIdQuarantine, { recursive: true });
+    fs.writeFileSync(path.join(missingRunIdQuarantine, "partial.bin"), "keep-norunid");
+    fs.writeFileSync(path.join(missingRunIdQuarantine, CANDIDATE_MARKER), JSON.stringify({
+      version: 1,
+      generated: true,
+      cleanupRequired: true,
+      family: "prepush-candidate",
+      key,
+      purpose: "prepush-candidate",
+      repositoryRoot: root,
+      materializedRoot: path.join(root, "artifacts", "validation", "prepush-candidate", key, ".run-norunid"),
+      createdAt: oldIso,
+      owner: { hostname: os.hostname(), pid: 999999 },
+    }));
+    fs.utimesSync(missingRunIdQuarantine, oldTime, oldTime);
+
     const activeRes = runArtifactsLifecycle({ root, apply: true, logger: () => {}, getProcessState: () => ({ known: true, active: true }) });
     assert.equal(activeRes.deleted.length, 0);
     assert.equal(fs.existsSync(validQuarantine), true);
@@ -571,8 +589,52 @@ test("resumes and removes expired interrupted quarantine directories with verifi
     assert.equal(fs.existsSync(validQuarantine), false);
     assert.equal(fs.existsSync(ambiguousQuarantine), true);
     assert.equal(fs.existsSync(referencedQuarantine), true);
+    assert.equal(fs.existsSync(missingRunIdQuarantine), true);
+    assert.equal(cleanRes.diagnostics.some((d) => d.includes("QUARANTINE_RUN_ID_MISSING")), true);
     assert.equal(cleanRes.diagnostics.some((d) => d.includes("INTERRUPTED_CLEANUP_AMBIGUOUS") && d.includes("run-nomarker")), true);
     assert.equal(cleanRes.diagnostics.some((d) => d.includes("REFERENCED_CANDIDATE_PRESERVED") && d.includes("run-ref")), true);
     assert.equal(logs.some((l) => l.includes("inactive=") && l.includes("total=")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("inventoryRetainedCandidates and runArtifactsLifecycle dry-run classify eligible, active, and malformed candidates", () => {
+  const root = fixture();
+  try {
+    const key = "0123456789abcdef0123456789abcdef01234567";
+    const eligibleRun = writeCandidate(root, { key });
+    const activeRun = path.join(root, "artifacts", "validation", "prepush-candidate", key, ".run-active");
+    fs.mkdirSync(activeRun, { recursive: true });
+    fs.writeFileSync(path.join(activeRun, CANDIDATE_MARKER), JSON.stringify({
+      version: 1,
+      generated: true,
+      cleanupRequired: true,
+      family: "prepush-candidate",
+      key,
+      runId: ".run-active",
+      purpose: "prepush-candidate",
+      repositoryRoot: root,
+      materializedRoot: activeRun,
+      createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
+      owner: { hostname: os.hostname(), pid: process.pid },
+    }));
+    fs.writeFileSync(path.join(root, "artifacts", "validation", "prepush-candidate", key, "stray-entry.txt"), "stray");
+    fs.writeFileSync(path.join(root, "artifacts", "validation", "prepush-candidate", "stray-key.txt"), "stray");
+
+    const inv = inventoryRetainedCandidates({ root });
+    assert.equal(inv.rows.some((r) => r.reason === "ELIGIBLE_FOR_CANONICAL_CLEANUP"), true);
+    assert.equal(inv.rows.some((r) => r.path.endsWith(".run-active")), true);
+    assert.equal(inv.rows.some((r) => r.reason === "ENTRY_NOT_DIRECTORY_OR_IS_LINK"), true);
+    assert.equal(inv.diagnostics.some((d) => d.includes("KEY_NOT_DIRECTORY_OR_IS_LINK")), true);
+
+    const progressEvents = [];
+    const dry = runArtifactsLifecycle({
+      root,
+      apply: false,
+      logger: () => {},
+      getProcessState: () => ({ known: true, active: false }),
+      onProgress: (p) => progressEvents.push(p),
+    });
+    assert.equal(dry.deleted.length, 0);
+    assert.equal(fs.existsSync(eligibleRun), true);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

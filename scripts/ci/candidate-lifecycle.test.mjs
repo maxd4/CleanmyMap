@@ -633,3 +633,54 @@ test("artifact storage policy and lifecycle modules import independently without
   assert.equal(typeof refsMod.resolveReferencedArtifacts, "function");
   assert.equal(typeof retentionMod.pruneArtifactRetention, "function");
 });
+
+test("reserveArtifactFamily validates inputs, enforces reservation.check(), and allows idempotent release", () => {
+  const root = createFixture();
+  try {
+    assert.throws(() => getArtifactReservationSummary(root, "unknown-family"), /ARTIFACT_FAMILY_NOT_ALLOWED/);
+    assert.throws(() => reserveArtifactFamily({ repositoryRoot: root, family: "unknown", type: "t", runId: "r", outputPath: "artifacts/unknown/t/r", maximumBytes: 100 }), /ARTIFACT_FAMILY_NOT_ALLOWED/);
+    assert.throws(() => reserveArtifactFamily({ repositoryRoot: root, family: "ci", type: "../bad", runId: "r", outputPath: "artifacts/ci/t/r", maximumBytes: 100 }), /ARTIFACT_OUTPUT_TYPE_OR_RUN_INVALID/);
+    assert.throws(() => reserveArtifactFamily({ repositoryRoot: root, family: "ci", type: "t", runId: "r", outputPath: "artifacts/ci/t/r", maximumBytes: 0 }), /ARTIFACT_RESERVATION_SIZE_INVALID/);
+    assert.throws(() => reserveArtifactFamily({ repositoryRoot: root, family: "ci", type: "t", runId: "r", outputPath: "artifacts/reports/t/r", maximumBytes: 100 }), /ARTIFACT_OUTPUT_PATH_OUTSIDE_FAMILY/);
+    assert.throws(() => reserveArtifactFamily({ repositoryRoot: root, family: "ci", type: "t", runId: "r", outputPath: "artifacts/ci/other/r", maximumBytes: 100 }), /ARTIFACT_OUTPUT_PATH_NOT_CANONICAL/);
+    assert.throws(() => reserveArtifactFamily({ repositoryRoot: root, family: "ci", type: "t", runId: "r", outputPath: "artifacts/ci/t/r", maximumBytes: 999 * 1024 ** 2 }), /ARTIFACT_RESERVATION_EXCEEDS_POLICY/);
+
+    const res = reserveArtifactFamily({ repositoryRoot: root, family: "ci", type: "t", runId: "r", outputPath: "artifacts/ci/t/r", maximumBytes: 1024 });
+    try {
+      fs.mkdirSync(res.outputPath, { recursive: true });
+      fs.writeFileSync(path.join(res.outputPath, "ok.txt"), "ok");
+      assert.equal(res.check().exceeded, false);
+      fs.writeFileSync(path.join(res.outputPath, "big.bin"), "x".repeat(2048));
+      assert.throws(() => res.check(), /ARTIFACT_OUTPUT_RESERVATION_EXCEEDED/);
+    } finally {
+      res.release();
+      res.release(); // idempotent second release
+    }
+  } finally { cleanupFixture(root); }
+});
+
+test("findCandidateResidues classifies generated, unknown, empty key, file entries, and ad-hoc folders", () => {
+  const root = createFixture();
+  try {
+    const empty = findCandidateResidues(root);
+    assert.deepEqual(empty.generated, []);
+    assert.deepEqual(empty.unknown, []);
+    assert.deepEqual(empty.adHoc, []);
+
+    const valRoot = path.join(root, "artifacts", "validation");
+    fs.mkdirSync(path.join(valRoot, "temp-sandbox"), { recursive: true });
+    fs.mkdirSync(path.join(valRoot, CANDIDATE_FAMILIES.PREPUSH, "empty-key"), { recursive: true });
+    fs.writeFileSync(path.join(valRoot, CANDIDATE_FAMILIES.PREPUSH, "file-key"), "x");
+    const runWithMarker = path.join(valRoot, CANDIDATE_FAMILIES.PREPUSH, "k1", ".run-1");
+    const runWithoutMarker = path.join(valRoot, CANDIDATE_FAMILIES.PREPUSH, "k1", ".run-2");
+    fs.mkdirSync(runWithMarker, { recursive: true });
+    fs.mkdirSync(runWithoutMarker, { recursive: true });
+    fs.writeFileSync(path.join(runWithMarker, CANDIDATE_MARKER), "{}");
+    fs.writeFileSync(path.join(valRoot, CANDIDATE_FAMILIES.PREPUSH, "k1", "stray-file"), "x");
+
+    const residues = findCandidateResidues(root);
+    assert.equal(residues.adHoc.length, 1);
+    assert.equal(residues.generated.length, 1);
+    assert.equal(residues.unknown.length, 4);
+  } finally { cleanupFixture(root); }
+});

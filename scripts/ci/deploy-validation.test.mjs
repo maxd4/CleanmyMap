@@ -961,7 +961,7 @@ test("resolveDeployCandidate records verified production proof and preserves pre
       deploymentProof: { ...proof(sha1), deploymentId: "dpl_first" },
     });
     assert.equal(first.valid, true);
-    const currentProof1 = JSON.parse(fs.readFileSync(path.join(root, "artifacts", "deploy", "vercel-production-proof.json"), "utf8"));
+    const currentProof1 = JSON.parse(fs.readFileSync(path.join(root, "artifacts", "ci", "deploy-proof", "current", "vercel-production-proof.json"), "utf8"));
     assert.equal(currentProof1.sha, sha1);
     assert.equal(currentProof1.deploymentId, "dpl_first");
 
@@ -971,10 +971,66 @@ test("resolveDeployCandidate records verified production proof and preserves pre
       deploymentProof: { ...proof(sha2), deploymentId: "dpl_second" },
     });
     assert.equal(second.valid, true);
-    const currentProof2 = JSON.parse(fs.readFileSync(path.join(root, "artifacts", "deploy", "vercel-production-proof.json"), "utf8"));
-    const previousProof = JSON.parse(fs.readFileSync(path.join(root, "artifacts", "deploy", "vercel-production-proof.previous.json"), "utf8"));
+    const currentProof2 = JSON.parse(fs.readFileSync(path.join(root, "artifacts", "ci", "deploy-proof", "current", "vercel-production-proof.json"), "utf8"));
+    const previousProof = JSON.parse(fs.readFileSync(path.join(root, "artifacts", "ci", "deploy-proof", "current", "vercel-production-proof.previous.json"), "utf8"));
     assert.equal(currentProof2.sha, sha2);
     assert.equal(previousProof.sha, sha1);
+  } finally {
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("resolveDeployCandidate rejects no-diff, non-web-only, no-web-diff, and failed bootstrap inspection", async () => {
+  const root = makeRepository();
+  try {
+    commitWebChange(root, "app.tsx");
+    const sha1 = git(root, ["rev-parse", "HEAD"]);
+    git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+
+    const noDiff = await resolveDeployCandidate({
+      repositoryRoot: root,
+      deploymentReference: { sha: sha1, deploymentId: "dpl_same" },
+      deploymentProof: { ...proof(sha1), deploymentId: "dpl_same" },
+      persistDeploymentProof: false,
+    });
+    assert.equal(noDiff.valid, false);
+    assert.equal(noDiff.reason, "DEPLOY_NO_EXPLOITABLE_DIFF");
+
+    fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
+    fs.writeFileSync(path.join(root, "scripts", "tool.mjs"), "export const x = 1;\n");
+    git(root, ["add", "."]);
+    git(root, ["commit", "-m", "chore: script change"]);
+    git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    const nonWeb = await resolveDeployCandidate({
+      repositoryRoot: root,
+      deploymentReference: { sha: sha1, deploymentId: "dpl_same" },
+      deploymentProof: { ...proof(sha1), deploymentId: "dpl_same" },
+      persistDeploymentProof: false,
+    });
+    assert.equal(nonWeb.valid, false);
+    assert.equal(nonWeb.reason, "DEPLOY_NO_WEB_DIFF");
+
+    fs.mkdirSync(path.join(root, "apps", "mobile"), { recursive: true });
+    fs.writeFileSync(path.join(root, "apps", "mobile", "App.tsx"), "export const m = 1;\n");
+    git(root, ["add", "."]);
+    git(root, ["commit", "-m", "chore: mobile change"]);
+    git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    const mobileScope = await resolveDeployCandidate({
+      repositoryRoot: root,
+      deploymentReference: { sha: sha1, deploymentId: "dpl_same" },
+      deploymentProof: { ...proof(sha1), deploymentId: "dpl_same" },
+      persistDeploymentProof: false,
+    });
+    assert.equal(mobileScope.valid, false);
+    assert.equal(mobileScope.reason, "DEPLOY_NO_WEB_DIFF");
+
+    const failedBootstrap = await resolveDeployCandidate({
+      repositoryRoot: root,
+      vercelClient: async () => ({ valid: false, reason: "DEPLOY_BOOTSTRAP_PRODUCTION_UNVERIFIED" }),
+      persistDeploymentProof: false,
+    });
+    assert.equal(failedBootstrap.valid, false);
+    assert.equal(failedBootstrap.reason, "DEPLOY_BOOTSTRAP_PRODUCTION_UNVERIFIED");
   } finally {
     removePathWithRetry(root, { recursive: true });
   }

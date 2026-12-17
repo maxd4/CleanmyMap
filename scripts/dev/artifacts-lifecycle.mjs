@@ -352,7 +352,10 @@ function verifyInterruptedQuarantine(targetPath, { root, family, key, runName })
   const markerResult = markerInfo(targetPath, { root, family, key, expectedMaterializedRoot: expectedOriginalPath });
   if (!markerResult.marker) return { valid: false, reason: `QUARANTINE_IDENTITY_MISSING:${markerResult.reason}` };
   const marker = markerResult.marker;
-  if (marker.runId && marker.runId !== originalName) {
+  if (typeof marker.runId !== "string" || !marker.runId.trim()) {
+    return { valid: false, reason: "QUARANTINE_RUN_ID_MISSING" };
+  }
+  if (marker.runId !== originalName) {
     return { valid: false, reason: "QUARANTINE_RUN_ID_MISMATCH" };
   }
   const status = ownerStatus(marker.owner, os.hostname(), marker.createdAt);

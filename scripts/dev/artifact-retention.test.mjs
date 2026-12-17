@@ -253,8 +253,9 @@ test("preserves young, active, unknown-process and referenced raw report cohorts
 test("expires only compact diagnostics older than thirty days", () => {
   const root = fixture();
   try {
-    const expired = write(root, `artifacts/ci/playwright-diagnostics/${SHA}/old-run.json`, "{}", DIAGNOSTIC_RETENTION_MS + 1);
-    const young = write(root, `artifacts/ci/playwright-diagnostics/${SHA}/new-run.json`, "{}", 1000);
+    const body = JSON.stringify({ kind: "playwright-compact-diagnostic", execution: { scope: "PUBLIC" } });
+    const expired = write(root, `artifacts/ci/playwright-diagnostics/${SHA}/old-run.json`, body, DIAGNOSTIC_RETENTION_MS + 1);
+    const young = write(root, `artifacts/ci/playwright-diagnostics/${SHA}/new-run.json`, body, 1000);
     const result = clean(root);
     assert.equal(result.deleted.some((plan) => plan.paths.includes(`artifacts/ci/playwright-diagnostics/${SHA}/old-run.json`)), true);
     assert.equal(fs.existsSync(expired), false);
@@ -362,7 +363,7 @@ test("rotates compact diagnostics to at most two unreferenced runs per type and 
     ];
     for (const item of files) {
       const target = path.join(dir, item.name);
-      fs.writeFileSync(target, JSON.stringify({ ok: false }));
+      fs.writeFileSync(target, JSON.stringify({ kind: "playwright-compact-diagnostic", execution: { scope: "smoke" }, ok: false }));
       const ts = new Date(now - item.ageMs);
       fs.utimesSync(target, ts, ts);
     }
@@ -401,6 +402,14 @@ test("atomically replaces deployment proof and keeps previous verified proof for
 
     assert.throws(() => recordDeploymentProof(root, { verified: false, sha: second.sha, deploymentId: "dpl_4" }), /DEPLOYMENT_PROOF_INVALID/);
     assert.throws(() => recordDeploymentProof(root, { verified: true, sha: "short", deploymentId: "dpl_4" }), /DEPLOYMENT_PROOF_INVALID/);
+
+    // Oversized proof (> 64 KiB) must fail BEFORE replacing current or previous rollback proofs and clean up temp/reservations
+    const oversized = { version: 1, sha: "3333333333333333333333333333333333333333", deploymentId: "dpl_big", verified: true, pad: "x".repeat(70 * 1024) };
+    assert.throws(() => recordDeploymentProof(root, oversized), /DEPLOYMENT_PROOF_TOO_LARGE/);
+    assert.equal(JSON.parse(fs.readFileSync(res3.currentPath, "utf8")).deploymentId, "dpl_3");
+    assert.equal(JSON.parse(fs.readFileSync(res3.previousPath, "utf8")).deploymentId, "dpl_2");
+    const deployFiles = fs.readdirSync(path.dirname(res3.currentPath));
+    assert.equal(deployFiles.some((name) => name.includes(".tmp-")), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -417,6 +426,7 @@ test("rotates compact diagnostics by canonical metadata and protects browser-ano
       { name: "44444444-4444-4444-8444-444444444444.json", ageMs: 4_000, body: JSON.stringify({ kind: "playwright-compact-diagnostic", execution: { scope: "PUBLIC" } }) },
       { name: "55555555-5555-4555-8555-555555555555.json", ageMs: 5_000, body: JSON.stringify({ kind: "playwright-compact-diagnostic", execution: { scope: "AUTHENTICATED" } }) },
       { name: "corrupted.json", ageMs: 6_000, body: "{invalid-json" },
+      { name: "unqualified.json", ageMs: 7_000, body: JSON.stringify({ ok: false }) },
     ];
     for (const item of entries) {
       const target = path.join(dir, item.name);
@@ -439,6 +449,59 @@ test("rotates compact diagnostics by canonical metadata and protects browser-ano
     assert.equal(fs.existsSync(path.join(dir, entries[3].name)), true);
     assert.equal(fs.existsSync(path.join(dir, entries[4].name)), true);
     assert.equal(fs.existsSync(path.join(dir, "corrupted.json")), true);
+    assert.equal(fs.existsSync(path.join(dir, "unqualified.json")), true);
     assert.equal(result.diagnostics.some((d) => d.includes("COMPACT_DIAGNOSTIC_UNVERIFIED") && d.includes("corrupted.json")), true);
+    assert.equal(result.diagnostics.some((d) => d.includes("COMPACT_DIAGNOSTIC_UNVERIFIED") && d.includes("unqualified.json") && d.includes("DIAGNOSTIC_TYPE_MISSING")), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("resolveReferencedArtifacts covers canonical markdown, parent-dir matching, invalid JSON, and unsafe sources", () => {
+  const root = fixture();
+  try {
+    write(root, "documentation/operations/audits/validation-transverse-interactions-2026-08-29.md", "See ./artifacts/validation/run-1 and artifacts/ci/diag.json.");
+    write(root, "artifacts/ci/ignored-notes.txt", "not a reference file");
+    const refs = resolveReferencedArtifacts(root);
+    assert.equal(refs.includes("artifacts/validation/run-1/nested/file.json"), true);
+    assert.equal(refs.includes("artifacts/ci/diag.json"), true);
+    assert.equal(refs.includes("artifacts/validation/other"), false);
+
+    write(root, "documentation/operations/audits/browser-anomalies/anomalies.json", "{not-json");
+    assert.throws(() => resolveReferencedArtifacts(root), /REFERENCE_JSON_INVALID/);
+
+    fs.rmSync(path.join(root, "documentation/operations/audits/browser-anomalies/anomalies.json"));
+    fs.mkdirSync(path.join(root, "documentation/operations/audits/browser-anomalies/anomalies.json"), { recursive: true });
+    assert.throws(() => resolveReferencedArtifacts(root), /CANONICAL_REFERENCE_SOURCE_UNSAFE/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("pruneArtifactRetention handles dry-run, non-git worktree, ambiguous refs, non-object diagnostics, and unreadable prior deploy proof", () => {
+  const nonGit = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-nogit-"));
+  try {
+    assert.deepEqual(pruneArtifactRetention({ root: nonGit }).diagnostics, ["NO_GIT_WORKTREE"]);
+  } finally { fs.rmSync(nonGit, { recursive: true, force: true }); }
+
+  const root = fixture();
+  try {
+    const dir = path.join(root, "artifacts", "ci", "playwright-diagnostics", SHA);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "array.json"), "[1,2,3]");
+    fs.writeFileSync(path.join(dir, "typed-1.json"), JSON.stringify({ diagnosticType: "custom-diag" }));
+    fs.writeFileSync(path.join(dir, "typed-2.json"), JSON.stringify({ type: "custom-diag-2" }));
+
+    const dry = pruneArtifactRetention({
+      root,
+      apply: false,
+      getProcessState: () => processState,
+      getReferences: () => { throw new Error("scan failed"); },
+    });
+    assert.equal(dry.deleted.length, 0);
+
+    const deployDir = path.join(root, "artifacts", "ci", "deploy-proof", "current");
+    fs.mkdirSync(deployDir, { recursive: true });
+    fs.writeFileSync(path.join(deployDir, "vercel-production-proof.json"), "{corrupted-prior");
+    const proof = { version: 1, sha: "1111111111111111111111111111111111111111", deploymentId: "dpl_ok", verified: true };
+    const written = recordDeploymentProof(root, proof);
+    assert.equal(JSON.parse(fs.readFileSync(written.currentPath, "utf8")).deploymentId, "dpl_ok");
+    assert.equal(written.previousPath, null);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

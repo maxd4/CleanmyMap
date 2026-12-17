@@ -126,7 +126,7 @@ test("architecture audit writes through its canonical reports reservation", () =
       const directory = path.join(root, "artifacts", "reports", "architecture", sha);
       fs.mkdirSync(directory, { recursive: true });
       const report = path.join(directory, "architecture.json");
-      fs.writeFileSync(report, JSON.stringify({ sourceSha: sha }));
+      fs.writeFileSync(report, JSON.stringify({ schemaVersion: 3, sourceSha: sha }));
       const old = new Date(Date.now() - (60 - index * 10) * 24 * 60 * 60 * 1000);
       fs.utimesSync(report, old, old);
     });

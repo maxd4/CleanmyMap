@@ -251,7 +251,7 @@ function compactDiagnosticType(root, relativePath) {
         : "default";
       return { valid: true, type: `${parsed.kind.trim()}:${scope}` };
     }
-    return { valid: true, type: "default" };
+    return { valid: false, reason: "DIAGNOSTIC_TYPE_MISSING" };
   } catch (error) {
     return { valid: false, reason: error instanceof Error ? error.message : String(error) };
   }
@@ -263,24 +263,29 @@ function recordDeploymentProof(root, proof) {
     || typeof proof.deploymentId !== "string" || !proof.deploymentId.trim()) {
     throw new Error("DEPLOYMENT_PROOF_INVALID");
   }
+  const payload = `${JSON.stringify(proof, null, 2)}\n`;
+  const payloadBytes = Buffer.byteLength(payload, "utf8");
+  const maxSingleProofBytes = 64 * 1024;
+  const maxTotalBytes = maxSingleProofBytes * 2;
+  if (payloadBytes > maxSingleProofBytes) {
+    throw new Error("DEPLOYMENT_PROOF_TOO_LARGE");
+  }
   const normalizedRoot = path.resolve(root);
-  const deployRelative = "artifacts/deploy";
+  const deployRelative = "artifacts/ci/deploy-proof/current";
   const deployDir = path.join(normalizedRoot, deployRelative);
   fs.mkdirSync(deployDir, { recursive: true });
   assertSafeDirectoryRoot(deployDir, { label: "deploy proof directory" });
   const currentPath = resolvePathWithinRoot(normalizedRoot, `${deployRelative}/vercel-production-proof.json`, { label: "current deploy proof" });
   const previousPath = resolvePathWithinRoot(normalizedRoot, `${deployRelative}/vercel-production-proof.previous.json`, { label: "previous deploy proof" });
-  const reservationId = String(proof.deploymentId).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 64) || proof.sha;
-  const reservation = typeof reserveArtifactFamily === "function"
-    ? reserveArtifactFamily({
-      repositoryRoot: normalizedRoot,
-      family: "ci",
-      type: "deploy-proof",
-      runId: reservationId,
-      outputPath: `artifacts/ci/deploy-proof/${reservationId}`,
-      maximumBytes: 64 * 1024,
-    })
-    : null;
+  const reservation = reserveArtifactFamily({
+    repositoryRoot: normalizedRoot,
+    family: "ci",
+    type: "deploy-proof",
+    runId: "current",
+    outputPath: deployRelative,
+    maximumBytes: maxTotalBytes,
+  });
+  const tempFiles = [];
   try {
     return withArtifactLifecycleLock(normalizedRoot, () => {
       let previous = null;
@@ -293,20 +298,29 @@ function recordDeploymentProof(root, proof) {
           }
         } catch { /* ignore unreadable prior proof; do not overwrite previous rollback proof */ }
       }
-      if (previous) {
+      const previousPayload = previous ? `${JSON.stringify(previous, null, 2)}\n` : null;
+      const previousBytes = previousPayload ? Buffer.byteLength(previousPayload, "utf8") : 0;
+      if (previousBytes > maxSingleProofBytes || payloadBytes + previousBytes > maxTotalBytes) {
+        throw new Error("DEPLOYMENT_PROOF_TOO_LARGE");
+      }
+      if (previousPayload) {
         const prevTmp = path.join(deployDir, `.vercel-production-proof.previous.tmp-${process.pid}-${Date.now()}.json`);
-        fs.writeFileSync(prevTmp, `${JSON.stringify(previous, null, 2)}\n`, "utf8");
+        tempFiles.push(prevTmp);
+        fs.writeFileSync(prevTmp, previousPayload, "utf8");
         fs.renameSync(prevTmp, previousPath);
       }
-      const payload = `${JSON.stringify(proof, null, 2)}\n`;
-      if (Buffer.byteLength(payload, "utf8") > 64 * 1024) throw new Error("DEPLOYMENT_PROOF_TOO_LARGE");
       const currTmp = path.join(deployDir, `.vercel-production-proof.tmp-${process.pid}-${Date.now()}.json`);
+      tempFiles.push(currTmp);
       fs.writeFileSync(currTmp, payload, "utf8");
       fs.renameSync(currTmp, currentPath);
+      reservation.check();
       return { currentPath, previousPath: fs.existsSync(previousPath) ? previousPath : null };
     });
   } finally {
-    if (reservation) reservation.release();
+    for (const tmp of tempFiles) {
+      try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch { /* ignore temp cleanup failure */ }
+    }
+    reservation.release();
   }
 }
 
