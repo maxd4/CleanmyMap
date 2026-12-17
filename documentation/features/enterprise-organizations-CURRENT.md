@@ -5,9 +5,16 @@
 Un responsable actif peut adopter un objectif à partir d’un bilan autorisé,
 affecter des quantités disponibles et révoquer une affectation. Les membres
 peuvent rattacher leur propre usage IA à une organisation active. Ce choix
-n’accorde aucun droit de gestion. Les objectifs sont privés par défaut. Une
+n’accorde aucun droit de gestion et reste soumis à l’exclusivité du bénéficiaire
+comptable (`private.personal_ai_declaration_exclusively_owned_by`, migration
+`20261226000027`) : une déclaration historique ambiguë (`personal_visibility = true`
+avec lien organisationnel ou liens multiples) ne peut alimenter aucun nouvel
+objectif avant résolution explicite via `resolve_legacy_personal_ai_owner`,
+laquelle reste réservée aux seules déclarations ambiguës et revalide l’adhésion
+active à l’organisation destinataire. Les objectifs sont privés par défaut. Une
 publication explicite expose uniquement les cibles et les progressions agrégées.
-Les historiques de collecte et les émissions IA restent inchangés.
+Les historiques de collecte, les objectifs déjà adoptés et les émissions IA
+restent inchangés.
 
 ## Coorganisation et bilan collectif
 

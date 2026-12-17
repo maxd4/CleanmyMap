@@ -58,7 +58,10 @@ const sourceUnknown: DistributionSource = {
   ...sourceKnown,
   wasteKg: null,
   butts: null,
-  participants: sourceKnown.participants.map((p) => ({ ...p, measurement: null })),
+  participants: sourceKnown.participants.map((p) => ({
+    ...p,
+    measurement: { individual_waste_kg: null, individual_cigarette_butts_count: null },
+  })),
 };
 
 beforeEach(() => {

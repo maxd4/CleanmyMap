@@ -1,18 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), admin: vi.fn(), rate: vi.fn(), sync: vi.fn(), adopt: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), admin: vi.fn(), rate: vi.fn(), sync: vi.fn(), adopt: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: mocks.auth, requireAdminAccess: mocks.admin }));
 vi.mock("@/lib/rate-limit/server", () => ({ enforceServerRateLimitForAuthenticatedUser: mocks.rate }));
 vi.mock("@/lib/environmental-impact-estimator/environmental-goals.server", async () => {
   const { z } = await import("zod");
   return {
-    GoalError: class extends Error {}, syncGoalBalance: mocks.sync, adoptGoal: mocks.adopt,
+    GoalError: class extends Error { constructor(public readonly status: number) { super("Environmental goal unavailable"); } },
+    syncGoalBalance: mocks.sync, adoptGoal: mocks.adopt,
     goalScope: z.discriminatedUnion("kind", [z.object({ kind: z.literal("personal") }).strict(),
       z.object({ kind: z.literal("organization"), id: z.string().uuid() }).strict()]),
     goalSource: z.object({ kind: z.enum(["declaration","report"]), id: z.string().uuid(), version: z.number().int().positive().nullable() }).strict(),
     goalCommand: z.object({ operation: z.enum(["allocate","revoke"]) }).passthrough(),
   };
 });
-vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc: mocks.rpc }) }));
 import { GET, POST } from "./route";
 beforeEach(() => { vi.resetAllMocks(); mocks.auth.mockResolvedValue({ ok: true, userId: "owner" }); mocks.rate.mockResolvedValue(null); });
 describe("environmental goal boundary", () => {
@@ -40,5 +41,23 @@ describe("environmental goal boundary", () => {
     expect((await POST(new Request("https://example.test/api/environmental-goals", { method: "POST",
       body: JSON.stringify({ operation: "admin_revoke", goalId: id, allocationId: id, quantity: 1, requestId: id, reason: "Correction" }),
     }))).status).toBe(403);
+  });
+
+  it("maps resolve_legacy authorization and already-resolved conflicts to 403 and 409", async () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    const orgId = "00000000-0000-4000-8000-000000000002";
+    const req = () => new Request("https://example.test/api/environmental-goals", {
+      method: "POST",
+      body: JSON.stringify({ operation: "resolve_legacy", declarationId: id, organizationId: orgId, reason: "Arbitrage" }),
+    });
+
+    mocks.rpc.mockResolvedValueOnce({ error: { code: "42501" } });
+    expect((await POST(req())).status).toBe(403);
+
+    mocks.rpc.mockResolvedValueOnce({ error: { code: "PT409" } });
+    expect((await POST(req())).status).toBe(409);
+
+    mocks.rpc.mockResolvedValueOnce({ error: null });
+    expect((await POST(req())).status).toBe(200);
   });
 });

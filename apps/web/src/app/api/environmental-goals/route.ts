@@ -68,7 +68,7 @@ export async function POST(request: Request) {
         p_actor: admin.userId, p_goal: c.goalId, p_allocation: c.allocationId, p_quantity: c.quantity,
         p_request: c.requestId, p_reason: c.reason,
       });
-      if (error) throw new GoalError(error.code === "42501" ? 403 : 409);
+      if (error) throw new GoalError(error.code === "42501" ? 403 : error.code === "22023" ? 400 : 409);
       return json({ ok: true });
     }
     if (c.operation === "adopt") return json({ id: await adoptGoal(c.scope, auth.actor, c) });
@@ -78,7 +78,7 @@ export async function POST(request: Request) {
       ? await client.rpc("set_environmental_goal_publication", { p_actor: auth.actor, p_goal: c.goalId, p_version: c.version })
       : await client.rpc("resolve_legacy_personal_ai_owner", { p_actor: auth.actor, p_declaration: c.declarationId,
         p_org: c.organizationId, p_reason: c.reason });
-    if (error) throw new GoalError(error.code === "42501" ? 403 : 409);
+    if (error) throw new GoalError(error.code === "42501" ? 403 : error.code === "22023" ? 400 : 409);
     return json({ ok: true });
   } catch (error) { return failure(error); }
 }

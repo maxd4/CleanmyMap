@@ -235,6 +235,13 @@ SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/unique-contributive-structure-ide
   "public.set_action_collection_contributors",
   "public.read_collection_distribution",
 ]);
+SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/ai-beneficiary-exclusivity.pgtap.sql", [
+  "private.personal_ai_declaration_exclusively_owned_by",
+  "private.environmental_goal_source",
+  "public.read_environmental_goal_source",
+  "public.adopt_environmental_goal",
+  "public.resolve_legacy_personal_ai_owner",
+]);
 SQL_PROOF_OBJECTS.set("e2e/action-attendance-composition-concurrency.mjs", [
   "public.assign_action_attendance_structure_with_count_sync",
   "public.mutate_action_attendance_team_composition",
