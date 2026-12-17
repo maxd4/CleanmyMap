@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { gitExecutable } from "./git-executable.mjs";
 import { finalizeCommitAttribution, finalizeMergeCommitAttribution, prepareCommitAttributionIntent, verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
+import { publishMain } from "./publish-main.mjs";
 import { verifyRemoteAttributedCommit, verifyRemoteAttributedRange } from "./remote-commit-attribution.mjs";
 
 function git(root, args, input, env) {
@@ -329,6 +330,18 @@ test("historical remote ChatGPT pairs on main remain verifiable across docs, run
   assert.deepEqual(inventory.map((entry) => entry.commitSha), verified.map((entry) => entry.commitSha));
 });
 
+function captureRepoState(root, files = []) {
+  return {
+    status: git(root, ["status", "--porcelain=v1"]),
+    indexEntries: git(root, ["ls-files", "--stage"]),
+    stagedPatch: git(root, ["diff", "--cached", "--binary", "--full-index"]),
+    unstagedPatch: git(root, ["diff", "--binary", "--full-index"]),
+    refs: git(root, ["show-ref"]),
+    head: git(root, ["rev-parse", "HEAD"]),
+    contents: Object.fromEntries(files.map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")])),
+  };
+}
+
 test("stale expected_sha after concurrent main advance is rejected without rewriting commits or disturbing local state", (t) => {
   const ctx = fixture(t);
   const first = remoteCommit({ root: ctx.root, base: ctx.base, baseTree: ctx.baseTree, files: ["docs/guide.md", "src/runtime.test.ts", "src/runtime.ts"] });
@@ -353,6 +366,7 @@ test("stale expected_sha after concurrent main advance is rejected without rewri
     "-m", `Stale candidate\n\nCleanMyMap-Remote-Intent-Commit: ${staleIntentSha}`,
   ]);
 
+  // Note: attribution verification validates Git object lineage, not GitHub API transport atomicity.
   assert.throws(
     () => verifyRemoteAttributedRange({ repositoryRoot: ctx.root, baseSha: first.commit, candidateSha: staleCandidateSha }),
     /REMOTE_ATTRIBUTION_CONCURRENT_OR_UNATTRIBUTED_INTENT|REMOTE_ATTRIBUTION_BASE_MISMATCH|REMOTE_ATTRIBUTION_INCOMPLETE_INTENT_PAIR/
@@ -362,14 +376,65 @@ test("stale expected_sha after concurrent main advance is rejected without rewri
     /REMOTE_ATTRIBUTION_BASE_MISMATCH|PUBLISH_ATTRIBUTION_MISSING/
   );
 
-  // Preserve staged, unstaged, and untracked local changes when verifying valid remote range
+  // Preserve exact staged, unstaged, and untracked contents, modes, index entries, patches, and refs
   fs.writeFileSync(path.join(ctx.root, "README.md"), "base\nlocal-unstaged\n");
   fs.writeFileSync(path.join(ctx.root, "staged.txt"), "local-staged\n");
   git(ctx.root, ["add", "staged.txt"]);
   fs.writeFileSync(path.join(ctx.root, "untracked.txt"), "local-untracked\n");
-  const statusBefore = git(ctx.root, ["status", "--porcelain"]);
+  const stateBefore = captureRepoState(ctx.root, ["README.md", "staged.txt", "untracked.txt"]);
   const verified = verifyPublishedCommitAttributions({ repositoryRoot: ctx.root, remoteSha: ctx.base, candidateSha: first.commit });
   assert.equal(verified.length, 1);
   assert.equal(verified[0].commitSha, first.commit);
-  assert.equal(git(ctx.root, ["status", "--porcelain"]), statusBefore);
+  assert.deepEqual(captureRepoState(ctx.root, ["README.md", "staged.txt", "untracked.txt"]), stateBefore);
+});
+
+test("publishMain fast-forward reconciles remote ChatGPT commit while preserving staged, unstaged, and untracked local state", async (t) => {
+  const ctx = fixture(t);
+  git(ctx.root, ["branch", "-M", "main"]);
+  const bare = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-remote-bare-"));
+  t.after(() => fs.rmSync(bare, { recursive: true, force: true }));
+  git(bare, ["init", "--bare", "--quiet"]);
+  git(ctx.root, ["remote", "add", "origin", bare]);
+  git(ctx.root, ["push", "--quiet", "-u", "origin", "main"]);
+
+  // Advance origin/main with a remote-attributed ChatGPT pair, leaving local main at ctx.base
+  const remotePair = remoteCommit({
+    root: ctx.root,
+    base: ctx.base,
+    baseTree: ctx.baseTree,
+    files: ["docs/remote-note.md"],
+  });
+  git(ctx.root, ["push", "--quiet", "origin", `${remotePair.commit}:refs/heads/main`]);
+  git(ctx.root, ["reset", "--hard", "--quiet", ctx.base]);
+
+  // Local checkout stays at ctx.base with staged, unstaged, and untracked changes
+  fs.writeFileSync(path.join(ctx.root, "README.md"), "base\nlocal-unstaged\n");
+  fs.writeFileSync(path.join(ctx.root, "staged.txt"), "local-staged\n");
+  git(ctx.root, ["add", "staged.txt"]);
+  fs.writeFileSync(path.join(ctx.root, "untracked.txt"), "local-untracked\n");
+  const before = captureRepoState(ctx.root, ["README.md", "staged.txt", "untracked.txt"]);
+  const beforeDirtyIndex = git(ctx.root, ["ls-files", "--stage", "--", "staged.txt", "README.md"]);
+
+  await publishMain({
+    repositoryRoot: ctx.root,
+    runGitCommand: (args) => {
+      try {
+        return { status: 0, stdout: execFileSync(gitExecutable(), args, { cwd: ctx.root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }), stderr: "" };
+      } catch (error) {
+        return { status: error.status ?? 1, stdout: error.stdout ?? "", stderr: error.stderr ?? "" };
+      }
+    },
+    acquireFinalizationLock: () => ({ token: "test-lock", nested: false, release() {} }),
+    reserveAttempt: () => {},
+    log: () => {},
+  });
+
+  const after = captureRepoState(ctx.root, ["README.md", "staged.txt", "untracked.txt"]);
+  assert.equal(after.head, remotePair.commit);
+  assert.equal(git(ctx.root, ["rev-parse", "refs/heads/main"]), remotePair.commit);
+  assert.equal(after.stagedPatch, before.stagedPatch);
+  assert.equal(after.unstagedPatch, before.unstagedPatch);
+  assert.deepEqual(after.contents, before.contents);
+  assert.equal(git(ctx.root, ["ls-files", "--stage", "--", "staged.txt", "README.md"]), beforeDirtyIndex);
+  assert.equal(after.status, before.status);
 });

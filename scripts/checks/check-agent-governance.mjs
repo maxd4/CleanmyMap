@@ -171,7 +171,11 @@ function validateCurrentWorkflowDoctrine(view, findings) {
     ["implementation continuity", /demande d'implémentation impose une modification effective du code/i],
     ["progressive independent lots", /publier progressivement les lots indépendants cohérents/i],
     ["concrete obstacle for partial closure", /clôture partielle exige un obstacle concret,[\s\S]{0,100}démontré et non résoluble/i],
-    ["remote ChatGPT publication circuit", /CleanMyMap-Remote-Intent[\s\S]{0,400}CleanMyMap-Remote-Intent-Commit[\s\S]{0,800}(?:updateRefs|update_ref)[\s\S]{0,300}force:\s*false/i],
+    ["remote ChatGPT intent and candidate trailers", /CleanMyMap-Remote-Intent[\s\S]{0,400}CleanMyMap-Remote-Intent-Commit/i],
+    ["GraphQL updateRefs conditional transport", /updateRefs[\s\S]{0,120}beforeOid[\s\S]{0,120}afterOid[\s\S]{0,120}force:\s*false/i],
+    ["GitHub connector update_ref conditional transport", /update_ref[\s\S]{0,220}expected_sha[\s\S]{0,220}sha[\s\S]{0,120}force:\s*false/i],
+    ["expected base SHA correspondence", /expected_sha[\s\S]{0,80}égal au SHA de base lu[\s\S]{0,350}Relire `main` avant l'appel[\s\S]{0,120}ne jamais omettre le SHA attendu/i],
+    ["reject unconditional writes and stale base retries", /écriture inconditionnelle ne constitue pas un transport autorisé[\s\S]{0,300}reconstruire l'intention depuis cette nouvelle base[\s\S]{0,120}Ne jamais réessayer avec une autre valeur attendue/i],
     ["dual-circuit compatible mandatory proofs", /nouvelle preuve obligatoire[\s\S]{0,200}compatible avec les deux circuits/i],
   ];
   if (!hasExplicitGlobalWorktreePublicationAuthorization(rootPolicyText)) {
