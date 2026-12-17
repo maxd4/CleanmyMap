@@ -118,6 +118,13 @@ export async function POST(request: Request) {
       p_founder: Boolean(parsed.data.cleanMyMapFounderVerified),
     });
     if (error) return json({ error: "Activation non aboutie." }, error.code === "42501" ? 403 : error.code === "23505" || error.code === "22023" ? 409 : 503);
-    return json({ organizationId: data });
+    const isCleanMyMap = source.data.organization_name.trim().toLowerCase() === "cleanmymap";
+    const founderReportInitialized = isCleanMyMap && Boolean(parsed.data.cleanMyMapFounderVerified);
+    const pendingReportRecovery = isCleanMyMap && !founderReportInitialized;
+    return json({
+      organizationId: data,
+      founderReportInitialized,
+      pendingReportRecovery,
+    });
   } catch { return json({ error: "Activation non aboutie." }, 503); }
 }

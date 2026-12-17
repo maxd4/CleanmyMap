@@ -15,14 +15,28 @@ const application = {
 
 let host: HTMLDivElement;
 let root: Root;
-let responseQueue: Response[];
+let getApplicationsResponses: Response[];
+let postResponses: Response[];
 
 beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  responseQueue = [new Response(JSON.stringify({ applications: [application], hasMore: true }), { status: 200 })];
-  vi.stubGlobal("fetch", vi.fn(async () => responseQueue.shift() ?? new Response("{}", { status: 200 })));
+  getApplicationsResponses = [
+    new Response(JSON.stringify({ applications: [application], hasMore: true }), { status: 200 }),
+    new Response(JSON.stringify({ applications: [], hasMore: false }), { status: 200 }),
+  ];
+  postResponses = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.includes("view=claims")) {
+      return new Response(JSON.stringify({ claims: [], hasMore: false }), { status: 200 });
+    }
+    if (init?.method === "POST") {
+      return postResponses.shift() ?? new Response(JSON.stringify({ organizationId: "org-1", founderReportInitialized: false, pendingReportRecovery: false }), { status: 200 });
+    }
+    return getApplicationsResponses.shift() ?? new Response(JSON.stringify({ applications: [], hasMore: false }), { status: 200 });
+  }));
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
 
@@ -68,7 +82,7 @@ describe("organization mandate review", () => {
   });
 
   it("does not allow activation when the applicant's Clerk account is unavailable", async () => {
-    responseQueue = [new Response(JSON.stringify({ applications: [{ ...application, applicantAccountAvailable: false, applicantEmail: null }], hasMore: false }), { status: 200 })];
+    getApplicationsResponses = [new Response(JSON.stringify({ applications: [{ ...application, applicantAccountAvailable: false, applicantEmail: null }], hasMore: false }), { status: 200 })];
     await render("en");
     const select = host.querySelector("select") as HTMLSelectElement;
     const setSelect = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
@@ -80,8 +94,10 @@ describe("organization mandate review", () => {
   });
 
   it("shows a safe failure when the mandate activation is refused", async () => {
-    responseQueue = [
+    getApplicationsResponses = [
       new Response(JSON.stringify({ applications: [application], hasMore: false }), { status: 200 }),
+    ];
+    postResponses = [
       new Response("{}", { status: 409 }),
     ];
     await render();
@@ -98,5 +114,56 @@ describe("organization mandate review", () => {
     });
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("Vérification ou activation refusée");
     expect(host.textContent).toContain("Entreprise Alpha");
+  });
+
+  it("keeps CleanMyMap in the refreshed queue when cleanMyMapFounderVerified is false and clears it once recovered", async () => {
+    const cmmApplication = {
+      entryId: "entry-cmm",
+      organizationName: "CleanMyMap",
+      legalIdentity: "cmm-ref",
+      organizationType: "association" as const,
+      applicantEmail: "founder@example.test",
+      applicantAccountAvailable: true,
+    };
+    getApplicationsResponses = [
+      new Response(JSON.stringify({ applications: [cmmApplication], hasMore: false }), { status: 200 }),
+      new Response(JSON.stringify({ applications: [cmmApplication], hasMore: false }), { status: 200 }),
+      new Response(JSON.stringify({ applications: [], hasMore: false }), { status: 200 }),
+    ];
+    postResponses = [
+      new Response(JSON.stringify({ organizationId: "org-cmm", founderReportInitialized: false, pendingReportRecovery: true }), { status: 200 }),
+      new Response(JSON.stringify({ organizationId: "org-cmm", founderReportInitialized: true, pendingReportRecovery: false }), { status: 200 }),
+    ];
+
+    await render();
+    const select = host.querySelector("select") as HTMLSelectElement;
+    const setSelect = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+    setSelect?.call(select, cmmApplication.entryId);
+    await act(async () => { select.dispatchEvent(new Event("change", { bubbles: true })); });
+
+    const checkboxes = [...host.querySelectorAll('input[type="checkbox"]')] as HTMLInputElement[];
+    expect(checkboxes).toHaveLength(2);
+    // Activate without checking founder checkbox
+    await act(async () => { checkboxes[0]?.click(); });
+    const activate = [...host.querySelectorAll("button")].find((button) => button.textContent === "Vérifier et activer");
+    await act(async () => {
+      activate?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(host.textContent).toContain("le bilan environnemental 2027 reste non initialisé");
+    expect(host.textContent).not.toContain("Organisation activée. Le déposant peut accéder à l’espace.");
+    expect(host.textContent).toContain("CleanMyMap");
+
+    // Now recover with both mandate and founder checkboxes checked
+    const refreshedCheckboxes = [...host.querySelectorAll('input[type="checkbox"]')] as HTMLInputElement[];
+    await act(async () => { refreshedCheckboxes[0]?.click(); refreshedCheckboxes[1]?.click(); });
+    await act(async () => {
+      activate?.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(host.textContent).toContain("Organisation activée. Le déposant peut accéder à l’espace.");
+    expect(host.textContent).not.toContain("CleanMyMap · association");
   });
 });

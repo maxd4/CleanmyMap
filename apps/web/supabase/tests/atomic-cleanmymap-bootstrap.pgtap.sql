@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(17);
 
 select ok(not has_function_privilege('authenticated', 'public.bootstrap_organization_atomic(text,text,text,uuid,boolean)', 'EXECUTE'), 'authenticated cannot call atomic bootstrap');
 select ok(not has_function_privilege('anon', 'public.bootstrap_organization_atomic(text,text,text,uuid,boolean)', 'EXECUTE'), 'anon cannot call atomic bootstrap');
@@ -70,6 +70,56 @@ select is(
   (select count(*)::integer from public.list_organization_bootstrap_queue() where entry_id = 'entry-recovery-cmm'),
   0,
   'recovered CleanMyMap leaves the bootstrap queue'
+);
+
+-- 5. Disabled organization or revoked owner leaves recovery queue and never restores rights implicitly
+insert into public.partner_onboarding_requests(
+  id, organization_name, organization_type, legal_identity, submitted_by_user_id,
+  contact_name, contact_channel, contact_details, motivation, status, creator_state
+)
+values
+  ('80000000-0000-4000-8000-000000000904', 'CleanMyMap', 'association', 'cmm-disabled-ref', 'founder-cmm-3', 'Contact CMM 3', 'email', 'cmm3@example.test', 'Bootstrap test', 'accepted', 'accepted'),
+  ('80000000-0000-4000-8000-000000000905', 'CleanMyMap', 'association', 'cmm-revoked-ref', 'founder-cmm-4', 'Contact CMM 4', 'email', 'cmm4@example.test', 'Bootstrap test', 'accepted', 'accepted');
+
+insert into public.partner_annuaire_entries(id, source_request_id, publication_status, reviewed_at, reviewed_by_user_id, public_data)
+values
+  ('entry-disabled-cmm', '80000000-0000-4000-8000-000000000904', 'accepted', now(), 'admin-1', '{"name":"CleanMyMap"}'),
+  ('entry-revoked-cmm', '80000000-0000-4000-8000-000000000905', 'accepted', now(), 'admin-1', '{"name":"CleanMyMap"}');
+
+select public.bootstrap_organization('entry-disabled-cmm', 'cmm-disabled-ref', 'admin-1', '00000000-0000-4000-8000-000000000916');
+update public.organizations set disabled_at = now() where partner_entry_id = 'entry-disabled-cmm';
+select is(
+  (select count(*)::integer from public.list_organization_bootstrap_queue() where entry_id = 'entry-disabled-cmm'),
+  0,
+  'disabled CleanMyMap organization is excluded from recovery queue'
+);
+select throws_ok(
+  $test$select public.bootstrap_organization_atomic('entry-disabled-cmm', 'cmm-disabled-ref', 'admin-1', '00000000-0000-4000-8000-000000000917', true)$test$,
+  '42501',
+  null,
+  'disabled CleanMyMap organization cannot be recovered'
+);
+
+select public.bootstrap_organization('entry-revoked-cmm', 'cmm-revoked-ref', 'admin-1', '00000000-0000-4000-8000-000000000918');
+update public.organization_memberships
+   set state = 'revoked'
+ where organization_id = (select id from public.organizations where partner_entry_id = 'entry-revoked-cmm')
+   and clerk_user_id = 'founder-cmm-4';
+select is(
+  (select count(*)::integer from public.list_organization_bootstrap_queue() where entry_id = 'entry-revoked-cmm'),
+  0,
+  'revoked owner excludes CleanMyMap from recovery queue'
+);
+select throws_ok(
+  $test$select public.bootstrap_organization_atomic('entry-revoked-cmm', 'cmm-revoked-ref', 'admin-1', '00000000-0000-4000-8000-000000000919', true)$test$,
+  '42501',
+  'verified founder required',
+  'revoked owner cannot recover CleanMyMap report'
+);
+select is(
+  public.organization_actor_role((select id from public.organizations where partner_entry_id = 'entry-revoked-cmm'), 'founder-cmm-4'),
+  null::text,
+  'failed recovery does not restore revoked owner membership'
 );
 
 select * from finish();

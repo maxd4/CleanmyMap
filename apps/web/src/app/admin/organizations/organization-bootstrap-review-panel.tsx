@@ -26,7 +26,7 @@ function DirectoryClaimReview({ locale }: { locale: "fr" | "en" }) {
     const controller = new AbortController();
     fetch("/api/admin/organizations/bootstrap?view=claims", { cache: "no-store", signal: controller.signal })
       .then(r => { if (!r.ok) throw Error(); return r.json(); })
-      .then(data => setClaims(data.claims)).catch(() => { if (!controller.signal.aborted) setError(true); });
+      .then(data => setClaims(Array.isArray(data?.claims) ? data.claims : [])).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, []);
   const claim = claims.find(row => row.claimId === selected);
@@ -69,19 +69,29 @@ export function OrganizationBootstrapReviewPanel({ locale = "fr" }: { locale?: "
   const [message, setMessage] = useState("");
 
   const copy = isEn
-    ? { title: "Accepted applications", loading: "Loading…", empty: "No accepted application awaits organization activation.", partial: "Only the first 100 applications are shown.", unavailable: "Applications are temporarily unavailable.", verify: "I reviewed the mandate and confirmed the applicant account.", organizer: "Organizer reference", activate: "Verify and activate", success: "Organization activated. Its applicant can now access the workspace.", refused: "Verification or activation was refused. Reload and review the sources.", identity: "Declared legal identity", applicant: "Applicant account", missing: "Account unavailable", none: "Not declared", type: "Type", choose: "Select an application", heading: "Mandate review" }
-    : { title: "Demandes acceptées", loading: "Chargement…", empty: "Aucune demande acceptée n’attend l’activation d’une organisation.", partial: "Les 100 premières demandes sont affichées.", unavailable: "Demandes temporairement indisponibles.", verify: "J’ai vérifié le mandat et le compte déposant.", organizer: "Référence d’organisateur", activate: "Vérifier et activer", success: "Organisation activée. Le déposant peut accéder à l’espace.", refused: "Vérification ou activation refusée. Actualisez et contrôlez les sources.", identity: "Identité légale déclarée", applicant: "Compte déposant", missing: "Compte indisponible", none: "Non renseignée", type: "Type", choose: "Sélectionner une demande", heading: "Vérification du mandat" };
+    ? { title: "Accepted applications", loading: "Loading…", empty: "No accepted application awaits organization activation.", partial: "Only the first 100 applications are shown.", unavailable: "Applications are temporarily unavailable.", verify: "I reviewed the mandate and confirmed the applicant account.", organizer: "Organizer reference", activate: "Verify and activate", success: "Organization activated. Its applicant can now access the workspace.", partialRecovery: "Organization activated, but the 2027 environmental report remains uninitialized. The request stays in the queue for recovery.", refused: "Verification or activation was refused. Reload and review the sources.", identity: "Declared legal identity", applicant: "Applicant account", missing: "Account unavailable", none: "Not declared", type: "Type", choose: "Select an application", heading: "Mandate review" }
+    : { title: "Demandes acceptées", loading: "Chargement…", empty: "Aucune demande acceptée n’attend l’activation d’une organisation.", partial: "Les 100 premières demandes sont affichées.", unavailable: "Demandes temporairement indisponibles.", verify: "J’ai vérifié le mandat et le compte déposant.", organizer: "Référence d’organisateur", activate: "Vérifier et activer", success: "Organisation activée. Le déposant peut accéder à l’espace.", partialRecovery: "Organisation activée, mais le bilan environnemental 2027 reste non initialisé. La demande reste dans la file pour reprise.", refused: "Vérification ou activation refusée. Actualisez et contrôlez les sources.", identity: "Identité légale déclarée", applicant: "Compte déposant", missing: "Compte indisponible", none: "Non renseignée", type: "Type", choose: "Sélectionner une demande", heading: "Vérification du mandat" };
+
+  async function fetchApplications(signal?: AbortSignal): Promise<{ applications: Application[]; hasMore: boolean }> {
+    const response = await fetch("/api/admin/organizations/bootstrap", { cache: "no-store", signal });
+    if (!response.ok) throw new Error(copy.unavailable);
+    const data = await response.json() as { applications?: Application[]; hasMore?: boolean };
+    return {
+      applications: Array.isArray(data.applications) ? data.applications : [],
+      hasMore: Boolean(data.hasMore),
+    };
+  }
 
   useEffect(() => {
     const controller = new AbortController();
     void fetch("/api/admin/organizations/bootstrap", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(copy.unavailable);
-        return response.json() as Promise<{ applications: Application[]; hasMore: boolean }>;
+        return response.json() as Promise<{ applications?: Application[]; hasMore?: boolean }>;
       })
       .then((data) => {
         if (controller.signal.aborted) return;
-        setApplications(data.applications);
+        setApplications(Array.isArray(data.applications) ? data.applications : []);
         if (data.hasMore) setMessage(copy.partial);
         setError("");
       })
@@ -106,12 +116,22 @@ export function OrganizationBootstrapReviewPanel({ locale = "fr" }: { locale?: "
         body: JSON.stringify({ entryId: selected.entryId, organizerRef: organizerRef.trim(), mandateVerified: true, cleanMyMapFounderVerified: founderVerified, requestId: crypto.randomUUID() }),
       });
       if (!response.ok) throw new Error(copy.refused);
-      setApplications((current) => current.filter((application) => application.entryId !== selected.entryId));
-      setSelectedId("");
-      setOrganizerRef("");
+      const payload = await response.json().catch(() => ({})) as {
+        pendingReportRecovery?: boolean;
+      };
+      const refreshed = await fetchApplications();
+      setApplications(refreshed.applications);
+      const stillInQueue = refreshed.applications.some((application) => application.entryId === selected.entryId);
       setMandateVerified(false);
       setFounderVerified(false);
-      setMessage(copy.success);
+      if (payload.pendingReportRecovery || stillInQueue) {
+        setSelectedId(stillInQueue ? selected.entryId : "");
+        setMessage(copy.partialRecovery);
+      } else {
+        setSelectedId("");
+        setOrganizerRef("");
+        setMessage(copy.success);
+      }
     } catch {
       setError(copy.refused);
     } finally {
