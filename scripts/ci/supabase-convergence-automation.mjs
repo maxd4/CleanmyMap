@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSensitiveExpectedDigests, readLocalMigrations, runPreflight } from "./supabase-migration-preflight.mjs";
 import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
+import { flattenEvidenceSources } from "./supabase-sql-proof-lifecycle.mjs";
 import { inspectVercelProjectCompatibility } from "./deploy-validation.mjs";
 
 const REPOSITORY = "maxd4/CleanMyMap";
@@ -104,18 +105,22 @@ export function findProof(
     const destination = path.join(directory, runId);
     fs.mkdirSync(destination, { recursive: true });
     let file;
-    let evidence;
+    let sourceEntries;
     try {
       file = downloadRun(run.databaseId, destination);
-      evidence = JSON.parse(fs.readFileSync(file, "utf8"));
+      sourceEntries = flattenEvidenceSources(JSON.parse(fs.readFileSync(file, "utf8")));
     } catch {
       rejections.push({ runId, reason: "artifact missing or malformed" });
       continue;
     }
-    const candidateSources = [...compatibleSources, evidence];
+    if (sourceEntries.length === 0) {
+      rejections.push({ runId, reason: "artifact contains no evidence sources" });
+      continue;
+    }
+    const candidateSources = [...compatibleSources, ...sourceEntries];
     const validation = validate({ evidence: candidateSources, expectedDigests: expected.digests, pendingIds: preflight.pending });
     if (validation.valid) {
-      compatibleSources.push(evidence);
+      compatibleSources.push(...sourceEntries);
       compatibleFiles.push(file);
       compatibleRunIds.push(runId);
       const outputFile = compatibleSources.length === 1
@@ -133,7 +138,7 @@ export function findProof(
         missingInputs: [],
       };
     }
-    const singleValidation = validate({ evidence, expectedDigests: expected.digests, pendingIds: preflight.pending });
+    const singleValidation = validate({ evidence: sourceEntries, expectedDigests: expected.digests, pendingIds: preflight.pending });
     const hasMissingOnly = Array.isArray(singleValidation.missingInputs)
       && singleValidation.missingInputs.length > 0
       && String(singleValidation.reason ?? "").startsWith("ephemeral SQL evidence is missing exact passing inputs:");
@@ -147,7 +152,7 @@ export function findProof(
     const nextMissing = new Set(validation.missingInputs ?? []);
     const reducesMissing = [...previousMissing].some((item) => !nextMissing.has(item));
     if (reducesMissing) {
-      compatibleSources.push(evidence);
+      compatibleSources.push(...sourceEntries);
       compatibleFiles.push(file);
       compatibleRunIds.push(runId);
     } else {

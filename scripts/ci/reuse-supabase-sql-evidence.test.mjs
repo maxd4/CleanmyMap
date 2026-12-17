@@ -101,10 +101,115 @@ test("rejects changed canonical inputs, unattested transitive dependencies, migr
   assert.match(validateReusableSqlEvidence({ evidence: evidence({ records: evidence().records.map((record) => ({ ...record, outcome: "SKIPPED" })) }), ...expected }).reason, /non-PASS proof record/);
 });
 
-test("a FULL request cannot be satisfied by a targeted artifact", () => {
-  const result = validateReusableSqlEvidence({ evidence: evidence(), ...expected, selectedTargets: [] });
-  assert.equal(result.valid, false);
-  assert.match(result.reason, /full proof can only reuse a full SQL campaign/);
+test("a FULL request cannot be satisfied by a targeted artifact or a stale full inventory", () => {
+  const targetedResult = validateReusableSqlEvidence({ evidence: evidence(), ...expected, selectedTargets: [] });
+  assert.equal(targetedResult.valid, false);
+  assert.match(targetedResult.reason, /full proof can only reuse a full SQL campaign/);
+
+  const staleFullResult = validateReusableSqlEvidence({
+    evidence: evidence({ selectionMode: "full" }),
+    ...expected,
+    selectedTargets: [],
+    expectedTargetDigests: {
+      [target]: targetDigest,
+      [targetTwo]: "d".repeat(64),
+      "apps/web/supabase/tests/new-target.pgtap.sql": "e".repeat(64),
+    },
+  });
+  assert.equal(staleFullResult.valid, false);
+  assert.match(staleFullResult.reason, /requested SQL proof targets/);
+});
+
+test("tryReuseSqlEvidence automatically tracks transitive helper imports and recursively flattens aggregated arrays", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-sql-reuse-deps-"));
+  const sha = (text) => createHash("sha256").update(text).digest("hex");
+  try {
+    const migPath = path.join(root, migration.path);
+    const helperRel = "e2e/supabase-local-psql.mjs";
+    const secRel = "e2e/security-02-two-sessions.mjs";
+    const helperPath = path.join(root, helperRel);
+    const secPath = path.join(root, secRel);
+    const t1Path = path.join(root, target);
+    fs.mkdirSync(path.dirname(migPath), { recursive: true });
+    fs.mkdirSync(path.dirname(helperPath), { recursive: true });
+    fs.mkdirSync(path.dirname(t1Path), { recursive: true });
+    fs.writeFileSync(migPath, "select 1;", "utf8");
+    fs.writeFileSync(helperPath, "export function runLocalPsqlQuery() { return 1; }\n", "utf8");
+    fs.writeFileSync(secPath, "import { runLocalPsqlQuery } from './supabase-local-psql.mjs';\nrunLocalPsqlQuery();\n", "utf8");
+    fs.writeFileSync(t1Path, "select ok(true);", "utf8");
+
+    const migHash = sha(fs.readFileSync(migPath));
+    const helperHash = sha(fs.readFileSync(helperPath));
+    const secHash = sha(fs.readFileSync(secPath));
+    const t1Hash = sha(fs.readFileSync(t1Path));
+    const seedInputs = [{ path: "apps/web/supabase/seed.sql", contentSha256: sha("-- seed") }];
+    fs.writeFileSync(path.join(root, "apps/web/supabase/seed.sql"), "-- seed", "utf8");
+
+    const aggregatedPrior = [
+      evidence({
+        candidateSha: priorSha,
+        headSha: priorSha,
+        githubActions: { ...evidence().githubActions, runId: "301" },
+        selectedTargets: [secRel],
+        migrations: [{ ...migration, contentSha256: migHash }],
+        canonicalInputs: seedInputs,
+        dependencies: [{ path: helperRel, contentSha256: helperHash }],
+        records: [{ path: secRel, contentSha256: secHash, status: "INTEGRATION_PROOF", outcome: "PASS" }],
+      }),
+      evidence({
+        candidateSha: "b".repeat(40),
+        headSha: "b".repeat(40),
+        githubActions: { ...evidence().githubActions, runId: "302" },
+        selectedTargets: [target],
+        migrations: [{ ...migration, contentSha256: migHash }],
+        canonicalInputs: seedInputs,
+        dependencies: [{ path: helperRel, contentSha256: helperHash }],
+        records: [{ path: target, contentSha256: t1Hash, status: "INTEGRATION_PROOF", outcome: "PASS" }],
+      }),
+    ];
+
+    const runCommand = (args) => {
+      if (args[0] === "run" && args[1] === "list") {
+        return JSON.stringify([{ databaseId: 303, headSha: priorSha, headBranch: "main", status: "completed", conclusion: "success" }]);
+      }
+      const dir = args[args.indexOf("--dir") + 1];
+      fs.writeFileSync(path.join(dir, "supabase-sql.json"), JSON.stringify(aggregatedPrior), "utf8");
+      return "";
+    };
+
+    const reused = tryReuseSqlEvidence({
+      candidateSha,
+      repositoryRoot: root,
+      selectedTargets: [secRel, target],
+      expectedCanonicalInputs: seedInputs,
+      runCommand,
+      verifyGitHubRun,
+    });
+    assert.equal(reused.reused, true);
+    assert.deepEqual(reused.sourceRunIds, ["301", "302"]);
+    const written = JSON.parse(fs.readFileSync(path.join(root, "artifacts/ci/supabase-sql-evidence.json"), "utf8"));
+    assert.equal(Array.isArray(written), true);
+    assert.equal(written.length, 2);
+
+    // Changing the helper invalidates the proof without passing expectedDependencyDigests manually.
+    fs.writeFileSync(helperPath, "export function runLocalPsqlQuery() { return 2; }\n", "utf8");
+    const invalidated = tryReuseSqlEvidence({
+      candidateSha,
+      repositoryRoot: root,
+      selectedTargets: [secRel, target],
+      expectedCanonicalInputs: seedInputs,
+      runCommand,
+      verifyGitHubRun,
+    });
+    assert.equal(invalidated.reused, false);
+    assert.match(invalidated.rejections[0].reason, /transitive proof dependency changed or unattested: e2e\/supabase-local-psql\.mjs/);
+
+    // Workflow wiring check: uncovered_targets must be consumed by the proof execution step.
+    const workflow = fs.readFileSync(path.resolve(process.cwd(), ".github/workflows/supabase-sql-proof.yml"), "utf8");
+    assert.match(workflow, /CMM_SUPABASE_SQL_TARGETS: \$\{\{ steps\.reuse\.outputs\.uncovered_targets \|\| needs\.plan\.outputs\.sql_proof_targets \}\}/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("tryReuseSqlEvidence aggregates disjoint inter-SHA runs and reports uncovered targets fail-closed", () => {

@@ -6,7 +6,8 @@ import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readF
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { verifyGitHubActionsRun } from "./supabase-convergence-gate.mjs";
-import { canonicalProofInputEvidence } from "./supabase-sql-proof-lifecycle.mjs";
+import { canonicalProofInputEvidence, flattenEvidenceSources, sqlProofDependencyEvidence } from "./supabase-sql-proof-lifecycle.mjs";
+import { inventorySqlProofs } from "./run-supabase-sql-proof.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const repository = "maxd4/CleanmyMap";
@@ -29,6 +30,84 @@ function listCurrentMigrations(root) {
     });
 }
 
+function validateSingleSqlSource({
+  source,
+  expectedMigrations,
+  expectedCanonicalInputs,
+  expectedDependencyDigests,
+  verifyGitHubRun,
+}) {
+  if (!source || typeof source !== "object" || Array.isArray(source)) {
+    return { valid: false, reason: "evidence is missing or malformed" };
+  }
+  if (source.schemaVersion !== 2 || source.kind !== "cleanmymap-supabase-sql-evidence" || source.workflow !== "supabase-sql-proof-ephemeral") {
+    return { valid: false, reason: "evidence schema or owner is not canonical" };
+  }
+  if (source.proofMode === "DIAGNOSTIC" || (source.proofMode && source.proofMode !== "PROOF")) {
+    return { valid: false, reason: "evidence proofMode cannot attest reusable SQL proof" };
+  }
+  if (source.provenance !== "COMMITTED_SNAPSHOT" || source.outcome !== "PASS" || !source.candidateSha || source.candidateSha !== source.headSha) {
+    return { valid: false, reason: "evidence is not a PASS for a coherent committed snapshot" };
+  }
+  const provenance = source.githubActions;
+  if (!provenance || provenance.repository !== repository || provenance.workflow !== "supabase-sql-proof-ephemeral" || provenance.ref !== "refs/heads/main" || !/^\d+$/.test(String(provenance.runId ?? ""))) {
+    return { valid: false, reason: "evidence has no canonical GitHub Actions provenance" };
+  }
+  const runCheck = verifyGitHubRun({
+    repository: provenance.repository,
+    workflow: provenance.workflow,
+    ref: provenance.ref,
+    runId: provenance.runId,
+    runAttempt: provenance.runAttempt,
+    candidateSha: source.candidateSha,
+  });
+  if (!runCheck?.ok) return { valid: false, reason: runCheck?.reason ?? "GitHub Actions provenance did not pass" };
+  if (!Array.isArray(source.workflowStages) || requiredStages.some((stage) => {
+    const matches = source.workflowStages.filter((entry) => entry?.stage === stage);
+    return matches.length !== 1 || matches[0].status !== "PASS";
+  })) return { valid: false, reason: "one or more required replay stages are not PASS" };
+  if (!Array.isArray(source.records) || source.records.length === 0 || source.records.some((record) => record?.status !== "INTEGRATION_PROOF" || record?.outcome !== "PASS")) {
+    return { valid: false, reason: "evidence contains a missing or non-PASS proof record" };
+  }
+  if (!Array.isArray(source.migrations) || !Array.isArray(expectedMigrations) || source.migrations.length !== expectedMigrations.length) {
+    return { valid: false, reason: "migration inventory differs from the current candidate" };
+  }
+  const matchesOrderedMigrations = expectedMigrations.every((expected, index) => {
+    const actual = source.migrations[index];
+    return actual?.id === expected.id && actual?.path === expected.path && actual?.contentSha256 === expected.contentSha256;
+  });
+  if (!matchesOrderedMigrations) {
+    return { valid: false, reason: "one or more migration hashes or ordering differ from the current candidate" };
+  }
+  if (Array.isArray(expectedCanonicalInputs) && expectedCanonicalInputs.length > 0) {
+    if (!Array.isArray(source.canonicalInputs)) {
+      return { valid: false, reason: "canonical seed, config, and runner inputs are missing from evidence" };
+    }
+    const actualInputs = new Map(source.canonicalInputs.map((entry) => [entry?.path, entry?.contentSha256]));
+    const changedInput = expectedCanonicalInputs.find((expected) => actualInputs.get(expected.path) !== expected.contentSha256);
+    if (changedInput) {
+      return { valid: false, reason: `canonical proof input changed: ${changedInput.path}` };
+    }
+  }
+  if (expectedDependencyDigests && typeof expectedDependencyDigests === "object" && Object.keys(expectedDependencyDigests).length > 0) {
+    const actualDependencies = new Map(
+      (Array.isArray(source.dependencies) ? source.dependencies : []).map((entry) => [entry?.path, entry?.contentSha256]),
+    );
+    for (const [depPath, expectedSha] of Object.entries(expectedDependencyDigests)) {
+      if (!expectedSha || actualDependencies.get(depPath) !== expectedSha) {
+        return { valid: false, reason: `transitive proof dependency changed or unattested: ${depPath}` };
+      }
+    }
+  }
+  if (source.selectionMode !== "full" && source.selectionMode !== "targeted") {
+    return { valid: false, reason: "SQL proof selection mode is missing" };
+  }
+  if (source.selectionMode === "targeted" && !Array.isArray(source.selectedTargets)) {
+    return { valid: false, reason: "targeted evidence has no canonical target list" };
+  }
+  return { valid: true, runId: String(provenance.runId), sourceCandidateSha: source.candidateSha };
+}
+
 export function validateReusableSqlEvidence({
   evidence,
   candidateSha,
@@ -40,87 +119,79 @@ export function validateReusableSqlEvidence({
   allowPartialTargets = false,
   verifyGitHubRun = verifyGitHubActionsRun,
 } = {}) {
-  if (!evidence || typeof evidence !== "object" || Array.isArray(evidence)) return { valid: false, reason: "evidence is missing or malformed" };
-  if (evidence.schemaVersion !== 2 || evidence.kind !== "cleanmymap-supabase-sql-evidence" || evidence.workflow !== "supabase-sql-proof-ephemeral") {
-    return { valid: false, reason: "evidence schema or owner is not canonical" };
+  let sources;
+  try {
+    sources = flattenEvidenceSources(evidence);
+  } catch {
+    return { valid: false, reason: "evidence exceeds aggregation bounds or is malformed" };
   }
-  if (evidence.proofMode === "DIAGNOSTIC" || (evidence.proofMode && evidence.proofMode !== "PROOF")) {
-    return { valid: false, reason: "evidence proofMode cannot attest reusable SQL proof" };
+  if (sources.length === 0) return { valid: false, reason: "evidence is missing or malformed" };
+
+  const sourceChecks = [];
+  for (const source of sources) {
+    const check = validateSingleSqlSource({
+      source,
+      expectedMigrations,
+      expectedCanonicalInputs,
+      expectedDependencyDigests,
+      verifyGitHubRun,
+    });
+    if (!check.valid) return check;
+    sourceChecks.push(check);
   }
-  if (evidence.provenance !== "COMMITTED_SNAPSHOT" || evidence.outcome !== "PASS" || !evidence.candidateSha || evidence.candidateSha !== evidence.headSha) {
-    return { valid: false, reason: "evidence is not a PASS for a coherent committed snapshot" };
-  }
-  const provenance = evidence.githubActions;
-  if (!provenance || provenance.repository !== repository || provenance.workflow !== "supabase-sql-proof-ephemeral" || provenance.ref !== "refs/heads/main" || !/^\d+$/.test(String(provenance.runId ?? ""))) {
-    return { valid: false, reason: "evidence has no canonical GitHub Actions provenance" };
-  }
-  const runCheck = verifyGitHubRun({
-    repository: provenance.repository,
-    workflow: provenance.workflow,
-    ref: provenance.ref,
-    runId: provenance.runId,
-    runAttempt: provenance.runAttempt,
-    candidateSha: evidence.candidateSha,
-  });
-  if (!runCheck?.ok) return { valid: false, reason: runCheck?.reason ?? "GitHub Actions provenance did not pass" };
-  if (!Array.isArray(evidence.workflowStages) || requiredStages.some((stage) => {
-    const matches = evidence.workflowStages.filter((entry) => entry?.stage === stage);
-    return matches.length !== 1 || matches[0].status !== "PASS";
-  })) return { valid: false, reason: "one or more required replay stages are not PASS" };
-  if (!Array.isArray(evidence.records) || evidence.records.length === 0 || evidence.records.some((record) => record?.status !== "INTEGRATION_PROOF" || record?.outcome !== "PASS")) {
-    return { valid: false, reason: "evidence contains a missing or non-PASS proof record" };
-  }
-  if (!Array.isArray(evidence.migrations) || !Array.isArray(expectedMigrations) || evidence.migrations.length !== expectedMigrations.length) {
-    return { valid: false, reason: "migration inventory differs from the current candidate" };
-  }
-  const matchesOrderedMigrations = expectedMigrations.every((expected, index) => {
-    const actual = evidence.migrations[index];
-    return actual?.id === expected.id && actual?.path === expected.path && actual?.contentSha256 === expected.contentSha256;
-  });
-  if (!matchesOrderedMigrations) {
-    return { valid: false, reason: "one or more migration hashes or ordering differ from the current candidate" };
-  }
-  if (Array.isArray(expectedCanonicalInputs) && expectedCanonicalInputs.length > 0) {
-    if (!Array.isArray(evidence.canonicalInputs)) {
-      return { valid: false, reason: "canonical seed, config, and runner inputs are missing from evidence" };
-    }
-    const actualInputs = new Map(evidence.canonicalInputs.map((entry) => [entry?.path, entry?.contentSha256]));
-    const changedInput = expectedCanonicalInputs.find((expected) => actualInputs.get(expected.path) !== expected.contentSha256);
-    if (changedInput) {
-      return { valid: false, reason: `canonical proof input changed: ${changedInput.path}` };
-    }
-  }
-  if (expectedDependencyDigests && typeof expectedDependencyDigests === "object") {
-    const actualDependencies = new Map(
-      (Array.isArray(evidence.dependencies) ? evidence.dependencies : []).map((entry) => [entry?.path, entry?.contentSha256]),
-    );
-    for (const [depPath, expectedSha] of Object.entries(expectedDependencyDigests)) {
-      if (!expectedSha || actualDependencies.get(depPath) !== expectedSha) {
-        return { valid: false, reason: `transitive proof dependency changed or unattested: ${depPath}` };
+
+  const allRecords = new Map();
+  const allTargets = new Set();
+  for (const source of sources) {
+    const declaredTargets = new Set(source.selectionMode === "full" ? source.records.map((record) => record.path) : source.selectedTargets);
+    for (const record of source.records) {
+      if (declaredTargets.has(record.path)) {
+        allTargets.add(record.path);
+        allRecords.set(record.path, record);
       }
     }
   }
+  const runIds = [...new Set(sourceChecks.map((item) => item.runId))];
+  const sourceCandidateShas = [...new Set(sourceChecks.map((item) => item.sourceCandidateSha))];
+  const totalRecordCount = sources.reduce((sum, source) => sum + source.records.length, 0);
+
   if (!Array.isArray(selectedTargets) || selectedTargets.length === 0) {
-    if (evidence.selectionMode !== "full") return { valid: false, reason: "a full proof can only reuse a full SQL campaign" };
+    if (sources.some((source) => source.selectionMode !== "full")) {
+      return { valid: false, reason: "a full proof can only reuse a full SQL campaign" };
+    }
+    if (expectedTargetDigests && typeof expectedTargetDigests === "object") {
+      const missingFullTargets = Object.entries(expectedTargetDigests)
+        .filter(([targetPath, expectedSha]) => {
+          const record = allRecords.get(targetPath);
+          return !allTargets.has(targetPath) || !record || record.status !== "INTEGRATION_PROOF" || record.outcome !== "PASS" || record.contentSha256 !== expectedSha;
+        })
+        .map(([targetPath]) => targetPath);
+      if (missingFullTargets.length > 0) {
+        return {
+          valid: false,
+          reason: `requested SQL proof targets are not covered by exact PASS records: ${missingFullTargets.join(", ")}`,
+          missingTargets: missingFullTargets,
+        };
+      }
+    }
     return {
       valid: true,
-      reason: `SQL evidence from run ${provenance.runId} (${evidence.candidateSha}) is reusable`,
-      runId: String(provenance.runId),
-      sourceCandidateSha: evidence.candidateSha,
-      targetCandidateSha: candidateSha ?? evidence.candidateSha,
-      recordCount: evidence.records.length,
-      coveredTargets: evidence.records.map((record) => record.path),
+      reason: `SQL evidence from run ${runIds.join(", ")} (${sourceCandidateShas.join(", ")}) is reusable`,
+      runId: runIds.join("+"),
+      runIds,
+      sourceCandidateSha: sourceCandidateShas[0],
+      sourceCandidateShas,
+      targetCandidateSha: candidateSha ?? sourceCandidateShas[0],
+      recordCount: totalRecordCount,
+      coveredTargets: [...allTargets],
     };
   }
-  if (evidence.selectionMode !== "full" && evidence.selectionMode !== "targeted") return { valid: false, reason: "SQL proof selection mode is missing" };
-  if (evidence.selectionMode === "targeted" && !Array.isArray(evidence.selectedTargets)) return { valid: false, reason: "targeted evidence has no canonical target list" };
-  const evidenceTargets = new Set(evidence.selectionMode === "full" ? evidence.records.map((record) => record.path) : evidence.selectedTargets);
-  const records = new Map(evidence.records.map((record) => [record.path, record]));
+
   const coveredTargets = [];
   const missingTargets = [];
   for (const target of selectedTargets) {
-    const record = records.get(target);
-    const matchesTarget = evidenceTargets.has(target)
+    const record = allRecords.get(target);
+    const matchesTarget = allTargets.has(target)
       && record
       && record.status === "INTEGRATION_PROOF"
       && record.outcome === "PASS"
@@ -134,11 +205,13 @@ export function validateReusableSqlEvidence({
   }
   return {
     valid: true,
-    reason: `SQL evidence from run ${provenance.runId} (${evidence.candidateSha}) covers ${coveredTargets.length}/${selectedTargets.length} target(s)`,
-    runId: String(provenance.runId),
-    sourceCandidateSha: evidence.candidateSha,
-    targetCandidateSha: candidateSha ?? evidence.candidateSha,
-    recordCount: evidence.records.length,
+    reason: `SQL evidence from run ${runIds.join(", ")} (${sourceCandidateShas.join(", ")}) covers ${coveredTargets.length}/${selectedTargets.length} target(s)`,
+    runId: runIds.join("+"),
+    runIds,
+    sourceCandidateSha: sourceCandidateShas[0],
+    sourceCandidateShas,
+    targetCandidateSha: candidateSha ?? sourceCandidateShas[0],
+    recordCount: totalRecordCount,
     coveredTargets,
     missingTargets,
   };
@@ -189,7 +262,27 @@ export function tryReuseSqlEvidence({
   }
   const currentMigrations = listCurrentMigrations(root);
   const canonicalInputs = expectedCanonicalInputs ?? canonicalProofInputEvidence(root);
-  const targetDigests = Object.fromEntries(uniqueTargets.map((target) => [target, sha256(readFileSync(path.join(root, target)))]));
+  const fullInventoryTargets = uniqueTargets.length === 0 && existsSync(path.join(root, "apps", "web", "supabase", "tests")) && existsSync(path.join(root, "e2e"))
+    ? inventorySqlProofs(root).map((entry) => entry.path)
+    : [];
+  const targetsForDigests = uniqueTargets.length > 0 ? uniqueTargets : fullInventoryTargets;
+  const targetDigests = Object.fromEntries(targetsForDigests.map((target) => [target, sha256(readFileSync(path.join(root, target)))]));
+  let dependencyDigests = expectedDependencyDigests;
+  if (dependencyDigests === null) {
+    try {
+      const deps = sqlProofDependencyEvidence(targetsForDigests, root);
+      dependencyDigests = Object.fromEntries(deps.map((dep) => [dep.path, dep.contentSha256]));
+    } catch (error) {
+      return {
+        reused: false,
+        partial: false,
+        reusedTargets: [],
+        uncoveredTargets: uniqueTargets,
+        rejections: [{ reason: error instanceof Error ? error.message : "transitive dependency graph incomplete" }],
+        reason: error instanceof Error ? error.message : "transitive dependency graph incomplete",
+      };
+    }
+  }
   let runs;
   try {
     runs = JSON.parse(runCommand([
@@ -229,43 +322,52 @@ export function tryReuseSqlEvidence({
         rejections.push({ runId, reason: "supabase-sql.json not found in artifact" });
         continue;
       }
-      let evidence;
-      try { evidence = JSON.parse(readFileSync(evidenceFile, "utf8")); }
-      catch {
-        rejections.push({ runId, reason: "supabase-sql.json is malformed JSON" });
+      let flattenedSources;
+      try {
+        flattenedSources = flattenEvidenceSources(JSON.parse(readFileSync(evidenceFile, "utf8")));
+      } catch {
+        rejections.push({ runId, reason: "supabase-sql.json is malformed or exceeds bounds" });
         continue;
       }
       const remainingTargets = uniqueTargets.length > 0
         ? uniqueTargets.filter((target) => !coveredTargets.has(target))
         : [];
       const validation = validateReusableSqlEvidence({
-        evidence,
+        evidence: flattenedSources,
         candidateSha,
         selectedTargets: remainingTargets,
         expectedMigrations: currentMigrations,
-        expectedTargetDigests: targetDigests,
+        expectedTargetDigests: Object.keys(targetDigests).length > 0 ? targetDigests : undefined,
         expectedCanonicalInputs: canonicalInputs,
-        expectedDependencyDigests,
+        expectedDependencyDigests: dependencyDigests,
         allowPartialTargets: uniqueTargets.length > 0,
         verifyGitHubRun,
       });
       if (!validation.valid) {
-        rejections.push({ runId, sourceCandidateSha: evidence?.candidateSha ?? null, reason: validation.reason });
+        rejections.push({
+          runId,
+          sourceCandidateSha: flattenedSources[0]?.candidateSha ?? null,
+          reason: validation.reason,
+        });
         continue;
       }
       if (uniqueTargets.length === 0) {
         const destination = path.join(root, "artifacts", "ci", "supabase-sql-evidence.json");
         const destinationDirectory = path.dirname(destination);
         if (!existsSync(destinationDirectory)) mkdirSync(destinationDirectory, { recursive: true });
-        copyFileSync(evidenceFile, destination);
+        writeFileSync(
+          destination,
+          JSON.stringify(flattenedSources.length === 1 ? flattenedSources[0] : flattenedSources, null, 2),
+          "utf8",
+        );
         return {
           reused: true,
           partial: false,
           reusedTargets: validation.coveredTargets,
           uncoveredTargets: [],
           runId: validation.runId,
-          sourceRunIds: [validation.runId],
-          sourceCandidateShas: [validation.sourceCandidateSha],
+          sourceRunIds: validation.runIds ?? [validation.runId],
+          sourceCandidateShas: validation.sourceCandidateShas ?? [validation.sourceCandidateSha],
           recordCount: validation.recordCount,
           rejections,
           reason: validation.reason,
@@ -274,9 +376,9 @@ export function tryReuseSqlEvidence({
       const newlyCovered = (validation.coveredTargets ?? []).filter((target) => !coveredTargets.has(target));
       if (newlyCovered.length === 0) continue;
       for (const target of newlyCovered) coveredTargets.add(target);
-      reusedEvidences.push(evidence);
-      sourceRunIds.push(validation.runId);
-      sourceCandidateShas.push(validation.sourceCandidateSha);
+      reusedEvidences.push(...flattenedSources);
+      sourceRunIds.push(...(validation.runIds ?? [validation.runId]));
+      sourceCandidateShas.push(...(validation.sourceCandidateShas ?? [validation.sourceCandidateSha]));
       totalRecordCount += validation.recordCount;
 
       const uncovered = uniqueTargets.filter((target) => !coveredTargets.has(target));

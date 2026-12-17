@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import path, { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 export const WORKFLOW_STAGES = ["bootstrap", "dbReset", "migrations", "seed", "schemaSeedValidation", "sqlProofRunner"];
 export const CANONICAL_PROOF_INPUTS = [
@@ -19,6 +20,96 @@ export function canonicalProofInputEvidence(root = resolve(fileURLToPath(new URL
     path: file,
     contentSha256: createHash("sha256").update(readFileSync(resolve(root, file), "utf8").replace(/\r\n/g, "\n")).digest("hex"),
   }));
+}
+
+const JS_EXTENSIONS = [".mjs", ".js", ".cjs", ".mts", ".ts", ".cts", ".json"];
+
+function resolveRelativeFile(importer, specifier, root) {
+  if (!specifier.startsWith(".")) return null;
+  const basePath = path.resolve(root, path.dirname(importer), specifier);
+  const candidates = [
+    basePath,
+    ...JS_EXTENSIONS.map((ext) => `${basePath}${ext}`),
+    ...JS_EXTENSIONS.map((ext) => path.join(basePath, `index${ext}`)),
+  ];
+  const resolved = candidates.find((candidate) => existsSync(candidate) && statSync(candidate).isFile());
+  if (!resolved) throw new Error(`Unresolved local SQL proof dependency '${specifier}' from ${importer}`);
+  const relative = path.relative(root, resolved).replaceAll("\\", "/");
+  if (relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)) {
+    throw new Error(`SQL proof dependency escapes repository from ${importer}: ${specifier}`);
+  }
+  return relative;
+}
+
+export function sqlProofDependencyEvidence(
+  targetPaths = [],
+  root = resolve(fileURLToPath(new URL("../..", import.meta.url))),
+) {
+  const visited = new Set();
+  const dependencies = new Map();
+  const queue = [...new Set((targetPaths ?? []).map((item) => String(item).replaceAll("\\", "/")).filter(Boolean))];
+  const targetSet = new Set(queue);
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (visited.has(current)) continue;
+    visited.add(current);
+    const fullPath = resolve(root, current);
+    if (!existsSync(fullPath) || !statSync(fullPath).isFile()) continue;
+    if (!targetSet.has(current)) {
+      dependencies.set(current, createHash("sha256").update(readFileSync(fullPath)).digest("hex"));
+    }
+    if (/\.(?:[cm]?[jt]sx?)$/i.test(current)) {
+      const sourceText = readFileSync(fullPath, "utf8");
+      const source = ts.createSourceFile(current, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+      const visit = (node) => {
+        if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+          const dep = resolveRelativeFile(current, node.moduleSpecifier.text, root);
+          if (dep && !visited.has(dep)) queue.push(dep);
+        } else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === "require"))) {
+          const arg = node.arguments[0];
+          if (!arg || !ts.isStringLiteral(arg)) throw new Error(`Dynamic local SQL proof dependency cannot be classified in ${current}`);
+          const dep = resolveRelativeFile(current, arg.text, root);
+          if (dep && !visited.has(dep)) queue.push(dep);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
+    } else if (/\.sql$/i.test(current)) {
+      const sqlText = readFileSync(fullPath, "utf8");
+      for (const match of sqlText.matchAll(/^\s*\\ir?\s+([^\s;]+)/gm)) {
+        const specifier = match[1].replace(/^['"]|['"]$/g, "");
+        if (specifier.startsWith(":")) throw new Error(`Dynamic psql include in ${current}`);
+        const normalizedSpec = specifier.startsWith(".") ? specifier : `./${specifier}`;
+        const dep = resolveRelativeFile(current, normalizedSpec, root);
+        if (dep && !visited.has(dep)) queue.push(dep);
+      }
+    }
+  }
+
+  return [...dependencies.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, "en"))
+    .map(([filePath, contentSha256]) => ({ path: filePath, contentSha256 }));
+}
+
+export function flattenEvidenceSources(evidence, maxSources = 100) {
+  const result = [];
+  const stack = Array.isArray(evidence) ? [...evidence] : [evidence];
+  while (stack.length > 0) {
+    const item = stack.shift();
+    if (Array.isArray(item)) {
+      if (result.length + item.length + stack.length > maxSources) {
+        throw new Error("SQL_EVIDENCE_FLATTEN_LIMIT_EXCEEDED");
+      }
+      stack.unshift(...item);
+    } else if (item !== undefined) {
+      result.push(item);
+      if (result.length > maxSources) {
+        throw new Error("SQL_EVIDENCE_FLATTEN_LIMIT_EXCEEDED");
+      }
+    }
+  }
+  return result;
 }
 
 export function stageRecord(stage, status = "NOT_RUN", extra = {}) {
@@ -105,7 +196,7 @@ export function createEvidenceReport(candidate, { inventorySqlProofs, prioritize
         runAttempt: String(env.GITHUB_RUN_ATTEMPT ?? "").trim(),
       }
     : null;
-  return { schemaVersion: 2, kind: "cleanmymap-supabase-sql-evidence", proofMode: "PROOF", candidateSha: candidate, headSha: candidate, provenance: "COMMITTED_SNAPSHOT", workflow: "supabase-sql-proof-ephemeral", ...(githubActions ? { githubActions } : {}), outcome: "NOT_RUN", canonicalInputs: canonicalProofInputEvidence(), migrations: migrationEvidence(), records, workflowStages: WORKFLOW_STAGES.map((stage) => stageRecord(stage)) };
+  return { schemaVersion: 2, kind: "cleanmymap-supabase-sql-evidence", proofMode: "PROOF", candidateSha: candidate, headSha: candidate, provenance: "COMMITTED_SNAPSHOT", workflow: "supabase-sql-proof-ephemeral", ...(githubActions ? { githubActions } : {}), outcome: "NOT_RUN", canonicalInputs: canonicalProofInputEvidence(), dependencies: sqlProofDependencyEvidence(records.map((record) => record.path)), migrations: migrationEvidence(), records, workflowStages: WORKFLOW_STAGES.map((stage) => stageRecord(stage)) };
 }
 
 export function initializeWorkflowEvidence({ candidateSha, createEvidenceReport, writeReport }) {

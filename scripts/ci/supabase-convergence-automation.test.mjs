@@ -144,6 +144,27 @@ test("findProof aggregates disjoint compatible runs and rejects invalid or misma
       readMigrations: () => [{ id: "20261130000002", path: migPath, riskClass: "SENSITIVE" }],
       buildDigests: () => ({ digests: {}, missingFiles: [], missingProofDeclarations: ["20261130000002"] }),
     }), /PROOF_INPUTS_MISSING/);
+
+    const nestedResult = findProof({ pending: ["20261130000002"] }, workDir, {
+      readMigrations: () => [{ id: "20261130000002", path: migPath, riskClass: "SENSITIVE" }],
+      buildDigests: () => ({ digests, missingFiles: [], missingProofDeclarations: [] }),
+      listRuns: () => [
+        { databaseId: 204, status: "completed", conclusion: "success" },
+        { databaseId: 205, status: "completed", conclusion: "success" },
+      ],
+      downloadRun: (runId, dest) => {
+        const targetFile = path.join(dest, "supabase-sql.json");
+        const payload = runId === 204 ? [runArtifacts["202"]] : runArtifacts["203"];
+        fs.writeFileSync(targetFile, JSON.stringify(payload), "utf8");
+        return targetFile;
+      },
+      validate: (args) => validateEphemeralEvidence({ ...args, verifyGitHubRun: () => ({ ok: true }) }),
+    });
+    assert.ok(nestedResult);
+    const flattened = JSON.parse(fs.readFileSync(nestedResult.file, "utf8"));
+    assert.equal(Array.isArray(flattened), true);
+    assert.equal(flattened.length, 2);
+    assert.equal(Array.isArray(flattened[0]), false);
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
   }
