@@ -32,6 +32,7 @@ export function runMobileCoverage({
   npmCliPath = process.env.npm_execpath,
   platform = process.platform,
   nodeExecutable = process.execPath,
+  measure = false,
   candidateIdentity = ({ repositoryRoot: root, scope }) => {
     const candidate = resolveCoverageCandidate({ repositoryRoot: root });
     return assertCoverageCandidateIdentity({
@@ -57,12 +58,12 @@ export function runMobileCoverage({
   } else {
     delete executionEnvironment.CMM_COVERAGE_CANDIDATE_IDENTITY;
   }
-  const coverageEnabled = coveragePolicy.suspension?.active !== true;
+  const coverageEnabled = coveragePolicy.suspension?.active !== true || measure;
   const useNodeForNpmCli = platform === "win32" && typeof npmCliPath === "string" && npmCliPath.length > 0;
   const npmCommand = useNodeForNpmCli ? nodeExecutable : npmExecutable;
   const npmPrefix = useNodeForNpmCli ? [npmCliPath] : [];
   console.log(`COVERAGE_CANDIDATE_PREFLIGHT: ${identity?.verified ? "PASS" : "DIAGNOSTIC_WORKTREE_LIVE"} (mobile)`);
-  console.log(`MOBILE_COVERAGE_MODE: ${coverageEnabled ? "ENFORCE" : "SUSPENDED"}`);
+  console.log(`MOBILE_COVERAGE_MODE: ${coveragePolicy.suspension?.active !== true ? "ENFORCE" : measure ? "INFORMATIVE_MEASURE" : "SUSPENDED"}`);
 
   const tests = run(spawn, npmCommand, [
     ...npmPrefix,
@@ -79,5 +80,6 @@ export function runMobileCoverage({
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   prepareHeavyArtifactBudget({ root: repositoryRoot });
-  process.exitCode = runMobileCoverage();
+  const measure = process.argv.includes("--measure") || process.argv.includes("--informative");
+  process.exitCode = runMobileCoverage({ measure });
 }

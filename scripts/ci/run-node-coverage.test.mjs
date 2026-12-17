@@ -175,3 +175,19 @@ test("Node behavioral test failures remain blocking during the V8 suspension", (
     npmExecutable: "npm-test",
   }), 2);
 });
+
+test("Node informative --measure mode produces coverage and proof even during suspension", () => {
+  const calls = [];
+  assert.equal(runNodeCoverage({
+    spawn: (executable, args) => { calls.push({ executable, args }); return { status: 0 }; },
+    candidateIdentity: () => null,
+    coveragePolicy: { suspension: { active: true } },
+    measure: true,
+    c8Executable: "c8-test",
+    npmExecutable: "npm-test",
+    nodeExecutable: "node-test",
+  }), 0);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].executable, "c8-test");
+  assert.deepEqual(calls[1], { executable: "node-test", args: ["scripts/checks/write-coverage-publication-proof.mjs", "--scope=node"] });
+});

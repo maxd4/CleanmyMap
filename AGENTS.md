@@ -57,7 +57,12 @@ sans créer de workflow parallèle ni assouplir `R01`–`R06` :
    `migré`, `déployé` et `réceptionné` ; ne jamais considérer une preuve
    complémentaire suspendue (`SUSPENDED / NOT_RUN`, dont la suspension E2E)
    comme un blocage de clôture `DEVELOPMENT` ; ne pas clôturer un objectif
-   réellement incomplet.
+   réellement incomplet. Pour tout lot runtime, ne jamais déclarer `TERMINE`
+   ou `réceptionné` si les objectifs de tests ciblés, la couverture par
+   fichier et les preuves discriminantes définis dans
+   [`testing-quality-coverage.md`](documentation/development/testing-quality-coverage.md)
+   ne sont pas atteints : publier progressivement les corrections conformes,
+   mais maintenir le verdict `PARTIEL` tant que la réception reste insatisfaite.
 
 Comprendre le besoin et le flux concerné,
 puis apporter le changement cohérent le plus petit qui le réalise. Ne pas
@@ -179,13 +184,17 @@ appartiennent. `FULL` est réservé aux audits globaux explicitement demandés.
 validations runtime complémentaires ne conditionnent pas la publication Git;
 aucun d'eux n'est prérequis au push.
 
-Tout prompt correctif ChatGPT rédigé après une revue de commits et visant le
-runtime exige un renforcement substantiel des tests sur le périmètre directement
-concerné, au-delà du scénario de régression initial. Le prompt demande les
-mesures avant/après, les scénarios métier et les lacunes résiduelles selon
-[`testing-quality-coverage.md`](documentation/development/testing-quality-coverage.md).
-Cette exigence ne transforme pas les corrections documentaires en tests runtime
-artificiels et ne réactive pas l'enforcement suspendu.
+Toute création ou modification runtime (y compris suite à une revue de commits,
+quel que soit l'agent — ChatGPT, Codex, Gemini ou autre) suit la boucle
+obligatoire de développement, de tests discriminants et de réception par fichier
+définie dans
+[`testing-quality-coverage.md`](documentation/development/testing-quality-coverage.md)
+et contrôlable via `npm run check:reception`. La publication Git reste non
+bloquée par les seuils numériques tant que `COVERAGE_ENFORCEMENT_SUSPENDED`
+vaut `true`, mais la clôture `TERMINE` / `réceptionné` exige l'atteinte des
+objectifs par fichier, des scénarios comportementaux applicables et des
+preuves discriminantes sans compensation par moyenne globale. Les corrections
+exclusivement documentaires restent exemptées de tests runtime artificiels.
 
 ### R04 — Contrats et documentation
 
@@ -523,6 +532,9 @@ publié selon `documentation/operations/runbook-deploiement.md`; il ne requiert
 pas le pipeline local DEPLOY. Aucun déploiement ne découle d'un push seul.
 
 La suspension actuelle de l'enforcement V8 reste définie par
-`COVERAGE_ENFORCEMENT_SUSPENDED` dans `scripts/checks/coverage-policy.mjs`.
-Ne pas modifier seuils, baselines, exclusions ou règles de sécurité pour faire
-passer un lot.
+`COVERAGE_ENFORCEMENT_SUSPENDED` dans `scripts/checks/coverage-policy.mjs`
+(`true` par défaut, sans bloquer la publication Git). Cette suspension ne
+dispense jamais des objectifs de réception par fichier ni du contrôle
+`npm run check:reception` pour déclarer un lot runtime `TERMINE` ou
+`réceptionné`. Ne pas modifier seuils, baselines, exclusions ou règles de
+sécurité pour faire passer un lot.

@@ -55,6 +55,41 @@ export const COVERAGE_RISK_FAMILIES = Object.freeze({
   }),
 });
 
+export const NODE_PYTHON_RISK_FAMILIES = Object.freeze({
+  "security-authz-integrity": Object.freeze({
+    label: "Sécurité, AuthZ, intégrité des données et preuves",
+    minimum: Object.freeze({ statements: 90, lines: 90, branches: 80, functions: 90 }),
+    target: Object.freeze({ statements: 90, lines: 90, branches: 80, functions: 90 }),
+  }),
+  "ci-migrations-publication": Object.freeze({
+    label: "CI, migrations, publication et gates critiques",
+    minimum: Object.freeze({ statements: 90, lines: 90, branches: 80, functions: 90 }),
+    target: Object.freeze({ statements: 90, lines: 90, branches: 80, functions: 90 }),
+  }),
+  "business-api-persistence": Object.freeze({
+    label: "Métier, API et persistance",
+    minimum: Object.freeze({ statements: 80, lines: 80, branches: 70, functions: 80 }),
+    target: Object.freeze({ statements: 80, lines: 80, branches: 70, functions: 80 }),
+  }),
+  "other-node-python": Object.freeze({
+    label: "Autres modules Node et Python",
+    minimum: Object.freeze({ statements: 80, lines: 80, branches: 75, functions: 80 }),
+    target: Object.freeze({ statements: 80, lines: 80, branches: 75, functions: 80 }),
+  }),
+  "ui-presentational": Object.freeze({
+    label: "UI présentative",
+    minimum: Object.freeze({ statements: 70, lines: 70, branches: 70, functions: 70 }),
+    target: Object.freeze({ statements: 70, lines: 70, branches: 70, functions: 70 }),
+  }),
+});
+
+export const PYTHON_MEASURABLE_METRICS = Object.freeze(["lines", "branches"]);
+
+export function getApplicableCoverageMetrics(scope = "web") {
+  if (scope === "python") return PYTHON_MEASURABLE_METRICS;
+  return COVERAGE_METRICS;
+}
+
 const COVERAGE_ENFORCEMENT_SCHEMA_VERSION = 2;
 
 // Single version-controlled switch for the temporary repository-wide pause.
@@ -358,6 +393,94 @@ const COVERAGE_RISK_CLASSIFICATION_RULES = Object.freeze([
 // `requires-risk-qualification` attribution in classifyCoverageFile().
 const COVERAGE_RISK_CLASSIFICATION_REQUIRED_REASONS = Object.freeze({});
 
+const NODE_RISK_CLASSIFICATION_RULES = Object.freeze([
+  Object.freeze({
+    domain: "security-authz-integrity",
+    patterns: Object.freeze([
+      "scripts/checks/coverage-policy.mjs",
+      "scripts/checks/coverage-evidence.mjs",
+      "scripts/checks/reception-gate.mjs",
+      "scripts/checks/check-reception.mjs",
+      "scripts/checks/check-agent-governance.mjs",
+      "scripts/checks/check-documentation-governance.mjs",
+      "scripts/ci/behavioral-validation-proof.mjs",
+      "scripts/ci/coverage-publication.mjs",
+      "scripts/ci/remote-commit-attribution.mjs",
+      "scripts/ci/publish-commit-attribution.mjs",
+      "scripts/ci/publish-main.mjs",
+      "scripts/ci/recover-unpublished-chain.mjs",
+      "scripts/ci/validation-evidence.mjs",
+      "scripts/audits/audit-clerk-supabase.mjs",
+      "apps/web/scripts/supabase-security-advisors.mjs",
+    ]),
+    regexes: Object.freeze([
+      /(?:^|\/)(?:security|auth|authz|secret|rls|sql-proof|clerk|e2e-artifact-security)/i,
+    ]),
+  }),
+  Object.freeze({
+    domain: "ui-presentational",
+    patterns: Object.freeze([
+      "scripts/design/",
+    ]),
+  }),
+  Object.freeze({
+    domain: "ci-migrations-publication",
+    patterns: Object.freeze([
+      "scripts/ci/",
+      "scripts/checks/",
+      "apps/web/scripts/supabase-",
+      "apps/web/scripts/vercel-",
+      "apps/web/scripts/restore-actions-backup.mjs",
+      "apps/web/scripts/smoke-tests.mjs",
+    ]),
+  }),
+  Object.freeze({
+    domain: "business-api-persistence",
+    patterns: Object.freeze([
+      "scripts/reports/",
+      "scripts/data/",
+      "scripts/audits/",
+      "apps/web/scripts/",
+    ]),
+  }),
+]);
+
+const PYTHON_RISK_CLASSIFICATION_RULES = Object.freeze([
+  Object.freeze({
+    domain: "security-authz-integrity",
+    patterns: Object.freeze([
+      "src/security_utils.py",
+      "src/config.py",
+      "src/logging_utils.py",
+    ]),
+    regexes: Object.freeze([
+      /(?:^|\/)(?:security|auth|authz|secret)/i,
+    ]),
+  }),
+  Object.freeze({
+    domain: "ci-migrations-publication",
+    patterns: Object.freeze([
+      "scripts/",
+    ]),
+  }),
+  Object.freeze({
+    domain: "business-api-persistence",
+    patterns: Object.freeze([
+      "src/database.py",
+      "src/data_loader.py",
+      "src/data_quality.py",
+      "src/analytics.py",
+      "src/mailer.py",
+      "src/main.py",
+      "src/posthog_client.py",
+      "src/predictive_ai.py",
+      "src/report_generator.py",
+      "src/models/",
+      "src/maintenance/",
+    ]),
+  }),
+]);
+
 const COVERAGE_RISK_POLICY_VERSION = 2;
 export const COVERAGE_UNCLASSIFIED_RISK_DOMAIN = "unclassified";
 export const COVERAGE_RISK_POLICY_FINGERPRINT = createHash("sha256")
@@ -471,6 +594,26 @@ const COVERAGE_SCOPES = Object.freeze({
     scope: MOBILE_COVERAGE_SCOPE,
     domains: Object.freeze({}),
     fingerprint: MOBILE_COVERAGE_SCOPE_FINGERPRINT,
+    riskPolicyFingerprint: null,
+  }),
+  node: Object.freeze({
+    root: ".",
+    scope: Object.freeze({
+      include: ["scripts/**/*.{js,mjs,cjs,ts,mts,cts}", "apps/web/scripts/**/*.{js,mjs,cjs,ts,mts,cts}"],
+      exclude: ["**/*.test.*", "**/coverage/**"],
+    }),
+    domains: Object.freeze({}),
+    fingerprint: null,
+    riskPolicyFingerprint: null,
+  }),
+  python: Object.freeze({
+    root: "maintenance/python",
+    scope: Object.freeze({
+      include: ["src/**/*.py", "scripts/**/*.py"],
+      exclude: ["tests/**", "**/__pycache__/**", "src/fixtures/**"],
+    }),
+    domains: Object.freeze({}),
+    fingerprint: null,
     riskPolicyFingerprint: null,
   }),
 });
@@ -591,7 +734,8 @@ function metricValue(metric, key, label) {
 
 function normalizeCoveragePath(file, scope = "web") {
   const sourceRoot = getCoverageScope(scope).root;
-  return normalizeCoverageSourcePath(file, { sourceRoot }).slice(sourceRoot.length + 1);
+  const canonical = normalizeCoverageSourcePath(file, { sourceRoot });
+  return sourceRoot === "." ? canonical : canonical.slice(sourceRoot.length + 1);
 }
 
 function normalizedSummary(summary, scope = "web") {
@@ -599,14 +743,35 @@ function normalizedSummary(summary, scope = "web") {
   return normalizeCoverageSummarySources(summary, { sourceRoot });
 }
 
-function riskMatches(normalizedPath) {
-  return COVERAGE_RISK_CLASSIFICATION_RULES.flatMap(({ domain, patterns }) => patterns
-    .filter((pattern) => normalizedPath.startsWith(pattern))
-    .map((pattern) => ({ domain, pattern })));
+function riskMatches(normalizedPath, rules = COVERAGE_RISK_CLASSIFICATION_RULES) {
+  return rules.flatMap(({ domain, patterns = [], regexes = [] }) => {
+    const prefixMatches = patterns
+      .filter((pattern) => normalizedPath.startsWith(pattern))
+      .map((pattern) => ({ domain, pattern }));
+    if (prefixMatches.length > 0) return prefixMatches;
+    return regexes
+      .filter((regex) => regex.test(normalizedPath))
+      .map((regex) => ({ domain, pattern: regex.source }));
+  });
 }
 
 export function classifyCoverageFile(file, { scope = "web" } = {}) {
   const normalizedPath = normalizeCoveragePath(file, scope);
+  if (scope === "node" || scope === "python") {
+    const rules = scope === "node" ? NODE_RISK_CLASSIFICATION_RULES : PYTHON_RISK_CLASSIFICATION_RULES;
+    const matches = riskMatches(normalizedPath, rules);
+    const primary = matches[0] ?? { domain: "other-node-python", pattern: null };
+    return {
+      scope,
+      normalizedPath,
+      domain: primary.domain,
+      pattern: primary.pattern,
+      attribution: primary.pattern ? "ordered-primary-prefix" : "default-runtime-fallback",
+      classificationStatus: "QUALIFIED",
+      qualificationReason: null,
+      matches,
+    };
+  }
   if (scope !== "web") {
     return {
       scope,
@@ -732,6 +897,21 @@ const APP_ROUTER_ENTRYPOINTS = new Set([
 
 export function isInstrumentableCoveragePath(file, { scope = "web" } = {}) {
   const normalized = normalizeCoveragePath(file, scope);
+  if (scope === "python") {
+    if (!normalized.endsWith(".py")) return false;
+    if (!(normalized.startsWith("src/") || normalized.startsWith("scripts/"))) return false;
+    if (normalized.startsWith("src/fixtures/") || normalized.includes("/__pycache__/")) return false;
+    const basename = normalized.split("/").at(-1);
+    if (basename.startsWith("test_") || basename.endsWith("_test.py")) return false;
+    return true;
+  }
+  if (scope === "node") {
+    if (!/\.(?:js|mjs|cjs|ts|mts|cts)$/.test(normalized)) return false;
+    if (!(normalized.startsWith("scripts/") || normalized.startsWith("apps/web/scripts/"))) return false;
+    if (/\.test\.(?:js|mjs|cjs|ts|mts|cts)$/.test(normalized) || normalized.includes("/__tests__/")) return false;
+    if (normalized.startsWith("scripts/coverage/") || normalized.startsWith("apps/web/scripts/coverage/")) return false;
+    return true;
+  }
   if (!/\.(?:js|jsx|ts|tsx)$/.test(normalized)) return false;
   if (scope === "web") {
     if (!normalized.startsWith("src/")) return false;
@@ -754,14 +934,21 @@ export function evaluateCandidateFileCoverage(summary, candidateFiles, { scope =
   const selected = [...new Set(candidateFiles.map((file) => normalizeCoveragePath(file, scope))) ]
     .filter((file) => isInstrumentableCoveragePath(file, { scope }))
     .sort((a, b) => a.localeCompare(b, "en"));
+  const scopeRoot = getCoverageScope(scope).root;
+  const families = scope === "node" || scope === "python"
+    ? NODE_PYTHON_RISK_FAMILIES
+    : COVERAGE_RISK_FAMILIES;
+  const applicableMetrics = getApplicableCoverageMetrics(scope);
   const assessments = [];
   for (const file of selected) {
-    const canonicalFile = `${getCoverageScope(scope).root}/${file}`;
+    const canonicalFile = scopeRoot === "." ? file : `${scopeRoot}/${file}`;
     const row = canonicalSummary[canonicalFile];
     const classification = classifyCoverageFile(file, { scope });
-    const minimum = classification.domain === COVERAGE_UNCLASSIFIED_RISK_DOMAIN
-      ? COVERAGE_RISK_FAMILIES["new-code-non-critical"].minimum
-      : COVERAGE_RISK_FAMILIES[classification.domain]?.minimum;
+    const minimum = scope === "mobile"
+      ? COVERAGE_ENFORCEMENT_POLICY.scopes.mobile.minimum
+      : classification.domain === COVERAGE_UNCLASSIFIED_RISK_DOMAIN
+        ? families["new-code-non-critical"].minimum
+        : families[classification.domain]?.minimum;
     if (!row || !minimum) {
       assessments.push({ file, domain: classification.domain, status: "NOT_MEASURED", reason: !row ? "FILE_MISSING_FROM_REPORT" : "RISK_POLICY_MISSING" });
       continue;
@@ -770,6 +957,10 @@ export function evaluateCandidateFileCoverage(summary, candidateFiles, { scope =
     const metrics = {};
     const toleratedMetrics = [];
     for (const metric of COVERAGE_METRICS) {
+      if (!applicableMetrics.includes(metric)) {
+        metrics[metric] = { status: "NOT_MEASURED", reason: scope === "python" ? "COBERTURA_METRIC_NOT_PUBLISHED" : "METRIC_NOT_APPLICABLE" };
+        continue;
+      }
       const record = row[metric];
       const threshold = minimum[metric];
       if (threshold === null || threshold === undefined) {

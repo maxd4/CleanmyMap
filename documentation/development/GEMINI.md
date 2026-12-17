@@ -47,7 +47,7 @@ Appliquer la séquence canonique d'[`AGENTS.md`](../../AGENTS.md) (`R01`) et de 
 2. **IMPLEMENTATION** : livrer le lot complet (code, consommateurs, contrats AuthZ, tests positifs/négatifs et documentation `CURRENT` impactée). En SQL, vérifier signatures, types, contraintes, triggers, grants et fixtures avant modification (`apps/web/supabase/AGENTS.md`).
 3. **VALIDATION** : exécuter les validations discriminantes du domaine et de ses frontières sur le candidat exact (`DEVELOPMENT` par défaut ; `FULL` uniquement sur demande explicite). Distinguer tests statiques, unitaires/comportementaux et preuves d'intégration.
 4. **PUBLICATION** : committer avec une intention préalable (`prepareCommitAttributionIntent`, trailer `CleanMyMap-Attribution-Intent`, `finalizeCommitAttribution`) dans un index isolé sans `git add -A`, puis publier immédiatement via `npm run publish:main`. Vérifier la présence des commits attribués sur `origin/main` et consulter les résultats CI du SHA publié.
-5. **CLOTURE** : distinguer explicitement `implémenté`, `committé`, `publié`, `validé`, `migré`, `déployé` et `réceptionné`. Ne clôturer que lorsque la `STOP CONDITION` est satisfaite.
+5. **CLOTURE** : distinguer explicitement `implémenté`, `committé`, `publié`, `validé`, `migré`, `déployé` et `réceptionné`. Ne clôturer `TERMINE` / `réceptionné` que lorsque la `STOP CONDITION` et la réception par fichier ([`testing-quality-coverage.md`](testing-quality-coverage.md), `npm run check:reception`) sont satisfaites ; sinon maintenir `PARTIEL` malgré une publication Git conforme.
 
 ---
 

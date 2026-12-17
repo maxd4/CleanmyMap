@@ -246,11 +246,13 @@ commodité.
   d'entrée ; ne pas écrire d'abord un composant monolithique en prévoyant un
   chantier de découpage ultérieur ;
 - si aucune frontière naturelle n'est démontrée, conserver l'extension dans
-  l'owner existant ; chaque fichier runtime instrumentable modifié doit avoir
-  des tests comportementaux utiles selon `AGENTS.md` et
-  `documentation/development/testing-quality-coverage.md`. Jusqu'à nouvel
-  ordre, V8 reste informatif et une insuffisance n'impose pas de tests
-  supplémentaires avant publication ; aucun seuil n'est réduit.
+  l'owner existant ; chaque fichier runtime instrumentable modifié doit respecter
+  la boucle obligatoire de tests et les objectifs de réception définis dans
+  `AGENTS.md` et `documentation/development/testing-quality-coverage.md`.
+  `COVERAGE_ENFORCEMENT_SUSPENDED` reste à `true` et ne bloque pas la
+  publication Git, mais la clôture `TERMINE` / `réceptionné` exige l'atteinte
+  des objectifs par fichier et des preuves comportementales (sinon `PARTIEL`) ;
+  aucun seuil n'est réduit.
 
 La modularisation utile fait partie de l'implémentation de la fonctionnalité ;
 elle n'est pas un chantier facultatif à reporter après livraison lorsque les

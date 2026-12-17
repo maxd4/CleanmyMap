@@ -56,16 +56,19 @@ lots `DEVELOPMENT`, leur publication ou la convergence Supabase. Conserver les
 échecs observés et renforcer les tests comportementaux rapides ainsi que les
 preuves impératives de sécurité et d'intégrité.
 
-Lorsqu'une revue de commits conduit ChatGPT à rédiger un prompt correctif qui
-touche au runtime, ce prompt rend obligatoire un renforcement substantiel des
-tests au-delà du scénario de régression. Il demande de couvrir le périmètre
-directement concerné, y compris les fonctions et branches préexistantes,
-owners, dépendances et consommateurs pertinents, puis de rapporter les mesures
-comparables avant/après et les lacunes restantes selon
-[`testing-quality-coverage.md`](documentation/development/testing-quality-coverage.md).
-Le prompt respecte les politiques distinctes Web, Mobile, Node et Python ainsi
-que la suspension de l'enforcement. Une correction exclusivement documentaire
-reste exemptée de tests runtime artificiels.
+Pour toute création ou modification runtime (y compris un prompt correctif
+rédigé après revue de commits), appliquer la boucle obligatoire de tests et
+les objectifs de réception par fichier définis dans `AGENTS.md` et
+[`testing-quality-coverage.md`](documentation/development/testing-quality-coverage.md),
+vérifiables via `npm run check:reception`. Ne jamais s'arrêter au seul scénario
+de régression initial : couvrir les fonctions, branches, conditions, transitions,
+owners, dépendances, consommateurs et chemins préexistants insuffisamment testés
+du périmètre directement concerné, avec preuves discriminantes et mesures
+avant/après par fichier (numérateurs/dénominateurs). La suspension
+`COVERAGE_ENFORCEMENT_SUSPENDED = true` préserve la publication Git non bloquée,
+mais interdit de déclarer `TERMINE` ou `réceptionné` tant que les objectifs de
+réception ne sont pas atteints (maintenir `PARTIEL`). Une correction
+exclusivement documentaire reste exemptée de tests runtime artificiels.
 
 ## Contribution et coordination
 

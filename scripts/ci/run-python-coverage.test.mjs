@@ -156,3 +156,19 @@ test("Python coverage carries the verified candidate identity through publicatio
   assert.equal(runPythonCoverage({ spawn, candidateIdentity: () => identity, pythonExecutable: "python-test", nodeExecutable: "node-test" }), 0);
   assert.equal(JSON.parse(calls[0].options.env.CMM_COVERAGE_CANDIDATE_IDENTITY).sourceTreeSha, identity.sourceTreeSha);
 });
+
+test("Python informative --measure mode produces coverage.xml and proof even during suspension", () => {
+  const calls = [];
+  assert.equal(runPythonCoverage({
+    spawn: (executable, args) => { calls.push({ executable, args }); return { status: 0 }; },
+    pythonExecutable: "python-test",
+    nodeExecutable: "node-test",
+    candidateIdentity: () => null,
+    coveragePolicy: { suspension: { active: true } },
+    measure: true,
+  }), 0);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(calls[0], pythonCoverageCommands({ pythonExecutable: "python-test" })[0]);
+  assert.deepEqual(calls[1], pythonCoverageCommands({ pythonExecutable: "python-test" })[1]);
+  assert.deepEqual(calls[2], { executable: "node-test", args: ["scripts/checks/write-coverage-publication-proof.mjs", "--scope=python"] });
+});

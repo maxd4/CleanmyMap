@@ -38,12 +38,24 @@ Une preuve est réutilisable uniquement pour le même SHA, la même configuratio
 et le même scope. `generate-module-test-metrics.mjs` applique la même règle aux
 deux scopes et classe une observation non attestée sans la convertir en PASS.
 
-## Politique ciblée de couverture runtime
+Les producteurs Node et Python disposent également d'un mode de mesure
+informative ciblée ou complète pendant la suspension (`--measure`), sans
+réactiver de gate bloquant la publication :
+
+```bash
+npm run test:coverage:node -- --measure
+npm run mobile:coverage -- --measure
+npm run test:coverage:python -- --measure
+```
+
+## Politique ciblée de couverture runtime et objectifs de réception
 
 La politique canonique de `scripts/checks/coverage-policy.mjs` impose les
 seuils par fichier créé ou modifié dans le diff exact du candidat. La mesure
 historique globale conserve son statut actuel et n'active pas ces seuils sur
 tout le stock ancien.
+
+### Objectifs Web (`COVERAGE_RISK_FAMILIES`)
 
 | Famille primaire | Instructions / lignes | Branches | Fonctions |
 | --- | ---: | ---: | ---: |
@@ -52,58 +64,109 @@ tout le stock ancien.
 | API et persistance (`api-persistence`) | 80 % | 70 % | 80 % |
 | UI présentative et autres modules (`ui-presentational`, `new-code-non-critical`, `unclassified`) | 70 % | 70 % | 70 % |
 
-Les seuils s'appliquent à chacune des quatre métriques : statements, lignes,
-fonctions et branches. Aucun taux moyen ou domaine agrégé ne compense un
-fichier insuffisant. La cible nominale reste l'objectif qualité. Le gate ciblé
-par fichier accepte une tolérance maximale de 5 points de pourcentage sous
+### Objectifs Node et Python (`NODE_PYTHON_RISK_FAMILIES`)
+
+| Catégorie | Statements | Lines | Functions | Branches |
+| --- | ---: | ---: | ---: | ---: |
+| Sécurité, AuthZ, intégrité des données et preuves (`security-authz-integrity`) | 90 % | 90 % | 90 % | 80 % |
+| CI, migrations, publication et gates critiques (`ci-migrations-publication`) | 90 % | 90 % | 90 % | 80 % |
+| Métier, API et persistance (`business-api-persistence`) | 80 % | 80 % | 80 % | 70 % |
+| Autres modules Node et Python (`other-node-python`) | 80 % | 80 % | 80 % | 75 % |
+| UI présentative (`ui-presentational`) | 70 % | 70 % | 70 % | 70 % |
+
+Pour Python (`maintenance/python/coverage.xml`, format Cobertura), seules les
+métriques `lines` et `branches` sont publiées par l'outil : `statements` et
+`functions` restent explicitement `NOT_MEASURED` (`COBERTURA_METRIC_NOT_PUBLISHED`)
+sans bloquer la réception lorsque `lines` et `branches` respectent la cible.
+Mobile conserve ses seuils existants (`80 %` sur les quatre métriques).
+
+Les seuils s'appliquent à chacune des métriques applicables : statements,
+lignes, fonctions et branches. Aucun taux moyen ou domaine agrégé ne compense
+un fichier insuffisant. La cible nominale reste l'objectif qualité. Le gate
+ciblé par fichier accepte une tolérance maximale de 5 points de pourcentage sous
 chaque cible nominale, indépendamment pour chaque métrique ; un tel résultat est
 affiché `PASS_WITH_TOLERANCE` avec le détail des métriques concernées. Un écart
-supérieur à 5 points échoue et impose la poursuite des corrections. Cette
-tolérance n'est appliquée qu'une fois au gate par fichier et ne se cumule pas
-avec les marges des comparaisons de régression ou des baselines. Elle ne
-dispense jamais de tests comportementaux des invariants critiques de sécurité,
+supérieur à 5 points échoue et interdit la réception (`PARTIEL`). Cette
+tolérance n'est appliquée qu'une fois au gate par fichier, ne se cumule pas avec
+d'autres marges et ne constitue jamais un objectif nominal. Elle ne dispense
+jamais de tests comportementaux des invariants critiques de sécurité,
 d'autorisation, d'intégrité des données et de persistance, ni de preuves
-PostgreSQL/RLS, concurrence ou E2E lorsqu'elles sont applicables. La boucle
-reste : implémentation → tests comportementaux → mesure ciblée → inspection des
-éléments non couverts → tests utiles supplémentaires → nouvelle mesure tant
-qu'un fichier dépasse cette marge. Les tests artificiels, mocks excessifs,
-assertions tautologiques et changements opportunistes des cibles nominales,
+PostgreSQL/RLS, concurrence ou E2E lorsqu'elles sont applicables. Les tests
+artificiels, mocks neutralisant le comportement contrôlé, assertions
+tautologiques ou faibles, et changements opportunistes des cibles nominales,
 baselines, exclusions ou dénominateurs sont interdits.
 
-## Corrections runtime après revue de commits
+## Boucle obligatoire de développement, tests discriminants et réception runtime
 
-Tout prompt correctif rédigé par ChatGPT à la suite d'une revue de commits et
-touchant au runtime prévoit un renforcement substantiel des tests au-delà du
-seul scénario de régression observé. La portée est bornée au comportement
-corrigé et à ses propriétaires métier, fichiers touchés, dépendances et
-consommateurs pertinents. Elle inclut le code préexistant insuffisamment testé
-dans cette même surface, sans devenir un audit global.
+<a id="corrections-runtime-apres-revue-de-commits"></a>
 
-Le prompt demande d'examiner les fonctions, branches, conditions, transitions,
-erreurs et invariants insuffisamment couverts, puis d'ajouter autant de tests
-comportementaux pertinents que nécessaire pour atteindre ou se rapprocher
-significativement des objectifs nominaux définis ci-dessus. Il ne fixe pas de
-quota artificiel de tests. Les scénarios prioritaires comprennent les
-permissions et refus, limites, erreurs, concurrence, idempotence, persistance et
-effets de bord lorsque ces comportements appartiennent au contrat. Pour
-Supabase, privilégier les preuves PostgreSQL, pgTAP, RLS et concurrence sur les
-environnements éphémères autorisés.
+Cette politique universelle s'applique à ChatGPT, Codex, Gemini et à tous les
+agents intervenant sur CleanMyMap pour **toute création ou modification runtime**
+(y compris un prompt correctif rédigé après revue de commits). Les corrections
+exclusivement documentaires restent exemptées de tests runtime artificiels.
 
-La boucle ciblée comprend une mesure initiale, l'analyse des déficits par
-fichier, l'ajout de tests, une nouvelle mesure, puis l'inspection des branches
-et chemins critiques encore non couverts et l'ajout d'autres tests pertinents.
-Le compte rendu fournit, pour chaque fichier mesurable, les quatre métriques
-avant et après, les gains réellement observés et les lacunes critiques
-résiduelles avec leur raison. Les cibles Web sont celles de
-`coverage-policy.mjs`; Mobile, Node et Python gardent leurs producteurs,
-métriques et politiques distincts. Les mesures globales ou des périmètres
-incompatibles ne servent pas à fabriquer une comparaison. Les corrections
-exclusivement documentaires sont exemptées de tests runtime artificiels.
+### Distinction publication / réception
 
-`COVERAGE_ENFORCEMENT_SUSPENDED` demeure à `true` pendant cette démarche. Cette
-exigence ne modifie aucun seuil, ratchet, baseline, exclusion ni gate bloquant.
-Un écart numérique résiduel n'empêche pas la publication conforme; le travail
-de test demeure substantiel et les limites sont rapportées sans maquillage.
+`COVERAGE_ENFORCEMENT_SUSPENDED` reste à `true` et la suspension E2E actuelle
+(`scripts/ci/e2e-campaign-policy.mjs`) est conservée : aucun gate global ne
+bloque la publication Git (`git commit`, `npm run publish:main`). En revanche,
+**il est interdit de déclarer `TERMINÉ` ou `réceptionné` un lot runtime dont les
+objectifs de tests ciblés par fichier, les scénarios comportementaux et les
+preuves discriminantes ne sont pas atteints**. Les corrections conformes sont
+publiées progressivement, mais le verdict reste `PARTIEL` tant que la réception
+reste insatisfaite. Une simple progression de couverture ne permet jamais de
+clôturer un lot.
+
+### Boucle obligatoire
+
+Pour chaque création ou modification runtime :
+
+1. Identifier les owners, consommateurs directs et indirects, dépendances et
+   invariants concernés.
+2. Mesurer la couverture initiale par fichier.
+3. Cartographier tous les chemins pertinents, fonctions, conditions, branches et
+   transitions.
+4. Construire une matrice des scénarios attendus.
+5. Ajouter les tests comportementaux positifs, négatifs, limites, erreurs,
+   permissions, concurrence, idempotence et persistance applicables.
+6. Couvrir également les chemins préexistants insuffisamment testés dans le
+   périmètre directement concerné.
+7. Exécuter les véritables points d'entrée et vérifier les contrats entre
+   modules, scripts, workflows et services (pour Supabase : preuves
+   PostgreSQL, pgTAP, RLS et concurrence sur environnements éphémères).
+8. Mesurer la couverture obtenue, analyser les déficits résiduels et poursuivre
+   les ajouts jusqu'à atteindre les objectifs.
+
+Ne jamais s'arrêter au seul test de reproduction du défaut initial. Toute
+exception résiduelle nécessite une justification précise et un arbitrage
+explicite du propriétaire (`ownerApprovedBy` + `approvalRef`). Une mesure
+indisponible reste `NOT_MEASURED`, jamais `PASS`.
+
+### Qualité discriminante des tests
+
+Pour chaque correction critique, démontrer que les tests détectent réellement le
+défaut corrigé, par caractérisation avant/après ou mutation ciblée lorsque
+possible (en réutilisant l'outillage existant `scripts/checks/check-mutation.mjs`
+sans lancer de campagne globale systématique). Ne fixer aucun quota minimal de
+tests ou de lignes de tests : privilégier la protection effective des
+comportements.
+
+### Contrôle automatique de réception (`npm run check:reception`)
+
+Le contrôle `npm run check:reception` (`scripts/checks/check-reception.mjs` et
+`scripts/checks/reception-gate.mjs`) vérifie automatiquement :
+
+- les fichiers sous cible (refusant une couverture insuffisante malgré une
+  progression, sans compensation par moyenne globale) ;
+- les fichiers instrumentables omis par rapport au diff candidat ;
+- les preuves périmées ou rattachées à un autre SHA candidat ;
+- les métriques manquantes (`NOT_MEASURED` refusé, hors métriques Cobertura
+  non publiées pour Python) ;
+- les scénarios critiques non validés et preuves discriminantes manquantes ;
+- les exceptions non autorisées (refusées sans arbitrage explicite).
+
+Ce contrôle est informatif pour la publication et **ne doit jamais devenir un
+hook bloquant le push**.
 
 L'implémentation attribue chaque fichier Web instrumentable à un owner primaire
 déterministe : sécurité d'abord, puis API/persistance, métier, UI explicitement
@@ -567,18 +630,19 @@ questions :
 6. Les validations et niveaux de preuve sont-ils correctement qualifiés ?
 7. Le candidat publié et la convergence du `main` ont-ils été vérifiés ?
 
-Si un objectif important ou une preuve indispensable reste non traité, le
-verdict est `PARTIEL` ou `BLOQUÉ`, même si les tests exécutés sont verts et que
-le commit est publié. Le livrable conserve au minimum :
+Si un objectif important, un fichier sous cible, une métrique manquante ou une
+preuve indispensable reste non traité, le verdict est `PARTIEL` ou `BLOQUÉ`, même
+si les tests exécutés sont verts et que le commit est publié. Chaque bilan
+runtime fournit obligatoirement :
 
-- objectifs initiaux et matrice invariants → nouveaux tests ;
-- fichiers modifiés et propriétaires couverts ;
-- mesures avant/après comparables, ou diagnostic de leur indisponibilité ;
-- commandes réellement exécutées et résultats ;
-- échecs préexistants ou blocages ;
-- invariants encore sans preuve ;
-- commit, push et convergence du `main` lorsqu'ils sont demandés ;
-- verdict final `TERMINÉ`, `PARTIEL` ou `BLOQUÉ`.
+- les fichiers concernés et leur catégorie de risque ;
+- les quatre métriques applicables avant/après, par fichier, avec numérateurs et
+  dénominateurs (`covered / total`) ;
+- les nouveaux scénarios comportementaux réellement exécutés ;
+- les preuves discriminantes et d'intégration pertinentes ;
+- les déficits résiduels et exceptions autorisées (avec référence d'arbitrage) ;
+- le verdict de réception (`TERMINÉ`, `PARTIEL` ou `BLOQUÉ`) lié au candidat
+  exact et contrôlable par `npm run check:reception`.
 
 Cette porte de clôture reste proportionnée : elle n'impose ni `FULL`, ni une
 quantité arbitraire de tests, ni une nouvelle abstraction de harness. Elle

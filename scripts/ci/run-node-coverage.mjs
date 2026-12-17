@@ -63,6 +63,7 @@ export function runNodeCoverage({
   npmExecutable = process.platform === "win32" ? "npm.cmd" : "npm",
   npmCliPath = process.env.npm_execpath,
   platform = process.platform,
+  measure = false,
   candidateIdentity = ({ repositoryRoot: root, scope }) => {
     const candidate = resolveCoverageCandidate({ repositoryRoot: root });
     return assertCoverageCandidateIdentity({
@@ -100,7 +101,7 @@ export function runNodeCoverage({
   }
   console.log(`COVERAGE_CANDIDATE_PREFLIGHT: ${identity?.verified ? "PASS" : "DIAGNOSTIC_WORKTREE_LIVE"} (node)`);
 
-  if (coveragePolicy.suspension?.active === true) {
+  if (coveragePolicy.suspension?.active === true && !measure) {
     const testsStartedAt = performance.now();
     const tests = spawn(npm.executable, npm.args, {
       cwd: repositoryRoot,
@@ -149,5 +150,6 @@ export function runNodeCoverage({
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   prepareHeavyArtifactBudget({ root: repositoryRoot });
-  process.exitCode = runNodeCoverage();
+  const measure = process.argv.includes("--measure") || process.argv.includes("--informative");
+  process.exitCode = runNodeCoverage({ measure });
 }

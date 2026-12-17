@@ -46,6 +46,7 @@ export function runPythonCoverage({
   spawn = spawnSync,
   pythonExecutable = resolvePythonExecutable(),
   nodeExecutable = process.execPath,
+  measure = false,
   candidateIdentity = ({ repositoryRoot: root, scope }) => {
     const candidate = resolveCoverageCandidate({ repositoryRoot: root });
     return assertCoverageCandidateIdentity({
@@ -70,7 +71,7 @@ export function runPythonCoverage({
   } else {
     delete executionEnvironment.CMM_COVERAGE_CANDIDATE_IDENTITY;
   }
-  if (coveragePolicy.suspension?.active === true) {
+  if (coveragePolicy.suspension?.active === true && !measure) {
     const tests = spawn(pythonExecutable, ["-m", "pytest", "-q", "maintenance/python/tests"], {
       cwd: repositoryRoot,
       stdio: "inherit",
@@ -111,5 +112,6 @@ export function runPythonCoverage({
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
   prepareHeavyArtifactBudget({ root: repositoryRoot });
-  process.exitCode = runPythonCoverage();
+  const measure = process.argv.includes("--measure") || process.argv.includes("--informative");
+  process.exitCode = runPythonCoverage({ measure });
 }

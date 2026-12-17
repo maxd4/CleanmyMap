@@ -79,13 +79,15 @@ ni commit, ni push, ni convergence Supabase, ni clôture d'un lot DEVELOPMENT.
 Conserver tout `FAIL` réellement observé et distinguer sa réception différée
 de l'état `SUSPENDED / NOT_RUN` des campagnes non exécutées.
 
-Tout prompt correctif runtime rédigé par ChatGPT après revue de commits exige
-également un renforcement substantiel et une mesure ciblée des tests sur sa
-surface fonctionnelle concernée. Appliquer la boucle et le compte rendu par
-fichier définis dans
-[`testing-quality-coverage.md`](./testing-quality-coverage.md#corrections-runtime-apres-revue-de-commits).
-L'enforcement V8 reste suspendu et les changements exclusivement documentaires
-ne nécessitent pas de tests runtime artificiels.
+Toute création ou modification runtime (y compris suite à une revue de commits,
+quel que soit l'agent) suit la boucle obligatoire de tests, les objectifs de
+réception par fichier et le compte rendu complet définis dans
+[`testing-quality-coverage.md`](./testing-quality-coverage.md#corrections-runtime-apres-revue-de-commits)
+et contrôlables via `npm run check:reception`. L'enforcement V8 global reste
+suspendu pour la publication Git (`COVERAGE_ENFORCEMENT_SUSPENDED = true`),
+mais la réception `TERMINÉ` / `réceptionné` reste interdite tant que les cibles
+et preuves ne sont pas atteintes (verdict `PARTIEL`). Les changements
+exclusivement documentaires ne nécessitent pas de tests runtime artificiels.
 
 Les preuves `PASS`, `FAIL`, `BLOCKED`, `PENDING` et `NOT_RUN` restent
 identifiables. Une preuve absente ou non exécutée n'est pas un succès. En cas
@@ -408,18 +410,21 @@ canoniques de justification.
 
 ### Mesure de couverture runtime informative pendant la suspension
 
-Les rapports V8 éventuellement produits pour les fichiers runtime instrumentables
-restent informatifs jusqu'à nouvel ordre. Leur absence, invalidité ou résultat
-sous les seuils ne bloque pas commit, publication, FULL ou RELEASE. Les cibles
-nominales restent les objectifs qualité et la tolérance maximale de 5 points
-n'est pas modifiée. Cette suspension ne dispense pas des tests comportementaux
-d'invariants critiques de sécurité, d'autorisation, d'intégrité des données et
-de persistance. Les seuils de risque sont définis dans
+Les rapports V8/Cobertura éventuellement produits pour les fichiers runtime
+instrumentables restent non bloquants pour la publication Git (`git commit`,
+`npm run publish:main`, `FULL` ou `RELEASE`) tant que
+`COVERAGE_ENFORCEMENT_SUSPENDED = true`. En revanche, pour la **réception**
+d'un lot runtime, les cibles nominales par fichier (Web, Mobile, Node et Python)
+et la tolérance maximale de 5 points (non cumulée) sont obligatoires : un lot
+sous cible ou sans preuve discriminante reste `PARTIEL` via
+`npm run check:reception`. Cette suspension ne dispense jamais des tests
+comportementaux d'invariants critiques de sécurité, d'autorisation, d'intégrité
+des données et de persistance. Les seuils de risque sont définis dans
 [`testing-quality-coverage.md`](./testing-quality-coverage.md). Le périmètre est
-dérivé du diff Git exact base→candidat par `coverage-publication.mjs` quand une
-observation ciblée est exécutée. Un résultat global moyen ne masque pas un
-fichier observé sous cible dans le rapport. Les preuves PostgreSQL/RLS,
-concurrence et E2E restent indépendantes de V8.
+dérivé du diff Git exact base→candidat par `coverage-publication.mjs` ou
+`reception-gate.mjs`. Un résultat global moyen ne masque pas un fichier observé
+sous cible dans le rapport. Les preuves PostgreSQL/RLS, concurrence et E2E
+restent indépendantes de V8.
 
 Pour choisir un lot de tests, consulter le catalogue fonctionnel généré depuis
 les rapports d'audit et le graphe architectural existants :

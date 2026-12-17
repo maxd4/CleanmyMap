@@ -23,7 +23,11 @@ En complément de `AGENTS.md` (`R01`–`R06`), tout lot suit cinq étapes :
 5. **CLOTURE** : distinguer `implémenté`, `committé`, `publié`, `validé`,
    `migré`, `déployé` et `réceptionné` ; ne jamais traiter une preuve
    complémentaire suspendue (`SUSPENDED / NOT_RUN`) comme un blocage de clôture
-   `DEVELOPMENT`, et ne pas clôturer un objectif réellement incomplet.
+   `DEVELOPMENT`, et ne pas clôturer un objectif réellement incomplet. Pour un
+   lot runtime, maintenir `PARTIEL` tant que les objectifs par fichier, les
+   mesures avant/après (`covered/total`), les preuves discriminantes et
+   `npm run check:reception` ne sont pas satisfaits
+   ([`testing-quality-coverage.md`](testing-quality-coverage.md)).
 
 ## Périmètre figé par prompt
 

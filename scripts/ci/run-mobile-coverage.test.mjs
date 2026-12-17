@@ -64,3 +64,21 @@ test("Windows invokes npm's JavaScript CLI through Node instead of spawning npm.
     args: ["C:/node/npm-cli.js", "run", "test", "-w", "apps/mobile"],
   }]);
 });
+
+test("Mobile informative --measure mode produces coverage and evidence even during suspension", () => {
+  const calls = [];
+  const identity = { verified: true, scope: "mobile", candidateSha: "c".repeat(40) };
+  const result = runMobileCoverage({
+    spawn: (executable, args) => { calls.push({ executable, args }); return { status: 0 }; },
+    candidateIdentity: () => identity,
+    coveragePolicy: { suspension: { active: true } },
+    measure: true,
+    npmExecutable: "npm-test",
+    nodeExecutable: "node-test",
+  });
+  assert.equal(result, 0);
+  assert.deepEqual(calls, [
+    { executable: "npm-test", args: ["run", "test:coverage", "-w", "apps/mobile"] },
+    { executable: "node-test", args: ["scripts/checks/write-coverage-evidence.mjs", "--scope=mobile"] },
+  ]);
+});
