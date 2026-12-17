@@ -22,9 +22,11 @@ import {
   DUPLICATION_TOOL_VERSION,
   duplicationRuntimeForPath,
   evaluateDuplicationTarget,
+  findDuplicationPathMatches,
   readJscpdFingerprints,
   readJscpdMetrics,
   readJscpdOccurrences,
+  resolveDuplicationPath,
   summarizeDuplicationByRuntime,
   validateDuplicationJustificationsRegistry,
   validateDuplicationMetricsBaseline,
@@ -790,6 +792,72 @@ test("jscpd detects duplications in .mjs, .cjs, .mts, .cts, .py, .sql and .test.
     const sqlReport = runJscpd(sqlDir, "sql-tests");
     assert.equal(sqlReport.statistics.total.sources, 1);
     assert.equal(sqlReport.statistics.total.clones, 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("fixtures/data includes apps/web/src/__tests__/support and apps/mobile/tests/support while e2e is covered across runtime, tests, and sql-tests", () => {
+  const repoRoot = path.resolve(import.meta.dirname, "../..");
+  const jscpdRunner = path.join(repoRoot, "node_modules", "jscpd", "run-jscpd.js");
+  const root = mkdtempSync(path.join(os.tmpdir(), "cmm-jscpd-support-e2e-"));
+  const baselinePath = path.join(root, "baseline.json");
+  writeFileSync(baselinePath, JSON.stringify({ version: 1, fingerprints: {} }), "utf8");
+
+  try {
+    // 1. Verify support directories in fixtures/data are NOT excluded by TEST_FILE_IGNORES
+    const outSupport = path.join(root, "out-support");
+    mkdirSync(outSupport, { recursive: true });
+    execFileSync(process.execPath, [
+      jscpdRunner,
+      "apps/web/src/__tests__/support",
+      "apps/mobile/tests/support",
+      "--pattern", DUPLICATION_SCOPES["fixtures/data"].pattern,
+      "--ignore", DUPLICATION_SCOPES["fixtures/data"].ignores.join(","),
+      "--baseline", baselinePath,
+      "--min-lines", String(DUPLICATION_MIN_LINES),
+      "--min-tokens", String(DUPLICATION_MIN_TOKENS),
+      "--reporters", "json",
+      "--output", outSupport,
+      "--absolute",
+      "--silent",
+    ], { cwd: repoRoot, stdio: "pipe" });
+    const supportReport = JSON.parse(readFileSync(path.join(outSupport, "jscpd-report.json"), "utf8"));
+    assert.ok(supportReport.statistics.total.sources >= 4);
+
+    // 2. Verify e2e paths are in runtime, tests, and sql-tests
+    assert.ok(DUPLICATION_SCOPES.runtime.paths.includes("e2e"));
+    assert.ok(DUPLICATION_SCOPES.tests.paths.includes("e2e"));
+    assert.ok(DUPLICATION_SCOPES["sql-tests"].paths.includes("e2e"));
+    assert.equal(duplicationRuntimeForPath("e2e/action-buddy-concurrency.mjs"), "node");
+    assert.equal(duplicationRuntimeForPath("e2e/action-finalization.test.ts"), "node");
+    assert.equal(duplicationRuntimeForPath("e2e/profile-security.sql"), "sql");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("resolveDuplicationPath and duplicationRuntimeForPath handle cross-runtime path collisions unambiguously", () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "cmm-path-collision-"));
+  try {
+    mkdirSync(path.join(root, "apps/web/src/utils"), { recursive: true });
+    mkdirSync(path.join(root, "apps/mobile/utils"), { recursive: true });
+    writeFileSync(path.join(root, "apps/web/src/utils/shared.ts"), "export const x = 1;\n", "utf8");
+    writeFileSync(path.join(root, "apps/mobile/utils/shared.ts"), "export const x = 2;\n", "utf8");
+
+    // Stripped relative path collides across web and mobile -> must be flagged ambiguous, not silently attributed to web
+    const matches = findDuplicationPathMatches("utils/shared.ts", root);
+    assert.deepEqual(matches, ["apps/web/src/utils/shared.ts", "apps/mobile/utils/shared.ts"]);
+    assert.equal(duplicationRuntimeForPath("utils/shared.ts", root), "ambiguous");
+    assert.equal(resolveDuplicationPath("utils/shared.ts", root), "utils/shared.ts");
+
+    // Absolute paths from jscpd --absolute resolve unambiguously to exact runtime
+    const absWeb = path.join(root, "apps/web/src/utils/shared.ts");
+    const absMobile = path.join(root, "apps/mobile/utils/shared.ts");
+    assert.equal(resolveDuplicationPath(absWeb, root), "apps/web/src/utils/shared.ts");
+    assert.equal(resolveDuplicationPath(absMobile, root), "apps/mobile/utils/shared.ts");
+    assert.equal(duplicationRuntimeForPath(absWeb, root), "web");
+    assert.equal(duplicationRuntimeForPath(absMobile, root), "mobile");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

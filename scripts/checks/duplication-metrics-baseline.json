@@ -1,11 +1,11 @@
 {
   "schemaVersion": 2,
-  "sourceCommit": "a278432021a601d71b4624406d3eb14caf47e6f7",
+  "sourceCommit": "bbb6d35bc45adc8cfa788e993d8f3c9b2868b4e8",
   "tool": "jscpd",
   "toolVersion": "5.4.3",
   "minLines": 5,
   "minTokens": 50,
-  "policyFingerprint": "3caa36e72408cddcd2be03dcd5a88213f5b6bea47b3da9d358a7451ffad7dfa0",
+  "policyFingerprint": "0fc22738430e4a2c38f01ad69ec8ae18bba9683c30487a0c1d7d7da7f89057da",
   "historicalReference": {
     "sourceCommit": "b480d91d12e847fe43af4ee1627e3aa9b7f5c3a2",
     "policyFingerprint": "186d5a84bf6210b747f049410098379f14e8c26ab214605ccc18ea312f15878c",
@@ -47,48 +47,48 @@
   },
   "scopes": {
     "runtime": {
-      "files": 3342,
-      "lines": 539494,
-      "tokens": 3744720,
-      "clones": 512,
-      "fingerprints": 560,
-      "duplicatedLines": 5319,
-      "duplicatedTokens": 36879,
-      "percentage": 0.9859238471604874,
-      "percentageTokens": 0.984826635903352
+      "files": 3387,
+      "lines": 549533,
+      "tokens": 3812263,
+      "clones": 539,
+      "fingerprints": 587,
+      "duplicatedLines": 5584,
+      "duplicatedTokens": 38858,
+      "percentage": 1.0161355187040633,
+      "percentageTokens": 1.01928959255959
     },
     "tests": {
-      "files": 2515,
-      "lines": 388748,
-      "tokens": 3021720,
-      "clones": 1464,
-      "fingerprints": 1537,
-      "duplicatedLines": 15001,
-      "duplicatedTokens": 102976,
-      "percentage": 3.8587979873851443,
-      "percentageTokens": 3.407860423864554
+      "files": 2573,
+      "lines": 402224,
+      "tokens": 3155559,
+      "clones": 1511,
+      "fingerprints": 1584,
+      "duplicatedLines": 15416,
+      "duplicatedTokens": 106517,
+      "percentage": 3.832690242253073,
+      "percentageTokens": 3.375535047831462
     },
     "fixtures/data": {
-      "files": 25,
-      "lines": 5598,
-      "tokens": 29976,
-      "clones": 3,
-      "fingerprints": 3,
-      "duplicatedLines": 40,
-      "duplicatedTokens": 287,
-      "percentage": 0.7145409074669525,
-      "percentageTokens": 0.9574326127568722
+      "files": 45,
+      "lines": 8347,
+      "tokens": 50445,
+      "clones": 18,
+      "fingerprints": 18,
+      "duplicatedLines": 232,
+      "duplicatedTokens": 1679,
+      "percentage": 2.7794417155864384,
+      "percentageTokens": 3.328377440777084
     },
     "sql-tests": {
-      "files": 100,
-      "lines": 18740,
-      "tokens": 155811,
-      "clones": 92,
-      "fingerprints": 87,
-      "duplicatedLines": 901,
-      "duplicatedTokens": 7321,
-      "percentage": 4.807897545357524,
-      "percentageTokens": 4.698641302603796
+      "files": 105,
+      "lines": 20000,
+      "tokens": 161882,
+      "clones": 99,
+      "fingerprints": 94,
+      "duplicatedLines": 961,
+      "duplicatedTokens": 7710,
+      "percentage": 4.805000000000001,
+      "percentageTokens": 4.762728407111353
     }
   }
 }

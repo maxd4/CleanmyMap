@@ -106,6 +106,7 @@ export function isDuplicationRelevantFile(file) {
     || normalized.startsWith("scripts/")
     || normalized.startsWith("maintenance/python/")
     || normalized.startsWith("apps/web/supabase/tests/")
+    || normalized.startsWith("e2e/")
   ) {
     return /\.(?:js|jsx|ts|tsx|mjs|cjs|mts|cts|py|sql)$/.test(normalized)
       || normalized.includes("/duplication-")
@@ -258,7 +259,7 @@ function validateProofConsistency(repositoryRoot, candidateSha, proof, reports) 
     const report = reports[scope.name];
     const reportMetrics = readJscpdMetrics(report.json);
     const reportFingerprints = [...readJscpdFingerprints(report.sarif)].sort();
-    const reportOccurrences = readJscpdOccurrences(report.json, report.sarif, scope.name);
+    const reportOccurrences = readJscpdOccurrences(report.json, report.sarif, scope.name, { repositoryRoot });
     const declaredFingerprints = Array.isArray(scope.fingerprints) ? [...scope.fingerprints].sort() : null;
     if (!declaredFingerprints || new Set(declaredFingerprints).size !== declaredFingerprints.length
       || JSON.stringify(declaredFingerprints) !== JSON.stringify(reportFingerprints)) {
