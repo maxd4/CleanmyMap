@@ -71,23 +71,97 @@ function assertCandidate() {
   return sha;
 }
 
-function findProof(preflight, directory) {
-  const analyses = readLocalMigrations();
+export function findProof(
+  preflight,
+  directory,
+  {
+    readMigrations = readLocalMigrations,
+    buildDigests = buildSensitiveExpectedDigests,
+    listRuns = () => runs("supabase-sql-proof.yml"),
+    downloadRun = (runId, destination) => {
+      gh(["run", "download", String(runId), "--name", "cleanmymap-supabase-sql-evidence", "--dir", destination]);
+      return path.join(destination, "evidence", "supabase-sql.json");
+    },
+    validate = validateEphemeralEvidence,
+  } = {},
+) {
+  const analyses = readMigrations();
   const sensitive = analyses.filter((entry) => preflight.pending.includes(entry.id) && entry.riskClass === "SENSITIVE");
-  const expected = buildSensitiveExpectedDigests(sensitive, { allAnalyses: analyses, pendingIds: preflight.pending });
-  if (expected.missingFiles.length || expected.missingProofDeclarations.length) throw new Error("PROOF_INPUTS_MISSING");
-  for (const run of runs("supabase-sql-proof.yml").filter((entry) => entry.status === "completed" && entry.conclusion === "success")) {
-    const destination = path.join(directory, String(run.databaseId));
-    fs.mkdirSync(destination);
+  const expected = buildDigests(sensitive, { allAnalyses: analyses, pendingIds: preflight.pending });
+  if (expected.missingFiles.length || expected.missingProofDeclarations.length) {
+    console.error(
+      `PROOF_INPUTS_MISSING: missingFiles=[${expected.missingFiles.join(",")}] missingProofDeclarations=[${expected.missingProofDeclarations.join(",")}]`,
+    );
+    throw new Error("PROOF_INPUTS_MISSING");
+  }
+  const compatibleSources = [];
+  const compatibleFiles = [];
+  const compatibleRunIds = [];
+  const rejections = [];
+  const completedRuns = listRuns().filter((entry) => entry.status === "completed" && entry.conclusion === "success");
+  for (const run of completedRuns) {
+    const runId = String(run.databaseId);
+    const destination = path.join(directory, runId);
+    fs.mkdirSync(destination, { recursive: true });
+    let file;
+    let evidence;
     try {
-      gh(["run", "download", String(run.databaseId), "--name", "cleanmymap-supabase-sql-evidence", "--dir", destination]);
-      const file = path.join(destination, "evidence", "supabase-sql.json");
-      const evidence = JSON.parse(fs.readFileSync(file, "utf8"));
-      const validation = validateEphemeralEvidence({ evidence, expectedDigests: expected.digests, pendingIds: preflight.pending });
-      if (validation.valid) return { file, runId: run.databaseId };
+      file = downloadRun(run.databaseId, destination);
+      evidence = JSON.parse(fs.readFileSync(file, "utf8"));
     } catch {
-      // An expired or incompatible artifact cannot authorize application.
+      rejections.push({ runId, reason: "artifact missing or malformed" });
+      continue;
     }
+    const candidateSources = [...compatibleSources, evidence];
+    const validation = validate({ evidence: candidateSources, expectedDigests: expected.digests, pendingIds: preflight.pending });
+    if (validation.valid) {
+      compatibleSources.push(evidence);
+      compatibleFiles.push(file);
+      compatibleRunIds.push(runId);
+      const outputFile = compatibleSources.length === 1
+        ? file
+        : path.join(directory, "aggregated-supabase-sql.json");
+      if (compatibleSources.length > 1) {
+        fs.writeFileSync(outputFile, JSON.stringify(compatibleSources, null, 2), "utf8");
+      }
+      return {
+        file: outputFile,
+        files: compatibleFiles,
+        runId: compatibleRunIds.join("+"),
+        runIds: compatibleRunIds,
+        rejections,
+        missingInputs: [],
+      };
+    }
+    const singleValidation = validate({ evidence, expectedDigests: expected.digests, pendingIds: preflight.pending });
+    const hasMissingOnly = Array.isArray(singleValidation.missingInputs)
+      && singleValidation.missingInputs.length > 0
+      && String(singleValidation.reason ?? "").startsWith("ephemeral SQL evidence is missing exact passing inputs:");
+    if (!hasMissingOnly) {
+      rejections.push({ runId, reason: singleValidation.reason ?? validation.reason ?? "evidence incompatible" });
+      continue;
+    }
+    const previousMissing = compatibleSources.length > 0
+      ? new Set(validate({ evidence: compatibleSources, expectedDigests: expected.digests, pendingIds: preflight.pending }).missingInputs ?? [])
+      : new Set(Object.keys(expected.digests));
+    const nextMissing = new Set(validation.missingInputs ?? []);
+    const reducesMissing = [...previousMissing].some((item) => !nextMissing.has(item));
+    if (reducesMissing) {
+      compatibleSources.push(evidence);
+      compatibleFiles.push(file);
+      compatibleRunIds.push(runId);
+    } else {
+      rejections.push({ runId, reason: `does not cover remaining missing inputs: ${[...previousMissing].join(", ")}` });
+    }
+  }
+  const finalValidation = compatibleSources.length > 0
+    ? validate({ evidence: compatibleSources, expectedDigests: expected.digests, pendingIds: preflight.pending })
+    : null;
+  const missingInputs = finalValidation?.missingInputs ?? Object.keys(expected.digests).sort();
+  if (rejections.length > 0 || missingInputs.length > 0) {
+    console.error(
+      `SQL_PROOF_DIAGNOSTIC: missingInputs=[${missingInputs.join(",")}] rejections=${JSON.stringify(rejections)}`,
+    );
   }
   return null;
 }

@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
-import { assertMainStable, assertPreflightStable, backupDecision, convergenceDecision, selectWebContracts,
+import os from "node:os";
+import path from "node:path";
+import { assertMainStable, assertPreflightStable, backupDecision, convergenceDecision, findProof, selectWebContracts,
   verifyContractSources, verifyDeployment, verifyRpcSignatures } from "./supabase-convergence-automation.mjs";
+import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
 
 const projectRef = "trktzkgujgpgsgkoyndn";
 const now = Date.parse("2026-12-15T12:00:00Z");
@@ -85,4 +88,63 @@ test("main and the exact preflight queue must remain stable through application"
   assert.throws(() => assertPreflightStable(initial, { ...final, pending: ["b", "a"] }), /PREFLIGHT_CHANGED/);
   assert.throws(() => assertPreflightStable(initial, { ...final, pending: ["a"] }), /PREFLIGHT_CHANGED/);
   assert.throws(() => assertPreflightStable(initial, { ...final, status: "BLOCKED" }), /PREFLIGHT_CHANGED/);
+});
+
+test("findProof aggregates disjoint compatible runs and rejects invalid or mismatched artifacts", () => {
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-findproof-"));
+  try {
+    const migPath = "apps/web/supabase/migrations/20261130000002_example.sql";
+    const testA = "apps/web/supabase/tests/a.pgtap.sql";
+    const testB = "apps/web/supabase/tests/b.pgtap.sql";
+    const digests = { [migPath]: "a".repeat(64), [testA]: "b".repeat(64), [testB]: "c".repeat(64) };
+    const baseEvidence = (runId, candidateSha, records) => ({
+      schemaVersion: 2,
+      kind: "cleanmymap-supabase-sql-evidence",
+      workflow: "supabase-sql-proof-ephemeral",
+      provenance: "COMMITTED_SNAPSHOT",
+      proofMode: "PROOF",
+      outcome: "PASS",
+      candidateSha,
+      githubActions: { repository: "maxd4/CleanmyMap", workflow: "supabase-sql-proof-ephemeral", ref: "refs/heads/main", runId, runAttempt: "1" },
+      workflowStages: ["bootstrap", "dbReset", "migrations", "seed", "schemaSeedValidation", "sqlProofRunner"].map((stage) => ({ stage, status: "PASS" })),
+      migrations: [{ id: "20261130000002", path: migPath, contentSha256: "a".repeat(64) }],
+      records,
+    });
+    const runArtifacts = {
+      "201": baseEvidence("201", "1".repeat(40), [{ path: testA, contentSha256: "9".repeat(64), status: "INTEGRATION_PROOF", outcome: "PASS" }]),
+      "202": baseEvidence("202", "2".repeat(40), [{ path: testA, contentSha256: "b".repeat(64), status: "INTEGRATION_PROOF", outcome: "PASS" }]),
+      "203": baseEvidence("203", "3".repeat(40), [{ path: testB, contentSha256: "c".repeat(64), status: "INTEGRATION_PROOF", outcome: "PASS" }]),
+    };
+
+    const result = findProof({ pending: ["20261130000002"] }, workDir, {
+      readMigrations: () => [{ id: "20261130000002", path: migPath, riskClass: "SENSITIVE" }],
+      buildDigests: () => ({ digests, missingFiles: [], missingProofDeclarations: [] }),
+      listRuns: () => [
+        { databaseId: 201, status: "completed", conclusion: "success" },
+        { databaseId: 202, status: "completed", conclusion: "success" },
+        { databaseId: 203, status: "completed", conclusion: "success" },
+      ],
+      downloadRun: (runId, dest) => {
+        const targetFile = path.join(dest, "supabase-sql.json");
+        fs.writeFileSync(targetFile, JSON.stringify(runArtifacts[String(runId)]), "utf8");
+        return targetFile;
+      },
+      validate: (args) => validateEphemeralEvidence({ ...args, verifyGitHubRun: () => ({ ok: true }) }),
+    });
+
+    assert.ok(result);
+    assert.deepEqual(result.runIds, ["202", "203"]);
+    assert.equal(result.runId, "202+203");
+    assert.equal(result.rejections.length, 1);
+    assert.equal(result.rejections[0].runId, "201");
+    const aggregated = JSON.parse(fs.readFileSync(result.file, "utf8"));
+    assert.equal(aggregated.length, 2);
+
+    assert.throws(() => findProof({ pending: ["20261130000002"] }, workDir, {
+      readMigrations: () => [{ id: "20261130000002", path: migPath, riskClass: "SENSITIVE" }],
+      buildDigests: () => ({ digests: {}, missingFiles: [], missingProofDeclarations: ["20261130000002"] }),
+    }), /PROOF_INPUTS_MISSING/);
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
 });
