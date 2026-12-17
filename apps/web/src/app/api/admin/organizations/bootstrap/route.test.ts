@@ -195,4 +195,77 @@ describe("admin organization bootstrap mandate boundary", () => {
     expect(response.status).toBe(status);
     expect(JSON.stringify(await response.json())).not.toContain(code);
   });
+
+  it("enforces mandate, identity, founder, and error boundaries on directory claim review", async () => {
+    const { POST } = await import("./route");
+    const claimId = "00000000-0000-4000-8000-000000000099";
+    const claimRow = {
+      claim_id: claimId,
+      claimant: "claimant-a",
+      organization_type: "entreprise",
+      organization_name: "Alpha Corp",
+      legal_identity: "alpha-ref",
+    };
+
+    const unverifiedApproval = await POST(new Request("https://example.test/api/admin/organizations/bootstrap", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ claimId, approve: true, organizerRef: "alpha-ref", mandateVerified: false, requestId: requestBody.requestId }),
+    }));
+    expect(unverifiedApproval.status).toBe(400);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+
+    mocks.rpc.mockResolvedValueOnce({ data: [claimRow], error: null });
+    const nonFounderApproval = await POST(new Request("https://example.test/api/admin/organizations/bootstrap", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ claimId, approve: true, organizerRef: "alpha-ref", mandateVerified: true, founderVerified: true, requestId: requestBody.requestId }),
+    }));
+    expect(nonFounderApproval.status).toBe(409);
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+
+    mocks.rpc.mockResolvedValueOnce({ data: [claimRow], error: null });
+    const mismatchedIdentity = await POST(new Request("https://example.test/api/admin/organizations/bootstrap", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ claimId, approve: true, organizerRef: "other-ref", mandateVerified: true, requestId: requestBody.requestId }),
+    }));
+    expect(mismatchedIdentity.status).toBe(409);
+    expect(mocks.getUser).not.toHaveBeenCalled();
+
+    mocks.rpc.mockResolvedValueOnce({ data: [{ ...claimRow, organization_name: "CleanMyMap" }], error: null });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: null });
+    const approvedClaim = await POST(new Request("https://example.test/api/admin/organizations/bootstrap", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ claimId, approve: true, organizerRef: "alpha-ref", mandateVerified: true, founderVerified: true, requestId: requestBody.requestId }),
+    }));
+    expect(approvedClaim.status).toBe(200);
+    expect(mocks.getUser).toHaveBeenCalledWith("claimant-a");
+    expect(mocks.rpc).toHaveBeenLastCalledWith("review_organization_directory_claim", {
+      p_claim: claimId,
+      p_ref: "alpha-ref",
+      p_admin: "admin-session",
+      p_approve: true,
+      p_request: requestBody.requestId,
+      p_founder: true,
+    });
+
+    mocks.rpc.mockResolvedValueOnce({ data: [claimRow], error: null });
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501" } });
+    const forbiddenClaim = await POST(new Request("https://example.test/api/admin/organizations/bootstrap", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ claimId, approve: false, organizerRef: null, mandateVerified: false, requestId: requestBody.requestId }),
+    }));
+    expect(forbiddenClaim.status).toBe(403);
+    expect(mocks.rpc).toHaveBeenLastCalledWith("review_organization_directory_claim", {
+      p_claim: claimId,
+      p_ref: null,
+      p_admin: "admin-session",
+      p_approve: false,
+      p_request: requestBody.requestId,
+      p_founder: false,
+    });
+  });
 });

@@ -123,12 +123,22 @@ export const adminCommunityAuthorizationContract = {
       handlerEvidence: ["requireAdminAccess", "enforceServerRateLimitForAuthenticatedUser"],
     },
     POST: {
-      expected: "Admin verifies an accepted organization mandate and exact organizer identity before creating the private organization; the submitting account receives the initial owner membership",
+      expected: "Admin verifies an accepted organization mandate or directory claim and exact organizer identity before creating or updating the private organization; the submitting or claimant account receives the verified membership",
       dimensions: ["admin/creator role", "audit"],
-      actual: "requireAdminAccess + authenticated rate limit + accepted partner/source checks + legal identity to organizer reference match + service-only bootstrap_organization RPC",
-      evidence: ["requireAdminAccess", "enforceServerRateLimitForAuthenticatedUser", "bootstrap_organization"],
+      actual: "requireAdminAccess + authenticated rate limit + accepted partner/source or directory claim checks + legal identity and founder checks + service-only bootstrap_organization_atomic and review_organization_directory_claim RPCs",
+      evidence: [
+        "requireAdminAccess",
+        "enforceServerRateLimitForAuthenticatedUser",
+        "bootstrap_organization_atomic",
+        "review_organization_directory_claim",
+      ],
       evidenceScope: "method",
-      handlerEvidence: ["requireAdminAccess", "enforceServerRateLimitForAuthenticatedUser", "bootstrap_organization"],
+      handlerEvidence: [
+        "requireAdminAccess",
+        "enforceServerRateLimitForAuthenticatedUser",
+        "bootstrap_organization_atomic",
+        "review_organization_directory_claim",
+      ],
     },
   },
   "admin/partners/institutional-relations": {
