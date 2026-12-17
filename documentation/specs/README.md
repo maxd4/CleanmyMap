@@ -24,8 +24,8 @@ Consulter les règles canoniques dans [AGENTS.md](../AGENTS.md) et la [politique
 | 16 LEARN-2 | Runtime publié (`1d81caeaa`), candidat consommé ; sélection E2E LEARN ciblée push/PR vérifiée ; gate V8 exact PASS pour `5824558ef120d3c3ed85d56d3d05136fae0ea1cc` depuis `873287ce1cb5165ae28cb0c994b7e868662ff68f` (21 fichiers runtime, tous conformes) | Tests et fiches canoniques Apprendre |
 | 17 LEARN-3 | Réceptionné ; candidat consommé | Fiche canonique Bonnes pratiques |
 | 18 LEARN-4 | Réceptionné ; candidat consommé | Fiches canoniques Mode École |
-| 19 METHOD | Intégré localement ; validations ciblées et E2E PASS ; publication en attente de la plage partagée | Fiche canonique `/methodologie` ; candidat et plan de transfert consommés |
-| 20 REPORTS-HUB | Runtime et documentation intégrés localement (`7fdbc8840`, tests typés `3fa8ad4e5`) ; validations ciblées et couverture V8 PASS ; publication refusée par le pre-push sur le commit antérieur `5bc2e3e780766d26e646f6e9a0e243385300d2e2` (gate V8 ciblé, diagnostic détaillé non conservé) | Fiches canoniques Rapports, Méthodologie, Empreinte IA, Mon espace et Open Data ; publication à reprendre après correction attribuée du blocage partagé |
+| 19 METHOD | Intégré et publié (`48a288776`) ; candidat consommé et dossier absent de `main` | Fiche canonique `/methodologie` ; aucun candidat restant |
+| 20 REPORTS-HUB | Intégré (`7fdbc8840`, tests `3fa8ad4e5`) ; dossier `reports-ui` supprimé de `main` (voir aussi ligne 73) | Fiches canoniques Rapports, Méthodologie, Empreinte IA, Mon espace et Open Data |
 | 21 CHAT | Réceptionné ; dossier candidat supprimé | [Fiche canonique Messagerie](../pages_site/routes/04-reseau-discussions/messagerie/messagerie-README.md) et [Permissions SPOGOMI](../security/authorization-capabilities-spogomi.md) |
 | 22 AI-PROOF | Actif, preuves à compléter | [empreinte-ia](./empreinte-ia/README_CODEX.md) |
 | 23 DS-FINAL | Réceptionné (`DEVELOPMENT`) : board régénéré, gouvernances `PASS`, dossier supprimé (E2E non bloquant) | [Index Design System](../design-system/README.md) |
@@ -73,9 +73,11 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | `funding-ui`, `open-data-sciences`, `reports-ui` | Réceptionnés ; supprimés | Owners canoniques financement, Open Data et Rapports |
 | `gamification-engine-refactor` | Réceptionné ; dossier supprimé | [Moteur de gamification CURRENT](../features/gamification/GAMIFICATION_ENGINE.md) (`582` tests `PASS` ; limites SQL/AuthZ documentées sans activation implicite) |
 | `gamification-expansion` | Réceptionné ; dossier supprimé | [Moteur CURRENT](../features/gamification/GAMIFICATION_ENGINE.md) et [inventaire produit](../product/gamification-inventory.md) (`engagement-expansion-v2` reçue ; décisions futures `PLAN` conservées dans l'inventaire) |
-| [`gamification-economy-calibration`](./gamification-economy-calibration/README_CODEX.md) | `PARTIEL` (raccordement `buildEconomyFacts` + transition prospective/dry-run + pgTAP enregistré `PASS` ; arbitrage `boundaryOn` et lane SQL CI ouverts) | Économie v3 raccordée sur preuves canoniques ; arbitrage transition prospective et exécution SQL CI éphémère ouverts |
+| [`gamification-economy-calibration`](./gamification-economy-calibration/README_CODEX.md) | `PARTIEL` (raccordement `buildEconomyFacts` + transition prospective/dry-run + preuves V3 publiées ; arbitrage `boundaryOn` ouvert) | Économie v3 raccordée sur preuves canoniques ; arbitrage transition prospective ouvert |
+| [`generateur-itineraires`](./generateur-itineraires/README_CODEX.md) | `CANDIDATE / NON INTÉGRÉ` (lots 1 à 6) | Rattachement au formulaire, fiabilité, UX/UI, science et calques |
 | `messagerie-ui` | Réceptionné ; dossier supprimé | [Fiche canonique Messagerie](../pages_site/routes/04-reseau-discussions/messagerie/messagerie-README.md) et [Permissions SPOGOMI](../security/authorization-capabilities-spogomi.md) |
 | `mobile-strava-like` | Candidat actif / tranche A | [Mobile Strava-like](./mobile-strava-like/README_CODEX.md) : carte native et historique personnel ; programme restant PLAN |
+| [`performance-global-contribution`](./performance-global-contribution/README_CODEX.md) | Actif (`PERF-01`–`PERF-05`) | Consolidation des preuves SQL, diagnostics de convergence et réutilisation inter-SHA |
 | `suppression-charte-dark` | Historique sans chantier autorisé ; aucun travail à reprendre | Contrat du design system canonique |
 
 Les plans fournis à la racine de ce dossier restent des instructions de programme en cours. Les tâches closes ne doivent pas être réappliquées. Une fois tous les lots reçus, cet index sera remplacé par un README court décrivant seulement le rôle temporaire et le cycle de vie de `specs/`.
