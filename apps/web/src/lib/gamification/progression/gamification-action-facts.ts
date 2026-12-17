@@ -12,6 +12,7 @@ import {
   computeActionValidationAward,
   evaluateActionQualityScore,
 } from "./progression-utils";
+import { isActionRealAndVisible } from "./economy-related-action-evidence";
 
 type ActionFactsResult = {
   facts: GamificationSourceFact[];
@@ -108,7 +109,7 @@ function buildActionMilestoneFacts(
   );
   for (const action of canonicalActions) {
     if (!(canonicalOrganizerIds.get(action.id) ?? []).includes(userId)) continue;
-    const engagementEligible = action.data_provenance === "real" && action.moderation_visibility !== "hidden";
+    const engagementEligible = isActionRealAndVisible(action);
     const quality = evaluateActionQualityScore(action).grade;
     for (const assessment of assessActionMilestones({
       action,
@@ -195,7 +196,7 @@ export async function buildActionFacts(
     ...facts.flatMap((fact) => {
       if (fact.mechanicId !== "organisation" || fact.sourceTable !== "actions") return [];
       const action = validatedActions.find((row) => row.id === fact.sourceId);
-      return action?.data_provenance === "real" && action.moderation_visibility !== "hidden"
+      return action && isActionRealAndVisible(action)
         ? [{ ownerId: userId, kind: "organization" as const, sourceId: action.id, occurredOn: fact.occurredOn, actionId: action.id, organizerCount: Number(fact.metadata?.organizerCount) }]
         : [];
     }),

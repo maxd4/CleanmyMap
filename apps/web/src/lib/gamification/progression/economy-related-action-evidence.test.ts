@@ -17,4 +17,13 @@ describe("economy proof independent of organizer relationship",()=>{
   it("does not interpret missing related action as a negative fact",()=>{
     expect(()=>buildRelatedActionEconomyProofs({...input,actions:[]})).toThrow("Missing related action");
   });
+  it("falls back to created_at when action_date is null and rejects malformed inputs",()=>{
+    const noDate={...a,action_date:null};
+    expect(buildRelatedActionEconomyProofs({...input,actions:[noDate]})).toEqual([
+      {ownerId:"u",family:"participation",sourceId:"p",actionId:"a",occurredOn:"2026-01-01"},
+      {ownerId:"u",family:"cartography",sourceId:"a",actionId:"a",occurredOn:"2026-01-01"},
+    ]);
+    expect(()=>buildRelatedActionEconomyProofs({...input,participants:[{id:"",action_id:"a"}]})).toThrow("Malformed participation evidence");
+    expect(()=>buildRelatedActionEconomyProofs({...input,geometryFacts:[{mechanicId:"other",eventType:"verified_geometry_contribution",sourceTable:"action_geometry_contributions",sourceId:"a",occurredOn:"2026-01-04",metadata:{actionId:"a"}}]})).toThrow("Malformed geometry evidence");
+  });
 });

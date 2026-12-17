@@ -48,8 +48,15 @@ sont calculés côté serveur par la politique pure, qualifiés par les owners
 métier existants et persistés par la réconciliation canonique ; l'extension ne
 crée ni solde XP ni permission distincts. Le catalogue privé expose les
 collections depuis la projection `progression.summary`. La continuation
-Participation (40, 50, …), Exploration
-(60, 70, …) et Zones propres (50, 60, …) est CURRENT. L'extension XP
+V2 historique Participation (40, 50, …), Exploration (60, 70, …) et Zones
+propres (50, 60, …) reste préservée pour les faits antérieurs à la transition ;
+les seuils et montants de référence de `economy-calibration.ts`
+(`engagement-economy-v3`) appliquent les échelles ouvertes `MONTHLY` (`1, 2, 3,
+4, 6, 9, 12, 15, 18, 21, 24`, puis `+4`) et `SPECIALIZED` (`1, 2, 3, 5, 8, 12,
+16, 20, 24`, puis `+4`), avec `0,25 XP` par palier de collection (`0,5 XP` au
+premier palier de parrainage, puis `0,25 XP`) et `0,25`, `0,5` ou `1 XP` par
+jalon selon `ECONOMY_MILESTONE_XP`, sans plafond d'un seul bonus de collection
+par action. L'extension XP
 Apprentissage au-delà des seuils existants reste `PLAN`, faute de preuve
 individuelle serveur anti-rejeu. Les mécaniques conditionnelles du tableau
 ci-dessous restent `PLAN` tant que la preuve et le déclencheur métier indiqués
@@ -62,9 +69,9 @@ Les neuf jalons CURRENT sont : `Du terrain à la carte`, `Savoir et agir`,
 
 | Surface | État | Contrat ou condition |
 |---|---|---|
-| Participation confirmée, organisation validée, lieux distincts, zones propres | `CURRENT` | Paliers existants; participation continue tous les 10 après 30, exploration tous les 10 après 50, zones tous les 10 après 40. |
-| Mesures, tri, formalités, parcours documentés, mobilisation | `CURRENT` | Collections et jalons calculés depuis les actions métier validées; une action ne reçoit au plus qu'un bonus collection. |
-| Feedback accepté, parrainage utile, contribution cartographique, équilibre d'apprentissage existant | `CURRENT` | Collections et jalons utilisent qualification, filiation, géométrie acceptée et faits quiz existants. |
+| Participation confirmée, organisation validée, lieux distincts, zones propres | `CURRENT` | Paliers V2 historiques préservés (`30/+10`, `50/+10`, `40/+10`); barème `economy-calibration.ts` (`MONTHLY` `1, 2, 3, 4, 6, 9, 12, 15, 18, 21, 24`, puis `+4`; base + palier `0,75`/`0,50` participation, `1/n`/`0,50` organisation, `0,25`/`0,25` exploration et zones). |
+| Mesures, tri, formalités, parcours documentés, mobilisation | `CURRENT` | Collections (`SPECIALIZED` `1, 2, 3, 5, 8, 12, 16, 20, 24`, puis `+4`; `0,25 XP`/palier) et jalons (`0,25`, `0,5` ou `1 XP`) calculés depuis les actions métier validées; déduplication par action au sein de chaque collection, sans plafond global par action. |
+| Feedback accepté, parrainage utile, contribution cartographique, équilibre d'apprentissage existant | `CURRENT` | Collections et jalons utilisent qualification, filiation (`0,5 XP` au palier 1 puis `0,25 XP`), géométrie acceptée (y compris sur actions d'autres organisateurs via jointure) et faits quiz existants. |
 | Signalements utiles/résolus, binôme et entraide réalisée, veille de lieux, retours cartographiques | `PLAN` | La validation humaine, l'auteur attribuable, la déduplication et/ou la réobservation distincte ne sont pas prouvés de bout en bout. |
 | Attestations de participant ou organisateur SPOGOMI au-delà de l'arbitrage CURRENT | `PLAN` | Exiger attestation certifiée, participant vérifié et édition réelle; exclusion démo et révocation à établir. |
 | Rapports de référence, collaboration réalisée, relais utiles, coopérations réseau | `PLAN` | Aucun owner indépendant ne démontre revue, usage ou réalisation attribuable; génération, message ou inscription ne comptent pas. |

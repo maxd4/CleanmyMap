@@ -1,6 +1,30 @@
 import type { EconomyProof } from "./economy-facts";
 import type { GamificationSourceFact } from "./gamification-reconstruction";
 
+export type ActionVisibilityInput = {
+  data_provenance?: string | null;
+  moderation_visibility?: string | null;
+};
+
+export type RelatedActionEligibilityInput = ActionVisibilityInput & {
+  status: string;
+  action_phase?: string | null;
+};
+
+/** True when an action has real provenance and is not hidden by moderation. */
+export function isActionRealAndVisible(action: ActionVisibilityInput): boolean {
+  return action.data_provenance === "real" && action.moderation_visibility !== "hidden";
+}
+
+/** True when a related action is approved, finalized post-action, real and visible. */
+export function isRelatedActionEligible(action: RelatedActionEligibilityInput): boolean {
+  return (
+    action.status === "approved" &&
+    action.action_phase === "post_action_complete" &&
+    isActionRealAndVisible(action)
+  );
+}
+
 type RelatedAction = {
   id: string; action_date: string | null; created_at: string;
   status: string; action_phase: string | null; data_provenance: string | null;
@@ -16,7 +40,7 @@ export function buildRelatedActionEconomyProofs(input: {
   const eligible=(actionId:string)=>{
     const a=actions.get(actionId);
     if(!a) throw new Error("Missing related action");
-    return a.status==="approved" && a.action_phase==="post_action_complete" && a.data_provenance==="real" && a.moderation_visibility!=="hidden" ? a : null;
+    return isRelatedActionEligible(a) ? a : null;
   };
   const make=(action:RelatedAction,family:"participation"|"cartography",sourceId:string):EconomyProof=>({
     ownerId:input.userId,family,sourceId,actionId:action.id,occurredOn:(action.action_date||action.created_at).slice(0,10),

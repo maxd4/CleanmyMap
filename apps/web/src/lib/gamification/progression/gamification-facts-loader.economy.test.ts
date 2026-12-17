@@ -4,6 +4,7 @@ import { buildEconomyTransitionDryRun } from "../reconciliation/gamification-rec
 import { GAMIFICATION_RULES_V1 } from "./gamification-rules";
 import { buildRelatedActionEconomyProofs } from "./economy-related-action-evidence";
 import { buildEconomyFacts, ECONOMY_GLOBAL_FAMILIES } from "./economy-facts";
+import { listQuizQuestionFormatIds } from "@/lib/learning/quiz/quiz-question-formats";
 
 vi.mock("@/lib/actions/participation/organizers", () => ({
   loadCanonicalActionOrganizerIdsForAction: vi.fn(async (_supabase: unknown, actionId: string) =>
@@ -239,5 +240,114 @@ describe("gamification-facts-loader economy v3 wiring & prospective transition",
         ],
       }),
     ).toThrow("Conflicting terrain dates");
+  });
+
+  it("qualifies engagement proofs for non-organizer participant and external cartographer on someone else's action", async () => {
+    const extTables = {
+      ...tables,
+      actions: [
+        tables.actions[1]!, // act-new-other (owned/organized by other-org)
+      ],
+      action_organizers: [],
+      action_participants: [
+        { id: "part-ext-1", user_id: userId, action_id: "act-new-other", participation_status: "confirmed", joined_at: "2026-12-20T09:00:00Z", updated_at: "2026-12-20T12:00:00Z", participation_source: "manual" },
+      ],
+      action_geometry_contributions: [
+        { id: "geo-ext-1", contributor_clerk_id: userId, action_id: "act-new-other", validation_state: "accepted", observed_at: "2026-12-20T11:30:00Z" },
+      ],
+      quiz_type_progress: listQuizQuestionFormatIds().map((question_type, idx) => ({
+        id: `q-${idx + 1}`, user_id: userId, question_type, correct_count: 10, updated_at: "2026-12-20T12:00:00Z",
+      })),
+      trash_spotter_spots: [
+        { id: "cz-1", user_id: userId, spot_type: "clean_place", status: "validated", latitude: 48.85, longitude: 2.35, notes: "Zone propre vérifiée", validated_at: "2026-12-10T12:00:00Z", cleaned_at: null },
+      ],
+    };
+
+    const facts = await loadCurrentGamificationFacts(makeSupabaseMock(extTables), userId, { readOnlyAuthorization: true });
+
+    expect(facts.sourceFacts.some((f) => f.mechanicId === "engagement_milestone:terrain_cartographie")).toBe(true);
+    expect(facts.sourceFacts.some((f) => f.mechanicId === "engagement_milestone:terrain_apprentissage")).toBe(true);
+    expect(facts.sourceFacts.some((f) => f.mechanicId === "engagement_milestone:terrain_zones_propres")).toBe(true);
+    expect(facts.economyV3?.facts.some((f) => f.mechanicId === "cartography" && f.sourceId === "cartography:base:act-new-other")).toBe(true);
+  });
+
+  it("excludes non-admissible related actions, deduplicates same-action proofs, retracts invalidated milestones, and fails on missing related actions", async () => {
+    const nonAdmissibleVariants = [
+      { status: "pending" },
+      { action_phase: "pre_action" },
+      { data_provenance: "demo" },
+      { moderation_visibility: "hidden" },
+    ];
+    for (const override of nonAdmissibleVariants) {
+      const badTables = {
+        ...tables,
+        actions: [{ ...tables.actions[1]!, ...override }],
+        action_organizers: [],
+        action_geometry_contributions: [
+          { id: "geo-bad", contributor_clerk_id: userId, action_id: "act-new-other", validation_state: "accepted", observed_at: "2026-12-20T11:30:00Z" },
+        ],
+      };
+      const facts = await loadCurrentGamificationFacts(makeSupabaseMock(badTables), userId, { readOnlyAuthorization: true });
+      expect(facts.sourceFacts.some((f) => f.mechanicId === "engagement_milestone:terrain_cartographie")).toBe(false);
+    }
+
+    // Deduplication: two participation rows on the same external action produce a single terrain_cartographie milestone
+    const dupTables = {
+      ...tables,
+      actions: [tables.actions[1]!],
+      action_organizers: [],
+      action_participants: [
+        { id: "part-dup-1", user_id: userId, action_id: "act-new-other", participation_status: "confirmed", joined_at: "2026-12-20T09:00:00Z", updated_at: "2026-12-20T09:00:00Z", participation_source: "manual" },
+        { id: "part-dup-2", user_id: userId, action_id: "act-new-other", participation_status: "confirmed", joined_at: "2026-12-20T10:00:00Z", updated_at: "2026-12-20T10:00:00Z", participation_source: "manual" },
+      ],
+      action_geometry_contributions: [
+        { id: "geo-dup-1", contributor_clerk_id: userId, action_id: "act-new-other", validation_state: "accepted", observed_at: "2026-12-20T11:30:00Z" },
+      ],
+    };
+    const dupFacts = await loadCurrentGamificationFacts(makeSupabaseMock(dupTables), userId, { readOnlyAuthorization: true });
+    expect(dupFacts.sourceFacts.filter((f) => f.mechanicId === "engagement_milestone:terrain_cartographie")).toHaveLength(1);
+
+    // Missing related action must throw rather than silently retract
+    const missingTables = {
+      ...tables,
+      actions: [],
+      action_organizers: [],
+    };
+    await expect(loadCurrentGamificationFacts(makeSupabaseMock(missingTables), userId)).rejects.toThrow("Missing related action");
+  });
+
+  it("handles collective spirit failure gracefully and awards contributeur_complet with mixed own and external proofs", async () => {
+    const completeTables = {
+      ...tables,
+      action_geometry_contributions: [
+        { id: "geo-ext-c", contributor_clerk_id: userId, action_id: "act-new-other", validation_state: "accepted", observed_at: "2026-12-20T11:30:00Z" },
+      ],
+      trash_spotter_spots: [
+        { id: "cz-c", user_id: userId, spot_type: "clean_place", status: "validated", latitude: 48.85, longitude: 2.35, notes: "Zone propre vérifiée", validated_at: "2026-12-10T12:00:00Z", cleaned_at: null },
+      ],
+      quiz_type_progress: listQuizQuestionFormatIds().map((question_type, idx) => ({
+        id: `qc-${idx}`, user_id: userId, question_type, correct_count: 10, updated_at: "2026-12-20T12:00:00Z",
+      })),
+      community_bug_reports: [
+        { id: "fb-1", submitted_by_user_id: userId, report_type: "bug", qualification_status: "accepted", status: "resolved", created_at: "2026-12-20T12:00:00Z", qualification_decided_at: "2026-12-20T13:00:00Z" },
+      ],
+    };
+    const baseMock = makeSupabaseMock(completeTables) as unknown as {
+      from: (table: string) => unknown;
+      rpc: (name: string, args?: unknown) => Promise<unknown>;
+    };
+    const failingCollectiveMock = {
+      from: baseMock.from,
+      rpc: async (name: string, args?: unknown) => {
+        if (name === "list_collective_spirit_evidence") {
+          return { data: null, error: { message: "collective unavailable" } };
+        }
+        return baseMock.rpc(name, args);
+      },
+    } as never;
+
+    const facts = await loadCurrentGamificationFacts(failingCollectiveMock, userId, { readOnlyAuthorization: true });
+    expect(facts.sourceFacts.some((f) => f.mechanicId === "engagement_milestone:contributeur_complet")).toBe(true);
+    expect(facts.preservedMechanicIds).toContain("esprit_collectif");
   });
 });

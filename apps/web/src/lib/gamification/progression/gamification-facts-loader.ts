@@ -32,7 +32,7 @@ import { buildEngagementExpansion, PROOF_KINDS, type CompleteProofSnapshot, type
 import { occurredOnFrom } from "./gamification-fact-timestamps";
 import { ECONOMY_POLICY_VERSION } from "./economy-calibration";
 import { buildEconomyFacts, ECONOMY_GLOBAL_FAMILIES, type EconomyProof } from "./economy-facts";
-import { buildRelatedActionEconomyProofs } from "./economy-related-action-evidence";
+import { buildRelatedActionEconomyProofs, isRelatedActionEligible } from "./economy-related-action-evidence";
 
 export type EconomyTransitionMode =
   | { mode: "legacy_v2" }
@@ -234,10 +234,13 @@ async function buildCurrentGamificationFactState(
   facts.push(...communityFacts);
   const moderationFacts = moderationApplicable ? await loadModerationFacts(supabase, userId) : [];
   facts.push(...moderationFacts);
+  const participantEvidence = (participantRows as Array<{ id?: string; action_id?: string }>)
+    .filter((row): row is { id: string; action_id: string } => typeof row.id === "string" && typeof row.action_id === "string");
+  const allRelatedActions = await loadMissingRelatedActions(supabase, actions, participantEvidence, geometryContributionFacts);
   const engagementProofs = buildEngagementProofSnapshot({
     userId,
     actionProofs: actionState.engagementProofs,
-    actions: actionState.validatedActions,
+    actions: allRelatedActions,
     participantRows,
     geometryFacts: geometryContributionFacts,
     cleanZoneFacts,
@@ -247,10 +250,6 @@ async function buildCurrentGamificationFactState(
   });
   const expansion = buildEngagementExpansion(userId, engagementProofs);
   facts.push(...expansion.facts);
-
-  const participantEvidence = (participantRows as Array<{ id?: string; action_id?: string }>)
-    .filter((row): row is { id: string; action_id: string } => typeof row.id === "string" && typeof row.action_id === "string");
-  const allRelatedActions = await loadMissingRelatedActions(supabase, actions, participantEvidence, geometryContributionFacts);
   const relatedEconomyProofs = buildRelatedActionEconomyProofs({
     userId,
     actions: allRelatedActions.map((action) => ({
@@ -336,16 +335,17 @@ function buildEngagementProofSnapshot(input: {
   feedbackProofs: QualifiedProof[];
 }): CompleteProofSnapshot {
   const actionsById = new Map(input.actions.map((action) => [action.id, action]));
-  const realVisible = (actionId: unknown): actionId is string => {
+  const eligibleAction = (actionId: unknown): actionId is string => {
     if (typeof actionId !== "string") return false;
     const action = actionsById.get(actionId);
-    return action?.data_provenance === "real" && action.moderation_visibility !== "hidden";
+    if (!action) throw new Error("Missing related action");
+    return isRelatedActionEligible(action);
   };
   const participants = (input.participantRows as Array<{ id?: string; action_id?: string; joined_at?: string; updated_at?: string }>)
-    .flatMap((row) => row.action_id && realVisible(row.action_id)
+    .flatMap((row) => row.action_id && eligibleAction(row.action_id)
       ? [{ ownerId: input.userId, kind: "participation" as const, sourceId: row.id ?? row.action_id, occurredOn: occurredOnFrom(row.joined_at ?? row.updated_at), actionId: row.action_id }]
       : []);
-  const cartography = input.geometryFacts.flatMap((fact) => realVisible(fact.metadata?.actionId)
+  const cartography = input.geometryFacts.flatMap((fact) => eligibleAction(fact.metadata?.actionId)
     ? [{ ownerId: input.userId, kind: "cartography" as const, sourceId: fact.sourceId, occurredOn: fact.occurredOn, actionId: String(fact.metadata?.actionId) }]
     : []);
   const cleanZones = input.cleanZoneFacts.map((fact) => ({ ownerId: input.userId, kind: "clean_zone" as const, sourceId: fact.sourceId, occurredOn: fact.occurredOn }));
