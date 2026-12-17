@@ -1,8 +1,11 @@
 begin;
-select plan(17);
+select plan(21);
 
 select function_privs_are('public', 'list_authorized_action_discussions', array['timestamp with time zone','uuid','integer'], 'anon', array[]::text[], 'anon cannot execute list_authorized_action_discussions');
 select function_privs_are('public', 'list_authorized_action_discussions', array['timestamp with time zone','uuid','integer'], 'authenticated', array['EXECUTE'], 'authenticated can execute list_authorized_action_discussions');
+select function_privs_are('public', 'list_admin_action_discussions', array['text','timestamp with time zone','uuid','integer'], 'anon', array[]::text[], 'anon cannot execute list_admin_action_discussions');
+select function_privs_are('public', 'list_admin_action_discussions', array['text','timestamp with time zone','uuid','integer'], 'authenticated', array[]::text[], 'authenticated cannot execute list_admin_action_discussions');
+select function_privs_are('public', 'list_admin_action_discussions', array['text','timestamp with time zone','uuid','integer'], 'service_role', array['EXECUTE'], 'service_role can execute list_admin_action_discussions');
 
 reset role;
 set local role postgres;
@@ -21,23 +24,27 @@ on conflict (id) do update set active_role_label = excluded.active_role_label;
 
 insert into public.actions (
   id, created_by_clerk_id, actor_name, organizer_name, organizer_type, action_date, location_label,
-  status, published_at, moderation_visibility, access_mode, action_phase, volunteers_count, duration_minutes,
+  status, cancelled_at, cancelled_by_clerk_id, cancelled_from_status,
+  published_at, moderation_visibility, access_mode, action_phase, volunteers_count, duration_minutes,
   preparation_data
 ) values
   (
     'd1000000-0000-4000-8000-000000000001', 'act-disc-owner', 'Owner', 'CleanAssoc', 'association',
-    current_date - 5, 'Parc Monceau', 'cancelled', now() - interval '6 days', 'visible', 'public',
+    current_date - 5, 'Parc Monceau', 'cancelled', now() - interval '5 days', 'act-disc-owner', 'approved',
+    now() - interval '6 days', 'visible', 'public',
     'post_action_complete', 12, 90, '{"actionTitle":"Nettoyage Monceau"}'::jsonb
   ),
   (
     'd1000000-0000-4000-8000-000000000002', 'act-disc-owner', 'Owner', 'CleanAssoc', 'association',
-    current_date + 5, 'Canal Saint-Martin', 'approved', now() - interval '1 day', 'visible', 'invitation',
+    current_date + 5, 'Canal Saint-Martin', 'approved', null, null, null,
+    now() - interval '1 day', 'visible', 'invitation',
     'post_action_complete', 8, 60, '{"actionTitle":"Collecte Canal"}'::jsonb
   ),
   (
     'd1000000-0000-4000-8000-000000000003', 'act-disc-owner', 'Owner', null, null,
-    current_date + 10, 'Bercy', 'pending', now() - interval '1 day', 'visible', 'public',
-    'pre_action', null, 45, '{}'::jsonb
+    current_date + 10, 'Bercy', 'pending', null, null, null,
+    now() - interval '1 day', 'visible', 'public',
+    'pre_action', 0, 45, '{}'::jsonb
   );
 
 insert into public.action_conversations (id, action_id, updated_at) values
@@ -121,12 +128,15 @@ select is(jsonb_array_length(public.list_authorized_action_discussions(null, nul
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"act-disc-phase-mismatch"}', true);
 select is(jsonb_array_length(public.list_authorized_action_discussions(null, null, 50)->'items'), 0, 'phase-mismatched registration or participation does not grant access');
 
--- Active admin/max roles see non-excluded available discussions, while exclusions still block max.
+-- Stale/projected admin role in public.profiles NEVER grants direct authenticated SQL access (SECURITY-02).
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"act-disc-admin"}', true);
-select ok(jsonb_array_length(public.list_authorized_action_discussions(null, null, 50)->'items') >= 3, 'active admin role sees available action discussions');
+select is(jsonb_array_length(public.list_authorized_action_discussions(null, null, 50)->'items'), 0, 'projected profile admin role does not bypass authenticated discussion RLS');
 
-select set_config('request.jwt.claims', '{"role":"authenticated","sub":"act-disc-max-excluded"}', true);
-select is((select count(*) from jsonb_array_elements(public.list_authorized_action_discussions(null, null, 50)->'items') el where el->>'id' = 'd1000000-0000-4000-8000-000000000001'), 0::bigint, 'active exclusion still overrides max role');
+-- Verified server-side admin/max boundary (service_role) sees available discussions, while exclusions still block max.
+reset role;
+set local role service_role;
+select ok(jsonb_array_length(public.list_admin_action_discussions('act-disc-admin', null, null, 50)->'items') >= 3, 'server-verified admin RPC sees available action discussions');
+select is((select count(*) from jsonb_array_elements(public.list_admin_action_discussions('act-disc-max-excluded', null, null, 50)->'items') el where el->>'id' = 'd1000000-0000-4000-8000-000000000001'), 0::bigint, 'active exclusion still overrides max role in server admin RPC');
 
 select * from finish();
 rollback;

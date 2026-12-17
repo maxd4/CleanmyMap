@@ -76,6 +76,12 @@ const APPROVED_PUBLISHED_REWRITE_HASHES = new Map([
     "3d5dac960566b166fafbc654651cf465d0b5dd3b65372d69a31fa522d4889451",
     "4db026bed48cf077d6a0659ae7f780cf3bdabef9129aa05b5e5ab03ca9fa9499",
   ])],
+  // Pending migration 20261226000024 reintroduced a SECURITY-02 regression via
+  // current_profile_active_role() in private.can_view_action_conversation().
+  // Repaired pre-application per ADR-006 to restore Clerk-only admin authority.
+  ["20261226000024_align_action_conversation_authz.sql", new Set([
+    "56e0a163865bb6d24ea9a3e5192276a4cf204121a46dbba5cbfcaf40372b6d52",
+  ])],
   // Pending migration 20261226000026 failed replay (SQLSTATE 42883, run 50053576319)
   // by calling private.action_collection_identity(actions, text) instead of a row helper,
   // and dropped organizationId + UUID validation. Repaired pre-application per ADR-006.

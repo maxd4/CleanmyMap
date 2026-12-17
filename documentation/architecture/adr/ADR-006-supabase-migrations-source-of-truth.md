@@ -728,6 +728,28 @@ La correction pré-application introduit le helper interne `private.action_colle
 20261226000026_AFTER_HASH:  763846d9610b0d01351121c4cdebdb6342c523ca2470a9c85f6f96f8873256a2
 ```
 
+## Exception de replay pré-application — `20261226000024`
+
+La migration `20261226000024_align_action_conversation_authz.sql` (absente de
+l'historique distant `trktzkgujgpgsgkoyndn` arrêté à `20261226000021`)
+réintroduisait `public.current_profile_active_role() in ('admin', 'max')` dans
+`private.can_view_action_conversation(uuid)`, en contradiction avec `SECURITY-02`
+(et confirmé par l'échec `P0001` des deux preuves `SECURITY-02` lors du run
+`50059265047`).
+
+La correction pré-application supprime `current_profile_active_role()` de
+`private.can_view_action_conversation(uuid)`, conserve les exclusions
+prioritaires, les relations canoniques et la séparation de phase, et isole le
+parcours privilégié `admin`/`max` derrière `public.list_admin_action_discussions`
+(`service_role` uniquement) appelé après vérification Clerk côté serveur
+(`/api/chat/action-discussions`). Elle n'autorise ni `migration repair`, ni DDL
+manuelle, ni application distante implicite.
+
+```text
+20261226000024_BEFORE_HASH: 540955c9c25a51a4ed8fbffd539d95559f0bf6fbd314887efbf7d12f84bc57e9
+20261226000024_AFTER_HASH:  56e0a163865bb6d24ea9a3e5192276a4cf204121a46dbba5cbfcaf40372b6d52
+```
+
 ## Interdiction
 
 Ne pas maintenir indéfiniment deux copies manuelles sans contrôle de synchronisation.

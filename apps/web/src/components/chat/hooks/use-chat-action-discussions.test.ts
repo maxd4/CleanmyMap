@@ -314,4 +314,36 @@ describe("chat action discussions", () => {
     expect(state.hasMore).toBe(true);
     act(() => tree.unmount());
   }, 15_000);
+
+  it("routes admin/max discussion loads through the Clerk-verified server endpoint", async () => {
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({
+        items: [rpcRow("adm-1", "2025-04-01", { actionTitle: "Action admin" })],
+        nextCursor: { updatedAt: "2025-04-01T00:00:00Z", id: "conv-adm-1" },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+    const mock = createSupabaseRpcMock([]);
+
+    const page = await loadAuthorizedActionDiscussionsPage(
+      mock.supabase,
+      { updatedAt: "2025-04-02T00:00:00Z", id: "00000000-0000-4000-8000-000000000001" },
+      20,
+      { role: "admin" },
+    );
+
+    expect(mock.rpc).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/chat/action-discussions?limit=20&beforeUpdatedAt=2025-04-02T00%3A00%3A00Z&beforeId=00000000-0000-4000-8000-000000000001",
+      { method: "GET", credentials: "same-origin" },
+    );
+    expect(page.items.map((entry) => entry.id)).toEqual(["adm-1"]);
+
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 403 }));
+    await expect(loadAuthorizedActionDiscussionsPage(mock.supabase, null, 20, { role: "max" })).rejects.toThrow(
+      "Impossible de charger les discussions.",
+    );
+    vi.unstubAllGlobals();
+  });
 });

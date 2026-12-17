@@ -167,18 +167,7 @@ export function filterAccessibleActionDiscussionItems(
   return actions.filter(({ id }) => visibleActionIds.has(id));
 }
 
-export async function loadAuthorizedActionDiscussionsPage(
-  supabase: SupabaseClient,
-  cursor: ActionDiscussionCursor | null = null,
-  limit: number = ACTION_CONVERSATIONS_PAGE_SIZE,
-): Promise<ActionDiscussionsPage> {
-  const { data, error } = await supabase.rpc("list_authorized_action_discussions", {
-    p_before_updated_at: cursor?.updatedAt ?? null,
-    p_before_id: cursor?.id ?? null,
-    p_limit: limit,
-  });
-
-  if (error) throw error;
+function mapAuthorizedActionDiscussionsPayload(data: unknown): ActionDiscussionsPage {
   if (!data || typeof data !== "object") {
     return { items: [], nextCursor: null };
   }
@@ -203,6 +192,38 @@ export async function loadAuthorizedActionDiscussionsPage(
     items: mergePublishedActionItems([mapped]),
     nextCursor,
   };
+}
+
+export async function loadAuthorizedActionDiscussionsPage(
+  supabase: SupabaseClient,
+  cursor: ActionDiscussionCursor | null = null,
+  limit: number = ACTION_CONVERSATIONS_PAGE_SIZE,
+  options?: { role?: string | null },
+): Promise<ActionDiscussionsPage> {
+  if (options?.role === "admin" || options?.role === "max") {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (cursor) {
+      params.set("beforeUpdatedAt", cursor.updatedAt);
+      params.set("beforeId", cursor.id);
+    }
+    const response = await fetch(`/api/chat/action-discussions?${params.toString()}`, {
+      method: "GET",
+      credentials: "same-origin",
+    });
+    if (!response.ok) {
+      throw new Error("Impossible de charger les discussions.");
+    }
+    return mapAuthorizedActionDiscussionsPayload(await response.json());
+  }
+
+  const { data, error } = await supabase.rpc("list_authorized_action_discussions", {
+    p_before_updated_at: cursor?.updatedAt ?? null,
+    p_before_id: cursor?.id ?? null,
+    p_limit: limit,
+  });
+
+  if (error) throw error;
+  return mapAuthorizedActionDiscussionsPayload(data);
 }
 
 export function useChatActionDiscussions(
@@ -233,7 +254,7 @@ export function useChatActionDiscussions(
     key,
     async () => {
       if (!supabase) return { items: [], nextCursor: null };
-      return loadAuthorizedActionDiscussionsPage(supabase, null, ACTION_CONVERSATIONS_PAGE_SIZE);
+      return loadAuthorizedActionDiscussionsPage(supabase, null, ACTION_CONVERSATIONS_PAGE_SIZE, { role });
     },
     {
       revalidateOnFocus: true,
@@ -276,6 +297,7 @@ export function useChatActionDiscussions(
         supabase,
         effectiveCursor,
         ACTION_CONVERSATIONS_PAGE_SIZE,
+        { role },
       );
       setContinuation((current) => {
         if (
@@ -318,7 +340,7 @@ export function useChatActionDiscussions(
         };
       });
     }
-  }, [activeContinuation, data, effectiveCursor, epoch, scopeKey, supabase]);
+  }, [activeContinuation, data, effectiveCursor, epoch, role, scopeKey, supabase]);
 
   const items = useMemo(() => {
     if (!key || error) return [];

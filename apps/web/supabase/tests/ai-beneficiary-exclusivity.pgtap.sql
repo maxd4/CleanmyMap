@@ -22,7 +22,33 @@ declare
   g_prev uuid;
   fp text;
   snap jsonb := '{"physicalTotals":{"operationalKgCo2e":100}}'::jsonb;
-  decl_json jsonb := '{"period":"2026-Q1"}'::jsonb;
+  decl_json jsonb := jsonb_build_object(
+    'normalizationVersion', 'personal-ai-declaration-v1',
+    'provider', 'MANUAL',
+    'source', 'MANUAL',
+    'sourceVersion', null,
+    'provenance', 'USER_DECLARED',
+    'granularity', 'UNKNOWN',
+    'periodStartUtc', '2026-01-01T00:00:00.000Z',
+    'periodEndUtc', '2026-02-01T00:00:00.000Z',
+    'modelRaw', null,
+    'modelCanonical', null,
+    'operator', null,
+    'execution', 'CLOUD',
+    'inferenceRegion', null,
+    'access', 'API',
+    'requestCount', null,
+    'tokens', jsonb_build_object(
+      'inputTotal', null, 'inputUncached', null, 'cacheRead', null, 'cacheWrite', null,
+      'outputVisible', null, 'outputReasoning', null, 'outputTotal', null,
+      'reasoningRelation', 'UNKNOWN', 'logicalTotal', null
+    ),
+    'modality', jsonb_build_object('images', null, 'audioMinutes', null, 'videoSeconds', null),
+    'energy', jsonb_build_object(
+      'kwh', null, 'boundary', null, 'evidence', null,
+      'averageWatts', null, 'durationSeconds', null, 'idleWatts', null
+    )
+  );
 begin
   insert into public.partner_onboarding_requests(id,submitted_by_user_id,organization_name,organization_type,legal_identity,contact_name,contact_channel,contact_details,motivation,status,creator_state)
     values('00000000-0000-4000-8000-000000000981','ai-excl-owner','Org A','entreprise','ai-excl-a','Contact','email','a@example.test','Test','accepted','accepted'),

@@ -167,6 +167,17 @@ export const SQL_PROOF_OBJECTS = new Map([
   ["apps/web/supabase/tests/public-action-map-reconstruction-projection.pgtap.sql", [
     "public.public_action_map_preparation",
   ]],
+  ["apps/web/supabase/tests/action-discussion-projection.pgtap.sql", [
+    "private.can_view_action_conversation",
+    "public.list_authorized_action_discussions",
+    "public.list_admin_action_discussions",
+  ]],
+  ["e2e/security-02-projection-revocation.sql", [
+    "private.can_view_action_conversation",
+  ]],
+  ["e2e/security-02-two-sessions.mjs", [
+    "private.can_view_action_conversation",
+  ]],
 ]);
 
 MULTISESSION_PROOFS.set("e2e/action-attendance-composition-concurrency.mjs", /Action attendance composition idempotency, consumed ordinal preservation and two-session redistribution passed\./);

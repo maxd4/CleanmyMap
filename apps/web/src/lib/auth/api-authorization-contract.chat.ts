@@ -44,6 +44,16 @@ export const chatAuthorizationContract = {
       evidenceScope: "module",
     },
   },
+  "chat/action-discussions": {
+    GET: {
+      expected:
+        "Authenticated user lists accessible action discussions; active admin/max verified via Clerk calls server-only list_admin_action_discussions, other roles use Clerk-RLS list_authorized_action_discussions",
+      dimensions: ["authentication", "business permission", "ownership", "admin/creator role"],
+      actual:
+        "auth() + getCurrentUserIdentity; active admin/max calls service_role list_admin_action_discussions bound to userId while other roles use Clerk-RLS list_authorized_action_discussions",
+      evidence: ["auth()", "getCurrentUserIdentity", "list_admin_action_discussions", "list_authorized_action_discussions"],
+    },
+  },
   "chat/spogomi": {
     GET: {
       expected: "Authenticated registered participant of the exact event; no global role bypass",
