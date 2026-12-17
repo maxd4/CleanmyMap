@@ -222,6 +222,7 @@ function deriveChangedScope(repositoryRoot, changedFiles) {
       file.startsWith(".github/") ||
       file === "AGENTS.md" ||
       file === "CHATGPT.md" ||
+      file === "GEMINI.md" ||
       file.startsWith(".agents/") ||
       file.startsWith("scripts/checks/")
     ) {

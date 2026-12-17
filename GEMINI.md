@@ -1,0 +1,17 @@
+# GEMINI.md — Point d'entrée Antigravity (CleanMyMap)
+
+Ce fichier racine est découvert automatiquement par Google Antigravity selon la hiérarchie du workspace.
+
+## Autorité et règles applicables
+
+- **Autorité unique des règles universelles** : [`AGENTS.md`](AGENTS.md) (`R01`–`R06`).
+- **Règles Antigravity découvertes sous `.agents/rules/`** :
+  - [`.agents/rules/cleanmymap-governance.md`](.agents/rules/cleanmymap-governance.md) — lecture explicite et intégrale de `AGENTS.md` et des `AGENTS.md` scoped avant toute modification.
+  - [`.agents/rules/gemini-execution-rigor.md`](.agents/rules/gemini-execution-rigor.md) — checklists, `STOP CONDITION`, preuves, revue contradictoire et clôture stricte.
+- **Guide opérationnel spécialisé** : [`documentation/development/GEMINI.md`](documentation/development/GEMINI.md) — séquence en 5 étapes, routage vers les skills `.agents/skills/`, commandes canoniques PowerShell/Node et publication `npm run publish:main`.
+
+## Réflexe d'ouverture de tâche
+
+1. Lire intégralement `AGENTS.md` et les `AGENTS.md` scoped du périmètre touché avant toute édition.
+2. Charger les skills métier pertinentes sous `.agents/skills/` (a minima `cleanmymap-repo`, plus les skills de domaine avant toute modification sensible).
+3. Suivre la séquence `CONCEPTION → IMPLEMENTATION → VALIDATION → PUBLICATION → CLOTURE` décrite dans [`documentation/development/GEMINI.md`](documentation/development/GEMINI.md).

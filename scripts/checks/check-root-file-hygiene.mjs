@@ -19,6 +19,7 @@ export const versionableRootFiles = new Set([
   "AGENTS.md",
   "AUTHORS.md",
   "CHATGPT.md",
+  "GEMINI.md",
   "LICENSE",
   "package-lock.json",
   "package.json",

@@ -60,6 +60,19 @@ test("the published root skills lock is allowed while unknown root files remain 
   assert.deepEqual(result.forbidden, ["unknown-root.txt"]);
 });
 
+test("root GEMINI.md entry point is allowed while unknown root files remain rejected", () => {
+  assert.equal(versionableRootFiles.has("GEMINI.md"), true);
+
+  const result = validateRootFileHygiene({
+    mode: "git",
+    listFiles: () => ["README.md", "GEMINI.md", "unknown-root.txt"],
+    rootFiles: () => ["README.md", "GEMINI.md", "unknown-root.txt"],
+    rootDirectories: () => [],
+  });
+
+  assert.deepEqual(result.forbidden, ["unknown-root.txt"]);
+});
+
 test("SonarQube configuration is allowed while unknown root files remain rejected in Git and filesystem views", (t) => {
   assert.equal(versionableRootFiles.has("sonar-project.properties"), true);
 
