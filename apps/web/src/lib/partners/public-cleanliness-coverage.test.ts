@@ -15,6 +15,28 @@ describe('Paris institutional extension', () => {
     expect(rows[4].hall[0].id).not.toBe(rows[5].hall[0].id);
     expect(validatePublicCleanlinessOrganization()).toEqual([]);
   });
+  it('keeps the exact published DPE partition and distinct town hall sectors', () => {
+    const rows = getPublicCleanlinessCoverage(PARIS_PUBLIC_CLEANLINESS_DATASET);
+    const expectedDpe = [
+      ...Array(4).fill('division-01-04'),
+      ...Array(2).fill('division-05-06'),
+      ...Array(2).fill('division-07-08'),
+      ...Array(2).fill('division-09-10'),
+      ...Array.from({ length: 10 }, (_, index) => `division-${index + 11}`),
+    ];
+    expect(rows.map(row => row.territoryId)).toEqual(
+      Array.from({ length: 20 }, (_, index) => `Paris:${index + 1}`),
+    );
+    expect(rows.map(row => row.dpe[0]?.id)).toEqual(expectedDpe);
+    const hallIds = rows.map(row => row.hall[0]?.id);
+    expect(new Set(hallIds.slice(0, 4)).size).toBe(1);
+    expect(new Set([hallIds[0], ...hallIds.slice(4)]).size).toBe(17);
+    for (const row of rows) {
+      expect(row.dpe[0]).toMatchObject({ kind: 'unit', legalEmployerId: 'city-paris', unitId: 'stpp' });
+      expect(row.hall[0]?.id).not.toBe(row.dpe[0]?.id);
+    }
+  });
+
   it('uses one Carine Ekon identity with multiple non-hierarchical mandates', () => {
     const data = PARIS_PUBLIC_CLEANLINESS_DATASET;
     expect(data.nodes.filter(n => n.id === 'person-carine-ekon')).toHaveLength(1);

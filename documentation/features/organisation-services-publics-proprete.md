@@ -34,6 +34,15 @@ Les articles 1 à 6 de l'arrêté DPE du 3 avril 2024 documentent la direction a
 
 Le découpage actuel est représenté par 17 mairies (Paris Centre mutualise les 1er à 4e), 14 divisions DPE et 17 divisions de tranquillité publique de la DPMP, chacune couvrant une partition des 20 arrondissements. La coordination avec les mairies ne constitue pas un rattachement hiérarchique à celles-ci. Les 14 numéros d'accueil propreté publiés par la Ville sont des contacts fonctionnels et les liens vers les 17 sites municipaux sont des portails d'orientation. Les coordonnées individuelles des agents ne sont pas publiées.
 
+Le 17 décembre 2026, les partitions DPE et mairies ainsi que les 14 numéros
+d'accueil DPE versionnés ont été confrontés aux pages officielles
+[Collecte des déchets ménagers](https://www.paris.fr/pages/la-collecte-44)
+et [Mairies d'arrondissement](https://www.paris.fr/pages/connaissez-vous-vraiment-votre-mairie-d-arrondissement-30097).
+Le découpage DPE associe Paris Centre, 5e/6e, 7e/8e, 9e/10e, puis chaque
+arrondissement du 11e au 20e séparément. Cette vérification documentaire ne
+confirme ni les titulaires de fonctions locales ni les affectations détaillées
+des agents, et ne constitue pas un engagement de partenariat.
+
 L'offre officielle de REQ du 20e décrit un dispositif lancé par la DDCT, un rattachement au DGAEP de la mairie d'arrondissement et une coordination avec la DPE, les divisions territoriales et la police municipale. Cette fiche de recrutement ne prouve ni un titulaire actuel, ni les quartiers effectivement couverts ; le coordinateur opérationnel n'est pas identifié. Les conseils de quartier restent des instances de concertation distinctes des REQ.
 
 ### Lacunes documentaires
