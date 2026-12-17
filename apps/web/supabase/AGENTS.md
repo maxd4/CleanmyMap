@@ -7,7 +7,20 @@ lorsqu'ils représentent un conflit HTTP. Les exceptions natives sont propagées
 sans réécriture. Voir l'[inventaire des conflits](../../../documentation/operations/postgrest-business-conflict-inventory.md).
 
 Héritage : gouvernance racine → `apps/web/AGENTS.md` → ce périmètre Supabase.
-Ces règles concernent la configuration et les migrations du workspace web.
+Ces règles concernent la configuration, les migrations et les Edge Functions du workspace web.
+
+## Edge Functions et expérimentations
+
+Aucun benchmark ni proxy expérimental sans consommateur métier nécessaire ne
+doit rester déployé en production. Réserver ces expérimentations aux environnements
+isolés et aux budgets autorisés. Vérifier les consommateurs et le catalogue distant
+sans invoquer les endpoints expérimentaux ; traiter toute suppression ou modification
+distante selon les autorisations opérationnelles de R02 et le runbook applicable.
+Toute fonction conservée doit avoir un owner et une frontière AuthN/AuthZ explicites,
+un secret exclusivement côté serveur (jamais dans le code ou l'URL), des limites
+de débit, de temps et d'octets, et une validation des destinations et redirections
+pour les requêtes sortantes. Un statut ACTIVE ou un code HTTP de désactivation ne
+constitue pas une preuve de retrait. Voir la [doctrine sécurité](../../../documentation/security/SECURITY.md#supabase).
 
 ## Arbre de migrations
 

@@ -188,6 +188,12 @@ Règles :
 - migrations versionnées ;
 - tests propriétaire/non-propriétaire.
 
+Les Edge Functions suivent la frontière opérationnelle de
+[`apps/web/supabase/AGENTS.md`](../../apps/web/supabase/AGENTS.md#edge-functions-et-expérimentations) : les benchmarks et proxies expérimentaux sans consommateur nécessaire
+sont exclus de la production. Une fonction conservée est soumise aux contrôles
+AuthN/AuthZ, secrets, requêtes sortantes et défaillance bornée applicables ;
+le catalogue distant et les sources sont vérifiés sans appel de test en production.
+
 ## API
 
 Chaque route sensible doit vérifier son propre contrat d'accès.
