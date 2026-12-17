@@ -157,9 +157,12 @@ clôture définis dans `AGENTS.md` R05 et
   checkout. Il lie l'intention préalable au SHA/tree attendu, au tree candidat,
   aux chemins exacts, au périmètre et aux preuves qualifiées dans le trailer
   distant défini par `AGENTS.md` et vérifié par les scripts CI. Il met à jour
-  `main` uniquement par GraphQL `updateRefs` avec `beforeOid` égal au SHA lu et
-  `force: false`. Tout refus de SHA, fast-forward ou ruleset impose une
-  réconciliation et reconstruction, jamais un retry forcé. La présence du
+  `main` uniquement via l'un des transports conditionnels autorisés par
+  `AGENTS.md` R05 : GraphQL `updateRefs` ou le connecteur GitHub `update_ref`
+  avec `expected_sha` explicite, sur la paire linéaire vérifiée. Le SHA de
+  base attendu et `force: false` restent impératifs dans les deux cas. Tout
+  refus de SHA, fast-forward ou ruleset impose une réconciliation et
+  reconstruction, jamais un retry forcé. La présence du
   commit sur `main` ne transforme pas les preuves `NOT_RUN`, locales ou CI en
   réussite; relire le SHA et les checks GitHub séparément. Codex vérifie ces
   commits distants à sa prochaine réconciliation avant de préserver et poursuivre

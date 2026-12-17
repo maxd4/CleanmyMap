@@ -188,6 +188,49 @@ Le contrôle `npm run check:reception` (`scripts/checks/check-reception.mjs` et
 Ce contrôle est informatif pour la publication et **ne doit jamais devenir un
 hook bloquant le push**.
 
+Les exigences de réception ci-dessus sont normatives ; la présence d'un
+contrôle automatique ne garantit pas encore qu'il vérifie toutes ses preuves.
+Au SHA `80507611`, les chemins déclaratifs du CLI, la qualification des
+exceptions et la validation de certains rapports conjoints ne suffisent pas
+à établir une attestation indépendante. Le verdict automatique seul ne
+dispense donc pas de la revue des preuves.
+
+#### Durcissement de la réception conjointe (PLAN)
+
+La réception doit être vérifiable indépendamment du JSON soumis. Lier le
+diff attribué à un parent et un candidat vérifiés ; refuser une base absente,
+arbitraire ou un périmètre artificiellement réduit. Sélectionner également les
+tests modifiés et les changements non instrumentables pertinents pour la
+duplication. Les suppressions et renommages conservent leur traçabilité.
+Une absence de fichier applicable ou de métrique ne vaut pas PASS.
+
+Réutiliser les producteurs et validateurs d'artefacts existants : vérifier
+les SHA/arbre, hashes, empreintes de politiques, versions, sélections effectives,
+résultats d'exécution et rapports sources. Une projection conjointe doit
+dériver ses données des rapports validés, et non leur substituer des valeurs
+déclarées. Le résultat d'un scan jscpd, son ratchet et sa réception de lot
+sont des états distincts ; les fingerprints sont qualifiés dans leur catégorie
+et sur les occurrences pertinentes.
+
+Les métriques avant/après proviennent de références compatibles et sont
+rapportées par fichier sans compensation globale. Un dénominateur nul doit
+être prouvé par le rapport instrumenté ; une métrique non publiée (notamment
+Cobertura) est distinguée d'une absence de mesure. La tolérance de couverture
+reste distincte de l'atteinte nominale et d'un arbitrage propriétaire.
+Les scénarios et preuves discriminantes sont liés à une exécution réelle.
+Une approbation propriétaire doit provenir d'une source indépendante du rapport
+soumis et couvrir le fichier, la métrique et l'écart exacts.
+
+Tester la CLI et les producteurs avec des rapports fabriqués, des fichiers
+omis, des preuves incompatibles, des approbations inventées et des métriques
+invalides, ainsi qu'avec un rapport effectivement produit et vérifié.
+La détection de tests identiques suit le contrat structurel décrit dans
+[Duplication et structure](./testing-quality-structure.md).
+Aucun nouveau hook de publication ni levée de suspension n'est introduit.
+Les critères d'acceptation restent ceux de la boucle obligatoire ci-dessus.
+
+#### Classification de risque actuelle (CURRENT)
+
 L'implémentation attribue chaque fichier Web instrumentable à un owner primaire
 déterministe : sécurité d'abord, puis API/persistance, métier, UI explicitement
 présentative, les chemins explicitement qualifiés non critiques, ou

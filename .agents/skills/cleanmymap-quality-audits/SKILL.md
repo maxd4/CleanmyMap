@@ -22,6 +22,7 @@ npm run audit:quality -- top-heavy
 npm run audit:quality -- complexity
 npm run audit:quality -- cycles
 npm run audit:quality -- all
+npm run audit:quality -- coverage-duplication
 npm run audit:quality -- coverage --scope=web
 ```
 
@@ -30,6 +31,14 @@ Les artefacts régénérables sont produits sous :
 ```text
 artifacts/quality-audits/<SHA>/
 ```
+
+Le profil `all` ne couvre que les modes effectivement enregistrés par le
+runner ; vérifier ses capacités avant d'annoncer un audit exhaustif.
+Les nouveaux profils et le diagnostic scope-integrity sont décrits dans
+[le contrat cible des audits](../../../documentation/development/testing-quality-audits.md#convergence-des-audits-et-intégrité-des-périmètres-plan)
+et restent PLAN tant que leurs preuves d'implémentation ne sont pas reçues.
+Ne pas lancer une seconde mesure lorsqu'un producteur a déjà fourni une
+preuve compatible ; un rapport absent ou déclaratif ne vaut pas attestation.
 
 ## Règle principale
 

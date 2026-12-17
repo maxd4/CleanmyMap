@@ -29,6 +29,53 @@ Un fichier long et linéaire avec une responsabilité claire peut rester
 acceptable. Un fichier plus court mais dense, multi-responsabilités ou très
 couplé peut justifier une extraction plus tôt.
 
+## Classification technique et nommage (PLAN)
+
+La cible de convergence des outils qualité consiste à distinguer, pour un
+chemin Git canonique, le produit (Web, Mobile, transversal), le runtime
+(Web, Mobile, Node, Python, PostgreSQL), la nature du fichier (code
+exécutable, test, support, fixture, donnée statique, configuration, déclaration
+de types, documentation, migration, généré/vendor) et sa responsabilité.
+Réutiliser les owners spécialisés pour la criticité et les contrats de
+risque ; ne pas créer un registre manuel exhaustif concurrent. Un rôle
+incertain doit être signalé, non silencieusement exclu.
+
+Un nom ou segment data, config, constants ou types ne prouve pas que le
+contenu est statique. Un service de persistance, une synchronisation ou
+une transformation reste du code exécutable. Le produit d'origine ne
+détermine pas automatiquement le runtime : un script Node dans
+`apps/web/scripts` relève de l'outillage Web sans s'exécuter dans le
+runtime applicatif. Les politiques d'analyse peuvent conserver des
+exclusions justifiées propres à chaque moteur.
+
+Conventions cibles pour les créations et renommages justifiés :
+
+| Nature | Convention |
+|---|---|
+| Modules JS/TS | kebab-case |
+| Test unitaire | `module.test.<extension>` |
+| Helper spécialisé | `module.test-helpers.<extension>` |
+| Fixture spécialisée | `module.test-fixtures.<extension>` |
+| Mock spécialisé | `module.test-mocks.<extension>` |
+| Support partagé | Répertoire de support propre au runtime |
+| Python | snake_case et conventions pytest |
+
+Respecter les noms réservés des frameworks, les conventions Playwright,
+Expo et Next.js, et les migrations SQL append-only. Les extensions JS/TS
+incluent les variantes mjs, cjs, mts et cts lorsque pertinentes. Maintenir
+la colocalisation des tests lorsqu'elle est cohérente ; ne pas déplacer un
+module uniquement pour satisfaire un analyseur. Avant un renommage ou
+déplacement, vérifier imports, exports, chargements dynamiques, registres,
+baselines, tests, CI et documentation. Préserver les contrats publics, les
+données persistées et les comportements existants.
+
+Les contrôles de nommage et de chemins restent sous leurs owners existants.
+Le futur diagnostic d'intégrité des périmètres vérifie la cohérence des
+classifications et l'inclusion effective, sans imposer des périmètres
+identiques à des outils dont les responsabilités diffèrent.
+Cette cible reste PLAN jusqu'à l'intégration et à la validation des
+classifiers et de leurs consommateurs.
+
 ## Cinq signaux qualitatifs complémentaires
 
 La décision de modulariser repose sur une analyse qualitative, pas sur un seuil

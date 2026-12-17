@@ -142,7 +142,7 @@ ne transforme pas un résultat `NOT_RUN` ou `SKIPPED` en `PASS`.
 La preuve de publication jscpd est produite par le même moteur via
 `scripts/ci/duplication-publication.mjs` lorsqu'un candidat complet est
 préparé. Elle lie le SHA et l'arbre Git du candidat, l'empreinte de politique,
-la version jscpd, les trois rapports JSON/SARIF hashés, les baselines et l'état
+la version jscpd, les quatre couples de rapports JSON/SARIF hashés, les baselines et l'état
 des justifications. Le pré-push rapide ne lance ni jscpd ni la validation de sa
 preuve : une dette historique de duplication reste visible et `FAIL`, mais ne
 devient pas un audit global implicite du chemin rapide. La production et la
@@ -161,6 +161,49 @@ métrique dans `scripts/checks/duplication-metrics-baseline.json` (qui conserve 
 contient le fingerprint SHA-256 de la politique courante. Toute modification de
 l'outil, de sa version, des seuils, des scopes, des patterns ou des exclusions
 rend la baseline métrique stale ; son évolution doit être ratifiée explicitement.
+La politique v4 inclut les supports de test et les scripts E2E dans ses
+catégories pertinentes sans déclencher les campagnes E2E. Les objectifs
+d'amélioration spécifiques à runtime, tests et fixtures/data sont définis
+dans [la politique de réception](./testing-quality-coverage.md#objectifs-damélioration-de-la-duplication-distincts-des-seuils-bloquants) ;
+le seuil de suivi historique à 3 % reste distinct de ces objectifs et du
+ratchet.
+
+### Convergence des catégories et portabilité des preuves (PLAN)
+
+Une catégorie de duplication ne constitue pas une preuve de la nature d'un
+fichier. Le code exécutable placé sous data doit être distingué des données
+statiques ; les helpers, fixtures, mocks et tests exécutables ne sont pas
+interchangeables. Réutiliser la classification commune décrite dans
+[les conventions de modularisation](./conventions-modularisation.md) et
+préserver les exclusions légitimes du détecteur.
+
+Produire des occurrences relatives au dépôt, indépendantes du checkout et
+du système. À la révision `80507611`, la normalisation des chemins absolus
+dépend encore de la racine du checkout qui lit le rapport : la portabilité
+inter-checkouts est à démontrer. Refuser les chemins hors dépôt, ambigus ou
+non attestables. Tester la validation du même rapport depuis deux racines
+distinctes, les collisions et les formats de chemins réellement produits
+par jscpd. Les hashes et fingerprints des preuves gardent leur provenance.
+
+Le diagnostic conjoint doit compter les unions d'intervalles sans doubler
+les lignes en chevauchement. Si les tokens uniques ne sont pas démontrables,
+qualifier la mesure d'estimation au lieu de déclarer une précision fictive.
+Les clones entre runtimes sont conservés dans le même inventaire avec leur
+attribution explicite. La réconciliation de périmètre préserve les baselines
+historiques et n'absorbe aucune régression injustifiée.
+
+Détecter aussi les nouveaux tests réellement identiques sous les seuils
+jscpd. Comparer les tests nouveaux ou modifiés aux tests historiques
+pertinents dans le candidat Git exact, en préservant les littéraux,
+paramètres, assertions et contextes d'exécution. Une normalisation
+syntaxique ne doit pas confondre deux chaînes différentes. Une répétition
+préexistante reste une dette ou une qualification historique, et non un
+nouveau clone attribué au lot. Réutiliser les parseurs existants et les
+justifications canoniques ; respecter la méthode de tests indépendants
+définie plus haut. Tester les cas de faux positifs et de faux négatifs.
+
+### Exécution et ratchets actuels (CURRENT)
+
 Avant chaque mesure, `quality:duplication` exécute `--version` sur le même
 runner local que celui utilisé pour jscpd et compare la version observée à
 `DUPLICATION_TOOL_VERSION`. Un exécutable absent, une sortie de version

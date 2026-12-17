@@ -28,6 +28,106 @@ npm run audit:quality -- all --scope=web
 npm run audit:quality -- all --scope=mobile
 ```
 
+Le mode `coverage-duplication` est également disponible : il rapproche les
+mesures de couverture et les occurrences jscpd sans déclencher de tests par
+défaut. Les options de mesure, de fichiers et de référence Git sont portées
+par ce mode. À la révision examinée le 17 décembre 2026 (`80507611`),
+`all` sélectionne les cinq gates historiques et les sept auxiliaires,
+puis agrège l'architecture et la documentation ; il n'inclut pas encore
+`coverage-duplication`. Le catalogue de modes du runner reste la référence
+pour les commandes effectivement disponibles.
+
+### Convergence des audits et intégrité des périmètres (PLAN)
+
+Cette section définit la cible en cours de réalisation ; elle ne décrit pas
+des commandes déjà disponibles ni une réception acquise.
+
+L'orchestrateur existant doit devenir le point d'entrée de tous les
+diagnostics généraux de qualité logicielle. Maintenir un seul catalogue
+de producteurs, avec identifiant, dépendances, applicabilité, périmètres,
+coût, politique et preuves ; les profils sont des sélections de ce catalogue.
+Les commandes unitaires et les ratchets spécialisés restent compatibles.
+
+| Profil cible | Diagnostics principaux |
+|---|---|
+| `all` | Union de tous les diagnostics généraux applicables et projections conjointes, y compris les auxiliaires. |
+| `architecture` | Intégrité du périmètre, nommage, intégrité des chemins, graphe d'import, frontières, cycles, structure, modularité, top-heavy. |
+| `code` | Nommage, dead code, duplication, complexité, maintenabilité, type safety, cycles, top-heavy. |
+| `testing` | Couverture, duplication des tests, tests identiques, testability, métriques des modules et mutation. |
+| `coverage-duplication` | Rapport conjoint ciblé, sans second scan des producteurs déjà exécutés. |
+| `debt` | Priorisation des findings, hotspots, modularité et signaux de qualité/maintenabilité/tests. |
+| `integrity` | Scope integrity, intégrité des chemins, nommage, cohérence des preuves et configurations, gouvernance et dérive des références. |
+| `documentation` | Maintenabilité documentaire, gouvernance, dérive des références et routes. |
+| `ui` | UI density et signaux de complexité et maintenabilité des interfaces. |
+| `changed` | Contrôles applicables au diff attribué, y compris ses dépendances et impacts transversaux. |
+
+Inclure notamment les producteurs actuels de graphe d'import, frontières,
+intégrité des chemins, nommage, modularité, métriques de modules, mutation,
+gouvernance documentaire et dérive des routes. Ne pas traiter les audits de
+quotas, les opérations distantes ou les mutations de données comme des
+diagnostics généraux. La réception de lot garde son entrée spécialisée
+`check:reception` et consomme les preuves de l'audit lorsque le contexte
+d'attribution est disponible ; elle ne devient pas un verdict global de dette.
+
+Cible des sélecteurs communs : `--scope=all|web|mobile|node|python|sql`,
+`--files=...`, `--base-ref=<SHA>`, `--changed`, `--measure`,
+`--strict`, `--json`. Un sélecteur non applicable doit être refusé ou
+explicitement qualifié, jamais ignoré en silence. Un périmètre vide ne
+déclenche pas un scan global. Le filtrage d'un rapport ne réduit pas
+artificiellement le périmètre du producteur ni sa baseline.
+
+**Intégrité du périmètre.** Le diagnostic cible
+`npm run audit:quality -- scope-integrity` réconcilie l'inventaire Git,
+la classification canonique (voir [conventions de modularisation](./conventions-modularisation.md)),
+les sélections attendues et les sorties réellement analysées par chaque
+producteur. Une exclusion est motivée par l'applicabilité réelle du contrôle,
+non par une heuristique de chemin seule. Distinguer fichier mesuré,
+`EXCLUDED_JUSTIFIED`, `NOT_MEASURED`, `UNCLASSIFIED` et
+`INCONSISTENT`. Un rapport qui ne liste que les findings ne prouve pas
+l'exhaustivité des fichiers sans finding. Tester la suppression volontaire
+d'une extension, d'une racine ou d'une catégorie ainsi que les collisions,
+les supports de test et les fichiers exécutables sous des répertoires data.
+
+**Exécution et coût.** Résoudre les dépendances avant l'exécution ; réutiliser
+l'inventaire, les graphes, les résultats et les preuves compatibles pour un
+même SHA, une même politique et un même périmètre. Chaque producteur est
+exécuté au plus une fois par identité de mesure dans un run. La couverture,
+la duplication et leur projection conjointe partagent les mêmes mesures.
+Complexité, maintenabilité, hotspots et projections d'architecture réutilisent
+les résultats amont. Par défaut : diagnostics statiques et preuves compatibles,
+sans campagne lourde implicite. `--measure` actualise les mesures manquantes
+ou périmées selon les budgets applicables ; les campagnes de mutation lourdes
+requièrent un choix d'exécution explicite, et les suspensions V8/E2E restent
+inchangées. Aucun FULL, déploiement ou changement de baseline n'est induit.
+
+**Preuves et résultats.** Distinguer la complétude, le succès technique de
+l'exécution et le verdict des politiques. Une mesure non applicable, absente,
+périmée ou échouée n'est jamais un zéro finding ni un PASS implicite. Conserver
+les manifestes, rapports et projections de l'index existants, liés au SHA et
+au run, sans second inventaire persistant. Les findings issus de plusieurs
+producteurs sont consolidés par cause, owner et fichier, sans perdre les
+sources ni confondre dette préexistante et régression. Le profil `all`
+dérive de l'ensemble des diagnostics généraux enregistrés, pas d'une liste
+manuelle concurrente ; tester cette exhaustivité et l'absence de double
+exécution, y compris lorsque le catalogue évolue.
+
+**Photographie de référence.** Une fois les corrections reçues, exécuter
+`npm run audit:quality -- all --measure` sur un candidat propre et identifié
+de main. Vérifier la réutilisation, les omissions et la provenance, puis
+actualiser l'index qualité. Fournir les numérateurs/dénominateurs de couverture
+et les métriques de duplication par fichier, catégorie et runtime ; identifier
+les causes communes, la criticité et les groupes de correction. Séparer
+élargissement de périmètre, reclassification, dette historique et régression
+réelle. Une mesure incompatible reste non comparable. Ne pas corriger les
+findings ni réinitialiser les baselines pendant cette photographie. La
+réduction de dette suit ensuite le protocole de campagne ci-dessous.
+
+La cible devient CURRENT uniquement lorsque les producteurs, profils,
+attestations et tests correspondants sont vérifiés. Les performances sont
+mesurées de bout en bout, y compris le stockage et la préparation.
+
+### Exécution et artefacts actuels (CURRENT)
+
 Pour diagnostiquer la mémoire d'une exécution complète, définir
 `CMM_QUALITY_AUDIT_MEMORY=1`. Le runner échantillonne le RSS, le heap et la
 mémoire externe pendant chaque moteur, sérialisation de rapport, agrégat et

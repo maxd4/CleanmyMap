@@ -44,6 +44,17 @@ Les agrégateurs, SonarQube et la CI doivent consommer le rapport du scope
 correspondant ; une preuve absente, stale ou d'un autre SHA reste
 `NOT_MEASURED`/bloquante selon le gate, jamais une couverture monorepo déduite.
 
+Le périmètre produit, le runtime d'exécution et la nature d'un fichier sont
+des dimensions distinctes. Les preuves Node (c8) et Python (Cobertura) sont
+également indépendantes des producteurs Web et Mobile ; elles ne permettent
+pas de déduire une couverture monorepo à partir d'une seule application.
+Le mode actuel `coverage-duplication` accepte les scopes web, mobile, node,
+python et all. Ne pas déduire que tous les autres modes ont la même portée.
+
+Le catalogue cible des profils, des paramètres et le contrôle de complétude
+des audits sont décrits dans [Audits et preuves CI](./testing-quality-audits.md#convergence-des-audits-et-intégrité-des-périmètres-plan)
+avec le statut PLAN tant que leur implémentation n'est pas reçue.
+
 ## Nommage et intégrité des chemins
 
 `npm run check:file-naming -- --json` conserve la classification et la

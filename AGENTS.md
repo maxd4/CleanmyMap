@@ -378,15 +378,26 @@ Cette preuve d'intégrité Git ne certifie pas à elle seule qu'une commande a
 réussi : les preuves locales, les checks GitHub sur le SHA exact, les preuves
 distantes et `NOT_RUN` restent distincts et fidèlement qualifiés.
 
-Après création des objets, la seule mise à jour distante admise est
-`updateRefs` GraphQL sur `refs/heads/main`, avec `beforeOid` égal au SHA de base
-lu, `afterOid` égal au commit candidat et `force: false`. Un échec de comparaison,
-de fast-forward ou de ruleset arrête la mise à jour; relire `main`, vérifier la
-compatibilité et reconstruire l'intention depuis cette nouvelle base. Ne jamais
-réessayer avec une autre valeur attendue, forcer, créer une voie de contournement
-ou modifier les protections. Les permissions préexistantes de l'acteur
-authentifié et les rulesets GitHub déterminent l'autorisation; ce protocole
-n'accorde aucun bypass. Relire le SHA publié et les checks GitHub séparément.
+Après création et vérification des objets, la mise à jour distante de
+`refs/heads/main` exige le SHA de base attendu, le SHA candidat et un
+fast-forward sans force. Utiliser `updateRefs` GraphQL (`beforeOid`,
+`afterOid`, `force: false`) ou le connecteur GitHub `update_ref` lorsque son
+contrat impose le rejet d'un `expected_sha` divergent, avec `expected_sha`
+égal au SHA de base lu, `sha` égal au candidat et `force: false` explicite.
+Ce second transport est limité à une paire intention/candidat linéaire
+vérifiée, directement issue du SHA de base. Relire `main` avant l'appel ;
+ne jamais omettre le SHA attendu ou substituer un force-push au contrôle
+fast-forward. Ne pas attribuer au connecteur une implémentation GraphQL
+ou une atomicité interne non vérifiée. Le contrôle de SHA attendu et le
+fast-forward serveur restent obligatoires ; une lecture seule suivie d'une
+écriture inconditionnelle ne constitue pas un transport autorisé.
+Un échec de comparaison, de fast-forward ou de ruleset arrête la mise à jour;
+relire `main`, vérifier la compatibilité et reconstruire l'intention depuis
+cette nouvelle base. Ne jamais réessayer avec une autre valeur attendue,
+forcer, contourner un contrôle ou modifier les protections. Les permissions
+préexistantes de l'acteur authentifié et les rulesets GitHub déterminent
+l'autorisation; ce protocole n'accorde aucun bypass ni permission nouvelle.
+Relire le SHA publié et les checks GitHub séparément.
 
 Au prochain passage local, le publisher vérifie les paires d'intention distantes
 avant de réconcilier `origin/main`. Il ne réécrit pas ces commits. Le fast-forward

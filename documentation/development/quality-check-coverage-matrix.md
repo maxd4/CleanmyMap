@@ -13,6 +13,15 @@ sources de vérité. Une cellule `✓` décrit une analyse directe configurée e
 applicable au périmètre ; elle ne signifie pas que le contrôle a été exécuté
 avec succès sur ce SHA.
 
+**Limite de lecture :** cette photographie historique ne démontre ni
+l'exhaustivité des périmètres actuels ni l'exécution des contrôles. Les
+politiques de duplication et de couverture ont évolué depuis son SHA de
+référence. La régénération à partir du candidat Git exact et des inventaires
+effectivement analysés est requise lors de la convergence des audits
+([cible PLAN](./testing-quality-audits.md#convergence-des-audits-et-intégrité-des-périmètres-plan)).
+Ne pas actualiser seulement le SHA ou les symboles sans reconstruire les
+mesures sous-jacentes.
+
 Légende des cellules : `✓` = analyse directe configurée et applicable ; `◐` =
 analyse conditionnelle, partielle ou dépendante d'une preuve/exécution ; `↗` =
 agrégation ou projection indirecte, sans nouveau scan ; `⊘` = configuration
