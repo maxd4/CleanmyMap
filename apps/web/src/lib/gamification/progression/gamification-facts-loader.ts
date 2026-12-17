@@ -34,10 +34,6 @@ import { ECONOMY_POLICY_VERSION } from "./economy-calibration";
 import { buildEconomyFacts, ECONOMY_GLOBAL_FAMILIES, type EconomyProof } from "./economy-facts";
 import { buildRelatedActionEconomyProofs, isRelatedActionEligible } from "./economy-related-action-evidence";
 
-export type EconomyTransitionMode =
-  | { mode: "legacy_v2" }
-  | { mode: "prospective_v3"; boundaryOn: string };
-
 const V2_REPLACED_EVENT_TYPES = new Set([
   "action_declare_validation",
   "participant_tier_unlock",
@@ -51,12 +47,6 @@ const V2_REPLACED_EVENT_TYPES = new Set([
   "product_feedback_accepted",
   "moderation_tier_unlock",
 ]);
-
-export function isValidCivilDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
-}
 
 export { buildGeometryContributionFacts } from "./gamification-geometry-facts";
 
@@ -94,11 +84,8 @@ async function loadCurrentGamificationInputs(
 async function loadCurrentGamificationFacts(
   supabase: SupabaseClient,
   userId: string,
-  options: { readOnlyAuthorization?: boolean; economyTransition?: EconomyTransitionMode } = {},
+  options: { readOnlyAuthorization?: boolean } = {},
 ): Promise<GamificationFacts> {
-  if (options.economyTransition?.mode === "prospective_v3" && !isValidCivilDate(options.economyTransition.boundaryOn)) {
-    throw new Error("Invalid economy prospective transition boundary date");
-  }
   const {
     actions,
     counters,
@@ -126,7 +113,7 @@ async function loadCurrentGamificationFacts(
       productFeedback,
       terrainSpecializationEvidence,
       territorialLegendAwardFacts,
-    }, moderationApplicable, options.economyTransition);
+    }, moderationApplicable);
   let collectivePreserved: string[] = [];
   if (participantResult.length > 0) {
     try {
@@ -198,7 +185,6 @@ async function buildCurrentGamificationFactState(
   userId: string,
   inputs: Awaited<ReturnType<typeof loadCurrentGamificationInputs>>,
   moderationApplicable: boolean,
-  economyTransition?: EconomyTransitionMode,
 ) {
   const {
     actions,
@@ -253,10 +239,6 @@ async function buildCurrentGamificationFactState(
   });
   const expansion = buildEngagementExpansion(userId, engagementProofs);
   facts.push(...expansion.facts);
-  if (economyTransition?.mode !== "prospective_v3") {
-    return { facts, actionState, quizState, engagementCollections: expansion.collections, economyV3: undefined };
-  }
-
   const relatedEconomyProofs = buildRelatedActionEconomyProofs({
     userId,
     actions: allRelatedActions.map((action) => ({
@@ -312,20 +294,18 @@ async function buildCurrentGamificationFactState(
   const economyV3 = { policyVersion: ECONOMY_POLICY_VERSION, ...economyResult };
 
   const effectiveFacts: GamificationSourceFact[] = [
-    ...facts.filter((fact) => !fact.eventType || !V2_REPLACED_EVENT_TYPES.has(fact.eventType) || fact.occurredOn < economyTransition.boundaryOn),
-    ...economyResult.facts
-      .filter((fact) => fact.occurredOn >= economyTransition.boundaryOn)
-      .map((fact): GamificationSourceFact => ({
-        mechanicId: fact.mechanicId,
-        eventType: fact.eventType,
-        sourceTable: fact.sourceTable,
-        sourceId: fact.sourceId,
-        occurredOn: fact.occurredOn,
-        statusPhase: fact.statusPhase,
-        xpAwarded: fact.xpAwarded,
-        threshold: fact.threshold,
-        metadata: { ...fact.metadata, transitionBoundaryOn: economyTransition.boundaryOn },
-      })),
+    ...facts.filter((fact) => !fact.eventType || !V2_REPLACED_EVENT_TYPES.has(fact.eventType)),
+    ...economyResult.facts.map((fact): GamificationSourceFact => ({
+      mechanicId: fact.mechanicId,
+      eventType: fact.eventType,
+      sourceTable: fact.sourceTable,
+      sourceId: fact.sourceId,
+      occurredOn: fact.occurredOn,
+      statusPhase: fact.statusPhase,
+      xpAwarded: fact.xpAwarded,
+      threshold: fact.threshold,
+      metadata: fact.metadata,
+    })),
   ];
 
   return { facts: effectiveFacts, actionState, quizState, engagementCollections: expansion.collections, economyV3 };

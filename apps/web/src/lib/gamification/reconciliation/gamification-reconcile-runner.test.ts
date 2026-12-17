@@ -217,25 +217,19 @@ describe("gamification reconcile runner", () => {
     expect(replay.aggregate.eventsAdded).toBe(0);
   });
 
-  it("validates --economy-boundary and --anonymize strictly for read-only dry-run", () => {
+  it("validates --anonymize strictly for read-only dry-run and rejects removed --economy-boundary", () => {
     expect(parseGamificationReconcileArgs([
       "--all",
       "--dry-run",
-      "--economy-boundary",
-      "2026-12-01",
       "--anonymize",
     ])).toMatchObject({
       mode: "dry-run",
       target: "all",
-      economyBoundaryOn: "2026-12-01",
       anonymize: true,
     });
 
     for (const badArgv of [
-      ["--all", "--apply", "--economy-boundary", "2026-12-01"],
-      ["--user", "u", "--dry-run", "--scientific-impact", "--economy-boundary", "2026-12-01"],
-      ["--all", "--dry-run", "--economy-boundary", "2026-02-30"],
-      ["--all", "--dry-run", "--economy-boundary"],
+      ["--all", "--dry-run", "--economy-boundary", "2026-12-01"],
       ["--all", "--apply", "--anonymize"],
     ]) {
       expect(() => parseGamificationReconcileArgs(badArgv)).toThrow();

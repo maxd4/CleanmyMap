@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { loadCurrentGamificationFacts } from "./gamification-facts-loader";
-import { buildEconomyTransitionDryRun } from "../reconciliation/gamification-reconciliation-plan";
-import { GAMIFICATION_RULES_V1 } from "./gamification-rules";
-import { computeExpectedGamificationState } from "./gamification-reconstruction";
 import { buildRelatedActionEconomyProofs } from "./economy-related-action-evidence";
-import * as economyFactsModule from "./economy-facts";
 import { buildEconomyFacts, ECONOMY_GLOBAL_FAMILIES } from "./economy-facts";
 import { listQuizQuestionFormatIds } from "@/lib/learning/quiz/quiz-question-formats";
 
@@ -140,35 +136,21 @@ describe("gamification-facts-loader economy v3 wiring & prospective transition",
     action_milestones: [],
   };
 
-  it("isolates prospective V3 calculation in legacy_v2 mode without masking active engine errors", async () => {
+  it("reconstructs V3 economy_proofs directly without V2 duplicates and propagates active DB errors", async () => {
     const supabase = makeSupabaseMock(tables);
-    const defaultFacts = await loadCurrentGamificationFacts(supabase, userId, { readOnlyAuthorization: true });
+    const facts = await loadCurrentGamificationFacts(supabase, userId, { readOnlyAuthorization: true });
 
-    expect(defaultFacts.economyV3).toBeUndefined();
-    expect(defaultFacts.sourceFacts.some((f) => f.sourceTable === "economy_proofs")).toBe(false);
-    expect(defaultFacts.preservedMechanicIds).toContain("learning");
-    expect(defaultFacts.preservedMechanicIds).toContain("moderation");
+    expect(facts.economyV3?.policyVersion).toBe("engagement-economy-v3");
+    expect(facts.sourceFacts.some((f) => f.sourceTable === "economy_proofs" && f.sourceId === "terrain:act-old")).toBe(true);
+    expect(facts.sourceFacts.some((f) => f.sourceTable === "economy_proofs" && f.sourceId === "terrain:act-new-other")).toBe(true);
+    expect(facts.sourceFacts.some((f) => f.sourceTable === "economy_proofs" && f.sourceId === "exploration:base:visit-1")).toBe(true);
+    expect(facts.sourceFacts.some((f) => f.eventType === "action_declare_validation")).toBe(false);
+    expect(facts.sourceFacts.some((f) => f.eventType === "new_place_discovered")).toBe(false);
+    expect(facts.sourceFacts.some((f) => f.eventType === "first_trace_utile")).toBe(true);
+    expect(facts.preservedMechanicIds).toContain("learning");
+    expect(facts.preservedMechanicIds).toContain("moderation");
 
-    const spy = vi.spyOn(economyFactsModule, "buildEconomyFacts");
-    try {
-      const explicitLegacyFacts = await loadCurrentGamificationFacts(supabase, userId, {
-        readOnlyAuthorization: true,
-        economyTransition: { mode: "legacy_v2" },
-      });
-      expect(explicitLegacyFacts.economyV3).toBeUndefined();
-      expect(spy).not.toHaveBeenCalled();
-
-      const prospectiveFacts = await loadCurrentGamificationFacts(supabase, userId, {
-        readOnlyAuthorization: true,
-        economyTransition: { mode: "prospective_v3", boundaryOn: "2026-12-01" },
-      });
-      expect(prospectiveFacts.economyV3).toBeDefined();
-      expect(spy).toHaveBeenCalledTimes(1);
-    } finally {
-      spy.mockRestore();
-    }
-
-    // Active engine DB errors are never masked in legacy_v2 mode
+    // Active engine DB errors are never masked
     const failingActiveMock = {
       from: () => ({
         select: () => ({
@@ -182,73 +164,11 @@ describe("gamification-facts-loader economy v3 wiring & prospective transition",
       rpc: async () => ({ data: null, error: { message: "counters read failed" } }),
     } as never;
     await expect(
-      loadCurrentGamificationFacts(failingActiveMock, userId, { economyTransition: { mode: "legacy_v2" } }),
+      loadCurrentGamificationFacts(failingActiveMock, userId),
     ).rejects.toThrow();
   });
 
-  it("applies prospective_v3 boundary without double-crediting historical V2 facts and builds a non-mutating dry-run", async () => {
-    const supabase = makeSupabaseMock(tables);
-    const boundaryOn = "2026-12-01";
-    const prospectiveFacts = await loadCurrentGamificationFacts(supabase, userId, {
-      readOnlyAuthorization: true,
-      economyTransition: { mode: "prospective_v3", boundaryOn },
-    });
-
-    // Historical fact before 2026-12-01 stays V2, no economy_proofs duplicate for act-old
-    expect(prospectiveFacts.sourceFacts.some((f) => f.sourceId === "act-old" && f.eventType === "action_declare_validation")).toBe(true);
-    expect(prospectiveFacts.sourceFacts.some((f) => f.sourceId === "terrain:act-old")).toBe(false);
-
-    // New fact on/after 2026-12-01 emits V3 economy_proofs without V2 explorer/regularity duplicates on/after boundary
-    expect(prospectiveFacts.sourceFacts.some((f) => f.sourceTable === "economy_proofs" && f.sourceId === "terrain:act-new-other")).toBe(true);
-    expect(prospectiveFacts.sourceFacts.some((f) => f.sourceTable === "economy_proofs" && f.sourceId === "exploration:base:visit-1")).toBe(true);
-    expect(prospectiveFacts.sourceFacts.some((f) => f.eventType === "new_place_discovered" && f.occurredOn >= boundaryOn)).toBe(false);
-
-    const expectedHistorical = computeExpectedGamificationState(userId, {
-      userId,
-      sourceFacts: prospectiveFacts.sourceFacts.filter((f) => f.sourceId === "act-old"),
-    }, GAMIFICATION_RULES_V1).events[0]!;
-
-    const persistedBefore = [
-      {
-        id: 1,
-        event_type: expectedHistorical.eventType as "action_declare_validation",
-        source_table: expectedHistorical.sourceTable,
-        source_id: expectedHistorical.sourceId,
-        status_phase: expectedHistorical.statusPhase,
-        weight: expectedHistorical.weight,
-        xp_base: expectedHistorical.xpBase,
-        xp_awarded: expectedHistorical.xpAwarded,
-        occurred_on: expectedHistorical.occurredOn,
-        metadata: expectedHistorical.metadata,
-      },
-    ];
-
-    const dryRun = buildEconomyTransitionDryRun({
-      userId,
-      boundaryOn,
-      policyVersion: prospectiveFacts.economyV3!.policyVersion,
-      rules: GAMIFICATION_RULES_V1,
-      prospectiveFacts,
-      persisted: persistedBefore,
-      profile: { xp_total: 1, xp_validated: 1, current_level: 1, potential_level: 1 },
-      stats: null,
-    });
-
-    expect(dryRun.mutated).toBe(false);
-    expect(dryRun.eventsPreservedCount).toBe(1);
-    expect(dryRun.eventsRemoved.some((e) => e.sourceId === "act-old")).toBe(false);
-    expect(dryRun.eventsAdded.some((e) => e.sourceTable === "economy_proofs")).toBe(true);
-    expect(dryRun.xpAfter).toBeGreaterThan(dryRun.xpBefore);
-  });
-
-  it("rejects invalid boundaryOn date and covers edge cases in related-action proofs and economy-facts", async () => {
-    const supabase = makeSupabaseMock(tables);
-    await expect(
-      loadCurrentGamificationFacts(supabase, userId, {
-        economyTransition: { mode: "prospective_v3", boundaryOn: "2026-02-30" },
-      }),
-    ).rejects.toThrow("Invalid economy prospective transition boundary date");
-
+  it("rejects invalid proofs in related-action evidence and economy-facts", () => {
     expect(() =>
       buildRelatedActionEconomyProofs({
         userId,
@@ -312,7 +232,6 @@ describe("gamification-facts-loader economy v3 wiring & prospective transition",
 
     const facts = await loadCurrentGamificationFacts(makeSupabaseMock(extTables), userId, {
       readOnlyAuthorization: true,
-      economyTransition: { mode: "prospective_v3", boundaryOn: "2026-12-01" },
     });
 
     expect(facts.sourceFacts.some((f) => f.mechanicId === "engagement_milestone:terrain_cartographie")).toBe(true);
@@ -357,16 +276,14 @@ describe("gamification-facts-loader economy v3 wiring & prospective transition",
     const dupFacts = await loadCurrentGamificationFacts(makeSupabaseMock(dupTables), userId, { readOnlyAuthorization: true });
     expect(dupFacts.sourceFacts.filter((f) => f.mechanicId === "engagement_milestone:terrain_cartographie")).toHaveLength(1);
 
-    // Missing related action must throw in prospective_v3 rather than silently retract
+    // Missing related action must throw rather than silently retract
     const missingTables = {
       ...tables,
       actions: [],
       action_organizers: [],
     };
     await expect(
-      loadCurrentGamificationFacts(makeSupabaseMock(missingTables), userId, {
-        economyTransition: { mode: "prospective_v3", boundaryOn: "2026-12-01" },
-      }),
+      loadCurrentGamificationFacts(makeSupabaseMock(missingTables), userId),
     ).rejects.toThrow("Missing related action");
   });
 
@@ -455,7 +372,6 @@ describe("gamification-facts-loader economy v3 wiring & prospective transition",
       };
       const facts = await loadCurrentGamificationFacts(makeSupabaseMock(modTables), userId, {
         readOnlyAuthorization: true,
-        economyTransition: { mode: "prospective_v3", boundaryOn: "2026-12-01" },
       });
 
       const modProgression = facts.economyV3?.progressions.find((p) => p.family === "moderation");

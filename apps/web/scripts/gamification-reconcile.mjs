@@ -58,7 +58,7 @@ function help() {
   console.log("");
   console.log("Cibles: --user <id> | --all");
   console.log("Modes:  --dry-run | --apply");
-  console.log("Options: --scientific-impact --economy-boundary <YYYY-MM-DD> --anonymize --batch-size <1..500> --resume <checkpoint.json> --run-id <id> --actor <id>");
+  console.log("Options: --scientific-impact --anonymize --batch-size <1..500> --resume <checkpoint.json> --run-id <id> --actor <id>");
   console.log("");
   console.log("--dry-run est sans mutation, sans audit et sans checkpoint.");
 }
@@ -120,13 +120,7 @@ async function main() {
   const supabase = await loadEnvironment();
   const { appendAdminOperationAudit } = await import("../src/lib/admin/audit/operation-audit.ts");
   const { GAMIFICATION_RULES_V1 } = await import("../src/lib/gamification/progression/gamification-rules.ts");
-  const { loadCurrentGamificationFacts } = await import("../src/lib/gamification/progression/gamification-facts-loader.ts");
-  const {
-    buildEconomyPolicyComparison,
-    buildEconomyTransitionDryRun,
-    loadGamificationReconciliationSnapshot,
-    summarizeEconomyComparisonAggregate,
-  } = await import("../src/lib/gamification/reconciliation/gamification-reconciliation-plan.ts");
+  const { loadGamificationReconciliationSnapshot } = await import("../src/lib/gamification/reconciliation/gamification-reconciliation-plan.ts");
   const { reconcileUserGamification } = await import("../src/lib/gamification/reconciliation/gamification-reconciliation.ts");
   const {
     previewScientificImpactGamification,
@@ -137,8 +131,6 @@ async function main() {
   const args = parseGamificationReconcileArgs(argv);
   const actorUserId = optionValue(argv, "--actor") || "system:gamification-reconcile";
   const previewPlans = [];
-  const economyComparisons = [];
-  const economyComparisonsByUser = new Map();
   const checkpointFile = args.target === "all" && args.mode === "apply"
     ? checkpointPath(args.resumePath || `${args.runId || `run-${Date.now()}`}.json`)
     : null;
@@ -154,42 +146,13 @@ async function main() {
 
   const result = await runGamificationReconcile(args, {
     rulesVersion: GAMIFICATION_RULES_V1.version,
-    previewUser: async (userId) => {
-      if (args.scientificImpact) {
-        return (await previewScientificImpactGamification(supabase, userId)).plan;
-      }
-      const snapshot = await loadGamificationReconciliationSnapshot(
+    previewUser: async (userId) => args.scientificImpact
+      ? (await previewScientificImpactGamification(supabase, userId)).plan
+      : (await loadGamificationReconciliationSnapshot(
         supabase,
         userId,
         GAMIFICATION_RULES_V1,
-      );
-      if (args.economyBoundaryOn) {
-        const prospectiveFacts = await loadCurrentGamificationFacts(supabase, userId, {
-          readOnlyAuthorization: true,
-          economyTransition: { mode: "prospective_v3", boundaryOn: args.economyBoundaryOn },
-        });
-        if (!prospectiveFacts.economyV3) {
-          throw new Error("La préparation prospective V3 n'a pas retourné economyV3.");
-        }
-        const v3DryRun = buildEconomyTransitionDryRun({
-          userId,
-          boundaryOn: args.economyBoundaryOn,
-          policyVersion: prospectiveFacts.economyV3.policyVersion,
-          rules: GAMIFICATION_RULES_V1,
-          prospectiveFacts,
-          persisted: snapshot.persisted,
-          profile: snapshot.profile,
-          stats: snapshot.stats,
-        });
-        const comparison = buildEconomyPolicyComparison({
-          v2Plan: snapshot.plan,
-          v3DryRun,
-        });
-        economyComparisons.push(comparison);
-        economyComparisonsByUser.set(userId, comparison);
-      }
-      return snapshot.plan;
-    },
+      )).plan,
     applyUser: async (userId) => {
       const reconciled = args.scientificImpact
         ? await reconcileScientificImpactGamification(supabase, userId)
@@ -242,9 +205,6 @@ async function main() {
     aggregate: initialCheckpoint.aggregate,
   } : undefined);
 
-  const economyComparisonAggregate = args.economyBoundaryOn
-    ? summarizeEconomyComparisonAggregate(economyComparisons, result.aggregate.errors.length)
-    : null;
   const sanitizedAggregate = args.anonymize
     ? {
         ...result.aggregate,
@@ -259,10 +219,8 @@ async function main() {
     await mkdir(CHECKPOINT_DIR, { recursive: true });
     await writeFile(reportPath, `${JSON.stringify({
       rulesVersion: GAMIFICATION_RULES_V1.version,
-      economyBoundaryOn: args.economyBoundaryOn ?? null,
       anonymized: args.anonymize,
       aggregate: sanitizedAggregate,
-      ...(economyComparisonAggregate ? { economyComparisonAggregate, economyComparisons } : {}),
       accounts: args.anonymize ? [] : previewPlans,
     }, null, 2)}\n`, "utf8");
     dryRunReport = relative(APP_DIR, reportPath);
@@ -273,7 +231,6 @@ async function main() {
     mode: args.mode,
     target: args.target,
     rulesVersion: GAMIFICATION_RULES_V1.version,
-    economyBoundaryOn: args.economyBoundaryOn ?? null,
     runId: result.runId,
     checkpoint: args.mode === "apply" && args.target === "all" ? checkpointFile : null,
     ...(args.target === "user"
@@ -284,13 +241,9 @@ async function main() {
               ? buildGamificationReconciliationReceipt(result.userPlan, { reasonCategory: "rules_update" })
               : null),
           ),
-          ...(args.economyBoundaryOn
-            ? { economyComparison: economyComparisonsByUser.get(args.userId) ?? null }
-            : {}),
         }
       : {
           aggregate: sanitizedAggregate,
-          ...(economyComparisonAggregate ? { economyComparisonAggregate } : {}),
         }),
     ...(dryRunReport ? { dryRunReport } : {}),
   };
