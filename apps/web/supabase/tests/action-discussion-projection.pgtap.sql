@@ -91,10 +91,10 @@ select is((select count(*) from public.actions where id in ('d1000000-0000-4000-
 
 -- Yet list_authorized_action_discussions projects all 3 authorized conversations including metadata.
 select is(jsonb_array_length(public.list_authorized_action_discussions(null, null, 50)->'items'), 3, 'confirmed participant receives all 3 authorized discussions across both phases');
-select is((public.list_authorized_action_discussions(null, null, 50)->'items'->2->>'actionTitle'), 'Nettoyage Monceau', 'cancelled discussion preserves actionTitle');
-select is((public.list_authorized_action_discussions(null, null, 50)->'items'->2->>'associationName'), 'CleanAssoc', 'cancelled discussion preserves associationName');
-select is((public.list_authorized_action_discussions(null, null, 50)->'items'->2->>'volunteersCount')::int, 12, 'cancelled discussion preserves volunteersCount');
-select is((public.list_authorized_action_discussions(null, null, 50)->'items'->2->>'durationMinutes')::int, 90, 'cancelled discussion preserves durationMinutes');
+select is((select el->>'actionTitle' from jsonb_array_elements(public.list_authorized_action_discussions(null, null, 50)->'items') el where el->>'id' = 'd1000000-0000-4000-8000-000000000001'), 'Nettoyage Monceau', 'cancelled discussion preserves actionTitle');
+select is((select el->>'associationName' from jsonb_array_elements(public.list_authorized_action_discussions(null, null, 50)->'items') el where el->>'id' = 'd1000000-0000-4000-8000-000000000001'), 'CleanAssoc', 'cancelled discussion preserves associationName');
+select is((select (el->>'volunteersCount')::int from jsonb_array_elements(public.list_authorized_action_discussions(null, null, 50)->'items') el where el->>'id' = 'd1000000-0000-4000-8000-000000000001'), 12, 'cancelled discussion preserves volunteersCount');
+select is((select (el->>'durationMinutes')::int from jsonb_array_elements(public.list_authorized_action_discussions(null, null, 50)->'items') el where el->>'id' = 'd1000000-0000-4000-8000-000000000001'), 90, 'cancelled discussion preserves durationMinutes');
 
 -- Keyset pagination: limit 2 returns 2 items + nextCursor, page 2 returns remaining 1 item.
 select ok(
@@ -108,9 +108,9 @@ select ok(
       ) as res2 from p1
     )
     select jsonb_array_length((select res->'items' from p1)) = 2
-      and (select res->'nextCursor' from p1) is not null
+      and (select res->>'nextCursor' from p1) is not null
       and jsonb_array_length((select res2->'items' from p2)) = 1
-      and (select res2->'nextCursor' from p2) is null
+      and (select res2->>'nextCursor' from p2) is null
   ),
   'keyset pagination returns 2 items then remaining 1 item without overlap'
 );
