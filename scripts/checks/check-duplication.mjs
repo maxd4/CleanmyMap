@@ -13,6 +13,7 @@ import {
   DUPLICATION_SCOPES,
   DUPLICATION_TOOL_VERSION,
   duplicationRuntimeForPath,
+  listGitCandidateFiles,
   nativeBaselineFingerprintCount,
   readJscpdFingerprints,
   readJscpdMetrics,
@@ -89,9 +90,10 @@ export function verifyExecutedJscpdVersion({
   return { expected: DUPLICATION_TOOL_VERSION, actual, runnerPath };
 }
 
-function runScope(scopeName, baseline, { reportDirectory = null } = {}) {
+export function runScope(scopeName, baseline, { reportDirectory = null, rootDir = repositoryRoot, candidateFiles = null } = {}) {
   const baselineFileName = scopeName === "fixtures/data" ? "duplication-data-baseline.json" : `duplication-${scopeName}-baseline.json`;
-  const nativeBaselinePath = path.join(nativeBaselineDirectory, baselineFileName);
+  const scopeBaselineDir = path.join(rootDir, "scripts", "checks");
+  const nativeBaselinePath = path.join(scopeBaselineDir, baselineFileName);
   if (!fs.existsSync(nativeBaselinePath)) throw new Error(`duplication baseline missing: ${nativeBaselinePath}`);
   const nativeBaseline = JSON.parse(fs.readFileSync(nativeBaselinePath, "utf8"));
   nativeBaselineFingerprintCount(nativeBaseline);
@@ -99,7 +101,7 @@ function runScope(scopeName, baseline, { reportDirectory = null } = {}) {
   const outputDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-jscpd-"));
   try {
     const result = spawnSync(process.execPath, [jscpdRunnerPath, ...buildJscpdArguments(scopeName, nativeBaselinePath, outputDirectory, "json,sarif")], {
-      cwd: repositoryRoot,
+      cwd: rootDir,
       encoding: "utf8",
       windowsHide: true,
     });
@@ -114,10 +116,10 @@ function runScope(scopeName, baseline, { reportDirectory = null } = {}) {
       throw new Error(`jscpd SARIF report missing for ${scopeName}.`);
     }
     const rawSarifReport = JSON.parse(fs.readFileSync(sarifPath, "utf8"));
-    const { report: jscpdReport, sarifReport } = canonicalizeJscpdReports(rawJscpdReport, rawSarifReport, repositoryRoot);
+    const { report: jscpdReport, sarifReport } = canonicalizeJscpdReports(rawJscpdReport, rawSarifReport, rootDir);
     const fingerprints = readJscpdFingerprints(sarifReport);
-    const occurrences = readJscpdOccurrences(jscpdReport, sarifReport, scopeName, { repositoryRoot });
-    const runtimeBreakdown = summarizeDuplicationByRuntime(occurrences, repositoryRoot);
+    const occurrences = readJscpdOccurrences(jscpdReport, sarifReport, scopeName, { repositoryRoot: rootDir, candidateFiles });
+    const runtimeBreakdown = summarizeDuplicationByRuntime(occurrences, rootDir);
     const comparison = compareDuplicationMetrics(metrics, baseline.scopes[scopeName], scopeName);
     const execution = {
       status: result.status === 0 && result.signal === null && !result.error ? "PASS" : "FAIL",
@@ -174,11 +176,13 @@ export function runDuplicationPolicy({
   assertBaselineFresh(baseline);
   const toolVersion = verifyExecutedJscpdVersion();
   const auditedSha = git(["rev-parse", "HEAD"]);
+  const candidateFiles = listGitCandidateFiles(repositoryRoot, auditedSha);
   const publicationDirectory = publicationRoot
     ? path.join(path.resolve(publicationRoot), auditedSha, `run-${Date.now()}-${process.pid}`)
     : null;
   const results = selectedScopes.map((scopeName) => runScopeFn(scopeName, baseline, {
     reportDirectory: publicationDirectory,
+    candidateFiles,
   }));
   if (!fs.existsSync(justificationsPath)) {
     throw new Error(`duplication justifications missing: ${justificationsPath}`);

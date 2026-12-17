@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { gitExecutable } from "../ci/git-executable.mjs";
 
 export const DUPLICATION_POLICY_VERSION = 4;
 export const DUPLICATION_TOOL = "jscpd";
@@ -159,18 +161,20 @@ const KNOWN_ROOT_PREFIXES = [
 ];
 
 function stripRepositoryRootPrefix(normalized, repositoryRoot) {
-  if (!repositoryRoot) return normalized;
-  const normalizedRoot = normalizeOccurrencePath(repositoryRoot).replace(/\/+$/, "");
-  if (!normalizedRoot) return normalized;
-  const rootPrefix = `${normalizedRoot}/`;
+  if (!repositoryRoot) return { path: normalized, matchedRoot: false, root: null };
+  const normalizedRoot = normalizeOccurrencePath(repositoryRoot);
+  if (!normalizedRoot) return { path: normalized, matchedRoot: false, root: null };
+  const cleanRoot = normalizedRoot.replace(/\/+$/, "");
+  if (!cleanRoot) return { path: normalized, matchedRoot: false, root: null };
+  const rootPrefix = `${cleanRoot}/`;
   if (normalized.startsWith(rootPrefix)) {
-    return normalized.slice(rootPrefix.length);
+    return { path: normalized.slice(rootPrefix.length), matchedRoot: true, root: cleanRoot };
   }
-  const isWindowsRoot = process.platform === "win32" || /^[A-Za-z]:\//.test(normalizedRoot);
+  const isWindowsRoot = process.platform === "win32" || /^[A-Za-z]:\//.test(cleanRoot);
   if (isWindowsRoot && normalized.toLowerCase().startsWith(rootPrefix.toLowerCase())) {
-    return normalized.slice(rootPrefix.length);
+    return { path: normalized.slice(rootPrefix.length), matchedRoot: true, root: cleanRoot.toLowerCase() };
   }
-  return normalized;
+  return { path: normalized, matchedRoot: false, root: null };
 }
 
 function isAbsoluteNormalizedPath(normalized) {
@@ -181,42 +185,93 @@ function hasTraversalSegments(normalized) {
   return normalized.split("/").some((segment) => segment === "..");
 }
 
-function extractRepoRelativeFromAbsolute(normalized, repositoryRoot) {
-  const candidates = new Set();
-  for (let index = 0; index < normalized.length; index += 1) {
-    if (normalized[index] !== "/") continue;
-    const candidate = normalized.slice(index + 1);
-    if (KNOWN_ROOT_PREFIXES.some((prefix) => candidate.startsWith(prefix))) {
-      candidates.add(candidate);
-    }
+export function listGitCandidateFiles(repositoryRoot, candidateSha) {
+  if (!repositoryRoot || !candidateSha || !/^[0-9a-f]{40}$/i.test(candidateSha)) {
+    throw new Error(`listGitCandidateFiles requires a repositoryRoot and full candidateSha (got ${candidateSha ?? "<missing>"}).`);
   }
-  if (candidates.size === 1) return [...candidates][0];
-  if (candidates.size > 1 && repositoryRoot) {
-    const existing = [...candidates].filter((candidate) => (
-      fs.existsSync(path.join(repositoryRoot, ...candidate.split("/")))
-    ));
-    if (existing.length === 1) return existing[0];
-  }
-  return null;
+  const output = execFileSync(gitExecutable(), ["ls-tree", "-r", "--name-only", candidateSha], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  return new Set(
+    output
+      .split(/\r?\n/)
+      .map((line) => line.replaceAll("\\", "/").replace(/^\.\//, "").trim())
+      .filter(Boolean),
+  );
 }
 
-export function canonicalizeJscpdOccurrencePath(sourcePath, repositoryRoot = null) {
+export function isPathAdmissibleForDuplicationScope(filePath, scopeName) {
+  const scope = DUPLICATION_SCOPES[scopeName];
+  if (!scope || typeof filePath !== "string" || filePath.length === 0) return false;
+  const normalized = filePath.replaceAll("\\", "/").replace(/^\.\//, "");
+  if (!scope.paths.some((prefix) => normalized.startsWith(`${prefix}/`))) return false;
+
+  const segments = normalized.split("/");
+  if (segments.some((seg) => ["node_modules", ".next", ".expo", ".turbo", "dist", "build", "generated", "vendor", "coverage", "__snapshots__", ".venv", "venv", "__pycache__", ".pytest_cache", "artifacts", "documentation", "candidates"].includes(seg) || seg.startsWith("CANDIDATS_LOT_"))) {
+    return false;
+  }
+  if (normalized.endsWith(".snap")) return false;
+
+  const base = path.posix.basename(normalized);
+  if (scopeName === "sql-tests") {
+    return normalized.endsWith(".sql");
+  }
+  const isCodeExt = /\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts|py)$/i.test(normalized);
+  if (!isCodeExt) return false;
+
+  const isTestFile = /\.(?:test|spec)\.[^.]+$/i.test(base)
+    || /^test_.*\.py$/i.test(base)
+    || /_test\.py$/i.test(base)
+    || base === "conftest.py";
+
+  if (scopeName === "tests") return isTestFile;
+  if (isTestFile) return false;
+
+  if (scopeName === "fixtures/data") return true;
+  if (scopeName === "runtime") {
+    if (segments.some((seg) => ["__tests__", "tests", "mocks", "snapshots"].includes(seg))) return false;
+    return true;
+  }
+  return false;
+}
+
+export function canonicalizeJscpdOccurrencePath(
+  sourcePath,
+  repositoryRoot = null,
+  { candidateFiles = null, scopeName = null } = {},
+) {
   const normalized = normalizeOccurrencePath(sourcePath);
   if (!normalized || hasTraversalSegments(normalized)) return null;
-  const stripped = stripRepositoryRootPrefix(normalized, repositoryRoot);
-  if (!stripped || hasTraversalSegments(stripped)) return null;
-  if (isAbsoluteNormalizedPath(stripped)) {
-    return extractRepoRelativeFromAbsolute(stripped, repositoryRoot);
+
+  let rel;
+  if (isAbsoluteNormalizedPath(normalized)) {
+    const stripped = stripRepositoryRootPrefix(normalized, repositoryRoot);
+    if (!stripped.matchedRoot) return null;
+    rel = stripped.path;
+  } else {
+    rel = normalized;
   }
-  if (!KNOWN_ROOT_PREFIXES.some((prefix) => stripped.startsWith(prefix)) && repositoryRoot) {
-    const matches = findDuplicationPathMatches(stripped, repositoryRoot);
+
+  if (!rel || hasTraversalSegments(rel) || isAbsoluteNormalizedPath(rel)) return null;
+  if (!KNOWN_ROOT_PREFIXES.some((prefix) => rel.startsWith(prefix)) && repositoryRoot && !candidateFiles) {
+    const matches = findDuplicationPathMatches(rel, repositoryRoot);
     if (matches.length > 1) return null;
   }
-  return stripped;
+  if (candidateFiles) {
+    if (!candidateFiles.has(rel)) return null;
+    if (scopeName && !isPathAdmissibleForDuplicationScope(rel, scopeName)) return null;
+  }
+  return rel;
 }
 
 export function findDuplicationPathMatches(filePath, repositoryRoot = process.cwd()) {
-  const normalized = stripRepositoryRootPrefix(normalizeOccurrencePath(String(filePath ?? "")), repositoryRoot);
+  const normalizedInput = normalizeOccurrencePath(String(filePath ?? ""));
+  if (!normalizedInput) return [];
+  const stripped = stripRepositoryRootPrefix(normalizedInput, repositoryRoot);
+  const normalized = stripped.path;
   if (!normalized) return [];
   if (KNOWN_ROOT_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
     return [normalized];
@@ -236,7 +291,9 @@ export function findDuplicationPathMatches(filePath, repositoryRoot = process.cw
 }
 
 export function resolveDuplicationPath(filePath, repositoryRoot = process.cwd()) {
-  const normalized = stripRepositoryRootPrefix(normalizeOccurrencePath(String(filePath ?? "")), repositoryRoot);
+  const normalizedInput = normalizeOccurrencePath(String(filePath ?? ""));
+  if (!normalizedInput) return "";
+  const normalized = stripRepositoryRootPrefix(normalizedInput, repositoryRoot).path;
   if (!normalized) return "";
   if (KNOWN_ROOT_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
     return normalized;
@@ -260,7 +317,9 @@ function runtimeForKnownPath(normalized) {
 }
 
 export function duplicationRuntimeForPath(filePath, repositoryRoot = process.cwd()) {
-  const normalized = stripRepositoryRootPrefix(normalizeOccurrencePath(String(filePath ?? "")), repositoryRoot);
+  const normalizedInput = normalizeOccurrencePath(String(filePath ?? ""));
+  if (!normalizedInput) return "unknown";
+  const normalized = stripRepositoryRootPrefix(normalizedInput, repositoryRoot).path;
   if (!normalized) return "unknown";
   if (KNOWN_ROOT_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
     return runtimeForKnownPath(normalized);
@@ -531,9 +590,18 @@ function firstInteger(...values) {
 }
 
 function normalizeOccurrencePath(value) {
-  return String(value ?? "")
+  const raw = String(value ?? "").trim();
+  if (!raw) return null;
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:\/\//i.test(raw) && !/^file:\/\//i.test(raw)) {
+    return null;
+  }
+  const withoutFileScheme = raw
     .replace(/^file:\/{2,3}(?=[A-Za-z]:)/i, "")
-    .replace(/^file:\/\//i, "")
+    .replace(/^file:\/\//i, "");
+  if (/^[A-Za-z]:(?![\\/])/.test(withoutFileScheme)) {
+    return null;
+  }
+  return withoutFileScheme
     .replace(/^\\\\\?\\/, "")
     .replaceAll("\\", "/")
     .replace(/^\.\//, "");
@@ -604,18 +672,18 @@ export function canonicalizeJscpdReports(report, sarifReport, repositoryRoot = p
   return { report: nextReport, sarifReport: nextSarif };
 }
 
-function readJscpdOccurrence(location, repositoryRoot = null) {
+function readJscpdOccurrence(location, repositoryRoot = null, options = {}) {
   if (!location || typeof location !== "object") return null;
   const sourcePath = firstString(location.name, location.path, location.file, location.fileName, location.uri);
   const startLine = firstInteger(location.start, location.startLine, location.startLoc?.line, location.region?.startLine);
   const endLine = firstInteger(location.end, location.endLine, location.endLoc?.line, location.region?.endLine);
   if (!sourcePath || startLine === null || endLine === null || startLine < 1 || endLine < startLine) return null;
-  const canonicalPath = canonicalizeJscpdOccurrencePath(sourcePath, repositoryRoot);
+  const canonicalPath = canonicalizeJscpdOccurrencePath(sourcePath, repositoryRoot, options);
   if (!canonicalPath) return null;
   return { path: canonicalPath, startLine, endLine };
 }
 
-function readSarifOccurrence(result, index, repositoryRoot = null) {
+function readSarifOccurrence(result, index, repositoryRoot = null, options = {}) {
   const locationEntry = index === 0
     ? result?.locations?.[0]
     : result?.relatedLocations?.[0] ?? result?.locations?.[1];
@@ -624,7 +692,7 @@ function readSarifOccurrence(result, index, repositoryRoot = null) {
   return readJscpdOccurrence({
     uri: location.artifactLocation?.uri,
     region: location.region,
-  }, repositoryRoot);
+  }, repositoryRoot, options);
 }
 
 function hasSarifOccurrence(result, index) {
@@ -634,7 +702,12 @@ function hasSarifOccurrence(result, index) {
       || (Array.isArray(result?.locations) && result.locations.length > 1);
 }
 
-export function readJscpdOccurrences(report, sarifReport, scopeName, { repositoryRoot = process.cwd() } = {}) {
+export function readJscpdOccurrences(
+  report,
+  sarifReport,
+  scopeName,
+  { repositoryRoot = process.cwd(), candidateFiles = null } = {},
+) {
   if (typeof scopeName !== "string" || scopeName.length === 0) {
     throw new Error("jscpd occurrence projection requires a scope name.");
   }
@@ -650,15 +723,17 @@ export function readJscpdOccurrences(report, sarifReport, scopeName, { repositor
     throw new Error(`jscpd occurrence projection mismatch: ${duplicates.length} JSON clones versus ${results.length} SARIF results.`);
   }
 
+  const occurrenceOptions = { candidateFiles, scopeName: candidateFiles ? scopeName : null };
+
   return duplicates.map((duplicate, index) => {
     const fingerprint = results[index]?.partialFingerprints?.["jscpdCloneHash/v1"];
     if (typeof fingerprint !== "string" || fingerprint.length === 0) {
       throw new Error("jscpd SARIF report malformed: jscpdCloneHash/v1 is required for occurrence projection.");
     }
-    const jsonOccurrenceA = readJscpdOccurrence(duplicate?.firstFile, repositoryRoot);
-    const jsonOccurrenceB = readJscpdOccurrence(duplicate?.secondFile, repositoryRoot);
-    const sarifOccurrenceA = readSarifOccurrence(results[index], 0, repositoryRoot);
-    const sarifOccurrenceB = readSarifOccurrence(results[index], 1, repositoryRoot);
+    const jsonOccurrenceA = readJscpdOccurrence(duplicate?.firstFile, repositoryRoot, occurrenceOptions);
+    const jsonOccurrenceB = readJscpdOccurrence(duplicate?.secondFile, repositoryRoot, occurrenceOptions);
+    const sarifOccurrenceA = readSarifOccurrence(results[index], 0, repositoryRoot, occurrenceOptions);
+    const sarifOccurrenceB = readSarifOccurrence(results[index], 1, repositoryRoot, occurrenceOptions);
     if ((duplicate?.firstFile && !jsonOccurrenceA) || (duplicate?.secondFile && !jsonOccurrenceB)) {
       throw new Error(`jscpd occurrence projection malformed at clone ${index + 1}: invalid JSON source location.`);
     }

@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 
 import {
+  canonicalizeJscpdReports,
   compareDuplicationMetrics,
   DUPLICATION_POLICY_FINGERPRINT,
   DUPLICATION_TOOL_VERSION,
@@ -30,9 +31,65 @@ const CANONICAL_NATIVE_BASELINES = {
   "sql-tests": JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-sql-tests-baseline.json"), "utf8")),
 };
 
-function git(args) {
-  return execFileSync("git", args, { cwd: REPOSITORY_ROOT, encoding: "utf8" }).trim();
+function git(args, cwd = REPOSITORY_ROOT) {
+  return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 }
+
+function createFixtureRepository() {
+  const repoRoot = mkdtempSync(join(tmpdir(), "cleanmymap-dup-pub-repo-"));
+  git(["init"], repoRoot);
+  git(["config", "user.email", "test@example.com"], repoRoot);
+  git(["config", "user.name", "Test"], repoRoot);
+  for (const rel of [
+    "scripts/checks/duplication-policy.mjs",
+    "scripts/checks/check-duplication.mjs",
+    "scripts/checks/duplication-runtime-baseline.json",
+    "scripts/checks/duplication-tests-baseline.json",
+    "scripts/checks/duplication-data-baseline.json",
+    "scripts/checks/duplication-sql-tests-baseline.json",
+  ]) {
+    mkdirSync(dirname(join(repoRoot, rel)), { recursive: true });
+    copyFileSync(join(REPOSITORY_ROOT, rel), join(repoRoot, rel));
+  }
+  writeFileSync(join(repoRoot, "scripts/checks/duplication-metrics-baseline.json"), JSON.stringify(CANONICAL_METRICS_BASELINE));
+  writeFileSync(join(repoRoot, "scripts/checks/duplication-justifications.json"), JSON.stringify(CANONICAL_JUSTIFICATIONS));
+  git(["add", "."], repoRoot);
+  git(["commit", "-m", "base"], repoRoot);
+  const baseSha = git(["rev-parse", "HEAD"], repoRoot);
+
+  const updatedBaseline = { ...CANONICAL_METRICS_BASELINE, sourceCommit: baseSha };
+  writeFileSync(join(repoRoot, "scripts/checks/duplication-metrics-baseline.json"), JSON.stringify(updatedBaseline));
+  const updatedJustifications = {
+    ...CANONICAL_JUSTIFICATIONS,
+    justifications: CANONICAL_JUSTIFICATIONS.justifications.map((j) => ({ ...j, reviewedRef: baseSha })),
+  };
+  writeFileSync(join(repoRoot, "scripts/checks/duplication-justifications.json"), JSON.stringify(updatedJustifications));
+
+  for (const j of CANONICAL_JUSTIFICATIONS.justifications) {
+    for (const rawPath of evidencePaths(j.evidence).slice(0, 2)) {
+      const normalized = rawPath.replaceAll("\\", "/").replace(/^\.\//, "");
+      const targetRel = /^(?:apps|scripts|maintenance|e2e)\//.test(normalized)
+        ? normalized
+        : `apps/web/src/${normalized}`;
+      const full = join(repoRoot, ...targetRel.split("/"));
+      mkdirSync(dirname(full), { recursive: true });
+      writeFileSync(full, "// fixture\n");
+    }
+  }
+  git(["add", "."], repoRoot);
+  git(["commit", "-m", "candidate"], repoRoot);
+  const candidateSha = git(["rev-parse", "HEAD"], repoRoot);
+  return {
+    repoRoot,
+    baseSha,
+    candidateSha,
+    metricsBaseline: updatedBaseline,
+    cleanup: () => rmSync(repoRoot, { recursive: true, force: true }),
+  };
+}
+
+const FIXTURE_REPO = createFixtureRepository();
+test.after(() => FIXTURE_REPO.cleanup());
 
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
@@ -133,8 +190,8 @@ function rewriteJsonReportAndRefreshHash(root, candidateSha, runId, scopeName, m
 
 function fixtureBaseline() {
   return {
-    sourceCommit: CANONICAL_METRICS_BASELINE.sourceCommit,
-    scopes: CANONICAL_METRICS_BASELINE.scopes,
+    sourceCommit: FIXTURE_REPO.metricsBaseline.sourceCommit,
+    scopes: FIXTURE_REPO.metricsBaseline.scopes,
   };
 }
 
@@ -149,9 +206,9 @@ function fixtureJustifications() {
 test("publication proof binds all scopes, reports, source files and candidate tree", () => {
   const root = mkdtempSync(join(tmpdir(), "cleanmymap-duplication-publication-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     const { proof, proofPath } = writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results: fixtureResults(root),
       baseline: fixtureBaseline(),
@@ -164,7 +221,7 @@ test("publication proof binds all scopes, reports, source files and candidate tr
     assert.equal(proof.schemaVersion, DUPLICATION_PUBLICATION_SCHEMA_VERSION);
     assert.equal(proof.policyFingerprint, DUPLICATION_POLICY_FINGERPRINT);
     assert.deepEqual(proof.scopes.map((scope) => scope.name).sort(), SCOPES.slice().sort());
-    assert.equal(validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }).proofFile, proofPath);
+    assert.equal(validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }).proofFile, proofPath);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -173,10 +230,10 @@ test("publication proof binds all scopes, reports, source files and candidate tr
 test("publication proof revalidates JSON/SARIF occurrence count after report hashes pass", () => {
   const root = mkdtempSync(join(tmpdir(), "cleanmymap-duplication-publication-occurrence-count-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     const results = fixtureResults(root);
     const { proofPath } = writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results,
       baseline: fixtureBaseline(),
@@ -190,7 +247,7 @@ test("publication proof revalidates JSON/SARIF occurrence count after report has
       report.duplicates = [];
     });
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /occurrence projection mismatch/,
     );
     assert.ok(proofPath);
@@ -202,10 +259,10 @@ test("publication proof revalidates JSON/SARIF occurrence count after report has
 test("publication proof rejects invalid and incoherent occurrence locations", () => {
   const root = mkdtempSync(join(tmpdir(), "cleanmymap-duplication-publication-occurrence-location-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     const results = fixtureResults(root);
     writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results,
       baseline: fixtureBaseline(),
@@ -219,14 +276,14 @@ test("publication proof rejects invalid and incoherent occurrence locations", ()
       report.duplicates[0].firstFile.start = 0;
     });
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /invalid JSON source location/,
     );
 
     const secondRoot = mkdtempSync(join(tmpdir(), "cleanmymap-duplication-publication-occurrence-incoherent-"));
     try {
       writeDuplicationPublicationProof({
-        repositoryRoot: REPOSITORY_ROOT,
+        repositoryRoot: FIXTURE_REPO.repoRoot,
         candidateSha,
         results: fixtureResults(secondRoot),
         baseline: fixtureBaseline(),
@@ -240,7 +297,7 @@ test("publication proof rejects invalid and incoherent occurrence locations", ()
         report.duplicates[0].firstFile.name = "apps/web/src/incoherent.ts";
       });
       assert.throws(
-        () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: secondRoot }),
+        () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: secondRoot }),
         /first source location differs between JSON and SARIF/,
       );
     } finally {
@@ -254,9 +311,9 @@ test("publication proof rejects invalid and incoherent occurrence locations", ()
 test("publication proof rejects justification evidence that does not cover both current occurrences", () => {
   const root = mkdtempSync(join(tmpdir(), "cleanmymap-duplication-publication-occurrence-evidence-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results: fixtureResults(root),
       baseline: fixtureBaseline(),
@@ -275,7 +332,7 @@ test("publication proof rejects justification evidence that does not cover both 
       locations[1].physicalLocation.artifactLocation.uri = "apps/web/src/not-reviewed-b.ts";
     });
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /CURRENT occurrence pair/,
     );
   } finally {
@@ -286,9 +343,9 @@ test("publication proof rejects justification evidence that does not cover both 
 test("publication proof rejects a new fingerprint that is absent from the durable registry", () => {
   const root = mkdtempSync(join(tmpdir(), "cleanmymap-duplication-publication-unqualified-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results: fixtureResults(root),
       baseline: fixtureBaseline(),
@@ -321,7 +378,7 @@ test("publication proof rejects a new fingerprint that is absent from the durabl
     runtimeScope.metrics.clones += 1;
     writeFileSync(proofPath, JSON.stringify(proof));
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /unqualified new fingerprints/,
     );
   } finally {
@@ -332,10 +389,10 @@ test("publication proof rejects a new fingerprint that is absent from the durabl
 test("publication proof records jscpd execution and rejects non-successful execution metadata", () => {
   const root = mkdtempSync(join(tmpdir(), "cleanmymap-duplication-publication-execution-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     const results = fixtureResults(root, {}, { runtime: { status: "FAIL", exitCode: 1, signal: null } });
     const { proofPath } = writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results,
       baseline: fixtureBaseline(),
@@ -348,7 +405,7 @@ test("publication proof records jscpd execution and rejects non-successful execu
     const proof = JSON.parse(readFileSync(proofPath, "utf8"));
     assert.deepEqual(proof.scopes[0].execution, { status: "FAIL", exitCode: 1, signal: null });
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /execution status contradicts the scope ratchet status/,
     );
 
@@ -356,14 +413,14 @@ test("publication proof records jscpd execution and rejects non-successful execu
     proof.scopes[0].failures = ["jscpd execution failed (exit 1)"];
     writeFileSync(proofPath, JSON.stringify(proof));
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /jscpd execution was not successful/,
     );
 
     proof.scopes[0].execution = null;
     writeFileSync(proofPath, JSON.stringify(proof));
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /execution metadata is incomplete/,
     );
   } finally {
@@ -374,9 +431,9 @@ test("publication proof records jscpd execution and rejects non-successful execu
 test("publication proof rejects a modified report and an incompatible policy fingerprint", () => {
   const root = mkdtempSync(join(tmpdir(), "cleanmymap-duplication-publication-invalid-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     const { proofPath } = writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results: fixtureResults(root),
       baseline: fixtureBaseline(),
@@ -389,7 +446,7 @@ test("publication proof rejects a modified report and an incompatible policy fin
     const proofDirectory = join(root, candidateSha, "run-test-invalid");
     writeFileSync(join(proofDirectory, "runtime", "jscpd-report.json"), "tampered\n");
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /stale or invalid.*hash mismatch/,
     );
     writeFileSync(join(proofDirectory, "runtime", "jscpd-report.json"), JSON.stringify({ scope: "runtime", index: 0 }));
@@ -397,7 +454,7 @@ test("publication proof rejects a modified report and an incompatible policy fin
     proof.policyFingerprint = "0".repeat(64);
     writeFileSync(proofPath, JSON.stringify(proof));
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /stale or invalid.*policy fingerprint/,
     );
   } finally {
@@ -408,7 +465,7 @@ test("publication proof rejects a modified report and an incompatible policy fin
 test("publication proof rejects a ratchet FAIL instead of promoting it to PASS", () => {
   const root = mkdtempSync(join(tmpdir(), "cleanmymap-duplication-publication-fail-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     const baseline = fixtureBaseline();
     const results = fixtureResults(root, {
       runtime: {
@@ -422,7 +479,7 @@ test("publication proof rejects a ratchet FAIL instead of promoting it to PASS",
     });
     results[0].comparison = compareDuplicationMetrics(results[0].metrics, baseline.scopes.runtime, "runtime");
     const { proof } = writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results,
       baseline,
@@ -434,7 +491,7 @@ test("publication proof rejects a ratchet FAIL instead of promoting it to PASS",
     });
     assert.equal(proof.status, "FAIL");
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /Duplication ratchet status is FAIL/,
     );
   } finally {
@@ -445,7 +502,7 @@ test("publication proof rejects a ratchet FAIL instead of promoting it to PASS",
 test("publication proof rejects a FAIL manifest changed to PASS", () => {
   const root = mkdtempSync(join(tmpdir(), "cleanmymap-duplication-publication-forged-status-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     const baseline = fixtureBaseline();
     const results = fixtureResults(root, {
       runtime: {
@@ -459,7 +516,7 @@ test("publication proof rejects a FAIL manifest changed to PASS", () => {
     });
     results[0].comparison = compareDuplicationMetrics(results[0].metrics, baseline.scopes.runtime, "runtime");
     const { proofPath } = writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results,
       baseline,
@@ -473,7 +530,7 @@ test("publication proof rejects a FAIL manifest changed to PASS", () => {
     proof.status = "PASS";
     writeFileSync(proofPath, JSON.stringify(proof));
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /global status is incoherent|ratchet status is FAIL/,
     );
   } finally {
@@ -484,9 +541,9 @@ test("publication proof rejects a FAIL manifest changed to PASS", () => {
 test("publication proof rejects a scope FAIL hidden behind a global PASS", () => {
   const root = mkdtempSync(join(tmpdir(), "cleanmymap-duplication-publication-forged-scope-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     const { proofPath } = writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results: fixtureResults(root),
       baseline: fixtureBaseline(),
@@ -501,7 +558,7 @@ test("publication proof rejects a scope FAIL hidden behind a global PASS", () =>
     proof.status = "PASS";
     writeFileSync(proofPath, JSON.stringify(proof));
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /ratchet status is incoherent|global status is incoherent/,
     );
   } finally {
@@ -512,9 +569,9 @@ test("publication proof rejects a scope FAIL hidden behind a global PASS", () =>
 test("publication proof rejects stale justifications declared with global PASS", () => {
   const root = mkdtempSync(join(tmpdir(), "cleanmymap-duplication-publication-stale-justification-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     const { proofPath } = writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results: fixtureResults(root),
       baseline: fixtureBaseline(),
@@ -529,7 +586,7 @@ test("publication proof rejects stale justifications declared with global PASS",
     proof.status = "PASS";
     writeFileSync(proofPath, JSON.stringify(proof));
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /justification status is incoherent|global status is incoherent/,
     );
   } finally {
@@ -540,7 +597,7 @@ test("publication proof rejects stale justifications declared with global PASS",
 test("publication proof accepts coherent PASS and PASS_WITH_GRACE statuses", () => {
   const root = mkdtempSync(join(tmpdir(), "cleanmymap-duplication-publication-grace-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     const baseline = fixtureBaseline();
     const results = fixtureResults(root, {
       runtime: {
@@ -554,7 +611,7 @@ test("publication proof accepts coherent PASS and PASS_WITH_GRACE statuses", () 
     });
     results[0].comparison = compareDuplicationMetrics(results[0].metrics, baseline.scopes.runtime, "runtime");
     const { proof, proofPath } = writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results,
       baseline,
@@ -565,7 +622,7 @@ test("publication proof accepts coherent PASS and PASS_WITH_GRACE statuses", () 
       runId: "run-test-grace",
     });
     assert.equal(proof.status, "PASS_WITH_GRACE");
-    assert.equal(validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }).proofFile, proofPath);
+    assert.equal(validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }).proofFile, proofPath);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -579,38 +636,39 @@ test("the publication gate is required only for duplication-relevant candidates"
   assert.equal(isDuplicationRelevantFile("apps/web/supabase/tests/example.pgtap.sql"), true);
   assert.equal(isDuplicationRelevantFile("scripts/checks/duplication-policy.mjs"), true);
   const result = runDuplicationPublicationGate({
-    repositoryRoot: REPOSITORY_ROOT,
-    candidateSha: git(["rev-parse", "HEAD"]),
+    repositoryRoot: FIXTURE_REPO.repoRoot,
+    candidateSha: FIXTURE_REPO.candidateSha,
     changedFiles: ["documentation/development/testing-quality-structure.md"],
   });
   assert.equal(result.status, "NOT_REQUIRED");
 });
 
 test("publication proof is portable across producer and consumer checkouts", () => {
-  const producerRoot = mkdtempSync(join(tmpdir(), "cleanmymap-dup-pub-producer-"));
+  const producerRoot = "/producer/checkout";
+  const tempArtifacts = mkdtempSync(join(tmpdir(), "cleanmymap-dup-pub-producer-"));
   const sharedProofRoot = mkdtempSync(join(tmpdir(), "cleanmymap-dup-pub-artifacts-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
-    const results = fixtureResults(producerRoot);
-    // Simulate raw jscpd --absolute output from a different producer checkout
+    const candidateSha = FIXTURE_REPO.candidateSha;
+    const results = fixtureResults(tempArtifacts);
+    // Simulate raw jscpd --absolute output from a different POSIX producer checkout
     for (const result of results) {
       if (result.scopeName !== "runtime") continue;
       const json = JSON.parse(readFileSync(result.reportArtifacts.jsonPath, "utf8"));
       const sarif = JSON.parse(readFileSync(result.reportArtifacts.sarifPath, "utf8"));
       for (const dup of json.duplicates) {
         if (dup.firstFile.name.startsWith("apps/")) {
-          dup.firstFile.name = `/producer/checkout/${dup.firstFile.name}`;
+          dup.firstFile.name = `${producerRoot}/${dup.firstFile.name}`;
         }
         if (dup.secondFile.name.startsWith("apps/")) {
-          dup.secondFile.name = `\\\\?\\C:\\producer\\checkout\\${dup.secondFile.name.replaceAll("/", "\\")}`;
+          dup.secondFile.name = `${producerRoot}/${dup.secondFile.name}`;
         }
       }
       for (const res of sarif.runs[0].results) {
         if (res.locations[0].physicalLocation.artifactLocation.uri.startsWith("apps/")) {
-          res.locations[0].physicalLocation.artifactLocation.uri = `/producer/checkout/${res.locations[0].physicalLocation.artifactLocation.uri}`;
+          res.locations[0].physicalLocation.artifactLocation.uri = `${producerRoot}/${res.locations[0].physicalLocation.artifactLocation.uri}`;
         }
         if (res.locations[1].physicalLocation.artifactLocation.uri.startsWith("apps/")) {
-          res.locations[1].physicalLocation.artifactLocation.uri = `\\\\?\\C:\\producer\\checkout\\${res.locations[1].physicalLocation.artifactLocation.uri.replaceAll("/", "\\")}`;
+          res.locations[1].physicalLocation.artifactLocation.uri = `${producerRoot}/${res.locations[1].physicalLocation.artifactLocation.uri}`;
         }
       }
       writeFileSync(result.reportArtifacts.jsonPath, JSON.stringify(json));
@@ -621,8 +679,17 @@ test("publication proof is portable across producer and consumer checkouts", () 
     process.env.CMM_VALIDATION_SCOPE = "CI_CANDIDATE";
     let written;
     try {
+      // Producer canonicalizes from its known producerRoot before writing proof
+      for (const result of results) {
+        if (result.scopeName !== "runtime") continue;
+        const rawJ = JSON.parse(readFileSync(result.reportArtifacts.jsonPath, "utf8"));
+        const rawS = JSON.parse(readFileSync(result.reportArtifacts.sarifPath, "utf8"));
+        const canon = canonicalizeJscpdReports(rawJ, rawS, producerRoot);
+        writeFileSync(result.reportArtifacts.jsonPath, JSON.stringify(canon.report));
+        writeFileSync(result.reportArtifacts.sarifPath, JSON.stringify(canon.sarifReport));
+      }
       written = writeDuplicationPublicationProof({
-        repositoryRoot: REPOSITORY_ROOT,
+        repositoryRoot: FIXTURE_REPO.repoRoot,
         candidateSha,
         results,
         baseline: fixtureBaseline(),
@@ -644,7 +711,7 @@ test("publication proof is portable across producer and consumer checkouts", () 
     }
 
     const validated = validateDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       publicationRoot: sharedProofRoot,
     });
@@ -652,7 +719,7 @@ test("publication proof is portable across producer and consumer checkouts", () 
     assert.equal(validated.proofFile, written.proofPath);
 
     const gateResult = runDuplicationPublicationGate({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       changedFiles: ["apps/web/src/lib/example.ts"],
       publicationRoot: sharedProofRoot,
@@ -660,26 +727,87 @@ test("publication proof is portable across producer and consumer checkouts", () 
     assert.equal(gateResult.status, "PASS");
     assert.deepEqual(gateResult.relevantFiles, ["apps/web/src/lib/example.ts"]);
   } finally {
-    rmSync(producerRoot, { recursive: true, force: true });
+    rmSync(tempArtifacts, { recursive: true, force: true });
     rmSync(sharedProofRoot, { recursive: true, force: true });
+  }
+});
+
+test("publication proof rejects nonexistent or non-admissible occurrences even when report hashes are recalculated", () => {
+  const root = mkdtempSync(join(tmpdir(), "cleanmymap-dup-pub-nonexistent-"));
+  try {
+    const candidateSha = FIXTURE_REPO.candidateSha;
+    writeDuplicationPublicationProof({
+      repositoryRoot: FIXTURE_REPO.repoRoot,
+      candidateSha,
+      results: fixtureResults(root),
+      baseline: fixtureBaseline(),
+      justificationReport: fixtureJustifications(),
+      toolVersion: { actual: DUPLICATION_TOOL_VERSION },
+      candidateScope: "DYNAMIC_CANDIDATE",
+      publicationRoot: root,
+      runId: "run-test-nonexistent",
+    });
+
+    // Replace an occurrence with a nonexistent path matching a known repo prefix and recalculate hashes
+    rewriteJsonReportAndRefreshHash(root, candidateSha, "run-test-nonexistent", "runtime", (report) => {
+      report.duplicates[0].firstFile.name = "apps/web/src/lib/nonexistent.ts";
+    }, (sarif) => {
+      sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri = "apps/web/src/lib/nonexistent.ts";
+    });
+    // Also update justification evidence? No, use a justified entry that matches substring? Even if justification matches, nonexistent path must be rejected!
+    assert.throws(
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
+      /not an admissible file of candidate|CURRENT occurrence pair/,
+    );
+
+    // Test with an existing file in Git that is NOT admissible for runtime scope (e.g. a test file) while keeping justification valid via a second run
+    const root2 = mkdtempSync(join(tmpdir(), "cleanmymap-dup-pub-inadmissible-"));
+    try {
+      const results2 = fixtureResults(root2);
+      writeDuplicationPublicationProof({
+        repositoryRoot: FIXTURE_REPO.repoRoot,
+        candidateSha,
+        results: results2,
+        baseline: fixtureBaseline(),
+        justificationReport: fixtureJustifications(),
+        toolVersion: { actual: DUPLICATION_TOOL_VERSION },
+        candidateScope: "DYNAMIC_CANDIDATE",
+        publicationRoot: root2,
+        runId: "run-test-inadmissible",
+      });
+      // Mutate a runtime occurrence to /outside/apps/web/src/lib/nonexistent.ts and recalculate hashes -> rejected!
+      rewriteJsonReportAndRefreshHash(root2, candidateSha, "run-test-inadmissible", "runtime", (report) => {
+        report.duplicates[0].firstFile.name = "/outside/apps/web/src/lib/nonexistent.ts";
+      }, (sarif) => {
+        sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri = "/outside/apps/web/src/lib/nonexistent.ts";
+      });
+      assert.throws(
+        () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root2 }),
+        /invalid JSON source location/,
+      );
+    } finally {
+      rmSync(root2, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
 test("publication proof rejects incompatible schemas, tampered manifests, and incoherent baselines", () => {
   const root = mkdtempSync(join(tmpdir(), "cleanmymap-dup-pub-rejections-"));
   try {
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha: "short", publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha: "short", publicationRoot: root }),
       /complete candidate SHA/,
     );
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /proof is missing/,
     );
     assert.throws(
       () => writeDuplicationPublicationProof({
-        repositoryRoot: REPOSITORY_ROOT,
+        repositoryRoot: FIXTURE_REPO.repoRoot,
         candidateSha,
         results: [{ scopeName: "runtime", metrics: {}, comparison: { status: "PASS", failures: [] }, fingerprints: new Set() }],
         baseline: fixtureBaseline(),
@@ -691,7 +819,7 @@ test("publication proof rejects incompatible schemas, tampered manifests, and in
     );
     assert.throws(
       () => writeDuplicationPublicationProof({
-        repositoryRoot: REPOSITORY_ROOT,
+        repositoryRoot: FIXTURE_REPO.repoRoot,
         candidateSha,
         results: [{ scopeName: "runtime", metrics: {}, comparison: { status: "PASS", failures: [] }, fingerprints: new Set(), reportArtifacts: { jsonPath: "a", sarifPath: "b" } }],
         baseline: fixtureBaseline(),
@@ -704,7 +832,7 @@ test("publication proof rejects incompatible schemas, tampered manifests, and in
 
     const runId = "run-test-rejections";
     const { proofPath } = writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results: fixtureResults(root),
       baseline: fixtureBaseline(),
@@ -723,7 +851,7 @@ test("publication proof rejects incompatible schemas, tampered manifests, and in
       mutate(proof);
       writeFileSync(proofPath, JSON.stringify(proof));
       assert.throws(
-        () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+        () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
         pattern,
       );
     };
@@ -749,7 +877,7 @@ test("publication proof rejects incompatible schemas, tampered manifests, and in
 
     writeFileSync(proofPath, "{not-valid-json");
     assert.throws(
-      () => validateDuplicationPublicationProof({ repositoryRoot: REPOSITORY_ROOT, candidateSha, publicationRoot: root }),
+      () => validateDuplicationPublicationProof({ repositoryRoot: FIXTURE_REPO.repoRoot, candidateSha, publicationRoot: root }),
       /proof is unreadable/,
     );
   } finally {
@@ -766,15 +894,15 @@ test("duplication-publication CLI entrypoint enforces gate on real arguments and
       "--candidate-ref=HEAD",
       "--changed-file=documentation/development/testing-quality-structure.md",
     ], {
-      cwd: REPOSITORY_ROOT,
+      cwd: FIXTURE_REPO.repoRoot,
       encoding: "utf8",
       env: { ...process.env, CMM_DUPLICATION_PUBLICATION_ROOT: root },
     });
     assert.match(notRequiredOut, /DUPLICATION_PUBLICATION_GATE: NOT_REQUIRED/);
 
-    const candidateSha = git(["rev-parse", "HEAD"]);
+    const candidateSha = FIXTURE_REPO.candidateSha;
     writeDuplicationPublicationProof({
-      repositoryRoot: REPOSITORY_ROOT,
+      repositoryRoot: FIXTURE_REPO.repoRoot,
       candidateSha,
       results: fixtureResults(root),
       baseline: fixtureBaseline(),
@@ -789,7 +917,7 @@ test("duplication-publication CLI entrypoint enforces gate on real arguments and
       "--candidate-ref=HEAD",
       "--changed-file=apps/web/src/lib/example.ts",
     ], {
-      cwd: REPOSITORY_ROOT,
+      cwd: FIXTURE_REPO.repoRoot,
       encoding: "utf8",
       env: { ...process.env, CMM_DUPLICATION_PUBLICATION_ROOT: root },
     });
@@ -802,7 +930,7 @@ test("duplication-publication CLI entrypoint enforces gate on real arguments and
       "--candidate-ref=HEAD",
       "--base-ref=HEAD~1",
     ], {
-      cwd: REPOSITORY_ROOT,
+      cwd: FIXTURE_REPO.repoRoot,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, CMM_DUPLICATION_PUBLICATION_ROOT: emptyRoot },

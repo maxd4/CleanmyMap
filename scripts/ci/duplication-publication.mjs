@@ -9,11 +9,14 @@ import { fileURLToPath } from "node:url";
 import {
   canonicalizeJscpdReports,
   compareDuplicationMetrics,
+  DUPLICATION_PATH_PREFIXES,
   DUPLICATION_POLICY_FINGERPRINT,
   DUPLICATION_TARGET_PERCENTAGE,
   DUPLICATION_TOOL,
   DUPLICATION_TOOL_VERSION,
   evaluateDuplicationTarget,
+  isPathAdmissibleForDuplicationScope,
+  listGitCandidateFiles,
   nativeBaselineFingerprintCount,
   readJscpdFingerprints,
   readJscpdMetrics,
@@ -328,8 +331,28 @@ function validateProofConsistency(repositoryRoot, candidateSha, proof, reports) 
       .filter((fingerprint) => !Object.hasOwn(nativeBaselines[scope.name].fingerprints, fingerprint)
         && !expectedQualified.includes(fingerprint))
       .sort();
-    if (unqualified.length > 0) {
+  if (unqualified.length > 0) {
       throw new Error(`Duplication publication contains unqualified new fingerprints for ${scope.name}: ${unqualified.join(", ")}.`);
+    }
+  }
+  const candidateFiles = listGitCandidateFiles(repositoryRoot, candidateSha);
+  const resolveAdmissibleCandidatePath = (occPath, scopeName) => {
+    if (candidateFiles.has(occPath)) {
+      return isPathAdmissibleForDuplicationScope(occPath, scopeName) ? occPath : null;
+    }
+    const matches = DUPLICATION_PATH_PREFIXES
+      .map((prefix) => `${prefix}${occPath}`)
+      .filter((candidate) => candidateFiles.has(candidate) && isPathAdmissibleForDuplicationScope(candidate, scopeName));
+    return matches.length === 1 ? matches[0] : null;
+  };
+  for (const scope of proof.scopes) {
+    for (const occ of currentOccurrencesByScope[scope.name] ?? []) {
+      if (!resolveAdmissibleCandidatePath(occ.occurrenceA.path, scope.name)) {
+        throw new Error(`Duplication publication occurrence path is not an admissible file of candidate ${candidateSha} for ${scope.name}: ${occ.occurrenceA.path}.`);
+      }
+      if (!resolveAdmissibleCandidatePath(occ.occurrenceB.path, scope.name)) {
+        throw new Error(`Duplication publication occurrence path is not an admissible file of candidate ${candidateSha} for ${scope.name}: ${occ.occurrenceB.path}.`);
+      }
     }
   }
   const statuses = proof.scopes.map((scope) => scope.ratchetStatus);
