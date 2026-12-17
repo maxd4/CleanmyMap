@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -18,6 +19,7 @@ import {
   DUPLICATION_IMPROVEMENT_TARGETS,
   detectIdenticalNewTests,
   evaluateReception,
+  extractNormalizedTestBodies,
   inferRuntimeScope,
   isInstrumentableRuntimeFile,
 } from "./reception-gate.mjs";
@@ -86,7 +88,7 @@ test("reception refuses insufficient coverage despite progression", () => {
       before: fullMetrics(40, 100),
       after: fullMetrics(70, 100), // +30pp progression, still below 90% (floor 85%) / 80% (floor 75%)
     }],
-    scenarios: ["auth_session_valid", "auth_session_rejected"],
+    scenarios: [PASS_SCENARIO("auth_session_valid"), PASS_SCENARIO("auth_session_rejected")],
   });
 
   assert.equal(result.verdict, "PARTIEL");
@@ -161,6 +163,13 @@ test("reception refuses missing metrics (NOT_MEASURED is never PASS)", () => {
   assert.equal(result.missingMetrics[0].metric, "branches");
 });
 
+const PASS_SCENARIO = (name) => ({
+  name,
+  status: "PASS",
+  command: `node --test ${name}.test.mjs`,
+  exitCode: 0,
+});
+
 test("reception refuses unauthorized exceptions and accepts owner-approved exceptions", () => {
   const unauthorized = evaluateReception({
     candidateSha: SHA_A,
@@ -192,10 +201,15 @@ test("reception refuses unauthorized exceptions and accepts owner-approved excep
       before: fullMetrics(50, 100),
       after: fullMetrics(50, 100),
     }],
-    scenarios: ["coverage_reference_report"],
+    scenarios: [PASS_SCENARIO("coverage_reference_report")],
     exceptions: [{
       file: "scripts/reports/generate-coverage-reference.mjs",
       reason: "Legacy branch unreachable without hardware fixture",
+      ownerApprovedBy: "Maxence",
+      approvalRef: "PR-2026",
+    }],
+    approvedRegistry: [{
+      file: "scripts/reports/generate-coverage-reference.mjs",
       ownerApprovedBy: "Maxence",
       approvalRef: "PR-2026",
     }],
@@ -249,9 +263,20 @@ test("reception passes cleanly when all targets, scenarios, and proofs are satis
       { path: "apps/web/src/lib/actions/action-a.ts", before: fullMetrics(60, 100), after: { statements: metric(82, 100), lines: metric(82, 100), functions: metric(80, 100), branches: metric(72, 100) } },
       { path: "maintenance/python/src/utils.py", before: { lines: metric(70, 100), branches: metric(60, 100) }, after: { lines: metric(82, 100), branches: metric(76, 100) } },
     ],
-    scenarios: ["action_create_positive", "action_create_authz_denied", "python_utils_edge"],
+    scenarios: [
+      PASS_SCENARIO("action_create_positive"),
+      PASS_SCENARIO("action_create_authz_denied"),
+      PASS_SCENARIO("python_utils_edge"),
+    ],
     isCriticalFix: true,
-    discriminatingProof: { verified: true, method: "before-after-characterization" },
+    discriminatingProof: {
+      verified: true,
+      status: "PASS",
+      method: "before-after-characterization",
+      command: "node --test apps/web/src/lib/actions/action-a.test.ts",
+      exitCode: 0,
+      proofSha: SHA_A,
+    },
     duplication: {
       proofSha: SHA_A,
       proofStatus: "MEASURED",
@@ -302,7 +327,7 @@ test("reception refuses new clones, identical new tests, and unjustified modifie
       before: fullMetrics(85, 100),
       after: fullMetrics(95, 100),
     }],
-    scenarios: ["auth_session_valid", "auth_session_rejected"],
+    scenarios: [PASS_SCENARIO("auth_session_valid"), PASS_SCENARIO("auth_session_rejected")],
     duplicationRequired: true,
   };
 
@@ -382,7 +407,7 @@ test("reception accepts clean joint coverage and duplication while exposing impr
       before: fullMetrics(80, 100),
       after: fullMetrics(95, 100),
     }],
-    scenarios: ["auth_session_valid", "auth_session_rejected"],
+    scenarios: [PASS_SCENARIO("auth_session_valid"), PASS_SCENARIO("auth_session_rejected")],
     duplicationRequired: true,
     duplication: {
       proofSha: SHA_A,
@@ -575,7 +600,9 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
       ],
     }));
     const reportScenariosPath = path.join(tmpRepo, "scenarios.json");
-    fs.writeFileSync(reportScenariosPath, JSON.stringify({ scenarios: ["s1"] }));
+    fs.writeFileSync(reportScenariosPath, JSON.stringify({
+      scenarios: [{ name: "s1", status: "PASS", command: "node --test apps/web/src/lib/actions/a.test.ts", exitCode: 0 }],
+    }));
     const unattested = runReceptionCheck({
       repositoryRoot: tmpRepo,
       argv: [`--base-ref=${baseSha}`, `--report=${reportScenariosPath}`, `--coverage-duplication-report=${covDupPath}`],
@@ -628,13 +655,48 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
     const valid = runReceptionCheck({
       repositoryRoot: tmpRepo,
       argv: [`--base-ref=${baseSha}`, `--report=${reportScenariosPath}`, `--coverage-duplication-report=${covDupPath}`, "--strict"],
-      validateDupProof: () => ({ status: "PASS" }),
+      validateCovProof: () => ({ status: "PASS" }),
+      validateDupProof: () => {
+        const proofDir = path.join(tmpRepo, "artifacts/duplication-publication", finalSha, "run-valid");
+        fs.mkdirSync(path.join(proofDir, "runtime"), { recursive: true });
+        fs.mkdirSync(path.join(proofDir, "tests"), { recursive: true });
+        fs.mkdirSync(path.join(proofDir, "fixtures/data"), { recursive: true });
+        fs.mkdirSync(path.join(proofDir, "sql-tests"), { recursive: true });
+        const emptyJson = (clones = 0) => JSON.stringify({
+          statistics: { total: { sources: 1, lines: 10, tokens: 10, clones, duplicatedLines: 0, duplicatedTokens: 0, percentage: 0, percentageTokens: 0, newClones: 0 } },
+          duplicates: clones ? [{ firstFile: { name: "apps/web/src/lib/actions/a.ts", start: 1, end: 5 }, secondFile: { name: "apps/web/src/lib/actions/b.ts", start: 1, end: 5 } }] : [],
+        });
+        const emptySarif = (fp = null) => JSON.stringify({
+          runs: [{
+            results: fp ? [{
+              partialFingerprints: { "jscpdCloneHash/v1": fp },
+              locations: [{ physicalLocation: { artifactLocation: { uri: "apps/web/src/lib/actions/a.ts" }, region: { startLine: 1, endLine: 5 } } }],
+              relatedLocations: [{ physicalLocation: { artifactLocation: { uri: "apps/web/src/lib/actions/b.ts" }, region: { startLine: 1, endLine: 5 } } }],
+            }] : [],
+          }],
+        });
+        fs.writeFileSync(path.join(proofDir, "runtime/jscpd-report.json"), emptyJson(1));
+        fs.writeFileSync(path.join(proofDir, "runtime/jscpd-report.sarif"), emptySarif("bbbbbbbbbbbbbbbb"));
+        for (const s of ["tests", "fixtures/data", "sql-tests"]) {
+          fs.writeFileSync(path.join(proofDir, s, "jscpd-report.json"), emptyJson(0));
+          fs.writeFileSync(path.join(proofDir, s, "jscpd-report.sarif"), emptySarif(null));
+        }
+        const proofFile = path.join(proofDir, "duplication-publication-proof.json");
+        const proof = {
+          scopes: ["runtime", "tests", "fixtures/data", "sql-tests"].map((name) => ({
+            name,
+            report: { jsonPath: `${name}/jscpd-report.json`, sarifPath: `${name}/jscpd-report.sarif` },
+          })),
+        };
+        fs.writeFileSync(proofFile, JSON.stringify(proof));
+        return { status: "PASS", proof, proofFile };
+      },
     });
     assert.equal(valid.result.verdict, "TERMINÉ");
     assert.equal(valid.result.receptionStatus, "RECEPTIONNE");
     assert.deepEqual(valid.result.blockingReasons, []);
 
-    // 4. JSCPD_SCOPED_RUN with a new non-baseline fingerprint -> NEW_CLONE_FINGERPRINTS & UNJUSTIFIED_MODIFIED_FILE_DUPLICATION
+    // 4. Unattested JSCPD_SCOPED_RUN (no reportArtifacts) -> DUPLICATION_NOT_MEASURED; with verified reportArtifacts & new fp -> NEW_CLONE_FINGERPRINTS
     fs.writeFileSync(covDupPath, JSON.stringify({
       auditedSha: finalSha,
       status: "PASS",
@@ -652,7 +714,7 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
             functions: { covered: 9, total: 10 },
             branches: { covered: 18, total: 20 },
           },
-          duplication: { fingerprints: ["cccccccccccccccc"] },
+          duplication: { fingerprints: [] },
         },
         {
           path: "apps/web/src/lib/actions/b.ts",
@@ -669,9 +731,55 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
         },
       ],
     }));
+    const unattestedScoped = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${baseSha}`, `--report=${reportScenariosPath}`, `--coverage-duplication-report=${covDupPath}`, "--json"],
+      validateCovProof: () => ({ status: "PASS" }),
+    });
+    assert.equal(unattestedScoped.result.verdict, "PARTIEL");
+    assert.ok(unattestedScoped.result.blockingReasons.includes("DUPLICATION_NOT_MEASURED"));
+
+    // 4a. Verified JSCPD_SCOPED_RUN with reportArtifacts containing a new non-baseline fingerprint -> NEW_CLONE_FINGERPRINTS
+    const scopedJsonRel = "scoped-runtime.json";
+    const scopedSarifRel = "scoped-runtime.sarif";
+    const scopedJsonBuf = JSON.stringify({
+      statistics: { total: { sources: 1, lines: 10, tokens: 10, clones: 1, duplicatedLines: 5, duplicatedTokens: 50, percentage: 50, percentageTokens: 50, newClones: 1 } },
+      duplicates: [{ firstFile: { name: "apps/web/src/lib/actions/a.ts", start: 1, end: 5 }, secondFile: { name: "apps/web/src/lib/actions/b.ts", start: 1, end: 5 } }],
+    });
+    const scopedSarifBuf = JSON.stringify({
+      runs: [{
+        results: [{
+          partialFingerprints: { "jscpdCloneHash/v1": "cccccccccccccccc" },
+          locations: [{ physicalLocation: { artifactLocation: { uri: "apps/web/src/lib/actions/a.ts" }, region: { startLine: 1, endLine: 5 } } }],
+          relatedLocations: [{ physicalLocation: { artifactLocation: { uri: "apps/web/src/lib/actions/b.ts" }, region: { startLine: 1, endLine: 5 } } }],
+        }],
+      }],
+    });
+    fs.writeFileSync(path.join(tmpRepo, scopedJsonRel), scopedJsonBuf);
+    fs.writeFileSync(path.join(tmpRepo, scopedSarifRel), scopedSarifBuf);
+    const sha256 = (p) => createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+    fs.writeFileSync(covDupPath, JSON.stringify({
+      auditedSha: finalSha,
+      status: "PASS",
+      measurementStatus: "MEASURED",
+      provenance: {
+        duplication: {
+          source: "JSCPD_SCOPED_RUN",
+          reportArtifacts: [{
+            scope: "runtime",
+            jsonPath: scopedJsonRel,
+            sarifPath: scopedSarifRel,
+            jsonSha256: sha256(path.join(tmpRepo, scopedJsonRel)),
+            sarifSha256: sha256(path.join(tmpRepo, scopedSarifRel)),
+          }],
+        },
+      },
+      files: JSON.parse(fs.readFileSync(covDupPath, "utf8")).files,
+    }));
     const newFpRes = runReceptionCheck({
       repositoryRoot: tmpRepo,
       argv: [`--base-ref=${baseSha}`, `--report=${reportScenariosPath}`, `--coverage-duplication-report=${covDupPath}`, "--json"],
+      validateCovProof: () => ({ status: "PASS" }),
     });
     assert.equal(newFpRes.result.verdict, "PARTIEL");
     assert.ok(newFpRes.result.blockingReasons.includes("NEW_CLONE_FINGERPRINTS"));
@@ -742,9 +850,300 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
     const scopedRes = runReceptionCheck({
       repositoryRoot: tmpRepo,
       argv: [`--base-ref=${baseSha}`, "--current-ref=HEAD", `--report=${reportScenariosPath}`, `--coverage-duplication-report=${scopedCovDupPath}`],
+      validateCovProof: () => ({ status: "PASS" }),
     });
-    assert.equal(scopedRes.result.duplication.status, "PASS");
-    assert.ok(!scopedRes.result.blockingReasons.includes("MISSING_DUPLICATION_PROOF"));
+    assert.equal(scopedRes.result.duplication.status, "FAIL");
+    assert.ok(scopedRes.result.blockingReasons.includes("DUPLICATION_NOT_MEASURED"));
+  } finally {
+    fs.rmSync(tmpRepo, { recursive: true, force: true });
+  }
+});
+
+test("adversarial CLI bypasses fail closed (missing/equal baseRef, declarative report, invented approvals, unverified coverage)", () => {
+  const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-reception-adversarial-"));
+  try {
+    const git = (args) => execFileSync("git", args, { cwd: tmpRepo, encoding: "utf8" }).trim();
+    git(["init"]);
+    git(["config", "user.email", "test@example.com"]);
+    git(["config", "user.name", "Test"]);
+    fs.mkdirSync(path.join(tmpRepo, "apps/web/src/lib"), { recursive: true });
+    fs.writeFileSync(path.join(tmpRepo, "apps/web/src/lib/x.ts"), "export const x = 1;\n");
+    git(["add", "."]);
+    git(["commit", "-m", "init"]);
+    const baseSha = git(["rev-parse", "HEAD"]);
+    fs.writeFileSync(path.join(tmpRepo, "apps/web/src/lib/x.ts"), "export const x = 2;\n");
+    git(["add", "."]);
+    git(["commit", "-m", "update"]);
+    const headSha = git(["rev-parse", "HEAD"]);
+
+    // 1. Declarative-only bypass without baseRef -> PARTIEL (never TERMINÉ)
+    const declarativePath = path.join(tmpRepo, "declarative-bypass.json");
+    fs.writeFileSync(declarativePath, JSON.stringify({
+      duplication: {
+        proofSha: headSha,
+        proofStatus: "MEASURED",
+        newCloneFingerprints: 0,
+        identicalNewTests: 0,
+        unjustifiedModifiedFileClones: 0,
+      },
+      approvedRegistry: [{ file: "apps/web/src/lib/x.ts", ownerApprovedBy: "Max", approvalRef: "https://example.com/fake" }],
+      exceptions: [{ file: "apps/web/src/lib/x.ts", reason: "bypass", ownerApprovedBy: "Max", approvalRef: "https://example.com/fake" }],
+    }));
+    const noBase = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--report=${declarativePath}`, "--strict"],
+    });
+    assert.equal(noBase.result.verdict, "PARTIEL");
+    assert.ok(noBase.result.blockingReasons.includes("BASE_REF_REQUIRED"));
+    assert.ok(noBase.result.blockingReasons.includes("UNATTESTED_DECLARATIVE_REPORT"));
+    assert.ok(noBase.result.blockingReasons.includes("UNAUTHORIZED_EXCEPTIONS"));
+
+    // 2. baseRef === HEAD -> INVALID_BASE_REF -> PARTIEL
+    const equalBase = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${headSha}`, `--report=${declarativePath}`],
+    });
+    assert.equal(equalBase.result.verdict, "PARTIEL");
+    assert.ok(equalBase.result.blockingReasons.includes("INVALID_BASE_REF"));
+
+    // 3. Unresolvable baseRef -> INVALID_BASE_REF -> PARTIEL
+    const badBase = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: ["--base-ref=nonexistent-ref", `--report=${declarativePath}`],
+    });
+    assert.equal(badBase.result.verdict, "PARTIEL");
+    assert.ok(badBase.result.blockingReasons.includes("INVALID_BASE_REF"));
+
+    // 4. Real subprocess CLI with declarative-only report & --strict exits 1
+    assert.throws(() => execFileSync(process.execPath, [
+      path.join(repositoryRoot, "scripts/checks/check-reception.mjs"),
+      `--report=${declarativePath}`,
+      "--strict",
+    ], { cwd: tmpRepo, encoding: "utf8" }), (error) => error.status === 1);
+
+    // 5. covDup without real canonical coverage evidence -> COVERAGE_EVIDENCE_UNVERIFIED
+    const covDupPath = path.join(tmpRepo, "covdup-unverified.json");
+    fs.writeFileSync(covDupPath, JSON.stringify({
+      auditedSha: headSha,
+      measurementStatus: "MEASURED",
+      provenance: { duplication: { source: "PUBLICATION_PROOF" } },
+      files: [{
+        path: "apps/web/src/lib/x.ts",
+        runtime: "web",
+        instrumentable: true,
+        coverage: { state: "MEASURED", statements: { covered: 95, total: 100 }, lines: { covered: 95, total: 100 }, functions: { covered: 10, total: 10 }, branches: { covered: 20, total: 20 } },
+      }],
+    }));
+    const unverifiedCov = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${baseSha}`, `--coverage-duplication-report=${covDupPath}`],
+    });
+    assert.equal(unverifiedCov.result.verdict, "PARTIEL");
+    assert.ok(unverifiedCov.result.blockingReasons.includes("COVERAGE_EVIDENCE_UNVERIFIED"));
+  } finally {
+    fs.rmSync(tmpRepo, { recursive: true, force: true });
+  }
+});
+
+test("AST test-body detection preserves string literals, execution context, historical duplicates, and Git candidate isolation", () => {
+  // 1. "a  b" vs "a b" must NOT collide
+  const diffLiterals = extractNormalizedTestBodies(
+    'it("t1", () => { expect(fn("a  b")).toBe("a  b"); });\nit("t2", () => { expect(fn("a b")).toBe("a b"); });',
+    "sample.test.ts",
+  );
+  assert.equal(diffLiterals.length, 2);
+  assert.notEqual(diffLiterals[0].hash, diffLiterals[1].hash);
+
+  // 2. Execution context (describe) & async/parameters preserved
+  const diffContext = extractNormalizedTestBodies(
+    'describe("A", () => { it("t1", () => { expect(1).toBe(1); }); });\ndescribe("B", () => { it("t2", () => { expect(1).toBe(1); }); });',
+    "ctx.test.ts",
+  );
+  assert.notEqual(diffContext[0].hash, diffContext[1].hash);
+
+  // 3. Historical duplicate detection vs pre-existing duplicate exclusion
+  const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-hist-tests-"));
+  try {
+    const git = (args) => execFileSync("git", args, { cwd: tmpRepo, encoding: "utf8" }).trim();
+    git(["init"]);
+    git(["config", "user.email", "test@example.com"]);
+    git(["config", "user.name", "Test"]);
+    fs.mkdirSync(path.join(tmpRepo, "scripts/checks"), { recursive: true });
+    fs.writeFileSync(path.join(tmpRepo, "scripts/checks/hist.test.mjs"), 'test("hist", () => { expect(42).toBe(42); });\n');
+    fs.writeFileSync(path.join(tmpRepo, "scripts/checks/preexisting.test.mjs"), 'test("p1", () => { expect(99).toBe(99); });\ntest("p2", () => { expect(99).toBe(99); });\n');
+    git(["add", "."]);
+    git(["commit", "-m", "base"]);
+    const baseSha = git(["rev-parse", "HEAD"]);
+
+    // Add a new test in preexisting.test.mjs that duplicates hist.test.mjs, while keeping p1/p2 pre-existing
+    fs.writeFileSync(
+      path.join(tmpRepo, "scripts/checks/preexisting.test.mjs"),
+      'test("p1", () => { expect(99).toBe(99); });\ntest("p2", () => { expect(99).toBe(99); });\ntest("dup_hist", () => { expect(42).toBe(42); });\n',
+    );
+    git(["add", "."]);
+    git(["commit", "-m", "add dup of historical"]);
+    const headSha = git(["rev-parse", "HEAD"]);
+
+    // Dirty worktree change by another writer must be ignored when reading Git candidate
+    fs.writeFileSync(
+      path.join(tmpRepo, "scripts/checks/preexisting.test.mjs"),
+      'test("dirty_worktree", () => { expect(777).toBe(777); });\n',
+    );
+
+    const dups = detectIdenticalNewTests({
+      repositoryRoot: tmpRepo,
+      candidateRef: headSha,
+      baseRef: baseSha,
+      testFiles: ["scripts/checks/preexisting.test.mjs"],
+    });
+    assert.equal(dups.length, 1);
+    assert.equal(dups[0].fileA, "scripts/checks/hist.test.mjs");
+    assert.equal(dups[0].titleB, "dup_hist");
+  } finally {
+    fs.rmSync(tmpRepo, { recursive: true, force: true });
+  }
+});
+
+test("reception refuses textual scenarios and bare discriminatingProof.verified=true", () => {
+  const res = evaluateReception({
+    candidateSha: SHA_A,
+    expectedCandidateSha: SHA_A,
+    expectedFiles: ["apps/web/src/lib/auth/session.ts"],
+    files: [{ path: "apps/web/src/lib/auth/session.ts", after: fullMetrics(95, 100) }],
+    scenarios: ["textual_scenario_only"],
+    isCriticalFix: true,
+    discriminatingProof: { verified: true },
+    duplication: {
+      proofSha: SHA_A,
+      proofStatus: "MEASURED",
+      newCloneFingerprints: 0,
+      identicalNewTests: 0,
+      unjustifiedModifiedFileClones: 0,
+    },
+  });
+  assert.equal(res.verdict, "PARTIEL");
+  assert.ok(res.blockingReasons.includes("UNVALIDATED_CRITICAL_SCENARIOS"));
+  assert.ok(res.unvalidatedCriticalScenarios.includes("NO_BEHAVIORAL_SCENARIOS_EXECUTED"));
+  assert.ok(res.unvalidatedCriticalScenarios.includes("MISSING_DISCRIMINATING_PROOF"));
+});
+
+test("check-reception verifies external reception-exceptions.json, tampered PUBLICATION_PROOF vs covDup, and JSCPD_SCOPED_RUN integrity failures", () => {
+  const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-reception-integrity-"));
+  try {
+    const git = (args) => execFileSync("git", args, { cwd: tmpRepo, encoding: "utf8" }).trim();
+    git(["init"]);
+    git(["config", "user.email", "test@example.com"]);
+    git(["config", "user.name", "Test"]);
+    fs.mkdirSync(path.join(tmpRepo, "scripts/checks"), { recursive: true });
+    fs.writeFileSync(path.join(tmpRepo, "scripts/checks/mod.mjs"), "export const v = 1;\n");
+    fs.writeFileSync(path.join(tmpRepo, "scripts/checks/duplication-runtime-baseline.json"), "{malformed");
+    fs.writeFileSync(path.join(tmpRepo, "scripts/checks/reception-exceptions.json"), JSON.stringify({
+      exceptions: [{ file: "scripts/checks/mod.mjs", ownerApprovedBy: "Maxence", approvalRef: "PR-404" }],
+    }));
+    git(["add", "."]);
+    git(["commit", "-m", "base"]);
+    const baseSha = git(["rev-parse", "HEAD"]);
+
+    fs.writeFileSync(path.join(tmpRepo, "scripts/checks/mod.mjs"), "export const v = 2;\n");
+    git(["add", "."]);
+    git(["commit", "-m", "change"]);
+    const headSha = git(["rev-parse", "HEAD"]);
+
+    // 1. Tampered covDup (empty fingerprints) vs real PUBLICATION_PROOF containing a new clone -> NEW_CLONE_FINGERPRINTS
+    const proofDir = path.join(tmpRepo, "artifacts/duplication-publication", headSha, "run-1");
+    for (const s of ["runtime", "tests", "fixtures/data", "sql-tests"]) {
+      fs.mkdirSync(path.join(proofDir, s), { recursive: true });
+      const hasClone = s === "runtime";
+      fs.writeFileSync(path.join(proofDir, s, "jscpd-report.json"), JSON.stringify({
+        statistics: { total: { sources: 1, lines: 10, tokens: 10, clones: hasClone ? 1 : 0, duplicatedLines: 0, duplicatedTokens: 0, percentage: 0, percentageTokens: 0, newClones: 0 } },
+        duplicates: hasClone ? [{ firstFile: { name: "scripts/checks/mod.mjs", start: 1, end: 5 }, secondFile: { name: "scripts/checks/other.mjs", start: 1, end: 5 } }] : [],
+      }));
+      fs.writeFileSync(path.join(proofDir, s, "jscpd-report.sarif"), JSON.stringify({
+        runs: [{
+          results: hasClone ? [{
+            partialFingerprints: { "jscpdCloneHash/v1": "dddddddddddddddd" },
+            locations: [{ physicalLocation: { artifactLocation: { uri: "scripts/checks/mod.mjs" }, region: { startLine: 1, endLine: 5 } } }],
+            relatedLocations: [{ physicalLocation: { artifactLocation: { uri: "scripts/checks/other.mjs" }, region: { startLine: 1, endLine: 5 } } }],
+          }] : [],
+        }],
+      }));
+    }
+    const proofFile = path.join(proofDir, "duplication-publication-proof.json");
+    const proof = {
+      scopes: ["runtime", "tests", "fixtures/data", "sql-tests"].map((name) => ({
+        name,
+        report: { jsonPath: `${name}/jscpd-report.json`, sarifPath: `${name}/jscpd-report.sarif` },
+      })),
+    };
+    fs.writeFileSync(proofFile, JSON.stringify(proof));
+
+    const reportPath = path.join(tmpRepo, "report.json");
+    fs.writeFileSync(reportPath, JSON.stringify({
+      scenarios: [{ name: "s1", status: "PASS", command: "node --test", exitCode: 0 }],
+    }));
+    const covDupPath = path.join(tmpRepo, "covdup.json");
+    const baseCovDup = {
+      auditedSha: headSha,
+      status: "PASS",
+      measurementStatus: "MEASURED",
+      provenance: { duplication: { source: "PUBLICATION_PROOF" } },
+      files: [{
+        path: "scripts/checks/mod.mjs",
+        runtime: "node",
+        instrumentable: true,
+        coverage: { state: "MEASURED", statements: { covered: 95, total: 100 }, lines: { covered: 95, total: 100 }, functions: { covered: 10, total: 10 }, branches: { covered: 20, total: 20 } },
+        duplication: { fingerprints: [] }, // tampered!
+      }],
+    };
+    fs.writeFileSync(covDupPath, JSON.stringify(baseCovDup));
+
+    const tamperedRes = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${baseSha}`, `--report=${reportPath}`, `--coverage-duplication-report=${covDupPath}`],
+      validateDupProof: () => ({ status: "PASS", proof, proofFile }),
+      validateCovProof: () => ({ status: "PASS" }),
+    });
+    assert.equal(tamperedRes.result.verdict, "PARTIEL");
+    assert.ok(tamperedRes.result.blockingReasons.includes("NEW_CLONE_FINGERPRINTS"));
+
+    // 2. JSCPD_SCOPED_RUN integrity failures (bad auditedSha, FAIL status, incomplete artifact, hash mismatch)
+    for (const mutated of [
+      { ...baseCovDup, auditedSha: baseSha, provenance: { duplication: { source: "JSCPD_SCOPED_RUN" } } },
+      { ...baseCovDup, status: "FAIL", provenance: { duplication: { source: "JSCPD_SCOPED_RUN" } } },
+      { ...baseCovDup, provenance: { duplication: { source: "JSCPD_SCOPED_RUN", reportArtifacts: [{ scope: "runtime" }] } } },
+      {
+        ...baseCovDup,
+        provenance: {
+          duplication: {
+            source: "JSCPD_SCOPED_RUN",
+            reportArtifacts: [{
+              scope: "runtime",
+              jsonPath: `artifacts/duplication-publication/${headSha}/run-1/runtime/jscpd-report.json`,
+              sarifPath: `artifacts/duplication-publication/${headSha}/run-1/runtime/jscpd-report.sarif`,
+              jsonSha256: "0".repeat(64),
+              sarifSha256: "0".repeat(64),
+            }],
+          },
+        },
+      },
+    ]) {
+      fs.writeFileSync(covDupPath, JSON.stringify(mutated));
+      const res = runReceptionCheck({
+        repositoryRoot: tmpRepo,
+        argv: [`--base-ref=${baseSha}`, `--report=${reportPath}`, `--coverage-duplication-report=${covDupPath}`],
+        validateCovProof: () => ({ status: "PASS" }),
+      });
+      assert.equal(res.result.verdict, "PARTIEL");
+      assert.ok(res.result.blockingReasons.includes("DUPLICATION_NOT_MEASURED") || res.result.blockingReasons.includes("STALE_PROOF"));
+    }
+
+    // 3. Real defaultValidateCoverageProof path for node scope fails closed when proof is absent
+    fs.writeFileSync(covDupPath, JSON.stringify(baseCovDup));
+    const realCovFail = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${baseSha}`, `--report=${reportPath}`, `--coverage-duplication-report=${covDupPath}`],
+    });
+    assert.ok(realCovFail.result.blockingReasons.includes("COVERAGE_EVIDENCE_UNVERIFIED"));
   } finally {
     fs.rmSync(tmpRepo, { recursive: true, force: true });
   }

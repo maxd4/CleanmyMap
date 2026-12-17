@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import ts from "typescript";
 import {
   COVERAGE_ENFORCEMENT_POLICY,
   COVERAGE_ENFORCEMENT_SUSPENDED,
@@ -53,6 +54,7 @@ export function isInstrumentableRuntimeFile(filePath) {
 
 const SELF_APPROVER_NAMES = new Set(["agent", "ai", "codex", "gemini", "chatgpt", "self", "auto", "bot"]);
 const APPROVAL_REF_RE = /^(?:[0-9a-f]{40}|(?:PR|ISSUE|ADR|RFC|REV)-\d+|https?:\/\/\S+)$/i;
+const PLACEHOLDER_APPROVAL_REF_RE = /\b(?:example\.(?:com|org|net)|localhost|127\.0\.0\.1|fake|dummy|placeholder)\b/i;
 
 export function validateReceptionException(exception, { approvedRegistry = null } = {}) {
   if (!exception || typeof exception !== "object") {
@@ -67,18 +69,19 @@ export function validateReceptionException(exception, { approvedRegistry = null 
   if (!ownerApprovedBy || SELF_APPROVER_NAMES.has(ownerApprovedBy.toLowerCase())) {
     return { valid: false, error: "EXCEPTION_OWNER_APPROVAL_REQUIRED" };
   }
-  if (!approvalRef || !APPROVAL_REF_RE.test(approvalRef)) {
+  if (!approvalRef || !APPROVAL_REF_RE.test(approvalRef) || PLACEHOLDER_APPROVAL_REF_RE.test(approvalRef)) {
     return { valid: false, error: "EXCEPTION_APPROVAL_REF_INVALID" };
   }
-  if (Array.isArray(approvedRegistry)) {
-    const matched = approvedRegistry.some((entry) => (
-      toPosix(entry?.file ?? "") === file
-      && String(entry?.ownerApprovedBy ?? "").trim() === ownerApprovedBy
-      && String(entry?.approvalRef ?? "").trim() === approvalRef
-    ));
-    if (!matched) {
-      return { valid: false, error: "EXCEPTION_NOT_IN_APPROVED_REGISTRY" };
-    }
+  if (!Array.isArray(approvedRegistry)) {
+    return { valid: false, error: "EXCEPTION_EXTERNAL_REGISTRY_REQUIRED" };
+  }
+  const matched = approvedRegistry.some((entry) => (
+    toPosix(entry?.file ?? "") === file
+    && String(entry?.ownerApprovedBy ?? "").trim() === ownerApprovedBy
+    && String(entry?.approvalRef ?? "").trim() === approvalRef
+  ));
+  if (!matched) {
+    return { valid: false, error: "EXCEPTION_NOT_IN_APPROVED_REGISTRY" };
   }
   if (exception.metric !== undefined && exception.metric !== null && !COVERAGE_METRICS.includes(exception.metric)) {
     return { valid: false, error: `EXCEPTION_INVALID_METRIC:${exception.metric}` };
@@ -157,76 +160,242 @@ export function getExpectedTestFilesFromGit({
     .sort((a, b) => a.localeCompare(b, "en"));
 }
 
-export function extractNormalizedTestBodies(content, filePath) {
-  const isPython = filePath.endsWith(".py");
-  const lines = String(content ?? "").split(/\r?\n/);
-  const blocks = [];
-  if (isPython) {
-    for (let i = 0; i < lines.length; i += 1) {
-      const match = lines[i].match(/^\s*def\s+(test_[a-zA-Z0-9_]+)\s*\(/);
-      if (!match) continue;
-      const bodyLines = [];
-      const baseIndent = lines[i].match(/^(\s*)/)[1].length;
-      for (let j = i + 1; j < lines.length; j += 1) {
-        if (lines[j].trim() === "") continue;
-        const indent = lines[j].match(/^(\s*)/)[1].length;
-        if (indent <= baseIndent && !lines[j].trim().startsWith("#")) break;
-        bodyLines.push(lines[j].trim());
-      }
-      if (bodyLines.length > 0) {
-        const normalizedBody = bodyLines.join("\n").replace(/\s+/g, " ").trim();
-        const hash = createHash("sha256").update(normalizedBody).digest("hex").slice(0, 16);
-        blocks.push({ title: match[1], hash, body: normalizedBody });
-      }
-    }
-    return blocks;
-  }
+const TEST_CALLEE_NAMES = new Set(["it", "test"]);
+const SUITE_CALLEE_NAMES = new Set(["describe", "suite"]);
 
-  for (let i = 0; i < lines.length; i += 1) {
-    const match = lines[i].match(/^\s*(?:it|test)\s*\(\s*(["'`])([\s\S]*?)\1\s*,/);
-    if (!match) continue;
-    let depth = 0;
-    let started = false;
-    const bodyLines = [];
-    for (let j = i; j < lines.length; j += 1) {
-      const line = lines[j];
-      for (const ch of line) {
-        if (ch === "(" || ch === "{") {
-          depth += 1;
-          started = true;
-        } else if (ch === ")" || ch === "}") {
-          depth -= 1;
+function getTestCallInfo(callee) {
+  if (ts.isIdentifier(callee)) {
+    if (TEST_CALLEE_NAMES.has(callee.text)) return { kind: "test", modifier: callee.text };
+    if (SUITE_CALLEE_NAMES.has(callee.text)) return { kind: "suite", modifier: callee.text };
+  }
+  if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)) {
+    const root = callee.expression.text;
+    const prop = callee.name.text;
+    if (TEST_CALLEE_NAMES.has(root)) return { kind: "test", modifier: `${root}.${prop}` };
+    if (SUITE_CALLEE_NAMES.has(root)) return { kind: "suite", modifier: `${root}.${prop}` };
+  }
+  return null;
+}
+
+function extractStringLiteral(node) {
+  if (!node) return null;
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  return null;
+}
+
+function extractPythonTestBodies(content) {
+  const pyScript = [
+    "import ast, hashlib, json, sys",
+    "src = sys.stdin.read()",
+    "tree = ast.parse(src)",
+    "out = []",
+    "for node in ast.walk(tree):",
+    "  if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith('test_'):",
+    "    clone = ast.FunctionDef(name='__test__', args=node.args, body=node.body, decorator_list=node.decorator_list, returns=node.returns) if isinstance(node, ast.FunctionDef) else ast.AsyncFunctionDef(name='__test__', args=node.args, body=node.body, decorator_list=node.decorator_list, returns=node.returns)",
+    "    ast.fix_missing_locations(clone)",
+    "    body = ast.unparse(clone)",
+    "    h = hashlib.sha256(body.encode('utf-8')).hexdigest()[:16]",
+    "    out.append({'title': node.name, 'hash': h, 'body': body})",
+    "print(json.dumps(out))",
+  ].join("\n");
+  for (const pyBin of ["python", "python3"]) {
+    try {
+      const stdout = execFileSync(pyBin, ["-c", pyScript], {
+        input: String(content ?? ""),
+        encoding: "utf8",
+        stdio: ["pipe", "pipe", "ignore"],
+      });
+      return JSON.parse(stdout);
+    } catch {
+      // Try next Python binary or fallback
+    }
+  }
+  return [];
+}
+
+export function extractNormalizedTestBodies(content, filePath = "test.ts") {
+  if (filePath.endsWith(".py")) {
+    return extractPythonTestBodies(content);
+  }
+  const ext = path.posix.extname(toPosix(filePath)).toLowerCase();
+  const scriptKind = ext === ".tsx"
+    ? ts.ScriptKind.TSX
+    : ext === ".jsx"
+      ? ts.ScriptKind.JSX
+      : ext === ".js" || ext === ".mjs" || ext === ".cjs"
+        ? ts.ScriptKind.JS
+        : ts.ScriptKind.TS;
+  const sourceFile = ts.createSourceFile(filePath, String(content ?? ""), ts.ScriptTarget.Latest, true, scriptKind);
+  const printer = ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind.LineFeed });
+  const blocks = [];
+  const describeStack = [];
+
+  function visit(node) {
+    if (ts.isCallExpression(node)) {
+      const info = getTestCallInfo(node.expression);
+      if (info?.kind === "suite") {
+        const suiteTitle = extractStringLiteral(node.arguments[0]) ?? "<suite>";
+        describeStack.push(suiteTitle);
+        ts.forEachChild(node, visit);
+        describeStack.pop();
+        return;
+      }
+      if (info?.kind === "test" && node.arguments.length >= 2) {
+        const title = extractStringLiteral(node.arguments[0]) ?? "<untitled>";
+        const callbackNode = node.arguments.find((arg, idx) => (
+          idx >= 1 && (ts.isArrowFunction(arg) || ts.isFunctionExpression(arg))
+        ));
+        if (callbackNode) {
+          const printed = printer.printNode(ts.EmitHint.Unspecified, callbackNode, sourceFile).trim();
+          const normalizedPayload = JSON.stringify({
+            callee: info.modifier,
+            context: describeStack,
+            body: printed,
+          });
+          const hash = createHash("sha256").update(normalizedPayload).digest("hex").slice(0, 16);
+          blocks.push({ title, hash, body: printed, context: [...describeStack] });
+          return;
         }
       }
-      bodyLines.push(j === i ? line.replace(/^\s*(?:it|test)\s*\(\s*(["'`])[\s\S]*?\1\s*,\s*/, "") : line);
-      if (started && depth <= 0) break;
     }
-    const normalizedBody = bodyLines.join("\n").replace(/\s+/g, " ").trim();
-    if (normalizedBody.length > 0) {
-      const hash = createHash("sha256").update(normalizedBody).digest("hex").slice(0, 16);
-      blocks.push({ title: match[2], hash, body: normalizedBody });
-    }
+    ts.forEachChild(node, visit);
   }
+
+  visit(sourceFile);
   return blocks;
+}
+
+function readGitFilesBatch(repositoryRoot, ref, filePaths) {
+  const contents = new Map();
+  if (!ref || filePaths.length === 0) return contents;
+  const specs = filePaths.map((file) => `${ref}:${file}`).join("\n") + "\n";
+  try {
+    const raw = execFileSync(gitExecutable(), ["cat-file", "--batch"], {
+      cwd: repositoryRoot,
+      input: specs,
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ["pipe", "pipe", "ignore"],
+    });
+    let offset = 0;
+    for (const file of filePaths) {
+      const newlineIdx = raw.indexOf(10, offset);
+      if (newlineIdx === -1) break;
+      const header = raw.subarray(offset, newlineIdx).toString("utf8").trim();
+      offset = newlineIdx + 1;
+      if (header.endsWith(" missing")) continue;
+      const parts = header.split(" ");
+      const size = Number.parseInt(parts[2], 10);
+      if (!Number.isInteger(size) || size < 0) break;
+      const body = raw.subarray(offset, offset + size).toString("utf8");
+      contents.set(file, body);
+      offset += size + 1; // skip trailing LF
+    }
+  } catch {
+    return contents;
+  }
+  return contents;
+}
+
+function listRelevantHistoricalTestFiles(repositoryRoot, candidateRef, targetTestFiles) {
+  if (!candidateRef || targetTestFiles.length === 0) return [];
+  const targetSet = new Set(targetTestFiles);
+  const targetDirs = new Set(targetTestFiles.map((f) => path.posix.dirname(f)));
+  const targetPrefixes = new Set(targetTestFiles.map((f) => f.split("/").slice(0, 2).join("/")));
+  try {
+    const treeOutput = execFileSync(gitExecutable(), ["ls-tree", "-r", "--name-only", candidateRef], {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      maxBuffer: 32 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return treeOutput
+      .split(/\r?\n/)
+      .map((line) => toPosix(line).trim())
+      .filter((file) => (
+        file
+        && !targetSet.has(file)
+        && (/\.(?:test|spec)\.(?:js|jsx|ts|tsx|mjs|cjs|mts|cts)$/.test(file)
+          || /(?:^|\/)(?:test_[^/]+|[^/]+_test)\.py$/.test(file))
+        && (targetDirs.has(path.posix.dirname(file))
+          || targetPrefixes.has(file.split("/").slice(0, 2).join("/")))
+      ));
+  } catch {
+    return [];
+  }
 }
 
 export function detectIdenticalNewTests({
   repositoryRoot = process.cwd(),
+  candidateRef = "HEAD",
+  baseRef = null,
   testFiles = [],
-  readFile = (rel) => fs.readFileSync(path.join(repositoryRoot, ...rel.split("/")), "utf8"),
+  historicalTestFiles = null,
+  readFile = null,
+  readBaseFile = null,
 } = {}) {
-  const byHash = new Map();
-  const duplicates = [];
-  for (const filePath of [...new Set((testFiles ?? []).map(toPosix).filter(Boolean))]) {
-    let content;
-    try {
-      content = readFile(filePath);
-    } catch {
-      continue;
+  const normalizedTargets = [...new Set((testFiles ?? []).map(toPosix).filter(Boolean))];
+  if (normalizedTargets.length === 0) return [];
+
+  const resolvedHistorical = Array.isArray(historicalTestFiles)
+    ? [...new Set(historicalTestFiles.map(toPosix).filter((f) => f && !normalizedTargets.includes(f)))]
+    : (readFile ? [] : listRelevantHistoricalTestFiles(repositoryRoot, candidateRef, normalizedTargets));
+
+  const allCandidateFiles = [...normalizedTargets, ...resolvedHistorical];
+  const candidateCache = readFile ? null : readGitFilesBatch(repositoryRoot, candidateRef, allCandidateFiles);
+  const baseCache = (!readBaseFile && baseRef) ? readGitFilesBatch(repositoryRoot, baseRef, allCandidateFiles) : null;
+
+  const getCandidateContent = (filePath) => {
+    if (readFile) {
+      try { return readFile(filePath); } catch { return null; }
     }
+    return candidateCache?.get(filePath) ?? null;
+  };
+  const getBaseContent = (filePath) => {
+    if (!baseRef && !readBaseFile) return null;
+    if (readBaseFile) {
+      try { return readBaseFile(filePath); } catch { return null; }
+    }
+    return baseCache?.get(filePath) ?? null;
+  };
+
+  // Count hashes already present at baseRef to distinguish pre-existing duplicates from new duplicates
+  const baseCountsByHash = new Map();
+  const baseFileHashCounts = new Map();
+  if (baseRef || readBaseFile) {
+    for (const filePath of allCandidateFiles) {
+      const baseContent = getBaseContent(filePath);
+      if (!baseContent) continue;
+      for (const block of extractNormalizedTestBodies(baseContent, filePath)) {
+        baseCountsByHash.set(block.hash, (baseCountsByHash.get(block.hash) ?? 0) + 1);
+        const key = `${filePath}\0${block.hash}`;
+        baseFileHashCounts.set(key, (baseFileHashCounts.get(key) ?? 0) + 1);
+      }
+    }
+  }
+
+  const seenByHash = new Map();
+  for (const histPath of resolvedHistorical) {
+    const content = getCandidateContent(histPath);
+    if (!content) continue;
+    for (const block of extractNormalizedTestBodies(content, histPath)) {
+      if (!seenByHash.has(block.hash)) {
+        seenByHash.set(block.hash, { file: histPath, title: block.title, historical: true });
+      }
+    }
+  }
+
+  const duplicates = [];
+  const candidateCountsInTargets = new Map();
+  for (const filePath of normalizedTargets) {
+    const content = getCandidateContent(filePath);
+    if (!content) continue;
     for (const block of extractNormalizedTestBodies(content, filePath)) {
-      const existing = byHash.get(block.hash);
-      if (existing) {
+      const nextCount = (candidateCountsInTargets.get(`${filePath}\0${block.hash}`) ?? 0) + 1;
+      candidateCountsInTargets.set(`${filePath}\0${block.hash}`, nextCount);
+      const baseCountInSameFile = baseFileHashCounts.get(`${filePath}\0${block.hash}`) ?? 0;
+      const wasPreExistingInFile = (baseRef || readBaseFile) && nextCount <= baseCountInSameFile && (baseCountsByHash.get(block.hash) ?? 0) >= 2;
+      const existing = seenByHash.get(block.hash);
+      if (existing && !wasPreExistingInFile) {
         duplicates.push({
           hash: block.hash,
           fileA: existing.file,
@@ -234,12 +403,20 @@ export function detectIdenticalNewTests({
           fileB: filePath,
           titleB: block.title,
         });
-      } else {
-        byHash.set(block.hash, { file: filePath, title: block.title });
+      } else if (!existing) {
+        seenByHash.set(block.hash, { file: filePath, title: block.title, historical: false });
       }
     }
   }
   return duplicates;
+}
+
+function hasExecutionEvidence(record) {
+  if (!record || typeof record !== "object" || record.status !== "PASS") return false;
+  const hasCommand = typeof record.command === "string" && record.command.trim().length > 0 && record.exitCode === 0;
+  const hasArtifact = typeof record.artifactPath === "string" && record.artifactPath.trim().length > 0;
+  const hasTestCounts = Number.isInteger(record.passed) && record.passed > 0 && (record.failed === undefined || record.failed === 0);
+  return hasCommand || hasArtifact || hasTestCounts;
 }
 
 export function evaluateReception({
@@ -416,21 +593,27 @@ export function evaluateReception({
 
   const unvalidatedCriticalScenarios = [...(criticalScenariosPending ?? [])];
   const hasRuntimeFiles = fileResults.length > 0 || omittedFiles.length > 0;
-  const executedScenarios = (Array.isArray(scenarios) ? scenarios : []).filter((s) => (
-    typeof s === "string"
-      ? s.trim().length > 0
-      : s && typeof s === "object" && (s.status === undefined || s.status === "PASS")
-  ));
-  const nonExecutedScenarios = (Array.isArray(scenarios) ? scenarios : []).filter((s) => (
-    s && typeof s === "object" && s.status !== undefined && s.status !== "PASS"
-  ));
+  const scenarioList = Array.isArray(scenarios) ? scenarios : [];
+  const executedScenarios = scenarioList.filter((s) => hasExecutionEvidence(s));
+  const nonExecutedScenarios = scenarioList.filter((s) => !hasExecutionEvidence(s));
   if (hasRuntimeFiles && executedScenarios.length === 0) {
     unvalidatedCriticalScenarios.push("NO_BEHAVIORAL_SCENARIOS_EXECUTED");
   }
   for (const pendingScenario of nonExecutedScenarios) {
-    unvalidatedCriticalScenarios.push(`SCENARIO_NOT_EXECUTED:${pendingScenario.id ?? pendingScenario.name ?? "unknown"}:${pendingScenario.status}`);
+    const label = typeof pendingScenario === "string"
+      ? pendingScenario
+      : (pendingScenario?.id ?? pendingScenario?.name ?? "unknown");
+    const status = typeof pendingScenario === "object" && pendingScenario?.status
+      ? pendingScenario.status
+      : "UNVERIFIED_EXECUTION_PROOF";
+    unvalidatedCriticalScenarios.push(`SCENARIO_NOT_EXECUTED:${label}:${status}`);
   }
-  if (isCriticalFix && !discriminatingProof?.verified) {
+  const hasValidDiscriminatingProof = Boolean(
+    discriminatingProof?.verified === true
+    && hasExecutionEvidence(discriminatingProof)
+    && (!discriminatingProof.proofSha || !expectedCandidateSha || discriminatingProof.proofSha.toLowerCase() === expectedCandidateSha.toLowerCase()),
+  );
+  if (isCriticalFix && !hasValidDiscriminatingProof) {
     unvalidatedCriticalScenarios.push("MISSING_DISCRIMINATING_PROOF");
   }
 
