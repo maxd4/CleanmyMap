@@ -112,29 +112,33 @@ describe("ActionBeforeDeclarationForm behavior", () => {
   beforeEach(() => {
     frameCallbacks.length = 0;
     target = new TestHTMLElement();
-    Object.assign(globalThis, {
-      HTMLElement: TestHTMLElement,
-      document: { getElementById: getElementByIdMock },
-      window: {
-        requestAnimationFrame: (callback: FrameRequestCallback) => { frameCallbacks.push(callback); return frameCallbacks.length; },
-        cancelAnimationFrame: cancelAnimationFrameMock,
-        history: { replaceState: replaceStateMock },
-      },
+    vi.stubGlobal("HTMLElement", TestHTMLElement);
+    vi.stubGlobal("document", { getElementById: getElementByIdMock });
+    vi.stubGlobal("window", {
+      location: { search: "" },
+      requestAnimationFrame: (callback: FrameRequestCallback) => { frameCallbacks.push(callback); return frameCallbacks.length; },
+      cancelAnimationFrame: cancelAnimationFrameMock,
+      history: { replaceState: replaceStateMock },
     });
     vi.clearAllMocks();
   });
 
   afterEach(() => {
     target = null;
+    vi.unstubAllGlobals();
   });
 
-  it("calls the caller edit callback without DOM work when no field is provided", async () => {
+  it("opens the definition and focuses the departure field when no field is provided", async () => {
     const onEditDefinition = vi.fn();
     let renderer!: ReactTestRenderer;
     await act(async () => { renderer = mount({}, { onEditDefinition }); });
     await act(async () => clickButton(renderer, "no field"));
     expect(onEditDefinition).toHaveBeenCalledWith(undefined);
     expect(getElementByIdMock).not.toHaveBeenCalled();
+    expect(frameCallbacks).toHaveLength(1);
+    await act(async () => flushFrames());
+    expect(getElementByIdMock).toHaveBeenCalledWith("before-departure-location");
+    expect(target?.focus).toHaveBeenCalledOnce();
     await act(async () => renderer.unmount());
   });
 

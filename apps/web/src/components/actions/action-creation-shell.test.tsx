@@ -74,6 +74,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/ui/site-preferences-provider", () => ({
   useSitePreferences: () => ({ locale: "fr" }),
+  useOptionalSiteLocale: () => "fr",
 }));
 vi.mock("./action-preparation-context-hook", () => ({
   useActionPreparationContext: preparationContextHookMock,
