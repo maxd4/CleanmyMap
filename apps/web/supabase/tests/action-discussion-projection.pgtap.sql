@@ -7,7 +7,7 @@ select function_privs_are('public', 'list_authorized_action_discussions', array[
 reset role;
 set local role postgres;
 
-insert into public.profiles (id, display_name, role_label, active_role) values
+insert into public.profiles (id, display_name, role_label, active_role_label) values
   ('act-disc-owner', 'Owner', 'coordinateur', 'coordinateur'),
   ('act-disc-confirmed', 'Confirmed', 'benevole', 'benevole'),
   ('act-disc-pending', 'Pending', 'benevole', 'benevole'),
@@ -17,7 +17,7 @@ insert into public.profiles (id, display_name, role_label, active_role) values
   ('act-disc-phase-mismatch', 'PhaseMismatch', 'benevole', 'benevole'),
   ('act-disc-admin', 'Admin', 'admin', 'admin'),
   ('act-disc-max-excluded', 'MaxExcluded', 'max', 'max')
-on conflict (id) do update set active_role = excluded.active_role;
+on conflict (id) do update set active_role_label = excluded.active_role_label;
 
 insert into public.actions (
   id, created_by_clerk_id, actor_name, organizer_name, organizer_type, action_date, location_label,
@@ -64,9 +64,9 @@ insert into public.action_conversation_members (conversation_id, user_id, access
   ('e1000000-0000-4000-8000-000000000001', 'act-disc-legacy-member', 'action_participant')
 on conflict (conversation_id, user_id) do nothing;
 
-insert into public.action_conversation_exclusions (conversation_id, user_id, active) values
-  ('e1000000-0000-4000-8000-000000000001', 'act-disc-excluded', true),
-  ('e1000000-0000-4000-8000-000000000001', 'act-disc-max-excluded', true)
+insert into public.action_conversation_exclusions (conversation_id, user_id, excluded_by_user_id, active) values
+  ('e1000000-0000-4000-8000-000000000001', 'act-disc-excluded', 'act-disc-owner', true),
+  ('e1000000-0000-4000-8000-000000000001', 'act-disc-max-excluded', 'act-disc-owner', true)
 on conflict (conversation_id, user_id) do update set active = true;
 
 set local role authenticated;
