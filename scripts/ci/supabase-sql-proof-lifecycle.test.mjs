@@ -8,6 +8,7 @@ import {
   createEvidenceReport,
   finalizeWorkflowEvidence,
   flattenEvidenceSources,
+  initializeWorkflowEvidence,
   runCanonicalReset,
   sqlProofDependencyEvidence,
   verifyCanonicalSchemaSeed,
@@ -329,5 +330,116 @@ test("sqlProofDependencyEvidence and flattenEvidenceSources handle SQL includes,
     assert.throws(() => flattenEvidenceSources([1, 2, 3], 2), /SQL_EVIDENCE_FLATTEN_LIMIT_EXCEEDED/);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("finalizeWorkflowEvidence handles missing report, malformed partial file, and sqlProof failure", async (context) => {
+  const temp = makeTempReport(context, baseReport());
+  const root = mkdtempSync(path.join(tmpdir(), "cleanmymap-lifecycle-fin-"));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  const partialFile = path.join(root, "artifacts/ci/supabase-sql-reused-partial.json");
+  mkdirSync(path.dirname(partialFile), { recursive: true });
+  writeFileSync(partialFile, "{not-valid-json", "utf8");
+
+  const envKeys = ["CMM_STEP_BOOTSTRAP", "CMM_STEP_DB_RESET", "CMM_STEP_SCHEMA_SEED", "CMM_STEP_SQL_PROOF", "CMM_SUPABASE_INITIAL_SQL_TARGETS", "GITHUB_ACTIONS", "GITHUB_RUN_ID", "GITHUB_WORKFLOW", "GITHUB_REPOSITORY", "GITHUB_REF"];
+  const saved = Object.fromEntries(envKeys.map((k) => [k, process.env[k]]));
+  process.env.CMM_STEP_BOOTSTRAP = "success";
+  process.env.CMM_STEP_DB_RESET = "success";
+  process.env.CMM_STEP_SCHEMA_SEED = "success";
+  process.env.CMM_STEP_SQL_PROOF = "failure";
+  delete process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS;
+  process.env.GITHUB_ACTIONS = "true";
+  process.env.GITHUB_RUN_ID = "999";
+  process.env.GITHUB_WORKFLOW = "supabase-sql-proof-ephemeral";
+  process.env.GITHUB_REPOSITORY = "maxd4/CleanmyMap";
+  process.env.GITHUB_REF = "refs/heads/main";
+  try {
+    const missingPath = path.join(root, "absent-evidence.json");
+    const status = finalizeWorkflowEvidence({
+      candidateSha: () => candidate,
+      evidencePath: missingPath,
+      readFileSync,
+      writeReport: temp.write,
+      createEvidenceReport: () => baseReport(),
+      repositoryRoot: root,
+    });
+    assert.equal(status, 1);
+    const finalized = temp.read();
+    assert.equal(finalized.outcome, "FAIL");
+    assert.equal(finalized.workflowStages.find(({ stage }) => stage === "sqlProofRunner").status, "FAIL");
+
+    // initializeWorkflowEvidence initializes the report cleanly
+    const initPath = path.join(root, "artifacts/ci/init-evidence.json");
+    let initWritten;
+    initializeWorkflowEvidence({
+      candidateSha: () => candidate,
+      evidencePath: initPath,
+      writeReport: (r) => { initWritten = r; },
+      createEvidenceReport: () => baseReport(),
+    });
+    assert.equal(initWritten.outcome, "NOT_RUN");
+
+    // Empty/non-matching initial targets and valid partial file with empty sources
+    writeFileSync(partialFile, JSON.stringify({ sources: [] }), "utf8");
+    const status2 = finalizeWorkflowEvidence({
+      candidateSha: () => candidate,
+      evidencePath: missingPath,
+      readFileSync,
+      writeReport: temp.write,
+      createEvidenceReport: () => baseReport(),
+      repositoryRoot: root,
+    });
+    assert.equal(status2, 1);
+
+    // Passing finalization when target file exists on disk and all stages succeed
+    const okRoot = mkdtempSync(path.join(tmpdir(), "cleanmymap-lifecycle-ok-"));
+    context.after(() => rmSync(okRoot, { recursive: true, force: true }));
+    const okTarget = "apps/web/supabase/tests/ok.pgtap.sql";
+    mkdirSync(path.join(okRoot, "apps/web/supabase/tests"), { recursive: true });
+    const { createHash } = await import("node:crypto");
+    const okContent = "select 1;\n";
+    writeFileSync(path.join(okRoot, okTarget), okContent, "utf8");
+    const okHash = createHash("sha256").update(okContent).digest("hex");
+    const okEvPath = path.join(okRoot, "artifacts/ci/supabase-sql-evidence.json");
+    mkdirSync(path.dirname(okEvPath), { recursive: true });
+    writeFileSync(okEvPath, JSON.stringify({
+      ...baseReport(),
+      outcome: "PASS",
+      workflowStages: ["bootstrap", "dbReset", "migrations", "seed", "schemaSeedValidation", "sqlProofRunner"].map((stage) => ({ stage, status: "PASS" })),
+      records: [{ path: okTarget, status: "INTEGRATION_PROOF", outcome: "PASS", contentSha256: okHash }],
+    }), "utf8");
+    process.env.CMM_STEP_SQL_PROOF = "success";
+    process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS = okTarget;
+    let okWritten;
+    const status3 = finalizeWorkflowEvidence({
+      candidateSha: () => candidate,
+      evidencePath: okEvPath,
+      readFileSync,
+      writeReport: (r) => { okWritten = r; },
+      createEvidenceReport: () => baseReport(),
+      repositoryRoot: okRoot,
+    });
+    assert.equal(status3, 0);
+    assert.equal(okWritten.outcome, "PASS");
+
+    // Malformed/non-PASS partial reuse file throws fail-closed
+    const partialOkPath = path.join(okRoot, "artifacts/ci/supabase-sql-reused-partial.json");
+    writeFileSync(partialOkPath, JSON.stringify({
+      sources: [{
+        candidateSha: "c".repeat(40),
+        outcome: "PASS",
+        records: [{ path: okTarget, status: "INTEGRATION_PROOF", outcome: "PASS", contentSha256: okHash }],
+      }],
+    }), "utf8");
+    assert.throws(() => finalizeWorkflowEvidence({
+      candidateSha: () => candidate,
+      evidencePath: okEvPath,
+      readFileSync,
+      writeReport: () => {},
+      createEvidenceReport: () => baseReport(),
+      repositoryRoot: okRoot,
+    }), /Partial reused SQL evidence is malformed or non-PASS/);
+  } finally {
+    for (const [k, v] of Object.entries(saved)) v === undefined ? delete process.env[k] : process.env[k] = v;
   }
 });

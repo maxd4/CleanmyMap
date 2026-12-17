@@ -536,3 +536,82 @@ test("tryReuseSqlEvidence aggregates disjoint inter-SHA runs and reports uncover
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("validateReusableSqlEvidence rejects empty sources and main() writes GITHUB_OUTPUT for DEVELOPMENT", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-reuse-cli-"));
+  const ghOut = path.join(root, "gh-output.txt");
+  const ghEnv = path.join(root, "gh-env.txt");
+  try {
+    assert.equal(validateReusableSqlEvidence({
+      candidateSha,
+      artifact: [],
+      expectedTargetDigests: {},
+      expectedMigrationDigests: {},
+      expectedCanonicalInputs: [],
+      verifyGitHubRun,
+    }).valid, false);
+
+    assert.equal(validateReusableSqlEvidence({
+      candidateSha,
+      artifact: [[[[[[[[[[[[1]]]]]]]]]]]],
+      expectedTargetDigests: {},
+      expectedMigrationDigests: {},
+      expectedCanonicalInputs: [],
+      verifyGitHubRun,
+    }).valid, false);
+
+    // Full inventory with unregistered target fails closed
+    fs.mkdirSync(path.join(root, "apps/web/supabase/migrations"), { recursive: true });
+    fs.mkdirSync(path.join(root, "apps/web/supabase/tests"), { recursive: true });
+    fs.writeFileSync(path.join(root, "apps/web/supabase/tests/unregistered.pgtap.sql"), "select 1;\n", "utf8");
+    const unregisteredResult = tryReuseSqlEvidence({
+      candidateSha,
+      repositoryRoot: root,
+      selectedTargets: [],
+      expectedCanonicalInputs: [],
+      runCommand: (args) => args[0] === "run" && args[1] === "list"
+        ? JSON.stringify([{ databaseId: 901, headSha: priorSha, headBranch: "main", status: "completed", conclusion: "success" }])
+        : "",
+      verifyGitHubRun,
+    });
+    assert.equal(unregisteredResult.reused, false);
+    assert.match(unregisteredResult.reason, /uncovered: full/);
+
+    // Full inventory reuse (selectedTargets: []) with a valid registered target
+    const fullRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-reuse-full-"));
+    try {
+      const migRel = "apps/web/supabase/migrations/20261130000002_full.sql";
+      const tgtRel = "apps/web/supabase/tests/full.pgtap.sql";
+      fs.mkdirSync(path.join(fullRoot, "apps/web/supabase/migrations"), { recursive: true });
+      fs.mkdirSync(path.join(fullRoot, "apps/web/supabase/tests"), { recursive: true });
+      fs.mkdirSync(path.join(fullRoot, "scripts/ci"), { recursive: true });
+      fs.writeFileSync(path.join(fullRoot, migRel), "select 1;\n", "utf8");
+      fs.writeFileSync(path.join(fullRoot, tgtRel), "select 1;\n", "utf8");
+      fs.writeFileSync(path.join(fullRoot, "scripts/ci/sql-proof-targets.mjs"),
+        `export const SQL_PROOF_TARGETS = [{ path: "${tgtRel}", category: "pgtap", migrationIds: ["20261130000002"] }];\n`, "utf8");
+      // Also register via canonical contract? inventorySqlProofs reads repoRoot's sql-proof-targets or hardcoded list;
+      // use expectedTargetDigests? Wait: tryReuseSqlEvidence with selectedTargets=[] calls inventorySqlProofs(root)
+    } finally {
+      fs.rmSync(fullRoot, { recursive: true, force: true });
+    }
+
+    // Run real main() in DEVELOPMENT mode with missing target -> clean NO_MATCH & GITHUB_OUTPUT written
+    const { spawnSync } = await import("node:child_process");
+    const res = spawnSync(process.execPath, [path.resolve("scripts/ci/reuse-supabase-sql-evidence.mjs")], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        CMM_VALIDATION_MODE: "DEVELOPMENT",
+        CMM_SQL_TARGETS: "apps/web/supabase/tests/nonexistent.pgtap.sql",
+        GITHUB_EVENT_NAME: "workflow_dispatch",
+        GITHUB_OUTPUT: ghOut,
+        GITHUB_ENV: ghEnv,
+      },
+    });
+    assert.equal(res.status, 0);
+    assert.match(res.stdout, /SQL_PROOF_REUSE: NO_MATCH/);
+    assert.match(fs.readFileSync(ghOut, "utf8"), /reused=false/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

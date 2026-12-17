@@ -101,4 +101,134 @@ test("validateEphemeralEvidence rejects malformed inputs, diagnostic mode, bad s
     expectedDigests,
     verifyGitHubRun: () => ({ ok: true }),
   }).valid, true);
+
+  // Absent .mjs target on disk with no expectedDependenciesByTarget must be rejected fail-closed
+  assert.equal(validateEphemeralEvidence({
+    evidence: {
+      ...validSource,
+      records: [{ path: "e2e/nonexistent-proof.mjs", status: "INTEGRATION_PROOF", outcome: "PASS", contentSha256: "e".repeat(64) }],
+    },
+    expectedDigests: {
+      "apps/web/supabase/migrations/20261130000002_test.sql": "c".repeat(64),
+      "e2e/nonexistent-proof.mjs": "e".repeat(64),
+    },
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, false);
+
+  // Absent .mjs target with explicit empty expectedDependenciesByTarget passes dependency check if digests match
+  assert.equal(validateEphemeralEvidence({
+    evidence: {
+      ...validSource,
+      records: [{ path: "e2e/nonexistent-proof.mjs", status: "INTEGRATION_PROOF", outcome: "PASS", contentSha256: "e".repeat(64) }],
+    },
+    expectedDigests: {
+      "apps/web/supabase/migrations/20261130000002_test.sql": "c".repeat(64),
+      "e2e/nonexistent-proof.mjs": "e".repeat(64),
+    },
+    expectedDependenciesByTarget: { "e2e/nonexistent-proof.mjs": [] },
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, true);
+
+  // Canonical inputs, reviewed migration approvals, and GitHub run verification failures
+  assert.equal(validateEphemeralEvidence({
+    evidence: { ...validSource, outcome: "FAIL" },
+    expectedDigests,
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, false);
+
+  assert.equal(validateEphemeralEvidence({
+    evidence: { ...validSource, provenance: "LOCAL" },
+    expectedDigests,
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, false);
+
+  assert.equal(validateEphemeralEvidence({
+    evidence: { ...validSource, workflowStages: [{ stage: "bootstrap", status: "FAIL" }] },
+    expectedDigests,
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, false);
+
+  assert.equal(validateEphemeralEvidence({
+    evidence: { ...validSource, canonicalInputs: [{ path: "scripts/ci/seed.sql", contentSha256: "0".repeat(64) }] },
+    expectedDigests: { ...expectedDigests, "scripts/ci/seed.sql": "f".repeat(64) },
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, false);
+
+  assert.equal(validateEphemeralEvidence({
+    evidence: { ...validSource, canonicalInputs: [{ path: "scripts/ci/seed.sql", contentSha256: "f".repeat(64) }] },
+    expectedDigests: { ...expectedDigests, "scripts/ci/seed.sql": "f".repeat(64) },
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, true);
+
+  assert.equal(validateEphemeralEvidence({
+    evidence: validSource,
+    expectedDigests,
+    pendingIds: ["20261225000001"],
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, false);
+
+  assert.equal(validateEphemeralEvidence({
+    evidence: {
+      ...validSource,
+      dependencies: [{ path: "e2e/helper.mjs", contentSha256: "9".repeat(64) }],
+    },
+    expectedDigests: { ...expectedDigests, "e2e/helper.mjs": "a".repeat(64) },
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, false);
+
+  assert.equal(validateEphemeralEvidence({
+    evidence: validSource,
+    expectedDigests,
+    expectedDependenciesByTarget: {
+      "apps/web/supabase/tests/a.pgtap.sql": [{ path: "e2e/dep.mjs", contentSha256: "f".repeat(64) }],
+    },
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, false);
+
+  assert.equal(validateEphemeralEvidence({
+    evidence: { ...validSource, records: [{ path: "apps/web/supabase/tests/a.pgtap.sql", status: "INTEGRATION_PROOF", outcome: "PASS", contentSha256: "bad" }] },
+    expectedDigests,
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, false);
+
+  assert.equal(validateEphemeralEvidence({
+    evidence: validSource,
+    expectedDigests: { ...expectedDigests, "scripts/ci/invalid.sql": "not-sha256" },
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, false);
+
+  // Real .mjs file on disk with expectedDependenciesByTarget=null (uses sqlProofDependencyEvidence)
+  assert.equal(validateEphemeralEvidence({
+    evidence: {
+      ...validSource,
+      records: [{ path: "scripts/ci/supabase-convergence-gate.mjs", status: "INTEGRATION_PROOF", outcome: "PASS", contentSha256: "e".repeat(64) }],
+    },
+    expectedDigests: {
+      "apps/web/supabase/migrations/20261130000002_test.sql": "c".repeat(64),
+      "scripts/ci/supabase-convergence-gate.mjs": "e".repeat(64),
+    },
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, false);
+
+  // Record with missing path / null record
+  assert.equal(validateEphemeralEvidence({
+    evidence: {
+      ...validSource,
+      records: [{ status: "INTEGRATION_PROOF", outcome: "PASS", contentSha256: "d".repeat(64) }],
+    },
+    expectedDigests,
+    verifyGitHubRun: () => ({ ok: true }),
+  }).valid, false);
+
+  assert.equal(validateEphemeralEvidence({
+    evidence: validSource,
+    expectedDigests,
+    verifyGitHubRun: () => ({ ok: false, reason: "run failed" }),
+  }).valid, false);
+});
+
+test("verifyGitHubActionsRun handles malformed JSON and evaluateSupabasePostflight handles non-zero exit", () => {
+  assert.equal(verifyGitHubActionsRun({ ...baseGh, runCommand: () => "not-json" }).ok, false);
+  assert.equal(evaluateSupabasePostflight({ eventName: "push", status: "ALIGNED", exitCode: 1 }).pass, false);
+  assert.equal(evaluateSupabasePostflight({ eventName: "schedule", status: "DIVERGED", exitCode: 0 }).pass, false);
 });
