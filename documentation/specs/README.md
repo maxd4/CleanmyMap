@@ -77,7 +77,7 @@ Le total des plages numérotées est 42 : design system 3, annuaire 12, dashboar
 | [`generateur-itineraires`](./generateur-itineraires/README_CODEX.md) | `CANDIDATE / NON INTÉGRÉ` (lots 1 à 6) | Rattachement au formulaire, fiabilité, UX/UI, science et calques |
 | `messagerie-ui` | Réceptionné ; dossier supprimé | [Fiche canonique Messagerie](../pages_site/routes/04-reseau-discussions/messagerie/messagerie-README.md) et [Permissions SPOGOMI](../security/authorization-capabilities-spogomi.md) |
 | `mobile-strava-like` | Candidat actif / tranche A | [Mobile Strava-like](./mobile-strava-like/README_CODEX.md) : carte native et historique personnel ; programme restant PLAN |
-| [`performance-global-contribution`](./performance-global-contribution/README_CODEX.md) | Actif (`PERF-01`–`PERF-05`) | Consolidation des preuves SQL, diagnostics de convergence et réutilisation inter-SHA |
+| `performance-global-contribution` | Réceptionné (`PERF-01`–`PERF-04` `PASS`) ; dossier supprimé | [Plan performance CI/CD (`PERF-05`)](../operations/ci-cd-performance-plan.md) et [CI/CD Metrics Report](../operations/ci-cd-metrics-report.md) |
 | `suppression-charte-dark` | Historique sans chantier autorisé ; aucun travail à reprendre | Contrat du design system canonique |
 
 Les plans fournis à la racine de ce dossier restent des instructions de programme en cours. Les tâches closes ne doivent pas être réappliquées. Une fois tous les lots reçus, cet index sera remplacé par un README court décrivant seulement le rôle temporaire et le cycle de vie de `specs/`.

@@ -20,7 +20,7 @@ services, coûts, incidents et diagnostics opérationnels.
 | Audit et preuves | [audits/README.md](./audits/README.md) | Un audit est `AUDIT/SNAPSHOT`, jamais contrat CURRENT |
 | Sessions agents | [agent-memory-governance.md](./agent-memory-governance.md), [session-standard-runbook.md](./session-standard-runbook.md) | Mémoire volatile ≠ vérité du code |
 | Partage de données / contenus | [DATA_PROTECTION_POLICY.md](./DATA_PROTECTION_POLICY.md), [CONTENT_VALIDATION_WORKFLOW.md](./CONTENT_VALIDATION_WORKFLOW.md) | Processus proposé ≠ preuve de revue |
-| CI/CD | [ci-cd-metrics-report.md](./ci-cd-metrics-report.md) | Commande disponible ≠ métrique observée |
+| CI/CD | [ci-cd-metrics-report.md](./ci-cd-metrics-report.md), [ci-cd-performance-plan.md](./ci-cd-performance-plan.md) | Commande disponible ≠ métrique observée ; `PLAN` ≠ preuve |
 | DU et études | [Audits DU](./audits/README.md), [rapport protégé](../plans/rapport_impact/impact_IA.md) | Historique ≠ réalisation actuelle |
 
 Un README route vers le contrat, sans dupliquer ses étapes. Les fichiers `CHANGELOG.md` et `audits/` conservent la provenance historique. Pour une source CURRENT, confronter au code/tests puis aux services réellement observés, avec SHA, période et incertitudes.
