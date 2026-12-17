@@ -36,4 +36,11 @@ describe("economy facts from qualified sources",()=>{
     expect(x.facts.find(f=>f.sourceId==="participation:tier:1")?.sourceId).toBe(y.facts.find(f=>f.sourceId==="participation:tier:1")?.sourceId);
     expect(y.facts.some(f=>f.sourceId==="participation:tier:2")).toBe(false);
   });
+  it("enforces actionId, organizerCount, invalid disabled family and deterministic date ordering",()=>{
+    expect(()=>buildEconomyFacts("u",{...snapshot([]),disabledFamilies:["participation" as never]})).toThrow("Invalid disabled family");
+    expect(()=>buildEconomyFacts("u",snapshot([{ownerId:"u",family:"participation",sourceId:"p1",occurredOn:"2026-01-01"}]))).toThrow("Missing action identity");
+    expect(()=>buildEconomyFacts("u",snapshot([{ownerId:"u",family:"organisation",sourceId:"o1",actionId:"a1",occurredOn:"2026-01-01",organizerCount:0}]))).toThrow("Invalid organizer proof");
+    const sameDay = buildEconomyFacts("u",snapshot([proof("b","2026-01-01"),proof("a","2026-01-01")]));
+    expect(sameDay.facts.find(f=>f.sourceId==="participation:tier:1")?.metadata.proofId).toBe("a");
+  });
 });

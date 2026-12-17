@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildEconomyPolicyComparison,
+  buildEconomyTransitionDryRun,
   buildGamificationReconciliationPlan,
+  summarizeEconomyComparisonAggregate,
 } from "./gamification-reconciliation-plan";
 import { buildGamificationReconciliationReceipt } from "./gamification-reconciliation-receipt";
 import { buildGamificationProfileUpdate } from "./gamification-reconciliation";
@@ -311,5 +314,112 @@ describe("gamification reconciliation plan", () => {
     expect(plan.levelAfter).toBe(1);
     expect(plan.badgesRemoved).toEqual([]);
     expect(plan.milestonesRemoved).toEqual([]);
+  });
+
+  it("computes preserved, retracted, and updated historical events from finalProjection in buildEconomyTransitionDryRun", () => {
+    const currentRules = rules("v3", "XP_MILESTONE", 2);
+    const unchangedExpected = computeExpectedGamificationState("user-1", facts, currentRules).events[0]!;
+    const persistedEvents = [
+      // Unchanged historical event (preserved)
+      {
+        id: 1,
+        event_type: unchangedExpected.eventType as "action_declare_validation",
+        source_table: unchangedExpected.sourceTable,
+        source_id: unchangedExpected.sourceId,
+        status_phase: unchangedExpected.statusPhase,
+        weight: unchangedExpected.weight,
+        xp_base: unchangedExpected.xpBase,
+        xp_awarded: unchangedExpected.xpAwarded,
+        occurred_on: unchangedExpected.occurredOn,
+        metadata: unchangedExpected.metadata,
+      },
+      // Retracted historical event (removed because action-retracted is no longer in prospectiveFacts)
+      {
+        id: 2,
+        event_type: "action_declare_validation" as const,
+        source_table: "actions",
+        source_id: "action-retracted",
+        status_phase: "validated" as const,
+        weight: 1,
+        xp_base: 2,
+        xp_awarded: 2,
+        occurred_on: "2026-10-05",
+        metadata: {
+          gamificationEngine: "CURRENT_RECONCILABLE",
+          rulesVersion: "v3",
+          mechanicId: "mechanic-a",
+          logicalId: "user-1:mechanic-a:actions:action-retracted::validated",
+        },
+      },
+      // Updated historical event (date changed / amount changed)
+      {
+        id: 3,
+        event_type: "action_declare_validation" as const,
+        source_table: "actions",
+        source_id: "action-updated",
+        status_phase: "validated" as const,
+        weight: 1,
+        xp_base: 1,
+        xp_awarded: 1,
+        occurred_on: "2026-10-10",
+        metadata: {
+          gamificationEngine: "CURRENT_RECONCILABLE",
+          rulesVersion: "v2",
+          mechanicId: "mechanic-a",
+          logicalId: "user-1:mechanic-a:actions:action-updated::validated",
+        },
+      },
+    ];
+
+    const prospectiveFacts: GamificationFacts = {
+      userId: "user-1",
+      sourceFacts: [
+        ...facts.sourceFacts,
+        {
+          mechanicId: "mechanic-a",
+          eventType: "action_declare_validation",
+          sourceTable: "actions",
+          sourceId: "action-updated",
+          occurredOn: "2026-10-12",
+          statusPhase: "validated",
+        },
+      ],
+    };
+
+    const dryRun = buildEconomyTransitionDryRun({
+      userId: "user-1",
+      boundaryOn: "2026-12-01",
+      policyVersion: "engagement-economy-v3",
+      rules: currentRules,
+      prospectiveFacts,
+      persisted: persistedEvents,
+    });
+
+    expect(dryRun.mutated).toBe(false);
+    expect(dryRun.eventsPreservedCount).toBe(1);
+    expect(dryRun.eventsRetractedBeforeBoundaryCount).toBe(1);
+    expect(dryRun.eventsUpdatedBeforeBoundaryCount).toBe(1);
+    expect(dryRun.eventsRemoved.map((e) => e.id)).toEqual([2]);
+    expect(dryRun.eventsUpdated.map((e) => e.id)).toEqual([3]);
+
+    const v2Plan = buildGamificationReconciliationPlan({
+      userId: "user-1",
+      rules: currentRules,
+      expected: computeExpectedGamificationState("user-1", facts, currentRules),
+      persisted: persistedEvents,
+    });
+    const comparison = buildEconomyPolicyComparison({ v2Plan, v3DryRun: dryRun });
+    expect(comparison.v3.eventsPreservedCount).toBe(1);
+    expect(comparison.v3.eventsRetractedBeforeBoundaryCount).toBe(1);
+    expect(comparison.v3.eventsUpdatedBeforeBoundaryCount).toBe(1);
+    expect(comparison.deltaV2ToV3.xpDelta).toBe(dryRun.xpAfter - v2Plan.xpExpected);
+
+    const aggregate = summarizeEconomyComparisonAggregate([comparison], 0);
+    expect(aggregate.accountsInspected).toBe(1);
+    expect(aggregate.totalEventsPreservedBeforeBoundary).toBe(1);
+    expect(aggregate.totalEventsRetractedBeforeBoundary).toBe(1);
+    expect(aggregate.totalEventsUpdatedBeforeBoundary).toBe(1);
+    expect(aggregate.mutated).toBe(false);
+    expect(JSON.stringify(aggregate)).not.toContain("user-1");
   });
 });

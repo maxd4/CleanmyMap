@@ -44,6 +44,7 @@ export type GamificationEventChange = {
   eventType: string;
   xpAwarded: number;
   statusPhase?: "pending" | "validated" | "rejected";
+  occurredOn?: string;
   rulesVersion?: string;
   metadata?: Record<string, unknown>;
 };
@@ -184,6 +185,7 @@ function changeFromExpected(event: ExpectedGamificationEvent): GamificationEvent
     eventType: event.eventType,
     xpAwarded: event.xpAwarded,
     statusPhase: event.statusPhase,
+    occurredOn: event.occurredOn,
     rulesVersion: typeof event.metadata.rulesVersion === "string"
       ? event.metadata.rulesVersion
       : undefined,
@@ -204,6 +206,7 @@ function changeFromPersisted(
     eventType: event.event_type,
     xpAwarded: finiteNumber(event.xp_awarded),
     statusPhase: event.status_phase,
+    occurredOn: event.occurred_on,
     rulesVersion: typeof metadata.rulesVersion === "string" ? metadata.rulesVersion : undefined,
     metadata,
   };
@@ -507,6 +510,63 @@ export type EconomyTransitionDryRunReport = {
   eventsUpdated: GamificationEventChange[];
   eventsRemoved: GamificationEventChange[];
   eventsPreservedCount: number;
+  eventsRetractedBeforeBoundaryCount: number;
+  eventsUpdatedBeforeBoundaryCount: number;
+  mutated: false;
+};
+
+export type EconomyPolicyComparison = {
+  boundaryOn: string;
+  policyVersion: string;
+  v2: {
+    xpBefore: number;
+    xpAfter: number;
+    xpDelta: number;
+    levelBefore: number | null;
+    levelAfter: number | null;
+    eventsAddedCount: number;
+    eventsUpdatedCount: number;
+    eventsRemovedCount: number;
+    badgesAdded: string[];
+    badgesRemoved: string[];
+  };
+  v3: {
+    xpBefore: number;
+    xpAfter: number;
+    xpDelta: number;
+    levelBefore: number | null;
+    levelAfter: number | null;
+    eventsAddedCount: number;
+    eventsUpdatedCount: number;
+    eventsRemovedCount: number;
+    economyProofEventsAddedCount: number;
+    eventsPreservedCount: number;
+    eventsRetractedBeforeBoundaryCount: number;
+    eventsUpdatedBeforeBoundaryCount: number;
+    badgesAdded: string[];
+    badgesRemoved: string[];
+    mutated: false;
+  };
+  deltaV2ToV3: {
+    xpDelta: number;
+    levelDelta: number;
+  };
+};
+
+export type EconomyComparisonAggregate = {
+  accountsInspected: number;
+  accountsChangedV2: number;
+  accountsChangedV3: number;
+  accountsDifferentBetweenV2AndV3: number;
+  totalXpBefore: number;
+  totalXpV2: number;
+  totalXpV3: number;
+  totalDeltaV2ToV3: number;
+  totalEventsPreservedBeforeBoundary: number;
+  totalEventsRetractedBeforeBoundary: number;
+  totalEventsUpdatedBeforeBoundary: number;
+  totalEconomyProofEventsAdded: number;
+  errorsCount: number;
   mutated: false;
 };
 
@@ -530,9 +590,36 @@ export function buildEconomyTransitionDryRun(params: {
     profile: params.profile,
     stats: params.stats,
   });
-  const preservedHistorical = params.persisted.filter(
-    (event) => event.occurred_on < params.boundaryOn && event.source_table !== "economy_proofs",
-  ).length;
+  const removedIds = new Set(
+    plan.eventsToRemove.map((event) => event.id).filter((id): id is string | number => id !== undefined),
+  );
+  const updatedIds = new Set(
+    plan.eventsToUpdate.map((event) => event.id).filter((id): id is string | number => id !== undefined),
+  );
+  const preservedDirectIds = new Set(
+    [...plan.finalProjection.legacyPreserved, ...plan.finalProjection.currentPreserved]
+      .map((event) => event.id)
+      .filter((id): id is string | number => id !== undefined),
+  );
+  const rebuiltLogicalIds = new Set(plan.finalProjection.currentRebuilt.map((event) => event.logicalId));
+
+  let eventsPreservedCount = 0;
+  let eventsRetractedBeforeBoundaryCount = 0;
+  let eventsUpdatedBeforeBoundaryCount = 0;
+  for (const event of params.persisted) {
+    if (event.occurred_on >= params.boundaryOn) continue;
+    if (removedIds.has(event.id)) {
+      eventsRetractedBeforeBoundaryCount += 1;
+    } else if (updatedIds.has(event.id)) {
+      eventsUpdatedBeforeBoundaryCount += 1;
+    } else if (
+      preservedDirectIds.has(event.id) ||
+      rebuiltLogicalIds.has(eventIdentity(params.userId, event))
+    ) {
+      eventsPreservedCount += 1;
+    }
+  }
+
   return {
     userId: params.userId,
     boundaryOn: params.boundaryOn,
@@ -547,7 +634,103 @@ export function buildEconomyTransitionDryRun(params: {
     eventsAdded: plan.eventsToAdd,
     eventsUpdated: plan.eventsToUpdate,
     eventsRemoved: plan.eventsToRemove,
-    eventsPreservedCount: preservedHistorical,
+    eventsPreservedCount,
+    eventsRetractedBeforeBoundaryCount,
+    eventsUpdatedBeforeBoundaryCount,
     mutated: false,
   };
+}
+
+/** Builds a strictly non-mutating V2 vs prospective V3 policy comparison. */
+export function buildEconomyPolicyComparison(params: {
+  v2Plan: GamificationReconciliationPlan;
+  v3DryRun: EconomyTransitionDryRunReport;
+}): EconomyPolicyComparison {
+  const { v2Plan, v3DryRun } = params;
+  return {
+    boundaryOn: v3DryRun.boundaryOn,
+    policyVersion: v3DryRun.policyVersion,
+    v2: {
+      xpBefore: v2Plan.xpBefore,
+      xpAfter: v2Plan.xpExpected,
+      xpDelta: v2Plan.xpDelta,
+      levelBefore: v2Plan.levelBefore,
+      levelAfter: v2Plan.levelAfter,
+      eventsAddedCount: v2Plan.eventsToAdd.length,
+      eventsUpdatedCount: v2Plan.eventsToUpdate.length,
+      eventsRemovedCount: v2Plan.eventsToRemove.length,
+      badgesAdded: v2Plan.badgesAdded,
+      badgesRemoved: v2Plan.badgesRemoved,
+    },
+    v3: {
+      xpBefore: v3DryRun.xpBefore,
+      xpAfter: v3DryRun.xpAfter,
+      xpDelta: v3DryRun.xpDelta,
+      levelBefore: v3DryRun.levelBefore,
+      levelAfter: v3DryRun.levelAfter,
+      eventsAddedCount: v3DryRun.eventsAdded.length,
+      eventsUpdatedCount: v3DryRun.eventsUpdated.length,
+      eventsRemovedCount: v3DryRun.eventsRemoved.length,
+      economyProofEventsAddedCount: v3DryRun.eventsAdded.filter((event) => event.sourceTable === "economy_proofs").length,
+      eventsPreservedCount: v3DryRun.eventsPreservedCount,
+      eventsRetractedBeforeBoundaryCount: v3DryRun.eventsRetractedBeforeBoundaryCount,
+      eventsUpdatedBeforeBoundaryCount: v3DryRun.eventsUpdatedBeforeBoundaryCount,
+      badgesAdded: v3DryRun.badgesAdded,
+      badgesRemoved: v3DryRun.badgesRemoved,
+      mutated: false,
+    },
+    deltaV2ToV3: {
+      xpDelta: v3DryRun.xpAfter - v2Plan.xpExpected,
+      levelDelta: (v3DryRun.levelAfter ?? 0) - (v2Plan.levelAfter ?? 0),
+    },
+  };
+}
+
+/** Aggregates V2 vs V3 comparisons without exposing personal identifiers. */
+export function summarizeEconomyComparisonAggregate(
+  comparisons: readonly EconomyPolicyComparison[],
+  errorsCount = 0,
+): EconomyComparisonAggregate {
+  const summary: EconomyComparisonAggregate = {
+    accountsInspected: comparisons.length,
+    accountsChangedV2: 0,
+    accountsChangedV3: 0,
+    accountsDifferentBetweenV2AndV3: 0,
+    totalXpBefore: 0,
+    totalXpV2: 0,
+    totalXpV3: 0,
+    totalDeltaV2ToV3: 0,
+    totalEventsPreservedBeforeBoundary: 0,
+    totalEventsRetractedBeforeBoundary: 0,
+    totalEventsUpdatedBeforeBoundary: 0,
+    totalEconomyProofEventsAdded: 0,
+    errorsCount,
+    mutated: false,
+  };
+  for (const item of comparisons) {
+    if (item.v2.xpDelta !== 0 || item.v2.eventsAddedCount > 0 || item.v2.eventsUpdatedCount > 0 || item.v2.eventsRemovedCount > 0) {
+      summary.accountsChangedV2 += 1;
+    }
+    if (item.v3.xpDelta !== 0 || item.v3.eventsAddedCount > 0 || item.v3.eventsUpdatedCount > 0 || item.v3.eventsRemovedCount > 0) {
+      summary.accountsChangedV3 += 1;
+    }
+    if (
+      item.deltaV2ToV3.xpDelta !== 0 ||
+      item.deltaV2ToV3.levelDelta !== 0 ||
+      item.v3.economyProofEventsAddedCount > 0 ||
+      item.v3.badgesAdded.join(",") !== item.v2.badgesAdded.join(",") ||
+      item.v3.badgesRemoved.join(",") !== item.v2.badgesRemoved.join(",")
+    ) {
+      summary.accountsDifferentBetweenV2AndV3 += 1;
+    }
+    summary.totalXpBefore += item.v2.xpBefore;
+    summary.totalXpV2 += item.v2.xpAfter;
+    summary.totalXpV3 += item.v3.xpAfter;
+    summary.totalDeltaV2ToV3 += item.deltaV2ToV3.xpDelta;
+    summary.totalEventsPreservedBeforeBoundary += item.v3.eventsPreservedCount;
+    summary.totalEventsRetractedBeforeBoundary += item.v3.eventsRetractedBeforeBoundaryCount;
+    summary.totalEventsUpdatedBeforeBoundary += item.v3.eventsUpdatedBeforeBoundaryCount;
+    summary.totalEconomyProofEventsAdded += item.v3.economyProofEventsAddedCount;
+  }
+  return summary;
 }

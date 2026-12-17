@@ -1,3 +1,4 @@
+import { isValidCivilDate } from "../progression/gamification-facts-loader";
 import type { GamificationReconciliationPlan } from "./gamification-reconciliation-plan";
 import type { GamificationReconciliationReceipt } from "./gamification-reconciliation-receipt";
 
@@ -8,6 +9,8 @@ export type GamificationReconcileArgs = {
   mode: GamificationReconcileMode;
   target: GamificationReconcileTarget;
   scientificImpact: boolean;
+  economyBoundaryOn?: string;
+  anonymize: boolean;
   userId?: string;
   batchSize: number;
   resumePath?: string;
@@ -135,8 +138,8 @@ function parseArgumentTokens(argv: readonly string[]): {
   values: Map<string, string>;
   flags: Set<string>;
 } {
-  const valueOptions = new Set(["--user", "--batch-size", "--resume", "--run-id", "--actor"]);
-  const flagOptions = new Set(["--all", "--dry-run", "--apply", "--scientific-impact"]);
+  const valueOptions = new Set(["--user", "--batch-size", "--resume", "--run-id", "--actor", "--economy-boundary"]);
+  const flagOptions = new Set(["--all", "--dry-run", "--apply", "--scientific-impact", "--anonymize"]);
   const values = new Map<string, string>();
   const flags = new Set<string>();
   for (let index = 0; index < argv.length; index += 1) {
@@ -170,6 +173,22 @@ export function parseGamificationReconcileArgs(argv: readonly string[]): Gamific
     throw new Error("--resume est réservé à --all --apply.");
   }
 
+  const economyBoundaryOn = values.get("--economy-boundary")?.trim();
+  if (values.has("--economy-boundary")) {
+    if (isApply) {
+      throw new Error("--economy-boundary est strictement réservé au mode --dry-run.");
+    }
+    if (flags.has("--scientific-impact")) {
+      throw new Error("--economy-boundary ne peut pas être combiné avec --scientific-impact.");
+    }
+    if (!economyBoundaryOn || !isValidCivilDate(economyBoundaryOn)) {
+      throw new Error("--economy-boundary attend une date civile valide YYYY-MM-DD.");
+    }
+  }
+  if (flags.has("--anonymize") && isApply) {
+    throw new Error("--anonymize est réservé au mode --dry-run.");
+  }
+
   const batchSize = Number(values.get("--batch-size") ?? "50");
   if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 500) {
     throw new Error("--batch-size doit être un entier entre 1 et 500.");
@@ -180,6 +199,8 @@ export function parseGamificationReconcileArgs(argv: readonly string[]): Gamific
     mode: isApply ? "apply" : "dry-run",
     target: isUser ? "user" : "all",
     scientificImpact: flags.has("--scientific-impact"),
+    economyBoundaryOn,
+    anonymize: flags.has("--anonymize"),
     userId,
     batchSize,
     resumePath: values.get("--resume"),

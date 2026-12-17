@@ -8,7 +8,7 @@ import { loadCollectiveSpiritFacts } from "./collective-spirit-facts";
 import { buildParticipationReferralFacts } from "./gamification-community-facts";
 import { loadProductFeedbackFacts } from "./gamification-feedback-facts";
 import { loadGeometryContributionFacts } from "./gamification-geometry-facts";
-import { loadModerationFacts } from "./gamification-moderation-facts";
+import { loadModerationFactsAndCases } from "./gamification-moderation-facts";
 import { buildQuizFacts } from "./gamification-quiz-facts";
 import {
   loadActionRowsForUser,
@@ -52,7 +52,7 @@ const V2_REPLACED_EVENT_TYPES = new Set([
   "moderation_tier_unlock",
 ]);
 
-function isValidCivilDate(value: string): boolean {
+export function isValidCivilDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
@@ -232,7 +232,10 @@ async function buildCurrentGamificationFactState(
   facts.push(...quizState.facts);
   const communityFacts = await buildParticipationReferralFacts(supabase, userId, participantRows);
   facts.push(...communityFacts);
-  const moderationFacts = moderationApplicable ? await loadModerationFacts(supabase, userId) : [];
+  const moderationState = moderationApplicable
+    ? await loadModerationFactsAndCases(supabase, userId)
+    : { facts: [], cases: [] };
+  const moderationFacts = moderationState.facts;
   facts.push(...moderationFacts);
   const participantEvidence = (participantRows as Array<{ id?: string; action_id?: string }>)
     .filter((row): row is { id: string; action_id: string } => typeof row.id === "string" && typeof row.action_id === "string");
@@ -250,6 +253,10 @@ async function buildCurrentGamificationFactState(
   });
   const expansion = buildEngagementExpansion(userId, engagementProofs);
   facts.push(...expansion.facts);
+  if (economyTransition?.mode !== "prospective_v3") {
+    return { facts, actionState, quizState, engagementCollections: expansion.collections, economyV3: undefined };
+  }
+
   const relatedEconomyProofs = buildRelatedActionEconomyProofs({
     userId,
     actions: allRelatedActions.map((action) => ({
@@ -279,9 +286,12 @@ async function buildCurrentGamificationFactState(
   const versatilityProofs: EconomyProof[] = actionState.balance.awards.map((award) => ({
     ownerId: userId, family: "versatility", sourceId: award.sourceId, occurredOn: award.occurredOn,
   }));
-  const moderationProofs: EconomyProof[] = moderationFacts
-    .filter((fact) => fact.eventType === "moderation_case_resolved")
-    .map((fact) => ({ ownerId: userId, family: "moderation", sourceId: fact.sourceId, occurredOn: fact.occurredOn }));
+  const moderationProofs: EconomyProof[] = moderationState.cases.map((resolvedCase) => ({
+    ownerId: userId,
+    family: "moderation",
+    sourceId: resolvedCase.caseId,
+    occurredOn: resolvedCase.occurredOn,
+  }));
   const feedbackProofs: EconomyProof[] = productFeedback.engagementProofs.map((proof) => ({
     ownerId: userId, family: "product_feedback", sourceId: proof.sourceId, occurredOn: proof.occurredOn,
   }));
@@ -301,24 +311,22 @@ async function buildCurrentGamificationFactState(
   });
   const economyV3 = { policyVersion: ECONOMY_POLICY_VERSION, ...economyResult };
 
-  const effectiveFacts: GamificationSourceFact[] = economyTransition?.mode === "prospective_v3"
-    ? [
-        ...facts.filter((fact) => !fact.eventType || !V2_REPLACED_EVENT_TYPES.has(fact.eventType) || fact.occurredOn < economyTransition.boundaryOn),
-        ...economyResult.facts
-          .filter((fact) => fact.occurredOn >= economyTransition.boundaryOn)
-          .map((fact): GamificationSourceFact => ({
-            mechanicId: fact.mechanicId,
-            eventType: fact.eventType,
-            sourceTable: fact.sourceTable,
-            sourceId: fact.sourceId,
-            occurredOn: fact.occurredOn,
-            statusPhase: fact.statusPhase,
-            xpAwarded: fact.xpAwarded,
-            threshold: fact.threshold,
-            metadata: { ...fact.metadata, transitionBoundaryOn: economyTransition.boundaryOn },
-          })),
-      ]
-    : facts;
+  const effectiveFacts: GamificationSourceFact[] = [
+    ...facts.filter((fact) => !fact.eventType || !V2_REPLACED_EVENT_TYPES.has(fact.eventType) || fact.occurredOn < economyTransition.boundaryOn),
+    ...economyResult.facts
+      .filter((fact) => fact.occurredOn >= economyTransition.boundaryOn)
+      .map((fact): GamificationSourceFact => ({
+        mechanicId: fact.mechanicId,
+        eventType: fact.eventType,
+        sourceTable: fact.sourceTable,
+        sourceId: fact.sourceId,
+        occurredOn: fact.occurredOn,
+        statusPhase: fact.statusPhase,
+        xpAwarded: fact.xpAwarded,
+        threshold: fact.threshold,
+        metadata: { ...fact.metadata, transitionBoundaryOn: economyTransition.boundaryOn },
+      })),
+  ];
 
   return { facts: effectiveFacts, actionState, quizState, engagementCollections: expansion.collections, economyV3 };
 }

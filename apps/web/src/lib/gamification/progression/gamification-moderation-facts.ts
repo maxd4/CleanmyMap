@@ -76,7 +76,7 @@ function buildModerationOneShotFacts(
   return facts;
 }
 
-function buildModerationFacts(
+export function buildModerationFacts(
   userId: string,
   cases: Awaited<ReturnType<typeof loadResolvedModerationCasesForUser>>,
 ): GamificationSourceFact[] {
@@ -86,10 +86,24 @@ function buildModerationFacts(
   ];
 }
 
+export async function loadModerationFactsAndCases(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<{
+  facts: GamificationSourceFact[];
+  cases: Awaited<ReturnType<typeof loadResolvedModerationCasesForUser>>;
+}> {
+  const cases = await loadResolvedModerationCasesForUser(supabase, userId);
+  return {
+    facts: buildModerationFacts(userId, cases),
+    cases,
+  };
+}
+
 export async function loadModerationFacts(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<GamificationSourceFact[]> {
-  const cases = await loadResolvedModerationCasesForUser(supabase, userId);
-  return buildModerationFacts(userId, cases);
+  const { facts } = await loadModerationFactsAndCases(supabase, userId);
+  return facts;
 }
