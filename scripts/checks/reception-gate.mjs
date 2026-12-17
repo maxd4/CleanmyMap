@@ -434,20 +434,20 @@ export function evaluateIdenticalNewTests(options = {}) {
 
 function hasExecutionEvidence(record, { expectedCandidateSha = null, verifyArtifact = null } = {}) {
   if (!record || typeof record !== "object" || record.status !== "PASS") return false;
+  if (record.exitCode !== undefined && record.exitCode !== 0) return false;
   if (expectedCandidateSha && FULL_SHA_RE.test(expectedCandidateSha)) {
     if (!record.proofSha || !FULL_SHA_RE.test(record.proofSha) || record.proofSha.toLowerCase() !== expectedCandidateSha.toLowerCase()) {
       return false;
     }
   }
-  const hasCommand = typeof record.command === "string" && record.command.trim().length > 0 && record.exitCode === 0;
   const hasArtifactField = typeof record.artifactPath === "string" && record.artifactPath.trim().length > 0;
-  if (hasArtifactField) {
-    if (typeof verifyArtifact !== "function" || !verifyArtifact(record, expectedCandidateSha)) {
-      return false;
-    }
-    return true;
+  if (!hasArtifactField) {
+    return false;
   }
-  return hasCommand;
+  if (typeof verifyArtifact !== "function" || !verifyArtifact(record, expectedCandidateSha)) {
+    return false;
+  }
+  return true;
 }
 
 export function evaluateReception({

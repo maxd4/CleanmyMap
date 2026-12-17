@@ -304,3 +304,67 @@ test("runQualityAudit('coverage-duplication') writes manifest, report and summar
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("JSCPD_SCOPED_RUN hashes real JSON+SARIF artifacts without ReferenceError and tracks candidateTreeVerified", async () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-cov-dup-hash-"));
+  const sha = "c".repeat(40);
+  const treeSha = "d".repeat(40);
+  try {
+    const jscpdDir = path.join(tmpRoot, "artifacts", "quality-audits", sha, "jscpd-scoped");
+    fs.mkdirSync(jscpdDir, { recursive: true });
+    const jsonPath = path.join(jscpdDir, "runtime.json");
+    const sarifPath = path.join(jscpdDir, "runtime.sarif");
+    fs.writeFileSync(jsonPath, JSON.stringify({ duplicates: [] }), "utf8");
+    fs.writeFileSync(sarifPath, JSON.stringify({ runs: [{ results: [] }] }), "utf8");
+
+    const cleanDiag = await runCoverageDuplicationDiagnostic({
+      root: tmpRoot,
+      auditedSha: sha,
+      scope: "node",
+      files: ["scripts/checks/a.mjs"],
+      hasExplicitFiles: true,
+      gitRunner: (args) => (args[0] === "rev-parse" ? treeSha : ""),
+      coverageRunner: () => ({ measurementStatus: "NOT_MEASURED", scopes: [], files: [] }),
+      duplicationRunner: () => ({
+        toolVersion: { actual: "5.4.3" },
+        results: [{
+          scopeName: "runtime",
+          occurrences: [],
+          metrics: { clones: 0 },
+          execution: { status: "PASS", exitCode: 0, signal: null },
+          reportArtifacts: { jsonPath, sarifPath },
+        }],
+      }),
+    });
+
+    assert.equal(cleanDiag.provenance.duplication.source, "JSCPD_SCOPED_RUN");
+    assert.equal(cleanDiag.provenance.duplication.candidateTreeSha, treeSha);
+    assert.equal(cleanDiag.provenance.duplication.candidateTreeVerified, true);
+    assert.equal(cleanDiag.provenance.duplication.reportArtifacts.length, 1);
+    assert.match(cleanDiag.provenance.duplication.reportArtifacts[0].jsonSha256, /^[0-9a-f]{64}$/);
+    assert.match(cleanDiag.provenance.duplication.reportArtifacts[0].sarifSha256, /^[0-9a-f]{64}$/);
+
+    const dirtyDiag = await runCoverageDuplicationDiagnostic({
+      root: tmpRoot,
+      auditedSha: sha,
+      scope: "node",
+      files: ["scripts/checks/a.mjs"],
+      hasExplicitFiles: true,
+      gitRunner: (args) => (args[0] === "rev-parse" ? treeSha : " M scripts/checks/a.mjs\n"),
+      coverageRunner: () => ({ measurementStatus: "NOT_MEASURED", scopes: [], files: [] }),
+      duplicationRunner: () => ({
+        toolVersion: { actual: "5.4.3" },
+        results: [{
+          scopeName: "runtime",
+          occurrences: [],
+          metrics: { clones: 0 },
+          execution: { status: "PASS", exitCode: 0, signal: null },
+          reportArtifacts: { jsonPath, sarifPath },
+        }],
+      }),
+    });
+    assert.equal(dirtyDiag.provenance.duplication.candidateTreeVerified, false);
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
+});

@@ -169,6 +169,8 @@ const PASS_SCENARIO = (name, proofSha = SHA_A) => ({
   command: `node --test ${name}.test.mjs`,
   exitCode: 0,
   proofSha,
+  artifactPath: `artifacts/${name}.json`,
+  artifactSha256: "a".repeat(64),
 });
 
 test("reception refuses unauthorized exceptions and accepts owner-approved exceptions", () => {
@@ -203,6 +205,7 @@ test("reception refuses unauthorized exceptions and accepts owner-approved excep
       after: fullMetrics(50, 100),
     }],
     scenarios: [PASS_SCENARIO("coverage_reference_report")],
+    verifyExecutionArtifact: () => true,
     exceptions: [{
       file: "scripts/reports/generate-coverage-reference.mjs",
       reason: "Legacy branch unreachable without hardware fixture",
@@ -277,7 +280,10 @@ test("reception passes cleanly when all targets, scenarios, and proofs are satis
       command: "node --test apps/web/src/lib/actions/action-a.test.ts",
       exitCode: 0,
       proofSha: SHA_A,
+      artifactPath: "artifacts/discriminating.json",
+      artifactSha256: "a".repeat(64),
     },
+    verifyExecutionArtifact: () => true,
     duplication: {
       proofSha: SHA_A,
       proofStatus: "MEASURED",
@@ -329,6 +335,7 @@ test("reception refuses new clones, identical new tests, and unjustified modifie
       after: fullMetrics(95, 100),
     }],
     scenarios: [PASS_SCENARIO("auth_session_valid"), PASS_SCENARIO("auth_session_rejected")],
+    verifyExecutionArtifact: () => true,
     duplicationRequired: true,
   };
 
@@ -409,6 +416,7 @@ test("reception accepts clean joint coverage and duplication while exposing impr
       after: fullMetrics(95, 100),
     }],
     scenarios: [PASS_SCENARIO("auth_session_valid"), PASS_SCENARIO("auth_session_rejected")],
+    verifyExecutionArtifact: () => true,
     duplicationRequired: true,
     duplication: {
       proofSha: SHA_A,
@@ -653,8 +661,18 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
         },
       ],
     }));
+    const scenarioArtifactPath = path.join(tmpRepo, "scenario-pass.json");
+    fs.writeFileSync(scenarioArtifactPath, JSON.stringify({ candidateSha: finalSha, status: "PASS", exitCode: 0 }));
     fs.writeFileSync(reportScenariosPath, JSON.stringify({
-      scenarios: [{ name: "s1", status: "PASS", command: "node --test apps/web/src/lib/actions/a.test.ts", exitCode: 0, proofSha: finalSha }],
+      scenarios: [{
+        name: "s1",
+        status: "PASS",
+        command: "node --test apps/web/src/lib/actions/a.test.ts",
+        exitCode: 0,
+        proofSha: finalSha,
+        artifactPath: "scenario-pass.json",
+        artifactSha256: createHash("sha256").update(fs.readFileSync(scenarioArtifactPath)).digest("hex"),
+      }],
     }));
     const valid = runReceptionCheck({
       repositoryRoot: tmpRepo,
@@ -784,6 +802,8 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
         duplication: {
           source: "JSCPD_SCOPED_RUN",
           candidateSha: finalSha,
+          candidateTreeSha: git(["rev-parse", `${finalSha}^{tree}`]),
+          candidateTreeVerified: true,
           toolVersion: { actual: "5.4.3" },
           reportArtifacts: [
             {
@@ -1398,6 +1418,8 @@ test("check-reception rejects tampered coverage metrics, incomplete JSCPD_SCOPED
         duplication: {
           source: "JSCPD_SCOPED_RUN",
           candidateSha: fixedSha,
+          candidateTreeSha: git(["rev-parse", `${fixedSha}^{tree}`]),
+          candidateTreeVerified: true,
           toolVersion: { actual: "5.4.3" },
           reportArtifacts: [{
             scope: "tests",
@@ -1449,6 +1471,79 @@ test("check-reception rejects tampered coverage metrics, incomplete JSCPD_SCOPED
     });
     assert.equal(pyRes.result.verdict, "PARTIEL");
     assert.ok(pyRes.result.blockingReasons.includes("DUPLICATION_NOT_MEASURED"));
+
+    // 9. QUAL-RECEPTION-003 adversarial checks:
+    // 9a. Bare command declaration without artifactPath is rejected
+    fs.writeFileSync(reportPath, JSON.stringify({
+      scenarios: [{ name: "bare-cmd", status: "PASS", command: "node --test", exitCode: 0, proofSha: pySha }],
+    }));
+    const bareCmdRes = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${fixedSha}`, `--report=${reportPath}`, `--coverage-duplication-report=${covDupPath}`],
+      validateCovProof: () => ({ status: "PASS", root: tmpRepo }),
+    });
+    assert.equal(bareCmdRes.result.verdict, "PARTIEL");
+    assert.ok(bareCmdRes.result.blockingReasons.includes("UNVALIDATED_CRITICAL_SCENARIOS"));
+
+    // 9b. Artifact JSON with status: FAIL and exitCode: 1 is rejected even with matching candidateSha and sha256
+    const failArtPath = path.join(tmpRepo, "fail-artifact.json");
+    fs.writeFileSync(failArtPath, JSON.stringify({ candidateSha: pySha, status: "FAIL", exitCode: 1 }));
+    fs.writeFileSync(reportPath, JSON.stringify({
+      scenarios: [{ name: "fail-art", status: "PASS", proofSha: pySha, artifactPath: "fail-artifact.json", artifactSha256: sha256(failArtPath) }],
+    }));
+    const failArtRes = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${fixedSha}`, `--report=${reportPath}`, `--coverage-duplication-report=${covDupPath}`],
+      validateCovProof: () => ({ status: "PASS", root: tmpRepo }),
+    });
+    assert.equal(failArtRes.result.verdict, "PARTIEL");
+    assert.ok(failArtRes.result.blockingReasons.includes("UNVALIDATED_CRITICAL_SCENARIOS"));
+
+    // 9c. Artifact JSON with missing candidateSha is rejected even with status: PASS
+    const noShaArtPath = path.join(tmpRepo, "nosha-artifact.json");
+    fs.writeFileSync(noShaArtPath, JSON.stringify({ status: "PASS", exitCode: 0 }));
+    fs.writeFileSync(reportPath, JSON.stringify({
+      scenarios: [{ name: "nosha-art", status: "PASS", proofSha: pySha, artifactPath: "nosha-artifact.json", artifactSha256: sha256(noShaArtPath) }],
+    }));
+    const noShaArtRes = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${fixedSha}`, `--report=${reportPath}`, `--coverage-duplication-report=${covDupPath}`],
+      validateCovProof: () => ({ status: "PASS", root: tmpRepo }),
+    });
+    assert.equal(noShaArtRes.result.verdict, "PARTIEL");
+    assert.ok(noShaArtRes.result.blockingReasons.includes("UNVALIDATED_CRITICAL_SCENARIOS"));
+
+    // 9d. JSCPD_SCOPED_RUN with candidateTreeVerified: false (dirty worktree) is rejected
+    fs.writeFileSync(covDupPath, JSON.stringify({
+      auditedSha: pySha,
+      status: "PASS",
+      measurementStatus: "MEASURED",
+      provenance: {
+        duplication: {
+          source: "JSCPD_SCOPED_RUN",
+          candidateSha: pySha,
+          candidateTreeSha: git(["rev-parse", `${pySha}^{tree}`]),
+          candidateTreeVerified: false,
+          toolVersion: { actual: "5.4.3" },
+          reportArtifacts: [{
+            scope: "runtime",
+            jsonPath: "jscpd.json",
+            sarifPath: "jscpd.sarif",
+            jsonSha256: sha256(jscpdJsonPath),
+            sarifSha256: sha256(jscpdSarifPath),
+            execution: { status: "PASS", exitCode: 0, signal: null },
+          }],
+        },
+      },
+      files: [],
+    }));
+    const dirtyTreeDupRes = runReceptionCheck({
+      repositoryRoot: tmpRepo,
+      argv: [`--base-ref=${fixedSha}`, `--report=${reportPath}`, `--coverage-duplication-report=${covDupPath}`],
+      validateCovProof: () => ({ status: "PASS", root: tmpRepo }),
+    });
+    assert.equal(dirtyTreeDupRes.result.verdict, "PARTIEL");
+    assert.ok(dirtyTreeDupRes.result.blockingReasons.includes("DUPLICATION_NOT_MEASURED"));
   } finally {
     fs.rmSync(tmpRepo, { recursive: true, force: true });
   }

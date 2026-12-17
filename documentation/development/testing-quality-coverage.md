@@ -177,13 +177,18 @@ Le contrôle `npm run check:reception` (`scripts/checks/check-reception.mjs` et
 - les preuves périmées ou rattachées à un autre SHA candidat ;
 - les métriques manquantes (`NOT_MEASURED` refusé, hors métriques Cobertura
   non publiées pour Python) ;
-- les scénarios critiques non validés et preuves discriminantes manquantes ;
+- les scénarios critiques non validés et preuves discriminantes manquantes (chaque
+  preuve d'exécution exige un artefact vérifié rattaché au SHA candidat exact et
+  portant un résultat effectif `PASS` / `exitCode: 0`, sans assimiler une
+  commande déclarée à une preuve indépendante) ;
 - les exceptions non autorisées (refusées sans arbitrage explicite) ;
 - la duplication via les rapports attestés (`--coverage-duplication-report` ou
   `duplication`) : refus en cas de nouveaux clones injustifiés, de nouveaux tests
   strictement identiques, de duplications significatives non traitées dans les
-  fichiers modifiés, de preuve absente ou périmée, ou de métriques/politique
-  manipulées (sans bloquer sur la dette historique hors périmètre).
+  fichiers modifiés, de preuve absente ou périmée, de rapport `JSCPD_SCOPED_RUN`
+  non rattaché au `candidateTreeSha` exact du candidat (`candidateTreeVerified`),
+  ou de métriques/politique manipulées (sans bloquer sur la dette historique
+  hors périmètre).
 
 Ce contrôle est informatif pour la publication et **ne doit jamais devenir un
 hook bloquant le push**.

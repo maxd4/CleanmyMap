@@ -52,6 +52,14 @@ function defaultIsAncestor(baseSha, candidateSha, repositoryRoot) {
   }
 }
 
+function defaultResolveTreeSha(ref, repositoryRoot) {
+  return execFileSync(gitExecutable(), ["rev-parse", "--verify", `${ref}^{tree}`], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  }).trim();
+}
+
 function readGitCandidateText(repositoryRoot, candidateSha, relativePath) {
   return execFileSync(gitExecutable(), ["show", `${candidateSha}:${relativePath}`], {
     cwd: repositoryRoot,
@@ -215,6 +223,13 @@ function readVerifiedScopedRunOccurrences({ repositoryRoot, covDup, expectedCand
   if (!dupProv?.candidateSha || dupProv.candidateSha.toLowerCase() !== expectedCandidateSha.toLowerCase()) {
     throw new Error("JSCPD_SCOPED_RUN provenance.duplication.candidateSha mismatch.");
   }
+  const expectedTreeSha = defaultResolveTreeSha(expectedCandidateSha, repositoryRoot);
+  if (!dupProv?.candidateTreeSha || String(dupProv.candidateTreeSha).toLowerCase() !== expectedTreeSha.toLowerCase()) {
+    throw new Error("JSCPD_SCOPED_RUN candidateTreeSha mismatch.");
+  }
+  if (dupProv.candidateTreeVerified !== true) {
+    throw new Error("JSCPD_SCOPED_RUN candidateTreeVerified must be true (clean candidate tree).");
+  }
   const toolActual = typeof dupProv.toolVersion === "object" ? dupProv.toolVersion?.actual : dupProv.toolVersion;
   if (toolActual !== DUPLICATION_TOOL_VERSION) {
     throw new Error(`JSCPD_SCOPED_RUN toolVersion mismatch: expected ${DUPLICATION_TOOL_VERSION}.`);
@@ -272,8 +287,26 @@ function createArtifactVerifier(repositoryRoot) {
       if (sha256File(absPath) !== record.artifactSha256.toLowerCase()) return false;
       if (absPath.toLowerCase().endsWith(".json")) {
         const parsed = JSON.parse(readFileSync(absPath, "utf8"));
-        const boundSha = parsed?.candidateSha ?? parsed?.auditedSha ?? parsed?.gitHead ?? null;
-        if (expectedCandidateSha && boundSha && String(boundSha).toLowerCase() !== expectedCandidateSha.toLowerCase()) {
+        const boundSha = parsed?.candidateSha ?? parsed?.auditedSha ?? parsed?.gitHead ?? parsed?.proofSha ?? null;
+        if (expectedCandidateSha && (!boundSha || String(boundSha).toLowerCase() !== expectedCandidateSha.toLowerCase())) {
+          return false;
+        }
+        const statusUpper = String(parsed?.status ?? "").toUpperCase();
+        const verdictUpper = String(parsed?.verdict ?? "").toUpperCase();
+        const hasFailureSignal = ["FAIL", "FAILED", "ERROR", "BLOCKED", "NOT_RUN", "SKIPPED", "PARTIEL", "PARTIAL"].includes(statusUpper)
+          || ["FAIL", "PARTIEL", "PARTIAL"].includes(verdictUpper)
+          || (parsed?.exitCode !== undefined && parsed.exitCode !== 0)
+          || parsed?.ok === false
+          || parsed?.passed === false
+          || parsed?.blocking === true;
+        if (hasFailureSignal) {
+          return false;
+        }
+        const hasPassingSignal = ["PASS", "PASSED", "OK", "TERMINÉ", "TERMINE"].includes(statusUpper)
+          || parsed?.exitCode === 0
+          || parsed?.ok === true
+          || parsed?.passed === true;
+        if (!hasPassingSignal) {
           return false;
         }
       }

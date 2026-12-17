@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -644,10 +645,29 @@ export async function runCoverageDuplicationDiagnostic({
         sarifSha256: createHash("sha256").update(fsApi.readFileSync(entry.reportArtifacts.sarifPath)).digest("hex"),
         execution: entry.execution ?? null,
       }));
+    let candidateTreeSha = null;
+    let candidateTreeVerified = false;
+    if (auditedSha && /^[0-9a-f]{40}$/i.test(auditedSha)) {
+      try {
+        candidateTreeSha = gitRunner(["rev-parse", `${auditedSha}^{tree}`], root).trim();
+        const statusOut = gitRunner(["status", "--porcelain"], root);
+        const dirtyFiles = statusOut
+          .split(/\r?\n/)
+          .filter((line) => line.length >= 4)
+          .map((line) => normalizePath(line.slice(3).split(" -> ").pop()))
+          .filter((file) => file && Boolean(duplicationRuntimeForPath(file, root)));
+        candidateTreeVerified = Boolean(candidateTreeSha) && dirtyFiles.length === 0;
+      } catch {
+        candidateTreeSha = null;
+        candidateTreeVerified = false;
+      }
+    }
     duplicationSource = {
       source: "JSCPD_SCOPED_RUN",
-      readProvenance: "WORKTREE_LIVE",
+      readProvenance: candidateTreeVerified ? "COMMITTED_SNAPSHOT" : "WORKTREE_LIVE",
       toolVersion: dupPolicyResult.toolVersion ?? null,
+      candidateTreeSha,
+      candidateTreeVerified,
       reportArtifacts,
       results: scopedResults,
     };
@@ -851,6 +871,8 @@ export async function runCoverageDuplicationDiagnostic({
         readProvenance: duplicationSource.readProvenance,
         scopesMeasured: neededDupScopes,
         candidateSha: auditedSha,
+        ...(duplicationSource.candidateTreeSha ? { candidateTreeSha: duplicationSource.candidateTreeSha } : {}),
+        ...(typeof duplicationSource.candidateTreeVerified === "boolean" ? { candidateTreeVerified: duplicationSource.candidateTreeVerified } : {}),
         ...(duplicationSource.toolVersion ? { toolVersion: duplicationSource.toolVersion } : {}),
         ...(Array.isArray(duplicationSource.reportArtifacts) ? { reportArtifacts: duplicationSource.reportArtifacts } : {}),
       },
