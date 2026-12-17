@@ -262,9 +262,21 @@ export function tryReuseSqlEvidence({
   }
   const currentMigrations = listCurrentMigrations(root);
   const canonicalInputs = expectedCanonicalInputs ?? canonicalProofInputEvidence(root);
-  const fullInventoryTargets = uniqueTargets.length === 0 && existsSync(path.join(root, "apps", "web", "supabase", "tests")) && existsSync(path.join(root, "e2e"))
-    ? inventorySqlProofs(root).map((entry) => entry.path)
-    : [];
+  let fullInventoryTargets = [];
+  if (uniqueTargets.length === 0 && existsSync(path.join(root, "apps", "web", "supabase", "tests")) && existsSync(path.join(root, "e2e"))) {
+    const inventory = inventorySqlProofs(root);
+    if ((inventory.unregistered?.length ?? 0) > 0 || (inventory.unregisteredMultisession?.length ?? 0) > 0) {
+      return {
+        reused: false,
+        partial: false,
+        reusedTargets: [],
+        uncoveredTargets: [],
+        rejections: [{ reason: "unregistered SQL proof files detected in inventory" }],
+        reason: "unregistered SQL proof files detected in inventory",
+      };
+    }
+    fullInventoryTargets = [...inventory.pgtap, ...inventory.contracts, ...inventory.multisession];
+  }
   const targetsForDigests = uniqueTargets.length > 0 ? uniqueTargets : fullInventoryTargets;
   const targetDigests = Object.fromEntries(targetsForDigests.map((target) => [target, sha256(readFileSync(path.join(root, target)))]));
   let dependencyDigests = expectedDependencyDigests;
@@ -409,6 +421,12 @@ export function tryReuseSqlEvidence({
     }
   }
   const uncoveredTargets = uniqueTargets.filter((target) => !coveredTargets.has(target));
+  if (coveredTargets.size > 0 && uncoveredTargets.length > 0) {
+    const partialDestination = path.join(root, "artifacts", "ci", "supabase-sql-reused-partial.json");
+    const partialDir = path.dirname(partialDestination);
+    if (!existsSync(partialDir)) mkdirSync(partialDir, { recursive: true });
+    writeFileSync(partialDestination, JSON.stringify(reusedEvidences, null, 2), "utf8");
+  }
   return {
     reused: false,
     partial: coveredTargets.size > 0,
@@ -439,6 +457,7 @@ export function main() {
   const result = tryReuseSqlEvidence();
   writeOutput("reused", result.reused ? "true" : "false");
   if (result.reused) writeOutput("source_run_id", result.runId);
+  if (result.partial) writeOutput("partial_evidence", "true");
   if (Array.isArray(result.uncoveredTargets) && result.uncoveredTargets.length > 0) {
     writeOutput("uncovered_targets", result.uncoveredTargets.join(","));
   }

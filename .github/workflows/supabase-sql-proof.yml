@@ -263,6 +263,7 @@ jobs:
         if: always() && steps.reuse.outputs.reused != 'true'
         env:
           CMM_SUPABASE_CANDIDATE_SHA: ${{ github.sha }}
+          CMM_SUPABASE_INITIAL_SQL_TARGETS: ${{ needs.plan.outputs.sql_proof_targets }}
           CMM_STEP_BOOTSTRAP: ${{ steps.start_supabase.outcome }}
           CMM_STEP_DB_RESET: ${{ steps.apply_reset.outcome }}
           CMM_STEP_SCHEMA_SEED: ${{ steps.verify_schema_seed.outcome }}

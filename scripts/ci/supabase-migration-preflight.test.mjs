@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { tmpdir } from "node:os";
+import fs, { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os, { tmpdir } from "node:os";
+import path, { resolve } from "node:path";
 
 import { parseSupabaseJson } from "./audit-supabase-release.mjs";
 import { classifyMigrationSql, findSqlContractCompatibilityIssues } from "./supabase-migration-sql.mjs";
 import { buildReadOnlyCommandArgs, buildSensitiveExpectedDigests, classifyMigrationRisk, evaluatePreflight, isSensitiveMigration, preflightExitCode, proofFilesForMigration, readEvidencePayload, readLocalMigrations, resolveSqlProofPlan } from "./supabase-migration-preflight.mjs";
-import { canonicalProofInputEvidence } from "./supabase-sql-proof-lifecycle.mjs";
+import { canonicalProofInputEvidence, sqlProofDependencyEvidence } from "./supabase-sql-proof-lifecycle.mjs";
 
 function alignedHistory(localIds = ["20261113000001", "20261114000001"], remoteIds = localIds) {
   return { localIds, remoteIds, pending: localIds.slice(remoteIds.length), aligned: remoteIds.every((id, index) => id === localIds[index]) };
@@ -239,7 +239,7 @@ test("requires valid ephemeral evidence with matching canonical digests for sens
   const { digests, missingFiles, missingProofDeclarations, requiredProofTargets } = buildSensitiveExpectedDigests([sensitiveAnalysis]);
   assert.deepEqual(missingFiles, []);
   assert.deepEqual(missingProofDeclarations, []);
-  assert.equal(Object.keys(digests).length, 10);
+  assert.equal(Object.keys(digests).length, 11);
   assert.deepEqual(requiredProofTargets, ["apps/web/supabase/tests/action-attendance-registry.pgtap.sql", "e2e/action-attendance-registry-concurrency.mjs"]);
 
   const base = {
@@ -272,6 +272,7 @@ test("requires valid ephemeral evidence with matching canonical digests for sens
     proofMode: "PROOF",
     outcome: "PASS",
     canonicalInputs: canonicalProofInputEvidence(),
+    dependencies: sqlProofDependencyEvidence(requiredProofTargets),
     workflowStages: [
       { stage: "bootstrap", status: "PASS" },
       { stage: "dbReset", status: "PASS" },
@@ -546,4 +547,42 @@ test("classifies RLS, grants, triggers, security definer and transaction locks a
     assert.equal(blocked.sensitiveProofStatus, "BLOCKED", label);
     assert.ok(blocked.causes.some((cause) => cause.code === "SENSITIVE_PROOF_INVALID"), label);
   }
+});
+
+test("buildSensitiveExpectedDigests and convergence gate enforce transitive SQL proof helper digests", () => {
+  const file = "20261122000014_private_action_attendance_registry.sql";
+  const sql = readFileSync(resolve("apps/web/supabase/migrations", file), "utf8");
+  const sensitiveAnalysis = { id: "20261122000014", file, forwardDependencies: [], sqlContractIssues: [], ...classifyMigrationSql(sql, { id: "20261122000014", file }) };
+  const expected = buildSensitiveExpectedDigests([sensitiveAnalysis]);
+  assert.ok(expected.digests["e2e/supabase-local-psql.mjs"]);
+
+  const evidenceWithoutDeps = {
+    schemaVersion: 2,
+    kind: "cleanmymap-supabase-sql-evidence",
+    workflow: "supabase-sql-proof-ephemeral",
+    githubActions: { repository: "maxd4/CleanmyMap", workflow: "supabase-sql-proof-ephemeral", ref: "refs/heads/main", runId: "45578866716", runAttempt: "1" },
+    candidateSha: "1".repeat(40),
+    headSha: "1".repeat(40),
+    provenance: "COMMITTED_SNAPSHOT",
+    proofMode: "PROOF",
+    outcome: "PASS",
+    canonicalInputs: canonicalProofInputEvidence(),
+    workflowStages: ["bootstrap", "dbReset", "migrations", "seed", "schemaSeedValidation", "sqlProofRunner"].map((stage) => ({ stage, status: "PASS" })),
+    migrations: [{ id: "20261122000014", path: `apps/web/supabase/migrations/${file}`, contentSha256: expected.digests[`apps/web/supabase/migrations/${file}`] }],
+    records: [
+      { path: "apps/web/supabase/tests/action-attendance-registry.pgtap.sql", status: "INTEGRATION_PROOF", outcome: "PASS", contentSha256: expected.digests["apps/web/supabase/tests/action-attendance-registry.pgtap.sql"] },
+      { path: "e2e/action-attendance-registry-concurrency.mjs", status: "INTEGRATION_PROOF", outcome: "PASS", contentSha256: expected.digests["e2e/action-attendance-registry-concurrency.mjs"] },
+    ],
+  };
+
+  const blocked = evaluatePreflight({
+    ...readyContext,
+    history: alignedHistory(["20261122000013", "20261122000014"], ["20261122000013"]),
+    dryRunIds: ["20261122000014"],
+    analyses: [sensitiveAnalysis],
+    evidence: evidenceWithoutDeps,
+    verifyGitHubRun: () => ({ ok: true }),
+  });
+  assert.equal(blocked.status, "BLOCKED");
+  assert.match(blocked.causes[0].detail, /e2e\/supabase-local-psql\.mjs/);
 });

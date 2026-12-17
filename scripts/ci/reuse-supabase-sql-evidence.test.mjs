@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { tryReuseSqlEvidence, validateReusableSqlEvidence } from "./reuse-supabase-sql-evidence.mjs";
+import { finalizeWorkflowEvidence, sqlProofDependencyEvidence } from "./supabase-sql-proof-lifecycle.mjs";
 
 const candidateSha = "a".repeat(40);
 const priorSha = "e".repeat(40);
@@ -207,9 +208,118 @@ test("tryReuseSqlEvidence automatically tracks transitive helper imports and rec
     // Workflow wiring check: uncovered_targets must be consumed by the proof execution step.
     const workflow = fs.readFileSync(path.resolve(process.cwd(), ".github/workflows/supabase-sql-proof.yml"), "utf8");
     assert.match(workflow, /CMM_SUPABASE_SQL_TARGETS: \$\{\{ steps\.reuse\.outputs\.uncovered_targets \|\| needs\.plan\.outputs\.sql_proof_targets \}\}/);
+    assert.match(workflow, /CMM_SUPABASE_INITIAL_SQL_TARGETS: \$\{\{ needs\.plan\.outputs\.sql_proof_targets \}\}/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("partial reuse persists supabase-sql-reused-partial.json and finalizeWorkflowEvidence consolidates all initial obligations", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-sql-partial-"));
+  const sha = (text) => createHash("sha256").update(text).digest("hex");
+  const prevInitial = process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS;
+  const prevBoot = process.env.CMM_STEP_BOOTSTRAP;
+  const prevReset = process.env.CMM_STEP_DB_RESET;
+  const prevSchema = process.env.CMM_STEP_SCHEMA_SEED;
+  const prevProof = process.env.CMM_STEP_SQL_PROOF;
+  try {
+    fs.mkdirSync(path.join(root, path.dirname(migration.path)), { recursive: true });
+    fs.mkdirSync(path.join(root, path.dirname(target)), { recursive: true });
+    fs.writeFileSync(path.join(root, migration.path), "select 1;", "utf8");
+    fs.writeFileSync(path.join(root, target), "select ok(true);", "utf8");
+    fs.writeFileSync(path.join(root, targetTwo), "select ok(true);", "utf8");
+    fs.writeFileSync(path.join(root, "apps/web/supabase/seed.sql"), "-- seed", "utf8");
+
+    const migHash = sha(fs.readFileSync(path.join(root, migration.path)));
+    const t1Hash = sha(fs.readFileSync(path.join(root, target)));
+    const t2Hash = sha(fs.readFileSync(path.join(root, targetTwo)));
+    const seedInputs = [{ path: "apps/web/supabase/seed.sql", contentSha256: sha("-- seed") }];
+
+    const partialResult = tryReuseSqlEvidence({
+      candidateSha,
+      repositoryRoot: root,
+      selectedTargets: [target, targetTwo],
+      expectedCanonicalInputs: seedInputs,
+      runCommand: (args) => {
+        if (args[0] === "run" && args[1] === "list") {
+          return JSON.stringify([{ databaseId: 401, headSha: priorSha, headBranch: "main", status: "completed", conclusion: "success" }]);
+        }
+        const dir = args[args.indexOf("--dir") + 1];
+        fs.writeFileSync(path.join(dir, "supabase-sql.json"), JSON.stringify(evidence({
+          candidateSha: priorSha,
+          headSha: priorSha,
+          githubActions: { ...evidence().githubActions, runId: "401" },
+          selectedTargets: [target],
+          migrations: [{ ...migration, contentSha256: migHash }],
+          canonicalInputs: seedInputs,
+          records: [{ path: target, contentSha256: t1Hash, status: "INTEGRATION_PROOF", outcome: "PASS" }],
+        })), "utf8");
+        return "";
+      },
+      verifyGitHubRun,
+    });
+
+    assert.equal(partialResult.reused, false);
+    assert.equal(partialResult.partial, true);
+    assert.deepEqual(partialResult.reusedTargets, [target]);
+    assert.deepEqual(partialResult.uncoveredTargets, [targetTwo]);
+    assert.equal(fs.existsSync(path.join(root, "artifacts/ci/supabase-sql-reused-partial.json")), true);
+
+    const newReport = evidence({
+      candidateSha,
+      headSha: candidateSha,
+      githubActions: { ...evidence().githubActions, runId: "402" },
+      selectedTargets: [targetTwo],
+      migrations: [{ ...migration, contentSha256: migHash }],
+      canonicalInputs: seedInputs,
+      records: [{ path: targetTwo, contentSha256: t2Hash, status: "INTEGRATION_PROOF", outcome: "PASS" }],
+    });
+    const evidenceFile = path.join(root, "artifacts/ci/supabase-sql-evidence.json");
+    fs.writeFileSync(evidenceFile, JSON.stringify(newReport), "utf8");
+
+    process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS = `${target},${targetTwo}`;
+    process.env.CMM_STEP_BOOTSTRAP = "success";
+    process.env.CMM_STEP_DB_RESET = "success";
+    process.env.CMM_STEP_SCHEMA_SEED = "success";
+    process.env.CMM_STEP_SQL_PROOF = "success";
+    let written;
+    const exitCode = finalizeWorkflowEvidence({
+      candidateSha: () => candidateSha,
+      evidencePath: evidenceFile,
+      readFileSync: fs.readFileSync,
+      writeReport: (next) => { written = next; },
+      createEvidenceReport: () => newReport,
+      repositoryRoot: root,
+    });
+    assert.equal(exitCode, 0);
+    assert.equal(Array.isArray(written), true);
+    assert.equal(written.length, 2);
+    assert.equal(written[0].candidateSha, priorSha);
+    assert.equal(written[1].candidateSha, candidateSha);
+
+    process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS = `${target},${targetTwo},apps/web/supabase/tests/missing.pgtap.sql`;
+    assert.throws(() => finalizeWorkflowEvidence({
+      candidateSha: () => candidateSha,
+      evidencePath: evidenceFile,
+      readFileSync: fs.readFileSync,
+      writeReport: () => {},
+      createEvidenceReport: () => newReport,
+      repositoryRoot: root,
+    }), /missing initial targets/);
+  } finally {
+    if (prevInitial === undefined) delete process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS; else process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS = prevInitial;
+    if (prevBoot === undefined) delete process.env.CMM_STEP_BOOTSTRAP; else process.env.CMM_STEP_BOOTSTRAP = prevBoot;
+    if (prevReset === undefined) delete process.env.CMM_STEP_DB_RESET; else process.env.CMM_STEP_DB_RESET = prevReset;
+    if (prevSchema === undefined) delete process.env.CMM_STEP_SCHEMA_SEED; else process.env.CMM_STEP_SCHEMA_SEED = prevSchema;
+    if (prevProof === undefined) delete process.env.CMM_STEP_SQL_PROOF; else process.env.CMM_STEP_SQL_PROOF = prevProof;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("lifecycle and reuse modules import cleanly without node_modules dependencies", () => {
+  const lifecycleSrc = fs.readFileSync(path.resolve(process.cwd(), "scripts/ci/supabase-sql-proof-lifecycle.mjs"), "utf8");
+  assert.doesNotMatch(lifecycleSrc, /from\s+["']typescript["']/);
+  assert.ok(sqlProofDependencyEvidence(["e2e/security-02-two-sessions.mjs"], process.cwd()).some((d) => d.path === "e2e/supabase-local-psql.mjs"));
 });
 
 test("tryReuseSqlEvidence aggregates disjoint inter-SHA runs and reports uncovered targets fail-closed", () => {

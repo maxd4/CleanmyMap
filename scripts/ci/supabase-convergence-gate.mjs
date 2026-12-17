@@ -138,6 +138,7 @@ export function validateEphemeralEvidence({
   const migrations = sources.flatMap((source) => source.migrations);
   const records = sources.flatMap((source) => source.records);
   const canonicalInputs = sources.flatMap((source) => Array.isArray(source.canonicalInputs) ? source.canonicalInputs : []);
+  const dependencies = sources.flatMap((source) => Array.isArray(source.dependencies) ? source.dependencies : []);
   const missingInputs = [];
 
   const expectedMigrationInputs = Object.entries(expectedDigests)
@@ -169,6 +170,12 @@ export function validateEphemeralEvidence({
         incompatibleArtifacts.push(`${artifactLabel}: ${record.path}`);
       }
     }
+    for (const dep of Array.isArray(source.dependencies) ? source.dependencies : []) {
+      const expectedSha256 = expectedDigests[dep?.path];
+      if (expectedSha256 && String(dep?.contentSha256 ?? "").toLowerCase() !== String(expectedSha256).toLowerCase()) {
+        incompatibleArtifacts.push(`${artifactLabel}: ${dep.path}`);
+      }
+    }
   }
   if (incompatibleArtifacts.length > 0) {
     const uniqueIncompatibleArtifacts = [...new Set(incompatibleArtifacts)].sort();
@@ -195,7 +202,8 @@ export function validateEphemeralEvidence({
     const hasExactMigration = migrations.some((entry) => entry?.path === targetPath && String(entry?.contentSha256 ?? "").toLowerCase() === normalizedExpected);
     const hasExactProof = records.some((entry) => entry?.path === targetPath && String(entry?.contentSha256 ?? "").toLowerCase() === normalizedExpected && entry?.status === "INTEGRATION_PROOF" && entry?.outcome === "PASS");
     const hasExactCanonicalInput = canonicalInputs.some((entry) => entry?.path === targetPath && String(entry?.contentSha256 ?? "").toLowerCase() === normalizedExpected);
-    if (!hasExactMigration && !hasExactProof && !hasExactCanonicalInput) missingInputs.push(targetPath);
+    const hasExactDependency = dependencies.some((entry) => entry?.path === targetPath && String(entry?.contentSha256 ?? "").toLowerCase() === normalizedExpected);
+    if (!hasExactMigration && !hasExactProof && !hasExactCanonicalInput && !hasExactDependency) missingInputs.push(targetPath);
   }
   const uniqueMissingInputs = [...new Set(missingInputs)].sort();
   if (uniqueMissingInputs.length > 0) {

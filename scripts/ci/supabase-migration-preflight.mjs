@@ -15,7 +15,7 @@ import { findRlsContractFindings } from "../../apps/web/scripts/supabase-securit
 import { classifyMigrationSql, findSqlContractCompatibilityIssues, reviewedMigrationApprovals, splitSqlStatements, stripSqlComments } from "./supabase-migration-sql.mjs";
 import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
 import { inventorySqlProofs, SQL_PROOF_OBJECTS } from "./run-supabase-sql-proof.mjs";
-import { CANONICAL_PROOF_INPUTS } from "./supabase-sql-proof-lifecycle.mjs";
+import { CANONICAL_PROOF_INPUTS, sqlProofDependencyEvidence } from "./supabase-sql-proof-lifecycle.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const migrationsRoot = path.join(repoRoot, "apps", "web", "supabase", "migrations");
@@ -425,6 +425,9 @@ export function buildSensitiveExpectedDigests(
     }
   }
   for (const inputPath of CANONICAL_PROOF_INPUTS) addFileDigest(inputPath);
+  for (const dep of sqlProofDependencyEvidence(proofPlan.requiredTargets, root)) {
+    digests[dep.path] = dep.contentSha256;
+  }
   return {
     digests,
     missingFiles: [...new Set(missingFiles)],

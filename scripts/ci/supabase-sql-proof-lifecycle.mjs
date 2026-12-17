@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path, { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
 
 export const WORKFLOW_STAGES = ["bootstrap", "dbReset", "migrations", "seed", "schemaSeedValidation", "sqlProofRunner"];
 export const CANONICAL_PROOF_INPUTS = [
@@ -41,6 +40,29 @@ function resolveRelativeFile(importer, specifier, root) {
   return relative;
 }
 
+function stripJsComments(sourceText) {
+  return String(sourceText ?? "")
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/(^|[^:\\])\/\/[^\r\n]*/g, "$1");
+}
+
+function scanStaticJsImports(sourceText, current) {
+  const cleaned = stripJsComments(sourceText);
+  const specifiers = [];
+  for (const match of cleaned.matchAll(/\b(?:import|export)\s+(?:[^"'`;]*?\s+from\s+)?["']([^"']+)["']/g)) {
+    specifiers.push(match[1]);
+  }
+  for (const match of cleaned.matchAll(/\b(?:import|require)\s*\(\s*([^)]+?)\s*\)/g)) {
+    const arg = match[1].trim();
+    const literal = arg.match(/^["']([^"']+)["']$/);
+    if (!literal) {
+      throw new Error(`Dynamic local SQL proof dependency cannot be classified in ${current}`);
+    }
+    specifiers.push(literal[1]);
+  }
+  return specifiers;
+}
+
 export function sqlProofDependencyEvidence(
   targetPaths = [],
   root = resolve(fileURLToPath(new URL("../..", import.meta.url))),
@@ -57,24 +79,15 @@ export function sqlProofDependencyEvidence(
     const fullPath = resolve(root, current);
     if (!existsSync(fullPath) || !statSync(fullPath).isFile()) continue;
     if (!targetSet.has(current)) {
-      dependencies.set(current, createHash("sha256").update(readFileSync(fullPath)).digest("hex"));
+      const normalized = readFileSync(fullPath, "utf8").replace(/\r\n/g, "\n");
+      dependencies.set(current, createHash("sha256").update(normalized, "utf8").digest("hex"));
     }
     if (/\.(?:[cm]?[jt]sx?)$/i.test(current)) {
       const sourceText = readFileSync(fullPath, "utf8");
-      const source = ts.createSourceFile(current, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-      const visit = (node) => {
-        if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-          const dep = resolveRelativeFile(current, node.moduleSpecifier.text, root);
-          if (dep && !visited.has(dep)) queue.push(dep);
-        } else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === "require"))) {
-          const arg = node.arguments[0];
-          if (!arg || !ts.isStringLiteral(arg)) throw new Error(`Dynamic local SQL proof dependency cannot be classified in ${current}`);
-          const dep = resolveRelativeFile(current, arg.text, root);
-          if (dep && !visited.has(dep)) queue.push(dep);
-        }
-        ts.forEachChild(node, visit);
-      };
-      visit(source);
+      for (const specifier of scanStaticJsImports(sourceText, current)) {
+        const dep = resolveRelativeFile(current, specifier, root);
+        if (dep && !visited.has(dep)) queue.push(dep);
+      }
     } else if (/\.sql$/i.test(current)) {
       const sqlText = readFileSync(fullPath, "utf8");
       for (const match of sqlText.matchAll(/^\s*\\ir?\s+([^\s;]+)/gm)) {
@@ -380,6 +393,35 @@ export function finalizeWorkflowEvidence({ candidateSha, evidencePath, readFileS
   if (failed) {
     report.outcome = "FAIL";
     report.firstFailure ??= { stage: failed.stage, origin: failed.origin, category: failed.failure?.category ?? failed.category ?? "STAGE_NOT_PASSED", ...(failed.sqlstate ? { sqlstate: failed.sqlstate } : {}) };
+  }
+  const partialPath = path.join(repositoryRoot, "artifacts", "ci", "supabase-sql-reused-partial.json");
+  if (report.outcome === "PASS" && existsSync(partialPath)) {
+    const partialSources = flattenEvidenceSources(JSON.parse(readFile(partialPath, "utf8")));
+    if (partialSources.length === 0 || partialSources.some((source) => source?.outcome !== "PASS")) {
+      throw new Error("Partial reused SQL evidence is malformed or non-PASS.");
+    }
+    const consolidated = [...partialSources, report];
+    const initialTargets = String(process.env.CMM_SUPABASE_INITIAL_SQL_TARGETS ?? "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (initialTargets.length > 0) {
+      const covered = new Set();
+      for (const source of consolidated) {
+        for (const record of source.records ?? []) {
+          if (record?.status === "INTEGRATION_PROOF" && record?.outcome === "PASS") {
+            covered.add(record.path);
+          }
+        }
+      }
+      const missingInitial = initialTargets.filter((target) => !covered.has(target));
+      if (missingInitial.length > 0) {
+        throw new Error(`Consolidated SQL evidence is missing initial targets: ${missingInitial.join(", ")}`);
+      }
+    }
+    writeReport(consolidated);
+    console.log(`SUPABASE_SQL_EVIDENCE: FINALIZED outcome=${report.outcome} candidate=${candidate} consolidated=${consolidated.length}`);
+    return 0;
   }
   writeReport(report);
   console.log(`SUPABASE_SQL_EVIDENCE: FINALIZED outcome=${report.outcome} candidate=${candidate}`);
