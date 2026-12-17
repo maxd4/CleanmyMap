@@ -69,6 +69,8 @@ domaines métier.
 | Produit | `product/README.md` |
 | Plans de référence | [plans/README.md](plans/README.md) (file active dans [`CHATGPT.md`](../CHATGPT.md#backlog-opérationnel-chatgptcodex)) |
 | Exploitation | `operations/README.md` |
+| Contexte et mémoire des agents | [Gouvernance mémoire](operations/agent-memory-governance.md) |
+| Rédaction des prompts et revue de commits | [Protocole de rédaction](operations/PROMPT_AUTHORING_PROTOCOL.md), [protocole de revue](operations/COMMIT_REVIEW_PROTOCOL.md) |
 | Application mobile : EAS, APK et contrôles Android | `../apps/mobile/README.md` |
 | Sécurité | `security/README.md` |
 | Pages et routes | `pages_site/README.md` puis `pages_site/INDEX.md` |

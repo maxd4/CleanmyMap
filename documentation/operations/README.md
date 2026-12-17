@@ -18,6 +18,7 @@ services, coûts, incidents et diagnostics opérationnels.
 | Maintenance | [MAINTENANCE.md](./MAINTENANCE.md), [maintenance/python](../../maintenance/python/README.md) | Python legacy ≠ runtime Supabase |
 | Monitoring | [runbook-monitoring-logs.md](./runbook-monitoring-logs.md) | Fenêtre de logs vide ≠ absence de trafic |
 | Audit et preuves | [audits/README.md](./audits/README.md) | Un audit est `AUDIT/SNAPSHOT`, jamais contrat CURRENT |
+| Rédaction et revue | [PROMPT_AUTHORING_PROTOCOL.md](./PROMPT_AUTHORING_PROTOCOL.md), [COMMIT_REVIEW_PROTOCOL.md](./COMMIT_REVIEW_PROTOCOL.md) | Prompt de travail et preuve de revue sont distincts |
 | Sessions agents | [agent-memory-governance.md](./agent-memory-governance.md), [session-standard-runbook.md](./session-standard-runbook.md) | Mémoire volatile ≠ vérité du code |
 | Partage de données / contenus | [DATA_PROTECTION_POLICY.md](./DATA_PROTECTION_POLICY.md), [CONTENT_VALIDATION_WORKFLOW.md](./CONTENT_VALIDATION_WORKFLOW.md) | Processus proposé ≠ preuve de revue |
 | CI/CD | [ci-cd-metrics-report.md](./ci-cd-metrics-report.md) | Commande disponible ≠ métrique observée |
@@ -84,6 +85,8 @@ comme une variable publique.
 ## Mémoire de session
 
 - `agent-memory-governance.md`
+- [Rédaction des prompts](./PROMPT_AUTHORING_PROTOCOL.md)
+- [Revue des commits](./COMMIT_REVIEW_PROTOCOL.md)
 
 Les documents de session et de mémoire interne ne doivent pas être recopiés
 dans les sources opérationnelles courantes.

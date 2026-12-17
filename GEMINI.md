@@ -10,6 +10,9 @@ Ce fichier racine est découvert automatiquement par Google Antigravity selon la
   - [`.agents/rules/gemini-execution-rigor.md`](.agents/rules/gemini-execution-rigor.md) — checklists, `STOP CONDITION`, preuves, revue contradictoire et clôture stricte.
 - **Guide opérationnel spécialisé** : [`documentation/development/GEMINI.md`](documentation/development/GEMINI.md) — séquence en 5 étapes, routage vers les skills `.agents/skills/`, commandes canoniques PowerShell/Node et publication `npm run publish:main`.
 
+- **Contexte N0→N5** : [gouvernance mémoire](documentation/operations/agent-memory-governance.md), puis [index documentaire](documentation/README.md) et owners ciblés.
+- **Rôle 2, revue en lecture seule** : [protocole de revue](documentation/operations/COMMIT_REVIEW_PROTOCOL.md) et [protocole de rédaction](documentation/operations/PROMPT_AUTHORING_PROTOCOL.md) pour les corrections nécessaires.
+
 ## Réflexe d'ouverture de tâche
 
 1. Lire intégralement `AGENTS.md` et les `AGENTS.md` scoped du périmètre touché avant toute édition.

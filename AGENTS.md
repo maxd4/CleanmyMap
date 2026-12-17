@@ -31,6 +31,9 @@ jamais supprimer silencieusement une protection. Tout assouplissement
 substantiel de sécurité, d'intégrité ou de publication exige une autorisation
 explicite du propriétaire.
 
+La récupération progressive du contexte entre agents suit
+[agent-memory-governance.md](documentation/operations/agent-memory-governance.md).
+
 ## Règles de travail
 
 ### R01 — Développement produit par défaut

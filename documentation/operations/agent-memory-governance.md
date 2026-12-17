@@ -11,6 +11,40 @@ flowchart LR
   F --> D
 ```
 
+## Récupération progressive du contexte
+
+ChatGPT, Codex et Gemini suivent les mêmes niveaux. Commencer au niveau
+nécessaire à la demande et approfondir lorsqu'une décision manque de preuves.
+
+| Niveau | Source et usage |
+|---|---|
+| N0 | Point d'entrée de l'agent et demande courante pour identifier le rôle et le périmètre. |
+| N1 | [AGENTS.md](../../AGENTS.md) et les instructions scoped applicables pour les règles et invariants. |
+| N2 | [Index documentaire](../README.md) et index du domaine pour trouver le propriétaire du contrat. |
+| N3 | Contrat canonique du domaine et décisions applicables pour préciser les obligations. |
+| N4 | Code, diff, tests et configuration concernés pour vérifier l'état effectif. |
+| N5 | Historique Git, preuves datées et mémoire de session lorsque la question exige une provenance ou un état antérieur. |
+
+Une source de niveau supérieur précise la recherche sans remplacer les règles
+applicables. Vérifier les faits sur les sources actuelles. Consulter une mémoire
+privée uniquement dans le canal autorisé et pour le périmètre utile.
+
+## Nature de la mémoire
+
+- **Normative** — règles durables et invariants dans leur owner canonique,
+  notamment `AGENTS.md` et les contrats spécialisés.
+- **Décisionnelle** — choix motivés et leurs conditions dans les ADR ou
+  décisions du domaine. Vérifier leur applicabilité avant réutilisation.
+- **Opérationnelle** — état de session, preuves et prochaines actions dans les
+  sources de session prévues ci-dessous. Leur fraîcheur se vérifie sur le
+  checkout et les services concernés.
+
+Transférer seulement les règles durables dont l'owner, le périmètre et les
+conditions d'application sont établis. Résumer les faits utiles avec leur
+provenance et leur date lorsque nécessaire. Ne pas exporter de conversations
+brutes, secrets ou données privées dans Git. Une observation de session ne
+devient normative qu'après décision explicite et mise à jour de son owner.
+
 ## Purpose
 Keep agent context stable across sessions while minimizing token waste.
 

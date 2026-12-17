@@ -43,6 +43,14 @@ réelles qui peuvent changer la décision. Éviter les précautions génériques
 répétitions, demandes de confirmation non nécessaires et réserves oratoires.
 Cette concision ne masque jamais un risque démontré ni un résultat réel.
 
+## Rôle 1 — rédaction des prompts
+
+Appliquer [PROMPT_AUTHORING_PROTOCOL.md](documentation/operations/PROMPT_AUTHORING_PROTOCOL.md)
+pour rédiger les demandes d’exécution. La revue indépendante suit
+[COMMIT_REVIEW_PROTOCOL.md](documentation/operations/COMMIT_REVIEW_PROTOCOL.md).
+La récupération progressive du contexte suit
+[agent-memory-governance.md](documentation/operations/agent-memory-governance.md).
+
 ## Objectif
 
 CleanMyMap est en développement actif. Prioriser la fonctionnalité demandée,
@@ -279,14 +287,14 @@ ordre restent exclusivement dans le classeur privé lorsque la tâche y
 est enregistrée. Aucun lancement automatique de Codex ou consommation
 de quota sans demande autorisée.
 
-## Sources du projet ChatGPT (25 emplacements)
+## Sources du projet ChatGPT
 
 Sélection opérationnelle pour le projet ChatGPT, non registre de gouvernance
-concurrent. Le propriétaire conserve trois documents privés de passation,
-de revue de commits et de protocole hybride : `regle-passation.md`,
-`COMMIT_REVIEW_PROTOCOL.md` et `gpt-codex-hybride.md`. Leurs contenus
-ne sont pas à recopier dans Git. Ils occupent trois emplacements sur 25 ;
-les 22 autres sont les sources suivantes du dépôt. Cet inventaire est
+concurrent. Les documents privés de passation et de protocole hybride restent
+soumis au canal autorisé du propriétaire. La rédaction et la revue suivent
+les protocoles [de rédaction](documentation/operations/PROMPT_AUTHORING_PROTOCOL.md)
+et [de revue](documentation/operations/COMMIT_REVIEW_PROTOCOL.md). Adapter la sélection
+ci-dessous au budget de contexte. Cet inventaire est
 une recommandation de contexte, pas une liste des seuls documents
 autorisés à consulter.
 
@@ -352,7 +360,6 @@ Ne pas transformer une absence de preuve en échec présumé ou en succès.
 Rapporter en français, brièvement : état distinct (implémenté, committé,
 publié, validé localement, validé en CI, déployé), fichiers clés, validations
 exécutées, opérations Git ou distantes effectivement réalisées et limites
-restantes. La réception indépendante après publication n'est décrite que selon
-une source accessible et autoritative. `COMMIT_REVIEW_PROTOCOL.md` n'est pas
-présent dans le dépôt et aucune copie accessible n'a été trouvée dans Drive;
-ne pas en créer une en parallèle.
+restantes. La réception indépendante après publication suit
+[COMMIT_REVIEW_PROTOCOL.md](documentation/operations/COMMIT_REVIEW_PROTOCOL.md)
+sur le diff et les preuves accessibles.
