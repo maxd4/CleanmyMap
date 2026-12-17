@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -28,9 +28,18 @@ function isSafeRepoRelativePath(relativePath) {
   return segments.every((segment) => segment.length > 0 && segment !== "." && segment !== "..");
 }
 
+const WINDOWS_RESERVED_BASENAME_RE = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
+const UNSAFE_WINDOWS_FILENAME_CHAR_RE = /[<>:"/\\|?*\x00-\x1f\x7f]/;
+
 function isSafeRootFilename(filename) {
-  if (!filename || filename.includes("\0") || filename.includes("/") || filename.includes("\\")) return false;
-  return filename !== "." && filename !== "..";
+  if (typeof filename !== "string" || filename.length === 0) return false;
+  if (filename === "." || filename === "..") return false;
+  if (UNSAFE_WINDOWS_FILENAME_CHAR_RE.test(filename)) return false;
+  if (/^[A-Za-z]:/.test(filename)) return false;
+  if (/[. ]$/.test(filename)) return false;
+  const stem = filename.split(".")[0];
+  if (WINDOWS_RESERVED_BASENAME_RE.test(stem)) return false;
+  return true;
 }
 
 function assertNotPrivateDocument(candidate) {
@@ -66,6 +75,7 @@ export function parseChatgptSourcesTable(markdown) {
   const sectionBody = nextHeadingMatch ? afterHeading.slice(0, nextHeadingMatch.index) : afterHeading;
 
   const entries = [];
+  const seenIndices = new Set();
   const seenPaths = new Set();
   const seenDestNames = new Set();
 
@@ -77,6 +87,10 @@ export function parseChatgptSourcesTable(markdown) {
     if (!/^\d+$/.test(cells[0])) continue;
 
     const indexNumber = Number(cells[0]);
+    if (seenIndices.has(indexNumber)) {
+      throw new Error(`CHATGPT_EXPORT_DUPLICATE_INDEX: ${indexNumber}`);
+    }
+    seenIndices.add(indexNumber);
     const pathCell = cells[1];
     const destCell = cells[3];
 
@@ -92,7 +106,7 @@ export function parseChatgptSourcesTable(markdown) {
     }
 
     const destMatch = /^`([^`]+)`$/.exec(destCell);
-    const destName = (destMatch ? destMatch[1] : destCell).trim();
+    const destName = destMatch ? destMatch[1] : destCell.trim();
 
     if (!isSafeRepoRelativePath(canonicalPath)) {
       throw new Error(`CHATGPT_EXPORT_UNSAFE_SOURCE_PATH: row ${indexNumber} '${canonicalPath}'.`);
@@ -109,7 +123,7 @@ export function parseChatgptSourcesTable(markdown) {
     }
     seenPaths.add(pathKey);
 
-    const destKey = destName.toLowerCase();
+    const destKey = destName.normalize("NFC").toLowerCase();
     if (seenDestNames.has(destKey)) {
       throw new Error(`CHATGPT_EXPORT_DUPLICATE_DEST_NAME: ${destName}`);
     }
@@ -185,16 +199,26 @@ export function exportChatgptSources({
   const resolvedOutputDir = resolvePathWithinRoot(repositoryRoot, outputDir, { label: "ChatGPT export directory" });
   const zipFilename = `CleanMyMap-ChatGPT-Sources-${shortSha}.zip`;
   const zipPath = path.join(resolvedOutputDir, zipFilename);
-  const temporaryPath = `${zipPath}.${process.pid}.tmp`;
 
   fs.mkdirSync(resolvedOutputDir, { recursive: true });
+  if (fs.lstatSync(resolvedOutputDir).isSymbolicLink()) {
+    throw new Error(`CHATGPT_EXPORT_UNSAFE_OUTPUT_DIR_SYMLINK: ${resolvedOutputDir}`);
+  }
   try {
-    fs.writeFileSync(temporaryPath, zipBuffer, { flag: "w" });
+    if (fs.lstatSync(zipPath).isSymbolicLink()) {
+      throw new Error(`CHATGPT_EXPORT_UNSAFE_TARGET_SYMLINK: ${zipPath}`);
+    }
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+
+  const temporaryDir = fs.mkdtempSync(path.join(resolvedOutputDir, ".tmp-export-"));
+  const temporaryPath = path.join(temporaryDir, `${zipFilename}.${randomUUID()}.tmp`);
+  try {
+    fs.writeFileSync(temporaryPath, zipBuffer, { flag: "wx", mode: 0o600 });
     fs.renameSync(temporaryPath, zipPath);
   } finally {
-    if (fs.existsSync(temporaryPath)) {
-      fs.rmSync(temporaryPath, { force: true });
-    }
+    fs.rmSync(temporaryDir, { recursive: true, force: true });
   }
 
   return {

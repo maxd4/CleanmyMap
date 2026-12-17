@@ -173,9 +173,40 @@ test("parseChatgptSourcesTable rejects collisions, missing/extra rows, unsafe pa
     () => parseChatgptSourcesTable(buildValidMarkdown(new Map([[4, { sourcePath: "../secret.md", linkTarget: "../secret.md", destName: "DOC_4.md" }]]))),
     /UNSAFE_SOURCE_PATH/
   );
+  // Unsafe destination names (Windows reserved devices, drive-relative, ADS streams, trailing dot/space, control chars)
+  for (const unsafeDest of [
+    "sub/DOC_4.md",
+    "C:escape.md",
+    "CON.md",
+    "AUX.md",
+    "PRN.md",
+    "NUL.md",
+    "COM1.md",
+    "LPT1.md",
+    "DOC.md:stream",
+    "DOC_4.md.",
+    "DOC_4.md ",
+    "DOC\u0007_4.md",
+  ]) {
+    assert.throws(
+      () => parseChatgptSourcesTable(buildValidMarkdown(new Map([[4, { sourcePath: "docs/doc-4.md", linkTarget: "docs/doc-4.md", destName: unsafeDest }]]))),
+      /UNSAFE_DEST_NAME/,
+      `expected UNSAFE_DEST_NAME for ${JSON.stringify(unsafeDest)}`
+    );
+  }
+
+  // Duplicate row indices
+  const duplicateIndexMd = buildValidMarkdown(new Map([[4, { sourcePath: "docs/doc-4.md", linkTarget: "docs/doc-4.md", destName: "DOC_4.md" }]]))
+    .replace("| 4 |", "| 3 |");
+  assert.throws(() => parseChatgptSourcesTable(duplicateIndexMd), /DUPLICATE_INDEX/);
+
+  // Unicode NFC/NFD normalization collision
   assert.throws(
-    () => parseChatgptSourcesTable(buildValidMarkdown(new Map([[4, { sourcePath: "docs/doc-4.md", linkTarget: "docs/doc-4.md", destName: "sub/DOC_4.md" }]]))),
-    /UNSAFE_DEST_NAME/
+    () => parseChatgptSourcesTable(buildValidMarkdown(new Map([
+      [3, { sourcePath: "docs/doc-3.md", linkTarget: "docs/doc-3.md", destName: "CAF\u00c9.md" }],
+      [4, { sourcePath: "docs/doc-4.md", linkTarget: "docs/doc-4.md", destName: "CAFE\u0301.md" }],
+    ]))),
+    /DUPLICATE_DEST_NAME/
   );
 
   // Private documents excluded
@@ -198,7 +229,7 @@ test("decodeStrictUtf8 rejects empty, NUL-containing, and invalid UTF-8 buffers"
 });
 
 test("export ignores local staged/unstaged edits, handles concurrent remote advance without mixing revisions, and leaves no partial ZIP on error", (t) => {
-  const { root, baseSha } = createFixtureRepo(t);
+  const { root, bare, baseSha } = createFixtureRepo(t);
 
   // Dirty local worktree + staged changes on CHATGPT.md and AGENTS.md
   fs.writeFileSync(path.join(root, "AGENTS.md"), "# DIRTY STAGED AGENTS\n");
@@ -212,32 +243,43 @@ test("export ignores local staged/unstaged edits, handles concurrent remote adva
   assert.equal(inflated.get("AGENTS.md").toString("utf8"), "# AGENTS\nRègles.\n");
   assert.equal(inflated.get("DOC_3.md").toString("utf8"), "# Document 3\nContenu UTF-8 éàù.\n");
 
-  // Simulate concurrent remote advance during export: rev-parse freezes sha1 while origin/main moves afterward
-  let revParseCalls = 0;
-  const secondCommitTree = (() => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-concurrent-"));
-    t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-    git(tmp, ["clone", "--quiet", root, "."]);
-    git(tmp, ["config", "user.name", "Concurrent"]);
-    git(tmp, ["config", "user.email", "c@example.invalid"]);
-    fs.writeFileSync(path.join(tmp, "docs/doc-3.md"), "# CONCURRENT DOC 3\n");
-    git(tmp, ["add", "docs/doc-3.md"]);
-    git(tmp, ["commit", "--quiet", "-m", "concurrent advance"]);
-    return git(tmp, ["rev-parse", "HEAD"]).trim();
-  })();
-  assert.notEqual(secondCommitTree, baseSha);
+  // Real concurrent remote advance: move origin/main in bare repo right after sourceSha resolution
+  const concurrentClone = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-concurrent-"));
+  t.after(() => fs.rmSync(concurrentClone, { recursive: true, force: true }));
+  git(concurrentClone, ["clone", "--quiet", "-b", "main", bare, "."]);
+  git(concurrentClone, ["config", "user.name", "Concurrent"]);
+  git(concurrentClone, ["config", "user.email", "c@example.invalid"]);
+  fs.writeFileSync(path.join(concurrentClone, "docs/doc-3.md"), "# CONCURRENT DOC 3\n");
+  git(concurrentClone, ["add", "docs/doc-3.md"]);
+  git(concurrentClone, ["commit", "--quiet", "-m", "concurrent advance"]);
+  const secondSha = git(concurrentClone, ["rev-parse", "HEAD"]).trim();
+  assert.notEqual(secondSha, baseSha);
 
-  const customRunGit = (repoRoot, args, opts) => {
-    if (args[0] === "rev-parse" && args[1] === "origin/main") {
-      revParseCalls += 1;
-      return `${baseSha}\n`;
+  let advancedRemote = false;
+  const concurrentRunGit = (repoRoot, args, opts) => {
+    const out = execFileSync(gitExecutable(), args, {
+      cwd: repoRoot,
+      encoding: opts && "encoding" in opts ? opts.encoding : "utf8",
+      maxBuffer: 32 * 1024 * 1024,
+    });
+    if (args[0] === "rev-parse" && args[1] === "origin/main" && !advancedRemote) {
+      advancedRemote = true;
+      git(concurrentClone, ["push", "--quiet", "origin", "main"]);
+      git(root, ["fetch", "--quiet", "origin", "main"]);
+      assert.equal(git(bare, ["rev-parse", "refs/heads/main"]).trim(), secondSha);
+      assert.equal(git(root, ["rev-parse", "origin/main"]).trim(), secondSha);
     }
-    return execFileSync(gitExecutable(), args, { cwd: repoRoot, encoding: opts && "encoding" in opts ? opts.encoding : "utf8", maxBuffer: 32 * 1024 * 1024 });
+    return out;
   };
-  const pinned = exportChatgptSources({ repositoryRoot: root, fetchRemote: false, runGit: customRunGit });
-  assert.equal(revParseCalls, 1);
+  const pinned = exportChatgptSources({ repositoryRoot: root, remoteRef: "origin/main", fetchRemote: false, runGit: concurrentRunGit });
+  assert.equal(advancedRemote, true);
   assert.equal(pinned.sourceSha, baseSha);
   assert.equal(inflateZipEntries(fs.readFileSync(pinned.zipPath)).get("DOC_3.md").toString("utf8"), "# Document 3\nContenu UTF-8 éàù.\n");
+
+  // Subsequent export picks up the new origin/main SHA cleanly
+  const afterAdvance = exportChatgptSources({ repositoryRoot: root, remoteRef: "origin/main", fetchRemote: true });
+  assert.equal(afterAdvance.sourceSha, secondSha);
+  assert.equal(inflateZipEntries(fs.readFileSync(afterAdvance.zipPath)).get("DOC_3.md").toString("utf8"), "# CONCURRENT DOC 3\n");
 
   // Missing blob fails explicitly and leaves no partial output in a fresh directory
   const failOutDir = "artifacts/chatgpt-fail-out";
@@ -276,4 +318,68 @@ test("CLI execution succeeds with --no-fetch --ref=HEAD --json and fails cleanly
   // Non-regression of existing ZIP producer
   const sampleZip = createQualityIndexZip([{ name: "a.txt", data: Buffer.from("ok") }]);
   assert.deepEqual(qualityIndexZipEntryNames(sampleZip), ["a.txt"]);
+
+  // CLI text output (non-json) and error branches (missing CHATGPT.md, invalid SHA)
+  const textOut = execFileSync(process.execPath, [
+    path.resolve(process.cwd(), "scripts/dev/export-chatgpt-sources.mjs"),
+    "--no-fetch",
+    "--ref=HEAD",
+  ], { cwd: process.cwd(), encoding: "utf8" });
+  assert.match(textOut, /SOURCE_SHA: [0-9a-f]{40}/);
+  assert.match(textOut, /EXPORTED_FILES: 22/);
+
+  assert.throws(
+    () => exportChatgptSources({
+      repositoryRoot: process.cwd(),
+      fetchRemote: false,
+      runGit: () => "not-a-sha\n",
+    }),
+    /INVALID_SHA/
+  );
+  assert.throws(
+    () => exportChatgptSources({
+      repositoryRoot: process.cwd(),
+      fetchRemote: false,
+      runGit: (_r, args) => {
+        if (args[0] === "rev-parse" && args[1] === "--short=9") return "123456789\n";
+        if (args[0] === "rev-parse") return `${"a".repeat(40)}\n`;
+        throw new Error("missing blob");
+      },
+    }),
+    /MISSING_CHATGPT_MD/
+  );
+});
+
+test("export refuses symlinked output/target and never overwrites foreign files via predictable temp symlinks", (t) => {
+  const { root } = createFixtureRepo(t);
+  const foreignFile = path.join(root, "foreign-secret.txt");
+  fs.writeFileSync(foreignFile, "DO_NOT_OVERWRITE\n");
+
+  const outDir = path.join(root, "artifacts/chatgpt-sources");
+  fs.mkdirSync(outDir, { recursive: true });
+  const shortSha = git(root, ["rev-parse", "--short=9", "HEAD"]).trim();
+  const zipFilename = `CleanMyMap-ChatGPT-Sources-${shortSha}.zip`;
+  const predictableTmp = path.join(outDir, `${zipFilename}.${process.pid}.tmp`);
+
+  // Pre-existing predictable temp symlink must not be followed or overwrite foreignFile
+  let symlinkSupported = true;
+  try {
+    fs.symlinkSync(foreignFile, predictableTmp);
+  } catch {
+    symlinkSupported = false;
+  }
+
+  const exported = exportChatgptSources({ repositoryRoot: root, remoteRef: "HEAD", fetchRemote: false });
+  assert.equal(fs.readFileSync(foreignFile, "utf8"), "DO_NOT_OVERWRITE\n");
+  assert.equal(fs.lstatSync(exported.zipPath).isSymbolicLink(), false);
+
+  if (symlinkSupported) {
+    fs.rmSync(exported.zipPath, { force: true });
+    fs.symlinkSync(foreignFile, exported.zipPath);
+    assert.throws(
+      () => exportChatgptSources({ repositoryRoot: root, remoteRef: "HEAD", fetchRemote: false }),
+      /UNSAFE_TARGET_SYMLINK/
+    );
+    assert.equal(fs.readFileSync(foreignFile, "utf8"), "DO_NOT_OVERWRITE\n");
+  }
 });
