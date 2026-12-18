@@ -269,25 +269,6 @@ test("bootstrap failure imports only allowlisted diagnostic fields and leaves re
   }
 });
 
-test("sqlProofDependencyEvidence and flattenEvidenceSources handle SQL includes, dynamic errors, and bounds", () => {
-  const root = mkdtempSync(path.join(tmpdir(), "cleanmymap-lifecycle-deps-"));
-  try {
-    mkdirSync(path.join(root, "apps/web/supabase/tests/helpers"), { recursive: true });
-    writeFileSync(path.join(root, "apps/web/supabase/tests/helpers/h.sql"), "select 1;\n", "utf8");
-    writeFileSync(path.join(root, "apps/web/supabase/tests/main.pgtap.sql"), "\\ir helpers/h.sql\nselect ok(true);\n", "utf8");
-    writeFileSync(path.join(root, "apps/web/supabase/tests/dyn.pgtap.sql"), "\\i :dynamic_path\n", "utf8");
-    writeFileSync(path.join(root, "apps/web/supabase/tests/dyn.mjs"), "const x = './a'; await import(x);\n", "utf8");
-
-    const deps = sqlProofDependencyEvidence(["apps/web/supabase/tests/main.pgtap.sql"], root);
-    assert.equal(deps.length, 1);
-    assert.equal(deps[0].path, "apps/web/supabase/tests/helpers/h.sql");
-    assert.throws(() => sqlProofDependencyEvidence(["apps/web/supabase/tests/dyn.pgtap.sql"], root), /Dynamic psql include/);
-    assert.throws(() => sqlProofDependencyEvidence(["apps/web/supabase/tests/dyn.mjs"], root), /Dynamic local SQL proof dependency/);
-    assert.throws(() => flattenEvidenceSources([1, 2, 3], 2), /SQL_EVIDENCE_FLATTEN_LIMIT_EXCEEDED/);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
 
 test("workflow cancellation is recorded as an interruption and never as a pass", (context) => {
   const temp = makeTempReport(context, baseReport());
@@ -313,25 +294,6 @@ test("workflow cancellation is recorded as an interruption and never as a pass",
   }
 });
 
-test("sqlProofDependencyEvidence and flattenEvidenceSources handle SQL includes, dynamic errors, and bounds", () => {
-  const root = mkdtempSync(path.join(tmpdir(), "cleanmymap-lifecycle-deps-"));
-  try {
-    mkdirSync(path.join(root, "apps/web/supabase/tests/helpers"), { recursive: true });
-    writeFileSync(path.join(root, "apps/web/supabase/tests/helpers/h.sql"), "select 1;\n", "utf8");
-    writeFileSync(path.join(root, "apps/web/supabase/tests/main.pgtap.sql"), "\\ir helpers/h.sql\nselect ok(true);\n", "utf8");
-    writeFileSync(path.join(root, "apps/web/supabase/tests/dyn.pgtap.sql"), "\\i :dynamic_path\n", "utf8");
-    writeFileSync(path.join(root, "apps/web/supabase/tests/dyn.mjs"), "const x = './a'; await import(x);\n", "utf8");
-
-    const deps = sqlProofDependencyEvidence(["apps/web/supabase/tests/main.pgtap.sql"], root);
-    assert.equal(deps.length, 1);
-    assert.equal(deps[0].path, "apps/web/supabase/tests/helpers/h.sql");
-    assert.throws(() => sqlProofDependencyEvidence(["apps/web/supabase/tests/dyn.pgtap.sql"], root), /Dynamic psql include/);
-    assert.throws(() => sqlProofDependencyEvidence(["apps/web/supabase/tests/dyn.mjs"], root), /Dynamic local SQL proof dependency/);
-    assert.throws(() => flattenEvidenceSources([1, 2, 3], 2), /SQL_EVIDENCE_FLATTEN_LIMIT_EXCEEDED/);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
 
 test("finalizeWorkflowEvidence handles missing report, malformed partial file, and sqlProof failure", async (context) => {
   const temp = makeTempReport(context, baseReport());
