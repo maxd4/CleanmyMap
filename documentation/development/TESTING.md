@@ -38,9 +38,14 @@ npm run test:scripts -- <fichier-ou-motif>
 ```
 
 Pour accélérer les boucles `DEVELOPMENT` sans dupliquer les contrôles :
-- `npm run checks:changed:quick` et `npm run checks:staged:quick` valident rapidement la surface modifiée ou indexée sans lancer le build complet ni l'intégralité des suites ;
-- `npm run discover:related-tests` (sur un graphe d'imports vérifié) et la sélection `DEVELOPMENT` de `npm run test:scripts` ne retiennent que les tests liés par imports ou ressources littérales (`readFileSync`/JSON), avec repli automatique sur la suite complète si le graphe est incomplet ;
-- en cas d'échec SQL éphémère, `run-supabase-sql-proof.mjs` émet un résumé borné et expurgé de tous les échecs (`SUPABASE_SQL_FAILURE[...]`) et `validation-investigation-state.mjs` impose une hypothèse causale distincte après deux échecs de même signature.
+- `npm run checks:changed:quick` et `npm run checks:staged:quick` valident rapidement la surface modifiée ou
+  indexée sans lancer le build complet ni l'intégralité des suites ;
+- `npm run discover:related-tests` (sur un graphe d'imports vérifié) et la sélection `DEVELOPMENT` de
+  `npm run test:scripts` ne retiennent que les tests liés par imports ou ressources littérales
+  (`readFileSync`/JSON), avec repli automatique sur la suite complète si le graphe est incomplet ;
+- en cas d'échec SQL éphémère, `run-supabase-sql-proof.mjs` émet un résumé borné et expurgé de tous les échecs
+  (`SUPABASE_SQL_FAILURE[...]`) et `validation-investigation-state.mjs` impose une hypothèse causale distincte
+  après deux échecs de même signature.
 
 Tout lot conforme est commité et poussé immédiatement sur `main`. Les hooks
 bloquent les invariants critiques et les risques directement introduits; les
@@ -54,55 +59,20 @@ du SHA publié; aucun pipeline DEPLOY local ne le conditionne.
 
 ### Suspension temporaire des campagnes E2E
 
-Du 13 décembre 2026 au 13 mars 2027 inclus, `scripts/ci/e2e-campaign-policy.mjs`
-suspend les campagnes E2E applicatives automatiques et manuelles, y compris
-les scénarios ciblés et relances. Le plan indique `SUSPENDED / NOT_RUN`.
-Une demande explicite du propriétaire portant sur les E2E est nécessaire pour
-une exception, y compris en `FULL` ou `RELEASE`. Le dispatch exige une
-référence à cette demande et vérifie l'identité du propriétaire du dépôt.
-En local, l'autorisation doit être fournie par le propriétaire dans
-`CMM_E2E_OWNER_AUTHORIZATION` avec sa référence. Les agents ne doivent jamais
-la créer eux-mêmes ni contourner la suspension par une autre commande ou
-campagne. La règle expire après le 13 mars 2027 UTC et les suites reprennent
-automatiquement.
+La suspension et ses exceptions sont définies par [AGENTS.md](../../AGENTS.md) R03 et
+`scripts/ci/e2e-campaign-policy.mjs` . Elle couvre dispatchs, scénarios ciblés et relances. L'autorisation
+propriétaire explicite utilise `CMM_E2E_OWNER_AUTHORIZATION` en local. Ne jamais la créer ni contourner la
+suspension.
 
-Cette suspension ne désactive pas typecheck, ESLint, build, tests unitaires ou
-métier ciblés, audits CodeQL/sécurité/gouvernance, preuves PostgreSQL/RLS/RPC/
-concurrence/intégrité des migrations, portabilité des scripts ni tests
-SPOGOMI indépendants de Playwright. Les changements sensibles gardent leurs
-preuves comportementales adaptées au risque. Une obligation E2E ne doit plus
-être ajoutée systématiquement aux critères de clôture des lots de développement.
-Privilégier des tests unitaires, comportementaux et d'intégration rapides qui
-exercent les transitions, refus et cas limites du périmètre, en respectant la
-politique de couverture existante. Les preuves E2E complémentaires ne bloquent
-ni commit, ni push, ni convergence Supabase, ni clôture d'un lot DEVELOPMENT.
-Conserver tout `FAIL` réellement observé et distinguer sa réception différée
-de l'état `SUSPENDED / NOT_RUN` des campagnes non exécutées.
+Conserver les échecs observés et le statut `SUSPENDED / NOT_RUN` des campagnes non exécutées. Les preuves
+PostgreSQL/RLS, concurrence, sécurité et SPOGOMI indépendantes de Playwright restent applicables. Pour la
+réception runtime par fichier et la suspension V8, suivre
+[testing-quality-coverage.md](./testing-quality-coverage.md#corrections-runtime-apres-revue-de-commits) .
 
-Toute création ou modification runtime ou de tests (y compris suite à une revue
-de commits, quel que soit l'agent) suit la boucle obligatoire de tests, de
-maîtrise de la duplication, les objectifs de réception par fichier et le compte
-rendu complet définis dans
-[`testing-quality-coverage.md`](./testing-quality-coverage.md#corrections-runtime-apres-revue-de-commits)
-et contrôlables via `npm run check:reception` et
-`npm run audit:quality -- coverage-duplication`. L'enforcement V8 global reste
-suspendu pour la publication Git (`COVERAGE_ENFORCEMENT_SUSPENDED = true`, sans
-nouveau hook bloquant), mais la réception `TERMINÉ` / `réceptionné` reste
-interdite tant que les cibles de couverture, l'absence de nouveaux tests
-identiques ou clones injustifiés et les preuves ne sont pas atteintes (verdict
-`PARTIEL`). Les changements exclusivement documentaires ne nécessitent pas de
-tests runtime artificiels.
-
-Les preuves `PASS`, `FAIL`, `BLOCKED`, `PENDING` et `NOT_RUN` restent
-identifiables. Une preuve absente ou non exécutée n'est pas un succès. En cas
-d'échec, lire d'abord le diagnostic compact, isoler la cause et relancer
-uniquement après un changement pertinent ou une nouvelle hypothèse qui peut
-modifier le résultat. Une preuve complémentaire `BLOCKED`, `PENDING` ou
-`NOT_RUN` ne retarde pas à elle seule le commit ou le push; les protections
-impératives restent celles des hooks et du publisher canonique. Pour toute
-preuve manquante, rapporter son statut, la cause concrète, les contrôles
-effectués et la preuve restant à obtenir. Préserver les fichiers dirty
-étrangers.
+Les statuts et la réutilisation des preuves suivent [AGENTS.md](../../AGENTS.md) R03 et
+[validation-execution-guardrails.md](./validation-execution-guardrails.md) . Un échec pertinent exige un
+diagnostic avant relance. Les preuves complémentaires indisponibles ne bloquent pas à elles seules la
+publication.
 
 ### Publisher Git et intégrité des candidats
 
@@ -414,37 +384,14 @@ canoniques de justification.
 
 ### Mesure de couverture runtime informative pendant la suspension
 
-Les rapports V8/Cobertura éventuellement produits pour les fichiers runtime
-instrumentables restent non bloquants pour la publication Git (`git commit`,
-`npm run publish:main`, `FULL` ou `RELEASE`) tant que
-`COVERAGE_ENFORCEMENT_SUSPENDED = true`. En revanche, pour la **réception**
-d'un lot runtime, les cibles nominales par fichier (Web, Mobile, Node et Python)
-et la tolérance maximale de 5 points (non cumulée) sont obligatoires : un lot
-sous cible ou sans preuve discriminante reste `PARTIEL` via
-`npm run check:reception`. Cette suspension ne dispense jamais des tests
-comportementaux d'invariants critiques de sécurité, d'autorisation, d'intégrité
-des données et de persistance. Les seuils de risque sont définis dans
-[`testing-quality-coverage.md`](./testing-quality-coverage.md). Le périmètre est
-dérivé du diff Git exact base→candidat par `coverage-publication.mjs` ou
-`reception-gate.mjs`. Un résultat global moyen ne masque pas un fichier observé
-sous cible dans le rapport. Les preuves PostgreSQL/RLS, concurrence et E2E
-restent indépendantes de V8.
+Les cibles par fichier, la tolérance, les preuves et la suspension sont définies dans
+[testing-quality-coverage.md](./testing-quality-coverage.md) . Les invariants PostgreSQL/RLS et concurrence
+exigent leurs propres preuves.
 
-Pour choisir un lot de tests, consulter le catalogue fonctionnel généré depuis
-les rapports d'audit et le graphe architectural existants :
-`npm run report:quality-index -- --zones --index=<index.json> --json` ne lance
-ni Vitest ni V8. Filtrer avec `--runtime`, `--domain`, `--subdomain` ou
-`--zone`. Une mesure Web volontaire exige `--measure --base-ref=<SHA>` et une
-zone unique ; elle vérifie l'index et le worktree exacts, puis mesure seulement
-les fichiers runtime et les tests consommateurs liés. Elle atteste
-`coverage-final.json` sans appeler le gate ni lever la suspension. Un chantier
-d'amélioration des tests suit la boucle : zone cohérente → contrats et
-déficits → scénarios métier manquants → tests comportementaux → mesure ciblée
-→ comparaison avant/après → publication du lot attribué. Ne pas grouper des
-fichiers sans responsabilité commune pour augmenter un taux agrégé. Les
-compteurs sont agrégés depuis les numérateurs et dénominateurs ; les éléments
-non couverts gardent leurs localisations Istanbul lorsque leur hash est
-attesté. Voir [`testing-quality-coverage.md`](./testing-quality-coverage.md).
+Pour sélectionner une zone Web, consulter le catalogue avec
+`npm run report:quality-index -- --zones --index=<index.json> --json` et les filtres `--runtime` , `--domain`
+, `--subdomain` ou `--zone` . La mesure volontaire exige `--measure --base-ref=<SHA>` et une zone unique.
+Comparer les compteurs avant/après sur des périmètres compatibles, sans modifier les seuils ou exclusions.
 
 ### Échecs et relances
 

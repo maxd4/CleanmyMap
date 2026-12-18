@@ -1,8 +1,10 @@
 # Gouvernance locale — `scripts`
 
-Appliquer le [contrat de défaillance bornée](../documentation/operations/platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources) aux scripts et contrôles. Borner aussi leurs diagnostics, processus enfants et reprises.
+Appliquer le
+[contrat de défaillance bornée](../documentation/operations/platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources)
+aux scripts et contrôles. Borner aussi leurs diagnostics, processus enfants et reprises.
 
-Héritage : gouvernance racine → ce périmètre scripts. Ce fichier concerne les
+`AGENTS.md` est l'owner unique du workflow général (R01–R06). Héritage : gouvernance racine → ce périmètre scripts. Ce fichier concerne les
 contrôles, audits, helpers CI, nettoyage, données, design, développement,
 médias et rapports présents sous `scripts/`.
 
@@ -85,173 +87,28 @@ par le gate ciblé canonique de `AGENTS.md`.
 
 ## Mécanismes Git et validation
 
-`AGENTS.md` est l'owner unique du workflow général (R01–R06). Ce fichier
-précise les mécanismes propres aux scripts et hooks.
+[AGENTS.md](../AGENTS.md) R05 porte les règles universelles de publication, d'attribution et de réconciliation. Les mécanismes propres aux scripts restent les suivants.
 
-Une demande explicite « publie tout le worktree » autorise l'intégration des
-modifications manuelles préexistantes destinées au dépôt après inventaire et
-inspection de leurs hunks staged, unstaged et untracked. Cette exception au
-traitement usuel des changements non committés étrangers exige un patch exact
-dans l'index isolé et une nouvelle intention authentique préparée avant le
-commit; elle ne crée aucune attribution historique. Les snapshots `UNKNOWN_PREEXISTING`,
-les protections multi-writer, hooks, contrôles de sécurité et le publisher
-canonique restent obligatoires. Les documents `CANDIDAT`/`PLAN` restent à leur
-statut documentaire et leur publication ne vaut ni validation ni promotion en
-`CURRENT`.
+- Distinguer `WORKTREE_LIVE`, `STAGED`, `COMMITTED_SNAPSHOT`, `PUSH_CANDIDATE` et `DYNAMIC_CANDIDATE`. Réutiliser une preuve uniquement si ses entrées correspondent.
+- `run_validation_mode --auto-publish` exige `--candidate-patch-file` avec les seuls hunks attribués et
+  `--candidate-file` avec leurs chemins exacts. Construire l'index isolé depuis `HEAD` . Le patch seul ne
+  prouve pas l'attribution.
+- Inventorier avec `--no-renames` et construire les patches `--binary --full-index` pour conserver modes, octets et deux chemins des renommages.
+- `publish-commit-attribution.mjs` , `remote-commit-attribution.mjs` et `publish-main.mjs` vérifient
+  intentions et attestations. Le circuit distant lie base, arbre, chemins, scope et preuves dans une paire
+  intention/candidat linéaire. Les objets Git prouvent l'attribution, pas l'exécution des tests. Les mises à
+  jour distantes restent conditionnelles au SHA attendu et au fast-forward sans force, selon R05.
+- Avant une récupération d'index, utiliser le snapshot vérifié du publisher, marqué `UNKNOWN_PREEXISTING` .
+  Toute réconciliation ciblée exige des entrées stables et les preuves de chemins correspondantes. L'exception
+  de reconstruction d'une chaîne non publiée suit
+  [UNPUBLISHED_CHAIN_RECOVERY.md](ci/UNPUBLISHED_CHAIN_RECOVERY.md) .
+- Le verrou d'index attend au plus 120 secondes, avec intervalle de 40 à 500 ms. À acquisition, revérifier
+  refs, candidat et index. Ne réessayer que la contention explicite, sans supprimer un verrou étranger.
+- Les candidats documentaires durables utilisent `CANDIDATE.manifest.json` sous
+  `documentation/specs/<chantier>/` . Les validations restent sous `artifacts/validation/` . Pour les
+  campagnes longues et migrations sensibles, appliquer les contrats ci-dessous et
+  [TESTING.md](../documentation/development/TESTING.md) .
 
-- Les scopes `WORKTREE_LIVE`, `STAGED`, `COMMITTED_SNAPSHOT`,
-  `PUSH_CANDIDATE` et `DYNAMIC_CANDIDATE` identifient des contenus distincts;
-  une preuve n'est réutilisable que si les entrées pertinentes correspondent.
-- Préserver les fichiers, hunks et index staged étrangers. Le candidat est
-  reconstruit dans un index isolé depuis `HEAD` (`GIT_INDEX_FILE`) par application du
-  patch attribué; les hooks vérifient le scope et l'attestation exacts.
-  `run_validation_mode --auto-publish` exige `--candidate-patch-file` contenant
-  uniquement les hunks du lot; `--candidate-file` doit énumérer exactement les
-  chemins réels de ce patch. Le fichier patch est une entrée locale, pas une
-  preuve d'attribution à lui seul : il doit être construit à partir des
-  modifications prévues après inspection des changements préexistants.
-- Les inventaires de chemins utilisent `--no-renames` afin qu’un renommage
-  soit explicitement représenté par la suppression du chemin source et la
-  création du chemin destination. Construire les patches avec `--binary
-  --full-index`; ils préservent les octets et les modes des binaires. Les
-  créations, suppressions et deux côtés de renommage restent tous dans le
-  scope et l’attestation du candidat.
-- Un lot fonctionnel conforme est commité et poussé immédiatement. Les hooks
-  bloquent les invariants de sécurité/intégrité et les risques directs du lot;
-  tests exhaustifs, coverage V8 et audits qualité non critiques sont transférés
-  à la CI. Aucun contrôle ne peut contourner secrets, AuthN/AuthZ, RLS,
-  intégrité, syntaxe SQL sensible ou protection Git.
-- Le publisher `npm run publish:main` synchronise `origin/main`, puis ne pousse
-  qu'un préfixe conforme. Chaque nouveau commit exige une intention préalable
-  liée aux parents, au périmètre, au patch, à l'arbre et aux preuves. Le
-  publisher et le hook pre-push vérifient une attestation cohérente; les faits
-  Git seuls et une provenance enregistrée après commit ne suffisent pas.
-  Les déclencheurs obligatoires et la procédure de réconciliation sont définis
-  uniquement dans `AGENTS.md` R05; invoquer ce même publisher à l'ouverture,
-  avant commit, après désynchronisation ou échec, et à la clôture. Après un
-  refus, rafraîchir `origin/main`, inventorier à nouveau les deux côtés et
-  traiter les causes résolubles avant une nouvelle tentative; conserver les
-  diagnostics des préfixes sans preuve suffisante. Ne pas ajouter de second
-  mécanisme de publication ni intégrer les changements non committés étrangers.
-  Aux mêmes déclencheurs, inventorier séparément les changements tracked,
-  staged, unstaged et untracked; attribuer les hunks au moyen des intentions et
-  manifestes existants, puis les classer selon `AGENTS.md` R05. Ne jamais
-  utiliser de staging global ni exiger un working tree globalement propre. En
-  clôture, comparer les hunks du lot aux objets commités et expliquer tout
-  résidu de sa portée. L'exception de reconstruction locale non publiée reste
-  définie dans `scripts/ci/UNPUBLISHED_CHAIN_RECOVERY.md`; elle n'autorise jamais
-  la réécriture de `origin/main` et repasse ensuite par `npm run publish:main`.
-  L'historique déjà sur `origin/main` est la transition explicite; ne pas le
-  réécrire. Un préfixe conforme indépendant peut être poussé sans propager un
-  commit non conforme, si cela ne requiert pas de réécriture.
-- À chaque prompt, noter `SESSION_START_SHA`, la portée attribuée par intention
-  et attestation, et la `STOP CONDITION`. Les commits publiés par réconciliation
-  restent hors du lot courant. Une avance étrangère ne relance aucun contrôle
-  coûteux par défaut; réutiliser les preuves dont les entrées ne changent pas et
-  répéter uniquement les contrôles invalidés. Une fois les commits attribués
-  atteignables depuis `origin/main`, une avance compatible ultérieure ne demande
-  pas un autre push. Les tentatives s'additionnent à l'échelle du prompt et des
-  invocations, selon `validation-investigation-state.mjs`; aucun retry identique
-  après épuisement sans cause nouvelle et vérifiée.
-- Le vérificateur `scripts/ci/remote-commit-attribution.mjs` partage le contrat
-  d'attribution avec `publish-commit-attribution.mjs` et `publish-main.mjs`.
-  Une contribution distante est une paire linéaire de commits : commit
-  d'intention sans changement de tree, enfant du SHA de base attendu, puis
-  commit candidat référant cette intention. Le payload lie SHA/tree de base,
-  tree et chemins candidats exacts, périmètre et état des preuves. Le vérificateur
-  rejette une preuve vide ou mal formée, un commit intercalé non attribué, une
-  base différente ou un SHA/tree/chemin divergent. Il établit l'intégrité de
-  l'attribution, pas la véracité d'une sortie de test. Rapporter séparément les
-  preuves locales, checks GitHub du SHA exact, preuves distantes et validations
-  `NOT_RUN`; ne jamais promouvoir un statut absent en `PASS`.
-- Le circuit distant n'est autorisé qu'à l'acteur GitHub authentifié déjà permis
-  par les protections. Les objets sont créés via Git Database API; `main` est mis
-  à jour par `updateRefs` GraphQL avec `beforeOid` égal au SHA courant attendu,
-  `afterOid` candidat et `force: false`. Refus de SHA, fast-forward ou ruleset
-  signifie relire et reconstruire depuis la nouvelle base ou s'arrêter. Ne pas
-  modifier les règles, contourner les checks, créer une branche de publication
-  ou ajouter un second publisher. À la réconciliation locale, vérifier les
-  paires distantes avant tout fast-forward/fusion; préserver le worktree et les
-  hunks étrangers et isoler les divergences incompatibles.
-- Avant toute écriture, relire la version actuelle, examiner les écarts à
-  `HEAD`, identifier le travail préexistant et vérifier l'empreinte avant
-  l'application ciblée. En cas de changement concurrent, relire et réappliquer
-  le seul patch prévu. Ne jamais restaurer une lecture, un SHA ou un candidat
-  ancien à l'aveugle. Une allowlist de chemins n'est pas une attribution; le
-  candidat comprend uniquement des modifications réelles attestées. Ne pas
-  prétendre contrôler les écritures d'éditeurs externes.
-- Avant toute récupération de hunks staged non attribués, y compris ceux créés
-  avant l'intention préalable, le publisher écrit et vérifie sous le registre
-  existant une copie immuable de l'index brut, du patch `--binary --full-index`
-  et des octets/modes worktree des chemins qui recouvrent le candidat. Une
-  évolution de l'index pendant la capture invalide l'opération. Le reçu porte
-  `UNKNOWN_PREEXISTING` et ne vaut jamais attribution ni preuve que le writer
-  est inactif. La reprise autonome utilise seulement ce reçu vérifié et une
-  réapplication sans conflit; sinon le candidat dépendant reste isolé, les
-  deux contributions sont conservées et les lots indépendants continuent.
-- Exception ciblée lorsqu'un prompt demande explicitement de résoudre des
-  suppressions staged conflictuelles depuis un snapshot : le publisher peut
-  réconcilier uniquement les chemins nommés du candidat si le snapshot est
-  vérifié, son parent est ancêtre du parent candidat, les chemins n'ont pas
-  changé entre les deux parents, et les entrées staged actuelles concordent
-  avec le snapshot. Il atteste les empreintes antérieures et synchronise ces
-  chemins sous le verrou d'index partagé; tout autre hunk reste inchangé.
-- Résoudre les obstacles de façon autonome : analyser un conflit ou un échec,
-  essayer les options compatibles, corriger la cause et relancer la preuve
-  ciblée. Un fichier dirty, un premier refus ou un problème local ne justifie
-  pas d'abandonner les lots indépendants; ne jamais affaiblir une protection ni
-  retirer une assertion pour obtenir artificiellement un PASS.
-  Ne jamais solliciter l'utilisateur pour identifier le propriétaire ou le
-  thread des hunks étrangers. Examiner les traces disponibles; leur identité
-  inconnue seule ne bloque pas la réconciliation. Préserver l'index partagé,
-  réappliquer les hunks compatibles dans l'index isolé et reconstruire/revalider
-  depuis la nouvelle base, avec au plus trois tentatives. Un conflit sémantique
-  irréductible isole seulement le candidat dépendant; conserver les deux
-  contributions, rapporter les chemins et diagnostics, puis poursuivre les
-  candidats indépendants.
-  Une contention temporaire d'index n'est pas un blocage définitif et ne
-  justifie jamais l'arrêt d'un lot. La sécurité, l'intégrité, la convergence
-  Git et l'achèvement de la publication priment sur la vitesse et l'économie de
-  tokens. Laisser le publisher atteindre son résultat terminal; les timeouts
-  des outils doivent couvrir les attentes bornées et les validations du
-  publisher. Ne pas interrompre un processus qui attend un verrou ou n'émet
-  momentanément aucune sortie; ne pas remplacer l'attente par une déclaration
-  d'impossibilité, une recommandation manuelle ou un bilan prématuré. Après
-  libération, reprendre la publication après revalidation du candidat et des
-  preuves. Après expiration, examiner réellement la contention et chercher une
-  résolution sûre; ne relancer que si les conditions ont évolué. Utiliser
-  `GIT_OPTIONAL_LOCKS=0` pour les lectures compatibles. Réserver les mutations
-  de l'index partagé et des références aux mécanismes canoniques coordonnés.
-  Ne pas interrompre un autre writer, supprimer son verrou, écraser ses
-  modifications ou demander son identité pour poursuivre un lot indépendant.
-  Ne pas terminer un chantier tant qu'un commit conforme et publiable attend;
-  `BLOCKED` n'est acceptable qu'après épuisement des récupérations applicables,
-  avec diagnostics et preuves observées. Aucune optimisation de temps, tokens
-  ou appels outils ne dispense de ces obligations.
-  L'acquisition du `index.lock` partagé attend au plus 120 secondes avec un
-  intervalle progressif de 40 à 500 ms. À l'acquisition, revérifier refs,
-  empreintes, candidat, attestations et hunks étrangers avant toute écriture.
-  Ne jamais supprimer un lock étranger dont le propriétaire n'est pas établi;
-  l'expiration doit distinguer contention persistante, propriétaire inconnu et
-  conflit sémantique. Une attente ne consomme pas le budget de reconstruction.
-  En réconciliation, réessayer uniquement les erreurs Git explicites de
-  contention d'index; les conflits de contenu restent des erreurs distinctes.
-- Les candidats durables restent décrits par un manifeste
-  `CANDIDATE.manifest.json` sous `documentation/specs/<chantier>/`; les sorties
-  de validation éphémères restent sous `artifacts/validation/`. Les empreintes
-  source/cible du manifeste établissent la provenance des candidats.
-- Les longues campagnes Playwright/SQL sont sérialisées par le runner existant.
-  Les validations DEVELOPMENT restent ciblées; `FULL` est réservé à une
-  demande explicite d'audit global. DEPLOY/RELEASE s'exécutent uniquement pour
-  une opération de déploiement ou release demandée.
-- L'enforcement V8 reste dans l'état défini par
-  `scripts/checks/coverage-policy.mjs`. Ne pas modifier seuils, exclusions ou
-  baselines pour obtenir un résultat vert.
-
-Le préflight Supabase distingue `ORDINARY`, `SENSITIVE` et `REVIEW_REQUIRED` à
-partir des instructions SQL exécutables. Une migration ordinaire compatible ne
-requiert pas un replay PostgreSQL complet; les changements touchant sécurité,
-RLS, intégrité ou concurrence gardent les preuves ciblées requises.
 ### LEGACY / COMPATIBILITY
 
 Les anciens noms `workspace:*`, `codex/*`, `publish/*`, les claims, locks,
@@ -263,69 +120,17 @@ guards CURRENT.
 
 ### Audits quality dans le checkout canonique
 
-`npm run audit:quality -- <mode>` peut démarrer dans un checkout dirty ou
-concurrent, avec des fichiers untracked, des commits locaux non publiés ou
-`HEAD != origin/main`. Le runner capture le SHA immédiatement, ne prend pas
-ces états comme une autorisation d'attribuer le worktree au SHA, et conserve
-dans chaque manifeste l'état initial, les changements observés, le statut de
-l'engine et sa provenance de lecture. Les engines qui lisent un arbre Git
-immuable portent `COMMITTED_SNAPSHOT`; ceux qui lisent le checkout courant
-portent `WORKTREE_LIVE`. Une évolution du dépôt pendant l'exécution produit
-une sortie informative ou en échec, jamais une suppression silencieuse des
-résultats.
+Le runner `npm run audit:quality -- <mode>` accepte un checkout dirty ou concurrent et capture `auditedHead` ,
+`runId` , l’état initial et la provenance `COMMITTED_SNAPSHOT` ou `WORKTREE_LIVE` . Les contrats des engines,
+artefacts et de rétention sont dans
+[testing-quality-audits.md](../documentation/development/testing-quality-audits.md) . Ne pas attribuer le
+worktree au SHA ni modifier automatiquement seuils, baselines ou justifications.
 
-Les exécutions utilisent un `runId` dans des noms de fichiers plats sous
-`artifacts/quality-audits/<SHA>/` :
-`<audit>--<runId>--{report,manifest}.json` et
-`<audit>--<runId>--summary.md`. Le mode `all` ajoute le même triplet avec
-`audit=all`. Le `runId` et l'écriture atomique empêchent deux audits parallèles
-de s'écraser. L'enregistrement et la lecture d'un marqueur d'exécution passent
-par le même verrou borné que l'inventaire, la migration et la rétention, ce qui
-empêche un démarrage de se glisser entre l'inventaire et une suppression. Un
-owner du même hôte dont le PID est démontré absent peut être récupéré ; les
-marqueurs anciens, ambigus ou invérifiables restent préservés avec diagnostic.
-Après chaque audit terminé, le runner conserve les trois SHA les plus récemment
-exécutés et, en complément, le SHA du dernier run `all` complet et valide
-identifiable par ses manifestes, son rapport agrégé et son résumé. Ce dernier
-run peut avoir un verdict `FAIL` et sa provenance reste informative ; les
-auxiliaires présents sont pris en compte sans imposer une liste liée à une
-version donnée du runner. Le plafond normal est donc de trois ou quatre SHA,
-hors SHA encore actifs ou ambigus. Le runner migre les variantes legacy
-reconnues sans supprimer un fichier inconnu, un lien symbolique ou une archive.
-Les informations de provenance et les résultats auxiliaires restent descriptifs
-et non bloquants pour ce runner : ils ne constituent pas une preuve de candidat
-publié et aucun audit ne modifie automatiquement une baseline, une
-justification ou un seuil.
+Le préflight Supabase classe les instructions SQL exécutables en `ORDINARY` , `SENSITIVE` ou `REVIEW_REQUIRED`
+. Une migration ordinaire compatible ne requiert pas de replay complet ; sécurité, RLS, intégrité et
+concurrence gardent leurs preuves ciblées.
 
-`ui-density` est un auxiliaire du même runner. Il lit uniquement le snapshot Git
-du SHA audité, dans les scopes `apps/web/src` ou `apps/mobile`, et écrit son
-rapport non bloquant au triplet standard. Ses proxies TypeScript/JSX ne
-constituent pas une mesure du rendu ; toute évolution de ses exclusions,
-heuristiques, champs ou artefacts doit conserver les gates historiques,
-`all`, le Quality Index et la rétention des rapports.
-
-Pour `all`, les projections `quality-index--<runId>--{index.json,summary.md,bundle.zip}`
-restent dans le dossier SHA et sont des artefacts système reconnus par le même
-inventaire uniquement lorsqu'un manifeste `all` valide du même SHA et du même
-`runId` les rattache au run. Une projection orpheline, comme un rapport ou
-résumé classique sans manifeste correspondant, rend le SHA ambigu : aucune
-preuve du dossier ne doit alors être migrée ou supprimée, et le diagnostic doit
-identifier l'artefact concerné. Les projections valides sont supprimées avec
-le dossier lorsqu'il sort des trois versions conservées et n'est pas le SHA du
-dernier `all` complet protégé. Aucun ZIP système n'est stocké hors de ce
-périmètre ; les fichiers externes, noms inconnus, preuves ambiguës et
-suppressions incertaines restent préservés avec un diagnostic explicite. Une
-rétention différée par verrou ou protection active ne modifie pas la limite de
-référence et expose son état (`LOCK_ACTIVE`, owner ambigu ou `DELETE_FAILED`)
-au caller.
-
-Le mode `all` ajoute aussi, dans le rapport agrégé et la projection consolidée,
-une dimension documentaire non bloquante calculée sur les fichiers Markdown et
-MDX suivis par Git du SHA audité. Elle mesure lignes, octets, titres, sections,
-liens internes et cycle de vie explicitement attesté ; elle n'applique pas les
-seuils du code TypeScript et ne modifie aucun document inspecté. Un ancien run
-dont le rapport agrégé ne contient pas cette dimension reste `NOT_MEASURED` en
-projection offline.
+Les contrôles Git des scripts distinguent les portées suivantes.
 
 - les contrôles manuels de changements peuvent utiliser la portée `WORKTREE` :
   c’est l’état partagé et évolutif du checkout, qui peut inclure le dirty state
@@ -441,19 +246,8 @@ projection offline.
 
 ## Modes de validation
 
-- `DEVELOPMENT` est la voie courante : lancer les tests et contrôles ciblés
-  nécessaires au changement; `checks:development` reste disponible si plusieurs
-  familles sont touchées ou si le risque le justifie.
-- `FULL` lance l'audit global uniquement à la demande explicite. Il ne conditionne
-  ni le développement, ni le commit, ni la publication Git ordinaire.
-- Les déploiements Production utilisent l'API Git native de Vercel depuis un
-  SHA publié, selon le runbook Vercel. Ne pas exécuter un build local, un
-  candidat dynamique ou le pipeline DEPLOY pour créer un deployment.
+`DEVELOPMENT` utilise les contrôles ciblés ; `checks:development` est disponible pour plusieurs familles. `FULL` exige une demande explicite et ne conditionne pas le push ordinaire. Les déploiements Production suivent le runbook Vercel depuis un SHA publié, sans pipeline DEPLOY local. [AGENTS.md](../AGENTS.md) R03 et R05 régissent les statuts, la réutilisation des preuves et les protections.
 
-Les profils ne dispensent jamais des contrôles de sécurité et d'intégrité
-applicables. Réutiliser une preuve exacte lorsqu'elle couvre le candidat et que
-ses entrées restent inchangées. Les rapports et états `PENDING`, `FAIL`,
-`BLOCKED` ou `NOT_RUN` ne sont pas des succès.
 ### Qualification et priorité des familles jscpd
 
 Lire les deux occurrences CURRENT et regrouper les fingerprints par
@@ -520,166 +314,38 @@ concernée échoue, la condition d’arrêt reste non satisfaite.
 
 ## Nettoyage et mutations
 
-- un cleanup destructif exige une provenance démontrée, une cible explicite et
-  un périmètre vérifié ;
-- conserver les artefacts utiles et les chantiers parallèles ; ne jamais
-  nettoyer ou réinitialiser une zone étrangère ;
-- ne pas transformer un diagnostic, un rapport ou un dry-run en preuve de
-  mutation appliquée ;
-- respecter les options et garde-fous propres à chaque script avant toute
-  opération distante.
+Une mutation distante exige une autorisation et les garde-fous du script. Un nettoyage destructif exige
+provenance démontrée, cible explicite et périmètre vérifié. Préserver preuves référencées, chemins suivis,
+liens ambigus, owners inconnus et travaux concurrents. Un dry-run ne prouve aucune mutation.
 
-Les artefacts générés doivent rester dans les emplacements prévus par le
-script ou dans les dossiers techniques existants, jamais à la racine par
-commodité.
+`npm run artifacts:inventory -- --retained-candidates` inspecte métadonnées et liens sans les suivre.
+`npm run artifacts:clean` est un dry-run ; `npm run artifacts:clean -- --apply` ne retire que les candidates
+éligibles après contrôle du marqueur, propriétaire et enfants absents, références, chemins et empreinte
+inchangés. Le verrou `artifacts/.lifecycle.lock` protège la récupération. Les liens sont retirés comme entrées
+sans parcourir leur cible. Les preuves de qualité, publication, duplication, backups et exports restent sous
+leurs owners.
 
-`npm run artifacts:inventory` parcourt uniquement les métadonnées sous
-`artifacts/`, ignore les liens sans les suivre, déduplique les identités de
-fichier disponibles et signale les volumes logiques et uniques, provenance,
-SHA/runId détectables, propriétaires et diagnostics. `npm run artifacts:clean`
-est en dry-run ; `npm run artifacts:clean -- --apply` supprime les candidates
-éphémères seulement si leur marqueur complet concorde avec famille, clé, dépôt
-et chemin, si le propriétaire local et tous ses enfants sont absents, si les
-chemins sont sûrs et non suivis, et si l'empreinte n'a pas changé. Les builds
-Next reconnus par un `tsconfig` généré ou un layout `.next/dev` strictement
-allowlisté sont supprimés après confirmation sous verrou qu'aucun serveur
-Playwright/Next n'est actif ; une erreur ou un état processus inconnu préserve
-les cibles. Une racine contenant des liens est éligible seulement si leur
-chemin et leur cible concordent avec la provenance enregistrée ; le retrait
-supprime l'entrée du lien sans parcourir sa cible. Le verrou
-`artifacts/.lifecycle.lock` protège aussi l'identité
-réobservée d'un verrou périmé avant sa récupération. Les liens, jonctions,
-liens sans provenance vérifiable, preuves référencées, owners inconnus, backups
-et exports restent préservés.
-Les hooks n'exécutent pas ce scan récursif.
+Les résidus temporaires marqués sont rééligibles après 24 h, les logs et rapports Playwright bruts après 7
+jours et diagnostics compacts après 30 jours. Les références illisibles, marqueurs invalides ou suppressions
+incertaines préservent les cibles avec diagnostic. Les familles et budgets sont définis ci-dessous et dans
+[TESTING.md](../documentation/development/TESTING.md) .
 
-L'inventaire en lecture seule `npm run artifacts:inventory --
---retained-candidates` énumère tous les runs prepush et Playwright par volume
-décroissant, avec taille logique/unique, âge, état owner/enfants, références,
-état de provenance des liens et cause exacte de conservation. Les marqueurs
-invalides distinguent l'erreur de lecture, le JSON invalide et chaque champ de
-validation rejeté. Les diagnostics ne sont pas tronqués. L'inventaire inspecte
-les liens avec `lstat`/`readlink` et ne suit jamais les jonctions vers leurs
-dépendances.
-
-Rétention opérationnelle : les candidates et builds isolés sont nettoyés en fin
-d'exécution ; un résidu marqué est rééligible après 24 h, vérification de son
-owner et de ses enfants, relecture des références, des chemins suivis et d'une
-empreinte incluant les liens. Le retrait récursif ne suit jamais les liens :
-il retire uniquement les entrées de lien contenues dans la racine temporaire
-marquée, sans toucher leurs cibles. Les runs sans marqueur, owners inconnus,
-références illisibles et chemins suivis restent conservés. Les rapports bruts Playwright et logs
-ordinaires ciblés expirent après 7 jours ; les diagnostics compacts après 30
-jours. Le reporter Playwright, la fermeture du serveur de validation, le
-producteur de logs bornés et `artifacts:clean -- --apply` déclenchent le même
-nettoyage. Les logs ordinaires limités aux fichiers `.log` racine, `logs/` et
-`qa/` expirent ; les sorties `validation/`, CI, backups et exports restent
-hors de cette règle générale. Avant mutation, il vérifie les références des manifests de preuve,
-les chemins suivis, les liens, l'activité et l'empreinte. La politique
-quality-audits reste gérée par son owner canonique. Les archives de coverage-
-publication et duplication-publication ne sont candidates à la rétention qu'avec
-un manifeste validé par le contrat complet du producteur, aucun chemin suivi
-par Git, aucun lien ni référence, un âge d'au moins
-30 jours et hors SHA courant ; les trois SHA les plus récents par famille
-restent conservés. Pour la couverture, la preuve validée doit aussi appartenir
-au dossier SHA examiné ; une preuve réutilisable d'un autre SHA ne suffit pas.
-Toute preuve mal formée ou structure inconnue reste protégée.
-Backups, exports, références ambiguës et provenance inconnue restent aussi
-protégés. Le volume visé est ≤3 Gio hors preuves protégées et sorties actives.
-Le budget est contraignant : le runner attend l'acquisition du verrou de
-campagne, exécute ensuite le cleaner canonique et réobserve le volume avant
-toute matérialisation ; il bloque au-delà de 10 Gio inactifs ou sous 15 Gio libres.
-Une découverte Playwright --list ne nettoie pas et ne matérialise pas de candidate.
-Au-delà de 3 Gio inactifs il signale le dépassement sans supprimer de preuve.
-Les materializations dynamiques sont surveillées : plafond de 10 Gio par run
-et arrêt contrôlé dès que l'espace libre passe sous 3 Gio. Les candidats
-abandonnés gardent le délai minimal de 24 h. Ces seuils sont partagés depuis
-`candidate-lifecycle.mjs`; les familles visibles sont toutes sorties par
-l'inventaire, sans troncature des lignes de volume. Une référence trop grande,
-illisible ou ambiguë bloque la suppression. Les outputs Playwright/logs bruts
-expirent après 7 jours et diagnostics compacts après 30 jours. Les résultats
-et rapports HTML Playwright sont redirigés dans la racine éphémère dédiée ; le
-moniteur couvre cette racine entière, y compris builds Next.js, rapports,
-résultats et dépendances isolées. L'owner quality-audits conserve les 3 SHA
-récents et les preuves complètes/actives. Les runs Playwright écrivent chacun sous un identifiant d'exécution dédié ; le
-collecteur de logs borne une capture à 32 Mio au maximum (les producteurs
-existants utilisent 4 ou 8 Mio).
-Backups, exports, preuves liées, owners actifs ou inconnus et travaux
-concurrents restent protégés.
-
-Validation locale des scripts lorsque les tests associés existent : commencer
-par lancer directement le fichier de test associé s'il est autonome (`node
---test <fichier.test.mjs>`, avec les options Node propres au fichier) ou la
-commande ciblée canonique du script. Utiliser `npm run test:scripts` pour une
-itération locale complète uniquement lorsque le runner, sa découverte,
-l'ordonnancement ou un harness partagé est modifié, qu'une validation complète
-est explicitement demandée, ou qu'un risque transversal démontré exige la suite.
-Avant cette suite, vérifier son
-coût, l'état mutable du worktree et ses dépendances exclusives. Un résultat
-obtenu sur un worktree mouvant n'est pas une preuve du candidat immuable ;
-après une modification, relancer d'abord les tests exacts affectés. Ne pas
-annoncer le runner complet comme PASS si un échec reste présent. Cette boucle
-locale ne remplace ni ne saute un contrôle complet rendu obligatoire par un
-hook, le publisher canonique ou la CI.
-
-```bash
-node --test scripts/ci/select-e2e-sql-plan.test.mjs
-```
+La validation ciblée utilise `node --test <fichier.test.mjs>` avec les options du script. Réserver
+`npm run test:scripts` à une modification du runner, de la découverte, de l’ordonnancement ou du harness
+partagé, à une demande explicite ou à un risque transversal démontré. Vérifier coût, état mutable et
+dépendances exclusives ; une preuve sur worktree mouvant ne vaut pas preuve du candidat.
 
 ## Récupération exceptionnelle d'une chaîne locale non publiable
 
-La reconstruction d'historique est autorisée uniquement pour une chaîne
-strictement non publiée dont chaque contribution est démontrée par une
-intention pré-commit enregistrée et dont la base est `origin/main`. Toute
-demande d'implémentation ou de publication porte l'autorisation permanente du
-propriétaire pour cette récupération contrôlée : après un manifeste stable et un
-`--dry-run` qui démontre le rejeu exact, poursuivre sans confirmation
-supplémentaire. Cette autorisation ne crée pas de preuve d'attribution. Le mécanisme
-exécutable canonique est `npm run recover:unpublished-chain -- --manifest=<json>`
-(`--dry-run` pour l'inspection sans écriture de référence ni de provenance).
-Le manifeste d'entrée énumère la base distante attendue, le `HEAD` local attendu,
-et les SHA/intention d'origine des commits dans leur ordre parent-enfant.
+Toute demande d'implémentation ou de publication porte l'autorisation permanente du propriétaire pour la récupération contrôlée, sous réserve d’un manifeste stable et d’un rejeu exact vérifié par dry-run.
 
-Avant toute reconstruction, le mécanisme prend le verrou de finalisation et le
-verrou exclusif de l'index. Il refuse une branche autre que `main`, une chaîne
-non linéaire, un `HEAD` ou `origin/main` mouvant, une intention absente ou
-ambiguë, un patch dont les chemins diffèrent de l'intention, ou un conflit au
-replay. Il écrit sous `.git/cleanmymap-commit-attribution/unpublished-chain-recoveries/`
-un backup vérifiable comprenant les commits d'origine par ref dédiée, les
-intentions, attestations, patches binaires, l'index brut, patches staged et
-worktree, ainsi que les octets et modes des entrées locales affectées. Le
-manifeste et les empreintes des payloads sont vérifiés avant poursuite; ce
-répertoire Git commun est hors de la rétention des artefacts de validation.
-
-Chaque commit reconstruit reçoit une nouvelle intention avant sa création et
-un trailer valide avant attestation. Une intention historique exactement
-enregistrée peut prouver un patch préparé sur un ancêtre plus ancien seulement
-si cet ancêtre est vérifié, les chemins correspondent au commit d'origine et
-le patch s'applique sans conflit sur le parent réel et produit exactement le
-tree du commit d'origine. Si le tree de l'intention correspond au commit mais
-que son patch depuis l'ancêtre contient des changements déjà hérités, seule la
-delta parent/tree réellement portée par le commit peut être rejouée, et
-uniquement si ses chemins sont exactement ceux de l'intention; les deux patches
-sont sauvegardés et qualifiés séparément. Les attestations anciennes
-divergentes sont préservées comme données historiques mais ne sont pas acceptées
-comme preuve.
-Le mécanisme vérifie l'équivalence du tree final, l'empreinte inchangée de
-l'index/worktree, et la stabilité de `origin/main`, puis met à jour `main` par
-`update-ref` avec l'ancien SHA comme valeur attendue. Une interruption avant
-cette comparaison laisse `main` intact et conserve le backup pour diagnostic.
-
-En cas d'évolution concurrente ou d'échec transitoire, actualiser les refs,
-réinventorier l'index et le worktree, reconstruire le manifeste depuis le dernier
-état réconcilié et refaire le dry-run. Ne pas répéter un conflit déterministe
-sans changement d'entrée, mais ne pas clore partiellement au seul premier échec
-transitoire. La récupération ne s'applique jamais à un commit déjà publié.
-
-Cette exception ne s'applique jamais à un commit déjà contenu dans
-`origin/main`; aucun push forcé, amend, rebase distant, trailer fabriqué,
-attestation rétroactive ou contournement du publisher n'est permis. Après
-récupération, les validations applicables sont réexécutées et la publication
-reste exclusivement `npm run publish:main`, qui revalide les attestations et
-le fast-forward.
+Suivre [UNPUBLISHED_CHAIN_RECOVERY.md](ci/UNPUBLISHED_CHAIN_RECOVERY.md) et [AGENTS.md](../AGENTS.md) R05.
+Seule la chaîne locale strictement non publiée, linéaire et attribuable est récupérable via
+`npm run recover:unpublished-chain -- --manifest=<json>` . Vérifier le manifeste stable et `--dry-run` avant
+mutation. Préserver les empreintes des commits, intentions, attestations, patches, index et worktree dans le backup vérifié. Le
+rejeu exige des intentions nouvelles préalables, un arbre final équivalent et une mise à jour CAS locale.
+Publier ensuite uniquement par `npm run publish:main` , sans force ni réécriture distante. En cas de conflit,
+conserver les preuves et isoler la chaîne.
 
 ## Contrat de quotas par famille (artifacts v2)
 

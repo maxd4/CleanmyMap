@@ -2,7 +2,7 @@
 
 > Module associé à [testing-quality.md](./testing-quality.md). Statut : `CURRENT` — provenance et preuves d'audit.
 
-### Audits qualité et artefacts locaux
+## Audits qualité et artefacts locaux
 
 Le runner borné `scripts/audits/run-quality-audit.mjs` orchestre les engines
 existants sans recopier leurs algorithmes :
@@ -37,7 +37,7 @@ puis agrège l'architecture et la documentation ; il n'inclut pas encore
 `coverage-duplication`. Le catalogue de modes du runner reste la référence
 pour les commandes effectivement disponibles.
 
-### Convergence des audits et intégrité des périmètres (PLAN)
+## Convergence des audits et intégrité des périmètres (PLAN)
 
 Cette section définit la cible en cours de réalisation ; elle ne décrit pas
 des commandes déjà disponibles ni une réception acquise.
@@ -126,7 +126,7 @@ La cible devient CURRENT uniquement lorsque les producteurs, profils,
 attestations et tests correspondants sont vérifiés. Les performances sont
 mesurées de bout en bout, y compris le stockage et la préparation.
 
-### Exécution et artefacts actuels (CURRENT)
+## Exécution et artefacts actuels (CURRENT)
 
 Pour diagnostiquer la mémoire d'une exécution complète, définir
 `CMM_QUALITY_AUDIT_MEMORY=1`. Le runner échantillonne le RSS, le heap et la
@@ -158,39 +158,23 @@ ne constitue pas une preuve de publication ni une attestation de propreté du
 checkout.
 
 Les artefacts locaux régénérables sont écrits sous
-`artifacts/quality-audits/<auditedHead>/` avec les noms plats
-`<audit>--<runId>--manifest.json`, `<audit>--<runId>--report.json` et
-`<audit>--<runId>--summary.md` : `manifest.json`
-contient la provenance, le statut et l’identité du run, `report.json`
-conserve le résultat brut de la gate et `summary.md` en est la projection
-lisible. Le mode `all` ajoute le même triplet avec `audit=all`. Aucun
-sous-dossier d’exécution ou de moteur n’est créé. Le `runId`, l’écriture
-atomique et le même verrou de rétention coordonne l’enregistrement des
-marqueurs avec l’inventaire, la migration et la suppression ; un démarrage ne
-peut donc pas se glisser entre le dernier contrôle d’inactivité et une
-suppression. Un marqueur dont l’owner du même hôte est démontré absent peut
-être récupéré ; l’ancienneté seule ne suffit jamais et les owners ambigus ou
-invérifiables sont préservés avec diagnostic. Après chaque audit, le runner
-classe les SHA par `generatedAt`, migre les variantes legacy reconnues et
-conserve les trois SHA les plus récents, ainsi que, en complément, le SHA du
-dernier run `all` complet et valide identifiable par ses manifestes, son rapport
-agrégé et son résumé. Un run `all` terminé avec un verdict `FAIL` reste
-éligible ; aucune provenance particulière ni liste fixe d'auxiliaires n'est
-exigée. Le plafond normal est donc de trois ou quatre SHA hors exécutions
-actives ou ambiguës. Le résultat de rétention expose additivement l'identité
-protégée (`auditedHead`, `runId`, `generatedAt`) du dernier `all`, lorsqu'il
-existe. Les fichiers inconnus, liens symboliques, collisions et archives sont
-préservés avec un diagnostic explicite. Le radar
-exige les cinq manifestes et rapports du même `runId` et du même `auditedHead`,
-en privilégiant le run complet et le plus récent ; en l’absence de rapport
-cohérent, il conserve `NOT_MEASURED`. Ces artefacts ne sont pas versionnés et
-ne sont pas une source de
-vérité ; les baselines, justifications et seuils des engines restent les
-seules sources normatives. Un audit local ne remplace pas
-une preuve `PUSH_CANDIDATE` ou FULL, et aucune baseline ou justification n’est
-mise à jour automatiquement. `attentionRequired: false` signifie qu’aucun
-delta top-heavy ni REVIEW non qualifié nécessitant une nouvelle analyse n’a
-été observé, pas que la dette historique de fichiers volumineux est absente.
+
+Sous `artifacts/quality-audits/<auditedHead>/`, les sorties plates sont liées au même `runId`.
+
+| Artefact | Contenu |
+| --- | --- |
+| `<audit>--<runId>--manifest.json` | Provenance, statut, identité du run |
+| `<audit>--<runId>--report.json` | Résultat brut de la gate |
+| `<audit>--<runId>--summary.md` | Projection lisible |
+| `quality-index--<runId>--{index.json,summary.md,bundle.zip}` | Projection du run all, liée à son manifeste valide |
+
+Le verrou borné commun coordonne marqueurs, inventaire, migration et rétention. Seul un owner du même hôte
+démontré absent est récupérable. Conserver les trois SHA récents et le dernier all complet, même FAIL ; les
+propriétaires ambigus, liens, collisions, archives ou projections orphelines protègent le SHA entier avec
+diagnostic. Aucun ZIP système hors dossier SHA. Le radar exige les cinq manifestes et rapports du même
+SHA/runId, sinon NOT_MEASURED. Une sortie locale ne prouve pas PUSH_CANDIDATE/FULL ; aucun audit ne modifie
+les baselines, seuils ou justifications. `attentionRequired: false` ne prouve pas l’absence de dette
+historique.
 
 Les audits auxiliaires restent non bloquants et ne modifient pas les verdicts
 des cinq gates historiques. `maintainability` distingue la complexité
@@ -562,7 +546,9 @@ npm run report:quality-index -- --offline --sha=<SHA> --run-id=<runId>
 npm run report:quality-index -- --offline --sha=<SHA> --run-id=<runId> --bundle
 ```
 
-Pour consulter en lecture seule un Quality Index volumineux par streaming (sans charger le JSON intégral en mémoire ni transmettre l'index complet dans un contexte agent), `quality-index--<runId>--summary.md` débute par une **synthèse exécutive** (< 5 000 tokens estimés) suivie du CLI `--query` :
+Pour consulter en lecture seule un Quality Index volumineux par streaming (sans charger le JSON intégral en
+mémoire ni transmettre l'index complet dans un contexte agent), `quality-index--<runId>--summary.md` débute
+par une **synthèse exécutive** (< 5 000 tokens estimés) suivie du CLI `--query` :
 
 ```bash
 npm run report:quality-index -- --query --index=<quality-index.json> --audit=complexity --origin=new --page=1 --limit=25
@@ -570,7 +556,10 @@ npm run report:quality-index -- --query --index=<quality-index.json> --runtime=w
 npm run report:quality-index -- --query --index=<quality-index.json> --view=groups|coverage|testability|maintainability|evolution --page=1 --limit=25
 ```
 
-Les filtres combinables couvrent `--audit`, `--category`, `--runtime`, `--domain`, `--file`, `--dir`, `--function`, `--severity`, `--status`, `--origin=new|historical`, `--group`, `--with-relations`, `--view`, `--page`, `--limit` et `--json`. Toute page tronquée indique explicitement `PAGINATED_TRUNCATED` et les compteurs globaux.
+Les filtres combinables couvrent `--audit` , `--category` , `--runtime` , `--domain` , `--file` , `--dir` ,
+`--function` , `--severity` , `--status` , `--origin=new|historical` , `--group` , `--with-relations` ,
+`--view` , `--page` , `--limit` et `--json` . Toute page tronquée indique explicitement `PAGINATED_TRUNCATED`
+et les compteurs globaux.
 
 Le mode `--offline` lit exclusivement les cinq rapports de gate, les rapports
 auxiliaires présents (`maintainability`, `type-safety`, `hotspots`,
@@ -583,20 +572,13 @@ Il ne relit pas le HEAD courant, ne recalcule aucune métrique et ne ratifie
 aucune baseline. Il refuse uniquement les mélanges d'identité, de SHA, de
 runId, de verdicts ou les rapports incomplets. Le `--bundle` écrit un ZIP dans le même dossier avec
 les trente-six fichiers originaux d'un run complet et les deux projections, chemins plats
-préservés, sans écraser un fichier existant. Les contrôles de rétention
-reconnaissent ces trois artefacts de projection sans les confondre avec les
-triplets des engines uniquement lorsqu'un manifeste `all` valide du même SHA
-et du même `runId` les rattache au run : ils sont alors stockés dans le dossier
-SHA et suivent la suppression atomique de ce SHA lorsqu'il sort des trois
-versions conservées et n'est pas le dernier `all` complet protégé. Une
-projection orpheline, ou un rapport/résumé classique
-sans manifeste correspondant, rend l'inventaire ambigu ; le SHA entier est
-préservé, sans suppression partielle, avec le chemin de l'artefact dans le
-diagnostic. Aucun ZIP système n'est stocké hors des dossiers SHA ; un éventuel
-fichier extérieur ou artefact de nom inconnu reste préservé et diagnostiqué,
-sans nettoyage implicite. Un verrou actif, un owner ambigu, une collision ou
-une suppression incertaine conserve l'artefact et expose un diagnostic explicite
-(`LOCK_ACTIVE`, `ACTIVE_MARKER_AMBIGUOUS_PRESERVED` ou `DELETE_FAILED`).
+préservés, sans écraser un fichier existant. Pour `all` , les projections
+`quality-index--<runId>--{index.json,summary.md,bundle.zip}` sont reconnues uniquement avec un manifeste `all`
+valide du même SHA/runId. Une projection orpheline ou un rapport sans manifeste protège le SHA entier avec
+diagnostic. Aucun ZIP système hors du dossier SHA. Les noms inconnus, liens, références ambiguës, owners
+actifs ou suppressions incertaines restent préservés (`LOCK_ACTIVE`, `ACTIVE_MARKER_AMBIGUOUS_PRESERVED` ,
+`DELETE_FAILED` ). Les projections valides suivent la rétention des trois SHA récents et du dernier `all`
+complet, même FAIL.
 
 Le résultat du runner expose séparément `projectionStatus` et l'erreur exacte ;
 la CLI affiche `QUALITY_AUDIT_PROJECTION_STATUS` et
@@ -679,7 +661,7 @@ absente, périmée ou produite depuis un worktree non propre reste
 `EVIDENCE_UNVERIFIED` et ne signifie ni couverture nulle ni mesure exécutée.
 Les références historiques non rejouées sont `UNVERIFIABLE_HISTORICAL_REFERENCE`.
 
-### Évidence compacte des gates de qualité
+## Évidence compacte des gates de qualité
 
 Le job CI `web-quality` écrit une projection JSON compacte après chaque gate,
 dans `artifacts/ci/quality-evidence/<gate>/`. Cette projection est produite à partir du
@@ -698,30 +680,16 @@ bruts temporaires de jscpd restent supprimés par leur owner et ne sont pas
 publiés systématiquement. Les gates restent indépendants : la production de
 l'évidence et du résumé ne neutralise jamais leur code de sortie bloquant.
 
-### Protocole des campagnes de correction d'audits
+## Protocole des campagnes de correction d'audits
 
-Ce protocole s'applique à tous les audits sans dupliquer les règles racine ni
-imposer une validation exhaustive disproportionnée :
-
-- **Avant chaque lot** : identifier le SHA courant et la provenance des
-  rapports ; vérifier que les findings historiques sont toujours présents ;
-  distinguer findings actifs, résolus, justifiés, informatifs, périmés et non
-  mesurés ; croiser les audits pour regrouper les problèmes partageant une cause
-  racine ; identifier invariants métier, propriétaires canoniques, dépendances
-  et tests concernés.
-- **Pendant le lot** : corriger par responsabilité cohérente plutôt que par
-  ordre arbitraire des findings ; éviter les modifications concurrentes sur des
-  contrats communs dans le workflow `MAIN-ONLY / MULTI-WRITER COORDONNÉ` ;
-  valider progressivement de façon proportionnée et publier les lots
-  indépendants conformes ; interdire les remplacements automatisés massifs sans
-  vérification locale ; préserver les corrections acquises et éviter les
-  campagnes redondantes.
-- **Après chaque lot** : comparer les compteurs avant/après et contrôler les
-  audits connexes concernés ; vérifier références résiduelles et régressions
-  fonctionnelles ; ne pas confondre pagination exhaustive d'une projection et
-  exhaustivité des données sources ; vérifier que les findings disparus
-  correspondent à des corrections réelles ; conserver les preuves compatibles et
-  signaler précisément les blocages restants.
+- Avant le lot, vérifier SHA, provenance et findings actifs, résolus, justifiés, informatifs, périmés ou non
+  mesurés. Regrouper les causes communes, owners, dépendances et tests.
+- Pendant le lot, corriger par responsabilité cohérente, valider progressivement selon
+  [AGENTS.md](../../AGENTS.md) R01–R05, préserver les travaux concurrents et éviter les remplacements massifs
+  sans vérification locale.
+- Après le lot, comparer les compteurs et audits concernés, vérifier références et régressions. Une projection
+  exhaustive ne prouve pas l'exhaustivité des sources. Conserver les preuves compatibles et qualifier les
+  blocages.
 
 Un `PASS` ou `attentionRequired=false` ne signifie pas automatiquement absence de
 dette historique ; inversement, un signal informatif ne justifie pas

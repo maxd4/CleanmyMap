@@ -271,229 +271,77 @@ métriques. Ils ne sont ni omis ni traités comme non concernés.
 
 ## Cartographie fonctionnelle des déficits
 
-Le rapport `coverage-final.json` (Istanbul, produit par V8/Vitest) complète le
-résumé et LCOV avec les compteurs et positions exacts des statements,
-fonctions et branches. Le rapport brut est lié par SHA-256 à
-`coverage-evidence.json` (schema 4) ; un rapport non attesté ou périmé ne
-fournit pas de localisations exploitables. Les statements ne sont jamais
-déduits des lignes. La valeur `0 %` reste distincte d'une métrique
-indisponible, d'un fichier absent du rapport, d'une preuve non vérifiée ou
-d'une preuve périmée.
+Le rapport `coverage-final.json` complète résumé et LCOV par les positions exactes Istanbul. Son SHA est lié à
+`coverage-evidence.json` schema 4. Ne jamais déduire les statements des lignes ni confondre 0 % avec une
+mesure absente ou périmée.
 
-Le quality index réutilise le graphe d'import architectural pour l'inventaire
-`runtime > domaine > sous-domaine > fichier > symbole/bloc`. Les compteurs
-agrégés sont additionnés avant le calcul du pourcentage. Les responsabilités
-Web et Mobile restent séparées ; les cibles Web proviennent de
-`coverage-policy.mjs`, et Mobile conserve sa politique globale indépendante.
-Un test direct commun à plusieurs fichiers apparaît comme groupe de contrat
-avec ses participants. Une dépendance partagée reste une dépendance et ne
-devient pas membre de chaque zone. Les relations ambiguës demeurent des
-relations, sans fusion de domaine inférée.
-Le catalogue expose aussi `testAttribution` : `COMPLETE` exige un graphe
-architectural vérifié pour le SHA de l'index et sans import interne non résolu ;
-`INCOMPLETE` et `UNVERIFIED` signifient qu'une liste vide de consommateurs ne
-prouve pas l'absence de tests. La mesure volontaire exécute toujours le
-sélecteur Vitest réel et échoue explicitement si aucun test consommateur ne
-peut être exécuté.
+Le quality index réutilise le graphe architectural `runtime > domaine > sous-domaine > fichier > symbole/bloc`
+. Additionner les compteurs avant le ratio, séparer Web et Mobile. Un test direct commun forme un groupe de
+contrat ; une dépendance partagée ne fusionne pas les zones. `testAttribution: COMPLETE` exige un graphe
+vérifié au SHA sans import interne non résolu ; `INCOMPLETE` et `UNVERIFIED` ne prouvent pas l’absence de
+tests.
 
-L'index qualité complet reste une projection des cinq rapports de gate, des
-rapports auxiliaires présents et de l'agrégat `all`. Son contrat de complétude
-ne change pas. Pour découvrir les zones sans exécuter `audit:quality all`, le
-producteur autonome réutilise l'inventaire Git, le graphe architectural exact
-et les rapports de couverture frais disponibles :
+Le catalogue autonome utilise inventaire Git, architecture et couverture fraîche, avec provenances `inventory`
+, `architecture` et `coverage` . Une source absente reste `NOT_MEASURED` . Le catalogue est informatif ;
+l’index complet conserve les cinq gates, auxiliaires présents et agrégat `all` .
 
-```bash
+~~~bash
 npm run report:quality-index -- --catalog --sha=<SHA> --output=artifacts/coverage-publication/<SHA>/web/zone-catalog.json --runtime=web
-```
-
-Le catalogue expose les provenances `inventory`, `architecture` et `coverage`.
-Une source absente ou non vérifiée reste explicitement indisponible ; les
-métriques sans rapport frais sont `NOT_MEASURED` et ne sont jamais reconstruites
-à partir d'un rapport partiel. Le catalogue est informatif et n'est pas un
-index qualité exhaustif.
-
-Après avoir produit un audit qualité qui inclut `coverage` et `architecture`,
-générer l'index offline complet puis consulter son catalogue sans lancer Vitest :
-
-```bash
 npm run report:quality-index -- --offline --sha=<SHA> --run-id=<runId>
-npm run report:quality-index -- --zones --index=artifacts/quality-audits/<SHA>/quality-index--<runId>--index.json --json
 npm run report:quality-index -- --zones --index=<index.json> --runtime=web --domain=components --subdomain=actions --zone=web:components:actions
-```
+~~~
 
-Une mesure volontaire ciblée est explicite et uniquement disponible pour le
-runtime Web. Elle vérifie l'index exact par rapport à `HEAD`, exige un
-arbre candidat propre, sélectionne les fichiers instrumentables de cette seule
-zone et exécute les tests consommateurs `vitest related`. Le fichier `--index`
-peut désigner soit l'index qualité complet, soit le catalogue autonome produit
-ci-dessus. Pour préserver un checkout partagé, lancer la mesure dans la matérialisation `DYNAMIC_CANDIDATE`
-du SHA exact. Le rapport V8 frais, le manifeste des tests réellement exécutés
-et `observation.json` sont alors conservés sous
-`artifacts/coverage-publication/<SHA>/web/zone-observations/<id>/`. Cette
-observation reste informative et n'exécute pas le gate de publication :
+La consultation ne lance aucun test. La mesure volontaire Web exige un index vérifié à HEAD, un candidat
+propre et une zone unique ; elle exécute les consommateurs `vitest related` , échoue sans test consommateur et
+conserve rapport, manifeste et observation sous
+`artifacts/coverage-publication/<SHA>/web/zone-observations/<id>/` . Elle reste informative, sans gate ni
+levée de suspension.
 
-```bash
+~~~bash
 npm run report:quality-index -- --zones --index=<index.json> --zone=web:components:actions --measure --base-ref=<SHA-complet>
-```
+~~~
 
-Cette observation volontaire ne change pas `COVERAGE_ENFORCEMENT_SUSPENDED`.
-La consultation ne déclenche aucune mesure ; après une mesure, relancer
-l'audit `coverage` et générer un nouvel index pour comparer les compteurs au
-même SHA et aux mêmes fichiers. Les domaines du graphe décrivent une
-classification architecturale existante, pas une preuve autonome de contrat
-métier ; les groupes de contrat ne sont fusionnés que lorsque le graphe
-montre un consommateur de test direct commun.
-Les fichiers non instrumentables restent documentés par le périmètre technique
-existant : tests et `__tests__`, déclarations `.d.ts`, fichiers générés, points
-d'entrée App Router (`page`, `layout`, `loading`, `error`, `not-found`,
-`robots`, `sitemap`, `template`, `default`) et fichiers de types purs
-explicitement listés. Un fichier n'est jamais exclu pour cause de faible
-couverture.
+Exclusions techniques : tests, `__tests__` , déclarations `.d.ts` , générés, types purs explicitement listés
+et entrées App Router (`page`, `layout` , `loading` , `error` , `not-found` , `robots` , `sitemap` ,
+`template` , `default` ). Aucune exclusion pour faible couverture.
 
-La photographie exhaustive la plus récente, générée depuis les rapports
-locaux disponibles et conservant les limites de provenance (observations non attestées
-`EVIDENCE_UNVERIFIED` / `OBSERVED_NOT_ATTESTED`), est publiée dans l'[audit de
-référence de couverture du 27 novembre 2026](../operations/audits/coverage-reference-2026-11-27.md),
-avec sa [matrice structurée par fichier](../operations/audits/coverage-reference-2026-11-27.json)
-et les métriques par module dans [`module-test-metrics.json`](../operations/audits/module-test-metrics.json).
-Les photographies historiques antérieures restent conservées à titre de
-référence ([26 octobre 2026](../operations/audits/coverage-reference-2026-10-26.md),
-[matrice 26 octobre 2026](../operations/audits/coverage-reference-2026-10-26.json) et
-[26 novembre 2026](../operations/audits/coverage-reference-2026-11-26.md)).
-Cet audit est un `SNAPSHOT` descriptif : il ne remplace ni cette politique, ni
-les baselines, ni une décision d'activation `ENFORCE`.
-
-Cette évolution incrémente l'empreinte de classification risque. Les rapports
-Web existants deviennent donc incompatibles jusqu'à une nouvelle mesure fiable,
-tandis que les baselines historiques et leurs domaines de compatibilité restent
-inchangés ; aucune baseline n'est relevée ou remplacée par ce correctif.
+Snapshots descriptifs : [27 novembre](../operations/audits/coverage-reference-2026-11-27.md) ,
+[matrice](../operations/audits/coverage-reference-2026-11-27.json) ,
+[métriques modules](../operations/audits/module-test-metrics.json) ,
+[26 octobre](../operations/audits/coverage-reference-2026-10-26.md) ,
+[matrice octobre](../operations/audits/coverage-reference-2026-10-26.json) ,
+[26 novembre](../operations/audits/coverage-reference-2026-11-26.md) . Les observations non attestées restent
+`EVIDENCE_UNVERIFIED` ou `OBSERVED_NOT_ATTESTED` . Une nouvelle empreinte de classification invalide les
+rapports incompatibles, sans changer les baselines.
 
 ### Classification P2-A — photographie du 27 octobre 2026
 
-La campagne P2-A a rejoué le classificateur canonique sur les 2 326 fichiers
-Web du snapshot `coverage-reference-2026-10-26.json`, dont 1 445 étaient
-`unclassified`. Les owners démontrés par les matrices de traçabilité, les
-contrats sécurité et les modules runtime ont été ajoutés dans l'ordre
-`security > api-persistence > business > ui-presentational`. Le résultat de la
-reclassification est :
-
-| Famille primaire | Fichiers après reclassification | Origine principalement qualifiée |
-| --- | ---: | --- |
-| `security` | 356 | chat, notifications, identité/account, admin, analytics, observabilité et langage d'autorisation |
-| `api-persistence` | 366 | services serveur, adapters externes, stores, modules de données et lecture des rapports communautaires |
-| `business` | 1 439 | actions, gamification, learning, SPOGOMI, rapports, pilotage, rubriques métier, dates et similarité |
-| `ui-presentational` | 165 | navigation, contenu, formatage, documentation et surfaces sans effet métier |
-| `unclassified` | 0 | aucune décision résiduelle dans ce snapshot |
-
-Les 1 445 fichiers initialement non classifiés reçoivent désormais une famille
-primaire ; aucun fichier n'est supprimé du corpus instrumentable et aucun
-fichier n'est compté dans deux familles. Les quatre décisions démontrées sont
-`domain-language.ts` → `security`, `civil-date.ts` → `business`,
-`report-events.ts` → `api-persistence` et `feedback-similarity.ts` →
-`business`.
-
-Cette reclassification change l'attribution et l'empreinte
-(`3c341077b40b736da099a047d87ba85dc6f668c0444f6021a5d1307410574bcd`) ; elle
-ne constitue pas un gain de couverture. Le snapshot historique du 26 octobre
-reste inchangé. Une couverture Web complète doit être régénérée sur le SHA
-exact du candidat après cette évolution de l'empreinte ; un rapport WORKTREE
-ou antérieur à cette reclassification ne constitue pas cette preuve.
+Reclassification de 1 445 fichiers auparavant non classifiés sur 2 326 fichiers Web. Aucun gain de couverture
+démontré ; empreinte de classification modifiée. Le snapshot du 26 octobre reste inchangé. Données historiques
+détaillées conservées dans Git au SHA `04ffefa182dfe77353b57b81ae6bd3e8966080ba` de ce document. Elles ne
+constituent ni une baseline courante ni une preuve de couverture actuelle.
 
 ### Photographie mesurée du 31 octobre 2026 — cible 80 %
 
-La mesure ci-dessous est rattachée au candidat
-`e99974f003c62def97073732f5591eaac69ba19d`, avec la méthode canonique et les
-rapports ignorés par Git. Le rapport d'audit reproductible est
-`artifacts/quality-audits/e99974f003c62def97073732f5591eaac69ba19d/coverage--7c71b018-4ba8-4a98-b2db-da6b4aef554f--report.json` ; son résumé est
-dans le même répertoire. Le moteur utilisé est
-`scripts/checks/check-coverage-insights.mjs`, invoqué par
-`npm run audit:quality -- coverage` ; aucun calcul de couverture monorepo n'est
-effectué. Les pourcentages sont calculés sur les compteurs `covered / total` et
-affichés à deux décimales ; le minimum supplémentaire est
-`max(0, ceil(0,80 × total) - covered)`.
-
-| Périmètre | Métrique | Couvert / total | Mesure | Écart à 80 % | Minimum supplémentaire | Preuve |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| Web | statements | 57 744 / 72 991 | 79,11 % | -0,89 pt | 649 | `MEASURED` |
-| Web | branches | 51 753 / 75 651 | 68,41 % | -11,59 pt | 8 768 | `MEASURED` |
-| Web | functions | 15 295 / 19 722 | 77,55 % | -2,45 pt | 483 | `MEASURED` |
-| Web | lines | 53 202 / 65 078 | 81,75 % | +1,75 pt | 0 | `MEASURED` |
-| Mobile | statements | 1 769 / 1 942 | 91,09 % | +11,09 pt | 0 | `MEASURED` |
-| Mobile | branches | 1 152 / 1 342 | 85,84 % | +5,84 pt | 0 | `MEASURED` |
-| Mobile | functions | 555 / 656 | 84,60 % | +4,60 pt | 0 | `MEASURED` |
-| Mobile | lines | 1 500 / 1 557 | 96,34 % | +16,34 pt | 0 | `MEASURED` |
-| Node | statements | 42 969 / 62 630 | 68,61 % | -11,39 pt | 7 135 | `DIAGNOSTIC_ONLY` |
-| Node | branches | 11 288 / 14 438 | 78,18 % | -1,82 pt | 263 | `DIAGNOSTIC_ONLY` |
-| Node | functions | 2 026 / 2 553 | 79,36 % | -0,64 pt | 17 | `DIAGNOSTIC_ONLY` |
-| Node | lines | 42 969 / 62 630 | 68,61 % | -11,39 pt | 7 135 | `DIAGNOSTIC_ONLY` |
-| Python | statements | — | `NOT_MEASURED` | — | — | Cobertura ne mesure pas cette métrique |
-| Python | branches | 562 / 766 | 73,37 % | -6,63 pt | 51 | `MEASURED` |
-| Python | functions | — | `NOT_MEASURED` | — | — | Cobertura ne publie pas cette métrique |
-| Python | lines | 2 451 / 2 883 | 85,02 % | +5,02 pt | 0 | `MEASURED` |
-
-Les compteurs Mobile proviennent de `apps/mobile/coverage/coverage-summary.json`;
-le provider affiche `96,33 %` pour les lignes, tandis que le ratio exact
-`1 500 / 1 557` arrondi à deux décimales donne `96,34 %`. Node a produit
-`scripts/coverage/coverage-summary.json`, mais `npm run test:coverage:node` a
-échoué sur trois contrats (`check-complexity-policy.test.mjs` deux fois et
-`generate-modularity-radar.test.mjs` une fois) : aucun rapport Node n'est donc
-attesté pour ce candidat et ses compteurs ne doivent pas être utilisés comme
-preuve d'intégration. Python a exécuté `137` tests et a produit
-`maintenance/python/coverage.xml`. Les preuves Web, Mobile et Python sont sous
-`artifacts/coverage-publication/<SHA>/<scope>/`.
-
-La suite Web exacte a exécuté `1 590` fichiers de test (`1` ignoré), soit
-`9 339` tests (`1` ignoré), avec `npm run test:coverage -w apps/web`. Elle a
-été exécutée après le commit Vercel `f664ed0d1`; les commits ultérieurs jusqu'à
-`e99974f` ne modifient que `scripts/checks/duplication-justifications.json`.
-La preuve finale a donc été recalculée et attestée pour `e99974f`, sans
-réutiliser un rapport Web d'un autre périmètre instrumenté. L'audit global reste
-`MIXED` tant que Node ne possède pas de preuve publiée.
+Photographie du SHA `e99974f003c62def97073732f5591eaac69ba19d` : Web et Mobile mesurés séparément, Node
+`DIAGNOSTIC_ONLY` après trois tests en échec, Python sans statements/functions. Rapports historiques non
+comparables à une mesure ciblée actuelle. Données historiques détaillées conservées dans Git au SHA
+`04ffefa182dfe77353b57b81ae6bd3e8966080ba` de ce document. Elles ne constituent ni une baseline courante ni
+une preuve de couverture actuelle.
 
 #### Déficits Web observés par fichier
 
-Le rapport d'audit contient la liste exhaustive des `2 405` fichiers Web, les
-compteurs par métrique, les fonctions `FN/FNDA` issues du LCOV et les lignes de
-branches non couvertes. Les premiers fichiers sous 80 %, classés par taux
-croissant, sont :
-
-| Métrique | Fichier | Domaine | Couvert / total | Taux | Non couvert | Indications LCOV / branches |
-| --- | --- | --- | ---: | ---: | ---: | --- |
-| Branches | `components/sections/rubriques/promotion-request-form.tsx` | `business` | 0 / 92 | 0 % | 92 | lignes 42, 53, 55, 60, 65, 86, 90, 95, 98, 100, 103, 115, 119, 123, 125, 142, 148, 164, 168, 173, 211, 215, 220, 231, 249, 252, 260, 267, 270, 278, 290, 301, 312, 315, 318, 323, 331, 341, 348, 350, 353, 360, 370 |
-| Branches | `components/sections/rubriques/trash-spotter-section.tsx` | `business` | 0 / 84 | 0 % | 84 | lignes 18, 19, 20, 23, 26, 27, 31, 32, 39 |
-| Branches | `components/chat/hooks/use-chat-shell-sidebar.ts` | `security` | 0 / 72 | 0 % | 72 | lignes 65, 77, 79–84, 113, 117, 123, 144, 146–151, 155, 157, 159, 167–174, 180–186, 190–191 |
-| Functions | `components/admin/creator-inbox-panel.tsx` | `security` | 0 / 28 | 0 % | 28 | `FNDA:0` pour les 28 fonctions du fichier |
-| Functions | `components/account/account-settings-editor.view.tsx` | `security` | 0 / 23 | 0 % | 23 | `FNDA:0` pour les 23 fonctions du fichier |
-| Statements | `components/chat/hooks/use-chat-state.ts` | `security` | 0 / 50 | 0 % | 50 | LCOV `DA` non exécutées |
-| Lines | `components/profil/use-impact-profile-actions.ts` | `security` | 0 / 39 | 0 % | 39 | LCOV `DA` non exécutées |
-
-Les noms de fonctions non exécutées restent ceux du LCOV, notamment
-`requestPublish`, `cancelPublication` et `confirmPublish` dans
-`use-before-action-workflow.ts`, `parseGeoJsonPolygon`, `parseGeoJsonMultiLine`
-et `downloadBlob` dans `actions-map-export.utils.ts`, ainsi que
-`useChatShellSidebar` dans `use-chat-shell-sidebar.ts`. Les lignes de branches
-et fonctions de tous les autres fichiers sont dans le rapport d'audit et dans
-`apps/web/coverage/lcov.info`; aucune liste partielle ci-dessus ne remplace
-l'inventaire exhaustif.
+Les localisations LCOV et dénominateurs détaillés appartiennent à la photographie historique. Utiliser les
+rapports frais pour sélectionner les branches réelles ; aucun taux agrégé ne remplace la preuve par fichier.
+Données historiques détaillées conservées dans Git au SHA `04ffefa182dfe77353b57b81ae6bd3e8966080ba` de ce
+document. Elles ne constituent ni une baseline courante ni une preuve de couverture actuelle.
 
 #### Classement du potentiel de traitement
 
-Ce classement est déterministe : branches non couvertes décroissantes, puis
-fonctions non couvertes, statements, lines et chemin. Il mesure un volume
-observé, pas un gain de test garanti.
-
-| Rang | Fichier | Domaine | Branches non couvertes | Fonctions non couvertes | Scénarios comportementaux à préparer |
-| ---: | --- | --- | ---: | ---: | --- |
-| 1 | `components/sections/rubriques/promotion-request-form.tsx` | `business` | 92 | 16 | validation, rôles, soumission, erreurs et reprise |
-| 2 | `components/sections/rubriques/trash-spotter-section.tsx` | `business` | 84 | 6 | états vide, données invalides, urgence et affichage |
-| 3 | `lib/actions/action-buddy.ts` | `business` | 81 | 2 | AuthZ, projection privée, conflits et erreurs DB |
-| 4 | `components/sections/rubriques/rejoindre-une-action.past-actions.tsx` | `business` | 80 | 10 | historique, pagination, claim et erreurs |
-| 5 | `components/sections/rubriques/community/action-needs-panel.tsx` | `business` | 79 | 11 | projection publique/privée, cache, états et absence de données |
-| 6 | `components/actions/map/export/actions-map-export.utils.ts` | `business` | 79 | 6 | GeoJSON polygon/multiline, données vides et téléchargement |
-| 7 | `lib/pdf-export/simple-pdf-primitives.ts` | `business` | 74 | 22 | nombres, métadonnées, couleurs et entrées malformées |
-| 8 | `components/chat/hooks/use-chat-shell-sidebar.ts` | `security` | 72 | 8 | AuthN/AuthZ, sélection, chargement, reprise et effets |
-| 9 | `components/actions/action-declaration/before/use-before-action-workflow.ts` | `business` | 71 | 11 | pré-actions, publication, annulation et transitions |
-| 10 | `components/spogomi/spogomi-admission-request-card.tsx` | `business` | 70 | 24 | modération, rôles, soumission, annulation et erreurs |
+Classement historique par branches non couvertes, fonctions, statements, lignes puis chemin. Il indique un
+volume observé sans garantir un gain. Données historiques détaillées conservées dans Git au SHA
+`04ffefa182dfe77353b57b81ae6bd3e8966080ba` de ce document. Elles ne constituent ni une baseline courante ni
+une preuve de couverture actuelle.
 
 #### Plan de campagnes vers 80 %
 
@@ -561,129 +409,34 @@ l'idempotence, la concurrence, les projections et l'absence d'effets indus.
 
 ### Règle d'exécution complète
 
-Un défaut corrigé, une suite existante passée, un commit publié ou une mesure
-ciblée ne clôturent pas à eux seuls un macro-lot. Après chaque correction, le
-lot revient à sa matrice pour :
-
-1. identifier les invariants et propriétaires encore non traités ;
-2. compléter les tests des autres chemins directement concernés ;
-3. exécuter les validations applicables et rattacher les résultats au candidat
-   mesuré ;
-4. mesurer à nouveau le même périmètre lorsque la couverture est un objectif ;
-5. vérifier la `STOP CONDITION` globale avant tout verdict `terminé`.
-
-Une publication intermédiaire peut être nécessaire pour isoler une correction,
-mais elle est alors rapportée comme étape partielle et non comme clôture du
-macro-lot.
+Revenir à la matrice après chaque correction, compléter les chemins et propriétaires encore non traités,
+exécuter les validations applicables et mesurer le même périmètre si la couverture est un objectif. Une
+publication intermédiaire reste partielle jusqu'à la STOP CONDITION globale.
 
 ### Tests à valeur métier
 
-Chaque invariant retenu doit être protégé par des assertions sur le résultat,
-les mutations, les effets secondaires et les données exposées. Les tests ne
-doivent pas seulement vérifier la présence d'un helper, d'un mock, d'un client
-privilégié ou d'un texte attendu. Sont interdits : les tests sans assertion
-comportementale pertinente, les mocks qui neutralisent précisément le
-comportement à vérifier, les snapshots actualisés sans analyse des différences,
-la suppression de scénarios négatifs, limites, erreurs ou concurrence pour
-simplifier les tests, ainsi que les tests redondants ou ajoutés uniquement pour
-augmenter un compteur.
-
-Pour une règle numérique, couvrir les limites pertinentes, notamment la valeur
-nulle ou absente, zéro observé, valeur négative, dénominateur absent et valeurs
-juste avant, sur et après le seuil lorsque ces états appartiennent au contrat.
-Pour une mutation, vérifier aussi le refus, l'absence d'écriture privilégiée,
-la reprise après erreur et l'idempotence lorsque ces propriétés sont requises.
+Les assertions portent sur résultats, mutations, effets et données exposées. Couvrir les refus, limites,
+erreurs, concurrence et idempotence applicables. Pour les règles numériques, distinguer valeur absente, zéro,
+négatif, dénominateur absent et valeurs autour du seuil. Pour les mutations, vérifier aussi l'absence
+d'écriture privilégiée après refus. Les mocks neutralisant le comportement, snapshots non analysés, scénarios
+supprimés et tests artificiels sont interdits.
 
 ### Mesure comparable et limites de preuve
 
-Lorsqu'une mesure avant/après est demandée ou disponible, elle utilise le même
-projet, le même périmètre, les mêmes exclusions, la même méthode et une
-provenance explicite. Le rapport conserve le SHA exact et les quatre métriques
-`covered / total` : statements, branches, functions et lines. Il distingue la
-couverture ciblée de la couverture globale et liste les fichiers et branches
-critiques encore insuffisamment exercés.
-
-Il est interdit de modifier une baseline, un seuil, un dénominateur ou une
-exclusion (y compris une exclusion d'instrumentation visant à masquer une
-couverture insuffisante) pour améliorer le résultat. Lorsqu'une amélioration de
-métrique est revendiquée, elle doit s'appuyer sur une comparaison avant/après
-sur des périmètres et configurations compatibles et respecter la suspension
-actuelle de l'enforcement V8. Une mesure ciblée ne remplace pas une mesure
-globale lorsque celle-ci fait partie de l'objectif. Rapportées explicitement,
-les situations `NOT_MEASURED`, `NOT_RUN`, `BLOCKED_*`, `FAIL` et
-`DB_SEMANTICS_NOT_EXECUTED` ne deviennent jamais un succès par défaut, ni une
-preuve absente, périmée ou partielle.
+Comparer même projet, périmètre, méthode, configuration et exclusions. Conserver SHA et quatre ratios
+`covered / total` par fichier, ainsi que les branches critiques non exercées. Une mesure ciblée ne remplace
+pas une mesure globale requise. `NOT_MEASURED` , `NOT_RUN` , `BLOCKED_*` , `FAIL` et
+`DB_SEMANTICS_NOT_EXECUTED` ne valent jamais PASS. Ne pas modifier baseline, seuil ou dénominateur pour
+améliorer un résultat.
 
 ### Clôture ciblée des lots Web et Mobile — 22 novembre 2026
 
-Les lots de tests publiés sur le `main` `e174cd88ffa8f23135ae4f86a500f98c9e50f192`
-comprennent les frontières d'accès aux actions (`e046996`), les transitions
-métier et la publication de rapports (`6d623eb`), le partage d'un rapport
-(`81cd574`) et la reprise/finalisation d'une mission Mobile (`e174cd8`). Les
-changements présents dans le worktree pour ce bilan ne modifient que cette
-source documentaire ; les autres modifications locales sont étrangères au lot.
-
-La validation Web `TARGETED` a exécuté les six suites propriétaires, soit
-101 tests : accès public, accès rétrospectif, API Mobile action, publication de
-rapport, service covoiturage et store des demandes de promotion. Les compteurs
-V8 concernent exactement les six owners ci-dessous, pas tout `apps/web/src` :
-
-| Owner Web | Branches initiales consignées | Statements finaux | Branches finales | Functions finales | Lines finales |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `api/actions/[actionId]/public/route.ts` | 38,88 % ; dénominateur initial non conservé | 21/30 | 8/18 | 1/1 | 21/30 |
-| `api/actions/[actionId]/retrospective/route-access.ts` | 0 % ; dénominateur initial non conservé | 17/17 | 19/19 | 2/2 | 17/17 |
-| `api/mobile/actions/[actionId]/route.ts` | 18/41 (43,90 %) | 42/51 | 27/41 | 6/8 | 36/41 |
-| `api/reports/generations/[id]/publication/route.ts` | 30/51 | 69/71 | 46/51 | 6/6 | 54/54 |
-| `lib/actions/action-rides-service.ts` | 36/115 | 141/143 | 109/115 | 29/29 | 113/113 |
-| `lib/admin/promotion-requests-store.ts` | 35/99 | 89/91 | 82/99 | 21/22 | 85/85 |
-
-Le total `TARGETED` Web est statements `379/403` (94,04 %), branches
-`291/343` (84,83 %), functions `65/68` (95,58 %) et lines `326/340`
-(95,88 %). Les rapports initiaux détaillés par statement, fonction et ligne
-n'ont pas tous été conservés ; ces métriques initiales sont donc
-`NOT_MEASURED`. Les taux initiaux de la route publique et de l'accès
-rétrospectif n'ont pas de dénominateur conservé. Plusieurs sources runtime ont
-évolué depuis les mesures historiques ; ce total ciblé n'est pas comparable à
-la photographie Web globale du 31 octobre. Il ne remplace pas une mesure Web
-globale, volontairement non exécutée dans cette clôture.
-
-Pour Mobile, la comparaison avant/après du lot de reprise est entre son parent
-publié `81cd5747147484ad5c297464b822fe1779773b2e` et le candidat
-`e174cd88ffa8f23135ae4f86a500f98c9e50f192`, sur le même scope V8, la même
-configuration et les mêmes dénominateurs :
-
-| Métrique Mobile | Initial | Final | Évolution des éléments couverts |
-| --- | ---: | ---: | ---: |
-| Statements | 2 486/2 779 (89,46 %) | 2 498/2 779 (89,88 %) | +12 |
-| Branches | 1 790/2 122 (84,35 %) | 1 799/2 122 (84,77 %) | +9 |
-| Functions | 682/798 (85,46 %) | 684/798 (85,71 %) | +2 |
-| Lines | 2 144/2 259 (94,91 %) | 2 153/2 259 (95,31 %) | +9 |
-
-La mesure finale Mobile a exécuté 402 tests dans 45 fichiers et satisfait le
-ratchet existant de 80 % sur les quatre métriques. Elle inclut toutefois cinq
-fichiers `tests/support` non nommés `.test.*` : `79` statements, `37` branches,
-`54` functions et `67` lines instrumentés. La configuration actuelle exclut
-les suites `.test.*`, `__tests__`, déclarations et vendor ; elle n'exclut pas
-ces helpers. Les nombres Mobile décrivent donc le périmètre effectivement
-instrumenté, helpers compris, sans correction artificielle du dénominateur.
-
-Des écarts restent visibles par owner malgré les agrégats conformes : les
-branches finales Web sont `8/18` sur l'API publique et `27/41` sur la route
-Mobile action. Côté Mobile, les fichiers de présentation
-`features/actions/action-create.tsx` et `features/account/account.tsx` restent
-sous 80 % respectivement en statements/functions (`68,85 %`/`64,15 %` et
-`82,35 %`/`78,46 %`). Ces valeurs sont des pistes résiduelles, pas des défauts
-runtime démontrés ; elles ne justifient ni changement de seuil, ni exclusion,
-ni assertion artificielle.
-
-Validations ciblées de clôture : `mobile:typecheck`, `mobile:test`
-(45 fichiers/402 tests), `mobile:security` (30/30), `mobile:lint` et
-`quality:mobile-coverage` passent. Le test comportemental Web du partage de
-rapport passe également (1 test). `expo-doctor` échoue à 20/21 sur le `main` :
-11 dépendances Expo ont des versions de patch antérieures à celles attendues
-par le SDK. Le contrôle Playwright `e2e/action-sharing.spec.ts` est `NOT_RUN` :
-il poste un message par `/api/chat` avec une fixture persistante et nécessite
-la lane Supabase éphémère autorisée.
+Bilan historique ciblé sur les commits `e046996` , `6d623eb` , `81cd574` et `e174cd8` . Web : 101 tests sur
+six owners, branches résiduelles 8/18 et 27/41. Mobile : 402 tests dans 45 fichiers, cinq helpers
+tests/support instrumentés ; deux écrans restaient sous 80 %. `expo-doctor` échouait à 20/21, le scénario E2E
+de partage était `NOT_RUN` . Les mesures avant/après et les limites sont conservées dans Git au SHA
+`04ffefa182dfe77353b57b81ae6bd3e8966080ba` de ce document. Ces résultats ciblés ne démontrent aucune
+couverture globale.
 
 ### Porte de clôture et livrable
 
@@ -719,307 +472,99 @@ d'un objectif de couverture plus large.
 
 ### Garde progressive et activation explicite
 
-Le moteur unique porte aussi `COVERAGE_ENFORCEMENT_POLICY`, versionné dans
-`scripts/checks/coverage-policy.mjs`. Chaque périmètre possède un état explicite
-:
+La politique `COVERAGE_ENFORCEMENT_POLICY` de `scripts/checks/coverage-policy.mjs` distingue `OBSERVE` et
+`ENFORCE` . Depuis le 29 novembre 2026, `COVERAGE_ENFORCEMENT_SUSPENDED = true` rend les mesures informatives
+pour tous les scopes. La reprise exige une instruction explicite, sans modification de seuil, baseline,
+exclusion ou ratchet. Les preuves comportementales et d’intégrité restent requises.
 
-**Suspension temporaire active depuis le 2026-11-29 :** la bascule unique
-`COVERAGE_ENFORCEMENT_SUSPENDED` dans `scripts/checks/coverage-policy.mjs`
-vaut `true` pendant la suspension et `false` pour restaurer l'enforcement
-configuré. Jusqu'à nouvel ordre,
-tous les états Web, Mobile, Node et Python sont informatifs pour tous les lots.
-Les mesures, rapports et objectifs nominaux restent disponibles sans être une
-condition de commit, publication, FULL ou RELEASE. Les tests comportementaux,
-les contrôles de sécurité/intégrité et les preuves PostgreSQL/RLS, concurrence
-et E2E ne sont pas suspendus. La reprise de l'enforcement exige une instruction
-explicite ultérieure ; aucun seuil, baseline, exclusion ou ratchet n'est modifié.
+Hors suspension, seuls les scopes activés `ENFORCE` bloquent. Une activation exige policyVersion, version et
+SHA source complet, seuil et mesure implémentée. Un rapport absent, invalide, périmé, incomplet ou
+incompatible échoue ; `NOT_MEASURED` et `UNAVAILABLE` obligatoires ne valent jamais PASS. Les comparaisons
+historiques `PASS_WITH_GRACE` et `INFORMATIVE_REGRESSION` ne neutralisent pas un échec du gate. Node et Python
+restent OBSERVE ; Web candidateFiles et Mobile sont OBSERVE sous suspension.
 
-Lorsque le switch est désactivé (`false`), seuls les scopes déjà configurés
-`ENFORCE` deviennent bloquants. La mesure Web ciblée travaille alors par
-fichier : première mesure de tout le périmètre cumulé, conservation des
-résultats conformes et tolérés, puis nouvelle mesure des seuls fichiers
-déficitaires. Le résumé composite sélectionne une ligne et un enregistrement
-LCOV complets par fichier, conserve les dénominateurs et l'origine de chaque
-mesure, et le gate final continue de vérifier le SHA candidat et la base exacts.
-Un lot inférieur à 100 lignes ajoutées et supprimées cumulées peut être marqué
-`EXEMPT_SMALL_DIFF` sans mesure V8 obligatoire, mais ce statut n'est ni une
-mesure ni un PASS. Les changements critiques, binaires, générés ou lockfiles
-restent mesurés ; tout déficit obligatoire déjà constaté empêche l'exemption.
-À partir de 100 lignes, la preuve par fichier est obligatoire. Cette voie ne
-modifie pas la suspension active, les seuils nominaux, la tolérance de cinq
-points ni les exigences globales `FULL`/`RELEASE`.
+En Web ciblé, conserver les mesures conformes ou tolérées et remesurer les seuls fichiers déficitaires, avec
+LCOV complet et SHA/base exacts. Un diff cumulé inférieur à 100 lignes peut être `EXEMPT_SMALL_DIFF` sans
+valoir PASS. Les changements critiques, binaires, générés et lockfiles restent mesurés ; un déficit
+obligatoire empêche l’exemption. À partir de 100 lignes, la preuve par fichier est obligatoire hors
+suspension. FULL/RELEASE gardent leurs exigences globales.
 
-- `OBSERVE` mesure les historiques et affiche leurs quatre ratios exacts
-  `covered / total` sans activer de seuils sur tous les fichiers anciens ;
-- `ENFORCE` n'est applicable qu'après une modification explicite de la
-  politique. Son entrée doit conserver sa `policyVersion` et une activation
-  portant une version et le SHA complet du commit source. Une activation
-  incomplète ou non versionnée est invalide.
-
-Pour un périmètre `ENFORCE`, le résumé courant doit être lisible, valide,
-complet et cohérent avec son périmètre instrumenté et sa politique. Un rapport
-absent, invalide, obsolète, incomplet, rattaché à un autre candidat ou une
-classification incompatible produit un échec ; aucune baseline ni exclusion
-ne peut être ajustée automatiquement pour retrouver un succès. La comparaison
-historique conserve ses statuts de compatibilité (`PASS`, `PASS_WITH_GRACE`,
-`INFORMATIVE_REGRESSION`, `UNAVAILABLE`), mais son statut informatif ne
-neutralise jamais `COVERAGE_ENFORCEMENT_STATUS: FAIL`. Toute mesure obligatoire
-`NOT_MEASURED`, une comparaison obligatoire `UNAVAILABLE` ou une preuve absente
-fait échouer le périmètre `ENFORCE` ; `NOT_MEASURED` n'est jamais un succès dans
-cet état. La commande retourne alors un code non nul. Une activation sans seuil
-numérique et mesure effectivement implémentée est refusée ; Node et Python
-restent donc `OBSERVE`. Le périmètre Web `candidateFiles` et Mobile sont
-actuellement `OBSERVE` sous la suspension globale : une ligne candidate
-absente, une métrique incomplète ou une mesure sous cible est informative et ne
-bloque pas le gate. Les seuils nominaux et la tolérance existante restent
-documentés comme objectifs ; aucun seuil n'est modifié. Les invariants
-comportementaux critiques restent exigés quelle que soit la couverture
-numérique. Les domaines historiques restent `OBSERVE` pour ne pas imposer les
-seuils au code ancien non modifié.
-
-Web et mobile sont contrôlés séparément. Les rapports Node (`scripts/coverage/`)
-et Python (`maintenance/python/coverage.xml`) restent des producteurs distincts
-suivis séparément ; le moteur ne fabrique pas de couverture monorepo agrégée.
-Les invariants Supabase SQL, RLS, RPC et triggers continuent d'exiger des tests
-PostgreSQL exécutés, et non une couverture Vitest de lignes.
+Web, Mobile, Node (`scripts/coverage/`) et Python (`maintenance/python/coverage.xml`) restent séparés. SQL/RLS/RPC/triggers exigent une preuve PostgreSQL exécutée.
 
 ### Preuve de publication et rattachement au candidat
 
-La publication Codex et le pré-push utilisent le même contrôle
-`scripts/ci/coverage-publication.mjs`. Il ne mesure pas une seconde fois la
-couverture : il vérifie la preuve produite par le rapport, son empreinte de
-fichiers, le hash du résumé et du LCOV, la configuration lue dans l'arbre Git
-du candidat et le SHA complet du candidat. La validation canonique est
-également appliquée aux rapports Web matérialisés dans l'artefact de
-publication ; une simple empreinte de manifeste ne suffit donc pas lorsque
-l'enforcement est actif. Une preuve `WORKTREE` n'est acceptée
-que si `HEAD`, `refs/heads/main` et le worktree sont cohérents ; une preuve
-`DYNAMIC_CANDIDATE` provient de l'arbre Git éphémère exact. Une preuve absente,
-illisible, falsifiée, périmée ou rattachée à un autre SHA échoue lorsqu'un
-périmètre est `ENFORCE`; durant la suspension, cette preuve reste informative.
-Pour Web, les fichiers concernés sont redérivés par
-Git depuis `baseRef` et le SHA candidat ; aucune allowlist transmise par un
-appelant ne peut réduire ce périmètre. Le résumé V8 est contrôlé pour chaque
-fichier candidat sans compensation par `total`.
+[AGENTS.md](../../AGENTS.md) R05 régit la publication et les hunks étrangers. Un échec global préexistant ne
+peut être écarté qu’avec preuve sur la base et indépendance du candidat. Une régression introduite ou une
+dépendance affectée non validée reste bloquante. FULL/RELEASE_READY conservent leurs exigences globales. La CI
+post-push ne bloque pas rétroactivement une publication.
 
-Les preuves sont écrites sous `artifacts/coverage-publication/<SHA>/<scope>/`
-et restent ignorées par Git. Une preuve de publication est réutilisée pour le
-même SHA ; une preuve Web peut aussi être reprise pour un autre SHA si le gate
-canonique confirme la même base et le même arbre Git exact. Les tests
-comportementaux sont alors réexécutés. Si l'arbre runtime diffère, la preuve
-complète n'est pas réutilisée ; la réutilisation sélective par fichier entre
-candidats distincts reste à démontrer. Les preuves ne changent jamais
-automatiquement une baseline, une classification ou une exclusion. Les
-changements documentaires seuls, y
-compris un Markdown sous `apps/web/`, n'exigent aucune suite de couverture.
-Les changements Web runtime instrumentables produisent les tests
-comportementaux `vitest related`; une preuve V8 ciblée peut également être
-produite à titre informatif. Le périmètre est la réunion déterministe des chemins runtime réellement
-modifiés dans chacun des commits envoyés, y compris ceux ensuite annulés. La
-preuve lie SHA de base/candidat, empreintes source et tests, configuration,
-politique et dénominateurs des quatre métriques par fichier. Les changements
-de moteur, policy, publisher ou workflow sans runtime concerné déclenchent
-leurs tests de gouvernance et contrôles de sécurité, sans campagne V8 globale
-par défaut. Les producteurs mobile, scripts/Node et Python restent distincts ;
-SQL exige sa preuve PostgreSQL.
+Le validateur `scripts/ci/coverage-publication.mjs` vérifie SHA, arbre, configuration, empreintes des
+fichiers, résumé et LCOV. `WORKTREE` exige HEAD, main et worktree cohérents ; `DYNAMIC_CANDIDATE` utilise
+l’arbre exact. Web dérive les fichiers du diff base→candidat de chaque commit envoyé, même annulé ensuite,
+sans allowlist réductrice. La preuve lie sources, tests, politique et quatre dénominateurs par fichier. Les
+documents seuls n’exigent pas de V8 ; les changements de moteur, policy, publisher et workflow exigent leurs
+contrôles de gouvernance et sécurité. SQL exige PostgreSQL.
 
-Les preuves de couverture utilisent le schéma v3 : les clés des sources JSON
-et les champs `SF:` LCOV sont rapprochés par un identifiant POSIX relatif au
-dépôt (par exemple `apps/web/src/lib/module.ts`), indépendamment de la racine
-temporaire du producteur. Les collisions après normalisation et les sources
-ambiguës sont rejetées. `summarySha256` couvre le résumé canonique ;
-`summaryRawSha256` et `lcovSha256` conservent les empreintes des octets bruts.
-Le lecteur accepte explicitement le schéma historique v2 avec son calcul
-historique ; les nouveaux producteurs n'émettent que le contrat v3.
+Les preuves sous `artifacts/coverage-publication/<SHA>/<scope>/` sont ignorées par Git. Réutiliser le même
+SHA, ou pour Web la même base et le même arbre vérifiés par le gate avec tests comportementaux réexécutés. Une
+preuve absente, modifiée ou incompatible échoue en ENFORCE et reste informative sous suspension. Aucune preuve
+ne modifie baseline, classification ou exclusion.
 
-Le runner Web ciblé écrit aussi `coverage-diagnostics.json` dans le même dossier
-`artifacts/coverage-publication/<SHA>/web/`, rattaché au SHA candidat et à sa
-base exacte. Il réutilise le résultat de `runCoverageCheck` et les rapports
-LCOV déjà produits pour distinguer échec des tests, déficit mesuré et preuve
-invalide, puis liste les fichiers/familles/métriques bloquants, les éléments
-non exercés et les suites exécutées. Il écrit ce diagnostic même si le gate
-échoue et ne relance pas Vitest pour le construire. L'artefact reste compact et
-ne recopie ni LCOV, ni résumé V8, ni logs ; la CI le téléverse séparément lors
-d'un échec de gate.
+Schéma v3 : rapprocher clés JSON et `SF:` LCOV par chemin POSIX relatif ; rejeter collisions et ambiguïtés.
+`summarySha256` couvre le résumé canonique, `summaryRawSha256` et `lcovSha256` les octets bruts. Le lecteur
+accepte v2 avec son calcul historique ; les producteurs émettent v3. `coverage-diagnostics.json` sous le scope
+Web distingue tests échoués, déficit et preuve invalide, avec fichiers, métriques et suites. Il réutilise LCOV
+sans relancer Vitest et est téléversé séparément en cas d’échec.
 
-Dans GitHub Actions, `web-tests` téléverse les rapports Web et la preuve de
-publication dans une archive commune ; `web-coverage` la télécharge à la
-racine du checkout afin de restaurer simultanément
-`apps/web/coverage/**` et `artifacts/coverage-publication/**`. Il vérifie ces
-emplacements avant d'exécuter le gate de publication ciblé. En `FULL`, le job
-exécute toujours la comparaison globale `quality:coverage` ; une preuve ciblée
-ne la remplace jamais. Les tests des moteurs de politique et du gate restent
-obligatoires lorsqu'ils changent, indépendamment du besoin de V8 runtime.
+En CI, `web-tests` et `web-coverage` transportent ensemble `apps/web/coverage/**` et la preuve de publication.
+FULL exécute `quality:coverage` global. `npm run quality:coverage -- --from-existing-summary` ne relance pas
+Vitest ; sous suspension, une preuve invalide reste `NOT_MEASURED` . Les étapes CI de duplication et cycles
+utilisent `continue-on-error: true` pour conserver les preuves ; le résumé exige SHA candidat et baseline
+ancêtre pour PASS/PASS_WITH_GRACE. `SKIPPED_BY_POLICY` ne vaut pas PASS. Un FAIL ou une preuve invalide fait
+échouer web-quality.
 
-Le flux durable est donc : implémentation → index isolé et candidat immuable →
-contrôles rapides et validations longues pré-commit sur ce candidat → commit
-exact → gates canoniques dépendant du SHA avant push → publication immédiate et
-vérification du SHA distant.
-Seuls les changements affectés par un défaut obligatoire démontré et non
-résolu restent dirty/hors staging ; les sous-ensembles indépendants conformes
-sont publiés même si une campagne globale reste incomplète. Avant une clôture
-partielle, inventorier les changements restants et démontrer leurs dépendances
-bloquantes. Ni absence V8, ni divergence globale, ni worktree dirty, ni
-attribution historique inconnue ne bloque un lot conforme. Pendant la
-suspension, la mesure ciblée peut servir au diagnostic, sans exiger une boucle
-de seuils.
-`OBSERVE` reste un diagnostic
-historique chiffré ; il ne peut pas être présenté comme une conformité.
-`ENFORCE` est bloquant avant l'envoi normal. `NOT_MEASURED` n'est jamais PASS ;
-il exige une impossibilité réelle d'instrumentation motivée et des preuves
-comportementales compensatoires. La CI post-push vérifie
-le SHA publié et publie ses artefacts, mais ne peut pas empêcher
-rétroactivement un push ; une garantie serveur exige une protection GitHub
-appropriée activée séparément. Un échec global déjà présent sur la base ne
-peut être écarté de la publication incrémentale que si sa présence sur la base
-et son indépendance du candidat sont établies. Toute nouvelle régression ou
-dépendance affectée non validée reste bloquante. `FULL` et `RELEASE_READY`
-conservent les seuils globaux, ratchets et preuves d'intégration.
+Pour les lignes modifiées :
 
-La couverture des lignes ajoutées ou modifiées est préparée par la combinaison
-d'un diff Git et du LCOV du même candidat :
-
-```bash
+~~~bash
 node scripts/checks/check-coverage.mjs --base-ref=<commit-ou-ref> --current-ref=<commit-ou-ref>
-```
-
-La base Git est obligatoire et doit être une révision vérifiable ; elle n'est
-jamais devinée. Sans base, sans ligne instrumentable ou sans mesure LCOV
-complète, le résultat est `COVERAGE_CHANGED_LINES_STATUS: NOT_MEASURED`, et non
-`0 %`. Une ligne LCOV avec `DA:<ligne>,0` est au contraire une mesure réelle à
-`0 %`. Les lignes non critiques visent 80 % minimum et 90 % en cible ; les
-lignes critiques visent 90 %. Une ligne `unclassified` reste `NOT_MEASURED`
-pour la conformité jusqu'à sa qualification explicite. Les commentaires,
-accolades et déclarations TypeScript non exécutables absents du LCOV sont
-exclus du dénominateur seulement lorsque la source du candidat permet de les
-identifier ; une ligne exécutable absente reste une mesure incomplète. Le
-ratio `covered / total` est comparé sans arrondi ; l'arrondi est réservé à
-l'affichage. Cette méthode reste `OBSERVE` tant que son coût, sa reproductibilité
-et son rattachement au candidat n'ont pas été ratifiés.
-
-La commande de contrôle est :
-
-```bash
 npm run quality:coverage
-```
-
-Elle compare les quatre métriques globales — statements, branches, functions
-et lines — au baseline réel de `main` dans
-`scripts/checks/coverage-baseline.json`. La baseline a été mesurée sur le SHA
-`a900d227041b1dcd39cf9a971b4fa31d8eb1e643`, le 18 septembre 2026, sans seuil
-arbitraire : statements `56.86 %`, branches `47.22 %`, functions `57.19 %` et
-lines `57.39 %`. La comparaison historique reste informative : une baisse
-bornée peut être classée `PASS_WITH_GRACE`, tandis qu'une baisse au-delà de
-l'enveloppe est classée `INFORMATIVE_REGRESSION`. Aucun de ces deux résultats
-ne fait échouer la commande. La marge globale est de `0.25` point de
-pourcentage ; pour chaque métrique, la marge effective est le maximum entre
-cette valeur et une unité mesurée (`100 / baseline.total`). Les ratios exacts
-`covered / total` sont comparés, et non les pourcentages JSON arrondis.
-
-Le même ratchet historique est calculé pour les domaines mesurables
-`auth-authz`, `actions`, `formalities`, `route-calculs` et `persistence`. Leurs
-valeurs de départ et leurs chemins sont dans la baseline ; elles ne constituent
-pas des objectifs historiques inventés ni les nouvelles familles de risque.
-Les marges sont de `0.25` point pour
-`auth-authz` et de `0.75` point pour chacun des quatre autres domaines, avec la
-même règle d'unité mesurée. Une petite baisse bornée est reportée avec
-`COVERAGE_GRACE <scope>.<metric>` et le statut `PASS_WITH_GRACE` ; elle ne
-modifie jamais la baseline. Une baisse au-delà de l'enveloppe conserve tous ses
-détails dans le rapport et le statut `INFORMATIVE_REGRESSION`, mais reste
-non bloquante. Une baseline absente, malformée ou obsolète rend la comparaison
-historique `UNAVAILABLE` sans invalider une mesure courante correctement
-produite en `OBSERVE`. En `ENFORCE`, cette mesure historique obligatoire reste
-un échec fail-closed. En revanche, un résumé courant invalide, une preuve obligatoire
-manquante ou une preuve ne correspondant plus au candidat échoue strictement.
-
-Une amélioration de la baseline doit être ratifiée par une modification
-explicite de ce fichier et ne peut pas régresser silencieusement. Les métriques
-historiques ne sont jamais recalculées automatiquement.
-
-`quality:coverage` peut consommer un rapport existant ; `npm run quality:coverage
--- --from-existing-summary` est checker-only. Pendant la suspension, rapport ou
-preuve absent/invalide produit `NOT_MEASURED` informatif et ne relance pas
-Vitest ni ne bloque. Dans la CI, les jobs Web lancent les tests comportementaux
-sans V8 obligatoire ; les rapports courts éventuels sont facultatifs.
-`checks:development` n'ajoute pas une suite instrumentée.
-
-Les étapes CI `Duplication ratchet` et `GitNexus cycle ratchet (skipped by
-policy)` restent exécutées avec `continue-on-error: true` afin de conserver
-leurs logs et preuves même lorsqu'une gate échoue. Le step final de résumé
-valide ensuite chaque preuve : `PASS` et `PASS_WITH_GRACE` doivent être
-rattachés au candidat courant et à une baseline ancêtre ; le cycle
-`SKIPPED_BY_POLICY` est accepté uniquement comme suspension explicite et ne
-contribue jamais à un score `PASS`. Un `FAIL`, une baseline obsolète, une
-preuve manquante, invalide ou rattachée à un autre SHA fait échouer
-`web-quality`. Pendant la suspension, les rapports V8 absents ou invalides
-restent informatifs et ne bloquent pas `web-coverage` ; les suites
-comportementales et contrôles indépendants conservent leur statut normal.
-
-Le même moteur V8 peut mesurer séparément le mobile. Les objectifs nominaux
-restent à 80 % en instructions, branches, fonctions et lignes. Pendant la
-suspension, l'absence, l'incomplétude ou un résultat sous seuil ne bloque pas
-publication ni FULL ; les tests comportementaux et contrôles indépendants
-restent requis.
-
-```bash
 npm run quality:mobile-coverage
-```
+~~~
 
-Le périmètre mobile est défini par `apps/mobile/vitest.config.ts` : suites
-`.test.*`, `__tests__`, déclarations et vendor sont exclus, mais les helpers
-non `.test.*` sous `tests/support` restent instrumentés. Sa
-baseline indépendante est `scripts/checks/coverage-mobile-baseline.json`,
-ratifiée sur le SHA `5c0a7bde2193fe4ac88241bc0f06aa5bab6068c2` avec une mesure
-vérifiée : statements `47.56 %` (`420/883`), branches `40.41 %` (`196/485`),
-functions `47.89 %` (`114/238`) et lines `49.25 %` (`396/804`). Aucun
-pourcentage mobile n'est
-agrégé avec le web et le mobile ne possède pas de domaines web artificiels.
-Une baisse mobile est donc comparée indépendamment sur les quatre métriques.
-La mesure produit également `apps/mobile/coverage/coverage-evidence.json` et
-une preuve de publication mobile sous
-`artifacts/coverage-publication/<SHA>/mobile/`. Cette preuve est liée au SHA
-exact du candidat, à l'empreinte de configuration mobile, au résumé JSON et au
-LCOV ; le gate vérifie ces éléments séparément du Web. Une preuve mobile d'un
-autre candidat, un résumé ou LCOV modifié, une configuration divergente, une
-mesure absente ou incomplète ne peut donc pas être réutilisée comme succès.
-Les preuves valides du même candidat peuvent être réutilisées sans relancer
-Vitest. Pendant la suspension, l'échec d'un seuil ou l'absence d'une preuve V8
-ne bloque pas la lane mobile CI ; l'échec des tests comportementaux, sécurité,
-typecheck ou lint reste bloquant selon son contrat.
+Base vérifiable obligatoire. Sans base, ligne instrumentable ou LCOV complet :
+`COVERAGE_CHANGED_LINES_STATUS: NOT_MEASURED` . `DA:<ligne>,0` indique zéro mesuré. Lignes non critiques :
+minimum 80 %, cible 90 % ; critiques : 90 %. `unclassified` reste non mesuré jusqu’à qualification. Seules les
+lignes non exécutables démontrées sont exclues ; comparer les ratios sans arrondi. Cette méthode reste OBSERVE
+jusqu’à ratification du coût, de la reproductibilité et de l’identité.
 
-Les couvertures Web et mobile produites par Vitest/V8, Node par c8/V8 et Python
-par coverage.py mesurent chacune leur propre périmètre instrumenté ; leurs
-pourcentages ne sont pas additionnés pour fabriquer un taux monorepo. Ainsi,
-une couverture Web de `75–76 %` ne signifie pas que la
-couverture globale SonarQube Cloud vaut `75–76 %` : SonarQube recalcule ses
-propres dénominateurs sur les fichiers effectivement analysés et les rapports
-effectivement importés. L'absence du rapport Web peut donc réduire la mesure
-SonarQube affichée sans démontrer une baisse de la qualité des tests Web. Toute
-comparaison avant/après exige la même méthode, le même SHA candidat, les mêmes
-fichiers instrumentés, le même périmètre, les mêmes exclusions et les mêmes
-dénominateurs ; sinon elle est `NON_COMPARABLE`.
+Le ratchet global `scripts/checks/coverage-baseline.json` est issu du SHA
+`a900d227041b1dcd39cf9a971b4fa31d8eb1e643` (18 septembre 2026) : statements 56,86 %, branches 47,22 %,
+functions 57,19 %, lines 57,39 %. Marge globale 0,25 point, effective au minimum d’une unité
+`100 / baseline.total` . Domaines `auth-authz` (0,25 point), `actions` , `formalities` , `route-calculs` ,
+`persistence` (0,75 point chacun) suivent la même règle. Comparer les ratios exacts. `PASS_WITH_GRACE` et
+`INFORMATIVE_REGRESSION` restent informatifs, sans modification automatique. Baseline absente ou obsolète :
+comparaison `UNAVAILABLE` en OBSERVE, échec si obligatoire en ENFORCE. Toute amélioration de baseline exige
+ratification explicite.
 
-Les rapports CI Web/Node ont une couverture suivie séparément ; les extensions
-d'observabilité des générateurs existants ajoutent, sans nouveau seuil bloquant
-ni score arbitraire :
+Mobile : `apps/mobile/vitest.config.ts` exclut tests, déclarations et vendor, mais instrumente `tests/support`
+. Baseline indépendante `scripts/checks/coverage-mobile-baseline.json` , SHA
+`5c0a7bde2193fe4ac88241bc0f06aa5bab6068c2` : statements 420/883 (47,56 %), branches 196/485 (40,41 %),
+functions 114/238 (47,89 %), lines 396/804 (49,25 %). La preuve `apps/mobile/coverage/coverage-evidence.json`
+et `artifacts/coverage-publication/<SHA>/mobile/` lie SHA, configuration, résumé et LCOV. Tests, sécurité,
+typecheck et lint restent indépendants.
 
-- `module-test-metrics` (`schemaVersion: 4`, `scripts/reports/generate-module-test-metrics.mjs` + `scripts/reports/test-quality-signals.mjs`) :
-  réconciliation des campagnes (`campaignCompleteness` : fichiers suivis vs inclus y compris `mobile_node_dedicated` et Playwright `.test.ts`,
-  exclusions `LEGITIMATE_INFRA` / `CONDITIONAL_POLICY` / `CANDIDATE_SPEC_NON_INTEGRATED` / `UNJUSTIFIED_OR_ORPHAN`,
-  marqueurs `skip`/`todo`/`only`, raccordement CI), qualité des preuves
-  (`proofQuality` : candidats heuristiques `assertionLessCandidates` et
-  `mockHeavyCandidates`, croisement des catalogues API/permissions/transitions/SQL avec distinction des suites statiques `STATIC_BEHAVIOR_SUITE`/`STATIC_INTEGRATION_SUITE` sans assimilation à une exécution,
-  synthèse Stryker avec `sourceCommit` et domaines critiques non évalués) et `diagnostics` par
-  domaine séparant `DEMONSTRATED_DEFECT` (uniquement sur mesure attestée), `HEURISTIC_SIGNAL` et `UNAVAILABLE_MEASUREMENT`.
-- `coverage-insights` (`scripts/checks/check-coverage-insights.mjs`) :
-  projection optionnelle `differentialCoverage` via `measureChangedLineCoverage`
-  et classification par famille de risque lorsque `--base-ref` est fourni (`NOT_MEASURED` sinon), également relayée par `run-quality-audit.mjs`.
-- `quality-index` (`scripts/reports/quality-index-triage.mjs`) :
-  projection `triage.testQuality` dérivée des mesures existantes (`metrics.branches.pct`) avec priorité, preuve, provenance et action recommandée.
-- `cicd-metrics-report` (`scripts/reports/cicd-metrics-report.mjs`) :
-  fiabilité et coût par job (`slowestJobs`, `retriedRuns`, `incompleteRuns`, `recurringFailures`, `apiCompleteness`,
-  classification `CANCELLED` / `INFRA_OR_TIMEOUT` / `FLAKY_OR_INDETERMINATE` / `REGRESSION_OR_PERSISTENT_FAIL` / `INCOMPLETE_OR_PENDING`,
-  groupement par workflow, SHA et runner OS, et comparabilité conditionnée au workflow, runner OS et périmètre).
+Vitest Web/Mobile, c8/V8 Node et coverage.py Python ont des périmètres séparés. SonarQube recalcule ses
+dénominateurs sur les rapports importés ; comparer seulement méthode, fichiers, exclusions et dénominateurs
+compatibles, sinon `NON_COMPARABLE` .
+
+Les générateurs informatifs conservent leurs contrats sans gate supplémentaire. `module-test-metrics` schema 4
+(`scripts/reports/generate-module-test-metrics.mjs`, `scripts/reports/test-quality-signals.mjs` ) distingue
+campaignCompleteness, proofQuality et diagnostics, suites statiques et exécutions, signaux heuristiques et
+défauts attestés. `coverage-insights` (`scripts/checks/check-coverage-insights.mjs`) publie
+differentialCoverage avec base ou NOT_MEASURED. `quality-index` (`scripts/reports/quality-index-triage.mjs`)
+dérive triage.testQuality des mesures. `cicd-metrics-report` (`scripts/reports/cicd-metrics-report.mjs`)
+compare coût et fiabilité par workflow, SHA, OS et périmètre, en distinguant annulation, infrastructure, échec
+persistant et résultats incomplets.
 
 ### Rapports de couverture importés par SonarQube Cloud
 

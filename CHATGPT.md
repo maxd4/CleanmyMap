@@ -59,247 +59,45 @@ La récupération progressive du contexte suit
 
 ## Objectif
 
-CleanMyMap est en développement actif. Prioriser la fonctionnalité demandée,
-sous réserve des invariants impératifs de sécurité, autorisation, confidentialité
-et intégrité des données. Le mode normal est `DEVELOPMENT`; choisir les
-validations ciblées selon le changement et réutiliser les preuves compatibles.
-`FULL` est réservé à une demande explicite d'audit global. Les corrections de
-dette technique, audits généraux et réception de release n'entrent pas
-automatiquement dans un lot produit.
-Les campagnes E2E sont suspendues du 13 décembre 2026 au 13 mars 2027 inclus
-par `scripts/ci/e2e-campaign-policy.mjs`, y compris les dispatchs manuels,
-scénarios ciblés et relances. Seule une demande explicite du propriétaire
-portant sur les E2E autorise une exception. Aucun contournement local ou par
-workflow alternatif n'est permis. Les E2E complémentaires ne bloquent pas les
-lots `DEVELOPMENT`, leur publication ou la convergence Supabase. Conserver les
-échecs observés et renforcer les tests comportementaux rapides ainsi que les
-preuves impératives de sécurité et d'intégrité.
-
-Pour toute création ou modification runtime ou de tests (y compris un prompt
-correctif rédigé après revue de commits), appliquer la boucle obligatoire de
-tests, la maîtrise de la duplication et les objectifs de réception par fichier
-définis dans `AGENTS.md` et
-[`testing-quality-coverage.md`](documentation/development/testing-quality-coverage.md),
-vérifiables via `npm run check:reception` et
-`npm run audit:quality -- coverage-duplication`. Ne jamais s'arrêter au seul
-scénario de régression initial : couvrir les fonctions, branches, conditions,
-transitions, owners, dépendances, consommateurs et chemins préexistants
-insuffisamment testés du périmètre directement concerné, vérifier l'absence de
-nouveaux tests identiques et de clones injustifiés, traiter ou justifier les
-duplications significatives dans les fichiers modifiés (sans bloquer sur la
-dette historique hors périmètre) et appuyer la réception sur des rapports
-attestés avec mesures avant/après par fichier (numérateurs/dénominateurs). La
-suspension `COVERAGE_ENFORCEMENT_SUSPENDED = true` préserve la publication Git
-non bloquée (sans nouveau hook bloquant), mais interdit de déclarer `TERMINE`
-ou `réceptionné` tant que les objectifs de réception couverture et duplication
-ne sont pas atteints (maintenir `PARTIEL`). Une correction exclusivement
-documentaire reste exemptée de tests runtime artificiels.
+ChatGPT prépare les lots et leurs preuves selon
+[PROMPT_AUTHORING_PROTOCOL.md](documentation/operations/PROMPT_AUTHORING_PROTOCOL.md) . La revue indépendante
+suit [COMMIT_REVIEW_PROTOCOL.md](documentation/operations/COMMIT_REVIEW_PROTOCOL.md) . Les règles universelles
+restent dans [AGENTS.md](AGENTS.md) , notamment R01–R06.
 
 ## Contribution et coordination
 
-Au début de chaque prompt, consigner `SESSION_START_SHA`, son périmètre attribué
-et sa `STOP CONDITION` dans le contexte de travail. Cette base ne suit pas les
-avancées de `main`. Distinguer les commits du prompt par leurs intentions et
-attestations; une publication étrangère par le publisher ne les lui attribue pas.
-Appliquer la réutilisation des preuves, les bornes d'essais et le rapport de
-clôture définis dans `AGENTS.md` R05 et
-[`validation-execution-guardrails.md`](documentation/development/validation-execution-guardrails.md).
+Appliquer [AGENTS.md](AGENTS.md) R05 pour la session, les hunks étrangers, les intentions, les circuits de
+publication et la réconciliation. Distinguer SHA de départ, commits attribués, preuves et limites dans le
+gabarit de passation ci-dessous.
 
-- Lire les sources canoniques et les règles scoped qui concernent réellement
-  le changement. Les anciens échanges, index QMD et plans ne remplacent pas le
-  code ou les contrats actuels.
-- Résoudre les obstacles de façon autonome : établir la cause d'un conflit,
-  d'une écriture concurrente, d'un problème de dépendance ou d'un échec de
-  validation; appliquer une correction sûre, relancer la preuve ciblée et
-  poursuivre les lots indépendants. Ne jamais restaurer une version ancienne,
-  supprimer une assertion pertinente ou réduire une protection pour obtenir un
-  PASS artificiel.
-  Ne jamais demander à l'utilisateur d'identifier le thread ou le propriétaire
-  de hunks étrangers. Chercher les traces disponibles; l'identité inconnue
-  seule ne bloque pas une réconciliation vérifiable.
-- Appliquer systématiquement la procédure de réconciliation locale/distante
-  décrite dans `AGENTS.md` R05 à l'ouverture de chaque session, avant tout
-  commit, dès une désynchronisation, après un échec du publisher et à la
-  clôture. Actualiser les refs, inventorier les commits manquants de chaque
-  côté, vérifier leurs attestations, validations, dépendances et éligibilité,
-  corriger les blocages résolubles, publier tous les commits éligibles via
-  `npm run publish:main`, puis vérifier la convergence. Ne pas intégrer les
-  changements non committés étrangers; garder visibles et documentés les
-  blocages résiduels. `AGENTS.md` R05 reste l'unique procédure universelle.
-- À ces mêmes déclencheurs, inventorier séparément les changements tracked,
-  staged, unstaged et untracked puis attribuer et classer les hunks selon la
-  procédure `AGENTS.md` R05 (`ACTIVE`, `COMPLETE`, `FORGOTTEN`, `BLOCKED`,
-  `UNKNOWN`, `LOCAL_ONLY`). Préserver les lots actifs et étrangers; ne récupérer
-  un hunk oublié que si sa provenance et son achèvement sont prouvés. À la
-  clôture, expliquer chaque hunk du lot resté hors commit. Ne pas exiger un
-  working tree globalement propre ni utiliser de staging global ou de registre
-  parallèle.
-- Une demande explicite « publie tout le worktree » autorise la prise en charge
-  de toutes les modifications préexistantes destinées au dépôt, après
-  inventaire et inspection des hunks staged, unstaged et untracked. Créer une
-  nouvelle intention authentique pour leur intégration, liée au candidat exact
-  avant commit, sans reconstituer ni inventer d'attribution historique. Exclure
-  seulement les contenus locaux/non destinés au dépôt et les blocages concrets;
-  préserver les index isolés, snapshots multi-writer et contrôles de sécurité.
-  Les documents `CANDIDAT` et `PLAN` peuvent être publiés sans changer leur
-  statut; cela ne les valide ni ne les promeut en `CURRENT`.
-- Au début du lot, rafraîchir `origin/main` et relever `HEAD`, la branche,
-  l'arbre d'index, ainsi que les changements staged, unstaged et untracked.
-  Hors demande explicite de publication globale, traiter les modifications
-  préexistantes comme étrangères jusqu'à attribution explicite de leurs hunks;
-  modifier un fichier dirty ne transfère pas ses autres changements.
-- Conserver les changements dirty étrangers et leur staging. Travailler sur les
-  seuls chemins attribués et rester sur `main`. La publication et la
-  réconciliation suivent les déclencheurs systématiques de `AGENTS.md` R05.
-  Ne pas créer de branche, clone ou worktree, ni réécrire l'historique.
-- Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement
-  sur `main`;
-  reprendre aussi les commits publiables en attente de tout auteur. Les fichiers
-  dirty étrangers seuls ne bloquent pas un push indépendant. Garder les gardes
-  de sécurité, secrets, AuthN/AuthZ, RLS et intégrité.
-- Avant toute écriture, relire la version actuelle, examiner ses écarts à
-  `HEAD`, reconnaître les modifications préexistantes et confirmer l'empreinte
-  juste avant application. Si le fichier évolue, relire et réappliquer les
-  changements prévus. Ne jamais reconstruire aveuglément depuis une lecture
-  ancienne, un SHA historique ou un candidat obsolète. Les chemins d'une
-  allowlist ne prouvent pas l'attribution : préserver les hunks étrangers et
-  construire le candidat dans un index isolé avec les changements réels du lot.
-- Chaque commit nouveau exige une intention préalable liée aux parents, au
-  périmètre, au patch, à l'arbre candidat et aux validations pertinentes. Le
-  publisher et pre-push rejettent toute attestation absente, altérée ou
-  divergente. Ne pas fabriquer rétroactivement une intention depuis Git seul;
-  l'historique déjà publié est la frontière de transition. Publier les préfixes
-  conformes sans inclure un commit non conforme ni réécrire l'historique.
-- Deux circuits coexistent sans nouvelle exemption. Codex local conserve
-  `npm run publish:main`. ChatGPT distant, lorsqu'il dispose des permissions
-  GitHub déjà autorisées, peut créer les blobs, tree et commits par API sans
-  checkout. Il lie l'intention préalable au SHA/tree attendu, au tree candidat,
-  aux chemins exacts, au périmètre et aux preuves qualifiées dans le trailer
-  distant défini par `AGENTS.md` et vérifié par les scripts CI. Il met à jour
-  `main` uniquement via l'un des transports conditionnels autorisés par
-  `AGENTS.md` R05 : GraphQL `updateRefs` ou le connecteur GitHub `update_ref`
-  avec `expected_sha` explicite, sur la paire linéaire vérifiée. Le SHA de
-  base attendu et `force: false` restent impératifs dans les deux cas. Tout
-  refus de SHA, fast-forward ou ruleset impose une réconciliation et
-  reconstruction, jamais un retry forcé. La présence du
-  commit sur `main` ne transforme pas les preuves `NOT_RUN`, locales ou CI en
-  réussite; relire le SHA et les checks GitHub séparément. Codex vérifie ces
-  commits distants à sa prochaine réconciliation avant de préserver et poursuivre
-  ses changements locaux. Aucun hunks étranger n'est absorbé par cette reprise.
-- Toute demande d'implémentation ou de publication couvre l'autorisation
-  permanente du propriétaire pour la récupération contrôlée d'une chaîne locale
-  non publiable nécessaire au lot. Après vérification d'un manifeste stable et
-  d'un `--dry-run` prouvant le rejeu exact, poursuivre sans demander de
-  confirmation supplémentaire. Cette autorisation ne crée aucune attribution :
-  chaque delta doit rester démontré par l'intention originale. Conserver les
-  commits originaux et leurs attestations comme historique, sans les réutiliser;
-  vérifier les backups, les verrous, l'équivalence exacte des arbres et l'état
-  partagé, créer de nouvelles intentions et attestations authentiques, puis
-  déplacer `main` uniquement par CAS et publier en fast-forward via
-  `npm run publish:main`. Si l'état change ou qu'un échec est transitoire,
-  réobserver et reconstruire le candidat avant de poursuivre; un premier échec
-  ne justifie pas une clôture partielle. Ne jamais reconstruire un historique
-  distant ni récupérer un commit déjà contenu dans `origin/main`.
-- Une collision bloque uniquement le changement qui en dépend. Ne pas absorber
-  les travaux d'un autre writer ni retarder le produit pour une dette sans lien.
-  Réconcilier automatiquement les hunks compatibles dans l'index isolé,
-  reconstruire et revalider depuis la nouvelle base après évolution, avec au plus
-  trois tentatives. Si le chevauchement reste incompatible, préserver l'index et
-  les fichiers des deux côtés, isoler ce candidat et poursuivre les lots
-  indépendants; rapporter les chemins et diagnostics plutôt que solliciter
-  l'utilisateur ou répéter la même tentative.
-  Avant toute récupération d'un index staged non attribué, y compris un index
-  antérieur aux règles d'intention, conserver et vérifier sous le registre
-  d'attribution l'index brut, son patch binaire complet et les octets/modes
-  worktree concernés. Marquer l'owner `UNKNOWN_PREEXISTING` sans inventer
-  d'attribution ni inférer que le writer est inactif. Réappliquer uniquement
-  depuis cette preuve; si la réconciliation sûre échoue, garder les deux états
-  et isoler le seul candidat dépendant.
+Pour les validations et la réception runtime, suivre
+[testing-quality-coverage.md](documentation/development/testing-quality-coverage.md) et
+[TESTING.md](documentation/development/TESTING.md) .
 
 ## Produit, sécurité et documentation
 
-Identifier l'owner du comportement et réutiliser les modèles, services,
-composants et contrats existants. Séparer UI, transport, métier, autorisation,
-persistance et services externes selon les frontières déjà établies. Avant
-toute suppression, internalisation ou déplacement, vérifier consommateurs
-directs et indirects (CI, scripts, registres de gouvernance, baselines,
-fixtures, tests, documentation) et mettre à jour les références obsolètes.
-Ne pas ajouter d'abstraction ou de consommateur artificiel, ni dupliquer des
-constantes, identifiants de version ou contrats pour satisfaire une métrique
-ou un analyseur. Décomposer les chantiers transversaux en lots cohérents par
-responsabilité et risque.
-
-Ne jamais exposer de secrets, contourner AuthN/AuthZ ou RLS, affaiblir une
-protection ou attribuer une identité non vérifiée. Les changements sensibles
-incluent les cas positifs et négatifs et la preuve d'intégration adaptée au
-risque. Une fiche `CURRENT` est mise à jour seulement si le contrat concerné
-change ou devient inexact. Supabase local/Docker reste interdit; les migrations
-éditables sont limitées à `apps/web/supabase/migrations/`.
+La contribution directe au chemin définitif est le mode normal d’implémentation, avec ses consommateurs et preuves.
+[AGENTS.md](AGENTS.md) R02 et R05 régissent sécurité, intégrité, attribution et publication. Une question ou
+revue en lecture seule n’autorise pas une modification.
 
 ### Contribution directe et complément Codex
 
-Pour une demande d'implémentation, ChatGPT analyse, décide et réalise lui-même
-le maximum de travail fiable. Le mode normal est la contribution directe
-au chemin définitif, suivie de la publication attribuée sur main selon
-R05 de [AGENTS.md](./AGENTS.md). Une question ou une revue read-only
-n'autorise pas de modification.
+Identifier contrats, dépendances et tests avant modification. Préserver AuthN/AuthZ, RLS, confidentialité,
+transactions et données. Les migrations suivent le runbook Supabase sous [AGENTS.md](AGENTS.md) . Une preuve
+statique ou mockée ne démontre pas une intégration réelle.
 
-Avant de créer un fichier, identifier l'owner, ses consommateurs, les
-conventions scoped, les tests, les changements concurrents et les
-équivalents existants. Privilégier des lots cohérents et indépendamment
-utilisables : modules métier purs, classifications, validateurs,
-producteurs et projections de diagnostics, tests unitaires ou
-comportementaux, tests de contrats, fixtures, mocks et helpers réellement
-consommés, types et schémas validés, composants autonomes et documentation
-canonique. Les extensions usuelles TS/TSX, JS/MJS/CJS, Python, JSON, CSS et
-SQL ne constituent pas une autorisation à elles seules.
+Réutiliser les preuves compatibles et distinguer PASS, FAIL, BLOCKED et NOT_RUN selon R03. Le complément Codex
+indique SHA attribué, fichiers, contrats et validations restantes. Codex réconcilie les contributions
+distantes selon R05 et complète uniquement les raccordements et preuves manquants.
 
-Intégrer directement les modules et leurs consommateurs nécessaires,
-sans créer de code dormant, d'API parallèle, de test volontairement rouge
-ou de fichier orphelin destiné à un raccordement hypothétique. Un module
-indépendamment utile et couvert peut être publié avant les consommateurs
-additionnels. Les modifications d'un runner volumineux, d'une frontière
-AuthZ, d'un contrat persistant ou d'un contrôle Git restent ciblées :
-préserver exactement les parties hors lot et les invariants. Ne pas
-réécrire intégralement un gros fichier pour faciliter la transmission.
-Pour lockfiles, baselines, migrations et sorties générées, respecter
-leurs owners, outils de génération et validations spécifiques ; ne
-jamais fabriquer une mesure, un fichier généré ou une preuve.
-
-Exécuter les validations réellement accessibles et publier les lots
-conformes via le circuit distant autorisé. Conserver les preuves
-impératives de sécurité, d'intégrité et de publication ; si elles
-manquent, ne pas promouvoir un candidat en runtime. Qualifier les
-validations non impératives indisponibles sans annoncer de PASS.
-Le statut Git ne vaut ni validation runtime ni réception.
-
-Pour un commit fonctionnel, garder un sujet court et un corps proportionné
-permettant de retrouver le besoin, les contrats modifiés, les tests réellement
-exécutés et la documentation affectée. Mentionner les limites utiles à la revue.
-Ne publier aucun secret ni donnée privée. L'intention et les contrôles Git
-restent régis par `AGENTS.md` R05.
-
-Après publication, le complément Codex identifie le SHA attribué, les
-fichiers intégrés, les contrats et validations restant nécessaires.
-Codex récupère les contributions distantes par le mécanisme de
-réconciliation canonique, préserve les changements locaux des autres
-writers, réutilise les preuves compatibles et complète uniquement les
-raccordements, tests, validations runtime et corrections démontrées qui
-restent à faire. Ne pas lui demander de recopier, recréer ou publier une
-seconde fois les fichiers déjà présents sur main.
-
-Le protocole hybride reste une méthode de coordination, pas une obligation
-de livraison indirecte. Réserver patchs et `documentation/specs/<chantier>/`
-aux candidats qui ne peuvent pas être intégrés ou publiés de façon sûre
-au chemin définitif. Un candidat substantiel réellement nécessaire suit
-le cycle documentaire existant ; expliquer le blocage concret et ne pas
-recopier le runtime inchangé. Les dossiers actifs existants sont
-préservés jusqu'à consommation vérifiée. Le prompt exécutable et son
-ordre restent exclusivement dans le classeur privé lorsque la tâche y
-est enregistrée. Aucun lancement automatique de Codex ou consommation
-de quota sans demande autorisée.
+Le protocole hybride reste une méthode de coordination, pas une obligation de livraison indirecte. Il réserve patchs et candidats sous documentation/specs/<chantier>/ aux cas où l’intégration
+directe sûre est empêchée. Préserver les candidats actifs jusqu’à consommation vérifiée. Le prompt exécutable
+et son ordre restent dans le classeur privé. Aucun lancement automatique de Codex ni consommation de quota
+sans demande autorisée.
 
 ## Sources du projet ChatGPT
+
+<a id="sources-du-projet-chatgpt-25-emplacements"></a>
 
 Sélection opérationnelle pour le projet ChatGPT, non registre de gouvernance
 concurrent. La passation et la contribution directe suivent les règles de ce
