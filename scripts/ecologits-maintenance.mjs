@@ -3,8 +3,9 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { reserveArtifactFamily } from "./ci/candidate-lifecycle.mjs";
-import { resolvePathWithinRoot } from "./ci/safe-paths.mjs";
+import { readFileNoFollow, resolvePathWithinRoot } from "./ci/safe-paths.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const receiptPath = path.join(root, "apps/web/src/lib/environmental-impact-estimator/ecologits-reception.json");
@@ -27,6 +28,12 @@ export function validateSourceUrl(value) {
 
 export function resolveOutputPath(relativePath, outputRoot = root) {
   return resolvePathWithinRoot(outputRoot, relativePath, { label: "EcoLogits output" });
+}
+
+export function verifyApprovedUpdate(approved, expected) {
+  if (!approved || typeof approved !== "object" || !isDeepStrictEqual(approved, expected)) {
+    throw new Error("Reviewed EcoLogits bundle does not match the verified release");
+  }
 }
 
 async function writeOutput(relativePath, contents) {
@@ -262,10 +269,14 @@ export async function main(args = process.argv.slice(2)) {
     if (report.maintenance.attentionRequired) process.exitCode = 1;
     return;
   }
-  if (mode !== "update") throw new Error("Use check or update --version=X.Y.Z");
+  if (mode !== "update") throw new Error("Use check or update --version=X.Y.Z --approved-bundle=<relative-path>");
   const versionArg = args.find((arg) => arg.startsWith("--version="));
   const version = versionArg?.slice("--version=".length);
   if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) throw new Error("Use --version=X.Y.Z");
+  const bundlePath = args.find((arg) => arg.startsWith("--approved-bundle="))?.slice("--approved-bundle=".length);
+  if (!bundlePath) throw new Error("Use --approved-bundle=<reviewed-relative-path>");
+  const approved = JSON.parse((await readFileNoFollow(resolveOutputPath(bundlePath), { maxBytes: 16 * 1024 * 1024, label: "reviewed EcoLogits bundle" })).bytes.toString("utf8"));
+  if (!approved?.receipt || !approved?.spec || !approved?.report) throw new Error("Reviewed EcoLogits bundle requires receipt, spec and report");
   const receipt = await readReceipt();
   const before = await check(version);
   const target = await json(`https://raw.githubusercontent.com/mlco2/ecologits.js/ecologits-v${version}/spec/manifest.json`);
@@ -282,9 +293,10 @@ export async function main(args = process.argv.slice(2)) {
     manifestUrl: manifestUrl(version), vectorsUrl: `https://github.com/mlco2/ecologits.js/tree/ecologits-v${version}/spec/vectors`,
     modelRegistryUrl: `https://github.com/mlco2/ecologits/blob/${target.reference.version}/ecologits/data/models.json`,
   };
+  verifyApprovedUpdate({ receipt: approved.receipt, spec: approved.spec }, { receipt: after, spec });
   npmInstall(version);
-  await writeOutput(path.relative(root, receiptPath), `${JSON.stringify(after, null, 2)}\n`);
-  await writeOutput(path.relative(root, vectorsPath), toVectorFile(spec));
+  await writeOutput(path.relative(root, receiptPath), `${JSON.stringify(approved.receipt, null, 2)}\n`);
+  await writeOutput(path.relative(root, vectorsPath), toVectorFile(approved.spec));
   const report = { before, after: await check(version), migration: { package: npmExact.version, sourceTag: latestTagRelease.tag_name, modifiedHistoricalSnapshots: false, pushed: false } };
   if (report.after.receiptVersion !== version || report.after.locked !== version
     || (report.after.runtimeInstalled !== null && report.after.runtimeInstalled !== version)) {
@@ -292,7 +304,8 @@ export async function main(args = process.argv.slice(2)) {
   }
   const reportDirectory = resolveOutputPath("artifacts/reports/science/ecologits");
   const reportPath = resolveOutputPath("artifacts/reports/science/ecologits/migration-current.json");
-  const serializedReport = `${JSON.stringify(report, null, 2)}\n`;
+  verifyApprovedUpdate(approved.report, report);
+  const serializedReport = `${JSON.stringify(approved.report, null, 2)}\n`;
   const reservation = reserveArtifactFamily({ repositoryRoot: root, family: "reports", type: "science", runId: "ecologits",
     outputPath: reportDirectory, maximumBytes: Buffer.byteLength(serializedReport) + 4096 });
   const temporaryPath = `${reportPath}.${process.pid}.${randomUUID()}.tmp`;

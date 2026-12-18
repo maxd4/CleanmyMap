@@ -3,7 +3,14 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { check, classifyMaintenanceState, compareModels, compareNamedRecords, isUnavailableNpmVersion, readReceipt, resolveInstalledPackageVersion, resolveOutputPath, validateReleaseTarget, validateSourceUrl, versionFromTag } from "./ecologits-maintenance.mjs";
+import { check, classifyMaintenanceState, compareModels, compareNamedRecords, isUnavailableNpmVersion, readReceipt, resolveInstalledPackageVersion, resolveOutputPath, validateReleaseTarget, validateSourceUrl, verifyApprovedUpdate, versionFromTag } from "./ecologits-maintenance.mjs";
+
+test("reviewed update data must match the fetched release exactly", () => {
+  const expected = { receipt: { version: "1.2.3" }, spec: { cases: [1, 2] } };
+  assert.doesNotThrow(() => verifyApprovedUpdate(structuredClone(expected), expected));
+  assert.throws(() => verifyApprovedUpdate({ ...expected, spec: { cases: [1, 3] } }, expected), /does not match/);
+  assert.throws(() => verifyApprovedUpdate(null, expected), /does not match/);
+});
 
 test("rejects untrusted sources and output paths before access", async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "ecologits-path-"));

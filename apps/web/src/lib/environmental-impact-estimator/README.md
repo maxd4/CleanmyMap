@@ -10,6 +10,12 @@ Statut : `CURRENT` — orientation des calculs de signaux projet et d'empreinte.
 
 ## Référentiel d'empreinte IA — CURRENT
 
+La mise à jour exige `--approved-bundle=<chemin-relatif>` avec un fichier JSON
+local relu contenant `receipt`, `spec` et `report`. Le script compare le reçu et
+la spécification à la release récupérée avant installation, puis vérifie le
+rapport de compatibilité avant son archivage. Les données écrites proviennent
+du fichier relu. La commande complète utilise aussi `--version=X.Y.Z`.
+
 Les calculs texte qualifiés utilisent le DAG officiel `@ecologits/ecologits.js` (MPL-2.0). La réception, les sources et versions des vecteurs sont centralisées dans `ecologits-reception.json`; `npm run ecologits:check` contrôle les versions publiées, le SHA/spec, le référentiel, les facteurs, avertissements, architectures et résultats. `npm run ecologits:update -- --version=X.Y.Z` prépare la dépendance exacte, les vecteurs provenant du tag correspondant et un rapport de compatibilité, sans push ni modification des snapshots historiques. `ecologits-model-reference.ts` ne résout que les identités explicitement enregistrées dans `model-catalog.ts`; les architectures publiques exactes lues depuis le référentiel installé alimentent les paramètres du DAG. Les identifiants, éditeurs, licences produit et hébergeurs CMM restent la source de vérité produit. Les versions absentes du référentiel gardent leur qualification historique et le repli CMM explicite.
 
 Les entrées propriétaires disponibles par famille dans EcoLogits exposent des plages accompagnées d'avertissements. Elles sont restituées comme bornes estimées, jamais comme paramètres observés. Par défaut, le centre reste le scénario générique indépendant; le simulateur Méthodologie offre une option explicite pour tester le milieu arithmétique `CMM_HYPOTHESIS`, sans le qualifier de médiane statistique. Les hypothèses CMM documentées sont elles aussi limitées à cette simulation choisie. Déclarations persistées et recalculs historiques utilisent le mode par défaut. Les facteurs CMM versionnés restent inchangés : le mix EcoLogits FRA/USA et son WUE n'ont pas une équivalence démontrée avec le facteur direct RTE ni avec la composante hydrique indirecte LBNL. `UNKNOWN`, les mesures locales, imports (tokens/factures), scénarios agrégés, composantes hydriques et capacités supplémentaires restent gouvernés par leurs owners existants.
