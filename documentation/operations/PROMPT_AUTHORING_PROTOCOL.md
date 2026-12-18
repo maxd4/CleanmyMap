@@ -1,21 +1,18 @@
 # Protocole de rédaction des prompts
 
-Statut : `CURRENT`. Ce protocole appartient au rôle 1 de ChatGPT. Les règles
-universelles restent dans [AGENTS.md](../../AGENTS.md) et la récupération du
-contexte dans [agent-memory-governance.md](./agent-memory-governance.md).
+Statut : `CURRENT`. Ce protocole s'applique à la préparation des lots par le
+rôle 1 de ChatGPT et aux prompts correctifs rédigés après revue par le rôle 2.
+Les règles universelles restent dans [AGENTS.md](../../AGENTS.md) et la
+récupération du contexte dans [agent-memory-governance.md](./agent-memory-governance.md).
 
-## Choisir la forme
+## Standard unique en six sections
 
-Pour un micro-fix dont la cause et le périmètre sont établis, utiliser quatre
-blocs courts.
-
-1. **Objectif** — résultat observable attendu.
-2. **Constat et modification** — chemin et preuve du défaut, correction ciblée.
-3. **Validation** — assertion discriminante et commande exacte.
-4. **Clôture** — condition d'arrêt et publication applicable.
-
-Pour un changement transverse, une spécification ou un état complexe, utiliser
-six sections.
+Tout prompt initial ou correctif forme un lot complet. Regrouper les symptômes
+d'une même cause racine, couvrir les contrats et consommateurs impactés et
+exiger au moins l'ajout ou le renforcement de tests discriminants sur le
+périmètre touché. Adapter la profondeur au risque. Pour un lot exclusivement
+documentaire, utiliser des contrôles de contrat documentaire pertinents, sans
+créer de tests runtime artificiels.
 
 1. **OBJECTIF** — résultat et invariants à conserver.
 2. **CONSTATS VÉRIFIÉS** — faits observés, SHA ou état consulté, chemins et

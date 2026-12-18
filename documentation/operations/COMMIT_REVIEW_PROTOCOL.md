@@ -108,7 +108,7 @@ autorisés. Les cibles et la suspension restent celles de
 [la politique de couverture](../../scripts/checks/coverage-policy.mjs) et de
 [la réception](../development/testing-quality-coverage.md).
 
-## Décision et sortie
+## Sortie
 
 Regrouper les défauts démontrés par cause et responsabilité. Préférer un seul
 prompt autonome pour les corrections compatibles, en émettre plusieurs
@@ -120,7 +120,11 @@ contexte courant, sans créer de backlog durable.
 Pour une demande simple de revue, rendre `OK` seul si le contrat et les preuves
 indispensables sont satisfaits. Si une action nouvelle est nécessaire, rendre
 uniquement le ou les prompts selon [PROMPT_AUTHORING_PROTOCOL.md](./PROMPT_AUTHORING_PROTOCOL.md),
-chacun dans un bloc `text` autonome. Si les preuves indispensables sont déjà
+chacun dans un bloc `text` autonome. Tout prompt correctif du rôle 2 décrit
+un lot complet en six sections, avec correction de la cause racine, contrats
+et consommateurs associés, et ajout ou renforcement des tests discriminants
+manquants. Appliquer le renforcement post-revue au périmètre concerné.
+Si les preuves indispensables sont déjà
 en cours sans nouvelle action justifiée, rendre
 `EN ATTENTE DE PREUVES : <contrôle et SHA/run>`. En cas d'obstacle matériel
 empêchant la vérification, préciser la preuve manquante sans annoncer `OK`.
