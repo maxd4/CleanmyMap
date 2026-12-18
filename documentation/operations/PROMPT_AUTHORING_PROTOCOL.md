@@ -34,9 +34,13 @@ des doubles astérisques ni imbriquer de blocs de code à triples backticks.
 
 ## En-tête et clauses obligatoires
 
-Dans le même bloc `text`, commencer par `ID | titre`, puis
-`Prérequis obligatoires : <IDs ou aucun>.` Utiliser les titres suivants,
-dans cet ordre, sans sous-listes indentées ni mise en gras.
+Dans le même bloc `text`, commencer par `ID | titre`. Ne jamais inclure de
+ligne ni de clause de prérequis entre prompts (`Prérequis obligatoires`,
+dépendances d'ID ou blocage sur un autre lot en file d'attente) : chaque
+prompt doit être autonome et exécutable dans n'importe quel ordre, en
+traitant directement ce qui manque ou en avançant sur les parties
+indépendantes. Utiliser les titres suivants, dans cet ordre, sans
+sous-listes indentées ni mise en gras.
 
 - `1. OBJECTIF`
 - `2. CONSTATS VÉRIFIÉS`

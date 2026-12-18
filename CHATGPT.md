@@ -23,8 +23,8 @@ uniquement les plages nécessaires dans les onglets concernés. Éviter toute
 lecture ou export intégral d’un classeur lourd afin de préserver les quotas.
 
 Avant rédaction ou exécution, consulter le Mode d’emploi, vérifier le classeur
-actif, puis les prompts concernés, leur ordre, leurs prérequis obligatoires par
-ID et leur STOP CONDITION. Confronter les contrats et preuves à `main`.
+actif, puis les prompts concernés, leur ordre et leur STOP CONDITION, sans
+jamais imposer de prérequis entre prompts. Confronter les contrats et preuves à `main`.
 Une demande nominative reste limitée au lot demandé.
 
 ChatGPT peut éditer ou ajouter des prompts sur demande explicite du propriétaire,

@@ -70,8 +70,9 @@ Ces dossiers ne sont pas des domaines métier concurrents :
     les décisions et les sources utiles. Ne pas recopier le runtime inchangé.
     Un lot intégrable, même substantiel, ne nécessite pas de dossier artificiel.
   - Le prompt exécutable et son ordre résident dans l’onglet privé
-    « spec <nom du chantier> » du classeur actif. Les prérequis obligatoires
-    sont identifiés par ID et chaque lot porte une STOP CONDITION. Les instructions
+    « spec <nom du chantier> » du classeur actif. Aucun prompt ne doit
+    exiger de prérequis sur un autre lot, et chaque lot porte une
+    STOP CONDITION. Les instructions
     techniques et la recette restent utilisables depuis Git, sans dépendance
     runtime ni divulgation du classeur.
   - Les specs ouvertes ont une priorité indicative sur les chantiers ordinaires.

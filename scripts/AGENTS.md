@@ -103,7 +103,10 @@ par le gate ciblé canonique de `AGENTS.md`.
   de reconstruction d'une chaîne non publiée suit
   [UNPUBLISHED_CHAIN_RECOVERY.md](ci/UNPUBLISHED_CHAIN_RECOVERY.md) .
 - Le verrou d'index attend au plus 120 secondes, avec intervalle de 40 à 500 ms. À acquisition, revérifier
-  refs, candidat et index. Ne réessayer que la contention explicite, sans supprimer un verrou étranger.
+  refs, candidat et index. Ne réessayer que la contention explicite, sans supprimer un verrou actif.
+  Après expiration, si `.git/index.lock` est prouvé orphelin (métadonnées inchangées, aucun processus
+  `git`/`node`/publisher actif le détenant), l'agent supprime lui-même le verrou orphelin après journalisation
+  de sa taille, de son `mtime` et du contrôle de processus, puis revérifie refs, index et worktree avant reprise.
 - Les candidats documentaires durables utilisent `CANDIDATE.manifest.json` sous
   `documentation/specs/<chantier>/` . Les validations restent sous `artifacts/validation/` . Pour les
   campagnes longues et migrations sensibles, appliquer les contrats ci-dessous et

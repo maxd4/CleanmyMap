@@ -462,9 +462,17 @@ candidat et des preuves. Après expiration, examiner réellement la contention e
 rechercher une résolution sûre; ne relancer que si les conditions ont évolué.
 Utiliser `GIT_OPTIONAL_LOCKS=0` pour les lectures compatibles. Réserver les
 mutations de l'index partagé et des références aux mécanismes canoniques
-coordonnés. Ne jamais interrompre un autre writer, supprimer son verrou,
+coordonnés. Ne jamais interrompre un autre writer, supprimer un verrou actif,
 écraser ses modifications ou demander son identité pour poursuivre un lot
-indépendant. Ne pas déclarer un chantier terminé tant qu'un commit conforme et
+indépendant. En revanche, lorsqu'un `.git/index.lock` persiste après
+expiration de l'attente (120 secondes) et que l'agent établit qu'il est
+orphelin (fichier inchangé en taille/`mtime`/`inode`, taille nulle ou âge
+supérieur au délai d'expiration, et aucun processus `git`/`node`/publisher
+actif ne détient le verrou sur ce dépôt), l'agent doit supprimer lui-même ce
+verrou orphelin après avoir consigné ses métadonnées et sa vérification de
+processus, puis revérifier les refs, l'index et le worktree avant de reprendre
+la publication canonique. Si un processus actif est détecté ou que le caractère
+orphelin reste ambigu, préserver le verrou et consigner le diagnostic exact. Ne pas déclarer un chantier terminé tant qu'un commit conforme et
 publiable reste en attente. `BLOCKED` n'est acceptable qu'après épuisement des
 mécanismes de récupération applicables, avec diagnostic et preuves observées.
 Aucune optimisation de temps, de tokens ou d'appels outils ne dispense de ces
