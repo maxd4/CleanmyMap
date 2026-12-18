@@ -32,6 +32,37 @@ sections en majuscules, des listes à tirets `-` et des backticks simples
 autour des chemins, symboles et commandes. Ne pas utiliser de gras avec
 des doubles astérisques ni imbriquer de blocs de code à triples backticks.
 
+## En-tête et clauses obligatoires
+
+Dans le même bloc `text`, commencer par `ID | titre`, puis
+`Prérequis obligatoires : <IDs ou aucun>.` Utiliser les titres suivants,
+dans cet ordre, sans sous-listes indentées ni mise en gras.
+
+- `1. OBJECTIF`
+- `2. CONSTATS VÉRIFIÉS`
+- `3. PÉRIMÈTRE`
+- `4. IMPLÉMENTATION`
+- `5. VALIDATION`
+- `6. PUBLICATION ET STOP CONDITION`
+
+Dans la section 6, inclure systématiquement les clauses suivantes.
+
+- `SESSION_START_SHA` indique le SHA réel de départ du lot.
+- `Livraison obligatoire` prévoit le mode `DEVELOPMENT` ciblé uniquement.
+  Aucun `FULL`, scan global, `RELEASE` ou déploiement sans autorisation
+  explicite dédiée. Aucun commit vide. Publier les changements versionnés
+  via `npm run publish:main` et vérifier le SHA sur `origin/main` ainsi que
+  le run CI associé, conformément à [AGENTS.md](../../AGENTS.md).
+- `E2E HORS PÉRIMÈTRE` interdit de demander de créer, modifier, maintenir,
+  réparer, exécuter ou relancer des tests E2E, dont Playwright et les
+  campagnes navigateur locales ou CI.
+
+Exiger la passation finale selon le
+[gabarit de CHATGPT.md](../../CHATGPT.md#validation-et-compte-rendu), avec
+`LOT`, `SESSION_START_SHA`, `COMMITS`, `ORIGIN_MAIN`, `CI_RUN`,
+`FICHIERS`, `CHECKS` et `LIMITES / ATTENTION_REVUE`. Appliquer R02 et
+ne recopier aucun identifiant, lien ou contenu privé dans Git.
+
 ## Assertions et limites
 
 Pour les états complexes, écrire les assertions sous la forme `Given / When /

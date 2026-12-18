@@ -124,7 +124,7 @@ indispensables sont satisfaits. Si une action nouvelle est nécessaire, rendre
 uniquement le ou les prompts correctifs selon [PROMPT_AUTHORING_PROTOCOL.md](./PROMPT_AUTHORING_PROTOCOL.md),
 chacun dans un unique bloc `text` autonome selon le
 [format d’émission pour Codex](./PROMPT_AUTHORING_PROTOCOL.md#format-démission-pour-codex),
-sans gras ni sous-blocs imbriqués. Tout prompt correctif du rôle 2 décrit
+sans gras avec `**` ni sous-blocs de code imbriqués. Tout prompt correctif du rôle 2 décrit
 un lot complet en six sections, avec correction de la cause racine, contrats
 et consommateurs associés, et ajout ou renforcement des tests discriminants
 manquants. Appliquer le renforcement post-revue au périmètre concerné.
