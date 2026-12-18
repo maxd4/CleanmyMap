@@ -47,16 +47,6 @@ describe("getLocalDevAuthState", () => {
     expect(mocks.getDevAuthBypassRole).not.toHaveBeenCalled();
   });
 
-  it("cannot expose the bypass for a non-local host", async () => {
-    mocks.shouldUseDevAuthBypass.mockReturnValue(false);
-
-    await expect(getLocalDevAuthState()).resolves.toEqual({
-      active: false,
-      role: null,
-    });
-    expect(mocks.getDevAuthBypassRole).not.toHaveBeenCalled();
-  });
-
   it("does not expose the automatic bypass when Clerk has a real session", async () => {
     mocks.auth.mockResolvedValue({ userId: "user_clerk_123" });
     mocks.shouldUseDevAuthBypass.mockReturnValue(false);

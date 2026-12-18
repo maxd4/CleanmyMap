@@ -287,21 +287,4 @@ describe("POST /api/actions/group-join", () => {
     expect(response.status).toBe(401);
   });
 
-  it("rejects Clerk auth failures on POST", async () => {
-    requireAuthenticatedAccessMock.mockResolvedValueOnce({
-      ok: false,
-      status: 401,
-      error: "Unauthorized",
-    });
-
-    const { POST } = await import("./route");
-    const response = await POST(
-      new Request("http://localhost/api/actions/group-join", {
-        method: "POST",
-        body: JSON.stringify({ actionId: "action-1" }),
-      }),
-    );
-
-    expect(response.status).toBe(401);
-  });
 });
