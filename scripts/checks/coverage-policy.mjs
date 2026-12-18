@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { normalizeCoverageSourcePath, normalizeCoverageSummarySources } from "./coverage-source-paths.mjs";
 import { classifyRepositoryFile } from "./quality-scope.mjs";
+import { COVERAGE_ENFORCEMENT_SUSPENDED } from "./coverage-enforcement-state.mjs";
+export { COVERAGE_ENFORCEMENT_SUSPENDED } from "./coverage-enforcement-state.mjs";
 
 export const COVERAGE_METRICS = Object.freeze([
   "statements",
@@ -93,9 +95,6 @@ export function getApplicableCoverageMetrics(scope = "web") {
 
 const COVERAGE_ENFORCEMENT_SCHEMA_VERSION = 2;
 
-// Single version-controlled switch for the temporary repository-wide pause.
-// Set to false to restore the existing Web per-file and Mobile enforcement.
-export const COVERAGE_ENFORCEMENT_SUSPENDED = true;
 
 const WEB_CANDIDATE_FILES_ACTIVATION = Object.freeze({
   version: 1,
@@ -1092,14 +1091,14 @@ export function getChangedInstrumentableCoverageFiles({ repositoryRoot = process
     .filter((file) => isInstrumentableCoveragePath(file, { scope })))].sort((left, right) => left.localeCompare(right, "en"));
 }
 
-function parseLcovLineCoverage(content, { scope = "web", repositoryRoot = process.cwd() } = {}) {
+export function parseLcovLineCoverage(content, { scope = "web", repositoryRoot = process.cwd() } = {}) {
   const records = new Map();
   let currentPath = null;
   for (const rawLine of String(content ?? "").split(/\r?\n/)) {
     if (rawLine.startsWith("SF:")) {
       const sourceRoot = getCoverageScope(scope).root;
       const sourceId = normalizeCoverageSourcePath(rawLine.slice(3), { repositoryRoot, sourceRoot });
-      currentPath = sourceId.slice(sourceRoot.length + 1);
+      currentPath = sourceRoot === "." ? sourceId : sourceId.slice(sourceRoot.length + 1);
       if (records.has(currentPath)) {
         throw new Error(`${scope} LCOV sources collide after normalization: ${rawLine.slice(3)} -> ${sourceId}`);
       }

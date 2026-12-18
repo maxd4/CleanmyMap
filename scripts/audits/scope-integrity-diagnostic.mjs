@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
+import { createHash } from "node:crypto";
 
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { createRepositoryView, normalizeRepositoryPath } from "../checks/repository-view.mjs";
@@ -11,8 +12,10 @@ import {
   classifyRepositoryFile,
   normalizeQualityScope,
 } from "../checks/quality-scope.mjs";
-import { isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
-import { REPORT_DEFINITIONS } from "../checks/prepare-sonarqube-coverage.mjs";
+import { isInstrumentableCoveragePath, parseLcovLineCoverage } from "../checks/coverage-policy.mjs";
+import { REPORT_DEFINITIONS, parseCobertura } from "../checks/prepare-sonarqube-coverage.mjs";
+import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
+import { createAuditPaths } from "./quality-audit-storage.mjs";
 import {
   DUPLICATION_SCOPES,
   isPathAdmissibleForDuplicationScope,
@@ -20,7 +23,6 @@ import {
 import { classifyFile as classifyNamingFile } from "../checks/check-file-naming.mjs";
 import { SOURCE_ROOTS as MAINTAINABILITY_SOURCE_ROOTS } from "../checks/check-maintainability.mjs";
 import { inventorySqlProofs } from "../ci/run-supabase-sql-proof.mjs";
-import { QUALITY_AUDIT_ROOT } from "./quality-audit-storage.mjs";
 
 export const SCOPE_INTEGRITY_TOOLS = Object.freeze([
   "coverage",
@@ -172,106 +174,112 @@ function readFreshJsonIfExists(filePath, fsApi) {
   }
 }
 
-function readFreshTextIfExists(filePath, fsApi) {
-  try {
-    if (!fsApi.existsSync(filePath)) return null;
-    return fsApi.readFileSync(filePath, "utf8");
-  } catch {
-    return null;
+// A report's configuration, observed rows and candidate attestation are separate facts.
+export function projectScopeToolReports(reports = {}, auditedSha = null) {
+  const paths = (rows, key) => new Set(rows.filter((row) => typeof row?.[key] === "string")
+    .map((row) => normalizeRepositoryPath(row[key])));
+  const projected = {};
+  for (const audit of ["complexity", "maintainability"]) {
+    const report = reports[audit];
+    if (!Array.isArray(report?.metrics)) continue;
+    projected[audit] = {
+      files: paths(report.metrics, "path"),
+      verified: report.readProvenance === "COMMITTED_SNAPSHOT" && report.auditedHead === auditedSha,
+      complete: false,
+    };
   }
+  const cycle = reports.cycles;
+  if (Array.isArray(cycle?.cycleObjects)) {
+    const graph = cycle.report;
+    projected.cycles = {
+      files: new Set(cycle.cycleObjects.flatMap((entry) => Array.isArray(entry.files) ? entry.files : [])
+        .filter((file) => typeof file === "string").map(normalizeRepositoryPath)),
+      verified: cycle.readProvenance === "COMMITTED_SNAPSHOT" && graph?.provenance?.verified === true
+        && graph.gitSha === auditedSha,
+      complete: false, // cycle membership is not the graph's file inventory
+    };
+  }
+  if (Array.isArray(reports.structure?.folders)) {
+    projected.structureFolders = paths(reports.structure.folders, "path");
+  }
+  // Folder counts cannot establish per-file measurement.
+  return projected;
 }
 
-function parseLcovMeasuredFiles(lcovText, sourceRoot) {
-  if (!lcovText) return null;
-  const files = new Set();
-  for (const line of lcovText.split(/\r?\n/)) {
-    if (!line.startsWith("SF:")) continue;
-    const raw = line.slice(3).trim().replaceAll("\\", "/").replace(/^\.\//, "");
-    if (!raw) continue;
-    if (sourceRoot && sourceRoot !== "." && !raw.startsWith(`${sourceRoot}/`) && !path.posix.isAbsolute(raw)) {
-      files.add(`${sourceRoot}/${raw}`);
-    } else {
-      files.add(raw);
-    }
+function readBoundToolReports({ root, auditedSha, runId, fsApi }) {
+  if (!/^[0-9a-f]{40}$/i.test(auditedSha ?? "") || !/^[A-Za-z0-9_-]+$/.test(runId ?? "")) return {};
+  const reports = {};
+  for (const audit of ["complexity", "maintainability", "cycles"]) {
+    const paths = createAuditPaths({ root, auditedHead: auditedSha, audit, runId });
+    const manifest = readFreshJsonIfExists(paths.manifest, fsApi);
+    if (manifest?.schemaVersion !== 1 || manifest.audit !== audit || manifest.auditedHead !== auditedSha
+      || manifest.runId !== runId || manifest.readProvenance !== "COMMITTED_SNAPSHOT") continue;
+    const report = readFreshJsonIfExists(paths.report, fsApi);
+    if (!report || report.error) continue;
+    reports[audit] = { ...report, readProvenance: manifest.readProvenance, auditedHead: manifest.auditedHead };
   }
-  return files;
+  return reports;
 }
 
-function loadFreshToolEvidence({ root, auditedSha, fsApi }) {
+export function loadFreshToolEvidence({ root, auditedSha, runId = null, fsApi = fs, toolReports = null,
+  validateCoverage = validateCoveragePublicationProof }) {
   const evidence = {
-    coverageMeasuredByScope: new Map(),
-    duplicationMeasuredFiles: null,
-    namingMeasured: false,
-    cyclesMeasuredFiles: null,
-    complexityMeasuredFiles: null,
-    maintainabilityMeasuredFiles: null,
-    structureMeasuredFiles: null,
-    knipMeasured: false,
-    sqlProofFiles: null,
+    coverageMeasuredByScope: new Map(), coverageProofByScope: new Map(),
+    duplicationMeasuredFiles: null, namingMeasured: false, cyclesMeasuredFiles: null,
+    maintainabilityMeasuredFiles: null, complexityMeasuredFiles: null, structureMeasuredFiles: null,
+    knipMeasured: false, sqlProofFiles: null, toolReports: {},
   };
-
-  for (const def of REPORT_DEFINITIONS) {
-    if (def.lcovPath) {
-      const lcov = readFreshTextIfExists(path.join(root, def.lcovPath), fsApi);
-      if (lcov) {
-        evidence.coverageMeasuredByScope.set(def.scope, parseLcovMeasuredFiles(lcov, def.sourceRoot));
+  if (/^[0-9a-f]{40}$/i.test(auditedSha ?? "")) {
+    for (const def of REPORT_DEFINITIONS) {
+      const publicationRoot = process.env.CMM_COVERAGE_PUBLICATION_ROOT ?? path.join(root, "artifacts", "coverage-publication");
+      if (!fsApi.existsSync(path.join(publicationRoot, auditedSha, def.scope, "coverage-publication-proof.json"))) {
+        evidence.coverageProofByScope.set(def.scope, "MISSING");
+        continue;
       }
-    }
-  }
-
-  if (auditedSha && /^[0-9a-f]{40}$/i.test(auditedSha)) {
-    const shaDir = path.join(root, QUALITY_AUDIT_ROOT, auditedSha);
-    if (fsApi.existsSync(shaDir)) {
-      let entries = [];
       try {
-        entries = fsApi.readdirSync(shaDir);
-      } catch {
-        entries = [];
-      }
-      const latestReport = (auditName) => {
-        const match = entries
-          .filter((name) => name.startsWith(`${auditName}--`) && name.endsWith("--report.json"))
-          .sort()
-          .pop();
-        return match ? readFreshJsonIfExists(path.join(shaDir, match), fsApi) : null;
-      };
-
-      const dup = latestReport("duplication");
-      if (dup && Array.isArray(dup.files)) {
-        evidence.duplicationMeasuredFiles = new Set(dup.files.map((f) => normalizeRepositoryPath(f.path ?? f)));
-      }
-      const comp = latestReport("complexity");
-      if (comp && Array.isArray(comp.files)) {
-        evidence.complexityMeasuredFiles = new Set(comp.files.map((f) => normalizeRepositoryPath(f.file ?? f.path ?? f)));
-      }
-      const maint = latestReport("maintainability");
-      if (maint && Array.isArray(maint.files)) {
-        evidence.maintainabilityMeasuredFiles = new Set(maint.files.map((f) => normalizeRepositoryPath(f.file ?? f.path ?? f)));
-      }
-      const cyc = latestReport("cycles");
-      if (cyc && cyc.status && cyc.status !== "NOT_RUN" && cyc.status !== "SKIPPED_BY_POLICY") {
-        evidence.cyclesMeasuredFiles = new Set();
-      }
-      const struct = latestReport("structure");
-      if (struct && Array.isArray(struct.files)) {
-        evidence.structureMeasuredFiles = new Set(struct.files.map((f) => normalizeRepositoryPath(f.file ?? f.path ?? f)));
-      }
-      const dead = latestReport("dead-code");
-      if (dead && dead.status && dead.status !== "NOT_RUN") {
-        evidence.knipMeasured = true;
+        const { proof, root: proofRoot } = validateCoverage({ repositoryRoot: root, candidateSha: auditedSha, scope: def.scope });
+        if (proof.candidateSha !== auditedSha) {
+          evidence.coverageProofByScope.set(def.scope, "STALE_CANDIDATE");
+          continue;
+        }
+        const source = def.format === "cobertura" ? def.coveragePath : def.lcovPath;
+        const entry = proof.reports.find((report) => report.source === source && report.path === source);
+        if (!entry) {
+          evidence.coverageProofByScope.set(def.scope, "INCOMPLETE_PROOF");
+          continue;
+        }
+        const content = fsApi.readFileSync(path.join(proofRoot, entry.path), "utf8");
+        if (createHash("sha256").update(content).digest("hex") !== entry.sha256) {
+          evidence.coverageProofByScope.set(def.scope, "HASH_MISMATCH");
+          continue;
+        }
+        let files;
+        if (def.format === "cobertura") {
+          files = new Set(parseCobertura(content, def, root, { sourceRootDirectory: root, sourceFsApi: fsApi }).records.map((record) => record.source));
+        } else {
+          const records = parseLcovLineCoverage(content, { scope: def.scope, repositoryRoot: root });
+          files = new Set([...records].filter(([, lines]) => lines.size > 0)
+            .map(([file]) => def.sourceRoot === "." ? file : `${def.sourceRoot}/${file}`));
+        }
+        evidence.coverageMeasuredByScope.set(def.scope, files);
+        evidence.coverageProofByScope.set(def.scope, "ATTESTED");
+      } catch (error) {
+        const message = String(error?.message ?? "");
+        const reason = /candidate mismatch|candidate tree identity|candidate SHA/i.test(message) ? "STALE_CANDIDATE"
+          : /incomplete|no reports|does not attest/i.test(message) ? "INCOMPLETE_PROOF" : "INVALID_OR_UNAVAILABLE_PROOF";
+        evidence.coverageProofByScope.set(def.scope, reason);
       }
     }
   }
-
+  const reports = toolReports ?? readBoundToolReports({ root, auditedSha, runId, fsApi });
+  evidence.toolReports = projectScopeToolReports(reports, auditedSha);
   try {
-    const sqlProofs = inventorySqlProofs({ repositoryRoot: root });
-    if (Array.isArray(sqlProofs)) {
-      evidence.sqlProofFiles = new Set(sqlProofs.map((p) => normalizeRepositoryPath(p.relativePath ?? p)));
-    }
-  } catch {
-    evidence.sqlProofFiles = null;
+    const inventory = inventorySqlProofs(root);
+    evidence.sqlProofFiles = new Set([...inventory.pgtap, ...inventory.contracts, ...inventory.multisession]
+      .filter((file) => !inventory.unregistered.includes(file)).map(normalizeRepositoryPath));
+  } catch (error) {
+    evidence.sqlInventoryError = error.message;
   }
-
   return evidence;
 }
 
@@ -484,7 +492,7 @@ function evaluateDuplicationTool(filePath, classification, policies, freshEviden
     effectiveInclusion: effective,
     exclusionReason: null,
     divergence: null,
-    status: effective === null ? "NOT_MEASURED" : "MEASURED",
+    status: effective === true ? "MEASURED" : "NOT_MEASURED",
     matchedScopes,
   };
 }
@@ -515,21 +523,23 @@ function evaluateNamingTool(filePath, classification, policies) {
     effectiveInclusion: true,
     exclusionReason: null,
     divergence: null,
-    status: "MEASURED",
+    evidenceStatus: "CONFIGURATION_ONLY",
+    status: "NOT_MEASURED",
   };
 }
 
-function evaluateRootPatternTool(filePath, classification, roots, extRe, freshMeasuredSet, { allowTests = false } = {}) {
+export function evaluateRootPatternTool(filePath, classification, roots, extRe, freshMeasuredSet, { allowTests = false, verified = true } = {}) {
   const inRoot = roots.some((rootPrefix) => filePath === rootPrefix || filePath.startsWith(`${rootPrefix}/`));
   const isCode = classification.nature === "executable" || (allowTests && classification.nature === "test");
   const expected = inRoot && isCode && ["web", "mobile", "node"].includes(classification.runtime);
+  const effective = freshMeasuredSet ? freshMeasuredSet.has(filePath) : null;
   if (!expected) {
     return {
       expectedInclusion: false,
-      effectiveInclusion: false,
+      effectiveInclusion: effective,
       exclusionReason: inRoot ? `EXCLUDED_${classification.nature.toUpperCase()}` : "OUTSIDE_TOOL_ROOTS",
-      divergence: null,
-      status: "EXCLUDED_JUSTIFIED",
+      divergence: effective === true ? "UNEXPECTED_TOOL_INCLUSION" : null,
+      status: effective === true ? "INCONSISTENT" : "EXCLUDED_JUSTIFIED",
     };
   }
   if (!extRe.test(filePath)) {
@@ -541,19 +551,22 @@ function evaluateRootPatternTool(filePath, classification, roots, extRe, freshMe
       status: "INCONSISTENT",
     };
   }
-  const effective = freshMeasuredSet ? freshMeasuredSet.has(filePath) : null;
   return {
     expectedInclusion: true,
     effectiveInclusion: effective,
     exclusionReason: null,
     divergence: null,
-    status: effective === null ? "NOT_MEASURED" : "MEASURED",
+    evidenceStatus: effective === true ? (verified ? "ATTESTED" : "UNATTESTED") : "UNAVAILABLE",
+    status: effective === true && verified ? "MEASURED" : "NOT_MEASURED",
   };
 }
 
 function evaluateKnipTool(filePath, classification, policies, freshEvidence) {
   const match = matchesKnip(filePath, policies.knipWorkspaces);
   const isJsTs = /\.(?:[cm]?[jt]sx?)$/i.test(filePath) && classification.nature !== "type-declaration";
+  if (isJsTs && match.reason === "NO_KNIP_CONFIG") {
+    return { expectedInclusion: true, effectiveInclusion: null, exclusionReason: null, divergence: null, status: "NOT_MEASURED" };
+  }
   if (!isJsTs || classification.nature === "generated" || classification.nature === "fixture") {
     return {
       expectedInclusion: false,
@@ -602,7 +615,8 @@ function evaluateTestSelectionSqlTool(filePath, classification, freshEvidence) {
       effectiveInclusion: effective,
       exclusionReason: effective ? null : "SQL_PROOF_NOT_INVENTORIED",
       divergence: effective ? null : "SQL_PROOF_NOT_INVENTORIED",
-      status: effective ? "MEASURED" : "INCONSISTENT",
+      evidenceStatus: "INVENTORY_ONLY",
+      status: effective ? "NOT_MEASURED" : "INCONSISTENT",
     };
   }
   return {
@@ -643,6 +657,8 @@ function detectObsoleteReferences({ candidateSet, policies }) {
 export async function runScopeIntegrityDiagnostic({
   root = process.cwd(),
   auditedSha = null,
+  runId = null,
+  toolReports = null,
   scope = "all",
   baseRef = null,
   files = [],
@@ -678,7 +694,13 @@ export async function runScopeIntegrityDiagnostic({
   }
 
   const policies = { ...buildDefaultPolicies({ root, fsApi }), ...(customPolicies ?? {}) };
-  const freshEvidence = freshReports ?? loadFreshToolEvidence({ root, auditedSha: resolvedSha, fsApi });
+  const freshEvidence = freshReports ?? loadFreshToolEvidence({ root, auditedSha: resolvedSha, runId, fsApi, toolReports });
+  const projected = freshEvidence.toolReports ?? {};
+  const complexity = projected.complexity;
+  const maintainability = projected.maintainability;
+  const cycles = projected.cycles;
+  const combined = complexity && maintainability
+    ? new Set([...complexity.files].filter((file) => maintainability.files.has(file))) : null;
 
   const fileRows = [];
   const findings = [];
@@ -713,14 +735,25 @@ export async function runScopeIntegrityDiagnostic({
       coverage: evaluateCoverageTool(filePath, classification, policies, freshEvidence),
       duplication: evaluateDuplicationTool(filePath, classification, policies, freshEvidence),
       naming: evaluateNamingTool(filePath, classification, policies),
-      "import-graph-cycles": evaluateRootPatternTool(filePath, classification, policies.importGraphRoots, policies.importGraphExtRe, freshEvidence.cyclesMeasuredFiles, { allowTests: true }),
-      "complexity-maintainability": evaluateRootPatternTool(filePath, classification, policies.maintainabilityRoots, policies.maintainabilityExtRe, freshEvidence.maintainabilityMeasuredFiles),
+      "import-graph-cycles": evaluateRootPatternTool(filePath, classification, policies.importGraphRoots, policies.importGraphExtRe, cycles?.files ?? freshEvidence.cyclesMeasuredFiles, { allowTests: true, verified: cycles?.verified ?? true }),
+      "complexity-maintainability": evaluateRootPatternTool(filePath, classification, policies.maintainabilityRoots, policies.maintainabilityExtRe, combined ?? freshEvidence.maintainabilityMeasuredFiles, { verified: complexity && maintainability ? complexity.verified && maintainability.verified : true }),
       structure: evaluateRootPatternTool(filePath, classification, policies.structureRoots, policies.structureExtRe, freshEvidence.structureMeasuredFiles, { allowTests: true }),
       knip: evaluateKnipTool(filePath, classification, policies, freshEvidence),
       "test-selection-sql": evaluateTestSelectionSqlTool(filePath, classification, freshEvidence),
     };
 
     for (const [toolName, evaluation] of Object.entries(tools)) {
+      if (toolName === "structure" && evaluation.status === "NOT_MEASURED" && projected.structureFolders?.has(path.posix.dirname(filePath))) {
+        evaluation.evidenceStatus = "FOLDER_ONLY";
+      }
+      evaluation.configuredInclusion = evaluation.expectedInclusion;
+      evaluation.evidenceStatus ??= evaluation.status === "MEASURED" ? "ATTESTED"
+        : evaluation.effectiveInclusion === null ? "UNAVAILABLE" : "CONFIGURATION_ONLY";
+      if (toolName === "coverage" && evaluation.expectedInclusion) {
+        evaluation.evidenceStatus = freshEvidence.coverageProofByScope?.get(
+          policies.reportDefinitions.find((def) => def.sourceRoot === "." ? filePath.startsWith("scripts/") : filePath.startsWith(`${def.sourceRoot}/`))?.scope,
+        ) ?? (evaluation.status === "MEASURED" ? "ATTESTED" : "UNAVAILABLE");
+      }
       toolCounts[toolName][evaluation.status] += 1;
       if (evaluation.status === "INCONSISTENT" && evaluation.divergence) {
         findings.push({
@@ -771,6 +804,12 @@ export async function runScopeIntegrityDiagnostic({
     selectionMode,
     baseRef,
     auditedSha: resolvedSha,
+    runId,
+    evidence: {
+      coverage: Object.fromEntries(freshEvidence.coverageProofByScope ?? []),
+      sqlInventory: freshEvidence.sqlProofFiles ? "INVENTORY_ONLY" : "UNAVAILABLE",
+      ...(freshEvidence.sqlInventoryError ? { sqlInventoryError: freshEvidence.sqlInventoryError } : {}),
+    },
     durationMs,
     summary: {
       totalFilesEvaluated: fileRows.length,

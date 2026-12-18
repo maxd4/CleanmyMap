@@ -56,8 +56,8 @@ import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, planQualityAudit
 import { consolidateQualityResults, createQualityProducers, matchesQualityTargets, parseQualitySelectors, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";
 
 export const QUALITY_GATE_AUDITS = Object.freeze(["dead-code", "duplication", "top-heavy", "complexity", "cycles"]);
-export const AUXILIARY_AUDITS = Object.freeze(["maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density"]);
-export const AUDIT_MODES = Object.freeze([...QUALITY_GATE_AUDITS, ...AUXILIARY_AUDITS, "coverage-duplication", "scope-integrity", "all"]);
+export const AUXILIARY_AUDITS = Object.freeze(["maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density", "scope-integrity"]);
+export const AUDIT_MODES = Object.freeze([...QUALITY_GATE_AUDITS, ...AUXILIARY_AUDITS, "coverage-duplication", "all"]);
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const ACQUIRED_ARCHITECTURE_DECISIONS = new Set([
   "PROACTIVE_SPLIT",
@@ -224,6 +224,7 @@ function statusForAudit(audit, result) {
       : statuses.includes("PASS_WITH_GRACE") ? "PASS_WITH_GRACE" : "PASS";
   }
   if (audit === "cycles") return result.gateStatus === "PASS" ? "PASS" : "FAIL";
+  if (audit === "scope-integrity" && result.status === "WARN") return "PASS_WITH_GRACE";
   return result.status ?? "PASS";
 }
 
@@ -682,12 +683,14 @@ function createAuditExecutors({
       const result = await scopeIntegrityRunner({
         root,
         auditedSha: auditedHead,
+        runId,
+        toolReports: Object.keys(previousResults).length ? previousResults : null,
         scope: activeScope,
         ...scopeIntegrityOptions,
       });
       return {
         result,
-        readProvenance: "COMMITTED_SNAPSHOT",
+        readProvenance: "MIXED",
         format: formatScopeIntegrityReport,
       };
     },

@@ -1050,7 +1050,7 @@ function buildSourceProjection(run) {
     documentation,
     initialStatus: run.aggregateManifest.status,
     attentionRequired: run.aggregateManifest.attentionRequired,
-    sourceReports: QUALITY_INDEX_AUDITS.filter((audit) => run.manifests[audit]).map((audit) => ({ audit, status: run.manifests[audit].status, readProvenance: run.manifests[audit].readProvenance, resultClass: run.manifests[audit].resultClass })),
+    sourceReports: [...QUALITY_INDEX_AUDITS, "scope-integrity"].filter((audit) => run.manifests[audit]).map((audit) => ({ audit, status: run.manifests[audit].status, readProvenance: run.manifests[audit].readProvenance, resultClass: run.manifests[audit].resultClass })),
   };
 }
 
@@ -1168,7 +1168,7 @@ export function buildQualityFileIndex({ run, mode = "OFFLINE", generatedAt = new
   const scopeIntegrity = summarizeScopeIntegrityForIndex(run.reports?.["scope-integrity"] ?? null);
   return {
     schemaVersion: QUALITY_INDEX_SCHEMA_VERSION,
-    ...(run.aggregateReport.qualityOrchestration ? { qualityOrchestration: run.aggregateReport.qualityOrchestration } : {}),
+    ...(run.aggregateReport?.qualityOrchestration ? { qualityOrchestration: run.aggregateReport.qualityOrchestration } : {}),
     kind: "quality-file-index",
     mode,
     generatedAt,

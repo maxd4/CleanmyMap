@@ -654,3 +654,22 @@ l'évidence et du résumé ne neutralise jamais leur code de sortie bloquant.
 Un `PASS` ou `attentionRequired=false` ne signifie pas automatiquement absence de
 dette historique ; inversement, un signal informatif ne justifie pas
 automatiquement une modification.
+
+## Preuves de scope-integrity
+
+Le runner `all` produit le rapport `scope-integrity` avec les résultats du même
+run. L'index offline le charge lorsque son manifeste est présent et vérifie
+son SHA et son identifiant de run. Les anciens runs sans ce rapport restent
+lisibles. Le diagnostic reste auxiliaire et ne modifie pas les gates.
+
+La sélection configurée, l'inclusion observée et l'attestation sont distinctes.
+La couverture utilise les preuves de publication validées pour le SHA exact,
+avec lecture LCOV ou Cobertura pour Python. Une preuve absente, invalide ou
+périmée reste indisponible. Les métriques de fonctions, les membres de cycles
+et les mesures de dossiers ne constituent pas un inventaire exhaustif des
+fichiers. L'inventaire SQL indique la sélection des preuves, sans attester leur
+exécution.
+
+Le bootstrap CI lit le commutateur canonique dans
+`scripts/checks/coverage-enforcement-state.mjs`, module autonome importable avant
+l'installation des dépendances. La politique de couverture le réexporte.

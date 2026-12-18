@@ -31,13 +31,15 @@ function validateManifest(manifest, { audit, auditedSha, runId }) {
     throw new Error(`Manifest ${audit} incohérent: originMain.`);
   }
   if (typeof manifest.readProvenance !== "string") throw new Error(`Manifest ${audit} sans readProvenance.`);
-  if (manifest.scope !== undefined && !["web", "mobile", "all"].includes(manifest.scope)) throw new Error(`Manifest ${audit} incohérent: scope.`);
+  const scopes = audit === "scope-integrity" ? ["web", "mobile", "node", "python", "all"] : ["web", "mobile", "all"];
+  if (manifest.scope !== undefined && !scopes.includes(manifest.scope)) throw new Error(`Manifest ${audit} incohérent: scope.`);
   if (!["PASS", "PASS_WITH_GRACE", "FAIL", "SKIPPED_BY_POLICY"].includes(manifest.status)) throw new Error(`Manifest ${audit} sans status valide.`);
   return manifest;
 }
 
 function reportStatus(audit, report) {
   if (report?.error) return "FAIL";
+  if (audit === "scope-integrity" && report?.status === "WARN") return "PASS_WITH_GRACE";
   if (typeof report?.status === "string") return report.status;
   if (audit === "cycles" && typeof report?.gateStatus === "string") return report.gateStatus === "PASS" ? "PASS" : "FAIL";
   return null;
@@ -69,6 +71,9 @@ function validateReport(audit, report, { auditedSha = null, runId = null, scope 
   }
   if (audit === "coverage" && (!Array.isArray(report.scopes) || !report.summary || !report.duplication || !Array.isArray(report.warnings) || !Array.isArray(report.diagnostics))) throw new Error("Rapport coverage incomplet.");
   if (audit === "ui-density" && (report.kind !== "quality-ui-density" || report.blocking !== false || !Array.isArray(report.files) || !Array.isArray(report.diagnostics) || !report.summary)) throw new Error("Rapport ui-density incomplet.");
+  if (audit === "scope-integrity" && (report.kind !== "quality-scope-integrity" || !Array.isArray(report.files)
+    || !Array.isArray(report.findings) || !report.summary?.toolCounts || report.auditedSha !== auditedSha
+    || (report.runId != null && report.runId !== runId))) throw new Error("Rapport scope-integrity incohérent.");
   return report;
 }
 
@@ -97,7 +102,7 @@ export function readOfflineQualityRun({ root = REPOSITORY_ROOT, auditedSha, runI
     reports[audit] = entry.report;
     sourceFiles.push(...entry.sourceFiles);
   }
-  const optionalAudits = ["maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density"].filter((audit) => manifestPathExists(root, auditedSha, runId, audit, fsApi));
+  const optionalAudits = ["maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density", "scope-integrity"].filter((audit) => manifestPathExists(root, auditedSha, runId, audit, fsApi));
   for (const audit of optionalAudits) {
     const entry = readAudit({ root, auditedSha, runId, audit, fsApi });
     manifests[audit] = entry.manifest;

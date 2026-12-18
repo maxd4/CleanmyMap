@@ -40,6 +40,7 @@ function emptyComparison() {
 }
 
 function fixtureResult(audit) {
+  if (audit === "scope-integrity") return { schemaVersion: 1, kind: "quality-scope-integrity", status: "PASS", scope: "all", auditedSha: sha, summary: { toolCounts: {} }, findings: [], files: [] };
   if (audit === "dead-code") return { currentFindings: [], baseline: { findings: [] }, justifications: { justifications: [] }, comparison: emptyComparison(), status: "PASS" };
   if (audit === "duplication") return { status: "PASS", results: [{ scopeName: "runtime", metrics: { clones: 0, duplicatedLines: 0, duplicatedTokens: 0, newClones: 0 }, comparison: { status: "PASS", failures: [] } }], justificationReport: { stale: [] } };
   if (audit === "top-heavy") return { status: "PASS", rows: [], proximityRows: [], radarProjection: { rows: [] }, evaluation: { blockingFindings: [], reviewWarnings: [], reviewImprovements: [], staleReviewBaselineEntries: [], staleBaselineEntries: [] } };
@@ -53,6 +54,33 @@ function fixtureResult(audit) {
   if (audit === "ui-density") return { schemaVersion: 1, kind: "quality-ui-density", status: "PASS", blocking: false, measurementStatus: "MEASURED", scope: "all", auditedHead: sha, readProvenance: "COMMITTED_SNAPSHOT", summary: { filesMeasured: 1, filesNotMeasured: 0, componentsMeasured: 1, staticTextCharacters: 100, dynamicOrConditionalLocations: 1, signals: 2, byPriority: { P1_REVIEW: 0, P2_REVIEW: 2, P3_REVIEW: 0 }, bySurface: { transactional: 1 } }, files: [], diagnostics: [] };
   return { gateStatus: "PASS", status: "PASS", cycles: [], cycleObjects: [], comparison: { added: [], stale: [] } };
 }
+
+test("scope-integrity travels from the real runner to the offline index and rejects a mismatched report", async () => {
+  const root = tempRoot();
+  const runId = "scope-roundtrip";
+  try {
+    const result = await runQualityAudit("all", {
+      root, runId, snapshot: () => stableSnapshot,
+      scopeIntegrityOptions: {
+        view: { listFiles: () => ["scripts/example.mjs"], readText: () => "export const example = 1;" },
+        policies: { knipWorkspaces: null },
+      },
+      engine: (audit, engineRoot, context) => audit === "scope-integrity"
+        ? executeAudit(audit, engineRoot, context) : fixtureResult(audit),
+    });
+    const run = readOfflineQualityRun({ root, auditedSha: sha, runId });
+    assert.equal(run.reports["scope-integrity"].files[0].path, "scripts/example.mjs");
+    const index = buildQualityFileIndex({ run });
+    assert.equal(index.scopeIntegrity.totalFilesEvaluated, 1);
+    assert.ok(index.source.sourceReports.some((entry) => entry.audit === "scope-integrity"));
+    const reportPath = createAuditPaths({ root, auditedHead: sha, audit: "scope-integrity", runId }).report;
+    const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+    report.auditedSha = "b".repeat(40);
+    fs.writeFileSync(reportPath, JSON.stringify(report));
+    assert.throws(() => readOfflineQualityRun({ root, auditedSha: sha, runId }), /scope-integrity incohérent/);
+    assert.ok(result.projectionPaths);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
 
 function duplicationScopedFixture({ scope = "web", applicationStatus = "PASS", transverseStatus = "PASS", stale = [] } = {}) {
   const applicationFailures = applicationStatus === "FAIL" ? [`new ${scope} clone fingerprints detected (1)`] : [];
@@ -302,7 +330,7 @@ test("all writes every gate and the aggregate as flat files for one run", async 
   try {
     const result = await runQualityAudit("all", { root, runId: "run-all", snapshot: () => stableSnapshot, engine: async (audit) => fixtureResult(audit) });
     const names = fs.readdirSync(path.join(root, "artifacts", "quality-audits", sha)).sort();
-    assert.equal(names.length, 42);
+    assert.equal(names.length, 45);
     for (const audit of [...qualityAudits, "all"]) {
       assert.ok(names.includes(`${audit}--run-all--manifest.json`));
       assert.ok(names.includes(`${audit}--run-all--report.json`));
@@ -447,7 +475,7 @@ test("all intègre la dimension documentaire dans l'agrégat, l'index et le ZIP"
     const index = JSON.parse(fs.readFileSync(result.projectionPaths.index, "utf8"));
 
     assert.equal(result.status, "PASS");
-    assert.equal(result.results.length, 12);
+    assert.equal(result.results.length, 13);
     assert.equal(aggregate.documentation.kind, "documentation-maintainability");
     assert.equal(index.audits.documentation.state, "PRESENT");
     assert.equal(index.audits.uiDensity.state, "PRESENT");
@@ -481,7 +509,7 @@ test("un échec documentaire reste NOT_MEASURED sans modifier le verdict des cin
     const index = JSON.parse(fs.readFileSync(result.projectionPaths.index, "utf8"));
 
     assert.equal(result.status, "PASS");
-    assert.equal(result.results.length, 12);
+    assert.equal(result.results.length, 13);
     assert.equal(result.documentation.status, "NOT_MEASURED");
     assert.equal(result.documentation.reason, "MEASUREMENT_FAILED");
     assert.equal(result.documentation.error.message, "documentation fixture failure");
@@ -1000,7 +1028,7 @@ test("une promesse asynchrone rejetée produit un FAIL diagnostiqué et laisse l
     const cyclesReport = JSON.parse(fs.readFileSync(cycles.paths.report, "utf8"));
     const manifest = JSON.parse(fs.readFileSync(result.allPaths.manifest, "utf8"));
 
-    assert.deepEqual(calls, ["dead-code", "duplication", "top-heavy", "complexity", "cycles", "maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density"]);
+    assert.deepEqual(calls, ["dead-code", "duplication", "top-heavy", "complexity", "cycles", "maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density", "scope-integrity"]);
     assert.equal(complexity.status, "FAIL");
     assert.equal(complexityReport.status, "FAIL");
     assert.equal(complexityReport.error.code, "FIXTURE_COMPLEXITY_FAILED");
@@ -1063,8 +1091,8 @@ test("all runs each engine once, aggregates statuses and retains other results a
         return fixtureResult(audit);
       },
     });
-    assert.deepEqual(calls, ["dead-code", "duplication", "top-heavy", "complexity", "cycles", "maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density"]);
-    assert.equal(result.results.length, 12);
+    assert.deepEqual(calls, ["dead-code", "duplication", "top-heavy", "complexity", "cycles", "maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density", "scope-integrity"]);
+    assert.equal(result.results.length, 13);
     assert.equal(result.status, "FAIL");
     assert.equal(result.results.find((entry) => entry.audit === "duplication").status, "FAIL");
     assert.equal(result.results.find((entry) => entry.audit === "cycles").status, "PASS");
@@ -1088,7 +1116,7 @@ test("all correlates the five current gate results after execution without rerun
     });
     assert.deepEqual(
       result.results.map((entry) => entry.audit),
-      ["dead-code", "duplication", "top-heavy", "complexity", "cycles", "maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density"],
+      ["dead-code", "duplication", "top-heavy", "complexity", "cycles", "maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density", "scope-integrity"],
     );
     const topHeavy = result.results.find((entry) => entry.audit === "top-heavy").result;
     assert.equal(topHeavy.radarProjection.rows[0].signals.size.state, "PRESENT");

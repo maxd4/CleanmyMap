@@ -76,7 +76,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          suspended="$(node --input-type=module -e "import { COVERAGE_ENFORCEMENT_SUSPENDED } from './scripts/checks/coverage-policy.mjs'; console.log(COVERAGE_ENFORCEMENT_SUSPENDED ? 'true' : 'false')")"
+          suspended="$(node --input-type=module -e "import { COVERAGE_ENFORCEMENT_SUSPENDED } from './scripts/checks/coverage-enforcement-state.mjs'; console.log(COVERAGE_ENFORCEMENT_SUSPENDED ? 'true' : 'false')")"
           echo "suspended=$suspended" >> "$GITHUB_OUTPUT"
 
       - name: Detect scope
@@ -692,7 +692,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          suspended="$(node --input-type=module -e "import { COVERAGE_ENFORCEMENT_SUSPENDED } from './scripts/checks/coverage-policy.mjs'; console.log(COVERAGE_ENFORCEMENT_SUSPENDED ? 'true' : 'false')")"
+          suspended="$(node --input-type=module -e "import { COVERAGE_ENFORCEMENT_SUSPENDED } from './scripts/checks/coverage-enforcement-state.mjs'; console.log(COVERAGE_ENFORCEMENT_SUSPENDED ? 'true' : 'false')")"
           if [ "$suspended" = "true" ]; then
             echo "Coverage reports and V8 proof are informational while enforcement is suspended."
           else

@@ -103,7 +103,7 @@ function xmlAttribute(attributes, name) {
   return match ? decodeXmlAttribute(match[1]) : null;
 }
 
-function parseCobertura(content, definition, root, validationContext = {}) {
+export function parseCobertura(content, definition, root, validationContext = {}) {
   const text = String(content);
   const classRecords = [];
   let offset = 0;
@@ -157,7 +157,7 @@ function parseCobertura(content, definition, root, validationContext = {}) {
     return result;
   }, { lines: { total: 0, covered: 0 } });
   if (totals.lines.total === 0) throw new Error(`${definition.scope} coverage XML contains no line measurements.`);
-  return { files: uniqueSources.size, totals };
+  return { files: uniqueSources.size, records: classRecords, totals };
 }
 
 function parseMetric(value, label) {

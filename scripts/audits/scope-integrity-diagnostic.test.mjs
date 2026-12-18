@@ -3,9 +3,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 
 import {
   BLIND_SPOT_CODES,
+  evaluateRootPatternTool,
+  loadFreshToolEvidence,
+  projectScopeToolReports,
   SCOPE_INTEGRITY_TOOLS,
   formatScopeIntegrityReport,
   parseScopeIntegrityOptions,
@@ -27,6 +32,103 @@ function makeMemoryView(fileMap) {
     readBinary: (file) => Buffer.from(fileMap[file] ?? "", "utf8"),
   };
 }
+
+test("configured roots and observed rows cannot establish an absent or contradictory measurement", () => {
+  const classification = { nature: "executable", runtime: "node" };
+  const evaluate = (files, verified = true) => evaluateRootPatternTool(
+    "scripts/example.mjs", classification, ["scripts"], /\.mjs$/, files, { verified },
+  );
+  assert.equal(evaluate(null).status, "NOT_MEASURED");
+  assert.equal(evaluate(new Set()).effectiveInclusion, false);
+  assert.equal(evaluate(new Set()).status, "NOT_MEASURED");
+  assert.equal(evaluate(new Set(["scripts/example.mjs"]), false).evidenceStatus, "UNATTESTED");
+  assert.equal(evaluate(new Set(["scripts/example.mjs"])).status, "MEASURED");
+  const contradiction = evaluateRootPatternTool("scripts/example.mjs", classification, ["apps"], /\.mjs$/, new Set(["scripts/example.mjs"]));
+  assert.equal(contradiction.status, "INCONSISTENT");
+  assert.equal(contradiction.effectiveInclusion, true);
+});
+
+test("projects real metric, cycle and folder shapes without inventing file measurements", () => {
+  const sha = "a".repeat(40);
+  const result = projectScopeToolReports({
+    complexity: { metrics: [{ path: "scripts/a.mjs", value: 3 }], readProvenance: "WORKTREE_LIVE" },
+    maintainability: { metrics: [{ path: "scripts/a.mjs", value: 2 }], readProvenance: "WORKTREE_LIVE" },
+    cycles: { cycleObjects: [{ files: ["scripts/a.mjs", "scripts/b.mjs"] }], readProvenance: "COMMITTED_SNAPSHOT",
+      report: { gitSha: sha, provenance: { verified: true } } },
+    structure: { folders: [{ path: "scripts", files: { direct: 3 } }] },
+  }, sha);
+  assert.equal(result.complexity.files.has("scripts/a.mjs"), true);
+  assert.equal(result.complexity.verified, false);
+  assert.equal(result.cycles.verified, true);
+  assert.equal(result.cycles.complete, false);
+  assert.equal(result.structureFolders.has("scripts"), true);
+  assert.equal(result.structureFolders.has("scripts/a.mjs"), false);
+  assert.equal(projectScopeToolReports({ cycles: { cycleObjects: [], report: { gitSha: "b".repeat(40), provenance: { verified: true } }, readProvenance: "COMMITTED_SNAPSHOT" } }, sha).cycles.verified, false);
+});
+
+test("coverage requires candidate proof and parses attested Python Cobertura and LCOV", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-proof-"));
+  const sha = "c".repeat(40);
+  try {
+    const py = "maintenance/python/src/example.py";
+    const js = "scripts/example.mjs";
+    for (const file of [py, js]) {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), "example");
+    }
+    const contents = {
+      python: ["maintenance/python/coverage.xml", '<coverage><classes><class filename="src/example.py"><lines><line number="1" hits="0"/></lines></class></classes></coverage>'],
+      node: ["scripts/coverage/lcov.info", "SF:scripts/example.mjs\nDA:1,0\nend_of_record\n"],
+    };
+    for (const [scope, [file, content]] of Object.entries(contents)) {
+      fs.mkdirSync(path.join(root, "artifacts/coverage-publication", sha, scope), { recursive: true });
+      const proofRoot = path.join(root, "proof", scope);
+      fs.mkdirSync(path.dirname(path.join(proofRoot, file)), { recursive: true });
+      fs.writeFileSync(path.join(proofRoot, file), content);
+      fs.writeFileSync(path.join(root, "artifacts/coverage-publication", sha, scope, "coverage-publication-proof.json"), "{}");
+    }
+    const validateCoverage = ({ scope }) => {
+      const [source, content] = contents[scope];
+      return { proof: { candidateSha: sha, reports: [{ source, path: source, sha256: createHash("sha256").update(content).digest("hex") }] }, root: path.join(root, "proof", scope) };
+    };
+    const evidence = loadFreshToolEvidence({ root, auditedSha: sha, validateCoverage });
+    assert.equal(evidence.coverageMeasuredByScope.get("python")?.has(py), true);
+    assert.equal(evidence.coverageMeasuredByScope.get("node")?.has(js), true);
+    assert.equal(evidence.coverageProofByScope.get("python"), "ATTESTED");
+    const stale = loadFreshToolEvidence({ root, auditedSha: sha, validateCoverage: () => { throw new Error("stale"); } });
+    assert.equal(stale.coverageMeasuredByScope.size, 0);
+    const changed = loadFreshToolEvidence({ root, auditedSha: sha, validateCoverage: (args) => {
+      const result = validateCoverage(args);
+      result.proof.reports[0].sha256 = "0".repeat(64);
+      return result;
+    } });
+    assert.equal(changed.coverageMeasuredByScope.size, 0);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("SQL selection uses the real inventory categories without claiming execution", async () => {
+  const evidence = loadFreshToolEvidence({ root: process.cwd(), auditedSha: null });
+  assert.ok(evidence.sqlProofFiles?.size > 0);
+  const file = [...evidence.sqlProofFiles].find((entry) => entry.endsWith(".pgtap.sql"));
+  assert.ok(file);
+  const report = await runScopeIntegrityDiagnostic({ auditedSha: "a".repeat(40), view: makeMemoryView({ [file]: "select 1;" }), freshReports: evidence });
+  assert.equal(report.files[0].tools["test-selection-sql"].effectiveInclusion, true);
+  assert.equal(report.files[0].tools["test-selection-sql"].status, "NOT_MEASURED");
+  assert.equal(report.evidence.sqlInventory, "INVENTORY_ONLY");
+});
+
+test("coverage suspension can be imported before node_modules exists", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-bootstrap-"));
+  try {
+    fs.copyFileSync("scripts/checks/coverage-enforcement-state.mjs", path.join(root, "state.mjs"));
+    const output = execFileSync(process.execPath, ["--input-type=module", "-e",
+      "import { COVERAGE_ENFORCEMENT_SUSPENDED } from './state.mjs'; console.log(COVERAGE_ENFORCEMENT_SUSPENDED)"], { cwd: root, encoding: "utf8" });
+    assert.equal(output.trim(), "true");
+    const workflow = fs.readFileSync(".github/workflows/ci.yml", "utf8");
+    assert.match(workflow, /from '.\/scripts\/checks\/coverage-enforcement-state\.mjs'/);
+    assert.doesNotMatch(workflow, /COVERAGE_ENFORCEMENT_SUSPENDED } from '.\/scripts\/checks\/coverage-policy\.mjs'/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
 
 test("CLI parser supports scope-integrity with --scope, --base-ref, --files and --strict", () => {
   assert.equal(parseAuditMode(["scope-integrity"]), "scope-integrity");
@@ -292,11 +394,11 @@ test("reuse in quality-file-index, coverage-duplication-diagnostic, and runQuali
         "apps/web/scripts/tool.mjs": "export const s = () => 1;\n",
       }),
     });
-    assert.equal(diskReport.files.find((f) => f.path === "apps/web/src/lib/a.ts").tools.coverage.status, "MEASURED");
-    assert.equal(diskReport.files.find((f) => f.path === "apps/web/src/lib/missing.ts").tools.coverage.divergence, "MISSING_FROM_FRESH_COVERAGE_REPORT");
-    assert.equal(diskReport.files.find((f) => f.path === "apps/web/src/lib/b.test.ts").tools.coverage.divergence, "UNEXPECTED_COVERAGE_INCLUSION");
+    assert.equal(diskReport.files.find((f) => f.path === "apps/web/src/lib/a.ts").tools.coverage.status, "NOT_MEASURED");
+    assert.equal(diskReport.files.find((f) => f.path === "apps/web/src/lib/missing.ts").tools.coverage.status, "NOT_MEASURED");
+    assert.equal(diskReport.files.find((f) => f.path === "apps/web/src/lib/b.test.ts").tools.coverage.status, "EXCLUDED_JUSTIFIED");
     assert.equal(diskReport.files.find((f) => f.path === "apps/web/scripts/tool.mjs").tools.coverage.status, "EXCLUDED_JUSTIFIED");
-    assert.equal(diskReport.files.find((f) => f.path === "scripts/tool.mjs").tools.knip.status, "MEASURED");
+    assert.equal(diskReport.files.find((f) => f.path === "scripts/tool.mjs").tools.knip.status, "NOT_MEASURED");
     assert.equal(diskReport.files.find((f) => f.path === "scripts/ignored/skip.mjs").tools.knip.status, "EXCLUDED_JUSTIFIED");
     assert.match(formatScopeIntegrityReport(diskReport), /Angles morts|Couverture des outils/);
 
