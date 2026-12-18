@@ -338,7 +338,7 @@ function acquireCallerIndexLock(repositoryRoot, candidate, { timeoutMs = CALLER_
 }
 
 function releaseCallerIndexLock(lock) {
-  if (!lock || lock.consumed) return;
+  if (lock.consumed) return;
   try { fs.closeSync(lock.fd); } catch { /* Close is best effort during cleanup. */ }
   try { fs.unlinkSync(lock.lockPath); } catch (error) { if (error?.code !== "ENOENT") throw error; }
   lock.consumed = true;

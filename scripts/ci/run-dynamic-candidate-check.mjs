@@ -467,7 +467,6 @@ async function runCandidateCheck({ repositoryRoot, ref, command, dependencyMode,
       return 127;
     }
     const commandStartedAt = performance.now();
-    let validationArguments = [...commandArguments];
     const childEnvironment = {
       ...cleanGitEnvironment(),
       PATH: [
@@ -484,13 +483,12 @@ async function runCandidateCheck({ repositoryRoot, ref, command, dependencyMode,
       CMM_ARTIFACT_BUDGET_PREFLIGHTED: process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED ?? "0",
     };
     const playwrightOutputs = buildPlaywrightBoundedOutputs(command, commandArguments, materialization.materializedRoot);
-    validationArguments = playwrightOutputs.commandArguments;
     if (playwrightOutputs.htmlOutputDirectory) {
       fs.mkdirSync(path.join(materialization.materializedRoot, "outputs", "playwright-results"), { recursive: true });
       fs.mkdirSync(playwrightOutputs.htmlOutputDirectory, { recursive: true });
       childEnvironment.PLAYWRIGHT_HTML_OUTPUT_DIR = playwrightOutputs.htmlOutputDirectory;
     }
-    const result = await waitForChild(invocation.executable, [...invocation.prefixArguments, ...validationArguments], {
+    const result = await waitForChild(invocation.executable, [...invocation.prefixArguments, ...playwrightOutputs.commandArguments], {
       cwd: materialization.candidateTreeRoot,
       env: childEnvironment,
       stdio: "inherit",

@@ -70,16 +70,15 @@ export function candidateOwnerStatus(owner, {
     return { known: false, active: true };
   }
   const markerCreatedAt = Date.parse(createdAt ?? "");
-  let absent = false;
   for (const [index, pid] of [owner.pid, ...(owner.childPids ?? [])].entries()) {
     try { process.kill(pid, 0); }
     catch (error) {
-      if (error?.code === "ESRCH" || error?.code === "ENOENT") { absent = true; continue; }
+      if (error?.code === "ESRCH" || error?.code === "ENOENT") continue;
       return { known: false, active: true };
     }
     if (index === 0 && Number.isFinite(markerCreatedAt)) {
       const startedAt = processCreationTime(pid);
-      if (Number.isFinite(startedAt) && startedAt > markerCreatedAt + 1_000) { absent = true; continue; }
+      if (Number.isFinite(startedAt) && startedAt > markerCreatedAt + 1_000) continue;
     }
     return { known: true, active: true };
   }

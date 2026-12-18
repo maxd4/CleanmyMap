@@ -129,7 +129,7 @@ function readSummaryMetricsByFile(rootDir, scope) {
 }
 
 function defaultValidateCoverageProof({ repositoryRoot, scope, candidateSha }) {
-  let rootDir = repositoryRoot;
+  let rootDir;
   if (scope === "web" || scope === "mobile") {
     try {
       const pub = validateCoveragePublicationProof({ repositoryRoot, candidateSha, scope });

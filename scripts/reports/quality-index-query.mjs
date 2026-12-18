@@ -512,7 +512,7 @@ export function queryQualityIndex(index, options = {}) {
   validateQueryOptions(options, view);
 
   let allItems = [];
-  let metadata = null;
+  let metadata;
   if (view === "files") {
     allItems = collectFiles(index, options);
     metadata = { availability: allItems.length === 0 ? "NO_MATCH" : "MEASURED" };
@@ -603,7 +603,7 @@ export function queryQualityIndex(index, options = {}) {
       indexSchemaVersion: index.schemaVersion ?? null,
       sourceProvenance: index.source?.provenance ?? null,
     },
-    ...(metadata ? { metadata } : {}),
+    metadata,
     filters: {
       audit: options.audit ?? null,
       category: options.category ?? null,

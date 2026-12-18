@@ -289,7 +289,7 @@ function assessHardwareCapacity(record: PhysicalInferenceRecord) {
     }
     throw error;
   }
-  if (weightBits === null || kvBits === null) return unknown("Weight or KV precision is not documented for this deployment; physical fit remains unknown.");
+  if (weightBits === null) return unknown("Weight or KV precision is not documented for this deployment; physical fit remains unknown.");
   const contextTokens = record.split.processed + record.split.read + record.split.output;
   const weightBytes = model.totalParameters * weightBits / 8;
   const kvBytes = 2 * architecture.architecture.layers * architecture.architecture.kvDimension
