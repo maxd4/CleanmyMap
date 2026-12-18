@@ -108,3 +108,48 @@ test("network failures remain explicit errors and cannot appear as a successful 
   globalThis.fetch = async () => { throw new Error("offline fixture"); };
   await assert.rejects(check(), /offline fixture/);
 });
+
+test("release checks use only trusted origins and report scientific changes", async (t) => {
+  const receipt = await readReceipt();
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const requested = [];
+  globalThis.fetch = async (input, options) => {
+    const url = new URL(input);
+    requested.push(url);
+    assert.equal(options.redirect, "error");
+    assert.equal(validateSourceUrl(input), url.href);
+    let body;
+    if (url.hostname === "registry.npmjs.org") body = { version: receipt.packageVersion };
+    else if (url.hostname === "api.github.com") body = { tag_name: `ecologits-v${receipt.packageVersion}`, published_at: "2026-01-01", html_url: "https://github.com/mlco2/ecologits.js" };
+    else if (url.hostname === "pypi.org") body = { info: { version: receipt.pythonVersion } };
+    else if (url.pathname.endsWith("/manifest.json")) body = { reference: { version: receipt.pythonVersion, commit: receipt.scientificSha }, specVersion: receipt.specificationVersion, vectors: [{ kind: "scalar" }] };
+    else if (url.pathname.endsWith("/estimator.json")) body = { cases: [{ name: "scalar", expected: { energy: { value: 1 } } }] };
+    else if (url.pathname.endsWith("/models.json")) body = { models: [{ provider: "test", name: "model", architecture: { type: "dense" } }], aliases: [] };
+    else if (url.pathname.endsWith("/electricity_mixes.json")) body = { electricity_mixes: [{ name: "FR", gwp: 0.1 }] };
+    else if (url.pathname.endsWith("/llm.py")) return new Response("FACTOR = 1\n");
+    else throw new Error(`Unexpected fixture URL: ${url}`);
+    return Response.json(body);
+  };
+  const report = await check();
+  assert.equal(report.receiptVersion, receipt.packageVersion);
+  assert.equal(report.science.sha, receipt.scientificSha);
+  assert.equal(report.architecturesFactorsWarnings.sharedScalarVectors, 1);
+  assert.equal(report.architecturesFactorsWarnings.numericalResultChanged, false);
+  assert.deepEqual(report.architecturesFactorsWarnings.factors.pythonCoefficients, []);
+  assert.ok(requested.some(url => url.hostname === "raw.githubusercontent.com"));
+});
+
+test("an invalid GitHub release tag fails closed", async (t) => {
+  const receipt = await readReceipt();
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async (input) => {
+    const url = new URL(input);
+    if (url.hostname === "registry.npmjs.org") return Response.json({ version: receipt.packageVersion });
+    if (url.hostname === "api.github.com") return Response.json({ tag_name: "main" });
+    if (url.hostname === "pypi.org") return Response.json({ info: { version: receipt.pythonVersion } });
+    throw new Error("Unexpected request after invalid tag");
+  };
+  await assert.rejects(check(), /not a stable semantic version/);
+});

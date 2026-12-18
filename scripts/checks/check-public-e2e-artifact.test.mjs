@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, rmdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
 
 import {
@@ -54,6 +56,27 @@ function withIsolatedArtifactRoot(callback) {
     rmSync(container, { recursive: true, force: true });
   }
 }
+
+test("staging CLI writes bounded evidence and rejects missing SQL sources", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "cleanmymap-stage-cli-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const script = fileURLToPath(new URL("./stage-public-e2e-artifact.mjs", import.meta.url));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("E2E_") && !key.startsWith("SPOGOMI_")));
+  env.GITHUB_RUN_ID = "fixture";
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], { cwd: root, env, encoding: "utf8" });
+  const summary = run();
+  assert.equal(summary.status, 0, summary.stderr);
+  const output = join(root, "artifacts", "ci", "public-evidence", "fixture");
+  assert.equal(JSON.parse(readFileSync(join(output, "summary.json"), "utf8")).selection.scope, "not-run");
+  const missing = run("--sql-source=missing.json");
+  assert.notEqual(missing.status, 0);
+  const source = join(root, "sql.json");
+  writeFileSync(source, '{"passed":true}\n');
+  const sql = run(`--sql-source=${source}`);
+  assert.equal(sql.status, 0, sql.stderr);
+  assert.equal(readFileSync(join(output, "evidence", "supabase-sql.json"), "utf8"), '{"passed":true}\n');
+  assert.notEqual(run("--invalid").status, 0);
+});
 
 test("safe public summary records exact E2E selection and numeric measurements", () => {
   const summary = buildSafeE2ESummary({

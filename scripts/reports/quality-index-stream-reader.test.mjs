@@ -8,7 +8,7 @@ import zlib from "node:zlib";
 import { buildCoverageZoneCatalog } from "./coverage-zone-catalog.mjs";
 import { generateQualityFileIndex } from "./quality-file-index.mjs";
 import { writeJsonInChunks } from "./quality-index-output.mjs";
-import { readQualityIndexForZones, readQualityIndexInput } from "./quality-index-stream-reader.mjs";
+import { readQualityIndexForQuery, readQualityIndexForZones, readQualityIndexInput } from "./quality-index-stream-reader.mjs";
 import { createAuditPaths } from "../audits/quality-audit-storage.mjs";
 
 function verifyZipFullIntegrity(zipBuffer, expectedDir) {
@@ -43,6 +43,34 @@ function verifyZipFullIntegrity(zipBuffer, expectedDir) {
   }
   return extractedNames;
 }
+
+test("query streaming selects requested sections and filters files across UTF-8 boundaries", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quality-index-query-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const indexPath = path.join(dir, "index.json");
+  const index = {
+    kind: "quality-file-index",
+    files: [{ path: "é/one.ts", metrics: { lines: 2 } }, { path: "two.ts", metrics: { lines: 9 } }],
+    architecture: { state: "PRESENT", files: [{ path: "é/one.ts", domain: "web", extra: "skip" }], edges: [{ from: "one", to: "two" }] },
+    candidateGroups: ["web"], comparison: { changed: 1 }, triage: { note: "é" }, ignored: { large: [1, 2, 3] },
+  };
+  fs.writeFileSync(indexPath, JSON.stringify(index));
+  const selected = readQualityIndexForQuery(indexPath, {
+    chunkBytes: 3, needArchitecture: true, needGroups: true, needComparison: true, needTriage: true,
+    filePredicate: file => file.path.startsWith("é/"),
+  });
+  assert.deepEqual(selected.files, [index.files[0]]);
+  assert.deepEqual(selected.architecture.files, [{ path: "é/one.ts", domain: "web", layer: null, relations: null }]);
+  assert.deepEqual(selected.architecture.edges, index.architecture.edges);
+  assert.deepEqual(selected.candidateGroups, index.candidateGroups);
+  assert.deepEqual(selected.comparison, index.comparison);
+  assert.deepEqual(selected.triage, index.triage);
+  assert.equal(selected.ignored, undefined);
+  const minimal = readQualityIndexForQuery(indexPath, { needFiles: false, chunkBytes: 5 });
+  assert.deepEqual(minimal.files, []);
+  assert.equal(minimal.architecture.edges, undefined);
+  assert.equal(minimal.triage, undefined);
+});
 
 test("readQualityIndexForZones lit par morceaux avec UTF-8 multi-octets et produit le même catalogue zones", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "quality-index-stream-"));

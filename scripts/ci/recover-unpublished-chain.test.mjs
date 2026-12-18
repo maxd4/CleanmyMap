@@ -148,6 +148,13 @@ test("an interruption after backup leaves main unchanged and the backup verifiab
   const recoveryRoot = path.join(f.root, ".git", "cleanmymap-commit-attribution", "unpublished-chain-recoveries");
   const backup = fs.readdirSync(recoveryRoot).map((entry) => path.join(recoveryRoot, entry)).find((directory) => fs.existsSync(path.join(directory, "manifest.json")));
   assert.ok(backup); assert.equal(verifyUnpublishedChainRecoveryBackup(backup).valid, true);
+  const manifest = JSON.parse(fs.readFileSync(path.join(backup, "manifest.json"), "utf8"));
+  const payload = manifest.payloads.find(entry => entry.size > 0);
+  assert.ok(payload);
+  const payloadPath = path.join(backup, ...payload.path.split("/"));
+  fs.chmodSync(payloadPath, 0o600);
+  fs.appendFileSync(payloadPath, "tampered");
+  assert.throws(() => verifyUnpublishedChainRecoveryBackup(backup), /RECOVERY_BACKUP_DIGEST_MISMATCH/);
 });
 
 test("a same-status worktree edit during replay is detected before main moves", (t) => {
