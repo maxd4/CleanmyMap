@@ -12,6 +12,8 @@ appliquer la revue des commits. Une demande de vérification des commits,
 notamment « vérifie en détail les commits depuis X inclus », déclenche la même
 revue. Un exemple explicitement présenté comme tel ne constitue pas un bilan.
 Les règles persistantes Gemini renvoient à ce protocole.
+Le [gabarit de passation](../../CHATGPT.md#validation-et-compte-rendu) décrit
+les éléments à vérifier, sans constituer à lui seul une preuve.
 
 Pour une demande de nouveau prompt Codex, appliquer les contrôles préalables
 pertinents de ce protocole et le [protocole de rédaction](./PROMPT_AUTHORING_PROTOCOL.md).

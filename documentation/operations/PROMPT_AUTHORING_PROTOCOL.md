@@ -59,6 +59,9 @@ SHA publié. Une intervention humaine nécessaire précise l'interface, l'ordre
 et la preuve attendue sans demander de secret. Ne pas solliciter un bilan
 Codex si le dépôt et les preuves accessibles suffisent.
 
+Pour transmettre les résultats au rôle 2, utiliser le
+[gabarit de compte rendu de CHATGPT.md](../../CHATGPT.md#validation-et-compte-rendu).
+
 La file privée de prompts suit les règles d'accès et de suivi de
 [CHATGPT.md](../../CHATGPT.md). Ne pas publier de conversations ou de données
 privées dans le dépôt.

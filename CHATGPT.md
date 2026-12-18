@@ -363,9 +363,23 @@ pour le SHA publié. Pour chaque preuve manquante, rapporter son statut, la caus
 concrète, ce qui a été vérifié et la preuve restant à obtenir, notamment en CI.
 Ne pas transformer une absence de preuve en échec présumé ou en succès.
 
-Rapporter en français, brièvement : état distinct (implémenté, committé,
-publié, validé localement, validé en CI, déployé), fichiers clés, validations
-exécutées, opérations Git ou distantes effectivement réalisées et limites
-restantes. La réception indépendante après publication suit
+Pour la passation du rôle 1 au rôle 2, fournir uniquement les faits vérifiés
+dans ce gabarit. Renseigner les statuts réels, y compris les contrôles en
+attente et les contributions étrangères préservées. Indiquer `aucun` lorsque
+le lot n'a pas de commit et `NOT_RUN` si aucun contrôle n'a été exécuté.
+
+```text
+LOT: <ID> — <PUBLIE | PARTIEL | BLOQUE>
+SESSION_START_SHA: <sha>
+COMMITS: <sha1, ...> | ORIGIN_MAIN: <sha>
+CI_RUN: <url ou run_id + statut>
+FICHIERS: <fichiers modifiés>
+CHECKS:
+- `<commande exacte>` -> PASS/FAIL/BLOCKED/NOT_RUN (<résultat>)
+LIMITES / ATTENTION_REVUE:
+- <compromis, hunk dirty préservé ou raison du PARTIEL ; "aucune" sinon>
+```
+
+La réception indépendante après publication suit
 [COMMIT_REVIEW_PROTOCOL.md](documentation/operations/COMMIT_REVIEW_PROTOCOL.md)
 sur le diff et les preuves accessibles.
