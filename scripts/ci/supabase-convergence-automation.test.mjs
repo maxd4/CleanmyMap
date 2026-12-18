@@ -293,3 +293,126 @@ test("requestProof avoids duplicate workflow_dispatch when push already runs or 
   }), "REQUESTED_SQL_PROOF");
   assert.equal(dispatched, 1);
 });
+
+test("proof discovery ignores unreadable artifacts and stops after exhausting successful runs", (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-proof-exhausted-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const downloads = [];
+  const result = findProof({ pending: ["migration"] }, directory, {
+    readMigrations: () => [{ id: "migration", riskClass: "SENSITIVE" }],
+    buildDigests: () => ({ digests: { input: "digest" }, missingFiles: [], missingProofDeclarations: [] }),
+    listRuns: () => [
+      { databaseId: 1, status: "in_progress" },
+      { databaseId: 2, status: "completed", conclusion: "failure" },
+      { databaseId: 3, status: "completed", conclusion: "success" },
+      { databaseId: 4, status: "completed", conclusion: "success" },
+    ],
+    downloadRun: (id, destination) => {
+      downloads.push(id);
+      if (id === 3) throw new Error("unavailable");
+      const file = path.join(destination, "invalid.json");
+      fs.writeFileSync(file, "{");
+      return file;
+    },
+  });
+  assert.equal(result, null);
+  assert.deepEqual(downloads, [3, 4]);
+});
+
+test("proof requests reject completed dispatches and missing targets without dispatching", () => {
+  const sha = "a".repeat(40);
+  const dispatchWorkflow = () => assert.fail("unexpected workflow dispatch");
+  assert.throws(() => requestProof(sha, ["target"], {
+    listRuns: () => [{ headSha: sha, status: "completed", event: "workflow_dispatch", databaseId: 42 }],
+    dispatchWorkflow,
+  }), /SQL_PROOF_FAILED_OR_INCOMPATIBLE_42/);
+  assert.throws(() => requestProof(sha, [], { listRuns: () => [], dispatchWorkflow }), /SQL_PROOF_TARGETS_MISSING/);
+});
+
+test("convergence decisions distinguish wrong targets, pending work and mixed failures", () => {
+  assert.equal(convergenceDecision({ projectRef: "wrong", status: "ALIGNED", pendingCount: 0 }), "TARGET_BLOCKED");
+  assert.equal(convergenceDecision({ projectRef, status: "READY_TO_APPLY", pendingCount: 0 }), "BLOCKED");
+  assert.equal(convergenceDecision({ projectRef, status: "BLOCKED", causes: [
+    { code: "SENSITIVE_PROOF_INVALID" }, { code: "OTHER" },
+  ] }), "BLOCKED");
+  assert.equal(convergenceDecision({ projectRef, status: "BLOCKED", causes: [
+    { code: "SENSITIVE_PROOF_INVALID" },
+  ] }), "PROOF_REQUIRED");
+});
+
+test("backup orchestration verifies completed jobs and requests only missing backups", async () => {
+  const { ensureBackup } = await import("./supabase-convergence-automation.mjs");
+  const calls = [];
+  const options = {
+    listRuns: () => [],
+    viewRun: (id) => { calls.push(["view", id]); return { jobs: [] }; },
+    requestBackup: () => calls.push(["request"]),
+  };
+  assert.equal(ensureBackup(options), "REQUESTED_BACKUP");
+  assert.deepEqual(calls, [["request"]]);
+  calls.length = 0;
+  assert.equal(ensureBackup({ ...options, listRuns: () => [{ status: "in_progress" }] }), "WAITING_BACKUP");
+  assert.deepEqual(calls, []);
+  assert.throws(() => ensureBackup({ ...options, listRuns: () => [{
+    databaseId: 7, status: "completed", conclusion: "success", createdAt: new Date().toISOString(),
+  }] }), /BACKUP_FAILED_OR_UNVERIFIED/);
+  assert.deepEqual(calls, [["view", 7]]);
+  const jobs = [{ name: "Export, encrypt, verify, and retain Supabase backup", conclusion: "success",
+    steps: steps.map((step) => ({ ...step })) }];
+  assert.equal(ensureBackup({ ...options, listRuns: () => [{
+    databaseId: 8, status: "completed", conclusion: "success", createdAt: new Date().toISOString(),
+  }], viewRun: () => ({ jobs }) }), "VERIFIED");
+});
+
+test("wrong project blocks convergence locally before any remote operation", async (t) => {
+  const { runConvergence } = await import("./supabase-convergence-automation.mjs");
+  const oldRef = process.env.SUPABASE_PROJECT_REF;
+  const oldActions = process.env.GITHUB_ACTIONS;
+  process.env.SUPABASE_PROJECT_REF = "wrong";
+  process.env.GITHUB_ACTIONS = "false";
+  t.after(() => {
+    if (oldRef === undefined) delete process.env.SUPABASE_PROJECT_REF;
+    else process.env.SUPABASE_PROJECT_REF = oldRef;
+    if (oldActions === undefined) delete process.env.GITHUB_ACTIONS;
+    else process.env.GITHUB_ACTIONS = oldActions;
+  });
+  assert.equal(await runConvergence(), "BLOCKED");
+});
+
+test("convergence gates application on proof, backup, stable deployment and postflight", async (t) => {
+  const { runConvergence } = await import("./supabase-convergence-automation.mjs");
+  const old = process.env.SUPABASE_PROJECT_REF;
+  process.env.SUPABASE_PROJECT_REF = projectRef;
+  t.after(() => {
+    if (old === undefined) delete process.env.SUPABASE_PROJECT_REF;
+    else process.env.SUPABASE_PROJECT_REF = old;
+  });
+  const ready = { projectRef, status: "READY_TO_APPLY", pending: ["m1"], pendingCount: 1, sensitivePendingCount: 1, requiredProofTargets: ["m1"] };
+  const events = [];
+  let reads = 0;
+  const options = {
+    candidate: () => "sha",
+    preflight: () => ++reads <= 2 ? ready : { ...ready, status: "ALIGNED", pending: [], pendingCount: 0 },
+    locateProof: () => ({ file: "proof", runId: "1" }),
+    backup: () => "VERIFIED",
+    verifyWeb: async () => ({ sha: "web" }),
+    currentWeb: async () => ({ sha: "web" }),
+    applyMigrations: () => { events.push("apply"); return { status: 0 }; },
+    notify: (code) => events.push(code),
+    askProof: () => { events.push("proof"); return "REQUESTED_SQL_PROOF"; },
+  };
+  assert.equal(await runConvergence({ ...options, locateProof: () => null }), "REQUESTED_SQL_PROOF");
+  assert.deepEqual(events.splice(0), ["proof"]);
+  assert.equal(await runConvergence({ ...options, backup: () => "WAITING_BACKUP" }), "WAITING_BACKUP");
+  assert.deepEqual(events, []);
+  reads = 0;
+  assert.equal(await runConvergence({ ...options, currentWeb: async () => ({ sha: "changed" }) }), "BLOCKED");
+  assert.deepEqual(events.splice(0), ["WEB_DEPLOYMENT_CHANGED"]);
+  reads = 0;
+  assert.equal(await runConvergence(options), "ALIGNED");
+  assert.deepEqual(events.splice(0), ["apply"]);
+  reads = 0;
+  const failing = { ...options, preflight: () => { reads++; return ready; }, applyMigrations: () => ({ status: 1, stderr: "SQLSTATE 42P01" }) };
+  assert.equal(await runConvergence(failing), "BLOCKED");
+  assert.deepEqual(events, ["CLI_APPLY_FAILED_SQLSTATE_42P01"]);
+});

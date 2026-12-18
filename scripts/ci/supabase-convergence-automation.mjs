@@ -194,15 +194,15 @@ export function requestProof(
   return "REQUESTED_SQL_PROOF";
 }
 
-function ensureBackup() {
-  const latest = runs("supabase-backup.yml")[0];
+export function ensureBackup({ listRuns = () => runs("supabase-backup.yml"), viewRun = (id) => JSON.parse(gh(["run", "view", String(id), "--json", "jobs"])), requestBackup = () => gh(["workflow", "run", "supabase-backup.yml", "--ref", "main", "-f", "confirmation=BACKUP_PRODUCTION_NOW"]) } = {}) {
+  const latest = listRuns()[0];
   const details = latest?.status === "completed"
-    ? JSON.parse(gh(["run", "view", String(latest.databaseId), "--json", "jobs"])).jobs : [];
+    ? viewRun(latest.databaseId).jobs : [];
   const job = details.find((entry) => entry.name === "Export, encrypt, verify, and retain Supabase backup");
   const decision = backupDecision(latest, job?.conclusion === "success" ? job.steps : []);
   if (decision === "BLOCKED") throw new Error("BACKUP_FAILED_OR_UNVERIFIED");
   if (decision === "REQUIRED") {
-    gh(["workflow", "run", "supabase-backup.yml", "--ref", "main", "-f", "confirmation=BACKUP_PRODUCTION_NOW"]);
+    requestBackup();
     return "REQUESTED_BACKUP";
   }
   return decision === "VERIFIED" ? "VERIFIED" : "WAITING_BACKUP";
@@ -483,14 +483,21 @@ export function assertMainStable(expected, observed) {
   if (expected !== observed) throw new Error("CANDIDATE_CHANGED");
 }
 
-export async function runConvergence() {
+export async function runConvergence({
+  candidate = assertCandidate, preflight = runPreflight, locateProof = findProof,
+  askProof = requestProof, backup = ensureBackup, verifyWeb = verifyWebCompatibility,
+  currentWeb = deployedWeb, applyMigrations = () => spawnSync("npx", ["supabase", "db", "push", "--linked", "--yes"], {
+    cwd: path.resolve("apps/web"), encoding: "utf8", timeout: 15 * 60_000, maxBuffer: 8 * 1024 * 1024,
+  }),
+  notify = reportIssue,
+} = {}) {
   let pending = [];
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-supabase-convergence-"));
   try {
     if (process.env.SUPABASE_PROJECT_REF !== PROJECT) throw new Error("TARGET_BLOCKED");
-    const sha = assertCandidate();
+    const sha = candidate();
     const noEvidence = path.join(directory, "absent.json");
-    const initial = runPreflight({ argv: ["--dry-run", `--evidence=${noEvidence}`] });
+    const initial = preflight({ argv: ["--dry-run", `--evidence=${noEvidence}`] });
     pending = initial.pending;
     const decision = convergenceDecision(initial);
     if (decision === "ALIGNED") return "ALIGNED";
@@ -499,22 +506,20 @@ export async function runConvergence() {
     }
     let proof = null;
     if (initial.sensitivePendingCount > 0) {
-      proof = findProof(initial, directory);
-      if (!proof) return requestProof(sha, initial.requiredProofTargets);
-      const backup = ensureBackup();
-      if (backup !== "VERIFIED") return backup;
+      proof = locateProof(initial, directory);
+      if (!proof) return askProof(sha, initial.requiredProofTargets);
+      const backupStatus = backup();
+      if (backupStatus !== "VERIFIED") return backupStatus;
     }
-    const webDeployment = await verifyWebCompatibility(pending, directory, proof);
+    const webDeployment = await verifyWeb(pending, directory, proof);
     const args = ["--dry-run", `--evidence=${proof?.file ?? noEvidence}`];
-    const final = runPreflight({ argv: args });
+    const final = preflight({ argv: args });
     assertPreflightStable(initial, final);
-    if (webDeployment && JSON.stringify(await deployedWeb()) !== JSON.stringify(webDeployment)) throw new Error("WEB_DEPLOYMENT_CHANGED");
-    assertMainStable(sha, assertCandidate());
+    if (webDeployment && JSON.stringify(await currentWeb()) !== JSON.stringify(webDeployment)) throw new Error("WEB_DEPLOYMENT_CHANGED");
+    assertMainStable(sha, candidate());
     console.log(`APPLYING: project=${PROJECT} candidate=${sha} migrations=${pending.join(",")} proof=${proof?.runId ?? "NOT_REQUIRED"}`);
-    const apply = spawnSync("npx", ["supabase", "db", "push", "--linked", "--yes"], {
-      cwd: path.resolve("apps/web"), encoding: "utf8", timeout: 15 * 60_000, maxBuffer: 8 * 1024 * 1024,
-    });
-    const post = runPreflight({ argv: args });
+    const apply = applyMigrations();
+    const post = preflight({ argv: args });
     if (post.status !== "ALIGNED" || post.pendingCount !== 0) {
       const sqlstate = String(apply.stderr ?? "").match(/\bSQLSTATE\s*[:=]?\s*([0-9A-Z]{5})\b/i)?.[1]?.toUpperCase();
       throw new Error(apply.status === 0 ? "POSTFLIGHT_NOT_ALIGNED"
@@ -524,7 +529,7 @@ export async function runConvergence() {
   } catch (error) {
     const code = error instanceof Error && /^[A-Z0-9_]+$/.test(error.message) ? error.message : "CONVERGENCE_EXECUTION_FAILED";
     console.error(`BLOCKED: ${code} migrations=${pending.join(",") || "UNKNOWN"}`);
-    reportIssue(code, pending);
+    notify(code, pending);
     return "BLOCKED";
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
