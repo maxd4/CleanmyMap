@@ -104,7 +104,9 @@ for (const workflow of [ciWorkflow, e2eWorkflow, sonarqubeWorkflow]) {
   assert.doesNotMatch(workflow, /^\s*run:\s*npm ci\s*$/m);
 }
 assert.match(ciWorkflow, /npm install --global --ignore-scripts gitnexus@1\.6\.12/);
-assert.equal((ciWorkflow.match(/--only-binary=:all:/g) ?? []).length, 3);
+const pinnedRuffInstall = "python -m pip install --only-binary=:all: --require-hashes -r maintenance/python/requirements-ruff.txt";
+assert.equal(ciWorkflow.split(pinnedRuffInstall).length - 1, 1);
+assert.equal((ciWorkflow.replace(pinnedRuffInstall, "").match(/--only-binary=:all:/g) ?? []).length, 3);
 assert.doesNotMatch(e2eWorkflow, /\bnpx\s+(?:supabase|playwright)\b/);
 assert.match(e2eWorkflow, /bash scripts\/ci\/start-supabase-ephemeral\.sh/);
 assert.match(e2eWorkflow, /\.\/node_modules\/\.bin\/playwright install/);
@@ -290,12 +292,15 @@ const checkoutSteps = [...ciWorkflow.matchAll(/uses:\s+actions\/checkout@[^\r\n]
   const nextStep = ciWorkflow.indexOf("\n      - name:", match.index + match[0].length);
   return ciWorkflow.slice(match.index, nextStep === -1 ? ciWorkflow.length : nextStep);
 });
-assert.equal(checkoutSteps.length, 13);
+const qualityStaticJob = ciWorkflow.match(/\n  quality-static:[\s\S]*?(?=\n  [a-z][a-z-]*:|$)/)?.[0] ?? "";
+assert.match(qualityStaticJob, /uses: actions\/checkout@/);
+assert.match(qualityStaticJob, /node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/);
+assert.equal(checkoutSteps.length, 14);
 for (const checkoutStep of checkoutSteps) {
   assert.match(checkoutStep, /persist-credentials:\s*false/);
 }
 assert.equal((ciWorkflow.match(/persist-credentials: false/g) ?? []).length, checkoutSteps.length);
-assert.equal((ciWorkflow.match(/node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/g) ?? []).length, 13);
+assert.equal((ciWorkflow.match(/node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/g) ?? []).length, 14);
 assert.match(ciWorkflow.match(/  scope:[\s\S]*?\n\n  secret-audit:/)?.[0] ?? "", /uses: actions\/setup-node@[\s\S]*?node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/);
 assert.equal((ciWorkflow.match(/check-node-version-contract\.mjs/g) ?? []).length, 7);
 assert.doesNotMatch(ciWorkflow, /check:agent-skills/);
