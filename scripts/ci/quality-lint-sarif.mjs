@@ -77,7 +77,7 @@ export async function runQualityLint(base, head) {
   const selected = selectLintFiles(changedFiles(base, head));
   const jsResults = [];
   if (selected.eslint.length) {
-    const eslint = new ESLint({ cwd: root, overrideConfigFile: "eslint.scripts.config.mjs", globInputPaths: false });
+    const eslint = new ESLint({ cwd: root, overrideConfigFile: "scripts/eslint.scripts.config.mjs", globInputPaths: false });
     for (const result of await eslint.lintFiles(selected.eslint)) {
       for (const message of result.messages) {
         jsResults.push({
