@@ -63,6 +63,52 @@ test("publication refuses incomplete candidates and missing exact patches", (t) 
   assert.throws(() => preserveCallerIndexBeforeRecovery({ repositoryRoot: root }), /CANDIDATE_REQUIRED/);
 });
 
+test("publication refuses a patch that omits an attributed worktree file", (t) => {
+  const root = fixtureRepository();
+  t.after(() => removePathWithRetry(root, { recursive: true }));
+  fs.writeFileSync(path.join(root, "README.md"), "changed\n");
+  fs.writeFileSync(path.join(root, "other.txt"), "untracked\n");
+  const candidatePatch = execFileSync("git", ["diff", "--binary", "--full-index", "--", "README.md"], { cwd: root, encoding: "utf8" });
+  assert.throws(() => captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["README.md", "other.txt"], candidatePatch }), /CANDIDATE_ATTRIBUTION_INVALID/);
+  assert.equal(fs.readFileSync(path.join(root, "other.txt"), "utf8"), "untracked\n");
+});
+
+test("snapshot creation and verification reject unsafe filesystem entries", (t) => {
+  const root = fixtureRepository();
+  t.after(() => removePathWithRetry(root, { recursive: true }));
+  const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  fs.writeFileSync(path.join(root, "README.md"), "staged change\n");
+  execFileSync("git", ["add", "--", "README.md"], { cwd: root });
+  const registry = path.join(root, ".git", "cleanmymap-commit-attribution");
+  fs.writeFileSync(registry, "not a directory", { flag: "wx" });
+  assert.throws(() => preserveCallerIndexBeforeRecovery({ repositoryRoot: root, candidate: { baseSha, candidateFiles: ["README.md"], callerIndexEnv: process.env } }), /DIRECTORY_UNSAFE/);
+  assert.equal(fs.readFileSync(registry, "utf8"), "not a directory");
+  assert.throws(() => verifyCallerIndexRecoverySnapshot(path.join(root, "README.md")), /DIRECTORY_UNSAFE/);
+  const snapshot = path.join(root, "snapshot");
+  fs.mkdirSync(snapshot);
+  fs.mkdirSync(path.join(snapshot, "manifest.json"));
+  assert.throws(() => verifyCallerIndexRecoverySnapshot(snapshot), /FILE_UNSAFE/);
+});
+
+test("publication refuses reconciliation outside the verified staged snapshot", (t) => {
+  const root = fixtureRepository();
+  t.after(() => removePathWithRetry(root, { recursive: true }));
+  const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  fs.writeFileSync(path.join(root, "README.md"), "candidate change\n");
+  fs.writeFileSync(path.join(root, "other.txt"), "foreign staged change\n");
+  execFileSync("git", ["add", "--", "other.txt"], { cwd: root });
+  const candidatePatch = execFileSync("git", ["diff", "--binary", "--full-index", "--", "README.md"], { cwd: root, encoding: "utf8" });
+  const candidate = captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["README.md"], candidatePatch });
+  t.after(() => candidate.cleanup());
+  const snapshot = preserveCallerIndexBeforeRecovery({ repositoryRoot: root, candidate: { baseSha, candidateFiles: ["other.txt"], callerIndexEnv: process.env } });
+  for (const [paths, expected] of [[[], /RECONCILIATION_INVALID/], [["other.txt"], /RECONCILIATION_SCOPE/], [["README.md"], /RECONCILIATION_SNAPSHOT/]]) {
+    assert.throws(() => commitCandidate({ repositoryRoot: root, candidate, runPreCommit: false,
+      callerIndexReconciliation: { snapshotDirectory: snapshot.snapshotDirectory, paths } }), expected);
+  }
+  assert.equal(execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim(), baseSha);
+  assert.equal(execFileSync("git", ["show", ":other.txt"], { cwd: root, encoding: "utf8" }), "foreign staged change\n");
+});
+
 test("shared index snapshots preserve a staged deletion without reading a missing file", (t) => {
   const root = fixtureRepository();
   t.after(() => removePathWithRetry(root, { recursive: true }));
