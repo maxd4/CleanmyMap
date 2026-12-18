@@ -8,10 +8,9 @@ import { gitExecutable } from "../ci/git-executable.mjs";
 import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import { createQualityIndexZip, qualityIndexZipEntryNames } from "../reports/quality-index-zip.mjs";
 
-const EXPECTED_SOURCE_COUNT = 22;
+const EXPECTED_SOURCE_COUNT = 25;
 const PRIVATE_EXCLUDED_DOCUMENTS = Object.freeze([
   "regle-passation.md",
-  "COMMIT_REVIEW_PROTOCOL.md",
   "gpt-codex-hybride.md",
 ]);
 const PRIVATE_EXCLUDED_SET = new Set(PRIVATE_EXCLUDED_DOCUMENTS.map((name) => name.toLowerCase()));
@@ -192,7 +191,7 @@ export function exportChatgptSources({
     actualNames.length !== EXPECTED_SOURCE_COUNT
     || JSON.stringify(actualNames) !== JSON.stringify(entries.map((item) => item.destName))
   ) {
-    throw new Error("CHATGPT_EXPORT_ZIP_INVENTORY_MISMATCH: archive entries do not match the 22 parsed sources.");
+    throw new Error(`CHATGPT_EXPORT_ZIP_INVENTORY_MISMATCH: archive entries do not match the ${EXPECTED_SOURCE_COUNT} parsed sources.`);
   }
 
   const zipSha256 = createHash("sha256").update(zipBuffer).digest("hex");

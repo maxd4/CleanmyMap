@@ -59,7 +59,7 @@ function inflateZipEntries(zipBuffer) {
 
 function buildValidMarkdown(overrides = new Map()) {
   const rows = [];
-  for (let i = 1; i <= 22; i += 1) {
+  for (let i = 1; i <= 25; i += 1) {
     const defaultPath = i === 1 ? "AGENTS.md" : i === 2 ? "CHATGPT.md" : `docs/doc-${i}.md`;
     const defaultDest = i === 1 ? "AGENTS.md" : i === 2 ? "CHATGPT.md" : `DOC_${i}.md`;
     const row = overrides.get(i) ?? { sourcePath: defaultPath, linkTarget: defaultPath, destName: defaultDest };
@@ -96,22 +96,21 @@ function createFixtureRepo(t) {
   fs.writeFileSync(path.join(root, "AGENTS.md"), "# AGENTS\nRègles.\n");
   fs.writeFileSync(path.join(root, "CHATGPT.md"), markdown);
   fs.mkdirSync(path.join(root, "docs"), { recursive: true });
-  for (let i = 3; i <= 22; i += 1) {
+  for (let i = 3; i <= 25; i += 1) {
     fs.writeFileSync(path.join(root, `docs/doc-${i}.md`), `# Document ${i}\nContenu UTF-8 éàù.\n`);
   }
   // Private docs that must never be exported
   fs.writeFileSync(path.join(root, "regle-passation.md"), "PRIVATE_1\n");
-  fs.writeFileSync(path.join(root, "COMMIT_REVIEW_PROTOCOL.md"), "PRIVATE_2\n");
   fs.writeFileSync(path.join(root, "gpt-codex-hybride.md"), "PRIVATE_3\n");
 
   git(root, ["add", "."]);
-  git(root, ["commit", "--quiet", "-m", "base 22 sources"]);
+  git(root, ["commit", "--quiet", "-m", "base 25 sources"]);
   git(root, ["push", "--quiet", "-u", "origin", "main"]);
   const baseSha = git(root, ["rev-parse", "HEAD"]).trim();
   return { root, bare, baseSha };
 }
 
-test("real repository export produces reproducible 22-file ZIP matching exact Git blobs on HEAD", (t) => {
+test("real repository export produces reproducible 25-file ZIP matching exact Git blobs on HEAD", (t) => {
   const repositoryRoot = process.cwd();
   const tempOut = path.relative(repositoryRoot, fs.mkdtempSync(path.join(repositoryRoot, "artifacts", "chatgpt-test-")));
   t.after(() => fs.rmSync(path.join(repositoryRoot, tempOut), { recursive: true, force: true }));
@@ -119,7 +118,7 @@ test("real repository export produces reproducible 22-file ZIP matching exact Gi
   const first = exportChatgptSources({ repositoryRoot, remoteRef: "HEAD", fetchRemote: false, outputDir: tempOut });
   const second = exportChatgptSources({ repositoryRoot, remoteRef: "HEAD", fetchRemote: false, outputDir: tempOut });
 
-  assert.equal(first.exportedCount, 22);
+  assert.equal(first.exportedCount, 25);
   assert.equal(first.zipSha256, second.zipSha256);
   const zipBytes1 = fs.readFileSync(first.zipPath);
   const zipBytes2 = fs.readFileSync(second.zipPath);
@@ -128,14 +127,23 @@ test("real repository export produces reproducible 22-file ZIP matching exact Gi
   assert.match(path.basename(first.zipPath), /^CleanMyMap-ChatGPT-Sources-[0-9a-f]{9}\.zip$/);
 
   const entryNames = qualityIndexZipEntryNames(zipBytes1);
-  assert.equal(entryNames.length, 22);
+  assert.equal(entryNames.length, 25);
   assert.ok(entryNames.every((name) => !name.includes("/") && !name.includes("\\")));
-  for (const privateDoc of ["regle-passation.md", "COMMIT_REVIEW_PROTOCOL.md", "gpt-codex-hybride.md"]) {
+  for (const privateDoc of ["regle-passation.md", "gpt-codex-hybride.md"]) {
     assert.ok(!entryNames.some((name) => name.toLowerCase().includes(privateDoc.toLowerCase())));
   }
 
+  for (const [sourcePath, destName] of [
+    ["documentation/operations/COMMIT_REVIEW_PROTOCOL.md", "COMMIT_REVIEW_PROTOCOL.md"],
+    ["documentation/operations/PROMPT_AUTHORING_PROTOCOL.md", "PROMPT_AUTHORING_PROTOCOL.md"],
+    ["documentation/operations/agent-memory-governance.md", "AGENT_MEMORY_GOVERNANCE.md"],
+  ]) {
+    assert.ok(first.entries.some((entry) => entry.sourcePath === sourcePath && entry.destName === destName), `missing canonical source ${sourcePath}`);
+    assert.ok(entryNames.includes(destName), `missing ZIP entry ${destName}`);
+  }
+
   const inflated = inflateZipEntries(zipBytes1);
-  assert.equal(inflated.size, 22);
+  assert.equal(inflated.size, 25);
   for (const entry of first.entries) {
     const expectedBlob = git(repositoryRoot, ["cat-file", "blob", `${first.sourceSha}:${entry.sourcePath}`], { encoding: null });
     assert.ok(inflated.get(entry.destName).equals(expectedBlob), `blob mismatch for ${entry.sourcePath}`);
@@ -143,11 +151,11 @@ test("real repository export produces reproducible 22-file ZIP matching exact Gi
 });
 
 test("parseChatgptSourcesTable rejects collisions, missing/extra rows, unsafe paths, link mismatch, and private docs", () => {
-  assert.equal(parseChatgptSourcesTable(buildValidMarkdown()).length, 22);
+  assert.equal(parseChatgptSourcesTable(buildValidMarkdown()).length, 25);
   assert.throws(() => parseChatgptSourcesTable("# No section"), /SECTION_MISSING/);
 
-  // 21 rows
-  const tooFew = buildValidMarkdown().replace(/\| 22 \|[^\n]+\n/, "");
+  // 24 rows
+  const tooFew = buildValidMarkdown().replace(/\| 25 \|[^\n]+\n/, "");
   assert.throws(() => parseChatgptSourcesTable(tooFew), /INVALID_COUNT/);
 
   // Duplicate destination name (case-insensitive collision)
@@ -210,7 +218,7 @@ test("parseChatgptSourcesTable rejects collisions, missing/extra rows, unsafe pa
   );
 
   // Private documents excluded
-  for (const priv of ["regle-passation.md", "COMMIT_REVIEW_PROTOCOL.md", "gpt-codex-hybride.md"]) {
+  for (const priv of ["regle-passation.md", "gpt-codex-hybride.md"]) {
     assert.throws(
       () => parseChatgptSourcesTable(buildValidMarkdown(new Map([[4, { sourcePath: priv, linkTarget: priv, destName: "DOC_4.md" }]]))),
       /PRIVATE_DOCUMENT_FORBIDDEN/
@@ -303,7 +311,7 @@ test("CLI execution succeeds with --no-fetch --ref=HEAD --json and fails cleanly
     "--json",
   ], { cwd: process.cwd(), encoding: "utf8" });
   const parsed = JSON.parse(stdout);
-  assert.equal(parsed.exportedCount, 22);
+  assert.equal(parsed.exportedCount, 25);
   assert.ok(fs.existsSync(parsed.zipPath));
 
   assert.throws(
@@ -326,7 +334,7 @@ test("CLI execution succeeds with --no-fetch --ref=HEAD --json and fails cleanly
     "--ref=HEAD",
   ], { cwd: process.cwd(), encoding: "utf8" });
   assert.match(textOut, /SOURCE_SHA: [0-9a-f]{40}/);
-  assert.match(textOut, /EXPORTED_FILES: 22/);
+  assert.match(textOut, /EXPORTED_FILES: 25/);
 
   assert.throws(
     () => exportChatgptSources({

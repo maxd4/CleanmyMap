@@ -334,6 +334,9 @@ autorisés à consulter.
 | 20 | [`documentation/development/testing-quality-audits.md`](./documentation/development/testing-quality-audits.md) | Diagnostics, orchestration et preuves des audits | `TESTING_QUALITY_AUDITS.md` |
 | 21 | [`documentation/development/conventions-modularisation.md`](./documentation/development/conventions-modularisation.md) | Responsabilités, modularisation et classification | `CONVENTIONS_MODULARISATION.md` |
 | 22 | [`documentation/development/file-naming-conventions.md`](./documentation/development/file-naming-conventions.md) | Nommage des fichiers et conventions applicables | `FILE_NAMING_CONVENTIONS.md` |
+| 23 | [`documentation/operations/COMMIT_REVIEW_PROTOCOL.md`](./documentation/operations/COMMIT_REVIEW_PROTOCOL.md) | Protocole de revue indépendante des commits (Rôle 2) | `COMMIT_REVIEW_PROTOCOL.md` |
+| 24 | [`documentation/operations/PROMPT_AUTHORING_PROTOCOL.md`](./documentation/operations/PROMPT_AUTHORING_PROTOCOL.md) | Protocole de rédaction des prompts et passation | `PROMPT_AUTHORING_PROTOCOL.md` |
+| 25 | [`documentation/operations/agent-memory-governance.md`](./documentation/operations/agent-memory-governance.md) | Récupération progressive N0→N5 et gouvernance mémoire | `AGENT_MEMORY_GOVERNANCE.md` |
 
 Actualiser ces copies depuis le même SHA publié de main, conserver le
 chemin d'origine et identifier la révision. Ne pas fusionner plusieurs
@@ -350,10 +353,11 @@ La liste n’implique aucune synchronisation automatique des sources du projet
 ChatGPT. Les exports Git restent strictement séparés du classeur privé, même
 quand Codex dispose des connecteurs Drive et Sheets.
 
-Pour générer localement une archive reproductible des 22 documents depuis le
+Pour générer localement une archive reproductible des 25 documents depuis le
 dernier SHA publié sur `origin/main` (sous `artifacts/chatgpt-sources/`),
 exécuter `npm run export:chatgpt-sources`. Cette commande lit uniquement ce
-tableau depuis `origin/main`, exclut les trois documents privés et produit
+tableau depuis `origin/main`, exclut les anciens fichiers privés `regle-passation.md` et
+`gpt-codex-hybride.md`, puis produit
 `CleanMyMap-ChatGPT-Sources-<SHA-court>.zip` avec son empreinte SHA-256.
 
 ## Validation et compte rendu
