@@ -425,6 +425,62 @@ test("la consultation --query sur un index réel buildQualityFileIndex respecte 
   }
 });
 
+test("les vues de mesure distinguent une projection absente, filtrée et mesurée", () => {
+  const index = {
+    files: [
+      { path: "apps/web/src/lib/alpha.ts", functionalDomains: ["lib/alpha"], metrics: { coverage: { state: "PRESENT" }, cognitiveComplexity: { state: "PRESENT" } } },
+      { path: "apps/mobile/src/beta.ts", functionalDomains: ["mobile/beta"], metrics: { coverage: { state: "NOT_MEASURED" } } },
+    ],
+    audits: {
+      coverage: { state: "PRESENT", measurementStatus: "PARTIAL", scopes: ["web"] },
+      testability: { state: "PRESENT", domains: [
+        { domain: "lib/alpha", criticalEvidence: "MEASURED" },
+        { domain: "mobile/beta", criticalEvidence: "NOT_MEASURED" },
+        { domain: "scripts/checks", criticalEvidence: "MEASURED" },
+      ] },
+      maintainability: { state: "PRESENT" },
+    },
+    comparison: { state: "PRESENT", comparability: "COMPARABLE", candidates: [
+      { path: "apps/web/src/lib/alpha.ts", functionIdentity: "calculateAlpha" },
+      { path: "apps/mobile/src/beta.ts", functionIdentity: "calculateBeta" },
+    ] },
+  };
+  const coverage = queryQualityIndex(index, { view: "coverage", runtime: "web", status: "PRESENT" });
+  assert.deepEqual(coverage.items.map((item) => item.file), ["apps/web/src/lib/alpha.ts"]);
+  assert.equal(coverage.metadata.measurementStatus, "PARTIAL");
+  assert.equal(queryQualityIndex(index, { view: "coverage", file: "missing" }).metadata.availability, "NO_MATCH");
+  assert.deepEqual(queryQualityIndex(index, { view: "testability", runtime: "web", status: "MEASURED" }).items.map((item) => item.domain), ["lib/alpha"]);
+  assert.deepEqual(queryQualityIndex(index, { view: "testability", runtime: "mobile" }).items.map((item) => item.domain), ["mobile/beta"]);
+  assert.equal(queryQualityIndex(index, { view: "maintainability", status: "PRESENT" }).pagination.totalMatched, 1);
+  const evolution = queryQualityIndex(index, { view: "evolution", runtime: "web", functionName: "alpha" });
+  assert.deepEqual(evolution.items.map((item) => item.functionIdentity), ["calculateAlpha"]);
+  assert.equal(evolution.metadata.comparability, "COMPARABLE");
+  assert.throws(() => queryQualityIndex(index, { view: "coverage", origin: "new" }), /non supporté/);
+});
+
+test("les projections structure et densité conservent leurs états et leurs limites de filtrage", () => {
+  const index = {
+    files: [],
+    architecture: { structure: { status: "PRESENT", folders: [
+      { path: "apps/web/src/lib/alpha", review: { requiresReview: true, recommendation: "REVIEW", reason: "couplage" }, humanDecision: { approved: true } },
+      { path: "apps/web/src/lib/beta" },
+    ] } },
+    audits: { uiDensity: { state: "PRESENT", measurementStatus: "PARTIAL", reviewSignals: 1, componentsMeasured: 4 } },
+  };
+  const structure = queryQualityIndex(index, { audit: "structure", severity: "REVIEW_REQUIRED", origin: "historical" });
+  assert.deepEqual(structure.items.map((item) => [item.file, item.detail]), [["apps/web/src/lib/alpha", "couplage"]]);
+  assert.equal(structure.metadata.availability, "MEASURED");
+  assert.equal(queryQualityIndex(index, { audit: "structure", status: "ABSENT" }).metadata.availability, "NO_MATCH");
+  const summary = queryQualityIndex(index, { audit: "ui-density", status: "PARTIAL" });
+  assert.equal(summary.items[0].id, "uiDensity:summary");
+  assert.equal(summary.metadata.measurementStatus, "PARTIAL");
+  assert.throws(() => queryQualityIndex(index, { audit: "ui-density", file: "alpha" }), /sans projection par fichier/);
+  index.audits.uiDensity.files = [{ path: "apps/web/src/lib/alpha.ts", priority: "REVIEW_REQUIRED", staticTextCharacters: 42 }];
+  const projected = queryQualityIndex(index, { audit: "ui-density", file: "alpha" });
+  assert.equal(projected.items[0].detail, "42 chars");
+  assert.equal(projected.metadata.availability, "MEASURED");
+});
+
 test("dead-code query preserves symbols in dedup key, distinguishes ACTIVE/JUSTIFIED/RESOLVED, and keeps 512/9/36 cardinalities", () => {
   const newFindings = Array.from({ length: 512 }, (_, idx) => ({
     type: idx < 2 ? "unused-symbols" : "exports",

@@ -8,6 +8,7 @@ import test from "node:test";
 import {
   captureWorktreeCandidate,
   commitCandidate,
+  makeCandidateRevalidationError,
   publishMain as publishMainImpl,
   preserveCallerIndexBeforeRecovery,
   runCandidateCoverageGate,
@@ -30,6 +31,24 @@ function fixtureRepository() {
   execFileSync("git", ["commit", "--quiet", "-m", "baseline"], { cwd: root });
   return root;
 }
+
+test("candidate revalidation distinguishes overlapping and independent parent changes", (t) => {
+  const root = fixtureRepository();
+  t.after(() => removePathWithRetry(root, { recursive: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  const base = git("rev-parse", "HEAD");
+  fs.writeFileSync(path.join(root, "README.md"), "advanced\n");
+  git("add", "--", "README.md");
+  git("commit", "--quiet", "-m", "advance parent");
+  const advanced = git("rev-parse", "HEAD");
+  const overlap = makeCandidateRevalidationError(root, base, advanced, ["README.md"]);
+  assert.equal(overlap.code, "DEPLOY_PUBLICATION_CANDIDATE_PATH_CONFLICT");
+  assert.deepEqual(overlap.advancedPaths, ["README.md"]);
+  const independent = makeCandidateRevalidationError(root, base, advanced, ["other.txt"]);
+  assert.equal(independent.code, "DEPLOY_PUBLICATION_PARENT_ADVANCED_REVALIDATE");
+  assert.equal(independent.baseSha, base);
+  assert.equal(independent.currentSha, advanced);
+});
 
 test("shared index snapshots reject escaped paths and altered payloads", (t) => {
   const root = fixtureRepository();

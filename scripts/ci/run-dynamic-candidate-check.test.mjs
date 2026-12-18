@@ -19,6 +19,20 @@ const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const RUNNER_PATH = join(REPO_ROOT, "scripts", "ci", "run-dynamic-candidate-check.mjs");
 const VALIDATION_EVIDENCE_URL = pathToFileURL(join(REPO_ROOT, "scripts", "ci", "validation-evidence.mjs")).href;
 
+test("invalid candidate CLI options fail before materialization", () => {
+  for (const [argumentsList, diagnostic] of [
+    [["--ref=HEAD", "--command=", "--dependency-mode=reuse"], /--command must not be empty/],
+    [["--ref=HEAD", "--command=node", "--dependency-mode=invalid"], /--dependency-mode must be one of/],
+    [["--command=node", "--dependency-mode=reuse"], /--ref, --command and --dependency-mode are required/],
+  ]) {
+    const result = spawnSync(process.execPath, [RUNNER_PATH, ...argumentsList], { encoding: "utf8" });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, diagnostic);
+    assert.match(result.stderr, /Usage:/);
+    assert.doesNotMatch(result.stdout, /MATERIALIZATION_SECONDS/);
+  }
+});
+
 test("production deployment cannot upload a local candidate", () => {
   assert.throws(
     () => assertNotLocalProductionDeployment("vercel", ["deploy", "--prod", "--skip-domain", "--yes"]),
