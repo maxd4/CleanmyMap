@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { guidedPartitionFor, networkGeometryWithCoordinates } from "./route-multi-route.test-helpers";
 import { createFallbackRouteGeometry } from "@/lib/geo/osrm-routing";
 import { buildActionDataContract } from "@/lib/actions/data-contract";
 import { buildTrashSpotterActionableCandidates } from "@/lib/actions/trash-spotter-actionable-candidates";
@@ -61,58 +62,6 @@ function partition(candidates: RoutePlannerCandidate[]) {
     priorityVsTravel: 65,
   });
   return result;
-}
-
-const guidedBudget = {
-  totalMinutes: 90,
-  organizationMarginMinutes: 15,
-  minimumCollectionMinutes: 45,
-  travelMaxMinutes: 30,
-} as const;
-
-function guidedPartitionFor(
-  guidedOrigin: RoutePlannerOrigin,
-  sector: { center: { latitude: number; longitude: number }; radiusKm: number },
-  waypoints: Array<{ id: string; label: string; latitude: number; longitude: number }>,
-) {
-  return partitionRouteCandidates({
-    origin: guidedOrigin,
-    candidates: [],
-    volunteers: 5,
-    groupCount: 1,
-    travelBudgetMinutes: 60,
-    maxStops: 6,
-    priorityVsTravel: 65,
-    planningMode: {
-      type: "territorial-guided",
-      version: ROUTE_TERRITORIAL_GUIDED_VERSION,
-      budget: guidedBudget,
-      groups: [{ sector, waypoints }],
-    },
-  });
-}
-
-function networkGeometryWithCoordinates(
-  requestedCoordinates: [number, number][],
-  routedCoordinates: [number, number][],
-) {
-  const base = createFallbackRouteGeometry(requestedCoordinates);
-  const legs = requestedCoordinates.slice(1).map((_, index) => ({
-    fromStopIndex: index,
-    toStopIndex: index + 1,
-    distanceKm: 1,
-    estimatedMinutes: 5,
-  }));
-  return {
-    ...base,
-    coordinates: routedCoordinates,
-    legs,
-    returnLeg: legs.at(-1) ?? null,
-    mode: "network" as const,
-    provider: "fossgis-osrm" as const,
-    profile: "foot" as const,
-    estimated: false,
-  };
 }
 
 type Coordinate = readonly [number, number];

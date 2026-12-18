@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { guidedPartitionFor, networkGeometryWithCoordinates } from "./route-multi-route.test-helpers";
 import { createFallbackRouteGeometry } from "@/lib/geo/osrm-routing";
 import { routePartitionedGroups } from "./route-multi-route";
-import { partitionRouteCandidates } from "./route-group-partition";
-import { ROUTE_TERRITORIAL_GUIDED_VERSION } from "./route-planning-mode";
 import { routeDistanceKm } from "./route-planner";
 
 const routeProviderMock = vi.hoisted(() => vi.fn());
@@ -11,58 +10,6 @@ vi.mock("./fossgis-foot-routing", () => ({
   routePolylineThroughFossgisFoot: routeProviderMock,
   FOSSGIS_QUOTA_INTERVAL_MS: 1000,
 }));
-
-const guidedBudget = {
-  totalMinutes: 90,
-  organizationMarginMinutes: 15,
-  minimumCollectionMinutes: 45,
-  travelMaxMinutes: 30,
-} as const;
-
-function guidedPartitionFor(
-  origin: { latitude: number; longitude: number; source: "browser" },
-  sector: { center: { latitude: number; longitude: number }; radiusKm: number },
-  waypoints: Array<{ id: string; label: string; latitude: number; longitude: number }>,
-) {
-  return partitionRouteCandidates({
-    origin,
-    candidates: [],
-    volunteers: 5,
-    groupCount: 1,
-    travelBudgetMinutes: 60,
-    maxStops: 6,
-    priorityVsTravel: 65,
-    planningMode: {
-      type: "territorial-guided",
-      version: ROUTE_TERRITORIAL_GUIDED_VERSION,
-      budget: guidedBudget,
-      groups: [{ sector, waypoints }],
-    },
-  });
-}
-
-function networkGeometryWithCoordinates(
-  requestedCoordinates: [number, number][],
-  routedCoordinates: [number, number][],
-) {
-  const base = createFallbackRouteGeometry(requestedCoordinates);
-  const legs = requestedCoordinates.slice(1).map((_, index) => ({
-    fromStopIndex: index,
-    toStopIndex: index + 1,
-    distanceKm: 1,
-    estimatedMinutes: 5,
-  }));
-  return {
-    ...base,
-    coordinates: routedCoordinates,
-    legs,
-    returnLeg: legs.at(-1) ?? null,
-    mode: "network" as const,
-    provider: "fossgis-osrm" as const,
-    profile: "foot" as const,
-    estimated: false,
-  };
-}
 
 function withStepGeometries(
   geometry: ReturnType<typeof createFallbackRouteGeometry>,
