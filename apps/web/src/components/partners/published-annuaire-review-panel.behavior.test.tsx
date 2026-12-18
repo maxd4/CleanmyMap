@@ -41,6 +41,33 @@ const pendingEntry = {
   recentActivityAt: "2026-08-26T10:00:00.000Z",
 };
 
+function fillReviewDecisionForm(container: HTMLDivElement, reason: string) {
+  const inputs = Array.from(container.querySelectorAll("input"));
+  const textareas = Array.from(container.querySelectorAll("textarea"));
+
+  act(() => {
+    for (const input of inputs) {
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set;
+      setter?.call(input, "CONFIRMER PARTENAIRE");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    for (const ta of textareas) {
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      )?.set;
+      setter?.call(ta, reason);
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+      ta.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
+
+}
+
 describe("PublishedAnnuaireReviewPanel interactive flow", () => {
   let container: HTMLDivElement;
   const originalFetch = globalThis.fetch;
@@ -87,29 +114,7 @@ describe("PublishedAnnuaireReviewPanel interactive flow", () => {
       );
     });
 
-    const inputs = Array.from(container.querySelectorAll("input"));
-    const textareas = Array.from(container.querySelectorAll("textarea"));
-
-    act(() => {
-      for (const input of inputs) {
-        const setter = Object.getOwnPropertyDescriptor(
-          HTMLInputElement.prototype,
-          "value",
-        )?.set;
-        setter?.call(input, "CONFIRMER PARTENAIRE");
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-      for (const ta of textareas) {
-        const setter = Object.getOwnPropertyDescriptor(
-          HTMLTextAreaElement.prototype,
-          "value",
-        )?.set;
-        setter?.call(ta, "Vérification administrative complète effectuée.");
-        ta.dispatchEvent(new Event("input", { bubbles: true }));
-        ta.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    });
+    fillReviewDecisionForm(container, "Vérification administrative complète effectuée.");
 
     const acceptBtn = Array.from(container.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("Accepter"),
@@ -145,29 +150,7 @@ describe("PublishedAnnuaireReviewPanel interactive flow", () => {
       );
     });
 
-    const inputs = Array.from(container.querySelectorAll("input"));
-    const textareas = Array.from(container.querySelectorAll("textarea"));
-
-    act(() => {
-      for (const input of inputs) {
-        const setter = Object.getOwnPropertyDescriptor(
-          HTMLInputElement.prototype,
-          "value",
-        )?.set;
-        setter?.call(input, "CONFIRMER PARTENAIRE");
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-      for (const ta of textareas) {
-        const setter = Object.getOwnPropertyDescriptor(
-          HTMLTextAreaElement.prototype,
-          "value",
-        )?.set;
-        setter?.call(ta, "Motif de refus valide.");
-        ta.dispatchEvent(new Event("input", { bubbles: true }));
-        ta.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    });
+    fillReviewDecisionForm(container, "Motif de refus valide.");
 
     const rejectBtn = Array.from(container.querySelectorAll("button")).find((b) =>
       b.textContent?.includes("Rejeter"),
