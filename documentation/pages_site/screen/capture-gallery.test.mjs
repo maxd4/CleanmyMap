@@ -165,6 +165,8 @@ test("gallery recognizes an explicit visual review bound to the exact image and 
     const runPath = path.join(written.runDir, "run-manifest.json");
     await recordVisualReview({ runId: "run-a", captureId: written.captureId, reviewer: "reviewer local", decision: "accepted", examinedImageSha256: written.imageSha256, expectedRuntimeSha: campaignSha, artifactRoot: root });
     const run = JSON.parse(await fs.readFile(runPath, "utf8"));
+    assert.equal(run.visualReviews[0].decision, "accepted");
+    assert.equal(run.visualReviews[0].imageSha256, written.imageSha256);
     const item = getItem(await gallery(root), written);
     assert.equal(item.status, "visually-validated");
     assert.equal(item.visualStatus, "validated");

@@ -86,11 +86,11 @@ async function expectedCaptureInputs(manifest, sourceManifestFile = manifestPath
   const runnerSha = await hashCaptureSource(repoRoot, "documentation/pages_site/screen/capture-pages.mjs", { sourceRoot, expectedRuntimeSha });
   const attestedManifestSha = await hashCaptureSource(repoRoot, "documentation/pages_site/screen/capture-manifest.json", { sourceRoot, expectedRuntimeSha });
   const targets = new Map();
-  for (const [routeIndex, route] of (manifest.routes ?? []).entries()) {
+  for (const route of manifest.routes ?? []) {
     if (route.classification !== "AUTOMATED") continue;
     const views = route.captureViews?.length ? route.captureViews : [{ id: "default", route: route.captureUrl ?? route.route, sessionProfile: route.sessionProfile }];
     const runtimeSourceSha = await hashCaptureRuntimeSource(repoRoot, route.runtimeSource, { sourceRoot, expectedRuntimeSha });
-    for (const [viewIndex, view] of views.entries()) {
+    for (const view of views) {
       const captureId = view.capture_id ?? createDerivedCaptureId(route.routePattern, view.id);
       const role = view.sessionProfile ?? route.sessionProfile ?? route.accessScenarios?.[0]?.sessionProfile ?? "unknown";
       for (const viewport of ["desktop", "mobile"]) {
@@ -341,7 +341,7 @@ export function renderGallery(data) {
       const {
         family, navigationOrder, surface_id, expectedCapture, capture_id, title, pageTitle,
         type, surfaceKind, captureType, route, routePattern, role, view, tab, viewport,
-        status, reviewCategory, technicalStatus, visualStatus, classification, runId,
+        status, technicalStatus, visualStatus, classification, runId,
         sha256: imageSha256, capturedAt, browser, mode, theme, language,
         runtimeSourceSha256, runtimeSha, visualReview, validationFailures,
       } = item;

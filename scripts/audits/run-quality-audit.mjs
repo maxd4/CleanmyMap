@@ -50,7 +50,7 @@ import {
   retainQualityAuditArtifacts,
   writeAuditArtifactFiles,
 } from "./quality-audit-storage.mjs";
-import { isQualityAuditSkippedByPolicy, qualityAuditPolicy } from "./quality-audit-policy.mjs";
+import { isQualityAuditSkippedByPolicy } from "./quality-audit-policy.mjs";
 import { normalizeQualityScope, scopeMetadata } from "../checks/quality-scope.mjs";
 import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, planQualityAudit } from "./quality-audit-catalog.mjs";
 import { consolidateQualityResults, createQualityProducers, matchesQualityTargets, parseQualitySelectors, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";

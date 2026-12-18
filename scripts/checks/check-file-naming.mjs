@@ -29,21 +29,6 @@ function isPythonFile(file) {
   return fileName(file).endsWith(".py");
 }
 
-function isGeneratedOrVendor(file) {
-  return /(^|\/)(node_modules|vendor|generated|dist|build)(\/|$)/.test(file)
-    || /\.generated\./.test(file);
-}
-
-function isDocumentationFile(file) {
-  return /(^|\/)documentation(\/|$)/.test(file)
-    || /\.(?:md|mdx|txt)$/.test(fileName(file));
-}
-
-function isMigrationFile(file) {
-  return /(^|\/)apps\/web\/supabase\/migrations\//.test(file)
-    && fileName(file).endsWith(".sql");
-}
-
 const TEST_SUPPORT_SEGMENTS = new Set([
   "fixture", "fixtures", "helper", "helpers", "harness", "harnesses", "mock", "mocks",
   "payload", "scenario", "scenarios", "support",
@@ -70,12 +55,6 @@ function isTestSupportFile(file) {
   const hasSupportMarker = tokens.some((token) => TEST_SUPPORT_SEGMENTS.has(token));
   return (hasTestContext && (hasSupportDirectory || hasSupportMarker))
     || (hasTestMarker && hasSupportMarker);
-}
-
-function isTestFile(file) {
-  if (hasExecutableTestMarker(file)) return true;
-  if (isTestSupportFile(file)) return false;
-  return /(^|\/)(__tests__|tests)(\/|$)/.test(file);
 }
 
 function isConfigFile(file) {

@@ -21,7 +21,6 @@ const COVERAGE_INSIGHTS_SCHEMA_VERSION = 1;
 export const COVERAGE_WARNING_THRESHOLD = 80;
 export const DUPLICATION_WARNING_THRESHOLD = 3;
 
-import { normalizeQualityScope } from "./quality-scope.mjs";
 const DUPLICATION_SCOPES = Object.freeze(Object.keys(POLICY_DUPLICATION_SCOPES));
 
 function normalize(value) { return String(value ?? "").replaceAll("\\", "/").replace(/^\.\//, ""); }

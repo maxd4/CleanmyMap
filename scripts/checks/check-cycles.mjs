@@ -10,19 +10,10 @@ import { resolveCandidateSha, writeQualityEvidence } from "./quality-evidence.mj
 import { qualityAuditPolicy } from "../audits/quality-audit-policy.mjs";
 import { normalizeQualityScope, pathInQualityScope, scopeMetadata } from "./quality-scope.mjs";
 
-import { runCommandWithTimeout } from "../ci/validation-process.mjs";
-import {
-  GITNEXUS_HEARTBEAT_MS,
-  GITNEXUS_STEP_TIMEOUTS_MS,
-} from "../audits/audit-gitnexus.mjs";
 import { buildArchitectureImportGraph, findCycles } from "../reports/generate-architecture-import-graph.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const baselinePath = path.join(repositoryRoot, "scripts", "checks", "cycles-baseline.json");
-const auditScriptPath = path.join(repositoryRoot, "scripts", "audits", "audit-gitnexus.mjs");
-// The outer audit budget is the sum of the independently bounded phases plus
-// a small process-start/stream-drain allowance. It is not a second 10 s gate.
-export const GITNEXUS_AUDIT_TIMEOUT_MS = Object.values(GITNEXUS_STEP_TIMEOUTS_MS).reduce((sum, timeoutMs) => sum + timeoutMs, 30_000);
 
 export class CycleGateError extends Error {
   constructor(code, message) {
@@ -233,33 +224,6 @@ function classifyAuditResult(result) {
   const hostEnvironment = output.match(/HOST_ENVIRONMENT:[^\r\n]*/);
   if (hostEnvironment) throw cycleGateError("HOST_ENVIRONMENT", hostEnvironment[0]);
   if (result.error) throw cycleGateError("HOST_ENVIRONMENT", `GitNexus audit process could not start: ${result.error.message}`);
-}
-
-async function runAuditProcess() {
-  const result = await runCommandWithTimeout({
-    command: { executable: process.execPath, args: [auditScriptPath, "--cycles"] },
-    cwd: repositoryRoot,
-    timeoutMs: GITNEXUS_AUDIT_TIMEOUT_MS,
-    heartbeatMs: GITNEXUS_HEARTBEAT_MS,
-    onStdout: (text) => process.stdout.write(text),
-    onStderr: (text) => process.stderr.write(text),
-    onHeartbeat: (elapsedSeconds) => {
-      process.stderr.write(`GITNEXUS_AUDIT_STILL_RUNNING: elapsed=${Math.floor(elapsedSeconds)}s\n`);
-    },
-  });
-  return {
-    status: result.exitCode ?? 1,
-    processStatus: result.status,
-    exitCode: result.exitCode,
-    stdout: result.stdout ?? "",
-    stderr: result.stderr ?? "",
-    elapsedSeconds: result.elapsedSeconds,
-    timedOut: result.timedOut,
-    interrupted: result.interrupted,
-    error: result.error
-      ? { name: result.error.name, message: result.error.message, code: result.error.code }
-      : null,
-  };
 }
 
 export function formatCycleDiagnostic(cycle) {

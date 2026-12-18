@@ -6,7 +6,7 @@ import { execFileSync, spawn } from "node:child_process";
 import test from "node:test";
 import { CANDIDATE_MARKER, withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { pruneArtifactRetention, RAW_RETENTION_MS } from "./artifact-retention.mjs";
-import { findOwnedCandidates, hasActiveNextProcess, inventoryArtifacts, inventoryRetainedCandidates, metadataTree, ownerStatus, pathKind, prepareHeavyArtifactBudget, runArtifactsLifecycle, runArtifactsLifecycleCli } from "./artifacts-lifecycle.mjs";
+import { findOwnedCandidates, hasActiveNextProcess, inventoryArtifacts, inventoryRetainedCandidates, metadataTree, pathKind, prepareHeavyArtifactBudget, runArtifactsLifecycle, runArtifactsLifecycleCli } from "./artifacts-lifecycle.mjs";
 
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-artifacts-lifecycle-"));

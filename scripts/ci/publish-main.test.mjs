@@ -604,6 +604,8 @@ test("inspects every real commit so a foreign add-then-delete cannot disappear f
     fs.writeFileSync(path.join(root, "foreign.txt"), "temporary foreign change\n");
     git(["add", "--", "foreign.txt"]);
     git(["commit", "--quiet", "-m", "foreign add"]);
+    const foreignSha = git(["rev-parse", "HEAD"]);
+    assert.equal(git(["diff-tree", "--no-commit-id", "--name-only", "-r", foreignSha]), "foreign.txt");
     fs.rmSync(path.join(root, "foreign.txt"));
     fs.writeFileSync(path.join(root, "lot-b.md"), "lot b\n");
     git(["add", "--", "lot-b.md"]);
@@ -616,10 +618,6 @@ test("inspects every real commit so a foreign add-then-delete cannot disappear f
       const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
       return { status: result.status ?? 1, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
     };
-    const incomplete = [
-      { commitSha: lotASha, files: ["lot-a.md"] },
-      { commitSha: lotBSha, files: ["lot-b.md", "foreign.txt"] },
-    ];
     const published = await publishMain({
       runGitCommand,
       verifyAuthorization: async () => ({ login: "publisher" }),

@@ -468,6 +468,7 @@ describe("AGENTS hierarchy governance", () => {
     fs.writeFileSync(copiedSkill, "manual copy\n");
     try {
       const findings = validateAgentGovernance(fixture);
+      assert.ok(findings.some((finding) => finding.includes("Unexpected AGENTS.md outside the canonical hierarchy: .codex/skills/copy/AGENTS.md")));
     } finally {
       fs.rmSync(fixture, { recursive: true, force: true });
     }

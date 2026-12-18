@@ -276,6 +276,7 @@ test("expires old ordinary logs from owned log locations while preserving refere
     assert.equal(result.deleted.some((plan) => plan.paths.includes("artifacts/reports/quality/qa/runner/run-1/runner.log")), true);
     assert.equal(fs.existsSync(expired), false);
     assert.equal(fs.existsSync(managedLog), false);
+    assert.equal(fs.existsSync(movedLog), false);
     assert.equal(fs.readFileSync(protectedLog, "utf8"), "keep");
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

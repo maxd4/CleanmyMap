@@ -343,14 +343,6 @@ async function applyPedestrianNetwork(document) {
   return { versionId, counts: graph.counts };
 }
 
-async function buildImportFromSource(sourcePath, outputPath, sourceOutputPath) {
-  const source = await readSourceDocument(sourcePath);
-  const document = buildGraphDocument(source);
-  await writeFile(outputPath, `${JSON.stringify(document)}\n`, "utf8");
-  if (sourceOutputPath) await writeFile(sourceOutputPath, `${JSON.stringify(source, null, 2)}\n`, "utf8");
-  return document;
-}
-
 function showHelp() {
   console.log("Usage: node --experimental-strip-types scripts/import-pedestrian-network.mjs --input TILE.osm [--input TILE2.osm] --source-url URL --bbox south,west,north,east --retrieved-at RFC3339 --source-output SOURCE.json --output GRAPH.json [--apply]");
   console.log("       node --experimental-strip-types scripts/import-pedestrian-network.mjs --source-json SOURCE.json --output GRAPH.json [--apply]");
