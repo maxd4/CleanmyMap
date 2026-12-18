@@ -43,12 +43,23 @@ pertinents avant le verdict.
 ## Entrées et périmètre
 
 Identifier la base et le candidat fournis, puis lire le diff correspondant et
-les contrats directement concernés. Pour un worktree, distinguer
-`git diff` et `git diff --cached`, et relever les fichiers non suivis avec
-`git status --short`. Pour des commits, utiliser `git diff <base> <candidat>`
-avec les références réellement vérifiées. Ne modifier aucun fichier, index ou
-ref et ne lancer aucune publication. Les vérifications supplémentaires restent
-en lecture seule et proportionnées au diff.
+les contrats directement concernés. Privilégier le dépôt local et ses objets
+Git pour lire les patches, préimages et postimages. Pour un commit épinglé,
+utiliser `git diff <base> <candidat>` et `git show <sha>:<chemin>` afin de lire
+les blobs exacts sans mélanger les hunks étrangers du worktree.
+
+Pour une revue du worktree, lire directement les fichiers locaux pertinents,
+y compris les fichiers non suivis et les preuves locales utiles. Distinguer
+`git diff` et `git diff --cached`, et relever l'état avec `git status --short`.
+Utiliser `git grep` sur les fichiers suivis ou `rg` dans les sous-dossiers
+concernés, en évitant les scans globaux des artefacts, dépendances et caches.
+
+Réserver `gh` ou l'API GitHub en lecture seule aux preuves absentes du checkout
+local, notamment la pointe distante de `origin/main` sans mise à jour des refs
+locales, les statuts et logs CI et les alertes CodeQL. Cette priorité locale
+limite la troncature et la consommation de quota API. Ne modifier aucun fichier,
+index ou ref et ne lancer aucune publication. Les vérifications supplémentaires
+restent en lecture seule et proportionnées au diff.
 
 ## Trois passages de revue
 
