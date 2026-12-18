@@ -1,0 +1,6 @@
+[lint]
+select = ["E", "F", "B", "S", "PGH004"]
+
+[lint.per-file-ignores]
+# Assertions are the test oracle in this subtree.
+"tests/**" = ["S101"]

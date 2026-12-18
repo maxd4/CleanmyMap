@@ -934,3 +934,58 @@ jobs:
 
       - name: Validate four-domain FULL coverage gate
         run: node scripts/ci/full-coverage-gate.mjs
+  quality-static:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      QUALITY_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+      QUALITY_HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      QUALITY_EVENT: ${{ github.event_name }}
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.14"
+      - name: Install lint tools
+        run: |
+          npm ci --ignore-scripts
+          python -m pip install --only-binary=:all: --require-hashes -r maintenance/python/requirements-ruff.txt
+      - name: Lint changed files
+        id: lint
+        shell: bash
+        run: |
+          base="$QUALITY_BASE"
+          if [[ "$base" =~ ^0+$ ]]; then
+            base="$(git rev-parse "$QUALITY_HEAD^")"
+          elif [[ "$QUALITY_EVENT" == "pull_request" ]]; then
+            base="$(git merge-base "$base" "$QUALITY_HEAD")"
+          fi
+          node scripts/ci/quality-lint-sarif.mjs "$base" "$QUALITY_HEAD"
+      - name: Upload ESLint SARIF
+        if: always() && steps.lint.outputs.produced == 'true'
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          sarif_file: artifacts/ci/quality-static/eslint.sarif
+          category: quality-eslint-changed
+      - name: Upload Ruff SARIF
+        if: always() && steps.lint.outputs.produced == 'true'
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          sarif_file: artifacts/ci/quality-static/ruff.sarif
+          category: quality-ruff-changed
