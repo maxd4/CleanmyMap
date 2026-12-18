@@ -24,6 +24,14 @@ créer de tests runtime artificiels.
 6. **PUBLICATION ET STOP CONDITION** — procédure applicable, preuves de clôture
    et conduite en cas de blocage démontré.
 
+## Format d’émission pour Codex
+
+Émettre chaque prompt destiné à Codex dans un unique bloc `text` autonome,
+prêt à copier-coller. À l’intérieur du bloc, utiliser les six titres de
+sections en majuscules, des listes à tirets `-` et des backticks simples
+autour des chemins, symboles et commandes. Ne pas utiliser de gras avec
+des doubles astérisques ni imbriquer de blocs de code à triples backticks.
+
 ## Assertions et limites
 
 Pour les états complexes, écrire les assertions sous la forme `Given / When /
