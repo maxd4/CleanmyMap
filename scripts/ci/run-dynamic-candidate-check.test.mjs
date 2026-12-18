@@ -147,6 +147,24 @@ test("executes a committed tree without seeing dirty worktree files", () => {
   }
 });
 
+test("the candidate command retains its exact identity for publication evidence", () => {
+  const root = createFixture();
+  try {
+    const ref = git(root, ["rev-parse", "HEAD"]);
+    const result = runRunner(root, ref, "node", ["-e", `
+      const { execFileSync } = require('node:child_process');
+      const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+      if (head !== ${JSON.stringify(ref)} || process.env.CMM_DYNAMIC_CANDIDATE_SHA !== head
+        || process.env.CMM_DYNAMIC_CANDIDATE_ROOT !== process.cwd()
+        || process.env.CMM_CANONICAL_REPO_ROOT !== ${JSON.stringify(root)}
+        || process.env.CMM_VALIDATION_SCOPE !== 'DYNAMIC_CANDIDATE') process.exit(32);
+    `]);
+    assert.equal(result.status, 0, result.stderr);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("forwards a candidate failure", () => {
   const root = createFixture();
   try {

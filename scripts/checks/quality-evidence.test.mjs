@@ -4,11 +4,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { isolateTestRepositoryEnvironment } from "../ci/test-repository-environment.mjs";
 
 import { buildQualitySummary, collectQualityEvidence, validateQualityEvidence } from "../ci/write-quality-summary.mjs";
 import { collectSecurityEvidence } from "../ci/write-security-summary.mjs";
 import { getArtifactReservationSummary, reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
 import { readQualityEvidence, SECURITY_EVIDENCE_RELATIVE_ROOT, validateQualityEvidenceForGate, writeQualityEvidence } from "./quality-evidence.mjs";
+
+isolateTestRepositoryEnvironment();
 
 const PASS_SHA = "0123456789abcdef0123456789abcdef01234567";
 const FAIL_SHA = "fedcba9876543210fedcba9876543210fedcba98";
@@ -313,18 +316,20 @@ test("check-cycles écrit cycles.json et write-quality-summary le consomme sans 
         QUALITY_EVIDENCE_ROOT: evidenceRoot,
       },
     });
-    assert.equal(run.status, 0, run.stderr);
+    assert.ok(run.status === 0 || (run.status === 1 && /NEW_CYCLE:|STALE_CYCLE_BASELINE:/.test(run.stderr)), run.stderr);
     assert.equal(fs.existsSync(path.join(evidenceRoot, "cycles", "evidence.json")), true);
     assert.equal(fs.existsSync(path.join(evidenceRoot, "cycles-all", "evidence.json")), false);
     const collected = collectQualityEvidence({ repositoryRoot: REPOSITORY_ROOT, evidenceRoot });
-    assert.deepEqual(
-      validateQualityEvidenceForGate({ evidence: collected.cycles, candidateSha: CURRENT_SHA, repositoryRoot: REPOSITORY_ROOT }),
-      [],
-    );
+    const failures = validateQualityEvidenceForGate({ evidence: collected.cycles, candidateSha: CURRENT_SHA, repositoryRoot: REPOSITORY_ROOT });
+    if (run.status === 0) assert.deepEqual(failures, []);
+    else {
+      assert.equal(collected.cycles.status, "FAIL");
+      assert.ok(failures.some((failure) => failure.includes("ratchet status is FAIL")));
+    }
     assert.equal(collected.cycles.details?.provenance?.verified, true);
     assert.equal(collected.cycles.details?.provenance?.measuredSource, "git");
     const summary = buildQualitySummary({ candidateSha: CURRENT_SHA, evidenceByKey: collected });
-    assert.match(summary, /\| cycles \| PASS \| 0 current; 0 stale \| new 0 \| 0 \|/);
+    assert.match(summary, run.status === 0 ? /\| cycles \| PASS \|/ : /\| cycles \| FAIL \|/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

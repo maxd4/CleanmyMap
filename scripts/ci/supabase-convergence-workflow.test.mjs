@@ -174,6 +174,11 @@ test("read-only convergence monitoring accepts ALIGNED and READY_TO_APPLY while 
 });
 
 test("ephemeral SQL evidence is validated by exact input digests rather than current main SHA equality", () => {
+  // This fixture tests input digests independently of the checkout's SQL helper imports.
+  const validateFixtureEvidence = (options) => validateEphemeralEvidence({
+    ...options,
+    expectedDependenciesByTarget: { "e2e/action-attendance-registry-concurrency.mjs": [] },
+  });
   const olderShaEvidence = passingEvidence({
     candidateSha: "a".repeat(40),
     headSha: "a".repeat(40),
@@ -185,27 +190,28 @@ test("ephemeral SQL evidence is validated by exact input digests rather than cur
   };
   const verifyOk = () => ({ ok: true });
   const staleConcurrencyDigest = "0b76640cec8f646fe13692775eae136dd3529ff11ad854753b0ce030a56ef161";
-  assert.equal(validateEphemeralEvidence({
+  assert.equal(validateFixtureEvidence({
     evidence: olderShaEvidence,
     expectedDigests: { ...expectedDigests, "e2e/action-attendance-registry-concurrency.mjs": staleConcurrencyDigest },
     verifyGitHubRun: verifyOk,
   }).mode, "BLOCKED");
-  assert.equal(validateEphemeralEvidence({ evidence: olderShaEvidence, expectedDigests, verifyGitHubRun: verifyOk }).valid, true);
-  assert.equal(validateEphemeralEvidence({ evidence: olderShaEvidence, verifyGitHubRun: verifyOk }).mode, "BLOCKED");
-  assert.equal(validateEphemeralEvidence({ evidence: olderShaEvidence, expectedDigests: {}, verifyGitHubRun: verifyOk }).mode, "BLOCKED");
+  const validEvidence = validateFixtureEvidence({ evidence: olderShaEvidence, expectedDigests, verifyGitHubRun: verifyOk });
+  assert.equal(validEvidence.valid, true, validEvidence.reason);
+  assert.equal(validateFixtureEvidence({ evidence: olderShaEvidence, verifyGitHubRun: verifyOk }).mode, "BLOCKED");
+  assert.equal(validateFixtureEvidence({ evidence: olderShaEvidence, expectedDigests: {}, verifyGitHubRun: verifyOk }).mode, "BLOCKED");
 
   // Declarative COMMITTED_SNAPSHOT without verified GitHub Actions origin is rejected
-  assert.equal(validateEphemeralEvidence({
+  assert.equal(validateFixtureEvidence({
     evidence: passingEvidence({ githubActions: undefined }),
     expectedDigests,
     verifyGitHubRun: verifyOk,
   }).mode, "BLOCKED");
-  assert.equal(validateEphemeralEvidence({
+  assert.equal(validateFixtureEvidence({
     evidence: olderShaEvidence,
     expectedDigests,
     verifyGitHubRun: () => ({ ok: false, reason: "GitHub Actions run headSha mismatch" }),
   }).mode, "BLOCKED");
-  assert.equal(validateEphemeralEvidence({
+  assert.equal(validateFixtureEvidence({
     evidence: passingEvidence({ githubActions: { repository: "fork/CleanmyMap", workflow: "supabase-sql-proof-ephemeral", ref: "refs/heads/main", runId: "123", runAttempt: "1" } }),
     expectedDigests,
     verifyGitHubRun: verifyOk,
@@ -216,7 +222,7 @@ test("ephemeral SQL evidence is validated by exact input digests rather than cur
     migrations: [{ id: "20261122000014", path: "apps/web/supabase/migrations/20261122000014_private_action_attendance_registry.sql", contentSha256: "2f4b4ea37497fa05d67b3566a78b57ef927644c70b41a2983b2487958d885234" }],
     records: passingEvidence().records.filter((r) => r.path !== "apps/web/supabase/tests/action-accessibility-support.pgtap.sql"),
   });
-  assert.equal(validateEphemeralEvidence({
+  assert.equal(validateFixtureEvidence({
     evidence: scopedEvidence,
     expectedDigests,
     pendingIds: ["20261122000014"],
@@ -234,7 +240,7 @@ test("ephemeral SQL evidence is validated by exact input digests rather than cur
     records: passingEvidence().records.filter((record) => record.path === "e2e/action-attendance-registry-concurrency.mjs"),
   });
   const verifiedRuns = [];
-  const combined = validateEphemeralEvidence({
+  const combined = validateFixtureEvidence({
     evidence: [firstArtifact, secondArtifact],
     expectedDigests,
     pendingIds: ["20261122000014"],
@@ -244,7 +250,7 @@ test("ephemeral SQL evidence is validated by exact input digests rather than cur
   assert.equal(combined.evidenceCount, 2);
   assert.deepEqual(verifiedRuns.map(({ runId }) => runId), ["45578866717", "45578866718"]);
 
-  const missingProofs = validateEphemeralEvidence({
+  const missingProofs = validateFixtureEvidence({
     evidence: passingEvidence({
       records: passingEvidence().records.filter((record) => ![
         "apps/web/supabase/tests/action-attendance-registry.pgtap.sql",
@@ -260,7 +266,7 @@ test("ephemeral SQL evidence is validated by exact input digests rather than cur
     "e2e/action-attendance-registry-concurrency.mjs",
   ]);
 
-  const failedArtifactSet = validateEphemeralEvidence({
+  const failedArtifactSet = validateFixtureEvidence({
     evidence: [firstArtifact, passingEvidence({ outcome: "FAIL" })],
     expectedDigests,
     verifyGitHubRun: verifyOk,
@@ -268,7 +274,7 @@ test("ephemeral SQL evidence is validated by exact input digests rather than cur
   assert.equal(failedArtifactSet.valid, false);
   assert.match(failedArtifactSet.reason, /not a passing committed-snapshot proof/);
 
-  assert.equal(validateEphemeralEvidence({
+  assert.equal(validateFixtureEvidence({
     evidence: olderShaEvidence,
     expectedDigests: { ...expectedDigests, "apps/web/supabase/tests/action-attendance-registry.pgtap.sql": "0".repeat(64) },
     verifyGitHubRun: verifyOk,
@@ -276,17 +282,17 @@ test("ephemeral SQL evidence is validated by exact input digests rather than cur
 
   const changedBackfillProof = passingEvidence();
   changedBackfillProof.records.find((record) => record.path === "apps/web/supabase/tests/action-attendance-registry.pgtap.sql").contentSha256 = "0".repeat(64);
-  assert.equal(validateEphemeralEvidence({ evidence: changedBackfillProof, expectedDigests, verifyGitHubRun: verifyOk }).mode, "BLOCKED");
+  assert.equal(validateFixtureEvidence({ evidence: changedBackfillProof, expectedDigests, verifyGitHubRun: verifyOk }).mode, "BLOCKED");
 
-  assert.equal(validateEphemeralEvidence({ evidence: null, expectedDigests, verifyGitHubRun: verifyOk }).mode, "BLOCKED");
-  assert.equal(validateEphemeralEvidence({ evidence: passingEvidence({ outcome: "NOT_RUN" }), expectedDigests, verifyGitHubRun: verifyOk }).mode, "BLOCKED");
-  assert.equal(validateEphemeralEvidence({ evidence: passingEvidence({ records: [] }), expectedDigests, verifyGitHubRun: verifyOk }).mode, "BLOCKED");
+  assert.equal(validateFixtureEvidence({ evidence: null, expectedDigests, verifyGitHubRun: verifyOk }).mode, "BLOCKED");
+  assert.equal(validateFixtureEvidence({ evidence: passingEvidence({ outcome: "NOT_RUN" }), expectedDigests, verifyGitHubRun: verifyOk }).mode, "BLOCKED");
+  assert.equal(validateFixtureEvidence({ evidence: passingEvidence({ records: [] }), expectedDigests, verifyGitHubRun: verifyOk }).mode, "BLOCKED");
 
   const passingStages = passingEvidence().workflowStages;
   for (const stage of ["bootstrap", "dbReset", "migrations", "seed", "schemaSeedValidation", "sqlProofRunner"]) {
     for (const status of ["FAIL", "NOT_RUN", "INCONCLUSIVE"]) {
       const evidence = passingEvidence({ workflowStages: passingStages.map((entry) => entry.stage === stage ? { ...entry, status } : entry) });
-      assert.equal(validateEphemeralEvidence({ evidence, expectedDigests, verifyGitHubRun: verifyOk }).mode, "BLOCKED", `${stage}=${status}`);
+      assert.equal(validateFixtureEvidence({ evidence, expectedDigests, verifyGitHubRun: verifyOk }).mode, "BLOCKED", `${stage}=${status}`);
     }
   }
 });

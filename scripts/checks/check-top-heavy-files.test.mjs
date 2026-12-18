@@ -6,12 +6,15 @@ import path from "node:path";
 import test from "node:test";
 
 import { runTopHeavyPolicy } from "./check-top-heavy-files.mjs";
+import { isolateTestRepositoryEnvironment } from "../ci/test-repository-environment.mjs";
+
+isolateTestRepositoryEnvironment();
 
 const repoRoot = process.cwd();
 const checkerPath = path.join(repoRoot, "scripts", "checks", "check-top-heavy-files.mjs");
 const fixtureParent = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-top-heavy-checker-tests-"));
 
-function makeContent(lines, line = (index) => `export const value${index} = ${index};`) {
+function makeContent(lines, line = (index) => `export function value${index}() { return ${index}; }`) {
   return Array.from({ length: lines }, (_, index) => line(index)).join("\n");
 }
 
@@ -238,7 +241,7 @@ test("TOP_HEAVY_FAILURE_PATH_TEST: une exception qui dépasse maxLines échoue s
 });
 
 test("une exception qui dépasse maxBytes échoue", () => {
-  const source = makeContent(4, () => `export const payload = "${"x".repeat(20000)}";`);
+  const source = makeContent(4, () => `export function payload() { return "${"x".repeat(20000)}"; }`);
   withFixture({
     source,
     baseline: {
@@ -389,7 +392,7 @@ test("les seuils test et data/config sont plus larges que runtime", () => {
 
   withFixture({
     sourcePath: "apps/web/src/data/fixture.ts",
-    source: makeContent(800),
+    source: makeContent(800, (index) => `export const value${index} = ${index};`),
   }, (root) => {
     const result = runChecker(root, ["--enforce"]);
     assert.equal(result.status, 0, result.output);

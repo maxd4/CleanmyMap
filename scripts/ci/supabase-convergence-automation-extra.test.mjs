@@ -4,7 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { isolateTestRepositoryEnvironment } from "./test-repository-environment.mjs";
 import { runConvergence } from "./supabase-convergence-automation.mjs";
+
+isolateTestRepositoryEnvironment();
 
 const PROJECT_REF = "trktzkgujgpgsgkoyndn";
 const SHA = "a".repeat(40);

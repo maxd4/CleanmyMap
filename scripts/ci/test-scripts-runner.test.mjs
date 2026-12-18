@@ -300,17 +300,24 @@ test("DEVELOPMENT falls back to the full suite for non-literal dynamic and unres
   }
 });
 
-test("exclusive Git suites do not inherit DYNAMIC_CANDIDATE identity", () => {
-  const environment = environmentForBatch("exclusive", {
+test("test batches isolate repository overrides without changing the parent identity", () => {
+  const source = {
     CMM_DYNAMIC_CANDIDATE_SHA: "candidate",
     CMM_DYNAMIC_CANDIDATE_ROOT: "tree",
     CMM_CANONICAL_REPO_ROOT: "repository",
     CMM_VALIDATION_SCOPE: "DYNAMIC_CANDIDATE",
     CMM_NODE_TEST_BASE_SHA: "base",
+    CANDIDATE_SHA: "ci-candidate",
+    GIT_DIR: "git-dir",
+    GIT_WORK_TREE: "git-tree",
+    GIT_INDEX_FILE: "git-index",
     KEEP_ME: "yes",
-  });
-  assert.deepEqual(environment, { KEEP_ME: "yes" });
-  assert.equal(environmentForBatch("parallel", { CMM_DYNAMIC_CANDIDATE_SHA: "candidate" }).CMM_DYNAMIC_CANDIDATE_SHA, "candidate");
+  };
+  for (const family of ["exclusive", "parallel"]) {
+    assert.deepEqual(environmentForBatch(family, source), { KEEP_ME: "yes" });
+  }
+  assert.equal(source.CMM_DYNAMIC_CANDIDATE_SHA, "candidate");
+  assert.equal(source.GIT_INDEX_FILE, "git-index");
   assert.ok(EXCLUSIVE_SCRIPT_TEST_FILES.has("scripts/ci/run_validation_mode.test.mjs"));
   assert.ok(partitionScriptTestFiles(discoverScriptTestFiles()).exclusiveFiles.includes("scripts/ci/run_validation_mode.test.mjs"));
 });

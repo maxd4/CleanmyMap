@@ -10,6 +10,7 @@ import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { COVERAGE_ENFORCEMENT_POLICY } from "../checks/coverage-policy.mjs";
 import { gitExecutable, trustedCommandEnvironment } from "./git-executable.mjs";
+import { temporaryRepositoryEnvironment } from "./test-repository-environment.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -273,16 +274,7 @@ function changedFilesForCandidate(root = REPO_ROOT) {
 }
 
 export function environmentForBatch(family, source = process.env) {
-  const env = { ...source };
-  if (family === "exclusive") {
-    for (const key of Object.keys(env)) {
-      if (key.startsWith("CMM_DYNAMIC_CANDIDATE_")) delete env[key];
-    }
-    delete env.CMM_CANONICAL_REPO_ROOT;
-    delete env.CMM_VALIDATION_SCOPE;
-    delete env.CMM_NODE_TEST_BASE_SHA;
-  }
-  return env;
+  return temporaryRepositoryEnvironment(source);
 }
 
 function decodeXmlAttribute(value) {

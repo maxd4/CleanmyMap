@@ -12,6 +12,8 @@ import {
   DUPLICATION_POLICY_FINGERPRINT,
   DUPLICATION_TOOL_VERSION,
 } from "../checks/duplication-policy.mjs";
+import { isPathAdmissibleForDuplicationScope } from "../checks/duplication-policy.mjs";
+import { isolateTestRepositoryEnvironment } from "./test-repository-environment.mjs";
 import {
   DUPLICATION_PUBLICATION_SCHEMA_VERSION,
   isDuplicationRelevantFile,
@@ -23,7 +25,13 @@ import {
 const REPOSITORY_ROOT = resolve(import.meta.dirname, "../..");
 const SCOPES = ["runtime", "tests", "fixtures/data", "sql-tests"];
 const CANONICAL_METRICS_BASELINE = JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-metrics-baseline.json"), "utf8"));
-const CANONICAL_JUSTIFICATIONS = JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-justifications.json"), "utf8"));
+isolateTestRepositoryEnvironment();
+const registry = JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-justifications.json"), "utf8"));
+// The fixture only includes pairs that the current scope can actually scan.
+const CANONICAL_JUSTIFICATIONS = { ...registry, justifications: registry.justifications.filter((entry) => {
+  const paths = evidencePaths(entry.evidence).slice(0, 2);
+  return paths.length === 2 && paths.every((file) => isPathAdmissibleForDuplicationScope(fixturePath(file), entry.scope));
+}) };
 const CANONICAL_NATIVE_BASELINES = {
   runtime: JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-runtime-baseline.json"), "utf8")),
   tests: JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-tests-baseline.json"), "utf8")),
@@ -101,6 +109,16 @@ function evidencePaths(evidence) {
   if (lineReferences.length >= 2) return lineReferences;
   return [...evidence.matchAll(/[A-Za-z0-9_.\[\]-]+(?:\/[A-Za-z0-9_.\[\]-]+)+/g)]
     .map((match) => match[0].replace(/[.,;]+$/, ""));
+}
+
+function fixturePath(rawPath) {
+  const normalized = rawPath.replaceAll("\\", "/").replace(/^\.\//, "");
+  return /^(?:apps|scripts|maintenance|e2e)\//.test(normalized) ? normalized : `apps/web/src/${normalized}`;
+}
+
+function fixturePath(rawPath) {
+  const normalized = rawPath.replaceAll("\\", "/").replace(/^\.\//, "");
+  return /^(?:apps|scripts|maintenance|e2e)\//.test(normalized) ? normalized : `apps/web/src/${normalized}`;
 }
 
 function fixtureResults(root, metricsByScope = {}, executionByScope = {}) {
