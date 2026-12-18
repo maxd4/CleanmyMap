@@ -603,8 +603,7 @@ export function queryQualityIndex(index, options = {}) {
       indexSchemaVersion: index.schemaVersion ?? null,
       sourceProvenance: index.source?.provenance ?? null,
     },
-    // Every view reports its measurement availability, including non-file views.
-    metadata,
+    ...(view === "files" ? { metadata } : { measurement: metadata }),
     filters: {
       audit: options.audit ?? null,
       category: options.category ?? null,
@@ -633,7 +632,8 @@ function formatRelationsSummary(relations) {
 }
 
 export function formatQualityIndexQueryMarkdown(result) {
-  const { provenance, pagination, filters, view, items, metadata } = result;
+  const { provenance, pagination, filters, view, items } = result;
+  const metadata = result.metadata ?? result.measurement;
   const activeFilters = Object.entries(filters)
     .filter(([, v]) => v !== null && v !== false)
     .map(([k, v]) => `${k}=${v}`)

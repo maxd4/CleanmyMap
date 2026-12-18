@@ -289,9 +289,10 @@ test("la consultation --query sur un index réel buildQualityFileIndex respecte 
     ["findings", "MEASURED"],
   ]) {
     const result = queryQualityIndex(realIndex, { view });
-    assert.equal(Object.hasOwn(result, "metadata"), true, view);
-    assert.equal(result.metadata.availability, availability, view);
-    assert.deepEqual(JSON.parse(JSON.stringify(result)).metadata, result.metadata, view);
+    const field = view === "files" ? "metadata" : "measurement";
+    assert.equal(Object.hasOwn(result, "metadata"), view === "files", view);
+    assert.equal(result[field].availability, availability, view);
+    assert.deepEqual(JSON.parse(JSON.stringify(result))[field], result[field], view);
   }
   fs.writeFileSync(indexPath, JSON.stringify(realIndex));
 
@@ -334,11 +335,11 @@ test("la consultation --query sur un index réel buildQualityFileIndex respecte 
     assert.ok(dcHist.items.every((item) => item.origin === "historical"));
 
     const dupGroups = await runJson(["--view=groups", "--audit=duplication"]);
-    assert.equal(dupGroups.metadata.availability, "NO_MATCH");
+    assert.equal(dupGroups.measurement.availability, "NO_MATCH");
 
     const measuredStatus = await runJson(["--audit=structure", "--status=MEASURED"]);
     assert.equal(measuredStatus.pagination.totalMatched, 0);
-    assert.equal(measuredStatus.metadata.availability, "NO_MATCH");
+    assert.equal(measuredStatus.measurement.availability, "NO_MATCH");
 
     const cxNew = await runJson(["--audit=complexity", "--origin=new"]);
     assert.equal(cxNew.pagination.totalMatched, 1);
@@ -363,7 +364,7 @@ test("la consultation --query sur un index réel buildQualityFileIndex respecte 
     const testJson = await runJson(["--view=testability"]);
     assert.equal(testJson.pagination.totalMatched, 1);
     assert.equal(testJson.items[0].domain, "components/actions");
-    assert.equal(testJson.metadata.measurementStatus, "PARTIAL");
+    assert.equal(testJson.measurement.measurementStatus, "PARTIAL");
     const testMd = await runMd(["--view=testability"]);
     assert.match(testMd, /État de mesure de la vue : \*\*PARTIAL\*\*/);
     assert.match(testMd, /components\/actions/);
@@ -394,12 +395,12 @@ test("la consultation --query sur un index réel buildQualityFileIndex respecte 
     assert.equal(dupMatches.pagination.totalMatched, 2);
     const covNotMeasured = await runJson(["--view=coverage", "--status=MEASURED"]);
     assert.equal(covNotMeasured.pagination.totalMatched, 0);
-    assert.equal(covNotMeasured.metadata.availability, "NOT_MEASURED");
+    assert.equal(covNotMeasured.measurement.availability, "NOT_MEASURED");
     groupIndex.audits.coverage = { state: "PRESENT", measurementStatus: "MEASURED", scopes: [] };
     fs.writeFileSync(indexPath, JSON.stringify(groupIndex));
     const covExact = await runJson(["--view=coverage", "--status=MEASURED"]);
     assert.equal(covExact.pagination.totalMatched, 0);
-    assert.equal(covExact.metadata.availability, "NO_MATCH");
+    assert.equal(covExact.measurement.availability, "NO_MATCH");
 
     // Vérifie PROJECTION_UNAVAILABLE si structure absente
     const noStructIndex = structuredClone(realIndex);
@@ -407,7 +408,7 @@ test("la consultation --query sur un index réel buildQualityFileIndex respecte 
     fs.writeFileSync(indexPath, JSON.stringify(noStructIndex));
     const noStruct = await runJson(["--audit=structure"]);
     assert.equal(noStruct.pagination.totalMatched, 0);
-    assert.equal(noStruct.metadata.availability, "PROJECTION_UNAVAILABLE");
+    assert.equal(noStruct.measurement.availability, "PROJECTION_UNAVAILABLE");
 
     // Vérifie le comportement fail-closed si une arête référencée est corrompue/absente
     const brokenIndex = structuredClone(realIndex);
@@ -447,14 +448,14 @@ test("les vues de mesure distinguent une projection absente, filtrée et mesuré
   };
   const coverage = queryQualityIndex(index, { view: "coverage", runtime: "web", status: "PRESENT" });
   assert.deepEqual(coverage.items.map((item) => item.file), ["apps/web/src/lib/alpha.ts"]);
-  assert.equal(coverage.metadata.measurementStatus, "PARTIAL");
-  assert.equal(queryQualityIndex(index, { view: "coverage", file: "missing" }).metadata.availability, "NO_MATCH");
+  assert.equal(coverage.measurement.measurementStatus, "PARTIAL");
+  assert.equal(queryQualityIndex(index, { view: "coverage", file: "missing" }).measurement.availability, "NO_MATCH");
   assert.deepEqual(queryQualityIndex(index, { view: "testability", runtime: "web", status: "MEASURED" }).items.map((item) => item.domain), ["lib/alpha"]);
   assert.deepEqual(queryQualityIndex(index, { view: "testability", runtime: "mobile" }).items.map((item) => item.domain), ["mobile/beta"]);
   assert.equal(queryQualityIndex(index, { view: "maintainability", status: "PRESENT" }).pagination.totalMatched, 1);
   const evolution = queryQualityIndex(index, { view: "evolution", runtime: "web", functionName: "alpha" });
   assert.deepEqual(evolution.items.map((item) => item.functionIdentity), ["calculateAlpha"]);
-  assert.equal(evolution.metadata.comparability, "COMPARABLE");
+  assert.equal(evolution.measurement.comparability, "COMPARABLE");
   assert.throws(() => queryQualityIndex(index, { view: "coverage", origin: "new" }), /non supporté/);
 });
 
@@ -469,16 +470,16 @@ test("les projections structure et densité conservent leurs états et leurs lim
   };
   const structure = queryQualityIndex(index, { audit: "structure", severity: "REVIEW_REQUIRED", origin: "historical" });
   assert.deepEqual(structure.items.map((item) => [item.file, item.detail]), [["apps/web/src/lib/alpha", "couplage"]]);
-  assert.equal(structure.metadata.availability, "MEASURED");
-  assert.equal(queryQualityIndex(index, { audit: "structure", status: "ABSENT" }).metadata.availability, "NO_MATCH");
+  assert.equal(structure.measurement.availability, "MEASURED");
+  assert.equal(queryQualityIndex(index, { audit: "structure", status: "ABSENT" }).measurement.availability, "NO_MATCH");
   const summary = queryQualityIndex(index, { audit: "ui-density", status: "PARTIAL" });
   assert.equal(summary.items[0].id, "uiDensity:summary");
-  assert.equal(summary.metadata.measurementStatus, "PARTIAL");
+  assert.equal(summary.measurement.measurementStatus, "PARTIAL");
   assert.throws(() => queryQualityIndex(index, { audit: "ui-density", file: "alpha" }), /sans projection par fichier/);
   index.audits.uiDensity.files = [{ path: "apps/web/src/lib/alpha.ts", priority: "REVIEW_REQUIRED", staticTextCharacters: 42 }];
   const projected = queryQualityIndex(index, { audit: "ui-density", file: "alpha" });
   assert.equal(projected.items[0].detail, "42 chars");
-  assert.equal(projected.metadata.availability, "MEASURED");
+  assert.equal(projected.measurement.availability, "MEASURED");
 });
 
 test("dead-code query preserves symbols in dedup key, distinguishes ACTIVE/JUSTIFIED/RESOLVED, and keeps 512/9/36 cardinalities", () => {
