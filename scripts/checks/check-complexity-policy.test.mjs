@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync, spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import test from "node:test";
 
 import {
@@ -464,4 +468,59 @@ test("malformed or stale baseline is rejected", () => {
   assert.throws(() => validateBaselineShape({ schemaVersion: 2, sourceCommit: "not-a-sha", entries: [] }), /sourceCommit/);
   assert.throws(() => validateBaselineShape({ schemaVersion: 2, sourceCommit: "a".repeat(40), functionIdentitySchemeVersion: 1, policyFingerprint: "wrong", entries: [] }), /identity scheme/);
   assert.throws(() => validateBaselineShape({ schemaVersion: 2, sourceCommit: "a".repeat(40), functionIdentitySchemeVersion: 2, policyFingerprint: "wrong", entries: [] }), /fingerprint/);
+});
+
+test("the runner evaluates selected TypeScript against an ancestor baseline", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "complexity-runner-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const env = { ...process.env };
+  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) delete env[name];
+  const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  git("init");
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-m", "fixture");
+  const sourceCommit = git("rev-parse", "HEAD");
+  const baseline = JSON.parse(fs.readFileSync("scripts/checks/complexity-baseline.json", "utf8"));
+  const baselinePath = path.join(root, "scripts/checks/complexity-baseline.json");
+  fs.mkdirSync(path.dirname(baselinePath), { recursive: true });
+  fs.writeFileSync(baselinePath, JSON.stringify({ ...baseline, sourceCommit, entries: [] }));
+  const file = "apps/web/src/example.ts";
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  const moduleUrl = pathToFileURL(path.resolve("scripts/checks/check-complexity-policy.mjs")).href;
+  const runner = path.join(root, "runner.mjs");
+  fs.writeFileSync(runner, `import { runComplexityPolicy } from ${JSON.stringify(moduleUrl)};
+const result = await runComplexityPolicy({ selectedFiles: ["${file}", "scripts/outside.ts"] });
+console.log(JSON.stringify({ status: result.status, files: result.sourceFiles, failures: result.result.failures, metrics: result.metrics.length }));`);
+  const run = () => spawnSync(process.execPath, [runner], { cwd: root, env, encoding: "utf8" });
+  const cli = () => spawnSync(process.execPath, [
+    path.resolve("scripts/checks/check-complexity-policy.mjs"),
+    "--changed-only", "--changed-from=HEAD", "--roots=apps/web/src",
+  ], { cwd: root, env, encoding: "utf8" });
+  fs.writeFileSync(path.join(root, file), "export function example(value: number) { return value > 0 ? 1 : 0; }\n");
+  git("add", file);
+  const success = run();
+  assert.equal(success.status, 0, success.stderr);
+  const measured = JSON.parse(success.stdout);
+  assert.equal(measured.status, "PASS");
+  assert.deepEqual(measured.files, [file]);
+  assert.ok(measured.metrics >= 2);
+  const passedCli = cli();
+  assert.equal(passedCli.status, 0, passedCli.stderr);
+  assert.match(passedCli.stdout, /PASS: new-code thresholds/);
+  const conditions = Array.from({ length: 25 }, (_, index) => `if (value === ${index}) return ${index};`).join("\n");
+  fs.writeFileSync(path.join(root, file), `export function example(value: number) {\n${conditions}\nreturn -1;\n}\n`);
+  const failure = run();
+  assert.equal(failure.status, 0, failure.stderr);
+  const blocked = JSON.parse(failure.stdout);
+  assert.equal(blocked.status, "FAIL");
+  assert.ok(blocked.failures.some((entry) => entry.metric === "complexity" && entry.path === file));
+  const failedCli = cli();
+  assert.equal(failedCli.status, 1, failedCli.stderr);
+  assert.match(failedCli.stderr, /ratchet violations/);
+  fs.writeFileSync(baselinePath, JSON.stringify({ ...baseline, sourceCommit: "f".repeat(40), entries: [] }));
+  const stale = run();
+  assert.notEqual(stale.status, 0);
+  assert.match(stale.stderr, /baseline stale/);
+  const staleCli = cli();
+  assert.equal(staleCli.status, 1);
+  assert.match(staleCli.stderr, /baseline stale/);
 });
