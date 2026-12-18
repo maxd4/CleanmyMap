@@ -603,6 +603,7 @@ export function queryQualityIndex(index, options = {}) {
       indexSchemaVersion: index.schemaVersion ?? null,
       sourceProvenance: index.source?.provenance ?? null,
     },
+    // Every view reports its measurement availability, including non-file views.
     metadata,
     filters: {
       audit: options.audit ?? null,

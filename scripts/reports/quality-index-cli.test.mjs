@@ -278,6 +278,21 @@ test("la consultation --query sur un index réel buildQualityFileIndex respecte 
       boundary: { state: "PRESENT", blocking: [], current: [] },
     },
   });
+  for (const [view, availability] of [
+    ["files", "MEASURED"],
+    ["groups", "NO_MATCH"],
+    ["relations", "MEASURED"],
+    ["coverage", "NOT_MEASURED"],
+    ["testability", "MEASURED"],
+    ["maintainability", "NOT_MEASURED"],
+    ["evolution", "NOT_MEASURED"],
+    ["findings", "MEASURED"],
+  ]) {
+    const result = queryQualityIndex(realIndex, { view });
+    assert.equal(Object.hasOwn(result, "metadata"), true, view);
+    assert.equal(result.metadata.availability, availability, view);
+    assert.deepEqual(JSON.parse(JSON.stringify(result)).metadata, result.metadata, view);
+  }
   fs.writeFileSync(indexPath, JSON.stringify(realIndex));
 
   const previousCanonicalRoot = process.env.CMM_CANONICAL_REPO_ROOT;
