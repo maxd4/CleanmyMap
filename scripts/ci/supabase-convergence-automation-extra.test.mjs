@@ -194,8 +194,13 @@ test("runConvergence in a clean clone at origin/main reaches preflight and verif
   const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-clean-repo-"));
   t.after(() => fs.rmSync(tmpRepo, { recursive: true, force: true }));
 
-  const cloneRes = spawnSync("git", ["clone", "--local", "--depth", "1", "--branch", "main", process.cwd(), tmpRepo], { encoding: "utf8" });
+  const cloneRes = spawnSync("git", ["clone", "--local", "--no-checkout", process.cwd(), tmpRepo], { encoding: "utf8" });
   if (cloneRes.status !== 0) throw new Error(`git clone failed: ${cloneRes.stderr}`);
+  // The candidate can be a detached checkout. Give the fixture its own main.
+  for (const args of [["checkout", "-B", "main", "HEAD"], ["update-ref", "refs/remotes/origin/main", "HEAD"]]) {
+    const setup = spawnSync("git", args, { cwd: tmpRepo, encoding: "utf8" });
+    if (setup.status !== 0) throw new Error(`git fixture setup failed: ${setup.stderr}`);
+  }
 
   const moduleUrl = new URL("./supabase-convergence-automation.mjs", import.meta.url).href;
   const runnerScript = path.join(tmpRepo, "run-conv.mjs");
