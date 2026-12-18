@@ -116,11 +116,6 @@ function fixturePath(rawPath) {
   return /^(?:apps|scripts|maintenance|e2e)\//.test(normalized) ? normalized : `apps/web/src/${normalized}`;
 }
 
-function fixturePath(rawPath) {
-  const normalized = rawPath.replaceAll("\\", "/").replace(/^\.\//, "");
-  return /^(?:apps|scripts|maintenance|e2e)\//.test(normalized) ? normalized : `apps/web/src/${normalized}`;
-}
-
 function fixtureResults(root, metricsByScope = {}, executionByScope = {}) {
   return SCOPES.map((scope, index) => {
     const justifications = CANONICAL_JUSTIFICATIONS.justifications.filter((justification) => justification.scope === scope);
