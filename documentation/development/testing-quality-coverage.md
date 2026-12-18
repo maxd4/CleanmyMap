@@ -632,3 +632,15 @@ rapport Node avec une couverture nulle lorsque `c8 --all` les découvre ; les
 scripts opérationnels nécessitant des services externes, et les modules
 Python hors des deux racines instrumentées, restent des limites de preuve
 explicites.
+
+### Preuves d’exécution des scénarios de réception
+
+Les scénarios et preuves discriminantes exigent un SHA candidat complet, un code
+sortie nul et un artefact de commande vérifiable. Depuis un checkout propre,
+`node scripts/checks/execution-evidence.mjs --artifact artifacts/validation/<run>.json -- <exécutable> [arguments...]`
+exécute la commande sans shell et produit le JSON ainsi que les sorties standard
+et erreur hachées. Le rapport de réception référence le JSON par son chemin et
+son SHA-256 et reprend la commande et le SHA du candidat. Une déclaration de
+commande ou un JSON de statut seul ne constitue pas une preuve d’exécution.
+Les empreintes contrôlent la cohérence des fichiers fournis et ne constituent
+pas une attestation cryptographique de leur auteur.

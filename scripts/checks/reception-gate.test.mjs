@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { runWithExecutionEvidence } from "./execution-evidence.mjs";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -590,13 +591,7 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
           path: "apps/web/src/lib/actions/a.ts",
           runtime: "web",
           instrumentable: true,
-          coverage: {
-            state: "MEASURED",
-            statements: { covered: 90, total: 100 },
-            lines: { covered: 90, total: 100 },
-            functions: { covered: 9, total: 10 },
-            branches: { covered: 18, total: 20 },
-          },
+          coverage: { state: "MEASURED", ...fullMetrics(90, 100), functions: metric(9, 10), branches: metric(18, 20) },
           duplication: { fingerprints: ["bbbbbbbbbbbbbbbb"] }, // historical baseline fp
         },
         {
@@ -627,6 +622,7 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
     git(["add", "apps/web/src/lib/actions/a.test.ts"]);
     git(["commit", "-m", "fix test"]);
     const finalSha = git(["rev-parse", "HEAD"]);
+    const measuredActionCoverage = { state: "MEASURED", statements: { covered: 90, total: 100 }, lines: { covered: 90, total: 100 }, functions: { covered: 9, total: 10 }, branches: { covered: 18, total: 20 } };
     fs.writeFileSync(covDupPath, JSON.stringify({
       auditedSha: finalSha,
       status: "PASS",
@@ -637,41 +633,30 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
           path: "apps/web/src/lib/actions/a.ts",
           runtime: "web",
           instrumentable: true,
-          coverage: {
-            state: "MEASURED",
-            statements: { covered: 90, total: 100 },
-            lines: { covered: 90, total: 100 },
-            functions: { covered: 9, total: 10 },
-            branches: { covered: 18, total: 20 },
-          },
+          coverage: structuredClone(measuredActionCoverage),
           duplication: { fingerprints: ["bbbbbbbbbbbbbbbb"] },
         },
         {
           path: "apps/web/src/lib/actions/b.ts",
           runtime: "web",
           instrumentable: true,
-          coverage: {
-            state: "MEASURED",
-            statements: { covered: 90, total: 100 },
-            lines: { covered: 90, total: 100 },
-            functions: { covered: 9, total: 10 },
-            branches: { covered: 18, total: 20 },
-          },
+          coverage: structuredClone(measuredActionCoverage),
           duplication: { fingerprints: [] },
         },
       ],
     }));
-    const scenarioArtifactPath = path.join(tmpRepo, "scenario-pass.json");
-    fs.writeFileSync(scenarioArtifactPath, JSON.stringify({ candidateSha: finalSha, status: "PASS", exitCode: 0 }));
+    fs.appendFileSync(path.join(tmpRepo, ".git/info/exclude"), "\n*\n");
+    const scenarioArgv = [process.execPath, "-e", "process.stdout.write('fixture')"];
+    const scenarioProof = runWithExecutionEvidence({ repositoryRoot: tmpRepo, artifactPath: "scenario-pass.json", argv: scenarioArgv });
     fs.writeFileSync(reportScenariosPath, JSON.stringify({
       scenarios: [{
         name: "s1",
         status: "PASS",
-        command: "node --test apps/web/src/lib/actions/a.test.ts",
+        command: scenarioArgv.join(" "),
         exitCode: 0,
         proofSha: finalSha,
         artifactPath: "scenario-pass.json",
-        artifactSha256: createHash("sha256").update(fs.readFileSync(scenarioArtifactPath)).digest("hex"),
+        artifactSha256: scenarioProof.artifactSha256,
       }],
     }));
     const valid = runReceptionCheck({
@@ -736,26 +721,14 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
           path: "apps/web/src/lib/actions/a.ts",
           runtime: "web",
           instrumentable: true,
-          coverage: {
-            state: "MEASURED",
-            statements: { covered: 90, total: 100 },
-            lines: { covered: 90, total: 100 },
-            functions: { covered: 9, total: 10 },
-            branches: { covered: 18, total: 20 },
-          },
+          coverage: structuredClone(measuredActionCoverage),
           duplication: { fingerprints: [] },
         },
         {
           path: "apps/web/src/lib/actions/b.ts",
           runtime: "web",
           instrumentable: true,
-          coverage: {
-            state: "MEASURED",
-            statements: { covered: 90, total: 100 },
-            lines: { covered: 90, total: 100 },
-            functions: { covered: 9, total: 10 },
-            branches: { covered: 18, total: 20 },
-          },
+          coverage: structuredClone(measuredActionCoverage),
           duplication: { fingerprints: [] },
         },
       ],
@@ -1400,12 +1373,18 @@ test("check-reception rejects tampered coverage metrics, incomplete JSCPD_SCOPED
     git(["add", "maintenance/python/tests/test_broken.py"]);
     git(["commit", "-m", "fix python test"]);
     const fixedSha = git(["rev-parse", "HEAD"]);
-    fs.writeFileSync(path.join(tmpRepo, artifactRel), JSON.stringify({ candidateSha: fixedSha, status: "PASS" }));
+    fs.appendFileSync(path.join(tmpRepo, ".git/info/exclude"), "\n*\n");
+    fs.writeFileSync(path.join(tmpRepo, "scripts/checks/reception-exceptions.json"), git(["show", "HEAD:scripts/checks/reception-exceptions.json"]));
+    fs.unlinkSync(path.join(tmpRepo, artifactRel));
+    const fixtureArgv = [process.execPath, "-e", "process.stdout.write('fixture')"];
+    runWithExecutionEvidence({ repositoryRoot: tmpRepo, artifactPath: artifactRel, argv: fixtureArgv });
     fs.writeFileSync(reportPath, JSON.stringify({
       scenarios: [{
         name: "verified-artifact",
         status: "PASS",
         proofSha: fixedSha,
+        command: fixtureArgv.join(" "),
+        exitCode: 0,
         artifactPath: artifactRel,
         artifactSha256: sha256(path.join(tmpRepo, artifactRel)),
       }],
@@ -1442,7 +1421,7 @@ test("check-reception rejects tampered coverage metrics, incomplete JSCPD_SCOPED
 
     // 8. Exercise Python Cobertura derivation + JSCPD_SCOPED_RUN candidateSha/toolVersion mismatch
     fs.writeFileSync(path.join(tmpRepo, "maintenance/python/app_mod.py"), "def f():\n  return 1\n");
-    git(["add", "maintenance/python/app_mod.py"]);
+    git(["add", "-f", "maintenance/python/app_mod.py"]);
     git(["commit", "-m", "py mod"]);
     const pySha = git(["rev-parse", "HEAD"]);
     fs.writeFileSync(path.join(tmpRepo, "maintenance/python/coverage.xml"), [

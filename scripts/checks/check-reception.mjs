@@ -11,6 +11,7 @@ import { validateDuplicationPublicationProof } from "../ci/duplication-publicati
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import { validateCoverageEvidence } from "./coverage-evidence.mjs";
+import { verifyExecutionEvidence } from "./execution-evidence.mjs";
 import { normalizeCoverageSourcePath } from "./coverage-source-paths.mjs";
 import {
   DUPLICATION_SCOPES,
@@ -274,47 +275,6 @@ function readVerifiedScopedRunOccurrences({ repositoryRoot, covDup, expectedCand
     }
   }
   return { occurrencesByScope, fingerprintsByScope };
-}
-
-function createArtifactVerifier(repositoryRoot) {
-  return (record, expectedCandidateSha) => {
-    if (!record?.artifactPath || !/^[0-9a-f]{64}$/i.test(String(record.artifactSha256 ?? ""))) {
-      return false;
-    }
-    try {
-      const absPath = resolvePathWithinRoot(repositoryRoot, record.artifactPath, { label: "execution artifact" });
-      if (!existsSync(absPath)) return false;
-      if (sha256File(absPath) !== record.artifactSha256.toLowerCase()) return false;
-      if (absPath.toLowerCase().endsWith(".json")) {
-        const parsed = JSON.parse(readFileSync(absPath, "utf8"));
-        const boundSha = parsed?.candidateSha ?? parsed?.auditedSha ?? parsed?.gitHead ?? parsed?.proofSha ?? null;
-        if (expectedCandidateSha && (!boundSha || String(boundSha).toLowerCase() !== expectedCandidateSha.toLowerCase())) {
-          return false;
-        }
-        const statusUpper = String(parsed?.status ?? "").toUpperCase();
-        const verdictUpper = String(parsed?.verdict ?? "").toUpperCase();
-        const hasFailureSignal = ["FAIL", "FAILED", "ERROR", "BLOCKED", "NOT_RUN", "SKIPPED", "PARTIEL", "PARTIAL"].includes(statusUpper)
-          || ["FAIL", "PARTIEL", "PARTIAL"].includes(verdictUpper)
-          || (parsed?.exitCode !== undefined && parsed.exitCode !== 0)
-          || parsed?.ok === false
-          || parsed?.passed === false
-          || parsed?.blocking === true;
-        if (hasFailureSignal) {
-          return false;
-        }
-        const hasPassingSignal = ["PASS", "PASSED", "OK", "TERMINÉ", "TERMINE"].includes(statusUpper)
-          || parsed?.exitCode === 0
-          || parsed?.ok === true
-          || parsed?.passed === true;
-        if (!hasPassingSignal) {
-          return false;
-        }
-      }
-      return true;
-    } catch {
-      return false;
-    }
-  };
 }
 
 function parseArg(argv, prefix) {
@@ -589,7 +549,7 @@ export function runReceptionCheck({
     duplication,
     duplicationRequired: true,
     approvedRegistry: externalApprovedRegistry,
-    verifyExecutionArtifact: createArtifactVerifier(repositoryRoot),
+    verifyExecutionArtifact: (record, sha) => verifyExecutionEvidence(repositoryRoot, record, sha),
   });
 
   if (extraBlockingReasons.length > 0) {

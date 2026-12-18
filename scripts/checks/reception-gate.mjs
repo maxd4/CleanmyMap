@@ -433,21 +433,12 @@ export function evaluateIdenticalNewTests(options = {}) {
 }
 
 function hasExecutionEvidence(record, { expectedCandidateSha = null, verifyArtifact = null } = {}) {
-  if (!record || typeof record !== "object" || record.status !== "PASS") return false;
-  if (record.exitCode !== undefined && record.exitCode !== 0) return false;
-  if (expectedCandidateSha && FULL_SHA_RE.test(expectedCandidateSha)) {
-    if (!record.proofSha || !FULL_SHA_RE.test(record.proofSha) || record.proofSha.toLowerCase() !== expectedCandidateSha.toLowerCase()) {
-      return false;
-    }
-  }
-  const hasArtifactField = typeof record.artifactPath === "string" && record.artifactPath.trim().length > 0;
-  if (!hasArtifactField) {
-    return false;
-  }
-  if (typeof verifyArtifact !== "function" || !verifyArtifact(record, expectedCandidateSha)) {
-    return false;
-  }
-  return true;
+  if (!record || typeof record !== "object" || record.status !== "PASS" || record.exitCode !== 0) return false;
+  if (!FULL_SHA_RE.test(String(expectedCandidateSha ?? "")) || !FULL_SHA_RE.test(String(record.proofSha ?? ""))
+    || record.proofSha.toLowerCase() !== expectedCandidateSha.toLowerCase()) return false;
+  if (typeof record.command !== "string" || !record.command.trim() || typeof record.artifactPath !== "string"
+    || !record.artifactPath.trim() || !/^[0-9a-f]{64}$/i.test(String(record.artifactSha256 ?? ""))) return false;
+  return typeof verifyArtifact === "function" && Boolean(verifyArtifact(record, expectedCandidateSha));
 }
 
 export function evaluateReception({
