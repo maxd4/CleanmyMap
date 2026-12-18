@@ -66,6 +66,24 @@ function findButton(renderer: TestRenderer.ReactTestRenderer, label: string) {
   return renderer.root.findAll((node) => String(node.type) === 'TouchableOpacity').find((node) => textContent(node).includes(label))
 }
 
+async function pressActionButton(renderer: TestRenderer.ReactTestRenderer, label: string) {
+  await act(async () => { await callTestHandler(findButton(renderer, label), 'onPress') })
+}
+
+function actionFieldValue(renderer: TestRenderer.ReactTestRenderer, label: string) {
+  return testProp<string>(renderer.root.findByProps({ accessibilityLabel: label }), 'value')
+}
+
+async function changeActionField(renderer: TestRenderer.ReactTestRenderer, label: string, value: string) {
+  await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: label }), 'onChangeText', value) })
+}
+
+async function continueThroughSections(renderer: TestRenderer.ReactTestRenderer) {
+  for (let index = 0; index < 3; index += 1) {
+    await pressActionButton(renderer, 'Continuer')
+  }
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((resolvePromise) => { resolve = resolvePromise })
@@ -128,8 +146,8 @@ describe('mobile action creation runtime', () => {
       await Promise.resolve()
     })
 
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Titre de l’action' }), 'value')).toBe('Brouillon repris')
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Lieu' }), 'value')).toBe('Parc sauvegardé')
+    expect(actionFieldValue(renderer, 'Titre de l’action')).toBe('Brouillon repris')
+    expect(actionFieldValue(renderer, 'Lieu')).toBe('Parc sauvegardé')
     expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Titre de l’action' }), 'placeholderTextColor')).toBe('#94a3b8')
     expect(state.setItem).toHaveBeenCalled()
   })
@@ -140,7 +158,7 @@ describe('mobile action creation runtime', () => {
       : null)
     const renderer = await renderScreen()
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Titre de l’action' }), 'value')).toBe('Brouillon A')
+    expect(actionFieldValue(renderer, 'Titre de l’action')).toBe('Brouillon A')
     expect(state.setItem.mock.calls.every(([key]) => key.endsWith(':user-a'))).toBe(true)
 
     await act(async () => {
@@ -150,7 +168,7 @@ describe('mobile action creation runtime', () => {
       await Promise.resolve()
     })
 
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Titre de l’action' }), 'value')).toBe('')
+    expect(actionFieldValue(renderer, 'Titre de l’action')).toBe('')
     expect(state.getItem).toHaveBeenCalledWith('cleanmymap.mobile.action-create.v1:user-b')
     expect(state.setItem.mock.calls.filter(([key]) => key.endsWith(':user-b')).length).toBeGreaterThan(0)
   })
@@ -161,7 +179,7 @@ describe('mobile action creation runtime', () => {
       : null)
     const renderer = await renderScreen()
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Titre de l’action' }), 'value')).toBe('Brouillon privé A')
+    expect(actionFieldValue(renderer, 'Titre de l’action')).toBe('Brouillon privé A')
 
     await act(async () => {
       state.auth.isSignedIn = false
@@ -171,7 +189,7 @@ describe('mobile action creation runtime', () => {
       await Promise.resolve()
     })
 
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Titre de l’action' }), 'value')).toBe('')
+    expect(actionFieldValue(renderer, 'Titre de l’action')).toBe('')
     expect(testProp<boolean>(findButton(renderer, 'Enregistrer le brouillon'), 'disabled')).toBe(true)
     expect(state.createMobileAction).not.toHaveBeenCalled()
     expect(state.updateMobileAction).not.toHaveBeenCalled()
@@ -193,7 +211,7 @@ describe('mobile action creation runtime', () => {
       await Promise.resolve()
     })
 
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Titre de l’action' }), 'value')).toBe('')
+    expect(actionFieldValue(renderer, 'Titre de l’action')).toBe('')
     expect(state.setItem.mock.calls.some(([key, value]) => key.endsWith(':user-a') && String(value).includes('Ne pas réutiliser'))).toBe(false)
   })
 
@@ -234,7 +252,7 @@ describe('mobile action creation runtime', () => {
     const renderer = await renderScreen()
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
 
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Titre de l’action' }), 'value')).toBe('')
+    expect(actionFieldValue(renderer, 'Titre de l’action')).toBe('')
     expect(state.setItem.mock.calls.some(([key, value]) => key === 'cleanmymap.mobile.action-create.v1:user-a' && String(value).includes('Ancien brouillon ambigu'))).toBe(false)
   })
 
@@ -245,8 +263,8 @@ describe('mobile action creation runtime', () => {
     const renderer = await renderScreen()
     await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
 
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Titre de l’action' }), 'value')).toBe('Ancien brouillon A')
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Nom de la structure' }), 'value')).toBe('Ancienne structure')
+    expect(actionFieldValue(renderer, 'Titre de l’action')).toBe('Ancien brouillon A')
+    expect(actionFieldValue(renderer, 'Nom de la structure')).toBe('Ancienne structure')
     expect(renderer.root.findAll((node) => textContent(node).includes('Association'))).not.toHaveLength(0)
     expect(state.setItem.mock.calls.some(([key, value]) => key === 'cleanmymap.mobile.action-create.v1:user-a' && String(value).includes('legacy-request-a'))).toBe(true)
   })
@@ -326,8 +344,8 @@ describe('mobile action creation runtime', () => {
     const retry = findButton(renderer, 'Réessayer la récupération locale')
     await act(async () => { await callTestHandler(retry, 'onPress'); await Promise.resolve(); await Promise.resolve() })
 
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Titre de l’action' }), 'value')).toBe('Récupération après erreur')
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Lieu' }), 'value')).toBe('Parc repris')
+    expect(actionFieldValue(renderer, 'Titre de l’action')).toBe('Récupération après erreur')
+    expect(actionFieldValue(renderer, 'Lieu')).toBe('Parc repris')
     expect(state.setItem).toHaveBeenCalled()
   })
 
@@ -384,7 +402,7 @@ describe('mobile action creation runtime', () => {
     const save = findButton(renderer, 'Enregistrer le brouillon')
     await act(async () => { await callTestHandler(save, 'onPress') })
     expect(renderer.root.findAll((node) => textContent(node).includes('réseau indisponible'))).not.toHaveLength(0)
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Titre de l’action' }), 'value')).toBe('Action à reprendre')
+    expect(actionFieldValue(renderer, 'Titre de l’action')).toBe('Action à reprendre')
 
     await act(async () => { await callTestHandler(save, 'onPress') })
     expect(state.createMobileAction).toHaveBeenCalledTimes(2)
@@ -408,9 +426,9 @@ describe('mobile action creation runtime', () => {
 
     state.foregroundPermission = 'granted'
     await act(async () => { await callTestHandler(locate, 'onPress'); await Promise.resolve() })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Latitude' }), 'value')).toBe('48.856600')
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Longitude' }), 'value')).toBe('2.352200')
+    await pressActionButton(renderer, 'Continuer')
+    expect(actionFieldValue(renderer, 'Latitude')).toBe('48.856600')
+    expect(actionFieldValue(renderer, 'Longitude')).toBe('2.352200')
     expect(renderer.root.findAll((node) => textContent(node).includes('Position actuelle ajoutée'))).not.toHaveLength(0)
   })
 
@@ -433,13 +451,13 @@ describe('mobile action creation runtime', () => {
       await Promise.resolve()
       await Promise.resolve()
     })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Terrain'), 'onPress') })
+    await pressActionButton(renderer, 'Terrain')
 
     gpsResponse.resolve({ coords: { latitude: 51.5074, longitude: -0.1278 } })
     await act(async () => { await pendingGps; await Promise.resolve() })
 
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Latitude' }), 'value')).toBe('')
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Longitude' }), 'value')).toBe('')
+    expect(actionFieldValue(renderer, 'Latitude')).toBe('')
+    expect(actionFieldValue(renderer, 'Longitude')).toBe('')
     expect(renderer.root.findAll((node) => textContent(node).includes('Position actuelle ajoutée'))).toHaveLength(0)
   })
 
@@ -481,7 +499,7 @@ describe('mobile action creation runtime', () => {
     expect(state.publishMobileAction).toHaveBeenCalledTimes(1)
     expect(renderer.root.findAll((node) => textContent(node).includes('publication indisponible'))).not.toHaveLength(0)
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    await pressActionButton(renderer, 'Publier')
     expect(state.updateMobileAction).toHaveBeenCalledTimes(2)
     expect(state.publishMobileAction).toHaveBeenCalledTimes(2)
     expect(testProp<boolean>(findButton(renderer, 'Publiée'), 'disabled')).toBe(true)
@@ -492,7 +510,7 @@ describe('mobile action creation runtime', () => {
     state.createMobileAction.mockRejectedValueOnce({ status: 401 })
     const onSessionExpired = vi.fn()
     const renderer = await renderScreen(onSessionExpired)
-    await act(async () => { await callTestHandler(findButton(renderer, 'Enregistrer le brouillon'), 'onPress') })
+    await pressActionButton(renderer, 'Enregistrer le brouillon')
 
     expect(onSessionExpired).toHaveBeenCalledOnce()
     expect(renderer.root.findAll((node) => textContent(node).includes('Brouillon enregistré sur le serveur'))).toHaveLength(0)
@@ -516,9 +534,9 @@ describe('mobile action creation runtime', () => {
     state.loadMobileActionDay.mockRejectedValueOnce(new Error('briefing indisponible'))
     const renderer = await renderScreen(vi.fn(), onStartAction)
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Relier une activité GPS'), 'onPress') })
+    await pressActionButton(renderer, 'Relier une activité GPS')
     expect(renderer.root.findAll((node) => textContent(node).includes('liaison refusée'))).not.toHaveLength(0)
-    await act(async () => { await callTestHandler(findButton(renderer, 'Charger Préparer / Jour J'), 'onPress') })
+    await pressActionButton(renderer, 'Charger Préparer / Jour J')
     expect(renderer.root.findAll((node) => textContent(node).includes('briefing indisponible'))).not.toHaveLength(0)
   })
 
@@ -541,7 +559,7 @@ describe('mobile action creation runtime', () => {
     })
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Charger Préparer / Jour J'), 'onPress') })
+    await pressActionButton(renderer, 'Charger Préparer / Jour J')
 
     expect(state.loadMobileActionDay).toHaveBeenCalledWith('action-day')
     expect(renderer.root.findAll((node) => textContent(node).includes('Entrée nord'))).not.toHaveLength(0)
@@ -740,9 +758,9 @@ describe('mobile action creation runtime', () => {
     state.loadMobileActionDay.mockRejectedValueOnce({ status: 403 })
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Charger Préparer / Jour J'), 'onPress') })
+    await pressActionButton(renderer, 'Charger Préparer / Jour J')
     expect(renderer.root.findAll((node) => textContent(node).includes('Point autorisé'))).not.toHaveLength(0)
-    await act(async () => { await callTestHandler(findButton(renderer, 'Actualiser Préparer / Jour J'), 'onPress') })
+    await pressActionButton(renderer, 'Actualiser Préparer / Jour J')
 
     expect(renderer.root.findAll((node) => textContent(node).includes('Point autorisé'))).toHaveLength(0)
     expect(renderer.root.findAll((node) => textContent(node).includes('Accès refusé pour cette action.'))).not.toHaveLength(0)
@@ -753,8 +771,8 @@ describe('mobile action creation runtime', () => {
     state.loadMobileActionDay.mockRejectedValueOnce({ status: 403 })
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Charger Préparer / Jour J'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    await pressActionButton(renderer, 'Charger Préparer / Jour J')
+    await pressActionButton(renderer, 'Publier')
 
     expect(renderer.root.findAll((node) => textContent(node).includes('Publication confirmée par le serveur.'))).not.toHaveLength(0)
     expect(renderer.root.findAll((node) => textContent(node).includes('Accès refusé pour cette action.'))).not.toHaveLength(0)
@@ -769,7 +787,7 @@ describe('mobile action creation runtime', () => {
 
     let request!: Promise<unknown>
     await act(async () => { request = callTestHandler(findButton(renderer, 'Charger Préparer / Jour J'), 'onPress') as Promise<unknown> })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Relier une activité GPS'), 'onPress') })
+    await pressActionButton(renderer, 'Relier une activité GPS')
     expect(renderer.root.findAll((node) => textContent(node).includes('Suivi GPS démarré pour cette action.'))).not.toHaveLength(0)
 
     response.resolve({ status: 'ok', actionId: 'action-gps-briefing', access: 'owner', action: { title: 'Briefing GPS' } })
@@ -808,14 +826,12 @@ describe('mobile action creation runtime', () => {
 
     await act(async () => { await callTestHandler(findButton(renderer, label), 'onPress') })
     if (value === 'spontaneous') {
-      await act(async () => { await callTestHandler(findButton(renderer, 'Organisateur en attente de compte'), 'onPress') })
+      await pressActionButton(renderer, 'Organisateur en attente de compte')
     } else if (name) {
       await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Nom de la structure' }), 'onChangeText', name) })
     }
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    }
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    await continueThroughSections(renderer)
+    await pressActionButton(renderer, 'Publier')
 
     const payload = state.createMobileAction.mock.calls[0]?.[0] as Record<string, unknown> | undefined
     expect(payload).toMatchObject({
@@ -833,16 +849,14 @@ describe('mobile action creation runtime', () => {
     state.getItem.mockResolvedValue(null)
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Action spontanée'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Organisateur en attente de compte'), 'onPress') })
+    await pressActionButton(renderer, 'Action spontanée')
+    await pressActionButton(renderer, 'Organisateur en attente de compte')
     await act(async () => { await callTestHandler(findButton(renderer, label), 'onPress') })
 
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Nom de la structure' }), 'value')).toBe('')
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Nom de la structure' }), 'onChangeText', 'Structure locale') })
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    }
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    expect(actionFieldValue(renderer, 'Nom de la structure')).toBe('')
+    await changeActionField(renderer, 'Nom de la structure', 'Structure locale')
+    await continueThroughSections(renderer)
+    await pressActionButton(renderer, 'Publier')
 
     expect(state.createMobileAction).toHaveBeenCalledWith(expect.objectContaining({
       organizerType: value,
@@ -857,31 +871,29 @@ describe('mobile action creation runtime', () => {
     state.getItem.mockResolvedValue(null)
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Association'), 'onPress') })
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Nom de la structure' }), 'onChangeText', 'Association locale') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Action spontanée'), 'onPress') })
+    await pressActionButton(renderer, 'Association')
+    await changeActionField(renderer, 'Nom de la structure', 'Association locale')
+    await pressActionButton(renderer, 'Action spontanée')
 
     const pendingButton = findButton(renderer, 'Organisateur en attente de compte')
     expect(testProp<{ checked?: boolean }>(pendingButton, 'accessibilityState')?.checked).toBe(false)
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Organisateur (compte identifié ou attente)' }), 'value')).toBe('')
+    expect(actionFieldValue(renderer, 'Organisateur (compte identifié ou attente)')).toBe('')
   })
 
   it('preserves organizer accounts when switching from an association to spontaneous', async () => {
     state.getItem.mockResolvedValue(null)
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Association'), 'onPress') })
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Nom de la structure' }), 'onChangeText', 'Association locale') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Équipe et logistique'), 'onPress') })
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Coorganisateurs (identifiants séparés par des virgules)' }), 'onChangeText', 'orga-1') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Essentiel'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Action spontanée'), 'onPress') })
+    await pressActionButton(renderer, 'Association')
+    await changeActionField(renderer, 'Nom de la structure', 'Association locale')
+    await pressActionButton(renderer, 'Équipe et logistique')
+    await changeActionField(renderer, 'Coorganisateurs (identifiants séparés par des virgules)', 'orga-1')
+    await pressActionButton(renderer, 'Essentiel')
+    await pressActionButton(renderer, 'Action spontanée')
 
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Organisateur (compte identifié ou attente)' }), 'value')).toBe('Organisateur en attente de compte')
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    }
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    expect(actionFieldValue(renderer, 'Organisateur (compte identifié ou attente)')).toBe('Organisateur en attente de compte')
+    await continueThroughSections(renderer)
+    await pressActionButton(renderer, 'Publier')
 
     expect(state.createMobileAction).toHaveBeenCalledWith(expect.objectContaining({
       organizerType: 'spontaneous',
@@ -894,24 +906,22 @@ describe('mobile action creation runtime', () => {
     state.getItem.mockResolvedValue(null)
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Association'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Équipe et logistique'), 'onPress') })
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Coorganisateurs (identifiants séparés par des virgules)' }), 'onChangeText', 'orga-1') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Essentiel'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Action spontanée'), 'onPress') })
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Organisateur (compte identifié ou attente)' }), 'value')).toBe('Organisateur en attente de compte')
+    await pressActionButton(renderer, 'Association')
+    await pressActionButton(renderer, 'Équipe et logistique')
+    await changeActionField(renderer, 'Coorganisateurs (identifiants séparés par des virgules)', 'orga-1')
+    await pressActionButton(renderer, 'Essentiel')
+    await pressActionButton(renderer, 'Action spontanée')
+    expect(actionFieldValue(renderer, 'Organisateur (compte identifié ou attente)')).toBe('Organisateur en attente de compte')
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Équipe et logistique'), 'onPress') })
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Comptes organisateurs (identifiants séparés par des virgules)' }), 'onChangeText', '') })
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Comptes organisateurs (identifiants séparés par des virgules)' }), 'value')).toBe('')
-    await act(async () => { await callTestHandler(findButton(renderer, 'Essentiel'), 'onPress') })
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Organisateur (compte identifié ou attente)' }), 'value')).toBe('')
+    await pressActionButton(renderer, 'Équipe et logistique')
+    await changeActionField(renderer, 'Comptes organisateurs (identifiants séparés par des virgules)', '')
+    expect(actionFieldValue(renderer, 'Comptes organisateurs (identifiants séparés par des virgules)')).toBe('')
+    await pressActionButton(renderer, 'Essentiel')
+    expect(actionFieldValue(renderer, 'Organisateur (compte identifié ou attente)')).toBe('')
     expect(testProp<{ checked?: boolean }>(findButton(renderer, 'Organisateur en attente de compte'), 'accessibilityState')?.checked).toBe(false)
 
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    }
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    await continueThroughSections(renderer)
+    await pressActionButton(renderer, 'Publier')
 
     expect(state.createMobileAction).not.toHaveBeenCalled()
     expect(renderer.root.findAll((node) => textContent(node).includes('sélectionnez un compte organisateur'))).not.toHaveLength(0)
@@ -921,31 +931,31 @@ describe('mobile action creation runtime', () => {
     state.getItem.mockResolvedValue(null)
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Association'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Équipe et logistique'), 'onPress') })
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Coorganisateurs (identifiants séparés par des virgules)' }), 'onChangeText', ',,,') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Essentiel'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Action spontanée'), 'onPress') })
+    await pressActionButton(renderer, 'Association')
+    await pressActionButton(renderer, 'Équipe et logistique')
+    await changeActionField(renderer, 'Coorganisateurs (identifiants séparés par des virgules)', ',,,')
+    await pressActionButton(renderer, 'Essentiel')
+    await pressActionButton(renderer, 'Action spontanée')
 
     expect(testProp<{ checked?: boolean }>(findButton(renderer, 'Organisateur en attente de compte'), 'accessibilityState')?.checked).toBe(false)
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Organisateur (compte identifié ou attente)' }), 'value')).toBe('')
+    expect(actionFieldValue(renderer, 'Organisateur (compte identifié ou attente)')).toBe('')
   })
 
   it('keeps an organizer account and its automatic pending identity when another account is removed', async () => {
     state.getItem.mockResolvedValue(null)
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Association'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Équipe et logistique'), 'onPress') })
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Coorganisateurs (identifiants séparés par des virgules)' }), 'onChangeText', 'orga-1, orga-2') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Essentiel'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Action spontanée'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Équipe et logistique'), 'onPress') })
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Comptes organisateurs (identifiants séparés par des virgules)' }), 'onChangeText', 'orga-2') })
+    await pressActionButton(renderer, 'Association')
+    await pressActionButton(renderer, 'Équipe et logistique')
+    await changeActionField(renderer, 'Coorganisateurs (identifiants séparés par des virgules)', 'orga-1, orga-2')
+    await pressActionButton(renderer, 'Essentiel')
+    await pressActionButton(renderer, 'Action spontanée')
+    await pressActionButton(renderer, 'Équipe et logistique')
+    await changeActionField(renderer, 'Comptes organisateurs (identifiants séparés par des virgules)', 'orga-2')
 
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Comptes organisateurs (identifiants séparés par des virgules)' }), 'value')).toBe('orga-2')
-    await act(async () => { await callTestHandler(findButton(renderer, 'Essentiel'), 'onPress') })
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Organisateur (compte identifié ou attente)' }), 'value')).toBe('Organisateur en attente de compte')
+    expect(actionFieldValue(renderer, 'Comptes organisateurs (identifiants séparés par des virgules)')).toBe('orga-2')
+    await pressActionButton(renderer, 'Essentiel')
+    expect(actionFieldValue(renderer, 'Organisateur (compte identifié ou attente)')).toBe('Organisateur en attente de compte')
   })
 
   it('persists automatic pending provenance and clears it after remount and last-account removal', async () => {
@@ -954,11 +964,11 @@ describe('mobile action creation runtime', () => {
     state.setItem.mockImplementation(async (key: string, value: string) => { stored.set(key, value) })
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Association'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Équipe et logistique'), 'onPress') })
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Coorganisateurs (identifiants séparés par des virgules)' }), 'onChangeText', 'orga-1') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Essentiel'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Action spontanée'), 'onPress') })
+    await pressActionButton(renderer, 'Association')
+    await pressActionButton(renderer, 'Équipe et logistique')
+    await changeActionField(renderer, 'Coorganisateurs (identifiants séparés par des virgules)', 'orga-1')
+    await pressActionButton(renderer, 'Essentiel')
+    await pressActionButton(renderer, 'Action spontanée')
     await act(async () => { await flushMicrotasks(4) })
 
     const saved = JSON.parse(stored.get('cleanmymap.mobile.action-create.v1:user-a') ?? '{}') as { pendingOrganizerOrigin?: string }
@@ -966,17 +976,15 @@ describe('mobile action creation runtime', () => {
 
     await act(async () => { renderer.unmount() })
     const remounted = await renderScreen()
-    expect(testProp<string>(remounted.root.findByProps({ accessibilityLabel: 'Organisateur (compte identifié ou attente)' }), 'value')).toBe('Organisateur en attente de compte')
+    expect(actionFieldValue(remounted, 'Organisateur (compte identifié ou attente)')).toBe('Organisateur en attente de compte')
 
-    await act(async () => { await callTestHandler(findButton(remounted, 'Équipe et logistique'), 'onPress') })
-    await act(async () => { callTestHandler(remounted.root.findByProps({ accessibilityLabel: 'Comptes organisateurs (identifiants séparés par des virgules)' }), 'onChangeText', '') })
-    await act(async () => { await callTestHandler(findButton(remounted, 'Essentiel'), 'onPress') })
-    expect(testProp<string>(remounted.root.findByProps({ accessibilityLabel: 'Organisateur (compte identifié ou attente)' }), 'value')).toBe('')
+    await pressActionButton(remounted, 'Équipe et logistique')
+    await changeActionField(remounted, 'Comptes organisateurs (identifiants séparés par des virgules)', '')
+    await pressActionButton(remounted, 'Essentiel')
+    expect(actionFieldValue(remounted, 'Organisateur (compte identifié ou attente)')).toBe('')
 
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => { await callTestHandler(findButton(remounted, 'Continuer'), 'onPress') })
-    }
-    await act(async () => { await callTestHandler(findButton(remounted, 'Publier'), 'onPress') })
+    await continueThroughSections(remounted)
+    await pressActionButton(remounted, 'Publier')
     expect(state.createMobileAction).not.toHaveBeenCalled()
   })
 
@@ -988,11 +996,11 @@ describe('mobile action creation runtime', () => {
     }))
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Équipe et logistique'), 'onPress') })
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Comptes organisateurs (identifiants séparés par des virgules)' }), 'onChangeText', 'orga-2') })
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Comptes organisateurs (identifiants séparés par des virgules)' }), 'value')).toBe('orga-2')
-    await act(async () => { await callTestHandler(findButton(renderer, 'Essentiel'), 'onPress') })
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Organisateur (compte identifié ou attente)' }), 'value')).toBe('Organisateur en attente de compte')
+    await pressActionButton(renderer, 'Équipe et logistique')
+    await changeActionField(renderer, 'Comptes organisateurs (identifiants séparés par des virgules)', 'orga-2')
+    expect(actionFieldValue(renderer, 'Comptes organisateurs (identifiants séparés par des virgules)')).toBe('orga-2')
+    await pressActionButton(renderer, 'Essentiel')
+    expect(actionFieldValue(renderer, 'Organisateur (compte identifié ou attente)')).toBe('Organisateur en attente de compte')
   })
 
   it('persists explicit pending provenance and restores it for publication', async () => {
@@ -1001,19 +1009,17 @@ describe('mobile action creation runtime', () => {
     state.setItem.mockImplementation(async (key: string, value: string) => { stored.set(key, value) })
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Action spontanée'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Organisateur en attente de compte'), 'onPress') })
+    await pressActionButton(renderer, 'Action spontanée')
+    await pressActionButton(renderer, 'Organisateur en attente de compte')
     await act(async () => { await flushMicrotasks(4) })
     const saved = JSON.parse(stored.get('cleanmymap.mobile.action-create.v1:user-a') ?? '{}') as { pendingOrganizerOrigin?: string }
     expect(saved.pendingOrganizerOrigin).toBe('explicit')
 
     await act(async () => { renderer.unmount() })
     const remounted = await renderScreen()
-    expect(testProp<string>(remounted.root.findByProps({ accessibilityLabel: 'Organisateur (compte identifié ou attente)' }), 'value')).toBe('Organisateur en attente de compte')
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => { await callTestHandler(findButton(remounted, 'Continuer'), 'onPress') })
-    }
-    await act(async () => { await callTestHandler(findButton(remounted, 'Publier'), 'onPress') })
+    expect(actionFieldValue(remounted, 'Organisateur (compte identifié ou attente)')).toBe('Organisateur en attente de compte')
+    await continueThroughSections(remounted)
+    await pressActionButton(remounted, 'Publier')
     expect(state.createMobileAction).toHaveBeenCalledWith(expect.objectContaining({ organizerName: 'Organisateur en attente de compte', organizerAccounts: [] }))
   })
 
@@ -1025,12 +1031,10 @@ describe('mobile action creation runtime', () => {
     }))
     const renderer = await renderScreen()
 
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Organisateur (compte identifié ou attente)' }), 'value')).toBe('Organisateur en attente de compte')
+    expect(actionFieldValue(renderer, 'Organisateur (compte identifié ou attente)')).toBe('Organisateur en attente de compte')
     expect(testProp<{ checked?: boolean }>(findButton(renderer, 'Organisateur en attente de compte'), 'accessibilityState')?.checked).toBe(true)
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    }
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    await continueThroughSections(renderer)
+    await pressActionButton(renderer, 'Publier')
 
     expect(state.createMobileAction).toHaveBeenCalledWith(expect.objectContaining({
       organizerType: 'spontaneous',
@@ -1046,18 +1050,14 @@ describe('mobile action creation runtime', () => {
     }))
     const renderer = await renderScreen()
 
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    }
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    await continueThroughSections(renderer)
+    await pressActionButton(renderer, 'Publier')
     expect(state.createMobileAction).not.toHaveBeenCalled()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Essentiel'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Organisateur en attente de compte'), 'onPress') })
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    }
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    await pressActionButton(renderer, 'Essentiel')
+    await pressActionButton(renderer, 'Organisateur en attente de compte')
+    await continueThroughSections(renderer)
+    await pressActionButton(renderer, 'Publier')
     expect(state.createMobileAction).toHaveBeenCalled()
   })
 
@@ -1069,10 +1069,10 @@ describe('mobile action creation runtime', () => {
     }))
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Équipe et logistique'), 'onPress') })
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Comptes organisateurs (identifiants séparés par des virgules)' }), 'onChangeText', ',,,') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Essentiel'), 'onPress') })
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Organisateur (compte identifié ou attente)' }), 'value')).toBe('')
+    await pressActionButton(renderer, 'Équipe et logistique')
+    await changeActionField(renderer, 'Comptes organisateurs (identifiants séparés par des virgules)', ',,,')
+    await pressActionButton(renderer, 'Essentiel')
+    expect(actionFieldValue(renderer, 'Organisateur (compte identifié ou attente)')).toBe('')
     expect(testProp<{ checked?: boolean }>(findButton(renderer, 'Organisateur en attente de compte'), 'accessibilityState')?.checked).toBe(false)
   })
 
@@ -1096,7 +1096,7 @@ describe('mobile action creation runtime', () => {
     })
 
     expect(renderer.root.findAll((node) => textContent(node).includes('Organisateur en attente de compte'))).toHaveLength(0)
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Titre de l’action' }), 'value')).toBe('')
+    expect(actionFieldValue(renderer, 'Titre de l’action')).toBe('')
     expect(state.setItem.mock.calls.some(([key, value]) => key.endsWith(':user-b') && String(value).includes('Ne pas réutiliser'))).toBe(false)
   })
 
@@ -1104,12 +1104,10 @@ describe('mobile action creation runtime', () => {
     state.getItem.mockResolvedValue(null)
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Action spontanée'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Organisateur en attente de compte'), 'onPress') })
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    }
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    await pressActionButton(renderer, 'Action spontanée')
+    await pressActionButton(renderer, 'Organisateur en attente de compte')
+    await continueThroughSections(renderer)
+    await pressActionButton(renderer, 'Publier')
 
     expect(state.createMobileAction).toHaveBeenCalledWith(expect.objectContaining({
       organizerType: 'spontaneous',
@@ -1125,12 +1123,10 @@ describe('mobile action creation runtime', () => {
     }))
     const renderer = await renderScreen()
 
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Nom de la structure' }), 'value')).toBe('')
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Nom de la structure' }), 'onChangeText', 'Association reprise') })
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    }
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    expect(actionFieldValue(renderer, 'Nom de la structure')).toBe('')
+    await changeActionField(renderer, 'Nom de la structure', 'Association reprise')
+    await continueThroughSections(renderer)
+    await pressActionButton(renderer, 'Publier')
 
     expect(state.createMobileAction).toHaveBeenCalledWith(expect.objectContaining({
       organizerType: 'association',
@@ -1144,11 +1140,9 @@ describe('mobile action creation runtime', () => {
     state.getItem.mockResolvedValue(null)
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Action spontanée'), 'onPress') })
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    }
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    await pressActionButton(renderer, 'Action spontanée')
+    await continueThroughSections(renderer)
+    await pressActionButton(renderer, 'Publier')
 
     expect(state.createMobileAction).not.toHaveBeenCalled()
     expect(renderer.root.findAll((node) => textContent(node).includes('sélectionnez un compte organisateur'))).not.toHaveLength(0)
@@ -1158,12 +1152,12 @@ describe('mobile action creation runtime', () => {
     state.getItem.mockResolvedValue(null)
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Action spontanée'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Comptes organisateurs (identifiants séparés par des virgules)' }), 'onChangeText', 'orga-1') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    await pressActionButton(renderer, 'Action spontanée')
+    await pressActionButton(renderer, 'Continuer')
+    await pressActionButton(renderer, 'Continuer')
+    await changeActionField(renderer, 'Comptes organisateurs (identifiants séparés par des virgules)', 'orga-1')
+    await pressActionButton(renderer, 'Continuer')
+    await pressActionButton(renderer, 'Publier')
 
     expect(state.createMobileAction).toHaveBeenCalledWith(expect.objectContaining({
       organizerType: 'spontaneous',
@@ -1176,12 +1170,10 @@ describe('mobile action creation runtime', () => {
     state.getItem.mockResolvedValue(null)
     const renderer = await renderScreen()
 
-    await act(async () => { await callTestHandler(findButton(renderer, 'Action spontanée'), 'onPress') })
-    await act(async () => { callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Organisateur (compte identifié ou attente)' }), 'onChangeText', 'Collectif non rattaché') })
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => { await callTestHandler(findButton(renderer, 'Continuer'), 'onPress') })
-    }
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    await pressActionButton(renderer, 'Action spontanée')
+    await changeActionField(renderer, 'Organisateur (compte identifié ou attente)', 'Collectif non rattaché')
+    await continueThroughSections(renderer)
+    await pressActionButton(renderer, 'Publier')
 
     expect(state.createMobileAction).not.toHaveBeenCalled()
     expect(renderer.root.findAll((node) => textContent(node).includes('Organisateur en attente de compte'))).not.toHaveLength(0)
@@ -1197,7 +1189,7 @@ describe('mobile action creation runtime', () => {
       input('Date (AAAA-MM-JJ)', '2026-11-01')
       input('Lieu', 'Lieu manuel')
     })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Terrain'), 'onPress') })
+    await pressActionButton(renderer, 'Terrain')
     await act(async () => {
       input('Latitude', '48.123456')
       input('Longitude', '2.654321')
@@ -1205,7 +1197,7 @@ describe('mobile action creation runtime', () => {
       input('Départ', 'Départ manuel')
     })
     await act(async () => { input('Arrivée', 'Arrivée manuelle') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Équipe et logistique'), 'onPress') })
+    await pressActionButton(renderer, 'Équipe et logistique')
     await act(async () => {
       input('Coorganisateurs (identifiants séparés par des virgules)', 'orga-1, orga-1, orga-2')
       input('Invitations (identifiants séparés par des virgules)', 'invite-1, invite-1, invite-2')
@@ -1213,8 +1205,8 @@ describe('mobile action creation runtime', () => {
       await callTestHandler(findButton(renderer, 'Demander du matériel'), 'onPress')
       await callTestHandler(findButton(renderer, 'Organiser la reprise des déchets'), 'onPress')
     })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Vérifier et publier'), 'onPress') })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Publier'), 'onPress') })
+    await pressActionButton(renderer, 'Vérifier et publier')
+    await pressActionButton(renderer, 'Publier')
 
     const payload = state.createMobileAction.mock.calls[0]?.[0] as Record<string, unknown> | undefined
     if (!payload) throw new Error('Action creation payload was not recorded')
@@ -1266,7 +1258,7 @@ describe('mobile action creation runtime', () => {
       .mockImplementationOnce(() => ownerBStart.promise)
     const renderer = await renderScreen(vi.fn(), onStartAction)
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Vérifier et publier'), 'onPress') })
+    await pressActionButton(renderer, 'Vérifier et publier')
 
     let pendingA!: Promise<unknown>
     await act(async () => {
@@ -1282,7 +1274,7 @@ describe('mobile action creation runtime', () => {
       await Promise.resolve()
       await Promise.resolve()
     })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Vérifier et publier'), 'onPress') })
+    await pressActionButton(renderer, 'Vérifier et publier')
 
     let pendingB!: Promise<unknown>
     await act(async () => {
@@ -1416,14 +1408,14 @@ describe('mobile action creation runtime', () => {
     await act(async () => { currentRequest = callTestHandler(findButton(renderer, 'Utiliser ma position actuelle'), 'onPress') as Promise<unknown> })
     oldPosition.resolve({ coords: { latitude: 1.111111, longitude: 2.222222 } })
     await act(async () => { await oldRequest; await flushMicrotasks() })
-    await act(async () => { await callTestHandler(findButton(renderer, 'Terrain'), 'onPress') })
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Latitude' }), 'value')).not.toBe('1.111111')
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Longitude' }), 'value')).not.toBe('2.222222')
+    await pressActionButton(renderer, 'Terrain')
+    expect(actionFieldValue(renderer, 'Latitude')).not.toBe('1.111111')
+    expect(actionFieldValue(renderer, 'Longitude')).not.toBe('2.222222')
 
     currentPosition.resolve({ coords: { latitude: 3.333333, longitude: 4.444444 } })
     await act(async () => { await currentRequest; await flushMicrotasks() })
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Latitude' }), 'value')).toBe('3.333333')
-    expect(testProp<string>(renderer.root.findByProps({ accessibilityLabel: 'Longitude' }), 'value')).toBe('4.444444')
+    expect(actionFieldValue(renderer, 'Latitude')).toBe('3.333333')
+    expect(actionFieldValue(renderer, 'Longitude')).toBe('4.444444')
   })
 
   it('keeps only the current briefing after Clerk A to B to A', async () => {
