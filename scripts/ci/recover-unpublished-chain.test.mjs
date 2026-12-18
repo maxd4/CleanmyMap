@@ -180,3 +180,22 @@ test("recovery backup verification rejects unsafe paths, missing payloads and in
   fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, state: { worktreeEntries: [{ path: "file", snapshot: "missing", size: 1, sha256: "x" }] } }));
   assert.throws(() => verifyUnpublishedChainRecoveryBackup(root), /STATE_MISMATCH/);
 });
+
+test("recovery preserves foreign locks and refuses changed branch or remote identities", (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  addCommit(f, { file: "one.txt", content: "one\n" });
+  const head = git(f.root, "rev-parse", "HEAD");
+  const lockPath = path.join(f.root, ".git", "index.lock");
+  fs.writeFileSync(lockPath, "foreign lock", { flag: "wx" });
+  try {
+    assert.throws(() => recover(f), /SHARED_INDEX_BUSY/);
+    assert.equal(fs.readFileSync(lockPath, "utf8"), "foreign lock");
+  } finally { fs.unlinkSync(lockPath); }
+  assert.throws(() => recover(f, { expectedHead: f.baseSha }), /HEAD_CHANGED/);
+  assert.throws(() => recover(f, { remoteHeadReader: () => "f".repeat(40) }), /REMOTE_HEAD_CHANGED/);
+  git(f.root, "checkout", "-b", "other");
+  try { assert.throws(() => recover(f), /MAIN_REQUIRED/); }
+  finally { git(f.root, "checkout", "main"); }
+  assert.equal(git(f.root, "rev-parse", "HEAD"), head);
+});

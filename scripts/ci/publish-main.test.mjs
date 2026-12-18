@@ -42,12 +42,56 @@ test("shared index snapshots reject escaped paths and altered payloads", (t) => 
   const manifestPath = path.join(snapshot.snapshotDirectory, "manifest.json");
   const original = fs.readFileSync(manifestPath);
   const manifest = JSON.parse(original.toString("utf8"));
-  manifest.indexSnapshot.snapshot = "../outside";
-  fs.writeFileSync(manifestPath, JSON.stringify(manifest));
-  assert.throws(() => verifyCallerIndexRecoverySnapshot(snapshot.snapshotDirectory), /PAYLOAD_PATH_INVALID/);
+  for (const invalidPath of ["../outside", "nested/../../outside", path.resolve(root, "outside")]) {
+    fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, indexSnapshot: { ...manifest.indexSnapshot, snapshot: invalidPath } }));
+    assert.throws(() => verifyCallerIndexRecoverySnapshot(snapshot.snapshotDirectory), /PAYLOAD_PATH_INVALID/);
+  }
+  fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, ownerAttribution: "claimed" }));
+  assert.throws(() => verifyCallerIndexRecoverySnapshot(snapshot.snapshotDirectory), /MANIFEST_INVALID/);
   fs.writeFileSync(manifestPath, original);
   fs.appendFileSync(path.join(snapshot.snapshotDirectory, "index.snapshot"), "tampered");
   assert.throws(() => verifyCallerIndexRecoverySnapshot(snapshot.snapshotDirectory), /PAYLOAD_DIGEST_MISMATCH/);
+});
+
+test("publication refuses incomplete candidates and missing exact patches", (t) => {
+  const root = fixtureRepository();
+  t.after(() => removePathWithRetry(root, { recursive: true }));
+  assert.throws(() => captureWorktreeCandidate({ repositoryRoot: root }), /ATTRIBUTION_REQUIRED/);
+  fs.writeFileSync(path.join(root, "README.md"), "changed\n");
+  assert.throws(() => captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["README.md"] }), /PATCH_REQUIRED/);
+  assert.throws(() => captureWorktreeCandidate({ repositoryRoot: root, candidateFiles: ["missing.txt"], candidatePatch: "invalid" }), /SCOPE_UNRESOLVED/);
+  assert.throws(() => preserveCallerIndexBeforeRecovery({ repositoryRoot: root }), /CANDIDATE_REQUIRED/);
+});
+
+test("shared index snapshots preserve a staged deletion without reading a missing file", (t) => {
+  const root = fixtureRepository();
+  t.after(() => removePathWithRetry(root, { recursive: true }));
+  const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  execFileSync("git", ["rm", "--", "README.md"], { cwd: root, stdio: "pipe" });
+  const snapshot = preserveCallerIndexBeforeRecovery({ repositoryRoot: root, candidate: { baseSha, candidateFiles: ["README.md"], callerIndexEnv: process.env } });
+  const proof = verifyCallerIndexRecoverySnapshot(snapshot.snapshotDirectory);
+  assert.deepEqual(proof.manifest.worktreeSnapshots, [{ path: "README.md", state: "absent" }]);
+  assert.equal(fs.existsSync(path.join(root, "README.md")), false);
+});
+
+test("shared index snapshots record symlink targets without following them", (t) => {
+  const root = fixtureRepository();
+  t.after(() => removePathWithRetry(root, { recursive: true }));
+  const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const readme = path.join(root, "README.md");
+  fs.writeFileSync(readme, "staged change\n");
+  execFileSync("git", ["add", "--", "README.md"], { cwd: root });
+  fs.unlinkSync(readme);
+  try { fs.symlinkSync("missing-target", readme, "file"); }
+  catch (error) {
+    if (["EPERM", "EACCES", "ENOTSUP"].includes(error.code)) { t.skip("symlink creation unavailable"); return; }
+    throw error;
+  }
+  const snapshot = preserveCallerIndexBeforeRecovery({ repositoryRoot: root, candidate: { baseSha, candidateFiles: ["README.md"], callerIndexEnv: process.env } });
+  const proof = verifyCallerIndexRecoverySnapshot(snapshot.snapshotDirectory);
+  const entry = proof.manifest.worktreeSnapshots[0];
+  assert.equal(entry.state, "symlink");
+  assert.equal(fs.readFileSync(path.join(snapshot.snapshotDirectory, ...entry.snapshot.split("/")), "utf8"), "missing-target");
 });
 
 function exactCandidatePatch(repositoryRoot, candidateFiles) {

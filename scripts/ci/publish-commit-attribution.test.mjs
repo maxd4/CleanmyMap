@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { gitExecutable } from "./git-executable.mjs";
-import { finalizeCommitAttribution, finalizeMergeCommitAttribution, prepareCommitAttributionIntent, readCommitProvenance, readPublicationQueue, recoverPostCommitAttribution, verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
+import { finalizeCommitAttribution, finalizeMergeCommitAttribution, prepareCommitAttributionIntent, readCommitProvenance, readPublicationQueue, recordCommitProvenance, recoverPostCommitAttribution, verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
 
 function git(root, args) {
   return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -37,6 +37,35 @@ test("pre-commit attribution fails closed for invalid identities and unavailable
     ? { status: 0, stdout: "" } : { status: 1 } }), /cannot fingerprint/);
   assert.throws(() => prepareCommitAttributionIntent({ ...candidate, runGitCommand: args => args[0] === "rev-list"
     ? { status: 0, stdout: `${existing} ${parentSha}\n` } : { status: 0, stdout: treeSha } }), /INTENT_LATE/);
+});
+
+test("post-commit recovery never attributes a commit when Git evidence is incomplete", () => {
+  const sha = "a".repeat(40);
+  const parent = "b".repeat(40);
+  const responses = [
+    { status: 0, stdout: sha },
+    { status: 0, stdout: `${sha} ${parent}` },
+    { status: 0, stdout: "file.mjs\0" },
+    { status: 0, stdout: "c".repeat(40) },
+  ];
+  for (let failure = 0; failure < responses.length; failure += 1) {
+    let index = 0;
+    const result = recoverPostCommitAttribution({ runGitCommand: () => index++ === failure ? { status: 1 } : responses[index - 1] });
+    assert.equal(result, failure === 0 ? null : sha);
+  }
+  assert.throws(() => recordCommitProvenance({ commitSha: sha, runGitCommand: () => ({ status: 1 }) }), /cannot inspect commit/);
+  assert.throws(() => recordCommitProvenance({ commitSha: sha, runGitCommand: () => ({ status: 0, stdout: "invalid" }) }), /incomplete Git identity/);
+  let calls = 0;
+  assert.throws(() => recordCommitProvenance({ commitSha: sha, runGitCommand: () => ++calls === 1
+    ? { status: 0, stdout: `${sha}\0${parent}\0${"c".repeat(40)}\0` } : { status: 1 } }), /cannot inspect changed paths/);
+});
+
+test("finalization rejects incomplete identities and missing prior intent", () => {
+  const sha = "a".repeat(40);
+  const identity = { commitSha: sha, parentSha: "b".repeat(40), treeSha: "c".repeat(40), files: ["file.mjs"] };
+  assert.throws(() => finalizeCommitAttribution({ ...identity, commitSha: "invalid" }), /identity is incomplete/);
+  assert.throws(() => finalizeCommitAttribution({ ...identity, parentShas: [] }), /parent list/);
+  assert.throws(() => finalizeCommitAttribution(identity), /pre-commit intent is required/);
 });
 
 test("pre-commit intent binds the exact parent, patch, tree, paths, and evidence", (t) => {
