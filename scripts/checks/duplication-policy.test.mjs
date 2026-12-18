@@ -1160,22 +1160,6 @@ test("check-duplication runScope produces portable canonical reports and formatD
   }
 });
 
-    const makeSarif = (uriA, uriB) => ({
-      runs: [{
-        results: [{
-          locations: [{ physicalLocation: { artifactLocation: { uri: uriA }, region: { startLine: 1, endLine: 5 } } }],
-          relatedLocations: [{ physicalLocation: { artifactLocation: { uri: uriB }, region: { startLine: 1, endLine: 5 } } }],
-          partialFingerprints: { "jscpdCloneHash/v1": "a1b2c3d4e5f60718" },
-        }],
-      }],
-    });
-    const makeJson = (nameA, nameB) => ({
-      duplicates: [{
-        firstFile: { name: nameA, start: 1, end: 5 },
-        secondFile: { name: nameB, start: 1, end: 5 },
-      }],
-    });
-
 test("duplication-policy error and edge branches fail closed or classify deterministically", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "cmm-policy-branches-"));
   try {
