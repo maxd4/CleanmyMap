@@ -70,6 +70,17 @@ async function withTempConfig(config, callback) {
   }
 }
 
+function renderDiagnosticForEvidence(evidence, category) {
+  return renderSupabaseStartDiagnostic({
+    category,
+    exitCode: 1,
+    dockerVersion: evidence.dockerServerVersion,
+    supabaseCliVersion: evidence.supabaseCliVersion,
+    dockerDaemonAvailable: evidence.dockerDaemonAvailable,
+    evidence,
+  });
+}
+
 test("classifies a failed start without exposing the raw Docker message", () => {
   const secretLog = "Error: pull access denied for private/image token=super-secret-jwt";
   const category = classifySupabaseStartFailure({ log: secretLog, exitCode: 1 });
@@ -142,14 +153,7 @@ test("classifies SQLSTATE migration failures without publishing private error te
       JSON.stringify({ level: "error", error: { code: sqlState, message: "private table and token=secret" } }),
     ].join("\n");
     const evidence = collectBoundedStartEvidence({ log, exitCode: 1, probeCommand: createProbeCommand() });
-    const diagnostic = renderSupabaseStartDiagnostic({
-      category: classifySupabaseStartFailure({ log, exitCode: 1, evidence }),
-      exitCode: 1,
-      dockerVersion: evidence.dockerServerVersion,
-      supabaseCliVersion: evidence.supabaseCliVersion,
-      dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-      evidence,
-    });
+    const diagnostic = renderDiagnosticForEvidence(evidence, classifySupabaseStartFailure({ log, exitCode: 1, evidence }));
     assert.equal(classifySupabaseStartFailure({ log, exitCode: 1, evidence }), category);
     assert.equal(evidence.firstFailedStep, failedStep);
     assert.equal(evidence.firstFailedMigrationId, "20261122000014");
@@ -167,14 +171,7 @@ test("finds SQLSTATE and an explicitly failed migration ID in structured private
     JSON.stringify({ level: "debug", context: { sqlstate: "22P02", detail: "private table token=secret" } }),
   ].join("\n");
   const evidence = collectBoundedStartEvidence({ log, exitCode: 1, probeCommand: createProbeCommand() });
-  const diagnostic = renderSupabaseStartDiagnostic({
-    category: classifySupabaseStartFailure({ log, exitCode: 1, evidence }),
-    exitCode: 1,
-    dockerVersion: evidence.dockerServerVersion,
-    supabaseCliVersion: evidence.supabaseCliVersion,
-    dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-    evidence,
-  });
+  const diagnostic = renderDiagnosticForEvidence(evidence, classifySupabaseStartFailure({ log, exitCode: 1, evidence }));
 
   assert.equal(evidence.firstErrorSignal, "SQLSTATE_DATA");
   assert.equal(evidence.firstErrorSqlState, "22P02");
@@ -203,14 +200,7 @@ test("reports only the data error type for invalid text representations", () => 
     JSON.stringify({ level: "debug", context: { message: 'invalid input syntax for type timestamp with time zone: "private-value"' } }),
   ].join("\n");
   const evidence = collectBoundedStartEvidence({ log, exitCode: 1, probeCommand: createProbeCommand() });
-  const diagnostic = renderSupabaseStartDiagnostic({
-    category: classifySupabaseStartFailure({ log, exitCode: 1, evidence }),
-    exitCode: 1,
-    dockerVersion: evidence.dockerServerVersion,
-    supabaseCliVersion: evidence.supabaseCliVersion,
-    dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-    evidence,
-  });
+  const diagnostic = renderDiagnosticForEvidence(evidence, classifySupabaseStartFailure({ log, exitCode: 1, evidence }));
 
   assert.equal(evidence.firstFailedMigrationId, "20261121000002");
   assert.equal(evidence.firstErrorDetail, "INVALID_TEXT_REPRESENTATION;type=timestamp_with_time_zone");
@@ -229,14 +219,7 @@ test("extracts allowlisted PostgreSQL type and numeric instruction location with
     exitCode: 1,
     probeCommand: createProbeCommand(),
   });
-  const diagnostic = renderSupabaseStartDiagnostic({
-    category: classifySupabaseStartFailure({ log: "migration execution failed SQLSTATE 22P02", exitCode: 1, evidence }),
-    exitCode: 1,
-    dockerVersion: evidence.dockerServerVersion,
-    supabaseCliVersion: evidence.supabaseCliVersion,
-    dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-    evidence,
-  });
+  const diagnostic = renderDiagnosticForEvidence(evidence, classifySupabaseStartFailure({ log: "migration execution failed SQLSTATE 22P02", exitCode: 1, evidence }));
 
   assert.equal(evidence.firstErrorSqlState, "22P02");
   assert.equal(evidence.postgresLogObserved, true);
@@ -260,14 +243,7 @@ test("reads nested PostgreSQL JSON SQLSTATE, type and statement position without
     },
   });
   const evidence = collectBoundedStartEvidence({ log: "start failed", postgresLog, postgresServerLog: postgresLog, exitCode: 1, probeCommand: createProbeCommand() });
-  const diagnostic = renderSupabaseStartDiagnostic({
-    category: classifySupabaseStartFailure({ log: "start failed", exitCode: 1, evidence }),
-    exitCode: 1,
-    dockerVersion: evidence.dockerServerVersion,
-    supabaseCliVersion: evidence.supabaseCliVersion,
-    dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-    evidence,
-  });
+  const diagnostic = renderDiagnosticForEvidence(evidence, classifySupabaseStartFailure({ log: "start failed", exitCode: 1, evidence }));
 
   assert.equal(evidence.firstErrorSqlState, "22P02");
   assert.equal(evidence.firstErrorDetail, "INVALID_TEXT_REPRESENTATION;type=uuid");
@@ -296,14 +272,7 @@ test("extracts a type without SQLSTATE and correlates a logged statement to one 
       root,
       probeCommand: createProbeCommand(),
     });
-    const diagnostic = renderSupabaseStartDiagnostic({
-      category: classifySupabaseStartFailure({ log: "Applying database migrations\nSQLSTATE 22P02", exitCode: 1, evidence }),
-      exitCode: 1,
-      dockerVersion: evidence.dockerServerVersion,
-      supabaseCliVersion: evidence.supabaseCliVersion,
-      dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-      evidence,
-    });
+    const diagnostic = renderDiagnosticForEvidence(evidence, classifySupabaseStartFailure({ log: "Applying database migrations\nSQLSTATE 22P02", exitCode: 1, evidence }));
 
     assert.equal(evidence.firstErrorDetail, "INVALID_TEXT_REPRESENTATION;type=uuid");
     assert.equal(evidence.firstFailedMigrationId, "20261121000002");
@@ -403,14 +372,7 @@ test("emits bounded machine evidence without returning Docker or Supabase output
     durationSeconds: 91,
     probeCommand: createProbeCommand({ dockerContainers: { available: true, output: "supabase_db\tpostgres\tExited (1)\t" } }),
   });
-  const diagnostic = renderSupabaseStartDiagnostic({
-    category: SUPABASE_START_CATEGORIES.UNCLASSIFIED,
-    exitCode: 1,
-    dockerVersion: evidence.dockerServerVersion,
-    supabaseCliVersion: evidence.supabaseCliVersion,
-    dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-    evidence,
-  });
+  const diagnostic = renderDiagnosticForEvidence(evidence, SUPABASE_START_CATEGORIES.UNCLASSIFIED);
 
   assert.equal(evidence.configContract, "valid");
   assert.equal(evidence.dockerContainers, 1);
@@ -435,14 +397,7 @@ test("publishes only the first bounded startup error signal", () => {
     exitCode: 1,
     probeCommand: createProbeCommand(),
   });
-  const diagnostic = renderSupabaseStartDiagnostic({
-    category: SUPABASE_START_CATEGORIES.UNCLASSIFIED,
-    exitCode: 1,
-    dockerVersion: evidence.dockerServerVersion,
-    supabaseCliVersion: evidence.supabaseCliVersion,
-    dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-    evidence,
-  });
+  const diagnostic = renderDiagnosticForEvidence(evidence, SUPABASE_START_CATEGORIES.UNCLASSIFIED);
 
   assert.equal(evidence.firstErrorSignal, "CONTAINER_CREATE");
   assert.equal(evidence.firstErrorExcerpt, "class=container_create;service=db");
@@ -598,14 +553,7 @@ test("reports container die events separately from the sanitized initial error",
     exitCode: 1,
     probeCommand: createProbeCommand(),
   });
-  const diagnostic = renderSupabaseStartDiagnostic({
-    category: SUPABASE_START_CATEGORIES.UNCLASSIFIED,
-    exitCode: 1,
-    dockerVersion: evidence.dockerServerVersion,
-    supabaseCliVersion: evidence.supabaseCliVersion,
-    dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-    evidence,
-  });
+  const diagnostic = renderDiagnosticForEvidence(evidence, SUPABASE_START_CATEGORIES.UNCLASSIFIED);
 
   assert.equal(evidence.firstErrorSignal, "UNKNOWN_ERROR");
   assert.equal(evidence.firstErrorSource, "SUPABASE_CLI_LOG");
@@ -639,14 +587,7 @@ test("observes the exact isolated runner network without disclosing its name", (
       dockerNetworks: { available: true, output: "bridge\tbridge\ncleanmymap-sql-run-42\tbridge" },
     }),
   });
-  const diagnostic = renderSupabaseStartDiagnostic({
-    category: classifySupabaseStartFailure({ log: "Error: start failed", exitCode: 1, evidence }),
-    exitCode: 1,
-    dockerVersion: evidence.dockerServerVersion,
-    supabaseCliVersion: evidence.supabaseCliVersion,
-    dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-    evidence,
-  });
+  const diagnostic = renderDiagnosticForEvidence(evidence, classifySupabaseStartFailure({ log: "Error: start failed", exitCode: 1, evidence }));
 
   assert.equal(evidence.networkState, "observed");
   assert.ok(!evidence.evidenceCodes.includes("SUPABASE_NETWORK_MISSING"));
@@ -777,14 +718,7 @@ test("uses the first Docker failure event when the CLI log contains no classifia
     exitCode: 1,
     probeCommand: createProbeCommand(),
   });
-  const diagnostic = renderSupabaseStartDiagnostic({
-    category: SUPABASE_START_CATEGORIES.UNCLASSIFIED,
-    exitCode: 1,
-    dockerVersion: evidence.dockerServerVersion,
-    supabaseCliVersion: evidence.supabaseCliVersion,
-    dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-    evidence,
-  });
+  const diagnostic = renderDiagnosticForEvidence(evidence, SUPABASE_START_CATEGORIES.UNCLASSIFIED);
   assert.equal(evidence.firstErrorSource, "DOCKER_EVENT");
   assert.equal(evidence.firstErrorSignal, "DOCKER_OOM");
   assert.equal(evidence.firstErrorExcerpt, "event=oom;service=rest;exit_code=137");
@@ -833,14 +767,7 @@ test("publishes only allowlisted error categories for adversarial log formats", 
         exitCode: 1,
         probeCommand: createProbeCommand(),
       });
-      const diagnostic = renderSupabaseStartDiagnostic({
-        category: SUPABASE_START_CATEGORIES.UNCLASSIFIED,
-        exitCode: 1,
-        dockerVersion: evidence.dockerServerVersion,
-        supabaseCliVersion: evidence.supabaseCliVersion,
-        dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-        evidence,
-      });
+      const diagnostic = renderDiagnosticForEvidence(evidence, SUPABASE_START_CATEGORIES.UNCLASSIFIED);
       const artifactPath = resolve(root, `diagnostic-${index}.txt`);
       await writeFile(artifactPath, diagnostic, "utf8");
       const artifact = readFileSyncFromFs(artifactPath, "utf8");
@@ -879,14 +806,7 @@ test("renders the bounded startup observation timeline without publishing raw sn
     ],
     probeCommand: createProbeCommand(),
   });
-  const diagnostic = renderSupabaseStartDiagnostic({
-    category: SUPABASE_START_CATEGORIES.UNCLASSIFIED,
-    exitCode: 1,
-    dockerVersion: evidence.dockerServerVersion,
-    supabaseCliVersion: evidence.supabaseCliVersion,
-    dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-    evidence,
-  });
+  const diagnostic = renderDiagnosticForEvidence(evidence, SUPABASE_START_CATEGORIES.UNCLASSIFIED);
 
   assert.equal(evidence.startObservationCount, 2);
   assert.equal(evidence.startObservationTimeline, "0:DOCKER_READY,5:NETWORK_OBSERVED");
@@ -932,14 +852,7 @@ test("keeps valid observations when the final NDJSON line is truncated", async (
       startProgressPartial: progress.partial,
       probeCommand: createProbeCommand(),
     });
-    const diagnostic = renderSupabaseStartDiagnostic({
-      category: SUPABASE_START_CATEGORIES.UNCLASSIFIED,
-      exitCode: 1,
-      dockerVersion: evidence.dockerServerVersion,
-      supabaseCliVersion: evidence.supabaseCliVersion,
-      dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-      evidence,
-    });
+    const diagnostic = renderDiagnosticForEvidence(evidence, SUPABASE_START_CATEGORIES.UNCLASSIFIED);
 
     assert.equal(evidence.startObservationCount, 2);
     assert.equal(evidence.startObservationTimeline, "0:DOCKER_READY,5:CONTAINERS_OBSERVED");
@@ -1014,14 +927,7 @@ test("does not disclose docker ps stderr when container inspection fails", () =>
     exitCode: 1,
     probeCommand: createProbeCommand({ dockerContainers: { available: false, output: `permission denied token=${secret}` } }),
   });
-  const diagnostic = renderSupabaseStartDiagnostic({
-    category: SUPABASE_START_CATEGORIES.UNCLASSIFIED,
-    exitCode: 1,
-    dockerVersion: evidence.dockerServerVersion,
-    supabaseCliVersion: evidence.supabaseCliVersion,
-    dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-    evidence,
-  });
+  const diagnostic = renderDiagnosticForEvidence(evidence, SUPABASE_START_CATEGORIES.UNCLASSIFIED);
 
   assert.equal(evidence.dockerContainers, null);
   assert.match(diagnostic, /docker_containers=unavailable/);
@@ -1074,14 +980,7 @@ test("identifies the configured E2E services and port conflict without publishin
       listeningPorts: { available: true, output: "LISTEN 0 128 127.0.0.1:54321 0.0.0.0:*" },
     }),
   });
-  const diagnostic = renderSupabaseStartDiagnostic({
-    category: classifySupabaseStartFailure({ log: "failed to bind service kong: address already in use", exitCode: 1, evidence }),
-    exitCode: 1,
-    dockerVersion: evidence.dockerServerVersion,
-    supabaseCliVersion: evidence.supabaseCliVersion,
-    dockerDaemonAvailable: evidence.dockerDaemonAvailable,
-    evidence,
-  });
+  const diagnostic = renderDiagnosticForEvidence(evidence, classifySupabaseStartFailure({ log: "failed to bind service kong: address already in use", exitCode: 1, evidence }));
 
   assert.equal(evidence.requiredServicesState, "ready");
   assert.equal(evidence.portState, "conflict");
