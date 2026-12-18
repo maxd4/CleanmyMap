@@ -31,6 +31,25 @@ function fixtureRepository() {
   return root;
 }
 
+test("shared index snapshots reject escaped paths and altered payloads", (t) => {
+  const root = fixtureRepository();
+  t.after(() => removePathWithRetry(root, { recursive: true }));
+  const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  fs.writeFileSync(path.join(root, "README.md"), "staged change\n");
+  execFileSync("git", ["add", "--", "README.md"], { cwd: root });
+  const snapshot = preserveCallerIndexBeforeRecovery({ repositoryRoot: root, candidate: { baseSha, candidateFiles: ["README.md"], callerIndexEnv: process.env } });
+  assert.equal(verifyCallerIndexRecoverySnapshot(snapshot.snapshotDirectory).valid, true);
+  const manifestPath = path.join(snapshot.snapshotDirectory, "manifest.json");
+  const original = fs.readFileSync(manifestPath);
+  const manifest = JSON.parse(original.toString("utf8"));
+  manifest.indexSnapshot.snapshot = "../outside";
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+  assert.throws(() => verifyCallerIndexRecoverySnapshot(snapshot.snapshotDirectory), /PAYLOAD_PATH_INVALID/);
+  fs.writeFileSync(manifestPath, original);
+  fs.appendFileSync(path.join(snapshot.snapshotDirectory, "index.snapshot"), "tampered");
+  assert.throws(() => verifyCallerIndexRecoverySnapshot(snapshot.snapshotDirectory), /PAYLOAD_DIGEST_MISMATCH/);
+});
+
 function exactCandidatePatch(repositoryRoot, candidateFiles) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-explicit-patch-"));
   const indexPath = path.join(directory, "index");

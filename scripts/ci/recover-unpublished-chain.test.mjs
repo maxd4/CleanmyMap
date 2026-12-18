@@ -163,3 +163,20 @@ test("a same-status worktree edit during replay is detected before main moves", 
   assert.throws(() => recover(f, { remoteHeadReader: () => { reads += 1; if (reads === 2) fs.writeFileSync(path.join(f.root, "local.txt"), "after\n"); return f.baseSha; } }), /RECOVERY_WORKTREE_CHANGED:local.txt/);
   assert.equal(git(f.root, "rev-parse", "HEAD"), head); assert.equal(fs.readFileSync(path.join(f.root, "local.txt"), "utf8"), "after\n");
 });
+
+test("recovery backup verification rejects unsafe paths, missing payloads and inconsistent state", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-recovery-verify-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  assert.throws(() => recoverUnpublishedChain({ baseSha: "invalid", commits: [] }), /ARGUMENTS_INVALID/);
+  assert.throws(() => verifyUnpublishedChainRecoveryBackup(path.join(root, "missing")), /ENOENT/);
+  const manifestPath = path.join(root, "manifest.json");
+  const manifest = { schemaVersion: 1, kind: "unpublished-chain-recovery", payloads: [] };
+  fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, kind: "invalid" }));
+  assert.throws(() => verifyUnpublishedChainRecoveryBackup(root), /MANIFEST_INVALID/);
+  fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, payloads: [{ path: "../outside", size: 0, sha256: "" }] }));
+  assert.throws(() => verifyUnpublishedChainRecoveryBackup(root), /UNSAFE_PATH/);
+  fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, payloads: [{ path: "missing", size: 0, sha256: "" }] }));
+  assert.throws(() => verifyUnpublishedChainRecoveryBackup(root), /ENOENT/);
+  fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, state: { worktreeEntries: [{ path: "file", snapshot: "missing", size: 1, sha256: "x" }] } }));
+  assert.throws(() => verifyUnpublishedChainRecoveryBackup(root), /STATE_MISMATCH/);
+});

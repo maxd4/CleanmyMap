@@ -3,7 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { check, classifyMaintenanceState, compareModels, compareNamedRecords, isUnavailableNpmVersion, readReceipt, resolveInstalledPackageVersion, resolveOutputPath, validateReleaseTarget, validateSourceUrl, verifyApprovedUpdate, versionFromTag } from "./ecologits-maintenance.mjs";
+import { check, classifyMaintenanceState, compareModels, compareNamedRecords, isUnavailableNpmVersion, main, readReceipt, resolveInstalledPackageVersion, resolveOutputPath, validateReleaseTarget, validateSourceUrl, verifyApprovedUpdate, versionFromTag } from "./ecologits-maintenance.mjs";
 
 test("reviewed update data must match the fetched release exactly", () => {
   const expected = { receipt: { version: "1.2.3" }, spec: { cases: [1, 2] } };
@@ -152,4 +152,15 @@ test("an invalid GitHub release tag fails closed", async (t) => {
     throw new Error("Unexpected request after invalid tag");
   };
   await assert.rejects(check(), /not a stable semantic version/);
+});
+
+test("update rejects invalid arguments and paths before contacting release services", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async () => { throw new Error("network must not be reached"); };
+  await assert.rejects(main([]), /Use check or update/);
+  await assert.rejects(main(["update", "--version=latest"]), /Use --version/);
+  await assert.rejects(main(["update", "--version=3.1.0"]), /Use --approved-bundle/);
+  await assert.rejects(main(["update", "--version=3.1.0", "--approved-bundle=../outside.json"]), /path|escape|root|within/i);
+  await assert.rejects(main(["update", "--version=3.1.0", "--approved-bundle=missing-ecologits-test-bundle.json"]), /ENOENT|not found/i);
 });

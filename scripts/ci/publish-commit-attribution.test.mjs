@@ -22,6 +22,23 @@ function commitWithIntent(root, message) {
   return commitSha;
 }
 
+test("pre-commit attribution fails closed for invalid identities and unavailable Git evidence", () => {
+  const parentSha = "a".repeat(40);
+  const treeSha = "b".repeat(40);
+  const existing = "c".repeat(40);
+  const candidate = { parentSha, treeSha, files: ["scripts/example.mjs"] };
+  assert.throws(() => prepareCommitAttributionIntent({ ...candidate, parentSha: "invalid" }), /INTENT_INVALID/);
+  assert.throws(() => prepareCommitAttributionIntent({ ...candidate, files: [] }), /empty change set/);
+  assert.throws(() => prepareCommitAttributionIntent({ ...candidate, parentShas: [treeSha] }), /invalid parent list/);
+  assert.throws(() => prepareCommitAttributionIntent({ ...candidate, runGitCommand: () => ({ status: 1 }) }), /cannot establish/);
+  assert.throws(() => prepareCommitAttributionIntent({ ...candidate, runGitCommand: args => args[0] === "rev-list"
+    ? { status: 0, stdout: `${existing} ${parentSha}\n` } : { status: 1 } }), /cannot inspect existing commit/);
+  assert.throws(() => prepareCommitAttributionIntent({ ...candidate, runGitCommand: args => args[0] === "rev-list"
+    ? { status: 0, stdout: "" } : { status: 1 } }), /cannot fingerprint/);
+  assert.throws(() => prepareCommitAttributionIntent({ ...candidate, runGitCommand: args => args[0] === "rev-list"
+    ? { status: 0, stdout: `${existing} ${parentSha}\n` } : { status: 0, stdout: treeSha } }), /INTENT_LATE/);
+});
+
 test("pre-commit intent binds the exact parent, patch, tree, paths, and evidence", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-attribution-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
