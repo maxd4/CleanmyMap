@@ -14,6 +14,7 @@ import {
   runSelectedQualityAnalysis,
   selectQualityFiles,
 } from "./quality-audit-producers.mjs";
+import { captureRepositorySnapshot, runQualityProfile } from "./run-quality-audit.mjs";
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-producers-"));
@@ -177,4 +178,20 @@ test("consolidation retains provenance, filters scope and distinguishes executio
   assert.equal(result.findings.some((finding) => finding.file === "b"), false);
   assert.equal(consolidateQualityResults(new Map([["one", { status: "PASS_WITH_GRACE", measurementStatus: "MEASURED" }]]), ["one"]).policyStatus, "PASS_WITH_GRACE");
   assert.equal(consolidateQualityResults(new Map([["one", { measurementStatus: "STALE" }]]), ["one"]).policyStatus, "NOT_MEASURED");
+});
+
+test("les profils ciblés attestent les exclusions et les preuves manquantes", async (t) => {
+  const { root } = fixture(t);
+  const snapshot = () => captureRepositorySnapshot({ root });
+  const empty = await runQualityProfile("changed", { root, snapshot, persist: false,
+    options: parseQualitySelectors(["--files=missing.ts"], "changed") });
+  assert.equal(empty.selection.files.length, 0);
+  assert.ok(empty.producers.some((entry) => entry.reason === "EMPTY_SELECTION"));
+  const options = parseQualitySelectors(["--files=apps/mobile/example.ts"], "mutation");
+  const mutation = await runQualityProfile("mutation", { root, snapshot, persist: false, options });
+  assert.equal(mutation.policyStatus, "NOT_MEASURED");
+  assert.ok(mutation.producers.some((entry) => entry.reason === "EVIDENCE_MISSING"));
+  const persisted = await runQualityProfile("mutation", { root, snapshot, runId: "fixture", persist: true, options });
+  assert.equal(persisted.status, "NOT_MEASURED");
+  assert.ok(fs.existsSync(persisted.paths.report));
 });

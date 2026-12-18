@@ -3,7 +3,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { execFileSync } from "node:child_process";
 
 import {
   AUDIT_MODES,
@@ -11,17 +10,14 @@ import {
   buildHumanDecisionsByFile,
   enrichTopHeavyEvaluation,
   createAuditPaths,
-  captureRepositorySnapshot,
   executeAudit,
   formatQualityAuditCliResult,
   parseAuditMode,
   parseAuditScope,
   parseCoverageDuplicationOptions,
   runQualityAudit,
-  runQualityProfile,
   serialize,
 } from "./run-quality-audit.mjs";
-import { parseQualitySelectors } from "./quality-audit-producers.mjs";
 import { buildQualityFileIndex, readOfflineQualityRun } from "../reports/quality-file-index.mjs";
 import { acquireRetentionLock, beginActiveAudit, createQualityProjectionPaths, endActiveAudit, listFlatQualityProjectionArtifacts, releaseRetentionLock, retainQualityAuditArtifacts, writeNewFileWithWriter } from "./quality-audit-storage.mjs";
 
@@ -1826,30 +1822,4 @@ test("les rapports asynchrones valident les contrats de type, structure et couve
     assert.equal(invalid.status, "FAIL", audit);
     assert.ok(invalid.error, audit);
   }
-});
-
-test("les profils ciblés attestent les exclusions et les preuves manquantes", async (t) => {
-  const root = tempRoot();
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const env = { ...process.env };
-  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) delete env[name];
-  const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  git("init");
-  fs.mkdirSync(path.join(root, "apps/mobile"), { recursive: true });
-  fs.writeFileSync(path.join(root, "apps/mobile/example.ts"), "export const example = 1;\n");
-  git("add", ".");
-  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "fixture");
-  const snapshot = () => captureRepositorySnapshot({ root });
-  const empty = await runQualityProfile("changed", { root, snapshot, persist: false,
-    options: parseQualitySelectors(["--files=missing.ts"], "changed") });
-  assert.equal(empty.selection.files.length, 0);
-  assert.ok(empty.producers.some((entry) => entry.reason === "EMPTY_SELECTION"));
-  const mutation = await runQualityProfile("mutation", { root, snapshot, persist: false,
-    options: parseQualitySelectors(["--files=apps/mobile/example.ts"], "mutation") });
-  assert.equal(mutation.policyStatus, "NOT_MEASURED");
-  assert.ok(mutation.producers.some((entry) => entry.reason === "EVIDENCE_MISSING"));
-  const persisted = await runQualityProfile("mutation", { root, snapshot, runId: "fixture", persist: true,
-    options: parseQualitySelectors(["--files=apps/mobile/example.ts"], "mutation") });
-  assert.equal(persisted.status, "NOT_MEASURED");
-  assert.ok(fs.existsSync(persisted.paths.report));
 });
