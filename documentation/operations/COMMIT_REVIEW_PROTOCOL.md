@@ -121,16 +121,20 @@ contexte courant, sans créer de backlog durable.
 
 Pour une demande simple de revue, rendre `OK` seul si le contrat et les preuves
 indispensables sont satisfaits. Si une action nouvelle est nécessaire, rendre
-uniquement le ou les prompts selon [PROMPT_AUTHORING_PROTOCOL.md](./PROMPT_AUTHORING_PROTOCOL.md),
+uniquement le ou les prompts correctifs selon [PROMPT_AUTHORING_PROTOCOL.md](./PROMPT_AUTHORING_PROTOCOL.md),
 chacun dans un bloc `text` autonome. Tout prompt correctif du rôle 2 décrit
 un lot complet en six sections, avec correction de la cause racine, contrats
 et consommateurs associés, et ajout ou renforcement des tests discriminants
 manquants. Appliquer le renforcement post-revue au périmètre concerné.
-Si les preuves indispensables sont déjà
-en cours sans nouvelle action justifiée, rendre
-`EN ATTENTE DE PREUVES : <contrôle et SHA/run>`. En cas d'obstacle matériel
-empêchant la vérification, préciser la preuve manquante sans annoncer `OK`.
-Un rapport explicitement demandé conserve son format.
+
+Si une preuve indispensable est en cours, notamment un run CI ou une
+validation active, attendre son achèvement et examiner son résultat sur le
+SHA concerné avant de conclure. Effectuer si nécessaire des recherches web
+en lecture seule pour vérifier un contrat, une API ou un comportement externe,
+en respectant la frontière de confiance de R02 dans [AGENTS.md](../../AGENTS.md).
+En cas d'obstacle matériel empêchant la vérification, préciser la preuve
+manquante et son obstacle sans annoncer `OK`. Un rapport explicitement demandé
+conserve son format.
 
 Avant chaque sortie, vérifier si une intervention humaine est indispensable.
 Ajouter « À faire manuellement » uniquement dans ce cas, avec les étapes et
