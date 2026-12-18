@@ -1,11 +1,82 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { assertMainStable, assertPreflightStable, backupDecision, convergenceDecision, findProof, requestProof, selectWebContracts,
+import { assertMainStable, assertPreflightStable, backupDecision, convergenceDecision, findProof, reportIssue, requestProof, selectWebContracts, shouldReportConvergenceIssue,
   verifyContractSources, verifyDeployment, verifyRpcSignatures, verifyWebSnapshot } from "./supabase-convergence-automation.mjs";
 import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
+
+test("convergence issues never access GitHub outside a valid Actions run", () => {
+  for (const env of [
+    {}, { GITHUB_ACTIONS: "false", GITHUB_RUN_ID: "123456" },
+    { GITHUB_ACTIONS: "true" }, { GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "unknown" },
+    { GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "0" }, { GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "12x" },
+  ]) {
+    const calls = [];
+    const logs = [];
+    assert.equal(shouldReportConvergenceIssue(env), false);
+    for (const code of ["PROJECT_LINK_FAILED", "TARGET_BLOCKED"]) {
+      assert.equal(reportIssue(code, [], { env, runGh: (...args) => calls.push(args), log: (message) => logs.push(message) }), "SKIPPED_NON_CI");
+    }
+    assert.deepEqual(calls, []);
+    assert.deepEqual(logs, [
+      "CONVERGENCE_ISSUE_SKIPPED_NON_CI: PROJECT_LINK_FAILED",
+      "CONVERGENCE_ISSUE_SKIPPED_NON_CI: TARGET_BLOCKED",
+    ]);
+  }
+});
+
+test("CI lists open issues without search and reuses the marked issue", () => {
+  const env = { GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "123456" };
+  const marker = "<!-- cleanmymap-supabase-convergence -->";
+  const calls = [];
+  let issues = [
+    { number: 31, title: "Renamed", body: marker, assignees: [] },
+    { number: 32, title: "Supabase production convergence blocked", body: marker, assignees: [] },
+  ];
+  const runGh = (args) => {
+    calls.push(args);
+    return args[1] === "list" ? JSON.stringify(issues) : "";
+  };
+  assert.equal(shouldReportConvergenceIssue(env), true);
+  assert.equal(reportIssue("TARGET_BLOCKED", ["a", "b"], { env, runGh }), "UPDATED");
+  assert.deepEqual(calls[0], ["issue", "list", "--state", "open", "--limit", "100", "--json", "number,title,body,assignees"]);
+  assert.equal(calls[1][1], "edit");
+  assert.equal(calls[1][2], "31");
+  assert.match(calls[1][4], /actions\/runs\/123456/);
+  assert.equal(calls.some((args) => args[1] === "create"), false);
+  issues = [{ number: 31, body: calls[1][4], assignees: [{ login: "maxd4" }] }];
+  calls.length = 0;
+  assert.equal(reportIssue("TARGET_BLOCKED", ["a", "b"], { env, runGh }), "UNCHANGED");
+  assert.equal(calls.length, 1);
+});
+
+test("CI creates a convergence issue only when no marked issue is open", () => {
+  const calls = [];
+  const runGh = (args) => {
+    calls.push(args);
+    return args[1] === "list" ? JSON.stringify([{ number: 1, title: "Unrelated", body: null }]) : "";
+  };
+  assert.equal(reportIssue("PROJECT_LINK_FAILED", [], {
+    env: { GITHUB_ACTIONS: "true", GITHUB_RUN_ID: "123456" }, runGh,
+  }), "CREATED");
+  assert.equal(calls[1][1], "create");
+  assert.match(calls[1][5], /PROJECT_LINK_FAILED/);
+});
+
+test("local CLI reports skipped issues and preserves the blocked exit status", () => {
+  const script = path.resolve("scripts/ci/supabase-convergence-automation.mjs");
+  const env = { GITHUB_ACTIONS: "false", GITHUB_RUN_ID: "unknown", SUPABASE_PROJECT_REF: "wrong-ref", PATH: "" };
+  const linkFailure = spawnSync(process.execPath, [script, "--report-link-failure"], { env, encoding: "utf8" });
+  assert.equal(linkFailure.status, 0, linkFailure.stderr);
+  assert.match(linkFailure.stdout, /CONVERGENCE_ISSUE_SKIPPED_NON_CI: PROJECT_LINK_FAILED/);
+  const blocked = spawnSync(process.execPath, [script], { env, encoding: "utf8" });
+  assert.equal(blocked.status, 1, blocked.stderr);
+  assert.match(blocked.stdout, /CONVERGENCE_ISSUE_SKIPPED_NON_CI: TARGET_BLOCKED/);
+  assert.match(blocked.stdout, /SUPABASE_CONVERGENCE: BLOCKED/);
+});
 
 const projectRef = "trktzkgujgpgsgkoyndn";
 const now = Date.parse("2026-12-15T12:00:00Z");

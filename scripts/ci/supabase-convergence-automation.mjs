@@ -208,16 +208,31 @@ function ensureBackup() {
   return decision === "VERIFIED" ? "VERIFIED" : "WAITING_BACKUP";
 }
 
-function reportIssue(code, pending = []) {
-  const issues = JSON.parse(gh(["issue", "list", "--state", "open", "--search", `"${ISSUE_TITLE}" in:title`,
+export function shouldReportConvergenceIssue(env = process.env) {
+  return env.GITHUB_ACTIONS === "true" && typeof env.GITHUB_RUN_ID === "string"
+    && /^\d+$/.test(env.GITHUB_RUN_ID) && /[1-9]/.test(env.GITHUB_RUN_ID);
+}
+
+export function reportIssue(code, pending = [], { env = process.env, runGh = gh, log = console.log } = {}) {
+  if (!shouldReportConvergenceIssue(env)) {
+    log(`CONVERGENCE_ISSUE_SKIPPED_NON_CI: ${code}`);
+    return "SKIPPED_NON_CI";
+  }
+  const issues = JSON.parse(runGh(["issue", "list", "--state", "open",
     "--limit", "100", "--json", "number,title,body,assignees"]));
-  const existing = issues.find((issue) => issue.title === ISSUE_TITLE && issue.body?.includes(ISSUE_MARKER));
-  const body = `${ISSUE_MARKER}\n\nLa convergence Supabase de production est bloquée.\n\n- Diagnostic : \`${code}\`\n- Migrations : ${pending.length ? pending.join(", ") : "non déterminées"}\n- Exécution : ${process.env.GITHUB_SERVER_URL ?? "https://github.com"}/${REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID ?? "unknown"}\n\nCorriger la cause et relancer la convergence canonique. Aucun contournement des preuves ou de l'historique n'est autorisé.`;
+  const existing = issues.filter((issue) => issue.body?.includes(ISSUE_MARKER))
+    .sort((a, b) => a.number - b.number)[0];
+  const migrationText = pending.length ? pending.join(", ") : "non déterminées";
+  const body = `${ISSUE_MARKER}\n\nLa convergence Supabase de production est bloquée.\n\n- Diagnostic : \`${code}\`\n- Migrations : ${migrationText}\n- Exécution : ${env.GITHUB_SERVER_URL ?? "https://github.com"}/${REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}\n\nCorriger la cause et relancer la convergence canonique. Aucun contournement des preuves ou de l'historique n'est autorisé.`;
   if (existing && existing.body?.includes(`Diagnostic : \`${code}\``)
-    && existing.body?.includes(`Migrations : ${pending.length ? pending.join(",") : "non déterminées"}`)
-    && existing.assignees?.some((assignee) => assignee.login === "maxd4")) return;
-  if (existing) gh(["issue", "edit", String(existing.number), "--body", body, "--add-assignee", "maxd4"]);
-  else gh(["issue", "create", "--title", ISSUE_TITLE, "--body", body, "--assignee", "maxd4"]);
+    && existing.body?.includes(`Migrations : ${migrationText}\n`)
+    && existing.assignees?.some((assignee) => assignee.login === "maxd4")) return "UNCHANGED";
+  if (existing) {
+    runGh(["issue", "edit", String(existing.number), "--body", body, "--add-assignee", "maxd4"]);
+    return "UPDATED";
+  }
+  runGh(["issue", "create", "--title", ISSUE_TITLE, "--body", body, "--assignee", "maxd4"]);
+  return "CREATED";
 }
 
 // Each entry binds a guarded migration to its deployed Web callers and tests.
