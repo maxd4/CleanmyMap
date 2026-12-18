@@ -169,7 +169,8 @@ function staticResourceDependencies(file, root) {
     if (ts.isCallExpression(expression) && ts.isPropertyAccessExpression(expression.expression)
       && ts.isIdentifier(expression.expression.expression) && expression.expression.expression.text === "path"
       && ["join", "resolve"].includes(expression.expression.name.text)) {
-      return expression.arguments.flatMap((argument) => literalPathParts(argument));
+      const parts = expression.arguments.flatMap((argument) => literalPathParts(argument, seen));
+      return parts.length ? [path.join(...parts)] : [];
     }
     return [];
   };
@@ -253,18 +254,18 @@ export function selectDevelopmentScriptTests({ allFiles, changedFiles, root = RE
   }
 }
 
-function changedFilesForCandidate(root = REPO_ROOT) {
-  const baseSha = String(process.env.CMM_NODE_TEST_BASE_SHA ?? "").trim();
-  const candidateSha = String(process.env.CMM_DYNAMIC_CANDIDATE_SHA ?? process.env.CANDIDATE_SHA ?? process.env.GITHUB_SHA ?? "").trim();
+function changedFilesForCandidate(root, sourceEnvironment) {
+  const baseSha = String(sourceEnvironment.CMM_NODE_TEST_BASE_SHA ?? "").trim();
+  const candidateSha = String(sourceEnvironment.CMM_DYNAMIC_CANDIDATE_SHA ?? sourceEnvironment.CANDIDATE_SHA ?? sourceEnvironment.GITHUB_SHA ?? "").trim();
   if (!/^[0-9a-f]{40}$/i.test(baseSha) || !/^[0-9a-f]{40}$/i.test(candidateSha)) {
     throw new Error("Candidate base/candidate SHA is unavailable or invalid.");
   }
-  const environment = { ...process.env };
+  const environment = { ...sourceEnvironment };
   delete environment.GIT_DIR;
   delete environment.GIT_WORK_TREE;
   delete environment.GIT_INDEX_FILE;
   const output = execFileSync(gitExecutable(), ["diff", "--name-only", "--diff-filter=ACDMRTUXB", `${baseSha}..${candidateSha}`, "--"], {
-    cwd: process.env.CMM_CANONICAL_REPO_ROOT || root,
+    cwd: sourceEnvironment.CMM_CANONICAL_REPO_ROOT || root,
     encoding: "utf8",
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
@@ -326,8 +327,8 @@ export function parseJUnitTimingSummary(xml, root = REPO_ROOT) {
   };
 }
 
-function runNodeTestBatch(files, concurrency, family) {
-  if (files.length === 0) return 0;
+function runNodeTestBatch(files, concurrency, family, { root, environment, log }) {
+  if (files.length === 0) return { status: 0, wallSeconds: 0 };
   const args = [
     "--experimental-strip-types",
     "--test",
@@ -341,74 +342,74 @@ function runNodeTestBatch(files, concurrency, family) {
   ];
   const startedAt = performance.now();
   const result = spawnSync(process.execPath, args, {
-    cwd: REPO_ROOT,
+    cwd: root,
     encoding: "utf8",
     stdio: ["ignore", "inherit", "pipe"],
     windowsHide: true,
     maxBuffer: 64 * 1024 * 1024,
-    env: environmentForBatch(family),
+    env: environmentForBatch(family, environment),
   });
   if (result.error) {
     throw result.error;
   }
   const wallSeconds = (performance.now() - startedAt) / 1000;
-  batchWallSeconds += wallSeconds;
   const timing = parseJUnitTimingSummary(result.stderr);
-  console.log(
+  log(
     `[test:scripts] batch=${family} files=${files.length} tests=${timing.tests} failed=${timing.failed} skipped=${timing.skipped} test_case_seconds=${timing.suites.reduce((total, suite) => total + suite.testCaseSeconds, 0).toFixed(3)} wall_seconds=${wallSeconds.toFixed(3)} status=${result.status === 0 ? "PASS" : "FAIL"}`,
   );
   if (timing.tests === 0) {
-    console.log(`[test:scripts] suite_timing=UNAVAILABLE batch=${family}`);
+    log(`[test:scripts] suite_timing=UNAVAILABLE batch=${family}`);
   } else {
     for (const suite of timing.suites.slice(0, 5)) {
-      console.log(
+      log(
         `[test:scripts] slow_suite=${suite.path} test_case_seconds=${suite.testCaseSeconds.toFixed(3)} tests=${suite.tests} failed=${suite.failed} skipped=${suite.skipped}`,
       );
     }
   }
-  return result.status ?? 1;
+  return { status: result.status ?? 1, wallSeconds };
 }
-
-let batchWallSeconds = 0;
 
 const isDirectExecution =
   process.argv[1] !== undefined &&
   fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
 
-if (isDirectExecution) {
+export function runScriptTests({ root = REPO_ROOT, environment = process.env, log = console.log } = {}) {
   const startedAt = performance.now();
   const discoveryStartedAt = performance.now();
-  const allFiles = discoverScriptTestFiles();
+  const allFiles = discoverScriptTestFiles(root);
   const discoverySeconds = (performance.now() - discoveryStartedAt) / 1000;
   const selectionStartedAt = performance.now();
-  const mode = String(process.env.CMM_NODE_TEST_MODE ?? "FULL").toUpperCase();
+  const mode = String(environment.CMM_NODE_TEST_MODE ?? "FULL").toUpperCase();
   let selectedFiles = allFiles;
   if (mode === "DEVELOPMENT" && COVERAGE_ENFORCEMENT_POLICY.suspension.active) {
     try {
       const selected = selectDevelopmentScriptTests({
         allFiles,
-        changedFiles: changedFilesForCandidate(),
+        changedFiles: changedFilesForCandidate(root, environment),
+        root,
       });
       selectedFiles = selected.files;
-      console.log(`[test:scripts] development_selection=${selected.reason} selected=${selectedFiles.length}/${allFiles.length}`);
+      log(`[test:scripts] development_selection=${selected.reason} selected=${selectedFiles.length}/${allFiles.length}`);
     } catch (error) {
-      console.log(`[test:scripts] development_selection=full-suite fallback: ${error instanceof Error ? error.message : String(error)}`);
+      log(`[test:scripts] development_selection=full-suite fallback: ${error instanceof Error ? error.message : String(error)}`);
     }
   } else if (mode !== "FULL" && mode !== "DEVELOPMENT") {
-    console.log(`[test:scripts] unknown mode '${mode}'; full-suite fallback`);
+    log(`[test:scripts] unknown mode '${mode}'; full-suite fallback`);
   }
   const { parallelFiles, exclusiveFiles } = partitionScriptTestFiles(selectedFiles);
   const selectionSeconds = (performance.now() - selectionStartedAt) / 1000;
-  console.log(`[test:scripts] discovery_seconds=${discoverySeconds.toFixed(3)} selection_seconds=${selectionSeconds.toFixed(3)}`);
-  console.log(
+  log(`[test:scripts] discovery_seconds=${discoverySeconds.toFixed(3)} selection_seconds=${selectionSeconds.toFixed(3)}`);
+  log(
     `[test:scripts] parallel=${parallelFiles.length} (concurrency=6) exclusive=${exclusiveFiles.length} (concurrency=1) total=${allFiles.length}`,
   );
-  const parallelStatus = runNodeTestBatch(parallelFiles, 6, "parallel");
-  const exclusiveStatus = runNodeTestBatch(exclusiveFiles, 1, "exclusive");
+  const parallel = runNodeTestBatch(parallelFiles, 6, "parallel", { root, environment, log });
+  const exclusive = runNodeTestBatch(exclusiveFiles, 1, "exclusive", { root, environment, log });
   const totalWallSeconds = (performance.now() - startedAt) / 1000;
-  console.log(`[test:scripts] runner_overhead_seconds=${Math.max(0, totalWallSeconds - batchWallSeconds).toFixed(3)}`);
-  console.log(
-    `[test:scripts] total_wall_seconds=${totalWallSeconds.toFixed(3)} child_processes=${Number(parallelFiles.length > 0) + Number(exclusiveFiles.length > 0)} status=${parallelStatus !== 0 || exclusiveStatus !== 0 ? "FAIL" : "PASS"}`,
+  log(`[test:scripts] runner_overhead_seconds=${Math.max(0, totalWallSeconds - parallel.wallSeconds - exclusive.wallSeconds).toFixed(3)}`);
+  log(
+    `[test:scripts] total_wall_seconds=${totalWallSeconds.toFixed(3)} child_processes=${Number(parallelFiles.length > 0) + Number(exclusiveFiles.length > 0)} status=${parallel.status !== 0 || exclusive.status !== 0 ? "FAIL" : "PASS"}`,
   );
-  process.exitCode = parallelStatus !== 0 ? parallelStatus : exclusiveStatus;
+  return parallel.status !== 0 ? parallel.status : exclusive.status;
 }
+
+if (isDirectExecution) process.exitCode = runScriptTests();

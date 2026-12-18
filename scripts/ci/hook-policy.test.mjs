@@ -70,22 +70,25 @@ test("each publication lot commits and pushes when complementary proof is unavai
   const skillMirror = await readRepoFile(".agents/skills/cleanmymap-release-ci/SKILL.md");
   const publisher = await readRepoFile("scripts/ci/publish-main.mjs");
   const runner = await readRepoFile("scripts/ci/run_validation_mode.mjs");
-  const documents = [root, scripts, testing, executionGuide, chatgpt, repoSkill, skillMirror];
-  for (const document of documents) {
+  const publicationRules = root.split("### R05 —")[1]?.split("### R06 —")[0];
+  assert.ok(publicationRules, "R05 must define publication rules");
+  for (const document of [publicationRules, testing, executionGuide, repoSkill, skillMirror]) {
     assert.match(document, /poussé[\s\S]{0,30}immédiatement|pousser[\s\S]{0,30}immédiatement|publication immédiate/i);
     assert.match(document, /indépendant|conforme/i);
     assert.match(document, /sécurité|intégrité|risque/i);
   }
+  assert.match(scripts, /AGENTS\.md\]\(\.\.\/AGENTS\.md\) R05 porte les règles universelles de publication/i);
+  assert.match(chatgpt, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
+  assert.match(publicationRules, /Publier tout préfixe conforme que le\s+publisher peut isoler sans embarquer de commit non conforme/i);
   assert.match(root, /fichiers et hunks dirty étrangers/);
   assert.match(root, /publier tout le worktree/i);
   assert.match(root, /publication globale\s+autorise l'agent à prendre en charge les modifications/i);
   assert.match(root, /modifications\s+préexistantes destinées au dépôt/i);
   assert.match(root, /nouvelle intention authentique liée au parent,\s+à l'arbre,\s+aux\s+chemins et aux preuves,\s+avant le commit/i);
   assert.match(root, /documents `CANDIDAT` et `PLAN`[\s\S]{0,180}ne les valide\s+pas et ne les promeut\s+pas en `CURRENT`/i);
-  assert.match(scripts, /demande explicite « publie tout le worktree »[\s\S]{0,600}nouvelle intention authentique préparée\s+avant le\s+commit/i);
-  assert.match(scripts, /snapshots `UNKNOWN_PREEXISTING`[\s\S]{0,400}protections multi-writer, hooks, contrôles de sécurité et le publisher\s+canonique/i);
-  assert.match(chatgpt, /demande explicite « publie tout le worktree »[\s\S]{0,300}nouvelle intention authentique/i);
-  assert.match(chatgpt, /documents `CANDIDAT` et `PLAN`[\s\S]{0,180}ne les valide ni ne les promeut en `CURRENT`/i);
+  assert.match(publicationRules, /demande explicite de l'utilisateur de « publier tout le worktree »[\s\S]{0,900}nouvelle intention authentique/i);
+  assert.match(publicationRules, /copie vérifiable de l'index brut[\s\S]{0,400}UNKNOWN_PREEXISTING/i);
+  assert.match(chatgpt, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
   const documentationRules = await readRepoFile("documentation/AGENTS.md");
   assert.match(documentationRules, /publie tout le worktree/i);
   assert.ok(documentationRules.includes("un `CANDIDAT` ou `PLAN` reste tel quel"));
@@ -93,7 +96,7 @@ test("each publication lot commits and pushes when complementary proof is unavai
   assert.match(documentationRules, /ni promu en/);
   assert.match(documentationRules, /`CURRENT`/);
   assert.match(executionGuide, /changements\s+étrangers\s+staged, unstaged ou untracked restent intacts/i);
-  assert.match(root, /Chaque\nlot fonctionnel terminé et conforme est commité et poussé immédiatement/);
+  assert.match(publicationRules, /Chaque\s+lot fonctionnel terminé et conforme est commité et poussé immédiatement/);
   assert.match(root, /validation non impérative `BLOCKED`, `PENDING` ou `NOT_RUN`/);
   assert.match(root, /aucun agent ne suspend un lot uniquement par prudence/);
   assert.match(publisher, /publishMain\(\{/);
@@ -478,8 +481,11 @@ test("root AGENTS owns delivery rules and scoped guidance does not contradict it
   assert.match(rootAgents, /leur présence seule ne bloque jamais un push/);
   assert.match(rootAgents, /`FULL` est réservé aux audits globaux explicitement demandés/);
   assert.match(rootAgents, /`RELEASE_READY`, la couverture exhaustive[\s\S]+ne conditionnent pas la publication Git/);
-  assert.match(scriptsAgents, /un préfixe conforme indépendant peut être poussé/i);
-  assert.match(chatgpt, /chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement/is);
+  const publicationRules = rootAgents.split("### R05 —")[1]?.split("### R06 —")[0];
+  assert.ok(publicationRules, "R05 must define publication rules");
+  assert.match(publicationRules, /Publier tout préfixe conforme que le\s+publisher peut isoler sans embarquer de commit non conforme/i);
+  assert.match(scriptsAgents, /AGENTS\.md\]\(\.\.\/AGENTS\.md\) R05 porte les règles universelles de publication/i);
+  assert.match(chatgpt, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
   assert.match(testingGuide, /Les hooks\s+bloquent les invariants critiques/);
   assert.match(releaseSkill, /AGENTS\.md/);
   assert.match(releaseSkill, /Chaque lot fonctionnel terminé et conforme est commité et poussé immédiatement/i);

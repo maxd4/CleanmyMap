@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   discoverScriptTestFiles,
@@ -12,11 +12,105 @@ import {
   environmentForBatch,
   parseJUnitTimingSummary,
   partitionScriptTestFiles,
+  runScriptTests,
   selectDevelopmentScriptTests,
   SCRIPT_TEST_ROOTS,
 } from "./run-script-tests.mjs";
+import { gitExecutable, trustedCommandEnvironment } from "./git-executable.mjs";
+import { temporaryRepositoryEnvironment } from "./test-repository-environment.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
+function writeFixtureFile(root, file, content) {
+  const target = path.join(root, ...file.split("/"));
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, content);
+}
+
+test("the runner selects the candidate, isolates child environments and propagates batch failures", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-runner-batches-"));
+  try {
+    const environment = temporaryRepositoryEnvironment();
+    delete environment.NODE_TEST_CONTEXT;
+    const git = (...args) => execFileSync(gitExecutable(), args, {
+      cwd: root, encoding: "utf8", env: trustedCommandEnvironment(environment), windowsHide: true,
+    }).trim();
+    const write = writeFixtureFile.bind(null, root);
+    const check = 'import test from "node:test"; import assert from "node:assert/strict"; test("isolated", () => { assert.equal(process.env.CMM_DYNAMIC_CANDIDATE_SHA, undefined); assert.equal(process.env.GIT_DIR, undefined); assert.equal(process.env.KEEP_ME, "yes"); });\n';
+    write("scripts/ci/selected.test.mjs", check);
+    write("scripts/ci/run_validation_mode.test.mjs", check);
+    write("scripts/ci/unrelated.test.mjs", 'import test from "node:test"; test("unrelated", () => { if (process.env.FIXTURE_FAIL) throw Error("fixture failure"); });\n');
+    fs.mkdirSync(path.join(root, "apps/web/scripts"), { recursive: true });
+    git("init", "--quiet", "--template=");
+    git("add", "--", "scripts");
+    git("-c", "user.name=Runner fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "base");
+    const base = git("rev-parse", "HEAD");
+    write("scripts/ci/selected.test.mjs", `${check}// candidate change\n`);
+    write("scripts/ci/run_validation_mode.test.mjs", `${check}// candidate change\n`);
+    git("add", "--", "scripts/ci/selected.test.mjs", "scripts/ci/run_validation_mode.test.mjs");
+    git("-c", "user.name=Runner fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "candidate");
+    const candidate = git("rev-parse", "HEAD");
+    const logs = [];
+    const source = { ...environment, CMM_NODE_TEST_MODE: "DEVELOPMENT", CMM_NODE_TEST_BASE_SHA: base,
+      CMM_DYNAMIC_CANDIDATE_SHA: candidate, GIT_DIR: "foreign", KEEP_ME: "yes", FIXTURE_FAIL: "1" };
+    assert.equal(runScriptTests({ root, environment: source, log: (line) => logs.push(line) }), 0);
+    assert.ok(logs.some((line) => /development_selection=transitive.*selected=2\/3/.test(line)));
+    assert.ok(logs.some((line) => /batch=exclusive.*status=PASS/.test(line)));
+    logs.length = 0;
+    assert.equal(runScriptTests({ root, environment: { ...source, CMM_NODE_TEST_MODE: "FULL" }, log: (line) => logs.push(line) }), 1);
+    assert.ok(logs.some((line) => /batch=parallel.*status=FAIL/.test(line)));
+    assert.ok(logs.some((line) => /batch=exclusive.*status=PASS/.test(line)));
+    assert.ok(logs.some((line) => /child_processes=2 status=FAIL/.test(line)));
+    logs.length = 0;
+    assert.equal(runScriptTests({ root, environment: { ...source, CMM_NODE_TEST_BASE_SHA: "invalid", FIXTURE_FAIL: "" }, log: (line) => logs.push(line) }), 0);
+    assert.ok(logs.some((line) => /development_selection=full-suite fallback: Candidate base\/candidate SHA/.test(line)));
+    assert.equal(source.GIT_DIR, "foreign");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("DEVELOPMENT follows module aliases, require resolution and executable resources, and rejects unsafe graphs", () => {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-runner-graph-"));
+  const root = path.join(temporary, "repository");
+  const write = writeFixtureFile.bind(null, root);
+  try {
+    write("scripts/ci/consumer.test.mjs", 'import "./consumer.ts";\n');
+    write("scripts/ci/other.test.mjs", 'import "node:test";\n');
+    write("scripts/ci/consumer.ts", [
+      'import { value } from "@/lib/value";',
+      'export { value } from "./shared";',
+      'import data = require("./data.json");',
+      'const external = require.resolve("typescript"); require(external);',
+      'const local = require("./shared"); const loaded = import("./lazy.mjs");',
+      'const contract = new URL("../../documentation/contract.md", import.meta.url);',
+      'readFileSync(contract); readRepoFile("documentation/other.md");',
+      'readFile(path.join("documentation", "joined.txt"));',
+      'spawn(process.execPath, ["--script=scripts/ci/tool.mjs"]);',
+    ].join("\n"));
+    write("apps/web/src/lib/value.ts", "export const value = 1;\n");
+    write("scripts/ci/shared.mjs", "export const value = 1;\n");
+    write("scripts/ci/lazy.mjs", "export const loaded = true;\n");
+    write("scripts/ci/tool.mjs", "export const tool = true;\n");
+    write("scripts/ci/data.json", "{}\n");
+    const allFiles = ["scripts/ci/consumer.test.mjs", "scripts/ci/other.test.mjs"];
+    for (const changedFile of ["apps/web/src/lib/value.ts", "scripts/ci/shared.mjs", "scripts/ci/lazy.mjs",
+      "scripts/ci/data.json", "documentation/contract.md", "documentation/other.md", "documentation/joined.txt", "scripts/ci/tool.mjs"]) {
+      assert.deepEqual(selectDevelopmentScriptTests({ root, allFiles, changedFiles: [changedFile] }), {
+        files: [allFiles[0]], reason: "transitive imports and statically consumed resources",
+      }, changedFile);
+    }
+    fs.writeFileSync(path.join(temporary, "outside.mjs"), "export const outside = true;\n");
+    for (const source of ['import "@/missing";', 'import "~/unknown";', 'import "../../../outside.mjs";', 'import {']) {
+      write("scripts/ci/consumer.ts", source);
+      const result = selectDevelopmentScriptTests({ root, allFiles, changedFiles: ["scripts/ci/unrelated.mjs"] });
+      assert.deepEqual(result.files, allFiles);
+      assert.match(result.reason, /dependency graph incomplete; full suite fallback/);
+    }
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
+});
 
 function collectHistoricalGlobsIndependently(root) {
   const expectedPatterns = [
