@@ -194,7 +194,6 @@ function fakeGit({
   const state = { local, branch: local, remote };
   const graph = new Map(Object.entries(parents));
   let headReads = 0;
-  let branchReads = 0;
   let pushIndex = 0;
   let pushDestinationReads = 0;
 
@@ -228,7 +227,6 @@ function fakeGit({
       return { status: 0, stdout: `${state.local}\n`, stderr: "" };
     }
     if (args[0] === "rev-parse" && args[1] === "refs/heads/main") {
-      branchReads += 1;
       return { status: 0, stdout: `${state.branch}\n`, stderr: "" };
     }
     if (args[0] === "rev-parse" && args[1] === "origin/main") {
