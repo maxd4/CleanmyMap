@@ -52,6 +52,8 @@ import {
 } from "./quality-audit-storage.mjs";
 import { isQualityAuditSkippedByPolicy, qualityAuditPolicy } from "./quality-audit-policy.mjs";
 import { normalizeQualityScope, scopeMetadata } from "../checks/quality-scope.mjs";
+import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, planQualityAudit } from "./quality-audit-catalog.mjs";
+import { consolidateQualityResults, createQualityProducers, matchesQualityTargets, parseQualitySelectors, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";
 
 export const QUALITY_GATE_AUDITS = Object.freeze(["dead-code", "duplication", "top-heavy", "complexity", "cycles"]);
 export const AUXILIARY_AUDITS = Object.freeze(["maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density"]);
@@ -75,12 +77,12 @@ export class QualityAuditError extends Error {
 export { QUALITY_AUDIT_ROOT, createAuditPaths };
 
 export function usage() {
-  return `Usage: npm run audit:quality -- <${AUDIT_MODES.join("|")}> [--scope=web|mobile|node|python|all]`;
+  return `Usage: npm run audit:quality -- <${supportedAuditModes().join("|")}> [--scope=web|mobile|node|python|sql|all]`;
 }
 
 export function parseAuditMode(argv = process.argv.slice(2)) {
   const mode = argv.find((argument) => !argument.startsWith("--"));
-  if (!mode || !AUDIT_MODES.includes(mode)) {
+  if (!mode || !supportedAuditModes().includes(mode)) {
     throw new QualityAuditError(`Mode d'audit inconnu ou manquant. ${usage()}`, "INVALID_MODE");
   }
   return mode;
@@ -747,6 +749,7 @@ export async function executeAudit(
     previousResults = {},
     topHeavyRunner = runTopHeavyPolicy,
     repositoryViewFactory = createRepositoryView,
+    graphBuilder = undefined,
     scope = "all",
   } = {},
 ) {
@@ -759,7 +762,7 @@ export async function executeAudit(
     root,
     auditedHead,
     complexityRunner,
-    cycleRunner,
+    cycleRunner: graphBuilder ? (options) => cycleRunner({ ...options, graphBuilder }) : cycleRunner,
     maintainabilityRunner,
     typeSafetyRunner,
     hotspotsRunner,
@@ -898,7 +901,9 @@ function addRadarProjection(results) {
   const resultsByAudit = Object.fromEntries(results.map(({ audit, result }) => [audit, result]));
   const topHeavy = results.find((entry) => entry.audit === "top-heavy");
   if (topHeavy?.result?.rows) {
-    const correlations = createCorrelationSignalsFromAuditResults(resultsByAudit);
+    const compatible = ["top-heavy", "cycles", "dead-code", "duplication", "complexity"].every((id) =>
+      !resultsByAudit[id]?.measurementStatus || resultsByAudit[id].measurementStatus === "MEASURED");
+    const correlations = createCorrelationSignalsFromAuditResults(compatible ? resultsByAudit : {});
     topHeavy.result = {
       ...topHeavy.result,
       radarProjection: {
@@ -977,7 +982,7 @@ async function buildAggregateInputs({ root, auditedHead, runId, documentationRun
   return result;
 }
 
-function writeAggregateArtifacts({ root, auditedHead, runId, generatedAt, manifests, overallStatus, overallAttention, documentation, architecture = null, fsApi, scope = "all" }) {
+function writeAggregateArtifacts({ root, auditedHead, runId, generatedAt, manifests, overallStatus, overallAttention, documentation, architecture = null, orchestration = null, fsApi, scope = "all" }) {
   const paths = createAuditPaths({ root, auditedHead, audit: "all", runId });
   const aggregateEvidence = {
     readProvenance: manifests.every((entry) => entry.readProvenance === "COMMITTED_SNAPSHOT") ? "COMMITTED_SNAPSHOT" : "MIXED",
@@ -1008,6 +1013,7 @@ function writeAggregateArtifacts({ root, auditedHead, runId, generatedAt, manife
     })),
     architecture,
     documentation,
+    ...(orchestration ? { qualityOrchestration: orchestration } : {}),
   };
   writeAuditArtifactFiles({
     paths,
@@ -1050,6 +1056,7 @@ async function retainRunArtifacts({ root, now, fsApi }) {
 }
 
 export async function runQualityAudit(mode, {
+  orchestration = null,
   root = REPOSITORY_ROOT,
   snapshot = () => captureRepositorySnapshot({ root }),
   engine = executeAudit,
@@ -1113,6 +1120,7 @@ export async function runQualityAudit(mode, {
         overallAttention,
         documentation,
         architecture: aggregate.architecture,
+        orchestration,
         fsApi,
         scope: activeScope,
       });
@@ -1150,6 +1158,121 @@ export async function runQualityAudit(mode, {
   }
 }
 
+// Profiles share the same producer results as the legacy artifact writer.
+// The latter remains responsible for the established all/index file format.
+export async function runQualityProfile(mode, {
+  root = REPOSITORY_ROOT,
+  options = parseQualitySelectors([], mode),
+  snapshot = () => captureRepositorySnapshot({ root }),
+  runId = randomUUID(),
+  engine = executeAudit,
+  persist = true,
+} = {}) {
+  const start = snapshot();
+  const plan = planQualityAudit(mode, { scope: options.scope });
+  if (options.measure && !plan.ordered.some((entry) => entry.id === "duplication")) {
+    throw new QualityAuditError("--measure requires a profile or audit that includes duplication.", "INVALID_SELECTOR");
+  }
+  const runLegacy = async (id, { results, graph, selection }) => {
+    const activeScope = ["web", "mobile", "all"].includes(options.scope) ? options.scope : "all";
+    const previousResults = Object.fromEntries([...results].map(([key, value]) => [key, value]));
+    if (id === "duplication" && !options.measure) {
+      const proof = loadDuplicationFromProof({ root, auditedSha: start.auditedHead });
+      if (!proof) return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "ATTESTED_DUPLICATION_PROOF_MISSING", results: [] };
+      return {
+        ...proof, scope: "all", measurementStatus: "MEASURED",
+        status: proof.results.some((entry) => entry.comparison.status === "FAIL") ? "FAIL" : "PASS",
+      };
+    }
+    if (id === "coverage-duplication" && !previousResults.duplication?.results?.length) {
+      return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "DUPLICATION_MEASUREMENT_UNAVAILABLE" };
+    }
+    let firstCoverageRead = true;
+    const coverageDuplicationRunner = (settings) => runCoverageDuplicationDiagnostic({
+      ...settings, ...options, scope: activeScope,
+      hasExplicitFiles: options.explicitFiles,
+      coverageRunner: (args) => {
+        if (firstCoverageRead) {
+          firstCoverageRead = false;
+          return previousResults.coverage;
+        }
+        return buildCoverageInsightsReport(args);
+      },
+      duplicationRunner: () => previousResults.duplication,
+    });
+    const selectedResult = selection().targeted
+      ? await runSelectedQualityAnalysis(id, { root, files: selection().files, complexityReport: previousResults.complexity ?? null })
+      : null;
+    const result = selectedResult ?? await engine(id, root, {
+      auditedHead: start.auditedHead,
+      runId,
+      scope: ["coverage", "scope-integrity"].includes(id) && ["node", "python"].includes(options.scope) ? options.scope : activeScope,
+      previousResults,
+      complexityResult: previousResults.complexity ?? null,
+      ...(id === "complexity" && selection().targeted
+        ? { complexityRunner: (settings) => runComplexityPolicy({ ...settings, selectedFiles: selection().files }) }
+        : {}),
+      ...(graph() ? { graphBuilder: () => graph() } : {}),
+      ...(graph() ? { structureRunner: (settings) => buildQualityStructureFromRepository({ ...settings, importGraph: graph() }) } : {}),
+      coverageDuplicationRunner,
+      scopeIntegrityOptions: {
+        view: results.get("inventory")?.view ?? null,
+        files: selection().targeted ? selection().files : options.files,
+        hasExplicitFiles: selection().targeted || options.explicitFiles,
+        changed: options.changed,
+        baseRef: selection().targeted ? null : selection().baseSha,
+      },
+    });
+    const status = result.error ? "FAIL" : statusForAudit(id, result);
+    const measurementStatus = result.measurementStatus
+      ?? (result.status === "SKIPPED_BY_POLICY" ? "NOT_MEASURED" : result.error ? "NOT_MEASURED" : "MEASURED");
+    const normalizedMeasurement = measurementStatus === "MIXED" ? "PARTIAL"
+      : measurementStatus === "MEASUREMENT_FAILED" ? "NOT_MEASURED"
+        : measurementStatus === "MEASURED_NOT_RATCHETED" ? "MEASURED" : measurementStatus;
+    return { ...result, status, measurementStatus: normalizedMeasurement, executionStatus: result.error || measurementStatus === "MEASUREMENT_FAILED" ? "FAIL" : "PASS", policyScope: "repository", selection: selection().targeted ? "PROJECTED_SELECTION" : "SCOPE" };
+  };
+  const execute = createQualityProducers({ root, auditedSha: start.auditedHead, runId, options, legacy: runLegacy });
+  const results = await executeQualityPlan(plan, async (id, context) => {
+    const inventory = context.results.get("inventory");
+    if (inventory?.selection?.targeted && inventory.selection.files.length === 0 && id !== "inventory") {
+      return { measurementStatus: "EXCLUDED_JUSTIFIED", reason: "EMPTY_SELECTION" };
+    }
+    if (id !== "inventory" && inventory?.selection?.targeted
+      && !inventory.selection.files.some((file) => matchesQualityTargets(file, context.producer.targets))) {
+      return { measurementStatus: "EXCLUDED_JUSTIFIED", reason: "NO_APPLICABLE_SELECTED_FILES" };
+    }
+    return execute(id, context);
+  });
+  const orchestration = {
+    schemaVersion: 1,
+    profile: mode,
+    auditedSha: start.auditedHead,
+    runId,
+    selectors: options,
+    selection: results.get("inventory")?.selection ?? null,
+    ...consolidateQualityResults(results, plan.requested, results.get("inventory")?.selection),
+  };
+  if (!persist) return orchestration;
+  const scope = ["web", "mobile", "all"].includes(options.scope) ? options.scope : "all";
+  if (mode === "all" && ["all", "web", "mobile"].includes(options.scope) && !options.changed && !options.explicitFiles) {
+    const graph = results.get("import-graph")?.graph;
+    const boundary = results.get("architecture-boundary")?.boundary;
+    const legacy = await runQualityAudit("all", {
+      root, snapshot: () => start, runId, scope, orchestration, retainResults: false,
+      engine: async (id) => results.get(id) ?? { status: "FAIL", error: { message: "Producer missing" } },
+      documentationRunner: () => results.get("documentation-maintainability"),
+      architectureBuilder: () => buildArchitectureCouplingProjection({ graph, boundary }),
+    });
+    return { ...legacy, orchestration, status: orchestration.executionStatus === "FAIL" ? "FAIL" : orchestration.policyStatus };
+  }
+  const audit = QUALITY_PROFILES.includes(mode) ? `profile-${mode}` : mode;
+  const paths = createAuditPaths({ root, auditedHead: start.auditedHead, audit, runId });
+  const status = orchestration.executionStatus === "FAIL" ? "FAIL" : orchestration.policyStatus;
+  const manifest = { schemaVersion: 1, audit, runId, auditedHead: start.auditedHead, scope, status, attentionRequired: status !== "PASS", readProvenance: "MIXED", resultClass: orchestration.completeness === "COMPLETE" ? "MEASURED" : "PARTIAL", generatedAt: new Date().toISOString() };
+  writeAuditArtifactFiles({ paths, report: orchestration, manifest, summary: `# Quality audit — ${mode}\n\n- Completeness: ${orchestration.completeness}\n- Execution: ${orchestration.executionStatus}\n- Policy: ${orchestration.policyStatus}\n` });
+  return { mode, scope, runId, auditedHead: start.auditedHead, status, orchestration, results: [], paths };
+}
+
 export function formatQualityAuditCliResult(result) {
   const lines = [
     `QUALITY_AUDIT_STATUS: ${result.status}`,
@@ -1168,10 +1291,41 @@ export function formatQualityAuditCliResult(result) {
   if (result.documentation) lines.push(`QUALITY_AUDIT_DOCUMENTATION: ${result.documentation.status}; attention=${result.documentation.attentionRequired}`);
   if (result.projectionPaths?.error) lines.push(`QUALITY_AUDIT_PROJECTION_ERROR: ${result.projectionPaths.error}`);
   if (result.retention?.diagnostics?.length) lines.push(`QUALITY_AUDIT_RETENTION: ${result.retention.status}; ${result.retention.diagnostics.join(", ")}`);
+  if (result.orchestration) {
+    lines.push(`QUALITY_AUDIT_COMPLETENESS: ${result.orchestration.completeness}`);
+    lines.push(`QUALITY_AUDIT_EXECUTION: ${result.orchestration.executionStatus}`);
+    lines.push(`QUALITY_AUDIT_POLICY: ${result.orchestration.policyStatus}`);
+    for (const producer of result.orchestration.producers) lines.push(`${producer.id}: ${producer.measurementStatus}; policy=${producer.policyStatus}; execution=${producer.executionStatus}; ms=${producer.durationMs}`);
+  }
   return lines;
 }
 
+let profileCliHandled = false;
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+  const args = process.argv.slice(2);
+  const mode = args.find((arg) => !arg.startsWith("--"));
+  const targeted = args.some((arg) => /^--(?:files?=|base-ref=|changed$|strict$|measure$|json$|scope=(?:node|python|sql)$)/.test(arg));
+  const useProfile = QUALITY_PROFILES.includes(mode)
+    || (supportedAuditModes().includes(mode) && !AUDIT_MODES.includes(mode))
+    || (targeted && AUDIT_MODES.includes(mode));
+  if (useProfile) {
+    profileCliHandled = true;
+    try {
+      const selectors = parseQualitySelectors(args, mode);
+      if (selectors.json) console.log = (...values) => console.error(...values);
+      if (selectors.measure) prepareHeavyArtifactBudget({ root: REPOSITORY_ROOT });
+      const result = await runQualityProfile(mode, { options: selectors });
+      if (selectors.json) process.stdout.write(`${JSON.stringify(serialize(result))}\n`);
+      else for (const line of formatQualityAuditCliResult(result)) console.log(line);
+      if (result.status === "FAIL" || result.projectionStatus === "FAIL" || (selectors.strict && result.orchestration?.completeness !== "COMPLETE")) process.exitCode = 1;
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    }
+  }
+}
+
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url && !profileCliHandled) {
   try {
     const mode = parseAuditMode();
     const runId = randomUUID();
@@ -1195,4 +1349,10 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   }
+}
+
+import { loadDuplicationFromProof } from "./coverage-duplication-diagnostic.mjs";
+
+function supportedAuditModes() {
+  return [...new Set([...AUDIT_MODES, ...Object.values(QUALITY_CATALOG).filter((entry) => !entry.internal).map((entry) => entry.id), ...QUALITY_PROFILES])];
 }

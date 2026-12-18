@@ -487,12 +487,11 @@ function mutationEvidence(root, auditedSha) {
   return { state: "PRESENT", sourceSha, reportPath: "artifacts/quality-hardening/mutation/stryker-report.json", summary: report.summary ?? null };
 }
 
-export function buildQualityTestabilityReport({ root = process.cwd(), auditedSha, moduleMetrics = readJson(root, "documentation/operations/audits/module-test-metrics.json"), scope = "all" } = {}) {
+export function buildQualityTestabilityReport({ root = process.cwd(), auditedSha, moduleMetrics = readJson(root, "documentation/operations/audits/module-test-metrics.json"), mutation = mutationEvidence(root, auditedSha), scope = "all" } = {}) {
   const activeScope = normalizeQualityScope(scope);
   const moduleState = validModuleMetrics(moduleMetrics, auditedSha)
     ? { state: "PRESENT", sourceSha: moduleMetrics.sourceSha, provenance: "EXACT_SHA_MODULE_TEST_METRICS" }
     : metricOrNotMeasured(moduleMetrics ? "MODULE_TEST_METRICS_STALE_OR_UNATTRIBUTABLE" : "MODULE_TEST_METRICS_MISSING");
-  const mutation = mutationEvidence(root, auditedSha);
   const domains = [];
   if (moduleState.state === "PRESENT") {
     for (const [domain, value] of Object.entries(moduleMetrics.domains)) {

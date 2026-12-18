@@ -183,7 +183,7 @@ function resolveNeededDuplicationScopes({ scope, targetFiles }) {
   return needed.size > 0 ? [...needed] : ["runtime", "tests"];
 }
 
-function loadDuplicationFromProof({ root, auditedSha, fsApi = fs, proofValidator = validateDuplicationPublicationProof }) {
+export function loadDuplicationFromProof({ root, auditedSha, fsApi = fs, proofValidator = validateDuplicationPublicationProof }) {
   if (!auditedSha) return null;
   try {
     const validated = proofValidator({ repositoryRoot: root, candidateSha: auditedSha });

@@ -32,11 +32,15 @@ Les artefacts régénérables sont produits sous :
 artifacts/quality-audits/<SHA>/
 ```
 
-Le profil `all` ne couvre que les modes effectivement enregistrés par le
-runner ; vérifier ses capacités avant d'annoncer un audit exhaustif.
-Les nouveaux profils et le diagnostic scope-integrity sont décrits dans
-[le contrat cible des audits](../../../documentation/development/testing-quality-audits.md#convergence-des-audits-et-intégrité-des-périmètres-plan)
-et restent PLAN tant que leurs preuves d'implémentation ne sont pas reçues.
+Le catalogue `scripts/audits/quality-audit-catalog.mjs` définit les producteurs,
+leurs dépendances et les profils `all`, `architecture`, `code`, `testing`,
+`debt`, `integrity`, `documentation`, `ui` et `changed`. Utiliser
+`npm run audit:quality -- <profil> --scope=<runtime> --json` pour une
+projection structurée. Les sélecteurs `--files`, `--base-ref` et `--changed`
+permettent de limiter la sélection. Vérifier la provenance et le périmètre
+des politiques avant d'interpréter les findings. `--measure` autorise les
+mesures ciblées de couverture et duplication. La mutation garde sa campagne
+spécialisée. Voir [le contrat des audits](../../../documentation/development/testing-quality-audits.md).
 Ne pas lancer une seconde mesure lorsqu'un producteur a déjà fourni une
 preuve compatible ; un rapport absent ou déclaratif ne vaut pas attestation.
 

@@ -65,7 +65,7 @@ function isSupportedSourcePath(file) {
   return SOURCE_FILE_PATTERN.test(normalizePath(file));
 }
 
-function isCanonicalSourcePath(file) {
+export function isCanonicalSourcePath(file) {
   const normalized = normalizePath(file);
   return isSupportedSourcePath(normalized)
     && !normalized.split("/").some((segment) => EXCLUDED_SOURCE_DIRECTORIES.has(segment.toLowerCase()));

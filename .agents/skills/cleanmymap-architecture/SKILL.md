@@ -24,6 +24,12 @@ Utiliser sur demande de challenger une décision, cartographier une zone inconnu
 
 ## Sources canoniques
 
+Pour les diagnostics de structure, de frontières, de cycles et de modularité,
+utiliser `npm run audit:quality -- architecture`. Le catalogue des producteurs
+et leurs preuves sont décrits dans
+[le contrat des audits](../../../documentation/development/testing-quality-audits.md).
+Les signaux de modularité incomplets restent soumis à une revue humaine.
+
 - Architecture : `documentation/architecture/master-architecture.md`, `system-overview.md` et `documentation/development/conventions-modularisation.md`.
 - Toute règle métier, validation ou intégration reste gouvernée par son owner scoped, les contrats `CURRENT` et `AGENTS.md`.
 

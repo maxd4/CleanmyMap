@@ -451,9 +451,9 @@ function attachHumanDecisionAnnotations(report, decisions) {
   };
 }
 
-export function buildQualityStructureFromRepository({ root, auditedSha = "HEAD", architecture = null, now = () => new Date().toISOString(), runId = null, scope = "all" } = {}) {
+export function buildQualityStructureFromRepository({ root, auditedSha = "HEAD", architecture = null, importGraph = null, now = () => new Date().toISOString(), runId = null, scope = "all" } = {}) {
   const activeScope = scope ?? "all";
-  const architectureAudit = buildArchitectureAudit({ root, ref: auditedSha, now, scanRoots: structureScanRoots(activeScope) });
+  const architectureAudit = buildArchitectureAudit({ root, ref: auditedSha, now, scanRoots: structureScanRoots(activeScope), importGraph });
   const report = analyzeQualityStructure({ folderMeasures: architectureAudit.folderMeasures, imports: architectureAudit.imports, architecture });
   report.auditedHead = architectureAudit.sourceSha;
   const sourceView = createRepositoryView({ root, ref: auditedSha });

@@ -32,7 +32,11 @@ function assertRunId(runId) {
 }
 
 function assertAudit(audit) {
-  if (!QUALITY_AUDITS.includes(audit)) throw new Error(`Audit qualité inconnu: ${audit}`);
+  if (!allQualityAudits().includes(audit)) throw new Error(`Audit qualité inconnu: ${audit}`);
+}
+
+function allQualityAudits() {
+  return [...QUALITY_AUDITS, ...Object.values(QUALITY_CATALOG).filter((entry) => !entry.internal).map((entry) => entry.id), ...QUALITY_PROFILES.map((profile) => `profile-${profile}`)];
 }
 
 function artifactFileName({ audit, runId, kind }) {
@@ -169,7 +173,7 @@ function isSafeShaDirectory(entry) {
 }
 
 function parseFlatArtifactName(name) {
-  for (const audit of QUALITY_AUDITS) {
+  for (const audit of allQualityAudits()) {
     const prefix = `${audit}--`;
     if (!name.startsWith(prefix)) continue;
     for (const [kind, suffix] of Object.entries(ARTIFACT_SUFFIXES)) {
@@ -255,7 +259,7 @@ function inspectLegacyRun({ shaEntry, runEntry, fsApi, inventory }) {
       addArtifact(inventory, { audit: "all", runId: runEntry.name, kind, sourcePath: filePath, legacy: true, manifest: kind === "manifest" ? readJson(filePath, fsApi) : null });
       continue;
     }
-    if (!child.isDirectory() || !QUALITY_AUDITS.includes(child.name)) { inventory.unknown.push(`${runEntry.name}/${child.name}`); continue; }
+    if (!child.isDirectory() || !allQualityAudits().includes(child.name)) { inventory.unknown.push(`${runEntry.name}/${child.name}`); continue; }
     const auditPath = path.join(runPath, child.name);
     for (const file of fsApi.readdirSync(auditPath, { withFileTypes: true })) {
       const kind = file.isFile() && !file.isSymbolicLink() ? expectedLegacyFile(file.name) : null;
@@ -589,3 +593,5 @@ export function listFlatQualityProjectionArtifacts({ root, auditedSha, fsApi = f
     return parsed ? { ...parsed, path: path.join(shaRoot, entry.name) } : null;
   }).filter(Boolean);
 }
+
+import { QUALITY_CATALOG, QUALITY_PROFILES } from "./quality-audit-catalog.mjs";

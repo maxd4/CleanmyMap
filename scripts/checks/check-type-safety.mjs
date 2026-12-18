@@ -89,7 +89,7 @@ function workspaceForPath(filePath) {
   return "unknown";
 }
 
-function isScannable(filePath) {
+export function isScannable(filePath) {
   const normalized = normalizePath(filePath);
   return SOURCE_EXTENSIONS.test(normalized) && !EXCLUDED_PATH.test(normalized);
 }

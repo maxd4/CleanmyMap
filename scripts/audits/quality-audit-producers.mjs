@@ -1,0 +1,273 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { gitExecutable, trustedCommandEnvironment } from "../ci/git-executable.mjs";
+import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
+import { createRepositoryView } from "../checks/repository-view.mjs";
+import { classifyRepositoryFile } from "../checks/quality-scope.mjs";
+import { validateNaming, loadBaseline as namingBaseline } from "../checks/check-file-naming.mjs";
+import { runPathIntegrityCheck } from "../checks/check-path-integrity.mjs";
+import { evaluateBoundary, loadBoundaryBaseline } from "../checks/check-architecture-import-boundary.mjs";
+import { buildArchitectureImportGraph } from "../reports/generate-architecture-import-graph.mjs";
+import { validateDocumentationGovernance } from "../checks/check-documentation-governance.mjs";
+import { validateAgentGovernance } from "../checks/check-agent-governance.mjs";
+import { inspectCandidateArtifactManifests } from "../checks/candidate-artifacts.mjs";
+import { hasPagesSiteRouteDrift, runPagesSiteRouteDriftAudit } from "../checks/check-pages-site-route-drift.mjs";
+import { detectIdenticalNewTests } from "../checks/reception-gate.mjs";
+import { createCorrelationSignalsFromAuditResults, createRadarRows } from "../reports/generate-modularity-radar.mjs";
+import { buildQualityTestabilityReport } from "../reports/quality-audit-signals.mjs";
+
+function git(root, args) {
+  return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, env: trustedCommandEnvironment(), stdio: ["ignore", "pipe", "pipe"] });
+}
+
+function runtimeForFile(file) {
+  const runtime = classifyRepositoryFile(file).runtime;
+  return runtime === "postgresql" ? "sql" : runtime;
+}
+
+export function matchesQualityTargets(file, targets) {
+  const code = /\.(?:[cm]?[jt]sx?|py|sql)$/i.test(file);
+  const test = classifyRepositoryFile(file).nature === "test";
+  return targets.some((target) => {
+    if (target === "any") return true;
+    if (target === "code") return code;
+    if (target === "test") return test && /\.[cm]?[jt]sx?$/i.test(file);
+    if (target === "typescript") return /\.(?:ts|tsx|mts|cts)$/i.test(file);
+    if (target === "ui") return /^(?:apps\/web\/src|apps\/mobile)\/.+\.tsx$/i.test(file);
+    if (target === "documentation") return /\.(?:md|mdx)$/i.test(file);
+    if (target === "configuration") return /(?:\.json|\.ya?ml|\.toml)$/i.test(file);
+    return false;
+  });
+}
+
+export function parseQualitySelectors(args, profile) {
+  const options = { scope: "all", files: [], baseRef: null, changed: profile === "changed", measure: false, strict: false, json: false, explicitFiles: false };
+  for (const arg of args.filter((item) => item.startsWith("--"))) {
+    if (arg.startsWith("--scope=")) options.scope = arg.slice(8);
+    else if (arg.startsWith("--files=") || arg.startsWith("--file=")) {
+      options.explicitFiles = true;
+      options.files.push(...arg.slice(arg.indexOf("=") + 1).split(",").filter(Boolean));
+    } else if (arg.startsWith("--base-ref=")) options.baseRef = arg.slice(11);
+    else if (arg === "--changed") options.changed = true;
+    else if (arg === "--measure") options.measure = true;
+    else if (arg === "--strict") options.strict = true;
+    else if (arg === "--json") options.json = true;
+    else throw new Error(`Unknown quality selector: ${arg}`);
+  }
+  if (!["all", "web", "mobile", "node", "python", "sql"].includes(options.scope)) throw new Error(`Unsupported quality scope: ${options.scope}`);
+  options.files = [...new Set(options.files.map((file) => {
+    const normalized = file.replaceAll("\\", "/").replace(/^\.\//, "");
+    if (!normalized || normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized) || normalized.split("/").includes("..")) throw new Error(`Invalid repository path: ${file}`);
+    return normalized;
+  }))];
+  if (options.baseRef === "") throw new Error("Empty base reference");
+  if (options.baseRef) options.changed = true;
+  return options;
+}
+
+export function selectQualityFiles({ root, view, options }) {
+  const inventory = view.listFiles();
+  let candidates = options.explicitFiles ? options.files : inventory;
+  let baseSha = null;
+  if (options.baseRef || options.changed) {
+    baseSha = git(root, ["rev-parse", "--verify", "--end-of-options", `${options.baseRef ?? "HEAD"}^{commit}`]).trim();
+  }
+  if (options.changed) {
+    const changed = new Set([
+      ...git(root, ["diff", "--name-only", "-z", "--no-renames", baseSha, "--"]).split("\0"),
+      ...git(root, ["ls-files", "--others", "--exclude-standard", "-z"]).split("\0"),
+    ].filter(Boolean));
+    candidates = options.explicitFiles ? candidates.filter((file) => changed.has(file)) : [...changed];
+  }
+  const tracked = new Set(inventory);
+  const present = (file) => tracked.has(file) && (!view.exists || view.exists(file));
+  const selected = candidates.filter((file) => present(file) && (options.scope === "all" || runtimeForFile(file) === options.scope));
+  return { files: [...new Set(selected)].sort(), baseSha, excluded: candidates.filter((file) => !present(file)).map((file) => ({ file, reason: "NOT_IN_AUDITED_TREE" })), targeted: options.explicitFiles || options.changed || ["node", "python", "sql"].includes(options.scope) };
+}
+
+export function readQualitySources(root, files) {
+  return files.map((file) => {
+    const absolutePath = resolvePathWithinRoot(root, file, { label: "quality selection" });
+    return { path: file, absolutePath, source: fs.readFileSync(absolutePath, "utf8") };
+  });
+}
+
+export async function runSelectedQualityAnalysis(id, { root, files, complexityReport }) {
+  if (id === "maintainability") {
+    const { analyzeMaintainabilitySources, isCanonicalSourcePath } = await import("../checks/check-maintainability.mjs");
+    const selected = files.filter(isCanonicalSourcePath);
+    if (!selected.length) return { status: "PASS", measurementStatus: "EXCLUDED_JUSTIFIED", reason: "NO_APPLICABLE_SOURCE_FILES" };
+    return analyzeMaintainabilitySources({ files: readQualitySources(root, selected), complexityReport, sourceRoots: selected });
+  }
+  if (id === "type-safety") {
+    const { analyzeTypeSafetySources, isScannable } = await import("../checks/check-type-safety.mjs");
+    const selected = files.filter((file) => isScannable(file) && (file.startsWith("apps/web/src/") || file.startsWith("apps/mobile/")));
+    if (!selected.length) return { status: "PASS", measurementStatus: "EXCLUDED_JUSTIFIED", reason: "NO_APPLICABLE_SOURCE_FILES" };
+    const tracked = new Set(git(root, ["ls-files", "-z", "--", ...selected]).split("\0").filter(Boolean));
+    const changed = new Set(git(root, ["diff", "--name-only", "-z", "HEAD", "--", ...selected]).split("\0").filter(Boolean));
+    const sources = readQualitySources(root, selected).map((file) => ({ ...file, workspace: file.path.startsWith("apps/web/") ? "web" : "mobile", tracked: tracked.has(file.path), gitStatus: changed.has(file.path) ? "MODIFIED" : "" }));
+    return analyzeTypeSafetySources({ root, files: sources });
+  }
+  return null;
+}
+
+export function exactQualityEvidence(root, file, sha, { mutation = false } = {}) {
+  const absolute = path.join(root, file);
+  if (!fs.existsSync(absolute)) return { measurementStatus: "NOT_MEASURED", reason: "EVIDENCE_MISSING" };
+  const report = JSON.parse(fs.readFileSync(absolute, "utf8"));
+  const sourceSha = report.sourceSha ?? report.candidateSha;
+  if (sourceSha !== sha) return { measurementStatus: "STALE", sourceSha: sourceSha ?? null, reason: "EVIDENCE_SHA_MISMATCH" };
+  if (mutation && (report.provenance !== "EXACT_CANDIDATE" || report.candidateSha !== sha || !["DYNAMIC_CANDIDATE", "WORKTREE"].includes(report.candidateScope))) {
+    return { measurementStatus: "NOT_MEASURED", reason: "MUTATION_PROVENANCE_UNVERIFIED" };
+  }
+  if (!mutation && (!Number.isInteger(report.schemaVersion) || !report.domains || typeof report.domains !== "object")) {
+    return { measurementStatus: "NOT_MEASURED", reason: "MODULE_METRICS_MALFORMED" };
+  }
+  return { measurementStatus: "MEASURED", sourceSha, report };
+}
+
+export function createQualityProducers({ root, auditedSha, runId, options, legacy, repositoryViewFactory = createRepositoryView, documentationRunner = null }) {
+  let view;
+  let liveView;
+  let selection;
+  const getView = () => view ??= repositoryViewFactory({ root, ref: auditedSha });
+  const getLiveView = () => {
+    if (liveView) return liveView;
+    const files = [...new Set(git(root, ["ls-files", "--cached", "--others", "--exclude-standard", "-z"]).split("\0").filter(Boolean))];
+    const readText = (file) => fs.readFileSync(resolvePathWithinRoot(root, file, { label: "quality selection" }), "utf8");
+    const fileSet = new Set(files);
+    liveView = { listFiles: () => files, readText, exists: (file) => fileSet.has(file) && fs.existsSync(resolvePathWithinRoot(root, file, { label: "quality selection" })) };
+    return liveView;
+  };
+  const getSelection = () => selection ??= selectQualityFiles({ root, view: options.explicitFiles || options.changed ? getLiveView() : getView(), options });
+  return async (id, { results }) => {
+    const dependency = (name) => results.get(name);
+    const selected = () => new Set(getSelection().files);
+    const report = (findings, extra = {}) => ({ status: "PASS", measurementStatus: "MEASURED", readProvenance: "COMMITTED_SNAPSHOT", findings, ...extra });
+    if (id === "inventory") return { view: getView(), selection: getSelection(), measurementStatus: "MEASURED" };
+    if (id === "import-graph") {
+      const graph = buildArchitectureImportGraph({ root, ref: auditedSha, source: "git-ref", view: getView() });
+      return { graph, measurementStatus: graph.provenance?.verified ? "MEASURED" : "PARTIAL" };
+    }
+    if (id === "architecture-boundary") {
+      const graph = dependency("import-graph").graph;
+      const boundary = evaluateBoundary(graph, loadBoundaryBaseline({ view: getView() }));
+      return report(boundary.currentViolations, { status: boundary.status, boundary });
+    }
+    if (id === "file-naming") {
+      const baselinePath = "scripts/checks/file-naming-baseline.json";
+      const baseline = getView().exists(baselinePath) ? JSON.parse(getView().readText(baselinePath)) : namingBaseline({ root });
+      const result = validateNaming({ trackedFiles: [...selected()], baseline });
+      return report(result.newViolations, { status: result.newViolations.length || result.configurationErrors.length ? "FAIL" : "PASS", readProvenance: getSelection().targeted ? "WORKTREE_LIVE" : "COMMITTED_SNAPSHOT", summary: { reviewed: result.trackedFiles.length }, configurationErrors: result.configurationErrors });
+    }
+    if (id === "path-integrity") {
+      const result = runPathIntegrityCheck({ root });
+      return report(result.newViolations.filter((entry) => selected().has(entry.path)), { status: result.newViolations.length || result.configurationErrors.length || result.staleExceptions.length ? "FAIL" : "PASS", readProvenance: "WORKTREE_LIVE", policyScope: "repository" });
+    }
+    if (id === "documentation-governance") {
+      const findings = [...validateDocumentationGovernance(getView()), ...validateAgentGovernance(root, { view: getView(), candidateInspection: inspectCandidateArtifactManifests(root, { view: getView() }) })];
+      return report(findings, { status: findings.some((entry) => typeof entry === "string" || entry.severity !== "WARNING") ? "FAIL" : "PASS" });
+    }
+    if (id === "reference-drift") {
+      const docs = dependency("documentation-maintainability");
+      if (!Array.isArray(docs.documents)) return { measurementStatus: "NOT_MEASURED", reason: "DOCUMENTATION_REPORT_UNAVAILABLE" };
+      return report(docs.documents.flatMap((doc) => (doc.internalLinks?.invalid ?? []).map((link) => ({ file: doc.path, link }))));
+    }
+    if (id === "modularity") {
+      const inputs = Object.fromEntries(results);
+      const topHeavy = dependency("top-heavy");
+      if (!Array.isArray(topHeavy.rows)) return { measurementStatus: "NOT_MEASURED", reason: "TOP_HEAVY_REPORT_UNAVAILABLE" };
+      const completeInputs = ["top-heavy", "cycles", "dead-code", "duplication", "complexity"].every((name) => dependency(name).measurementStatus === "MEASURED");
+      const correlations = createCorrelationSignalsFromAuditResults(completeInputs ? inputs : {});
+      return report([], {
+        measurementStatus: correlations.measured ? "MEASURED" : "PARTIAL",
+        reason: correlations.measured ? null : "CORRELATION_INPUTS_INCOMPLETE",
+        rows: createRadarRows(topHeavy.rows, correlations),
+        foldersRequiringReview: dependency("structure").foldersRequiringReview ?? [],
+        policyScope: "informational",
+      });
+    }
+    if (id === "route-drift") {
+      if (root !== process.cwd()) throw new Error("Route drift requires the repository checkout as current directory");
+      const result = await runPagesSiteRouteDriftAudit();
+      const findings = Object.entries(result).flatMap(([rule, values]) => Array.isArray(values) ? values.map((value) => ({ rule, value })) : []);
+      return report(findings, { status: hasPagesSiteRouteDrift(result) ? "FAIL" : "PASS", readProvenance: "WORKTREE_LIVE", policyScope: "repository" });
+    }
+    if (id === "module-test-metrics") return exactQualityEvidence(root, "documentation/operations/audits/module-test-metrics.json", auditedSha);
+    if (id === "mutation") return exactQualityEvidence(root, "artifacts/quality-hardening/mutation/stryker-report.json", auditedSha, { mutation: true });
+    if (id === "testability") {
+      const modules = dependency("module-test-metrics");
+      const mutation = dependency("mutation");
+      return buildQualityTestabilityReport({
+        root, auditedSha, scope: ["web", "mobile"].includes(options.scope) ? options.scope : "all",
+        moduleMetrics: modules.measurementStatus === "MEASURED" ? modules.report : null,
+        mutation: mutation.measurementStatus === "MEASURED"
+          ? { state: "PRESENT", sourceSha: mutation.sourceSha, summary: mutation.report.summary ?? null }
+          : { state: "NOT_MEASURED", reason: mutation.reason ?? mutation.measurementStatus },
+      });
+    }
+    if (id === "identical-tests") {
+      const files = getSelection().files.filter((file) => classifyRepositoryFile(file).nature === "test" && /\.[cm]?[jt]sx?$/.test(file));
+      const readView = getSelection().targeted ? getLiveView() : getView();
+      const findings = detectIdenticalNewTests({ repositoryRoot: root, candidateRef: auditedSha, testFiles: files, historicalTestFiles: [], readFile: (file) => readView.readText(file) });
+      return report(findings, { readProvenance: getSelection().targeted ? "WORKTREE_LIVE" : "COMMITTED_SNAPSHOT", policyScope: "selected-files", summary: { testFiles: files.length } });
+    }
+    if (id === "quality-integrity") {
+      const dependencies = ["scope-integrity", "documentation-governance"].map((name) => ({ name, status: dependency(name).status ?? "NOT_MEASURED" }));
+      return { status: dependencies.some((entry) => entry.status === "FAIL") ? "FAIL" : "PASS", measurementStatus: dependencies.every((entry) => entry.status === "PASS") ? "MEASURED" : "PARTIAL", dependencies };
+    }
+    if (id === "debt-prioritization") {
+      const findings = ["hotspots", "testability", "maintainability"].flatMap((name) => (dependency(name).findings ?? []).map((finding) => ({ ...finding, source: name })));
+      return report(findings, { policyScope: "informational" });
+    }
+    if (id === "documentation-maintainability") {
+      const runner = documentationRunner ?? (await import("./documentation-maintainability.mjs")).buildDocumentationMaintainabilityReport;
+      return runner({ root, auditedSha, runId, repositoryViewFactory: getView });
+    }
+    return legacy(id, { results, options, selection: getSelection, graph: () => dependency("import-graph")?.graph });
+  };
+}
+
+function producerFindings(id, result) {
+  if (Array.isArray(result.findings)) return result.findings;
+  if (id === "dead-code") return result.currentFindings ?? [];
+  if (id === "complexity") return result.result?.failures ?? [];
+  if (id === "top-heavy") return result.evaluation?.blockingFindings ?? [];
+  if (id === "cycles") return result.cycleObjects ?? [];
+  if (id === "structure") return result.foldersRequiringReview ?? [];
+  if (id === "documentation-maintainability") return (result.documents ?? []).filter((doc) => ["REVIEW_REQUIRED", "ARCHITECTURE_REVIEW"].includes(doc.level)).map((doc) => ({ file: doc.path, rule: "DOCUMENTATION_MAINTAINABILITY", level: doc.level }));
+  if (id === "duplication") return (result.results ?? []).flatMap((entry) => (entry.occurrences ?? []).map((occurrence) => ({ ...occurrence, scope: entry.scopeName })));
+  return [];
+}
+
+export function consolidateQualityResults(results, requested, selection = null) {
+  const findings = new Map();
+  const producers = [];
+  for (const [id, result] of results) {
+    const measurementStatus = result.measurementStatus ?? (result.status === "FAIL" && result.error ? "NOT_MEASURED" : "MEASURED");
+    const executionStatus = result.executionStatus ?? "PASS";
+    producers.push({ id, executionStatus, measurementStatus, policyStatus: result.status ?? "NOT_APPLICABLE", durationMs: result.durationMs, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, ...(result.error ? { error: result.error } : {}) });
+    for (const raw of producerFindings(id, result)) {
+      const finding = typeof raw === "string" ? { message: raw } : raw;
+      const file = finding.file ?? finding.path ?? finding.fileB ?? null;
+      if (selection?.targeted && file && !selection.files.includes(file)) continue;
+      const cause = finding.fingerprint ?? finding.hash ?? finding.rule ?? finding.code ?? null;
+      const location = finding.line ?? finding.startLine ?? null;
+      const key = file && cause ? JSON.stringify([file, cause, location]) : JSON.stringify([id, finding]);
+      const previous = findings.get(key);
+      if (previous && !previous.sources.includes(id)) previous.sources.push(id);
+      else if (previous) continue;
+      else findings.set(key, { file, cause, finding, sources: [id] });
+    }
+  }
+  const relevant = producers.filter((entry) => requested.includes(entry.id));
+  const missing = requested.filter((id) => !results.has(id));
+  return {
+    completeness: missing.length === 0 && relevant.every((entry) => ["MEASURED", "MEASURED_NOT_RATCHETED", "EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(entry.measurementStatus)) ? "COMPLETE" : "PARTIAL",
+    executionStatus: producers.some((entry) => entry.executionStatus === "FAIL") ? "FAIL" : "PASS",
+    policyStatus: relevant.some((entry) => entry.policyStatus === "FAIL") ? "FAIL" : missing.length || relevant.some((entry) => ["NOT_MEASURED", "STALE", "PARTIAL", "MEASUREMENT_FAILED"].includes(entry.measurementStatus)) ? "NOT_MEASURED" : relevant.some((entry) => entry.policyStatus === "PASS_WITH_GRACE") ? "PASS_WITH_GRACE" : "PASS",
+    producers,
+    findings: [...findings.values()],
+  };
+}

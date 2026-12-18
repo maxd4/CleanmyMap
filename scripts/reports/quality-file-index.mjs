@@ -1168,6 +1168,7 @@ export function buildQualityFileIndex({ run, mode = "OFFLINE", generatedAt = new
   const scopeIntegrity = summarizeScopeIntegrityForIndex(run.reports?.["scope-integrity"] ?? null);
   return {
     schemaVersion: QUALITY_INDEX_SCHEMA_VERSION,
+    ...(run.aggregateReport.qualityOrchestration ? { qualityOrchestration: run.aggregateReport.qualityOrchestration } : {}),
     kind: "quality-file-index",
     mode,
     generatedAt,

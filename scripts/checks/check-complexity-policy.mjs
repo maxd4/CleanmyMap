@@ -279,7 +279,7 @@ const baselineSourceCommit = (() => {
   }
 })();
 
-export async function runComplexityPolicy({ scope = cliScope } = {}) {
+export async function runComplexityPolicy({ scope = cliScope, selectedFiles = null } = {}) {
   const activeScope = normalizeQualityScope(scope);
   const activeSourceRoots = explicitSourceRoots
     ? sourceRoots
@@ -334,6 +334,16 @@ export async function runComplexityPolicy({ scope = cliScope } = {}) {
       changedPaths.add(file);
     }
   }
+  const selected = selectedFiles ? new Set(selectedFiles) : null;
+  if (selected) {
+    for (const file of [...changedRanges.keys()]) {
+      if (!selected.has(file)) {
+        changedRanges.delete(file);
+        changedHunks.delete(file);
+        changedPaths.delete(file);
+      }
+    }
+  }
   if (changedOnly && changedRanges.size === 0) {
     return {
       baseline,
@@ -359,11 +369,16 @@ export async function runComplexityPolicy({ scope = cliScope } = {}) {
       },
     ],
   });
-  const sourceFiles = view
+  let sourceFiles = view
       ? activeSourceRoots.flatMap((root) => view.listFiles(root)).filter((file) => /\.(ts|tsx)$/.test(file) && (!(changedOnly || stagedOnly) || changedRanges.has(file)))
       : (changedOnly
         ? [...changedRanges.keys()].filter((file) => /\.(ts|tsx)$/.test(file) && fs.existsSync(path.join(repositoryRoot, file)))
         : git(["ls-files", "--", ...activeSourceRoots]).split(/\r?\n/).filter((file) => /\.(ts|tsx)$/.test(file) && fs.existsSync(path.join(repositoryRoot, file))));
+  if (selected) {
+    sourceFiles = [...selected].filter((file) => /\.(ts|tsx)$/.test(file)
+      && activeSourceRoots.some((root) => file === root || file.startsWith(`${root}/`))
+      && (view ? view.exists(file) : fs.existsSync(path.join(repositoryRoot, file))));
+  }
   const lintResults = await Promise.all(sourceFiles.map((file) => {
     const filePath = path.join(repositoryRoot, file);
     const source = view ? view.readText(file) : fs.readFileSync(filePath, "utf8");
@@ -376,7 +391,7 @@ export async function runComplexityPolicy({ scope = cliScope } = {}) {
     changedRanges,
     changedHunks,
     sourceRoots: activeSourceRoots,
-    stalePaths: changedOnly ? changedPaths : null,
+    stalePaths: selected ?? (changedOnly ? changedPaths : null),
   });
   const blocking = result.failures.length > 0 || result.stale.length > 0;
   return {

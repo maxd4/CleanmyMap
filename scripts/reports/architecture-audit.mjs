@@ -502,6 +502,43 @@ export function collectImportGraph(view, rows) {
   };
 }
 
+// Project the shared graph onto the structure audit's source inventory.
+// Fall back to the original collector when the graph does not cover that inventory.
+export function projectSharedImportGraph(view, rows, graph, auditedSha) {
+  if (!graph?.provenance?.verified || graph.gitSha !== auditedSha) return null;
+  const files = rows.map((row) => row.file).filter((file) => CODE_EXTENSIONS.has(path.posix.extname(file)));
+  const nodes = new Set(graph.nodes.map((node) => node.path));
+  if (files.some((file) => !nodes.has(file))) return null;
+  const included = new Set(files);
+  const outgoing = new Map(files.map((file) => [file, new Set()]));
+  const incoming = new Map(files.map((file) => [file, 0]));
+  const edges = [];
+  for (const edge of graph.edges) {
+    if (!included.has(edge.from) || !included.has(edge.to) || outgoing.get(edge.from).has(edge.to)) continue;
+    outgoing.get(edge.from).add(edge.to);
+    incoming.set(edge.to, incoming.get(edge.to) + 1);
+    edges.push({ from: edge.from, to: edge.to, fromDomain: domainForFile(edge.from), toDomain: domainForFile(edge.to) });
+  }
+  const modules = files.map((file) => ({ file, domain: domainForFile(file), importsOut: outgoing.get(file).size, importsIn: incoming.get(file) }));
+  const byDomain = {};
+  for (const module of modules) {
+    byDomain[module.domain] ??= { importsIn: 0, importsOut: 0, modules: 0 };
+    byDomain[module.domain].importsIn += module.importsIn;
+    byDomain[module.domain].importsOut += module.importsOut;
+    byDomain[module.domain].modules += 1;
+  }
+  const unresolved = graph.findings.unresolvedInternal.filter((entry) => included.has(entry.from)).map((entry) =>
+    unresolvedImportClassification(view, { ...entry, scope: importScope(entry.from), syntaxEstablished: false }));
+  return {
+    method: "shared-architecture-import-graph",
+    available: true,
+    unresolvedLocalImports: unresolved.length,
+    excludedLocalImports: (graph.findings.outOfScopeImports ?? []).filter((entry) => included.has(entry.from)).length,
+    unresolvedImportAudit: { available: true, method: "shared-architecture-import-graph", items: unresolved, summary: summarizeUnresolvedImports(unresolved) },
+    edges, modules, byDomain,
+  };
+}
+
 function classifyReportSource({ sourceSha, auditedSha, classify }) {
   return {
     sourceSha: sourceSha ?? null,
@@ -630,7 +667,7 @@ export function coverageAvailability({
   return result;
 }
 
-export function buildArchitectureAudit({ root = process.cwd(), ref = "HEAD", now = () => new Date().toISOString(), gitRunner = git, scanRoots = ARCHITECTURE_SCAN_ROOTS } = {}) {
+export function buildArchitectureAudit({ root = process.cwd(), ref = "HEAD", now = () => new Date().toISOString(), gitRunner = git, scanRoots = ARCHITECTURE_SCAN_ROOTS, importGraph = null } = {}) {
   const requested = ref || "HEAD";
   const sourceSha = gitRunner(["rev-parse", "--verify", `${requested}^{commit}`], root);
   const headSha = gitRunner(["rev-parse", "HEAD"], root);
@@ -675,7 +712,7 @@ export function buildArchitectureAudit({ root = process.cwd(), ref = "HEAD", now
     folderMeasures,
     largeModules,
     complexity: quality.complexity,
-    imports: collectImportGraph(view, rows),
+    imports: projectSharedImportGraph(view, rows, importGraph, sourceSha) ?? collectImportGraph(view, rows),
     cycles: quality.cycles,
     duplication: quality.duplication,
     coverage: {

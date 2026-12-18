@@ -1,0 +1,108 @@
+// The catalog describes producers, including shared inputs and projections.
+// Profiles select capabilities. Dependencies determine the execution order.
+const definitions = {
+  inventory: { internal: true, cost: "low", evidence: "git-tree" },
+  "import-graph": { internal: true, dependencies: ["inventory"], scopes: ["web", "mobile"], cost: "high", evidence: "git-tree" },
+  "architecture-boundary": { profiles: ["architecture", "integrity"], dependencies: ["import-graph"], scopes: ["web", "mobile"], cost: "low" },
+  "scope-integrity": { profiles: ["architecture", "integrity"], dependencies: ["inventory"], scopes: ["web", "mobile", "node", "python"], cost: "medium" },
+  "file-naming": { profiles: ["architecture", "code", "integrity"], dependencies: ["inventory"], cost: "low" },
+  "path-integrity": { profiles: ["architecture", "integrity"], dependencies: ["inventory"], cost: "low" },
+  cycles: { profiles: ["architecture", "code"], dependencies: ["import-graph"], scopes: ["web", "mobile"], cost: "medium" },
+  structure: { profiles: ["architecture"], dependencies: ["import-graph"], scopes: ["web", "mobile"], cost: "medium" },
+  modularity: { profiles: ["architecture", "debt"], dependencies: ["top-heavy", "structure", "cycles", "dead-code", "duplication", "complexity"], scopes: ["web", "mobile"], cost: "low" },
+  "top-heavy": { profiles: ["architecture", "code"], dependencies: ["inventory"], scopes: ["web", "mobile"], cost: "medium" },
+  "dead-code": { profiles: ["code"], scopes: ["web", "mobile"], cost: "high" },
+  duplication: { profiles: ["code", "testing"], cost: "high" },
+  complexity: { profiles: ["code", "ui"], dependencies: ["inventory"], scopes: ["web", "mobile"], cost: "medium" },
+  maintainability: { profiles: ["code", "ui"], dependencies: ["complexity"], optionalDependencies: ["complexity"], scopes: ["web", "mobile", "node"], cost: "medium" },
+  "type-safety": { profiles: ["code"], scopes: ["web", "mobile"], cost: "high" },
+  hotspots: { profiles: ["debt"], dependencies: ["complexity", "maintainability", "top-heavy"], cost: "medium" },
+  coverage: { profiles: ["testing"], cost: "low", evidence: "attested-coverage" },
+  "module-test-metrics": { profiles: ["testing"], cost: "low", evidence: "exact-sha" },
+  "identical-tests": { profiles: ["testing"], dependencies: ["inventory"], cost: "medium" },
+  mutation: { profiles: ["testing"], cost: "low", evidence: "exact-sha" },
+  testability: { profiles: ["testing", "debt"], dependencies: ["module-test-metrics", "mutation"], cost: "low" },
+  "coverage-duplication": { profiles: ["testing"], dependencies: ["coverage", "duplication"], cost: "low" },
+  "ui-density": { profiles: ["ui"], cost: "medium", scopes: ["web", "mobile"] },
+  "documentation-maintainability": { profiles: ["documentation", "debt"], dependencies: ["inventory"], cost: "medium" },
+  "documentation-governance": { profiles: ["documentation", "integrity"], cost: "medium" },
+  "reference-drift": { profiles: ["documentation", "integrity"], dependencies: ["documentation-maintainability"], cost: "low" },
+  "route-drift": { profiles: ["documentation", "integrity"], cost: "medium", scopes: ["web"] },
+  "quality-integrity": { profiles: ["integrity"], dependencies: ["scope-integrity", "documentation-governance"], cost: "low" },
+  "debt-prioritization": { profiles: ["debt"], dependencies: ["hotspots", "testability", "maintainability"], cost: "low" },
+};
+
+export const QUALITY_PROFILES = Object.freeze(["all", "architecture", "code", "testing", "debt", "integrity", "documentation", "ui", "changed"]);
+const ratcheted = new Set(["architecture-boundary", "scope-integrity", "file-naming", "path-integrity", "cycles", "top-heavy", "dead-code", "duplication", "complexity", "coverage-duplication", "documentation-governance", "route-drift"]);
+const targets = {
+  "import-graph": ["code"], "architecture-boundary": ["code"], cycles: ["code"], structure: ["code"],
+  modularity: ["code"], "top-heavy": ["code"], "dead-code": ["code"], duplication: ["code"],
+  complexity: ["typescript"], maintainability: ["code"], "type-safety": ["typescript"],
+  coverage: ["code"], "module-test-metrics": ["code"], "identical-tests": ["test"],
+  mutation: ["typescript"], testability: ["code"], "coverage-duplication": ["code"],
+  "ui-density": ["ui"], "documentation-maintainability": ["documentation", "code"],
+  "documentation-governance": ["documentation", "configuration"], "reference-drift": ["documentation", "code"],
+  "route-drift": ["documentation", "ui"], hotspots: ["code"], "debt-prioritization": ["code", "documentation"],
+};
+export const QUALITY_CATALOG = Object.freeze(Object.fromEntries(Object.entries(definitions).map(([id, entry]) => [id, Object.freeze({
+  id,
+  general: true,
+  internal: false,
+  dependencies: [],
+  profiles: [],
+  scopes: ["web", "mobile", "node", "python", "sql"],
+  policy: ratcheted.has(id) ? "existing-policy" : "informational",
+  evidence: "producer-report",
+  targets: targets[id] ?? ["any"],
+  ...entry,
+})])));
+
+export function planQualityAudit(profile, { catalog = QUALITY_CATALOG, scope = "all" } = {}) {
+  if (!QUALITY_PROFILES.includes(profile) && !catalog[profile]) throw new Error(`Unknown quality audit: ${profile}`);
+  const requested = QUALITY_PROFILES.includes(profile)
+    ? Object.values(catalog).filter((entry) => entry.general && !entry.internal && (profile === "all" || profile === "changed" || entry.profiles.includes(profile))).map((entry) => entry.id)
+    : [profile];
+  const ordered = [];
+  const visiting = new Set();
+  const visited = new Set();
+  function visit(id) {
+    if (visited.has(id)) return;
+    if (visiting.has(id)) throw new Error(`Quality producer dependency cycle: ${id}`);
+    const entry = catalog[id];
+    if (!entry) throw new Error(`Unknown quality producer dependency: ${id}`);
+    visiting.add(id);
+    for (const dependency of entry.dependencies) visit(dependency);
+    visiting.delete(id);
+    visited.add(id);
+    const uiScope = profile !== "ui" || ["all", "web", "mobile"].includes(scope);
+    ordered.push({ ...entry, applicable: uiScope && (scope === "all" || entry.scopes.includes(scope)) });
+  }
+  if (catalog.inventory) visit("inventory");
+  for (const id of requested) visit(id);
+  return { profile, requested, ordered };
+}
+
+export async function executeQualityPlan(plan, execute, context = {}) {
+  const results = new Map();
+  for (const producer of plan.ordered) {
+    const started = performance.now();
+    let result;
+    const unavailable = producer.dependencies.filter((id) => !results.has(id) || results.get(id).executionStatus === "FAIL");
+    if (!producer.applicable) result = { measurementStatus: "EXCLUDED_JUSTIFIED", reason: "OUTSIDE_PRODUCER_SCOPE" };
+    else if (unavailable.length) result = { executionStatus: "FAIL", measurementStatus: "NOT_MEASURED", error: `Dependency failed: ${unavailable.join(", ")}` };
+    else if (producer.dependencies.some((id) => results.get(id).measurementStatus === "EXCLUDED_JUSTIFIED" && !producer.optionalDependencies?.includes(id))) {
+      result = { measurementStatus: "EXCLUDED_JUSTIFIED", reason: "DEPENDENCY_OUTSIDE_PRODUCER_SCOPE" };
+    }
+    else {
+      try {
+        result = await execute(producer.id, { ...context, results, producer });
+        if (!result || typeof result !== "object") throw new Error("Producer returned no report");
+      } catch (error) {
+        result = { status: "FAIL", executionStatus: "FAIL", measurementStatus: "NOT_MEASURED", error: error?.message ?? String(error) };
+      }
+    }
+    const executionStatus = result.executionStatus ?? (result.error ? "FAIL" : "PASS");
+    results.set(producer.id, { ...result, executionStatus, durationMs: Math.round(performance.now() - started) });
+  }
+  return results;
+}
