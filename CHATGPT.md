@@ -16,6 +16,12 @@ l’unique file de prompts. Le classeur est identifié par le canal privé autor
 du propriétaire. Le dépôt et ses contrats restent la référence du développement.
 Les copies et sauvegardes ne sont jamais des files d’exécution.
 
+Les agents disposant des connecteurs Google Drive et Google Sheets peuvent
+rechercher et ouvrir le classeur actif de façon autonome. Privilégier le
+connecteur Sheets pour lister les onglets, lire « Mode d’emploi », puis lire
+uniquement les plages nécessaires dans les onglets concernés. Éviter toute
+lecture ou export intégral d’un classeur lourd afin de préserver les quotas.
+
 Avant rédaction ou exécution, consulter le Mode d’emploi, vérifier le classeur
 actif, puis les prompts concernés, leur ordre, leurs prérequis obligatoires par
 ID et leur STOP CONDITION. Confronter les contrats et preuves à `main`.
@@ -340,8 +346,9 @@ de domaine non chargés (modes d'affichage, cartographie, gamification,
 routes, migrations, etc.) restent à lire directement dans Git quand ils
 sont concernés. `system-overview.md` est une façade de compatibilité,
 et ne doit pas consommer un emplacement en plus de master-architecture.
-La liste n'implique ni synchronisation automatique des sources du projet
-ChatGPT ni accès au contenu privé par Codex.
+La liste n’implique aucune synchronisation automatique des sources du projet
+ChatGPT. Les exports Git restent strictement séparés du classeur privé, même
+quand Codex dispose des connecteurs Drive et Sheets.
 
 Pour générer localement une archive reproductible des 22 documents depuis le
 dernier SHA publié sur `origin/main` (sous `artifacts/chatgpt-sources/`),

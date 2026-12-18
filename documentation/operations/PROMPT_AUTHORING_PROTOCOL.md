@@ -63,5 +63,7 @@ Pour transmettre les résultats au rôle 2, utiliser le
 [gabarit de compte rendu de CHATGPT.md](../../CHATGPT.md#validation-et-compte-rendu).
 
 La file privée de prompts suit les règles d'accès et de suivi de
-[CHATGPT.md](../../CHATGPT.md). Ne pas publier de conversations ou de données
-privées dans le dépôt.
+[CHATGPT.md](../../CHATGPT.md). Via Drive/Sheets, lire « Mode d’emploi » puis
+uniquement les onglets et plages nécessaires. Éviter les lectures et exports
+intégraux pour préserver les quotas. Ne recopier dans Git aucun identifiant,
+lien, prompt ou statut privé.

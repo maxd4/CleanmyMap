@@ -5,6 +5,10 @@ Ce fichier racine est découvert automatiquement par Google Antigravity selon la
 ## Autorité et règles applicables
 
 - **Autorité unique des règles universelles** : [`AGENTS.md`](AGENTS.md) (`R01`–`R06`).
+- **File privée de prompts** : selon [CHATGPT.md](CHATGPT.md), utiliser les
+  connecteurs Drive/Sheets pour rechercher le classeur, lire « Mode d’emploi »,
+  puis les seules plages utiles. Éviter les exports intégraux et ne publier
+  aucun identifiant, lien ou contenu privé dans Git.
 - **Règles Antigravity découvertes sous `.agents/rules/`** :
   - [`.agents/rules/cleanmymap-governance.md`](.agents/rules/cleanmymap-governance.md) — lecture explicite et intégrale de `AGENTS.md` et des `AGENTS.md` scoped avant toute modification.
   - [`.agents/rules/gemini-execution-rigor.md`](.agents/rules/gemini-execution-rigor.md) — checklists, `STOP CONDITION`, preuves, revue contradictoire et clôture stricte.
