@@ -148,7 +148,7 @@ describe("participation candidate search and review evidence", () => {
       { userId: "fallback", displayName: "fallback", handle: null },
     ]);
     expect(or).toHaveBeenCalledWith(expect.stringContaining("a\\%\\_"));
-    chain.limit.mockResolvedValue({ data: [], error: { message: "unavailable" } });
+    chain.limit.mockResolvedValue({ data: null, error: { message: "unavailable" } });
     expect(await searchActionParticipationCandidates(supabase, "missing")).toEqual([]);
   });
 

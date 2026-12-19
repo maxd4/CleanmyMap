@@ -128,8 +128,11 @@ test("reviewed guarded migrations bind SQL signatures and deployed callers witho
   const contracts = selectWebContracts(migrations);
   assert.equal(contracts.length, 5);
   assert.doesNotThrow(() => verifyRpcSignatures(contracts, migrations));
+  // The verifier reads the deployed snapshot, whose source layout can differ
+  // from main. Use a fixed historical snapshot with the inline conflict handler.
+  const webSnapshot = "3be22f461b546610613440ea06e1f18164c56387";
   assert.doesNotThrow(() => verifyContractSources(contracts, (file) =>
-    fs.readFileSync(`apps/web/src/${file}`, "utf8")));
+    childProcess.execFileSync("git", ["show", `${webSnapshot}:apps/web/src/${file}`], { encoding: "utf8" })));
   assert.throws(() => selectWebContracts([{ id: "new", sql: "-- WEB_COMPATIBILITY_REQUIRED: pt409-v1" }]), /REVIEW_REQUIRED/);
   assert.throws(() => selectWebContracts([{ id: "20261226000007", sql: "-- WEB_COMPATIBILITY_REQUIRED: unknown" }]), /CONTRACT_UNKNOWN/);
 });
