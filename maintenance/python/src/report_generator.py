@@ -1,12 +1,14 @@
 import os
 import re
-import qrcode
-import numpy as np
 from datetime import datetime
-import pandas as pd
+
 import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import qrcode
 from fpdf import FPDF
-from .config import OUTPUT_DIR, IMPACT_CONSTANTS
+
+from .config import IMPACT_CONSTANTS, OUTPUT_DIR
 from .logging_utils import log_exception
 
 # --- CHARTE GRAPHIQUE OFFICIELLE ---
@@ -73,7 +75,7 @@ def safe_text(text):
         text = str(text)
 
     text = _repair_mojibake(text)
-    text = text.translate(
+    return text.translate(
         str.maketrans(
             {
                 "\u2018": "'",
@@ -87,7 +89,6 @@ def safe_text(text):
             }
         )
     )
-    return text
 
 
 class PDFReport(FPDF):
@@ -1084,7 +1085,7 @@ class PDFReport(FPDF):
                     f"Pic : {peak_val:,}".replace(",", " "),
                     xy=(peak_pos, peak_val),
                     xytext=(peak_pos + 0.5, peak_val * 1.08),
-                    arrowprops=dict(arrowstyle="->", color="#059669", lw=1.5),
+                    arrowprops={"arrowstyle": "->", "color": "#059669", "lw": 1.5},
                     fontsize=9,
                     color="#059669",
                     fontweight="bold",

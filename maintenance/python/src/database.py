@@ -1,9 +1,10 @@
+import logging
 import os
 import sqlite3
-import logging
 from pathlib import Path
+
 from src import logging_utils
-from src.repositories import submissions_repo, community_repo, admin_repo
+from src.repositories import admin_repo, community_repo, submissions_repo
 
 # --- CORE DATABASE SETUP & CONFIGURATION ---
 DB_FILENAME = "cleanmymap.db"

@@ -157,7 +157,7 @@ def test_run_normalizes_rows_and_preserves_presence_metadata(monkeypatch, capsys
                 Mégots="0.2",
                 **{"Poids déchets": "not-a-number", "Date de collecte": "02/04/2024"},
                 **{"Nombre de bénévoles": "invalid", "Durée minutes": ""},
-                **{"Association": "", "Catégorie": "parc", "Qualité": "humide"},
+                Association="", Catégorie="parc", Qualité="humide",
             ),
             _base_row(**{"Date de collecte": "31/02/2024", "Lieux propres": "non"}),
         ]

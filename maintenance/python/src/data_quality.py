@@ -1,7 +1,6 @@
 import re
 from typing import Any
 
-
 MAX_DECHETS_KG = 2000.0
 MAX_MEGOTS = 200000
 MAX_BENEVOLES = 2000

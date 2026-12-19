@@ -1,6 +1,15 @@
 [lint]
-select = ["E", "F", "B", "S", "PGH004"]
+select = [
+    "E", "F", "B", "S", "PGH004",
+    "I", "UP015", "UP017", "UP035", "C4", "SIM", "PIE", "RET",
+    "RUF022", "PERF", "PLE", "PLW", "PT009", "PT018", "PT022",
+]
 
 [lint.per-file-ignores]
-# Assertions are the test oracle in this subtree.
+# Ruff resolves explicit config patterns relative to the working directory.
+# Support both the repository root and maintenance/python as working directories.
 "tests/**" = ["S101"]
+"maintenance/python/tests/**" = ["S101"]
+
+[lint.isort]
+known-first-party = ["src", "scripts"]

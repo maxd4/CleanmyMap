@@ -1,6 +1,8 @@
 from __future__ import annotations
-from collections.abc import Iterable
+
 import re
+from collections.abc import Iterable
+
 import pandas as pd
 
 # Markers frequently found in historical mojibake chains.

@@ -53,6 +53,7 @@ def test_cleanup_audit_returns_deterministic_structure(tmp_path: Path) -> None:
     _write_clean_fixture(tmp_path)
 
     report = run_cleanup_audit(tmp_path).to_dict()
+    assert datetime.fromisoformat(report["generated_at"]).utcoffset() == timedelta(0)
     assert report["status"] == "clean"
     assert report["error_count"] == 0
     assert report["rule_count"] == 3

@@ -75,8 +75,7 @@ function runPython(args, directory, python) {
 
 export function collectRuffResults(files, { directory = root, python = process.env.QUALITY_PYTHON ?? "python" } = {}) {
   if (!files.length) return { results: [], noqaFailed: false };
-  // An explicit Ruff config resolves its patterns against the working directory.
-  const result = runPython(["-m", "ruff", "check", "--config", "maintenance/python/ruff.toml", "--select", "E,F,B,S", "--extend-select", "PGH004", "--per-file-ignores", "maintenance/python/tests/**:S101", "--output-format", "json", "--", ...files], directory, python);
+  const result = runPython(["-m", "ruff", "check", "--config", "maintenance/python/ruff.toml", "--output-format", "json", "--", ...files], directory, python);
   if (result.status !== 0 && result.status !== 1) throw new Error(result.stderr || "Ruff failed to execute");
   const results = JSON.parse(result.stdout).map((item) => ({
     ruleId: item.code ?? "ruff/parser",

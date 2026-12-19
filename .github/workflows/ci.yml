@@ -443,8 +443,6 @@ jobs:
           mkdir -p artifacts/ci/quality-static
           set +e
           python -m ruff check maintenance/python/ --config maintenance/python/ruff.toml \
-            --select E,F,B,S --extend-select PGH004 \
-            --per-file-ignores 'maintenance/python/tests/**:S101' \
             --output-format sarif --output-file artifacts/ci/quality-static/ruff-global.sarif
           result=$?
           if [[ -f artifacts/ci/quality-static/ruff-global.sarif ]]; then

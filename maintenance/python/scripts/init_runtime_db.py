@@ -72,7 +72,7 @@ def _load_seed_payload(seed_path: Path) -> dict[str, list[dict[str, Any]]]:
         for row in rows:
             if not isinstance(row, dict):
                 raise ValueError(f"Seed row in table '{table}' must be an object.")
-            for column in row.keys():
+            for column in row:
                 _validate_identifier(str(column))
             normalized_rows.append(dict(row))
         normalized[table] = normalized_rows

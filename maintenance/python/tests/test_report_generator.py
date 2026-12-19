@@ -1,6 +1,7 @@
+from unittest.mock import Mock
+
 import pandas as pd
 import pytest
-from unittest.mock import Mock
 
 from src import report_generator as report_module
 from src.report_generator import PDFReport, safe_text

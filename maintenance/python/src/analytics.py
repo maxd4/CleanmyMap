@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+
 import pandas as pd
 
 
@@ -120,9 +121,11 @@ def _summarize_validation_delays(
     both_present = created.notna() & validated.notna()
     timezone_mismatch = both_present & created_aware.ne(validated_aware)
     delay_values: list[float | None] = []
-    for created_value, validated_value, mismatch in zip(
+    for raw_created, raw_validated, mismatch in zip(
         created, validated, timezone_mismatch, strict=True
     ):
+        created_value = raw_created
+        validated_value = raw_validated
         if pd.isna(created_value) or pd.isna(validated_value) or mismatch:
             delay_values.append(None)
             continue

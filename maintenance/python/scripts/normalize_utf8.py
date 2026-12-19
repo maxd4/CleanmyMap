@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
 import shutil
+import subprocess
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 UTF8_BOM = b"\xef\xbb\xbf"
 TEXT_EXTENSIONS = {
@@ -171,8 +171,8 @@ def _git_tracked_files(root: Path) -> list[Path]:
         text=True,
     )
     files: list[Path] = []
-    for rel in completed.stdout.splitlines():
-        rel = rel.strip()
+    for raw_rel in completed.stdout.splitlines():
+        rel = raw_rel.strip()
         if not rel:
             continue
         path = (root / rel).resolve()

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
@@ -63,7 +63,7 @@ def _gitignore_patterns(gitignore_path: Path) -> list[str]:
     patterns: list[str] = []
     for raw_line in gitignore_path.read_text(encoding="utf-8").splitlines():
         pattern = raw_line.strip()
-        if not pattern or pattern.startswith("#") or pattern.startswith("!"):
+        if not pattern or pattern.startswith(("#", "!")):
             continue
         patterns.append(pattern)
     return patterns
@@ -102,7 +102,7 @@ def _rule_runtime_artifacts(root: Path) -> CleanupAuditRuleResult:
     artifacts_dir = root / "artifacts"
     if artifacts_dir.exists() and artifacts_dir.is_dir():
         runtime_files.extend(
-            [path for path in artifacts_dir.rglob("*") if path.is_file()]
+            path for path in artifacts_dir.rglob("*") if path.is_file()
         )
 
     if not gitignore_path.exists():
@@ -131,11 +131,13 @@ def _rule_runtime_artifacts(root: Path) -> CleanupAuditRuleResult:
     missing_entries: list[str] = []
     if not any(_pattern_protects_artifacts(pattern) for pattern in patterns):
         missing_entries.append("artifacts/ or **/artifacts/")
-    for filename in required_filenames:
+    missing_entries.extend(
+        filename
+        for filename in required_filenames
         if not any(
             _pattern_protects_filename(pattern, filename) for pattern in patterns
-        ):
-            missing_entries.append(filename)
+        )
+    )
 
     if missing_entries:
         return CleanupAuditRuleResult(
@@ -328,7 +330,7 @@ def run_cleanup_audit(root_path: Path) -> CleanupAuditReport:
     status = "clean" if error_count == 0 else "issues"
 
     return CleanupAuditReport(
-        generated_at=datetime.now(timezone.utc).isoformat(),
+        generated_at=datetime.now(UTC).isoformat(),
         status=status,
         error_count=error_count,
         warning_count=warning_count,

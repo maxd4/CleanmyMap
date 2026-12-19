@@ -6,6 +6,7 @@ from functools import lru_cache
 
 from posthog import Posthog
 
+
 @lru_cache(maxsize=1)
 def get_client() -> Posthog:
     """Return the singleton PostHog client."""

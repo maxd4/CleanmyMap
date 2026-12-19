@@ -2,7 +2,6 @@ import sqlite3
 
 from src import database as db
 
-
 EXPECTED_TABLES = {
     "submissions": {
         "id",
@@ -187,7 +186,8 @@ def test_non_duplicate_migration_error_uses_canonical_exception_logger(monkeypat
         FailingCursor(), "ALTER TABLE submissions ADD COLUMN x TEXT", "submissions.x"
     )
 
-    assert calls and calls[0]["component"] == "database"
+    assert calls
+    assert calls[0]["component"] == "database"
     assert calls[0]["action"] == "migration"
     assert isinstance(calls[0]["exc"], sqlite3.OperationalError)
     assert calls[0]["message"] == "Migration error for submissions.x"

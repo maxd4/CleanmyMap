@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 import os
 import sys
-from datetime import datetime, timezone
-from typing import Any, Mapping
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from typing import Any
 
 
 def _to_serializable(value: Any) -> Any:
@@ -40,7 +41,7 @@ def log_event(
         merged_context.update(extra_context)
 
     payload = {
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "event": event,
         "severity": severity.lower(),
         "component": component,

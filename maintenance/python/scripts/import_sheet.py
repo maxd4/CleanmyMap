@@ -1,9 +1,10 @@
-import pandas as pd
-import requests
 import json
 import os
 import time
 from datetime import datetime
+
+import pandas as pd
+import requests
 
 # Supabase config
 SUPABASE_URL = "https://mgvmuambbxmmkrjjlryo.supabase.co"

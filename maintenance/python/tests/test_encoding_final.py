@@ -1,7 +1,8 @@
-import unittest
-import os
-import pandas as pd
 import json
+import os
+import unittest
+
+import pandas as pd
 
 
 class TestEncodingSafeguards(unittest.TestCase):
@@ -21,9 +22,9 @@ class TestEncodingSafeguards(unittest.TestCase):
         df_read = pd.read_csv(test_file, encoding="utf-8")
 
         try:
-            self.assertEqual(df_read.iloc[0]["text"], "Accenté : éàçô")
-            self.assertEqual(df_read.iloc[1]["text"], "Emoji : 📍♻️⚠️")
-            self.assertEqual(df_read.iloc[2]["text"], "Quotes : ' \" « » ")
+            assert df_read.iloc[0]["text"] == "Accenté : éàçô"
+            assert df_read.iloc[1]["text"] == "Emoji : 📍♻️⚠️"
+            assert df_read.iloc[2]["text"] == "Quotes : ' \" « » "
         finally:
             if os.path.exists(test_file):
                 os.remove(test_file)
@@ -36,11 +37,11 @@ class TestEncodingSafeguards(unittest.TestCase):
         with open(test_file, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False)
 
-        with open(test_file, "r", encoding="utf-8") as f:
+        with open(test_file, encoding="utf-8") as f:
             data_read = json.load(f)
 
         try:
-            self.assertEqual(data_read["msg"], "C'est l'été à Paris ☀️")
+            assert data_read["msg"] == "C'est l'été à Paris ☀️"
         finally:
             if os.path.exists(test_file):
                 os.remove(test_file)

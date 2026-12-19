@@ -1,12 +1,13 @@
 import os
 import sys
+
 import pandas as pd
 
 # Ajout du path pour importer database
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from src.database import (
-    get_submissions_by_status,
     get_all_subscribers,
+    get_submissions_by_status,
     get_top_contributors,
 )
 
@@ -39,7 +40,7 @@ def generate_quarterly_report():
         if match:
             villes.append(match.group(1).strip())
 
-    villes_uniques = sorted(list(set(villes)))
+    villes_uniques = sorted(set(villes))
     top_3 = get_top_contributors(3)
     city_names = ", ".join(villes_uniques[:10])
     city_suffix = " ainsi que d'autres communes." if len(villes_uniques) > 10 else "."

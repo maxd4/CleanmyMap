@@ -33,13 +33,12 @@ MUTED = colors.HexColor("#6B7280")
 def fmt_inline(text: str) -> str:
     # Escape XML first, then convert markdown-like bold markers.
     s = escape(text)
-    s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
-    return s
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
 
 
 def make_styles():
     base = getSampleStyleSheet()
-    styles = {
+    return {
         "title": ParagraphStyle(
             "TitleStyle",
             parent=base["Title"],
@@ -117,7 +116,6 @@ def make_styles():
             alignment=TA_LEFT,
         ),
     }
-    return styles
 
 
 def parse_table(lines: list[str], start_idx: int):

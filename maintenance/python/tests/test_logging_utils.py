@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from src.logging_utils import log_event, log_exception, log_perf
@@ -20,6 +21,7 @@ def test_log_event_emits_json_stdout(capsys):
     out = capsys.readouterr().out.strip()
     payload = json.loads(out)
 
+    assert datetime.fromisoformat(payload["timestamp"]).utcoffset() == timedelta(0)
     assert payload["event"] == "unit_event"
     assert payload["severity"] == "info"
     assert payload["component"] == "tests"

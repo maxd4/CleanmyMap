@@ -6,8 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.init_runtime_db import _load_seed, _seed_table
-from scripts.init_runtime_db import main
+from scripts.init_runtime_db import _load_seed, _seed_table, main
 
 
 def test_init_runtime_db_with_seed(tmp_path: Path) -> None:

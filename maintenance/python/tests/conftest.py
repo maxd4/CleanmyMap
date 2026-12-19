@@ -1,6 +1,7 @@
 import sys
 import unittest.mock as mock
 from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -35,7 +36,6 @@ sys.modules["streamlit"] = mock_st
 def clean_st_session():
     """Reset session state before each test."""
     mock_st.session_state.clear()
-    yield
 
 
 @pytest.fixture

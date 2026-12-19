@@ -107,17 +107,25 @@ test("Ruff checks changed files and preserves the test assertion exception", (co
     writeFileSync(path.join(root, "clean.py"), 'print("clean")\n');
     writeFileSync(path.join(root, "tests/test_assert.py"), "assert True\n");
     writeFileSync(path.join(root, "historical.py"), 'import requests\nrequests.get("https://example.com")\n');
-    writeFileSync(path.join(root, "bad.py"), 'import requests\nrequests.get("https://example.com")\nvalue = f"hello"\nif True: print(value)\nfor item in range(3):\n    print("x")\n');
+    writeFileSync(path.join(root, "bad.py"), 'import requests\nrequests.get("https://example.com")\nvalue = f"hello"\nif True: print(value)\nfor item in range(3):\n    print("x")\nvalues = sorted(list(set([2, 1])))\nassert value\n');
     const clean = collectRuffResults(["maintenance/python/clean.py", "maintenance/python/tests/test_assert.py"], { directory, python });
     assert.deepEqual(clean, { results: [], noqaFailed: false });
     const bad = collectRuffResults(["maintenance/python/bad.py"], { directory, python });
     assert.equal(bad.noqaFailed, false);
-    for (const code of ["E701", "F541", "B007", "S113"]) {
+    for (const code of ["E701", "F541", "B007", "S113", "C414", "S101"]) {
       assert.ok(bad.results.some((result) => result.ruleId === code), code);
     }
     assert.ok(bad.results.every((result) => result.locations[0].physicalLocation.artifactLocation.uri === "maintenance/python/bad.py"));
     assert.equal(sarif("ruff", bad.results).version, "2.1.0");
     assert.ok(collectRuffResults(["maintenance/python/tests/test_assert.py"], { directory, python }).results.length === 0);
+    const fromPythonRoot = spawnSync(python, ["-m", "ruff", "check", ".", "--config", "ruff.toml", "--output-format", "json"], {
+      cwd: root, encoding: "utf8",
+    });
+    assert.equal(fromPythonRoot.status, 1);
+    const localFindings = JSON.parse(fromPythonRoot.stdout);
+    assert.ok(localFindings.some((result) => result.code === "C414"));
+    assert.ok(localFindings.some((result) => result.code === "S101"));
+    assert.ok(localFindings.every((result) => !result.filename.endsWith("test_assert.py")));
     assert.ok(collectRuffResults(["maintenance/python/historical.py"], { directory, python }).results.some((result) => result.ruleId === "S113"));
   } finally {
     rmSync(directory, { recursive: true, force: true });

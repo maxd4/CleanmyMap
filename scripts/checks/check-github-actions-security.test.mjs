@@ -110,8 +110,8 @@ assert.equal((ciWorkflow.replaceAll(pinnedRuffInstall, "").match(/--only-binary=
 const pythonValidationJob = ciWorkflow.match(/\n  python-validation:[\s\S]*?(?=\n  [a-z][a-z-]*:|$)/)?.[0] ?? "";
 assert.ok(pythonValidationJob.includes(pinnedRuffInstall));
 assert.match(pythonValidationJob, /python -m ruff check maintenance\/python\//);
-assert.match(pythonValidationJob, /--select E,F,B,S/);
-assert.match(pythonValidationJob, /--per-file-ignores 'maintenance\/python\/tests\/\*\*:S101'/);
+assert.match(pythonValidationJob, /--config maintenance\/python\/ruff\.toml/);
+assert.doesNotMatch(pythonValidationJob, /--select|--extend-select|--per-file-ignores/);
 assert.match(pythonValidationJob, /--output-format sarif --output-file artifacts\/ci\/quality-static\/ruff-global\.sarif/);
 assert.match(pythonValidationJob, /if: always\(\) && steps\.ruff\.outputs\.produced == 'true'/);
 assert.match(pythonValidationJob, /path: artifacts\/ci\/quality-static\/ruff-global\.sarif/);
