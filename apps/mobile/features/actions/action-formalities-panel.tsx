@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '@clerk/expo'
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import {
@@ -142,7 +142,11 @@ function ContactRow({ contact, onLinkError }: { contact: MobileFormalitiesContac
 
 export function ActionFormalitiesPanel({ actionId, selectedNeeds = [] }: { actionId: string | null; selectedNeeds?: readonly SelectedNeed[] }) {
   const { isLoaded, isSignedIn, userId } = useAuth()
-  const ownerId = isLoaded && isSignedIn ? userId : null
+  const ownerId = isLoaded && isSignedIn ? userId ?? null : null
+  return <FormalitiesPanel key={JSON.stringify([ownerId, actionId])} ownerId={ownerId} actionId={actionId} selectedNeeds={selectedNeeds} />
+}
+
+function FormalitiesPanel({ actionId, ownerId, selectedNeeds }: { actionId: string | null; ownerId: string | null; selectedNeeds: readonly SelectedNeed[] }) {
   const requestContextRef = useRef({ actionId, ownerId, generation: 0 })
   const mutationRef = useRef<number | null>(null)
   const mutationSequenceRef = useRef(0)
@@ -154,61 +158,41 @@ export function ActionFormalitiesPanel({ actionId, selectedNeeds = [] }: { actio
   const [error, setError] = useState<string | null>(null)
   const [contactError, setContactError] = useState<string | null>(null)
   const [linkError, setLinkError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(Boolean(actionId))
   const [searchingContacts, setSearchingContacts] = useState(false)
   const [busyMutation, setBusyMutation] = useState(false)
   const [failedFacts, setFailedFacts] = useState<MobileActionFormalitiesFacts | null>(null)
   const [expandedDetails, setExpandedDetails] = useState<Set<string>>(() => new Set())
   const [visibleContactCount, setVisibleContactCount] = useState(6)
 
-  useLayoutEffect(() => {
-    const previous = requestContextRef.current
-    if (previous.actionId !== actionId || previous.ownerId !== ownerId) {
-      requestContextRef.current = { actionId, ownerId, generation: previous.generation + 1 }
-      mutationRef.current = null
-      contactRequestRef.current = null
-      setData(null)
-      setContacts(null)
-      setContactsContext(null)
-      setError(null)
-      setContactError(null)
-      setFailedFacts(null)
-      setLoading(Boolean(actionId))
-      setSearchingContacts(false)
-      setBusyMutation(false)
-    }
-  }, [actionId, ownerId])
-
   const isCurrentContext = useCallback((captured: typeof requestContextRef.current) => {
     const current = requestContextRef.current
     return current.actionId === captured.actionId && current.ownerId === captured.ownerId && current.generation === captured.generation
   }, [])
 
-  const reload = useCallback(async () => {
-    if (!actionId) return
+  const load = useCallback(() => {
+    if (!actionId) return Promise.resolve()
     const captured = requestContextRef.current
+    return loadMobileActionFormalities(actionId)
+      .then(next => { if (isCurrentContext(captured)) setData(next) })
+      .catch(() => { if (isCurrentContext(captured)) setError(LOAD_ERROR) })
+      .finally(() => { if (isCurrentContext(captured)) setLoading(false) })
+  }, [actionId, isCurrentContext])
+
+  const reload = useCallback(async () => {
     setLoading(true)
     setError(null)
     setFailedFacts(null)
-    try {
-      const next = await loadMobileActionFormalities(actionId)
-      if (isCurrentContext(captured)) setData(next)
-    } catch {
-      if (isCurrentContext(captured)) setError(LOAD_ERROR)
-    } finally {
-      if (isCurrentContext(captured)) setLoading(false)
-    }
-  }, [actionId, isCurrentContext])
+    await load()
+  }, [load])
 
   useEffect(() => {
-    setData(null)
-    setContacts(null)
-    setContactsContext(null)
-    setError(null)
-    setContactError(null)
-    setExpandedDetails(new Set())
-    if (actionId) void reload()
-  }, [actionId, ownerId, reload])
+    if (actionId) void load()
+    return () => {
+      const current = requestContextRef.current
+      requestContextRef.current = { ...current, generation: current.generation + 1 }
+    }
+  }, [actionId, load])
 
   const contactHeading = useMemo(() => selectedNeeds.map(item => item.label).join(' · '), [selectedNeeds])
 

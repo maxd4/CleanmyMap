@@ -30,26 +30,26 @@ export function SignalementScreen({ onSessionExpired }: SignalementProps) {
   const [photos, setPhotos] = useState<MobilePickedPhoto[]>([])
   const [evidence, setEvidence] = useState<Record<string, MobileMediaItem[]>>({})
 
-  const refreshAsync = useCallback(async () => {
-    const generation = observationsRefreshGeneration.current + 1
-    observationsRefreshGeneration.current = generation
-    setObservationsLoadState('loading'); setObservationsError(null)
-    try {
-      const result = await loadMyMobileSignalements()
-      if (generation !== observationsRefreshGeneration.current) return
-      setItems(result.items)
-      setObservationsLoadState('success')
-    } catch (value) {
-      if (generation !== observationsRefreshGeneration.current) return
-      setObservationsLoadState('error')
-      if ((value as { status?: number }).status === 401) onSessionExpired()
-      else setObservationsError(value instanceof Error ? value.message : 'Mes observations sont indisponibles.')
-    }
+  const refreshAsync = useCallback(() => {
+    const generation = ++observationsRefreshGeneration.current
+    return loadMyMobileSignalements()
+      .then(result => {
+        if (generation !== observationsRefreshGeneration.current) return
+        setItems(result.items)
+        setObservationsLoadState('success')
+      })
+      .catch((value: unknown) => {
+        if (generation !== observationsRefreshGeneration.current) return
+        setObservationsLoadState('error')
+        if ((value as { status?: number }).status === 401) onSessionExpired()
+        else setObservationsError(value instanceof Error ? value.message : 'Mes observations sont indisponibles.')
+      })
   }, [onSessionExpired])
   const refresh = useCallback((): void => {
+    setObservationsLoadState('loading'); setObservationsError(null)
     void refreshAsync().catch(() => undefined)
   }, [refreshAsync])
-  useEffect(() => { refresh() }, [refresh])
+  useEffect(() => { void refreshAsync() }, [refreshAsync])
 
   async function getCurrentPositionAsync() {
     const permission = await Location.requestForegroundPermissionsAsync()
@@ -78,7 +78,8 @@ export function SignalementScreen({ onSessionExpired }: SignalementProps) {
           : ` ${upload.uploadedCount} preuve(s) photo confirmée(s).`
       }
       setMessage(confirmation)
-      setLabel(''); setNotes(''); setCategories([]); setPhotos([]); await refreshAsync()
+      setLabel(''); setNotes(''); setCategories([]); setPhotos([])
+      setObservationsLoadState('loading'); setObservationsError(null); await refreshAsync()
     } catch (value) { if ((value as { status?: number }).status === 401) onSessionExpired(); else setError(value instanceof Error ? value.message : 'Le signalement n’a pas abouti.') }
     finally { setBusy(false) }
   }

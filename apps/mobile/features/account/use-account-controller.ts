@@ -46,20 +46,21 @@ export function useAccountController({ onSessionExpired }: AccountControllerProp
     setWork(next.locationPreferences.work?.label ?? '')
   }, [])
 
+  const loadAccount = useCallback(() => loadMobileAccount()
+    .then(hydrate)
+    .catch((value: unknown) => {
+      if (isUnauthorized(value)) onSessionExpired()
+      else setError(errorMessage(value, 'Votre compte est indisponible.'))
+    })
+    .finally(() => setLoading(false)), [hydrate, onSessionExpired])
+
   const refresh = useCallback(async () => {
     setLoading(true)
     setError(null)
-    try {
-      hydrate(await loadMobileAccount())
-    } catch (value) {
-      if (isUnauthorized(value)) onSessionExpired()
-      else setError(errorMessage(value, 'Votre compte est indisponible.'))
-    } finally {
-      setLoading(false)
-    }
-  }, [hydrate, onSessionExpired])
+    await loadAccount()
+  }, [loadAccount])
 
-  useEffect(() => { void refresh().catch(() => undefined) }, [refresh])
+  useEffect(() => { void loadAccount() }, [loadAccount])
 
   async function runMutation<T>(operation: () => Promise<T>, onSuccess: (result: T) => void, fallback: string) {
     setSaving(true)

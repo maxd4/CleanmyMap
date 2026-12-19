@@ -25,8 +25,8 @@ function errorMessage(value: unknown): string {
 export function useTerritorialLegendsController({ ownerId, shouldLoadOverview, onSessionExpired }: TerritorialLegendsControllerProps) {
   const [overview, setOverview] = useState<MobileTerritorialLegendOverview | null>(null)
   const [consent, setConsent] = useState<MobileTerritorialLegendConsent | null>(null)
-  const [overviewLoading, setOverviewLoading] = useState(false)
-  const [consentLoading, setConsentLoading] = useState(false)
+  const [overviewLoading, setOverviewLoading] = useState(Boolean(ownerId && shouldLoadOverview))
+  const [consentLoading, setConsentLoading] = useState(Boolean(ownerId))
   const [savingConsent, setSavingConsent] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -65,15 +65,20 @@ export function useTerritorialLegendsController({ ownerId, shouldLoadOverview, o
     }
   }, [isCurrentRequest, onSessionExpired, ownerId, shouldLoadOverview])
 
-  useEffect(() => {
-    const generation = ++requestGeneration.current
+  const [previousScope, setPreviousScope] = useState({ ownerId, shouldLoadOverview })
+  if (previousScope.ownerId !== ownerId || previousScope.shouldLoadOverview !== shouldLoadOverview) {
+    setPreviousScope({ ownerId, shouldLoadOverview })
     setOverview(null)
     setConsent(null)
     setError(null)
     setMessage(null)
-    setOverviewLoading(false)
-    setConsentLoading(false)
+    setOverviewLoading(Boolean(ownerId && shouldLoadOverview))
+    setConsentLoading(Boolean(ownerId))
     setSavingConsent(false)
+  }
+
+  useEffect(() => {
+    const generation = ++requestGeneration.current
     if (!ownerId) return
     const unsubscribe = subscribeToClerkIdentityChanges((nextOwnerId) => {
       if (nextOwnerId === ownerId) return
@@ -87,9 +92,6 @@ export function useTerritorialLegendsController({ ownerId, shouldLoadOverview, o
       setError('Le compte Clerk a changé. Rechargez les données du compte courant.')
     })
     void (async () => {
-      setError(null)
-      setConsentLoading(true)
-      if (shouldLoadOverview) setOverviewLoading(true)
       try {
         const [nextConsent, nextOverview] = await Promise.all([
           loadMobileTerritorialLegendConsent(),

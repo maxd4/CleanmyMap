@@ -62,9 +62,6 @@ function useRestoreActiveMission({
   useEffect(() => {
     restoreGenerationRef.current += 1
     stopDurationTimer()
-    setMission(null)
-    setPhase(null)
-    setErrorMsg(null)
     if (!isLoaded || !isSignedIn) return
 
     let cancelled = false
@@ -220,7 +217,9 @@ export function useCompanionMissionController() {
     isCurrentOperation,
   })
 
-  useEffect(() => {
+  const [previousIdentity, setPreviousIdentity] = useState({ isLoaded, isSignedIn, userId })
+  if (previousIdentity.isLoaded !== isLoaded || previousIdentity.isSignedIn !== isSignedIn || previousIdentity.userId !== userId) {
+    setPreviousIdentity({ isLoaded, isSignedIn, userId })
     setCompletionSummary(null)
     setFinalizationStage(null)
     setPhase(null)
@@ -228,7 +227,7 @@ export function useCompanionMissionController() {
     setErrorMsg(null)
     setDuration(null)
     setPendingGpsPointCount(null)
-  }, [isLoaded, isSignedIn, userId])
+  }
 
   const handleStartMobileMission = useCallback(async (actionId?: string, label = 'Action bénévole mobile') => {
     const ownerId = userId
@@ -275,7 +274,8 @@ export function useCompanionMissionController() {
     const operationId = beginOperation(userId)
     if (operationId < 0) return
     setErrorMsg(null)
-    setPhase(owned(userId, 'requesting'))
+    setMission(null)
+    setPhase(null)
     setRestoreAttempt((attempt) => attempt + 1)
   }, [beginOperation, callbackIdentityVersion, isCurrentIdentity, userId])
 

@@ -35,34 +35,39 @@ export function ActionJoinScreen({ onSessionExpired, onStartAction }: ActionJoin
   const [future, setFuture] = useState<MobileActionItem[]>([])
   const [past, setPast] = useState<MobileActionItem[]>([])
   const [invitations, setInvitations] = useState<MobileInvitation[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
+  const [loadedQuery, setLoadedQuery] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [selected, setSelected] = useState<MobileActionItem | null>(null)
   const [review, setReview] = useState<{ actionId: string; requests: MobileActionReviewItem[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const refresh = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const payload = await loadMobileActions({ view: 'all', query })
+  const load = useCallback((isActive: () => boolean = () => true) => loadMobileActions({ view: 'all', query })
+    .then(payload => {
+      if (!isActive()) return
+      setError(null)
       setFuture(payload.future)
       setPast(payload.past)
       setInvitations(payload.invitations)
-    } catch (loadError) {
-      if ((loadError as { status?: number }).status === 401) {
-        onSessionExpired()
-      } else {
-        setError(loadError instanceof Error ? loadError.message : 'Les actions sont temporairement indisponibles.')
-      }
-    } finally {
-      setLoading(false)
-    }
-  }, [onSessionExpired, query])
+    })
+    .catch((loadError: unknown) => {
+      if (!isActive()) return
+      if ((loadError as { status?: number }).status === 401) onSessionExpired()
+      else setError(loadError instanceof Error ? loadError.message : 'Les actions sont temporairement indisponibles.')
+    })
+    .finally(() => { if (isActive()) { setLoadedQuery(query); setLoading(false) } }), [onSessionExpired, query])
+
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    await load()
+  }, [load])
 
   useEffect(() => {
-    void refresh().catch(() => undefined)
-  }, [refresh])
+    let active = true
+    void load(() => active)
+    return () => { active = false }
+  }, [load])
 
   const items = useMemo(() => (tab === 'future' ? future : past), [future, past, tab])
 
@@ -137,8 +142,8 @@ export function ActionJoinScreen({ onSessionExpired, onStartAction }: ActionJoin
 
       {invitations.length > 0 ? <InvitationPanel invitations={invitations} onDecision={(id, decision) => void runMutation(`invitation-${id}`, () => respondToInvitation(id, decision), decision === 'accept' ? 'Invitation acceptée.' : 'Invitation refusée.')} /> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {loading ? <ActivityIndicator color="#34d399" style={styles.loader} /> : null}
-      {!loading && items.length === 0 ? <Text style={styles.empty}>Aucune action ne correspond à votre recherche.</Text> : null}
+      {(loading || loadedQuery !== query) ? <ActivityIndicator color="#34d399" style={styles.loader} /> : null}
+      {!loading && loadedQuery === query && items.length === 0 ? <Text style={styles.empty}>Aucune action ne correspond à votre recherche.</Text> : null}
 
       {items.map((item) => (
         <ActionCard
@@ -202,7 +207,7 @@ function InvitationPanel({ invitations, onDecision }: { invitations: MobileInvit
 function DetailPanel({ item, onClose }: { item: MobileActionItem; onClose: () => void }) {
   const [roles, setRoles] = useState<MobileFieldRoleState | null>(null)
   const [roleUserId, setRoleUserId] = useState<string | null>(null)
-  const [selectedRoles, setSelectedRoles] = useState<string[]>([])
+  const [roleDraft, setRoleDraft] = useState<{ source: MobileFieldRoleState; userId: string; values: string[] } | null>(null)
   const [roleBusy, setRoleBusy] = useState(false)
   const [roleError, setRoleError] = useState<string | null>(null)
   const [successorUserId, setSuccessorUserId] = useState('')
@@ -214,15 +219,19 @@ function DetailPanel({ item, onClose }: { item: MobileActionItem; onClose: () =>
       setRoles(result)
       const firstUserId = result.confirmedParticipants[0]?.userId ?? null
       setRoleUserId(firstUserId)
-      setSelectedRoles(result.assignments.filter((assignment) => assignment.user_id === firstUserId && assignment.assignment_status === 'active').map((assignment) => assignment.role_code))
     }).catch((reason) => { if (active) setRoleError(reason instanceof Error ? reason.message : 'Les responsabilités sont indisponibles.') })
     return () => { active = false }
   }, [item.id])
 
-  useEffect(() => {
+  const selectedRoles = roleDraft && roleDraft.source === roles && roleDraft.userId === roleUserId
+    ? roleDraft.values
+    : roles?.assignments.filter(assignment => assignment.user_id === roleUserId && assignment.assignment_status === 'active').map(assignment => assignment.role_code) ?? []
+
+  function toggleRole(code: string) {
     if (!roles || !roleUserId) return
-    setSelectedRoles(roles.assignments.filter((assignment) => assignment.user_id === roleUserId && assignment.assignment_status === 'active').map((assignment) => assignment.role_code))
-  }, [roleUserId, roles])
+    const values = selectedRoles.includes(code) ? selectedRoles.filter(value => value !== code) : [...selectedRoles, code]
+    setRoleDraft({ source: roles, userId: roleUserId, values })
+  }
 
   function saveRoles(): void {
     if (!roles || !roleUserId) return
@@ -264,7 +273,7 @@ function DetailPanel({ item, onClose }: { item: MobileActionItem; onClose: () =>
       .finally(() => setRoleBusy(false))
   }
 
-  return <View style={styles.detail}><View style={styles.cardHeader}><Text style={styles.sectionTitle}>Détail</Text><TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer le détail" style={styles.closeButton}><Ionicons name="close" size={22} color="#94a3b8" /></TouchableOpacity></View><Text style={styles.bodyText}>{item.actionTitle ?? item.location_label}</Text><Text style={styles.cardMeta}>Rendez-vous : {item.location_label}</Text><Text style={styles.cardMeta}>Date : {item.action_date}</Text>{item.participationStatus === "confirmed" && (item.actionPhase ?? item.contract?.metadata?.actionPhase) === "post_action_complete" ? <MobileCollectionPartChoice key={item.id} actionId={item.id} /> : null}{roles ? <View style={styles.rolesPanel}><Text style={styles.sectionTitle}>Responsabilités terrain</Text><Text style={styles.cardMeta}>Ces cartes concernent uniquement cette action et ne donnent aucun droit d’organisation.</Text>{roles.canManage && roles.confirmedParticipants.length > 1 ? <View style={styles.rolePeople}>{roles.confirmedParticipants.map((participant) => <TouchableOpacity key={participant.userId} onPress={() => setRoleUserId(participant.userId)} accessibilityRole="radio" accessibilityState={{ checked: roleUserId === participant.userId }} style={[styles.rolePerson, roleUserId === participant.userId && styles.rolePersonSelected]}><Text style={styles.rolePersonLabel}>{participant.displayName}</Text></TouchableOpacity>)}</View> : null}{roles.roleOptions.map((role) => { const selected = selectedRoles.includes(role.code); return <TouchableOpacity key={role.code} onPress={() => setSelectedRoles((current) => selected ? current.filter((code) => code !== role.code) : [...current, role.code])} style={[styles.roleCard, selected && styles.roleCardSelected]} accessibilityRole="checkbox" accessibilityState={{ checked: selected }}><Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={20} color={selected ? '#34d399' : '#64748b'} /><View style={{ flex: 1 }}><Text style={styles.roleLabel}>{role.label}</Text><Text style={styles.cardMeta}>{role.description}</Text></View></TouchableOpacity> })}<SmallButton label={roleBusy ? '...' : 'Enregistrer mes responsabilités'} disabled={roleBusy || !roleUserId} onPress={() => void saveRoles()} />{roles.canProposeTransfer && roles.organizers.some((organizer) => !organizer.isPrimary) ? <View style={styles.transferPanel}><Text style={styles.cardMeta}>Transfert explicite du primaire</Text><View style={styles.cardActions}>{roles.organizers.filter((organizer) => !organizer.isPrimary).map((organizer) => <SmallButton key={organizer.userId} label={successorUserId === organizer.userId ? `Successeur : ${organizer.displayName}` : organizer.displayName} disabled={roleBusy} onPress={() => setSuccessorUserId(organizer.userId)} secondary={successorUserId !== organizer.userId} />)}</View><SmallButton label="Proposer le transfert" disabled={roleBusy || !successorUserId} onPress={() => void proposeTransfer()} /></View> : null}{roles.transferProposals.map((proposal) => <View key={proposal.id} style={styles.transferPanel}><Text style={styles.cardMeta}>Transfert vers {proposal.successor_user_id} — {proposal.status}</Text><View style={styles.cardActions}>{proposal.status === 'pending' && proposal.successor_user_id === roles.currentUserId ? <SmallButton label="Accepter" disabled={roleBusy} onPress={() => void respondTransfer(proposal, 'accept')} /> : null}{proposal.status === 'pending' && (roles.canRejectTransfer || proposal.successor_user_id === roles.currentUserId) ? <SmallButton label="Refuser" disabled={roleBusy} onPress={() => void respondTransfer(proposal, 'reject')} secondary /> : null}</View></View>)}{roleError ? <Text style={styles.error}>{roleError}</Text> : null}</View> : roleError ? <Text style={styles.error}>{roleError}</Text> : <ActivityIndicator color="#34d399" style={styles.loader} />}</View>
+  return <View style={styles.detail}><View style={styles.cardHeader}><Text style={styles.sectionTitle}>Détail</Text><TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Fermer le détail" style={styles.closeButton}><Ionicons name="close" size={22} color="#94a3b8" /></TouchableOpacity></View><Text style={styles.bodyText}>{item.actionTitle ?? item.location_label}</Text><Text style={styles.cardMeta}>Rendez-vous : {item.location_label}</Text><Text style={styles.cardMeta}>Date : {item.action_date}</Text>{item.participationStatus === "confirmed" && (item.actionPhase ?? item.contract?.metadata?.actionPhase) === "post_action_complete" ? <MobileCollectionPartChoice key={item.id} actionId={item.id} /> : null}{roles ? <View style={styles.rolesPanel}><Text style={styles.sectionTitle}>Responsabilités terrain</Text><Text style={styles.cardMeta}>Ces cartes concernent uniquement cette action et ne donnent aucun droit d’organisation.</Text>{roles.canManage && roles.confirmedParticipants.length > 1 ? <View style={styles.rolePeople}>{roles.confirmedParticipants.map((participant) => <TouchableOpacity key={participant.userId} onPress={() => { setRoleDraft(null); setRoleUserId(participant.userId) }} accessibilityRole="radio" accessibilityState={{ checked: roleUserId === participant.userId }} style={[styles.rolePerson, roleUserId === participant.userId && styles.rolePersonSelected]}><Text style={styles.rolePersonLabel}>{participant.displayName}</Text></TouchableOpacity>)}</View> : null}{roles.roleOptions.map((role) => { const selected = selectedRoles.includes(role.code); return <TouchableOpacity key={role.code} onPress={() => toggleRole(role.code)} style={[styles.roleCard, selected && styles.roleCardSelected]} accessibilityRole="checkbox" accessibilityState={{ checked: selected }}><Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={20} color={selected ? '#34d399' : '#64748b'} /><View style={{ flex: 1 }}><Text style={styles.roleLabel}>{role.label}</Text><Text style={styles.cardMeta}>{role.description}</Text></View></TouchableOpacity> })}<SmallButton label={roleBusy ? '...' : 'Enregistrer mes responsabilités'} disabled={roleBusy || !roleUserId} onPress={() => void saveRoles()} />{roles.canProposeTransfer && roles.organizers.some((organizer) => !organizer.isPrimary) ? <View style={styles.transferPanel}><Text style={styles.cardMeta}>Transfert explicite du primaire</Text><View style={styles.cardActions}>{roles.organizers.filter((organizer) => !organizer.isPrimary).map((organizer) => <SmallButton key={organizer.userId} label={successorUserId === organizer.userId ? `Successeur : ${organizer.displayName}` : organizer.displayName} disabled={roleBusy} onPress={() => setSuccessorUserId(organizer.userId)} secondary={successorUserId !== organizer.userId} />)}</View><SmallButton label="Proposer le transfert" disabled={roleBusy || !successorUserId} onPress={() => void proposeTransfer()} /></View> : null}{roles.transferProposals.map((proposal) => <View key={proposal.id} style={styles.transferPanel}><Text style={styles.cardMeta}>Transfert vers {proposal.successor_user_id} — {proposal.status}</Text><View style={styles.cardActions}>{proposal.status === 'pending' && proposal.successor_user_id === roles.currentUserId ? <SmallButton label="Accepter" disabled={roleBusy} onPress={() => void respondTransfer(proposal, 'accept')} /> : null}{proposal.status === 'pending' && (roles.canRejectTransfer || proposal.successor_user_id === roles.currentUserId) ? <SmallButton label="Refuser" disabled={roleBusy} onPress={() => void respondTransfer(proposal, 'reject')} secondary /> : null}</View></View>)}{roleError ? <Text style={styles.error}>{roleError}</Text> : null}</View> : roleError ? <Text style={styles.error}>{roleError}</Text> : <ActivityIndicator color="#34d399" style={styles.loader} />}</View>
 }
 
 function ReviewPanel({ review, busy, onClose, onDecision }: { review: { actionId: string; requests: MobileActionReviewItem[] }; busy: boolean; onClose: () => void; onDecision: (request: MobileActionReviewItem) => void }) {

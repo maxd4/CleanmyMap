@@ -50,6 +50,7 @@ vi.mock('../features/actions/mobile-actions-service', () => ({
   isMobileOrganizerType: (value: unknown) => ['spontaneous', 'company', 'association', 'student_association', 'collective', 'other', 'school', 'local_authority'].includes(value as string),
   createMobileAction: state.createMobileAction,
   updateMobileAction: state.updateMobileAction,
+  loadMobileActionFormalities: vi.fn().mockRejectedValue(new Error('Formalités indisponibles.')),
   loadMobileActionEditor: state.loadMobileActionEditor,
   loadMobileActionDay: state.loadMobileActionDay,
   publishMobileAction: state.publishMobileAction,

@@ -227,6 +227,30 @@ describe('mobile action join runtime', () => {
     expect(second.renderer.root.findAll((node) => textContent(node).includes('Aucune action'))).not.toHaveLength(0)
   })
 
+  it('discards unsaved role changes when switching participants', async () => {
+    const roles = {
+      status: 'ok', actionId: 'future-1', canManage: true, currentUserId: 'user-a',
+      roleOptions: [{ code: 'safety', label: 'Sécurité', description: 'Accueil et sécurité du groupe.' }],
+      assignments: [{ user_id: 'user-a', role_code: 'safety', assignment_status: 'active' }],
+      confirmedParticipants: [{ userId: 'user-a', displayName: 'Ada' }, { userId: 'user-b', displayName: 'Bob' }],
+      organizers: [], transferProposals: [],
+    }
+    state.loadMobileActionFieldRoles.mockResolvedValue(roles)
+    const { renderer } = await renderScreen()
+    await act(async () => { await callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Voir le détail de Nettoyage du parc' }), 'onPress'); await settle() })
+    const role = () => renderer.root.findAll(node => String(node.type) === 'TouchableOpacity' && node.props.accessibilityRole === 'checkbox')[0]
+    const participant = (name: string) => renderer.root.findAll(node => String(node.type) === 'TouchableOpacity' && node.props.accessibilityRole === 'radio' && textContent(node).includes(name))[0]
+    expect(role().props.accessibilityState.checked).toBe(true)
+    await act(async () => { callTestHandler(role(), 'onPress') })
+    expect(role().props.accessibilityState.checked).toBe(false)
+    await act(async () => { callTestHandler(participant('Bob'), 'onPress') })
+    expect(role().props.accessibilityState.checked).toBe(false)
+    await act(async () => { callTestHandler(participant('Ada'), 'onPress') })
+    expect(role().props.accessibilityState.checked).toBe(true)
+    await act(async () => { callTestHandler(findButton(renderer, 'Enregistrer mes responsabilités'), 'onPress'); await settle() })
+    expect(state.updateMobileActionFieldRoles).toHaveBeenCalledWith('future-1', 'user-a', ['safety'])
+  })
+
   it('renders field responsibilities, saves assignments and handles explicit transfer decisions', async () => {
     const roles = {
       status: 'ok', actionId: 'future-1', canManage: true, canProposeTransfer: true, canRejectTransfer: true, currentUserId: 'user-a',

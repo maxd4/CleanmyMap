@@ -19,8 +19,6 @@ function Track({ ownerId, missionId }: { ownerId: string; missionId: string }) {
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let active = true
-    setError(null)
-    setData(null)
     void loadCompletedMissionTrack(ownerId, missionId).then(result => {
       if (active) setData(result)
     }).catch(reason => {
@@ -31,7 +29,7 @@ function Track({ ownerId, missionId }: { ownerId: string; missionId: string }) {
 
   if (error) return <View style={styles.root}>
     <Text accessibilityRole="alert" style={styles.error}>{error}</Text>
-    <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={() => setAttempt(value => value + 1)}><Text style={styles.buttonLabel}>Réessayer</Text></TouchableOpacity>
+    <TouchableOpacity accessibilityRole="button" style={styles.button} onPress={() => { setError(null); setData(null); setAttempt(value => value + 1) }}><Text style={styles.buttonLabel}>Réessayer</Text></TouchableOpacity>
   </View>
   if (!data) return <ActivityIndicator color="#34d399" accessibilityLabel="Chargement du tracé" />
   return <View style={styles.root}>

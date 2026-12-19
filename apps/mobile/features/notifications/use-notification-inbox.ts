@@ -10,12 +10,7 @@ export function useNotificationInbox(ownerId: string) {
   const generation = useRef(0)
   const lock = useRef(false)
   const rows = useRef<InboxNotification[]>([])
-  const load = useCallback(async (cursor: InboxCursor | null) => {
-    if (lock.current) return
-    lock.current = true
-    const operation = ++generation.current
-    setBusy(true)
-    setError(null)
+  const fetchPage = useCallback(async (cursor: InboxCursor | null, operation: number) => {
     try {
       const page = await loadNotificationInbox(ownerId, cursor)
       if (operation !== generation.current) return
@@ -30,13 +25,31 @@ export function useNotificationInbox(ownerId: string) {
     }
   }, [ownerId])
 
-  useEffect(() => {
-    rows.current = []
+  const load = useCallback(async (cursor: InboxCursor | null) => {
+    if (lock.current) return
+    lock.current = true
+    const operation = ++generation.current
+    setBusy(true)
+    setError(null)
+    await fetchPage(cursor, operation)
+  }, [fetchPage])
+
+  const [previousOwner, setPreviousOwner] = useState(ownerId)
+  if (previousOwner !== ownerId) {
+    setPreviousOwner(ownerId)
     setNotifications([])
     setNextCursor(null)
-    void load(null)
+    setBusy(true)
+    setError(null)
+  }
+
+  useEffect(() => {
+    rows.current = []
+    lock.current = true
+    const operation = ++generation.current
+    void fetchPage(null, operation)
     return () => { generation.current += 1; lock.current = false }
-  }, [load])
+  }, [fetchPage])
 
   async function markRead(id: string) {
     if (lock.current || !rows.current.some(row => row.id === id && row.read_at === null)) return

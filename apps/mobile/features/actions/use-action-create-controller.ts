@@ -197,6 +197,7 @@ function useActionCreatePersistence({
   clientRequestId,
   pendingOrganizerOrigin,
   setPendingOrganizerOrigin,
+  resetPendingOrganizerOrigin,
   setDraft,
   setActionId,
   setSection,
@@ -212,6 +213,7 @@ function useActionCreatePersistence({
   clientRequestId: string
   pendingOrganizerOrigin: PendingOrganizerOrigin | null
   setPendingOrganizerOrigin: (origin: PendingOrganizerOrigin | null) => void
+  resetPendingOrganizerOrigin: React.Dispatch<React.SetStateAction<PendingOrganizerOrigin | null>>
   setDraft: React.Dispatch<React.SetStateAction<Draft>>
   setActionId: React.Dispatch<React.SetStateAction<string | null>>
   setSection: React.Dispatch<React.SetStateAction<Section>>
@@ -225,10 +227,9 @@ function useActionCreatePersistence({
   const [draftReadAttempt, setDraftReadAttempt] = useState(0)
   const [draftReadError, setDraftReadError] = useState(false)
   const [draftWriteError, setDraftWriteError] = useState(false)
-  useEffect(() => {
-    let active = true
-    let readSucceeded = false
-    const scopedKey = ownerScopedStorageKey(ownerId)
+  const [previousScope, setPreviousScope] = useState({ ownerId, draftReadAttempt })
+  if (previousScope.ownerId !== ownerId || previousScope.draftReadAttempt !== draftReadAttempt) {
+    setPreviousScope({ ownerId, draftReadAttempt })
     setDraftHydrated(false)
     setHydratedOwnerId(null)
     setDraftReadError(false)
@@ -238,7 +239,13 @@ function useActionCreatePersistence({
     setSection('essentiel')
     setPublished(false)
     setClientRequestId(createLocalIdentifier('action-create'))
-    setPendingOrganizerOrigin(null)
+    resetPendingOrganizerOrigin(null)
+  }
+
+  useEffect(() => {
+    let active = true
+    let readSucceeded = false
+    const scopedKey = ownerScopedStorageKey(ownerId)
 
     if (!scopedKey) return () => { active = false }
     const sessionAtHydration = invalidateSession(sessionRef, ownerId as string)
@@ -279,15 +286,16 @@ function useActionCreatePersistence({
     const sessionAtStart = captureSession(sessionRef)
     if (!sessionAtStart) return
     let active = true
-    setDraftWriteError(false)
     const storedValue = serializeStoredDraft(ownerId, { draft, actionId, section, published, clientRequestId, pendingOrganizerOrigin })
-    void queueDraftWrite(scopedKey, storedValue, () => active && isCurrentSession(sessionRef, sessionAtStart) && hydratedOwnerId === sessionAtStart.ownerId).catch(() => {
+    void queueDraftWrite(scopedKey, storedValue, () => active && isCurrentSession(sessionRef, sessionAtStart) && hydratedOwnerId === sessionAtStart.ownerId).then(() => {
+      if (active && isCurrentSession(sessionRef, sessionAtStart)) setDraftWriteError(false)
+    }, () => {
       if (active && isCurrentSession(sessionRef, sessionAtStart)) setDraftWriteError(true)
     })
     return () => { active = false }
   }, [actionId, clientRequestId, draft, draftHydrated, hydratedOwnerId, ownerId, pendingOrganizerOrigin, published, section, sessionRef])
 
-  return { draftHydrated, hydratedOwnerId, draftReadError, draftWriteError, retryDraftRead: () => setDraftReadAttempt((attempt) => attempt + 1) }
+  return { draftHydrated, hydratedOwnerId, draftReadError, draftWriteError, retryDraftRead: () => { setPendingOrganizerOrigin(null); setDraftReadAttempt((attempt) => attempt + 1) } }
 }
 
 function splitTokens(value: string): string[] {
@@ -408,24 +416,23 @@ function useActionCreateMutations({
   const briefingContextRef = useRef({ ownerId, actionId })
   const briefingGenerationRef = useRef(0)
   const [briefingGeneration, setBriefingGeneration] = useState(0)
-  useLayoutEffect(() => {
-    briefingContextRef.current = { ownerId, actionId }
-    const nextGeneration = briefingGenerationRef.current + 1
-    briefingGenerationRef.current = nextGeneration
-    setBriefingGeneration(nextGeneration)
+  const [previousScope, setPreviousScope] = useState({ ownerId, actionId })
+  if (previousScope.ownerId !== ownerId || previousScope.actionId !== actionId) {
+    setPreviousScope({ ownerId, actionId })
     setDayBriefing(null)
     setBriefingBusy(false)
     setBriefingFeedback(null)
+    if (previousScope.ownerId !== ownerId) {
+      setBusy(false)
+      setMessage(null)
+      setError(null)
+    }
+  }
+  useLayoutEffect(() => {
+    briefingContextRef.current = { ownerId, actionId }
+    briefingGenerationRef.current += 1
   }, [actionId, ownerId])
   const mutationsBlocked = !ownerId || !draftHydrated || draftReadError || busy || briefingBusy
-
-  useEffect(() => {
-    setBusy(false)
-    setBriefingBusy(false)
-    setMessage(null)
-    setError(null)
-    setBriefingFeedback(null)
-  }, [ownerId])
 
   function canMutate(sessionAtStart: SessionToken | null): boolean {
     return isCurrentSession(sessionRef, sessionAtStart)
@@ -592,9 +599,9 @@ export function useActionCreateController({ onSessionExpired, onStartAction }: A
     setPendingOrganizerOriginState(origin)
   }, [])
   useLayoutEffect(() => {
-    setPendingOrganizerOrigin(null)
-  }, [ownerId, setPendingOrganizerOrigin])
-  const persistence = useActionCreatePersistence({ draft, actionId, section, published, clientRequestId, pendingOrganizerOrigin, setPendingOrganizerOrigin, setDraft, setActionId, setSection, setPublished, setClientRequestId, ownerId, sessionRef })
+    autoPendingOrganizerRef.current = false
+  }, [ownerId])
+  const persistence = useActionCreatePersistence({ draft, actionId, section, published, clientRequestId, pendingOrganizerOrigin, setPendingOrganizerOrigin, resetPendingOrganizerOrigin: setPendingOrganizerOriginState, setDraft, setActionId, setSection, setPublished, setClientRequestId, ownerId, sessionRef })
   const ownerHydrated = Boolean(ownerId && persistence.draftHydrated && persistence.hydratedOwnerId === ownerId)
   const ownerSessionRef = useRef({ ownerId: null as string | null, hydrated: false })
   useLayoutEffect(() => {
