@@ -114,4 +114,67 @@ describe("reconciled collection distribution readers", () => {
     });
     await expect(readOrganizationCollectionDistribution("manager", org)).rejects.toBeInstanceOf(CollectionDistributionError);
   });
+
+  it("counts unique confirmed contributors across organized and coorganized actions", async () => {
+    const external = { ...sourceKnown.participants[0], decision: "organization" as const, organizationId: org };
+    const transferred = { ...sourceKnown, participants: [external, sourceKnown.participants[1]] };
+    mocks.reconcile.mockResolvedValue({
+      ids: [action1, action2, "unknown"],
+      views: [
+        { source: sourceKnown, revision: "a".repeat(32), organizationRole: "organizer", projection: projectCollectionDistribution(sourceKnown) },
+        { source: transferred, revision: "b".repeat(32), organizationRole: "coorganizer", projection: projectCollectionDistribution(transferred) },
+        { source: sourceUnknown, revision: "c".repeat(32), organizationRole: "organizer", projection: projectCollectionDistribution(sourceUnknown) },
+      ],
+      metrics: {
+        wasteKg: { assigned: 100, mobilized: 30, available: 70, known: 2, unknown: 1 },
+        butts: { assigned: 100, mobilized: 20, available: 80, known: 2, unknown: 1 },
+      },
+    });
+    const result = await readOrganizationCollectionDistribution("manager", org);
+    expect(result).toMatchObject({ actionCount: 3, organizedCount: 2, coorganizedCount: 1,
+      uniqueContributors: 2, participations: 4 });
+    expect(result.wasteKg).toMatchObject({ organized: null, coorganized: 100, effective: 100, known: 2, unknown: 1 });
+    expect(result.decisions).toEqual(expect.arrayContaining([
+      expect.objectContaining({ actionId: action2, participantId: "p1", expectedRevision: 1 }),
+    ]));
+  });
+
+  it("returns only positive confirmed personal history and preserves unknown metrics", async () => {
+    const collective = { ...sourceKnown, participants: [
+      { ...sourceKnown.participants[0], decision: "collective" as const },
+      sourceKnown.participants[1],
+    ] };
+    mocks.reconcile.mockResolvedValue({
+      ids: [action1, action2],
+      views: [
+        { source: collective, revision: "a".repeat(32), organizationRole: null, projection: projectCollectionDistribution(collective) },
+        { source: sourceUnknown, revision: "b".repeat(32), organizationRole: null, projection: projectCollectionDistribution(sourceUnknown) },
+      ],
+      metrics: {
+        wasteKg: { assigned: 0, mobilized: 0, available: 0, known: 1, unknown: 1 },
+        butts: { assigned: 0, mobilized: 0, available: 0, known: 1, unknown: 1 },
+      },
+    });
+    const result = await readPersonalCollectionDistribution("member");
+    expect(result.history).toEqual([{ actionId: action1, decision: "collective", organizationId: null, wasteKg: 30, butts: 40 }]);
+    expect(result.collectiveActionCount).toBe(1);
+    expect(result.wasteKg.historical).toBe(30);
+  });
+
+  it("propagates unexpected reconciliation errors and bounds organization decisions", async () => {
+    const error = new Error("storage unavailable");
+    mocks.reconcile.mockRejectedValueOnce(error);
+    await expect(readPersonalCollectionDistribution("member")).rejects.toBe(error);
+    mocks.reconcile.mockRejectedValueOnce(error);
+    await expect(readOrganizationCollectionDistribution("manager", org)).rejects.toBe(error);
+    const many = { ...sourceKnown, participants: Array.from({ length: 1001 }, (_, index) => ({
+      ...sourceKnown.participants[1], id: String(index),
+    })) };
+    mocks.reconcile.mockResolvedValue({
+      ids: [action1], views: [{ source: many, revision: "a".repeat(32), organizationRole: null,
+        projection: { wasteKg: { unassigned: null, organizations: new Map() }, butts: { unassigned: null, organizations: new Map() } } }],
+      metrics: { wasteKg: {}, butts: {} },
+    });
+    await expect(readOrganizationCollectionDistribution("manager", org)).rejects.toMatchObject({ status: 400 });
+  });
 });
