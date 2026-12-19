@@ -3,16 +3,17 @@ import { loadGamificationUserCounters } from "./counters";
 import type { GamificationLedgerEvent } from "./gamification-summary-loader";
 import { loadActionRowsForUser, loadCurrentValidatedActionIdsForUser } from "./progression-action-queries";
 import { projectUserProgressionStats } from "./progression-user-stats-projection";
-import type { UserProgressionStats } from "./progression-types";
+import type { ActionRow, UserProgressionStats } from "./progression-types";
 
 export async function loadUserProgressionStats(
   supabase: SupabaseClient,
   userId: string,
   options: {
     events?: readonly GamificationLedgerEvent[] | Promise<readonly GamificationLedgerEvent[]>;
+    actionRows?: Promise<ActionRow[]>;
   } = {},
 ): Promise<UserProgressionStats> {
-  const actionRowsPromise = loadActionRowsForUser(supabase, userId);
+  const actionRowsPromise = options.actionRows ?? loadActionRowsForUser(supabase, userId);
   const eventsPromise = options.events
     ? Promise.resolve(options.events)
     : supabase

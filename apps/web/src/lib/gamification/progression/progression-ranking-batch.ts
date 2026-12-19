@@ -3,7 +3,7 @@ import { ACTION_APPROVED_COLUMNS, isSpontaneousActionNotes } from "../progressio
 import type { CurrentLeaderboardBadgeCounts } from "./leaderboard-badges";
 import type { QuizLearningProgressRow } from "./quiz-learning-progression";
 import type { ActionRow } from "./progression-types";
-import { buildBadgeCounts, type LeaderboardEventRow, type ParticipantRow, type VisitedPlaceRow, type FormRow, type CleanPlaceRow, type GeometryContributionRow, type ProductFeedbackRow } from "./leaderboard-badge-projection";
+import { buildBadgeCounts, type LeaderboardEventRow, type ParticipantRow, type VisitedPlaceRow, type CleanPlaceRow, type GeometryContributionRow, type ProductFeedbackRow } from "./leaderboard-badge-projection";
 
 const BATCH_PAGE_SIZE = 1_000;
 const BATCH_ID_CHUNK_SIZE = 500;
@@ -136,13 +136,14 @@ async function loadProgressions(
 async function loadActionBatch(
   supabase: SupabaseClient,
   userIds: readonly string[],
-): Promise<{ rowsByUser: Map<string, ActionRow[]>; forms: FormRow[] }> {
-  if (userIds.length === 0) return { rowsByUser: new Map(), forms: [] };
+): Promise<{ rowsByUser: Map<string, ActionRow[]>; organizedIdsByUser: Map<string, Set<string>> }> {
+  if (userIds.length === 0) return { rowsByUser: new Map(), organizedIdsByUser: new Map() };
+  const actionColumns = `${ACTION_APPROVED_COLUMNS}, data_provenance, moderation_visibility`;
 
   const ownedRows = (await loadRows<ActionRow>(
     supabase,
     "actions",
-    ACTION_APPROVED_COLUMNS,
+    actionColumns,
     "created_by_clerk_id",
     userIds,
     ["created_by_clerk_id", "id"],
@@ -163,7 +164,7 @@ async function loadActionBatch(
     organizedRows = await loadRows<ActionRow>(
       supabase,
       "actions",
-      ACTION_APPROVED_COLUMNS,
+      actionColumns,
       "id",
       missingActionIds,
       ["id"],
@@ -172,6 +173,7 @@ async function loadActionBatch(
 
   const rowsById = new Map([...ownedRows, ...organizedRows].map((row) => [row.id, row]));
   const userRows = new Map<string, ActionRow[]>();
+  const organizedIdsByUser = new Map<string, Set<string>>();
   const append = (userId: string, row: ActionRow) => {
     const rows = userRows.get(userId) ?? [];
     if (!rows.some((candidate) => candidate.id === row.id)) rows.push(row);
@@ -182,16 +184,15 @@ async function loadActionBatch(
   }
   for (const organizer of organizerRows) {
     if (organizer.organizer_clerk_id && organizer.action_id) {
+      const ids = organizedIdsByUser.get(organizer.organizer_clerk_id) ?? new Set<string>();
+      ids.add(organizer.action_id);
+      organizedIdsByUser.set(organizer.organizer_clerk_id, ids);
       const row = rowsById.get(organizer.action_id);
       if (row) append(organizer.organizer_clerk_id, row);
     }
   }
 
-  const actionIds = [...rowsById.keys()];
-  const forms = actionIds.length === 0
-    ? []
-    : await loadRows<FormRow>(supabase, "forms", "action_id, status, validated_by_admin, is_duplicate, is_deleted, is_test", "action_id", actionIds, ["action_id", "id"]);
-  return { rowsByUser: userRows, forms };
+  return { rowsByUser: userRows, organizedIdsByUser };
 }
 
 function groupByUser<T>(rows: readonly T[], key: (row: T) => string | null | undefined): Map<string, T[]> {
@@ -230,6 +231,12 @@ export async function loadLeaderboardBatchData(supabase: SupabaseClient): Promis
   const cleanPlacesByUser = groupByUser(cleanPlaces, (row) => row.user_id);
   const geometryContributionsByUser = groupByUser(geometryContributions, (row) => row.contributor_clerk_id);
   const feedbackByUser = groupByUser(feedback, (row) => row.submitted_by_user_id);
-  const badgeCounts = buildBadgeCounts(userIds, { eventsByUser, participantsByUser, visitedByUser, quizByUser, cleanPlacesByUser, rowsByUser: actionBatch.rowsByUser, geometryContributionsByUser, feedbackByUser }, actionBatch.forms);
+  const actionsById = new Map([...actionBatch.rowsByUser.values()].flat().map((row) => [row.id, row]));
+  const relatedIds = [...new Set([
+    ...participants.map((row) => row.action_id), ...geometryContributions.map((row) => row.action_id),
+  ].filter((id): id is string => Boolean(id) && !actionsById.has(id!)))];
+  const relatedActions = await loadRows<ActionRow>(supabase, "actions", `${ACTION_APPROVED_COLUMNS}, data_provenance, moderation_visibility`, "id", relatedIds, ["id"]);
+  for (const row of relatedActions) actionsById.set(row.id, row);
+  const badgeCounts = buildBadgeCounts(userIds, { eventsByUser, participantsByUser, visitedByUser, quizByUser, cleanPlacesByUser, rowsByUser: actionBatch.rowsByUser, geometryContributionsByUser, feedbackByUser, actionsById, organizedIdsByUser: actionBatch.organizedIdsByUser });
   return { profiles, progressions, badgeCounts };
 }

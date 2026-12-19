@@ -80,6 +80,38 @@ function createProgressionStatsSupabase(
 }
 
 describe("loadUserProgressionStats", () => {
+  it("reuses supplied action rows and ledger events without querying the ledger again", async () => {
+    const supabase = createProgressionStatsSupabase([], 0);
+    const from = vi.spyOn(supabase, "from");
+    const stats = await loadUserProgressionStats(supabase, "user-1", {
+      actionRows: Promise.resolve([]),
+      events: Promise.resolve([]),
+    });
+
+    expect(stats.verifiedContributions).toBe(0);
+    expect(from.mock.calls.map(([table]) => table)).not.toContain("progression_events");
+  });
+
+  it("propagates ledger and participation query failures", async () => {
+    for (const failedTable of ["progression_events", "action_participants"]) {
+      const base = createProgressionStatsSupabase([], 0);
+      const failedResult = { data: null, error: { message: `${failedTable} unavailable` } };
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        limit: async () => failedResult,
+      };
+      const supabase = {
+        ...base,
+        from: (table: string) => table === failedTable ? chain : base.from(table),
+      } as unknown as SupabaseClient;
+
+      await expect(loadUserProgressionStats(supabase, "user-1", {
+        actionRows: Promise.resolve([]),
+      })).rejects.toThrow(`${failedTable} unavailable`);
+    }
+  });
+
   it("uses the Supabase aggregate for participation counts", async () => {
     const supabase = createProgressionStatsSupabase([], 3);
 

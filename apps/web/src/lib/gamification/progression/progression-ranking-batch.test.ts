@@ -1,6 +1,7 @@
 import { appendActionMetadataToNotes } from "@/lib/actions/metadata";
 import { describe, expect, it, vi } from "vitest";
 import { buildEconomyProgressionFacts } from "./gamification-catalog-progression-facts";
+import { buildEconomyFacts, ECONOMY_GLOBAL_FAMILIES, type EconomyProof } from "./economy-facts";
 import { loadActionRowsForUser } from "../progression-data";
 import { buildIndividualLeaderboardCandidates } from "./progression-ranking";
 import { loadLeaderboardBatchData } from "./progression-ranking-batch";
@@ -145,6 +146,8 @@ function buildAction(
     status: "approved",
     notes: appendActionMetadataToNotes("Action de test", { associationName }),
     action_phase: "post_action_complete",
+    data_provenance: "real",
+    moderation_visibility: "visible",
     preparation_data: null,
     published_at: `${date}T10:00:00.000Z`,
   };
@@ -163,76 +166,75 @@ function buildValidatedForm(actionId: string): FixtureRow {
 }
 
 describe("batch user leaderboard source", () => {
-  it("counts only eligible forms when one action has mixed form states", async () => {
+  it("projects qualified terrain union, deduplicating roles and months across shared actions", async () => {
     const fixture = emptyFixture();
-    fixture.profiles = [buildProfile("user-1")];
-    fixture.actions = [buildAction("action-mixed", "user-1", "2026-01-10", "Action spontanée", "association")];
-    fixture.forms = [
-      buildValidatedForm("action-mixed"),
-      { ...buildValidatedForm("action-mixed"), id: "form-mixed-draft", status: "draft" },
-      { ...buildValidatedForm("action-mixed"), id: "form-mixed-duplicate", is_duplicate: true },
-      { ...buildValidatedForm("action-mixed"), id: "form-mixed-deleted", is_deleted: true },
-      { ...buildValidatedForm("action-mixed"), id: "form-mixed-test", is_test: true },
-    ];
-    const { supabase } = buildBatchSupabase(fixture);
-    const economyFactsMock = vi.mocked(buildEconomyProgressionFacts);
-
-    economyFactsMock.mockClear();
-    const batch = await loadLeaderboardBatchData(supabase as never);
-
-    expect(economyFactsMock.mock.calls).toHaveLength(1);
-    expect(economyFactsMock.mock.calls[0]?.[0].progressions.find((p) => p.family === "organisation")?.count).toBe(1);
-    expect(batch.badgeCounts.has("user-1")).toBe(true);
-  });
-
-  it("indexes eligible forms once while preserving per-form cardinality and shared ownership", async () => {
-    const fixture = emptyFixture();
-    fixture.profiles = [buildProfile("user-1"), buildProfile("user-2"), buildProfile("user-3")];
+    fixture.profiles = [buildProfile("user-1"), buildProfile("user-2")];
     fixture.actions = [
-      buildAction("action-shared", "user-1", "2026-01-10", "Action spontanée", "association"),
-      buildAction("action-invalid", "user-1", "2026-02-10", "Action spontanée", "association"),
-      buildAction("action-none", "user-3", "2026-03-10", "Action spontanée", "association"),
+      buildAction("shared", "user-2", "2026-01-10", "Terrain", "association"),
+      buildAction("january", "other", "2026-01-20", "Terrain", "association"),
+      buildAction("february", "other", "2026-02-10", "Terrain", "association"),
+      { ...buildAction("hidden", "other", "2026-03-10", "Terrain", "association"), moderation_visibility: "hidden" },
+      { ...buildAction("unfinished", "other", "2026-04-10", "Terrain", "association"), action_phase: "pre_action" },
+      { ...buildAction("demo", "other", "2026-05-10", "Terrain", "association"), data_provenance: "demo" },
+      { ...buildAction("pending", "other", "2026-06-10", "Terrain", "association"), status: "pending" },
     ];
-    fixture.action_organizers = [{ id: "organizer-shared", action_id: "action-shared", organizer_clerk_id: "user-2" }];
-    fixture.forms = [
-      buildValidatedForm("action-shared"),
-      { ...buildValidatedForm("action-shared"), id: "form-shared-2" },
-      { ...buildValidatedForm("action-invalid"), id: "form-draft", status: "draft" },
-      { ...buildValidatedForm("action-invalid"), id: "form-deleted-status", status: "deleted" },
-      { ...buildValidatedForm("action-invalid"), id: "form-incomplete", status: "incomplete" },
-      { ...buildValidatedForm("action-invalid"), id: "form-unvalidated", validated_by_admin: false },
-      { ...buildValidatedForm("action-invalid"), id: "form-duplicate", is_duplicate: true },
-      { ...buildValidatedForm("action-invalid"), id: "form-deleted-flag", is_deleted: true },
-      { ...buildValidatedForm("action-invalid"), id: "form-test", is_test: true },
-      { ...buildValidatedForm("action-none"), id: "form-none-draft", status: "draft" },
+    fixture.action_organizers = [
+      { id: "org-1", action_id: "shared", organizer_clerk_id: "user-1" },
+      { id: "org-2", action_id: "shared", organizer_clerk_id: "user-2" },
     ];
-    const { supabase } = buildBatchSupabase(fixture);
-    const economyFactsMock = vi.mocked(buildEconomyProgressionFacts);
-
-    economyFactsMock.mockClear();
+    fixture.action_participants = ["shared", "january", "february", "hidden", "unfinished", "demo", "pending"].map((action_id, index) => ({
+      id: `p-${index}`, user_id: "user-1", action_id, participation_status: "confirmed",
+    }));
+    fixture.action_geometry_contributions = ["shared", "january", "hidden", "unfinished", "demo", "pending"].flatMap((action_id) => [
+      { contributor_clerk_id: "user-1", action_id, validation_state: "accepted" },
+      { contributor_clerk_id: "user-1", action_id, validation_state: "accepted" },
+    ]);
+    const { supabase, calls } = buildBatchSupabase(fixture);
+    const project = vi.mocked(buildEconomyProgressionFacts);
+    project.mockClear();
     await loadLeaderboardBatchData(supabase as never);
-
-    expect(economyFactsMock.mock.calls.map(([projection]) => projection.progressions.find((p) => p.family === "organisation")?.count)).toEqual([1, 1, 0]);
+    const projections = project.mock.calls.map(([projection]) => Object.fromEntries(projection.progressions.map((row) => [row.family, row.count])));
+    expect(projections[0]).toMatchObject({ participation: 3, organisation: 1, cartography: 2, regularity: 2 });
+    expect(projections[1]).toMatchObject({ participation: 0, organisation: 1, cartography: 0, regularity: 1 });
+    const terrainProof = (family: EconomyProof["family"], actionId: string, occurredOn: string): EconomyProof => ({
+      ownerId: "user-1", family, sourceId: `${family}:${actionId}`, actionId, occurredOn,
+      ...(family === "organisation" ? { organizerCount: 2 } : {}),
+    });
+    const canonical = buildEconomyFacts("user-1", {
+      ownerId: "user-1", completeFamilies: ECONOMY_GLOBAL_FAMILIES.filter((family) => family !== "learning" && family !== "moderation"),
+      disabledFamilies: ["learning", "moderation"], proofs: [
+        terrainProof("participation", "shared", "2026-01-10"), terrainProof("organisation", "shared", "2026-01-10"),
+        terrainProof("participation", "january", "2026-01-20"), terrainProof("participation", "february", "2026-02-10"),
+        terrainProof("cartography", "shared", "2026-01-10"), terrainProof("cartography", "january", "2026-01-20"),
+      ],
+    });
+    const projected = project.mock.calls[0]?.[0];
+    const families = ["participation", "organisation", "cartography", "regularity"];
+    expect(projected?.progressions.filter((row) => families.includes(row.family)))
+      .toEqual(canonical.progressions.filter((row) => families.includes(row.family))
+        .map(({ family, count, reached, next }) => ({ family, count, reached, next })));
+    const catalogFacts = buildEconomyProgressionFacts(canonical);
+    const rankingFacts = projected ? buildEconomyProgressionFacts(projected) : {};
+    for (const family of ["participation", "organisation", "cartography", "regularity"] as const) {
+      expect(rankingFacts[family]).toEqual(catalogFacts[family]);
+    }
+    expect(calls.filter((call) => call.table === "actions").length).toBeLessThanOrEqual(3);
+    expect(calls.some((call) => call.table === "forms")).toBe(false);
   });
 
-  it("keeps the indexed form count bounded for a large deterministic batch", async () => {
+  it("keeps projection work bounded for a large deterministic batch", async () => {
     const fixture = emptyFixture();
     fixture.profiles = Array.from({ length: 1001 }, (_, index) => buildProfile(`user-${index}`));
     fixture.actions = fixture.profiles.map((profile, index) =>
-      buildAction(`action-${index}`, String(profile.id), "2026-01-10", "Action spontanée", "spontaneous"),
-    );
-    fixture.forms = fixture.actions.flatMap((action) => [
-      buildValidatedForm(String(action.id)),
-      { ...buildValidatedForm(String(action.id)), id: `form-${action.id}-2` },
-    ]);
-    const { supabase } = buildBatchSupabase(fixture);
-    const economyFactsMock = vi.mocked(buildEconomyProgressionFacts);
-
-    economyFactsMock.mockClear();
+      buildAction(`action-${index}`, String(profile.id), "2026-01-10", "Terrain", "spontaneous"));
+    fixture.action_organizers = fixture.actions.map((action) => ({ id: `org-${action.id}`, action_id: action.id, organizer_clerk_id: action.created_by_clerk_id }));
+    const { supabase, calls } = buildBatchSupabase(fixture);
+    const project = vi.mocked(buildEconomyProgressionFacts);
+    project.mockClear();
     await loadLeaderboardBatchData(supabase as never);
-
-    expect(economyFactsMock).toHaveBeenCalledTimes(1001);
-    expect(economyFactsMock.mock.calls.every(([projection]) => projection.progressions.find((p) => p.family === "organisation")?.count === 1)).toBe(true);
+    expect(project).toHaveBeenCalledTimes(1001);
+    expect(project.mock.calls.every(([p]) => p.progressions.find((row) => row.family === "organisation")?.count === 1)).toBe(true);
+    expect(calls.filter((call) => call.table === "action_organizers")).toHaveLength(3);
   });
 
   it("keeps database reads paged and never loads a catalog per user", async () => {
@@ -282,12 +284,12 @@ describe("batch user leaderboard source", () => {
 
     const callCountBeforeBatch = calls.length;
     const batch = await loadLeaderboardBatchData(supabase as never);
-    expect(batch.badgeCounts.get("user-1")).toEqual({ badgeTotal: 7, gradeCount: 5, oneShotCount: 2 });
+    expect(batch.badgeCounts.get("user-1")).toEqual({ badgeTotal: 5, gradeCount: 3, oneShotCount: 2 });
     expect(calls.slice(callCountBeforeBatch).filter((call) => call.table === "actions").map((call) => call.orders)).toEqual([
       ["created_by_clerk_id", "id"],
       ["id"],
     ]);
-    expect(calls.slice(callCountBeforeBatch).find((call) => call.table === "forms")?.orders).toEqual(["action_id", "id"]);
+    expect(calls.slice(callCountBeforeBatch).some((call) => call.table === "forms")).toBe(false);
   });
 
   it.each([
@@ -311,6 +313,7 @@ describe("batch user leaderboard source", () => {
   it("counts a confirmed participation and exhausts paged profile reads", async () => {
     const fixture = emptyFixture();
     fixture.profiles = Array.from({ length: 1001 }, (_, index) => buildProfile(`user-${index}`));
+    fixture.actions = [buildAction("action-1", "other", "2026-01-10", "Terrain", "association")];
     fixture.action_participants = [{
       id: "participant-1",
       user_id: "user-1",
@@ -322,7 +325,7 @@ describe("batch user leaderboard source", () => {
     const batch = await loadLeaderboardBatchData(supabase as never);
 
     expect(batch.profiles).toHaveLength(1001);
-    expect(batch.badgeCounts.get("user-1")).toEqual({ badgeTotal: 1, gradeCount: 1, oneShotCount: 0 });
+    expect(batch.badgeCounts.get("user-1")).toEqual({ badgeTotal: 2, gradeCount: 2, oneShotCount: 0 });
     expect(calls.filter((call) => call.table === "profiles" && call.method === "range")).toHaveLength(2);
     expect(calls.filter((call) => call.table === "action_participants" && call.method === "range").every((call) =>
       call.filters.some((filter) => filter.kind === "eq" && filter.column === "participation_status" && filter.value === "confirmed"),

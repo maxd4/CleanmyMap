@@ -110,11 +110,12 @@ async function loadUserProgressionInputs(
 ): Promise<UserProgressionInputs> {
   const yearToDateStartDate = getYearToDateStartDate();
   const progressionEventsPromise = loadGamificationLedgerEvents(supabase, userId);
-  const currentFactsPromise = loadCurrentGamificationFacts(supabase, userId);
+  const actionRowsPromise = loadActionRowsForUser(supabase, userId, { complete: true });
+  const currentFactsPromise = loadCurrentGamificationFacts(supabase, userId, { actionRows: actionRowsPromise });
   const rulesMigrationStatePromise = loadGamificationRulesMigrationState(supabase, userId);
   const [stats, rows, annualRows, individualRanking, annualImpact, catalog, progressionEvents, rulesMigrationState, terrainSpecializationEvidence, currentFacts] = await Promise.all([
-    loadUserProgressionStats(supabase, userId, { events: progressionEventsPromise }),
-    loadActionRowsForUser(supabase, userId),
+    loadUserProgressionStats(supabase, userId, { events: progressionEventsPromise, actionRows: actionRowsPromise }),
+    actionRowsPromise,
     loadApprovedActionRows(supabase, 10000, yearToDateStartDate),
     buildIndividualLeaderboardForUser(supabase, userId, "level"),
     getUserAnnualImpact(supabase, userId),
@@ -153,7 +154,8 @@ async function loadUserProgressionInputs(
 }
 
 function buildLevelState(events: ProgressionEvents, stats: ProgressionStats): LevelState {
-  const xpTotal = events.reduce((total, event) => total + event.xp_awarded, 0);
+  const xpTotal = events.filter((event) => event.status_phase === "validated" || event.status_phase === "pending")
+    .reduce((total, event) => total + event.xp_awarded, 0);
   const xpValidated = events
     .filter((event) => event.status_phase === "validated")
     .reduce((total, event) => total + event.xp_awarded, 0);
@@ -197,7 +199,7 @@ function buildProgressionSummary(
 ): UserProgressionResponse["summary"] {
   return buildGamificationSummary({
     catalog: inputs.catalog,
-    events: inputs.progressionEvents,
+    events: inputs.progressionEvents.filter((event) => event.status_phase === "validated" || event.status_phase === "pending"),
     currentLevel: level.currentLevel,
     potentialLevel: level.potentialLevel,
     nextLevel: level.nextLevel,

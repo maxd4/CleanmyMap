@@ -53,9 +53,10 @@ export { buildGeometryContributionFacts } from "./gamification-geometry-facts";
 async function loadCurrentGamificationInputs(
   supabase: SupabaseClient,
   userId: string,
+  actionRows?: Promise<ActionRow[]>,
 ) {
   const [actions, counters, visitedResult, quizResult, participantResult, geometryContributionFacts, productFeedback, terrainSpecializationEvidence, territorialLegendAwardFacts] = await Promise.all([
-    loadActionRowsForUser(supabase, userId, { complete: true }),
+    actionRows ?? loadActionRowsForUser(supabase, userId, { complete: true }),
     loadGamificationUserCounters(supabase, userId),
     loadCompleteGamificationRows("user_visited_places", (from, to) =>
       supabase.from("user_visited_places").select("id, place_label, created_at", { count: "exact" }).eq("user_id", userId).order("id", { ascending: true }).range(from, to)),
@@ -84,7 +85,7 @@ async function loadCurrentGamificationInputs(
 async function loadCurrentGamificationFacts(
   supabase: SupabaseClient,
   userId: string,
-  options: { readOnlyAuthorization?: boolean } = {},
+  options: { readOnlyAuthorization?: boolean; actionRows?: Promise<ActionRow[]> } = {},
 ): Promise<GamificationFacts> {
   const {
     actions,
@@ -96,7 +97,7 @@ async function loadCurrentGamificationFacts(
     productFeedback,
     terrainSpecializationEvidence,
     territorialLegendAwardFacts,
-  } = await loadCurrentGamificationInputs(supabase, userId);
+  } = await loadCurrentGamificationInputs(supabase, userId, options.actionRows);
 
   const identity = options.readOnlyAuthorization
     ? await getCurrentUserIdentity({ userId, readOnly: true, strict: true }).catch(() => null)

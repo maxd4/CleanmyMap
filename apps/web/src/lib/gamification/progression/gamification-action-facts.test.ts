@@ -1,13 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActionRow } from "./progression-types";
 
-const mocks = vi.hoisted(() => ({
-  loadCanonicalActionOrganizerIdsForAction: vi.fn(),
-}));
+const mocks = vi.hoisted(() => ({ organizers: vi.fn() }));
 
-vi.mock("@/lib/actions/participation/organizers", () => ({
-  loadCanonicalActionOrganizerIdsForAction: mocks.loadCanonicalActionOrganizerIdsForAction,
-}));
+function setOrganizers(users: string[], onlyAction?: string) {
+  mocks.organizers.mockImplementation((ids: string[]) => ids.flatMap((id) =>
+    onlyAction && id !== onlyAction ? [] : users.map((user) => ({ id: `${id}:${user}`, action_id: id, organizer_clerk_id: user }))));
+}
 
 import { buildActionFacts } from "./gamification-action-facts";
 
@@ -36,13 +35,16 @@ function action(id: string, actionDate: string, overrides: Partial<ActionRow> = 
 function supabaseWithoutParticipants() {
   return {
     from(table: string) {
-      if (table !== "action_participants") throw new Error(`Unexpected table ${table}`);
+      let ids: string[] = [];
       const chain = {
         select() { return chain; },
-        in() { return chain; },
+        in(_column: string, values: string[]) { ids = values; return chain; },
         eq() { return chain; },
         order() { return chain; },
-        range() { return Promise.resolve({ data: [], error: null, count: 0 }); },
+        async range() {
+          const data = table === "action_organizers" ? await mocks.organizers(ids) : [];
+          return { data, error: null, count: data.length };
+        },
       };
       return chain;
     },
@@ -51,7 +53,7 @@ function supabaseWithoutParticipants() {
 
 describe("canonical action source facts", () => {
   it("selects one-shot proof from the earliest action regardless of import order", async () => {
-    mocks.loadCanonicalActionOrganizerIdsForAction.mockResolvedValue(["user-1"]);
+    setOrganizers(["user-1"]);
     const later = action("action-later", "2026-10-02");
     const earlier = action("action-earlier", "2026-10-01");
 
@@ -79,7 +81,7 @@ describe("canonical action source facts", () => {
   });
 
   it("does not create validation or milestone facts for an unverified action", async () => {
-    mocks.loadCanonicalActionOrganizerIdsForAction.mockResolvedValue(["user-1"]);
+    setOrganizers(["user-1"]);
     const pending = action("action-pending", "2026-10-01", { status: "pending" });
     const result = await buildActionFacts(
       supabaseWithoutParticipants() as never,
@@ -95,9 +97,7 @@ describe("canonical action source facts", () => {
   });
 
   it("keeps ownership fail-closed and deduplicates participant evidence", async () => {
-    mocks.loadCanonicalActionOrganizerIdsForAction.mockImplementation(async (_supabase: unknown, actionId: string) => {
-      return actionId === "action-owned" ? ["user-1"] : [];
-    });
+    setOrganizers(["user-1"], "action-owned");
     const participantQuery = {
       select: vi.fn(),
       in: vi.fn(),
@@ -118,7 +118,7 @@ describe("canonical action source facts", () => {
       error: null,
       count: 3,
     });
-    const supabase = { from: vi.fn(() => participantQuery) };
+    const supabase = { from: vi.fn((table: string) => table === "action_participants" ? participantQuery : supabaseWithoutParticipants().from(table)) };
     const owned = action("action-owned", "2026-10-01");
     const unowned = action("action-unowned", "2026-10-02");
 
@@ -139,7 +139,7 @@ describe("canonical action source facts", () => {
   });
 
   it("carries the canonical co-organizer count with the owned organization proof", async () => {
-    mocks.loadCanonicalActionOrganizerIdsForAction.mockResolvedValue(["user-1", "user-2", "user-3"]);
+    setOrganizers(["user-1", "user-2", "user-3"]);
     const row = action("shared-action", "2026-10-01", { data_provenance: "real" });
     const result = await buildActionFacts(
       supabaseWithoutParticipants() as never,
@@ -157,12 +157,27 @@ describe("canonical action source facts", () => {
     }));
   });
 
+  it("loads organizers in batches and deduplicates persisted accounts", async () => {
+    mocks.organizers.mockClear();
+    mocks.organizers.mockImplementation((ids: string[]) => ids.flatMap((id) => [
+      { id: `${id}:1`, action_id: id, organizer_clerk_id: " user-1 " },
+      { id: `${id}:2`, action_id: id, organizer_clerk_id: "user-1" },
+      { id: `${id}:3`, action_id: id, organizer_clerk_id: "user-2" },
+    ]));
+    const rows = [action("a", "2026-01-01", { data_provenance: "real" }), action("b", "2026-02-01", { data_provenance: "real" })];
+    const result = await buildActionFacts(supabaseWithoutParticipants() as never, "user-1", rows, new Set(["a", "b"]));
+    expect(mocks.organizers).toHaveBeenCalledTimes(1);
+    expect(mocks.organizers).toHaveBeenCalledWith(["a", "b"]);
+    expect(result.engagementProofs.filter((proof) => proof.kind === "organization")).toHaveLength(2);
+    expect(result.engagementProofs.filter((proof) => proof.kind === "organization").every((proof) => proof.organizerCount === 2)).toBe(true);
+  });
+
   it("rejects missing organizer and participant evidence instead of returning partial facts", async () => {
     const row = action("action-1", "2026-10-01");
-    mocks.loadCanonicalActionOrganizerIdsForAction.mockRejectedValueOnce(new Error("organizer unavailable"));
+    mocks.organizers.mockRejectedValueOnce(new Error("organizer unavailable"));
     await expect(buildActionFacts(supabaseWithoutParticipants() as never, "user-1", [row], new Set([row.id])))
       .rejects.toThrow("organizer unavailable");
-    mocks.loadCanonicalActionOrganizerIdsForAction.mockResolvedValue(["user-1"]);
+    setOrganizers(["user-1"]);
     const chain = {
       select: () => chain,
       in: () => chain,
@@ -170,12 +185,12 @@ describe("canonical action source facts", () => {
       order: () => chain,
       range: () => Promise.resolve({ data: null, error: { message: "participants unavailable" }, count: null }),
     };
-    await expect(buildActionFacts({ from: () => chain } as never, "user-1", [row], new Set([row.id])))
+    await expect(buildActionFacts({ from: (table: string) => table === "action_participants" ? chain : supabaseWithoutParticipants().from(table) } as never, "user-1", [row], new Set([row.id])))
       .rejects.toThrow("participants unavailable");
   });
 
   it("returns a zero-source result for an empty action inventory", async () => {
-    mocks.loadCanonicalActionOrganizerIdsForAction.mockResolvedValue([]);
+    setOrganizers([]);
     const result = await buildActionFacts(supabaseWithoutParticipants() as never, "user-1", [], new Set());
     expect(result).toMatchObject({ facts: [], validatedActions: [], regularityCount: 0 });
     expect(result.balance.awards).toEqual([]);

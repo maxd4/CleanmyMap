@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadCompleteGamificationRowsByIds } from "./gamification-evidence-pagination";
-import { loadCanonicalActionOrganizerIdsForAction } from "@/lib/actions/participation/organizers";
 import { assessActionMilestones, type ActionMilestoneId } from "./action-milestones";
 import { computeActionBalanceSummary } from "./action-balance-calculation";
 import { computeMonthlyRegularityAwards } from "./monthly-regularity";
@@ -26,14 +25,20 @@ async function loadCanonicalOrganizerIds(
   supabase: SupabaseClient,
   actions: ActionRow[],
 ): Promise<Map<string, string[]>> {
-  const canonicalOrganizerIds = new Map<string, string[]>();
-  for (const action of actions) {
-    canonicalOrganizerIds.set(
-      action.id,
-      await loadCanonicalActionOrganizerIdsForAction(supabase, action.id),
-    );
+  const rows = await loadCompleteGamificationRowsByIds<{ id: string; action_id: string; organizer_clerk_id: string }>(
+    "canonical action organizers", actions.map((action) => action.id), (batch, from, to) =>
+      supabase.from("action_organizers").select("id, action_id, organizer_clerk_id", { count: "exact" })
+        .in("action_id", batch).order("id", { ascending: true }).range(from, to),
+  );
+  const organizers = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const userId = row.organizer_clerk_id?.trim();
+    if (!row.action_id || !userId) continue;
+    const ids = organizers.get(row.action_id) ?? new Set<string>();
+    ids.add(userId);
+    organizers.set(row.action_id, ids);
   }
-  return canonicalOrganizerIds;
+  return new Map(actions.map((action) => [action.id, [...(organizers.get(action.id) ?? [])]]));
 }
 
 function buildActionValidationFacts(

@@ -1,11 +1,6 @@
 import type { loadQuizLearningProgression } from "./quiz-learning-progression";
-import type { EconomyFamily } from "./economy-calibration";
+import { economyTiers, type EconomyFamily } from "./economy-calibration";
 import { projectEconomyVisualGrades } from "./economy-badge-grades";
-import {
-  buildEconomyFacts,
-  ECONOMY_GLOBAL_FAMILIES,
-  type EconomyProof,
-} from "./economy-facts";
 import { CURRENT_INFINITE_PROGRESSION_IDS } from "./gamification-contract-types";
 import type { GamificationCatalogProgressionFact } from "./gamification-catalog";
 
@@ -84,87 +79,20 @@ export function buildLearningCatalogFact(
   };
 }
 
-/**
- * Assembles a V3 economy projection from already-qualified per-family counts
- * when no full `economyV3` snapshot was precomputed by `loadCurrentGamificationFacts`.
- */
-export function buildEconomyProjectionFromCounts(
-  userId: string,
+/** Visual projection of qualified counts. This creates no economic facts or awards. */
+export function projectEconomyCounts(
   counts: CatalogEconomyCounts,
-  options: { includeModeration?: boolean; activeMonthsCount?: number } = {},
-): ReturnType<typeof buildEconomyFacts> {
-  const proofs: EconomyProof[] = [];
-  const pushCount = (
-    family: (typeof ECONOMY_GLOBAL_FAMILIES)[number],
-    rawCount: number,
-    withAction: boolean,
-  ) => {
-    const count = Math.max(0, Math.trunc(Number(rawCount) || 0));
-    for (let index = 0; index < count; index += 1) {
-      const month = String((index % 12) + 1).padStart(2, "0");
-      const year = 2026 - Math.floor(index / 12);
-      const occurredOn = `${year}-${month}-01`;
-      proofs.push({
-        ownerId: userId,
-        family,
-        sourceId: `${family}:${index + 1}`,
-        occurredOn,
-        ...(withAction ? { actionId: `${family}-action-${index + 1}` } : {}),
-        ...(family === "organisation" ? { organizerCount: 1 } : {}),
-      });
-    }
-  };
-
-  pushCount("participation", counts.participation, true);
-  pushCount("organisation", counts.organisation, true);
-  pushCount("exploration", counts.exploration, false);
-  pushCount("clean_zones", counts.clean_zones, false);
-  pushCount("cartography", counts.cartography, true);
-  pushCount("versatility", counts.versatility, false);
-  pushCount("product_feedback", counts.product_feedback, false);
-  if (options.includeModeration) {
-    pushCount("moderation", counts.moderation ?? 0, false);
-  }
-
-  const disabledFamilies: ("learning" | "moderation")[] = options.includeModeration
-    ? ["learning"]
-    : ["learning", "moderation"];
-  const result = buildEconomyFacts(userId, {
-    ownerId: userId,
-    completeFamilies: ECONOMY_GLOBAL_FAMILIES.filter(
-      (family) => family !== "learning" && (options.includeModeration || family !== "moderation"),
-    ),
-    disabledFamilies,
-    proofs,
-  });
-
-  if (options.activeMonthsCount !== undefined) {
-    const activeMonths = Math.max(0, Math.trunc(Number(options.activeMonthsCount) || 0));
-    const regProofs: EconomyProof[] = Array.from({ length: activeMonths }, (_, index) => {
-      const month = String((index % 12) + 1).padStart(2, "0");
-      const year = 2026 - Math.floor(index / 12);
-      return {
-        ownerId: userId,
-        family: "participation",
-        sourceId: `reg-month:${index + 1}`,
-        actionId: `reg-month-action-${index + 1}`,
-        occurredOn: `${year}-${month}-01`,
-      };
-    });
-    const regProjection = buildEconomyFacts(userId, {
-      ownerId: userId,
-      completeFamilies: ECONOMY_GLOBAL_FAMILIES.filter((family) => family !== "learning" && family !== "moderation"),
-      disabledFamilies: ["learning", "moderation"],
-      proofs: regProofs,
-    });
-    const regRow = regProjection.progressions.find((row) => row.family === "regularity");
-    if (regRow) {
-      return {
-        ...result,
-        progressions: result.progressions.map((row) => (row.family === "regularity" ? regRow : row)),
-      };
-    }
-  }
-
-  return result;
+  activeMonthsCount: number,
+): EconomyProgressionProjection {
+  const families: Array<[EconomyFamily, number]> = [
+    ["participation", counts.participation], ["organisation", counts.organisation],
+    ["exploration", counts.exploration], ["clean_zones", counts.clean_zones],
+    ["cartography", counts.cartography], ["regularity", activeMonthsCount],
+    ["versatility", counts.versatility], ["product_feedback", counts.product_feedback],
+  ];
+  if (counts.moderation !== undefined) families.push(["moderation", counts.moderation]);
+  return { progressions: families.map(([family, count]) => {
+    const { reached, next } = economyTiers(family, count);
+    return { family, count, reached, next };
+  }) };
 }

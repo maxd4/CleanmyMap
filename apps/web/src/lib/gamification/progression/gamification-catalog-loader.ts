@@ -1,19 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getCurrentUserIdentity } from "@/lib/authz";
-import { loadGamificationUserCounters } from "./counters";
-import {
-  type ActionBalanceRow,
-} from "./action-balance-calculation";
-import { loadActionBalanceSummary } from "./action-balance";
-import { loadCleanZoneSourcesForUser } from "../badges/listing";
+import { loadCurrentGamificationFacts } from "./gamification-facts-loader";
 import { loadReferralSummary } from "../referrals/referrals";
 import { loadQuizLearningProgression } from "./quiz-learning-progression";
 import {
-  computeMonthlyRegularitySummary,
-} from "./monthly-regularity";
-import {
   canViewModerationProgression,
-  loadResolvedModerationCasesForUser,
 } from "./moderation-progression";
 import { buildCurrentMilestones, type MilestoneEvent } from "./milestones";
 import {
@@ -21,12 +12,7 @@ import {
   milestoneFactsFromStates,
   type GamificationCatalogItem,
 } from "./gamification-catalog";
-import { loadActionRowsForUser } from "../progression-data";
-import {
-  loadProductFeedbackFacts,
-} from "./gamification-feedback-facts";
 import type {
-  ActionRow,
   CurrentInfiniteProgressionId,
   ProgressionEventType,
   ProgressionStatusPhase,
@@ -39,7 +25,6 @@ import {
 import {
   BASE_CURRENT_PROGRESSION_IDS,
   buildEconomyProgressionFacts,
-  buildEconomyProjectionFromCounts,
   buildLearningCatalogFact,
   type EconomyProgressionProjection,
 } from "./gamification-catalog-progression-facts";
@@ -47,25 +32,18 @@ import {
 type CatalogProgressionEvent = MilestoneEvent & { source_table: string };
 
 type GamificationCatalogOptions = {
-  actionRows?: ActionRow[];
   progressionEvents?: Promise<readonly GamificationLedgerEvent[]>;
   rulesMigrationState?: GamificationRulesMigrationState | Promise<GamificationRulesMigrationState>;
   economyV3?: Promise<EconomyProgressionProjection | undefined> | EconomyProgressionProjection;
 };
 
 type CatalogLoadedData = {
-  counters: Awaited<ReturnType<typeof loadGamificationUserCounters>>;
-  cleanZoneSources: Awaited<ReturnType<typeof loadCleanZoneSourcesForUser>>;
   learning: Awaited<ReturnType<typeof loadQuizLearningProgression>>;
-  regularity: ReturnType<typeof computeMonthlyRegularitySummary>;
-  balance: Awaited<ReturnType<typeof loadActionBalanceSummary>>;
-  cartographyCount: number;
-  productFeedbackCount: number;
   referral: Awaited<ReturnType<typeof loadReferralSummary>>;
   eventsResult: readonly GamificationLedgerEvent[];
   identity: Awaited<ReturnType<typeof getCurrentUserIdentity>>;
   rulesMigrationState: GamificationRulesMigrationState;
-  economyV3?: EconomyProgressionProjection;
+  economyV3: EconomyProgressionProjection;
 };
 
 export type GamificationRulesMigrationState = {
@@ -87,77 +65,24 @@ function asMilestoneEvents(rows: unknown): CatalogProgressionEvent[] {
   });
 }
 
-function actionRowsAsBalanceRows(rows: readonly ActionRow[]): ActionBalanceRow[] {
-  return rows.map((row) => ({
-    id: row.id,
-    action_date: row.action_date,
-    created_at: row.created_at,
-    status: row.status,
-    notes: row.notes,
-  }));
-}
-
 async function loadCatalogDependencies(
-  supabase: SupabaseClient,
-  userId: string,
-  options?: GamificationCatalogOptions,
+  supabase: SupabaseClient, userId: string, options?: GamificationCatalogOptions,
 ): Promise<CatalogLoadedData> {
-  const actionRowsPromise = options?.actionRows
-    ? Promise.resolve(options.actionRows)
-    : loadActionRowsForUser(supabase, userId);
-  const [counters, cleanZoneSources, learning, regularity, balance, cartographyResult, productFeedback, referral, eventsResult, identity, rulesMigrationState, economyV3] =
-    await Promise.all([
-      loadGamificationUserCounters(supabase, userId),
-      loadCleanZoneSourcesForUser(supabase, userId),
-      loadQuizLearningProgression(supabase, userId),
-      actionRowsPromise.then((rows) => computeMonthlyRegularitySummary(rows)),
-      actionRowsPromise.then((rows) =>
-        loadActionBalanceSummary(supabase, userId, {
-          actionRows: actionRowsAsBalanceRows(rows),
-        }),
-      ),
-      supabase
-        .from("action_geometry_contributions")
-        .select("action_id")
-        .eq("contributor_clerk_id", userId)
-        .eq("validation_state", "accepted")
-        .limit(10000),
-      loadProductFeedbackFacts(supabase, userId),
-      loadReferralSummary(supabase, userId),
-      options?.progressionEvents ?? loadGamificationLedgerEvents(supabase, userId),
-      getCurrentUserIdentity({ userId }).catch(() => null),
-      options?.rulesMigrationState
-        ? Promise.resolve(options.rulesMigrationState)
-        : loadGamificationRulesMigrationState(supabase, userId),
-      options?.economyV3 ? Promise.resolve(options.economyV3) : Promise.resolve(undefined),
-    ]);
-  if (cartographyResult.error) {
-    throw new Error(cartographyResult.error.message);
-  }
-  return {
-    counters,
-    cleanZoneSources,
-    learning,
-    regularity,
-    balance,
-    cartographyCount: new Set(
-      (cartographyResult.data ?? [])
-        .map((row) => (row as { action_id?: string | null }).action_id)
-        .filter((actionId): actionId is string => Boolean(actionId)),
-    ).size,
-    productFeedbackCount: productFeedback.count,
-    referral,
-    eventsResult,
-    identity,
-    rulesMigrationState,
-    economyV3,
-  };
+  const [learning, referral, eventsResult, identity, rulesMigrationState, economyV3] = await Promise.all([
+    loadQuizLearningProgression(supabase, userId),
+    loadReferralSummary(supabase, userId),
+    options?.progressionEvents ?? loadGamificationLedgerEvents(supabase, userId),
+    getCurrentUserIdentity({ userId }).catch(() => null),
+    options?.rulesMigrationState ?? loadGamificationRulesMigrationState(supabase, userId),
+    options?.economyV3 ?? loadCurrentGamificationFacts(supabase, userId).then((facts) => facts.economyV3),
+  ]);
+  if (!economyV3) throw new Error("Missing canonical economy projection");
+  return { learning, referral, eventsResult, identity, rulesMigrationState, economyV3 };
 }
 
 function buildCatalogBaseState(
-  userId: string,
   data: CatalogLoadedData,
-  moderationCasesCount?: number,
+  moderationApplicable: boolean,
 ) {
   const events = asMilestoneEvents(data.eventsResult).map((event) => ({
     event_type: event.event_type as ProgressionEventType,
@@ -168,28 +93,12 @@ function buildCatalogBaseState(
     metadata: event.metadata ?? null,
   }));
   const milestones = buildCurrentMilestones({
-    completeActionsCount: data.counters.completeActionsCount,
+    completeActionsCount: data.economyV3.progressions.find((row) => row.family === "organisation")?.count ?? 0,
     events,
   });
-  const economyProjection =
-    data.economyV3 ??
-    buildEconomyProjectionFromCounts(
-      userId,
-      {
-        participation: data.counters.participationCount,
-        organisation: data.counters.completeActionsCount,
-        exploration: data.counters.visitedPlacesCount,
-        clean_zones: data.cleanZoneSources.length,
-        cartography: data.cartographyCount,
-        versatility: data.balance.balancedCycles,
-        product_feedback: data.productFeedbackCount,
-        moderation: moderationCasesCount,
-      },
-      {
-        includeModeration: moderationCasesCount !== undefined,
-        activeMonthsCount: data.regularity.activeMonthsTotal,
-      },
-    );
+  const economyProjection = moderationApplicable ? data.economyV3 : {
+    progressions: data.economyV3.progressions.filter((row) => row.family !== "moderation"),
+  };
   const progressionFacts: ReturnType<typeof buildEconomyProgressionFacts> = {
     ...buildEconomyProgressionFacts(economyProjection),
     learning: buildLearningCatalogFact(data.learning),
@@ -232,15 +141,7 @@ export async function loadGamificationCatalog(
   const loaded = await loadCatalogDependencies(supabase, userId, options);
   const { referral, identity, rulesMigrationState } = loaded;
   const moderationApplicable = canViewModerationProgression(identity, userId);
-  const moderationCasesCount = moderationApplicable
-    ? (await loadResolvedModerationCasesForUser(supabase, userId)).length
-    : undefined;
-
-  const { milestones, progressionFacts } = buildCatalogBaseState(
-    userId,
-    loaded,
-    moderationCasesCount,
-  );
+  const { milestones, progressionFacts } = buildCatalogBaseState(loaded, moderationApplicable);
 
   const applicableProgressionIds: readonly CurrentInfiniteProgressionId[] = moderationApplicable
     ? [...BASE_CURRENT_PROGRESSION_IDS, "moderation"]

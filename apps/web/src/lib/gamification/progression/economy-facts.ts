@@ -69,21 +69,30 @@ function collectProofs(userId: string, snapshot: EconomySnapshot) {
   }
   return byFamily;
 }
+/** One regularity credit per distinct month in the qualified terrain union. */
+export function collectTerrainMonths(dates: Iterable<string>): Map<string, Evidence> {
+  const months = new Map<string, Evidence>();
+  for (const occurredOn of dates) {
+    const month = occurredOn.slice(0, 7);
+    const previous = months.get(month);
+    if (!previous || occurredOn < previous.occurredOn) months.set(month, { sourceId: month, occurredOn });
+  }
+  return months;
+}
+
 function terrainBase(byFamily: Map<GlobalFamily,Map<string,Evidence>>, facts: EconomyFact[]) {
   const participation=byFamily.get("participation") ?? new Map<string,Evidence>();
   const organisation=byFamily.get("organisation") ?? new Map<string,Evidence>();
-  const months=new Map<string,Evidence>();
+  const dates: string[] = [];
   for (const id of new Set([...participation.keys(),...organisation.keys()])) {
     const p=participation.get(id), o=organisation.get(id);
     const row=(o??p)!;
     if (p && o && p.occurredOn!==o.occurredOn) throw new Error("Conflicting terrain dates");
     const family=o?"organisation":"participation";
     facts.push(fact(family,"economy_base_credit",`terrain:${id}`,row,economyTerrainBaseXp(Boolean(p),o?.organizerCount??null)));
-    const month=row.occurredOn.slice(0,7);
-    const previous=months.get(month);
-    if (!previous || row.occurredOn<previous.occurredOn) months.set(month,{sourceId:month,occurredOn:row.occurredOn});
+    dates.push(row.occurredOn);
   }
-  byFamily.set("regularity",months);
+  byFamily.set("regularity",collectTerrainMonths(dates));
 }
 function fact(family:GlobalFamily,eventType:EconomyFact["eventType"],id:string,row:Evidence,xpAwarded:number,threshold?:number):EconomyFact {
   return {mechanicId:family,eventType,sourceTable:"economy_proofs",sourceId:id,occurredOn:row.occurredOn,statusPhase:"validated",xpAwarded,threshold,
