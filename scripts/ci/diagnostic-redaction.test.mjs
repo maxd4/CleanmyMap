@@ -15,3 +15,13 @@ test("redacts quoted JSON values, whitespace-bearing values, and bearer credenti
   assert.match(output, /\[REDACTED\]/);
   assert.match(output, /code=E_SYNTHETIC/);
 });
+
+test("redacts standalone tokens and leaves non-sensitive diagnostics readable", () => {
+  const jwt = "eyJ" + "a".repeat(12) + "." + "b".repeat(12) + "." + "c".repeat(12);
+  assert.equal(redactDiagnosticSecrets(null), "");
+  const output = redactDiagnosticSecrets(`Bearer synthetic-value | ${jwt} | access_token=hidden, status=403`);
+  assert.match(output, /Bearer \[REDACTED\]/);
+  assert.match(output, /\[REDACTED_JWT\]/);
+  assert.doesNotMatch(output, /synthetic-value|hidden/);
+  assert.match(output, /status=403/);
+});

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
-import { loadActionParticipationReviewPage, loadActionParticipationReviews } from "./group-participation-review-read";
+import { loadActionParticipationReviewPage, loadActionParticipationReviews, searchActionParticipationCandidates } from "./group-participation-review-read";
 
 describe("action participation review read", () => {
   it("excludes pending manual invitations from the future-action review queue", async () => {
@@ -118,5 +118,67 @@ describe("action participation review read", () => {
     expect(lastPage.items.map((item) => item.userId)).toEqual(["user-100"]);
     expect(state.user_id).toBe("user-100");
     expect(lastPage.hasMore).toBe(false);
+  });
+});
+
+describe("participation candidate search and review evidence", () => {
+  it("prefers exact identities, deduplicates results and bounds the query", async () => {
+    const row = { id: "user", display_name: "  Alice  ", handle: " alice " };
+    const eq = vi.fn(() => chain);
+    const limit = vi.fn(async () => ({ data: [row], error: null }));
+    const chain = { select: () => chain, eq, limit };
+    const supabase = { from: vi.fn(() => chain) } as unknown as SupabaseClient;
+    expect(await searchActionParticipationCandidates(supabase, " alice ", 100)).toEqual([
+      { userId: "user", displayName: "Alice", handle: "alice" },
+    ]);
+    expect(eq).toHaveBeenCalledWith("id", "alice");
+    expect(eq).toHaveBeenCalledWith("handle", "alice");
+    expect(limit).toHaveBeenCalledWith(20);
+    expect(await searchActionParticipationCandidates(supabase, "  ")).toEqual([]);
+  });
+
+  it("escapes wildcard searches and tolerates unavailable profile search", async () => {
+    let partial = false;
+    const or = vi.fn(() => { partial = true; return chain; });
+    const chain = { select: () => chain, eq: () => chain, or, order: () => chain,
+      limit: vi.fn(async () => partial ? { data: [{ id: "fallback", display_name: " ", handle: null },
+        { id: "fallback", display_name: " ", handle: null }], error: null } : { data: null, error: { message: "unavailable" } }) };
+    const supabase = { from: () => chain } as unknown as SupabaseClient;
+    expect(await searchActionParticipationCandidates(supabase, "a%_")).toEqual([
+      { userId: "fallback", displayName: "fallback", handle: null },
+    ]);
+    expect(or).toHaveBeenCalledWith(expect.stringContaining("a\\%\\_"));
+    chain.limit.mockResolvedValue({ data: [], error: { message: "unavailable" } });
+    expect(await searchActionParticipationCandidates(supabase, "missing")).toEqual([]);
+  });
+
+  it("combines claim registration and verified attendance without requiring the optional schema", async () => {
+    const rows = [
+      { id: "p1", action_id: "action", user_id: "alice", created_at: "t1", participation_status: "confirmed",
+        participation_source: "post_action_claim", collection_status: "collected" },
+      { id: "p2", action_id: "action", user_id: "bob", created_at: "t2", participation_status: "confirmed",
+        participation_source: "group_form", collection_status: "not_collected" },
+    ];
+    let optionalFailure = false;
+    const supabase = { from: (table: string) => {
+      const chain = {
+        select: () => chain, eq: () => chain, in: () => chain, order: () => chain,
+        range: async () => ({ data: rows, error: null }),
+        limit: async () => ({ data: [{ id: "alice", display_name: null, handle: "alice-handle" }], error: null }),
+        maybeSingle: async () => { if (optionalFailure) throw new Error("schema unavailable"); return { data: { id: "event" }, error: null }; },
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve(table === "action_registrations"
+          ? { data: [{ user_id: " alice " }], error: null }
+          : { data: [{ clerk_id: "alice", attendance_status: "present" }, { clerk_id: "bob", attendance_status: "absent" }], error: null }).then(resolve),
+      };
+      return chain;
+    } } as unknown as SupabaseClient;
+    const params = { actionId: "action", actionPhase: "post_action_complete" as const, statuses: ["confirmed" as const] };
+    const page = await loadActionParticipationReviewPage(supabase, params);
+    expect(page.items[0]).toMatchObject({ displayName: "alice-handle", wasRegisteredBeforeAction: true, spogomiIdentityStatus: "verified_present" });
+    expect(page.items[1]).toMatchObject({ displayName: "bob", wasRegisteredBeforeAction: false, spogomiIdentityStatus: "verified_not_present" });
+    optionalFailure = true;
+    const fallback = await loadActionParticipationReviewPage(supabase, params);
+    expect(fallback.items[0].spogomiIdentityStatus).toBeUndefined();
+    expect(fallback.items[0].wasRegisteredBeforeAction).toBe(true);
   });
 });

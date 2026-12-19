@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { assertSafeDirectoryRoot, assertSafeExternalPath, openRegularFileNoFollowSync, readFileNoFollow, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolvePathWithinRoot, unlinkIfUnchangedSync } from "./safe-paths.mjs";
+import { assertSafeDirectoryRoot, assertSafeExternalPath, openRegularFileNoFollowSync, readFileNoFollow, readFileNoFollowSync, removeDirectoryIfUnchangedSync, resolveLexicalPathWithinRoot, resolvePathWithinRoot, unlinkIfUnchangedSync } from "./safe-paths.mjs";
 
 test("opens only existing regular files and leaves ownership with the caller", () => {
   const root = fixture();
@@ -152,4 +152,43 @@ test("refuses to delete a foreign directory substituted for an artifact candidat
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("validates portable path syntax before resolving even nonexistent entries", () => {
+  const root = fixture();
+  try {
+    assert.equal(resolveLexicalPathWithinRoot(root, "future\\report.json"), path.join(root, "future", "report.json"));
+    for (const invalid of ["", "a\0b", "/absolute", "C:\\outside", "\\\\server\\share", "a/../outside"]) {
+      assert.throws(() => resolveLexicalPathWithinRoot(root, invalid));
+    }
+    assert.throws(() => assertSafeDirectoryRoot(path.join(root, "missing")), /Unsafe/);
+    assert.throws(() => assertSafeDirectoryRoot(path.join(root, "reports", "report.json")), /real directory/);
+    assert.throws(() => assertSafeExternalPath("a/../b"), /traversal/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("removes only the unchanged file contents and directory identity", () => {
+  const root = fixture();
+  const file = path.join(root, "reports", "report.json");
+  const directory = path.join(root, "reports");
+  try {
+    const stat = fs.lstatSync(file);
+    const original = fs.readFileSync(file);
+    fs.writeFileSync(file, "changed");
+    assert.equal(unlinkIfUnchangedSync(file, stat, { expectedBytes: original }), false);
+    assert.equal(fs.readFileSync(file, "utf8"), "changed");
+    assert.equal(unlinkIfUnchangedSync(file, fs.lstatSync(file), { expectedBytes: Buffer.from("changed") }), true);
+    assert.equal(fs.existsSync(file), false);
+    assert.equal(removeDirectoryIfUnchangedSync(directory, fs.lstatSync(directory)), true);
+    assert.equal(fs.existsSync(directory), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("asynchronous bounded reads reject directories, oversized files and missing paths", async () => {
+  const root = fixture();
+  try {
+    await assert.rejects(readFileNoFollow(root), /Unsafe/);
+    await assert.rejects(readFileNoFollow(path.join(root, "reports", "report.json"), { maxBytes: 1 }), /exceeds/);
+    await assert.rejects(readFileNoFollow(path.join(root, "missing")), { code: "ENOENT" });
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

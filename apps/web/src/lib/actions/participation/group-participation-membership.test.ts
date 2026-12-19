@@ -255,6 +255,43 @@ describe("joinActionParticipation membership transitions", () => {
       .resolves.toMatchObject({ alreadyJoined: false, participationStatus: "pending" });
   });
 
+  it("rejects divergent concurrent updates and accepts a concurrent cancellation", async () => {
+    const record = {
+      id: "registration-race", action_id: "action-1", user_id: "member-1", created_at: "2026-09-10T00:00:00.000Z",
+      registered_at: null, updated_at: null, registration_status: "pending",
+      registration_source: "group_form", registration_cancellation_reason: null,
+    };
+    const cancelled = { ...record, registration_status: "cancelled" };
+    const confirmed = { ...record, registration_status: "confirmed" };
+    const cancelRace = createMembershipSupabase(openAction, record, { conflictOnUpdate: cancelled });
+    await expect(cancelActionParticipation(cancelRace.supabase, { actionId: "action-1", userId: "member-1" }))
+      .resolves.toMatchObject({ alreadyCancelled: true, participationStatus: "cancelled", joinedAt: record.created_at });
+
+    const conflictingCancel = createMembershipSupabase(openAction, record, { conflictOnUpdate: confirmed });
+    await expect(cancelActionParticipation(conflictingCancel.supabase, { actionId: "action-1", userId: "member-1" }))
+      .rejects.toMatchObject({ name: "ParticipationStateConflictError" });
+
+    const conflictingJoin = createMembershipSupabase(openAction, cancelled, { conflictOnUpdate: cancelled });
+    await expect(joinActionParticipation(conflictingJoin.supabase, { actionId: "action-1", userId: "member-1", isAdminLike: true }))
+      .rejects.toMatchObject({ name: "ParticipationStateConflictError" });
+  });
+
+  it("resolves duplicate inserts with a different status and rejects a second conflicting transition", async () => {
+    const cancelled = {
+      id: "registration-race", action_id: "action-1", user_id: "member-1", created_at: "2026-09-10T00:00:00.000Z",
+      registered_at: null, updated_at: null, registration_status: "cancelled",
+      registration_source: "group_form", registration_cancellation_reason: null,
+    };
+    const recovered = createMembershipSupabase(openAction, null, { duplicateOnInsert: cancelled });
+    await expect(joinActionParticipation(recovered.supabase, { actionId: "action-1", userId: "member-1", isAdminLike: true }))
+      .resolves.toMatchObject({ participationStatus: "confirmed", participationSource: "admin_override" });
+    expect(recovered.updates).toHaveLength(1);
+
+    const conflict = createMembershipSupabase(openAction, null, { duplicateOnInsert: cancelled, conflictOnUpdate: cancelled });
+    await expect(joinActionParticipation(conflict.supabase, { actionId: "action-1", userId: "member-1", isAdminLike: true }))
+      .rejects.toMatchObject({ name: "ParticipationStateConflictError" });
+  });
+
   it("rejects cancellation of a missing request and returns an idempotent cancelled result", async () => {
     const missing = createMembershipSupabase(openAction);
     await expect(cancelActionParticipation(missing.supabase, { actionId: "action-1", userId: "missing" }))
