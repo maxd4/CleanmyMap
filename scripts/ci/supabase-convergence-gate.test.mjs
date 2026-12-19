@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import {
   evaluateSupabasePostflight,
   validateEphemeralEvidence,
@@ -7,6 +9,21 @@ import {
 } from "./supabase-convergence-gate.mjs";
 
 const sha = "a".repeat(40);
+
+test("postflight CLI permits read-only pending only on scheduled or manual events", () => {
+  const cli = fileURLToPath(new URL("./supabase-convergence-postflight.mjs", import.meta.url));
+  for (const [event, status, exit, expectedCode, expectedMode] of [
+    ["push", "ALIGNED", "0", 0, "ALIGNED"],
+    ["schedule", "READY_TO_APPLY", "0", 0, "READ_ONLY_PENDING"],
+    ["workflow_dispatch", "READY_TO_APPLY", "0", 0, "READ_ONLY_PENDING"],
+    ["push", "READY_TO_APPLY", "0", 1, "BLOCKED"],
+    ["schedule", "ALIGNED", "1", 1, "BLOCKED"],
+  ]) {
+    const result = spawnSync(process.execPath, [cli, event, status, exit], { encoding: "utf8", timeout: 10000 });
+    assert.equal(result.status, expectedCode, result.stderr);
+    assert.match(result.stdout, new RegExp("SUPABASE_POSTFLIGHT: " + expectedMode));
+  }
+});
 const baseGh = {
   repository: "maxd4/CleanmyMap",
   workflow: "supabase-sql-proof-ephemeral",

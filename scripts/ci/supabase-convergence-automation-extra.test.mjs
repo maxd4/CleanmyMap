@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import childProcess, { spawnSync } from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
 import test from "node:test";
 import { isolateTestRepositoryEnvironment } from "./test-repository-environment.mjs";
-import { runConvergence } from "./supabase-convergence-automation.mjs";
+import { runConvergence, verifyWebSnapshot } from "./supabase-convergence-automation.mjs";
 
 isolateTestRepositoryEnvironment();
 
@@ -136,6 +137,56 @@ process.exit(0);
 
   return { dir, statePath };
 }
+
+test("web snapshot requires compatible inputs and passing evidence for every selected probe", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-web-snapshot-contract-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  let scenario = "pass";
+  const calls = [];
+  const mock = t.mock.method(childProcess, "spawnSync", (executable, args) => {
+    calls.push([executable, ...args]);
+    if (executable === "git" && args[0] === "diff") return { status: scenario === "toolchain" ? 1 : 0 };
+    if (executable === "git" && args[0] === "archive") return { status: scenario === "archive" ? 1 : 0 };
+    if (executable === "tar") {
+      const snapshot = args[args.indexOf("-C") + 1];
+      const source = path.join(snapshot, "apps/web/src/app/api/organizations/route.ts");
+      fs.mkdirSync(path.dirname(source), { recursive: true });
+      fs.writeFileSync(source, scenario === "source" ? "incompatible" : '"PT409" .rpc("request_organization_directory_claim"');
+      return { status: 0 };
+    }
+    if (executable === process.execPath) {
+      const report = args.find((arg) => arg.startsWith("--outputFile=")).slice("--outputFile=".length);
+      const webRoot = path.join(path.dirname(report), "web-snapshot/apps/web");
+      const tests = args.filter((arg) => arg.startsWith("src/"));
+      const testResults = tests.map((file) => ({ name: path.join(webRoot, file), status: "passed",
+        assertionResults: [{ status: scenario === "failed-probe" && file.includes("compatibility-convergence") ? "failed" : "passed" }] }));
+      fs.writeFileSync(report, scenario === "malformed" ? "{" : JSON.stringify({ success: true, testResults }));
+      return { status: 0 };
+    }
+    throw new Error("Unexpected command");
+  });
+  syncBuiltinESMExports();
+  try {
+    const contracts = [{ sources: [["app/api/organizations/route.ts", "request_organization_directory_claim"]],
+      tests: ["app/api/organizations/route.test.ts"] }];
+    for (const [mode, error] of [["pass", null], ["toolchain", /PROOF_UNAVAILABLE/], ["archive", /PROOF_UNAVAILABLE/],
+      ["source", /CONTRACT_INCOMPATIBLE/], ["malformed", /PROOF_UNAVAILABLE/], ["failed-probe", /CONTRACT_INCOMPATIBLE/]]) {
+      scenario = mode;
+      const directory = fs.mkdtempSync(path.join(root, "case-"));
+      const verify = () => verifyWebSnapshot({ sha: SHA, deploymentId: "fixture" }, contracts, directory);
+      if (error) assert.throws(verify, error);
+      else {
+        assert.doesNotThrow(verify);
+        const probe = fs.readFileSync(path.join(directory, "web-snapshot/apps/web/src/compatibility-convergence-0.test.ts"), "utf8");
+        assert.match(probe, /request_organization_directory_claim/);
+        assert.ok(calls.some(([command, ...args]) => command === process.execPath && args.some((arg) => arg.includes("compatibility-convergence-0"))));
+      }
+    }
+  } finally {
+    mock.mock.restore();
+    syncBuiltinESMExports();
+  }
+});
 
 test("runConvergence handles wrong project ref, candidate mismatch, ALIGNED, READY_TO_APPLY, and CLI failure", async (t) => {
   const { dir, statePath } = setupFakeBin(t);

@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 
 import { parseSupabaseJson } from "./audit-supabase-release.mjs";
 import { classifyMigrationSql, findSqlContractCompatibilityIssues } from "./supabase-migration-sql.mjs";
-import { buildReadOnlyCommandArgs, buildSensitiveExpectedDigests, classifyMigrationRisk, evaluatePreflight, isSensitiveMigration, preflightExitCode, proofFilesForMigration, readEvidencePayload, readLocalMigrations, resolveSqlProofPlan } from "./supabase-migration-preflight.mjs";
+import { buildReadOnlyCommandArgs, buildSensitiveExpectedDigests, classifyMigrationRisk, evaluatePreflight, isSensitiveMigration, preflightExitCode, proofFilesForMigration, readEvidencePayload, readLocalMigrations, resolveSqlProofPlan, runPreflight } from "./supabase-migration-preflight.mjs";
 import { canonicalProofInputEvidence, sqlProofDependencyEvidence } from "./supabase-sql-proof-lifecycle.mjs";
 
 function alignedHistory(localIds = ["20261113000001", "20261114000001"], remoteIds = localIds) {
@@ -25,6 +25,42 @@ test("scopes sensitive proof only for the exact reviewed migration content", () 
 });
 
 const readyContext = { projectRef: "a".repeat(20), projectMatched: true, authSource: "NATIVE_CREDENTIAL_STORE" };
+
+test("preflight invokes only read-only commands and fails closed on malformed or failed CLI responses", () => {
+  const directory = mkdtempSync(resolve(tmpdir(), "cmm-preflight-cli-"));
+  const id = "20261113000001";
+  try {
+    writeFileSync(resolve(directory, id + "_example.sql"), "create table public.example(id integer);");
+    assert.throws(() => runPreflight({ argv: [] }), /dry-run is mandatory/);
+    for (const mode of ["aligned", "pending", "malformed", "failed", "advisors"]) {
+      const calls = [];
+      const runner = (args) => {
+        calls.push(args);
+        if (mode === "failed" && args[0] === "branches") return { status: 1, stderr: "unavailable" };
+        if (mode === "malformed" && args[0] === "migration") return { status: 0, stdout: "invalid JSON" };
+        const payload = args[0] === "projects" ? [{ ref: readyContext.projectRef }]
+          : args[0] === "migration" ? { migrations: mode === "aligned" ? [{ local: id, remote: id }] : [] }
+          : args[0] === "db" && args[1] === "push" ? { migrations: mode === "aligned" ? [] : [id] }
+          : args[1] === "advisors" && mode === "advisors" ? { findings: [
+            { level: "WARN" }, { severity: "ERROR", regression: true }, { critical: true, introducedBy: "pending" },
+          ] } : [];
+        return { status: 0, stdout: JSON.stringify(payload), stderr: "" };
+      };
+      const result = runPreflight({ argv: ["--dry-run"], env: { SUPABASE_PROJECT_REF: readyContext.projectRef, CI: "true" }, runner, migrationRoot: directory });
+      assert.equal(result.status, mode === "aligned" ? "ALIGNED" : mode === "pending" ? "READY_TO_APPLY" : "BLOCKED");
+      assert.equal(result.remoteWrites, "NONE");
+      if (mode === "advisors") {
+        assert.ok(result.causes.some((cause) => cause.code === "SECURITY_ADVISOR_CRITICAL"));
+        assert.ok(result.causes.some((cause) => cause.code === "ADVISOR_REGRESSION"));
+        assert.equal(result.advisors.historicalSecurityCount, 1);
+      }
+      assert.equal(calls.length, 6);
+      assert.ok(calls.filter((args) => args[0] === "db" && args[1] === "push").every((args) => args.includes("--dry-run")));
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 test("reads multiple explicitly supplied SQL evidence artifacts without falling back when one is missing", () => {
   const directory = mkdtempSync(resolve(tmpdir(), "cmm-supabase-evidence-"));
