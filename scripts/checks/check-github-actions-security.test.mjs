@@ -116,6 +116,12 @@ assert.match(pythonValidationJob, /--output-format sarif --output-file artifacts
 assert.match(pythonValidationJob, /if: always\(\) && steps\.ruff\.outputs\.produced == 'true'/);
 assert.match(pythonValidationJob, /path: artifacts\/ci\/quality-static\/ruff-global\.sarif/);
 assert.doesNotMatch(pythonValidationJob, /permissions:\s*\n\s*[^\n]*security-events: write/);
+// workflow_dispatch has no event.before. The Python gate must remain independent
+// of the changed-file controller, including when FULL requests Python validation.
+assert.doesNotMatch(pythonValidationJob, /quality-lint-sarif\.mjs|QUALITY_BASE|github\.event\.before|--ruff-only/);
+const changedLintJob = ciWorkflow.match(/\n  quality-static:[\s\S]*?(?=\n  [a-z][a-z-]*:|$)/)?.[0] ?? "";
+assert.match(changedLintJob, /quality-static:\s*\n    if: github\.event_name == 'push' \|\| github\.event_name == 'pull_request'/);
+assert.match(changedLintJob, /node scripts\/ci\/quality-lint-sarif\.mjs/);
 assert.doesNotMatch(e2eWorkflow, /\bnpx\s+(?:supabase|playwright)\b/);
 assert.match(e2eWorkflow, /bash scripts\/ci\/start-supabase-ephemeral\.sh/);
 assert.match(e2eWorkflow, /\.\/node_modules\/\.bin\/playwright install/);
