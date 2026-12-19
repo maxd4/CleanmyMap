@@ -445,6 +445,25 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
+      - name: Install pinned Ruff
+        run: "python -m pip install --only-binary=:all: --require-hashes -r maintenance/python/requirements-ruff.txt"
+
+      - name: Check changed Python files
+        # SARIF upload stays in quality-static, the isolated security-events job.
+        env:
+          QUALITY_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          QUALITY_EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$QUALITY_BASE"
+          if [[ "$base" =~ ^0+$ ]]; then
+            base="$(git rev-parse "$CANDIDATE_SHA^")"
+          elif [[ "$QUALITY_EVENT" == "pull_request" ]]; then
+            base="$(git merge-base "$base" "$CANDIDATE_SHA")"
+          fi
+          node scripts/ci/quality-lint-sarif.mjs "$base" "$CANDIDATE_SHA" --ruff-only
+
   web-quality:
     needs: scope
     if: github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL'
@@ -966,6 +985,10 @@ jobs:
         run: |
           npm ci --ignore-scripts
           python -m pip install --only-binary=:all: --require-hashes -r maintenance/python/requirements-ruff.txt
+      - name: Test changed-file lint controller
+        env:
+          QUALITY_REQUIRE_RUFF: "1"
+        run: node --test scripts/ci/quality-lint-sarif.test.mjs
       - name: Lint changed files
         id: lint
         shell: bash

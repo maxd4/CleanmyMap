@@ -105,8 +105,11 @@ for (const workflow of [ciWorkflow, e2eWorkflow, sonarqubeWorkflow]) {
 }
 assert.match(ciWorkflow, /npm install --global --ignore-scripts gitnexus@1\.6\.12/);
 const pinnedRuffInstall = "python -m pip install --only-binary=:all: --require-hashes -r maintenance/python/requirements-ruff.txt";
-assert.equal(ciWorkflow.split(pinnedRuffInstall).length - 1, 1);
-assert.equal((ciWorkflow.replace(pinnedRuffInstall, "").match(/--only-binary=:all:/g) ?? []).length, 3);
+assert.equal(ciWorkflow.split(pinnedRuffInstall).length - 1, 2);
+assert.equal((ciWorkflow.replaceAll(pinnedRuffInstall, "").match(/--only-binary=:all:/g) ?? []).length, 3);
+const pythonValidationJob = ciWorkflow.match(/\n  python-validation:[\s\S]*?(?=\n  [a-z][a-z-]*:|$)/)?.[0] ?? "";
+assert.ok(pythonValidationJob.includes(pinnedRuffInstall));
+assert.match(pythonValidationJob, /quality-lint-sarif\.mjs[^\n]*--ruff-only/);
 assert.doesNotMatch(e2eWorkflow, /\bnpx\s+(?:supabase|playwright)\b/);
 assert.match(e2eWorkflow, /bash scripts\/ci\/start-supabase-ephemeral\.sh/);
 assert.match(e2eWorkflow, /\.\/node_modules\/\.bin\/playwright install/);

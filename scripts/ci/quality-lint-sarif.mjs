@@ -1,4 +1,4 @@
-import { writeFileSync, appendFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, appendFileSync, mkdirSync, lstatSync } from "node:fs";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -33,8 +33,8 @@ export function filterInformationalSarif(sarif) {
   };
 }
 
-function location(file, line = 1, column = 1) {
-  const relative = path.relative(root, path.resolve(root, file)).replaceAll("\\", "/");
+function location(file, line = 1, column = 1, directory = root) {
+  const relative = path.relative(directory, path.resolve(directory, file)).replaceAll("\\", "/");
   if (relative.startsWith("../") || path.isAbsolute(relative)) throw new Error("External lint path");
   return [{ physicalLocation: {
     artifactLocation: { uri: relative.split("/").map(encodeURIComponent).join("/") },
@@ -42,7 +42,7 @@ function location(file, line = 1, column = 1) {
   } }];
 }
 
-function sarif(tool, results) {
+export function sarif(tool, results) {
   const ids = [...new Set(results.map((result) => result.ruleId))];
   return filterInformationalSarif({
     version: "2.1.0",
@@ -54,63 +54,63 @@ function sarif(tool, results) {
   });
 }
 
-function changedFiles(base, head) {
+function changedFiles(base, head, directory) {
   if (!/^[0-9a-f]{40}$/i.test(base) || !/^[0-9a-f]{40}$/i.test(head)) {
     throw new Error("A valid base and head commit are required");
   }
-  const actual = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const actual = execFileSync("git", ["rev-parse", "HEAD"], { cwd: directory, encoding: "utf8" }).trim();
   if (actual !== head) throw new Error("Lint checkout does not match the candidate");
   return execFileSync("git", ["diff", "--no-renames", "--name-only", "--diff-filter=ACM", "-z", base, head, "--"], {
-    cwd: root, encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
-  }).split("\0").filter(Boolean);
+    cwd: directory, encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
+  }).split("\0").filter((file) => file && lstatSync(path.join(directory, file), { throwIfNoEntry: false })?.isFile());
 }
 
-function runPython(args) {
-  const result = spawnSync(process.env.QUALITY_PYTHON ?? "python", args, {
-    cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, shell: false,
+function runPython(args, directory, python) {
+  const result = spawnSync(python, args, {
+    cwd: directory, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, shell: false,
   });
   if (result.error) throw result.error;
   return result;
 }
 
-export async function runQualityLint(base, head) {
-  const selected = selectLintFiles(changedFiles(base, head));
+export function collectRuffResults(files, { directory = root, python = process.env.QUALITY_PYTHON ?? "python" } = {}) {
+  if (!files.length) return { results: [], noqaFailed: false };
+  // An explicit Ruff config resolves its patterns against the working directory.
+  const result = runPython(["-m", "ruff", "check", "--config", "maintenance/python/ruff.toml", "--select", "E,F,B,S", "--extend-select", "PGH004", "--per-file-ignores", "maintenance/python/tests/**:S101", "--output-format", "json", "--", ...files], directory, python);
+  if (result.status !== 0 && result.status !== 1) throw new Error(result.stderr || "Ruff failed to execute");
+  const results = JSON.parse(result.stdout).map((item) => ({
+    ruleId: item.code ?? "ruff/parser",
+    level: "error",
+    message: { text: item.message },
+    locations: location(item.filename, item.location.row, item.location.column, directory),
+  }));
+  const noqa = runPython(["maintenance/python/scripts/check_noqa.py", ...files], directory, python);
+  if (noqa.status !== 0) process.stderr.write(noqa.stderr || "Noqa validation failed\n");
+  return { results, noqaFailed: noqa.status !== 0 };
+}
+
+export async function runQualityLint(base, head, { ruffOnly = false, directory = root, environment = process.env } = {}) {
+  const selected = selectLintFiles(changedFiles(base, head, directory));
+  if (ruffOnly) selected.eslint = [];
   const jsResults = [];
   if (selected.eslint.length) {
-    const eslint = new ESLint({ cwd: root, overrideConfigFile: "scripts/eslint.scripts.config.mjs", globInputPaths: false });
+    const eslint = new ESLint({ cwd: directory, overrideConfigFile: path.join(root, "scripts/eslint.scripts.config.mjs"), globInputPaths: false });
     for (const result of await eslint.lintFiles(selected.eslint)) {
       for (const message of result.messages) {
         jsResults.push({
           ruleId: message.ruleId ?? "eslint/parser",
           level: message.severity === 2 ? "error" : "warning",
           message: { text: message.message },
-          locations: location(result.filePath, message.line, message.column),
+          locations: location(result.filePath, message.line, message.column, directory),
         });
       }
     }
   }
-  const pyResults = [];
-  let noqaFailed = false;
-  if (selected.ruff.length) {
-    const result = runPython(["-m", "ruff", "check", "--config", "maintenance/python/ruff.toml", "--output-format", "json", "--", ...selected.ruff]);
-    if (result.status !== 0 && result.status !== 1) throw new Error(result.stderr || "Ruff failed to execute");
-    for (const item of JSON.parse(result.stdout)) {
-      pyResults.push({
-        ruleId: item.code ?? "ruff/parser",
-        level: "error",
-        message: { text: item.message },
-        locations: location(item.filename, item.location.row, item.location.column),
-      });
-    }
-    const noqa = runPython(["maintenance/python/scripts/check_noqa.py", ...selected.ruff]);
-    if (noqa.status !== 0) {
-      noqaFailed = true;
-      process.stderr.write(noqa.stderr || "Noqa validation failed\n");
-    }
-  }
-  mkdirSync(output, { recursive: true });
+  const { results: pyResults, noqaFailed } = collectRuffResults(selected.ruff, { directory, python: environment.QUALITY_PYTHON ?? "python" });
+  const outputDirectory = path.join(directory, path.relative(root, output));
+  mkdirSync(outputDirectory, { recursive: true });
   for (const [tool, results] of [["eslint", jsResults], ["ruff", pyResults]]) {
-    writeFileSync(path.join(output, tool + ".sarif"), JSON.stringify(sarif(tool, results)));
+    writeFileSync(path.join(outputDirectory, tool + ".sarif"), JSON.stringify(sarif(tool, results)));
   }
   const files = [...new Set([...jsResults, ...pyResults].flatMap((result) =>
     result.locations.map((entry) => entry.physicalLocation.artifactLocation.uri)))];
@@ -125,13 +125,13 @@ export async function runQualityLint(base, head) {
     ...files.slice(0, 100).map((file) => "- " + file),
     ...(noqaFailed ? ["- Validation des suppressions noqa en échec."] : []),
   ].join("\n") + "\n";
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+  if (environment.GITHUB_STEP_SUMMARY) appendFileSync(environment.GITHUB_STEP_SUMMARY, summary);
   else process.stdout.write(summary);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "produced=true\n");
+  if (environment.GITHUB_OUTPUT) appendFileSync(environment.GITHUB_OUTPUT, "produced=true\n");
   return jsResults.length + pyResults.length === 0 && !noqaFailed;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const ok = await runQualityLint(process.argv[2] ?? "", process.argv[3] ?? "");
+  const ok = await runQualityLint(process.argv[2] ?? "", process.argv[3] ?? "", { ruffOnly: process.argv[4] === "--ruff-only" });
   if (!ok) process.exitCode = 1;
 }
