@@ -421,6 +421,15 @@ négatif, dénominateur absent et valeurs autour du seuil. Pour les mutations, v
 d'écriture privilégiée après refus. Les mocks neutralisant le comportement, snapshots non analysés, scénarios
 supprimés et tests artificiels sont interdits.
 
+### Validation ciblée et réutilisation
+
+Appliquer les deux paliers du
+[guide de validation](validation-execution-guardrails.md#validation-en-deux-paliers).
+Les mesures intermédiaires ne remplacent pas les preuves par fichier du candidat
+final. Un scan réutilisé conserve son SHA et sa provenance. Vérifier les
+empreintes de l’outil, de la configuration et des fichiers concernés avant de
+l’accepter. Une entrée modifiée invalide la mesure correspondante.
+
 ### Mesure comparable et limites de preuve
 
 Comparer même projet, périmètre, méthode, configuration et exclusions. Conserver SHA et quatre ratios

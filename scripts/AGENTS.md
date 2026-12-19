@@ -107,6 +107,15 @@ par le gate ciblé canonique de `AGENTS.md`.
   Après expiration, si `.git/index.lock` est prouvé orphelin (métadonnées inchangées, aucun processus
   `git`/`node`/publisher actif le détenant), l'agent supprime lui-même le verrou orphelin après journalisation
   de sa taille, de son `mtime` et du contrôle de processus, puis revérifie refs, index et worktree avant reprise.
+- En cas de conflit d’index partagé déjà sauvegardé, vérifier le manifeste,
+  les empreintes de l’index brut, du patch et des octets de travail avant toute
+  récupération. Consigner le diagnostic et ne réappliquer que les hunks dont
+  la compatibilité est démontrée. Préserver tout hunk étranger non sauvegardé
+  ou incompatible selon R05. Le diagnostic du verrou orphelin ci-dessus
+  reste obligatoire avant suppression du seul verrou prouvé orphelin.
+- Pour les deux paliers et la réutilisation des scans, suivre
+  [le guide de validation](../documentation/development/validation-execution-guardrails.md).
+
 - Les candidats documentaires durables utilisent `CANDIDATE.manifest.json` sous
   `documentation/specs/<chantier>/` . Les validations restent sous `artifacts/validation/` . Pour les
   campagnes longues et migrations sensibles, appliquer les contrats ci-dessous et

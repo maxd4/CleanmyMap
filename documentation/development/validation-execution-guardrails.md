@@ -49,6 +49,30 @@ multi-writer, hooks, intentions, index isolés et réconciliation canonique.
 Un conflit réel suit sa procédure existante et ne justifie jamais checkout
 historique, écrasement ou bypass.
 
+## Validation en deux paliers
+
+Pendant les itérations, exécuter les tests directs et le lint des fichiers touchés
+sur le worktree courant. Ces résultats restent WORKTREE_LIVE. Regrouper les
+micro-corrections, notamment les imports et variables inutilisés, avant de figer
+le candidat final. Sur ce candidat, exécuter une seule passe lourde ciblée de
+couverture V8 par fichier, JSCPD et check:reception. Une correction ultérieure
+invalide les seules preuves dont les entrées ont changé.
+
+Pour établir une cause au parent, lire d’abord `git show <parent>:<chemin>`
+et exécuter le plus petit test discriminant nécessaire. Matérialiser le parent
+uniquement si cette comparaison ne suffit pas. Ne pas multiplier les dossiers
+de comparaison pour un diagnostic déjà établi avec les mêmes entrées.
+
+Réutiliser les scans longs, notamment type-safety Web, depuis
+`artifacts/quality-audits/<sha>/` lorsque les empreintes des fichiers du
+périmètre, de l’outil et de sa configuration restent compatibles. Conserver la
+provenance du SHA initial et vérifier ces entrées avant réutilisation. Si elles
+changent, relancer uniquement le périmètre affecté.
+
+Consulter la CI et CodeQL sur le SHA final publié du lot. Une avance compatible
+de main ne justifie aucune relance des commits dépassés ni attente de leurs runs
+intermédiaires. Les protections impératives de publication restent applicables.
+
 ## Avant chaque exécution
 
 - Vérifier le worktree et l'index pour les fichiers réellement chargés par le
