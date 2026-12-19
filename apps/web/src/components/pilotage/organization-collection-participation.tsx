@@ -107,7 +107,7 @@ export function OrganizationCollectionParticipation({
         </ul>
         </> : null}
       </div>)}
-      <JoinFormConfirmationDialog fr={!en} mode={actions.pendingLeaveActionId ? "leave" : "join"} pendingAction={pendingAction} onClose={actions.closePendingActions} onConfirm={actions.pendingLeaveActionId ? actions.confirmPendingLeave : actions.confirmPendingJoin} />
+      <JoinFormConfirmationDialog fr={!en} mode={actions.pendingLeaveActionId ? "leave" : "join"} pendingAction={pendingAction} onClose={actions.closePendingActions} onConfirm={() => { if (actions.pendingLeaveActionId) { void actions.confirmPendingLeave(); } else { void actions.confirmPendingJoin(); } }} />
     </section>
   );
 }

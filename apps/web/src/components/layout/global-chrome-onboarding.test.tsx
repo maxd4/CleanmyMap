@@ -35,8 +35,8 @@ import { HomeFooter } from "@/components/accueil/accueil-footer";
 import { readFileSync } from "node:fs";
 
 describe("global chrome on onboarding", () => {
-  it("keeps the global ribbon mounted", async () => {
-    const markup = renderToStaticMarkup(await RootLayoutChrome());
+  it("keeps the global ribbon mounted", () => {
+    const markup = renderToStaticMarkup(RootLayoutChrome());
 
     expect(markup).toContain('data-testid="global-ribbon"');
   });

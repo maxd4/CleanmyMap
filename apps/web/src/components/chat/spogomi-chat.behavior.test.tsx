@@ -60,7 +60,7 @@ describe("SPOGOMI chat UI behavior", () => {
     swrData = { events: [event], nextCursor: "00000000-0000-4000-8000-000000000099" };
     let directory!: ReturnType<typeof useSpogomiRoomDirectory>; let tree!: ReturnType<typeof create>;
     act(() => { tree = create(<ProbeDirectory onValue={value => { directory = value; }} />); });
-    await act(async () => { await directory.next(); });
+    act(() => { directory.next(); });
     expect(swr.mock.calls.at(-1)?.[0][2]).toBe("00000000-0000-4000-8000-000000000099");
     expect(directory.canReset).toBe(true);
     act(() => { directory.reset(); });

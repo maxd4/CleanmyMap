@@ -63,7 +63,7 @@ export function buildChatShellSidebarProps({
     actionHasMore: context.actionDiscussions.hasMore,
     actionTruncated: context.actionDiscussions.isTruncated,
     actionLoadingMore: context.actionDiscussions.loadingMore,
-    onLoadMoreActions: context.actionDiscussions.loadMore,
+    onLoadMoreActions: () => { void context.actionDiscussions.loadMore(); },
     onSelectAction: navigation.selection.handleSelectAction,
     currentZone: context.effectiveZone,
     profileDefaultZone: context.profileDefaultZone,

@@ -509,7 +509,7 @@ describe("personal AI declaration client", () => {
     const collectionTarget = [...container.querySelectorAll("p")].find((paragraph) => paragraph.textContent?.includes("Source de la cible"))?.textContent;
     expect(collectionTarget).toContain(`CO₂e IA : ${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(savedSnapshot.physicalTotals.operationalKgCo2e!)} kg`);
 
-    await act(async () => { await root.unmount(); container.remove(); });
+    act(() => { root.unmount(); container.remove(); });
     await mount(<PersonalAiDeclarationClient />);
     await click([...container.querySelector('[data-declaration-id="scenario-roundtrip"]')!.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Modifier")!);
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer la modification")!);

@@ -39,6 +39,10 @@ export function ActionFormalitiesParisContactPanel({
   const municipalNeeds = MUNICIPAL_CLEANING_NEEDS.filter(need => needs.includes(need));
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const summary = buildSupportActionSummary(action);
+  async function copySummary() {
+    try { await navigator.clipboard.writeText(summary); setCopyState("copied"); }
+    catch { setCopyState("failed"); }
+  }
   return (
     <section className="min-w-0 space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3 sm:p-4" aria-labelledby="paris-cleaning-contact-title">
       <div>
@@ -57,7 +61,7 @@ export function ActionFormalitiesParisContactPanel({
       {municipalNeeds.length ? <>
       <p className="text-sm font-semibold">Canal recommandé : formulaire officiel pour les demandes courantes. Les champs effectivement proposés restent à vérifier lors de la saisie.</p>
       <a href={PARIS_CLEANING_FORM_URL} target="_blank" rel="noopener noreferrer" className="cmm-button max-w-full whitespace-normal" data-cmm-button-tone="primary" data-cmm-button-size="sm" data-cmm-button-variant="pill" aria-describedby="cmm-new-tab-hint">Ouvrir le formulaire officiel Paris.fr</a>
-      {summary ? <div className="space-y-1"><textarea aria-label="Informations à préparer" readOnly value={summary} rows={5} className="w-full rounded-lg border bg-white p-2 text-sm" /><button type="button" className="cmm-button" onClick={async () => { try { await navigator.clipboard.writeText(summary); setCopyState("copied"); } catch { setCopyState("failed"); } }}>Copier les informations</button><p role="status" className="text-xs">{copyState === "copied" ? "Informations copiées." : copyState === "failed" ? "Sélectionnez le texte pour le copier." : ""}</p></div> : null}
+      {summary ? <div className="space-y-1"><textarea aria-label="Informations à préparer" readOnly value={summary} rows={5} className="w-full rounded-lg border bg-white p-2 text-sm" /><button type="button" className="cmm-button" onClick={() => { void copySummary(); }}>Copier les informations</button><p role="status" className="text-xs">{copyState === "copied" ? "Informations copiées." : copyState === "failed" ? "Sélectionnez le texte pour le copier." : ""}</p></div> : null}
       <CmmDisclosure summary="Contact complémentaire, relance ou formulaire indisponible" tone="sky" size="sm">
       {areaUnknown || !support.divisions.length ? <p role="status" className="text-sm text-amber-950">Aucune division identifiée. Précisez le secteur ou utilisez le formulaire officiel.</p> :
         <div className="space-y-2" aria-label="Contacts des divisions concernées">

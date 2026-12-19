@@ -139,7 +139,7 @@ export function RouteSection({ actionId, initialOptions, initialPlanningMode, on
             actionBudgetMinutes={derived.actionBudgetMinutes}
             organizationMarginMinutes={derived.organizationMarginMinutes}
             onCreateAction={onAttachRecommendation ? undefined : createActionFromRecommendation}
-            onFindNearestRelevantRoute={requestNearestRelevantRoute}
+            onFindNearestRelevantRoute={() => { void requestNearestRelevantRoute(); }}
             nearestRelevantSearch={alternativeData?.nearestRelevantSearch}
             alternativeData={alternativeData}
             comparisonData={comparisonData}

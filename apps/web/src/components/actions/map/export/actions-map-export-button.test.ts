@@ -162,7 +162,7 @@ describe("ActionsMapExportButton", () => {
     });
     const pngItem = document.querySelectorAll<HTMLButtonElement>("#actions-map-export-menu-panel [role=menuitem]")[1];
     await act(async () => {
-      await pngItem?.click();
+      pngItem?.click();
       await Promise.resolve();
     });
 

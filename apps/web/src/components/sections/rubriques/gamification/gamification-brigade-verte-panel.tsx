@@ -212,7 +212,7 @@ export function GamificationBrigadeVertePanel({
               <CmmButton
                 tone="secondary"
                 size="sm"
-                onClick={() => mutate()}
+                onClick={() => { void mutate(); }}
                 className="gap-2 text-rose-900 border-rose-300 hover:bg-rose-100"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />

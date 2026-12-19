@@ -26,7 +26,7 @@ export type BaseTimelineRow = {
   created_at: string;
 };
 
-export type ProjectSignalQueryBuilder = {
+export type ProjectSignalQueryBuilder = PromiseLike<unknown> & {
   order(column: string, options?: { ascending?: boolean }): ProjectSignalQueryBuilder;
   limit(limit: number): ProjectSignalQueryBuilder;
 };

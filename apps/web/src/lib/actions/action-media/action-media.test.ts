@@ -349,7 +349,7 @@ describe("route-reference tombstone guards", () => {
     query.maybeSingle
       .mockResolvedValueOnce({ data: null, error: null })
       .mockResolvedValueOnce({ data: recovered, error: null });
-    query.insert.mockImplementation(() => query);
+    query.insert.mockReturnValue(query);
     query.single.mockResolvedValueOnce({ data: null, error: { code: "23505" } });
 
     await expect(createActionMediaUploadIntent(supabase as never, uploadParams({ purpose: "route_reference" })))

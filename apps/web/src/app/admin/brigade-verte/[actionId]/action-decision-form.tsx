@@ -133,7 +133,7 @@ export function ActionDecisionForm({
 
       {!isCurrentlyActive ? (
         // Formulaire de Qualification / Requalification
-        <form onSubmit={handleQualify} className="space-y-4">
+        <form onSubmit={(event) => { void handleQualify(event); }} className="space-y-4">
           {!isEligible && (
             <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded text-xs text-amber-800 dark:text-amber-200">
               ⚠️ Attention : cette action ne satisfait pas actuellement tous les critères d&apos;éligibilité automatique (date passée, phase terminée, publique, visible, approuvée). La qualification échouera côté serveur.
@@ -195,7 +195,7 @@ export function ActionDecisionForm({
         </form>
       ) : (
         // Formulaire de Révocation
-        <form onSubmit={handleRevoke} className="space-y-4">
+        <form onSubmit={(event) => { void handleRevoke(event); }} className="space-y-4">
           <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded text-xs text-rose-800 dark:text-rose-200">
             Cette action est actuellement activement qualifiée. La révocation retirera immédiatement cette action des preuves du parcours pour tous les participants.
           </div>

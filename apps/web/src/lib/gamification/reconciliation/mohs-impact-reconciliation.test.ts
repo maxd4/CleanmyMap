@@ -207,7 +207,7 @@ describe("Mohs impact event reconciliation", () => {
       event_type: "infinite_waste_milestone",
       metadata: { legacy: true },
     }];
-    const supabase = createSupabase(existing).supabase as unknown as { rpc: ReturnType<typeof vi.fn> };
+    const supabase = createSupabase(existing).supabase as unknown as { rpc: ReturnType<typeof vi.fn<() => Promise<unknown>>> };
     let calls = 0;
     supabase.rpc.mockImplementation(async () => {
       calls += 1;

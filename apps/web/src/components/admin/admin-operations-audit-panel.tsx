@@ -127,7 +127,7 @@ export function AdminOperationsAuditPanel({
           })
         )}
         {error ? <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p> : null}
-        {hasMore ? <button type="button" onClick={() => load(true).catch((loadError) => setError(loadError instanceof Error ? loadError.message : "Le journal administratif est indisponible."))} disabled={loading} className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-stone-700 disabled:opacity-60">Charger la suite</button> : null}
+        {hasMore ? <button type="button" onClick={() => { void load(true); }} disabled={loading} className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-stone-700 disabled:opacity-60">Charger la suite</button> : null}
       </div>
     </AdminPanelShell>
   );

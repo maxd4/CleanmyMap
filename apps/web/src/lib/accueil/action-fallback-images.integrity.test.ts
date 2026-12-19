@@ -88,10 +88,9 @@ describe("action fallback manifest integrity", () => {
 
     for (const asset of manifest.assets) {
       const assetPath = path.resolve(actionFallbackDirectory, asset.file);
-      const [metadata, file] = await Promise.all([
-        sharp(assetPath).metadata(),
-        readFileSync(assetPath),
-      ]);
+      const metadataPromise = sharp(assetPath).metadata();
+      const file = readFileSync(assetPath);
+      const metadata = await metadataPromise;
 
       expect(metadata.format, asset.file).toBe("webp");
       expect(metadata.width, asset.file).toBe(512);

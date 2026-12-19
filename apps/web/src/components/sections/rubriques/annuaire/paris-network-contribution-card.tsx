@@ -170,7 +170,7 @@ export function ParisNetworkContributionCard({
           </CmmButton>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+        <form onSubmit={(event) => { void handleSubmit(event); }} className="mt-6 space-y-4" noValidate>
           <div className="hidden" aria-hidden="true">
             <label>
               Ne pas remplir

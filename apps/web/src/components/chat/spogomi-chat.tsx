@@ -109,7 +109,7 @@ export function SpogomiRoomPane({ owner, event, room, onBack }: {
         <p className="mt-1 whitespace-pre-wrap break-words text-sm">{message.content}</p>
       </article>)}
     </div>
-    <form onSubmit={submit} className="shrink-0 border-t border-rose-200/60 p-4">
+    <form onSubmit={(event) => { void submit(event); }} className="shrink-0 border-t border-rose-200/60 p-4">
       <textarea aria-label="Message SPOGOMI" value={content} onChange={e => setContent(e.target.value)} disabled={!writable || sending} rows={4} maxLength={2000}
         placeholder={writable ? "Écrire dans ce salon…" : "Discussion en lecture seule"} className="w-full min-h-24 max-h-56 resize-y rounded-xl border border-[var(--border-default)] bg-transparent p-3 text-sm" />
       <div className="flex items-center justify-between gap-2 pt-2"><span className="text-xs opacity-75">{content.length}/2000</span>

@@ -24,6 +24,12 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      eqeqeq: ["error", "always", { null: "ignore" }],
+    },
+  },
+  {
     files: ["src/app/**/*.tsx", "src/components/**/*.tsx"],
     rules: {
       "react/jsx-max-depth": ["warn", { max: 10 }],

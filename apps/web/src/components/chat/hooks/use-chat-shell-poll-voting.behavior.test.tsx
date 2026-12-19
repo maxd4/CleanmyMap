@@ -65,7 +65,7 @@ function renderVoting(initialMessages = [poll()], initialMessagesKey = "scope-a"
       return cache;
     }
     if (typeof updater === "function") {
-      cache = await (updater as (value: ChatMessagesResponse) => ChatMessagesResponse)(cache);
+      cache = (updater as (value: ChatMessagesResponse) => ChatMessagesResponse)(cache);
     }
     return cache;
   });

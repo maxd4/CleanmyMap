@@ -105,7 +105,7 @@ describe("OrganizationRseReportsPanel", () => {
 
   it("drops a late response after the selected period changes", async () => {
     let resolveResponse: ((response: { ok: boolean; json: () => Promise<typeof result> }) => void) | undefined;
-    fetchMock.mockImplementationOnce(() => new Promise(resolve => { resolveResponse = resolve; }));
+    fetchMock.mockReturnValueOnce(new Promise(resolve => { resolveResponse = resolve; }));
     render();
     await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Calculer le bilan")?.click(); });
     render({ from: "2026-02-01" });

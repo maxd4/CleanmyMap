@@ -67,7 +67,7 @@ describe("useDmInbox behavior", () => {
     }));
     const removeChannel = vi.fn(async () => undefined);
     const renderer = renderHook({ enabled: true, currentUserId: "user-1", supabase: { channel, removeChannel } as never });
-    const swrMutate = useSWRMock.mock.results.at(-1)?.value.mutate as ReturnType<typeof vi.fn>;
+    const swrMutate = useSWRMock.mock.results.at(-1)?.value.mutate as ReturnType<typeof vi.fn<() => Promise<undefined>>>;
     swrMutate.mockImplementation(refresh);
 
     handler({ new: { channel_type: "community", sender_id: "user-2", recipient_id: "user-1" } });

@@ -130,7 +130,7 @@ describe("PrivateActionAccessSection embedded controls", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ active: true, url: "https://example.test/current", expiresAt: "2026-12-01T00:00:00Z" }), { status: 200 })));
     const onChange = vi.fn();
     await act(async () => root.render(createElement(PrivateActionAccessSection, { actionId, accessMode: "invite_link", onChange, locale: "fr" })));
-    expect(await host.querySelector('[aria-label="Privée, sur invitation"]')).not.toBeNull();
+    expect(host.querySelector('[aria-label="Privée, sur invitation"]')).not.toBeNull();
     expect(host.textContent).toContain("https://example.test/current");
     const qr = [...host.querySelectorAll("button")].find(button => button.textContent?.includes("QR code"));
     await act(async () => qr?.click());

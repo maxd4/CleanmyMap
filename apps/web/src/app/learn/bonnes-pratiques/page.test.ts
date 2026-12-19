@@ -91,10 +91,10 @@ describe("bonnes-pratiques page", () => {
     replaceMock.mockClear();
   });
 
-  it("wires the active theme from the URL and keeps the compact structure", async () => {
+  it("wires the active theme from the URL and keeps the compact structure", () => {
     searchParamsValue = new URLSearchParams("theme=compost&origin=learn");
 
-    const markup = renderToStaticMarkup(await Page());
+    const markup = renderToStaticMarkup(Page());
 
     expect(markup).toContain("data-testid=\"theme-tabs\"");
     expect(markup).not.toContain("data-testid=\"tri-context\"");
@@ -117,10 +117,10 @@ describe("bonnes-pratiques page", () => {
     });
   });
 
-  it("persists the numerique theme in the URL", async () => {
+  it("persists the numerique theme in the URL", () => {
     searchParamsValue = new URLSearchParams("theme=tri");
 
-    renderToStaticMarkup(await Page());
+    renderToStaticMarkup(Page());
 
     expect(tabsCalls).toHaveLength(1);
     tabsCalls[0].onThemeChange("numerique");
@@ -129,17 +129,17 @@ describe("bonnes-pratiques page", () => {
     });
   });
 
-  it("falls back to tri when the URL theme is unknown", async () => {
+  it("falls back to tri when the URL theme is unknown", () => {
     searchParamsValue = new URLSearchParams("theme=inconnu");
 
-    renderToStaticMarkup(await Page());
+    renderToStaticMarkup(Page());
 
     expect(tabsCalls).toHaveLength(1);
     expect(tabsCalls[0].activeTheme).toBe("tri");
   });
 
-  it("passes the localized heading labels to the client boundary", async () => {
-    const markup = renderToStaticMarkup(await Page());
+  it("passes the localized heading labels to the client boundary", () => {
+    const markup = renderToStaticMarkup(Page());
 
     expect(markup).toContain("Bonnes pratiques");
     expect(markup.match(/<h1\b/g)).toHaveLength(1);
