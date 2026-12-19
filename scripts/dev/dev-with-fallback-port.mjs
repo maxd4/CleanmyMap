@@ -107,7 +107,6 @@ export async function chooseAvailablePort(
 
   for (let offset = 0; offset < maxFallbackPorts; offset += 1) {
     const chosenPort = preferredPort + offset;
-    // eslint-disable-next-line no-await-in-loop
     if (await isPortFreeImpl(chosenPort)) {
       return chosenPort;
     }
@@ -210,7 +209,6 @@ export function getChromeCandidates(env = process.env, platform = process.platfo
 async function findExistingPath(candidates, accessImpl = access) {
   for (const candidate of candidates) {
     try {
-      // eslint-disable-next-line no-await-in-loop
       await accessImpl(candidate);
       return candidate;
     } catch {

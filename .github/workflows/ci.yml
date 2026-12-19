@@ -418,6 +418,7 @@ jobs:
             maintenance/python/requirements-dev.txt
             maintenance/python/requirements-lock.txt
             maintenance/python/requirements-ruff.txt
+            maintenance/python/requirements-pip-audit.txt
 
       - name: Install Node dependencies
         if: needs.scope.outputs.python_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
@@ -446,7 +447,7 @@ jobs:
         shell: bash
         run: |
           python -m venv "$RUNNER_TEMP/pip-audit"
-          "$RUNNER_TEMP/pip-audit/bin/python" -m pip install --disable-pip-version-check --no-input 'pip-audit==2.10.1'
+          "$RUNNER_TEMP/pip-audit/bin/python" -m pip install --disable-pip-version-check --no-input --only-binary=:all: --require-hashes -r maintenance/python/requirements-pip-audit.txt
           if ! "$RUNNER_TEMP/pip-audit/bin/python" -m pip_audit -r maintenance/python/requirements-lock.txt --no-deps --disable-pip --strict; then
             echo '::error::Python dependency audit failed. Check reported vulnerabilities and advisory network availability.'
             exit 1

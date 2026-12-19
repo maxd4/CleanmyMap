@@ -76,7 +76,10 @@ un environnement d’outillage séparé, depuis `maintenance/python/` utiliser
 Cette commande examine les versions épinglées sans vérifier les hashes des
 distributions. Elle nécessite un accès réseau aux avis. La CI exécute ce contrôle
 en mode bloquant sur les changements Python concernés et en mode `FULL`, avec
-`pip-audit==2.10.1` dans un environnement d’outillage séparé. Un échec signale
+`pip-audit==2.10.1` dans un environnement d’outillage séparé. Son contrat
+`requirements-pip-audit.txt` épingle les dépendances transitives et leurs hashes
+pour Python 3.14 sous Linux x86_64. La CI impose `--only-binary=:all:` et
+`--require-hashes` lors de l’installation de cet outillage. Un échec signale
 les vulnérabilités ou un problème d’accès aux avis dans les logs du job.
 `uv audit` cible les dépendances d’un
 projet uv et ne s’applique pas directement à ce verrou de contraintes.

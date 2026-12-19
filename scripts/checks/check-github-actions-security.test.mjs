@@ -37,6 +37,7 @@ test("Dependabot covers the workspace lockfile and Python requirement files with
     .filter((name) => /^requirements.*\.txt$/.test(name));
   assert.ok(requirements.includes("requirements-lock.txt"));
   assert.ok(requirements.includes("requirements-ruff.txt"));
+  assert.ok(requirements.includes("requirements-pip-audit.txt"));
 });
 
 test("GitHub Actions security contracts remain enforced", () => {
@@ -139,7 +140,9 @@ for (const workflow of [ciWorkflow, e2eWorkflow, sonarqubeWorkflow]) {
 assert.match(ciWorkflow, /npm install --global --ignore-scripts gitnexus@1\.6\.12/);
 const pinnedRuffInstall = "python -m pip install --only-binary=:all: --require-hashes -r maintenance/python/requirements-ruff.txt";
 assert.equal(ciWorkflow.split(pinnedRuffInstall).length - 1, 2);
-assert.equal((ciWorkflow.replaceAll(pinnedRuffInstall, "").match(/--only-binary=:all:/g) ?? []).length, 3);
+const pinnedAuditInstall = "--disable-pip-version-check --no-input --only-binary=:all: --require-hashes -r maintenance/python/requirements-pip-audit.txt";
+assert.equal(ciWorkflow.split(pinnedAuditInstall).length - 1, 1);
+assert.equal((ciWorkflow.replaceAll(pinnedRuffInstall, "").replaceAll(pinnedAuditInstall, "").match(/--only-binary=:all:/g) ?? []).length, 3);
 const pythonValidationJob = ciWorkflow.match(/\n  python-validation:[\s\S]*?(?=\n  [a-z][a-z-]*:|$)/)?.[0] ?? "";
 assert.ok(pythonValidationJob.includes(pinnedRuffInstall));
 const pythonDependencyCheck = pythonValidationJob.match(/      - name: Check Python dependency consistency\n[\s\S]*?(?=\n      - name:)/)?.[0] ?? "";
@@ -188,7 +191,7 @@ const pythonAuditStep = ciJobs["python-validation"].steps.find((step) => step.na
 assert.ok(pythonAuditStep);
 assert.equal(pythonAuditStep["timeout-minutes"], 5);
 assert.match(pythonAuditStep.if, /needs\.scope\.outputs\.python_coverage_relevant == 'true'/);
-assert.match(pythonAuditStep.run, /pip-audit==2\.10\.1/);
+assert.match(pythonAuditStep.run, /pip install --disable-pip-version-check --no-input --only-binary=:all: --require-hashes -r maintenance\/python\/requirements-pip-audit\.txt/);
 assert.match(pythonAuditStep.run, /-m pip_audit -r maintenance\/python\/requirements-lock\.txt --no-deps --disable-pip --strict/);
 assert.match(pythonAuditStep.run, /::error::.*advisory network availability/);
 const globalSarifJob = ciJobs["python-sarif-upload"];
@@ -419,4 +422,15 @@ assert.match(ciWorkflow, /Mobile lint/);
 assert.match(ciWorkflow, /Architectural Semgrep \(mobile-only\)/);
 assert.match(ciWorkflow, /web_code_relevant != 'true'/);
 assert.match(e2eWorkflow, /retention-days:\s*3/);
+});
+
+test("pip-audit tooling is exactly pinned with SHA-256 hashes for every dependency", () => {
+  const requirements = readFileSync(new URL("../../maintenance/python/requirements-pip-audit.txt", import.meta.url), "utf8")
+    .replace(/\\\r?\n\s*/g, " ")
+    .split(/\r?\n/)
+    .filter((line) => line && !line.startsWith("#"));
+  assert.ok(requirements.some((line) => line.startsWith("pip-audit==2.10.1 ")));
+  for (const line of requirements) {
+    assert.match(line, /^[a-z0-9][a-z0-9._-]*==[^\s;]+(?:\s+--hash=sha256:[a-f0-9]{64})+$/);
+  }
 });

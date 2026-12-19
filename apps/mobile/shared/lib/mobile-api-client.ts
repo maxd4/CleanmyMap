@@ -7,6 +7,8 @@ export function mobileRequestHeaders(token: string, supplied?: HeadersInit): Rec
     'Content-Type': 'application/json',
   }
   new Headers(supplied).forEach((value, key) => {
+    // The session owns Authorization; caller-supplied values are ignored.
+    if (key === 'authorization') return
     const existing = Object.keys(headers).find((name) => name.toLowerCase() === key)
     headers[existing ?? key] = value
   })

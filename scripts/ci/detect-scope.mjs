@@ -13,6 +13,7 @@ const PYTHON_DEPENDENCY_MANIFESTS = new Set([
   "maintenance/python/requirements.txt",
   "maintenance/python/requirements-dev.txt",
   "maintenance/python/requirements-lock.txt",
+  "maintenance/python/requirements-pip-audit.txt",
   "maintenance/python/requirements-sonarqube-source.txt",
 ]);
 
