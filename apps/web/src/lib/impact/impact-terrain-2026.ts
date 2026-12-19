@@ -100,7 +100,7 @@ export const CIGARETTE_BUTTS_MASS_FACTORS_G_PER_BUTT: Record<
   [CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V1]: {
     propre: 1_000 / 2_500,
     humide: 1_000 / 1_750,
-    mouille: 1_000 / 1_000,
+    mouille: 1, // V1 ratio: 1,000 / 1,000.
   },
   [CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V2]: {
     propre: 0.22,

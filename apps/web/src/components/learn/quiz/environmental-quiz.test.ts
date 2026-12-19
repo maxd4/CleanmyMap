@@ -151,7 +151,6 @@ describe("EnvironmentalQuiz", () => {
     expect(nextReasoningType).toBe("terrain");
     expect(nextQuestions.length).toBeGreaterThan(0);
     expect(nextQuestions.every((question) => question.reasoningType === nextReasoningType)).toBe(true);
-    expect(2 >= 2 && nextQuestions.length > 0).toBe(true);
   });
 
   it("offers a mini-challenge when the next reasoning deck has eligible questions", () => {

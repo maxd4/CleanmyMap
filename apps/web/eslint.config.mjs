@@ -1,6 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
+import sonarjs from "eslint-plugin-sonarjs";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -56,6 +57,20 @@ const eslintConfig = defineConfig([
         },
       ],
       complexity: ["warn", 55],
+    },
+  },
+  {
+    files: ["src/**/*.{js,jsx,mjs,cjs,ts,tsx}"],
+    plugins: { sonarjs },
+    rules: {
+      "no-eval": "error",
+      "no-implied-eval": "error",
+      "no-new-func": "error",
+      "sonarjs/no-identical-expressions": "error",
+      "sonarjs/no-duplicated-branches": "error",
+      "sonarjs/no-use-of-empty-return-value": "error",
+      "sonarjs/no-collection-size-mischeck": "error",
+      "sonarjs/no-ignored-return": "error",
     },
   },
   {

@@ -69,6 +69,11 @@ describe("Impact terrain 2026 methodology domain", () => {
 
     expect(BUTTS_PER_KG_REFERENCE).toBeCloseTo(1_000 / 0.22, 10);
     expect(CIGARETTE_BUTTS_MASS_CONVERSION_VERSION).toBe(CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V3);
+    expect(CIGARETTE_BUTTS_MASS_FACTORS_G_PER_BUTT[CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V1]).toEqual({
+      propre: 0.4,
+      humide: 1_000 / 1_750,
+      mouille: 1,
+    });
     expect(CIGARETTE_BUTTS_MASS_FACTORS_G_PER_BUTT[CIGARETTE_BUTTS_MASS_CONVERSION_VERSION_V2]).toEqual({
       propre: 0.22,
       humide: 0.5,
