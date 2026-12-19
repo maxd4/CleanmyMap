@@ -249,8 +249,8 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   assert.match(workflow, /web_coverage_relevant == 'true'[\s\S]*needs\.web-tests\.result == 'success'/);
   assert.doesNotMatch(extractJob(workflow, "web-coverage"), /needs\.scope\.outputs\.web_code_relevant/);
   const toleratedSteps = workflow
-    .split(/\r?\n(?=      - name: )/)
-    .filter((step) => /continue-on-error:\s*true/.test(step));
+    .split(/\r?\n(?=      - name: |  [a-z][a-z-]*:)/)
+    .filter((step) => /^      - name: /.test(step) && /continue-on-error:\s*true/.test(step));
   const toleratedStepNames = toleratedSteps
     .map((step) => step.match(/^      - name: ([^\r\n]+)/m)?.[1])
     .filter(Boolean)
@@ -258,8 +258,11 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   assert.deepEqual(toleratedStepNames, [
     "Download all FULL coverage evidence",
     "Duplication ratchet",
+    "Compare TypeScript native shadow",
   ].sort());
-  assert.equal((workflow.match(/continue-on-error:\s*true/g) ?? []).length, toleratedSteps.length);
+  const shadowJob = extractJob(workflow, "typescript-shadow");
+  assert.match(shadowJob, /^    continue-on-error: true$/m);
+  assert.equal((workflow.match(/continue-on-error:\s*true/g) ?? []).length, toleratedSteps.length + 1);
   const fullCoverageDownload = toleratedSteps.find((step) => step.includes("Download all FULL coverage evidence")) ?? "";
   assert.match(fullCoverageDownload, /uses: actions\/download-artifact@/);
   assert.match(fullCoverageDownload, /pattern: '\*-coverage-evidence-\$\{\{ env\.CANDIDATE_SHA \}\}'/);
