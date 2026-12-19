@@ -233,7 +233,12 @@ export function isPathAdmissibleForDuplicationScope(filePath, scopeName) {
 
   if (scopeName === "fixtures/data") return true;
   if (scopeName === "runtime") {
-    if (nature === "test-support" || nature === "fixture" || nature === "static-data") return false;
+    // JSCPD scans standalone e2e support scripts under its runtime glob.
+    // Keep their occurrences, while preserving the detector's fixture/test exclusions.
+    const scannedE2eSupport = nature === "test-support" && normalized.startsWith("e2e/")
+      && !segments.some((seg) => ["__tests__", "tests", "mocks", "fixtures", "snapshots", "data"].includes(seg))
+      && !/\.(?:fixtures|test-fixtures|mocks)\./i.test(base);
+    if ((nature === "test-support" && !scannedE2eSupport) || nature === "fixture" || nature === "static-data") return false;
     if (segments.some((seg) => ["__tests__", "tests", "mocks", "snapshots"].includes(seg))) return false;
     return true;
   }

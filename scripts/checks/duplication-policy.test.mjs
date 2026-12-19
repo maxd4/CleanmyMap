@@ -1003,6 +1003,32 @@ test("real jscpd --absolute report produced under one root validates under a dif
   }
 });
 
+test("runtime projection retains scanned standalone e2e support occurrences", () => {
+  const first = "e2e/action-buddy-concurrency.mjs";
+  const second = "e2e/community-helper-skills-concurrency.mjs";
+  const candidateFiles = new Set([first, second, "e2e/example.test.mjs", "e2e/fixtures/example.mjs"]);
+  const root = process.cwd();
+  const report = { duplicates: [{
+    firstFile: { name: first, start: 159, end: 167 },
+    secondFile: { name: second, start: 94, end: 102 },
+  }] };
+  const sarif = { runs: [{ results: [{
+    locations: [{ physicalLocation: { artifactLocation: { uri: first }, region: { startLine: 159, endLine: 167 } } }],
+    relatedLocations: [{ physicalLocation: { artifactLocation: { uri: second }, region: { startLine: 94, endLine: 102 } } }],
+    partialFingerprints: { "jscpdCloneHash/v1": "fixture-498" },
+  }] }] };
+  const occurrences = readJscpdOccurrences(report, sarif, "runtime", { repositoryRoot: root, candidateFiles });
+  assert.equal(occurrences[0].occurrenceB.path, second);
+  assert.equal(occurrences[0].fingerprint, "fixture-498");
+  assert.equal(isPathAdmissibleForDuplicationScope(second, "tests"), false);
+  assert.equal(isPathAdmissibleForDuplicationScope("e2e/example.test.mjs", "runtime"), false);
+  assert.equal(isPathAdmissibleForDuplicationScope("e2e/fixtures/example.mjs", "runtime"), false);
+  assert.throws(() => readJscpdOccurrences(report, sarif, "runtime", {
+    repositoryRoot: root, candidateFiles: new Set([first]),
+  }), /invalid JSON source location/);
+  assert.throws(() => readJscpdOccurrences(report, sarif, "tests", { repositoryRoot: root, candidateFiles }), /invalid JSON source location/);
+});
+
 test("canonicalizeJscpdOccurrencePath and readJscpdOccurrences reject external, nonexistent, malformed, cross-root, and ambiguous paths", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "cmm-path-reject-"));
   try {
