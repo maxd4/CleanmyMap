@@ -2,6 +2,19 @@
   "version": 1,
   "approvals": [
     {
+      "id": "20261226000033",
+      "path": "apps/web/supabase/migrations/20261226000033_action_collection_private_price.sql",
+      "sha256": "7a10f0655c47e537056dc5bec01572e183cc2cd6a4316947203a9a053b1976b4",
+      "kind": "SCOPED_INTEGRATION_CONTRACT",
+      "justification": "Verify the private cigarette-butt price table and service-only authorization RPC with the dedicated PostgreSQL contract, including unauthorized access and invalid amounts.",
+      "proofs": [
+        {
+          "path": "apps/web/supabase/tests/action-collection-private-price.pgtap.sql",
+          "sha256": "0ebbeacef63ba2a032300c92aff589252929d04c846444a679c1a41b10905e9f"
+        }
+      ]
+    },
+    {
       "id": "20261226000031",
       "path": "apps/web/supabase/migrations/20261226000031_refresh_environmental_goal_decision_alias.sql",
       "sha256": "f2a6a5001edf916fccb55baf654419f11b1f8806d41896b2f0c968812a02f8eb",
