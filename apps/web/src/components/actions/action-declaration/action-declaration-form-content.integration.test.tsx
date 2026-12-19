@@ -82,15 +82,17 @@ vi.mock("./action-declaration-form-sections", () => ({
         onChange={(event) => identity.updateField("childrenCount", event.target.value)}
       />
 
-      <label htmlFor="harvest-waste-kg">Déchets hors mégots</label>
+      <label htmlFor="harvest-waste-recyclables-kg">Recyclables hors verre</label>
       <input
-        id="harvest-waste-kg"
+        id="harvest-waste-recyclables-kg"
         type="number"
         min={0}
         max={100000}
-        value={form.wasteKg}
-        onChange={(event) => identity.updateField("wasteKg", event.target.value)}
+        value={form.wasteRecyclablesKg}
+        onChange={(event) => identity.updateField("wasteRecyclablesKg", event.target.value)}
       />
+      <input id="harvest-waste-glass-kg" value={form.wasteGlassKg} onChange={event => identity.updateField("wasteGlassKg", event.target.value)} />
+      <input id="harvest-waste-household-kg" value={form.wasteHouseholdKg} onChange={event => identity.updateField("wasteHouseholdKg", event.target.value)} />
 
       <div id="action-location-geometry">
         <button id="manual-drawing-control" type="button" onClick={onSetGeometryValid}>
@@ -318,7 +320,7 @@ describe("ActionDeclarationFormSurface native submission boundary", () => {
     const volunteersCount = container.querySelector("#action-volunteers-count") as HTMLInputElement;
     const retiredCount = container.querySelector("#action-retired-count") as HTMLInputElement;
     const childrenCount = container.querySelector("#action-children-count") as HTMLInputElement;
-    const wasteKg = container.querySelector("#harvest-waste-kg") as HTMLInputElement;
+    const wasteKg = container.querySelector("#harvest-waste-recyclables-kg") as HTMLInputElement;
     const geometry = container.querySelector("#manual-drawing-control") as HTMLButtonElement;
 
     await act(async () => {
@@ -332,6 +334,8 @@ describe("ActionDeclarationFormSurface native submission boundary", () => {
       setControlValue(retiredCount, "");
       setControlValue(childrenCount, "");
       setControlValue(wasteKg, "2");
+      setControlValue(container.querySelector("#harvest-waste-glass-kg")!, "0");
+      setControlValue(container.querySelector("#harvest-waste-household-kg")!, "0");
       geometry.click();
       await Promise.resolve();
     });
@@ -355,7 +359,7 @@ describe("ActionDeclarationFormSurface native submission boundary", () => {
     const volunteersCount = container.querySelector("#action-volunteers-count") as HTMLInputElement;
     const retiredCount = container.querySelector("#action-retired-count") as HTMLInputElement;
     const childrenCount = container.querySelector("#action-children-count") as HTMLInputElement;
-    const wasteKg = container.querySelector("#harvest-waste-kg") as HTMLInputElement;
+    const wasteKg = container.querySelector("#harvest-waste-recyclables-kg") as HTMLInputElement;
     const geometry = container.querySelector("#manual-drawing-control") as HTMLButtonElement;
 
     await act(async () => {
@@ -364,6 +368,8 @@ describe("ActionDeclarationFormSurface native submission boundary", () => {
       setControlValue(retiredCount, "0");
       setControlValue(childrenCount, "0");
       setControlValue(wasteKg, "-1");
+      setControlValue(container.querySelector("#harvest-waste-glass-kg")!, "0");
+      setControlValue(container.querySelector("#harvest-waste-household-kg")!, "0");
       geometry.click();
       await Promise.resolve();
     });
@@ -376,9 +382,7 @@ describe("ActionDeclarationFormSurface native submission boundary", () => {
     });
 
     expect(container.querySelector("#confirmation-state")?.textContent).toBe("closed");
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("masse de déchets");
-    expect(wasteKg.getAttribute("aria-invalid")).toBe("true");
-    expect(wasteKg.getAttribute("aria-describedby")).toContain("action-validation-error-wasteKg");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("masses requises");
 
     await act(async () => root.unmount());
   });

@@ -318,7 +318,7 @@ describe("documented collection sorting", () => {
   it("recognizes detailed separated materials without counting the remainder", () => {
     const metadata = extractActionMetadataFromNotes(appendActionMetadataToNotes("Action", {
       wasteBreakdown: { collectionDeclaration: {
-        version: 1, mode: "detailed", simpleKg: {}, detailedKg: { plastic: 1, glass: 2 },
+        version: 1, mode: "detailed", simpleKg: { recyclablesKg: null, glassKg: null, householdWasteKg: null }, detailedKg: { plastic: 1, glass: 2 },
         remainderKg: 4, specialKg: null, wasteRouting: UNKNOWN_COLLECTION_ROUTING, buttsRouting: UNKNOWN_COLLECTION_ROUTING,
       } },
     }));

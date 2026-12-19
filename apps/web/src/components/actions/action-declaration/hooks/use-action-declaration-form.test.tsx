@@ -95,6 +95,9 @@ describe("useActionDeclarationForm public facade", () => {
       adultCount: "1",
       retiredCount: "0",
       wasteKg: "1",
+      wasteRecyclablesKg: "1",
+      wasteGlassKg: "0",
+      wasteHouseholdKg: "0",
       durationMinutes: "60",
     });
     let latest!: {

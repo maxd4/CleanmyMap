@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "apiRouteCount": 280,
+  "apiRouteCount": 281,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -675,6 +675,13 @@
       "reviewedAt": "2026-11-27"
     },
     {
+      "route": "apps/web/src/app/api/actions/[actionId]/collection-price/route.ts",
+      "introducedBy": "285c59921bb4c9b272ed8a9378925eeaedad51db",
+      "reason": "Prix privé des mégots accessible aux gestionnaires autorisés de l’action.",
+      "costContract": "Une action par requête, 30 requêtes par minute, RPC réservé au serveur et réponses private/no-store.",
+      "reviewedAt": "2026-12-20"
+    },
+    {
       "route": "apps/web/src/app/api/actions/[actionId]/equipment-needs/route.ts",
       "introducedBy": "8594e0b8a82ba705c4a742225f193afd4cecfa3a",
       "reason": "Surface authentifiée des besoins matériels d’une action ; les gestionnaires voient les agrégats et les bénévoles autorisés leurs propres engagements.",
@@ -804,6 +811,7 @@
     "apps/web/src/app/api/actions/[actionId]/cancel/route.ts",
     "apps/web/src/app/api/actions/[actionId]/collection-contributors/route.ts",
     "apps/web/src/app/api/actions/[actionId]/collection-distribution/route.ts",
+    "apps/web/src/app/api/actions/[actionId]/collection-price/route.ts",
     "apps/web/src/app/api/actions/[actionId]/day/route.ts",
     "apps/web/src/app/api/actions/[actionId]/demographic-share-consent/route.ts",
     "apps/web/src/app/api/actions/[actionId]/duplicate/route.ts",

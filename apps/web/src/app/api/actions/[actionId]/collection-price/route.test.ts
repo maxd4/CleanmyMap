@@ -3,6 +3,7 @@ import { GET, PUT } from "./route";
 
 const mocks = vi.hoisted(() => ({ access: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/lib/auth/action-request-access", () => ({ requireActionRequestAccess: mocks.access }));
+vi.mock("@/lib/rate-limit/server", () => ({ enforceServerRateLimit: async () => null }));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc: mocks.rpc }) }));
 vi.mock("@/lib/http/auth-responses", () => ({
   unauthorizedJsonResponse: () => Response.json({ error: "unauthorized" }, { status: 401 }),

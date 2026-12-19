@@ -15,7 +15,7 @@ export type CollectionRouting = { status: RoutingStatus; destination: "unknown" 
 export type CollectionDeclaration = {
   version: 1;
   mode: CollectionMode;
-  simpleKg: SimpleCollectionMasses;
+  simpleKg: Required<SimpleCollectionMasses>;
   detailedKg: Partial<Record<CollectionMaterial, number | null>>;
   remainderKg: number | null;
   specialKg: number | null;

@@ -53,6 +53,8 @@ function Harness({
 }
 
 function mountLogic(initialForm: FormState) {
+  // These reference tests exercise historical scalar measurements.
+  initialForm = { ...initialForm, collectionDeclaration: null };
   let latest!: HarnessSnapshot;
   let renderer!: ReactTestRenderer;
   act(() => {

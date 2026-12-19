@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
+import { enforceServerRateLimit } from "@/lib/rate-limit/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
+// Justification force-dynamic : autorisation et prix privé réévalués à chaque requête.
 export const dynamic = "force-dynamic";
 
 const priceSchema = z.discriminatedUnion("status", [
@@ -14,6 +16,8 @@ const priceSchema = z.discriminatedUnion("status", [
 ]);
 
 async function handle(request: Request, context: { params: Promise<{ actionId: string }> }, write: boolean) {
+  const limited = await enforceServerRateLimit(request, { limit: 30, window: 60 });
+  if (limited) return limited;
   const access = await requireActionRequestAccess(request);
   if (!access.ok) return unauthorizedJsonResponse();
   const { actionId } = await context.params;
@@ -26,6 +30,7 @@ async function handle(request: Request, context: { params: Promise<{ actionId: s
     p_value: input?.success ? input.data : null,
   });
   const status = error?.code === "42501" ? 403 : error?.code === "22023" ? 400 : error ? 503 : 200;
+  // Justification no-store : le montant privé ne doit être conservé par aucun cache.
   return NextResponse.json(error ? { error: "Accès au prix indisponible." } : data, {
     status, headers: { "Cache-Control": "private, no-store" },
   });

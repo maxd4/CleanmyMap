@@ -134,8 +134,9 @@ export function buildCreateActionPayloadMeasurementFields(
     declarationMode === "complete"
       ? toOptionalNumber(form.volunteersCount)
       : toOptionalNumber(form.volunteersCount) ?? parts.volunteerParticipation.participantsCount ?? 1;
+  const collectionDraft = declarationMode === "quick" ? null : form.collectionDeclaration;
   return {
-    wasteKg: getDraftCollectionTotal(form.collectionDeclaration, form),
+    wasteKg: getDraftCollectionTotal(collectionDraft, form),
     cigaretteButtsMeasurements: parts.rawCigaretteButtsMeasurements,
     cigaretteButtsLots: parts.rawCigaretteButtsMeasurements.cigaretteButtsLots,
     cigaretteButtsMassKg: enteredMegotsKg,
@@ -162,11 +163,11 @@ export function buildCreateActionPayloadMeasurementFields(
     actionTimezone: form.actionTimezone.trim() || null,
     wasteMeasurementMethod: form.wasteMeasurementMethod || undefined,
     wasteBreakdown: {
-      ...(form.collectionDeclaration ? (() => {
-        const collectionDeclaration = collectionDraftToDeclaration(form.collectionDeclaration, form);
+      ...(collectionDraft ? (() => {
+        const collectionDeclaration = collectionDraftToDeclaration(collectionDraft, form);
         return { ...projectCollectionBreakdown(collectionDeclaration), collectionDeclaration };
       })() : {}),
-      ...(!form.collectionDeclaration ? {
+      ...(!collectionDraft ? {
         recyclablesKg: toOptionalNumber(form.wasteRecyclablesKg) ?? null,
         glassKg: toOptionalNumber(form.wasteGlassKg) ?? null,
         householdWasteKg: toOptionalNumber(form.wasteHouseholdKg) ?? null,

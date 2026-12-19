@@ -7,6 +7,7 @@ import { basePayload } from "./tests/action-base-payload";
 describe("HTTP preparation data contract", () => {
   it("accepts preparation defaults when the final participant total is explicit", () => {
     const form = createInitialFormState("Alice");
+    form.collectionDeclaration = null; // Existing preparation without collection results.
     form.actionDate = "2026-04-22";
     form.locationLabel = "Canal Saint-Martin";
     form.organizerType = "spontaneous";
