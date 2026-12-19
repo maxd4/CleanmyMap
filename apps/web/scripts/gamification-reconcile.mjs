@@ -58,7 +58,7 @@ function help() {
   console.log("");
   console.log("Cibles: --user <id> | --all");
   console.log("Modes:  --dry-run | --apply");
-  console.log("Options: --scientific-impact --anonymize --batch-size <1..500> --resume <checkpoint.json> --run-id <id> --actor <id>");
+  console.log("Options: --rebuild-v3 --scientific-impact --anonymize --batch-size <1..500> --resume <checkpoint.json> --run-id <id> --actor <id>");
   console.log("");
   console.log("--dry-run est sans mutation, sans audit et sans checkpoint.");
 }
@@ -127,7 +127,7 @@ async function main() {
     reconcileScientificImpactGamification,
   } = await import("../src/lib/gamification/reconciliation/scientific-impact-gamification-reconciliation.ts");
   const { buildGamificationReconciliationReceipt } = await import("../src/lib/gamification/reconciliation/gamification-reconciliation-receipt.ts");
-  const { parseGamificationReconcileArgs, runGamificationReconcile } = await import("../src/lib/gamification/reconciliation/gamification-reconcile-runner.ts");
+  const { anonymizeGamificationReconcileAggregate, parseGamificationReconcileArgs, runGamificationReconcile } = await import("../src/lib/gamification/reconciliation/gamification-reconcile-runner.ts");
   const args = parseGamificationReconcileArgs(argv);
   const actorUserId = optionValue(argv, "--actor") || "system:gamification-reconcile";
   const previewPlans = [];
@@ -143,6 +143,9 @@ async function main() {
   if (initialCheckpoint && Boolean(initialCheckpoint.scientificImpact) !== args.scientificImpact) {
     throw new Error("Le checkpoint et le mode scientifique demandé ne correspondent pas.");
   }
+  if (initialCheckpoint && Boolean(initialCheckpoint.rebuildV3) !== args.rebuildV3) {
+    throw new Error("Le checkpoint et le mode de reconstruction demandé ne correspondent pas.");
+  }
 
   const result = await runGamificationReconcile(args, {
     rulesVersion: GAMIFICATION_RULES_V1.version,
@@ -152,6 +155,7 @@ async function main() {
         supabase,
         userId,
         GAMIFICATION_RULES_V1,
+        { rebuildV3: args.rebuildV3 },
       )).plan,
     applyUser: async (userId) => {
       const reconciled = args.scientificImpact
@@ -159,6 +163,7 @@ async function main() {
         : await reconcileUserGamification(supabase, userId, {
           rules: GAMIFICATION_RULES_V1,
           reasonCategory: "rules_update",
+          rebuildV3: args.rebuildV3,
         });
       return { plan: reconciled.plan, receipt: reconciled.receipt, inserted: reconciled.inserted, updated: reconciled.updated, removed: reconciled.removed };
     },
@@ -206,10 +211,7 @@ async function main() {
   } : undefined);
 
   const sanitizedAggregate = args.anonymize
-    ? {
-        ...result.aggregate,
-        errors: result.aggregate.errors.map((entry, index) => ({ accountIndex: index + 1, message: entry.message })),
-      }
+    ? anonymizeGamificationReconcileAggregate(result.aggregate)
     : result.aggregate;
 
   let dryRunReport = null;
@@ -231,9 +233,10 @@ async function main() {
     mode: args.mode,
     target: args.target,
     rulesVersion: GAMIFICATION_RULES_V1.version,
-    runId: result.runId,
+    ...(args.anonymize ? {} : { runId: result.runId }),
+    ...(args.rebuildV3 ? { reconstruction: "V3" } : {}),
     checkpoint: args.mode === "apply" && args.target === "all" ? checkpointFile : null,
-    ...(args.target === "user"
+    ...(args.target === "user" && !args.anonymize
       ? {
           plan: publicPlan(
             result.userPlan,
@@ -254,6 +257,7 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error("gamification:reconcile failed:", error instanceof Error ? error.message : error);
+  const anonymized = process.argv.includes("--anonymize");
+  console.error("gamification:reconcile failed:", anonymized ? "SOURCE_UNAVAILABLE" : error instanceof Error ? error.message : error);
   process.exitCode = 1;
 });

@@ -17,7 +17,7 @@ vi.mock("./gamification-reconciliation-plan", async () => {
   return { ...actual, loadPersistedGamificationEvents: persistedMock };
 });
 
-import { reconcileUserGamification, retryGamificationDailyCelebration } from "./gamification-reconciliation";
+import { buildGamificationProfileUpdate, reconcileUserGamification, retryGamificationDailyCelebration } from "./gamification-reconciliation";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -59,6 +59,47 @@ function createRpcSupabase() {
 }
 
 describe("gamification reconciliation profile refresh boundary", () => {
+  it("uses the atomic RPC without receipts, celebrations or territorial mutations for an administrative rebuild", async () => {
+    const supabase = createRpcSupabase();
+    factsMock.mockResolvedValue({
+      ...facts,
+      economyV3: { policyVersion: "engagement-economy-v3", facts: [], progressions: [] },
+    });
+    const result = await reconcileUserGamification(supabase, "user-1", {
+      rules: rules("v1", "XP_MILESTONE", 1, "mechanic-a"), rebuildV3: true,
+    });
+    expect(territorialSnapshotMock).not.toHaveBeenCalled();
+    expect(supabase.rpc).toHaveBeenCalledTimes(1);
+    expect(supabase.rpc).toHaveBeenCalledWith("apply_gamification_reconciliation", expect.objectContaining({
+      p_receipt: null, p_level_up: null, p_profile_update: expect.any(Object),
+    }));
+    expect(result.receipt).toBeNull();
+    expect(result.dailyCelebrationPending).toBe(false);
+  });
+
+  it("does not rewrite an already converged profile or call the RPC with incomplete V3 sources", async () => {
+    const supabase = createRpcSupabase();
+    const currentRules = rules("v1", "XP_MILESTONE", 1, "mechanic-a");
+    const options = { rules: currentRules, rebuildV3: true };
+    await expect(reconcileUserGamification(supabase, "user-1", options)).rejects.toThrow("V3_CANONICAL_SOURCES_UNAVAILABLE");
+    expect(supabase.rpc).not.toHaveBeenCalled();
+
+    factsMock.mockResolvedValue({ ...facts, economyV3: { policyVersion: "engagement-economy-v3", facts: [], progressions: [] } });
+    const first = await reconcileUserGamification(supabase, "user-1", options);
+    persistedMock.mockResolvedValue(first.plan.expected.events.map((event, index) => ({
+      id: index + 1, event_type: event.eventType, source_table: event.sourceTable, source_id: event.sourceId,
+      status_phase: event.statusPhase, weight: event.weight, xp_base: event.xpBase,
+      xp_awarded: event.xpAwarded, occurred_on: event.occurredOn, metadata: event.metadata,
+    })));
+    profileMock.mockResolvedValue({ ...buildGamificationProfileUpdate(first.plan), updated_at: "revision" });
+    const second = await reconcileUserGamification(supabase, "user-1", options);
+    expect(second.plan.eventsToAdd).toEqual([]);
+    expect(second.plan.eventsToUpdate).toEqual([]);
+    expect(supabase.rpc).toHaveBeenLastCalledWith("apply_gamification_reconciliation", expect.objectContaining({
+      p_profile_update: null, p_receipt: null, p_level_up: null,
+    }));
+  });
+
   it("enqueues one owner-scoped daily celebration from a persisted ordinary receipt", async () => {
     const supabase = createRpcSupabase();
     await reconcileUserGamification(supabase, "user-1", {

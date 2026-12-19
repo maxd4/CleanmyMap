@@ -9,6 +9,7 @@ export type GamificationReconcileArgs = {
   target: GamificationReconcileTarget;
   scientificImpact: boolean;
   anonymize: boolean;
+  rebuildV3: boolean;
   userId?: string;
   batchSize: number;
   resumePath?: string;
@@ -28,6 +29,7 @@ export type GamificationReconcileAggregate = {
   milestonesAdded: number;
   milestonesRemoved: number;
   errors: Array<{ userId: string; message: string }>;
+  v3Expected?: { xp: number; levels: Record<string, number>; badges: number; grades: number; protectedRows: number };
 };
 
 type GamificationReconcileCheckpoint = {
@@ -36,6 +38,7 @@ type GamificationReconcileCheckpoint = {
   mode: "apply-all";
   rulesVersion: string;
   scientificImpact?: boolean;
+  rebuildV3?: boolean;
   batchSize: number;
   lastUserId: string | null;
   aggregate: GamificationReconcileAggregate;
@@ -123,12 +126,56 @@ function addPlanToAggregate(
   aggregate.badgesRemoved += plan.badgesRemoved.length;
   aggregate.milestonesAdded += plan.milestonesAdded.length;
   aggregate.milestonesRemoved += plan.milestonesRemoved.length;
+  if (plan.v3Projection) {
+    const projection = plan.v3Projection;
+    const totals = aggregate.v3Expected ??= { xp: 0, levels: {}, badges: 0, grades: 0, protectedRows: 0 };
+    totals.xp += projection.xp;
+    totals.levels[projection.level] = (totals.levels[projection.level] ?? 0) + 1;
+    totals.badges += projection.badges;
+    totals.grades += projection.grades;
+    totals.protectedRows += projection.protectedRows;
+  }
 }
 
 function cloneAggregate(aggregate: GamificationReconcileAggregate): GamificationReconcileAggregate {
   return {
     ...aggregate,
     errors: aggregate.errors.map((error) => ({ ...error })),
+    ...(aggregate.v3Expected ? { v3Expected: { ...aggregate.v3Expected, levels: { ...aggregate.v3Expected.levels } } } : {}),
+  };
+}
+
+/** Public output contains only counts and fixed diagnostic categories. */
+export function anonymizeGamificationReconcileAggregate(aggregate: GamificationReconcileAggregate) {
+  const { errors } = aggregate;
+  const known = new Set(["V3_CANONICAL_SOURCES_UNAVAILABLE", "V3_PRESERVED_SOURCE_UNAVAILABLE", "V3_UNCLASSIFIED_LEDGER_XP"]);
+  const errorsByCategory: Record<string, number> = {};
+  for (const error of errors) {
+    const category = known.has(error.message) ? error.message : "SOURCE_UNAVAILABLE";
+    errorsByCategory[category] = (errorsByCategory[category] ?? 0) + 1;
+  }
+  return {
+    accountsInspected: aggregate.accountsInspected,
+    accountsModified: aggregate.accountsModified,
+    accountsAttempted: aggregate.accountsInspected + errors.length,
+    xpAddedTotal: aggregate.xpAddedTotal,
+    xpRemovedTotal: aggregate.xpRemovedTotal,
+    eventsAdded: aggregate.eventsAdded,
+    eventsUpdated: aggregate.eventsUpdated,
+    eventsRemoved: aggregate.eventsRemoved,
+    badgesAdded: aggregate.badgesAdded,
+    badgesRemoved: aggregate.badgesRemoved,
+    milestonesAdded: aggregate.milestonesAdded,
+    milestonesRemoved: aggregate.milestonesRemoved,
+    ...(aggregate.v3Expected ? { v3Expected: {
+      xp: aggregate.v3Expected.xp,
+      levels: { ...aggregate.v3Expected.levels },
+      badges: aggregate.v3Expected.badges,
+      grades: aggregate.v3Expected.grades,
+      protectedRows: aggregate.v3Expected.protectedRows,
+    } } : {}),
+    errorCount: errors.length,
+    errorsByCategory,
   };
 }
 
@@ -137,7 +184,7 @@ function parseArgumentTokens(argv: readonly string[]): {
   flags: Set<string>;
 } {
   const valueOptions = new Set(["--user", "--batch-size", "--resume", "--run-id", "--actor"]);
-  const flagOptions = new Set(["--all", "--dry-run", "--apply", "--scientific-impact", "--anonymize"]);
+  const flagOptions = new Set(["--all", "--dry-run", "--apply", "--scientific-impact", "--anonymize", "--rebuild-v3"]);
   const values = new Map<string, string>();
   const flags = new Set<string>();
   for (let index = 0; index < argv.length; index += 1) {
@@ -174,6 +221,9 @@ export function parseGamificationReconcileArgs(argv: readonly string[]): Gamific
   if (flags.has("--anonymize") && isApply) {
     throw new Error("--anonymize est réservé au mode --dry-run.");
   }
+  if (flags.has("--rebuild-v3") && flags.has("--scientific-impact")) {
+    throw new Error("--rebuild-v3 ne peut pas être combiné à --scientific-impact.");
+  }
 
   const batchSize = Number(values.get("--batch-size") ?? "50");
   if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 500) {
@@ -186,6 +236,7 @@ export function parseGamificationReconcileArgs(argv: readonly string[]): Gamific
     target: isUser ? "user" : "all",
     scientificImpact: flags.has("--scientific-impact"),
     anonymize: flags.has("--anonymize"),
+    rebuildV3: flags.has("--rebuild-v3"),
     userId,
     batchSize,
     resumePath: values.get("--resume"),
@@ -209,6 +260,7 @@ async function writeRunnerCheckpoint(
     mode: "apply-all",
     rulesVersion: dependencies.rulesVersion,
     scientificImpact: args.scientificImpact,
+    rebuildV3: args.rebuildV3,
     batchSize: args.batchSize,
     lastUserId,
     aggregate: cloneAggregate(aggregate),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GamificationReconciliationPlan } from "./gamification-reconciliation-plan";
 import {
+  anonymizeGamificationReconcileAggregate,
   emptyGamificationReconcileAggregate,
   parseGamificationReconcileArgs,
   runGamificationReconcile,
@@ -64,6 +65,37 @@ function dependencies(overrides: Partial<Parameters<typeof runGamificationReconc
 }
 
 describe("gamification reconcile runner", () => {
+  it("removes account identifiers and arbitrary error text from anonymized output", () => {
+    const aggregate = { ...emptyGamificationReconcileAggregate(),
+      errors: [{ userId: "private-user", message: "private-source-detail" },
+        { userId: "other-user", message: "V3_PRESERVED_SOURCE_UNAVAILABLE" }] };
+    const output = anonymizeGamificationReconcileAggregate(aggregate);
+    expect(output).toMatchObject({ errorCount: 2, errorsByCategory: {
+      SOURCE_UNAVAILABLE: 1, V3_PRESERVED_SOURCE_UNAVAILABLE: 1,
+    } });
+    expect(JSON.stringify(output)).not.toMatch(/private-user|other-user|private-source-detail/);
+    expect(parseGamificationReconcileArgs(["--all", "--dry-run", "--rebuild-v3", "--anonymize"]).rebuildV3).toBe(true);
+    expect(() => parseGamificationReconcileArgs(["--all", "--dry-run", "--rebuild-v3", "--scientific-impact"])).toThrow();
+  });
+
+  it("aggregates V3 previews without exposing account or source identifiers", async () => {
+    const result = await runGamificationReconcile(
+      parseGamificationReconcileArgs(["--all", "--dry-run", "--rebuild-v3", "--anonymize"]),
+      dependencies({
+        listUsers: async () => ["private-account", "private-failure", "second-account"],
+        previewUser: async (userId) => {
+          if (userId === "private-failure") throw new Error("private source detail");
+          return { ...plan(userId, 2), v3Projection: { xp: 2, level: 2, badges: 1, grades: 1, protectedRows: 3 } };
+        },
+      }),
+    );
+    const output = anonymizeGamificationReconcileAggregate(result.aggregate);
+    expect(output).toMatchObject({ accountsAttempted: 3, accountsInspected: 2, accountsModified: 2,
+      v3Expected: { xp: 4, levels: { "2": 2 }, badges: 2, grades: 2, protectedRows: 6 },
+      errorsByCategory: { SOURCE_UNAVAILABLE: 1 } });
+    expect(JSON.stringify(output)).not.toMatch(/private|second-account/);
+  });
+
   it("rejects ambiguous, incomplete and unsafe command lines", () => {
     for (const argv of [
       [],

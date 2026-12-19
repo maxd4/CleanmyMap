@@ -34,7 +34,8 @@ import { ECONOMY_POLICY_VERSION } from "./economy-calibration";
 import { buildEconomyFacts, ECONOMY_GLOBAL_FAMILIES, type EconomyProof } from "./economy-facts";
 import { buildRelatedActionEconomyProofs, isRelatedActionEligible } from "./economy-related-action-evidence";
 
-const V2_REPLACED_EVENT_TYPES = new Set([
+/** Ledger event types superseded by canonical economy proofs. */
+export const REPLACED_ECONOMY_EVENT_TYPES: ReadonlySet<string> = new Set([
   "action_declare_validation",
   "participant_tier_unlock",
   "new_place_discovered",
@@ -298,7 +299,7 @@ async function buildCurrentGamificationFactState(
   const economyV3 = { policyVersion: ECONOMY_POLICY_VERSION, ...economyResult };
 
   const effectiveFacts: GamificationSourceFact[] = [
-    ...facts.filter((fact) => !fact.eventType || !V2_REPLACED_EVENT_TYPES.has(fact.eventType)),
+    ...facts.filter((fact) => !fact.eventType || !REPLACED_ECONOMY_EVENT_TYPES.has(fact.eventType)),
     ...economyResult.facts.map((fact): GamificationSourceFact => ({
       mechanicId: fact.mechanicId,
       eventType: fact.eventType,

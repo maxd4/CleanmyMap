@@ -181,6 +181,7 @@ async function prepareReconciliationAttempt(
   refreshProfile: boolean,
   reasonCategory: GamificationReconciliationReasonCategory | undefined,
   reconciliationId: string | undefined,
+  rebuildV3: boolean,
 ) {
   const canonicalFacts = facts ?? await loadCurrentGamificationFacts(supabase, userId, { readOnlyAuthorization: true });
   const expected = computeExpectedGamificationState(userId, canonicalFacts, rules);
@@ -196,6 +197,7 @@ async function prepareReconciliationAttempt(
     persisted,
     profile: profileBefore,
     stats,
+    ...(rebuildV3 ? { rebuildV3: canonicalFacts } : {}),
   });
   const receipt = buildGamificationReconciliationReceipt(plan, {
     reasonCategory,
@@ -282,13 +284,14 @@ export async function reconcileUserGamification(
     persistReceipt?: boolean;
     reasonCategory?: GamificationReconciliationReasonCategory;
     reconcileTerritorialLegends?: boolean;
+    rebuildV3?: boolean;
   } = {},
 ): Promise<GamificationReconciliationResult> {
   const rules = options.rules ?? GAMIFICATION_RULES_V1;
-  const territorialSnapshot = !options.facts && options.reconcileTerritorialLegends !== false
+  const territorialSnapshot = !options.rebuildV3 && !options.facts && options.reconcileTerritorialLegends !== false
     ? await reconcileTerritorialLegendSnapshot(supabase)
     : null;
-  const refreshProfile = options.refreshProfile !== false;
+  const refreshProfile = options.rebuildV3 || options.refreshProfile !== false;
   let stableReconciliationId: string | undefined;
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -300,9 +303,13 @@ export async function reconcileUserGamification(
       refreshProfile,
       options.reasonCategory,
       stableReconciliationId,
+      options.rebuildV3 === true,
     );
     const { persisted, profileBefore, plan, receipt } = prepared;
     stableReconciliationId ??= receipt.reconciliationId;
+    const profileUpdate = buildGamificationProfileUpdate(plan);
+    const profileChanged = !options.rebuildV3 || !profileBefore ||
+      Object.entries(profileUpdate).some(([key, value]) => profileBefore[key as keyof typeof profileBefore] !== value);
 
     try {
       const applied = await applyReconciliationTransaction(
@@ -312,8 +319,8 @@ export async function reconcileUserGamification(
         plan,
         receipt,
         profileBefore,
-        refreshProfile,
-        options.persistReceipt !== false,
+        refreshProfile && profileChanged,
+        !options.rebuildV3 && options.persistReceipt !== false,
       );
 
       if (territorialSnapshot) {
@@ -321,7 +328,7 @@ export async function reconcileUserGamification(
       }
 
       let dailyCelebrationPending = false;
-      if (options.persistReceipt !== false && receipt.hasUserVisibleChanges) {
+      if (!options.rebuildV3 && options.persistReceipt !== false && receipt.hasUserVisibleChanges) {
         try {
           await enqueueDailyCelebration(supabase, userId, receipt);
         } catch {
@@ -337,7 +344,7 @@ export async function reconcileUserGamification(
         expectedEvents: plan.finalProjection.currentRebuilt.length,
         expectedBadges: plan.finalProjection.badges,
         plan,
-        receipt: options.persistReceipt !== false && receipt.hasUserVisibleChanges ? receipt : null,
+        receipt: !options.rebuildV3 && options.persistReceipt !== false && receipt.hasUserVisibleChanges ? receipt : null,
         dailyCelebrationPending,
       };
     } catch (error) {

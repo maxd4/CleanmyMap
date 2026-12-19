@@ -1,8 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isDeepStrictEqual } from "node:util";
 import { loadCompleteGamificationRows } from "../progression/gamification-evidence-pagination";
-import { computeCurrentLevel } from "../progression/progression-formulas";
+import { computeCurrentLevel, computePotentialLevel } from "../progression/progression-formulas";
 import { loadUserProgressionStats } from "../progression-data";
-import { loadCurrentGamificationFacts } from "../progression/gamification-facts-loader";
+import { loadCurrentGamificationFacts, REPLACED_ECONOMY_EVENT_TYPES } from "../progression/gamification-facts-loader";
+import { ECONOMY_POLICY_VERSION } from "../progression/economy-calibration";
 import { GAMIFICATION_RULES_V1, type GamificationRulesV1 } from "../progression/gamification-rules";
 import {
   computeExpectedGamificationState,
@@ -28,6 +30,7 @@ export type PersistedGamificationEvent = {
 
 export type GamificationReconciliationProfile = {
   xp_total: number | null;
+  xp_pending?: number | null;
   xp_validated: number | null;
   current_level: number | null;
   potential_level: number | null;
@@ -92,6 +95,8 @@ export type GamificationReconciliationPlan = {
     eligibleSourceRows: number;
     sourceFingerprint: string;
   };
+  /** Aggregate-safe values for the administrative V3 preview. */
+  v3Projection?: { xp: number; level: number; badges: number; grades: number; protectedRows: number };
 };
 
 export type GamificationReconciliationSnapshot = {
@@ -154,15 +159,27 @@ function isCurrentOwnedEvent(
   return Boolean(rule && rule.category !== "NON_GAMIFIED" && CURRENT_SOURCE_TABLES.has(event.source_table));
 }
 
+function isRebuildableV3Event(event: PersistedGamificationEvent, rules: GamificationRulesV1): boolean {
+  const metadata = asGamificationMetadata(event.metadata);
+  const mechanic = typeof metadata.mechanicId === "string"
+    ? rules.mechanics.find((rule) => rule.mechanicId === metadata.mechanicId)
+    : undefined;
+  if (mechanic?.category === "NON_GAMIFIED") return false;
+  if (metadata.gamificationEngine === "CURRENT_RECONCILABLE" && !mechanic) return false;
+  return isCurrentOwnedEvent(event, rules) ||
+    (REPLACED_ECONOMY_EVENT_TYPES.has(event.event_type) && CURRENT_SOURCE_TABLES.has(event.source_table));
+}
+
 function eventsDiffer(left: PersistedGamificationEvent, right: ExpectedGamificationEvent): boolean {
   return left.event_type !== right.eventType ||
     left.source_table !== right.sourceTable ||
     left.source_id !== right.sourceId ||
     left.status_phase !== right.statusPhase ||
+    Number(left.weight) !== right.weight ||
     Number(left.xp_base) !== right.xpBase ||
     Number(left.xp_awarded) !== right.xpAwarded ||
     left.occurred_on !== right.occurredOn ||
-    JSON.stringify(asGamificationMetadata(left.metadata)) !== JSON.stringify(right.metadata);
+    !isDeepStrictEqual(asGamificationMetadata(left.metadata), JSON.parse(JSON.stringify(right.metadata)));
 }
 
 function finiteNumber(value: unknown, fallback = 0): number {
@@ -229,6 +246,15 @@ function compareCanonicalStrings(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
+function ruleForProjection(event: PersistedGamificationEvent | GamificationEventChange, rules: GamificationRulesV1) {
+  const mechanicId = asGamificationMetadata(event.metadata).mechanicId;
+  const eventType = "event_type" in event ? event.event_type : event.eventType;
+  const matches = rules.mechanics.filter((rule) => rule.eventType === eventType);
+  return typeof mechanicId === "string"
+    ? matches.find((rule) => rule.mechanicId === mechanicId)
+    : matches.length === 1 ? matches[0] : undefined;
+}
+
 function persistedBadgeIds(
   current: readonly (PersistedGamificationEvent | GamificationEventChange)[],
   rules: GamificationRulesV1,
@@ -238,8 +264,7 @@ function persistedBadgeIds(
     const metadata = asGamificationMetadata(event.metadata);
     const badgeId = metadata.badgeId;
     if (typeof badgeId === "string" && badgeId.length > 0) ids.add(badgeId);
-    const eventType = "event_type" in event ? event.event_type : event.eventType;
-    const rule = rules.mechanics.find((candidate) => candidate.eventType === eventType);
+    const rule = ruleForProjection(event, rules);
     if (rule?.badgeId) ids.add(rule.badgeId);
   }
   return [...ids].sort(compareCanonicalStrings);
@@ -253,7 +278,7 @@ function persistedMilestoneIds(
   for (const event of current) {
     const metadata = asGamificationMetadata(event.metadata);
     const eventType = "event_type" in event ? event.event_type : event.eventType;
-    const rule = rules.mechanics.find((candidate) => candidate.eventType === eventType);
+    const rule = ruleForProjection(event, rules);
     const milestoneId = metadata.milestoneId;
     if (typeof milestoneId === "string" && milestoneId.length > 0) {
       ids.add(milestoneId);
@@ -294,8 +319,11 @@ function diffCurrentAndExpectedEvents(
   rules: GamificationRulesV1,
   expected: ExpectedGamificationState,
   persisted: readonly PersistedGamificationEvent[],
+  rebuildV3 = false,
 ) {
-  const currentPersisted = persisted.filter((event) => isCurrentOwnedEvent(event, rules));
+  const currentPersisted = persisted.filter((event) => rebuildV3
+    ? isRebuildableV3Event(event, rules)
+    : isCurrentOwnedEvent(event, rules));
   const preservedMechanics = new Set(expected.preservedMechanicIds);
   const byIdentity = new Map<string, PersistedGamificationEvent>();
   const eventsToRemove: GamificationEventChange[] = [];
@@ -359,7 +387,13 @@ export function buildGamificationReconciliationPlan(params: {
   persisted: readonly PersistedGamificationEvent[];
   profile?: GamificationReconciliationProfile | null;
   stats?: UserProgressionStats | null;
+  /** Administrative reconstruction requires a complete canonical V3 source snapshot. */
+  rebuildV3?: GamificationFacts;
 }): GamificationReconciliationPlan {
+  if (params.rebuildV3 && (params.rebuildV3.userId !== params.userId ||
+    params.rebuildV3.economyV3?.policyVersion !== ECONOMY_POLICY_VERSION)) {
+    throw new Error("V3_CANONICAL_SOURCES_UNAVAILABLE");
+  }
   const {
     currentPersisted,
     eventsToAdd,
@@ -370,10 +404,32 @@ export function buildGamificationReconciliationPlan(params: {
     params.rules,
     params.expected,
     params.persisted,
+    Boolean(params.rebuildV3),
   );
 
-  const legacy = params.persisted.filter((event) => !isCurrentOwnedEvent(event, params.rules));
+  const currentSet = new Set(currentPersisted);
+  const legacy = params.persisted.filter((event) => !currentSet.has(event));
   const preserved = preservedEvents(params.expected, currentPersisted, params.rules);
+  if (params.rebuildV3) {
+    // Preserved mechanics may contain awards whose canonical evidence is unavailable.
+    // Refuse the reconstruction rather than carry old amounts or retract them.
+    const unavailableMechanics = new Set(params.expected.preservedMechanicIds);
+    const hasUnavailableEvidence = params.persisted.some((event) => {
+      const metadata = asGamificationMetadata(event.metadata);
+      const mechanicId = typeof metadata.mechanicId === "string" ? metadata.mechanicId
+        : params.rules.mechanics.find((rule) => rule.eventType === event.event_type)?.mechanicId;
+      return Boolean(mechanicId && unavailableMechanics.has(mechanicId)) ||
+        (event.event_type === "moderation_tier_unlock" && unavailableMechanics.has("moderation"));
+    });
+    if (preserved.length > 0 || hasUnavailableEvidence || params.expected.preservedMechanicIds.some((id) =>
+      id !== "learning" && id !== "moderation") ||
+      params.rebuildV3.sourceFacts.some((fact) => fact.mechanicId === "learning")) {
+      throw new Error("V3_PRESERVED_SOURCE_UNAVAILABLE");
+    }
+    if (legacy.some((event) => Number(event.xp_awarded) !== 0)) {
+      throw new Error("V3_UNCLASSIFIED_LEDGER_XP");
+    }
+  }
   const activeExpected = params.expected.events.filter((event) =>
     !params.expected.preservedMechanicIds.includes(event.mechanicId),
   );
@@ -386,7 +442,9 @@ export function buildGamificationReconciliationPlan(params: {
     ...currentRebuiltProjection,
   ];
   const projectionXp = projectedEvents.reduce((totals, event) => {
-    totals.total += event.xpAwarded;
+    if (!params.rebuildV3 || event.statusPhase === "validated" || event.statusPhase === "pending") {
+      totals.total += event.xpAwarded;
+    }
     if (event.statusPhase === "pending") totals.pending += event.xpAwarded;
     if (event.statusPhase === "validated") totals.validated += event.xpAwarded;
     return totals;
@@ -395,11 +453,13 @@ export function buildGamificationReconciliationPlan(params: {
   const xpExpected = projectionXp.total;
   const validatedBefore = sumEvents(params.persisted, true);
   const validatedExpected = projectionXp.validated;
-  const { levelBefore, levelAfter } = levelsForPlan(
+  const levels = levelsForPlan(
     params,
     validatedBefore,
     validatedExpected,
   );
+  const levelBefore = levels.levelBefore;
+  const levelAfter = params.rebuildV3 ? computePotentialLevel(validatedExpected) : levels.levelAfter;
   const eventsBefore = params.persisted.map((event) => changeFromPersisted(params.userId, event));
   const beforeBadges = persistedBadgeIds(eventsBefore, params.rules);
   const afterBadges = persistedBadgeIds(projectedEvents, params.rules);
@@ -421,7 +481,7 @@ export function buildGamificationReconciliationPlan(params: {
     rulesVersionBefore: versionsBefore(currentPersisted),
     rulesVersionAfter: params.rules.version,
     rulesRevisionBefore: params.profile?.current_applied_rules_revision ?? null,
-    rulesRevisionAfter: params.expected.preservedMechanicIds.length > 0
+    rulesRevisionAfter: !params.rebuildV3 && params.expected.preservedMechanicIds.length > 0
       ? params.profile?.current_applied_rules_revision ?? params.rules.rulesRevision
       : params.rules.rulesRevision,
     xpBefore,
@@ -441,6 +501,15 @@ export function buildGamificationReconciliationPlan(params: {
     expected: params.expected,
     currentPersisted,
     finalProjection,
+    ...(params.rebuildV3 ? {
+      v3Projection: {
+        xp: validatedExpected,
+        level: levelAfter,
+        badges: afterBadges.length,
+        grades: params.rebuildV3.economyV3?.progressions.filter((row) => row.gradeRank > 0).length ?? 0,
+        protectedRows: legacy.length,
+      },
+    } : {}),
   };
 }
 
@@ -476,6 +545,7 @@ export async function loadGamificationReconciliationSnapshot(
   supabase: SupabaseClient,
   userId: string,
   rules: GamificationRulesV1 = GAMIFICATION_RULES_V1,
+  options: { rebuildV3?: boolean } = {},
 ): Promise<GamificationReconciliationSnapshot> {
   const [facts, persisted, profile, stats] = await Promise.all([
     loadCurrentGamificationFacts(supabase, userId, { readOnlyAuthorization: true }),
@@ -491,6 +561,7 @@ export async function loadGamificationReconciliationSnapshot(
     persisted,
     profile,
     stats,
+    ...(options.rebuildV3 ? { rebuildV3: facts } : {}),
   });
   return { facts, expected, persisted, profile, stats, plan };
 }

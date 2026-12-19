@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildGamificationReconciliationPlan,
+  type PersistedGamificationEvent,
 } from "./gamification-reconciliation-plan";
 import { buildGamificationReconciliationReceipt } from "./gamification-reconciliation-receipt";
 import { buildGamificationProfileUpdate } from "./gamification-reconciliation";
@@ -9,6 +10,81 @@ import {
   type GamificationFacts,
 } from "../progression/gamification-reconstruction";
 import { facts, rules } from "../__tests__/reconciliation-fixtures";
+import { GAMIFICATION_RULES_V1 } from "../progression/gamification-rules";
+import { buildEconomyFacts, ECONOMY_GLOBAL_FAMILIES } from "../progression/economy-facts";
+import { ECONOMY_POLICY_VERSION } from "../progression/economy-calibration";
+
+function canonicalV3Facts(): GamificationFacts {
+  const economy = buildEconomyFacts("user-1", {
+    ownerId: "user-1",
+    completeFamilies: ECONOMY_GLOBAL_FAMILIES.filter((family) => family !== "learning" && family !== "moderation"),
+    disabledFamilies: ["learning", "moderation"],
+    proofs: [{ ownerId: "user-1", family: "participation", sourceId: "participation-1",
+      actionId: "action-1", occurredOn: "2026-09-28" }],
+  });
+  return {
+    userId: "user-1",
+    sourceFacts: economy.facts.map((fact) => ({
+      mechanicId: fact.mechanicId, eventType: fact.eventType, sourceTable: fact.sourceTable,
+      sourceId: fact.sourceId, occurredOn: fact.occurredOn, xpAwarded: fact.xpAwarded,
+      threshold: fact.threshold, metadata: fact.metadata,
+    })),
+    economyV3: { policyVersion: ECONOMY_POLICY_VERSION, ...economy },
+    preservedMechanicIds: ["learning", "moderation"],
+  };
+}
+
+describe("administrative V3 reconstruction", () => {
+  it("replaces superseded credits from canonical evidence and converges after JSONB reordering", () => {
+    const canonical = canonicalV3Facts();
+    const expected = computeExpectedGamificationState("user-1", canonical, GAMIFICATION_RULES_V1);
+    const old = { ...persisted("old", 999)[0]!, event_type: "participant_tier_unlock" as const,
+      metadata: {}, source_table: "actions" };
+    const protectedRow = { ...old, id: 99, event_type: "sensitive_zone_milestone" as const,
+      source_table: "sensitive_zone_progression", xp_awarded: 0, xp_base: 0 };
+    const build = (rows: typeof old[] | Parameters<typeof buildGamificationReconciliationPlan>[0]["persisted"]) =>
+      buildGamificationReconciliationPlan({ userId: "user-1", rules: GAMIFICATION_RULES_V1,
+        expected, persisted: rows, rebuildV3: canonical });
+    const first = build([old, protectedRow]);
+    expect(first.eventsToRemove.map((row) => row.id)).toEqual([1]);
+    expect(first.eventsToAdd.length).toBeGreaterThan(0);
+    expect(first.v3Projection).toMatchObject({ xp: 1.5, level: 2, protectedRows: 1 });
+    expect(first.finalProjection.badges).toEqual(expected.expectedBadges);
+    const rebuilt = expected.events.map((event, index) => ({
+      id: index + 10, event_type: event.eventType as PersistedGamificationEvent["event_type"], source_table: event.sourceTable, source_id: event.sourceId,
+      status_phase: event.statusPhase, weight: event.weight, xp_base: event.xpBase,
+      xp_awarded: event.xpAwarded, occurred_on: event.occurredOn,
+      metadata: Object.fromEntries(Object.entries(event.metadata).reverse()),
+    }));
+    const second = build([...rebuilt, protectedRow]);
+    expect(second.eventsToAdd).toEqual([]);
+    expect(second.eventsToUpdate).toEqual([]);
+    expect(second.eventsToRemove).toEqual([]);
+    expect(second.badgesAdded).toEqual([]);
+    expect(second.badgesRemoved).toEqual([]);
+    expect(second.xpDelta).toBe(0);
+  });
+
+  it("refuses incomplete sources and unclassified XP without proposing deletion", () => {
+    const canonical = canonicalV3Facts();
+    const expected = computeExpectedGamificationState("user-1", canonical, GAMIFICATION_RULES_V1);
+    const base = { userId: "user-1", rules: GAMIFICATION_RULES_V1, expected, persisted: [] };
+    expect(() => buildGamificationReconciliationPlan({ ...base, rebuildV3: { ...canonical, economyV3: undefined } }))
+      .toThrow("V3_CANONICAL_SOURCES_UNAVAILABLE");
+    const incomplete = { ...canonical, preservedMechanicIds: ["esprit_collectif"] };
+    expect(() => buildGamificationReconciliationPlan({ ...base, rebuildV3: incomplete,
+      expected: computeExpectedGamificationState("user-1", incomplete, GAMIFICATION_RULES_V1),
+    })).toThrow("V3_PRESERVED_SOURCE_UNAVAILABLE");
+    const unknown = { ...persisted("old", 8)[0]!, event_type: "sensitive_zone_milestone" as const,
+      source_table: "sensitive_zone_progression", metadata: {} };
+    expect(() => buildGamificationReconciliationPlan({ ...base, persisted: [unknown], rebuildV3: canonical }))
+      .toThrow("V3_UNCLASSIFIED_LEDGER_XP");
+    const privateModeration = { ...unknown, event_type: "moderation_tier_unlock" as const,
+      source_table: "unrecognized", xp_awarded: 0 };
+    expect(() => buildGamificationReconciliationPlan({ ...base, persisted: [privateModeration], rebuildV3: canonical }))
+      .toThrow("V3_PRESERVED_SOURCE_UNAVAILABLE");
+  });
+});
 
 function persisted(version: string, xpAwarded: number) {
   return [{
