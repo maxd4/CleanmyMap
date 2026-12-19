@@ -309,7 +309,7 @@ test("page identity requires its heading and effective role from rendered DOM", 
   const makePage = (mainText, profileText = null, headingText = "Page actuelle") => ({
     locator(selector) {
       const visibleText = selector === "main" ? mainText : selector.includes("h1") ? headingText : profileText;
-      return { first: () => ({ count: async () => visibleText == null ? 0 : 1, isVisible: async () => true, innerText: async () => visibleText ?? "" }) };
+      return { first: () => ({ count: async () => (visibleText ?? null) === null ? 0 : 1, isVisible: async () => true, innerText: async () => visibleText ?? "" }) };
     },
   });
   assert.equal(await assertCaptureDomEvidence(makePage("World Cup", "Bénévole"), { expectedRole: "benevole" }), true);
@@ -325,7 +325,7 @@ test("local QA targets require the visible harness marker before capture", async
   const page = (bodyText) => ({
     locator(selector) {
       const text = selector === "main" ? "Outil QA Aperçu local" : selector.includes("h1") ? "Aperçu du formulaire bénévole" : selector === "body" ? bodyText : null;
-      const locator = { count: async () => text == null ? 0 : 1, isVisible: async () => true, innerText: async () => text ?? "" };
+      const locator = { count: async () => (text ?? null) === null ? 0 : 1, isVisible: async () => true, innerText: async () => text ?? "" };
       return { ...locator, first: () => locator };
     },
   });

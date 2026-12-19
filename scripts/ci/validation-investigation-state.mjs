@@ -67,6 +67,7 @@ function writeStateFile(file, state) {
   }
   if (Buffer.byteLength(serialized) > MAX_STATE_BYTES) throw new Error("Validation investigation state exceeds its local size limit.");
   let fd;
+  let failure;
   try {
     fd = openSync(temporary, "wx", 0o600);
     writeFileSync(fd, serialized, "utf8");
@@ -75,10 +76,15 @@ function writeStateFile(file, state) {
     fd = undefined;
     renameSync(temporary, file);
     try { const dirFd = openSync(path.dirname(file), "r"); try { fsyncSync(dirFd); } finally { closeSync(dirFd); } } catch { /* directory fsync is not available on every platform */ }
-  } finally {
+  } catch (error) { failure = { error }; }
+  try {
     if (fd !== undefined) closeSync(fd);
     try { unlinkSync(temporary); } catch (error) { if (error?.code !== "ENOENT") throw error; }
+  } catch (error) {
+    if (failure) throw new AggregateError([failure.error, error], "State write and cleanup failed");
+    throw error;
   }
+  if (failure) throw failure.error;
 }
 
 function lockOwnerAlive(lockFile) {

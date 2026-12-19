@@ -41,7 +41,7 @@ function normalizePath(value) {
 }
 
 function normalizeText(value) {
-  return value == null || value === "" ? null : String(value);
+  return (value ?? null) === null || value === "" ? null : String(value);
 }
 
 function normalizeSymbol(symbol) {

@@ -481,23 +481,30 @@ function acquireArtifactLifecycleLock(lockPath, owner, { deadline, pollIntervalM
       if (error?.code === "EEXIST") throw new Error(`ARTIFACT_LIFECYCLE_LOCK_RECOVERY_ACTIVE: ${lockPath}`);
       throw error;
     }
+    let failure;
     try {
-      if (!isSameLifecycleLock(lockPath, snapshot)) continue;
-      if (isProcessAlive(snapshot.owner.pid)) {
-        throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: owner process ${snapshot.owner.pid} changed during recovery.`);
+      if (isSameLifecycleLock(lockPath, snapshot)) {
+        if (isProcessAlive(snapshot.owner.pid)) {
+          throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: owner process ${snapshot.owner.pid} changed during recovery.`);
+        }
+        if (Date.now() - snapshot.stat.mtimeMs < 1_000) {
+          throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`);
+        }
+        unlinkIfUnchangedSync(lockPath, snapshot.stat, { label: "orphan artifact lifecycle lock", expectedBytes: snapshot.bytes });
       }
-      if (Date.now() - snapshot.stat.mtimeMs < 1_000) {
-        throw new Error(`ARTIFACT_LIFECYCLE_LOCK_AMBIGUOUS: ${lockPath}`);
-      }
-      unlinkIfUnchangedSync(lockPath, snapshot.stat, { label: "orphan artifact lifecycle lock", expectedBytes: snapshot.bytes });
-    } finally {
+    } catch (error) { failure = { error }; }
+    try {
       try {
         const { bytes, stat } = readFileNoFollowSync(recoveryPath, { maxBytes: 128, label: "artifact lock recovery marker" });
         if (bytes.toString("utf8") === `${recoveryToken}\n`) {
           unlinkIfUnchangedSync(recoveryPath, stat, { label: "artifact lock recovery marker", expectedBytes: bytes });
         }
       } catch (error) { if (error?.code !== "ENOENT") throw error; }
+    } catch (error) {
+      if (failure) throw new AggregateError([failure.error, error], "Lock recovery and cleanup failed");
+      throw error;
     }
+    if (failure) throw failure.error;
   }
 }
 
@@ -522,8 +529,10 @@ export function withArtifactLifecycleLock(repositoryRoot, action, {
   const owner = { schemaVersion: 1, token, pid: process.pid, hostname: os.hostname(), createdAt: new Date().toISOString() };
   acquireArtifactLifecycleLock(lockPath, owner, { deadline: Date.now() + waitTimeoutMs, pollIntervalMs });
   heldLifecycleLocks.add(lockIdentity);
-  try { return action(); }
-  finally {
+  let result;
+  let failure;
+  try { result = action(); } catch (error) { failure = { error }; }
+  try {
     try {
       const { bytes, stat } = readFileNoFollowSync(lockPath, { label: "artifact lifecycle lock" });
       const current = JSON.parse(bytes.toString("utf8"));
@@ -534,10 +543,15 @@ export function withArtifactLifecycleLock(repositoryRoot, action, {
       }
     } catch (error) {
       if (error?.code !== "ENOENT") throw error;
-    } finally {
-      heldLifecycleLocks.delete(lockIdentity);
     }
+  } catch (error) {
+    if (failure) throw new AggregateError([failure.error, error], "Locked action and release failed");
+    throw error;
+  } finally {
+    heldLifecycleLocks.delete(lockIdentity);
   }
+  if (failure) throw failure.error;
+  return result;
 }
 
 function isWithin(parent, child) {

@@ -1,7 +1,7 @@
 export function resolveCaptureViewAvailability(record, view, local = {}) {
   const missing = [];
   const params = { ...record.fixture?.dynamicParams, ...(local.params ?? {}) };
-  for (const [name, value] of Object.entries(params)) if (value == null || String(value).trim() === "") missing.push(`path:${name}`);
+  for (const [name, value] of Object.entries(params)) if ((value ?? null) === null || String(value).trim() === "") missing.push(`path:${name}`);
   for (const requirement of record.fixture?.businessRequirements ?? []) if (local.businessFixtures?.[requirement] !== true) missing.push(`business:${requirement}`);
   for (const requirement of view.fixture?.businessRequirements ?? view.businessRequirements ?? []) if (local.businessFixtures?.[requirement] !== true) missing.push(`business:${requirement}`);
   for (const key of Object.keys(view.fixture?.queryParams ?? {})) {

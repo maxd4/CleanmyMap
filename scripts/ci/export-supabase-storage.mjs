@@ -60,7 +60,7 @@ async function listObjects(fetchImpl, baseUrl, bucket, headers, prefix = '', pag
     if (!Array.isArray(objects)) throw new Error('Storage object listing returned an invalid page.');
     for (const entry of objects) {
       const name = objectPath(bucket, `${prefix}${entry.name ?? ''}`);
-      if (entry.id == null) {
+      if ((entry.id ?? null) === null) {
         result.push(...await listObjects(fetchImpl, baseUrl, bucket, headers, `${name}/`, pageSize));
       } else {
         result.push({ ...entry, name });

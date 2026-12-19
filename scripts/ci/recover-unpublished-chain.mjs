@@ -177,7 +177,7 @@ export function recoverUnpublishedChain({ repositoryRoot = process.cwd(), baseSh
   const lock = acquirePublicationFinalizationLock({ repositoryRoot, candidateSha: expectedHead, timeoutMs: 0 });
   const indexPath = git(repositoryRoot, ["rev-parse", "--path-format=absolute", "--git-path", "index"]);
   const lockPath = `${indexPath}.lock`; let indexLockFd;
-  try {
+  function performRecovery() {
     try { indexLockFd = fs.openSync(lockPath, "wx", 0o600); } catch (error) { if (error.code === "EEXIST") throw new Error("RECOVERY_SHARED_INDEX_BUSY"); throw error; }
     if (git(repositoryRoot, ["branch", "--show-current"]) !== "main") throw new Error("RECOVERY_MAIN_REQUIRED");
     if (git(repositoryRoot, ["rev-parse", "HEAD"]) !== expectedHead || git(repositoryRoot, ["rev-parse", "refs/heads/main"]) !== expectedHead) throw new Error("RECOVERY_HEAD_CHANGED");
@@ -260,10 +260,18 @@ export function recoverUnpublishedChain({ repositoryRoot = process.cwd(), baseSh
     const completed = { ...result, status: "COMPLETED" };
     fs.writeFileSync(path.join(finalDir, "recovery-result.json"), `${JSON.stringify(completed, null, 2)}\n`, { flag: "wx", mode: 0o400 });
     return completed;
-  } finally {
-    if (indexLockFd !== undefined) { try { fs.closeSync(indexLockFd); } finally { try { fs.unlinkSync(lockPath); } catch (error) { if (error.code !== "ENOENT") throw error; } } }
-    lock.release();
   }
+  let result;
+  const failures = [];
+  try { result = performRecovery(); } catch (error) { failures.push(error); }
+  if (indexLockFd !== undefined) {
+    try { fs.closeSync(indexLockFd); } catch (error) { failures.push(error); }
+    try { fs.unlinkSync(lockPath); } catch (error) { if (error.code !== "ENOENT") failures.push(error); }
+  }
+  try { lock.release(); } catch (error) { failures.push(error); }
+  if (failures.length === 1) throw failures[0];
+  if (failures.length > 1) throw new AggregateError(failures, "Recovery and lock cleanup failed");
+  return result;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {

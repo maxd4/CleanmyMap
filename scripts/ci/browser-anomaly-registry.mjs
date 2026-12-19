@@ -33,8 +33,17 @@ const HISTORICAL_COMPATIBILITY_SOURCE = "documentation/specs/cross-platform-comp
 function atomicWrite(filename, contents) {
   mkdirSync(path.dirname(filename), { recursive: true });
   const temporary = `${filename}.${process.pid}.${randomUUID()}.tmp`;
+  let failure;
   try { writeFileSync(temporary, contents, { flag: "wx" }); renameSync(temporary, filename); }
-  finally { try { unlinkSync(temporary); } catch (error) { if (error?.code !== "ENOENT") throw error; } }
+  catch (error) { failure = { error }; }
+  try { unlinkSync(temporary); }
+  catch (error) {
+    if (error?.code !== "ENOENT") {
+      if (failure) throw new AggregateError([failure.error, error], "Atomic write and cleanup failed");
+      throw error;
+    }
+  }
+  if (failure) throw failure.error;
 }
 
 const historicalFindingDefinitions = [

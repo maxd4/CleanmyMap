@@ -233,7 +233,7 @@ function isPrimaryEmailVerified(user) {
 }
 
 function asIso(value) {
-  if (value == null || value === "") {
+  if ((value ?? null) === null || value === "") {
     return "";
   }
   if (typeof value === "string") {
@@ -248,7 +248,7 @@ function asIso(value) {
 }
 
 function csvEscape(value) {
-  if (value == null) {
+  if ((value ?? null) === null) {
     return "";
   }
   const text = typeof value === "string" ? value : JSON.stringify(value);
@@ -533,7 +533,7 @@ export function buildRowSummary({
     Boolean(clerkUser && profileRow) &&
     expectedStoredRoleLabel === (profileRow?.role_label ?? null);
   const activeRoleMatch =
-    clerkUser && profileRow && profileRow?.active_role_label != null
+    clerkUser && profileRow && (profileRow?.active_role_label ?? null) !== null
       ? expectedActiveRole === profileRow.active_role_label
       : "";
 

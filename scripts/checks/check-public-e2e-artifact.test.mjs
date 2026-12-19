@@ -263,9 +263,11 @@ test("rejects a staging directory reached through a parent symlink", () => {
   mkdirSync(join(externalRoot, "staging"), { recursive: true });
   symlinkSync(externalRoot, linkedParent, "junction");
 
+  let failure;
   try {
     assert.match(validatePublicE2EArtifact(linkedStaging).join("\n"), /symbolic link|resolves outside/);
-  } finally {
+  } catch (error) { failure = { error }; }
+  try {
     rmSync(linkedParent, { recursive: true, force: true });
     rmSync(externalRoot, { recursive: true, force: true });
     if (!artifactRootExisted) {
@@ -275,7 +277,11 @@ test("rejects a staging directory reached through a parent symlink", () => {
         if (!new Set(["ENOTEMPTY", "EEXIST", "ENOENT"]).has(error?.code)) throw error;
       }
     }
+  } catch (error) {
+    if (failure) throw new AggregateError([failure.error, error], "Artifact validation and cleanup failed");
+    throw error;
   }
+  if (failure) throw failure.error;
 });
 
 for (const [name, relativePath, content] of [

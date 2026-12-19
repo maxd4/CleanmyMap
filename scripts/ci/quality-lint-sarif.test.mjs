@@ -57,7 +57,7 @@ test("the gate compares the exact commits, skips deletions and writes SARIF befo
     const base = commit();
     rmSync(path.join(pythonRoot, "deleted.py"));
     mkdirSync(path.join(directory, "scripts"));
-    writeFileSync(path.join(directory, "scripts/good.mjs"), "export const answer = 42;\nexport function missing(value) { return value == null; }\n");
+    writeFileSync(path.join(directory, "scripts/good.mjs"), "export const answer = 42;\nexport function missing(value) { return (value ?? null) === null; }\n");
     const clean = commit(base);
     const environment = { GITHUB_OUTPUT: path.join(directory, "output"), GITHUB_STEP_SUMMARY: path.join(directory, "summary"), QUALITY_PYTHON: "missing-python" };
     await assert.rejects(runQualityLint("invalid", clean, { directory, environment }), /valid base/);
@@ -67,8 +67,8 @@ test("the gate compares the exact commits, skips deletions and writes SARIF befo
     assert.deepEqual(output("eslint").runs[0].results, []);
     writeFileSync(path.join(directory, "scripts/good.mjs"), "export function cleanup() { try { return 1; } finally { return 2; } }\n");
     const warning = commit(clean);
-    assert.equal(await runQualityLint(clean, warning, { directory, environment }), true);
-    assert.ok(output("eslint").runs[0].results.some((result) => result.ruleId === "no-unsafe-finally" && result.level === "warning"));
+    assert.equal(await runQualityLint(clean, warning, { directory, environment }), false);
+    assert.ok(output("eslint").runs[0].results.some((result) => result.ruleId === "no-unsafe-finally" && result.level === "error"));
     writeFileSync(path.join(directory, "scripts/good.mjs"), "export const equal = 1 == \"1\";\n");
     const loose = commit(warning);
     assert.equal(await runQualityLint(warning, loose, { directory, environment }), false);

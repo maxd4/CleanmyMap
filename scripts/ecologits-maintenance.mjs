@@ -104,7 +104,7 @@ export function resolveInstalledPackageVersion({ receiptVersion, lockVersion, ru
   return {
     effective: runtimeVersion ?? lockVersion ?? null,
     receiptMatches: receiptVersion === (runtimeVersion ?? lockVersion ?? null),
-    runtimeMatchesLock: runtimeVersion == null || lockVersion == null || runtimeVersion === lockVersion,
+    runtimeMatchesLock: (runtimeVersion ?? null) === null || (lockVersion ?? null) === null || runtimeVersion === lockVersion,
   };
 }
 
@@ -252,12 +252,20 @@ function toVectorFile(spec) {
   return `/** Extracted from EcoLogits spec ${spec.__specVersion} at ${spec.__tag}. Do not refresh from main. */\nexport const OFFICIAL_SCALAR_VECTORS = ${JSON.stringify(vectors, null, 2)} as const;\n`;
 }
 
-function npmInstall(version) {
+export function buildNpmInstallArgs(version, packageName, platform = process.platform) {
+  if (!/^\d+\.\d+\.\d+$/.test(version ?? "")
+    || !/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(packageName ?? "")) {
+    throw new Error("Invalid npm package or stable version");
+  }
+  const spec = packageName + "@" + version;
+  return platform === "win32"
+    ? ["/d", "/s", "/c", "npm.cmd install --workspace=apps/web --save-exact " + spec]
+    : ["install", "--workspace=apps/web", "--save-exact", spec];
+}
+
+function npmInstall(version, packageName) {
   const command = process.platform === "win32" ? process.env.ComSpec : "npm";
-  const commandArgs = process.platform === "win32"
-    ? ["/d", "/s", "/c", `npm.cmd install --workspace=apps/web --save-exact ${receipt.packageName}@${version}`]
-    : ["install", "--workspace=apps/web", "--save-exact", `${receipt.packageName}@${version}`];
-  const result = spawnSync(command, commandArgs, { cwd: root, stdio: "inherit" });
+  const result = spawnSync(command, buildNpmInstallArgs(version, packageName), { cwd: root, stdio: "inherit" });
   if (result.status !== 0) throw new Error(`Exact npm install failed (${result.status ?? result.error?.message})`);
 }
 
@@ -294,7 +302,7 @@ export async function main(args = process.argv.slice(2)) {
     modelRegistryUrl: `https://github.com/mlco2/ecologits/blob/${target.reference.version}/ecologits/data/models.json`,
   };
   verifyApprovedUpdate({ receipt: approved.receipt, spec: approved.spec }, { receipt: after, spec });
-  npmInstall(version);
+  npmInstall(version, receipt.packageName);
   await writeOutput(path.relative(root, receiptPath), `${JSON.stringify(approved.receipt, null, 2)}\n`);
   await writeOutput(path.relative(root, vectorsPath), toVectorFile(approved.spec));
   const report = { before, after: await check(version), migration: { package: npmExact.version, sourceTag: latestTagRelease.tag_name, modifiedHistoricalSnapshots: false, pushed: false } };

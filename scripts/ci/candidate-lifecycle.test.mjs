@@ -444,6 +444,23 @@ test("releases the lifecycle lock after both successful and failed actions", () 
   } finally { cleanupFixture(root); }
 });
 
+test("preserves both action and release errors and clears the in-memory lock", () => {
+  const root = createFixture();
+  const lockPath = path.join(root, "artifacts", ".lifecycle.lock");
+  try {
+    assert.throws(() => withArtifactLifecycleLock(root, () => {
+      fs.writeFileSync(lockPath, "invalid lock");
+      throw new Error("action failed");
+    }), (error) => {
+      assert.ok(error instanceof AggregateError);
+      assert.equal(error.errors[0].message, "action failed");
+      assert.ok(error.errors[1] instanceof SyntaxError);
+      return true;
+    });
+    fs.unlinkSync(lockPath);
+    assert.equal(withArtifactLifecycleLock(root, () => "reacquired"), "reacquired");
+  } finally { cleanupFixture(root); }
+});
 test("waits for a concurrent lifecycle owner to release the lock", async () => {
   const root = createFixture();
   const enteredPath = path.join(root, "owner-entered.txt");

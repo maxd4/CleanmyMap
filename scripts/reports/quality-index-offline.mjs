@@ -73,7 +73,7 @@ function validateReport(audit, report, { auditedSha = null, runId = null, scope 
   if (audit === "ui-density" && (report.kind !== "quality-ui-density" || report.blocking !== false || !Array.isArray(report.files) || !Array.isArray(report.diagnostics) || !report.summary)) throw new Error("Rapport ui-density incomplet.");
   if (audit === "scope-integrity" && (report.kind !== "quality-scope-integrity" || !Array.isArray(report.files)
     || !Array.isArray(report.findings) || !report.summary?.toolCounts || report.auditedSha !== auditedSha
-    || (report.runId != null && report.runId !== runId))) throw new Error("Rapport scope-integrity incohérent.");
+    || ((report.runId ?? null) !== null && report.runId !== runId))) throw new Error("Rapport scope-integrity incohérent.");
   return report;
 }
 

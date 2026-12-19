@@ -88,7 +88,7 @@ function classifyFindingOrigin(item, category = null) {
   }
   if (category === "deadCode") {
     if (item?.classification === "historical-debt") return "historical";
-    if (item?.baselineId != null || item?.justification != null) return "historical";
+    if ((item?.baselineId ?? null) !== null || (item?.justification ?? null) !== null) return "historical";
     if (item && Object.prototype.hasOwnProperty.call(item, "baselineId")) return "new";
     if (item?.type === "new") return "new";
     if (item?.type === "historicalActionable" || item?.type === "keepJustified" || item?.type === "resolved" || item?.type === "staleJustification") {
@@ -108,8 +108,8 @@ function classifyFindingOrigin(item, category = null) {
     || item?.provenance === "HISTORICAL"
     || item?.type === "above-target-informative"
     || item?.type === "reviewRatchetViolations"
-    || item?.baselineId != null
-    || item?.justification != null
+    || (item?.baselineId ?? null) !== null
+    || (item?.justification ?? null) !== null
   ) {
     return "historical";
   }
@@ -131,7 +131,7 @@ function deadCodeStatus(item, bucket) {
     || item?.type === "keepJustified"
     || item?.classification === "KEEP_JUSTIFIED"
     || item?.justification?.classification === "KEEP_JUSTIFIED"
-    || item?.justification != null
+    || (item?.justification ?? null) !== null
     || String(item?.id ?? "").startsWith("dead-code:keepJustified:")
   ) {
     return "JUSTIFIED";
@@ -334,7 +334,7 @@ function collectUiDensityFindings(index, options) {
       severity,
       status,
       origin: "unknown",
-      detail: entry.staticTextCharacters != null ? `${entry.staticTextCharacters} chars` : null,
+      detail: (entry.staticTextCharacters ?? null) !== null ? `${entry.staticTextCharacters} chars` : null,
     });
   }
   return rows.sort((a, b) => a.file.localeCompare(b.file));

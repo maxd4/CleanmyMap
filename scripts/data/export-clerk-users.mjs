@@ -113,7 +113,7 @@ function resolveEnvValue(key, envFiles) {
 }
 
 function asIso(value) {
-  if (value == null || value === "") return "";
+  if ((value ?? null) === null || value === "") return "";
   if (typeof value === "string") {
     const parsed = new Date(value);
     return Number.isNaN(parsed.getTime()) ? value : parsed.toISOString();
@@ -126,7 +126,7 @@ function asIso(value) {
 }
 
 function csvEscape(value) {
-  if (value == null) return "";
+  if ((value ?? null) === null) return "";
   const text = typeof value === "string" ? value : JSON.stringify(value);
   return `"${text.replaceAll('"', '""')}"`;
 }

@@ -21,14 +21,12 @@ export default [
       "no-dupe-keys": "error",
       "no-duplicate-case": "error",
       "no-fallthrough": "error",
-      // Cleanup paths have existing findings pending a focused error-propagation review.
-      "no-unsafe-finally": "warn",
+      "no-unsafe-finally": "error",
       "no-unsafe-negation": "error",
       "no-unsafe-optional-chaining": "error",
       "use-isnan": "error",
       "valid-typeof": "error",
-      // Null comparisons intentionally cover both null and undefined.
-      "eqeqeq": ["error", "always", { null: "ignore" }],
+      "eqeqeq": "error",
       "no-eval": "error",
       "no-implied-eval": "error",
       "no-new-func": "error",

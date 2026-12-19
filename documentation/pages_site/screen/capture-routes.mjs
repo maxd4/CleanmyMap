@@ -25,7 +25,7 @@ export function resolveCaptureRoutes(manifest, localFixtures = {}) {
         throw new Error(`Local capture session profile is not an authorized access scenario for ${record.route}.`);
       }
       const params = { ...record.fixture?.dynamicParams, ...(local.params ?? {}) };
-      const unresolvedParams = Object.entries(params).filter(([, value]) => value == null || String(value).trim() === "");
+      const unresolvedParams = Object.entries(params).filter(([, value]) => (value ?? null) === null || String(value).trim() === "");
       if (unresolvedParams.length) return [];
       for (const [name, value] of Object.entries(params)) {
         if (typeof value !== "string" && typeof value !== "number") throw new Error(`Local capture parameter ${name} must be a string or number.`);
