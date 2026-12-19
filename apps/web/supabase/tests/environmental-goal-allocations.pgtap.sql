@@ -112,7 +112,7 @@ select throws_ok(format('select public.admin_environmental_goal_audit(%L,%L)','g
 insert into public.user_roles(user_id,role) values('goal-admin','admin');
 select is(public.admin_environmental_goal_audit('goal-admin',goal_a)->>'title','First','admin can inspect named goal') from goal_fixture;
 select lives_ok(format('select public.admin_revoke_environmental_allocation(%L,%L,%L,1000000,%L,%L)',
-  'goal-admin',goal_a,(select id from public.environmental_goal_allocations where goal_id=goal_a),
+  'goal-admin',goal_a,(select id from public.environmental_goal_allocations where goal_id=goal_a and quantity>0),
   gen_random_uuid(),'Correction'),'admin can revoke with reason') from goal_fixture;
 select * from finish();
 rollback;

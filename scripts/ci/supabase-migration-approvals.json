@@ -2,6 +2,23 @@
   "version": 1,
   "approvals": [
     {
+      "id": "20261226000031",
+      "path": "apps/web/supabase/migrations/20261226000031_refresh_environmental_goal_decision_alias.sql",
+      "sha256": "f2a6a5001edf916fccb55baf654419f11b1f8806d41896b2f0c968812a02f8eb",
+      "kind": "SCOPED_INTEGRATION_CONTRACT",
+      "justification": "Disambiguate the decision revision query from the allocation loop record. Verify historical source protection and allocation reconciliation in PostgreSQL.",
+      "proofs": [
+        {
+          "path": "apps/web/supabase/tests/environmental-goal-allocations.pgtap.sql",
+          "sha256": "49e41b333bf0292e3cc47d1b4f480f227b8ecdb499a5280219828e57471f974e"
+        },
+        {
+          "path": "e2e/environmental-goal-allocation-concurrency.mjs",
+          "sha256": "5457ac2227fd6064fcbe551cac5ccb182f4f34587a745a74637ea97cb3215cc7"
+        }
+      ]
+    },
+    {
       "id": "20261226000030",
       "path": "apps/web/supabase/migrations/20261226000030_environmental_goal_source_state.sql",
       "sha256": "8fd78d917efbee6c8b7f26b3c1b8fd147ce1c1656c19717f0b00d4591bc893f6",
@@ -10,7 +27,7 @@
       "proofs": [
         {
           "path": "apps/web/supabase/tests/environmental-goal-allocations.pgtap.sql",
-          "sha256": "42d9a7ff7bb804b409b7cc9b741ec48b3cb56329cbd48e79d62cef72ea87309d"
+          "sha256": "49e41b333bf0292e3cc47d1b4f480f227b8ecdb499a5280219828e57471f974e"
         },
         {
           "path": "e2e/environmental-goal-allocation-concurrency.mjs",
