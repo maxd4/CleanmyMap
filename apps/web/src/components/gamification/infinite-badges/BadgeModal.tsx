@@ -2,22 +2,11 @@
 
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
-import { useMemo } from "react";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import { useTranslation } from "@/lib/i18n/use-translation";
 import { ModalFrame } from "@/components/ui/modal-frame";
-import {
-  computeBadgeRank,
-  computeActionCreationProgress,
-  computeActionCreationRank,
-  computeModerationBadgeProgress,
-  canonicalBadgeFamily,
-  BADGE_TIER_STYLES,
-  formatCompactNumber,
-  nextThreshold,
-  type BadgeFamily,
-} from "./utils";
-import { computeExplorerBadgeRank } from "@/lib/gamification/badges/families";
+import { canonicalBadgeFamily, formatCompactNumber, type BadgeFamily } from "./utils";
+import { buildInfiniteBadgeModel } from "./InfiniteBadge.model";
 
 type BadgeModalProps = {
   isOpen: boolean;
@@ -43,28 +32,8 @@ export function BadgeModal({
   const { locale } = useSitePreferences();
   const { t } = useTranslation("gamification");
   const canonicalFamily = canonicalBadgeFamily(family);
-
-  const actionProgression =
-    canonicalFamily === "organisation" ? computeActionCreationProgress(total) : null;
-  const moderationProgression =
-    canonicalFamily === "moderation" ? computeModerationBadgeProgress(total) : null;
-  const specialProgression = actionProgression ?? moderationProgression;
-  const level = specialProgression?.currentGrade.threshold ??
-    Math.floor(Math.max(0, total) / step);
-  const rank =
-    canonicalFamily === "organisation"
-      ? computeActionCreationRank(total)
-      : canonicalFamily === "explorer"
-        ? computeExplorerBadgeRank(total)
-      : computeBadgeRank(level);
-  const tier = rank.tier;
-  const styles = BADGE_TIER_STYLES[tier];
-  const rankLabel = specialProgression?.currentLabel ?? `${rank.grade} ${rank.subGrade}`.trim();
-
-  const next = useMemo(
-    () => specialProgression?.nextGrade?.threshold ?? nextThreshold(level, step),
-    [specialProgression, level, step],
-  );
+  const model = buildInfiniteBadgeModel({ icon: "", title, total, step, family });
+  const { level, styles, next, displayRank: rankLabel } = model;
 
   return (
     <ModalFrame

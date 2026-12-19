@@ -14,6 +14,11 @@ export type GamificationReconcileArgs = {
   batchSize: number;
   resumePath?: string;
   runId?: string;
+  approval?: string;
+  backupRun?: string;
+  approvedReport?: string;
+  reportSha256?: string;
+  confirmGlobalRebuild: boolean;
 };
 
 export type GamificationReconcileAggregate = {
@@ -183,8 +188,8 @@ function parseArgumentTokens(argv: readonly string[]): {
   values: Map<string, string>;
   flags: Set<string>;
 } {
-  const valueOptions = new Set(["--user", "--batch-size", "--resume", "--run-id", "--actor"]);
-  const flagOptions = new Set(["--all", "--dry-run", "--apply", "--scientific-impact", "--anonymize", "--rebuild-v3"]);
+  const valueOptions = new Set(["--user", "--batch-size", "--resume", "--run-id", "--actor", "--approval", "--backup-run", "--approved-report", "--report-sha256"]);
+  const flagOptions = new Set(["--all", "--dry-run", "--apply", "--scientific-impact", "--anonymize", "--rebuild-v3", "--confirm-global-rebuild"]);
   const values = new Map<string, string>();
   const flags = new Set<string>();
   for (let index = 0; index < argv.length; index += 1) {
@@ -224,6 +229,14 @@ export function parseGamificationReconcileArgs(argv: readonly string[]): Gamific
   if (flags.has("--rebuild-v3") && flags.has("--scientific-impact")) {
     throw new Error("--rebuild-v3 ne peut pas être combiné à --scientific-impact.");
   }
+  const confirmGlobalRebuild = flags.has("--confirm-global-rebuild");
+  const authorizationOptions = ["--approval", "--backup-run", "--approved-report", "--report-sha256"];
+  if ((confirmGlobalRebuild || authorizationOptions.some((key) => values.has(key))) && (!isAll || !isApply)) {
+    throw new Error("Les options d'autorisation sont réservées à --all --apply.");
+  }
+  if (isAll && isApply && !flags.has("--scientific-impact") && (!flags.has("--rebuild-v3") || !confirmGlobalRebuild || authorizationOptions.some((key) => !values.has(key)))) {
+    throw new Error("La reconstruction globale exige --rebuild-v3, --confirm-global-rebuild et les preuves d'autorisation, sauvegarde et dry-run.");
+  }
 
   const batchSize = Number(values.get("--batch-size") ?? "50");
   if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 500) {
@@ -241,6 +254,11 @@ export function parseGamificationReconcileArgs(argv: readonly string[]): Gamific
     batchSize,
     resumePath: values.get("--resume"),
     runId: values.get("--run-id"),
+    approval: values.get("--approval"),
+    backupRun: values.get("--backup-run"),
+    approvedReport: values.get("--approved-report"),
+    reportSha256: values.get("--report-sha256"),
+    confirmGlobalRebuild,
   };
 }
 

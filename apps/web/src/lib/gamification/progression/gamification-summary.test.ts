@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { buildGamificationCatalog } from "./gamification-catalog";
 import { buildGamificationSummary } from "./gamification-summary";
 import { CURRENT_INFINITE_PROGRESSIONS, CURRENT_MILESTONES } from "./progression-utils";
-import { PROGRESSION_RULES_V2 } from "./progression-formulas";
+import { PROGRESSION_RULES_V3 } from "./progression-formulas";
 
 const nextLevel = {
   level: 2,
-  xpRequired: PROGRESSION_RULES_V2.xpRequired(2),
+  xpRequired: PROGRESSION_RULES_V3.xpRequired(2),
   xpRemaining: 0,
   frozen: false,
   requirements: {} as never,

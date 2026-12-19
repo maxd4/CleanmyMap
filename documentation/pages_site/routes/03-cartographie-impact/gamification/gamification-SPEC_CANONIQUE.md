@@ -290,10 +290,8 @@ interprétées comme trois noms pour la même progression :
 ### Contrat CURRENT des règles de niveau
 
 Le runtime expose actuellement la version `progression-rules-v3` depuis
-`apps/web/src/lib/gamification/progression/progression-rules.ts`. Le nom
-historique `ProgressionRulesV2` et l'export `PROGRESSION_RULES_V2` sont
-conservés pour compatibilité des consommateurs ; ils ne désignent pas la
-version exécutée. V3 utilise les seuils de niveau de
+`apps/web/src/lib/gamification/progression/progression-rules.ts` sous les noms
+`ProgressionRulesV3` et `PROGRESSION_RULES_V3`. V3 utilise les seuils de niveau de
 `progression/economy-calibration.ts` (1,5 XP pour le niveau 2, 3,5 pour le
 niveau 3, 6 pour le niveau 4, puis +3 XP par niveau). Les exigences héritées de
 contributions, diversité, événements collectifs, qualité et validation sont

@@ -105,6 +105,17 @@ describe("terrain specializations", () => {
     });
   });
 
+  it("attributes specialization XP only to matching terrain ledger events", () => {
+    const input = [evidence("action-1", "coorganizer", "2026-01-01")];
+    const progressions = buildTerrainSpecializationProgressions(input, [
+      { event_type: "terrain_specialization_tier_unlock", metadata: { specializationId: "coorganizer" }, xp_awarded: 0.25 },
+      { event_type: "economy_tier_unlock", metadata: { specializationId: "coorganizer" }, xp_awarded: 10 },
+      { event_type: "terrain_specialization_tier_unlock", metadata: null, xp_awarded: 10 },
+    ]);
+    expect(progressions.find((item) => item.id === "coorganizer")).toMatchObject({ verifiedActionCount: 1, xpObtained: 0.25 });
+    expect(progressions.find((item) => item.id === "organizer_primary")?.xpObtained).toBe(0);
+  });
+
   it("keeps the existing organization reward separate from specialization XP", () => {
     const specializedFact = buildTerrainSpecializationFacts("user-1", [
       evidence("action-1", "organizer_primary", "2026-01-01"),

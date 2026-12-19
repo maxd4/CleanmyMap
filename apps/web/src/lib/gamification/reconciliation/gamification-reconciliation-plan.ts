@@ -306,10 +306,10 @@ function levelsForPlan(
   validatedExpected: number,
 ): { levelBefore: number; levelAfter: number } {
   const levelBefore = params.profile?.current_level ?? (
-    params.stats ? computeCurrentLevel(validatedBefore, params.stats) : 1
+    params.stats ? computeCurrentLevel(validatedBefore) : 1
   );
   const levelAfter = params.stats
-    ? computeCurrentLevel(validatedExpected, params.stats)
+    ? computeCurrentLevel(validatedExpected)
     : params.profile?.current_level ?? 1;
   return { levelBefore, levelAfter };
 }

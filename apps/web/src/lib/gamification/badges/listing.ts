@@ -1,17 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadCompleteGamificationRows } from "../progression/gamification-evidence-pagination";
+import { loadCurrentGamificationFacts } from "../progression/gamification-facts-loader";
+import { projectEconomyVisualGrades } from "../progression/economy-badge-grades";
+import { getBadgeVisualIdentity } from "../progression/badge-visual-identity";
+import { findBadgeDefinitionByFamily } from "../progression/badge-catalog";
+import type { EconomyFamily } from "../progression/economy-calibration";
+import type { EconomyProgressionProjection } from "../progression/gamification-catalog-progression-facts";
 import {
-  collectEligibleCleanZoneSources,
-  type CleanZoneCanonicalRow,
-  type CleanZoneProgressionEvent,
-} from "@/lib/gamification/progression/clean-zones";
-import { loadGamificationUserCounters } from "../progression/counters";
-import {
-  buildCleanZonesBadges,
-  buildExplorerFamily,
-  buildOrganisationBadges,
-  buildActionBadges,
-  buildParticipantBadges,
   type GamificationBadgeEntry,
   type GamificationExplorerSummary,
 } from "./families";
@@ -20,10 +14,7 @@ import {
   type LearningProgressionSummary,
 } from "../progression/quiz-learning-progression";
 import { PERSONAL_BADGE_DEFINITIONS } from "../progression/badge-catalog";
-import {
-  buildTerrainSpecializationProgressions,
-  TERRAIN_SPECIALIZATION_EVENT_TYPE,
-} from "../progression/terrain-specializations";
+import { buildTerrainSpecializationProgressions } from "../progression/terrain-specializations";
 import { loadTerrainSpecializationEvidence } from "../progression/terrain-specialization-evidence";
 import { loadGamificationLedgerEvents, type GamificationLedgerEvent } from "../progression/gamification-summary-loader";
 import {
@@ -35,8 +26,6 @@ import {
 } from "../territorial-legends/rewards";
 import { campaignYearForCivilDate } from "../territorial-legends/campaign";
 import { TERRITORIAL_LEGEND_LEVELS } from "../territorial-legends/types";
-
-const CLEAN_ZONE_SOURCE_LIMIT = 1000;
 
 export type GamificationBadgesListPayload = {
   badges: GamificationBadgeEntry[];
@@ -50,90 +39,6 @@ export type GamificationBadgesListPayload = {
   explorer: GamificationExplorerSummary;
 };
 
-async function bestEffort<T>(fallback: T, task: () => Promise<T>): Promise<T> {
-  try {
-    return await task();
-  } catch {
-    return fallback;
-  }
-}
-
-export async function loadCleanZoneSourcesForUser(
-  supabase: SupabaseClient,
-  userId: string,
-): Promise<ReturnType<typeof collectEligibleCleanZoneSources>> {
-  return bestEffort<ReturnType<typeof collectEligibleCleanZoneSources>>([], async () => {
-    const now = new Date();
-    const [cleanPlaces, progressionEventsResult] = await Promise.all([
-      loadCleanZoneRowsForUser(supabase, userId),
-      supabase
-        .from("progression_events")
-        .select("source_table, source_id")
-        .eq("user_id", userId)
-        .eq("event_type", "clean_zone_task")
-        .or("source_table.eq.clean_zones,source_table.eq.trash_spotter_spots,source_table.eq.spots"),
-    ]);
-
-    return collectEligibleCleanZoneSources({
-      cleanPlaces,
-      progressionEvents: toCleanZoneProgressionEvents(progressionEventsResult.data),
-      now,
-    });
-  });
-}
-
-export async function loadCleanZoneRowsForUser(
-  supabase: SupabaseClient,
-  userId: string,
-  options: { strict?: boolean } = {},
-): Promise<CleanZoneCanonicalRow[]> {
-  const load = async (): Promise<CleanZoneCanonicalRow[]> => {
-    const cooldownCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-    const query = (exact: boolean) => supabase
-      .from("trash_spotter_spots")
-      .select("id, status, latitude, longitude, notes, validated_at, cleaned_at", exact ? { count: "exact" } : undefined)
-      .eq("user_id", userId)
-      .eq("spot_type", "clean_place")
-      .in("status", ["validated", "cleaned"])
-      .not("latitude", "is", null)
-      .not("longitude", "is", null)
-      .not("notes", "is", null)
-      .or(`validated_at.lte.${cooldownCutoff},cleaned_at.lte.${cooldownCutoff}`);
-    if (options.strict) {
-      return loadCompleteGamificationRows<CleanZoneCanonicalRow>("clean places", (from, to) =>
-        query(true).order("id", { ascending: true }).range(from, to),
-      );
-    }
-    const result = await query(false).limit(CLEAN_ZONE_SOURCE_LIMIT);
-    if (result.error) throw new Error(result.error.message);
-    return toCanonicalCleanZoneRows(result.data);
-  };
-  return options.strict ? load() : bestEffort<CleanZoneCanonicalRow[]>([], load);
-}
-
-function toCanonicalCleanZoneRows(rows: unknown): CleanZoneCanonicalRow[] {
-  return Array.isArray(rows) ? (rows as CleanZoneCanonicalRow[]) : [];
-}
-
-function toCleanZoneProgressionEvents(rows: unknown): CleanZoneProgressionEvent[] {
-  if (!Array.isArray(rows)) {
-    return [];
-  }
-
-  return rows.filter(
-    (row): row is { source_table: string; source_id: string } =>
-      Boolean(
-        row &&
-          typeof row === "object" &&
-          typeof (row as { source_table?: unknown }).source_table === "string" &&
-          typeof (row as { source_id?: unknown }).source_id === "string",
-      ),
-  ).map((row) => ({
-    sourceTable: row.source_table,
-    sourceId: row.source_id,
-  }));
-}
-
 function appendBadges(
   target: GamificationBadgeEntry[],
   source: GamificationBadgeEntry[],
@@ -145,17 +50,7 @@ function buildTerrainSpecializationBadges(
   evidence: Awaited<ReturnType<typeof loadTerrainSpecializationEvidence>>,
   events: GamificationLedgerEvent[],
 ): GamificationBadgeEntry[] {
-  const progressions = buildTerrainSpecializationProgressions(
-    evidence,
-    events
-      .filter((event) => event.event_type === TERRAIN_SPECIALIZATION_EVENT_TYPE)
-      .map((event) => ({
-        specializationId: event.metadata && typeof event.metadata.specializationId === "string"
-          ? event.metadata.specializationId
-          : undefined,
-        xp_awarded: event.xp_awarded,
-      })),
-  );
+  const progressions = buildTerrainSpecializationProgressions(evidence, events);
   return progressions.map((progression) => ({
     id: `${progression.badgeId}:current`,
     definitionId: progression.badgeId,
@@ -209,51 +104,62 @@ function buildTerritorialLegendBadges(
   });
 }
 
+/** Render the same qualified grades used by the catalog and leaderboard. */
+export function projectBadgeListGrades(
+  projection: EconomyProgressionProjection,
+): { badges: GamificationBadgeEntry[]; explorer: GamificationExplorerSummary } {
+  const badges: GamificationBadgeEntry[] = [];
+  let explorer: GamificationExplorerSummary = { currentPlaces: 0, nextTier: null, zonesToNext: 0 };
+  for (const row of projection.progressions) {
+    if (row.family === "moderation") continue;
+    const family = row.family as EconomyFamily;
+    const definitionFamily = family === "exploration" ? "explorer"
+      : family === "participation" ? "participant"
+      : family === "clean_zones" ? "clean-zones"
+      : family === "product_feedback" ? "product-feedback" : family;
+    const definition = findBadgeDefinitionByFamily(definitionFamily);
+    const identity = getBadgeVisualIdentity(family);
+    if (!definition || !identity) continue;
+    const grades = projectEconomyVisualGrades(family, family, row.count);
+    for (const grade of [...grades.previous, ...(grades.current ? [grades.current] : []), grades.next]) {
+      badges.push({
+        id: grade.id, definitionId: definition.id, family: definition.family,
+        status: "CURRENT", scale: definition.scale, name: grade.label,
+        description: definition.rule.description, icon: identity.icon,
+        unlocked: row.count >= grade.threshold,
+        progress: { current: row.count, target: grade.threshold },
+      });
+    }
+    if (family === "exploration") {
+      explorer = {
+        currentPlaces: row.count,
+        nextTier: { id: grades.next.id, title: grades.next.label, min: grades.next.threshold },
+        zonesToNext: Math.max(0, grades.next.threshold - row.count),
+      };
+    }
+  }
+  return { badges, explorer };
+}
+
 export async function loadGamificationBadgesList(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<GamificationBadgesListPayload> {
-  const [counters, cleanZoneSources, learningProgression, terrainEvidence, ledgerEvents, territorialProofs] = await Promise.all([
-    loadGamificationUserCounters(supabase, userId),
-    loadCleanZoneSourcesForUser(supabase, userId),
+  const [facts, learningProgression, terrainEvidence, ledgerEvents, territorialProofs] = await Promise.all([
+    loadCurrentGamificationFacts(supabase, userId),
     loadQuizLearningProgression(supabase, userId),
     loadTerrainSpecializationEvidence(supabase, userId),
     loadGamificationLedgerEvents(supabase, userId),
     loadTerritorialLegendAwardProofs(supabase, userId),
   ]);
-
-  const {
-    approvedActionsCount: actionsCount,
-    completeActionsCount,
-    visitedPlacesCount: placesCount,
-    participationCount,
-  } = counters;
-  const badges: GamificationBadgeEntry[] = [];
-
-  const explorerFamily = buildExplorerFamily(placesCount);
-  appendBadges(badges, explorerFamily.badges);
-
-  appendBadges(badges, buildCleanZonesBadges(cleanZoneSources.length));
-
-  const participantBadges = buildParticipantBadges(participationCount);
-  appendBadges(badges, participantBadges);
-
-  appendBadges(badges, buildOrganisationBadges(completeActionsCount));
+  if (!facts.economyV3) throw new Error("Missing canonical economy projection");
+  const { badges, explorer } = projectBadgeListGrades(facts.economyV3);
   appendBadges(badges, buildTerrainSpecializationBadges(terrainEvidence, ledgerEvents));
   appendBadges(badges, buildTerritorialLegendBadges(territorialProofs));
-
-  const legacyBadges = buildActionBadges(actionsCount, completeActionsCount);
-  appendBadges(badges, legacyBadges);
-
-  const unlockedCount = badges.filter((badge) => badge.unlocked).length;
-
   return {
-    badges,
-    badgeCatalog: PERSONAL_BADGE_DEFINITIONS,
-    learningProgression,
+    badges, badgeCatalog: PERSONAL_BADGE_DEFINITIONS, learningProgression,
     quizProgressions: [learningProgression],
-    unlockedCount,
-    totalBadges: badges.length,
-    explorer: explorerFamily.summary,
+    unlockedCount: badges.filter((badge) => badge.unlocked).length,
+    totalBadges: badges.length, explorer,
   };
 }

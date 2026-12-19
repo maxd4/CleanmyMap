@@ -3,7 +3,6 @@ import { computeCurrentLevel, computePotentialLevel } from "./progression-formul
 import {
   CURRENT_GAMIFICATION_RULES_REVISION,
   type ProgressionStatusPhase,
-  type UserProgressionStats,
 } from "./progression-types";
 import { toFloat } from "./progression-utils";
 import { broadcastGamificationAnnouncement } from "@/lib/gamification/reconciliation/announcements";
@@ -61,12 +60,11 @@ export async function persistProgressionProfileRefresh(
   supabase: SupabaseClient,
   userId: string,
   rows: Array<{ status_phase: ProgressionStatusPhase; xp_awarded: number }>,
-  stats: UserProgressionStats,
   options: { reconciliationId?: string } = {},
 ): Promise<void> {
   const totals = calculateProgressionTotals(rows);
   const potentialLevel = computePotentialLevel(totals.xpValidated);
-  const currentLevel = computeCurrentLevel(totals.xpValidated, stats);
+  const currentLevel = computeCurrentLevel(totals.xpValidated);
   const previousProfile = await loadPreviousLevel(supabase, userId);
   const result = await supabase.rpc("refresh_gamification_profile", {
     p_user_id: userId,

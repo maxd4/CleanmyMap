@@ -1,5 +1,5 @@
 export {
-  PROGRESSION_RULES_V2,
+  PROGRESSION_RULES_V3,
   assessLevelRequirements,
   computeCurrentLevel,
   computePotentialLevel,

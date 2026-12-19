@@ -1,9 +1,4 @@
 import { BADGE_MAX_COUNTER } from "@/config/gamification.config";
-import {
-  computeGemProgression,
-  MODERATION_GEM_CONFIG,
-  ORGANISATION_GEM_CONFIG,
-} from "@/lib/gamification/progression/gem-progression";
 
 export type CanonicalBadgeFamily =
   | "explorer"
@@ -13,6 +8,8 @@ export type CanonicalBadgeFamily =
   | "regularity"
   | "versatility"
   | "learning"
+  | "cartography"
+  | "product-feedback"
   | "moderation";
 
 /** Compatibility aliases are accepted at the component boundary only. */
@@ -102,43 +99,6 @@ export function computeBadgeRank(level: number): BadgeRank {
   if (level < 0) return RANKS[0];
   if (level >= RANKS.length) return { grade: "Lonsdaléite", subGrade: "absolue", tier: "cosmic" };
   return RANKS[level];
-}
-
-export function computeBadgeTier(level: number): BadgeTier {
-  return computeBadgeRank(level).tier;
-}
-
-// ─── Badge LIEUX (Explorateur) — max ~50 zones → 10 paliers × 5 ───
-export type ActionCreationBadgeRank = BadgeRank & { icon: string; title: string };
-
-export function computeActionCreationProgress(total: number) {
-  return computeGemProgression(total, ORGANISATION_GEM_CONFIG);
-}
-
-export function computeModerationBadgeProgress(total: number) {
-  return computeGemProgression(total, MODERATION_GEM_CONFIG);
-}
-
-function actionCreationTier(threshold: number): BadgeTier {
-  if (threshold >= 25) return "cosmic";
-  if (threshold >= 15) return "diamond";
-  if (threshold >= 10) return "gold";
-  if (threshold >= 5) return "silver";
-  if (threshold >= 3) return "bronze";
-  return "wood";
-}
-
-export function computeActionCreationRank(total: number): ActionCreationBadgeRank {
-  const grade = computeActionCreationProgress(total).currentGrade;
-  const isPilier = grade.label.startsWith("Pilier ");
-
-  return {
-    grade: isPilier ? "Pilier" : grade.label,
-    subGrade: isPilier ? grade.label.slice("Pilier ".length) : "",
-    tier: actionCreationTier(grade.threshold),
-    icon: "users",
-    title: grade.label,
-  };
 }
 
 export const BADGE_TIER_STYLES: Record<BadgeTier, {

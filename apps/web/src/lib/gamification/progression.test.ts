@@ -6,12 +6,11 @@ import {
   minCollectiveEvents,
   minDiversityTypes,
   minVerifiedContributions,
-  PROGRESSION_RULES_V2,
+  PROGRESSION_RULES_V3,
   xpRequired,
   xpStep,
   syncUserActionProgression,
 } from "@/lib/gamification/progression";
-import { deriveBadges } from "./progression/progression-formulas";
 import type { UserProgressionStats } from "./progression/progression-types";
 
 function makeStats(overrides: Partial<UserProgressionStats> = {}): UserProgressionStats {
@@ -59,8 +58,8 @@ describe("gamification progression formulas", () => {
     (level, verifiedContributions, diversityTypes, collectiveEvents, qualityAverage, validationRatio) => {
       const assessment = assessLevelRequirements(level, makeStats(), xpRequired(level));
 
-      expect(PROGRESSION_RULES_V2.version).toBe("progression-rules-v3");
-      expect(assessment.rulesVersion).toBe(PROGRESSION_RULES_V2.version);
+      expect(PROGRESSION_RULES_V3.version).toBe("progression-rules-v3");
+      expect(assessment.rulesVersion).toBe(PROGRESSION_RULES_V3.version);
       expect(assessment.thresholds).toEqual({
         minVerifiedContributions: verifiedContributions,
         minDiversityTypes: diversityTypes,
@@ -113,7 +112,7 @@ describe("gamification progression formulas", () => {
     expect(assessment.xp).toEqual({ current: 9, required: 9, met: true });
     expect(assessment.potentialLevel).toBe(5);
     expect(assessment.currentLevel).toBe(5);
-    expect(computeCurrentLevel(10, stats)).toBe(5);
+    expect(computeCurrentLevel(10)).toBe(5);
     expect(assessment.eligible).toBe(true);
     expect(assessment.missing).toEqual([]);
     expect(assessment.current.verifiedContributions).toBe(6);
@@ -202,24 +201,5 @@ describe("gamification progression formulas", () => {
     expect(typeof syncUserActionProgression).toBe("function");
   });
 
-  it("keeps impact quantities out of the XP badge families", () => {
-    const badges = deriveBadges({
-      currentLevel: 1,
-      qualityAverage: 90,
-      validationRatio: 1,
-      collectiveEvents: 0,
-      totalKg: 500,
-      totalButts: 10_000,
-      wasteCoverageRate: 100,
-    });
 
-    expect(badges).not.toEqual(
-      expect.arrayContaining([
-        "Force de la Nature (Argent)",
-        "Héros du Nettoyage (Or)",
-        "Expert Mégots (Or)",
-      ]),
-    );
-    expect(badges).toContain("Sentinelle Exemplaire");
-  });
 });

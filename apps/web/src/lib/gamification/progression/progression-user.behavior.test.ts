@@ -77,6 +77,9 @@ describe("getUserProgression", () => {
     expect(mocks.rules).toHaveBeenCalledTimes(1);
     expect(mocks.history).toHaveBeenCalledWith(expect.anything(), []);
     expect(response.summary.progressions.some((row) => row.id === "moderation")).toBe(false);
+    expect(response.badges).toContain(
+      response.summary.progressions.find((row) => row.id === "participation")?.currentBadge?.label,
+    );
   });
 
   it("handles empty sources and an unranked account", async () => {

@@ -3,32 +3,31 @@ import type {
   LevelRequirementCondition,
   UserProgressionStats,
 } from "./progression-types";
-import { findBadgeDefinition } from "./badge-catalog";
-import { PROGRESSION_RULES_V2 } from "./progression-rules";
+import { PROGRESSION_RULES_V3 } from "./progression-rules";
 import { economyLevel } from "./economy-calibration";
 
 export {
-  PROGRESSION_RULES_V2,
+  PROGRESSION_RULES_V3,
 } from "./progression-rules";
 
 export function xpStep(level: number): number {
-  return PROGRESSION_RULES_V2.xpStep(level);
+  return PROGRESSION_RULES_V3.xpStep(level);
 }
 
 export function xpRequired(level: number): number {
-  return PROGRESSION_RULES_V2.xpRequired(level);
+  return PROGRESSION_RULES_V3.xpRequired(level);
 }
 
 export function minVerifiedContributions(level: number): number {
-  return PROGRESSION_RULES_V2.minVerifiedContributions(level);
+  return PROGRESSION_RULES_V3.minVerifiedContributions(level);
 }
 
 export function minDiversityTypes(level: number): number {
-  return PROGRESSION_RULES_V2.minDiversityTypes(level);
+  return PROGRESSION_RULES_V3.minDiversityTypes(level);
 }
 
 export function minCollectiveEvents(level: number): number {
-  return PROGRESSION_RULES_V2.minCollectiveEvents(level);
+  return PROGRESSION_RULES_V3.minCollectiveEvents(level);
 }
 
 function buildRequirementConditions(
@@ -39,11 +38,11 @@ function buildRequirementConditions(
   conditions: LevelRequirementCondition[];
 } {
   const thresholds = {
-    minVerifiedContributions: PROGRESSION_RULES_V2.minVerifiedContributions(level),
-    minDiversityTypes: PROGRESSION_RULES_V2.minDiversityTypes(level),
-    minCollectiveEvents: PROGRESSION_RULES_V2.minCollectiveEvents(level),
-    minQualityAverage: PROGRESSION_RULES_V2.minQualityAverage(level),
-    minValidationRatio: PROGRESSION_RULES_V2.minValidationRatio(level),
+    minVerifiedContributions: PROGRESSION_RULES_V3.minVerifiedContributions(level),
+    minDiversityTypes: PROGRESSION_RULES_V3.minDiversityTypes(level),
+    minCollectiveEvents: PROGRESSION_RULES_V3.minCollectiveEvents(level),
+    minQualityAverage: PROGRESSION_RULES_V3.minQualityAverage(level),
+    minValidationRatio: PROGRESSION_RULES_V3.minValidationRatio(level),
   };
   const conditions: LevelRequirementCondition[] = [
     {
@@ -65,29 +64,6 @@ function buildRequirementConditions(
       met: false,
     },
   ];
-
-  if (
-    thresholds.minQualityAverage !== null &&
-    stats.verifiedContributionFamilies.includes("organisation")
-  ) {
-    conditions.push({
-      id: "minQualityAverage",
-      current: stats.qualityAverage,
-      required: thresholds.minQualityAverage,
-      met: false,
-    });
-  }
-  if (
-    thresholds.minValidationRatio !== null &&
-    stats.verifiedContributionFamilies.includes("organisation")
-  ) {
-    conditions.push({
-      id: "minValidationRatio",
-      current: stats.validationRatio,
-      required: thresholds.minValidationRatio,
-      met: false,
-    });
-  }
 
   return { thresholds, conditions };
 }
@@ -120,67 +96,6 @@ function assessContributionRequirements(
   };
 }
 
-function computeCurrentLevelFromPotential(
-  _xpTotal: number,
-  _stats: UserProgressionStats,
-  potentialLevel: number,
-): number {
-  return potentialLevel;
-}
-
-function addBadgeIfEligible(
-  badges: string[],
-  condition: boolean,
-  label: string,
-): void {
-  if (condition) {
-    badges.push(label);
-  }
-}
-
-function addLevelBadges(badges: string[], currentLevel: number): void {
-  const definition = findBadgeDefinition("legacy-level-recognition");
-  for (const levelBadge of definition?.legacyThresholds ?? []) {
-    if (currentLevel >= levelBadge.minimum) {
-      badges.push(levelBadge.label);
-    }
-  }
-}
-
-function legacyLabel(definitionId: string, index: number): string {
-  return findBadgeDefinition(definitionId)?.legacyLabels?.[index] ?? definitionId;
-}
-
-export function deriveBadges(params: {
-  currentLevel: number;
-  qualityAverage: number;
-  validationRatio: number;
-  collectiveEvents: number;
-  /** Compatibility inputs retained for the historical leaderboard payload. */
-  totalKg: number;
-  totalButts: number;
-  wasteCoverageRate?: number;
-}): string[] {
-  const badges: string[] = [];
-
-  addLevelBadges(badges, params.currentLevel);
-
-  // Quality remains a cross-cutting signal and a level requirement, not an
-  // infinite badge axis. These fixed recognitions are retained as historical
-  // compatibility labels; they never award XP and can be absent when quality
-  // changes.
-  addBadgeIfEligible(badges, params.qualityAverage >= 90, legacyLabel("legacy-quality-recognition", 0));
-  if (params.qualityAverage < 90) {
-    addBadgeIfEligible(badges, params.qualityAverage >= 75, legacyLabel("legacy-quality-recognition", 1));
-  }
-
-  // Collectif
-  if (params.collectiveEvents >= 10) badges.push(legacyLabel("legacy-collective-recognition", 0));
-  else if (params.collectiveEvents >= 3) badges.push(legacyLabel("legacy-collective-recognition", 1));
-
-  return badges;
-}
-
 export function assessLevelRequirements(
   level: number,
   stats: UserProgressionStats,
@@ -188,11 +103,11 @@ export function assessLevelRequirements(
 ): LevelRequirementAssessment {
   const contributionAssessment = assessContributionRequirements(level, stats);
   const potentialLevel = computePotentialLevel(xpTotal);
-  const currentLevel = computeCurrentLevelFromPotential(xpTotal, stats, potentialLevel);
-  const requiredXp = PROGRESSION_RULES_V2.xpRequired(level);
+  const currentLevel = potentialLevel;
+  const requiredXp = PROGRESSION_RULES_V3.xpRequired(level);
 
   return {
-    rulesVersion: PROGRESSION_RULES_V2.version,
+    rulesVersion: PROGRESSION_RULES_V3.version,
     level,
     eligible: xpTotal >= requiredXp,
     met: contributionAssessment.met,
@@ -225,8 +140,6 @@ export function computePotentialLevel(xpTotal: number): number {
 
 export function computeCurrentLevel(
   xpTotal: number,
-  stats: UserProgressionStats,
 ): number {
-  const potentialLevel = computePotentialLevel(xpTotal);
-  return computeCurrentLevelFromPotential(xpTotal, stats, potentialLevel);
+  return computePotentialLevel(xpTotal);
 }

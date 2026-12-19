@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildInfiniteBadgeModel } from "./InfiniteBadge.model";
-import { buildExplorerFamily } from "@/lib/gamification/badges/families";
+import { projectEconomyVisualGrades } from "@/lib/gamification/progression/economy-badge-grades";
 
 describe("InfiniteBadge view model", () => {
   it("preserves generic levels, ranks, state, thresholds and progress", () => {
@@ -17,31 +17,27 @@ describe("InfiniteBadge view model", () => {
   it("uses the canonical action progression and family labels", () => {
     const model = buildInfiniteBadgeModel({ icon: "star", title: "Actions", total: 3, step: 100, family: "actions" });
 
-    expect(model.level).toBe(3);
-    expect(model.displayTitle).toBe("Topaze");
-    expect(model.displayIcon).toBe("users");
-    expect(model.next).toBe(5);
-    expect(model.progress).toBe(0);
-    expect(model.rank.grade).toBe("Topaze");
+    const grades = projectEconomyVisualGrades("organisation", "organisation", 3);
+    expect(model.level).toBe(grades.current?.rank);
+    expect(model.displayTitle).toBe(grades.current?.label);
+    expect(model.next).toBe(grades.next.threshold);
   });
 
   it("converts the canonical action percentage to the badge ring fraction", () => {
     const model = buildInfiniteBadgeModel({ icon: "star", title: "Actions", total: 4, step: 100, family: "actions" });
 
-    expect(model.progress).toBe(0.5);
-    expect(model.progress).toBeGreaterThanOrEqual(0);
-    expect(model.progress).toBeLessThanOrEqual(1);
+    const grades = projectEconomyVisualGrades("organisation", "organisation", 4);
+    expect(model.progress).toBeCloseTo((4 - (grades.current?.threshold ?? 0)) / (grades.next.threshold - (grades.current?.threshold ?? 0)));
   });
 
-  it("preserves place-specific rank display", () => {
+  it("uses the qualified V3 exploration grade for the place alias", () => {
     const model = buildInfiniteBadgeModel({ icon: "star", title: "Lieux", total: 50, step: 5, family: "lieux" });
-
-    expect(model.displayTitle).toBe("Maître des Cartes");
-    expect(model.displayIcon).toBe("🔭");
-    expect(model.displayRank).toBe("Maître des Cartes");
+    const grades = projectEconomyVisualGrades("exploration", "exploration", 50);
+    expect(model.displayTitle).toBe(grades.current?.label);
+    expect(model.next).toBe(grades.next.threshold);
   });
 
-  it("uses the same explorer grade as the badge-list family builder", () => {
+  it("uses the same explorer grade as the V3 catalog", () => {
     const model = buildInfiniteBadgeModel({
       icon: "star",
       title: "Exploration",
@@ -50,13 +46,11 @@ describe("InfiniteBadge view model", () => {
       family: "explorer",
     });
 
-    expect(model.displayTitle).toBe("Cartographe");
-    expect(model.displayRank).toBe("Cartographe");
-    expect(model.currentBadgeId).toBe("explorer-cartographe");
-    expect(model.nextBadgeId).toBe("explorer-coordinateur");
-    expect(model.currentBadgeId).toBe(
-      buildExplorerFamily(15).badges.find((badge) => badge.name === "Cartographe")?.id,
-    );
+    const grades = projectEconomyVisualGrades("exploration", "exploration", 15);
+    expect(model.displayTitle).toBe(grades.current?.label);
+    expect(model.displayRank).toBe(grades.current?.label);
+    expect(model.currentBadgeId).toBe(grades.current?.id);
+    expect(model.nextBadgeId).toBe(grades.next.id);
   });
 
   it("uses the common gem scale for moderation", () => {
@@ -68,9 +62,21 @@ describe("InfiniteBadge view model", () => {
       family: "moderation",
     });
 
-    expect(model.level).toBe(3);
-    expect(model.displayRank).toBe("Topaze");
-    expect(model.next).toBe(5);
+    const grades = projectEconomyVisualGrades("moderation", "moderation", 3);
+    expect(model.level).toBe(grades.current?.rank);
+    expect(model.displayRank).toBe(grades.current?.label);
+    expect(model.next).toBe(grades.next.threshold);
+  });
+
+  it("keeps an unstarted grade distinct from an acquired grade", () => {
+    const model = buildInfiniteBadgeModel({ icon: "star", title: "Participation", total: 0, step: 1, family: "participant" });
+    expect(model.currentBadgeId).toBeNull();
+    expect(model.next).toBe(1);
     expect(model.progress).toBe(0);
+    expect(model.displayTitle).toBe("Participation");
+  });
+
+  it("handles a generic display without a usable step", () => {
+    expect(buildInfiniteBadgeModel({ icon: "star", title: "Impact", total: 0, step: 0 }).progress).toBe(0);
   });
 });

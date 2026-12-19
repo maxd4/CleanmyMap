@@ -2,7 +2,7 @@
 
 **Statut documentaire : `PLAN`**
 **Domaine responsable : Design System / Gamification**
-**Direction graphique : validée par l'utilisateur le 30 novembre 2026 à partir de trois références visuelles. Implémentation candidate non activée ; activation soumise à la réception de l'économie V3.**
+**Direction graphique : validée par l'utilisateur le 30 novembre 2026 à partir de trois références visuelles. Les composants intégrés consomment les projections V3. La validation visuelle complète de cette direction reste ouverte.**
 
 ## 1. Objet
 
@@ -490,4 +490,4 @@ La préparation vectorielle est autorisée et réalisée comme candidat. L'activ
 5. stabilisation des états `not_started`, `in_progress`, `completed` et `New` ;
 6. stabilisation des consommateurs front-end.
 
-À la réception, relire `main` et vérifier la fidélité aux trois références approuvées, les tailles compactes, les états, les thèmes et les trois modes d'affichage. Le [chantier candidat économique et visuel V3](../specs/gamification-economy-calibration/README_CODEX.md) porte les fichiers d'intégration temporaires. Cette direction reste `PLAN` jusqu'à validation du runtime.
+À la réception, relire `main` et vérifier la fidélité aux trois références approuvées, les tailles compactes, les états, les thèmes et les trois modes d'affichage. Les projections économiques sont décrites par le [moteur CURRENT](../features/gamification/GAMIFICATION_ENGINE.md). Cette direction visuelle reste `PLAN` jusqu’à validation de ses critères propres.

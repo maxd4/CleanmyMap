@@ -3,7 +3,6 @@ import {
   assessLevelRequirements,
   computeCurrentLevel,
   computePotentialLevel,
-  deriveBadges,
   xpRequired,
 } from "./progression-formulas";
 import { buildContributorRecognitionIndex } from "./contributor-recognition";
@@ -40,10 +39,7 @@ import { loadGamificationLedgerEvents } from "./gamification-summary-loader";
 import { buildGamificationSummary } from "./gamification-summary";
 import { CURRENT_GAMIFICATION_RULES_REVISION } from "./progression-types";
 import { buildIndividualLeaderboardForUser } from "./progression-ranking";
-import {
-  buildTerrainSpecializationProgressions,
-  TERRAIN_SPECIALIZATION_EVENT_TYPE,
-} from "./terrain-specializations";
+import { buildTerrainSpecializationProgressions } from "./terrain-specializations";
 import { loadTerrainSpecializationEvidence } from "./terrain-specialization-evidence";
 import { loadCurrentGamificationFacts } from "./gamification-facts-loader";
 
@@ -73,7 +69,6 @@ type LevelState = {
   currentLevel: number;
   potentialLevel: number;
   nextLevel: UserProgressionResponse["nextLevel"];
-  badges: UserProgressionResponse["badges"];
 };
 
 function buildTimelineItems(
@@ -162,7 +157,7 @@ function buildLevelState(events: ProgressionEvents, stats: ProgressionStats): Le
   const xpPending = events
     .filter((event) => event.status_phase === "pending")
     .reduce((total, event) => total + event.xp_awarded, 0);
-  const currentLevel = computeCurrentLevel(xpValidated, stats);
+  const currentLevel = computeCurrentLevel(xpValidated);
   const potentialLevel = computePotentialLevel(xpValidated);
   const level = currentLevel + 1;
   const required = xpRequired(level);
@@ -181,15 +176,6 @@ function buildLevelState(events: ProgressionEvents, stats: ProgressionStats): Le
       frozen: potentialLevel > currentLevel,
       requirements,
     },
-    badges: deriveBadges({
-      currentLevel,
-      qualityAverage: stats.qualityAverage,
-      validationRatio: stats.validationRatio,
-      collectiveEvents: stats.collectiveEvents,
-      totalKg: stats.totalKg,
-      totalButts: stats.totalButts,
-      wasteCoverageRate: stats.wasteCoverageRate,
-    }),
   };
 }
 
@@ -208,17 +194,7 @@ function buildProgressionSummary(
         inputs.rulesMigrationState.currentAppliedRulesRevision ?? CURRENT_GAMIFICATION_RULES_REVISION,
       lastAcknowledgedRulesRevision: inputs.rulesMigrationState.lastAcknowledgedRulesRevision ?? 0,
     },
-    terrainSpecializations: buildTerrainSpecializationProgressions(
-      inputs.terrainSpecializationEvidence,
-      inputs.progressionEvents
-        .filter((event) => event.event_type === TERRAIN_SPECIALIZATION_EVENT_TYPE)
-        .map((event) => ({
-          specializationId: event.metadata && typeof event.metadata.specializationId === "string"
-            ? event.metadata.specializationId
-            : undefined,
-          xp_awarded: event.xp_awarded,
-        })),
-    ),
+    terrainSpecializations: buildTerrainSpecializationProgressions(inputs.terrainSpecializationEvidence, inputs.progressionEvents),
     engagementCollections: inputs.engagementCollections,
   });
 }
@@ -288,11 +264,18 @@ function buildUserProgressionResponse(
 ): UserProgressionResponse {
   const level = buildLevelState(inputs.progressionEvents, inputs.stats);
   const recognition = buildRecognition(inputs.rows, inputs.annualRows, userId);
+  const summary = buildProgressionSummary(inputs, level);
+  const badges = [...new Set([
+    ...summary.progressions.flatMap((row) => row.currentBadge ? [row.currentBadge.label] : []),
+    ...summary.milestones.filter((row) => row.achieved).map((row) => row.label),
+    ...(summary.engagementCollections ?? []).flatMap((row) => row.currentBadge ? [row.currentBadge.label] : []),
+  ])];
   return {
     userId,
     ...level,
     badgeCatalog: PERSONAL_BADGE_DEFINITIONS,
-    summary: buildProgressionSummary(inputs, level),
+    badges,
+    summary,
     engagementStatus: resolveEngagementStatus(level.currentLevel),
     impact: computePersonalImpactMetrics(inputs.rows),
     impactMethodology: buildPersonalImpactMethodology(inputs.stats.qualityAverage),

@@ -16,7 +16,7 @@ const VERIFIED_CONTRIBUTION_FAMILIES = [
 export type VerifiedContributionFamily =
   (typeof VERIFIED_CONTRIBUTION_FAMILIES)[number];
 
-export type ProgressionRulesV2 = Readonly<{
+export type ProgressionRulesV3 = Readonly<{
   version: ProgressionRulesVersion;
   maxLevel: number;
   xpStep: (level: number) => number;
@@ -29,8 +29,8 @@ export type ProgressionRulesV2 = Readonly<{
   minValidationRatio: (level: number) => number | null;
 }>;
 
-/** Candidate v3; historical export name retained for callers. */
-export const PROGRESSION_RULES_V2: ProgressionRulesV2 = Object.freeze({
+/** Canonical V3 level policy. */
+export const PROGRESSION_RULES_V3: ProgressionRulesV3 = Object.freeze({
   version: PROGRESSION_RULES_VERSION,
   maxLevel: ECONOMY_MAX_LEVEL,
   verifiedContributionFamilies: VERIFIED_CONTRIBUTION_FAMILIES,

@@ -64,6 +64,9 @@ function dependencies(overrides: Partial<Parameters<typeof runGamificationReconc
   };
 }
 
+const globalAuthorization = ["--rebuild-v3", "--confirm-global-rebuild", "--approval", "fixture",
+  "--backup-run", "123", "--approved-report", "fixture.json", "--report-sha256", "a".repeat(64)];
+
 describe("gamification reconcile runner", () => {
   it("removes account identifiers and arbitrary error text from anonymized output", () => {
     const aggregate = { ...emptyGamificationReconcileAggregate(),
@@ -77,6 +80,9 @@ describe("gamification reconcile runner", () => {
     expect(parseGamificationReconcileArgs(["--all", "--dry-run", "--rebuild-v3", "--anonymize"]).rebuildV3).toBe(true);
     expect(parseGamificationReconcileArgs(["--all", "--dry-run", "--rebuild-v3"]).anonymize).toBe(true);
     expect(() => parseGamificationReconcileArgs(["--all", "--dry-run", "--rebuild-v3", "--scientific-impact"])).toThrow();
+    expect(parseGamificationReconcileArgs(["--all", "--apply", "--scientific-impact"])).toMatchObject({
+      target: "all", mode: "apply", scientificImpact: true, rebuildV3: false,
+    });
   });
 
   it("aggregates V3 previews without exposing account or source identifiers", async () => {
@@ -110,7 +116,8 @@ describe("gamification reconcile runner", () => {
     ]) {
       expect(() => parseGamificationReconcileArgs(argv)).toThrow();
     }
-    expect(parseGamificationReconcileArgs(["--all", "--apply", "--run-id", "stable"])).toMatchObject({
+    expect(() => parseGamificationReconcileArgs(["--all", "--apply"])).toThrow("reconstruction globale");
+    expect(parseGamificationReconcileArgs(["--all", "--apply", "--run-id", "stable", ...globalAuthorization])).toMatchObject({
       mode: "apply", target: "all", batchSize: 50, runId: "stable",
     });
     expect(parseGamificationReconcileArgs(["--user", "u", "--apply", "--scientific-impact"])).toMatchObject({
@@ -182,7 +189,7 @@ describe("gamification reconcile runner", () => {
         checkpoints.push({ lastUserId: checkpoint.lastUserId, status: checkpoint.status });
       },
     });
-    const args = parseGamificationReconcileArgs(["--all", "--apply", "--batch-size", "2"]);
+    const args = parseGamificationReconcileArgs(["--all", "--apply", "--batch-size", "2", ...globalAuthorization]);
 
     await expect(runGamificationReconcile(args, deps)).rejects.toThrow("user-2");
     expect(checkpoints.at(-1)).toEqual({ lastUserId: "user-1", status: "paused" });

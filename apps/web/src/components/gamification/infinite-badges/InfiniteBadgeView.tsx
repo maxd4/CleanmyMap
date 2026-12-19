@@ -36,7 +36,8 @@ export function InfiniteBadgeView({
 }: InfiniteBadgeViewProps) {
   const { locale } = useSitePreferences();
   const canonical = canonicalBadgeFamily(family);
-  const missionId = canonical === "explorer" ? "exploration" : canonical === "participant" ? "participation" : canonical === "clean-zones" ? "clean_zones" : canonical;
+  const missionId = canonical === "explorer" ? "exploration" : canonical === "participant" ? "participation"
+    : canonical === "clean-zones" ? "clean_zones" : canonical === "product-feedback" ? "product_feedback" : canonical;
 
   return (
     <>

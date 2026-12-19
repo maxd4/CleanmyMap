@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const actionMock = vi.hoisted(() => vi.fn());
 const spotMock = vi.hoisted(() => vi.fn());
 const insertEventMock = vi.hoisted(() => vi.fn());
-const statsMock = vi.hoisted(() => vi.fn());
 const syncActionMock = vi.hoisted(() => vi.fn());
 const organizerIdsMock = vi.hoisted(() => vi.fn());
 const rebuildBadgesMock = vi.hoisted(() => vi.fn());
@@ -18,7 +17,6 @@ vi.mock("../progression-data", () => ({
   fetchActionById: actionMock,
   fetchSpotById: spotMock,
   insertProgressionEvent: insertEventMock,
-  loadUserProgressionStats: statsMock,
   syncUserActionProgression: syncActionMock,
 }));
 vi.mock("@/lib/actions/participation/organizers", () => ({
@@ -96,7 +94,6 @@ beforeEach(() => {
   actionMock.mockResolvedValue(null);
   spotMock.mockResolvedValue(null);
   insertEventMock.mockResolvedValue(false);
-  statsMock.mockResolvedValue({});
   organizerIdsMock.mockResolvedValue([]);
   reconcileImpactMock.mockResolvedValue(undefined);
   persistProfileMock.mockResolvedValue(undefined);
@@ -173,7 +170,6 @@ describe("progression tracking behavioral boundaries", () => {
       supabase,
       "user-1",
       [],
-      {},
       { reconciliationId: "reconcile-1" },
     );
   });

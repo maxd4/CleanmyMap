@@ -4,6 +4,7 @@ import type { ActionFieldRoleCode } from "@/lib/actions/field-roles";
 import type { ActionRoleAttestationProvenance } from "@/lib/actions/role-attestations";
 import type { CurrentInfiniteProgressionId } from "./progression-types";
 import type { GamificationSourceFact } from "./gamification-reconstruction";
+import type { GamificationLedgerEvent } from "./gamification-summary-loader";
 
 export const TERRAIN_SPECIALIZATION_RULES_VERSION = "terrain-specializations-2026.11-v2" as const;
 export const TERRAIN_SPECIALIZATION_INTRODUCED_REVISION = 16 as const;
@@ -211,14 +212,14 @@ function buildTerrainSpecializationCandidates(
 
 export function buildTerrainSpecializationProgressions(
   evidence: readonly TerrainSpecializationEvidence[],
-  specializedEvents: readonly { specializationId?: unknown; xp_awarded: number }[] = [],
+  specializedEvents: readonly Pick<GamificationLedgerEvent, "event_type" | "metadata" | "xp_awarded">[] = [],
 ): TerrainSpecializationProgression[] {
   const deduped = dedupeEvidence(evidence);
   return TERRAIN_SPECIALIZATIONS.map((definition) => {
     const verifiedActionCount = deduped.filter((row) => row.specializationId === definition.id).length;
     const currentTier = verifiedActionCount > 0 ? specializationThresholdForCount(verifiedActionCount) : 0;
     const xpObtained = specializedEvents
-      .filter((event) => event.specializationId === definition.id)
+      .filter((event) => event.event_type === TERRAIN_SPECIALIZATION_EVENT_TYPE && event.metadata?.specializationId === definition.id)
       .reduce((sum, event) => sum + (Number(event.xp_awarded) || 0), 0);
     const nextThreshold = nextTerrainSpecializationThreshold(verifiedActionCount);
     return {

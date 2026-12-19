@@ -13,6 +13,9 @@ function fixturePlan(userId) {
     v3Projection: { xp: 1.5, level: 2, badges: 1, grades: 1, protectedRows: 2 } };
 }
 
+const globalAuthorization = ["--confirm-global-rebuild", "--approval", "fixture", "--backup-run", "123",
+  "--approved-report", "report.json", "--report-sha256", "a".repeat(64)];
+
 function dependencies() {
   return {
     loadEnvironment: async () => ({ from: () => ({ select: () => ({ order: () => ({ limit: async () => ({ data: [{ id: "private-account" }, { id: "failed-account" }] }) }) }) }) }),
@@ -98,10 +101,11 @@ test("resume rejects a checkpoint from another reconstruction mode before any ap
   try {
     await writeFile(path.join(directory, "checkpoint.json"), JSON.stringify({ version: 1, mode: "apply-all",
       runId: "fixture", rulesVersion: "fixture", rebuildV3: false }));
-    await assert.rejects(runGamificationReconcileCli(["--all", "--apply", "--rebuild-v3", "--resume", "checkpoint.json"],
-      { ...dependencies(), directory }), /mode de reconstruction/);
-    await assert.rejects(runGamificationReconcileCli(["--all", "--apply", "--rebuild-v3", "--resume", "../outside.json"],
-      { ...dependencies(), directory }), /checkpoint doit rester/);
+    const options = { ...dependencies(), directory, verifyAuthorization: async () => undefined };
+    await assert.rejects(runGamificationReconcileCli(["--all", "--apply", "--rebuild-v3", "--resume", "checkpoint.json", ...globalAuthorization],
+      options), /mode de reconstruction/);
+    await assert.rejects(runGamificationReconcileCli(["--all", "--apply", "--rebuild-v3", "--resume", "../outside.json", ...globalAuthorization],
+      options), /checkpoint doit rester/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -121,7 +125,8 @@ test("administrative batch persists a resumable checkpoint and audit for each ap
     appendAdminOperationAudit: async (entry) => { audits.push(entry); },
   });
   try {
-    await runGamificationReconcileCli(["--all", "--apply", "--rebuild-v3", "--run-id", "fixture-run"], { ...deps, directory });
+    await runGamificationReconcileCli(["--all", "--apply", "--rebuild-v3", "--run-id", "fixture-run", ...globalAuthorization],
+      { ...deps, directory, verifyAuthorization: async () => undefined });
     const checkpoint = JSON.parse(await readFile(path.join(directory, "fixture-run.json"), "utf8"));
     assert.equal(checkpoint.status, "completed");
     assert.equal(checkpoint.rebuildV3, true);

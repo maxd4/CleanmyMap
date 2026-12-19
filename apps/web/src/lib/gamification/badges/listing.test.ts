@@ -1,7 +1,37 @@
 import { readFileSync } from "node:fs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
-import { loadGamificationBadgesList } from "./listing";
+import { loadGamificationBadgesList, projectBadgeListGrades } from "./listing";
+import { projectEconomyCounts } from "../progression/gamification-catalog-progression-facts";
+import { projectEconomyVisualGrades } from "../progression/economy-badge-grades";
+import { loadTerrainSpecializationEvidence } from "../progression/terrain-specialization-evidence";
+import { loadGamificationLedgerEvents } from "../progression/gamification-summary-loader";
+import { loadTerritorialLegendAwardProofs } from "../territorial-legends/award-facts";
+import { campaignYearForCivilDate } from "../territorial-legends/campaign";
+
+vi.mock("../progression/gamification-facts-loader", async () => {
+  const { projectEconomyCounts } = await import("../progression/gamification-catalog-progression-facts");
+  return {
+    loadCurrentGamificationFacts: vi.fn(async () => ({
+      economyV3: projectEconomyCounts({
+        participation: 0, organisation: 0, exploration: 0, clean_zones: 0,
+        cartography: 0, versatility: 0, product_feedback: 0,
+      }, 0),
+    })),
+  };
+});
+vi.mock("../progression/terrain-specialization-evidence", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../progression/terrain-specialization-evidence")>();
+  return { ...original, loadTerrainSpecializationEvidence: vi.fn(original.loadTerrainSpecializationEvidence) };
+});
+vi.mock("../progression/gamification-summary-loader", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../progression/gamification-summary-loader")>();
+  return { ...original, loadGamificationLedgerEvents: vi.fn(original.loadGamificationLedgerEvents) };
+});
+vi.mock("../territorial-legends/award-facts", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../territorial-legends/award-facts")>();
+  return { ...original, loadTerritorialLegendAwardProofs: vi.fn(original.loadTerritorialLegendAwardProofs) };
+});
 
 function createEmptyQueryChain() {
   type EmptyQueryChain = {
@@ -56,17 +86,17 @@ function createDataQueryChain<T extends Record<string, unknown>>(
 }
 
 describe("gamification badges listing", () => {
-  it("uses the Supabase counter helper instead of direct count queries", () => {
+  it("uses the canonical qualified facts owner", () => {
     const source = readFileSync(new URL("./listing.ts", import.meta.url), "utf8");
 
-    expect(source).toContain("loadGamificationUserCounters");
+    expect(source).toContain("loadCurrentGamificationFacts");
     expect(source).not.toContain('.from("user_points")');
     expect(source).not.toContain('.from("action_participants")');
     expect(source).not.toContain("loadValidatedCompleteActionCountForUser");
     expect(source).not.toContain("loadEligibleFormsCountFromActionRows");
   });
 
-  it("loads badge counters through the Supabase RPC helper", async () => {
+  it("loads the qualified badge list without writing rewards", async () => {
     const supabase = {
       rpc: vi.fn(async (name: string, params?: Record<string, unknown>) => {
         if (name === "load_gamification_user_counters") {
@@ -112,8 +142,7 @@ describe("gamification badges listing", () => {
     expect(payload.badgeCatalog.find((definition) => definition.id === "explorer"))
       .toMatchObject({ family: "explorer", scale: "exploration", status: "CURRENT" });
     expect(payload.badges.some((badge) => badge.family === "organisation")).toBe(true);
-    expect(payload.badges.find((badge) => badge.id === "organisation-observateur"))
-      .toMatchObject({ definitionId: "organisation", scale: "gem", status: "CURRENT" });
+    expect(payload.badges.some((badge) => badge.definitionId === "organisation" && badge.status === "CURRENT")).toBe(true);
     expect(payload.badges.filter((badge) => badge.family.startsWith("territorial_legend:"))).toHaveLength(5);
     expect(payload.badges.filter((badge) => badge.family.startsWith("territorial_legend:")).every((badge) => badge.unlocked === false)).toBe(true);
     expect(payload.badges.some((badge) => badge.id.startsWith("forms-"))).toBe(false);
@@ -131,11 +160,51 @@ describe("gamification badges listing", () => {
       masteredQuestionTypes: 0,
       balancedCorrectAnswers: 0,
     });
-    expect(supabase.rpc).toHaveBeenCalledWith(
-      "load_gamification_user_counters",
-      { p_user_id: "user-1" },
-    );
     expect(supabase.from).not.toHaveBeenCalledWith("xp_audit");
+  });
+
+  it("uses the same qualified visual grades as the catalog for each family", () => {
+    const projection = projectEconomyCounts({
+      participation: 31, organisation: 8, exploration: 17, clean_zones: 4,
+      cartography: 2, versatility: 3, product_feedback: 1,
+    }, 6);
+    const { badges, explorer } = projectBadgeListGrades(projection);
+    const grades = projectEconomyVisualGrades("exploration", "exploration", 17);
+    expect(explorer).toEqual({
+      currentPlaces: 17,
+      nextTier: { id: grades.next.id, title: grades.next.label, min: grades.next.threshold },
+      zonesToNext: grades.next.threshold - 17,
+    });
+    expect(badges.find((badge) => badge.id === grades.current?.id)).toMatchObject({
+      unlocked: true, progress: { current: 17, target: grades.current?.threshold },
+    });
+    expect(badges.find((badge) => badge.id === grades.next.id)?.unlocked).toBe(false);
+    expect(badges.some((badge) => badge.family === "action-collective:legacy")).toBe(false);
+  });
+
+  it("renders attested terrain and current-season territorial awards", async () => {
+    vi.mocked(loadTerrainSpecializationEvidence).mockResolvedValueOnce([{
+      actionId: "action", actionDate: "2026-01-01", actionCreatedAt: "2026-01-01T10:00:00Z",
+      specializationId: "organizer_primary", roleCode: "organizer_primary",
+      attestationId: "attestation", attestationRevision: 1, provenance: "planned_assignment",
+    }] as never);
+    vi.mocked(loadGamificationLedgerEvents).mockResolvedValueOnce([{
+      event_type: "terrain_specialization_tier_unlock", metadata: { specializationId: "organizer_primary" }, xp_awarded: 0.25,
+    }] as never);
+    const campaignYear = campaignYearForCivilDate(new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(new Date()));
+    vi.mocked(loadTerritorialLegendAwardProofs).mockResolvedValueOnce([
+      { level: "commune", campaignYear, awardKind: "longevity", thresholdDays: 30 },
+      { level: "commune", campaignYear, awardKind: "season_end", thresholdDays: 180 },
+    ] as never);
+    const result = await loadGamificationBadgesList({
+      from: () => createEmptyQueryChain(),
+    } as unknown as SupabaseClient, "user");
+    expect(result.badges.some((badge) => badge.family === "terrain-specialization:organizer_primary" && badge.unlocked)).toBe(true);
+    expect(result.badges.find((badge) => badge.family === "territorial_legend:commune")).toMatchObject({
+      unlocked: true, progress: { current: 30, target: 90 }, tooltip: expect.stringContaining("Fin de saison"),
+    });
   });
 
   it("does not repair progression while reading a canonical place", async () => {

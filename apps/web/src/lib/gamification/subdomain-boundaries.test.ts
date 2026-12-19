@@ -6,11 +6,11 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import {
-  PROGRESSION_RULES_V2 as publicProgressionRules,
+  PROGRESSION_RULES_V3 as publicProgressionRules,
   computeCurrentLevel as publicComputeCurrentLevel,
 } from "./progression";
 import {
-  PROGRESSION_RULES_V2 as canonicalProgressionRules,
+  PROGRESSION_RULES_V3 as canonicalProgressionRules,
   computeCurrentLevel as canonicalComputeCurrentLevel,
 } from "./progression/progression-formulas";
 import { loadActionRowsForUser as publicLoadActionRowsForUser } from "./progression-data";

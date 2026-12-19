@@ -34,7 +34,6 @@ export type EconomyProgressionProjection = {
  */
 export function buildEconomyProgressionFacts(
   projection: EconomyProgressionProjection,
-  legacy: Partial<Record<string, GamificationCatalogProgressionFact>> = {},
 ): Partial<Record<(typeof CURRENT_INFINITE_PROGRESSION_IDS)[number], GamificationCatalogProgressionFact>> {
   return Object.fromEntries(
     projection.progressions.map((row) => {
@@ -46,14 +45,13 @@ export function buildEconomyProgressionFacts(
         visualGrades.next,
       ];
       const byThreshold = new Map(grades.map((grade) => [grade.threshold, grade.label]));
-      const legacyIds = new Map((legacy[row.family]?.tiers ?? []).map((tier) => [tier.threshold, tier.id]));
       return [
         row.family,
         {
           currentValue: row.count,
           started: row.count > 0,
           tiers: [...row.reached, row.next].map((threshold) => ({
-            id: legacyIds.get(threshold) ?? `economy:${row.family}:tier:${threshold}`,
+            id: `economy:${row.family}:tier:${threshold}`,
             title: byThreshold.get(threshold) ?? `Palier ${threshold}`,
             threshold,
           })),

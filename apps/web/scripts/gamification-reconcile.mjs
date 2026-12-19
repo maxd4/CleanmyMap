@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createClient } from "@supabase/supabase-js";
+import { readRebuildCandidateSha, verifyGlobalRebuildAuthorization } from "./gamification-rebuild-authorization.mjs";
 
 const APP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CHECKPOINT_DIR = resolve(APP_DIR, "artifacts", "validation", "gamification-reconcile");
@@ -58,6 +59,7 @@ function help() {
   console.log("Cibles: --user <id> | --all");
   console.log("Modes:  --dry-run | --apply");
   console.log("Options: --rebuild-v3 --scientific-impact --anonymize --batch-size <1..500> --resume <checkpoint.json> --run-id <id> --actor <id>");
+  console.log("Global apply: --rebuild-v3 --confirm-global-rebuild --approval <reference> --backup-run <id> --approved-report <file.json> --report-sha256 <hash>");
   console.log("");
   console.log("--dry-run est sans mutation, sans audit et sans checkpoint.");
 }
@@ -128,6 +130,7 @@ async function loadCliModules() {
 
 export async function runGamificationReconcileCli(argv, {
   loadEnvironment: loadEnv = loadEnvironment, loadModules = loadCliModules, directory = CHECKPOINT_DIR,
+  candidateSha = readRebuildCandidateSha, verifyAuthorization = verifyGlobalRebuildAuthorization,
 } = {}) {
   if (argv.includes("--help")) {
     help();
@@ -140,6 +143,9 @@ export async function runGamificationReconcileCli(argv, {
     buildGamificationReconciliationReceipt, anonymizeGamificationReconcileAggregate,
     parseGamificationReconcileArgs, runGamificationReconcile } = await loadModules();
   const args = parseGamificationReconcileArgs(argv);
+  if (args.target === "all" && args.mode === "apply" && args.rebuildV3) {
+    await verifyAuthorization(args, checkpointPath(args.approvedReport, directory));
+  }
   const actorUserId = optionValue(argv, "--actor") || "system:gamification-reconcile";
   const previewPlans = [];
   const checkpointFile = args.target === "all" && args.mode === "apply"
@@ -232,6 +238,7 @@ export async function runGamificationReconcileCli(argv, {
     await mkdir(directory, { recursive: true });
     await writeFile(reportPath, `${JSON.stringify({
       rulesVersion: GAMIFICATION_RULES_V1.version,
+      ...(args.rebuildV3 ? { reconstruction: "V3", scope: "all", candidateSha: candidateSha(), generatedAt: new Date().toISOString() } : {}),
       anonymized: args.anonymize,
       aggregate: sanitizedAggregate,
       accounts: args.anonymize ? [] : previewPlans,

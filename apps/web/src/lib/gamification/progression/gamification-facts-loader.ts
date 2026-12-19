@@ -1,7 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadCompleteGamificationRows } from "./gamification-evidence-pagination";
 import { getCurrentUserIdentity } from "@/lib/authz";
-import { appendCounterFacts } from "./gamification-counter-facts";
 import { loadCleanZoneFacts } from "./gamification-clean-zone-facts";
 import { buildActionFacts } from "./gamification-action-facts";
 import { loadCollectiveSpiritFacts } from "./collective-spirit-facts";
@@ -14,7 +13,6 @@ import {
   loadActionRowsForUser,
   loadCurrentValidatedActionIdsForUser,
 } from "../progression-data";
-import { loadGamificationUserCounters } from "./counters";
 import { canViewModerationProgression } from "./moderation-progression";
 import type {
   GamificationFacts,
@@ -56,9 +54,8 @@ async function loadCurrentGamificationInputs(
   userId: string,
   actionRows?: Promise<ActionRow[]>,
 ) {
-  const [actions, counters, visitedResult, quizResult, participantResult, geometryContributionFacts, productFeedback, terrainSpecializationEvidence, territorialLegendAwardFacts] = await Promise.all([
+  const [actions, visitedResult, quizResult, participantResult, geometryContributionFacts, productFeedback, terrainSpecializationEvidence, territorialLegendAwardFacts] = await Promise.all([
     actionRows ?? loadActionRowsForUser(supabase, userId, { complete: true }),
-    loadGamificationUserCounters(supabase, userId),
     loadCompleteGamificationRows("user_visited_places", (from, to) =>
       supabase.from("user_visited_places").select("id, place_label, created_at", { count: "exact" }).eq("user_id", userId).order("id", { ascending: true }).range(from, to)),
     loadCompleteGamificationRows("quiz_type_progress", (from, to) =>
@@ -72,7 +69,6 @@ async function loadCurrentGamificationInputs(
   ]);
   return {
     actions,
-    counters,
     visitedResult,
     quizResult,
     participantResult,
@@ -86,11 +82,10 @@ async function loadCurrentGamificationInputs(
 async function loadCurrentGamificationFacts(
   supabase: SupabaseClient,
   userId: string,
-  options: { readOnlyAuthorization?: boolean; actionRows?: Promise<ActionRow[]> } = {},
+  options: { readOnlyAuthorization?: boolean; includeModeration?: boolean; actionRows?: Promise<ActionRow[]> } = {},
 ): Promise<GamificationFacts> {
   const {
     actions,
-    counters,
     visitedResult,
     quizResult,
     participantResult,
@@ -100,14 +95,13 @@ async function loadCurrentGamificationFacts(
     territorialLegendAwardFacts,
   } = await loadCurrentGamificationInputs(supabase, userId, options.actionRows);
 
-  const identity = options.readOnlyAuthorization
+  const identity = options.includeModeration === false ? null : options.readOnlyAuthorization
     ? await getCurrentUserIdentity({ userId, readOnly: true, strict: true }).catch(() => null)
     : await getCurrentUserIdentity({ userId }).catch(() => null);
   const moderationApplicable = canViewModerationProgression(identity, userId);
   const { facts, quizState, engagementCollections, economyV3 } =
     await buildCurrentGamificationFactState(supabase, userId, {
       actions,
-      counters,
       visitedResult,
       quizResult,
       participantResult,
@@ -193,7 +187,6 @@ async function buildCurrentGamificationFactState(
 ) {
   const {
     actions,
-    counters,
     visitedResult,
     quizResult,
     participantResult,
@@ -216,7 +209,6 @@ async function buildCurrentGamificationFactState(
   const spogomiFirstReferee = await loadSpogomiFirstRefereeFact(supabase, userId);
   if (spogomiFirstReferee) facts.push(spogomiFirstReferee);
   const participantRows = participantResult as unknown[];
-  appendCounterFacts(facts, userId, counters, visitedResult as unknown[], participantRows);
   const cleanZoneFacts = await loadCleanZoneFacts(supabase, userId);
   facts.push(...cleanZoneFacts);
   const quizState = buildQuizFacts(quizResult);

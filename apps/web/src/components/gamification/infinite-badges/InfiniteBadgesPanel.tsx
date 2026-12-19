@@ -3,10 +3,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "@/lib/i18n/use-translation";
 import { InfiniteBadge } from "./InfiniteBadge";
-import { announceGamificationGain } from "@/lib/gamification/reconciliation/announcements";
-import type { ActionBalanceSummary } from "@/lib/gamification/progression/action-balance";
-import { ActionBalanceBadge } from "../action-balance-badge";
-import { MonthlyRegularityBadge } from "../monthly-regularity-badge";
 import { SensitiveZoneBadge } from "../sensitive-zone-badge";
 import type { GamificationProgressionState } from "@/lib/gamification/progression/progression-types";
 import { findBadgeDefinitionByFamily } from "@/lib/gamification/progression/badge-catalog";
@@ -15,49 +11,15 @@ export function InfiniteBadgesPanel({
   totals,
 }: {
   totals: {
-    wasteKg: number;
-    butts: number;
     newPlaces?: number;
     organisationCount?: number;
-    actionBalance?: ActionBalanceSummary;
-    monthlyRegularity?: {
-      activeMonthsTotal: number;
-      currentStreakMonths: number;
-      longestStreakMonths: number;
-      currentStreak: number;
-      eligibleMonths: number;
-      currentMonthHasEligibleAction: boolean;
-      currentGrade: {
-        id: string;
-        label: string;
-        threshold: number;
-        iconVariant?: string;
-        visualVariant?: string;
-        tooltip?: string;
-        xp?: number;
-      };
-      nextGrade: {
-        id: string;
-        label: string;
-        threshold: number;
-        iconVariant?: string;
-        visualVariant?: string;
-        tooltip?: string;
-        xp?: number;
-      } | null;
-      progressPercent: number;
-      currentLabel: string;
-      nextLabel: string | null;
-      monthlyAwards: Array<{
-        monthKey: string;
-        occurredOn: string;
-        actionCount: number;
-        streak: number;
-        xpAwarded: number;
-        sourceId: string;
-      }>;
-    };
-    sensitiveZoneApaisement?: Parameters<typeof SensitiveZoneBadge>[0]["summary"];
+    participationCount?: number;
+    cleanZonesCount?: number;
+    cartographyCount?: number;
+    productFeedbackCount?: number;
+    regularityCount?: number;
+    versatilityCount?: number;
+    sensitiveZoneApaisement?: Parameters<typeof SensitiveZoneBadge>[0]["summary"] | null;
     moderationProgression?: GamificationProgressionState | null;
   };
 }) {
@@ -65,28 +27,23 @@ export function InfiniteBadgesPanel({
 
   const items = useMemo(
     () => [
-      {
-        key: "explorer",
-        icon: "map-pin",
-        family: "explorer" as const,
-        title: findBadgeDefinitionByFamily("explorer")?.label ?? "Exploration",
-        description: findBadgeDefinitionByFamily("explorer")?.rule.description ?? "Nouveaux lieux nettoyés",
-        total: totals.newPlaces ?? 0,
-        step: 5,
-        unitLabel: "lieux",
-      },
-      {
-        key: "organisation",
-        icon: "users",
-        family: "organisation" as const,
-        title: findBadgeDefinitionByFamily("organisation")?.label ?? "Organisation",
-        description: findBadgeDefinitionByFamily("organisation")?.rule.description ?? "Actions réellement organisées et validées",
-        total: totals.organisationCount ?? 0,
-        step: 5,
-        unitLabel: "actions",
-      },
+      ...([
+        ["explorer", "exploration", "map-pin", totals.newPlaces ?? 0, "lieux"],
+        ["organisation", "organisation", "users", totals.organisationCount ?? 0, "actions"],
+        ["participant", "participation", "footprints", totals.participationCount ?? 0, "actions"],
+        ["clean-zones", "clean_zones", "leaf", totals.cleanZonesCount ?? 0, "zones"],
+        ["cartography", "cartography", "route", totals.cartographyCount ?? 0, "contributions"],
+        ["regularity", "regularity", "calendar-days", totals.regularityCount ?? 0, "mois"],
+        ["versatility", "versatility", "layers", totals.versatilityCount ?? 0, "cycles"],
+        ["product-feedback", "product_feedback", "messages-square", totals.productFeedbackCount ?? 0, "retours"],
+      ] as const).map(([family, mission, icon, total, unitLabel]) => ({
+        family, icon, total, unitLabel,
+        title: findBadgeDefinitionByFamily(family)?.label ?? mission,
+        description: findBadgeDefinitionByFamily(family)?.rule.description ?? mission,
+      })),
     ],
-    [totals.organisationCount, totals.newPlaces],
+    [totals.organisationCount, totals.newPlaces, totals.participationCount, totals.cleanZonesCount,
+      totals.cartographyCount, totals.regularityCount, totals.versatilityCount, totals.productFeedbackCount],
   );
 
   return (
@@ -103,24 +60,14 @@ export function InfiniteBadgesPanel({
       <div className="grid gap-4 md:grid-cols-2">
         {items.map((item) => (
           <InfiniteBadge
-            key={item.key}
+            key={item.family}
             icon={item.icon}
             title={item.title}
             description={item.description}
             total={item.total}
-            step={item.step}
+            step={1}
             unitLabel={item.unitLabel}
             family={item.family}
-            onMilestoneReached={(payload) => {
-              announceGamificationGain({
-                title: "Palier infini atteint",
-                message: `${payload.title} est maintenant au niveau ${payload.level}.`,
-                tone: item.key === "explorer" ? "explorer" : item.key === "organisation" ? "actions" : "generic",
-                icon: payload.icon,
-                source: `infinite-${item.key}`,
-                dedupeKey: `infinite-${item.key}:${payload.level}`,
-              });
-            }}
           />
         ))}
       </div>
@@ -134,29 +81,7 @@ export function InfiniteBadgesPanel({
           step={1}
           unitLabel="dossiers"
           family="moderation"
-          onMilestoneReached={(payload) => {
-            announceGamificationGain({
-              title: "Palier infini atteint",
-              message: `${payload.title} est maintenant au niveau ${payload.level}.`,
-              tone: "generic",
-              icon: payload.icon,
-              source: "infinite-moderation",
-              dedupeKey: `infinite-moderation:${payload.level}`,
-            });
-          }}
         />
-      ) : null}
-
-      {totals.actionBalance ? (
-        <div className="pt-1">
-          <ActionBalanceBadge summary={totals.actionBalance} />
-        </div>
-      ) : null}
-
-      {totals.monthlyRegularity ? (
-        <div className="pt-1">
-          <MonthlyRegularityBadge summary={totals.monthlyRegularity} />
-        </div>
       ) : null}
 
       {totals.sensitiveZoneApaisement ? (

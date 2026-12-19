@@ -27,7 +27,6 @@ const RUNTIME_PROGRESSION_WRITERS = [
       "../progression/gamification-geometry-facts.ts",
       "../progression/gamification-moderation-facts.ts",
       "../progression/gamification-quiz-facts.ts",
-      "../progression/gamification-counter-facts.ts",
       "../progression/economy-facts.ts",
       "../progression/sensitive-zone-progression.ts",
       "../progression/sensitive-zone-progression-store.ts",
@@ -86,11 +85,9 @@ describe("progression event registry", () => {
       "community_referral_invite",
       "economy_base_credit",
       "economy_tier_unlock",
-      "explorer_tier_unlock",
       "first_trace_utile",
       "new_place_discovered",
       "new_place_milestone",
-      "participant_tier_unlock",
       "quiz_question_type_balance_milestone",
       "quiz_question_type_milestone",
       "route_recommend_use",
@@ -111,6 +108,9 @@ describe("progression event registry", () => {
     for (const eventType of runtimeEventTypes) {
       expect(gamificationEventRegistry()[eventType as keyof typeof families]).toBeTruthy();
     }
+    // Historical ledger entries remain readable for reconciliation and retraction.
+    expect(gamificationEventRegistry().explorer_tier_unlock).toBeTruthy();
+    expect(gamificationEventRegistry().participant_tier_unlock).toBeTruthy();
   });
 
   it("exposes exactly the CURRENT infinite progressions", () => {

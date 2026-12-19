@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadUserProgressionStats } from "../progression-data";
 import { type ProgressionStatusPhase } from "../progression/progression-types";
 import { reconcileMohsImpactProgression } from "./mohs-impact-reconciliation";
 import { persistProgressionProfileRefresh, ProgressionProfileConflictError } from "../progression/progression-profile-refresh";
@@ -18,14 +17,11 @@ async function refreshProgressionProfileOnce(
     // a successful profile write must always observe the converged Mohs set.
     await reconcileMohsImpactProgression(supabase, userId);
   }
-  const [eventsResult, stats] = await Promise.all([
-    supabase
+  const eventsResult = await supabase
       .from("progression_events")
       .select("status_phase, xp_awarded")
       .eq("user_id", userId)
-      .limit(12000),
-    loadUserProgressionStats(supabase, userId),
-  ]);
+      .limit(12000);
 
   if (eventsResult.error) {
     throw new Error(eventsResult.error.message);
@@ -35,7 +31,7 @@ async function refreshProgressionProfileOnce(
     (eventsResult.data as Array<{ status_phase: ProgressionStatusPhase; xp_awarded: number }>) ??
     [];
 
-  await persistProgressionProfileRefresh(supabase, userId, rows, stats, {
+  await persistProgressionProfileRefresh(supabase, userId, rows, {
     reconciliationId: options.reconciliationId,
   });
 }

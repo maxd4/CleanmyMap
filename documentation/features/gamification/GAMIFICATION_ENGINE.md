@@ -27,7 +27,7 @@ Les modules de progression publiés sur `main` utilisent désormais `engagement-
 
 `gamification-facts-loader.ts` raccorde directement `buildEconomyFacts` et `buildRelatedActionEconomyProofs` (y compris `moderationProofs` via `loadModerationFactsAndCases`) à l'unique moteur de reconstruction V3, en remplaçant les anciens faits économiques V2 sans coexistence `legacy_v2`/`prospective_v3` ni `boundaryOn`. `gamification-reconciliation-plan.ts` reconnaît `economy_proofs` dans `CURRENT_SOURCE_TABLES` et préserve les faits non économiques, scientifiques, pédagogiques, sportifs et les journaux d'audit. Le CLI `apps/web/scripts/gamification-reconcile.mjs` exécute `--dry-run [--anonymize]` et `--apply` sur cette unique projection serveur V3. `apps/web/supabase/tests/gamification-daily-celebration.pgtap.sql` est enregistré dans `scripts/ci/run-supabase-sql-proof.mjs`.
 
-Cette intégration ne vaut ni migration distante, ni réinitialisation ou activation en production, ni exécution locale interdite de Supabase/Docker (les preuves E2E complémentaires ne conditionnent pas la clôture `DEVELOPMENT` ; les anciens `FAIL` restent historiques et les campagnes non exécutées restent `SUSPENDED / NOT_RUN`). Voir [`calibration-economie-xp.md`](./calibration-economie-xp.md) et [`gamification-economy-calibration/README_CODEX.md`](../../specs/gamification-economy-calibration/README_CODEX.md).
+Cette intégration ne vaut ni migration distante, ni réinitialisation ou activation en production, ni exécution locale interdite de Supabase/Docker (les preuves E2E complémentaires ne conditionnent pas la clôture `DEVELOPMENT` ; les anciens `FAIL` restent historiques et les campagnes non exécutées restent `SUSPENDED / NOT_RUN`). Voir [`calibration-economie-xp.md`](./calibration-economie-xp.md).
 
 ## Légendes territoriales — contrat annuel intersurface
 
@@ -363,6 +363,15 @@ Elle appelle `checkAdminAccess()` avant toute lecture privilégiée et consulte
 Les règles générales AuthN/AuthZ ne sont pas redéfinies ici :
 consulter `documentation/security/authz-authn-regles.md`.
 
+## Politique économique expérimentale
+
+Les récompenses ludiques sont des projections reconstructibles des faits métier
+qualifiés. Lors d'une nouvelle version majeure, leurs règles et montants peuvent
+évoluer et les récompenses peuvent être réinitialisées puis reconstruites.
+Les anciens montants XP ne constituent pas une source de vérité. Les faits
+métier, données non ludiques et autorisations restent protégés. Toute
+reconstruction globale exige une autorisation administrative explicite.
+
 ## Réconciliation administrative des règles
 
 Le changement rétroactif des règles se fait uniquement avec le script serveur
@@ -371,12 +380,12 @@ administratif canonique, jamais depuis une page ou une API publique :
 ```text
 npm run gamification:reconcile -w apps/web -- --user <id> --dry-run
 npm run gamification:reconcile -w apps/web -- --user <id> --apply
-npm run gamification:reconcile -w apps/web -- --all --dry-run
-npm run gamification:reconcile -w apps/web -- --all --apply --batch-size 50
+npm run gamification:reconcile -w apps/web -- --all --dry-run --rebuild-v3
 ```
 
-`--dry-run` est sans écriture : il ne modifie ni Supabase, ni l'audit, ni le
-checkpoint. Pour un utilisateur, il expose la version des règles avant/après,
+`--dry-run` ne modifie ni Supabase, ni l'audit, ni le checkpoint. Le dry-run
+global V3 écrit un rapport local anonymisé dans le répertoire de validation
+ignoré par Git. Pour un utilisateur, il expose la version des règles avant/après,
 l'XP avant/attendue/delta, les événements à ajouter/modifier/retirer, les
 badges et jalons ajoutés/retirés, ainsi que le niveau avant/après. `--all`
 retourne les mêmes éléments sous forme d'agrégats.
@@ -386,16 +395,43 @@ idempotemment par le moteur CURRENT, une opération technique est inscrite dans
 `admin_operations_audit`, puis le checkpoint est écrit sous
 `apps/web/artifacts/validation/gamification-reconcile/` (chemin ignoré par
 Git). Une interruption ou une erreur laisse le dernier utilisateur réussi ;
-reprendre avec le même fichier :
+reprendre avec le même fichier et les mêmes preuves d'autorisation :
 
 ```text
-npm run gamification:reconcile -w apps/web -- --all --apply --resume <checkpoint.json>
+npm run gamification:reconcile -w apps/web -- --all --apply --rebuild-v3 --confirm-global-rebuild --approval <reference> --backup-run <run-id> --approved-report <report.json> --report-sha256 <sha256> --resume <checkpoint.json>
 ```
 
 Le checkpoint est refusé si sa `rulesVersion` ne correspond plus aux règles
 chargées. Une reprise retente l'utilisateur interrompu et ne réécrit pas les
 utilisateurs déjà clôturés. Aucun rebuild global de production n'est exécuté
 par les validations locales.
+
+### Procédure de reconstruction globale protégée
+
+1. Inventorier les comptes, les sources qualifiées, les récompenses dérivées et
+   les données non ludiques à protéger. Figer le SHA du code et vérifier
+   l'environnement et les droits de l'opérateur.
+2. Obtenir une sauvegarde via le workflow protégé décrit dans le runbook
+   Supabase. Vérifier son résultat de restauration et sa disponibilité avant
+   toute écriture. Conserver la référence de sauvegarde et les diagnostics
+   dans les espaces privés autorisés.
+3. Exécuter le dry-run global V3 ci-dessus. Examiner les agrégats, les erreurs
+   et les données protégées. Refuser toute exécution si les sources sont
+   incomplètes. Le rapport doit correspondre au SHA courant et dater de moins
+   de 24 heures. Calculer son SHA-256 et obtenir l'autorisation explicite.
+4. Après autorisation, utiliser la commande ci-dessus sans `--resume` pour
+   commencer. Le CLI vérifie le rapport approuvé et la sauvegarde protégée.
+   La clé de service reste côté serveur. Les transactions sont atomiques par
+   compte et la campagne globale peut être interrompue entre deux comptes.
+5. Contrôler le checkpoint, l'audit et la cohérence ledger/profil/projections.
+   Refaire un dry-run pour vérifier l'idempotence. Une reprise exige des preuves
+   encore valides et une nouvelle vérification de l'état courant.
+6. En cas d'incident, suspendre les écritures et conserver les preuves.
+   Utiliser la sauvegarde vérifiée pour préparer une restauration sur un
+   environnement isolé selon le runbook Supabase. Vérifier l'intégrité et les
+   données protégées avant toute restauration de production, qui exige une
+   autorisation distincte. Aucune restauration globale automatique n'est lancée
+   par ce CLI.
 
 La réconciliation SPOGOMI suit le même contrat de reprise, avec une frontière
 supplémentaire entre la projection privée des badges et le ledger XP. Les
