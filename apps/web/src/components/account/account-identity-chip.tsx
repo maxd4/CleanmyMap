@@ -447,7 +447,7 @@ export function MobileAccountMenuView({
       {gamificationBadges.length > 0 ? (
         <div className="mt-3 border-t border-white/12 pt-3">
           <p className="px-2 pb-2 cmm-text-caption font-black uppercase tracking-[0.18em] text-slate-300">
-            {locale === "fr" ? "BADGES" : "BADGES"}
+            {"BADGES"}
           </p>
           <ul className="flex flex-wrap gap-1.5 px-2">
             {gamificationBadges.map((badge) => (

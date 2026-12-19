@@ -36,7 +36,7 @@ export function selectSpogomiRouteForDivision(
   divisionId: string | null,
 ): SpogomiRouteProjection | null {
   return routes.find((route) => (route.division_id ?? null) === divisionId)
-    ?? (divisionId ? routes.find((route) => route.division_id == null) ?? null : routes.find((route) => route.division_id == null) ?? null);
+    ?? routes.find((route) => route.division_id == null) ?? null;
 }
 
 export function spogomiRouteCoverage(

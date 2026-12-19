@@ -239,7 +239,7 @@ export function ParisNetwork3DBubble({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-bold text-emerald-200 underline decoration-emerald-400/50 underline-offset-2 hover:text-white"
                  aria-describedby="cmm-new-tab-hint">
-                  <span>{fr ? "Source" : "Source"}</span>
+                  <span>{"Source"}</span>
                   <ExternalLink size={10} aria-hidden="true" />
                 </a>
               ) : null}

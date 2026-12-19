@@ -57,9 +57,7 @@ function makeSupabase() {
   const from = vi.fn((table: string) => {
     const terminal = table === "notification_preferences"
       ? { data: null, error: null }
-      : table === "notification_information_mutes"
-        ? { data: [], error: null }
-        : { data: [], error: null };
+      : { data: [], error: null };
     const chain = {
       select: vi.fn(() => chain),
       eq: vi.fn(() => chain),

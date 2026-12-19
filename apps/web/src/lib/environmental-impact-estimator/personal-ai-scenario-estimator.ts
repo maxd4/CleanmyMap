@@ -382,7 +382,7 @@ function sumEstimates(
     const values = rows.map(({ estimate }) => estimate.physicalTotals[key]);
     return [key, values.every((value) => typeof value === "number")
       ? values.reduce<number>((sum, value, index) => sum + value! * rows[index]!.count, 0)
-      : values.some((value) => value !== null && value !== undefined) ? null : null];
+      : null];
   })) as PersonalAiFootprintEstimate["physicalTotals"];
   const comparisonKeys = Object.keys(first.educationalComparisonAmounts) as (keyof PersonalAiFootprintEstimate["educationalComparisonAmounts"])[];
   const educationalComparisonAmounts = Object.fromEntries(comparisonKeys.map((key) => {

@@ -40,7 +40,7 @@ export function AnnuairePagination({
             onClick={() => onPageChange(page)}
             tone={currentPage === page ? "primary" : "tertiary"}
             variant="pill"
-            ariaLabel={fr ? `Page ${page}` : `Page ${page}`}
+            ariaLabel={`Page ${page}`}
             className={cn("h-10 w-10 rounded-xl")}
           >
             <span aria-current={currentPage === page ? "page" : undefined}>{page}</span>

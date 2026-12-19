@@ -135,7 +135,7 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
         return <div key={metric} className="space-y-1">
           <p>{unit} · {fr ? "Cible" : "Target"} {format((target ?? 0) / divisor, locale)} · {fr ? "Affecté" : "Allocated"} {format(progress / divisor, locale)}
             {" · "}{fr ? "Reste" : "Remaining"} {format(Math.max(0, (target ?? 0) - progress) / divisor, locale)}
-            {" · "}{fr ? "Surplus" : "Surplus"} {format(Math.max(0, progress - (target ?? 0)) / divisor, locale)}</p>
+            {" · "}{"Surplus"} {format(Math.max(0, progress - (target ?? 0)) / divisor, locale)}</p>
           <p>{fr ? "Progression" : "Progress"} {target ? format(100 * progress / target, locale) + " %" : "NA"}</p>
           <p>{fr ? "Solde mobilisable" : "Available balance"} {free === null ? "NA" : format(free / divisor, locale)}{balanceSummary.unknown > 0 ? (fr ? ` (hors ${balanceSummary.unknown} action(s) inconnue(s))` : ` (excluding ${balanceSummary.unknown} unknown action(s))`) : ""}</p>
           <label>{fr ? "Quantité" : "Quantity"} <input type="number" min="0" step={metric === "wasteKg" ? ".000001" : "1"} value={quantity} onChange={e => setQuantity(e.target.value)} /></label>

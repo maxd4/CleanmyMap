@@ -133,7 +133,7 @@ async function loadConsents(supabase: SupabaseClient, userIds: readonly string[]
           .in("user_id", ids)
           .order("user_id", { ascending: true })
           .range(from, to);
-        return { data: Array.isArray(result.data) ? result.data : result.data, error: result.error };
+        return { data: result.data, error: result.error };
       },
     });
     return rows.flatMap((row) => {

@@ -183,7 +183,7 @@ export function AnnuaireExplorationView({
                   variant="pill"
                   ariaPressed={mapScope === "paris"}
                 >
-                  {fr ? "Paris intramuros" : "Paris intramuros"}
+                  {"Paris intramuros"}
                 </CmmButton>
                 <CmmButton
                   type="button"

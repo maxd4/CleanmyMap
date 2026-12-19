@@ -241,7 +241,7 @@ export function RouteGuidedEditor({
               key={`guided-group-${group.waypoints[0]?.id ?? groupIndex}`}
               hidden={activeGroupIndex !== groupIndex}
               className="space-y-4 rounded-2xl border border-white/10 bg-black/10 p-4"
-              aria-label={`${fr ? "Configuration" : "Configuration"} ${group.label || `${fr ? "Groupe" : "Group"} ${groupIndex + 1}`}`}
+              aria-label={`${"Configuration"} ${group.label || `${fr ? "Groupe" : "Group"} ${groupIndex + 1}`}`}
             >
               <legend className="px-1 text-sm font-black text-sky-50">
                 {group.label || `${fr ? "Groupe" : "Group"} ${groupIndex + 1}`}

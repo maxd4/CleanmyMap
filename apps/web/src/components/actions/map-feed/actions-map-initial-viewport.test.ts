@@ -156,8 +156,8 @@ describe("actions map initial viewport", () => {
         metadata: { preparationData: { communeZoneLabel: "Toulouse" } },
       } as ActionMapItem["contract"],
     });
-    const fetchActions = vi.fn(async ({ viewport }: InitialViewportFetchParams) => ({
-      items: viewport ? [recent] : [recent],
+    const fetchActions = vi.fn(async () => ({
+      items: [recent],
     }));
 
     const result = await resolveInitialPublicMapViewport({ fetchActions });

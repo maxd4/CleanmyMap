@@ -97,7 +97,7 @@ export function OrganizationEnvironmentalReports({ organizationId, locale, canMa
     <form className="space-y-2" onSubmit={e => { e.preventDefault(); void send({ operation: "version", reportId: null,
       title, source, publish: false, expected: null }); }}>
       <label>{fr ? "Titre" : "Title"} <input required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} /></label>
-      <label>{fr ? "Source" : "Source"} <select value={source} onChange={e => setSource(e.target.value === "cleanmymap_2027" ? "cleanmymap_2027" : "authorized_declarations")}>
+      <label>{"Source"} <select value={source} onChange={e => setSource(e.target.value === "cleanmymap_2027" ? "cleanmymap_2027" : "authorized_declarations")}>
         <option value="authorized_declarations">{fr ? "Déclarations autorisées" : "Authorized declarations"}</option>
         <option value="cleanmymap_2027">{fr ? "Scénario CleanMyMap 2027" : "CleanMyMap 2027 scenario"}</option>
       </select></label>

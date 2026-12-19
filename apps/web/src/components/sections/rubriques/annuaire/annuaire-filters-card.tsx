@@ -145,7 +145,7 @@ export function AnnuaireFiltersCard({
             ))}
           </select>
         </CmmField>
-        <CmmField label={fr ? "Arrondissement" : "Arrondissement"}>
+        <CmmField label={"Arrondissement"}>
           <select
             className="cmm-input w-full"
             value={String(zoneFilter)}

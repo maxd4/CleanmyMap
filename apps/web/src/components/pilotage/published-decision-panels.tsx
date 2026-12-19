@@ -116,7 +116,7 @@ export function PublishedDecisionZones({ zones, locale = "fr" }: { zones: Pilota
     {zones.length === 0 ? <CmmCard><p className="text-sm cmm-text-secondary">{isEn ? "No zones in the loaded results." : "Aucune zone dans les résultats chargés."}</p></CmmCard> : <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
       {zones.map(zone => <CmmCard key={zone.area} className="space-y-3">
         <h3 className="font-bold cmm-text-primary">{zone.area}</h3>
-        <p className="text-sm cmm-text-secondary">{isEn ? "Score" : "Score"} : {zone.normalizedScore.toFixed(1)} · {isEn ? ZONE_URGENCY_EN[zone.urgency] : zone.urgency}</p>
+        <p className="text-sm cmm-text-secondary">{"Score"} : {zone.normalizedScore.toFixed(1)} · {isEn ? ZONE_URGENCY_EN[zone.urgency] : zone.urgency}</p>
         <p className="text-sm cmm-text-secondary">{zone.currentActions} actions · {zone.currentWasteCoverageRate === 0 ? (isEn ? "mass not reported" : "masse non renseignée") : (isEn ? `${zone.currentKg} kg reported` : `${zone.currentKg} kg renseignés`)}</p>
         <p className="text-sm cmm-text-secondary">{isEn ? (ZONE_TEXT_EN[zone.justification] ?? zone.justification) : zone.justification}</p><p className="font-semibold cmm-text-primary">{isEn ? (ZONE_TEXT_EN[zone.recommendedAction] ?? zone.recommendedAction) : zone.recommendedAction}</p>
       </CmmCard>)}
@@ -131,7 +131,7 @@ export function PublishedDecisionMethods({ methods, locale = "fr" }: { methods: 
     {methods.map(method => {
       const localized = buildLocalizedMethod(method, locale);
       return <CmmCard key={method.id}><details className="space-y-3"><summary className="cursor-pointer font-semibold cmm-text-primary">{localized.kpi}</summary>
-        <dl className="space-y-2 text-sm cmm-text-secondary">{[[isEn ? "Formula" : "Formule", localized.formula], [isEn ? "Source" : "Source", localized.source], [isEn ? "Frequency" : "Fréquence", localized.recalc], [isEn ? "Limits" : "Limites", localized.limits]].map(([name,value]) => <div key={name}><dt className="font-bold cmm-text-primary">{name}</dt><dd className="break-words">{value}</dd></div>)}</dl>
+        <dl className="space-y-2 text-sm cmm-text-secondary">{[[isEn ? "Formula" : "Formule", localized.formula], ["Source", localized.source], [isEn ? "Frequency" : "Fréquence", localized.recalc], [isEn ? "Limits" : "Limites", localized.limits]].map(([name,value]) => <div key={name}><dt className="font-bold cmm-text-primary">{name}</dt><dd className="break-words">{value}</dd></div>)}</dl>
       </details></CmmCard>;
     })}
     <div className="flex flex-wrap gap-2"><CmmButton href="/methodologie" tone="secondary">{isEn ? "Scientific protocol" : "Protocole scientifique"}</CmmButton><CmmButton href="/reports" tone="primary">{isEn ? "Reports and exports" : "Rapports et exports"}</CmmButton></div>

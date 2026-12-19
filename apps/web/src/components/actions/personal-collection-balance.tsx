@@ -29,7 +29,7 @@ export function PersonalCollectionBalance({ fr }: { fr: boolean }) {
     {view && <p>{fr ? "Actions avec contribution collective" : "Actions with a collective contribution"} · {view.collectiveActionCount ?? "NA"}</p>}
     {view?.history && view.history.length > 0 && <details><summary>{fr ? "Historique des contributions" : "Contribution history"}</summary>
       <ul>{view.history.map(item => <li key={item.actionId}>
-        {fr ? "Action" : "Action"} {item.actionId} · {item.decision === "collective" ? (fr ? "Maintien collectif" : "Collective retention")
+        {"Action"} {item.actionId} · {item.decision === "collective" ? (fr ? "Maintien collectif" : "Collective retention")
           : (fr ? "Apport à la structure" : "Contribution to organization") + " " + item.organizationId}
         {" · "}{item.wasteKg ?? "NA"} kg · {item.butts ?? "NA"} {fr ? "mégots" : "butts"}
       </li>)}</ul></details>}

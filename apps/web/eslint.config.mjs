@@ -74,6 +74,7 @@ const eslintConfig = defineConfig([
       "no-new-func": "error",
       "sonarjs/no-identical-expressions": "error",
       "sonarjs/no-duplicated-branches": "error",
+      "sonarjs/no-all-duplicated-branches": "error",
       "sonarjs/no-use-of-empty-return-value": "error",
       "sonarjs/no-collection-size-mischeck": "error",
       "sonarjs/no-ignored-return": "error",

@@ -46,7 +46,7 @@ export function QuizSchoolSessionGuide({ locale, view }: { locale: SupportedLoca
               {[
                 { min: QUIZ_SCHOOL_WORKSHOP_QUIZ_DURATION_MINUTES, label: fr ? "Pré-quiz" : "Pre-quiz" },
                 { min: QUIZ_SCHOOL_WORKSHOP_ACTIVITY_DURATION_MINUTES, label: fr ? "Atelier" : "Workshop" },
-                { min: QUIZ_SCHOOL_WORKSHOP_QUIZ_DURATION_MINUTES, label: fr ? "Post-quiz" : "Post-quiz" },
+                { min: QUIZ_SCHOOL_WORKSHOP_QUIZ_DURATION_MINUTES, label: "Post-quiz" },
               ].map((part, index) => <div key={part.label} className={"min-w-0 rounded-lg px-1 py-2 cmm-text-primary " + (index === 1 ? "bg-[color:var(--cmm-family-tint)]" : "bg-[color:var(--bg-muted)]")}><p className="font-bold">{part.min} min</p><p className="text-xs break-words">{part.label}</p></div>)}
             </div>
           </div>

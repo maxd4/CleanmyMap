@@ -75,9 +75,7 @@ export function makeSupabase(overrides: {
     const filters: Array<{ type: "eq" | "is"; column: string; value: unknown }> = [];
     let updatePayload: Record<string, unknown> | null = null;
     const matches = () => filters.every((filter) =>
-      filter.type === "is"
-        ? state.row[filter.column] === filter.value
-        : state.row[filter.column] === filter.value,
+      state.row[filter.column] === filter.value,
     );
     const executeUpdate = async () => {
       if (updatePayload) {

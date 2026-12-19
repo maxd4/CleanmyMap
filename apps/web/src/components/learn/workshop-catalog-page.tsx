@@ -34,7 +34,7 @@ export function WorkshopCatalogPage() {
           {WORKSHOP_CATALOG.map((workshop) => (
             <li key={workshop.id} data-workshop-id={workshop.id}>
               <CmmCard tone="yellow" className="h-full space-y-3 p-4">
-                <p className="cmm-text-caption font-bold cmm-text-secondary">{workshop.id} · {workshop.status === "in_preparation" ? (french ? "En préparation" : "In preparation") : (french ? "Concept" : "Concept")}</p>
+                <p className="cmm-text-caption font-bold cmm-text-secondary">{workshop.id} · {workshop.status === "in_preparation" ? (french ? "En préparation" : "In preparation") : ("Concept")}</p>
                 <div lang="fr" className="space-y-2">
                   <h3 className="font-bold cmm-text-primary">{workshop.title}</h3>
                   <p className="cmm-text-small cmm-text-secondary">{workshop.audience}</p>

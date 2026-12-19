@@ -101,7 +101,7 @@ export function PilotageOverviewMetrics({ locale, copy, overview }: { locale: Pi
             <details className="space-y-3">
               <summary className="cursor-pointer font-semibold cmm-text-primary">{method.kpi}</summary>
               <dl className="space-y-2 text-sm cmm-text-secondary">
-                {[[fr ? "Formule" : "Formula", method.formula], [fr ? "Source" : "Source", method.source], [fr ? "Fréquence" : "Frequency", method.recalc], [fr ? "Limites" : "Limits", method.limits]].map(([label, value]) => (
+                {[[fr ? "Formule" : "Formula", method.formula], ["Source", method.source], [fr ? "Fréquence" : "Frequency", method.recalc], [fr ? "Limites" : "Limits", method.limits]].map(([label, value]) => (
                   <div key={label}><dt className="font-semibold cmm-text-primary">{label}</dt><dd className="break-words">{value}</dd></div>
                 ))}
               </dl>

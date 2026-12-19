@@ -16,7 +16,7 @@ export function ScheduledOperationDetails({ operation, fr }: { operation: Schedu
     [fr ? "Rendez-vous" : "Meeting point", operation.meetingPoint],
     [fr ? "Horaire" : "Time", operation.time],
     [fr ? "Parcours" : "Route", operation.route],
-    [fr ? "Classes" : "Classes", operation.classes],
+    ["Classes", operation.classes],
     [fr ? "Effectif" : "Students", operation.studentCount],
     [fr ? "Encadrants" : "Supervisors", operation.supervisors],
     [fr ? "Matériel" : "Equipment", operation.equipment],

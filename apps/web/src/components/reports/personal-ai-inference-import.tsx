@@ -37,7 +37,7 @@ export function PersonalAiInferenceImport({ isFrench, requireCalculation = false
   const percent = (n: number) => new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { style: "percent", maximumFractionDigits: 1 }).format(n);
   const capacity = report?.memoryCapacity;
   const maxKv = capacity?.maxKvCacheBytesAtReferenceBatch === null || capacity?.maxKvCacheBytesAtReferenceBatch === undefined
-    ? (fr ? "NA" : "NA")
+    ? ("NA")
     : `${new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumFractionDigits: 3 }).format(capacity.maxKvCacheBytesAtReferenceBatch / 1024 ** 3)} GiB`;
   const memoryCapacitySummary = capacity ? fr
     ? `Capacité KV au batch de référence 16 : ${capacity.fitsWeightOnlyReference} compatibles, ${capacity.exceedsWeightOnlyReference} dépassements, ${capacity.indeterminateWeightOnlyReference} indéterminées sur ${capacity.checkedInferences} requêtes; maximum KV observé ou borne inférieure ${maxKv}. Le dimensionnement de référence n'est pas modifié.`

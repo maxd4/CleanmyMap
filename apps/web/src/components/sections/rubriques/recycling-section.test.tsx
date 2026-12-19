@@ -17,8 +17,8 @@ vi.mock("@clerk/nextjs", () => ({
 }));
 
 vi.mock("swr", () => ({
-  default: (key: unknown) => ({
-    data: Array.isArray(key) && key[0] === "section-recycling-actions" ? { items: [] } : { items: [] },
+  default: () => ({
+    data: { items: [] },
     error: undefined,
     isLoading: false,
   }),

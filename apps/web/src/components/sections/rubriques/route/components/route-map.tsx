@@ -343,10 +343,10 @@ function RouteRiskHeatmapLayer({
         <br />
         {fr ? "Résolution" : "Resolution"} : {segment.effectiveResolution}
         <br />
-        {fr ? "Source" : "Source"} : {segment.sourceVersions.riskModelVersion}
+        {"Source"} : {segment.sourceVersions.riskModelVersion}
         <br />
         {fr ? "Rafraîchi" : "Refreshed"} : {segment.sourceVersions.pressureRefreshedAt}
-        {segment.provenance.length > 0 ? <><br />{fr ? "Provenance" : "Provenance"} : {segment.provenance.join(", ")}</> : null}
+        {segment.provenance.length > 0 ? <><br />{"Provenance"} : {segment.provenance.join(", ")}</> : null}
       </Popup>
     </Polyline>;
   })}</>;

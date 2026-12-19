@@ -295,9 +295,9 @@ function ImpactIndividualForm({
           </div>
           {draft.buttsLots.map((lot, index) => (
             <div key={lot.id} className="grid gap-2 rounded-md border border-slate-200 bg-white p-2 md:grid-cols-[1fr_1fr_1fr_auto]">
-              <CmmField label={`${fr ? "Lot" : "Lot"} ${index + 1}`}>
+              <CmmField label={`${"Lot"} ${index + 1}`}>
                 <CmmSelect value={lot.source} onChange={(event) => updateLot(lot.id, { source: event.target.value as CigaretteButtsLotSource })}>
-                  <option value="count">{fr ? "Nombre" : "Count"}</option><option value="mass_kg">kg</option><option value="volume_l">{fr ? "Litres" : "Litres"}</option>
+                  <option value="count">{fr ? "Nombre" : "Count"}</option><option value="mass_kg">kg</option><option value="volume_l">{"Litres"}</option>
                 </CmmSelect>
               </CmmField>
               <CmmField label={lot.source === "count" ? (fr ? "Nombre" : "Count") : lot.source === "mass_kg" ? "kg" : "L"}>

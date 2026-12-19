@@ -87,10 +87,10 @@ describe("SPOGOMI volunteer certificate source", () => {
   });
 
   it("rejects incomplete paginated reads instead of returning a partial volunteer event", async () => {
-    const from = vi.fn((table: string) => {
+    const from = vi.fn(() => {
       const chain = {} as Record<string, ReturnType<typeof vi.fn>>;
       for (const method of ["select", "eq", "in", "order"]) chain[method] = vi.fn(() => chain);
-      chain.range = vi.fn(async () => ({ data: table === "spogomi_participants" ? [] : [], count: null, error: null }));
+      chain.range = vi.fn(async () => ({ data: [], count: null, error: null }));
       return chain;
     });
     await expect(loadSpogomiVolunteerEventForUser({ from } as never, "user-1", "event-1")).rejects.toThrow("exact row count unavailable");
