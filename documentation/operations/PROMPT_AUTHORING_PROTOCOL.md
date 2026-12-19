@@ -81,6 +81,11 @@ Exemple pour une modification documentaire préparée dans l'index
 - When exécuter `git diff --cached --check` à la racine.
 - Then le code de sortie est nul et aucune erreur d'espacement n'est signalée.
 
+Pour les correctifs de couverture du rôle 2, suivre la
+[règle canonique de regroupement](../development/testing-quality-coverage.md#regroupement-des-correctifs-de-couverture-après-revue).
+Réutiliser l'identifiant canonique du lot ou celui explicitement attribué.
+Ne pas créer de sous-identifiant présenté comme un lot du backlog.
+
 Regrouper les symptômes d'une même cause et référencer l'owner de chaque
 contrat. Éviter de recopier les règles d'AGENTS ou les procédures spécialisées.
 Ne pas produire de prompt pour une question de clarification, une revue sans

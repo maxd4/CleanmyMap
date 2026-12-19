@@ -123,6 +123,11 @@ autorisés. Les cibles et la suspension restent celles de
 
 ## Sortie
 
+Pour les seuls déficits de couverture, appliquer la
+[règle canonique de regroupement](../development/testing-quality-coverage.md#regroupement-des-correctifs-de-couverture-après-revue).
+Rattacher les cibles au lot propriétaire ou émettre un seul prompt groupé selon
+ce contrat, en conservant l'identifiant canonique ou explicitement attribué.
+
 Regrouper les défauts démontrés par cause et responsabilité. Préférer un seul
 prompt autonome pour les corrections compatibles, en émettre plusieurs
 uniquement si les périmètres sont indépendants. Ne pas répéter un prompt encore

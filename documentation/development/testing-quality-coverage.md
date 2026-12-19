@@ -96,6 +96,20 @@ artificiels, mocks neutralisant le comportement contrôlé, assertions
 tautologiques ou faibles, et changements opportunistes des cibles nominales,
 baselines, exclusions ou dénominateurs sont interdits.
 
+### Regroupement des correctifs de couverture après revue
+
+La mesure et les objectifs restent appliqués à chaque fichier créé ou modifié,
+pour chaque métrique applicable, sans compensation par moyenne. Le regroupement
+concerne uniquement l'émission des prompts correctifs après revue. Ne pas ouvrir
+de prompt autonome uniquement pour la couverture d'un ou deux fichiers isolés.
+Rattacher ces cibles au prochain passage utile du lot propriétaire existant
+(par exemple OPT-031), ou regrouper les fichiers sous-couverts d'un même
+sous-dossier ou d'une famille critique cohérente dans un unique prompt correctif.
+Réutiliser l'identifiant canonique du lot ou un identifiant explicitement
+attribué. Ne pas présenter de sous-identifiants inventés comme des lots du
+backlog. Le regroupement ne modifie aucun seuil, baseline ou exclusion et ne
+dispense pas de la réception conjointe couverture/duplication par fichier.
+
 ## Boucle obligatoire de développement, tests discriminants et réception runtime
 
 <a id="corrections-runtime-apres-revue-de-commits"></a>

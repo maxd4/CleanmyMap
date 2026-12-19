@@ -149,6 +149,9 @@ opérationnels de [`documentation/development/validation-execution-guardrails.md
 pour le rattachement au worktree, la sélection effective, les relances et
 l'invalidation des preuves devenues obsolètes.
 
+Pour les prompts correctifs de couverture après revue, appliquer la
+[règle de regroupement](documentation/development/testing-quality-coverage.md#regroupement-des-correctifs-de-couverture-après-revue).
+
 Choisir les tests et contrôles à partir de la surface d'impact transitive, des
 responsabilités touchées et des contrats modifiés, et non des seuls fichiers
 édités. Un chantier transversal couvre les contrôles de gouvernance, les contrats
