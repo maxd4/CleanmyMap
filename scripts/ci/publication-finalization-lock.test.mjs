@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { acquirePublicationFinalizationLock, releasePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 import { gitExecutable } from "./git-executable.mjs";
 
@@ -41,4 +42,52 @@ test("recovers only a lock whose same-host owner process is demonstrably absent"
   const acquired = acquirePublicationFinalizationLock({ repositoryRoot: root, candidateSha: "d".repeat(40) });
   assert.equal(acquired.owner.candidateSha, "d".repeat(40));
   assert.equal(acquired.release(), true);
+});
+
+test("rejects invalid bounds, malformed locks and unverifiable remote owners without removing them", (t) => {
+  const root = repository();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const lock = path.join(git(root, ["rev-parse", "--path-format=absolute", "--git-common-dir"]), "cleanmymap-finalization.lock");
+  assert.throws(() => acquirePublicationFinalizationLock({ repositoryRoot: root, ownerPid: 0 }), /OWNER_INVALID/);
+  assert.throws(() => acquirePublicationFinalizationLock({ repositoryRoot: root, timeoutMs: -1 }), /TIMEOUT_INVALID/);
+  fs.writeFileSync(lock, "{}");
+  assert.throws(() => acquirePublicationFinalizationLock({ repositoryRoot: root }), /LOCK_INVALID/);
+  assert.equal(fs.readFileSync(lock, "utf8"), "{}");
+  const remoteOwner = JSON.stringify({ version: 1, pid: 123, host: `${os.hostname()}-remote`, token: "remote-owner-token", startedAt: new Date().toISOString() });
+  fs.writeFileSync(lock, remoteOwner);
+  assert.throws(() => acquirePublicationFinalizationLock({ repositoryRoot: root, timeoutMs: 0 }), /LOCK_BUSY/);
+  assert.equal(fs.readFileSync(lock, "utf8"), remoteOwner);
+});
+
+test("allows nested owners to release without removing the outer lock", (t) => {
+  const root = repository();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const outer = acquirePublicationFinalizationLock({ repositoryRoot: root });
+  const previous = process.env.CMM_FINALIZATION_LOCK_TOKEN;
+  try {
+    process.env.CMM_FINALIZATION_LOCK_TOKEN = outer.token;
+    const nested = acquirePublicationFinalizationLock({ repositoryRoot: root });
+    assert.equal(nested.nested, true);
+    assert.equal(nested.release(), true);
+    assert.equal(fs.existsSync(outer.file), true);
+  } finally {
+    if (previous === undefined) delete process.env.CMM_FINALIZATION_LOCK_TOKEN;
+    else process.env.CMM_FINALIZATION_LOCK_TOKEN = previous;
+    outer.release();
+  }
+  assert.throws(() => releasePublicationFinalizationLock({ file: outer.file, token: outer.token }), /no longer exists/);
+  assert.throws(() => releasePublicationFinalizationLock(), /identity is incomplete/);
+});
+
+test("CLI verifies the process owner before releasing a lock", (t) => {
+  const root = repository();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const script = new URL("./publication-finalization-lock.mjs", import.meta.url);
+  const run = (args) => execFileSync(process.execPath, [fileURLToPath(script), ...args], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const acquired = JSON.parse(run(["acquire", `--owner-pid=${process.pid}`]));
+  assert.equal(acquired.acquired, true);
+  assert.throws(() => run(["release", `--owner-pid=${process.pid + 1}`]));
+  assert.equal(JSON.parse(run(["release", `--owner-pid=${process.pid}`])).released, true);
+  assert.equal(JSON.parse(run(["release", `--owner-pid=${process.pid}`])).released, false);
+  assert.throws(() => run(["unknown"]));
 });
