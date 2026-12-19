@@ -140,7 +140,7 @@ function canonicalRegistry({ file = "src/current.ts", decision = "COHESIVE_SINGL
 
 function assertHistoricalDecisionsPreserved(decisions) {
   const decisionsByFile = new Map(decisions.map((entry) => [entry.file, entry]));
-  const actual = HISTORICAL_DECISION_REFERENCE.map(({ file, ARCHITECTURE_DECISION, PRIORITY }) => {
+  const actual = HISTORICAL_DECISION_REFERENCE.map(({ file }) => {
     const decision = decisionsByFile.get(file) ?? decisionsByFile.get(HISTORICAL_PATH_RENAMES.get(file));
     assert.ok(decision, `décision historique absente pour ${file}`);
     return { file, ARCHITECTURE_DECISION: decision.ARCHITECTURE_DECISION, PRIORITY: decision.PRIORITY };

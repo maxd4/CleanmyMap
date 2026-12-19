@@ -199,7 +199,8 @@ export function verifyBehavioralValidationProof({ repositoryRoot = process.cwd()
     const target = proofPath(repositoryRoot, candidateSha, baseSha);
     const proof = JSON.parse(fs.readFileSync(target, "utf8"));
     const reportPath = reportPathForProof(target);
-    const { proofSha256, recordedAt, ...payload } = proof;
+    const { recordedAt, ...payload } = proof;
+    delete payload.proofSha256;
     const { reportBytes: _reportBytes, ...expected } = makePayload({
       repositoryRoot,
       candidateSha,

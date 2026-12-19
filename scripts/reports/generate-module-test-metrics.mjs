@@ -275,7 +275,7 @@ function readCoverage(root, scope, requestedStatus, auditedSha) {
   };
 }
 
-function coverageByDomain(root, scope, coverage, runtimeRecords) {
+function coverageByDomain(scope, coverage, runtimeRecords) {
   const result = new Map();
   if (!coverage.summary) return result;
   for (const [file, row] of Object.entries(coverage.summary)) {
@@ -424,8 +424,8 @@ export function buildModuleTestMetrics({ root = process.cwd(), sourceSha = null,
   const webCoverage = readCoverage(root, "web", webCoverageStatus, auditedSha);
   const mobileCoverage = readCoverage(root, "mobile", mobileCoverageStatus, auditedSha);
   const coverage = new Map([
-    ...coverageByDomain(root, "web", webCoverage, records),
-    ...coverageByDomain(root, "mobile", mobileCoverage, records),
+    ...coverageByDomain("web", webCoverage, records),
+    ...coverageByDomain("mobile", mobileCoverage, records),
   ]);
   const duplication = runTestDuplication(root, auditedSha);
   const duplicationDomains = duplicationByDomain(duplication, records);

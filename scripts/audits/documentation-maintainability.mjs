@@ -568,7 +568,7 @@ export function buildDocumentationMaintainabilityReport({ root = process.cwd(), 
     ...analyzeDocument(file, contents.get(file), trackedFiles, headingsByFile),
     content: normalizeText(contents.get(file)),
   }));
-  const documents = documentSources.map(({ content, ...document }) => document);
+  const documents = documentSources.map((source) => { const document = { ...source }; delete document.content; return document; });
   const sourceContents = new Map([...trackedFiles]
     .filter((file) => isSourceFileForContractReview(file))
     .map((file) => [file, normalizeText(view.readBinary(file))]));

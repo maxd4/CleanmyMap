@@ -88,7 +88,6 @@ function formatInbound(route, references) {
 
 function formatRows({
   runtimeRoutes,
-  handlerRoutes,
   registryEntries,
   indexEntries,
   documentationByRoute,

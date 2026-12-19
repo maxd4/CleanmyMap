@@ -112,7 +112,7 @@ test("FULL with active V8 enforces fresh global evidence and never composes a sm
     assert.equal(evidenceWrites, 1);
     assert.equal(publicationProofWrites, 1);
     assert.equal(gateInput.forceFullWeb, true);
-    assert.deepEqual(globalReports.map(([file, contents]) => fs.readFileSync(path.join(coverageRoot, file), "utf8")), globalReports.map(([, contents]) => contents));
+    assert.deepEqual(globalReports.map(([file]) => fs.readFileSync(path.join(coverageRoot, file), "utf8")), globalReports.map(([, contents]) => contents));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

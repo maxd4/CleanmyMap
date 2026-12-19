@@ -31,7 +31,7 @@ function normalizeFileKey(fileKey) {
   return normalized;
 }
 
-function evidenceType(evidenceRoot, fileKey) {
+function evidenceType(evidenceRoot) {
   return path.basename(path.resolve(evidenceRoot));
 }
 
@@ -112,7 +112,7 @@ export function writeQualityEvidence({ repositoryRoot = process.cwd(), evidenceR
   const insideCi = relativeCiRoot === "" || (!relativeCiRoot.startsWith(`..${path.sep}`) && !path.isAbsolute(relativeCiRoot));
   const insideArtifacts = path.relative(path.join(repository, "artifacts"), evidenceRootAbsolute);
   const reservation = insideCi
-    ? reserveArtifactFamily({ repositoryRoot: repository, family: "ci", type: evidenceType(evidenceRootAbsolute, normalizedKey), runId: normalizedKey,
+    ? reserveArtifactFamily({ repositoryRoot: repository, family: "ci", type: evidenceType(evidenceRootAbsolute), runId: normalizedKey,
       outputPath: runRoot, maximumBytes: Buffer.byteLength(serialized) + 4096 })
     : insideArtifacts === "" || (!insideArtifacts.startsWith(`..${path.sep}`) && !path.isAbsolute(insideArtifacts))
       ? (() => { throw new Error("QUALITY_EVIDENCE_OUTPUT_ROOT_NOT_CANONICAL"); })()

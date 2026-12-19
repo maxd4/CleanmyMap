@@ -217,7 +217,7 @@ function addArtifact(inventory, artifact) {
   inventory.artifacts.push(artifact);
 }
 
-function inspectFlatEntry({ root, shaEntry, child, fsApi }) {
+function inspectFlatEntry({ shaEntry, child, fsApi }) {
   const parsed = parseFlatArtifactName(child.name);
   if (!parsed || !child.isFile() || child.isSymbolicLink()) return null;
   const filePath = path.join(shaEntry.path, child.name);

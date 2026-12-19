@@ -254,7 +254,7 @@ function collectGitHistory(sinceDate) {
   };
 }
 
-function replaceOrFail(input, pattern, replacement, label) {
+function replaceOrFail(input, pattern, replacement) {
   if (input.includes(replacement)) {
     return input;
   }
@@ -435,10 +435,6 @@ console.log(
         maxSizeKo: maxRasterKo,
       },
       git: gitStats,
-      weeks: {
-        value: weeks,
-        rounded: weeksRounded,
-      },
     },
     null,
     2,

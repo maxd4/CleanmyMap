@@ -452,7 +452,6 @@ export async function inspectVercelCandidateDeployment({
   deploymentId,
   candidateSha,
   expectedTarget = "production",
-  expectedUrl = "",
   fetchImpl = globalThis.fetch,
   token = process.env.VERCEL_TOKEN?.trim() || "",
   cliApiRequest = requestVercelApiWithCli,

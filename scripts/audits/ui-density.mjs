@@ -493,7 +493,7 @@ export function buildUiDensityReport({ root = process.cwd(), auditedSha, scope =
     file: file.file,
     status: file.status,
     ...(file.reason ? { reason: file.reason, diagnosticCount: file.diagnosticCount } : {}),
-    components: components.filter((component) => component.file === file.file).map(({ staticText, ...component }) => component),
+    components: components.filter((component) => component.file === file.file).map((source) => { const component = { ...source }; delete component.staticText; return component; }),
   }));
   const report = {
     schemaVersion: 1,

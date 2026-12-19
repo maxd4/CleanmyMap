@@ -202,7 +202,7 @@ function fileSignals(index, path) {
   return [...values].sort((left, right) => left.localeCompare(right));
 }
 
-function compareComparableRuns(currentRun, previousRun, currentReport, previousReport) {
+function compareComparableRuns(currentRun, previousRun, currentReport) {
   const currentIndex = indexMetrics(currentRun);
   const previousIndex = indexMetrics(previousRun);
   const keys = [...new Set([...currentIndex.metrics.keys(), ...previousIndex.metrics.keys()])].sort((left, right) => left.localeCompare(right));
@@ -287,5 +287,5 @@ export function buildQualityAuditHistoryComparison({ currentRun, previousRun = n
   if (!previousRun) return unavailableComparison({ currentRun, previousRun, state: "NOT_MEASURED", reason: "PREVIOUS_RUN_NOT_PROVIDED" });
   const contract = comparableContract(currentRun, previousRun);
   if (contract.reason) return unavailableComparison({ currentRun, previousRun, state: contract.reason === "WORKTREE_LIVE_NOT_IMMUTABLE_PROOF" ? "NOT_COMPARABLE" : "NOT_MEASURED", reason: contract.reason, detail: contract.detail });
-  return compareComparableRuns(currentRun, previousRun, contract.currentReport, contract.previousReport);
+  return compareComparableRuns(currentRun, previousRun, contract.currentReport);
 }

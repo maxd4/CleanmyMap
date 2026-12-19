@@ -274,7 +274,7 @@ function changedFilesForCandidate(root, sourceEnvironment) {
   return output.split(/\r?\n/).map(normalizePath).filter(Boolean);
 }
 
-export function environmentForBatch(family, source = process.env) {
+export function environmentForBatch(_family, source = process.env) {
   return temporaryRepositoryEnvironment(source);
 }
 

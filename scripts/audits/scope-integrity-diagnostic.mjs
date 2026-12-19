@@ -326,7 +326,7 @@ function matchesKnip(filePath, knipWorkspaces) {
   return { applicable: false, included: false, reason: "OUTSIDE_KNIP_WORKSPACE_PROJECT" };
 }
 
-function matchesScopeFilter(classification, filePath, scope) {
+function matchesScopeFilter(classification, scope) {
   if (scope === "all") return true;
   if (scope === "web") return classification.productScope === "web";
   if (scope === "mobile") return classification.productScope === "mobile";
@@ -719,7 +719,7 @@ export async function runScopeIntegrityDiagnostic({
       }
     }
     const classification = classifyRepositoryFile(filePath, { content });
-    if (!matchesScopeFilter(classification, filePath, activeScope)) continue;
+    if (!matchesScopeFilter(classification, activeScope)) continue;
 
     if (classification.nature === "other" && /\.(?:[cm]?[jt]sx?|py|sql)$/i.test(filePath)) {
       findings.push({

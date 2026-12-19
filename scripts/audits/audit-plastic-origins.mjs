@@ -164,7 +164,7 @@ function availableFields(row) {
   return SOURCE_COLUMNS.filter((column) => nullIfBlank(row[column]) !== null);
 }
 
-function normalizeGroup(resource, content, group) {
+function normalizeGroup(resource, group) {
   const first = group.rows[0];
   const latitude = finiteNumber(first.lat);
   const longitude = finiteNumber(first.lon);
@@ -281,7 +281,7 @@ export function auditSources({ sourceDir }) {
   const allGroups = new Map();
   for (const file of files) {
     for (const group of file.groups.values()) {
-      const observation = normalizeGroup(file.resource, file.content, group);
+      const observation = normalizeGroup(file.resource, group);
       allGroups.set(observation.stableKey, observation);
     }
   }

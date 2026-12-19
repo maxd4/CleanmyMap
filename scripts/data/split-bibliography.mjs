@@ -114,7 +114,7 @@ function writeTextAtomic(filePath, contents) {
   fs.writeFileSync(tempPath, contents, 'utf8');
   try {
     fs.renameSync(tempPath, filePath);
-  } catch (error) {
+  } catch {
     fs.rmSync(filePath, { force: true });
     fs.renameSync(tempPath, filePath);
   }

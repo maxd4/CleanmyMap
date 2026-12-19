@@ -240,7 +240,7 @@ function formatIssueBody(model, window, sourceUrls) {
   ].join("\n");
 }
 
-export async function runModelCatalogWatch({ env = process.env, fetchImpl = fetch, now = new Date(), stdout = process.stdout, stderr = process.stderr } = {}) {
+export async function runModelCatalogWatch({ env = process.env, fetchImpl = fetch, now = new Date(), stdout = process.stdout } = {}) {
   const token = env.OPENROUTER_API_KEY;
   const githubToken = env.GITHUB_TOKEN;
   const repo = env.GITHUB_REPOSITORY;

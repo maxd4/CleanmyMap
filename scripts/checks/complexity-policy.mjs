@@ -168,7 +168,7 @@ export function createFunctionMetadataResolver(file, source) {
 }
 
 export function listFunctionMetadata(file, source) {
-  return listFunctionSyntaxMetadata(file, source).map(({ node, sourceFile, ...metadata }) => metadata);
+  return listFunctionSyntaxMetadata(file, source).map((entry) => { const metadata = { ...entry }; delete metadata.node; delete metadata.sourceFile; return metadata; });
 }
 
 function createFunctionIdentityResolver(file, source) {

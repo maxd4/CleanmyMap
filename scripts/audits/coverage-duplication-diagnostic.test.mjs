@@ -202,7 +202,7 @@ test("explicit --measure passes exact flags for web/node/python and rejects unva
       files: ["apps/web/src/a.ts", "scripts/checks/b.mjs", "maintenance/python/src/c.py"],
       proofValidator: () => { throw new Error("missing proof"); },
       duplicationRunner: () => ({ results: [] }),
-      spawnFn: (exe, args) => {
+      spawnFn: (_exe, args) => {
         spawned.push(args);
         return { status: 0 };
       },

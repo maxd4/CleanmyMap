@@ -209,7 +209,7 @@ function summarizeMutationEvidence(mutationBaseline, mutationReport) {
   };
 }
 
-function classifyCatalogProof(runtimeFile, testFiles, mockHeavySet) {
+function classifyCatalogProof(testFiles, mockHeavySet) {
   if (testFiles.length === 0) return "ABSENT";
   if (testFiles.some((f) => f.startsWith("e2e/") || /\.integration\.test\./i.test(f))) {
     return "STATIC_INTEGRATION_SUITE";
@@ -288,7 +288,7 @@ export function analyzeTestProofQuality(allTrackedFiles, readText, { mutationBas
     if (!file.startsWith("apps/web/src/") || !/\.(?:ts|tsx|js|mjs)$/i.test(file) || isTrackedTestCandidate(file)) continue;
     const stem = file.replace(/\.[^.]+$/, "");
     const directTests = testFilesByStem.get(stem) ?? [];
-    const proof = classifyCatalogProof(file, directTests, mockHeavySet);
+    const proof = classifyCatalogProof(directTests, mockHeavySet);
 
     if (/^apps\/web\/src\/app\/api\/.*\/route\.ts$/i.test(file)) {
       catalogs.apiRoutes.total += 1;

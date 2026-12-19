@@ -909,7 +909,7 @@ test("changedLines ENFORCE indisponible force le code de sortie non nul", () => 
 });
 
 test("un rapport ENFORCE sous le seuil donne un code de sortie non nul dans un processus enfant", () => {
-  withCoverageFixture(({ root, paths }) => {
+  withCoverageFixture(({ paths }) => {
     const current = aggregateCoverage(summary());
     const baseline = baselineFrom(current);
     const currentSha = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();

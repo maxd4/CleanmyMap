@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+/* global window: readonly, document: readonly, location: readonly, localStorage: readonly, requestAnimationFrame: readonly, getComputedStyle: readonly -- globals used inside browser-evaluated callbacks */
+
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";

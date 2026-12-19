@@ -972,7 +972,7 @@ test("each late-started check begins at zero and keeps a monotone local duration
       repositoryRoot: root,
       log: (line) => lines.push(String(line)),
       interactive: false,
-      runCheck: async (check, remainingSeconds, repositoryRoot, callbacks) => {
+      runCheck: async (check, _remainingSeconds, _repositoryRoot, callbacks) => {
         if (first) {
           first = false;
           await delay(30);

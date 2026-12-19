@@ -69,7 +69,7 @@ function listTrackedFiles() {
     .filter((path) => existsSync(resolve(ROOT, path)));
 }
 
-function validateUtf8Buffer(buffer, relativePath) {
+function validateUtf8Buffer(buffer) {
   const decoder = new TextDecoder("utf-8", { fatal: true });
   decoder.decode(buffer);
 }
@@ -92,7 +92,7 @@ function main() {
     try {
       const absolutePath = resolve(ROOT, relativePath);
       const buffer = readFileSync(absolutePath);
-      validateUtf8Buffer(buffer, relativePath);
+      validateUtf8Buffer(buffer);
       if (hasUtf8Bom(buffer)) {
         bomFiles.push(relativePath);
       }

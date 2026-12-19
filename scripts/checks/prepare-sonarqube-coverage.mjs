@@ -447,7 +447,7 @@ function readProducerResults(directory, { analyzedSha, runId }) {
     let result = null;
     try {
       result = JSON.parse(fs.readFileSync(filePath, "utf8"));
-    } catch (error) {
+    } catch {
       recordOmission({
         fileName,
         scope: fileScope,

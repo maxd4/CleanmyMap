@@ -79,7 +79,7 @@ test("discordant adjacent prefix replays remain inconclusive without a migration
   assert.equal(predecessorFailed.reason, "PREDECESSOR_NOT_PASS");
   assert.equal(predecessorFailed.migrationVersion, null);
 
-  const candidateRecovered = verifyFailedPrefixBoundary(migrations, 1, (prefixLength) => ({
+  const candidateRecovered = verifyFailedPrefixBoundary(migrations, 1, () => ({
     outcome: "PASS",
     exitCode: 0,
   }));

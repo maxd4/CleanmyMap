@@ -1138,7 +1138,7 @@ test("mobile publication requires a verified candidate identity", (t) => {
 
 test("mobile ENFORCE refuse une preuve absente ou incomplète", (t) => {
   const sha = candidateSha();
-  const temporaryRoot = createPublicationRoot(t, "cleanmymap-mobile-missing-proof-");
+  createPublicationRoot(t, "cleanmymap-mobile-missing-proof-");
   assert.throws(
     () => runCoveragePublicationGate({
       repositoryRoot,

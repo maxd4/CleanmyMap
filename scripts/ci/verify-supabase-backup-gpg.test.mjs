@@ -18,7 +18,7 @@ test('imports one usable public key only after the expected fingerprint matches'
 
 test('rejects an incorrect fingerprint before importing the key', async () => {
   let importCount = 0;
-  const execFileImpl = async (command, args) => {
+  const execFileImpl = async (_command, args) => {
     if (args.includes('--import') && !args.includes('--import-options')) importCount += 1;
     return { stdout: inspectedKey };
   };
