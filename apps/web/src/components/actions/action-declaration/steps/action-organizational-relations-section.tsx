@@ -9,6 +9,7 @@ import { collectionStructureOptions, collectionStructureShares } from "@/lib/act
 
 type Props = {
   form: FormState;
+  directory?: { identities: Record<string, string>; ready: boolean; failed: boolean };
   updateField: <K extends keyof FormState>(key: K, value: FormState[K]) => void;
   embedded?: boolean;
   actionId?: string | null;
@@ -58,7 +59,7 @@ function getRelationCopy(organizerType: OrganizerType | "") {
   };
 }
 
-export function ActionOrganizationalRelationsSection({ form, updateField, embedded = false, actionId, isExistingAction = false }: Props) {
+export function ActionOrganizationalRelationsSection({ form, updateField, directory: collectionDirectory, embedded = false, actionId, isExistingAction = false }: Props) {
   const relations = form.organizationalRelations;
   const partnerKeyPrefix = useId();
   const [partnerKeys, setPartnerKeys] = useState<string[]>([]);
@@ -73,9 +74,10 @@ export function ActionOrganizationalRelationsSection({ form, updateField, embedd
   const copy = getRelationCopy(form.organizerType);
   const update = (next: ActionOrganizationalRelations) => updateField("organizationalRelations", next);
   const initiator = relations.initiator;
-  const collectionOptions = collectionStructureOptions(form.organizerName, form.organizerType === "spontaneous", relations, { primaryOrganizerId: form.organizerId });
+  const collectionOptions = collectionStructureOptions(form.organizerName, form.organizerType === "spontaneous", relations, { primaryOrganizerId: form.organizerId, resolvedDirectoryEntryIdsByOrganizerId: collectionDirectory?.identities });
   const selectedKeys = pendingKeys ?? relations.collectionContributorKeys ?? [];
-  const shares = collectionStructureShares(collectionOptions, selectedKeys);
+  const directoryReady = collectionDirectory?.ready ?? !form.organizerId;
+  const shares = collectionStructureShares(collectionOptions, directoryReady ? selectedKeys : []);
   async function loadDirectory() {
     try {
       const response = await fetch("/api/partners/published-directory", { cache: "no-store" });
@@ -223,12 +225,14 @@ export function ActionOrganizationalRelationsSection({ form, updateField, embedd
       <fieldset className="space-y-2 rounded-lg border border-emerald-200 bg-white p-3">
         <legend className="font-semibold">Répartition de la collecte</legend>
         <p className="text-xs">Les partenaires de soutien seuls reçoivent 0 %. Les structures sélectionnées se partagent également les résultats admissibles.</p>
+        {!directoryReady ? <p role="status">{collectionDirectory?.failed ? "Annuaire indisponible. Rechargez la page pour vérifier la répartition." : "Vérification des structures dans l’annuaire…"}</p> : null}
         {collectionOptions.map((structure) => {
           const share = shares.find(({ key }) => key === structure.key);
+          const alias = selectedKeys.includes(structure.key) && !share && shares.some((item) => item.identityKey === structure.identityKey);
           return <label key={structure.key} className="flex min-h-10 items-center gap-2 text-sm">
-            <input type="checkbox" checked={selectedKeys.includes(structure.key)} disabled={savingKeys} onChange={() => toggleContributor(structure.key)} />
+            <input type="checkbox" checked={selectedKeys.includes(structure.key)} disabled={savingKeys || !directoryReady} onChange={() => toggleContributor(structure.key)} />
             <span className="flex-1">{structure.name} · Participer à la répartition de la collecte</span>
-            <output>{share ? `1/${share.denominator} · ${(100 / share.denominator).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %` : "0 %"}</output>
+            <output>{share ? `1/${share.denominator} · ${(100 / share.denominator).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %` : alias ? "Même structure" : directoryReady ? "0 %" : "—"}</output>
           </label>;
         })}
         {isExistingAction && pendingKeys !== null && actionId ? <button type="button" className="min-h-11 rounded-lg border px-3 font-semibold" disabled={savingKeys} onClick={() => { void saveContributors(); }}>Confirmer la modification de la répartition</button> : null}

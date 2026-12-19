@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectionStructureOptions, collectionStructureShares, PRIMARY_ACTION_STRUCTURE_KEY } from "./collection-structures";
+import { collectionDirectoryIdentities, collectionOrganizerIds, collectionStructureOptions, collectionStructureShares, PRIMARY_ACTION_STRUCTURE_KEY } from "./collection-structures";
 
 const relations = {
   coorganizers: [{ structureKey: "11111111-1111-4111-8111-111111111111", organizerType: "association" as const, organizerId: null, name: "Association", expectedParticipants: 0 }],
@@ -42,14 +42,31 @@ describe("collection structures", () => {
       primaryOrganizerId: "org-primary",
       resolvedDirectoryEntryIdsByOrganizerId: { "org-primary": "dir-primary" },
     });
-    expect(options.map(({ key, role }) => ({ key, role }))).toEqual([
-      { key: PRIMARY_ACTION_STRUCTURE_KEY, role: "organizer" },
-      { key: "11111111-1111-4111-8111-111111111112", role: "coorganizer" },
-      { key: "22222222-2222-4222-8222-222222222222", role: "partner" },
-    ]);
+    expect(options).toHaveLength(6);
     const shares = collectionStructureShares(options, options.map(({ key }) => key));
     expect(shares.map(({ denominator }) => denominator)).toEqual([3, 3, 3]);
     expect(shares.reduce((sum, { numerator, denominator }) => sum + numerator / denominator, 0)).toBeCloseTo(1, 10);
+  });
+
+  it("keeps a selected historical secondary key when the primary alias is unselected", () => {
+    const secondary = "11111111-1111-4111-8111-111111111111";
+    const options = collectionStructureOptions("Principal", false, {
+      coorganizers: [{ structureKey: secondary, organizerType: "association", organizerId: "org", name: "Alias", expectedParticipants: 0 }],
+      partners: [{ structureKey: "22222222-2222-4222-8222-222222222222", directoryEntryId: "dir", organizerType: "association", name: "Partenaire", role: "other" }],
+    }, { primaryOrganizerId: "org", resolvedDirectoryEntryIdsByOrganizerId: { org: "dir" } });
+    expect(collectionStructureShares(options, [secondary])).toMatchObject([{ key: secondary, denominator: 1 }]);
+    expect(collectionStructureShares(options, [secondary, options[2]!.key])).toHaveLength(1);
+  });
+
+  it("resolves explicit bridges deterministically without matching names", () => {
+    expect(collectionDirectoryIdentities([
+      { id: "z", organizerDirectoryId: "org" }, { id: "a", organizerDirectoryId: "org" },
+      { id: "other", organizerDirectoryId: null }, { id: "unlinked" },
+    ])).toEqual({ org: "a" });
+    expect(collectionOrganizerIds(" org ", { coorganizers: [
+      { structureKey: "a", organizerType: "association", organizerId: "org", name: "A", expectedParticipants: 0 },
+      { structureKey: "b", organizerType: "association", organizerId: "other", name: "A", expectedParticipants: 0 },
+    ] })).toEqual(["org", "other"]);
   });
 
   it("never merges homonyms or unresolved structures without an organization identifier", () => {

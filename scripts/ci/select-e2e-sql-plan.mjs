@@ -328,7 +328,8 @@ function planE2eAndSqlBase({
   const classifiedMigrationFiles = migrationFiles.filter((file) => ["ORDINARY", "SENSITIVE"].includes(migrationRiskByFile[file]));
   const hasOnlyRiskClassifiedMigrations = migrationFiles.length > 0
     && classifiedMigrationFiles.length === migrationFiles.length
-    && files.every((file) => file.startsWith("apps/web/supabase/migrations/"));
+    && files.every((file) => !isSharedSupabaseSchemaFile(file) || migrationFiles.includes(file))
+    && !files.some((file) => SHARED_SQL_INFRA_FILES.has(file) || SHARED_E2E_INFRA_FILES.has(file) || isSharedAuthOrRuntimeFile(file));
   const enterpriseOrganizationMigrations = files.filter((file) =>
     /^apps\/web\/supabase\/migrations\/\d+_(?:enterprise_(?:organization|member)_[^/]+|internal_organization_action_access|protect_linked_action_organizer_identity|reconcile_brigade_verte_historical_actions)\.sql$/.test(file),
   );

@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(22);
 select set_config('cleanmymap.action_creation_provenance','real',true);
 select set_config('request.jwt.claims','{"role":"service_role","sub":"unique-struct-owner"}',true);
 select set_config('request.jwt.claim.role','service_role',true);
@@ -141,6 +141,28 @@ from unique_struct_fixture;
 select is(jsonb_array_length(public.read_collection_distribution(legacy_action_id,'unique-struct-owner',org_a,true)->'structures'),
   2,'raw SQL distribution exposes exactly 2 unique structures for TypeScript equal-share projection')
 from unique_struct_fixture;
+
+select ok(not private.action_collection_keys_valid(a, '{}'::jsonb), 'rejects object keys without array errors')
+from public.actions a join unique_struct_fixture f on f.action_id=a.id;
+select ok(not private.action_collection_keys_valid(a, null), 'rejects SQL null keys')
+from public.actions a join unique_struct_fixture f on f.action_id=a.id;
+select ok(not private.action_collection_keys_valid(a, '["invalid"]'::jsonb), 'rejects malformed UUID')
+from public.actions a join unique_struct_fixture f on f.action_id=a.id;
+select ok(not private.action_collection_keys_valid(a, '[null]'::jsonb), 'rejects null elements')
+from public.actions a join unique_struct_fixture f on f.action_id=a.id;
+select ok(not private.action_collection_keys_valid(jsonb_populate_record(a, '{"organizer_type":"spontaneous"}'),
+  jsonb_build_array(f.coorg_b1)), 'spontaneous actions cannot select coorganizers')
+from public.actions a join unique_struct_fixture f on f.action_id=a.id;
+select ok(not private.action_collection_keys_valid(jsonb_populate_record(a,
+  jsonb_build_object('preparation_data', '{"organizationalRelations":{"coorganizers":{},"partners":42}}'::jsonb)),
+  jsonb_build_array(f.coorg_b1)), 'malformed relation arrays fail closed')
+from public.actions a join unique_struct_fixture f on f.action_id=a.id;
+select ok(not has_function_privilege('service_role', 'private.action_collection_keys_valid(public.actions,jsonb)', 'execute'),
+  'validation helper retains private ACL');
+select ok(not has_function_privilege('service_role', 'private.collection_distribution_structures(public.actions)', 'execute'),
+  'distribution helper retains private ACL');
+select ok(not has_function_privilege('service_role', 'private.action_collection_canonical_identity(public.actions,text)', 'execute'),
+  'identity helper is internal');
 
 select * from finish();
 rollback;

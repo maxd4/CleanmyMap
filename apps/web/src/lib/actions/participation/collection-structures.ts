@@ -78,17 +78,13 @@ export function collectionStructureOptions(
       });
     }
   }
+  // Keep every declared key available until the saved selection is applied.
   const seenKeys = new Set<string>();
-  const seenIdentities = new Set<string>();
-  const deduplicated: CollectionStructure[] = [];
-  for (const option of options) {
-    const identity = option.identityKey ?? `key:${option.key}`;
-    if (seenKeys.has(option.key) || seenIdentities.has(identity)) continue;
+  return options.filter((option) => {
+    if (seenKeys.has(option.key)) return false;
     seenKeys.add(option.key);
-    seenIdentities.add(identity);
-    deduplicated.push(option);
-  }
-  return deduplicated;
+    return true;
+  });
 }
 
 /** The exact share is 1/N. Display rounding never changes the allocation. */
@@ -104,4 +100,21 @@ export function collectionStructureShares(options: CollectionStructure[], select
     contributors.push(option);
   }
   return contributors.map((structure) => ({ ...structure, numerator: 1 as const, denominator: contributors.length }));
+}
+
+
+/** Resolve only explicit directory bridges, using the same ID ordering as SQL. */
+export function collectionDirectoryIdentities(entries: ReadonlyArray<{ id: string; organizerDirectoryId?: unknown }>): Record<string, string> {
+  const result: Record<string, string> = Object.create(null) as Record<string, string>;
+  for (const entry of entries) {
+    const organizer = typeof entry.organizerDirectoryId === "string" ? entry.organizerDirectoryId : "";
+    if (!organizer || !entry.id) continue;
+    if (!result[organizer] || entry.id < result[organizer]) result[organizer] = entry.id;
+  }
+  return result;
+}
+
+export function collectionOrganizerIds(primary: string | null | undefined, relations: ActionOrganizationalRelations | null | undefined): string[] {
+  return [...new Set([primary, ...(relations?.coorganizers ?? []).map((c) => c.organizerId)]
+    .map(normalizeIdentifier).filter((id): id is string => id !== null))].sort();
 }

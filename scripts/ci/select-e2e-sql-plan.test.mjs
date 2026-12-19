@@ -1423,3 +1423,20 @@ test("association detach selects scoped organization proofs", () => {
   assert.ok(plan.sql_proof_targets.split(",").includes("apps/web/supabase/tests/enterprise-association-action-detach.pgtap.sql"));
   assert.ok(plan.playwright_projects.split(",").includes("enterprise organization"));
 });
+
+test("classified migrations retain targeted SQL proofs alongside application and test changes", () => {
+  const migration = "apps/web/supabase/migrations/20261226000029_preserve_collection_identity_contracts.sql";
+  const proof = "apps/web/supabase/tests/unique-contributive-structure-identity.pgtap.sql";
+  const options = {
+    eventName: "push",
+    changedFiles: [migration, proof, "apps/web/src/lib/actions/participation/collection-structures.ts"],
+    migrationRiskByFile: { [migration]: "SENSITIVE" },
+    migrationProofFilesByFile: { [migration]: [proof] },
+  };
+  const plan = planE2eAndSql(options);
+  assert.equal(plan.validate_all_sql, false);
+  assert.deepEqual(plan.sql_proof_targets.split(","), [proof]);
+  for (const extra of ["apps/web/supabase/config.toml", "apps/web/src/lib/auth/session.ts"]) {
+    assert.equal(planE2eAndSql({ ...options, changedFiles: [...options.changedFiles, extra] }).validate_all_sql, true);
+  }
+});

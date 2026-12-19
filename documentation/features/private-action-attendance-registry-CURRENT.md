@@ -87,11 +87,17 @@ soutien seuls restent à 0 %. Chaque identité contributive canonique
 quote-part exacte de 1/N des résultats admissibles, indépendamment des rôles
 d’organisateur, coorganisateur et partenaire. Les structures sans espace
 organisationnel et les homonymes sans identifiant canonique restent distincts
-et ne sont jamais fusionnés sur le seul nom. Le formulaire (`collectionStructureOptions` /
-`collectionStructureShares`), la validation transactionnelle (`private.action_collection_keys_valid`)
-et la distribution effective (`private.collection_distribution_structures`) partagent
-ce même résolveur canonique, garantissant l’alignement du dénominateur affiché et
-effectif (migration `20261226000026`). Les pourcentages affichés sont arrondis
+et ne sont jamais fusionnés sur le seul nom. Le formulaire résout les identifiants d’organisateurs par les liens explicites
+des entrées acceptées de l’annuaire. Une erreur de lecture suspend l’affichage
+des parts et leur modification. Les clés déclarées restent disponibles avant
+application de la sélection historique, puis les parts sont dédupliquées par
+identité. Les homonymes ne sont jamais rapprochés par leur nom. La validation
+transactionnelle et la projection SQL utilisent les identités canoniques des
+migrations 00026 et 00029. La projection SQL fournit les structures et leurs
+`organizationId` ; le calcul des quantités et des restes appartient à TypeScript.
+La convergence effective dépend du replay SQL et de l’application distante
+vérifiée de la migration 00029.
+Les pourcentages affichés sont arrondis
 pour la lecture. Les changements après publication passent par
 `set_action_collection_contributors`, avec contrôle des droits, comparaison de
 l’état attendu et audit versionné. Une identité contributive publiée ne peut

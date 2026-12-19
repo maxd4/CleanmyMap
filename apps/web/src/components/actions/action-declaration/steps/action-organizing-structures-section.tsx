@@ -9,7 +9,8 @@ import type { ActiveRole } from "@/lib/domain-language";
 import type { FormState } from "../model";
 import { resolveActionExpectedParticipants } from "@/lib/actions/preparation-contract";
 import { ActionOrganizationalRelationsSection } from "./action-organizational-relations-section";
-import { collectionStructureOptions } from "@/lib/actions/participation/collection-structures";
+import { collectionStructureOptions, collectionStructureShares } from "@/lib/actions/participation/collection-structures";
+import { useCollectionDirectoryIdentities } from "@/lib/actions/participation/use-collection-directory-identities";
 import { getStructureOriginColor, previewTeamComposition } from "@/lib/actions/participation/team-composition";
 import { ActionAttendanceRegistryPanel } from "@/components/actions/action-attendance-registry-panel";
 import { ActionAttendanceTeamCompositionSection } from "@/components/actions/action-attendance-team-composition-section";
@@ -68,8 +69,8 @@ export function ActionOrganizingStructuresSection({
   const legacyCount = /^(0|[1-9]\d*)$/.test(form.volunteersCount) ? Number(form.volunteersCount) : undefined;
   const { primary: primaryCount, total } = resolveActionExpectedParticipants({ legacyTotal: legacyCount, relations });
   const spontaneous = form.organizerType === "spontaneous";
-  const forecastStructures: ActionAttendanceStructureSnapshot[] = collectionStructureOptions(form.organizerName, spontaneous, relations, { primaryOrganizerId: form.organizerId })
-    .filter(({ key }) => (relations.collectionContributorKeys ?? []).includes(key))
+  const directory = useCollectionDirectoryIdentities(form.organizerId, relations);
+  const forecastStructures: ActionAttendanceStructureSnapshot[] = collectionStructureShares(collectionStructureOptions(form.organizerName, spontaneous, relations, { primaryOrganizerId: form.organizerId, resolvedDirectoryEntryIdsByOrganizerId: directory.identities }), directory.ready ? relations.collectionContributorKeys : [])
     .map(({ key, name, role }) => ({ structureKey: key, name, organizerType: null, organizerId: null, expectedParticipants: 0, isPrimary: role === "organizer", isIndependent: false, isCollectionContributor: true }));
 
   const save = (next: typeof relations) => {
@@ -230,7 +231,7 @@ export function ActionOrganizingStructuresSection({
         <h4 id="action-team-composition-title" className="text-sm font-bold text-emerald-950">Composition des équipes</h4>
         <p className="text-xs text-slate-700">Les équipes sont équilibrées sur l’effectif total; les origines sont alternées lorsque possible. Une composition existante ne change qu’après confirmation explicite.</p>
         {(() => { const preview = previewTeamComposition(total ?? 0, relations.expectedTeamCount ?? 0); return <p className="rounded-lg border border-slate-200 bg-slate-50 p-2 text-sm" data-testid="team-composition-preview" aria-live="polite">{preview.valid ? (preview.sizes.length ? `${preview.sizes.join(" · ")} personne${preview.sizes.length === 1 && preview.sizes[0] === 1 ? "" : "s"} par équipe.` : `${preview.unassigned} personne${preview.unassigned === 1 ? "" : "s"} sans équipe prévue.`) : `Choisissez un nombre entre 1 et ${total ?? 0} équipes, ou 0 pour ne pas créer d’équipe.`}</p>; })()}
-        {!spontaneous && form.recordType === "action" ? <ActionOrganizationalRelationsSection form={form} actionId={actionId} isExistingAction={isExistingAction} updateField={(key, value) => updateLatestForm({ [key]: value } as Partial<FormState>)} embedded /> : null}
+        {!spontaneous && form.recordType === "action" ? <ActionOrganizationalRelationsSection form={form} directory={directory} actionId={actionId} isExistingAction={isExistingAction} updateField={(key, value) => updateLatestForm({ [key]: value } as Partial<FormState>)} embedded /> : null}
         {form.recordType === "action" ? unifiedPreparation
           ? actionId
             ? <ActionAttendanceRegistryPanel actionId={actionId} mode="preparation" showEquipmentNeeds={false} plannedStructures={forecastStructures} expectedTeamCount={relations.expectedTeamCount ?? 0} participantTotal={total ?? 0} onParticipantAdded={recordAddedParticipant} />

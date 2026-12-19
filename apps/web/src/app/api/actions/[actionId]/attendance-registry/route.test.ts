@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   access: vi.fn(),
+  directory: vi.fn(async () => ({})),
   loadAction: vi.fn(),
   identity: vi.fn(),
   organizers: vi.fn(),
@@ -28,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   demographicProjection: vi.fn(),
 }));
 
+vi.mock("@/lib/actions/participation/collection-directory.server", () => ({ resolveCollectionDirectoryIdentities: mocks.directory }));
 vi.mock("@/lib/auth/action-request-access", () => ({ requireActionRequestAccess: mocks.access }));
 vi.mock("@/lib/actions/store", () => ({ loadActionById: mocks.loadAction }));
 vi.mock("@/lib/authz", () => ({ getCurrentUserIdentity: mocks.identity }));
@@ -177,6 +179,18 @@ describe("private action attendance registry routes", () => {
     }), context);
     expect(response.status).toBe(403);
     expect(mocks.roleRpc).not.toHaveBeenCalled();
+  });
+
+  it("resolves directory identities only after action authorization", async () => {
+    mocks.loadAction.mockResolvedValue({ id: "action-1", organizer_type: "association", organizer_id: "org", organizer_name: "Principal",
+      preparation_data: { organizationalRelations: { collectionContributorKeys: ["00000000-0000-4000-8000-000000000001"] } } });
+    mocks.directory.mockResolvedValueOnce({ org: "directory" });
+    const response = await GET(new Request("https://example.test"), context);
+    expect(response.status).toBe(200);
+    expect(mocks.directory).toHaveBeenCalledWith(["org"]);
+    mocks.canManagePreparation.mockReturnValue(false);
+    await GET(new Request("https://example.test"), context);
+    expect(mocks.directory).toHaveBeenCalledTimes(1);
   });
 
   it("returns declared counts only after organizer authorization", async () => {

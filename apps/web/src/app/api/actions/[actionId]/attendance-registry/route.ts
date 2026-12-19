@@ -9,7 +9,8 @@ import { createActionAttendanceTeamForStructure, isAttendanceRegistryOperation, 
 import { projectAttendanceAccountDemographics } from "@/lib/actions/participation/attendance-demographic-projection";
 import { deriveAttendanceDemographicSummary } from "@/lib/actions/participation/attendance-demographics";
 import { normalizeActionOrganizationalRelations } from "@/lib/actions/preparation-contract";
-import { collectionStructureOptions } from "@/lib/actions/participation/collection-structures";
+import { collectionOrganizerIds, collectionStructureOptions } from "@/lib/actions/participation/collection-structures";
+import { resolveCollectionDirectoryIdentities } from "@/lib/actions/participation/collection-directory.server";
 import { requireActionRequestAccess } from "@/lib/auth/action-request-access";
 import { getCurrentUserIdentity } from "@/lib/authz";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
@@ -136,7 +137,8 @@ export async function GET(request: Request, context: Context) {
       { structureKey: "00000000-0000-4000-8000-000000000002", name: "À titre individuel", organizerType: null, organizerId: null, expectedParticipants: relations?.independentExpectedParticipants ?? 0, isPrimary: false, isIndependent: true },
     ];
     const selected = new Set(relations?.collectionContributorKeys ?? []);
-    const directoryStructures = collectionStructureOptions(access.action.organizer_name, access.action.organizer_type === "spontaneous", relations, { primaryOrganizerId: access.action.organizer_id })
+    const identities = await resolveCollectionDirectoryIdentities(collectionOrganizerIds(access.action.organizer_id, relations));
+    const directoryStructures = collectionStructureOptions(access.action.organizer_name, access.action.organizer_type === "spontaneous", relations, { primaryOrganizerId: access.action.organizer_id, resolvedDirectoryEntryIdsByOrganizerId: identities })
       .filter(({ key }) => !structures.some((structure) => structure.structureKey === key))
       .map(({ key, name }) => ({ structureKey: key, name, organizerType: null, organizerId: null, expectedParticipants: 0, isPrimary: false, isIndependent: false }));
     const projection = await projectAttendanceAccountDemographics(access.supabase, access.action.id, {
