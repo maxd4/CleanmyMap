@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 
 const APP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -24,10 +24,9 @@ function parseDotEnv(content) {
   return values;
 }
 
-async function loadEnvironment() {
-  const filePath = join(APP_DIR, ".env.local");
+export async function loadEnvironment({ filePath = join(APP_DIR, ".env.local"), env = process.env, createSupabaseClient = createClient } = {}) {
   const fileValues = existsSync(filePath) ? parseDotEnv(await readFile(filePath, "utf8")) : {};
-  const value = (key) => process.env[key]?.trim() || fileValues[key]?.trim() || "";
+  const value = (key) => env[key]?.trim() || fileValues[key]?.trim() || "";
   for (const key of [
     "NEXT_PUBLIC_SUPABASE_URL",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY",
@@ -36,14 +35,14 @@ async function loadEnvironment() {
     "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
     "CLERK_IMU_OWNER_USER_ID",
   ]) {
-    if (!process.env[key] && fileValues[key]) process.env[key] = fileValues[key];
+    if (!env[key] && fileValues[key]) env[key] = fileValues[key];
   }
   const url = value("NEXT_PUBLIC_SUPABASE_URL");
   const serviceRoleKey = value("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceRoleKey || !value("CLERK_SECRET_KEY")) {
     throw new Error("NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY et CLERK_SECRET_KEY sont requis.");
   }
-  return createClient(url, serviceRoleKey, {
+  return createSupabaseClient(url, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 }
@@ -86,10 +85,10 @@ function publicPlan(plan, receipt) {
   };
 }
 
-function checkpointPath(input) {
-  const pathname = resolve(CHECKPOINT_DIR, input || "default.json");
-  const outside = relative(CHECKPOINT_DIR, pathname).startsWith("..");
-  if (outside || isAbsolute(relative(CHECKPOINT_DIR, pathname)) || !pathname.endsWith(".json")) {
+function checkpointPath(input, directory) {
+  const pathname = resolve(directory, input || "default.json");
+  const outside = relative(directory, pathname).startsWith("..");
+  if (outside || isAbsolute(relative(directory, pathname)) || !pathname.endsWith(".json")) {
     throw new Error("Le checkpoint doit rester sous apps/web/artifacts/validation/gamification-reconcile/*.json.");
   }
   return pathname;
@@ -110,14 +109,7 @@ async function writeCheckpoint(pathname, checkpoint) {
   await rename(temporaryPath, pathname);
 }
 
-async function main() {
-  const argv = process.argv.slice(2);
-  if (argv.includes("--help")) {
-    help();
-    return;
-  }
-  // Load dotenv before importing application modules that snapshot env.ts.
-  const supabase = await loadEnvironment();
+async function loadCliModules() {
   const { appendAdminOperationAudit } = await import("../src/lib/admin/audit/operation-audit.ts");
   const { GAMIFICATION_RULES_V1 } = await import("../src/lib/gamification/progression/gamification-rules.ts");
   const { loadGamificationReconciliationSnapshot } = await import("../src/lib/gamification/reconciliation/gamification-reconciliation-plan.ts");
@@ -128,11 +120,30 @@ async function main() {
   } = await import("../src/lib/gamification/reconciliation/scientific-impact-gamification-reconciliation.ts");
   const { buildGamificationReconciliationReceipt } = await import("../src/lib/gamification/reconciliation/gamification-reconciliation-receipt.ts");
   const { anonymizeGamificationReconcileAggregate, parseGamificationReconcileArgs, runGamificationReconcile } = await import("../src/lib/gamification/reconciliation/gamification-reconcile-runner.ts");
+  return { appendAdminOperationAudit, GAMIFICATION_RULES_V1, loadGamificationReconciliationSnapshot,
+    reconcileUserGamification, previewScientificImpactGamification, reconcileScientificImpactGamification,
+    buildGamificationReconciliationReceipt, anonymizeGamificationReconcileAggregate,
+    parseGamificationReconcileArgs, runGamificationReconcile };
+}
+
+export async function runGamificationReconcileCli(argv, {
+  loadEnvironment: loadEnv = loadEnvironment, loadModules = loadCliModules, directory = CHECKPOINT_DIR,
+} = {}) {
+  if (argv.includes("--help")) {
+    help();
+    return;
+  }
+  // Load dotenv before importing application modules that snapshot env.ts.
+  const supabase = await loadEnv();
+  const { appendAdminOperationAudit, GAMIFICATION_RULES_V1, loadGamificationReconciliationSnapshot,
+    reconcileUserGamification, previewScientificImpactGamification, reconcileScientificImpactGamification,
+    buildGamificationReconciliationReceipt, anonymizeGamificationReconcileAggregate,
+    parseGamificationReconcileArgs, runGamificationReconcile } = await loadModules();
   const args = parseGamificationReconcileArgs(argv);
   const actorUserId = optionValue(argv, "--actor") || "system:gamification-reconcile";
   const previewPlans = [];
   const checkpointFile = args.target === "all" && args.mode === "apply"
-    ? checkpointPath(args.resumePath || `${args.runId || `run-${Date.now()}`}.json`)
+    ? checkpointPath(args.resumePath || `${args.runId || `run-${Date.now()}`}.json`, directory)
     : null;
   const initialCheckpoint = checkpointFile && existsSync(checkpointFile)
     ? await readCheckpoint(checkpointFile)
@@ -217,8 +228,8 @@ async function main() {
   let dryRunReport = null;
   if (args.mode === "dry-run" && args.target === "all") {
     const reportName = `dry-run-${Date.now()}.json`;
-    const reportPath = join(CHECKPOINT_DIR, reportName);
-    await mkdir(CHECKPOINT_DIR, { recursive: true });
+    const reportPath = join(directory, reportName);
+    await mkdir(directory, { recursive: true });
     await writeFile(reportPath, `${JSON.stringify({
       rulesVersion: GAMIFICATION_RULES_V1.version,
       anonymized: args.anonymize,
@@ -256,8 +267,11 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  const anonymized = process.argv.includes("--anonymize");
-  console.error("gamification:reconcile failed:", anonymized ? "SOURCE_UNAVAILABLE" : error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  runGamificationReconcileCli(process.argv.slice(2)).catch((error) => {
+    const anonymized = process.argv.includes("--anonymize") ||
+      (process.argv.includes("--rebuild-v3") && process.argv.includes("--dry-run"));
+    console.error("gamification:reconcile failed:", anonymized ? "SOURCE_UNAVAILABLE" : error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}

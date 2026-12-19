@@ -75,6 +75,7 @@ describe("gamification reconcile runner", () => {
     } });
     expect(JSON.stringify(output)).not.toMatch(/private-user|other-user|private-source-detail/);
     expect(parseGamificationReconcileArgs(["--all", "--dry-run", "--rebuild-v3", "--anonymize"]).rebuildV3).toBe(true);
+    expect(parseGamificationReconcileArgs(["--all", "--dry-run", "--rebuild-v3"]).anonymize).toBe(true);
     expect(() => parseGamificationReconcileArgs(["--all", "--dry-run", "--rebuild-v3", "--scientific-impact"])).toThrow();
   });
 

@@ -235,7 +235,7 @@ export function parseGamificationReconcileArgs(argv: readonly string[]): Gamific
     mode: isApply ? "apply" : "dry-run",
     target: isUser ? "user" : "all",
     scientificImpact: flags.has("--scientific-impact"),
-    anonymize: flags.has("--anonymize"),
+    anonymize: flags.has("--anonymize") || (flags.has("--rebuild-v3") && isDryRun),
     rebuildV3: flags.has("--rebuild-v3"),
     userId,
     batchSize,
