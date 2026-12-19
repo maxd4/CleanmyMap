@@ -345,8 +345,8 @@ function buildDraftPayload(
   const payload: Record<string, unknown> = {};
   for (const key of FORM_STATE_KEYS) {
     if (key === "collectionDeclaration" && form.collectionDeclaration) {
-      const { privatePrice: _privatePrice, ...publicDraft } = form.collectionDeclaration;
-      payload[key] = publicDraft;
+      const { mode, detailedKg, remainderKg, specialKg, wasteRouting, buttsRouting } = form.collectionDeclaration;
+      payload[key] = { mode, detailedKg, remainderKg, specialKg, wasteRouting, buttsRouting };
     } else {
       payload[key] = form[key];
     }
