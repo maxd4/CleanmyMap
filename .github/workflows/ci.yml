@@ -379,7 +379,7 @@ jobs:
 
   python-validation:
     needs: scope
-    if: needs.scope.outputs.python_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || needs.scope.outputs.python_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -400,6 +400,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
 
       - name: Set up Node
+        if: needs.scope.outputs.python_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
@@ -414,17 +415,49 @@ jobs:
           cache-dependency-path: |
             maintenance/python/requirements-dev.txt
             maintenance/python/requirements-lock.txt
+            maintenance/python/requirements-ruff.txt
 
       - name: Install Node dependencies
+        if: needs.scope.outputs.python_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
         run: npm ci --ignore-scripts
 
       - name: Install legacy Python PDF dependency
+        if: needs.scope.outputs.python_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
         # fpdf 1.x has no compatible wheel for this lane. Reuse the exact,
         # hash-pinned source contract used by the SonarQube Python job.
         run: "python -m pip install --disable-pip-version-check --no-input --no-cache-dir --no-deps --require-hashes --no-binary=:all: -r maintenance/python/requirements-sonarqube-source.txt"
 
       - name: Install Python maintenance dependencies
+        if: needs.scope.outputs.python_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
         run: "python -m pip install --disable-pip-version-check --no-input --only-binary=:all: -r maintenance/python/requirements-dev.txt -c maintenance/python/requirements-lock.txt"
+
+      - name: Install pinned Ruff
+        run: "python -m pip install --only-binary=:all: --require-hashes -r maintenance/python/requirements-ruff.txt"
+
+      - name: Check all maintenance Python files
+        id: ruff
+        shell: bash
+        run: |
+          mkdir -p artifacts/ci/quality-static
+          set +e
+          python -m ruff check maintenance/python/ --config maintenance/python/ruff.toml \
+            --select E,F,B,S --extend-select PGH004 \
+            --per-file-ignores 'maintenance/python/tests/**:S101' \
+            --output-format sarif --output-file artifacts/ci/quality-static/ruff-global.sarif
+          result=$?
+          if [[ -f artifacts/ci/quality-static/ruff-global.sarif ]]; then
+            echo 'produced=true' >> "$GITHUB_OUTPUT"
+          fi
+          exit "$result"
+
+      - name: Upload global Ruff SARIF
+        if: always() && steps.ruff.outputs.produced == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: python-ruff-sarif-${{ env.CANDIDATE_SHA }}
+          path: artifacts/ci/quality-static/ruff-global.sarif
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Python full validation
         if: github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL'
@@ -444,25 +477,6 @@ jobs:
             artifacts/coverage-publication
           if-no-files-found: warn
           retention-days: 3
-
-      - name: Install pinned Ruff
-        run: "python -m pip install --only-binary=:all: --require-hashes -r maintenance/python/requirements-ruff.txt"
-
-      - name: Check changed Python files
-        # SARIF upload stays in quality-static, the isolated security-events job.
-        env:
-          QUALITY_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-          QUALITY_EVENT: ${{ github.event_name }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          base="$QUALITY_BASE"
-          if [[ "$base" =~ ^0+$ ]]; then
-            base="$(git rev-parse "$CANDIDATE_SHA^")"
-          elif [[ "$QUALITY_EVENT" == "pull_request" ]]; then
-            base="$(git merge-base "$base" "$CANDIDATE_SHA")"
-          fi
-          node scripts/ci/quality-lint-sarif.mjs "$base" "$CANDIDATE_SHA" --ruff-only
 
   web-quality:
     needs: scope
