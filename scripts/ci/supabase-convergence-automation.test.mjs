@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import childProcess, { spawnSync } from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
 import test from "node:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { assertMainStable, assertPreflightStable, backupDecision, convergenceDecision, findProof, reportIssue, requestProof, selectWebContracts, shouldReportConvergenceIssue,
+import { assertMainStable, assertPreflightStable, backupDecision, convergenceDecision, ensureBackup, findProof, reportIssue, requestProof, selectWebContracts, shouldReportConvergenceIssue,
   verifyContractSources, verifyDeployment, verifyRpcSignatures, verifyWebSnapshot } from "./supabase-convergence-automation.mjs";
 import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
 
@@ -415,4 +416,58 @@ test("convergence gates application on proof, backup, stable deployment and post
   const failing = { ...options, preflight: () => { reads++; return ready; }, applyMigrations: () => ({ status: 1, stderr: "SQLSTATE 42P01" }) };
   assert.equal(await runConvergence(failing), "BLOCKED");
   assert.deepEqual(events, ["CLI_APPLY_FAILED_SQLSTATE_42P01"]);
+});
+
+test("default GitHub adapters list, inspect and request workflows through the expected CLI", (t) => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-convergence-cli-"));
+  const calls = [];
+  let backupRuns = [{ databaseId: 7, status: "completed", conclusion: "success", createdAt: new Date().toISOString() }];
+  const mock = t.mock.method(childProcess, "spawnSync", (executable, args) => {
+    calls.push([executable, ...args]);
+    if (executable !== "gh") throw new Error("Unexpected executable");
+    const [area, operation] = args;
+    let output = "";
+    if (area === "run" && operation === "list") {
+      output = JSON.stringify(args.includes("supabase-backup.yml") ? backupRuns :
+        args.includes("supabase-sql-proof.yml") && args.includes("--branch")
+          ? [{ databaseId: 9, status: "completed", conclusion: "success" }] : []);
+    } else if (area === "run" && operation === "view") {
+      output = JSON.stringify({ jobs: [{ name: "Export, encrypt, verify, and retain Supabase backup",
+        conclusion: "success", steps }] });
+    } else if (area === "run" && operation === "download") {
+      const destination = args[args.indexOf("--dir") + 1];
+      fs.mkdirSync(path.join(destination, "evidence"), { recursive: true });
+      fs.writeFileSync(path.join(destination, "evidence", "supabase-sql.json"), JSON.stringify({ source: "fixture" }));
+    } else if (!(area === "workflow" && operation === "run")) {
+      throw new Error("Unexpected GitHub command");
+    }
+    return { status: 0, stdout: output };
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.equal(ensureBackup(), "VERIFIED");
+    backupRuns = [];
+    assert.equal(ensureBackup(), "REQUESTED_BACKUP");
+    assert.equal(requestProof("a".repeat(40), ["target"]), "REQUESTED_SQL_PROOF");
+    const proof = findProof({ pending: ["m"] }, directory, {
+      readMigrations: () => [{ id: "m", riskClass: "SENSITIVE" }],
+      buildDigests: () => ({ digests: { input: "digest" }, missingFiles: [], missingProofDeclarations: [] }),
+      validate: ({ evidence }) => ({ valid: evidence[0]?.source === "fixture" }),
+    });
+    assert.equal(proof?.runId, "9");
+    assert.deepEqual(JSON.parse(fs.readFileSync(proof.file, "utf8")), { source: "fixture" });
+    assert.deepEqual(calls.map(([exe, area, operation]) => [exe, area, operation]), [
+      ["gh", "run", "list"], ["gh", "run", "view"],
+      ["gh", "run", "list"], ["gh", "workflow", "run"],
+      ["gh", "run", "list"], ["gh", "workflow", "run"],
+      ["gh", "run", "list"], ["gh", "run", "download"],
+    ]);
+    assert.ok(calls.every((args) => args.includes("--repo") && args.includes("maxd4/CleanMyMap")));
+    assert.ok(calls[3].includes("confirmation=BACKUP_PRODUCTION_NOW"));
+    assert.ok(calls[5].includes("sql_targets=target"));
+  } finally {
+    mock.mock.restore();
+    syncBuiltinESMExports();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });
