@@ -1,6 +1,18 @@
 import { getClerkSupabaseAccessToken } from './supabase'
 import { getMobileApiBaseUrl } from './mobile-environment'
 
+export function mobileRequestHeaders(token: string, supplied?: HeadersInit): Record<string, string> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  }
+  new Headers(supplied).forEach((value, key) => {
+    const existing = Object.keys(headers).find((name) => name.toLowerCase() === key)
+    headers[existing ?? key] = value
+  })
+  return headers
+}
+
 export async function mobileRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const origin = getMobileApiBaseUrl()
   if (!origin) throw new Error('URL du site web absente.')
@@ -13,11 +25,7 @@ export async function mobileRequest<T>(path: string, init: RequestInit = {}): Pr
 
   const response = await fetch(`${origin}${path}`, {
     ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      ...(init.headers ?? {}),
-    },
+    headers: mobileRequestHeaders(token, init.headers),
   })
   const payload = await response.json().catch(() => null) as (T & { error?: string }) | null
   if (!response.ok) {

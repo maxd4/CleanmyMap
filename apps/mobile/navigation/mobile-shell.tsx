@@ -53,7 +53,9 @@ export function MobileShell({ onSignOut, onSessionExpired, onStartActivity }: Mo
     setPlannedCapability(id)
   }
   function startActivity(actionId?: string, label?: string): void {
-    void Promise.resolve(onStartActivity(actionId, label)).catch(() => undefined)
+    void Promise.resolve().then(() => onStartActivity(actionId, label)).catch(() => {
+      Alert.alert('Suivi GPS impossible', 'La mission n’a pas pu démarrer. Réessayez.')
+    })
   }
 
   useEffect(() => {

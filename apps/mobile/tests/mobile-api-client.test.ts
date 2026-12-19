@@ -37,6 +37,18 @@ describe('mobile HTTP boundary client', () => {
     await expect(mobileRequest('/api/mobile/account')).rejects.toThrow('URL du site web absente.')
   })
 
+  it('merges Headers and tuple inputs without losing authentication or duplicating names', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ status: 'ok' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await mobileRequest('/api/mobile/account', { headers: new Headers({ 'Content-Type': 'application/custom' }) })
+    await mobileRequest('/api/mobile/account', { headers: [['Idempotency-Key', 'request-1']] })
+    const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>
+    expect(new Headers(calls[0][1].headers).get('authorization')).toBe('Bearer clerk-session-token')
+    expect(new Headers(calls[0][1].headers).get('content-type')).toBe('application/custom')
+    expect(new Headers(calls[1][1].headers).get('idempotency-key')).toBe('request-1')
+    expect(new Headers(calls[1][1].headers).get('authorization')).toBe('Bearer clerk-session-token')
+  })
+
   it('returns an explicit expired-session error before making a request', async () => {
     state.token = null
     const fetchMock = vi.fn()

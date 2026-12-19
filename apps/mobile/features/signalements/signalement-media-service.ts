@@ -1,6 +1,7 @@
 import * as ImagePicker from 'expo-image-picker'
 import { getAuthenticatedSupabaseClient, getClerkSupabaseAccessToken } from '../../shared/lib/supabase'
 import { getMobileApiBaseUrl } from '../../shared/lib/mobile-environment'
+import { mobileRequestHeaders } from '../../shared/lib/mobile-api-client'
 
 export type MobilePickedPhoto = ImagePicker.ImagePickerAsset
 export type MobileMediaItem = { id: string; originalName: string; signedUrl: string; uploadState: string }
@@ -10,7 +11,7 @@ async function authorizedFetch(path: string, init: RequestInit = {}) {
   if (!token) { const error = new Error('Session Clerk expirée ou indisponible.'); (error as Error & { status?: number }).status = 401; throw error }
   const origin = getMobileApiBaseUrl()
   if (!origin) throw new Error('URL du site web absente.')
-  const response = await fetch(`${origin}${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers ?? {}) } })
+  const response = await fetch(`${origin}${path}`, { ...init, headers: mobileRequestHeaders(token, init.headers) })
   const body = await response.json().catch(() => null) as { error?: string; items?: MobileMediaItem[]; intent?: { mediaId: string; bucket: string; path: string; token: string; uploadState: 'pending' | 'ready' } } | null
   if (!response.ok) { const error = new Error(body?.error ?? 'La preuve photo est indisponible.'); (error as Error & { status?: number }).status = response.status; throw error }
   return { body, token }

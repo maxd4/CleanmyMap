@@ -36,6 +36,58 @@ Une revue ponctuelle des `no-thenable` Web montre des chaînes de requêtes simu
 - **Biome — NE_PAS_ADOPTER** comme gate de remplacement. Le profil recommandé génère une dette importante et la couverture des règles React Compiler, Next et SonarJS reste insuffisamment établie.
 - **Oxfmt — EXPÉRIMENTER_PLUS**. Le contrôle TSX avec la feuille Tailwind v4 fonctionne sur la sonde. Le volume de différences de formatage justifie une revue séparée avant toute adoption.
 
+## Triage Oxlint typé
+
+Le contrôle a été répété en lecture seule avec Oxlint 1.98.0 et
+oxlint-tsgolint 7.1.2000, sur les mêmes extensions et par blocs que le
+benchmark. Mobile utilise les règles par défaut, les extensions React, Next et
+import et les règles typées de promesses et de boucle. Les nombres ci-dessous
+comptent les diagnostics par règle, y compris les diagnostics qui se recouvrent.
+Le checkout peut évoluer pendant la mesure.
+
+| Mobile, règle | Avant | Après | Classement et justification |
+| --- | ---: | ---: | --- |
+| `typescript/no-floating-promises` | 38 | 38 | FAUX_POSITIF_DOCUMENTÉ · appels d’enregistrement de tests `node:test` dans des fichiers `.test.mjs` ; le runner gère leur exécution. |
+| `typescript/no-misused-spread` | 2 | 0 | VRAI_BUG_CORRIGÉ · `HeadersInit` accepte aussi des objets `Headers` et des listes de paires ; fusion via `Headers` en conservant les valeurs par défaut et les surcharges. |
+| `unicorn/no-useless-fallback-in-spread` | 3 | 1 | VRAI_BUG_CORRIGÉ pour les deux fusions HTTP ci-dessus ; DIVERGENCE_STYLE_DIFFÉRÉE pour le repli de configuration Expo. |
+| `typescript/no-meaningless-void-operator` | 32 | 32 | DIVERGENCE_STYLE_DIFFÉRÉE · marqueurs sur des callbacks ou des promesses déjà traitées ; une erreur de démarrage GPS précédemment ignorée est désormais signalée à l’utilisateur. |
+| `typescript/no-base-to-string` | 3 | 3 | FAUX_POSITIF_DOCUMENTÉ pour les identifiants UUID renvoyés par la RPC et les libellés de repli ; le type générique de la réponse ne décrit pas ces champs. |
+| `typescript/no-redundant-type-constituents` | 4 | 4 | DIVERGENCE_STYLE_DIFFÉRÉE · unions contenant `string`, conservées pour rendre les valeurs connues visibles dans le contrat. |
+| `typescript/unbound-method` | 1 | 1 | FAUX_POSITIF_DOCUMENTÉ · `randomUUID` est appelé avec `globalThis.crypto` comme récepteur via `call`. |
+| `unicorn/no-thenable` | 1 | 1 | FAUX_POSITIF_DOCUMENTÉ · double de requête Supabase intentionnellement assimilable à une promesse. |
+| `next/no-assign-module-variable` | 1 | 1 | FAUX_POSITIF_DOCUMENTÉ · variable locale de test, sans réaffectation du module CommonJS. |
+| `unicorn/prefer-string-starts-ends-with` | 1 | 1 | DIVERGENCE_STYLE_DIFFÉRÉE · expression régulière de suffixe équivalente à une vérification de fin de chaîne. |
+| **Total Mobile** | **86** | **82** | 38 erreurs et 48 avertissements avant, 38 erreurs et 44 avertissements après, sur 130 fichiers. |
+
+Les tests ciblés couvrent les différentes formes de `HeadersInit` et le rejet
+du démarrage GPS. Les erreurs `node:test` restantes nécessitent un profil qui
+distingue l’enregistrement des tests du code applicatif avant une éventuelle
+activation bloquante.
+
+Sur Web, le profil désactive les autres règles et active uniquement les trois
+règles typées ci-dessous. Le passage porte sur 5 314 fichiers du checkout.
+
+| Web, règle | Avant | Après |
+| --- | ---: | ---: |
+| `typescript/no-floating-promises` | 0 | 0 |
+| `typescript/no-misused-promises` | 0 | 0 |
+| `typescript/await-thenable` | 0 | 0 |
+
+Les 980 avertissements du profil Web général du benchmark restent hors de ce
+triage. Ils comprennent notamment 402 `no-base-to-string`, 117 `unbound-method`
+et 108 `no-thenable`. Leur gravité et les contrats de test doivent être examinés
+avant toute promotion.
+
+### Décision d’outillage
+
+- **ESLint** reste bloquant avec les configurations et seuils existants.
+- **Oxlint** est recommandé en complément typé, à câbler ultérieurement en
+  SARIF ou dans `audit:quality`. Les règles `no-misused-spread` et les trois
+  règles de promesses Web sont des candidates à un profil ciblé. Le traitement
+  des fichiers de tests et la revue des divergences Mobile précèdent un gate.
+- **Biome** n’est pas retenu comme remplacement. **Oxfmt** reste différé dans
+  l’attente d’une revue du formatage.
+
 ## Reproduction
 
 Installer les outils dans un répertoire temporaire extérieur au dépôt avec `npm install --prefix <répertoire> --no-save --no-package-lock --ignore-scripts oxlint@1.98.0 @biomejs/biome@2.6.11 oxfmt@0.83.0 oxlint-tsgolint@7.1.2000`. Depuis la racine, lancer `node scripts/benchmarks/lint-tool-comparison.mjs --tools-dir=<chemin-absolu> --scope=both`. Les options `web` et `mobile` limitent le périmètre. La sortie JSON contient les décomptes, les exemples et les correspondances. `--inventory-only` produit uniquement l’inventaire. Le script écrit ses configurations temporaires hors du dépôt et les supprime à la fin.

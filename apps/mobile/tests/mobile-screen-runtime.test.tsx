@@ -235,6 +235,19 @@ describe('mobile native shell runtime', () => {
     vi.unstubAllEnvs()
   })
 
+  it('reports a rejected mission start from the action button', async () => {
+    const start = vi.fn(async () => { throw new Error('GPS unavailable') })
+    let renderer!: TestRenderer.ReactTestRenderer
+    await act(async () => {
+      renderer = TestRenderer.create(<MobileShell onSignOut={vi.fn()} onSessionExpired={vi.fn()} onStartActivity={start} />)
+    })
+    const button = renderer.root.findAllByProps({ testID: 'mobile-action-start' })[0]
+    await act(async () => { await callTestHandler(button, 'onPress'); await Promise.resolve(); await Promise.resolve() })
+    expect(start).toHaveBeenCalledOnce()
+    expect(state.alert).toHaveBeenCalledWith('Suivi GPS impossible', 'La mission n’a pas pu démarrer. Réessayez.')
+    act(() => renderer.unmount())
+  })
+
   it('renders the three accessible primary destinations and account sections', async () => {
     const renderer = await renderShell()
     const tabs = renderer.root.findAllByProps({ accessibilityRole: 'tab' })
