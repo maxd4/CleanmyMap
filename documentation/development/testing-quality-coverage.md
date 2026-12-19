@@ -96,6 +96,23 @@ artificiels, mocks neutralisant le comportement contrôlé, assertions
 tautologiques ou faibles, et changements opportunistes des cibles nominales,
 baselines, exclusions ou dénominateurs sont interdits.
 
+### Restitution des mesures de couverture
+
+Mesurer et vérifier chaque fichier du périmètre sur toutes les métriques
+applicables. Dans le compte rendu, indiquer uniquement le nombre de fichiers
+conformes à toutes leurs cibles nominales idéales sur le nombre de fichiers
+du périmètre, par exemple `N/M fichiers conformes aux cibles idéales`. Omettre
+ces fichiers du tableau détaillé, tout en conservant les mesures et leurs
+preuves dans les rapports de validation.
+
+Réserver le tableau détaillé aux fichiers sous au moins une cible nominale,
+en erreur ou non mesurés. Pour chacun, indiquer les numérateurs, dénominateurs,
+pourcentages et écarts disponibles, ainsi que le statut et la cause des données
+manquantes. Une tolérance de gate ne rend pas un fichier conforme à sa cible
+idéale. Une métrique non applicable doit être justifiée par la preuve de mesure.
+Cette présentation ne modifie aucun seuil, baseline, exclusion ni contrôle de
+réception.
+
 ### Regroupement des correctifs de couverture après revue
 
 La mesure et les objectifs restent appliqués à chaque fichier créé ou modifié,

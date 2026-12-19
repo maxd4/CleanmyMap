@@ -73,6 +73,8 @@ gabarit de passation ci-dessous.
 Pour les validations et la réception runtime, suivre
 [testing-quality-coverage.md](documentation/development/testing-quality-coverage.md) et
 [TESTING.md](documentation/development/TESTING.md) .
+Pour les bilans, appliquer la règle de
+[restitution des mesures de couverture](documentation/development/testing-quality-coverage.md#restitution-des-mesures-de-couverture).
 
 ## Produit, sécurité et documentation
 

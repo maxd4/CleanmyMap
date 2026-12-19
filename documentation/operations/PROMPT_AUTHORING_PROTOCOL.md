@@ -83,6 +83,8 @@ Exemple pour une modification documentaire préparée dans l'index
 
 Pour les correctifs de couverture du rôle 2, suivre la
 [règle canonique de regroupement](../development/testing-quality-coverage.md#regroupement-des-correctifs-de-couverture-après-revue).
+Pour les bilans, suivre la
+[règle de restitution des mesures](../development/testing-quality-coverage.md#restitution-des-mesures-de-couverture).
 Réutiliser l'identifiant canonique du lot ou celui explicitement attribué.
 Ne pas créer de sous-identifiant présenté comme un lot du backlog.
 
