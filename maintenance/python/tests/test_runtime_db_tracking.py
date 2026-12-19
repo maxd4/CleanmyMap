@@ -44,3 +44,21 @@ def test_find_blocked_runtime_db_files_detects_tracked_db(
     assert "data/cleanmymap.db" in blocked
     assert "runtime/local.db" in blocked
     assert all(not path.endswith("runtime_seed_anonymized.json") for path in blocked)
+
+
+@pytest.mark.parametrize(
+    ("tracked", "expected_code", "message"),
+    [
+        (["data/seed/reference.sqlite", "src/app.py"], 0, "OK"),
+        (["runtime/local.db-wal", "archive/old.sqlite3"], 1, "ERROR"),
+    ],
+)
+def test_cli_reports_blocked_files(
+    monkeypatch, tmp_path, capsys, tracked, expected_code, message
+):
+    monkeypatch.setattr(runtime_check, "_tracked_files", lambda _root: tracked)
+    assert runtime_check.main(["--root", str(tmp_path)]) == expected_code
+    output = capsys.readouterr().out
+    assert message in output
+    if expected_code:
+        assert all(path in output for path in tracked)
