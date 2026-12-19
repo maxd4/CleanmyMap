@@ -127,7 +127,7 @@ export function exactQualityEvidence(root, file, sha, { mutation = false } = {})
   return { measurementStatus: "MEASURED", sourceSha, report };
 }
 
-export function createQualityProducers({ root, auditedSha, runId, options, legacy, repositoryViewFactory = createRepositoryView, documentationRunner = null }) {
+export function createQualityProducers({ root, auditedSha, runId, options, legacy, repositoryViewFactory = createRepositoryView, documentationRunner = null, coverageDuplicationRunner = null }) {
   let view;
   let liveView;
   let selection;
@@ -146,6 +146,30 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
     const selected = () => new Set(getSelection().files);
     const report = (findings, extra = {}) => ({ status: "PASS", measurementStatus: "MEASURED", readProvenance: "COMMITTED_SNAPSHOT", findings, ...extra });
     if (id === "inventory") return { view: getView(), selection: getSelection(), measurementStatus: "MEASURED" };
+    if (id === "coverage-duplication" && options.measure) {
+      const selection = getSelection();
+      const boundedWeb = selection.targeted && selection.files.length > 0
+        && selection.files.every((file) => file.startsWith("apps/web/"));
+      if (!boundedWeb) {
+        const coverage = dependency("coverage");
+        const duplication = dependency("duplication");
+        if (!duplication?.results?.length) {
+          return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "DUPLICATION_MEASUREMENT_UNAVAILABLE" };
+        }
+        // An aggregate measurement may reuse evidence and measure duplication.
+        // It must never start an unbounded coverage campaign.
+        const runner = coverageDuplicationRunner ?? (await import("./coverage-duplication-diagnostic.mjs")).runCoverageDuplicationDiagnostic;
+        const result = await runner({
+          root, auditedSha, scope: ["web", "mobile"].includes(options.scope) ? options.scope : "all",
+          ...(selection.targeted ? { files: selection.files, hasExplicitFiles: true } : {}),
+          measure: false, coverageRunner: () => coverage, duplicationRunner: () => duplication,
+        });
+        const measurementStatus = result.measurementStatus === "MIXED" ? "PARTIAL"
+          : result.measurementStatus === "MEASUREMENT_FAILED" ? "NOT_MEASURED"
+            : result.measurementStatus === "MEASURED_NOT_RATCHETED" ? "MEASURED" : result.measurementStatus;
+        return { ...result, measurementStatus, executionStatus: result.error ? "FAIL" : "PASS", policyScope: "repository" };
+      }
+    }
     if (id === "import-graph") {
       const graph = buildArchitectureImportGraph({ root, ref: auditedSha, source: "git-ref", view: getView() });
       return { graph, measurementStatus: graph.provenance?.verified ? "MEASURED" : "PARTIAL" };

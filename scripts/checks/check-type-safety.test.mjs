@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { ESLint } from "eslint";
 
-import { analyzeTypeSafetySources } from "./check-type-safety.mjs";
+import { analyzeTypeSafetySources, runTypeSafetyAudit } from "./check-type-safety.mjs";
 
 function fixtureProject() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-type-safety-"));
@@ -82,6 +85,111 @@ function fixtureWorkspaceRoot(project, typescriptVersion) {
   fs.writeFileSync(path.join(typescriptPackageRoot, "package.json"), JSON.stringify({ version: typescriptVersion }), "utf8");
   return workspaceRoot;
 }
+
+test("bounded Web batches preserve typed findings, exceptions and coverage", async () => {
+  const project = fixtureProject();
+  try {
+    const secondPath = path.join(project.root, "second.ts");
+    const secondSource = "export function unsafe(value: any): string { value.member(); return value; }\n";
+    fs.writeFileSync(secondPath, secondSource);
+    fs.writeFileSync(path.join(project.root, "tsconfig.json"), JSON.stringify({
+      compilerOptions: { strict: true, target: "ES2022", module: "ESNext", moduleResolution: "Bundler", noEmit: true },
+      include: ["*.ts"],
+    }));
+    const input = {
+      root: project.root,
+      files: [fixtureFile(project, "web"), {
+        path: "second.ts", absolutePath: secondPath, source: secondSource, workspace: "web", fixture: true,
+      }],
+      projects: [{
+        workspace: "web", workspaceRoot: process.cwd(), eslintCwd: project.root,
+        tsconfigPath: path.join(project.root, "tsconfig.json"),
+        ruleIds: ["@typescript-eslint/no-floating-promises", "@typescript-eslint/no-misused-promises",
+          "@typescript-eslint/no-unsafe-assignment", "@typescript-eslint/no-unsafe-member-access",
+          "@typescript-eslint/no-unsafe-call", "@typescript-eslint/no-unsafe-return"],
+      }],
+    };
+    const reference = await analyzeTypeSafetySources({ ...input, eslintFactory: (options) => new ESLint(options) });
+    const bounded = await analyzeTypeSafetySources({ ...input, webBatchSize: 1 });
+    for (const key of ["status", "findings", "exceptions", "diagnostics", "coverage"]) {
+      assert.deepEqual(bounded[key], reference[key], key);
+    }
+    assert.ok(bounded.findings.some((finding) => finding.file === "second.ts" && finding.ruleId === "@typescript-eslint/no-unsafe-call"));
+    await assert.rejects(analyzeTypeSafetySources({ ...input, webBatchSize: 0 }), /positive integer/);
+  } finally {
+    fs.rmSync(project.root, { recursive: true, force: true });
+  }
+});
+
+test("inventory measures tracked and untracked sources and reports an unavailable workspace", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "type-safety-inventory-"));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+  const git = (...args) => execFileSync("git", args, { cwd: root, env, stdio: "pipe" });
+  try {
+    git("init");
+    const web = path.join(root, "apps/web");
+    fs.mkdirSync(path.join(web, "node_modules/typescript"), { recursive: true });
+    fs.writeFileSync(path.join(web, "node_modules/typescript/package.json"), '{"version":"5.9.3"}');
+    fs.mkdirSync(path.join(web, "src"), { recursive: true });
+    fs.writeFileSync(path.join(web, "tsconfig.json"), JSON.stringify({
+      compilerOptions: { strict: true, target: "ES2022", module: "ESNext" }, include: ["src/*.ts"],
+    }));
+    fs.writeFileSync(path.join(web, "src/tracked.ts"), "export const tracked = 1;\n");
+    fs.writeFileSync(path.join(web, "src/new.ts"), "export const value: any = 1;\n");
+    fs.writeFileSync(path.join(root, ".gitignore"), "node_modules/\n");
+    git("add", "apps/web/src/tracked.ts");
+    fs.mkdirSync(path.join(root, "apps/mobile"), { recursive: true });
+    fs.writeFileSync(path.join(root, "apps/mobile/unsupported.ts"), "export const value = 1;\n");
+    const report = await runTypeSafetyAudit({ root });
+    assert.equal(report.status, "FAIL");
+    assert.equal(report.summary.filesMeasured, 2);
+    assert.ok(report.diagnostics.some((entry) => entry.code === "UNSUPPORTED_TYPESCRIPT_VERSION"));
+    const webReport = await runTypeSafetyAudit({ root, scope: "web" });
+    assert.equal(webReport.status, "PASS");
+    const cli = execFileSync(process.execPath, [
+      fileURLToPath(new URL("./check-type-safety.mjs", import.meta.url)), "--scope=web",
+    ], { cwd: root, env, encoding: "utf8" });
+    assert.match(cli, /2\/2 files typed/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a failed isolated Web worker propagates its error", async () => {
+  const project = fixtureProject();
+  try {
+    await assert.rejects(analyzeTypeSafetySources({
+      root: project.root, files: [fixtureFile(project, "web")],
+      projects: [{
+        workspace: "web", workspaceRoot: process.cwd(), ignorePatterns: { length: 1 },
+        tsconfigPath: path.join(project.root, "tsconfig.json"), ruleIds: ["@typescript-eslint/no-floating-promises"],
+      }],
+    }), /Typed lint worker failed/);
+  } finally {
+    fs.rmSync(project.root, { recursive: true, force: true });
+  }
+});
+
+test("an unparseable source cannot receive a documented fire-and-forget exception", async () => {
+  const project = fixtureProject();
+  try {
+    const report = await analyzeTypeSafetySources({
+      root: project.root,
+      files: [{ ...fixtureFile(project), source: "const = ;" }],
+      projects: [{
+        workspace: "mobile", workspaceRoot: process.cwd(), tsconfigPath: path.join(project.root, "tsconfig.json"),
+        ruleIds: ["@typescript-eslint/no-floating-promises"],
+      }],
+      eslintFactory: () => ({ lintText: async () => [{ messages: [{
+        ruleId: "@typescript-eslint/no-floating-promises", line: 1, column: 1, severity: 1, message: "floating",
+      }] }] }),
+    });
+    assert.equal(report.findings.length, 1);
+    assert.equal(report.exceptions.length, 0);
+  } finally {
+    fs.rmSync(project.root, { recursive: true, force: true });
+  }
+});
 
 test("détecte TYPE_SAFETY et ASYNC_SAFETY sans confondre une promesse attendue", async () => {
   const project = fixtureProject();

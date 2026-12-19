@@ -19,6 +19,93 @@ const expected = {
   ui: ["complexity", "maintainability", "ui-density"],
 };
 
+test("all --measure reuses coverage and duplication without starting a full coverage campaign", async () => {
+  const options = parseQualitySelectors(["--measure"], "all");
+  const coverage = { measurementStatus: "MIXED", scopes: [] };
+  const duplication = { results: [{ scopeName: "runtime" }] };
+  const results = new Map([["coverage", coverage], ["duplication", duplication]]);
+  let calls = 0;
+  const execute = createQualityProducers({
+    root: process.cwd(), auditedSha: "a".repeat(40), options,
+    repositoryViewFactory: () => ({ listFiles: () => ["apps/web/src/example.ts"] }),
+    legacy: () => { throw new Error("Unbounded legacy measurement must not run"); },
+    coverageDuplicationRunner: (settings) => {
+      calls++;
+      assert.equal(settings.measure, false);
+      assert.equal(settings.coverageRunner(), coverage);
+      assert.equal(settings.duplicationRunner(), duplication);
+      return { status: "PARTIAL", measurementStatus: "MIXED" };
+    },
+  });
+  const result = await execute("coverage-duplication", { results });
+  assert.equal(calls, 1);
+  assert.equal(result.measurementStatus, "PARTIAL");
+  results.set("duplication", { results: [] });
+  assert.equal((await execute("coverage-duplication", { results })).measurementStatus, "NOT_MEASURED");
+  assert.equal(calls, 1);
+});
+
+test("aggregate measurement preserves evidence status and delegates bounded Web selection", async () => {
+  const options = parseQualitySelectors(["--measure"], "all");
+  const results = new Map([
+    ["coverage", { measurementStatus: "MEASURED" }],
+    ["duplication", { results: [{ scopeName: "runtime" }] }],
+  ]);
+  let response;
+  const execute = createQualityProducers({
+    root: process.cwd(), auditedSha: "a".repeat(40), options,
+    repositoryViewFactory: () => ({ listFiles: () => ["scripts/example.mjs"] }),
+    legacy: () => { throw new Error("Unexpected legacy call"); },
+    coverageDuplicationRunner: () => response,
+  });
+  for (const [status, expected, execution] of [
+    ["MEASURED_NOT_RATCHETED", "MEASURED", "PASS"],
+    ["MEASUREMENT_FAILED", "NOT_MEASURED", "FAIL"],
+  ]) {
+    response = { measurementStatus: status, ...(execution === "FAIL" ? { error: "measurement failed" } : {}) };
+    const result = await execute("coverage-duplication", { results });
+    assert.equal(result.measurementStatus, expected);
+    assert.equal(result.executionStatus, execution);
+  }
+
+  const file = "apps/web/src/lib/environmental-impact-estimator/cleanmymap-request-usage.ts";
+  const webOptions = parseQualitySelectors(["--measure", "--files=" + file], "coverage-duplication");
+  const delegated = createQualityProducers({
+    root: process.cwd(), auditedSha: "a".repeat(40), options: webOptions,
+    legacy: (id) => ({ id, bounded: true }),
+    coverageDuplicationRunner: () => { throw new Error("Bounded Web measurement must use its dedicated path"); },
+  });
+  assert.deepEqual(await delegated("coverage-duplication", { results }), { id: "coverage-duplication", bounded: true });
+});
+
+test("targeted type safety excludes non-TypeScript files", async () => {
+  const result = await runSelectedQualityAnalysis("type-safety", {
+    root: process.cwd(), files: ["scripts/example.mjs", "documentation/example.md"],
+  });
+  assert.equal(result.measurementStatus, "EXCLUDED_JUSTIFIED");
+  assert.equal(result.reason, "NO_APPLICABLE_SOURCE_FILES");
+});
+
+test("targeted type safety retains the selected source and its workspace", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-type-selection-"));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+  const git = (...args) => execFileSync("git", args, { cwd: root, env, stdio: "pipe" });
+  try {
+    git("init");
+    const file = "apps/web/src/example.ts";
+    fs.mkdirSync(path.join(root, "apps/web/src"), { recursive: true });
+    fs.writeFileSync(path.join(root, file), "export const example = 1;\n");
+    git("add", file);
+    git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "fixture");
+    const result = await runSelectedQualityAnalysis("type-safety", { root, files: [file, "scripts/ignored.mjs"] });
+    assert.equal(result.summary.filesInScope, 1);
+    assert.deepEqual(result.coverage[0].scopedFilePaths, [file]);
+    assert.equal(result.coverage[0].workspace, "web");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("all derives from every general public producer, including future registrations", () => {
   const all = planQualityAudit("all");
   assert.deepEqual(new Set(all.requested), new Set(Object.values(QUALITY_CATALOG).filter((entry) => entry.general && !entry.internal).map((entry) => entry.id)));
