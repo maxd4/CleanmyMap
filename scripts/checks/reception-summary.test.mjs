@@ -81,18 +81,23 @@ test("reception compares declared coverage with the actual per-scope summaries",
     }
     const declared = files.map(([file, runtime]) => ({ path: file, runtime, instrumentable: true, coverage: structuredClone(coverage) }));
     declared[3].coverage = { state: "MEASURED", lines: { covered: 2, total: 2 }, branches: metric };
+    const verifiedScopes = new Set();
     const check = (verified = true) => {
       write("report.json", JSON.stringify({ auditedSha: sha, measurementStatus: "MEASURED", files: declared }));
       return runReceptionCheck({
         repositoryRoot: root, argv: [`--base-ref=${base}`, "--coverage-duplication-report=report.json"],
         // Stub the publication verifier at its boundary; read the actual fixture summaries
         // independently of the declarations being checked.
-        validateCovProof: ({ scope, candidateSha }) => verified && candidateSha === sha
-          ? { status: "PASS", root, metricsByFile: readSummaryMetricsByFile(root, scope) }
-          : { status: "UNVERIFIED", root },
+        validateCovProof: ({ scope, candidateSha }) => {
+          verifiedScopes.add(scope);
+          return verified && candidateSha === sha
+            ? { status: "PASS", root, metricsByFile: readSummaryMetricsByFile(root, scope) }
+            : { status: "UNVERIFIED", root };
+        },
       }).result;
     };
     const valid = check();
+    assert.deepEqual([...verifiedScopes].sort(), ["mobile", "node", "python", "web"]);
     assert.ok(!valid.blockingReasons.includes("COVERAGE_METRICS_TAMPERED"));
     assert.ok(!valid.blockingReasons.includes("COVERAGE_EVIDENCE_UNVERIFIED"));
     assert.ok(check(false).blockingReasons.includes("COVERAGE_EVIDENCE_UNVERIFIED"));

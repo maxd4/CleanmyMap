@@ -497,6 +497,31 @@ function fullValidationRecoveryPath(lockPath) {
 }
 
 function reclaimStaleFullValidationLock(lockPath, expected) {
+  // Serialize reclaimers before inspecting or moving the lock. A second
+  // reclaimer must never rename a new owner's lock after the stale one moved.
+  const guardPath = `${lockPath}.reclaiming`;
+  let guard;
+  try {
+    guard = fs.openSync(guardPath, "wx");
+  } catch (error) {
+    if (error?.code === "EEXIST") throw new Error("Récupération concurrente du verrou FULL; récupération refusée.");
+    throw error;
+  }
+  try {
+    const current = readFullValidationLock(lockPath);
+    if (!current) return false;
+    if (current.executionId !== expected.executionId || current.pid !== expected.pid
+      || current.candidateSha !== expected.candidateSha || isProcessAlive(current.pid)) {
+      throw new Error("Identité du verrou FULL incertaine; récupération refusée.");
+    }
+    return moveStaleFullValidationLock(lockPath, expected);
+  } finally {
+    fs.closeSync(guard);
+    removePathWithRetry(guardPath);
+  }
+}
+
+function moveStaleFullValidationLock(lockPath, expected) {
   const recoveryPath = fullValidationRecoveryPath(lockPath);
   try {
     fs.renameSync(lockPath, recoveryPath);

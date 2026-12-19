@@ -47,29 +47,37 @@ function runConcurrentOwner(root) {
   const moduleUrl = pathToFileURL(path.resolve("scripts/ci/validation-evidence.mjs")).href;
   const source = `
     import { acquireFullValidationLock } from ${JSON.stringify(moduleUrl)};
+    process.send("ready");
+    await new Promise((resolve) => process.once("message", resolve));
     try {
       const release = acquireFullValidationLock({ repositoryRoot: ${JSON.stringify(root)}, candidateSha: ${JSON.stringify(candidateSha)} });
       process.stdout.write("OWNER\\n");
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await new Promise((resolve) => process.once("message", resolve));
       release();
-      process.exit(0);
+      process.disconnect();
     } catch (error) {
       process.stderr.write(String(error?.message ?? error));
-      process.exit(1);
+      process.exitCode = 1;
+      process.disconnect();
     }
   `;
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["--input-type=module", "-e", source], {
-      cwd: process.cwd(),
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (chunk) => { stdout += chunk; });
-    child.stderr.on("data", (chunk) => { stderr += chunk; });
+  const child = spawn(process.execPath, ["--input-type=module", "-e", source], {
+    cwd: process.cwd(), stdio: ["ignore", "pipe", "pipe", "ipc"],
+  });
+  let stdout = "";
+  let stderr = "";
+  child.stdout.on("data", (chunk) => { stdout += chunk; });
+  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  const ready = new Promise((resolve, reject) => {
+    child.once("message", resolve);
+    child.once("close", () => reject(new Error(`Worker closed before ready: ${stderr}`)));
+    child.once("error", reject);
+  });
+  const done = new Promise((resolve, reject) => {
     child.once("error", reject);
     child.once("close", (code, signal) => resolve({ code, signal, stdout, stderr }));
   });
+  return { child, ready, done };
 }
 
 test("GitHub checkout evidence binds the requested SHA and Git tree to clean tracked files", () => {
@@ -115,23 +123,48 @@ test("refuses to recover an existing FULL lock that is still uninitialized", () 
   }
 });
 
-test("atomically reclaims a stale FULL lock so concurrent recovery has one owner", async () => {
+test("atomically reclaims a stale FULL lock so concurrent recovery has one owner", { timeout: 15000 }, async () => {
   const root = makeRoot();
+  const workers = [];
   try {
     writeStaleLock(root);
-    const results = await Promise.all([
-      runConcurrentOwner(root),
-      runConcurrentOwner(root),
-    ]);
+    workers.push(runConcurrentOwner(root), runConcurrentOwner(root));
+    await Promise.all(workers.map(({ ready }) => ready));
+    for (const { child } of workers) child.send("start");
+    // Keep the winner alive until the competing process has refused the lock.
+    await Promise.race(workers.map(({ done }) => done));
+    for (const { child } of workers) if (child.connected) child.send("release");
+    const results = await Promise.all(workers.map(({ done }) => done));
 
     assert.equal(results.filter((result) => result.code === 0).length, 1);
     assert.equal(results.filter((result) => result.code === 1).length, 1);
     assert.match(
       results.find((result) => result.code === 1)?.stderr ?? "",
-      /Un seul FULL|récupération concurrente|[Vv]errou FULL existant/,
+      /Un seul FULL|[Rr]écupération concurrente|[Vv]errou FULL existant|Identité du verrou FULL incertaine/,
     );
     assert.equal(fs.existsSync(lockPath(root)), false);
   } finally {
+    for (const { child } of workers) if (child.exitCode === null && child.signalCode === null) child.kill();
+    removePathWithRetry(root, { recursive: true });
+  }
+});
+
+test("does not move a live lock substituted before stale-lock recovery", (context) => {
+  const root = makeRoot();
+  const openSync = fs.openSync;
+  try {
+    writeStaleLock(root);
+    const live = { ...JSON.parse(fs.readFileSync(lockPath(root), "utf8")),
+      executionId: "live-execution", pid: process.pid };
+    context.mock.method(fs, "openSync", (file, ...args) => {
+      if (file === `${lockPath(root)}.reclaiming`) fs.writeFileSync(lockPath(root), JSON.stringify(live));
+      return openSync(file, ...args);
+    });
+    assert.throws(() => acquireFullValidationLock({ repositoryRoot: root, candidateSha }),
+      /Identité du verrou FULL incertaine; récupération refusée/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(lockPath(root), "utf8")), live);
+  } finally {
+    context.mock.restoreAll();
     removePathWithRetry(root, { recursive: true });
   }
 });
