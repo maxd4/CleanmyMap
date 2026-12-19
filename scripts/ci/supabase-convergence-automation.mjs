@@ -9,6 +9,7 @@ import { buildSensitiveExpectedDigests, readLocalMigrations, runPreflight } from
 import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
 import { flattenEvidenceSources } from "./supabase-sql-proof-lifecycle.mjs";
 import { inspectVercelProjectCompatibility } from "./deploy-validation.mjs";
+import { sqlProofInputsDigest, sqlProofKeyFromLog, sqlProofKeyFromTitle, sqlProofObligationKey } from "./sql-proof-obligations.mjs";
 
 const REPOSITORY = "maxd4/CleanMyMap";
 const PROJECT = "trktzkgujgpgsgkoyndn";
@@ -31,7 +32,7 @@ function gh(args) {
 
 function runs(workflow) {
   return JSON.parse(gh(["run", "list", "--workflow", workflow, "--branch", "main", "--limit", "20",
-    "--json", "databaseId,headSha,headBranch,status,conclusion,createdAt,event"]));
+    "--json", "databaseId,headSha,headBranch,status,conclusion,createdAt,event,displayTitle"]));
 }
 
 export function backupDecision(run, steps, now = Date.now()) {
@@ -177,20 +178,36 @@ export function requestProof(
   {
     listRuns = () => runs("supabase-sql-proof.yml"),
     dispatchWorkflow = (workflowArgs) => gh(workflowArgs),
+    inputsDigest,
+    describeRun = (run) => {
+      try {
+        const jobId = gh(["api", `repos/${REPOSITORY}/actions/runs/${run.databaseId}/jobs`,
+          "--jq", '.jobs[] | select(.name == "Plan proportionate SQL proof" and .conclusion == "success") | .id']);
+        if (!/^\d+$/.test(jobId)) return null;
+        const log = gh(["api", `repos/${REPOSITORY}/actions/jobs/${jobId}/logs`]);
+        return sqlProofKeyFromLog(log);
+      } catch {
+        return null;
+      }
+    },
   } = {},
 ) {
-  const history = listRuns();
-  if (history.some((run) => run.headSha === sha && run.status !== "completed")) return "WAITING_SQL_PROOF";
-  const previousDispatch = history.find((run) => run.headSha === sha && run.event === "workflow_dispatch" && run.status === "completed");
-  if (previousDispatch) throw new Error(`SQL_PROOF_FAILED_OR_INCOMPATIBLE_${previousDispatch.databaseId}`);
-  const previousFailedPush = history.find((run) =>
-    run.headSha === sha
-    && run.status === "completed"
-    && ["failure", "timed_out", "startup_failure", "action_required"].includes(run.conclusion));
-  if (previousFailedPush) throw new Error(`SQL_PROOF_FAILED_OR_INCOMPATIBLE_${previousFailedPush.databaseId}`);
   if (!targets?.length) throw new Error("SQL_PROOF_TARGETS_MISSING");
+  const key = sqlProofObligationKey({ targets, inputsDigest: inputsDigest ?? sqlProofInputsDigest(sha, targets) });
+  const history = listRuns();
+  const identical = history.filter((run) => {
+    const declared = sqlProofKeyFromTitle(run.displayTitle);
+    if (declared) return declared === key;
+    return run.headSha === sha && describeRun(run) === key;
+  });
+  if (identical.some((run) => run.status !== "completed")) return "WAITING_SQL_PROOF";
+  // findProof has already checked completed artifacts against the actual required inputs.
+  const previous = identical[0]?.status === "completed"
+    && ["failure", "timed_out", "startup_failure", "action_required"].includes(identical[0].conclusion)
+    ? identical[0] : null;
+  if (previous) throw new Error(`SQL_PROOF_CAUSAL_CORRECTION_REQUIRED_${previous.databaseId}`);
   dispatchWorkflow(["workflow", "run", "supabase-sql-proof.yml", "--ref", "main", "-f", "mode=complete-proof",
-    "-f", "validation_mode=DEVELOPMENT", "-f", `sql_targets=${targets.join(",")}`]);
+    "-f", "validation_mode=DEVELOPMENT", "-f", `sql_targets=${targets.join(",")}`, "-f", `obligation_key=${key}`]);
   return "REQUESTED_SQL_PROOF";
 }
 

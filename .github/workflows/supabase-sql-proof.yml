@@ -1,4 +1,5 @@
 name: supabase-sql-proof-ephemeral
+run-name: SQL proof [${{ inputs.obligation_key || 'automatic' }}]
 
 permissions: {}
 
@@ -9,6 +10,11 @@ concurrency:
 on:
   workflow_dispatch:
     inputs:
+      obligation_key:
+        description: "SHA-256 of the requested SQL obligations and candidate inputs"
+        required: false
+        type: string
+        default: ""
       mode:
         description: "Proof mode; isolation is read-only against Supabase and uses only an ephemeral runner database"
         required: true
@@ -97,13 +103,29 @@ jobs:
       - name: Select proportionate SQL proof plan
         id: select
         env:
+          OBLIGATION_KEY: ${{ inputs.obligation_key }}
+          CANDIDATE_SHA: ${{ github.sha }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_BEFORE: ${{ github.event.before }}
           EVENT_SHA: ${{ github.sha }}
           VALIDATION_MODE: ${{ inputs.validation_mode }}
           WORKFLOW_PROOF_MODE: ${{ inputs.mode }}
           TARGET_SQL_FILES: ${{ inputs.sql_targets }}
-        run: node scripts/ci/select-e2e-sql-plan.mjs
+        run: |
+          if [ -n "$OBLIGATION_KEY" ]; then
+            node --input-type=module -e 'import { sqlProofInputsDigest, sqlProofObligationKey } from "./scripts/ci/sql-proof-obligations.mjs"; const e = process.env; const targets = e.TARGET_SQL_FILES.split(","); const key = sqlProofObligationKey({ targets, mode: e.WORKFLOW_PROOF_MODE, validationMode: e.VALIDATION_MODE, inputsDigest: sqlProofInputsDigest(e.CANDIDATE_SHA, targets) }); if (key !== e.OBLIGATION_KEY) throw Error("SQL_PROOF_OBLIGATION_KEY_MISMATCH");'
+          fi
+          node scripts/ci/select-e2e-sql-plan.mjs
+
+      - name: Record selected SQL obligations
+        if: steps.select.outputs.sql_should_run == 'true' && steps.select.outputs.validate_all_sql != 'true' && steps.select.outputs.sql_proof_targets != ''
+        env:
+          CANDIDATE_SHA: ${{ github.sha }}
+          TARGET_SQL_FILES: ${{ steps.select.outputs.sql_proof_targets }}
+          VALIDATION_MODE: ${{ inputs.validation_mode || 'DEVELOPMENT' }}
+          WORKFLOW_PROOF_MODE: ${{ inputs.mode || 'complete-proof' }}
+        run: |
+          node --input-type=module -e 'import { sqlProofInputsDigest, sqlProofObligationKey } from "./scripts/ci/sql-proof-obligations.mjs"; const e = process.env; const targets = e.TARGET_SQL_FILES.split(","); console.log("SQL_PROOF_OBLIGATION: " + sqlProofObligationKey({ targets, mode: e.WORKFLOW_PROOF_MODE, validationMode: e.VALIDATION_MODE, inputsDigest: sqlProofInputsDigest(e.CANDIDATE_SHA, targets) }));'
 
   sql-proof:
     name: Replay and attest ephemeral SQL proof

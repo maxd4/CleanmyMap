@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import childProcess, { spawnSync } from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import test from "node:test";
+import { sqlProofInputsDigest, sqlProofKeyFromTitle, sqlProofObligationKey } from "./sql-proof-obligations.mjs";
+import { CANONICAL_PROOF_INPUTS } from "./supabase-sql-proof-lifecycle.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -272,27 +274,72 @@ test("verifyWebSnapshot rejects missing or non-matching snapshot SHAs cleanly", 
   }
 });
 
-test("requestProof avoids duplicate workflow_dispatch when push already runs or failed on the same SHA", () => {
+test("proof requests compare obligations, input digests and campaign state", () => {
   const sha = "a".repeat(40);
-  let dispatched = 0;
+  const inputsDigest = "b".repeat(64);
+  const key = sqlProofObligationKey({ targets: ["t1", "t2"], inputsDigest });
+  const title = "SQL proof [" + key + "]";
+  const run = { headSha: sha, displayTitle: title, databaseId: 10, status: "in_progress" };
+  const calls = [];
+  const options = (history, digest = inputsDigest) => ({
+    inputsDigest: digest, listRuns: () => history, describeRun: () => null, dispatchWorkflow: (args) => calls.push(args),
+  });
+  assert.equal(requestProof(sha, ["t2", "t1", "t1"], options([run])), "WAITING_SQL_PROOF");
+  assert.equal(calls.length, 0);
+  assert.throws(() => requestProof(sha, ["t1", "t2"], options([{ ...run, status: "completed", conclusion: "failure" }])), /CAUSAL_CORRECTION_REQUIRED_10/);
+  assert.equal(requestProof(sha, ["t1", "t2"], options([{ ...run, status: "completed", conclusion: "success" }])), "REQUESTED_SQL_PROOF");
+  assert.equal(requestProof(sha, ["t1", "t2"], options([{ ...run, status: "completed", conclusion: "cancelled" }])), "REQUESTED_SQL_PROOF");
+  assert.equal(requestProof(sha, ["t3"], options([run])), "REQUESTED_SQL_PROOF");
+  assert.equal(requestProof(sha, ["t1", "t2"], options([{ ...run, status: "completed", conclusion: "failure" }], "c".repeat(64))), "REQUESTED_SQL_PROOF");
+  assert.equal(requestProof(sha, ["t1"], options([{ headSha: sha, status: "completed", conclusion: "failure", event: "push" }])), "REQUESTED_SQL_PROOF");
+  assert.ok(calls[2].includes("sql_targets=t3"));
+  assert.ok(calls[2].some((arg) => arg.startsWith("obligation_key=")));
+});
 
-  assert.equal(requestProof(sha, ["t1"], {
-    listRuns: () => [{ headSha: sha, status: "in_progress", event: "push", databaseId: 10 }],
-    dispatchWorkflow: () => { dispatched += 1; },
-  }), "WAITING_SQL_PROOF");
-  assert.equal(dispatched, 0);
+test("SQL obligation fingerprints bind selected inputs and validation modes", () => {
+  const sha = "a".repeat(40);
+  const target = "apps/web/supabase/tests/example.pgtap.sql";
+  const paths = [...CANONICAL_PROOF_INPUTS, target, "apps/web/supabase/migrations/one.sql"];
+  const tree = paths.map((file) => "100644 blob abc\t" + file + "\n").join("");
+  const options = { dependencies: () => [], listTree: () => tree };
+  const digest = sqlProofInputsDigest(sha, [target], options);
+  const key = sqlProofObligationKey({ targets: [target], inputsDigest: digest });
+  assert.equal(sqlProofKeyFromTitle("SQL proof [" + key + "]"), key);
+  assert.equal(sqlProofKeyFromTitle("SQL proof [automatic]"), null);
+  assert.notEqual(key, sqlProofObligationKey({ targets: [target], inputsDigest: digest, validationMode: "FULL" }));
+  assert.notEqual(key, sqlProofObligationKey({ targets: [target], inputsDigest: digest, mode: "isolate-replay" }));
+  assert.notEqual(digest, sqlProofInputsDigest(sha, [target], { ...options, listTree: () => tree.replace("blob abc", "blob def") }));
+  assert.throws(() => sqlProofInputsDigest(sha, ["../outside"], options), /INPUTS_UNAVAILABLE/);
+  assert.throws(() => sqlProofInputsDigest(sha, [target], { ...options, listTree: () => "" }), /INPUTS_UNAVAILABLE/);
+});
 
-  assert.throws(() => requestProof(sha, ["t1"], {
-    listRuns: () => [{ headSha: sha, status: "completed", conclusion: "failure", event: "push", databaseId: 11 }],
-    dispatchWorkflow: () => { dispatched += 1; },
-  }), /SQL_PROOF_FAILED_OR_INCOMPATIBLE_11/);
-  assert.equal(dispatched, 0);
+test("SQL input fingerprints use the candidate Git objects and canonical dependency discovery", () => {
+  const sha = childProcess.execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const target = "apps/web/supabase/tests/action-accessibility-support.pgtap.sql";
+  assert.match(sqlProofInputsDigest(sha, [target]), /^[a-f0-9]{64}$/);
+});
 
-  assert.equal(requestProof(sha, ["t1"], {
-    listRuns: () => [{ headSha: sha, status: "completed", conclusion: "success", event: "push", databaseId: 12 }],
-    dispatchWorkflow: () => { dispatched += 1; },
-  }), "REQUESTED_SQL_PROOF");
-  assert.equal(dispatched, 1);
+test("automatic SQL campaigns are compared using the completed plan's recorded obligations", (t) => {
+  const sha = "a".repeat(40);
+  const inputsDigest = "b".repeat(64);
+  const key = sqlProofObligationKey({ targets: ["target"], inputsDigest });
+  let log = "SQL_PROOF_OBLIGATION: " + key;
+  const mocked = t.mock.method(childProcess, "spawnSync", (executable, args) => {
+    assert.equal(executable, "gh");
+    const stdout = args[1].endsWith("/jobs") ? "123" : log;
+    return { status: 0, stdout };
+  });
+  syncBuiltinESMExports();
+  try {
+    const options = { inputsDigest, listRuns: () => [{ headSha: sha, databaseId: 7, status: "in_progress", event: "push" }],
+      dispatchWorkflow: () => assert.fail("unexpected dispatch") };
+    assert.equal(requestProof(sha, ["target"], options), "WAITING_SQL_PROOF");
+    log = "SQL_PROOF_OBLIGATION: " + "c".repeat(64);
+    assert.equal(requestProof(sha, ["target"], { ...options, dispatchWorkflow: () => {} }), "REQUESTED_SQL_PROOF");
+  } finally {
+    mocked.mock.restore();
+    syncBuiltinESMExports();
+  }
 });
 
 test("proof discovery ignores unreadable artifacts and stops after exhausting successful runs", (t) => {
@@ -320,14 +367,10 @@ test("proof discovery ignores unreadable artifacts and stops after exhausting su
   assert.deepEqual(downloads, [3, 4]);
 });
 
-test("proof requests reject completed dispatches and missing targets without dispatching", () => {
-  const sha = "a".repeat(40);
+test("proof requests reject missing targets or unmeasurable inputs", () => {
   const dispatchWorkflow = () => assert.fail("unexpected workflow dispatch");
-  assert.throws(() => requestProof(sha, ["target"], {
-    listRuns: () => [{ headSha: sha, status: "completed", event: "workflow_dispatch", databaseId: 42 }],
-    dispatchWorkflow,
-  }), /SQL_PROOF_FAILED_OR_INCOMPATIBLE_42/);
-  assert.throws(() => requestProof(sha, [], { listRuns: () => [], dispatchWorkflow }), /SQL_PROOF_TARGETS_MISSING/);
+  assert.throws(() => requestProof("a".repeat(40), [], { inputsDigest: "b".repeat(64), listRuns: () => [], dispatchWorkflow }), /SQL_PROOF_TARGETS_MISSING/);
+  assert.throws(() => requestProof("a".repeat(40), ["target"], { inputsDigest: "UNAVAILABLE", listRuns: () => [], dispatchWorkflow }), /SQL_PROOF_INPUTS_UNAVAILABLE/);
 });
 
 test("convergence decisions distinguish wrong targets, pending work and mixed failures", () => {
@@ -448,7 +491,7 @@ test("default GitHub adapters list, inspect and request workflows through the ex
     assert.equal(ensureBackup(), "VERIFIED");
     backupRuns = [];
     assert.equal(ensureBackup(), "REQUESTED_BACKUP");
-    assert.equal(requestProof("a".repeat(40), ["target"]), "REQUESTED_SQL_PROOF");
+    assert.equal(requestProof("a".repeat(40), ["target"], { inputsDigest: "b".repeat(64) }), "REQUESTED_SQL_PROOF");
     const proof = findProof({ pending: ["m"] }, directory, {
       readMigrations: () => [{ id: "m", riskClass: "SENSITIVE" }],
       buildDigests: () => ({ digests: { input: "digest" }, missingFiles: [], missingProofDeclarations: [] }),

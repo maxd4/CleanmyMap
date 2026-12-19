@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { sqlProofKeyFromLog, sqlProofKeyFromTitle } from "../ci/sql-proof-obligations.mjs";
 
 const DEFAULT_WINDOW_DAYS = 30;
 const DEFAULT_GITHUB_LIMIT = 10;
@@ -241,15 +242,15 @@ function getGitHubRunJobs(repoFullName, runId) {
   const output = runCommand("gh", [
     "api",
     `repos/${repoFullName}/actions/runs/${runId}/jobs`,
-    "--jq",
-    ".jobs",
+    "--paginate", "--slurp",
   ], { allowFailure: true });
-  if (!output) return [];
+  if (!output) return null;
   try {
     const parsed = JSON.parse(output);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) && parsed.every((page) => Array.isArray(page?.jobs))
+      ? parsed.flatMap((page) => page.jobs) : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -269,19 +270,23 @@ export function separateQueueAndExecutionTimings(run, jobs = []) {
   const jobList = Array.isArray(jobs) ? jobs : [];
   if (jobList.length === 0) {
     return {
+      workflowToFirstJobMs: null,
       concurrencyWaitMs: null,
       runnerQueueMs: null,
       executionMs: null,
-      phaseBreakdownMs: { preparation: 0, validation: 0, closure: 0 },
-      cancelledJobs: 0,
+      executionWallMs: null,
+      phaseBreakdownMs: null,
+      cancelledJobs: null,
     };
   }
 
   let firstJobCreatedAt = Infinity;
-  let runnerQueueMs = 0;
-  let executionMs = 0;
+  let runnerQueueMs = null;
+  let executionMs = null;
+  let firstStart = Infinity;
+  let lastEnd = -Infinity;
   let cancelledJobs = 0;
-  const phaseBreakdownMs = { preparation: 0, validation: 0, closure: 0 };
+  let phaseBreakdownMs = null;
 
   for (const job of jobList) {
     if (job?.conclusion === "cancelled") cancelledJobs += 1;
@@ -293,29 +298,34 @@ export function separateQueueAndExecutionTimings(run, jobs = []) {
       firstJobCreatedAt = Math.min(firstJobCreatedAt, jobCreated);
     }
     if (Number.isFinite(jobCreated) && Number.isFinite(jobStarted) && jobStarted >= jobCreated) {
-      runnerQueueMs += jobStarted - jobCreated;
+      runnerQueueMs = (runnerQueueMs ?? 0) + jobStarted - jobCreated;
     }
     if (Number.isFinite(jobStarted) && Number.isFinite(jobCompleted) && jobCompleted >= jobStarted) {
-      executionMs += jobCompleted - jobStarted;
+      executionMs = (executionMs ?? 0) + jobCompleted - jobStarted;
+      firstStart = Math.min(firstStart, jobStarted);
+      lastEnd = Math.max(lastEnd, jobCompleted);
     }
     for (const step of job?.steps ?? []) {
       const stepStart = Date.parse(step?.started_at ?? "");
       const stepEnd = Date.parse(step?.completed_at ?? "");
       if (Number.isFinite(stepStart) && Number.isFinite(stepEnd) && stepEnd >= stepStart) {
         const phase = classifyJobStepPhase(step?.name);
+        phaseBreakdownMs ??= { preparation: 0, validation: 0, closure: 0 };
         phaseBreakdownMs[phase] += stepEnd - stepStart;
       }
     }
   }
 
-  const concurrencyWaitMs = Number.isFinite(runCreatedAt) && Number.isFinite(firstJobCreatedAt) && firstJobCreatedAt >= runCreatedAt
+  const workflowToFirstJobMs = Number.isFinite(runCreatedAt) && Number.isFinite(firstJobCreatedAt) && firstJobCreatedAt >= runCreatedAt
     ? firstJobCreatedAt - runCreatedAt
     : null;
 
   return {
-    concurrencyWaitMs,
+    workflowToFirstJobMs,
+    concurrencyWaitMs: null,
     runnerQueueMs,
     executionMs,
+    executionWallMs: Number.isFinite(firstStart) && Number.isFinite(lastEnd) ? lastEnd - firstStart : null,
     phaseBreakdownMs,
     cancelledJobs,
   };
@@ -325,7 +335,9 @@ export function detectRedundantRuns(runs = []) {
   const byWorkflowSha = new Map();
   for (const run of runs) {
     if (!run?.headSha) continue;
-    const key = `${run.workflowName ?? "unknown"}::${run.headSha}`;
+    const obligationKey = run.obligationKey ?? sqlProofKeyFromTitle(run.displayTitle);
+    if (!obligationKey) continue;
+    const key = `${run.workflowName ?? "unknown"}::${run.headSha}::${obligationKey}`;
     const list = byWorkflowSha.get(key) ?? [];
     list.push(run);
     byWorkflowSha.set(key, list);
@@ -334,7 +346,7 @@ export function detectRedundantRuns(runs = []) {
   for (const group of byWorkflowSha.values()) {
     if (group.length <= 1) continue;
     const sorted = [...group].sort((a, b) => Date.parse(a.createdAt ?? 0) - Date.parse(b.createdAt ?? 0));
-    const duplicateDurations = sorted.slice(1).map((r) => getDerivedRunDurationMs(r) ?? 0);
+    const duplicateDurations = sorted.slice(1).map((r) => getDerivedRunDurationMs(r));
     redundant.push({
       workflow: sorted[0].workflowName ?? "unknown",
       headSha: sorted[0].headSha,
@@ -342,7 +354,8 @@ export function detectRedundantRuns(runs = []) {
       events: sorted.map((r) => r.event ?? "unknown"),
       runIds: sorted.map((r) => String(r.databaseId ?? "")),
       conclusions: sorted.map((r) => r.conclusion ?? "pending"),
-      duplicateDurationMs: duplicateDurations.reduce((sum, v) => sum + v, 0),
+      duplicateDurationMs: duplicateDurations.every((duration) => duration !== null)
+        ? duplicateDurations.reduce((sum, v) => sum + v, 0) : null,
     });
   }
   return redundant.sort((a, b) => b.count - a.count || b.duplicateDurationMs - a.duplicateDurationMs);
@@ -363,18 +376,19 @@ export function summarizeCicdReliability(runsWithJobs, { githubLimit = null } = 
   let retriedRuns = 0;
   let incompleteRuns = 0;
 
-  for (const entry of runsWithJobs) {
+  const scopeKey = (entry, index) => `${entry.workflowName ?? "unknown"}::${entry.headSha ?? "unknown"}::${entry.obligationKey ?? sqlProofKeyFromTitle(entry.displayTitle) ?? `run-${entry.databaseId ?? index}`}`;
+  for (const [index, entry] of runsWithJobs.entries()) {
     if (Number(entry.attempt ?? 1) > 1) retriedRuns += 1;
     if (!entry.conclusion) incompleteRuns += 1;
-    const wfSha = `${entry.workflowName ?? "unknown"}::${entry.headSha ?? "unknown"}`;
+    const wfSha = scopeKey(entry, index);
     const list = shaConclusions.get(wfSha) ?? [];
     list.push(entry.conclusion ?? "pending");
     shaConclusions.set(wfSha, list);
   }
 
   const failureBreakdown = { CANCELLED: 0, INFRA_OR_TIMEOUT: 0, FLAKY_OR_INDETERMINATE: 0, REGRESSION_OR_PERSISTENT_FAIL: 0, INCOMPLETE_OR_PENDING: 0 };
-  for (const entry of runsWithJobs) {
-    const wfSha = `${entry.workflowName ?? "unknown"}::${entry.headSha ?? "unknown"}`;
+  for (const [index, entry] of runsWithJobs.entries()) {
+    const wfSha = scopeKey(entry, index);
     const cls = classifyRunFailure(entry.conclusion, entry.attempt, shaConclusions.get(wfSha) ?? []);
     if (cls !== "PASS") failureBreakdown[cls] = (failureBreakdown[cls] ?? 0) + 1;
 
@@ -424,7 +438,7 @@ export function summarizeCicdReliability(runsWithJobs, { githubLimit = null } = 
     .slice(0, 15);
 
   const truncated = githubLimit !== null && runsWithJobs.length >= githubLimit;
-  const jobsUnavailable = runsWithJobs.filter((r) => (r.jobs ?? []).length === 0).length;
+  const jobsUnavailable = runsWithJobs.filter((r) => r.jobsAvailable === false || (r.jobs ?? []).length === 0).length;
 
   return {
     retriedRuns,
@@ -441,7 +455,7 @@ export function summarizeCicdReliability(runsWithJobs, { githubLimit = null } = 
   };
 }
 
-function analyzeCacheLog(stdout) {
+export function analyzeCacheLog(stdout) {
   const lines = stdout.split(/\r?\n/);
   let hitCount = 0;
   let missCount = 0;
@@ -474,6 +488,7 @@ function analyzeCacheLog(stdout) {
 function getGitHubArtifactsSummary(repoFullName, runs) {
   let artifactCount = 0;
   let totalBytes = 0;
+  let measuredRuns = 0;
   for (const run of runs) {
     const output = runCommand("gh", [
       "api",
@@ -484,24 +499,29 @@ function getGitHubArtifactsSummary(repoFullName, runs) {
     if (!output) continue;
     try {
       const parsed = JSON.parse(output);
+      if (!Number.isFinite(parsed.count) || !Number.isFinite(parsed.bytes)) continue;
+      measuredRuns += 1;
       artifactCount += Number(parsed.count ?? 0);
       totalBytes += Number(parsed.bytes ?? 0);
     } catch {
       // Ignore malformed API response for individual run
     }
   }
-  return { artifactCount, totalBytes, totalMib: Number((totalBytes / (1024 * 1024)).toFixed(2)) };
+  return { measuredRuns, unavailableRuns: runs.length - measuredRuns,
+    artifactCount: measuredRuns ? artifactCount : null, totalBytes: measuredRuns ? totalBytes : null,
+    totalMib: measuredRuns ? Number((totalBytes / (1024 * 1024)).toFixed(2)) : null };
 }
 
-function getGitHubCacheStats(repoFullName, runs) {
+export function getGitHubCacheStats(repoFullName, runs, command = runCommand) {
   const rows = [];
   let totalHits = 0;
   let totalMisses = 0;
   let totalNpmInstalls = 0;
   let totalFullGitFetches = 0;
+  let measuredRuns = 0;
 
   for (const run of runs) {
-    const logOutput = runCommand(
+    const logOutput = command(
       "gh",
       [
         "run",
@@ -522,12 +542,15 @@ function getGitHubCacheStats(repoFullName, runs) {
         String(run.number ?? run.databaseId),
         "n/a",
         "n/a",
+        "n/a",
+        "n/a",
         "log unavailable",
       ]);
       continue;
     }
 
     const { hitCount, missCount, npmInstallCount, fullGitFetchCount } = analyzeCacheLog(logOutput);
+    measuredRuns += 1;
     totalHits += hitCount;
     totalMisses += missCount;
     totalNpmInstalls += npmInstallCount;
@@ -546,16 +569,19 @@ function getGitHubCacheStats(repoFullName, runs) {
       String(run.number ?? run.databaseId),
       String(hitCount),
       String(missCount),
+      String(npmInstallCount),
+      String(fullGitFetchCount),
       result,
     ]);
   }
 
   return {
     rows,
-    totalHits,
-    totalMisses,
-    totalNpmInstalls,
-    totalFullGitFetches,
+    measuredRuns,
+    totalHits: measuredRuns ? totalHits : null,
+    totalMisses: measuredRuns ? totalMisses : null,
+    totalNpmInstalls: measuredRuns ? totalNpmInstalls : null,
+    totalFullGitFetches: measuredRuns ? totalFullGitFetches : null,
   };
 }
 
@@ -674,12 +700,13 @@ function summarizeByWorkflow(runs) {
     const key = run.workflowName ?? "unknown";
     const bucket = groups.get(key) ?? {
       count: 0,
-      durationMs: 0,
+      durationMs: 0, measuredDurations: 0,
     };
     bucket.count += 1;
     const durationMs = getDerivedRunDurationMs(run);
     if (durationMs !== null) {
       bucket.durationMs += durationMs;
+      bucket.measuredDurations += 1;
     }
     groups.set(key, bucket);
   }
@@ -687,8 +714,8 @@ function summarizeByWorkflow(runs) {
   return Array.from(groups.entries()).map(([workflowName, bucket]) => [
     workflowName,
     String(bucket.count),
-    formatDurationMs(bucket.durationMs),
-    bucket.count > 0 ? formatDurationMs(bucket.durationMs / bucket.count) : "n/a",
+    formatDurationMs(bucket.measuredDurations ? bucket.durationMs : null),
+    formatDurationMs(bucket.measuredDurations ? bucket.durationMs / bucket.measuredDurations : null),
   ]);
 }
 
@@ -712,8 +739,8 @@ function summarizeVercelDeployments(deployments) {
   ];
 }
 
-export async function main() {
-  const options = parseArgs(process.argv.slice(2));
+export async function main({ argv = process.argv.slice(2), write = (value) => process.stdout.write(value), projectInfo = readVercelProjectInfo } = {}) {
+  const options = parseArgs(argv);
   const repo = readRepoInfo();
   const windowStart = new Date(Date.now() - options.windowDays * 24 * 60 * 60 * 1000);
 
@@ -740,9 +767,14 @@ export async function main() {
   const githubRuns = [...ciRuns, ...codeqlRuns, ...sqlProofRuns, ...sqlConvergenceRuns];
   const githubSummary = summarizeByWorkflow(githubRuns);
   const runsWithJobs = githubRuns.map((run) => {
-    const jobs = getGitHubRunJobs(repo.fullName, run.databaseId);
+    const collectedJobs = getGitHubRunJobs(repo.fullName, run.databaseId);
+    const jobs = collectedJobs ?? [];
+    const plan = jobs.find((job) => job.name === "Plan proportionate SQL proof" && job.conclusion === "success");
+    const planLog = plan?.id ? runCommand("gh", ["api", `repos/${repo.fullName}/actions/jobs/${plan.id}/logs`], { allowFailure: true }) : null;
     return {
       ...run,
+      jobsAvailable: collectedJobs !== null,
+      obligationKey: sqlProofKeyFromLog(planLog) ?? sqlProofKeyFromTitle(run.displayTitle),
       jobs,
       timings: separateQueueAndExecutionTimings(run, jobs),
     };
@@ -761,9 +793,14 @@ export async function main() {
       run.conclusion ?? "n/a",
       String(jobsCount),
       formatDurationMs(durationMs),
-      formatDurationMs(run.timings.concurrencyWaitMs),
+      formatDurationMs(run.timings.workflowToFirstJobMs),
       formatDurationMs(run.timings.runnerQueueMs),
       formatDurationMs(run.timings.executionMs),
+      formatDurationMs(run.timings.executionWallMs),
+      formatDurationMs(run.timings.phaseBreakdownMs?.preparation),
+      formatDurationMs(run.timings.phaseBreakdownMs?.validation),
+      formatDurationMs(run.timings.phaseBreakdownMs?.closure),
+      run.timings.cancelledJobs,
       formatDateTime(run.startedAt),
       formatDateTime(run.updatedAt),
       run.headBranch ?? "n/a",
@@ -771,10 +808,11 @@ export async function main() {
     ];
   });
 
-  const cacheRuns = ciRuns.slice(0, options.cacheLogLimit);
+  const cacheRuns = [ciRuns, codeqlRuns, sqlProofRuns, sqlConvergenceRuns]
+    .flatMap((runs) => runs.slice(0, options.cacheLogLimit));
   const cacheStats = getGitHubCacheStats(repo.fullName, cacheRuns);
 
-  const vercelProject = readVercelProjectInfo();
+  const vercelProject = projectInfo();
   const vercelToken = process.env.VERCEL_TOKEN?.trim() || "";
   let vercelDeployments = [];
   let vercelError = null;
@@ -804,12 +842,14 @@ export async function main() {
       github: {
         summaryByWorkflow: githubSummary,
         runs: githubRows,
+        runDetails: runsWithJobs.map(({ jobs, ...run }) => ({ ...run, jobsCount: jobs.length })),
         reliability,
         redundantRuns,
         artifacts: artifactsSummary,
         processMemoryMb,
         cache: {
           runs: cacheStats.rows,
+          measuredRuns: cacheStats.measuredRuns,
           totalHits: cacheStats.totalHits,
           totalMisses: cacheStats.totalMisses,
           totalNpmInstalls: cacheStats.totalNpmInstalls,
@@ -825,7 +865,7 @@ export async function main() {
       },
     };
 
-    process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+    write(`${JSON.stringify(payload, null, 2)}\n`);
     return;
   }
 
@@ -850,9 +890,14 @@ export async function main() {
         "conclusion",
         "jobs",
         "duration_ms (derived)",
-        "concurrency_wait",
-        "runner_queue",
-        "execution",
+        "workflow to first job",
+        "runner queue (sum)",
+        "execution (sum)",
+        "execution wall",
+        "preparation (sum)",
+        "validation (sum)",
+        "closure (sum)",
+        "cancelled jobs",
         "started_at",
         "updated_at",
         "branch",
@@ -864,7 +909,8 @@ export async function main() {
   lines.push("");
 
   lines.push(`## Redundant Runs & Artifacts`);
-  lines.push(`- Redundant (workflow, headSha) groups: ${redundantRuns.length}`);
+  lines.push(`- Repeated declared obligation groups: ${redundantRuns.length}`);
+  lines.push("- Workflow to first job is observed elapsed time; its cause is unknown. Job and phase sums may overlap.");
   lines.push(`- Artifacts scanned: count=${artifactsSummary.artifactCount}, size=${artifactsSummary.totalMib} MiB`);
   lines.push(`- Collector RSS memory: ${processMemoryMb} MiB`);
   lines.push(`- Cache/install signals: hits=${cacheStats.totalHits}, misses=${cacheStats.totalMisses}, npm_installs=${cacheStats.totalNpmInstalls}, full_git_fetches=${cacheStats.totalFullGitFetches}`);
@@ -880,7 +926,7 @@ export async function main() {
   lines.push(`## GitHub Cache Logs`);
   lines.push(
     markdownTable(
-      ["workflow", "run", "hit lines", "miss lines", "result"],
+      ["workflow", "run", "hit lines", "miss lines", "npm install signals", "full git fetch signals", "result"],
       cacheStats.rows,
     ),
   );
@@ -912,7 +958,7 @@ export async function main() {
     lines.push(markdownTable(["metric", "value"], vercelSummary));
   }
 
-  process.stdout.write(`${lines.join("\n")}\n`);
+  write(`${lines.join("\n")}\n`);
 }
 
 const isDirectExecution =
