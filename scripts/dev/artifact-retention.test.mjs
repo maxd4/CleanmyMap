@@ -27,6 +27,38 @@ function assertRestoredProofPair(pair) {
   assert.equal(fs.existsSync(pair.journal), false);
 }
 
+test("atomic journal cleanup preserves the primary rename error and reports standalone cleanup failures", () => {
+  const root = fixture();
+  try {
+    const pair = seedDeploymentProofPair(root);
+    const renameError = new Error("JOURNAL_RENAME_FAILED");
+    const cleanupError = Object.assign(new Error("JOURNAL_CLEANUP_FAILED"), { code: "EACCES" });
+    for (const failRename of [true, false]) {
+      let cleanupAttempted = false;
+      const fsApi = {
+        ...fs,
+        renameSync(from, to) {
+          if (failRename && to === pair.journal) throw renameError;
+          return fs.renameSync(from, to);
+        },
+        unlinkSync(file) {
+          if (file.startsWith(`${pair.journal}.tmp-`)) {
+            cleanupAttempted = true;
+            throw cleanupError;
+          }
+          return fs.unlinkSync(file);
+        },
+      };
+      assert.throws(() => recordDeploymentProof(root, deploymentProof("3"), { fsApi }),
+        (error) => error === (failRename ? renameError : cleanupError));
+      assert.equal(cleanupAttempted, true);
+      assert.deepEqual(fs.readFileSync(pair.currentPath), pair.before[0]);
+      assert.deepEqual(fs.readFileSync(pair.previousPath), pair.before[1]);
+      assert.equal(fs.existsSync(pair.journal), !failRename);
+    }
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("invalid rollback journals preserve both proofs and the journal", () => {
   const root = fixture();
   try {

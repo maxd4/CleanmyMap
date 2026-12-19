@@ -290,15 +290,22 @@ function readBoundedProofFile(fsApi, file, limit) {
 function writeProofAtomically(fsApi, target, bytes) {
   const temporary = `${target}.tmp-${randomUUID()}`;
   let written = false;
+  let primaryFailed = false;
+  let primaryError;
   try {
     fsApi.writeFileSync(temporary, bytes, { flag: "wx" });
     written = true;
     fsApi.renameSync(temporary, target);
-  } finally {
-    if (written) {
-      try { fsApi.unlinkSync(temporary); } catch (error) { if (error?.code !== "ENOENT") throw error; }
+  } catch (error) {
+    primaryFailed = true;
+    primaryError = error;
+  }
+  if (written) {
+    try { fsApi.unlinkSync(temporary); } catch (error) {
+      if (!primaryFailed && error?.code !== "ENOENT") throw error;
     }
   }
+  if (primaryFailed) throw primaryError;
 }
 
 function describeProof(bytes, includeContent = false) {

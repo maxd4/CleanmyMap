@@ -239,7 +239,7 @@ test("removes a candidate link only when persisted path and target provenance ma
     fs.writeFileSync(path.join(external, "keep.txt"), "keep target");
     const linkPath = path.join(target, "external-link");
     try { fs.symlinkSync(external, linkPath, "junction"); }
-    catch (error) { return; }
+    catch { return; }
     const markerPath = path.join(target, CANDIDATE_MARKER);
     const marker = JSON.parse(fs.readFileSync(markerPath, "utf8"));
     marker.ownedLinks = [{ path: "external-link", target: external }];
