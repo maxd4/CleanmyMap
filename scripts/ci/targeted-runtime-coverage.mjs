@@ -19,6 +19,14 @@ const git = (repositoryRoot, args) => execFileSync(gitExecutable(), args, {
   cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
 }).trim();
 
+export function resolvePythonExecutable({ platform = process.platform, root: repositoryRoot = root, fileExists = fs.existsSync } = {}) {
+  const parts = platform === "win32"
+    ? ["maintenance", "python", ".venv", "Scripts", "python.exe"]
+    : ["maintenance", "python", ".venv", "bin", "python"];
+  const executable = path.join(repositoryRoot, ...parts);
+  return fileExists(executable) ? executable : "python";
+}
+
 export function coverageCandidateIdentity({ repositoryRoot, scope }) {
   const candidate = resolveCoverageCandidate({ repositoryRoot });
   return assertCoverageCandidateIdentity({
@@ -76,7 +84,7 @@ for target in targets:
 print(json.dumps(sorted({"maintenance/python/" + name for name in tests})))
 `;
 
-export function selectTargetedTests({ repositoryRoot = root, scope, files, pythonExecutable = "python" }) {
+export function selectTargetedTests({ repositoryRoot = root, scope, files, pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
   const targets = normalizeTargetFiles(files, scope);
   if (scope === "node") {
     const allFiles = discoverScriptTestFiles(repositoryRoot);
@@ -98,7 +106,7 @@ export function selectTargetedTests({ repositoryRoot = root, scope, files, pytho
   return { tests, reason: "python import graph and matching test names" };
 }
 
-export function targetedCoverageCommand({ repositoryRoot = root, scope, files, selection, reportRoot, pythonExecutable = "python" }) {
+export function targetedCoverageCommand({ repositoryRoot = root, scope, files, selection, reportRoot, pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
   const targets = normalizeTargetFiles(files, scope);
   if (scope === "node") {
     const c8 = path.join(path.dirname(require.resolve("c8/package.json")), "bin", "c8.js");
@@ -145,14 +153,16 @@ function reportPaths(scope) {
   return [dir + "/coverage-summary.json", dir + "/lcov.info"];
 }
 
-function executeTargeted({ repositoryRoot, scope, targets, selection, reportRoot, pythonExecutable }) {
+export function executeTargeted({ repositoryRoot, scope, targets, selection, reportRoot, pythonExecutable, spawn = spawnSync }) {
   fs.mkdirSync(path.join(reportRoot, "maintenance/python"), { recursive: true });
   const command = targetedCoverageCommand({ repositoryRoot, scope, files: targets, selection, reportRoot, pythonExecutable });
-  const result = spawnSync(command.executable, command.args, { cwd: command.cwd, stdio: "inherit", windowsHide: true });
+  const result = spawn(command.executable, command.args, { cwd: command.cwd, stdio: "inherit", windowsHide: true, timeout: 120_000 });
+  if (result.error?.code === "ETIMEDOUT") throw new Error("TARGETED_COVERAGE_TIMEOUT", { cause: result.error });
   if (result.error || result.status !== 0) throw new Error("TARGETED_COVERAGE_EXECUTION_FAILED");
   if (scope === "python") {
-    const xml = spawnSync(pythonExecutable, ["-m", "coverage", "xml", `--data-file=${path.join(reportRoot, ".coverage")}`,
-      "-o", path.join(reportRoot, "maintenance/python/coverage.xml")], { cwd: repositoryRoot, stdio: "inherit" });
+    const xml = spawn(pythonExecutable, ["-m", "coverage", "xml", `--data-file=${path.join(reportRoot, ".coverage")}`,
+      "-o", path.join(reportRoot, "maintenance/python/coverage.xml")], { cwd: repositoryRoot, stdio: "inherit", timeout: 120_000 });
+    if (xml.error?.code === "ETIMEDOUT") throw new Error("TARGETED_COVERAGE_XML_TIMEOUT", { cause: xml.error });
     if (xml.error || xml.status !== 0) throw new Error("TARGETED_COVERAGE_XML_FAILED");
   }
   return reportPaths(scope).map((file) => ({ file, sha256: hash(fs.readFileSync(path.join(reportRoot, file))) }));
@@ -164,7 +174,9 @@ function executionArguments({ repositoryRoot, scope, targets, selection, reportR
     Buffer.from(JSON.stringify(payload)).toString("base64url")];
 }
 
-export function runTargetedRuntimeCoverage({ repositoryRoot = root, scope, files, pythonExecutable = "python" }) {
+export function runTargetedRuntimeCoverage({ repositoryRoot = root, scope, files, pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
+  if (scope === "python" && pythonExecutable !== resolvePythonExecutable({ root: repositoryRoot }))
+    throw new Error("TARGETED_PYTHON_EXECUTABLE_MISMATCH");
   const targets = normalizeTargetFiles(files, scope);
   const selection = selectTargetedTests({ repositoryRoot, scope, files: targets, pythonExecutable });
   const before = cleanCandidate(repositoryRoot);
@@ -196,7 +208,9 @@ export function runTargetedRuntimeCoverage({ repositoryRoot = root, scope, files
   return { status: "ATTESTED", proofPath: pointer };
 }
 
-export function validateTargetedRuntimeCoverage({ repositoryRoot, scope, candidateSha, files, pythonExecutable = "python" }) {
+export function validateTargetedRuntimeCoverage({ repositoryRoot, scope, candidateSha, files, pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
+  if (scope === "python" && pythonExecutable !== resolvePythonExecutable({ root: repositoryRoot }))
+    throw new Error("TARGETED_PYTHON_EXECUTABLE_MISMATCH");
   const targets = normalizeTargetFiles(files, scope);
   const identity = cleanCandidate(repositoryRoot);
   if (!identity || identity.sha !== candidateSha) throw new Error("TARGETED_CANDIDATE_NOT_CLEAN");
@@ -231,13 +245,15 @@ export function targetedCoverageArguments(argv) {
 }
 
 export function runCoverageEntryPoint({ argv, scope, repositoryRoot, runDefault, prepareBudget,
-  pythonExecutable = "python", runTargeted = runTargetedRuntimeCoverage, log = console.log, reportError = console.error }) {
+  pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }), runTargeted = runTargetedRuntimeCoverage, log = console.log, reportError = console.error }) {
   const files = targetedCoverageArguments(argv);
   if (!files) {
     prepareBudget({ root: repositoryRoot });
     return runDefault({ measure: argv.includes("--measure") || argv.includes("--informative") });
   }
   try {
+    normalizeTargetFiles(files, scope);
+    prepareBudget({ root: repositoryRoot });
     log(JSON.stringify(runTargeted({ repositoryRoot, scope, files, pythonExecutable })));
     return 0;
   } catch (error) {

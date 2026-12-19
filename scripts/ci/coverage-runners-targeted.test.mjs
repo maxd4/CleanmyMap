@@ -1,10 +1,45 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { nodeCoverageCommands, runNodeCoverage } from "./run-node-coverage.mjs";
 import { runMobileCoverage } from "./run-mobile-coverage.mjs";
-import { runPythonCoverage } from "./run-python-coverage.mjs";
+import { resolvePythonExecutable, runPythonCoverage } from "./run-python-coverage.mjs";
+import { runTargetedRuntimeCoverage, validateTargetedRuntimeCoverage } from "./targeted-runtime-coverage.mjs";
+
+test("Python targeted evidence uses the producer's resolved virtual environment", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-python-proof-"));
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const write = (file, content) => {
+    const target = path.join(root, file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, content);
+  };
+  try {
+    write(".gitignore", "artifacts/\nmaintenance/python/.venv/\n__pycache__/\n");
+    write("maintenance/python/src/value.py", "def value(): return 1\n");
+    write("maintenance/python/tests/test_value.py", "from value import value\n");
+    // A small coverage module exercises command selection and evidence without requiring pytest in this fixture.
+    write("coverage.py", `import pathlib, sys\nargs = sys.argv[1:]\nif args[0] == 'xml':\n    pathlib.Path(args[args.index('-o') + 1]).write_text('<coverage/>')\n`);
+    execFileSync("python", ["-m", "venv", "--without-pip", path.join(root, "maintenance/python/.venv")], { timeout: 30000 });
+    const executable = resolvePythonExecutable({ root });
+    assert.notEqual(executable, "python");
+    git("init", "-q");
+    git("config", "user.name", "Fixture");
+    git("config", "user.email", "fixture@localhost");
+    git("add", ".");
+    git("commit", "-qm", "fixture");
+    const candidateSha = git("rev-parse", "HEAD");
+    const options = { repositoryRoot: root, scope: "python", files: ["maintenance/python/src/value.py"] };
+    assert.equal(runTargetedRuntimeCoverage(options).status, "ATTESTED");
+    assert.equal(validateTargetedRuntimeCoverage({ ...options, candidateSha }).status, "PASS");
+    assert.throws(() => runTargetedRuntimeCoverage({ ...options, pythonExecutable: process.execPath }), /PYTHON_EXECUTABLE_MISMATCH/);
+    assert.throws(() => validateTargetedRuntimeCoverage({ ...options, candidateSha, pythonExecutable: "python" }), /PYTHON_EXECUTABLE_MISMATCH/);
+    assert.throws(() => validateTargetedRuntimeCoverage({ ...options, candidateSha, pythonExecutable: process.execPath }), /PYTHON_EXECUTABLE_MISMATCH/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
 
 test("targeted runner entry points reject invalid selections without starting full suites", () => {
   for (const scope of ["node", "mobile", "python"]) {

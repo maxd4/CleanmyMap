@@ -1,27 +1,15 @@
 #!/usr/bin/env node
 
-import { existsSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { prepareHeavyArtifactBudget } from "../dev/artifacts-lifecycle.mjs";
-import { coverageCandidateIdentity, runCoverageEntryPoint } from "./targeted-runtime-coverage.mjs";
+import { coverageCandidateIdentity, resolvePythonExecutable, runCoverageEntryPoint } from "./targeted-runtime-coverage.mjs";
+export { resolvePythonExecutable } from "./targeted-runtime-coverage.mjs";
 import { COVERAGE_ENFORCEMENT_POLICY } from "../checks/coverage-policy.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-
-export function resolvePythonExecutable({
-  platform = process.platform,
-  root = repositoryRoot,
-  fileExists = existsSync,
-} = {}) {
-  const relativePath = platform === "win32"
-    ? ["maintenance", "python", ".venv", "Scripts", "python.exe"]
-    : ["maintenance", "python", ".venv", "bin", "python"];
-  const declaredExecutable = path.join(root, ...relativePath);
-  return fileExists(declaredExecutable) ? declaredExecutable : "python";
-}
 
 export function pythonCoverageCommands({ pythonExecutable = resolvePythonExecutable() } = {}) {
   return [

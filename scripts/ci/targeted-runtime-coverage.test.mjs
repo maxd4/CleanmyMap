@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
-  normalizeTargetFiles, runCoverageEntryPoint, runTargetedRuntimeCoverage, selectTargetedTests,
+  executeTargeted, normalizeTargetFiles, runCoverageEntryPoint, runTargetedRuntimeCoverage, selectTargetedTests,
   targetedCoverageArguments, targetedCoverageCommand, validateTargetedRuntimeCoverage,
 } from "./targeted-runtime-coverage.mjs";
 
@@ -20,11 +20,35 @@ test("coverage entry point separates targeted diagnostics from the default runne
   assert.equal(runCoverageEntryPoint({ ...options, argv: ["--measure"] }), 7);
   assert.deepEqual(calls.splice(0), [{ root: "." }, { measure: true }]);
   assert.equal(runCoverageEntryPoint({ ...options, argv: ["--files=scripts/a.mjs"] }), 0);
-  assert.deepEqual(calls[0].files, ["scripts/a.mjs"]);
+  assert.deepEqual(calls[0], { root: "." });
+  assert.deepEqual(calls[1].files, ["scripts/a.mjs"]);
   calls.length = 0;
   assert.equal(runCoverageEntryPoint({ ...options, argv: ["--files=scripts/a.mjs"],
     runTargeted: () => { throw new Error("failed"); } }), 1);
-  assert.deepEqual(calls, ["failed"]);
+  assert.deepEqual(calls, [{ root: "." }, "failed"]);
+  let started = false;
+  assert.equal(runCoverageEntryPoint({ ...options, argv: ["--files=scripts/a.mjs"],
+    prepareBudget: () => { throw new Error("budget exhausted"); },
+    runTargeted: () => { started = true; }, reportError: () => {} }), 1);
+  assert.equal(started, false);
+});
+
+test("direct targeted execution bounds both Python processes and reports timeouts", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-timeout-"));
+  try {
+    const options = { repositoryRoot: root, scope: "python", targets: ["maintenance/python/src/value.py"],
+      selection: { tests: ["maintenance/python/tests/test_value.py"] }, reportRoot: root, pythonExecutable: "python" };
+    for (const timeoutAt of [1, 2]) {
+      let calls = 0;
+      const spawn = (_executable, _args, options) => {
+        assert.equal(options.timeout, 120_000);
+        return ++calls === timeoutAt ? { error: Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }) } : { status: 0 };
+      };
+      assert.throws(() => executeTargeted({ ...options, spawn }), timeoutAt === 1
+        ? /TARGETED_COVERAGE_TIMEOUT/ : /TARGETED_COVERAGE_XML_TIMEOUT/);
+      assert.equal(calls, timeoutAt);
+    }
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test("targeted commands restrict instrumentation and reject unsafe targets", () => {
