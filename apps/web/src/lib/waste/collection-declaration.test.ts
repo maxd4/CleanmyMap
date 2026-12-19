@@ -63,15 +63,15 @@ describe("collection declaration v1", () => {
       }
     },
   );
-  it.each([
-    ["not_planned", "not_planned"], ["planned", "not_planned"],
-    ["not_planned", "planned"], ["planned", "planned"],
-  ] as const)("keeps waste %s and butts %s independent", (waste, butts) => {
+  it("rejects projections that invent or alter material masses", () => {
     const d = declaration();
-    d.wasteRouting.status = waste;
-    d.buttsRouting.status = butts;
-    expect(validate(d, 3.3)).toBeNull();
-    expect([d.wasteRouting.status, d.buttsRouting.status]).toEqual([waste, butts]);
+    const simple = projectCollectionBreakdown(d);
+    expect(validateCollectionDeclaration(d, { ...simple, otherWasteKg: 8 }, 3.3)).toMatch(/projection/);
+    expect(validateCollectionDeclaration(d, { ...simple, characterizationKg: { plastic: 1 } }, 3.3)).toMatch(/projection/);
+    d.mode = "detailed";
+    const detailed = projectCollectionBreakdown(d);
+    expect(validateCollectionDeclaration(d, detailed, 3)).toBeNull();
+    expect(validateCollectionDeclaration(d, { ...detailed, characterizationKg: { ...detailed.characterizationKg, plastic: 1 } }, 3)).toMatch(/projection/);
   });
   it.each([
     ["not_planned", "not_planned"], ["planned", "not_planned"],

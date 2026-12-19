@@ -1,4 +1,5 @@
 import { ACTION_MEASUREMENT_MAX_KG, isAlignedToWasteMassResolution, ACTION_WASTE_MASS_RESOLUTION_KG } from "./measurement";
+import type { ActionWasteCharacterization } from "./characterization";
 
 export const COLLECTION_DECLARATION_VERSION = 1 as const;
 export const COLLECTION_MATERIALS = [
@@ -23,6 +24,10 @@ export type CollectionDeclaration = {
   buttsRouting: CollectionRouting;
 };
 export type SimpleCollectionMasses = { recyclablesKg?: number | null; glassKg?: number | null; householdWasteKg?: number | null };
+type CollectionBreakdownProjection = SimpleCollectionMasses & {
+  otherWasteKg?: number | null;
+  characterizationKg?: ActionWasteCharacterization;
+};
 
 export function isCollectionMass(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 &&
@@ -55,7 +60,7 @@ export const UNKNOWN_COLLECTION_ROUTING: CollectionRouting = {
 
 export function validateCollectionDeclaration(
   declaration: CollectionDeclaration | undefined,
-  simple: SimpleCollectionMasses | null | undefined,
+  simple: CollectionBreakdownProjection | null | undefined,
   total: number | null | undefined,
 ): string | null {
   if (!declaration) return null;
@@ -72,6 +77,15 @@ export function validateCollectionDeclaration(
   if (simple && (["recyclablesKg", "glassKg", "householdWasteKg"] as const)
     .some(key => (simple[key] ?? null) !== (expected[key] ?? null))) {
     return "La ventilation déclarée doit correspondre au mode actif.";
+  }
+  if (simple) {
+    const actualMaterials = new Map(Object.entries(simple.characterizationKg ?? {}));
+    const expectedMaterials = new Map(Object.entries(expected.characterizationKg ?? {}));
+    const keys = new Set([...actualMaterials.keys(), ...expectedMaterials.keys()]);
+    if ((simple.otherWasteKg ?? null) !== (expected.otherWasteKg ?? null) ||
+        [...keys].some(key => (actualMaterials.get(key) ?? null) !== (expectedMaterials.get(key) ?? null))) {
+      return "La projection des matières doit correspondre au mode actif.";
+    }
   }
   for (const routing of [declaration.wasteRouting, declaration.buttsRouting]) {
     if ((routing.status === "planned" || routing.status === "declared" || routing.status === "verified") &&
