@@ -106,3 +106,11 @@ def test_newsletter_contributors_rank_only_approved_weight(database_api):
     assert [row["nom"] for row in database_api.get_top_contributors()] == [
         "Camille", "Alex"
     ]
+
+    from src.mailer import generate_quarterly_report
+
+    report = generate_quarterly_report()
+    assert report is not None
+    assert "1. Camille : 6.0 kg" in report
+    assert "2. Alex : 5.0 kg" in report
+    assert "Pending" not in report
