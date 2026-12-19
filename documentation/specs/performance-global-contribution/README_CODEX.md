@@ -2,7 +2,7 @@
 
 > **Statut : `PARTIEL`.** Le retrait prématuré effectué par `60851b12` est corrigé : `SPEC-PERF-002` reste ouvert tant que `PERF-01`, `OPT-031` et `PERF-05` ne sont pas effectivement réceptionnés ou explicitement arbitrés par le propriétaire.
 > - `PERF-01` : défaut résiduel de finalisation déjà démontré et correction demandée (travaux `SPEC-PERF-001` / finalisation à exploiter à réception sans les répéter).
-> - `OPT-031` : déduplication par obligations réelles et réception des tests encore incomplètes.
+> - `OPT-031` : déduplication par obligations réelles et réception des tests encore incomplètes. La réception de `scripts/ci/supabase-convergence-automation.mjs` lui est confiée avec les objectifs inchangés de 90 % pour les statements et lignes (77,03 %), 90 % pour les fonctions (68 %) et 80 % pour les branches (75,46 %). La clôture de `SPEC-PERF-001` attend la preuve effective de ces objectifs.
 > - `PERF-02`–`PERF-04` : ne sont pas déclarés intégralement réceptionnés tant que les corrections et preuves déjà demandées restent ouvertes.
 > - `PERF-05` : objectif global de réduction ≥ 50 % `NON_MESURÉ` / non démontré ; aucun arbitrage explicite du propriétaire n'autorise le transfert de `PERF-05` en `PLAN`.
 > - Références diagnostiques SQL complémentaires (non comparables en avant/après apparié) : `50065286875` (`workflow_dispatch`, `PASS`, `499 s`), `50072464039` (`push`, `FAIL`, `487 s`), `50075417134` (`push`, `FAIL`, `502 s`).

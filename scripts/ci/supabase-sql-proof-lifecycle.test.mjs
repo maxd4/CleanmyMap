@@ -5,6 +5,7 @@ import path, { resolve } from "node:path";
 import { test } from "node:test";
 import {
   WORKFLOW_STAGES,
+  classifyDbResetFailure,
   createEvidenceReport,
   finalizeWorkflowEvidence,
   flattenEvidenceSources,
@@ -230,6 +231,69 @@ test("sqlProofDependencyEvidence and flattenEvidenceSources handle SQL includes,
     assert.throws(() => flattenEvidenceSources([1, 2, 3], 2), /SQL_EVIDENCE_FLATTEN_LIMIT_EXCEEDED/);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("SQL proof dependencies follow local JavaScript imports and reject unresolved paths", (context) => {
+  const root = mkdtempSync(path.join(tmpdir(), "cleanmymap-lifecycle-imports-"));
+  context.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(path.join(root, "nested"));
+  writeFileSync(path.join(root, "entry.mjs"), 'import "./nested/helper";\nexport { value } from "./value.mjs";\n');
+  writeFileSync(path.join(root, "nested/helper.mjs"), 'import "../value.mjs";\n');
+  writeFileSync(path.join(root, "value.mjs"), 'export const value = 1;\n');
+  const dependencies = sqlProofDependencyEvidence(["entry.mjs", "entry.mjs", "missing.sql"], root);
+  assert.deepEqual(dependencies.map(({ path: file }) => file), ["nested/helper.mjs", "value.mjs"]);
+  assert.ok(dependencies.every(({ contentSha256 }) => /^[a-f0-9]{64}$/.test(contentSha256)));
+  writeFileSync(path.join(root, "broken.mjs"), 'import "./absent.mjs";\n');
+  assert.throws(() => sqlProofDependencyEvidence(["broken.mjs"], root), /Unresolved local SQL proof dependency/);
+});
+
+test("flattenEvidenceSources preserves nested order and rejects expansion beyond the bound", () => {
+  const first = { outcome: "PASS", id: 1 };
+  const second = { outcome: "PASS", id: 2 };
+  assert.deepEqual(flattenEvidenceSources([undefined, [first, [second]], []], 5), [first, second]);
+  assert.deepEqual(flattenEvidenceSources(undefined), []);
+  assert.deepEqual(flattenEvidenceSources(first, 1), [first]);
+  assert.throws(() => flattenEvidenceSources([[first, second], first], 2), /SQL_EVIDENCE_FLATTEN_LIMIT_EXCEEDED/);
+});
+
+test("reset classification distinguishes infrastructure, unclassified errors and process startup", async (context) => {
+  assert.equal(classifyDbResetFailure("connection refused SQLSTATE 08006", 1).origin, "INFRASTRUCTURE");
+  assert.equal(classifyDbResetFailure("unexpected exit", 2).category, "RESET_FAILURE_UNCLASSIFIED");
+  const temp = makeTempReport(context, baseReport());
+  await assert.rejects(runCanonicalReset({
+    assertEphemeralSupabaseTestEnvironment: () => true,
+    candidateSha: () => candidate,
+    evidencePath: temp.evidencePath,
+    commandName: () => "supabase",
+    runCommand: async () => { throw new Error("private process error"); },
+    writeReport: temp.write,
+  }), /could not be started/);
+  assert.equal(temp.read().firstFailure.category, "RESET_PROCESS_START_FAILED");
+  assert.doesNotMatch(JSON.stringify(temp.read()), /private process error/);
+});
+
+test("schema validation records query errors without exposing raw output", async (context) => {
+  for (const [query, category] of [
+    [async () => { throw new Error("private process error"); }, "SCHEMA_QUERY_START_FAILED"],
+    [async () => ({ code: 124, timedOut: true, output: "private SQL" }), "SCHEMA_QUERY_TIMEOUT"],
+    [async () => ({ code: 1, output: "SQLSTATE 42501 private SQL" }), "SCHEMA_SEED_CHECK_FAILED"],
+  ]) {
+    const temp = makeTempReport(context, baseReport());
+    const result = await verifyCanonicalSchemaSeed({
+      assertEphemeralSupabaseTestEnvironment: () => true,
+      candidateSha: () => candidate,
+      evidencePath: temp.evidencePath,
+      commandName: () => "supabase",
+      networkArgs: () => [],
+      runCommand: async (_command, args) => args[0] === "status"
+        ? { code: 0, output: '{"DB_URL":"postgresql://localhost:5432/postgres"}' }
+        : query(),
+      writeReport: temp.write,
+    });
+    assert.equal(result, 1);
+    assert.equal(temp.read().firstFailure.category, category);
+    assert.doesNotMatch(JSON.stringify(temp.read()), /private process error|private SQL/);
   }
 });
 
