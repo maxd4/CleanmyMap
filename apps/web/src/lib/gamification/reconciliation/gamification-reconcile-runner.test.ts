@@ -224,6 +224,25 @@ describe("gamification reconcile runner", () => {
     expect(checkpoints).toEqual([]);
   });
 
+  it("advances past a full page of failed previews", async () => {
+    const cursors: Array<string | null> = [];
+    const result = await runGamificationReconcile(
+      parseGamificationReconcileArgs(["--all", "--dry-run", "--rebuild-v3", "--batch-size", "2"]),
+      dependencies({
+        listUsers: async ({ afterUserId }) => {
+          cursors.push(afterUserId);
+          if (cursors.length > 2) throw new Error("cursor did not advance");
+          return afterUserId === null ? ["first", "second"] : [];
+        },
+        previewUser: async () => { throw new Error("source unavailable"); },
+      }),
+    );
+    expect(cursors).toEqual([null, "second"]);
+    expect(anonymizeGamificationReconcileAggregate(result.aggregate)).toMatchObject({
+      accountsAttempted: 2, accountsInspected: 0, errorCount: 2,
+    });
+  });
+
   it("counts scientific impact projection changes as modified and replayable", async () => {
     let calls = 0;
     const result = await runGamificationReconcile(

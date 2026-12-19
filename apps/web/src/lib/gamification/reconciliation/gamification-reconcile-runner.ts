@@ -293,7 +293,9 @@ async function processUser(
     const message = error instanceof Error ? error.message : String(error);
     aggregate.errors.push({ userId, message });
     await writeRunnerCheckpoint(args, dependencies, runId, lastUserId, aggregate, "paused", now);
-    if (args.mode === "dry-run") return lastUserId ?? "";
+    // A failed preview is reported and skipped. Advancing the cursor prevents
+    // a full page of unavailable accounts from being requested indefinitely.
+    if (args.mode === "dry-run") return userId;
     throw new Error(`Réconciliation interrompue pour ${userId}: ${message}`);
   }
 }
