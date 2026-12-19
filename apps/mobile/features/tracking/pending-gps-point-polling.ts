@@ -103,7 +103,7 @@ export function usePendingGpsPointCountPolling({
 }): () => Promise<void> {
   const pollerRef = useRef<PendingGpsPointPoller | null>(null)
 
-  if (pollerRef.current == null) {
+  if (pollerRef.current === null) {
     pollerRef.current = createPendingGpsPointPoller({
       readCount,
       onCount,

@@ -188,13 +188,13 @@ describe('mobile account screen runtime', () => {
     await act(async () => { await callTestHandler(findButton(renderer, 'Demander la suppression'), 'onPress') })
     const deletionButtons = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
     expect(state.alert).toHaveBeenCalledWith('Confirmer la demande', expect.any(String), expect.any(Array))
-    await act(async () => { await deletionButtons.find((button) => button.text === 'Envoyer la demande')?.onPress?.(); await settle() })
+    await act(async () => { deletionButtons.find((button) => button.text === 'Envoyer la demande')?.onPress?.(); await settle() })
     expect(state.requestMobileAccountDeletion).toHaveBeenCalledWith('SUPPRIMER MON COMPTE')
     expect(renderer.root.findAll((node) => textContent(node).includes('Demande enregistrée : deletion-1'))).not.toHaveLength(0)
 
     await act(async () => { await callTestHandler(findButton(renderer, 'SE DÉCONNECTER'), 'onPress') })
     const signOutButtons = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
-    await act(async () => { await signOutButtons.find((button) => button.text === 'Annuler')?.onPress?.() })
+    await act(async () => { signOutButtons.find((button) => button.text === 'Annuler')?.onPress?.() })
     expect(onSignOut).not.toHaveBeenCalled()
   })
 
@@ -236,7 +236,7 @@ describe('mobile account screen runtime', () => {
     await act(async () => { callTestHandler(confirmation, 'onChangeText', 'SUPPRIMER MON COMPTE'); await settle() })
     await act(async () => { await callTestHandler(findButton(renderer, 'Demander la suppression'), 'onPress') })
     const buttons = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
-    await act(async () => { await buttons.find((button) => button.text === 'Envoyer la demande')?.onPress?.(); await settle() })
+    await act(async () => { buttons.find((button) => button.text === 'Envoyer la demande')?.onPress?.(); await settle() })
     expect(renderer.root.findAll((node) => textContent(node).includes('en échec, traitement manuel requis'))).not.toHaveLength(0)
   })
 

@@ -8,7 +8,7 @@ export function decodeActionParticipation(value: unknown, actionId: string, kind
   const root = record(value)
   const action = record(root.action)
   if (action.id !== actionId || typeof root.canJoin !== 'boolean' || typeof root.canClaim !== 'boolean') throw new Error('Projection de participation invalide.')
-  const history = root.participation == null ? null : record(root.participation)
+  const history = root.participation === null || root.participation === undefined ? null : record(root.participation)
   if (history && history.id !== actionId) throw new Error('Participation incohérente.')
   const status = action.participationStatus ?? history?.participationStatus ?? null
   if (status !== null && typeof status !== 'string') throw new Error('Statut invalide.')

@@ -1,5 +1,5 @@
 export function formatServerDuration(durationSeconds: number | null | undefined): string {
-  if (durationSeconds == null || !Number.isFinite(durationSeconds)) return 'Non disponible'
+  if (durationSeconds === null || durationSeconds === undefined || !Number.isFinite(durationSeconds)) return 'Non disponible'
 
   const totalSeconds = Math.max(0, Math.round(durationSeconds))
   const hours = Math.floor(totalSeconds / 3600)
@@ -12,7 +12,7 @@ export function formatServerDuration(durationSeconds: number | null | undefined)
 }
 
 export function formatServerDistance(distanceMeters: number | null | undefined): string {
-  if (distanceMeters == null || !Number.isFinite(distanceMeters)) return 'Non disponible'
+  if (distanceMeters === null || distanceMeters === undefined || !Number.isFinite(distanceMeters)) return 'Non disponible'
 
   const meters = Math.max(0, Math.round(distanceMeters))
   if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`

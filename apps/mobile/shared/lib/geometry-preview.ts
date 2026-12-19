@@ -28,7 +28,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 export function decodePublicGeometry(value: unknown): PreviewGeometry | null {
-  if (value == null) return null
+  if (value === null || value === undefined) return null
   const route = record(value)
   if (typeof route.geojson !== 'string' || route.geojson.length > MAX_GEOJSON_CHARACTERS) throw new Error('Géométrie publique trop volumineuse ou invalide.')
   const root = record(JSON.parse(route.geojson) as unknown)

@@ -221,7 +221,7 @@ describe('mobile emergency screens', () => {
     const actions = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
     expect(actions.map((action) => action.text)).toEqual(['Annuler', 'Supprimer'])
     expect(state.secureValues.has('cmm_emergency_contact')).toBe(true)
-    await act(async () => { await actions.find((action) => action.text === 'Supprimer')?.onPress?.(); await Promise.resolve() })
+    await act(async () => { actions.find((action) => action.text === 'Supprimer')?.onPress?.(); await Promise.resolve() })
     expect(state.secureValues.has('cmm_emergency_contact')).toBe(false)
     expect(textContent(renderer.root)).toContain('AJOUTER UN CONTACT')
   })
@@ -237,7 +237,7 @@ describe('mobile emergency screens', () => {
     })
     await act(async () => { await callTestHandler(findButton(renderer, 'SUPPRIMER'), 'onPress') })
     const actions = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
-    await act(async () => { await actions.find((action) => action.text === 'Supprimer')?.onPress?.(); await Promise.resolve() })
+    await act(async () => { actions.find((action) => action.text === 'Supprimer')?.onPress?.(); await Promise.resolve() })
 
     expect(textContent(renderer.root)).toContain('Impossible de supprimer le contact sur cet appareil.')
     expect(textContent(renderer.root)).toContain('Ada')
@@ -254,7 +254,7 @@ describe('mobile emergency screens', () => {
     await act(async () => { await callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Appeler mon contact d’urgence' }), 'onPress') })
     const actions = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
     expect(state.openURL).not.toHaveBeenCalled()
-    await act(async () => { await actions.find((action) => action.text === 'Appeler')?.onPress?.(); await Promise.resolve() })
+    await act(async () => { actions.find((action) => action.text === 'Appeler')?.onPress?.(); await Promise.resolve() })
     expect(state.openURL).toHaveBeenCalledWith('tel:+33612345678')
   })
 
@@ -268,7 +268,7 @@ describe('mobile emergency screens', () => {
     })
     await act(async () => { await callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Appeler le 112' }), 'onPress') })
     const actions = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
-    await act(async () => { await actions.find((action) => action.text === 'Appeler')?.onPress?.(); await Promise.resolve() })
+    await act(async () => { actions.find((action) => action.text === 'Appeler')?.onPress?.(); await Promise.resolve() })
     expect(state.openURL).toHaveBeenCalledWith('tel:112')
     expect(state.alert).toHaveBeenCalledWith('Appel impossible', expect.any(String))
   })
@@ -307,7 +307,7 @@ describe('mobile emergency screens', () => {
 
     await act(async () => { await callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Appeler mon contact d’urgence' }), 'onPress') })
     const actions = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
-    await act(async () => { await actions.find((action) => action.text === 'Annuler')?.onPress?.(); await Promise.resolve() })
+    await act(async () => { actions.find((action) => action.text === 'Annuler')?.onPress?.(); await Promise.resolve() })
 
     expect(state.openURL).not.toHaveBeenCalled()
   })

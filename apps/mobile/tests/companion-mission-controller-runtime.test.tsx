@@ -421,7 +421,7 @@ describe('mobile companion mission controller runtime', () => {
 
     state.auth = { isLoaded: true, isSignedIn: true, userId: 'user-b' }
     await startA.update()
-    await act(async () => { obsoleteStart(); await settle() })
+    await act(async () => { await obsoleteStart(); await settle() })
 
     expect(state.startMobileMission).not.toHaveBeenCalled()
     expect(startA.getController().mission).toBeNull()
@@ -454,7 +454,7 @@ describe('mobile companion mission controller runtime', () => {
 
     await act(async () => { getController().handleStop() })
     const buttons = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
-    const finalizationPromise = buttons.find((button) => button.text === 'Terminer')?.onPress?.()
+    buttons.find((button) => button.text === 'Terminer')?.onPress?.()
     state.auth = { isLoaded: true, isSignedIn: true, userId: 'user-b' }
     await update()
     expect(getController().mission).toBeNull()
@@ -462,7 +462,7 @@ describe('mobile companion mission controller runtime', () => {
     expect(getController().finalizationStage).toBeNull()
 
     finalization.resolve({ ok: true, data: { ...mission, status: 'completed' } })
-    await act(async () => { await finalizationPromise; await settle() })
+    await act(async () => { await settle() })
     expect(getController().completionSummary).toBeNull()
     expect(state.clearStoredForegroundTrack).not.toHaveBeenCalled()
   })
@@ -537,7 +537,7 @@ describe('mobile companion mission controller runtime', () => {
     await act(async () => { await getController().handleStartMobileMission(); await settle() })
     await act(async () => { getController().handleStop() })
     const buttons = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
-    await act(async () => { await buttons.find((button) => button.text === 'Terminer')?.onPress?.(); await settle() })
+    await act(async () => { buttons.find((button) => button.text === 'Terminer')?.onPress?.(); await settle() })
 
     expect(getController().completionSummary).not.toBeNull()
     await act(async () => { getController().handleReturnHome() })
@@ -555,14 +555,14 @@ describe('mobile companion mission controller runtime', () => {
     state.stopTracking.mockResolvedValueOnce({ ok: false, error: 'synchronisation impossible' })
     await act(async () => { getController().handleStop() })
     const firstAlert = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
-    await act(async () => { await firstAlert.find((button) => button.text === 'Terminer')?.onPress?.(); await settle() })
+    await act(async () => { firstAlert.find((button) => button.text === 'Terminer')?.onPress?.(); await settle() })
     expect(getController().phase).toBe('tracking')
     expect(getController().errorMsg).toBe('synchronisation impossible')
     expect(state.clearStoredForegroundTrack).not.toHaveBeenCalled()
 
     await act(async () => { getController().handleStop() })
     const secondAlert = state.alert.mock.calls.at(-1)?.[2] as Array<{ text: string; onPress?: () => void }>
-    await act(async () => { await secondAlert.find((button) => button.text === 'Terminer')?.onPress?.(); await settle() })
+    await act(async () => { secondAlert.find((button) => button.text === 'Terminer')?.onPress?.(); await settle() })
     expect(state.stopTracking).toHaveBeenCalledTimes(2)
     expect(state.clearStoredForegroundTrack).toHaveBeenCalledWith('user-a', 'mission-1')
     expect(getController().phase).toBe('idle')
