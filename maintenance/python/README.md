@@ -54,6 +54,41 @@ La résolution doit ensuite être vérifiée par `pip check`, les imports, la
 compilation et la suite pytest. Le lockfile contient des versions de paquets,
 pas des chemins locaux ni des secrets.
 
+## Vérification des dépendances
+
+La CI exécute `python -m pip check` après l’installation des dépendances de
+maintenance. Ce contrôle vérifie la cohérence des métadonnées des paquets
+installés. Il ne consulte pas de base de vulnérabilités.
+
+`uv pip check --python .venv/Scripts/python.exe` fournit un contrôle de
+cohérence comparable dans un environnement existant. Les diagnostics peuvent
+différer de ceux de pip. `uv pip compile` résout des exigences et écrit un
+résultat sur demande avec `-o`. Il ne remplace pas le verrou testé
+`requirements-lock.txt`. Ce verrou contient des versions sans hashes. Les
+exigences de développement incluent aussi `fpdf==1.7.2`, dont l’installation
+source utilise le contrat séparé `requirements-sonarqube-source.txt`. La CI
+conserve cette exception et les hashes de Ruff.
+
+Un audit des vulnérabilités connues nécessite un service d’avis et un outil
+distinct. Pour examiner les versions du verrou avec `pip-audit` installé dans
+un environnement d’outillage séparé, depuis `maintenance/python/` utiliser
+`python -m pip_audit -r requirements-lock.txt --no-deps --disable-pip --strict`.
+Cette commande examine les versions épinglées sans vérifier les hashes des
+distributions. Elle nécessite un accès réseau aux avis. La CI ne comporte pas
+encore de gate CVE Python automatisé. `uv audit` cible les dépendances d’un
+projet uv et ne s’applique pas directement à ce verrou de contraintes.
+
+L’ajout de `ty` reste à évaluer sur des modules ciblés. Les annotations de
+retour et de paramètres sont incomplètes dans les sources de maintenance.
+
+Lors de l’évaluation sous Python 3.14 sur Windows, la résolution binaire
+complète a rencontré l’absence de wheel pour `fpdf==1.7.2`. Le hash Ruff
+versionné cible la wheel Linux x86_64 et refuse la wheel Windows. Un audit
+ponctuel du verrou avec `pip-audit` a examiné 70 versions sans avis connu au
+moment de la consultation. Un essai de `ty` sur `src/` et `scripts/` a
+produit 9 diagnostics. Une revue des diagnostics et des annotations est utile
+avant d’envisager un gate.
+
 La lane de couverture SonarQube conserve l'installation source explicite de
 `fpdf==1.7.2`, car le contrat `fpdf` 1.x de `report_generator.py` ne dispose
 pas d'une wheel compatible dans cette lane. Elle n'utilise pas le lockfile
