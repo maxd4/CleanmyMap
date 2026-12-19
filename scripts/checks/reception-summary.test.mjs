@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { runReceptionCheck } from "./check-reception.mjs";
+import { readSummaryMetricsByFile, runReceptionCheck } from "./check-reception.mjs";
 import { evaluateReception } from "./reception-gate.mjs";
 
 test("reception rejects incomplete execution records even with a permissive artifact verifier", () => {
@@ -81,18 +81,25 @@ test("reception compares declared coverage with the actual per-scope summaries",
     }
     const declared = files.map(([file, runtime]) => ({ path: file, runtime, instrumentable: true, coverage: structuredClone(coverage) }));
     declared[3].coverage = { state: "MEASURED", lines: { covered: 2, total: 2 }, branches: metric };
-    const check = () => {
+    const check = (verified = true) => {
       write("report.json", JSON.stringify({ auditedSha: sha, measurementStatus: "MEASURED", files: declared }));
       return runReceptionCheck({
         repositoryRoot: root, argv: [`--base-ref=${base}`, "--coverage-duplication-report=report.json"],
-        validateCovProof: () => ({ status: "PASS", root }),
+        // Stub the publication verifier at its boundary; read the actual fixture summaries
+        // independently of the declarations being checked.
+        validateCovProof: ({ scope, candidateSha }) => verified && candidateSha === sha
+          ? { status: "PASS", root, metricsByFile: readSummaryMetricsByFile(root, scope) }
+          : { status: "UNVERIFIED", root },
       }).result;
     };
     const valid = check();
     assert.ok(!valid.blockingReasons.includes("COVERAGE_METRICS_TAMPERED"));
     assert.ok(!valid.blockingReasons.includes("COVERAGE_EVIDENCE_UNVERIFIED"));
+    assert.ok(check(false).blockingReasons.includes("COVERAGE_EVIDENCE_UNVERIFIED"));
     declared[2].coverage.lines.covered = 10;
-    assert.ok(check().blockingReasons.includes("COVERAGE_METRICS_TAMPERED"));
+    const tampered = check();
+    assert.ok(tampered.blockingReasons.includes("COVERAGE_METRICS_TAMPERED"));
+    assert.ok(!tampered.blockingReasons.includes("COVERAGE_EVIDENCE_UNVERIFIED"));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
