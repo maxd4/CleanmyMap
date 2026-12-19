@@ -921,6 +921,44 @@ describe("POST /api/actions/:actionId/route-version", () => {
     expect(current).toEqual(before);
   });
 
+  it("allows only one of two concurrent published-route updates to win the version check", async () => {
+    const original = actionWithSnapshot(snapshot("2026-09-01T09:00:00.000Z", 2));
+    const before = structuredClone(original);
+    loadActionMock.mockImplementation(async () => structuredClone(original));
+    participantSummariesMock.mockResolvedValue([{ actionId: "action-1", activeCount: 3 }]);
+    let storedUpdatedAt = original.updated_at;
+    let storedPreparation = structuredClone(original.preparation_data);
+    const applied: unknown[] = [];
+    // Model the database's conditional update at the transport boundary.
+    supabaseMock.mockReturnValue({ from: () => {
+      let update: { preparation_data: typeof storedPreparation } | undefined;
+      const filters = new Map<string, unknown>();
+      const chain = {
+        update: (data: { preparation_data: typeof storedPreparation }) => { update = data; return chain; },
+        eq: (key: string, value: unknown) => { filters.set(key, value); return chain; },
+        select: () => chain,
+        maybeSingle: async () => {
+          if (!update || filters.get("id") !== original.id || filters.get("published_at") !== original.published_at ||
+            filters.get("updated_at") !== storedUpdatedAt) return { data: null, error: null };
+          storedPreparation = update.preparation_data;
+          storedUpdatedAt = "2026-09-28T09:00:00.000Z";
+          applied.push(storedPreparation);
+          return { data: { id: original.id }, error: null };
+        },
+      };
+      return chain;
+    } });
+    const proposals = [snapshot("2026-09-27T09:00:00.000Z", 3), snapshot("2026-09-27T10:00:00.000Z", 4)];
+    const payloads = proposals.map((proposal) => routeVersionPayload(proposal));
+    const responses = await Promise.all(payloads.map((payload) => postRouteVersion(payload)));
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(applied).toHaveLength(1);
+    expect(storedPreparation).toEqual(applied[0]);
+    expect(payloads.map(({ operationalRoute }) => operationalRoute)).toContainEqual(storedPreparation.operationalRoute);
+    expect(original).toEqual(before);
+    expect(emitActionUpdateNotificationsMock).toHaveBeenCalledOnce();
+  });
+
   it("rejects a forged server signature before any persistence", async () => {
     const currentSnapshot = snapshot("2026-09-01T09:00:00.000Z", 2);
     const nextSnapshot = snapshot("2026-09-27T09:00:00.000Z", 3);
