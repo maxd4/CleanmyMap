@@ -8,6 +8,7 @@ export type GoalMetric = keyof typeof GOAL_METRIC_SCALE;
 export type ReconciledGoalSource = {
   metric: GoalMetric;
   quantity: number | null;
+  state: "active" | "ineligible";
 };
 
 export type ReconciledGoalProgress = {
@@ -35,9 +36,9 @@ export function projectGoalMetricBalance(
   goals: readonly ReconciledGoalProgress[],
   metric: GoalMetric,
 ): GoalMetricBalance {
-  const metricSources = sources.filter((source) => source.metric === metric);
+  const metricSources = sources.filter((source) => source.metric === metric && source.state === "active");
   const knownSources = metricSources.filter(
-    (source): source is { metric: GoalMetric; quantity: number } => source.quantity !== null,
+    (source): source is ReconciledGoalSource & { quantity: number } => source.quantity !== null,
   );
   const unknown = metricSources.length - knownSources.length;
   const known = knownSources.length;

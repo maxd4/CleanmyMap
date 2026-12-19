@@ -2,21 +2,12 @@ import "server-only";
 import { z } from "zod";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { GoalError, readReconciledCollectionBalance } from "@/lib/environmental-impact-estimator/environmental-goals.server";
-import { parseCollectionDistribution, CollectionDistributionError } from "./collection-distribution-snapshot";
+import { CollectionDistributionError } from "./collection-distribution-snapshot";
+import { checkCollectionDistributionError as check, readCollectionDistribution } from "./collection-distribution-read.server";
 import type { DistributionDecision } from "./collection-distribution";
 
 export { CollectionDistributionError };
-function check(error: { code?: string } | null) {
-  if (error) throw new CollectionDistributionError(error.code === "42501" ? 403 : error.code === "PT409" ? 409 : error.code === "P0002" ? 404 : 400);
-}
-
-export async function readCollectionDistribution(actionId: string, actor: string, organizationId: string | null = null, summary = false) {
-  const { data, error } = await getSupabaseServerClient(true).rpc("read_collection_distribution", {
-    p_action: actionId, p_actor: actor, p_org: organizationId, p_summary: summary,
-  });
-  check(error);
-  return parseCollectionDistribution(data, actionId);
-}
+export { readCollectionDistribution } from "./collection-distribution-read.server";
 
 export async function setCollectionDistribution(input: {
   actionId: string; actor: string; participantId?: string; scopeOrg?: string;

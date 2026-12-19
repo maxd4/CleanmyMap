@@ -20,7 +20,7 @@ const goal = z.object({
     payload: z.object({ reason: z.string().optional() }).passthrough() })),
 });
 const balance = z.object({ goals: z.array(goal), sources: z.array(z.object({
-  metric: z.enum(["wasteKg","butts"]), quantity: z.number().nonnegative().nullable(),
+  metric: z.enum(["wasteKg","butts"]), quantity: z.number().nonnegative().nullable(), state: z.enum(["active", "ineligible"]),
 })), legacy: z.array(z.object({ id: z.string().uuid(), organizations: z.array(z.string().uuid()) })) });
 type Balance = z.infer<typeof balance>;
 export const publicGoalSchema = goal.pick({ id: true, version: true, title: true, targets: true })

@@ -1,5 +1,5 @@
 begin;
-select plan(23);
+select plan(36);
 select set_config('cleanmymap.action_creation_provenance','real',true);
 select set_config('request.jwt.claims','{"role":"service_role","sub":"goal-owner"}',true);
 select set_config('request.jwt.claim.role','service_role',true);
@@ -75,6 +75,34 @@ select lives_ok(format('select public.sync_environmental_goal_balance(%L,%L,%L,%
 select is((select sum(quantity)::bigint from public.environmental_goal_allocations where goal_id in (goal_a,goal_b)),90000000::bigint,'only deficit removed') from goal_fixture;
 select is((select sum(quantity)::bigint from public.environmental_goal_allocations where goal_id=goal_a),60000000::bigint,'older allocation preserved') from goal_fixture;
 select ok(exists(select 1 from public.environmental_goal_events where goal_id=goal_b and operation='source_correction'),'correction audited') from goal_fixture;
+select lives_ok(format('select public.sync_environmental_goal_balance(%L,%L,%L,%L,null)',
+  'organization',org,'goal-owner',pg_temp.goal_sources(action_id,null)),'unknown quantity reconciles') from goal_fixture;
+select is((select coalesce(sum(quantity),0)::bigint from public.environmental_goal_allocations where goal_id in (goal_a,goal_b)),0::bigint,'unknown quantity withdraws all allocations') from goal_fixture;
+select ok(exists(select 1 from public.environmental_goal_events where goal_id=goal_a and operation='source_correction'),'withdrawal is audited') from goal_fixture;
+select ok((public.sync_environmental_goal_balance('organization',org::text,'goal-owner',pg_temp.goal_sources(action_id,null),null)->'sources')
+  @> '[{"metric":"wasteKg","state":"active","quantity":null}]'::jsonb,'unknown active source remains distinct') from goal_fixture;
+select ok((public.sync_environmental_goal_balance('organization',org::text,'goal-owner',pg_temp.goal_sources(action_id,100000000),null)->'sources')
+  @> '[{"metric":"wasteKg","state":"active","quantity":100000000}]'::jsonb,'restored proof becomes active') from goal_fixture;
+select is((select coalesce(sum(quantity),0)::bigint from public.environmental_goal_allocations where goal_id in (goal_a,goal_b)),0::bigint,'restoration does not recreate allocations') from goal_fixture;
+select lives_ok(format('select public.sync_environmental_goal_balance(%L,%L,%L,%L,%L)',
+  'organization',org,'goal-owner',pg_temp.goal_sources(action_id,100000000),pg_temp.goal_command(goal_a,'10000000',gen_random_uuid())),'restored source can be allocated') from goal_fixture;
+update public.actions set moderation_visibility='hidden' where id=(select action_id from goal_fixture);
+select ok((public.sync_environmental_goal_balance('organization',org::text,'goal-owner','[]'::jsonb,null)->'sources')
+  @> '[{"metric":"wasteKg","state":"ineligible","quantity":0}]'::jsonb,'ineligible source retained as history') from goal_fixture;
+select is((select coalesce(sum(quantity),0)::bigint from public.environmental_goal_allocations where goal_id in (goal_a,goal_b)),0::bigint,'ineligible source withdraws allocations') from goal_fixture;
+select ok(exists(select 1 from public.environmental_goal_events where goal_id=goal_a and operation='source_correction'),'ineligible correction remains audited') from goal_fixture;
+update public.actions set moderation_visibility='visible' where id=(select action_id from goal_fixture);
+select lives_ok(format('select public.refresh_environmental_goal_action(%L,%L,%L,%L,%L,%L)',
+  action_id,'goal-owner',org,private.collection_distribution_source(action_id)->>'revision',
+  pg_temp.goal_sources(action_id,100000000)->0->'decisions',
+  jsonb_build_object('known',jsonb_build_object('wasteKg',true,'butts',true),'values',
+    jsonb_build_object('organization:'||org,jsonb_build_object('wasteKg',100000000,'butts',100)))),
+  'decision refresh leaves historical sources untouched') from goal_fixture;
+select is((select source_revision from public.environmental_goal_sources where owner_kind='organization'
+  and owner_key=org::text and action_id=goal_fixture.action_id and metric='wasteKg'),'ineligible',
+  'only a full source sync can reactivate historical evidence') from goal_fixture;
+select lives_ok(format('select public.sync_environmental_goal_balance(%L,%L,%L,%L,%L)',
+  'organization',org,'goal-owner',pg_temp.goal_sources(action_id,100000000),pg_temp.goal_command(goal_a,'10000000',gen_random_uuid())),'requalified source can be allocated again') from goal_fixture;
 select lives_ok(format('select public.set_environmental_goal_publication(%L,%L,1)','goal-owner',goal_a),'owner publishes explicitly') from goal_fixture;
 select is(jsonb_array_length(public.read_public_environmental_goals(org,null)),1,'only published goal visible') from goal_fixture;
 select lives_ok(format('select public.set_environmental_goal_publication(%L,%L,null)','goal-owner',goal_a),'publication revoked') from goal_fixture;

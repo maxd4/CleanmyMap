@@ -3,8 +3,8 @@ import { projectCollectionDistribution, type DistributionSource } from "@/lib/ac
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), read: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc: mocks.rpc }) }));
-vi.mock("@/lib/actions/participation/collection-distribution.server", () => ({ readCollectionDistribution: mocks.read }));
-import { syncGoalBalance, readReconciledCollectionBalance, GoalError } from "./environmental-goals.server";
+vi.mock("@/lib/actions/participation/collection-distribution-read.server", () => ({ readCollectionDistribution: mocks.read }));
+import { adoptGoal, syncGoalBalance, readReconciledCollectionBalance, GoalError } from "./environmental-goals.server";
 
 const action = "00000000-0000-4000-8000-000000000001";
 const org = "00000000-0000-4000-8000-000000000002";
@@ -55,9 +55,9 @@ describe("goal source synchronization", () => {
           data: {
             goals: [{ progress: { wasteKg: 20_000_000, butts: 15 } }],
             sources: [
-              { metric: "wasteKg", quantity: 90_000_000 },
-              { metric: "wasteKg", quantity: null },
-              { metric: "butts", quantity: 90 },
+              { state: "active", metric: "wasteKg", quantity: 90_000_000 },
+              { state: "active", metric: "wasteKg", quantity: null },
+              { state: "active", metric: "butts", quantity: 90 },
             ],
           },
           error: null,
@@ -76,5 +76,54 @@ describe("goal source synchronization", () => {
       : { data: null, error: { code: "PT409" } });
     mocks.read.mockResolvedValueOnce({ source, revision: "a".repeat(32), projection: projectCollectionDistribution(source) });
     await expect(readReconciledCollectionBalance({ kind: "personal" }, "member")).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("excludes historical sources and fails closed on an unclassified snapshot", async () => {
+    mocks.rpc.mockImplementation(async (name: string) => name.startsWith("list_")
+      ? { data: [], error: null }
+      : { data: { goals: [], sources: [
+          { metric: "wasteKg", quantity: 0, state: "ineligible" },
+          { metric: "wasteKg", quantity: null, state: "active" },
+          { metric: "butts", quantity: 0, state: "active" },
+        ] }, error: null });
+    const result = await readReconciledCollectionBalance({ kind: "personal" }, "member");
+    expect(result.metrics.wasteKg).toEqual({ assigned: null, mobilized: 0, available: null, known: 0, unknown: 1 });
+    expect(result.metrics.butts).toEqual({ assigned: 0, mobilized: 0, available: 0, known: 1, unknown: 0 });
+    mocks.rpc.mockImplementation(async (name: string) => name.startsWith("list_")
+      ? { data: [], error: null } : { data: { goals: [], sources: [{ metric: "butts", quantity: 0 }] }, error: null });
+    await expect(readReconciledCollectionBalance({ kind: "personal" }, "member")).rejects.toThrow();
+  });
+
+  it("bounds concurrent source reads and never submits a partial set after a read failure", async () => {
+    const ids = Array.from({ length: 5 }, (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`);
+    let active = 0, peak = 0;
+    mocks.rpc.mockImplementation(async (name: string) => name.startsWith("list_")
+      ? { data: ids, error: null } : { data: { goals: [], sources: [] }, error: null });
+    mocks.read.mockImplementation(async () => {
+      peak = Math.max(peak, ++active);
+      await Promise.resolve();
+      active--;
+      return { source, revision: "a".repeat(32), projection: projectCollectionDistribution(source) };
+    });
+    await syncGoalBalance({ kind: "personal" }, "member");
+    expect(peak).toBe(4);
+    expect(mocks.rpc.mock.calls.at(-1)?.[1].sources.map((s: { actionId: string }) => s.actionId)).toEqual(ids);
+    mocks.rpc.mockClear();
+    mocks.read.mockRejectedValueOnce(new Error("source unavailable"));
+    await expect(syncGoalBalance({ kind: "personal" }, "member")).rejects.toThrow("source unavailable");
+    expect(mocks.rpc.mock.calls.map(([name]) => name)).toEqual(["list_my_collection_distribution_actions"]);
+  });
+
+  it("requires a qualified source before adopting and binds its fingerprint", async () => {
+    const input = { source: { kind: "report" as const, id: action, version: 1 }, requestId: action,
+      title: "Plan", goalId: null, expected: null, reason: "Reviewed" };
+    mocks.rpc.mockResolvedValueOnce({ data: { data: { aggregate: { carbonKg: null } }, fingerprint: "proof" }, error: null });
+    await expect(adoptGoal({ kind: "personal" }, "member", input)).rejects.toMatchObject({ status: 409 });
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    mocks.rpc.mockResolvedValueOnce({ data: { data: { aggregate: { carbonKg: 1 } }, fingerprint: "proof" }, error: null })
+      .mockResolvedValueOnce({ data: action, error: null });
+    await expect(adoptGoal({ kind: "personal" }, "member", input)).resolves.toBe(action);
+    expect(mocks.rpc.mock.calls.at(-1)?.[1]).toMatchObject({ actor: "member", source_ref: { ...input.source, fingerprint: "proof" },
+      targets: { carbonKg: 1 }, reason: "Reviewed" });
   });
 });

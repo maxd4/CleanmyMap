@@ -2,6 +2,23 @@
   "version": 1,
   "approvals": [
     {
+      "id": "20261226000030",
+      "path": "apps/web/supabase/migrations/20261226000030_environmental_goal_source_state.sql",
+      "sha256": "8fd78d917efbee6c8b7f26b3c1b8fd147ce1c1656c19717f0b00d4591bc893f6",
+      "kind": "SCOPED_INTEGRATION_CONTRACT",
+      "justification": "Expose source eligibility and exclude historical sources from decision refresh. Verify allocation corrections and concurrent allocation against PostgreSQL.",
+      "proofs": [
+        {
+          "path": "apps/web/supabase/tests/environmental-goal-allocations.pgtap.sql",
+          "sha256": "42d9a7ff7bb804b409b7cc9b741ec48b3cb56329cbd48e79d62cef72ea87309d"
+        },
+        {
+          "path": "e2e/environmental-goal-allocation-concurrency.mjs",
+          "sha256": "5457ac2227fd6064fcbe551cac5ccb182f4f34587a745a74637ea97cb3215cc7"
+        }
+      ]
+    },
+    {
       "id": "20261225000001",
       "path": "apps/web/supabase/migrations/20261225000001_business_conflicts_http_409.sql",
       "sha256": "7b06928925e1c8cf1ae144a8df8ab655319aa713fcc4c73b02446d280c313173",

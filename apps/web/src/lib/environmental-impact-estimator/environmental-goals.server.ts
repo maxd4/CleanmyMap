@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { readCollectionDistribution } from "@/lib/actions/participation/collection-distribution.server";
+import { readCollectionDistribution } from "@/lib/actions/participation/collection-distribution-read.server";
 import { resolveAiCollectionProjection } from "./ai-collection-projection";
 import { COLLECTION_SCIENCE_VERSION } from "./ai-cleanwalk-goal-solver-v2";
 import { projectGoalMetricBalance, toDisplayGoalMetricBalance } from "./goal-balance-projection";
@@ -81,6 +81,7 @@ const reconciledBalanceSchema = z.object({
   sources: z.array(z.object({
     metric: z.enum(["wasteKg", "butts"]),
     quantity: z.number().int().nonnegative().nullable(),
+    state: z.enum(["active", "ineligible"]),
   })),
 });
 

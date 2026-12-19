@@ -16,6 +16,16 @@ publication explicite expose uniquement les cibles et les progressions agrégée
 Les historiques de collecte, les objectifs déjà adoptés et les émissions IA
 restent inchangés.
 
+Le solde distingue les sources actives connues, les sources actives dont la
+quantité reste inconnue et les sources historiques devenues inadmissibles.
+Ces dernières restent conservées pour l’audit et ne contribuent ni au nombre
+de sources connues ou inconnues ni au solde mobilisable. Une quantité active
+nulle reste une mesure connue. La synchronisation réduit les affectations qui
+dépassent la quantité admissible et journalise les corrections. Le retour d’une
+preuve rend sa quantité disponible sans recréer les affectations retirées.
+Les écritures concurrentes sont sérialisées par périmètre et les révisions
+des sources sont vérifiées avant affectation.
+
 ## Coorganisation et bilan collectif
 
 Les structures coorganisatrices vérifiées sont incluses dans

@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GoalBalance } from "./environmental-goal-workspace";
+import { GoalAdoption, GoalBalance } from "./environmental-goal-workspace";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const id = "00000000-0000-4000-8000-000000000001";
@@ -10,7 +10,7 @@ const data = {
   goals: [{ id, version: 1, title: "Plan", targets: { wasteKg: 5405000000, butts: 216000, personHours: null, carbonKg: 6740 },
     source: { kind: "declaration", id, version: null }, methodology: {}, published: false,
     progress: { wasteKg: 0, butts: 0 }, allocations: [], events: [] }],
-  sources: [{ metric: "wasteKg", quantity: 60000000 }, { metric: "butts", quantity: null }], legacy: [],
+  sources: [{ state: "active", metric: "wasteKg", quantity: 60000000 }, { state: "active", metric: "butts", quantity: null }], legacy: [],
 };
 let root: Root;
 let host: HTMLDivElement;
@@ -52,9 +52,9 @@ describe("environmental goal balance", () => {
     const partialData = {
       ...data,
       sources: [
-        { metric: "wasteKg", quantity: 60000000 },
-        { metric: "wasteKg", quantity: null },
-        { metric: "butts", quantity: null },
+        { state: "active", metric: "wasteKg", quantity: 60000000 },
+        { state: "active", metric: "wasteKg", quantity: null },
+        { state: "active", metric: "butts", quantity: null },
       ],
     };
     const fetchMock = vi.fn(async () => new Response(JSON.stringify(partialData)));
@@ -65,5 +65,114 @@ describe("environmental goal balance", () => {
     const buttons = [...host.querySelectorAll("button")];
     expect(buttons.find(b => b.textContent?.includes("Mobiliser tout"))?.disabled).toBe(false);
     expect(buttons.filter(b => b.textContent?.includes("Mobiliser tout"))[1]?.disabled).toBe(true);
+  });
+
+  it("does not offer historical ineligible quantities as available or unknown", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...data, sources: [
+      { metric: "wasteKg", quantity: 0, state: "ineligible" },
+      { metric: "butts", quantity: null, state: "active" },
+    ] })));
+    await act(async () => { root.render(<GoalBalance scope={{ kind: "personal" }} locale="fr" />); });
+    await act(async () => { await Promise.resolve(); });
+    expect(host.textContent).toContain("Solde mobilisable NA");
+    expect(host.textContent?.match(/action\(s\) inconnue\(s\)/g)).toHaveLength(1);
+    expect([...host.querySelectorAll("button")].filter(b => b.textContent?.includes("Mobiliser tout")).every(b => b.disabled)).toBe(true);
+  });
+
+  it("confirms a bounded revocation and preserves the allocation identity", async () => {
+    const allocationId = "00000000-0000-4000-8000-000000000002";
+    const allocated = { ...data, goals: [{ ...data.goals[0], progress: { wasteKg: 20_000_000, butts: 0 },
+      allocations: [{ id: allocationId, metric: "wasteKg", quantity: 20_000_000 }] }] };
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => Response.json(init?.method === "POST" ? { ok: true } : allocated));
+    vi.stubGlobal("fetch", fetch);
+    await act(async () => { root.render(<GoalBalance scope={{ kind: "personal" }} locale="fr" />); });
+    await act(async () => { await Promise.resolve(); });
+    const reason = host.querySelector<HTMLInputElement>('input[maxlength="500"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(reason, "Correction");
+      reason.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { [...host.querySelectorAll("button")].find(b => b.textContent?.includes("Révoquer"))!.click(); });
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+    await act(async () => { [...host.querySelectorAll("button")].find(b => b.textContent === "Confirmer")!.click(); });
+    const write = fetch.mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({ command: {
+      operation: "revoke", goalId: id, allocationId, metric: "wasteKg", quantity: 20_000_000, reason: "Correction",
+    } });
+  });
+
+  it("reuses the adoption request id after a failed response", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({}, { status: 409 }))
+      .mockResolvedValueOnce(Response.json({ id }));
+    vi.stubGlobal("fetch", fetch);
+    await act(async () => { root.render(<GoalAdoption scope={{ kind: "personal" }} locale="en"
+      source={{ kind: "declaration", id, version: null }} revision={{ id, version: 1, title: "Plan" }} />); });
+    const reason = host.querySelector<HTMLInputElement>('input[maxlength="500"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(reason, "Updated evidence");
+      reason.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const submit = async () => { await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); };
+    await submit();
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    await submit();
+    expect(host.querySelector('[role="status"]')?.textContent).toContain("Goal created");
+    const bodies = fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)));
+    expect(bodies[0].requestId).toBe(bodies[1].requestId);
+  });
+
+  it("publishes organization aggregates and reports a refused publication", async () => {
+    const org = "00000000-0000-4000-8000-000000000003";
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "POST" ? Response.json({}, { status: 403 }) : Response.json(data));
+    vi.stubGlobal("fetch", fetch);
+    await act(async () => { root.render(<GoalBalance scope={{ kind: "organization", id: org }} locale="en" />); });
+    await act(async () => { await Promise.resolve(); });
+    await act(async () => { [...host.querySelectorAll("button")].find(b => b.textContent === "Publish goal aggregates")!.click(); });
+    expect(fetch.mock.calls[0][0]).toContain("organizationId=" + org);
+    expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({ operation: "publication", goalId: id, version: 1 });
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it("requires a reason to resolve historical ownership and sends the selected organization", async () => {
+    const org = "00000000-0000-4000-8000-000000000003";
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+      Response.json(init?.method === "POST" ? { ok: true } : { goals: [], sources: [], legacy: [{ id, organizations: [org] }] }));
+    vi.stubGlobal("fetch", fetch);
+    await act(async () => { root.render(<GoalBalance scope={{ kind: "personal" }} locale="en" />); });
+    await act(async () => { await Promise.resolve(); });
+    const button = () => [...host.querySelectorAll("button")].find(b => b.textContent?.includes(org))!;
+    await act(async () => { button().click(); });
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+    const reason = host.querySelector("input")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(reason, "Ownership reviewed");
+      reason.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { button().click(); });
+    const write = fetch.mock.calls.find(([, init]) => init?.method === "POST");
+    expect(JSON.parse(String(write?.[1]?.body))).toEqual({
+      operation: "resolve_legacy", declarationId: id, organizationId: org, reason: "Ownership reviewed",
+    });
+  });
+
+  it("rejects malformed balance responses and allows cancelling a pending allocation", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json({ ...data, sources: [{ metric: "butts", quantity: 0 }] }))
+      .mockResolvedValueOnce(Response.json(data));
+    vi.stubGlobal("fetch", fetch);
+    await act(async () => { root.render(<GoalBalance scope={{ kind: "personal" }} locale="en" />); });
+    await act(async () => { await Promise.resolve(); });
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    await act(async () => { window.dispatchEvent(new Event("environmental-goals-updated")); });
+    await act(async () => { await Promise.resolve(); });
+    const reason = host.querySelector<HTMLInputElement>('input[maxlength="500"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(reason, "Reviewed");
+      reason.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { [...host.querySelectorAll("button")].find(b => b.textContent === "Allocate entire balance")!.click(); });
+    await act(async () => { [...host.querySelectorAll("button")].find(b => b.textContent === "Cancel")!.click(); });
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   });
 });

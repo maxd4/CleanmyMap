@@ -29,10 +29,62 @@ describe("environmental goal boundary", () => {
     expect(mocks.sync).toHaveBeenCalledWith({ kind: "personal" }, "owner");
     expect((await GET(new Request("https://example.test/api/environmental-goals?organizationId=invalid"))).status).toBe(400);
   });
+  it("returns reconciled source states without caching and fails closed on a refresh error", async () => {
+    const snapshot = { goals: [], legacy: [], sources: [
+      { metric: "wasteKg", quantity: 0, state: "ineligible" },
+      { metric: "butts", quantity: null, state: "active" },
+    ] };
+    mocks.sync.mockResolvedValueOnce(snapshot).mockRejectedValueOnce(new Error("unavailable"));
+    const request = () => new Request("https://example.test/api/environmental-goals");
+    const response = await GET(request());
+    expect(await response.json()).toEqual(snapshot);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect((await GET(request())).status).toBe(503);
+  });
   it("rejects client supplied ownership fields", async () => {
     const response = await POST(new Request("https://example.test/api/environmental-goals", { method: "POST",
       body: JSON.stringify({ operation: "publication", goalId: "00000000-0000-4000-8000-000000000001", version: 1, actor: "other" }) }));
     expect(response.status).toBe(400);
+  });
+  it("uses the authenticated actor for mobilization and publication", async () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    const post = (body: unknown) => POST(new Request("https://example.test/api/environmental-goals", {
+      method: "POST", body: JSON.stringify(body),
+    }));
+    const command = { operation: "allocate", goalId: id, metric: "butts", quantity: "all", requestId: id, reason: "Reviewed" };
+    mocks.sync.mockResolvedValueOnce({ goals: [] });
+    expect((await post({ operation: "mobilize", scope: { kind: "personal" }, command })).status).toBe(200);
+    expect(mocks.sync).toHaveBeenCalledWith({ kind: "personal" }, "owner", command);
+    mocks.rpc.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { code: "22023" } });
+    expect((await post({ operation: "publication", goalId: id, version: null })).status).toBe(200);
+    expect(mocks.rpc).toHaveBeenLastCalledWith("set_environmental_goal_publication", { p_actor: "owner", p_goal: id, p_version: null });
+    expect((await post({ operation: "publication", goalId: id, version: 1 })).status).toBe(400);
+  });
+
+  it("enforces rate limits before accessing the balance", async () => {
+    mocks.rate.mockResolvedValueOnce(new Response(null, { status: 429 }));
+    const response = await GET(new Request("https://example.test/api/environmental-goals"));
+    expect(response.status).toBe(429);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
+  it("restricts audit reads and administrative corrections to the verified administrator", async () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    mocks.admin.mockResolvedValue({ ok: true, userId: "admin" });
+    const audit = () => GET(new Request("https://example.test/api/environmental-goals?adminGoalId=" + id));
+    expect((await GET(new Request("https://example.test/api/environmental-goals?adminGoalId=invalid"))).status).toBe(400);
+    mocks.rpc.mockResolvedValueOnce({ data: { events: [] }, error: null })
+      .mockResolvedValueOnce({ error: { code: "42501" } });
+    expect(await (await audit()).json()).toEqual({ events: [] });
+    expect(mocks.rpc).toHaveBeenLastCalledWith("admin_environmental_goal_audit", { p_actor: "admin", p_goal: id });
+    expect((await audit()).status).toBe(403);
+    const post = () => POST(new Request("https://example.test/api/environmental-goals", { method: "POST",
+      body: JSON.stringify({ operation: "admin_revoke", goalId: id, allocationId: id, quantity: 1, requestId: id, reason: "Correction" }) }));
+    mocks.rpc.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { code: "22023" } });
+    expect((await post()).status).toBe(200);
+    expect(mocks.rpc).toHaveBeenLastCalledWith("admin_revoke_environmental_allocation", expect.objectContaining({ p_actor: "admin", p_quantity: 1 }));
+    expect((await post()).status).toBe(400);
   });
   it("requires administrative access to inspect or correct another goal", async () => {
     mocks.admin.mockResolvedValue({ ok: false, status: 403 });

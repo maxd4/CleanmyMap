@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { projectCollectionDistribution, type DistributionSource } from "./collection-distribution";
 
-const mocks = vi.hoisted(() => ({ reconcile: vi.fn() }));
+const mocks = vi.hoisted(() => ({ reconcile: vi.fn(), rpc: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc: vi.fn() }) }));
+vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc: mocks.rpc }) }));
 vi.mock("@/lib/environmental-impact-estimator/environmental-goals.server", () => ({
   GoalError: class GoalError extends Error {
     constructor(public readonly status: number) {
@@ -14,6 +14,7 @@ vi.mock("@/lib/environmental-impact-estimator/environmental-goals.server", () =>
 }));
 
 import { GoalError } from "@/lib/environmental-impact-estimator/environmental-goals.server";
+import { readCollectionDistribution } from "./collection-distribution-read.server";
 import {
   CollectionDistributionError,
   readOrganizationCollectionDistribution,
@@ -66,6 +67,35 @@ const sourceUnknown: DistributionSource = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+});
+
+describe("collection distribution read boundary", () => {
+  it("projects the authorized snapshot and rejects duplicate confirmed participants", async () => {
+    const snapshot = {
+      revision: "a".repeat(32), action: { waste_kg: 10, cigarette_butts: null, collectors_count: 1, notes: null },
+      participants: [{ id: action1, user_id: "member", participation_status: "confirmed", collection_status: "collected" }],
+      structures: [], decisions: [], options: [], organizationRole: null,
+    };
+    mocks.rpc.mockResolvedValueOnce({ data: snapshot, error: null });
+    const view = await readCollectionDistribution(action1, "member");
+    expect(view.revision).toBe(snapshot.revision);
+    expect(view.projection.wasteKg.unassigned).not.toBeNull();
+    expect(view.projection.butts.unassigned).toBeNull();
+    mocks.rpc.mockResolvedValueOnce({ data: { ...snapshot, participants: [
+      ...snapshot.participants, { ...snapshot.participants[0], id: action2 },
+    ] }, error: null });
+    await expect(readCollectionDistribution(action1, "member")).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("requests the authorized summary and rejects unavailable or conflicting sources", async () => {
+    for (const [code, status] of [["42501", 403], ["PT409", 409], ["P0002", 404], ["22023", 400]] as const) {
+      mocks.rpc.mockResolvedValueOnce({ data: null, error: { code } });
+      await expect(readCollectionDistribution(action1, "manager", org, true)).rejects.toMatchObject({ status });
+      expect(mocks.rpc).toHaveBeenLastCalledWith("read_collection_distribution", {
+        p_action: action1, p_actor: "manager", p_org: org, p_summary: true,
+      });
+    }
+  });
 });
 
 describe("reconciled collection distribution readers", () => {
