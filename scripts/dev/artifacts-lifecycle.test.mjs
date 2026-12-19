@@ -33,6 +33,33 @@ function writeCandidate(root, { ageMs = 25 * 60 * 60 * 1000, ownerPid = absentPi
   return target;
 }
 
+test("large candidate inventories report progress and retain their measured fingerprints", (t) => {
+  const root = fixture();
+  try {
+    const candidate = writeCandidate(root);
+    const originalRead = fs.readdirSync;
+    const originalStat = fs.lstatSync;
+    const virtualFiles = Array.from({ length: 8192 }, (_, index) => ({ name: `file-${index}` }));
+    const virtualStat = { size: 1, dev: 1, ino: 1, mtimeMs: 1, nlink: 1,
+      isFile: () => true, isDirectory: () => false, isSymbolicLink: () => false };
+    t.mock.method(fs, "readdirSync", (target, ...args) => path.resolve(target) === candidate
+      ? virtualFiles : originalRead(target, ...args));
+    t.mock.method(fs, "lstatSync", (target, ...args) => path.dirname(path.resolve(target)) === candidate
+      && path.basename(target).startsWith("file-") ? virtualStat : originalStat(target, ...args));
+    let now = Date.now();
+    t.mock.method(Date, "now", () => { now += 1000; return now; });
+    const events = [];
+    const tree = metadataTree(candidate, undefined, (event) => events.push(event));
+    assert.equal(tree.files, 8192);
+    assert.equal(tree.uniqueBytes, 8192);
+    assert.ok(events.some((event) => event.entries >= 8192 && event.elapsedMs >= 1000));
+    assert.equal(metadataTree(candidate).fingerprint, tree.fingerprint);
+    const inventory = findOwnedCandidates(root, new Set(), Date.now(), { known: true, active: false });
+    assert.equal(inventory.candidates.length, 1);
+    assert.equal(inventory.candidates[0].files, 8192);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 function writeArtifactReference(root, value) {
   const directory = path.join(root, "artifacts", "ci");
   fs.mkdirSync(directory, { recursive: true });

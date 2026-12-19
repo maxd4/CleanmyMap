@@ -222,7 +222,7 @@ export function getArtifactReservationSummary(repositoryRoot, family) {
 }
 
 /** Reserve family quota under the canonical lifecycle lock before creating output. */
-export function reserveArtifactFamily({ repositoryRoot, family, type, runId, outputPath, maximumBytes }) {
+export function reserveArtifactFamily({ repositoryRoot, family, type, runId, outputPath, accountingPath = outputPath, maximumBytes }) {
   const root = path.resolve(repositoryRoot);
   const policy = ARTIFACT_FAMILY_POLICIES[family];
   if (!policy) throw new Error(`ARTIFACT_FAMILY_NOT_ALLOWED:${family}`);
@@ -238,6 +238,12 @@ export function reserveArtifactFamily({ repositoryRoot, family, type, runId, out
   if (!isWithin(familyRoot, absoluteOutput) || absoluteOutput === familyRoot) throw new Error("ARTIFACT_OUTPUT_PATH_OUTSIDE_FAMILY");
   const expectedRunRoot = path.join(familyRoot, type, runId);
   if (!isWithin(expectedRunRoot, absoluteOutput)) throw new Error("ARTIFACT_OUTPUT_PATH_NOT_CANONICAL");
+  const accountingRoot = path.resolve(root, accountingPath);
+  if (!isWithin(path.join(familyRoot, type), accountingRoot)
+    || (accountingRoot !== absoluteOutput && !isWithin(accountingRoot, absoluteOutput))) {
+    throw new Error("ARTIFACT_ACCOUNTING_PATH_NOT_CANONICAL");
+  }
+  resolvePathWithinRoot(root, path.relative(root, accountingRoot), { label: "artifact accounting path" });
   resolvePathWithinRoot(root, path.relative(root, absoluteOutput), { label: "artifact output path" });
   const runByteLimit = policy.maximumActiveRunBytes ?? policy.maximumFileBytes ?? policy.maximumRetainedBytes;
   if (maximumBytes > runByteLimit) throw new Error(`ARTIFACT_RESERVATION_EXCEEDS_RUN_BUDGET:${family}:${maximumBytes}:${runByteLimit}`);
@@ -294,7 +300,7 @@ export function reserveArtifactFamily({ repositoryRoot, family, type, runId, out
     token,
     outputPath: absoluteOutput,
     check() {
-      const measured = measureArtifactRunBytes(absoluteOutput, { limitBytes: maximumBytes });
+      const measured = measureArtifactRunBytes(accountingRoot, { limitBytes: maximumBytes });
       if (measured.error || measured.exceeded) throw new Error(`ARTIFACT_OUTPUT_RESERVATION_EXCEEDED:${family}:${measured.error ?? measured.bytes}`);
       return measured;
     },

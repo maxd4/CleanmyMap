@@ -19,6 +19,7 @@ import {
   findCandidateResidues,
   getArtifactFreeBytes,
   installCandidateSignalCleanup,
+  measureArtifactRunBytes,
   measureArtifactRunRootsBytes,
   ARTIFACT_FAMILY_POLICIES,
   getArtifactReservationSummary,
@@ -653,6 +654,110 @@ test("artifact storage policy and lifecycle modules import independently without
   assert.equal(policyMod.ARTIFACT_FAMILY_POLICIES, ARTIFACT_FAMILY_POLICIES);
   assert.equal(typeof refsMod.resolveReferencedArtifacts, "function");
   assert.equal(typeof retentionMod.pruneArtifactRetention, "function");
+});
+
+test("disk budget rejects unavailable, invalid and insufficient filesystem measurements", (t) => {
+  const root = createFixture();
+  let measurement = { bavail: 3, bsize: 4 };
+  t.mock.method(fs, "statfsSync", () => {
+    if (measurement instanceof Error) throw measurement;
+    return measurement;
+  });
+  try {
+    assert.equal(getArtifactFreeBytes(root), 12);
+    measurement = { bfree: 4, frsize: 8 };
+    assert.equal(getArtifactFreeBytes(root), 32);
+    assert.throws(() => assertMinimumArtifactFreeBytes(root, 33), /ARTIFACT_DISK_BUDGET_EXCEEDED/);
+    assert.throws(() => assertMinimumArtifactFreeBytes(root, -1), /ARTIFACT_MINIMUM_FREE_BYTES_INVALID/);
+    measurement = { bavail: -1, bsize: 4 };
+    assert.throws(() => getArtifactFreeBytes(root), /ARTIFACT_DISK_SPACE_UNKNOWN/);
+    measurement = new Error("unavailable");
+    assert.throws(() => getArtifactFreeBytes(root), /ARTIFACT_DISK_SPACE_UNKNOWN/);
+  } finally { cleanupFixture(root); }
+});
+
+test("type budgets and retained run limits include existing artifacts", (t) => {
+  const root = createFixture();
+  const log = path.join(root, "artifacts/logs/build/old/log.txt");
+  fs.mkdirSync(path.dirname(log), { recursive: true });
+  fs.writeFileSync(log, "log");
+  const originalStat = fs.lstatSync;
+  t.mock.method(fs, "lstatSync", (target, ...args) => target === log
+    ? { size: 129 * 1024 ** 2, nlink: 1, isFile: () => true, isDirectory: () => false, isSymbolicLink: () => false }
+    : originalStat(target, ...args));
+  try {
+    const options = { repositoryRoot: root, family: "logs", type: "build", runId: "next",
+      outputPath: "artifacts/logs/build/next", maximumBytes: 1024 };
+    assert.throws(() => reserveArtifactFamily(options), /ARTIFACT_TYPE_BUDGET_EXCEEDED/);
+    assert.throws(() => reserveArtifactFamily({ ...options, maximumBytes: 33 * 1024 ** 2 }), /EXCEEDS_POLICY/);
+    for (const id of ["one", "two"]) fs.mkdirSync(path.join(root, "artifacts/ci/deploy-proof", id), { recursive: true });
+    assert.throws(() => reserveArtifactFamily({ ...options, family: "ci", type: "deploy-proof",
+      outputPath: "artifacts/ci/deploy-proof/next" }), /RUN_LIMIT_REACHED/);
+    const existing = reserveArtifactFamily({ ...options, family: "ci", type: "deploy-proof", runId: "one",
+      outputPath: "artifacts/ci/deploy-proof/one" });
+    existing.release();
+  } finally { cleanupFixture(root); }
+});
+
+test("artifact scans report missing, unreadable and special entries without following them", (t) => {
+  const root = createFixture();
+  const originalStat = fs.lstatSync;
+  const originalRead = fs.readdirSync;
+  const special = path.join(root, "special");
+  const unreadable = path.join(root, "unreadable");
+  fs.mkdirSync(unreadable);
+  t.mock.method(fs, "lstatSync", (target, ...args) => target === special
+    ? { isSymbolicLink: () => false, isFile: () => false, isDirectory: () => false }
+    : originalStat(target, ...args));
+  t.mock.method(fs, "readdirSync", (target, ...args) => {
+    if (target === unreadable) throw Object.assign(new Error("denied"), { code: "EACCES" });
+    return originalRead(target, ...args);
+  });
+  try {
+    assert.match(measureArtifactRunBytes(path.join(root, "missing")).error, /SCAN_ERROR:ENOENT/);
+    assert.equal(measureArtifactRunBytes(special).error, "ARTIFACT_RUN_SPECIAL_ENTRY");
+    assert.match(measureArtifactRunBytes(unreadable).error, /SCAN_ERROR:EACCES/);
+    assert.equal(measureArtifactRunBytes(root, { maxEntries: 0 }).error, "ARTIFACT_RUN_ENTRY_LIMIT");
+    const roots = measureArtifactRunRootsBytes([unreadable]);
+    assert.match(roots.error, /SCAN_ERROR:EACCES/);
+  } finally { cleanupFixture(root); }
+});
+
+test("owner detection distinguishes reused PIDs, surviving children and inaccessible processes", (t) => {
+  const hostname = os.hostname();
+  const createdAt = "2026-01-01T00:00:00Z";
+  const owner = { hostname, pid: 101, childPids: [102] };
+  let childAlive = false;
+  let inaccessible = false;
+  t.mock.method(process, "kill", (pid) => {
+    if (inaccessible) throw Object.assign(new Error("denied"), { code: "EPERM" });
+    if (pid === 102 && !childAlive) throw Object.assign(new Error("absent"), { code: "ESRCH" });
+    return true;
+  });
+  const options = { hostname, createdAt, processCreationTime: () => Date.parse(createdAt) + 2000 };
+  assert.deepEqual(candidateOwnerStatus(owner, options), { known: true, active: false });
+  childAlive = true;
+  assert.deepEqual(candidateOwnerStatus(owner, options), { known: true, active: true });
+  inaccessible = true;
+  assert.deepEqual(candidateOwnerStatus(owner, options), { known: false, active: true });
+  assert.deepEqual(candidateOwnerStatus({ ...owner, childPids: [0] }, options), { known: false, active: true });
+  assert.deepEqual(candidateOwnerStatus({ ...owner, hostname: "remote" }, options), { known: false, active: true });
+});
+
+test("a reservation accounts for sibling rollback journals without admitting unrelated paths", () => {
+  const root = createFixture();
+  const options = { repositoryRoot: root, family: "ci", type: "deploy-proof", runId: "current",
+    outputPath: "artifacts/ci/deploy-proof/current", accountingPath: "artifacts/ci/deploy-proof", maximumBytes: 1024 };
+  try {
+    assert.throws(() => reserveArtifactFamily({ ...options, accountingPath: "artifacts/ci" }), /ACCOUNTING_PATH_NOT_CANONICAL/);
+    assert.throws(() => reserveArtifactFamily({ ...options, accountingPath: "artifacts/ci/deploy-proof/other" }), /ACCOUNTING_PATH_NOT_CANONICAL/);
+    const reservation = reserveArtifactFamily(options);
+    try {
+      fs.mkdirSync(reservation.outputPath, { recursive: true });
+      fs.writeFileSync(path.join(root, "artifacts/ci/deploy-proof/rollback.json"), "x".repeat(1025));
+      assert.throws(() => reservation.check(), /ARTIFACT_OUTPUT_RESERVATION_EXCEEDED/);
+    } finally { reservation.release(); }
+  } finally { cleanupFixture(root); }
 });
 
 test("reserveArtifactFamily validates inputs, enforces reservation.check(), and allows idempotent release", () => {

@@ -3,11 +3,146 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import { pruneArtifactRetention, RAW_RETENTION_MS, DIAGNOSTIC_RETENTION_MS, recordDeploymentProof, resolveReferencedArtifacts } from "./artifact-retention.mjs";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const processState = { known: true, active: false };
+const deploymentProof = (digit) => ({ verified: true, sha: digit.repeat(40), deploymentId: "dpl_" + digit });
+
+function seedDeploymentProofPair(root) {
+  recordDeploymentProof(root, deploymentProof("1"));
+  const pair = recordDeploymentProof(root, deploymentProof("2"));
+  return {
+    ...pair,
+    before: [fs.readFileSync(pair.currentPath), fs.readFileSync(pair.previousPath)],
+    journal: path.join(path.dirname(pair.currentPath), "..", "vercel-production-proof.rollback.json"),
+  };
+}
+
+function assertRestoredProofPair(pair) {
+  assert.deepEqual(fs.readFileSync(pair.currentPath), pair.before[0]);
+  assert.deepEqual(fs.readFileSync(pair.previousPath), pair.before[1]);
+  assert.equal(fs.existsSync(pair.journal), false);
+}
+
+test("invalid rollback journals preserve both proofs and the journal", () => {
+  const root = fixture();
+  try {
+    const directory = path.join(root, "artifacts", "ci", "deploy-proof", "current");
+    fs.mkdirSync(directory, { recursive: true });
+    const current = path.join(directory, "vercel-production-proof.json");
+    const previous = path.join(directory, "vercel-production-proof.previous.json");
+    const journal = path.join(directory, "..", "vercel-production-proof.rollback.json");
+    const proof = (digit) => JSON.stringify({ verified: true, sha: digit.repeat(40), deploymentId: "dpl_" + digit });
+    fs.writeFileSync(current, proof("1"));
+    fs.writeFileSync(previous, proof("2"));
+    const data = { current: null, previous: null, after: { current: { size: 0, sha256: "0".repeat(64) }, previous: null } };
+    const checksum = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+    const invalid = [
+      "{", "{}", JSON.stringify({ version: 1, current: null, previous: null }),
+      JSON.stringify({ version: 2, data: { current: null }, sha256: checksum({ current: null }) }),
+      JSON.stringify({ version: 2, data, sha256: "f".repeat(64) }),
+      JSON.stringify({ version: 2, data, sha256: checksum(data) }),
+      "x".repeat(181 * 1024),
+    ];
+    for (const raw of invalid) {
+      fs.writeFileSync(journal, raw);
+      assert.throws(() => recordDeploymentProof(root, JSON.parse(proof("3"))), /DEPLOYMENT_PROOF_/);
+      assert.equal(fs.readFileSync(current, "utf8"), proof("1"));
+      assert.equal(fs.readFileSync(previous, "utf8"), proof("2"));
+      assert.equal(fs.readFileSync(journal, "utf8"), raw);
+    }
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("interrupted permutations recover only recognized states and retain the journal until restoration succeeds", () => {
+  const root = fixture();
+  try {
+    const proof = deploymentProof;
+    const second = seedDeploymentProofPair(root);
+    const [originalCurrent, originalPrevious] = second.before;
+    const journalPath = second.journal;
+    let captured;
+    const interrupted = {
+      ...fs,
+      renameSync(from, to) {
+        if (to === journalPath) { fs.renameSync(from, to); captured = fs.readFileSync(to); return; }
+        if (to === second.currentPath) throw new Error("INTERRUPTED_CURRENT");
+        if (to === second.previousPath && captured && fs.existsSync(journalPath)
+          && fs.readFileSync(to).equals(originalCurrent)) throw new Error("INTERRUPTED_RESTORE");
+        return fs.renameSync(from, to);
+      },
+    };
+    assert.throws(() => recordDeploymentProof(root, proof("3"), { fsApi: interrupted }), /ROLLBACK_FAILED/);
+    assert.ok(captured);
+    assert.ok(fs.existsSync(journalPath));
+    const damaged = JSON.parse(captured);
+    damaged.data.current.base64 = Buffer.from("changed").toString("base64");
+    damaged.sha256 = createHash("sha256").update(JSON.stringify(damaged.data)).digest("hex");
+    fs.writeFileSync(journalPath, JSON.stringify(damaged));
+    assert.throws(() => recordDeploymentProof(root, proof("3")), /JOURNAL_INTEGRITY/);
+    assert.deepEqual(fs.readFileSync(second.currentPath), originalCurrent);
+    fs.writeFileSync(journalPath, captured);
+    fs.writeFileSync(second.currentPath, JSON.stringify(proof("4")));
+    assert.throws(() => recordDeploymentProof(root, proof("3")), /JOURNAL_STATE_MISMATCH/);
+    assert.equal(JSON.parse(fs.readFileSync(second.currentPath)).deploymentId, "dpl_4");
+    assert.ok(fs.existsSync(journalPath));
+    fs.writeFileSync(second.currentPath, originalCurrent);
+    recordDeploymentProof(root, proof("2"));
+    assert.deepEqual(fs.readFileSync(second.currentPath), originalCurrent);
+    assert.deepEqual(fs.readFileSync(second.previousPath), originalPrevious);
+    assert.equal(fs.existsSync(journalPath), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("journal and permutation failures preserve the previous committed pair", () => {
+  for (const failure of ["journal", "previous", "current-after-rename"]) {
+    const root = fixture();
+    try {
+      const proof = deploymentProof;
+      const pair = seedDeploymentProofPair(root);
+      const { journal } = pair;
+      let failed = false;
+      const fsApi = { ...fs, renameSync(from, to) {
+        const failHere = (failure === "journal" && to === journal)
+          || (failure === "previous" && to === pair.previousPath)
+          || (failure === "current-after-rename" && to === pair.currentPath);
+        if (!failed && failHere) {
+          failed = true;
+          if (failure === "current-after-rename") fs.renameSync(from, to);
+          throw new Error("SIMULATED_INTERRUPTION");
+        }
+        return fs.renameSync(from, to);
+      } };
+      assert.throws(() => recordDeploymentProof(root, proof("3"), { fsApi }), /SIMULATED_INTERRUPTION/);
+      assertRestoredProofPair(pair);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  }
+});
+
+test("a failed current restoration remains recoverable after the previous proof was restored", () => {
+  const root = fixture();
+  try {
+    const proof = deploymentProof;
+    const pair = seedDeploymentProofPair(root);
+    const { before, journal } = pair;
+    let installed = false;
+    const fsApi = { ...fs, renameSync(from, to) {
+      if (to === pair.currentPath && installed) throw new Error("RESTORE_CURRENT_FAILED");
+      fs.renameSync(from, to);
+      if (to === pair.currentPath) installed = true;
+    } };
+    const reserve = () => ({ check() { throw new Error("BUDGET_FAILED"); }, release() {} });
+    assert.throws(() => recordDeploymentProof(root, proof("3"), { fsApi, reserve }), /ROLLBACK_FAILED:BUDGET_FAILED:RESTORE_CURRENT_FAILED/);
+    assert.ok(fs.existsSync(journal));
+    assert.deepEqual(fs.readFileSync(pair.previousPath), before[1]);
+    assert.equal(JSON.parse(fs.readFileSync(pair.currentPath)).deploymentId, "dpl_3");
+    recordDeploymentProof(root, proof("2"));
+    assertRestoredProofPair(pair);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
 
 test("large run manifests remain readable and per-run retention preserves only the referenced run", () => {
   const root = fixture();
@@ -511,21 +646,22 @@ test("pruneArtifactRetention handles dry-run, non-git worktree, ambiguous refs, 
     const p2 = { version: 1, sha: "2222222222222222222222222222222222222222", deploymentId: "dpl_p2", verified: true, pad };
     recordDeploymentProof(root, p1);
     const resP2 = recordDeploymentProof(root, p2);
+    const savedPrevious = fs.readFileSync(resP2.previousPath);
     // Corrupt previous.json to 70 KiB and replay same current p2 -> must fail pre-mutation
     fs.writeFileSync(resP2.previousPath, "z".repeat(70 * 1024));
     assert.throws(() => recordDeploymentProof(root, p2), /DEPLOYMENT_PROOF_TOO_LARGE/);
     assert.equal(JSON.parse(fs.readFileSync(resP2.currentPath, "utf8")).deploymentId, "dpl_p2");
+    fs.writeFileSync(resP2.previousPath, savedPrevious);
 
     // Restore valid p1 as previous, then test rename failure on 2nd rename (after previousPath was renamed)
     recordDeploymentProof(root, p1);
     const resBeforeFail = recordDeploymentProof(root, p2);
     const p3 = { version: 1, sha: "3333333333333333333333333333333333333333", deploymentId: "dpl_p3", verified: true };
-    let renameCount = 0;
+    let failedCurrent = false;
     const failingRenameFs = {
       ...fs,
       renameSync(from, to) {
-        renameCount += 1;
-        if (renameCount === 2) throw new Error("EXDEV_SIMULATED");
+        if (!failedCurrent && to === resBeforeFail.currentPath) { failedCurrent = true; throw new Error("EXDEV_SIMULATED"); }
         return fs.renameSync(from, to);
       },
     };
@@ -551,15 +687,9 @@ test("pruneArtifactRetention handles dry-run, non-git worktree, ambiguous refs, 
     const failingBothFs = {
       ...fs,
       renameSync(from, to) {
-        failStage += 1;
-        if (failStage === 2) throw new Error("RENAME_2_FAILED");
+        if (to === resBeforeFail.currentPath && failStage === 0) { failStage = 1; throw new Error("RENAME_2_FAILED"); }
+        if (to === resBeforeFail.previousPath && failStage === 1) { failStage = 2; throw new Error("ROLLBACK_WRITE_FAILED"); }
         return fs.renameSync(from, to);
-      },
-      writeFileSync(target, data, ...rest) {
-        if (failStage >= 2 && String(target).endsWith("vercel-production-proof.previous.json")) {
-          throw new Error("ROLLBACK_WRITE_FAILED");
-        }
-        return fs.writeFileSync(target, data, ...rest);
       },
     };
     assert.throws(() => recordDeploymentProof(root, p3, { fsApi: failingBothFs }), /DEPLOYMENT_PROOF_ROLLBACK_FAILED:RENAME_2_FAILED:ROLLBACK_WRITE_FAILED/);

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import * as gitTools from "../ci/git-executable.mjs";
 import {
@@ -253,18 +253,116 @@ function compactDiagnosticType(root, relativePath) {
 
 function restoreProofFile(fsApi, targetPath, rawBuffer) {
   if (rawBuffer !== null) {
-    fsApi.writeFileSync(targetPath, rawBuffer);
+    writeProofAtomically(fsApi, targetPath, rawBuffer);
   } else {
     try { fsApi.unlinkSync(targetPath); } catch (error) { if (error?.code !== "ENOENT") throw error; }
   }
 }
 
+const MAX_DEPLOYMENT_PROOF_BYTES = 64 * 1024;
+const MAX_DEPLOYMENT_JOURNAL_BYTES = 180 * 1024;
+const DEPLOYMENT_PROOF_RESERVATION_BYTES = 2 * MAX_DEPLOYMENT_PROOF_BYTES * 2 + 2 * MAX_DEPLOYMENT_JOURNAL_BYTES;
+const proofDigest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+function readBoundedProofFile(fsApi, file, limit) {
+  let stat;
+  try { stat = fsApi.lstatSync(file); } catch (error) { if (error?.code === "ENOENT") return null; throw error; }
+  if (!stat.isFile()) throw new Error("DEPLOYMENT_PROOF_FILE_INVALID_OR_TOO_LARGE");
+  if (stat.size > limit) throw new Error("DEPLOYMENT_PROOF_TOO_LARGE");
+  const descriptor = fsApi.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+  try {
+    const opened = fsApi.fstatSync(descriptor);
+    if (!opened.isFile() || opened.dev !== stat.dev || opened.ino !== stat.ino || opened.size !== stat.size) {
+      throw new Error("DEPLOYMENT_PROOF_FILE_CHANGED");
+    }
+    const bytes = Buffer.alloc(stat.size);
+    let offset = 0;
+    while (offset < bytes.length) {
+      const count = fsApi.readSync(descriptor, bytes, offset, bytes.length - offset, offset);
+      if (count === 0) throw new Error("DEPLOYMENT_PROOF_FILE_CHANGED");
+      offset += count;
+    }
+    if (fsApi.fstatSync(descriptor).size !== stat.size) throw new Error("DEPLOYMENT_PROOF_FILE_CHANGED");
+    return bytes;
+  } finally { fsApi.closeSync(descriptor); }
+}
+
+function writeProofAtomically(fsApi, target, bytes) {
+  const temporary = `${target}.tmp-${randomUUID()}`;
+  let written = false;
+  try {
+    fsApi.writeFileSync(temporary, bytes, { flag: "wx" });
+    written = true;
+    fsApi.renameSync(temporary, target);
+  } finally {
+    if (written) {
+      try { fsApi.unlinkSync(temporary); } catch (error) { if (error?.code !== "ENOENT") throw error; }
+    }
+  }
+}
+
+function describeProof(bytes, includeContent = false) {
+  if (bytes === null) return null;
+  return { size: bytes.length, sha256: proofDigest(bytes), ...(includeContent ? { base64: bytes.toString("base64") } : {}) };
+}
+
+function decodeJournalProof(value, includeContent) {
+  if (value === null) return null;
+  const keys = includeContent ? ["base64", "sha256", "size"] : ["sha256", "size"];
+  if (!value || typeof value !== "object" || Array.isArray(value)
+    || Object.keys(value).sort().join(",") !== keys.join(",")
+    || !Number.isSafeInteger(value.size) || value.size < 0 || value.size > MAX_DEPLOYMENT_PROOF_BYTES
+    || !/^[a-f0-9]{64}$/.test(value.sha256)) throw new Error("DEPLOYMENT_PROOF_JOURNAL_INVALID");
+  if (!includeContent) return value;
+  if (typeof value.base64 !== "string" || value.base64.length > Math.ceil(MAX_DEPLOYMENT_PROOF_BYTES / 3) * 4) {
+    throw new Error("DEPLOYMENT_PROOF_JOURNAL_INVALID");
+  }
+  const bytes = Buffer.from(value.base64, "base64");
+  if (bytes.toString("base64") !== value.base64 || bytes.length !== value.size || proofDigest(bytes) !== value.sha256) {
+    throw new Error("DEPLOYMENT_PROOF_JOURNAL_INTEGRITY");
+  }
+  return bytes;
+}
+
+function sameProofDescriptor(left, right) {
+  return left === null ? right === null : right !== null && left.size === right.size && left.sha256 === right.sha256;
+}
+
+function readDeploymentJournal(bytes) {
+  let journal;
+  try { journal = JSON.parse(bytes.toString("utf8")); } catch { throw new Error("DEPLOYMENT_PROOF_JOURNAL_INVALID"); }
+  if (!journal || typeof journal !== "object" || Array.isArray(journal)
+    || Object.keys(journal).sort().join(",") !== "data,sha256,version" || journal.version !== 2
+    || !journal.data || typeof journal.data !== "object" || Array.isArray(journal.data)
+    || Object.keys(journal.data).sort().join(",") !== "after,current,previous"
+    || !journal.data.after || typeof journal.data.after !== "object" || Array.isArray(journal.data.after)
+    || Object.keys(journal.data.after).sort().join(",") !== "current,previous"
+    || proofDigest(Buffer.from(JSON.stringify(journal.data))) !== journal.sha256) {
+    throw new Error("DEPLOYMENT_PROOF_JOURNAL_INVALID");
+  }
+  const current = decodeJournalProof(journal.data.current, true);
+  const previous = decodeJournalProof(journal.data.previous, true);
+  const after = { current: decodeJournalProof(journal.data.after.current, false), previous: decodeJournalProof(journal.data.after.previous, false) };
+  if (after.current === null) throw new Error("DEPLOYMENT_PROOF_JOURNAL_INVALID");
+  return { current, previous, after };
+}
+
 function recoverDeploymentProofIfNeeded(fsApi, recoveryPath, currentPath, previousPath) {
-  let raw;
-  try { raw = fsApi.readFileSync(recoveryPath, "utf8"); } catch (error) { if (error?.code === "ENOENT") return false; throw error; }
-  const journal = JSON.parse(raw);
-  restoreProofFile(fsApi, currentPath, typeof journal?.current === "string" ? Buffer.from(journal.current, "utf8") : null);
-  restoreProofFile(fsApi, previousPath, typeof journal?.previous === "string" ? Buffer.from(journal.previous, "utf8") : null);
+  const raw = readBoundedProofFile(fsApi, recoveryPath, MAX_DEPLOYMENT_JOURNAL_BYTES);
+  if (raw === null) return false;
+  const journal = readDeploymentJournal(raw);
+  const current = readBoundedProofFile(fsApi, currentPath, MAX_DEPLOYMENT_PROOF_BYTES);
+  const previous = readBoundedProofFile(fsApi, previousPath, MAX_DEPLOYMENT_PROOF_BYTES);
+  for (const [actual, before, after] of [
+    [current, journal.current, journal.after.current], [previous, journal.previous, journal.after.previous],
+  ]) {
+    const observed = describeProof(actual);
+    if (!sameProofDescriptor(observed, describeProof(before)) && !sameProofDescriptor(observed, after)) {
+      throw new Error("DEPLOYMENT_PROOF_JOURNAL_STATE_MISMATCH");
+    }
+  }
+  if (!sameProofDescriptor(describeProof(previous), describeProof(journal.previous))) restoreProofFile(fsApi, previousPath, journal.previous);
+  if (!sameProofDescriptor(describeProof(current), describeProof(journal.current))) restoreProofFile(fsApi, currentPath, journal.current);
   fsApi.unlinkSync(recoveryPath);
   return true;
 }
@@ -288,7 +386,7 @@ function recordDeploymentProof(root, proof, { reserve = reserveArtifactFamily, f
   }
   const payload = `${JSON.stringify(proof, null, 2)}\n`;
   const payloadBytes = Buffer.byteLength(payload, "utf8");
-  const maxSingleProofBytes = 64 * 1024;
+  const maxSingleProofBytes = MAX_DEPLOYMENT_PROOF_BYTES;
   const maxTotalBytes = maxSingleProofBytes * 2;
   if (payloadBytes > maxSingleProofBytes) {
     throw new Error("DEPLOYMENT_PROOF_TOO_LARGE");
@@ -309,16 +407,17 @@ function recordDeploymentProof(root, proof, { reserve = reserveArtifactFamily, f
     type: "deploy-proof",
     runId: "current",
     outputPath: deployRelative,
-    maximumBytes: maxTotalBytes,
+    accountingPath: "artifacts/ci/deploy-proof",
+    maximumBytes: DEPLOYMENT_PROOF_RESERVATION_BYTES,
   });
   const tempFiles = [];
   try {
     return withArtifactLifecycleLock(normalizedRoot, () => {
       recoverDeploymentProofIfNeeded(fsApi, recoveryPath, currentPath, previousPath);
-      const existingCurrentRaw = fsApi.existsSync(currentPath) ? fsApi.readFileSync(currentPath) : null;
-      const existingPreviousRaw = fsApi.existsSync(previousPath) ? fsApi.readFileSync(previousPath) : null;
-      const legacyCurrentRaw = !existingCurrentRaw && fsApi.existsSync(legacyCurrentPath) ? fsApi.readFileSync(legacyCurrentPath) : null;
-      const legacyPreviousRaw = !existingPreviousRaw && fsApi.existsSync(legacyPreviousPath) ? fsApi.readFileSync(legacyPreviousPath) : null;
+      const existingCurrentRaw = readBoundedProofFile(fsApi, currentPath, maxSingleProofBytes);
+      const existingPreviousRaw = readBoundedProofFile(fsApi, previousPath, maxSingleProofBytes);
+      const legacyCurrentRaw = !existingCurrentRaw ? readBoundedProofFile(fsApi, legacyCurrentPath, maxSingleProofBytes) : null;
+      const legacyPreviousRaw = !existingPreviousRaw ? readBoundedProofFile(fsApi, legacyPreviousPath, maxSingleProofBytes) : null;
 
       const priorCurrent = parseVerifiedProof(existingCurrentRaw) ?? parseVerifiedProof(legacyCurrentRaw);
       let previous = null;
@@ -337,21 +436,27 @@ function recordDeploymentProof(root, proof, { reserve = reserveArtifactFamily, f
       }
 
       const prevTmp = previousPayload
-        ? path.join(deployDir, `.vercel-production-proof.previous.tmp-${process.pid}-${Date.now()}.json`)
+        ? path.join(deployDir, `.vercel-production-proof.previous.tmp-${randomUUID()}.json`)
         : null;
-      const currTmp = path.join(deployDir, `.vercel-production-proof.tmp-${process.pid}-${Date.now()}.json`);
+      const currTmp = path.join(deployDir, `.vercel-production-proof.tmp-${randomUUID()}.json`);
       if (prevTmp) {
         tempFiles.push(prevTmp);
-        fsApi.writeFileSync(prevTmp, previousPayload, "utf8");
+        fsApi.writeFileSync(prevTmp, previousPayload, { encoding: "utf8", flag: "wx" });
       }
       tempFiles.push(currTmp);
-      fsApi.writeFileSync(currTmp, payload, "utf8");
+      fsApi.writeFileSync(currTmp, payload, { encoding: "utf8", flag: "wx" });
 
-      fsApi.writeFileSync(recoveryPath, `${JSON.stringify({
-        version: 1,
-        current: existingCurrentRaw ? existingCurrentRaw.toString("utf8") : null,
-        previous: existingPreviousRaw ? existingPreviousRaw.toString("utf8") : null,
-      })}\n`, "utf8");
+      const data = {
+        current: describeProof(existingCurrentRaw, true),
+        previous: describeProof(existingPreviousRaw, true),
+        after: {
+          current: describeProof(Buffer.from(payload, "utf8")),
+          previous: describeProof(previousPayload ? Buffer.from(previousPayload, "utf8") : existingPreviousRaw),
+        },
+      };
+      const journal = Buffer.from(`${JSON.stringify({ version: 2, data, sha256: proofDigest(Buffer.from(JSON.stringify(data))) })}\n`, "utf8");
+      if (journal.length > MAX_DEPLOYMENT_JOURNAL_BYTES) throw new Error("DEPLOYMENT_PROOF_JOURNAL_TOO_LARGE");
+      writeProofAtomically(fsApi, recoveryPath, journal);
 
       try {
         if (prevTmp) fsApi.renameSync(prevTmp, previousPath);
@@ -359,16 +464,12 @@ function recordDeploymentProof(root, proof, { reserve = reserveArtifactFamily, f
         reservation.check();
         if (fsApi.existsSync(recoveryPath)) fsApi.unlinkSync(recoveryPath);
       } catch (error) {
-        const rollbackErrors = [];
-        try { restoreProofFile(fsApi, previousPath, existingPreviousRaw); }
-        catch (rollbackError) { rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : String(rollbackError)); }
-        try { restoreProofFile(fsApi, currentPath, existingCurrentRaw); }
-        catch (rollbackError) { rollbackErrors.push(rollbackError instanceof Error ? rollbackError.message : String(rollbackError)); }
-        if (rollbackErrors.length > 0) {
+        try { recoverDeploymentProofIfNeeded(fsApi, recoveryPath, currentPath, previousPath); }
+        catch (rollbackError) {
           const primaryMessage = error instanceof Error ? error.message : String(error);
-          throw new Error(`DEPLOYMENT_PROOF_ROLLBACK_FAILED:${primaryMessage}:${rollbackErrors.join(";")}`, { cause: error });
+          const rollbackMessage = rollbackError instanceof Error ? rollbackError.message : String(rollbackError);
+          throw new Error(`DEPLOYMENT_PROOF_ROLLBACK_FAILED:${primaryMessage}:${rollbackMessage}`, { cause: error });
         }
-        try { if (fsApi.existsSync(recoveryPath)) fsApi.unlinkSync(recoveryPath); } catch { /* ignore journal cleanup */ }
         throw error;
       }
       return { currentPath, previousPath: fsApi.existsSync(previousPath) ? previousPath : null };
