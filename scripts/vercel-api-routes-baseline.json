@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "apiRouteCount": 278,
+  "apiRouteCount": 280,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -9,6 +9,13 @@
     "reviewedAt": "2026-10-09"
   },
   "additionalChangeJustifications": [
+    {
+      "route": "apps/web/src/app/api/partners/collection-identities/route.ts",
+      "introducedBy": "5c4066e4f473cebc790e9fe9bb4db4ebd4751026",
+      "reason": "Résolution des liens explicites entre organisateurs et entrées acceptées pour la répartition des collectes.",
+      "costContract": "Lecture publique limitée à 21 identifiants, 1000 lignes maximum et 60 requêtes par minute ; seuls les identifiants publics sont renvoyés.",
+      "reviewedAt": "2026-12-19"
+    },
     {
       "route": "apps/web/src/app/api/gamification/interstructure-cooperation/[actionId]/route.ts",
       "introducedBy": "0907cbcdc05ffe9671038e7c359bd259bef8a895",
@@ -941,6 +948,7 @@
     "apps/web/src/app/api/organizations/environmental-reports/route.ts",
     "apps/web/src/app/api/organizations/route.ts",
     "apps/web/src/app/api/parcours/brigade-verte/route.ts",
+    "apps/web/src/app/api/partners/collection-identities/route.ts",
     "apps/web/src/app/api/partners/onboarding-requests/route.ts",
     "apps/web/src/app/api/partners/published-directory/route.ts",
     "apps/web/src/app/api/personal-ai/action-projection/route.ts",

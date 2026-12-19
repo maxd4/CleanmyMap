@@ -49,6 +49,15 @@ export const platformAuthorizationContract = {
       ],
     },
   },
+  "partners/collection-identities": {
+    GET: {
+      expected: "Public accepted directory identity bridges for collection allocation",
+      dimensions: ["public-safe"],
+      actual: "Bounded organizer identifiers, rate limiting and accepted-only directory resolution",
+      evidence: ["withServerRateLimit", "resolveCollectionDirectoryIdentities", "idsSchema"],
+      evidenceScope: "module",
+    },
+  },
   "partners/onboarding-requests": {
     GET: {
       expected: "Creator access",
