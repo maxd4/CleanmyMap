@@ -6,18 +6,18 @@ Objectif : rendre le générateur utilisable dans tous les parcours d'action et 
 
 ## Réception
 
-Extraire à la racine du dépôt. Les chemins sous `candidates/` sont relatifs à la racine du dépôt ; copier uniquement les fichiers absents après vérification de leur owner et du code actuel. Les patches sont des diffs ciblés : depuis la racine, vérifier chaque patch par `git apply --check documentation/specs/generateur-itineraires/patches/<fichier>`, puis l'intégrer sur le checkout réel selon AGENTS.md. Les hunks courts de 03 et 04 nécessitent une vérification d'ancrage et, si nécessaire, une intégration manuelle ciblée. Ne jamais écraser une modification concurrente ni utiliser un apply forcé. Ne pas traiter les candidats comme un runtime déjà fonctionnel.
+Les patches 00 à 03 et les trois fichiers `candidates/` ont été consommés par les lots R01–R08 et retirés après publication. Les patches 04 et 05 restent à examiner selon leurs propres critères de réception. Depuis la racine, vérifier leur ancrage avec `git apply --check documentation/specs/generateur-itineraires/patches/<fichier>` avant toute intégration ciblée selon AGENTS.md. Préserver les modifications concurrentes.
 
 | Lot | Candidats fournis | Reste à faire |
 |---|---|---|
-| 1 Rattachement | 01, 02, 03 + 2 modules + test | Intégration avec owner réel, persistance/reprise et preuve E2E |
-| 2 Fiabilité | 00, 01, tests de handoff | Cas SWR/concurrence, brouillons guidés, tests hook |
+| 1 Rattachement | 01, 02, 03 + 2 modules + test consommés | R01–R08 reçus en ciblé ; preuve E2E hors de ce lot |
+| 2 Fiabilité | 00, 01, tests de handoff consommés | R01–R08 : voir les preuves ciblées dans `tests/MATRICE.md` |
 | 3 Opérationnel | 04 (arrivée stockée et message d'erreur) | UI arrivée, comparaison refresh, Jour J |
 | 4 UX/UI | 02/03 (CTA et rattachement, accès non avancé) | Carte dominante, responsive, intégration terrain, tests navigateur |
 | 5 Science | 05 (plan canonique), décisions scientifiques | Imports, projection et validation expérimentale ; aucun coefficient inventé |
 | 6 Calques | Spécification d'intégration et matrice | UI calques et accès contextuels à coder et tester |
 
-Ordre technique : intégrer 00, 01, candidats TS/TSX, 02, 03 ; valider lots 1 et 2 ensemble par jalons cohérents. Puis 04, lot 3, lot 4. Lot 5 indépendant des changements UI si contrats partagés stables, appliquer 05. Lot 6 après convergence. Ne pas appliquer les candidats plusieurs fois ; examiner les changements déjà intégrés. Les décisions durables vont dans les documents canoniques existants, pas dans un nouveau manuel permanent.
+Les lots 1 et 2 ont intégré 00 à 03. Poursuivre les lots 3 et 4 avec 04 selon leurs preuves propres. Le lot 5 et 05 restent indépendants des changements UI si les contrats partagés sont stables. Le lot 6 suit la convergence. Les décisions durables vont dans les documents canoniques existants.
 
 ## Documents
 

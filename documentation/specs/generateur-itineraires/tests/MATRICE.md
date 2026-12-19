@@ -1,5 +1,52 @@
 # Matrice de réception ciblée (DEVELOPMENT)
 
+## R01–R08 — réception ciblée SPEC-ROUTE-001-REV
+
+Commits fonctionnels `ffdedc9655e0945adc659551351c8a469eb6f55a` et
+`dc078f00584e62498b19f7bc51e770076dc7f70f`. Les patches 00–03 et les trois
+fichiers candidates ont été consommés. R09–R15 restent soumis à leurs propres preuves.
+
+| ID | Preuve comportementale ciblée |
+|---|---|
+| R01 | Préremplissage et garde des effectifs vides, connus et hors limites. |
+| R02 | Rattachement atomique, preuve expirée, route incompatible et action étrangère. |
+| R03 | Réponses primary et alternative tardives après B avec SWR réel, annulation et sélection de B. |
+| R04 | StrictMode, refus GPS, sélection carte/zone, contexte réinitialisé et choix explicite de l’alternative. |
+| R05 | Mise à jour du formulaire et restauration du brouillon par le writer réel. |
+| R06 | Erreur de stockage visible distincte du rattachement, reprise legacy et duplication sans preuve source. |
+| R07 | Signature HMAC réelle falsifiée, identité incohérente et action hors périmètre refusées avant écriture ; changement de contexte côté formulaire. |
+| R08 | Deux requêtes concurrentes sur une action publiée, une seule mise à jour acceptée et conflit 409 pour l’autre. Le transport de persistance simule le compare-and-swap ; aucune exécution PostgreSQL n’est revendiquée. |
+
+La sélection Vitest des quatre suites formulaire/hook et de la route serveur a passé
+82 tests avant le dernier scénario concurrent, puis la suite serveur a passé 50 tests.
+Les suites de duplication et de confiance du planner ont aussi passé. La mesure V8
+sur la même sélection est ciblée. Les valeurs sont présentées dans l’ordre statements,
+lignes, fonctions et branches.
+
+| Owner | Avant (%) | Après (%) |
+|---|---|---|
+| `action-before-route-planner.tsx` | 0 / 0 / 0 / 0 | 100 / 100 / 100 / 94,11 |
+| `planner-form-attachment.ts` | 87,5 / 98,14 / 85,71 / 74,01 | 87,5 / 98,14 / 85,71 / 75,14 |
+| `use-route-data.ts` | 69,26 / 71,56 / 63,63 / 65,64 | 90,47 / 94,6 / 90,9 / 82,82 |
+| `route-version/route.ts` | 92,75 / 93,82 / 90,69 / 89,06 | 92,82 / 93,88 / 90,69 / 89,69 |
+
+## Duplication ciblée avant / après
+
+Détection jscpd 5.4.3, seuils 5 lignes et 50 tokens, sur les 11 fichiers
+du périmètre et leurs versions Git avant/après. Lignes distinctes appartenant
+à un clone, par fichier. Les autres huit fichiers mesurés ont 0 / 0.
+
+| Fichier | Avant | Après |
+|---|---:|---:|
+| route-version/route.test.ts | 168 | 166 |
+| action-route-refresh-panel.behavior.test.tsx | 28 | 28 |
+| planner-form-attachment.behavior.test.tsx | 18 | 18 |
+
+Le détecteur canonique de tests strictement identiques ne trouve aucun nouveau
+doublon. Cette sélection ne mesure pas les clones avec les fichiers hors périmètre.
+Le contrôle `check:reception` sans preuves de publication de couverture et de
+duplication retourne PARTIEL (preuves et scénarios non attestés par ce contrôle).
+
 | ID | Niveau et scénario | Critère observable |
 |---|---|---|
 | R01 | Unit, prefill | Date, coordonnées, arrivée, groupes et objectif projetés sans valeurs fictives ni conversion durée collecte en trajet |
