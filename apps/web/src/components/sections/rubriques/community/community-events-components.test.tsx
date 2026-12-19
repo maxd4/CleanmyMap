@@ -178,7 +178,7 @@ describe("community event ownership rendering", () => {
     expect(past).not.toContain("Participate");
   });
 
-  it("delegates RSVP, QR sharing, organizer edits and save actions to their owners", () => {
+  it("delegates RSVP, QR sharing, organizer edits and save actions to their owners", async () => {
     const calls: string[] = [];
     let upcoming: ReturnType<typeof create> | null = null;
     act(() => {
@@ -192,16 +192,16 @@ describe("community event ownership rendering", () => {
         }),
       );
     });
-    const click = (root: ReturnType<typeof create>, label: string) => {
+    const click = async (root: ReturnType<typeof create>, label: string) => {
       const button = root.root.findAllByType("button").find((candidate) => candidate.children.join("") === label);
       expect(button, `button ${label}`).toBeDefined();
-      act(() => button!.props.onClick?.());
+      await act(() => button!.props.onClick?.());
     };
 
-    click(upcoming!, "I can help");
-    click(upcoming!, "Decline");
-    click(upcoming!, "Participer");
-    click(upcoming!, "QR Code");
+    await click(upcoming!, "I can help");
+    await click(upcoming!, "Decline");
+    await click(upcoming!, "Participer");
+    await click(upcoming!, "QR Code");
 
     const draftUpdates: unknown[] = [];
     let past: ReturnType<typeof create> | null = null;
@@ -217,16 +217,16 @@ describe("community event ownership rendering", () => {
         }),
       );
     });
-    click(past!, "QR Code");
-    act(() => past!.root.findByType("input").props.onChange({ target: { value: "12" } }));
-    act(() => past!.root.findByType("textarea").props.onChange({ target: { value: "Good turnout" } }));
-    click(past!, "Enregistrer le suivi");
+    await click(past!, "QR Code");
+    await act(() => past!.root.findByType("input").props.onChange({ target: { value: "12" } }));
+    await act(() => past!.root.findByType("textarea").props.onChange({ target: { value: "Good turnout" } }));
+    await click(past!, "Enregistrer le suivi");
 
     expect(calls).toEqual(["maybe", "no", "yes", "share-upcoming", "share-past", "save-past"]);
     expect(draftUpdates).toEqual([{ attendanceCount: "12" }, { postMortem: "Good turnout" }]);
   });
 
-  it("supports retry, pagination and closing the event QR dialog", () => {
+  it("supports retry, pagination and closing the event QR dialog", async () => {
     const calls: string[] = [];
     let panel: ReturnType<typeof create> | null = null;
     act(() => {
@@ -245,17 +245,17 @@ describe("community event ownership rendering", () => {
         }),
       );
     });
-    const click = (label: string) => {
+    const click = async (label: string) => {
       const button = panel!.root.findAllByType("button").find((candidate) => candidate.children.join("") === label);
       expect(button, `button ${label}`).toBeDefined();
-      act(() => button!.props.onClick?.());
+      await act(() => button!.props.onClick?.());
     };
 
-    click("Réessayer");
-    click("Afficher plus d’événements");
-    click("QR Code");
+    await click("Réessayer");
+    await click("Afficher plus d’événements");
+    await click("QR Code");
     expect(panel!.root.findAllByType("button").some((button) => button.children.join("") === "Close QR")).toBe(true);
-    click("Close QR");
+    await click("Close QR");
 
     expect(calls).toEqual(["retry", "more"]);
     expect(panel!.root.findAllByType("button").some((button) => button.children.join("") === "Close QR")).toBe(false);

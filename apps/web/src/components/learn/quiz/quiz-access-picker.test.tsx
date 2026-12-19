@@ -66,7 +66,7 @@ describe("QuizAccessPicker", () => {
     expect(observed).not.toContain("12 questions");
   });
 
-  it("switches panels, preserves the selected trap prop and delegates existing actions", () => {
+  it("switches panels, preserves the selected trap prop and delegates existing actions", async () => {
     const actions = callbacks();
     let renderer!: ReactTestRenderer;
     act(() => { renderer = create(<QuizAccessPicker locale="fr" selectedTrapLevel="high" {...actions} />); });
@@ -76,25 +76,25 @@ describe("QuizAccessPicker", () => {
     vi.stubGlobal("document", { getElementById: vi.fn(() => ({ focus })) });
     const schoolTab = renderer.root.findAllByProps({ role: "tab" })[2];
     const preventDefault = vi.fn();
-    act(() => schoolTab.props.onKeyDown({ key: "ArrowRight", preventDefault }));
+    await act(() => schoolTab.props.onKeyDown({ key: "ArrowRight", preventDefault }));
     expect(preventDefault).toHaveBeenCalledOnce();
     expect(focus).toHaveBeenCalledOnce();
     expect(renderer.root.findAllByProps({ role: "tab" }).map((tab) => tab.props["aria-selected"])).toEqual([false, false, false, true]);
-    act(() => renderer.root.findAllByProps({ role: "tab" })[3].props.onKeyDown({ key: "End", preventDefault }));
+    await act(() => renderer.root.findAllByProps({ role: "tab" })[3].props.onKeyDown({ key: "End", preventDefault }));
     expect(renderer.root.findAllByProps({ role: "tab" })[3].props["aria-selected"]).toBe(true);
-    selectTab(1);
+    await selectTab(1);
     expect(rendererText(renderer)).toContain("Aucune session individuelle terminée");
-    selectTab(2);
+    await selectTab(2);
     const school = renderer.root.findAllByType("button").find((button) => rendererTextFromButton(button).includes("Lancer le mode École"));
     expect(school).toBeDefined();
-    act(() => school!.props.onClick({ preventDefault() {}, stopPropagation() {} }));
+    await act(() => school!.props.onClick({ preventDefault() {}, stopPropagation() {} }));
     expect(actions.onSelectAccessType).toHaveBeenCalledWith("ecole");
-    selectTab(3);
+    await selectTab(3);
     const demo = renderer.root.findAllByType("button").find((button) => rendererTextFromButton(button).includes("Lancer la démo"));
     expect(demo).toBeDefined();
-    act(() => demo!.props.onClick({ preventDefault() {}, stopPropagation() {} }));
+    await act(() => demo!.props.onClick({ preventDefault() {}, stopPropagation() {} }));
     expect(actions.onStartDemoMode).toHaveBeenCalledTimes(1);
-    selectTab(0);
+    await selectTab(0);
     expect(renderer.root.findAllByProps({ "aria-pressed": true })).toHaveLength(1);
     act(() => renderer.unmount());
     vi.unstubAllGlobals();
@@ -104,7 +104,7 @@ describe("QuizAccessPicker", () => {
     let renderer!: ReactTestRenderer;
     act(() => { renderer = create(<QuizAccessPicker locale="en" selectedTrapLevel="medium" personalProgress={currentProgress} {...callbacks()} />); });
     const progressTab = renderer.root.findAllByProps({ role: "tab" })[1];
-    act(() => progressTab.props.onClick());
+    await act(() => progressTab.props.onClick());
     const progress = renderer.root.findByProps({ "data-testid": "progress-overview" });
     expect(progress.props["data-density"]).toBe("full");
     expect(dynamicState.loading).toBeTypeOf("function");
@@ -113,7 +113,7 @@ describe("QuizAccessPicker", () => {
     act(() => renderer.unmount());
   });
 
-  it("supports every roving-tab key and forwards individual theme and trap choices", () => {
+  it("supports every roving-tab key and forwards individual theme and trap choices", async () => {
     const actions = callbacks();
     let renderer!: ReactTestRenderer;
     act(() => { renderer = create(<QuizAccessPicker locale="fr" selectedTrapLevel={null} {...actions} />); });
@@ -121,19 +121,19 @@ describe("QuizAccessPicker", () => {
     vi.stubGlobal("document", { getElementById: vi.fn(() => ({ focus })) });
     const handled = vi.fn();
     for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "End", "Home"]) {
-      act(() => renderer.root.findAllByProps({ role: "tab" })[0].props.onKeyDown({ key, preventDefault: handled }));
+      await act(() => renderer.root.findAllByProps({ role: "tab" })[0].props.onKeyDown({ key, preventDefault: handled }));
     }
     const ignored = vi.fn();
-    act(() => renderer.root.findAllByProps({ role: "tab" })[0].props.onKeyDown({ key: "Escape", preventDefault: ignored }));
+    await act(() => renderer.root.findAllByProps({ role: "tab" })[0].props.onKeyDown({ key: "Escape", preventDefault: ignored }));
     expect(handled).toHaveBeenCalledTimes(6);
     expect(ignored).not.toHaveBeenCalled();
     expect(focus).toHaveBeenCalledTimes(6);
 
     const high = renderer.root.findAllByType("button").find((button) => rendererTextFromButton(button) === "Fort");
-    act(() => high!.props.onClick());
+    await act(() => high!.props.onClick());
     expect(actions.onSelectTrapLevel).toHaveBeenCalledWith("high");
     const mixed = renderer.root.findAllByType("button").find((button) => rendererTextFromButton(button).includes("Lancer le quiz mixte"));
-    act(() => mixed!.props.onClick());
+    await act(() => mixed!.props.onClick());
     expect(actions.onSelectAccessType).toHaveBeenCalledWith("mixte");
     act(() => renderer.unmount());
     vi.unstubAllGlobals();

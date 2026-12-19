@@ -134,7 +134,7 @@ describe("ChatMessageItem behavior", () => {
     zeroVoteRenderer.unmount();
   });
 
-  it("exposes an accessible retry action after a failed vote", () => {
+  it("exposes an accessible retry action after a failed vote", async () => {
     const onPollVoteRetry = vi.fn();
     const renderer = renderMessage(
       {
@@ -146,12 +146,12 @@ describe("ChatMessageItem behavior", () => {
 
     const retry = renderer.root.findByProps({ children: "Réessayer" });
     expect(retry.props.type).toBe("button");
-    act(() => retry.props.onClick());
+    await act(() => retry.props.onClick());
     expect(onPollVoteRetry).toHaveBeenCalledWith("message-1");
     renderer.unmount();
   });
 
-  it("routes option and vote removal clicks to the chat vote owner", () => {
+  it("routes option and vote removal clicks to the chat vote owner", async () => {
     const onPollVote = vi.fn();
     const renderer = renderMessage(
       {
@@ -163,8 +163,8 @@ describe("ChatMessageItem behavior", () => {
     );
 
     const buttons = renderer.root.findAllByType("button");
-    act(() => buttons[0]?.props.onClick());
-    act(() => buttons[1]?.props.onClick());
+    await act(() => buttons[0]?.props.onClick());
+    await act(() => buttons[1]?.props.onClick());
 
     expect(onPollVote).toHaveBeenNthCalledWith(1, "message-1", "a");
     expect(onPollVote).toHaveBeenNthCalledWith(2, "message-1", null);

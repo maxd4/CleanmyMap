@@ -21,7 +21,7 @@ describe("ActionSearchCountryField", () => {
     expect(optionLabels).toEqual(expect.arrayContaining(["France (FR)", "Îles Malouines (FK)", "Sénégal (SN)"]));
   });
 
-  it("changes only the local search scope", () => {
+  it("changes only the local search scope", async () => {
     const onChange = vi.fn();
     let renderer!: ReturnType<typeof create>;
     act(() => {
@@ -29,7 +29,7 @@ describe("ActionSearchCountryField", () => {
     });
     const select = renderer.root.findByType("select");
 
-    act(() => select.props.onChange({ target: { value: "BE" } }));
+    await act(() => select.props.onChange({ target: { value: "BE" } }));
 
     expect(onChange).toHaveBeenCalledWith("BE");
   });

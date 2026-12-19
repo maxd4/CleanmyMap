@@ -80,14 +80,14 @@ describe("MethodologyNavigationDocumentation", () => {
     expect(view.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe("methodology-tab-act");
     expect(document.activeElement?.id).toBe("methodology-tab-act");
     const actTab = view.querySelector<HTMLButtonElement>("#methodology-tab-act")!;
-    act(() => actTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
+    act(() => { actTab.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })); });
     expect(document.activeElement?.id).toBe("methodology-tab-home");
     const lastTab = tabs.at(-1)!;
-    act(() => lastTab.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })));
+    act(() => { lastTab.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })); });
     expect(document.activeElement?.id).toBe(tabs[0].id);
-    act(() => tabs[0].dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
+    act(() => { tabs[0].dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })); });
     expect(document.activeElement?.id).toBe("methodology-tab-learn");
-    act(() => tabs[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })));
+    act(() => { tabs[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })); });
     expect(document.activeElement?.id).toBe("methodology-tab-learn");
   });
 
@@ -114,9 +114,9 @@ describe("MethodologyNavigationDocumentation", () => {
     expect(view.firstElementChild?.getAttribute("data-cookie-consent-visible")).toBe("false");
 
     window.history.replaceState(null, "", "/methodologie#%E0%A4%A");
-    act(() => window.dispatchEvent(new HashChangeEvent("hashchange")));
+    act(() => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     window.history.replaceState(null, "", "/methodologie#missing-target");
-    act(() => window.dispatchEvent(new HashChangeEvent("hashchange")));
+    act(() => { window.dispatchEvent(new HashChangeEvent("hashchange")); });
     const home = view.querySelector<HTMLButtonElement>("#methodology-tab-home")!;
     act(() => home.click());
     expect(window.location.hash).toBe("");

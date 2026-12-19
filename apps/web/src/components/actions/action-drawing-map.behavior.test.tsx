@@ -372,7 +372,7 @@ describe("ActionDrawingMap Leaflet lifecycle", () => {
 
     const layer = group().getLayers()[0] as MockLayer;
     layer.setLatLngs([[48.86, 2.36], [48.861, 2.361]]);
-    act(() => mapState.map?.fire("draw:edited", {}));
+    act(() => { mapState.map?.fire("draw:edited", {}); });
     await settle();
     expect(onChange).toHaveBeenLastCalledWith(
       { kind: "polyline", coordinates: [[48.86, 2.36], [48.861, 2.361]] },
@@ -382,7 +382,7 @@ describe("ActionDrawingMap Leaflet lifecycle", () => {
     expect(host?.textContent).not.toContain("Tracé retiré");
 
     group().clearLayers();
-    act(() => mapState.map?.fire("draw:edited", {}));
+    act(() => { mapState.map?.fire("draw:edited", {}); });
     await settle();
     expect(onChange).toHaveBeenLastCalledWith(null);
 
@@ -437,7 +437,7 @@ describe("ActionDrawingMap Leaflet lifecycle", () => {
     mount({ value: polylineValue, drawingSource: "manual", onChange });
     await settle();
 
-    act(() => mapState.map?.fire("draw:created", { layer: new mockL.Polyline([[48.86, 2.36], [48.861, 2.361]]) }));
+    act(() => { mapState.map?.fire("draw:created", { layer: new mockL.Polyline([[48.86, 2.36], [48.861, 2.361]]) }); });
     await settle();
     expect(host?.textContent).toContain("Tracé remplacé");
     expect(host?.textContent).not.toContain("Tracé retiré");
@@ -449,7 +449,7 @@ describe("ActionDrawingMap Leaflet lifecycle", () => {
     act(() => close?.click());
     expect(host?.textContent).not.toContain("Annuler");
 
-    act(() => mapState.map?.fire("draw:deleted", {}));
+    act(() => { mapState.map?.fire("draw:deleted", {}); });
     await settle();
     expect(host?.textContent).toContain("Tracé retiré");
 

@@ -223,18 +223,18 @@ describe("site preferences behavior", () => {
     await flushEffects();
 
     const localeSelect = renderer.root.findByProps({ id: "locale-switch" });
-    act(() => localeSelect.props.onChange({ target: { value: "en" } }));
+    await act(() => localeSelect.props.onChange({ target: { value: "en" } }));
     await flushEffects();
     expect(renderer.root.findByProps({ "aria-label": "Choose language" })).toBeTruthy();
     expect(renderer.root.findByProps({ "aria-label": "Learn more about display modes" })).toBeTruthy();
     expect(renderer.root.findAllByProps({ name: "display-mode" })).toHaveLength(3);
 
-    act(() => localeSelect.props.onChange({ target: { value: "invalid" } }));
+    await act(() => localeSelect.props.onChange({ target: { value: "invalid" } }));
     await flushEffects();
     expect(renderer.root.findByProps({ "aria-label": "Choisir la langue" })).toBeTruthy();
 
     const radios = renderer.root.findAllByProps({ name: "display-mode" });
-    act(() => radios.find((radio) => radio.props.value === "sobre")?.props.onChange());
+    await act(() => radios.find((radio) => radio.props.value === "sobre")?.props.onChange());
     await flushEffects();
     expect(renderer.root.findByProps({ value: "sobre" }).props.checked).toBe(true);
     expect(renderer.root.findByProps({ value: "exhaustif" }).props.checked).toBe(false);

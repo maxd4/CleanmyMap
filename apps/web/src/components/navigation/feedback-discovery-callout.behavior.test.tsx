@@ -44,7 +44,7 @@ describe("FeedbackDiscoveryCallout behavior", () => {
       root = createRoot(host);
       root.render(<FeedbackDiscoveryCallout {...nextProps} />);
     });
-    act(() => vi.runOnlyPendingTimers());
+    act(() => { vi.runOnlyPendingTimers(); });
   }
 
   function rerender(props: Partial<React.ComponentProps<typeof FeedbackDiscoveryCallout>>) {
@@ -59,7 +59,7 @@ describe("FeedbackDiscoveryCallout behavior", () => {
         />,
       );
     });
-    act(() => vi.runOnlyPendingTimers());
+    act(() => { vi.runOnlyPendingTimers(); });
   }
 
   it("shows initially, persists dismissal, and can be reopened by a storage event", () => {

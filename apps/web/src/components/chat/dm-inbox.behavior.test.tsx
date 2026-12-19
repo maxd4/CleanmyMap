@@ -12,21 +12,21 @@ const conversation = { peer, unreadCount: 2, lastMessage: { createdAt: "2026-11-
 const request = { id: "request-1", sender: peer, message: "Parlons de l'action", action: { title: "Nettoyage", locationLabel: "Paris" } } as ActionShareContactRequest;
 
 describe("DmInbox interaction behavior", () => {
-  it("renders loading, error, empty, and selected conversation states with retry and selection", () => {
+  it("renders loading, error, empty, and selected conversation states with retry and selection", async () => {
     const retry = vi.fn(); const select = vi.fn(); const start = vi.fn();
     let tree!: ReturnType<typeof create>;
     act(() => { tree = create(<DmInbox conversations={[]} activePeerId={null} isLoading onSelectConversation={select} onStartConversation={start} onRetry={retry} />); });
     expect(tree.root.findByProps({ role: "status" }).props["aria-label"]).toBe("Chargement des conversations");
     act(() => tree.update(<DmInbox conversations={[]} activePeerId={null} isLoading={false} error={new Error("offline")} onSelectConversation={select} onStartConversation={start} onRetry={retry} />));
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Réessayer"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Réessayer"))?.props.onClick());
     expect(retry).toHaveBeenCalledTimes(1);
     act(() => tree.update(<DmInbox conversations={[]} activePeerId={null} isLoading={false} onSelectConversation={select} onStartConversation={start} onRetry={retry} />));
     expect(tree.root.findAll(node => node.children.join("").includes("Aucune conversation privée")).length).toBeGreaterThan(0);
     act(() => tree.update(<DmInbox conversations={[conversation, { ...conversation, peer: { ...peer, id: "peer-invalid-date" }, lastMessage: { ...conversation.lastMessage, createdAt: "invalid" } }]} activePeerId="peer-1" isLoading={false} notificationUnreadCount={2} onSelectConversation={select} onStartConversation={start} onRetry={retry} />));
     const item = tree.root.findAllByType("button").find(button => button.props["aria-current"] === "true");
-    act(() => item?.props.onClick());
+    await act(() => item?.props.onClick());
     expect(select).toHaveBeenCalledWith(conversation);
-    act(() => tree.root.findAllByType("button")[0].props.onClick());
+    await act(() => tree.root.findAllByType("button")[0].props.onClick());
     expect(start).toHaveBeenCalledTimes(1);
     act(() => tree.unmount());
   });
@@ -38,9 +38,9 @@ describe("DmInbox interaction behavior", () => {
     expect(tree.root.findAllByProps({ role: "status" }).length).toBeGreaterThan(0);
     expect(tree.root.findAll(node => node.children.join("").includes("demandes de partage sont momentanément indisponibles")).length).toBeGreaterThan(0);
     const input = tree.root.findByType("input");
-    act(() => input.props.onChange({ target: { value: "camille" } }));
+    await act(() => input.props.onChange({ target: { value: "camille" } }));
     expect(change).toHaveBeenCalledWith("camille");
-    act(() => tree.root.findAllByType("button").find(button => containsText(button, "Camille"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => containsText(button, "Camille"))?.props.onClick());
     expect(selectRecipient).toHaveBeenCalledWith(peer);
     const accept = tree.root.findAllByType("button").find(button => button.children.join("").includes("Accepter"));
     await act(async () => { await accept?.props.onClick(); });

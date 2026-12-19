@@ -69,7 +69,7 @@ export function CommunitySubscriptionsSetting({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/community/subscriptions")
+    void fetch("/api/community/subscriptions")
       .then(async (response) => {
         if (!response.ok) throw new Error("subscriptions unavailable");
         return response.json() as Promise<SubscriptionsResponse>;

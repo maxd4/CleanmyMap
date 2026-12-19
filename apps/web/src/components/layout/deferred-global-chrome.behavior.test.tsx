@@ -47,7 +47,7 @@ vi.mock("next/dynamic", () => {
   return {
     default: (
       loader: () => Promise<unknown>,
-      options?: { loading?: () => React.ReactNode },
+      options?: { loading?: () => null },
     ) => {
       options?.loading?.();
       componentIndex += 1;
@@ -167,7 +167,7 @@ describe("DeferredGlobalChrome behavior", () => {
     expect(host.querySelectorAll("[data-deferred-component]")).toHaveLength(5);
     expect(mocks.loadedDynamicComponents).not.toContain("deferred-3");
 
-    act(() => vi.advanceTimersByTime(1_000));
+    act(() => { vi.advanceTimersByTime(1_000); });
     expect(host.querySelectorAll("[data-deferred-component]")).toHaveLength(6);
     expect(mocks.loadedDynamicComponents).toContain("deferred-3");
   });

@@ -6,7 +6,7 @@ import { QuizIndividualPicker } from "./quiz-individual-picker";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 describe("QuizIndividualPicker", () => {
-  it("exposes the mixed quiz, theme choices and localized controls", () => {
+  it("exposes the mixed quiz, theme choices and localized controls", async () => {
     const chooseTrap = vi.fn();
     const chooseMode = vi.fn();
     for (const [locale, expected] of [["fr", "Lancer le quiz mixte"], ["en", "Start mixed quiz"]] as const) {
@@ -19,9 +19,9 @@ describe("QuizIndividualPicker", () => {
     let renderer!: ReactTestRenderer;
     act(() => { renderer = create(element); });
     const buttons = renderer.root.findAllByType("button");
-    act(() => buttons.find((button) => rendererText(button).includes("Lancer le quiz mixte"))!.props.onClick());
+    await act(() => buttons.find((button) => rendererText(button).includes("Lancer le quiz mixte"))!.props.onClick());
     expect(chooseMode).toHaveBeenCalledWith("mixte");
-    act(() => buttons.find((button) => rendererText(button).includes("Fort"))!.props.onClick());
+    await act(() => buttons.find((button) => rendererText(button).includes("Fort"))!.props.onClick());
     expect(chooseTrap).toHaveBeenCalledWith("high");
     act(() => renderer.unmount());
   });

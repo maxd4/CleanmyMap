@@ -64,25 +64,25 @@ describe("ChatComposerInputBar", () => {
     })).toMatchObject({ isInputDisabled: true, isSubmitDisabled: true });
   });
 
-  it("routes real composer input, mode, attachment, and share-link interactions to their owners", () => {
+  it("routes real composer input, mode, attachment, and share-link interactions to their owners", async () => {
     const callbacks = { file: vi.fn(), key: vi.fn(), change: vi.fn(), open: vi.fn(), mode: vi.fn(), tools: vi.fn(), link: vi.fn() };
     const ref = createRef<HTMLInputElement>();
     const markup = <ChatComposerInputBar activeChannelType="community" canAttach canChooseAnnouncement canChoosePoll composerMode="poll" fileInputRef={ref} isLight isSending={false} isToolsOpen isUploading={false} message="Bilan" onFileSelection={callbacks.file} onInsertLink={callbacks.link} onKeyDown={callbacks.key} onMessageChange={callbacks.change} onOpenFileInput={callbacks.open} onSelectMode={callbacks.mode} onToggleTools={callbacks.tools} placeholder="Écrire" selectedRecipient={null} userId="member-1" canSubmit />;
     let tree!: ReturnType<typeof create>; act(() => { tree = create(markup); });
-    act(() => tree.root.findByType("textarea").props.onChange({ target: { value: "Bonjour" } }));
-    act(() => tree.root.findByType("textarea").props.onKeyDown({ key: "Enter" }));
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Options d’écriture"))?.props.onClick());
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Écrire un message"))?.props.onClick());
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Pièce jointe"))?.props.onClick());
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Annonce / Relai"))?.props.onClick());
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Sondage"))?.props.onClick());
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Partager un lien"))?.props.onClick());
+    await act(() => tree.root.findByType("textarea").props.onChange({ target: { value: "Bonjour" } }));
+    await act(() => tree.root.findByType("textarea").props.onKeyDown({ key: "Enter" }));
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Options d’écriture"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Écrire un message"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Pièce jointe"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Annonce / Relai"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Sondage"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Partager un lien"))?.props.onClick());
     expect(callbacks.change).toHaveBeenCalled(); expect(callbacks.key).toHaveBeenCalled(); expect(callbacks.tools).toHaveBeenCalled();
     expect(callbacks.open).toHaveBeenCalled(); expect(callbacks.mode).toHaveBeenCalledWith("poll"); expect(callbacks.link).toHaveBeenCalledWith("https://example.org");
     act(() => tree.unmount());
   });
 
-  it("rejects unsupported and oversized documents, accepts supported files, and clears an attachment preview", () => {
+  it("rejects unsupported and oversized documents, accepts supported files, and clears an attachment preview", async () => {
     const onFileChange = vi.fn(); const current = vi.fn(); const ref = { current: { click: vi.fn() } } as never;
     const choose = (file: { name: string; type: string; size: number } | undefined) => {
       const event = { target: { files: file ? [file] : [], value: "selected" } } as never;
@@ -97,8 +97,8 @@ describe("ChatComposerInputBar", () => {
     choose(valid);
     expect(onFileChange).toHaveBeenLastCalledWith(valid);
     let tree!: ReturnType<typeof create>; act(() => { tree = create(<><ChatComposerAttachmentPreview file={valid as File} isLight onRemove={current} /><ChatComposerMentions isLight mentionSuggestions={[{ id: "member", display_name: "Membre", handle: "membre", avatar_url: null }]} onInsertMention={current} /></>); });
-    act(() => tree.root.findAllByType("button")[0].props.onClick());
-    act(() => tree.root.findAllByType("button")[1].props.onClick());
+    await act(() => tree.root.findAllByType("button")[0].props.onClick());
+    await act(() => tree.root.findAllByType("button")[1].props.onClick());
     expect(current).toHaveBeenCalledTimes(2);
     act(() => tree.unmount());
     expect(renderToStaticMarkup(<ChatComposerGuestHint isLight activeChannelType="dm" />)).toContain("pour envoyer un message");

@@ -6,7 +6,7 @@ import { ActionOrganizerTypeChoices } from "./action-organizer-type-choices";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 describe("ActionOrganizerTypeChoices", () => {
-  it("provides eight exclusive native radios in a responsive group and supports every path change", () => {
+  it("provides eight exclusive native radios in a responsive group and supports every path change", async () => {
     let value: OrganizerType | "" = "";
     let renderer!: ReactTestRenderer;
     const render = () => (
@@ -26,7 +26,7 @@ describe("ActionOrganizerTypeChoices", () => {
       expect(radios.every((radio) => radio.props.name === "action-organizer-type")).toBe(true);
       const selected = radios.find((radio) => radio.props.value === organizerType);
       expect(selected).toBeDefined();
-      act(() => selected?.props.onChange());
+      await act(() => selected?.props.onChange());
       expect(value).toBe(organizerType);
       expect(renderer.root.findAll((node) => node.type === "input" && node.props.checked)).toHaveLength(1);
     }

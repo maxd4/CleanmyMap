@@ -575,12 +575,12 @@ describe("SPOGOMI consumer components", () => {
     renderer.unmount();
   });
 
-  it("uses eager priority for the active photo and keeps single-photo navigation absent", () => {
+  it("uses eager priority for the active photo and keeps single-photo navigation absent", async () => {
     let renderer!: ReturnType<typeof create>;
     act(() => { renderer = create(<SpogomiPhotoGallery photos={[photo("one")]} />); });
     const thumbnail = renderer.root.findByType("button");
 
-    act(() => { propsOf<ButtonProps>(thumbnail).onClick(); });
+    await act(async () => { await propsOf<ButtonProps>(thumbnail).onClick(); });
     const activeImage = renderer.root.findAllByType("img").find((node) => propsOf<ImageProps>(node).priority);
     expect(activeImage).toBeTruthy();
     expect(propsOf<ImageProps>(activeImage!).loading).toBe("eager");

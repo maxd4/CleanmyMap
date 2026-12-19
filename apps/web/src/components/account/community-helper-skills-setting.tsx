@@ -33,7 +33,7 @@ export function CommunityHelperSkillsSetting({ locale }: { locale: Locale }) {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/community/helper-skills")
+    void fetch("/api/community/helper-skills")
       .then(async (response) => {
         if (!response.ok) throw new Error("helper skills unavailable");
         return response.json() as Promise<SkillsResponse>;

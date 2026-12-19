@@ -27,31 +27,31 @@ function props(overrides: Partial<ChatShellLayoutProps> = {}): ChatShellLayoutPr
 }
 
 describe("ChatShellLayout navigation and room isolation", () => {
-  it("opens an event room for the signed-in owner, clears it on navigation and returns to the context list", () => {
+  it("opens an event room for the signed-in owner, clears it on navigation and returns to the context list", async () => {
     const input = props(); let tree!: ReturnType<typeof create>;
     act(() => { tree = create(<ChatShellLayout {...input} />); });
     expect(tree.root.findByProps({ "data-channel": "community" })).toBeTruthy();
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Ouvrir"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Ouvrir"))?.props.onClick());
     expect(tree.root.findByProps({ "data-owner": "member-1" })).toBeTruthy();
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Retour salon"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Retour salon"))?.props.onClick());
     expect(input.threadProps.onBackToContextList).toHaveBeenCalledTimes(1);
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Ouvrir"))?.props.onClick());
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Canal"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Ouvrir"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Canal"))?.props.onClick());
     expect(tree.root.findAllByProps({ "data-owner": "member-1" })).toHaveLength(0);
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Ouvrir"))?.props.onClick());
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Sujet"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Ouvrir"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Sujet"))?.props.onClick());
     expect(input.sidebarProps.onSelectTopic).toHaveBeenCalledWith("local");
     expect(tree.root.findAllByProps({ "data-owner": "member-1" })).toHaveLength(0);
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Ouvrir"))?.props.onClick());
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Action"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Ouvrir"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Action"))?.props.onClick());
     expect(input.sidebarProps.onSelectAction).toHaveBeenCalledWith("action-1");
     expect(tree.root.findAllByProps({ "data-owner": "member-1" })).toHaveLength(0);
     act(() => tree.unmount());
   });
 
-  it("does not carry a room selection across an account change and applies DM surface visibility", () => {
+  it("does not carry a room selection across an account change and applies DM surface visibility", async () => {
     let tree!: ReturnType<typeof create>; const input = props(); act(() => { tree = create(<ChatShellLayout {...input} />); });
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Ouvrir"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Ouvrir"))?.props.onClick());
     const changed = props({ threadProps: { ...input.threadProps, userId: "member-2" } as never, isDmSurface: true, showDmThreadOnMobile: true, messagerieMode: false });
     act(() => tree.update(<ChatShellLayout {...changed} />));
     expect(tree.root.findAllByProps({ "data-owner": "member-1" })).toHaveLength(0);

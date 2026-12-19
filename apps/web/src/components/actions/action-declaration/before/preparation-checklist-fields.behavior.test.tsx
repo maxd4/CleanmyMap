@@ -78,7 +78,7 @@ describe("PreparationChecklistFields with the real form update manager", () => {
     expect(host.querySelector<HTMLInputElement>('input[aria-label="Confirmer : Parcours et points de sortie reconnus"]')).toBeNull();
     const addSuggestion = Array.from(host.querySelectorAll("button")).find((button) => button.textContent?.trim() === "Ajouter" && button.parentElement?.textContent?.includes("Parcours et points de sortie reconnus"));
     expect(addSuggestion).not.toBeUndefined();
-    act(() => addSuggestion?.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    act(() => { addSuggestion?.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
 
     expect(onFormChange).toHaveBeenLastCalledWith(expect.objectContaining({
       preparationChecklist: expect.arrayContaining([

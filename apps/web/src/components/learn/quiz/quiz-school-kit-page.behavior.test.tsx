@@ -83,7 +83,7 @@ describe("QuizSchoolKitPage interactions", () => {
 
     const press = (anchor: string, key: string) => {
       const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
-      act(() => tab(anchor).dispatchEvent(event));
+      act(() => { tab(anchor).dispatchEvent(event); });
       return event;
     };
 

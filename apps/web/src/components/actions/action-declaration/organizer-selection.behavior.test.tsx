@@ -91,7 +91,7 @@ describe("spontaneous organizer selection behavior", () => {
     expect(updateFields).not.toHaveBeenCalled();
   });
 
-  it("keeps a spontaneous creation draft within the required positive total while optional fields stay unset", () => {
+  it("keeps a spontaneous creation draft within the required positive total while optional fields stay unset", async () => {
     const form = createInitialFormState("Créateur", "action");
     const updateFields = vi.fn();
     let renderer!: ReactTestRenderer;
@@ -106,7 +106,7 @@ describe("spontaneous organizer selection behavior", () => {
 
     const organizerType = renderer.root.findAllByType("select").find((select) => select.props.id === "before-organizer-type");
     expect(organizerType).toBeDefined();
-    act(() => organizerType?.props.onChange({ target: { value: "spontaneous" } }));
+    await act(() => organizerType?.props.onChange({ target: { value: "spontaneous" } }));
 
     expect(updateFields).toHaveBeenCalledWith(expect.objectContaining({
       organizerType: "spontaneous",

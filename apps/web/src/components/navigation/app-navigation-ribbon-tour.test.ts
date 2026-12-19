@@ -265,7 +265,7 @@ describe("guided navigation ribbon tutorial contract", () => {
     try {
       act(() => mounted.trigger().click());
       await flushPositioning();
-      act(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      act(() => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
       await flushPositioning();
       expect(mounted.panel()).toBeNull();
 
@@ -273,7 +273,7 @@ describe("guided navigation ribbon tutorial contract", () => {
       await flushPositioning();
       const home = document.querySelector<HTMLAnchorElement>('[data-navigation-tutorial-target="home"]');
       expect(home).not.toBeNull();
-      act(() => home!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
+      act(() => { home!.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })); });
       await flushPositioning();
       expect(mounted.panel()).toBeNull();
     } finally {
@@ -297,7 +297,7 @@ describe("guided navigation ribbon tutorial contract", () => {
       const primary = document.querySelector<HTMLElement>('[data-navigation-tutorial-target="primary"]');
       expect(primary).not.toBeNull();
       setRect(primary!, { top: 30, left: 400, width: 120, height: 48 });
-      act(() => window.dispatchEvent(new Event("resize")));
+      act(() => { window.dispatchEvent(new Event("resize")); });
       await flushPositioning();
       expect(spotlight?.style.left).not.toBe(before);
 

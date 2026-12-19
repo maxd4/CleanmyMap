@@ -65,7 +65,7 @@ describe("HarvestMeasurementSlider", () => {
     expect(slider.getAttribute("step")).toBe("0.1");
     expect(slider.getAttribute("max")).toBe("20");
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(slider), "value")?.set?.call(slider, "20");
-    act(() => slider.dispatchEvent(new Event("change", { bubbles: true })));
+    act(() => { slider.dispatchEvent(new Event("change", { bubbles: true })); });
 
     expect(onChange).toHaveBeenCalledWith("20.0");
     expect(slider.getAttribute("max")).toBe("40");

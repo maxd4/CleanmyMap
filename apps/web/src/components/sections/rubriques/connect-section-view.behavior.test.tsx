@@ -11,7 +11,7 @@ vi.mock("./connect-components", () => ({ ConnectTabs: ({ activeTab }: { activeTa
 const state = { activeChannelType: "community", activeTopicId: null, selectedActionId: null, selectedRecipient: null, selectedZone: "", territoryFocus: null, messageId: null, feedbackId: null, contactRequestId: null, announcementTemplate: null, eventId: null };
 
 describe("ConnectSectionView tabs", () => {
-  it("keeps only the selected chat surface active and maps navigation updates to their tab", () => {
+  it("keeps only the selected chat surface active and maps navigation updates to their tab", async () => {
     const onNavigationChange = vi.fn(); let tree!: ReturnType<typeof create>;
     const input = { fr: true, activeTab: "discussions", setActiveTab: vi.fn(), isStaticMotion: true, discussion: { navigationState: state, recipient: null, messageId: "message-1", initialChannelType: "community", initialTopicId: null, initialActionId: null }, dmNavigation: { ...state, activeChannelType: "dm" }, shell: { initialChannelType: "community", initialTopicId: null, initialActionId: null, initialRecipient: null, initialMessageId: null, initialFeedbackId: null, initialContactRequestId: null, initialBuddyRequestId: null } };
     act(() => { tree = create(<ConnectSectionView {...(input as unknown as React.ComponentProps<typeof ConnectSectionView>)} onNavigationChange={onNavigationChange} />); });
@@ -19,8 +19,8 @@ describe("ConnectSectionView tabs", () => {
     expect(tree.root.findAllByProps({ "data-shell-active": "false" })).toHaveLength(1);
     expect(tree.root.findAllByProps({ hidden: true }).length).toBeGreaterThan(0);
     const buttons = tree.root.findAllByType("button");
-    act(() => buttons.find(button => button.children.join("").includes("Navigation true"))?.props.onClick());
-    act(() => buttons.find(button => button.children.join("").includes("Navigation false"))?.props.onClick());
+    await act(() => buttons.find(button => button.children.join("").includes("Navigation true"))?.props.onClick());
+    await act(() => buttons.find(button => button.children.join("").includes("Navigation false"))?.props.onClick());
     expect(onNavigationChange).toHaveBeenCalledTimes(2);
     expect(onNavigationChange).toHaveBeenNthCalledWith(1, "discussions", { activeChannelType: "dm" });
     expect(onNavigationChange).toHaveBeenNthCalledWith(2, "dm", { activeChannelType: "dm" });

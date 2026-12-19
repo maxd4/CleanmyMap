@@ -39,7 +39,7 @@ describe("ScheduleFields duration controls", () => {
     expect(host.querySelector(`label[for="${minutes?.id}"]`)?.textContent).toBe("Minutes");
 
     act(() => Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(hours, "1"));
-    act(() => hours!.dispatchEvent(new Event("change", { bubbles: true })));
+    act(() => { hours!.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(updateField).toHaveBeenLastCalledWith("durationMinutes", "60");
   });
 
@@ -50,7 +50,7 @@ describe("ScheduleFields duration controls", () => {
     const hours = host.querySelector<HTMLInputElement>("#before-duration-minutes-hours")!;
 
     act(() => Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(hours, ""));
-    act(() => hours.dispatchEvent(new Event("change", { bubbles: true })));
+    act(() => { hours.dispatchEvent(new Event("change", { bubbles: true })); });
 
     expect(updateField).toHaveBeenLastCalledWith("durationMinutes", "");
   });

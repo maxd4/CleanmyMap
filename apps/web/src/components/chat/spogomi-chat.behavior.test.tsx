@@ -33,7 +33,7 @@ describe("SPOGOMI chat UI behavior", () => {
     vi.stubGlobal("fetch", vi.fn());
   });
 
-  it("scopes directory pagination to its owner, shows loading and retry states, and exposes event rooms", () => {
+  it("scopes directory pagination to its owner, shows loading and retry states, and exposes event rooms", async () => {
     swrLoading = true;
     let directory!: ReturnType<typeof useSpogomiRoomDirectory>;
     let tree!: ReturnType<typeof create>;
@@ -51,7 +51,7 @@ describe("SPOGOMI chat UI behavior", () => {
     const selected: Array<[string, SpogomiRoom]> = [];
     act(() => { tree = create(<SpogomiRoomDirectory directory={{ events: [event], error: false, loading: false, canNext: true, canReset: false, next: vi.fn(), reset: vi.fn(), retry: vi.fn() }} selected={null} onSelect={(id, room) => selected.push([id, room])} />); });
     expect(tree.root.findAllByType("button").length).toBeGreaterThan(1);
-    act(() => tree.root.findAllByType("button")[0].props.onClick());
+    await act(() => tree.root.findAllByType("button")[0].props.onClick());
     expect(selected[0][0]).toBe(event.id);
     act(() => tree.unmount());
   });
@@ -80,25 +80,25 @@ describe("SPOGOMI chat UI behavior", () => {
     let tree!: ReturnType<typeof create>;
     act(() => { tree = create(<SpogomiRoomPane owner="member-1" event={event} room="general" onBack={vi.fn()} />); });
     expect(tree.root.findAllByType("textarea")[0].props.disabled).toBe(false);
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Messages précédents"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Messages précédents"))?.props.onClick());
     expect(tree.root.findAllByType("textarea")[0].props.disabled).toBe(true);
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Messages récents"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Messages récents"))?.props.onClick());
     const forms = tree.root.findAllByType("form");
     const searchInput = tree.root.findAllByType("input")[0];
-    act(() => searchInput.props.onChange({ target: { value: "  sac  " } }));
-    act(() => forms[0].props.onSubmit({ preventDefault: vi.fn() }));
+    await act(() => searchInput.props.onChange({ target: { value: "  sac  " } }));
+    await act(() => forms[0].props.onSubmit({ preventDefault: vi.fn() }));
     expect(fetcher).toBeDefined();
     expect(swr.mock.calls.at(-1)?.[0][2]).toContain("q=sac");
-    act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Effacer"))?.props.onClick());
+    await act(() => tree.root.findAllByType("button").find(button => button.children.join("").includes("Effacer"))?.props.onClick());
     const textarea = tree.root.findAllByType("textarea")[0];
-    act(() => textarea.props.onChange({ target: { value: "   " } }));
+    await act(() => textarea.props.onChange({ target: { value: "   " } }));
     const send = tree.root.findAllByType("button").find(button => button.children.join("").includes("Envoyer"));
     expect(send?.props.disabled).toBe(true);
-    act(() => textarea.props.onChange({ target: { value: "Message salon" } }));
+    await act(() => textarea.props.onChange({ target: { value: "Message salon" } }));
     await act(async () => { await tree.root.findAllByType("form")[1].props.onSubmit({ preventDefault: vi.fn() }); });
     expect(fetch).toHaveBeenCalledWith("/api/chat/spogomi", expect.objectContaining({ method: "POST", body: JSON.stringify({ eventId: event.id, room: "general", content: "Message salon" }) }));
     vi.mocked(fetch).mockRejectedValueOnce(new Error("offline"));
-    act(() => tree.root.findAllByType("textarea")[0].props.onChange({ target: { value: "À renvoyer" } }));
+    await act(() => tree.root.findAllByType("textarea")[0].props.onChange({ target: { value: "À renvoyer" } }));
     await act(async () => { await tree.root.findAllByType("form")[1].props.onSubmit({ preventDefault: vi.fn() }); });
     expect(tree.root.findAllByProps({ role: "alert" }).some(node => node.children.join("").includes("Envoi impossible"))).toBe(true);
     act(() => tree.unmount());

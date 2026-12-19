@@ -30,7 +30,7 @@ describe("CmmCard keyboard behavior", () => {
   it("preserves Space key input in nested fields without activating the card", () => {
     const input = container.querySelector("input")!;
     const keydown = new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true });
-    act(() => input.dispatchEvent(keydown));
+    act(() => { input.dispatchEvent(keydown); });
 
     // The browser inserts the character after an uncancelled keydown.
     if (!keydown.defaultPrevented) input.value += " ";
@@ -42,7 +42,7 @@ describe("CmmCard keyboard behavior", () => {
   it("keeps Enter and Space activation when the card itself has focus", () => {
     const card = container.querySelector('[role="button"]')!;
     for (const key of ["Enter", " "]) {
-      act(() => card.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+      act(() => { card.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
     }
     expect(onClick).toHaveBeenCalledTimes(2);
   });

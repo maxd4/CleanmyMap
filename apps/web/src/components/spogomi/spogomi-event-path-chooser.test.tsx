@@ -210,10 +210,10 @@ describe("SpogomiEventPathChooser", () => {
     const tabs = () => container.querySelectorAll<HTMLElement>('[role="tab"]');
 
     expect(container.innerHTML).not.toContain("espace#");
-    act(() => tabs()[1].dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    act(() => { tabs()[1].dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect(container.innerHTML).toContain("espace#operations");
     expect(container.innerHTML).not.toContain("espace#settings");
-    act(() => tabs()[2].dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    act(() => { tabs()[2].dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     expect(container.innerHTML).toContain("espace#settings");
     expect(tabs()[2].getAttribute("aria-selected")).toBe("true");
     act(() => root.unmount());

@@ -309,23 +309,23 @@ describe("RouteSection explainability wiring", () => {
     expect(markup).toContain("No admissible local opportunity.");
   });
 
-  it("operates the group selectors, representation radios and PDF pattern handoff", () => {
+  it("operates the group selectors, representation radios and PDF pattern handoff", async () => {
     let tree: ReturnType<typeof create> | null = null;
     act(() => { tree = create(buildRouteResults()); });
-    const click = (label: string) => {
+    const click = async (label: string) => {
       const button = tree!.root.findAllByType("button").find((candidate) =>
         candidate.children.join("") === label || candidate.props["aria-label"] === label,
       );
       expect(button, `button ${label}`).toBeDefined();
-      act(() => button!.props.onClick?.());
+      await act(() => button!.props.onClick?.());
     };
 
-    click("Tous les groupes");
-    click("North");
-    click("North — 4 bénévoles");
-    act(() => tree!.root.findAllByType("input").find((input) => input.props.value === "colors")!.props.onChange());
-    act(() => tree!.root.findAllByType("input").find((input) => input.props.value === "patterns")!.props.onChange());
-    click("Use patterns");
+    await click("Tous les groupes");
+    await click("North");
+    await click("North — 4 bénévoles");
+    await act(() => tree!.root.findAllByType("input").find((input) => input.props.value === "colors")!.props.onChange());
+    await act(() => tree!.root.findAllByType("input").find((input) => input.props.value === "patterns")!.props.onChange());
+    await click("Use patterns");
 
     expect(tree!.root.findAllByType("input").map((input) => input.props.value)).toEqual(["colors", "patterns"]);
   });

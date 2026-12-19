@@ -13,7 +13,7 @@ const summary: CognitiveQuizSummary = {
 };
 
 describe("QuizReasoningPicker", () => {
-  it("filters to available reasoning types and activates the chosen mode", () => {
+  it("filters to available reasoning types and activates the chosen mode", async () => {
     const choose = vi.fn();
     const back = vi.fn();
     const element = <QuizReasoningPicker locale="en" quizSummary={summary} availableReasoningTypes={["terrain", "estimation"]} onSelectReasoningType={choose} onBackToAccessType={back} />;
@@ -26,11 +26,11 @@ describe("QuizReasoningPicker", () => {
     let renderer!: ReactTestRenderer;
     act(() => { renderer = create(element); });
     const buttons = renderer.root.findAllByType("button");
-    act(() => buttons.find((button) => rendererText(button).includes("Changer de type de quiz"))!.props.onClick());
+    await act(() => buttons.find((button) => rendererText(button).includes("Changer de type de quiz"))!.props.onClick());
     expect(back).toHaveBeenCalledOnce();
     const estimate = buttons.find((button) => rendererText(button).includes("estimates"));
     expect(estimate).toBeDefined();
-    act(() => estimate!.props.onClick());
+    await act(() => estimate!.props.onClick());
     expect(choose).toHaveBeenCalledWith("estimation");
     act(() => renderer.unmount());
   });

@@ -174,7 +174,7 @@ describe("ActionLocationMapPanel reversible external clearing", () => {
     expect(input?.multiple).toBe(true);
     const file = new File(["<gpx />"], "trace.gpx", { type: "application/gpx+xml" });
     Object.defineProperty(input, "files", { configurable: true, value: { 0: file, length: 1, item: () => file, [Symbol.iterator]: function* () { yield file; } } });
-    act(() => input?.dispatchEvent(new Event("change", { bubbles: true })));
+    act(() => { input?.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(onImportGpx).toHaveBeenCalledWith([file]);
   });
 

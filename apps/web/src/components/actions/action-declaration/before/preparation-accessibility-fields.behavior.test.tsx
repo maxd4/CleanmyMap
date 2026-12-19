@@ -66,7 +66,7 @@ function openAccessibilityDetails() {
   const summary = Array.from(host.querySelectorAll("summary"))
     .find((item) => item.textContent?.includes("Détails, preuves et aménagements"));
   if (!summary) throw new Error("Le résumé des détails d’accessibilité n’est pas rendu.");
-  act(() => summary.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  act(() => { summary.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
 }
 
 beforeEach(() => {
@@ -141,7 +141,7 @@ describe("PreparationAccessibilityFields behavior with the real form update mana
     renderHarness(initialForm, onFormChange);
     openAccessibilityDetails();
     const routeSelect = getAlternativeRouteSelect();
-    act(() => routeSelect.dispatchEvent(new Event("change", { bubbles: true })));
+    act(() => { routeSelect.dispatchEvent(new Event("change", { bubbles: true })); });
 
     expect(onFormChange).not.toHaveBeenCalled();
     expect(host.querySelector<HTMLSelectElement>("#before-accessibility-status")?.value).toBe("conditions_reported");

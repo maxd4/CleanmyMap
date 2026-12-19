@@ -99,7 +99,7 @@ describe("CookieConsentBanner", () => {
     const mounted = mountBanner();
     expect(mounted.container.firstElementChild).toBeNull();
 
-    act(() => window.dispatchEvent(new Event(COOKIE_CONSENT_MANAGE_EVENT)));
+    act(() => { window.dispatchEvent(new Event(COOKIE_CONSENT_MANAGE_EVENT)); });
     expect(mounted.container.querySelector("[data-cmm-cookie-consent-banner]")).not.toBeNull();
     const under15 = mounted.container.querySelector<HTMLInputElement>('input[value="under_15"]')!;
     act(() => under15.click());
@@ -132,7 +132,7 @@ describe("CookieConsentBanner", () => {
   it("refreshes after consent changes and removes global listeners on unmount", () => {
     const mounted = mountBanner();
     saveConsent("rejected", "unknown");
-    act(() => window.dispatchEvent(new Event(COOKIE_CONSENT_CHANGE_EVENT)));
+    act(() => { window.dispatchEvent(new Event(COOKIE_CONSENT_CHANGE_EVENT)); });
     expect(mounted.container.querySelector("[data-cmm-cookie-consent-banner]")).toBeNull();
     const removeListener = vi.spyOn(window, "removeEventListener");
     mounted.unmount();

@@ -17,7 +17,7 @@ const question: QuizQuestion = {
 };
 
 describe("QuizSessionPanel recall actions", () => {
-  it("offers mini-challenges and records both levels of successful recall", () => {
+  it("offers mini-challenges and records both levels of successful recall", async () => {
     const onHandleSRSUpdate = vi.fn();
     const onStartMiniChallenge = vi.fn();
     let renderer!: ReactTestRenderer;
@@ -34,9 +34,9 @@ describe("QuizSessionPanel recall actions", () => {
       />);
     });
     const buttons = renderer.root.findAllByType("button");
-    act(() => buttons.find((button) => rendererText(button).includes("Lancer le mini-défi"))!.props.onClick());
-    act(() => buttons.find((button) => rendererText(button).includes("Pas évident"))!.props.onClick());
-    act(() => buttons.find((button) => rendererText(button).includes("Réponse immédiate"))!.props.onClick());
+    await act(() => buttons.find((button) => rendererText(button).includes("Lancer le mini-défi"))!.props.onClick());
+    await act(() => buttons.find((button) => rendererText(button).includes("Pas évident"))!.props.onClick());
+    await act(() => buttons.find((button) => rendererText(button).includes("Réponse immédiate"))!.props.onClick());
     expect(onStartMiniChallenge).toHaveBeenCalledOnce();
     expect(onHandleSRSUpdate.mock.calls).toEqual([[3], [5]]);
     act(() => renderer.unmount());

@@ -33,7 +33,7 @@ describe("school/QuizSchoolPicker", () => {
     expect(markup).not.toContain("onSelectSchoolLevel");
   });
 
-  it("selects a class and session format before launching the requested session", () => {
+  it("selects a class and session format before launching the requested session", async () => {
     const launch = vi.fn();
     const back = vi.fn();
     const toggle = vi.fn();
@@ -45,13 +45,13 @@ describe("school/QuizSchoolPicker", () => {
     let renderer!: ReactTestRenderer;
     act(() => { renderer = create(element); });
     const buttons = renderer.root.findAllByType("button");
-    act(() => buttons.find((button) => rendererText(button).includes("Back"))!.props.onClick());
+    await act(() => buttons.find((button) => rendererText(button).includes("Back"))!.props.onClick());
     const level = renderer.root.findAllByType("button").find((button) => rendererText(button).includes("Grade 8"));
-    act(() => level!.props.onClick());
+    await act(() => level!.props.onClick());
     const workshop = renderer.root.findAllByType("button").find((button) => rendererText(button).includes("60-minute workshop"));
-    act(() => workshop!.props.onClick());
+    await act(() => workshop!.props.onClick());
     const cta = renderer.root.findAllByType("button").find((button) => rendererText(button).includes("Launch the session"));
-    act(() => cta!.props.onClick());
+    await act(() => cta!.props.onClick());
     expect(back).toHaveBeenCalledOnce();
     expect(launch).toHaveBeenCalledWith("4e", "atelier-60");
     act(() => renderer.unmount());
