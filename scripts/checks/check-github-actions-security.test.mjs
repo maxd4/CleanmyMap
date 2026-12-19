@@ -154,11 +154,33 @@ assert.doesNotMatch(pythonValidationJob, /--select|--extend-select|--per-file-ig
 assert.match(pythonValidationJob, /--output-format sarif --output-file artifacts\/ci\/quality-static\/ruff-global\.sarif/);
 assert.match(pythonValidationJob, /if: always\(\) && steps\.ruff\.outputs\.produced == 'true'/);
 assert.match(pythonValidationJob, /path: artifacts\/ci\/quality-static\/ruff-global\.sarif/);
-assert.doesNotMatch(pythonValidationJob, /permissions:\s*\n\s*[^\n]*security-events: write/);
+const ciJobs = yaml.load(ciWorkflow).jobs;
+assert.deepEqual(ciJobs["python-validation"].permissions, { contents: "read" });
+const pythonAuditStep = ciJobs["python-validation"].steps.find((step) => step.name === "Audit locked Python dependencies");
+assert.ok(pythonAuditStep);
+assert.equal(pythonAuditStep["timeout-minutes"], 5);
+assert.match(pythonAuditStep.if, /needs\.scope\.outputs\.python_coverage_relevant == 'true'/);
+assert.match(pythonAuditStep.run, /pip-audit==2\.10\.1/);
+assert.match(pythonAuditStep.run, /-m pip_audit -r maintenance\/python\/requirements-lock\.txt --no-deps --disable-pip --strict/);
+assert.match(pythonAuditStep.run, /::error::.*advisory network availability/);
+const globalSarifJob = ciJobs["python-sarif-upload"];
+assert.deepEqual(globalSarifJob.permissions, { contents: "read", "security-events": "write" });
+assert.equal(globalSarifJob.needs, "python-validation");
+assert.match(globalSarifJob.if, /needs\.python-validation\.outputs\.ruff_sarif_produced == 'true'/);
+assert.match(globalSarifJob.steps[0].uses, /^actions\/download-artifact@[0-9a-f]{40}$/);
+assert.equal(globalSarifJob.steps[0].with.name, "python-ruff-sarif-${{ env.CANDIDATE_SHA }}");
+assert.match(globalSarifJob.steps[1].run, /"version"\) != "2\.1\.0"/);
+const globalUpload = globalSarifJob.steps.find((step) => step.with?.category === "quality-ruff-global");
+assert.ok(globalUpload);
+assert.equal(globalUpload.uses, "github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934");
+assert.equal(globalUpload.with.sarif_file, "artifacts/ci/quality-static/ruff-global.sarif");
 // workflow_dispatch has no event.before. The Python gate must remain independent
 // of the changed-file controller, including when FULL requests Python validation.
 assert.doesNotMatch(pythonValidationJob, /quality-lint-sarif\.mjs|QUALITY_BASE|github\.event\.before|--ruff-only/);
 const changedLintJob = ciWorkflow.match(/\n  quality-static:[\s\S]*?(?=\n  [a-z][a-z-]*:|$)/)?.[0] ?? "";
+for (const category of ["quality-eslint-changed", "quality-ruff-changed"]) {
+  assert.ok(ciJobs["quality-static"].steps.some((step) => step.with?.category === category && step.uses === globalUpload.uses));
+}
 assert.match(changedLintJob, /quality-static:\s*\n    if: github\.event_name == 'push' \|\| github\.event_name == 'pull_request'/);
 assert.match(changedLintJob, /node scripts\/ci\/quality-lint-sarif\.mjs/);
 assert.doesNotMatch(e2eWorkflow, /\bnpx\s+(?:supabase|playwright)\b/);

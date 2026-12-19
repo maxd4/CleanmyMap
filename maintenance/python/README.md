@@ -74,9 +74,17 @@ distinct. Pour examiner les versions du verrou avec `pip-audit` installé dans
 un environnement d’outillage séparé, depuis `maintenance/python/` utiliser
 `python -m pip_audit -r requirements-lock.txt --no-deps --disable-pip --strict`.
 Cette commande examine les versions épinglées sans vérifier les hashes des
-distributions. Elle nécessite un accès réseau aux avis. La CI ne comporte pas
-encore de gate CVE Python automatisé. `uv audit` cible les dépendances d’un
+distributions. Elle nécessite un accès réseau aux avis. La CI exécute ce contrôle
+en mode bloquant sur les changements Python concernés et en mode `FULL`, avec
+`pip-audit==2.10.1` dans un environnement d’outillage séparé. Un échec signale
+les vulnérabilités ou un problème d’accès aux avis dans les logs du job.
+`uv audit` cible les dépendances d’un
 projet uv et ne s’applique pas directement à ce verrou de contraintes.
+
+La CI produit également un SARIF Ruff global. Un job distinct valide l’artefact
+et le publie dans GitHub Code Scanning sous la catégorie `quality-ruff-global`.
+Les catégories des fichiers modifiés restent `quality-eslint-changed` et
+`quality-ruff-changed`.
 
 L’ajout de `ty` reste à évaluer sur des modules ciblés. Les annotations de
 retour et de paramètres sont incomplètes dans les sources de maintenance.

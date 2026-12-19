@@ -384,6 +384,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    outputs:
+      ruff_sarif_produced: ${{ steps.ruff.outputs.produced }}
     env:
       CANDIDATE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
 
@@ -438,6 +440,18 @@ jobs:
         if: needs.scope.outputs.python_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
         run: python -m pip check
 
+      - name: Audit locked Python dependencies
+        if: needs.scope.outputs.python_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/pip-audit"
+          "$RUNNER_TEMP/pip-audit/bin/python" -m pip install --disable-pip-version-check --no-input 'pip-audit==2.10.1'
+          if ! "$RUNNER_TEMP/pip-audit/bin/python" -m pip_audit -r maintenance/python/requirements-lock.txt --no-deps --disable-pip --strict; then
+            echo '::error::Python dependency audit failed. Check reported vulnerabilities and advisory network availability.'
+            exit 1
+          fi
+
       - name: Check all maintenance Python files
         # This global gate also runs on workflow_dispatch and needs no diff base.
         # Changed-file SARIF comparison is restricted to quality-static.
@@ -481,6 +495,42 @@ jobs:
             artifacts/coverage-publication
           if-no-files-found: warn
           retention-days: 3
+
+  python-sarif-upload:
+    needs: python-validation
+    if: ${{ !cancelled() && needs.python-validation.outputs.ruff_sarif_produced == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      CANDIDATE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Download global Ruff SARIF
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: python-ruff-sarif-${{ env.CANDIDATE_SHA }}
+          path: artifacts/ci/quality-static
+      - name: Validate global Ruff SARIF
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("artifacts/ci/quality-static/ruff-global.sarif")
+          if not path.is_file() or path.stat().st_size == 0:
+              raise SystemExit("Global Ruff SARIF is missing or empty")
+          sarif = json.loads(path.read_text(encoding="utf-8"))
+          if sarif.get("version") != "2.1.0" or not isinstance(sarif.get("runs"), list) or not sarif["runs"]:
+              raise SystemExit("Global Ruff SARIF must contain SARIF 2.1.0 runs")
+          PY
+      - name: Upload global Ruff SARIF
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          sarif_file: artifacts/ci/quality-static/ruff-global.sarif
+          category: quality-ruff-global
 
   web-quality:
     needs: scope
