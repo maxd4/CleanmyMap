@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runWithExecutionEvidence } from "./execution-evidence.mjs";
+import { prepareCommitAttributionIntent, finalizeCommitAttribution } from "../ci/publish-commit-attribution.mjs";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -23,12 +24,230 @@ import {
   extractNormalizedTestBodies,
   inferRuntimeScope,
   isInstrumentableRuntimeFile,
+  validateReceptionException,
 } from "./reception-gate.mjs";
-import { runReceptionCheck } from "./check-reception.mjs";
+import { provenEmptyMetrics, readSummaryMetricsByFile, readVerifiedScopedRunOccurrences, runReceptionCheck } from "./check-reception.mjs";
+import { DUPLICATION_TOOL_VERSION } from "./duplication-policy.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SHA_A = "a".repeat(40);
 const SHA_B = "b".repeat(40);
+
+test("owner exception validation checks scope, identity and external registry", () => {
+  const approval = { file: "scripts/checks/a.mjs", reason: "documented limitation",
+    ownerApprovedBy: "Owner", approvalRef: "PR-42", metric: "branches" };
+  const registry = [approval];
+  assert.equal(validateReceptionException(approval, { approvedRegistry: registry }).valid, true);
+  for (const invalid of [null, {}, { ...approval, reason: "" }, { ...approval, ownerApprovedBy: "agent" },
+    { ...approval, approvalRef: "invented" }, { ...approval, metric: "unknown" },
+    { ...approval, metric: "lines" }, { ...approval, file: "scripts/checks/b.mjs" }]) {
+    assert.equal(validateReceptionException(invalid, { approvedRegistry: registry }).valid, false);
+  }
+  assert.equal(validateReceptionException(approval).valid, false);
+});
+
+test("a proven empty metric is reported as not applicable and critical targets remain nominal", () => {
+  const file = "scripts/misc/utility.mjs";
+  const metrics = { ...fullMetrics(100), functions: metric(0, 0), branches: metric(0, 0) };
+  const options = {
+    candidateSha: SHA_A, expectedCandidateSha: SHA_A, baseRef: SHA_B, expectedFiles: [file],
+    files: [{ path: file, proofSha: SHA_A, proofStatus: "MEASURED", after: metrics }],
+    scenarios: [{ status: "PASS", exitCode: 0, proofSha: SHA_A, command: "node --test",
+      artifactPath: "artifacts/test.json", artifactSha256: "a".repeat(64) }],
+    duplication: { proofSha: SHA_A, proofStatus: "MEASURED", newCloneFingerprints: [],
+      identicalNewTests: [], unjustifiedModifiedFileClones: [] },
+    verifyPerimeter: () => ({ verified: true, baseSha: SHA_B, candidateSha: SHA_A, changedFiles: [file], expectedFiles: [file] }),
+    verifyCoverageArtifact: () => ({ metrics, notApplicableMetrics: ["functions", "branches"] }),
+    verifyExecutionArtifact: () => true, verifyBehavioralScope: () => true, verifyDuplicationArtifact: () => true,
+  };
+  const result = evaluateReception(options);
+  assert.equal(result.verdict, "TERMINÉ");
+  assert.equal(result.files[0].metrics.branches.status, "NOT_APPLICABLE");
+  assert.equal(result.files[0].metrics.branches.after.pct, null);
+  assert.equal(evaluateReception({ ...options, verifyCoverageArtifact: () => ({ metrics }) }).verdict, "PARTIEL");
+  const critical = "scripts/checks/utility.mjs";
+  const under = fullMetrics(89);
+  const criticalResult = evaluateReception({ ...options, expectedFiles: [critical],
+    files: [{ path: critical, proofSha: SHA_A, proofStatus: "MEASURED", after: under }],
+    verifyPerimeter: () => ({ verified: true, baseSha: SHA_B, candidateSha: SHA_A, changedFiles: [critical], expectedFiles: [critical] }),
+    verifyCoverageArtifact: () => ({ metrics: under }),
+  });
+  assert.ok(criticalResult.filesUnderTarget.some((item) => item.metric === "statements"));
+});
+
+test("scoped duplication requires complete matching execution and report hashes", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "reception-duplication-"));
+  const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  const digest = (file) => createHash("sha256").update(fs.readFileSync(path.join(root, file))).digest("hex");
+  try {
+    git(["init", "-q"]);
+    git(["config", "user.name", "Fixture"]);
+    git(["config", "user.email", "fixture@localhost"]);
+    fs.writeFileSync(path.join(root, "README.md"), "fixture");
+    git(["add", "."]);
+    git(["commit", "-qm", "base"]);
+    const candidate = git(["rev-parse", "HEAD"]);
+    const tree = git(["rev-parse", "HEAD^{tree}"]);
+    fs.writeFileSync(path.join(root, "report.json"), JSON.stringify({ duplicates: [] }));
+    fs.writeFileSync(path.join(root, "report.sarif"), JSON.stringify({ runs: [{ results: [] }] }));
+    const artifact = { scope: "runtime", jsonPath: "report.json", sarifPath: "report.sarif",
+      jsonSha256: digest("report.json"), sarifSha256: digest("report.sarif"),
+      execution: { status: "PASS", exitCode: 0, signal: null } };
+    const covDup = { auditedSha: candidate, measurementStatus: "MEASURED", provenance: { duplication: {
+      candidateSha: candidate, candidateTreeSha: tree, candidateTreeVerified: true,
+      toolVersion: DUPLICATION_TOOL_VERSION, reportArtifacts: [artifact],
+    } } };
+    const options = { repositoryRoot: root, covDup, expectedCandidateSha: candidate, requiredScopes: ["runtime"], candidateFiles: new Set() };
+    assert.deepEqual(readVerifiedScopedRunOccurrences(options).occurrencesByScope.runtime, []);
+    assert.throws(() => readVerifiedScopedRunOccurrences({ ...options, requiredScopes: ["tests"] }), /missing required scope/);
+    for (const change of [{ scope: "unknown" }, { execution: { status: "FAIL" } }, { jsonSha256: "0".repeat(64) }]) {
+      const altered = structuredClone(covDup);
+      altered.provenance.duplication.reportArtifacts = [{ ...artifact, ...change }];
+      assert.throws(() => readVerifiedScopedRunOccurrences({ ...options, covDup: altered }));
+    }
+    const duplicate = structuredClone(covDup);
+    duplicate.provenance.duplication.reportArtifacts.push(artifact);
+    assert.throws(() => readVerifiedScopedRunOccurrences({ ...options, covDup: duplicate }), /duplicate scope/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("native coverage readers distinguish missing reports and proven empty metrics", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "reception-reports-"));
+  const write = (file, contents) => {
+    const target = path.join(root, file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, contents);
+  };
+  try {
+    assert.equal(readSummaryMetricsByFile(root, "python").size, 0);
+    assert.equal(readSummaryMetricsByFile(root, "node").size, 0);
+    write("maintenance/python/coverage.xml", '<coverage branches-valid="2"><class filename="src/a.py"><lines><line number="1" hits="1" condition-coverage="50% (1/2)"/><line number="2" hits="0"/></lines></class><class filename="src/b.py"><lines><line number="1" hits="1"/></lines></class></coverage>');
+    const python = readSummaryMetricsByFile(root, "python");
+    assert.deepEqual(python.get("maintenance/python/src/a.py").branches, metric(1, 2));
+    assert.deepEqual(provenEmptyMetrics(root, "python", "maintenance/python/src/b.py"), ["branches"]);
+    assert.deepEqual(provenEmptyMetrics(root, "python", "maintenance/python/src/a.py"), []);
+    const file = "scripts/checks/a.mjs";
+    write("scripts/coverage/coverage-summary.json", JSON.stringify({ total: {}, [path.join(root, file)]: {
+      statements: metric(2, 2), lines: metric(2, 2), functions: metric(0, 0), branches: metric(0, 0),
+    } }));
+    write("scripts/coverage/lcov.info", "SF:scripts/checks/a.mjs\nLF:2\nFNF:0\nBRF:0\nend_of_record\n");
+    assert.equal(readSummaryMetricsByFile(root, "node").get(file).lines.total, 2);
+    assert.deepEqual(provenEmptyMetrics(root, "node", file), ["functions", "branches"]);
+    assert.deepEqual(provenEmptyMetrics(root, "node", "scripts/checks/missing.mjs"), []);
+    write("apps/mobile/coverage/coverage-summary.json", JSON.stringify({ total: {}, [path.join(root, "apps/mobile/src/a.ts")]: {
+      statements: metric(1, 1), lines: metric(1, 1), functions: metric(1, 1), branches: metric(1, 1),
+    } }));
+    assert.equal(readSummaryMetricsByFile(root, "mobile").size, 1);
+    write("apps/web/coverage/coverage-summary.json", JSON.stringify({ total: {}, [path.join(root, "apps/web/src/a.ts")]: {
+      statements: metric(1, 1), lines: metric(1, 1), functions: metric(1, 1), branches: metric(1, 1),
+    } }));
+    assert.equal(readSummaryMetricsByFile(root, "web").size, 1);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("empty, forged and failed evidence cannot produce a reception", () => {
+  const file = "scripts/checks/reception-gate.mjs";
+  const perimeter = { verified: true, baseSha: SHA_B, candidateSha: SHA_A, changedFiles: [file], expectedFiles: [file] };
+  const entry = { path: file, scope: "python", proofSha: SHA_A, proofStatus: "MEASURED", after: fullMetrics(0, 0) };
+  const input = {
+    candidateSha: SHA_A, expectedCandidateSha: SHA_A, baseRef: SHA_B,
+    expectedFiles: [file], files: [entry],
+    scenarios: [{ id: "failed", status: "FAIL" }],
+    integrationProofs: [{ id: "pending", status: "PENDING" }],
+    exceptions: [{ file, reason: "invented", ownerApprovedBy: "agent", approvalRef: "invented" }],
+    verifyPerimeter: () => perimeter, verifyExecutionArtifact: () => true,
+    verifyCoverageArtifact: () => ({ metrics: entry.after }),
+  };
+  assert.equal(evaluateReception({}).verdict, "PARTIEL");
+  assert.equal(evaluateReception({ ...input, expectedFiles: [], files: [] }).verdict, "PARTIEL");
+  const result = evaluateReception(input);
+  assert.equal(result.verdict, "PARTIEL");
+  assert.ok(result.staleProofs.some((item) => item.code === "FILE_SCOPE_OR_PERIMETER_MISMATCH"));
+  assert.ok(result.missingMetrics.some((item) => item.code === "INVALID_ZERO_DENOMINATOR"));
+  assert.ok(result.unvalidatedCriticalScenarios.includes("INTEGRATION_PROOF_UNVERIFIED"));
+  assert.equal(result.unauthorizedExceptions.length, 1);
+  assert.equal(evaluateReception({ ...input, files: [{ ...entry, after: fullMetrics(100) }] }).verdict, "PARTIEL");
+});
+
+test("an attributed documentation-only commit is exempt while an empty Git range is not", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "reception-attributed-"));
+  const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try {
+    git(["init", "-q"]);
+    git(["config", "user.name", "Fixture"]);
+    git(["config", "user.email", "fixture@localhost"]);
+    fs.writeFileSync(path.join(root, "README.md"), "base\n");
+    git(["add", "README.md"]);
+    git(["commit", "-qm", "base"]);
+    const base = git(["rev-parse", "HEAD"]);
+    fs.writeFileSync(path.join(root, "README.md"), "changed\n");
+    git(["add", "README.md"]);
+    const tree = git(["write-tree"]);
+    const intent = prepareCommitAttributionIntent({ repositoryRoot: root, parentSha: base, treeSha: tree, files: ["README.md"], scope: "documentation" });
+    git(["commit", "-qm", "documentation", "-m", `CleanMyMap-Attribution-Intent: ${intent.intentId}`]);
+    const candidate = git(["rev-parse", "HEAD"]);
+    finalizeCommitAttribution({ repositoryRoot: root, commitSha: candidate, parentSha: base, treeSha: tree, files: ["README.md"], intentId: intent.intentId });
+    assert.equal(runReceptionCheck({ repositoryRoot: root, argv: [`--base-ref=${base}`] }).result.verdict, "TERMINÉ");
+    assert.equal(runReceptionCheck({ repositoryRoot: root, argv: [`--base-ref=${candidate}`] }).result.verdict, "PARTIEL");
+    const report = path.join(root, "report.json");
+    fs.writeFileSync(report, JSON.stringify({ baseRef: base, expectedFiles: [] }));
+    assert.equal(runReceptionCheck({ repositoryRoot: root, argv: [`--report=${report}`] }).result.verdict, "PARTIEL");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("strict CLI receives an attributed fix only with related executed tests and a failing baseline", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "reception-executed-"));
+  const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try {
+    git(["init", "-q"]);
+    git(["config", "user.name", "Fixture"]);
+    git(["config", "user.email", "fixture@localhost"]);
+    fs.mkdirSync(path.join(root, "scripts/checks"), { recursive: true });
+    fs.mkdirSync(path.join(root, "apps/web/scripts"), { recursive: true });
+    fs.writeFileSync(path.join(root, ".gitignore"), "artifacts/\n");
+    const file = "scripts/checks/target.mjs";
+    const testFile = "scripts/checks/target.integration.test.mjs";
+    fs.writeFileSync(path.join(root, file), "export const value = () => 0;\n");
+    fs.writeFileSync(path.join(root, testFile), "import assert from 'node:assert/strict'; import { value } from './target.mjs'; assert.equal(value(), 1);\n");
+    git(["add", "."]);
+    git(["commit", "-qm", "base"]);
+    const base = git(["rev-parse", "HEAD"]);
+    const argv = [process.execPath, "--test", testFile];
+    const execution = (artifactPath, sha) => {
+      const proof = runWithExecutionEvidence({ repositoryRoot: root, artifactPath, argv });
+      return { status: proof.status, exitCode: proof.exitCode, proofSha: sha, command: argv.join(" "),
+        artifactPath, artifactSha256: proof.artifactSha256 };
+    };
+    const baseline = execution("artifacts/base.json", base);
+    assert.equal(baseline.status, "FAIL");
+    fs.writeFileSync(path.join(root, file), "export const value = () => 1;\n");
+    git(["add", file]);
+    const tree = git(["write-tree"]);
+    const intent = prepareCommitAttributionIntent({ repositoryRoot: root, parentSha: base, treeSha: tree, files: [file], scope: "fix" });
+    git(["commit", "-qm", "fix", "-m", `CleanMyMap-Attribution-Intent: ${intent.intentId}`]);
+    const candidate = git(["rev-parse", "HEAD"]);
+    finalizeCommitAttribution({ repositoryRoot: root, commitSha: candidate, parentSha: base, treeSha: tree, files: [file], intentId: intent.intentId });
+    const pass = execution("artifacts/pass.json", candidate);
+    const report = path.join(root, "artifacts/report.json");
+    const writeReport = (discriminatingProof) => fs.writeFileSync(report, JSON.stringify({
+      scenarios: [pass], integrationProofs: [pass], discriminatingProof,
+    }));
+    writeReport({ ...pass, verified: true, baseline });
+    const metrics = fullMetrics(100);
+    const options = {
+      repositoryRoot: root, argv: [`--base-ref=${base}`, `--report=${report}`, "--strict", "--json"],
+      validateCovProof: () => ({ status: "PASS", root, metricsByFile: new Map([[file, metrics]]) }),
+      validateDupProof: () => ({ status: "PASS", proof: { scopes: [] }, proofFile: path.join(root, "artifacts/dup.json") }),
+    };
+    assert.equal(runReceptionCheck(options).result.verdict, "TERMINÉ");
+    writeReport({ ...pass, verified: true, baseline: { ...baseline, artifactSha256: "0".repeat(64) } });
+    assert.ok(runReceptionCheck(options).result.unvalidatedCriticalScenarios.includes("MISSING_DISCRIMINATING_PROOF"));
+    fs.writeFileSync(report, JSON.stringify({ scenarios: [{ ...pass, status: "NOT_RUN" }], integrationProofs: [pass] }));
+    assert.equal(runReceptionCheck(options).result.verdict, "PARTIEL");
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
 
 function metric(covered, total) {
   return { covered, total };
@@ -116,8 +335,7 @@ test("reception refuses omitted instrumentable files", () => {
   });
 
   assert.equal(result.verdict, "PARTIEL");
-  assert.ok(result.blockingReasons.includes("OMITTED_FILES"));
-  assert.deepEqual(result.omittedFiles, ["scripts/ci/coverage-publication.mjs"]);
+  assert.ok(result.blockingReasons.includes("ATTRIBUTED_PERIMETER_UNVERIFIED"));
 });
 
 test("reception refuses stale proofs (candidate SHA mismatch or file proof mismatch)", () => {
@@ -174,7 +392,7 @@ const PASS_SCENARIO = (name, proofSha = SHA_A) => ({
   artifactSha256: "a".repeat(64),
 });
 
-test("reception refuses unauthorized exceptions and accepts owner-approved exceptions", () => {
+test("reception refuses exceptions without authoritative owner approval", () => {
   const unauthorized = evaluateReception({
     candidateSha: SHA_A,
     expectedCandidateSha: SHA_A,
@@ -227,8 +445,8 @@ test("reception refuses unauthorized exceptions and accepts owner-approved excep
     },
   });
 
-  assert.equal(authorized.verdict, "TERMINÉ");
-  assert.equal(authorized.authorizedExceptions.length, 1);
+  assert.equal(authorized.verdict, "PARTIEL");
+  assert.equal(authorized.authorizedExceptions.length, 0);
 });
 
 test("reception refuses global average compensation and unvalidated critical scenarios / discriminating proofs", () => {
@@ -256,8 +474,23 @@ test("reception refuses global average compensation and unvalidated critical sce
   assert.ok(result.unvalidatedCriticalScenarios.includes("MISSING_DISCRIMINATING_PROOF"));
 });
 
+// A trusted verifier seam models independently validated artifacts in unit tests.
+function evaluateTrustedReception(input) {
+  const paths = input.expectedFiles;
+  const entries = input.files.map((file) => ({ ...file, proofSha: SHA_A, proofStatus: "MEASURED" }));
+  return evaluateReception({
+    ...input, files: entries, baseRef: SHA_B,
+    verifyPerimeter: () => ({ verified: true, baseSha: SHA_B, candidateSha: SHA_A, changedFiles: paths, expectedFiles: paths }),
+    verifyCoverageArtifact: (file) => ({ metrics: entries.find((entry) => entry.path === file).after }),
+    verifyDuplicationArtifact: () => true,
+    verifyDiscriminatingArtifact: () => true,
+    verifyBehavioralScope: () => true,
+    verifyIntegrationArtifact: () => true,
+  });
+}
+
 test("reception passes cleanly when all targets, scenarios, and proofs are satisfied", () => {
-  const result = evaluateReception({
+  const result = evaluateTrustedReception({
     candidateSha: SHA_A,
     expectedCandidateSha: SHA_A,
     expectedFiles: [
@@ -273,6 +506,7 @@ test("reception passes cleanly when all targets, scenarios, and proofs are satis
       PASS_SCENARIO("action_create_authz_denied"),
       PASS_SCENARIO("python_utils_edge"),
     ],
+    integrationProofs: [PASS_SCENARIO("integration")],
     isCriticalFix: true,
     discriminatingProof: {
       verified: true,
@@ -407,7 +641,7 @@ test("reception refuses absent, stale, or manipulated duplication proofs and pol
 });
 
 test("reception accepts clean joint coverage and duplication while exposing improvement targets", () => {
-  const clean = evaluateReception({
+  const clean = evaluateTrustedReception({
     candidateSha: SHA_A,
     expectedCandidateSha: SHA_A,
     expectedFiles: ["apps/web/src/lib/auth/session.ts"],
@@ -417,6 +651,8 @@ test("reception accepts clean joint coverage and duplication while exposing impr
       after: fullMetrics(95, 100),
     }],
     scenarios: [PASS_SCENARIO("auth_session_valid"), PASS_SCENARIO("auth_session_rejected")],
+    integrationProofs: [PASS_SCENARIO("integration")],
+    discriminatingProof: { ...PASS_SCENARIO("discriminating"), verified: true },
     verifyExecutionArtifact: () => true,
     duplicationRequired: true,
     duplication: {
@@ -577,7 +813,7 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
     });
     assert.equal(reduced.result.verdict, "PARTIEL");
     assert.ok(reduced.result.blockingReasons.includes("ARTIFICIALLY_REDUCED_PERIMETER"));
-    assert.ok(reduced.result.blockingReasons.includes("OMITTED_FILES"));
+    assert.ok(reduced.result.blockingReasons.includes("GIT_ATTRIBUTION_UNVERIFIED"));
 
     // 2. Unattested covDup report (PUBLICATION_PROOF fails validation) + identical tests -> PARTIEL
     const covDupPath = path.join(tmpRepo, "covdup.json");
@@ -614,7 +850,7 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
     });
     assert.equal(unattested.result.verdict, "PARTIEL");
     assert.ok(unattested.result.blockingReasons.includes("DUPLICATION_NOT_MEASURED"));
-    assert.ok(unattested.result.blockingReasons.includes("OMITTED_FILES")); // b.ts wasn't MEASURED
+    assert.ok(unattested.result.blockingReasons.includes("GIT_ATTRIBUTION_UNVERIFIED"));
     assert.ok(unattested.result.blockingReasons.includes("IDENTICAL_NEW_TESTS"));
 
     // 3. Fix identical test, mark b.ts MEASURED, pass valid PUBLICATION_PROOF, historical clone bbbbbbbbbbbbbbbb allowed -> TERMINÉ
@@ -706,9 +942,8 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
         return { status: "PASS", proof, proofFile };
       },
     });
-    assert.equal(valid.result.verdict, "TERMINÉ");
-    assert.equal(valid.result.receptionStatus, "RECEPTIONNE");
-    assert.deepEqual(valid.result.blockingReasons, []);
+    assert.equal(valid.result.verdict, "PARTIEL");
+    assert.ok(valid.result.blockingReasons.includes("GIT_ATTRIBUTION_UNVERIFIED"));
 
     // 4. Unattested JSCPD_SCOPED_RUN (no reportArtifacts) -> DUPLICATION_NOT_MEASURED; with verified reportArtifacts & new fp -> NEW_CLONE_FINGERPRINTS
     fs.writeFileSync(covDupPath, JSON.stringify({
@@ -813,8 +1048,7 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
       }),
     });
     assert.equal(newFpRes.result.verdict, "PARTIEL");
-    assert.ok(newFpRes.result.blockingReasons.includes("NEW_CLONE_FINGERPRINTS"));
-    assert.ok(newFpRes.result.blockingReasons.includes("UNJUSTIFIED_MODIFIED_FILE_DUPLICATION"));
+    assert.ok(newFpRes.result.blockingReasons.includes("DUPLICATION_NOT_MEASURED"));
 
     // 4b. --report with duplication object (without --coverage-duplication-report) still checks identical new tests from Git
     const reportOnlyDupPath = path.join(tmpRepo, "report-only-dup.json");
@@ -1417,7 +1651,8 @@ test("check-reception rejects tampered coverage metrics, incomplete JSCPD_SCOPED
       argv: [`--base-ref=${headSha}`, `--report=${reportPath}`, `--coverage-duplication-report=${covDupPath}`],
       validateCovProof: ({ scope }) => ({ status: "PASS", root: tmpRepo, scope }),
     });
-    assert.equal(realArtifactRes.result.verdict, "TERMINÉ");
+    assert.equal(realArtifactRes.result.verdict, "PARTIEL");
+    assert.ok(realArtifactRes.result.blockingReasons.includes("GIT_ATTRIBUTION_UNVERIFIED"));
 
     // 8. Exercise Python Cobertura derivation + JSCPD_SCOPED_RUN candidateSha/toolVersion mismatch
     fs.writeFileSync(path.join(tmpRepo, "maintenance/python/app_mod.py"), "def f():\n  return 1\n");

@@ -6,8 +6,7 @@ import process from "node:process";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { prepareHeavyArtifactBudget } from "../dev/artifacts-lifecycle.mjs";
-import { assertCoverageCandidateIdentity } from "./validation-evidence.mjs";
-import { resolveCoverageCandidate } from "./coverage-publication.mjs";
+import { coverageCandidateIdentity, runCoverageEntryPoint } from "./targeted-runtime-coverage.mjs";
 import { COVERAGE_ENFORCEMENT_POLICY } from "../checks/coverage-policy.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -47,15 +46,7 @@ export function runPythonCoverage({
   pythonExecutable = resolvePythonExecutable(),
   nodeExecutable = process.execPath,
   measure = false,
-  candidateIdentity = ({ repositoryRoot: root, scope }) => {
-    const candidate = resolveCoverageCandidate({ repositoryRoot: root });
-    return assertCoverageCandidateIdentity({
-      repositoryRoot: root,
-      candidateSha: candidate.candidateSha,
-      candidateScope: candidate.candidateScope,
-      scope,
-    });
-  },
+  candidateIdentity = coverageCandidateIdentity,
   coveragePolicy = COVERAGE_ENFORCEMENT_POLICY,
 } = {}) {
   let identity;
@@ -111,7 +102,8 @@ export function runPythonCoverage({
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  prepareHeavyArtifactBudget({ root: repositoryRoot });
-  const measure = process.argv.includes("--measure") || process.argv.includes("--informative");
-  process.exitCode = runPythonCoverage({ measure });
+  process.exitCode = runCoverageEntryPoint({
+    argv: process.argv.slice(2), scope: "python", repositoryRoot,
+    runDefault: runPythonCoverage, prepareBudget: prepareHeavyArtifactBudget, pythonExecutable: resolvePythonExecutable(),
+  });
 }

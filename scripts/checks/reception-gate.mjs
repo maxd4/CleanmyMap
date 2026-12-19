@@ -114,7 +114,7 @@ function evaluateMetricRecord(record, { allowZeroDenominator = false } = {}) {
     if (!allowZeroDenominator) {
       return { valid: false, code: "INVALID_ZERO_DENOMINATOR", reason: "0/0 metric denominator is not valid for this metric." };
     }
-    return { valid: true, covered: 0, total: 0, pct: 100 };
+    return { valid: true, covered: 0, total: 0, pct: null };
   }
   return { valid: true, covered, total, pct: Number(((covered / total) * 100).toFixed(2)) };
 }
@@ -132,34 +132,24 @@ function resolveMinimumThresholds(scope, domain) {
   return COVERAGE_RISK_FAMILIES[domain]?.minimum ?? COVERAGE_RISK_FAMILIES["new-code-non-critical"].minimum;
 }
 
-export function getExpectedRuntimeFilesFromGit({
-  repositoryRoot = process.cwd(),
-  baseRef,
-  currentRef = "HEAD",
-} = {}) {
-  if (!baseRef) throw new Error("baseRef is required to derive expected runtime files from Git.");
+function changedFilesFromGit({ repositoryRoot = process.cwd(), baseRef, currentRef = "HEAD" } = {}) {
+  if (!baseRef) throw new Error("baseRef is required to derive expected files from Git.");
   const diffOutput = execFileSync(
     gitExecutable(),
     ["diff", "--name-only", "--no-renames", "--diff-filter=ACMRTUXB", baseRef, currentRef],
     { cwd: repositoryRoot, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
   );
-  return [...new Set(diffOutput.split(/\r?\n/).map((line) => toPosix(line).trim()).filter(Boolean))]
+  return [...new Set(diffOutput.split(/\r?\n/).map((line) => toPosix(line).trim()).filter(Boolean))];
+}
+
+export function getExpectedRuntimeFilesFromGit(options = {}) {
+  return changedFilesFromGit(options)
     .filter((file) => isInstrumentableRuntimeFile(file))
     .sort((a, b) => a.localeCompare(b, "en"));
 }
 
-export function getExpectedTestFilesFromGit({
-  repositoryRoot = process.cwd(),
-  baseRef,
-  currentRef = "HEAD",
-} = {}) {
-  if (!baseRef) throw new Error("baseRef is required to derive expected test files from Git.");
-  const diffOutput = execFileSync(
-    gitExecutable(),
-    ["diff", "--name-only", "--no-renames", "--diff-filter=ACMRTUXB", baseRef, currentRef],
-    { cwd: repositoryRoot, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
-  );
-  return [...new Set(diffOutput.split(/\r?\n/).map((line) => toPosix(line).trim()).filter(Boolean))]
+export function getExpectedTestFilesFromGit(options = {}) {
+  return changedFilesFromGit(options)
     .filter((file) => /\.(?:test|spec)\.(?:js|jsx|ts|tsx|mjs|cjs|mts|cts)$/.test(file) || /(?:^|\/)(?:test_[^/]+|[^/]+_test)\.py$/.test(file))
     .sort((a, b) => a.localeCompare(b, "en"));
 }
@@ -457,9 +447,40 @@ export function evaluateReception({
   duplicationRequired = undefined,
   policyOverrides = null,
   verifyExecutionArtifact = null,
+  verifyBehavioralScope = null,
+  verifyIntegrationArtifact = null,
+  verifyDiscriminatingArtifact = null,
+  verifyPerimeter = null,
+  verifyCoverageArtifact = null,
+  verifyDuplicationArtifact = null,
+  verifyOwnerApproval = null,
 } = {}) {
+  const perimeter = typeof verifyPerimeter === "function"
+    ? verifyPerimeter({ baseRef, candidateSha, expectedCandidateSha }) : null;
+  const validPerimeter = Boolean(perimeter?.verified === true
+    && FULL_SHA_RE.test(String(baseRef ?? "")) && baseRef !== candidateSha
+    && perimeter.baseSha === baseRef && perimeter.candidateSha === candidateSha
+    && Array.isArray(perimeter.changedFiles) && perimeter.changedFiles.length > 0
+    && Array.isArray(perimeter.expectedFiles));
+  const attributedFiles = validPerimeter ? [...new Set(perimeter.expectedFiles.map(toPosix))] : [];
+  const documentationOnly = validPerimeter && perimeter.changedFiles.every(
+    (file) => /\.(?:md|mdx|rst)$/i.test(file) && !isInstrumentableRuntimeFile(file),
+  );
+  const perimeterFailures = [];
+  if (!validPerimeter) perimeterFailures.push("ATTRIBUTED_PERIMETER_UNVERIFIED");
+  if (validPerimeter && perimeter.changedFiles.some((file) =>
+    /\.(?:[cm]?[jt]sx?|py|sql|ps1|sh)$/i.test(file)
+    && !/(?:\.(?:test|spec)\.|(?:^|\/)test_|_test\.py$|\.d\.ts$)/i.test(file)
+    && !attributedFiles.includes(toPosix(file)))) {
+    perimeterFailures.push("RUNTIME_WITHOUT_VERIFIED_COVERAGE_SCOPE");
+  }
+  if (validPerimeter && !documentationOnly && attributedFiles.length === 0)
+    perimeterFailures.push("NO_MEASURABLE_RUNTIME_PERIMETER");
+  if (validPerimeter && Array.isArray(expectedFiles)
+    && (expectedFiles.length !== attributedFiles.length || expectedFiles.some((f) => !attributedFiles.includes(toPosix(f)))))
+    perimeterFailures.push("ATTRIBUTED_PERIMETER_MISMATCH");
   const staleProofs = [];
-  if (!candidateSha || !FULL_SHA_RE.test(candidateSha)) {
+  if (!candidateSha || !FULL_SHA_RE.test(candidateSha) || !FULL_SHA_RE.test(String(expectedCandidateSha ?? ""))) {
     staleProofs.push({ code: "CANDIDATE_SHA_MISSING_OR_INVALID", candidateSha: candidateSha ?? null, expectedCandidateSha: expectedCandidateSha ?? null });
   } else if (expectedCandidateSha && FULL_SHA_RE.test(expectedCandidateSha) && candidateSha.toLowerCase() !== expectedCandidateSha.toLowerCase()) {
     staleProofs.push({ code: "CANDIDATE_SHA_MISMATCH", candidateSha, expectedCandidateSha });
@@ -468,7 +489,9 @@ export function evaluateReception({
   const authorizedExceptions = [];
   const unauthorizedExceptions = [];
   for (const exception of exceptions ?? []) {
-    const validation = validateReceptionException(exception, { approvedRegistry });
+    const validation = typeof verifyOwnerApproval === "function" && verifyOwnerApproval(exception, candidateSha) === true
+      ? validateReceptionException(exception, { approvedRegistry })
+      : { valid: false, error: "EXCEPTION_OWNER_AUTHORIZATION_UNVERIFIED" };
     if (validation.valid) {
       authorizedExceptions.push(validation.normalized);
     } else {
@@ -484,6 +507,7 @@ export function evaluateReception({
   for (const entry of files ?? []) {
     const normalizedPath = toPosix(entry?.path);
     if (!normalizedPath) continue;
+    if (fileMap.has(normalizedPath)) staleProofs.push({ code: "DUPLICATE_FILE_PROOF", file: normalizedPath });
     fileMap.set(normalizedPath, entry);
 
     if (entry.proofSha && expectedCandidateSha && entry.proofSha.toLowerCase() !== expectedCandidateSha.toLowerCase()) {
@@ -493,7 +517,20 @@ export function evaluateReception({
       staleProofs.push({ code: "FILE_PROOF_MARKED_STALE", file: normalizedPath });
     }
 
-    const scope = entry.scope ?? inferRuntimeScope(normalizedPath);
+    const scope = inferRuntimeScope(normalizedPath);
+    if (!attributedFiles.includes(normalizedPath) || (entry.scope && entry.scope !== scope)) {
+      staleProofs.push({ code: "FILE_SCOPE_OR_PERIMETER_MISMATCH", file: normalizedPath });
+    }
+    const verifiedCoverage = typeof verifyCoverageArtifact === "function"
+      ? verifyCoverageArtifact(normalizedPath, scope, candidateSha) : null;
+    if (!verifiedCoverage || entry.proofSha !== candidateSha || entry.proofStatus !== "MEASURED"
+      || COVERAGE_METRICS.some((metric) => {
+        const actual = entry.after?.[metric] ?? null;
+        const trusted = verifiedCoverage?.metrics?.[metric] ?? null;
+        return actual?.covered !== trusted?.covered || actual?.total !== trusted?.total;
+      })) {
+      staleProofs.push({ code: "COVERAGE_ARTIFACT_UNVERIFIED", file: normalizedPath });
+    }
     if (!scope) continue;
 
     const classification = scope === "mobile"
@@ -520,11 +557,13 @@ export function evaluateReception({
         continue;
       }
 
-      const allowZeroDenominator = (metric === "branches" || metric === "functions") && hasPositiveLines;
+      const allowZeroDenominator = (metric === "branches" || metric === "functions") && hasPositiveLines
+        && verifiedCoverage?.notApplicableMetrics?.includes(metric) === true;
       const afterEval = evaluateMetricRecord(entry.after?.[metric], { allowZeroDenominator });
       const beforeEval = entry.before?.[metric] ? evaluateMetricRecord(entry.before[metric], { allowZeroDenominator }) : null;
       const nominalTarget = minimum[metric];
-      const acceptedFloor = Math.max(0, nominalTarget - COVERAGE_PER_FILE_TOLERANCE_PP);
+      const criticalDomain = ["security", "security-authz-integrity", "ci-migrations-publication"].includes(classification.domain);
+      const acceptedFloor = criticalDomain ? nominalTarget : Math.max(0, nominalTarget - COVERAGE_PER_FILE_TOLERANCE_PP);
 
       if (!afterEval.valid) {
         missingMetrics.push({ file: normalizedPath, metric, code: afterEval.code, reason: afterEval.reason });
@@ -539,6 +578,10 @@ export function evaluateReception({
         continue;
       }
 
+      if (afterEval.total === 0) {
+        metricsReport[metric] = { after: { covered: 0, total: 0, pct: null }, status: "NOT_APPLICABLE", nominalTarget: minimum[metric] };
+        continue;
+      }
       const progressed = beforeEval?.valid ? afterEval.pct > beforeEval.pct : null;
       let metricStatus = "PASS";
 
@@ -603,8 +646,8 @@ export function evaluateReception({
   }
 
   const omittedFiles = [];
-  if (Array.isArray(expectedFiles)) {
-    const instrumentableExpected = [...new Set(expectedFiles.map((f) => toPosix(f)).filter((f) => isInstrumentableRuntimeFile(f)))]
+  if (validPerimeter) {
+    const instrumentableExpected = [...new Set(attributedFiles.map((f) => toPosix(f)).filter((f) => isInstrumentableRuntimeFile(f)))]
       .sort((a, b) => a.localeCompare(b, "en"));
     for (const expectedFile of instrumentableExpected) {
       if (!fileMap.has(expectedFile)) {
@@ -633,17 +676,34 @@ export function evaluateReception({
   }
   const hasValidDiscriminatingProof = Boolean(
     discriminatingProof?.verified === true
-    && hasExecutionEvidence(discriminatingProof, evidenceOpts),
+    && hasExecutionEvidence(discriminatingProof, evidenceOpts)
+    && typeof verifyDiscriminatingArtifact === "function"
+    && verifyDiscriminatingArtifact(discriminatingProof, baseRef, candidateSha) === true,
   );
-  if (isCriticalFix && !hasValidDiscriminatingProof) {
+  const criticalByOwner = fileResults.some((file) =>
+    ["security", "security-authz-integrity", "ci-migrations-publication", "api-persistence", "business-api-persistence"].includes(file.domain));
+  for (const proof of Array.isArray(integrationProofs) ? integrationProofs : []) {
+    if (!hasExecutionEvidence(proof, evidenceOpts) || typeof verifyIntegrationArtifact !== "function"
+      || !verifyIntegrationArtifact(proof, expectedCandidateSha)) unvalidatedCriticalScenarios.push("INTEGRATION_PROOF_UNVERIFIED");
+  }
+  if (criticalByOwner && (!Array.isArray(integrationProofs) || integrationProofs.length === 0)) {
+    unvalidatedCriticalScenarios.push("MISSING_REQUIRED_INTEGRATION_PROOF");
+  }
+  if ((isCriticalFix || criticalByOwner) && !hasValidDiscriminatingProof) {
     unvalidatedCriticalScenarios.push("MISSING_DISCRIMINATING_PROOF");
+  }
+  if (hasRuntimeFiles && (typeof verifyBehavioralScope !== "function" || !verifyBehavioralScope())) {
+    unvalidatedCriticalScenarios.push("BEHAVIORAL_SCOPE_UNVERIFIED");
   }
 
   const effectiveDuplicationRequired = duplicationRequired !== undefined
     ? Boolean(duplicationRequired)
     : hasRuntimeFiles;
 
-  const blockingReasons = [];
+  const blockingReasons = [...perimeterFailures];
+  if (hasRuntimeFiles && (typeof verifyDuplicationArtifact !== "function" || !verifyDuplicationArtifact(duplication, candidateSha))) {
+    blockingReasons.push("DUPLICATION_ARTIFACT_UNVERIFIED");
+  }
   if (staleProofs.length > 0) blockingReasons.push("STALE_PROOF");
   if (omittedFiles.length > 0) blockingReasons.push("OMITTED_FILES");
   if (filesUnderTarget.length > 0) blockingReasons.push("FILES_UNDER_TARGET");

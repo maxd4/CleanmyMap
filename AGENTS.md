@@ -221,6 +221,10 @@ des scénarios comportementaux applicables, de la maîtrise de la duplication et
 des preuves discriminantes sans compensation par moyenne globale. Les
 corrections exclusivement documentaires restent exemptées de tests runtime
 artificiels.
+Avant toute déclaration `TERMINE` d'un lot runtime, exécuter
+`npm run check:reception -- --strict --base-ref=<base-attribuée>` sur le
+SHA candidat exact avec ses preuves attestées. Ce contrôle ne bloque pas la
+publication Git et ne réactive pas l'enforcement global ni les E2E.
 
 ### R04 — Contrats et documentation
 

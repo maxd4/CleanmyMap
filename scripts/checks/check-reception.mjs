@@ -7,6 +7,9 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
+import { selectTargetedTests, validateTargetedRuntimeCoverage } from "../ci/targeted-runtime-coverage.mjs";
+import { verifyBehavioralValidationProof } from "../ci/behavioral-validation-proof.mjs";
+import { verifyPublishedCommitAttributions } from "../ci/publish-commit-attribution.mjs";
 import { validateDuplicationPublicationProof } from "../ci/duplication-publication.mjs";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
@@ -70,7 +73,7 @@ function readGitCandidateText(repositoryRoot, candidateSha, relativePath) {
   });
 }
 
-function readSummaryMetricsByFile(rootDir, scope) {
+export function readSummaryMetricsByFile(rootDir, scope) {
   const summaryMap = new Map();
   if (scope === "python") {
     const xmlPath = path.join(rootDir, "maintenance/python/coverage.xml");
@@ -126,6 +129,38 @@ function readSummaryMetricsByFile(rootDir, scope) {
     });
   }
   return summaryMap;
+}
+
+export function provenEmptyMetrics(rootDir, scope, file) {
+  if (scope === "python") {
+    try {
+      const xml = readFileSync(path.join(rootDir, "maintenance/python/coverage.xml"), "utf8");
+      if (!/\bbranches-valid="\d+"/.test(xml)) return [];
+      for (const match of xml.matchAll(/<class\b[^>]*filename="([^"]+)"[^>]*>([\s\S]*?)<\/class>/g)) {
+        const source = match[1].replaceAll("\\", "/").replace(/^\.\//, "");
+        const normalized = source.startsWith("maintenance/python/") ? source : `maintenance/python/${source}`;
+        if (normalized === file && /<line\b[^>]*hits="\d+"/.test(match[2]) && !/\b(?:branch="true"|condition-coverage=)/.test(match[2]))
+          return ["branches"];
+      }
+    } catch { /* Missing XML cannot establish non-applicability. */ }
+    return [];
+  }
+  const relative = scope === "web" ? "apps/web/coverage/lcov.info"
+    : scope === "mobile" ? "apps/mobile/coverage/lcov.info" : "scripts/coverage/lcov.info";
+  try {
+    const lcov = readFileSync(path.join(rootDir, relative), "utf8");
+    for (const record of lcov.split("end_of_record")) {
+      const source = record.match(/^SF:(.+)$/m)?.[1]?.trim();
+      if (!source || normalizeCoverageSourcePath(source, { repositoryRoot: rootDir,
+        sourceRoot: scope === "web" ? "apps/web" : scope === "mobile" ? "apps/mobile" : "scripts" }) !== file) continue;
+      if (!/^LF:[1-9]\d*$/m.test(record)) return [];
+      return [
+        ...(/^FNF:0$/m.test(record) && !/^FN:/m.test(record) ? ["functions"] : []),
+        ...(/^BRF:0$/m.test(record) && !/^BRDA:/m.test(record) ? ["branches"] : []),
+      ];
+    }
+  } catch { /* Missing LCOV cannot establish non-applicability. */ }
+  return [];
 }
 
 function defaultValidateCoverageProof({ repositoryRoot, scope, candidateSha }) {
@@ -216,7 +251,7 @@ function readVerifiedProofOccurrences({ repositoryRoot, proof, proofFile, candid
   return { occurrencesByScope, fingerprintsByScope };
 }
 
-function readVerifiedScopedRunOccurrences({ repositoryRoot, covDup, expectedCandidateSha, requiredScopes, candidateFiles }) {
+export function readVerifiedScopedRunOccurrences({ repositoryRoot, covDup, expectedCandidateSha, requiredScopes, candidateFiles }) {
   if (!covDup?.auditedSha || covDup.auditedSha.toLowerCase() !== expectedCandidateSha.toLowerCase()) {
     throw new Error("JSCPD_SCOPED_RUN auditedSha mismatch.");
   }
@@ -295,6 +330,16 @@ export function runReceptionCheck({
   const currentRef = parseArg(argv, "--current-ref=") ?? "HEAD";
   const jsonOutput = argv.includes("--json");
   const strict = argv.includes("--strict");
+  const validateProof = (validator, options) => {
+    if (!jsonOutput) return validator(options);
+    const log = console.log;
+    try {
+      console.log = () => {};
+      return validator(options);
+    } finally {
+      console.log = log;
+    }
+  };
 
   const expectedCandidateSha = resolveSha(currentRef);
   let input = {};
@@ -303,7 +348,7 @@ export function runReceptionCheck({
   }
 
   const extraBlockingReasons = [];
-  const resolvedBaseRef = cliBaseRef ?? input.baseRef ?? null;
+  const resolvedBaseRef = cliBaseRef;
   let baseSha = null;
   if (!resolvedBaseRef) {
     extraBlockingReasons.push("BASE_REF_REQUIRED");
@@ -327,117 +372,98 @@ export function runReceptionCheck({
     ? getExpectedTestFilesFromGit({ repositoryRoot, baseRef: baseSha, currentRef: expectedCandidateSha })
     : [];
 
-  let files = [];
+  let perimeter = null;
+  if (baseSha) {
+    try {
+      const inventory = verifyPublishedCommitAttributions({
+        repositoryRoot, remoteSha: baseSha, candidateSha: expectedCandidateSha,
+      });
+      const changedFiles = execFileSync(gitExecutable(), [
+        "diff", "--name-only", "--no-renames", baseSha, expectedCandidateSha, "--",
+      ], { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+        .split(/\r?\n/).filter(Boolean);
+      const attributed = new Set(inventory.flatMap((commit) => commit.changedPaths ?? []));
+      if (!inventory.length || inventory.some((commit) => commit.attested !== true)
+        || changedFiles.some((file) => !attributed.has(file))) throw new Error("Unattributed changes");
+      perimeter = { verified: true, baseSha, candidateSha: expectedCandidateSha, changedFiles, expectedFiles };
+    } catch {
+      extraBlockingReasons.push("GIT_ATTRIBUTION_UNVERIFIED");
+    }
+  }
+
+  const verifiedCoverage = new Map();
+  for (const scope of new Set(expectedFiles.map(inferRuntimeScope).filter(Boolean))) {
+    try {
+      let validated;
+      try {
+        validated = validateProof(validateCovProof, { repositoryRoot, scope, candidateSha: expectedCandidateSha });
+      } catch {
+        if (!["node", "mobile", "python"].includes(scope)) throw new Error("Coverage proof unavailable");
+        validated = validateTargetedRuntimeCoverage({ repositoryRoot, scope, candidateSha: expectedCandidateSha,
+          files: expectedFiles.filter((file) => inferRuntimeScope(file) === scope),
+          pythonExecutable: process.platform === "win32" && existsSync(path.join(repositoryRoot, "maintenance/python/.venv/Scripts/python.exe"))
+            ? path.join(repositoryRoot, "maintenance/python/.venv/Scripts/python.exe") : "python" });
+        validated.metricsByFile = readSummaryMetricsByFile(validated.root, scope);
+      }
+      if (validated?.status !== "PASS" || !(validated.metricsByFile instanceof Map))
+        throw new Error("Invalid coverage proof");
+      for (const [file, metrics] of validated.metricsByFile) {
+        if (inferRuntimeScope(file) === scope) verifiedCoverage.set(file, { metrics, notApplicableMetrics: provenEmptyMetrics(validated.root, scope, file) });
+      }
+    } catch {
+      extraBlockingReasons.push("COVERAGE_EVIDENCE_UNVERIFIED");
+    }
+  }
+  let files = expectedFiles.filter((file) => verifiedCoverage.has(file)).map((file) => ({
+    path: file, scope: inferRuntimeScope(file), proofSha: expectedCandidateSha,
+    proofStatus: "MEASURED", after: verifiedCoverage.get(file).metrics,
+  }));
   let duplication = undefined;
 
   if (Array.isArray(input.expectedFiles) && input.expectedFiles.length < expectedFiles.length) {
     extraBlockingReasons.push("ARTIFICIALLY_REDUCED_PERIMETER");
   }
 
-  if (covDupReportPath) {
-    const covDup = JSON.parse(readFileSync(path.resolve(repositoryRoot, covDupReportPath), "utf8"));
-    const attestedCoverageFiles = (covDup.files ?? []).filter((f) => f.instrumentable && f.coverage?.state === "MEASURED");
-    const requiredScopes = new Set([
-      ...expectedFiles.map((f) => inferRuntimeScope(f)).filter(Boolean),
-      ...attestedCoverageFiles.map((f) => f.runtime ?? inferRuntimeScope(f.path)).filter(Boolean),
-    ]);
-    let coverageProofVerified = covDup.auditedSha?.toLowerCase() === expectedCandidateSha.toLowerCase()
-      && covDup.measurementStatus === "MEASURED";
-    const verifiedMetricsByFile = new Map();
-    if (coverageProofVerified && requiredScopes.size > 0) {
-      for (const scope of requiredScopes) {
-        try {
-          const validatedCov = validateCovProof({ repositoryRoot, scope, candidateSha: expectedCandidateSha });
-          const scopeMap = validatedCov?.metricsByFile instanceof Map
-            ? validatedCov.metricsByFile
-            : readSummaryMetricsByFile(validatedCov?.root ?? repositoryRoot, scope);
-          for (const [filePath, metrics] of scopeMap.entries()) {
-            verifiedMetricsByFile.set(filePath, { scope, metrics });
-          }
-        } catch {
-          coverageProofVerified = false;
-          extraBlockingReasons.push("COVERAGE_EVIDENCE_UNVERIFIED");
-          break;
-        }
-      }
+  let automaticDup = null;
+  if (!covDupReportPath && (expectedFiles.length || expectedTestFiles.length)) {
+    try {
+      const validated = validateProof(validateDupProof, { repositoryRoot, candidateSha: expectedCandidateSha });
+      automaticDup = { auditedSha: expectedCandidateSha, provenance: { duplication: { source: "PUBLICATION_PROOF" } }, validated };
+    } catch {
+      extraBlockingReasons.push("DUPLICATION_EVIDENCE_UNVERIFIED");
     }
-
-    if (coverageProofVerified && verifiedMetricsByFile.size > 0) {
-      for (const decl of attestedCoverageFiles) {
-        const verifiedEntry = verifiedMetricsByFile.get(decl.path);
-        if (!verifiedEntry) {
+  }
+  if (covDupReportPath || automaticDup) {
+    const covDup = automaticDup ?? JSON.parse(readFileSync(path.resolve(repositoryRoot, covDupReportPath), "utf8"));
+    for (const declaration of covDup.files ?? []) {
+      const verified = verifiedCoverage.get(declaration.path)?.metrics;
+      if (!verified || !declaration.coverage) continue;
+      for (const metric of ["statements", "lines", "functions", "branches"]) {
+        const claimed = declaration.coverage[metric];
+        if (claimed && (claimed.covered !== verified[metric]?.covered || claimed.total !== verified[metric]?.total)) {
           extraBlockingReasons.push("COVERAGE_METRICS_TAMPERED");
-          coverageProofVerified = false;
-          break;
         }
-        for (const m of ["statements", "lines", "functions", "branches"]) {
-          const declRec = decl.coverage?.[m];
-          const verRec = verifiedEntry.metrics?.[m];
-          if (verRec && declRec && (declRec.covered !== verRec.covered || declRec.total !== verRec.total)) {
-            extraBlockingReasons.push("COVERAGE_METRICS_TAMPERED");
-            coverageProofVerified = false;
-            break;
-          }
-        }
-        if (!coverageProofVerified) break;
       }
     }
-
-    const candidateRuntimeFiles = expectedFiles.length > 0
-      ? expectedFiles
-      : attestedCoverageFiles.map((f) => f.path);
-    files = coverageProofVerified
-      ? candidateRuntimeFiles
-        .filter((filePath) => verifiedMetricsByFile.has(filePath))
-        .map((filePath) => {
-          const { scope, metrics } = verifiedMetricsByFile.get(filePath);
-          return {
-            path: filePath,
-            scope,
-            proofSha: expectedCandidateSha,
-            proofStatus: "MEASURED",
-            after: metrics,
-          };
-        })
-      : attestedCoverageFiles.map((f) => ({
-        path: f.path,
-        scope: f.runtime,
-        proofSha: covDup.auditedSha,
-        proofStatus: "STALE",
-        after: {
-          statements: f.coverage?.statements?.total !== null && f.coverage?.statements?.total !== undefined ? { covered: f.coverage.statements.covered, total: f.coverage.statements.total } : null,
-          lines: f.coverage?.lines?.total !== null && f.coverage?.lines?.total !== undefined ? { covered: f.coverage.lines.covered, total: f.coverage.lines.total } : null,
-          functions: f.coverage?.functions?.total !== null && f.coverage?.functions?.total !== undefined ? { covered: f.coverage.functions.covered, total: f.coverage.functions.total } : null,
-          branches: f.coverage?.branches?.total !== null && f.coverage?.branches?.total !== undefined ? { covered: f.coverage.branches.covered, total: f.coverage.branches.total } : null,
-        },
-      }));
-
     const dupSource = covDup.provenance?.duplication?.source;
     let dupProofVerified = false;
     let occurrencesByScope = {};
     let fingerprintsByScope = {};
     const candidateFiles = listGitCandidateFiles(repositoryRoot, expectedCandidateSha);
-    if (dupSource === "PUBLICATION_PROOF") {
+    if (dupSource === "PUBLICATION_PROOF" || dupSource === "JSCPD_SCOPED_RUN") {
       try {
-        const validated = validateDupProof({ repositoryRoot, candidateSha: expectedCandidateSha });
+        if (dupSource === "JSCPD_SCOPED_RUN") {
+          readVerifiedScopedRunOccurrences({
+            repositoryRoot, covDup, expectedCandidateSha,
+            requiredScopes: requiredDuplicationScopesForFiles([...expectedFiles, ...expectedTestFiles]), candidateFiles,
+          });
+        }
+        // Scoped declarations also require the canonical publication attestation.
+        const validated = automaticDup?.validated ?? validateProof(validateDupProof, { repositoryRoot, candidateSha: expectedCandidateSha });
         ({ occurrencesByScope, fingerprintsByScope } = readVerifiedProofOccurrences({
           repositoryRoot,
           proof: validated.proof,
           proofFile: validated.proofFile,
-          candidateFiles,
-        }));
-        dupProofVerified = true;
-      } catch {
-        dupProofVerified = false;
-      }
-    } else if (dupSource === "JSCPD_SCOPED_RUN") {
-      try {
-        const requiredDupScopes = requiredDuplicationScopesForFiles([...expectedFiles, ...expectedTestFiles]);
-        ({ occurrencesByScope, fingerprintsByScope } = readVerifiedScopedRunOccurrences({
-          repositoryRoot,
-          covDup,
-          expectedCandidateSha,
-          requiredScopes: requiredDupScopes,
           candidateFiles,
         }));
         dupProofVerified = true;
@@ -539,6 +565,79 @@ export function runReceptionCheck({
 
   const externalApprovedRegistry = loadExternalApprovedRegistry(repositoryRoot, expectedCandidateSha);
   const { approvedRegistry: _ignoredAgentRegistry, ...safeInput } = input;
+  const selectedTestsByFile = new Map();
+  const behaviorallyCoveredFiles = new Set();
+  const verifyScopedExecution = (record, sha) => {
+    if (!verifyExecutionEvidence(repositoryRoot, record, sha)) return false;
+    try {
+      // The dependency selectors read the checkout. Never use a different
+      // checkout to establish the candidate's behavioral scope.
+      if (defaultResolveSha("HEAD", repositoryRoot) !== sha || execFileSync(gitExecutable(), [
+        "status", "--porcelain", "--untracked-files=normal", "--", "scripts", "apps/web/scripts",
+        "apps/web/src", "apps/mobile", "maintenance/python", "package.json", "package-lock.json",
+      ], { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()) return false;
+      const artifact = JSON.parse(readFileSync(resolvePathWithinRoot(repositoryRoot, record.artifactPath), "utf8"));
+      const argv = artifact.argv.map((arg) => String(arg).replaceAll("\\", "/"));
+      const executable = path.posix.basename(argv[0]).toLowerCase();
+      const nodeTests = /^node(?:\.exe)?$/.test(executable) && argv[1] === "--test";
+      const pythonTests = /^python(?:3|\.exe|3\.exe)?$/.test(executable) && argv[1] === "-m" && argv[2] === "pytest";
+      const vitestTests = /^node(?:\.exe)?$/.test(executable) && argv[1]?.endsWith("/vitest.mjs")
+        && ["run", "related"].includes(argv[2]);
+      if (!nodeTests && !pythonTests && !vitestTests) return false;
+      const matches = (file) => argv.some((arg) => arg === file || arg === file.replace(/^apps\/mobile\//, "")
+        || arg.endsWith("/" + file));
+      let matched = false;
+      for (const file of expectedFiles) {
+        const scope = inferRuntimeScope(file);
+        if (scope === "mobile" && argv.includes("related") && matches(file)) {
+          behaviorallyCoveredFiles.add(file);
+          matched = true;
+        }
+        if (scope !== "node" && scope !== "python") continue;
+        if (!selectedTestsByFile.has(file)) {
+          const python = process.platform === "win32" && existsSync(path.join(repositoryRoot, "maintenance/python/.venv/Scripts/python.exe"))
+            ? path.join(repositoryRoot, "maintenance/python/.venv/Scripts/python.exe") : "python";
+          selectedTestsByFile.set(file, selectTargetedTests({ repositoryRoot, scope, files: [file], pythonExecutable: python }).tests);
+        }
+        if (selectedTestsByFile.get(file).some(matches)) {
+          behaviorallyCoveredFiles.add(file);
+          matched = true;
+        }
+      }
+      // Web's canonical related-test proof binds the executed tests to this exact range.
+      if (expectedFiles.some((file) => inferRuntimeScope(file) === "web") && baseSha) {
+        const proof = verifyBehavioralValidationProof({ repositoryRoot, candidateSha: sha, baseSha });
+        if (proof.verified === true && proof.proof.testFiles.some(({ path: file }) => matches(file))) {
+          for (const file of expectedFiles.filter((target) => inferRuntimeScope(target) === "web")) behaviorallyCoveredFiles.add(file);
+          matched = true;
+        }
+      }
+      return matched;
+    } catch { return false; }
+  };
+  const verifyIntegration = (record, sha) => {
+    if (!verifyScopedExecution(record, sha)) return false;
+    try {
+      const artifact = JSON.parse(readFileSync(resolvePathWithinRoot(repositoryRoot, record.artifactPath), "utf8"));
+      return artifact.argv.some((argument) => {
+        const file = String(argument).replaceAll("\\", "/").replace(/^.*?((?:scripts|apps|maintenance)\/)/, "$1");
+        if (!/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file)) return false;
+        const source = readGitCandidateText(repositoryRoot, sha, file);
+        return /\.integration\.(?:test|spec)\./.test(file)
+          || (file === "scripts/checks/reception-gate.test.mjs" && /runReceptionCheck\(/.test(source));
+      });
+    } catch { return false; }
+  };
+  const verifyDiscriminating = (record, base, candidate) => {
+    if (!base || base === candidate || record.baseline?.command !== record.command
+      || !verifyExecutionEvidence(repositoryRoot, record.baseline, base, { expectedStatus: "FAIL" })) return false;
+    try {
+      const output = ["stdout", "stderr"].map((stream) => readFileSync(
+        resolvePathWithinRoot(repositoryRoot, `${record.baseline.artifactPath}.${stream}`, { label: "baseline output" }), "utf8",
+      )).join("\n");
+      return /AssertionError|\bnot ok\b|\bFAILED\b/.test(output);
+    } catch { return false; }
+  };
   const result = evaluateReception({
     ...safeInput,
     candidateSha: input.candidateSha ?? expectedCandidateSha,
@@ -547,9 +646,17 @@ export function runReceptionCheck({
     expectedFiles,
     files,
     duplication,
-    duplicationRequired: true,
+    duplicationRequired: expectedFiles.length > 0 || expectedTestFiles.length > 0,
     approvedRegistry: externalApprovedRegistry,
-    verifyExecutionArtifact: (record, sha) => verifyExecutionEvidence(repositoryRoot, record, sha),
+    verifyExecutionArtifact: verifyScopedExecution,
+    verifyIntegrationArtifact: verifyIntegration,
+    verifyBehavioralScope: () => expectedFiles.every((file) => behaviorallyCoveredFiles.has(file)),
+    verifyDiscriminatingArtifact: verifyDiscriminating,
+    verifyPerimeter: () => perimeter,
+    verifyCoverageArtifact: (file) => verifiedCoverage.get(file) ?? null,
+    verifyDuplicationArtifact: (record) => record === duplication && ["MEASURED", "REUSED_PROOF"].includes(record?.proofStatus),
+    // Registry text alone cannot establish the identity or authorization of an owner.
+    verifyOwnerApproval: () => false,
   });
 
   if (extraBlockingReasons.length > 0) {

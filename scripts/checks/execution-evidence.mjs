@@ -39,8 +39,11 @@ export function runWithExecutionEvidence({ repositoryRoot, artifactPath, argv })
   const target = resolvePathWithinRoot(repositoryRoot, artifactPath, { label: "execution evidence" });
   if (!target.toLowerCase().endsWith(".json")) throw new Error("Execution evidence must be JSON.");
   const identity = cleanIdentity(repositoryRoot);
+  const environment = { ...process.env };
+  // A nested Node test runner otherwise skips files when invoked from node:test.
+  delete environment.NODE_TEST_CONTEXT;
   const child = spawnSync(argv[0], argv.slice(1), {
-    cwd: repositoryRoot, shell: false, timeout: 120_000, maxBuffer: 4 * 1024 * 1024,
+    cwd: repositoryRoot, env: environment, shell: false, timeout: 120_000, maxBuffer: 4 * 1024 * 1024,
   });
   if (child.error) throw child.error;
   const after = cleanIdentity(repositoryRoot);
@@ -62,7 +65,7 @@ export function runWithExecutionEvidence({ repositoryRoot, artifactPath, argv })
   return { ...result, artifactSha256: digest(fs.readFileSync(target)) };
 }
 
-export function verifyExecutionEvidence(repositoryRoot, record, expectedCandidateSha) {
+export function verifyExecutionEvidence(repositoryRoot, record, expectedCandidateSha, { expectedStatus = "PASS" } = {}) {
   try {
     if (!SHA.test(String(expectedCandidateSha ?? "")) || !DIGEST.test(String(record?.artifactSha256 ?? ""))
       || typeof record?.command !== "string" || !record.command.trim()) return false;
@@ -73,8 +76,10 @@ export function verifyExecutionEvidence(repositoryRoot, record, expectedCandidat
     const proof = JSON.parse(bytes.toString("utf8"));
     if (proof.schema !== "COMMAND_EXECUTION_V1" || typeof proof.executionId !== "string" || !proof.executionId
       || !SHA.test(String(proof.candidateSha ?? "")) || proof.candidateSha.toLowerCase() !== expectedCandidateSha.toLowerCase()
-      || !SHA.test(String(proof.candidateTreeSha ?? "")) || proof.status !== "PASS"
-      || proof.exitCode !== 0 || proof.signal !== null || !Array.isArray(proof.argv)
+      || !SHA.test(String(proof.candidateTreeSha ?? "")) || !["PASS", "FAIL"].includes(expectedStatus)
+      || proof.status !== expectedStatus || !Number.isInteger(proof.exitCode)
+      || (expectedStatus === "PASS" ? proof.exitCode !== 0 : proof.exitCode === 0)
+      || proof.signal !== null || !Array.isArray(proof.argv)
       || !proof.argv.length || proof.argv.some((arg) => typeof arg !== "string" || !arg.length)
       || proof.argv.join(" ") !== record.command) return false;
     if (git(repositoryRoot, ["rev-parse", "--verify", `${expectedCandidateSha}^{tree}`]).toLowerCase()

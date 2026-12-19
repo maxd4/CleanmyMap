@@ -7,10 +7,9 @@ import { spawnSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
 import { fileURLToPath } from "node:url";
 import { prepareHeavyArtifactBudget } from "../dev/artifacts-lifecycle.mjs";
+import { coverageCandidateIdentity, runCoverageEntryPoint } from "./targeted-runtime-coverage.mjs";
 import { createRequire } from "node:module";
 
-import { assertCoverageCandidateIdentity } from "./validation-evidence.mjs";
-import { resolveCoverageCandidate } from "./coverage-publication.mjs";
 import { COVERAGE_ENFORCEMENT_POLICY } from "../checks/coverage-policy.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -64,15 +63,7 @@ export function runNodeCoverage({
   npmCliPath = process.env.npm_execpath,
   platform = process.platform,
   measure = false,
-  candidateIdentity = ({ repositoryRoot: root, scope }) => {
-    const candidate = resolveCoverageCandidate({ repositoryRoot: root });
-    return assertCoverageCandidateIdentity({
-      repositoryRoot: root,
-      candidateSha: candidate.candidateSha,
-      candidateScope: candidate.candidateScope,
-      scope,
-    });
-  },
+  candidateIdentity = coverageCandidateIdentity,
   coveragePolicy = COVERAGE_ENFORCEMENT_POLICY,
 } = {}) {
   let identity;
@@ -149,7 +140,8 @@ export function runNodeCoverage({
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  prepareHeavyArtifactBudget({ root: repositoryRoot });
-  const measure = process.argv.includes("--measure") || process.argv.includes("--informative");
-  process.exitCode = runNodeCoverage({ measure });
+  process.exitCode = runCoverageEntryPoint({
+    argv: process.argv.slice(2), scope: "node", repositoryRoot,
+    runDefault: runNodeCoverage, prepareBudget: prepareHeavyArtifactBudget,
+  });
 }
