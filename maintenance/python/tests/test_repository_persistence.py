@@ -1,106 +1,89 @@
 import pytest
-
 from src import database
-from src.repositories import admin_repo, community_repo, submissions_repo
 
 
 @pytest.fixture
-def connection_factory(tmp_path, monkeypatch):
+def database_api(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DB_PATH", str(tmp_path / "repositories.db"))
     database.init_db()
-    return database.get_connection
+    return database
 
 
-def test_submission_status_controls_statistics_and_validation_time(connection_factory):
-    connect = connection_factory
-    submissions_repo.insert_submission(
-        connect,
-        {"id": "one", "nom": "Camille", "megots": 4, "dechets_kg": 2, "eco_points": 10},
+def test_submission_status_controls_statistics_and_validation_time(database_api):
+    database_api.insert_submission(
+        {"id": "one", "nom": "Camille", "megots": 4, "dechets_kg": 2, "eco_points": 10}
     )
-    submissions_repo.insert_submission(
-        connect, {"id": "two", "nom": "Alex", "dechets_kg": 100, "eco_points": 100}
+    database_api.insert_submission(
+        {"id": "two", "nom": "Alex", "dechets_kg": 100, "eco_points": 100}
     )
-    assert len(submissions_repo.get_submissions_by_status(connect)) == 2
-    assert submissions_repo.get_total_approved_stats(connect)["megots"] == 0
-
-    submissions_repo.update_submission_status(connect, "one", "approved")
-    approved = submissions_repo.get_submissions_by_status(connect, "approved")
+    assert len(database_api.get_submissions_by_status()) == 2
+    assert database_api.get_total_approved_stats()["megots"] == 0
+    database_api.update_submission_status("one", "approved")
+    approved = database_api.get_submissions_by_status("approved")
     assert [row["id"] for row in approved] == ["one"]
     assert approved[0]["validated_at"] is not None
-    assert submissions_repo.get_total_approved_stats(connect) == {
+    assert database_api.get_total_approved_stats() == {
         "megots": 4,
         "dechets_kg": 2,
         "benevoles": 0,
     }
-    assert submissions_repo.get_user_impact_stats(connect, " camille ") == {
+    assert database_api.get_user_impact_stats(" camille ") == {
         "nom": "camille",
         "total_points": 10,
         "total_kg": 2,
         "nb_actions": 1,
     }
-    assert submissions_repo.get_leaderboard(connect, limit=1)[0]["nom"] == "Camille"
-    submissions_repo.update_submission_status(connect, "one", "pending")
-    pending = submissions_repo.get_submissions_by_status(connect, "pending")
+    assert database_api.get_leaderboard(limit=1)[0]["nom"] == "Camille"
+    database_api.update_submission_status("one", "pending")
+    pending = database_api.get_submissions_by_status("pending")
     assert all(row["validated_at"] is None for row in pending)
-    assert submissions_repo.get_leaderboard(connect) == []
+    assert database_api.get_leaderboard() == []
 
 
-def test_community_updates_and_vote_replacement(connection_factory):
-    connect = connection_factory
-    community_repo.add_message(connect, "Camille", "Bonjour", "https://example.org/a")
-    assert community_repo.get_messages(connect, limit=1)[0]["content"] == "Bonjour"
-    spot = community_repo.add_spot(connect, 48.2, 2.2, "Paris", "verre", "Camille")
-    assert community_repo.get_active_spots(connect)[0]["id"] == spot
-    community_repo.update_spot_status(connect, spot)
-    assert community_repo.get_active_spots(connect) == []
-
-    past = community_repo.add_community_event(connect, "Ancien", "2000-01-01", "Paris")
-    future = community_repo.add_community_event(connect, "Futur", "2999-01-01", "Paris")
-    assert [row["id"] for row in community_repo.get_community_events(connect)] == [
-        future
-    ]
-    assert len(community_repo.get_community_events(connect, include_past=True)) == 2
-    community_repo.upsert_event_rsvp(connect, future, "Camille", "yes")
-    community_repo.upsert_event_rsvp(connect, future, "Camille", "maybe")
-    assert community_repo.get_event_rsvp_summary(connect, future) == {
+def test_community_updates_and_vote_replacement(database_api):
+    database_api.add_message("Camille", "Bonjour", "https://example.org/a")
+    assert database_api.get_messages(limit=1)[0]["content"] == "Bonjour"
+    spot = database_api.add_spot(48.2, 2.2, "Paris", "verre", "Camille")
+    assert database_api.get_active_spots()[0]["id"] == spot
+    database_api.update_spot_status(spot, "cleaned")
+    assert database_api.get_active_spots() == []
+    past = database_api.add_community_event(t="Ancien", d="2000-01-01", l="Paris")
+    future = database_api.add_community_event(t="Futur", d="2999-01-01", l="Paris")
+    assert [row["id"] for row in database_api.get_community_events()] == [future]
+    assert len(database_api.get_community_events(past=True)) == 2
+    database_api.upsert_event_rsvp(future, "Camille", "yes")
+    database_api.upsert_event_rsvp(future, "Camille", "maybe")
+    assert database_api.get_event_rsvp_summary(future) == {
         "yes": 0,
         "maybe": 1,
         "no": 0,
     }
-    assert community_repo.get_event_rsvp_summary(connect, past)["maybe"] == 0
-    community_repo.add_mission_validation(connect, "one", "Camille", 1)
-    community_repo.add_mission_validation(connect, "one", "Camille", -1)
-    assert community_repo.get_mission_validation_summary(connect, "one") == {
+    assert database_api.get_event_rsvp_summary(past)["maybe"] == 0
+    database_api.add_mission_validation("one", "Camille", 1)
+    database_api.add_mission_validation("one", "Camille", -1)
+    assert database_api.get_mission_validation_summary("one") == {
         "up": 0,
         "down": 1,
         "score": -1,
     }
-    assert (
-        community_repo.get_mission_validation_summary(connect, "missing")["score"] == 0
-    )
+    assert database_api.get_mission_validation_summary("missing")["score"] == 0
 
 
-def test_admin_records_are_bound_and_aggregated(connection_factory):
-    connect = connection_factory
+def test_admin_records_are_bound_and_aggregated(database_api):
     actor = "admin'; DROP TABLE subscribers; --"
-    admin_repo.add_admin_audit_log(
-        connect, actor, "approve", "one", "pending", "approved"
-    )
-    assert admin_repo.get_admin_audit_logs(connect, limit=1)[0]["actor"] == actor
-    admin_repo.add_subscriber(connect, " USER@Example.org ")
-    admin_repo.add_subscriber(connect, "user@example.org")
-    assert admin_repo.get_all_subscribers(connect) == ["user@example.org"]
-    admin_repo.add_ux_event(connect, "invalid_field", field_name="email")
-    admin_repo.add_ux_event(connect, "broken_action")
-    stats = admin_repo.get_ux_error_stats(connect, days=1)
+    database_api.add_admin_audit_log(actor, "approve", "one", "pending", "approved")
+    assert database_api.get_admin_audit_logs(limit=1)[0]["actor"] == actor
+    database_api.add_subscriber(" USER@Example.org ")
+    database_api.add_subscriber("user@example.org")
+    assert database_api.get_all_subscribers() == ["user@example.org"]
+    database_api.add_ux_event("invalid_field", fn="email")
+    database_api.add_ux_event("broken_action")
+    stats = database_api.get_ux_error_stats(days=1)
     assert stats["total_events"] == 2
     assert stats["invalid_fields"] == stats["broken_actions"] == 1
     assert stats["top_invalid_fields"] == [{"field_name": "email", "occurrences": 1}]
-    assert len(admin_repo.get_ux_events_raw(connect, limit=1)) == 1
-
-    submissions_repo.insert_submission(connect, {"id": "test", "is_real": False})
-    submissions_repo.insert_submission(connect, {"id": "real", "is_real": True})
-    assert admin_repo.delete_test_data(connect) == 1
-    assert [
-        row["id"] for row in submissions_repo.get_submissions_by_status(connect)
-    ] == ["real"]
+    assert len(database_api.get_ux_events_raw(limit=1)) == 1
+    database_api.insert_submission({"id": "test", "is_real": False})
+    database_api.insert_submission({"id": "real", "is_real": True})
+    assert database_api.delete_test_data() == 1
+    assert [row["id"] for row in database_api.get_submissions_by_status()] == ["real"]
