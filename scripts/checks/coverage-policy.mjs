@@ -116,7 +116,7 @@ export const COVERAGE_CHANGED_LINE_POLICY = Object.freeze({
   uiPresentationalTarget: null,
 });
 
-function createCoverageEnforcementPolicy(suspended) {
+export function createCoverageEnforcementPolicy(suspended) {
   return Object.freeze({
     schemaVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,
     policyVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,

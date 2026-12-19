@@ -172,12 +172,22 @@ test("removes only the unchanged file contents and directory identity", () => {
   const file = path.join(root, "reports", "report.json");
   const directory = path.join(root, "reports");
   try {
-    const stat = fs.lstatSync(file);
-    const original = fs.readFileSync(file);
-    fs.writeFileSync(file, "changed");
+    const flags = fs.constants.O_RDWR | (process.platform === "win32" ? 0 : (fs.constants.O_NOFOLLOW ?? 0));
+    const descriptor = fs.openSync(file, flags);
+    let stat;
+    let original;
+    try {
+      stat = fs.fstatSync(descriptor);
+      assert.equal(stat.isFile(), true);
+      original = fs.readFileSync(descriptor);
+      const replacement = Buffer.from("changed");
+      fs.writeSync(descriptor, replacement, 0, replacement.length, 0);
+      fs.ftruncateSync(descriptor, replacement.length);
+    } finally { fs.closeSync(descriptor); }
     assert.equal(unlinkIfUnchangedSync(file, stat, { expectedBytes: original }), false);
-    assert.equal(fs.readFileSync(file, "utf8"), "changed");
-    assert.equal(unlinkIfUnchangedSync(file, fs.lstatSync(file), { expectedBytes: Buffer.from("changed") }), true);
+    const changed = readFileNoFollowSync(file);
+    assert.equal(changed.bytes.toString("utf8"), "changed");
+    assert.equal(unlinkIfUnchangedSync(file, changed.stat, { expectedBytes: changed.bytes }), true);
     assert.equal(fs.existsSync(file), false);
     assert.equal(removeDirectoryIfUnchangedSync(directory, fs.lstatSync(directory)), true);
     assert.equal(fs.existsSync(directory), false);
