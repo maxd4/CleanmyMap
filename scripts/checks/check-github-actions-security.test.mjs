@@ -155,6 +155,34 @@ assert.match(pythonValidationJob, /--output-format sarif --output-file artifacts
 assert.match(pythonValidationJob, /if: always\(\) && steps\.ruff\.outputs\.produced == 'true'/);
 assert.match(pythonValidationJob, /path: artifacts\/ci\/quality-static\/ruff-global\.sarif/);
 const ciJobs = yaml.load(ciWorkflow).jobs;
+const shadowJob = ciJobs["typescript-shadow"];
+assert.deepEqual(shadowJob.permissions, { contents: "read" });
+assert.equal(shadowJob["continue-on-error"], true);
+assert.equal(shadowJob["timeout-minutes"], 20);
+const shadowStep = shadowJob.steps.find((step) => step.name === "Compare TypeScript native shadow");
+assert.ok(shadowStep);
+assert.equal(shadowStep["continue-on-error"], true);
+assert.equal(shadowStep["timeout-minutes"], 15);
+assert.equal(shadowStep.env.NATIVE_VERSION, "7.0.0-dev.20260707.2");
+assert.match(shadowStep.run, /@typescript\/native-preview@\$NATIVE_VERSION/);
+assert.match(shadowStep.run, /--no-package-lock --ignore-scripts/);
+assert.match(shadowStep.run, /node "\$next" typegen/);
+assert.match(shadowStep.run, /args=\(--noEmit --pretty false\)/);
+assert.match(shadowStep.run, /GITHUB_STEP_SUMMARY/);
+for (const [job, name, command] of [["web-static", "TypeScript typecheck", "npm run typecheck"],
+  ["mobile-validation", "Mobile typecheck", "npm run mobile:typecheck"]]) {
+  const gate = ciJobs[job].steps.find((step) => step.name === name);
+  assert.ok(gate);
+  assert.equal(gate.run, command);
+  assert.equal(gate["continue-on-error"], undefined);
+  assert.equal(ciJobs[job]["continue-on-error"], undefined);
+}
+const webPackage = JSON.parse(readFileSync(path.join(repositoryRoot, "apps/web/package.json"), "utf8"));
+const mobilePackage = JSON.parse(readFileSync(path.join(repositoryRoot, "apps/mobile/package.json"), "utf8"));
+assert.equal(webPackage.scripts.typecheck, "next typegen && tsc --noEmit --pretty false");
+assert.equal(mobilePackage.scripts.typecheck, "tsc --noEmit");
+assert.equal(webPackage.devDependencies.typescript, "6.0.3");
+assert.equal(mobilePackage.devDependencies.typescript, "6.0.3");
 assert.deepEqual(ciJobs["python-validation"].permissions, { contents: "read" });
 const pythonAuditStep = ciJobs["python-validation"].steps.find((step) => step.name === "Audit locked Python dependencies");
 assert.ok(pythonAuditStep);
@@ -371,12 +399,12 @@ const checkoutSteps = [...ciWorkflow.matchAll(/uses:\s+actions\/checkout@[^\r\n]
 const qualityStaticJob = ciWorkflow.match(/\n  quality-static:[\s\S]*?(?=\n  [a-z][a-z-]*:|$)/)?.[0] ?? "";
 assert.match(qualityStaticJob, /uses: actions\/checkout@/);
 assert.match(qualityStaticJob, /node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/);
-assert.equal(checkoutSteps.length, 14);
+assert.equal(checkoutSteps.length, 15);
 for (const checkoutStep of checkoutSteps) {
   assert.match(checkoutStep, /persist-credentials:\s*false/);
 }
 assert.equal((ciWorkflow.match(/persist-credentials: false/g) ?? []).length, checkoutSteps.length);
-assert.equal((ciWorkflow.match(/node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/g) ?? []).length, 14);
+assert.equal((ciWorkflow.match(/node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/g) ?? []).length, 15);
 assert.match(ciWorkflow.match(/  scope:[\s\S]*?\n\n  secret-audit:/)?.[0] ?? "", /uses: actions\/setup-node@[\s\S]*?node-version-file: \$\{\{ env\.NODE_VERSION_FILE \}\}/);
 assert.equal((ciWorkflow.match(/check-node-version-contract\.mjs/g) ?? []).length, 7);
 assert.doesNotMatch(ciWorkflow, /check:agent-skills/);

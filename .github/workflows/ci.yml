@@ -1080,3 +1080,89 @@ jobs:
         with:
           sarif_file: artifacts/ci/quality-static/ruff.sarif
           category: quality-ruff-changed
+
+  typescript-shadow:
+    needs: scope
+    if: needs.scope.outputs.web_code_relevant == 'true' || needs.scope.outputs.mobile_code_relevant == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install Node dependencies
+        run: npm ci --ignore-scripts
+      - name: Compare TypeScript native shadow
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: bash
+        env:
+          SHADOW_WEB: ${{ needs.scope.outputs.web_code_relevant }}
+          SHADOW_MOBILE: ${{ needs.scope.outputs.mobile_code_relevant }}
+          NATIVE_VERSION: 7.0.0-dev.20260707.2
+        run: |
+          set -euo pipefail
+          tools="$(mktemp -d "$RUNNER_TEMP/tsgo-shadow.XXXXXX")"
+          trap 'rm -rf -- "$tools"' EXIT
+          if ! npm install --prefix "$tools" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund "@typescript/native-preview@$NATIVE_VERSION"; then
+            echo 'Native preview installation failed; shadow comparison unavailable.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          tsgo="$tools/node_modules/.bin/tsgo"
+          printf '## TypeScript native shadow\n\n' >> "$GITHUB_STEP_SUMMARY"
+          result=0
+          for project in web mobile; do
+            if [[ "$project" == web && "$SHADOW_WEB" != true ]] || [[ "$project" == mobile && "$SHADOW_MOBILE" != true ]]; then
+              continue
+            fi
+            (
+              cd "apps/$project" || exit 1
+              if [[ "$project" == web ]]; then
+                next="$(node -p "require.resolve('next/dist/bin/next')")" || exit 1
+                node "$next" typegen || exit 1
+              fi
+              tsc="$(node -p "require.resolve('typescript/bin/tsc')")" || exit 1
+              version="$(node -p "require('typescript/package.json').version")" || exit 1
+              [[ "$version" == 6.0.3 ]] || { echo "Unexpected TypeScript version: $version"; exit 1; }
+              printf '### %s\n\n| Compiler | Duration (ms) | Exit |\n| --- | ---: | ---: |\n' "$project" >> "$GITHUB_STEP_SUMMARY"
+              project_result=0
+              for compiler in tsc tsgo; do
+                args=(--noEmit --pretty false)
+                if [[ "$project" == web ]]; then
+                  args+=(--tsBuildInfoFile "$tools/$project-$compiler.tsbuildinfo")
+                fi
+                start="$(date +%s%3N)"
+                code=0
+                if [[ "$compiler" == tsc ]]; then
+                  node "$tsc" "${args[@]}" > "$tools/$project-$compiler.log" 2>&1 || code=$?
+                else
+                  "$tsgo" "${args[@]}" > "$tools/$project-$compiler.log" 2>&1 || code=$?
+                fi
+                end="$(date +%s%3N)"
+                if (( code != 0 )); then
+                  project_result=1
+                  head -n 40 "$tools/$project-$compiler.log"
+                fi
+                printf '| %s | %s | %s |\n' "$compiler" "$((end-start))" "$code" >> "$GITHUB_STEP_SUMMARY"
+              done
+              if cmp -s "$tools/$project-tsc.log" "$tools/$project-tsgo.log"; then
+                comparison=identical
+              else
+                comparison=different
+              fi
+              printf '\n%s diagnostic output: %s.\n\n' "$project" "$comparison" >> "$GITHUB_STEP_SUMMARY"
+              exit "$project_result"
+            ) || result=1
+          done
+          exit "$result"

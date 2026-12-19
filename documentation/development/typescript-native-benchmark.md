@@ -1,6 +1,6 @@
 # Benchmark du compilateur TypeScript natif
 
-**Statut CANDIDAT** — DX-04. Le typage de référence reste assuré par TypeScript 6.0.3. Ce benchmark local ne modifie aucun script de typage ni la CI.
+**Statut CANDIDAT** — DX-04. Le typage de référence reste assuré par TypeScript 6.0.3. Une expérimentation CI indépendante mesure désormais le compilateur natif sans modifier les gates de typage.
 
 ## Verdict
 
@@ -49,3 +49,26 @@ Pour vérifier la capacité de diagnostic, une fixture temporaire contenant `con
 ## Limites
 
 Deux passages sur une seule machine ne constituent pas une mesure de performance CI. Les projets sans erreur ne prouvent pas la parité sur tous les programmes erronés, les types de bibliothèques ou les plugins. Avant toute adoption, comparer les diagnostics sur des cas représentatifs et les codes d’échec dans un job expérimental sans effet sur le gate existant.
+
+## Expérimentation CI
+
+Le job `typescript-shadow` de `ci.yml` sélectionne Web et Mobile selon les
+scopes de développement. Il dispose uniquement de `contents: read`, d’une limite
+de 20 minutes et de `continue-on-error: true`. Le contrôle de comparaison est
+également non bloquant et limité à 15 minutes. L’installation de
+`@typescript/native-preview@7.0.0-dev.20260707.2` se fait dans un répertoire
+temporaire avec `--ignore-scripts --no-package-lock`. Le binaire de la plateforme
+est fourni par les dépendances optionnelles du paquet.
+
+Après `next typegen` pour Web, le job exécute successivement `tsc` 6.0.3 et
+`tsgo` avec `--noEmit --pretty false` dans chaque projet sélectionné. Web utilise
+des fichiers de cache temporaires distincts et neufs. Le résumé GitHub contient
+les durées, codes de sortie et une comparaison des sorties textuelles. Un échec
+d’installation, de génération ou du compilateur natif ne change pas le résultat
+des gates `tsc` existants. Les sorties textuelles différentes nécessitent une
+revue des diagnostics, même lorsque les deux codes sont non nuls.
+
+Une promotion future exige une parité démontrée sur une série de runs réels,
+incluant des projets avec erreurs et des cas représentatifs, sans faux négatif.
+Les mesures de coût et les écarts de diagnostics doivent être examinés avant
+toute décision explicite de modifier les gates.
