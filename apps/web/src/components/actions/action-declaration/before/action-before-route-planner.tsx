@@ -22,15 +22,16 @@ export function ActionBeforeRoutePlanner({
   const initialOptions = buildFormPlannerOptions(form);
   const expectedTeams = form.organizationalRelations?.expectedTeamCount ?? 0;
   const expectedParticipants = Number(form.volunteersCount);
+  const hasParticipantCount = form.volunteersCount.trim() !== "" && Number.isFinite(expectedParticipants);
   // Key only the canonical inputs, not the result: an old request cannot attach
   // after switching action, workspace, participant count, time or departure.
   const contextKey = JSON.stringify([
-    scope, actionId, linkedEventId, resetVersion, form.actionDate, form.departureTime,
+    scope, actionId, linkedEventId, form.organizerType, form.organizerId, resetVersion, form.actionDate, form.departureTime,
     form.eventStartTime, form.eventEndTime, form.durationMinutes, form.latitude, form.longitude,
     form.departureLocationLabel, form.arrivalCoordinates, form.routeTopology,
     form.volunteersCount, expectedTeams, form.plannedObjective,
   ]);
-  if (expectedParticipants > 100 || expectedTeams > 12 || (expectedTeams > 0 && expectedTeams > expectedParticipants)) return <p role="alert" className="text-sm font-semibold text-amber-900">Le générateur accepte au maximum 100 bénévoles et 12 groupes, sans dépasser l’effectif. Ajustez la répartition ou utilisez un parcours prévu distinct.</p>;
+  if (expectedParticipants > 100 || expectedTeams > 12 || (hasParticipantCount && expectedTeams > 0 && expectedTeams > expectedParticipants)) return <p role="alert" className="text-sm font-semibold text-amber-900">Le générateur accepte au maximum 100 bénévoles et 12 groupes, sans dépasser l’effectif. Ajustez la répartition ou utilisez un parcours prévu distinct.</p>;
   return <section aria-label="Parcours calculé" className="space-y-3">
     {form.operationalRoute ? <div className="flex flex-wrap items-center justify-between gap-2">
       <p role="status" className="text-sm font-semibold text-emerald-800">Parcours prévu rattaché au formulaire.</p>

@@ -269,14 +269,15 @@ async function loadAuthorizedFutureAction(params: {
     };
   }
   const identity = await getCurrentUserIdentity();
+  if (!identity || identity.userId !== params.userId) {
+    return { kind: "response", response: unauthorizedJsonResponse() };
+  }
   const organizers = await loadCanonicalActionOrganizerIdsForAction(
     params.supabase,
     params.actionId,
   );
   const canManage = canManageAction(
-    identity
-      ? { userId: params.userId, role: identity.role, activeRole: identity.activeRole }
-      : null,
+    { userId: params.userId, role: identity.role, activeRole: identity.activeRole },
     { createdByClerkId: current.created_by_clerk_id, actionPhase: current.action_phase },
     organizers,
   );

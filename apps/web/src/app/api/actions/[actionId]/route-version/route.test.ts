@@ -268,13 +268,13 @@ function routeVersionPayload(
   };
 }
 
-async function postRouteVersion(payload: RouteVersionPayload) {
+async function postRouteVersion(payload: RouteVersionPayload, actionId = "action-1") {
   const { POST } = await import("./route");
   return POST(new Request("http://localhost", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
-  }), { params: Promise.resolve({ actionId: "action-1" }) });
+  }), { params: Promise.resolve({ actionId }) });
 }
 
 function preparePostScenario(
@@ -907,14 +907,54 @@ describe("POST /api/actions/:actionId/route-version", () => {
   it("returns a conflict when updated_at changed before the compare-and-swap", async () => {
     const currentSnapshot = snapshot("2026-09-01T09:00:00.000Z", 2);
     const nextSnapshot = snapshot("2026-09-27T09:00:00.000Z", 3);
-    preparePostScenario(currentSnapshot, {
+    const { current, supabase } = preparePostScenario(currentSnapshot, {
       confirmedParticipants: 3,
       updateResult: { data: null, error: null },
     });
+    const before = structuredClone(current);
     const response = await postRouteVersion(routeVersionPayload(nextSnapshot));
 
     expect(response.status).toBe(409);
     expect(await parseJsonSafely(response)).toMatchObject({ code: "state_conflict" });
+    expect(supabase.chain.eq).toHaveBeenCalledWith("updated_at", before.updated_at);
+    expect(supabase.chain.eq).toHaveBeenCalledWith("published_at", before.published_at);
+    expect(current).toEqual(before);
+  });
+
+  it("rejects a forged server signature before any persistence", async () => {
+    const currentSnapshot = snapshot("2026-09-01T09:00:00.000Z", 2);
+    const nextSnapshot = snapshot("2026-09-27T09:00:00.000Z", 3);
+    const { current, supabase } = preparePostScenario(currentSnapshot, { confirmedParticipants: 3 });
+    const before = structuredClone(current);
+    const payload = routeVersionPayload(nextSnapshot);
+    const [encoded] = payload.plannerProof.token.split(".");
+    payload.plannerProof = { ...payload.plannerProof, token: `${encoded}.${"0".repeat(64)}` };
+    const response = await postRouteVersion(payload);
+    expect(response.status).toBe(409);
+    expect(supabase.from).not.toHaveBeenCalled();
+    expect(current).toEqual(before);
+  });
+
+  it("rejects a different identity even if its active role is privileged", async () => {
+    const currentSnapshot = snapshot("2026-09-01T09:00:00.000Z", 2);
+    const { supabase } = preparePostScenario(currentSnapshot);
+    identityMock.mockResolvedValueOnce({ userId: "other-account", role: "max", activeRole: "max" });
+    const response = await postRouteVersion(routeVersionPayload(currentSnapshot));
+    expect(response.status).toBe(401);
+    expect(organizersMock).not.toHaveBeenCalled();
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
+
+  it("rejects an action outside the current account's managed scope", async () => {
+    const currentSnapshot = snapshot("2026-09-01T09:00:00.000Z", 2);
+    const { supabase } = preparePostScenario(currentSnapshot);
+    authMock.mockResolvedValueOnce({ ok: true, userId: "site-other-user" });
+    identityMock.mockResolvedValueOnce({ userId: "site-other-user", role: null, activeRole: null });
+    organizersMock.mockResolvedValueOnce(["owner-1"]);
+    const response = await postRouteVersion(routeVersionPayload(currentSnapshot), "foreign-action");
+    expect(response.status).toBe(403);
+    expect(loadActionMock).toHaveBeenCalledWith(supabase, "foreign-action");
+    expect(supabase.from).not.toHaveBeenCalled();
   });
 
   it("returns an internal error when persistence fails", async () => {

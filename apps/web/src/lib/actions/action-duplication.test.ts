@@ -109,7 +109,10 @@ describe("action duplication contract", () => {
     const source = action({
       preparation_data: { operationalRoute, routeCalibrationContext: context },
     });
-    expect(buildActionDuplicatePrefill(source).operationalRoute).toEqual(operationalRoute);
+    const duplicate = buildActionDuplicatePrefill(source);
+    expect(duplicate.operationalRoute).toEqual(operationalRoute);
+    expect(duplicate.routeCalibrationContext).toBeNull();
+    expect(duplicate).not.toHaveProperty("plannerProof");
 
     const mismatched = structuredClone(operationalRoute);
     mismatched.routes[0]!.geometry = {
