@@ -8,9 +8,13 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Run cleanup verification (read-only) for repository maintenance hygiene."
+        description=(
+            "Run cleanup verification (read-only) for repository "
+            "maintenance hygiene."
+        )
     )
     parser.add_argument(
         "--root",
@@ -35,20 +39,31 @@ def main(argv: list[str] | None = None) -> int:
     report = run_cleanup_audit(root_path=root).to_dict()
 
     print("[maintenance] Cleanup verification (read-only)")
-    print("[maintenance] Purpose: verify project hygiene rules without modifying files.")
+    print(
+        "[maintenance] Purpose: verify project hygiene rules without modifying files."
+    )
     print(f"[maintenance] Root: {root}")
     print(
         f"[maintenance] Status: {report['status']} "
-        f"(errors={report['error_count']}, warnings={report['warning_count']}, rules={report['rule_count']})"
+        f"(errors={report['error_count']}, "
+        f"warnings={report['warning_count']}, "
+        f"rules={report['rule_count']})"
     )
 
     if report["rules"]:
         print("[maintenance] Rule results:")
         for rule in report["rules"]:
-            print(f" - [{rule['status'].upper()}] {rule['rule_id']}: {rule['message_en']}")
+            print(
+                f" - [{rule['status'].upper()}] {rule['rule_id']}: {rule['message_en']}"
+            )
 
     if args.check and report["error_count"] > 0:
-        print("[maintenance] Check mode enabled: failing because cleanup verification detected error rules.")
+        print(
+            (
+                "[maintenance] Check mode enabled: failing because cleanup "
+                "verification detected error rules."
+            )
+        )
         return 1
     return 0
 

@@ -135,7 +135,10 @@ def test_pdf_report_generate_returns_bytes():
 def test_safe_text_repairs_mojibake_and_normalizes_non_strings():
     mojibake = "Fran" + chr(0xC3) + chr(0xA7) + "ais"
     assert safe_text(mojibake) == "Fran" + chr(0xE7) + "ais"
-    assert safe_text(chr(0xAB) + " valeur " + chr(0xBB) + chr(0xA0)) == chr(0xAB) + " valeur " + chr(0xBB) + " "
+    assert (
+        safe_text(chr(0xAB) + " valeur " + chr(0xBB) + chr(0xA0))
+        == chr(0xAB) + " valeur " + chr(0xBB) + " "
+    )
     assert safe_text(42) == "42"
 
 
@@ -150,7 +153,9 @@ def test_pdf_report_falls_back_to_helvetica_when_unicode_fonts_are_absent(monkey
     report.set_font(report._font_family, "", 10)
     report.cell(0, 8, "Résumé d’action — fallback")
     pdf = report.output(dest="S")
-    assert (pdf if isinstance(pdf, bytes) else pdf.encode("latin-1")).startswith(b"%PDF-")
+    assert (pdf if isinstance(pdf, bytes) else pdf.encode("latin-1")).startswith(
+        b"%PDF-"
+    )
 
 
 def test_pdf_report_falls_back_when_font_registration_fails(monkeypatch):
@@ -167,14 +172,30 @@ def test_pdf_report_falls_back_when_font_registration_fails(monkeypatch):
 
 def test_generate_accepts_all_legacy_column_variants(monkeypatch):
     captured = []
-    monkeypatch.setattr(PDFReport, "_add_all_content", lambda self, ville, city_df: captured.append(city_df.copy()))
+    monkeypatch.setattr(
+        PDFReport,
+        "_add_all_content",
+        lambda self, ville, city_df: captured.append(city_df.copy()),
+    )
     monkeypatch.setattr(PDFReport, "create_cover", lambda self, ville, city_df: None)
-    monkeypatch.setattr(PDFReport, "output", lambda self, *args, **kwargs: b"%PDF-legacy")
-    data = pd.DataFrame([{
-        "ville": "Paris", "date": "2026-01-01", "nbr megots": 3, "kg dechets": 1.5,
-        "nom d'association": "Association", "temps en min": 30, "nombre benevoles": 2,
-        "adresse precise ou coordo GPS": "Rue Unicode", "type": "Parc",
-    }])
+    monkeypatch.setattr(
+        PDFReport, "output", lambda self, *args, **kwargs: b"%PDF-legacy"
+    )
+    data = pd.DataFrame(
+        [
+            {
+                "ville": "Paris",
+                "date": "2026-01-01",
+                "nbr megots": 3,
+                "kg dechets": 1.5,
+                "nom d'association": "Association",
+                "temps en min": 30,
+                "nombre benevoles": 2,
+                "adresse precise ou coordo GPS": "Rue Unicode",
+                "type": "Parc",
+            }
+        ]
+    )
 
     assert PDFReport(data).generate(dest="S") == b"%PDF-legacy"
     normalized = captured[-1]
@@ -200,12 +221,20 @@ def test_governance_and_spatial_sections_handle_missing_period_and_empty_data():
 
 
 def test_long_registry_repeats_headers_after_page_break():
-    rows = [{
-        "id": f"action-{index}", "date": pd.Timestamp("2026-01-01") + pd.Timedelta(days=index),
-        "lieu_complet": f"Lieu très long {index}", "association": "Association",
-        "megots": index, "dechets_kg": index / 10, "temps_min": 30,
-        "nb_benevoles": 2, "est_propre": False,
-    } for index in range(225)]
+    rows = [
+        {
+            "id": f"action-{index}",
+            "date": pd.Timestamp("2026-01-01") + pd.Timedelta(days=index),
+            "lieu_complet": f"Lieu très long {index}",
+            "association": "Association",
+            "megots": index,
+            "dechets_kg": index / 10,
+            "temps_min": 30,
+            "nb_benevoles": 2,
+            "est_propre": False,
+        }
+        for index in range(225)
+    ]
     report = PDFReport(pd.DataFrame(rows))
     report.create_detailed_registry(pd.DataFrame(rows))
 
@@ -217,12 +246,19 @@ def test_long_registry_repeats_headers_after_page_break():
 
 def test_external_counter_failure_is_reported_as_unavailable(monkeypatch):
     database = __import__("src.database", fromlist=["get_active_spots"])
-    monkeypatch.setattr(database, "get_active_spots", lambda: (_ for _ in ()).throw(RuntimeError("sqlite unavailable")))
+    monkeypatch.setattr(
+        database,
+        "get_active_spots",
+        lambda: (_ for _ in ()).throw(RuntimeError("sqlite unavailable")),
+    )
 
     metrics = PDFReport(pd.DataFrame())._compute_web_rubrique_metrics(pd.DataFrame())
 
     assert metrics["active_spots_count"] is None
-    assert metrics["db_note"] == "Données community/spot sqlite indisponibles (RuntimeError)."
+    assert (
+        metrics["db_note"]
+        == "Données community/spot sqlite indisponibles (RuntimeError)."
+    )
 
 
 def test_web_metrics_keep_missing_external_values_uninvented():
@@ -285,7 +321,9 @@ def test_decision_chapters_use_na_for_unavailable_external_data(monkeypatch):
     assert "inf" not in rendered_text
 
 
-def test_generate_normalizes_legacy_columns_invalid_numbers_and_unknown_values(monkeypatch):
+def test_generate_normalizes_legacy_columns_invalid_numbers_and_unknown_values(
+    monkeypatch,
+):
     captured = []
 
     def capture_content(self, ville, city_df):
@@ -345,9 +383,13 @@ def test_summary_table_renders_structured_pdf_output():
     assert report.page_no() == 1
 
 
-@pytest.mark.parametrize("failure", [PermissionError("output denied"), RuntimeError("render failed")])
+@pytest.mark.parametrize(
+    "failure", [PermissionError("output denied"), RuntimeError("render failed")]
+)
 def test_generate_propagates_output_failures(monkeypatch, failure):
-    monkeypatch.setattr(PDFReport, "_add_all_content", lambda self, ville, city_df: None)
+    monkeypatch.setattr(
+        PDFReport, "_add_all_content", lambda self, ville, city_df: None
+    )
     monkeypatch.setattr(PDFReport, "create_cover", lambda self, ville, city_df: None)
 
     def fail_output(self, *args, **kwargs):
@@ -359,10 +401,16 @@ def test_generate_propagates_output_failures(monkeypatch, failure):
         PDFReport(pd.DataFrame()).generate(dest="S")
 
 
-def test_generate_reports_filesystem_error_for_unavailable_output_directory(monkeypatch, tmp_path):
-    monkeypatch.setattr(PDFReport, "_add_all_content", lambda self, ville, city_df: None)
+def test_generate_reports_filesystem_error_for_unavailable_output_directory(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setattr(
+        PDFReport, "_add_all_content", lambda self, ville, city_df: None
+    )
     monkeypatch.setattr(PDFReport, "create_cover", lambda self, ville, city_df: None)
-    monkeypatch.setattr(report_module, "OUTPUT_DIR", str(tmp_path / "missing" / "reports"))
+    monkeypatch.setattr(
+        report_module, "OUTPUT_DIR", str(tmp_path / "missing" / "reports")
+    )
 
     with pytest.raises(OSError):
         PDFReport(pd.DataFrame()).generate(dest="F")
@@ -391,9 +439,13 @@ def test_web_metrics_reads_external_counts_without_inventing_values(monkeypatch)
         "get_community_events",
         lambda limit=50, past=False: [{"id": "event-1"}, {"id": None}],
     )
-    monkeypatch.setattr(database, "get_event_rsvp_summary", lambda event_id: {"yes": "3"})
+    monkeypatch.setattr(
+        database, "get_event_rsvp_summary", lambda event_id: {"yes": "3"}
+    )
 
-    metrics = report._compute_web_rubrique_metrics(pd.DataFrame({"record_type": ["spot"]}))
+    metrics = report._compute_web_rubrique_metrics(
+        pd.DataFrame({"record_type": ["spot"]})
+    )
 
     assert metrics["active_spots_count"] == 1
     assert metrics["upcoming_events_count"] == 2
@@ -405,23 +457,37 @@ def test_report_exercises_error_and_empty_rendering_branches(monkeypatch, tmp_pa
     monkeypatch.setattr(report_module, "OUTPUT_DIR", str(tmp_path))
     report = PDFReport(pd.DataFrame())
     report.add_page()
-    report.create_performance_analysis("Paris", pd.DataFrame({
-        "date": pd.to_datetime(["2026-01-01"]),
-        "megots": [0],
-        "dechets_kg": [0.0],
-        "nb_benevoles": [0],
-        "temps_min": [0],
-    }))
-    report.create_trends_analysis("Paris", pd.DataFrame({
-        "date": pd.to_datetime(["2026-01-01", "2026-02-01"]),
-        "megots": [10, 20],
-        "dechets_kg": [1.0, 2.0],
-    }))
+    report.create_performance_analysis(
+        "Paris",
+        pd.DataFrame(
+            {
+                "date": pd.to_datetime(["2026-01-01"]),
+                "megots": [0],
+                "dechets_kg": [0.0],
+                "nb_benevoles": [0],
+                "temps_min": [0],
+            }
+        ),
+    )
+    report.create_trends_analysis(
+        "Paris",
+        pd.DataFrame(
+            {
+                "date": pd.to_datetime(["2026-01-01", "2026-02-01"]),
+                "megots": [10, 20],
+                "dechets_kg": [1.0, 2.0],
+            }
+        ),
+    )
     report.create_spatial_analysis("Paris", pd.DataFrame({"type_lieu": ["Parc"]}))
-    report.create_volunteer_analysis(pd.DataFrame({
-        "nb_benevoles": [0, 2],
-        "megots": [0, 10],
-    }))
+    report.create_volunteer_analysis(
+        pd.DataFrame(
+            {
+                "nb_benevoles": [0, 2],
+                "megots": [0, 10],
+            }
+        )
+    )
 
     pdf = report.output(dest="S")
     pdf = pdf if isinstance(pdf, bytes) else pdf.encode("latin-1")

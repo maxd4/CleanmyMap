@@ -26,11 +26,18 @@ def test_git_listing_resolves_executable_and_rejects_missing_git(tmp_path, monke
         runtime_check._tracked_files(tmp_path)
 
 
-def test_find_blocked_runtime_db_files_detects_tracked_db(monkeypatch, tmp_path: Path) -> None:
+def test_find_blocked_runtime_db_files_detects_tracked_db(
+    monkeypatch, tmp_path: Path
+) -> None:
     monkeypatch.setattr(
         runtime_check,
         "_tracked_files",
-        lambda _root: ["README.md", "data/cleanmymap.db", "runtime/local.db", "data/seed/runtime_seed_anonymized.json"],
+        lambda _root: [
+            "README.md",
+            "data/cleanmymap.db",
+            "runtime/local.db",
+            "data/seed/runtime_seed_anonymized.json",
+        ],
     )
 
     blocked = runtime_check.find_blocked_runtime_db_files(tmp_path)

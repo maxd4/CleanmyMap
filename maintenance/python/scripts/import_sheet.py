@@ -13,18 +13,25 @@ SUPABASE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
 SHEET_URL = "https://docs.google.com/spreadsheets/d/1kKkhylwqo10OA-p6CDuNwYihzW0ElwTeFwCwZ6O-rJw/export?format=csv"
 
 COLUMN_KEYWORDS = {
-    'gps': ['gps', 'adresse', 'lieu', 'coordo', 'localisation'],
-    'megots': ['megots', 'mégots', 'nbr megots', 'nb megots', 'nombre megots'],
-    'poids': ['poids', 'kg', 'dechets', 'déchets'],
-    'temps': ['temps', 'min', 'durée', 'minutes', 'duree'],
-    'date': ['date', 'jour', 'date de collecte'],
-    'ville': ['ville', 'commune', 'localite'],
-    'benevoles': ['ben', 'benevoles', 'bénévoles', 'nombre', 'participants'],
-    'type': ['type', 'categorie', 'catégorie', 'type lieu'],
-    'association': ['asso', 'association', 'nom association', 'structure'],
-    'propre': ['propre', 'lieux propres', 'liste lieux propres', 'liste_lieux_propres', 'lieux_propres'],
-    'megots_qualite': ['qualite', 'qualité', 'etat', 'état', 'condition'],
+    "gps": ["gps", "adresse", "lieu", "coordo", "localisation"],
+    "megots": ["megots", "mégots", "nbr megots", "nb megots", "nombre megots"],
+    "poids": ["poids", "kg", "dechets", "déchets"],
+    "temps": ["temps", "min", "durée", "minutes", "duree"],
+    "date": ["date", "jour", "date de collecte"],
+    "ville": ["ville", "commune", "localite"],
+    "benevoles": ["ben", "benevoles", "bénévoles", "nombre", "participants"],
+    "type": ["type", "categorie", "catégorie", "type lieu"],
+    "association": ["asso", "association", "nom association", "structure"],
+    "propre": [
+        "propre",
+        "lieux propres",
+        "liste lieux propres",
+        "liste_lieux_propres",
+        "lieux_propres",
+    ],
+    "megots_qualite": ["qualite", "qualité", "etat", "état", "condition"],
 }
+
 
 def find_col(columns, key):
     keywords = COLUMN_KEYWORDS[key]
@@ -34,19 +41,22 @@ def find_col(columns, key):
             return col
     return None
 
+
 def extract_coords(text):
-    if text is None or (isinstance(text, str) and not text.strip()) or pd.isna(text): return None, None
+    if text is None or (isinstance(text, str) and not text.strip()) or pd.isna(text):
+        return None, None
     value = str(text)
+
     def read_number(start):
         cursor = start
-        if cursor < len(value) and value[cursor] in '+-':
+        if cursor < len(value) and value[cursor] in "+-":
             cursor += 1
         integer_start = cursor
         while cursor < len(value) and value[cursor].isdigit():
             cursor += 1
         has_integer = cursor > integer_start
         has_fraction = False
-        if cursor < len(value) and value[cursor] == '.':
+        if cursor < len(value) and value[cursor] == ".":
             cursor += 1
             fraction_start = cursor
             while cursor < len(value) and value[cursor].isdigit():
@@ -60,7 +70,11 @@ def extract_coords(text):
 
     index = 0
     while index < len(value):
-        if value[index] not in '+-' and not value[index].isdigit() and value[index] != '.':
+        if (
+            value[index] not in "+-"
+            and not value[index].isdigit()
+            and value[index] != "."
+        ):
             index += 1
             continue
         first_end = read_number(index)
@@ -68,12 +82,14 @@ def extract_coords(text):
             index += 1
             continue
         cursor = first_end
-        while cursor < len(value) and value[cursor].isspace(): cursor += 1
-        if cursor >= len(value) or value[cursor] not in ',;':
+        while cursor < len(value) and value[cursor].isspace():
+            cursor += 1
+        if cursor >= len(value) or value[cursor] not in ",;":
             index = max(first_end, cursor)
             continue
         cursor += 1
-        while cursor < len(value) and value[cursor].isspace(): cursor += 1
+        while cursor < len(value) and value[cursor].isspace():
+            cursor += 1
         second_start = cursor
         second_end = read_number(second_start)
         if second_end is None:
@@ -85,28 +101,48 @@ def extract_coords(text):
             return None, None
     return None, None
 
+
 def geocode_location(text):
-    if text is None or (isinstance(text, str) and not text.strip()) or pd.isna(text) or text == "Lieu non spécifié": return None, None
+    if (
+        text is None
+        or (isinstance(text, str) and not text.strip())
+        or pd.isna(text)
+        or text == "Lieu non spécifié"
+    ):
+        return None, None
     query = str(text).strip()
-    
+
     # Nettoyage basique (typos courantes)
-    query_clean = query.lower().replace("jaridn", "jardin").replace("quuai", "quai").replace("st ", "saint ")
-    
-    search_query = query_clean if "paris" in query_clean else f"{query_clean}, Paris, France"
+    query_clean = (
+        query.lower()
+        .replace("jaridn", "jardin")
+        .replace("quuai", "quai")
+        .replace("st ", "saint ")
+    )
+
+    search_query = (
+        query_clean if "paris" in query_clean else f"{query_clean}, Paris, France"
+    )
     try:
-        headers = {'User-Agent': 'CleanMyMap-Import-Script/1.0'}
+        headers = {"User-Agent": "CleanMyMap-Import-Script/1.0"}
         url = "https://nominatim.openstreetmap.org/search"
-        params = {'q': search_query, 'format': 'json', 'limit': 1}
+        params = {"q": search_query, "format": "json", "limit": 1}
         response = requests.get(url, params=params, headers=headers, timeout=10)
         if response.status_code == 200:
             data = response.json()
             if data:
-                return float(data[0]['lat']), float(data[0]['lon'])
+                return float(data[0]["lat"]), float(data[0]["lon"])
     except Exception as e:
         print(f"  [!] Erreur geocodage pour '{query}': {e}")
-    
-    print(f"  [X] ECHEC de localisation pour : '{query}' (Vérifiez l'orthographe dans le Google Sheet)")
+
+    print(
+        (
+            f"  [X] ECHEC de localisation pour : '{query}' (Vérifiez "
+            f"l'orthographe dans le Google Sheet)"
+        )
+    )
     return None, None
+
 
 def run():
     print("Telechargement de la Google Sheet...")
@@ -118,21 +154,24 @@ def run():
 
     raw_df.columns = raw_df.columns.map(lambda column: str(column).strip())
     cols = {k: find_col(raw_df.columns, k) for k in COLUMN_KEYWORDS}
-    
+
     actions = []
     print("Normalisation et injection intelligente des metadonnees...")
-    
+
     for _, row in raw_df.iterrows():
-        date_val = row[cols['date']] if cols['date'] else None
-        
+        date_val = row[cols["date"]] if cols["date"] else None
+
         is_propre = False
-        if cols['propre'] and pd.notna(row[cols['propre']]):
-            val = str(row[cols['propre']]).lower().strip()
-            if val == 'oui': is_propre = True
+        if cols["propre"] and pd.notna(row[cols["propre"]]):
+            val = str(row[cols["propre"]]).lower().strip()
+            if val == "oui":
+                is_propre = True
 
         date_str = None
         try:
-            action_date = pd.to_datetime(date_val, dayfirst=True, errors='coerce', format='mixed')
+            action_date = pd.to_datetime(
+                date_val, dayfirst=True, errors="coerce", format="mixed"
+            )
             if pd.notna(action_date):
                 date_str = action_date.strftime("%Y-%m-%d")
             elif is_propre or pd.isna(date_val):
@@ -143,9 +182,14 @@ def run():
             else:
                 continue
 
-        if not date_str: continue
+        if not date_str:
+            continue
 
-        lieu = str(row[cols['gps']]) if cols['gps'] and pd.notna(row[cols['gps']]) else "Lieu non spécifié"
+        lieu = (
+            str(row[cols["gps"]])
+            if cols["gps"] and pd.notna(row[cols["gps"]])
+            else "Lieu non spécifié"
+        )
         lat, lon = extract_coords(lieu)
         if lat is None:
             print(f"  [~] Geocodage de '{lieu}'...")
@@ -154,58 +198,90 @@ def run():
 
         # GESTION METADONNEES (Flags de presence)
         provided_fields = []
-        
+
         # Poids Déchets
         kg = 0.0
-        if cols['poids'] and pd.notna(row[cols['poids']]):
+        if cols["poids"] and pd.notna(row[cols["poids"]]):
             try:
-                val = str(row[cols['poids']]).replace(',', '.').strip()
+                val = str(row[cols["poids"]]).replace(",", ".").strip()
                 if val:
                     kg = float(val)
                     provided_fields.append("waste_kg")
             except (TypeError, ValueError):
                 # Keep the default zero when an optional weight is malformed.
                 pass
-            
+
         # Mégots
         butts = 0
         megots_kg_val = None
-        if cols['megots'] and pd.notna(row[cols['megots']]):
+        if cols["megots"] and pd.notna(row[cols["megots"]]):
             try:
-                val = str(row[cols['megots']]).replace(',', '.').strip()
+                val = str(row[cols["megots"]]).replace(",", ".").strip()
                 if val:
                     megots_kg_val = float(val)
                     provided_fields.append("cigarette_butts")
-                    qualite = str(row[cols['megots_qualite']]).lower() if cols['megots_qualite'] and pd.notna(row[cols['megots_qualite']]) else "propre"
+                    qualite = (
+                        str(row[cols["megots_qualite"]]).lower()
+                        if cols["megots_qualite"]
+                        and pd.notna(row[cols["megots_qualite"]])
+                        else "propre"
+                    )
                     factor = 1.0
-                    if "mouill" in qualite: factor = 0.4
-                    elif "humid" in qualite: factor = 0.65
+                    if "mouill" in qualite:
+                        factor = 0.4
+                    elif "humid" in qualite:
+                        factor = 0.65
                     butts = int(megots_kg_val * 4400 * factor)
             except (TypeError, ValueError):
                 # Keep the optional cigarette count absent when parsing fails.
                 pass
 
         try:
-            vols = int(row[cols['benevoles']]) if cols['benevoles'] and pd.notna(row[cols['benevoles']]) else 1
-        except (TypeError, ValueError): vols = 1
+            vols = (
+                int(row[cols["benevoles"]])
+                if cols["benevoles"] and pd.notna(row[cols["benevoles"]])
+                else 1
+            )
+        except (TypeError, ValueError):
+            vols = 1
 
         try:
-            mins = int(row[cols['temps']]) if cols['temps'] and pd.notna(row[cols['temps']]) else 60
-        except (TypeError, ValueError): mins = 60
+            mins = (
+                int(row[cols["temps"]])
+                if cols["temps"] and pd.notna(row[cols["temps"]])
+                else 60
+            )
+        except (TypeError, ValueError):
+            mins = 60
 
-        asso = str(row[cols['association']]) if cols['association'] and pd.notna(row[cols['association']]) else ""
-        type_lieu = str(row[cols['type']]) if cols['type'] and pd.notna(row[cols['type']]) else ""
+        asso = (
+            str(row[cols["association"]])
+            if cols["association"] and pd.notna(row[cols["association"]])
+            else ""
+        )
+        type_lieu = (
+            str(row[cols["type"]])
+            if cols["type"] and pd.notna(row[cols["type"]])
+            else ""
+        )
 
         # Meta JSON construction
         meta = {"provided": provided_fields}
-        if asso and asso != "nan": meta["associationName"] = asso
-        if type_lieu and type_lieu != "nan": meta["placeType"] = type_lieu
+        if asso and asso != "nan":
+            meta["associationName"] = asso
+        if type_lieu and type_lieu != "nan":
+            meta["placeType"] = type_lieu
         if megots_kg_val is not None:
             cond = "propre"
-            if "mouille" in str(row.get(cols['megots_qualite'], "")).lower(): cond = "mouille"
-            elif "humide" in str(row.get(cols['megots_qualite'], "")).lower(): cond = "humide"
-            meta["wasteBreakdown"] = {"megotsKg": megots_kg_val, "megotsCondition": cond}
-        
+            if "mouille" in str(row.get(cols["megots_qualite"], "")).lower():
+                cond = "mouille"
+            elif "humide" in str(row.get(cols["megots_qualite"], "")).lower():
+                cond = "humide"
+            meta["wasteBreakdown"] = {
+                "megotsKg": megots_kg_val,
+                "megotsCondition": cond,
+            }
+
         notes = f"[cmm-meta]{json.dumps(meta)}" if meta else None
 
         action = {
@@ -220,7 +296,7 @@ def run():
             "duration_minutes": max(1, mins),
             "notes": notes,
             "status": "approved",
-            "created_at": datetime.now().isoformat()
+            "created_at": datetime.now().isoformat(),
         }
         actions.append(action)
 
@@ -230,8 +306,14 @@ def run():
 
     print(f"Injection de {len(actions)} actions dans Supabase (Hack Metadonnees)...")
     try:
-        delete_url = f"{SUPABASE_URL}/rest/v1/actions?created_by_clerk_id=eq.legacy_import"
-        requests.delete(delete_url, headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}, timeout=30)
+        delete_url = (
+            f"{SUPABASE_URL}/rest/v1/actions?created_by_clerk_id=eq.legacy_import"
+        )
+        requests.delete(
+            delete_url,
+            headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"},
+            timeout=30,
+        )
     except Exception as e:
         print(f"Erreur purge: {e}")
 
@@ -239,19 +321,22 @@ def run():
         "apikey": SUPABASE_KEY,
         "Authorization": f"Bearer {SUPABASE_KEY}",
         "Content-Type": "application/json",
-        "Prefer": "return=minimal"
+        "Prefer": "return=minimal",
     }
 
     batch_size = 100
     for i in range(0, len(actions), batch_size):
-        batch = actions[i:i+batch_size]
-        res = requests.post(f"{SUPABASE_URL}/rest/v1/actions", headers=headers, json=batch, timeout=30)
+        batch = actions[i : i + batch_size]
+        res = requests.post(
+            f"{SUPABASE_URL}/rest/v1/actions", headers=headers, json=batch, timeout=30
+        )
         if res.status_code not in (200, 201):
             print(f"Erreur HTTP {res.status_code}: {res.text}")
         else:
-            print(f"Lot {i}-{i+len(batch)} injecte.")
+            print(f"Lot {i}-{i + len(batch)} injecte.")
 
     print("Import termine.")
+
 
 if __name__ == "__main__":
     run()

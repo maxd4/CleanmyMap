@@ -26,7 +26,9 @@ def test_init_runtime_db_with_seed(tmp_path: Path) -> None:
     }
     seed_path.write_text(json.dumps(seed_payload), encoding="utf-8")
 
-    exit_code = main(["--db-path", str(db_path), "--seed", str(seed_path), "--reset-seeded-tables"])
+    exit_code = main(
+        ["--db-path", str(db_path), "--seed", str(seed_path), "--reset-seeded-tables"]
+    )
     assert exit_code == 0
 
     conn = sqlite3.connect(db_path)

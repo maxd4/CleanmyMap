@@ -28,7 +28,9 @@ def test_validate_submission_inputs_accepts_plausible_values():
 
 
 def test_validate_feedback_input_rejects_empty_message():
-    assert validate_feedback_input("   ") == ["Merci de renseigner votre retour avant l'envoi."]
+    assert validate_feedback_input("   ") == [
+        "Merci de renseigner votre retour avant l'envoi."
+    ]
 
 
 def test_validate_feedback_input_accepts_regular_message():

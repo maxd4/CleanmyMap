@@ -23,7 +23,10 @@ def test_patch_streamlit_text_api_cleans_labels_and_help() -> None:
 
     fake = FakeStreamlit()
     patch_streamlit_text_api(fake)
-    fake.button("D\u00c3\u0192\u00c2\u00a9clarer", help="Aide d\u00c3\u0192\u00c2\u00a9grad\u00c3\u0192\u00c2\u00a9e")
+    fake.button(
+        "D\u00c3\u0192\u00c2\u00a9clarer",
+        help="Aide d\u00c3\u0192\u00c2\u00a9grad\u00c3\u0192\u00c2\u00a9e",
+    )
 
     assert calls["label"] == "Déclarer"
     assert calls["help"] == "Aide dégradée"

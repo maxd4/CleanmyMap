@@ -19,7 +19,8 @@ def test_empty_frames_keep_measurements_unavailable() -> None:
     assert result["validation_quality"]["state"] == "unavailable"
 
 
-def test_explicit_zero_is_observed_and_complete_measurements_keep_historical_totals() -> None:
+def test_explicit_zero_is_observed_and_complete_measurements_keep_historical_totals(
+) -> None:
     result = compute_advanced_kpis(
         _submissions([{"status": "approved"}]),
         pd.DataFrame({"dechets_kg": [0.0, 2.5], "megots": [0, 12]}),
@@ -173,7 +174,8 @@ def test_validation_dates_with_different_offsets_are_compared_in_utc() -> None:
     assert result["validation_quality"]["state"] == "available"
 
 
-def test_aware_and_naive_validation_dates_are_unavailable_without_timezone_assumption() -> None:
+def test_aware_and_naive_validation_dates_are_unavailable_without_timezone_assumption(
+) -> None:
     result = compute_advanced_kpis(
         _submissions(
             [

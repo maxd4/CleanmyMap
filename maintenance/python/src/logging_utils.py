@@ -18,7 +18,11 @@ def _to_serializable(value: Any) -> Any:
 
 
 def _emit(payload: dict[str, Any]) -> None:
-    print(json.dumps(payload, ensure_ascii=False, sort_keys=True), file=sys.stdout, flush=True)
+    print(
+        json.dumps(payload, ensure_ascii=False, sort_keys=True),
+        file=sys.stdout,
+        flush=True,
+    )
 
 
 def log_event(
@@ -69,8 +73,18 @@ def log_exception(
     )
 
 
-def log_perf(component: str, action: str, duration_ms: float, context: Mapping[str, Any] | None = None) -> None:
-    if os.getenv("CLEANMYMAP_DEBUG_PERF", "0").strip().lower() not in {"1", "true", "yes", "on"}:
+def log_perf(
+    component: str,
+    action: str,
+    duration_ms: float,
+    context: Mapping[str, Any] | None = None,
+) -> None:
+    if os.getenv("CLEANMYMAP_DEBUG_PERF", "0").strip().lower() not in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }:
         return
     log_event(
         event="performance",

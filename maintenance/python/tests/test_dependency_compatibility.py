@@ -3,7 +3,9 @@ import pandas as pd
 from src.posthog_client import get_client
 
 
-def test_maintenance_dataframe_roundtrip_uses_pyarrow_without_schema_loss(tmp_path) -> None:
+def test_maintenance_dataframe_roundtrip_uses_pyarrow_without_schema_loss(
+    tmp_path,
+) -> None:
     frame = pd.DataFrame(
         [
             {

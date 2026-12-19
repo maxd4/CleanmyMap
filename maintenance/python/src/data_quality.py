@@ -39,7 +39,9 @@ def validate_submission_inputs(data: dict[str, Any]) -> list[str]:
     if coords:
         lat, lon = coords
         if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-            errors.append("Coordonnées GPS incohérentes (latitude/longitude hors plage).")
+            errors.append(
+                "Coordonnées GPS incohérentes (latitude/longitude hors plage)."
+            )
 
     # Détection simple d'incohérence d'unités (grammes saisis à la place de kg)
     if dechets_kg >= 100 and megots == 0 and benevoles <= 2:

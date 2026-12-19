@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from src.maintenance._common import iter_text_files
+
 UTF8_BOM = b"\xef\xbb\xbf"
 
 
@@ -84,7 +85,11 @@ def _pattern_protects_filename(pattern: str, filename: str) -> bool:
 
 def _rule_runtime_artifacts(root: Path) -> CleanupAuditRuleResult:
     gitignore_path = root / ".gitignore"
-    required_filenames = ("streamlit.out.log", "streamlit.err.log", ".streamlit_pid.txt")
+    required_filenames = (
+        "streamlit.out.log",
+        "streamlit.err.log",
+        ".streamlit_pid.txt",
+    )
     runtime_files = [
         path
         for path in [
@@ -96,7 +101,9 @@ def _rule_runtime_artifacts(root: Path) -> CleanupAuditRuleResult:
     ]
     artifacts_dir = root / "artifacts"
     if artifacts_dir.exists() and artifacts_dir.is_dir():
-        runtime_files.extend([path for path in artifacts_dir.rglob("*") if path.is_file()])
+        runtime_files.extend(
+            [path for path in artifacts_dir.rglob("*") if path.is_file()]
+        )
 
     if not gitignore_path.exists():
         return CleanupAuditRuleResult(
@@ -104,10 +111,20 @@ def _rule_runtime_artifacts(root: Path) -> CleanupAuditRuleResult:
             title_fr="Protection des fichiers runtime",
             title_en="Runtime files protection",
             status="error",
-            message_fr="Le fichier .gitignore est manquant, la protection des artefacts runtime n'est pas garantie.",
-            message_en="The .gitignore file is missing, runtime artifact protection is not guaranteed.",
-            recommendations_fr=["Créer un .gitignore et y ajouter les artefacts runtime."],
-            recommendations_en=["Create a .gitignore and add runtime artifact entries."],
+            message_fr=(
+                "Le fichier .gitignore est manquant, la protection des "
+                "artefacts runtime n'est pas garantie."
+            ),
+            message_en=(
+                "The .gitignore file is missing, runtime artifact "
+                "protection is not guaranteed."
+            ),
+            recommendations_fr=[
+                "Créer un .gitignore et y ajouter les artefacts runtime."
+            ],
+            recommendations_en=[
+                "Create a .gitignore and add runtime artifact entries."
+            ],
         )
 
     patterns = _gitignore_patterns(gitignore_path)
@@ -115,7 +132,9 @@ def _rule_runtime_artifacts(root: Path) -> CleanupAuditRuleResult:
     if not any(_pattern_protects_artifacts(pattern) for pattern in patterns):
         missing_entries.append("artifacts/ or **/artifacts/")
     for filename in required_filenames:
-        if not any(_pattern_protects_filename(pattern, filename) for pattern in patterns):
+        if not any(
+            _pattern_protects_filename(pattern, filename) for pattern in patterns
+        ):
             missing_entries.append(filename)
 
     if missing_entries:
@@ -124,7 +143,10 @@ def _rule_runtime_artifacts(root: Path) -> CleanupAuditRuleResult:
             title_fr="Protection des fichiers runtime",
             title_en="Runtime files protection",
             status="error",
-            message_fr="Certaines protections .gitignore manquent pour les artefacts d'exécution.",
+            message_fr=(
+                "Certaines protections .gitignore manquent pour les "
+                "artefacts d'exécution."
+            ),
             message_en="Some .gitignore protections are missing for runtime artifacts.",
             recommendations_fr=[
                 "Ajouter les entrées manquantes dans .gitignore.",
@@ -144,8 +166,14 @@ def _rule_runtime_artifacts(root: Path) -> CleanupAuditRuleResult:
             title_fr="Protection des fichiers runtime",
             title_en="Runtime files protection",
             status="warning",
-            message_fr="La protection est en place, mais des fichiers runtime sont présents localement.",
-            message_en="Protection is configured, but runtime files are present locally.",
+            message_fr=(
+                "La protection est en place, mais des fichiers runtime "
+                "sont présents localement."
+            ),
+            message_en=(
+                "Protection is configured, but runtime files are present "
+                "locally."
+            ),
             recommendations_fr=[
                 "Conserver ces fichiers hors versioning.",
                 "Nettoyer les artefacts locaux si nécessaire.",
@@ -213,7 +241,11 @@ def _rule_required_docs(root: Path) -> CleanupAuditRuleResult:
         root / "documentation" / "operations" / "README.md",
         root / "documentation" / "pages_site" / "INDEX.md",
     ]
-    missing_files = [path.relative_to(root).as_posix() for path in required_files if not path.exists()]
+    missing_files = [
+        path.relative_to(root).as_posix()
+        for path in required_files
+        if not path.exists()
+    ]
     if missing_files:
         return CleanupAuditRuleResult(
             rule_id="docs_wiring",
@@ -234,8 +266,12 @@ def _rule_required_docs(root: Path) -> CleanupAuditRuleResult:
         )
 
     readme = (root / "README.md").read_text(encoding="utf-8")
-    documentation_readme = (root / "documentation" / "README.md").read_text(encoding="utf-8")
-    operations_readme = (root / "documentation" / "operations" / "README.md").read_text(encoding="utf-8")
+    documentation_readme = (root / "documentation" / "README.md").read_text(
+        encoding="utf-8"
+    )
+    operations_readme = (root / "documentation" / "operations" / "README.md").read_text(
+        encoding="utf-8"
+    )
     missing_refs: list[str] = []
     if "documentation/README.md" not in readme:
         missing_refs.append("README: reference à documentation/README.md")
@@ -257,7 +293,10 @@ def _rule_required_docs(root: Path) -> CleanupAuditRuleResult:
             message_fr="Le chaînage documentaire est incomplet (README/Documentation).",
             message_en="Documentation wiring is incomplete (README/Documentation).",
             recommendations_fr=[
-                "Mettre à jour README et documentation ensemble pour chaque changement important.",
+                (
+                    "Mettre à jour README et documentation ensemble pour "
+                    "chaque changement important."
+                ),
                 "Ajouter les références de maintenance manquantes.",
             ],
             recommendations_en=[

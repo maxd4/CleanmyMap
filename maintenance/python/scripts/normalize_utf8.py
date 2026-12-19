@@ -59,6 +59,7 @@ MOJIBAKE_MARKERS = (
     "\ufffd",
 )
 
+
 @dataclass(slots=True)
 class FileNormalizationResult:
     path: Path
@@ -70,7 +71,12 @@ class FileNormalizationResult:
 
     @property
     def changed(self) -> bool:
-        return self.had_bom or self.encoding_issue or self.mojibake_issue or (self.original_text != self.normalized_text)
+        return (
+            self.had_bom
+            or self.encoding_issue
+            or self.mojibake_issue
+            or (self.original_text != self.normalized_text)
+        )
 
 
 def _decode_bytes(raw: bytes) -> tuple[str, bool, bool]:
@@ -92,7 +98,9 @@ def _mojibake_score(text: str) -> int:
 
 def _try_redecode(text: str, source_encoding: str) -> str | None:
     try:
-        return text.encode(source_encoding, errors="strict").decode("utf-8", errors="strict")
+        return text.encode(source_encoding, errors="strict").decode(
+            "utf-8", errors="strict"
+        )
     except UnicodeError:
         return None
 
@@ -177,7 +185,9 @@ def _is_text_file(path: Path) -> bool:
     return path.suffix.lower() in TEXT_EXTENSIONS
 
 
-def normalize_repo(root: Path, write: bool, candidates: Iterable[Path] | None = None) -> list[FileNormalizationResult]:
+def normalize_repo(
+    root: Path, write: bool, candidates: Iterable[Path] | None = None
+) -> list[FileNormalizationResult]:
     results: list[FileNormalizationResult] = []
     files = list(candidates) if candidates is not None else _git_tracked_files(root)
     for path in files:
@@ -192,11 +202,22 @@ def normalize_repo(root: Path, write: bool, candidates: Iterable[Path] | None = 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Normalize tracked text files to UTF-8 (without BOM) and deterministic mojibake fixes."
+        description=(
+            "Normalize tracked text files to UTF-8 (without BOM) and "
+            "deterministic mojibake fixes."
+        )
     )
-    parser.add_argument("--root", default=".", help="Project root (default: current directory).")
-    parser.add_argument("--check", action="store_true", help="Check mode: fail if normalization would change files.")
-    parser.add_argument("--write", action="store_true", help="Write normalized content to files.")
+    parser.add_argument(
+        "--root", default=".", help="Project root (default: current directory)."
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Check mode: fail if normalization would change files.",
+    )
+    parser.add_argument(
+        "--write", action="store_true", help="Write normalized content to files."
+    )
     parser.add_argument(
         "--max-report",
         type=int,
@@ -236,7 +257,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f" - {rel}: {', '.join(reasons) if reasons else 'content_diff'}")
         remaining = len(changed) - max_report
         if remaining > 0:
-            print(f"[encoding] ... {remaining} additional changed files omitted (use --max-report to adjust).")
+            print(
+                (
+                    f"[encoding] ... {remaining} additional changed files "
+                    f"omitted (use --max-report to adjust)."
+                )
+            )
 
     if args.check:
         return 1 if changed else 0

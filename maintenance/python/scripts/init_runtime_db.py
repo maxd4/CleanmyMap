@@ -25,14 +25,22 @@ _IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Initialize runtime SQLite database and optionally load deterministic anonymized seed data."
+        description=(
+            "Initialize runtime SQLite database and optionally load "
+            "deterministic anonymized seed data."
+        )
     )
     parser.add_argument("--seed", help="Path to anonymized seed JSON file.")
-    parser.add_argument("--db-path", help="Override runtime DB path (same as CLEANMYMAP_DB_PATH).")
+    parser.add_argument(
+        "--db-path", help="Override runtime DB path (same as CLEANMYMAP_DB_PATH)."
+    )
     parser.add_argument(
         "--reset-seeded-tables",
         action="store_true",
-        help="Delete rows in seed target tables before loading seed (deterministic reset).",
+        help=(
+            "Delete rows in seed target tables before loading seed "
+            "(deterministic reset)."
+        ),
     )
     return parser.parse_args(argv)
 
@@ -50,7 +58,9 @@ def _validate_table(table: str) -> None:
 def _load_seed_payload(seed_path: Path) -> dict[str, list[dict[str, Any]]]:
     payload = json.loads(seed_path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
-        raise ValueError("Seed JSON root must be an object mapping table name -> row list.")
+        raise ValueError(
+            "Seed JSON root must be an object mapping table name -> row list."
+        )
 
     normalized: dict[str, list[dict[str, Any]]] = {}
     for table, rows in payload.items():
@@ -91,7 +101,9 @@ def _seed_table(conn, table: str, rows: list[dict[str, Any]]) -> int:
     return inserted
 
 
-def _load_seed(conn, payload: dict[str, list[dict[str, Any]]], reset_seeded_tables: bool) -> dict[str, int]:
+def _load_seed(
+    conn, payload: dict[str, list[dict[str, Any]]], reset_seeded_tables: bool
+) -> dict[str, int]:
     for table in payload:
         _validate_table(table)
     if reset_seeded_tables:
@@ -128,12 +140,17 @@ def main(argv: list[str] | None = None) -> int:
     payload = _load_seed_payload(seed_path)
     conn = db.get_connection()
     try:
-        stats = _load_seed(conn, payload, reset_seeded_tables=bool(args.reset_seeded_tables))
+        stats = _load_seed(
+            conn, payload, reset_seeded_tables=bool(args.reset_seeded_tables)
+        )
         conn.commit()
     finally:
         conn.close()
 
-    summary = ", ".join(f"{table}={count}" for table, count in sorted(stats.items())) or "no rows"
+    summary = (
+        ", ".join(f"{table}={count}" for table, count in sorted(stats.items()))
+        or "no rows"
+    )
     print(f"[init-runtime-db] Seed loaded from {seed_path}")
     print(f"[init-runtime-db] Insert summary: {summary}")
     return 0

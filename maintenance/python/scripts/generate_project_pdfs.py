@@ -193,7 +193,11 @@ def parse_markdown_visual(text: str, styles):
         if line == "---":
             flush_bullets()
             story.append(Spacer(1, 0.1 * cm))
-            story.append(HRFlowable(width="100%", thickness=0.8, color=colors.HexColor("#D1D5DB")))
+            story.append(
+                HRFlowable(
+                    width="100%", thickness=0.8, color=colors.HexColor("#D1D5DB")
+                )
+            )
             story.append(Spacer(1, 0.2 * cm))
             i += 1
             continue
@@ -218,7 +222,9 @@ def parse_markdown_visual(text: str, styles):
             story.append(Paragraph(fmt_inline(line[3:].strip()), styles["h2"]))
         elif line.startswith("### "):
             story.append(Paragraph(fmt_inline(line[4:].strip()), styles["h3"]))
-        elif line.lower().startswith("plan d'exécution") or line.lower().startswith("plan d'exécution"):
+        elif line.lower().startswith("plan d'exécution") or line.lower().startswith(
+            "plan d'exécution"
+        ):
             box = Table(
                 [[Paragraph(fmt_inline(line), styles["callout"])]],
                 colWidths=[16.8 * cm],
@@ -270,7 +276,20 @@ def build_cover(title: str, subtitle: str, styles):
     )
 
     chip = Table(
-        [[Paragraph("Document de diffusion publique", ParagraphStyle("chip", fontName="Helvetica-Bold", fontSize=9.5, textColor=PRIMARY, alignment=TA_CENTER))]],
+        [
+            [
+                Paragraph(
+                    "Document de diffusion publique",
+                    ParagraphStyle(
+                        "chip",
+                        fontName="Helvetica-Bold",
+                        fontSize=9.5,
+                        textColor=PRIMARY,
+                        alignment=TA_CENTER,
+                    ),
+                )
+            ]
+        ],
         colWidths=[7 * cm],
     )
     chip.setStyle(
@@ -298,7 +317,9 @@ def on_page(canvas, doc):
     canvas.restoreState()
 
 
-def build_pdf(input_path: Path, output_path: Path, cover_title: str, cover_subtitle: str):
+def build_pdf(
+    input_path: Path, output_path: Path, cover_title: str, cover_subtitle: str
+):
     styles = make_styles()
     text = input_path.read_text(encoding="utf-8")
 

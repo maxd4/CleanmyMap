@@ -29,7 +29,9 @@ def _write_clean_fixture(root: Path) -> None:
         "MAINTENANCE.md\nCHANGELOG.md\n",
         encoding="utf-8",
     )
-    (root / "documentation" / "pages_site" / "INDEX.md").write_text("INDEX.md\n", encoding="utf-8")
+    (root / "documentation" / "pages_site" / "INDEX.md").write_text(
+        "INDEX.md\n", encoding="utf-8"
+    )
 
 
 def test_cli_check_exits_zero_on_clean_fixture(tmp_path: Path, capsys) -> None:

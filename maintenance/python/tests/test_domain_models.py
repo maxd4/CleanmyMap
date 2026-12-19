@@ -21,7 +21,9 @@ def test_impact_period_stats_as_dict():
 def test_sheet_action_record_and_submission_precheck_models():
     payload = {"id": "x1", "adresse": "Paris"}
     record = SheetActionRecord(payload=payload)
-    precheck = SubmissionPrecheck(decision="Pre-validee", priority=1, score=4, reasons=[])
+    precheck = SubmissionPrecheck(
+        decision="Pre-validee", priority=1, score=4, reasons=[]
+    )
 
     assert record.as_dict()["id"] == "x1"
     assert precheck.priority == 1

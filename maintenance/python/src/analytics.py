@@ -27,7 +27,9 @@ def _parse_datetime_series(series: pd.Series) -> tuple[pd.Series, pd.Series, pd.
                 invalid_values.append(True)
                 continue
             timestamp = pd.Timestamp(parsed)
-            is_aware = timestamp.tzinfo is not None and timestamp.utcoffset() is not None
+            is_aware = (
+                timestamp.tzinfo is not None and timestamp.utcoffset() is not None
+            )
         except (OverflowError, TypeError, ValueError):
             parsed_values.append(pd.NaT)
             aware_values.append(False)
@@ -46,7 +48,11 @@ def _parse_datetime_series(series: pd.Series) -> tuple[pd.Series, pd.Series, pd.
 
 
 def _summarize_numeric_measure(df: pd.DataFrame, column: str) -> dict[str, object]:
-    source = df[column] if column in df.columns else pd.Series(pd.NA, index=df.index, dtype="object")
+    source = (
+        df[column]
+        if column in df.columns
+        else pd.Series(pd.NA, index=df.index, dtype="object")
+    )
     numeric = pd.to_numeric(source, errors="coerce")
     missing = source.isna()
     non_finite = numeric.isin([float("inf"), float("-inf")])
@@ -80,33 +86,43 @@ def _summarize_numeric_measure(df: pd.DataFrame, column: str) -> dict[str, objec
     }
 
 
-def _summarize_validation_delays(df: pd.DataFrame) -> tuple[float | None, float | None, dict[str, object]]:
+def _summarize_validation_delays(
+    df: pd.DataFrame,
+) -> tuple[float | None, float | None, dict[str, object]]:
     required = {"created_at", "validated_at", "status"}
     if not required.issubset(df.columns):
-        return None, None, {
-            "state": "unavailable",
-            "eligible_count": 0,
-            "valid_count": 0,
-            "missing_created_at_count": 0,
-            "invalid_created_at_count": 0,
-            "missing_validated_at_count": 0,
-            "invalid_validated_at_count": 0,
-            "timezone_mismatch_count": 0,
-            "negative_delay_count": 0,
-            "is_exhaustive": False,
-        }
+        return (
+            None,
+            None,
+            {
+                "state": "unavailable",
+                "eligible_count": 0,
+                "valid_count": 0,
+                "missing_created_at_count": 0,
+                "invalid_created_at_count": 0,
+                "missing_validated_at_count": 0,
+                "invalid_validated_at_count": 0,
+                "timezone_mismatch_count": 0,
+                "negative_delay_count": 0,
+                "is_exhaustive": False,
+            },
+        )
 
     eligible = df[df["status"].isin(["approved", "rejected"])]
     created_source = eligible["created_at"]
     validated_source = eligible["validated_at"]
     created, created_aware, created_invalid = _parse_datetime_series(created_source)
-    validated, validated_aware, validated_invalid = _parse_datetime_series(validated_source)
+    validated, validated_aware, validated_invalid = _parse_datetime_series(
+        validated_source
+    )
     created_missing = created_source.isna()
     validated_missing = validated_source.isna()
     both_present = created.notna() & validated.notna()
     timezone_mismatch = both_present & created_aware.ne(validated_aware)
     delay_values: list[float | None] = []
-    for created_value, validated_value, mismatch in zip(created, validated, timezone_mismatch, strict=True):
+    for created_value, validated_value, mismatch in zip(
+        created, validated, timezone_mismatch, strict=True
+    ):
         if pd.isna(created_value) or pd.isna(validated_value) or mismatch:
             delay_values.append(None)
             continue
@@ -114,7 +130,9 @@ def _summarize_validation_delays(df: pd.DataFrame) -> tuple[float | None, float 
             if created_value.tzinfo is not None:
                 created_value = created_value.tz_convert("UTC")
                 validated_value = validated_value.tz_convert("UTC")
-            delay_values.append((validated_value - created_value).total_seconds() / 86400.0)
+            delay_values.append(
+                (validated_value - created_value).total_seconds() / 86400.0
+            )
         except (OverflowError, TypeError, ValueError):
             delay_values.append(None)
     delays = pd.Series(delay_values, index=eligible.index, dtype="float64")
@@ -148,12 +166,22 @@ def _summarize_validation_delays(df: pd.DataFrame) -> tuple[float | None, float 
     return exhaustive_average, observed_average, quality
 
 
-def compute_advanced_kpis(all_submissions_df: pd.DataFrame, filtered_approved_df: pd.DataFrame) -> dict:
+def compute_advanced_kpis(
+    all_submissions_df: pd.DataFrame, filtered_approved_df: pd.DataFrame
+) -> dict:
     total_reports = len(all_submissions_df)
-    approved_reports = int((all_submissions_df.get("status") == "approved").sum()) if "status" in all_submissions_df.columns else len(filtered_approved_df)
-    completion_rate = (approved_reports / total_reports * 100.0) if total_reports else 0.0
+    approved_reports = (
+        int((all_submissions_df.get("status") == "approved").sum())
+        if "status" in all_submissions_df.columns
+        else len(filtered_approved_df)
+    )
+    completion_rate = (
+        (approved_reports / total_reports * 100.0) if total_reports else 0.0
+    )
 
-    validation_delay_days, observed_validation_delay_days, validation_quality = _summarize_validation_delays(all_submissions_df)
+    validation_delay_days, observed_validation_delay_days, validation_quality = (
+        _summarize_validation_delays(all_submissions_df)
+    )
 
     kg_quality = _summarize_numeric_measure(filtered_approved_df, "dechets_kg")
     megots_quality = _summarize_numeric_measure(filtered_approved_df, "megots")
@@ -186,7 +214,9 @@ def compute_advanced_kpis(all_submissions_df: pd.DataFrame, filtered_approved_df
     }
 
 
-def previous_period(df: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+def previous_period(
+    df: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp
+) -> pd.DataFrame:
     if df.empty:
         return df
     span = end - start

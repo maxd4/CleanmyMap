@@ -91,7 +91,9 @@ def test_find_col_returns_none_for_missing_optional_column():
 @pytest.mark.parametrize("value", [None, pd.NA, "Lieu non spécifié", ""])
 def test_geocode_location_skips_empty_or_unspecified_values(value, monkeypatch):
     calls = []
-    monkeypatch.setattr(import_sheet.requests, "get", lambda *args, **kwargs: calls.append(args))
+    monkeypatch.setattr(
+        import_sheet.requests, "get", lambda *args, **kwargs: calls.append(args)
+    )
 
     assert import_sheet.geocode_location(value) == (None, None)
     assert calls == []
@@ -102,7 +104,10 @@ def test_geocode_location_normalizes_query_and_returns_coordinates(monkeypatch):
     monkeypatch.setattr(
         import_sheet.requests,
         "get",
-        lambda url, **kwargs: calls.append((url, kwargs)) or _response(payload=[{"lat": "48.9", "lon": "2.4"}]),
+        lambda url, **kwargs: (
+            calls.append((url, kwargs))
+            or _response(payload=[{"lat": "48.9", "lon": "2.4"}])
+        ),
     )
 
     assert import_sheet.geocode_location("Jaridn, St Denis") == (48.9, 2.4)
@@ -119,7 +124,9 @@ def test_geocode_location_normalizes_query_and_returns_coordinates(monkeypatch):
     "response",
     [
         _response(payload=[]),
-        _response(status_code=503, payload=[{"lat": "1", "lon": "2"}], text="unavailable"),
+        _response(
+            status_code=503, payload=[{"lat": "1", "lon": "2"}], text="unavailable"
+        ),
         RuntimeError("network unavailable"),
         _response(payload=[{"lat": "not-a-number", "lon": "2"}]),
     ],
@@ -157,11 +164,21 @@ def test_run_normalizes_rows_and_preserves_presence_metadata(monkeypatch, capsys
     )
     posted = []
     deleted = []
-    monkeypatch.setattr(import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy())
+    monkeypatch.setattr(
+        import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy()
+    )
     monkeypatch.setattr(import_sheet, "geocode_location", lambda value: (48.8, 2.3))
     monkeypatch.setattr(import_sheet.time, "sleep", lambda seconds: None)
-    monkeypatch.setattr(import_sheet.requests, "delete", lambda url, **kwargs: deleted.append((url, kwargs)) or _response())
-    monkeypatch.setattr(import_sheet.requests, "post", lambda url, **kwargs: posted.append((url, kwargs)) or _response(201))
+    monkeypatch.setattr(
+        import_sheet.requests,
+        "delete",
+        lambda url, **kwargs: deleted.append((url, kwargs)) or _response(),
+    )
+    monkeypatch.setattr(
+        import_sheet.requests,
+        "post",
+        lambda url, **kwargs: posted.append((url, kwargs)) or _response(201),
+    )
     monkeypatch.setattr(import_sheet, "SUPABASE_KEY", "synthetic-key")
 
     import_sheet.run()
@@ -186,7 +203,10 @@ def test_run_normalizes_rows_and_preserves_presence_metadata(monkeypatch, capsys
     assert first_meta["provided"] == ["waste_kg", "cigarette_butts"]
     assert first_meta["associationName"] == "Collectif test"
     assert first_meta["placeType"] == "quai"
-    assert first_meta["wasteBreakdown"] == {"megotsKg": 0.5, "megotsCondition": "propre"}
+    assert first_meta["wasteBreakdown"] == {
+        "megotsKg": 0.5,
+        "megotsCondition": "propre",
+    }
 
     assert second["action_date"] == "2024-04-02"
     assert (second["latitude"], second["longitude"]) == (48.8, 2.3)
@@ -202,11 +222,25 @@ def test_run_normalizes_rows_and_preserves_presence_metadata(monkeypatch, capsys
 
 
 def test_run_uses_today_for_clean_place_with_missing_date(monkeypatch):
-    frame = pd.DataFrame([_base_row(**{"Date de collecte": None, "Lieux propres": "oui", "Mégots": None})])
+    frame = pd.DataFrame(
+        [
+            _base_row(
+                **{"Date de collecte": None, "Lieux propres": "oui", "Mégots": None}
+            )
+        ]
+    )
     posted = []
-    monkeypatch.setattr(import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy())
-    monkeypatch.setattr(import_sheet.requests, "delete", lambda *args, **kwargs: _response())
-    monkeypatch.setattr(import_sheet.requests, "post", lambda *args, **kwargs: posted.append(kwargs["json"]) or _response(200))
+    monkeypatch.setattr(
+        import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy()
+    )
+    monkeypatch.setattr(
+        import_sheet.requests, "delete", lambda *args, **kwargs: _response()
+    )
+    monkeypatch.setattr(
+        import_sheet.requests,
+        "post",
+        lambda *args, **kwargs: posted.append(kwargs["json"]) or _response(200),
+    )
     monkeypatch.setattr(import_sheet, "SUPABASE_KEY", "synthetic-key")
 
     import_sheet.run()
@@ -225,9 +259,17 @@ def test_run_supports_missing_optional_columns_and_skips_invalid_dates(monkeypat
         ]
     )
     posted = []
-    monkeypatch.setattr(import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy())
-    monkeypatch.setattr(import_sheet.requests, "delete", lambda *args, **kwargs: _response())
-    monkeypatch.setattr(import_sheet.requests, "post", lambda *args, **kwargs: posted.append(kwargs["json"]) or _response(201))
+    monkeypatch.setattr(
+        import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy()
+    )
+    monkeypatch.setattr(
+        import_sheet.requests, "delete", lambda *args, **kwargs: _response()
+    )
+    monkeypatch.setattr(
+        import_sheet.requests,
+        "post",
+        lambda *args, **kwargs: posted.append(kwargs["json"]) or _response(201),
+    )
     monkeypatch.setattr(import_sheet, "SUPABASE_KEY", "synthetic-key")
 
     import_sheet.run()
@@ -242,10 +284,16 @@ def test_run_supports_missing_optional_columns_and_skips_invalid_dates(monkeypat
 
 
 def test_run_handles_empty_input_without_mutation(monkeypatch, capsys):
-    monkeypatch.setattr(import_sheet.pd, "read_csv", lambda *args, **kwargs: pd.DataFrame())
+    monkeypatch.setattr(
+        import_sheet.pd, "read_csv", lambda *args, **kwargs: pd.DataFrame()
+    )
     calls = []
-    monkeypatch.setattr(import_sheet.requests, "delete", lambda *args, **kwargs: calls.append("delete"))
-    monkeypatch.setattr(import_sheet.requests, "post", lambda *args, **kwargs: calls.append("post"))
+    monkeypatch.setattr(
+        import_sheet.requests, "delete", lambda *args, **kwargs: calls.append("delete")
+    )
+    monkeypatch.setattr(
+        import_sheet.requests, "post", lambda *args, **kwargs: calls.append("post")
+    )
 
     import_sheet.run()
 
@@ -268,28 +316,56 @@ def test_run_uses_date_fallback_only_for_the_clean_place_on_datetime_error(monke
             raise ValueError("invalid date fixture")
         return original_to_datetime(value, *args, **kwargs)
 
-    monkeypatch.setattr(import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy())
+    monkeypatch.setattr(
+        import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy()
+    )
     monkeypatch.setattr(import_sheet.pd, "to_datetime", fake_to_datetime)
-    monkeypatch.setattr(import_sheet.requests, "delete", lambda *args, **kwargs: _response())
-    monkeypatch.setattr(import_sheet.requests, "post", lambda *args, **kwargs: posted.append(kwargs["json"]) or _response(201))
+    monkeypatch.setattr(
+        import_sheet.requests, "delete", lambda *args, **kwargs: _response()
+    )
+    monkeypatch.setattr(
+        import_sheet.requests,
+        "post",
+        lambda *args, **kwargs: posted.append(kwargs["json"]) or _response(201),
+    )
 
     import_sheet.run()
 
     assert len(posted[0]) == 1
-    assert posted[0][0]["action_date"] == import_sheet.datetime.now().strftime("%Y-%m-%d")
+    assert posted[0][0]["action_date"] == import_sheet.datetime.now().strftime(
+        "%Y-%m-%d"
+    )
 
 
-def test_run_keeps_zero_defaults_when_optional_numeric_values_are_empty_or_invalid(monkeypatch):
+def test_run_keeps_zero_defaults_when_optional_numeric_values_are_empty_or_invalid(
+    monkeypatch,
+):
     frame = pd.DataFrame(
         [
-            _base_row(**{"Date de collecte": "2024-01-01", "Poids déchets": "", "Mégots": ""}),
-            _base_row(**{"Date de collecte": "2024-01-02", "Poids déchets": "1,2", "Mégots": "invalid"}),
+            _base_row(
+                **{"Date de collecte": "2024-01-01", "Poids déchets": "", "Mégots": ""}
+            ),
+            _base_row(
+                **{
+                    "Date de collecte": "2024-01-02",
+                    "Poids déchets": "1,2",
+                    "Mégots": "invalid",
+                }
+            ),
         ]
     )
     posted = []
-    monkeypatch.setattr(import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy())
-    monkeypatch.setattr(import_sheet.requests, "delete", lambda *args, **kwargs: _response())
-    monkeypatch.setattr(import_sheet.requests, "post", lambda *args, **kwargs: posted.append(kwargs["json"]) or _response(201))
+    monkeypatch.setattr(
+        import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy()
+    )
+    monkeypatch.setattr(
+        import_sheet.requests, "delete", lambda *args, **kwargs: _response()
+    )
+    monkeypatch.setattr(
+        import_sheet.requests,
+        "post",
+        lambda *args, **kwargs: posted.append(kwargs["json"]) or _response(201),
+    )
 
     import_sheet.run()
 
@@ -299,14 +375,24 @@ def test_run_keeps_zero_defaults_when_optional_numeric_values_are_empty_or_inval
     assert json.loads(empty_values["notes"][len("[cmm-meta]") :])["provided"] == []
     assert invalid_butts["waste_kg"] == 1.2
     assert invalid_butts["cigarette_butts"] == 0
-    assert json.loads(invalid_butts["notes"][len("[cmm-meta]") :])["provided"] == ["waste_kg"]
+    assert json.loads(invalid_butts["notes"][len("[cmm-meta]") :])["provided"] == [
+        "waste_kg"
+    ]
 
 
 def test_run_reports_download_failure_without_mutation(monkeypatch, capsys):
-    monkeypatch.setattr(import_sheet.pd, "read_csv", lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("bad csv")))
+    monkeypatch.setattr(
+        import_sheet.pd,
+        "read_csv",
+        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("bad csv")),
+    )
     calls = []
-    monkeypatch.setattr(import_sheet.requests, "delete", lambda *args, **kwargs: calls.append("delete"))
-    monkeypatch.setattr(import_sheet.requests, "post", lambda *args, **kwargs: calls.append("post"))
+    monkeypatch.setattr(
+        import_sheet.requests, "delete", lambda *args, **kwargs: calls.append("delete")
+    )
+    monkeypatch.setattr(
+        import_sheet.requests, "post", lambda *args, **kwargs: calls.append("post")
+    )
 
     import_sheet.run()
 
@@ -315,12 +401,24 @@ def test_run_reports_download_failure_without_mutation(monkeypatch, capsys):
 
 
 def test_run_batches_actions_and_uses_synthetic_headers(monkeypatch):
-    frame = pd.DataFrame([_base_row(**{"Date de collecte": "2024-01-01"}) for _ in range(101)])
+    frame = pd.DataFrame(
+        [_base_row(**{"Date de collecte": "2024-01-01"}) for _ in range(101)]
+    )
     batches = []
     deletes = []
-    monkeypatch.setattr(import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy())
-    monkeypatch.setattr(import_sheet.requests, "delete", lambda url, **kwargs: deletes.append((url, kwargs)) or _response())
-    monkeypatch.setattr(import_sheet.requests, "post", lambda url, **kwargs: batches.append((url, kwargs)) or _response(201))
+    monkeypatch.setattr(
+        import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy()
+    )
+    monkeypatch.setattr(
+        import_sheet.requests,
+        "delete",
+        lambda url, **kwargs: deletes.append((url, kwargs)) or _response(),
+    )
+    monkeypatch.setattr(
+        import_sheet.requests,
+        "post",
+        lambda url, **kwargs: batches.append((url, kwargs)) or _response(201),
+    )
     monkeypatch.setattr(import_sheet, "SUPABASE_KEY", "synthetic-key")
 
     import_sheet.run()
@@ -328,15 +426,32 @@ def test_run_batches_actions_and_uses_synthetic_headers(monkeypatch):
     assert len(deletes) == 1
     assert [len(item[1]["json"]) for item in batches] == [100, 1]
     assert all(item[1]["headers"]["apikey"] == "synthetic-key" for item in batches)
-    assert all(item[1]["headers"]["Authorization"] == "Bearer synthetic-key" for item in batches)
+    assert all(
+        item[1]["headers"]["Authorization"] == "Bearer synthetic-key"
+        for item in batches
+    )
 
 
-def test_run_continues_after_delete_failure_and_reports_http_post_failure(monkeypatch, capsys):
+def test_run_continues_after_delete_failure_and_reports_http_post_failure(
+    monkeypatch, capsys
+):
     frame = pd.DataFrame([_base_row()])
     posts = []
-    monkeypatch.setattr(import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy())
-    monkeypatch.setattr(import_sheet.requests, "delete", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("delete refused")))
-    monkeypatch.setattr(import_sheet.requests, "post", lambda *args, **kwargs: posts.append(kwargs) or _response(500, text="insert refused"))
+    monkeypatch.setattr(
+        import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy()
+    )
+    monkeypatch.setattr(
+        import_sheet.requests,
+        "delete",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("delete refused")),
+    )
+    monkeypatch.setattr(
+        import_sheet.requests,
+        "post",
+        lambda *args, **kwargs: (
+            posts.append(kwargs) or _response(500, text="insert refused")
+        ),
+    )
 
     import_sheet.run()
 
@@ -349,9 +464,17 @@ def test_run_continues_after_delete_failure_and_reports_http_post_failure(monkey
 
 def test_run_propagates_post_transport_failure(monkeypatch):
     frame = pd.DataFrame([_base_row()])
-    monkeypatch.setattr(import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy())
-    monkeypatch.setattr(import_sheet.requests, "delete", lambda *args, **kwargs: _response())
-    monkeypatch.setattr(import_sheet.requests, "post", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("post unavailable")))
+    monkeypatch.setattr(
+        import_sheet.pd, "read_csv", lambda *args, **kwargs: frame.copy()
+    )
+    monkeypatch.setattr(
+        import_sheet.requests, "delete", lambda *args, **kwargs: _response()
+    )
+    monkeypatch.setattr(
+        import_sheet.requests,
+        "post",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("post unavailable")),
+    )
 
     with pytest.raises(RuntimeError, match="post unavailable"):
         import_sheet.run()

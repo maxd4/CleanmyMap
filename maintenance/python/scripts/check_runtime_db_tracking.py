@@ -23,7 +23,11 @@ def _tracked_files(root: Path) -> list[str]:
         capture_output=True,
         text=True,
     )
-    return [line.strip().replace("\\", "/") for line in proc.stdout.splitlines() if line.strip()]
+    return [
+        line.strip().replace("\\", "/")
+        for line in proc.stdout.splitlines()
+        if line.strip()
+    ]
 
 
 def find_blocked_runtime_db_files(root: Path) -> list[str]:
@@ -42,8 +46,12 @@ def find_blocked_runtime_db_files(root: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Fail if runtime SQLite files are tracked by git.")
-    parser.add_argument("--root", default=".", help="Repository root (default: current directory).")
+    parser = argparse.ArgumentParser(
+        description="Fail if runtime SQLite files are tracked by git."
+    )
+    parser.add_argument(
+        "--root", default=".", help="Repository root (default: current directory)."
+    )
     args = parser.parse_args(argv)
 
     root = Path(args.root).resolve()
@@ -57,7 +65,12 @@ def main(argv: list[str] | None = None) -> int:
     print("[runtime-db] ERROR: tracked runtime SQLite files detected:")
     for path in blocked:
         print(f" - {path}")
-    print("[runtime-db] Remove these files from git tracking (keep local runtime data outside version control).")
+    print(
+        (
+            "[runtime-db] Remove these files from git tracking (keep "
+            "local runtime data outside version control)."
+        )
+    )
     return 1
 
 
