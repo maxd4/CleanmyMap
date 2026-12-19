@@ -131,3 +131,83 @@ describe("claimFinishedActionParticipation private access boundary", () => {
     })).rejects.toMatchObject({ name: "NotFoundError" });
   });
 });
+
+describe("public post-action claim transitions", () => {
+  const action = {
+    access_mode: "public", status: "approved", moderation_visibility: "visible",
+    published_at: "2026-10-10T10:00:00.000Z", action_phase: "post_action_complete",
+    action_date: "2026-10-01", event_start_time: "09:00:00",
+  };
+  const params = { actionId: "action-1", userId: "user-1", now: new Date("2026-11-01T10:00:00Z") };
+  const record = {
+    action_id: "action-1", created_at: "2026-10-20T10:00:00Z", joined_at: null, updated_at: null,
+    participation_status: "pending", participation_source: "post_action_claim",
+  };
+
+  function publicStore(existing: Record<string, unknown> | null, insertError?: { code: string; message: string }) {
+    const insert = vi.fn(() => chain);
+    const chain = {
+      select: () => chain, eq: () => chain, insert,
+      maybeSingle: async () => ({ data: existing, error: null }),
+      single: async () => ({ data: insertError ? null : record, error: insertError ?? null }),
+    };
+    const actionChain = createActionChain(action);
+    const supabase = { from: (table: string) => table === "actions" ? actionChain : chain } as unknown as SupabaseClient;
+    return { supabase, insert };
+  }
+
+  it("reuses pending claims and rejects previously cancelled or unrelated requests", async () => {
+    const pending = publicStore(record);
+    const result = await claimFinishedActionParticipation(pending.supabase, params);
+    expect(result).toMatchObject({ alreadyRequested: true, joinedAt: record.created_at, previousValue: result.newValue });
+    expect(pending.insert).not.toHaveBeenCalled();
+    const cancelled = publicStore({ ...record, participation_status: "cancelled" });
+    await expect(claimFinishedActionParticipation(cancelled.supabase, params)).rejects.toMatchObject({
+      name: "ValidationError", message: "Cette demande a déjà été refusée ou annulée.",
+    });
+    const unrelated = publicStore({ ...record, participation_source: "group_form" });
+    await expect(claimFinishedActionParticipation(unrelated.supabase, params)).rejects.toMatchObject({ name: "ValidationError" });
+  });
+
+  it("recovers a concurrent claim and propagates other insert failures", async () => {
+    let reads = 0;
+    const chain = {
+      select: () => chain, eq: () => chain, insert: () => chain,
+      maybeSingle: async () => ({ data: reads++ ? record : null, error: null }),
+      single: async () => ({ data: null, error: { code: "23505", message: "duplicate" } }),
+    };
+    const supabase = { from: (table: string) => table === "actions" ? createActionChain(action) : chain } as unknown as SupabaseClient;
+    await expect(claimFinishedActionParticipation(supabase, params)).resolves.toMatchObject({ alreadyRequested: true });
+    expect(reads).toBe(2);
+    const failing = publicStore(null, { code: "42501", message: "permission denied" });
+    await expect(claimFinishedActionParticipation(failing.supabase, params)).rejects.toThrow("permission denied");
+    expect(failing.insert).toHaveBeenCalledOnce();
+  });
+
+  it("creates a pending claim with no previous audit value", async () => {
+    const store = publicStore(null);
+    await expect(claimFinishedActionParticipation(store.supabase, params)).resolves.toMatchObject({
+      alreadyRequested: false, participationStatus: "pending", participationSource: "post_action_claim", previousValue: null,
+    });
+    expect(store.insert).toHaveBeenCalledWith(expect.objectContaining({ action_id: params.actionId, user_id: params.userId,
+      participation_status: "pending", participation_source: "post_action_claim" }));
+  });
+
+  it("rejects hidden or future actions before reading participant data", async () => {
+    for (const change of [{ moderation_visibility: "hidden" }, { action_date: "2027-01-01" }, { status: "pending" }]) {
+      const supabase = createSupabase({ ...action, ...change });
+      await expect(claimFinishedActionParticipation(supabase, params)).rejects.toMatchObject({ name: "NotFoundError" });
+    }
+  });
+
+  it("rejects roster responses for a different action, user or source", async () => {
+    for (const change of [{ action_id: "other" }, { participant_user_id: "other" }, { participation_source: "group_form" }]) {
+      const rpc = vi.fn().mockResolvedValue({ data: {
+        action_id: params.actionId, participant_user_id: params.userId, participation_source: "post_action_claim", ...change,
+      }, error: null });
+      await expect(claimFinishedActionParticipation(createSupabase(action, rpc), {
+        ...params, rosterEntryId: "entry-1",
+      })).rejects.toMatchObject({ name: "NotFoundError" });
+    }
+  });
+});

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import { appendActionMetadataToNotes } from "../metadata";
-import { loadPublicRegistrationOpportunityPage } from "./group-participation";
+import { loadJoinableActions, loadPublicRegistrationOpportunityPage } from "./group-participation";
 import type { ActionPreviewRow } from "./group-participation.helpers";
 
 const NOW = new Date("2026-06-01T09:00:00.000Z");
@@ -43,12 +43,13 @@ function createSupabase(rows: ActionPreviewRow[]) {
     not: vi.fn(() => chain),
     gte: vi.fn(() => chain),
     order: vi.fn(() => chain),
+    limit: vi.fn(async () => ({ data: rows, error: null })),
     range: vi.fn(async (start: number, end: number) => {
       ranges.push([start, end]);
       return { data: rows.slice(start, end + 1), error: null };
     }),
   };
-  return { client: { from: vi.fn(() => chain) } as unknown as SupabaseClient, ranges };
+  return { client: { from: vi.fn(() => chain) } as unknown as SupabaseClient, ranges, chain };
 }
 
 describe("public registration opportunity projection", () => {
@@ -95,5 +96,21 @@ describe("public registration opportunity projection", () => {
     const { client } = createSupabase([]);
     await expect(loadPublicRegistrationOpportunityPage(client, { limit: 0, now: NOW })).rejects.toThrow("pagination");
     await expect(loadPublicRegistrationOpportunityPage(client, { limit: 10, cursor: "not-a-cursor", now: NOW })).rejects.toThrow("pagination");
+  });
+
+  it("returns an empty terminal page when resuming beyond the source and surfaces query failures", async () => {
+    const { client, chain } = createSupabase([makeAction(0, true)]);
+    await expect(loadPublicRegistrationOpportunityPage(client, { limit: 1, cursor: "100:0", now: NOW }))
+      .resolves.toEqual({ items: [], nextCursor: null, hasMore: false, partialSource: false });
+    chain.range.mockResolvedValueOnce({ data: [], error: { message: "source unavailable" } } as never);
+    await expect(loadPublicRegistrationOpportunityPage(client, { limit: 1, now: NOW })).rejects.toThrow("source unavailable");
+    await expect(loadPublicRegistrationOpportunityPage(client, { limit: 1.5, now: NOW })).rejects.toThrow("pagination");
+    await expect(loadPublicRegistrationOpportunityPage(client, { limit: 101, now: NOW })).rejects.toThrow("pagination");
+  });
+
+  it("queries an empty explicit action selection without widening the joinable scope", async () => {
+    const { client, chain } = createSupabase([]);
+    await expect(loadJoinableActions(client, { limit: 10, userId: null, actionIds: [], now: NOW })).resolves.toEqual([]);
+    expect(chain.eq).toHaveBeenCalledWith("id", "00000000-0000-0000-0000-000000000000");
   });
 });
