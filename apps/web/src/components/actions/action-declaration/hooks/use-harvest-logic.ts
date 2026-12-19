@@ -1,3 +1,4 @@
+import { getDraftCollectionTotal } from "../collection-draft";
 import type { ActionMegotsCondition } from "@/lib/actions/types";
 import {
   MAX_CIGARETTE_BUTTS_COUNT,
@@ -134,19 +135,6 @@ function readParticipantCount(rawValue: string): number | null {
   if (rawValue.trim() === "") return null;
   const value = Number(rawValue);
   return Number.isInteger(value) && value >= 0 ? value : null;
-}
-
-function readValidComparisonNumber(
-  rawValue: string,
-  min: number,
-  max: number,
-): number | null {
-  if (rawValue.trim() === "") {
-    return null;
-  }
-
-  const parsed = Number(rawValue);
-  return Number.isFinite(parsed) && parsed >= min && parsed <= max ? parsed : null;
 }
 
 function readValidCount(rawValue: string): number | null {
@@ -348,7 +336,7 @@ function deriveHarvestMetrics(
     collectionReferences,
     contextualCollectionReferences,
   );
-  const wasteKg = readValidComparisonNumber(form.wasteKg, 0, ACTION_MEASUREMENT_MAX_KG);
+  const wasteKg = getDraftCollectionTotal(form.collectionDeclaration, form);
   const childrenCount = readParticipantCount(form.childrenCount);
   const adultCount = readParticipantCount(form.adultCount);
   const retiredCount = readParticipantCount(form.retiredCount);

@@ -81,6 +81,12 @@ export function hasDocumentedSorting(metadata: ReturnType<typeof extractActionMe
   const breakdown = canonicalBreakdown(metadata);
   if (!breakdown) return false;
 
+  const declaration = breakdown.collectionDeclaration;
+  if (declaration?.mode === "detailed") {
+    const values = Object.entries(declaration.detailedKg)
+      .filter(([key, value]) => key !== "mixed_residual" && isFiniteNonNegative(value) && value > 0);
+    return values.length >= 2;
+  }
   const values = [
     breakdown.recyclablesKg,
     breakdown.glassKg,

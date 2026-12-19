@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, Search, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { COLLECTION_MATERIALS, type CollectionMaterial } from "@/lib/waste/collection-declaration";
 import {
   ACTION_MEASUREMENT_MAX_KG,
   ACTION_WASTE_CHARACTERIZATION_CATEGORIES,
@@ -15,7 +16,7 @@ import {
 } from "@/lib/waste";
 
 export type WasteCharacterizationFormValues = Partial<
-  Record<ActionWasteCharacterizationSlug, string>
+  Record<CollectionMaterial, string>
 >;
 
 type WasteCharacterizationSelectorProps = {
@@ -24,6 +25,7 @@ type WasteCharacterizationSelectorProps = {
   onCharacterizationChange: (value: WasteCharacterizationFormValues) => void;
   error?: string;
   idPrefix?: string;
+  detailed?: boolean;
 };
 
 const inputClass = "h-10 w-28 rounded-lg border border-slate-200 bg-white px-2.5 text-right text-sm font-bold text-slate-900 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15";
@@ -44,22 +46,25 @@ export function WasteCharacterizationSelector({
   onCharacterizationChange,
   error,
   idPrefix = "harvest-waste-characterization",
+  detailed = false,
 }: WasteCharacterizationSelectorProps) {
-  const selected = new Set(
-    Object.keys(characterizationKg).filter(isKnownCharacterizationSlug),
-  );
-  const [open, setOpen] = useState(() => selected.size > 0 || Object.keys(characterizationKg).length > 0);
+  const selected = new Set(Object.keys(characterizationKg));
+  const categories = detailed ? COLLECTION_MATERIALS.map(([slug, label]) => {
+    const existing = ACTION_WASTE_CHARACTERIZATION_CATEGORIES.find((item) => item.slug === slug);
+    return { slug, label, examples: existing?.examples ?? "Masse séparée, sans double comptage", icon: existing?.icon ?? "◇", safetyNote: existing?.safetyNote };
+  }) : ACTION_WASTE_CHARACTERIZATION_CATEGORIES;
+  const [open, setOpen] = useState(() => detailed || selected.size > 0 || Object.keys(characterizationKg).length > 0);
   const [query, setQuery] = useState("");
   const normalizedQuery = query.trim().toLocaleLowerCase("fr-FR");
 
   const visibleCategories = useMemo(
-    () => ACTION_WASTE_CHARACTERIZATION_CATEGORIES.filter((category) => {
+    () => categories.filter((category) => {
       if (!normalizedQuery) return true;
       return `${category.label} ${category.examples}`
         .toLocaleLowerCase("fr-FR")
         .includes(normalizedQuery);
     }),
-    [normalizedQuery],
+    [normalizedQuery, categories],
   );
 
   const parsedCharacterization = Object.fromEntries(
@@ -68,14 +73,16 @@ export function WasteCharacterizationSelector({
       return value === null ? [] : [[slug, value]];
     }),
   );
-  const characterizedTotalKg = sumActionWasteCharacterizationKg(parsedCharacterization);
+  const characterizedTotalKg = detailed
+    ? Object.values(characterizationKg).map(parseFormKg).filter((value): value is number => value !== null).reduce<number | null>((sum, value) => (sum ?? 0) + value, null)
+    : sumActionWasteCharacterizationKg(parsedCharacterization);
   const coherence = compareWasteCharacterizationToTotal(totalWasteKg, parsedCharacterization);
 
-  function toggleCategory(slug: ActionWasteCharacterizationSlug) {
+  function toggleCategory(slug: CollectionMaterial) {
     const isSelected = selected.has(slug);
     if (isSelected) {
       const currentValue = characterizationKg[slug]?.trim() ?? "";
-      if (currentValue && typeof window !== "undefined" && !window.confirm(`Supprimer la masse caractérisée pour « ${getActionWasteCharacterizationCategory(slug).labels.fr} » ?`)) {
+      if (currentValue && typeof window !== "undefined" && !window.confirm(`Supprimer la masse caractérisée pour « ${categories.find((item) => item.slug === slug)?.label ?? slug} » ?`)) {
         return;
       }
       const next = { ...characterizationKg };
@@ -87,7 +94,7 @@ export function WasteCharacterizationSelector({
     onCharacterizationChange({ ...characterizationKg, [slug]: "" });
   }
 
-  function updateMass(slug: ActionWasteCharacterizationSlug, value: string) {
+  function updateMass(slug: CollectionMaterial, value: string) {
     onCharacterizationChange({ ...characterizationKg, [slug]: value });
   }
 
@@ -103,7 +110,7 @@ export function WasteCharacterizationSelector({
             className="h-4 w-4 accent-emerald-600"
             aria-controls={`${idPrefix}-panel`}
           />
-          Caractériser les déchets (facultatif)
+          {detailed ? "Ventilation par matière" : "Caractériser les déchets (facultatif)"}
         </label>
         <button
           type="button"
@@ -136,7 +143,7 @@ export function WasteCharacterizationSelector({
             {visibleCategories.map((category) => {
               const isSelected = selected.has(category.slug);
               const mass = characterizationKg[category.slug] ?? "";
-              const definition = getActionWasteCharacterizationCategory(category.slug);
+              const definition = isKnownCharacterizationSlug(category.slug) ? getActionWasteCharacterizationCategory(category.slug) : null;
               return (
                 <div key={category.slug} className={cn("rounded-xl border px-3 py-2.5", isSelected ? "border-emerald-300 bg-emerald-50/70" : "border-slate-200 bg-white")}>
                   <div className="flex items-center gap-2.5">
@@ -172,7 +179,7 @@ export function WasteCharacterizationSelector({
                       </label>
                     ) : null}
                   </div>
-                  {isSelected && (category.safetyNote || definition.pickupPolicy === "no_pickup") ? (
+                  {isSelected && (category.safetyNote || definition?.pickupPolicy === "no_pickup") ? (
                     <p className="mt-2 flex items-start gap-1.5 pl-7 text-xs font-medium text-amber-800">
                       <ShieldAlert size={13} className="mt-0.5 shrink-0" />
                       {category.safetyNote ?? "Consigne de sécurité à vérifier avant collecte."}

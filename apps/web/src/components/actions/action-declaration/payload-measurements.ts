@@ -1,3 +1,5 @@
+import { projectCollectionBreakdown } from "@/lib/waste/collection-declaration";
+import { collectionDraftToDeclaration, getDraftCollectionTotal } from "./collection-draft";
 import type { CreateActionPayload } from "../../../lib/actions/types";
 import type { ActionMegotsCondition } from "../../../lib/actions/types";
 import {
@@ -133,7 +135,7 @@ export function buildCreateActionPayloadMeasurementFields(
       ? toOptionalNumber(form.volunteersCount)
       : toOptionalNumber(form.volunteersCount) ?? parts.volunteerParticipation.participantsCount ?? 1;
   return {
-    wasteKg: toOptionalNumber(form.wasteKg) ?? null,
+    wasteKg: getDraftCollectionTotal(form.collectionDeclaration, form),
     cigaretteButtsMeasurements: parts.rawCigaretteButtsMeasurements,
     cigaretteButtsLots: parts.rawCigaretteButtsMeasurements.cigaretteButtsLots,
     cigaretteButtsMassKg: enteredMegotsKg,
@@ -160,11 +162,17 @@ export function buildCreateActionPayloadMeasurementFields(
     actionTimezone: form.actionTimezone.trim() || null,
     wasteMeasurementMethod: form.wasteMeasurementMethod || undefined,
     wasteBreakdown: {
-      recyclablesKg: toOptionalNumber(form.wasteRecyclablesKg) ?? null,
-      glassKg: toOptionalNumber(form.wasteGlassKg) ?? null,
-      householdWasteKg: toOptionalNumber(form.wasteHouseholdKg) ?? null,
-      otherWasteKg: toOptionalNumber(form.wasteOtherKg) ?? null,
-      characterizationKg: resolveWasteCharacterization(form),
+      ...(form.collectionDeclaration ? (() => {
+        const collectionDeclaration = collectionDraftToDeclaration(form.collectionDeclaration, form);
+        return { ...projectCollectionBreakdown(collectionDeclaration), collectionDeclaration };
+      })() : {}),
+      ...(!form.collectionDeclaration ? {
+        recyclablesKg: toOptionalNumber(form.wasteRecyclablesKg) ?? null,
+        glassKg: toOptionalNumber(form.wasteGlassKg) ?? null,
+        householdWasteKg: toOptionalNumber(form.wasteHouseholdKg) ?? null,
+        otherWasteKg: toOptionalNumber(form.wasteOtherKg) ?? null,
+        characterizationKg: resolveWasteCharacterization(form),
+      } : {}),
       unusualObjects: form.wasteUnusualObjects.trim() || null,
       specialHandlingWaste: form.wasteSpecialHandlingWaste.trim() || null,
     },

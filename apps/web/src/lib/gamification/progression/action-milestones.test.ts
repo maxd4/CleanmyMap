@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { extractActionMetadataFromNotes } from "@/lib/actions/metadata";
+import { UNKNOWN_COLLECTION_ROUTING } from "@/lib/waste/collection-declaration";
 import { appendActionMetadataToNotes } from "@/lib/actions/metadata";
 import type { ActionFormalitiesWorkflowState } from "@/lib/actions/formalities/workflow";
 import type { ActionRow } from "./progression-types";
 import {
+  hasDocumentedSorting,
   actionMilestoneSourceId,
   assessActionMilestones,
 } from "./action-milestones";
@@ -308,5 +311,19 @@ describe("CURRENT action one-shot milestones", () => {
         },
       })).get("formalites_preparees")?.qualified).toBe(false);
     }
+  });
+});
+
+describe("documented collection sorting", () => {
+  it("recognizes detailed separated materials without counting the remainder", () => {
+    const metadata = extractActionMetadataFromNotes(appendActionMetadataToNotes("Action", {
+      wasteBreakdown: { collectionDeclaration: {
+        version: 1, mode: "detailed", simpleKg: {}, detailedKg: { plastic: 1, glass: 2 },
+        remainderKg: 4, specialKg: null, wasteRouting: UNKNOWN_COLLECTION_ROUTING, buttsRouting: UNKNOWN_COLLECTION_ROUTING,
+      } },
+    }));
+    expect(hasDocumentedSorting(metadata)).toBe(true);
+    metadata.wasteBreakdown!.collectionDeclaration!.detailedKg = { plastic: 1, mixed_residual: 4 };
+    expect(hasDocumentedSorting(metadata)).toBe(false);
   });
 });

@@ -1,3 +1,4 @@
+import { validateCollectionDeclaration } from "@/lib/waste/collection-declaration";
 import { z } from "zod";
 import type { CreateActionPayload } from "./types";
 import { actionMeasurementSchemaFields } from "@/lib/validation/action-measurements";
@@ -113,6 +114,8 @@ export function getActionMeasurementValidationIssues(
     }
   }
 
+  const collectionMessage = validateCollectionDeclaration(payload.wasteBreakdown?.collectionDeclaration, payload.wasteBreakdown, payload.wasteKg);
+  if (collectionMessage) issues.set("collection", { field: "wasteKg", message: collectionMessage });
   const coherence = compareWasteCharacterizationToTotal(
     payload.wasteKg,
     payload.wasteBreakdown?.characterizationKg,

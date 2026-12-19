@@ -1,3 +1,4 @@
+import { hydrateCollectionDraft } from "../collection-draft";
 import type { ActionEditorRecord } from "@/lib/actions/http";
 import { resolveRouteTargetDistance } from "@/lib/actions/route-target-distance";
 import {
@@ -38,6 +39,7 @@ function toFormNumber(value: unknown): string {
 function clearPostActionMeasurements(form: FormState): void {
   form.wasteKg = "";
   form.wasteMeasurementMethod = "";
+  form.collectionDeclaration = null;
   form.wasteRecyclablesKg = "";
   form.wasteGlassKg = "";
   form.wasteHouseholdKg = "";
@@ -203,13 +205,14 @@ function buildWasteFields(
 ): Partial<FormState> {
   const storedCharacterization = normalizeActionWasteCharacterization(storedBreakdown.characterizationKg);
   return {
+    collectionDeclaration: hydrateCollectionWithPrice(storedBreakdown.collectionDeclaration, preparedForm.collectionDeclaration),
     wasteKg: action.wasteKg === null ? "" : String(action.wasteKg),
     ...buildCigaretteFields(preparedForm, action, storedBreakdown),
     wasteMeasurementMethod:
       action.wasteMeasurementMethod ?? preparedForm.wasteMeasurementMethod,
-    wasteRecyclablesKg: toFormNumber(storedBreakdown.recyclablesKg),
-    wasteGlassKg: toFormNumber(storedBreakdown.glassKg),
-    wasteHouseholdKg: toFormNumber(storedBreakdown.householdWasteKg),
+    wasteRecyclablesKg: toFormNumber(readSimpleCollectionMass(storedBreakdown, "recyclablesKg")),
+    wasteGlassKg: toFormNumber(readSimpleCollectionMass(storedBreakdown, "glassKg")),
+    wasteHouseholdKg: toFormNumber(readSimpleCollectionMass(storedBreakdown, "householdWasteKg")),
     wasteOtherKg: toFormNumber(storedBreakdown.otherWasteKg),
     wasteCharacterizationKg: Object.fromEntries(
       ACTION_WASTE_CHARACTERIZATION_SLUGS.flatMap((slug) => {
@@ -288,4 +291,18 @@ export function buildActionDeclarationHydration(
     registrationStatuses: action.registrationStatuses ?? [],
     confirmedParticipantAccounts: action.confirmedParticipantAccounts ?? [],
   };
+}
+
+function readSimpleCollectionMass(breakdown: Record<string, unknown>, key: string): unknown {
+  const declaration = breakdown.collectionDeclaration;
+  if (declaration && typeof declaration === "object" && "simpleKg" in declaration &&
+      declaration.simpleKg && typeof declaration.simpleKg === "object") {
+    return (declaration.simpleKg as Record<string, unknown>)[key];
+  }
+  return breakdown[key];
+}
+
+function hydrateCollectionWithPrice(value: unknown, current: FormState["collectionDeclaration"]) {
+  const draft = hydrateCollectionDraft(value);
+  return draft && current?.privatePrice?.loaded ? { ...draft, privatePrice: current.privatePrice } : draft;
 }

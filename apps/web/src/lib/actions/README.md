@@ -128,3 +128,20 @@ et notifie après une nouvelle écriture. Le handler rafraîchit ensuite
 les dépendants impact/progression et écrit l'audit de modération.
 Vérifier les contraintes/triggers/RPC, les autres voies et les reprises :
 ces références ne prouvent pas une transaction globale des effets externes.
+
+## Déclaration des résultats de collecte
+
+Le contrat `collectionDeclaration` version 1 est porté par
+`lib/waste/collection-declaration.ts`. Le formulaire conserve les brouillons
+simple et détaillé. Seul le mode actif contribue au total hors mégots. Les
+masses simples sont explicites, zéro compris. Le mode détaillé exige un reliquat
+explicite, égal à zéro lorsque la ventilation est exhaustive. Les déchets
+particuliers admissibles sont saisis séparément et restent hors classification
+automatique. La validation serveur vérifie le total et les projections historiques.
+
+Les orientations des déchets et des mégots sont indépendantes. Une orientation
+prévue, une réalisation déclarée et un traitement documenté sont distincts.
+L'orientation ne prouve aucune incorporation de matière. Le prix des mégots
+reste dans le stockage privé accessible aux responsables autorisés par
+`action_collection_private_price` ; il ne fait pas partie des métadonnées
+publiques. Les mesures historiques de mégots et leurs provenances restent lisibles.

@@ -12,6 +12,7 @@ import { MAX_CIGARETTE_BUTTS_COUNT } from "@/lib/waste/cigarette-butts";
 function buildValidCompleteDeclaration() {
   return {
     ...createInitialFormState("Alex", "action"),
+    collectionDeclaration: null, // Historical scalar measurement contract.
     organizerType: "association" as const,
     associationName: "Association locale",
     actionDate: "2026-10-09",
@@ -249,6 +250,9 @@ describe("action declaration submission model", () => {
     form.actionDate = "2026-10-09";
     form.locationLabel = "Quai nord";
     form.wasteKg = "0";
+    form.wasteRecyclablesKg = "0";
+    form.wasteGlassKg = "0";
+    form.wasteHouseholdKg = "0";
 
     const payload = buildCreateActionPayload({
       form,

@@ -1,24 +1,28 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState } from "react";
-import { Trash2, ChevronDown } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { createCollectionDraft, type CollectionDraft } from "../collection-draft";
+import { getDraftCollectionTotal } from "../collection-draft";
+import { CollectionRoutingEditor } from "../ui/collection-routing-editor";
+import { Trash2 } from "lucide-react";
+
 import type { FormState } from "../model";
 import type { ValidationIssue } from "../model";
 import {
   WasteCharacterizationSelector,
-  type WasteCharacterizationFormValues,
+
 } from "@/components/waste/waste-characterization-selector";
 import {
   ACTION_WASTE_MASS_RESOLUTION_KG,
   ACTION_MEASUREMENT_MAX_KG,
-  compareWasteBreakdownToTotal,
+
   type ActionWasteMeasurementMethod,
 } from "@/lib/waste";
 import { HarvestComparisonTrend, TrashBinGauge } from "../ui/harvest-gauges";
 import type { HarvestReferenceStatus } from "../utils/harvest-utils";
 
 type HarvestWasteSectionProps = {
+  collectionDraft?: CollectionDraft | null;
+  onCollectionDraftChange?: (draft: CollectionDraft) => void;
   wasteKg: string;
   onWasteKgChange: (value: string) => void;
   // Tri détaillé
@@ -50,54 +54,11 @@ type HarvestWasteSectionProps = {
 };
 
 const triInputCls = "w-full h-10 appearance-none rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 placeholder:text-slate-600 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
-const useDisclosureLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
-
 function HarvestWasteHeader() {
-  return (
-    <div className="flex items-center gap-2">
-      <div className="flex items-center gap-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100">
-          <Trash2 size={18} className="text-emerald-700" />
-        </div>
-        <div>
-          <h3 className="text-base font-black tracking-tight text-slate-950">Déchets collectés</h3>
-          <p className="text-xs text-slate-500">Masse totale hors mégots</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function WastePrimaryMeasurement({
-  value,
-  method,
-  hidden,
-  onChange,
-}: { value: string; method: ActionWasteMeasurementMethod | ""; hidden: boolean; onChange: (value: string) => void }) {
-  if (hidden) return null;
-  const visuallyEstimated = method === "estimation_visuelle";
-  const measurementLabel = visuallyEstimated ? "Masse estimée visuellement" : "Masse collectée";
-  return (
-    <label className="block min-w-0 space-y-2 px-1 py-2 sm:px-3">
-      <span className="block text-sm font-bold text-emerald-950">{measurementLabel}</span>
-      <div className="flex items-center rounded-xl border border-emerald-300 bg-white px-3 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/15">
-        <input
-          id="harvest-waste-kg"
-          type="number"
-          inputMode="decimal"
-          min="0"
-          max={ACTION_MEASUREMENT_MAX_KG}
-          step={ACTION_WASTE_MASS_RESOLUTION_KG}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          aria-label={`${measurementLabel} en kilogrammes`}
-          placeholder="0"
-          className="min-w-0 flex-1 appearance-none !bg-white py-3 text-3xl font-black tracking-tight !text-emerald-950 outline-none sm:text-4xl [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-        />
-        <span className="text-lg font-bold text-emerald-800">kg</span>
-      </div>
-    </label>
-  );
+  return <div className="flex items-center gap-2">
+    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100"><Trash2 size={18} className="text-emerald-700" /></div>
+    <div><h3 className="text-base font-black text-slate-950">Déchets collectés</h3><p className="text-xs text-slate-500">Masse totale hors mégots</p></div>
+  </div>;
 }
 
 export function WasteMeasurementMethod({
@@ -119,175 +80,77 @@ export function WasteMeasurementMethod({
   );
 }
 
-export function HarvestWasteSection({
-  wasteKg,
-  onWasteKgChange,
-  wasteMeasurementMethod,
-  wasteRecyclablesKg,
-  wasteGlassKg,
-  wasteHouseholdKg,
-  wasteOtherKg,
-  wasteCharacterizationKg = {},
-  wasteUnusualObjects,
-  wasteSpecialHandlingWaste,
-  onMeasurementMethodChange,
-  notes,
-  onTriChange,
-  hidePrimaryMeasurement = false,
-  wasteCurrentPerVolunteer,
-  wasteBenchmarkPerVolunteer,
-  wasteBenchmarkSourceCount = 0,
-  wasteReferenceStatus = wasteBenchmarkPerVolunteer === null || wasteBenchmarkPerVolunteer === undefined ? "unavailable" : "available",
-  wasteDeltaPercent = null,
-  wasteOperationalUnits = null,
-  wasteReferenceUnitLabel = "collecteur",
-  wasteReferenceLabel = "Moyenne historique par participant",
-  validationIssues,
-}: HarvestWasteSectionProps) {
-  const [legacyTriOpen, setLegacyTriOpen] = useState(false);
-  const hasTriValidationIssues = validationIssues.some((issue) =>
-    issue.field === "wasteRecyclablesKg" ||
-    issue.field === "wasteGlassKg" ||
-    issue.field === "wasteHouseholdKg" ||
-    issue.field === "wasteOtherKg",
-  );
-
-  useDisclosureLayoutEffect(() => {
-    if (hasTriValidationIssues) setLegacyTriOpen(true);
-  }, [hasTriValidationIssues, validationIssues]);
-
-  const parseKg = (value: string): number | null => {
-    const parsed = Number(value);
-    return value.trim().length > 0 && Number.isFinite(parsed) && parsed >= 0
-      ? parsed
-      : null;
+export function HarvestWasteSection(props: HarvestWasteSectionProps) {
+  const { collectionDraft: draft = null, onCollectionDraftChange, wasteKg, wasteRecyclablesKg,
+    wasteGlassKg, wasteHouseholdKg, wasteMeasurementMethod, onMeasurementMethodChange,
+    wasteUnusualObjects, wasteSpecialHandlingWaste, notes, onTriChange, validationIssues,
+    wasteCurrentPerVolunteer, wasteBenchmarkPerVolunteer, wasteBenchmarkSourceCount = 0,
+    wasteReferenceStatus, wasteDeltaPercent = null, wasteOperationalUnits = null,
+    wasteReferenceUnitLabel = "collecteur", wasteReferenceLabel = "Moyenne historique par participant" } = props;
+  const total = getDraftCollectionTotal(draft, { wasteKg, wasteRecyclablesKg, wasteGlassKg, wasteHouseholdKg });
+  const updateDraft = (patch: Partial<CollectionDraft>) => {
+    if (draft) onCollectionDraftChange?.({ ...draft, ...patch });
   };
-  const coherence = compareWasteBreakdownToTotal(parseKg(wasteKg), {
-    recyclablesKg: parseKg(wasteRecyclablesKg),
-    glassKg: parseKg(wasteGlassKg),
-    householdWasteKg: parseKg(wasteHouseholdKg),
-    otherWasteKg: parseKg(wasteOtherKg),
-  });
-  return (
-    <section className="flex h-full min-w-0 flex-col space-y-4 rounded-3xl border border-emerald-100 bg-gradient-to-b from-white to-emerald-50/30 p-4 shadow-[0_12px_32px_-24px_rgba(5,150,105,0.55)] sm:p-5">
-      <HarvestWasteHeader />
-      <WasteMeasurementMethod value={wasteMeasurementMethod} onChange={onMeasurementMethodChange} />
-      <div className="grid items-center gap-4 sm:grid-cols-2">
-        <TrashBinGauge
-          value={parseKg(wasteKg)}
-          currentPerVolunteer={wasteCurrentPerVolunteer}
-          benchmarkPerVolunteer={wasteBenchmarkPerVolunteer}
-          benchmarkSourceCount={wasteBenchmarkSourceCount}
-          referenceStatus={wasteReferenceStatus}
-          currentTotal={parseKg(wasteKg)}
-          currentUnitDenominator={wasteOperationalUnits}
-          referenceUnitLabel={wasteReferenceUnitLabel}
-          referenceLabel={wasteReferenceLabel}
-        />
-        <div className="min-w-0">
-          <WastePrimaryMeasurement value={wasteKg} method={wasteMeasurementMethod} hidden={hidePrimaryMeasurement} onChange={onWasteKgChange} />
-          <HarvestComparisonTrend
-            currentPerVolunteer={wasteCurrentPerVolunteer}
-            benchmarkPerVolunteer={wasteBenchmarkPerVolunteer}
-            deltaPercent={wasteDeltaPercent ?? null}
-            benchmarkSourceCount={wasteBenchmarkSourceCount ?? 0}
-            testId="waste-comparison-trend"
-            unitLabel={`par ${wasteReferenceUnitLabel}`}
-            comparisonLabel={wasteReferenceLabel === "Moyenne contextuelle pondérée"
-              ? "moyenne contextuelle pondérée"
-              : "moyenne"}
-          />
-        </div>
-      </div>
-      <WasteCharacterizationSelector
-        characterizationKg={wasteCharacterizationKg as WasteCharacterizationFormValues}
-        totalWasteKg={parseKg(wasteKg)}
-        onCharacterizationChange={(value) => onTriChange("wasteCharacterizationKg", value as FormState["wasteCharacterizationKg"])}
-        error={validationIssues.find((issue) => issue.field === "wasteCharacterizationKg")?.message}
-      />
-
-      {/* Historical four-field ventilation remains available for old records. */}
-      <div className="border-t border-slate-100 pt-4">
-        <button
-          type="button"
-          onClick={() => setLegacyTriOpen((v) => !v)}
-          aria-expanded={legacyTriOpen}
-          aria-controls={legacyTriOpen ? "harvest-waste-tri-details" : undefined}
-          className="flex w-full items-center justify-between gap-2 text-xs font-semibold text-slate-500 hover:text-slate-700 transition-colors"
-        >
-          <span>Ventilation historique</span>
-          <ChevronDown size={14} className={cn("transition-transform", legacyTriOpen && "rotate-180")} />
-        </button>
-
-        {legacyTriOpen && (
-          <div id="harvest-waste-tri-details" className="mt-4 space-y-4 animate-in fade-in slide-in-from-top-1 duration-200">
-            {coherence.status === "warning" ? (
-              <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800">
-                Ventilation historique et total diffèrent. Vérifiez les valeurs.
-              </p>
-            ) : null}
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { key: "wasteRecyclablesKg" as const, id: "harvest-waste-recyclables-kg", label: "Recyclables (kg)", value: wasteRecyclablesKg },
-                { key: "wasteGlassKg" as const,       id: "harvest-waste-glass-kg", label: "Verre (kg)",       value: wasteGlassKg },
-                { key: "wasteHouseholdKg" as const,   id: "harvest-waste-household-kg", label: "Déchets ménagers (kg)", value: wasteHouseholdKg },
-                { key: "wasteOtherKg" as const,       id: "harvest-waste-other-kg", label: "Autres déchets (kg)", value: wasteOtherKg },
-              ].map(({ key, id, label, value }) => (
-                <label key={key} className="block space-y-1">
-                  <span className="text-xs font-medium text-slate-600">{label}</span>
-                  <input
-                    id={id}
-                    type="number"
-                    min="0"
-                    step={ACTION_WASTE_MASS_RESOLUTION_KG}
-                    max={ACTION_MEASUREMENT_MAX_KG}
-                    placeholder="0"
-                    className={triInputCls}
-                    value={value}
-                    onChange={(e) => onTriChange(key, e.target.value)}
-                  />
-                </label>
-              ))}
-            </div>
-
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-600">Objets insolites (facultatif)</span>
-              <textarea
-                rows={2}
-                maxLength={2000}
-                placeholder="Ex. objet trouvé ou volume inhabituel"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15 resize-none"
-                value={wasteUnusualObjects}
-                onChange={(e) => onTriChange("wasteUnusualObjects", e.target.value)}
-              />
+  const massFields = [
+    ["wasteRecyclablesKg", "Recyclables hors verre", wasteRecyclablesKg, "harvest-waste-recyclables-kg"],
+    ["wasteGlassKg", "Verre", wasteGlassKg, "harvest-waste-glass-kg"],
+    ["wasteHouseholdKg", "Ordures ménagères résiduelles", wasteHouseholdKg, "harvest-waste-household-kg"],
+  ] as const;
+  return <section className="min-w-0 space-y-4 rounded-3xl border border-emerald-100 bg-white p-4 sm:p-5">
+    <HarvestWasteHeader />
+    <div className="grid items-start gap-5 md:grid-cols-2">
+      <div className="min-w-0 space-y-4">
+        <WasteMeasurementMethod value={wasteMeasurementMethod} onChange={onMeasurementMethodChange} />
+        {draft ? <>
+          <fieldset className="space-y-2"><legend className="text-sm font-bold">Mode de déclaration</legend>
+            {([["simple", "Simple"], ["detailed", "Caractérisation détaillée"]] as const).map(([mode, label]) =>
+              <label key={mode} className="mr-3 inline-flex items-center gap-1 text-sm">
+                <input type="radio" name="waste-mode" value={mode} checked={draft.mode === mode} onChange={() => updateDraft({ mode })} />{label}
+              </label>)}
+          </fieldset>
+          {draft.mode === "simple" ? massFields.map(([key, label, value, id]) =>
+            <label key={key} className="block space-y-1"><span className="text-sm font-semibold">{label} (kg) *</span>
+              <input id={id} type="number" min="0" max={ACTION_MEASUREMENT_MAX_KG} step={ACTION_WASTE_MASS_RESOLUTION_KG}
+                value={value} onChange={e => onTriChange(key, e.target.value)} className={triInputCls} required />
+            </label>) : <>
+            <p className="text-xs text-slate-600">Ventilez les matières sans double comptage. Cette liste s’inspire des caractérisations de terrain.</p>
+            <WasteCharacterizationSelector detailed characterizationKg={draft.detailedKg} totalWasteKg={null}
+              onCharacterizationChange={detailedKg => updateDraft({ detailedKg })}
+              error={validationIssues.find(issue => issue.field === "wasteCharacterizationKg")?.message} />
+            <label className="block space-y-1"><span className="text-sm font-semibold">Reliquat non caractérisé (kg) *</span>
+              <input type="number" min="0" max={ACTION_MEASUREMENT_MAX_KG} step={ACTION_WASTE_MASS_RESOLUTION_KG}
+                value={draft.remainderKg} onChange={e => updateDraft({ remainderKg: e.target.value })} className={triInputCls} required />
+              <span className="text-xs text-slate-600">Saisissez 0 si la ventilation est exhaustive.</span>
             </label>
-
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-slate-600">Filière ou point spécialisé (facultatif)</span>
-              <textarea
-                rows={2}
-                maxLength={2000}
-                placeholder="Ex. pile, seringue, DEEE ou objet à orienter"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15 resize-none"
-                value={wasteSpecialHandlingWaste}
-                onChange={(e) => onTriChange("wasteSpecialHandlingWaste", e.target.value)}
-              />
-            </label>
-
-          </div>
-        )}
+          </>}
+          <label className="block space-y-1"><span className="text-sm font-semibold">Déchets particuliers admissibles (kg, facultatif)</span>
+            <input type="number" min="0" max={ACTION_MEASUREMENT_MAX_KG} step={ACTION_WASTE_MASS_RESOLUTION_KG}
+              value={draft.specialKg} onChange={e => updateDraft({ specialKg: e.target.value })} className={triInputCls} />
+          </label>
+        </> : <div className="space-y-2"><p className="text-sm text-slate-600">Mesure historique conservée · {total === null ? "inconnue" : `${total} kg`}</p>
+          <button type="button" className="text-sm font-semibold text-emerald-700" onClick={() => onCollectionDraftChange?.(createCollectionDraft())}>Commencer une nouvelle ventilation</button></div>}
+        <label className="block space-y-1"><span className="text-xs font-semibold">Objets insolites</span>
+          <textarea value={wasteUnusualObjects} maxLength={2000} onChange={e => onTriChange("wasteUnusualObjects", e.target.value)} className={triInputCls} /></label>
+        <label className="block space-y-1"><span className="text-xs font-semibold">Déchets particuliers et filière spécialisée</span>
+          <textarea value={wasteSpecialHandlingWaste} maxLength={2000} onChange={e => onTriChange("wasteSpecialHandlingWaste", e.target.value)} className={triInputCls} /></label>
+        <label className="block space-y-1"><span className="text-xs font-semibold">Notes générales</span>
+          <textarea value={notes} onChange={e => onTriChange("notes", e.target.value)} className={triInputCls} /></label>
+        {draft && <CollectionRoutingEditor label="Orientation des déchets" value={draft.wasteRouting}
+          onChange={wasteRouting => updateDraft({ wasteRouting })} />}
       </div>
-
-      <label className="block space-y-1">
-        <span className="text-xs font-medium text-slate-500">Notes générales sur la collecte</span>
-        <textarea
-          rows={3}
-          placeholder="Observations, contexte particulier, difficultés rencontrées…"
-          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-600 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/15 resize-none"
-          value={notes}
-          onChange={(e) => onTriChange("notes", e.target.value)}
-        />
-      </label>
-    </section>
-  );
+      <div className="min-w-0 space-y-3">
+        <label className="block space-y-1"><span className="text-sm font-bold">Total hors mégots (kg)</span>
+          <input id="harvest-waste-kg" readOnly value={total ?? ""} placeholder="À compléter" className={triInputCls} /></label>
+        <TrashBinGauge value={total} currentPerVolunteer={wasteCurrentPerVolunteer}
+          benchmarkPerVolunteer={wasteBenchmarkPerVolunteer} benchmarkSourceCount={wasteBenchmarkSourceCount}
+          referenceStatus={wasteReferenceStatus ?? (wasteBenchmarkPerVolunteer === null ? "unavailable" : "available")}
+          currentTotal={total} currentUnitDenominator={wasteOperationalUnits}
+          referenceUnitLabel={wasteReferenceUnitLabel} referenceLabel={wasteReferenceLabel} />
+        <HarvestComparisonTrend currentPerVolunteer={wasteCurrentPerVolunteer}
+          benchmarkPerVolunteer={wasteBenchmarkPerVolunteer} deltaPercent={wasteDeltaPercent}
+          benchmarkSourceCount={wasteBenchmarkSourceCount} testId="waste-comparison-trend"
+          unitLabel={`par ${wasteReferenceUnitLabel}`} comparisonLabel="moyenne" />
+      </div>
+    </div>
+  </section>;
 }

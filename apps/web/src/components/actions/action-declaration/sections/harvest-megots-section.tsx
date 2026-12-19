@@ -1,5 +1,11 @@
 "use client";
 
+import { CollectionPrivatePrice } from "../ui/collection-private-price";
+
+
+import type { CollectionDraft } from "../collection-draft";
+import { CollectionRoutingEditor } from "../ui/collection-routing-editor";
+
 import { Cigarette, Droplet, Droplets } from "lucide-react";
 import type { ActionMegotsCondition } from "@/lib/actions/types";
 import { MAX_CIGARETTE_BUTTS_COUNT } from "@/lib/waste/cigarette-butts";
@@ -38,6 +44,8 @@ function MegotsHeader() {
 }
 
 type HarvestMegotsSectionProps = {
+  collectionDraft?: CollectionDraft | null;
+  onCollectionDraftChange?: (draft: CollectionDraft) => void;
   wasteMegotsKg: string;
   cigaretteButtsVolumeLiters: string;
   wasteMegotsCondition: ActionMegotsCondition | "";
@@ -244,6 +252,7 @@ function MegotsLotEditor({
 }
 
 export function HarvestMegotsSection({
+  collectionDraft, onCollectionDraftChange,
   wasteMegotsKg,
   cigaretteButtsVolumeLiters,
   wasteMegotsCondition,
@@ -279,25 +288,7 @@ export function HarvestMegotsSection({
 }: HarvestMegotsSectionProps) {
   const scalarFieldsReadOnly = hidePrimaryMeasurements || megotsLots !== null;
 
-  return (
-    <section className="flex h-full min-w-0 flex-col space-y-4 rounded-3xl border border-blue-100 bg-gradient-to-b from-white to-blue-50/30 p-4 shadow-[0_12px_32px_-24px_rgba(37,99,235,0.55)] sm:p-5">
-      <MegotsHeader />
-      <MegotsConditionSelector value={wasteMegotsCondition} onChange={onMegotsConditionChange} error={conditionError} />
-      {megotsLots !== null && megotsLots.some((lot) => lot.historical) ? <p className="text-xs text-slate-600">L’état choisi s’applique aux nouveaux lots. Les états historiques restent inchangés.</p> : null}
-      <div className="grid items-center gap-4 sm:grid-cols-2">
-        <DropletGauge
-          value={megotsCount}
-          currentPerVolunteer={megotsCurrentPerVolunteer}
-          benchmarkPerVolunteer={megotsBenchmarkPerVolunteer}
-          benchmarkSourceCount={megotsBenchmarkSourceCount}
-          referenceStatus={megotsReferenceStatus}
-          currentTotal={megotsCount}
-          currentUnitDenominator={megotsOperationalUnits}
-          referenceUnitLabel={megotsReferenceUnitLabel}
-          referenceLabel={megotsReferenceLabel}
-        />
-        <div className="min-w-0 space-y-2">
-          {!hidePrimaryMeasurements || megotsLots !== null ? (
+  const scalarMeasurements = !hidePrimaryMeasurements || megotsLots !== null ? (
             <div className="min-w-0 space-y-2">
               <MegotsScalarInput
                 id="harvest-megots-count"
@@ -357,21 +348,16 @@ export function HarvestMegotsSection({
               onChange={onMegotsVolumeChange}
               readOnly
             />
-          )}
-          <HarvestComparisonTrend
-            currentPerVolunteer={megotsCurrentPerVolunteer}
-            benchmarkPerVolunteer={megotsBenchmarkPerVolunteer}
-            deltaPercent={megotsDeltaPercent ?? null}
-            benchmarkSourceCount={megotsBenchmarkSourceCount ?? 0}
-            testId="butts-comparison-trend"
-            unitLabel={`par ${megotsReferenceUnitLabel}`}
-            comparisonLabel={megotsReferenceLabel === "Moyenne contextuelle pondérée"
-              ? "moyenne contextuelle pondérée"
-              : "moyenne"}
-          />
-          {megotsLots !== null ? <p className="text-xs text-blue-900/70">Total des lots : modifiez les contributions dans la zone ci-dessous.</p> : null}
-        </div>
-      </div>
+          );
+
+  return (
+    <section className="flex h-full min-w-0 flex-col space-y-4 rounded-3xl border border-blue-100 bg-gradient-to-b from-white to-blue-50/30 p-4 shadow-[0_12px_32px_-24px_rgba(37,99,235,0.55)] sm:p-5">
+      <MegotsHeader />
+      <div className="grid items-start gap-5 md:grid-cols-2">
+      <div className="min-w-0 space-y-4">
+      <MegotsConditionSelector value={wasteMegotsCondition} onChange={onMegotsConditionChange} error={conditionError} />
+      {megotsLots !== null && megotsLots.some((lot) => lot.historical) ? <p className="text-xs text-slate-600">L’état choisi s’applique aux nouveaux lots. Les états historiques restent inchangés.</p> : null}
+      {megotsLots === null && scalarMeasurements}
       {megotsLots === null ? (
         <>
           <button type="button" onClick={onAddMegotsLot} className="w-full rounded-xl border border-dashed border-orange-300 bg-orange-50/50 px-4 py-3 text-sm font-bold text-orange-800 transition hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">Ajouter un lot</button>
@@ -387,6 +373,39 @@ export function HarvestMegotsSection({
           </div>
         </div>
       )}
+      {collectionDraft?.privatePrice && <CollectionPrivatePrice value={collectionDraft.privatePrice}
+        onChange={privatePrice => onCollectionDraftChange?.({ ...collectionDraft, privatePrice: { ...privatePrice, changed: true } })} />}
+      {collectionDraft && <CollectionRoutingEditor label="Orientation des mégots" value={collectionDraft.buttsRouting}
+        onChange={buttsRouting => onCollectionDraftChange?.({ ...collectionDraft, buttsRouting })} />}
+      </div>
+      <div className="min-w-0 space-y-3">
+        <DropletGauge
+          value={megotsCount}
+          currentPerVolunteer={megotsCurrentPerVolunteer}
+          benchmarkPerVolunteer={megotsBenchmarkPerVolunteer}
+          benchmarkSourceCount={megotsBenchmarkSourceCount}
+          referenceStatus={megotsReferenceStatus}
+          currentTotal={megotsCount}
+          currentUnitDenominator={megotsOperationalUnits}
+          referenceUnitLabel={megotsReferenceUnitLabel}
+          referenceLabel={megotsReferenceLabel}
+        />
+        <div className="min-w-0 space-y-2">
+          {megotsLots !== null && scalarMeasurements}
+          <HarvestComparisonTrend
+            currentPerVolunteer={megotsCurrentPerVolunteer}
+            benchmarkPerVolunteer={megotsBenchmarkPerVolunteer}
+            deltaPercent={megotsDeltaPercent ?? null}
+            benchmarkSourceCount={megotsBenchmarkSourceCount ?? 0}
+            testId="butts-comparison-trend"
+            unitLabel={`par ${megotsReferenceUnitLabel}`}
+            comparisonLabel={megotsReferenceLabel === "Moyenne contextuelle pondérée"
+              ? "moyenne contextuelle pondérée"
+              : "moyenne"}
+          />
+        </div>
+      </div>
+      </div>
     </section>
   );
 }

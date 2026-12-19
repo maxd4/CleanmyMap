@@ -98,6 +98,7 @@ const FORM_STATE_KEYS = [
   "recordType",
   "latitude",
   "longitude",
+  "collectionDeclaration",
   "wasteKg",
   "wasteMeasurementMethod",
   "wasteRecyclablesKg",
@@ -343,7 +344,12 @@ function buildDraftPayload(
 ): Record<string, unknown> {
   const payload: Record<string, unknown> = {};
   for (const key of FORM_STATE_KEYS) {
-    payload[key] = form[key];
+    if (key === "collectionDeclaration" && form.collectionDeclaration) {
+      const { privatePrice: _privatePrice, ...publicDraft } = form.collectionDeclaration;
+      payload[key] = publicDraft;
+    } else {
+      payload[key] = form[key];
+    }
   }
   if (form.midRouteCoordinates) payload.midRouteCoordinates = form.midRouteCoordinates;
   if (form.arrivalCoordinates) payload.arrivalCoordinates = form.arrivalCoordinates;

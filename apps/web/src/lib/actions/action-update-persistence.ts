@@ -1,3 +1,4 @@
+import { validateCollectionDeclaration } from "@/lib/waste/collection-declaration";
 import type { ActionRow } from "@/types/database";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ActionMetadata, ActionUpdateInput } from "./action-update-audit";
@@ -163,9 +164,16 @@ function validateEffectiveWasteCharacterization(params: {
   body: ActionUpdateInput;
   currentMetadata: ActionMetadata;
 }): void {
+  const breakdown = params.body.wasteBreakdown === undefined ? params.currentMetadata.wasteBreakdown : params.body.wasteBreakdown;
+  const total = params.body.wasteKg === undefined ? params.current.waste_kg : params.body.wasteKg;
+  if (params.currentMetadata.wasteBreakdown?.collectionDeclaration && !breakdown?.collectionDeclaration) {
+    throw new ActionUpdateValidationError("wasteBreakdown", "La version de déclaration existante doit être conservée.");
+  }
+  const collectionMessage = validateCollectionDeclaration(breakdown?.collectionDeclaration, breakdown, total);
+  if (collectionMessage) throw new ActionUpdateValidationError("wasteBreakdown", collectionMessage);
   const comparison = compareWasteCharacterizationToTotal(
     params.body.wasteKg ?? params.current.waste_kg,
-    params.body.wasteBreakdown?.characterizationKg ?? params.currentMetadata.wasteBreakdown?.characterizationKg,
+    breakdown?.characterizationKg,
   );
   if (comparison.status === "warning") {
     throw new ActionUpdateValidationError(

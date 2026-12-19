@@ -1,3 +1,4 @@
+import { createCollectionDraft } from "./collection-draft";
 import {
   ACTION_PREPARATION_CHECKLIST_DEFAULTS,
 } from "@/lib/actions/preparation-contract";
@@ -101,6 +102,7 @@ export type FormState = {
  recordType: ActionRecordType;
  latitude: string;
  longitude: string;
+ collectionDeclaration: import("./collection-draft").CollectionDraft | null;
  wasteKg: string;
  wasteMeasurementMethod: ActionWasteMeasurementMethod | "";
  wasteRecyclablesKg: string;
@@ -168,6 +170,7 @@ export type CigaretteButtsLotDraft = {
 };
 
 export const EMPTY_ACTION_MEASUREMENT_FIELDS = {
+ collectionDeclaration: createCollectionDraft(),
  wasteKg: "",
  wasteMeasurementMethod: "",
  wasteRecyclablesKg: "",

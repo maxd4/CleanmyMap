@@ -5,6 +5,7 @@ export function buildBaseForm() {
   form.locationLabel = "Jardin du Luxembourg";
   form.latitude = "48.8462";
   form.longitude = "2.3372";
+  form.collectionDeclaration = null; // Existing scalar payload fixture.
   form.wasteKg = "12.7";
   form.wasteMegotsKg = "1.5";
   form.wasteMegotsCondition = "propre";

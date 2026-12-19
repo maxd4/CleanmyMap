@@ -1,3 +1,4 @@
+import { toPrivatePricePayload } from "../collection-draft";
 import type { Dispatch, SetStateAction } from "react";
 import { useRef, useState } from "react";
 import {
@@ -141,6 +142,15 @@ async function persistDeclarationSubmission(
     ? await updateAction(params.initialActionId, submissionPayload)
     : await createAction(submissionPayload, { idempotencyKey: params.creationRequestId ?? undefined });
   const persistedActionId = "id" in result ? result.id : result.actionId;
+  const privatePrice = params.form.collectionDeclaration?.privatePrice;
+  if (privatePrice?.changed) {
+    const price = toPrivatePricePayload(privatePrice);
+    if (!price) throw new Error("Montant privé invalide.");
+    const response = await fetch(`/api/actions/${encodeURIComponent(persistedActionId)}/collection-price`, {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(price),
+    }).catch(() => null);
+    if (!response?.ok) throw new Error(`Action ${persistedActionId} enregistrée, mais le prix privé n’a pas pu être enregistré. Réessayez depuis la modification de l’action.`);
+  }
   const persistedAction = await fetchActionById(persistedActionId).catch(() => null);
   const mediaResult = params.photoAssets.length > 0
     ? await uploadActionMedia(persistedActionId, params.photoAssets)

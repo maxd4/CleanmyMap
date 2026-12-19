@@ -100,6 +100,9 @@ describe("action declaration payload mesures", () => {
 
     const zeroForm = createInitialFormState("Alice");
     zeroForm.wasteKg = "0";
+    zeroForm.wasteRecyclablesKg = "0";
+    zeroForm.wasteGlassKg = "0";
+    zeroForm.wasteHouseholdKg = "0";
     zeroForm.cigaretteButtsCount = "0";
     zeroForm.volunteersCount = "1";
     zeroForm.childrenCount = "0";
@@ -283,6 +286,7 @@ describe("action declaration payload mesures", () => {
 
   it("serializes optional characterization by canonical slug without changing the total", () => {
     const form = buildBaseForm();
+    form.collectionDeclaration = null; // Historical partial characterization.
     form.wasteKg = "12";
     form.wasteCategories = ["plastic"];
     form.wasteCharacterizationKg = {

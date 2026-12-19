@@ -225,6 +225,10 @@ SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/gamification-daily-celebration.pg
   "public.enqueue_gamification_daily_celebration",
   "public.app_notifications",
 ]);
+SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-collection-private-price.pgtap.sql", [
+  "private.action_collection_prices",
+  "public.action_collection_private_price",
+]);
 SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-collection-structures.pgtap.sql", [
   "public.actions",
   "private.action_collection_keys_valid",

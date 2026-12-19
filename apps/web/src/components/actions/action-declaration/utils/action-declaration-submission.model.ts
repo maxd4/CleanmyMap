@@ -1,3 +1,4 @@
+import { toPrivatePricePayload } from "../collection-draft";
 import { getTimeContractValidationMessage } from "@/lib/actions/time-contract";
 import { isActionDateInFuture } from "@/lib/actions/temporal";
 import { resolveActionRouteTopology } from "@/lib/actions/route-topology";
@@ -152,6 +153,9 @@ function getMeasurementIssues(form: FormState): ValidationIssue[] {
   const issues = fields.flatMap(([field, value]) => value.trim() && !Number.isFinite(Number(value))
     ? [{ field: field as ValidationIssue["field"], message: "Saisissez une mesure numérique valide ou laissez ce champ vide." }]
     : []);
+  if (form.collectionDeclaration?.privatePrice?.changed && !toPrivatePricePayload(form.collectionDeclaration.privatePrice)) {
+    issues.push({ field: "wasteMegotsKg", message: "Renseignez un montant payé valide en euros et centimes." });
+  }
   for (const value of Object.values(form.wasteCharacterizationKg)) {
     if (value?.trim() && !Number.isFinite(Number(value))) {
       issues.push({ field: "wasteCharacterizationKg", message: "Saisissez une masse caractérisée numérique ou laissez le champ vide." });

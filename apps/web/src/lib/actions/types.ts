@@ -365,6 +365,7 @@ export type ActionVisionEstimate = {
 export type ActionMegotsCondition = "propre" | "humide" | "mouille";
 
 export type ActionWasteBreakdown = CanonicalWasteBreakdown & {
+  collectionDeclaration?: import("@/lib/waste/collection-declaration").CollectionDeclaration;
   /** Optional partial post-action characterization keyed by canonical slug. */
   characterizationKg?: ActionWasteCharacterization;
   /** Legacy read compatibility only; new writes use the canonical fields. */

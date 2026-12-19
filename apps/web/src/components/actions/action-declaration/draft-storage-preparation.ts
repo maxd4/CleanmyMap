@@ -1,3 +1,4 @@
+import { COLLECTION_MATERIALS, type CollectionRouting } from "@/lib/waste/collection-declaration";
 import {
   normalizeAccessibilityStatus,
   normalizeEquipmentInventory,
@@ -23,6 +24,24 @@ function restorePreparationDraftField(
   key: string,
   value: unknown,
 ): boolean {
+  if (key === "collectionDeclaration") {
+    if (value === null) next.collectionDeclaration = null;
+    else if (value && typeof value === "object" && !Array.isArray(value)) {
+      const draft = value as Record<string, unknown>;
+      if ((draft.mode === "simple" || draft.mode === "detailed") && draft.detailedKg &&
+          typeof draft.detailedKg === "object" && typeof draft.remainderKg === "string" &&
+          typeof draft.specialKg === "string" && isCollectionRouting(draft.wasteRouting) && isCollectionRouting(draft.buttsRouting)) {
+        const masses = draft.detailedKg as Record<string, unknown>;
+        next.collectionDeclaration = {
+          privatePrice: isPrivatePriceDraft(draft.privatePrice) ? draft.privatePrice : { status: "unknown", euros: "" },
+          mode: draft.mode, remainderKg: draft.remainderKg, specialKg: draft.specialKg,
+          detailedKg: Object.fromEntries(COLLECTION_MATERIALS.flatMap(([slug]) => typeof masses[slug] === "string" ? [[slug, masses[slug]]] : [])),
+          wasteRouting: draft.wasteRouting, buttsRouting: draft.buttsRouting,
+        };
+      }
+    }
+    return true;
+  }
   if (key === "organizerReferenceStatus") {
     if (value === "referenced" || value === "declared_unreferenced") next.organizerReferenceStatus = value;
     return true;
@@ -115,6 +134,8 @@ export function restoreDraftFields(
   parsed: Record<string, unknown>,
   keys: readonly string[],
 ): void {
+  // Drafts created before version 1 retain their original scalar measurements.
+  if (!Object.prototype.hasOwnProperty.call(parsed, "collectionDeclaration")) next.collectionDeclaration = null;
   for (const key of keys) {
     const value = parsed[key];
     if (restorePreparationDraftField(next, key, value)) continue;
@@ -181,4 +202,18 @@ export function restoreDraftFields(
     }
     if (typeof value === "string") next[key] = value;
   }
+}
+
+function isCollectionRouting(value: unknown): value is CollectionRouting {
+  if (!value || typeof value !== "object") return false;
+  const r = value as Record<string, unknown>;
+  return ["unknown", "not_planned", "planned", "declared", "verified"].includes(String(r.status)) &&
+    ["unknown", "other", "provider"].includes(String(r.destination)) &&
+    (r.destinationName === null || typeof r.destinationName === "string");
+}
+
+function isPrivatePriceDraft(value: unknown): value is NonNullable<NonNullable<FormState["collectionDeclaration"]>["privatePrice"]> {
+  if (!value || typeof value !== "object") return false;
+  const price = value as Record<string, unknown>;
+  return ["unknown", "free", "paid"].includes(String(price.status)) && typeof price.euros === "string";
 }

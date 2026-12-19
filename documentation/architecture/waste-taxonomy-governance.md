@@ -39,9 +39,9 @@ Les anciens slugs ne doivent pas être supprimés tant que les payloads et les
 données existantes les utilisent. La table `trash_spotter_spots` n'est ni
 renommée ni transformée par cette décision.
 
-### Caractérisation facultative du bilan
+### Caractérisation facultative du bilan historique
 
-Le bilan après action propose une présentation compacte et spécifique composée
+Le contrat historique du bilan après action proposait une présentation compacte et spécifique composée
 de neuf slugs (`plastic`, `rubber`, `textile`, `paper_cardboard`, `wood`,
 `metal`, `glass`, `ceramic`, `sanitary_medical`). Elle est repliée par défaut
 et persiste, dans `ActionWasteBreakdown.characterizationKg`, uniquement les
@@ -131,3 +131,14 @@ les utilisateurs d'autotests de diagnostic. La décision runtime ne déduit donc
 pas automatiquement « DASTRI » d'un signalement de terrain.
 
 Références internes : [DASTRI — qui sommes-nous ?](https://www.dastri.fr/qui-sommes-nous/) et [DASTRI — autres profils et limites d'agrément](https://www.dastri.fr/espace-dedie-autres-profils/).
+
+## Déclaration de collecte version 1
+
+L'owner `lib/waste/collection-declaration.ts` définit les masses simples,
+les matières détaillées, le reliquat et leurs projections. La distinction
+aluminium, acier et métal non caractérisé est conservée dans la déclaration.
+Les projections historiques agrègent ces trois masses sous métal. Les mégots
+restent une mesure indépendante. La liste s'inspire des pratiques de
+caractérisation de terrain, notamment Surfrider et Retrace, sans revendiquer
+une conformité OSPAR intégrale. Les consignes de sécurité du catalogue restent
+applicables aux déchets sanitaires et particuliers.

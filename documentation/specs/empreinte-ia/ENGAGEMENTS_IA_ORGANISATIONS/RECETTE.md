@@ -66,3 +66,13 @@
 - Aucun retrait de l'empreinte historique ; pas de conversion euro, litre de risque hydrique, kg de déchets ou énergie fossile en compensation IA.
 - Absence d'accès non autorisé par API, RLS, exports, changement de scope, pagination, erreurs, caches ou filtres permettant une réidentification. Les droits restent dérivés du serveur.
 - Aucun commit non attesté, aucune migration distante non autorisée, aucune modification hors lot. Après réception, mise à jour des owners et retrait des candidats consommés.
+
+## Frontière Actions et collecte
+
+La réception du formulaire de collecte relève des owners Actions et déchets.
+Vérifier aux frontières la conservation du total hors mégots, les zéros
+explicites, les modes indépendants, les quatre combinaisons d'orientation et
+l'absence de prix privé dans les projections publiques. Une orientation
+déclarée ne constitue aucune preuve d'incorporation et n'altère pas les
+déclarations historiques d'empreinte IA. Les preuves de migration et de
+permissions du prix privé restent à vérifier dans la lane PostgreSQL.

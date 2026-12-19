@@ -143,7 +143,7 @@ describe("HarvestMegotsSection", () => {
     expect(markup).toContain("estimé");
     expect(markup).toContain("appearance-none");
     expect(markup).toContain("text-base");
-    expect(markup).toContain("sm:grid-cols-2");
+    expect(markup).toContain("md:grid-cols-2");
     expect(markup).toContain("minmax(4rem,auto)");
     expect(markup).not.toContain('data-testid="butts-comparison-visual"');
     expect(markup).toContain("État des mégots");
@@ -228,7 +228,48 @@ describe("HarvestMegotsSection", () => {
     expect(markup).not.toContain('aria-label="État du lot 1" value=');
     expect(markup).not.toContain('id="harvest-megots-count-slider"');
     expect(markup).toContain('readOnly=""');
-    expect(markup).toContain("modifiez les contributions dans la zone ci-dessous");
+    expect(markup.indexOf('data-testid="megots-lots-editor"')).toBeLessThan(markup.indexOf('data-testid="butts-measurement-visual"'));
+  });
+
+  it("routes lot edits, ordering and removal without editing derived totals", () => {
+    const update = vi.fn(), remove = vi.fn(), move = vi.fn(), add = vi.fn();
+    act(() => {
+      root = createRoot(container);
+      root.render(createMegotsElement({
+        megotsLots: [
+          { id: "a", source: "count", value: "10", condition: "propre", historical: true },
+          { id: "b", source: "mass_kg", value: "1", condition: "humide" },
+        ],
+        onUpdateMegotsLot: update, onRemoveMegotsLot: remove, onMoveMegotsLot: move, onAddMegotsLot: add,
+      }));
+    });
+    const button = (label: string) => container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
+    act(() => button("Descendre le lot 1").click());
+    act(() => button("Supprimer le lot 2").click());
+    const select = container.querySelector("select")!;
+    act(() => { select.value = "volume_l"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    const addButton = [...container.querySelectorAll("button")].find(el => el.textContent === "Ajouter un lot")!;
+    act(() => addButton.click());
+    expect(move).toHaveBeenCalledWith("a", 1);
+    expect(remove).toHaveBeenCalledWith("b");
+    expect(update).toHaveBeenCalledWith("a", { source: "volume_l" });
+    expect(add).toHaveBeenCalledOnce();
+    expect(container.querySelector<HTMLInputElement>("#harvest-megots-count")?.readOnly).toBe(true);
+    expect(container.textContent).toContain("états historiques restent inchangés");
+  });
+
+  it("keeps historical scalar source fields editable and preserves their provenance", () => {
+    const change = vi.fn();
+    act(() => { root = createRoot(container); root.render(createMegotsElement({ onMegotsWeightChange: change })); });
+    const input = container.querySelector<HTMLInputElement>("#harvest-megots-kg")!;
+    expect(input.readOnly).toBe(false);
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "2");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(change).toHaveBeenCalledWith("2");
+    expect(container.textContent).toContain("source · mesure saisie");
   });
 
   it("does not select dry state implicitly", () => {

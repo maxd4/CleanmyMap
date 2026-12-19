@@ -173,6 +173,9 @@ function buildValidReviewForm() {
   form.adultCount = "1";
   form.retiredCount = "0";
   form.wasteKg = "1";
+  form.wasteRecyclablesKg = "1";
+  form.wasteGlassKg = "0";
+  form.wasteHouseholdKg = "0";
   form.durationMinutes = "60";
   return form;
 }

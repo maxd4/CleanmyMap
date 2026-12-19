@@ -1,3 +1,4 @@
+import { validateCollectionDeclaration } from "@/lib/waste/collection-declaration";
 import { z } from "zod";
 import {
   normalizeCreatePayload,
@@ -268,11 +269,13 @@ function addPreActionVolunteerForecastIssue(
 function addWasteCharacterizationCoherenceIssue(
   value: {
     wasteKg?: number | null;
-    wasteBreakdown?: { characterizationKg?: Record<string, number | null> };
+    wasteBreakdown?: import("@/lib/actions/types").ActionWasteBreakdown | null;
   },
   ctx: z.RefinementCtx,
   path: (string | number)[] = ["wasteBreakdown", "characterizationKg"],
 ) {
+  const collectionMessage = validateCollectionDeclaration(value.wasteBreakdown?.collectionDeclaration, value.wasteBreakdown, value.wasteKg);
+  if (collectionMessage) ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: collectionMessage });
   const comparison = compareWasteCharacterizationToTotal(
     value.wasteKg,
     value.wasteBreakdown?.characterizationKg,

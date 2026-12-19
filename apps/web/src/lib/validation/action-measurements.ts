@@ -1,3 +1,4 @@
+import { COLLECTION_MATERIALS } from "@/lib/waste/collection-declaration";
 import { z } from "zod";
 import { normalizeVolunteerParticipation } from "@/lib/actions/volunteer-participation";
 import { isWasteCategorySlug } from "@/lib/waste";
@@ -25,7 +26,33 @@ const wasteMassSchema = z
     "La masse doit respecter une résolution de 0,1 kg.",
   );
 
+const collectionRoutingSchema = z.object({
+  status: z.enum(["unknown", "not_planned", "planned", "declared", "verified"]),
+  destination: z.enum(["unknown", "other", "provider"]),
+  destinationName: z.string().max(200).nullable(),
+  treatment: z.enum(["unknown", "material", "energy", "other"]),
+  verificationReference: z.string().max(200).nullable(),
+}).strict();
+
+const collectionDeclarationSchema = z.object({
+  version: z.literal(1),
+  mode: z.enum(["simple", "detailed"]),
+  simpleKg: z.object({ recyclablesKg: wasteMassSchema.nullable(), glassKg: wasteMassSchema.nullable(),
+    householdWasteKg: wasteMassSchema.nullable() }).strict(),
+  detailedKg: z.record(z.string(), wasteMassSchema.nullable()).superRefine((value, ctx) => {
+    const allowed = new Set<string>(COLLECTION_MATERIALS.map(([slug]) => slug));
+    for (const key of Object.keys(value)) if (!allowed.has(key)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: "Matière inconnue." });
+    }
+  }),
+  remainderKg: wasteMassSchema.nullable(),
+  specialKg: wasteMassSchema.nullable(),
+  wasteRouting: collectionRoutingSchema,
+  buttsRouting: collectionRoutingSchema,
+}).strict();
+
 const wasteBreakdownSchema = z.object({
+  collectionDeclaration: collectionDeclarationSchema.optional(),
   recyclablesKg: wasteMassSchema.nullable().optional(),
   glassKg: wasteMassSchema.nullable().optional(),
   householdWasteKg: wasteMassSchema.nullable().optional(),
