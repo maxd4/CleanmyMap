@@ -41,7 +41,7 @@ describe("buildChatShellSidebarProps", () => {
     expect(props.actionHasMore).toBe(true);
     expect(props.actionTruncated).toBe(true);
     expect(props.actionLoadingMore).toBe(false);
-    expect(props.onLoadMoreActions()).toBeUndefined();
+    expect(props.onLoadMoreActions?.()).toBeUndefined();
     expect(loadMore).toHaveBeenCalledOnce();
   });
 });
