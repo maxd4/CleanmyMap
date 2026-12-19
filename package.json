@@ -28,6 +28,7 @@
     "build": "npm run build -w apps/web",
     "lint": "npm run lint -w apps/web",
     "lint:audit": "node scripts/checks/lint-audit-direct.js",
+    "lint:typed:oxlint": "node scripts/benchmarks/lint-typed-oxlint.mjs",
     "audit:dead-code": "knip --config scripts/knip.json --no-progress --reporter compact",
     "security:secrets": "node scripts/checks/secret-audit.mjs",
     "security:dependencies": "node scripts/security/audit-dependencies.mjs",

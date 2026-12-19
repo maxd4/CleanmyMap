@@ -11,6 +11,17 @@ const extensions = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"]);
 const ignored = new Set(["node_modules", "vendor", ".expo", "coverage", ".next", "dist", "build", ".git"]);
 export const scopes = { web: "apps/web/src", mobile: "apps/mobile" };
 
+export const webTypedRules = ["typescript/no-floating-promises", "typescript/no-misused-promises", "typescript/await-thenable"];
+export const mobileAdditionalRules = [...webTypedRules, "typescript/no-for-in-array", "react/rules-of-hooks", "react/exhaustive-deps", "react/set-state-in-effect"];
+
+export function oxlintTypedArgs(scope) {
+  if (!Object.hasOwn(scopes, scope)) throw new Error("Unknown scope");
+  return scope === "web"
+    ? ["--type-aware", "-A", "all", ...webTypedRules.flatMap(rule => ["-D", rule])]
+    : ["--react-plugin", "--nextjs-plugin", "--import-plugin", "--type-aware",
+      ...mobileAdditionalRules.flatMap(rule => ["-D", rule])];
+}
+
 export async function collectFiles(root, scope) {
   if (!Object.hasOwn(scopes, scope)) throw new Error("Unknown scope");
   const files = [];
@@ -356,10 +367,7 @@ async function main() {
           const diagnostics = [], counts = [], formatted = [];
           for (const chunk of chunks) {
             const args = tool === "eslint" ? ["--config", "eslint.config.mjs", "--no-cache", "--format", "json", ...chunk]
-              : tool === "oxlint" ? ["--react-plugin", "--nextjs-plugin", "--import-plugin", "--type-aware",
-                "-D", "typescript/no-floating-promises", "-D", "typescript/no-misused-promises",
-                "-D", "typescript/await-thenable", "-D", "typescript/no-for-in-array",
-                "-D", "react/rules-of-hooks", "-D", "react/exhaustive-deps", "-D", "react/set-state-in-effect", "-f", "json", ...chunk]
+              : tool === "oxlint" ? [...oxlintTypedArgs("mobile"), "-f", "json", ...chunk]
               : tool === "biome" ? ["lint", "--config-path", biomeConfig, "--reporter=json", "--max-diagnostics=none", ...chunk]
               : ["--check", ...chunk];
             const run = await runProcess(tool, binaries[tool], args, cwd, env);

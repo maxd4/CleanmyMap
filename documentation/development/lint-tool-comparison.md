@@ -78,6 +78,30 @@ triage. Ils comprennent notamment 402 `no-base-to-string`, 117 `unbound-method`
 et 108 `no-thenable`. Leur gravité et les contrats de test doivent être examinés
 avant toute promotion.
 
+### Audit typé optionnel
+
+`npm run lint:typed:oxlint -- --scope=mobile` lance le profil typé Mobile du
+benchmark. `--scope=web` limite Web aux règles
+`typescript/no-floating-promises`, `typescript/no-misused-promises` et
+`typescript/await-thenable`. `--scope=all` sélectionne les deux périmètres et
+constitue la valeur par défaut. Les fichiers sont analysés en blocs séquentiels.
+
+Le statut est `DIAGNOSTIC_OPTIONNEL`. Par défaut, les findings sont comptés et
+la commande retourne 0. `--strict` retourne 1 si le périmètre contient un
+finding. Une erreur d’exécution ou d’installation retourne 2. ESLint conserve
+son gate bloquant avec `--max-warnings=0`.
+
+`--json` écrit le rapport sur la sortie standard. Avec
+`--sarif=<chemin>.sarif`, la commande crée un rapport SARIF 2.1.0 filtré et
+refuse d’écraser un fichier existant. Les sources restent en lecture seule.
+Par défaut, Oxlint 1.98.0 et oxlint-tsgolint 7.1.2000 sont installés dans un
+répertoire temporaire extérieur au dépôt, supprimé en fin d’exécution.
+`--tools-dir=<chemin-absolu>` réutilise une installation isolée existante.
+
+Une promotion future exige une revue des faux positifs, des écarts de règles
+et du coût mémoire sur les périmètres concernés, suivie d’une décision explicite
+sur le gate et son intégration CI. Aucun gate Oxlint n’est activé ici.
+
 ### Décision d’outillage
 
 - **ESLint** reste bloquant avec les configurations et seuils existants.
