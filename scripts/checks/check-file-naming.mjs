@@ -29,33 +29,8 @@ function isPythonFile(file) {
   return fileName(file).endsWith(".py");
 }
 
-const TEST_SUPPORT_SEGMENTS = new Set([
-  "fixture", "fixtures", "helper", "helpers", "harness", "harnesses", "mock", "mocks",
-  "payload", "scenario", "scenarios", "support",
-]);
-const TEST_CONTEXT_SEGMENTS = new Set(["__tests__", "e2e", "fixture", "fixtures", "tests"]);
 const GENERIC_FILE_STEMS = new Set(["utils", "helpers", "manager", "misc"]);
 const REVIEWABLE_NAMING_CATEGORIES = new Set(["TS/TSX", "test support"]);
-
-function testNameTokens(file) {
-  return fileName(file).split(".").slice(0, -1).flatMap((part) => part.split("-"));
-}
-
-function hasExecutableTestMarker(file) {
-  return /\.(?:test|spec)\.(?:[cm]?[jt]sx?)$/.test(fileName(file));
-}
-
-function isTestSupportFile(file) {
-  if (hasExecutableTestMarker(file)) return false;
-  const segments = normalizePath(file).split("/");
-  const hasTestContext = segments.some((segment) => TEST_CONTEXT_SEGMENTS.has(segment));
-  const hasSupportDirectory = segments.some((segment) => TEST_SUPPORT_SEGMENTS.has(segment));
-  const tokens = testNameTokens(file);
-  const hasTestMarker = tokens.includes("test") || tokens.includes("tests");
-  const hasSupportMarker = tokens.some((token) => TEST_SUPPORT_SEGMENTS.has(token));
-  return (hasTestContext && (hasSupportDirectory || hasSupportMarker))
-    || (hasTestMarker && hasSupportMarker);
-}
 
 function isConfigFile(file) {
   const name = fileName(file);
