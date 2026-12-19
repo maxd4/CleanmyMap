@@ -340,7 +340,7 @@ class PDFReport(FPDF):
         self.set_draw_color(*COLORS['border'])
         self.set_text_color(*COLORS['text'])
         self.set_font(self._font_family, '', 9)
-        for value, (_, width, align) in zip(values, cols):
+        for value, (_, width, align) in zip(values, cols, strict=False):
             text = str(value)
             if truncate:
                 max_chars = max(8, int(width / 1.85))
@@ -588,12 +588,12 @@ class PDFReport(FPDF):
         ]
         
         start_y = self.get_y()
-        for i, (l, v) in enumerate(metrics):
+        for i, (label, v) in enumerate(metrics):
             col, row = i % 3, i // 3
             x, y = 10 + (col * 65), start_y + (row * 35)
             self.set_fill_color(*COLORS['light_bg']); self.rect(x, y, 60, 30, 'F')
             self.set_xy(x, y+5); self.set_font('Helvetica', 'B', 9); self.set_text_color(*COLORS['text_light'])
-            self.cell(60, 5, safe_text(l.upper()), 0, 1, 'C')
+            self.cell(60, 5, safe_text(label.upper()), 0, 1, 'C')
             self.set_x(x); self.set_font('Helvetica', 'B', 18); self.set_text_color(*COLORS['primary'])
             self.cell(60, 12, safe_text(v), 0, 1, 'C')
 
@@ -1035,16 +1035,16 @@ class PDFReport(FPDF):
                  min(kg_megots/max(total_kg, 0.001), 0.15), 
                  max(0, 1 - ratio_plastique - ratio_verre - ratio_metal - min(kg_megots/max(total_kg, 0.001), 0.15))]
         colors_pie = ['#22c55e', '#3b82f6', '#9ca3af', '#f97316', '#e2e8f0']
-        filtered = [(l, s, c) for l, s, c in zip(labels, sizes, colors_pie) if s > 0.01]
+        filtered = [(label, s, c) for label, s, c in zip(labels, sizes, colors_pie, strict=True) if s > 0.01]
         if filtered and not self.is_dummy:
-            fl, fs, fc = zip(*filtered)
+            fl, fs, fc = zip(*filtered, strict=True)
             fig, ax = plt.subplots(figsize=(5, 3.5))
             wedges, texts, autotexts = ax.pie(fs, labels=fl, colors=fc, autopct='%1.0f%%', 
                                                startangle=140, pctdistance=0.75)
             for at in autotexts: at.set_fontsize(10)
             ax.set_title('Composition des déchets collectés', fontsize=12, fontweight='bold', color='#1e293b')
             plt.tight_layout()
-            pie_path = os.path.join(OUTPUT_DIR, f"pie_waste.png")
+            pie_path = os.path.join(OUTPUT_DIR, "pie_waste.png")
             plt.savefig(pie_path, dpi=180, transparent=True, bbox_inches='tight'); plt.close()
             if self.get_y() > 230:
                 self.add_page()
@@ -1065,8 +1065,8 @@ class PDFReport(FPDF):
         
         self.set_font('Helvetica', '', 10); self.set_text_color(*COLORS['text'])
         max_megots = float(top_10.max()) if not top_10.empty else 0.0
-        for l, v in top_10.items():
-            self.cell(140, 8, safe_text(str(l)[:65]), 1)
+        for label, v in top_10.items():
+            self.cell(140, 8, safe_text(str(label)[:65]), 1)
             icp = int(round((float(v) / max(max_megots, 1.0)) * 100))
             self.set_font('Helvetica', 'B', 10); self.cell(50, 8, f"{icp}/100", 1, 1, 'C'); self.set_font('Helvetica', '', 10)
 

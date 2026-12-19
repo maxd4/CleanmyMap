@@ -122,7 +122,7 @@ def run():
     actions = []
     print("Normalisation et injection intelligente des metadonnees...")
     
-    for index, row in raw_df.iterrows():
+    for _, row in raw_df.iterrows():
         date_val = row[cols['date']] if cols['date'] else None
         
         is_propre = False
@@ -231,7 +231,7 @@ def run():
     print(f"Injection de {len(actions)} actions dans Supabase (Hack Metadonnees)...")
     try:
         delete_url = f"{SUPABASE_URL}/rest/v1/actions?created_by_clerk_id=eq.legacy_import"
-        requests.delete(delete_url, headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"})
+        requests.delete(delete_url, headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}, timeout=30)
     except Exception as e:
         print(f"Erreur purge: {e}")
 
@@ -245,7 +245,7 @@ def run():
     batch_size = 100
     for i in range(0, len(actions), batch_size):
         batch = actions[i:i+batch_size]
-        res = requests.post(f"{SUPABASE_URL}/rest/v1/actions", headers=headers, json=batch)
+        res = requests.post(f"{SUPABASE_URL}/rest/v1/actions", headers=headers, json=batch, timeout=30)
         if res.status_code not in (200, 201):
             print(f"Erreur HTTP {res.status_code}: {res.text}")
         else:

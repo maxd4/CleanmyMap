@@ -8,9 +8,6 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.maintenance.cleanup_audit import run_cleanup_audit
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Run cleanup verification (read-only) for repository maintenance hygiene."
@@ -29,6 +26,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from src.maintenance.cleanup_audit import run_cleanup_audit
+
     parser = build_parser()
     args = parser.parse_args(argv)
 

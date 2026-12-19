@@ -1,8 +1,17 @@
 import pandas as pd
 import pytest
+from unittest.mock import Mock
 
 from src import report_generator as report_module
 from src.report_generator import PDFReport, safe_text
+
+
+def test_table_row_keeps_existing_shorter_input_behavior():
+    report = Mock()
+    report._font_family = "Helvetica"
+    PDFReport._table_row(report, ["first", "extra"], [("heading", 20, "L")])
+    report.cell.assert_called_once()
+    assert report.cell.call_args.args[2] == "first"
 
 
 def _rich_report_df():

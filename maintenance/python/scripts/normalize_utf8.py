@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import subprocess
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
@@ -152,8 +153,11 @@ def analyze_file(path: Path) -> FileNormalizationResult:
 
 
 def _git_tracked_files(root: Path) -> list[Path]:
-    completed = subprocess.run(
-        ["git", "-C", str(root), "ls-files"],
+    git = shutil.which("git")
+    if git is None:
+        raise FileNotFoundError("Git executable not found")
+    completed = subprocess.run(  # noqa: S603 # Git is resolved and arguments are fixed.
+        [str(Path(git).resolve()), "-C", str(root), "ls-files"],
         check=True,
         capture_output=True,
         text=True,

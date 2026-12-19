@@ -1,14 +1,8 @@
 import json
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import pandas as pd
 import pytest
-
-ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 from scripts import import_sheet
 from scripts.import_sheet import extract_coords
@@ -174,7 +168,9 @@ def test_run_normalizes_rows_and_preserves_presence_metadata(monkeypatch, capsys
 
     assert len(deleted) == 1
     assert deleted[0][0].endswith("created_by_clerk_id=eq.legacy_import")
+    assert deleted[0][1]["timeout"] == 30
     assert len(posted) == 1
+    assert posted[0][1]["timeout"] == 30
     payload = posted[0][1]["json"]
     assert len(payload) == 2
 

@@ -1,6 +1,9 @@
 import os
 import sqlite3
+import logging
 from pathlib import Path
+from src import logging_utils
+from src.repositories import submissions_repo, community_repo, admin_repo
 
 # --- CORE DATABASE SETUP & CONFIGURATION ---
 DB_FILENAME = "cleanmymap.db"
@@ -49,8 +52,7 @@ def get_connection():
     logged_db_path = getattr(get_connection, "_logged_db_path", None)
     if logged_db_path != str(db_path):
         try:
-            from src.logging_utils import log_event
-            log_event(
+            logging_utils.log_event(
                 event="db_path_resolved",
                 severity="info",
                 component="database",
@@ -58,7 +60,7 @@ def get_connection():
             )
         except Exception:
             # Logging must not prevent callers from receiving a usable connection.
-            pass
+            logging.getLogger(__name__).exception("Unable to log database path resolution")
         get_connection._logged_db_path = str(db_path)
 
     return conn
@@ -145,8 +147,6 @@ def init_db():
 
 # --- REPOSITORIES PROXY (FACADE) ---
 
-from src.repositories import submissions_repo, community_repo, admin_repo
-
 # Submissions
 def insert_submission(data, status='pending'): return submissions_repo.insert_submission(get_connection, data, status)
 def update_submission_status(sub_id, status): return submissions_repo.update_submission_status(get_connection, sub_id, status)
@@ -161,7 +161,8 @@ def get_messages(limit=50): return community_repo.get_messages(get_connection, l
 def add_spot(lat, lon, adr, typ, rep, img=None): return community_repo.add_spot(get_connection, lat, lon, adr, typ, rep, img)
 def get_active_spots(): return community_repo.get_active_spots(get_connection)
 def update_spot_status(sid, status): return community_repo.update_spot_status(get_connection, sid, status)
-def add_community_event(t, d, l, desc="", org=""): return community_repo.add_community_event(get_connection, t, d, l, desc, org)
+def add_community_event(t, d, l, desc="", org=""):  # noqa: E741 # Preserve the public keyword parameter.
+    return community_repo.add_community_event(get_connection, t, d, l, desc, org)
 def get_community_events(limit=50, past=False): return community_repo.get_community_events(get_connection, limit, past)
 def upsert_event_rsvp(eid, pname, status): return community_repo.upsert_event_rsvp(get_connection, eid, pname, status)
 def get_event_rsvp_summary(eid): return community_repo.get_event_rsvp_summary(get_connection, eid)

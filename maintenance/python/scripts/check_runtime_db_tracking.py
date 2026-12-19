@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -13,8 +14,11 @@ BLOCKED_SUFFIXES = (".db", ".sqlite", ".sqlite3", ".db-wal", ".db-shm")
 
 
 def _tracked_files(root: Path) -> list[str]:
-    proc = subprocess.run(
-        ["git", "-C", str(root), "ls-files"],
+    git = shutil.which("git")
+    if git is None:
+        raise FileNotFoundError("Git executable not found")
+    proc = subprocess.run(  # noqa: S603 # Git is resolved and arguments are fixed.
+        [str(Path(git).resolve()), "-C", str(root), "ls-files"],
         check=True,
         capture_output=True,
         text=True,

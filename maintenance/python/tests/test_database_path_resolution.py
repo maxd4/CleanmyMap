@@ -5,6 +5,22 @@ from pathlib import Path
 from src import database as db
 
 
+def test_connection_survives_logging_failure(tmp_path, monkeypatch, caplog) -> None:
+    monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "runtime.db"))
+    monkeypatch.setattr(db.get_connection, "_logged_db_path", None, raising=False)
+
+    def fail_logging(**_kwargs):
+        raise RuntimeError("logging unavailable")
+
+    monkeypatch.setattr(db.logging_utils, "log_event", fail_logging)
+    connection = db.get_connection()
+    try:
+        assert connection.execute("SELECT 1").fetchone() == (1,)
+    finally:
+        connection.close()
+    assert "Unable to log database path resolution" in caplog.text
+
+
 def test_resolve_db_path_prefers_env(tmp_path: Path) -> None:
     env_path = tmp_path / "custom" / "runtime.db"
     resolved = db.resolve_db_path({"CLEANMYMAP_DB_PATH": str(env_path)})

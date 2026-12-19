@@ -108,6 +108,11 @@ def test_git_listing_empty_or_invalid_paths_is_safe(tmp_path: Path, monkeypatch)
     assert normalize_utf8._git_tracked_files(tmp_path) == []
 
 
+def test_git_listing_rejects_missing_executable(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(normalize_utf8.shutil, "which", lambda _: None)
+    with pytest.raises(FileNotFoundError, match="Git executable"):
+        normalize_utf8._git_tracked_files(tmp_path)
+
 def test_main_reports_only_the_configured_number_of_changes(tmp_path: Path, monkeypatch, capsys) -> None:
     targets = []
     for index in range(3):

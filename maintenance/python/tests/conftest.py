@@ -2,6 +2,7 @@ import sys
 import unittest.mock as mock
 from pathlib import Path
 import pandas as pd
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -25,8 +26,6 @@ mock_st.cache_resource = identity_decorator
 # We patch streamlit before any service is imported by the tests
 sys.modules["streamlit"] = mock_st
 
-
-import pytest
 
 @pytest.fixture(autouse=True)
 def clean_st_session():

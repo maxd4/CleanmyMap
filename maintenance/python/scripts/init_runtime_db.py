@@ -38,8 +38,13 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def _validate_identifier(name: str) -> None:
-    if not _IDENTIFIER_RE.match(name):
+    if not _IDENTIFIER_RE.fullmatch(name):
         raise ValueError(f"Invalid SQL identifier: {name}")
+
+
+def _validate_table(table: str) -> None:
+    if table not in _ALLOWED_TABLES:
+        raise ValueError(f"Unsupported seed table: {table}")
 
 
 def _load_seed_payload(seed_path: Path) -> dict[str, list[dict[str, Any]]]:
@@ -65,6 +70,7 @@ def _load_seed_payload(seed_path: Path) -> dict[str, list[dict[str, Any]]]:
 
 
 def _seed_table(conn, table: str, rows: list[dict[str, Any]]) -> int:
+    _validate_table(table)
     if not rows:
         return 0
     inserted = 0
@@ -72,11 +78,13 @@ def _seed_table(conn, table: str, rows: list[dict[str, Any]]) -> int:
         columns = sorted(row.keys())
         if not columns:
             continue
+        for column in columns:
+            _validate_identifier(column)
         col_sql = ", ".join(columns)
         placeholders = ", ".join(["?"] * len(columns))
         values = [row[col] for col in columns]
         conn.execute(
-            f"INSERT OR REPLACE INTO {table} ({col_sql}) VALUES ({placeholders})",
+            f"INSERT OR REPLACE INTO {table} ({col_sql}) VALUES ({placeholders})",  # noqa: S608 # Identifiers validated above; values use placeholders.
             values,
         )
         inserted += 1
@@ -84,9 +92,11 @@ def _seed_table(conn, table: str, rows: list[dict[str, Any]]) -> int:
 
 
 def _load_seed(conn, payload: dict[str, list[dict[str, Any]]], reset_seeded_tables: bool) -> dict[str, int]:
+    for table in payload:
+        _validate_table(table)
     if reset_seeded_tables:
         for table in sorted(payload.keys()):
-            conn.execute(f"DELETE FROM {table}")
+            conn.execute(f"DELETE FROM {table}")  # noqa: S608 # Table is checked against the fixed allowlist.
 
     stats: dict[str, int] = {}
     for table in sorted(payload.keys()):
