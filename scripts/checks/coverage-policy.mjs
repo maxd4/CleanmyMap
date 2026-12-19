@@ -116,55 +116,59 @@ export const COVERAGE_CHANGED_LINE_POLICY = Object.freeze({
   uiPresentationalTarget: null,
 });
 
-export const COVERAGE_ENFORCEMENT_POLICY = Object.freeze({
-  schemaVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,
-  policyVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,
-  suspension: Object.freeze({
-    active: COVERAGE_ENFORCEMENT_SUSPENDED,
-    since: "2026-11-29",
-    reason: COVERAGE_ENFORCEMENT_SUSPENDED
-      ? "User instruction: suspend mandatory coverage enforcement for all repository lots until further notice."
-      : "Repository-wide coverage enforcement is active.",
-  }),
-  scopes: Object.freeze({
-    web: Object.freeze({
-      kind: "risk-domains",
-      domains: Object.freeze(Object.fromEntries(
-        Object.keys(COVERAGE_RISK_FAMILIES).map((domain) => [domain, observePolicyEntry()]),
-      )),
-      historical: observePolicyEntry(),
-      changedLines: COVERAGE_CHANGED_LINE_POLICY,
-      candidateFiles: Object.freeze({
-        state: COVERAGE_ENFORCEMENT_SUSPENDED ? "OBSERVE" : "ENFORCE",
+function createCoverageEnforcementPolicy(suspended) {
+  return Object.freeze({
+    schemaVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,
+    policyVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,
+    suspension: Object.freeze({
+      active: suspended,
+      since: "2026-11-29",
+      reason: suspended
+        ? "User instruction: suspend mandatory coverage enforcement for all repository lots until further notice."
+        : "Repository-wide coverage enforcement is active.",
+    }),
+    scopes: Object.freeze({
+      web: Object.freeze({
+        kind: "risk-domains",
+        domains: Object.freeze(Object.fromEntries(
+          Object.keys(COVERAGE_RISK_FAMILIES).map((domain) => [domain, observePolicyEntry()]),
+        )),
+        historical: observePolicyEntry(),
+        changedLines: COVERAGE_CHANGED_LINE_POLICY,
+        candidateFiles: Object.freeze({
+          state: suspended ? "OBSERVE" : "ENFORCE",
+          policyVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,
+          activation: suspended ? null : WEB_CANDIDATE_FILES_ACTIVATION,
+        }),
+      }),
+      // Numeric targets remain unchanged and reports remain observable; the
+      // repository-wide suspension disables their publication enforcement.
+      mobile: Object.freeze({
+        kind: "global-metrics",
+        minimum: Object.freeze({ statements: 80, branches: 80, functions: 80, lines: 80 }),
+        state: suspended ? "OBSERVE" : "ENFORCE",
         policyVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,
-        activation: COVERAGE_ENFORCEMENT_SUSPENDED ? null : WEB_CANDIDATE_FILES_ACTIVATION,
+        activation: suspended ? null : MOBILE_COVERAGE_ACTIVATION,
+      }),
+      node: Object.freeze({
+        kind: "external-report",
+        reportPath: "scripts/coverage/coverage-summary.json",
+        reportFormat: "lcov",
+        minimum: null,
+        ...observePolicyEntry(),
+      }),
+      python: Object.freeze({
+        kind: "external-report",
+        reportPath: "maintenance/python/coverage.xml",
+        reportFormat: "cobertura",
+        minimum: null,
+        ...observePolicyEntry(),
       }),
     }),
-    // Numeric targets remain unchanged and reports remain observable; the
-    // repository-wide suspension disables their publication enforcement.
-    mobile: Object.freeze({
-      kind: "global-metrics",
-      minimum: Object.freeze({ statements: 80, branches: 80, functions: 80, lines: 80 }),
-      state: COVERAGE_ENFORCEMENT_SUSPENDED ? "OBSERVE" : "ENFORCE",
-      policyVersion: COVERAGE_ENFORCEMENT_SCHEMA_VERSION,
-      activation: COVERAGE_ENFORCEMENT_SUSPENDED ? null : MOBILE_COVERAGE_ACTIVATION,
-    }),
-    node: Object.freeze({
-      kind: "external-report",
-      reportPath: "scripts/coverage/coverage-summary.json",
-      reportFormat: "lcov",
-      minimum: null,
-      ...observePolicyEntry(),
-    }),
-    python: Object.freeze({
-      kind: "external-report",
-      reportPath: "maintenance/python/coverage.xml",
-      reportFormat: "cobertura",
-      minimum: null,
-      ...observePolicyEntry(),
-    }),
-  }),
-});
+  });
+}
+
+export const COVERAGE_ENFORCEMENT_POLICY = createCoverageEnforcementPolicy(COVERAGE_ENFORCEMENT_SUSPENDED);
 
 // The first matching rule owns a file. A file may match more than one rule for
 // compatibility reasons (for example, an account API route), but risk metrics

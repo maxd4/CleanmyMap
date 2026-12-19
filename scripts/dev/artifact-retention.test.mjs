@@ -102,14 +102,14 @@ test("interrupted permutations recover only recognized states and retain the jou
       renameSync(from, to) {
         if (to === journalPath) { fs.renameSync(from, to); captured = fs.readFileSync(to); return; }
         if (to === second.currentPath) throw new Error("INTERRUPTED_CURRENT");
-        if (to === second.previousPath && captured && fs.existsSync(journalPath)
+        if (to === second.previousPath && captured
           && fs.readFileSync(to).equals(originalCurrent)) throw new Error("INTERRUPTED_RESTORE");
         return fs.renameSync(from, to);
       },
     };
     assert.throws(() => recordDeploymentProof(root, proof("3"), { fsApi: interrupted }), /ROLLBACK_FAILED/);
     assert.ok(captured);
-    assert.ok(fs.existsSync(journalPath));
+    assert.deepEqual(fs.readFileSync(journalPath), captured);
     const damaged = JSON.parse(captured);
     damaged.data.current.base64 = Buffer.from("changed").toString("base64");
     damaged.sha256 = createHash("sha256").update(JSON.stringify(damaged.data)).digest("hex");
@@ -808,5 +808,40 @@ test("pruneArtifactRetention handles dry-run, non-git worktree, ambiguous refs, 
         assert.throws(() => resolveReferencedArtifacts(refEdgeRoot), /CANONICAL_REFERENCE_SOURCE_UNSAFE/);
       } catch { /* ignore if symlink disallowed */ }
     } finally { fs.rmSync(refEdgeRoot, { recursive: true, force: true }); }
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("deployment proof reads reject oversized and non-regular files and tolerate missing files", () => {
+  const root = fixture();
+  try {
+    let missingReads = 0;
+    const fsApi = { ...fs, openSync(...args) {
+      try { return fs.openSync(...args); } catch (error) {
+        if (error.code === "ENOENT") missingReads++;
+        throw error;
+      }
+    } };
+    const pair = recordDeploymentProof(root, deploymentProof("1"), { fsApi });
+    assert.ok(missingReads > 0);
+    fs.writeFileSync(pair.currentPath, Buffer.alloc(64 * 1024 + 1));
+    assert.throws(() => recordDeploymentProof(root, deploymentProof("2")), /DEPLOYMENT_PROOF_TOO_LARGE/);
+    fs.unlinkSync(pair.currentPath);
+    fs.mkdirSync(pair.currentPath);
+    assert.throws(() => recordDeploymentProof(root, deploymentProof("2")), /DEPLOYMENT_PROOF_FILE_INVALID_OR_TOO_LARGE/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("deployment proof reads reject symlinks", (t) => {
+  const root = fixture();
+  try {
+    const pair = recordDeploymentProof(root, deploymentProof("1"));
+    const target = path.join(root, "proof-target.json");
+    fs.renameSync(pair.currentPath, target);
+    try { fs.symlinkSync(target, pair.currentPath, "file"); } catch (error) {
+      if (error.code === "EPERM" || error.code === "EACCES") { t.skip("Symlink creation unavailable"); return; }
+      throw error;
+    }
+    assert.throws(() => recordDeploymentProof(root, deploymentProof("2")));
+    assert.equal(JSON.parse(fs.readFileSync(target, "utf8")).sha, deploymentProof("1").sha);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

@@ -265,24 +265,34 @@ const DEPLOYMENT_PROOF_RESERVATION_BYTES = 2 * MAX_DEPLOYMENT_PROOF_BYTES * 2 + 
 const proofDigest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 function readBoundedProofFile(fsApi, file, limit) {
-  let stat;
-  try { stat = fsApi.lstatSync(file); } catch (error) { if (error?.code === "ENOENT") return null; throw error; }
-  if (!stat.isFile()) throw new Error("DEPLOYMENT_PROOF_FILE_INVALID_OR_TOO_LARGE");
-  if (stat.size > limit) throw new Error("DEPLOYMENT_PROOF_TOO_LARGE");
-  const descriptor = fsApi.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+  let descriptor;
+  try {
+    descriptor = fsApi.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0) | (fs.constants.O_NONBLOCK ?? 0));
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
   try {
     const opened = fsApi.fstatSync(descriptor);
-    if (!opened.isFile() || opened.dev !== stat.dev || opened.ino !== stat.ino || opened.size !== stat.size) {
+    if (!opened.isFile()) throw new Error("DEPLOYMENT_PROOF_FILE_INVALID_OR_TOO_LARGE");
+    if (opened.size > limit) throw new Error("DEPLOYMENT_PROOF_TOO_LARGE");
+    // Confirm the opened descriptor still identifies the requested path, including
+    // on platforms without O_NOFOLLOW. All reads use the descriptor.
+    const named = fsApi.lstatSync(file);
+    if (!named.isFile() || opened.dev !== named.dev || opened.ino !== named.ino || opened.size !== named.size) {
       throw new Error("DEPLOYMENT_PROOF_FILE_CHANGED");
     }
-    const bytes = Buffer.alloc(stat.size);
+    const bytes = Buffer.alloc(opened.size);
     let offset = 0;
     while (offset < bytes.length) {
       const count = fsApi.readSync(descriptor, bytes, offset, bytes.length - offset, offset);
       if (count === 0) throw new Error("DEPLOYMENT_PROOF_FILE_CHANGED");
       offset += count;
     }
-    if (fsApi.fstatSync(descriptor).size !== stat.size) throw new Error("DEPLOYMENT_PROOF_FILE_CHANGED");
+    const final = fsApi.fstatSync(descriptor);
+    if (!final.isFile() || final.dev !== opened.dev || final.ino !== opened.ino || final.size !== opened.size) {
+      throw new Error("DEPLOYMENT_PROOF_FILE_CHANGED");
+    }
     return bytes;
   } finally { fsApi.closeSync(descriptor); }
 }

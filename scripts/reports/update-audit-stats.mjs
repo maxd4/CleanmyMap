@@ -295,126 +295,108 @@ report = replaceOrFail(
   report,
   /\| Métrique \| Valeur \(Photographie au 13\/05\/2026\) \|/,
   '| Métrique | Valeur (Photographie du dépôt) |',
-  'repo table header',
 );
 
 report = replaceOrFail(
   report,
   /\| \*\*Fichiers source \(filtrés\)\*\* \| \*\*[\d\s\u202f]+\*\* \|/,
   `| **Fichiers source (filtrés)** | **${formatFr(repoStats.files)}** |`,
-  'repo file count row',
 );
 
 report = replaceOrFail(
   report,
   /\| \*\*Lignes source totales\*\* \| \*\*[\d\s\u202f]+\*\* \|/,
   `| **Lignes source totales** | **${formatFr(repoStats.lines)}** |`,
-  'repo line count row',
 );
 
 report = replaceOrFail(
   report,
   /\| TypeScript \/ React \(\.ts, \.tsx\) \| ~?[\d\s\u202f]+ \|/,
   `| TypeScript / React (.ts, .tsx) | ${formatFr(repoStats.grouped['TypeScript / React'].lines)} |`,
-  'repo ts/react row',
 );
 
 report = replaceOrFail(
   report,
   /\| SQL \/ Supabase \(\.sql\) \| ~?[\d\s\u202f]+ \|/,
   `| SQL / Supabase (.sql) | ${formatFr(repoStats.grouped['SQL / Supabase'].lines)} |`,
-  'repo sql row',
 );
 
 report = replaceOrFail(
   report,
   /\| Python \/ Scripts \(\.py, \.mjs\) \| ~?[\d\s\u202f]+ \|/,
   `| Python / Scripts (.py, .mjs) | ${formatFr(repoStats.grouped['Python / scripts'].lines)} |`,
-  'repo python row',
 );
 
 report = replaceOrFail(
   report,
   /\| Style \/ CSS \(\.css\) \| ~?[\d\s\u202f]+ \|/,
   `| Style / CSS (.css) | ${formatFr(repoStats.grouped['Style / CSS'].lines)} |`,
-  'repo css row',
 );
 
 report = replaceOrFail(
   report,
   /\| Autres \(Markdown, JSON, etc\.\) \| ~?[\d\s\u202f]+ \|/,
   `| Autres (Markdown, JSON, etc.) | ${formatFr(repoStats.grouped.Other.lines)} |`,
-  'repo other row',
 );
 
 report = replaceOrFail(
   report,
   /\| Commits (?:\(20 fév\. → 13 mai 2026\)|depuis le début du projet) \| [\d\s\u202f]+ \|/,
   `| Commits depuis le début du projet | ${formatFr(gitStats.commitCount)} |`,
-  'git commit count row',
 );
 
 report = replaceOrFail(
   report,
   /\| Insertions totales \| [\d\s\u202f]+ lignes \|/,
   `| Insertions totales | ${formatFr(gitStats.insertions)} lignes |`,
-  'git insertions row',
 );
 
 report = replaceOrFail(
   report,
   /\| Suppressions totales \| [\d\s\u202f]+ lignes \|/,
   `| Suppressions totales | ${formatFr(gitStats.deletions)} lignes |`,
-  'git deletions row',
 );
 
 report = replaceOrFail(
   report,
   /Le projet a été créé le 20 février 2026 et la période active retenue s'étend(?: jusqu'au 13 mai 2026| jusqu'au 16 mai 2026, soit environ \*\*12,1 semaines\*\*\.).*?servent à cadrer la suite du raisonnement\./s,
   `Le projet est évalué sur la période projet de mi-février à septembre 2026. Le modèle central retient **35 Md token-équivalent** (**DECLARED + ASSUMPTION**) et calcule **10,5 MWh**, **3,675 tCO2e** et **47,5 m³ d'eau indirecte** comme **PROXY**; l'usage exact ChatGPT hors Codex et toute répartition par heures restent **NA**.`,
-  'project duration sentence',
 );
 
 report = replaceOrFail(
   report,
   /Le projet comptabilise à l'heure actuelle(?: \([^)]*\))? environ \*\*\d{2,} h estimées de développement assisté par IA\*\* pour environ \*\*[\d\s\u202f]+ lignes de code\*\* applicatif figées, incluant de nombreux refactors et l'usage majoritaire de modèles légers complétés par des modèles plus lourds pour les tâches complexes\./,
   `Le projet comptabilise à l'heure actuelle environ **${formatFr(webSrcStats.lines)} lignes de code** applicatif figées. Aucun volume horaire ChatGPT n'est extrapolé; l'usage exact hors Codex reste **NA**.`,
-  'current development volume sentence',
 );
 
 report = replaceOrFail(
   report,
   /Cette section identifie les principaux postes de consommation numérique, énergétique et computationnelle visibles dans (?:le dépôt au 13 mai 2026|l'état courant du dépôt)\./,
   "Cette section identifie les principaux postes de consommation numérique, énergétique et computationnelle visibles dans l'état courant du dépôt.",
-  'technical section intro',
 );
 
 report = replaceOrFail(
   report,
   /Repères locaux utilisés : application Next\.js\/React dans `apps\/web` avec [\d\s\u202f]+ fichiers sources dans `apps\/web\/src`, 55 fichiers de routes API, [\d\s\u202f]+ fichiers déclarés comme composants ou modules client, [\d\s\u202f]+ imports de `framer-motion`, [\d\s\u202f]+ usages de SWR, [\d\s\u202f]+ occurrences de `fetch\(` dans `apps\/web\/src`, [\d\s\u202f]+ occurrences de `no-store`, [\d\s\u202f]+ exports `revalidate`, 5 PNG publics et 1 WebP public jusqu'à environ [\d\s\u202f]+ Ko, Leaflet et Leaflet Draw présents, analytics PostHog\/Vercel\/Sentry conditionnées par consentement ou configuration\./,
   `Repères locaux utilisés : application Next.js/React dans \`apps/web\` avec ${formatFr(webSrcStats.files)} fichiers sources dans \`apps/web/src\`, 55 fichiers de routes API, ${formatFr(webSrcStats.useClientFiles)} fichiers déclarés comme composants ou modules client, ${formatFr(webSrcStats.framerMotionImports)} imports de \`framer-motion\`, ${formatFr(webSrcStats.swrUsages)} usages de SWR, ${formatFr(webSrcStats.fetchUsages)} occurrences de \`fetch(\` dans \`apps/web/src\`, ${formatFr(webSrcStats.noStoreUsages)} occurrences de \`no-store\`, ${formatFr(webSrcStats.revalidateExports)} exports \`revalidate\`, ${publicImageCountText} jusqu'à environ ${maxRasterKo} Ko, Leaflet et Leaflet Draw présents, analytics PostHog/Vercel/Sentry conditionnées par consentement ou configuration.`,
-  'local reps sentence',
 );
 
 report = replaceOrFail(
   report,
   /Confiance : élevée, car 252 fichiers contiennent `use client` \./,
   `Confiance : élevée, car ${formatFr(webSrcStats.useClientFiles)} fichiers contiennent \`use client\`.`,
-  'use client confidence sentence',
 );
 
 report = replaceOrFail(
   report,
   /Mécanisme : 25 occurrences de `no-store` empêchent la réutilisation de réponses\./,
   `Mécanisme : ${formatFr(webSrcStats.noStoreUsages)} occurrences de \`no-store\` empêchent la réutilisation de réponses.`,
-  'no-store mechanism sentence',
 );
 
 report = replaceOrFail(
   report,
   /Les assets publics visibles sont raisonnables en nombre\.[^\n]*?Le coût principal futur vient surtout des photos terrain uploadées vers Supabase Storage\./,
   `Les assets publics visibles sont raisonnables en nombre. **Optimisation réalisée (Mai 2026)** : le logo principal ( \`logo-cleanmymap.webp\` ) a été converti de PNG (511 Ko) en WebP (58 Ko), soit une réduction de **88%** . Cependant, plusieurs PNG de documentation restent lourds : environ ${maxRasterKo} Ko, 615 Ko, 590 Ko, 499 Ko et 162 Ko. Le coût principal futur vient surtout des photos terrain uploadées vers Supabase Storage.`,
-  'public assets sentence',
 );
 
 if (report !== document.text) {
