@@ -1,5 +1,37 @@
 # Gouvernance des advisories de dépendance
 
+## Couverture des contrôles et choix d’outillage
+
+Le contrôle `security:dependencies` utilise `npm audit` sur le lockfile
+racine. Il bloque les niveaux High/Critical hors exceptions exactes documentées.
+Il ne consulte pas les advisories PyPI et ne constitue pas un audit des actions
+GitHub. Les fichiers `requirements-*.txt`, dont les contraintes verrouillées et
+les entrées à hashes, relèvent de la configuration pip de Dependabot. La
+présence d’un paquet dans le graphe GitHub ne prouve pas son absence de
+vulnérabilité. Vérifier les alertes et les paramètres de sécurité sur GitHub
+pour établir l’état distant.
+
+Le contrôle de secrets examine les fichiers suivis et les fichiers non suivis
+non ignorés, ou le périmètre Git explicitement sélectionné en CI. Les fichiers
+`.env*` suivis sont inclus. Les fichiers locaux ignorés restent hors de ce
+contrôle. Le lockfile npm est examiné pour les identifiants sensibles, avec un
+filtrage des métadonnées et hashes d’intégrité attendus. Les jetons GitHub et
+les en-têtes de clés privées sont reconnus. Le contrôle local ne parcourt pas
+les anciens commits en mode normal et ne vérifie pas la validité des jetons.
+
+| Outil | Décision | Motif |
+| --- | --- | --- |
+| Gitleaks | COMPLÉTER_EXISTANT | Les motifs GitHub, clés privées et credentials du lockfile complètent le contrôle local. Gitleaks propose aussi un parcours de l’historique Git, à réserver à une investigation dédiée. |
+| OSV-Scanner | CONSERVER_EXISTANT | Dependabot couvre npm, pip et GitHub Actions dans la configuration. `npm audit` ne couvre pas PyPI ni les sévérités inférieures à High. Un contrôle OSV ciblé sur les fichiers Python pourra être évalué si une preuve locale des advisories est requise. |
+| Renovate | CONSERVER_EXISTANT | Les écosystèmes nécessaires sont déjà configurés dans Dependabot, avec des groupes de sécurité sans exclusion. Les mises à jour hors groupes de version restent possibles. |
+
+Références des capacités des outils
+
+- [Gitleaks, modes de lecture](https://github.com/gitleaks/gitleaks#usage)
+- [OSV-Scanner, formats pris en charge](https://google.github.io/osv-scanner/supported-languages-and-lockfiles/)
+- [Renovate, gestionnaires](https://docs.renovatebot.com/modules/manager/)
+- [GitHub, écosystèmes du graphe](https://docs.github.com/en/code-security/reference/supply-chain-security/dependency-graph-supported-package-ecosystems)
+
 ## Périmètre
 
 Cette gouvernance couvre les advisories de dépendance explicitement traitées

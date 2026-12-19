@@ -1,10 +1,43 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+import yaml from "js-yaml";
 
 import { auditWorkflowContent } from "./check-github-actions-security.mjs";
+
+test("Dependabot covers the workspace lockfile and Python requirement files without security ignores", () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+  const config = yaml.load(readFileSync(path.join(root, ".github/dependabot.yml"), "utf8"));
+  const updates = config.updates;
+  for (const [ecosystem, directory] of [["npm", "/"], ["github-actions", "/"], ["pip", "/maintenance/python"]]) {
+    const update = updates.find((entry) => entry["package-ecosystem"] === ecosystem && entry.directory === directory);
+    assert.ok(update, `Missing ${ecosystem} update configuration`);
+    assert.equal((update.ignore ?? []).length, 0);
+    assert.ok(Object.values(update.groups).some((group) =>
+      group["applies-to"] === "security-updates" && group.patterns?.includes("*") && !group["exclude-patterns"]));
+  }
+  const npm = updates.find((entry) => entry["package-ecosystem"] === "npm");
+  const manifests = ["package.json", "apps/web/package.json", "apps/mobile/package.json"]
+    .map((file) => JSON.parse(readFileSync(path.join(root, file), "utf8")));
+  const names = new Set(manifests.flatMap((manifest) =>
+    Object.keys({ ...manifest.dependencies, ...manifest.devDependencies, ...manifest.optionalDependencies })));
+  const versionGroups = Object.values(npm.groups).filter((group) => group["applies-to"] === "version-updates");
+  const matches = (name, pattern) => {
+    const escaped = pattern.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*");
+    return new RegExp(`^${escaped}$`).test(name);
+  };
+  for (const name of names) {
+    assert.ok(versionGroups.filter((group) => group.patterns.some((pattern) => matches(name, pattern))).length <= 1,
+      `Overlapping npm groups for ${name}`);
+  }
+  assert.ok(names.has("@clerk/expo") && names.has("react-native") && names.has("expo"));
+  const requirements = readdirSync(path.join(root, "maintenance/python"))
+    .filter((name) => /^requirements.*\.txt$/.test(name));
+  assert.ok(requirements.includes("requirements-lock.txt"));
+  assert.ok(requirements.includes("requirements-ruff.txt"));
+});
 
 test("GitHub Actions security contracts remain enforced", () => {
 const pinned = "actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd";

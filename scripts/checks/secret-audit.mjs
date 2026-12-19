@@ -53,7 +53,6 @@ const IGNORED_SEGMENTS = new Set([
   "artifacts",
 ]);
 const IGNORED_FILENAMES = new Set([
-  "package-lock.json",
   "secret-audit.allowlist.json",
   "yarn.lock",
   "pnpm-lock.yaml",
@@ -78,6 +77,21 @@ const PUBLIC_EMAIL_DOMAINS = new Set([
 const PUBLIC_SUPABASE_URLS = new Set(["https://mgvmuambbxmmkrjjlryo.supabase.co"]);
 
 const SECRET_PATTERNS = [
+  {
+    category: "GitHub token",
+    severity: "critical",
+    regex: /\bgh[pousr]_[A-Za-z0-9]{36,}\b/g,
+  },
+  {
+    category: "GitHub fine-grained token",
+    severity: "critical",
+    regex: /\bgithub_pat_[A-Za-z0-9_]{40,}\b/g,
+  },
+  {
+    category: "Private key",
+    severity: "critical",
+    regex: /-----BEGIN (?:RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----/g,
+  },
   {
     category: "JWT token",
     severity: "high",
@@ -564,8 +578,13 @@ function isSuspiciousBase64(value, line) {
 
 function scanLine(file, line, lineNumber) {
   const rawFindings = [];
+  const isNpmLockfile = file.replaceAll("\\", "/").split("/").at(-1) === "package-lock.json";
 
   for (const pattern of SECRET_PATTERNS) {
+    // Lockfiles contain many integrity hashes and package metadata. Scan them
+    // for credentials while keeping those expected values out of the findings.
+    if (isNpmLockfile && pattern.severity !== "critical"
+      && pattern.category !== "JWT token" && pattern.category !== "Sensitive URL") continue;
     pattern.regex.lastIndex = 0;
     for (const match of line.matchAll(pattern.regex)) {
       const raw = match[0];

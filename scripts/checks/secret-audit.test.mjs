@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
+import { scanContent } from "./secret-audit.mjs";
 
 const REPO_ROOT = resolve(import.meta.dirname, "../..");
 const AUDIT_SOURCE = readFileSync(join(REPO_ROOT, "scripts", "checks", "secret-audit.mjs"), "utf8");
@@ -331,6 +332,35 @@ test("a real token pattern remains blocked", () => {
 
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stderr, /JWT token/);
+});
+
+test("detects GitHub credentials and private key headers without exposing values", () => {
+  const classic = ["ghp", "_", "A".repeat(36)].join("");
+  const fineGrained = ["github", "_pat_", "B".repeat(60)].join("");
+  const privateKey = ["-----BEGIN ", "OPENSSH ", "PRIVATE KEY-----"].join("");
+  for (const [value, category] of [[classic, "GitHub token"], [fineGrained, "GitHub fine-grained token"], [privateKey, "Private key"]]) {
+    const findings = scanContent(".env", `VALUE=${value}`);
+    const finding = findings.find((entry) => entry.category === category);
+    assert.ok(finding, category);
+    assert.equal(finding.excerpt.includes(value), false);
+  }
+  assert.equal(scanContent(".env", "VALUE=github_pat_short").length, 0);
+});
+
+test("checks npm lockfiles for credentials while ignoring normal integrity hashes", () => {
+  const token = ["ghs", "_", "C".repeat(36)].join("");
+  const integrity = ["sha512-", "A".repeat(88)].join("");
+  const clean = scanContent("package-lock.json", `{"integrity":"${integrity}"}`);
+  assert.equal(clean.length, 0);
+  const findings = scanContent("package-lock.json", `{"resolved":"https://registry.example.invalid/${token}"}`);
+  assert.equal(findings.some((entry) => entry.category === "GitHub token"), true);
+  const result = runAudit({
+    candidatePath: "package-lock.json",
+    candidateContent: `{"token":"${token}"}\n`,
+    foreignContent: "clean\n",
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr.includes(token), false);
 });
 
 test("structured public email allowlist allows exact address and blocks same-domain, partial, malformed, and adjacent secrets", () => {
