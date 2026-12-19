@@ -89,7 +89,7 @@ test("the gate compares the exact commits, skips deletions and writes SARIF befo
       writeFileSync(path.join(pythonRoot, "bad.py"), "value = 1  # noqa: F541\n");
       const badNoqa = commit(badPython);
       assert.equal(await runQualityLint(badPython, badNoqa, { directory, environment: pythonEnvironment, ruffOnly: true }), false);
-      assert.deepEqual(output("ruff").runs[0].results, []);
+      assert.deepEqual(output("ruff").runs[0].results.map((result) => result.ruleId), ["RUF100"]);
       assert.throws(() => collectRuffResults(["maintenance/python/bad.py"], { directory: path.join(directory, "scripts"), python }), /config|Ruff/i);
     }
   } finally {
