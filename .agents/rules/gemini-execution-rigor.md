@@ -21,6 +21,7 @@ dans chacun des cas suivants
 La revue reste en lecture seule. Les trois passages, les limites de preuve et
 le format de sortie sont définis par le protocole canonique. Une demande
 d'implémentation ou de publication explicite suit la gouvernance de contribution.
+Pour les réponses de revue, appliquer le [format de sortie strict](../../documentation/operations/COMMIT_REVIEW_PROTOCOL.md#sortie).
 
 ## Règles d'exécution
 

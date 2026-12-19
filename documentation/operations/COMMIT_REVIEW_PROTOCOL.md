@@ -135,26 +135,37 @@ applicable ni ouvrir un chantier pour une dette périphérique. Un petit écart
 non urgent accepté peut attendre la prochaine occasion pertinente dans le
 contexte courant, sans créer de backlog durable.
 
-Pour une demande simple de revue, rendre `OK` seul si le contrat et les preuves
-indispensables sont satisfaits. Si une action nouvelle est nécessaire, rendre
-uniquement le ou les prompts correctifs selon [PROMPT_AUTHORING_PROTOCOL.md](./PROMPT_AUTHORING_PROTOCOL.md),
-chacun dans un unique bloc `text` autonome selon le
-[format d’émission pour Codex](./PROMPT_AUTHORING_PROTOCOL.md#format-démission-pour-codex),
-sans gras avec `**` ni sous-blocs de code imbriqués. Tout prompt correctif du rôle 2 décrit
-un lot complet en six sections, avec correction de la cause racine, contrats
-et consommateurs associés, et ajout ou renforcement des tests discriminants
-manquants. Appliquer le renforcement post-revue au périmètre concerné.
+### Format de sortie du rôle 2
+
+Choisir une seule des trois formes selon l’action requise.
+
+- `OK` seul si aucune action nouvelle immédiate n’est requise.
+- Si une action agent est requise, rendre uniquement le ou les prompts
+  correctifs, chacun dans un bloc `text` autonome selon le
+  [protocole de rédaction](./PROMPT_AUTHORING_PROTOCOL.md#format-démission-pour-codex),
+  sans gras ni blocs de code imbriqués.
+  Chaque prompt décrit un lot complet en six sections, avec cause racine,
+  contrats, consommateurs et tests discriminants applicables.
+- Si une intervention humaine est indispensable, rendre uniquement la section
+  « À faire manuellement », avec les étapes courtes et la preuve attendue.
+  Ne jamais demander de secret.
+
+Sans demande explicite de rapport détaillé, aucun compte rendu long, résumé de
+revue, préambule, post-scriptum ou répétition des diffs ne doit entourer ces
+sorties. Un verdict de réception `PARTIEL` sans défaut runtime démontré ni action
+immédiate justifiée, par exemple une attestation formelle reportée au lot
+groupé, autorise `OK` seul comme indication de l’absence d’action immédiate.
+Il ne transforme pas la réception partielle en succès. Si une correction groupée
+est nécessaire, émettre uniquement le prompt groupé justifié.
 
 Si une preuve indispensable est en cours, notamment un run CI ou une
 validation active, attendre son achèvement et examiner son résultat sur le
 SHA concerné avant de conclure. Effectuer si nécessaire des recherches web
 en lecture seule pour vérifier un contrat, une API ou un comportement externe,
 en respectant la frontière de confiance de R02 dans [AGENTS.md](../../AGENTS.md).
-En cas d'obstacle matériel empêchant la vérification, préciser la preuve
-manquante et son obstacle sans annoncer `OK`. Un rapport explicitement demandé
-conserve son format.
+En cas d’obstacle matériel empêchant une vérification indispensable, ne pas
+annoncer `OK`. Identifier la preuve manquante et l’obstacle dans le prompt
+justifié ou, si une intervention humaine est indispensable, dans la section
+« À faire manuellement ». Un rapport explicitement demandé conserve son format.
 
-Avant chaque sortie, vérifier si une intervention humaine est indispensable.
-Ajouter « À faire manuellement » uniquement dans ce cas, avec les étapes et
-preuves attendues. Ne jamais demander de secret. Arrêter lorsque la condition
-de réception initiale est satisfaite.
+Arrêter lorsque la condition de réception initiale est satisfaite.
