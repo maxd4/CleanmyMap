@@ -1202,7 +1202,7 @@ test("resolveDeployCandidate rejects no-diff, non-web-only, no-web-diff, and fai
       repositoryRoot: root,
       projectId: "prj_1",
       token: "tok_1",
-      fetchImpl: async () => { throw "string-network-err"; },
+      fetchImpl: () => Promise.reject("string-network-err"),
     });
     assert.equal(strErrCompat.valid, false);
     assert.equal(strErrCompat.detail, "string-network-err");
@@ -1212,7 +1212,7 @@ test("resolveDeployCandidate rejects no-diff, non-web-only, no-web-diff, and fai
       proof: { deploymentId: "dpl_1", productionAlias: "cleanmymap.fr" },
       projectId: "prj_1",
       token: "tok_1",
-      fetchImpl: async () => { throw "string-prod-err"; },
+      fetchImpl: () => Promise.reject("string-prod-err"),
     });
     assert.equal(strErrProd.valid, false);
     assert.equal(strErrProd.detail, "string-prod-err");

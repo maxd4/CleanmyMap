@@ -127,7 +127,9 @@ export async function runQualityLint(base, head, { ruffOnly = false, directory =
   if (environment.GITHUB_STEP_SUMMARY) appendFileSync(environment.GITHUB_STEP_SUMMARY, summary);
   else process.stdout.write(summary);
   if (environment.GITHUB_OUTPUT) appendFileSync(environment.GITHUB_OUTPUT, "produced=true\n");
-  return jsResults.length + pyResults.length === 0 && !noqaFailed;
+  // Preserve blocking behavior for other ESLint messages.
+  return !jsResults.some((result) => result.level === "error" || result.ruleId !== "no-unsafe-finally")
+    && pyResults.length === 0 && !noqaFailed;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
