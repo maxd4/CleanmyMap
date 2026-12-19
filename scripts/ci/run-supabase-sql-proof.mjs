@@ -52,6 +52,7 @@ const CONTRACT_MARKERS = new Map([
 ]);
 
 const MULTISESSION_PROOFS = new Map([
+  ["e2e/ai-beneficiary-resolution-concurrency.mjs", /AI beneficiary resolution PostgreSQL serialization and revocation passed\./],
   ["e2e/environmental-goal-allocation-concurrency.mjs", /Environmental goal allocation concurrent balance conservation passed\./],
   ["e2e/collection-part-distribution-concurrency.mjs", /Collection distribution two-session revision conflict and conservation passed\./],
   ["e2e/collective-environmental-action-concurrency.mjs", /EXECUTED_DB_CONTRACT: Collective environmental action two-session idempotency and consent revocation passed\./],
@@ -188,6 +189,10 @@ SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-attendance-ordinal-composi
   "public.action_field_role_assignments",
   "public.private_profile_demographic_preferences",
   "public.action_attendance_demographic_share_consents",
+]);
+SQL_PROOF_OBJECTS.set("e2e/ai-beneficiary-resolution-concurrency.mjs", [
+  "public.resolve_legacy_personal_ai_owner", "public.personal_ai_owner_resolution_audit",
+  "private.personal_ai_declaration_exclusively_owned_by", "private.environmental_goal_source",
 ]);
 SQL_PROOF_OBJECTS.set("e2e/collection-part-distribution-concurrency.mjs", ["public.action_collection_part_decisions", "public.set_collection_part_decision"]);
 SQL_PROOF_OBJECTS.set("e2e/environmental-goal-allocation-concurrency.mjs", [

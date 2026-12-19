@@ -23,8 +23,15 @@ export const goalCommand = z.object({
 export class GoalError extends Error {
   constructor(public readonly status: number) { super("Environmental goal unavailable"); }
 }
-function check(error: { code?: string } | null) {
-  if (error) throw new GoalError(error.code === "42501" ? 403 : ["PT409","23505"].includes(error.code ?? "") ? 409 : error.code === "22023" ? 400 : 503);
+export function goalDatabaseFailure(error: { code?: string; message?: string }) {
+  if (error.code === "42501") return new GoalError(403);
+  if (error.code === "22023") return new GoalError(400);
+  if (error.code === "PT409" || (error.code === "23505" &&
+    ["request_reused", "plan_already_adopted"].includes(error.message ?? ""))) return new GoalError(409);
+  return new GoalError(503);
+}
+function check(error: { code?: string; message?: string } | null) {
+  if (error) throw goalDatabaseFailure(error);
 }
 function scopeArgs(scope: GoalScope, actor: string) {
   return { k: scope.kind, owner_id: scope.kind === "personal" ? actor : scope.id, actor };

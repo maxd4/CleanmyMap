@@ -1,5 +1,5 @@
 begin;
-select plan(13);
+select plan(25);
 select set_config('request.jwt.claims','{"role":"service_role","sub":"ai-excl-owner"}',true);
 select set_config('request.jwt.claim.role','service_role',true);
 
@@ -63,8 +63,8 @@ begin
 
   insert into public.personal_ai_declarations(id,owner_clerk_id,status,personal_visibility,methodology_version,factor_version,period_start_utc,period_end_utc,declaration,snapshot)
     values(d_double,'ai-excl-owner','ACTIVE',true,'v1','f1','2026-01-01T00:00:00.000Z'::timestamptz,'2026-02-01T00:00:00.000Z'::timestamptz,decl_json,snap),
-          (d_multi,'ai-excl-owner','ACTIVE',false,'v1','f1','2026-01-01T00:00:00.000Z'::timestamptz,'2026-02-01T00:00:00.000Z'::timestamptz,decl_json,snap),
-          (d_pers,'ai-excl-owner','ACTIVE',true,'v1','f1','2026-01-01T00:00:00.000Z'::timestamptz,'2026-02-01T00:00:00.000Z'::timestamptz,decl_json,snap);
+          (d_multi,'ai-excl-owner','ACTIVE',false,'v1','f1','2026-02-01T00:00:00.000Z'::timestamptz,'2026-03-01T00:00:00.000Z'::timestamptz,decl_json || '{"periodStartUtc":"2026-02-01T00:00:00.000Z","periodEndUtc":"2026-03-01T00:00:00.000Z"}'::jsonb,snap),
+          (d_pers,'ai-excl-owner','ACTIVE',true,'v1','f1','2026-03-01T00:00:00.000Z'::timestamptz,'2026-04-01T00:00:00.000Z'::timestamptz,decl_json || '{"periodStartUtc":"2026-03-01T00:00:00.000Z","periodEndUtc":"2026-04-01T00:00:00.000Z"}'::jsonb,snap);
 
   insert into public.personal_ai_organization_links(declaration_id,organization_id,linked_by_clerk_id)
     values(d_double,oa,'ai-excl-owner'),
@@ -72,7 +72,7 @@ begin
           (d_multi,ob,'ai-excl-owner');
 
   fp := public.read_environmental_goal_source('personal','ai-excl-owner','ai-excl-owner','declaration',d_pers,null)->>'fingerprint';
-  g_prev := public.adopt_environmental_goal('personal','ai-excl-owner','ai-excl-owner',gen_random_uuid(),null,null,'Previous personal goal',
+  g_prev := public.adopt_environmental_goal('personal','ai-excl-owner','ai-excl-owner','00000000-0000-4000-8000-000000000983',null,null,'Previous personal goal',
     '{"wasteKg":10000000,"butts":10,"personHours":null,"carbonKg":100}',
     '{"collection":"fixture"}',jsonb_build_object('kind','declaration','id',d_pers,'version',null,'fingerprint',fp),'Initial adoption');
 
@@ -123,6 +123,39 @@ select is((select count(*)::integer from public.personal_ai_owner_resolution_aud
 
 select ok(exists(select 1 from public.environmental_goals where id=prev_goal and owner_kind='personal'),
   'previously adopted goal and its history remain preserved') from ai_excl_fixture;
+
+select ok(not has_function_privilege('service_role','private.environmental_goal_source(text,text,text,text,uuid,integer)','EXECUTE'),
+  'source helper is internal even for service role');
+select ok(not has_function_privilege('service_role','private.personal_ai_declaration_exclusively_owned_by(public.personal_ai_declarations,text,text,text)','EXECUTE'),
+  'ownership helper is internal even for service role');
+select lives_ok(format('select public.resolve_legacy_personal_ai_owner(%L,%L,%L,%L)','ai-excl-owner',decl_multi,org_a,'Choose active organization'),
+  'multi-organization declaration can be assigned to an active membership') from ai_excl_fixture;
+select throws_ok(format('select public.resolve_legacy_personal_ai_owner(%L,%L,%L,%L)','ai-excl-owner',decl_multi,org_b,'Concurrent choice'),
+  'PT409','already_resolved','a later competing resolution cannot overwrite the first') from ai_excl_fixture;
+select is((select count(*)::integer from public.personal_ai_organization_links where declaration_id=decl_multi),1,
+  'only one organization retains the reassigned declaration') from ai_excl_fixture;
+select throws_ok(format('select public.read_environmental_goal_source(%L,%L,%L,%L,%L,null)','organization',org_b,'ai-excl-owner','declaration',decl_multi),
+  '42501','goal_forbidden','revoked membership cannot read a reassigned source') from ai_excl_fixture;
+select is((select count(*)::integer from public.personal_ai_owner_resolution_audit where declaration_id=decl_multi),1,
+  'rejected competing resolution does not append another audit event') from ai_excl_fixture;
+select ok(exists(select 1 from public.environmental_goal_versions where goal_id=prev_goal),
+  'previous adoption retains its version history') from ai_excl_fixture;
+
+create function pg_temp.replay_personal_goal(p_request uuid, p_reason text) returns uuid language sql as $$
+  select public.adopt_environmental_goal('personal','ai-excl-owner','ai-excl-owner',p_request,null,null,'Previous personal goal',
+    '{"wasteKg":10000000,"butts":10,"personHours":null,"carbonKg":100}', '{"collection":"fixture"}',
+    jsonb_build_object('kind','declaration','id',decl_exclusive_personal,'version',null,'fingerprint',
+      public.read_environmental_goal_source('personal','ai-excl-owner','ai-excl-owner','declaration',decl_exclusive_personal,null)->>'fingerprint'),
+    p_reason) from ai_excl_fixture
+$$;
+select is(pg_temp.replay_personal_goal('00000000-0000-4000-8000-000000000983','Initial adoption'),prev_goal,
+  'identical adoption replay returns the original goal') from ai_excl_fixture;
+select throws_ok($$select pg_temp.replay_personal_goal('00000000-0000-4000-8000-000000000983','Changed reason')$$,
+  '23505','request_reused','changed replay is rejected');
+select throws_ok($$select pg_temp.replay_personal_goal(gen_random_uuid(),'Initial adoption')$$,
+  '23505','plan_already_adopted','a second goal cannot consolidate the same source');
+select is((select count(*)::integer from public.environmental_goal_versions where goal_id=prev_goal),1,
+  'replay preserves the single original version') from ai_excl_fixture;
 
 select * from finish();
 rollback;

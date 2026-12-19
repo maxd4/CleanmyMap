@@ -126,4 +126,34 @@ describe("goal source synchronization", () => {
     expect(mocks.rpc.mock.calls.at(-1)?.[1]).toMatchObject({ actor: "member", source_ref: { ...input.source, fingerprint: "proof" },
       targets: { carbonKg: 1 }, reason: "Reviewed" });
   });
+
+  it("never adopts an unauthorized source or retries a stale source as a new goal", async () => {
+    const input = { source: { kind: "declaration" as const, id: action, version: null }, requestId: action,
+      title: "Plan", goalId: null, expected: null, reason: "Reviewed" };
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "source_forbidden" } });
+    await expect(adoptGoal({ kind: "personal" }, "member", input)).rejects.toMatchObject({ status: 403 });
+    expect(mocks.rpc.mock.calls.map(([name]) => name)).toEqual(["read_environmental_goal_source"]);
+    mocks.rpc.mockClear();
+    mocks.rpc.mockResolvedValueOnce({ data: { data: { snapshot: { physicalTotals: { operationalKgCo2e: 1 } } }, fingerprint: "old" }, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: "PT409", message: "source_changed" } });
+    await expect(adoptGoal({ kind: "personal" }, "member", input)).rejects.toMatchObject({ status: 409 });
+    expect(mocks.rpc).toHaveBeenLastCalledWith("adopt_environmental_goal",
+      expect.objectContaining({ request_id: action, source_ref: { ...input.source, fingerprint: "old" } }));
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it("preserves the request identity on replay and fails closed on technical database errors", async () => {
+    const input = { source: { kind: "report" as const, id: action, version: 1 }, requestId: action,
+      title: "Plan", goalId: null, expected: null, reason: "Reviewed" };
+    mocks.rpc.mockImplementation(async (name: string) => name === "read_environmental_goal_source"
+      ? { data: { data: { aggregate: { carbonKg: 1 } }, fingerprint: "stable" }, error: null }
+      : { data: action, error: null });
+    await expect(adoptGoal({ kind: "organization", id: org }, "manager", input)).resolves.toBe(action);
+    await expect(adoptGoal({ kind: "organization", id: org }, "manager", input)).resolves.toBe(action);
+    const writes = mocks.rpc.mock.calls.filter(([name]) => name === "adopt_environmental_goal");
+    expect(writes).toHaveLength(2);
+    expect(writes[0][1]).toEqual(writes[1][1]);
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "23505", message: "unexpected_unique_violation" } });
+    await expect(adoptGoal({ kind: "organization", id: org }, "manager", input)).rejects.toMatchObject({ status: 503 });
+  });
 });

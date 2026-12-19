@@ -1,11 +1,15 @@
+vi.mock("server-only", () => ({}));
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), admin: vi.fn(), rate: vi.fn(), sync: vi.fn(), adopt: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: mocks.auth, requireAdminAccess: mocks.admin }));
 vi.mock("@/lib/rate-limit/server", () => ({ enforceServerRateLimitForAuthenticatedUser: mocks.rate }));
 vi.mock("@/lib/environmental-impact-estimator/environmental-goals.server", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/environmental-impact-estimator/environmental-goals.server")>(
+    "@/lib/environmental-impact-estimator/environmental-goals.server");
   const { z } = await import("zod");
   return {
-    GoalError: class extends Error { constructor(public readonly status: number) { super("Environmental goal unavailable"); } },
+    goalDatabaseFailure: actual.goalDatabaseFailure,
+    GoalError: actual.GoalError,
     syncGoalBalance: mocks.sync, adoptGoal: mocks.adopt,
     goalScope: z.discriminatedUnion("kind", [z.object({ kind: z.literal("personal") }).strict(),
       z.object({ kind: z.literal("organization"), id: z.string().uuid() }).strict()]),
@@ -111,5 +115,27 @@ describe("environmental goal boundary", () => {
 
     mocks.rpc.mockResolvedValueOnce({ error: null });
     expect((await POST(req())).status).toBe(200);
+  });
+
+  it.each([
+    [{ code: "42501" }, 403], [{ code: "22023" }, 400],
+    [{ code: "PT409" }, 409], [{ code: "23505", message: "request_reused" }, 409],
+    [{ code: "23505", message: "unexpected_unique_violation" }, 503],
+    [{ code: "XX000" }, 503], [{ code: "40001" }, 503], [{}, 503],
+  ])("maps SQL failure %j to HTTP %i for each write boundary", async (error, status) => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    mocks.admin.mockResolvedValue({ ok: true, userId: "admin" });
+    mocks.rpc.mockResolvedValue({ error });
+    for (const body of [
+      { operation: "publication", goalId: id, version: null },
+      { operation: "resolve_legacy", declarationId: id, organizationId: null, reason: "Review" },
+      { operation: "admin_revoke", goalId: id, allocationId: id, quantity: 1, requestId: id, reason: "Review" },
+    ]) {
+      const response = await POST(new Request("https://example.test/api/environmental-goals", {
+        method: "POST", body: JSON.stringify(body),
+      }));
+      expect(response.status).toBe(status);
+      expect(response.headers.get("cache-control")).toContain("no-store");
+    }
   });
 });
