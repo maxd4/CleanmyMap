@@ -140,10 +140,8 @@ def test_init_db_starts_empty_then_creates_expected_tables_and_columns(
     tables = {
         row[0]: {column[1] for column in conn.execute(f"PRAGMA table_info({row[0]})")}
         for row in conn.execute(
-            (
-                "SELECT name FROM sqlite_master WHERE type = 'table' AND "
-                "name NOT LIKE 'sqlite_%'"
-            )
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND "
+            "name NOT LIKE 'sqlite_%'"
         )
     }
     conn.close()

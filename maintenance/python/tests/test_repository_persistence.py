@@ -88,3 +88,21 @@ def test_admin_records_are_bound_and_aggregated(database_api):
     database_api.insert_submission({"id": "real", "is_real": True})
     assert database_api.delete_test_data() == 1
     assert [row["id"] for row in database_api.get_submissions_by_status()] == ["real"]
+
+
+def test_newsletter_contributors_rank_only_approved_weight(database_api):
+    for identifier, name, weight, status in (
+        ("one", "Camille", 2, "approved"),
+        ("two", "Camille", 4, "approved"),
+        ("three", "Alex", 5, "approved"),
+        ("four", "Pending", 100, "pending"),
+    ):
+        database_api.insert_submission(
+            {"id": identifier, "nom": name, "dechets_kg": weight}, status=status
+        )
+    assert database_api.get_top_contributors(1) == [
+        {"nom": "Camille", "total_kg": 6, "nb_actions": 2}
+    ]
+    assert [row["nom"] for row in database_api.get_top_contributors()] == [
+        "Camille", "Alex"
+    ]

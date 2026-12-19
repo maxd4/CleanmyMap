@@ -258,10 +258,8 @@ def main(argv: list[str] | None = None) -> int:
         remaining = len(changed) - max_report
         if remaining > 0:
             print(
-                (
-                    f"[encoding] ... {remaining} additional changed files "
-                    f"omitted (use --max-report to adjust)."
-                )
+                f"[encoding] ... {remaining} additional changed files "
+                f"omitted (use --max-report to adjust)."
             )
 
     if args.check:

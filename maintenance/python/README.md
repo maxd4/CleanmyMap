@@ -89,8 +89,39 @@ et le publie dans GitHub Code Scanning sous la catégorie `quality-ruff-global`.
 Les catégories des fichiers modifiés restent `quality-eslint-changed` et
 `quality-ruff-changed`.
 
-L’ajout de `ty` reste à évaluer sur des modules ciblés. Les annotations de
-retour et de paramètres sont incomplètes dans les sources de maintenance.
+### Décisions Ruff et ty
+
+Avec Ruff 0.17.8, les 60 diagnostics différés ont été examinés avec la
+configuration du dépôt. Les décisions suivantes couvrent les familles de
+diagnostics sur `maintenance/python/`.
+
+| Règle | Décision | Motif |
+|---|---|---|
+| UP034 (30) | CORRIGER_MAINTENANT | Retrait des parenthèses redondantes, sans changement des expressions. |
+| RUF046 (5) | CORRIGER_MAINTENANT | Les valeurs sont déjà des entiers Python issus de `len` ou de `round` sans précision. |
+| RUF059 (4) | CORRIGER_MAINTENANT | Les résultats graphiques inutilisés restent calculés, leurs noms indiquent qu’ils sont ignorés. |
+| RUF001 et RUF002 (6) | CONSERVER_JUSTIFIÉ | L’apostrophe typographique française fait partie du texte et des fixtures d’encodage. Seul ce caractère est autorisé par la configuration. |
+| PT011 (2) | CORRIGER_MAINTENANT | Les tests de génération PDF vérifient le chemin de sortie manquant dans le message d’erreur. |
+| DTZ005 (12) et DTZ001 (1) | CONSERVER_JUSTIFIÉ | Les horodatages locaux naïfs sont utilisés par les imports et SQLite, les comparaisons de dates et le calendrier des PDF. Le test de cooldown exerce ce même contrat naïf. |
+
+Les appels locaux de `scripts/import_sheet.py` produisent les dates et
+`created_at` de l’import. `src/maintenance/cleanup_audit.py` compare le
+cooldown aux dates ISO existantes. `src/predictive_ai.py` utilise le jour
+local pour le facteur de fin de semaine. `src/report_generator.py` utilise
+la date locale du rapport et compare des séries naïves. Enfin,
+`src/repositories/submissions_repo.py` écrit la date de soumission dans SQLite.
+Une conversion UTC modifierait les dates près de minuit ou rendrait certaines
+comparaisons naïves/qualifiées incompatibles. Les règles DTZ restent différées
+jusqu’à une migration explicite de ces contrats.
+
+`ty` a été exécuté sur `src/` et `scripts/` avec l’environnement Python
+du projet. Sept diagnostics ont été corrigés, notamment les valeurs optionnelles,
+les attributs dynamiques et la requête du classement de la newsletter.
+Deux imports de `src/main.py` restent à traiter. Les modules
+`data_processor` et `map_generator` sont absents du dépôt et aucun contrat
+de traitement ou de sortie de carte n’y est défini. Leur restauration nécessite
+les sources ou une spécification du pipeline. `ty` reste informatif et
+aucun gate global n’est activé.
 
 Lors de l’évaluation sous Python 3.14 sur Windows, la résolution binaire
 complète a rencontré l’absence de wheel pour `fpdf==1.7.2`. Le hash Ruff

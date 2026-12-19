@@ -66,7 +66,7 @@ def get_connection():
             logging.getLogger(__name__).exception(
                 "Unable to log database path resolution"
             )
-        get_connection._logged_db_path = str(db_path)
+        vars(get_connection)["_logged_db_path"] = str(db_path)
 
     return conn
 
@@ -153,85 +153,65 @@ def init_db():
 
     # Autres tables (Admin, Community, Spots)
     c.execute(
-        (
-            "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, "
-            "email TEXT UNIQUE, role TEXT, created_at TIMESTAMP "
-            "DEFAULT CURRENT_TIMESTAMP)"
-        )
+        "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, "
+        "email TEXT UNIQUE, role TEXT, created_at TIMESTAMP "
+        "DEFAULT CURRENT_TIMESTAMP)"
     )
     c.execute(
-        (
-            "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY "
-            "KEY AUTOINCREMENT, author TEXT, content TEXT, image_url "
-            "TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
-        )
+        "CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY "
+        "KEY AUTOINCREMENT, author TEXT, content TEXT, image_url "
+        "TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
     )
     c.execute(
-        (
-            "CREATE TABLE IF NOT EXISTS subscribers (id INTEGER "
-            "PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL, "
-            "subscribed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
-        )
+        "CREATE TABLE IF NOT EXISTS subscribers (id INTEGER "
+        "PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE NOT NULL, "
+        "subscribed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
     )
     c.execute(
-        (
-            "CREATE TABLE IF NOT EXISTS spots (id TEXT PRIMARY KEY, "
-            "lat REAL, lon REAL, adresse TEXT, type_dechet TEXT, "
-            "photo_url TEXT, reporter_name TEXT, status TEXT DEFAULT "
-            "'active', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
-        )
+        "CREATE TABLE IF NOT EXISTS spots (id TEXT PRIMARY KEY, "
+        "lat REAL, lon REAL, adresse TEXT, type_dechet TEXT, "
+        "photo_url TEXT, reporter_name TEXT, status TEXT DEFAULT "
+        "'active', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
     )
     c.execute(
-        (
-            "CREATE TABLE IF NOT EXISTS community_events (id TEXT "
-            "PRIMARY KEY, title TEXT NOT NULL, event_date TEXT NOT "
-            "NULL, location TEXT NOT NULL, description TEXT, organizer "
-            "TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
-        )
+        "CREATE TABLE IF NOT EXISTS community_events (id TEXT "
+        "PRIMARY KEY, title TEXT NOT NULL, event_date TEXT NOT "
+        "NULL, location TEXT NOT NULL, description TEXT, organizer "
+        "TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
     )
     c.execute(
-        (
-            "CREATE TABLE IF NOT EXISTS event_rsvps (id INTEGER "
-            "PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL, "
-            "participant_name TEXT NOT NULL, status TEXT NOT NULL "
-            "DEFAULT 'yes', created_at TIMESTAMP DEFAULT "
-            "CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT "
-            "CURRENT_TIMESTAMP, UNIQUE(event_id, participant_name))"
-        )
+        "CREATE TABLE IF NOT EXISTS event_rsvps (id INTEGER "
+        "PRIMARY KEY AUTOINCREMENT, event_id TEXT NOT NULL, "
+        "participant_name TEXT NOT NULL, status TEXT NOT NULL "
+        "DEFAULT 'yes', created_at TIMESTAMP DEFAULT "
+        "CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT "
+        "CURRENT_TIMESTAMP, UNIQUE(event_id, participant_name))"
     )
     c.execute(
-        (
-            "CREATE TABLE IF NOT EXISTS admin_audit_log (id INTEGER "
-            "PRIMARY KEY AUTOINCREMENT, actor TEXT, action TEXT NOT "
-            "NULL, submission_id TEXT, before_snapshot TEXT, "
-            "after_snapshot TEXT, created_at TIMESTAMP DEFAULT "
-            "CURRENT_TIMESTAMP)"
-        )
+        "CREATE TABLE IF NOT EXISTS admin_audit_log (id INTEGER "
+        "PRIMARY KEY AUTOINCREMENT, actor TEXT, action TEXT NOT "
+        "NULL, submission_id TEXT, before_snapshot TEXT, "
+        "after_snapshot TEXT, created_at TIMESTAMP DEFAULT "
+        "CURRENT_TIMESTAMP)"
     )
     c.execute(
-        (
-            "CREATE TABLE IF NOT EXISTS ux_events (id INTEGER PRIMARY "
-            "KEY AUTOINCREMENT, event_type TEXT NOT NULL, tab_id TEXT, "
-            "action_name TEXT, field_name TEXT, message TEXT, payload "
-            "TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
-        )
+        "CREATE TABLE IF NOT EXISTS ux_events (id INTEGER PRIMARY "
+        "KEY AUTOINCREMENT, event_type TEXT NOT NULL, tab_id TEXT, "
+        "action_name TEXT, field_name TEXT, message TEXT, payload "
+        "TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
     )
     c.execute(
-        (
-            "CREATE TABLE IF NOT EXISTS volunteer_feedback (id INTEGER "
-            "PRIMARY KEY AUTOINCREMENT, author TEXT, category TEXT NOT "
-            "NULL DEFAULT 'suggestion', content TEXT NOT NULL, "
-            "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
-        )
+        "CREATE TABLE IF NOT EXISTS volunteer_feedback (id INTEGER "
+        "PRIMARY KEY AUTOINCREMENT, author TEXT, category TEXT NOT "
+        "NULL DEFAULT 'suggestion', content TEXT NOT NULL, "
+        "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
     )
     c.execute(
-        (
-            "CREATE TABLE IF NOT EXISTS mission_validations (id "
-            "INTEGER PRIMARY KEY AUTOINCREMENT, submission_id TEXT NOT "
-            "NULL, voter_name TEXT NOT NULL, vote INTEGER NOT NULL, "
-            "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
-            "UNIQUE(submission_id, voter_name))"
-        )
+        "CREATE TABLE IF NOT EXISTS mission_validations (id "
+        "INTEGER PRIMARY KEY AUTOINCREMENT, submission_id TEXT NOT "
+        "NULL, voter_name TEXT NOT NULL, vote INTEGER NOT NULL, "
+        "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
+        "UNIQUE(submission_id, voter_name))"
     )
 
     conn.commit()
@@ -342,3 +322,7 @@ def add_subscriber(email):
 
 def get_all_subscribers():
     return admin_repo.get_all_subscribers(get_connection)
+
+
+def get_top_contributors(limit=3):
+    return submissions_repo.get_top_contributors(get_connection, limit)

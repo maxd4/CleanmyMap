@@ -99,10 +99,8 @@ def get_total_approved_stats(get_connection):
     conn = get_connection()
     c = conn.cursor()
     c.execute(
-        (
-            "SELECT SUM(megots), SUM(dechets_kg), SUM(benevoles) FROM "
-            "submissions WHERE status = 'approved' AND est_propre = 0"
-        )
+        "SELECT SUM(megots), SUM(dechets_kg), SUM(benevoles) FROM "
+        "submissions WHERE status = 'approved' AND est_propre = 0"
     )
     row = c.fetchone()
     conn.close()
@@ -151,3 +149,22 @@ def get_leaderboard(get_connection, limit=10):
     rows = c.fetchall()
     conn.close()
     return [dict(row) for row in rows]
+
+
+def get_top_contributors(get_connection, limit=3):
+    """Rank approved contributors by collected weight for the newsletter."""
+    conn = get_connection()
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+            """
+            SELECT nom, COALESCE(SUM(dechets_kg), 0) AS total_kg,
+                   COUNT(*) AS nb_actions
+            FROM submissions WHERE status = 'approved'
+            GROUP BY nom ORDER BY total_kg DESC, nom ASC LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()

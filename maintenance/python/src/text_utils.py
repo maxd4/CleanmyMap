@@ -126,6 +126,6 @@ def patch_streamlit_text_api(st_module) -> None:
                 kwargs["options"] = _clean_streamlit_arg(kwargs["options"])
             return __original(*args, **kwargs)
 
-        wrapper.__cm_text_patched__ = True
+        vars(wrapper)["__cm_text_patched__"] = True
         setattr(st_module, name, wrapper)
     st_module.__cmm_text_api_patched__ = True

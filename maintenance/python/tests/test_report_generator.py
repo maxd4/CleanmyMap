@@ -413,7 +413,7 @@ def test_generate_reports_filesystem_error_for_unavailable_output_directory(
         report_module, "OUTPUT_DIR", str(tmp_path / "missing" / "reports")
     )
 
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="reports"):
         PDFReport(pd.DataFrame()).generate(dest="F")
 
 

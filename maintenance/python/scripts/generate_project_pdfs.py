@@ -10,6 +10,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import (
+    Flowable,
     HRFlowable,
     ListFlowable,
     ListItem,
@@ -165,7 +166,7 @@ def table_flow(rows: list[list[str]], styles):
 
 def parse_markdown_visual(text: str, styles):
     lines = text.splitlines()
-    story = []
+    story: list[Flowable] = []
     bullets: list[str] = []
 
     def flush_bullets():

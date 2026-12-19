@@ -477,8 +477,8 @@ class PDFReport(FPDF):
 
                 active_spots = get_active_spots()
                 upcoming_events = get_community_events(limit=200, past=False)
-                active_spots_count = int(len(active_spots))
-                upcoming_events_count = int(len(upcoming_events))
+                active_spots_count = len(active_spots)
+                upcoming_events_count = len(upcoming_events)
                 upcoming_rsvp_yes = int(
                     sum(
                         int(get_event_rsvp_summary(evt["id"]).get("yes", 0))
@@ -632,10 +632,8 @@ class PDFReport(FPDF):
             180,
             5,
             safe_text(
-                (
-                    "Lecture rapide pour pilotage territorial et présentation "
-                    "institutionnelle"
-                )
+                "Lecture rapide pour pilotage territorial et présentation "
+                "institutionnelle"
             ),
             0,
             1,
@@ -1049,7 +1047,7 @@ class PDFReport(FPDF):
         if not monthly.empty:
             # Style ADEME/GIEC
             plt.style.use("seaborn-v0_8-muted")
-            fig, ax1 = plt.subplots(figsize=(10, 5))
+            _fig, ax1 = plt.subplots(figsize=(10, 5))
 
             ax1.bar(
                 monthly.index,
@@ -1208,11 +1206,9 @@ class PDFReport(FPDF):
             180,
             5,
             safe_text(
-                (
-                    "Ces modèles mathématiques ne prennent pas en compte les "
-                    "variations météorologiques exceptionnelles ou les "
-                    "changements de législation locale."
-                )
+                "Ces modèles mathématiques ne prennent pas en compte les "
+                "variations météorologiques exceptionnelles ou les "
+                "changements de législation locale."
             ),
         )
 
@@ -1349,17 +1345,13 @@ class PDFReport(FPDF):
         ]
         if recent_count > 0:
             bullets.append(
-                (
-                    f"Actions récentes (30 jours): {recent_count} point(s) "
-                    f"visibles sur preset dédié."
-                )
+                f"Actions récentes (30 jours): {recent_count} point(s) "
+                f"visibles sur preset dédié."
             )
         if pollution_count > 0:
             bullets.append(
-                (
-                    f"Zones à traiter en priorité: {pollution_count} points de "
-                    f"pollution actifs."
-                )
+                f"Zones à traiter en priorité: {pollution_count} points de "
+                f"pollution actifs."
             )
         if clean_count > 0:
             bullets.append(f"Zones propres valorisées: {clean_count} points verifies.")
@@ -1369,17 +1361,13 @@ class PDFReport(FPDF):
             )
         if quality_warnings > 0:
             bullets.append(
-                (
-                    f"Validation admin: {quality_warnings} contribution(s) "
-                    f"atypique(s) à vérifier manuellement."
-                )
+                f"Validation admin: {quality_warnings} contribution(s) "
+                f"atypique(s) à vérifier manuellement."
             )
         else:
             bullets.append(
-                (
-                    "Validation admin: aucune anomalie majeure détectée sur "
-                    "les données de référence."
-                )
+                "Validation admin: aucune anomalie majeure détectée sur "
+                "les données de référence."
             )
 
         self.set_font("Helvetica", "", 11)
@@ -1459,8 +1447,8 @@ class PDFReport(FPDF):
         ]
         if filtered and not self.is_dummy:
             fl, fs, fc = zip(*filtered, strict=True)
-            fig, ax = plt.subplots(figsize=(5, 3.5))
-            wedges, texts, autotexts = ax.pie(
+            _fig, ax = plt.subplots(figsize=(5, 3.5))
+            _wedges, _texts, autotexts = ax.pie(
                 fs,
                 labels=fl,
                 colors=fc,
@@ -1511,7 +1499,7 @@ class PDFReport(FPDF):
         max_megots = float(top_10.max()) if not top_10.empty else 0.0
         for label, v in top_10.items():
             self.cell(140, 8, safe_text(str(label)[:65]), 1)
-            icp = int(round((float(v) / max(max_megots, 1.0)) * 100))
+            icp = round((float(v) / max(max_megots, 1.0)) * 100)
             self.set_font("Helvetica", "B", 10)
             self.cell(50, 8, f"{icp}/100", 1, 1, "C")
             self.set_font("Helvetica", "", 10)
@@ -1568,10 +1556,8 @@ class PDFReport(FPDF):
                 0,
                 8,
                 safe_text(
-                    (
-                        "Classement associations (actions, volumes, mobilisation, "
-                        "efficience)"
-                    )
+                    "Classement associations (actions, volumes, mobilisation, "
+                    "efficience)"
                 ),
                 ln=True,
             )
@@ -1620,30 +1606,24 @@ class PDFReport(FPDF):
             0,
             7,
             safe_text(
-                (
-                    f"Total benevoles mobilisés: {total_ben}. Moyenne / action: "
-                    f"{avg_per_action:.2f}. Record de groupe: {max_group}."
-                )
+                f"Total benevoles mobilisés: {total_ben}. Moyenne / action: "
+                f"{avg_per_action:.2f}. Record de groupe: {max_group}."
             ),
         )
         self.multi_cell(
             0,
             7,
             safe_text(
-                (
-                    f"Distribution groupes - solo: {len(solo)}, petit groupe: "
-                    f"{len(small)}, equipe: {len(team)}."
-                )
+                f"Distribution groupes - solo: {len(solo)}, petit groupe: "
+                f"{len(small)}, equipe: {len(team)}."
             ),
         )
         self.multi_cell(
             0,
             7,
             safe_text(
-                (
-                    f"Efficacité mégots/benevole - solo: {eff(solo):.1f}, petit "
-                    f"groupe: {eff(small):.1f}, equipe: {eff(team):.1f}."
-                )
+                f"Efficacité mégots/benevole - solo: {eff(solo):.1f}, petit "
+                f"groupe: {eff(small):.1f}, equipe: {eff(team):.1f}."
             ),
         )
 
@@ -1664,10 +1644,8 @@ class PDFReport(FPDF):
                     0,
                     7,
                     safe_text(
-                        (
-                            f"Fidélisation (si donnée disponible): "
-                            f"nouveaux={new_users}, recurrents={recurring}."
-                        )
+                        f"Fidélisation (si donnée disponible): "
+                        f"nouveaux={new_users}, recurrents={recurring}."
                     ),
                 )
             else:
@@ -1679,10 +1657,8 @@ class PDFReport(FPDF):
                 0,
                 7,
                 safe_text(
-                    (
-                        "Fidélisation : non calculable (pas d'identifiant benevole "
-                        "exploitable)."
-                    )
+                    "Fidélisation : non calculable (pas d'identifiant benevole "
+                    "exploitable)."
                 ),
             )
 
@@ -1882,7 +1858,7 @@ class PDFReport(FPDF):
         rejected_mask = status_series.isin({"rejected", "refused", "dismissed"})
         geoloc_mask = (lat_series.notna()) & (lon_series.notna())
 
-        actions_total = int(len(records))
+        actions_total = len(records)
         total_hours = float(((temps_series * benevoles_series) / 60.0).sum())
         unique_volunteers = int(actor_series[actor_series != ""].nunique())
         geo_coverage_ratio = (
@@ -2636,7 +2612,7 @@ class PDFReport(FPDF):
         self._render_decision_block(
             "Rubrique gamification (classement)",
             [
-                f"Contributeurs identifies: {int(len(actor_counts))}.",
+                f"Contributeurs identifies: {len(actor_counts)}.",
                 (
                     f"Badges confirmes: {badge_confirmed} | badges experts: "
                     f"{badge_expert}."
@@ -2842,11 +2818,9 @@ class PDFReport(FPDF):
             180,
             5,
             safe_text(
-                (
-                    "Ces données sont conformes aux relevés de terrain Clean "
-                    "My Map et peuvent alimenter une déclaration de "
-                    "performance extra-financière (DPEF)."
-                )
+                "Ces données sont conformes aux relevés de terrain Clean "
+                "My Map et peuvent alimenter une déclaration de "
+                "performance extra-financière (DPEF)."
             ),
         )
 

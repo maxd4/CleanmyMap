@@ -66,10 +66,8 @@ def main(argv: list[str] | None = None) -> int:
     for path in blocked:
         print(f" - {path}")
     print(
-        (
-            "[runtime-db] Remove these files from git tracking (keep "
-            "local runtime data outside version control)."
-        )
+        "[runtime-db] Remove these files from git tracking (keep "
+        "local runtime data outside version control)."
     )
     return 1
 

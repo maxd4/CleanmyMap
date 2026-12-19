@@ -2,8 +2,11 @@
 select = [
     "E", "F", "B", "S", "PGH004",
     "I", "UP015", "UP017", "UP035", "C4", "SIM", "PIE", "RET",
-    "RUF022", "PERF", "PLE", "PLW", "PT009", "PT018", "PT022",
+    "RUF", "UP034", "PERF", "PLE", "PLW", "PT009", "PT011", "PT018", "PT022",
 ]
+
+# Preserve the French typographic apostrophe in text and encoding fixtures.
+allowed-confusables = ["’"]
 
 [lint.per-file-ignores]
 # Ruff resolves explicit config patterns relative to the working directory.

@@ -137,10 +137,8 @@ def geocode_location(text):
         print(f"  [!] Erreur geocodage pour '{query}': {e}")
 
     print(
-        (
-            f"  [X] ECHEC de localisation pour : '{query}' (Vérifiez "
-            f"l'orthographe dans le Google Sheet)"
-        )
+        f"  [X] ECHEC de localisation pour : '{query}' (Vérifiez "
+        f"l'orthographe dans le Google Sheet)"
     )
     return None, None
 
@@ -170,8 +168,10 @@ def run():
 
         date_str = None
         try:
-            action_date = pd.to_datetime(
-                date_val, dayfirst=True, errors="coerce", format="mixed"
+            action_date = (
+                pd.NaT if date_val is None else pd.to_datetime(
+                    date_val, dayfirst=True, errors="coerce", format="mixed"
+                )
             )
             if pd.notna(action_date):
                 date_str = action_date.strftime("%Y-%m-%d")

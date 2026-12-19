@@ -54,10 +54,8 @@ def get_active_spots(get_connection):
     conn.row_factory = sqlite3.Row
     c = conn.cursor()
     c.execute(
-        (
-            "SELECT * FROM spots WHERE status IN ('active', 'new', "
-            "'in_progress') ORDER BY created_at DESC"
-        )
+        "SELECT * FROM spots WHERE status IN ('active', 'new', "
+        "'in_progress') ORDER BY created_at DESC"
     )
     rows = c.fetchall()
     conn.close()

@@ -1,8 +1,22 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from typing import TypedDict
 
 import pandas as pd
+
+
+class NumericMeasure(TypedDict):
+    state: str
+    column_present: bool
+    row_count: int
+    valid_count: int
+    missing_count: int
+    invalid_count: int
+    negative_count: int
+    zero_count: int
+    is_exhaustive: bool
+    observed_total: float | None
 
 
 def _safe_datetime(series: pd.Series) -> pd.Series:
@@ -10,7 +24,7 @@ def _safe_datetime(series: pd.Series) -> pd.Series:
 
 
 def _parse_datetime_series(series: pd.Series) -> tuple[pd.Series, pd.Series, pd.Series]:
-    parsed_values: list[pd.Timestamp | pd.NaT] = []
+    parsed_values: list[object] = []
     aware_values: list[bool] = []
     invalid_values: list[bool] = []
 
@@ -48,7 +62,7 @@ def _parse_datetime_series(series: pd.Series) -> tuple[pd.Series, pd.Series, pd.
     )
 
 
-def _summarize_numeric_measure(df: pd.DataFrame, column: str) -> dict[str, object]:
+def _summarize_numeric_measure(df: pd.DataFrame, column: str) -> NumericMeasure:
     source = (
         df[column]
         if column in df.columns
@@ -195,7 +209,8 @@ def compute_advanced_kpis(
     estimated_cost_saved = (total_kg / 1000.0) * 150.0 if total_kg is not None else None
     impact_per_euro = (
         total_kg / estimated_cost_saved
-        if estimated_cost_saved is not None and estimated_cost_saved > 0
+        if (total_kg is not None and estimated_cost_saved is not None
+            and estimated_cost_saved > 0)
         else None
     )
 

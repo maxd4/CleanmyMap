@@ -59,10 +59,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check and report["error_count"] > 0:
         print(
-            (
-                "[maintenance] Check mode enabled: failing because cleanup "
-                "verification detected error rules."
-            )
+            "[maintenance] Check mode enabled: failing because cleanup "
+            "verification detected error rules."
         )
         return 1
     return 0

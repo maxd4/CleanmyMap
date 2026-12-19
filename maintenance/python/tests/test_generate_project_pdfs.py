@@ -81,7 +81,7 @@ def test_build_pdf_propagates_missing_input_and_output_errors(tmp_path):
 
     source = tmp_path / "source.md"
     source.write_text("# Valide", encoding="utf-8")
-    with pytest.raises(OSError):
+    with pytest.raises(OSError, match="missing-directory"):
         pdf_module.build_pdf(
             source,
             tmp_path / "missing-directory" / "out.pdf",
