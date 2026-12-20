@@ -15,6 +15,7 @@ import { clearCaches } from "@typescript-eslint/typescript-estree";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { listFunctionMetadata } from "./complexity-policy.mjs";
 import { normalizeQualityScope, qualityScopeRoots, scopeMetadata } from "./quality-scope.mjs";
+import { isTypedWorkerMemoryFailure, typeSafetyBatchPolicy } from "./type-safety-batch-policy.mjs";
 
 const require = createRequire(import.meta.url);
 const TYPESCRIPT_ESLINT_PACKAGE = require("typescript-eslint/package.json");
@@ -337,7 +338,7 @@ function documentedFireAndForget(file, message, ast) {
 
 const WEB_BATCH_SIZE = 256;
 
-async function lintProjectBatch({ root, project, workspaceFiles, eslintFactory = (options) => new ESLint(options) }) {
+async function lintProjectBatch({ root, project, workspaceFiles, instrumentation, clearOnExit = true, eslintFactory = (options) => new ESLint(options) }) {
   const findings = [];
   const diagnostics = [];
   const exceptions = [];
@@ -345,6 +346,22 @@ async function lintProjectBatch({ root, project, workspaceFiles, eslintFactory =
     filesMeasured: 0, measuredFilePaths: [], filesFailed: 0, failedFilePaths: [],
     filesIgnored: 0, ignoredFilePaths: [], notMeasuredFileReasons: {},
   };
+  const parser = instrumentation ? {
+    ...tseslint.parser,
+    parseForESLint(...args) {
+      const started = performance.now();
+      const parsed = tseslint.parser.parseForESLint(...args);
+      const elapsed = performance.now() - started;
+      const program = parsed.services?.program;
+      if (program && !instrumentation.programs.has(program)) {
+        instrumentation.programs.add(program);
+        instrumentation.initializations += 1;
+        instrumentation.firstParseMs += elapsed;
+      }
+      instrumentation.parseMs += elapsed;
+      return parsed;
+    },
+  } : tseslint.parser;
   const eslint = eslintFactory({
     cwd: project.eslintCwd ?? root,
     overrideConfigFile: true,
@@ -353,7 +370,7 @@ async function lintProjectBatch({ root, project, workspaceFiles, eslintFactory =
       {
         files: ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],
         languageOptions: {
-          parser: tseslint.parser,
+          parser,
           parserOptions: { project: [project.tsconfigPath], tsconfigRootDir: project.workspaceRoot },
         },
         plugins: { "@typescript-eslint": tseslint.plugin },
@@ -408,24 +425,54 @@ async function lintProjectBatch({ root, project, workspaceFiles, eslintFactory =
   } finally {
     // Clear typescript-eslint's module-level TS Program/AST caches between workspaces
     // and before subsequent audits so multi-GB TypeScript programs can be reclaimed.
-    clearCaches();
+    if (clearOnExit) clearCaches();
   }
   return { entry, findings, diagnostics, exceptions };
 }
 
-async function isolatedWebBatch({ root, project, workspaceFiles }) {
-  const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--typed-lint-worker"], {
-    input: JSON.stringify({ root, project, workspaceFiles }),
-    encoding: "utf8", maxBuffer: 128 * 1024 * 1024, windowsHide: true,
+export function isolatedTypedBatches({ root, project, workspaceFiles, policy }) {
+  const child = spawnSync(process.execPath, [...(policy.heapLimitMiB ? [`--max-old-space-size=${policy.heapLimitMiB}`] : []), fileURLToPath(import.meta.url), "--typed-lint-worker"], {
+    input: JSON.stringify({ root, project, workspaceFiles, policy }),
+    encoding: "utf8", maxBuffer: 128 * 1024 * 1024, windowsHide: true, timeout: 300_000,
   });
   if (child.error || child.status !== 0) {
-    throw new Error("Typed lint worker failed (" + (child.status ?? child.signal ?? "spawn") + "): " + (child.error?.message ?? child.stderr?.slice(-4000) ?? ""));
+    const error = new Error("Typed lint worker failed (" + (child.status ?? child.signal ?? "spawn") + "): " + (child.error?.message ?? child.stderr?.slice(-4000) ?? ""));
+    error.memoryFailure = isTypedWorkerMemoryFailure(child);
+    throw error;
   }
   return JSON.parse(child.stdout);
 }
 
-export async function analyzeTypeSafetySources({ root = process.cwd(), files, projects = projectDefinitions(root), eslintFactory, webBatchSize = WEB_BATCH_SIZE, scope = "all" } = {}) {
-  if (!Number.isSafeInteger(webBatchSize) || webBatchSize < 1) throw new RangeError("webBatchSize must be a positive integer");
+async function runTypedWorker({ root, project, workspaceFiles, policy }) {
+  const instrumentation = { programs: new WeakSet(), initializations: 0, firstParseMs: 0, parseMs: 0 };
+  const batches = [];
+  let processed = 0;
+  try {
+    while (processed < workspaceFiles.length && batches.length < policy.batchesPerWorker) {
+      const files = workspaceFiles.slice(processed, processed + policy.batchSize);
+      const started = performance.now();
+      const previous = { initializations: instrumentation.initializations, firstParseMs: instrumentation.firstParseMs, parseMs: instrumentation.parseMs };
+      const result = await lintProjectBatch({ root, project, workspaceFiles: files, instrumentation, clearOnExit: false });
+      processed += files.length;
+      const rssBytes = process.memoryUsage().rss;
+      const peakRssBytes = process.resourceUsage().maxRSS * 1024;
+      batches.push({ result, metrics: { files: files.length, durationMs: Math.round(performance.now() - started),
+        programInitializations: instrumentation.initializations - previous.initializations,
+        firstParseMs: Math.round(instrumentation.firstParseMs - previous.firstParseMs),
+        parseMs: Math.round(instrumentation.parseMs - previous.parseMs), rssBytes, peakRssBytes } });
+      if (peakRssBytes >= policy.rssBudgetBytes) break;
+    }
+  } finally { clearCaches(); }
+  return { processed, batches };
+}
+
+export async function analyzeTypeSafetySources({ root = process.cwd(), files, projects = projectDefinitions(root), eslintFactory, webBatchSize = WEB_BATCH_SIZE, scope = "all", executionMode = "bounded", availableBytes, typedWorkerRunner = isolatedTypedBatches } = {}) {
+  if (!["bounded", "legacy"].includes(executionMode)) throw new RangeError("Unknown typed lint execution mode");
+  const policy = typeSafetyBatchPolicy({ availableBytes, batchSize: webBatchSize, batchesPerWorker: executionMode === "legacy" ? 1 : 4 });
+  if (executionMode === "legacy") {
+    policy.batchSize = webBatchSize;
+    policy.heapLimitMiB = null;
+  }
   const activeScope = normalizeQualityScope(scope);
   const activeRoots = activeScope === "all" ? SOURCE_ROOTS : qualityScopeRoots(activeScope);
   const startedAt = performance.now();
@@ -434,6 +481,7 @@ export async function analyzeTypeSafetySources({ root = process.cwd(), files, pr
   const diagnostics = [];
   const exceptions = [];
   const coverage = [];
+  const execution = { mode: executionMode, policy, workers: [], retries: [] };
   const filesByWorkspace = new Map();
   for (const file of measuredFiles) {
     const values = filesByWorkspace.get(file.workspace) ?? [];
@@ -474,17 +522,46 @@ export async function analyzeTypeSafetySources({ root = process.cwd(), files, pr
       });
       continue;
     }
-    const isolate = project.workspace === "web" && !eslintFactory;
-    const batchSize = isolate ? webBatchSize : workspaceFiles.length;
-    for (let offset = 0; offset < workspaceFiles.length; offset += batchSize) {
-      const batch = { root, project, workspaceFiles: workspaceFiles.slice(offset, offset + batchSize) };
-      const result = isolate ? await isolatedWebBatch(batch) : await lintProjectBatch({ ...batch, eslintFactory });
+    const isolate = !eslintFactory && (executionMode === "bounded" || project.workspace === "web");
+    let batchSize = isolate ? policy.batchSize : workspaceFiles.length;
+    for (let offset = 0; offset < workspaceFiles.length;) {
+      let batches;
+      if (isolate) {
+        const workerPolicy = { ...policy, batchSize };
+        const selected = workspaceFiles.slice(offset, offset + batchSize * policy.batchesPerWorker);
+        let worker;
+        try {
+          worker = typedWorkerRunner({ root, project, workspaceFiles: selected, policy: workerPolicy });
+        } catch (error) {
+          if (!error.memoryFailure || batchSize <= 1) throw error;
+          const previousSize = batchSize;
+          batchSize = Math.max(1, Math.floor(batchSize / 2));
+          execution.retries.push({ workspace: project.workspace, offset, previousSize, batchSize, reason: "WORKER_MEMORY_FAILURE" });
+          continue;
+        }
+        if (!Number.isSafeInteger(worker.processed) || worker.processed < 1 || worker.processed > selected.length) throw new Error("Invalid typed worker progress");
+        batches = worker.batches;
+        execution.workers.push({ workspace: project.workspace, pid: worker.pid, processed: worker.processed, batches: batches.map((batch) => batch.metrics) });
+        offset += worker.processed;
+      } else {
+        const instrumentation = { programs: new WeakSet(), initializations: 0, firstParseMs: 0, parseMs: 0 };
+        const started = performance.now();
+        const result = await lintProjectBatch({ root, project, workspaceFiles: workspaceFiles.slice(offset, offset + batchSize), eslintFactory, instrumentation });
+        execution.workers.push({ workspace: project.workspace, pid: process.pid, processed: batchSize, inProcess: true,
+          batches: [{ files: batchSize, durationMs: Math.round(performance.now() - started), programInitializations: instrumentation.initializations,
+            firstParseMs: Math.round(instrumentation.firstParseMs), parseMs: Math.round(instrumentation.parseMs),
+            rssBytes: process.memoryUsage().rss, peakRssBytes: process.resourceUsage().maxRSS * 1024 }] });
+        batches = [{ result }];
+        offset += batchSize;
+      }
+      for (const { result } of batches) {
       for (const key of ["filesMeasured", "filesFailed", "filesIgnored"]) entry[key] += result.entry[key];
       for (const key of ["measuredFilePaths", "failedFilePaths", "ignoredFilePaths"]) entry[key].push(...result.entry[key]);
       Object.assign(entry.notMeasuredFileReasons, result.entry.notMeasuredFileReasons);
       findings.push(...result.findings);
       diagnostics.push(...result.diagnostics);
       exceptions.push(...result.exceptions);
+      }
     }
   }
 
@@ -503,6 +580,7 @@ export async function analyzeTypeSafetySources({ root = process.cwd(), files, pr
     sourceRoots: activeRoots,
     ...scopeMetadata(activeScope),
     coverage,
+    execution,
     rules: Object.fromEntries(Object.entries(RULES).map(([ruleId, configuration]) => [ruleId, {
       family: configuration.family,
       severity: configuration.severity,
@@ -549,8 +627,8 @@ export async function runTypeSafetyAudit({ root = process.cwd(), scope = "all" }
 
 if (process.argv[2] === "--typed-lint-worker" && process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   const input = JSON.parse(fs.readFileSync(0, "utf8"));
-  const result = await lintProjectBatch(input);
-  process.stdout.write(JSON.stringify(result));
+  const result = await runTypedWorker(input);
+  process.stdout.write(JSON.stringify({ ...result, pid: process.pid }));
 } else if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   const scope = process.argv.find((argument) => argument.startsWith("--scope="))?.slice("--scope=".length) ?? "all";
   const report = await runTypeSafetyAudit({ scope });

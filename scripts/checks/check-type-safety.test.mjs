@@ -7,7 +7,77 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
 
-import { analyzeTypeSafetySources, runTypeSafetyAudit } from "./check-type-safety.mjs";
+import { analyzeTypeSafetySources, isolatedTypedBatches, runTypeSafetyAudit } from "./check-type-safety.mjs";
+import { isTypedWorkerMemoryFailure, typeSafetyBatchPolicy } from "./type-safety-batch-policy.mjs";
+
+test("resource policy bounds batches and recognizes only memory failures", () => {
+  const low = typeSafetyBatchPolicy({ availableBytes: 512 * 1024 ** 2 });
+  const high = typeSafetyBatchPolicy({ availableBytes: 32 * 1024 ** 3 });
+  assert.ok(low.batchSize < high.batchSize);
+  assert.equal(high.batchSize, 256);
+  assert.equal(high.batchesPerWorker, 4);
+  assert.throws(() => typeSafetyBatchPolicy({ batchSize: 0 }), /positive integer/);
+  assert.equal(isTypedWorkerMemoryFailure({ stderr: "JavaScript heap out of memory" }), true);
+  assert.equal(isTypedWorkerMemoryFailure({ signal: "SIGABRT", stderr: "invalid config" }), false);
+});
+
+test("reused programs preserve imported types, parsing failures and exceptions across batch boundaries", async () => {
+  const project = fixtureProject();
+  try {
+    const sources = {
+      "types.ts": "export const payload: any = JSON.parse('{}');",
+      "first.ts": "import { payload } from './types'; export function first(): string { return payload.value; }",
+      "second.ts": "import { payload } from './types'; export function second(): string { return payload(); }",
+      "broken.ts": "export const = ;",
+      "documented.ts": "// @ts-expect-error -- fixture contract\nconst value: string = 1;",
+    };
+    const files = Object.entries(sources).map(([name, source]) => {
+      const absolutePath = path.join(project.root, name);
+      fs.writeFileSync(absolutePath, source);
+      return { path: name, absolutePath, source, workspace: "web", fixture: true };
+    });
+    fs.writeFileSync(path.join(project.root, "tsconfig.json"), JSON.stringify({
+      compilerOptions: { strict: true, target: "ES2022", module: "ESNext", moduleResolution: "Bundler", noEmit: true },
+      include: ["*.ts"],
+    }));
+    const input = {
+      root: project.root, files, webBatchSize: 1,
+      projects: [{ workspace: "web", workspaceRoot: process.cwd(), eslintCwd: project.root,
+        tsconfigPath: path.join(project.root, "tsconfig.json"),
+        ruleIds: ["@typescript-eslint/no-unsafe-assignment", "@typescript-eslint/no-unsafe-call",
+          "@typescript-eslint/no-unsafe-member-access", "@typescript-eslint/no-unsafe-return"] }],
+    };
+    const legacy = await analyzeTypeSafetySources({ ...input, executionMode: "legacy" });
+    const bounded = await analyzeTypeSafetySources({ ...input, executionMode: "bounded" });
+    for (const key of ["status", "measurementStatus", "findings", "exceptions", "diagnostics", "coverage"]) {
+      assert.deepEqual(bounded[key], legacy[key], key);
+    }
+    assert.ok(bounded.findings.some((finding) => finding.file === "second.ts" && finding.ruleId === "@typescript-eslint/no-unsafe-call"));
+    assert.ok(bounded.diagnostics.some((diagnostic) => diagnostic.code === "PARSER_FAILED"));
+    assert.ok(bounded.exceptions.some((exception) => exception.file === "documented.ts"));
+    const count = (report) => report.execution.workers.flatMap((worker) => worker.batches)
+      .reduce((sum, batch) => sum + batch.programInitializations, 0);
+    assert.ok(count(bounded) < count(legacy), `programs: ${count(bounded)} vs ${count(legacy)}`);
+    let attempts = 0;
+    const retried = await analyzeTypeSafetySources({ ...input, webBatchSize: 2, typedWorkerRunner(options) {
+      if (attempts++ === 0) throw Object.assign(new Error("simulated heap out of memory"), { memoryFailure: true });
+      return isolatedTypedBatches(options);
+    } });
+    assert.equal(retried.execution.retries.length, 1);
+    assert.equal(retried.execution.retries[0].batchSize, 1);
+    assert.deepEqual(retried.findings, legacy.findings);
+    assert.deepEqual(retried.diagnostics, legacy.diagnostics);
+    const recycled = await analyzeTypeSafetySources({ ...input, typedWorkerRunner(options) {
+      return isolatedTypedBatches({ ...options, policy: { ...options.policy, rssBudgetBytes: 1 } });
+    } });
+    assert.equal(recycled.execution.workers.length, files.length);
+    assert.deepEqual(recycled.findings, legacy.findings);
+    assert.deepEqual(recycled.exceptions, legacy.exceptions);
+    await assert.rejects(analyzeTypeSafetySources({ ...input, typedWorkerRunner() {
+      throw new Error("invalid worker configuration");
+    } }), /invalid worker configuration/);
+  } finally { fs.rmSync(project.root, { recursive: true, force: true }); }
+});
 
 function fixtureProject() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-type-safety-"));

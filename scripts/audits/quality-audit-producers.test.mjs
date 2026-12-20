@@ -282,6 +282,15 @@ test("normalized findings have stable identities, preserve relations and retain 
   assert.equal(updated.findings[0].measuredValue, 4);
 });
 
+test("type safety reports worker execution metrics without changing findings", () => {
+  const execution = { mode: "bounded", workers: [{ pid: 123, batches: [{ programInitializations: 1, peakRssBytes: 1234 }] }], retries: [] };
+  const result = consolidateQualityResults(new Map([["type-safety", {
+    status: "PASS", measurementStatus: "MEASURED", findings: [], execution,
+  }]]), ["type-safety"]);
+  assert.deepEqual(result.producers[0].typeSafetyExecution, execution);
+  assert.deepEqual(result.findings, []);
+});
+
 test("consolidation retains provenance, filters scope and distinguishes execution and policy", () => {
   const results = new Map([
     ["one", { status: "PASS_WITH_GRACE", measurementStatus: "MEASURED", findings: [{ file: "a", rule: "R", line: 2 }, "message"] }],

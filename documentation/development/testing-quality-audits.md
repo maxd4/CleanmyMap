@@ -346,6 +346,18 @@ des cinq gates historiques. `maintainability` distingue la complexité
 cognitive, les défauts locaux et leurs relations avec la complexité
 cyclomatique et la longueur de fonction. `type-safety` sépare strictement les
 findings `TYPE_SAFETY` et `ASYNC_SAFETY`, sans double comptage dans l'index.
+Les analyses typées Web et Mobile utilisent des workers bornés qui conservent
+les programmes du parseur entre quatre lots au maximum. Le budget RSS est fixé
+au début de l'audit à 90 % de la mémoire libre, plafonné à 4 Gio, avec un
+minimum de 256 Mio. Le tas V8 est limité à 85 % de ce budget. La taille des
+lots est plafonnée à 256 fichiers et réduite selon ce budget. Un worker qui
+atteint le budget RSS est recyclé après son lot courant. Une erreur explicite
+de mémoire déclenche une réduction de la taille des lots, jusqu'à un fichier.
+Un programme TypeScript peut dépasser le budget RSS pendant son initialisation.
+Les rapports exposent les durées, les pics RSS par processus, les reprises et
+les initialisations de programmes observées. La durée du premier parsing d'un
+programme inclut son initialisation. Les règles et la couverture typées restent
+identiques.
 La couverture maintenabilité inclut les fichiers `.ts`/`.tsx` des racines Web et
 mobile ainsi que les `.mjs` sous `scripts/`. Les scripts sont mesurés à titre
 informatif par le même moteur ESLint/SonarJS, sans extension du ratchet
