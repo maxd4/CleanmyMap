@@ -1,5 +1,5 @@
 begin;
-select plan(38);
+select plan(40);
 select set_config('request.jwt.claims','{"role":"service_role","sub":"ai-excl-owner"}',true);
 select set_config('request.jwt.claim.role','service_role',true);
 
@@ -117,6 +117,13 @@ select lives_ok(format('select public.adopt_environmental_goal(%L,%L,%L,%L,null,
   jsonb_build_object('kind','declaration','id',decl_double,'version',null,
     'fingerprint',public.read_environmental_goal_source('organization',org_a::text,'ai-excl-owner','declaration',decl_double,null)->>'fingerprint')::text,
   'Valid adoption after resolution'),'adopt_environmental_goal succeeds once exclusively resolved') from ai_excl_fixture;
+select throws_ok(format('select public.set_environmental_goal_publication(%L,%L,1)','ai-excl-owner',
+  (select id from public.environmental_goals where organization_id=org_a and owner_kind='organization' limit 1)),
+  '42501','individual_source_private','an individual historical goal cannot be published') from ai_excl_fixture;
+select ok(not exists(select 1 from jsonb_array_elements(public.sync_environmental_goal_balance(
+  'organization',org_a::text,'ai-excl-owner','[]'::jsonb,null)->'goals') g
+  where g->>'title'='Org goal after resolution'),
+  'organization balance hides historical individual goals') from ai_excl_fixture;
 
 select is((select count(*)::integer from public.personal_ai_owner_resolution_audit where declaration_id=decl_double),1,
   'resolution audit records exactly one resolution event') from ai_excl_fixture;

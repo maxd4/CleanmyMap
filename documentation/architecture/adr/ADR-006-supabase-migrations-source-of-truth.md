@@ -750,6 +750,26 @@ manuelle, ni application distante implicite.
 20261226000024_AFTER_HASH:  56e0a163865bb6d24ea9a3e5192276a4cf204121a46dbba5cbfcaf40372b6d52
 ```
 
+## Correction pré-application du bilan IA `20261226000034`
+
+Le workflow protégé [50662404459](https://github.com/maxd4/CleanmyMap/actions/runs/50662404459)
+du SHA `5e72184e07d5b6d63da54f8ec1ef1fa1bd375ce3` a bloqué la file au
+préflight avec `MIGRATION_DATA_RISK` sur la mise à jour globale des objectifs.
+L’historique lié consulté après cet échec s’arrête à `20261226000033`.
+Une migration ultérieure ne peut pas faire avancer cette file bloquée.
+
+La correction retire cette mise à jour de masse et masque les objectifs
+organisationnels issus d’une déclaration individuelle dans les lectures.
+Un trigger interdit leur publication. Les versions stockées restent intactes.
+L’exception concerne uniquement ce fichier et le hash exact ci-dessous.
+Elle autorise uniquement la correction pré-application, sans réparation
+d’historique, DDL manuelle ou application hors du workflow protégé.
+
+```text
+20261226000034_BEFORE_HASH: 2601d3e76cffa0df44584a8c0093882ea065b4521b16de0b8ff05225b3567a08
+20261226000034_AFTER_HASH:  a445533227357c03baf8ef84483b3e7cdbe8a1ae818f29460a25dfd14522e6a4
+```
+
 ## Interdiction
 
 Ne pas maintenir indéfiniment deux copies manuelles sans contrôle de synchronisation.

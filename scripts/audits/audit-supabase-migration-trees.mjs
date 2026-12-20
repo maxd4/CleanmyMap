@@ -38,6 +38,11 @@ const EXTENSION_CASCADE_ALLOWLIST = new Map();
 // executable SQL defects. The exact candidate hashes are documented in ADR-006;
 // no other published migration rewrite is accepted.
 const APPROVED_PUBLISHED_REWRITE_HASHES = new Map([
+  // The protected convergence preflight blocked pending 20261226000034 on a
+  // bulk UPDATE. Preserve old rows and hide individual sources in readers.
+  ["20261226000034_ai_footprint_goal_contract.sql", new Set([
+    "a445533227357c03baf8ef84483b3e7cdbe8a1ae818f29460a25dfd14522e6a4",
+  ])],
   ["20261012000022_spogomi_ticket_roster_and_team_composition.sql", new Set(["c272820f66ff466d42d9c4dab0fdad685b482f54927fe1df9927233d6e7e9cf4"])],
   ["20261013000007_spogomi_post_lock_mutation_guards.sql", new Set(["f4ca930cce616753addfd047badb2b96448ad8aed665b92d68f44079fbe11f1d"])],
   ["20261030000024_action_need_offers.sql", new Set(["e04593971d7c4bea0a89645d96d1c3c8ec409e1b5e4d9b75906d6bc98d1f310c"])],

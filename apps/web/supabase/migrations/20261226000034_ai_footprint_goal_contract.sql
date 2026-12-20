@@ -483,12 +483,21 @@ $$;
 -- A changed beneficiary or excluded declaration retires the old effective plan.
 -- Historical versions and their source snapshots remain available to their owner.
 alter table public.environmental_goals add column effective boolean not null default true;
--- Old organization goals based on an individual declaration cannot expose
--- that declaration to managers. Preserve their versions for private audit.
-update public.environmental_goals g set effective=false,public_version=null
-  from public.environmental_goal_versions v where v.goal_id=g.id and v.version=g.current_version
-    and g.owner_kind='organization' and v.source_ref->>'kind'='declaration';
+-- Historical organization goals based on individual declarations are hidden
+-- by the readers. Preserve their stored versions without a bulk data update.
 alter table public.environmental_goals add constraint retired_goal_unpublished check(effective or public_version is null);
+create function private.guard_individual_goal_publication()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public,pg_temp as $$
+begin
+  if new.owner_kind='organization' and new.public_version is not null and exists(
+    select 1 from public.environmental_goal_versions v where v.goal_id=new.id
+      and v.version=new.public_version and v.source_ref->>'kind'='declaration') then
+    raise exception 'individual_source_private' using errcode='42501'; end if;
+  return new;
+end $$;
+revoke all on function private.guard_individual_goal_publication() from public,anon,authenticated,service_role;
+create trigger guard_individual_goal_publication before update of public_version on public.environmental_goals
+  for each row execute function private.guard_individual_goal_publication();
 create function private.retire_changed_ai_goal()
 returns trigger language plpgsql security definer set search_path=pg_catalog,public,private,pg_temp as $$
 declare declaration_id uuid; affected record;
@@ -522,7 +531,8 @@ begin
   if tg_op='UPDATE' and new.quantity<=old.quantity then return new; end if;
   if exists(select 1 from public.environmental_goals g join public.environmental_goal_versions v
     on v.goal_id=g.id and v.version=g.current_version where g.id=new.goal_id
-      and (not g.effective or v.targets->>'contract'='ai-environmental-goal-v2')) then
+      and (not g.effective or v.targets->>'contract'='ai-environmental-goal-v2'
+        or (g.owner_kind='organization' and v.source_ref->>'kind'='declaration'))) then
     raise exception 'physical_quantities_are_scenarios' using errcode='22023'; end if;
   return new;
 end $$;
@@ -670,7 +680,8 @@ begin
       'actor',case when e.operation<>'source_correction' then e.actor end) order by e.id desc)
       from (select * from public.environmental_goal_events where goal_id=z.id order by id desc limit 100) e),'[]'::jsonb)
     ) order by z.created_at desc) from public.environmental_goals z join public.environmental_goal_versions v
-      on v.goal_id=z.id and v.version=z.current_version where z.owner_kind=k and z.owner_key=owner_id),'[]'::jsonb),
+      on v.goal_id=z.id and v.version=z.current_version where z.owner_kind=k and z.owner_key=owner_id
+        and not (z.owner_kind='organization' and v.source_ref->>'kind'='declaration')),'[]'::jsonb),
     'sources',coalesce((select jsonb_agg(jsonb_build_object('metric',metric,'quantity',quantity,'state',case when source_revision='ineligible' then 'ineligible' else 'active' end)) from public.environmental_goal_sources
       where owner_kind=k and owner_key=owner_id),'[]'::jsonb),
     'legacy',case when k='personal' then coalesce((select jsonb_agg(jsonb_build_object('id',d.id,'organizations',
@@ -700,7 +711,8 @@ returns jsonb language sql stable security definer set search_path=pg_catalog,pu
     join public.organizations o on o.id=g.organization_id and o.disabled_at is null
     join public.partner_annuaire_entries e on e.id=o.partner_entry_id and e.publication_status='accepted'
     join public.partner_onboarding_requests p on p.id=e.source_request_id and p.status='accepted'
-    where g.effective and (p_org is null or o.id=p_org) and (p_entry is null or e.id=p_entry)
+    where g.effective and v.source_ref->>'kind' is distinct from 'declaration'
+      and (p_org is null or o.id=p_org) and (p_entry is null or e.id=p_entry)
     order by g.created_at desc limit 100
   ) q
 $$;
