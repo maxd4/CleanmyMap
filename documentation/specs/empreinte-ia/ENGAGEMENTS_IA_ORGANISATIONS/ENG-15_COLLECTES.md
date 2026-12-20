@@ -76,3 +76,35 @@ uniques et de participations cumulées sont distincts.
 Les jalons des objectifs sont recalculés depuis les affectations effectives.
 Les seuils ne créent aucun crédit supplémentaire. Les projections, financements
 et objectifs atteints ne constituent pas une preuve de compensation carbone.
+
+## Ventilations et réconciliation des objectifs
+
+La déclaration de collecte versionnée est l'unique source des catégories et
+matières. Seul le mode actif est projeté après contrôle de cohérence avec la
+masse totale. Les ventilations absentes ou incohérentes restent indisponibles.
+Une ventilation personnelle ou organisationnelle est une estimation proportionnelle
+de la part effective. Une mesure individuelle du poids conserve sa provenance,
+sans établir à elle seule une composition personnelle mesurée.
+
+Les unités de ventilation sont les millionièmes de kilogramme. Les plus forts
+restes et l'identité stable départagent les arrondis. Chaque catégorie est
+conservée entre bénéficiaires et reliquats, y compris les fiches d'annuaire sans
+espace vérifié. Les affectations existantes aux objectifs consomment ces mêmes
+unités de poids. Leurs ventilations sont dérivées dans l'ordre de création des
+affectations et recalculées après correction ou révocation. Aucun solde de
+matière indépendant ne permet de mobiliser une seconde fois le poids.
+
+Les références d'affectation sont lues après autorisation du périmètre et leur
+quantité est comparée à celle du bilan réconcilié. Une lecture concurrente
+incompatible rend la ventilation indisponible. Les mégots conservent leur unité
+entière et leur proxy hydrique pédagogique. Le moteur scientifique commun
+projette les potentiels conditionnels uniquement avec les données et facteurs
+compatibles. Une projection ne certifie aucun crédit carbone ou hydrique.
+
+Les événements Mohs et XP restent fondés sur l'impact personnel historique
+valide. Un changement de bénéficiaire ou une mobilisation ne change pas cette
+preuve. Esprit collectif conserve sa reconnaissance unique sans XP, et
+Coopération interstructures reste attachée à l'action. Première mobilisation et
+Engagement réalisé sont des indications contextuelles recalculées depuis les
+affectations effectives, sans nouveau badge ni XP. Les totaux bruts restent
+`NON_GAMIFIED` pour toute conversion directe en XP ou progression.

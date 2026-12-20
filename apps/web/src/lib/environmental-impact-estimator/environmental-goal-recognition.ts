@@ -15,7 +15,9 @@ export function environmentalGoalRecognition(targets: GoalQuantities, progress: 
     return [{ metric, percent, steps: ENVIRONMENTAL_GOAL_STEPS.filter(step => percent !== null && percent >= step),
       complete: percent === 100 }];
   });
-  return { metrics, firstMobilization: metrics.some(m => m.percent !== null && m.percent > 0),
+  const firstMobilization = progress !== null && (["wasteKg", "butts"] as const)
+    .some(metric => typeof progress[metric] === "number" && Number.isFinite(progress[metric]) && progress[metric]! > 0);
+  return { metrics, firstMobilization,
     complete: metrics.length > 0 && metrics.every(m => m.complete) };
 }
 

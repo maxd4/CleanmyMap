@@ -53,6 +53,9 @@ export async function GET(request: Request, context: Context) {
       wasteKg: view.projection.wasteKg.historical.get(person.id) ?? null,
       butts: view.projection.butts.historical.get(person.id) ?? null,
       wasteKind: view.projection.wasteKg.provenance.get(person.id) ?? null,
+      massBreakdown: view.massDistribution?.["personal:" + person.id] ?? null,
+      historicalMassBreakdown: view.historicalMassDistribution?.["personal:" + person.id] ?? null,
+      massQualification: view.massDistribution?.["personal:" + person.id] ? "proportional_estimate" : null,
       buttsKind: view.projection.butts.provenance.get(person.id) ?? null, options: view.options,
     });
   } catch (error) { return failure(error); }

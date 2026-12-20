@@ -5,6 +5,7 @@ import { GoalError, readReconciledCollectionBalance } from "@/lib/environmental-
 import { CollectionDistributionError } from "./collection-distribution-snapshot";
 import { checkCollectionDistributionError as check, readCollectionDistribution } from "./collection-distribution-read.server";
 import type { DistributionDecision } from "./collection-distribution";
+import { projectGoalCollectionMasses, summarizeCollectionOwnerMasses } from "@/lib/environmental-impact-estimator/collection-goal-mass-projection";
 
 export { CollectionDistributionError };
 export { readCollectionDistribution } from "./collection-distribution-read.server";
@@ -122,6 +123,7 @@ export async function readOrganizationCollectionDistribution(actor: string, orga
   if (decisions.length > 1000) throw new CollectionDistributionError(400);
   return { actionCount: ids.length, uniqueContributors: contributors.size, participations, organizedCount: views.filter(v => v.organizationRole === "organizer").length,
     coorganizedCount: views.filter(v => v.organizationRole === "coorganizer").length,
+    assignedMasses: summarizeCollectionOwnerMasses(projectGoalCollectionMasses(new Map(ids.map((id, i) => [id, views[i]])), "org:" + organizationId, []).available.values()),
     wasteKg: metrics("wasteKg"), butts: metrics("butts"), decisions };
 }
 
@@ -169,5 +171,6 @@ export async function readPersonalCollectionDistribution(actor: string) {
     return [{ actionId: ids[index], decision: person.decision, organizationId: person.organizationId, wasteKg, butts }];
   });
   return { actionCount: ids.length, collectiveActionCount: history.length, history,
+    assignedMasses: summarizeCollectionOwnerMasses(projectGoalCollectionMasses(new Map(ids.map((id, i) => [id, views[i]])), "personal:" + actor, []).available.values()),
     wasteKg: metrics("wasteKg"), butts: metrics("butts") };
 }

@@ -553,13 +553,10 @@ indisponibles restent qualifiées comme telles.
 
 Le [moteur de gamification](../gamification/GAMIFICATION_ENGINE.md) et la
 [doctrine non compétitive](../../product/gamification-non-competitive.md)
-restent les références. Reconnaissances proposées à arbitrer, Solidarité
-environnementale pour une première contribution effective, Soutien associatif
-pour un premier apport, Coopération interrégionale pour un programme commun
-documenté et Impact partagé pour des engagements distincts. Vérifier les
-reconnaissances existantes, notamment « Esprit collectif ». Privilégier les
-remerciements contextuels et jalons visuels sans XP. Un badge `BADGE_ONLY`
-unique suppose un fait nouveau vérifiable. Les paliers 25/50/75/100 % sont
+restent les références. Esprit collectif reconnaît une décision personnelle
+explicite et positive. Coopération interstructures reconnaît l'action admissible
+avec deux structures contributives canoniques. Première mobilisation et
+Engagement réalisé sont des indications contextuelles. Les paliers 25/50/75/100 % sont
 réversibles. Aucun point par kg, bonus lié à l'argent, classement des dons ou
 récompense pour fractionnements, transferts et révocations répétés. Aucune
 reconnaissance ne rend publiques des données privées.

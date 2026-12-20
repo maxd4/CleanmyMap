@@ -22,7 +22,7 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 
 describe("environmental goal balance", () => {
-  it("shows footprint progress and alternative budgets without offering physical scenario allocations", async () => {
+  it("shows footprint budgets and permits voluntary allocation of known physical balances", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...data, goals: [{
       ...data.goals[0], targets: { contract: "ai-environmental-goal-v2", scope: "operational", carbonKg: 50, waterLiters: null },
       footprintProgress: { carbon: { target: 50, collection: 10, funding: 5, remaining: 35, surplus: 0 },
@@ -34,7 +34,9 @@ describe("environmental goal balance", () => {
     expect(host.textContent).toContain("project-a");
     expect(host.textContent).toContain("project-b");
     expect(host.textContent).toContain("NA");
-    expect([...host.querySelectorAll("button")].some(b => b.textContent?.includes("Allocate entire balance"))).toBe(false);
+    const allocate = [...host.querySelectorAll("button")].filter(b => b.textContent?.includes("Allocate entire balance"));
+    expect(allocate.map(b => b.disabled)).toEqual([false, true]);
+    expect(host.textContent).toContain("Collection quantities are forecast scenarios");
   });
   it("requires confirmation before allocating and keeps unknown quantities unavailable", async () => {
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>

@@ -69,6 +69,20 @@ function createSupabase(existing: Array<{ id: string; source_id: string; event_t
 }
 
 describe("Mohs impact event reconciliation", () => {
+  it("keeps valid historical personal awards when only the beneficiary changes", async () => {
+    const historical = { actionId: "action-1", actionDate: "2026-09-26", userId: "user-1",
+      attribution: attribution({ wasteKg: 180, wasteMohsValue: 180, wasteMohsSource: "equivalent_sec", wasteMohsEligible: true }) };
+    const before = buildMohsSourceFingerprint([{ ...historical, decision: "personal" }] as never);
+    const after = buildMohsSourceFingerprint([{ ...historical, decision: "organization" }] as never);
+    expect(after).toBe(before);
+    loadConfirmedParticipantImpactAttributionsMock.mockResolvedValue([{ ...historical, decision: "organization" }]);
+    const existing = [{ id: "1", source_id: "mohs:waste:grade:10", event_type: "infinite_waste_milestone",
+      metadata: { mohsVersion: MOHS_PROGRESSION_VERSION } }];
+    const { supabase, removedIds } = createSupabase(existing);
+    await reconcileMohsImpactProgression(supabase, "user-1");
+    expect(removedIds).toEqual([]);
+    expect(loadConfirmedParticipantImpactAttributionsMock).toHaveBeenLastCalledWith(supabase, "user-1", 6000, { recalculateDerived: true });
+  });
   it("refuses resumed scientific writes if sources or the ledger changed", async () => {
     loadConfirmedParticipantImpactAttributionsMock.mockResolvedValue([]);
     const fingerprint = buildMohsSourceFingerprint([]);

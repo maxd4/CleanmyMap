@@ -16,7 +16,8 @@ const footprintProgress = z.object({
   water: z.object({ target: z.number(), remaining: z.number(), surplus: z.number() }).nullable(),
   budgets: z.array(z.object({ id: z.string(), currency: z.string(), amount: z.number().nullable() })),
 });
-const allocation = z.object({ id: z.string().uuid(), metric: z.enum(["wasteKg","butts"]), quantity: z.number().nonnegative() });
+const allocation = z.object({ id: z.string().uuid(), metric: z.enum(["wasteKg","butts"]), quantity: z.number().nonnegative(),
+  massBreakdown: z.record(z.string(), z.number().nonnegative()).nullable().optional() });
 const goal = z.object({
   id: z.string().uuid(), version: z.number().int(), title: z.string(), targets, footprintProgress: footprintProgress.optional(),
   effective: z.boolean().optional(),
@@ -30,7 +31,8 @@ const goal = z.object({
 });
 const balance = z.object({ goals: z.array(goal), sources: z.array(z.object({
   metric: z.enum(["wasteKg","butts"]), quantity: z.number().nonnegative().nullable(), state: z.enum(["active", "ineligible"]),
-})), legacy: z.array(z.object({ id: z.string().uuid(), organizations: z.array(z.string().uuid()) })) });
+})), availableMasses: z.record(z.string(), z.number().nonnegative()).nullable().optional(),
+  legacy: z.array(z.object({ id: z.string().uuid(), organizations: z.array(z.string().uuid()) })) });
 type Balance = z.infer<typeof balance>;
 export const publicGoalSchema = goal.pick({ id: true, version: true, title: true, targets: true })
   .extend({ progress: metricValues.nullable() });
@@ -156,6 +158,9 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
     {error && <p role="alert">{fr ? "Opération indisponible ou quantité invalide." : "Operation unavailable or invalid quantity."}</p>}
     {!data && !error && <p role="status">{fr ? "Chargement…" : "Loading…"}</p>}
     {data?.goals.length === 0 && <p>{fr ? "Aucun objectif adopté." : "No adopted goals."}</p>}
+    {data?.availableMasses && <details><summary>{fr ? "Ventilation estimée du solde connu" : "Estimated breakdown of known balance"}</summary>
+      <ul>{Object.entries(data.availableMasses).map(([key, n]) => <li key={key}>{key.replace(/^(material|category):/, "")} · {format(n / scale.wasteKg, locale)} kg</li>)}</ul>
+    </details>}
     {scope.kind === "personal" && data?.legacy.map(item => <article key={item.id} className="space-y-2 border p-3">
       <p>{fr ? "Ancien rattachement multiple à résoudre" : "Historical multiple ownership to resolve"} · {item.id}</p>
       <label>{fr ? "Motif" : "Reason"} <input value={reason} maxLength={500} onChange={e => setReason(e.target.value)} /></label>
@@ -175,14 +180,15 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
       </div> : <p>{fr ? "Heures-personnes prévues" : "Projected person-hours"} {g.targets.personHours == null ? "NA" : format(g.targets.personHours, locale)}</p>}
       <p className="text-sm">{g.methodology.periodStart ?? "NA"} – {g.methodology.periodEnd ?? "NA"} · {g.methodology.collection ?? "NA"}</p>
       <EnvironmentalGoalRecognition targets={g.targets} progress={g.progress} locale={locale} />
-      {!g.footprintProgress && (["wasteKg","butts"] as const).map(metric => {
+      {(["wasteKg","butts"] as const).map(metric => {
         const target = g.targets[metric]; const progress = g.progress[metric] ?? 0; const unit = metric === "wasteKg" ? "kg" : fr ? "mégots" : "butts";
         const divisor = scale[metric]; const balanceSummary = metricBalance(metric); const free = balanceSummary.available;
         return <div key={metric} className="space-y-1">
-          <p>{unit} · {fr ? "Cible" : "Target"} {format((target ?? 0) / divisor, locale)} · {fr ? "Affecté" : "Allocated"} {format(progress / divisor, locale)}
+          <p>{unit} · {!g.footprintProgress && <>{fr ? "Cible" : "Target"} {format((target ?? 0) / divisor, locale)} · </>}{fr ? "Affecté" : "Allocated"} {format(progress / divisor, locale)}
+            {!g.footprintProgress && <>
             {" · "}{fr ? "Reste" : "Remaining"} {format(Math.max(0, (target ?? 0) - progress) / divisor, locale)}
-            {" · "}{"Surplus"} {format(Math.max(0, progress - (target ?? 0)) / divisor, locale)}</p>
-          <p>{fr ? "Progression" : "Progress"} {target ? format(100 * progress / target, locale) + " %" : "NA"}</p>
+            {" · "}{"Surplus"} {format(Math.max(0, progress - (target ?? 0)) / divisor, locale)}</>}</p>
+          {!g.footprintProgress && <p>{fr ? "Progression" : "Progress"} {target ? format(100 * progress / target, locale) + " %" : "NA"}</p>}
           <p>{fr ? "Solde mobilisable" : "Available balance"} {free === null ? "NA" : format(free / divisor, locale)}{balanceSummary.unknown > 0 ? (fr ? ` (hors ${balanceSummary.unknown} action(s) inconnue(s))` : ` (excluding ${balanceSummary.unknown} unknown action(s))`) : ""}</p>
           <label>{fr ? "Quantité" : "Quantity"} <input type="number" min="0" step={metric === "wasteKg" ? ".000001" : "1"} value={quantity} onChange={e => setQuantity(e.target.value)} /></label>
           <button type="button" disabled={busy || free === null || free <= 0} onClick={() => prepare(g.id, metric, false)}>{fr ? "Affecter une contribution" : "Allocate contribution"}</button>{" "}
@@ -194,6 +200,10 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
               command: { operation: "revoke", goalId: g.id, allocationId: a.id, metric, quantity: q,
                 reason, requestId: crypto.randomUUID() } }); }}>
             {fr ? "Révoquer" : "Revoke"} {format(a.quantity / divisor, locale)} {unit}</button>)}
+          {metric === "wasteKg" && g.allocations.filter(a => a.massBreakdown && a.quantity > 0).map(a => <details key={a.id}>
+            <summary>{fr ? "Ventilation estimée de l’affectation" : "Estimated allocation breakdown"}</summary>
+            <ul>{Object.entries(a.massBreakdown ?? {}).map(([key, n]) => <li key={key}>{key.replace(/^(material|category):/, "")} · {format(n / divisor, locale)} kg</li>)}</ul>
+          </details>)}
         </div>;
       })}
       <label>{fr ? "Motif de l’affectation" : "Allocation reason"} <input maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></label>

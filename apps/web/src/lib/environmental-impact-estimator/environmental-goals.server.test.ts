@@ -25,6 +25,26 @@ beforeEach(() => {
   mocks.read.mockResolvedValue({ source, revision: "a".repeat(32), projection: projectCollectionDistribution(source) });
 });
 describe("goal source synchronization", () => {
+  it("projects only matching allocation references and hides a concurrently changed breakdown", async () => {
+    const allocationId = "00000000-0000-4000-8000-000000000003";
+    const allocation = { id: allocationId, metric: "wasteKg", quantity: 6_000_000 };
+    let referenceQuantity = allocation.quantity;
+    mocks.read.mockResolvedValue({ source, revision: "a".repeat(32), projection: projectCollectionDistribution(source),
+      declaration: null, massDistribution: { "personal:p1": { "material:glass": 4_000_000, "material:plastic": 6_000_000 } } });
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name.startsWith("list_")) return { data: [action], error: null };
+      if (name === "read_environmental_goal_allocation_sources") return { data: [{ ...allocation,
+        quantity: referenceQuantity, actionId: action, createdAt: "2026-01-01" }], error: null };
+      return { data: { goals: [{ targets: {}, allocations: [allocation] }] }, error: null };
+    });
+    const result = await syncGoalBalance({ kind: "personal" }, "member");
+    expect(result.availableMasses).toEqual({ "material:glass": 1_600_000, "material:plastic": 2_400_000 });
+    expect(result.goals[0].allocations[0].massBreakdown).toEqual({ "material:glass": 2_400_000, "material:plastic": 3_600_000 });
+    referenceQuantity = 5_000_000;
+    const stale = await syncGoalBalance({ kind: "personal" }, "member");
+    expect(stale.availableMasses).toBeNull();
+    expect(stale.goals[0].allocations[0].massBreakdown).toBeNull();
+  });
   it("uses only the beneficiary's effective share in integer units", async () => {
     await syncGoalBalance({ kind: "organization", id: org }, "manager");
     const args = mocks.rpc.mock.calls.find(([name]) => name === "sync_environmental_goal_balance")?.[1];

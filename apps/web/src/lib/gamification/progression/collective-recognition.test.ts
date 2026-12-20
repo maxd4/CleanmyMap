@@ -136,5 +136,7 @@ describe("environmental goal recognition", () => {
     expect(environmentalGoalRecognition({}, {}).complete).toBe(false);
     expect(environmentalGoalRecognition({ wasteKg: 100 }, null).complete).toBe(false);
     expect(environmentalGoalRecognition({ wasteKg: 100 }, { wasteKg: 200 }).metrics[0]?.percent).toBe(100);
+    expect(environmentalGoalRecognition({ carbonKg: 10 } as never, { wasteKg: 2 }).firstMobilization).toBe(true);
+    expect(environmentalGoalRecognition({ carbonKg: 10 } as never, { wasteKg: 2 }).complete).toBe(false);
   });
 });

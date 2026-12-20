@@ -4,6 +4,7 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { readCollectionDistribution } from "@/lib/actions/participation/collection-distribution-read.server";
 import { AI_GOAL_CONTRACT_VERSION, projectAiGoalTargets, projectCombinedAiGoal, type FootprintScope } from "./ai-environmental-goal-contract";
 import { projectGoalMetricBalance, toDisplayGoalMetricBalance } from "./goal-balance-projection";
+import { projectGoalCollectionMasses, projectCollectionShareScience, summarizeCollectionOwnerMasses } from "./collection-goal-mass-projection";
 
 export const goalScope = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("personal") }).strict(),
@@ -77,15 +78,41 @@ async function reconcileGoalBalanceWithViews(scope: GoalScope, actor: string, co
 }
 
 export async function syncGoalBalance(scope: GoalScope, actor: string, command: z.infer<typeof goalCommand> | null = null) {
-  const result = (await reconcileGoalBalanceWithViews(scope, actor, command)).result;
-  const parsed = z.object({ goals: z.array(z.object({ targets: z.unknown() }).passthrough()) }).passthrough().safeParse(result);
+  const { result, ids, views } = await reconcileGoalBalanceWithViews(scope, actor, command);
+  const allocation = z.object({ id: z.string().uuid(), metric: z.enum(["wasteKg", "butts"]),
+    quantity: z.number().int().nonnegative() }).passthrough();
+  const parsed = z.object({ goals: z.array(z.object({ targets: z.unknown(), allocations: z.array(allocation).optional() }).passthrough()) }).passthrough().safeParse(result);
   if (!parsed.success) return result;
-  return { ...parsed.data, goals: parsed.data.goals.map(goal => {
+  const references = new Map<string, z.infer<typeof allocation> & { actionId: string; createdAt: string }>();
+  if (parsed.data.goals.some(goal => goal.allocations?.some(a => a.quantity > 0))) {
+    const response = await getSupabaseServerClient(true).rpc("read_environmental_goal_allocation_sources", scopeArgs(scope, actor));
+    check(response.error);
+    const refs = z.array(allocation.extend({ actionId: z.string().uuid(), createdAt: z.string() })).max(5000).parse(response.data);
+    for (const ref of refs) references.set(ref.id, ref);
+  }
+  const linked = parsed.data.goals.flatMap(goal => (goal.allocations ?? []).flatMap(a => {
+    const ref = references.get(a.id);
+    return ref && ref.quantity === a.quantity && ref.metric === a.metric ? [ref] : [];
+  }));
+  const expectedLinks = parsed.data.goals.reduce((n, goal) => n + (goal.allocations ?? []).filter(a => a.quantity > 0).length, 0);
+  const coherentLinks = linked.filter(a => a.quantity > 0).length === expectedLinks && references.size === expectedLinks;
+  const viewMap = new Map(ids.map((id, i) => [id, views[i]]));
+  const masses = projectGoalCollectionMasses(viewMap, scope.kind === "personal" ? "personal:" + actor : "org:" + scope.id,
+    coherentLinks ? linked : []);
+  const availableMasses = coherentLinks && masses.invalid.size === 0 ? summarizeCollectionOwnerMasses(masses.available.values()) : null;
+  return { ...parsed.data, availableMasses, goals: parsed.data.goals.map(goal => {
     const target = z.object({ contract: z.literal(AI_GOAL_CONTRACT_VERSION), scope: z.enum(["operational", "partial_lca"]),
       carbonKg: z.number().finite().nonnegative(), waterLiters: z.number().finite().nonnegative().nullable() }).safeParse(goal.targets);
     // The existing collection ledger records physical quantities only. Until a
     // qualified carbon allocation exists, none of those quantities is credited as CO2e.
-    return target.success ? { ...goal, footprintProgress: projectCombinedAiGoal(target.data, []) } : goal;
+    const allocations = goal.allocations?.map(a => {
+      const breakdown = masses.allocations[a.id]?.masses ?? null;
+      const ref = references.get(a.id);
+      const view = ref && ref.quantity === a.quantity && ref.metric === a.metric ? viewMap.get(ref.actionId) : undefined;
+      return { ...a, massBreakdown: breakdown, massQualification: breakdown ? "proportional_estimate" : null,
+        science: view ? projectCollectionShareScience(view, breakdown, a.metric === "butts" ? a.quantity : null) : null };
+    });
+    return { ...goal, allocations, ...(target.success ? { footprintProgress: projectCombinedAiGoal(target.data, []) } : {}) };
   }) };
 }
 

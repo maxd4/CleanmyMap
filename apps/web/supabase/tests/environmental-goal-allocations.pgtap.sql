@@ -1,5 +1,5 @@
 begin;
-select plan(36);
+select plan(39);
 select set_config('cleanmymap.action_creation_provenance','real',true);
 select set_config('request.jwt.claims','{"role":"service_role","sub":"goal-owner"}',true);
 select set_config('request.jwt.claim.role','service_role',true);
@@ -114,5 +114,12 @@ select is(public.admin_environmental_goal_audit('goal-admin',goal_a)->>'title','
 select lives_ok(format('select public.admin_revoke_environmental_allocation(%L,%L,%L,1000000,%L,%L)',
   'goal-admin',goal_a,(select id from public.environmental_goal_allocations where goal_id=goal_a and quantity>0),
   gen_random_uuid(),'Correction'),'admin can revoke with reason') from goal_fixture;
+select ok(jsonb_array_length(public.read_environmental_goal_allocation_sources('organization',org::text,'goal-owner'))>0,
+  'authorized owner reads existing allocation references') from goal_fixture;
+select ok(exists(select 1 from jsonb_array_elements(public.read_environmental_goal_allocation_sources('organization',org::text,'goal-owner')) x
+  where x->>'actionId'=action_id::text and x->>'metric'='wasteKg' and (x->>'quantity')::bigint>0),
+  'allocation references retain the physical action and quantity') from goal_fixture;
+select throws_ok(format('select public.read_environmental_goal_allocation_sources(%L,%L,%L)','organization',org,'outsider'),
+  '42501','goal_forbidden','outsiders cannot read allocation sources') from goal_fixture;
 select * from finish();
 rollback;

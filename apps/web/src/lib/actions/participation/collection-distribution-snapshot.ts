@@ -2,6 +2,7 @@ import { z } from "zod";
 import { extractActionMetadataFromNotes } from "@/lib/actions/metadata";
 import { buildParticipantImpactKey } from "./group-participation-impact-read";
 import { projectCollectionDistribution, type DistributionSource } from "./collection-distribution";
+import { projectCollectionMassDistribution } from "./collection-mass-distribution";
 
 const nullableNumber = z.number().finite().nonnegative().nullable();
 const participant = z.object({
@@ -57,5 +58,15 @@ export function parseCollectionDistribution(data: unknown, actionId: string) {
         decisionActor: d?.actor ?? null, decisionAt: d?.created_at ?? null, origin: d?.contribution_origin ?? null };
     }),
   };
-  return { source, revision: parsed.revision, options: parsed.options, organizationRole: parsed.organizationRole, projection: projectCollectionDistribution(source) };
+  const projection = projectCollectionDistribution(source);
+  const declaration = extractActionMetadataFromNotes(parsed.action.notes).wasteBreakdown?.collectionDeclaration;
+  const massDistribution = projectCollectionMassDistribution(declaration, projection.wasteKg);
+  const historical = projection.wasteKg.historical;
+  const historicalTotal = [...historical.values()].reduce((sum, n) => sum + Math.round(n * 1_000_000), 0);
+  const physical = projection.wasteKg.physical;
+  const historicalMassDistribution = physical === null || projection.wasteKg.unassigned === null ? null
+    : projectCollectionMassDistribution(declaration, { ...projection.wasteKg, personal: historical,
+      organizations: new Map(), unassigned: (Math.round(physical * 1_000_000) - historicalTotal) / 1_000_000 });
+  return { source, revision: parsed.revision, options: parsed.options, organizationRole: parsed.organizationRole,
+    projection, massDistribution, historicalMassDistribution, declaration: massDistribution ? declaration ?? null : null };
 }
