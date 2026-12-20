@@ -366,17 +366,17 @@ function producerFindings(id, result) {
 function findingLocations(finding, id, diagnostics) {
   const paths = [];
   const add = (value, field) => {
-    if (value == null) return;
+    if (value === null || value === undefined) return;
     if (typeof value === "string" && value.length) paths.push(value);
     else diagnostics.push({ producer: id, field, reason: "INVALID_FINDING_PATH" });
   };
   for (const field of ["file", "path", "fileB", "from", "to"]) add(finding[field], field);
   for (const field of ["occurrenceA", "occurrenceB"]) {
-    if (finding[field] != null) add(finding[field].path, field + ".path");
+    if (finding[field] !== null && finding[field] !== undefined) add(finding[field].path, field + ".path");
   }
   for (const field of ["files", "paths"]) {
     const value = finding[field];
-    if (value == null) continue;
+    if (value === null || value === undefined) continue;
     if (id === "structure" && field === "files" && !Array.isArray(value)
       && typeof value === "object" && ["direct", "recursive", "inventoryDirect", "inventoryRecursive"]
         .every((key) => Number.isFinite(value[key]) && value[key] >= 0)) continue;
