@@ -2,6 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+const aiProjection = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/environmental-impact-estimator/personal-ai-action-projection.server", () => ({
+  getOwnedPersonalAiActionProjection: aiProjection,
+}));
 
 import {
   ActionCreationPersistenceError,
@@ -24,6 +28,36 @@ function createSupabase(rpcResult: unknown) {
 }
 
 describe("action creation idempotency", () => {
+  it("sends the private scientific revision only to the atomic RPC and preserves the retry fingerprint", async () => {
+    const projection = { version: "personal-ai-cleanwalk-link-v1", goals: { wasteKg: 3 } };
+    const revision = { snapshot: { privateValue: 12 }, method: "m", factor: "f" };
+    aiProjection.mockResolvedValue({ projection, revision });
+    const harness = createSupabase({ data: [{ action_id: "a", replayed: true }], error: null });
+    harness.rpc.mockImplementation(async (name: string) => name === "personal_ai_action_revision_lock_enabled"
+      ? { data: true, error: null } : { data: [{ action_id: "a", replayed: true }], error: null });
+    const input = {
+      userId: "owner", baseInsert: { created_by_clerk_id: "owner", action_phase: "pre_action" },
+      organizers: [organizer], manualParticipants: [], clientRequestId: "retry", personalAiDeclarationId: "declaration",
+    };
+    await expect(persistActionWithRelations(harness.client, input)).resolves.toEqual({ id: "a", replayed: true });
+    await persistActionWithRelations(harness.client, input);
+    const writes = harness.rpc.mock.calls.filter(([name]) => name === "create_action_with_relations");
+    expect(writes).toHaveLength(2);
+    expect(writes[0][1].p_action._personal_ai_link).toEqual({ declaration_id: "declaration", projection, expected_revision: revision });
+    expect(writes[0][1].p_client_request_fingerprint).toBe(writes[1][1].p_client_request_fingerprint);
+    expect(harness.rpc.mock.calls[0][0]).toBe("personal_ai_action_revision_lock_enabled");
+  });
+
+  it("refuses AI creation without the deployed revision lock or owner access", async () => {
+    const input = { userId: "owner", baseInsert: {}, organizers: [organizer], manualParticipants: [],
+      clientRequestId: "retry", personalAiDeclarationId: "declaration" };
+    const harness = createSupabase({ data: false, error: null });
+    aiProjection.mockResolvedValueOnce(null).mockResolvedValueOnce({ projection: {}, revision: {} });
+    await expect(persistActionWithRelations(harness.client, input)).rejects.toThrow("inaccessible");
+    await expect(persistActionWithRelations(harness.client, input)).rejects.toThrow("atomique");
+    expect(harness.rpc).toHaveBeenCalledTimes(1);
+    expect(harness.rpc.mock.calls[0][0]).toBe("personal_ai_action_revision_lock_enabled");
+  });
   it("derives a stable UUID audit identity scoped to actor, organization and retry key", () => {
     const first = organizationLinkRequestId("actor-1", "org-1", "retry-1");
     expect(first).toBe("79d2d3a1-fc86-5dd1-b04a-5db292e02984");

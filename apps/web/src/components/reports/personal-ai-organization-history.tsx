@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Organization = { id: string; name: string; canManage?: boolean };
 type Share = { declaration_id: string; organization_id: string };
@@ -19,6 +19,35 @@ export function PersonalAiOrganizationHistory({ isFrench }: { isFrench: boolean 
   const [reason, setReason] = useState("");
   const [footprint, setFootprint] = useState<Footprint | null>(null);
   const [error, setError] = useState("");
+  const [generation, setGeneration] = useState(0);
+  const [suspended, setSuspended] = useState(false);
+  const epoch = useRef(0);
+  const invalidate = useCallback(() => {
+    epoch.current += 1;
+    setFootprint(null);
+    setOrganizations([]);
+    setShares([]);
+    setError("");
+    setGeneration(epoch.current);
+  }, []);
+  useEffect(() => {
+    const revalidate = () => { invalidate(); setSuspended(false); };
+    const visibility = () => {
+      invalidate();
+      setSuspended(document.visibilityState === "hidden");
+    };
+    window.addEventListener("focus", revalidate);
+    window.addEventListener("pageshow", revalidate);
+    window.addEventListener("personal-ai-declarations-updated", revalidate);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      epoch.current += 1;
+      window.removeEventListener("focus", revalidate);
+      window.removeEventListener("pageshow", revalidate);
+      window.removeEventListener("personal-ai-declarations-updated", revalidate);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [invalidate]);
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
@@ -28,46 +57,49 @@ export function PersonalAiOrganizationHistory({ isFrench }: { isFrench: boolean 
     return () => { active = false; };
   }, []);
   useEffect(() => {
-    if (!open) return;
+    if (!open || suspended || revoking) return;
     let active = true;
+    const requestEpoch = epoch.current;
     void fetch("/api/personal-ai/scoped", { cache: "no-store" }).then(async response => {
       if (!response.ok) throw new Error();
       const data = await response.json() as { organizations: Organization[] };
-      if (active) setOrganizations(data.organizations);
-    }).catch(() => { if (active) setError(isFrench ? "Organisations indisponibles." : "Organizations unavailable."); });
+      if (active && requestEpoch === epoch.current) setOrganizations(data.organizations);
+    }).catch(() => { if (active && requestEpoch === epoch.current) setError(isFrench ? "Organisations indisponibles." : "Organizations unavailable."); });
     return () => { active = false; };
-  }, [open, isFrench]);
+  }, [open, isFrench, generation, suspended, revoking]);
   useEffect(() => {
-    if (!open || !selected) return;
+    if (!open || !selected || suspended || revoking) return;
     let active = true;
+    const requestEpoch = epoch.current;
     void fetch("/api/personal-ai/scoped?organization=" + encodeURIComponent(selected), { cache: "no-store" }).then(async response => {
       if (!response.ok) throw new Error();
       const data = await response.json() as { footprint: Footprint };
-      if (active) setFootprint(data.footprint);
-    }).catch(() => { if (active) setError(isFrench ? "Accès au bilan indisponible." : "Report access unavailable."); });
+      if (active && requestEpoch === epoch.current) setFootprint(data.footprint);
+    }).catch(() => { if (active && requestEpoch === epoch.current) setError(isFrench ? "Accès au bilan indisponible." : "Report access unavailable."); });
     return () => { active = false; };
-  }, [open, selected, isFrench]);
+  }, [open, selected, isFrench, generation, suspended, revoking]);
   useEffect(() => {
-    if (!open) return;
+    if (!open || suspended || revoking) return;
     let active = true;
+    const requestEpoch = epoch.current;
     void fetch("/api/personal-ai/scoped?mine=1", { cache: "no-store" }).then(async response => {
       if (!response.ok) throw new Error();
       const data = await response.json() as { shares: Share[] };
-      if (active) setShares(data.shares);
-    }).catch(() => { if (active) setError(isFrench ? "Partages indisponibles." : "Shares unavailable."); });
+      if (active && requestEpoch === epoch.current) setShares(data.shares);
+    }).catch(() => { if (active && requestEpoch === epoch.current) setError(isFrench ? "Partages indisponibles." : "Shares unavailable."); });
     return () => { active = false; };
-  }, [open, isFrench]);
+  }, [open, isFrench, generation, suspended, revoking]);
 
   async function revoke(share: Share) {
     const key = share.declaration_id + share.organization_id;
     if (revoking) return;
-    setRevoking(key); setError("");
+    invalidate(); setRevoking(key);
     try {
       const response = await fetch("/api/personal-ai/scoped", { method: "DELETE", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ declarationId: share.declaration_id, organizationId: share.organization_id }) });
       const data = await response.json() as { revoked: boolean };
       if (!response.ok || !data.revoked) throw new Error();
-      setShares(current => current.filter(item => item !== share));
+      setSelected("");
       window.dispatchEvent(new Event("personal-ai-declarations-updated"));
       setFootprint(null);
     } catch { setError(t("Révocation indisponible.", "Revocation unavailable.")); }
@@ -76,14 +108,13 @@ export function PersonalAiOrganizationHistory({ isFrench }: { isFrench: boolean 
 
   async function move(share: Share) {
     if (revoking || !destination || !reason.trim()) return;
-    setRevoking(share.declaration_id); setError("");
+    invalidate(); setRevoking(share.declaration_id);
     try {
       const organizationId = destination === "personal" ? null : destination;
       const response = await fetch("/api/personal-ai/scoped", { method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ declarationId: share.declaration_id, expectedOrganizationId: share.organization_id, organizationId, reason }) });
       if (!response.ok) throw new Error();
-      setShares(current => current.flatMap(item => item === share
-        ? organizationId ? [{ declaration_id: share.declaration_id, organization_id: organizationId }] : [] : [item]));
+      setSelected("");
       setMoving(""); setDestination(""); setReason(""); setFootprint(null);
       window.dispatchEvent(new Event("personal-ai-declarations-updated"));
     } catch { setError(t("Réaffectation refusée ou indisponible.", "Reassignment refused or unavailable.")); }
@@ -91,10 +122,12 @@ export function PersonalAiOrganizationHistory({ isFrench }: { isFrench: boolean 
   }
 
   const format = (value: number | null) => value === null ? "NA" : new Intl.NumberFormat(isFrench ? "fr-FR" : "en-US", { maximumSignificantDigits: 5 }).format(value);
-  return <details className="mt-4 rounded-lg border p-3" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+  return <details className="mt-4 rounded-lg border p-3" open={open} onToggle={event => {
+    if (event.currentTarget.open !== open) { invalidate(); setOpen(event.currentTarget.open); }
+  }}>
     <summary className="cursor-pointer font-semibold">{t("Bilans d’entreprise autorisés", "Authorized company reports")}</summary>
     {open && <div className="mt-3 space-y-3">
-      <label>{t("Entreprise", "Company")} <select value={selected} onChange={event => { setFootprint(null); setError(""); setSelected(event.target.value); }} className="rounded border p-2 dark:bg-slate-800">
+      <label>{t("Entreprise", "Company")} <select value={selected} onChange={event => { invalidate(); setSelected(event.target.value); }} className="rounded border p-2 dark:bg-slate-800">
         <option value="">{t("Choisir", "Choose")}</option>{organizations.filter(org => org.canManage).map(org => <option key={org.id} value={org.id}>{org.name}</option>)}
       </select></label>
       {error && <p role="alert">{error}</p>}

@@ -7,6 +7,6 @@ export async function GET(request: Request) {
   if (!access.ok) return personalAiJson({ error: "Connexion requise" }, 401);
   try {
     const projection = await getOwnedPersonalAiActionProjection(access.userId, new URL(request.url).searchParams.get("id") ?? "");
-    return projection ? personalAiJson({ projection }) : personalAiJson({ error: "Bilan introuvable" }, 404);
+    return projection ? personalAiJson({ projection: projection.projection }) : personalAiJson({ error: "Bilan introuvable" }, 404);
   } catch { return personalAiJson({ error: "Lecture indisponible" }, 503); }
 }

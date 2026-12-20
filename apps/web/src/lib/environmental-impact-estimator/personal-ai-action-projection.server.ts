@@ -13,7 +13,7 @@ export async function getOwnedPersonalAiActionProjection(actor: string, id: stri
   if (!data) return null;
   const snapshot = data.snapshot as PersonalAiFootprintEstimate;
   const position = resolveAiCollectionProjection(snapshot.physicalTotals.operationalKgCo2e);
-  return {
+  const projection = {
     version: "personal-ai-cleanwalk-link-v1",
     declarationId: id,
     method: data.methodology_version as string,
@@ -27,4 +27,6 @@ export async function getOwnedPersonalAiActionProjection(actor: string, id: stri
       personHours: position?.requiredPersonHours ?? null,
     },
   };
+  // The revision is only sent to the atomic write RPC. It never belongs to the public projection.
+  return { projection, revision: { snapshot: data.snapshot, method: data.methodology_version, factor: data.factor_version } };
 }

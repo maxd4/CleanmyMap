@@ -2,6 +2,31 @@
   "version": 1,
   "approvals": [
     {
+      "id": "20261226000038",
+      "path": "apps/web/supabase/migrations/20261226000038_personal_ai_action_revision_lock.sql",
+      "sha256": "f4b8bdbd1e3c970ce0f63a7a1c961200a7052052b6818ea207f8382cd0ba6bfd",
+      "kind": "SCOPED_INTEGRATION_CONTRACT",
+      "justification": "Serialize AI action attachment with the declaration revision, reject stale or absent scientific snapshots atomically, and preserve owner access and retries. Verify the canonical action wrapper and historical scoped reads in PostgreSQL.",
+      "proofs": [
+        {
+          "path": "apps/web/supabase/tests/personal-ai-action-revision-lock.pgtap.sql",
+          "sha256": "0be376dc89beaa9c5955008e8303f0a4f9553a2c009dcab1ceba34b2f35baf26"
+        },
+        {
+          "path": "apps/web/supabase/tests/personal-ai-scoped-links.pgtap.sql",
+          "sha256": "70c1beec31ef69393055a0ef1e9907e98563f1c808c6102150b964c9a57d631f"
+        },
+        {
+          "path": "apps/web/supabase/tests/enterprise-action-creation-atomic-link.pgtap.sql",
+          "sha256": "f9effd977292e7e5ca0a6d373eb55cb62145c868001a2027da4aef1ce257e1f8"
+        },
+        {
+          "path": "apps/web/supabase/tests/personal-ai-action-revision-concurrency.pgtap.sql",
+          "sha256": "e3a312e3891780caabafd63fab64c08b74b1862e19514d6d68b326a6e705dd86"
+        }
+      ]
+    },
+    {
       "id": "20261226000033",
       "path": "apps/web/supabase/migrations/20261226000033_action_collection_private_price.sql",
       "sha256": "7a10f0655c47e537056dc5bec01572e183cc2cd6a4316947203a9a053b1976b4",

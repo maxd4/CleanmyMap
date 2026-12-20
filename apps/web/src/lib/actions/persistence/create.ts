@@ -178,10 +178,17 @@ export async function persistActionWithRelations(
       .getOwnedPersonalAiActionProjection(params.userId, params.personalAiDeclarationId)
     : null;
   if (params.personalAiDeclarationId && !aiProjection) throw new ActionCreationPersistenceError("Bilan IA inaccessible.");
+  if (aiProjection) {
+    const capability: unknown = await supabase.rpc("personal_ai_action_revision_lock_enabled");
+    const result = parseActionSupabaseResult(capability);
+    if (result.error || result.data !== true) {
+      throw new ActionCreationPersistenceError("Le rattachement scientifique atomique est indisponible.", result.error);
+    }
+  }
   const action = {
     ...params.baseInsert,
     ...(params.collectiveEnvironmentalLink ? { _collective_environmental_link: { report_id: params.collectiveEnvironmentalLink.reportId, publish_aggregate: params.collectiveEnvironmentalLink.publishAggregate } } : {}),
-    ...(aiProjection ? { _personal_ai_link: { declaration_id: params.personalAiDeclarationId, projection: aiProjection } } : {}),
+    ...(aiProjection ? { _personal_ai_link: { declaration_id: params.personalAiDeclarationId, projection: aiProjection.projection } } : {}),
     client_request_id: params.clientRequestId ?? null,
     // This value is assigned at the authenticated server boundary. It is not
     // accepted from the browser payload and the SQL wrapper enforces it again.
@@ -202,7 +209,9 @@ export async function persistActionWithRelations(
       })
     : null;
   const rawResult: unknown = await supabase.rpc("create_action_with_relations", {
-    p_action: action,
+    p_action: aiProjection ? { ...action, _personal_ai_link: {
+      declaration_id: params.personalAiDeclarationId, projection: aiProjection.projection, expected_revision: aiProjection.revision,
+    } } : action,
     p_organizers: params.organizers.map((organizer) => ({
       organizer_clerk_id: organizer.userId,
       organizer_label: organizer.displayName,

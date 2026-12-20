@@ -93,6 +93,12 @@ Les bilans d’entreprise sont accessibles dans la section dédiée des rapports
 pour les responsables autorisés. Voir le protocole scientifique pour les
 qualifications et les limites.
 
+La création d’une Action liée compare le snapshot et ses versions scientifiques
+sous verrou avec la déclaration active du propriétaire. Une divergence refuse
+la transaction entière. Une répétition identique conserve le lien historique.
+La révalidation d’accès aux bilans d’organisation efface la projection affichée
+et ignore les réponses antérieures à la revalidation ou au changement de périmètre.
+
 La carte « Équivalent API » suit les résultats environnementaux et précède les équivalences de collecte. Ses détails restent repliés par défaut. Les paramètres tarifaires avancés et les qualifications sont partagés avec Reports. Voir le [protocole tarifaire](../../../../product/AI_API_PRICING.md).
 
 ### Convergence méthodologique
