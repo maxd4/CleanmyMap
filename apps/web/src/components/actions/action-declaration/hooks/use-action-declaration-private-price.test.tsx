@@ -1,4 +1,5 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionEditorRecord } from "@/lib/actions/http";
 import { collectionDraftToDeclaration, toPrivatePricePayload } from "../collection-draft";
@@ -63,24 +64,28 @@ let prices: ReturnType<typeof deferred<Response>>[];
 const fetchMock = vi.fn();
 
 function Harness({ id }: { id: string | null }) {
-  latest = useActionDeclarationFormLifecycle({
+  const lifecycle = useActionDeclarationFormLifecycle({
     defaultActorName: "Alex", actorNameOptions: names, userId: "user-1",
     initialActionId: id, initialRecordType: "action", qaPreview: true,
   });
   const payload = buildCreateActionPayload({
-    form: latest.form, declarationMode: "complete", effectiveManualDrawingEnabled: false,
+    form: lifecycle.form, declarationMode: "complete", effectiveManualDrawingEnabled: false,
     drawingIsValid: false, manualDrawing: null, isEntrepriseMode: false,
   });
-  submission = useActionDeclarationSubmission({
-    form: latest.form, declarationMode: "complete", isAuthenticated: true,
-    draftStorageReadError: false, initialActionId: id, loadedActionPhase: latest.hydration.loadedActionPhase,
+  const currentSubmission = useActionDeclarationSubmission({
+    form: lifecycle.form, declarationMode: "complete", isAuthenticated: true,
+    draftStorageReadError: false, initialActionId: id, loadedActionPhase: lifecycle.hydration.loadedActionPhase,
     manualDrawingEnabled: false, manualDrawing: null, manualDrawingSource: null,
     drawingIsValid: false, effectiveRoutePreviewDrawing: null, hasValidDrawing: true,
     hasServerRouteInput: false, isCleanPlaceMode: false, payload,
     photoAssets: [], visionEstimate: null, userMetadata: { userId: "user-1" },
     clearDraft: vi.fn(), creationRequestId: null,
-    setLoadedActionPhase: latest.hydration.setLoadedActionPhase,
-    setHasAttemptedSubmit: latest.setHasAttemptedSubmit,
+    setLoadedActionPhase: lifecycle.hydration.setLoadedActionPhase,
+    setHasAttemptedSubmit: lifecycle.setHasAttemptedSubmit,
+  });
+  useEffect(() => {
+    latest = lifecycle;
+    submission = currentSubmission;
   });
   return null;
 }
