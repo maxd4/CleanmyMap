@@ -33,7 +33,7 @@ function restorePreparationDraftField(
           typeof draft.specialKg === "string" && isCollectionRouting(draft.wasteRouting) && isCollectionRouting(draft.buttsRouting)) {
         const masses = draft.detailedKg as Record<string, unknown>;
         next.collectionDeclaration = {
-          privatePrice: isPrivatePriceDraft(draft.privatePrice) ? draft.privatePrice : { status: "unknown", euros: "" },
+          privatePrice: { status: "unknown", euros: "" },
           mode: draft.mode, remainderKg: draft.remainderKg, specialKg: draft.specialKg,
           detailedKg: Object.fromEntries(COLLECTION_MATERIALS.flatMap(([slug]) => typeof masses[slug] === "string" ? [[slug, masses[slug]]] : [])),
           wasteRouting: draft.wasteRouting, buttsRouting: draft.buttsRouting,
@@ -210,10 +210,4 @@ function isCollectionRouting(value: unknown): value is CollectionRouting {
   return ["unknown", "not_planned", "planned", "declared", "verified"].includes(String(r.status)) &&
     ["unknown", "other", "provider"].includes(String(r.destination)) &&
     (r.destinationName === null || typeof r.destinationName === "string");
-}
-
-function isPrivatePriceDraft(value: unknown): value is NonNullable<NonNullable<FormState["collectionDeclaration"]>["privatePrice"]> {
-  if (!value || typeof value !== "object") return false;
-  const price = value as Record<string, unknown>;
-  return ["unknown", "free", "paid"].includes(String(price.status)) && typeof price.euros === "string";
 }

@@ -62,23 +62,6 @@ export function useActionDeclarationDraft({
     },
     () => EMPTY_DRAFT_LOAD_RESULT,
   );
-  useEffect(() => {
-    if (!initialActionId) return;
-    const controller = new AbortController();
-    void fetch(`/api/actions/${encodeURIComponent(initialActionId)}/collection-price`, { cache: "no-store", signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) return;
-        const price = await response.json() as { status?: string; amountCents?: number | null };
-        if (price.status !== "unknown" && price.status !== "free" && price.status !== "paid") return;
-        const status = price.status;
-        setForm(current => current.collectionDeclaration ? { ...current, collectionDeclaration: {
-          ...current.collectionDeclaration, privatePrice: { status, loaded: true, euros: typeof price.amountCents === "number" ? String(price.amountCents / 100) : "" },
-        } } : current);
-      }).catch(() => {
-        if (!controller.signal.aborted) console.warn("Lecture du prix privé indisponible.");
-      });
-    return () => controller.abort();
-  }, [initialActionId, setForm]);
   const pendingDraft = draftLoadResult.snapshot;
   const [creationRequestId, setCreationRequestId] = useState<string | null>(
     () => initialActionId ? null : pendingDraft?.creationRequestId ?? createActionCreationRequestId(),

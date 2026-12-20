@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { UNKNOWN_COLLECTION_ROUTING } from "@/lib/waste/collection-declaration";
 import { CollectionRoutingEditor } from "./collection-routing-editor";
@@ -32,6 +33,17 @@ function typeValue(element: HTMLInputElement, value: string) {
   });
 }
 describe("collection editors", () => {
+  it("explains private price loading and access failures without offering an unsafe edit", () => {
+    const renderPrice = (loadState: PrivatePriceDraft["loadState"]) => renderToStaticMarkup(
+      <CollectionPrivatePrice value={{ status: "unknown", euros: "", loadState }} onChange={() => undefined} />,
+    );
+    expect(renderPrice("loading")).toContain("Chargement du prix privé");
+    expect(renderPrice("forbidden")).toContain("Accès au prix privé refusé");
+    expect(renderPrice("error")).toContain("Lecture du prix privé indisponible");
+    expect(renderPrice("forbidden")).toContain("disabled");
+    expect(renderPrice("loaded")).not.toContain("disabled");
+  });
+
   it("reveals destination, treatment evidence and paid price only for their states", () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const container = document.createElement("div");

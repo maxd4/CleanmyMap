@@ -346,6 +346,23 @@ describe("action declaration draft storage", () => {
     expect(snapshot?.form).not.toHaveProperty("visionDensity");
   });
 
+  it("never persists or restores a private collection price from local drafts", () => {
+    const { store } = installLocalStorage();
+    const draft = createInitialFormState("Alice");
+    if (!draft.collectionDeclaration) throw new Error("Missing collection draft");
+    draft.collectionDeclaration = {
+      ...draft.collectionDeclaration,
+      privatePrice: { status: "paid", euros: "19.75", changed: true },
+    };
+    saveDraft(draft, "2026-05-13T10:45:00.000Z");
+    const stored = JSON.parse(store.get(ACTION_DECLARATION_DRAFT_KEY) ?? "{}");
+    expect(stored.collectionDeclaration).not.toHaveProperty("privatePrice");
+    store.set(ACTION_DECLARATION_DRAFT_KEY, JSON.stringify(draft));
+    retryDraftLoad();
+    expect(loadDraftSnapshot(createInitialFormState("Fallback"))?.form.collectionDeclaration?.privatePrice)
+      .toEqual({ status: "unknown", euros: "" });
+  });
+
   it("returns a stable snapshot reference while the stored draft stays unchanged", () => {
     installLocalStorage();
     const savedAt = "2026-05-13T10:45:00.000Z";

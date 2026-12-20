@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   fetchActionById,
   type ActionEditorRecord,
@@ -13,6 +13,7 @@ import {
   type LoadedActionPhase,
 } from "../utils/action-declaration-hydration.model";
 import type { FormState } from "../model";
+import { fetchPrivatePrice, loadingPrivatePrice, mergePrivatePrice } from "../utils/private-price-hydration";
 import type { ActionManualInvitationStatusRecord, ActionRegistrationProjectionRecord } from "@/lib/actions/participation/registration-records";
 
 type SetFormState = Dispatch<SetStateAction<FormState>>;
@@ -50,13 +51,29 @@ export function useActionDeclarationHydration({
     Boolean(initialActionId),
   );
   const [hydrationError, setHydrationError] = useState<string | null>(null);
+  const previousActionId = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
+    if (previousActionId.current !== initialActionId) {
+      if (initialActionId || previousActionId.current) setForm(createCleanForm());
+      previousActionId.current = initialActionId;
+      setLoadedActionPhase(null);
+      setHydrationError(null);
+      setIsHydratingAction(Boolean(initialActionId));
+    }
     if (!initialActionId) {
       return;
     }
 
     let active = true;
+    const controller = new AbortController();
+    let price = loadingPrivatePrice;
+
+    void fetchPrivatePrice(initialActionId, controller.signal).then((result) => {
+      if (!active) return;
+      price = result;
+      setForm((current) => active ? mergePrivatePrice(current, result) : current);
+    });
 
     fetchActionById(initialActionId)
       .then((action: ActionEditorRecord) => {
@@ -70,7 +87,11 @@ export function useActionDeclarationHydration({
         );
         onFormIdentityChange?.();
         setLoadedActionPhase(hydrated.loadedActionPhase);
-        setForm(hydrated.form);
+        setForm((current) => {
+          if (!active) return current;
+          const localPrice = current.collectionDeclaration?.privatePrice;
+          return mergePrivatePrice(hydrated.form, price, localPrice);
+        });
         setManualDrawingState(hydrated.geometry.manualDrawing);
         setManualDrawingSource(hydrated.geometry.manualDrawingSource);
         setPersistedDrawing(hydrated.geometry.reconstructedDrawing);
@@ -94,6 +115,7 @@ export function useActionDeclarationHydration({
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [
     createCleanForm,

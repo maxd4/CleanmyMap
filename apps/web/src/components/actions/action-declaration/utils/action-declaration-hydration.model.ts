@@ -205,7 +205,7 @@ function buildWasteFields(
 ): Partial<FormState> {
   const storedCharacterization = normalizeActionWasteCharacterization(storedBreakdown.characterizationKg);
   return {
-    collectionDeclaration: hydrateCollectionWithPrice(storedBreakdown.collectionDeclaration, preparedForm.collectionDeclaration),
+    collectionDeclaration: hydrateCollectionDraft(storedBreakdown.collectionDeclaration),
     wasteKg: action.wasteKg === null ? "" : String(action.wasteKg),
     ...buildCigaretteFields(preparedForm, action, storedBreakdown),
     wasteMeasurementMethod:
@@ -300,9 +300,4 @@ function readSimpleCollectionMass(breakdown: Record<string, unknown>, key: strin
     return (declaration.simpleKg as Record<string, unknown>)[key];
   }
   return breakdown[key];
-}
-
-function hydrateCollectionWithPrice(value: unknown, current: FormState["collectionDeclaration"]) {
-  const draft = hydrateCollectionDraft(value);
-  return draft && current?.privatePrice?.loaded ? { ...draft, privatePrice: current.privatePrice } : draft;
 }

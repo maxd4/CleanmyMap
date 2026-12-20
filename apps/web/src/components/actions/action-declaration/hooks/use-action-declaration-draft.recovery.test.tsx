@@ -163,6 +163,20 @@ function mountHarness(onReady: (value: HookHarnessValue) => void): ReactTestRend
 }
 
 describe("action declaration resumed draft durability", () => {
+  it("does not overwrite a pending draft and can explicitly discard it", () => {
+    const { store } = installLocalStorage();
+    saveDraft(buildResumableForm(), "2026-10-17T09:00:00.000Z", null, null, "previous-request");
+    let latest!: HookHarnessValue;
+    const renderer = mountHarness(value => { latest = value; });
+    const original = store.get(ACTION_DECLARATION_DRAFT_KEY);
+    latest.draft.saveDraftIfAllowed(createInitialFormState("Other"));
+    expect(store.get(ACTION_DECLARATION_DRAFT_KEY)).toBe(original);
+    act(() => { latest.draft.handleIgnoreDraft(); });
+    expect(store.has(ACTION_DECLARATION_DRAFT_KEY)).toBe(false);
+    expect(latest.draft.creationRequestId).not.toBe("previous-request");
+    act(() => { renderer.unmount(); });
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     fetchActionByIdMock.mockResolvedValue({ id: "action-created" });

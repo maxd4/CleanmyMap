@@ -4,7 +4,12 @@ import {
   type CollectionDeclaration, type CollectionMaterial, type CollectionMode, type CollectionRouting,
 } from "@/lib/waste/collection-declaration";
 
-export type PrivatePriceDraft = { status: "unknown" | "free" | "paid"; euros: string; changed?: boolean; loaded?: boolean };
+export type PrivatePriceDraft = {
+  status: "unknown" | "free" | "paid";
+  euros: string;
+  changed?: boolean;
+  loadState?: "loading" | "loaded" | "forbidden" | "error";
+};
 export type CollectionDraft = {
   privatePrice: PrivatePriceDraft | null;
   mode: CollectionMode;
