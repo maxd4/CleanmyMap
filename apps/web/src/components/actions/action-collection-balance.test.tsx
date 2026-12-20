@@ -33,4 +33,17 @@ describe("collection balance presentation", () => {
     expect(html).toContain("Déchets hors mégots · NA");
     expect(renderToStaticMarkup(<ActionCollectionLiveBalance form={{ ...form, collectionDeclaration: null }} butts={null} />)).toBe("");
   });
+
+  it("shows indicative productivity and street savings for a complete live draft", () => {
+    const form = { ...initialState, collectionDeclaration: createCollectionDraft(),
+      wasteRecyclablesKg: "2", wasteGlassKg: "3", wasteHouseholdKg: "5", durationMinutes: "30",
+      collectorsCount: "2", collectorsCountProvenance: "user_confirmed" as const };
+    const html = renderToStaticMarkup(<ActionCollectionLiveBalance form={form} butts={4} />);
+    expect(html).toContain("Déchets hors mégots · 10 kg");
+    expect(html).toContain("1/2");
+    expect(html).toContain("10 kg/collecteur·h");
+    expect(html).toContain("Économie de voirie estimée · 15 €");
+    const invalid = renderToStaticMarkup(<ActionCollectionLiveBalance form={{ ...form, durationMinutes: "invalid" }} butts={null} />);
+    expect(invalid).toContain("Économie de voirie estimée · NA");
+  });
 });

@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import { createInitialFormState } from "../payload";
 import { ActionStepHarvest } from "./ActionStepHarvest";
 
-function renderHarvest(mode: "essentials" | "collection" | "details") {
+function renderHarvest(mode: "all" | "essentials" | "collection" | "photos" | "details", recordType: "action" | "clean_place" = "action") {
   const form = createInitialFormState("Aperçu local", "action");
   return renderToStaticMarkup(<ActionStepHarvest mode={mode} form={form}
-    updateField={() => undefined} updateFields={() => undefined} recordType="action"
+    updateField={() => undefined} updateFields={() => undefined} recordType={recordType}
     photoAssets={[]} visionEstimate={null} visionStatus="idle" photoError={null}
     estimatedWasteKgInterval={null} onPhotoUpload={() => undefined}
     onPhotoReplace={() => undefined} onRemovePhoto={() => undefined}
@@ -32,5 +32,12 @@ describe("ActionStepHarvest", () => {
     expect(html).toContain("Orientation des déchets");
     expect(html).toContain("Orientation des mégots");
     expect(html.indexOf("Ajouter un lot")).toBeLessThan(html.indexOf("Orientation des mégots"));
+  });
+
+  it("keeps the live balance in the action results and the photo step separate", () => {
+    expect(renderHarvest("all")).toContain('aria-label="Bilan de collecte"');
+    expect(renderHarvest("collection")).toContain('aria-label="Bilan de collecte"');
+    expect(renderHarvest("photos")).not.toContain('aria-label="Bilan de collecte"');
+    expect(renderHarvest("collection", "clean_place")).not.toContain('aria-label="Bilan de collecte"');
   });
 });
