@@ -4,13 +4,14 @@ const policyValues = new Set(["PASS", "PASS_WITH_GRACE", "FAIL", "NOT_MEASURED",
 const nativeValues = new Set([...policyValues, "WARN", "PASS_WITH_TOLERANCE", "SKIPPED_BY_POLICY",
   "NOT_RUN", "PARTIAL", "STALE", "MEASURED", "MEASURED_NOT_RATCHETED", "MEASURED_WITH_LIMITS",
   "MIXED", "MEASUREMENT_FAILED"]);
+const isPresent = (value) => value !== null && value !== undefined;
 
 export function qualityVerdict(result, { measurementStatus, complete, informational = false }) {
   const invalid = !result || typeof result !== "object"
-    || (result.executionStatus != null && !["PASS", "FAIL"].includes(result.executionStatus))
-    || (result.policyStatus != null && !policyValues.has(result.policyStatus))
-    || (result.status != null && !nativeValues.has(result.status))
-    || (result.measurementStatus != null && !nativeValues.has(result.measurementStatus)
+    || (isPresent(result.executionStatus) && !["PASS", "FAIL"].includes(result.executionStatus))
+    || (isPresent(result.policyStatus) && !policyValues.has(result.policyStatus))
+    || (isPresent(result.status) && !nativeValues.has(result.status))
+    || (isPresent(result.measurementStatus) && !nativeValues.has(result.measurementStatus)
       && !["EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(result.measurementStatus));
   const failed = invalid || Boolean(result?.error) || result?.executionStatus === "FAIL"
     || result?.measurementStatus === "MEASUREMENT_FAILED" || result?.status === "MEASUREMENT_FAILED";

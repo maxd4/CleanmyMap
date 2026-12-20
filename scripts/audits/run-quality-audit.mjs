@@ -1282,14 +1282,15 @@ export async function runQualityProfile(mode, {
       },
     });
     const status = result.error ? "FAIL" : statusForAudit(id, result);
-    const nativeMeasured = result.measurementStatus == null && hasNativeMeasurement(id, result);
+    const hasMeasurementStatus = result.measurementStatus !== null && result.measurementStatus !== undefined;
+    const nativeMeasured = !hasMeasurementStatus && hasNativeMeasurement(id, result);
     const measurementStatus = result.measurementStatus ?? (nativeMeasured ? "MEASURED" : "NOT_MEASURED");
     const normalizedMeasurement = measurementStatus === "MIXED" ? "PARTIAL"
       : measurementStatus === "MEASUREMENT_FAILED" ? "NOT_MEASURED"
         : measurementStatus === "MEASURED_NOT_RATCHETED" ? "MEASURED" : measurementStatus;
     const selectedEngine = (selection().targeted || uiFiles !== null) && ["top-heavy", "complexity", "maintainability", "type-safety", "ui-density", "file-naming", "identical-tests"].includes(id);
     const skipped = result.status === "SKIPPED_BY_POLICY" && isQualityAuditSkippedByPolicy(id);
-    const malformed = result.measurementStatus == null && !nativeMeasured && !result.error && !skipped;
+    const malformed = !hasMeasurementStatus && !nativeMeasured && !result.error && !skipped;
     return { ...result, status, measurementStatus: normalizedMeasurement,
       ...(malformed ? { reason: "NATIVE_REPORT_UNVERIFIED" } : {}),
       executionStatus: result.error || malformed || measurementStatus === "MEASUREMENT_FAILED" || (id === "complexity" && result.diagnostics?.length) ? "FAIL" : "PASS",
