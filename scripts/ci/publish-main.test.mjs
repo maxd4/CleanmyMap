@@ -20,15 +20,24 @@ import { removePathWithRetry } from "./validation-evidence.mjs";
 import { prepareCommitAttributionIntent, readCommitAttributionIntent, readCommitProvenance, readPublicationQueue, recoverPostCommitAttribution } from "./publish-commit-attribution.mjs";
 import { reservePublicationAttempt } from "./validation-investigation-state.mjs";
 
+let fixtureTemplate;
+test.after(() => { if (fixtureTemplate) removePathWithRetry(fixtureTemplate, { recursive: true }); });
+
 function fixtureRepository() {
+  if (!fixtureTemplate) {
+    fixtureTemplate = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-template-"));
+    execFileSync("git", ["init", "--initial-branch=main", "--quiet"], { cwd: fixtureTemplate });
+    execFileSync("git", ["config", "user.name", "CleanMyMap fixture"], { cwd: fixtureTemplate });
+    execFileSync("git", ["config", "user.email", "fixture@cleanmymap.local"], { cwd: fixtureTemplate });
+    fs.mkdirSync(path.join(fixtureTemplate, "apps", "web", "src"), { recursive: true });
+    fs.writeFileSync(path.join(fixtureTemplate, "README.md"), "baseline\n");
+    execFileSync("git", ["add", "--", "."], { cwd: fixtureTemplate });
+    execFileSync("git", ["commit", "--quiet", "-m", "baseline"], { cwd: fixtureTemplate });
+  }
+  // Each test owns a complete, independently mutable Git directory and worktree.
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-publish-candidate-"));
-  execFileSync("git", ["init", "--initial-branch=main", "--quiet"], { cwd: root });
-  execFileSync("git", ["config", "user.name", "CleanMyMap fixture"], { cwd: root });
-  execFileSync("git", ["config", "user.email", "fixture@cleanmymap.local"], { cwd: root });
-  fs.mkdirSync(path.join(root, "apps", "web", "src"), { recursive: true });
-  fs.writeFileSync(path.join(root, "README.md"), "baseline\n");
-  execFileSync("git", ["add", "--", "."], { cwd: root });
-  execFileSync("git", ["commit", "--quiet", "-m", "baseline"], { cwd: root });
+  try { fs.cpSync(fixtureTemplate, root, { recursive: true }); }
+  catch (error) { removePathWithRetry(root, { recursive: true }); throw error; }
   return root;
 }
 

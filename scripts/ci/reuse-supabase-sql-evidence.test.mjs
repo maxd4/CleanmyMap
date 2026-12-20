@@ -601,8 +601,8 @@ test("validateReusableSqlEvidence rejects empty sources and main() writes GITHUB
       encoding: "utf8",
       env: {
         ...process.env,
-        CMM_VALIDATION_MODE: "DEVELOPMENT",
-        CMM_SQL_TARGETS: "apps/web/supabase/tests/nonexistent.pgtap.sql",
+        INPUT_VALIDATION_MODE: "DEVELOPMENT",
+        CMM_SUPABASE_SQL_TARGETS: "apps/web/supabase/tests/nonexistent.pgtap.sql",
         GITHUB_EVENT_NAME: "workflow_dispatch",
         GITHUB_OUTPUT: ghOut,
         GITHUB_ENV: ghEnv,
