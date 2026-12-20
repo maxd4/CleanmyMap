@@ -10,7 +10,7 @@
       "proofs": [
         {
           "path": "apps/web/supabase/tests/personal-ai-action-revision-lock.pgtap.sql",
-          "sha256": "0be376dc89beaa9c5955008e8303f0a4f9553a2c009dcab1ceba34b2f35baf26"
+          "sha256": "7b46b388809487ef754fa0404757f37270bf618453ae11b598d4357aeba4bfa3"
         },
         {
           "path": "apps/web/supabase/tests/personal-ai-scoped-links.pgtap.sql",
@@ -22,7 +22,7 @@
         },
         {
           "path": "apps/web/supabase/tests/personal-ai-action-revision-concurrency.pgtap.sql",
-          "sha256": "e3a312e3891780caabafd63fab64c08b74b1862e19514d6d68b326a6e705dd86"
+          "sha256": "8b5a036dee758ede649bdd333a2b60f59000dce8a3de6a5f2af4887c1d436a6d"
         }
       ]
     },

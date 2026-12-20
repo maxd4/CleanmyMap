@@ -1,5 +1,6 @@
 begin;
 select plan(19);
+select set_config('request.jwt.claims','{"role":"service_role","sub":"ia001-owner"}',true);
 create function pg_temp.ai_declaration() returns jsonb language sql as $$
   select jsonb_build_object(
       'normalizationVersion', 'personal-ai-declaration-v1', 'provider', 'MANUAL', 'source', 'MANUAL',
@@ -63,6 +64,7 @@ select is((select count(*)::int from public.personal_ai_declarations where owner
 select set_config('request.jwt.claims','{"role":"authenticated","sub":"ia001-other"}',true);
 select is((select count(*)::int from public.personal_ai_declarations where owner_clerk_id='ia001-owner'),0,'another authenticated session cannot read the declaration');
 reset role;
+select set_config('request.jwt.claims','{"role":"service_role","sub":"ia001-owner"}',true);
 select throws_ok($$update public.personal_ai_declarations set snapshot='{}' where id=(select id from ia001_fixture)$$,
   '23514',null,'attached historical snapshot remains immutable');
 update public.personal_ai_declarations set status='EXCLUDED' where id=(select id from ia001_fixture);

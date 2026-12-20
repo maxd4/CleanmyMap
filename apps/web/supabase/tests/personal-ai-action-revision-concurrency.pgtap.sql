@@ -18,8 +18,13 @@ create function pg_temp.ai_declaration() returns jsonb language sql as $$
 $$;
 
 
-select dblink_connect('ia001a',format('dbname=%s user=%s application_name=ia001-proof-a',current_database(),current_user));
-select dblink_connect('ia001b',format('dbname=%s user=%s application_name=ia001-proof-b',current_database(),current_user));
+-- The isolated Supabase CLI database uses its public development credential.
+-- TCP authentication keeps the regular dblink password check in force.
+select dblink_connect('ia001a',format('host=127.0.0.1 port=%s dbname=%s user=%s password=postgres application_name=ia001-proof-a',
+  current_setting('port'),current_database(),current_user));
+select dblink_connect('ia001b',format('host=127.0.0.1 port=%s dbname=%s user=%s password=postgres application_name=ia001-proof-b',
+  current_setting('port'),current_database(),current_user));
+select dblink_exec('ia001b', 'set request.jwt.claims = ''{"role":"service_role","sub":"ia001-concurrency-owner"}''');
 select dblink_exec('ia001b', 'set statement_timeout = ''12s''');
 select dblink_exec('ia001b', 'set lock_timeout = ''8s''');
 create temporary table ia001_remote as
