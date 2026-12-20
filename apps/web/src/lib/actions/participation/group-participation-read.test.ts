@@ -55,6 +55,56 @@ const confirmedParticipant = {
 };
 
 describe("strict collection snapshot", () => {
+  it("keeps legacy reads compatible while requiring confirmed collector evidence for the balance", async () => {
+    const historicalAction = { ...action, collectors_count: 2,
+      notes: '[cmm-meta]{"collectorsCountProvenance":"user_confirmed"}' };
+    const participants = [
+      { ...confirmedParticipant, collection_status: "collected" },
+      { ...confirmedParticipant, user_id: "user-2", collection_status: null },
+    ];
+    const supabase = createSupabaseMock({ actionResult: { data: historicalAction, error: null },
+      participantResult: { data: participants, count: 2, error: null } });
+    const legacy = await loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true });
+    const balance = await loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true, collectionBalance: true });
+    expect(legacy.attributions.get("user-2")).toMatchObject({ wasteKg: 5, wasteKind: "quote_part" });
+    expect(balance.attributions.get("user-1")).toMatchObject({ wasteKg: null, wasteKind: "unavailable" });
+    expect(balance.attributions.get("user-2")).toMatchObject({ wasteKg: null, wasteKind: "unavailable" });
+  });
+
+  it("uses confirmed counts and identified collectors for the balance while preserving individual measurements", async () => {
+    const participants = [
+      { ...confirmedParticipant, collection_status: "collected" },
+      { ...confirmedParticipant, user_id: "user-2", collection_status: "collected" },
+      { ...confirmedParticipant, user_id: "user-3", collection_status: "not_collected" },
+      { ...confirmedParticipant, user_id: "user-4", collection_status: null, individual_waste_kg: 2 },
+    ];
+    for (const provenance of ["user_confirmed", "participant_total_default", "historical_default_accepted", null]) {
+      const historicalAction = { ...action, collectors_count: 2,
+        notes: provenance ? `[cmm-meta]${JSON.stringify({ collectorsCountProvenance: provenance })}` : null };
+      const supabase = createSupabaseMock({ actionResult: { data: historicalAction, error: null },
+        participantResult: { data: participants, count: 4, error: null } });
+      const balance = await loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true, collectionBalance: true });
+      expect(balance.attributions.get("user-1")?.wasteKind).toBe(provenance === "user_confirmed" ? "quote_part" : "unavailable");
+      expect(balance.attributions.get("user-3")?.wasteKg).toBeNull();
+      expect(balance.attributions.get("user-4")).toMatchObject({ wasteKg: 2, wasteKind: "individual" });
+    }
+  });
+
+  it("withholds inconsistent quotes when a non-collector has a positive measurement", async () => {
+    const historicalAction = { ...action, collectors_count: 1,
+      notes: '[cmm-meta]{"collectorsCountProvenance":"user_confirmed"}' };
+    const supabase = createSupabaseMock({ actionResult: { data: historicalAction, error: null },
+      participantResult: { data: [
+        { ...confirmedParticipant, collection_status: "collected" },
+        { ...confirmedParticipant, user_id: "user-2", collection_status: "not_collected", individual_cigarette_butts_count: 2 },
+      ], count: 2, error: null } });
+    const balance = await loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true, collectionBalance: true });
+    expect(balance.attributions.get("user-1")).toMatchObject({ wasteKind: "unavailable", wasteInconsistent: true,
+      cigaretteButtsKind: "unavailable", cigaretteButtsInconsistent: true });
+    expect(balance.attributions.get("user-2")).toMatchObject({ cigaretteButtsKind: "individual", cigaretteButts: 2,
+      cigaretteButtsInconsistent: true });
+  });
+
   it("rejects an unverified participant count before exposing attribution totals", async () => {
     const supabase = createSupabaseMock({
       participantResult: { data: [confirmedParticipant], count: null, error: null },

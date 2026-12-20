@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isActionRecord, runSingleActionQuery } from "@/lib/actions/query";
 import { extractActionMetadataFromNotes } from "@/lib/actions/metadata";
+import { confirmedCollectorCount } from "./confirmed-collector-count";
 import {
   ACTION_PREVIEW_COLUMNS,
   ACTIVE_PARTICIPATION_STATUS,
@@ -33,6 +34,7 @@ export class ParticipantImpactReadError extends Error {
 
 type ParticipantImpactProjectionOptions = IndividualImpactReadOptions & {
   strict?: boolean;
+  collectionBalance?: boolean;
   expectedParticipantKeys?: ReadonlySet<string>;
 };
 
@@ -76,16 +78,21 @@ function allocateParticipantImpactRows(
   actionById: Map<string, ActionPreviewRow>,
   actionIds: string[],
   rowsByActionId: Map<string, ParticipantImpactRow[]>,
+  collectionBalance = false,
 ): Map<string, ReturnType<typeof allocateActionParticipantImpact>> {
   const output = new Map<string, ReturnType<typeof allocateActionParticipantImpact>>();
   for (const actionId of actionIds) {
     const action = actionById.get(actionId);
+    const metadata = extractActionMetadataFromNotes(action?.notes ?? null);
     output.set(actionId, allocateActionParticipantImpact({
       totalWasteKg: action?.waste_kg ?? null,
       totalCigaretteButts: action?.cigarette_butts ?? null,
-      collectorsCount: action?.collectors_count ?? null,
+      collectorsCount: collectionBalance
+        ? confirmedCollectorCount(action?.collectors_count, metadata.collectorsCountProvenance)
+        : action?.collectors_count ?? null,
       participants: rowsByActionId.get(actionId) ?? [],
-      collectionAttributionVersion: extractActionMetadataFromNotes(action?.notes ?? null).collectionAttributionVersion,
+      // The balance requires collector identification even for unversioned Actions.
+      collectionAttributionVersion: collectionBalance ? "collectors-v1" : metadata.collectionAttributionVersion,
     }));
   }
   return output;
@@ -173,7 +180,7 @@ async function loadParticipantImpactProjection(
   const rowsByActionId = groupParticipantImpactRows(result.data, options);
   return {
     readStatus: "success",
-    attributionsByActionId: allocateParticipantImpactRows(actionById, finalActionIds, rowsByActionId),
+    attributionsByActionId: allocateParticipantImpactRows(actionById, finalActionIds, rowsByActionId, options.collectionBalance),
     revisionByActionId: new Map(
       finalActionIds.map((actionId) => [
         actionId,
@@ -229,7 +236,7 @@ export type ActionParticipantImpactSnapshot = {
 export async function loadActionParticipantImpactSnapshot(
   supabase: SupabaseClient,
   actionId: string,
-  options: { strict?: boolean } = {},
+  options: { strict?: boolean; collectionBalance?: boolean } = {},
 ): Promise<ActionParticipantImpactSnapshot> {
   let action: ActionPreviewRow | null;
   try {

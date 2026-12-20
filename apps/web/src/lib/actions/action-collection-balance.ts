@@ -1,6 +1,7 @@
 import { projectCollectionEnvironment } from "@/lib/environmental-impact-estimator/collection-environment-projection";
 import { collectionDeclarationSchema } from "@/lib/validation/action-measurements";
 import type { ActionParticipantImpactAttribution } from "./participation/individual-impact";
+import { confirmedCollectorCount } from "./participation/confirmed-collector-count";
 
 export type CollectionAttribution = Pick<ActionParticipantImpactAttribution, "wasteKind" | "cigaretteButtsKind"
   | "wasteInconsistent" | "cigaretteButtsInconsistent"> &
@@ -39,8 +40,7 @@ export function buildActionCollectionBalance(input: {
     // The scenario is displayed as conditional. No territorial or material measurements are inferred.
     scenario: "central",
   });
-  const count = input.collectorsCountProvenance === "user_confirmed" && Number.isSafeInteger(input.collectorsCount)
-    && input.collectorsCount != null && input.collectorsCount > 0 ? input.collectorsCount : null;
+  const count = confirmedCollectorCount(input.collectorsCount, input.collectorsCountProvenance);
   const hours = count !== null && input.durationMinutes != null && Number.isFinite(input.durationMinutes)
     && input.durationMinutes > 0 ? count * input.durationMinutes / 60 : null;
   return {

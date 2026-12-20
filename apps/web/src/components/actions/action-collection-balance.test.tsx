@@ -1,13 +1,23 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { buildActionCollectionBalance } from "@/lib/actions/action-collection-balance";
+import { buildActionCollectionBalance, summarizeCollectionAttributions } from "@/lib/actions/action-collection-balance";
 import { UNKNOWN_COLLECTION_ROUTING } from "@/lib/waste/collection-declaration";
-import { ActionCollectionBalanceView } from "./action-collection-balance";
+import { ActionCollectionAttributionsView, ActionCollectionBalanceView } from "./action-collection-balance";
 import { ActionCollectionLiveBalance } from "./action-declaration/ui/action-collection-live-balance";
 import { initialState } from "./action-declaration/model";
 import { createCollectionDraft } from "./action-declaration/collection-draft";
 
 describe("collection balance presentation", () => {
+  it("renders unavailable quotes as NA while retaining individual measurement counts", () => {
+    const shares = summarizeCollectionAttributions([
+      { wasteKind: "individual", wasteKg: 7, cigaretteButtsKind: "unavailable", wasteInconsistent: false, cigaretteButtsInconsistent: false },
+      { wasteKind: "unavailable", cigaretteButtsKind: "unavailable", wasteInconsistent: false, cigaretteButtsInconsistent: false },
+    ]);
+    const html = renderToStaticMarkup(<ActionCollectionAttributionsView shares={shares} />);
+    expect(html).toContain("Quotes-parts effectives · déchets NA · mégots NA");
+    expect(html).toContain("Mesures individuelles · déchets 1 · mégots 0");
+  });
+
   it("labels risk, conditional benefits, missing shares and independent routes", () => {
     const balance = buildActionCollectionBalance({ wasteKg: 3, cigaretteButts: 2, wasteBreakdown: {
       collectionDeclaration: { version: 1, mode: "simple", simpleKg: { recyclablesKg: 0, glassKg: 3, householdWasteKg: 0 },

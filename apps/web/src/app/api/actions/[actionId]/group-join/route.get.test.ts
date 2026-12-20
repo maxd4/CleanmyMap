@@ -101,9 +101,18 @@ describe("GET /api/actions/:actionId/group-join", () => {
     expect(ordinary.body.collectionAttributions).toBeUndefined();
     expect(snapshotMock).not.toHaveBeenCalled();
     const requested = await invokeGroupJoinRouteJson<Record<string, unknown>>("GET", { query: "?collectionBalance=1" });
-    expect(snapshotMock).toHaveBeenCalledWith(expect.anything(), "action-1", { strict: true });
+    expect(snapshotMock).toHaveBeenCalledWith(expect.anything(), "action-1", { strict: true, collectionBalance: true });
     expect(requested.body.collectionAttributions).toMatchObject({ assignedWasteCount: 1, assignedWasteRange: { min: 1, max: 1 } });
     expect(JSON.stringify(requested.body.collectionAttributions)).not.toContain("private-user");
+    snapshotMock.mockResolvedValue({ available: true, attributions: new Map([["private-user", {
+      wasteKind: "individual", wasteKg: 1, cigaretteButtsKind: "unavailable", wasteInconsistent: false, cigaretteButtsInconsistent: false,
+    }], ["other-user", {
+      wasteKind: "unavailable", cigaretteButtsKind: "unavailable", wasteInconsistent: false, cigaretteButtsInconsistent: false,
+    }]]) });
+    const incomplete = await invokeGroupJoinRouteJson<Record<string, unknown>>("GET", { query: "?collectionBalance=1" });
+    expect(incomplete.body.collectionAttributions).toMatchObject({ assignedWasteCount: 0, assignedWasteRange: null,
+      individualWasteCount: 1 });
+    expect(JSON.stringify(incomplete.body.collectionAttributions)).not.toContain("private-user");
   });
 
   it("does not load collection attributions for a non-reviewer", async () => {

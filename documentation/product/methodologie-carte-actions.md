@@ -1377,6 +1377,13 @@ sans déclaration v1 conservent leur représentation historique.
 Les quotes-parts effectives et leurs nombres proviennent du calcul des
 attributions des participations confirmées. La vue de révision les demande
 via la file de participation existante après contrôle des droits du réviseur.
+Pour ce bilan, même une Action historique sans version exige un décompte de
+collecteurs confirmé par l'utilisateur et autant de statuts individuels
+`collected` parmi les présences confirmées avant toute quote-part automatique.
+Un décompte prérempli ou historique accepté reste insuffisant pour cette
+projection. Les mesures individuelles justifiées restent disponibles lorsque
+l'identification est partielle. Les lectures historiques ordinaires conservent
+leur contrat antérieur.
 Une lecture incomplète ou indisponible laisse ces valeurs à NA. La vue publique
 du bilan conserve les quantités indicatives lorsque les attributions ne sont
 pas accessibles. Aucune identité ni mesure individuelle brute ne figure dans
