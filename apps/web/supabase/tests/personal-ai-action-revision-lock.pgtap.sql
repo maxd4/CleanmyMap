@@ -1,5 +1,5 @@
 begin;
-select plan(19);
+select plan(22);
 select set_config('request.jwt.claims','{"role":"service_role","sub":"ia001-owner"}',true);
 create function pg_temp.ai_declaration() returns jsonb language sql as $$
   select jsonb_build_object(
@@ -58,6 +58,14 @@ select is((select count(*)::int from public.personal_ai_action_links where decla
 select is((select replayed from pg_temp.ia001_create('ia001-owner','valid',pg_temp.ia001_revision())),true,'retry returns original action');
 select is((select count(*)::int from public.actions where created_by_clerk_id='ia001-owner' and client_request_id='valid'),1,'retry creates no duplicate');
 select ok(not (select projection ? 'expected_revision' from public.personal_ai_action_links where declaration_id=(select id from ia001_fixture)),'private revision is not stored in projection');
+select is((select projection->>'version' from public.personal_ai_action_links where declaration_id=(select id from ia001_fixture)),
+  'personal-ai-action-reference-v2','new link is a private reference');
+select ok(not (select projection ? 'goals' from public.personal_ai_action_links where declaration_id=(select id from ia001_fixture)),
+  'reference cannot directly credit scientific goals');
+select throws_ok($$insert into public.personal_ai_action_links(action_id,declaration_id,owner_clerk_id,projection)
+  select action_id,declaration_id,owner_clerk_id,'{"version":"personal-ai-cleanwalk-link-v1"}'::jsonb
+  from public.personal_ai_action_links where declaration_id=(select id from ia001_fixture)$$,
+  '22023',null,'direct legacy credit cannot be inserted');
 set local role authenticated;
 select set_config('request.jwt.claims','{"role":"authenticated","sub":"ia001-owner"}',true);
 select is((select count(*)::int from public.personal_ai_declarations where owner_clerk_id='ia001-owner'),1,'authenticated owner can read the persisted declaration');

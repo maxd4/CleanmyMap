@@ -18,11 +18,11 @@ create function pg_temp.ai_declaration() returns jsonb language sql as $$
 $$;
 
 
--- The isolated Supabase CLI database uses its public development credential.
--- TCP authentication keeps the regular dblink password check in force.
-select dblink_connect('ia001a',format('host=127.0.0.1 port=%s dbname=%s user=%s password=postgres application_name=ia001-proof-a',
+-- The extension is transaction-local to the isolated proof and its privileged
+-- connection function is never granted to application roles.
+select dblink_connect_u('ia001a',format('host=127.0.0.1 port=%s dbname=%s user=%s application_name=ia001-proof-a',
   current_setting('port'),current_database(),current_user));
-select dblink_connect('ia001b',format('host=127.0.0.1 port=%s dbname=%s user=%s password=postgres application_name=ia001-proof-b',
+select dblink_connect_u('ia001b',format('host=127.0.0.1 port=%s dbname=%s user=%s application_name=ia001-proof-b',
   current_setting('port'),current_database(),current_user));
 select dblink_exec('ia001b', 'set request.jwt.claims = ''{"role":"service_role","sub":"ia001-concurrency-owner"}''');
 select dblink_exec('ia001b', 'set statement_timeout = ''12s''');
