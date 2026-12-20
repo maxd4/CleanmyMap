@@ -217,6 +217,21 @@ test("consolidation preserves structure counters and projects only string paths"
     ["b.ts", "c.ts", "selected.ts", "g.ts"]);
 });
 
+test("UI profile measures UI sources without including non-UI complexity", async (t) => {
+  const { root, git, write } = fixture(t);
+  const ui = "apps/web/src/components/Example.tsx";
+  const logic = "apps/web/src/lib/logic.ts";
+  write(ui, "export function Example() { return <div>Example</div>; }");
+  write(logic, "export function calculate(n: number) { return n ? 1 : 0; }");
+  git("add", ".");
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "ui");
+  const result = await runQualityProfile("ui", { root, persist: false });
+  const complexity = result.producers.find((entry) => entry.id === "complexity");
+  assert.ok(complexity.analysisScope.selectedFiles.includes(ui));
+  assert.ok(!complexity.analysisScope.selectedFiles.includes(logic));
+  assert.equal(result.executionStatus, "PASS");
+});
+
 test("malformed findings remain visible and checkpoints reject incompatible scopes", (t) => {
   const { root, sha } = fixture(t);
   const options = parseQualitySelectors([], "architecture");

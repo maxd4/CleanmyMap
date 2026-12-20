@@ -833,6 +833,14 @@ l'installation des dépendances. La politique de couverture le réexporte.
 
 ## Consolidation et reprise des preuves
 
+Les rapports distinguent l’exécution du moteur, la conformité de la politique,
+la complétude et le code de sortie du processus. Un échec de politique peut
+accompagner une exécution réussie. Les archives sans contrat d’exécution
+vérifiable indiquent `UNVERIFIED`. Le profil `ui` mesure la complexité et la
+maintenabilité des sources UI applicables. Les graphes nécessaires aux autres
+profils conservent leur périmètre global. Une exclusion justifiée conserve
+son motif et ne remplace aucune preuve obligatoire manquante.
+
 La consolidation conserve les findings natifs et leurs localisations
 (`file`, `path`, `fileB`, `from`, `to`, occurrences et listes de chemins).
 Les compteurs `structure.files` restent des mesures. Une liste malformée

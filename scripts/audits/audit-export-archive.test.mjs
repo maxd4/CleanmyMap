@@ -58,7 +58,7 @@ test("verified replacement retains the latest failed result and leaves other ide
   assert.equal(hash(fs.readFileSync(first.path)), first.sha256);
   assert.equal(verifyAuditArchive(fs.readFileSync(first.path)).files.find((file) => file.path === "artifacts/quality/report.json").sha256, hash(fs.readFileSync(report)));
   const other = publish(directory, { identity: "quality-code-mobile" });
-  const failed = publish(directory, { exitCode: 1, stderr: "engine failed", metadata: { completeness: "PARTIAL" } });
+  const failed = publish(directory, { exitCode: 1, stderr: "engine failed", metadata: { completeness: "PARTIAL", executionStatus: "FAIL" } });
   assert.equal(failed.path, first.path);
   assert.notEqual(failed.sha256, first.sha256);
   const manifest = verifyAuditArchive(fs.readFileSync(failed.path));
@@ -151,7 +151,7 @@ test("temporary cleanup preserves the primary error and reports failures after a
     };
     const result = publish(directory);
     assert.equal(missing, true);
-    assert.equal(verifyAuditArchive(fs.readFileSync(result.path)).executionStatus, "PASS");
+    assert.equal(verifyAuditArchive(fs.readFileSync(result.path)).executionStatus, "UNVERIFIED");
   } finally {
     fs.renameSync = rename;
     fs.unlinkSync = unlink;
@@ -191,7 +191,7 @@ test("concurrent processes leave one readable archive", async (t) => {
   await Promise.all([run(0), run(1)]);
   const latest = path.join(directory, "artifacts/audit-exports/latest");
   assert.deepEqual(fs.readdirSync(latest), ["quality-code.zip"]);
-  assert.ok(["PASS", "FAIL"].includes(verifyAuditArchive(fs.readFileSync(path.join(latest, "quality-code.zip"))).executionStatus));
+  assert.equal(verifyAuditArchive(fs.readFileSync(path.join(latest, "quality-code.zip"))).executionStatus, "UNVERIFIED");
 });
 
 test("the runner exports actual child failure and its diagnostics", async (t) => {

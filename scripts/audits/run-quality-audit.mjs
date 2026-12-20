@@ -1221,6 +1221,8 @@ export async function runQualityProfile(mode, {
   }
   const runLegacy = async (id, { results, graph, selection }) => {
     const activeScope = ["web", "mobile", "all"].includes(options.scope) ? options.scope : "all";
+    const uiFiles = mode === "ui" && !selection().targeted
+      ? selection().files.filter((file) => matchesQualityTargets(file, ["ui"])) : null;
     const previousResults = Object.fromEntries([...results].map(([key, value]) => [key, value]));
     if (id === "duplication" && !options.measure) {
       const proof = loadDuplicationFromProof({ root, auditedSha: start.auditedHead });
@@ -1246,8 +1248,8 @@ export async function runQualityProfile(mode, {
       },
       duplicationRunner: () => previousResults.duplication,
     });
-    const selectedResult = selection().targeted
-      ? await runSelectedQualityAnalysis(id, { root, files: selection().files, complexityReport: previousResults.complexity ?? null })
+    const selectedResult = selection().targeted || (uiFiles && ["maintainability", "ui-density"].includes(id))
+      ? await runSelectedQualityAnalysis(id, { root, files: uiFiles ?? selection().files, complexityReport: previousResults.complexity ?? null })
       : null;
     const result = selectedResult ?? await engine(id, root, {
       auditedHead: start.auditedHead,
@@ -1255,9 +1257,9 @@ export async function runQualityProfile(mode, {
       scope: ["coverage", "coverage-duplication", "scope-integrity"].includes(id) && ["node", "python"].includes(options.scope) ? options.scope : activeScope,
       previousResults,
       complexityResult: previousResults.complexity ?? null,
-      ...(id === "complexity" && selection().targeted
+      ...(id === "complexity" && (selection().targeted || uiFiles)
         ? { complexityRunner: (settings) => runComplexityPolicy({ ...settings,
-          selectedFiles: selection().files.filter((file) => matchesQualityTargets(file, ["application-typescript"])),
+          selectedFiles: (uiFiles ?? selection().files).filter((file) => matchesQualityTargets(file, ["application-typescript"])),
           fromRef: selection().baseSha }) }
         : {}),
       ...(id === "top-heavy" && selection().targeted
@@ -1282,8 +1284,8 @@ export async function runQualityProfile(mode, {
     const normalizedMeasurement = measurementStatus === "MIXED" ? "PARTIAL"
       : measurementStatus === "MEASUREMENT_FAILED" ? "NOT_MEASURED"
         : measurementStatus === "MEASURED_NOT_RATCHETED" ? "MEASURED" : measurementStatus;
-    const selectedEngine = selection().targeted && ["top-heavy", "complexity", "maintainability", "type-safety", "ui-density", "file-naming", "identical-tests"].includes(id);
-    return { ...result, status, measurementStatus: normalizedMeasurement, executionStatus: result.error || measurementStatus === "MEASUREMENT_FAILED" ? "FAIL" : "PASS",
+    const selectedEngine = (selection().targeted || uiFiles !== null) && ["top-heavy", "complexity", "maintainability", "type-safety", "ui-density", "file-naming", "identical-tests"].includes(id);
+    return { ...result, status, measurementStatus: normalizedMeasurement, executionStatus: result.error || measurementStatus === "MEASUREMENT_FAILED" || (id === "complexity" && result.diagnostics?.length) ? "FAIL" : "PASS",
       ...(selectedEngine ? { readProvenance: "WORKTREE_LIVE" } : {}),
       policyScope: selectedEngine ? "selected-files" : "repository" };
   };
@@ -1304,7 +1306,9 @@ export async function runQualityProfile(mode, {
   for (const producer of plan.ordered) {
     const result = results.get(producer.id);
     if (producer.id === "inventory" || !result) continue;
-    result.analysisScope = describeQualityAnalysis(producer, result, selection,
+    const producerSelection = mode === "ui" && ["complexity", "maintainability", "ui-density"].includes(producer.id) && !selection.targeted
+      ? { ...selection, targeted: true, files: selection.files.filter((file) => matchesQualityTargets(file, ["ui"])) } : selection;
+    result.analysisScope = describeQualityAnalysis(producer, result, producerSelection,
       ["coverage", "scope-integrity"].includes(producer.id) ? options.scope : effectiveScope,
       results.get("import-graph")?.graph ?? null);
     if (result.analysisScope.unmeasuredFiles?.length && result.measurementStatus === "MEASURED") {
@@ -1372,7 +1376,10 @@ export async function runQualityProfile(mode, {
   const audit = QUALITY_PROFILES.includes(mode) ? `profile-${mode}` : mode;
   const paths = createAuditPaths({ root, auditedHead: start.auditedHead, audit, runId });
   const status = orchestration.executionStatus === "FAIL" ? "FAIL" : orchestration.policyStatus;
-  const manifest = { schemaVersion: 1, audit, runId, auditedHead: start.auditedHead, scope, status, attentionRequired: status !== "PASS", readProvenance: "MIXED", resultClass: orchestration.completeness === "COMPLETE" ? "MEASURED" : "PARTIAL", generatedAt: new Date().toISOString() };
+  const manifest = { schemaVersion: 1, audit, runId, auditedHead: start.auditedHead, scope, status,
+    executionStatus: orchestration.executionStatus, policyStatus: orchestration.policyStatus,
+    completeness: orchestration.completeness, exitCode: qualityAuditExitCode({ status, orchestration }, { strict: options.strict }),
+    attentionRequired: status !== "PASS", readProvenance: "MIXED", resultClass: orchestration.completeness === "COMPLETE" ? "MEASURED" : "PARTIAL", generatedAt: new Date().toISOString() };
   writeAuditArtifactFiles({ paths, report: orchestration, manifest, summary: `# Quality audit — ${mode}\n\n- Completeness: ${orchestration.completeness}\n- Execution: ${orchestration.executionStatus}\n- Policy: ${orchestration.policyStatus}\n` });
   return { mode, scope, runId, auditedHead: start.auditedHead, status, orchestration, results: [], paths };
 }

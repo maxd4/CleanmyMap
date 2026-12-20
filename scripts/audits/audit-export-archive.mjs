@@ -137,7 +137,8 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
     requestedScope: safeMetadata?.requestedScope ?? { arguments: safeArguments(args) },
     analyzedScope: safeMetadata?.analyzedScope ?? { mode: "NATIVE_ENGINE_INPUTS", verification: "UNVERIFIED" },
     completeness: safeMetadata?.completeness ?? "UNVERIFIED",
-    executionStatus: exitCode === 0 ? "PASS" : "FAIL", exitCode, metadata: safeMetadata,
+    executionStatus: safeMetadata?.executionStatus ?? "UNVERIFIED",
+    policyStatus: safeMetadata?.policyStatus ?? "NOT_MEASURED", exitCode, metadata: safeMetadata,
     files: inventory, omissions, limits };
   const zip = createQualityIndexZip([...inventory.map(({ path: name }) => ({ name, data: entries.get(name).data })),
     { name: "manifest.json", data: Buffer.from(JSON.stringify(manifest, null, 2)) }]);

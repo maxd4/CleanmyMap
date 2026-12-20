@@ -86,9 +86,11 @@ export function planQualityAudit(profile, { catalog = QUALITY_CATALOG, scope = "
 }
 
 export function qualityMeasurementStatus(result) {
-  if (!result || result.error || result.executionStatus === "FAIL" || ["NOT_MEASURED", "SKIPPED_BY_POLICY"].includes(result.status)) return "NOT_MEASURED";
+  if (!result || result.error || result.executionStatus === "FAIL") return "NOT_MEASURED";
   const status = result.measurementStatus;
   if (["EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(status) && !result.reason) return "NOT_MEASURED";
+  if (["EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(status)) return status;
+  if (["NOT_MEASURED", "SKIPPED_BY_POLICY"].includes(result.status)) return "NOT_MEASURED";
   if (["MEASURED", "MEASURED_NOT_RATCHETED", "EXCLUDED_JUSTIFIED", "NOT_APPLICABLE", "STALE", "PARTIAL", "NOT_MEASURED"].includes(status)) return status;
   if (["MIXED", "MEASURED_WITH_LIMITS"].includes(status)) return "PARTIAL";
   return "NOT_MEASURED";
