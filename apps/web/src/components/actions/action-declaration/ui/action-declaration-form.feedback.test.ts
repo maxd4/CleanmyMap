@@ -96,7 +96,7 @@ describe("ActionDeclarationFormFeedback", () => {
     expect(markup).toContain('data-testid="post-action-confirmation"');
     expect(markup).toContain("Données enregistrées");
     expect(markup).toContain("4 kg");
-    expect(markup).toContain("CO₂e évité");
+    expect(markup).toContain("Estimation historique CO₂e");
     expect(markup).not.toContain("Proxy");
     expect(markup).not.toContain("Confiance des données");
     expect(markup).toContain("Aucun XP attribué à ce stade");
