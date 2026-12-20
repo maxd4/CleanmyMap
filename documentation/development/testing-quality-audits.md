@@ -4,6 +4,24 @@
 
 ## Export canonique des audits
 
+### Contenu des archives qualité
+
+Les ZIP qualité contiennent `manifest.json`, `README.md` et les preuves
+natives disponibles à leurs chemins relatifs. Sous `audit-export/`,
+`summary.md` présente les verdicts, limites, exclusions et répartitions.
+`summary.json` fournit les compteurs correspondants, `findings.json` et
+`findings.csv` les occurrences consolidées, et `producers.json` les statuts
+des producteurs. Le manifeste indique le nombre de findings et leur
+disponibilité. Les empreintes et les compteurs sont vérifiés à l’ouverture.
+
+Une archive partielle conserve les erreurs et les preuves disponibles.
+Lorsque `findingsAvailable` vaut `false`, le compteur nul ne prouve aucune
+absence de défaut. Les catégories inconnues restent `UNKNOWN`. Les fichiers
+prioritaires sont triés par nombre de findings, sans score de criticité.
+Le CSV neutralise les cellules susceptibles d’être interprétées comme des
+formules. Les journaux et contenus passent par la politique de rédaction
+existante. Les limites de taille et omissions restent inscrites au manifeste.
+
 La règle de déclenchement figure dans [AGENTS.md](../../AGENTS.md) R03.
 Les commandes npm `audit:*` utilisent un lanceur commun. Dans une session Codex,
 il exporte automatiquement le résultat vers

@@ -69,6 +69,31 @@ test("verified replacement retains the latest failed result and leaves other ide
   assert.deepEqual(fs.readdirSync(path.dirname(first.path)).sort(), ["quality-code-mobile.zip", "quality-code-web.zip"]);
 });
 
+test("quality exports project large and partial reports with consistent counts", (t) => {
+  const directory = fixture(t);
+  const findings = Array.from({ length: 4000 }, (_, i) => ({
+    id: String(i), file: `apps/web/src/file-${i}.ts`, rule: "RULE", severity: "WARNING",
+    sources: ["complexity"], classification: "WARNING", finding: { message: "x".repeat(256) },
+  }));
+  const report = write(directory, "artifacts/quality/profile-code--fixture--report.json", JSON.stringify({
+    findings, producers: [{ id: "complexity", measurementStatus: "PARTIAL" }],
+    executionStatus: "PASS", policyStatus: "FAIL", completeness: "PARTIAL",
+  }));
+  const archive = publish(directory, { identity: "quality-code", files: [report], exitCode: 1 });
+  const bytes = fs.readFileSync(archive.path);
+  const manifest = verifyAuditArchive(bytes);
+  const entries = readQualityIndexZipEntries(bytes);
+  const summary = JSON.parse(entries.get("audit-export/summary.json"));
+  assert.equal(manifest.projection.findingCount, 4000);
+  assert.equal(summary.counts.producer.complexity, 4000);
+  assert.equal(JSON.parse(entries.get("audit-export/findings.json")).length, 4000);
+  assert.match(entries.get("audit-export/summary.md").toString(), /Findings disponibles : 4000/);
+  assert.match(entries.get("audit-export/findings.csv").toString(), /RULE/);
+  assert.ok(entries.has("README.md"));
+  const empty = publish(directory, { identity: "quality-debt", exitCode: 1, stderr: "engine failed" });
+  assert.equal(verifyAuditArchive(fs.readFileSync(empty.path)).projection.findingsAvailable, false);
+});
+
 test("unsafe inputs are excluded and exported content is sanitized with matching hashes", (t) => {
   const directory = fixture(t);
   const report = write(directory, "artifacts/reports/result.json", '{"email":"person@example.org","api_key":"secret-value","finding":"visible"}');
