@@ -54,11 +54,12 @@ import {
 import { isQualityAuditSkippedByPolicy } from "./quality-audit-policy.mjs";
 import { normalizeQualityScope, scopeMetadata } from "../checks/quality-scope.mjs";
 import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, isCompleteQualityMeasurement, planQualityAudit, qualityMeasurementStatus } from "./quality-audit-catalog.mjs";
-import { consolidateQualityResults, createQualityProducers, describeQualityAnalysis, describeQualitySelectors, matchesQualityTargets, parseQualitySelectors, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";
+import { consolidateQualityResults, createQualityProducers, describeQualityAnalysis, describeQualitySelectors, matchesQualityTargets, parseQualitySelectors, qualifyNativeQualityResult, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";
 import { auditCandidate, auditContractHelp, auditMetadata } from "./audit-contract.mjs";
 import { hasNativeMeasurement, qualityResultExitCode } from "./quality-verdict.mjs";
 import { describeAuditCatalog } from "./audit-family.mjs";
 import { registerQualityAuditExport } from "./audit-export-inputs.mjs";
+import { captureDuplicationBaselines, attachDuplicationBaselines } from "./quality-finding-qualification.mjs";
 
 export const QUALITY_GATE_AUDITS = Object.freeze(["dead-code", "duplication", "top-heavy", "complexity", "cycles"]);
 export const AUXILIARY_AUDITS = Object.freeze(["maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density", "scope-integrity"]);
@@ -652,8 +653,10 @@ function createAuditExecutors({
       return { result: { ...result, ...report[KNIP_ANALYSIS_METADATA], status: statusForAudit("dead-code", result), formatted: formatDeadCodeReport(result) }, readProvenance: "WORKTREE_LIVE" };
     },
     duplication: () => {
+      const before = captureDuplicationBaselines(REPOSITORY_ROOT);
       const result = runDuplicationPolicy({ scope: activeScope });
-      return { result: { ...result, status: statusForAudit("duplication", result), formatted: formatDuplicationReport(result) }, readProvenance: "WORKTREE_LIVE" };
+      const qualified = attachDuplicationBaselines(result, before, captureDuplicationBaselines(REPOSITORY_ROOT));
+      return { result: { ...qualified, status: statusForAudit("duplication", result), formatted: formatDuplicationReport(result) }, readProvenance: "WORKTREE_LIVE" };
     },
     "top-heavy": () => {
       const ref = auditedHead || "HEAD";
@@ -899,9 +902,10 @@ async function executeAuditBatch(audits, { engine, root, snapshot, runId, scope 
     const status = statusForAudit(audit, raw);
     const attention = attentionRequired(audit, raw);
     const projection = audit === "duplication" ? duplicationProjectionMetadata(raw) : null;
+    const nativeResult = projection ? { ...raw, ...projection, status } : raw;
     results.push({
       audit,
-      result: projection ? { ...raw, ...projection, status } : raw,
+      result: nativeResult && typeof nativeResult === "object" ? qualifyNativeQualityResult(audit, nativeResult) : nativeResult,
       status,
       attentionRequired: attention,
       durationMs: Math.round(performance.now() - started),

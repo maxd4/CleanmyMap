@@ -32,6 +32,7 @@ import { summarizeMutationReport } from "../checks/mutation-policy.mjs";
 import { cachedQualityAnalysis } from "./quality-analysis-cache.mjs";
 import { readQualityGitChanges } from "./quality-git-changes.mjs";
 import { expandQualityDirectories, normalizeQualityDirectory } from "./quality-directory-selection.mjs";
+import { mergeQualityQualifications, qualifyQualityFinding, qualityDebtProgress, qualityExceptionReviews, reviewPathExceptions, summarizeQualityFindings } from "./quality-finding-qualification.mjs";
 
 function git(root, args) {
   return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, env: trustedCommandEnvironment(), stdio: ["ignore", "pipe", "pipe"] });
@@ -364,13 +365,13 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
       const baselinePath = "scripts/checks/file-naming-baseline.json";
       const baseline = getView().exists(baselinePath) ? JSON.parse(getView().readText(baselinePath)) : namingBaseline({ root });
       const result = validateNaming({ trackedFiles: [...selected()], baseline });
-      return report([...result.newViolations, ...result.accepted.map((entry) => ({ ...entry, classification: "JUSTIFIED_EXCEPTION" }))], { status: result.newViolations.length || result.configurationErrors.length ? "FAIL" : "PASS", readProvenance: getSelection().targeted ? "WORKTREE_LIVE" : "COMMITTED_SNAPSHOT", summary: { reviewed: result.trackedFiles.length }, configurationErrors: result.configurationErrors });
+      return report([...result.newViolations, ...result.accepted.map((entry) => ({ ...entry, classification: "JUSTIFIED_EXCEPTION" }))], { status: result.newViolations.length || result.configurationErrors.length ? "FAIL" : "PASS", readProvenance: getSelection().targeted ? "WORKTREE_LIVE" : "COMMITTED_SNAPSHOT", summary: { reviewed: result.trackedFiles.length }, configurationErrors: result.configurationErrors, qualityAcceptedExceptions: result.accepted, exceptionReviews: reviewPathExceptions(baseline.exceptions, result.violations) });
     }
     if (id === "path-integrity") {
       const result = runPathIntegrityCheck({ root });
       return report(result.violations.filter((entry) => selected().has(entry.path))
         .map((entry) => result.accepted.some((accepted) => accepted.path === entry.path && accepted.rule === entry.rule)
-          ? { ...entry, classification: "JUSTIFIED_EXCEPTION" } : entry), { status: result.newViolations.length || result.configurationErrors.length || result.staleExceptions.length ? "FAIL" : "PASS", readProvenance: "WORKTREE_LIVE", policyScope: "repository" });
+        ? { ...entry, classification: "JUSTIFIED_EXCEPTION" } : entry), { status: result.newViolations.length || result.configurationErrors.length || result.staleExceptions.length ? "FAIL" : "PASS", readProvenance: "WORKTREE_LIVE", policyScope: "repository", qualityAcceptedExceptions: result.accepted, exceptionReviews: reviewPathExceptions(namingBaseline({ root }).pathIntegrityExceptions, result.violations) });
     }
     if (id === "documentation-governance") {
       const findings = [...validateDocumentationGovernance(getView()), ...validateAgentGovernance(root, { view: getView(), candidateInspection: inspectCandidateArtifactManifests(root, { view: getView() }) })];
@@ -528,7 +529,7 @@ function stableFindingValue(value) {
   return value;
 }
 
-export function normalizeQualityFinding(finding, producer, locations) {
+export function normalizeQualityFinding(finding, producer, locations, result = {}) {
   const file = finding.file ?? finding.path ?? finding.fileB ?? finding.occurrenceA?.path ?? finding.from ?? locations[0] ?? null;
   const nativeRule = producer === "dead-code" ? finding.type
     : producer === "reference-drift" ? finding.link?.reason : null;
@@ -548,11 +549,12 @@ export function normalizeQualityFinding(finding, producer, locations) {
       : finding.rule === "failures" && producer === "complexity" ? "POLICY_VIOLATION"
         : finding.rule === "reviews" && producer === "complexity" ? "WARNING"
           : finding.severity === "WARNING" ? "WARNING" : null);
+  const qualification = qualifyQualityFinding(finding, producer, result);
   return { id, file, cause, rule, severity: finding.severity ?? null, line,
     locations, classification,
     measuredValue: finding.value ?? finding.measuredValue ?? null, threshold: finding.threshold ?? finding.limit ?? null,
     historicalReference: finding.baseline ?? finding.reference ?? null, finding, sources: [producer],
-    provenance: [{ producer, finding }] };
+    ...qualification, provenance: [{ producer, finding, qualification }] };
 }
 
 export function consolidateQualityResults(results, requested, selection = null) {
@@ -582,11 +584,12 @@ export function consolidateQualityResults(results, requested, selection = null) 
         || id === "structure" && selectedFolders.has(path))) continue;
       if (!selectedFiles && !repositoryFindingProducers.has(id) && selection?.scope && selection.scope !== "all" && relatedFiles.length
         && !relatedFiles.some((file) => runtimeForFile(file) === selection.scope)) continue;
-      const normalized = normalizeQualityFinding(finding, id, relatedFiles);
+      const normalized = normalizeQualityFinding(finding, id, relatedFiles, result);
       const previous = findings.get(normalized.id);
       if (previous) {
         if (!previous.sources.includes(id)) previous.sources.push(id);
         previous.provenance.push(...normalized.provenance);
+        Object.assign(previous, mergeQualityQualifications(previous.provenance.map((entry) => entry.qualification)));
       } else findings.set(normalized.id, normalized);
     }
   }
@@ -598,5 +601,38 @@ export function consolidateQualityResults(results, requested, selection = null) 
     producers,
     diagnostics,
     findings: [...findings.values()],
+    debt: { ...summarizeQualityFindings([...findings.values()]), completeness: verdict.completeness,
+      basis: "OBSERVED_CONSOLIDATED_FINDINGS" },
+    debtProgress: qualityDebtProgress(results),
+    exceptionReviews: qualityExceptionReviews(results),
   };
+}
+
+export function qualifyNativeQualityResult(id, result) {
+  const diagnostics = [];
+  const normalized = producerFindings(id, result).filter((entry) => entry && (typeof entry === "object" || typeof entry === "string") && !Array.isArray(entry))
+    .map((entry) => {
+      const finding = typeof entry === "string" ? { message: entry } : entry;
+      return normalizeQualityFinding(finding, id, findingLocations(finding, id, diagnostics), result);
+    });
+  const byId = new Map();
+  for (const finding of normalized) {
+    const previous = byId.get(finding.id);
+    if (previous) {
+      previous.provenance.push(...finding.provenance);
+      Object.assign(previous, mergeQualityQualifications(previous.provenance.map((entry) => entry.qualification)));
+    } else byId.set(finding.id, finding);
+  }
+  const findings = [...byId.values()];
+  const inventory = Array.isArray(result.findings) || ({
+    "dead-code": Array.isArray(result.currentFindings), duplication: Array.isArray(result.results),
+    complexity: Array.isArray(result.metrics), "top-heavy": Boolean(result.evaluation),
+    cycles: Array.isArray(result.cycleObjects), structure: Array.isArray(result.foldersRequiringReview),
+    coverage: Array.isArray(result.warnings), "coverage-duplication": Array.isArray(result.files),
+    "ui-density": Array.isArray(result.files),
+  })[id] === true;
+  return { ...result, qualityQualifications: findings.map(({ id: findingId, baselineStatus, policyImpact, disposition, ratchetViolation, justificationRef }) =>
+    ({ id: findingId, baselineStatus, policyImpact, disposition, ratchetViolation, justificationRef })),
+  qualityDebt: summarizeQualityFindings(findings, inventory && !result.error && result.measurementStatus !== "NOT_MEASURED"),
+  qualityExceptionReviews: qualityExceptionReviews(new Map([[id, result]])) };
 }

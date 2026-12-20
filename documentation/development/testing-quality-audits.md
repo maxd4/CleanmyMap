@@ -4,6 +4,39 @@
 
 ## Export canonique des audits
 
+### Dette active et qualification des findings
+
+L’objectif permanent est de corriger les défauts actifs, historiques et
+nouveaux. Une baseline et son ratchet protègent la non-régression. Un verdict
+`PASS` peut coexister avec une dette active. Les seuils, baselines et politiques
+de blocage restent ceux des contrôles natifs.
+
+Chaque finding consolidé conserve son identifiant et sa provenance. La
+qualification ajoute `baselineStatus`, `policyImpact`, `disposition`,
+`ratchetViolation` et `justificationRef`. Une information indisponible reste
+`UNKNOWN`, `UNCLASSIFIED` ou `null` selon le champ. Un finding non qualifié
+reste actif. Les findings justifiés, faux positifs démontrés et signaux
+explicitement informatifs restent consultables dans les rapports.
+
+Les comparaisons natives établissent l’appartenance à une baseline. Les
+justifications utilisent les registres existants et une identité précise.
+Les entrées sans preuve suffisante restent à examiner. Les exceptions
+orphelines, trop larges, dupliquées ou incomplètes sont signalées dans
+`exceptionReviews`. Réexaminer une exception lorsque son occurrence ou son
+contrat change. Une exclusion générale destinée à réduire les compteurs est
+interdite.
+
+Les rapports natifs exposent `qualityQualifications` et `qualityDebt`.
+La consolidation et les exports distinguent `debt`, `debtProgress`,
+`exceptionReviews`, la politique et la complétude. `rawOccurrences` compte les
+provenances et `raw` les identités consolidées. Les compteurs de dette portent
+sur les findings observés, avec la complétude de leur mesure. La progression
+globale reste indisponible sans instantané précédent compatible. Les
+comparaisons natives disponibles sont conservées comme indications partielles
+et une disparition de détection ne prouve pas à elle seule une correction.
+Les qualifications figurent aussi dans le CSV et sont vérifiées avec les
+compteurs JSON à l’ouverture du ZIP.
+
 ### Contenu des archives qualité
 
 Les ZIP qualité contiennent `manifest.json`, `README.md` et les preuves

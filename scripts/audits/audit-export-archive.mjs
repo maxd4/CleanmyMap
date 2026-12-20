@@ -6,6 +6,7 @@ import { assertSafeDirectoryRoot, readFileNoFollowSync, resolvePathWithinRoot, u
 import { createQualityIndexZip, readQualityIndexZipEntries } from "../reports/quality-index-zip.mjs";
 import { qualityExportProjection } from "./quality-export-projection.mjs";
 import { qualityExportSelection, qualitySelectionDigest } from "./audit-command-registry.mjs";
+import { summarizeQualityFindings } from "./quality-finding-qualification.mjs";
 
 const MAX_FILE = 32 * 1024 * 1024;
 const MAX_TOTAL = 96 * 1024 * 1024;
@@ -107,6 +108,15 @@ export function verifyAuditArchive(bytes) {
     const findings = JSON.parse(entries.get("audit-export/findings.json").toString("utf8"));
     const producers = JSON.parse(entries.get("audit-export/producers.json").toString("utf8"));
     const rows = parseFindingCsv(entries.get("audit-export/findings.csv").toString("utf8"));
+    if (summary.debt && Array.isArray(findings)) {
+      const expected = summarizeQualityFindings(findings);
+      const fields = ["baselineStatus", "policyImpact", "disposition", "ratchetViolation", "justificationRef"];
+      if (Object.entries(expected).some(([key, value]) => summary.debt[key] !== value)
+        || fields.some((field) => !rows[0]?.includes(field)
+          || rows.slice(1).some((row, index) => row[rows[0].indexOf(field)] !== String(findings[index]?.[field] ?? "")))) {
+        throw new Error("AUDIT_EXPORT_COUNT_MISMATCH");
+      }
+    }
     if (!Array.isArray(findings) || !Array.isArray(producers) || (summary.findingsAvailable ? findings.length !== summary.findingCount : summary.findingCount !== null)
       || summary.findingCount !== manifest.projection.findingCount || summary.findingsAvailable !== manifest.projection.findingsAvailable
       || !summary.findingsAvailable && summary.completeness === "COMPLETE"
