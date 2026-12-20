@@ -859,20 +859,12 @@ test("fixtures/data includes apps/web/src/__tests__/support and apps/mobile/test
     // 1. Verify support directories in fixtures/data are NOT excluded by TEST_FILE_IGNORES
     const outSupport = path.join(root, "out-support");
     mkdirSync(outSupport, { recursive: true });
-    execFileSync(process.execPath, [
-      jscpdRunner,
+    const args = buildJscpdArguments("fixtures/data", baselinePath, outSupport, "json", repoRoot);
+    args.splice(0, DUPLICATION_SCOPES["fixtures/data"].paths.length,
       "apps/web/src/__tests__/support",
       "apps/mobile/tests/support",
-      "--pattern", DUPLICATION_SCOPES["fixtures/data"].pattern,
-      "--ignore", DUPLICATION_SCOPES["fixtures/data"].ignores.join(","),
-      "--baseline", baselinePath,
-      "--min-lines", String(DUPLICATION_MIN_LINES),
-      "--min-tokens", String(DUPLICATION_MIN_TOKENS),
-      "--reporters", "json",
-      "--output", outSupport,
-      "--absolute",
-      "--silent",
-    ], { cwd: repoRoot, stdio: "pipe" });
+    );
+    execFileSync(process.execPath, [jscpdRunner, ...args], { cwd: repoRoot, stdio: "pipe" });
     const supportReport = JSON.parse(readFileSync(path.join(outSupport, "jscpd-report.json"), "utf8"));
     assert.ok(supportReport.statistics.total.sources >= 4);
 
