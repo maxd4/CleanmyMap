@@ -3,6 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { execFileSync } from "node:child_process";
+import { exportAuditArchive, verifyAuditArchive } from "./audit-export-archive.mjs";
+import { registerQualityAuditExport } from "./audit-export-inputs.mjs";
 
 import {
   AUDIT_MODES,
@@ -16,6 +19,7 @@ import {
   parseAuditScope,
   parseCoverageDuplicationOptions,
   runQualityAudit,
+  runQualityProfile,
   serialize,
 } from "./run-quality-audit.mjs";
 import { buildQualityFileIndex, readOfflineQualityRun } from "../reports/quality-file-index.mjs";
@@ -1827,4 +1831,36 @@ test("les rapports asynchrones valident les contrats de type, structure et couve
     assert.equal(invalid.status, "FAIL", audit);
     assert.ok(invalid.error, audit);
   }
+});
+
+test("all exports the consolidated findings alongside its legacy artifacts", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-all-export-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+  const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  git("init");
+  fs.writeFileSync(path.join(root, "README.md"), "fixture");
+  git("add", "README.md");
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "fixture");
+  const auditedHead = git("rev-parse", "HEAD");
+  const result = await runQualityProfile("all", { root, snapshot: () => ({ auditedHead }), runId: "fixture",
+    engine: async () => ({ status: "PASS", measurementStatus: "MEASURED", findings: [{ file: "README.md", rule: "FIXTURE" }] }) });
+  assert.ok(result.allPaths.report);
+  assert.ok(result.orchestration.findings.length > 0);
+  const index = path.join(root, "inputs.jsonl");
+  const previous = process.env.CMM_AUDIT_EXPORT_INDEX;
+  try {
+    process.env.CMM_AUDIT_EXPORT_INDEX = index;
+    registerQualityAuditExport(result);
+  } finally {
+    if (previous === undefined) delete process.env.CMM_AUDIT_EXPORT_INDEX;
+    else process.env.CMM_AUDIT_EXPORT_INDEX = previous;
+  }
+  const record = JSON.parse(fs.readFileSync(index, "utf8"));
+  assert.ok(record.files.includes(result.exportPaths.report));
+  const archive = exportAuditArchive({ root, identity: "quality-all", command: "audit:quality",
+    args: ["all"], candidate: { sha: auditedHead }, files: record.files, metadata: record.metadata });
+  const manifest = verifyAuditArchive(fs.readFileSync(archive.path));
+  assert.equal(manifest.projection.findingsAvailable, true);
+  assert.equal(manifest.projection.findingCount, result.orchestration.findings.length);
 });

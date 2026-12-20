@@ -8,7 +8,7 @@ export function registerAuditExportInputs({ files = [], metadata = null } = {}) 
 }
 
 export function registerQualityAuditExport(result) {
-  const paths = [result?.paths, result?.allPaths, result?.projectionPaths, ...(result?.results ?? []).map((entry) => entry.paths)];
+  const paths = [result?.paths, result?.allPaths, result?.projectionPaths, ...(result?.results ?? []).map((entry) => entry.paths), result?.exportPaths];
   const files = paths.flatMap((entry) => entry ? [entry.report, entry.manifest, entry.summary, entry.index, entry.bundle] : [])
     .filter((file) => typeof file === "string" && path.extname(file) !== ".zip");
   const contract = result?.orchestration?.contract;

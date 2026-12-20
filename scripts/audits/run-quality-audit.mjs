@@ -1371,7 +1371,22 @@ export async function runQualityProfile(mode, {
       documentationRunner: () => results.get("documentation-maintainability"),
       architectureBuilder: () => buildArchitectureCouplingProjection({ graph, boundary }),
     });
-    return { ...legacy, orchestration, status: orchestration.executionStatus === "FAIL" ? "FAIL" : orchestration.policyStatus };
+    // The legacy aggregate can exceed the export input limit and has a different
+    // shape. Persist the consolidated contract separately for the canonical export.
+    const exportPaths = createAuditPaths({ root, auditedHead: start.auditedHead, audit: "profile-all", runId });
+    const contract = { ...orchestration.contract };
+    delete contract.findings;
+    const exportReport = { ...orchestration, contract };
+    const exportStatus = orchestration.executionStatus === "FAIL" ? "FAIL" : orchestration.policyStatus;
+    writeAuditArtifactFiles({
+      paths: exportPaths,
+      writeReport: (writeBuffer) => writeSerializedJsonInChunks(exportReport, writeBuffer),
+      manifest: { schemaVersion: 1, audit: "profile-all", runId, auditedHead: start.auditedHead,
+        status: exportStatus, executionStatus: orchestration.executionStatus,
+        policyStatus: orchestration.policyStatus, completeness: orchestration.completeness },
+      summary: `# Quality audit — all\n\n- Completeness: ${orchestration.completeness}\n- Execution: ${orchestration.executionStatus}\n- Policy: ${orchestration.policyStatus}\n`,
+    });
+    return { ...legacy, exportPaths, orchestration, status: exportStatus };
   }
   const audit = QUALITY_PROFILES.includes(mode) ? `profile-${mode}` : mode;
   const paths = createAuditPaths({ root, auditedHead: start.auditedHead, audit, runId });
