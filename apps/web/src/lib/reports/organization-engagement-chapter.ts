@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { PdfReportChapter } from "@/lib/pdf-export/simple-pdf";
 import { AI_GOAL_CONTRACT_VERSION } from "@/lib/environmental-impact-estimator/ai-environmental-goal-contract";
-import { projectGoalMetricBalance, toDisplayGoalMetricBalance } from "@/lib/environmental-impact-estimator/goal-balance-projection";
+import { projectGoalMetricBalance, reconciledGoalPhysicalBalanceSchema, toDisplayGoalMetricBalance } from "@/lib/environmental-impact-estimator/goal-balance-projection";
 
 // Only the organization-wide projection is eligible for this chapter. No
 // declaration IDs, individual evidence, reasons or beneficiary identities leave it.
@@ -19,12 +19,7 @@ const goal = z.object({
   footprintProgress: progress.optional(),
   methodology: z.object({ periodStart: z.string().nullable().optional(), periodEnd: z.string().nullable().optional() }),
 });
-const balance = z.object({ goals: z.array(z.unknown()).max(500) });
-const physical = z.object({
-  sources: z.array(z.object({ metric: z.enum(["wasteKg", "butts"]), quantity: finite.nullable(),
-    state: z.enum(["active", "ineligible"]) })).max(1000),
-  goals: z.array(z.object({ progress: z.object({ wasteKg: finite.optional(), butts: finite.optional() }) })).max(500),
-});
+const balance = z.object({ goals: z.array(z.unknown()) });
 
 export function unavailableEngagementChapter(): PdfReportChapter {
   return { id: "organization-engagements", title: "Engagements environnementaux",
@@ -36,14 +31,20 @@ export function buildOrganizationEngagementChapter(input: unknown): PdfReportCha
   const parsed = balance.safeParse(input);
   if (!parsed.success) return unavailableEngagementChapter();
   const rows: Record<string, unknown>[] = [];
-  const quantities = physical.safeParse(input);
-  if (quantities.success) {
-    for (const metric of ["wasteKg", "butts"] as const) {
+  const quantities = reconciledGoalPhysicalBalanceSchema.safeParse(input);
+  for (const metric of ["wasteKg", "butts"] as const) {
+    const unit = metric === "wasteKg" ? "kg" : "mégots";
+    if (quantities.success) {
       const b = toDisplayGoalMetricBalance(projectGoalMetricBalance(quantities.data.sources, quantities.data.goals, metric), metric);
       for (const [label, value] of [["Attribué", b.assigned], ["Mobilisé", b.mobilized], ["Mobilisable", b.available]] as const) {
         rows.push({ plan: "Bilan organisationnel", period: "Cumul à la génération", scope: "Quantités physiques",
-          metric: label, value, unit: metric === "wasteKg" ? "kg" : "mégots",
+          metric: label, value, unit,
           qualification: `Couverture : ${b.known} connue(s), ${b.unknown} inconnue(s)` });
+      }
+    } else {
+      for (const label of ["Attribué", "Mobilisé", "Mobilisable"]) {
+        rows.push({ plan: "Bilan organisationnel", period: "Cumul à la génération", scope: "Quantités physiques",
+          metric: label, value: null, unit, qualification: "Projection physique indisponible" });
       }
     }
   }

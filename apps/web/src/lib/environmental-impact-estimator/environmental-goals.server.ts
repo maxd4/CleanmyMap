@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { readCollectionDistribution } from "@/lib/actions/participation/collection-distribution-read.server";
 import { AI_GOAL_CONTRACT_VERSION, projectAiGoalTargets, projectCombinedAiGoal, type FootprintScope, type GoalContribution } from "./ai-environmental-goal-contract";
-import { projectGoalMetricBalance, toDisplayGoalMetricBalance } from "./goal-balance-projection";
+import { projectGoalMetricBalance, reconciledGoalPhysicalBalanceSchema, toDisplayGoalMetricBalance } from "./goal-balance-projection";
 import { projectGoalCollectionMasses, projectCollectionShareScience, summarizeCollectionOwnerMasses } from "./collection-goal-mass-projection";
 import { goalDatabaseFailure, GoalError, type GoalScope } from "./environmental-goal-access";
 import { readEnvironmentalContributions } from "./environmental-contributions.server";
@@ -153,21 +153,10 @@ export async function syncGoalBalance(scope: GoalScope, actor: string, command: 
   }
 }
 
-const reconciledBalanceSchema = z.object({
-  goals: z.array(z.object({
-    progress: z.object({ wasteKg: z.number().nonnegative().optional(), butts: z.number().nonnegative().optional() }),
-  })),
-  sources: z.array(z.object({
-    metric: z.enum(["wasteKg", "butts"]),
-    quantity: z.number().int().nonnegative().nullable(),
-    state: z.enum(["active", "ineligible"]),
-  })),
-});
-
 /** Reconcile sources and goal allocations in a single locked pass for distribution APIs. */
 export async function readReconciledCollectionBalance(scope: GoalScope, actor: string) {
   const { result, ids, views } = await reconcileGoalBalanceWithViews(scope, actor, null);
-  const parsed = reconciledBalanceSchema.parse(result);
+  const parsed = reconciledGoalPhysicalBalanceSchema.parse(result);
   return {
     ids,
     views,

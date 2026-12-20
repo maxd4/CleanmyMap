@@ -35,6 +35,29 @@ beforeEach(() => {
 });
 
 describe("organization report generation projection", () => {
+  it.each([1000, 1002, "malformed"] as const)("keeps physical exports aligned for %s sources", async count => {
+    const sources = count === "malformed" ? [{ metric: "wasteKg", quantity: -1, state: "active" }]
+      : [...Array.from({ length: count - 2 }, () => ({ metric: "wasteKg", quantity: 999_000_000, state: "ineligible", actor: "private-person" })),
+        { metric: "wasteKg", quantity: 90_000_000, state: "active" },
+        { metric: "butts", quantity: null, state: "active" }];
+    syncGoalBalance.mockResolvedValue({ sources, goals: [{ progress: { wasteKg: 20_000_000 },
+      targets: { contract: "legacy" }, evidence: "private-proof" }] });
+    const input = await buildOrganizationReportGenerationInput({ actorUserId: "actor",
+      scope: { ...scope, siteId: null }, detailLevel: "default", modules, includeEngagements: true,
+      generationId: "00000000-0000-4000-8000-000000000009", now: new Date("2026-11-28T12:00:00Z") });
+    const csv = buildReportScientificCsv({ id: "generation", filename: "report.pdf",
+      generatedAt: "2026-11-28T12:00:00Z", scopeKind: input.scopeKind, scopeValue: input.scopeValue,
+      scopeLabel: input.scopeLabel, detailLevel: input.detailLevel, snapshot: input.payload });
+    const pdf = buildPdfReportLines(input.payload).join("\n");
+    const chapter = input.payload.data.chapters?.find(c => c.id === "organization-engagements");
+    expect(chapter?.rows).toEqual(expect.arrayContaining([expect.objectContaining({ metric: "Attribué", unit: "kg",
+      value: count === "malformed" ? null : 90 })]));
+    for (const output of [csv, pdf]) {
+      expect(output).toContain(count === "malformed" ? "Projection physique indisponible" : "Couverture : 1 connue(s), 0 inconnue(s)");
+      expect(output).not.toMatch(/private-person|private-proof|999000000/);
+    }
+  });
+
   it("freezes the authorized goal projection into both PDF and CSV without private evidence", async () => {
     syncGoalBalance.mockResolvedValue({ goals: [{
       title: "Plan", version: 1, effective: true, actor: "private-person", evidence: "private-proof",

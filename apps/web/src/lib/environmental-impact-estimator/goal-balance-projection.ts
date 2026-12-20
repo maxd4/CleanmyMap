@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export const GOAL_METRIC_SCALE = {
   wasteKg: 1_000_000,
   butts: 1,
@@ -17,6 +19,19 @@ export type ReconciledGoalProgress = {
     butts?: number;
   };
 };
+
+/** Shared contract for the physical quantities returned by reconciliation.
+ * Historical ineligible sources remain in the snapshot without contributing. */
+export const reconciledGoalPhysicalBalanceSchema = z.object({
+  goals: z.array(z.object({
+    progress: z.object({ wasteKg: z.number().nonnegative().optional(), butts: z.number().nonnegative().optional() }),
+  })),
+  sources: z.array(z.object({
+    metric: z.enum(["wasteKg", "butts"]),
+    quantity: z.number().int().nonnegative().nullable(),
+    state: z.enum(["active", "ineligible"]),
+  })),
+});
 
 export type GoalMetricBalance = {
   assigned: number | null;

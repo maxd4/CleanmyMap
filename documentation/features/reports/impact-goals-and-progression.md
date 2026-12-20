@@ -635,3 +635,5 @@ Un versement déclaré utilise les unités monétaires mineures de sa devise. Un
 ## Présentation et rapports privés
 
 Les bilans affichent les quantités physiques attribuées, mobilisées et mobilisables avec leur couverture. Les nouveaux rapports RSE privés peuvent conserver un chapitre des objectifs de l’organisation entière à la génération. Les scopes établissement et campagne ne reçoivent aucun objectif global sans association explicite. Le PDF et le CSV utilisent le même snapshot de génération. Les rapports historiques restent inchangés.
+
+Le chapitre utilise le contrat de réconciliation physique commun aux bilans. Les sources historiques inéligibles ne contribuent pas aux quantités actives, quel que soit leur nombre. Si les sources ou la progression ne respectent pas ce contrat, les quantités physiques sont signalées indisponibles dans les deux exports et les autres indicateurs restent disponibles.
