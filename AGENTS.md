@@ -136,6 +136,14 @@ Appliquer la [doctrine de sécurité des agents et intégrations LLM](documentat
 
 ### R03 — Validation proportionnée
 
+Toute commande d'audit explicitement demandée dans un prompt Codex doit
+produire ou actualiser son ZIP canonique, même si l'audit échoue ou reste
+partiel. Utiliser le point d'entrée npm `audit:*` et son export commun.
+Le bilan fournit le chemin absolu, la taille et le SHA-256 de chaque archive.
+Les tests unitaires et simples contrôles CI ne déclenchent pas cette obligation.
+Le fonctionnement et la rétention sont décrits dans
+[Audits et preuves CI](documentation/development/testing-quality-audits.md#export-canonique-des-audits).
+
 Toute fonctionnalité nouvelle ou modification significative utilisant des
 ressources ou traitements automatiques respecte le
 [contrat de défaillance bornée](documentation/operations/platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources).

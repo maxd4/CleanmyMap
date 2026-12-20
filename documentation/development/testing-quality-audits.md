@@ -2,6 +2,43 @@
 
 > Module associé à [testing-quality.md](./testing-quality.md). Statut : `CURRENT` — provenance et preuves d'audit.
 
+## Export canonique des audits
+
+La règle de déclenchement figure dans [AGENTS.md](../../AGENTS.md) R03.
+Les commandes npm `audit:*` utilisent un lanceur commun. Dans une session Codex,
+il exporte automatiquement le résultat vers
+`artifacts/audit-exports/latest/<identité>.zip`. Hors session Codex,
+`CMM_AUDIT_EXPORT=1` permet de demander explicitement un export.
+Les commandes de découverte et les autotests restent sans export.
+
+L’identité distingue la famille, l’opération ou le profil et les sélecteurs
+significatifs. Les options de présentation `--json` et de verdict `--strict`
+partagent la même identité. Par exemple, `quality-code-web.zip`,
+`quality-code-mobile.zip` et `vercel-quota.zip` sont indépendants. Les autres
+sélecteurs sont représentés par une empreinte stable dans le nom.
+
+Le manifeste contient le SHA et l’état du checkout, la commande, les arguments,
+la durée, le statut, le périmètre et les empreintes des fichiers inclus.
+Les rapports disponibles, journaux, références et baselines sélectionnés
+conservent leurs chemins relatifs. Les limites, omissions et métadonnées non
+vérifiées sont signalées. Les contenus sensibles reconnus sont expurgés.
+Les rapports natifs non structurés peuvent rester partiels.
+
+Le lanceur vérifie le ZIP temporaire et son manifeste avant remplacement
+atomique. Un résultat en échec remplace également le précédent lorsque
+l’export est valide. Les preuves de réception et de CI restent dans leurs
+emplacements d’origine. Les ZIP sont locaux et ne sont jamais versionnés.
+En cas d’erreur d’export, la commande retourne un échec et conserve
+l’archive précédente. Le message `AUDIT_EXPORT` fournit le chemin absolu,
+la taille et le SHA-256 à reporter dans le bilan.
+
+### QUALITY-03 — réception des audits
+
+Pour les audits demandés dans ce chantier, utiliser les commandes npm
+canoniques afin d’obtenir les archives décrites ci-dessus. Les ZIP facilitent
+la transmission des preuves disponibles. La réception continue de dépendre
+des contrats et validations strictes propres à chaque mesure.
+
 ## Points d’entrée des audits
 
 Les familles exposent les moteurs existants avec une opération explicite. Les

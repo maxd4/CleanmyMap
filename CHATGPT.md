@@ -1,5 +1,9 @@
 # Contribution ChatGPT — CleanMyMap
 
+Pour les audits demandés à Codex, appliquer la règle d’export ZIP de
+[AGENTS.md](AGENTS.md#r03--validation-proportionnée). Le mode opératoire figure
+dans [Audits et preuves CI](documentation/development/testing-quality-audits.md#export-canonique-des-audits).
+
 `AGENTS.md` est l'unique source des règles universelles du dépôt. Ce document
 précise seulement le rôle de ChatGPT; les fichiers scoped et les contrats de
 domaine gardent leurs propres responsabilités.

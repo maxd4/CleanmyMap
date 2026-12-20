@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { runCommandWithTimeout } from "../ci/validation-process.mjs";
 import { auditCandidate, auditContractHelp, auditMetadata } from "./audit-contract.mjs";
 import { QUALITY_CATALOG, QUALITY_PROFILES, planQualityAudit } from "./quality-audit-catalog.mjs";
+import { registerAuditExportInputs } from "./audit-export-inputs.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const AUDIT_TIMEOUT_MS = 600_000;
@@ -161,6 +162,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       command: { executable: process.execPath, args: command }, cwd: root, timeoutMs: AUDIT_TIMEOUT_MS,
       ...(json ? { onStdout: () => {}, onStderr: () => {} } : { onStdout: (text) => process.stdout.write(text), onStderr: (text) => process.stderr.write(text) }),
     });
+    const outputPath = result.stdout.match(/^ARCHITECTURE_AUDIT_OUTPUT:\s*(.+)$/m)?.[1]?.trim();
+    const explicitOutput = args.filter((arg) => /^--(?:output|report)=/.test(arg)).map((arg) => arg.slice(arg.indexOf("=") + 1));
+    registerAuditExportInputs({ files: [outputPath, ...explicitOutput], metadata: {
+      family, operation, nativeExitCode: result.exitCode, executionStatus: result.status,
+      scope: "NATIVE_ENGINE_INPUTS", durationMs: Math.round(result.elapsedSeconds * 1000),
+    } });
     if (json || strict) {
       let nativeReport = null;
       if ((structuredSurface || structuredProduct || structuredPlastic || structuredRoute || structuredQuiz || structuredDocumentation) && [0, 1].includes(result.exitCode)) {

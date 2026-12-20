@@ -56,6 +56,7 @@ import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, isCompleteQualit
 import { consolidateQualityResults, createQualityProducers, describeQualityAnalysis, matchesQualityTargets, parseQualitySelectors, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";
 import { auditCandidate, auditContractHelp, auditMetadata } from "./audit-contract.mjs";
 import { describeAuditCatalog } from "./audit-family.mjs";
+import { registerQualityAuditExport } from "./audit-export-inputs.mjs";
 
 export const QUALITY_GATE_AUDITS = Object.freeze(["dead-code", "duplication", "top-heavy", "complexity", "cycles"]);
 export const AUXILIARY_AUDITS = Object.freeze(["maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density", "scope-integrity"]);
@@ -1400,6 +1401,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
       if (selectors.measure) prepareHeavyArtifactBudget({ root: REPOSITORY_ROOT });
       const result = await runQualityProfile(mode, { options: selectors,
         command: { executable: process.execPath, args: process.argv.slice(1), cwd: process.cwd() }, candidate: auditCandidate(REPOSITORY_ROOT) });
+      registerQualityAuditExport(result);
       if (selectors.json) process.stdout.write(`${JSON.stringify(serialize(result))}\n`);
       else for (const line of formatQualityAuditCliResult(result)) console.log(line);
       process.exitCode = qualityAuditExitCode(result, { strict: selectors.strict });
@@ -1427,6 +1429,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
       ...(mode === "coverage-duplication" ? { coverageDuplicationOptions: parseCoverageDuplicationOptions() } : {}),
       ...(mode === "scope-integrity" ? { scopeIntegrityOptions: parseScopeIntegrityOptions() } : {}),
     });
+    registerQualityAuditExport(result);
     const lines = formatQualityAuditCliResult(result);
     for (const line of lines) {
       if (line.startsWith("QUALITY_AUDIT_PROJECTION_ERROR:") || line.startsWith("QUALITY_AUDIT_RETENTION:")) console.error(line);

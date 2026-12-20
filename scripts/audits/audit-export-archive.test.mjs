@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { spawn, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { AUDIT_COMMANDS, auditExportIdentity } from "./audit-command-registry.mjs";
+import { exportAuditArchive, verifyAuditArchive } from "./audit-export-archive.mjs";
+import { auditExportEnabled, runAuditCommand } from "./run-audit-command.mjs";
+import { createQualityIndexZip, readQualityIndexZipEntries } from "../reports/quality-index-zip.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+function fixture(t) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-audit-export-test-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  return directory;
+}
+function write(directory, relative, contents) {
+  const file = path.join(directory, relative);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, contents);
+  return file;
+}
+function publish(directory, overrides = {}) {
+  return exportAuditArchive({ root: directory, identity: "quality-code-web", command: "npm run audit:quality --",
+    args: ["code", "--scope=web"], candidate: { sha: "a".repeat(40), tree: "b".repeat(40), worktree: "CLEAN" },
+    startedAt: "2026-01-01T00:00:00.000Z", durationMs: 42, exitCode: 0, ...overrides });
+}
+
+test("canonical commands use the common runner and scope identities stay separate", () => {
+  const scripts = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).scripts;
+  for (const [name, engine] of Object.entries(AUDIT_COMMANDS)) {
+    assert.ok(engine.length);
+    assert.equal(scripts[name], "node scripts/audits/run-audit-command.mjs " + name);
+  }
+  for (const name of Object.keys(scripts).filter((key) => key.startsWith("audit:") && !key.endsWith(":self-test"))) {
+    assert.ok(AUDIT_COMMANDS[name], name);
+  }
+  assert.equal(auditExportIdentity("audit:quality", ["code", "--scope=web", "--json"]), "quality-code-web");
+  assert.equal(auditExportIdentity("audit:quality", ["code", "--scope=mobile"]), "quality-code-mobile");
+  assert.equal(auditExportIdentity("audit:quality", ["code", "--scope=web", "--strict"]), "quality-code-web");
+  assert.notEqual(auditExportIdentity("audit:quality", ["code", "--files=a.ts"]), auditExportIdentity("audit:quality", ["code", "--files=b.ts"]));
+  assert.equal(auditExportIdentity("audit:vercel", ["quota"]), "vercel-quota");
+  assert.equal(auditExportEnabled({ CI: "true", CODEX_THREAD_ID: "test" }, []), false);
+  assert.equal(auditExportEnabled({ CODEX_THREAD_ID: "test" }, []), true);
+  assert.equal(auditExportEnabled({ CMM_AUDIT_EXPORT: "1" }, ["--help"]), false);
+  assert.equal(auditExportEnabled({ CMM_AUDIT_EXPORT: "1", CMM_AUDIT_EXPORT_CHILD: "1" }, []), false);
+});
+
+test("verified replacement retains the latest failed result and leaves other identities and proofs intact", (t) => {
+  const directory = fixture(t);
+  const proof = write(directory, "artifacts/validation/protected.json", '{"proof":true}');
+  const report = write(directory, "artifacts/quality/report.json", '{"finding":"known"}');
+  const first = publish(directory, { files: [report], stdout: '{"findings":["known"]}' });
+  assert.equal(hash(fs.readFileSync(first.path)), first.sha256);
+  assert.equal(verifyAuditArchive(fs.readFileSync(first.path)).files.find((file) => file.path === "artifacts/quality/report.json").sha256, hash(fs.readFileSync(report)));
+  const other = publish(directory, { identity: "quality-code-mobile" });
+  const failed = publish(directory, { exitCode: 1, stderr: "engine failed", metadata: { completeness: "PARTIAL" } });
+  assert.equal(failed.path, first.path);
+  assert.notEqual(failed.sha256, first.sha256);
+  const manifest = verifyAuditArchive(fs.readFileSync(failed.path));
+  assert.equal(manifest.executionStatus, "FAIL");
+  assert.equal(manifest.metadata.completeness, "PARTIAL");
+  assert.ok(fs.existsSync(other.path));
+  assert.equal(fs.readFileSync(proof, "utf8"), '{"proof":true}');
+  assert.deepEqual(fs.readdirSync(path.dirname(first.path)).sort(), ["quality-code-mobile.zip", "quality-code-web.zip"]);
+});
+
+test("unsafe inputs are excluded and exported content is sanitized with matching hashes", (t) => {
+  const directory = fixture(t);
+  const report = write(directory, "artifacts/reports/result.json", '{"email":"person@example.org","api_key":"secret-value","finding":"visible"}');
+  const env = write(directory, "artifacts/reports/.env", "TOKEN=do-not-export");
+  const dependency = write(directory, "artifacts/node_modules/package.json", '{"secret":"never"}');
+  const outside = path.join(directory, "..", "outside.json");
+  const inputs = [report, env, dependency, outside];
+  const link = path.join(directory, "artifacts", "reports", "link.json");
+  try { fs.symlinkSync(report, link, "file"); inputs.push(link); } catch (error) {
+    if (!["EPERM", "EACCES"].includes(error.code)) throw error;
+  }
+  const result = publish(directory, { files: inputs, args: ["code", "--token", "secret-value"],
+    stdout: JSON.stringify({ native: { stdout: JSON.stringify({ api_key: "nested-secret-value" }) } }),
+    stderr: "Bearer abcdef person@example.org" });
+  const entries = readQualityIndexZipEntries(fs.readFileSync(result.path));
+  const manifest = verifyAuditArchive(fs.readFileSync(result.path));
+  assert.equal(manifest.omissions.length, inputs.length - 1);
+  assert.ok(!entries.has("artifacts/reports/.env"));
+  assert.ok(!entries.has("artifacts/reports/link.json"));
+  const contents = [...entries.values()].map((value) => value.toString()).join("\n");
+  for (const secret of ["person@example.org", "secret-value", "Bearer abcdef", "do-not-export"]) assert.ok(!contents.includes(secret), secret);
+  assert.equal(JSON.parse(entries.get("artifacts/reports/result.json")).finding, "visible");
+  for (const file of manifest.files) assert.equal(hash(entries.get(file.path)), file.sha256);
+});
+
+test("corruption is rejected and a failed atomic replacement preserves the previous archive", (t) => {
+  const directory = fixture(t);
+  const first = publish(directory);
+  const previous = fs.readFileSync(first.path);
+  const corrupt = Buffer.from(previous);
+  corrupt[35] ^= 0x7f;
+  assert.throws(() => verifyAuditArchive(corrupt));
+  const rename = fs.renameSync;
+  fs.renameSync = (source, target) => {
+    if (target === first.path) throw new Error("simulated interruption before replacement");
+    return rename(source, target);
+  };
+  try { assert.throws(() => publish(directory, { exitCode: 1 }), /simulated interruption/); }
+  finally { fs.renameSync = rename; }
+  assert.deepEqual(fs.readFileSync(first.path), previous);
+  assert.deepEqual(fs.readdirSync(path.dirname(first.path)), ["quality-code-web.zip"]);
+  const entries = readQualityIndexZipEntries(previous);
+  entries.set("audit-export/stdout.log", Buffer.from("changed after manifest creation"));
+  const tampered = createQualityIndexZip([...entries].map(([name, data]) => ({ name, data })));
+  assert.throws(() => verifyAuditArchive(tampered), /HASH_INVALID/);
+});
+
+test("an interrupted writer cannot replace a valid archive and its abandoned temporary file is reclaimed", (t) => {
+  const directory = fixture(t);
+  const first = publish(directory);
+  const original = fs.readFileSync(first.path);
+  const moduleUrl = new URL("./audit-export-archive.mjs", import.meta.url).href;
+  const code = "import fs from 'node:fs'; import {exportAuditArchive} from " + JSON.stringify(moduleUrl)
+    + "; const rename=fs.renameSync; fs.renameSync=(a,b)=>{if(b.endsWith('quality-code-web.zip'))process.exit(77);return rename(a,b)}; exportAuditArchive({root:process.argv[1],identity:'quality-code-web',command:'audit',args:[],candidate:null,startedAt:'now',durationMs:1,exitCode:1});";
+  const child = spawnSync(process.execPath, ["--input-type=module", "-e", code, directory], { encoding: "utf8", timeout: 30_000 });
+  assert.equal(child.status, 77, child.stderr);
+  assert.deepEqual(fs.readFileSync(first.path), original);
+  const temporary = fs.readdirSync(path.dirname(first.path)).find((name) => name.endsWith(".tmp"));
+  assert.ok(temporary);
+  const old = new Date(Date.now() - 120_000);
+  fs.utimesSync(path.join(path.dirname(first.path), temporary), old, old);
+  publish(directory);
+  assert.deepEqual(fs.readdirSync(path.dirname(first.path)), ["quality-code-web.zip"]);
+});
+
+test("concurrent processes leave one readable archive", async (t) => {
+  const directory = fixture(t);
+  const moduleUrl = new URL("./audit-export-archive.mjs", import.meta.url).href;
+  const code = "import { exportAuditArchive } from " + JSON.stringify(moduleUrl)
+    + "; exportAuditArchive({root:process.argv[1],identity:'quality-code',command:'audit',args:[],candidate:null,startedAt:'now',durationMs:1,exitCode:Number(process.argv[2])});";
+  const run = (status) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", code, directory, String(status)], { stdio: ["ignore", "ignore", "pipe"] });
+    let error = "";
+    child.stderr.on("data", (chunk) => { error += chunk; });
+    child.on("error", reject);
+    child.on("close", (statusCode) => statusCode === 0 ? resolve() : reject(new Error(error)));
+  });
+  await Promise.all([run(0), run(1)]);
+  const latest = path.join(directory, "artifacts/audit-exports/latest");
+  assert.deepEqual(fs.readdirSync(latest), ["quality-code.zip"]);
+  assert.ok(["PASS", "FAIL"].includes(verifyAuditArchive(fs.readFileSync(path.join(latest, "quality-code.zip"))).executionStatus));
+});
+
+test("the runner exports actual child failure and its diagnostics", async (t) => {
+  const directory = fixture(t);
+  const result = await runAuditCommand({ repositoryRoot: directory, name: "audit:quality",
+    engine: ["-e", "console.error('fatal fixture diagnostic');process.exit(3)"], args: ["code"],
+    env: { ...process.env, CMM_AUDIT_EXPORT: "1" } });
+  assert.equal(result.exitCode, 3);
+  const bytes = fs.readFileSync(result.archive.path);
+  assert.equal(verifyAuditArchive(bytes).exitCode, 3);
+  assert.match(readQualityIndexZipEntries(bytes).get("audit-export/stderr.log").toString(), /fatal fixture diagnostic/);
+});

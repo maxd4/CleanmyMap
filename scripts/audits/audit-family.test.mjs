@@ -13,7 +13,7 @@ const run = (...args) => spawnSync(process.execPath, args, { cwd: root, encoding
 test("each family operation resolves to an existing owner and npm entry", () => {
   const scripts = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).scripts;
   for (const [family, operations] of Object.entries(AUDIT_FAMILIES)) {
-    assert.equal(scripts[`audit:${family}`], `node scripts/audits/audit-family.mjs ${family}`);
+    assert.equal(scripts[`audit:${family}`], `node scripts/audits/run-audit-command.mjs audit:${family}`);
     for (const operation of Object.keys(operations)) {
       const command = resolveAuditCommand(family, operation);
       const entry = command.find((argument) => !argument.startsWith("--"));

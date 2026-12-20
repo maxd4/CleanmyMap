@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { AUDIT_COMMANDS, auditExportIdentity } from "./audit-command-registry.mjs";
+import { exportAuditArchive } from "./audit-export-archive.mjs";
+import { auditCandidate } from "./audit-contract.mjs";
+import { planQualityAudit } from "./quality-audit-catalog.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const logLimit = 16 * 1024 * 1024;
+const qualityBaselines = {
+  "architecture-boundary": ["architecture-import-boundary-baseline.json"], cycles: ["cycles-baseline.json"],
+  "file-naming": ["file-naming-baseline.json"], "dead-code": ["dead-code-baseline.json", "dead-code-justifications.json"],
+  duplication: ["duplication-metrics-baseline.json", "duplication-runtime-baseline.json", "duplication-tests-baseline.json", "duplication-data-baseline.json", "duplication-sql-tests-baseline.json", "duplication-justifications.json"],
+  complexity: ["complexity-baseline.json"], "top-heavy": ["heavy-files-baseline.json"],
+  coverage: ["coverage-baseline.json", "coverage-mobile-baseline.json"], mutation: ["mutation-baseline.json"],
+};
+const familyReferences = {
+  vercel: ["documentation/operations/github-vercel-governance-audit.md", "documentation/operations/audits/vercel-surface-report.md"],
+  supabase: ["documentation/operations/runbook-supabase-convergence.md", "documentation/database/supabase-quota-audit.md"],
+  security: ["documentation/operations/clerk-supabase-audit.md"],
+  product: ["documentation/product/vision-et-objectifs.md"],
+  repository: ["documentation/architecture/system-overview.md"],
+  science: ["documentation/product/SCIENTIFIC_PROTOCOL.md"],
+};
+
+function canonicalInputs(name, args) {
+  const files = [];
+  const family = name.slice("audit:".length);
+  files.push(...(familyReferences[family] ?? []));
+  if (family === "vercel" && args.includes("quota")) files.push("scripts/audits/vercel-quota-audit-baseline.json");
+  if (name === "audit:supabase-migration-trees") files.push(...familyReferences.supabase);
+  if (name === "audit:gitnexus" || name === "audit:gitnexus:cycles") files.push("documentation/architecture/system-overview.md");
+  if (name === "audit:quality") {
+    const profile = args.find((arg) => !arg.startsWith("--"));
+    try {
+      for (const producer of planQualityAudit(profile).ordered) {
+        for (const file of qualityBaselines[producer.id] ?? []) files.push(`scripts/checks/${file}`);
+      }
+    } catch { /* Invalid commands still receive an export with diagnostics. */ }
+    files.push("documentation/development/testing-quality-audits.md", "documentation/development/testing-quality-coverage.md");
+  }
+  return files;
+}
+
+export function auditExportEnabled(env, args) {
+  return !env.CMM_AUDIT_EXPORT_CHILD && !args.some((arg) => ["--help", "--list"].includes(arg))
+    && (env.CMM_AUDIT_EXPORT === "1" || !!env.CODEX_THREAD_ID && !env.CI && !env.NODE_TEST_CONTEXT);
+}
+
+export async function runAuditCommand({ repositoryRoot = root, name, engine = AUDIT_COMMANDS[name], args = [], env = process.env }) {
+  if (!engine) throw new Error("Commande d’audit inconnue.");
+  const enabled = auditExportEnabled(env, args);
+  const startedAt = new Date().toISOString();
+  const started = performance.now();
+  const candidate = enabled ? auditCandidate(repositoryRoot) : null;
+  const temporary = enabled ? fs.mkdtempSync(path.join(os.tmpdir(), "cmm-audit-export-")) : null;
+  const index = temporary && path.join(temporary, "inputs.jsonl");
+  const output = { stdout: [], stderr: [] };
+  const sizes = { stdout: 0, stderr: 0 };
+  const truncated = new Set();
+  const childEnv = { ...env, CMM_AUDIT_EXPORT_CHILD: "1", ...(index ? { CMM_AUDIT_EXPORT_INDEX: index } : {}) };
+  try {
+    const exitCode = await new Promise((resolve) => {
+      const child = spawn(process.execPath, [...engine, ...args], { cwd: repositoryRoot, env: childEnv,
+        stdio: enabled ? ["inherit", "pipe", "pipe"] : "inherit", windowsHide: true });
+      const interrupt = () => child.kill("SIGINT");
+      const terminate = () => child.kill("SIGTERM");
+      process.once("SIGINT", interrupt);
+      process.once("SIGTERM", terminate);
+      for (const stream of ["stdout", "stderr"]) child[stream]?.on("data", (chunk) => {
+        process[stream].write(chunk);
+        const available = logLimit - sizes[stream];
+        if (chunk.length > available) truncated.add(stream);
+        if (available > 0) { const part = chunk.subarray(0, available); output[stream].push(part); sizes[stream] += part.length; }
+      });
+      child.once("error", (error) => { output.stderr.push(Buffer.from(error.message)); });
+      child.once("close", (code, signal) => {
+        process.removeListener("SIGINT", interrupt);
+        process.removeListener("SIGTERM", terminate);
+        resolve(code ?? (signal === "SIGINT" ? 130 : 1));
+      });
+    });
+    if (!enabled) return { exitCode };
+    const records = fs.existsSync(index) ? fs.readFileSync(index, "utf8").split(/\r?\n/).filter(Boolean).map((line) => JSON.parse(line)) : [];
+    const stdout = Buffer.concat(output.stdout).toString("utf8");
+    let contract = null;
+    try {
+      const report = JSON.parse(stdout);
+      const source = report.orchestration?.contract ?? report.contract ?? report;
+      if (source.requestedScope && source.analyzedScope) {
+        const { requestedScope, analyzedScope, executionStatus, policyStatus, completeness, provenance, exclusions, limits } = source;
+        contract = { requestedScope, analyzedScope, executionStatus, policyStatus, completeness, provenance, exclusions, limits };
+      }
+    } catch { /* Native text output has no verified structured contract. */ }
+    const result = exportAuditArchive({ root: repositoryRoot, identity: auditExportIdentity(name, args),
+      command: `npm run ${name} --`, args, candidate, startedAt, durationMs: Math.round(performance.now() - started), exitCode,
+      files: [...canonicalInputs(name, args), ...records.flatMap((record) => record.files ?? [])],
+      stdout, stderr: Buffer.concat(output.stderr).toString("utf8"),
+      metadata: contract ?? records.at(-1)?.metadata ?? null, limits: [...truncated].map((stream) => `${stream}_TRUNCATED`),
+    });
+    return { exitCode, archive: result };
+  } finally { if (temporary) fs.rmSync(temporary, { recursive: true, force: true }); }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [name, ...args] = process.argv.slice(2);
+  try {
+    const result = await runAuditCommand({ name, args });
+    if (result.archive) console.error(`AUDIT_EXPORT: ${result.archive.path} (${result.archive.bytes} bytes, SHA-256 ${result.archive.sha256})`);
+    process.exitCode = result.exitCode;
+  } catch (error) { console.error(`AUDIT_EXPORT_FAILED: ${error.message}`); process.exitCode = 1; }
+}
