@@ -261,10 +261,14 @@ test("strict CLI receives an attributed fix only with related executed tests and
     const metrics = fullMetrics(100);
     const options = {
       repositoryRoot: root, argv: [`--base-ref=${base}`, `--report=${report}`, "--strict", "--json"],
-      validateCovProof: () => ({ status: "PASS", root, metricsByFile: new Map([[file, metrics]]) }),
+      validateCovProof: () => ({ status: "PASS", root, source: "PUBLICATION_PROOF",
+        attestedCandidateSha: base, metricsByFile: new Map([[file, metrics]]) }),
       validateDupProof: () => ({ status: "PASS", proof: { scopes: [] }, proofFile: path.join(root, "artifacts/dup.json") }),
     };
     assert.equal(runReceptionCheck(options).result.verdict, "TERMINÉ");
+    assert.deepEqual(runReceptionCheck(options).result.coverageProvenance, [{
+      file, verifiedCandidateSha: candidate, attestedCandidateSha: base, source: "PUBLICATION_PROOF",
+    }]);
     const ambiguousArgv = [process.execPath, "--test", ...testFile.split(" ")];
     assert.equal(ambiguousArgv.join(" "), argv.join(" "));
     writeReport({ ...pass, verified: true, baseline: { ...baseline, argv: ambiguousArgv } });

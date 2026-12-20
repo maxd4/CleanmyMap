@@ -572,7 +572,8 @@ rapports et les sorties d’exécution sous `artifacts/coverage-publication/<SHA
 suppression. Le manifeste conserve le SHA et la commande d’origine. La réception vérifie les empreintes
 des rapports et sorties, la sélection complète des tests, la configuration et les versions des outils.
 Deux commits distincts peuvent partager une mesure ciblée uniquement si leur parent unique et leur arbre
-Git sont identiques. Le SHA attesté reste celui de l’exécution. Des preuves indépendantes peuvent couvrir
+Git sont identiques. Le SHA attesté reste celui de l’exécution et figure dans `coverageProvenance` avec
+le SHA candidat vérifié. Des preuves indépendantes peuvent couvrir
 une partie du périmètre demandé, avec vérification de chaque sélection complète. Les fichiers restants
 demeurent non mesurés. Un checkout modifié ne constitue pas une attestation du SHA.
 

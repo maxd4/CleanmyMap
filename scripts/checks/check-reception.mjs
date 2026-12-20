@@ -166,10 +166,12 @@ export function provenEmptyMetrics(rootDir, scope, file) {
 
 function defaultValidateCoverageProof({ repositoryRoot, scope, candidateSha, publicationRoot = null }) {
   let rootDir;
+  let attestedCandidateSha = candidateSha;
   if (scope === "web" || scope === "mobile") {
     try {
       const pub = validateCoveragePublicationProof({ repositoryRoot, candidateSha, scope, publicationRoot });
       rootDir = pub.root;
+      attestedCandidateSha = pub.proof.candidateSha;
     } catch {
       validateCoverageEvidence({
         repositoryRoot,
@@ -182,10 +184,13 @@ function defaultValidateCoverageProof({ repositoryRoot, scope, candidateSha, pub
   } else {
     const pub = validateCoveragePublicationProof({ repositoryRoot, candidateSha, scope, publicationRoot });
     rootDir = pub.root;
+    attestedCandidateSha = pub.proof.candidateSha;
   }
   return {
     status: "PASS",
     root: rootDir,
+    attestedCandidateSha,
+    source: "PUBLICATION_PROOF",
     metricsByFile: readSummaryMetricsByFile(rootDir, scope),
   };
 }
@@ -428,10 +433,10 @@ export function runReceptionCheck({
             ? path.join(repositoryRoot, "maintenance/python/.venv/Scripts/python.exe") : "python" };
         try {
           const validated = validateTargetedRuntimeCoverage(options);
-          validatedProofs = [{ ...validated, metricsByFile: readSummaryMetricsByFile(validated.root, scope) }];
+          validatedProofs = [{ ...validated, source: "TARGETED_COVERAGE", metricsByFile: readSummaryMetricsByFile(validated.root, scope) }];
         } catch (targetedError) {
           const retained = findRetainedTargetedCoverage(options);
-          validatedProofs = retained.proofs.map((proof) => ({ ...proof, metricsByFile: readSummaryMetricsByFile(proof.root, scope) }));
+          validatedProofs = retained.proofs.map((proof) => ({ ...proof, source: "TARGETED_COVERAGE", metricsByFile: readSummaryMetricsByFile(proof.root, scope) }));
           if (retained.missing.length) {
             extraBlockingReasons.push("COVERAGE_EVIDENCE_UNVERIFIED");
             diagnose("COVERAGE_EVIDENCE_UNVERIFIED", `${targetedError.message}; missing: ${retained.missing.join(", ")}; ${retained.rejected.join("|")}`, scope);
@@ -442,7 +447,8 @@ export function runReceptionCheck({
         if (validated?.status !== "PASS" || !(validated.metricsByFile instanceof Map)) throw new Error("Invalid coverage proof");
         for (const [file, metrics] of validated.metricsByFile) {
           if (inferRuntimeScope(file) === scope && (!validated.files || validated.files.includes(file)))
-            verifiedCoverage.set(file, { metrics, notApplicableMetrics: provenEmptyMetrics(validated.root, scope, file) });
+            verifiedCoverage.set(file, { metrics, notApplicableMetrics: provenEmptyMetrics(validated.root, scope, file),
+              provenance: { source: validated.source ?? "PUBLICATION_PROOF", attestedCandidateSha: validated.attestedCandidateSha ?? null } });
         }
       }
     } catch (error) {
@@ -705,6 +711,9 @@ export function runReceptionCheck({
     result.receptionStatus = "PARTIEL";
   }
   result.proofDiagnostics = proofDiagnostics;
+  result.coverageProvenance = [...verifiedCoverage.entries()]
+    .filter(([file]) => expectedFiles.includes(file))
+    .map(([file, proof]) => ({ file, verifiedCandidateSha: expectedCandidateSha, ...proof.provenance }));
 
   return { result, jsonOutput, strict };
 }
