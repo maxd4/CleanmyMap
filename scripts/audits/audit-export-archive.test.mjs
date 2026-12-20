@@ -116,6 +116,48 @@ test("corruption is rejected and a failed atomic replacement preserves the previ
   assert.throws(() => verifyAuditArchive(tampered), /HASH_INVALID/);
 });
 
+test("temporary cleanup preserves the primary error and reports failures after a successful export", (t) => {
+  const directory = fixture(t);
+  const first = publish(directory);
+  const original = fs.readFileSync(first.path);
+  const rename = fs.renameSync;
+  const unlink = fs.unlinkSync;
+  const primary = new Error("primary replacement failure");
+  const cleanup = Object.assign(new Error("temporary cleanup denied"), { code: "EACCES" });
+  try {
+    fs.renameSync = (source, target) => {
+      if (target === first.path) throw primary;
+      return rename(source, target);
+    };
+    fs.unlinkSync = (file) => {
+      if (file.endsWith(".tmp")) { unlink(file); throw cleanup; }
+      return unlink(file);
+    };
+    assert.throws(() => publish(directory), (error) => error === primary);
+    assert.deepEqual(fs.readFileSync(first.path), original);
+
+    fs.renameSync = rename;
+    fs.unlinkSync = (file) => {
+      if (file.endsWith(".tmp")) throw cleanup;
+      return unlink(file);
+    };
+    assert.throws(() => publish(directory, { exitCode: 1 }), (error) => error === cleanup);
+    assert.equal(verifyAuditArchive(fs.readFileSync(first.path)).exitCode, 1);
+
+    let missing = false;
+    fs.unlinkSync = (file) => {
+      try { return unlink(file); }
+      catch (error) { if (file.endsWith(".tmp")) missing = error.code === "ENOENT"; throw error; }
+    };
+    const result = publish(directory);
+    assert.equal(missing, true);
+    assert.equal(verifyAuditArchive(fs.readFileSync(result.path)).executionStatus, "PASS");
+  } finally {
+    fs.renameSync = rename;
+    fs.unlinkSync = unlink;
+  }
+});
+
 test("an interrupted writer cannot replace a valid archive and its abandoned temporary file is reclaimed", (t) => {
   const directory = fixture(t);
   const first = publish(directory);

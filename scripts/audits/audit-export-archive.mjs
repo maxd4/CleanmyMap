@@ -144,6 +144,7 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
   verifyAuditArchive(zip);
   const target = path.join(latest, `${identity}.zip`);
   const temporary = path.join(latest, `.${identity}.${process.pid}.${randomUUID()}.tmp`);
+  let cleanupError;
   try {
     withArtifactLifecycleLock(root, () => removeAbandonedArchives(latest, identity));
     fs.writeFileSync(temporary, zip, { flag: "wx", mode: 0o600 });
@@ -155,6 +156,10 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
       catch (error) { if (error.code !== "ENOENT") throw error; }
       fs.renameSync(temporary, target);
     });
-    return { path: target, bytes: zip.length, sha256: digest(zip), manifest };
-  } finally { fs.rmSync(temporary, { force: true }); }
+  } finally {
+    try { fs.unlinkSync(temporary); }
+    catch (error) { if (error.code !== "ENOENT") cleanupError = error; }
+  }
+  if (cleanupError) throw cleanupError;
+  return { path: target, bytes: zip.length, sha256: digest(zip), manifest };
 }
