@@ -180,8 +180,9 @@ function configuration(repositoryRoot, candidateSha, scope) {
   if (scope === "mobile") toolVersions.vitest = require("vitest/package.json").version;
   if (scope === "python") {
     const executable = resolvePythonExecutable({ root: repositoryRoot });
-    toolVersions.python = execFileSync(executable, ["--version"], { encoding: "utf8", timeout: 10000 }).trim();
-    toolVersions.coverage = execFileSync(executable, ["-m", "coverage", "--version"], { encoding: "utf8", timeout: 10000 }).trim();
+    const options = { cwd: repositoryRoot, encoding: "utf8", timeout: 10000, stdio: ["ignore", "pipe", "pipe"] };
+    toolVersions.python = execFileSync(executable, ["--version"], options).trim();
+    toolVersions.coverage = execFileSync(executable, ["-m", "coverage", "--version"], options).trim();
   }
   return hash(JSON.stringify(toolVersions) + "\n" + paths.map((file) => {
     try { return file + ":" + hash(git(repositoryRoot, ["show", `${candidateSha}:${file}`])); }
@@ -261,7 +262,16 @@ export function runTargetedRuntimeCoverage({ repositoryRoot = root, scope, files
     const artifactPath = normalize(path.relative(repositoryRoot, path.join(reportRoot, "execution.json")));
     const argv = executionArguments(executionOptions);
     const result = runWithExecutionEvidence({ repositoryRoot, artifactPath, argv });
-    if (result.status !== "PASS") throw new Error("TARGETED_COVERAGE_EXECUTION_FAILED");
+    if (result.status !== "PASS") {
+      const record = { artifactPath, artifactSha256: result.artifactSha256, argv };
+      const canonicalRoot = process.env.CMM_CANONICAL_REPO_ROOT;
+      if (process.env.CMM_VALIDATION_SCOPE === "DYNAMIC_CANDIDATE" && canonicalRoot
+        && process.env.CMM_DYNAMIC_CANDIDATE_ROOT && path.resolve(process.env.CMM_DYNAMIC_CANDIDATE_ROOT) === path.resolve(repositoryRoot)) {
+        const diagnostic = retainFailedTargetedExecution({ repositoryRoot, evidenceRoot: canonicalRoot, candidateSha: before.sha, record });
+        throw new Error(`TARGETED_COVERAGE_EXECUTION_FAILED:diagnostic=${diagnostic}`);
+      }
+      throw new Error(`TARGETED_COVERAGE_EXECUTION_FAILED:diagnostic=${path.join(repositoryRoot, artifactPath)}`);
+    }
     execution = { artifactPath, artifactSha256: result.artifactSha256, argv: result.argv, command: argv.join(" ") };
   } else {
     executeTargeted(executionOptions);
@@ -283,6 +293,31 @@ export function runTargetedRuntimeCoverage({ repositoryRoot = root, scope, files
       candidateSha: before.sha, files: targets, scope, pythonExecutable });
   }
   return { status: "ATTESTED", proofPath: pointer };
+}
+
+// Failed executions are retained for diagnosis only. They never receive a
+// coverage proof or enter the reusable bundle namespace.
+function retainFailedTargetedExecution({ repositoryRoot, evidenceRoot, candidateSha, record }) {
+  const identity = verifyDynamicCandidateMaterialization({ repositoryRoot: evidenceRoot, candidateRoot: repositoryRoot, candidateSha });
+  if (!identity.verified || !verifyExecutionEvidence(repositoryRoot, record, candidateSha, { expectedStatus: "FAIL" }))
+    throw new Error("TARGETED_COVERAGE_FAILED_EXECUTION_UNVERIFIED");
+  const files = [record.artifactPath, record.artifactPath + ".stdout", record.artifactPath + ".stderr"].map((file) => ({
+    file, bytes: readFileNoFollowSync(resolvePathWithinRoot(repositoryRoot, file), { maxBytes: 64 * 1024 * 1024 }).bytes,
+  }));
+  const runId = `targeted-failure-${randomUUID()}`;
+  const bundle = resolvePathWithinRoot(evidenceRoot, `artifacts/coverage-publication/${candidateSha}/${runId}`);
+  const reservation = reserveArtifactFamily({ repositoryRoot: evidenceRoot, family: "coverage-publication", type: candidateSha,
+    runId, outputPath: bundle, maximumBytes: files.reduce((sum, item) => sum + item.bytes.length, 4096) });
+  try {
+    for (const { file, bytes } of files) {
+      const destination = resolvePathWithinRoot(bundle, file);
+      fs.mkdirSync(path.dirname(destination), { recursive: true });
+      fs.writeFileSync(destination, bytes, { flag: "wx" });
+    }
+    fs.writeFileSync(path.join(bundle, "diagnostic.json"), JSON.stringify({ status: "FAIL", candidateSha, execution: record }), { flag: "wx" });
+    reservation.check();
+  } finally { reservation.release(); }
+  return path.join(bundle, "diagnostic.json");
 }
 
 function retainedTargetedProof({ evidenceRoot, repositoryRoot, candidateSha, scope, targets }) {

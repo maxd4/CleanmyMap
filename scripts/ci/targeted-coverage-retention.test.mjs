@@ -93,9 +93,41 @@ test("retained targeted evidence survives removal, supports partial reuse and re
     git(canonical, ["checkout", "--detach", sha]);
     fs.writeFileSync(path.join(canonical, "scripts/checks/first.mjs"), "export const value = () => 2;\n");
     assert.throws(() => validateTargetedRuntimeCoverage({ ...options, files: first }), /NOT_CLEAN/);
-    git(canonical, ["add", "scripts/checks/first.mjs"]);
-    git(canonical, ["commit", "-qm", "changed"]);
-    const changed = git(canonical, ["rev-parse", "HEAD"]);
-    assert.throws(() => validateTargetedRuntimeCoverage({ ...options, candidateSha: changed, files: first }), /NOT_MEASURED/);
+    fs.writeFileSync(path.join(canonical, "scripts/checks/first.mjs"), "export const value = () => 1;\n");
+    fs.writeFileSync(path.join(canonical, "scripts/checks/first.test.mjs"),
+      "import { value } from './first.mjs'; import assert from 'node:assert/strict'; assert.equal(value(), 2);\n");
+    git(canonical, ["add", "scripts/checks/first.test.mjs"]);
+    git(canonical, ["commit", "-qm", "failing test"]);
+    const failingSha = git(canonical, ["rev-parse", "HEAD"]);
+    const failingParent = path.join(temporary, "materialized", failingSha, "run-fixture");
+    const failingTree = path.join(failingParent, "tree");
+    fs.mkdirSync(failingParent, { recursive: true });
+    fs.cpSync(canonical, failingTree, { recursive: true, filter: (source) =>
+      source !== path.join(canonical, "artifacts") && source !== path.join(canonical, "node_modules") });
+    fs.symlinkSync(path.join(sourceRoot, "node_modules"), path.join(failingTree, "node_modules"), "junction");
+    fs.writeFileSync(path.join(failingParent, ".cleanmymap-candidate.json"), JSON.stringify({
+      generated: true, cleanupRequired: true, family: "prepush-candidate", purpose: "dynamic-validation",
+      key: failingSha, repositoryRoot: canonical, materializedRoot: failingParent,
+    }));
+    const failingEngine = await import(pathToFileURL(path.join(failingTree, "scripts/ci/targeted-runtime-coverage.mjs")).href);
+    const environment = ["CMM_VALIDATION_SCOPE", "CMM_CANONICAL_REPO_ROOT", "CMM_DYNAMIC_CANDIDATE_ROOT"];
+    const saved = environment.map((key) => process.env[key]);
+    try {
+      Object.assign(process.env, { CMM_VALIDATION_SCOPE: "DYNAMIC_CANDIDATE",
+        CMM_CANONICAL_REPO_ROOT: canonical, CMM_DYNAMIC_CANDIDATE_ROOT: failingTree });
+      assert.throws(() => failingEngine.runTargetedRuntimeCoverage({ repositoryRoot: failingTree, scope: "node", files: first }),
+        /EXECUTION_FAILED:diagnostic=/);
+    } finally {
+      environment.forEach((key, index) => {
+        if (saved[index] === undefined) delete process.env[key];
+        else process.env[key] = saved[index];
+      });
+    }
+    fs.rmSync(failingParent, { recursive: true, force: true });
+    const failureDirectory = path.join(canonical, "artifacts/coverage-publication", failingSha);
+    const [failure] = fs.readdirSync(failureDirectory);
+    assert.match(failure, /^targeted-failure-/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(failureDirectory, failure, "diagnostic.json"))).status, "FAIL");
+    assert.throws(() => validateTargetedRuntimeCoverage({ ...options, candidateSha: failingSha, files: first }), /NOT_MEASURED/);
   } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
 });
