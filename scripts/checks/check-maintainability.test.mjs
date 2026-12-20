@@ -281,3 +281,12 @@ test("le rapport conserve NOT_MEASURED pour un fichier non pris en charge", asyn
   assert.deepEqual(report.controlFlowStatuses, [{ path: "apps/web/src/fixture.css", status: "NOT_MEASURED", reason: "UNSUPPORTED_FILE_TYPE" }]);
   assert.deepEqual(report.maintainabilityStatuses, [{ path: "apps/web/src/fixture.css", status: "NOT_MEASURED", reason: "UNSUPPORTED_FILE_TYPE" }]);
 });
+
+test("JavaScript CommonJS sources are measured by the maintainability engine", async () => {
+  const report = await analyzeMaintainabilitySources({
+    files: [{ path: "scripts/cleanup/example.js", source: "function choose(value) { if (value) return 1; return 0; } module.exports = choose;" }],
+  });
+  assert.equal(report.summary.filesNotMeasured, 0);
+  assert.equal(report.maintainabilityStatuses[0].status, "PRESENT");
+  assert.ok(report.metrics.some((metric) => metric.functionIdentity === "named:choose#1"));
+});

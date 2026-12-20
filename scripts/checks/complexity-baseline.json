@@ -1032,15 +1032,6 @@
     },
     {
       "metric": "complexity",
-      "path": "apps/web/src/components/sections/rubriques/rejoindre-une-action/rejoindre-un-formulaire-section.future-actions.tsx",
-      "line": 75,
-      "category": "React/JSX",
-      "ceiling": 1,
-      "status": "IMPROVED",
-      "functionIdentity": "callback:items . map:0:#1"
-    },
-    {
-      "metric": "complexity",
       "path": "apps/web/src/components/sections/rubriques/rejoindre-une-action/rejoindre-une-action.past-actions.tsx",
       "line": 132,
       "category": "React/JSX",
@@ -1659,15 +1650,6 @@
       "ceiling": 17,
       "status": "LEGACY",
       "functionIdentity": "named:buildGovernanceMonthlyReportLines#1"
-    },
-    {
-      "metric": "complexity",
-      "path": "apps/web/src/lib/impact/public-impact-snapshot.ts",
-      "line": 127,
-      "category": "métier/domain pur",
-      "ceiling": 23,
-      "status": "LEGACY",
-      "functionIdentity": "named:isPublicImpactSnapshotPayload#1"
     },
     {
       "metric": "complexity",
@@ -3525,15 +3507,6 @@
     },
     {
       "metric": "functionLength",
-      "path": "apps/web/src/components/sections/rubriques/annuaire/annuaire-network-graph.tsx",
-      "line": 17,
-      "category": "React/JSX",
-      "ceiling": 60,
-      "status": "IMPROVED",
-      "functionIdentity": "named:AnnuaireNetworkGraph#1"
-    },
-    {
-      "metric": "functionLength",
       "path": "apps/web/src/components/sections/rubriques/annuaire/annuaire-partner-drawer.tsx",
       "line": 26,
       "category": "React/JSX",
@@ -4191,15 +4164,6 @@
     },
     {
       "metric": "functionLength",
-      "path": "apps/web/src/lib/animations/use-gsap-reveal.ts",
-      "line": 35,
-      "category": "hooks",
-      "ceiling": 152,
-      "status": "LEGACY",
-      "functionIdentity": "named:useGsapReveal#1"
-    },
-    {
-      "metric": "functionLength",
       "path": "apps/web/src/lib/community/engagement.quality.ts",
       "line": 11,
       "category": "métier/domain pur",
@@ -4323,15 +4287,6 @@
       "ceiling": 65,
       "status": "LEGACY",
       "functionIdentity": "named:buildPersonalImpactMethodology#1"
-    },
-    {
-      "metric": "functionLength",
-      "path": "apps/web/src/lib/gamification/reconciliation/progression-tracking.ts",
-      "line": 159,
-      "category": "métier/domain pur",
-      "ceiling": 14,
-      "status": "IMPROVED",
-      "functionIdentity": "named:refreshProgressionProfile#1"
     },
     {
       "metric": "functionLength",

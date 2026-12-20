@@ -6,6 +6,7 @@
   "workspaces": {
     ".": {
       "entry": [
+        "documentation/pages_site/generate-canonical-pages.mjs",
         "playwright.config.ts",
         "e2e/**/*.{spec,test}.ts",
         "apps/web/vitest.spogomi.config.ts",
@@ -55,7 +56,8 @@
         "playwright.config.ts",
         "e2e/**/*.{js,mjs,ts,tsx}",
         "scripts/**/*.{js,mjs,cjs,ts,tsx}",
-        "documentation/pages_site/screen/**/*.mjs"
+        "documentation/pages_site/screen/**/*.mjs",
+        "documentation/pages_site/generate-canonical-pages.mjs"
       ],
       "ignore": [
         "documentation/specs/**",

@@ -18,7 +18,7 @@ import { normalizeQualityScope, qualityScopeRoots, scopeMetadata } from "./quali
 const require = createRequire(import.meta.url);
 const SONARJS_VERSION = require("eslint-plugin-sonarjs/package.json").version;
 export const SOURCE_ROOTS = Object.freeze(["apps/web/src", "apps/mobile", "scripts"]);
-const SOURCE_FILE_PATTERN = /\.(?:mjs|ts|tsx)$/;
+const SOURCE_FILE_PATTERN = /\.(?:mjs|js|ts|tsx)$/;
 const EXCLUDED_SOURCE_DIRECTORIES = new Set(["fixture", "fixtures", "generated", "node_modules", "snapshot", "snapshots"]);
 const COGNITIVE_TARGET = 15;
 const NESTING_TARGET = 3;
@@ -167,7 +167,7 @@ export async function analyzeMaintainabilitySources({ files = [], complexityRepo
         rules: Object.fromEntries(Object.entries(SELECTED_RULES).map(([ruleId, configuration]) => [ruleId, configuration.ruleConfiguration])),
       },
       {
-        files: ["**/*.mjs"],
+        files: ["**/*.mjs", "**/*.js"],
         languageOptions: {
           parser: espree,
           parserOptions: { ecmaVersion: "latest", sourceType: "module" },
