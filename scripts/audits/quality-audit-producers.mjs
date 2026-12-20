@@ -363,6 +363,10 @@ function producerFindings(id, result) {
   return [];
 }
 
+function findingPathList(value) {
+  return Array.isArray(value) ? value.filter((entry) => typeof entry === "string" && entry.length > 0) : [];
+}
+
 export function consolidateQualityResults(results, requested, selection = null) {
   const findings = new Map();
   const producers = [];
@@ -375,7 +379,7 @@ export function consolidateQualityResults(results, requested, selection = null) 
     for (const raw of producerFindings(id, result)) {
       const finding = typeof raw === "string" ? { message: raw } : raw;
       const file = finding.file ?? finding.path ?? finding.fileB ?? finding.occurrenceA?.path ?? null;
-      const relatedFiles = [file, ...(finding.files ?? finding.paths ?? []), finding.occurrenceB?.path].filter(Boolean);
+      const relatedFiles = [file, ...findingPathList(finding.files), ...findingPathList(finding.paths), finding.occurrenceB?.path].filter(Boolean);
       if (selection?.targeted && relatedFiles.length && !relatedFiles.some((path) => selection.files.includes(path))) continue;
       const cause = finding.fingerprint ?? finding.hash ?? finding.rule ?? finding.code ?? null;
       const location = finding.line ?? finding.startLine ?? null;

@@ -19,6 +19,8 @@ import { captureRepositorySnapshot, runQualityProfile } from "./run-quality-audi
 import { QUALITY_CATALOG, planQualityAudit } from "./quality-audit-catalog.mjs";
 import { runTopHeavyPolicy } from "../checks/check-top-heavy-files.mjs";
 import { buildArchitectureImportGraph } from "../reports/generate-architecture-import-graph.mjs";
+import { analyzeQualityStructure } from "../reports/quality-structure.mjs";
+import { buildFolderMeasures } from "../reports/architecture-audit.mjs";
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-producers-"));
@@ -176,6 +178,42 @@ test("targeted producers exclude inapplicable sources and project test findings"
     assert.equal((await runSelectedQualityAnalysis(id, { root, files: ["README.md"] })).measurementStatus, "EXCLUDED_JUSTIFIED");
   }
   assert.equal(await runSelectedQualityAnalysis("unknown", { root, files: [] }), null);
+});
+
+test("consolidation preserves structure counters and projects only string paths", () => {
+  const folder = "apps/web/src/crossed";
+  const files = [
+    ...Array.from({ length: 4 }, (_, i) => `${folder}/action-${i}.ts`),
+    ...Array.from({ length: 4 }, (_, i) => `${folder}/report-${i}.ts`),
+    ...Array.from({ length: 2 }, (_, i) => `${folder}/children/helper-${i}.ts`),
+  ];
+  const edges = files.slice(0, 8).map((from, i) => ({
+    from, to: `apps/web/src/services/${i < 4 ? "action" : "report"}/service.ts`,
+    fromDomain: "web/crossed", toDomain: `web/services/${i < 4 ? "action" : "report"}`,
+  }));
+  const structure = analyzeQualityStructure({
+    folderMeasures: buildFolderMeasures(files.map((file) => ({ file, kind: "runtime", lines: 10, bytes: 100 })), { scanRoots: ["apps/web/src"] }),
+    imports: { edges, unresolvedLocalImports: 0, excludedLocalImports: 0 },
+  });
+  assert.ok(structure.foldersRequiringReview.some((entry) => entry.path === folder));
+  const results = new Map([
+    ["structure", structure],
+    ["other", { status: "PASS", measurementStatus: "MEASURED", findings: [
+      { file: "a.ts", files: { direct: 1, recursive: 3, inventoryDirect: 1, inventoryRecursive: 3 } },
+      { file: "b.ts", files: ["selected.ts", 42, null] },
+      { file: "c.ts", paths: ["selected.ts"] },
+      { file: "d.ts", files: null, paths: "selected.ts" },
+      { file: "e.ts", files: "selected.ts", paths: {} },
+      { fileB: "selected.ts" },
+      { occurrenceA: { path: "g.ts" }, occurrenceB: { path: "selected.ts" } },
+    ] }],
+  ]);
+  const all = consolidateQualityResults(results, ["structure", "other"]);
+  assert.ok(all.findings.some((entry) => entry.file === folder && typeof entry.finding.files.direct === "number"));
+  const selected = consolidateQualityResults(results, ["structure", "other"], { targeted: true, files: [folder, "selected.ts"] });
+  assert.ok(selected.findings.some((entry) => entry.file === folder));
+  assert.deepEqual(selected.findings.filter((entry) => entry.sources.includes("other")).map((entry) => entry.file),
+    ["b.ts", "c.ts", "selected.ts", "g.ts"]);
 });
 
 test("consolidation retains provenance, filters scope and distinguishes execution and policy", () => {
