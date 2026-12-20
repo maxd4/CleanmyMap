@@ -1,4 +1,12 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { appendActionMetadataToNotes } from "@/lib/actions/metadata";
+import { UNKNOWN_COLLECTION_ROUTING } from "@/lib/waste/collection-declaration";
+
+const snapshotMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/actions/participation/group-participation-impact-read", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/actions/participation/group-participation-impact-read")>(),
+  loadActionParticipantImpactSnapshot: snapshotMock,
+}));
 import {
   createGroupJoinAction,
   createGroupJoinParticipant,
@@ -69,11 +77,44 @@ function expectSearchResult(body: {
 
 describe("GET /api/actions/:actionId/group-join", () => {
   beforeEach(() => {
+    snapshotMock.mockReset();
     seedGroupJoinTestDefaults();
     authMock.mockResolvedValue({ userId: "user-1" });
     getCurrentUserIdentityMock.mockResolvedValue(null);
     loadActionOrganizerIdsForActionMock.mockResolvedValue(["user-1"]);
     refreshProgressionProfileMock.mockResolvedValue(undefined);
+  });
+
+  it("returns only aggregated collection shares to an authorized reviewer on request", async () => {
+    getCurrentUserIdentityMock.mockResolvedValue({ userId: "user-1", role: "admin", activeRole: "admin" });
+    const notes = appendActionMetadataToNotes("Observation", { wasteBreakdown: {
+      collectionDeclaration: { version: 1, mode: "simple", simpleKg: { recyclablesKg: 1, glassKg: 0, householdWasteKg: 0 },
+        detailedKg: {}, remainderKg: null, specialKg: null, wasteRouting: UNKNOWN_COLLECTION_ROUTING, buttsRouting: UNKNOWN_COLLECTION_ROUTING },
+    } });
+    getSupabaseServerClientMock.mockReturnValue(createGroupJoinSupabaseMock({
+      action: createGroupJoinAction({ createdByClerkId: "user-1", actionPhase: "post_action_complete", notes }), participants: [],
+    }));
+    snapshotMock.mockResolvedValue({ available: true, attributions: new Map([["private-user", {
+      wasteKind: "quote_part", wasteKg: 1, cigaretteButtsKind: "unavailable", wasteInconsistent: false, cigaretteButtsInconsistent: false,
+    }]]) });
+    const ordinary = await invokeGroupJoinRouteJson<Record<string, unknown>>("GET");
+    expect(ordinary.body.collectionAttributions).toBeUndefined();
+    expect(snapshotMock).not.toHaveBeenCalled();
+    const requested = await invokeGroupJoinRouteJson<Record<string, unknown>>("GET", { query: "?collectionBalance=1" });
+    expect(requested.body.collectionAttributions).toMatchObject({ assignedWasteCount: 1, assignedWasteRange: { min: 1, max: 1 } });
+    expect(JSON.stringify(requested.body.collectionAttributions)).not.toContain("private-user");
+  });
+
+  it("does not load collection attributions for a non-reviewer", async () => {
+    getCurrentUserIdentityMock.mockResolvedValue({ userId: "user-1", role: "benevole", activeRole: "benevole" });
+    loadActionOrganizerIdsForActionMock.mockResolvedValue([]);
+    getSupabaseServerClientMock.mockReturnValue(createGroupJoinSupabaseMock({
+      action: createGroupJoinAction({ createdByClerkId: "another-owner", actionPhase: "post_action_complete" }), participants: [],
+    }));
+    const result = await invokeGroupJoinRouteJson<Record<string, unknown>>("GET", { query: "?collectionBalance=1" });
+    expect(result.body.canReview).toBe(false);
+    expect(result.body.collectionAttributions).toBeUndefined();
+    expect(snapshotMock).not.toHaveBeenCalled();
   });
 
   it("hides the internal participant roster from an organizer without active organization access", async () => {

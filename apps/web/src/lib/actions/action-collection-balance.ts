@@ -12,6 +12,20 @@ function quoteRange(values: number[]) {
     { min: values[0], max: values[0] });
 }
 
+export function summarizeCollectionAttributions(attributions?: readonly CollectionAttribution[]) {
+  const wasteQuotes = attributions?.flatMap(a => !a.wasteInconsistent && a.wasteKind === "quote_part"
+    && a.wasteKg != null && Number.isFinite(a.wasteKg) && a.wasteKg >= 0 ? [a.wasteKg] : []) ?? [];
+  const buttQuotes = attributions?.flatMap(a => !a.cigaretteButtsInconsistent && a.cigaretteButtsKind === "quote_part"
+    && a.cigaretteButts != null && Number.isFinite(a.cigaretteButts) && a.cigaretteButts >= 0 ? [a.cigaretteButts] : []) ?? [];
+  return {
+    assignedWasteRange: quoteRange(wasteQuotes), assignedButtsRange: quoteRange(buttQuotes),
+    assignedWasteCount: attributions?.filter(a => !a.wasteInconsistent && a.wasteKind === "quote_part").length ?? null,
+    assignedButtsCount: attributions?.filter(a => !a.cigaretteButtsInconsistent && a.cigaretteButtsKind === "quote_part").length ?? null,
+    individualWasteCount: attributions?.filter(a => !a.wasteInconsistent && a.wasteKind === "individual").length ?? null,
+    individualButtsCount: attributions?.filter(a => !a.cigaretteButtsInconsistent && a.cigaretteButtsKind === "individual").length ?? null,
+  };
+}
+
 export function buildActionCollectionBalance(input: {
   wasteBreakdown?: unknown; wasteKg?: number | null; cigaretteButts?: number | null;
   collectorsCount?: number | null; collectorsCountProvenance?: string | null; durationMinutes?: number | null;
@@ -29,21 +43,12 @@ export function buildActionCollectionBalance(input: {
     && input.collectorsCount != null && input.collectorsCount > 0 ? input.collectorsCount : null;
   const hours = count !== null && input.durationMinutes != null && Number.isFinite(input.durationMinutes)
     && input.durationMinutes > 0 ? count * input.durationMinutes / 60 : null;
-  const wasteQuotes = input.attributions?.flatMap(a => !a.wasteInconsistent && a.wasteKind === "quote_part"
-    && a.wasteKg != null && Number.isFinite(a.wasteKg) && a.wasteKg >= 0 ? [a.wasteKg] : []) ?? [];
-  const buttQuotes = input.attributions?.flatMap(a => !a.cigaretteButtsInconsistent && a.cigaretteButtsKind === "quote_part"
-    && a.cigaretteButts != null && Number.isFinite(a.cigaretteButts) && a.cigaretteButts >= 0 ? [a.cigaretteButts] : []) ?? [];
   return {
     ...projection,
     inputStatus: parsed.success && projection.physical.wasteKg !== null ? "valid" as const : "incomplete" as const,
     shares: {
       indicativeDenominator: count,
-      assignedWasteRange: quoteRange(wasteQuotes),
-      assignedButtsRange: quoteRange(buttQuotes),
-      assignedWasteCount: input.attributions?.filter(a => !a.wasteInconsistent && a.wasteKind === "quote_part").length ?? null,
-      assignedButtsCount: input.attributions?.filter(a => !a.cigaretteButtsInconsistent && a.cigaretteButtsKind === "quote_part").length ?? null,
-      individualWasteCount: input.attributions?.filter(a => !a.wasteInconsistent && a.wasteKind === "individual").length ?? null,
-      individualButtsCount: input.attributions?.filter(a => !a.cigaretteButtsInconsistent && a.cigaretteButtsKind === "individual").length ?? null,
+      ...summarizeCollectionAttributions(input.attributions),
     },
     collectionEfficiency: {
       // Indicative productivity assumes each confirmed collector took part for the full duration.

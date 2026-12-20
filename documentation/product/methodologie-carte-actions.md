@@ -1374,3 +1374,10 @@ par collecteur-heure. Ce dernier suppose une présence pendant toute la durée.
 Les quotes-parts attribuées exigent une projection autorisée des participations
 confirmées. Sans cette projection, leur nombre reste NA. Les données historiques
 sans déclaration v1 conservent leur représentation historique.
+Les quotes-parts effectives et leurs nombres proviennent du calcul des
+attributions des participations confirmées. La vue de révision les demande
+via la file de participation existante après contrôle des droits du réviseur.
+Une lecture incomplète ou indisponible laisse ces valeurs à NA. La vue publique
+du bilan conserve les quantités indicatives lorsque les attributions ne sont
+pas accessibles. Aucune identité ni mesure individuelle brute ne figure dans
+la projection agrégée de cette file.

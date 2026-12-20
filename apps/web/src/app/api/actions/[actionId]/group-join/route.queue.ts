@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { canAccessOrganizationAction } from "@/lib/organizations/service";
 import { handleApiError } from "@/lib/http/api-errors";
+import { extractActionMetadataFromNotes } from "@/lib/actions/metadata";
+import { summarizeCollectionAttributions } from "@/lib/actions/action-collection-balance";
+import { loadActionParticipantImpactSnapshot } from "@/lib/actions/participation/group-participation-impact-read";
 import {
   loadActionParticipationReviews,
   searchActionParticipationCandidates,
@@ -103,12 +106,25 @@ export async function handleGroupJoinQueue(
         })
       : [];
 
+    let collectionAttributions = null;
+    if (access.ok && url.searchParams.get("collectionBalance") === "1" &&
+        actionResult.action_phase === "post_action_complete" &&
+        extractActionMetadataFromNotes(actionResult.notes).wasteBreakdown?.collectionDeclaration) {
+      try {
+        const snapshot = await loadActionParticipantImpactSnapshot(supabase, trimmedActionId);
+        if (snapshot.available) collectionAttributions = summarizeCollectionAttributions([...snapshot.attributions.values()]);
+      } catch {
+        console.warn("[group-join] collection attribution summary unavailable");
+      }
+    }
+
     return NextResponse.json({
       status: "ok",
       actionId: trimmedActionId,
       count: pendingRequests.length,
       pendingRequests,
       confirmedParticipants,
+      ...(collectionAttributions ? { collectionAttributions } : {}),
       canReview: Boolean(access.ok),
     });
   } catch (error) {

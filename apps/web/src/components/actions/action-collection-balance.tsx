@@ -1,5 +1,5 @@
 import { COLLECTION_MATERIALS } from "@/lib/waste/collection-declaration";
-import type { ActionCollectionBalance } from "@/lib/actions/action-collection-balance";
+import type { ActionCollectionBalance, summarizeCollectionAttributions } from "@/lib/actions/action-collection-balance";
 import type { ImpactTerrain2026StreetCleaningSavings } from "@/lib/impact/impact-terrain-2026";
 
 const labels = Object.fromEntries([...COLLECTION_MATERIALS, ["mixed_recyclables", "Recyclables non caractérisés"], ["special", "Reliquat ou déchets particuliers"]]);
@@ -7,6 +7,14 @@ const statusLabels = { unknown: "Inconnue", not_planned: "Non prévue", planned:
 const treatmentLabels = { unknown: "inconnu", material: "matière", energy: "énergie", other: "autre" };
 const qualificationLabels = { documented: "documentée", territorial_assumption: "hypothèse territoriale", scenario_assumption: "hypothèse de scénario" };
 const number = (value: number | null | undefined, unit = "") => value == null ? "NA" : `${value.toLocaleString("fr-FR", { maximumFractionDigits: 2 })}${unit}`;
+
+export function ActionCollectionAttributionsView({ shares }: { shares: ReturnType<typeof summarizeCollectionAttributions> }) {
+  return <>
+    <p>Quotes-parts effectives · déchets {shares.assignedWasteRange ? `${number(shares.assignedWasteRange.min)}–${number(shares.assignedWasteRange.max, " kg")}` : "NA"} · mégots {shares.assignedButtsRange ? `${number(shares.assignedButtsRange.min)}–${number(shares.assignedButtsRange.max, " mégots")}` : "NA"}</p>
+    <p>Quotes-parts attribuées · déchets {number(shares.assignedWasteCount)} · mégots {number(shares.assignedButtsCount)}</p>
+    <p>Mesures individuelles · déchets {number(shares.individualWasteCount)} · mégots {number(shares.individualButtsCount)}</p>
+  </>;
+}
 
 export function ActionCollectionBalanceView({ balance, savings }: {
   balance: ActionCollectionBalance;
@@ -59,9 +67,7 @@ export function ActionCollectionBalanceView({ balance, savings }: {
     <div>
       <h4 className="font-semibold">Attribution et collecte</h4>
       <p>Quote-part indicative · {balance.shares.indicativeDenominator === null ? "NA" : `1/${balance.shares.indicativeDenominator}`}</p>
-      <p>Quotes-parts effectives · déchets {balance.shares.assignedWasteRange ? `${number(balance.shares.assignedWasteRange.min)}–${number(balance.shares.assignedWasteRange.max, " kg")}` : "NA"} · mégots {balance.shares.assignedButtsRange ? `${number(balance.shares.assignedButtsRange.min)}–${number(balance.shares.assignedButtsRange.max, " mégots")}` : "NA"}</p>
-      <p>Quotes-parts attribuées · déchets {number(balance.shares.assignedWasteCount)} · mégots {number(balance.shares.assignedButtsCount)}</p>
-      <p>Mesures individuelles · déchets {number(balance.shares.individualWasteCount)} · mégots {number(balance.shares.individualButtsCount)}</p>
+      <ActionCollectionAttributionsView shares={balance.shares} />
       <p>Débit indicatif · {number(balance.collectionEfficiency.kgPerCollectorHour, " kg/collecteur·h")} · {number(balance.collectionEfficiency.buttsPerCollectorHour, " mégots/collecteur·h")}</p>
       <p>Le débit suppose une présence pendant toute la durée de l’action.</p>
       <p>Économie de voirie estimée · {number(savings?.massEstimateEuros, " €")} (masse) · {number(savings?.timeEstimateEuros, " €")} (temps)</p>
