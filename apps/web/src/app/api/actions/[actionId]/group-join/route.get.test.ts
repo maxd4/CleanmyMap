@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { appendActionMetadataToNotes } from "@/lib/actions/metadata";
 import { UNKNOWN_COLLECTION_ROUTING } from "@/lib/waste/collection-declaration";
+import { allocateActionParticipantImpact, toIndividualImpactMeasurement } from "@/lib/actions/participation/individual-impact";
 
 const snapshotMock = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/actions/participation/group-participation-impact-read", async (importOriginal) => ({
@@ -113,6 +114,30 @@ describe("GET /api/actions/:actionId/group-join", () => {
     expect(incomplete.body.collectionAttributions).toMatchObject({ assignedWasteCount: 0, assignedWasteRange: null,
       individualWasteCount: 1 });
     expect(JSON.stringify(incomplete.body.collectionAttributions)).not.toContain("private-user");
+  });
+
+  it("returns no effective range for contradictory measurements without exposing identities", async () => {
+    getCurrentUserIdentityMock.mockResolvedValue({ userId: "user-1", role: "admin", activeRole: "admin" });
+    const notes = appendActionMetadataToNotes("Observation", { wasteBreakdown: {
+      collectionDeclaration: { version: 1, mode: "simple", simpleKg: { recyclablesKg: 1, glassKg: 0, householdWasteKg: 0 },
+        detailedKg: {}, remainderKg: null, specialKg: null, wasteRouting: UNKNOWN_COLLECTION_ROUTING, buttsRouting: UNKNOWN_COLLECTION_ROUTING },
+    } });
+    getSupabaseServerClientMock.mockReturnValue(createGroupJoinSupabaseMock({
+      action: createGroupJoinAction({ createdByClerkId: "user-1", actionPhase: "post_action_complete", notes }), participants: [],
+    }));
+    const attributions = allocateActionParticipantImpact({ totalWasteKg: 10, totalCigaretteButts: 4, collectorsCount: 2,
+      collectionAttributionVersion: "collectors-v1", requireCollectedMeasurements: true,
+      participants: [
+        { id: "private-one", participationStatus: "confirmed", collectionStatus: "collected", measurement: null },
+        { id: "private-two", participationStatus: "confirmed", collectionStatus: "collected", measurement: null },
+        { id: "private-three", participationStatus: "confirmed", collectionStatus: null,
+          measurement: toIndividualImpactMeasurement({ individual_waste_kg: 2 }) },
+      ] });
+    snapshotMock.mockResolvedValue({ available: true, attributions });
+    const result = await invokeGroupJoinRouteJson<Record<string, unknown>>("GET", { query: "?collectionBalance=1" });
+    expect(result.body.collectionAttributions).toMatchObject({ assignedWasteCount: 0, assignedWasteRange: null,
+      assignedButtsCount: 0, assignedButtsRange: null });
+    expect(JSON.stringify(result.body.collectionAttributions)).not.toContain("private-");
   });
 
   it("does not load collection attributions for a non-reviewer", async () => {

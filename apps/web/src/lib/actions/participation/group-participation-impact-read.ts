@@ -93,6 +93,7 @@ function allocateParticipantImpactRows(
       participants: rowsByActionId.get(actionId) ?? [],
       // The balance requires collector identification even for unversioned Actions.
       collectionAttributionVersion: collectionBalance ? "collectors-v1" : metadata.collectionAttributionVersion,
+      requireCollectedMeasurements: collectionBalance,
     }));
   }
   return output;

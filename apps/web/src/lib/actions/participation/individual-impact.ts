@@ -418,6 +418,7 @@ function allocateMetric(
   read: (measurement: IndividualImpactMeasurement) => number | null,
   restrictQuotesToCollectors: boolean,
   collectorsCount: number | null,
+  requireCollectedMeasurements: boolean,
 ): Map<string, { value: number | null; kind: AllocationKind; exactTotal: number; remaining: number | null; inconsistent: boolean }> {
   const measured = participants.flatMap((participant) => {
     const value = participant.measurement ? read(participant.measurement) : null;
@@ -429,7 +430,9 @@ function allocateMetric(
     collectorsCount !== null &&
     participants.filter((participant) => participant.collectionStatus === "collected").length > collectorsCount;
   const statusMeasurementMismatch = restrictQuotesToCollectors && participants.some((participant) =>
-    participant.collectionStatus === "not_collected" && hasPositiveIndividualMeasurement(participant.measurement),
+    (participant.collectionStatus === "not_collected" ||
+      (requireCollectedMeasurements && participant.collectionStatus !== "collected")) &&
+    hasPositiveIndividualMeasurement(participant.measurement),
   );
   const inconsistent = (total !== null && exactTotal > total) || collectorCountMismatch || statusMeasurementMismatch;
   const identifiedCollectorCount = participants.filter((participant) => participant.collectionStatus === "collected").length;
@@ -563,6 +566,7 @@ export function allocateActionParticipantImpact(params: {
   collectorsCount?: number | null;
   participants: ConfirmedParticipant[];
   collectionAttributionVersion?: "collectors-v1" | null;
+  requireCollectedMeasurements?: boolean;
 }): Map<string, ActionParticipantImpactAttribution> {
   const participants = params.participants.filter(
     (participant) => participant.participationStatus === "confirmed",
@@ -573,6 +577,7 @@ export function allocateActionParticipantImpact(params: {
     (measurement) => measurement.wasteKg,
     params.collectionAttributionVersion === "collectors-v1",
     params.collectorsCount ?? null,
+    params.requireCollectedMeasurements === true,
   );
   const butts = allocateMetric(
     normalizeNullableInteger(params.totalCigaretteButts),
@@ -580,6 +585,7 @@ export function allocateActionParticipantImpact(params: {
     (measurement) => measurement.comparableButtsCount,
     params.collectionAttributionVersion === "collectors-v1",
     params.collectorsCount ?? null,
+    params.requireCollectedMeasurements === true,
   );
 
   return new Map(participants.map((participant) => [

@@ -490,3 +490,12 @@ colonnes typées sont absentes ; une catégorie typée connue interdit le recour
 provenance (`participant_total_default` ou `user_confirmed`) est conservée
 avec la mesure ; effacer le nombre efface aussi cette provenance. Les valeurs
 nulles ne sont pas converties en zéro.
+
+Dans le bilan de collecte, une quote-part effective exige un effectif confirmé
+et autant de collecteurs identifiés avec le statut `collected`. Une mesure
+individuelle positive associée à un statut absent ou `not_collected` rend les
+quotes-parts indisponibles pour les deux métriques. Les mesures individuelles
+restent lisibles selon les permissions existantes. Une mesure nulle ou absente
+ne prouve pas une collecte supplémentaire. Les lectures historiques ordinaires
+conservent leur contrat. La réponse agrégée et son affichage ne révèlent aucune
+identité de collecteur et présentent les quotes-parts indisponibles comme `NA`.

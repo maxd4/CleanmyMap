@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { buildActionCollectionBalance, summarizeCollectionAttributions } from "@/lib/actions/action-collection-balance";
+import { allocateActionParticipantImpact, toIndividualImpactMeasurement } from "@/lib/actions/participation/individual-impact";
 import { UNKNOWN_COLLECTION_ROUTING } from "@/lib/waste/collection-declaration";
 import { ActionCollectionAttributionsView, ActionCollectionBalanceView } from "./action-collection-balance";
 import { ActionCollectionLiveBalance } from "./action-declaration/ui/action-collection-live-balance";
@@ -8,6 +9,21 @@ import { initialState } from "./action-declaration/model";
 import { createCollectionDraft } from "./action-declaration/collection-draft";
 
 describe("collection balance presentation", () => {
+  it("renders NA for inconsistent collector evidence without displaying participant identities", () => {
+    const attributions = allocateActionParticipantImpact({ totalWasteKg: 10, totalCigaretteButts: 4, collectorsCount: 2,
+      collectionAttributionVersion: "collectors-v1", requireCollectedMeasurements: true,
+      participants: [
+        { id: "private-one", participationStatus: "confirmed", collectionStatus: "collected", measurement: null },
+        { id: "private-two", participationStatus: "confirmed", collectionStatus: "collected", measurement: null },
+        { id: "private-three", participationStatus: "confirmed", collectionStatus: null,
+          measurement: toIndividualImpactMeasurement({ individual_waste_kg: 2 }) },
+      ] });
+    const html = renderToStaticMarkup(<ActionCollectionAttributionsView shares={summarizeCollectionAttributions([...attributions.values()])} />);
+    expect(html).toContain("Quotes-parts effectives · déchets NA · mégots NA");
+    expect(html).not.toContain("private-");
+    expect(attributions.get("private-three")?.wasteKg).toBe(2);
+  });
+
   it("renders unavailable quotes as NA while retaining individual measurement counts", () => {
     const shares = summarizeCollectionAttributions([
       { wasteKind: "individual", wasteKg: 7, cigaretteButtsKind: "unavailable", wasteInconsistent: false, cigaretteButtsInconsistent: false },
