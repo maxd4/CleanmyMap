@@ -771,8 +771,10 @@ function evidenceCoversOccurrence(evidence, occurrence) {
   return DUPLICATION_PATH_PREFIXES.some((prefix) => {
     if (!normalizedPath.startsWith(prefix)) return false;
     const relativePath = normalizedPath.slice(prefix.length);
-    return normalizedEvidence.split(/\s+/).some((reference) =>
-      reference === relativePath || reference.startsWith(relativePath + ":"));
+    return normalizedEvidence.split(/\s+/).some((token) => {
+      const reference = token.replace(/^[([{`"']+/, "").replace(/[)\]},;.!?`"']+$/, "");
+      return reference === relativePath || reference.startsWith(relativePath + ":");
+    });
   });
 }
 

@@ -55,6 +55,13 @@ seuils par fichier créé ou modifié dans le diff exact du candidat. La mesure
 historique globale conserve son statut actuel et n'active pas ces seuils sur
 tout le stock ancien.
 
+La mesure Node ciblée sélectionne les suites liées et les suites non classées.
+Un seul processus c8 collecte les résultats V8 des processus de test Node,
+avec au plus trois fichiers exécutés simultanément. L'isolation par fichier,
+le budget de 120 secondes, la détection de sélection incomplète et la vérification
+du candidat propre restent applicables. Un timeout ou un test en échec invalide
+la preuve.
+
 ### Objectifs Web (`COVERAGE_RISK_FAMILIES`)
 
 | Famille primaire | Instructions / lignes | Branches | Fonctions |

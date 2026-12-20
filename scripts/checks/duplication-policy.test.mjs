@@ -1304,6 +1304,26 @@ test("current occurrence evidence accepts paths relative to their scope and reje
     }] },
   };
   assert.equal(validateDuplicationJustificationsRegistry(registry, options).keepIntentional, 1);
+  const entry = registry.justifications[0];
+  for (const evidence of [
+    "(app/server-translation-boundary.test.ts:9-25), et `components/client-boundary.test.ts:8-24`",
+    "[app/server-translation-boundary.test.ts], {components/client-boundary.test.ts}.",
+    "(app\\server-translation-boundary.test.ts:9-25), et components/client-boundary.test.ts:8-24,",
+  ]) {
+    entry.evidence = evidence;
+    assert.equal(validateDuplicationJustificationsRegistry(registry, options).keepIntentional, 1);
+  }
+  const occurrence = options.currentOccurrencesByScope.tests[0].occurrenceA;
+  for (const wrongPath of [
+    "apps/web/src/other/server-translation-boundary.test.ts",
+    "apps/web/src/app/server-translation-boundary.test.tsx",
+    "apps/web/src/app/server-translation-boundary.test.ts-extra",
+  ]) {
+    const original = occurrence.path;
+    occurrence.path = wrongPath;
+    assert.throws(() => validateDuplicationJustificationsRegistry(registry, options), /CURRENT occurrence pair/);
+    occurrence.path = original;
+  }
   options.currentOccurrencesByScope.tests[0].occurrenceB.path = "apps/web/src/other/client-boundary.test.ts";
   assert.throws(() => validateDuplicationJustificationsRegistry(registry, options), /CURRENT occurrence pair/);
 });

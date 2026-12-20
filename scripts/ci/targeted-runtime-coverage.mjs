@@ -15,6 +15,9 @@ const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const normalize = (value) => value.replaceAll("\\", "/");
+// Node still isolates each test file in its own process. Bound the number of
+// simultaneous files while keeping a single c8 process and V8 output directory.
+const NODE_TEST_CONCURRENCY = 3;
 const git = (repositoryRoot, args) => execFileSync(gitExecutable(), args, {
   cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
 }).trim();
@@ -114,7 +117,7 @@ export function targetedCoverageCommand({ repositoryRoot = root, scope, files, s
       ...targets.flatMap((file) => ["--src", path.posix.dirname(file), "--include", file]),
       `--temp-directory=${path.join(reportRoot, "v8")}`,
       "--reporter=lcov", "--reporter=json-summary", `--reports-dir=${path.join(reportRoot, "scripts/coverage")}`,
-      process.execPath, "--test", "--test-concurrency=1", ...selection.tests] };
+      process.execPath, "--test", `--test-concurrency=${NODE_TEST_CONCURRENCY}`, ...selection.tests] };
   }
   if (scope === "mobile") {
     const vitest = path.join(path.dirname(require.resolve("vitest/package.json")), "vitest.mjs");

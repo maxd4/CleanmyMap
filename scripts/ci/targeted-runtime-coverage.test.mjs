@@ -66,6 +66,28 @@ test("targeted commands restrict instrumentation and reject unsafe targets", () 
   assert.ok(!command.args.includes("test:coverage"));
 });
 
+test("Node coverage retains every selected file in one bounded, isolated c8 execution", () => {
+  const tests = ["scripts/a.test.mjs", "scripts/b.test.mjs", "scripts/c.test.mjs", "scripts/d.test.mjs"];
+  const command = targetedCoverageCommand({ scope: "node", files: ["scripts/a.mjs"],
+    selection: { tests }, reportRoot: "reports" });
+  assert.equal(command.executable, process.execPath);
+  assert.match(command.args[0], /c8[\\/]bin[\\/]c8\.js$/);
+  assert.ok(command.args.includes("--all"));
+  assert.ok(command.args.includes("--include"));
+  assert.ok(command.args.includes("--test"));
+  assert.ok(command.args.includes("--test-concurrency=3"));
+  assert.deepEqual(command.args.slice(-tests.length), tests);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-node-timeout-"));
+  try {
+    assert.throws(() => executeTargeted({ repositoryRoot: root, scope: "node", targets: ["scripts/a.mjs"],
+      selection: { tests }, reportRoot: root, spawn: (_executable, args, options) => {
+        assert.deepEqual(args.slice(-tests.length), tests);
+        assert.equal(options.timeout, 120_000);
+        return { error: Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }) };
+      } }), /TARGETED_COVERAGE_TIMEOUT/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("Python selection follows imports and limits pytest to related tests", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-python-"));
   try {

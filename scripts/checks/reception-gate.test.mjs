@@ -33,6 +33,29 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 const SHA_A = "a".repeat(40);
 const SHA_B = "b".repeat(40);
 
+// Run the real CLI against the small Git fixture. Running it from the checkout
+// makes its default root the entire repository, regardless of the subprocess cwd.
+function installReceptionCliFixture(fixtureRoot) {
+  const visited = new Set();
+  function copyModule(source) {
+    if (visited.has(source)) return;
+    visited.add(source);
+    const relative = path.relative(repositoryRoot, source);
+    const destination = path.join(fixtureRoot, relative);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    const contents = fs.readFileSync(source, "utf8");
+    fs.writeFileSync(destination, contents);
+    for (const match of contents.matchAll(/(?:from\s*|import\s*\(\s*|import\s*)["'](\.[^"']+\.mjs)["']/g)) {
+      copyModule(path.resolve(path.dirname(source), match[1]));
+    }
+  }
+  const cli = path.join(repositoryRoot, "scripts/checks/check-reception.mjs");
+  copyModule(cli);
+  fs.symlinkSync(path.join(repositoryRoot, "node_modules"), path.join(fixtureRoot, "node_modules"), "junction");
+  fs.appendFileSync(path.join(fixtureRoot, ".git/info/exclude"), "\n/scripts/\n/node_modules/\n");
+  return path.join(fixtureRoot, path.relative(repositoryRoot, cli));
+}
+
 test("owner exception validation checks scope, identity and external registry", () => {
   const approval = { file: "scripts/checks/a.mjs", reason: "documented limitation",
     ownerApprovedBy: "Owner", approvalRef: "PR-42", metric: "branches" };
@@ -1069,39 +1092,39 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
     assert.equal(reportOnlyDupRes.result.verdict, "PARTIEL");
 
     // 5. Subprocess CLI invocation of check-reception.mjs (--strict exits non-zero when PARTIEL, --json prints valid JSON)
-    const realBaseSha = execFileSync("git", ["rev-parse", "HEAD~1"], { cwd: repositoryRoot, encoding: "utf8" }).trim();
+    const cli = installReceptionCliFixture(tmpRepo);
     const cliOut = execFileSync(process.execPath, [
-      path.join(repositoryRoot, "scripts/checks/check-reception.mjs"),
-      `--base-ref=${realBaseSha}`,
+      cli,
+      `--base-ref=${baseSha}`,
       "--json",
-    ], { cwd: repositoryRoot, encoding: "utf8" });
+    ], { cwd: tmpRepo, encoding: "utf8" });
     const parsedCli = JSON.parse(cliOut);
     assert.ok(["PARTIEL", "TERMINE"].includes(parsedCli.verdict));
 
     const cliText = execFileSync(process.execPath, [
-      path.join(repositoryRoot, "scripts/checks/check-reception.mjs"),
-      `--base-ref=${realBaseSha}`,
-    ], { cwd: repositoryRoot, encoding: "utf8" });
+      cli,
+      `--base-ref=${baseSha}`,
+    ], { cwd: tmpRepo, encoding: "utf8" });
     assert.match(cliText, /RECEPTION_VERDICT:/);
     assert.match(cliText, /DUPLICATION_STATUS:/);
 
     assert.throws(
       () => execFileSync(process.execPath, [
-        path.join(repositoryRoot, "scripts/checks/check-reception.mjs"),
-        `--base-ref=${realBaseSha}`,
+        cli,
+        `--base-ref=${baseSha}`,
         `--report=${reportOnlyDupPath}`,
         "--strict",
-      ], { cwd: repositoryRoot, encoding: "utf8" }),
-      (error) => error.status === 1
+      ], { cwd: tmpRepo, encoding: "utf8" }),
+      (error) => error.status === 1 && /RECEPTION_VERDICT: PARTIEL/.test(error.stdout)
     );
 
     // 6. Invalid --report path exits 1 via main() catch; JSCPD_SCOPED_RUN source + missing baseline/justification files fail safely
     assert.throws(
       () => execFileSync(process.execPath, [
-        path.join(repositoryRoot, "scripts/checks/check-reception.mjs"),
-        `--base-ref=${realBaseSha}`,
+        cli,
+        `--base-ref=${baseSha}`,
         `--report=${path.join(tmpRepo, "missing-report.json")}`,
-      ], { cwd: repositoryRoot, encoding: "utf8" }),
+      ], { cwd: tmpRepo, encoding: "utf8" }),
       (error) => error.status === 1
     );
 
@@ -1180,11 +1203,12 @@ test("adversarial CLI bypasses fail closed (missing/equal baseRef, declarative r
     assert.ok(badBase.result.blockingReasons.includes("INVALID_BASE_REF"));
 
     // 4. Real subprocess CLI with declarative-only report & --strict exits 1
+    const cli = installReceptionCliFixture(tmpRepo);
     assert.throws(() => execFileSync(process.execPath, [
-      path.join(repositoryRoot, "scripts/checks/check-reception.mjs"),
+      cli,
       `--report=${declarativePath}`,
       "--strict",
-    ], { cwd: tmpRepo, encoding: "utf8" }), (error) => error.status === 1);
+    ], { cwd: tmpRepo, encoding: "utf8" }), (error) => error.status === 1 && /RECEPTION_VERDICT: PARTIEL/.test(error.stdout));
 
     // 5. covDup without real canonical coverage evidence -> COVERAGE_EVIDENCE_UNVERIFIED
     const covDupPath = path.join(tmpRepo, "covdup-unverified.json");
