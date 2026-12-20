@@ -78,6 +78,30 @@ test("product surface preserves the committed SHA and invariant policy", () => {
   assert.equal(result.status, native.invariantErrors.length ? 1 : 0);
 });
 
+test("route drift preserves the native strict policy and diagnostics", () => {
+  const result = run(family, "repository", "route-drift", "--json", "--strict");
+  const report = JSON.parse(result.stdout);
+  const native = JSON.parse(report.native.stdout);
+  assert.equal(report.completeness, "COMPLETE");
+  assert.equal(report.policyStatus, native.driftDetected ? "FAIL" : "PASS");
+  assert.equal(result.status, native.driftDetected ? 1 : 0);
+  assert.equal(report.findings.length > 0, native.driftDetected);
+  if (native.driftDetected) assert.deepEqual(report.findings[0].details, native.report);
+});
+
+test("quiz reports distinguish a policy verdict from execution", () => {
+  for (const operation of ["quiz-quality", "quiz-sources"]) {
+    const result = run(family, "science", operation, "--json", "--strict");
+    const report = JSON.parse(result.stdout);
+    const native = JSON.parse(report.native.stdout);
+    const errors = native.totalErrors ?? native.blockingIssuesCount;
+    assert.equal(report.executionStatus, "PASS");
+    assert.equal(report.completeness, "COMPLETE");
+    assert.equal(report.policyStatus, errors ? "FAIL" : "PASS");
+    assert.equal(result.status, errors ? 1 : 0);
+  }
+});
+
 test("empty quality selection remains explicit in the CLI report", () => {
   const result = run(quality, "ui", "--files=__missing_audit_fixture__.tsx", "--json", "--strict");
   assert.equal(result.status, 0, result.stderr);

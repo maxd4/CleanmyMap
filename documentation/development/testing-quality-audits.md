@@ -35,8 +35,8 @@ complétude, la provenance, les findings, les exclusions et les limites. Un
 checkout modifié ne constitue pas une attestation du seul arbre HEAD. Pour un
 appel programmatique sans contexte de commande, `command` reste nul.
 
-Les listes Vercel, la surface produit et les sources plastiques disposent d’une
-adaptation structurée. Les sources plastiques absentes rendent la mesure
+Les listes Vercel, la surface produit, les routes, les quiz, la documentation et
+les sources plastiques disposent d’une adaptation structurée. Les sources plastiques absentes rendent la mesure
 partielle, même lorsque le moteur natif termine avec le code `0`.
 Les autres moteurs natifs conservent leurs formats et sont marqués `UNVERIFIED`
 tant que leur sortie ne fournit pas de contrat de mesure vérifié. Le mode

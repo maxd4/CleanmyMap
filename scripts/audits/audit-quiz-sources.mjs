@@ -9,7 +9,7 @@ const { auditQuizSources, formatQuizSourceAuditReport } = await importQuizModule
 
 const report = auditQuizSources(QUIZ_QUESTIONS);
 
-console.log(formatQuizSourceAuditReport(report));
+console.log(process.argv.includes("--json") ? JSON.stringify(report) : formatQuizSourceAuditReport(report));
 
 if (report.blockingIssuesCount > 0) {
   process.exitCode = 1;

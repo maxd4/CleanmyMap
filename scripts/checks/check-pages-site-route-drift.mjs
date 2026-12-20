@@ -290,12 +290,13 @@ async function main() {
   const report = await runPagesSiteRouteDriftAudit();
   const markdown = renderPagesSiteRouteDriftMarkdown(report);
 
-  process.stdout.write(`${markdown}\n`);
+  const json = args.includes("--json");
+  process.stdout.write(`${json ? JSON.stringify({ report, driftDetected: hasPagesSiteRouteDrift(report) }) : markdown}\n`);
 
   if (reportPath) {
     await fs.mkdir(path.dirname(reportPath), { recursive: true });
     await fs.writeFile(reportPath, markdown, "utf8");
-    console.log(`Rapport écrit dans ${path.relative(REPO_ROOT, reportPath)}`);
+    (json ? console.error : console.log)(`Rapport écrit dans ${path.relative(REPO_ROOT, reportPath)}`);
   }
 
   if (strict && hasPagesSiteRouteDrift(report)) {

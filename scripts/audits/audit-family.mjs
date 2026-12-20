@@ -67,7 +67,9 @@ export function describeAuditCatalog() {
       return [operation, { entry, defaults, cost: operationCost(family, operation), scope: "NATIVE_ENGINE_INPUTS",
         dependencies: [], nativeOptions: nativeOptions[key] ?? [], nativeStrict: nativeStrict.has(key),
         selectors: ["--json", "--strict", "--help"], completeness: entry.endsWith("audit-vercel-surface.mjs") ? "VERIFIED_LIST"
-          : key === "product/surface" ? "COMMITTED_SURFACE" : key === "science/plastic-origins" ? "SOURCE_FILES" : "UNVERIFIED_NATIVE_CONTRACT" }];
+          : key === "product/surface" ? "COMMITTED_SURFACE" : key === "repository/route-drift" ? "ROUTE_POLICY"
+            : key === "repository/documentation" ? "COMMITTED_DOCUMENTATION" : key.startsWith("science/quiz-") ? "QUIZ_POLICY"
+              : key === "science/plastic-origins" ? "SOURCE_FILES" : "UNVERIFIED_NATIVE_CONTRACT" }];
     }))]));
   return { schemaVersion: 1, families, quality: {
     entry: "scripts/audits/run-quality-audit.mjs", selectors: ["--scope", "--files", "--changed", "--base-ref", "--json", "--strict", "--measure", "--help"],
@@ -138,8 +140,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     && AUDIT_FAMILIES.vercel[operation][0].endsWith("audit-vercel-surface.mjs");
   const structuredProduct = family === "product" && operation === "surface";
   const structuredPlastic = family === "science" && operation === "plastic-origins";
-  if ((structuredSurface || structuredProduct) && (json || strict)) nativeArgs.push("--json");
-  if (structuredProduct && (json || strict)) {
+  const structuredRoute = family === "repository" && operation === "route-drift";
+  const structuredDocumentation = family === "repository" && operation === "documentation";
+  const structuredQuiz = family === "science" && ["quiz-quality", "quiz-sources"].includes(operation);
+  if ((structuredSurface || structuredProduct || structuredRoute || structuredQuiz || structuredDocumentation) && (json || strict)) nativeArgs.push("--json");
+  if ((structuredProduct || structuredRoute) && (json || strict)) {
     const index = nativeArgs.indexOf("--strict");
     if (index >= 0) nativeArgs.splice(index, 1);
   }
@@ -158,28 +163,52 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     });
     if (json || strict) {
       let nativeReport = null;
-      if ((structuredSurface || structuredProduct || structuredPlastic) && result.status === "PASS") {
+      if ((structuredSurface || structuredProduct || structuredPlastic || structuredRoute || structuredQuiz || structuredDocumentation) && [0, 1].includes(result.exitCode)) {
         try { nativeReport = JSON.parse(result.stdout); } catch { /* Invalid native output remains unverified. */ }
       }
-      const verifiedList = structuredSurface && nativeReport?.completeness === "COMPLETE" && Array.isArray(nativeReport.findings) && Array.isArray(nativeReport.scope);
-      const verifiedProduct = structuredProduct && /^[a-f0-9]{40}$/i.test(nativeReport?.refInfo?.resolved ?? "")
+      const verifiedList = result.status === "PASS" && structuredSurface && nativeReport?.completeness === "COMPLETE" && Array.isArray(nativeReport.findings) && Array.isArray(nativeReport.scope);
+      const verifiedProduct = result.status === "PASS" && structuredProduct && /^[a-f0-9]{40}$/i.test(nativeReport?.refInfo?.resolved ?? "")
         && Array.isArray(nativeReport?.rows) && Array.isArray(nativeReport?.invariantErrors) && Array.isArray(nativeReport?.findingsReview);
-      const verifiedPlastic = structuredPlastic && Array.isArray(nativeReport?.sourceErrors)
+      const verifiedPlastic = result.status === "PASS" && structuredPlastic && Array.isArray(nativeReport?.sourceErrors)
         && Number.isInteger(nativeReport?.sourceRows) && Number.isInteger(nativeReport?.exactDuplicateRowsGrouped);
-      const verified = verifiedList || verifiedProduct || verifiedPlastic && nativeReport.sourceErrors.length === 0;
+      const verifiedRoute = result.status === "PASS" && structuredRoute && typeof nativeReport?.driftDetected === "boolean" && !!nativeReport.report?.counts;
+      const verifiedDocumentation = result.status === "PASS" && structuredDocumentation && nativeReport?.kind === "documentation-maintainability"
+        && /^[a-f0-9]{40}$/i.test(nativeReport.auditedHead ?? "") && Array.isArray(nativeReport.documents)
+        && Array.isArray(nativeReport.contractReviews) && Number.isInteger(nativeReport.summary?.notMeasuredContracts);
+      const verifiedQuiz = structuredQuiz && Number.isInteger(nativeReport?.totalQuestions)
+        && (operation === "quiz-quality" ? Number.isInteger(nativeReport.totalErrors) && Array.isArray(nativeReport.findings)
+          : Number.isInteger(nativeReport.blockingIssuesCount) && Array.isArray(nativeReport.questionsToReview));
+      const quizFailures = verifiedQuiz ? nativeReport.totalErrors ?? nativeReport.blockingIssuesCount : null;
+      const verified = verifiedList || verifiedProduct || verifiedRoute || verifiedQuiz
+        || verifiedDocumentation && nativeReport.summary.notMeasuredContracts === 0
+          && nativeReport.contractInventory?.sqlMigrations?.runtimePresence === "MEASURED"
+        || verifiedPlastic && nativeReport.sourceErrors.length === 0;
       const report = auditMetadata({ command: { executable: process.execPath, args: command, cwd: root }, candidate,
         requestedScope: { family, operation, args }, analyzedScope: verifiedList ? { mode: "GLOBAL", roots: nativeReport.scope }
           : verifiedProduct ? { mode: "GIT_TREE", sha: nativeReport.refInfo.resolved, scope: "PRODUCT_SURFACE" }
+          : verifiedRoute ? { mode: "GLOBAL", scope: "PAGES_SITE_ROUTE_COHERENCE" }
+          : verifiedDocumentation ? { mode: "GIT_TREE", sha: nativeReport.auditedHead, scope: "DOCUMENTATION_MAINTAINABILITY" }
+          : verifiedQuiz ? { mode: "GLOBAL", scope: "QUIZ_QUESTION_BANK", questions: nativeReport.totalQuestions }
           : verifiedPlastic ? { mode: "SOURCE_FILES", directory: args.find((arg) => arg.startsWith("--source-dir="))?.slice(13) ?? "artifacts/plastic-origins-audit" }
           : { mode: "NATIVE_ENGINE_INPUTS", entry: AUDIT_FAMILIES[family][operation][0] },
-        durationMs: Math.round(result.elapsedSeconds * 1000), executionStatus: result.status,
-        policyStatus: verifiedList ? nativeReport.policyStatus : verifiedProduct ? nativeReport.invariantErrors.length ? "FAIL" : "PASS" : verifiedPlastic ? "NOT_APPLICABLE" : "NOT_EVALUATED",
-        completeness: verified ? "COMPLETE" : verifiedPlastic ? "PARTIAL" : "UNVERIFIED",
-        provenance: verifiedProduct ? "COMMITTED_SNAPSHOT" : "WORKTREE_LIVE_NATIVE_ENGINE",
+        durationMs: Math.round(result.elapsedSeconds * 1000), executionStatus: verifiedQuiz ? "PASS" : result.status,
+        policyStatus: verifiedList ? nativeReport.policyStatus : verifiedProduct ? nativeReport.invariantErrors.length ? "FAIL" : "PASS"
+          : verifiedRoute ? nativeReport.driftDetected ? "FAIL" : "PASS" : verifiedQuiz ? quizFailures ? "FAIL" : "PASS"
+            : verifiedDocumentation ? "NOT_APPLICABLE" : verifiedPlastic ? "NOT_APPLICABLE" : "NOT_EVALUATED",
+        completeness: verified ? "COMPLETE" : verifiedPlastic || verifiedDocumentation ? "PARTIAL" : "UNVERIFIED",
+        provenance: verifiedProduct || verifiedDocumentation ? "COMMITTED_SNAPSHOT" : "WORKTREE_LIVE_NATIVE_ENGINE",
         findings: verifiedList ? nativeReport.findings : verifiedProduct ? [...nativeReport.invariantErrors, ...nativeReport.findingsReview]
+          : verifiedRoute ? nativeReport.driftDetected ? [{ rule: "ROUTE_DRIFT", details: nativeReport.report }] : []
+          : verifiedQuiz ? operation === "quiz-quality" ? nativeReport.findings.filter((entry) => entry.errors.length || entry.warnings.length)
+            : Object.entries(nativeReport).filter(([, value]) => Array.isArray(value)).flatMap(([category, entries]) => entries.map((entry) => ({ category, ...entry })))
+          : verifiedDocumentation ? nativeReport.documents.filter((entry) => ["REVIEW_REQUIRED", "ARCHITECTURE_REVIEW"].includes(entry.level))
           : verifiedPlastic ? [...nativeReport.sourceErrors.map((message) => ({ message })),
             ...(nativeReport.exactDuplicateRowsGrouped ? [{ rule: "EXACT_DUPLICATE_ROWS", count: nativeReport.exactDuplicateRowsGrouped }] : [])] : null,
-        limits: [...(verifiedPlastic ? nativeReport.sourceErrors : verified ? [] : ["Native output has no verified common measurement contract."]), ...(result.error ? [result.error.message] : [])] });
+        limits: [...(verifiedPlastic ? nativeReport.sourceErrors : verifiedDocumentation ? [
+          ...nativeReport.contractReviews.filter((entry) => entry.status === "NOT_MEASURED"),
+          ...(nativeReport.contractInventory?.sqlMigrations?.runtimePresence !== "MEASURED"
+            ? [nativeReport.contractInventory?.sqlMigrations?.runtimeReason ?? "SQL_RUNTIME_PRESENCE_NOT_MEASURED"] : [])]
+          : verified ? [] : ["Native output has no verified common measurement contract."]), ...(result.error ? [result.error.message] : [])] });
       if (json) process.stdout.write(`${JSON.stringify({ ...report, native: { exitCode: result.exitCode, stdout: result.stdout, stderr: result.stderr } })}\n`);
       if (strict && !verified) console.error("Réception stricte impossible pour ce contrat natif sans preuve de complétude.");
       if (strict && !json && verified) process.stdout.write(`${JSON.stringify(report)}\n`);

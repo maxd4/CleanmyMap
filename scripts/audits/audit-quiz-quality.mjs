@@ -9,7 +9,7 @@ const { auditQuizBank, formatQuizQualityReport } = await importQuizModule(
 
 const report = auditQuizBank(QUIZ_QUESTIONS);
 
-console.log(formatQuizQualityReport(report));
+console.log(process.argv.includes("--json") ? JSON.stringify(report) : formatQuizQualityReport(report));
 
 if (report.totalErrors > 0) {
   process.exitCode = 1;
