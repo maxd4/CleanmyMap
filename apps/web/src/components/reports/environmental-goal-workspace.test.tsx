@@ -22,6 +22,20 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 
 describe("environmental goal balance", () => {
+  it("shows footprint progress and alternative budgets without offering physical scenario allocations", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...data, goals: [{
+      ...data.goals[0], targets: { contract: "ai-environmental-goal-v2", scope: "operational", carbonKg: 50, waterLiters: null },
+      footprintProgress: { carbon: { target: 50, collection: 10, funding: 5, remaining: 35, surplus: 0 },
+        water: null, budgets: [{ id: "project-a", currency: "EUR", amount: 0.98 }, { id: "project-b", currency: "USD", amount: null }] },
+    }] })));
+    await act(async () => { root.render(<GoalBalance scope={{ kind: "personal" }} locale="en" />); });
+    await act(async () => { await Promise.resolve(); });
+    expect(host.textContent).toContain("35 kg");
+    expect(host.textContent).toContain("project-a");
+    expect(host.textContent).toContain("project-b");
+    expect(host.textContent).toContain("NA");
+    expect([...host.querySelectorAll("button")].some(b => b.textContent?.includes("Allocate entire balance"))).toBe(false);
+  });
   it("requires confirmation before allocating and keeps unknown quantities unavailable", async () => {
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
       new Response(JSON.stringify(init?.method === "POST" ? { ok: true } : data)));
@@ -111,6 +125,9 @@ describe("environmental goal balance", () => {
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(reason, "Updated evidence");
       reason.dispatchEvent(new Event("input", { bubbles: true }));
+      const select = host.querySelector("select")!;
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "operational");
+      select.dispatchEvent(new Event("change", { bubbles: true }));
     });
     const submit = async () => { await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); };
     await submit();

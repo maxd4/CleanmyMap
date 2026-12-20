@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ access: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: mocks.access }));
 vi.mock("@/lib/supabase/server", () => ({ getSupabaseAdminClient: () => ({ rpc: mocks.rpc }) }));
-import { DELETE, GET, POST } from "./route";
+import { DELETE, GET, PATCH, POST } from "./route";
 import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
 import { personalAiSnapshotIdentity } from "@/lib/environmental-impact-estimator/personal-ai-snapshot-identity";
 
@@ -97,5 +97,50 @@ describe("scoped personal AI reports", () => {
     expect(mocks.rpc).toHaveBeenCalledWith("list_personal_ai_destinations", { p_actor: "owner" });
     mocks.rpc.mockResolvedValue({ error: { code: "42501" } });
     expect((await GET(new Request("http://localhost/api/personal-ai/scoped?organization=" + org))).status).toBe(403);
+  });
+
+  it("returns only the checked organization aggregate and rejects unauthorized reads", async () => {
+    const footprint = { status: "DERIVED", carbonKg: 100, waterLiters: null };
+    mocks.rpc.mockResolvedValueOnce({ data: footprint, error: null });
+    const response = await GET(new Request("http://localhost/api/personal-ai/scoped?organization=" + org));
+    expect(await response.json()).toEqual({ footprint });
+    expect(mocks.rpc).toHaveBeenLastCalledWith("read_organization_ai_footprint", { p_actor: "owner", p_org: org });
+  });
+
+  it("passes the expected beneficiary to the owner-scoped reassignment RPC", async () => {
+    const request = () => new Request("http://localhost/api/personal-ai/scoped", { method: "PATCH",
+      body: JSON.stringify({ declarationId: id, expectedOrganizationId: org, organizationId: null, reason: "Correction" }) });
+    mocks.rpc.mockResolvedValueOnce({ data: true, error: null });
+    expect(await (await PATCH(request())).json()).toEqual({ changed: true });
+    expect(mocks.rpc).toHaveBeenLastCalledWith("reassign_personal_ai_beneficiary", {
+      p_actor: "owner", p_declaration: id, p_expected: org, p_org: null, p_reason: "Correction",
+    });
+    mocks.rpc.mockResolvedValueOnce({ error: { code: "PT409" } });
+    expect((await PATCH(request())).status).toBe(409);
+  });
+
+  it("rejects malformed or unauthenticated reads and never exposes database errors", async () => {
+    expect((await GET(new Request("http://localhost/api/personal-ai/scoped?organization=bad"))).status).toBe(400);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    mocks.rpc.mockResolvedValue({ error: { code: "XX000", message: "private details" } });
+    for (const query of ["", "?mine=1", "?organization=" + org]) {
+      const response = await GET(new Request("http://localhost/api/personal-ai/scoped" + query));
+      expect(response.status).toBe(503);
+      expect(await response.text()).not.toContain("private details");
+    }
+    mocks.access.mockResolvedValue({ ok: false });
+    expect((await GET(new Request("http://localhost/api/personal-ai/scoped"))).status).toBe(401);
+  });
+
+  it("validates reassignment and revocation before invoking the owner RPC", async () => {
+    const invalid = (method: string) => new Request("http://localhost/api/personal-ai/scoped", {
+      method, body: JSON.stringify({ declarationId: id, reason: "" }),
+    });
+    expect((await PATCH(invalid("PATCH"))).status).toBe(400);
+    expect((await DELETE(invalid("DELETE"))).status).toBe(400);
+    mocks.access.mockResolvedValue({ ok: false });
+    expect((await PATCH(invalid("PATCH"))).status).toBe(401);
+    expect((await DELETE(invalid("DELETE"))).status).toBe(401);
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

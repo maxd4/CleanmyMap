@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 const command = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("adopt"), scope: goalScope, source: goalSource, requestId: z.string().uuid(),
     title: z.string().trim().min(1).max(120), goalId: z.string().uuid().nullable(), expected: z.number().int().positive().nullable(),
+    footprintScope: z.enum(["operational", "partial_lca"]),
     reason: z.string().trim().min(1).max(500) }).strict(),
   z.object({ operation: z.literal("mobilize"), scope: goalScope, command: goalCommand }).strict(),
   z.object({ operation: z.literal("publication"), goalId: z.string().uuid(), version: z.number().int().positive().nullable() }).strict(),

@@ -86,6 +86,20 @@ try {
     (select personal_visibility::text from public.personal_ai_declarations where id='${declaration}') || ':' ||
     (select personal_visibility::text from public.personal_ai_declarations where id='${revoked}');`);
   assert.equal(result.stdout.trim(), "1:0:false:true");
+  // A former member can withdraw their own source. Concurrent identical
+  // requests serialize and produce one audit entry.
+  const move = `select public.reassign_personal_ai_beneficiary('${actor}','${declaration}','${org}',null,'Withdraw');`;
+  const withdrawal = run(`begin; select set_config('application_name','ai-move-first',true);
+    ${move} select pg_sleep(2); commit;`);
+  await waitFor("ai-move-first", "wait_event='PgSleep'");
+  const replay = run(`begin; select set_config('application_name','ai-move-second',true); ${move} commit;`);
+  await waitFor("ai-move-second", "wait_event_type='Lock'");
+  await withdrawal;
+  assert.match((await replay).stdout, /f/);
+  const final = await run(`select (select count(*) from public.personal_ai_owner_resolution_audit where declaration_id='${declaration}')
+    || ':' || (select personal_visibility from public.personal_ai_declarations where id='${declaration}')
+    || ':' || (select count(*) from public.personal_ai_organization_links where declaration_id='${declaration}');`);
+  assert.equal(final.stdout.trim(), "2:true:0");
   console.log("AI beneficiary resolution PostgreSQL serialization and revocation passed.");
 } finally {
   await run(cleanup);

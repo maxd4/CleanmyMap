@@ -193,6 +193,7 @@ SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/action-attendance-ordinal-composi
 SQL_PROOF_OBJECTS.set("e2e/ai-beneficiary-resolution-concurrency.mjs", [
   "public.resolve_legacy_personal_ai_owner", "public.personal_ai_owner_resolution_audit",
   "private.personal_ai_declaration_exclusively_owned_by", "private.environmental_goal_source",
+  "public.reassign_personal_ai_beneficiary",
 ]);
 SQL_PROOF_OBJECTS.set("e2e/collection-part-distribution-concurrency.mjs", ["public.action_collection_part_decisions", "public.set_collection_part_decision"]);
 SQL_PROOF_OBJECTS.set("e2e/environmental-goal-allocation-concurrency.mjs", [
@@ -261,6 +262,10 @@ SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/ai-beneficiary-exclusivity.pgtap.
   "public.read_environmental_goal_source",
   "public.adopt_environmental_goal",
   "public.resolve_legacy_personal_ai_owner",
+  "public.reassign_personal_ai_beneficiary", "public.read_organization_ai_footprint",
+    "public.read_environmental_goal_revision", "private.environmental_goal_source_revision",
+  "private.organization_ai_footprint", "private.organization_ai_cohort",
+  "public.write_organization_environmental_report", "public.sync_environmental_goal_balance",
 ]);
 SQL_PROOF_OBJECTS.set("e2e/action-attendance-composition-concurrency.mjs", [
   "public.assign_action_attendance_structure_with_count_sync",

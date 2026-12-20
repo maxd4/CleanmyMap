@@ -1,5 +1,5 @@
 begin;
-select plan(25);
+select plan(38);
 select set_config('request.jwt.claims','{"role":"service_role","sub":"ai-excl-owner"}',true);
 select set_config('request.jwt.claim.role','service_role',true);
 
@@ -156,6 +156,55 @@ select throws_ok($$select pg_temp.replay_personal_goal(gen_random_uuid(),'Initia
   '23505','plan_already_adopted','a second goal cannot consolidate the same source');
 select is((select count(*)::integer from public.environmental_goal_versions where goal_id=prev_goal),1,
   'replay preserves the single original version') from ai_excl_fixture;
+
+select lives_ok(format('select public.adopt_environmental_goal(%L,%L,%L,%L,%L,1,%L,%L,%L,%L,%L)',
+  'personal','ai-excl-owner','ai-excl-owner',gen_random_uuid(),prev_goal,'Revised footprint',
+  '{"contract":"ai-environmental-goal-v2","scope":"operational","carbonKg":100,"waterLiters":null}',
+  '{"collection":"fixture"}',jsonb_build_object('kind','declaration','id',decl_exclusive_personal,'version',null,
+    'fingerprint',public.read_environmental_goal_source('personal','ai-excl-owner','ai-excl-owner','declaration',decl_exclusive_personal,null)->>'fingerprint')::text,
+  'Selected footprint'), 'revise from the stored footprint') from ai_excl_fixture;
+select ok((select targets ? 'carbonKg' and not targets ? 'wasteKg' and not targets ? 'butts'
+  from public.environmental_goal_versions where goal_id=prev_goal and version=2),
+  'collection quantities are not effective targets') from ai_excl_fixture;
+select throws_ok(format('select public.adopt_environmental_goal(%L,%L,%L,%L,%L,2,%L,%L,%L,%L,%L)',
+  'personal','ai-excl-owner','ai-excl-owner',gen_random_uuid(),prev_goal,'Invalid',
+  '{"contract":"ai-environmental-goal-v2","scope":"operational","carbonKg":101,"waterLiters":null}',
+  '{}',jsonb_build_object('kind','declaration','id',decl_exclusive_personal,'version',null,
+    'fingerprint',public.read_environmental_goal_source('personal','ai-excl-owner','ai-excl-owner','declaration',decl_exclusive_personal,null)->>'fingerprint')::text,'Invalid'),
+  '22023','target_source_mismatch','cannot change the historical carbon target') from ai_excl_fixture;
+insert into public.personal_ai_scientific_revisions(id,owner_clerk_id,declaration_id,idempotency_key,
+  previous_methodology_version,previous_factor_version,methodology_version,factor_version,previous_snapshot,revised_snapshot)
+  select '00000000-0000-4000-8000-000000000984','ai-excl-owner',d.id,gen_random_uuid(),'v1','f1','v2','f2',
+    d.snapshot,'{"physicalTotals":{"operationalKgCo2e":80},"methodologyTrace":{}}'
+  from public.personal_ai_declarations d,ai_excl_fixture f where d.id=f.decl_exclusive_personal;
+select is((public.read_environmental_goal_revision('personal','ai-excl-owner','ai-excl-owner','declaration',
+  decl_exclusive_personal,null,'00000000-0000-4000-8000-000000000984')#>>'{data,snapshot,physicalTotals,operationalKgCo2e}')::numeric,
+  80::numeric,'scientific revision provides its own snapshot') from ai_excl_fixture;
+select throws_ok(format('select public.read_environmental_goal_revision(%L,%L,%L,%L,%L,null,%L)',
+  'personal','ai-excl-owner','ai-excl-owner','declaration',decl_exclusive_personal,'00000000-0000-4000-8000-000000000985'),
+  '42501','source_forbidden','unknown scientific revision is denied') from ai_excl_fixture;
+select lives_ok(format('select public.adopt_environmental_goal(%L,%L,%L,%L,%L,2,%L,%L,%L,%L,%L)',
+  'personal','ai-excl-owner','ai-excl-owner',gen_random_uuid(),prev_goal,'Scientific revision',
+  '{"contract":"ai-environmental-goal-v2","scope":"operational","carbonKg":80,"waterLiters":null}',
+  '{}',jsonb_build_object('kind','declaration','id',decl_exclusive_personal,'version',null,
+    'revisionId','00000000-0000-4000-8000-000000000984','fingerprint',
+    public.read_environmental_goal_revision('personal','ai-excl-owner','ai-excl-owner','declaration',decl_exclusive_personal,
+      null,'00000000-0000-4000-8000-000000000984')->>'fingerprint')::text,'New scientific version'),
+  'a goal can adopt an owned scientific revision') from ai_excl_fixture;
+select is((select (snapshot#>>'{physicalTotals,operationalKgCo2e}')::numeric from public.personal_ai_declarations
+  where id=decl_exclusive_personal),100::numeric,'original scientific footprint remains unchanged') from ai_excl_fixture;
+select ok(not has_function_privilege('authenticated','public.reassign_personal_ai_beneficiary(text,uuid,uuid,uuid,text)','EXECUTE'),
+  'browser cannot reassign directly');
+select throws_ok(format('select public.reassign_personal_ai_beneficiary(%L,%L,null,%L,%L)',
+  'other-author',decl_exclusive_personal,org_a,'Unauthorized'),'42501',null,'another author cannot reassign') from ai_excl_fixture;
+select lives_ok(format('select public.reassign_personal_ai_beneficiary(%L,%L,null,%L,%L)',
+  'ai-excl-owner',decl_exclusive_personal,org_a,'Confirmed destination'),'owner reassigns without copying') from ai_excl_fixture;
+select ok((select not effective and public_version is null from public.environmental_goals where id=prev_goal),
+  'old goal retires after reassignment') from ai_excl_fixture;
+select is((select count(*)::integer from public.environmental_goal_versions where goal_id=prev_goal),3,
+  'historical goal versions remain') from ai_excl_fixture;
+select is((public.read_organization_ai_footprint(org_a,'ai-excl-owner')->>'carbonKg')::numeric,null::numeric,
+  'no individual footprint is exposed without a checked aggregate release') from ai_excl_fixture;
 
 select * from finish();
 rollback;

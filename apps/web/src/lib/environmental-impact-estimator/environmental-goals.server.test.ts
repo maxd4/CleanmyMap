@@ -115,20 +115,20 @@ describe("goal source synchronization", () => {
   });
 
   it("requires a qualified source before adopting and binds its fingerprint", async () => {
-    const input = { source: { kind: "report" as const, id: action, version: 1 }, requestId: action,
+    const input = { footprintScope: "operational" as const, source: { kind: "report" as const, id: action, version: 1 }, requestId: action,
       title: "Plan", goalId: null, expected: null, reason: "Reviewed" };
     mocks.rpc.mockResolvedValueOnce({ data: { data: { aggregate: { carbonKg: null } }, fingerprint: "proof" }, error: null });
-    await expect(adoptGoal({ kind: "personal" }, "member", input)).rejects.toMatchObject({ status: 409 });
+    await expect(adoptGoal({ kind: "organization", id: org }, "member", input)).rejects.toMatchObject({ status: 409 });
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
-    mocks.rpc.mockResolvedValueOnce({ data: { data: { aggregate: { carbonKg: 1 } }, fingerprint: "proof" }, error: null })
+    mocks.rpc.mockResolvedValueOnce({ data: { data: { aggregate: { footprintContract: "organization-ai-footprint-v2", status: "DERIVED", carbonKg: 1, waterLiters: null } }, fingerprint: "proof" }, error: null })
       .mockResolvedValueOnce({ data: action, error: null });
-    await expect(adoptGoal({ kind: "personal" }, "member", input)).resolves.toBe(action);
+    await expect(adoptGoal({ kind: "organization", id: org }, "member", input)).resolves.toBe(action);
     expect(mocks.rpc.mock.calls.at(-1)?.[1]).toMatchObject({ actor: "member", source_ref: { ...input.source, fingerprint: "proof" },
-      targets: { carbonKg: 1 }, reason: "Reviewed" });
+      targets: { contract: "ai-environmental-goal-v2", scope: "operational", carbonKg: 1, waterLiters: null }, reason: "Reviewed" });
   });
 
   it("never adopts an unauthorized source or retries a stale source as a new goal", async () => {
-    const input = { source: { kind: "declaration" as const, id: action, version: null }, requestId: action,
+    const input = { footprintScope: "operational" as const, source: { kind: "declaration" as const, id: action, version: null }, requestId: action,
       title: "Plan", goalId: null, expected: null, reason: "Reviewed" };
     mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "source_forbidden" } });
     await expect(adoptGoal({ kind: "personal" }, "member", input)).rejects.toMatchObject({ status: 403 });
@@ -142,11 +142,29 @@ describe("goal source synchronization", () => {
     expect(mocks.rpc).toHaveBeenCalledTimes(2);
   });
 
+  it("binds a personal goal to the explicitly selected scientific revision", async () => {
+    const revisionId = org;
+    const input = { footprintScope: "operational" as const,
+      source: { kind: "declaration" as const, id: action, version: null, revisionId },
+      requestId: action, title: "Revised", goalId: null, expected: null, reason: "New factors" };
+    mocks.rpc.mockResolvedValueOnce({ data: { data: { snapshot: { physicalTotals: {
+      operationalKgCo2e: 80, totalWaterLiters: 10 } }, method: "v2", factor: "f2" }, fingerprint: "revision-proof" }, error: null })
+      .mockResolvedValueOnce({ data: action, error: null });
+    await expect(adoptGoal({ kind: "personal" }, "member", input)).resolves.toBe(action);
+    expect(mocks.rpc).toHaveBeenNthCalledWith(1, "read_environmental_goal_revision",
+      expect.objectContaining({ source_id: action, p_revision: revisionId, actor: "member" }));
+    expect(mocks.rpc).toHaveBeenNthCalledWith(2, "adopt_environmental_goal", expect.objectContaining({
+      targets: { contract: "ai-environmental-goal-v2", scope: "operational", carbonKg: 80, waterLiters: 10 },
+      source_ref: { ...input.source, fingerprint: "revision-proof" }, methodology: expect.objectContaining({ method: "v2", factor: "f2" }),
+    }));
+    await expect(adoptGoal({ kind: "organization", id: org }, "manager", input)).rejects.toMatchObject({ status: 403 });
+  });
+
   it("preserves the request identity on replay and fails closed on technical database errors", async () => {
-    const input = { source: { kind: "report" as const, id: action, version: 1 }, requestId: action,
+    const input = { footprintScope: "operational" as const, source: { kind: "report" as const, id: action, version: 1 }, requestId: action,
       title: "Plan", goalId: null, expected: null, reason: "Reviewed" };
     mocks.rpc.mockImplementation(async (name: string) => name === "read_environmental_goal_source"
-      ? { data: { data: { aggregate: { carbonKg: 1 } }, fingerprint: "stable" }, error: null }
+      ? { data: { data: { aggregate: { footprintContract: "organization-ai-footprint-v2", status: "DERIVED", carbonKg: 1, waterLiters: null } }, fingerprint: "stable" }, error: null }
       : { data: action, error: null });
     await expect(adoptGoal({ kind: "organization", id: org }, "manager", input)).resolves.toBe(action);
     await expect(adoptGoal({ kind: "organization", id: org }, "manager", input)).resolves.toBe(action);

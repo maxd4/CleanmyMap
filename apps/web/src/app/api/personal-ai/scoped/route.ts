@@ -23,9 +23,9 @@ export async function GET(request: Request) {
     }
     if (org) {
       if (!z.string().uuid().safeParse(org).success) return personalAiJson({ error: "Organisation invalide" }, 400);
-      const { data, error } = await getSupabaseAdminClient().rpc("read_personal_ai_scoped", { p_actor: access.userId, p_org: org });
+      const { data, error } = await getSupabaseAdminClient().rpc("read_organization_ai_footprint", { p_actor: access.userId, p_org: org });
       if (error) return personalAiJson({ error: "Accès indisponible" }, error.code === "42501" ? 403 : 503);
-      return personalAiJson({ items: data });
+      return personalAiJson({ footprint: data });
     }
     const { data, error } = await getSupabaseAdminClient().rpc("list_personal_ai_destinations", { p_actor: access.userId });
     return error ? personalAiJson({ error: "Lecture indisponible" }, 503) : personalAiJson({ organizations: data });
@@ -75,4 +75,22 @@ export async function DELETE(request: Request) {
   });
   if (error) return personalAiJson({ error: "Révocation indisponible" }, error.code === "42501" ? 403 : 503);
   return personalAiJson({ revoked: data === true });
+}
+
+export async function PATCH(request: Request) {
+  const access = await requireAuthenticatedAccess();
+  if (!access.ok) return personalAiJson({ error: "Connexion requise" }, 401);
+  const body = await parseRequestJson(request);
+  if (!body.ok) return personalAiJson({ error: body.error }, body.status);
+  const parsed = z.object({ declarationId: z.string().uuid(), expectedOrganizationId: z.string().uuid().nullable(),
+    organizationId: z.string().uuid().nullable(), reason: z.string().trim().min(1).max(500) }).strict().safeParse(body.value);
+  if (!parsed.success) return personalAiJson({ error: "Demande invalide" }, 400);
+  const input = parsed.data;
+  const { data, error } = await getSupabaseAdminClient().rpc("reassign_personal_ai_beneficiary", {
+    p_actor: access.userId, p_declaration: input.declarationId, p_expected: input.expectedOrganizationId,
+    p_org: input.organizationId, p_reason: input.reason,
+  });
+  if (error) return personalAiJson({ error: "Réaffectation refusée ou indisponible" },
+    error.code === "42501" ? 403 : error.code === "PT409" ? 409 : 503);
+  return personalAiJson({ changed: data === true });
 }

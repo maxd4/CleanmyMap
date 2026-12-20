@@ -2,19 +2,24 @@
 
 ## Objectifs environnementaux
 
-Un responsable actif peut adopter un objectif à partir d’un bilan autorisé,
-affecter des quantités disponibles et révoquer une affectation. Les membres
-peuvent rattacher leur propre usage IA à une organisation active. Ce choix
-n’accorde aucun droit de gestion et reste soumis à l’exclusivité du bénéficiaire
-comptable (`private.personal_ai_declaration_exclusively_owned_by`, migration
-`20261226000027`) : une déclaration historique ambiguë (`personal_visibility = true`
-avec lien organisationnel ou liens multiples) ne peut alimenter aucun nouvel
-objectif avant résolution explicite via `resolve_legacy_personal_ai_owner`,
-laquelle reste réservée aux seules déclarations ambiguës et revalide l’adhésion
-active à l’organisation destinataire. Les objectifs sont privés par défaut. Une
-publication explicite expose uniquement les cibles et les progressions agrégées.
-Les historiques de collecte, les objectifs déjà adoptés et les émissions IA
-restent inchangés.
+Les objectifs volontaires utilisent le snapshot scientifique IA enregistré.
+Le périmètre opérationnel ou ACV partielle est choisi explicitement. Les
+objectifs organisationnels utilisent un bilan agrégé versionné et vérifié.
+Les responsables doivent disposer d’un mandat actif sur l’organisation entière.
+Un mandat limité à un établissement ne donne pas accès à cet agrégat.
+
+La cible carbone conserve les kg CO₂e du snapshot choisi. La cible hydrique
+conserve les litres opérationnels disponibles. Le budget indicatif de chaque
+projet est calculé sur le CO₂e restant en tonnes, au tarif compatible du projet.
+Les offres sont des alternatives dans leur devise. Les scénarios de déchets,
+mégots et heures restent prévisionnels.
+
+Les versions précédentes restent historiques et une seule version est effective
+par plan. Une source devenue inéligible retire son objectif de la publication.
+Les allocations physiques historiques restent consultables selon leurs droits.
+Les contributions qualifiées conservent leur origine et leur preuve. Aucun
+résultat ultérieur ne modifie l’empreinte historique. Voir le
+[contrat ENG-14](../specs/empreinte-ia/ENGAGEMENTS_IA_ORGANISATIONS/ENG-14_BILANS.md).
 
 Le solde distingue les sources actives connues, les sources actives dont la
 quantité reste inconnue et les sources historiques devenues inadmissibles.

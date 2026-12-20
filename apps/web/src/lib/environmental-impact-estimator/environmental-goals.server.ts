@@ -2,8 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { readCollectionDistribution } from "@/lib/actions/participation/collection-distribution-read.server";
-import { resolveAiCollectionProjection } from "./ai-collection-projection";
-import { COLLECTION_SCIENCE_VERSION } from "./ai-cleanwalk-goal-solver-v2";
+import { AI_GOAL_CONTRACT_VERSION, projectAiGoalTargets, projectCombinedAiGoal, type FootprintScope } from "./ai-environmental-goal-contract";
 import { projectGoalMetricBalance, toDisplayGoalMetricBalance } from "./goal-balance-projection";
 
 export const goalScope = z.discriminatedUnion("kind", [
@@ -12,7 +11,8 @@ export const goalScope = z.discriminatedUnion("kind", [
 ]);
 export const goalSource = z.object({
   kind: z.enum(["declaration", "report"]), id: z.string().uuid(), version: z.number().int().positive().nullable(),
-}).strict();
+  revisionId: z.string().uuid().optional(),
+}).strict().refine(source => source.kind === "declaration" || source.revisionId === undefined);
 export type GoalScope = z.infer<typeof goalScope>;
 export type GoalSource = z.infer<typeof goalSource>;
 export const goalCommand = z.object({
@@ -42,7 +42,6 @@ function units(value: number | null | undefined, scale: number) {
   if (!Number.isSafeInteger(n) || n < 0 || Math.abs(value * scale - n) > .00001) throw new GoalError(409);
   return n;
 }
-
 // Use the lot 2 projector for every source. Only this server can submit its
 // quantities to the SQL synchronization RPC.
 async function reconcileGoalBalanceWithViews(scope: GoalScope, actor: string, command: z.infer<typeof goalCommand> | null = null) {
@@ -78,7 +77,16 @@ async function reconcileGoalBalanceWithViews(scope: GoalScope, actor: string, co
 }
 
 export async function syncGoalBalance(scope: GoalScope, actor: string, command: z.infer<typeof goalCommand> | null = null) {
-  return (await reconcileGoalBalanceWithViews(scope, actor, command)).result;
+  const result = (await reconcileGoalBalanceWithViews(scope, actor, command)).result;
+  const parsed = z.object({ goals: z.array(z.object({ targets: z.unknown() }).passthrough()) }).passthrough().safeParse(result);
+  if (!parsed.success) return result;
+  return { ...parsed.data, goals: parsed.data.goals.map(goal => {
+    const target = z.object({ contract: z.literal(AI_GOAL_CONTRACT_VERSION), scope: z.enum(["operational", "partial_lca"]),
+      carbonKg: z.number().finite().nonnegative(), waterLiters: z.number().finite().nonnegative().nullable() }).safeParse(goal.targets);
+    // The existing collection ledger records physical quantities only. Until a
+    // qualified carbon allocation exists, none of those quantities is credited as CO2e.
+    return target.success ? { ...goal, footprintProgress: projectCombinedAiGoal(target.data, []) } : goal;
+  }) };
 }
 
 const reconciledBalanceSchema = z.object({
@@ -108,29 +116,48 @@ export async function readReconciledCollectionBalance(scope: GoalScope, actor: s
 
 export async function adoptGoal(scope: GoalScope, actor: string, input: {
   source: GoalSource; requestId: string; title: string; goalId: string | null; expected: number | null; reason: string;
+  footprintScope: FootprintScope;
 }) {
+  if ((scope.kind === "organization" && input.source.kind !== "report") ||
+    (scope.kind === "personal" && input.source.kind !== "declaration")) throw new GoalError(403);
   const client = getSupabaseServerClient(true);
-  const source = await client.rpc("read_environmental_goal_source", {
-    ...scopeArgs(scope, actor), kind: input.source.kind, source_id: input.source.id, p_version: input.source.version,
-  });
+  const sourceArgs = { ...scopeArgs(scope, actor), kind: input.source.kind, source_id: input.source.id, p_version: input.source.version };
+  const source = input.source.revisionId
+    ? await client.rpc("read_environmental_goal_revision", { ...sourceArgs, p_revision: input.source.revisionId })
+    : await client.rpc("read_environmental_goal_source", sourceArgs);
   check(source.error);
   const data = z.object({ data: z.object({ snapshot: z.unknown().optional(), aggregate: z.unknown().optional(),
-    method: z.string().optional(), factor: z.string().optional(), start: z.string().optional(), end: z.string().optional(),
-    declaration: z.unknown().optional(), source: z.string().optional(), version: z.number().optional() }),
+    method: z.string().nullable().optional(), factor: z.string().nullable().optional(), start: z.string().nullable().optional(), end: z.string().nullable().optional(),
+    declaration: z.unknown().optional(), source: z.string().nullable().optional(), version: z.number().optional() }),
     fingerprint: z.string() }).parse(source.data);
-  const carbon = input.source.kind === "declaration"
-    ? z.object({ physicalTotals: z.object({ operationalKgCo2e: z.number().nonnegative().nullable() }) }).parse(data.data.snapshot).physicalTotals.operationalKgCo2e
-    : z.object({ carbonKg: z.number().nonnegative().nullable() }).parse(data.data.aggregate).carbonKg;
-  const projection = resolveAiCollectionProjection(carbon);
-  if (!projection || projection.wasteKg == null || projection.buttsCount == null) throw new GoalError(409);
+  const footprintScope = input.footprintScope;
+  let snapshot: { physicalTotals: { operationalKgCo2e?: number | null; partialLcaKgCo2e?: number | null; totalWaterLiters?: number | null } };
+  if (input.source.kind === "declaration") {
+    const parsed = z.object({ physicalTotals: z.object({ operationalKgCo2e: z.number().nullable().optional(),
+      partialLcaKgCo2e: z.number().nullable().optional(), totalWaterLiters: z.number().nullable().optional() }) }).safeParse(data.data.snapshot);
+    if (!parsed.success) throw new GoalError(409);
+    snapshot = parsed.data;
+  } else {
+    const parsed = z.object({ footprintContract: z.literal("organization-ai-footprint-v2"),
+      status: z.literal("DERIVED"), carbonKg: z.number().nullable(), waterLiters: z.number().nullable() }).safeParse(data.data.aggregate);
+    if (!parsed.success) throw new GoalError(409);
+    snapshot = { physicalTotals: { operationalKgCo2e: parsed.data.carbonKg, totalWaterLiters: parsed.data.waterLiters } };
+  }
+  const projection = projectAiGoalTargets(snapshot, footprintScope);
+  if (!projection) throw new GoalError(409);
+  const reportMetadata = input.source.kind === "report"
+    ? z.object({ methodVersion: z.string().nullable().optional(), factorVersion: z.string().nullable().optional(),
+      periodStart: z.string().nullable().optional(), periodEnd: z.string().nullable().optional() }).parse(data.data.aggregate)
+    : null;
   const result = await client.rpc("adopt_environmental_goal", {
     ...scopeArgs(scope, actor), request_id: input.requestId, goal: input.goalId, expected: input.expected,
-    title: input.title, targets: { wasteKg: units(Math.ceil(projection.wasteKg * 1_000_000) / 1_000_000, 1_000_000), butts: units(projection.buttsCount, 1),
-      personHours: projection.requiredPersonHours ?? null, carbonKg: carbon },
-    methodology: { collection: COLLECTION_SCIENCE_VERSION, method: data.data.method ?? null,
-      factor: data.data.factor ?? null, qualification: "HYPOTHETICAL_LOCAL_AVAILABILITY_UNVERIFIED",
-      periodStart: data.data.start ?? null, periodEnd: data.data.end ?? null, source: data.data.source ?? null,
-      projectedWasteKg: projection.wasteKg },
+    title: input.title, targets: projection.targets,
+    methodology: { collection: projection.scenario.collection, method: data.data.method ?? reportMetadata?.methodVersion ?? null,
+      factor: data.data.factor ?? reportMetadata?.factorVersion ?? null, qualification: projection.scenario.qualification, scenario: projection.scenario,
+      periodStart: data.data.start ?? reportMetadata?.periodStart ?? null,
+      periodEnd: data.data.end ?? reportMetadata?.periodEnd ?? null,
+      source: data.data.source ?? null,
+      },
     source_ref: { ...input.source, fingerprint: data.fingerprint }, reason: input.reason,
   });
   check(result.error);

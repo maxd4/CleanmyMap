@@ -6,13 +6,22 @@ import { GOAL_METRIC_SCALE, projectGoalMetricBalance, type GoalMetric } from "@/
 import { EnvironmentalGoalRecognition } from "./environmental-goal-recognition";
 
 type Scope = { kind: "personal" } | { kind: "organization"; id: string };
-type Source = { kind: "declaration" | "report"; id: string; version: number | null };
+type Source = { kind: "declaration" | "report"; id: string; version: number | null; revisionId?: string };
 const metricValues = z.object({ wasteKg: z.number().optional(), butts: z.number().optional() });
-const targets = metricValues.extend({ personHours: z.number().nullable(), carbonKg: z.number().nullable() });
+const targets = metricValues.extend({ personHours: z.number().nullable().optional(), carbonKg: z.number().nullable(),
+  contract: z.string().optional(), scope: z.enum(["operational", "partial_lca"]).optional(),
+  waterLiters: z.number().nullable().optional() });
+const footprintProgress = z.object({
+  carbon: z.object({ target: z.number(), collection: z.number(), funding: z.number(), remaining: z.number(), surplus: z.number() }),
+  water: z.object({ target: z.number(), remaining: z.number(), surplus: z.number() }).nullable(),
+  budgets: z.array(z.object({ id: z.string(), currency: z.string(), amount: z.number().nullable() })),
+});
 const allocation = z.object({ id: z.string().uuid(), metric: z.enum(["wasteKg","butts"]), quantity: z.number().nonnegative() });
 const goal = z.object({
-  id: z.string().uuid(), version: z.number().int(), title: z.string(), targets,
-  source: z.object({ kind: z.enum(["declaration","report"]), id: z.string().uuid(), version: z.number().int().nullable() }),
+  id: z.string().uuid(), version: z.number().int(), title: z.string(), targets, footprintProgress: footprintProgress.optional(),
+  effective: z.boolean().optional(),
+  source: z.object({ kind: z.enum(["declaration","report"]), id: z.string().uuid(), version: z.number().int().nullable(),
+    revisionId: z.string().uuid().optional() }).nullable(),
   methodology: z.object({ periodStart: z.string().nullable().optional(), periodEnd: z.string().nullable().optional(),
     collection: z.string().optional() }),
   published: z.boolean(), progress: metricValues, allocations: z.array(allocation),
@@ -42,11 +51,28 @@ export function GoalAdoption({ scope, source, locale, revision }: {
   const fr = locale === "fr";
   const [title, setTitle] = useState(revision?.title ?? "");
   const [reason, setReason] = useState("");
+  const [footprintScope, setFootprintScope] = useState<"" | "operational" | "partial_lca">("");
+  const [opened, setOpened] = useState(false);
+  const [revisionId, setRevisionId] = useState(source.revisionId ?? "");
+  const [scientificRevisions, setScientificRevisions] = useState<{ id: string; methodology_version: string; factor_version: string }[]>([]);
+  const [revisionUnavailable, setRevisionUnavailable] = useState(false);
+  useEffect(() => {
+    if (!opened || scope.kind !== "personal" || source.kind !== "declaration") return;
+    const controller = new AbortController();
+    void fetch("/api/personal-ai/declarations/" + source.id + "/revisions", { cache: "no-store", signal: controller.signal })
+      .then(response => { if (!response.ok) throw Error(); return response.json(); })
+      .then((data: { items: { id: string; methodology_version: string; factor_version: string }[] }) => setScientificRevisions(data.items))
+      .catch(() => { if (!controller.signal.aborted) setRevisionUnavailable(true); });
+    return () => controller.abort();
+  }, [opened, scope.kind, source.kind, source.id]);
   const [status, setStatus] = useState<"idle" | "busy" | "saved" | "error">("idle");
   const pending = useRef<{ key: string; id: string } | null>(null);
   async function adopt() {
     if (status === "busy") return;
-    const body = { operation: "adopt", scope, source, title, reason, goalId: revision?.id ?? null, expected: revision?.version ?? null };
+    if (!footprintScope) return;
+    const selectedSource = { kind: source.kind, id: source.id, version: source.version,
+      ...(revisionId ? { revisionId } : {}) };
+    const body = { operation: "adopt", scope, source: selectedSource, title, reason, footprintScope, goalId: revision?.id ?? null, expected: revision?.version ?? null };
     const key = JSON.stringify(body);
     if (pending.current?.key !== key) pending.current = { key, id: crypto.randomUUID() };
     setStatus("busy");
@@ -54,10 +80,23 @@ export function GoalAdoption({ scope, source, locale, revision }: {
       window.dispatchEvent(new Event("environmental-goals-updated"));
     } catch { setStatus("error"); }
   }
-  return <details className="space-y-2"><summary>{revision ? (fr ? "Réviser cet objectif" : "Revise this goal") : (fr ? "Adopter un objectif issu de ce plan" : "Adopt a goal from this plan")}</summary>
+  return <details className="space-y-2" onToggle={event => setOpened(event.currentTarget.open)}><summary>{revision ? (fr ? "Réviser cet objectif" : "Revise this goal") : (fr ? "Adopter un objectif issu de ce plan" : "Adopt a goal from this plan")}</summary>
     <p>{fr ? "L’objectif commence sans contribution affectée." : "The goal starts without any allocated contribution."}</p>
     <form onSubmit={e => { e.preventDefault(); void adopt(); }} className="grid gap-2">
       <label>{fr ? "Titre" : "Title"} <input required maxLength={120} value={title} onChange={e => setTitle(e.target.value)} /></label>
+      {scientificRevisions.length > 0 && <label>{fr ? "Version scientifique" : "Scientific version"}
+        <select value={revisionId} onChange={e => setRevisionId(e.target.value)}>
+          <option value="">{fr ? "Snapshot original" : "Original snapshot"}</option>
+          {scientificRevisions.map(item => <option key={item.id} value={item.id}>{item.methodology_version} · {item.factor_version}</option>)}
+        </select>
+      </label>}
+      {revisionUnavailable && <p role="status">{fr ? "Historique scientifique indisponible." : "Scientific history unavailable."}</p>}
+      <label>{fr ? "Périmètre de l’empreinte" : "Footprint scope"} <select required value={footprintScope}
+        onChange={e => { if (e.target.value === "" || e.target.value === "operational" || e.target.value === "partial_lca") setFootprintScope(e.target.value); }}>
+        <option value="">{fr ? "Sélectionner" : "Select"}</option>
+        <option value="operational">{fr ? "Émissions opérationnelles" : "Operational emissions"}</option>
+        {source.kind === "declaration" && <option value="partial_lca">{fr ? "ACV partielle" : "Partial LCA"}</option>}
+      </select></label>
       <label>{fr ? "Motif de l’adoption" : "Reason"} <input required maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></label>
       <button disabled={status === "busy" || status === "saved"}>{fr ? "Adopter cet objectif" : "Adopt this goal"}</button>
     </form>
@@ -126,10 +165,17 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
     </article>)}
     {data?.goals.map(g => <article key={g.id} className="space-y-2 rounded border p-3">
       <h3 className="font-semibold">{g.title} · v{g.version}</h3>
-      <p>{fr ? "Horizon du plan" : "Plan horizon"} · {fr ? "Heures-personnes prévues" : "Projected person-hours"} {g.targets.personHours == null ? "NA" : format(g.targets.personHours, locale)}</p>
+      {g.effective === false && <p>{fr ? "Objectif historique inactif. Une révision explicite est requise." : "Historical inactive goal. An explicit revision is required."}</p>}
+      {g.footprintProgress ? <div className="space-y-1">
+        <p>CO₂e · {format(g.footprintProgress.carbon.target, locale)} kg · {fr ? "Reste" : "Remaining"} {format(g.footprintProgress.carbon.remaining, locale)} kg</p>
+        <p>{fr ? "Équivalence hydrique" : "Water equivalence"} · {g.footprintProgress.water ? format(g.footprintProgress.water.target, locale) + " L" : "NA"}</p>
+        <p>{fr ? "Budget indicatif par projet, alternatives non cumulables" : "Indicative budget per project, non-additive alternatives"}</p>
+        <ul>{g.footprintProgress.budgets.map(b => <li key={b.id}>{b.id} · {b.amount === null ? "NA" : format(b.amount, locale) + " " + b.currency}</li>)}</ul>
+        <p>{fr ? "Les quantités de collecte sont des scénarios prévisionnels." : "Collection quantities are forecast scenarios."}</p>
+      </div> : <p>{fr ? "Heures-personnes prévues" : "Projected person-hours"} {g.targets.personHours == null ? "NA" : format(g.targets.personHours, locale)}</p>}
       <p className="text-sm">{g.methodology.periodStart ?? "NA"} – {g.methodology.periodEnd ?? "NA"} · {g.methodology.collection ?? "NA"}</p>
       <EnvironmentalGoalRecognition targets={g.targets} progress={g.progress} locale={locale} />
-      {(["wasteKg","butts"] as const).map(metric => {
+      {!g.footprintProgress && (["wasteKg","butts"] as const).map(metric => {
         const target = g.targets[metric]; const progress = g.progress[metric] ?? 0; const unit = metric === "wasteKg" ? "kg" : fr ? "mégots" : "butts";
         const divisor = scale[metric]; const balanceSummary = metricBalance(metric); const free = balanceSummary.available;
         return <div key={metric} className="space-y-1">
@@ -153,8 +199,8 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
       <label>{fr ? "Motif de l’affectation" : "Allocation reason"} <input maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></label>
       <details><summary>{fr ? "Historique" : "History"}</summary><ul>{g.events.map((e, i) => <li key={i}>
         {e.operation} · {e.at} {e.actor ? "· " + e.actor : ""} {e.payload.reason ? "· " + e.payload.reason : ""}</li>)}</ul></details>
-      <GoalAdoption scope={scope} source={g.source} locale={locale} revision={{ id: g.id, version: g.version, title: g.title }} />
-      {scope.kind === "organization" && <button type="button" disabled={busy} onClick={() => void publish(g.id, g.published ? null : g.version)}>
+      {g.source && <GoalAdoption scope={scope} source={g.source} locale={locale} revision={{ id: g.id, version: g.version, title: g.title }} />}
+      {scope.kind === "organization" && <button type="button" disabled={busy || g.effective === false} onClick={() => void publish(g.id, g.published ? null : g.version)}>
         {g.published ? (fr ? "Révoquer la publication" : "Revoke publication") : (fr ? "Publier les agrégats de cet objectif" : "Publish goal aggregates")}</button>}
     </article>)}
     {confirmation && <div role="alertdialog" aria-label={fr ? "Confirmer l’affectation" : "Confirm allocation"} className="rounded border p-3">

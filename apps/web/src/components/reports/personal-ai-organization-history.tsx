@@ -1,13 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { GoalAdoption } from "./environmental-goal-workspace";
 
 type Organization = { id: string; name: string; canManage?: boolean };
 type Share = { declaration_id: string; organization_id: string };
-type Row = { declaration_id: string; snapshot: { physicalTotals: {
-  facilityEnergyKwh: number | null; operationalKgCo2e: number | null; totalWaterLiters: number | null;
-} } };
+type Footprint = { status: string; carbonKg: number | null; waterLiters: number | null; periodStart: string | null; periodEnd: string | null };
 
 /** Organization snapshots are fetched only after an explicit selection and reauthorized on every read. */
 export function PersonalAiOrganizationHistory({ isFrench }: { isFrench: boolean }) {
@@ -17,7 +14,10 @@ export function PersonalAiOrganizationHistory({ isFrench }: { isFrench: boolean 
   const [selected, setSelected] = useState("");
   const [shares, setShares] = useState<Share[]>([]);
   const [revoking, setRevoking] = useState("");
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [moving, setMoving] = useState("");
+  const [destination, setDestination] = useState("");
+  const [reason, setReason] = useState("");
+  const [footprint, setFootprint] = useState<Footprint | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
@@ -42,8 +42,8 @@ export function PersonalAiOrganizationHistory({ isFrench }: { isFrench: boolean 
     let active = true;
     void fetch("/api/personal-ai/scoped?organization=" + encodeURIComponent(selected), { cache: "no-store" }).then(async response => {
       if (!response.ok) throw new Error();
-      const data = await response.json() as { items: Row[] };
-      if (active) setRows(data.items);
+      const data = await response.json() as { footprint: Footprint };
+      if (active) setFootprint(data.footprint);
     }).catch(() => { if (active) setError(isFrench ? "Accès au bilan indisponible." : "Report access unavailable."); });
     return () => { active = false; };
   }, [open, selected, isFrench]);
@@ -69,8 +69,24 @@ export function PersonalAiOrganizationHistory({ isFrench }: { isFrench: boolean 
       if (!response.ok || !data.revoked) throw new Error();
       setShares(current => current.filter(item => item !== share));
       window.dispatchEvent(new Event("personal-ai-declarations-updated"));
-      setRows(current => current?.filter(row => row.declaration_id !== share.declaration_id) ?? null);
+      setFootprint(null);
     } catch { setError(t("Révocation indisponible.", "Revocation unavailable.")); }
+    finally { setRevoking(""); }
+  }
+
+  async function move(share: Share) {
+    if (revoking || !destination || !reason.trim()) return;
+    setRevoking(share.declaration_id); setError("");
+    try {
+      const organizationId = destination === "personal" ? null : destination;
+      const response = await fetch("/api/personal-ai/scoped", { method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ declarationId: share.declaration_id, expectedOrganizationId: share.organization_id, organizationId, reason }) });
+      if (!response.ok) throw new Error();
+      setShares(current => current.flatMap(item => item === share
+        ? organizationId ? [{ declaration_id: share.declaration_id, organization_id: organizationId }] : [] : [item]));
+      setMoving(""); setDestination(""); setReason(""); setFootprint(null);
+      window.dispatchEvent(new Event("personal-ai-declarations-updated"));
+    } catch { setError(t("Réaffectation refusée ou indisponible.", "Reassignment refused or unavailable.")); }
     finally { setRevoking(""); }
   }
 
@@ -78,7 +94,7 @@ export function PersonalAiOrganizationHistory({ isFrench }: { isFrench: boolean 
   return <details className="mt-4 rounded-lg border p-3" open={open} onToggle={event => setOpen(event.currentTarget.open)}>
     <summary className="cursor-pointer font-semibold">{t("Bilans d’entreprise autorisés", "Authorized company reports")}</summary>
     {open && <div className="mt-3 space-y-3">
-      <label>{t("Entreprise", "Company")} <select value={selected} onChange={event => { setRows(null); setError(""); setSelected(event.target.value); }} className="rounded border p-2 dark:bg-slate-800">
+      <label>{t("Entreprise", "Company")} <select value={selected} onChange={event => { setFootprint(null); setError(""); setSelected(event.target.value); }} className="rounded border p-2 dark:bg-slate-800">
         <option value="">{t("Choisir", "Choose")}</option>{organizations.filter(org => org.canManage).map(org => <option key={org.id} value={org.id}>{org.name}</option>)}
       </select></label>
       {error && <p role="alert">{error}</p>}
@@ -89,14 +105,23 @@ export function PersonalAiOrganizationHistory({ isFrench }: { isFrench: boolean 
           return <li key={key} className="flex flex-wrap items-center gap-2 text-sm">
             <span>{organizations.find(org => org.id === share.organization_id)?.name ?? share.organization_id.slice(0, 8)} · {share.declaration_id.slice(0, 8)}</span>
             <button type="button" className="underline" disabled={Boolean(revoking)} onClick={() => void revoke(share)}>{t("Retirer le partage", "Revoke share")}</button>
+            <button type="button" className="underline" onClick={() => { setMoving(key); setDestination(""); setReason(""); }}>{t("Réaffecter", "Reassign")}</button>
+            {moving === key && <form className="grid gap-2" onSubmit={event => { event.preventDefault(); void move(share); }}>
+              <label>{t("Bénéficiaire", "Beneficiary")} <select required value={destination} onChange={event => setDestination(event.target.value)}>
+                <option value="">{t("Choisir", "Choose")}</option><option value="personal">{t("Personnel", "Personal")}</option>
+                {organizations.filter(org => org.id !== share.organization_id).map(org => <option key={org.id} value={org.id}>{org.name}</option>)}
+              </select></label>
+              <label>{t("Motif", "Reason")} <input required maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></label>
+              <button disabled={Boolean(revoking)}>{t("Confirmer la réaffectation", "Confirm reassignment")}</button>
+              <button type="button" onClick={() => setMoving("")}>{t("Annuler", "Cancel")}</button>
+            </form>}
           </li>;
         })}</ul></div>}
-      {rows && <ul className="space-y-2">{rows.length === 0 && <li>{t("Aucun bilan partagé.", "No shared reports.")}</li>}
-        {rows.map(row => <li key={row.declaration_id} id={"organization-ai-" + row.declaration_id} className="rounded border p-2">
-          {format(row.snapshot.physicalTotals.facilityEnergyKwh)} kWh · {format(row.snapshot.physicalTotals.operationalKgCo2e)} kg CO₂e · {format(row.snapshot.physicalTotals.totalWaterLiters)} L
-          {selected && <GoalAdoption scope={{ kind: "organization", id: selected }} locale={isFrench ? "fr" : "en"}
-            source={{ kind: "declaration", id: row.declaration_id, version: null }} />}
-        </li>)}</ul>}
+      {footprint && <div className="rounded border p-2">
+        <p>{t("Empreinte agrégée", "Aggregate footprint")} · {format(footprint.carbonKg)} kg CO₂e · {format(footprint.waterLiters)} L</p>
+        <p>{footprint.periodStart ?? "NA"} – {footprint.periodEnd ?? "NA"}</p>
+        {footprint.status !== "DERIVED" && <p>{t("Agrégat indisponible ou confidentialité insuffisante.", "Aggregate unavailable or privacy threshold unmet.")}</p>}
+      </div>}
     </div>}
   </details>;
 }
