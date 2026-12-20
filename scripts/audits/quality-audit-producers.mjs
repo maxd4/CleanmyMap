@@ -30,6 +30,7 @@ import { isCompleteQualityMeasurement, qualityMeasurementStatus, QUALITY_CATALOG
 import { qualityVerdict, summarizeQualityVerdicts } from "./quality-verdict.mjs";
 import { summarizeMutationReport } from "../checks/mutation-policy.mjs";
 import { cachedQualityAnalysis } from "./quality-analysis-cache.mjs";
+import { readQualityGitChanges } from "./quality-git-changes.mjs";
 
 function git(root, args) {
   return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, env: trustedCommandEnvironment(), stdio: ["ignore", "pipe", "pipe"] });
@@ -86,6 +87,7 @@ export function parseQualitySelectors(args, profile) {
     if (!normalized || normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized) || normalized.split("/").includes("..")) throw new Error(`Invalid repository path: ${file}`);
     return normalized;
   }))];
+  if (options.explicitFiles && !options.files.length) throw new Error("Empty quality file selection");
   if (options.baseRef === "") throw new Error("Empty base reference");
   if (options.baseRef) options.changed = true;
   return options;
@@ -98,36 +100,67 @@ export function selectQualityFiles({ root, view, options }) {
   let candidates = options.explicitFiles ? options.files : inventory;
   let baseSha = null;
   const excluded = [];
+  const targeted = options.explicitFiles || options.changed || ["node", "python", "sql"].includes(options.scope);
   if (options.baseRef || options.changed) {
     baseSha = git(root, ["rev-parse", "--verify", "--end-of-options", `${options.baseRef ?? "HEAD"}^{commit}`]).trim();
   }
+  const changes = targeted ? readQualityGitChanges(root, baseSha ?? "HEAD") : [];
+  const changesByFile = new Map(changes.map((change) => [change.file, change]));
+  for (const change of changes) if (change.kind === "RENAMED") changesByFile.set(change.from, { kind: "RENAMED_FROM", to: change.file });
   if (options.changed) {
-    const changed = new Set([
-      ...git(root, ["diff", "--name-only", "-z", "--no-renames", baseSha, "--"]).split("\0"),
-      ...git(root, ["ls-files", "--others", "--exclude-standard", "-z"]).split("\0"),
-    ].filter(Boolean));
+    const changed = new Set(changesByFile.keys());
     if (options.explicitFiles) {
       for (const file of candidates) if (!changed.has(file)) excluded.push({ file, reason: present(file) ? "UNCHANGED" : "NOT_IN_AUDITED_TREE" });
     }
     candidates = options.explicitFiles ? candidates.filter((file) => changed.has(file)) : [...changed];
   }
   const selected = candidates.filter((file) => {
-    const reason = !present(file) ? "NOT_IN_AUDITED_TREE"
+    const change = changesByFile.get(file);
+    const reason = change?.kind === "RENAMED_FROM" ? "RENAMED_TO"
+      : change?.kind === "DELETED" ? "DELETED_FROM_WORKTREE"
+        : ["UNMERGED", "UNKNOWN", "BROKEN"].includes(change?.kind) ? "GIT_CHANGE_UNRESOLVED"
+      : !present(file) ? "NOT_IN_AUDITED_TREE"
       : options.scope !== "all" && runtimeForFile(file) !== options.scope ? "OUTSIDE_RUNTIME_SCOPE" : null;
-    if (reason) excluded.push({ file, reason });
+    if (reason) excluded.push({ file, reason, ...(change?.to ? { to: change.to } : {}) });
     return !reason;
   });
-  const targeted = options.explicitFiles || options.changed || ["node", "python", "sql"].includes(options.scope);
   const liveDifferences = targeted && selected.length ? new Set([
     ...git(root, ["diff", "--name-only", "-z", "--no-renames", "HEAD", "--"]).split("\0"),
     ...git(root, ["ls-files", "--others", "--exclude-standard", "-z"]).split("\0"),
   ].filter(Boolean)) : new Set();
-  return { files: [...new Set(selected)].sort(), baseSha, excluded: excluded.sort((a, b) => a.file.localeCompare(b.file)), targeted,
+  return { files: [...new Set(selected)].sort(), baseSha, excluded: excluded.sort((a, b) => a.file.localeCompare(b.file)), targeted, scope: options.scope,
+    issues: excluded.filter((entry) => entry.reason === "GIT_CHANGE_UNRESOLVED"
+      || options.explicitFiles && entry.reason === "NOT_IN_AUDITED_TREE"),
+    ...(targeted ? { changes: changes.filter((change) => options.changed || options.explicitFiles
+      && (options.files.includes(change.file) || options.files.includes(change.from)) || !options.explicitFiles && runtimeForFile(change.file) === options.scope) } : {}),
     ...(targeted ? { liveDifferences: selected.filter((file) => liveDifferences.has(file)).sort() } : {}) };
 }
 
 const graphProducers = new Set(["import-graph", "architecture-boundary", "cycles", "structure"]);
 const scopedGlobalProducers = new Set(["dead-code", "duplication", "coverage", "scope-integrity", "hotspots", "testability", "modularity", "coverage-duplication"]);
+const repositoryFindingProducers = new Set(["root-hygiene", "stack-doc-drift", "documentation-maintainability", "documentation-governance", "reference-drift", "route-drift"]);
+
+export function describeQualitySelectors({ options, selection, producer, analysis }) {
+  const targeted = selection?.targeted === true;
+  const applicableFiles = targeted ? selection.files.filter((file) => matchesQualityTargets(file, producer.targets)) : null;
+  const referenceCorpus = graphProducers.has(producer.id) || producer.id === "import-graph" ? "WEB_AND_MOBILE_DEPENDENCY_GRAPH"
+    : producer.id === "dead-code" ? "REPOSITORY_KNIP_GRAPH"
+      : producer.id === "duplication" ? "REPOSITORY_CLONE_CORPUS"
+        : producer.id === "type-safety" ? "TYPESCRIPT_PROJECTS"
+          : producer.id === "identical-tests" ? "HISTORICAL_TEST_PEERS"
+            : ["coverage", "coverage-duplication"].includes(producer.id) ? "NATIVE_COVERAGE_REPORTS"
+              : producer.selectionMode === "SELECTED_FILES" ? "SELECTED_SOURCES" : "PRODUCER_DEFINED";
+  return {
+    requested: { scope: options.scope, files: options.explicitFiles ? options.files : null,
+      baseRef: options.baseRef, changed: options.changed, measure: options.measure },
+    applicable: { scope: options.scope, files: applicableFiles },
+    analyzed: { mode: analysis?.mode ?? "NOT_REPORTED", scope: analysis?.scope ?? null,
+      measuredFiles: analysis?.measuredFiles ?? null, unmeasuredFiles: analysis?.unmeasuredFiles ?? null },
+    referenceCorpus,
+    findings: { mode: targeted ? "SELECTED_FILES" : repositoryFindingProducers.has(producer.id) || options.scope === "all" ? "GLOBAL" : "RUNTIME_SCOPE",
+      scope: !targeted && repositoryFindingProducers.has(producer.id) ? "repository" : options.scope, unlocated: "GLOBAL" },
+  };
+}
 
 export function describeQualityAnalysis(producer, result, selection, scope, graph = null) {
   if (result.measurementStatus === "EXCLUDED_JUSTIFIED") return {
@@ -494,13 +527,14 @@ export function normalizeQualityFinding(finding, producer, locations) {
 }
 
 export function consolidateQualityResults(results, requested, selection = null) {
+  const selectedFiles = selection?.targeted ? new Set(selection.files) : null;
   const findings = new Map();
   const producers = [];
   const diagnostics = [];
   for (const [id, result] of results) {
     const measurementStatus = qualityMeasurementStatus(result);
     const verdict = qualityVerdict(result, { measurementStatus, complete: isCompleteQualityMeasurement(measurementStatus), informational: QUALITY_CATALOG[id]?.policy === "informational" || QUALITY_CATALOG[id]?.internal });
-    producers.push({ id, nativeControl: QUALITY_CATALOG[id]?.nativeControl ?? null, ...verdict, measurementStatus, durationMs: result.durationMs, resources: result.resources ?? null, cache: result.cache ?? null, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null,
+    producers.push({ id, nativeControl: QUALITY_CATALOG[id]?.nativeControl ?? null, ...verdict, measurementStatus, durationMs: result.durationMs, resources: result.resources ?? null, cache: result.cache ?? null, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null, selectionContract: result.selectionContract ?? null,
       ...(id === "type-safety" && result.execution ? { typeSafetyExecution: result.execution } : {}),
       ...(result.incompleteDependencies?.length ? { incompleteDependencies: result.incompleteDependencies } : {}),
       ...(result.diagnostics?.length ? { diagnostics: result.diagnostics } : {}), ...(result.error ? { error: result.error } : {}) });
@@ -511,7 +545,9 @@ export function consolidateQualityResults(results, requested, selection = null) 
       }
       const finding = typeof raw === "string" ? { message: raw } : raw;
       const relatedFiles = findingLocations(finding, id, diagnostics);
-      if (selection?.targeted && relatedFiles.length && !relatedFiles.some((path) => selection.files.includes(path))) continue;
+      if (selectedFiles && relatedFiles.length && !relatedFiles.some((path) => selectedFiles.has(path))) continue;
+      if (!selectedFiles && !repositoryFindingProducers.has(id) && selection?.scope && selection.scope !== "all" && relatedFiles.length
+        && !relatedFiles.some((file) => runtimeForFile(file) === selection.scope)) continue;
       const normalized = normalizeQualityFinding(finding, id, relatedFiles);
       const previous = findings.get(normalized.id);
       if (previous) {

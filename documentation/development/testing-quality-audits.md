@@ -229,6 +229,33 @@ snapshot Git sont signalés dans `unmeasuredFiles`. Une mesure concernée reste
 `PARTIAL` lorsque le moteur ne les a pas analysés dans leur version locale.
 `selection.excluded` distingue les chemins absents, inchangés et hors runtime.
 
+Le rapport expose aussi `selectionContract` par producteur. `requested` conserve
+les options reçues, `applicable` décrit leur intersection avec les sources du
+producteur, `analyzed` indique le mode et les fichiers effectivement mesurés
+lorsque le moteur les fournit. `referenceCorpus` nomme le contexte nécessaire
+et `findings` indique la projection de restitution. Une liste de fichiers
+`null` signifie que le moteur ne fournit pas cet inventaire. Les findings sans
+chemin restent visibles à l’échelle globale. Les politiques globales gardent
+leur verdict natif, même si la projection locale ne contient aucun finding.
+
+| Famille | Analyse et corpus | Restitution |
+|---|---|---|
+| Moteurs par fichier | Sources applicables sélectionnées, avec le contexte natif du moteur, notamment les projets TypeScript | Fichiers sélectionnés ou runtime demandé |
+| Graphe, frontières, cycles et structure | Graphe Git complet Web et Mobile, y compris les voisins hors sélection | Projection des chemins concernés, politique native conservée |
+| Dead code et duplication | Graphe Knip ou corpus de clones requis par le moteur global | Projection des occurrences sur les chemins demandés |
+| Couverture et rapport conjoint | Rapports de couverture attestés et résultats de duplication disponibles | Périmètre des rapports et projection des findings, sans lancer de campagne globale implicite |
+| Tests identiques | Tests sélectionnés comparés aux pairs historiques pertinents | Findings des tests sélectionnés |
+| Gouvernance documentaire, références et hygiène racine | Corpus du dépôt | Findings globaux en sélection de runtime, projection en sélection explicite de fichiers |
+
+`--base-ref` compare la référence au checkout, y compris les modifications
+indexées, non indexées et les fichiers non suivis non ignorés. Les suppressions
+et anciennes destinations de renommage sont indiquées dans `selection.excluded`
+avec leur motif, et les nouvelles destinations sont sélectionnées si applicables.
+Un chemin explicite absent ou un conflit Git rend la sélection incomplète.
+`--measure` autorise la mesure de duplication lorsqu’elle fait partie du plan.
+Les métadonnées de sélection ne transforment pas les lectures du checkout en
+preuves du seul SHA Git.
+
 Top-heavy et complexité mesurent les fichiers `.ts` et `.tsx` sous
 `apps/web/src` et `apps/mobile`. Le runtime Node est applicable uniquement aux
 fichiers situés sous ces racines et classés Node. Le typage accepte aussi

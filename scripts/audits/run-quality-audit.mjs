@@ -54,7 +54,7 @@ import {
 import { isQualityAuditSkippedByPolicy } from "./quality-audit-policy.mjs";
 import { normalizeQualityScope, scopeMetadata } from "../checks/quality-scope.mjs";
 import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, isCompleteQualityMeasurement, planQualityAudit, qualityMeasurementStatus } from "./quality-audit-catalog.mjs";
-import { consolidateQualityResults, createQualityProducers, describeQualityAnalysis, matchesQualityTargets, parseQualitySelectors, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";
+import { consolidateQualityResults, createQualityProducers, describeQualityAnalysis, describeQualitySelectors, matchesQualityTargets, parseQualitySelectors, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";
 import { auditCandidate, auditContractHelp, auditMetadata } from "./audit-contract.mjs";
 import { hasNativeMeasurement, qualityResultExitCode } from "./quality-verdict.mjs";
 import { describeAuditCatalog } from "./audit-family.mjs";
@@ -1317,8 +1317,9 @@ export async function runQualityProfile(mode, {
     const producerSelection = mode === "ui" && ["complexity", "maintainability", "ui-density"].includes(producer.id) && !selection.targeted
       ? { ...selection, targeted: true, files: selection.files.filter((file) => matchesQualityTargets(file, ["ui"])) } : selection;
     result.analysisScope = describeQualityAnalysis(producer, result, producerSelection,
-      ["coverage", "scope-integrity"].includes(producer.id) ? options.scope : effectiveScope,
+      ["coverage", "coverage-duplication", "scope-integrity"].includes(producer.id) ? options.scope : effectiveScope,
       results.get("import-graph")?.graph ?? null);
+    result.selectionContract = describeQualitySelectors({ options, selection: producerSelection, producer, analysis: result.analysisScope });
     if (result.analysisScope.unmeasuredFiles?.length && result.measurementStatus === "MEASURED") {
       result.measurementStatus = "PARTIAL";
       result.reason = "APPLICABLE_FILES_NOT_MEASURED";
@@ -1347,6 +1348,10 @@ export async function runQualityProfile(mode, {
     ...consolidated,
     ...(checkpointPaths ? { checkpointPaths } : {}),
   };
+  if (selection?.issues?.length) {
+    orchestration.completeness = "PARTIAL";
+    if (orchestration.policyStatus !== "FAIL") orchestration.policyStatus = "NOT_MEASURED";
+  }
   const candidateChanged = candidate && (candidate.sha !== start.auditedHead || snapshot().auditedHead !== start.auditedHead);
   if (candidateChanged) {
     orchestration.completeness = "PARTIAL";
@@ -1364,7 +1369,7 @@ export async function runQualityProfile(mode, {
     exclusions: [...(orchestration.selection?.excluded ?? []), ...orchestration.producers
       .filter((producer) => producer.measurementStatus === "EXCLUDED_JUSTIFIED")
       .map(({ id, reason }) => ({ id, reason }))],
-    limits: [...(candidateChanged ? ["CANDIDATE_CHANGED_DURING_AUDIT"] : []), ...orchestration.producers
+    limits: [...(candidateChanged ? ["CANDIDATE_CHANGED_DURING_AUDIT"] : []), ...(selection?.issues ?? []), ...orchestration.producers
       .filter((producer) => !isCompleteQualityMeasurement(producer.measurementStatus))
       .map(({ id, measurementStatus, reason }) => ({ id, measurementStatus, reason }))],
   });
