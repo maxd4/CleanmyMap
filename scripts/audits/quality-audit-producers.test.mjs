@@ -344,4 +344,16 @@ test("dependency graph keeps unselected neighbors and declares committed global 
   assert.deepEqual(describeQualityAnalysis(QUALITY_CATALOG.cycles, {}, { targeted: true, files: [a] }, "web"), {
     mode: "GLOBAL", scope: "WEB_AND_MOBILE_DEPENDENCY_GRAPH", findingProjection: "SELECTED_FILES", policyScope: "GLOBAL",
   });
+  const c = "apps/web/src/c.ts";
+  write(a, "export const a = 1;\n");
+  write(c, "export const c = 1;\n");
+  const files = [a, b, c];
+  const selection = selectQualityFiles({ root, view: { listFiles: () => files },
+    options: parseQualitySelectors([`--files=${files.join(",")}`], "code") });
+  assert.deepEqual(selection.liveDifferences, [a, c]);
+  const analysis = describeQualityAnalysis(QUALITY_CATALOG.cycles, {}, selection, "web", graph);
+  assert.deepEqual(analysis.unmeasuredFiles, [
+    { file: a, reason: "WORKTREE_DIFFERS_FROM_GRAPH" },
+    { file: c, reason: "OUTSIDE_COMMITTED_GRAPH" },
+  ]);
 });

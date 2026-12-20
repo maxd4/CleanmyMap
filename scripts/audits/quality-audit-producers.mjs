@@ -106,13 +106,19 @@ export function selectQualityFiles({ root, view, options }) {
     if (reason) excluded.push({ file, reason });
     return !reason;
   });
-  return { files: [...new Set(selected)].sort(), baseSha, excluded: excluded.sort((a, b) => a.file.localeCompare(b.file)), targeted: options.explicitFiles || options.changed || ["node", "python", "sql"].includes(options.scope) };
+  const targeted = options.explicitFiles || options.changed || ["node", "python", "sql"].includes(options.scope);
+  const liveDifferences = targeted && selected.length ? new Set([
+    ...git(root, ["diff", "--name-only", "-z", "--no-renames", "HEAD", "--"]).split("\0"),
+    ...git(root, ["ls-files", "--others", "--exclude-standard", "-z"]).split("\0"),
+  ].filter(Boolean)) : new Set();
+  return { files: [...new Set(selected)].sort(), baseSha, excluded: excluded.sort((a, b) => a.file.localeCompare(b.file)), targeted,
+    ...(targeted ? { liveDifferences: selected.filter((file) => liveDifferences.has(file)).sort() } : {}) };
 }
 
 const graphProducers = new Set(["import-graph", "architecture-boundary", "cycles", "structure"]);
 const scopedGlobalProducers = new Set(["dead-code", "duplication", "coverage", "scope-integrity", "hotspots", "testability", "modularity", "coverage-duplication"]);
 
-export function describeQualityAnalysis(producer, result, selection, scope) {
+export function describeQualityAnalysis(producer, result, selection, scope, graph = null) {
   if (result.measurementStatus === "EXCLUDED_JUSTIFIED") return {
     mode: "EXCLUDED", scope, reason: result.reason ?? "OUTSIDE_PRODUCER_SCOPE",
     ...(selection?.targeted ? { selectedFiles: selection.files } : {}),
@@ -132,6 +138,15 @@ export function describeQualityAnalysis(producer, result, selection, scope) {
         unmeasuredFiles: applicable.filter((file) => !measured.includes(file)).map((file) => ({ file, reason: "ENGINE_DID_NOT_MEASURE" })) } : {}) };
   }
   if (producer.selectionMode === "SELECTED_FILES") return { mode: "SCOPE", scope };
+  if (selection?.targeted && graphProducers.has(producer.id) && graph) {
+    const nodes = new Set((graph.nodes ?? []).map((node) => node.path));
+    const liveDifferences = new Set(selection.liveDifferences ?? []);
+    const unmeasuredFiles = selection.files.filter((file) => matchesQualityTargets(file, producer.targets)).flatMap((file) => {
+      const reason = !nodes.has(file) ? "OUTSIDE_COMMITTED_GRAPH" : liveDifferences.has(file) ? "WORKTREE_DIFFERS_FROM_GRAPH" : null;
+      return reason ? [{ file, reason }] : [];
+    });
+    return { mode: "GLOBAL", scope: "WEB_AND_MOBILE_DEPENDENCY_GRAPH", findingProjection: "SELECTED_FILES", policyScope: "GLOBAL", unmeasuredFiles };
+  }
   return {
     mode: "GLOBAL",
     scope: graphProducers.has(producer.id) ? "WEB_AND_MOBILE_DEPENDENCY_GRAPH"

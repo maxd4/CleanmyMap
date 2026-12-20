@@ -1261,7 +1261,8 @@ export async function runQualityProfile(mode, {
     const result = results.get(producer.id);
     if (producer.id === "inventory" || !result) continue;
     result.analysisScope = describeQualityAnalysis(producer, result, selection,
-      ["coverage", "scope-integrity"].includes(producer.id) ? options.scope : effectiveScope);
+      ["coverage", "scope-integrity"].includes(producer.id) ? options.scope : effectiveScope,
+      results.get("import-graph")?.graph ?? null);
     if (result.analysisScope.unmeasuredFiles?.length && result.measurementStatus === "MEASURED") {
       result.measurementStatus = "PARTIAL";
       result.reason = "APPLICABLE_FILES_NOT_MEASURED";

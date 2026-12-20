@@ -77,6 +77,9 @@ dépendances Web et Mobile est construit sur le snapshot Git complet des deux
 surfaces pour conserver les imports et cycles qui traversent la sélection.
 Les producteurs dépendant de ce graphe conservent ce contexte. `readProvenance`
 précise la source de lecture et les exclusions portent un motif explicite.
+Pour une sélection locale, les fichiers absents du graphe ou différents du
+snapshot Git sont signalés dans `unmeasuredFiles`. Une mesure concernée reste
+`PARTIAL` lorsque le moteur ne les a pas analysés dans leur version locale.
 `selection.excluded` distingue les chemins absents, inchangés et hors runtime.
 
 Top-heavy et complexité mesurent les fichiers `.ts` et `.tsx` sous
