@@ -90,7 +90,7 @@ export async function runAuditCommand({ repositoryRoot = root, name, engine = AU
     let contract = null;
     try {
       const report = JSON.parse(stdout);
-      const source = report.orchestration?.contract ?? report.contract ?? report;
+      const source = report.orchestration?.contract ?? report.qualityOrchestration?.contract ?? report.contract ?? report;
       if (source.requestedScope && source.analyzedScope) {
         const { requestedScope, analyzedScope, executionStatus, policyStatus, completeness, provenance, exclusions, limits } = source;
         contract = { requestedScope, analyzedScope, executionStatus, policyStatus, completeness, provenance, exclusions, limits };
@@ -99,6 +99,7 @@ export async function runAuditCommand({ repositoryRoot = root, name, engine = AU
     const result = exportAuditArchive({ root: repositoryRoot, identity: auditExportIdentity(name, args),
       command: `npm run ${name} --`, args, candidate, startedAt, durationMs: Math.round(performance.now() - started), exitCode,
       files: [...canonicalInputs(name, args), ...records.flatMap((record) => record.files ?? [])],
+      qualityReport: records.at(-1)?.qualityReport ?? null,
       stdout, stderr: Buffer.concat(output.stderr).toString("utf8"),
       metadata: contract ?? records.at(-1)?.metadata ?? null, limits: [...truncated].map((stream) => `${stream}_TRUNCATED`),
     });

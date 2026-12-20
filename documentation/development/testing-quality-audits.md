@@ -42,6 +42,20 @@ conservent leurs chemins relatifs. Les limites, omissions et métadonnées non
 vérifiées sont signalées. Les contenus sensibles reconnus sont expurgés.
 Les rapports natifs non structurés peuvent rester partiels.
 
+Le rapport qualité final est enregistré explicitement par le producteur du
+rapport. Le lanceur accepte les findings et producteurs à la racine d’un profil
+ou dans `qualityOrchestration` pour un rapport global. Les rapports secondaires
+ne remplacent jamais une consolidation absente ou invalide.
+
+Les lectures sont bornées à 32 Mio par fichier et 96 Mio par export. Un rapport
+indispensable absent, invalide ou trop volumineux rend l’export `PARTIAL`.
+Le manifeste conserve la complétude source dans `sourceCompleteness` et
+documente les limites, notamment `QUALITY_REPORT_SIZE_LIMIT`. Les omissions
+de fichiers rendent également l’export partiel. Une liste vide avec
+`findingsAvailable=false` indique une projection indisponible. Les compteurs,
+les verdicts, les producteurs et les identifiants CSV/JSON sont vérifiés avant
+le remplacement atomique de l’archive précédente.
+
 Le lanceur vérifie le ZIP temporaire et son manifeste avant remplacement
 atomique. Un résultat en échec remplace également le précédent lorsque
 l’export est valide. Les preuves de réception et de CI restent dans leurs

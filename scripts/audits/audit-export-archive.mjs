@@ -79,6 +79,9 @@ function safeEntry(root, file) {
   if (!relative || relative.startsWith("../") || path.isAbsolute(relative) || sensitivePath.test(relative) || sanitizeAuditText(relative) !== relative
     || !allowedPath.test(relative) || !allowedExtension.test(relative)) throw new Error("PATH_EXCLUDED");
   const absolute = resolvePathWithinRoot(root, relative, { label: "audit export input" });
+  const stat = fs.lstatSync(absolute);
+  if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("UNSAFE_FILE");
+  if (stat.size > MAX_FILE) throw Object.assign(new Error("INPUT_SIZE_LIMIT"), { code: "SIZE_LIMIT" });
   const { bytes } = readFileNoFollowSync(absolute, { maxBytes: MAX_FILE, label: "audit export input" });
   if (bytes.includes(0)) throw new Error("BINARY_EXCLUDED");
   return { relative, bytes };
@@ -94,31 +97,64 @@ export function verifyAuditArchive(bytes) {
       || /(^\/|^[A-Za-z]:|(?:^|\/)\.\.(?:\/|$)|\\)/.test(file.path)) throw new Error("AUDIT_EXPORT_HASH_INVALID");
   }
   if (new Set(manifest.files.map((file) => file.path)).size !== manifest.files.length) throw new Error("AUDIT_EXPORT_DUPLICATE");
-  if (manifest.projection && entries.has("audit-export/summary.json") && entries.has("audit-export/findings.json")) {
+  if (manifest.identity?.startsWith("quality-") && !manifest.projection) throw new Error("AUDIT_EXPORT_PROJECTION_MISSING");
+  if (manifest.projection) {
+    for (const name of ["summary.json", "summary.md", "findings.json", "findings.csv", "producers.json"]) {
+      if (!entries.has("audit-export/" + name)) throw new Error("AUDIT_EXPORT_PROJECTION_MISSING");
+    }
     const summary = JSON.parse(entries.get("audit-export/summary.json").toString("utf8"));
     const findings = JSON.parse(entries.get("audit-export/findings.json").toString("utf8"));
-    if (!Array.isArray(findings) || findings.length !== summary.findingCount
-      || summary.findingCount !== manifest.projection.findingCount) throw new Error("AUDIT_EXPORT_COUNT_MISMATCH");
+    const producers = JSON.parse(entries.get("audit-export/producers.json").toString("utf8"));
+    const rows = parseFindingCsv(entries.get("audit-export/findings.csv").toString("utf8"));
+    if (!Array.isArray(findings) || !Array.isArray(producers) || findings.length !== summary.findingCount
+      || summary.findingCount !== manifest.projection.findingCount || summary.findingsAvailable !== manifest.projection.findingsAvailable
+      || !summary.findingsAvailable && summary.completeness === "COMPLETE"
+      || !summary.findingsAvailable && findings.length !== 0
+      || !entries.get("audit-export/summary.md").toString("utf8").includes("Findings disponibles : " + findings.length + "\n")
+      || manifest.exportStatus && manifest.metadata?.completeness && manifest.metadata.completeness !== manifest.completeness
+      || JSON.stringify(producers) !== JSON.stringify(summary.producers)
+      || rows.length !== findings.length + 1 || rows[0]?.[0] !== "id"
+      || rows.slice(1).some((row, index) => row.length !== rows[0].length || row[0] !== String(findings[index]?.id ?? ""))
+      || ["executionStatus", "policyStatus", "completeness"].some((key) => summary[key] !== manifest[key])) {
+      throw new Error("AUDIT_EXPORT_COUNT_MISMATCH");
+    }
   }
   return manifest;
 }
 
-function appendQualityProjection({ identity, qualityReport, metadata, add }) {
-  if (!identity.startsWith("quality-")) return null;
+function parseFindingCsv(text) {
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (char === '"') {
+      if (quoted && text[index + 1] === '"') { cell += '"'; index += 1; }
+      else quoted = !quoted;
+    } else if (char === "," && !quoted) { row.push(cell); cell = ""; }
+    else if (char === "\n" && !quoted) { row.push(cell.replace(/\r$/, "")); rows.push(row); row = []; cell = ""; }
+    else cell += char;
+  }
+  if (quoted || row.length || cell) throw new Error("AUDIT_EXPORT_CSV_INVALID");
+  return rows;
+}
+
+function qualityProjectionEntries(qualityReport, metadata) {
   const projection = qualityExportProjection(qualityReport, sanitizeValue(metadata));
   const projectionSummary = { findingCount: projection.summary.findingCount, findingsAvailable: projection.summary.findingsAvailable };
-  add("audit-export/summary.md", Buffer.from(projection.markdown));
-  add("audit-export/summary.json", Buffer.from(JSON.stringify(projection.summary, null, 2)));
-  add("audit-export/findings.json", Buffer.from(JSON.stringify(projection.findings)));
-  add("audit-export/findings.csv", Buffer.from(projection.csv));
-  add("audit-export/producers.json", Buffer.from(JSON.stringify(projection.summary.producers, null, 2)));
-  add("README.md", Buffer.from("# Audit qualité\n\n- manifest.json contient la provenance, les empreintes et omissions.\n- audit-export/summary.md et summary.json présentent les compteurs.\n- findings.json et findings.csv contiennent les findings consolidés disponibles.\n- producers.json décrit les producteurs et leurs mesures.\n- Les rapports natifs et preuves restent à leurs chemins relatifs.\n- En cas d’échec, une liste vide peut indiquer une mesure absente. Consulter la complétude et les journaux.\n"));
-  return projectionSummary;
+  const files = [
+    ["audit-export/summary.md", projection.markdown],
+    ["audit-export/summary.json", JSON.stringify(projection.summary, null, 2)],
+    ["audit-export/findings.json", JSON.stringify(projection.findings)],
+    ["audit-export/findings.csv", projection.csv],
+    ["audit-export/producers.json", JSON.stringify(projection.summary.producers, null, 2)],
+    ["README.md", "# Audit qualité\n\n- manifest.json contient la provenance, les empreintes et omissions.\n- audit-export/summary.md et summary.json présentent les compteurs.\n- findings.json et findings.csv contiennent les findings consolidés disponibles.\n- producers.json décrit les producteurs et leurs mesures.\n- Les rapports natifs et preuves restent à leurs chemins relatifs.\n- Consulter la complétude et les journaux pour les mesures absentes.\n"],
+  ].map(([name, text]) => [name, Buffer.from(text)]);
+  return { summary: projectionSummary, files, bytes: files.reduce((total, [, data]) => total + data.length, 0) };
 }
 
 function appendAuditLogs({ qualityReport, stdout, stderr, add }) {
   const duplicateOutput = qualityReport && (() => {
-    try { return Boolean(JSON.parse(stdout).orchestration); } catch { return false; }
+    try { const report = JSON.parse(stdout); return Boolean(report.orchestration ?? report.qualityOrchestration); } catch { return false; }
   })();
   add("audit-export/stdout.log", Buffer.from(duplicateOutput ? "Rapport JSON conservé dans les artefacts natifs.\n" : stdout));
   add("audit-export/stderr.log", Buffer.from(stderr));
@@ -128,30 +164,51 @@ function appendAuditLogs({ qualityReport, stdout, stderr, add }) {
 function parseQualityExportReport(bytes) {
   try {
     const parsed = sanitizeValue(JSON.parse(bytes.toString("utf8")));
-    return Array.isArray(parsed.findings) && Array.isArray(parsed.producers) ? parsed : null;
+    const report = parsed.qualityOrchestration ?? parsed.orchestration ?? parsed;
+    return Array.isArray(report.findings) && report.findings.every((finding) => finding && typeof finding === "object" && !Array.isArray(finding))
+      && Array.isArray(report.producers) ? report : null;
   } catch { return null; } // Native reports can use a different format.
 }
 
-function appendAuditInputs({ root, identity, files, add, omissions }) {
-  let qualityReport = null;
+function resolveQualityReport({ root, args, files, qualityReport }) {
+  const profile = args[0];
+  const names = [`profile-${profile}--`, `${profile}--`];
+  const selected = qualityReport ?? names.map((prefix) => files.find((file) =>
+    typeof file === "string" && path.basename(file).startsWith(prefix) && file.endsWith("--report.json"))).find(Boolean);
+  if (!selected) return { report: null, reason: "QUALITY_REPORT_MISSING" };
+  if (typeof selected !== "string" || !selected.endsWith("--report.json")
+    || !files.some((file) => typeof file === "string" && path.resolve(root, file) === path.resolve(root, selected))) {
+    return { report: null, reason: "QUALITY_REPORT_UNAVAILABLE" };
+  }
+  try {
+    const entry = safeEntry(root, selected);
+    const report = parseQualityExportReport(entry.bytes);
+    return { report, reason: report ? null : "QUALITY_REPORT_INVALID" };
+  } catch (error) {
+    return { report: null, reason: error.code === "SIZE_LIMIT" ? "QUALITY_REPORT_SIZE_LIMIT"
+      : error.code === "ENOENT" ? "QUALITY_REPORT_MISSING" : "QUALITY_REPORT_UNAVAILABLE" };
+  }
+}
+
+function appendAuditInputs({ root, files, add, omissions }) {
   for (const file of [...new Set(files)]) {
+    if (typeof file !== "string" || !file) {
+      omissions.push({ path: "[EXCLUDED_PATH]", reason: "UNSAFE_OR_UNAVAILABLE" });
+      continue;
+    }
     try {
       const entry = safeEntry(root, file);
-      if (identity.startsWith("quality-") && entry.relative.endsWith("--report.json")) {
-        qualityReport = parseQualityExportReport(entry.bytes) ?? qualityReport;
-      }
       add(entry.relative, entry.bytes);
     }
     catch (error) {
       const relative = normalized(path.relative(root, path.resolve(root, file)));
-      omissions.push({ path: relative.startsWith("../") || path.isAbsolute(relative) || sensitivePath.test(relative) ? "[EXCLUDED_PATH]" : sanitizeAuditText(relative), reason: error.code === "ENOENT" ? "MISSING" : "UNSAFE_OR_UNAVAILABLE" });
+      omissions.push({ path: relative.startsWith("../") || path.isAbsolute(relative) || sensitivePath.test(relative) ? "[EXCLUDED_PATH]" : sanitizeAuditText(relative), reason: error.code === "ENOENT" ? "MISSING" : error.code === "SIZE_LIMIT" ? "SIZE_LIMIT" : "UNSAFE_OR_UNAVAILABLE" });
     }
   }
-  return qualityReport;
 }
 
 export function exportAuditArchive({ root, identity, command, args, candidate, startedAt, durationMs, exitCode,
-  files = [], stdout = "", stderr = "", metadata = null, limits = [] }) {
+  files = [], qualityReport: selectedQualityReport = null, stdout = "", stderr = "", metadata = null, limits = [] }) {
   root = path.resolve(root);
   if (!/^[a-z0-9][a-z0-9-]{0,120}$/.test(identity)) throw new Error("AUDIT_EXPORT_IDENTITY_INVALID");
   const latest = resolvePathWithinRoot(root, "artifacts/audit-exports/latest", { label: "audit export directory" });
@@ -160,11 +217,11 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
   const entries = new Map();
   const omissions = [];
   let total = 0;
-  function add(name, bytes) {
+  function add(name, bytes, prepared = false) {
     if (entries.has(name)) return;
     const original = bytes.toString("utf8");
-    let sanitized = sanitizeAuditText(original);
-    if (name.endsWith(".json") || name.endsWith(".log")) {
+    let sanitized = prepared ? original : sanitizeAuditText(original);
+    if (!prepared && (name.endsWith(".json") || name.endsWith(".log"))) {
       try {
         const parsed = JSON.parse(original);
         const cleaned = sanitizeValue(parsed);
@@ -176,20 +233,67 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
     total += data.length;
     entries.set(name, { data, redacted: sanitized !== original });
   }
-  const qualityReport = appendAuditInputs({ root, identity, files, add, omissions });
-  const projectionSummary = appendQualityProjection({ identity, qualityReport, metadata, add });
+  const isQuality = identity.startsWith("quality-");
+  const resolved = isQuality ? resolveQualityReport({ root, args, files, qualityReport: selectedQualityReport }) : null;
+  const qualityReport = resolved?.report ?? null;
+  appendAuditInputs({ root, files, add, omissions });
   appendAuditLogs({ qualityReport, stdout, stderr, add });
-  const inventory = [...entries].sort(([a], [b]) => a.localeCompare(b)).map(([name, { data, redacted }]) => ({ path: name, bytes: data.length, sha256: digest(data), redacted }));
   const safeMetadata = sanitizeValue(metadata);
+  const source = qualityReport?.contract ?? safeMetadata ?? {};
+  const executionStatus = qualityReport?.executionStatus ?? source.executionStatus ?? "UNVERIFIED";
+  const policyStatus = qualityReport?.policyStatus ?? source.policyStatus ?? "NOT_MEASURED";
+  const sourceCompleteness = qualityReport?.completeness ?? source.completeness ?? "UNVERIFIED";
+  const exportLimits = [...(isQuality && Array.isArray(source.limits) ? source.limits : []), ...sanitizeValue(limits)];
+  if (resolved?.reason) exportLimits.push(resolved.reason);
+  let projectionSummary = null;
+  let completeness = sourceCompleteness;
+  if (isQuality) {
+    let report = qualityReport;
+    for (;;) {
+      if (omissions.length && !exportLimits.includes("EXPORT_INPUTS_OMITTED")) exportLimits.push("EXPORT_INPUTS_OMITTED");
+      completeness = resolved?.reason || omissions.length || !report ? "PARTIAL" : sourceCompleteness;
+      const projectionMetadata = sanitizeValue({ executionStatus, policyStatus, completeness,
+        durationMs: source.durationMs ?? null, exclusions: source.exclusions ?? [],
+        limits: exportLimits });
+      const projected = qualityProjectionEntries(report ? { ...report, executionStatus, policyStatus, completeness,
+        contract: projectionMetadata } : null, projectionMetadata);
+      if (total + projected.bytes <= MAX_TOTAL) {
+        for (const [name, data] of projected.files) add(name, data, true);
+        projectionSummary = projected.summary;
+        break;
+      }
+      const removable = [...entries.keys()].reverse().filter((name) => !name.startsWith("audit-export/"));
+      let removed = false;
+      for (const name of removable) {
+        if (total + projected.bytes <= MAX_TOTAL) break;
+        total -= entries.get(name).data.length;
+        entries.delete(name);
+        omissions.push({ path: name, reason: "TOTAL_LIMIT" });
+        removed = true;
+      }
+      if (removed) continue;
+      if (report) {
+        report = null;
+        exportLimits.push("QUALITY_PROJECTION_SIZE_LIMIT");
+      } else {
+        throw new Error("AUDIT_EXPORT_PROJECTION_SIZE_LIMIT");
+      }
+    }
+  }
+  if (isQuality && omissions.length && !exportLimits.includes("EXPORT_INPUTS_OMITTED")) exportLimits.push("EXPORT_INPUTS_OMITTED");
+  const inventory = [...entries].sort(([a], [b]) => a.localeCompare(b)).map(([name, { data, redacted }]) => ({ path: name, bytes: data.length, sha256: digest(data), redacted }));
   const manifest = { schemaVersion: 1, identity, auditedSha: candidate?.sha ?? null, candidate,
     command: sanitizeAuditText(command), args: safeArguments(args), startedAt, durationMs,
     requestedScope: safeMetadata?.requestedScope ?? { arguments: safeArguments(args) },
     analyzedScope: safeMetadata?.analyzedScope ?? { mode: "NATIVE_ENGINE_INPUTS", verification: "UNVERIFIED" },
-    completeness: safeMetadata?.completeness ?? "UNVERIFIED",
-    executionStatus: safeMetadata?.executionStatus ?? "UNVERIFIED",
-    policyStatus: safeMetadata?.policyStatus ?? "NOT_MEASURED", exitCode, metadata: safeMetadata,
+    completeness: isQuality ? completeness : safeMetadata?.completeness ?? "UNVERIFIED",
+    executionStatus: isQuality ? executionStatus : safeMetadata?.executionStatus ?? "UNVERIFIED",
+    policyStatus: isQuality ? policyStatus : safeMetadata?.policyStatus ?? "NOT_MEASURED", exitCode,
+    metadata: isQuality ? { ...safeMetadata, executionStatus, policyStatus, completeness } : safeMetadata,
+    ...(isQuality ? { exportStatus: omissions.length || !projectionSummary?.findingsAvailable ? "PARTIAL" : "COMPLETE",
+      sourceCompleteness } : {}),
     ...(projectionSummary ? { projection: projectionSummary } : {}),
-    files: inventory, omissions, limits };
+    files: inventory, omissions, limits: exportLimits };
   const zip = createQualityIndexZip([...inventory.map(({ path: name }) => ({ name, data: entries.get(name).data })),
     { name: "manifest.json", data: Buffer.from(JSON.stringify(manifest, null, 2)) }]);
   verifyAuditArchive(zip);

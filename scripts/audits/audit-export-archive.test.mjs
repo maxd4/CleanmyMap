@@ -248,3 +248,119 @@ test("JSON exports remain valid when finding text contains quoted credentials", 
   }
   assert.equal(JSON.parse(entries.get("audit-export/findings.json")).length, 1);
 });
+
+test("global exports resolve the final nested consolidation ahead of secondary reports", (t) => {
+  const directory = fixture(t);
+  const secondary = write(directory, "artifacts/quality/complexity--run--report.json", JSON.stringify({
+    findings: [{ id: "secondary" }], producers: [], executionStatus: "PASS", completeness: "COMPLETE",
+  }));
+  const global = write(directory, "artifacts/quality/all--run--report.json", JSON.stringify({
+    qualityOrchestration: { findings: [{ id: "final", file: "a.ts", cause: "RULE", sources: ["complexity"] }],
+      producers: [{ id: "complexity", measurementStatus: "MEASURED" }],
+      executionStatus: "PASS", policyStatus: "FAIL", completeness: "COMPLETE" },
+  }));
+  for (const files of [[global, secondary], [secondary, global]]) {
+    const archive = publish(directory, { identity: "quality-all", args: ["all"], files,
+      metadata: { executionStatus: "PASS", policyStatus: "FAIL", completeness: "COMPLETE" } });
+    const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
+    assert.deepEqual(JSON.parse(entries.get("audit-export/findings.json")).map((f) => f.id), ["final"]);
+    assert.equal(JSON.parse(entries.get("audit-export/producers.json"))[0].id, "complexity");
+    assert.equal(verifyAuditArchive(fs.readFileSync(archive.path)).projection.findingCount, 1);
+  }
+});
+
+test("profile, empty, absent and oversized quality reports retain honest export completeness", (t) => {
+  const directory = fixture(t);
+  const profile = write(directory, "artifacts/quality/profile-code--run--report.json", JSON.stringify({
+    findings: [{ id: "one", file: "a.ts", cause: "RULE", sources: ["complexity"] }],
+    producers: [{ id: "complexity" }], executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE",
+  }));
+  const metadata = { executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE" };
+  const full = publish(directory, { identity: "quality-code", args: ["code"], files: [profile], metadata });
+  assert.equal(verifyAuditArchive(fs.readFileSync(full.path)).projection.findingCount, 1);
+  fs.writeFileSync(profile, JSON.stringify({ findings: [], producers: [], ...metadata }));
+  const empty = publish(directory, { identity: "quality-code", args: ["code"], files: [profile], metadata });
+  assert.equal(verifyAuditArchive(fs.readFileSync(empty.path)).projection.findingsAvailable, true);
+  const absent = publish(directory, { identity: "quality-code", args: ["code"], files: [], metadata });
+  const missing = verifyAuditArchive(fs.readFileSync(absent.path));
+  assert.equal(missing.completeness, "PARTIAL");
+  assert.equal(missing.projection.findingsAvailable, false);
+  assert.ok(missing.limits.includes("QUALITY_REPORT_MISSING"));
+  fs.writeFileSync(profile, JSON.stringify({ findings: [], producers: [], ...metadata }) + " ".repeat(33 * 1024 * 1024));
+  const oversized = publish(directory, { identity: "quality-code", args: ["code"], files: [profile], metadata });
+  const partial = verifyAuditArchive(fs.readFileSync(oversized.path));
+  assert.equal(partial.completeness, "PARTIAL");
+  assert.equal(partial.projection.findingsAvailable, false);
+  assert.ok(partial.limits.includes("QUALITY_REPORT_SIZE_LIMIT"));
+  assert.ok(partial.omissions.some((o) => o.reason === "SIZE_LIMIT"));
+});
+
+test("the explicitly registered report wins and an invalid final report cannot fall back to a producer", (t) => {
+  const directory = fixture(t);
+  const secondary = write(directory, "artifacts/quality/complexity--run--report.json", JSON.stringify({
+    findings: [{ id: "secondary" }], producers: [], executionStatus: "PASS", completeness: "COMPLETE",
+  }));
+  const final = write(directory, "artifacts/quality/profile-code--run--report.json", "{invalid");
+  const archive = publish(directory, { identity: "quality-code", args: ["code"], files: [secondary, final],
+    qualityReport: final, metadata: { executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE" } });
+  const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
+  const manifest = verifyAuditArchive(fs.readFileSync(archive.path));
+  assert.equal(manifest.sourceCompleteness, "COMPLETE");
+  assert.equal(manifest.completeness, "PARTIAL");
+  assert.equal(manifest.exportStatus, "PARTIAL");
+  assert.ok(manifest.limits.includes("QUALITY_REPORT_INVALID"));
+  assert.equal(JSON.parse(entries.get("audit-export/summary.json")).completeness, "PARTIAL");
+  assert.deepEqual(JSON.parse(entries.get("audit-export/findings.json")), []);
+});
+
+test("verification rejects inconsistent projections even when file hashes match", (t) => {
+  const directory = fixture(t);
+  const report = write(directory, "artifacts/quality/profile-code--run--report.json", JSON.stringify({
+    findings: [{ id: "one", cause: "RULE", file: "a.ts", sources: ["complexity"] }],
+    producers: [{ id: "complexity", measurementStatus: "MEASURED" }],
+    executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE",
+  }));
+  const archive = publish(directory, { identity: "quality-code", args: ["code"], files: [report] });
+  for (const [name, replacement] of [
+    ["audit-export/findings.csv", 'id,file\nother,a.ts\n'],
+    ["audit-export/producers.json", "[]"],
+    ["audit-export/summary.json", JSON.stringify({ findingCount: 0, findingsAvailable: true, producers: [] })],
+  ]) {
+    const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
+    const manifest = JSON.parse(entries.get("manifest.json"));
+    const data = Buffer.from(replacement);
+    entries.set(name, data);
+    Object.assign(manifest.files.find((file) => file.path === name), { bytes: data.length, sha256: hash(data) });
+    entries.set("manifest.json", Buffer.from(JSON.stringify(manifest)));
+    const altered = createQualityIndexZip([...entries].map(([entryName, bytes]) => ({ name: entryName, data: bytes })));
+    assert.throws(() => verifyAuditArchive(altered), /COUNT_MISMATCH/);
+  }
+});
+
+test("the command runner preserves the registered final report through a real child", async (t) => {
+  const directory = fixture(t);
+  const inputsModule = new URL("./audit-export-inputs.mjs", import.meta.url).href;
+  const engine = write(directory, "engine.mjs", `
+import fs from "node:fs";
+import path from "node:path";
+import { registerQualityAuditExport } from ${JSON.stringify(inputsModule)};
+const root = path.join(process.cwd(), "artifacts", "quality");
+fs.mkdirSync(root, { recursive: true });
+const save = (name, value) => {
+  const file = path.join(root, name);
+  fs.writeFileSync(file, JSON.stringify(value));
+  return file;
+};
+const all = save("all--run--report.json", { qualityOrchestration: {
+  findings: [{ id: "final", cause: "RULE" }], producers: [], executionStatus: "PASS", policyStatus: "FAIL", completeness: "COMPLETE"
+} });
+const secondary = save("complexity--run--report.json", { findings: [{ id: "secondary" }], producers: [] });
+registerQualityAuditExport({ allPaths: { report: all }, results: [{ paths: { report: secondary } }],
+  orchestration: { contract: { executionStatus: "PASS", policyStatus: "FAIL", completeness: "COMPLETE" } } });
+`);
+  const result = await runAuditCommand({ repositoryRoot: directory, name: "audit:quality",
+    engine: [engine], args: ["all"], env: { ...process.env, CMM_AUDIT_EXPORT: "1" } });
+  const entries = readQualityIndexZipEntries(fs.readFileSync(result.archive.path));
+  assert.deepEqual(JSON.parse(entries.get("audit-export/findings.json")).map((finding) => finding.id), ["final"]);
+  assert.equal(verifyAuditArchive(fs.readFileSync(result.archive.path)).policyStatus, "FAIL");
+});
