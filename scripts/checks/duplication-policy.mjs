@@ -767,9 +767,13 @@ function justificationError(message) {
 function evidenceCoversOccurrence(evidence, occurrence) {
   const normalizedEvidence = evidence.replaceAll("\\", "/");
   const normalizedPath = normalizeOccurrencePath(occurrence.path);
-  const pathMatches = normalizedEvidence.includes(normalizedPath)
-    || DUPLICATION_PATH_PREFIXES.some((prefix) => normalizedEvidence.includes(`${prefix}${normalizedPath}`));
-  return pathMatches;
+  if (normalizedEvidence.includes(normalizedPath)) return true;
+  return DUPLICATION_PATH_PREFIXES.some((prefix) => {
+    if (!normalizedPath.startsWith(prefix)) return false;
+    const relativePath = normalizedPath.slice(prefix.length);
+    return normalizedEvidence.split(/\s+/).some((reference) =>
+      reference === relativePath || reference.startsWith(relativePath + ":"));
+  });
 }
 
 function evidenceCoversCurrentPair(evidence, occurrences) {

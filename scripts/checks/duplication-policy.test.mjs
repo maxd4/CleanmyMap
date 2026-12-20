@@ -1281,3 +1281,29 @@ test("duplication-policy error and edge branches fail closed or classify determi
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("current occurrence evidence accepts paths relative to their scope and rejects different files", () => {
+  const registry = {
+    schemaVersion: 1,
+    justifications: [{
+      scope: "tests",
+      fingerprint: "a1b2c3d4e5f60718",
+      classification: "KEEP_INTENTIONAL",
+      reason: "Independent boundaries.",
+      evidence: "app/server-translation-boundary.test.ts:9-25 et components/client-boundary.test.ts:8-24",
+      reviewedRef: "21c83ff399cb812c1dba18b1f19411b5fc7833e4",
+    }],
+  };
+  const options = {
+    nativeBaselines: NATIVE_BASELINES,
+    currentFingerprintsByScope: { tests: new Set(["a1b2c3d4e5f60718"]) },
+    currentOccurrencesByScope: { tests: [{
+      fingerprint: "a1b2c3d4e5f60718",
+      occurrenceA: { path: "apps/web/src/app/server-translation-boundary.test.ts", startLine: 9, endLine: 25 },
+      occurrenceB: { path: "apps/web/src/components/client-boundary.test.ts", startLine: 8, endLine: 24 },
+    }] },
+  };
+  assert.equal(validateDuplicationJustificationsRegistry(registry, options).keepIntentional, 1);
+  options.currentOccurrencesByScope.tests[0].occurrenceB.path = "apps/web/src/other/client-boundary.test.ts";
+  assert.throws(() => validateDuplicationJustificationsRegistry(registry, options), /CURRENT occurrence pair/);
+});
