@@ -231,7 +231,7 @@ test("strict CLI receives an attributed fix only with related executed tests and
     fs.mkdirSync(path.join(root, "apps/web/scripts"), { recursive: true });
     fs.writeFileSync(path.join(root, ".gitignore"), "artifacts/\n");
     const file = "scripts/checks/target.mjs";
-    const testFile = "scripts/checks/target.integration.test.mjs";
+    const testFile = "scripts/checks/target with space.integration.test.mjs";
     fs.writeFileSync(path.join(root, file), "export const value = () => 0;\n");
     fs.writeFileSync(path.join(root, testFile), "import assert from 'node:assert/strict'; import { value } from './target.mjs'; assert.equal(value(), 1);\n");
     git(["add", "."]);
@@ -240,7 +240,7 @@ test("strict CLI receives an attributed fix only with related executed tests and
     const argv = [process.execPath, "--test", testFile];
     const execution = (artifactPath, sha) => {
       const proof = runWithExecutionEvidence({ repositoryRoot: root, artifactPath, argv });
-      return { status: proof.status, exitCode: proof.exitCode, proofSha: sha, command: argv.join(" "),
+      return { status: proof.status, exitCode: proof.exitCode, proofSha: sha, argv, command: argv.join(" "),
         artifactPath, artifactSha256: proof.artifactSha256 };
     };
     const baseline = execution("artifacts/base.json", base);
@@ -265,6 +265,10 @@ test("strict CLI receives an attributed fix only with related executed tests and
       validateDupProof: () => ({ status: "PASS", proof: { scopes: [] }, proofFile: path.join(root, "artifacts/dup.json") }),
     };
     assert.equal(runReceptionCheck(options).result.verdict, "TERMINÉ");
+    const ambiguousArgv = [process.execPath, "--test", ...testFile.split(" ")];
+    assert.equal(ambiguousArgv.join(" "), argv.join(" "));
+    writeReport({ ...pass, verified: true, baseline: { ...baseline, argv: ambiguousArgv } });
+    assert.ok(runReceptionCheck(options).result.unvalidatedCriticalScenarios.includes("MISSING_DISCRIMINATING_PROOF"));
     writeReport({ ...pass, verified: true, baseline: { ...baseline, artifactSha256: "0".repeat(64) } });
     assert.ok(runReceptionCheck(options).result.unvalidatedCriticalScenarios.includes("MISSING_DISCRIMINATING_PROOF"));
     fs.writeFileSync(report, JSON.stringify({ scenarios: [{ ...pass, status: "NOT_RUN" }], integrationProofs: [pass] }));
@@ -911,7 +915,7 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
       scenarios: [{
         name: "s1",
         status: "PASS",
-        command: scenarioArgv.join(" "),
+        argv: scenarioArgv, command: scenarioArgv.join(" "),
         exitCode: 0,
         proofSha: finalSha,
         artifactPath: "scenario-pass.json",
@@ -1641,7 +1645,7 @@ test("check-reception rejects tampered coverage metrics, incomplete JSCPD_SCOPED
         name: "verified-artifact",
         status: "PASS",
         proofSha: fixedSha,
-        command: fixtureArgv.join(" "),
+        argv: fixtureArgv, command: fixtureArgv.join(" "),
         exitCode: 0,
         artifactPath: artifactRel,
         artifactSha256: sha256(path.join(tmpRepo, artifactRel)),

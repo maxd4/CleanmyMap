@@ -252,7 +252,7 @@ export function runTargetedRuntimeCoverage({ repositoryRoot = root, scope, files
     const argv = executionArguments(executionOptions);
     const result = runWithExecutionEvidence({ repositoryRoot, artifactPath, argv });
     if (result.status !== "PASS") throw new Error("TARGETED_COVERAGE_EXECUTION_FAILED");
-    execution = { artifactPath, artifactSha256: result.artifactSha256, command: argv.join(" ") };
+    execution = { artifactPath, artifactSha256: result.artifactSha256, argv: result.argv, command: argv.join(" ") };
   } else {
     executeTargeted(executionOptions);
   }
@@ -286,8 +286,7 @@ export function validateTargetedRuntimeCoverage({ repositoryRoot, scope, candida
     throw new Error("TARGETED_COVERAGE_PROOF_MISMATCH");
   const reportRoot = resolvePathWithinRoot(repositoryRoot, proof.reportDirectory, { label: "targeted coverage report" });
   const argv = executionArguments({ repositoryRoot, scope, targets, selection: proof.selection, reportRoot, pythonExecutable });
-  if (!proof.execution || proof.execution.command !== argv.join(" ")
-    || !verifyExecutionEvidence(repositoryRoot, proof.execution, candidateSha))
+  if (!proof.execution || !verifyExecutionEvidence(repositoryRoot, proof.execution, candidateSha, { expectedArgv: argv }))
     throw new Error("TARGETED_COVERAGE_EXECUTION_UNVERIFIED");
   const expected = reportPaths(scope);
   if (!Array.isArray(proof.reports) || proof.reports.length !== expected.length

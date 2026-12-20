@@ -629,8 +629,8 @@ export function runReceptionCheck({
     } catch { return false; }
   };
   const verifyDiscriminating = (record, base, candidate) => {
-    if (!base || base === candidate || record.baseline?.command !== record.command
-      || !verifyExecutionEvidence(repositoryRoot, record.baseline, base, { expectedStatus: "FAIL" })) return false;
+    if (!base || base === candidate || !Array.isArray(record.argv)
+      || !verifyExecutionEvidence(repositoryRoot, record.baseline, base, { expectedStatus: "FAIL", expectedArgv: record.argv })) return false;
     try {
       const output = ["stdout", "stderr"].map((stream) => readFileSync(
         resolvePathWithinRoot(repositoryRoot, `${record.baseline.artifactPath}.${stream}`, { label: "baseline output" }), "utf8",

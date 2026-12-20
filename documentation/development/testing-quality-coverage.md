@@ -697,7 +697,12 @@ sortie nul et un artefact de commande vérifiable. Depuis un checkout propre,
 `node scripts/checks/execution-evidence.mjs --artifact artifacts/validation/<run>.json -- <exécutable> [arguments...]`
 exécute la commande sans shell et produit le JSON ainsi que les sorties standard
 et erreur hachées. Le rapport de réception référence le JSON par son chemin et
-son SHA-256 et reprend la commande et le SHA du candidat. Une déclaration de
+son SHA-256 et reprend le vecteur `argv` exact et le SHA du candidat. Le champ
+`command` sert uniquement à l’affichage. La vérification en ligne de commande
+accepte `--argv-json <tableau JSON>`. Une référence historique dépourvue de
+`argv` reste vérifiable si le consommateur fournit indépendamment le vecteur
+attendu et qu’il correspond exactement à celui de la preuve V1. Le texte seul
+ne permet pas de retrouver les limites des arguments. Une déclaration de
 commande ou un JSON de statut seul ne constitue pas une preuve d’exécution.
 Les empreintes contrôlent la cohérence des fichiers fournis et ne constituent
 pas une attestation cryptographique de leur auteur.

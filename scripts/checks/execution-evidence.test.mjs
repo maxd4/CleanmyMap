@@ -20,9 +20,15 @@ test("execution evidence requires the candidate, executed command, successful ex
     const sha = git("rev-parse", "HEAD");
     const argv = [process.execPath, "-e", "process.stdout.write('observed')"];
     const result = runWithExecutionEvidence({ repositoryRoot: root, artifactPath: "artifacts/pass.json", argv });
-    const record = { command: argv.join(" "), artifactPath: "artifacts/pass.json", artifactSha256: result.artifactSha256 };
+    const record = { argv, command: argv.join(" "), artifactPath: "artifacts/pass.json", artifactSha256: result.artifactSha256 };
     assert.equal(verifyExecutionEvidence(root, record, sha), true);
-    assert.equal(verifyExecutionEvidence(root, { ...record, command: "node --test" }, sha), false);
+    assert.equal(verifyExecutionEvidence(root, { ...record, argv: ["node", "--test"] }, sha), false);
+    const legacy = { command: record.command, artifactPath: record.artifactPath, artifactSha256: record.artifactSha256 };
+    assert.equal(verifyExecutionEvidence(root, legacy, sha), false);
+    assert.equal(verifyExecutionEvidence(root, legacy, sha, { expectedArgv: argv }), true);
+    assert.equal(verifyExecutionEvidence(root, legacy, sha, { expectedArgv: ["other"] }), false);
+    assert.equal(verifyExecutionEvidence(root, record, sha, { expectedArgv: ["other"] }), false);
+    assert.equal(verifyExecutionEvidence(root, { ...record, argv: [process.execPath, "-e", "changed"] }, sha), false);
     assert.equal(verifyExecutionEvidence(root, record, null), false);
     assert.equal(verifyExecutionEvidence(root, record, "f".repeat(40)), false);
     const file = path.join(root, record.artifactPath);
@@ -54,8 +60,8 @@ test("execution evidence requires the candidate, executed command, successful ex
     assert.equal(cliPass.status, 0, cliPass.stderr);
     assert.equal(JSON.parse(cliPass.stdout).candidateSha, sha);
     const cliResult = JSON.parse(cliPass.stdout);
-    const cliCommand = [process.execPath, "-e", "process.stdout.write('cli')"].join(" ");
-    const verifyArgs = ["--verify", "artifacts/cli.json", "--sha", sha, "--digest", cliResult.artifactSha256, "--command", cliCommand];
+    const cliArgv = [process.execPath, "-e", "process.stdout.write('cli')"];
+    const verifyArgs = ["--verify", "artifacts/cli.json", "--sha", sha, "--digest", cliResult.artifactSha256, "--argv-json", JSON.stringify(cliArgv)];
     assert.equal(invoke(...verifyArgs).status, 0);
     assert.equal(invoke(...verifyArgs.slice(0, -1), "different command").status, 1);
     assert.notEqual(invoke("--verify", "artifacts/cli.json").status, 0);
@@ -63,6 +69,14 @@ test("execution evidence requires the candidate, executed command, successful ex
     assert.equal(cliFail.status, 1);
     assert.equal(JSON.parse(cliFail.stdout).exitCode, 2);
     assert.notEqual(invoke("--invalid").status, 0);
+    const spaced = [process.execPath, "-e", "process.stdout.write('ok')", 'C:\\Program Files\\a"b', "two words", ""];
+    const collision = [process.execPath, "-e", "process.stdout.write('ok')", 'C:\\Program Files\\a"b', "two", "words", ""];
+    assert.equal(spaced.join(" "), collision.join(" "));
+    const spacedProof = runWithExecutionEvidence({ repositoryRoot: root, artifactPath: "artifacts/spaced.json", argv: spaced });
+    const spacedRecord = { argv: spaced, artifactPath: "artifacts/spaced.json", artifactSha256: spacedProof.artifactSha256 };
+    assert.equal(verifyExecutionEvidence(root, spacedRecord, sha), true);
+    assert.equal(verifyExecutionEvidence(root, { ...spacedRecord, argv: collision }, sha), false);
+    assert.equal(verifyExecutionEvidence(root, { ...spacedRecord, argv: ["different-executable", ...spaced.slice(1)] }, sha), false);
     fs.writeFileSync(path.join(root, "dirty.txt"), "dirty");
     assert.throws(() => runWithExecutionEvidence({ repositoryRoot: root, artifactPath: "artifacts/dirty.json", argv }), /clean candidate/);
   } finally {
