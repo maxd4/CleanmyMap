@@ -118,6 +118,18 @@ describe("reconciled collection distribution readers", () => {
     expect(result.butts).toMatchObject({ historical: 40, assigned: 40, mobilized: 10, available: 30, known: 1, unknown: 1 });
   });
 
+  it("returns only the beneficiary's known mass breakdown for personal and organization balances", async () => {
+    const view = { source: sourceKnown, revision: "a".repeat(32), organizationRole: "organizer",
+      projection: projectCollectionDistribution(sourceKnown),
+      massDistribution: { "personal:p1": { "material:plastic": 30_000_000 },
+        ["org:" + org]: { "material:glass": 70_000_000 }, "personal:p2": { "material:paper_cardboard": 5_000_000 } } };
+    const metric = { assigned: 30, mobilized: 0, available: 30, known: 1, unknown: 0 };
+    mocks.reconcile.mockResolvedValue({ ids: [action1], views: [view], metrics: { wasteKg: metric, butts: metric } });
+    expect((await readPersonalCollectionDistribution("member")).assignedMasses).toEqual({ "material:plastic": 30_000_000 });
+    expect((await readOrganizationCollectionDistribution("manager", org)).assignedMasses).toEqual({ "material:glass": 70_000_000 });
+    expect((await readPersonalCollectionDistribution("unrelated")).assignedMasses).toBeNull();
+  });
+
   it("projects organization effective, mobilized, and available from a single reconciled state", async () => {
     mocks.reconcile.mockResolvedValue({
       ids: [action1],
