@@ -113,6 +113,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   try {
     const result = await runAuditCommand({ name, args });
     if (result.archive) console.error(`AUDIT_EXPORT: ${result.archive.path} (${result.archive.bytes} bytes, SHA-256 ${result.archive.sha256})`);
+    for (const entry of result.archive?.replacedArchives ?? []) console.error(`AUDIT_EXPORT_REPLACED: ${entry.path} (${entry.bytes} bytes, SHA-256 ${entry.sha256})`);
     process.exitCode = result.exitCode;
   } catch (error) { console.error(`AUDIT_EXPORT_FAILED: ${error.message}`); process.exitCode = 1; }
 }

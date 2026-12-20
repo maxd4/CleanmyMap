@@ -5,6 +5,7 @@ import { withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { assertSafeDirectoryRoot, readFileNoFollowSync, resolvePathWithinRoot, unlinkIfUnchangedSync } from "../ci/safe-paths.mjs";
 import { createQualityIndexZip, readQualityIndexZipEntries } from "../reports/quality-index-zip.mjs";
 import { qualityExportProjection } from "./quality-export-projection.mjs";
+import { qualityExportSelection, qualitySelectionDigest } from "./audit-command-registry.mjs";
 
 const MAX_FILE = 32 * 1024 * 1024;
 const MAX_TOTAL = 96 * 1024 * 1024;
@@ -234,6 +235,11 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
     entries.set(name, { data, redacted: sanitized !== original });
   }
   const isQuality = identity.startsWith("quality-");
+  const selection = isQuality ? qualityExportSelection(args) : null;
+  // Whole-repository and runtime-only exports are retained independently.
+  const scopedSelection = selection && (selection.directories.length || selection.files.length || selection.emptyFiles
+    || selection.changed || selection.baseRef) && !selection.directories.includes(".") ? selection : null;
+  const selectionDigest = qualitySelectionDigest(scopedSelection);
   const resolved = isQuality ? resolveQualityReport({ root, args, files, qualityReport: selectedQualityReport }) : null;
   const qualityReport = resolved?.report ?? null;
   appendAuditInputs({ root, files, add, omissions });
@@ -295,6 +301,7 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
     executionStatus: isQuality ? executionStatus : safeMetadata?.executionStatus ?? "UNVERIFIED",
     policyStatus: isQuality ? policyStatus : safeMetadata?.policyStatus ?? "NOT_MEASURED", exitCode,
     metadata: isQuality ? { ...safeMetadata, executionStatus, policyStatus, completeness } : safeMetadata,
+    ...(selectionDigest ? { qualitySelectionSha256: selectionDigest } : {}),
     ...(isQuality ? { exportStatus: omissions.length || !projectionSummary?.findingsAvailable ? "PARTIAL" : "COMPLETE",
       sourceCompleteness } : {}),
     ...(projectionSummary ? { projection: projectionSummary } : {}),
@@ -305,6 +312,7 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
   const target = path.join(latest, `${identity}.zip`);
   const temporary = path.join(latest, `.${identity}.${process.pid}.${randomUUID()}.tmp`);
   let cleanupError;
+  const replacedArchives = [];
   try {
     withArtifactLifecycleLock(root, () => removeAbandonedArchives(latest, identity));
     fs.writeFileSync(temporary, zip, { flag: "wx", mode: 0o600 });
@@ -312,14 +320,44 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
     verifyAuditArchive(stored);
     if (digest(stored) !== digest(zip)) throw new Error("AUDIT_EXPORT_WRITE_MISMATCH");
     withArtifactLifecycleLock(root, () => {
-      try { const stat = fs.lstatSync(target); if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("AUDIT_EXPORT_TARGET_UNSAFE"); }
+      try {
+        const stat = fs.lstatSync(target);
+        if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("AUDIT_EXPORT_TARGET_UNSAFE");
+        if (selectionDigest) {
+          const previous = readFileNoFollowSync(target, { maxBytes: MAX_TOTAL + 2 * 1024 * 1024, label: "previous audit export" }).bytes;
+          const old = verifyAuditArchive(previous);
+          if (old.identity !== identity || qualitySelectionDigest(qualityExportSelection(old.args ?? [])) !== selectionDigest) throw new Error("AUDIT_EXPORT_SELECTION_COLLISION");
+          if (manifest.exportStatus !== "COMPLETE" || !manifest.projection?.findingsAvailable || manifest.executionStatus !== "PASS") {
+            throw new Error("AUDIT_EXPORT_REPLACEMENT_UNVERIFIED");
+          }
+          replacedArchives.push({ path: target, bytes: previous.length, sha256: digest(previous) });
+        }
+      }
       catch (error) { if (error.code !== "ENOENT") throw error; }
       fs.renameSync(temporary, target);
+      // Older versions hashed raw arguments. Inspect verified manifests to
+      // retire only equivalent scoped exports after the new ZIP is durable.
+      if (selectionDigest && manifest.exportStatus === "COMPLETE" && manifest.projection?.findingsAvailable && manifest.executionStatus === "PASS") {
+        for (const name of fs.readdirSync(latest)) {
+          if (name === `${identity}.zip` || !/^quality-[a-z0-9-]+\.zip$/.test(name)) continue;
+          const file = path.join(latest, name);
+          try {
+            const stat = fs.lstatSync(file);
+            if (!stat.isFile() || stat.isSymbolicLink()) continue;
+            const bytes = readFileNoFollowSync(file, { maxBytes: MAX_TOTAL + 2 * 1024 * 1024, label: "previous audit export" }).bytes;
+            const old = verifyAuditArchive(bytes);
+            if (old.identity !== name.slice(0, -4) || qualitySelectionDigest(qualityExportSelection(old.args ?? [])) !== selectionDigest) continue;
+            if (unlinkIfUnchangedSync(file, stat, { expectedBytes: bytes, label: "equivalent audit export" })) {
+              replacedArchives.push({ path: file, bytes: bytes.length, sha256: digest(bytes) });
+            }
+          } catch { /* Unverified or concurrently changed archives are preserved. */ }
+        }
+      }
     });
   } finally {
     try { fs.unlinkSync(temporary); }
     catch (error) { if (error.code !== "ENOENT") cleanupError = error; }
   }
   if (cleanupError) throw cleanupError;
-  return { path: target, bytes: zip.length, sha256: digest(zip), manifest };
+  return { path: target, bytes: zip.length, sha256: digest(zip), manifest, replacedArchives };
 }

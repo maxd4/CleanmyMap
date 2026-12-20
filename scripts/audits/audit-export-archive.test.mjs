@@ -50,6 +50,42 @@ test("canonical commands use the common runner and scope identities stay separat
   assert.equal(auditExportEnabled({ CMM_AUDIT_EXPORT: "1", CMM_AUDIT_EXPORT_CHILD: "1" }, []), false);
 });
 
+test("quality export rotation uses normalized requested selections and preserves unrelated or invalid archives", (t) => {
+  const directory = fixture(t);
+  const a = ["all", "--dir=scripts/audits", "--dir=apps/mobile/src", "--files=scripts/extra.mjs"];
+  const b = ["all", "--files=scripts/extra.mjs", "--dir=apps\\mobile\\src", "--dir=scripts/audits/nested", "--dir=scripts/audits", "--measure", "--strict"];
+  const identity = auditExportIdentity("audit:quality", a);
+  assert.equal(identity, auditExportIdentity("audit:quality", b));
+  assert.notEqual(identity, auditExportIdentity("audit:quality", ["all", "--dir=scripts/other"]));
+  assert.notEqual(identity, auditExportIdentity("audit:quality", ["code", ...a.slice(1)]));
+  const report = write(directory, "artifacts/quality/profile-all--run--report.json", JSON.stringify({
+    findings: [], producers: [], executionStatus: "PASS", policyStatus: "FAIL", completeness: "PARTIAL",
+  }));
+  const options = { identity, args: a, files: [report] };
+  const global = publish(directory, { identity: "quality-all-legacyglobal", args: ["all", "--measure"], files: [report] });
+  const other = publish(directory, { identity: "quality-all-legacyother", args: ["all", "--dir=scripts/other"], files: [report] });
+  const first = publish(directory, options);
+  const entries = readQualityIndexZipEntries(fs.readFileSync(first.path));
+  const legacyIdentity = "quality-all-legacyone";
+  const legacyManifest = JSON.parse(entries.get("manifest.json"));
+  legacyManifest.identity = legacyIdentity;
+  entries.set("manifest.json", Buffer.from(JSON.stringify(legacyManifest)));
+  const legacyPath = path.join(path.dirname(first.path), `${legacyIdentity}.zip`);
+  fs.writeFileSync(legacyPath, createQualityIndexZip([...entries].map(([name, data]) => ({ name, data }))));
+  const corrupt = write(directory, "artifacts/audit-exports/latest/quality-all-corrupt.zip", "broken");
+  const before = fs.readFileSync(first.path);
+  fs.writeFileSync(report, JSON.stringify({ findings: [], producers: [], executionStatus: "FAIL", policyStatus: "NOT_MEASURED", completeness: "PARTIAL" }));
+  assert.throws(() => publish(directory, { ...options, args: b }), /REPLACEMENT_UNVERIFIED/);
+  assert.deepEqual(fs.readFileSync(first.path), before);
+  assert.ok(fs.existsSync(legacyPath));
+  fs.writeFileSync(report, JSON.stringify({ findings: [], producers: [], executionStatus: "PASS", policyStatus: "FAIL", completeness: "PARTIAL" }));
+  const next = publish(directory, { ...options, args: b });
+  assert.deepEqual(next.replacedArchives.map((entry) => path.basename(entry.path)).sort(), [path.basename(first.path), path.basename(legacyPath)].sort());
+  assert.equal(fs.existsSync(legacyPath), false);
+  assert.ok(fs.existsSync(global.path) && fs.existsSync(other.path) && fs.existsSync(corrupt));
+  assert.equal(verifyAuditArchive(fs.readFileSync(next.path)).qualitySelectionSha256.length, 64);
+});
+
 test("verified replacement retains the latest failed result and leaves other identities and proofs intact", (t) => {
   const directory = fixture(t);
   const proof = write(directory, "artifacts/validation/protected.json", '{"proof":true}');

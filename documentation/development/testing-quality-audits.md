@@ -64,6 +64,16 @@ En cas d’erreur d’export, la commande retourne un échec et conserve
 l’archive précédente. Le message `AUDIT_EXPORT` fournit le chemin absolu,
 la taille et le SHA-256 à reporter dans le bilan.
 
+Les exports qualité ciblés identifient le profil et les sélecteurs demandés
+normalisés. L’ordre, les doublons, les dossiers imbriqués et les options de
+présentation ou de mesure ne modifient pas cette identité. Le corpus global
+utilisé par un producteur reste distinct de la sélection demandée. Après
+vérification du nouveau ZIP et de son exécution, les archives équivalentes
+vérifiables sont remplacées, y compris les anciens noms. Les archives globales,
+les autres sélections et les archives illisibles sont conservées. Un verdict de
+politique `FAIL` peut être exporté et remplacer son équivalent si l’exécution
+et l’export sont valides. `AUDIT_EXPORT_REPLACED` indique les archives retirées.
+
 ### QUALITY-03 — réception des audits
 
 Pour les audits demandés dans ce chantier, utiliser les commandes npm
