@@ -77,6 +77,10 @@ test("Node coverage retains every selected file in one bounded, isolated c8 exec
   assert.ok(command.args.includes("--test"));
   assert.ok(command.args.includes("--test-concurrency=3"));
   assert.deepEqual(command.args.slice(-tests.length), tests);
+  const slow = "scripts/checks/reception-gate.test.mjs";
+  const scheduled = targetedCoverageCommand({ scope: "node", files: ["scripts/a.mjs"],
+    selection: { tests: [...tests, slow] }, reportRoot: "reports" }).args.slice(-tests.length - 1);
+  assert.deepEqual(scheduled, [slow, ...tests]);
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-node-timeout-"));
   try {
     assert.throws(() => executeTargeted({ repositoryRoot: root, scope: "node", targets: ["scripts/a.mjs"],

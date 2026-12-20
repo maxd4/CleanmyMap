@@ -61,6 +61,8 @@ avec au plus trois fichiers exécutés simultanément. L'isolation par fichier,
 le budget de 120 secondes, la détection de sélection incomplète et la vérification
 du candidat propre restent applicables. Un timeout ou un test en échec invalide
 la preuve.
+Les suites longues identifiées par mesure démarrent en premier pour réduire
+l'attente en fin de campagne. La sélection des suites reste inchangée.
 
 ### Objectifs Web (`COVERAGE_RISK_FAMILIES`)
 

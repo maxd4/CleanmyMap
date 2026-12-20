@@ -18,6 +18,18 @@ const normalize = (value) => value.replaceAll("\\", "/");
 // Node still isolates each test file in its own process. Bound the number of
 // simultaneous files while keeping a single c8 process and V8 output directory.
 const NODE_TEST_CONCURRENCY = 3;
+// Start the measured long-running files first to avoid leaving them at the tail
+// of the run. Selection remains unchanged and Node isolates each file.
+const NODE_LONG_RUNNING_TESTS = [
+  "scripts/ci/duplication-publication.test.mjs",
+  "scripts/checks/reception-gate.test.mjs",
+  "scripts/ci/playwright-compact-diagnostics.test.mjs",
+];
+
+function scheduleNodeTests(tests) {
+  return [...NODE_LONG_RUNNING_TESTS.filter((file) => tests.includes(file)),
+    ...tests.filter((file) => !NODE_LONG_RUNNING_TESTS.includes(file))];
+}
 const git = (repositoryRoot, args) => execFileSync(gitExecutable(), args, {
   cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
 }).trim();
@@ -117,7 +129,7 @@ export function targetedCoverageCommand({ repositoryRoot = root, scope, files, s
       ...targets.flatMap((file) => ["--src", path.posix.dirname(file), "--include", file]),
       `--temp-directory=${path.join(reportRoot, "v8")}`,
       "--reporter=lcov", "--reporter=json-summary", `--reports-dir=${path.join(reportRoot, "scripts/coverage")}`,
-      process.execPath, "--test", `--test-concurrency=${NODE_TEST_CONCURRENCY}`, ...selection.tests] };
+      process.execPath, "--test", `--test-concurrency=${NODE_TEST_CONCURRENCY}`, ...scheduleNodeTests(selection.tests)] };
   }
   if (scope === "mobile") {
     const vitest = path.join(path.dirname(require.resolve("vitest/package.json")), "vitest.mjs");
