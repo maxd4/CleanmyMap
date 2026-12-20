@@ -229,6 +229,7 @@ export type ActionParticipantImpactSnapshot = {
 export async function loadActionParticipantImpactSnapshot(
   supabase: SupabaseClient,
   actionId: string,
+  options: { strict?: boolean } = {},
 ): Promise<ActionParticipantImpactSnapshot> {
   let action: ActionPreviewRow | null;
   try {
@@ -262,6 +263,7 @@ export async function loadActionParticipantImpactSnapshot(
     supabase,
     new Map([[action.id, action]]),
     [action.id],
+    options,
   );
   const availableProjection = projection.readStatus === "success";
   return {

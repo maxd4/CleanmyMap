@@ -54,6 +54,25 @@ const confirmedParticipant = {
   participation_status: "confirmed",
 };
 
+describe("strict collection snapshot", () => {
+  it("rejects an unverified participant count before exposing attribution totals", async () => {
+    const supabase = createSupabaseMock({
+      participantResult: { data: [confirmedParticipant], count: null, error: null },
+    });
+    await expect(loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true }))
+      .rejects.toThrow("tronquée");
+  });
+
+  it("accepts a complete participant count", async () => {
+    const supabase = createSupabaseMock({
+      participantResult: { data: [confirmedParticipant], count: 1, error: null },
+    });
+    const snapshot = await loadActionParticipantImpactSnapshot(supabase, "action-1", { strict: true });
+    expect(snapshot.available).toBe(true);
+    expect(snapshot.attributions.has("user-1")).toBe(true);
+  });
+});
+
 function createConfirmedImpactReadMock(params: {
   first: { data: unknown[]; count: number | null };
   second: { data: unknown[]; count: number | null };

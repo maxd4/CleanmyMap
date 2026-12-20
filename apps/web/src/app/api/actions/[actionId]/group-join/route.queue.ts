@@ -111,7 +111,7 @@ export async function handleGroupJoinQueue(
         actionResult.action_phase === "post_action_complete" &&
         extractActionMetadataFromNotes(actionResult.notes).wasteBreakdown?.collectionDeclaration) {
       try {
-        const snapshot = await loadActionParticipantImpactSnapshot(supabase, trimmedActionId);
+        const snapshot = await loadActionParticipantImpactSnapshot(supabase, trimmedActionId, { strict: true });
         if (snapshot.available) collectionAttributions = summarizeCollectionAttributions([...snapshot.attributions.values()]);
       } catch {
         console.warn("[group-join] collection attribution summary unavailable");
