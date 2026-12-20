@@ -1182,6 +1182,27 @@ export async function runQualityAudit(mode, {
 
 // Profiles share the same producer results as the legacy artifact writer.
 // The latter remains responsible for the established all/index file format.
+export function persistQualityCheckpoint({ root, sha, runId, mode, options, results, reason }) {
+  const paths = createAuditPaths({ root, auditedHead: sha, audit: QUALITY_PROFILES.includes(mode) ? `profile-${mode}` : mode, runId: `${runId}-checkpoint` });
+  const manifest = { schemaVersion: 1, kind: "quality-producer-checkpoint", auditedHead: sha, runId,
+    profile: mode, selectors: options, reason, status: "PARTIAL" };
+  writeAuditArtifactFiles({ paths, manifest, report: serialize({ ...manifest, results: [...results] }),
+    summary: `# Quality checkpoint\n\n${reason}\n` });
+  registerQualityAuditExport({ paths, status: "FAIL", orchestration: { contract: {
+    requestedScope: { profile: mode, ...options }, analyzedScope: { sha, producers: [...results.keys()] },
+    executionStatus: "FAIL", policyStatus: "NOT_MEASURED", completeness: "PARTIAL", limits: [reason],
+  } } });
+  return paths;
+}
+
+export function consolidateQualityCheckpoint(checkpoint, { sha, options, mode, requested }) {
+  if (checkpoint?.kind !== "quality-producer-checkpoint" || checkpoint.auditedHead !== sha
+    || checkpoint.profile !== mode || JSON.stringify(checkpoint.selectors) !== JSON.stringify(options)
+    || !Array.isArray(checkpoint.results)) throw new Error("INCOMPATIBLE_QUALITY_CHECKPOINT");
+  return consolidateQualityResults(new Map(checkpoint.results), requested,
+    new Map(checkpoint.results).get("inventory")?.selection);
+}
+
 export async function runQualityProfile(mode, {
   root = REPOSITORY_ROOT,
   options = parseQualitySelectors([], mode),
@@ -1291,6 +1312,19 @@ export async function runQualityProfile(mode, {
       result.reason = "APPLICABLE_FILES_NOT_MEASURED";
     }
   }
+  let checkpointPaths = null;
+  const checkpoint = (reason) => checkpointPaths ??= persistQualityCheckpoint({
+    root, sha: start.auditedHead, runId, mode, options, results, reason,
+  });
+  if ([...results.values()].some((result) => result.executionStatus === "FAIL")) checkpoint("PRODUCER_FAILED");
+  let consolidated;
+  try {
+    consolidated = consolidateQualityResults(results, plan.requested, results.get("inventory")?.selection);
+  } catch (error) {
+    checkpoint("CONSOLIDATION_FAILED");
+    throw error;
+  }
+  if (consolidated.diagnostics.length) checkpoint("INVALID_FINDING_CONTRACT");
   const orchestration = {
     schemaVersion: 1,
     profile: mode,
@@ -1298,7 +1332,8 @@ export async function runQualityProfile(mode, {
     runId,
     selectors: options,
     selection: results.get("inventory")?.selection ?? null,
-    ...consolidateQualityResults(results, plan.requested, results.get("inventory")?.selection),
+    ...consolidated,
+    ...(checkpointPaths ? { checkpointPaths } : {}),
   };
   const candidateChanged = candidate && (candidate.sha !== start.auditedHead || snapshot().auditedHead !== start.auditedHead);
   if (candidateChanged) {

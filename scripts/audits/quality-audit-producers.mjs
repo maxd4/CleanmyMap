@@ -363,13 +363,36 @@ function producerFindings(id, result) {
   return [];
 }
 
-function findingPathList(value) {
-  return Array.isArray(value) ? value.filter((entry) => typeof entry === "string" && entry.length > 0) : [];
+function findingLocations(finding, id, diagnostics) {
+  const paths = [];
+  const add = (value, field) => {
+    if (value == null) return;
+    if (typeof value === "string" && value.length) paths.push(value);
+    else diagnostics.push({ producer: id, field, reason: "INVALID_FINDING_PATH" });
+  };
+  for (const field of ["file", "path", "fileB", "from", "to"]) add(finding[field], field);
+  for (const field of ["occurrenceA", "occurrenceB"]) {
+    if (finding[field] != null) add(finding[field].path, field + ".path");
+  }
+  for (const field of ["files", "paths"]) {
+    const value = finding[field];
+    if (value == null) continue;
+    if (id === "structure" && field === "files" && !Array.isArray(value)
+      && typeof value === "object" && ["direct", "recursive", "inventoryDirect", "inventoryRecursive"]
+        .every((key) => Number.isFinite(value[key]) && value[key] >= 0)) continue;
+    if (!Array.isArray(value)) {
+      diagnostics.push({ producer: id, field, reason: "INVALID_FINDING_PATH_LIST" });
+      continue;
+    }
+    for (const entry of value) add(entry, field);
+  }
+  return [...new Set(paths)];
 }
 
 export function consolidateQualityResults(results, requested, selection = null) {
   const findings = new Map();
   const producers = [];
+  const diagnostics = [];
   for (const [id, result] of results) {
     const measurementStatus = qualityMeasurementStatus(result);
     const executionStatus = result.executionStatus ?? "PASS";
@@ -377,9 +400,13 @@ export function consolidateQualityResults(results, requested, selection = null) 
       ...(result.incompleteDependencies?.length ? { incompleteDependencies: result.incompleteDependencies } : {}),
       ...(result.diagnostics?.length ? { diagnostics: result.diagnostics } : {}), ...(result.error ? { error: result.error } : {}) });
     for (const raw of producerFindings(id, result)) {
+      if (raw === null || (typeof raw !== "object" && typeof raw !== "string") || Array.isArray(raw)) {
+        diagnostics.push({ producer: id, reason: "INVALID_FINDING" });
+        continue;
+      }
       const finding = typeof raw === "string" ? { message: raw } : raw;
       const file = finding.file ?? finding.path ?? finding.fileB ?? finding.occurrenceA?.path ?? null;
-      const relatedFiles = [file, ...findingPathList(finding.files), ...findingPathList(finding.paths), finding.occurrenceB?.path].filter(Boolean);
+      const relatedFiles = findingLocations(finding, id, diagnostics);
       if (selection?.targeted && relatedFiles.length && !relatedFiles.some((path) => selection.files.includes(path))) continue;
       const cause = finding.fingerprint ?? finding.hash ?? finding.rule ?? finding.code ?? null;
       const location = finding.line ?? finding.startLine ?? null;
@@ -394,10 +421,11 @@ export function consolidateQualityResults(results, requested, selection = null) 
   const relevant = producers.filter((entry) => requested.includes(entry.id));
   const missing = requested.filter((id) => !results.has(id));
   return {
-    completeness: missing.length === 0 && relevant.every((entry) => entry.executionStatus !== "FAIL" && isCompleteQualityMeasurement(entry.measurementStatus)) ? "COMPLETE" : "PARTIAL",
-    executionStatus: producers.some((entry) => entry.executionStatus === "FAIL") ? "FAIL" : "PASS",
+    completeness: diagnostics.length === 0 && missing.length === 0 && relevant.every((entry) => entry.executionStatus !== "FAIL" && isCompleteQualityMeasurement(entry.measurementStatus)) ? "COMPLETE" : "PARTIAL",
+    executionStatus: diagnostics.length || producers.some((entry) => entry.executionStatus === "FAIL") ? "FAIL" : "PASS",
     policyStatus: relevant.some((entry) => entry.policyStatus === "FAIL") ? "FAIL" : missing.length || relevant.some((entry) => !isCompleteQualityMeasurement(entry.measurementStatus)) ? "NOT_MEASURED" : relevant.some((entry) => entry.policyStatus === "PASS_WITH_GRACE") ? "PASS_WITH_GRACE" : "PASS",
     producers,
+    diagnostics,
     findings: [...findings.values()],
   };
 }

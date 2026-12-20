@@ -831,6 +831,18 @@ Le bootstrap CI lit le commutateur canonique dans
 `scripts/checks/coverage-enforcement-state.mjs`, module autonome importable avant
 l'installation des dépendances. La politique de couverture le réexporte.
 
+## Consolidation et reprise des preuves
+
+La consolidation conserve les findings natifs et leurs localisations
+(`file`, `path`, `fileB`, `from`, `to`, occurrences et listes de chemins).
+Les compteurs `structure.files` restent des mesures. Une liste malformée
+produit un diagnostic et une réception partielle.
+
+En cas d’échec de producteur ou de consolidation, un checkpoint local conserve
+les résultats sous `artifacts/quality-audits/<SHA>/`. La consolidation de reprise
+vérifie le SHA, le profil et les sélecteurs du checkpoint. Les preuves restent
+soumises aux règles de rétention des artefacts qualité.
+
 ## Réception QUALITY-03 du 20 décembre 2026
 
 Le candidat audité est `bb93bfc70794e31739889ce2b55a826f6a218ae0`. Le profil

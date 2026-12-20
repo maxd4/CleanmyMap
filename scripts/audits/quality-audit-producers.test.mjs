@@ -15,12 +15,13 @@ import {
   runSelectedQualityAnalysis,
   selectQualityFiles,
 } from "./quality-audit-producers.mjs";
-import { captureRepositorySnapshot, runQualityProfile } from "./run-quality-audit.mjs";
+import { captureRepositorySnapshot, runQualityProfile, persistQualityCheckpoint, consolidateQualityCheckpoint } from "./run-quality-audit.mjs";
 import { QUALITY_CATALOG, planQualityAudit } from "./quality-audit-catalog.mjs";
 import { runTopHeavyPolicy } from "../checks/check-top-heavy-files.mjs";
 import { buildArchitectureImportGraph } from "../reports/generate-architecture-import-graph.mjs";
 import { analyzeQualityStructure } from "../reports/quality-structure.mjs";
 import { buildFolderMeasures } from "../reports/architecture-audit.mjs";
+import { exportAuditArchive, verifyAuditArchive } from "./audit-export-archive.mjs";
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-producers-"));
@@ -214,6 +215,28 @@ test("consolidation preserves structure counters and projects only string paths"
   assert.ok(selected.findings.some((entry) => entry.file === folder));
   assert.deepEqual(selected.findings.filter((entry) => entry.sources.includes("other")).map((entry) => entry.file),
     ["b.ts", "c.ts", "selected.ts", "g.ts"]);
+});
+
+test("malformed findings remain visible and checkpoints reject incompatible scopes", (t) => {
+  const { root, sha } = fixture(t);
+  const options = parseQualitySelectors([], "architecture");
+  const results = new Map([["architecture-boundary", { status: "PASS", measurementStatus: "MEASURED",
+    findings: [{ from: "a.ts", to: "b.ts", rule: "BOUNDARY", severity: "high" },
+      { file: "bad.ts", files: "not-an-array" }, null] }]]);
+  const paths = persistQualityCheckpoint({ root, sha, runId: "test-run", mode: "architecture", options, results, reason: "CONSOLIDATION_FAILED" });
+  const checkpoint = JSON.parse(fs.readFileSync(paths.report, "utf8"));
+  const archive = exportAuditArchive({ root, identity: "quality-architecture", command: "audit:quality",
+    args: ["architecture"], candidate: { sha }, startedAt: new Date().toISOString(), durationMs: 1,
+    exitCode: 1, files: [paths.report, paths.manifest, paths.summary],
+    metadata: { completeness: "PARTIAL" } });
+  assert.equal(verifyAuditArchive(fs.readFileSync(archive.path)).completeness, "PARTIAL");
+  const report = consolidateQualityCheckpoint(checkpoint, { sha, options, mode: "architecture", requested: ["architecture-boundary"] });
+  assert.equal(report.executionStatus, "FAIL");
+  assert.equal(report.completeness, "PARTIAL");
+  assert.equal(report.diagnostics.length, 2);
+  assert.ok(report.findings.some(({ finding }) => finding.from === "a.ts" && finding.to === "b.ts" && finding.severity === "high"));
+  assert.throws(() => consolidateQualityCheckpoint(checkpoint, { sha: "b".repeat(40), options, mode: "architecture", requested: [] }), /INCOMPATIBLE/);
+  assert.throws(() => consolidateQualityCheckpoint(checkpoint, { sha, options: { ...options, scope: "web" }, mode: "architecture", requested: [] }), /INCOMPATIBLE/);
 });
 
 test("consolidation retains provenance, filters scope and distinguishes execution and policy", () => {
