@@ -380,6 +380,7 @@ async function main() {
     writeQualityEvidence({
       gate: "dead-code",
       scope,
+      fileKey: scope === "all" ? "dead-code" : `dead-code-${scope}`,
       candidateSha: resolveCandidateSha(repositoryRoot),
       status: blocking ? "FAIL" : "PASS",
       metrics: {

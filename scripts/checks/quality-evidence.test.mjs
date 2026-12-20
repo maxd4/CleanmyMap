@@ -20,6 +20,19 @@ const SUMMARY_SCRIPT = path.join(REPOSITORY_ROOT, "scripts", "ci", "write-qualit
 const CURRENT_SHA = execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPOSITORY_ROOT, encoding: "utf8" }).trim();
 const QUALITY_GATES = ["dead-code", "complexity", "duplication-runtime", "duplication-tests", "duplication-fixtures-data", "cycles"];
 
+function measuredGate(key) {
+  const identity = key.startsWith("duplication-")
+    ? { gate: "duplication", scope: key.slice(12).replace("fixtures-data", "fixtures/data") }
+    : { gate: key };
+  const metrics = {
+    "dead-code": { currentFindings: 4, historicalActionable: 4 },
+    complexity: { measuredFunctions: 10, violations: 0, baselineStale: 0 },
+    duplication: { files: 2, lines: 20, tokens: 100, clones: 1, duplicatedLines: 2, duplicatedTokens: 10, percentage: 10, percentageTokens: 10 },
+    cycles: { currentCycles: 1, newCycles: 0, baselineStale: 0, unresolvedInternalImports: 0 },
+  }[identity.gate];
+  return { ...identity, metrics, ...(key === "cycles" ? { details: { completeness: "COMPLETE" } } : {}) };
+}
+
 function temporaryRepository() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-quality-evidence-"));
 }
@@ -30,11 +43,9 @@ function writeCompleteEvidence(repositoryRoot, { evidenceRoot = "artifacts/ci/qu
       repositoryRoot,
       evidenceRoot,
       fileKey: gate,
-      gate,
+      ...measuredGate(gate),
       candidateSha,
       status: gate === failingGate ? "FAIL" : status,
-      metrics: gate === "cycles" ? { unresolvedInternalImports: 0 } : {},
-      details: gate === "cycles" ? { completeness: "COMPLETE" } : undefined,
       baseline: { sourceCommit: baselineSourceCommit },
     });
   }
@@ -165,12 +176,10 @@ test("missing or candidate-mismatched evidence is reported as NOT_RUN", () => {
 test("PASS_WITH_GRACE is an accepted quality result", () => {
   const evidenceByKey = Object.fromEntries(QUALITY_GATES.map((gate) => [gate, {
     schemaVersion: 1,
-    gate,
+    ...measuredGate(gate),
     candidateSha: PASS_SHA,
     executed: true,
     status: "PASS_WITH_GRACE",
-    metrics: gate === "cycles" ? { unresolvedInternalImports: 0 } : {},
-    details: gate === "cycles" ? { completeness: "COMPLETE" } : undefined,
     baseline: { sourceCommit: PASS_SHA },
   }]));
   const failures = validateQualityEvidence({
@@ -183,14 +192,47 @@ test("PASS_WITH_GRACE is an accepted quality result", () => {
 
 test("PASS_WITH_WARNINGS remains an accepted, visible quality result", () => {
   const evidenceByKey = Object.fromEntries(QUALITY_GATES.map((gate) => [gate, {
-    schemaVersion: 1, gate, candidateSha: PASS_SHA, executed: true,
+    schemaVersion: 1, ...measuredGate(gate), candidateSha: PASS_SHA, executed: true,
     status: "PASS_WITH_WARNINGS", baseline: { sourceCommit: PASS_SHA },
-    metrics: gate === "cycles" ? { unresolvedInternalImports: 0 } : {},
-    details: { warnings: [{ rationale: "documentary ambiguity" }], ...(gate === "cycles" ? { completeness: "COMPLETE" } : {}) },
+    details: { ...measuredGate(gate).details, warnings: [{ rationale: "documentary ambiguity" }] },
   }]));
   const failures = validateQualityEvidence({ candidateSha: PASS_SHA, evidenceByKey, gitRunner: () => undefined });
   assert.deepEqual(failures, []);
   assert.match(buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey }), /PASS_WITH_WARNINGS/);
+});
+
+test("CI refuses missing measurements, wrong gate identities and scoped evidence for global gates", () => {
+  const evidenceByKey = Object.fromEntries(QUALITY_GATES.map((key) => [key, {
+    schemaVersion: 1, ...measuredGate(key), candidateSha: PASS_SHA, executed: true,
+    status: "PASS", baseline: { sourceCommit: PASS_SHA },
+  }]));
+  const validate = () => validateQualityEvidence({ candidateSha: PASS_SHA, evidenceByKey, gitRunner: () => undefined });
+  assert.deepEqual(validate(), []);
+  evidenceByKey["dead-code"].metrics = {};
+  evidenceByKey["duplication-runtime"].scope = "tests";
+  evidenceByKey.cycles.scope = "web";
+  evidenceByKey.complexity.gate = "dead-code";
+  const failures = validate().join("\n");
+  assert.match(failures, /dead-code: measurement currentFindings is missing or invalid/);
+  assert.match(failures, /duplication\/runtime: evidence identity does not match/);
+  assert.match(failures, /cycles: evidence identity does not match/);
+  assert.match(failures, /complexity: evidence identity does not match/);
+  const summary = buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey });
+  for (const label of ["dead-code", "duplication/runtime", "cycles", "complexity"]) {
+    assert.ok(summary.includes(`| ${label} | NOT_RUN |`));
+  }
+});
+
+test("CI distinguishes technical states and accepts historical debt with a passing ratchet", () => {
+  const evidence = { schemaVersion: 1, ...measuredGate("dead-code"), candidateSha: PASS_SHA,
+    executed: true, status: "PASS", baseline: { sourceCommit: PASS_SHA } };
+  const validate = (entry) => validateQualityEvidenceForGate({ evidence: entry, candidateSha: PASS_SHA,
+    expectedKey: "dead-code", gitRunner: () => undefined });
+  assert.deepEqual(validate(evidence), []);
+  for (const status of ["FAIL", "BLOCKED", "NOT_RUN", "SKIPPED_BY_SCOPE", "SKIPPED_BY_POLICY"]) {
+    assert.ok(validate({ ...evidence, status, executed: status === "FAIL" }).length, status);
+  }
+  assert.ok(validate(null).length);
 });
 
 test("BLOCKED is a distinct non-passing evidence state", () => {
@@ -287,6 +329,21 @@ test("the summary command fails when evidence is missing", () => {
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("the summary command fails when a passing gate has no measurement", () => {
+  const root = temporaryRepository();
+  try {
+    const result = runSummary(root, { prepare: (evidenceRoot) => {
+      writeCompleteEvidence(REPOSITORY_ROOT, { evidenceRoot });
+      writeQualityEvidence({ repositoryRoot: REPOSITORY_ROOT, evidenceRoot, fileKey: "dead-code",
+        gate: "dead-code", candidateSha: CURRENT_SHA, status: "PASS", metrics: {},
+        baseline: { sourceCommit: CURRENT_SHA } });
+    } });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /dead-code: measurement currentFindings is missing or invalid/);
+    assert.match(fs.readFileSync(path.join(root, "summary.md"), "utf8"), /\| dead-code \| NOT_RUN \|/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test("the summary command fails when evidence belongs to another candidate", () => {

@@ -106,11 +106,11 @@ export function verifyAuditArchive(bytes) {
     const findings = JSON.parse(entries.get("audit-export/findings.json").toString("utf8"));
     const producers = JSON.parse(entries.get("audit-export/producers.json").toString("utf8"));
     const rows = parseFindingCsv(entries.get("audit-export/findings.csv").toString("utf8"));
-    if (!Array.isArray(findings) || !Array.isArray(producers) || findings.length !== summary.findingCount
+    if (!Array.isArray(findings) || !Array.isArray(producers) || (summary.findingsAvailable ? findings.length !== summary.findingCount : summary.findingCount !== null)
       || summary.findingCount !== manifest.projection.findingCount || summary.findingsAvailable !== manifest.projection.findingsAvailable
       || !summary.findingsAvailable && summary.completeness === "COMPLETE"
       || !summary.findingsAvailable && findings.length !== 0
-      || !entries.get("audit-export/summary.md").toString("utf8").includes("Findings disponibles : " + findings.length + "\n")
+      || !entries.get("audit-export/summary.md").toString("utf8").includes("Findings disponibles : " + (summary.findingsAvailable ? findings.length : "indisponibles") + "\n")
       || manifest.exportStatus && manifest.metadata?.completeness && manifest.metadata.completeness !== manifest.completeness
       || JSON.stringify(producers) !== JSON.stringify(summary.producers)
       || rows.length !== findings.length + 1 || rows[0]?.[0] !== "id"
@@ -281,6 +281,11 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
     }
   }
   if (isQuality && omissions.length && !exportLimits.includes("EXPORT_INPUTS_OMITTED")) exportLimits.push("EXPORT_INPUTS_OMITTED");
+  if (isQuality && exitCode === 0 && (executionStatus === "FAIL" || policyStatus === "FAIL"
+    || args.includes("--strict") && (completeness !== "COMPLETE" || !projectionSummary?.findingsAvailable))) {
+    exitCode = 1;
+    exportLimits.push("CHILD_EXIT_CODE_INCONSISTENT");
+  }
   const inventory = [...entries].sort(([a], [b]) => a.localeCompare(b)).map(([name, { data, redacted }]) => ({ path: name, bytes: data.length, sha256: digest(data), redacted }));
   const manifest = { schemaVersion: 1, identity, auditedSha: candidate?.sha ?? null, candidate,
     command: sanitizeAuditText(command), args: safeArguments(args), startedAt, durationMs,

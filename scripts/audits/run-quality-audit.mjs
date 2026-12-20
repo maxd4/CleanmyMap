@@ -56,6 +56,7 @@ import { normalizeQualityScope, scopeMetadata } from "../checks/quality-scope.mj
 import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, isCompleteQualityMeasurement, planQualityAudit, qualityMeasurementStatus } from "./quality-audit-catalog.mjs";
 import { consolidateQualityResults, createQualityProducers, describeQualityAnalysis, matchesQualityTargets, parseQualitySelectors, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";
 import { auditCandidate, auditContractHelp, auditMetadata } from "./audit-contract.mjs";
+import { hasNativeMeasurement, qualityResultExitCode } from "./quality-verdict.mjs";
 import { describeAuditCatalog } from "./audit-family.mjs";
 import { registerQualityAuditExport } from "./audit-export-inputs.mjs";
 
@@ -229,7 +230,7 @@ function statusForAudit(audit, result) {
   }
   if (audit === "cycles") return result.gateStatus === "PASS" ? "PASS" : "FAIL";
   if (audit === "scope-integrity" && result.status === "WARN") return "PASS_WITH_GRACE";
-  return result.status ?? "PASS";
+  return result.status ?? "NOT_MEASURED";
 }
 
 function isComplexityResult(result) {
@@ -1281,14 +1282,17 @@ export async function runQualityProfile(mode, {
       },
     });
     const status = result.error ? "FAIL" : statusForAudit(id, result);
-    const measurementStatus = result.measurementStatus
-      ?? (!result.error && (["PASS", "FAIL", "WARN", "PASS_WITH_GRACE"].includes(result.status)
-        || ["PASS", "FAIL_NEW_CYCLE", "FAIL_STALE_BASELINE"].includes(result.gateStatus)) ? "MEASURED" : "NOT_MEASURED");
+    const nativeMeasured = result.measurementStatus == null && hasNativeMeasurement(id, result);
+    const measurementStatus = result.measurementStatus ?? (nativeMeasured ? "MEASURED" : "NOT_MEASURED");
     const normalizedMeasurement = measurementStatus === "MIXED" ? "PARTIAL"
       : measurementStatus === "MEASUREMENT_FAILED" ? "NOT_MEASURED"
         : measurementStatus === "MEASURED_NOT_RATCHETED" ? "MEASURED" : measurementStatus;
     const selectedEngine = (selection().targeted || uiFiles !== null) && ["top-heavy", "complexity", "maintainability", "type-safety", "ui-density", "file-naming", "identical-tests"].includes(id);
-    return { ...result, status, measurementStatus: normalizedMeasurement, executionStatus: result.error || measurementStatus === "MEASUREMENT_FAILED" || (id === "complexity" && result.diagnostics?.length) ? "FAIL" : "PASS",
+    const skipped = result.status === "SKIPPED_BY_POLICY" && isQualityAuditSkippedByPolicy(id);
+    const malformed = result.measurementStatus == null && !nativeMeasured && !result.error && !skipped;
+    return { ...result, status, measurementStatus: normalizedMeasurement,
+      ...(malformed ? { reason: "NATIVE_REPORT_UNVERIFIED" } : {}),
+      executionStatus: result.error || malformed || measurementStatus === "MEASUREMENT_FAILED" || (id === "complexity" && result.diagnostics?.length) ? "FAIL" : "PASS",
       ...(selectedEngine ? { readProvenance: "WORKTREE_LIVE" } : {}),
       policyScope: selectedEngine ? "selected-files" : "repository" };
   };
@@ -1374,6 +1378,13 @@ export async function runQualityProfile(mode, {
       documentationRunner: () => results.get("documentation-maintainability"),
       architectureBuilder: () => buildArchitectureCouplingProjection({ graph, boundary }),
     });
+    if (legacy.projectionStatus === "FAIL") {
+      orchestration.executionStatus = "FAIL";
+      orchestration.completeness = "PARTIAL";
+      orchestration.contract.executionStatus = "FAIL";
+      orchestration.contract.completeness = "PARTIAL";
+      orchestration.contract.limits.push("LEGACY_PROJECTION_FAILED");
+    }
     // The legacy aggregate can exceed the export input limit and has a different
     // shape. Persist the consolidated contract separately for the canonical export.
     const exportPaths = createAuditPaths({ root, auditedHead: start.auditedHead, audit: "profile-all", runId });
@@ -1430,8 +1441,7 @@ export function formatQualityAuditCliResult(result) {
 }
 
 export function qualityAuditExitCode(result, { strict = false } = {}) {
-  return result.status === "FAIL" || result.projectionStatus === "FAIL"
-    || (strict && result.orchestration?.completeness !== "COMPLETE") ? 1 : 0;
+  return qualityResultExitCode(result, { strict });
 }
 
 let profileCliHandled = false;

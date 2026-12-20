@@ -27,6 +27,7 @@ import { isCanonicalSourcePath } from "../checks/check-maintainability.mjs";
 import { isScannable } from "../checks/check-type-safety.mjs";
 import { isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
 import { isCompleteQualityMeasurement, qualityMeasurementStatus, QUALITY_CATALOG } from "./quality-audit-catalog.mjs";
+import { qualityVerdict, summarizeQualityVerdicts } from "./quality-verdict.mjs";
 import { summarizeMutationReport } from "../checks/mutation-policy.mjs";
 import { cachedQualityAnalysis } from "./quality-analysis-cache.mjs";
 
@@ -287,7 +288,7 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
         const measurementStatus = result.measurementStatus === "MIXED" ? "PARTIAL"
           : result.measurementStatus === "MEASUREMENT_FAILED" ? "NOT_MEASURED"
             : result.measurementStatus === "MEASURED_NOT_RATCHETED" ? "MEASURED" : result.measurementStatus;
-        return { ...result, measurementStatus, executionStatus: result.error ? "FAIL" : "PASS", policyScope: "repository" };
+        return { ...result, measurementStatus, executionStatus: result.error || result.measurementStatus === "MEASUREMENT_FAILED" ? "FAIL" : "PASS", policyScope: "repository" };
       }
     }
     if (id === "import-graph") {
@@ -498,8 +499,8 @@ export function consolidateQualityResults(results, requested, selection = null) 
   const diagnostics = [];
   for (const [id, result] of results) {
     const measurementStatus = qualityMeasurementStatus(result);
-    const executionStatus = result.executionStatus ?? "PASS";
-    producers.push({ id, nativeControl: QUALITY_CATALOG[id]?.nativeControl ?? null, executionStatus, measurementStatus, policyStatus: result.status ?? "NOT_APPLICABLE", durationMs: result.durationMs, resources: result.resources ?? null, cache: result.cache ?? null, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null,
+    const verdict = qualityVerdict(result, { measurementStatus, complete: isCompleteQualityMeasurement(measurementStatus), informational: QUALITY_CATALOG[id]?.policy === "informational" || QUALITY_CATALOG[id]?.internal });
+    producers.push({ id, nativeControl: QUALITY_CATALOG[id]?.nativeControl ?? null, ...verdict, measurementStatus, durationMs: result.durationMs, resources: result.resources ?? null, cache: result.cache ?? null, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null,
       ...(id === "type-safety" && result.execution ? { typeSafetyExecution: result.execution } : {}),
       ...(result.incompleteDependencies?.length ? { incompleteDependencies: result.incompleteDependencies } : {}),
       ...(result.diagnostics?.length ? { diagnostics: result.diagnostics } : {}), ...(result.error ? { error: result.error } : {}) });
@@ -519,12 +520,11 @@ export function consolidateQualityResults(results, requested, selection = null) 
       } else findings.set(normalized.id, normalized);
     }
   }
-  const relevant = producers.filter((entry) => requested.includes(entry.id));
-  const missing = requested.filter((id) => !results.has(id));
+  const verdict = summarizeQualityVerdicts(producers.map((entry) => ({
+    ...entry, measurementComplete: isCompleteQualityMeasurement(entry.measurementStatus),
+  })), requested, diagnostics);
   return {
-    completeness: diagnostics.length === 0 && missing.length === 0 && relevant.every((entry) => entry.executionStatus !== "FAIL" && isCompleteQualityMeasurement(entry.measurementStatus)) ? "COMPLETE" : "PARTIAL",
-    executionStatus: diagnostics.length || producers.some((entry) => entry.executionStatus === "FAIL") ? "FAIL" : "PASS",
-    policyStatus: relevant.some((entry) => entry.policyStatus === "FAIL") ? "FAIL" : missing.length || relevant.some((entry) => !isCompleteQualityMeasurement(entry.measurementStatus)) ? "NOT_MEASURED" : relevant.some((entry) => entry.policyStatus === "PASS_WITH_GRACE") ? "PASS_WITH_GRACE" : "PASS",
+    ...verdict,
     producers,
     diagnostics,
     findings: [...findings.values()],

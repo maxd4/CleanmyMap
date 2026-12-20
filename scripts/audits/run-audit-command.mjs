@@ -77,11 +77,12 @@ export async function runAuditCommand({ repositoryRoot = root, name, engine = AU
         if (chunk.length > available) truncated.add(stream);
         if (available > 0) { const part = chunk.subarray(0, available); output[stream].push(part); sizes[stream] += part.length; }
       });
-      child.once("error", (error) => { output.stderr.push(Buffer.from(error.message)); });
+      let spawnFailed = false;
+      child.once("error", (error) => { spawnFailed = true; output.stderr.push(Buffer.from(error.message)); });
       child.once("close", (code, signal) => {
         process.removeListener("SIGINT", interrupt);
         process.removeListener("SIGTERM", terminate);
-        resolve(code ?? (signal === "SIGINT" ? 130 : 1));
+        resolve(spawnFailed ? 1 : Number.isInteger(code) && code >= 0 ? code : signal === "SIGINT" ? 130 : 1);
       });
     });
     if (!enabled) return { exitCode };
@@ -103,7 +104,7 @@ export async function runAuditCommand({ repositoryRoot = root, name, engine = AU
       stdout, stderr: Buffer.concat(output.stderr).toString("utf8"),
       metadata: contract ?? records.at(-1)?.metadata ?? null, limits: [...truncated].map((stream) => `${stream}_TRUNCATED`),
     });
-    return { exitCode, archive: result };
+    return { exitCode: result.manifest.exitCode, archive: result };
   } finally { if (temporary) fs.rmSync(temporary, { recursive: true, force: true }); }
 }
 

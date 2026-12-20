@@ -15,8 +15,8 @@ des producteurs. Le manifeste indique le nombre de findings et leur
 disponibilité. Les empreintes et les compteurs sont vérifiés à l’ouverture.
 
 Une archive partielle conserve les erreurs et les preuves disponibles.
-Lorsque `findingsAvailable` vaut `false`, le compteur nul ne prouve aucune
-absence de défaut. Les catégories inconnues restent `UNKNOWN`. Les fichiers
+Lorsque `findingsAvailable` vaut `false`, le compteur vaut `null`.
+Les catégories inconnues restent `UNKNOWN`. Les fichiers
 prioritaires sont triés par nombre de findings, sans score de criticité.
 Le CSV neutralise les cellules susceptibles d’être interprétées comme des
 formules. Les journaux et contenus passent par la politique de rédaction
@@ -1090,3 +1090,32 @@ Les contrôles suivants gardent leur contrat propre. Les validations métier et 
 | `checks:full` | Full validation orchestration |
 | `checks:global` | Alias of full validation orchestration |
 | `checks` | Alias of full validation orchestration |
+## Propagation des verdicts et preuves CI
+
+Le catalogue conserve séparément l’exécution du producteur, la mesure, la
+politique et la complétude. Une lecture impossible, un rapport invalide ou un
+producteur en échec produit une exécution `FAIL` et une mesure
+`NOT_MEASURED`. Une violation démontrée conserve le verdict de politique
+`FAIL`, même si une autre mesure manque. Une mesure `PARTIAL` ou `STALE`
+ne permet pas de conclure à un passage complet. Une exclusion justifiée
+est `NOT_APPLICABLE` et conserve sa raison. Les producteurs informatifs
+peuvent fournir des findings sans politique bloquante.
+
+Un ratchet `PASS` ou `PASS_WITH_GRACE` peut conserver des findings
+historiques actifs. Les findings restent présents dans le rapport et les
+exports. Un inventaire vide mesuré donne zéro, tandis qu’une projection
+indisponible donne un compteur `null` et une complétude partielle.
+
+La CLI retourne un code non nul pour un échec technique ou une violation
+bloquante. Le mode `--strict` retourne aussi un code non nul lorsque la
+complétude ou la mesure de politique manque. Les exports qualité corrigent
+un code enfant nul incompatible avec ces verdicts et signalent cette
+incohérence dans leurs limites. Une exécution informative partielle conserve
+son statut explicite.
+
+La synthèse CI vérifie le SHA candidat, l’identité du contrôle et de son
+périmètre, les mesures requises et l’ascendance de la baseline. Les preuves
+absentes ou invalides apparaissent `NOT_RUN` dans la synthèse et font échouer
+le contrôle CI. Une exception de politique autorisée reste affichée comme
+`SKIPPED_BY_POLICY`. Le pas de duplication peut poursuivre le workflow pour
+produire les autres preuves, mais la synthèse finale applique le verdict.

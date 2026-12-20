@@ -314,7 +314,7 @@ test("consolidation retains provenance, filters scope and distinguishes executio
   const result = consolidateQualityResults(results, ["one", "two", "missing"], { targeted: true, files: ["a"] });
   assert.equal(result.completeness, "PARTIAL");
   assert.equal(result.executionStatus, "FAIL");
-  assert.equal(result.policyStatus, "FAIL");
+  assert.equal(result.policyStatus, "NOT_MEASURED");
   assert.deepEqual(result.findings[0].sources, ["one", "two"]);
   assert.equal(result.findings.some((finding) => finding.file === "b"), false);
   assert.equal(consolidateQualityResults(new Map([["one", { status: "PASS_WITH_GRACE", measurementStatus: "MEASURED" }]]), ["one"]).policyStatus, "PASS_WITH_GRACE");

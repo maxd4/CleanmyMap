@@ -25,7 +25,8 @@ export function qualityExportProjection(report, metadata = {}) {
     if (typeof file === "string") increment(files, file);
   }
   const contract = report?.contract ?? metadata ?? {};
-  const summary = { schemaVersion: 1, findingsAvailable: Array.isArray(report?.findings), findingCount: findings.length, counts,
+  const findingsAvailable = Array.isArray(report?.findings);
+  const summary = { schemaVersion: 1, findingsAvailable, findingCount: findingsAvailable ? findings.length : null, counts,
     executionStatus: report?.executionStatus ?? contract.executionStatus ?? "UNVERIFIED",
     policyStatus: report?.policyStatus ?? contract.policyStatus ?? "NOT_MEASURED",
     completeness: report?.completeness ?? contract.completeness ?? "UNVERIFIED",
@@ -42,7 +43,7 @@ export function qualityExportProjection(report, metadata = {}) {
 - Politique : ${summary.policyStatus}
 - Complétude : ${summary.completeness}
 - Durée (ms) : ${summary.durationMs ?? "UNKNOWN"}
-- Findings disponibles : ${summary.findingCount}
+- Findings disponibles : ${summary.findingCount ?? "indisponibles"}
 
 ## Par producteur
 ${table(counts.producer)}

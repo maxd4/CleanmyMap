@@ -1,4 +1,5 @@
 import { QUALITY_CONTROL_ROUTES } from "./quality-control-inventory.mjs";
+import { qualityVerdict } from "./quality-verdict.mjs";
 
 // The catalog describes producers, including shared inputs and projections.
 // Profiles select capabilities. Dependencies determine the execution order.
@@ -98,7 +99,8 @@ export function qualityMeasurementStatus(result) {
   const status = result.measurementStatus;
   if (["EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(status) && !result.reason) return "NOT_MEASURED";
   if (["EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(status)) return status;
-  if (["NOT_MEASURED", "SKIPPED_BY_POLICY"].includes(result.status)) return "NOT_MEASURED";
+  if (["NOT_MEASURED", "SKIPPED_BY_POLICY", "NOT_RUN", "MEASUREMENT_FAILED"].includes(result.status)) return "NOT_MEASURED";
+  if (status === "MEASUREMENT_FAILED") return "NOT_MEASURED";
   if (["MEASURED", "MEASURED_NOT_RATCHETED", "EXCLUDED_JUSTIFIED", "NOT_APPLICABLE", "STALE", "PARTIAL", "NOT_MEASURED"].includes(status)) return status;
   if (["MIXED", "MEASURED_WITH_LIMITS"].includes(status)) return "PARTIAL";
   return "NOT_MEASURED";
@@ -130,7 +132,6 @@ export async function executeQualityPlan(plan, execute, context = {}) {
         result = { status: "FAIL", executionStatus: "FAIL", measurementStatus: "NOT_MEASURED", error: error?.message ?? String(error), resources: error?.resources ?? null };
       }
     }
-    const executionStatus = result.error ? "FAIL" : result.executionStatus ?? "PASS";
     let measurementStatus = qualityMeasurementStatus(result);
     const incompleteDependencies = producer.dependencies.flatMap((id) => {
       const dependency = results.get(id);
@@ -141,7 +142,9 @@ export async function executeQualityPlan(plan, execute, context = {}) {
     if (incompleteDependencies.length && isCompleteQualityMeasurement(measurementStatus) && measurementStatus !== "EXCLUDED_JUSTIFIED") {
       measurementStatus = "PARTIAL";
     }
-    results.set(producer.id, { ...result, measurementStatus, executionStatus,
+    const verdict = qualityVerdict(result, { measurementStatus, complete: isCompleteQualityMeasurement(measurementStatus), informational: producer.policy === "informational" || producer.internal });
+    if (verdict.executionStatus === "FAIL") measurementStatus = "NOT_MEASURED";
+    results.set(producer.id, { ...result, ...verdict, measurementStatus,
       resources: { parentRssBeforeBytes: memoryBefore.rss, parentRssAfterBytes: process.memoryUsage().rss, parentLifetimeMaxRssBytes: process.resourceUsage().maxRSS * 1024, child: result.resources ?? null },
       ...(incompleteDependencies.length ? { incompleteDependencies } : {}), durationMs: Math.round(performance.now() - started) });
   }

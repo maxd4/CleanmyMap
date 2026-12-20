@@ -17,6 +17,24 @@ const MAX_QUALITY_EVIDENCE_BYTES = 256 * 1024;
 export const QUALITY_EVIDENCE_STATUSES = Object.freeze(["PASS", "PASS_WITH_WARNINGS", "PASS_WITH_GRACE", "FAIL", "BLOCKED", "SKIPPED_BY_SCOPE", "SKIPPED_BY_POLICY", "NOT_RUN"]);
 const QUALITY_EVIDENCE_ACCEPTED_STATUSES = Object.freeze(["PASS", "PASS_WITH_WARNINGS", "PASS_WITH_GRACE"]);
 
+export function expectedGateIdentity(key) {
+  if (key?.startsWith("duplication-")) return { gate: "duplication", scope: key.slice(12).replace("fixtures-data", "fixtures/data") };
+  return { gate: key };
+}
+
+export function qualityGateMeasurementProblems(evidence) {
+  if (!QUALITY_EVIDENCE_ACCEPTED_STATUSES.includes(evidence?.status)) return [];
+  const required = {
+    "dead-code": ["currentFindings", "historicalActionable"],
+    complexity: ["measuredFunctions", "violations", "baselineStale"],
+    duplication: ["files", "lines", "tokens", "clones", "duplicatedLines", "duplicatedTokens", "percentage", "percentageTokens"],
+    cycles: ["currentCycles", "newCycles", "baselineStale", "unresolvedInternalImports"],
+  }[evidence.gate];
+  if (!required) return [`unknown quality gate ${evidence.gate ?? "<missing>"}`];
+  return required.filter((key) => !Number.isFinite(evidence.metrics?.[key]) || evidence.metrics[key] < 0)
+    .map((key) => `measurement ${key} is missing or invalid`);
+}
+
 function assertCandidateSha(candidateSha) {
   if (!/^[0-9a-f]{40}$/i.test(candidateSha ?? "")) {
     throw new Error(`Quality evidence requires a complete candidate SHA, received: ${candidateSha ?? "<missing>"}.`);
@@ -150,6 +168,7 @@ export function readQualityEvidence({ repositoryRoot = process.cwd(), evidenceRo
 export function validateQualityEvidenceForGate({
   evidence,
   candidateSha,
+  expectedKey = null,
   repositoryRoot = process.cwd(),
   gitRunner = (args, cwd) => execFileSync(gitExecutable(), args, { cwd, stdio: "ignore" }),
   isPolicySkipped = isQualityAuditSkippedByPolicy,
@@ -166,6 +185,13 @@ export function validateQualityEvidenceForGate({
   }
   if (evidence.schemaVersion !== QUALITY_EVIDENCE_SCHEMA_VERSION) {
     failures.push(`evidence schema version is invalid: ${evidence.schemaVersion ?? "<missing>"}`);
+  }
+  if (expectedKey) {
+    const identity = expectedGateIdentity(expectedKey);
+    if (evidence.gate !== identity.gate || (identity.scope && evidence.scope !== identity.scope)
+      || (["dead-code", "cycles"].includes(identity.gate) && evidence.scope && evidence.scope !== "all")) {
+      failures.push(`evidence identity does not match ${expectedKey}`);
+    }
   }
   if (evidence.candidateSha !== candidateSha || (evidence.executed !== true && evidence.status !== "SKIPPED_BY_POLICY")) {
     failures.push("evidence is missing, malformed, or attached to another candidate");
@@ -187,6 +213,7 @@ export function validateQualityEvidenceForGate({
       failures.push(`cycles evidence has unresolved or unmeasured internal imports (${evidence.metrics?.unresolvedInternalImports ?? "<missing>"})`);
     }
   }
+  failures.push(...qualityGateMeasurementProblems(evidence));
 
   const sourceCommit = evidence.baseline?.sourceCommit;
   if (!/^[0-9a-f]{40}$/i.test(sourceCommit ?? "")) {

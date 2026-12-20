@@ -285,6 +285,7 @@ test("profile, empty, absent and oversized quality reports retain honest export 
   const missing = verifyAuditArchive(fs.readFileSync(absent.path));
   assert.equal(missing.completeness, "PARTIAL");
   assert.equal(missing.projection.findingsAvailable, false);
+  assert.equal(missing.projection.findingCount, null);
   assert.ok(missing.limits.includes("QUALITY_REPORT_MISSING"));
   fs.writeFileSync(profile, JSON.stringify({ findings: [], producers: [], ...metadata }) + " ".repeat(33 * 1024 * 1024));
   const oversized = publish(directory, { identity: "quality-code", args: ["code"], files: [profile], metadata });
@@ -293,6 +294,26 @@ test("profile, empty, absent and oversized quality reports retain honest export 
   assert.equal(partial.projection.findingsAvailable, false);
   assert.ok(partial.limits.includes("QUALITY_REPORT_SIZE_LIMIT"));
   assert.ok(partial.omissions.some((o) => o.reason === "SIZE_LIMIT"));
+});
+
+test("export preserves failure and strict exit codes when the child incorrectly succeeds", (t) => {
+  const directory = fixture(t);
+  const report = write(directory, "artifacts/quality/profile-code--run--report.json", "{}");
+  for (const [executionStatus, policyStatus, completeness, strict, expected] of [
+    ["FAIL", "NOT_MEASURED", "PARTIAL", false, 1],
+    ["PASS", "FAIL", "COMPLETE", false, 1],
+    ["PASS", "NOT_MEASURED", "PARTIAL", true, 1],
+    ["PASS", "NOT_MEASURED", "PARTIAL", false, 0],
+    ["PASS", "PASS", "COMPLETE", true, 0],
+  ]) {
+    fs.writeFileSync(report, JSON.stringify({ findings: [], producers: [], executionStatus, policyStatus, completeness }));
+    const archive = publish(directory, { identity: "quality-code", args: ["code", ...(strict ? ["--strict"] : [])], files: [report] });
+    const manifest = verifyAuditArchive(fs.readFileSync(archive.path));
+    assert.equal(manifest.exitCode, expected);
+    assert.equal(manifest.policyStatus, policyStatus);
+    assert.equal(manifest.executionStatus, executionStatus);
+    assert.equal(manifest.limits.includes("CHILD_EXIT_CODE_INCONSISTENT"), expected === 1);
+  }
 });
 
 test("the explicitly registered report wins and an invalid final report cannot fall back to a producer", (t) => {
@@ -360,6 +381,7 @@ registerQualityAuditExport({ allPaths: { report: all }, results: [{ paths: { rep
 `);
   const result = await runAuditCommand({ repositoryRoot: directory, name: "audit:quality",
     engine: [engine], args: ["all"], env: { ...process.env, CMM_AUDIT_EXPORT: "1" } });
+  assert.equal(result.exitCode, 1);
   const entries = readQualityIndexZipEntries(fs.readFileSync(result.archive.path));
   assert.deepEqual(JSON.parse(entries.get("audit-export/findings.json")).map((finding) => finding.id), ["final"]);
   assert.equal(verifyAuditArchive(fs.readFileSync(result.archive.path)).policyStatus, "FAIL");

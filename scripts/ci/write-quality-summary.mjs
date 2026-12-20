@@ -8,6 +8,8 @@ import {
   QUALITY_EVIDENCE_RELATIVE_ROOT,
   QUALITY_EVIDENCE_SCHEMA_VERSION,
   QUALITY_EVIDENCE_STATUSES,
+  expectedGateIdentity,
+  qualityGateMeasurementProblems,
   readQualityEvidence,
   resolveCandidateSha,
   validateQualityEvidenceForGate,
@@ -27,9 +29,14 @@ function display(value, suffix = "") {
   return value === null || value === undefined ? "—" : `${value}${suffix}`;
 }
 
-function evidenceIsUsable(evidence, candidateSha, isPolicySkipped = isQualityAuditSkippedByPolicy) {
+function evidenceIsUsable(evidence, candidateSha, key, isPolicySkipped = isQualityAuditSkippedByPolicy) {
+  const { gate: expectedGate, scope: expectedScope } = expectedGateIdentity(key);
   return Boolean(
     evidence
+      && evidence.gate === expectedGate
+      && (!expectedScope || evidence.scope === expectedScope)
+      && (!["dead-code", "cycles"].includes(expectedGate) || !evidence.scope || evidence.scope === "all")
+      && qualityGateMeasurementProblems(evidence).length === 0
       && evidence.schemaVersion === QUALITY_EVIDENCE_SCHEMA_VERSION
       && evidence.candidateSha === candidateSha
       && QUALITY_EVIDENCE_STATUSES.includes(evidence.status)
@@ -57,6 +64,7 @@ export function validateQualityEvidence({
     for (const failure of validateQualityEvidenceForGate({
       evidence,
       candidateSha,
+      expectedKey: gate.key,
       repositoryRoot,
       gitRunner,
     })) failures.push(`${gate.label}: ${failure}`);
@@ -65,7 +73,7 @@ export function validateQualityEvidence({
 }
 
 function rowForGate(gate, evidence, candidateSha) {
-  if (!evidenceIsUsable(evidence, candidateSha)) {
+  if (!evidenceIsUsable(evidence, candidateSha, gate.key)) {
     return { gate: gate.label, status: "NOT_RUN", current: "—", delta: "—", newFindings: "—" };
   }
   if (evidence.status === "SKIPPED_BY_POLICY") {
