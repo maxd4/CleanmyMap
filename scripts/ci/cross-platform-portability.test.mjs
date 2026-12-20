@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { AUDIT_COMMANDS } from "../audits/audit-command-registry.mjs";
 
 const packageJson = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
 
 test("npm entry points route PowerShell through the platform-aware Node owner", () => {
   for (const name of [
-    "audit:repository-tree",
     "audit:repository-tree:self-test",
     "precommit:guard",
     "prepush:guard",
@@ -24,7 +24,10 @@ test("npm entry points route PowerShell through the platform-aware Node owner", 
     assert.match(packageJson.scripts[name], /run-powershell\.mjs/, `${name} must use the portable runner`);
     assert.doesNotMatch(packageJson.scripts[name], /(?:^|\s)(?:pwsh|powershell)(?:\.exe)?\s/);
   }
-  assert.match(packageJson.scripts["audit:repository-tree"], /run-powershell\.mjs --core/);
+  assert.equal(packageJson.scripts["audit:repository-tree"], "node scripts/audits/run-audit-command.mjs audit:repository-tree");
+  assert.deepEqual(AUDIT_COMMANDS["audit:repository-tree"], [
+    "scripts/ci/run-powershell.mjs", "--core", "scripts/audits/audit-repository-tree.ps1",
+  ]);
 });
 
 test("Git hooks use POSIX PIDs outside Git for Windows and preserve its PID mapping", () => {

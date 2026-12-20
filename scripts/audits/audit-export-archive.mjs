@@ -156,5 +156,5 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
       fs.renameSync(temporary, target);
     });
     return { path: target, bytes: zip.length, sha256: digest(zip), manifest };
-  } finally { try { fs.unlinkSync(temporary); } catch (error) { if (error.code !== "ENOENT") throw error; } }
+  } finally { fs.rmSync(temporary, { force: true }); }
 }
