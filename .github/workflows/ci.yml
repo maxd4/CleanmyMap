@@ -63,7 +63,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node for scope classification
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: npm
@@ -110,7 +110,7 @@ jobs:
 
       - name: Set up Node
         id: setup_node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
 
@@ -175,7 +175,7 @@ jobs:
 
       - name: Set up Node
         id: setup_node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: "npm"
@@ -243,7 +243,7 @@ jobs:
 
       - name: Set up Node
         id: setup_node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: "npm"
@@ -328,7 +328,7 @@ jobs:
 
       - name: Set up Node
         id: setup-node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: "npm"
@@ -403,7 +403,7 @@ jobs:
 
       - name: Set up Node
         if: needs.scope.outputs.python_coverage_relevant == 'true' || (github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'FULL')
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: "npm"
@@ -528,7 +528,7 @@ jobs:
               raise SystemExit("Global Ruff SARIF must contain SARIF 2.1.0 runs")
           PY
       - name: Upload global Ruff SARIF
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           sarif_file: artifacts/ci/quality-static/ruff-global.sarif
           category: quality-ruff-global
@@ -555,7 +555,7 @@ jobs:
 
       - name: Set up Node
         id: setup_node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: "npm"
@@ -653,7 +653,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: "npm"
@@ -737,7 +737,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: "npm"
@@ -823,7 +823,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: "npm"
@@ -867,7 +867,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: "npm"
@@ -911,7 +911,7 @@ jobs:
 
       - name: Set up Node
         id: setup_node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: "npm"
@@ -1002,7 +1002,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: npm
@@ -1041,7 +1041,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: npm
@@ -1071,13 +1071,13 @@ jobs:
           node scripts/ci/quality-lint-sarif.mjs "$base" "$QUALITY_HEAD"
       - name: Upload ESLint SARIF
         if: always() && steps.lint.outputs.produced == 'true'
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           sarif_file: artifacts/ci/quality-static/eslint.sarif
           category: quality-eslint-changed
       - name: Upload Ruff SARIF
         if: always() && steps.lint.outputs.produced == 'true'
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           sarif_file: artifacts/ci/quality-static/ruff.sarif
           category: quality-ruff-changed
@@ -1097,7 +1097,7 @@ jobs:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: npm
