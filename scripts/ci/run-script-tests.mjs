@@ -67,6 +67,8 @@ export function partitionScriptTestFiles(allFiles) {
 }
 
 function resolveLocalImport(importer, specifier, root) {
+  // ESM URL queries and fragments identify a module instance, not a file.
+  if (specifier.startsWith(".")) specifier = specifier.split(/[?#]/, 1)[0];
   if (!specifier.startsWith(".")) {
     if (specifier.startsWith("@/")) {
       const aliasBase = path.resolve(root, "apps/web/src", specifier.slice(2));
@@ -254,6 +256,9 @@ export function selectDevelopmentScriptTests({ allFiles, changedFiles, root = RE
             break;
           }
           if (!/\.(?:[cm]?[jt]sx?)$/i.test(file)) continue;
+          // Resource literals may describe files created by a test fixture.
+          // Keep them as change candidates, but only traverse existing sources.
+          if (!fs.existsSync(path.join(root, ...file.split("/")))) continue;
           if (!dependencyCache.has(file)) dependencyCache.set(file, [...staticLocalDependencies(file, root), ...staticResourceDependencies(file, root)]);
           pending.push(...dependencyCache.get(file));
         }

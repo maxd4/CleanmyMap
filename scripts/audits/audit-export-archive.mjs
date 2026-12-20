@@ -36,17 +36,19 @@ function safeArguments(args) {
   });
 }
 
-function sanitizeValue(value) {
-  if (typeof value === "string") {
-    if (/^\s*[\[{]/.test(value)) {
-      try {
-        const parsed = JSON.parse(value);
-        const cleaned = sanitizeValue(parsed);
-        if (JSON.stringify(parsed) !== JSON.stringify(cleaned)) return JSON.stringify(cleaned);
-      } catch { /* Native logs can contain non-JSON text. */ }
-    }
-    return sanitizeAuditText(value);
+function sanitizeSerializedValue(value) {
+  if (/^\s*[\[{]/.test(value)) {
+    try {
+      const parsed = JSON.parse(value);
+      const cleaned = sanitizeValue(parsed);
+      if (JSON.stringify(parsed) !== JSON.stringify(cleaned)) return JSON.stringify(cleaned);
+    } catch { /* Native logs can contain non-JSON text. */ }
   }
+  return sanitizeAuditText(value);
+}
+
+function sanitizeValue(value) {
+  if (typeof value === "string") return sanitizeSerializedValue(value);
   if (Array.isArray(value)) {
     if (value.every((item) => typeof item === "string")) return safeArguments(value);
     return value.map(sanitizeValue);

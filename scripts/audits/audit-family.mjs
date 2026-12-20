@@ -61,17 +61,32 @@ const nativeOptions = {
 const nativeStrict = new Set(["product/surface", "repository/route-drift"]);
 const operationCost = (family, operation) => family === "repository" && ["architecture", "import-graph", "modularity", "dead-code"].includes(operation) ? "high" : "medium";
 
+const completenessByOperation = {
+  "product/surface": "COMMITTED_SURFACE",
+  "repository/route-drift": "ROUTE_POLICY",
+  "repository/documentation": "COMMITTED_DOCUMENTATION",
+  "science/plastic-origins": "SOURCE_FILES",
+};
+const splitOptionsByOperation = {
+  "repository/import-graph": ["--source", "--output", "--ref"],
+  "repository/documentation": ["--root", "--sha", "--run-id"],
+  "repository/route-drift": ["--report"],
+  "science/plastic-origins": ["--source-dir", "--report"],
+};
+
+function describeFamilyOperation(family, operation, [entry, ...defaults]) {
+  const key = `${family}/${operation}`;
+  const completeness = entry.endsWith("audit-vercel-surface.mjs") ? "VERIFIED_LIST"
+    : completenessByOperation[key] ?? (key.startsWith("science/quiz-") ? "QUIZ_POLICY" : "UNVERIFIED_NATIVE_CONTRACT");
+  return { entry, defaults, cost: operationCost(family, operation), scope: "NATIVE_ENGINE_INPUTS",
+    dependencies: [], nativeOptions: nativeOptions[key] ?? [], nativeStrict: nativeStrict.has(key),
+    selectors: ["--json", "--strict", "--help"], completeness };
+}
+
 export function describeAuditCatalog() {
   const families = Object.fromEntries(Object.entries(AUDIT_FAMILIES).map(([family, operations]) => [family,
-    Object.fromEntries(Object.entries(operations).map(([operation, [entry, ...defaults]]) => {
-      const key = `${family}/${operation}`;
-      return [operation, { entry, defaults, cost: operationCost(family, operation), scope: "NATIVE_ENGINE_INPUTS",
-        dependencies: [], nativeOptions: nativeOptions[key] ?? [], nativeStrict: nativeStrict.has(key),
-        selectors: ["--json", "--strict", "--help"], completeness: entry.endsWith("audit-vercel-surface.mjs") ? "VERIFIED_LIST"
-          : key === "product/surface" ? "COMMITTED_SURFACE" : key === "repository/route-drift" ? "ROUTE_POLICY"
-            : key === "repository/documentation" ? "COMMITTED_DOCUMENTATION" : key.startsWith("science/quiz-") ? "QUIZ_POLICY"
-              : key === "science/plastic-origins" ? "SOURCE_FILES" : "UNVERIFIED_NATIVE_CONTRACT" }];
-    }))]));
+    Object.fromEntries(Object.entries(operations).map(([operation, command]) =>
+      [operation, describeFamilyOperation(family, operation, command)]))]));
   return { schemaVersion: 1, families, quality: {
     entry: "scripts/audits/run-quality-audit.mjs", selectors: ["--scope", "--files", "--changed", "--base-ref", "--json", "--strict", "--measure", "--help"],
     profiles: Object.fromEntries(QUALITY_PROFILES.map((profile) => [profile, planQualityAudit(profile).requested])),
@@ -99,10 +114,7 @@ export function resolveAuditCommand(family, operation, args = []) {
   const nodeFlags = family === "science" && operation.startsWith("quiz-") ? ["--experimental-strip-types"] : [];
   const options = args.some((arg) => arg.startsWith("--ref=")) ? defaults.filter((arg) => !arg.startsWith("--ref=")) : defaults;
   const key = `${family}/${operation}`;
-  const splitOptions = key === "repository/import-graph" ? ["--source", "--output", "--ref"]
-    : key === "repository/documentation" ? ["--root", "--sha", "--run-id"]
-      : key === "repository/route-drift" ? ["--report"]
-        : key === "science/plastic-origins" ? ["--source-dir", "--report"] : [];
+  const splitOptions = splitOptionsByOperation[key] ?? [];
   let base = [...options];
   const forwarded = args.flatMap((arg) => {
     const index = arg.indexOf("=");

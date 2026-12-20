@@ -21,6 +21,26 @@ import { temporaryRepositoryEnvironment } from "./test-repository-environment.mj
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
+test("selection follows ESM URL imports and retains paths created by test fixtures", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-selector-url-"));
+  try {
+    const write = writeFixtureFile.bind(null, root);
+    write("scripts/consumer.test.mjs", 'import "./module.mjs?variant#fragment";\nspawnSync("node", ["scripts/generated.ts"]);\n');
+    write("scripts/module.mjs", "export const value = 1;\n");
+    write("scripts/other.test.mjs", 'import "./other.mjs";\n');
+    write("scripts/other.mjs", "export const other = 1;\n");
+    const allFiles = ["scripts/consumer.test.mjs", "scripts/other.test.mjs"];
+    for (const changedFile of ["scripts/module.mjs", "scripts/generated.ts"]) {
+      assert.deepEqual(selectDevelopmentScriptTests({ root, allFiles, changedFiles: [changedFile], includeIncomplete: true }), {
+        files: ["scripts/consumer.test.mjs"],
+        reason: "transitive imports and statically consumed resources",
+      });
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 function writeFixtureFile(root, file, content) {
   const target = path.join(root, ...file.split("/"));
   fs.mkdirSync(path.dirname(target), { recursive: true });
