@@ -5,6 +5,7 @@ import {
 } from '../../shared/lib/storage';
 import type { Mission, ServiceResult } from './mission';
 import { getMobileApiBaseUrl } from '../../shared/lib/mobile-environment';
+import { authenticatedMobileFetch } from '../../shared/lib/mobile-api-client';
 
 const CLERK_SESSION_REQUIRED_ERROR =
   "Connexion Clerk requise pour accéder à cette mission.";
@@ -43,7 +44,7 @@ export async function createLinkedMission(
   }
 
   try {
-    const response = await fetch(`${baseUrl}/api/missions`, {
+    const response = await authenticatedMobileFetch('/api/missions', token, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -92,7 +93,7 @@ export async function reconcileLinkedMission(
     return { ok: false, error: 'Identité Clerk obsolète : réconciliation interrompue.', terminal: false };
   }
   try {
-    const response = await fetch(`${baseUrl}/api/missions/${encodeURIComponent(missionId)}/reconcile`, {
+    const response = await authenticatedMobileFetch(`/api/missions/${encodeURIComponent(missionId)}/reconcile`, token, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });

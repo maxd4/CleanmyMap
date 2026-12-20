@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+vi.mock('expo/fetch', () => ({ fetch: (...args: Parameters<typeof fetch>) => fetch(...args) }))
 
 type StorageClient = {
   storage: {
@@ -108,5 +109,31 @@ describe('signalement media transport', () => {
 
     state.token = null
     await expect(loadSignalementMedia('signalement-1')).rejects.toMatchObject({ status: 401 })
+  })
+
+  it('preserves server refusals and refuses insecure API origins before sending the bearer', async () => {
+    const fetchMock = vi.fn(async () => new Response('{"error":"Accès refusé"}', { status: 403 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(loadSignalementMedia('signalement-1')).rejects.toMatchObject({ message: 'Accès refusé', status: 403 })
+    expect(fetchMock).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ redirect: 'error' }))
+    vi.stubEnv('EXPO_PUBLIC_WEB_APP_URL', 'http://external.example')
+    vi.stubGlobal('__DEV__', false)
+    await expect(loadSignalementMedia('signalement-1')).rejects.toThrow('URL du site web invalide.')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('reports a rejected storage upload and never finalizes it', async () => {
+    const uploadToSignedUrl = vi.fn(async () => ({ error: new Error('upload failed') }))
+    state.storage = { storage: { from: () => ({ uploadToSignedUrl }) } }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response('photo-bytes'))
+      .mockResolvedValueOnce(new Response('{"intent":{"mediaId":"media-1","bucket":"signalements","path":"path","token":"signed","uploadState":"pending"}}'))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(uploadSignalementPhotos('signalement-1', [{ ...photo, mimeType: 'image/gif' }]))
+      .resolves.toMatchObject({ uploadedCount: 0, failed: [{ message: 'La transmission de la photo a échoué.' }] })
+    expect(uploadToSignedUrl).toHaveBeenCalledWith('path', 'signed', expect.any(Blob), { upsert: true, contentType: 'image/jpeg' })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })

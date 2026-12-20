@@ -260,6 +260,17 @@ compare l'identité Clerk restaurée à l'owner du buffer avant un insert ou un
 replay ; une session expirée ne déverrouille pas les données d'un autre compte.
 Les clés locales historiques sans owner vérifiable sont ignorées.
 
+Les appels HTTP Mobile authentifiés utilisent le transport de
+`apps/mobile/shared/lib/mobile-api-client.ts`. L'origine provient de
+`EXPO_PUBLIC_WEB_APP_URL`, validée comme origine sans identifiants ni chemin.
+HTTPS est requis en production. En développement, HTTP est admis pour localhost,
+les adresses de boucle locale et les réseaux IPv4 privés. Seuls les chemins
+relatifs sous `/api/` sont acceptés. Le transport impose le refus des
+redirections et réserve l'en-tête Authorization à la session. Les vérifications
+Vitest couvrent la destination et les options transmises à Expo Fetch. Le
+comportement réseau natif reste à vérifier sur Android et iOS lors d'une
+validation sur appareil.
+
 Le mobile affiche un dialogue natif avant les permissions système pour informer
 de la collecte, du suivi en arrière-plan, de l'utilisation serveur et de la
 transmission avec Clerk. Le refus ne contourne aucune permission et permet une

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const getToken = vi.hoisted(() => vi.fn())
 const getUserId = vi.hoisted(() => vi.fn())
 const storage = vi.hoisted(() => ({ pending: [] as string[] }))
+vi.mock('expo/fetch', () => ({ fetch: (...args: Parameters<typeof fetch>) => fetch(...args) }))
 vi.mock('../shared/lib/supabase', () => ({ getClerkSupabaseAccessToken: getToken, getClerkUserId: getUserId }))
 vi.mock('../shared/lib/storage', () => ({
   getPendingLinkedMissionReconciliationIds: vi.fn(async () => storage.pending),
