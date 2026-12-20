@@ -1359,3 +1359,18 @@ positive et `not_collected`, ou entre les collecteurs confirmés et le décompte
 agrégé, sont refusées par la persistance transactionnelle. Les actions
 historiques sans marqueur de version gardent leur projection antérieure. Ces
 champs ne changent pas la confirmation de présence, les XP ou les rôles.
+## Bilan environnemental des collectes déclarées
+
+Le contrat de déclaration v1 fournit les masses du mode actif et deux orientations
+indépendantes, déchets et mégots. Le bilan de saisie, le récapitulatif enregistré
+et le détail cartographique utilisent la même projection. Un reliquat ou une
+catégorie non caractérisée reste visible. Une orientation déclarée ou vérifiée
+ne démontre pas l’incorporation effective.
+
+Les bénéfices climatiques sont conditionnels et leur couverture massique est
+affichée. Le bilan conserve séparément l’équivalence pédagogique de risque
+hydrique, les économies de voirie selon le contrat existant et le débit indicatif
+par collecteur-heure. Ce dernier suppose une présence pendant toute la durée.
+Les quotes-parts attribuées exigent une projection autorisée des participations
+confirmées. Sans cette projection, leur nombre reste NA. Les données historiques
+sans déclaration v1 conservent leur représentation historique.

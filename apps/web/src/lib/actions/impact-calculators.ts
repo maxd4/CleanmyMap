@@ -1,4 +1,4 @@
-import type { ActionWasteBreakdown } from "./types";
+import { buildActionCollectionBalance, type ActionCollectionBalance } from "./action-collection-balance";
 import type {
   ActionCigaretteButtsMeasurements,
   CigaretteButtsRecalculationStatus,
@@ -31,6 +31,8 @@ export type ActionImpactInput = {
     cigaretteButtsMeasurements?: ActionCigaretteButtsMeasurements | null;
     volunteersCount?: number | null;
     durationMinutes?: number | null;
+    collectorsCount?: number | null;
+    collectorsCountProvenance?: string | null;
     wasteBreakdown?: ActionWasteBreakdown | null;
   };
 };
@@ -54,9 +56,11 @@ export type ActionImpactKpis = {
   buttsRecalculationStatus: CigaretteButtsRecalculationStatus | null;
   volunteers: number;
   volunteersKnown: boolean;
+  /** Historical proxy only. Never add this to collectionBalance.climate. */
   co2AvoidedKg: number;
   waterSavedLiters: number;
   streetCleaningSavings: ImpactTerrain2026StreetCleaningSavings;
+  collectionBalance: ActionCollectionBalance | null;
   /** Legacy mass-only facade retained for report/export consumers. */
   euroSaved: number;
 };
@@ -72,6 +76,7 @@ export type ActionImpactTotals = Omit<
   | "buttsEstimated"
   | "buttsCompositionKnown"
   | "buttsRecalculationStatus"
+  | "collectionBalance"
 > & {
   wasteKnownActions: number;
   wasteActionCount: number;
@@ -235,6 +240,9 @@ export function computeActionImpactKpis(
       butts * IMPACT_PROXY_CONFIG.factors.waterLitersPerCigaretteButt,
     ),
     streetCleaningSavings,
+    collectionBalance: buildActionCollectionBalance({
+      ...contract.metadata, cigaretteButts: buttsKnown ? butts : null,
+    }),
     euroSaved: Math.round(streetCleaningSavings.massEstimateEuros),
   };
 }
@@ -411,3 +419,4 @@ export function buildActionImpactMethodology(): ActionImpactMethodology {
     },
   };
 }
+import type { ActionWasteBreakdown } from "./types";

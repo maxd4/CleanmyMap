@@ -8,6 +8,8 @@ import { evaluateActionQuality } from "./quality/quality";
 import { IMPACT_PROXY_CONFIG } from "@/lib/gamification/progression/impact-proxy-config";
 import { resolveEffectiveVolunteerUnits } from "./volunteer-participation";
 import { computeActionImpactKpis } from "./impact-calculators";
+import { buildActionCollectionBalance, type ActionCollectionBalance, type CollectionAttribution } from "./action-collection-balance";
+import type { ImpactTerrain2026StreetCleaningSavings } from "@/lib/impact/impact-terrain-2026";
 
 export type PostActionSummary = {
   action: {
@@ -35,6 +37,8 @@ export type PostActionSummary = {
     rulesVersion: string;
   };
   impact: PostActionImpactMetric[];
+  collectionBalance: ActionCollectionBalance | null;
+  streetCleaningSavings: ImpactTerrain2026StreetCleaningSavings | null;
   impactStatus: "validated" | "provisional";
   methodology: {
     version: string;
@@ -82,6 +86,7 @@ function toActionListItem(action: ActionEditorRecord): ActionListItem {
 
 export function buildPostActionSummary(
   action: ActionEditorRecord,
+  options: { attributions?: readonly CollectionAttribution[] } = {},
 ): PostActionSummary {
   const wasteKg = toNonNegativeNumber(action.wasteKg);
   const cigaretteButtsValue = toNonNegativeNumber(action.cigaretteButts);
@@ -93,6 +98,8 @@ export function buildPostActionSummary(
       cigaretteButtsMeasurements: action.cigaretteButtsMeasurements,
       wasteKg: action.wasteKg,
       volunteersCount: action.volunteersCount,
+      collectorsCount: action.collectorsCount,
+      collectorsCountProvenance: action.collectorsCountProvenance,
       durationMinutes: action.durationMinutes,
     },
   });
@@ -106,6 +113,11 @@ export function buildPostActionSummary(
   const durationValue = toNonNegativeNumber(action.durationMinutes);
   const durationMinutes = durationValue === null ? null : Math.trunc(durationValue);
   const quality = evaluateActionQuality(toActionListItem(action));
+  const collectionBalance = buildActionCollectionBalance({
+    wasteBreakdown: action.wasteBreakdown, wasteKg: action.wasteKg, cigaretteButts: action.cigaretteButts,
+    collectorsCount: action.collectorsCount, collectorsCountProvenance: action.collectorsCountProvenance,
+    durationMinutes: action.durationMinutes, attributions: options.attributions,
+  });
   return {
     action: {
       id: action.id,
@@ -137,7 +149,10 @@ export function buildPostActionSummary(
       durationMinutes,
       operationalVolunteerUnits,
       qualityScore: quality.score,
+      collectionBalance,
     }),
+    collectionBalance,
+    streetCleaningSavings: wasteKg !== null && durationMinutes !== null ? impact.streetCleaningSavings : null,
     impactStatus: action.status === "approved" ? "validated" : "provisional",
     methodology: {
       version: IMPACT_PROXY_CONFIG.version,

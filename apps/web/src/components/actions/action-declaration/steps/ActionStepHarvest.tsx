@@ -1,6 +1,7 @@
 "use client";
 
 import { getDraftCollectionTotal } from "../collection-draft";
+import { ActionCollectionLiveBalance } from "../ui/action-collection-live-balance";
 
 import type { FormState } from "../model";
 import type { ValidationIssue } from "../model";
@@ -218,6 +219,7 @@ function HarvestStepContent({
             conditionError={validationIssues.find((issue) => issue.field === "wasteMegotsCondition")?.message}
             hidePrimaryMeasurements={false}
           />
+          <ActionCollectionLiveBalance form={form} butts={megotsCount} />
         </div>
       )}
 

@@ -1,5 +1,7 @@
 import { COLLECTION_ASSUMPTIONS_PROVENANCE, COLLECTION_ASSUMPTIONS_VERSION, COLLECTION_PROFILES, collectionProfile, type CollectionProfileId, type ScenarioLevel } from "./collection-scenario-parameters";
 import { projectCollectionClimateBalance, type CollectionClimateScenario } from "./collection-treatment-ledger";
+import { materialFactor } from "./collection-material-factors";
+export { materialFactor } from "./collection-material-factors";
 
 /** Pure successor of ai-cleanwalk-goal-solver.ts, with no UI or database dependency.
  * Registry adapter must resolve qualified factors from the existing owner; no second BNR registry.
@@ -249,18 +251,6 @@ function assertInput(i: Input) {
         assertFactor(r.carbonPerTreatedButt, true, ['kgCO2/butt', 'kgCO2e/butt']);
         assertFactor(r.waterPerTreatedButt, true, ['L_consumed/butt']);
     }
-}
-export function materialFactor(r: MaterialFlow, metric: 'carbon' | 'water' | 'fossilEnergy'): number | null {
-    if (r.destination === 'UNKNOWN')
-        return null;
-    if (r.destination !== 'RECYCLING')
-        return metric === 'carbon' || metric === 'fossilEnergy' ? 0 : null;
-    if (r.incorporationYield === 0)
-        return 0;
-    const f = metric === 'carbon' ? r.carbonPerKgMpr : metric === 'water' ? r.waterPerKgMpr : r.fossilEnergyPerKgMpr;
-    return r.incorporationYield === null || f == null || r.admissionFraction === null
-        || (r.admissionFraction !== undefined && r.treatedFraction == null)
-        ? null : (r.admissionFraction ?? 1) * (r.treatedFraction ?? 1) * r.incorporationYield * f.value;
 }
 function buttFactor(r: ButtFlow, metric: 'carbon' | 'water'): number | null {
     if (r.destination === 'UNKNOWN')

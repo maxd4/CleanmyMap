@@ -34,7 +34,7 @@ const collectionRoutingSchema = z.object({
   verificationReference: z.string().max(200).nullable(),
 }).strict();
 
-const collectionDeclarationSchema = z.object({
+export const collectionDeclarationSchema = z.object({
   version: z.literal(1),
   mode: z.enum(["simple", "detailed"]),
   simpleKg: z.object({ recyclablesKg: wasteMassSchema.nullable(), glassKg: wasteMassSchema.nullable(),

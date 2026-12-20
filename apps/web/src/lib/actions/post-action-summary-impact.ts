@@ -1,4 +1,5 @@
 import { IMPACT_PROXY_CONFIG } from "@/lib/gamification/progression/impact-proxy-config";
+import type { ActionCollectionBalance } from "./action-collection-balance";
 
 export type PostActionImpactMetric = {
   id: "co2" | "water" | "surface";
@@ -15,6 +16,7 @@ type BuildPostActionImpactMetricsInput = {
   durationMinutes: number | null;
   operationalVolunteerUnits: number | null;
   qualityScore: number;
+  collectionBalance?: ActionCollectionBalance | null;
 };
 
 function round(value: number, digits = 1): number {
@@ -42,6 +44,7 @@ export function buildPostActionImpactMetrics({
   durationMinutes,
   operationalVolunteerUnits,
   qualityScore,
+  collectionBalance,
 }: BuildPostActionImpactMetricsInput): PostActionImpactMetric[] {
   const factors = IMPACT_PROXY_CONFIG.factors;
   const normalizedWasteKg = finiteNonNegativeOrNull(wasteKg);
@@ -54,27 +57,29 @@ export function buildPostActionImpactMetrics({
   return [
     {
       id: "co2",
-      label: "CO₂e évité",
+      label: collectionBalance ? "Bénéfice climatique potentiel" : "Estimation historique CO₂e",
       value:
-        normalizedWasteKg === null
+        collectionBalance
+          ? collectionBalance.climate.totalKgCo2e === null ? null : finiteRoundedOrNull(collectionBalance.climate.totalKgCo2e)
+          : normalizedWasteKg === null
           ? null
           : finiteRoundedOrNull(normalizedWasteKg * factors.co2KgPerWasteKg),
       unit: "kg CO₂e",
-      method: `Proxy ${IMPACT_PROXY_CONFIG.version} · déchets enregistrés × ${factors.co2KgPerWasteKg} kg CO₂e/kg`,
+      method: collectionBalance ? "Substitution potentielle conditionnelle, par matière incorporée" : `Proxy historique ${IMPACT_PROXY_CONFIG.version} · déchets enregistrés × ${factors.co2KgPerWasteKg} kg CO₂e/kg`,
       confidence: qualityScore,
     },
     {
       id: "water",
-      label: "Eau protégée",
+      label: "Équivalence de risque hydrique",
       value:
-        normalizedCigaretteButts === null
+        collectionBalance ? collectionBalance.waterRisk.liters : normalizedCigaretteButts === null
           ? null
           : finiteRoundedOrNull(
               normalizedCigaretteButts * factors.waterLitersPerCigaretteButt,
               0,
             ),
       unit: "L",
-      method: `Proxy ${IMPACT_PROXY_CONFIG.version} · mégots enregistrés × ${factors.waterLitersPerCigaretteButt} L/mégot`,
+      method: collectionBalance ? "Équivalence pédagogique de risque · 500 L/mégot" : `Proxy ${IMPACT_PROXY_CONFIG.version} · mégots enregistrés × ${factors.waterLitersPerCigaretteButt} L/mégot`,
       confidence: qualityScore,
     },
     {

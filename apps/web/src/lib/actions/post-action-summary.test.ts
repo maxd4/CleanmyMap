@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildPostActionSummary } from "./post-action-summary";
 import type { ActionEditorRecord } from "./http";
+import { UNKNOWN_COLLECTION_ROUTING } from "@/lib/waste/collection-declaration";
 
 const action = {
   id: "action-42",
@@ -39,6 +40,18 @@ const action = {
 };
 
 describe("buildPostActionSummary", () => {
+  it("uses the declared collection projection instead of adding the historical carbon proxy", () => {
+    const summary = buildPostActionSummary({ ...action, wasteKg: 4, wasteBreakdown: {
+      collectionDeclaration: { version: 1, mode: "simple", simpleKg: { recyclablesKg: 0, glassKg: 4, householdWasteKg: 0 },
+        detailedKg: {}, remainderKg: null, specialKg: null,
+        wasteRouting: { ...UNKNOWN_COLLECTION_ROUTING, status: "declared", treatment: "material", destination: "provider", destinationName: "Filière" },
+        buttsRouting: UNKNOWN_COLLECTION_ROUTING },
+    } });
+    expect(summary.collectionBalance?.climate.totalKgCo2e).toBeCloseTo(4 * .6 * .75 * .948);
+    expect(summary.impact[0].value).toBeCloseTo(1.7);
+    expect(summary.impact[1].value).toBe(5000);
+    expect(summary.streetCleaningSavings?.wasteKg).toBe(4);
+  });
   it("reuses recorded values and exposes proxy method plus confidence", () => {
     const summary = buildPostActionSummary(action);
 
@@ -51,7 +64,7 @@ describe("buildPostActionSummary", () => {
     });
     expect(summary.impactStatus).toBe("validated");
     expect(summary.impact[0]).toMatchObject({
-      label: "CO₂e évité",
+      label: "Estimation historique CO₂e",
       value: 4.8,
       unit: "kg CO₂e",
       confidence: expect.any(Number),

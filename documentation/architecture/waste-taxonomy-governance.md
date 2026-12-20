@@ -142,3 +142,10 @@ restent une mesure indépendante. La liste s'inspire des pratiques de
 caractérisation de terrain, notamment Surfrider et Retrace, sans revendiquer
 une conformité OSPAR intégrale. Les consignes de sécurité du catalogue restent
 applicables aux déchets sanitaires et particuliers.
+La projection environnementale utilise uniquement le mode actif. Les recyclables
+mixtes et le métal non caractérisé ne sont pas assimilés au plastique ou à
+l’aluminium. Les matières spécifiques sont rapprochées du registre scientifique
+avec une hypothèse explicite de compatibilité de filière. Les déchets résiduels
+et particuliers ne reçoivent aucun crédit automatique de substitution. La
+destination prévue, déclarée ou vérifiée reste distincte de l’incorporation.
+Le prix privé des mégots ne fait pas partie du bilan public.

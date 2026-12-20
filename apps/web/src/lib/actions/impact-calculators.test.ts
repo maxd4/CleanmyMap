@@ -141,6 +141,7 @@ describe("canonical action impact calculation", () => {
     );
 
     expect(impact).toEqual({
+      collectionBalance: null,
       wasteKg: 0,
       wasteKnown: false,
       wasteKgSource: "none",

@@ -1,5 +1,6 @@
 import type { PostActionSummary } from "@/lib/actions/post-action-summary";
 import { formatBusinessDurationMinutes } from "@/lib/actions/time-contract";
+import { ActionCollectionBalanceView } from "../../action-collection-balance";
 
 type ActionDeclarationFormFeedbackRecordedSummaryProps = {
   summary: PostActionSummary;
@@ -56,6 +57,7 @@ export function ActionDeclarationFormFeedbackRecordedSummary({
         </div>
       </div>
 
+      {summary.collectionBalance && <ActionCollectionBalanceView balance={summary.collectionBalance} savings={summary.streetCleaningSavings} />}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-800">Résumé de l&apos;impact</p>

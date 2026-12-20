@@ -1,5 +1,15 @@
 # Matrice de réception ENG
 
+## Collectes Actions · projection inverse
+
+| Cas | Attendu |
+|---|---|
+| Masse, orientation, incorporation et facteur compatibles | Même coefficient que le solveur direct, inversion cohérente |
+| Matière inconnue, unité ou filière incompatible | NA et couverture partielle, aucun crédit résiduel |
+| Paris 2024, tri multimatériaux | 77 695 / 106 364 ; 75 % et 54,78 % restent hypothétiques |
+| Mégots et recyclage indépendants | 500 L/mégot comme équivalence de risque, traitement sans preuve d’incorporation |
+| Action historique ou attribution indisponible | Historique conservé, nombre de quotes-parts inconnu |
+
 **PLAN.** Cas à couvrir par tests unitaires, API, PostgreSQL/RLS/concurrence et E2E selon les frontières. Les chiffres ci-dessous sont uniquement des fixtures synthétiques. Ne pas annoncer PASS sans exécution ; rattacher les preuves au candidat exact et suivre R03/R05. Réutiliser les lanes existantes et les preuves compatibles ; ne pas lancer de Supabase local/Docker.
 
 | ID | Lot | Cas | Attendu |

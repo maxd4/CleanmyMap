@@ -4,7 +4,7 @@ import { COLLECTION_SCIENCE_VERSION, solveAiCleanwalkGoalsV2, maximizeCarbonInBu
 import { evaluateSensitivity, weightedSolidity } from './collection-sensitivity';
 import { analyzeCollectionSensitivity } from './collection-sensitivity-analysis';
 import { illustrativeInput, scenarioVariations, type IllustrativeOptions } from './collection-illustrative-model';
-const factor = (value: number, unit: string, id = 'fixture'): Factor => ({ value, unit, id, version: 'test', scope: 'fixture', source: 'synthetic test; not scientific evidence', solidity: 1 });
+const factor = (value: number, unit: string, id = 'fixture'): Factor => ({ value, unit, id, version: 'test', scope: 'collection_recycling', source: 'synthetic test; not scientific evidence', solidity: 1 });
 const c = (value: number, id?: string) => factor(value, 'kgCO2e/kg_MPR', id);
 const w = (value: number) => factor(value, 'L_consumed/kg_MPR');
 const bc = (value: number) => factor(value, 'kgCO2/butt');

@@ -19,6 +19,8 @@ import {
   resolveSingleActionPopupScore,
 } from "./action-popup-content-single.model";
 import { isSignalementMapItem } from "./action-popup-content.helpers";
+import { computeActionImpactKpis } from "@/lib/actions/impact-calculators";
+import { ActionCollectionBalanceView } from "../../action-collection-balance";
 
 export type SingleActionPopupContentProps = {
   item: ActionMapItem;
@@ -71,6 +73,10 @@ export function SingleActionPopupContent({
     historicalScore: scores.historicalScore,
     geometryConfidence: details.geometry.geometryView.confidence,
   });
+  const impact = details.identity.isAction ? computeActionImpactKpis(item.contract ?? {
+    metadata: { wasteKg: item.waste_kg, cigaretteButts: item.cigarette_butts,
+      wasteBreakdown: item.waste_breakdown, durationMinutes: item.duration_minutes },
+  }) : null;
 
   return (
     <ActionPopupFrame wrap={wrap}>
@@ -88,6 +94,11 @@ export function SingleActionPopupContent({
         onViewGeometry={onViewGeometry}
         signalementId={isSignalementMapItem(item) ? item.id : null}
       />
+      {impact?.collectionBalance && <details className="p-2">
+        <summary>Bilan de collecte</summary>
+        <ActionCollectionBalanceView balance={impact.collectionBalance}
+          savings={impact.wasteKnown && item.duration_minutes != null ? impact.streetCleaningSavings : null} />
+      </details>}
     </ActionPopupFrame>
   );
 }

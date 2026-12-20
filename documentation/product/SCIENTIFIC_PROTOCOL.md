@@ -1967,3 +1967,26 @@ Elle exige des inventaires de matière, filières, transport, versions,
 unités et contrefactuels compatibles. Chaque dimension conserve sa couverture
 et ses valeurs NA. Aucun score BNR, conversion automatique en CO₂e ou
 ACV multicritère complète n'est établi.
+## Projection inverse des collectes déclarées
+
+Le calcul partagé par le solveur et le bilan des Actions exprime le bénéfice
+potentiel en kg CO₂e comme masse collectée × fraction orientée vers le recyclage
+× rendement d’incorporation × facteur par kg de matière secondaire incorporée.
+Les unités, matières, filières, sources et contextes des fractions doivent être
+compatibles. Les facteurs BNR incluent des frontières de traitement. Les
+émissions de traitement ne sont pas ajoutées une seconde fois au bénéfice BNR.
+Le résultat est conditionnel et ne démontre aucun bilan net mesuré.
+
+Les fractions documentées compatibles priment sur les hypothèses territoriales,
+puis sur les scénarios génériques explicitement choisis. Le scénario central
+générique utilise 60 % et 75 % comme hypothèses versionnées. La référence
+parisienne 2024 de tri des emballages et papiers hors verre reste
+77 695 / 106 364 tonnes. Son produit avec l’hypothèse de 75 % donne environ
+54,78 % dans ce scénario uniquement. Ce ratio agrégé ne s’applique pas à une
+matière ou à une collecte de rue sans preuve de compatibilité.
+
+Les matières inconnues, les destinations incompatibles et les fractions absentes
+restent NA. Les résiduels ne reçoivent aucun crédit automatique de substitution.
+L’équivalence de 500 L par mégot représente un risque hydrique pédagogique.
+Elle ne mesure aucune consommation d’eau évitée. Le proxy carbone historique,
+le bénéfice conditionnel BNR et les charges de traitement restent distincts.

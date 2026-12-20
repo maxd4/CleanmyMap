@@ -1,0 +1,36 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { buildActionCollectionBalance } from "@/lib/actions/action-collection-balance";
+import { UNKNOWN_COLLECTION_ROUTING } from "@/lib/waste/collection-declaration";
+import { ActionCollectionBalanceView } from "./action-collection-balance";
+import { ActionCollectionLiveBalance } from "./action-declaration/ui/action-collection-live-balance";
+import { initialState } from "./action-declaration/model";
+import { createCollectionDraft } from "./action-declaration/collection-draft";
+
+describe("collection balance presentation", () => {
+  it("labels risk, conditional benefits, missing shares and independent routes", () => {
+    const balance = buildActionCollectionBalance({ wasteKg: 3, cigaretteButts: 2, wasteBreakdown: {
+      collectionDeclaration: { version: 1, mode: "simple", simpleKg: { recyclablesKg: 0, glassKg: 3, householdWasteKg: 0 },
+        detailedKg: {}, remainderKg: null, specialKg: null,
+        wasteRouting: { ...UNKNOWN_COLLECTION_ROUTING, status: "planned", destination: "other", destinationName: "Collecteur", treatment: "material" },
+        buttsRouting: UNKNOWN_COLLECTION_ROUTING },
+    } });
+    expect(balance).not.toBeNull();
+    if (!balance) throw new Error("Missing balance");
+    const html = renderToStaticMarkup(<ActionCollectionBalanceView balance={balance} />);
+    expect(html).toContain("1 000 L");
+    expect(html).toContain("ne mesure pas une économie d’eau");
+    expect(html).toContain("projection conditionnelle");
+    expect(html).toContain("Collecteur");
+    expect(html).toContain("Inconnue");
+    expect(html).toContain("Quotes-parts attribuées");
+    expect(html).toContain("NA");
+  });
+
+  it("renders a live draft without treating empty fields as zero", () => {
+    const form = { ...initialState, collectionDeclaration: createCollectionDraft() };
+    const html = renderToStaticMarkup(<ActionCollectionLiveBalance form={form} butts={null} />);
+    expect(html).toContain("Déchets hors mégots · NA");
+    expect(renderToStaticMarkup(<ActionCollectionLiveBalance form={{ ...form, collectionDeclaration: null }} butts={null} />)).toBe("");
+  });
+});
