@@ -208,6 +208,8 @@ export function isPathAdmissibleForDuplicationScope(filePath, scopeName) {
   const scope = DUPLICATION_SCOPES[scopeName];
   if (!scope || typeof filePath !== "string" || filePath.length === 0) return false;
   const normalized = filePath.replaceAll("\\", "/").replace(/^\.\//, "");
+  if (isAbsoluteNormalizedPath(normalized) || hasTraversalSegments(normalized)
+    || path.posix.normalize(normalized) !== normalized) return false;
   if (!scope.paths.some((prefix) => normalized.startsWith(`${prefix}/`))) return false;
 
   const segments = normalized.split("/");
@@ -411,18 +413,31 @@ export const DUPLICATION_POLICY_FINGERPRINT = computeDuplicationPolicyFingerprin
 
 const DUPLICATION_METRICS_BASELINE_SCHEMA_VERSION = 2;
 
-export function buildJscpdArguments(scopeName, baselinePath, outputDirectory, reporters = "json") {
+export function buildJscpdArguments(scopeName, baselinePath, outputDirectory, reporters = "json", repositoryRoot = null) {
   const scope = DUPLICATION_SCOPES[scopeName];
   if (!scope) throw new Error(`Unknown duplication scope: ${scopeName}`);
   if (typeof reporters !== "string" || reporters.trim().length === 0) {
     throw new Error("Duplication reporters must be a non-empty string.");
+  }
+  // Canonical baselines live in <repository>/scripts/checks. Callers using a
+  // standalone baseline can supply the root explicitly.
+  const baselineDirectory = path.dirname(path.resolve(baselinePath));
+  const canonicalBaseline = path.basename(baselineDirectory) === "checks"
+    && path.basename(path.dirname(baselineDirectory)) === "scripts";
+  const root = path.resolve(repositoryRoot ?? (canonicalBaseline ? path.resolve(baselineDirectory, "../..") : process.cwd()))
+    .replaceAll("\\", "/");
+  if (/[,\[\]{}*?]/.test(root)) {
+    throw new Error("Duplication repository root cannot contain jscpd glob or list delimiters.");
   }
   return [
     ...scope.paths,
     "--pattern", scope.pattern,
     "--min-lines", String(DUPLICATION_MIN_LINES),
     "--min-tokens", String(DUPLICATION_MIN_TOKENS),
-    "--ignore", scope.ignores.join(","),
+    // JSCPD 5 matches ignores against absolute paths. Anchor this one to the
+    // scanned root so an artifacts directory above the repository cannot hide it.
+    "--ignore", scope.ignores.map((ignore) => ignore === "**/artifacts/**"
+      ? `${root}/**/artifacts/**` : ignore).join(","),
     "--baseline", baselinePath,
     "--reporters", reporters,
     "--output", outputDirectory,

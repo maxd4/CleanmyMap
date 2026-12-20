@@ -956,3 +956,21 @@ test("duplication-publication CLI entrypoint enforces gate on real arguments and
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("publication refuses a measured scope with zero denominators", () => {
+  const root = mkdtempSync(join(tmpdir(), "cleanmymap-dup-pub-empty-"));
+  try {
+    const results = fixtureResults(root, { runtime: { files: 0, lines: 0, tokens: 0 } });
+    assert.throws(() => writeDuplicationPublicationProof({
+      repositoryRoot: FIXTURE_REPO.repoRoot,
+      candidateSha: FIXTURE_REPO.candidateSha,
+      results,
+      baseline: fixtureBaseline(),
+      justificationReport: fixtureJustifications(),
+      toolVersion: { actual: DUPLICATION_TOOL_VERSION },
+      candidateScope: "DYNAMIC_CANDIDATE",
+      publicationRoot: root,
+      runId: "run-empty-scope",
+    }), /positive totals/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

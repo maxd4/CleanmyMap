@@ -708,6 +708,52 @@ test("canonical metrics baseline is valid and preserves historicalReference", ()
   assert.ok(baseline.scopes["sql-tests"]);
 });
 
+test("jscpd measures each scope below an artifacts parent while excluding internal artifacts", () => {
+  const repoRoot = path.resolve(import.meta.dirname, "../..");
+  const temporary = mkdtempSync(path.join(os.tmpdir(), "cmm-jscpd-parent-"));
+  const root = path.join(temporary, "artifacts", "dynamic-candidate");
+  const files = {
+    runtime: ["apps/web/src/source.ts", "apps/web/src/artifacts/ignored.ts"],
+    tests: ["apps/web/src/source.test.ts", "apps/web/src/artifacts/ignored.test.ts"],
+    "fixtures/data": ["apps/web/data/source.ts", "apps/web/data/artifacts/ignored.ts"],
+    "sql-tests": ["apps/web/supabase/tests/source.sql", "apps/web/supabase/tests/artifacts/ignored.sql"],
+  };
+  try {
+    for (const dir of new Set(Object.values(DUPLICATION_SCOPES).flatMap((scope) => scope.paths))) {
+      mkdirSync(path.join(root, dir), { recursive: true });
+    }
+    for (const [source, ignored] of Object.values(files)) {
+      for (const file of [source, source.replace("source", "source-copy"), ignored, "artifacts/ignored.ts"]) {
+        const destination = path.join(root, file);
+        mkdirSync(path.dirname(destination), { recursive: true });
+        const lines = Array.from({ length: 20 }, (_, i) => file.endsWith(".sql")
+          ? `SELECT ${i} AS value${i};` : `export const value${i} = ${i};`);
+        writeFileSync(destination, lines.join("\n"));
+      }
+    }
+    const baseline = path.join(temporary, "baseline.json");
+    writeFileSync(baseline, JSON.stringify({ version: 1, fingerprints: {} }));
+    for (const [scope, [source, ignored]] of Object.entries(files)) {
+      const output = path.join(temporary, `report-${scope.replace("/", "-")}`);
+      const args = buildJscpdArguments(scope, baseline, output, "json", root);
+      execFileSync(process.execPath, [path.join(repoRoot, "node_modules/jscpd/run-jscpd.js"), ...args], { cwd: root, stdio: "pipe" });
+      const report = JSON.parse(readFileSync(path.join(output, "jscpd-report.json"), "utf8"));
+      assert.equal(report.statistics.total.sources, 2, scope);
+      const locations = (report.duplicates ?? []).flatMap((clone) => [clone.firstFile.name, clone.secondFile.name]);
+      assert.ok(locations.some((file) => path.basename(file) === path.basename(source)), scope);
+      assert.ok(locations.every((file) => !file.includes("ignored")), scope);
+      assert.equal(isPathAdmissibleForDuplicationScope(ignored, scope), false);
+      assert.equal(isPathAdmissibleForDuplicationScope(path.join(root, source), scope), false);
+    }
+  } finally { rmSync(temporary, { recursive: true, force: true }); }
+});
+
+test("jscpd arguments reject roots that cannot be represented safely in its ignore list", () => {
+  for (const root of ["candidate,other", "candidate[1]", "candidate*"]) {
+    assert.throws(() => buildJscpdArguments("runtime", "baseline.json", "reports", "json", root), /glob or list delimiters/);
+  }
+});
+
 test("jscpd detects duplications in .mjs, .cjs, .mts, .cts, .py, .sql and .test.mjs while respecting scope separation and exclusions", () => {
   const repoRoot = path.resolve(import.meta.dirname, "../..");
   const jscpdRunner = path.join(repoRoot, "node_modules", "jscpd", "run-jscpd.js");
