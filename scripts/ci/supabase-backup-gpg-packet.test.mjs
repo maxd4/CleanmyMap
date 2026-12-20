@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -48,7 +49,7 @@ test('rejects absent packet markers and invalid encryption output', () => {
 
 test('verifies a real encrypted archive with only the imported public key', async (t) => {
   if (!(await assertGnuPGAvailable(t))) return;
-  const root = await mkdtemp(join(process.env.TEMP ?? process.env.TMP ?? '.', 'cmm-gpg-packet-'));
+  const root = await mkdtemp(join(tmpdir(), 'cmm-gpg-packet-'));
   const makerHome = join(root, 'maker-gnupg');
   const verifierHome = join(root, 'verifier-gnupg');
   const plaintext = join(root, 'payload.txt');

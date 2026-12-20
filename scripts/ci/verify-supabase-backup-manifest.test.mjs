@@ -2,11 +2,12 @@ import { mkdtemp, mkdir, rm, unlink, writeFile } from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { buildManifest } from './build-supabase-backup-manifest.mjs';
 import { verifyBackupManifest } from './verify-supabase-backup-manifest.mjs';
 
 async function fixture() {
-  const root = await mkdtemp(join(process.env.TEMP ?? process.env.TMP ?? '.', 'cmm-manifest-'));
+  const root = await mkdtemp(join(tmpdir(), 'cmm-manifest-'));
   await mkdir(join(root, 'database'), { recursive: true });
   await mkdir(join(root, 'storage', 'objects', 'private'), { recursive: true });
   await writeFile(join(root, 'database', 'roles.sql'), 'roles');

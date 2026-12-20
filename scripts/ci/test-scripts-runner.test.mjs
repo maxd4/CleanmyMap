@@ -112,14 +112,22 @@ test("DEVELOPMENT follows module aliases, require resolution and executable reso
   }
 });
 
-function collectHistoricalGlobsIndependently(root) {
+function collectHistoricalGlobsIndependently(root, readDirectory = fs.readdirSync) {
   const expectedPatterns = [
     /^scripts\/.+\.test\.(?:mjs|js)$/,
     /^apps\/web\/scripts\/.+\.test\.(?:mjs|js)$/,
   ];
   const results = [];
   function walk(dir) {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    let entries;
+    try {
+      entries = readDirectory(dir, { withFileTypes: true });
+    } catch (error) {
+      // A child directory can disappear after its parent has been listed.
+      if (dir !== root && error.code === "ENOENT") return;
+      throw error;
+    }
+    for (const entry of entries) {
       if (entry.isDirectory()) {
         if (entry.name === "node_modules" || entry.name === "coverage" || entry.name === ".git") {
           continue;
@@ -423,6 +431,41 @@ test("discoverScriptTestFiles matches an independent inventory of the four histo
   assert.deepEqual(discovered, independent);
   assert.ok(discovered.some((file) => file.endsWith(".test.mjs")));
   assert.ok(discovered.some((file) => file.startsWith("apps/web/scripts/")));
+});
+
+test("the independent inventory tolerates a disappearing child directory and propagates other errors", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-inventory-race-"));
+  const disappearing = path.join(root, "scripts", "temporary");
+  try {
+    writeFixtureFile(root, "scripts/kept.test.mjs", "");
+    writeFixtureFile(root, "scripts/temporary/removed.test.mjs", "");
+    const readDirectory = (dir, options) => {
+      if (dir === disappearing) fs.rmSync(disappearing, { recursive: true });
+      return fs.readdirSync(dir, options);
+    };
+    assert.deepEqual(collectHistoricalGlobsIndependently(root, readDirectory), ["scripts/kept.test.mjs"]);
+    assert.equal(fs.existsSync(disappearing), false);
+    const denied = Object.assign(new Error("access denied"), { code: "EACCES" });
+    assert.throws(() => collectHistoricalGlobsIndependently(root, (dir, options) => {
+      if (dir !== root) throw denied;
+      return fs.readdirSync(dir, options);
+    }), (error) => error === denied);
+    const missingRoot = Object.assign(new Error("missing root"), { code: "ENOENT" });
+    assert.throws(() => collectHistoricalGlobsIndependently(root, () => { throw missingRoot; }),
+      (error) => error === missingRoot);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("CI test temporary directories do not fall back to the repository", () => {
+  const ciRoot = path.join(REPO_ROOT, "scripts/ci");
+  const files = fs.readdirSync(ciRoot, { recursive: true })
+    .filter((file) => /\.test\.(?:mjs|js)$/.test(file));
+  const unsafeTemporaryRoot = /\bmkdtemp(?:Sync)?\s*\(\s*(?:path\.)?(?:join|resolve)\s*\(\s*(?:process\.env\.(?:TEMP|TMP)\b|["']\.["'])/;
+  for (const file of files) {
+    assert.doesNotMatch(fs.readFileSync(path.join(ciRoot, file), "utf8"), unsafeTemporaryRoot, file);
+  }
 });
 
 test("discoverScriptTestFiles covers all four historical globs and excludes node_modules and coverage in a fixture tree", () => {
