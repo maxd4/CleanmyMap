@@ -103,6 +103,53 @@ export function verifyAuditArchive(bytes) {
   return manifest;
 }
 
+function appendQualityProjection({ identity, qualityReport, metadata, add }) {
+  if (!identity.startsWith("quality-")) return null;
+  const projection = qualityExportProjection(qualityReport, sanitizeValue(metadata));
+  const projectionSummary = { findingCount: projection.summary.findingCount, findingsAvailable: projection.summary.findingsAvailable };
+  add("audit-export/summary.md", Buffer.from(projection.markdown));
+  add("audit-export/summary.json", Buffer.from(JSON.stringify(projection.summary, null, 2)));
+  add("audit-export/findings.json", Buffer.from(JSON.stringify(projection.findings)));
+  add("audit-export/findings.csv", Buffer.from(projection.csv));
+  add("audit-export/producers.json", Buffer.from(JSON.stringify(projection.summary.producers, null, 2)));
+  add("README.md", Buffer.from("# Audit qualité\n\n- manifest.json contient la provenance, les empreintes et omissions.\n- audit-export/summary.md et summary.json présentent les compteurs.\n- findings.json et findings.csv contiennent les findings consolidés disponibles.\n- producers.json décrit les producteurs et leurs mesures.\n- Les rapports natifs et preuves restent à leurs chemins relatifs.\n- En cas d’échec, une liste vide peut indiquer une mesure absente. Consulter la complétude et les journaux.\n"));
+  return projectionSummary;
+}
+
+function appendAuditLogs({ qualityReport, stdout, stderr, add }) {
+  const duplicateOutput = qualityReport && (() => {
+    try { return Boolean(JSON.parse(stdout).orchestration); } catch { return false; }
+  })();
+  add("audit-export/stdout.log", Buffer.from(duplicateOutput ? "Rapport JSON conservé dans les artefacts natifs.\n" : stdout));
+  add("audit-export/stderr.log", Buffer.from(stderr));
+  if (!duplicateOutput) try { const parsed = JSON.parse(stdout); add("audit-export/native-report.json", Buffer.from(JSON.stringify(parsed, null, 2))); } catch { /* Text output remains in the log. */ }
+}
+
+function parseQualityExportReport(bytes) {
+  try {
+    const parsed = sanitizeValue(JSON.parse(bytes.toString("utf8")));
+    return Array.isArray(parsed.findings) && Array.isArray(parsed.producers) ? parsed : null;
+  } catch { return null; } // Native reports can use a different format.
+}
+
+function appendAuditInputs({ root, identity, files, add, omissions }) {
+  let qualityReport = null;
+  for (const file of [...new Set(files)]) {
+    try {
+      const entry = safeEntry(root, file);
+      if (identity.startsWith("quality-") && entry.relative.endsWith("--report.json")) {
+        qualityReport = parseQualityExportReport(entry.bytes) ?? qualityReport;
+      }
+      add(entry.relative, entry.bytes);
+    }
+    catch (error) {
+      const relative = normalized(path.relative(root, path.resolve(root, file)));
+      omissions.push({ path: relative.startsWith("../") || path.isAbsolute(relative) || sensitivePath.test(relative) ? "[EXCLUDED_PATH]" : sanitizeAuditText(relative), reason: error.code === "ENOENT" ? "MISSING" : "UNSAFE_OR_UNAVAILABLE" });
+    }
+  }
+  return qualityReport;
+}
+
 export function exportAuditArchive({ root, identity, command, args, candidate, startedAt, durationMs, exitCode,
   files = [], stdout = "", stderr = "", metadata = null, limits = [] }) {
   root = path.resolve(root);
@@ -112,8 +159,6 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
   assertSafeDirectoryRoot(latest, { label: "audit export directory" });
   const entries = new Map();
   const omissions = [];
-  let qualityReport = null;
-  let projectionSummary = null;
   let total = 0;
   function add(name, bytes) {
     if (entries.has(name)) return;
@@ -131,38 +176,9 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
     total += data.length;
     entries.set(name, { data, redacted: sanitized !== original });
   }
-  for (const file of [...new Set(files)]) {
-    try {
-      const entry = safeEntry(root, file);
-      if (identity.startsWith("quality-") && entry.relative.endsWith("--report.json")) {
-        try {
-          const parsed = sanitizeValue(JSON.parse(entry.bytes.toString("utf8")));
-          if (Array.isArray(parsed.findings) && Array.isArray(parsed.producers)) qualityReport = parsed;
-        } catch { /* Native reports can use a different format. */ }
-      }
-      add(entry.relative, entry.bytes);
-    }
-    catch (error) {
-      const relative = normalized(path.relative(root, path.resolve(root, file)));
-      omissions.push({ path: relative.startsWith("../") || path.isAbsolute(relative) || sensitivePath.test(relative) ? "[EXCLUDED_PATH]" : sanitizeAuditText(relative), reason: error.code === "ENOENT" ? "MISSING" : "UNSAFE_OR_UNAVAILABLE" });
-    }
-  }
-  if (identity.startsWith("quality-")) {
-    const projection = qualityExportProjection(qualityReport, sanitizeValue(metadata));
-    projectionSummary = { findingCount: projection.summary.findingCount, findingsAvailable: projection.summary.findingsAvailable };
-    add("audit-export/summary.md", Buffer.from(projection.markdown));
-    add("audit-export/summary.json", Buffer.from(JSON.stringify(projection.summary, null, 2)));
-    add("audit-export/findings.json", Buffer.from(JSON.stringify(projection.findings)));
-    add("audit-export/findings.csv", Buffer.from(projection.csv));
-    add("audit-export/producers.json", Buffer.from(JSON.stringify(projection.summary.producers, null, 2)));
-    add("README.md", Buffer.from("# Audit qualité\n\n- manifest.json contient la provenance, les empreintes et omissions.\n- audit-export/summary.md et summary.json présentent les compteurs.\n- findings.json et findings.csv contiennent les findings consolidés disponibles.\n- producers.json décrit les producteurs et leurs mesures.\n- Les rapports natifs et preuves restent à leurs chemins relatifs.\n- En cas d’échec, une liste vide peut indiquer une mesure absente. Consulter la complétude et les journaux.\n"));
-  }
-  const duplicateOutput = qualityReport && (() => {
-    try { return Boolean(JSON.parse(stdout).orchestration); } catch { return false; }
-  })();
-  add("audit-export/stdout.log", Buffer.from(duplicateOutput ? "Rapport JSON conservé dans les artefacts natifs.\n" : stdout));
-  add("audit-export/stderr.log", Buffer.from(stderr));
-  if (!duplicateOutput) try { const parsed = JSON.parse(stdout); add("audit-export/native-report.json", Buffer.from(JSON.stringify(parsed, null, 2))); } catch { /* Text output remains in the log. */ }
+  const qualityReport = appendAuditInputs({ root, identity, files, add, omissions });
+  const projectionSummary = appendQualityProjection({ identity, qualityReport, metadata, add });
+  appendAuditLogs({ qualityReport, stdout, stderr, add });
   const inventory = [...entries].sort(([a], [b]) => a.localeCompare(b)).map(([name, { data, redacted }]) => ({ path: name, bytes: data.length, sha256: digest(data), redacted }));
   const safeMetadata = sanitizeValue(metadata);
   const manifest = { schemaVersion: 1, identity, auditedSha: candidate?.sha ?? null, candidate,
