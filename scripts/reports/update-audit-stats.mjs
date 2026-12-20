@@ -4,6 +4,12 @@ import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { readImpactReportDocuments } from './impact-report-files.mjs';
 import { gitExecutable } from '../ci/git-executable.mjs';
+import {
+  assertSafeDirectoryRoot,
+  openRegularFileNoFollowSync,
+  readFileNoFollowSync,
+  resolvePathWithinRoot,
+} from '../ci/safe-paths.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -54,7 +60,12 @@ function countTextLines(text) {
 }
 
 function walkFiles(dir, visitor) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+  // Measure the live checkout, including untracked files, with the existing directory exclusions.
+  const directory = resolvePathWithinRoot(rootDir, path.relative(rootDir, dir) || '.', { label: 'audit directory' });
+  assertSafeDirectoryRoot(directory, { label: 'audit directory' });
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    // Backslashes are path separators in the shared path policy.
+    if (entry.name.includes('\\')) continue;
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       if (!EXCLUDE_DIRS.has(entry.name)) {
@@ -62,8 +73,14 @@ function walkFiles(dir, visitor) {
       }
       continue;
     }
-    visitor(fullPath, entry.name);
+    if (!entry.isFile()) continue;
+    const file = resolvePathWithinRoot(rootDir, path.relative(rootDir, fullPath), { label: 'audit file' });
+    visitor(file, entry.name);
   }
+}
+
+function readAuditFile(file) {
+  return readFileNoFollowSync(file, { maxBytes: Number.MAX_SAFE_INTEGER, label: 'audit file' }).bytes;
 }
 
 function collectTextStats(dir) {
@@ -78,7 +95,7 @@ function collectTextStats(dir) {
   }
 
   walkFiles(dir, (fullPath, fileName) => {
-    const buffer = fs.readFileSync(fullPath);
+    const buffer = readAuditFile(fullPath);
     if (isBinary(buffer)) {
       return;
     }
@@ -140,7 +157,7 @@ function collectWebSrcStats(dir) {
   };
 
   walkFiles(dir, (fullPath) => {
-    const buffer = fs.readFileSync(fullPath);
+    const buffer = readAuditFile(fullPath);
     if (isBinary(buffer)) {
       return;
     }
@@ -203,7 +220,13 @@ function collectRasterStats(dir) {
       return;
     }
 
-    const size = fs.statSync(fullPath).size;
+    const { descriptor, stat } = openRegularFileNoFollowSync(fullPath, { label: 'audit raster' });
+    let size;
+    try {
+      size = stat.size;
+    } finally {
+      fs.closeSync(descriptor);
+    }
     stats.count += 1;
     stats.byExt.set(ext, (stats.byExt.get(ext) || 0) + 1);
 
