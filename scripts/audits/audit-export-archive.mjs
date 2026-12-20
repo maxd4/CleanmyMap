@@ -168,7 +168,7 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
       try {
         const parsed = JSON.parse(original);
         const cleaned = sanitizeValue(parsed);
-        if (JSON.stringify(parsed) !== JSON.stringify(cleaned)) sanitized = JSON.stringify(cleaned, null, 2);
+        sanitized = JSON.stringify(parsed) === JSON.stringify(cleaned) ? original : JSON.stringify(cleaned, null, 2);
       } catch { /* Preserve non-JSON diagnostics as sanitized text. */ }
     }
     const data = Buffer.from(sanitized);

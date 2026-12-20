@@ -229,3 +229,22 @@ test("the runner exports actual child failure and its diagnostics", async (t) =>
   assert.equal(verifyAuditArchive(bytes).exitCode, 3);
   assert.match(readQualityIndexZipEntries(bytes).get("audit-export/stderr.log").toString(), /fatal fixture diagnostic/);
 });
+
+test("JSON exports remain valid when finding text contains quoted credentials", (t) => {
+  const directory = fixture(t);
+  const findings = [{ id: "quoted", file: "a.ts", rule: "RULE", sources: ["complexity"],
+    finding: { functionIdentity: 'token: "fixture-credential"' } }];
+  const report = write(directory, "artifacts/quality/profile-code--quoted--report.json", JSON.stringify({
+    findings, producers: [], executionStatus: "PASS", policyStatus: "FAIL", completeness: "COMPLETE",
+  }));
+  const archive = publish(directory, { identity: "quality-code", files: [report] });
+  const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
+  verifyAuditArchive(fs.readFileSync(archive.path));
+  for (const [name, data] of entries) {
+    if (!name.endsWith(".json")) continue;
+    const text = data.toString("utf8");
+    JSON.parse(text);
+    assert.ok(!text.includes("fixture-credential"));
+  }
+  assert.equal(JSON.parse(entries.get("audit-export/findings.json")).length, 1);
+});
