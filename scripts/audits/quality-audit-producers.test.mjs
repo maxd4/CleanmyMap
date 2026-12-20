@@ -254,6 +254,33 @@ test("malformed findings remain visible and checkpoints reject incompatible scop
   assert.throws(() => consolidateQualityCheckpoint(checkpoint, { sha, options: { ...options, scope: "web" }, mode: "architecture", requested: [] }), /INCOMPATIBLE/);
 });
 
+test("normalized findings have stable identities, preserve relations and retain native evidence", () => {
+  const first = { from: "a.ts", to: "b.ts", rule: "BOUNDARY", line: 4, severity: "WARNING", value: 3, limit: 2 };
+  const reordered = { limit: 2, value: 3, severity: "WARNING", line: 4, rule: "BOUNDARY", to: "b.ts", from: "a.ts" };
+  const results = new Map([
+    ["architecture-boundary", { status: "PASS", measurementStatus: "MEASURED", findings: [first] }],
+    ["other", { status: "PASS", measurementStatus: "MEASURED", findings: [reordered, { ...first, line: 5 }] }],
+  ]);
+  const report = consolidateQualityResults(results, [...results.keys()]);
+  assert.equal(report.findings.length, 2);
+  const finding = report.findings[0];
+  assert.equal(finding.file, "a.ts");
+  assert.equal(finding.cause, "BOUNDARY");
+  assert.deepEqual(finding.locations, ["a.ts", "b.ts"]);
+  assert.deepEqual(finding.sources, ["architecture-boundary", "other"]);
+  assert.equal(finding.provenance.length, 2);
+  assert.equal(finding.measuredValue, 3);
+  assert.equal(finding.threshold, 2);
+  assert.deepEqual(finding.finding, first);
+  const reversed = consolidateQualityResults(new Map([...results].reverse()), [...results.keys()]);
+  assert.ok(reversed.findings.some((entry) => entry.id === finding.id));
+  const updated = consolidateQualityResults(new Map([
+    ["architecture-boundary", { status: "PASS", measurementStatus: "MEASURED", findings: [{ ...first, value: 4 }] }],
+  ]), ["architecture-boundary"]);
+  assert.equal(updated.findings[0].id, finding.id);
+  assert.equal(updated.findings[0].measuredValue, 4);
+});
+
 test("consolidation retains provenance, filters scope and distinguishes execution and policy", () => {
   const results = new Map([
     ["one", { status: "PASS_WITH_GRACE", measurementStatus: "MEASURED", findings: [{ file: "a", rule: "R", line: 2 }, "message"] }],

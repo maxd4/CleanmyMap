@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { gitExecutable, trustedCommandEnvironment } from "../ci/git-executable.mjs";
@@ -389,6 +390,37 @@ function findingLocations(finding, id, diagnostics) {
   return [...new Set(paths)];
 }
 
+function stableFindingValue(value) {
+  if (Array.isArray(value)) return value.map(stableFindingValue);
+  if (value && typeof value === "object") return Object.fromEntries(
+    Object.keys(value).sort().map((key) => [key, stableFindingValue(value[key])]),
+  );
+  return value;
+}
+
+export function normalizeQualityFinding(finding, producer, locations) {
+  const file = finding.file ?? finding.path ?? finding.fileB ?? finding.occurrenceA?.path ?? finding.from ?? locations[0] ?? null;
+  const rule = ["failures", "reviews", "improvements", "stale"].includes(finding.rule)
+    ? finding.metric ?? finding.rule : finding.rule ?? finding.code ?? finding.metric ?? null;
+  const cause = finding.fingerprint ?? finding.hash ?? rule ?? finding.category ?? null;
+  const line = finding.line ?? finding.startLine ?? finding.occurrenceA?.line ?? null;
+  const details = Object.fromEntries(Object.entries(finding).filter(([key]) =>
+    !["file", "path", "fileB", "from", "to", "fingerprint", "hash", "rule", "code", "line", "startLine", "source",
+      "value", "measuredValue", "threshold", "limit", "severity", "baseline", "reference", "status", "classification"].includes(key)));
+  const identity = file && cause ? [file, cause, line, details, [...locations].sort()] : [producer, finding];
+  const id = createHash("sha256").update(JSON.stringify(stableFindingValue(identity))).digest("hex");
+  const classification = finding.classification
+    ?? (["KEEP_JUSTIFIED", "KEEP_INTENTIONAL"].includes(finding.status) ? "JUSTIFIED_EXCEPTION"
+      : finding.rule === "failures" && producer === "complexity" ? "POLICY_VIOLATION"
+        : finding.rule === "reviews" && producer === "complexity" ? "WARNING"
+          : finding.severity === "WARNING" ? "WARNING" : null);
+  return { id, file, cause, rule, severity: finding.severity ?? null, line,
+    locations, classification,
+    measuredValue: finding.value ?? finding.measuredValue ?? null, threshold: finding.threshold ?? finding.limit ?? null,
+    historicalReference: finding.baseline ?? finding.reference ?? null, finding, sources: [producer],
+    provenance: [{ producer, finding }] };
+}
+
 export function consolidateQualityResults(results, requested, selection = null) {
   const findings = new Map();
   const producers = [];
@@ -405,17 +437,14 @@ export function consolidateQualityResults(results, requested, selection = null) 
         continue;
       }
       const finding = typeof raw === "string" ? { message: raw } : raw;
-      const file = finding.file ?? finding.path ?? finding.fileB ?? finding.occurrenceA?.path ?? null;
       const relatedFiles = findingLocations(finding, id, diagnostics);
       if (selection?.targeted && relatedFiles.length && !relatedFiles.some((path) => selection.files.includes(path))) continue;
-      const cause = finding.fingerprint ?? finding.hash ?? finding.rule ?? finding.code ?? null;
-      const location = finding.line ?? finding.startLine ?? null;
-      const details = Object.fromEntries(Object.entries(finding).filter(([key]) => !["file", "path", "fileB", "fingerprint", "hash", "rule", "code", "line", "startLine"].includes(key)));
-      const key = file && cause ? JSON.stringify([file, cause, location, details]) : JSON.stringify([id, finding]);
-      const previous = findings.get(key);
-      if (previous && !previous.sources.includes(id)) previous.sources.push(id);
-      else if (previous) continue;
-      else findings.set(key, { file, cause, finding, sources: [id] });
+      const normalized = normalizeQualityFinding(finding, id, relatedFiles);
+      const previous = findings.get(normalized.id);
+      if (previous) {
+        if (!previous.sources.includes(id)) previous.sources.push(id);
+        previous.provenance.push(...normalized.provenance);
+      } else findings.set(normalized.id, normalized);
     }
   }
   const relevant = producers.filter((entry) => requested.includes(entry.id));

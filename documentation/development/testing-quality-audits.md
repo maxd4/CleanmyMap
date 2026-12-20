@@ -833,6 +833,15 @@ l'installation des dépendances. La politique de couverture le réexporte.
 
 ## Consolidation et reprise des preuves
 
+Chaque finding consolidé conserve `finding`, sa forme native, ainsi que
+`provenance` pour chaque occurrence source. `id` est une empreinte stable
+des éléments d’identité disponibles, dont la règle et les localisations.
+`locations`, `file`, `cause`, `rule`, `severity`, `line`, `measuredValue`,
+`threshold` et `historicalReference` permettent le filtrage. Les champs
+inconnus restent nuls. `classification` reste inconnue sans preuve explicite
+ou règle de producteur reconnue. Les informations natives restent accessibles
+pour distinguer les violations et décisions historiques.
+
 Les rapports distinguent l’exécution du moteur, la conformité de la politique,
 la complétude et le code de sortie du processus. Un échec de politique peut
 accompagner une exécution réussie. Les archives sans contrat d’exécution
