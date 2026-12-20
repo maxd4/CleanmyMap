@@ -39,7 +39,7 @@ describe("environmental goal balance", () => {
     expect(host.textContent).not.toContain("I made a contribution");
   });
   it("uses the entered quantity for a partial allocation and cancels its confirmation", async () => {
-    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(data));
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => Response.json(data));
     vi.stubGlobal("fetch", fetch);
     await act(async () => { root.render(<GoalBalance scope={{ kind: "personal" }} locale="en" />); });
     const quantity = host.querySelector<HTMLInputElement>('input[type="number"]')!;
