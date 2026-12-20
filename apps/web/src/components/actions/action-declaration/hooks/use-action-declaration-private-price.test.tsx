@@ -30,13 +30,15 @@ function deferred<T>() {
 
 function action(id: string): ActionEditorRecord {
   return {
-    id, createdAt: "2026-09-27T10:00:00.000Z", status: "published",
+    id, createdAt: "2026-09-27T10:00:00.000Z", status: "approved",
     actionPhase: "post_action_complete", preparationData: null, createdByClerkId: "user-1",
     actorName: "Alex", actionDate: "2026-09-27", locationLabel: "Parc central",
     latitude: 48.85, longitude: 2.35, wasteKg: 3, cigaretteButts: 120,
     volunteersCount: 1, durationMinutes: 60, notes: "Notes publiques",
     submissionMode: "complete", associationName: "Collectif", groupJoinEnabled: false,
     participantAccounts: [], placeType: "parc",
+    departureLocationLabel: "Parc central", arrivalLocationLabel: null,
+    routeStyle: "souple", routeAdjustmentMessage: null,
     wasteBreakdown: {
       collectionDeclaration: {
         version: 1, mode: "simple", simpleKg: { recyclablesKg: 3, glassKg: 0, householdWasteKg: 0 },
@@ -45,7 +47,7 @@ function action(id: string): ActionEditorRecord {
         buttsRouting: { status: "unknown", destination: "unknown", destinationName: null, treatment: "unknown", verificationReference: null },
       },
     },
-  } as ActionEditorRecord;
+  };
 }
 
 function response(body: unknown, status = 200) {
