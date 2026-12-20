@@ -18,18 +18,6 @@ const normalize = (value) => value.replaceAll("\\", "/");
 // Node still isolates each test file in its own process. Bound the number of
 // simultaneous files while keeping a single c8 process and V8 output directory.
 const NODE_TEST_CONCURRENCY = 3;
-// Start the measured long-running files first to avoid leaving them at the tail
-// of the run. Selection remains unchanged and Node isolates each file.
-const NODE_LONG_RUNNING_TESTS = [
-  "scripts/ci/duplication-publication.test.mjs",
-  "scripts/checks/reception-gate.test.mjs",
-  "scripts/ci/playwright-compact-diagnostics.test.mjs",
-];
-
-function scheduleNodeTests(tests) {
-  return [...NODE_LONG_RUNNING_TESTS.filter((file) => tests.includes(file)),
-    ...tests.filter((file) => !NODE_LONG_RUNNING_TESTS.includes(file))];
-}
 const git = (repositoryRoot, args) => execFileSync(gitExecutable(), args, {
   cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
 }).trim();
@@ -129,7 +117,7 @@ export function targetedCoverageCommand({ repositoryRoot = root, scope, files, s
       ...targets.flatMap((file) => ["--src", path.posix.dirname(file), "--include", file]),
       `--temp-directory=${path.join(reportRoot, "v8")}`,
       "--reporter=lcov", "--reporter=json-summary", `--reports-dir=${path.join(reportRoot, "scripts/coverage")}`,
-      process.execPath, "--test", `--test-concurrency=${NODE_TEST_CONCURRENCY}`, ...scheduleNodeTests(selection.tests)] };
+      process.execPath, "--test", `--test-concurrency=${NODE_TEST_CONCURRENCY}`, ...selection.tests] };
   }
   if (scope === "mobile") {
     const vitest = path.join(path.dirname(require.resolve("vitest/package.json")), "vitest.mjs");
@@ -168,10 +156,25 @@ function reportPaths(scope) {
   return [dir + "/coverage-summary.json", dir + "/lcov.info"];
 }
 
+export function targetedNodeTestEnvironment(environment = process.env) {
+  const result = { ...environment };
+  if (!result.CMM_DYNAMIC_CANDIDATE_ROOT) return result;
+  // The materializer's Git shim and candidate identity belong to the parent.
+  // Test fixtures create independent repositories and must use the real Git.
+  const shim = path.resolve(path.dirname(result.CMM_DYNAMIC_CANDIDATE_ROOT), "git-shim");
+  const pathKey = Object.keys(result).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
+  const samePath = (value) => path.resolve(value).toLowerCase() === shim.toLowerCase();
+  result[pathKey] = [path.dirname(gitExecutable()), ...(result[pathKey] ?? "").split(path.delimiter)
+    .filter((entry) => entry && !samePath(entry))].join(path.delimiter);
+  for (const key of ["CMM_DYNAMIC_CANDIDATE_ROOT", "CMM_DYNAMIC_CANDIDATE_SHA", "CMM_CANONICAL_REPO_ROOT", "CMM_VALIDATION_SCOPE"]) delete result[key];
+  return result;
+}
+
 export function executeTargeted({ repositoryRoot, scope, targets, selection, reportRoot, pythonExecutable, spawn = spawnSync }) {
   fs.mkdirSync(path.join(reportRoot, "maintenance/python"), { recursive: true });
   const command = targetedCoverageCommand({ repositoryRoot, scope, files: targets, selection, reportRoot, pythonExecutable });
-  const result = spawn(command.executable, command.args, { cwd: command.cwd, stdio: "inherit", windowsHide: true, timeout: 120_000 });
+  const result = spawn(command.executable, command.args, { cwd: command.cwd, stdio: "inherit", windowsHide: true, timeout: 120_000,
+    ...(scope === "node" ? { env: targetedNodeTestEnvironment() } : {}) });
   if (result.error?.code === "ETIMEDOUT") throw new Error("TARGETED_COVERAGE_TIMEOUT", { cause: result.error });
   if (result.error || result.status !== 0) throw new Error("TARGETED_COVERAGE_EXECUTION_FAILED");
   if (scope === "python") {

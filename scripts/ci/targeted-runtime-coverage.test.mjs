@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import {
   executeTargeted, normalizeTargetFiles, runCoverageEntryPoint, runTargetedRuntimeCoverage, selectTargetedTests,
-  targetedCoverageArguments, targetedCoverageCommand, validateTargetedRuntimeCoverage,
+  targetedCoverageArguments, targetedCoverageCommand, targetedNodeTestEnvironment, validateTargetedRuntimeCoverage,
 } from "./targeted-runtime-coverage.mjs";
 
 test("coverage entry point separates targeted diagnostics from the default runner", () => {
@@ -77,10 +77,6 @@ test("Node coverage retains every selected file in one bounded, isolated c8 exec
   assert.ok(command.args.includes("--test"));
   assert.ok(command.args.includes("--test-concurrency=3"));
   assert.deepEqual(command.args.slice(-tests.length), tests);
-  const slow = "scripts/checks/reception-gate.test.mjs";
-  const scheduled = targetedCoverageCommand({ scope: "node", files: ["scripts/a.mjs"],
-    selection: { tests: [...tests, slow] }, reportRoot: "reports" }).args.slice(-tests.length - 1);
-  assert.deepEqual(scheduled, [slow, ...tests]);
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-node-timeout-"));
   try {
     assert.throws(() => executeTargeted({ repositoryRoot: root, scope: "node", targets: ["scripts/a.mjs"],
@@ -90,6 +86,23 @@ test("Node coverage retains every selected file in one bounded, isolated c8 exec
         return { error: Object.assign(new Error("timeout"), { code: "ETIMEDOUT" }) };
       } }), /TARGETED_COVERAGE_TIMEOUT/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("Node coverage isolates test fixtures from the materializer's Git shim and identity", () => {
+  const candidate = path.resolve("temporary-candidate/tree");
+  const shim = path.join(path.dirname(candidate), "git-shim");
+  const environment = { PATH: [shim, "other-bin"].join(path.delimiter), KEEP: "value",
+    CMM_DYNAMIC_CANDIDATE_ROOT: candidate, CMM_DYNAMIC_CANDIDATE_SHA: "a".repeat(40),
+    CMM_CANONICAL_REPO_ROOT: "canonical", CMM_VALIDATION_SCOPE: "DYNAMIC_CANDIDATE" };
+  const isolated = targetedNodeTestEnvironment(environment);
+  assert.equal(isolated.KEEP, "value");
+  assert.ok(isolated.PATH.split(path.delimiter).includes("other-bin"));
+  assert.ok(!isolated.PATH.split(path.delimiter).includes(shim));
+  for (const key of ["CMM_DYNAMIC_CANDIDATE_ROOT", "CMM_DYNAMIC_CANDIDATE_SHA", "CMM_CANONICAL_REPO_ROOT", "CMM_VALIDATION_SCOPE"]) {
+    assert.equal(isolated[key], undefined);
+    assert.ok(environment[key]);
+  }
+  assert.deepEqual(targetedNodeTestEnvironment({ PATH: "ordinary" }), { PATH: "ordinary" });
 });
 
 test("Python selection follows imports and limits pytest to related tests", () => {
