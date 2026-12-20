@@ -630,3 +630,8 @@ Les contributions sont déclarées dans leur périmètre personnel ou organisati
 Les actions du catalogue conservent leurs quantités, unités, temps et jalons. Les états prévu, déclaré, documenté et annulé restent distincts. Le statut vérifié est réservé à une preuve et une autorité indépendantes. Le parcours de déclaration ne confère aucun statut vérifié. Les références privées de justificatifs sont accessibles à leur auteur selon le périmètre courant et sont masquées aux autres gestionnaires.
 
 Un versement déclaré utilise les unités monétaires mineures de sa devise. Une référence tarifaire compatible, datée et versionnée permet une équivalence conventionnelle de comparaison pour un objectif volontaire. Le tarif historique est conservé lors d’une correction du même projet et de la même devise. Sans tarif compatible, seul le montant est suivi. Les projets restent des alternatives budgétaires. Aucun bénéfice physique, retrait certifié, paiement ou neutralité climatique ne découle du versement. Les scénarios conditionnels de collecte restent séparés de la progression admissible et de l’empreinte historique.
+
+
+## Présentation et rapports privés
+
+Les bilans affichent les quantités physiques attribuées, mobilisées et mobilisables avec leur couverture. Les nouveaux rapports RSE privés peuvent conserver un chapitre des objectifs de l’organisation entière à la génération. Les scopes établissement et campagne ne reçoivent aucun objectif global sans association explicite. Le PDF et le CSV utilisent le même snapshot de génération. Les rapports historiques restent inchangés.

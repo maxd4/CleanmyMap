@@ -44,7 +44,7 @@ gestion, de compte coorganisateur, d’inscription ou de présence. Le comportem
 de la migration forward-only locale reste à valider sur une base PostgreSQL
 éphémère avant toute application distante.
 
-État CURRENT : les migrations fondatrices entreprise `20261128000002`, `20261128000004`, `20261128000005`, `20261128000006`, `20261128000007` et `20261128000008` sont enregistrées dans l'historique Supabase lié; ne pas les réappliquer. Le workspace du code courant comprend huit vues : équipe, collectes Actions, établissements, campagnes, bilans RSE, opportunités publiques, communication et vue d’ensemble. Les contrats PostgreSQL de fondation, de cycle Actions et de rapports privés sont des preuves distinctes; leurs artefacts versionnés restent attachés aux candidats qu'ils valident.
+État CURRENT : les migrations fondatrices entreprise `20261128000002`, `20261128000004`, `20261128000005`, `20261128000006`, `20261128000007` et `20261128000008` sont enregistrées dans l'historique Supabase lié; ne pas les réappliquer. Le workspace du code courant comprend neuf vues : équipe, collectes Actions, établissements, campagnes, bilans RSE, opportunités publiques, communication et vue d’ensemble. Les contrats PostgreSQL de fondation, de cycle Actions et de rapports privés sont des preuves distinctes; leurs artefacts versionnés restent attachés aux candidats qu'ils valident.
 
 La preuve PostgreSQL ciblée du roster a réussi sur le SHA `bf7b599aa7917ade285d9c75ca5204edb14c10ee` : 83 assertions planifiées, exécutées et réussies, zéro échec (run `46280839816`, artefact SQL `15317588048`, cible `enterprise-organization-foundation.pgtap.sql`). Les trois comparaisons ordonnent les deux côtés de façon identique et attendent les rôles/états métier explicites, sans modifier le RPC. La réception navigateur entreprise multi-compte et sa matrice responsive restent à exécuter dans la lane Clerk Development avec PostgreSQL éphémère; l'ancien run E2E en échec au setup Clerk ne constitue pas une preuve du scénario entreprise.
 
@@ -199,3 +199,6 @@ identifiants, les lignes individuelles et les PDF privés. Les engagements et
 les Cleanwalks associées suivent les règles de consentement et de visibilité
 des contributions. Les informations des membres et les données administratives
 restent privées.
+
+
+L’onglet Engagements environnementaux réutilise les bilans et objectifs existants. Seuls les responsables de l’organisation entière accèdent à cet agrégat. Le périmètre d’un établissement ne permet aucune lecture des objectifs globaux.

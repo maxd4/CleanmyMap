@@ -186,6 +186,7 @@ async function resolveOrganizationInput(
           scope: parsed.request.input.scope,
           detailLevel: parsed.request.detailLevel,
           modules: parsed.request.modules,
+          includeEngagements: parsed.request.includeEngagements,
           generationId,
           now: new Date(),
         }),

@@ -70,6 +70,8 @@ export function OrganizationRseReportsPanel(props: Props & { locale: "fr" | "en"
   const error = errorResult?.signature === signature ? errorResult.message : "";
   const busy = busySignature === signature;
   const canManage = workspace.role !== "member";
+  const [includeEngagements, setIncludeEngagements] = useState(false);
+  const canIncludeEngagements = (workspace.role === "owner" || workspace.role === "manager") && !siteId && !campaignId;
   const [draftStatus, setDraftStatus] = useState<"saved" | "error" | null>(null);
   const [draftBusy, setDraftBusy] = useState(false);
   async function createImpactDraft() {
@@ -185,6 +187,7 @@ export function OrganizationRseReportsPanel(props: Props & { locale: "fr" | "en"
           detailLevel: "default",
           modules: { dataAndCartography: true, transparencyAndMethods: true, rawData: true, detailedFiles: true },
           theme: "impact",
+          includeEngagements: canIncludeEngagements && includeEngagements,
         }),
       });
       const result = await response.json() as { item?: HistoryRow; error?: string };
@@ -255,6 +258,9 @@ export function OrganizationRseReportsPanel(props: Props & { locale: "fr" | "en"
       {!comparisonSiteId ? <><label className="grid gap-1">{text.compareFrom}<input aria-label={text.compareFrom} type="date" value={compareFrom} onChange={event => setCompareFrom(event.target.value)} /></label>
         <label className="grid gap-1">{text.compareTo}<input aria-label={text.compareTo} type="date" value={compareTo} onChange={event => setCompareTo(event.target.value)} /></label></> : null}
     </div>
+    {canIncludeEngagements && <label className="flex items-start gap-2"><input type="checkbox" checked={includeEngagements}
+      onChange={event => setIncludeEngagements(event.target.checked)} />
+      {isEn ? "Include organization-wide environmental commitments at generation" : "Inclure les engagements de l’organisation entière à la génération"}</label>}
     <div className="flex flex-wrap gap-2"><button type="button" disabled={!active || busy || !from || !to || (Boolean(compareFrom) !== Boolean(compareTo))} onClick={() => void load("summary")}>{text.calculate}</button>
       <button type="button" disabled={!active || busy || !from || !to || !canManage} onClick={() => void load("csv")}>{text.export}</button>
       <button type="button" disabled={!active || busy || !from || !to || !canManage} onClick={() => void generatePdf()}>{text.generatePdf}</button>

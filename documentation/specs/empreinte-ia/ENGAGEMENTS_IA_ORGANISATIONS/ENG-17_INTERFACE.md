@@ -1,6 +1,6 @@
 # ENG-17 : Parcours personnel, espace entreprise et rapports
 
-**PLAN.** Objectif : intégrer le suivi des engagements aux surfaces existantes une fois ENG-14 à ENG-16 reçus. Web en priorité ; contrats métier partagés, aucune implémentation Expo parallèle non demandée. Utiliser le design system, modes d'affichage et composants existants.
+**CURRENT — intégration Web, réception partielle.** Objectif : intégrer le suivi des engagements aux surfaces existantes une fois ENG-14 à ENG-16 reçus. Web en priorité ; contrats métier partagés, aucune implémentation Expo parallèle non demandée. Utiliser le design system, modes d'affichage et composants existants.
 
 ## Parcours
 
@@ -23,8 +23,12 @@
 
 ## Réception
 
-FR/EN, desktop et mobile responsive, navigation clavier, accessibilité, états de session et d'organisation, erreurs, concurrents et mise à jour des données sans fuite de scope. Utiliser les fiches CURRENT route-first des surfaces effectivement modifiées sans restructuration ni régénération d'assets. Exécuter les cas ENG-17 de [RECETTE](RECETTE.md) avec deux comptes et organisations distinctes, preuve PostgreSQL/RLS et E2E ciblées dans les lanes autorisées.
+FR/EN, desktop et mobile responsive, navigation clavier, accessibilité, états de session et d'organisation, erreurs, concurrents et mise à jour des données sans fuite de scope. Utiliser les fiches CURRENT route-first des surfaces effectivement modifiées sans restructuration ni régénération d'assets. Exécuter les cas ENG-17 de [RECETTE](RECETTE.md) avec deux comptes et organisations distinctes, preuve PostgreSQL/RLS et preuves ciblées dans les lanes autorisées. Les campagnes E2E restent suspendues selon la politique du dépôt. La réception complète exige les preuves obligatoires compatibles, notamment les frontières d’accès et de rendu.
 
 ## STOP CONDITION
 
 Un particulier ou membre autorisé peut enregistrer son bilan IA dans la bonne destination, adopter un plan, effectuer des collectes et contributions complémentaires, suivre les objectifs et exporter selon ses droits, sans fausse compensation ni double comptage. Publier selon AGENTS.md.
+
+## État du périmètre intégré
+
+Le parcours Web réutilise le calculateur, le suivi personnel et les vues organisationnelles. L’onglet engagements expose le bilan de l’organisation entière aux responsables habilités. Les mandats limités à un établissement ne donnent pas accès à cet agrégat. Les nouveaux rapports privés incluent une projection des objectifs pour le seul périmètre organisationnel sans filtre d’établissement ni de campagne. Les générations précédentes restent inchangées.

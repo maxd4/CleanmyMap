@@ -7,6 +7,8 @@ import { normalizeReportAdvancedFilters } from "./report-advanced-filters";
 import { buildReportGenerationSnapshotMetadata, REPORT_SNAPSHOT_SCHEMA_VERSION } from "./report-generation-snapshot";
 import type { ReportGenerationHistoryInput } from "./report-generation-history-contract";
 import type { DetailLevelId, ModuleState } from "./report-pdf-data";
+import { syncGoalBalance } from "@/lib/environmental-impact-estimator/environmental-goals.server";
+import { buildOrganizationEngagementChapter, unavailableEngagementChapter } from "./organization-engagement-chapter";
 
 function metricDetail(metric: { value: number | null; known: number; total: number; coverage: number | null }) {
   const coverage = metric.coverage === null ? "couverture inconnue" : `${Math.round(metric.coverage * 100)} %`;
@@ -29,6 +31,7 @@ export async function buildOrganizationReportGenerationInput(params: {
   scope: OrganizationReportScope;
   detailLevel: DetailLevelId;
   modules: ModuleState;
+  includeEngagements?: boolean;
   generationId: string;
   now: Date;
 }): Promise<ReportGenerationHistoryInput> {
@@ -42,6 +45,19 @@ export async function buildOrganizationReportGenerationInput(params: {
   if ((effectiveScope.siteId && !site) || (effectiveScope.campaignId && !campaign)) throw new OrganizationServiceError(403);
 
   const rows = await loadOrganizationReport(params.actorUserId, effectiveScope);
+  // Goals have organization ownership. A site or campaign does not establish
+  // an association to those goals, so it cannot receive this projection.
+  let engagements;
+  if (params.includeEngagements && !effectiveScope.siteId && !effectiveScope.campaignId &&
+    (initialAuthorization.role === "owner" || initialAuthorization.role === "manager")) {
+    try {
+      engagements = buildOrganizationEngagementChapter(
+        await syncGoalBalance({ kind: "organization", id: effectiveScope.organizationId }, params.actorUserId),
+      );
+    } catch {
+      engagements = unavailableEngagementChapter();
+    }
+  }
   const finalAuthorization = await readOrganization(params.actorUserId, params.scope.organizationId, 0);
   if (initialAuthorization.role !== finalAuthorization.role || initialAuthorization.site_id !== finalAuthorization.site_id) {
     throw new OrganizationServiceError(409);
@@ -114,6 +130,7 @@ export async function buildOrganizationReportGenerationInput(params: {
       ],
       stats,
       chapters: [
+        ...(engagements ? [engagements] : []),
         { id: "organization-coverage", title: "Couverture et provenance", lines: [
           `Masse déclarée : ${summary.massDeclaredKg.known}/${summary.massDeclaredKg.total}; sources ${Object.keys(summary.provenance.massDeclaredKg.counts).join(", ") || unknown}.`,
           `Mégots : ${summary.butts.known}/${summary.butts.total}; provenance de projection canonique.`,

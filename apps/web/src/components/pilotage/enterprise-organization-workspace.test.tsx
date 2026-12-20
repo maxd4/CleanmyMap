@@ -4,7 +4,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EnterpriseOrganizationWorkspace } from "./enterprise-organization-workspace";
 
-vi.mock("@/components/pilotage/organization-environmental-reports", () => ({ OrganizationEnvironmentalReports: () => null }));
+vi.mock("@/components/pilotage/organization-environmental-reports", () => ({
+  OrganizationEnvironmentalReports: ({ organizationId }: { organizationId: string }) =>
+    createElement("output", { "data-testid": "organization-engagement-scope" }, organizationId),
+}));
 vi.mock("@/components/pilotage/organization-directory-profile", () => ({ OrganizationDirectoryProfile: () => null }));
 
 vi.mock("@/components/actions/action-creation-shell", () => ({
@@ -73,6 +76,24 @@ async function renderWorkspace(locale: "fr" | "en" = "fr") {
 }
 
 describe("enterprise organization workspace roster", () => {
+  it("opens commitments only for the current authorized organization", async () => {
+    await renderWorkspace("en");
+    const tab = () => host.querySelector<HTMLButtonElement>("#enterprise-tab-engagements");
+    await act(async () => tab()?.click());
+    expect(host.querySelector('[data-testid="organization-engagement-scope"]')?.textContent).toBe(orgId);
+    apiWorkspace = workspace("site_manager", betaId);
+    const select = [...host.querySelectorAll("select")].find(element => [...element.options].some(option => option.value === betaId));
+    await act(async () => {
+      if (!select) throw Error("organization selector missing");
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, betaId);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(host.querySelector('[data-testid="organization-engagement-scope"]')).toBeNull();
+    await act(async () => tab()?.click());
+    expect(host.textContent).toContain("Organization-wide commitments require an organization manager");
+    expect(host.querySelector('[data-testid="organization-engagement-scope"]')).toBeNull();
+  });
   it("opens the canonical form in the organization workspace with its selected scope", async () => {
     await act(async () => {
       root.render(<EnterpriseOrganizationWorkspace actionCreationContext={{ actorNameOptions: [], defaultActorName: "Owner", isAuthenticated: true, userMetadata: { userId: "owner", activeRole: "entreprise", handle: undefined, username: undefined, displayName: "Owner", email: undefined }, countryCode: "FR", territoryPreference: null, signInHref: "/sign-in", signUpHref: "/sign-up", localDevAuth: { active: false, role: null }, sectionsEnabled: true, initialPanel: "pre-formulaire", initialSection: "definir", initialSubsection: undefined, initialTab: "before", initialSpace: "prepare", tabSearchParams: { tab: "before" } }} />);
@@ -145,7 +166,7 @@ describe("enterprise organization workspace roster", () => {
     apiWorkspace = workspace("owner", orgId, "Entreprise Alpha", true);
     await renderWorkspace();
     const tabs = [...host.querySelectorAll('[role="tab"]')] as HTMLButtonElement[];
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Équipe", "Collectes", "Établissements", "Campagnes", "Bilans RSE", "Opportunités", "Communication", "Vue d’ensemble"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Équipe", "Collectes", "Établissements", "Campagnes", "Bilans RSE", "Engagements environnementaux", "Opportunités", "Communication", "Vue d’ensemble"]);
     await act(async () => {
       tabs[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     });

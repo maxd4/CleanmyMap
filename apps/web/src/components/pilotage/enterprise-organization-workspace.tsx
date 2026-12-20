@@ -60,7 +60,7 @@ export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationConte
   const [managingActionId,setManagingActionId]=useState("");
   const [dayActionId,setDayActionId]=useState("");
   const [actionId,setActionId]=useState("");
-  const [activeTab,setActiveTab]=useState<"overview"|"team"|"collections"|"sites"|"campaigns"|"reports"|"opportunities"|"communication">("team");
+  const [activeTab,setActiveTab]=useState<"overview"|"team"|"collections"|"sites"|"campaigns"|"reports"|"opportunities"|"communication"|"engagements">("team");
 
   useEffect(()=>{
     const controller=new AbortController();
@@ -104,7 +104,7 @@ export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationConte
     {workspace&&workspace.id===selected&&workspaceScope.startsWith(`${selected}|${offset}|`)?<><CmmCard className="space-y-3"><h2 className="font-bold">{workspace.name}</h2><p>{roleLabels[workspace.role]}</p>
       <OrganizationDirectoryProfile key={selected} organizationId={selected} locale={locale} canManage={workspace.role==="owner"||workspace.role==="manager"} /></CmmCard>
       <div role="tablist" aria-label={isEn?"Organization workspace":"Espace organisation"} className="flex flex-wrap gap-2">
-        {([["team",isEn?"Team":"Équipe"],["collections",isEn?"Collections":"Collectes"],["sites",isEn?"Locations":"Établissements"],["campaigns",isEn?"Campaigns":"Campagnes"],["reports",isEn?"Impact reports":"Bilans RSE"],["opportunities",isEn?"Opportunities":"Opportunités"],["communication","Communication"],["overview",isEn?"Overview":"Vue d’ensemble"]] as const).map(([id,label])=><button key={id} type="button" role="tab" id={`enterprise-tab-${id}`} aria-controls={`enterprise-panel-${id}`} aria-selected={activeTab===id} tabIndex={activeTab===id?0:-1} onClick={()=>setActiveTab(id)} onKeyDown={event=>{const ids=["team","collections","sites","campaigns","reports","opportunities","communication","overview"] as const;let index=ids.indexOf(id);if(event.key==="Home")index=0;else if(event.key==="End")index=ids.length-1;else if(event.key==="ArrowRight"||event.key==="ArrowDown")index=(index+1)%ids.length;else if(event.key==="ArrowLeft"||event.key==="ArrowUp")index=(index+ids.length-1)%ids.length;else return;event.preventDefault();const target=ids[index];setActiveTab(target);event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`#enterprise-tab-${target}`)?.focus();}}>{label}</button>)}
+        {([["team",isEn?"Team":"Équipe"],["collections",isEn?"Collections":"Collectes"],["sites",isEn?"Locations":"Établissements"],["campaigns",isEn?"Campaigns":"Campagnes"],["reports",isEn?"Impact reports":"Bilans RSE"],["engagements",isEn?"Environmental commitments":"Engagements environnementaux"],["opportunities",isEn?"Opportunities":"Opportunités"],["communication","Communication"],["overview",isEn?"Overview":"Vue d’ensemble"]] as const).map(([id,label])=><button key={id} type="button" role="tab" id={`enterprise-tab-${id}`} aria-controls={`enterprise-panel-${id}`} aria-selected={activeTab===id} tabIndex={activeTab===id?0:-1} onClick={()=>setActiveTab(id)} onKeyDown={event=>{const ids=["team","collections","sites","campaigns","reports","engagements","opportunities","communication","overview"] as const;let index=ids.indexOf(id);if(event.key==="Home")index=0;else if(event.key==="End")index=ids.length-1;else if(event.key==="ArrowRight"||event.key==="ArrowDown")index=(index+1)%ids.length;else if(event.key==="ArrowLeft"||event.key==="ArrowUp")index=(index+ids.length-1)%ids.length;else return;event.preventDefault();const target=ids[index];setActiveTab(target);event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`#enterprise-tab-${target}`)?.focus();}}>{label}</button>)}
       </div>
       <section role="tabpanel" id="enterprise-panel-overview" aria-labelledby="enterprise-tab-overview" hidden={activeTab!=="overview"}>
         {activeTab==="overview"?<OrganizationOverviewPanel active organizationId={selected} workspace={workspace} locale={locale} onOpen={setActiveTab} />:null}
@@ -136,6 +136,11 @@ export function EnterpriseOrganizationWorkspace({locale="fr",actionCreationConte
       </section>
       <section role="tabpanel" id="enterprise-panel-campaigns" aria-labelledby="enterprise-tab-campaigns" hidden={activeTab!=="campaigns"}>
         {activeTab === "campaigns" ? <OrganizationCampaignsPanel workspace={workspace} locale={locale} busy={busy} onMutate={(organizationId,command)=>void mutate(organizationId,command)} /> : null}
+      </section>
+      <section role="tabpanel" id="enterprise-panel-engagements" aria-labelledby="enterprise-tab-engagements" hidden={activeTab!=="engagements"}>
+        {activeTab==="engagements" && (workspace.role==="owner" || workspace.role==="manager")
+          ? <OrganizationEnvironmentalReports key={selected} organizationId={selected} locale={locale} canManage />
+          : activeTab==="engagements" ? <p role="status">{isEn?"Organization-wide commitments require an organization manager.":"Les engagements de l’organisation entière sont réservés aux responsables habilités."}</p> : null}
       </section>
       <section role="tabpanel" id="enterprise-panel-reports" aria-labelledby="enterprise-tab-reports" hidden={activeTab!=="reports"}>
         {activeTab === "reports" && (workspace.role === "owner" || workspace.role === "manager") && <OrganizationCollectionDistribution key={selected} organizationId={selected} locale={locale} />}

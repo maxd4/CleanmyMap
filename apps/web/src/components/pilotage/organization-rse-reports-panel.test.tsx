@@ -50,6 +50,19 @@ beforeEach(() => {
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("OrganizationRseReportsPanel", () => {
+  it("includes commitments only with explicit consent and an organization-wide scope", async () => {
+    render();
+    const option = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(option.checked).toBe(false);
+    await act(async () => { option.click(); });
+    await act(async () => { [...host.querySelectorAll("button")].find(b => b.textContent === "Générer le PDF privé")?.click(); });
+    const request = fetchMock.mock.calls.find(call => String(call[1]?.body).includes('"type":"organization"'));
+    expect(JSON.parse(String(request?.[1]?.body)).includeEngagements).toBe(true);
+    render({ siteId: siteA });
+    expect(host.querySelector('input[type="checkbox"]')).toBeNull();
+    render({ workspace: { ...baseWorkspace, role: "site_manager", site_id: siteA } });
+    expect(host.querySelector('input[type="checkbox"]')).toBeNull();
+  });
   it("loads only after the report view is used and presents known coverage and annual bars", async () => {
     render();
     expect(fetchMock).toHaveBeenCalledOnce();

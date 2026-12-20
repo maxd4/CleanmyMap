@@ -36,6 +36,7 @@ export function PersonalAiPostEstimateActions({ locale, signedIn, estimate, draf
   const [organizations, setOrganizations] = useState<Organization[] | null>(null);
   const [scope, setScope] = useState<"personal" | "organization">("personal");
   const [selected, setSelected] = useState("");
+  const [shareConsent, setShareConsent] = useState(false);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [busy, setBusy] = useState(false);
@@ -71,7 +72,7 @@ export function PersonalAiPostEstimateActions({ locale, signedIn, estimate, draf
     }
     setStart(draft.periodStartUtc?.slice(0, 10) ?? "");
     setEnd(draft.periodEndUtc?.slice(0, 10) ?? "");
-    setScope("personal"); setSelected(""); setIntent(next);
+    setScope("personal"); setSelected(""); setShareConsent(false); setIntent(next);
     if (next === "save") {
       setOrganizations(null);
       void fetch("/api/personal-ai/scoped", { cache: "no-store" }).then(async response => {
@@ -84,7 +85,7 @@ export function PersonalAiPostEstimateActions({ locale, signedIn, estimate, draf
 
   async function submit() {
     if (!intent || inFlight.current) return;
-    if (!start || !end || start >= end || (scope !== "personal" && !selected)) {
+    if (!start || !end || start >= end || (scope !== "personal" && (!selected || !shareConsent))) {
       setError(t("Renseignez une période valide et, si nécessaire, une entreprise.", "Enter a valid period and select a company if needed.")); return;
     }
     inFlight.current = true; setBusy(true); setError("");
@@ -119,9 +120,11 @@ export function PersonalAiPostEstimateActions({ locale, signedIn, estimate, draf
       <a className="underline" href={saved.organization
         ? "/reports?tab=empreinte-ia&aiOrganization=" + encodeURIComponent(saved.organization) + "#organization-ai-" + saved.id
         : "/reports?tab=empreinte-ia#personal-ai-declaration-" + saved.id}>{t("Accéder au bilan", "View report")}</a></p>}
-    {confirmed && saved?.canAdopt && <GoalAdoption key={saved.id} locale={locale}
-      scope={saved.organization ? { kind: "organization", id: saved.organization } : { kind: "personal" }}
+    {confirmed && saved?.canAdopt && !saved.organization && <GoalAdoption key={saved.id} locale={locale}
+      scope={{ kind: "personal" }}
       source={{ kind: "declaration", id: saved.id, version: null }} />}
+    {confirmed && saved?.organization && <p>{t("Les objectifs collectifs sont adoptés depuis un bilan environnemental de l’organisation autorisée.",
+      "Collective goals are adopted from an authorized organization’s environmental report.")}</p>}
     {error && !intent && <p role="alert">{error}</p>}
     {plan && <div className="grid gap-3 lg:grid-cols-3">
       <CmmCard tone="slate" size="md"><h3 className="font-bold">{t("Financer un projet environnemental", "Fund an environmental project")}</h3>
@@ -152,8 +155,11 @@ export function PersonalAiPostEstimateActions({ locale, signedIn, estimate, draf
         {intent === "save" && organizations && organizations.length > 0 && <fieldset className="space-y-2"><legend className="font-semibold">{t("Rattacher à", "Link to")}</legend>
           {([["personal", t("Mon compte personnel", "My personal account")], ["organization", t("Une organisation", "An organization")]] as const).map(([value, label]) =>
             <label key={value} className="flex gap-2"><input type="radio" name="scope" checked={scope === value} onChange={() => setScope(value)} />{label}</label>)}
-          {scope !== "personal" && <label>{t("Entreprise ou association", "Company or association")}<select required value={selected} onChange={event => setSelected(event.target.value)} className="block w-full rounded border p-2 dark:bg-slate-800">
+          {scope !== "personal" && <label>{t("Entreprise ou association", "Company or association")}<select required value={selected} onChange={event => { setSelected(event.target.value); setShareConsent(false); }} className="block w-full rounded border p-2 dark:bg-slate-800">
             <option value="">{t("Choisir", "Choose")}</option>{organizations.map(org => <option key={org.id} value={org.id}>{org.name} · {org.kind === "association" ? t("Association", "Association") : t("Entreprise", "Company")}</option>)}</select></label>}
+          {scope !== "personal" && <label className="flex items-start gap-2"><input type="checkbox" required checked={shareConsent}
+            onChange={event => setShareConsent(event.target.checked)} />
+            {t("J’accepte de rattacher cette déclaration au bilan de l’organisation entière. Les responsables habilités consultent des agrégats soumis aux règles de confidentialité.", "I agree to link this declaration to the whole organization’s report. Authorized managers see aggregates subject to privacy rules.")}</label>}
         </fieldset>}
         {error && <p role="alert">{error}</p>}
         <div className="flex flex-wrap gap-2"><CmmButton type="submit" tone="critical" disabled={busy || (intent === "save" && organizations === null)}>{busy ? t("Enregistrement…", "Saving…") : t("Enregistrer", "Save")}</CmmButton>

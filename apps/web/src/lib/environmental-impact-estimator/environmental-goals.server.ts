@@ -71,7 +71,10 @@ export async function syncGoalBalance(scope: GoalScope, actor: string, command: 
   const allocation = z.object({ id: z.string().uuid(), metric: z.enum(["wasteKg", "butts"]),
     quantity: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) }).passthrough();
   const parsed = z.object({ goals: z.array(z.object({ targets: z.unknown(), allocations: z.array(allocation).optional() }).passthrough()) }).passthrough().safeParse(result);
-  if (!parsed.success) return result;
+  if (!parsed.success) {
+    if (scope.kind === "organization") throw new GoalError(503);
+    return result;
+  }
   let contributions: ContributionRow[] | null = [];
   if (parsed.data.goals.some(goal => typeof goal.targets === "object" && goal.targets !== null &&
     "contract" in goal.targets && goal.targets.contract === AI_GOAL_CONTRACT_VERSION)) {
@@ -101,7 +104,14 @@ export async function syncGoalBalance(scope: GoalScope, actor: string, command: 
         a.science?.conditionalKgCo2e != null ? [{ sourceId: a.id, allocationId: a.id, revision: a.id,
           origin: "collection" as const, scope: target.data.scope, unit: "kgCO2e" as const,
           quantity: a.science.conditionalKgCo2e, proof: "conditional_scenario" as const, eligible: true }] : []) : [];
-      return { ...goal, allocations, ...(target.success ? { footprintProjectionStatus: contributions ? "available" : "unavailable" } : {}), ...(target.success && contributions ? {
+      // Organization readers need the chronology, never individual actor IDs
+      // or free-text reasons that may contain private information.
+      const events = scope.kind === "organization" ? z.array(z.object({
+        operation: z.string(), at: z.string(),
+      })).safeParse(goal.events) : null;
+      return { ...goal, ...(events ? { events: events.success
+        ? events.data.map(event => ({ ...event, actor: null, payload: {} })) : [] } : {}),
+        allocations, ...(target.success ? { footprintProjectionStatus: contributions ? "available" : "unavailable" } : {}), ...(target.success && contributions ? {
         footprintProgress: projectCombinedAiGoal(target.data,
           [...collectionScenarios, ...allocatedFundingContributions(contributions, String(goal.id), Number(goal.version), target.data.scope)]),
       } : {}) };

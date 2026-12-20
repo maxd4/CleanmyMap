@@ -25,6 +25,35 @@ beforeEach(() => {
   mocks.read.mockResolvedValue({ source, revision: "a".repeat(32), projection: projectCollectionDistribution(source) });
 });
 describe("goal source synchronization", () => {
+  it("removes actor identities and free-text reasons from organization history", async () => {
+    const events = [{ operation: "allocate", at: "2026-01-01", actor: "private-account",
+      payload: { reason: "private reason", declarationId: action } }];
+    mocks.rpc.mockImplementation(async (name: string) => name.startsWith("list_")
+      ? { data: [], error: null } : { data: { goals: [{ targets: {}, events }] }, error: null });
+    const organization = await syncGoalBalance({ kind: "organization", id: org }, "manager");
+    const personal = await syncGoalBalance({ kind: "personal" }, "member");
+    expect(organization.goals[0].events).toEqual([{ operation: "allocate", at: "2026-01-01", actor: null, payload: {} }]);
+    expect(JSON.stringify(organization)).not.toContain("private");
+    expect(personal.goals[0].events).toEqual(events);
+  });
+
+  it("fails closed for malformed organization projections", async () => {
+    mocks.rpc.mockImplementation(async (name: string) => name.startsWith("list_")
+      ? { data: [], error: null } : { data: { private: "secret" }, error: null });
+    await expect(syncGoalBalance({ kind: "organization", id: org }, "manager")).rejects.toMatchObject({ status: 503 });
+  });
+
+  it("omits malformed organization history while preserving historical personal reads", async () => {
+    const legacy = { private: "legacy" };
+    mocks.rpc.mockImplementation(async (name: string) => name.startsWith("list_")
+      ? { data: [], error: null } : { data: legacy, error: null });
+    await expect(syncGoalBalance({ kind: "personal" }, "member")).resolves.toEqual(legacy);
+    mocks.rpc.mockImplementation(async (name: string) => name.startsWith("list_")
+      ? { data: [], error: null } : { data: { goals: [{ targets: {}, events: [{ actor: "private" }] }] }, error: null });
+    const organization = await syncGoalBalance({ kind: "organization", id: org }, "manager");
+    expect(organization.goals[0].events).toEqual([]);
+    expect(JSON.stringify(organization)).not.toContain("private");
+  });
   it.each(["database error", "rejected read", "invalid response", "missing reference", "changed reference", "unknown action", "duplicate reference", "invalid date"])(
     "preserves the committed mutation when the optional projection has a %s", async failure => {
       const allocation = { id: "00000000-0000-4000-8000-000000000003", metric: "wasteKg", quantity: 6_000_000 };

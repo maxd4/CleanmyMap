@@ -34,6 +34,7 @@ export const organizationReportGenerationRequestSchema = z.object({
     detailedFiles: z.boolean(),
   }).strict(),
   theme: z.enum(["impact", "scientific"]).optional(),
+  includeEngagements: z.boolean().optional(),
 }).strict();
 
 type OrganizationReportGenerationRequest = z.infer<typeof organizationReportGenerationRequestSchema>;

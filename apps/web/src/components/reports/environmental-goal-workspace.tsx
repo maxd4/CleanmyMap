@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { GOAL_METRIC_SCALE, projectGoalMetricBalance, type GoalMetric } from "@/lib/environmental-impact-estimator/goal-balance-projection";
+import { GOAL_METRIC_SCALE, projectGoalMetricBalance, toDisplayGoalMetricBalance, type GoalMetric } from "@/lib/environmental-impact-estimator/goal-balance-projection";
 import { EnvironmentalGoalRecognition } from "./environmental-goal-recognition";
 import { EnvironmentalContributions } from "./environmental-contributions";
 
@@ -17,7 +17,7 @@ const footprintProgress = z.object({
   conventionalFundingKg: z.number().optional(),
   conditional: z.object({ carbonKg: z.number(), waterLiters: z.number() }).optional(),
   payments: z.record(z.string(), z.number()).optional(),
-  water: z.object({ target: z.number(), remaining: z.number(), surplus: z.number() }).nullable(),
+  water: z.object({ target: z.number(), admissible: z.number().optional(), remaining: z.number(), surplus: z.number() }).nullable(),
   budgets: z.array(z.object({ id: z.string(), currency: z.string(), amount: z.number().nullable() })),
 });
 const allocation = z.object({ id: z.string().uuid(), metric: z.enum(["wasteKg","butts"]), quantity: z.number().nonnegative(),
@@ -115,7 +115,8 @@ export function GoalAdoption({ scope, source, locale, revision }: {
 export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "en" }) {
   const fr = locale === "fr";
   const org = scope.kind === "organization" ? scope.id : "";
-  const [data, setData] = useState<Balance | null>(null);
+  const [result, setResult] = useState<{ scope: string; value: Balance } | null>(null);
+  const data = result?.scope === org ? result.value : null;
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -128,8 +129,8 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
     const controller = new AbortController();
     fetch(endpoint + (org ? "?organizationId=" + org : ""), { cache: "no-store", signal: controller.signal })
       .then(r => { if (!r.ok) throw Error(); return r.json(); })
-      .then(value => { setData(balance.parse(value)); setError(false); })
-      .catch(() => { if (!controller.signal.aborted) { setData(null); setError(true); } });
+      .then(value => { if (!controller.signal.aborted) { setResult({ scope: org, value: balance.parse(value) }); setError(false); } })
+      .catch(() => { if (!controller.signal.aborted) { setResult(null); setError(true); } });
     window.addEventListener("environmental-goals-updated", reload);
     return () => { controller.abort(); window.removeEventListener("environmental-goals-updated", reload); };
   }, [org, revision, reload]);
@@ -164,6 +165,16 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
     {error && <p role="alert">{fr ? "Opération indisponible ou quantité invalide." : "Operation unavailable or invalid quantity."}</p>}
     {!data && !error && <p role="status">{fr ? "Chargement…" : "Loading…"}</p>}
     {data?.goals.length === 0 && <p>{fr ? "Aucun objectif adopté." : "No adopted goals."}</p>}
+    {data && <details><summary>{fr ? "Quantités physiques attribuées" : "Assigned physical quantities"}</summary>
+      {(["wasteKg", "butts"] as const).map(metric => {
+        const b = toDisplayGoalMetricBalance(metricBalance(metric), metric);
+        const unit = metric === "wasteKg" ? "kg" : fr ? "mégots" : "butts";
+        const amount = (n: number | null) => n === null ? "NA" : format(n, locale) + " " + unit;
+        return <p key={metric}>{unit} · {fr ? "Attribué" : "Assigned"} {amount(b.assigned)} ·
+          {" "}{fr ? "Mobilisé" : "Allocated"} {amount(b.mobilized)} · {fr ? "Mobilisable" : "Available"} {amount(b.available)}
+          {" · "}{fr ? "Sources inconnues" : "Unknown sources"} {b.unknown}</p>;
+      })}
+    </details>}
     {data?.availableMasses && <details><summary>{fr ? "Ventilation estimée du solde connu" : "Estimated breakdown of known balance"}</summary>
       <ul>{Object.entries(data.availableMasses).map(([key, n]) => <li key={key}>{key.replace(/^(material|category):/, "")} · {format(n / scale.wasteKg, locale)} kg</li>)}</ul>
     </details>}
@@ -184,7 +195,9 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
         {g.footprintProgress.conditional && <p>{fr ? "Scénario conditionnel de collecte, hors progression admissible" : "Conditional collection scenario, excluded from admissible progress"} · {format(g.footprintProgress.conditional.carbonKg, locale)} kg CO₂e</p>}
         {g.footprintProgress.payments && <p>{fr ? "Versements affectés" : "Allocated payments"} · {Object.entries(g.footprintProgress.payments)
           .map(([currency, amount]) => format(amount, locale) + " " + currency).join(" · ")}</p>}
-        <p>{fr ? "Équivalence hydrique" : "Water equivalence"} · {g.footprintProgress.water ? format(g.footprintProgress.water.target, locale) + " L" : "NA"}</p>
+        <p>{fr ? "Équivalence hydrique" : "Water equivalence"} · {g.footprintProgress.water
+          ? <>{format(g.footprintProgress.water.target, locale)} L · {fr ? "Reste" : "Remaining"} {format(g.footprintProgress.water.remaining, locale)} L ·
+            {" "}Surplus {format(g.footprintProgress.water.surplus, locale)} L</> : "NA"}</p>
         <p>{fr ? "Budget indicatif par projet, alternatives non cumulables" : "Indicative budget per project, non-additive alternatives"}</p>
         <ul>{g.footprintProgress.budgets.map(b => <li key={b.id}>{b.id} · {b.amount === null ? "NA" : format(b.amount, locale) + " " + b.currency}</li>)}</ul>
         <p>{fr ? "Les quantités de collecte sont des scénarios prévisionnels." : "Collection quantities are forecast scenarios."}</p>
