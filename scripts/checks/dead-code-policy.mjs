@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { cachedQualityAnalysis } from "../audits/quality-analysis-cache.mjs";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { resolveCandidateSha, writeQualityEvidence } from "./quality-evidence.mjs";
 import { normalizeQualityScope, pathInQualityScope, scopeMetadata } from "./quality-scope.mjs";
@@ -267,7 +268,28 @@ function parseJsonOutput(output) {
   return JSON.parse(output.slice(start, end + 1));
 }
 
+export const KNIP_ANALYSIS_METADATA = Symbol("knipAnalysisMetadata");
+
 export function runKnipReport({ spawn = spawnSync } = {}) {
+  if (spawn === spawnSync) {
+    const { value, cache } = cachedQualityAnalysis({ root: repositoryRoot, kind: "knip", calculate: () => {
+      const wrapper = path.join(repositoryRoot, "scripts", "audits", "measure-quality-child.mjs");
+      const execution = spawnSync(process.execPath, [wrapper, process.execPath, knipPath, "--config", DEAD_CODE_CONFIG,
+        "--no-progress", "--no-config-hints", "--no-tag-hints", "--no-exit-code", "--reporter", "json"],
+      { cwd: repositoryRoot, encoding: "utf8", windowsHide: true, maxBuffer: 96 * 1024 * 1024 });
+      if (execution.error || execution.status !== 0) throw execution.error ?? new Error("Knip measurement process failed");
+      const measured = JSON.parse(execution.stdout);
+      if (!measured.stdout?.trim()) {
+        const error = new Error("Knip failed: " + measured.stderr);
+        error.resources = measured.metrics;
+        throw error;
+      }
+      return { report: parseJsonOutput(measured.stdout), resources: measured.metrics, cacheable: measured.code === 0 };
+    } });
+    const report = value.report;
+    Object.defineProperty(report, KNIP_ANALYSIS_METADATA, { value: { cache, resources: cache.status === "HIT" ? null : value.resources } });
+    return report;
+  }
   if (!fs.existsSync(knipPath)) {
     throw new Error("HOST_ENVIRONMENT: Knip 6.40.0 is not installed.");
   }

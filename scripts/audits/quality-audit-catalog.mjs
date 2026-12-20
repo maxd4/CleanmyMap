@@ -104,6 +104,7 @@ export async function executeQualityPlan(plan, execute, context = {}) {
   const results = new Map();
   for (const producer of plan.ordered) {
     const started = performance.now();
+    const memoryBefore = process.memoryUsage();
     let result;
     const unavailable = producer.dependencies.filter((id) => !results.has(id) || results.get(id).executionStatus === "FAIL");
     const emptySelection = producer.dependencies.some((id) => results.get(id)?.reason === "EMPTY_SELECTION");
@@ -118,7 +119,7 @@ export async function executeQualityPlan(plan, execute, context = {}) {
         result = await execute(producer.id, { ...context, results, producer });
         if (!result || typeof result !== "object") throw new Error("Producer returned no report");
       } catch (error) {
-        result = { status: "FAIL", executionStatus: "FAIL", measurementStatus: "NOT_MEASURED", error: error?.message ?? String(error) };
+        result = { status: "FAIL", executionStatus: "FAIL", measurementStatus: "NOT_MEASURED", error: error?.message ?? String(error), resources: error?.resources ?? null };
       }
     }
     const executionStatus = result.error ? "FAIL" : result.executionStatus ?? "PASS";
@@ -133,6 +134,7 @@ export async function executeQualityPlan(plan, execute, context = {}) {
       measurementStatus = "PARTIAL";
     }
     results.set(producer.id, { ...result, measurementStatus, executionStatus,
+      resources: { parentRssBeforeBytes: memoryBefore.rss, parentRssAfterBytes: process.memoryUsage().rss, parentLifetimeMaxRssBytes: process.resourceUsage().maxRSS * 1024, child: result.resources ?? null },
       ...(incompleteDependencies.length ? { incompleteDependencies } : {}), durationMs: Math.round(performance.now() - started) });
   }
   return results;

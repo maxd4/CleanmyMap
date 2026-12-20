@@ -23,6 +23,7 @@ import { isScannable } from "../checks/check-type-safety.mjs";
 import { isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
 import { isCompleteQualityMeasurement, qualityMeasurementStatus } from "./quality-audit-catalog.mjs";
 import { summarizeMutationReport } from "../checks/mutation-policy.mjs";
+import { cachedQualityAnalysis } from "./quality-analysis-cache.mjs";
 
 function git(root, args) {
   return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, env: trustedCommandEnvironment(), stdio: ["ignore", "pipe", "pipe"] });
@@ -262,8 +263,8 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
       }
     }
     if (id === "import-graph") {
-      const graph = buildArchitectureImportGraph({ root, ref: auditedSha, source: "git-ref", view: getView() });
-      return { graph, readProvenance: "COMMITTED_SNAPSHOT", sourceSha: auditedSha, measurementStatus: graph.provenance?.verified ? "MEASURED" : "PARTIAL" };
+      const { value: graph, cache } = cachedQualityAnalysis({ root, kind: "import-graph", ref: auditedSha, calculate: () => buildArchitectureImportGraph({ root, ref: auditedSha, source: "git-ref", view: getView() }) });
+      return { graph, cache, readProvenance: "COMMITTED_SNAPSHOT", sourceSha: auditedSha, measurementStatus: graph.provenance?.verified ? "MEASURED" : "PARTIAL" };
     }
     if (id === "architecture-boundary") {
       const graph = dependency("import-graph").graph;
@@ -432,7 +433,7 @@ export function consolidateQualityResults(results, requested, selection = null) 
   for (const [id, result] of results) {
     const measurementStatus = qualityMeasurementStatus(result);
     const executionStatus = result.executionStatus ?? "PASS";
-    producers.push({ id, executionStatus, measurementStatus, policyStatus: result.status ?? "NOT_APPLICABLE", durationMs: result.durationMs, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null,
+    producers.push({ id, executionStatus, measurementStatus, policyStatus: result.status ?? "NOT_APPLICABLE", durationMs: result.durationMs, resources: result.resources ?? null, cache: result.cache ?? null, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null,
       ...(result.incompleteDependencies?.length ? { incompleteDependencies: result.incompleteDependencies } : {}),
       ...(result.diagnostics?.length ? { diagnostics: result.diagnostics } : {}), ...(result.error ? { error: result.error } : {}) });
     for (const raw of producerFindings(id, result)) {

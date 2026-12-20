@@ -275,6 +275,22 @@ une observation `WORKTREE_LIVE` lorsqu'elle ne peut être attribuée au SHA.
 La réception de lot conserve son entrée `check:reception`. Les suspensions et
 baselines existantes restent inchangées.
 
+Les producteurs exposent aussi les compteurs RSS du parent et son maximum
+depuis le démarrage du processus. Pour Knip, le processus enfant est mesuré
+par échantillonnage de son arbre de processus. Le pic observé peut manquer
+un pic bref et reste absent si le système ne fournit pas la mesure.
+
+Le cache local sous `artifacts/quality-analysis-cache/` conserve le graphe
+Git et le rapport brut Knip. Les métadonnées `cache` indiquent le résultat
+de la recherche, la durée et la provenance. La clé inclut la référence Git,
+les octets pertinents du checkout, les scripts, les configurations et les
+dépendances installées. Une identité indisponible ou un cache corrompu
+déclenche un calcul. Le rapport Knip reste `WORKTREE_LIVE`. Le cache ne
+constitue aucune attestation du seul SHA Git. La vérification des octets
+des dépendances peut coûter du temps et désactive la réutilisation lorsque
+ses limites d’inventaire sont atteintes. Définir `CMM_QUALITY_CACHE=0`
+pour recalculer les analyses sans réutilisation.
+
 ## Exécution et artefacts actuels (CURRENT)
 
 Pour diagnostiquer la mémoire d'une exécution complète, définir

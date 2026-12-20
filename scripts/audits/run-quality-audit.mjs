@@ -13,6 +13,7 @@ import {
   hasBlockingDeadCodeFindings,
   runDeadCodePolicy,
   runKnipReport,
+  KNIP_ANALYSIS_METADATA,
 } from "../checks/dead-code-policy.mjs";
 import { formatDuplicationReport, runDuplicationPolicy } from "../checks/check-duplication.mjs";
 import { runCycleGate } from "../checks/check-cycles.mjs";
@@ -645,8 +646,9 @@ function createAuditExecutors({
   const activeScope = normalizeCoverageInsightsScope(scope);
   return {
     "dead-code": () => {
-      const result = runDeadCodePolicy({ report: runKnipReport(), scope: activeScope });
-      return { result: { ...result, status: statusForAudit("dead-code", result), formatted: formatDeadCodeReport(result) }, readProvenance: "WORKTREE_LIVE" };
+      const report = runKnipReport();
+      const result = runDeadCodePolicy({ report, scope: activeScope });
+      return { result: { ...result, ...report[KNIP_ANALYSIS_METADATA], status: statusForAudit("dead-code", result), formatted: formatDeadCodeReport(result) }, readProvenance: "WORKTREE_LIVE" };
     },
     duplication: () => {
       const result = runDuplicationPolicy({ scope: activeScope });
