@@ -10,6 +10,7 @@ import {
   describeQualityAnalysis,
   exactQualityEvidence,
   matchesQualityTargets,
+  normalizeQualityFinding,
   parseQualitySelectors,
   readQualitySources,
   runSelectedQualityAnalysis,
@@ -466,4 +467,18 @@ test("dependency graph keeps unselected neighbors and declares committed global 
     { file: a, reason: "WORKTREE_DIFFERS_FROM_GRAPH" },
     { file: c, reason: "OUTSIDE_COMMITTED_GRAPH" },
   ]);
+});
+
+test("normalization retains native rule identifiers and structural signals", () => {
+  const dead = normalizeQualityFinding({ file: "a.ts", type: "binaries", name: "tool" }, "dead-code", ["a.ts"]);
+  assert.equal(dead.rule, "binaries");
+  assert.equal(dead.cause, "binaries");
+  const link = normalizeQualityFinding({ file: "guide.md", link: { reason: "TARGET_NOT_FOUND" } }, "reference-drift", ["guide.md"]);
+  assert.equal(link.rule, "TARGET_NOT_FOUND");
+  assert.equal(link.cause, "TARGET_NOT_FOUND");
+  const structure = normalizeQualityFinding({ path: "src", signals: [{ id: "B" }, { id: "A" }] }, "structure", ["src"]);
+  assert.equal(structure.cause, "A, B");
+  assert.equal(structure.rule, null);
+  const explicit = normalizeQualityFinding({ file: "a.ts", ruleId: "RULE_ID" }, "complexity", ["a.ts"]);
+  assert.equal(explicit.rule, "RULE_ID");
 });

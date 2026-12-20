@@ -400,9 +400,13 @@ function stableFindingValue(value) {
 
 export function normalizeQualityFinding(finding, producer, locations) {
   const file = finding.file ?? finding.path ?? finding.fileB ?? finding.occurrenceA?.path ?? finding.from ?? locations[0] ?? null;
+  const nativeRule = producer === "dead-code" ? finding.type
+    : producer === "reference-drift" ? finding.link?.reason : null;
   const rule = ["failures", "reviews", "improvements", "stale"].includes(finding.rule)
-    ? finding.metric ?? finding.rule : finding.rule ?? finding.code ?? finding.metric ?? null;
-  const cause = finding.fingerprint ?? finding.hash ?? rule ?? finding.category ?? null;
+    ? finding.metric ?? finding.rule : finding.rule ?? finding.ruleId ?? finding.code ?? finding.metric ?? nativeRule ?? null;
+  const signalIds = producer === "structure" && Array.isArray(finding.signals)
+    ? [...new Set(finding.signals.map((signal) => signal?.id).filter((id) => typeof id === "string" && id))].sort() : [];
+  const cause = finding.fingerprint ?? finding.hash ?? rule ?? finding.category ?? (signalIds.join(", ") || null);
   const line = finding.line ?? finding.startLine ?? finding.occurrenceA?.line ?? null;
   const details = Object.fromEntries(Object.entries(finding).filter(([key]) =>
     !["file", "path", "fileB", "from", "to", "fingerprint", "hash", "rule", "code", "line", "startLine", "source",
