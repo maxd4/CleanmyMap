@@ -244,6 +244,9 @@ test("SQL proof dependencies follow local JavaScript imports and reject unresolv
   const dependencies = sqlProofDependencyEvidence(["entry.mjs", "entry.mjs", "missing.sql"], root);
   assert.deepEqual(dependencies.map(({ path: file }) => file), ["nested/helper.mjs", "value.mjs"]);
   assert.ok(dependencies.every(({ contentSha256 }) => /^[a-f0-9]{64}$/.test(contentSha256)));
+  const selectedDependencies = sqlProofDependencyEvidence(["entry.mjs", "nested/helper.mjs"], root);
+  assert.deepEqual(selectedDependencies.map(({ path: file }) => file), ["nested/helper.mjs", "value.mjs"]);
+  assert.deepEqual(selectedDependencies, dependencies);
   writeFileSync(path.join(root, "broken.mjs"), 'import "./absent.mjs";\n');
   assert.throws(() => sqlProofDependencyEvidence(["broken.mjs"], root), /Unresolved local SQL proof dependency/);
 });

@@ -79,6 +79,7 @@ export function sqlProofDependencyEvidence(
 ) {
   const visited = new Set();
   const dependencies = new Map();
+  const referenced = new Set();
   const queue = [...new Set((targetPaths ?? []).map((item) => String(item).replaceAll("\\", "/")).filter(Boolean))];
   const targetSet = new Set(queue);
 
@@ -93,14 +94,13 @@ export function sqlProofDependencyEvidence(
       if (error?.code === "ENOENT" || error?.code === "ENOTDIR") continue;
       throw error;
     }
-    if (!targetSet.has(current)) {
-      const normalized = contents.replace(/\r\n/g, "\n");
-      dependencies.set(current, createHash("sha256").update(normalized, "utf8").digest("hex"));
-    }
+    const normalized = contents.replace(/\r\n/g, "\n");
+    dependencies.set(current, createHash("sha256").update(normalized, "utf8").digest("hex"));
     if (/\.(?:[cm]?[jt]sx?)$/i.test(current)) {
       const sourceText = contents;
       for (const specifier of scanStaticJsImports(sourceText, current)) {
         const dep = resolveRelativeFile(current, specifier, root);
+        if (dep) referenced.add(dep);
         if (dep && !visited.has(dep)) queue.push(dep);
       }
     } else if (/\.sql$/i.test(current)) {
@@ -110,12 +110,14 @@ export function sqlProofDependencyEvidence(
         if (specifier.startsWith(":")) throw new Error(`Dynamic psql include in ${current}`);
         const normalizedSpec = specifier.startsWith(".") ? specifier : `./${specifier}`;
         const dep = resolveRelativeFile(current, normalizedSpec, root);
+        if (dep) referenced.add(dep);
         if (dep && !visited.has(dep)) queue.push(dep);
       }
     }
   }
 
   return [...dependencies.entries()]
+    .filter(([file]) => !targetSet.has(file) || referenced.has(file))
     .sort(([a], [b]) => a.localeCompare(b, "en"))
     .map(([filePath, contentSha256]) => ({ path: filePath, contentSha256 }));
 }

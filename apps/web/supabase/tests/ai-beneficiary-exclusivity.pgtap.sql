@@ -1,5 +1,5 @@
 begin;
-select plan(40);
+select plan(48);
 select set_config('request.jwt.claims','{"role":"service_role","sub":"ai-excl-owner"}',true);
 select set_config('request.jwt.claim.role','service_role',true);
 
@@ -212,6 +212,46 @@ select is((select count(*)::integer from public.environmental_goal_versions wher
   'historical goal versions remain') from ai_excl_fixture;
 select is((public.read_organization_ai_footprint(org_a,'ai-excl-owner')->>'carbonKg')::numeric,null::numeric,
   'no individual footprint is exposed without a checked aggregate release') from ai_excl_fixture;
+
+-- A separate organization exercises aggregate releases and subtraction privacy.
+insert into public.organization_memberships(organization_id,clerk_user_id,member_role,state)
+  select org_b,'ai-excl-manager','owner','active' from ai_excl_fixture;
+insert into public.personal_ai_declarations(id,owner_clerk_id,status,personal_visibility,methodology_version,
+  factor_version,period_start_utc,period_end_utc,declaration,snapshot)
+  select x.id::uuid,x.owner,'ACTIVE',false,'v1','f1',d.period_start_utc,d.period_end_utc,d.declaration,
+    '{"physicalTotals":{"operationalKgCo2e":5,"totalWaterLiters":2},"methodologyTrace":{}}'::jsonb
+  from ai_excl_fixture f join public.personal_ai_declarations d on d.id=f.decl_exclusive_personal
+  cross join (values ('00000000-0000-4000-8000-000000000986','ai-excl-a'),
+    ('00000000-0000-4000-8000-000000000987','ai-excl-b'),
+    ('00000000-0000-4000-8000-000000000988','ai-excl-c'),
+    ('00000000-0000-4000-8000-000000000989','ai-excl-d')) x(id,owner);
+insert into public.personal_ai_organization_links(declaration_id,organization_id,linked_by_clerk_id)
+  select d.id,f.org_b,d.owner_clerk_id from ai_excl_fixture f cross join public.personal_ai_declarations d
+  where d.id in ('00000000-0000-4000-8000-000000000986','00000000-0000-4000-8000-000000000987',
+    '00000000-0000-4000-8000-000000000988','00000000-0000-4000-8000-000000000989');
+create temp table ai_release_fixture as
+  select public.write_organization_environmental_report(org_b,'ai-excl-manager',null,'Aggregate proof',
+    'authorized_declarations',true,null) report_id from ai_excl_fixture;
+select is((public.read_organization_ai_footprint(org_b,'ai-excl-manager')->>'carbonKg')::numeric,20::numeric,
+  'distinct authors release the combined carbon footprint') from ai_excl_fixture;
+select is((public.read_organization_ai_footprint(org_b,'ai-excl-manager')->>'waterLiters')::numeric,8::numeric,
+  'complete water measurements are aggregated separately') from ai_excl_fixture;
+select ok(not (public.read_organization_ai_footprint(org_b,'ai-excl-manager') ?| array['snapshot','owner','declarationId']),
+  'the aggregate contains no individual snapshot or owner identifier') from ai_excl_fixture;
+select throws_ok(format('select public.read_organization_ai_footprint(%L,%L)',org_b,'outsider'),
+  '42501','organization_forbidden','an outsider cannot read the aggregate') from ai_excl_fixture;
+update public.personal_ai_declarations set status='EXCLUDED'
+  where id='00000000-0000-4000-8000-000000000986';
+select is((public.read_organization_ai_footprint(org_b,'ai-excl-manager')->>'carbonKg')::numeric,null::numeric,
+  'a changed individual source cannot be inferred by a live aggregate') from ai_excl_fixture;
+select throws_ok(format('select public.write_organization_environmental_report(%L,%L,%L,%L,%L,true,1)',
+  org_b,'ai-excl-manager',report_id,'Aggregate proof','authorized_declarations'),
+  '23514','insufficient_release_cohort','a one-author change cannot be released by subtraction')
+  from ai_excl_fixture cross join ai_release_fixture;
+select is((select (v.aggregate->>'carbonKg')::numeric from public.organization_environmental_report_versions v
+  where v.report_id=f.report_id and v.version=1),20::numeric,'the historical release remains unchanged') from ai_release_fixture f;
+select ok((select status='EXCLUDED' and snapshot#>>'{physicalTotals,operationalKgCo2e}'='5' from public.personal_ai_declarations
+  where id='00000000-0000-4000-8000-000000000986'),'exclusion preserves the historical source snapshot');
 
 select * from finish();
 rollback;
