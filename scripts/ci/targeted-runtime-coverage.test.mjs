@@ -31,6 +31,8 @@ test("coverage entry point separates targeted diagnostics from the default runne
     prepareBudget: () => { throw new Error("budget exhausted"); },
     runTargeted: () => { started = true; }, reportError: () => {} }), 1);
   assert.equal(started, false);
+  assert.equal(runCoverageEntryPoint({ ...options, argv: ["--fast"], reportError: (message) => calls.push(message) }), 1);
+  assert.equal(calls.at(-1), "INVALID_TARGETED_COVERAGE_MODE");
 });
 
 test("direct targeted execution bounds both Python processes and reports timeouts", () => {
@@ -103,6 +105,7 @@ test("Node coverage isolates test fixtures from the materializer's Git shim and 
     assert.ok(environment[key]);
   }
   assert.deepEqual(targetedNodeTestEnvironment({ PATH: "ordinary" }), { PATH: "ordinary" });
+  assert.deepEqual(targetedNodeTestEnvironment({ PATH: "ordinary", NODE_TEST_CONTEXT: "child-v8" }), { PATH: "ordinary" });
 });
 
 test("Python selection follows imports and limits pytest to related tests", () => {
@@ -144,6 +147,56 @@ test("Node targeted selection retains unclassified tests without selecting unrel
     const selection = selectTargetedTests({ repositoryRoot: root, scope: "node", files: ["scripts/ci/value.mjs"] });
     assert.deepEqual(selection.tests, ["scripts/ci/unknown.test.mjs", "scripts/ci/value.test.mjs"]);
     assert.match(selection.reason, /incomplete tests included conservatively/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("fast Node selection lists deferred integration suites and complete selection retains them", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-node-modes-"));
+  try {
+    for (const [file, contents] of Object.entries({
+      "scripts/ci/value.mjs": "export const value = 1;\n",
+      "scripts/ci/value.test.mjs": "import { value } from './value.mjs';\n",
+      "scripts/ci/consumer.mjs": "export { value } from './value.mjs';\n",
+      "scripts/ci/consumer.test.mjs": "import { value } from './consumer.mjs';\n",
+      "scripts/ci/duplication-publication.test.mjs": "import { value } from './value.mjs';\n",
+      "scripts/checks/reception-gate.test.mjs": "import { value } from '../ci/value.mjs';\n",
+    })) {
+      const target = path.join(root, file);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, contents);
+    }
+    fs.mkdirSync(path.join(root, "apps/web/scripts"), { recursive: true });
+    const options = { repositoryRoot: root, scope: "node", files: ["scripts/ci/value.mjs"] };
+    const complete = selectTargetedTests(options);
+    const fast = selectTargetedTests({ ...options, mode: "fast" });
+    assert.deepEqual(fast.tests, ["scripts/ci/value.test.mjs"]);
+    assert.deepEqual([...fast.tests, ...fast.deferredTests].sort(), [...complete.tests].sort());
+    assert.deepEqual(fast.deferredTests.sort(), ["scripts/checks/reception-gate.test.mjs", "scripts/ci/consumer.test.mjs", "scripts/ci/duplication-publication.test.mjs"]);
+    assert.throws(() => selectTargetedTests({ ...options, scope: "mobile", files: ["apps/mobile/value.ts"], mode: "fast" }), /INVALID_TARGETED_COVERAGE_MODE/);
+    assert.throws(() => selectTargetedTests({ ...options, mode: "unknown" }), /INVALID_TARGETED_COVERAGE_MODE/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("fast coverage is diagnostic and records deferred suites without issuing a proof", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-fast-proof-"));
+  try {
+    for (const [file, contents] of Object.entries({
+      "scripts/ci/value.mjs": "export const value = 1;\n",
+      "scripts/ci/value.test.mjs": "import test from 'node:test'; import assert from 'node:assert/strict'; import { value } from './value.mjs'; test('value', () => assert.equal(value, 1));\n",
+      "scripts/ci/duplication-publication.test.mjs": "import { value } from './value.mjs';\n",
+    })) {
+      const target = path.join(root, file);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, contents);
+    }
+    fs.mkdirSync(path.join(root, "apps/web/scripts"), { recursive: true });
+    const result = runTargetedRuntimeCoverage({ repositoryRoot: root, scope: "node", files: ["scripts/ci/value.mjs"], mode: "fast" });
+    assert.equal(result.status, "DIAGNOSTIC_FAST");
+    const recorded = JSON.parse(fs.readFileSync(path.join(result.reportRoot, "selection.json"), "utf8"));
+    assert.deepEqual(recorded.selection.deferredTests, ["scripts/ci/duplication-publication.test.mjs"]);
+    const coverage = JSON.parse(fs.readFileSync(path.join(result.reportRoot, "scripts/coverage/coverage-summary.json"), "utf8"));
+    assert.ok(coverage.total.statements.covered > 0);
+    assert.equal(fs.existsSync(path.join(root, "artifacts/validation/targeted-coverage/verified")), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

@@ -65,6 +65,13 @@ Lors d'une matérialisation de candidat, les processus de test Node utilisent
 Git directement et ne reçoivent pas l'identité ni le shim Git du matérialiseur.
 Les fixtures conservent ainsi leurs dépôts et leur contexte indépendants.
 
+Pour une mesure locale rapide, `npm run test:coverage:node -- --files=<fichier> --fast`
+privilégie les imports directs et diffère les suites transitives ainsi que les
+suites d’intégration explicitement classées. Le fichier `selection.json` du rapport indique les suites exécutées et
+différées. Le résultat `DIAGNOSTIC_FAST` ne produit aucune attestation de
+réception. Sans `--fast`, la sélection complète et ses contrôles restent requis
+pour une preuve canonique et en CI.
+
 ### Objectifs Web (`COVERAGE_RISK_FAMILIES`)
 
 | Famille primaire | Instructions / lignes | Branches | Fonctions |

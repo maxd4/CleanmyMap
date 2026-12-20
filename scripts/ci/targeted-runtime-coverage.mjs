@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { gitExecutable } from "./git-executable.mjs";
-import { discoverScriptTestFiles, selectDevelopmentScriptTests } from "./run-script-tests.mjs";
+import { directScriptTestDependencies, discoverScriptTestFiles, EXCLUSIVE_SCRIPT_TEST_FILES, selectDevelopmentScriptTests } from "./run-script-tests.mjs";
 import { resolvePathWithinRoot } from "./safe-paths.mjs";
 import { runWithExecutionEvidence, verifyExecutionEvidence } from "../checks/execution-evidence.mjs";
 import { assertCoverageCandidateIdentity } from "./validation-evidence.mjs";
@@ -18,6 +18,13 @@ const normalize = (value) => value.replaceAll("\\", "/");
 // Node still isolates each test file in its own process. Bound the number of
 // simultaneous files while keeping a single c8 process and V8 output directory.
 const NODE_TEST_CONCURRENCY = 3;
+// These suites exercise real processes and Git repositories. The complete
+// selection always includes them; fast measurements report them as deferred.
+const NODE_INTEGRATION_TESTS = new Set([
+  ...EXCLUSIVE_SCRIPT_TEST_FILES,
+  "scripts/ci/duplication-publication.test.mjs",
+  "scripts/checks/reception-gate.test.mjs",
+]);
 const git = (repositoryRoot, args) => execFileSync(gitExecutable(), args, {
   cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
 }).trim();
@@ -87,8 +94,9 @@ for target in targets:
 print(json.dumps(sorted({"maintenance/python/" + name for name in tests})))
 `;
 
-export function selectTargetedTests({ repositoryRoot = root, scope, files, pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
+export function selectTargetedTests({ repositoryRoot = root, scope, files, mode = "complete", pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
   const targets = normalizeTargetFiles(files, scope);
+  if (!["complete", "fast"].includes(mode) || (mode === "fast" && scope !== "node")) throw new Error("INVALID_TARGETED_COVERAGE_MODE");
   if (scope === "node") {
     const allFiles = discoverScriptTestFiles(repositoryRoot);
     const selection = selectDevelopmentScriptTests({ allFiles, changedFiles: targets, root: repositoryRoot, includeIncomplete: true });
@@ -96,9 +104,9 @@ export function selectTargetedTests({ repositoryRoot = root, scope, files, pytho
       const dirs = new Set(targets.map((file) => path.posix.dirname(file)));
       const local = allFiles.filter((file) => dirs.has(path.posix.dirname(file)));
       if (!local.length || local.length > 50) throw new Error("NODE_TARGET_SELECTION_INCOMPLETE");
-      return { tests: local, reason: "directory fallback; dependency graph incomplete" };
+      return partitionNodeSelection({ tests: local, reason: "directory fallback; dependency graph incomplete" }, mode, repositoryRoot, targets);
     }
-    return { tests: selection.files, reason: selection.reason };
+    return partitionNodeSelection({ tests: selection.files, reason: selection.reason }, mode, repositoryRoot, targets);
   }
   if (scope === "mobile") return { tests: targets, reason: "vitest related dependency graph" };
   const output = execFileSync(pythonExecutable, ["-c", pythonSelector,
@@ -107,6 +115,21 @@ export function selectTargetedTests({ repositoryRoot = root, scope, files, pytho
   const tests = JSON.parse(output);
   if (!tests.length) throw new Error("PYTHON_TARGET_SELECTION_INCOMPLETE");
   return { tests, reason: "python import graph and matching test names" };
+}
+
+function partitionNodeSelection(selection, mode, repositoryRoot, targets) {
+  if (mode === "complete") return selection;
+  const tests = [];
+  const deferredTests = [];
+  for (const file of selection.tests) {
+    let direct = false;
+    if (!NODE_INTEGRATION_TESTS.has(file)) {
+      try { direct = directScriptTestDependencies(file, repositoryRoot).some((dependency) => targets.includes(dependency)); }
+      catch { /* Unclassified dependencies remain in the complete selection. */ }
+    }
+    (direct ? tests : deferredTests).push(file);
+  }
+  return { ...selection, tests, deferredTests, mode: "fast" };
 }
 
 export function targetedCoverageCommand({ repositoryRoot = root, scope, files, selection, reportRoot, pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
@@ -158,6 +181,8 @@ function reportPaths(scope) {
 
 export function targetedNodeTestEnvironment(environment = process.env) {
   const result = { ...environment };
+  // A nested Node test runner otherwise skips files when invoked by a test.
+  delete result.NODE_TEST_CONTEXT;
   if (!result.CMM_DYNAMIC_CANDIDATE_ROOT) return result;
   // The materializer's Git shim and candidate identity belong to the parent.
   // Test fixtures create independent repositories and must use the real Git.
@@ -192,17 +217,25 @@ function executionArguments({ repositoryRoot, scope, targets, selection, reportR
     Buffer.from(JSON.stringify(payload)).toString("base64url")];
 }
 
-export function runTargetedRuntimeCoverage({ repositoryRoot = root, scope, files, pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
+export function runTargetedRuntimeCoverage({ repositoryRoot = root, scope, files, mode = "complete", pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
   if (scope === "python" && pythonExecutable !== resolvePythonExecutable({ root: repositoryRoot }))
     throw new Error("TARGETED_PYTHON_EXECUTABLE_MISMATCH");
   const targets = normalizeTargetFiles(files, scope);
-  const selection = selectTargetedTests({ repositoryRoot, scope, files: targets, pythonExecutable });
-  const before = cleanCandidate(repositoryRoot);
+  const selection = selectTargetedTests({ repositoryRoot, scope, files: targets, mode, pythonExecutable });
+  if (!selection.tests.length) throw new Error("TARGETED_COVERAGE_NO_TESTS_SELECTED");
+  const before = mode === "fast" ? null : cleanCandidate(repositoryRoot);
   const parent = path.join(repositoryRoot, "artifacts/validation/targeted-coverage");
   fs.mkdirSync(parent, { recursive: true });
   const reportRoot = fs.mkdtempSync(path.join(parent, scope + "-"));
   const executionOptions = { repositoryRoot, scope, targets, selection, reportRoot, pythonExecutable };
   let execution = null;
+  if (mode === "fast") {
+    executeTargeted(executionOptions);
+    fs.writeFileSync(path.join(reportRoot, "selection.json"), JSON.stringify({
+      status: "DIAGNOSTIC_FAST", scope, targets, selection,
+    }, null, 2));
+    return { status: "DIAGNOSTIC_FAST", reportRoot, selection };
+  }
   if (before) {
     const artifactPath = normalize(path.relative(repositoryRoot, path.join(reportRoot, "execution.json")));
     const argv = executionArguments(executionOptions);
@@ -265,6 +298,11 @@ export function targetedCoverageArguments(argv) {
 export function runCoverageEntryPoint({ argv, scope, repositoryRoot, runDefault, prepareBudget,
   pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }), runTargeted = runTargetedRuntimeCoverage, log = console.log, reportError = console.error }) {
   const files = targetedCoverageArguments(argv);
+  const fast = argv.includes("--fast");
+  if (fast && (!files || scope !== "node")) {
+    reportError("INVALID_TARGETED_COVERAGE_MODE");
+    return 1;
+  }
   if (!files) {
     prepareBudget({ root: repositoryRoot });
     return runDefault({ measure: argv.includes("--measure") || argv.includes("--informative") });
@@ -272,7 +310,7 @@ export function runCoverageEntryPoint({ argv, scope, repositoryRoot, runDefault,
   try {
     normalizeTargetFiles(files, scope);
     prepareBudget({ root: repositoryRoot });
-    log(JSON.stringify(runTargeted({ repositoryRoot, scope, files, pythonExecutable })));
+    log(JSON.stringify(runTargeted({ repositoryRoot, scope, files, pythonExecutable, ...(fast ? { mode: "fast" } : {}) })));
     return 0;
   } catch (error) {
     reportError(error instanceof Error ? error.message : String(error));

@@ -93,7 +93,7 @@ function resolveLocalImport(importer, specifier, root) {
   return relative;
 }
 
-function staticLocalDependencies(file, root) {
+function staticLocalDependencies(file, root, { ignoreDynamic = false } = {}) {
   if (file.endsWith(".json")) return [];
   const sourceText = fs.readFileSync(path.join(root, ...file.split("/")), "utf8");
   const scriptKind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : file.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TS;
@@ -122,7 +122,10 @@ function staticLocalDependencies(file, root) {
     } else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === "require"))) {
       const argument = node.arguments[0];
       if (ts.isIdentifier(node.expression) && argument && ts.isIdentifier(argument) && externalRequireAliases.has(argument.text)) return ts.forEachChild(node, visit);
-      if (!argument || !ts.isStringLiteral(argument)) throw new Error(`Dynamic import cannot be classified in ${file}.`);
+      if (!argument || !ts.isStringLiteral(argument)) {
+        if (ignoreDynamic) return ts.forEachChild(node, visit);
+        throw new Error(`Dynamic import cannot be classified in ${file}.`);
+      }
       const resolved = resolveLocalImport(file, argument.text, root);
       if (resolved) dependencies.add(resolved);
     }
@@ -130,6 +133,12 @@ function staticLocalDependencies(file, root) {
   };
   visit(source);
   return [...dependencies];
+}
+
+// Used only to prioritize local diagnostics. The complete dependency graph
+// remains authoritative for coverage evidence.
+export function directScriptTestDependencies(file, root) {
+  return staticLocalDependencies(file, root, { ignoreDynamic: true });
 }
 
 function staticResourceDependencies(file, root) {

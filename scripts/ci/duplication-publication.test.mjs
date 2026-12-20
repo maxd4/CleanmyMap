@@ -28,9 +28,15 @@ const CANONICAL_METRICS_BASELINE = JSON.parse(readFileSync(join(REPOSITORY_ROOT,
 isolateTestRepositoryEnvironment();
 const registry = JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-justifications.json"), "utf8"));
 // The fixture only includes pairs that the current scope can actually scan.
+const fixtureClassifications = new Set();
 const CANONICAL_JUSTIFICATIONS = { ...registry, justifications: registry.justifications.filter((entry) => {
   const paths = evidencePaths(entry.evidence).slice(0, 2);
-  return paths.length === 2 && paths.every((file) => isPathAdmissibleForDuplicationScope(fixturePath(file), entry.scope));
+  if (paths.length !== 2 || !paths.every((file) => isPathAdmissibleForDuplicationScope(fixturePath(file), entry.scope))) return false;
+  // Exercise each scope and classification without replaying the entire durable registry in every test.
+  const identity = `${entry.scope}:${entry.classification}`;
+  if (fixtureClassifications.has(identity)) return false;
+  fixtureClassifications.add(identity);
+  return true;
 }) };
 const CANONICAL_NATIVE_BASELINES = {
   runtime: JSON.parse(readFileSync(join(REPOSITORY_ROOT, "scripts/checks/duplication-runtime-baseline.json"), "utf8")),
