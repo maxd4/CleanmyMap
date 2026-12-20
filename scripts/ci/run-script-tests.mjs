@@ -206,7 +206,7 @@ function staticResourceDependencies(file, root) {
   return [...resources];
 }
 
-export function selectDevelopmentScriptTests({ allFiles, changedFiles, root = REPO_ROOT }) {
+export function selectDevelopmentScriptTests({ allFiles, changedFiles, root = REPO_ROOT, includeIncomplete = false }) {
   const allChangedFiles = [...new Set(changedFiles.map(normalizePath))];
   const normalizedChangedFiles = allChangedFiles;
   if (!normalizedChangedFiles.length) {
@@ -225,6 +225,7 @@ export function selectDevelopmentScriptTests({ allFiles, changedFiles, root = RE
     const changed = new Set(normalizedChangedFiles);
     const dependencyCache = new Map();
     const affected = new Set();
+    const incomplete = new Set();
     for (const changedFile of normalizedChangedFiles) {
       if (changedFile.startsWith("scripts/checks/fixtures/architecture-import-boundary/")) {
         const consumer = "scripts/checks/architecture-import-boundary.test.mjs";
@@ -232,23 +233,29 @@ export function selectDevelopmentScriptTests({ allFiles, changedFiles, root = RE
       }
     }
     for (const testFile of allFiles) {
-      const visited = new Set();
-      const pending = [testFile];
-      while (pending.length) {
-        const file = pending.pop();
-        if (visited.has(file)) continue;
-        visited.add(file);
-        if (changed.has(file)) {
-          affected.add(testFile);
-          break;
+      try {
+        const visited = new Set();
+        const pending = [testFile];
+        while (pending.length) {
+          const file = pending.pop();
+          if (visited.has(file)) continue;
+          visited.add(file);
+          if (changed.has(file)) {
+            affected.add(testFile);
+            break;
+          }
+          if (!/\.(?:[cm]?[jt]sx?)$/i.test(file)) continue;
+          if (!dependencyCache.has(file)) dependencyCache.set(file, [...staticLocalDependencies(file, root), ...staticResourceDependencies(file, root)]);
+          pending.push(...dependencyCache.get(file));
         }
-        if (!/\.(?:[cm]?[jt]sx?)$/i.test(file)) continue;
-        if (!dependencyCache.has(file)) dependencyCache.set(file, [...staticLocalDependencies(file, root), ...staticResourceDependencies(file, root)]);
-        pending.push(...dependencyCache.get(file));
+      } catch (error) {
+        if (!includeIncomplete) throw error;
+        incomplete.add(testFile);
       }
     }
     if (affected.size === 0) return { files: [...allFiles], reason: "no affected test proven; full suite fallback" };
-    return { files: [...affected].sort((a, b) => a.localeCompare(b, "en")), reason: "transitive imports and statically consumed resources" };
+    return { files: [...new Set([...affected, ...incomplete])].sort((a, b) => a.localeCompare(b, "en")),
+      reason: "transitive imports and statically consumed resources" + (incomplete.size ? "; incomplete tests included conservatively" : "") };
   } catch (error) {
     return { files: [...allFiles], reason: `dependency graph incomplete; full suite fallback: ${error instanceof Error ? error.message : String(error)}` };
   }

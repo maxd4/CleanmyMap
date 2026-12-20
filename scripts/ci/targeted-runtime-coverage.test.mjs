@@ -88,6 +88,26 @@ test("Python selection follows imports and limits pytest to related tests", () =
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("Node targeted selection retains unclassified tests without selecting unrelated tests", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-node-graph-"));
+  try {
+    for (const [file, contents] of Object.entries({
+      "scripts/ci/value.mjs": "export const value = 1;\n",
+      "scripts/ci/value.test.mjs": "import { value } from './value.mjs';\n",
+      "scripts/ci/unknown.test.mjs": "const target = './value.mjs'; await import(target);\n",
+      "scripts/ci/other.test.mjs": "export const other = true;\n",
+    })) {
+      const target = path.join(root, file);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, contents);
+    }
+    fs.mkdirSync(path.join(root, "apps/web/scripts"), { recursive: true });
+    const selection = selectTargetedTests({ repositoryRoot: root, scope: "node", files: ["scripts/ci/value.mjs"] });
+    assert.deepEqual(selection.tests, ["scripts/ci/unknown.test.mjs", "scripts/ci/value.test.mjs"]);
+    assert.match(selection.reason, /incomplete tests included conservatively/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("Node targeted coverage binds reports to clean Git identity and detects tampering", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-node-"));
   const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();

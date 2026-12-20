@@ -88,7 +88,7 @@ export function selectTargetedTests({ repositoryRoot = root, scope, files, pytho
   const targets = normalizeTargetFiles(files, scope);
   if (scope === "node") {
     const allFiles = discoverScriptTestFiles(repositoryRoot);
-    const selection = selectDevelopmentScriptTests({ allFiles, changedFiles: targets, root: repositoryRoot });
+    const selection = selectDevelopmentScriptTests({ allFiles, changedFiles: targets, root: repositoryRoot, includeIncomplete: true });
     if (!selection.reason.includes("transitive imports")) {
       const dirs = new Set(targets.map((file) => path.posix.dirname(file)));
       const local = allFiles.filter((file) => dirs.has(path.posix.dirname(file)));
