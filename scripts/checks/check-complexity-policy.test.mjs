@@ -489,7 +489,8 @@ test("the runner evaluates selected TypeScript against an ancestor baseline", (t
   const runner = path.join(root, "runner.mjs");
   fs.writeFileSync(runner, `import { runComplexityPolicy } from ${JSON.stringify(moduleUrl)};
 const result = await runComplexityPolicy({ selectedFiles: ["${file}", "scripts/outside.ts"] });
-console.log(JSON.stringify({ status: result.status, files: result.sourceFiles, failures: result.result.failures, metrics: result.metrics.length }));`);
+console.log(JSON.stringify({ status: result.status, files: result.sourceFiles, failures: result.result.failures,
+  stale: result.result.stale, diagnostics: result.diagnostics, metrics: result.metrics.length }));`);
   const run = () => spawnSync(process.execPath, [runner], { cwd: root, env, encoding: "utf8" });
   const cli = () => spawnSync(process.execPath, [
     path.resolve("scripts/checks/check-complexity-policy.mjs"),
@@ -516,6 +517,19 @@ console.log(JSON.stringify({ status: result.status, files: result.sourceFiles, f
   const failedCli = cli();
   assert.equal(failedCli.status, 1, failedCli.stderr);
   assert.match(failedCli.stderr, /ratchet violations/);
+  fs.writeFileSync(path.join(root, file), "export function broken(value: number { return value; }\n");
+  const invalid = run();
+  assert.equal(invalid.status, 0, invalid.stderr);
+  const fatal = JSON.parse(invalid.stdout);
+  assert.equal(fatal.status, "FAIL");
+  assert.deepEqual(fatal.failures, []);
+  assert.deepEqual(fatal.stale, []);
+  assert.ok(fatal.diagnostics.some((entry) => entry.path === file && /Parsing error/.test(entry.message)));
+  const fatalCli = cli();
+  assert.equal(fatalCli.status, 1, fatalCli.stderr);
+  assert.match(fatalCli.stderr, /ESLINT_DIAGNOSTICS/);
+  assert.match(fatalCli.stderr, /example\.ts:\d+ Parsing error/);
+  assert.doesNotMatch(fatalCli.stdout, /PASS: new-code thresholds/);
   fs.writeFileSync(baselinePath, JSON.stringify({ ...baseline, sourceCommit: "f".repeat(40), entries: [] }));
   const stale = run();
   assert.notEqual(stale.status, 0);

@@ -453,8 +453,13 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     if (result.failures.length > 0) {
       console.error(`FAIL: ${result.failures.length} complexity/length ratchet violations.`);
       for (const failure of result.failures.slice(0, 40)) console.error(` - ${failure.metric}:${failure.path}:${failure.line ?? ""} value=${failure.value ?? failure.lines} reason=${failure.reason}`);
-      process.exitCode = 1;
-    } else if (result.stale.length > 0) {
+    }
+    if (report.diagnostics?.length) {
+      console.error(`ESLINT_DIAGNOSTICS: ${report.diagnostics.length} blocking diagnostic(s).`);
+      for (const diagnostic of report.diagnostics.slice(0, 40)) console.error(` - ${diagnostic.path}:${diagnostic.line ?? ""} ${diagnostic.message}`);
+    }
+    if (report.status !== "PASS") {
+      console.error("FAIL: complexity policy report failed.");
       process.exitCode = 1;
     } else {
       console.log("PASS: new-code thresholds and legacy ceilings respected.");
