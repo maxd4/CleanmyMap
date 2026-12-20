@@ -18,12 +18,20 @@ create function pg_temp.ai_declaration() returns jsonb language sql as $$
 $$;
 
 
--- The extension is transaction-local to the isolated proof and its privileged
--- connection function is never granted to application roles.
-select dblink_connect_u('ia001a',format('host=127.0.0.1 port=%s dbname=%s user=%s application_name=ia001-proof-a',
-  current_setting('port'),current_database(),current_user));
-select dblink_connect_u('ia001b',format('host=127.0.0.1 port=%s dbname=%s user=%s application_name=ia001-proof-b',
-  current_setting('port'),current_database(),current_user));
+-- Use the ephemeral database's TCP address so PostgreSQL authenticates the
+-- connection with the local Supabase test password. No privileged dblink grant.
+do $$ begin
+  if inet_server_addr() is null or not (
+    inet_server_addr() <<= '10.0.0.0/8'::inet or
+    inet_server_addr() <<= '172.16.0.0/12'::inet or
+    inet_server_addr() <<= '192.168.0.0/16'::inet
+  ) then raise exception 'private ephemeral database address required'; end if;
+end $$;
+select dblink_connect('ia001a',format('host=%s port=%s dbname=%s user=%s password=%s application_name=ia001-proof-a',
+  host(inet_server_addr()),current_setting('port'),current_database(),current_user,'postgres'));
+select dblink_connect('ia001b',format('host=%s port=%s dbname=%s user=%s password=%s application_name=ia001-proof-b',
+  host(inet_server_addr()),current_setting('port'),current_database(),current_user,'postgres'));
+select dblink_exec('ia001a', 'set request.jwt.claims = ''{"role":"service_role","sub":"ia001-concurrency-owner"}''');
 select dblink_exec('ia001b', 'set request.jwt.claims = ''{"role":"service_role","sub":"ia001-concurrency-owner"}''');
 select dblink_exec('ia001b', 'set statement_timeout = ''12s''');
 select dblink_exec('ia001b', 'set lock_timeout = ''8s''');
