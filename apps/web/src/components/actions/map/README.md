@@ -112,7 +112,7 @@ reste à clarifier avec la source avant toute réutilisation plus large.
 Les CSV indiquent des latitudes et longitudes décimales relevées par téléphone,
 mais ne déclarent pas de système de référence : l'export ne fabrique pas de
 CRS et ne reprojette pas les coordonnées. Le contrôle reproductible se lance
-avec `npm run audit:plastic-origins` après téléchargement des ressources dans
+avec `npm run audit:science -- plastic-origins` après téléchargement des ressources dans
 `artifacts/plastic-origins-audit`.
 
 ## Calque prédictif Paris 5e/6e

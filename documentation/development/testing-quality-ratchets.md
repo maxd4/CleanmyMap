@@ -57,7 +57,7 @@ la mesure exhaustive des deux roots. `quality:top-heavy` réutilise lui aussi le
 source canonique du ratchet de taille des fichiers et de ses seuils
 `REVIEW_REQUIRED`/`HARD`.
 
-Le radar `audit:modularity` et le rapport informatif `analyze:heavy-files`
+Le radar `audit:repository -- modularity` et le rapport informatif `audit:repository -- heavy-files`
 réutilisent exactement ces roots, la classification KIND et les seuils de
 `quality:top-heavy`. Ils séparent leurs vues runtime/data-config, tests et
 generated ; une taille élevée reste un signal de revue et ne produit jamais
@@ -170,7 +170,7 @@ ainsi que les annulations et états intermédiaires.
 La commande informative historique reste disponible :
 
 ```bash
-npm run audit:dead-code
+npm run audit:repository -- dead-code
 ```
 
 Le garde bloquant est :

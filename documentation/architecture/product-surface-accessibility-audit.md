@@ -9,7 +9,7 @@
 
 Commande :
 
-`npm run audit:product-surface -- --ref=HEAD`
+`npm run audit:product -- surface --ref=HEAD`
 
 Le rapport est généré depuis les routes runtime, la navigation, le registre
 de rubriques, l’index pages-site, l’indexabilité SEO, le proxy et le sitemap.

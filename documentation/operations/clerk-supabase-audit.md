@@ -133,7 +133,7 @@ rétrogradée silencieusement.
    vérifier l'écart de rôle, le statut de convergence et la présence du compte :
 
    ```powershell
-   npm run data:audit:clerk-supabase
+   npm run audit:security -- clerk-supabase
    ```
 
    Conserver uniquement l'artefact d'audit prévu par le dépôt et vérifier que
@@ -175,7 +175,7 @@ classer la réparation `BLOCKED`/`NOT_RUN` et ne pas simuler un état final.
 Lance l'audit automatique depuis la racine du repo :
 
 ```bash
-npm run data:audit:clerk-supabase
+npm run audit:security -- clerk-supabase
 ```
 
 Le script lit automatiquement les variables d'environnement dans l'ordre suivant :
@@ -238,7 +238,7 @@ $env:CLERK_SECRET_KEY="sk_live_xxx"
 Puis lance l'audit :
 
 ```powershell
-npm run data:audit:clerk-supabase
+npm run audit:security -- clerk-supabase
 ```
 
 Si tu veux juste exporter les users Clerk sans comparer à Supabase :

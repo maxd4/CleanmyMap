@@ -55,7 +55,7 @@ const PARALLEL_STATIC_LABELS = Object.freeze([
   "check:lockfile-policy",
   "typecheck",
   "lint",
-  "audit:vercel:ci",
+  "audit:vercel",
   "quality:top-heavy",
 ]);
 

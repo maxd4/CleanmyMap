@@ -118,7 +118,7 @@ Avant de valider une page ou un composant :
 7. Les nombres, catégories et couleurs de carte ne suggèrent pas des faits non observés.
 8. Tests visuels et checks spécialisés applicables exécutés, sans modifier les baselines pour cacher une dérive.
 
-**Commandes de contrôle documentées :** `check:surfaces`, `check:states`, `check:page-header`, `check:motion`, `check:icons`, ainsi que `audit:pages-site-drift` pour l'inventaire des routes. Les utiliser suivant l'outillage du checkout courant.
+**Commandes de contrôle documentées :** `check:surfaces`, `check:states`, `check:page-header`, `check:motion`, `check:icons`, ainsi que `audit:repository -- route-drift` pour l'inventaire des routes. Les utiliser suivant l'outillage du checkout courant.
 
 ## 10. Règles d'évolution
 

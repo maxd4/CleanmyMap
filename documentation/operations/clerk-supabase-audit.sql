@@ -1,7 +1,7 @@
 -- CleanMyMap: audit simple des comptes Clerk/Supabase, rôles et progression.
 -- Ce fichier sert surtout aux contrôles ponctuels et aux diagnostics ciblés.
 -- Pour un grand nombre d'utilisateurs, lance plutôt :
---   npm run data:audit:clerk-supabase
+--   npm run audit:security -- clerk-supabase
 -- Exécute chaque requête séparément dans l'éditeur SQL Supabase.
 -- Puis exporte le résultat au format CSV si tu veux me le renvoyer.
 

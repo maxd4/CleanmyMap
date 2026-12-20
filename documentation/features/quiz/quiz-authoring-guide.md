@@ -379,8 +379,8 @@ Cas particuliers:
 - une question sans source n'est acceptable que si elle reste un raisonnement terrain général et qu'elle est marquée `needsReview: true`.
 
 Vérification utile:
-- `npm run audit:quiz-sources`
-- `npm run audit:quiz-quality`
+- `npm run audit:science -- quiz-sources`
+- `npm run audit:science -- quiz-quality`
 
 ## Banque cible
 

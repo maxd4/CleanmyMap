@@ -368,7 +368,7 @@ assert.match(ciWorkflow, /TypeScript typecheck/);
 assert.match(ciWorkflow, /Web lint/);
 assert.match(ciWorkflow, /Web targeted security and regression tests/);
 assert.match(ciWorkflow, /Web production build/);
-assert.match(ciWorkflow.match(/  web-build:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "", /npm run audit:vercel:ci/);
+assert.match(ciWorkflow.match(/  web-build:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "", /npm run audit:vercel -- ci/);
 assert.match(ciWorkflow, /mobile-validation:\n    needs: scope/);
 const mobileValidationJob = ciWorkflow.match(/  mobile-validation:[\s\S]*?(?=\n  [a-z-]+:|\s*$)/)?.[0] ?? "";
 assert.match(mobileValidationJob, /if: needs\.scope\.outputs\.mobile_code_relevant == 'true'/);

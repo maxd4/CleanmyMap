@@ -2,6 +2,41 @@
 
 > Module associé à [testing-quality.md](./testing-quality.md). Statut : `CURRENT` — provenance et preuves d'audit.
 
+## Points d’entrée des audits
+
+Les familles exposent les moteurs existants avec une opération explicite. Les
+options de l’opération suivent son nom, par exemple `--ref=<SHA>` pour les
+audits fondés sur Git. Le lanceur borne chaque opération à dix minutes et
+signale un dépassement par un code de sortie non nul.
+
+| Famille | Opérations principales |
+| --- | --- |
+| `npm run audit:quality -- <profil-ou-producteur>` | Profils et producteurs du catalogue, dont `documentation`, `architecture`, `top-heavy` et `dead-code` |
+| `npm run audit:repository -- <opération>` | `architecture`, `import-graph`, `modularity`, `documentation`, `route-drift`, `dead-code`, `heavy-files`, `tree`, `tree-self-test` |
+| `npm run audit:vercel -- <opération>` | `api-routes`, `dynamic-pages`, `force-dynamic`, `revalidate-zero`, `no-store`, `cookies`, `headers`, `auth`, `heavy-imports`, `polling`, `external-fetches`, `quota`, `ci` |
+| `npm run audit:supabase -- <opération>` | `quota`, `migration-trees` |
+| `npm run audit:security -- clerk-supabase` | Audit des projections Clerk/Supabase |
+| `npm run audit:product -- surface` | Inventaire et audit de surface produit |
+| `npm run audit:science -- <opération>` | `quiz-quality`, `quiz-sources`, `plastic-origins` |
+| `npm run audit:gitnexus` | Index GitNexus, avec `audit:gitnexus:cycles` pour les cycles selon la politique applicable |
+
+Le profil qualité applique les contrats de ses producteurs. Le rapport
+architectural, le graphe d’imports et le radar de modularité gardent leurs
+sorties propres. Le radar `heavy-files` reste informatif et partage la mesure
+de taille avec le contrôle `quality:top-heavy`. `audit:repository -- route-drift`
+produit la revue des routes, tandis que `check:pages-site-drift` applique le
+contrôle strict. Le diagnostic `dead-code` expose Knip directement et
+`quality:dead-code` applique le ratchet canonique.
+
+Les rapports locaux peuvent être générés par les audits. Les écritures dans les
+sources suivies utilisent des commandes explicites, notamment
+`data:plastic-origins:export`, `report:modularity:write` et
+`report:product-surface:write`. La mise à jour du baseline Vercel utilise
+`quality:vercel-quota:write-baseline`. Les contrôles d’invariants gardent leur
+entrée `check:*`, dont `check:vercel-quota`.
+L’audit `audit:vercel -- quota` affiche les écarts sans appliquer le verdict
+bloquant du contrôle de quota.
+
 ## Audits qualité et artefacts locaux
 
 Le runner borné `scripts/audits/run-quality-audit.mjs` orchestre les engines
@@ -516,7 +551,7 @@ références de façon additive, sans ajouter de gate ni modifier les cinq verdi
 historiques.
 
 La revue ponctuelle, strictement read-only, est disponible avec
-`npm run audit:documentation -- --dry-run`; elle n'écrit aucun artefact et ne
+`npm run audit:repository -- documentation --dry-run`; elle n'écrit aucun artefact et ne
 modifie pas les cinq gates historiques.
 
 En mode `all`, l'index enrichit également chaque fichier et domaine avec le
@@ -589,13 +624,13 @@ la CLI affiche `QUALITY_AUDIT_PROJECTION_STATUS` et
 L’audit architectural ponctuel est distinct du radar top-heavy :
 
 ```bash
-npm run audit:architecture
+npm run audit:repository -- architecture
 ```
 
-Il ne faut pas confondre cette vue avec `audit:modularity` ou
-`analyze:heavy-files` : ces deux rapports réutilisent le périmètre typé de
+Il ne faut pas confondre cette vue avec `audit:repository -- modularity` ou
+`audit:repository -- heavy-files` : ces deux rapports réutilisent le périmètre typé de
 `quality:top-heavy` (`apps/web/src` et `apps/mobile`) et conservent des
-sections distinctes pour runtime/data-config, tests et generated. `audit:architecture`
+sections distinctes pour runtime/data-config, tests et generated. `audit:repository -- architecture`
 garde son inventaire élargi des sources `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs` et
 `.cjs`, notamment sous `scripts`.
 

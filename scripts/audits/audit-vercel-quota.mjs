@@ -11,6 +11,7 @@ const appRoot = path.join(repoRoot, "apps", "web", "src");
 const vercelConfigPath = path.join(repoRoot, "apps", "web", "vercel.json");
 const args = new Set(process.argv.slice(2));
 const writeBaseline = args.has("--write-baseline");
+if (args.has("--enforce") && writeBaseline) throw new Error("Le contrôle de quota ne modifie pas la baseline.");
 
 const scanRoots = [
   path.join(appRoot, "app"),
@@ -239,4 +240,4 @@ if (newCronPaths.length > 0) {
   printSection("Nouveaux crons", newCronPaths);
 }
 
-process.exit(1);
+process.exit(args.has("--report-only") && !args.has("--enforce") ? 0 : 1);

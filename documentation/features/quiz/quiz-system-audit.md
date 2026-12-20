@@ -79,8 +79,8 @@ Cette note synthétise l'audit du système de quiz et liste les points qui doive
 
 ## Commandes de contrôle
 
-- `npm run audit:quiz-quality`
-- `npm run audit:quiz-sources`
+- `npm run audit:science -- quiz-quality`
+- `npm run audit:science -- quiz-sources`
 - `npm run test -w apps/web -- src/components/learn/environmental-quiz.test.ts src/components/learn/quiz-session-panel.test.ts src/lib/learning/quiz-selection-engine.test.ts src/lib/learning/quiz-personal-progress.test.ts src/lib/learning/quiz-quality-audit.test.ts src/lib/learning/quiz-source-audit.test.ts`
 - `npm run test -w apps/web -- src/lib/services/quiz-srs-service.test.ts`
 - `npm run build -w apps/web`

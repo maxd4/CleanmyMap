@@ -218,7 +218,7 @@ if ($webRelevant) {
         [pscustomobject]@{ Label = "check:lockfile-policy"; Command = "npm run check:lockfile-policy" },
         [pscustomobject]@{ Label = "typecheck"; Command = "npm run typecheck" },
         [pscustomobject]@{ Label = "lint"; Command = "npm run lint" },
-        [pscustomobject]@{ Label = "audit:vercel:ci"; Command = "npm run audit:vercel:ci" },
+        [pscustomobject]@{ Label = "audit:vercel -- ci"; Command = "npm run audit:vercel -- ci" },
         [pscustomobject]@{ Label = "quality:top-heavy"; Command = "npm run quality:top-heavy" }
     )
 

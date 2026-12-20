@@ -56,7 +56,7 @@ Selon le périmètre :
 npm run typecheck -w apps/web
 npm run lint -w apps/web
 npm run test:regression-gates -w apps/web
-npm run audit:vercel:ci
+npm run audit:vercel -- ci
 ```
 
 Les validations exactes restent gouvernées par les fichiers racine et

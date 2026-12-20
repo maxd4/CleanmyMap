@@ -62,7 +62,7 @@ Supabase vivent dans `documentation/database/`.
 
 La fenêtre de complétion de compte est branchée route par route, pas au niveau
 du shell global. `clerk-supabase-audit.md` sert aussi de point d'entrée vers
-`npm run data:audit:clerk-supabase`.
+`npm run audit:security -- clerk-supabase`.
 
 ## Audits et diagnostics historiques
 

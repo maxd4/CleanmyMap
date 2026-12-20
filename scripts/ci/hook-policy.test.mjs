@@ -177,7 +177,7 @@ test("CI exposes independent Web gates with direct scope dependencies", async ()
   assert.match(coverageJob, /--from-existing-summary/);
   assert.doesNotMatch(coverageJob, /npm run test\s/);
   const buildJob = extractJob(workflow, "web-build");
-  assert.match(buildJob, /npm run audit:vercel:ci/);
+  assert.match(buildJob, /npm run audit:vercel -- ci/);
   assert.match(buildJob, /npm run build/);
   assert.equal((buildJob.match(/run: npm ci --ignore-scripts/g) ?? []).length, 1);
   assert.doesNotMatch(workflow, /web-vercel-audit:/);
@@ -368,7 +368,7 @@ test("pre-push derives gates from the Git protocol candidate and keeps manual fa
   assert.match(guard, /candidateRefs/);
   assert.match(guard, /CandidateRef = "HEAD"/);
   assert.doesNotMatch(guard, /npm run check:lockfile-policy\b/);
-  assert.doesNotMatch(guard, /npm run audit:vercel:ci\b/);
+  assert.doesNotMatch(guard, /npm run audit:vercel -- ci\b/);
   assert.doesNotMatch(guard, /npm run quality:top-heavy\b/);
   assert.match(guard, /STATIC_CANDIDATE/);
   assert.match(guard, /exact Git tree named by --ref/);

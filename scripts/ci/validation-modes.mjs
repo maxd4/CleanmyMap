@@ -275,7 +275,7 @@ function addFullPlanChecks(checks, { baseRef = "origin/main", candidateSha = "" 
       { executable: process.execPath, args: ["scripts/checks/check-coverage.mjs", "--scope=mobile", "--from-existing-summary"] },
       5,
     ],
-    ["audit:vercel-ci", "Audit Vercel CI", npmCommand("audit:vercel:ci"), 15],
+    ["audit:vercel-ci", "Audit Vercel CI", npmCommand("audit:vercel", ["--", "ci"]), 15],
     ["build", "Build production", npmCommand("build"), 180],
     ["test:e2e", "Campagne E2E locale", npmCommand("test:e2e"), 240],
     ["github-security-full", "Alertes et état GitHub", { executable: "node", args: ["scripts/ci/audit-github-release.mjs"] }, 30],

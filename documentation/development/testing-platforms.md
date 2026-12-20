@@ -388,7 +388,7 @@ Commandes :
 npm run typecheck
 npm run test:regression-gates
 npm run build
-npm run audit:vercel-quota
+npm run audit:vercel -- quota
 ```
 
 Si le build semble utiliser un cache incohérent :

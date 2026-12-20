@@ -148,7 +148,7 @@ et ne prouve pas l'exhaustivité des consommateurs.
 2. Ouvrir le README du domaine lorsqu'il existe, puis rechercher les symboles
    propriétaires, leurs dépendances, callers et consommateurs.
 3. Réutiliser le graphe d'imports existant et ses sélecteurs bornés :
-   `npm run audit:architecture-import-graph -- --ref <SHA> --source git --output artifacts/architecture-import-graph.json`,
+   `npm run audit:repository -- import-graph --ref <SHA> --source git --output artifacts/architecture-import-graph.json`,
    `npm run query:architecture-import-graph -- artifacts/architecture-import-graph.json <chemin-ou-dossier> <SHA> 20`,
    `npm run discover:related-tests -- artifacts/architecture-import-graph.json <SHA> <cible...>`,
    `npm run audit:mobile-api-discovery -- <SHA>` et `npm run audit:operations-discovery -- <SHA>`.

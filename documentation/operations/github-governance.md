@@ -243,7 +243,7 @@ reproductibles localement, tandis que le runner GitHub, les conditions calculée
 | `ci.yml` / `web-tests` | Tests ciblés quand `web_code_relevant` ou FULL. `npm run test:coverage` et publication de la preuve quand `web_coverage_relevant` ou FULL ; `--assert-full-suite` en FULL seulement. | Les ratchets qualité globaux restent réservés à FULL ; la couverture Web peut aussi être produite sur un candidat DEVELOPMENT pertinent. L'artefact est de courte durée et lié au SHA candidat exact. | Oui pour les commandes; non pour l'orchestration exacte GitHub. |
 | `ci.yml` / `web-coverage` | téléchargement de l'artefact Web; `npm run quality:coverage -- --from-existing-summary` | Jusqu'à nouvel ordre, la comparaison et la présence/intégrité du rapport sont informatives ; le job ne relance pas Vitest. Les autres suites comportementales restent indépendantes. | Oui pour les commandes; non pour l'orchestration exacte GitHub. |
 | `ci.yml` / `full-coverage-gate` | téléchargement des artefacts Web, mobile, Node et Python; `node scripts/ci/full-coverage-gate.mjs` | Réservé à `workflow_dispatch` avec `validation_mode=FULL`. Les jobs de tests attendus (`web-tests`, `web-coverage`, `mobile-validation`, `node-coverage`, `python-validation`) doivent réussir. Jusqu'à nouvel ordre, le script ne requiert ni ne valide les preuves V8 ; les artefacts éventuels restent informatifs. | Oui pour le script; non pour l'orchestration exacte GitHub. |
-| `ci.yml` / `web-vercel-audit` | `npm run audit:vercel:ci` lorsque `build_relevant == 'true'` | Job indépendant après `scope`; il est `SKIPPED_SCOPE` sinon. | Oui pour la commande; non pour l'orchestration exacte GitHub. |
+| `ci.yml` / `web-vercel-audit` | `npm run audit:vercel -- ci` lorsque `build_relevant == 'true'` | Job indépendant après `scope`; il est `SKIPPED_SCOPE` sinon. | Oui pour la commande; non pour l'orchestration exacte GitHub. |
 | `ci.yml` / `web-build` | `npm run build` lorsque `build_relevant == 'true'` | Job indépendant après `scope`; les variables publiques de build sont injectées uniquement dans ce job. | Oui pour la commande; non pour l'orchestration exacte GitHub. |
 | `ci.yml` / `mobile-validation` | `npm ci`; `npm run check:semgrep` lorsque le Web n'est pas concerné; sécurité mobile; typecheck; tests Vitest; couverture; lint | Node.js 24.x lu depuis `apps/web/.nvmrc`, `package-lock.json`. Le job dépend de `mobile_code_relevant` ou FULL ; la mesure de couverture suit le périmètre pertinent. Le résumé Semgrep reste séparé lorsque ce contrôle conditionnel est réellement exécuté. | Oui. |
 | `sonarqube-manual` / `coverage-preparation` | Producteurs `npm run test:coverage`, `npm run quality:mobile-coverage`, `npm run test:coverage:node` et `npm run test:coverage:python`, puis `prepare-sonarqube-coverage.mjs --mode=STRICT` par domaine | Matrice `fail-fast: false`, artefacts rattachés au `github.run_id` et au `github.sha`; un producteur ou un validateur en échec reste bloquant pour la préparation et n'autorise pas l'import de son rapport. | Oui pour les producteurs et le validateur; non pour l'orchestration exacte GitHub. |
@@ -287,7 +287,7 @@ npm run quality:top-heavy
 npm run lint
 npm run test
 npm run test:regression-gates
-npm run audit:vercel:ci
+npm run audit:vercel -- ci
 npm run test:security
 ```
 

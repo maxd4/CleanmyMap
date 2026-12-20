@@ -850,8 +850,8 @@ Avant publication d'une fonctionnalité touchant aux coûts plateforme :
 Commandes existantes de contrôle :
 
 ```bash
-npm run audit:vercel-quota
-npm run audit:vercel:ci
+npm run audit:vercel -- quota
+npm run audit:vercel -- ci
 npm run report:vercel-surface
 ```
 

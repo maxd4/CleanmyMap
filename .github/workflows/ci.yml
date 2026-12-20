@@ -880,7 +880,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Vercel audit
-        run: npm run audit:vercel:ci
+        run: npm run audit:vercel -- ci
 
       - name: Web production build
         env:

@@ -190,7 +190,7 @@ captures
 Diagnostic :
 
 ```bash
-npm run audit:pages-site-drift
+npm run audit:repository -- route-drift
 ```
 
 Contrôle strict :

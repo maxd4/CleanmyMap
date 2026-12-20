@@ -70,7 +70,7 @@ Lire le handler, la validation, le service, les DTO, les clients et les tests co
 
 Pour retrouver une route et ses méthodes, utiliser le registre AuthZ par
 méthode et les analyseurs du test de frontière API, puis vérifier le handler.
-Le rapport `npm run audit:vercel:api-routes` inventorie les fichiers route
+Le rapport `npm run audit:vercel -- api-routes` inventorie les fichiers route
 mais ne constitue ni un contrat de méthode ni une décision d'autorisation.
 Le graphe d'imports complète la découverte des services et tests directement
 reliés ; les appels HTTP par chaîne ne sont pas des imports TypeScript.

@@ -115,7 +115,7 @@ en production. Le projet de référence est
 [`maxd4_CleanmyMap`](https://sonarcloud.io/project/overview?id=maxd4_CleanmyMap).
 
 SonarQube doit être distingué des contrôles internes `audit:quality` et
-`audit:modularity`, de CodeQL, de Semgrep et des tests : ces outils n'ont pas le
+`audit:repository -- modularity`, de CodeQL, de Semgrep et des tests : ces outils n'ont pas le
 même moteur, le même périmètre ni le même niveau de preuve. Un *Bug*, une
 *Vulnerability*, un *Code Smell* ou un *Security Hotspot* est d'abord un
 signal à qualifier ; un finding statique ne démontre pas à lui seul un défaut

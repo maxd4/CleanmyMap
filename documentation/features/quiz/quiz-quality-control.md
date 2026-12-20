@@ -76,13 +76,13 @@ Règles:
 L'audit automatique du dépôt se lance avec:
 
 ```bash
-npm run audit:quiz-quality
+npm run audit:science -- quiz-quality
 ```
 
 L'audit dédié au sourcing et à la traçabilité se lance avec:
 
 ```bash
-npm run audit:quiz-sources
+npm run audit:science -- quiz-sources
 ```
 
 Le test de non-régression associé est:

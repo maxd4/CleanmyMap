@@ -56,5 +56,5 @@ Les snapshots sont colocalisés dans le dossier de la page concernée, sous
 Après modification d'une route du bloc :
 
 ```bash
-npm run audit:pages-site-drift
+npm run audit:repository -- route-drift
 ```

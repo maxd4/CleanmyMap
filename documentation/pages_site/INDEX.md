@@ -5,7 +5,7 @@ Registre fonctionnel route-first de `documentation/pages_site`.
 L'exhaustivité doit être contrôlée par :
 
 ```bash
-npm run audit:pages-site-drift
+npm run audit:repository -- route-drift
 ```
 
 Le mode strict est disponible avec :
@@ -463,7 +463,7 @@ apps/web/src/lib/ui/page-families/exceptions.ts
 Après ajout, suppression ou déplacement d'une route :
 
 ```bash
-npm run audit:pages-site-drift
+npm run audit:repository -- route-drift
 ```
 
 Le script doit signaler :
