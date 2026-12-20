@@ -19,7 +19,7 @@ type BuildPostActionImpactMetricsInput = {
   collectionBalance?: ActionCollectionBalance | null;
 };
 
-function round(value: number, digits = 1): number {
+export function roundPostActionImpactValue(value: number, digits = 1): number {
   const factor = 10 ** digits;
   const scaled = value * factor;
   return Number.isFinite(scaled) ? Math.round(scaled) / factor : value;
@@ -30,7 +30,7 @@ function finiteRoundedOrNull(value: number, digits = 1): number | null {
     return null;
   }
 
-  const rounded = round(value, digits);
+  const rounded = roundPostActionImpactValue(value, digits);
   return Number.isFinite(rounded) ? rounded : null;
 }
 

@@ -2,6 +2,7 @@ import type { ActionListItem } from "@/lib/actions/types";
 import type { ActionEditorRecord } from "./http";
 import {
   buildPostActionImpactMetrics,
+  roundPostActionImpactValue,
   type PostActionImpactMetric,
 } from "./post-action-summary-impact";
 import { evaluateActionQuality } from "./quality/quality";
@@ -46,14 +47,8 @@ export type PostActionSummary = {
   };
 };
 
-function round(value: number, digits = 1): number {
-  const factor = 10 ** digits;
-  const scaled = value * factor;
-  return Number.isFinite(scaled) ? Math.round(scaled) / factor : value;
-}
-
 function roundNullable(value: number | null, digits = 1): number | null {
-  return value === null ? null : round(value, digits);
+  return value === null ? null : roundPostActionImpactValue(value, digits);
 }
 
 function toNonNegativeNumber(value: unknown): number | null {
