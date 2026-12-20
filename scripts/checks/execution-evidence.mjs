@@ -72,7 +72,7 @@ export function runWithExecutionEvidence({ repositoryRoot, artifactPath, argv })
   return { ...result, artifactSha256: digest(fs.readFileSync(target)) };
 }
 
-export function verifyExecutionEvidence(repositoryRoot, record, expectedCandidateSha, { expectedStatus = "PASS", expectedArgv } = {}) {
+export function verifyExecutionEvidence(repositoryRoot, record, expectedCandidateSha, { expectedStatus = "PASS", expectedArgv, gitRepositoryRoot = repositoryRoot } = {}) {
   try {
     // V1 artifacts already contain argv. Older references without argv are usable
     // only when the caller independently supplies the expected argument vector.
@@ -90,7 +90,7 @@ export function verifyExecutionEvidence(repositoryRoot, record, expectedCandidat
       || proof.status !== expectedStatus || !Number.isInteger(proof.exitCode)
       || (expectedStatus === "PASS" ? proof.exitCode !== 0 : proof.exitCode === 0)
       || proof.signal !== null || !sameExecutionArgv(proof.argv, argv)) return false;
-    if (git(repositoryRoot, ["rev-parse", "--verify", `${expectedCandidateSha}^{tree}`]).toLowerCase()
+    if (git(gitRepositoryRoot, ["rev-parse", "--verify", `${expectedCandidateSha}^{tree}`]).toLowerCase()
       !== proof.candidateTreeSha.toLowerCase()) return false;
     for (const stream of ["stdout", "stderr"]) {
       const expected = proof[`${stream}Sha256`];

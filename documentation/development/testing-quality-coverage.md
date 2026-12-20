@@ -567,6 +567,19 @@ SHA, ou pour Web la même base et le même arbre vérifiés par le gate avec tes
 preuve absente, modifiée ou incompatible échoue en ENFORCE et reste informative sous suspension. Aucune preuve
 ne modifie baseline, classification ou exclusion.
 
+Pour les mesures ciblées Node, Mobile et Python, une matérialisation dynamique vérifiée conserve les
+rapports et les sorties d’exécution sous `artifacts/coverage-publication/<SHA>/targeted-*/` avant sa
+suppression. Le manifeste conserve le SHA et la commande d’origine. La réception vérifie les empreintes
+des rapports et sorties, la sélection complète des tests, la configuration et les versions des outils.
+Deux commits distincts peuvent partager une mesure ciblée uniquement si leur parent unique et leur arbre
+Git sont identiques. Le SHA attesté reste celui de l’exécution. Des preuves indépendantes peuvent couvrir
+une partie du périmètre demandé, avec vérification de chaque sélection complète. Les fichiers restants
+demeurent non mesurés. Un checkout modifié ne constitue pas une attestation du SHA.
+
+La réception exécutée sur un candidat dynamique vérifié résout les attestations Git et les preuves
+publiées dans le dépôt canonique. Les diagnostics de preuve indiquent la cause d’un rejet ou d’une
+absence. La présence d’un rapport seul ne remplace ni la preuve d’exécution ni l’attestation Git.
+
 Schéma v3 : rapprocher clés JSON et `SF:` LCOV par chemin POSIX relatif ; rejeter collisions et ambiguïtés.
 `summarySha256` couvre le résumé canonique, `summaryRawSha256` et `lcovSha256` les octets bruts. Le lecteur
 accepte v2 avec son calcul historique ; les producteurs émettent v3. `coverage-diagnostics.json` sous le scope

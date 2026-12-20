@@ -6,10 +6,11 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { gitExecutable } from "./git-executable.mjs";
 import { directScriptTestDependencies, discoverScriptTestFiles, EXCLUSIVE_SCRIPT_TEST_FILES, selectDevelopmentScriptTests } from "./run-script-tests.mjs";
-import { resolvePathWithinRoot } from "./safe-paths.mjs";
+import { readFileNoFollowSync, resolvePathWithinRoot } from "./safe-paths.mjs";
 import { runWithExecutionEvidence, verifyExecutionEvidence } from "../checks/execution-evidence.mjs";
-import { assertCoverageCandidateIdentity } from "./validation-evidence.mjs";
-import { resolveCoverageCandidate } from "./coverage-publication.mjs";
+import { assertCoverageCandidateIdentity, verifyDynamicCandidateMaterialization } from "./validation-evidence.mjs";
+import { hasSameCoverageCandidateSnapshot, resolveCoverageCandidate } from "./coverage-publication.mjs";
+import { reserveArtifactFamily } from "./candidate-lifecycle.mjs";
 
 const require = createRequire(import.meta.url);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -170,10 +171,19 @@ export function targetedCoverageCommand({ repositoryRoot = root, scope, files, s
 
 function configuration(repositoryRoot, candidateSha, scope) {
   const paths = ["package.json", "package-lock.json", "scripts/ci/targeted-runtime-coverage.mjs",
-    "scripts/ci/run-script-tests.mjs", "scripts/checks/coverage-policy.mjs",
+    "scripts/ci/run-script-tests.mjs", "scripts/checks/coverage-policy.mjs", "scripts/checks/execution-evidence.mjs",
+    "scripts/ci/validation-evidence.mjs", "scripts/ci/coverage-publication.mjs",
     ...(scope === "mobile" ? ["apps/mobile/package.json", "apps/mobile/vitest.config.ts"] : []),
     ...(scope === "python" ? ["maintenance/python/pyproject.toml"] : [])];
-  return hash(paths.map((file) => {
+  const toolVersions = { node: process.version };
+  if (scope === "node") toolVersions.c8 = require("c8/package.json").version;
+  if (scope === "mobile") toolVersions.vitest = require("vitest/package.json").version;
+  if (scope === "python") {
+    const executable = resolvePythonExecutable({ root: repositoryRoot });
+    toolVersions.python = execFileSync(executable, ["--version"], { encoding: "utf8", timeout: 10000 }).trim();
+    toolVersions.coverage = execFileSync(executable, ["-m", "coverage", "--version"], { encoding: "utf8", timeout: 10000 }).trim();
+  }
+  return hash(JSON.stringify(toolVersions) + "\n" + paths.map((file) => {
     try { return file + ":" + hash(git(repositoryRoot, ["show", `${candidateSha}:${file}`])); }
     catch { return file + ":absent"; }
   }).join("\n"));
@@ -222,9 +232,9 @@ export function executeTargeted({ repositoryRoot, scope, targets, selection, rep
   return reportPaths(scope).map((file) => ({ file, sha256: hash(fs.readFileSync(path.join(reportRoot, file))) }));
 }
 
-function executionArguments({ repositoryRoot, scope, targets, selection, reportRoot, pythonExecutable }) {
+function executionArguments({ repositoryRoot, scope, targets, selection, reportRoot, pythonExecutable, modulePath = fileURLToPath(import.meta.url) }) {
   const payload = { repositoryRoot, scope, targets, selection, reportRoot, pythonExecutable };
-  return [process.execPath, fileURLToPath(import.meta.url), "--execute-targeted",
+  return [process.execPath, modulePath, "--execute-targeted",
     Buffer.from(JSON.stringify(payload)).toString("base64url")];
 }
 
@@ -267,10 +277,118 @@ export function runTargetedRuntimeCoverage({ repositoryRoot = root, scope, files
   const temporary = pointer + "." + randomUUID() + ".tmp";
   fs.writeFileSync(temporary, JSON.stringify({ ...proof, reportDirectory: normalize(path.relative(repositoryRoot, reportRoot)) }), { flag: "wx" });
   fs.renameSync(temporary, pointer);
+  if (process.env.CMM_VALIDATION_SCOPE === "DYNAMIC_CANDIDATE" && process.env.CMM_CANONICAL_REPO_ROOT
+    && process.env.CMM_DYNAMIC_CANDIDATE_ROOT && path.resolve(process.env.CMM_DYNAMIC_CANDIDATE_ROOT) === path.resolve(repositoryRoot)) {
+    retainTargetedCoverageEvidence({ repositoryRoot, evidenceRoot: process.env.CMM_CANONICAL_REPO_ROOT,
+      candidateSha: before.sha, files: targets, scope, pythonExecutable });
+  }
   return { status: "ATTESTED", proofPath: pointer };
 }
 
-export function validateTargetedRuntimeCoverage({ repositoryRoot, scope, candidateSha, files, pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
+function retainedTargetedProof({ evidenceRoot, repositoryRoot, candidateSha, scope, targets }) {
+  const publication = resolvePathWithinRoot(evidenceRoot, "artifacts/coverage-publication", { label: "coverage publication" });
+  if (!fs.existsSync(publication)) return [];
+  const found = [];
+  const key = hash(JSON.stringify(targets)).slice(0, 16);
+  const candidates = fs.readdirSync(publication, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && /^[0-9a-f]{40}$/i.test(entry.name))
+    .map((entry) => entry.name).sort((a, b) => Number(b === candidateSha) - Number(a === candidateSha) || a.localeCompare(b));
+  if (candidates.length > 256) throw new Error("TARGETED_COVERAGE_SEARCH_LIMIT");
+  for (const sha of candidates) {
+    if (sha !== candidateSha && !hasSameCoverageCandidateSnapshot(repositoryRoot, sha, candidateSha)) continue;
+    const directory = resolvePathWithinRoot(publication, sha, { label: "coverage candidate" });
+    const matches = fs.readdirSync(directory, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name.startsWith(`targeted-${scope}-${key}-`))
+      .sort((a, b) => b.name.localeCompare(a.name));
+    for (const entry of matches) {
+      const bundle = resolvePathWithinRoot(directory, entry.name, { label: "targeted coverage bundle" });
+      const proofPath = resolvePathWithinRoot(bundle, "proof.json", { label: "targeted coverage proof" });
+      if (fs.existsSync(proofPath)) found.push({ bundle, proofPath, sha });
+      if (found.length > 256) throw new Error("TARGETED_COVERAGE_SEARCH_LIMIT");
+    }
+  }
+  return found;
+}
+
+// Reuse a verified superset or several independently verified subsets. Every
+// bundle is checked against its complete original selection before any file
+// from it is admitted to the requested perimeter.
+export function findRetainedTargetedCoverage({ repositoryRoot, evidenceRoot = repositoryRoot, scope, candidateSha, files,
+  pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
+  const missing = new Set(normalizeTargetFiles(files, scope));
+  const publication = resolvePathWithinRoot(evidenceRoot, "artifacts/coverage-publication", { label: "coverage publication" });
+  const proofs = [];
+  const rejected = [];
+  if (!fs.existsSync(publication)) return { proofs, missing: [...missing], rejected };
+  const candidates = fs.readdirSync(publication, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && /^[0-9a-f]{40}$/i.test(entry.name))
+    .map((entry) => entry.name).sort((a, b) => Number(b === candidateSha) - Number(a === candidateSha) || a.localeCompare(b));
+  if (candidates.length > 256) throw new Error("TARGETED_COVERAGE_SEARCH_LIMIT");
+  let scanned = 0;
+  for (const sha of candidates) {
+    const directory = resolvePathWithinRoot(publication, sha);
+    const bundles = fs.readdirSync(directory, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && entry.name.startsWith(`targeted-${scope}-`)).sort((a, b) => a.name.localeCompare(b.name));
+    if (!bundles.length) continue;
+    if (sha !== candidateSha && !hasSameCoverageCandidateSnapshot(repositoryRoot, sha, candidateSha)) continue;
+    for (const entry of bundles) {
+      if (++scanned > 256) throw new Error("TARGETED_COVERAGE_SEARCH_LIMIT");
+      try {
+        const bundle = resolvePathWithinRoot(directory, entry.name);
+        const proof = JSON.parse(readFileNoFollowSync(resolvePathWithinRoot(bundle, "proof.json"), { maxBytes: 1024 * 1024 }).bytes);
+        const targets = normalizeTargetFiles(proof.targets, scope);
+        if (!targets.some((file) => missing.has(file))) continue;
+        const verified = validateTargetedRuntimeCoverage({ repositoryRoot, evidenceRoot, scope, candidateSha, files: targets, pythonExecutable });
+        const covered = targets.filter((file) => missing.delete(file));
+        proofs.push({ ...verified, files: covered });
+        if (!missing.size) return { proofs, missing: [], rejected };
+      } catch (error) {
+        rejected.push(String(error instanceof Error ? error.message : error).slice(0, 300));
+      }
+    }
+  }
+  return { proofs, missing: [...missing], rejected };
+}
+
+// Only a verified materialization may transfer its already validated evidence.
+// The original command and candidate identity remain unchanged in the bundle.
+export function retainTargetedCoverageEvidence({ repositoryRoot, evidenceRoot, candidateSha, files, scope,
+  pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
+  const materialization = verifyDynamicCandidateMaterialization({ repositoryRoot: evidenceRoot, candidateRoot: repositoryRoot, candidateSha });
+  if (!materialization.verified) throw new Error(`TARGETED_COVERAGE_MATERIALIZATION_UNVERIFIED:${materialization.reason}`);
+  const verified = validateTargetedRuntimeCoverage({ repositoryRoot, scope, candidateSha, files, pythonExecutable, searchRetained: false });
+  const targets = normalizeTargetFiles(files, scope);
+  const pointer = resolvePathWithinRoot(repositoryRoot,
+    `artifacts/validation/targeted-coverage/verified/${candidateSha}/${scope}/${hash(JSON.stringify(targets))}.json`);
+  const proof = JSON.parse(readFileNoFollowSync(pointer, { maxBytes: 1024 * 1024 }).bytes);
+  const reportDirectory = normalize(proof.reportDirectory);
+  if (!/^artifacts\/validation\/targeted-coverage\/(?:node|mobile|python)-[a-z0-9]+$/i.test(reportDirectory)
+    || proof.execution.artifactPath !== reportDirectory + "/execution.json") throw new Error("TARGETED_COVERAGE_BUNDLE_PATH_INVALID");
+  const relatives = [...reportPaths(scope), "execution.json", "execution.json.stdout", "execution.json.stderr"]
+    .map((file) => `${reportDirectory}/${file}`);
+  const contents = relatives.map((file) => ({ file, bytes: readFileNoFollowSync(
+    resolvePathWithinRoot(repositoryRoot, file), { maxBytes: 64 * 1024 * 1024, label: "targeted coverage evidence" }).bytes }));
+  const payload = Buffer.from(JSON.stringify({ ...proof, originRepositoryRoot: path.resolve(repositoryRoot) }));
+  const runId = `targeted-${scope}-${hash(JSON.stringify(targets)).slice(0, 16)}-${randomUUID()}`;
+  const relativeBundle = `artifacts/coverage-publication/${candidateSha}/${runId}`;
+  const bundle = resolvePathWithinRoot(evidenceRoot, relativeBundle);
+  const reservation = reserveArtifactFamily({ repositoryRoot: evidenceRoot, family: "coverage-publication", type: candidateSha,
+    runId, outputPath: bundle, maximumBytes: contents.reduce((sum, item) => sum + item.bytes.length, payload.length) + 4096 });
+  try {
+    fs.mkdirSync(bundle, { recursive: true });
+    for (const { file, bytes } of contents) {
+      const destination = resolvePathWithinRoot(bundle, file);
+      fs.mkdirSync(path.dirname(destination), { recursive: true });
+      fs.writeFileSync(destination, bytes, { flag: "wx" });
+    }
+    fs.writeFileSync(path.join(bundle, "proof.json"), payload, { flag: "wx" });
+    reservation.check();
+  } finally { reservation.release(); }
+  return { bundle, sourceRoot: verified.root };
+}
+
+export function validateTargetedRuntimeCoverage({ repositoryRoot, scope, candidateSha, files,
+  evidenceRoot = repositoryRoot, searchRetained = true, pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
   if (scope === "python" && pythonExecutable !== resolvePythonExecutable({ root: repositoryRoot }))
     throw new Error("TARGETED_PYTHON_EXECUTABLE_MISMATCH");
   const targets = normalizeTargetFiles(files, scope);
@@ -278,26 +396,45 @@ export function validateTargetedRuntimeCoverage({ repositoryRoot, scope, candida
   if (!identity || identity.sha !== candidateSha) throw new Error("TARGETED_CANDIDATE_NOT_CLEAN");
   const pointer = path.join(repositoryRoot, "artifacts/validation/targeted-coverage/verified", candidateSha, scope,
     hash(JSON.stringify(targets)) + ".json");
-  const proof = JSON.parse(fs.readFileSync(pointer, "utf8"));
-  if (proof.schema !== "TARGETED_RUNTIME_COVERAGE_V1" || proof.scope !== scope || proof.candidateSha !== candidateSha
+  const candidates = fs.existsSync(pointer) ? [null] : [];
+  if (searchRetained) candidates.push(...retainedTargetedProof({ evidenceRoot, repositoryRoot, candidateSha, scope, targets }));
+  if (!candidates.length) throw new Error("TARGETED_COVERAGE_NOT_MEASURED");
+  const errors = [];
+  for (const retained of candidates) {
+    try {
+      return validateTargetedProofAt({ repositoryRoot, scope, candidateSha, targets, pythonExecutable, identity, pointer, retained });
+    } catch (error) { errors.push(String(error instanceof Error ? error.message : error)); }
+  }
+  throw new Error(`TARGETED_COVERAGE_PROOF_UNVERIFIED:${[...new Set(errors)].join("|")}`);
+}
+
+function validateTargetedProofAt({ repositoryRoot, scope, candidateSha, targets, pythonExecutable, identity, pointer, retained }) {
+  const proof = JSON.parse(readFileNoFollowSync(retained?.proofPath ?? pointer, { maxBytes: 1024 * 1024 }).bytes);
+  const attestedSha = retained?.sha ?? candidateSha;
+  const storageRoot = retained?.bundle ?? repositoryRoot;
+  if (proof.schema !== "TARGETED_RUNTIME_COVERAGE_V1" || proof.scope !== scope || proof.candidateSha !== attestedSha
     || proof.treeSha !== identity.tree || JSON.stringify(proof.targets) !== JSON.stringify(targets)
     || proof.configurationSha256 !== configuration(repositoryRoot, candidateSha, scope)
     || JSON.stringify(proof.selection) !== JSON.stringify(selectTargetedTests({ repositoryRoot, scope, files: targets, pythonExecutable })))
     throw new Error("TARGETED_COVERAGE_PROOF_MISMATCH");
-  const reportRoot = resolvePathWithinRoot(repositoryRoot, proof.reportDirectory, { label: "targeted coverage report" });
-  const argv = executionArguments({ repositoryRoot, scope, targets, selection: proof.selection, reportRoot, pythonExecutable });
-  if (!proof.execution || !verifyExecutionEvidence(repositoryRoot, proof.execution, candidateSha, { expectedArgv: argv }))
+  const reportRoot = resolvePathWithinRoot(storageRoot, proof.reportDirectory, { label: "targeted coverage report" });
+  const originRoot = retained ? proof.originRepositoryRoot : repositoryRoot;
+  if (!originRoot || !path.isAbsolute(originRoot)) throw new Error("TARGETED_COVERAGE_ORIGIN_INVALID");
+  const argv = executionArguments({ repositoryRoot: originRoot, scope, targets, selection: proof.selection,
+    reportRoot: path.join(originRoot, proof.reportDirectory), pythonExecutable,
+    modulePath: retained ? path.join(originRoot, "scripts/ci/targeted-runtime-coverage.mjs") : fileURLToPath(import.meta.url) });
+  if (!proof.execution || !verifyExecutionEvidence(storageRoot, proof.execution, attestedSha, { expectedArgv: argv, gitRepositoryRoot: repositoryRoot }))
     throw new Error("TARGETED_COVERAGE_EXECUTION_UNVERIFIED");
   const expected = reportPaths(scope);
   if (!Array.isArray(proof.reports) || proof.reports.length !== expected.length
     || expected.some((file) => !proof.reports.some((report) => report.file === file
       && report.sha256 === hash(fs.readFileSync(path.join(reportRoot, file))))))
     throw new Error("TARGETED_COVERAGE_REPORT_MISMATCH");
-  const stdout = fs.readFileSync(resolvePathWithinRoot(repositoryRoot, proof.execution.artifactPath + ".stdout",
+  const stdout = fs.readFileSync(resolvePathWithinRoot(storageRoot, proof.execution.artifactPath + ".stdout",
     { label: "targeted execution output" }), "utf8");
   if (!stdout.includes("TARGETED_REPORTS_SHA256:" + hash(JSON.stringify(proof.reports))))
     throw new Error("TARGETED_COVERAGE_EXECUTION_REPORT_MISMATCH");
-  return { status: "PASS", root: reportRoot };
+  return { status: "PASS", root: reportRoot, attestedCandidateSha: attestedSha };
 }
 
 export function targetedCoverageArguments(argv) {

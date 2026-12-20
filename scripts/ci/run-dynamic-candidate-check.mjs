@@ -482,6 +482,15 @@ async function runCandidateCheck({ repositoryRoot, ref, command, dependencyMode,
       CMM_VALIDATION_SCOPE: "DYNAMIC_CANDIDATE",
       CMM_ARTIFACT_BUDGET_PREFLIGHTED: process.env.CMM_ARTIFACT_BUDGET_PREFLIGHTED ?? "0",
     };
+    // Publication roots belong to native producers. Keep unrelated commands
+    // and their independent test fixtures free of redirected output paths.
+    const nativeCommand = [command, ...commandArguments].join(" ");
+    if (/\bquality:duplication\b|(?:^|\s)scripts\/checks\/check-duplication\.mjs\b/.test(nativeCommand)) {
+      childEnvironment.CMM_DUPLICATION_PUBLICATION_ROOT ??= path.join(repositoryRoot, "artifacts/duplication-publication");
+    }
+    if (/\b(?:quality:coverage|test:coverage:web|test:coverage:mobile|test:coverage:node|test:coverage:python)\b|(?:^|\s)scripts\/ci\/run-targeted-web-coverage\.mjs\b/.test(nativeCommand)) {
+      childEnvironment.CMM_COVERAGE_PUBLICATION_ROOT ??= path.join(repositoryRoot, "artifacts/coverage-publication");
+    }
     const playwrightOutputs = buildPlaywrightBoundedOutputs(command, commandArguments, materialization.materializedRoot);
     if (playwrightOutputs.htmlOutputDirectory) {
       fs.mkdirSync(path.join(materialization.materializedRoot, "outputs", "playwright-results"), { recursive: true });
