@@ -10,12 +10,12 @@ import { projectSharedImportGraph } from "../reports/architecture-audit.mjs";
 import { runQualityProfile } from "./run-quality-audit.mjs";
 
 const expected = {
-  architecture: ["architecture-boundary", "scope-integrity", "file-naming", "path-integrity", "cycles", "structure", "modularity", "top-heavy"],
-  code: ["file-naming", "cycles", "top-heavy", "dead-code", "duplication", "complexity", "maintainability", "type-safety"],
+  architecture: ["architecture-boundary", "public-facades", "scope-integrity", "file-naming", "path-integrity", "cycles", "structure", "modularity", "top-heavy"],
+  code: ["file-naming", "cycles", "top-heavy", "dead-code", "duplication", "complexity", "maintainability", "type-safety", "workspace-lint"],
   testing: ["duplication", "coverage", "module-test-metrics", "identical-tests", "mutation", "testability", "coverage-duplication"],
   debt: ["modularity", "hotspots", "testability", "documentation-maintainability", "debt-prioritization"],
-  integrity: ["architecture-boundary", "scope-integrity", "file-naming", "path-integrity", "documentation-governance", "reference-drift", "route-drift", "quality-integrity"],
-  documentation: ["documentation-maintainability", "documentation-governance", "reference-drift", "route-drift"],
+  integrity: ["architecture-boundary", "public-facades", "root-hygiene", "stack-doc-drift", "scope-integrity", "file-naming", "path-integrity", "documentation-governance", "reference-drift", "route-drift", "quality-integrity"],
+  documentation: ["documentation-maintainability", "documentation-governance", "stack-doc-drift", "reference-drift", "route-drift"],
   ui: ["complexity", "maintainability", "ui-density"],
 };
 

@@ -1,5 +1,6 @@
 import path from "node:path";
 import process from "node:process";
+import { pathToFileURL } from "node:url";
 import { createRepositoryView, parseRepositoryRef } from "./repository-view.mjs";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "../..");
@@ -102,4 +103,4 @@ function main() {
   console.log(`9C public facade boundary check passed${ref ? ` for ref ${ref}` : ""}: removed barrels are absent and kept APIs are explicit.`);
 }
 
-main();
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) main();

@@ -9,6 +9,11 @@ import { classifyRepositoryFile } from "../checks/quality-scope.mjs";
 import { validateNaming, loadBaseline as namingBaseline } from "../checks/check-file-naming.mjs";
 import { runPathIntegrityCheck } from "../checks/check-path-integrity.mjs";
 import { evaluateBoundary, loadBoundaryBaseline } from "../checks/check-architecture-import-boundary.mjs";
+import { findPublicFacadeViolations } from "../checks/check-9c-public-facades.mjs";
+import { validateRootFileHygiene } from "../checks/check-root-file-hygiene.mjs";
+import { auditStackDocDrift } from "../checks/check-stack-doc-drift.mjs";
+import { getComplexityTarget } from "../checks/complexity-policy.mjs";
+import { runWorkspaceLint, workspaceLintPath } from "../checks/check-workspace-lint.mjs";
 import { buildArchitectureImportGraph } from "../reports/generate-architecture-import-graph.mjs";
 import { validateDocumentationGovernance } from "../checks/check-documentation-governance.mjs";
 import { validateAgentGovernance } from "../checks/check-agent-governance.mjs";
@@ -21,7 +26,7 @@ import { isUiSourcePath, buildUiDensityReport } from "./ui-density.mjs";
 import { isCanonicalSourcePath } from "../checks/check-maintainability.mjs";
 import { isScannable } from "../checks/check-type-safety.mjs";
 import { isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
-import { isCompleteQualityMeasurement, qualityMeasurementStatus } from "./quality-audit-catalog.mjs";
+import { isCompleteQualityMeasurement, qualityMeasurementStatus, QUALITY_CATALOG } from "./quality-audit-catalog.mjs";
 import { summarizeMutationReport } from "../checks/mutation-policy.mjs";
 import { cachedQualityAnalysis } from "./quality-analysis-cache.mjs";
 
@@ -50,6 +55,7 @@ export function matchesQualityTargets(file, targets) {
     if (target === "application-code") return applicationSource && /\.(?:[cm]?[jt]sx?)$/i.test(file);
     if (target === "application-typescript") return applicationSource && /\.(?:ts|tsx)$/.test(file);
     if (target === "application-typed") return applicationSource && isScannable(file);
+    if (target === "workspace-lint") return workspaceLintPath(file) !== null;
     if (target === "maintainability") return isCanonicalSourcePath(file)
       && (applicationSource || (runtime === "node" && file.startsWith("scripts/")));
     if (target === "ui") return applicationSource && isUiSourcePath(file);
@@ -218,7 +224,7 @@ export function exactQualityEvidence(root, file, sha, { mutation = false } = {})
   return { measurementStatus: "MEASURED", sourceSha, report };
 }
 
-export function createQualityProducers({ root, auditedSha, runId, options, legacy, repositoryViewFactory = createRepositoryView, documentationRunner = null, coverageDuplicationRunner = null }) {
+export function createQualityProducers({ root, auditedSha, runId, options, legacy, repositoryViewFactory = createRepositoryView, documentationRunner = null, coverageDuplicationRunner = null, publicFacadeRunner = findPublicFacadeViolations }) {
   let view;
   let liveView;
   let selection;
@@ -238,6 +244,28 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
     const selected = () => new Set(getSelection().files);
     const report = (findings, extra = {}) => ({ status: "PASS", measurementStatus: "MEASURED", readProvenance: "COMMITTED_SNAPSHOT", findings, ...extra });
     if (id === "inventory") return { view: getView(), selectionView: usesLiveSelection ? getLiveView() : getView(), selection: getSelection(), measurementStatus: "MEASURED" };
+    if (id === "public-facades") {
+      const violations = publicFacadeRunner(getView());
+      return report(violations.map((message) => ({
+        rule: "PUBLIC_FACADE_BOUNDARY", message,
+        file: message.match(/apps\/web\/[^\s]+/)?.[0] ?? null,
+      })), { status: violations.length ? "FAIL" : "PASS", policyScope: "repository" });
+    }
+    if (id === "root-hygiene") {
+      const result = validateRootFileHygiene(getView(), { repositoryRoot: root });
+      const findings = ["forbidden", "forbiddenRootDirectories", "forbiddenTrackedPaths"]
+        .flatMap((rule) => result[rule].map((file) => ({ file, rule })));
+      return report(findings, { status: findings.length ? "FAIL" : "PASS", policyScope: "repository",
+        readProvenance: "COMMITTED_SNAPSHOT_AND_WORKTREE_PHYSICAL_ROOT" });
+    }
+    if (id === "stack-doc-drift") {
+      const findings = auditStackDocDrift(root, { view: getView() });
+      return report(findings, { status: findings.length ? "FAIL" : "PASS", policyScope: "repository" });
+    }
+    if (id === "workspace-lint") {
+      return runWorkspaceLint({ root, scope: options.scope,
+        files: getSelection().targeted ? getSelection().files.filter((file) => workspaceLintPath(file)) : null });
+    }
     if (id === "coverage-duplication" && options.measure) {
       const selection = getSelection();
       const boundedWeb = selection.targeted && selection.files.length > 0
@@ -275,11 +303,13 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
       const baselinePath = "scripts/checks/file-naming-baseline.json";
       const baseline = getView().exists(baselinePath) ? JSON.parse(getView().readText(baselinePath)) : namingBaseline({ root });
       const result = validateNaming({ trackedFiles: [...selected()], baseline });
-      return report(result.newViolations, { status: result.newViolations.length || result.configurationErrors.length ? "FAIL" : "PASS", readProvenance: getSelection().targeted ? "WORKTREE_LIVE" : "COMMITTED_SNAPSHOT", summary: { reviewed: result.trackedFiles.length }, configurationErrors: result.configurationErrors });
+      return report([...result.newViolations, ...result.accepted.map((entry) => ({ ...entry, classification: "JUSTIFIED_EXCEPTION" }))], { status: result.newViolations.length || result.configurationErrors.length ? "FAIL" : "PASS", readProvenance: getSelection().targeted ? "WORKTREE_LIVE" : "COMMITTED_SNAPSHOT", summary: { reviewed: result.trackedFiles.length }, configurationErrors: result.configurationErrors });
     }
     if (id === "path-integrity") {
       const result = runPathIntegrityCheck({ root });
-      return report(result.newViolations.filter((entry) => selected().has(entry.path)), { status: result.newViolations.length || result.configurationErrors.length || result.staleExceptions.length ? "FAIL" : "PASS", readProvenance: "WORKTREE_LIVE", policyScope: "repository" });
+      return report(result.violations.filter((entry) => selected().has(entry.path))
+        .map((entry) => result.accepted.some((accepted) => accepted.path === entry.path && accepted.rule === entry.rule)
+          ? { ...entry, classification: "JUSTIFIED_EXCEPTION" } : entry), { status: result.newViolations.length || result.configurationErrors.length || result.staleExceptions.length ? "FAIL" : "PASS", readProvenance: "WORKTREE_LIVE", policyScope: "repository" });
     }
     if (id === "documentation-governance") {
       const findings = [...validateDocumentationGovernance(getView()), ...validateAgentGovernance(root, { view: getView(), candidateInspection: inspectCandidateArtifactManifests(root, { view: getView() }) })];
@@ -326,7 +356,17 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
     if (id === "identical-tests") {
       const files = getSelection().files.filter((file) => classifyRepositoryFile(file).nature === "test" && /\.[cm]?[jt]sx?$/.test(file));
       const readView = getSelection().targeted ? getLiveView() : getView();
-      const findings = detectIdenticalNewTests({ repositoryRoot: root, candidateRef: auditedSha, testFiles: files, historicalTestFiles: [], readFile: (file) => readView.readText(file) });
+      const targets = new Set(files);
+      const directories = new Set(files.map((file) => path.posix.dirname(file)));
+      const prefixes = new Set(files.map((file) => file.split("/").slice(0, 2).join("/")));
+      const historicalTestFiles = readView.listFiles().filter((file) => !targets.has(file)
+        && classifyRepositoryFile(file).nature === "test" && /\.[cm]?[jt]sx?$/.test(file)
+        && (directories.has(path.posix.dirname(file)) || prefixes.has(file.split("/").slice(0, 2).join("/"))));
+      const baseRef = getSelection().baseSha;
+      const baseView = baseRef ? createRepositoryView({ root, ref: baseRef }) : null;
+      const findings = detectIdenticalNewTests({ repositoryRoot: root, candidateRef: auditedSha, baseRef,
+        testFiles: files, historicalTestFiles, readFile: (file) => readView.readText(file),
+        ...(baseView ? { readBaseFile: (file) => baseView.exists(file) ? baseView.readText(file) : null } : {}) });
       return report(findings, { readProvenance: getSelection().targeted ? "WORKTREE_LIVE" : "COMMITTED_SNAPSHOT", policyScope: "selected-files", summary: { testFiles: files.length } });
     }
     if (id === "quality-integrity") {
@@ -336,7 +376,8 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
         : dependencies.some((entry) => entry.status === "PASS_WITH_GRACE") ? "PASS_WITH_GRACE" : "PASS", dependencies });
     }
     if (id === "debt-prioritization") {
-      const findings = ["hotspots", "testability", "maintainability"].flatMap((name) => (dependency(name).findings ?? []).map((finding) => ({ ...finding, source: name })));
+      const findings = ["hotspots", "testability", "maintainability"].flatMap((name) => producerFindings(name, dependency(name))
+        .map((finding) => ({ ...finding, source: name })));
       return report(findings, { policyScope: "informational" });
     }
     if (id === "documentation-maintainability") {
@@ -349,17 +390,42 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
   };
 }
 
-function producerFindings(id, result) {
+export function producerFindings(id, result) {
   if (Array.isArray(result.findings)) return result.findings;
   if (id === "dead-code") return result.currentFindings ?? [];
-  if (id === "complexity") return ["failures", "reviews", "improvements", "stale"]
-    .flatMap((rule) => (result.result?.[rule] ?? []).map((row) => ({ ...row, rule })));
-  if (id === "top-heavy") return ["newHardOffenders", "ratchetViolations", "newReviewOffenders", "reviewRatchetViolations", "improvedReviewRegressions", "staleBaselineEntries", "staleReviewBaselineEntries"]
-    .flatMap((rule) => (result.evaluation?.[rule] ?? []).map((row) => ({ ...row, rule })));
+  if (id === "complexity") {
+    const policy = ["failures", "reviews", "improvements", "stale"]
+      .flatMap((rule) => (result.result?.[rule] ?? []).map((row) => ({ ...row, rule })));
+    const reported = new Set(policy.map((row) => row.key).filter(Boolean));
+    const baseline = new Set((result.baseline?.entries ?? []).map((entry) => `${entry.metric}:${entry.path}:${entry.functionIdentity}`));
+    const debt = (result.metrics ?? []).filter((row) => !reported.has(row.key)
+      && getComplexityTarget(row.metric, row.category) !== null
+      && row.value > getComplexityTarget(row.metric, row.category))
+      .map((row) => ({ ...row, rule: "ACTIVE_DEBT", threshold: getComplexityTarget(row.metric, row.category),
+        classification: baseline.has(row.key) ? "HISTORICAL_DEBT" : "EXISTING_DEBT" }));
+    return [...policy, ...debt];
+  }
+  if (id === "top-heavy") {
+    const rules = ["newHardOffenders", "ratchetViolations", "newReviewOffenders", "reviewRatchetViolations", "improvedReviewRegressions", "staleBaselineEntries", "staleReviewBaselineEntries"];
+    const policy = rules.flatMap((rule) => (result.evaluation?.[rule] ?? []).map((row) => ({ ...row, rule })));
+    const reported = new Set(policy.map((row) => row.file ?? row.path));
+    const active = [...(result.evaluation?.hardOffenders ?? []), ...(result.evaluation?.reviewWarnings ?? [])]
+      .filter((row) => !reported.has(row.file) && (reported.add(row.file), true))
+      .map((row) => ({ ...row, rule: "ACTIVE_DEBT", classification: "HISTORICAL_DEBT" }));
+    return [...policy, ...active];
+  }
+  if (id === "hotspots") return (result.files ?? []).filter((row) => row.hotspotCandidate)
+    .map((row) => ({ ...row, rule: "HOTSPOT_CANDIDATE", classification: "INFORMATIONAL" }));
+  if (id === "testability") return (result.domains ?? []).filter((row) => row.criticalEvidence === "NOT_MEASURED")
+    .map((row) => ({ ...row, rule: "CRITICAL_TEST_EVIDENCE_MISSING", classification: "INFORMATIONAL" }));
   if (id === "cycles") return result.cycleObjects ?? [];
   if (id === "structure") return result.foldersRequiringReview ?? [];
   if (id === "ui-density") return (result.files ?? []).flatMap((file) => (file.components ?? []).flatMap((component) => component.signals ?? []));
   if (id === "coverage") return result.warnings ?? [];
+  if (id === "coverage-duplication") return (result.files ?? [])
+    .filter((row) => ["FAIL", "PASS_WITH_TOLERANCE"].includes(row.receptionVerdict))
+    .map((row) => ({ ...row, rule: "COVERAGE_DUPLICATION_RECEPTION",
+      classification: row.receptionVerdict === "FAIL" ? "POLICY_VIOLATION" : "JUSTIFIED_EXCEPTION" }));
   if (id === "documentation-maintainability") return (result.documents ?? []).filter((doc) => ["REVIEW_REQUIRED", "ARCHITECTURE_REVIEW"].includes(doc.level)).map((doc) => ({ file: doc.path, rule: "DOCUMENTATION_MAINTAINABILITY", level: doc.level }));
   if (id === "duplication") return (result.results ?? []).flatMap((entry) => (entry.occurrences ?? []).map((occurrence) => ({ ...occurrence, scope: entry.scopeName })));
   return [];
@@ -372,7 +438,7 @@ function findingLocations(finding, id, diagnostics) {
     if (typeof value === "string" && value.length) paths.push(value);
     else diagnostics.push({ producer: id, field, reason: "INVALID_FINDING_PATH" });
   };
-  for (const field of ["file", "path", "fileB", "from", "to"]) add(finding[field], field);
+  for (const field of ["file", "path", "fileA", "fileB", "from", "to"]) add(finding[field], field);
   for (const field of ["occurrenceA", "occurrenceB"]) {
     if (finding[field] !== null && finding[field] !== undefined) add(finding[field].path, field + ".path");
   }
@@ -433,7 +499,7 @@ export function consolidateQualityResults(results, requested, selection = null) 
   for (const [id, result] of results) {
     const measurementStatus = qualityMeasurementStatus(result);
     const executionStatus = result.executionStatus ?? "PASS";
-    producers.push({ id, executionStatus, measurementStatus, policyStatus: result.status ?? "NOT_APPLICABLE", durationMs: result.durationMs, resources: result.resources ?? null, cache: result.cache ?? null, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null,
+    producers.push({ id, nativeControl: QUALITY_CATALOG[id]?.nativeControl ?? null, executionStatus, measurementStatus, policyStatus: result.status ?? "NOT_APPLICABLE", durationMs: result.durationMs, resources: result.resources ?? null, cache: result.cache ?? null, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null,
       ...(id === "type-safety" && result.execution ? { typeSafetyExecution: result.execution } : {}),
       ...(result.incompleteDependencies?.length ? { incompleteDependencies: result.incompleteDependencies } : {}),
       ...(result.diagnostics?.length ? { diagnostics: result.diagnostics } : {}), ...(result.error ? { error: result.error } : {}) });

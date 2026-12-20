@@ -975,3 +975,118 @@ Leurs manifestes indiquent les limites, et les journaux des trois échecs
 préservent le diagnostic. Les rapports persistés du candidat se trouvent dans
 `artifacts/quality-audits/bb93bfc70794e31739889ce2b55a826f6a218ae0/`.
 Ces artefacts locaux restent soumis aux règles de rétention et de provenance.
+
+## Matrice des raccordements qualité
+
+Le catalogue de profils est défini dans `scripts/audits/quality-audit-catalog.mjs`. La correspondance avec les propriétaires natifs et les commandes est maintenue dans `scripts/audits/quality-control-inventory.mjs`. Les tests vérifient les deux registres, les contrôles natifs, les commandes npm et les références CI. Les profils sélectionnent les producteurs, puis leurs dépendances sont exécutées une seule fois.
+
+| Producteur | Propriétaire natif | Commandes directes | Profils |
+|---|---|---|---|
+| `inventory` | `scripts/checks/repository-view.mjs` | Catalogue ou projection | Interne |
+| `import-graph` | `scripts/reports/generate-architecture-import-graph.mjs` | Catalogue ou projection | Interne |
+| `architecture-boundary` | `scripts/checks/check-architecture-import-boundary.mjs` | `check:architecture-import-boundary` | architecture, integrity |
+| `public-facades` | `scripts/checks/check-9c-public-facades.mjs` | `check:9c-public-facades` | architecture, integrity |
+| `root-hygiene` | `scripts/checks/check-root-file-hygiene.mjs` | `check:root-files` | integrity |
+| `stack-doc-drift` | `scripts/checks/check-stack-doc-drift.mjs` | `check:stack-doc-drift` | documentation, integrity |
+| `scope-integrity` | `scripts/audits/scope-integrity-diagnostic.mjs` | Catalogue ou projection | architecture, integrity |
+| `file-naming` | `scripts/checks/check-file-naming.mjs` | `check:file-naming` | architecture, code, integrity |
+| `path-integrity` | `scripts/checks/check-path-integrity.mjs` | `check:path-integrity` | architecture, integrity |
+| `cycles` | `scripts/checks/check-cycles.mjs` | `quality:cycles` | architecture, code |
+| `structure` | `scripts/reports/quality-structure.mjs` | `quality:structure` | architecture |
+| `modularity` | `scripts/reports/generate-modularity-radar.mjs` | `report:modularity:write` | architecture, debt |
+| `top-heavy` | `scripts/checks/check-top-heavy-files.mjs` | `quality:top-heavy` | architecture, code |
+| `dead-code` | `scripts/checks/dead-code-policy.mjs` | `quality:dead-code` | code |
+| `duplication` | `scripts/checks/check-duplication.mjs` | `quality:duplication` | code, testing |
+| `complexity` | `scripts/checks/check-complexity-policy.mjs` | `quality:complexity` | code, ui |
+| `maintainability` | `scripts/checks/check-maintainability.mjs` | `quality:maintainability` | code, ui |
+| `type-safety` | `scripts/checks/check-type-safety.mjs` | `quality:type-safety` | code |
+| `workspace-lint` | `scripts/checks/check-workspace-lint.mjs` | `lint`, `mobile:lint` | code |
+| `hotspots` | `scripts/reports/quality-audit-signals.mjs` | Catalogue ou projection | debt |
+| `coverage` | `scripts/checks/check-coverage-insights.mjs` | `quality:coverage`, `quality:mobile-coverage` | testing |
+| `module-test-metrics` | `scripts/reports/generate-module-test-metrics.mjs` | `quality:module-test-metrics` | testing |
+| `identical-tests` | `scripts/checks/reception-gate.mjs` | Catalogue ou projection | testing |
+| `mutation` | `scripts/checks/check-mutation.mjs` | `quality:mutation` | testing |
+| `testability` | `scripts/reports/quality-audit-signals.mjs` | Catalogue ou projection | testing, debt |
+| `coverage-duplication` | `scripts/audits/coverage-duplication-diagnostic.mjs` | Catalogue ou projection | testing |
+| `ui-density` | `scripts/audits/ui-density.mjs` | Catalogue ou projection | ui |
+| `documentation-maintainability` | `scripts/audits/documentation-maintainability.mjs` | Catalogue ou projection | documentation, debt |
+| `documentation-governance` | `scripts/checks/check-documentation-governance.mjs` | `check:doc-governance` | documentation, integrity |
+| `reference-drift` | `scripts/audits/documentation-maintainability.mjs` | Catalogue ou projection | documentation, integrity |
+| `route-drift` | `scripts/checks/check-pages-site-route-drift.mjs` | `check:pages-site-drift` | documentation, integrity |
+| `quality-integrity` | `scripts/audits/quality-audit-producers.mjs` | Catalogue ou projection | integrity |
+| `debt-prioritization` | `scripts/audits/quality-audit-producers.mjs` | Catalogue ou projection | debt |
+
+### CI et preuves
+
+Dans `ci.yml`, les commandes `quality:top-heavy`, `quality:dead-code`, `quality:complexity`, `quality:duplication` et `quality:cycles` correspondent aux producteurs homonymes. La commande `quality:coverage` consomme les preuves de couverture publiées. Le workflow manuel Sonar utilise `quality:mobile-coverage` pour produire puis contrôler la couverture Mobile. Les rapports de couverture et de mutation ne deviennent des mesures du candidat qu’avec les preuves requises. Une preuve absente ou périmée reste indisponible.
+
+Le lint de chaque espace conserve sa configuration ESLint et son seuil de zéro avertissement. Une sélection ciblée signale les fichiers ignorés comme non mesurés. Les analyses typées restent assurées par `type-safety`. Les dépassements historiques de taille et de complexité restent visibles avec leur classification, sans modifier les verdicts des règles natives. Les signaux de points sensibles et les preuves de testabilité manquantes sont informatifs. La réception couverture/duplication conserve son verdict par fichier.
+
+### Commandes de dépôt et exclusions
+
+Le répartiteur `audit:repository` conserve ses opérations natives. Le moteur qualité utilise les producteurs suivants pour les opérations applicables.
+
+| Opération | Raccordement ou exclusion |
+|---|---|
+| `architecture` | `import-graph`, `architecture-boundary`, `structure` |
+| `import-graph` | `import-graph` |
+| `modularity` | `modularity` |
+| `documentation` | `documentation-maintainability` |
+| `route-drift` | `route-drift` |
+| `dead-code` | `dead-code`. Raw Knip output is governed by the dead-code policy in the quality engine |
+| `heavy-files` | Exploratory file report; top-heavy owns the size policy |
+| `tree` | Repository layout inventory; scope-integrity owns quality scope |
+| `tree-self-test` | Validation of the repository inventory tool |
+
+Les contrôles suivants gardent leur contrat propre. Les validations métier et de design vérifient des comportements spécialisés. Les preuves externes, outils de diagnostic et commandes de publication restent pilotés par leurs propriétaires.
+
+| Contrôle natif | Motif |
+|---|---|
+| `check-actions-data-contract-boundary` | Functional domain data contract |
+| `check-actions-governance` | Functional design-system contract |
+| `check-agent-governance` | Included in documentation-governance |
+| `check-agent-skills` | Repository agent tooling contract, invoked by doc-governance |
+| `check-candidate-lifecycle` | Publication and artifact lifecycle protection |
+| `check-canonical-workspaces` | Workspace configuration contract |
+| `check-clerk-js-version` | Authentication dependency compatibility |
+| `check-coverage` | Coverage threshold enforcement consumes coverage evidence |
+| `check-data-display-governance` | Functional design-system contract |
+| `check-devcontainer` | Development environment configuration |
+| `check-disclosure-governance` | Functional design-system contract |
+| `check-doc-visuals` | Documentation asset rendering contract |
+| `check-env-contract` | Environment configuration contract |
+| `check-forms-governance` | Functional design-system contract |
+| `check-github-actions-security` | Security policy enforced by its owning workflow |
+| `check-gitnexus-hygiene` | External index tooling hygiene |
+| `check-icons-governance` | Functional design-system contract |
+| `check-indicators-governance` | Functional design-system contract |
+| `check-layout-governance` | Functional design-system contract |
+| `check-learning-import-boundary` | Functional learning domain contract |
+| `check-lockfile-policy` | Dependency integrity contract |
+| `check-motion-governance` | Functional design-system contract |
+| `check-node-version-contract` | Runtime compatibility contract |
+| `check-overlays-governance` | Functional design-system contract |
+| `check-page-header-governance` | Functional design-system contract |
+| `check-public-e2e-artifact` | External E2E evidence integrity |
+| `check-readable-typography` | Incremental UI typography contract |
+| `check-reception` | Publication reception of coverage and duplication evidence |
+| `check-report-model-boundary` | Functional report model contract |
+| `check-scientific-formula-version` | Scientific version contract |
+| `check-semgrep-architecture` | Security scanner integration |
+| `check-states-governance` | Functional design-system contract |
+| `check-surface-governance` | Functional design-system contract |
+| `check-utf8-fr-files` | Localized text encoding contract |
+| `check-white-text-variants` | Functional design-system contract; text-colors is an alias |
+
+| Commande de diagnostic ou d’orchestration | Motif |
+|---|---|
+| `lint:audit` | Diagnostic grouping of Web ESLint output with its own warning limit; workspace-lint owns the workspace policy |
+| `lint:typed:oxlint` | Benchmark of an alternative lint engine |
+| `query:architecture-import-graph` | Query interface for the shared import graph |
+| `report:quality-index` | Report and query projection of existing quality evidence |
+| `modularize:report` | Exploratory modularization report |
+| `checks:development` | Development validation orchestration |
+| `checks:changed` | Alias of development validation orchestration |
+| `checks:full` | Full validation orchestration |
+| `checks:global` | Alias of full validation orchestration |
+| `checks` | Alias of full validation orchestration |

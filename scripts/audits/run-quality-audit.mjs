@@ -689,7 +689,8 @@ function createAuditExecutors({
         root,
         auditedSha: auditedHead,
         runId,
-        toolReports: Object.keys(previousResults).length ? previousResults : null,
+        toolReports: ["complexity", "maintainability", "cycles"].some((name) => previousResults[name])
+          ? previousResults : null,
         scope: activeScope,
         ...scopeIntegrityOptions,
       });

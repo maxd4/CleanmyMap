@@ -1,9 +1,14 @@
+import { QUALITY_CONTROL_ROUTES } from "./quality-control-inventory.mjs";
+
 // The catalog describes producers, including shared inputs and projections.
 // Profiles select capabilities. Dependencies determine the execution order.
 const definitions = {
   inventory: { internal: true, cost: "low", evidence: "git-tree" },
   "import-graph": { internal: true, dependencies: ["inventory"], scopes: ["web", "mobile"], cost: "high", evidence: "git-tree" },
   "architecture-boundary": { profiles: ["architecture", "integrity"], dependencies: ["import-graph"], scopes: ["web", "mobile"], cost: "low" },
+  "public-facades": { profiles: ["architecture", "integrity"], dependencies: ["inventory"], scopes: ["web"], cost: "low" },
+  "root-hygiene": { profiles: ["integrity"], dependencies: ["inventory"], cost: "low" },
+  "stack-doc-drift": { profiles: ["documentation", "integrity"], dependencies: ["inventory"], cost: "low" },
   "scope-integrity": { profiles: ["architecture", "integrity"], dependencies: ["inventory"], scopes: ["web", "mobile", "node", "python"], cost: "medium" },
   "file-naming": { profiles: ["architecture", "code", "integrity"], dependencies: ["inventory"], cost: "low" },
   "path-integrity": { profiles: ["architecture", "integrity"], dependencies: ["inventory"], cost: "low" },
@@ -16,6 +21,7 @@ const definitions = {
   complexity: { profiles: ["code", "ui"], dependencies: ["inventory"], scopes: ["web", "mobile", "node"], cost: "medium" },
   maintainability: { profiles: ["code", "ui"], dependencies: ["complexity"], optionalDependencies: ["complexity"], scopes: ["web", "mobile", "node"], cost: "medium" },
   "type-safety": { profiles: ["code"], scopes: ["web", "mobile", "node"], cost: "high" },
+  "workspace-lint": { profiles: ["code"], scopes: ["web", "mobile"], cost: "high" },
   hotspots: { profiles: ["debt"], dependencies: ["complexity", "maintainability", "top-heavy"], cost: "medium" },
   coverage: { profiles: ["testing"], scopes: ["web", "mobile", "node", "python"], cost: "low", evidence: "attested-coverage" },
   "module-test-metrics": { profiles: ["testing"], cost: "low", evidence: "exact-sha" },
@@ -33,11 +39,12 @@ const definitions = {
 };
 
 export const QUALITY_PROFILES = Object.freeze(["all", "architecture", "code", "testing", "debt", "integrity", "documentation", "ui", "changed"]);
-const ratcheted = new Set(["architecture-boundary", "scope-integrity", "file-naming", "path-integrity", "cycles", "top-heavy", "dead-code", "duplication", "complexity", "coverage-duplication", "documentation-governance", "route-drift"]);
+const ratcheted = new Set(["architecture-boundary", "public-facades", "root-hygiene", "stack-doc-drift", "scope-integrity", "file-naming", "path-integrity", "cycles", "top-heavy", "dead-code", "duplication", "complexity", "workspace-lint", "coverage-duplication", "documentation-governance", "route-drift"]);
 const targets = {
   "import-graph": ["application-code"], "architecture-boundary": ["application-code"], cycles: ["application-code"], structure: ["application-code"],
   modularity: ["application-code"], "top-heavy": ["application-typescript"], "dead-code": ["application-code"], duplication: ["code"],
   complexity: ["application-typescript"], maintainability: ["maintainability"], "type-safety": ["application-typed"],
+  "workspace-lint": ["workspace-lint"],
   coverage: ["coverage-source"], "module-test-metrics": ["module-source"], "identical-tests": ["test"],
   mutation: ["typescript"], testability: ["module-source"], "coverage-duplication": ["coverage-source"],
   "ui-density": ["ui"], "documentation-maintainability": ["documentation", "code"],
@@ -45,7 +52,7 @@ const targets = {
   "route-drift": ["documentation", "ui"], hotspots: ["code"], "debt-prioritization": ["code", "documentation"],
 };
 // Only these engines can measure independent files without losing their contract.
-const selectedFileProducers = new Set(["file-naming", "top-heavy", "complexity", "maintainability", "type-safety", "identical-tests", "ui-density"]);
+const selectedFileProducers = new Set(["file-naming", "top-heavy", "complexity", "maintainability", "type-safety", "workspace-lint", "identical-tests", "ui-density"]);
 export const QUALITY_CATALOG = Object.freeze(Object.fromEntries(Object.entries(definitions).map(([id, entry]) => [id, Object.freeze({
   id,
   general: true,
@@ -55,6 +62,7 @@ export const QUALITY_CATALOG = Object.freeze(Object.fromEntries(Object.entries(d
   scopes: ["web", "mobile", "node", "python", "sql"],
   policy: ratcheted.has(id) ? "existing-policy" : "informational",
   evidence: "producer-report",
+  nativeControl: QUALITY_CONTROL_ROUTES[id] ?? null,
   targets: targets[id] ?? ["any"],
   selectionMode: selectedFileProducers.has(id) ? "SELECTED_FILES" : "GLOBAL",
   ...entry,

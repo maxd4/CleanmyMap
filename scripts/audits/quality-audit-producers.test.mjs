@@ -47,6 +47,20 @@ function fixture(t) {
   return { root, git, write, sha, files, view };
 }
 
+test("targeted identical-test analysis compares selected tests against their existing peers", async (t) => {
+  const { root, sha, write } = fixture(t);
+  const body = 'test("first", () => { const value = 2; expect(value).toBe(2); });\n';
+  write("scripts/sample.test.mjs", body);
+  write("scripts/new.test.mjs", body.replace("first", "second"));
+  const options = parseQualitySelectors(["--files=scripts/new.test.mjs"], "identical-tests");
+  const execute = createQualityProducers({ root, auditedSha: sha, options,
+    legacy: () => { throw new Error("Unexpected legacy call"); } });
+  const result = await execute("identical-tests", { results: new Map() });
+  assert.equal(result.findings.length, 1);
+  assert.equal(result.findings[0].fileA, "scripts/sample.test.mjs");
+  assert.equal(result.findings[0].fileB, "scripts/new.test.mjs");
+});
+
 test("selectors normalize paths, scopes and references and reject invalid input", () => {
   const options = parseQualitySelectors(["code", "--scope=node", "--files=./scripts\\sample.mjs,scripts/sample.mjs,", "--file=scripts/sample.test.mjs", "--base-ref=main", "--measure", "--strict", "--json"], "code");
   assert.deepEqual(options, { scope: "node", files: ["scripts/sample.mjs", "scripts/sample.test.mjs"], baseRef: "main", changed: true, measure: true, strict: true, json: true, explicitFiles: true });
