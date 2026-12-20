@@ -68,6 +68,8 @@ test("projects real metric, cycle and folder shapes without inventing file measu
 
 test("coverage requires candidate proof and parses attested Python Cobertura and LCOV", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-proof-"));
+  const previousPublicationRoot = process.env.CMM_COVERAGE_PUBLICATION_ROOT;
+  process.env.CMM_COVERAGE_PUBLICATION_ROOT = path.join(root, "artifacts", "coverage-publication");
   const sha = "c".repeat(40);
   try {
     const py = "maintenance/python/src/example.py";
@@ -103,7 +105,11 @@ test("coverage requires candidate proof and parses attested Python Cobertura and
       return result;
     } });
     assert.equal(changed.coverageMeasuredByScope.size, 0);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  } finally {
+    if (previousPublicationRoot === undefined) delete process.env.CMM_COVERAGE_PUBLICATION_ROOT;
+    else process.env.CMM_COVERAGE_PUBLICATION_ROOT = previousPublicationRoot;
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("SQL selection uses the real inventory categories without claiming execution", async () => {

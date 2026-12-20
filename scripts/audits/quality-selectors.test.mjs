@@ -63,7 +63,7 @@ test("Git selection preserves renames, deletions, staged edits and untracked fil
   assert.deepEqual(select([`--base-ref=${base}`, `--files=${old},${renamed},${modified},missing.ts`]).files, [modified, renamed].sort());
   assert.deepEqual(select(["--files=missing.ts"], "code").issues, [{ file: "missing.ts", reason: "NOT_IN_AUDITED_TREE" }]);
   assert.equal(fs.existsSync(path.join(root, deleted)), false);
-  assert.throws(() => parseQualitySelectors(["--files=,"], "code"), /Empty quality file selection/);
+  assert.deepEqual(select(["--files=,"], "code").files, []);
   assert.throws(() => parseQualityNameStatus("R100\0old\0"), /INVALID_GIT_CHANGE_RECORD/);
 });
 

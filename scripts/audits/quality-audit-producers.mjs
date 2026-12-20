@@ -87,7 +87,6 @@ export function parseQualitySelectors(args, profile) {
     if (!normalized || normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized) || normalized.split("/").includes("..")) throw new Error(`Invalid repository path: ${file}`);
     return normalized;
   }))];
-  if (options.explicitFiles && !options.files.length) throw new Error("Empty quality file selection");
   if (options.baseRef === "") throw new Error("Empty base reference");
   if (options.baseRef) options.changed = true;
   return options;
