@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     environment: 'node',
+    setupFiles: ['./tests/support/expo-fetch-mock.ts'],
     reporters: ['dot'],
     silent: 'passed-only',
     include: ['tests/**/*.test.{ts,tsx}'],

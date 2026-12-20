@@ -7,7 +7,6 @@ const state = vi.hoisted(() => ({
 vi.mock('../shared/lib/supabase', () => ({
   getClerkSupabaseAccessToken: vi.fn(async () => state.token),
 }))
-vi.mock('expo/fetch', () => ({ fetch: (...args: Parameters<typeof fetch>) => fetch(...args) }))
 
 import { mobileRequest } from '../shared/lib/mobile-api-client'
 
