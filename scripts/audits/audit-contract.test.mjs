@@ -102,10 +102,12 @@ test("quiz reports distinguish a policy verdict from execution", () => {
   }
 });
 
-test("empty quality selection remains explicit in the CLI report", () => {
+test("missing quality selection remains incomplete in the strict CLI report", () => {
   const result = run(quality, "ui", "--files=__missing_audit_fixture__.tsx", "--json", "--strict");
-  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.status, 1, result.stderr);
   const report = JSON.parse(result.stdout).orchestration;
+  assert.equal(report.completeness, "PARTIAL");
+  assert.equal(report.policyStatus, "NOT_MEASURED");
   assert.equal(report.contract.candidate.sha, auditCandidate(root).sha);
   assert.equal(report.contract.requestedScope.profile, "ui");
   assert.ok(report.contract.command.args.includes("--strict"));

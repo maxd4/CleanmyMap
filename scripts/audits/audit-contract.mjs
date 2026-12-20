@@ -26,7 +26,7 @@ export function auditMetadata({ command = null, candidate, requestedScope, analy
 export function auditContractHelp() {
   return [
     "--help / --list : discovery without executing an audit; --list --json for the catalog",
-    "--scope, --files, --changed, --base-ref : quality selectors, subject to producer capabilities",
+    "--scope, --files, --dir (repeatable), --changed, --base-ref : quality selectors, subject to producer capabilities",
     "--measure : run duplication measurement where the quality plan includes it",
     "--json : structured output; family results retain the native output",
     "--strict : reject incomplete quality results; family output without a verified contract remains incomplete",

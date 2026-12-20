@@ -1242,7 +1242,7 @@ export async function runQualityProfile(mode, {
     let firstCoverageRead = true;
     const coverageDuplicationRunner = (settings) => runCoverageDuplicationDiagnostic({
       ...settings, ...options, scope: activeScope,
-      hasExplicitFiles: options.explicitFiles,
+      hasExplicitFiles: options.explicitFiles || options.explicitDirectories,
       coverageRunner: (args) => {
         if (firstCoverageRead) {
           firstCoverageRead = false;
@@ -1298,6 +1298,9 @@ export async function runQualityProfile(mode, {
       policyScope: selectedEngine ? "selected-files" : "repository" };
   };
   const execute = createQualityProducers({ root, auditedSha: start.auditedHead, runId, options, legacy: runLegacy });
+  // Resolve directory paths before the plan runs, including producers without
+  // inventory dependencies. An invalid selector must never start a global scan.
+  if (options.explicitDirectories) execute.getSelection();
   const results = await executeQualityPlan(plan, async (id, context) => {
     const inventory = context.results.get("inventory");
     if (inventory?.selection?.targeted && inventory.selection.files.length === 0 && id !== "inventory") {
@@ -1360,7 +1363,7 @@ export async function runQualityProfile(mode, {
   orchestration.contract = auditMetadata({
     command, candidate: candidate ?? { sha: start.auditedHead, tree: null, worktree: "UNKNOWN" },
     requestedScope: { profile: mode, ...options },
-    analyzedScope: orchestration.producers.map(({ id, analysisScope }) => ({ id, analysisScope })),
+    analyzedScope: orchestration.producers.map(({ id, analysisScope, selectionContract }) => ({ id, analysisScope, selectionContract })),
     durationMs: Math.round(performance.now() - started), executionStatus: orchestration.executionStatus,
     policyStatus: orchestration.policyStatus, completeness: orchestration.completeness,
     provenance: orchestration.producers.map(({ id, readProvenance, measurementStatus }) => ({
@@ -1375,7 +1378,7 @@ export async function runQualityProfile(mode, {
   });
   if (!persist) return orchestration;
   const scope = ["web", "mobile", "all"].includes(options.scope) ? options.scope : "all";
-  if (mode === "all" && ["all", "web", "mobile"].includes(options.scope) && !options.changed && !options.explicitFiles) {
+  if (mode === "all" && ["all", "web", "mobile"].includes(options.scope) && !options.changed && !options.explicitFiles && !options.explicitDirectories) {
     const graph = results.get("import-graph")?.graph;
     const boundary = results.get("architecture-boundary")?.boundary;
     const legacy = await runQualityAudit("all", {
@@ -1412,6 +1415,7 @@ export async function runQualityProfile(mode, {
   const paths = createAuditPaths({ root, auditedHead: start.auditedHead, audit, runId });
   const status = orchestration.executionStatus === "FAIL" ? "FAIL" : orchestration.policyStatus;
   const manifest = { schemaVersion: 1, audit, runId, auditedHead: start.auditedHead, scope, status,
+    requestedScope: orchestration.contract.requestedScope, ...(orchestration.selection?.targeted ? { selection: orchestration.selection } : {}),
     executionStatus: orchestration.executionStatus, policyStatus: orchestration.policyStatus,
     completeness: orchestration.completeness, exitCode: qualityAuditExitCode({ status, orchestration }, { strict: options.strict }),
     attentionRequired: status !== "PASS", readProvenance: "MIXED", resultClass: orchestration.completeness === "COMPLETE" ? "MEASURED" : "PARTIAL", generatedAt: new Date().toISOString() };

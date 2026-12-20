@@ -31,6 +31,7 @@ import { qualityVerdict, summarizeQualityVerdicts } from "./quality-verdict.mjs"
 import { summarizeMutationReport } from "../checks/mutation-policy.mjs";
 import { cachedQualityAnalysis } from "./quality-analysis-cache.mjs";
 import { readQualityGitChanges } from "./quality-git-changes.mjs";
+import { expandQualityDirectories, normalizeQualityDirectory } from "./quality-directory-selection.mjs";
 
 function git(root, args) {
   return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, env: trustedCommandEnvironment(), stdio: ["ignore", "pipe", "pipe"] });
@@ -71,7 +72,10 @@ export function parseQualitySelectors(args, profile) {
   const options = { scope: "all", files: [], baseRef: null, changed: profile === "changed", measure: false, strict: false, json: false, explicitFiles: false };
   for (const arg of args.filter((item) => item.startsWith("--"))) {
     if (arg.startsWith("--scope=")) options.scope = arg.slice(8);
-    else if (arg.startsWith("--files=") || arg.startsWith("--file=")) {
+    else if (arg.startsWith("--dir=")) {
+      options.explicitDirectories = true;
+      (options.directories ??= []).push(normalizeQualityDirectory(arg.slice(6)));
+    } else if (arg.startsWith("--files=") || arg.startsWith("--file=")) {
       options.explicitFiles = true;
       options.files.push(...arg.slice(arg.indexOf("=") + 1).split(",").filter(Boolean));
     } else if (arg.startsWith("--base-ref=")) options.baseRef = arg.slice(11);
@@ -87,6 +91,7 @@ export function parseQualitySelectors(args, profile) {
     if (!normalized || normalized.startsWith("/") || /^[A-Za-z]:/.test(normalized) || normalized.split("/").includes("..")) throw new Error(`Invalid repository path: ${file}`);
     return normalized;
   }))];
+  if (options.directories) options.directories = [...new Set(options.directories)];
   if (options.baseRef === "") throw new Error("Empty base reference");
   if (options.baseRef) options.changed = true;
   return options;
@@ -96,22 +101,26 @@ export function selectQualityFiles({ root, view, options }) {
   const inventory = view.listFiles();
   const tracked = new Set(inventory);
   const present = (file) => tracked.has(file) && (!view.exists || view.exists(file));
-  let candidates = options.explicitFiles ? options.files : inventory;
+  const explicit = options.explicitFiles || options.explicitDirectories;
   let baseSha = null;
   const excluded = [];
-  const targeted = options.explicitFiles || options.changed || ["node", "python", "sql"].includes(options.scope);
+  const targeted = explicit || options.changed || ["node", "python", "sql"].includes(options.scope);
   if (options.baseRef || options.changed) {
     baseSha = git(root, ["rev-parse", "--verify", "--end-of-options", `${options.baseRef ?? "HEAD"}^{commit}`]).trim();
   }
   const changes = targeted ? readQualityGitChanges(root, baseSha ?? "HEAD") : [];
+  const directoryInventory = [...new Set([...inventory, ...changes.flatMap((change) =>
+    change.kind === "RENAMED" ? [change.from] : change.kind === "DELETED" ? [change.file] : [])])];
+  const directories = options.explicitDirectories ? expandQualityDirectories(root, options.directories, directoryInventory) : [];
+  let candidates = explicit ? [...new Set([...options.files, ...directories.flatMap((entry) => entry.files)])] : inventory;
   const changesByFile = new Map(changes.map((change) => [change.file, change]));
   for (const change of changes) if (change.kind === "RENAMED") changesByFile.set(change.from, { kind: "RENAMED_FROM", to: change.file });
   if (options.changed) {
     const changed = new Set(changesByFile.keys());
-    if (options.explicitFiles) {
+    if (explicit) {
       for (const file of candidates) if (!changed.has(file)) excluded.push({ file, reason: present(file) ? "UNCHANGED" : "NOT_IN_AUDITED_TREE" });
     }
-    candidates = options.explicitFiles ? candidates.filter((file) => changed.has(file)) : [...changed];
+    candidates = explicit ? candidates.filter((file) => changed.has(file)) : [...changed];
   }
   const selected = candidates.filter((file) => {
     const change = changesByFile.get(file);
@@ -123,15 +132,27 @@ export function selectQualityFiles({ root, view, options }) {
     if (reason) excluded.push({ file, reason, ...(change?.to ? { to: change.to } : {}) });
     return !reason;
   });
+  if (options.explicitDirectories) {
+    for (const file of selected) resolvePathWithinRoot(root, file, { label: "quality selection" });
+  }
   const liveDifferences = targeted && selected.length ? new Set([
     ...git(root, ["diff", "--name-only", "-z", "--no-renames", "HEAD", "--"]).split("\0"),
     ...git(root, ["ls-files", "--others", "--exclude-standard", "-z"]).split("\0"),
   ].filter(Boolean)) : new Set();
+  const selectedSet = new Set(selected);
+  const directorySelections = directories.map(({ directory, files }) => {
+    const selectedFiles = files.filter((file) => selectedSet.has(file));
+    const status = selectedFiles.length ? "SELECTED" : !files.some(present) ? "EMPTY_DIRECTORY"
+      : options.scope !== "all" && !files.some((file) => present(file) && runtimeForFile(file) === options.scope) ? "OUTSIDE_RUNTIME_SCOPE" : "NO_CHANGED_FILES";
+    return { directory, status, inventoryFiles: files.length, selectedFiles: selectedFiles.length };
+  });
   return { files: [...new Set(selected)].sort(), baseSha, excluded: excluded.sort((a, b) => a.file.localeCompare(b.file)), targeted, scope: options.scope,
-    issues: excluded.filter((entry) => entry.reason === "GIT_CHANGE_UNRESOLVED"
+    ...(options.explicitDirectories ? { directorySelections } : {}),
+    issues: [...excluded.filter((entry) => entry.reason === "GIT_CHANGE_UNRESOLVED"
       || options.explicitFiles && entry.reason === "NOT_IN_AUDITED_TREE"),
-    ...(targeted ? { changes: changes.filter((change) => options.changed || options.explicitFiles
-      && (options.files.includes(change.file) || options.files.includes(change.from)) || !options.explicitFiles && runtimeForFile(change.file) === options.scope) } : {}),
+      ...directorySelections.filter((entry) => entry.status === "EMPTY_DIRECTORY").map(({ directory }) => ({ directory, reason: "EMPTY_DIRECTORY" }))],
+    ...(targeted ? { changes: changes.filter((change) => options.changed || explicit
+      && (candidates.includes(change.file) || candidates.includes(change.from)) || !explicit && runtimeForFile(change.file) === options.scope) } : {}),
     ...(targeted ? { liveDifferences: selected.filter((file) => liveDifferences.has(file)).sort() } : {}) };
 }
 
@@ -145,19 +166,26 @@ export function describeQualitySelectors({ options, selection, producer, analysi
   const referenceCorpus = graphProducers.has(producer.id) || producer.id === "import-graph" ? "WEB_AND_MOBILE_DEPENDENCY_GRAPH"
     : producer.id === "dead-code" ? "REPOSITORY_KNIP_GRAPH"
       : producer.id === "duplication" ? "REPOSITORY_CLONE_CORPUS"
+        : ["documentation-maintainability", "reference-drift"].includes(producer.id) ? "REPOSITORY_DOCUMENTS_AND_CONTRACT_REFERENCES"
         : producer.id === "type-safety" ? "TYPESCRIPT_PROJECTS"
           : producer.id === "identical-tests" ? "HISTORICAL_TEST_PEERS"
             : ["coverage", "coverage-duplication"].includes(producer.id) ? "NATIVE_COVERAGE_REPORTS"
               : producer.selectionMode === "SELECTED_FILES" ? "SELECTED_SOURCES" : "PRODUCER_DEFINED";
   return {
-    requested: { scope: options.scope, files: options.explicitFiles ? options.files : null,
+    requested: { scope: options.scope, files: options.explicitFiles ? options.files : null, directories: options.explicitDirectories ? options.directories : null,
       baseRef: options.baseRef, changed: options.changed, measure: options.measure },
-    applicable: { scope: options.scope, files: applicableFiles },
+    applicable: { scope: options.scope, files: applicableFiles,
+      ...(selection?.directorySelections ? { directories: selection.directorySelections.map(({ directory, status }) => {
+        const count = applicableFiles.filter((file) => directory === "." || file.startsWith(`${directory}/`)).length;
+        return { directory, applicableFiles: count, status: status === "SELECTED" && !count ? "NO_APPLICABLE_FILES" : status };
+      }) } : {}) },
     analyzed: { mode: analysis?.mode ?? "NOT_REPORTED", scope: analysis?.scope ?? null,
       measuredFiles: analysis?.measuredFiles ?? null, unmeasuredFiles: analysis?.unmeasuredFiles ?? null },
     referenceCorpus,
     findings: { mode: targeted ? "SELECTED_FILES" : repositoryFindingProducers.has(producer.id) || options.scope === "all" ? "GLOBAL" : "RUNTIME_SCOPE",
       scope: !targeted && repositoryFindingProducers.has(producer.id) ? "repository" : options.scope, unlocated: "GLOBAL" },
+    policy: { scope: targeted && producer.selectionMode === "SELECTED_FILES" ? "SELECTED_FILES" : analysis?.policyScope ?? "NATIVE_PRODUCER_SCOPE",
+      localVerdict: targeted && producer.selectionMode !== "SELECTED_FILES" ? "NOT_EVALUATED" : null },
   };
 }
 
@@ -270,9 +298,9 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
     liveView = { listFiles: () => files, readText, exists: (file) => fileSet.has(file) && fs.existsSync(resolvePathWithinRoot(root, file, { label: "quality selection" })) };
     return liveView;
   };
-  const usesLiveSelection = options.explicitFiles || options.changed || ["node", "python", "sql"].includes(options.scope);
+  const usesLiveSelection = options.explicitFiles || options.explicitDirectories || options.changed || ["node", "python", "sql"].includes(options.scope);
   const getSelection = () => selection ??= selectQualityFiles({ root, view: usesLiveSelection ? getLiveView() : getView(), options });
-  return async (id, { results }) => {
+  const executeProducer = async (id, { results }) => {
     const dependency = (name) => results.get(name);
     const selected = () => new Set(getSelection().files);
     const report = (findings, extra = {}) => ({ status: "PASS", measurementStatus: "MEASURED", readProvenance: "COMMITTED_SNAPSHOT", findings, ...extra });
@@ -421,6 +449,8 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
     }
     return legacy(id, { results, options, selection: getSelection, graph: () => dependency("import-graph")?.graph });
   };
+  executeProducer.getSelection = getSelection;
+  return executeProducer;
 }
 
 export function producerFindings(id, result) {
@@ -471,7 +501,7 @@ function findingLocations(finding, id, diagnostics) {
     if (typeof value === "string" && value.length) paths.push(value);
     else diagnostics.push({ producer: id, field, reason: "INVALID_FINDING_PATH" });
   };
-  for (const field of ["file", "path", "fileA", "fileB", "from", "to"]) add(finding[field], field);
+  for (const field of ["file", "path", "fileA", "fileB", "from", "to", ...(id === "structure" ? ["folder"] : [])]) add(finding[field], field);
   for (const field of ["occurrenceA", "occurrenceB"]) {
     if (finding[field] !== null && finding[field] !== undefined) add(finding[field].path, field + ".path");
   }
@@ -527,6 +557,10 @@ export function normalizeQualityFinding(finding, producer, locations) {
 
 export function consolidateQualityResults(results, requested, selection = null) {
   const selectedFiles = selection?.targeted ? new Set(selection.files) : null;
+  const selectedFolders = new Set();
+  for (const file of selectedFiles ?? []) {
+    for (let folder = path.posix.dirname(file); folder !== "." && folder !== "/"; folder = path.posix.dirname(folder)) selectedFolders.add(folder);
+  }
   const findings = new Map();
   const producers = [];
   const diagnostics = [];
@@ -544,7 +578,8 @@ export function consolidateQualityResults(results, requested, selection = null) 
       }
       const finding = typeof raw === "string" ? { message: raw } : raw;
       const relatedFiles = findingLocations(finding, id, diagnostics);
-      if (selectedFiles && relatedFiles.length && !relatedFiles.some((path) => selectedFiles.has(path))) continue;
+      if (selectedFiles && relatedFiles.length && !relatedFiles.some((path) => selectedFiles.has(path)
+        || id === "structure" && selectedFolders.has(path))) continue;
       if (!selectedFiles && !repositoryFindingProducers.has(id) && selection?.scope && selection.scope !== "all" && relatedFiles.length
         && !relatedFiles.some((file) => runtimeForFile(file) === selection.scope)) continue;
       const normalized = normalizeQualityFinding(finding, id, relatedFiles);

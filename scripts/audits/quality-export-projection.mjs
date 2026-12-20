@@ -30,7 +30,9 @@ export function qualityExportProjection(report, metadata = {}) {
     executionStatus: report?.executionStatus ?? contract.executionStatus ?? "UNVERIFIED",
     policyStatus: report?.policyStatus ?? contract.policyStatus ?? "NOT_MEASURED",
     completeness: report?.completeness ?? contract.completeness ?? "UNVERIFIED",
-    durationMs: contract.durationMs ?? null, limits: contract.limits ?? [], exclusions: contract.exclusions ?? [],
+    durationMs: contract.durationMs ?? null, requestedScope: contract.requestedScope ?? null,
+    analyzedScope: contract.analyzedScope ?? null, selection: report?.selection?.targeted ? report.selection : null,
+    limits: contract.limits ?? [], exclusions: contract.exclusions ?? [],
     producers: report?.producers ?? [],
     priorityFiles: Object.entries(files).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 20) };
   const columns = ["id", "file", "line", "rule", "cause", "severity", "classification", "measuredValue", "threshold", "sources", "locations"];

@@ -9,6 +9,9 @@ import { buildArchitectureImportGraph } from "../reports/generate-architecture-i
 import { QUALITY_CATALOG } from "./quality-audit-catalog.mjs";
 import { consolidateQualityResults, describeQualitySelectors, parseQualitySelectors, selectQualityFiles } from "./quality-audit-producers.mjs";
 import { parseQualityNameStatus } from "./quality-git-changes.mjs";
+import { registerQualityAuditExport } from "./audit-export-inputs.mjs";
+import { exportAuditArchive, verifyAuditArchive } from "./audit-export-archive.mjs";
+import { readQualityIndexZipEntries } from "../reports/quality-index-zip.mjs";
 import { runQualityProfile } from "./run-quality-audit.mjs";
 
 function fixture(t) {
@@ -123,4 +126,114 @@ test("runtime selection preserves repository-only findings and their declared sc
   assert.equal(report.findings.length, 1);
   const contract = describeQualitySelectors({ options, selection, producer: QUALITY_CATALOG["reference-drift"], analysis: { mode: "GLOBAL" } });
   assert.deepEqual(contract.findings, { mode: "GLOBAL", scope: "repository", unlocated: "GLOBAL" });
+});
+
+test("recursive directories union with files before runtime and Git filters", (t) => {
+  const { root, git, write, commit, select } = fixture(t);
+  const deep = `apps/web/src/actions/${Array.from({ length: 20 }, (_, i) => `d${i}`).join("/")}/deep.ts`;
+  const old = "apps/web/src/actions/old.ts";
+  const renamed = "apps/web/src/actions/new.ts";
+  const deleted = "apps/web/src/actions/deleted.ts";
+  const mobile = "apps/mobile/src/mobile.ts";
+  const extra = "apps/web/src/other.ts";
+  for (const file of [deep, old, deleted, mobile, extra]) write(file, `export const value = ${JSON.stringify(file)};\n`);
+  const base = commit();
+  git("mv", old, renamed);
+  git("rm", deleted);
+  write(deep, "export const value = 2;\n");
+  write(mobile, "export const value = 3;\n");
+  write(extra, "export const value = 4;\n");
+  write("apps/web/src/actions/local.ts", "export const local = 1;\n");
+  fs.mkdirSync(path.join(root, "empty"));
+  const args = ["--dir=apps\\web\\src\\actions", "--dir=apps/web/src/actions/./d0", "--dir=apps/mobile/src", `--files=${extra}`, "--scope=web", `--base-ref=${base}`];
+  const selection = select(args);
+  assert.deepEqual(selection.files, [deep, renamed, extra, "apps/web/src/actions/local.ts"].sort());
+  assert.equal(new Set(selection.files).size, selection.files.length);
+  assert.ok(selection.excluded.some((entry) => entry.file === deleted && entry.reason === "DELETED_FROM_WORKTREE"));
+  assert.ok(selection.excluded.some((entry) => entry.file === old && entry.reason === "RENAMED_TO"));
+  assert.equal(selection.directorySelections.find((entry) => entry.directory === "apps/mobile/src").status, "OUTSIDE_RUNTIME_SCOPE");
+  assert.deepEqual(select(["--dir=empty"]).issues, [{ directory: "empty", reason: "EMPTY_DIRECTORY" }]);
+  assert.throws(() => select(["--dir=missing"]), /does not exist/);
+  assert.throws(() => select([`--dir=${extra}`]), /not a directory/);
+  for (const dir of ["", "../outside", "/tmp", "C:\\outside", "\\\\server\\share", "a\0b"]) {
+    assert.throws(() => parseQualitySelectors([`--dir=${dir}`], "code"), /Invalid repository directory/);
+  }
+});
+
+test("directory selection refuses symlink escapes, including nested members", (t) => {
+  const { root, write, commit, select } = fixture(t);
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "quality-outside-"));
+  t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
+  write("src/inside.ts", "export const inside = 1;\n");
+  commit();
+  fs.symlinkSync(outside, path.join(root, "src", "escape"), process.platform === "win32" ? "junction" : "dir");
+  assert.throws(() => select(["--dir=src/escape"]), /symlink|symbolic|Unsafe|redirect/i);
+  assert.throws(() => select(["--dir=src"]), /symlink|symbolic|Unsafe|redirect/i);
+});
+
+test("directory and explicit files produce the same findings and retain selection in manifests and ZIP", async (t) => {
+  const { root, write, commit, select } = fixture(t);
+  const a = "apps/web/src/feature/a.test.ts";
+  const b = "apps/web/src/feature/nested/b.test.ts";
+  write(a, 'test("same", () => { expect(1).toBe(1); });\n');
+  write(b, 'test("same", () => { expect(1).toBe(1); });\n');
+  commit();
+  const options = parseQualitySelectors(["--dir=apps/web/src/feature"], "identical-tests");
+  const directory = await runQualityProfile("identical-tests", { root, options });
+  const files = await runQualityProfile("identical-tests", { root, persist: false,
+    options: parseQualitySelectors([`--files=${select(["--dir=apps/web/src/feature"], "identical-tests").files.join(",")}`], "identical-tests") });
+  assert.deepEqual(directory.orchestration.findings.map((row) => row.id), files.findings.map((row) => row.id));
+  const manifest = JSON.parse(fs.readFileSync(directory.paths.manifest, "utf8"));
+  assert.deepEqual(manifest.requestedScope.directories, ["apps/web/src/feature"]);
+  assert.equal(manifest.selection.files.length, 2);
+  const index = path.join(root, "export-index.jsonl");
+  const previous = process.env.CMM_AUDIT_EXPORT_INDEX;
+  try {
+    process.env.CMM_AUDIT_EXPORT_INDEX = index;
+    registerQualityAuditExport(directory);
+  } finally {
+    if (previous === undefined) delete process.env.CMM_AUDIT_EXPORT_INDEX;
+    else process.env.CMM_AUDIT_EXPORT_INDEX = previous;
+  }
+  const record = JSON.parse(fs.readFileSync(index, "utf8"));
+  const archive = exportAuditArchive({ root, identity: "quality-identical-tests", command: "audit", args: ["--dir=apps/web/src/feature"],
+    candidate: { sha: directory.auditedHead }, startedAt: "now", durationMs: 1, exitCode: 0,
+    files: record.files, qualityReport: record.qualityReport, metadata: record.metadata });
+  const bytes = fs.readFileSync(archive.path);
+  assert.deepEqual(verifyAuditArchive(bytes).requestedScope.directories, ["apps/web/src/feature"]);
+  const entries = readQualityIndexZipEntries(bytes);
+  const summary = JSON.parse(entries.get("audit-export/summary.json").toString());
+  assert.deepEqual(summary.selection.files, directory.orchestration.selection.files);
+});
+
+test("invalid and empty directories never execute global producers", async (t) => {
+  const { root, write, commit } = fixture(t);
+  write("src/a.ts", "export const a = 1;\n");
+  commit();
+  fs.mkdirSync(path.join(root, "empty"));
+  let executions = 0;
+  const engine = async () => { executions += 1; throw new Error("unexpected global scan"); };
+  await assert.rejects(runQualityProfile("all", { root, persist: false, engine,
+    options: parseQualitySelectors(["--dir=missing"], "all") }), /does not exist/);
+  const empty = await runQualityProfile("all", { root, persist: false, engine,
+    options: parseQualitySelectors(["--dir=empty"], "all") });
+  assert.equal(executions, 0);
+  assert.equal(empty.completeness, "PARTIAL");
+  assert.equal(empty.selection.files.length, 0);
+});
+
+test("structural folders and cross-boundary findings survive directory projections", () => {
+  const selection = { targeted: true, files: ["apps/web/src/actions/a.ts"] };
+  const results = new Map([
+    ["structure", { status: "PASS", measurementStatus: "MEASURED", foldersRequiringReview: [
+      { path: "apps/web/src/actions", signals: [{ id: "SIZE" }] }, { path: "apps/mobile", signals: [{ id: "SIZE" }] },
+    ] }],
+    ["architecture-boundary", { status: "FAIL", measurementStatus: "MEASURED", findings: [
+      { from: "apps/mobile/b.ts", to: "apps/web/src/actions/a.ts", rule: "BOUNDARY" },
+    ] }],
+  ]);
+  const report = consolidateQualityResults(results, [...results.keys()], selection);
+  assert.equal(report.findings.length, 2);
+  assert.ok(report.findings.some((finding) => finding.sources.includes("structure")));
+  assert.ok(report.findings.some((finding) => finding.locations.includes("apps/mobile/b.ts")));
 });

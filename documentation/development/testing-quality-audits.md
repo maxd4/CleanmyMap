@@ -202,10 +202,13 @@ npm run audit:quality -- architecture --scope=web
 npm run audit:quality -- testing --files=apps/web/src/example.ts --json
 npm run audit:quality -- changed --base-ref=origin/main
 npm run audit:quality -- coverage-duplication --scope=mobile
+npm run audit:quality -- all --dir=apps/web/src/lib/actions
+npm run audit:quality -- code --dir=apps/web/src/lib/actions --dir=apps/mobile/src
+npm run audit:quality -- testing --dir=scripts --files=apps/web/src/example.test.ts
 ```
 
 Les sélecteurs acceptent `--scope=all|web|mobile|node|python|sql`,
-`--files=...`, `--base-ref=...`, `--changed`, `--measure`, `--strict` et
+`--files=...`, `--dir=...`, `--base-ref=...`, `--changed`, `--measure`, `--strict` et
 `--json`. `--base-ref` sélectionne le diff depuis cette référence.
 `--changed` utilise HEAD par défaut. Les fichiers explicites et le diff sont intersectés. Une sélection vide
 ne déclenche aucun scan. Les contrôles dont la politique porte sur le dépôt
@@ -213,6 +216,23 @@ entier conservent leur périmètre et leur résultat de politique. La projection
 des findings tient compte des fichiers sélectionnés. Les fichiers modifiés
 sont lus dans le checkout pour le nommage et les tests identiques. Les autres
 producteurs indiquent leur provenance propre.
+
+`--dir` est répétable et sélectionne récursivement les fichiers suivis et les
+fichiers locaux non ignorés du checkout. Les dossiers et `--files` sont réunis
+avant application du runtime et du diff Git. Les chevauchements sont dédupliqués.
+Les chemins relatifs acceptent les séparateurs Windows et Linux. Les chemins
+absolus, traversées et liens symboliques sont refusés. Un dossier inexistant
+ou un chemin non répertoire provoque une erreur. Les dossiers vides, hors
+runtime ou sans changement sont signalés dans `selection.directorySelections`.
+Une sélection vide ne lance aucun producteur global. Les exclusions par
+producteur figurent dans `selectionContract.applicable`.
+
+Les manifestes et exports conservent les dossiers demandés et les fichiers
+sélectionnés. Les producteurs globaux conservent leur corpus et leur politique
+native. Les findings de frontières et de structure sont restitués lorsqu’ils
+concernent un fichier sélectionné, un voisin ou un dossier parent pertinent.
+Le statut local d’une politique globale reste non évalué. `--dir` sur le Quality
+Index consulte les résultats existants et ne lance aucune analyse.
 
 Chaque producteur expose `analysisScope`. `SELECTED_FILES` indique les fichiers
 applicables transmis au moteur et, lorsque le moteur fournit cet inventaire,
