@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 
 import process from "node:process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   formatDynamicPageLabel,
   formatHeavyImportLabel,
@@ -10,6 +13,14 @@ import {
 
 const command = process.argv[2];
 const surface = scanVercelSurface();
+
+const structuredKeys = {
+  "list-api-routes": "apiRoutes", "list-dynamic-pages": "dynamicPages",
+  "list-force-dynamic": "forceDynamicPages", "list-revalidate-zero": "revalidateZeroPages",
+  "list-no-store": "noStoreRoutes", "list-cookies": "cookiesFiles", "list-headers": "headersFiles",
+  "list-auth": "authFiles", "list-heavy-imports": "heavyImports", "list-polling": "pollingFiles",
+  "list-external-fetches": "externalFetches",
+};
 
 function printHelp() {
   console.log("Usage: node scripts/audits/audit-vercel-surface.mjs <command>");
@@ -28,7 +39,13 @@ function printHelp() {
   console.log("  list-external-fetches");
 }
 
-switch (command) {
+if (process.argv.includes("--json") && Object.hasOwn(structuredKeys, command)) {
+  const scope = ["apps/web/src/app", "apps/web/src/components", "apps/web/src/lib"];
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+  const missingRoots = scope.filter((entry) => !fs.existsSync(path.join(root, entry)));
+  process.stdout.write(`${JSON.stringify({ scope, missingRoots, findings: surface[structuredKeys[command]],
+    completeness: missingRoots.length ? "PARTIAL" : "COMPLETE", policyStatus: "NOT_APPLICABLE" })}\n`);
+} else switch (command) {
   case "list-api-routes":
     printList("API routes", surface.apiRoutes);
     break;

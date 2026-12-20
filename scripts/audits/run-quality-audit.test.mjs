@@ -302,7 +302,12 @@ test("a single audit writes manifest, raw report and generated summary only belo
     assert.equal(result.status, "PASS");
     assert.deepEqual(fs.readdirSync(auditRoot).sort(), ["dead-code--run-single--manifest.json", "dead-code--run-single--report.json", "dead-code--run-single--summary.md"]);
     const manifest = JSON.parse(fs.readFileSync(path.join(auditRoot, "dead-code--run-single--manifest.json"), "utf8"));
-    assert.deepEqual(manifest, {
+    const { contract, ...legacyManifest } = manifest;
+    assert.equal(contract.candidate.sha, sha);
+    assert.equal(contract.policyStatus, "PASS");
+    assert.equal(contract.completeness, "PARTIAL");
+    assert.ok(contract.limits.includes("MEASUREMENT_NOT_ATTESTED"));
+    assert.deepEqual(legacyManifest, {
       schemaVersion: 1,
       audit: "dead-code",
       runId: "run-single",

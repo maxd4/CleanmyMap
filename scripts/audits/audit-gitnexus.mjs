@@ -490,4 +490,11 @@ export async function main(
 
 const currentFile = path.resolve(fileURLToPath(import.meta.url));
 const invokedFile = process.argv[1] ? path.resolve(process.argv[1]) : "";
-if (currentFile === invokedFile) process.exitCode = await main();
+if (currentFile === invokedFile) {
+  const args = process.argv.slice(2);
+  if (args.includes("--help")) console.log("Usage: npm run audit:gitnexus -- [--cycles] [--help] [--list --json]");
+  else if (args.includes("--list")) {
+    const { describeAuditCatalog } = await import("./audit-family.mjs");
+    console.log(JSON.stringify(describeAuditCatalog().gitnexus, null, args.includes("--json") ? 0 : 2));
+  } else process.exitCode = await main();
+}

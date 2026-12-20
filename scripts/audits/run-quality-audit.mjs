@@ -52,8 +52,10 @@ import {
 } from "./quality-audit-storage.mjs";
 import { isQualityAuditSkippedByPolicy } from "./quality-audit-policy.mjs";
 import { normalizeQualityScope, scopeMetadata } from "../checks/quality-scope.mjs";
-import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, planQualityAudit } from "./quality-audit-catalog.mjs";
+import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, isCompleteQualityMeasurement, planQualityAudit, qualityMeasurementStatus } from "./quality-audit-catalog.mjs";
 import { consolidateQualityResults, createQualityProducers, describeQualityAnalysis, matchesQualityTargets, parseQualitySelectors, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";
+import { auditCandidate, auditContractHelp, auditMetadata } from "./audit-contract.mjs";
+import { describeAuditCatalog } from "./audit-family.mjs";
 
 export const QUALITY_GATE_AUDITS = Object.freeze(["dead-code", "duplication", "top-heavy", "complexity", "cycles"]);
 export const AUXILIARY_AUDITS = Object.freeze(["maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density", "scope-integrity"]);
@@ -863,6 +865,7 @@ function duplicationProjectionMetadata(result) {
 async function executeAuditBatch(audits, { engine, root, snapshot, runId, scope = "all", coverageDuplicationOptions = {}, scopeIntegrityOptions = {} }) {
   const results = [];
   for (const audit of audits) {
+    const started = performance.now();
     const finishMemoryPhase = beginQualityAuditMemoryPhase(`audit:${audit}`);
     const previousResults = Object.fromEntries(results.map((entry) => [entry.audit, entry.result]));
     let raw;
@@ -896,6 +899,7 @@ async function executeAuditBatch(audits, { engine, root, snapshot, runId, scope 
       result: projection ? { ...raw, ...projection, status } : raw,
       status,
       attentionRequired: attention,
+      durationMs: Math.round(performance.now() - started),
       ...(projection ?? {}),
     });
     finishMemoryPhase();
@@ -921,7 +925,7 @@ function addRadarProjection(results) {
   return results;
 }
 
-function writeAuditManifests({ root, auditedHead, runId, generatedAt, results, fsApi, scope = "all" }) {
+function writeAuditManifests({ root, auditedHead, runId, generatedAt, results, fsApi, scope = "all", command = null, candidate = null }) {
   return results.map((entry) => {
     const phase = `write:${entry.audit}`;
     const finishMemoryPhase = beginQualityAuditMemoryPhase(phase);
@@ -935,6 +939,12 @@ function writeAuditManifests({ root, auditedHead, runId, generatedAt, results, f
       auditedHead,
       scope,
       ...evidence,
+      contract: auditMetadata({ command, candidate: candidate ?? { sha: auditedHead, tree: null, worktree: "UNKNOWN" },
+        requestedScope: { audit: entry.audit, scope }, analyzedScope: { mode: "NATIVE_ENGINE_INPUTS", scope: entry.result?.scope ?? scope },
+        durationMs: entry.durationMs, executionStatus: entry.result?.error ? "FAIL" : "PASS", policyStatus: entry.status,
+        completeness: isCompleteQualityMeasurement(qualityMeasurementStatus(entry.result)) ? "COMPLETE" : "PARTIAL", provenance: readProvenance,
+        limits: isCompleteQualityMeasurement(qualityMeasurementStatus(entry.result)) ? [] : ["MEASUREMENT_NOT_ATTESTED"],
+      }),
       status: entry.status,
       attentionRequired: entry.attentionRequired,
       ...(entry.applicationStatus ? {
@@ -1076,6 +1086,8 @@ export async function runQualityAudit(mode, {
   retainResults = true,
   coverageDuplicationOptions = {},
   scopeIntegrityOptions = {},
+  command = null,
+  candidate = null,
 } = {}) {
   if (!AUDIT_MODES.includes(mode)) throw new QualityAuditError(`Mode d'audit inconnu. ${usage()}`, "INVALID_MODE");
   const audits = mode === "all" ? [...QUALITY_GATE_AUDITS, ...AUXILIARY_AUDITS] : [mode];
@@ -1092,7 +1104,7 @@ export async function runQualityAudit(mode, {
     if (mode === "all") addRadarProjection(results);
 
     const generatedAt = now();
-    const manifests = writeAuditManifests({ root, auditedHead: start.auditedHead, runId, generatedAt, results, fsApi, scope: activeScope });
+    const manifests = writeAuditManifests({ root, auditedHead: start.auditedHead, runId, generatedAt, results, fsApi, scope: activeScope, command, candidate });
     const structureResult = results.find((entry) => entry.audit === "structure")?.result ?? null;
     if (!retainResults) {
       for (const entry of results) entry.result = null;
@@ -1176,7 +1188,10 @@ export async function runQualityProfile(mode, {
   runId = randomUUID(),
   engine = executeAudit,
   persist = true,
+  command = null,
+  candidate = null,
 } = {}) {
+  const started = performance.now();
   const start = snapshot();
   const plan = planQualityAudit(mode, { scope: options.scope });
   if (options.measure && !plan.ordered.some((entry) => entry.id === "duplication")) {
@@ -1284,6 +1299,27 @@ export async function runQualityProfile(mode, {
     selection: results.get("inventory")?.selection ?? null,
     ...consolidateQualityResults(results, plan.requested, results.get("inventory")?.selection),
   };
+  const candidateChanged = candidate && (candidate.sha !== start.auditedHead || snapshot().auditedHead !== start.auditedHead);
+  if (candidateChanged) {
+    orchestration.completeness = "PARTIAL";
+    if (orchestration.policyStatus !== "FAIL") orchestration.policyStatus = "NOT_MEASURED";
+  }
+  orchestration.contract = auditMetadata({
+    command, candidate: candidate ?? { sha: start.auditedHead, tree: null, worktree: "UNKNOWN" },
+    requestedScope: { profile: mode, ...options },
+    analyzedScope: orchestration.producers.map(({ id, analysisScope }) => ({ id, analysisScope })),
+    durationMs: Math.round(performance.now() - started), executionStatus: orchestration.executionStatus,
+    policyStatus: orchestration.policyStatus, completeness: orchestration.completeness,
+    provenance: orchestration.producers.map(({ id, readProvenance, measurementStatus }) => ({
+      id, readProvenance, measurementStatus, evidence: QUALITY_CATALOG[id]?.evidence ?? null,
+    })), findings: orchestration.findings,
+    exclusions: [...(orchestration.selection?.excluded ?? []), ...orchestration.producers
+      .filter((producer) => producer.measurementStatus === "EXCLUDED_JUSTIFIED")
+      .map(({ id, reason }) => ({ id, reason }))],
+    limits: [...(candidateChanged ? ["CANDIDATE_CHANGED_DURING_AUDIT"] : []), ...orchestration.producers
+      .filter((producer) => !isCompleteQualityMeasurement(producer.measurementStatus))
+      .map(({ id, measurementStatus, reason }) => ({ id, measurementStatus, reason }))],
+  });
   if (!persist) return orchestration;
   const scope = ["web", "mobile", "all"].includes(options.scope) ? options.scope : "all";
   if (mode === "all" && ["all", "web", "mobile"].includes(options.scope) && !options.changed && !options.explicitFiles) {
@@ -1341,17 +1377,29 @@ let profileCliHandled = false;
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   const args = process.argv.slice(2);
   const mode = args.find((arg) => !arg.startsWith("--"));
-  const targeted = args.some((arg) => /^--(?:files?=|base-ref=|changed$|strict$|measure$|json$|scope=(?:node|python|sql)$)/.test(arg));
+  if (args.includes("--help") || args.includes("--list")) {
+    profileCliHandled = true;
+    if (args.includes("--list")) {
+      const catalog = describeAuditCatalog();
+      console.log(JSON.stringify(catalog, null, args.includes("--json") ? 0 : 2));
+    } else console.log(`${usage()}\n${auditContractHelp()}`);
+  }
+  const targeted = args.some((arg) => arg.startsWith("--") && !/^--scope=(?:all|web|mobile)$/.test(arg));
   const useProfile = QUALITY_PROFILES.includes(mode)
     || (supportedAuditModes().includes(mode) && !AUDIT_MODES.includes(mode))
     || (targeted && AUDIT_MODES.includes(mode));
-  if (useProfile) {
+  if (useProfile && !profileCliHandled) {
     profileCliHandled = true;
     try {
+      if (args.filter((arg) => !arg.startsWith("--")).length !== 1) throw new Error("Un seul profil ou producteur est attendu.");
       const selectors = parseQualitySelectors(args, mode);
+      if (selectors.measure && !planQualityAudit(mode, { scope: selectors.scope }).ordered.some((entry) => entry.id === "duplication")) {
+        throw new QualityAuditError("--measure requires a profile or audit that includes duplication.", "INVALID_SELECTOR");
+      }
       if (selectors.json) console.log = (...values) => console.error(...values);
       if (selectors.measure) prepareHeavyArtifactBudget({ root: REPOSITORY_ROOT });
-      const result = await runQualityProfile(mode, { options: selectors });
+      const result = await runQualityProfile(mode, { options: selectors,
+        command: { executable: process.execPath, args: process.argv.slice(1), cwd: process.cwd() }, candidate: auditCandidate(REPOSITORY_ROOT) });
       if (selectors.json) process.stdout.write(`${JSON.stringify(serialize(result))}\n`);
       else for (const line of formatQualityAuditCliResult(result)) console.log(line);
       process.exitCode = qualityAuditExitCode(result, { strict: selectors.strict });
@@ -1364,6 +1412,8 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url && !profileCliHandled) {
   try {
+    parseQualitySelectors(process.argv.slice(2), process.argv.slice(2).find((arg) => !arg.startsWith("--")));
+    if (process.argv.slice(2).filter((arg) => !arg.startsWith("--")).length !== 1) throw new Error("Un seul audit est attendu.");
     const mode = parseAuditMode();
     const runId = randomUUID();
     if (mode !== "coverage-duplication" && mode !== "scope-integrity") {
@@ -1371,6 +1421,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     }
     const result = await runQualityAudit(mode, {
       runId,
+      command: { executable: process.execPath, args: process.argv.slice(1), cwd: process.cwd() }, candidate: auditCandidate(REPOSITORY_ROOT),
       scope: parseAuditScope(process.argv.slice(2), mode),
       retainResults: false,
       ...(mode === "coverage-duplication" ? { coverageDuplicationOptions: parseCoverageDuplicationOptions() } : {}),

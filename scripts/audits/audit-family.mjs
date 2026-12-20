@@ -3,6 +3,8 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCommandWithTimeout } from "../ci/validation-process.mjs";
+import { auditCandidate, auditContractHelp, auditMetadata } from "./audit-contract.mjs";
+import { QUALITY_CATALOG, QUALITY_PROFILES, planQualityAudit } from "./quality-audit-catalog.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const AUDIT_TIMEOUT_MS = 600_000;
@@ -39,9 +41,51 @@ export const AUDIT_FAMILIES = Object.freeze({
   science: {
     "quiz-quality": ["scripts/audits/audit-quiz-quality.mjs"],
     "quiz-sources": ["scripts/audits/audit-quiz-sources.mjs"],
-    "plastic-origins": ["scripts/audits/audit-plastic-origins.mjs", "--source-dir", "artifacts/plastic-origins-audit", "--report", "artifacts/plastic-origins-audit/quality-report.json"],
+    "plastic-origins": ["scripts/audits/audit-plastic-origins.mjs", "--source-dir", "artifacts/plastic-origins-audit"],
   },
 });
+
+const nativeOptions = {
+  "vercel/quota": ["--enforce", "--report-only"],
+  "supabase/migration-trees": ["--staged", "--base-ref=", "--retry-base-ref=", "--format="],
+  "security/clerk-supabase": ["--limit=", "--out="],
+  "product/surface": ["--ref=", "--output=", "--generated-at=", "--allow-historical"],
+  "repository/architecture": ["--ref=", "--output=", "--require-current"],
+  "repository/import-graph": ["--ref=", "--source=", "--output="],
+  "repository/modularity": ["--ref=", "--output=", "--top=", "--allow-historical"],
+  "repository/documentation": ["--dry-run", "--root=", "--sha=", "--run-id="],
+  "repository/route-drift": ["--report="],
+  "science/plastic-origins": ["--source-dir=", "--report="],
+};
+const nativeStrict = new Set(["product/surface", "repository/route-drift"]);
+const operationCost = (family, operation) => family === "repository" && ["architecture", "import-graph", "modularity", "dead-code"].includes(operation) ? "high" : "medium";
+
+export function describeAuditCatalog() {
+  const families = Object.fromEntries(Object.entries(AUDIT_FAMILIES).map(([family, operations]) => [family,
+    Object.fromEntries(Object.entries(operations).map(([operation, [entry, ...defaults]]) => {
+      const key = `${family}/${operation}`;
+      return [operation, { entry, defaults, cost: operationCost(family, operation), scope: "NATIVE_ENGINE_INPUTS",
+        dependencies: [], nativeOptions: nativeOptions[key] ?? [], nativeStrict: nativeStrict.has(key),
+        selectors: ["--json", "--strict", "--help"], completeness: entry.endsWith("audit-vercel-surface.mjs") ? "VERIFIED_LIST"
+          : key === "product/surface" ? "COMMITTED_SURFACE" : key === "science/plastic-origins" ? "SOURCE_FILES" : "UNVERIFIED_NATIVE_CONTRACT" }];
+    }))]));
+  return { schemaVersion: 1, families, quality: {
+    entry: "scripts/audits/run-quality-audit.mjs", selectors: ["--scope", "--files", "--changed", "--base-ref", "--json", "--strict", "--measure", "--help"],
+    profiles: Object.fromEntries(QUALITY_PROFILES.map((profile) => [profile, planQualityAudit(profile).requested])),
+    producers: QUALITY_CATALOG,
+  }, gitnexus: { entry: "scripts/audits/audit-gitnexus.mjs", selectors: ["--cycles", "--help", "--list"], scope: "GITNEXUS_INDEX", cost: "high" } };
+}
+
+export function validateFamilyOptions(family, operation, args) {
+  const key = `${family}/${operation}`;
+  const allowed = nativeOptions[key] ?? [];
+  for (const arg of args) {
+    if (["--json", "--strict", "--help"].includes(arg)) continue;
+    if (!allowed.some((option) => option.endsWith("=") ? arg.startsWith(option) && arg.length > option.length : arg === option)) {
+      throw new Error(`Option non prise en charge pour ${key} ${arg}`);
+    }
+  }
+}
 
 export function resolveAuditCommand(family, operation, args = []) {
   if (args.some((arg) => ["--write", "--write-baseline", "--export"].includes(arg))) return null;
@@ -51,12 +95,55 @@ export function resolveAuditCommand(family, operation, args = []) {
   const [entry, ...defaults] = command;
   const nodeFlags = family === "science" && operation.startsWith("quiz-") ? ["--experimental-strip-types"] : [];
   const options = args.some((arg) => arg.startsWith("--ref=")) ? defaults.filter((arg) => !arg.startsWith("--ref=")) : defaults;
-  return [...nodeFlags, path.resolve(root, entry), ...options, ...args];
+  const key = `${family}/${operation}`;
+  const splitOptions = key === "repository/import-graph" ? ["--source", "--output", "--ref"]
+    : key === "repository/documentation" ? ["--root", "--sha", "--run-id"]
+      : key === "repository/route-drift" ? ["--report"]
+        : key === "science/plastic-origins" ? ["--source-dir", "--report"] : [];
+  let base = [...options];
+  const forwarded = args.flatMap((arg) => {
+    const index = arg.indexOf("=");
+    const name = arg.slice(0, index);
+    if (index < 0 || !splitOptions.includes(name)) return [arg];
+    if (key === "science/plastic-origins") {
+      const previous = base.indexOf(name);
+      if (previous >= 0) base.splice(previous, 2);
+    }
+    return [name, arg.slice(index + 1)];
+  });
+  return [...nodeFlags, path.resolve(root, entry), ...base, ...forwarded];
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [family, operation, ...args] = process.argv.slice(2);
-  const command = resolveAuditCommand(family, operation, args);
+  const allArgs = process.argv.slice(2);
+  const json = allArgs.includes("--json");
+  if (allArgs.includes("--list") && allArgs.every((arg) => ["--list", "--json"].includes(arg) || Object.hasOwn(AUDIT_FAMILIES, arg))) {
+    const catalog = describeAuditCatalog();
+    console.log(json ? JSON.stringify(catalog) : JSON.stringify(catalog, null, 2));
+    process.exit(0);
+  }
+  if (!operation || operation === "--help" || args.includes("--help")) {
+    const catalog = describeAuditCatalog();
+    console.log(`Usage: npm run audit:${family ?? "<famille>"} -- <opération> [options]\n${auditContractHelp()}`);
+    if (catalog.families[family]) console.log(JSON.stringify(catalog.families[family], null, 2));
+    else console.log(`Familles ${Object.keys(AUDIT_FAMILIES).join(", ")}`);
+    process.exit(0);
+  }
+  try { validateFamilyOptions(family, operation, args); }
+  catch (error) { console.error(error.message); process.exit(2); }
+  const strict = args.includes("--strict");
+  const nativeArgs = args.filter((arg) => arg !== "--json" && (arg !== "--strict" || nativeStrict.has(`${family}/${operation}`)));
+  const structuredSurface = family === "vercel" && Object.hasOwn(AUDIT_FAMILIES.vercel, operation)
+    && AUDIT_FAMILIES.vercel[operation][0].endsWith("audit-vercel-surface.mjs");
+  const structuredProduct = family === "product" && operation === "surface";
+  const structuredPlastic = family === "science" && operation === "plastic-origins";
+  if ((structuredSurface || structuredProduct) && (json || strict)) nativeArgs.push("--json");
+  if (structuredProduct && (json || strict)) {
+    const index = nativeArgs.indexOf("--strict");
+    if (index >= 0) nativeArgs.splice(index, 1);
+  }
+  const command = resolveAuditCommand(family, operation, nativeArgs);
   if (!command) {
     const operations = Object.hasOwn(AUDIT_FAMILIES, family) ? Object.keys(AUDIT_FAMILIES[family]).join(", ") : null;
     console.error(["--write", "--write-baseline", "--export"].some((flag) => args.includes(flag))
@@ -64,12 +151,44 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       : operations ? `Audit ${family} disponible pour ${operations}.` : `Familles disponibles ${Object.keys(AUDIT_FAMILIES).join(", ")}.`);
     process.exitCode = 2;
   } else {
+    const candidate = json || strict ? auditCandidate(root) : null;
     const result = await runCommandWithTimeout({
       command: { executable: process.execPath, args: command }, cwd: root, timeoutMs: AUDIT_TIMEOUT_MS,
-      onStderr: (text) => process.stderr.write(text),
+      ...(json ? { onStdout: () => {}, onStderr: () => {} } : { onStdout: (text) => process.stdout.write(text), onStderr: (text) => process.stderr.write(text) }),
     });
-    if (result.error) console.error(result.error.message);
-    if (result.timedOut) console.error(`Audit ${family}/${operation} interrompu après ${AUDIT_TIMEOUT_MS} ms.`);
-    process.exitCode = result.exitCode ?? 1;
+    if (json || strict) {
+      let nativeReport = null;
+      if ((structuredSurface || structuredProduct || structuredPlastic) && result.status === "PASS") {
+        try { nativeReport = JSON.parse(result.stdout); } catch { /* Invalid native output remains unverified. */ }
+      }
+      const verifiedList = structuredSurface && nativeReport?.completeness === "COMPLETE" && Array.isArray(nativeReport.findings) && Array.isArray(nativeReport.scope);
+      const verifiedProduct = structuredProduct && /^[a-f0-9]{40}$/i.test(nativeReport?.refInfo?.resolved ?? "")
+        && Array.isArray(nativeReport?.rows) && Array.isArray(nativeReport?.invariantErrors) && Array.isArray(nativeReport?.findingsReview);
+      const verifiedPlastic = structuredPlastic && Array.isArray(nativeReport?.sourceErrors)
+        && Number.isInteger(nativeReport?.sourceRows) && Number.isInteger(nativeReport?.exactDuplicateRowsGrouped);
+      const verified = verifiedList || verifiedProduct || verifiedPlastic && nativeReport.sourceErrors.length === 0;
+      const report = auditMetadata({ command: { executable: process.execPath, args: command, cwd: root }, candidate,
+        requestedScope: { family, operation, args }, analyzedScope: verifiedList ? { mode: "GLOBAL", roots: nativeReport.scope }
+          : verifiedProduct ? { mode: "GIT_TREE", sha: nativeReport.refInfo.resolved, scope: "PRODUCT_SURFACE" }
+          : verifiedPlastic ? { mode: "SOURCE_FILES", directory: args.find((arg) => arg.startsWith("--source-dir="))?.slice(13) ?? "artifacts/plastic-origins-audit" }
+          : { mode: "NATIVE_ENGINE_INPUTS", entry: AUDIT_FAMILIES[family][operation][0] },
+        durationMs: Math.round(result.elapsedSeconds * 1000), executionStatus: result.status,
+        policyStatus: verifiedList ? nativeReport.policyStatus : verifiedProduct ? nativeReport.invariantErrors.length ? "FAIL" : "PASS" : verifiedPlastic ? "NOT_APPLICABLE" : "NOT_EVALUATED",
+        completeness: verified ? "COMPLETE" : verifiedPlastic ? "PARTIAL" : "UNVERIFIED",
+        provenance: verifiedProduct ? "COMMITTED_SNAPSHOT" : "WORKTREE_LIVE_NATIVE_ENGINE",
+        findings: verifiedList ? nativeReport.findings : verifiedProduct ? [...nativeReport.invariantErrors, ...nativeReport.findingsReview]
+          : verifiedPlastic ? [...nativeReport.sourceErrors.map((message) => ({ message })),
+            ...(nativeReport.exactDuplicateRowsGrouped ? [{ rule: "EXACT_DUPLICATE_ROWS", count: nativeReport.exactDuplicateRowsGrouped }] : [])] : null,
+        limits: [...(verifiedPlastic ? nativeReport.sourceErrors : verified ? [] : ["Native output has no verified common measurement contract."]), ...(result.error ? [result.error.message] : [])] });
+      if (json) process.stdout.write(`${JSON.stringify({ ...report, native: { exitCode: result.exitCode, stdout: result.stdout, stderr: result.stderr } })}\n`);
+      if (strict && !verified) console.error("Réception stricte impossible pour ce contrat natif sans preuve de complétude.");
+      if (strict && !json && verified) process.stdout.write(`${JSON.stringify(report)}\n`);
+      if (strict && (!verified || report.policyStatus === "FAIL")) process.exitCode = 1;
+      else process.exitCode = result.exitCode ?? 1;
+    } else {
+      if (result.error) console.error(result.error.message);
+      if (result.timedOut) console.error(`Audit ${family}/${operation} interrompu après ${AUDIT_TIMEOUT_MS} ms.`);
+      process.exitCode = result.exitCode ?? 1;
+    }
   }
 }

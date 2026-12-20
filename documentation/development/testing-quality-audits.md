@@ -9,6 +9,49 @@ options de l’opération suivent son nom, par exemple `--ref=<SHA>` pour les
 audits fondés sur Git. Le lanceur borne chaque opération à dix minutes et
 signale un dépassement par un code de sortie non nul.
 
+## Découverte et contrat des résultats
+
+```bash
+npm run audit:quality -- --list --json
+npm run audit:quality -- --help
+npm run audit:vercel -- api-routes --json --strict
+npm run audit:product -- surface --ref=HEAD --json --strict
+```
+
+La découverte expose les commandes, les profils, les producteurs, leurs
+dépendances, leurs périmètres et leurs coûts relatifs. Les sélecteurs qualité
+s’appliquent aux producteurs selon leur contrat. Une famille native refuse les
+sélecteurs qu’elle ne sait pas appliquer. `--help` ne lance aucun moteur.
+`--measure` demande une nouvelle mesure de duplication dans un plan qualité qui
+l’inclut. Les autres preuves conservent leurs règles de fraîcheur et de portée.
+
+`--json` expose le contrat commun de la famille et conserve la sortie native dans
+`native`. Pour les profils qualité, le contrat figure dans
+`orchestration.contract` et dans le rapport persisté. Les manifestes des audits
+qualité historiques portent également un champ `contract`. Le contrat indique
+la commande exécutée, le SHA et l’arbre Git de HEAD, l’état du checkout, les
+périmètres demandé et analysé, la durée, l’exécution, la conformité, la
+complétude, la provenance, les findings, les exclusions et les limites. Un
+checkout modifié ne constitue pas une attestation du seul arbre HEAD. Pour un
+appel programmatique sans contexte de commande, `command` reste nul.
+
+Les listes Vercel, la surface produit et les sources plastiques disposent d’une
+adaptation structurée. Les sources plastiques absentes rendent la mesure
+partielle, même lorsque le moteur natif termine avec le code `0`.
+Les autres moteurs natifs conservent leurs formats et sont marqués `UNVERIFIED`
+tant que leur sortie ne fournit pas de contrat de mesure vérifié. Le mode
+`--strict` refuse ces résultats, même si le processus natif a réussi. Le code
+de sortie normal reflète l’exécution native. Pour la surface produit, le mode
+strict applique aussi les erreurs d’invariant. Une liste Vercel est une mesure
+informative sans politique de conformité. Les sélecteurs globaux ne sont pas
+transmis à un moteur qui les ignorerait.
+
+Les dépendances d’un plan qualité sont exécutées une seule fois et leurs
+résultats sont transmis aux consommateurs. Les preuves existantes ne sont
+réutilisées que selon les vérifications propres au producteur. Une preuve
+absente, périmée ou partielle laisse la réception incomplète. Les sorties
+spécialisées restent disponibles auprès de leurs moteurs propriétaires.
+
 | Famille | Opérations principales |
 | --- | --- |
 | `npm run audit:quality -- <profil-ou-producteur>` | Profils et producteurs du catalogue, dont `documentation`, `architecture`, `top-heavy` et `dead-code` |

@@ -166,7 +166,7 @@ export function main(args = process.argv.slice(2)) {
       generatedAt: getOption(args, "generated-at") ?? new Date().toISOString(),
       humanDecisions: readPreservedHumanDecisions(outputPath),
     });
-    process.stdout.write(`${markdown}\n`);
+    process.stdout.write(`${args.includes("--json") ? JSON.stringify(report) : markdown}\n`);
     if (args.includes("--write")) {
       if (report.refInfo.status !== "CURRENT_AT_GENERATION" && !args.includes("--allow-historical")) {
         throw new Error(`Ref ${report.refInfo.resolved} is ${report.refInfo.status}; --write exige --ref=HEAD ou --allow-historical.`);
