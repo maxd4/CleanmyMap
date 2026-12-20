@@ -22,6 +22,40 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 
 describe("environmental goal balance", () => {
+  it("renders only the supplied estimated allocation breakdown", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...data, goals: [{ ...data.goals[0],
+      allocations: [{ id, metric: "wasteKg", quantity: 2_000_000, massBreakdown: { "material:glass": 2_000_000 } }] }] })));
+    await act(async () => { root.render(<GoalBalance scope={{ kind: "personal" }} locale="en" />); });
+    await act(async () => { await Promise.resolve(); });
+    expect(host.textContent).toContain("Estimated allocation breakdown");
+    expect(host.textContent).toContain("glass · 2 kg");
+  });
+
+  it("keeps a successful allocation visible when its optional breakdown is unavailable", async () => {
+    const updated = { ...data, availableMasses: null, massProjectionStatus: "unavailable", goals: [{ ...data.goals[0],
+      progress: { wasteKg: 20_000_000, butts: 0 }, allocations: [{ id, metric: "wasteKg", quantity: 20_000_000, massBreakdown: null }] }] };
+    let committed = false;
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") { committed = true; return Response.json(updated); }
+      return Response.json(committed ? updated : data);
+    });
+    vi.stubGlobal("fetch", fetch);
+    await act(async () => { root.render(<GoalBalance scope={{ kind: "personal" }} locale="fr" />); });
+    await act(async () => { await Promise.resolve(); });
+    const reason = host.querySelector<HTMLInputElement>('input[maxlength="500"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(reason, "Reviewed");
+      reason.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { [...host.querySelectorAll("button")].find(b => b.textContent?.includes("Mobiliser tout"))!.click(); });
+    await act(async () => { [...host.querySelectorAll("button")].find(b => b.textContent === "Confirmer")!.click(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.textContent).toContain("Ventilation estimée de l’affectationNA");
+    expect(host.textContent).toContain("Révoquer");
+  });
+
   it("shows footprint budgets and permits voluntary allocation of known physical balances", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...data, goals: [{
       ...data.goals[0], targets: { contract: "ai-environmental-goal-v2", scope: "operational", carbonKg: 50, waterLiters: null },

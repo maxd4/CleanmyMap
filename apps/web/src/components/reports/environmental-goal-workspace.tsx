@@ -200,9 +200,10 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
               command: { operation: "revoke", goalId: g.id, allocationId: a.id, metric, quantity: q,
                 reason, requestId: crypto.randomUUID() } }); }}>
             {fr ? "Révoquer" : "Revoke"} {format(a.quantity / divisor, locale)} {unit}</button>)}
-          {metric === "wasteKg" && g.allocations.filter(a => a.massBreakdown && a.quantity > 0).map(a => <details key={a.id}>
+          {metric === "wasteKg" && g.allocations.filter(a => a.quantity > 0).map(a => <details key={a.id}>
             <summary>{fr ? "Ventilation estimée de l’affectation" : "Estimated allocation breakdown"}</summary>
-            <ul>{Object.entries(a.massBreakdown ?? {}).map(([key, n]) => <li key={key}>{key.replace(/^(material|category):/, "")} · {format(n / divisor, locale)} kg</li>)}</ul>
+            {a.massBreakdown ? <ul>{Object.entries(a.massBreakdown).map(([key, n]) => <li key={key}>{key.replace(/^(material|category):/, "")} · {format(n / divisor, locale)} kg</li>)}</ul>
+              : <p>NA</p>}
           </details>)}
         </div>;
       })}

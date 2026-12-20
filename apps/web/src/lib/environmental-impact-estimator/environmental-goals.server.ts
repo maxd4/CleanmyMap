@@ -80,40 +80,63 @@ async function reconcileGoalBalanceWithViews(scope: GoalScope, actor: string, co
 export async function syncGoalBalance(scope: GoalScope, actor: string, command: z.infer<typeof goalCommand> | null = null) {
   const { result, ids, views } = await reconcileGoalBalanceWithViews(scope, actor, command);
   const allocation = z.object({ id: z.string().uuid(), metric: z.enum(["wasteKg", "butts"]),
-    quantity: z.number().int().nonnegative() }).passthrough();
+    quantity: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) }).passthrough();
   const parsed = z.object({ goals: z.array(z.object({ targets: z.unknown(), allocations: z.array(allocation).optional() }).passthrough()) }).passthrough().safeParse(result);
   if (!parsed.success) return result;
-  const references = new Map<string, z.infer<typeof allocation> & { actionId: string; createdAt: string }>();
-  if (parsed.data.goals.some(goal => goal.allocations?.some(a => a.quantity > 0))) {
-    const response = await getSupabaseServerClient(true).rpc("read_environmental_goal_allocation_sources", scopeArgs(scope, actor));
-    check(response.error);
-    const refs = z.array(allocation.extend({ actionId: z.string().uuid(), createdAt: z.string() })).max(5000).parse(response.data);
-    for (const ref of refs) references.set(ref.id, ref);
-  }
-  const linked = parsed.data.goals.flatMap(goal => (goal.allocations ?? []).flatMap(a => {
-    const ref = references.get(a.id);
-    return ref && ref.quantity === a.quantity && ref.metric === a.metric ? [ref] : [];
-  }));
-  const expectedLinks = parsed.data.goals.reduce((n, goal) => n + (goal.allocations ?? []).filter(a => a.quantity > 0).length, 0);
-  const coherentLinks = linked.filter(a => a.quantity > 0).length === expectedLinks && references.size === expectedLinks;
   const viewMap = new Map(ids.map((id, i) => [id, views[i]]));
-  const masses = projectGoalCollectionMasses(viewMap, scope.kind === "personal" ? "personal:" + actor : "org:" + scope.id,
-    coherentLinks ? linked : []);
-  const availableMasses = coherentLinks && masses.invalid.size === 0 ? summarizeCollectionOwnerMasses(masses.available.values()) : null;
-  return { ...parsed.data, availableMasses, goals: parsed.data.goals.map(goal => {
-    const target = z.object({ contract: z.literal(AI_GOAL_CONTRACT_VERSION), scope: z.enum(["operational", "partial_lca"]),
-      carbonKg: z.number().finite().nonnegative(), waterLiters: z.number().finite().nonnegative().nullable() }).safeParse(goal.targets);
-    // The existing collection ledger records physical quantities only. Until a
-    // qualified carbon allocation exists, none of those quantities is credited as CO2e.
-    const allocations = goal.allocations?.map(a => {
-      const breakdown = masses.allocations[a.id]?.masses ?? null;
-      const ref = references.get(a.id);
-      const view = ref && ref.quantity === a.quantity && ref.metric === a.metric ? viewMap.get(ref.actionId) : undefined;
-      return { ...a, massBreakdown: breakdown, massQualification: breakdown ? "proportional_estimate" : null,
-        science: view ? projectCollectionShareScience(view, breakdown, a.metric === "butts" ? a.quantity : null) : null };
+  type References = Map<string, z.infer<typeof allocation> & { actionId: string; createdAt: string }>;
+  const response = (references: References | null, masses: ReturnType<typeof projectGoalCollectionMasses> | null) => ({
+    ...parsed.data,
+    availableMasses: masses ? summarizeCollectionOwnerMasses(masses.available.values()) : null,
+    massProjectionStatus: masses && masses.available.size > 0 ? "available" as const : "unavailable" as const,
+    goals: parsed.data.goals.map(goal => {
+      const target = z.object({ contract: z.literal(AI_GOAL_CONTRACT_VERSION), scope: z.enum(["operational", "partial_lca"]),
+        carbonKg: z.number().finite().nonnegative(), waterLiters: z.number().finite().nonnegative().nullable() }).safeParse(goal.targets);
+      // Physical allocations alone do not establish qualified CO2e credits.
+      const allocations = goal.allocations?.map(a => {
+        const breakdown = masses?.allocations[a.id]?.masses ?? null;
+        const ref = references?.get(a.id);
+        const view = ref ? viewMap.get(ref.actionId) : undefined;
+        return { ...a, massBreakdown: breakdown, massQualification: breakdown ? "proportional_estimate" : null,
+          science: view ? projectCollectionShareScience(view, breakdown, a.metric === "butts" ? a.quantity : null) : null };
+      });
+      return { ...goal, allocations, ...(target.success ? { footprintProgress: projectCombinedAiGoal(target.data, []) } : {}) };
+    }),
+  });
+
+  // The synchronization above owns the mutation and its errors. Everything
+  // below is an optional read projection of that committed result.
+  try {
+    const expected = parsed.data.goals.flatMap(goal => (goal.allocations ?? []).filter(a => a.quantity > 0));
+    const references: References = new Map();
+    if (expected.length) {
+      const read = await getSupabaseServerClient(true).rpc("read_environmental_goal_allocation_sources", scopeArgs(scope, actor));
+      const refs = z.array(allocation.extend({ actionId: z.string().uuid(),
+        createdAt: z.string().refine(value => Number.isFinite(Date.parse(value))) })).max(5000).safeParse(read.data);
+      if (read.error || !refs.success) return response(null, null);
+      for (const ref of refs.data) references.set(ref.id, ref);
+      if (references.size !== refs.data.length || references.size !== expected.length ||
+        expected.some(a => {
+          const ref = references.get(a.id);
+          return !ref || ref.quantity !== a.quantity || ref.metric !== a.metric || !viewMap.has(ref.actionId);
+        })) return response(null, null);
+    }
+    const masses = projectGoalCollectionMasses(viewMap, scope.kind === "personal" ? "personal:" + actor : "org:" + scope.id,
+      [...references.values()]);
+    const missingSourceMass = [...viewMap].some(([id, view]) => {
+      const metric = view.projection.wasteKg;
+      const person = view.source.participants.find(p => p.user_id === actor && p.participation_status === "confirmed");
+      const quantity = scope.kind === "organization" ? metric.organizations.get("org:" + scope.id)?.effective
+        : person ? metric.personal.get(person.id) : null;
+      return quantity != null && quantity > 0 && !masses.available.has(id);
     });
-    return { ...goal, allocations, ...(target.success ? { footprintProgress: projectCombinedAiGoal(target.data, []) } : {}) };
-  }) };
+    if (missingSourceMass || masses.invalid.size || [...references.values()].some(ref => ref.metric === "wasteKg" && !masses.allocations[ref.id])) {
+      return response(null, null);
+    }
+    return response(references, masses);
+  } catch {
+    return response(null, null);
+  }
 }
 
 const reconciledBalanceSchema = z.object({

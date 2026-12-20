@@ -545,6 +545,13 @@ monétaires automatiques.
 
 ### Présentation et gamification
 
+Après une synchronisation réussie, l’enrichissement des ventilations reste
+facultatif. Si sa lecture échoue ou si les références sont incompatibles,
+l’API conserve le résultat de la mutation et renvoie les ventilations concernées
+à `null`, affichées `NA`. Une lecture ultérieure peut les rétablir. Les refus
+d’autorisation et conflits de la synchronisation restent des erreurs. La lecture
+des ventilations ne déclenche aucune nouvelle affectation.
+
 Afficher séparément historique, attribué, disponible et mobilisé. Présenter
 sur la campagne le porteur, la cible, la période, les conditions, l'origine
 des contributions et les quantités effectivement affectées. La confirmation

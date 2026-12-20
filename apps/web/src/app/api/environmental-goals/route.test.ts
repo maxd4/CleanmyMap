@@ -21,6 +21,49 @@ vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc:
 import { GET, POST } from "./route";
 beforeEach(() => { vi.resetAllMocks(); mocks.auth.mockResolvedValue({ ok: true, userId: "owner" }); mocks.rate.mockResolvedValue(null); });
 describe("environmental goal boundary", () => {
+  it("returns the committed balance on POST and GET when optional mass references fail", async () => {
+    const actual = await vi.importActual<typeof import("@/lib/environmental-impact-estimator/environmental-goals.server")>(
+      "@/lib/environmental-impact-estimator/environmental-goals.server");
+    mocks.sync.mockImplementation(actual.syncGoalBalance);
+    const id = "00000000-0000-4000-8000-000000000001";
+    const allocation = { id, metric: "wasteKg", quantity: 0 };
+    const positive = { ...allocation, quantity: 1_000_000 };
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name.startsWith("list_")) return { data: [], error: null };
+      if (name === "sync_environmental_goal_balance") return { data: { goals: [{ targets: {}, allocations: [positive, { ...allocation, id: "00000000-0000-4000-8000-000000000002" }] }] }, error: null };
+      return { data: null, error: { code: "42501" } };
+    });
+    const command = { operation: "allocate", goalId: id, metric: "wasteKg", quantity: "all", requestId: id, reason: "Reviewed" };
+    const post = await POST(new Request("https://example.test/api/environmental-goals", { method: "POST",
+      body: JSON.stringify({ operation: "mobilize", scope: { kind: "personal" }, command }) }));
+    const get = await GET(new Request("https://example.test/api/environmental-goals"));
+    for (const response of [post, get]) {
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      expect(await response.json()).toMatchObject({ availableMasses: null, goals: [{ allocations: [
+        { ...positive, massBreakdown: null, science: null }, { ...allocation, id: "00000000-0000-4000-8000-000000000002", massBreakdown: null, science: null },
+      ] }] });
+    }
+    expect(mocks.rpc.mock.calls.filter(([name]) => name === "sync_environmental_goal_balance")).toHaveLength(2);
+    expect(mocks.rpc.mock.calls.filter(([name]) => name === "sync_environmental_goal_balance")[0][1].command.requestId).toBe(id);
+  });
+
+  it("keeps primary authorization and revision failures as HTTP errors", async () => {
+    const actual = await vi.importActual<typeof import("@/lib/environmental-impact-estimator/environmental-goals.server")>(
+      "@/lib/environmental-impact-estimator/environmental-goals.server");
+    mocks.sync.mockImplementation(actual.syncGoalBalance);
+    const id = "00000000-0000-4000-8000-000000000001";
+    for (const [code, status] of [["42501", 403], ["PT409", 409]] as const) {
+      mocks.rpc.mockImplementation(async (name: string) => name.startsWith("list_")
+        ? { data: [], error: null } : { data: null, error: { code } });
+      const response = await POST(new Request("https://example.test/api/environmental-goals", { method: "POST", body: JSON.stringify({
+        operation: "mobilize", scope: { kind: "personal" }, command: { operation: "revoke", goalId: id,
+          metric: "butts", quantity: 1, requestId: id, reason: "Correction" },
+      }) }));
+      expect(response.status).toBe(status);
+    }
+  });
+
   it("rejects anonymous access before reading or writing", async () => {
     mocks.auth.mockResolvedValue({ ok: false });
     expect((await GET(new Request("https://example.test/api/environmental-goals"))).status).toBe(401);

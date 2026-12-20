@@ -25,6 +25,73 @@ beforeEach(() => {
   mocks.read.mockResolvedValue({ source, revision: "a".repeat(32), projection: projectCollectionDistribution(source) });
 });
 describe("goal source synchronization", () => {
+  it.each(["database error", "rejected read", "invalid response", "missing reference", "changed reference", "unknown action", "duplicate reference", "invalid date"])(
+    "preserves the committed mutation when the optional projection has a %s", async failure => {
+      const allocation = { id: "00000000-0000-4000-8000-000000000003", metric: "wasteKg", quantity: 6_000_000 };
+      const command = { operation: "allocate" as const, goalId: org, metric: "wasteKg" as const,
+        quantity: "all" as const, requestId: action, reason: "Reviewed" };
+      mocks.read.mockResolvedValue({ source, revision: "a".repeat(32), projection: projectCollectionDistribution(source),
+        declaration: null, massDistribution: { "personal:p1": { "material:glass": 10_000_000 } } });
+      mocks.rpc.mockImplementation(async (name: string) => {
+        if (name.startsWith("list_")) return { data: [action], error: null };
+        if (name === "sync_environmental_goal_balance") return { data: { goals: [{ targets: {}, allocations: [allocation] }] }, error: null };
+        if (failure === "rejected read") throw new Error("offline");
+        if (failure === "database error") return { data: null, error: { code: "42501" } };
+        if (failure === "invalid response") return { data: { private: "secret" }, error: null };
+        if (failure === "missing reference") return { data: [], error: null };
+        const ref = { ...allocation, quantity: failure === "changed reference" ? 5_000_000 : allocation.quantity,
+          actionId: failure === "unknown action" ? org : action, createdAt: failure === "invalid date" ? "invalid" : "2026-01-01" };
+        return { data: failure === "duplicate reference" ? [ref, ref] : [ref], error: null };
+      });
+      const result = await syncGoalBalance({ kind: "personal" }, "member", command);
+      expect(result.goals[0].allocations[0]).toMatchObject({ ...allocation, massBreakdown: null, massQualification: null, science: null });
+      expect(result.availableMasses).toBeNull();
+      expect(JSON.stringify(result)).not.toContain("secret");
+      expect(mocks.rpc.mock.calls.filter(([name]) => name === "sync_environmental_goal_balance")).toHaveLength(1);
+    });
+
+  it("keeps zero allocations distinct from unknown breakdowns without a secondary read", async () => {
+    const allocation = { id: "00000000-0000-4000-8000-000000000003", metric: "wasteKg", quantity: 0 };
+    mocks.rpc.mockImplementation(async (name: string) => name.startsWith("list_")
+      ? { data: [], error: null } : { data: { goals: [{ targets: {}, allocations: [allocation] }] }, error: null });
+    const result = await syncGoalBalance({ kind: "personal" }, "member");
+    expect(result.goals[0].allocations[0]).toMatchObject({ quantity: 0, massBreakdown: null, science: null });
+    expect(mocks.rpc.mock.calls.map(([name]) => name)).toEqual(["list_my_collection_distribution_actions", "sync_environmental_goal_balance"]);
+  });
+
+  it("does not present a partial balance as a complete breakdown", async () => {
+    const allocation = { id: "00000000-0000-4000-8000-000000000003", metric: "wasteKg", quantity: 1_000_000 };
+    mocks.read.mockImplementation(async (id: string) => ({ source, revision: "a".repeat(32), projection: projectCollectionDistribution(source),
+      declaration: null, massDistribution: id === action ? { "personal:p1": { "material:glass": 10_000_000 } } : null }));
+    mocks.rpc.mockImplementation(async (name: string) => {
+      if (name.startsWith("list_")) return { data: [action, org], error: null };
+      if (name === "sync_environmental_goal_balance") return { data: { goals: [{ targets: {}, allocations: [allocation] }] }, error: null };
+      return { data: [{ ...allocation, actionId: action, createdAt: "2026-01-01" }], error: null };
+    });
+    const result = await syncGoalBalance({ kind: "personal" }, "member");
+    expect(result.availableMasses).toBeNull();
+    expect(result.goals[0].allocations[0]).toMatchObject({ massBreakdown: null, science: null });
+  });
+
+  it("preserves primary authorization and revision errors and reuses the same request on replay", async () => {
+    const command = { operation: "revoke" as const, goalId: org, allocationId: action, metric: "butts" as const,
+      quantity: 1, requestId: action, reason: "Correction" };
+    for (const [code, status] of [["42501", 403], ["PT409", 409]] as const) {
+      mocks.rpc.mockImplementation(async (name: string) => name.startsWith("list_")
+        ? { data: [], error: null } : { data: null, error: { code } });
+      await expect(syncGoalBalance({ kind: "personal" }, "member", command)).rejects.toMatchObject({ status });
+    }
+    mocks.rpc.mockClear();
+    mocks.rpc.mockImplementation(async (name: string) => name.startsWith("list_")
+      ? { data: [], error: null } : { data: { goals: [] }, error: null });
+    await syncGoalBalance({ kind: "personal" }, "member", command);
+    await syncGoalBalance({ kind: "personal" }, "member", command);
+    const writes = mocks.rpc.mock.calls.filter(([name]) => name === "sync_environmental_goal_balance");
+    expect(writes).toHaveLength(2);
+    expect(writes[0][1]).toEqual(writes[1][1]);
+    expect(writes[0][1].command.requestId).toBe(action);
+  });
+
   it("projects only matching allocation references and hides a concurrently changed breakdown", async () => {
     const allocationId = "00000000-0000-4000-8000-000000000003";
     const allocation = { id: allocationId, metric: "wasteKg", quantity: 6_000_000 };
@@ -34,12 +101,16 @@ describe("goal source synchronization", () => {
     mocks.rpc.mockImplementation(async (name: string) => {
       if (name.startsWith("list_")) return { data: [action], error: null };
       if (name === "read_environmental_goal_allocation_sources") return { data: [{ ...allocation,
-        quantity: referenceQuantity, actionId: action, createdAt: "2026-01-01" }], error: null };
-      return { data: { goals: [{ targets: {}, allocations: [allocation] }] }, error: null };
+        quantity: referenceQuantity, actionId: action, createdAt: "2026-01-01", privateOwner: "private-other" }], error: null };
+      return { data: { goals: [{ targets: { contract: "ai-environmental-goal-v2", scope: "operational", carbonKg: 50, waterLiters: null }, allocations: [allocation] }] }, error: null };
     });
     const result = await syncGoalBalance({ kind: "personal" }, "member");
     expect(result.availableMasses).toEqual({ "material:glass": 1_600_000, "material:plastic": 2_400_000 });
     expect(result.goals[0].allocations[0].massBreakdown).toEqual({ "material:glass": 2_400_000, "material:plastic": 3_600_000 });
+    expect(result.goals[0].footprintProgress).toMatchObject({ carbon: { target: 50, remaining: 50 }, water: null });
+    expect(result.massProjectionStatus).toBe("available");
+    expect(JSON.stringify(result)).not.toContain("private-other");
+    expect(mocks.rpc).toHaveBeenCalledWith("read_environmental_goal_allocation_sources", { k: "personal", owner_id: "member", actor: "member" });
     referenceQuantity = 5_000_000;
     const stale = await syncGoalBalance({ kind: "personal" }, "member");
     expect(stale.availableMasses).toBeNull();
