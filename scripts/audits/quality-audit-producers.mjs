@@ -20,6 +20,8 @@ import { isUiSourcePath, buildUiDensityReport } from "./ui-density.mjs";
 import { isCanonicalSourcePath } from "../checks/check-maintainability.mjs";
 import { isScannable } from "../checks/check-type-safety.mjs";
 import { isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
+import { isCompleteQualityMeasurement, qualityMeasurementStatus } from "./quality-audit-catalog.mjs";
+import { summarizeMutationReport } from "../checks/mutation-policy.mjs";
 
 function git(root, args) {
   return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, env: trustedCommandEnvironment(), stdio: ["ignore", "pipe", "pipe"] });
@@ -197,7 +199,18 @@ export function exactQualityEvidence(root, file, sha, { mutation = false } = {})
   if (mutation && (report.provenance !== "EXACT_CANDIDATE" || report.candidateSha !== sha || !["DYNAMIC_CANDIDATE", "WORKTREE"].includes(report.candidateScope))) {
     return { measurementStatus: "NOT_MEASURED", reason: "MUTATION_PROVENANCE_UNVERIFIED" };
   }
-  if (!mutation && (!Number.isInteger(report.schemaVersion) || !report.domains || typeof report.domains !== "object")) {
+  if (mutation) {
+    let summary;
+    try { summary = summarizeMutationReport(report); }
+    catch { return { measurementStatus: "NOT_MEASURED", reason: "MUTATION_REPORT_MALFORMED", sourceSha }; }
+    if (!summary.total) return { measurementStatus: "NOT_MEASURED", reason: "MUTATION_REPORT_EMPTY", sourceSha };
+    return { measurementStatus: summary.counts.error ? "PARTIAL" : "MEASURED", sourceSha, report, summary,
+      ...(summary.counts.error ? { reason: "MUTATION_RESULTS_INCOMPLETE" } : {}) };
+  }
+  if (report.sourceSha !== sha || !Number.isInteger(report.schemaVersion) || report.schemaVersion < 1 || !report.domains
+    || typeof report.domains !== "object" || Array.isArray(report.domains) || !Object.keys(report.domains).length
+    || Object.values(report.domains).some((domain) => !domain || typeof domain !== "object"
+      || ["runtimeFiles", "testFiles", "runtimeFilesWithDirectTest", "runtimeFilesWithoutDirectTest"].some((key) => !Number.isInteger(domain[key]) || domain[key] < 0))) {
     return { measurementStatus: "NOT_MEASURED", reason: "MODULE_METRICS_MALFORMED" };
   }
   return { measurementStatus: "MEASURED", sourceSha, report };
@@ -304,7 +317,7 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
         root, auditedSha, scope: ["web", "mobile"].includes(options.scope) ? options.scope : "all",
         moduleMetrics: modules.measurementStatus === "MEASURED" ? modules.report : null,
         mutation: mutation.measurementStatus === "MEASURED"
-          ? { state: "PRESENT", sourceSha: mutation.sourceSha, summary: mutation.report.summary ?? null }
+          ? { state: "PRESENT", sourceSha: mutation.sourceSha, summary: mutation.summary }
           : { state: "NOT_MEASURED", reason: mutation.reason ?? mutation.measurementStatus },
       });
     }
@@ -316,7 +329,9 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
     }
     if (id === "quality-integrity") {
       const dependencies = ["scope-integrity", "documentation-governance"].map((name) => ({ name, status: dependency(name).status ?? "NOT_MEASURED" }));
-      return { status: dependencies.some((entry) => entry.status === "FAIL") ? "FAIL" : "PASS", measurementStatus: dependencies.every((entry) => entry.status === "PASS") ? "MEASURED" : "PARTIAL", dependencies };
+      const measured = dependencies.every(({ name }) => isCompleteQualityMeasurement(qualityMeasurementStatus(dependency(name))));
+      return report([], { measurementStatus: measured ? "MEASURED" : "PARTIAL", status: dependencies.some((entry) => entry.status === "FAIL") ? "FAIL"
+        : dependencies.some((entry) => entry.status === "PASS_WITH_GRACE") ? "PASS_WITH_GRACE" : "PASS", dependencies });
     }
     if (id === "debt-prioritization") {
       const findings = ["hotspots", "testability", "maintainability"].flatMap((name) => (dependency(name).findings ?? []).map((finding) => ({ ...finding, source: name })));
@@ -324,7 +339,9 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
     }
     if (id === "documentation-maintainability") {
       const runner = documentationRunner ?? (await import("./documentation-maintainability.mjs")).buildDocumentationMaintainabilityReport;
-      return runner({ root, auditedSha, runId, repositoryViewFactory: getView });
+      const result = await runner({ root, auditedSha, runId, repositoryViewFactory: getView });
+      return { ...result, measurementStatus: result?.status === "PASS" && Array.isArray(result.documents) && Array.isArray(result.ranking)
+        ? "MEASURED" : "NOT_MEASURED" };
     }
     return legacy(id, { results, options, selection: getSelection, graph: () => dependency("import-graph")?.graph });
   };
@@ -333,11 +350,14 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
 function producerFindings(id, result) {
   if (Array.isArray(result.findings)) return result.findings;
   if (id === "dead-code") return result.currentFindings ?? [];
-  if (id === "complexity") return result.result?.failures ?? [];
-  if (id === "top-heavy") return ["newHardOffenders", "ratchetViolations", "newReviewOffenders", "reviewRatchetViolations", "improvedReviewRegressions"]
+  if (id === "complexity") return ["failures", "reviews", "improvements", "stale"]
+    .flatMap((rule) => (result.result?.[rule] ?? []).map((row) => ({ ...row, rule })));
+  if (id === "top-heavy") return ["newHardOffenders", "ratchetViolations", "newReviewOffenders", "reviewRatchetViolations", "improvedReviewRegressions", "staleBaselineEntries", "staleReviewBaselineEntries"]
     .flatMap((rule) => (result.evaluation?.[rule] ?? []).map((row) => ({ ...row, rule })));
   if (id === "cycles") return result.cycleObjects ?? [];
   if (id === "structure") return result.foldersRequiringReview ?? [];
+  if (id === "ui-density") return (result.files ?? []).flatMap((file) => (file.components ?? []).flatMap((component) => component.signals ?? []));
+  if (id === "coverage") return result.warnings ?? [];
   if (id === "documentation-maintainability") return (result.documents ?? []).filter((doc) => ["REVIEW_REQUIRED", "ARCHITECTURE_REVIEW"].includes(doc.level)).map((doc) => ({ file: doc.path, rule: "DOCUMENTATION_MAINTAINABILITY", level: doc.level }));
   if (id === "duplication") return (result.results ?? []).flatMap((entry) => (entry.occurrences ?? []).map((occurrence) => ({ ...occurrence, scope: entry.scopeName })));
   return [];
@@ -347,16 +367,20 @@ export function consolidateQualityResults(results, requested, selection = null) 
   const findings = new Map();
   const producers = [];
   for (const [id, result] of results) {
-    const measurementStatus = result.measurementStatus ?? (result.status === "FAIL" && result.error ? "NOT_MEASURED" : "MEASURED");
+    const measurementStatus = qualityMeasurementStatus(result);
     const executionStatus = result.executionStatus ?? "PASS";
-    producers.push({ id, executionStatus, measurementStatus, policyStatus: result.status ?? "NOT_APPLICABLE", durationMs: result.durationMs, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null, ...(result.error ? { error: result.error } : {}) });
+    producers.push({ id, executionStatus, measurementStatus, policyStatus: result.status ?? "NOT_APPLICABLE", durationMs: result.durationMs, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null,
+      ...(result.incompleteDependencies?.length ? { incompleteDependencies: result.incompleteDependencies } : {}),
+      ...(result.diagnostics?.length ? { diagnostics: result.diagnostics } : {}), ...(result.error ? { error: result.error } : {}) });
     for (const raw of producerFindings(id, result)) {
       const finding = typeof raw === "string" ? { message: raw } : raw;
-      const file = finding.file ?? finding.path ?? finding.fileB ?? null;
-      if (selection?.targeted && file && !selection.files.includes(file)) continue;
+      const file = finding.file ?? finding.path ?? finding.fileB ?? finding.occurrenceA?.path ?? null;
+      const relatedFiles = [file, ...(finding.files ?? finding.paths ?? []), finding.occurrenceB?.path].filter(Boolean);
+      if (selection?.targeted && relatedFiles.length && !relatedFiles.some((path) => selection.files.includes(path))) continue;
       const cause = finding.fingerprint ?? finding.hash ?? finding.rule ?? finding.code ?? null;
       const location = finding.line ?? finding.startLine ?? null;
-      const key = file && cause ? JSON.stringify([file, cause, location]) : JSON.stringify([id, finding]);
+      const details = Object.fromEntries(Object.entries(finding).filter(([key]) => !["file", "path", "fileB", "fingerprint", "hash", "rule", "code", "line", "startLine"].includes(key)));
+      const key = file && cause ? JSON.stringify([file, cause, location, details]) : JSON.stringify([id, finding]);
       const previous = findings.get(key);
       if (previous && !previous.sources.includes(id)) previous.sources.push(id);
       else if (previous) continue;
@@ -366,9 +390,9 @@ export function consolidateQualityResults(results, requested, selection = null) 
   const relevant = producers.filter((entry) => requested.includes(entry.id));
   const missing = requested.filter((id) => !results.has(id));
   return {
-    completeness: missing.length === 0 && relevant.every((entry) => ["MEASURED", "MEASURED_NOT_RATCHETED", "EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(entry.measurementStatus)) ? "COMPLETE" : "PARTIAL",
+    completeness: missing.length === 0 && relevant.every((entry) => entry.executionStatus !== "FAIL" && isCompleteQualityMeasurement(entry.measurementStatus)) ? "COMPLETE" : "PARTIAL",
     executionStatus: producers.some((entry) => entry.executionStatus === "FAIL") ? "FAIL" : "PASS",
-    policyStatus: relevant.some((entry) => entry.policyStatus === "FAIL") ? "FAIL" : missing.length || relevant.some((entry) => ["NOT_MEASURED", "STALE", "PARTIAL", "MEASUREMENT_FAILED"].includes(entry.measurementStatus)) ? "NOT_MEASURED" : relevant.some((entry) => entry.policyStatus === "PASS_WITH_GRACE") ? "PASS_WITH_GRACE" : "PASS",
+    policyStatus: relevant.some((entry) => entry.policyStatus === "FAIL") ? "FAIL" : missing.length || relevant.some((entry) => !isCompleteQualityMeasurement(entry.measurementStatus)) ? "NOT_MEASURED" : relevant.some((entry) => entry.policyStatus === "PASS_WITH_GRACE") ? "PASS_WITH_GRACE" : "PASS",
     producers,
     findings: [...findings.values()],
   };

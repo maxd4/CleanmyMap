@@ -788,13 +788,16 @@ export async function executeAudit(
   return normalizeAuditExecution(audit, await executor());
 }
 
-function classifyEvidence({ readProvenance, status }) {
+function classifyEvidence({ readProvenance, status, measurementStatus, error }) {
   if (status === "SKIPPED_BY_POLICY") {
     return { readProvenance: "NOT_RUN", resultClass: "SKIPPED_BY_POLICY" };
   }
+  if (error || ["MEASUREMENT_FAILED", "NOT_MEASURED", "STALE"].includes(measurementStatus) || status === "NOT_MEASURED") {
+    return { readProvenance, resultClass: "NOT_MEASURED" };
+  }
   return {
     readProvenance,
-    resultClass: status === "FAIL" ? "FAILURE" : "MEASURED",
+    resultClass: status === "FAIL" ? "FAILURE" : ["PARTIAL", "MIXED", "MEASURED_WITH_LIMITS"].includes(measurementStatus) ? "PARTIAL" : "MEASURED",
   };
 }
 
@@ -923,7 +926,7 @@ function writeAuditManifests({ root, auditedHead, runId, generatedAt, results, f
     const phase = `write:${entry.audit}`;
     const finishMemoryPhase = beginQualityAuditMemoryPhase(phase);
     const readProvenance = entry.result?.readProvenance ?? "WORKTREE_LIVE";
-    const evidence = classifyEvidence({ readProvenance, status: entry.status });
+    const evidence = classifyEvidence({ readProvenance, status: entry.status, measurementStatus: entry.result?.measurementStatus, error: entry.result?.error });
     const paths = createAuditPaths({ root, auditedHead, audit: entry.audit, runId });
     const manifest = {
       schemaVersion: 1,
@@ -989,7 +992,8 @@ function writeAggregateArtifacts({ root, auditedHead, runId, generatedAt, manife
   const paths = createAuditPaths({ root, auditedHead, audit: "all", runId });
   const aggregateEvidence = {
     readProvenance: manifests.every((entry) => entry.readProvenance === "COMMITTED_SNAPSHOT") ? "COMMITTED_SNAPSHOT" : "MIXED",
-    resultClass: overallStatus === "FAIL" ? "FAILURE" : overallStatus === "SKIPPED_BY_POLICY" ? "SKIPPED_BY_POLICY" : "MEASURED",
+    resultClass: orchestration && orchestration.completeness !== "COMPLETE" ? "PARTIAL"
+      : overallStatus === "FAIL" ? "FAILURE" : overallStatus === "SKIPPED_BY_POLICY" ? "SKIPPED_BY_POLICY" : "MEASURED",
   };
   const manifest = {
     schemaVersion: 1,
@@ -1096,7 +1100,9 @@ export async function runQualityAudit(mode, {
       results.length = 0;
     }
     const evaluatedManifests = mode === "all" ? manifests.filter((entry) => QUALITY_GATE_AUDITS.includes(entry.audit)) : manifests;
-    const overallStatus = summarizeAuditStatus(evaluatedManifests);
+    const overallStatus = orchestration
+      ? orchestration.executionStatus === "FAIL" ? "FAIL" : orchestration.policyStatus
+      : summarizeAuditStatus(evaluatedManifests);
     const overallAttention = manifests.some((entry) => entry.attentionRequired);
     let allPaths = null;
     let projectionPaths = null;
@@ -1234,7 +1240,8 @@ export async function runQualityProfile(mode, {
     });
     const status = result.error ? "FAIL" : statusForAudit(id, result);
     const measurementStatus = result.measurementStatus
-      ?? (result.status === "SKIPPED_BY_POLICY" ? "NOT_MEASURED" : result.error ? "NOT_MEASURED" : "MEASURED");
+      ?? (!result.error && (["PASS", "FAIL", "WARN", "PASS_WITH_GRACE"].includes(result.status)
+        || ["PASS", "FAIL_NEW_CYCLE", "FAIL_STALE_BASELINE"].includes(result.gateStatus)) ? "MEASURED" : "NOT_MEASURED");
     const normalizedMeasurement = measurementStatus === "MIXED" ? "PARTIAL"
       : measurementStatus === "MEASUREMENT_FAILED" ? "NOT_MEASURED"
         : measurementStatus === "MEASURED_NOT_RATCHETED" ? "MEASURED" : measurementStatus;
@@ -1325,6 +1332,11 @@ export function formatQualityAuditCliResult(result) {
   return lines;
 }
 
+export function qualityAuditExitCode(result, { strict = false } = {}) {
+  return result.status === "FAIL" || result.projectionStatus === "FAIL"
+    || (strict && result.orchestration?.completeness !== "COMPLETE") ? 1 : 0;
+}
+
 let profileCliHandled = false;
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   const args = process.argv.slice(2);
@@ -1342,7 +1354,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
       const result = await runQualityProfile(mode, { options: selectors });
       if (selectors.json) process.stdout.write(`${JSON.stringify(serialize(result))}\n`);
       else for (const line of formatQualityAuditCliResult(result)) console.log(line);
-      if (result.status === "FAIL" || result.projectionStatus === "FAIL" || (selectors.strict && result.orchestration?.completeness !== "COMPLETE")) process.exitCode = 1;
+      process.exitCode = qualityAuditExitCode(result, { strict: selectors.strict });
     } catch (error) {
       console.error(error instanceof Error ? error.message : String(error));
       process.exitCode = 1;

@@ -103,6 +103,21 @@ incompatible ou périmée reste `NOT_MEASURED`, `PARTIAL` ou `STALE`. Une exclus
 porte sa justification. `--strict` retourne un code non nul si la complétude
 n'est pas acquise.
 
+Une dépendance manquante, périmée ou partielle limite la mesure de ses
+consommateurs. Une exclusion sans raison reste `NOT_MEASURED`. Les erreurs
+d'exécution et les échecs de politique restent distincts. Hors `--strict`, un
+résultat incomplet sans échec de politique ou d'exécution peut sortir avec le
+code zéro. Le rapport conserve alors `PARTIAL` et `NOT_MEASURED` pour le verdict
+de politique lorsqu'aucun échec de politique n'a été constaté. En mode strict,
+ce même résultat sort avec un code non nul. Les manifestes distinguent aussi
+`PARTIAL` et `NOT_MEASURED` d'une mesure valide.
+
+Les métriques de modules exigent le SHA source et des compteurs de domaines
+exploitables. La mutation exige une provenance de candidat exacte et un rapport
+de mutants exploitable. Des résultats de mutants incomplets restent `PARTIAL`.
+Les signaux UI, avertissements de couverture et anomalies des producteurs sont
+conservés dans la consolidation avec leur provenance.
+
 Le moteur résout les dépendances avant les consommateurs et exécute chaque
 producteur une fois par run. Le rapport distingue complétude, résultat des
 politiques et succès d'exécution. Il conserve les sources des findings

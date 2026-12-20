@@ -85,16 +85,31 @@ export function planQualityAudit(profile, { catalog = QUALITY_CATALOG, scope = "
   return { profile, requested, ordered };
 }
 
+export function qualityMeasurementStatus(result) {
+  if (!result || result.error || result.executionStatus === "FAIL" || ["NOT_MEASURED", "SKIPPED_BY_POLICY"].includes(result.status)) return "NOT_MEASURED";
+  const status = result.measurementStatus;
+  if (["EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(status) && !result.reason) return "NOT_MEASURED";
+  if (["MEASURED", "MEASURED_NOT_RATCHETED", "EXCLUDED_JUSTIFIED", "NOT_APPLICABLE", "STALE", "PARTIAL", "NOT_MEASURED"].includes(status)) return status;
+  if (["MIXED", "MEASURED_WITH_LIMITS"].includes(status)) return "PARTIAL";
+  return "NOT_MEASURED";
+}
+
+export function isCompleteQualityMeasurement(status) {
+  return ["MEASURED", "MEASURED_NOT_RATCHETED", "EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(status);
+}
+
 export async function executeQualityPlan(plan, execute, context = {}) {
   const results = new Map();
   for (const producer of plan.ordered) {
     const started = performance.now();
     let result;
     const unavailable = producer.dependencies.filter((id) => !results.has(id) || results.get(id).executionStatus === "FAIL");
+    const emptySelection = producer.dependencies.some((id) => results.get(id)?.reason === "EMPTY_SELECTION");
     if (!producer.applicable) result = { measurementStatus: "EXCLUDED_JUSTIFIED", reason: "OUTSIDE_PRODUCER_SCOPE" };
     else if (unavailable.length) result = { executionStatus: "FAIL", measurementStatus: "NOT_MEASURED", error: `Dependency failed: ${unavailable.join(", ")}` };
+    else if (emptySelection) result = { measurementStatus: "EXCLUDED_JUSTIFIED", reason: "EMPTY_SELECTION" };
     else if (producer.dependencies.some((id) => results.get(id).measurementStatus === "EXCLUDED_JUSTIFIED" && !producer.optionalDependencies?.includes(id))) {
-      result = { measurementStatus: "EXCLUDED_JUSTIFIED", reason: "DEPENDENCY_OUTSIDE_PRODUCER_SCOPE" };
+      result = { measurementStatus: "NOT_MEASURED", reason: "REQUIRED_DEPENDENCY_EXCLUDED" };
     }
     else {
       try {
@@ -104,8 +119,19 @@ export async function executeQualityPlan(plan, execute, context = {}) {
         result = { status: "FAIL", executionStatus: "FAIL", measurementStatus: "NOT_MEASURED", error: error?.message ?? String(error) };
       }
     }
-    const executionStatus = result.executionStatus ?? (result.error ? "FAIL" : "PASS");
-    results.set(producer.id, { ...result, executionStatus, durationMs: Math.round(performance.now() - started) });
+    const executionStatus = result.error ? "FAIL" : result.executionStatus ?? "PASS";
+    let measurementStatus = qualityMeasurementStatus(result);
+    const incompleteDependencies = producer.dependencies.flatMap((id) => {
+      const dependency = results.get(id);
+      if (!dependency || isCompleteQualityMeasurement(dependency.measurementStatus)
+        && (dependency.measurementStatus !== "EXCLUDED_JUSTIFIED" || producer.optionalDependencies?.includes(id))) return [];
+      return [{ id, measurementStatus: dependency.measurementStatus }];
+    });
+    if (incompleteDependencies.length && isCompleteQualityMeasurement(measurementStatus) && measurementStatus !== "EXCLUDED_JUSTIFIED") {
+      measurementStatus = "PARTIAL";
+    }
+    results.set(producer.id, { ...result, measurementStatus, executionStatus,
+      ...(incompleteDependencies.length ? { incompleteDependencies } : {}), durationMs: Math.round(performance.now() - started) });
   }
   return results;
 }

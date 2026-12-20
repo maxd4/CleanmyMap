@@ -166,6 +166,8 @@ test("stale and unattributed evidence never become measured", () => {
     fs.writeFileSync(path.join(root, file), JSON.stringify({ sourceSha: sha, candidateSha: sha, provenance: "WORKTREE_LIVE_NOT_ATTRIBUTABLE" }));
     assert.equal(exactQualityEvidence(root, file, sha, { mutation: true }).measurementStatus, "NOT_MEASURED");
     fs.writeFileSync(path.join(root, file), JSON.stringify({ sourceSha: sha, schemaVersion: 1, domains: {} }));
+    assert.equal(exactQualityEvidence(root, file, sha).measurementStatus, "NOT_MEASURED");
+    fs.writeFileSync(path.join(root, file), JSON.stringify({ sourceSha: sha, schemaVersion: 1, domains: { example: { runtimeFiles: 1, testFiles: 1, runtimeFilesWithDirectTest: 1, runtimeFilesWithoutDirectTest: 0 } } }));
     assert.equal(exactQualityEvidence(root, file, sha).measurementStatus, "MEASURED");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
