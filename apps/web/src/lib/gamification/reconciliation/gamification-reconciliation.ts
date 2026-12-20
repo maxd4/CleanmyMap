@@ -285,6 +285,7 @@ export async function reconcileUserGamification(
     reasonCategory?: GamificationReconciliationReasonCategory;
     reconcileTerritorialLegends?: boolean;
     rebuildV3?: boolean;
+    beforeApply?: (plan: GamificationReconciliationPlan) => Promise<boolean | void>;
   } = {},
 ): Promise<GamificationReconciliationResult> {
   const rules = options.rules ?? GAMIFICATION_RULES_V1;
@@ -312,6 +313,15 @@ export async function reconcileUserGamification(
       Object.entries(profileUpdate).some(([key, value]) => profileBefore[key as keyof typeof profileBefore] !== value);
 
     try {
+      if (await options.beforeApply?.(plan) === false) {
+        return {
+          inserted: 0, updated: 0, removed: 0,
+          preservedLegacy: plan.legacyEventCountPreserved,
+          expectedEvents: plan.finalProjection.currentRebuilt.length,
+          expectedBadges: plan.finalProjection.badges,
+          plan, receipt: null, dailyCelebrationPending: false,
+        };
+      }
       const applied = await applyReconciliationTransaction(
         supabase,
         userId,

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   buildGamificationReconciliationPlan,
+  type GamificationReconciliationProfile,
   type PersistedGamificationEvent,
 } from "./gamification-reconciliation-plan";
 import { buildGamificationReconciliationReceipt } from "./gamification-reconciliation-receipt";
 import { buildGamificationProfileUpdate } from "./gamification-reconciliation";
+import { parseGamificationReconcileArgs, runGamificationReconcile } from "./gamification-reconcile-runner";
 import {
   computeExpectedGamificationState,
   type GamificationFacts,
@@ -433,4 +435,62 @@ describe("gamification reconciliation plan", () => {
     expect(plan.legacyEventCountPreserved).toBe(1);
     expect(plan.xpExpected).toBe(6);
   });
+});
+
+it("recovers a V3 audit using the real projected and persisted ledger shapes", async () => {
+  const facts = canonicalV3Facts();
+  const expected = computeExpectedGamificationState("user-1", facts, GAMIFICATION_RULES_V1);
+  let rows: PersistedGamificationEvent[] = [];
+  let profile: GamificationReconciliationProfile = {
+    xp_total: 0, xp_pending: 0, xp_validated: 0, current_level: 1, potential_level: 1,
+    current_applied_rules_revision: null,
+  };
+  const build = () => buildGamificationReconciliationPlan({
+    userId: "user-1", rules: GAMIFICATION_RULES_V1, expected, persisted: rows, profile, rebuildV3: facts,
+  });
+  let saved: Parameters<Parameters<typeof runGamificationReconcile>[1]["writeCheckpoint"]>[0] | undefined;
+  let writes = 0;
+  let failAudit = true;
+  const deps: Parameters<typeof runGamificationReconcile>[1] = {
+    rulesVersion: GAMIFICATION_RULES_V1.version,
+    previewUser: async () => build(),
+    applyUser: async (_id, beforeApply) => {
+      const plan = build();
+      if (await beforeApply?.(plan) !== false) {
+        writes += 1;
+        rows = expected.events.map((event, index) => ({
+          id: index + 1, event_type: event.eventType as PersistedGamificationEvent["event_type"],
+          source_table: event.sourceTable, source_id: event.sourceId, status_phase: event.statusPhase,
+          weight: event.weight, xp_base: event.xpBase, xp_awarded: event.xpAwarded,
+          occurred_on: event.occurredOn, metadata: event.metadata,
+        }));
+        const update = buildGamificationProfileUpdate(plan);
+        const required = (key: string) => {
+          const value = update[key];
+          if (value === undefined) throw new Error(`Missing profile field ${key}`);
+          return value;
+        };
+        profile = { xp_total: required("xp_total"), xp_pending: required("xp_pending"), xp_validated: required("xp_validated"),
+          current_level: required("current_level"), potential_level: required("potential_level"),
+          current_applied_rules_revision: required("current_applied_rules_revision") };
+      }
+      return { plan };
+    },
+    listUsers: async ({ afterUserId }) => afterUserId ? [] : ["user-1"],
+    writeCheckpoint: async (checkpoint) => { saved = structuredClone(checkpoint); },
+    auditApply: async () => {
+      if (failAudit) { failAudit = false; throw new Error("audit unavailable"); }
+    },
+  };
+  const args = parseGamificationReconcileArgs(["--all", "--apply", "--rebuild-v3", "--confirm-global-rebuild",
+    "--approval", "fixture", "--backup-run", "123", "--approved-report", "fixture.json", "--report-sha256", "a".repeat(64)]);
+  await expect(runGamificationReconcile(args, deps)).rejects.toThrow("audit unavailable");
+  const readCheckpoint = () => saved;
+  const checkpoint = readCheckpoint();
+  if (!checkpoint) throw new Error("Missing checkpoint");
+  const initialDelta = checkpoint.pending?.summary.xpDelta;
+  const resumed = await runGamificationReconcile(args, deps, checkpoint);
+  expect(writes).toBe(1);
+  expect(resumed.aggregate.xpAddedTotal).toBe(initialDelta);
+  expect(resumed.aggregate.accountsInspected).toBe(1);
 });

@@ -186,9 +186,19 @@ Le plan de diff en lecture est porté par
 
 Le dry-run ne fait aucune écriture. L'apply réutilise le reconciler CURRENT,
 journalise l'opération technique et conserve un checkpoint local ignoré par
-Git pour permettre la reprise. Le runner et le plan sont testés sans accès
-réseau ; aucune exécution globale de production ne fait partie de la suite
-locale.
+Git pour permettre la reprise. Le checkpoint v2 conserve, avant l'écriture
+du registre, le résumé du plan et les empreintes des états avant et après.
+Le curseur et l'agrégat avancent ensemble après l'audit. Si une confirmation
+est perdue, la reprise vérifie l'état du registre et du profil avant de réutiliser
+le delta initial. Un état divergent entraîne un refus de reprise. L'audit
+réutilise son identifiant d'opération et vérifie le contenu déjà enregistré.
+Les erreurs de tentative restent dans l'historique du checkpoint et sont
+distinctes des erreurs de prévisualisation non résolues. Les checkpoints v1
+sont refusés car leur agrégat peut déjà inclure le compte du curseur suivant.
+Conserver ces fichiers pour examen avant toute nouvelle reconstruction.
+Le reçu scientifique existant est conservé pendant la reprise de sa finalisation.
+Le runner et le plan sont testés sans accès réseau ; aucune exécution globale
+de production ne fait partie de la suite locale.
 
 ## Frontières
 

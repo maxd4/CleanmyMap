@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { GamificationReconciliationPlan } from "./gamification-reconciliation-plan";
 import type { GamificationReconciliationReceipt } from "./gamification-reconciliation-receipt";
 
@@ -37,8 +38,26 @@ export type GamificationReconcileAggregate = {
   v3Expected?: { xp: number; levels: Record<string, number>; badges: number; grades: number; protectedRows: number };
 };
 
+type PlanSummary = Pick<GamificationReconciliationPlan,
+  "userId" | "rulesVersionBefore" | "rulesVersionAfter" | "rulesRevisionBefore" |
+  "rulesRevisionAfter" | "xpBefore" | "xpExpected" | "xpDelta" | "badgesAdded" |
+  "badgesRemoved" | "milestonesAdded" | "milestonesRemoved" | "scientificImpact" | "v3Projection"
+> & {
+  eventsToAdd: { length: number };
+  eventsToUpdate: { length: number };
+  eventsToRemove: { length: number };
+};
+
+type PendingUser = {
+  userId: string;
+  summary: PlanSummary;
+  before: string;
+  after: string;
+  receipt?: GamificationReconciliationReceipt;
+};
+
 type GamificationReconcileCheckpoint = {
-  version: 1;
+  version: 2;
   runId: string;
   mode: "apply-all";
   rulesVersion: string;
@@ -47,6 +66,8 @@ type GamificationReconcileCheckpoint = {
   batchSize: number;
   lastUserId: string | null;
   aggregate: GamificationReconcileAggregate;
+  pending?: PendingUser;
+  attemptErrors: Array<{ userId: string; message: string }>;
   status: "running" | "paused" | "completed";
   updatedAt: string;
 };
@@ -62,14 +83,20 @@ type GamificationReconcileUserResult = {
 export type GamificationReconcileDependencies = {
   rulesVersion: string;
   previewUser: (userId: string) => Promise<GamificationReconciliationPlan>;
-  applyUser: (userId: string) => Promise<GamificationReconcileUserResult>;
+  applyUser: (
+    userId: string,
+    beforeApply?: (plan: GamificationReconciliationPlan, receipt?: GamificationReconciliationReceipt) => Promise<boolean | void>,
+    recoveryReceipt?: GamificationReconciliationReceipt,
+    resumeSourceFingerprint?: string,
+    resuming?: boolean,
+  ) => Promise<GamificationReconcileUserResult>;
   onUserPlan?: (plan: GamificationReconciliationPlan) => void | Promise<void>;
   listUsers: (params: { afterUserId: string | null; limit: number }) => Promise<string[]>;
   writeCheckpoint: (checkpoint: GamificationReconcileCheckpoint) => Promise<void>;
   auditApply: (params: {
     runId: string;
     userId: string;
-    plan: GamificationReconciliationPlan;
+    plan: PlanSummary;
   }) => Promise<void>;
   now?: () => string;
 };
@@ -91,7 +118,7 @@ export function emptyGamificationReconcileAggregate(): GamificationReconcileAggr
   };
 }
 
-function hasLedgerChanges(plan: GamificationReconciliationPlan): boolean {
+function hasLedgerChanges(plan: PlanSummary): boolean {
   return plan.rulesRevisionBefore !== plan.rulesRevisionAfter ||
     plan.xpDelta !== 0 ||
     plan.eventsToAdd.length > 0 ||
@@ -103,19 +130,26 @@ function hasLedgerChanges(plan: GamificationReconciliationPlan): boolean {
     plan.milestonesRemoved.length > 0;
 }
 
-function hasScientificImpactChanges(plan: GamificationReconciliationPlan): boolean {
+function hasScientificImpactChanges(plan: PlanSummary): boolean {
   return (plan.scientificImpact?.eventsToAdd ?? 0) > 0 ||
     (plan.scientificImpact?.eventsToUpdate ?? 0) > 0 ||
     (plan.scientificImpact?.eventsToRemove ?? 0) > 0;
 }
 
-function hasChanges(plan: GamificationReconciliationPlan): boolean {
+function hasChanges(plan: PlanSummary): boolean {
   return hasLedgerChanges(plan) || hasScientificImpactChanges(plan);
+}
+
+function hasPendingLedgerWrites(plan: GamificationReconciliationPlan): boolean {
+  return plan.rulesRevisionBefore !== plan.rulesRevisionAfter ||
+    plan.eventsToAdd.length > 0 || plan.eventsToUpdate.length > 0 || plan.eventsToRemove.length > 0 ||
+    plan.badgesAdded.length > 0 || plan.badgesRemoved.length > 0 ||
+    plan.milestonesAdded.length > 0 || plan.milestonesRemoved.length > 0;
 }
 
 function addPlanToAggregate(
   aggregate: GamificationReconcileAggregate,
-  plan: GamificationReconciliationPlan,
+  plan: PlanSummary,
 ): void {
   aggregate.accountsInspected += 1;
   if (hasChanges(plan)) aggregate.accountsModified += 1;
@@ -148,6 +182,46 @@ function cloneAggregate(aggregate: GamificationReconcileAggregate): Gamification
     errors: aggregate.errors.map((error) => ({ ...error })),
     ...(aggregate.v3Expected ? { v3Expected: { ...aggregate.v3Expected, levels: { ...aggregate.v3Expected.levels } } } : {}),
   };
+}
+
+function summarizePlan(plan: GamificationReconciliationPlan): PlanSummary {
+  return {
+    userId: plan.userId,
+    rulesVersionBefore: plan.rulesVersionBefore, rulesVersionAfter: plan.rulesVersionAfter,
+    rulesRevisionBefore: plan.rulesRevisionBefore, rulesRevisionAfter: plan.rulesRevisionAfter,
+    xpBefore: plan.xpBefore, xpExpected: plan.xpExpected, xpDelta: plan.xpDelta,
+    eventsToAdd: { length: plan.eventsToAdd.length },
+    eventsToUpdate: { length: plan.eventsToUpdate.length },
+    eventsToRemove: { length: plan.eventsToRemove.length },
+    badgesAdded: [...plan.badgesAdded], badgesRemoved: [...plan.badgesRemoved],
+    milestonesAdded: [...plan.milestonesAdded], milestonesRemoved: [...plan.milestonesRemoved],
+    ...(plan.scientificImpact ? { scientificImpact: { ...plan.scientificImpact } } : {}),
+    ...(plan.v3Projection ? { v3Projection: { ...plan.v3Projection } } : {}),
+  };
+}
+
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, item: unknown) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0))
+      : item);
+}
+
+function stateFingerprint(plan: GamificationReconciliationPlan, side: "before" | "after"): string {
+  const events = (side === "before" ? plan.finalProjection.eventsBefore : plan.finalProjection.eventsAfter)
+    .map(({ logicalId, sourceTable, sourceId, eventType, xpAwarded, statusPhase, occurredOn, metadata }) =>
+      canonicalJson({ logicalId, sourceTable, sourceId, eventType, xpAwarded, statusPhase, occurredOn, metadata }))
+    .sort();
+  return createHash("sha256").update(canonicalJson({
+    events,
+    revision: side === "before" ? plan.rulesRevisionBefore : plan.rulesRevisionAfter,
+    level: side === "before" ? plan.levelBefore : plan.levelAfter,
+  })).digest("hex");
+}
+
+function pendingUser(plan: GamificationReconciliationPlan): PendingUser {
+  return { userId: plan.userId, summary: summarizePlan(plan),
+    before: stateFingerprint(plan, "before"), after: stateFingerprint(plan, "after") };
 }
 
 /** Public output contains only counts and fixed diagnostic categories. */
@@ -270,10 +344,11 @@ async function writeRunnerCheckpoint(
   aggregate: GamificationReconcileAggregate,
   status: GamificationReconcileCheckpoint["status"],
   now: () => string,
+  state: { pending?: PendingUser; attemptErrors: GamificationReconcileCheckpoint["attemptErrors"] },
 ): Promise<void> {
   if (args.mode !== "apply") return;
   await dependencies.writeCheckpoint({
-    version: 1,
+    version: 2,
     runId,
     mode: "apply-all",
     rulesVersion: dependencies.rulesVersion,
@@ -282,6 +357,8 @@ async function writeRunnerCheckpoint(
     batchSize: args.batchSize,
     lastUserId,
     aggregate: cloneAggregate(aggregate),
+    ...(state.pending ? { pending: state.pending } : {}),
+    attemptErrors: [...state.attemptErrors],
     status,
     updatedAt: now(),
   });
@@ -295,25 +372,71 @@ async function processUser(
   aggregate: GamificationReconcileAggregate,
   lastUserId: string | null,
   now: () => string,
+  state: { pending?: PendingUser; attemptErrors: GamificationReconcileCheckpoint["attemptErrors"] },
 ): Promise<string> {
+  let finalizing = false;
   try {
-    const result = args.mode === "dry-run"
-      ? { plan: await dependencies.previewUser(userId) }
-      : await dependencies.applyUser(userId);
-    await dependencies.onUserPlan?.(result.plan);
-    addPlanToAggregate(aggregate, result.plan);
-    if (args.mode === "apply") {
-      await dependencies.auditApply({ runId, userId, plan: result.plan });
+    if (args.mode === "dry-run") {
+      const plan = await dependencies.previewUser(userId);
+      await dependencies.onUserPlan?.(plan);
+      addPlanToAggregate(aggregate, plan);
+      return userId;
     }
-    await writeRunnerCheckpoint(args, dependencies, runId, userId, aggregate, "running", now);
+    if (state.pending && state.pending.userId !== userId) throw new Error("Compte en attente incompatible avec le curseur.");
+    if (state.pending && args.scientificImpact) {
+      const preview = await dependencies.previewUser(userId);
+      if (hasScientificImpactChanges(preview)) throw new Error("Sources scientifiques modifiées pendant la reprise.");
+    }
+    let prepared = false;
+    const resuming = Boolean(state.pending);
+    const result = await dependencies.applyUser(userId, async (plan, receipt) => {
+      if (plan.userId !== userId) throw new Error("Identité du plan incompatible.");
+      const candidate = pendingUser(plan);
+      if (state.pending && resuming) {
+        const pending = state.pending;
+        if (plan.profileMatchesProjection && !hasPendingLedgerWrites(plan) && candidate.before === pending.after) {
+          prepared = true;
+          return false;
+        }
+        if (candidate.before !== pending.before || candidate.after !== pending.after ||
+          canonicalJson({ ...candidate.summary, scientificImpact: undefined }) !==
+          canonicalJson({ ...pending.summary, scientificImpact: undefined })) {
+          throw new Error("État métier ambigu ou modifié depuis le checkpoint ; reprise refusée.");
+        }
+      } else {
+        state.pending = candidate;
+        if (receipt) state.pending.receipt = receipt;
+        await writeRunnerCheckpoint(args, dependencies, runId, lastUserId, aggregate, "running", now, state);
+      }
+      prepared = true;
+      return true;
+    }, state.pending?.receipt, state.pending?.summary.scientificImpact?.sourceFingerprint, resuming);
+    if (!prepared || !state.pending) throw new Error("Le plan appliqué ne dispose pas de checkpoint préalable.");
+    await dependencies.onUserPlan?.(result.plan);
+    await dependencies.auditApply({ runId, userId, plan: state.pending.summary });
+    const committed = cloneAggregate(aggregate);
+    addPlanToAggregate(committed, state.pending.summary);
+    // A write can succeed even if its acknowledgement is lost. Never overwrite
+    // it with an older cursor from the error handler.
+    finalizing = true;
+    await writeRunnerCheckpoint(args, dependencies, runId, userId, committed, "running", now, {
+      attemptErrors: state.attemptErrors,
+    });
+    Object.assign(aggregate, committed);
+    state.pending = undefined;
     return userId;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    aggregate.errors.push({ userId, message });
-    await writeRunnerCheckpoint(args, dependencies, runId, lastUserId, aggregate, "paused", now);
     // A failed preview is reported and skipped. Advancing the cursor prevents
     // a full page of unavailable accounts from being requested indefinitely.
-    if (args.mode === "dry-run") return userId;
+    if (args.mode === "dry-run") {
+      aggregate.errors.push({ userId, message });
+      return userId;
+    }
+    if (!finalizing) {
+      state.attemptErrors.push({ userId, message });
+      await writeRunnerCheckpoint(args, dependencies, runId, lastUserId, aggregate, "paused", now, state);
+    }
     throw new Error(`Réconciliation interrompue pour ${userId}: ${message}`);
   }
 }
@@ -344,6 +467,7 @@ async function runAllUsers(
   aggregate: GamificationReconcileAggregate,
   now: () => string,
   initialLastUserId: string | null,
+  state: { pending?: PendingUser; attemptErrors: GamificationReconcileCheckpoint["attemptErrors"] },
 ): Promise<string | null> {
   let lastUserId = initialLastUserId;
   while (true) {
@@ -351,11 +475,12 @@ async function runAllUsers(
     if (userIds.length === 0) break;
     for (const userId of userIds) {
       if (!userId.trim()) continue;
-      lastUserId = await processUser(args, dependencies, userId, runId, aggregate, lastUserId, now);
+      lastUserId = await processUser(args, dependencies, userId, runId, aggregate, lastUserId, now, state);
     }
     if (userIds.length < args.batchSize) break;
   }
-  await writeRunnerCheckpoint(args, dependencies, runId, lastUserId, aggregate, "completed", now);
+  if (state.pending) throw new Error("Compte en attente absent de la liste des comptes ; reprise refusée.");
+  await writeRunnerCheckpoint(args, dependencies, runId, lastUserId, aggregate, "completed", now, state);
   return lastUserId;
 }
 
@@ -366,6 +491,8 @@ export async function runGamificationReconcile(
     runId: string;
     lastUserId?: string | null;
     aggregate?: GamificationReconcileAggregate;
+    pending?: PendingUser;
+    attemptErrors?: GamificationReconcileCheckpoint["attemptErrors"];
   },
 ): Promise<{ aggregate: GamificationReconcileAggregate; runId: string; userPlan?: GamificationReconciliationPlan; userReceipt?: GamificationReconciliationReceipt | null }> {
   const now = dependencies.now ?? (() => new Date().toISOString());
@@ -377,6 +504,8 @@ export async function runGamificationReconcile(
     return { aggregate, runId, userPlan: result.plan, userReceipt: result.receipt };
   }
 
-  await runAllUsers(args, dependencies, runId, aggregate, now, initial?.lastUserId ?? null);
+  await runAllUsers(args, dependencies, runId, aggregate, now, initial?.lastUserId ?? null, {
+    pending: initial?.pending, attemptErrors: [...(initial?.attemptErrors ?? [])],
+  });
   return { aggregate, runId };
 }

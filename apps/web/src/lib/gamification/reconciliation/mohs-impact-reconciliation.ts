@@ -321,7 +321,7 @@ async function loadParticipantMohsRows(
 export async function reconcileMohsImpactProgression(
   supabase: SupabaseClient,
   userId: string,
-  options: { persistScientificReceiptIntent?: boolean } = {},
+  options: { persistScientificReceiptIntent?: boolean; resumeSourceFingerprint?: string } = {},
 ): Promise<MohsReconciliationResult> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const rows = await loadParticipantMohsRows(supabase, userId);
@@ -330,6 +330,12 @@ export async function reconcileMohsImpactProgression(
     const existingRows = await loadExistingMohsEvents(supabase, userId);
     const changes = buildMohsEventDelta(userId, desired, existingRows);
     const sourceFingerprint = buildMohsSourceFingerprint(rows);
+    if (options.resumeSourceFingerprint !== undefined && (
+      sourceFingerprint !== options.resumeSourceFingerprint ||
+      changes.eventsToAdd.length > 0 || changes.eventsToUpdate.length > 0 || changes.eventsToRemove.length > 0
+    )) {
+      throw new Error("Sources scientifiques modifiées pendant la reprise.");
+    }
     const receiptIntent = buildScientificReceiptIntent(
       userId, sourceFingerprint, changes, options.persistScientificReceiptIntent === true,
     );

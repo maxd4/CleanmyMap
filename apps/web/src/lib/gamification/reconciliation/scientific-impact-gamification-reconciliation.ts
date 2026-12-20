@@ -11,6 +11,7 @@ import {
   buildGamificationReconciliationReceipt,
   loadPendingScientificImpactReceipt,
   persistGamificationReconciliationReceipt,
+  type GamificationReconciliationReceipt,
 } from "./gamification-reconciliation-receipt";
 import {
   MOHS_IMPACT_CALCULATION_VERSION,
@@ -120,9 +121,13 @@ export async function previewScientificImpactGamification(
 export async function reconcileScientificImpactGamification(
   supabase: SupabaseClient,
   userId: string,
+  beforeApply?: (plan: ScientificImpactGamificationPreview["plan"], receipt?: GamificationReconciliationReceipt) => Promise<boolean | void>,
+  recoveryReceipt?: GamificationReconciliationReceipt,
+  resumeSourceFingerprint?: string,
 ): Promise<ScientificImpactGamificationResult> {
   const impact = await reconcileMohsImpactProgression(supabase, userId, {
     persistScientificReceiptIntent: true,
+    resumeSourceFingerprint,
   });
   const impactChanged = impact.inserted > 0 || impact.updated > 0 || impact.removed > 0;
   const reconciliationId = buildMohsScientificReconciliationId(
@@ -141,12 +146,39 @@ export async function reconcileScientificImpactGamification(
         eventsRemoved: impact.removed,
       }
     : pendingIntent?.scientificImpact ?? null;
+  let skipped = false;
   const gamification = await reconcileUserGamification(supabase, userId, {
     rules: GAMIFICATION_RULES_V1,
     reasonCategory: "scientific_impact_update",
+    reconcileTerritorialLegends: resumeSourceFingerprint === undefined ? undefined : false,
     persistReceipt: scientificImpact === null,
+    beforeApply: beforeApply ? async (plan) => {
+      const attached = attachImpactPlan(plan, {
+      methodVersion: scientificImpact?.methodVersion ?? impact.methodVersion,
+      sourceFingerprint: scientificImpact?.sourceFingerprint ?? impact.sourceFingerprint,
+      eventsToAdd: scientificImpact?.eventsAdded ?? 0,
+      eventsToUpdate: scientificImpact?.eventsUpdated ?? 0,
+      eventsToRemove: scientificImpact?.eventsRemoved ?? 0,
+      eligibleSourceRows: impact.eligibleSourceRows,
+      });
+      const receipt = scientificImpact ? {
+        ...buildGamificationReconciliationReceipt(attached, {
+          reasonCategory: "scientific_impact_update", reconciliationId: receiptReconciliationId, rules: GAMIFICATION_RULES_V1,
+        }),
+        scientificImpact, hasUserVisibleChanges: true,
+      } : undefined;
+      const decision = await beforeApply(attached, receipt);
+      skipped = decision === false;
+      return decision;
+    } : undefined,
   });
-  const receipt = await persistImpactReceiptIfNeeded(
+  if (skipped && recoveryReceipt) {
+    if (recoveryReceipt.userId !== userId || !recoveryReceipt.scientificImpact) {
+      throw new Error("Reçu scientifique de reprise incompatible.");
+    }
+    await persistGamificationReconciliationReceipt(supabase, recoveryReceipt);
+  }
+  const receipt = skipped && recoveryReceipt ? recoveryReceipt : await persistImpactReceiptIfNeeded(
     supabase, gamification, receiptReconciliationId, scientificImpact,
   );
   return {
@@ -155,9 +187,9 @@ export async function reconcileScientificImpactGamification(
     receipt,
     plan: attachImpactPlan(gamification.plan, {
       methodVersion: impact.methodVersion || MOHS_IMPACT_CALCULATION_VERSION,
-      eventsToAdd: impact.inserted,
-      eventsToUpdate: impact.updated,
-      eventsToRemove: impact.removed,
+      eventsToAdd: scientificImpact?.eventsAdded ?? 0,
+      eventsToUpdate: scientificImpact?.eventsUpdated ?? 0,
+      eventsToRemove: scientificImpact?.eventsRemoved ?? 0,
       eligibleSourceRows: impact.eligibleSourceRows,
       sourceFingerprint: impact.sourceFingerprint,
     }),

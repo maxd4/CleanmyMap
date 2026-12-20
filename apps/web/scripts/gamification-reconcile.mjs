@@ -98,7 +98,13 @@ function checkpointPath(input, directory) {
 
 async function readCheckpoint(pathname) {
   const parsed = JSON.parse(await readFile(pathname, "utf8"));
-  if (parsed?.version !== 1 || parsed?.mode !== "apply-all" || typeof parsed.runId !== "string") {
+  if (parsed?.version === 1) {
+    throw new Error("Checkpoint v1 non reprenable en sécurité : le curseur et l'agrégat peuvent diverger. Conserver le fichier et vérifier le bilan avant toute nouvelle reconstruction.");
+  }
+  if (parsed?.version !== 2 || parsed?.mode !== "apply-all" || typeof parsed.runId !== "string" ||
+    !Array.isArray(parsed.attemptErrors) || !parsed.aggregate ||
+    (parsed.pending && (parsed.pending.userId !== parsed.pending.summary?.userId ||
+      !/^[a-f0-9]{64}$/.test(parsed.pending.before) || !/^[a-f0-9]{64}$/.test(parsed.pending.after)))) {
     throw new Error("Checkpoint de réconciliation invalide.");
   }
   return parsed;
@@ -174,13 +180,15 @@ export async function runGamificationReconcileCli(argv, {
         GAMIFICATION_RULES_V1,
         { rebuildV3: args.rebuildV3 },
       )).plan,
-    applyUser: async (userId) => {
+    applyUser: async (userId, beforeApply, recoveryReceipt, resumeSourceFingerprint, resuming) => {
       const reconciled = args.scientificImpact
-        ? await reconcileScientificImpactGamification(supabase, userId)
+        ? await reconcileScientificImpactGamification(supabase, userId, beforeApply, recoveryReceipt, resumeSourceFingerprint)
         : await reconcileUserGamification(supabase, userId, {
           rules: GAMIFICATION_RULES_V1,
           reasonCategory: "rules_update",
           rebuildV3: args.rebuildV3,
+          reconcileTerritorialLegends: resuming ? false : undefined,
+          beforeApply,
         });
       return { plan: reconciled.plan, receipt: reconciled.receipt, inserted: reconciled.inserted, updated: reconciled.updated, removed: reconciled.removed };
     },
@@ -197,7 +205,8 @@ export async function runGamificationReconcileCli(argv, {
     writeCheckpoint: checkpointFile
       ? (checkpoint) => writeCheckpoint(checkpointFile, checkpoint)
       : async () => { throw new Error("Un checkpoint ne doit jamais être écrit en dry-run."); },
-    auditApply: async ({ runId, userId, plan }) => appendAdminOperationAudit({
+    auditApply: async ({ runId, userId, plan }) => {
+      const entry = {
       operationId: `${runId}:${userId}`,
       at: new Date().toISOString(),
       actorUserId,
@@ -220,11 +229,37 @@ export async function runGamificationReconcileCli(argv, {
         milestonesAdded: plan.milestonesAdded,
         milestonesRemoved: plan.milestonesRemoved,
       },
-    }),
+      };
+      // An insert may have committed even when its response was lost.
+      // The operation_id unique index makes an exact retry safe.
+      const findAudit = async () => {
+        const { data, error } = await supabase.from("admin_operations_audit")
+          .select("actor_user_id,operation_type,outcome,target_id,details")
+          .eq("operation_id", entry.operationId).maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!data) return false;
+        const { isDeepStrictEqual } = await import("node:util");
+        if (data.actor_user_id !== entry.actorUserId || data.operation_type !== entry.operationType ||
+          data.outcome !== entry.outcome || data.target_id !== entry.targetId ||
+          !isDeepStrictEqual(data.details, entry.details)) {
+          throw new Error("Identité d'audit déjà utilisée avec un contenu différent.");
+        }
+        return true;
+      };
+      if (await findAudit()) return;
+      try {
+        await appendAdminOperationAudit(entry);
+      } catch (error) {
+        if (await findAudit()) return;
+        throw error;
+      }
+    },
   }, initialCheckpoint ? {
     runId: initialCheckpoint.runId,
     lastUserId: initialCheckpoint.lastUserId,
     aggregate: initialCheckpoint.aggregate,
+    pending: initialCheckpoint.pending,
+    attemptErrors: initialCheckpoint.attemptErrors,
   } : undefined);
 
   const sanitizedAggregate = args.anonymize

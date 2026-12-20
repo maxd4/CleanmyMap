@@ -97,6 +97,8 @@ export type GamificationReconciliationPlan = {
   };
   /** Aggregate-safe values for the administrative V3 preview. */
   v3Projection?: { xp: number; level: number; badges: number; grades: number; protectedRows: number };
+  /** Whether the persisted profile already matches the projection used by the writer. */
+  profileMatchesProjection?: boolean;
 };
 
 export type GamificationReconciliationSnapshot = {
@@ -501,6 +503,15 @@ export function buildGamificationReconciliationPlan(params: {
     expected: params.expected,
     currentPersisted,
     finalProjection,
+    profileMatchesProjection: Boolean(params.profile &&
+      params.profile.xp_total === projectionXp.total &&
+      params.profile.xp_pending === projectionXp.pending &&
+      params.profile.xp_validated === projectionXp.validated &&
+      params.profile.current_level === (levelAfter ?? 1) &&
+      params.profile.potential_level === computePotentialLevel(projectionXp.validated) &&
+      params.profile.current_applied_rules_revision === (!params.rebuildV3 && params.expected.preservedMechanicIds.length > 0
+        ? params.profile.current_applied_rules_revision ?? params.rules.rulesRevision
+        : params.rules.rulesRevision)),
     ...(params.rebuildV3 ? {
       v3Projection: {
         xp: validatedExpected,
@@ -533,7 +544,7 @@ async function loadProfile(
 ): Promise<GamificationReconciliationProfile | null> {
   const result = await supabase
     .from("progression_profiles")
-    .select("xp_total, xp_validated, current_level, potential_level, current_applied_rules_revision, last_acknowledged_rules_revision")
+    .select("xp_total, xp_pending, xp_validated, current_level, potential_level, current_applied_rules_revision, last_acknowledged_rules_revision")
     .eq("user_id", userId)
     .maybeSingle();
   if (result.error) throw new Error(result.error.message);

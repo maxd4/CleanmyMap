@@ -8,6 +8,9 @@ import { anonymizeGamificationReconcileAggregate, parseGamificationReconcileArgs
 
 function fixturePlan(userId) {
   return { userId, rulesRevisionBefore: 1, rulesRevisionAfter: 2, xpDelta: 1.5,
+    rulesVersionBefore: "old", rulesVersionAfter: "new", xpBefore: 0, xpExpected: 1.5,
+    levelBefore: 1, levelAfter: 2,
+    finalProjection: { eventsBefore: [], eventsAfter: [] },
     eventsToAdd: [{ sourceId: "private-source" }], eventsToUpdate: [], eventsToRemove: [],
     badgesAdded: ["badge"], badgesRemoved: [], milestonesAdded: [], milestonesRemoved: [],
     v3Projection: { xp: 1.5, level: 2, badges: 1, grades: 1, protectedRows: 2 } };
@@ -18,7 +21,9 @@ const globalAuthorization = ["--confirm-global-rebuild", "--approval", "fixture"
 
 function dependencies() {
   return {
-    loadEnvironment: async () => ({ from: () => ({ select: () => ({ order: () => ({ limit: async () => ({ data: [{ id: "private-account" }, { id: "failed-account" }] }) }) }) }) }),
+    loadEnvironment: async () => ({ from: (table) => table === "admin_operations_audit"
+      ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }
+      : { select: () => ({ order: () => ({ limit: async () => ({ data: [{ id: "private-account" }, { id: "failed-account" }] }) }) }) } }),
     loadModules: async () => ({
       GAMIFICATION_RULES_V1: { version: "fixture" },
       anonymizeGamificationReconcileAggregate, parseGamificationReconcileArgs, runGamificationReconcile,
@@ -99,13 +104,16 @@ test("V3 dry-run writes only aggregate counts even when a source fails", async (
 test("resume rejects a checkpoint from another reconstruction mode before any apply", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "gamification-cli-"));
   try {
-    await writeFile(path.join(directory, "checkpoint.json"), JSON.stringify({ version: 1, mode: "apply-all",
-      runId: "fixture", rulesVersion: "fixture", rebuildV3: false }));
+    await writeFile(path.join(directory, "checkpoint.json"), JSON.stringify({ version: 2, mode: "apply-all",
+      runId: "fixture", rulesVersion: "fixture", rebuildV3: false, attemptErrors: [], aggregate: {} }));
     const options = { ...dependencies(), directory, verifyAuthorization: async () => undefined };
     await assert.rejects(runGamificationReconcileCli(["--all", "--apply", "--rebuild-v3", "--resume", "checkpoint.json", ...globalAuthorization],
       options), /mode de reconstruction/);
     await assert.rejects(runGamificationReconcileCli(["--all", "--apply", "--rebuild-v3", "--resume", "../outside.json", ...globalAuthorization],
       options), /checkpoint doit rester/);
+    await writeFile(path.join(directory, "checkpoint.json"), JSON.stringify({ version: 1, mode: "apply-all" }));
+    await assert.rejects(runGamificationReconcileCli(["--all", "--apply", "--rebuild-v3", "--resume", "checkpoint.json", ...globalAuthorization],
+      options), /Checkpoint v1 non reprenable/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -116,13 +124,22 @@ test("administrative batch persists a resumable checkpoint and audit for each ap
   context.mock.method(console, "log", () => undefined);
   const audits = [];
   const deps = dependencies();
-  deps.loadEnvironment = async () => ({ from: () => ({ select: () => ({ order: () => ({
+  deps.loadEnvironment = async () => ({ from: (table) => table === "admin_operations_audit" ? ({
+    select: () => ({ eq: () => ({ maybeSingle: async () => ({
+      data: audits.length ? { actor_user_id: audits[0].actorUserId, operation_type: audits[0].operationType,
+        outcome: audits[0].outcome, target_id: audits[0].targetId, details: audits[0].details } : null,
+    }) }) }),
+  }) : ({ select: () => ({ order: () => ({
     limit: async () => ({ data: [{ id: "fixture-account" }], error: null }),
   }) }) }) });
   const loadModules = deps.loadModules;
   deps.loadModules = async () => ({ ...await loadModules(),
-    reconcileUserGamification: async (_client, userId) => ({ plan: fixturePlan(userId), receipt: null }),
-    appendAdminOperationAudit: async (entry) => { audits.push(entry); },
+    reconcileUserGamification: async (_client, userId, options) => {
+      const plan = fixturePlan(userId);
+      await options.beforeApply?.(plan);
+      return { plan, receipt: null };
+    },
+    appendAdminOperationAudit: async (entry) => { audits.push(entry); throw new Error("acknowledgement lost"); },
   });
   try {
     await runGamificationReconcileCli(["--all", "--apply", "--rebuild-v3", "--run-id", "fixture-run", ...globalAuthorization],

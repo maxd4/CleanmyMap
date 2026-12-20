@@ -55,7 +55,11 @@ function dependencies(overrides: Partial<Parameters<typeof runGamificationReconc
   return {
     rulesVersion: "v2",
     previewUser: async (userId: string) => plan(userId),
-    applyUser: async (userId: string) => ({ plan: plan(userId, 1) }),
+    applyUser: async (userId: string, beforeApply?: (plan: GamificationReconciliationPlan) => Promise<boolean | void>) => {
+      const result = plan(userId, 1);
+      await beforeApply?.(result);
+      return { plan: result };
+    },
     listUsers: async ({ afterUserId }: { afterUserId: string | null }) =>
       afterUserId ? [] : ["user-1"],
     writeCheckpoint: async () => undefined,
@@ -67,7 +71,97 @@ function dependencies(overrides: Partial<Parameters<typeof runGamificationReconc
 const globalAuthorization = ["--rebuild-v3", "--confirm-global-rebuild", "--approval", "fixture",
   "--backup-run", "123", "--approved-report", "fixture.json", "--report-sha256", "a".repeat(64)];
 
+type Checkpoint = Parameters<Parameters<typeof runGamificationReconcile>[1]["writeCheckpoint"]>[0];
+
+function recoveryFixture() {
+  let persisted: Checkpoint | undefined;
+  let applied = false;
+  let writes = 0;
+  let audits = 0;
+  let drift = false;
+  let failure: "before" | "applyAck" | "audit" | "checkpoint" | "ack" | undefined;
+  const original = {
+    ...plan("user-1", 7),
+    badgesAdded: ["badge"], badgesRemoved: ["old-badge"],
+    milestonesAdded: ["milestone"], milestonesRemoved: ["old-milestone"],
+    v3Projection: { xp: 7, level: 1, badges: 1, grades: 1, protectedRows: 2 },
+  };
+  const event = original.eventsToAdd[0]!;
+  original.finalProjection.eventsAfter = [event];
+  const current = (): GamificationReconciliationPlan => applied ? {
+    ...plan("user-1"), xpBefore: 7, xpExpected: 7, profileMatchesProjection: true,
+    v3Projection: original.v3Projection,
+    finalProjection: { ...original.finalProjection, eventsBefore: [drift ? { ...event, xpAwarded: 99 } : event] },
+  } : original;
+  const deps = dependencies({
+    previewUser: async () => current(),
+    applyUser: async (_id, beforeApply) => {
+      if (failure === "before") { failure = undefined; throw new Error("before apply"); }
+      const prepared = current();
+      const proceed = await beforeApply?.(prepared);
+      if (proceed !== false && !applied) { applied = true; writes += 1; }
+      if (failure === "applyAck") { failure = undefined; throw new Error("apply acknowledgement lost"); }
+      return { plan: prepared };
+    },
+    auditApply: async ({ plan: audited }) => {
+      expect(audited.xpDelta).toBe(7);
+      if (failure === "audit") { failure = undefined; throw new Error("audit failed"); }
+      if (!audits) audits += 1;
+    },
+    writeCheckpoint: async (checkpoint) => {
+      if (checkpoint.lastUserId === "user-1" && checkpoint.status === "running") {
+        if (failure === "checkpoint") { failure = undefined; throw new Error("checkpoint failed"); }
+        if (failure === "ack") {
+          persisted = structuredClone(checkpoint);
+          failure = undefined;
+          throw new Error("checkpoint acknowledgement lost");
+        }
+      }
+      persisted = structuredClone(checkpoint);
+    },
+  });
+  const args = parseGamificationReconcileArgs(["--all", "--apply", ...globalAuthorization]);
+  return {
+    fail: (kind: typeof failure) => { failure = kind; },
+    changeSource: () => { drift = true; },
+    run: () => runGamificationReconcile(args, deps, persisted),
+    checkpoint: () => persisted,
+    counts: () => ({ writes, audits }),
+    deps,
+  };
+}
+
 describe("gamification reconcile runner", () => {
+  it("refuses a divergent persisted ledger without advancing the cursor or rewriting business data", async () => {
+    const fixture = recoveryFixture();
+    fixture.fail("audit");
+    await expect(fixture.run()).rejects.toThrow("audit failed");
+    fixture.changeSource();
+    await expect(fixture.run()).rejects.toThrow("État métier ambigu");
+    expect(fixture.checkpoint()).toMatchObject({ lastUserId: null, status: "paused",
+      aggregate: { accountsInspected: 0 }, pending: { summary: { xpDelta: 7 } } });
+    expect(fixture.counts()).toEqual({ writes: 1, audits: 0 });
+  });
+  it.each(["before", "applyAck", "audit", "checkpoint", "ack"] as const)(
+    "resumes %s failure from the actual persisted checkpoint without losing the original delta",
+    async (failure) => {
+      const clean = recoveryFixture();
+      const expected = (await clean.run()).aggregate;
+      const fixture = recoveryFixture();
+      fixture.fail(failure);
+      await expect(fixture.run()).rejects.toThrow();
+      const saved = fixture.checkpoint();
+      expect(saved?.aggregate.accountsInspected).toBe(failure === "ack" ? 1 : 0);
+      expect(saved?.lastUserId).toBe(failure === "ack" ? "user-1" : null);
+      if (failure === "applyAck" || failure === "audit" || failure === "checkpoint") expect(saved?.pending?.summary.xpDelta).toBe(7);
+      const resumed = await fixture.run();
+      expect(resumed.aggregate).toEqual(expected);
+      expect(fixture.counts()).toEqual({ writes: 1, audits: 1 });
+      expect((await fixture.run()).aggregate).toEqual(expected);
+      expect(fixture.counts()).toEqual({ writes: 1, audits: 1 });
+      expect(fixture.checkpoint()?.attemptErrors.length).toBe(failure === "before" || failure === "applyAck" || failure === "audit" ? 1 : 0);
+    },
+  );
   it("removes account identifiers and arbitrary error text from anonymized output", () => {
     const aggregate = { ...emptyGamificationReconcileAggregate(),
       errors: [{ userId: "private-user", message: "private-source-detail" },
@@ -169,7 +263,7 @@ describe("gamification reconcile runner", () => {
   });
 
   it("preserves the last successful cursor and resumes after an error", async () => {
-    const checkpoints: Array<{ lastUserId: string | null; status: string }> = [];
+    const checkpoints: Checkpoint[] = [];
     const applied: string[] = [];
     let failUser2 = true;
     const deps = dependencies({
@@ -177,27 +271,28 @@ describe("gamification reconcile runner", () => {
         const users = afterUserId === null ? ["user-1", "user-2"] : afterUserId === "user-1" ? ["user-2", "user-3"] : [];
         return users.slice(0, limit);
       },
-      applyUser: async (userId: string) => {
+      applyUser: async (userId: string, beforeApply) => {
         applied.push(userId);
         if (userId === "user-2" && failUser2) {
           failUser2 = false;
           throw new Error("temporary failure");
         }
-        return { plan: plan(userId, 0) };
+        const result = plan(userId, 0);
+        await beforeApply?.(result);
+        return { plan: result };
       },
-      writeCheckpoint: async (checkpoint: { lastUserId: string | null; status: string }) => {
-        checkpoints.push({ lastUserId: checkpoint.lastUserId, status: checkpoint.status });
+      writeCheckpoint: async (checkpoint) => {
+        checkpoints.push(structuredClone(checkpoint));
       },
     });
     const args = parseGamificationReconcileArgs(["--all", "--apply", "--batch-size", "2", ...globalAuthorization]);
 
     await expect(runGamificationReconcile(args, deps)).rejects.toThrow("user-2");
-    expect(checkpoints.at(-1)).toEqual({ lastUserId: "user-1", status: "paused" });
-    await runGamificationReconcile(args, deps, {
-      runId: "resume-1",
-      lastUserId: "user-1",
-      aggregate: emptyGamificationReconcileAggregate(),
-    });
+    expect(checkpoints.at(-1)).toMatchObject({ lastUserId: "user-1", status: "paused" });
+    const saved = checkpoints.at(-1);
+    if (!saved) throw new Error("Missing persisted checkpoint");
+    const resumed = await runGamificationReconcile(args, deps, saved);
+    expect(resumed.aggregate).toMatchObject({ accountsInspected: 3, errors: [] });
 
     expect(applied).toEqual(["user-1", "user-2", "user-2", "user-3"]);
     expect(checkpoints.at(-1)?.status).toBe("completed");

@@ -115,6 +115,24 @@ describe("scientific impact gamification reconciliation", () => {
     calls.length = 0;
   });
 
+  it("finalizes the original scientific receipt when the ledger already committed", async () => {
+    const receipt = { userId: "user-1", reconciliationId: "original",
+      scientificImpact: pendingIntent().scientificImpact } as never;
+    reconcileMohsMock.mockResolvedValue(impact());
+    loadPendingImpactMock.mockResolvedValue(null);
+    reconcileUserMock.mockImplementation(async (_client, _id, options) => {
+      expect(await options.beforeApply(plan())).toBe(false);
+      return { plan: plan(), receipt: null, inserted: 0, updated: 0, removed: 0 };
+    });
+    const result = await reconcileScientificImpactGamification({} as SupabaseClient, "user-1",
+      async () => false, receipt, "fingerprint-1");
+    expect(reconcileMohsMock).toHaveBeenCalledWith(expect.anything(), "user-1", expect.objectContaining({
+      resumeSourceFingerprint: "fingerprint-1",
+    }));
+    expect(persistReceiptMock).toHaveBeenCalledWith(expect.anything(), receipt);
+    expect(result.receipt).toBe(receipt);
+  });
+
   it("previews without writes and attaches the source-derived diff", async () => {
     loadSnapshotMock.mockResolvedValue({ plan: plan() });
     previewMohsMock.mockResolvedValue({

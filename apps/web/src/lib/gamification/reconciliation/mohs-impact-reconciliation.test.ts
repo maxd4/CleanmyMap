@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { MOHS_PROGRESSION_VERSION } from "../progression/mohs-progression";
 import { describe, expect, it, vi } from "vitest";
 import {
   buildMohsScientificReconciliationId,
@@ -30,7 +31,7 @@ function attribution(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function createSupabase(existing: Array<{ id: string; source_id: string; event_type: string }> = []) {
+function createSupabase(existing: Array<{ id: string; source_id: string; event_type: string; metadata?: unknown }> = []) {
   const removedIds: string[] = [];
   const selected = {
     select: vi.fn(() => selected),
@@ -68,6 +69,24 @@ function createSupabase(existing: Array<{ id: string; source_id: string; event_t
 }
 
 describe("Mohs impact event reconciliation", () => {
+  it("refuses resumed scientific writes if sources or the ledger changed", async () => {
+    loadConfirmedParticipantImpactAttributionsMock.mockResolvedValue([]);
+    const fingerprint = buildMohsSourceFingerprint([]);
+    const { supabase } = createSupabase();
+    await expect(reconcileMohsImpactProgression(supabase, "user-1", {
+      resumeSourceFingerprint: "different",
+    })).rejects.toThrow("Sources scientifiques modifiées");
+    expect(supabase.rpc).not.toHaveBeenCalled();
+    await expect(reconcileMohsImpactProgression(supabase, "user-1", {
+      resumeSourceFingerprint: fingerprint,
+    })).resolves.toMatchObject({ inserted: 0, updated: 0, removed: 0 });
+    const changed = createSupabase([{ id: "1", source_id: "obsolete", event_type: "impact_waste",
+      metadata: { mohsVersion: MOHS_PROGRESSION_VERSION } }]);
+    await expect(reconcileMohsImpactProgression(changed.supabase, "user-1", {
+      resumeSourceFingerprint: fingerprint,
+    })).rejects.toThrow("Sources scientifiques modifiées");
+    expect(changed.supabase.rpc).not.toHaveBeenCalled();
+  });
   it("keeps the scientific reconciliation identity fixed-size for large source sets", () => {
     const fingerprints = [1, 40, 50, 6000].map((count) =>
       buildMohsSourceFingerprint(
