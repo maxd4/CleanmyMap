@@ -40,9 +40,9 @@ export type GoalContribution = Readonly<{
   revision: string;
   origin: "collection" | "funding";
   scope: FootprintScope;
-  unit: "kgCO2e" | "L" | "EUR" | "USD";
+  unit: "kgCO2e" | "L" | "EUR" | "USD" | `currency:${string}`;
   quantity: number | null;
-  proof: "documented_equivalence" | "conditional_scenario" | "declared_payment";
+  proof: "documented_equivalence" | "conventional_equivalence" | "conditional_scenario" | "declared_payment";
   eligible: boolean;
 }>;
 
@@ -53,7 +53,7 @@ export function projectCombinedAiGoal(target: FootprintTargets, contributions: r
   const identities = new Map<string, GoalContribution>();
   const conflicts = new Set<string>();
   for (const contribution of contributions) {
-    const key = JSON.stringify([contribution.sourceId, contribution.unit]);
+    const key = JSON.stringify([contribution.sourceId, contribution.unit.replace(/^currency:/, "")]);
     if (!contribution.eligible) { conflicts.add(key); continue; }
     const previous = identities.get(key);
     if (previous && (previous.allocationId !== contribution.allocationId || previous.revision !== contribution.revision ||
@@ -63,16 +63,22 @@ export function projectCombinedAiGoal(target: FootprintTargets, contributions: r
     } else identities.set(key, contribution);
   }
   const byOrigin = { collection: 0, funding: 0 };
+  let conventionalFundingKg = 0;
   const conditional = { carbonKg: 0, waterLiters: 0 };
-  const payments = { EUR: 0, USD: 0 };
+  const payments: Record<string, number> = { EUR: 0, USD: 0 };
   let water = 0, unknown = conflicts.size;
   for (const [id, c] of identities) {
     if (conflicts.has(id)) continue;
     if (known(c.quantity) === null) { unknown++; continue; }
-    if (c.proof === "declared_payment" && c.origin === "funding" && (c.unit === "EUR" || c.unit === "USD")) {
-      payments[c.unit] += c.quantity!; continue;
+    if (c.proof === "declared_payment" && c.origin === "funding" &&
+      (c.unit === "EUR" || c.unit === "USD" || c.unit.startsWith("currency:"))) {
+      const currency = c.unit.replace(/^currency:/, "");
+      payments[currency] = (payments[currency] ?? 0) + c.quantity!; continue;
     }
     if (c.scope !== target.scope) { unknown++; continue; }
+    if (c.proof === "conventional_equivalence" && c.origin === "funding" && c.unit === "kgCO2e") {
+      byOrigin.funding += c.quantity!; conventionalFundingKg += c.quantity!; continue;
+    }
     if (c.proof === "conditional_scenario") {
       if (c.unit === "kgCO2e") conditional.carbonKg += c.quantity!;
       else if (c.unit === "L") conditional.waterLiters += c.quantity!;
@@ -88,7 +94,7 @@ export function projectCombinedAiGoal(target: FootprintTargets, contributions: r
       admissible: carbon, remaining: remainingKg, surplus: Math.max(0, carbon - target.carbonKg) },
     water: target.waterLiters === null ? null : { target: target.waterLiters, admissible: water,
       remaining: Math.max(0, target.waterLiters - water), surplus: Math.max(0, water - target.waterLiters) },
-    conditional, payments, unknown, budgets: indicativeAiBudgets(remainingKg) };
+    conventionalFundingKg, conditional, payments, unknown, budgets: indicativeAiBudgets(remainingKg) };
 }
 
 /** Each offer is an alternative in its own currency, with no inferred payment or credit. */

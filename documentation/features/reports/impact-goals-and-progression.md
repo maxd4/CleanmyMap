@@ -622,3 +622,11 @@ L'interface `/reports` conserve ses onglets `Génération` et `Analyse` tant qu'
 ## Condition de lancement d'un lot ultérieur
 
 Ouvrir ce chantier seulement après démonstration du parcours d'action, de la génération fiable et de la relecture historique du rapport. Le lot devra produire un contrat de données vérifié, un cas d'usage pilote, un contrôle d'AuthZ et un calcul de progression testable avant tout changement d'interface.
+
+## ENG-16 — Contrat intégré au bilan
+
+Les contributions sont déclarées dans leur périmètre personnel ou organisationnel autorisé. Une identité canonique possède un seul bénéficiaire et au plus une affectation à une version d’objectif. Une correction libère l’affectation précédente. Un transfert autorisé révoque l’affectation et conserve les versions dans leur périmètre historique. Les requêtes répétées réutilisent leur résultat et les références d’activité identiques sont exclusives lorsqu’elles sont fournies.
+
+Les actions du catalogue conservent leurs quantités, unités, temps et jalons. Les états prévu, déclaré, documenté et annulé restent distincts. Le statut vérifié est réservé à une preuve et une autorité indépendantes. Le parcours de déclaration ne confère aucun statut vérifié. Les références privées de justificatifs sont accessibles à leur auteur selon le périmètre courant et sont masquées aux autres gestionnaires.
+
+Un versement déclaré utilise les unités monétaires mineures de sa devise. Une référence tarifaire compatible, datée et versionnée permet une équivalence conventionnelle de comparaison pour un objectif volontaire. Le tarif historique est conservé lors d’une correction du même projet et de la même devise. Sans tarif compatible, seul le montant est suivi. Les projets restent des alternatives budgétaires. Aucun bénéfice physique, retrait certifié, paiement ou neutralité climatique ne découle du versement. Les scénarios conditionnels de collecte restent séparés de la progression admissible et de l’empreinte historique.

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { GOAL_METRIC_SCALE, projectGoalMetricBalance, type GoalMetric } from "@/lib/environmental-impact-estimator/goal-balance-projection";
 import { EnvironmentalGoalRecognition } from "./environmental-goal-recognition";
+import { EnvironmentalContributions } from "./environmental-contributions";
 
 type Scope = { kind: "personal" } | { kind: "organization"; id: string };
 type Source = { kind: "declaration" | "report"; id: string; version: number | null; revisionId?: string };
@@ -13,6 +14,9 @@ const targets = metricValues.extend({ personHours: z.number().nullable().optiona
   waterLiters: z.number().nullable().optional() });
 const footprintProgress = z.object({
   carbon: z.object({ target: z.number(), collection: z.number(), funding: z.number(), remaining: z.number(), surplus: z.number() }),
+  conventionalFundingKg: z.number().optional(),
+  conditional: z.object({ carbonKg: z.number(), waterLiters: z.number() }).optional(),
+  payments: z.record(z.string(), z.number()).optional(),
   water: z.object({ target: z.number(), remaining: z.number(), surplus: z.number() }).nullable(),
   budgets: z.array(z.object({ id: z.string(), currency: z.string(), amount: z.number().nullable() })),
 });
@@ -20,6 +24,7 @@ const allocation = z.object({ id: z.string().uuid(), metric: z.enum(["wasteKg","
   massBreakdown: z.record(z.string(), z.number().nonnegative()).nullable().optional() });
 const goal = z.object({
   id: z.string().uuid(), version: z.number().int(), title: z.string(), targets, footprintProgress: footprintProgress.optional(),
+  footprintProjectionStatus: z.enum(["available", "unavailable"]).optional(),
   effective: z.boolean().optional(),
   source: z.object({ kind: z.enum(["declaration","report"]), id: z.string().uuid(), version: z.number().int().nullable(),
     revisionId: z.string().uuid().optional() }).nullable(),
@@ -114,6 +119,7 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [contributionsOpen, setContributionsOpen] = useState(false);
   const [quantity, setQuantity] = useState("");
   const [reason, setReason] = useState("");
   const [confirmation, setConfirmation] = useState<object | null>(null);
@@ -171,13 +177,18 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
     {data?.goals.map(g => <article key={g.id} className="space-y-2 rounded border p-3">
       <h3 className="font-semibold">{g.title} · v{g.version}</h3>
       {g.effective === false && <p>{fr ? "Objectif historique inactif. Une révision explicite est requise." : "Historical inactive goal. An explicit revision is required."}</p>}
+      {g.footprintProjectionStatus === "unavailable" && <p role="status">{fr ? "Progression des contributions indisponible · budgets NA" : "Contribution progress unavailable · budgets NA"}</p>}
       {g.footprintProgress ? <div className="space-y-1">
         <p>CO₂e · {format(g.footprintProgress.carbon.target, locale)} kg · {fr ? "Reste" : "Remaining"} {format(g.footprintProgress.carbon.remaining, locale)} kg</p>
+        <p>{fr ? "Collectes" : "Collections"} · {format(g.footprintProgress.carbon.collection, locale)} kg · {fr ? "Financement conventionnel" : "Conventional funding"} · {format(g.footprintProgress.carbon.funding, locale)} kg</p>
+        {g.footprintProgress.conditional && <p>{fr ? "Scénario conditionnel de collecte, hors progression admissible" : "Conditional collection scenario, excluded from admissible progress"} · {format(g.footprintProgress.conditional.carbonKg, locale)} kg CO₂e</p>}
+        {g.footprintProgress.payments && <p>{fr ? "Versements affectés" : "Allocated payments"} · {Object.entries(g.footprintProgress.payments)
+          .map(([currency, amount]) => format(amount, locale) + " " + currency).join(" · ")}</p>}
         <p>{fr ? "Équivalence hydrique" : "Water equivalence"} · {g.footprintProgress.water ? format(g.footprintProgress.water.target, locale) + " L" : "NA"}</p>
         <p>{fr ? "Budget indicatif par projet, alternatives non cumulables" : "Indicative budget per project, non-additive alternatives"}</p>
         <ul>{g.footprintProgress.budgets.map(b => <li key={b.id}>{b.id} · {b.amount === null ? "NA" : format(b.amount, locale) + " " + b.currency}</li>)}</ul>
         <p>{fr ? "Les quantités de collecte sont des scénarios prévisionnels." : "Collection quantities are forecast scenarios."}</p>
-      </div> : <p>{fr ? "Heures-personnes prévues" : "Projected person-hours"} {g.targets.personHours == null ? "NA" : format(g.targets.personHours, locale)}</p>}
+      </div> : g.targets.contract !== "ai-environmental-goal-v2" && <p>{fr ? "Heures-personnes prévues" : "Projected person-hours"} {g.targets.personHours == null ? "NA" : format(g.targets.personHours, locale)}</p>}
       <p className="text-sm">{g.methodology.periodStart ?? "NA"} – {g.methodology.periodEnd ?? "NA"} · {g.methodology.collection ?? "NA"}</p>
       <EnvironmentalGoalRecognition targets={g.targets} progress={g.progress} locale={locale} />
       {(["wasteKg","butts"] as const).map(metric => {
@@ -214,6 +225,11 @@ export function GoalBalance({ scope, locale }: { scope: Scope; locale: "fr" | "e
       {scope.kind === "organization" && <button type="button" disabled={busy || g.effective === false} onClick={() => void publish(g.id, g.published ? null : g.version)}>
         {g.published ? (fr ? "Révoquer la publication" : "Revoke publication") : (fr ? "Publier les agrégats de cet objectif" : "Publish goal aggregates")}</button>}
     </article>)}
+    <details onToggle={event => setContributionsOpen(event.currentTarget.open)}>
+      <summary>{fr ? "Déclarer et gérer les contributions" : "Record and manage contributions"}</summary>
+      {contributionsOpen && <EnvironmentalContributions key={org || "personal"} scope={scope} locale={locale}
+        goals={(data?.goals ?? []).filter(g => g.effective !== false)} />}
+    </details>
     {confirmation && <div role="alertdialog" aria-label={fr ? "Confirmer l’affectation" : "Confirm allocation"} className="rounded border p-3">
       <p>{fr ? "Confirmer cette opération sur le solde ?" : "Confirm this balance operation?"}</p>
       <button disabled={busy} onClick={() => void confirm()}>{fr ? "Confirmer" : "Confirm"}</button>{" "}

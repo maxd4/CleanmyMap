@@ -1,10 +1,10 @@
 import { CONTRIBUTION_REFERENCE_VERSION, CLIMATE_ACTIONS, CLIMATE_CONTRIBUTION_OFFERS, CONTRIBUTION_REVIEWED_ON } from "./ai-climate-contributions";
 
-export const ENVIRONMENTAL_CONTRIBUTION_CATALOG_VERSION = "2026.12-v1";
+export const ENVIRONMENTAL_CONTRIBUTION_CATALOG_VERSION = "2026.12-v2";
 export const ENVIRONMENTAL_CONTRIBUTION_CATALOG_REVIEWED_ON = "2026-12-14";
 
 export type ContributionActor = "individual" | "company" | "association" | "school";
-export type ContributionCategory = "ai-reduction" | "digital-sobriety" | "waste-prevention" | "repair-reuse" | "mobility" | "energy" | "climate-finance" | "ecological-restoration" | "awareness";
+export type ContributionCategory = "ai-reduction" | "digital-sobriety" | "waste-prevention" | "repair-reuse" | "mobility" | "energy" | "climate-finance" | "ecological-restoration" | "awareness" | "administrative";
 export type ContributionEvidence = "OFFICIAL_GUIDANCE" | "VERIFIED_PROJECT_FRAMEWORK" | "QUALITATIVE";
 export type ContributionIndicator = "operational-carbon" | "avoided-carbon" | "removal-carbon" | "energy" | "water" | "biodiversity" | "waste" | "local-pollution";
 
@@ -67,6 +67,8 @@ const LBC = "https://label-bas-carbone.ecologie.gouv.fr/financer-un-projet";
 const SERVICE_ASSOCIATION = "https://www.service-public.gouv.fr/particuliers/vosdroits/F31613";
 
 const ENGLISH_ACTIONS: Readonly<Record<string, EnvironmentalContribution["localized"]["en"]>> = {
+  "administration.environmental-procedure": { title: "Complete an environmental procedure", conditions: ["Identify the competent authority."],
+    steps: ["Complete the procedure.", "Record the milestone and date."], notes: ["A procedure alone establishes no physical benefit."] },
   "ai.reduce-unnecessary-inference": { title: "Reduce unnecessary AI inference", conditions: ["Identify a use that is unnecessary or replaceable without loss of function."], steps: ["Remove redundant calls.", "Reduce the context sent.", "Use more resource-intensive models only when justified by the task."], notes: ["Professional profile personalizes advice only; it does not change physical factors.", "Do not claim savings without measuring the use removed."] },
   "digital.reduce-device-renewal": { title: "Extend digital device use", conditions: ["The device works and can be kept for the intended use."], steps: ["Review actual use.", "Avoid premature replacement.", "Reduce unused storage, transfers and equipment."], notes: ["Do not convert device lifetime into CO2e without a reference scenario and life-cycle data."] },
   "waste.prevent-single-use": { title: "Prevent single-use waste", conditions: ["A suitable, washable reusable option is available and will actually be reused."], steps: ["Review disposable material flows.", "Set up a reusable option and washing arrangements.", "Track purchases and returns."], notes: ["Reuse benefits depend on the number of uses and suitable end-of-life treatment."] },
@@ -78,6 +80,7 @@ const ENGLISH_ACTIONS: Readonly<Record<string, EnvironmentalContribution["locali
   "collective.run-awareness-workshop": { title: "Run an awareness workshop", conditions: ["Learning goal, audience, accessibility and practical follow-up are defined."], steps: ["Choose a format from the ADEME catalogue.", "Arrange a facilitator and participants.", "Review participation and follow-up without converting it into avoided tonnes."], notes: ["Awareness does not automatically produce a quantified physical benefit."] },
 };
 const FRENCH_TITLES: Readonly<Record<string, string>> = {
+  "administration.environmental-procedure": "Effectuer une démarche administrative environnementale",
   "ai.reduce-unnecessary-inference": "Réduire les inférences IA superflues",
   "digital.reduce-device-renewal": "Prolonger l'usage des équipements numériques",
   "waste.prevent-single-use": "Prévenir les déchets à usage unique",
@@ -112,6 +115,13 @@ export const ENVIRONMENTAL_CONTRIBUTIONS: readonly EnvironmentalContribution[] =
     const sourceId = item.name === "Repair Café Paris" ? "repair-cafe-paris" : item.name === "Vite Plus d'Arbres" ? "vite-plus-d-arbres" : "lpo-actions";
     return action({ id: `climate.existing-action-${index + 1}`, category: item.name === "Repair Café Paris" ? "repair-reuse" : "ecological-restoration", actors: ACTORS, applicationConditions: ["Consulter l'organisateur pour les conditions, dates, places et encadrement."], steps: [item.fr], cost: UNKNOWN_EFFORT("EUR"), duration: UNKNOWN_EFFORT("calendar-day"), humanResources: UNKNOWN_EFFORT("person-hour"), impactClass: "ECOLOGICAL_NON_CARBON", reversibility: "PROJECT_DEPENDENT", benefits: { biodiversity: NA("biodiversity", "Bénéfice local non quantifié.", sourceId, item.url) }, sourceIds: [sourceId], notes: [item.fr], localized: { fr: { title: item.name, conditions: ["Consulter l'organisateur pour les conditions, dates, places et encadrement."], steps: [item.fr], notes: [item.fr] }, en: { title: item.name, conditions: ["Check the organizer for eligibility, dates, places and supervision."], steps: [item.en], notes: [item.en] } } });
   }),
+  action({ id: "administration.environmental-procedure", category: "administrative", actors: ACTORS,
+    applicationConditions: ["Identifier la démarche et l’autorité compétente."],
+    steps: ["Effectuer la démarche.", "Consigner le jalon et sa date."],
+    cost: UNKNOWN_EFFORT("EUR"), duration: UNKNOWN_EFFORT("calendar-day"), humanResources: UNKNOWN_EFFORT("person-hour"),
+    impactClass: "AWARENESS", reversibility: "NOT_APPLICABLE",
+    benefits: { "avoided-carbon": NA("avoided-carbon", "Aucun bénéfice physique déduit d’une démarche.", "ademe-dacc", ADEME_DACC) },
+    sourceIds: ["ademe-dacc"], notes: ["Le jalon décrit la réalisation de la démarche."] }),
   ...CLIMATE_CONTRIBUTION_OFFERS.map((offer) => action({ id: `climate.offer-${offer.id}`, category: "climate-finance", actors: ACTORS, applicationConditions: ["Vérifier livraison, méthodologie, statut du crédit et conditions commerciales à la date d'achat."], steps: [offer.note.fr, "Comparer le projet et les preuves avant tout achat."], cost: { amount: offer.perTonne, unit: offer.currency === "EUR" ? "EUR/tonne" : "USD/tonne", basis: "PER_UNIT", recurrence: "ONCE", limit: null, scope: "Prix affiché par tonne par l'offre, taxes et conditions selon la source; ne constitue pas un bénéfice carbone.", sourceId: "ai-climate-contributions", sourceUrl: offer.source, reviewedOn: CONTRIBUTION_REVIEWED_ON, evidence: "QUALITATIVE", referenceScenario: "Tarif affiché dans le registre commercial à la date de revue; disponibilité, livraison et retrait à revalider auprès du fournisseur." }, duration: UNKNOWN_EFFORT("calendar-day"), humanResources: UNKNOWN_EFFORT("person-hour"), impactClass: offer.kind === "REMOVAL" ? "SEQUESTRATION" : "PROJECT_FINANCE", reversibility: offer.kind === "REMOVAL" ? "LONG_TERM_RISK" : "PROJECT_DEPENDENT", benefits: { "operational-carbon": NA("operational-carbon", "Prix catalogue daté dans ai-climate-contributions; projet, livraison et attribution financeur non établis ici.", "ai-climate-contributions", offer.source, "QUALITATIVE") }, sourceIds: ["ai-climate-contributions"], notes: [offer.note.fr, `Prix affiché ${offer.perTonne ?? "NA"} ${offer.currency}/t dans la référence ${CONTRIBUTION_REFERENCE_VERSION}, revue ${CONTRIBUTION_REVIEWED_ON}; prix variable, pas un prix universel du carbone.`], localized: { fr: { title: offer.name, conditions: ["Vérifier livraison, méthodologie, statut du crédit et conditions commerciales à la date d'achat."], steps: [offer.note.fr, "Comparer le projet et les preuves avant tout achat."], notes: [offer.note.fr] }, en: { title: offer.name, conditions: ["Verify delivery, methodology, credit status and commercial terms at purchase."], steps: [offer.note.en, "Compare the project and evidence before purchase."], notes: [offer.note.en] } } })),
 ];
 

@@ -2,35 +2,24 @@ import "server-only";
 import { z } from "zod";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { readCollectionDistribution } from "@/lib/actions/participation/collection-distribution-read.server";
-import { AI_GOAL_CONTRACT_VERSION, projectAiGoalTargets, projectCombinedAiGoal, type FootprintScope } from "./ai-environmental-goal-contract";
+import { AI_GOAL_CONTRACT_VERSION, projectAiGoalTargets, projectCombinedAiGoal, type FootprintScope, type GoalContribution } from "./ai-environmental-goal-contract";
 import { projectGoalMetricBalance, toDisplayGoalMetricBalance } from "./goal-balance-projection";
 import { projectGoalCollectionMasses, projectCollectionShareScience, summarizeCollectionOwnerMasses } from "./collection-goal-mass-projection";
+import { goalDatabaseFailure, GoalError, type GoalScope } from "./environmental-goal-access";
+import { readEnvironmentalContributions } from "./environmental-contributions.server";
+import { allocatedFundingContributions, type ContributionRow } from "./environmental-contribution-contract";
+export { goalScope, goalDatabaseFailure, GoalError, type GoalScope } from "./environmental-goal-access";
 
-export const goalScope = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("personal") }).strict(),
-  z.object({ kind: z.literal("organization"), id: z.string().uuid() }).strict(),
-]);
 export const goalSource = z.object({
   kind: z.enum(["declaration", "report"]), id: z.string().uuid(), version: z.number().int().positive().nullable(),
   revisionId: z.string().uuid().optional(),
 }).strict().refine(source => source.kind === "declaration" || source.revisionId === undefined);
-export type GoalScope = z.infer<typeof goalScope>;
 export type GoalSource = z.infer<typeof goalSource>;
 export const goalCommand = z.object({
   operation: z.enum(["allocate", "revoke"]), goalId: z.string().uuid(), allocationId: z.string().uuid().optional(),
   metric: z.enum(["wasteKg", "butts"]), quantity: z.union([z.literal("all"), z.number().int().positive().max(Number.MAX_SAFE_INTEGER)]),
   requestId: z.string().uuid(), reason: z.string().trim().min(1).max(500),
 }).strict();
-export class GoalError extends Error {
-  constructor(public readonly status: number) { super("Environmental goal unavailable"); }
-}
-export function goalDatabaseFailure(error: { code?: string; message?: string }) {
-  if (error.code === "42501") return new GoalError(403);
-  if (error.code === "22023") return new GoalError(400);
-  if (error.code === "PT409" || (error.code === "23505" &&
-    ["request_reused", "plan_already_adopted"].includes(error.message ?? ""))) return new GoalError(409);
-  return new GoalError(503);
-}
 function check(error: { code?: string; message?: string } | null) {
   if (error) throw goalDatabaseFailure(error);
 }
@@ -83,6 +72,14 @@ export async function syncGoalBalance(scope: GoalScope, actor: string, command: 
     quantity: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) }).passthrough();
   const parsed = z.object({ goals: z.array(z.object({ targets: z.unknown(), allocations: z.array(allocation).optional() }).passthrough()) }).passthrough().safeParse(result);
   if (!parsed.success) return result;
+  let contributions: ContributionRow[] | null = [];
+  if (parsed.data.goals.some(goal => typeof goal.targets === "object" && goal.targets !== null &&
+    "contract" in goal.targets && goal.targets.contract === AI_GOAL_CONTRACT_VERSION)) {
+    try { contributions = await readEnvironmentalContributions(scope, actor); } catch {
+      // This optional projection must never hide a successful goal mutation.
+      contributions = null;
+    }
+  }
   const viewMap = new Map(ids.map((id, i) => [id, views[i]]));
   type References = Map<string, z.infer<typeof allocation> & { actionId: string; createdAt: string }>;
   const response = (references: References | null, masses: ReturnType<typeof projectGoalCollectionMasses> | null) => ({
@@ -100,7 +97,14 @@ export async function syncGoalBalance(scope: GoalScope, actor: string, command: 
         return { ...a, massBreakdown: breakdown, massQualification: breakdown ? "proportional_estimate" : null,
           science: view ? projectCollectionShareScience(view, breakdown, a.metric === "butts" ? a.quantity : null) : null };
       });
-      return { ...goal, allocations, ...(target.success ? { footprintProgress: projectCombinedAiGoal(target.data, []) } : {}) };
+      const collectionScenarios: GoalContribution[] = target.success ? (allocations ?? []).flatMap(a =>
+        a.science?.conditionalKgCo2e != null ? [{ sourceId: a.id, allocationId: a.id, revision: a.id,
+          origin: "collection" as const, scope: target.data.scope, unit: "kgCO2e" as const,
+          quantity: a.science.conditionalKgCo2e, proof: "conditional_scenario" as const, eligible: true }] : []) : [];
+      return { ...goal, allocations, ...(target.success ? { footprintProjectionStatus: contributions ? "available" : "unavailable" } : {}), ...(target.success && contributions ? {
+        footprintProgress: projectCombinedAiGoal(target.data,
+          [...collectionScenarios, ...allocatedFundingContributions(contributions, String(goal.id), Number(goal.version), target.data.scope)]),
+      } : {}) };
     }),
   });
 

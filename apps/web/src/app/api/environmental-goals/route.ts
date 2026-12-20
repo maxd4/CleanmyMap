@@ -4,6 +4,7 @@ import { requireAdminAccess, requireAuthenticatedAccess } from "@/lib/authz";
 import { enforceServerRateLimitForAuthenticatedUser } from "@/lib/rate-limit/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { adoptGoal, goalDatabaseFailure, goalCommand, goalScope, goalSource, GoalError, syncGoalBalance } from "@/lib/environmental-impact-estimator/environmental-goals.server";
+import { contributionCommand, readContributionHistory, readEnvironmentalContributions, writeEnvironmentalContribution } from "@/lib/environmental-impact-estimator/environmental-contributions.server";
 
 export const runtime = "nodejs";
 // Justification: private no-store balances must reflect revocation and source corrections on every request.
@@ -53,12 +54,28 @@ export async function GET(request: Request) {
   const org = params.get("organizationId");
   const scope = goalScope.safeParse(org ? { kind: "organization", id: org } : { kind: "personal" });
   if (!scope.success) return json({ error: "Espace invalide." }, 400);
+  if (params.get("view") === "contributions") {
+    try { return json({ contributions: await readEnvironmentalContributions(scope.data, auth.actor) }); }
+    catch (error) { return failure(error); }
+  }
+  if (params.get("view") === "contribution-history") {
+    const id = z.string().uuid().safeParse(params.get("id"));
+    if (!id.success) return json({ error: "Référence invalide." }, 400);
+    try { return json({ history: await readContributionHistory(scope.data, auth.actor, id.data) }); }
+    catch (error) { return failure(error); }
+  }
   try { return json(await syncGoalBalance(scope.data, auth.actor)); } catch (error) { return failure(error); }
 }
 export async function POST(request: Request) {
   const auth = await access(request);
   if (!auth.ok) return auth.response;
-  const parsed = command.safeParse(await request.json().catch(() => null));
+  const body: unknown = await request.json().catch(() => null);
+  const contribution = z.object({ operation: z.literal("contribution"), command: contributionCommand }).strict().safeParse(body);
+  if (contribution.success) {
+    try { return json({ id: await writeEnvironmentalContribution(auth.actor, contribution.data.command) }); }
+    catch (error) { return failure(error); }
+  }
+  const parsed = command.safeParse(body);
   if (!parsed.success) return json({ error: "Demande invalide." }, 400);
   const c = parsed.data;
   try {

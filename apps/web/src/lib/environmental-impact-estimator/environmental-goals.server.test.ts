@@ -100,6 +100,7 @@ describe("goal source synchronization", () => {
       declaration: null, massDistribution: { "personal:p1": { "material:glass": 4_000_000, "material:plastic": 6_000_000 } } });
     mocks.rpc.mockImplementation(async (name: string) => {
       if (name.startsWith("list_")) return { data: [action], error: null };
+      if (name === "read_environmental_contributions") return { data: [], error: null };
       if (name === "read_environmental_goal_allocation_sources") return { data: [{ ...allocation,
         quantity: referenceQuantity, actionId: action, createdAt: "2026-01-01", privateOwner: "private-other" }], error: null };
       return { data: { goals: [{ targets: { contract: "ai-environmental-goal-v2", scope: "operational", carbonKg: 50, waterLiters: null }, allocations: [allocation] }] }, error: null };

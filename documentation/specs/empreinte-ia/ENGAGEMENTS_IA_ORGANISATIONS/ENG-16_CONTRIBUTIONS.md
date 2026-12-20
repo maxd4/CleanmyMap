@@ -1,6 +1,6 @@
 # ENG-16 : Contributions complémentaires et financements
 
-**PLAN.** Objectif : enregistrer et suivre les actions réellement exécutées proposées par le catalogue qualifié, en réutilisant le bénéficiaire ENG-14. Compatible avec les intentions de financement de l'ancien plan 16, sans deuxième registre financier si un owner existe.
+**CURRENT — contrat de déclaration et d’affectation intégré.** Objectif : enregistrer et suivre les actions réellement exécutées proposées par le catalogue qualifié, en réutilisant le bénéficiaire ENG-14. Compatible avec les intentions de financement de l'ancien plan 16, sans deuxième registre financier si un owner existe.
 
 ## Contrat minimal
 
@@ -22,4 +22,8 @@ Pas de paiement, marketplace, collecte de fonds, vérification bancaire, reçu f
 
 ## STOP CONDITION
 
-Une contribution prévue peut être déclarée réalisée, documentée, corrigée ou annulée et projetée dans le bon bilan, avec montants, temps, démarches et preuves distincts. Aucune conversion automatique euro/carbone. Exécuter les cas ENG-16 de [RECETTE](RECETTE.md), mettre à jour les owners et publier conformément à AGENTS.md.
+Une contribution prévue peut être déclarée réalisée, documentée, corrigée ou annulée et projetée dans le bon bilan, avec montants, temps, démarches et preuves distincts. Aucune équivalence climatique réelle déduite d’un montant. Les comparaisons conventionnelles exigent un tarif compatible enregistré. Exécuter les cas ENG-16 de [RECETTE](RECETTE.md), mettre à jour les owners et publier conformément à AGENTS.md.
+
+## Contrat réalisé
+
+Les déclarations versionnées utilisent le catalogue canonique et le bénéficiaire unique ENG-14. Les versements compatibles alimentent une équivalence conventionnelle selon le tarif historique enregistré. Les montants sans tarif restent financiers. Les justificatifs sont privés, les corrections et transferts libèrent les affectations. Le parcours déclaratif ne vérifie aucun bénéfice climatique. Voir le contrat [objectifs et progression](../../../features/reports/impact-goals-and-progression.md#eng-16--contrat-intégré-au-bilan).

@@ -21,6 +21,26 @@ vi.mock("@/lib/supabase/server", () => ({ getSupabaseServerClient: () => ({ rpc:
 import { GET, POST } from "./route";
 beforeEach(() => { vi.resetAllMocks(); mocks.auth.mockResolvedValue({ ok: true, userId: "owner" }); mocks.rate.mockResolvedValue(null); });
 describe("environmental goal boundary", () => {
+  it("authenticates and validates contribution writes and private reads", async () => {
+    const id = "00000000-0000-4000-8000-000000000001";
+    const command = { operation: "create", scope: { kind: "personal" }, requestId: id, reason: "Donation",
+      snapshot: { kind: "funding", status: "declared", date: "2026-12-15", scope: "operational",
+        project: "goodplanet", offerId: "goodplanet", currency: "EUR", committedMinor: 5000, paidMinor: 5000 } };
+    const post = () => POST(new Request("https://example.test/api/environmental-goals", {
+      method: "POST", body: JSON.stringify({ operation: "contribution", command }),
+    }));
+    mocks.rpc.mockResolvedValueOnce({ data: id, error: null });
+    const saved = await post();
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({ id });
+    expect(saved.headers.get("cache-control")).toContain("no-store");
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { code: "42501" } });
+    const denied = await GET(new Request("https://example.test/api/environmental-goals?view=contributions&organizationId=" + id));
+    expect(denied.status).toBe(403);
+    expect((await GET(new Request("https://example.test/api/environmental-goals?view=contribution-history&id=invalid"))).status).toBe(400);
+    mocks.auth.mockResolvedValue({ ok: false });
+    expect((await post()).status).toBe(401);
+  });
   it("returns the committed balance on POST and GET when optional mass references fail", async () => {
     const actual = await vi.importActual<typeof import("@/lib/environmental-impact-estimator/environmental-goals.server")>(
       "@/lib/environmental-impact-estimator/environmental-goals.server");

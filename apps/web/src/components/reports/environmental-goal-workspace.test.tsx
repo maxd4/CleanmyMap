@@ -22,6 +22,55 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 
 describe("environmental goal balance", () => {
+  it("opens scoped contributions and displays conventional progress and unavailable projections", async () => {
+    const org = "00000000-0000-4000-8000-000000000002";
+    const fetch = vi.fn(async (url: string) => url.includes("view=contributions") ? Response.json({ contributions: [] })
+      : Response.json({ ...data, goals: [{ ...data.goals[0], footprintProjectionStatus: "available",
+        footprintProgress: { carbon: { target: 50, collection: 0, funding: 10, remaining: 40, surplus: 0 },
+          conditional: { carbonKg: 3, waterLiters: 0 }, payments: { EUR: 5, USD: 0 }, water: null, budgets: [] } }] }));
+    vi.stubGlobal("fetch", fetch);
+    await act(async () => { root.render(<GoalBalance scope={{ kind: "organization", id: org }} locale="en" />); });
+    expect(host.textContent).toContain("Conventional funding");
+    const details = [...host.querySelectorAll("details")].find(node => node.textContent?.includes("Record and manage contributions"))!;
+    await act(async () => { details.open = true; details.dispatchEvent(new Event("toggle")); });
+    expect(fetch.mock.calls.some(([url]) => url.includes("view=contributions") && url.includes(org))).toBe(true);
+    expect(host.textContent).toContain("Environmental contributions");
+    await act(async () => { details.open = false; details.dispatchEvent(new Event("toggle")); });
+    expect(host.textContent).not.toContain("I made a contribution");
+  });
+  it("uses the entered quantity for a partial allocation and cancels its confirmation", async () => {
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => Response.json(data));
+    vi.stubGlobal("fetch", fetch);
+    await act(async () => { root.render(<GoalBalance scope={{ kind: "personal" }} locale="en" />); });
+    const quantity = host.querySelector<HTMLInputElement>('input[type="number"]')!;
+    const reason = host.querySelector<HTMLInputElement>('input[maxlength="500"]')!;
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      set.call(quantity, "2"); quantity.dispatchEvent(new Event("input", { bubbles: true }));
+      set.call(reason, "Partial collection"); reason.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { [...host.querySelectorAll("button")].find(b => b.textContent === "Allocate contribution")!.click(); });
+    expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+    await act(async () => { [...host.querySelectorAll("button")].find(b => b.textContent === "Cancel")!.click(); });
+    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(fetch.mock.calls.every(([, init]) => init?.method !== "POST")).toBe(true);
+  });
+  it("loads scientific revisions when revising a personal plan", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ items: [
+      { id, methodology_version: "method-1", factor_version: "factor-1" },
+    ] })));
+    await act(async () => { root.render(<GoalAdoption scope={{ kind: "personal" }} locale="en"
+      source={{ kind: "declaration", id, version: null }} revision={{ id, version: 1, title: "Plan" }} />); });
+    const details = host.querySelector("details")!;
+    await act(async () => { details.open = true; details.dispatchEvent(new Event("toggle")); });
+    expect(host.textContent).toContain("method-1");
+    const select = host.querySelector("select")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, id);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(select.value).toBe(id);
+  });
   it("renders only the supplied estimated allocation breakdown", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...data, goals: [{ ...data.goals[0],
       allocations: [{ id, metric: "wasteKg", quantity: 2_000_000, massBreakdown: { "material:glass": 2_000_000 } }] }] })));

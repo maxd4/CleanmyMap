@@ -206,6 +206,11 @@ SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/environmental-goal-allocations.pg
   "public.read_public_environmental_goals", "public.save_personal_ai_scoped",
   "public.admin_environmental_goal_audit", "public.admin_revoke_environmental_allocation",
 ]);
+SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/environmental-contributions.pgtap.sql", [
+  "public.environmental_contributions", "public.environmental_contribution_versions",
+  "public.write_environmental_contribution", "public.read_environmental_contributions",
+  "public.read_environmental_contribution_history",
+]);
 SQL_PROOF_OBJECTS.set("apps/web/supabase/tests/collection-part-distribution.pgtap.sql", [
   "public.action_collection_part_decisions", "public.read_collection_distribution",
   "public.set_collection_part_decision", "public.read_collection_part_audit",
