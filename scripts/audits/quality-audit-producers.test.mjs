@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import {
   consolidateQualityResults,
   createQualityProducers,
+  describeQualityAnalysis,
   exactQualityEvidence,
   matchesQualityTargets,
   parseQualitySelectors,
@@ -15,6 +16,9 @@ import {
   selectQualityFiles,
 } from "./quality-audit-producers.mjs";
 import { captureRepositorySnapshot, runQualityProfile } from "./run-quality-audit.mjs";
+import { QUALITY_CATALOG, planQualityAudit } from "./quality-audit-catalog.mjs";
+import { runTopHeavyPolicy } from "../checks/check-top-heavy-files.mjs";
+import { buildArchitectureImportGraph } from "../reports/generate-architecture-import-graph.mjs";
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-producers-"));
@@ -66,7 +70,10 @@ test("selection intersects changed, existing and runtime files and reports missi
   const options = parseQualitySelectors(["--scope=node", "--files=scripts/sample.mjs,apps/mobile/example.ts,scripts/missing.mjs", `--base-ref=${sha}`], "changed");
   const selected = selectQualityFiles({ root, view, options });
   assert.deepEqual(selected.files, ["scripts/sample.mjs"]);
-  assert.deepEqual(selected.excluded, []);
+  assert.deepEqual(selected.excluded, [
+    { file: "apps/mobile/example.ts", reason: "UNCHANGED" },
+    { file: "scripts/missing.mjs", reason: "NOT_IN_AUDITED_TREE" },
+  ]);
   const explicit = selectQualityFiles({ root, view, options: parseQualitySelectors(["--files=scripts/missing.mjs,scripts/sample.mjs"], "code") });
   assert.deepEqual(explicit.excluded, [{ file: "scripts/missing.mjs", reason: "NOT_IN_AUDITED_TREE" }]);
   assert.deepEqual(readQualitySources(root, selected.files).map(({ path: file, source }) => [file, source]), [["scripts/sample.mjs", "export const sample = 2;\n"]]);
@@ -194,4 +201,147 @@ test("les profils ciblés attestent les exclusions et les preuves manquantes", a
   const persisted = await runQualityProfile("mutation", { root, snapshot, runId: "fixture", persist: true, options });
   assert.equal(persisted.status, "NOT_MEASURED");
   assert.ok(fs.existsSync(persisted.paths.report));
+});
+
+test("the runtime matrix follows engine roots and extensions", () => {
+  const cases = [
+    ["apps/web/src/a.ts", [true, true, true, true]],
+    ["apps/mobile/src/a.tsx", [true, true, true, true]],
+    ["apps/mobile/scripts/task.ts", [true, true, true, true]],
+    ["scripts/task.mjs", [false, false, false, true]],
+    ["apps/web/scripts/task.ts", [false, false, false, false]],
+    ["maintenance/python/a.py", [false, false, false, false]],
+    ["apps/web/supabase/a.sql", [false, false, false, false]],
+    ["apps/web/src/a.mts", [false, false, true, false]],
+  ];
+  for (const [file, expected] of cases) {
+    const actual = ["top-heavy", "complexity", "type-safety", "maintainability"]
+      .map((id) => matchesQualityTargets(file, QUALITY_CATALOG[id].targets));
+    assert.deepEqual(actual, expected, file);
+  }
+  for (const scope of ["web", "mobile", "node"]) {
+    const plan = planQualityAudit("code", { scope });
+    for (const id of ["top-heavy", "complexity", "type-safety"]) {
+      assert.equal(plan.ordered.find((entry) => entry.id === id).applicable, true);
+    }
+  }
+  for (const scope of ["python", "sql"]) {
+    assert.equal(planQualityAudit("code", { scope }).ordered.find((entry) => entry.id === "complexity").applicable, false);
+  }
+});
+
+test("top-heavy measures live selected files and never evaluates unrelated baseline entries", (t) => {
+  const { root, write } = fixture(t);
+  const selected = "apps/web/src/selected.ts";
+  const other = "apps/mobile/other.ts";
+  write(selected, "export function calculate(value: number) { return value; }\n" + "// line\n".repeat(510));
+  write(other, "export function calculate(value: number) { return value; }\n" + "// line\n".repeat(510));
+  write("scripts/checks/heavy-files-baseline.json", JSON.stringify({ version: 3, allowed: [], review: [] }));
+  const report = runTopHeavyPolicy({ root, args: ["--enforce"], selectedFiles: [selected] });
+  assert.equal(report.ref, "WORKTREE");
+  assert.deepEqual(report.rows.map((row) => row.file), [selected]);
+  assert.deepEqual(report.evaluation.newReviewOffenders.map((row) => row.file), [selected]);
+  assert.equal(report.status, "FAIL");
+  write(selected, "export const value = 1;\n");
+  const clean = runTopHeavyPolicy({ root, args: ["--enforce"], selectedFiles: [selected] });
+  assert.equal(clean.status, "PASS");
+  assert.deepEqual(clean.rows.map((row) => row.file), [selected]);
+});
+
+test("the profile reports selected live measurements and excludes other runtimes", async (t) => {
+  const { root, git, write } = fixture(t);
+  const selected = "apps/web/src/selected.ts";
+  const other = "apps/mobile/other.ts";
+  const large = "export function calculate(n: number) { return n; }\n" + "// line\n".repeat(510);
+  write(selected, large);
+  write(other, large);
+  write("scripts/checks/heavy-files-baseline.json", JSON.stringify({ version: 3, allowed: [], review: [] }));
+  git("add", selected, other, "scripts/checks/heavy-files-baseline.json");
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "sources");
+  write(selected, large + "// live change\n");
+  const result = await runQualityProfile("top-heavy", { root, persist: false,
+    snapshot: () => captureRepositorySnapshot({ root }),
+    options: parseQualitySelectors([`--files=${selected},${other},scripts/sample.mjs`], "top-heavy") });
+  const producer = result.producers.find((entry) => entry.id === "top-heavy");
+  assert.equal(producer.readProvenance, "WORKTREE_LIVE");
+  assert.equal(producer.policyStatus, "FAIL");
+  assert.deepEqual(new Set(producer.analysisScope.measuredFiles), new Set([selected, other]));
+  assert.deepEqual(producer.analysisScope.excludedFiles, [{ file: "scripts/sample.mjs", reason: "OUTSIDE_PRODUCER_SOURCE_SCOPE" }]);
+  assert.ok(result.findings.some((entry) => entry.file === selected));
+  assert.ok(result.findings.every((entry) => entry.file !== "scripts/sample.mjs"));
+});
+
+test("complexity measures selected TypeScript and detects a real new violation", (t) => {
+  const { root, git, sha, write } = fixture(t);
+  const selected = "apps/web/src/selected.ts";
+  const other = "apps/mobile/other.ts";
+  const source = `export function calculate(n: number) {\n${Array.from({ length: 35 }, (_, i) => `if (n === ${i}) return ${i};`).join("\n")}\nreturn 0;\n}\n`;
+  write(selected, source);
+  write(other, source);
+  const invalid = "apps/web/src/invalid.ts";
+  write(invalid, "export function broken( {\n");
+  const baseline = JSON.parse(fs.readFileSync(new URL("../checks/complexity-baseline.json", import.meta.url), "utf8"));
+  write("scripts/checks/complexity-baseline.json", JSON.stringify({ ...baseline, sourceCommit: sha, entries: [] }));
+  const moduleUrl = new URL("../checks/check-complexity-policy.mjs", import.meta.url).href;
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+  const script = `import { runComplexityPolicy } from ${JSON.stringify(moduleUrl)};
+    const report = await runComplexityPolicy({ selectedFiles: ${JSON.stringify([selected, invalid])}, fromRef: ${JSON.stringify(sha)} });
+    process.stdout.write(JSON.stringify({ files: report.sourceFiles, measured: report.measuredFiles, diagnostics: report.diagnostics,
+      measurementStatus: report.measurementStatus, failures: report.result.failures, status: report.status }));`;
+  const report = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", script], { cwd: root, env, encoding: "utf8" }));
+  assert.deepEqual(new Set(report.files), new Set([selected, invalid]));
+  assert.deepEqual(report.measured, [selected]);
+  assert.equal(report.measurementStatus, "PARTIAL");
+  assert.ok(report.diagnostics.some((entry) => entry.path === invalid));
+  assert.equal(report.status, "FAIL");
+  assert.ok(report.failures.some((failure) => failure.path === selected && failure.metric === "complexity"));
+  assert.ok(report.failures.every((failure) => failure.path === selected));
+  assert.equal(git("rev-parse", "HEAD"), sha);
+});
+
+test("UI density and maintainability analyze actual selected sources", async (t) => {
+  const { root, write } = fixture(t);
+  const ui = "apps/mobile/src/Screen.tsx";
+  const ignored = "apps/mobile/src/Screen.test.tsx";
+  write(ui, "export function Screen() { return <div><button>Continue</button></div>; }\n");
+  write(ignored, "export function Test() { return <div>ignored</div>; }\n");
+  const density = await runSelectedQualityAnalysis("ui-density", { root, files: [ui, ignored] });
+  assert.equal(density.readProvenance, "WORKTREE_LIVE");
+  assert.deepEqual(density.files.map((file) => file.file), [ui]);
+  assert.equal(density.files[0].status, "MEASURED");
+  const script = "scripts/selected.mjs";
+  write(script, "export function choose(a, b) { if (a) { if (b) { return 1; } } return 0; }\n");
+  const maintenance = await runSelectedQualityAnalysis("maintainability", { root, files: [script, "maintenance/python/a.py"] });
+  assert.equal(maintenance.summary.filesMeasured, 1);
+  assert.ok(maintenance.controlFlowProfiles.length > 0);
+  assert.ok(maintenance.controlFlowProfiles.every((entry) => entry.path === script || entry.file === script));
+});
+
+test("type safety reports real suppressions only for selected typed application files", async (t) => {
+  const { root, write } = fixture(t);
+  const selected = "apps/mobile/src/unsafe.ts";
+  write(selected, "// @ts-ignore\nexport const value = 1;\n");
+  write("apps/mobile/src/other.ts", "// @ts-ignore\nexport const other = 1;\n");
+  const report = await runSelectedQualityAnalysis("type-safety", { root, files: [selected, "scripts/sample.mjs"] });
+  assert.deepEqual(report.coverage.flatMap((entry) => entry.scopedFilePaths), [selected]);
+  assert.ok(report.findings.some((finding) => finding.file === selected && finding.category === "suppression"));
+  assert.ok(report.findings.every((finding) => finding.file === selected));
+});
+
+test("dependency graph keeps unselected neighbors and declares committed global provenance", (t) => {
+  const { root, git, write } = fixture(t);
+  const a = "apps/web/src/a.ts";
+  const b = "apps/web/src/b.ts";
+  write(a, 'import { b } from "./b"; export const a = b;\n');
+  write(b, 'import { a } from "./a"; export const b = a;\n');
+  git("add", a, b);
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "graph");
+  const sha = git("rev-parse", "HEAD");
+  const graph = buildArchitectureImportGraph({ root, ref: sha, source: "git-ref" });
+  assert.equal(graph.provenance.verified, true);
+  assert.ok(graph.edges.some((edge) => edge.from === a && edge.to === b));
+  assert.ok(graph.edges.some((edge) => edge.from === b && edge.to === a));
+  assert.deepEqual(describeQualityAnalysis(QUALITY_CATALOG.cycles, {}, { targeted: true, files: [a] }, "web"), {
+    mode: "GLOBAL", scope: "WEB_AND_MOBILE_DEPENDENCY_GRAPH", findingProjection: "SELECTED_FILES", policyScope: "GLOBAL",
+  });
 });

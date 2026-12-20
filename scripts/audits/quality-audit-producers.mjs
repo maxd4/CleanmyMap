@@ -16,6 +16,10 @@ import { hasPagesSiteRouteDrift, runPagesSiteRouteDriftAudit } from "../checks/c
 import { detectIdenticalNewTests } from "../checks/reception-gate.mjs";
 import { createCorrelationSignalsFromAuditResults, createRadarRows } from "../reports/generate-modularity-radar.mjs";
 import { buildQualityTestabilityReport } from "../reports/quality-audit-signals.mjs";
+import { isUiSourcePath, buildUiDensityReport } from "./ui-density.mjs";
+import { isCanonicalSourcePath } from "../checks/check-maintainability.mjs";
+import { isScannable } from "../checks/check-type-safety.mjs";
+import { isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
 
 function git(root, args) {
   return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, env: trustedCommandEnvironment(), stdio: ["ignore", "pipe", "pipe"] });
@@ -29,12 +33,22 @@ function runtimeForFile(file) {
 export function matchesQualityTargets(file, targets) {
   const code = /\.(?:[cm]?[jt]sx?|py|sql)$/i.test(file);
   const test = classifyRepositoryFile(file).nature === "test";
+  const runtime = runtimeForFile(file);
+  const applicationSource = file.startsWith("apps/web/src/") || file.startsWith("apps/mobile/");
   return targets.some((target) => {
     if (target === "any") return true;
     if (target === "code") return code;
+    if (target === "coverage-source") return ["web", "mobile", "node", "python"].includes(runtime)
+      && isInstrumentableCoveragePath(file, { scope: runtime });
+    if (target === "module-source") return code && ["web", "mobile", "node", "python"].includes(runtime);
     if (target === "test") return test && /\.[cm]?[jt]sx?$/i.test(file);
     if (target === "typescript") return /\.(?:ts|tsx|mts|cts)$/i.test(file);
-    if (target === "ui") return /^(?:apps\/web\/src|apps\/mobile)\/.+\.tsx$/i.test(file);
+    if (target === "application-code") return applicationSource && /\.(?:[cm]?[jt]sx?)$/i.test(file);
+    if (target === "application-typescript") return applicationSource && /\.(?:ts|tsx)$/.test(file);
+    if (target === "application-typed") return applicationSource && isScannable(file);
+    if (target === "maintainability") return isCanonicalSourcePath(file)
+      && (applicationSource || (runtime === "node" && file.startsWith("scripts/")));
+    if (target === "ui") return applicationSource && isUiSourcePath(file);
     if (target === "documentation") return /\.(?:md|mdx)$/i.test(file);
     if (target === "configuration") return /(?:\.json|\.ya?ml|\.toml)$/i.test(file);
     return false;
@@ -68,8 +82,11 @@ export function parseQualitySelectors(args, profile) {
 
 export function selectQualityFiles({ root, view, options }) {
   const inventory = view.listFiles();
+  const tracked = new Set(inventory);
+  const present = (file) => tracked.has(file) && (!view.exists || view.exists(file));
   let candidates = options.explicitFiles ? options.files : inventory;
   let baseSha = null;
+  const excluded = [];
   if (options.baseRef || options.changed) {
     baseSha = git(root, ["rev-parse", "--verify", "--end-of-options", `${options.baseRef ?? "HEAD"}^{commit}`]).trim();
   }
@@ -78,12 +95,49 @@ export function selectQualityFiles({ root, view, options }) {
       ...git(root, ["diff", "--name-only", "-z", "--no-renames", baseSha, "--"]).split("\0"),
       ...git(root, ["ls-files", "--others", "--exclude-standard", "-z"]).split("\0"),
     ].filter(Boolean));
+    if (options.explicitFiles) {
+      for (const file of candidates) if (!changed.has(file)) excluded.push({ file, reason: present(file) ? "UNCHANGED" : "NOT_IN_AUDITED_TREE" });
+    }
     candidates = options.explicitFiles ? candidates.filter((file) => changed.has(file)) : [...changed];
   }
-  const tracked = new Set(inventory);
-  const present = (file) => tracked.has(file) && (!view.exists || view.exists(file));
-  const selected = candidates.filter((file) => present(file) && (options.scope === "all" || runtimeForFile(file) === options.scope));
-  return { files: [...new Set(selected)].sort(), baseSha, excluded: candidates.filter((file) => !present(file)).map((file) => ({ file, reason: "NOT_IN_AUDITED_TREE" })), targeted: options.explicitFiles || options.changed || ["node", "python", "sql"].includes(options.scope) };
+  const selected = candidates.filter((file) => {
+    const reason = !present(file) ? "NOT_IN_AUDITED_TREE"
+      : options.scope !== "all" && runtimeForFile(file) !== options.scope ? "OUTSIDE_RUNTIME_SCOPE" : null;
+    if (reason) excluded.push({ file, reason });
+    return !reason;
+  });
+  return { files: [...new Set(selected)].sort(), baseSha, excluded: excluded.sort((a, b) => a.file.localeCompare(b.file)), targeted: options.explicitFiles || options.changed || ["node", "python", "sql"].includes(options.scope) };
+}
+
+const graphProducers = new Set(["import-graph", "architecture-boundary", "cycles", "structure"]);
+const scopedGlobalProducers = new Set(["dead-code", "duplication", "coverage", "scope-integrity", "hotspots", "testability", "modularity", "coverage-duplication"]);
+
+export function describeQualityAnalysis(producer, result, selection, scope) {
+  if (result.measurementStatus === "EXCLUDED_JUSTIFIED") return {
+    mode: "EXCLUDED", scope, reason: result.reason ?? "OUTSIDE_PRODUCER_SCOPE",
+    ...(selection?.targeted ? { selectedFiles: selection.files } : {}),
+  };
+  if (selection?.targeted && producer.selectionMode === "SELECTED_FILES") {
+    const applicable = selection.files.filter((file) => matchesQualityTargets(file, producer.targets));
+    const excludedFiles = selection.files.filter((file) => !applicable.includes(file))
+      .map((file) => ({ file, reason: "OUTSIDE_PRODUCER_SOURCE_SCOPE" }));
+    const measured = result.measuredFiles
+      ?? (Array.isArray(result.maintainabilityStatuses) ? result.maintainabilityStatuses.filter((row) => row.status === "PRESENT").map((row) => row.path) : null)
+      ?? (producer.id === "type-safety" && Array.isArray(result.coverage) ? result.coverage.flatMap((row) => row.measuredFilePaths ?? []) : null)
+      ?? result.sourceFiles
+      ?? (Array.isArray(result.rows) ? result.rows.map((row) => row.file) : null)
+      ?? (Array.isArray(result.files) ? result.files.filter((row) => row.status !== "NOT_MEASURED").map((row) => row.file) : null);
+    return { mode: "SELECTED_FILES", selectedFiles: applicable, excludedFiles,
+      ...(Array.isArray(measured) ? { measuredFiles: measured,
+        unmeasuredFiles: applicable.filter((file) => !measured.includes(file)).map((file) => ({ file, reason: "ENGINE_DID_NOT_MEASURE" })) } : {}) };
+  }
+  if (producer.selectionMode === "SELECTED_FILES") return { mode: "SCOPE", scope };
+  return {
+    mode: "GLOBAL",
+    scope: graphProducers.has(producer.id) ? "WEB_AND_MOBILE_DEPENDENCY_GRAPH"
+      : result.scope ?? (scopedGlobalProducers.has(producer.id) ? scope : "REPOSITORY_OR_PRODUCER_INPUTS"),
+    ...(selection?.targeted ? { findingProjection: "SELECTED_FILES", policyScope: "GLOBAL" } : {}),
+  };
 }
 
 export function readQualitySources(root, files) {
@@ -95,19 +149,26 @@ export function readQualitySources(root, files) {
 
 export async function runSelectedQualityAnalysis(id, { root, files, complexityReport }) {
   if (id === "maintainability") {
-    const { analyzeMaintainabilitySources, isCanonicalSourcePath } = await import("../checks/check-maintainability.mjs");
-    const selected = files.filter(isCanonicalSourcePath);
+    const { analyzeMaintainabilitySources } = await import("../checks/check-maintainability.mjs");
+    const selected = files.filter((file) => matchesQualityTargets(file, ["maintainability"]));
     if (!selected.length) return { status: "PASS", measurementStatus: "EXCLUDED_JUSTIFIED", reason: "NO_APPLICABLE_SOURCE_FILES" };
     return analyzeMaintainabilitySources({ files: readQualitySources(root, selected), complexityReport, sourceRoots: selected });
   }
   if (id === "type-safety") {
-    const { analyzeTypeSafetySources, isScannable } = await import("../checks/check-type-safety.mjs");
-    const selected = files.filter((file) => isScannable(file) && (file.startsWith("apps/web/src/") || file.startsWith("apps/mobile/")));
+    const { analyzeTypeSafetySources } = await import("../checks/check-type-safety.mjs");
+    const selected = files.filter((file) => matchesQualityTargets(file, ["application-typed"]));
     if (!selected.length) return { status: "PASS", measurementStatus: "EXCLUDED_JUSTIFIED", reason: "NO_APPLICABLE_SOURCE_FILES" };
     const tracked = new Set(git(root, ["ls-files", "-z", "--", ...selected]).split("\0").filter(Boolean));
     const changed = new Set(git(root, ["diff", "--name-only", "-z", "HEAD", "--", ...selected]).split("\0").filter(Boolean));
     const sources = readQualitySources(root, selected).map((file) => ({ ...file, workspace: file.path.startsWith("apps/web/") ? "web" : "mobile", tracked: tracked.has(file.path), gitStatus: changed.has(file.path) ? "MODIFIED" : "" }));
     return analyzeTypeSafetySources({ root, files: sources });
+  }
+  if (id === "ui-density") {
+    const selected = files.filter((file) => matchesQualityTargets(file, ["ui"]));
+    if (!selected.length) return { status: "PASS", measurementStatus: "EXCLUDED_JUSTIFIED", reason: "NO_APPLICABLE_SOURCE_FILES" };
+    const sources = new Map(readQualitySources(root, selected).map((file) => [file.path, file.source]));
+    return { ...buildUiDensityReport({ root, auditedSha: "WORKTREE", selectedFiles: selected,
+      repositoryViewFactory: () => ({ readText: (file) => sources.get(file) }) }), readProvenance: "WORKTREE_LIVE" };
   }
   return null;
 }
@@ -140,12 +201,13 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
     liveView = { listFiles: () => files, readText, exists: (file) => fileSet.has(file) && fs.existsSync(resolvePathWithinRoot(root, file, { label: "quality selection" })) };
     return liveView;
   };
-  const getSelection = () => selection ??= selectQualityFiles({ root, view: options.explicitFiles || options.changed ? getLiveView() : getView(), options });
+  const usesLiveSelection = options.explicitFiles || options.changed || ["node", "python", "sql"].includes(options.scope);
+  const getSelection = () => selection ??= selectQualityFiles({ root, view: usesLiveSelection ? getLiveView() : getView(), options });
   return async (id, { results }) => {
     const dependency = (name) => results.get(name);
     const selected = () => new Set(getSelection().files);
     const report = (findings, extra = {}) => ({ status: "PASS", measurementStatus: "MEASURED", readProvenance: "COMMITTED_SNAPSHOT", findings, ...extra });
-    if (id === "inventory") return { view: getView(), selection: getSelection(), measurementStatus: "MEASURED" };
+    if (id === "inventory") return { view: getView(), selectionView: usesLiveSelection ? getLiveView() : getView(), selection: getSelection(), measurementStatus: "MEASURED" };
     if (id === "coverage-duplication" && options.measure) {
       const selection = getSelection();
       const boundedWeb = selection.targeted && selection.files.length > 0
@@ -160,7 +222,7 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
         // It must never start an unbounded coverage campaign.
         const runner = coverageDuplicationRunner ?? (await import("./coverage-duplication-diagnostic.mjs")).runCoverageDuplicationDiagnostic;
         const result = await runner({
-          root, auditedSha, scope: ["web", "mobile"].includes(options.scope) ? options.scope : "all",
+          root, auditedSha, scope: ["web", "mobile", "node", "python"].includes(options.scope) ? options.scope : "all",
           ...(selection.targeted ? { files: selection.files, hasExplicitFiles: true } : {}),
           measure: false, coverageRunner: () => coverage, duplicationRunner: () => duplication,
         });
@@ -172,7 +234,7 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
     }
     if (id === "import-graph") {
       const graph = buildArchitectureImportGraph({ root, ref: auditedSha, source: "git-ref", view: getView() });
-      return { graph, measurementStatus: graph.provenance?.verified ? "MEASURED" : "PARTIAL" };
+      return { graph, readProvenance: "COMMITTED_SNAPSHOT", sourceSha: auditedSha, measurementStatus: graph.provenance?.verified ? "MEASURED" : "PARTIAL" };
     }
     if (id === "architecture-boundary") {
       const graph = dependency("import-graph").graph;
@@ -257,7 +319,8 @@ function producerFindings(id, result) {
   if (Array.isArray(result.findings)) return result.findings;
   if (id === "dead-code") return result.currentFindings ?? [];
   if (id === "complexity") return result.result?.failures ?? [];
-  if (id === "top-heavy") return result.evaluation?.blockingFindings ?? [];
+  if (id === "top-heavy") return ["newHardOffenders", "ratchetViolations", "newReviewOffenders", "reviewRatchetViolations", "improvedReviewRegressions"]
+    .flatMap((rule) => (result.evaluation?.[rule] ?? []).map((row) => ({ ...row, rule })));
   if (id === "cycles") return result.cycleObjects ?? [];
   if (id === "structure") return result.foldersRequiringReview ?? [];
   if (id === "documentation-maintainability") return (result.documents ?? []).filter((doc) => ["REVIEW_REQUIRED", "ARCHITECTURE_REVIEW"].includes(doc.level)).map((doc) => ({ file: doc.path, rule: "DOCUMENTATION_MAINTAINABILITY", level: doc.level }));
@@ -271,7 +334,7 @@ export function consolidateQualityResults(results, requested, selection = null) 
   for (const [id, result] of results) {
     const measurementStatus = result.measurementStatus ?? (result.status === "FAIL" && result.error ? "NOT_MEASURED" : "MEASURED");
     const executionStatus = result.executionStatus ?? "PASS";
-    producers.push({ id, executionStatus, measurementStatus, policyStatus: result.status ?? "NOT_APPLICABLE", durationMs: result.durationMs, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, ...(result.error ? { error: result.error } : {}) });
+    producers.push({ id, executionStatus, measurementStatus, policyStatus: result.status ?? "NOT_APPLICABLE", durationMs: result.durationMs, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null, ...(result.error ? { error: result.error } : {}) });
     for (const raw of producerFindings(id, result)) {
       const finding = typeof raw === "string" ? { message: raw } : raw;
       const file = finding.file ?? finding.path ?? finding.fileB ?? null;

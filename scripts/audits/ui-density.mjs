@@ -391,7 +391,7 @@ function analyzeFile(view, filePath) {
   return { file: filePath, status: components.length > 0 ? "MEASURED" : "NO_COMPONENT_FOUND", components };
 }
 
-function isUiSourcePath(filePath) {
+export function isUiSourcePath(filePath) {
   const normalized = filePath.replaceAll("\\", "/");
   if (!/\.(?:tsx|jsx)$/.test(normalized) || /\.(?:test|spec|stories)\.(?:tsx|jsx)$/.test(normalized)) return false;
   return !/(?:^|\/)(?:__tests__|__fixtures__|fixtures|generated|\.next)(?:\/|$)/.test(normalized);
@@ -480,12 +480,13 @@ export function formatUiDensityReport(report) {
   return `${lines.join("\n")}\n`;
 }
 
-export function buildUiDensityReport({ root = process.cwd(), auditedSha, scope = "all", repositoryViewFactory = createRepositoryView } = {}) {
+export function buildUiDensityReport({ root = process.cwd(), auditedSha, scope = "all", repositoryViewFactory = createRepositoryView, selectedFiles = null } = {}) {
   const activeScope = normalizeQualityScope(scope);
   if (!auditedSha) throw new Error("ui-density requires an audited Git SHA.");
   const view = repositoryViewFactory({ root, ref: auditedSha });
   const roots = activeScope === "web" ? ["apps/web/src"] : activeScope === "mobile" ? ["apps/mobile"] : ["apps/web/src", "apps/mobile"];
-  const filePaths = roots.flatMap((directory) => view.listFiles(directory)).filter(isUiSourcePath).sort();
+  const filePaths = (selectedFiles ?? roots.flatMap((directory) => view.listFiles(directory)))
+    .filter((file) => roots.some((directory) => file.startsWith(`${directory}/`)) && isUiSourcePath(file)).sort();
   const analyzed = filePaths.map((filePath) => analyzeFile(view, filePath));
   const components = analyzed.flatMap((file) => file.components ?? []).map((component) => ({ ...component, signals: [] }));
   for (const component of components) component.signals = signalsForComponent(component);

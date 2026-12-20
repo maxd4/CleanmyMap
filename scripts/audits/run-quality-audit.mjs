@@ -53,7 +53,7 @@ import {
 import { isQualityAuditSkippedByPolicy } from "./quality-audit-policy.mjs";
 import { normalizeQualityScope, scopeMetadata } from "../checks/quality-scope.mjs";
 import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, planQualityAudit } from "./quality-audit-catalog.mjs";
-import { consolidateQualityResults, createQualityProducers, matchesQualityTargets, parseQualitySelectors, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";
+import { consolidateQualityResults, createQualityProducers, describeQualityAnalysis, matchesQualityTargets, parseQualitySelectors, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";
 
 export const QUALITY_GATE_AUDITS = Object.freeze(["dead-code", "duplication", "top-heavy", "complexity", "cycles"]);
 export const AUXILIARY_AUDITS = Object.freeze(["maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density", "scope-integrity"]);
@@ -1209,17 +1209,23 @@ export async function runQualityProfile(mode, {
     const result = selectedResult ?? await engine(id, root, {
       auditedHead: start.auditedHead,
       runId,
-      scope: ["coverage", "scope-integrity"].includes(id) && ["node", "python"].includes(options.scope) ? options.scope : activeScope,
+      scope: ["coverage", "coverage-duplication", "scope-integrity"].includes(id) && ["node", "python"].includes(options.scope) ? options.scope : activeScope,
       previousResults,
       complexityResult: previousResults.complexity ?? null,
       ...(id === "complexity" && selection().targeted
-        ? { complexityRunner: (settings) => runComplexityPolicy({ ...settings, selectedFiles: selection().files }) }
+        ? { complexityRunner: (settings) => runComplexityPolicy({ ...settings,
+          selectedFiles: selection().files.filter((file) => matchesQualityTargets(file, ["application-typescript"])),
+          fromRef: selection().baseSha }) }
+        : {}),
+      ...(id === "top-heavy" && selection().targeted
+        ? { topHeavyRunner: (settings) => runTopHeavyPolicy({ ...settings,
+          selectedFiles: selection().files.filter((file) => matchesQualityTargets(file, ["application-typescript"])) }) }
         : {}),
       ...(graph() ? { graphBuilder: () => graph() } : {}),
       ...(graph() ? { structureRunner: (settings) => buildQualityStructureFromRepository({ ...settings, importGraph: graph() }) } : {}),
       coverageDuplicationRunner,
       scopeIntegrityOptions: {
-        view: results.get("inventory")?.view ?? null,
+        view: results.get("inventory")?.selectionView ?? null,
         files: selection().targeted ? selection().files : options.files,
         hasExplicitFiles: selection().targeted || options.explicitFiles,
         changed: options.changed,
@@ -1232,7 +1238,10 @@ export async function runQualityProfile(mode, {
     const normalizedMeasurement = measurementStatus === "MIXED" ? "PARTIAL"
       : measurementStatus === "MEASUREMENT_FAILED" ? "NOT_MEASURED"
         : measurementStatus === "MEASURED_NOT_RATCHETED" ? "MEASURED" : measurementStatus;
-    return { ...result, status, measurementStatus: normalizedMeasurement, executionStatus: result.error || measurementStatus === "MEASUREMENT_FAILED" ? "FAIL" : "PASS", policyScope: "repository", selection: selection().targeted ? "PROJECTED_SELECTION" : "SCOPE" };
+    const selectedEngine = selection().targeted && ["top-heavy", "complexity", "maintainability", "type-safety", "ui-density", "file-naming", "identical-tests"].includes(id);
+    return { ...result, status, measurementStatus: normalizedMeasurement, executionStatus: result.error || measurementStatus === "MEASUREMENT_FAILED" ? "FAIL" : "PASS",
+      ...(selectedEngine ? { readProvenance: "WORKTREE_LIVE" } : {}),
+      policyScope: selectedEngine ? "selected-files" : "repository" };
   };
   const execute = createQualityProducers({ root, auditedSha: start.auditedHead, runId, options, legacy: runLegacy });
   const results = await executeQualityPlan(plan, async (id, context) => {
@@ -1246,6 +1255,18 @@ export async function runQualityProfile(mode, {
     }
     return execute(id, context);
   });
+  const selection = results.get("inventory")?.selection;
+  const effectiveScope = ["web", "mobile"].includes(options.scope) ? options.scope : "all";
+  for (const producer of plan.ordered) {
+    const result = results.get(producer.id);
+    if (producer.id === "inventory" || !result) continue;
+    result.analysisScope = describeQualityAnalysis(producer, result, selection,
+      ["coverage", "scope-integrity"].includes(producer.id) ? options.scope : effectiveScope);
+    if (result.analysisScope.unmeasuredFiles?.length && result.measurementStatus === "MEASURED") {
+      result.measurementStatus = "PARTIAL";
+      result.reason = "APPLICABLE_FILES_NOT_MEASURED";
+    }
+  }
   const orchestration = {
     schemaVersion: 1,
     profile: mode,

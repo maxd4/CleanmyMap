@@ -67,6 +67,30 @@ des findings tient compte des fichiers sélectionnés. Les fichiers modifiés
 sont lus dans le checkout pour le nommage et les tests identiques. Les autres
 producteurs indiquent leur provenance propre.
 
+Chaque producteur expose `analysisScope`. `SELECTED_FILES` indique les fichiers
+applicables transmis au moteur et, lorsque le moteur fournit cet inventaire,
+`measuredFiles`. `SCOPE` désigne une exécution sur le périmètre du producteur.
+`GLOBAL` indique le périmètre réellement utilisé pour la politique ou les
+entrées du producteur. Avec une sélection, ses findings peuvent être projetés
+sur les fichiers sélectionnés, tandis que son verdict reste global. Le graphe
+dépendances Web et Mobile est construit sur le snapshot Git complet des deux
+surfaces pour conserver les imports et cycles qui traversent la sélection.
+Les producteurs dépendant de ce graphe conservent ce contexte. `readProvenance`
+précise la source de lecture et les exclusions portent un motif explicite.
+`selection.excluded` distingue les chemins absents, inchangés et hors runtime.
+
+Top-heavy et complexité mesurent les fichiers `.ts` et `.tsx` sous
+`apps/web/src` et `apps/mobile`. Le runtime Node est applicable uniquement aux
+fichiers situés sous ces racines et classés Node. Le typage accepte aussi
+`.mts` et `.cts` dans ces racines. La maintenabilité accepte les sources
+canoniques `.ts`, `.tsx` et `.mjs` des deux applications et de `scripts/`.
+La densité UI accepte les sources JSX/TSX applicatives hors tests, stories,
+fixtures et répertoires générés. Pour ces moteurs, `--files` et `--changed`
+lisent les sources sélectionnées du checkout. Les politiques de complexité
+conservent leurs règles de comparaison aux changements et à la baseline.
+Python et SQL restent hors de ces moteurs. Les preuves de couverture disposent
+de scopes Web, Mobile, Node et Python, et peuvent être absentes ou périmées.
+
 Par défaut, couverture, duplication attestée, métriques de modules et mutation
 réutilisent les preuves disponibles. `--measure` autorise les producteurs ciblés
 de couverture et la mesure de duplication pour les profils concernés. La

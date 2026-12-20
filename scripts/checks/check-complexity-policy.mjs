@@ -279,7 +279,7 @@ const baselineSourceCommit = (() => {
   }
 })();
 
-export async function runComplexityPolicy({ scope = cliScope, selectedFiles = null } = {}) {
+export async function runComplexityPolicy({ scope = cliScope, selectedFiles = null, fromRef = null } = {}) {
   const activeScope = normalizeQualityScope(scope);
   const activeSourceRoots = explicitSourceRoots
     ? sourceRoots
@@ -302,7 +302,7 @@ export async function runComplexityPolicy({ scope = cliScope, selectedFiles = nu
   let headParent;
   try { headParent = git(["rev-parse", "--verify", "HEAD^"]); }
   catch { headParent = null; }
-  const changedFrom = resolveChangedFrom({
+  const changedFrom = fromRef ?? resolveChangedFrom({
     stagedOnly,
     changedOnly,
     changedFromArgument,
@@ -384,6 +384,14 @@ export async function runComplexityPolicy({ scope = cliScope, selectedFiles = nu
     const source = view ? view.readText(file) : fs.readFileSync(filePath, "utf8");
     return eslint.lintText(source, { filePath });
   }));
+  const diagnostics = lintResults.flatMap((results, index) => {
+    const messages = results.flatMap((result) => result.messages ?? [])
+      .filter((message) => message.fatal || (message.ruleId === null && message.severity > 0));
+    if (!results.length) return [{ path: sourceFiles[index], message: "ESLINT_RETURNED_NO_RESULT" }];
+    return messages.map((message) => ({ path: sourceFiles[index], line: message.line ?? null, message: message.message }));
+  });
+  const failedFiles = new Set(diagnostics.map((diagnostic) => diagnostic.path));
+  const measuredFiles = sourceFiles.filter((file) => !failedFiles.has(file));
   const metrics = parseFunctionMessages(lintResults.flat(), view);
   const result = evaluateMetrics({
     metrics,
@@ -393,13 +401,16 @@ export async function runComplexityPolicy({ scope = cliScope, selectedFiles = nu
     sourceRoots: activeSourceRoots,
     stalePaths: selected ?? (changedOnly ? changedPaths : null),
   });
-  const blocking = result.failures.length > 0 || result.stale.length > 0;
+  const blocking = result.failures.length > 0 || result.stale.length > 0 || diagnostics.length > 0;
   return {
     baseline,
     metrics,
     result,
     changedPaths,
     sourceFiles,
+    measuredFiles,
+    diagnostics,
+    ...(diagnostics.length ? { measurementStatus: measuredFiles.length ? "PARTIAL" : "NOT_MEASURED" } : {}),
     ...scopeMetadata(activeScope),
     status: blocking ? "FAIL" : "PASS",
   };

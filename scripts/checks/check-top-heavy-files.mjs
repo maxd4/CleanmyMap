@@ -17,6 +17,8 @@ import {
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { normalizeQualityScope, qualityScopeRoots, scopeMetadata } from "./quality-scope.mjs";
+import fs from "node:fs";
+import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 
 function readArg(args, name, fallback) {
   const prefixed = `${name}=`;
@@ -122,7 +124,7 @@ export function evaluatePolicy({ rows, baseline }) {
   };
 }
 
-export function runTopHeavyPolicy({ root = process.cwd(), args = [] } = {}) {
+export function runTopHeavyPolicy({ root = process.cwd(), args = [], selectedFiles = null } = {}) {
   const topCount = Number(readArg(args, "--top", 20));
   if (!Number.isFinite(topCount) || topCount <= 0) throw new Error("--top doit être un nombre positif.");
   const enforce = hasFlag(args, "--enforce");
@@ -132,13 +134,20 @@ export function runTopHeavyPolicy({ root = process.cwd(), args = [] } = {}) {
   const scanRoots = (readArg(args, "--roots", defaultScanRoots) ?? defaultScanRoots)
     .split(",").map((value) => normalizeRepositoryPath(value.trim())).filter(Boolean);
   const ref = parseRepositoryRef(args);
-  const view = createRepositoryView({ root, ref });
-  const rows = collectMeasuredRows(view, scanRoots).sort((a, b) => b.lines - a.lines || b.bytes - a.bytes || a.file.localeCompare(b.file));
-  const baseline = loadHeavyFilesBaseline(view, baselinePath, scanRoots);
+  const selected = selectedFiles?.filter((file) => scanRoots.some((directory) => file.startsWith(`${directory}/`)));
+  const absolute = (file) => resolvePathWithinRoot(root, file, { label: "top-heavy selection" });
+  const view = selected ? {
+    listFiles: (file) => selected.includes(file) ? [file] : [],
+    readBinary: (file) => fs.readFileSync(absolute(file)),
+    readText: (file) => fs.readFileSync(absolute(file), "utf8"),
+    isFile: (file) => fs.existsSync(absolute(file)) && fs.statSync(absolute(file)).isFile(),
+  } : createRepositoryView({ root, ref });
+  const rows = collectMeasuredRows(view, selected ?? scanRoots).sort((a, b) => b.lines - a.lines || b.bytes - a.bytes || a.file.localeCompare(b.file));
+  const baseline = loadHeavyFilesBaseline(view, baselinePath, selected ?? scanRoots);
   const evaluation = evaluatePolicy({ rows, baseline });
   return {
-    ref: ref ?? "WORKTREE",
-    scanRoots,
+    ref: selected ? "WORKTREE" : ref ?? "WORKTREE",
+    scanRoots: selected ?? scanRoots,
     topCount,
     enforce,
     status: enforce && evaluation.blockingFindings.length > 0 ? "FAIL" : "PASS",

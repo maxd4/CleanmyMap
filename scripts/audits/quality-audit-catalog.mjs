@@ -10,19 +10,19 @@ const definitions = {
   cycles: { profiles: ["architecture", "code"], dependencies: ["import-graph"], scopes: ["web", "mobile"], cost: "medium" },
   structure: { profiles: ["architecture"], dependencies: ["import-graph"], scopes: ["web", "mobile"], cost: "medium" },
   modularity: { profiles: ["architecture", "debt"], dependencies: ["top-heavy", "structure", "cycles", "dead-code", "duplication", "complexity"], scopes: ["web", "mobile"], cost: "low" },
-  "top-heavy": { profiles: ["architecture", "code"], dependencies: ["inventory"], scopes: ["web", "mobile"], cost: "medium" },
+  "top-heavy": { profiles: ["architecture", "code"], dependencies: ["inventory"], scopes: ["web", "mobile", "node"], cost: "medium" },
   "dead-code": { profiles: ["code"], scopes: ["web", "mobile"], cost: "high" },
   duplication: { profiles: ["code", "testing"], cost: "high" },
-  complexity: { profiles: ["code", "ui"], dependencies: ["inventory"], scopes: ["web", "mobile"], cost: "medium" },
+  complexity: { profiles: ["code", "ui"], dependencies: ["inventory"], scopes: ["web", "mobile", "node"], cost: "medium" },
   maintainability: { profiles: ["code", "ui"], dependencies: ["complexity"], optionalDependencies: ["complexity"], scopes: ["web", "mobile", "node"], cost: "medium" },
-  "type-safety": { profiles: ["code"], scopes: ["web", "mobile"], cost: "high" },
+  "type-safety": { profiles: ["code"], scopes: ["web", "mobile", "node"], cost: "high" },
   hotspots: { profiles: ["debt"], dependencies: ["complexity", "maintainability", "top-heavy"], cost: "medium" },
-  coverage: { profiles: ["testing"], cost: "low", evidence: "attested-coverage" },
+  coverage: { profiles: ["testing"], scopes: ["web", "mobile", "node", "python"], cost: "low", evidence: "attested-coverage" },
   "module-test-metrics": { profiles: ["testing"], cost: "low", evidence: "exact-sha" },
   "identical-tests": { profiles: ["testing"], dependencies: ["inventory"], cost: "medium" },
   mutation: { profiles: ["testing"], cost: "low", evidence: "exact-sha" },
   testability: { profiles: ["testing", "debt"], dependencies: ["module-test-metrics", "mutation"], cost: "low" },
-  "coverage-duplication": { profiles: ["testing"], dependencies: ["coverage", "duplication"], cost: "low" },
+  "coverage-duplication": { profiles: ["testing"], dependencies: ["coverage", "duplication"], scopes: ["web", "mobile", "node", "python"], cost: "low" },
   "ui-density": { profiles: ["ui"], cost: "medium", scopes: ["web", "mobile"] },
   "documentation-maintainability": { profiles: ["documentation", "debt"], dependencies: ["inventory"], cost: "medium" },
   "documentation-governance": { profiles: ["documentation", "integrity"], cost: "medium" },
@@ -35,15 +35,17 @@ const definitions = {
 export const QUALITY_PROFILES = Object.freeze(["all", "architecture", "code", "testing", "debt", "integrity", "documentation", "ui", "changed"]);
 const ratcheted = new Set(["architecture-boundary", "scope-integrity", "file-naming", "path-integrity", "cycles", "top-heavy", "dead-code", "duplication", "complexity", "coverage-duplication", "documentation-governance", "route-drift"]);
 const targets = {
-  "import-graph": ["code"], "architecture-boundary": ["code"], cycles: ["code"], structure: ["code"],
-  modularity: ["code"], "top-heavy": ["code"], "dead-code": ["code"], duplication: ["code"],
-  complexity: ["typescript"], maintainability: ["code"], "type-safety": ["typescript"],
-  coverage: ["code"], "module-test-metrics": ["code"], "identical-tests": ["test"],
-  mutation: ["typescript"], testability: ["code"], "coverage-duplication": ["code"],
+  "import-graph": ["application-code"], "architecture-boundary": ["application-code"], cycles: ["application-code"], structure: ["application-code"],
+  modularity: ["application-code"], "top-heavy": ["application-typescript"], "dead-code": ["application-code"], duplication: ["code"],
+  complexity: ["application-typescript"], maintainability: ["maintainability"], "type-safety": ["application-typed"],
+  coverage: ["coverage-source"], "module-test-metrics": ["module-source"], "identical-tests": ["test"],
+  mutation: ["typescript"], testability: ["module-source"], "coverage-duplication": ["coverage-source"],
   "ui-density": ["ui"], "documentation-maintainability": ["documentation", "code"],
   "documentation-governance": ["documentation", "configuration"], "reference-drift": ["documentation", "code"],
   "route-drift": ["documentation", "ui"], hotspots: ["code"], "debt-prioritization": ["code", "documentation"],
 };
+// Only these engines can measure independent files without losing their contract.
+const selectedFileProducers = new Set(["file-naming", "top-heavy", "complexity", "maintainability", "type-safety", "identical-tests", "ui-density"]);
 export const QUALITY_CATALOG = Object.freeze(Object.fromEntries(Object.entries(definitions).map(([id, entry]) => [id, Object.freeze({
   id,
   general: true,
@@ -54,6 +56,7 @@ export const QUALITY_CATALOG = Object.freeze(Object.fromEntries(Object.entries(d
   policy: ratcheted.has(id) ? "existing-policy" : "informational",
   evidence: "producer-report",
   targets: targets[id] ?? ["any"],
+  selectionMode: selectedFileProducers.has(id) ? "SELECTED_FILES" : "GLOBAL",
   ...entry,
 })])));
 

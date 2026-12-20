@@ -306,13 +306,15 @@ test("a persisted targeted profile writes a SHA-scoped report with separate poli
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   try {
     git("init");
-    fs.writeFileSync(path.join(root, "example.ts"), "export const example = 1;\n");
-    git("add", "example.ts");
+    const file = "apps/web/src/example.ts";
+    fs.mkdirSync(path.join(root, "apps/web/src"), { recursive: true });
+    fs.writeFileSync(path.join(root, file), "export const example = 1;\n");
+    git("add", file);
     git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "fixture");
     const sha = git("rev-parse", "HEAD");
     const result = await runQualityProfile("complexity", {
       root, snapshot: () => ({ auditedHead: sha }), runId: "fixture-run",
-      options: parseQualitySelectors(["--files=example.ts"], "complexity"),
+      options: parseQualitySelectors([`--files=${file}`], "complexity"),
       engine: async () => ({ status: "FAIL", measurementStatus: "MEASURED", result: { failures: [] } }),
     });
     assert.equal(result.orchestration.executionStatus, "PASS");
