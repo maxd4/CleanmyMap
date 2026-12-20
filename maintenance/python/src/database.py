@@ -44,13 +44,25 @@ def get_db_path():
     return str(Path(DB_PATH))
 
 
+def _close_after_failure(conn):
+    """Keep the original failure if closing the connection also fails."""
+    try:
+        conn.close()
+    except Exception:
+        logging.getLogger(__name__).exception("Unable to close SQLite connection")
+
+
 def get_connection():
     """Cree une connexion SQLite vers la base de donnees."""
     db_path = Path(get_db_path())
     db_path.parent.mkdir(parents=True, exist_ok=True)
 
     conn = sqlite3.connect(str(db_path))
-    conn.execute("PRAGMA foreign_keys = ON")
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+    except BaseException:
+        _close_after_failure(conn)
+        raise
 
     logged_db_path = getattr(get_connection, "_logged_db_path", None)
     if logged_db_path != str(db_path):
@@ -76,20 +88,48 @@ def _alter_table_add_column(cursor, sql, column_id):
     try:
         cursor.execute(sql)
     except sqlite3.OperationalError as e:
-        if "duplicate column name" not in str(e).lower():
-            from src.logging_utils import log_exception
+        expected = f"duplicate column name: {column_id.rsplit('.', 1)[-1]}"
+        if str(e).lower() == expected.lower():
+            return
+        from src.logging_utils import log_exception
 
+        try:
             log_exception(
                 component="database",
                 action="migration",
                 exc=e,
                 message=f"Migration error for {column_id}",
             )
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "Unable to log SQLite migration error"
+            )
+        raise
 
 
 def init_db():
     """Initialise le schéma de la base de données et applique les migrations."""
     conn = get_connection()
+    try:
+        # SQLite's legacy transaction mode does not start a transaction for DDL.
+        conn.execute("BEGIN IMMEDIATE")
+        _initialize_schema(conn)
+        conn.commit()
+    except BaseException:
+        try:
+            conn.rollback()
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "Unable to roll back SQLite migration"
+            )
+        finally:
+            _close_after_failure(conn)
+        raise
+    else:
+        conn.close()
+
+
+def _initialize_schema(conn):
     c = conn.cursor()
 
     # Table principale des signalements/nettoyages (Submissions)
@@ -213,10 +253,6 @@ def init_db():
         "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "
         "UNIQUE(submission_id, voter_name))"
     )
-
-    conn.commit()
-    conn.close()
-
 
 # --- REPOSITORIES PROXY (FACADE) ---
 

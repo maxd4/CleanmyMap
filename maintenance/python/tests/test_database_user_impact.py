@@ -1,5 +1,7 @@
 import sqlite3
 
+import pytest
+
 from src import database as db
 
 EXPECTED_TABLES = {
@@ -180,9 +182,12 @@ def test_non_duplicate_migration_error_uses_canonical_exception_logger(monkeypat
         "src.logging_utils.log_exception", lambda **payload: calls.append(payload)
     )
 
-    db._alter_table_add_column(
-        FailingCursor(), "ALTER TABLE submissions ADD COLUMN x TEXT", "submissions.x"
-    )
+    with pytest.raises(sqlite3.OperationalError, match="disk I/O error"):
+        db._alter_table_add_column(
+            FailingCursor(),
+            "ALTER TABLE submissions ADD COLUMN x TEXT",
+            "submissions.x",
+        )
 
     assert calls
     assert calls[0]["component"] == "database"
