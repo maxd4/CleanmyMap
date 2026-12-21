@@ -189,7 +189,7 @@ describe("personal AI declaration normalization", () => {
       tokens: { ...declaration().tokens, inputTotal: 1_000, outputTotal: 1_000 }, scenarioSelection: selection,
     }));
     const terraSnapshot = calculatePersonalAiDeclaration(terra).snapshot;
-    expect(terraSnapshot.scientificTrace.method).toBe("ECOLOGITS_ESTIMATED_ARCHITECTURE");
+    expect(terraSnapshot.scientificTrace.method).toBe("ECOLOGITS_GEOMETRIC_SENSITIVITY");
     expect(terraSnapshot.scientificTrace.architecture.activeParametersBillion).toBeNull();
     expect(terra.modelCanonical).toBe("openai/gpt-6.1-terra");
 

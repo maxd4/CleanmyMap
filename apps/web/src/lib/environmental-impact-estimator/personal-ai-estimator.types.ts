@@ -132,7 +132,7 @@ export type PersonalAiFootprintEstimate = {
 export type AiFootprintScientificTrace = {
   readonly schemaVersion: "ai-footprint-calculation-trace-v1";
   readonly chain: "AI_ENVIRONMENTAL_FOOTPRINT";
-  readonly method: "MEASURED" | "ECOLOGITS_DOCUMENTED_ARCHITECTURE" | "ECOLOGITS_ESTIMATED_ARCHITECTURE" | "CLEANMYMAP_EQUIVALENCE" | "CLEANMYMAP_CACHE_HYBRID" | "GENERIC_FALLBACK" | "AGGREGATED_MIXED" | "UNAVAILABLE";
+  readonly method: "MEASURED" | "ECOLOGITS_DOCUMENTED_ARCHITECTURE" | "ECOLOGITS_ESTIMATED_ARCHITECTURE" | "ECOLOGITS_GEOMETRIC_SENSITIVITY" | "CLEANMYMAP_EQUIVALENCE" | "CLEANMYMAP_CACHE_HYBRID" | "GENERIC_FALLBACK" | "AGGREGATED_MIXED" | "UNAVAILABLE";
   readonly qualification: "OBSERVED" | "DECLARED" | "DERIVED" | "ASSUMPTION" | "PROXY" | "NA" | "MIXED";
   readonly estimator: { readonly id: "personal-ai-estimator"; readonly version: string };
   readonly physicalEngine: { readonly id: "ecologits-official-dag" | "cleanmymap-cache-hybrid" | "cleanmymap-historical-fallback" | "mixed-per-request" | "none"; readonly packageVersion: string | null; readonly coreVersion: string | null; readonly sourceCommit: string | null };
@@ -145,6 +145,14 @@ export type AiFootprintScientificTrace = {
   readonly equations: readonly { readonly id: string; readonly expression: string; readonly indicators: readonly string[] }[];
   readonly indicators: Readonly<Record<string, { readonly value: number | null; readonly unit: string; readonly method: AiFootprintScientificTrace["method"] | "UNAVAILABLE"; readonly attemptedMethod: AiFootprintScientificTrace["method"]; readonly qualification: AiFootprintScientificTrace["qualification"]; readonly factorIds: readonly string[] }>>;
   readonly profileCalculations?: readonly { readonly count: number; readonly method: AiFootprintScientificTrace["method"]; readonly qualification: AiFootprintScientificTrace["qualification"]; readonly physicalEngine: AiFootprintScientificTrace["physicalEngine"]; readonly architecture: AiFootprintScientificTrace["architecture"]; readonly availableArchitecture: AiFootprintScientificTrace["availableArchitecture"]; readonly infrastructure: AiFootprintScientificTrace["infrastructure"]; readonly factors: AiFootprintScientificTrace["factors"]; readonly indicators: AiFootprintScientificTrace["indicators"] }[];
+  /** Endpoint evidence for a derived sensitivity point. Shared factors are in the parent trace. */
+  readonly sensitivityEndpoints?: {
+    readonly lower: AiSensitivityEndpointTrace;
+    readonly upper: AiSensitivityEndpointTrace;
+  };
   readonly scenario: { readonly id: EnergyScenario; readonly interpretation: "SENSITIVITY_NOT_CONFIDENCE_INTERVAL"; readonly alternatives: readonly EnergyScenario[] };
   readonly limits: readonly string[];
 };
+
+export type AiSensitivityEndpointTrace = Pick<AiFootprintScientificTrace,
+  "method" | "qualification" | "physicalEngine" | "architecture" | "factors" | "equations" | "indicators">;

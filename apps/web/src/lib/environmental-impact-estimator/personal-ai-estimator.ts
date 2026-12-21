@@ -14,7 +14,7 @@ import {
 } from "./scientific-registry";
 import { roundPhysicalOutput } from "./physical-rounding";
 import { buildTraceEquations, buildTraceFactors, buildTraceIndicators, resolveTraceMethod, resolveTraceQualification } from "./personal-ai-trace";
-import { evaluateAntiDoubleCountingCompliance, resolveMarketBasedDisclosure } from "./personal-ai-estimator-derived";
+import { evaluateAntiDoubleCountingCompliance, resolveMarketBasedDisclosure, resolvePersonalAiModalityCoverage } from "./personal-ai-estimator-derived";
 import { resolveModelContext } from "./personal-ai-model-context";
 import { validatePersonalAiInput } from "./personal-ai-estimator.validation";
 import type { AiEnergyEvidence } from "./ai-cleanwalk-science";
@@ -643,21 +643,7 @@ export function estimatePersonalAiFootprint(
     nonCalculableDeclaredModalities.push("video");
   }
 
-  const hasCalculableText = totals.itEnergyKwh !== null || totals.facilityEnergyKwh !== null || totals.localWallEnergyKwh != null;
-  const calculableModalities: MultimodalCategory[] = hasCalculableText ? ["text"] : [];
-  const modalityCoverage: PersonalAiFootprintEstimate["modalityCoverage"] = {
-    status:
-      nonCalculableDeclaredModalities.length > 0
-        ? hasCalculableText
-          ? "PARTIAL_MULTIMODAL"
-          : "NONE"
-        : hasCalculableText
-          ? "TEXT_ONLY"
-          : "NONE",
-    calculableModalities,
-    nonCalculableDeclaredModalities,
-    coversAllDeclaredActivity: nonCalculableDeclaredModalities.length === 0 && hasCalculableText,
-  };
+  const modalityCoverage = resolvePersonalAiModalityCoverage(totals, nonCalculableDeclaredModalities);
 
   if (nonCalculableDeclaredModalities.length > 0) {
     notes.push(`Couverture partielle : les totaux physiques (physicalTotals) ne couvrent que la modalité texte ; les modalités multimodales déclarées (${nonCalculableDeclaredModalities.join(", ")}) restent non calculables (NA) faute de méthode physique sourcée.`);

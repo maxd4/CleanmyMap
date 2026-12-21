@@ -10,6 +10,7 @@ function renderValue(value: TraceValue, key: string, depth: number, isFrench: bo
       MEASURED_QUALIFIED: ["Mesure énergétique qualifiée", "Qualified energy measurement"],
       ECOLOGITS_DOCUMENTED_ARCHITECTURE: ["EcoLogits sur architecture documentée", "EcoLogits on documented architecture"],
       ECOLOGITS_ESTIMATED_ARCHITECTURE: ["EcoLogits sur architecture estimée", "EcoLogits on estimated architecture"],
+      ECOLOGITS_GEOMETRIC_SENSITIVITY: ["Sensibilité géométrique EcoLogits", "EcoLogits geometric sensitivity"],
       CLEANMYMAP_EQUIVALENCE: ["Équivalence CleanMyMap", "CleanMyMap equivalence"], VALIDATED_EQUIVALENCE: ["Équivalence CleanMyMap", "CleanMyMap equivalence"], GENERIC_FALLBACK: ["Repli générique CleanMyMap", "CleanMyMap generic fallback"],
       AGGREGATED_MIXED: ["Agrégation de méthodes mixtes", "Mixed-method aggregation"], MEASURED: ["Mesure", "Measurement"], UNAVAILABLE: ["Indisponible", "Unavailable"],
       OBSERVED: ["Observé", "Observed"], DECLARED: ["Déclaré", "Declared"], DERIVED: ["Dérivé", "Derived"], ASSUMPTION: ["Hypothèse", "Assumption"], PROXY: ["Proxy", "Proxy"], MIXED: ["Mixte", "Mixed"],
@@ -44,6 +45,8 @@ function labelFor(key: string, isFrench: boolean): string {
     source: ["Source", "Source"], sources: ["Sources", "Sources"], formula: ["Formule", "Formula"], unit: ["Unité", "Unit"], value: ["Valeur", "Value"],
     version: ["Version", "Version"], model: ["Modèle", "Model"], architecture: ["Architecture", "Architecture"], assumptions: ["Hypothèses", "Assumptions"],
     limits: ["Limites", "Limitations"], scenario: ["Scénario", "Scenario"], methodVersion: ["Version de méthode", "Method version"], evidence: ["Niveau de preuve", "Evidence level"],
+    sensitivityEndpoints: ["Traces des bornes de sensibilité", "Sensitivity endpoint traces"],
+    lower: ["Borne basse", "Lower bound"], upper: ["Borne haute", "Upper bound"],
   };
   return labels[key]?.[isFrench ? 0 : 1] ?? key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/^./, (letter) => letter.toLocaleUpperCase(isFrench ? "fr-FR" : "en-US"));
 }

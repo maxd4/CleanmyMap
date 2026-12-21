@@ -3,6 +3,9 @@ import * as scenarioEstimator from "./personal-ai-scenario-estimator";
 import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration } from "./personal-ai-declaration-http";
 import { estimatePersonalAiScenarioMatrix } from "./personal-ai-scenario-estimator";
 import { toPersonalAiEstimatorInput, type PersonalAiDeclarationDraft } from "./personal-ai-usage-normalization";
+import { selectPersonalAiReferenceEstimate } from "./personal-ai-reference-selection";
+import { applyPersonalAiPhysicalRefinement } from "./personal-ai-method-convergence";
+import { resolveAiCollectionProjection } from "./ai-collection-projection";
 
 const refinement: NonNullable<PersonalAiDeclarationDraft["physicalRefinement"]> = {
   version: "cache-aware-v1", batchSize: 1, kvPrecisionBits: 16,
@@ -30,6 +33,95 @@ function withReferenceSelection(value: PersonalAiDeclarationDraft) {
 }
 
 describe("method convergence", () => {
+  it("keeps the derived scientific snapshot within the persisted size limit", () => {
+    const snapshot = calculatePersonalAiDeclaration(withReferenceSelection(draft)).snapshot;
+    // jsonb::text inserts a space after each colon and comma.
+    const spaces = (value: unknown): number => Array.isArray(value)
+      ? Math.max(0, value.length - 1) + value.reduce((sum, item) => sum + spaces(item), 0)
+      : value !== null && typeof value === "object"
+        ? Object.keys(value).length + Math.max(0, Object.keys(value).length - 1)
+          + Object.values(value).reduce((sum, item) => sum + spaces(item), 0)
+        : 0;
+    const json = JSON.stringify(snapshot);
+    expect(Buffer.byteLength(json, "utf8") + spaces(JSON.parse(json))).toBeLessThanOrEqual(24_000);
+  });
+  it("projects the saved target into V2 without rewriting it when the method changes", () => {
+    const saved = calculatePersonalAiDeclaration(withReferenceSelection(draft)).snapshot;
+    const historical = structuredClone(saved);
+    const before = JSON.stringify(historical);
+    const projected = resolveAiCollectionProjection(historical.physicalTotals.operationalKgCo2e);
+    const refined = calculatePersonalAiDeclaration(withReferenceSelection({ ...draft, physicalRefinement: refinement })).snapshot;
+    expect(projected).not.toBeNull();
+    expect(projected).toEqual(resolveAiCollectionProjection(saved.physicalTotals.operationalKgCo2e));
+    expect(refined.scientificTrace.method).toBe("CLEANMYMAP_CACHE_HYBRID");
+    expect(JSON.stringify(historical)).toBe(before);
+    expect(resolveAiCollectionProjection(null)).toBeNull();
+    expect(resolveAiCollectionProjection(0)).not.toBeNull();
+  });
+  it("traces the geometric sensitivity to both endpoints without assigning a central architecture", () => {
+    const matrix = estimatePersonalAiScenarioMatrix({ input: { ...toPersonalAiEstimatorInput(parsePersonalAiDeclaration(draft)), pue: 1.15 } });
+    const results = matrix.cases.find(item => item.usageProfile.id === "U2")!.results;
+    const selected = selectPersonalAiReferenceEstimate(results);
+    expect(results.low.scientificTrace.method).toMatch(/^ECOLOGITS/);
+    expect(results.high.scientificTrace.method).toMatch(/^ECOLOGITS/);
+    expect(selected.scientificTrace.method).toBe("ECOLOGITS_GEOMETRIC_SENSITIVITY");
+    expect(selected.scientificTrace.architecture.activeParametersBillion).toBeNull();
+    expect(selected.scientificTrace.architecture.totalParametersBillion).toBeNull();
+    expect(selected.scientificTrace.sensitivityEndpoints?.lower).toMatchObject({ indicators: results.low.scientificTrace.indicators,
+      factors: results.low.scientificTrace.factors, architecture: results.low.scientificTrace.architecture });
+    expect(selected.scientificTrace.sensitivityEndpoints?.upper).toMatchObject({ indicators: results.high.scientificTrace.indicators,
+      factors: results.high.scientificTrace.factors, architecture: results.high.scientificTrace.architecture });
+    for (const [key, indicator] of Object.entries(selected.scientificTrace.indicators)) {
+      expect(indicator.value).toBe(selected.physicalTotals[key as keyof typeof selected.physicalTotals] ?? null);
+      if (indicator.value === null) expect(indicator.qualification).toBe("NA");
+      for (const id of indicator.factorIds) expect(selected.scientificTrace.factors.some(f => f.id === id && f.appliedToIndicators.includes(key))).toBe(true);
+    }
+    expect(selected.methodologyTrace.formula).toContain("sqrt");
+  });
+
+  it("recomputes coverage for the applied and unavailable extension while retaining non-text warnings", () => {
+    const value = { ...draft, modality: { images: 2, audioMinutes: 3, videoSeconds: 4 }, physicalRefinement: refinement };
+    const applied = calculatePersonalAiDeclaration(withReferenceSelection(value)).snapshot;
+    expect(applied.physicalRefinement?.status).toBe("APPLIED");
+    expect(applied.modalityCoverage).toEqual({ status: "PARTIAL_MULTIMODAL", calculableModalities: ["text"],
+      nonCalculableDeclaredModalities: ["image", "audio", "video"], coversAllDeclaredActivity: false });
+    expect(applied.dataQuality).toBe("NOT_CALCULABLE");
+    expect(applied.scientificTrace.infrastructure).toMatchObject({ pueApplied: true, batchSize: refinement.batchSize,
+      gpuMemoryGb: null, tokensPerSecond: null, measuredEnergyKwh: null });
+    const unavailable = calculatePersonalAiDeclaration(withReferenceSelection({ ...value,
+      physicalRefinement: { ...refinement, allowReferenceShape: false } })).snapshot;
+    expect(unavailable.modalityCoverage).toEqual({ status: "NONE", calculableModalities: [],
+      nonCalculableDeclaredModalities: ["image", "audio", "video"], coversAllDeclaredActivity: false });
+    expect(unavailable.scientificTrace.indicators.operationalKgCo2e.value).toBeNull();
+    expect(unavailable.scientificTrace.infrastructure.pueApplied).toBe(false);
+  });
+
+  it("does not promote a factor or an unknown endpoint into a central measurement", () => {
+    const matrix = estimatePersonalAiScenarioMatrix({ input: { ...toPersonalAiEstimatorInput(parsePersonalAiDeclaration(draft)), pue: 1.15 } });
+    const results = matrix.cases.find(item => item.usageProfile.id === "U2")!.results;
+    const factor = { ...results.low.scientificTrace.factors[0]!, id: "lower-only", appliedToIndicators: ["itEnergyKwh"] };
+    const selected = selectPersonalAiReferenceEstimate({ ...results,
+      low: { ...results.low, scientificTrace: { ...results.low.scientificTrace, factors: [...results.low.scientificTrace.factors, factor] } },
+      high: { ...results.high, physicalTotals: { ...results.high.physicalTotals, itEnergyKwh: null } },
+    });
+    expect(selected.physicalTotals.itEnergyKwh).toBeNull();
+    expect(selected.scientificTrace.indicators.itEnergyKwh).toMatchObject({ value: null, qualification: "NA", factorIds: [] });
+    expect(selected.scientificTrace.factors.some(item => item.id === "lower-only")).toBe(false);
+    expect(selected.scientificTrace.sensitivityEndpoints?.lower.factors).toContainEqual(factor);
+  });
+
+  it("derives coverage from the replacement result even when the previous method had no calculable text", () => {
+    const base = calculatePersonalAiDeclaration(withReferenceSelection(draft)).snapshot;
+    const declaration = withReferenceSelection({ ...draft, physicalRefinement: refinement });
+    const previous = { ...base, modalityCoverage: { status: "NONE" as const, calculableModalities: [],
+      nonCalculableDeclaredModalities: ["image" as const], coversAllDeclaredActivity: false } };
+    const result = applyPersonalAiPhysicalRefinement(previous, declaration);
+    expect(result.physicalRefinement?.status).toBe("APPLIED");
+    expect(result.modalityCoverage).toEqual({ status: "PARTIAL_MULTIMODAL", calculableModalities: ["text"],
+      nonCalculableDeclaredModalities: ["image"], coversAllDeclaredActivity: false });
+    expect(result.scientificTrace.sensitivityEndpoints).toBeUndefined();
+    expect(result.scientificTrace.indicators.embodiedKgCo2e).toMatchObject({ value: null, qualification: "NA" });
+  });
   it("recalculates the scientific matrix independently on the server for persistence", () => {
     const declaration = withReferenceSelection(draft);
     const spy = vi.spyOn(scenarioEstimator, "estimatePersonalAiScenarioMatrix");

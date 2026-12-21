@@ -1,6 +1,18 @@
 import type { PersonalAiFootprintEstimate, PersonalAiFootprintInput } from "./personal-ai-estimator.types";
-import { ANTI_DOUBLE_COUNTING_RULES } from "./scientific-registry";
+import { ANTI_DOUBLE_COUNTING_RULES, type MultimodalCategory } from "./scientific-registry";
 import { roundPhysicalOutput } from "./physical-rounding";
+
+/** Coverage follows the effective physical result, including after a method change. */
+export function resolvePersonalAiModalityCoverage(totals: PersonalAiFootprintEstimate["physicalTotals"],
+  nonCalculableDeclaredModalities: MultimodalCategory[]): PersonalAiFootprintEstimate["modalityCoverage"] {
+  const hasText = totals.itEnergyKwh !== null || totals.facilityEnergyKwh !== null || totals.localWallEnergyKwh != null;
+  return {
+    status: hasText ? nonCalculableDeclaredModalities.length ? "PARTIAL_MULTIMODAL" : "TEXT_ONLY" : "NONE",
+    calculableModalities: hasText ? ["text"] : [],
+    nonCalculableDeclaredModalities,
+    coversAllDeclaredActivity: hasText && nonCalculableDeclaredModalities.length === 0,
+  };
+}
 
 export function resolveMarketBasedDisclosure(
   input: PersonalAiFootprintInput,

@@ -381,7 +381,7 @@ describe("personal AI declaration client", () => {
     expect(stored.current?.declaration.modelCanonical).toBe("anthropic/claude-fable-5.2");
     expect(stored.current?.declaration.scenarioSelection).toMatchObject({ nativeReasoningLevel: "high", nativeReasoningQualification: "DOCUMENTED" });
     expect(stored.current?.snapshot.scientificTrace.model.id).toBe("anthropic/claude-fable-5.2");
-    expect(stored.current?.snapshot.scientificTrace.method).toBe("ECOLOGITS_ESTIMATED_ARCHITECTURE");
+    expect(stored.current?.snapshot.scientificTrace.method).toBe("ECOLOGITS_GEOMETRIC_SENSITIVITY");
     expect(stored.current?.snapshot.scientificTrace.architecture.activeParametersBillion).toBeNull();
     expect(stored.current?.snapshot.referenceSensitivity?.qualification).toBe("GEOMETRIC_SENSITIVITY_NOT_CONFIDENCE_INTERVAL");
   });

@@ -821,6 +821,10 @@ une plage sans scalaire central, les bornes sont calculées par le DAG. Le point
 affiché est la moyenne géométrique des deux résultats par indicateur, avec les
 bornes conservées dans le snapshot. Cette sensibilité CleanMyMap ne constitue
 ni un paramètre architectural publié ni un intervalle de confiance statistique.
+Le point géométrique porte la méthode `ECOLOGITS_GEOMETRIC_SENSITIVITY`.
+Ses paramètres architecturaux centraux restent inconnus. Les traces des bornes
+conservent leurs méthodes, architectures et facteurs par indicateur. Seuls les
+facteurs communs aux deux bornes figurent directement dans la trace centrale.
 Les replis génériques restent qualifiés lorsque les données nécessaires manquent.
 
 « Affiner l’estimation » est fermé par défaut. Son ouverture, les métadonnées
@@ -831,6 +835,10 @@ pour cette charge. Le serveur, le GPU et le PUE sont comptés une seule fois.
 Les facteurs régionaux existants projettent le carbone et l’eau, selon leur
 périmètre. Les impacts incorporés et l’ACV non modélisés restent NA. Cette
 extension ne constitue pas un calcul officiel EcoLogits.
+La couverture est recalculée sur les quantités effectivement produites par
+l’extension. Les modalités déclarées sans méthode restent signalées `NA`, même
+lorsque le texte est calculable. Les snapshots enregistrés et les objectifs qui
+en dérivent conservent leur méthode et leurs valeurs historiques.
 
 Les compteurs entrée, cache lu et sortie sont requis pour l’extension. Les
 géométries documentées sont privilégiées. Une géométrie GQA de référence pour

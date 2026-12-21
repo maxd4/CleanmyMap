@@ -2,7 +2,7 @@ import { CACHE_ENERGY_REFERENCE, resolveKvPrecisionBits } from "./cleanmymap-cac
 import { estimateCleanMyMapHybridScenario, requiresProprietaryReferenceShape } from "./cleanmymap-hybrid-scenario";
 import { resolveHybridModelConfiguration } from "./cleanmymap-request-usage";
 import { computeRegionalPhysicalTotals } from "./personal-ai-estimator";
-import { evaluateAntiDoubleCountingCompliance } from "./personal-ai-estimator-derived";
+import { evaluateAntiDoubleCountingCompliance, resolvePersonalAiModalityCoverage } from "./personal-ai-estimator-derived";
 import type { PersonalAiFootprintEstimate } from "./personal-ai-estimator.types";
 import { buildTraceFactors, buildTraceIndicators } from "./personal-ai-trace";
 import { toPersonalAiEstimatorInput, type PersonalAiNormalizedDeclaration } from "./personal-ai-usage-normalization";
@@ -21,6 +21,13 @@ export function applyPersonalAiPhysicalRefinement(base: PersonalAiFootprintEstim
   const refinement = declaration.physicalRefinement;
   if (!refinement) return base;
   const input = toPersonalAiEstimatorInput(declaration);
+  const nonTextWarning = base.modalityCoverage.nonCalculableDeclaredModalities.length
+    ? ["Les modalités non textuelles déclarées restent non calculables (NA), faute de méthode physique sourcée."] : [];
+  // The replacement model does not use EcoLogits hardware or timing assumptions.
+  const infrastructure = { ...base.scientificTrace.infrastructure, pueApplied: false, measuredEnergyKwh: null, measurementBoundary: null,
+    measurementEvidence: null, localWatts: null, localIdleWatts: null, localDurationSeconds: null,
+    quantizationBits: null, gpuMemoryGb: null, tokensPerSecond: null, timeToFirstTokenSeconds: null, durationSeconds: null,
+    batchSize: null };
   if (input.energyMeasurement || input.localPower || input.measuredEnergyKwh != null) {
     return { ...base, physicalRefinement: { status: "MEASUREMENT_PRIORITY", reasons: ["QUALIFIED_ENERGY_INPUT"] } };
   }
@@ -34,13 +41,16 @@ export function applyPersonalAiPhysicalRefinement(base: PersonalAiFootprintEstim
     return { ...base, referenceSensitivity: undefined, physicalRefinement: { status: "UNAVAILABLE", reasons: [reason] }, physicalTotals: totals,
       dataQuality: "NOT_CALCULABLE", pueApplied: false,
       modalities: { ...base.modalities, text: { ...base.modalities.text, energyKwh: null, operationalKgCo2e: null, indirectWaterLiters: null, partialLcaKgCo2e: null, qualityDiagnostic: "NOT_CALCULABLE" } },
-      modalityCoverage: { ...base.modalityCoverage, status: "NONE", calculableModalities: [], coversAllDeclaredActivity: false },
+      modalityCoverage: resolvePersonalAiModalityCoverage(totals, base.modalityCoverage.nonCalculableDeclaredModalities),
       educationalComparisonAmounts: { residentialElectricityKwh: null, consumptionCarbonKgCo2e: null, waterLiters: null, waterDirectLiters: null, waterIndirectLiters: null },
       antiDoubleCountingCompliance: evaluateAntiDoubleCountingCompliance({ input, totals, hasTextActivity: true }),
-      methodologyTrace: { ...base.methodologyTrace, formula: "NA — extension CleanMyMap non calculable", sources: [CACHE_ENERGY_REFERENCE.source] },
-      scientificTrace: { ...trace, profileCalculations: undefined, method: "UNAVAILABLE", qualification: "NA", physicalEngine: { id: "none", packageVersion: null, coreVersion: null, sourceCommit: null },
-        factors: [], equations: [], indicators: buildTraceIndicators(totals, "UNAVAILABLE", "NA", []), limits: [...trace.limits, reason] },
-      methodologyNotes: [...base.methodologyNotes, `Extension CleanMyMap indisponible : ${reason}.`],
+      methodologyTrace: { ...base.methodologyTrace, formula: "NA — extension CleanMyMap non calculable", sources: [CACHE_ENERGY_REFERENCE.source],
+        limitations: [...base.methodologyTrace.limitations, ...nonTextWarning] },
+      scientificTrace: { ...trace, infrastructure, profileCalculations: undefined, sensitivityEndpoints: undefined, availableArchitecture: null, method: "UNAVAILABLE", qualification: "NA", physicalEngine: { id: "none", packageVersion: null, coreVersion: null, sourceCommit: null },
+        architecture: { type: null, isReasoningModel: null, evidence: null, activeParametersBillion: null, totalParametersBillion: null,
+          source: null, sourceUrls: [], reviewedOn: null, confidence: null, notes: [] },
+        factors: [], equations: [], indicators: buildTraceIndicators(totals, "UNAVAILABLE", "NA", []), limits: [reason, ...nonTextWarning] },
+      methodologyNotes: [...base.methodologyNotes, `Extension CleanMyMap indisponible : ${reason}.`, ...nonTextWarning],
     };
   };
   if (declaration.execution !== "CLOUD") return unavailable("CLOUD_REFERENCE_REQUIRED");
@@ -78,7 +88,8 @@ export function applyPersonalAiPhysicalRefinement(base: PersonalAiFootprintEstim
     activityCount: base.modalities.text.activityCount, totals }), {
     id: CACHE_ENERGY_REFERENCE.id, version: CACHE_ENERGY_REFERENCE.version, value: null, unit: "method",
     source: CACHE_ENERGY_REFERENCE.source, sourceUrls: [CACHE_ENERGY_REFERENCE.source], proofStatus: "ASSUMPTION",
-    role: "cache_aware_physical_model", appliedToIndicators: ["itEnergyKwh", "facilityEnergyKwh", "operationalKgCo2e", "totalWaterLiters"],
+    role: "cache_aware_physical_model", appliedToIndicators: (["itEnergyKwh", "facilityEnergyKwh", "operationalKgCo2e", "directWaterLiters", "indirectWaterLiters", "totalWaterLiters"] as const)
+      .filter(id => totals[id] !== null),
   }];
   const expression = "E_IT = E_prefill + E_generation + E_KV + E_parameter_access + E_server; E_site = E_IT × PUE. CleanMyMap cache-aware analytical model, Vartziotis et al. equations 13–22.";
   const reasons = [
@@ -98,7 +109,9 @@ export function applyPersonalAiPhysicalRefinement(base: PersonalAiFootprintEstim
   };
   return { ...base, referenceSensitivity: undefined, physicalRefinement: { status: "APPLIED", reasons, components,
       memory: { scenarioBatchFits: row.memoryCapacity.scenarioBatchFits, estimatedMeanScenarioBatchFits: row.memoryCapacity.estimatedMeanScenarioBatchFits } },
-    physicalTotals: totals, educationalComparisonAmounts: comparisonAmounts, pueApplied: true, dataQuality: "PROXY_SCENARIO",
+    physicalTotals: totals, educationalComparisonAmounts: comparisonAmounts, pueApplied: true,
+    modalityCoverage: resolvePersonalAiModalityCoverage(totals, base.modalityCoverage.nonCalculableDeclaredModalities),
+    dataQuality: base.modalityCoverage.nonCalculableDeclaredModalities.length ? "NOT_CALCULABLE" : "PROXY_SCENARIO",
     modalities: { ...base.modalities, text: { ...base.modalities.text, energyKwh: totals.facilityEnergyKwh, operationalKgCo2e: totals.operationalKgCo2e,
       indirectWaterLiters: totals.indirectWaterLiters, partialLcaKgCo2e: null, qualityDiagnostic: "PROXY_SCENARIO",
       methodologyNote: "Extension physique CleanMyMap avec traitement des entrées, cache et attention KV." } },
@@ -106,16 +119,18 @@ export function applyPersonalAiPhysicalRefinement(base: PersonalAiFootprintEstim
     antiDoubleCountingCompliance: evaluateAntiDoubleCountingCompliance({ input, totals, hasTextActivity: true }),
     methodologyTrace: { formula: expression, sources: [CACHE_ENERGY_REFERENCE.source, ...factors.filter(f => f.id !== CACHE_ENERGY_REFERENCE.id).map(f => f.source)],
       date: CACHE_ENERGY_REFERENCE.reviewedAt, version: CACHE_ENERGY_REFERENCE.version,
-      limitations: ["Extension analytique CleanMyMap, distincte de la méthode officielle EcoLogits.", "Impacts incorporés et ACV non calculés par cette extension.", ...reasons] },
-    scientificTrace: { ...base.scientificTrace, profileCalculations: undefined, method, qualification, physicalEngine: { id: "cleanmymap-cache-hybrid", packageVersion: CACHE_ENERGY_REFERENCE.version, coreVersion: null, sourceCommit: null },
-      architecture: { ...base.scientificTrace.architecture, type: row.architecture.attentionMechanism, evidence: row.architecture.qualification,
+      limitations: ["Extension analytique CleanMyMap, distincte de la méthode officielle EcoLogits.", "Impacts incorporés et ACV non calculés par cette extension.", ...reasons, ...nonTextWarning] },
+    scientificTrace: { ...base.scientificTrace, profileCalculations: undefined, sensitivityEndpoints: undefined, availableArchitecture: null, method, qualification, physicalEngine: { id: "cleanmymap-cache-hybrid", packageVersion: CACHE_ENERGY_REFERENCE.version, coreVersion: null, sourceCommit: null },
+      architecture: { ...base.scientificTrace.architecture, type: result.usesArchitecturalRange ? null : row.architecture.attentionMechanism, evidence: row.architecture.qualification,
         activeParametersBillion: result.usesArchitecturalRange ? null : row.parameters.activeParameters / 1e9,
         totalParametersBillion: result.usesArchitecturalRange ? null : row.parameters.totalParameters / 1e9,
-        source: row.architecture.source ?? CACHE_ENERGY_REFERENCE.source, notes: reasons },
-      infrastructure: { ...base.scientificTrace.infrastructure, batchSize: refinement.batchSize },
+        isReasoningModel: null, source: row.architecture.source ?? CACHE_ENERGY_REFERENCE.source,
+        sourceUrls: row.architecture.source ? [row.architecture.source] : [CACHE_ENERGY_REFERENCE.source],
+        reviewedOn: null, confidence: null, notes: reasons },
+      infrastructure: { ...infrastructure, pueApplied: true, batchSize: refinement.batchSize },
       factors, equations: [{ id: CACHE_ENERGY_REFERENCE.id, expression, indicators: ["itEnergyKwh", "facilityEnergyKwh", "operationalKgCo2e", "totalWaterLiters"] }],
       indicators: buildTraceIndicators(totals, method, qualification, factors),
-      limits: ["Extension CleanMyMap indépendante du DAG EcoLogits. Aucun impact incorporé ajouté.", ...reasons, ...notes] },
-    methodologyNotes: ["Extension analytique CleanMyMap appliquée aux entrées, au cache et à la mémoire KV. Les frontières et hypothèses sont tracées.", ...reasons, ...notes],
+      limits: ["Extension CleanMyMap indépendante du DAG EcoLogits. Aucun impact incorporé ajouté.", ...reasons, ...notes, ...nonTextWarning] },
+    methodologyNotes: ["Extension analytique CleanMyMap appliquée aux entrées, au cache et à la mémoire KV. Les frontières et hypothèses sont tracées.", ...reasons, ...notes, ...nonTextWarning],
   };
 }

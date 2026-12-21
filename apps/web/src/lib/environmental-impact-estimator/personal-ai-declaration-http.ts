@@ -200,7 +200,12 @@ function getAppliedFactorVersion(
   const hasEnergy = totals.itEnergyKwh !== null || totals.facilityEnergyKwh !== null || totals.localWallEnergyKwh != null;
   const hasTextActivity = (estimate.modalities.text.activityCount ?? 0) > 0;
   const formula = estimate.methodologyTrace.formula;
-  const usesEcologits = formula.includes("E_GPU");
+  const usesEcologits = formula.includes("E_GPU") || estimate.scientificTrace.method.startsWith("ECOLOGITS");
+  if (estimate.scientificTrace.sensitivityEndpoints) {
+    for (const endpoint of Object.values(estimate.scientificTrace.sensitivityEndpoints)) {
+      for (const factor of endpoint.factors) applied.add(`${factor.id}@${factor.version}`);
+    }
+  }
   if (estimate.scientificTrace.physicalEngine.id === "cleanmymap-cache-hybrid") {
     for (const factor of estimate.scientificTrace.factors) applied.add(`${factor.id}@${factor.version}`);
   }
