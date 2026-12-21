@@ -4,7 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { withArtifactLifecycleLock } from "../ci/candidate-lifecycle.mjs";
 import { assertSafeDirectoryRoot, readFileNoFollowSync, resolvePathWithinRoot, unlinkIfUnchangedSync } from "../ci/safe-paths.mjs";
 import { createQualityIndexZip, readQualityIndexZipEntries } from "../reports/quality-index-zip.mjs";
-import { qualityExportProjection, QUALITY_FINDING_CSV_COLUMNS, qualityCsvValue } from "./quality-export-projection.mjs";
+import { qualityExportProjection, QUALITY_FINDING_CSV_COLUMNS, QUALITY_FINDING_CSV_COLUMNS_V2, qualityCsvValue } from "./quality-export-projection.mjs";
 import { qualityExportSelection, qualitySelectionDigest } from "./audit-command-registry.mjs";
 import { summarizeQualityFindings } from "./quality-finding-qualification.mjs";
 
@@ -108,8 +108,9 @@ export function verifyAuditArchive(bytes) {
     const findings = JSON.parse(entries.get("audit-export/findings.json").toString("utf8"));
     const producers = JSON.parse(entries.get("audit-export/producers.json").toString("utf8"));
     const rows = parseFindingCsv(entries.get("audit-export/findings.csv").toString("utf8"));
-    if (summary.schemaVersion >= 2 && (JSON.stringify(rows[0]) !== JSON.stringify(QUALITY_FINDING_CSV_COLUMNS)
-      || rows.slice(1).some((row, index) => QUALITY_FINDING_CSV_COLUMNS.some((field, column) =>
+    const identityColumns = summary.schemaVersion >= 3 ? QUALITY_FINDING_CSV_COLUMNS : QUALITY_FINDING_CSV_COLUMNS_V2;
+    if (summary.schemaVersion >= 2 && (JSON.stringify(rows[0]) !== JSON.stringify(identityColumns)
+      || rows.slice(1).some((row, index) => identityColumns.some((field, column) =>
         row[column] !== qualityCsvValue(findings[index]?.[field]))))) throw new Error("AUDIT_EXPORT_COUNT_MISMATCH");
     if (summary.debt && Array.isArray(findings)) {
       const expected = summarizeQualityFindings(findings);

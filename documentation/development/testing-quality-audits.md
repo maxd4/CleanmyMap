@@ -1011,7 +1011,36 @@ absent (`ABSENT`), une valeur explicitement inconnue (`UNKNOWN`) et un champ
 sans objet (`NOT_APPLICABLE`). Une mesure globale peut ainsi ne pas avoir de
 fichier. Les projections JSON et CSV conservent les données natives et leur
 provenance. Le vérificateur ZIP contrôle leur concordance pour les exports de
-version 2 de la synthèse, tout en acceptant les archives antérieures.
+version 2 et suivantes de la synthèse, tout en acceptant les archives antérieures.
+
+### Identités et comptage
+
+L'identifiant `id` conserve la représentation historique lorsqu'elle est
+unique. `defectId` utilise une signature native qualifiée par son producteur
+lorsqu'elle existe. `identityBasis` indique le recours à l'ancienne identité
+de représentation en l'absence de signature exploitable. Les identifiants
+natifs et références de baseline restent inchangés. Les anciennes représentations
+regroupées sont accessibles dans `legacyIds`.
+
+Les signatures de frontière, de code mort, de complexité et de cycles suivent
+leurs owners natifs. Pour la maintenabilité locale, la règle et la position
+complète distinguent les occurrences. Pour la duplication, le fingerprint,
+le corpus et les deux occurrences identifient la paire. Deux violations
+indépendantes dans un même fichier restent distinctes. Une collision d'anciens
+identifiants est signalée et les deux findings sont conservés.
+
+Les lignes de `debt-prioritization` référencent leur producteur d'origine.
+La consolidation conserve la provenance de chaque représentation et fusionne
+les impacts de politique. `identitySummary` sépare occurrences brutes,
+projections, findings consolidés et collisions. Les compteurs de dette portent
+sur les findings consolidés. Les exports de synthèse version 3 exposent ces
+identités et restent lisibles avec les archives de versions 1 et 2.
+
+La comparaison historique peut utiliser les renommages issus de deux commits
+Git immuables via `readQualityIdentityRenames` et `compareQualityIdentities`.
+Une copie ou une correspondance ambiguë ne constitue pas une continuité
+prouvée. Les familles sans signature reconstructible restent sans rapprochement
+automatique après renommage.
 
 Les rapports distinguent l’exécution du moteur, la conformité de la politique,
 la complétude et le code de sortie du processus. Un échec de politique peut

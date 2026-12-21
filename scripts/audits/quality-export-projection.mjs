@@ -5,9 +5,10 @@ function increment(counts, key) {
   counts[label] = (counts[label] ?? 0) + 1;
 }
 
-export const QUALITY_FINDING_CSV_COLUMNS = ["id", "file", "line", "rule", "cause", "severity", "classification",
+export const QUALITY_FINDING_CSV_COLUMNS_V2 = ["id", "file", "line", "rule", "cause", "severity", "classification",
   "baselineStatus", "policyImpact", "disposition", "ratchetViolation", "justificationRef", "measuredValue", "threshold",
   "sources", "locations", "folder", "symbol", "message", "informationStatus", "historicalReference", "finding", "provenance"];
+export const QUALITY_FINDING_CSV_COLUMNS = [...QUALITY_FINDING_CSV_COLUMNS_V2, "defectId", "identityBasis", "legacyIds"];
 
 export function qualityCsvValue(value) {
   let text = value === null || value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
@@ -38,7 +39,8 @@ export function qualityExportProjection(report, metadata = {}) {
   }
   const contract = report?.contract ?? metadata ?? {};
   const findingsAvailable = Array.isArray(report?.findings);
-  const summary = { schemaVersion: 2, findingsAvailable, findingCount: findingsAvailable ? findings.length : null, counts,
+  const summary = { schemaVersion: 3, findingsAvailable, findingCount: findingsAvailable ? findings.length : null, counts,
+    identitySummary: report?.identitySummary ?? null,
     debt: findingsAvailable ? { ...summarizeQualityFindings(findings), completeness: report?.completeness ?? "UNVERIFIED",
       basis: "OBSERVED_CONSOLIDATED_FINDINGS" } : null,
     debtProgress: report?.debtProgress ?? { status: "NOT_MEASURED", reason: "COMPATIBLE_PREVIOUS_DEBT_SNAPSHOT_REQUIRED", nativeResolved: [] },

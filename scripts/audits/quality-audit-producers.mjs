@@ -33,6 +33,7 @@ import { cachedQualityAnalysis } from "./quality-analysis-cache.mjs";
 import { readQualityGitChanges } from "./quality-git-changes.mjs";
 import { expandQualityDirectories, normalizeQualityDirectory } from "./quality-directory-selection.mjs";
 import { mergeQualityQualifications, qualifyQualityFinding, qualityDebtProgress, qualityExceptionReviews, reviewPathExceptions, summarizeQualityFindings } from "./quality-finding-qualification.mjs";
+import { qualityDefectIdentity, qualityFindingOrigin } from "./quality-finding-identity.mjs";
 
 function git(root, args) {
   return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, env: trustedCommandEnvironment(), stdio: ["ignore", "pipe", "pipe"] });
@@ -606,19 +607,54 @@ export function normalizeQualityFinding(finding, producer, locations, result = {
   const displayLine = line ?? finding.occurrenceA?.startLine ?? null;
   const information = findingInformation(finding, producer, file, displayLine);
   const derivedRule = ({ cycles: "DEPENDENCY_CYCLE", duplication: "CODE_DUPLICATION" })[producer] ?? null;
-  return { id, file, cause, rule: rule ?? derivedRule, severity: finding.severity ?? null, line: displayLine,
+  return { id, ...qualityDefectIdentity(producer, finding, id), file, cause, rule: rule ?? derivedRule, severity: finding.severity ?? null, line: displayLine,
     locations, classification,
     ...information,
     historicalReference: finding.baseline ?? finding.reference ?? null, finding, sources: [producer],
     ...qualification, provenance: [{ producer, finding, qualification }] };
 }
 
-function addConsolidatedFinding(findings, normalized, producer) {
-  const previous = findings.get(normalized.id);
-  if (!previous) { findings.set(normalized.id, normalized); return; }
-  if (!previous.sources.includes(producer)) previous.sources.push(producer);
+function normalizeProducerFinding(finding, producer, locations, result, results = new Map()) {
+  const origin = qualityFindingOrigin(producer, finding);
+  const normalized = normalizeQualityFinding(origin.finding, origin.producer, locations, results.get(origin.producer) ?? result);
+  if (origin.projection) {
+    normalized.sources = [producer];
+    normalized.provenance = [{ producer, originProducer: origin.producer, role: "PROJECTION", finding,
+      qualification: normalized.provenance[0].qualification }];
+  }
+  return normalized;
+}
+
+function addConsolidatedFinding(findings, normalized) {
+  const previous = findings.get(normalized.defectId);
+  if (!previous) { findings.set(normalized.defectId, normalized); return; }
+  for (const source of normalized.sources) if (!previous.sources.includes(source)) previous.sources.push(source);
+  previous.legacyIds = [...new Set([...(previous.legacyIds ?? [previous.id]), normalized.id])].sort();
+  previous.id = previous.legacyIds[0];
   previous.provenance.push(...normalized.provenance);
   Object.assign(previous, mergeQualityQualifications(previous.provenance.map((entry) => entry.qualification)));
+}
+
+function finalizeFindingIdentities(findings, diagnostics) {
+  const entries = [...findings];
+  const ids = new Map();
+  for (const finding of entries) {
+    const owners = ids.get(finding.id) ?? [];
+    owners.push(finding);
+    ids.set(finding.id, owners);
+  }
+  let collisions = 0;
+  for (const [legacyId, owners] of ids) {
+    if (owners.length < 2) continue;
+    collisions++;
+    diagnostics.push({ reason: "FINDING_ID_COLLISION", legacyId, defectIds: owners.map((entry) => entry.defectId).sort() });
+    for (const finding of owners) {
+      finding.legacyIds = [...new Set([...(finding.legacyIds ?? []), legacyId])].sort();
+      finding.id = finding.defectId;
+    }
+  }
+  return { consolidated: entries.length, rawOccurrences: entries.reduce((sum, entry) => sum + entry.provenance.length, 0),
+    projections: entries.reduce((sum, entry) => sum + entry.provenance.filter((source) => source.role === "PROJECTION").length, 0), collisions };
 }
 
 export function consolidateQualityResults(results, requested, selection = null) {
@@ -649,10 +685,11 @@ export function consolidateQualityResults(results, requested, selection = null) 
         || id === "structure" && selectedFolders.has(path))) continue;
       if (!selectedFiles && !repositoryFindingProducers.has(id) && selection?.scope && selection.scope !== "all" && relatedFiles.length
         && !relatedFiles.some((file) => runtimeForFile(file) === selection.scope)) continue;
-      const normalized = normalizeQualityFinding(finding, id, relatedFiles, result);
-      addConsolidatedFinding(findings, normalized, id);
+      const normalized = normalizeProducerFinding(finding, id, relatedFiles, result, results);
+      addConsolidatedFinding(findings, normalized);
     }
   }
+  const identitySummary = finalizeFindingIdentities(findings.values(), diagnostics);
   const verdict = summarizeQualityVerdicts(producers.map((entry) => ({
     ...entry, measurementComplete: isCompleteQualityMeasurement(entry.measurementStatus),
   })), requested, diagnostics);
@@ -660,6 +697,7 @@ export function consolidateQualityResults(results, requested, selection = null) 
     ...verdict,
     producers,
     diagnostics,
+    identitySummary,
     findings: [...findings.values()],
     debt: { ...summarizeQualityFindings([...findings.values()]), completeness: verdict.completeness,
       basis: "OBSERVED_CONSOLIDATED_FINDINGS" },
@@ -673,16 +711,11 @@ export function qualifyNativeQualityResult(id, result) {
   const normalized = producerFindings(id, result).filter((entry) => entry && (typeof entry === "object" || typeof entry === "string") && !Array.isArray(entry))
     .map((entry) => {
       const finding = typeof entry === "string" ? { message: entry } : entry;
-      return normalizeQualityFinding(finding, id, findingLocations(finding, id, diagnostics), result);
+      return normalizeProducerFinding(finding, id, findingLocations(finding, id, diagnostics), result);
     });
   const byId = new Map();
-  for (const finding of normalized) {
-    const previous = byId.get(finding.id);
-    if (previous) {
-      previous.provenance.push(...finding.provenance);
-      Object.assign(previous, mergeQualityQualifications(previous.provenance.map((entry) => entry.qualification)));
-    } else byId.set(finding.id, finding);
-  }
+  for (const finding of normalized) addConsolidatedFinding(byId, finding);
+  const identitySummary = finalizeFindingIdentities(byId.values(), diagnostics);
   const findings = [...byId.values()];
   const inventory = Array.isArray(result.findings) || ({
     "dead-code": Array.isArray(result.currentFindings), duplication: Array.isArray(result.results),
@@ -691,7 +724,7 @@ export function qualifyNativeQualityResult(id, result) {
     coverage: Array.isArray(result.warnings), "coverage-duplication": Array.isArray(result.files),
     "ui-density": Array.isArray(result.files),
   })[id] === true;
-  return { ...result, qualityFindings: findings, qualityQualifications: findings.map(({ id: findingId, baselineStatus, policyImpact, disposition, ratchetViolation, justificationRef }) =>
+  return { ...result, qualityFindings: findings, qualityIdentitySummary: identitySummary, qualityQualifications: findings.map(({ id: findingId, baselineStatus, policyImpact, disposition, ratchetViolation, justificationRef }) =>
     ({ id: findingId, baselineStatus, policyImpact, disposition, ratchetViolation, justificationRef })),
   qualityDebt: summarizeQualityFindings(findings, inventory && !result.error && result.measurementStatus !== "NOT_MEASURED"),
   qualityExceptionReviews: qualityExceptionReviews(new Map([[id, result]])) };
