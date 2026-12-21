@@ -308,6 +308,7 @@ leur verdict natif, même si la projection locale ne contient aucun finding.
 | Dead code et duplication | Graphe Knip ou corpus de clones requis par le moteur global | Projection des occurrences sur les chemins demandés |
 | Couverture et rapport conjoint | Rapports de couverture attestés et résultats de duplication disponibles | Périmètre des rapports et projection des findings, sans lancer de campagne globale implicite |
 | Tests identiques | Tests sélectionnés comparés aux pairs historiques pertinents | Findings des tests sélectionnés |
+| Nommage et intégrité des chemins | Registre d’exceptions contrôlé sur le corpus du dépôt correspondant à la provenance du producteur | Findings sélectionnés, réexamens du registre à portée globale |
 | Gouvernance documentaire, références et hygiène racine | Corpus du dépôt | Findings globaux en sélection de runtime, projection en sélection explicite de fichiers |
 
 `--base-ref` compare la référence au checkout, y compris les modifications
@@ -318,6 +319,12 @@ Un chemin explicite absent ou un conflit Git rend la sélection incomplète.
 `--measure` autorise la mesure de duplication lorsqu’elle fait partie du plan.
 Les métadonnées de sélection ne transforment pas les lectures du checkout en
 preuves du seul SHA Git.
+
+Une exception de nommage est déclarée `ORPHANED` uniquement après recherche
+de sa violation dans le corpus du dépôt. Une sélection ciblée conserve les
+réexamens globaux du registre, y compris les doublons et exceptions incomplètes.
+Le contrôle d’intégrité des chemins conserve son analyse globale et son verdict
+de politique. Les findings restitués restent soumis à la sélection.
 
 Top-heavy et complexité mesurent les fichiers `.ts` et `.tsx` sous
 `apps/web/src` et `apps/mobile`. Le runtime Node est applicable uniquement aux

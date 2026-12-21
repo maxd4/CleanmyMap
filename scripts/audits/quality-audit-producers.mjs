@@ -6,7 +6,7 @@ import { gitExecutable, trustedCommandEnvironment } from "../ci/git-executable.m
 import { resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 import { createRepositoryView } from "../checks/repository-view.mjs";
 import { classifyRepositoryFile } from "../checks/quality-scope.mjs";
-import { validateNaming, loadBaseline as namingBaseline } from "../checks/check-file-naming.mjs";
+import { findNamingViolations, validateNaming, loadBaseline as namingBaseline } from "../checks/check-file-naming.mjs";
 import { runPathIntegrityCheck } from "../checks/check-path-integrity.mjs";
 import { evaluateBoundary, loadBoundaryBaseline } from "../checks/check-architecture-import-boundary.mjs";
 import { findPublicFacadeViolations } from "../checks/check-9c-public-facades.mjs";
@@ -363,15 +363,19 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
     }
     if (id === "file-naming") {
       const baselinePath = "scripts/checks/file-naming-baseline.json";
-      const baseline = getView().exists(baselinePath) ? JSON.parse(getView().readText(baselinePath)) : namingBaseline({ root });
+      const baseline = getView().exists(baselinePath) ? JSON.parse(getView().readText(baselinePath)) : namingBaseline(root);
       const result = validateNaming({ trackedFiles: [...selected()], baseline });
-      return report([...result.newViolations, ...result.accepted.map((entry) => ({ ...entry, classification: "JUSTIFIED_EXCEPTION" }))], { status: result.newViolations.length || result.configurationErrors.length ? "FAIL" : "PASS", readProvenance: getSelection().targeted ? "WORKTREE_LIVE" : "COMMITTED_SNAPSHOT", summary: { reviewed: result.trackedFiles.length }, configurationErrors: result.configurationErrors, qualityAcceptedExceptions: result.accepted, exceptionReviews: reviewPathExceptions(baseline.exceptions, result.violations) });
+      // Exception identities belong to the repository registry. A selected-file
+      // projection cannot establish that an exception has lost its violation.
+      const corpus = usesLiveSelection ? getLiveView() : getView();
+      const repositoryViolations = findNamingViolations(corpus.listFiles()).filter((entry) => !corpus.exists || corpus.exists(entry.path));
+      return report([...result.newViolations, ...result.accepted.map((entry) => ({ ...entry, classification: "JUSTIFIED_EXCEPTION" }))], { status: result.newViolations.length || result.configurationErrors.length ? "FAIL" : "PASS", readProvenance: getSelection().targeted ? "WORKTREE_LIVE" : "COMMITTED_SNAPSHOT", summary: { reviewed: result.trackedFiles.length }, configurationErrors: result.configurationErrors, qualityAcceptedExceptions: result.accepted, exceptionReviewScope: "REPOSITORY", exceptionReviews: reviewPathExceptions(baseline.exceptions, repositoryViolations) });
     }
     if (id === "path-integrity") {
       const result = runPathIntegrityCheck({ root });
       return report(result.violations.filter((entry) => selected().has(entry.path))
         .map((entry) => result.accepted.some((accepted) => accepted.path === entry.path && accepted.rule === entry.rule)
-        ? { ...entry, classification: "JUSTIFIED_EXCEPTION" } : entry), { status: result.newViolations.length || result.configurationErrors.length || result.staleExceptions.length ? "FAIL" : "PASS", readProvenance: "WORKTREE_LIVE", policyScope: "repository", qualityAcceptedExceptions: result.accepted, exceptionReviews: reviewPathExceptions(namingBaseline({ root }).pathIntegrityExceptions, result.violations) });
+        ? { ...entry, classification: "JUSTIFIED_EXCEPTION" } : entry), { status: result.newViolations.length || result.configurationErrors.length || result.staleExceptions.length ? "FAIL" : "PASS", readProvenance: "WORKTREE_LIVE", policyScope: "repository", qualityAcceptedExceptions: result.accepted, exceptionReviewScope: "REPOSITORY", exceptionReviews: reviewPathExceptions(namingBaseline(root).pathIntegrityExceptions, result.violations) });
     }
     if (id === "documentation-governance") {
       const findings = [...validateDocumentationGovernance(getView()), ...validateAgentGovernance(root, { view: getView(), candidateInspection: inspectCandidateArtifactManifests(root, { view: getView() }) })];
@@ -570,6 +574,7 @@ export function consolidateQualityResults(results, requested, selection = null) 
     const measurementStatus = qualityMeasurementStatus(result);
     const verdict = qualityVerdict(result, { measurementStatus, complete: isCompleteQualityMeasurement(measurementStatus), informational: QUALITY_CATALOG[id]?.policy === "informational" || QUALITY_CATALOG[id]?.internal });
     producers.push({ id, nativeControl: QUALITY_CATALOG[id]?.nativeControl ?? null, ...verdict, measurementStatus, durationMs: result.durationMs, resources: result.resources ?? null, cache: result.cache ?? null, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null, selectionContract: result.selectionContract ?? null,
+      ...(result.exceptionReviewScope ? { exceptionReviewScope: result.exceptionReviewScope } : {}),
       ...(id === "type-safety" && result.execution ? { typeSafetyExecution: result.execution } : {}),
       ...(result.incompleteDependencies?.length ? { incompleteDependencies: result.incompleteDependencies } : {}),
       ...(result.diagnostics?.length ? { diagnostics: result.diagnostics } : {}), ...(result.error ? { error: result.error } : {}) });

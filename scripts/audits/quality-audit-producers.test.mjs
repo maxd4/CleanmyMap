@@ -24,6 +24,7 @@ import { buildArchitectureImportGraph } from "../reports/generate-architecture-i
 import { analyzeQualityStructure } from "../reports/quality-structure.mjs";
 import { buildFolderMeasures } from "../reports/architecture-audit.mjs";
 import { exportAuditArchive, verifyAuditArchive } from "./audit-export-archive.mjs";
+import { readQualityIndexZipEntries } from "../reports/quality-index-zip.mjs";
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-producers-"));
@@ -45,6 +46,57 @@ function fixture(t) {
   const view = { listFiles: () => files, exists: (file) => files.includes(file), readText: (file) => fs.readFileSync(path.join(root, file), "utf8") };
   return { root, git, write, sha, files, view };
 }
+
+test("path exception reviews use the repository corpus for global and selected reports", async (t) => {
+  const { root, git, write, sha } = fixture(t);
+  const exception = (file, rule) => ({ path: file, rule, reason: "Compatibility with a published interface",
+    evidence: "documentation/compatibility.md", reviewedRef: sha });
+  const namingRule = "ts-tsx-kebab-case";
+  const selectedPath = "apps/mobile/BadName.ts";
+  const outsidePath = "apps/mobile/OtherName.ts";
+  const pathExceptions = ["scripts/Case.mjs", "scripts/case.mjs"].map((file) => exception(file, "case-collision"));
+  const baseline = { exceptions: [exception(selectedPath, namingRule), exception(outsidePath, namingRule),
+    exception("apps/mobile/GoneName.ts", namingRule)], pathIntegrityExceptions: [...pathExceptions,
+    exception("scripts/gone.mjs", "windows-forbidden-character")] };
+  write(selectedPath, "export {};\n");
+  write(outsidePath, "export {};\n");
+  write("scripts/checks/file-naming-baseline.json", JSON.stringify(baseline));
+  git("add", ".");
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "path fixtures");
+  const candidate = git("rev-parse", "HEAD");
+  const blob = git("hash-object", "-w", "--", "scripts/sample.mjs");
+  // The index can represent both paths even on a case-insensitive filesystem.
+  for (const entry of pathExceptions) git("-c", "core.ignorecase=false", "update-index", "--add", "--cacheinfo", "100644", blob, entry.path);
+  const run = async (args) => {
+    const execute = createQualityProducers({ root, auditedSha: candidate, options: parseQualitySelectors(args, "integrity"), legacy: () => null });
+    return new Map(await Promise.all(["file-naming", "path-integrity"].map(async (id) => [id, await execute(id, { results: new Map() })])));
+  };
+  const global = await run([]);
+  const targeted = await run([`--files=${selectedPath}`]);
+  for (const id of global.keys()) {
+    assert.deepEqual(targeted.get(id).exceptionReviews, global.get(id).exceptionReviews);
+    assert.equal(targeted.get(id).exceptionReviewScope, "REPOSITORY");
+  }
+  assert.deepEqual(targeted.get("file-naming").exceptionReviews,
+    [{ identity: `apps/mobile/GoneName.ts:${namingRule}`, status: "ORPHANED" }]);
+  assert.deepEqual(targeted.get("path-integrity").exceptionReviews,
+    [{ identity: "scripts/gone.mjs:windows-forbidden-character", status: "ORPHANED" }]);
+  assert.deepEqual(targeted.get("file-naming").findings.map((entry) => entry.path), [selectedPath]);
+  const report = consolidateQualityResults(targeted, [...targeted.keys()], { targeted: true, files: [selectedPath] });
+  const reportPath = path.join(root, "artifacts/quality/profile-integrity--fixture--report.json");
+  write("artifacts/quality/profile-integrity--fixture--report.json", JSON.stringify(report));
+  const archive = exportAuditArchive({ root, identity: "quality-integrity", command: "audit", args: ["integrity"],
+    candidate: { sha: candidate, tree: "b".repeat(40), worktree: "CLEAN" }, startedAt: "2026-01-01T00:00:00Z",
+    durationMs: 1, exitCode: 0, files: [reportPath], qualityReport: reportPath });
+  const bytes = fs.readFileSync(archive.path);
+  verifyAuditArchive(bytes);
+  const entries = readQualityIndexZipEntries(bytes);
+  assert.deepEqual(JSON.parse(entries.get("audit-export/summary.json")).exceptionReviews, report.exceptionReviews);
+  assert.ok(JSON.parse(entries.get("audit-export/producers.json")).every((producer) => producer.exceptionReviewScope === "REPOSITORY"));
+  assert.equal(JSON.parse(entries.get("audit-export/findings.json"))[0].justificationRef, report.findings[0].justificationRef);
+  assert.match(entries.get("audit-export/findings.csv").toString(), /apps\/mobile\/BadName\.ts/);
+  assert.doesNotMatch(entries.get("audit-export/findings.csv").toString(), /OtherName/);
+});
 
 test("targeted identical-test analysis compares selected tests against their existing peers", async (t) => {
   const { root, sha, write } = fixture(t);
