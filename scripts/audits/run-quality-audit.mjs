@@ -55,6 +55,7 @@ import { isQualityAuditSkippedByPolicy } from "./quality-audit-policy.mjs";
 import { normalizeQualityScope, scopeMetadata } from "../checks/quality-scope.mjs";
 import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, isCompleteQualityMeasurement, planQualityAudit, qualityMeasurementStatus } from "./quality-audit-catalog.mjs";
 import { consolidateQualityResults, createQualityProducers, describeQualityAnalysis, describeQualitySelectors, matchesQualityTargets, parseQualitySelectors, qualifyNativeQualityResult, runSelectedQualityAnalysis } from "./quality-audit-producers.mjs";
+import { parseExplicitFileOptions } from "./quality-audit-options.mjs";
 import { auditCandidate, auditContractHelp, auditMetadata } from "./audit-contract.mjs";
 import { hasNativeMeasurement, qualityResultExitCode } from "./quality-verdict.mjs";
 import { describeAuditCatalog } from "./audit-family.mjs";
@@ -109,19 +110,7 @@ export function parseAuditScope(argv = process.argv.slice(2), mode = null) {
 export { parseScopeIntegrityOptions };
 
 export function parseCoverageDuplicationOptions(argv = process.argv.slice(2)) {
-  const files = [];
-  let hasExplicitFiles = false;
-  for (const arg of argv) {
-    if (arg.startsWith("--files=")) {
-      hasExplicitFiles = true;
-      files.push(...arg.slice("--files=".length).split(",").map((s) => s.trim()).filter(Boolean));
-    } else if (arg.startsWith("--file=")) {
-      hasExplicitFiles = true;
-      const val = arg.slice("--file=".length).trim();
-      if (val) files.push(val);
-    }
-  }
-  const baseRef = argv.find((arg) => arg.startsWith("--base-ref="))?.slice("--base-ref=".length) ?? null;
+  const { files, hasExplicitFiles, baseRef } = parseExplicitFileOptions(argv);
   const changed = argv.includes("--changed");
   const measure = argv.includes("--measure");
   return { files, hasExplicitFiles, baseRef, changed, measure };
@@ -172,6 +161,15 @@ export function serialize(value, active = new WeakSet()) {
 }
 
 const DUPLICATION_COMPARISON_STATUSES = new Set(["PASS", "PASS_WITH_GRACE", "FAIL"]);
+
+function transverseDuplicationAttentionRequired(result) {
+  return (result.results ?? []).some((entry) =>
+    (entry.metrics?.newClones ?? 0) > 0
+    || entry.comparison?.failures?.length > 0
+    || entry.comparison?.status === "PASS_WITH_GRACE"
+  ) || (result.justificationReport?.staleKeepIntentional?.length ?? 0) > 0
+    || (result.justificationReport?.staleNoActionNoise?.length ?? 0) > 0;
+}
 
 function validateScopedDuplicationApplication(result) {
   const diagnostics = [];
@@ -373,12 +371,7 @@ export function attentionRequired(audit, result) {
           || (comparison?.failures?.length ?? 0) > 0;
       });
     }
-    return (result.results ?? []).some((entry) =>
-      (entry.metrics?.newClones ?? 0) > 0
-      || entry.comparison?.failures?.length > 0
-      || entry.comparison?.status === "PASS_WITH_GRACE"
-    ) || (result.justificationReport?.staleKeepIntentional?.length ?? 0) > 0
-      || (result.justificationReport?.staleNoActionNoise?.length ?? 0) > 0;
+    return transverseDuplicationAttentionRequired(result);
   }
   if (audit === "top-heavy") {
     const evaluation = result.evaluation;
@@ -436,7 +429,7 @@ export function buildHumanDecisionsByFile(markdown = "") {
 }
 
 export function enrichTopHeavyEvaluation(evaluation, humanDecisionsByFile) {
-  const reviewWarningsWithDecision = evaluation.reviewWarnings.map((row) => ({
+  const reviewWarnings = evaluation.reviewWarnings.map((row) => ({
     ...row,
     ...(humanDecisionsByFile[row.file] ?? {
       file: row.file,
@@ -446,18 +439,9 @@ export function enrichTopHeavyEvaluation(evaluation, humanDecisionsByFile) {
       nextTrigger: null,
       decisionAcquired: false,
     }),
-  })).filter((row) => row.architectureDecision !== null);
-  const reviewWarningsRequiringDecision = evaluation.reviewWarnings.map((row) => ({
-    ...row,
-    ...(humanDecisionsByFile[row.file] ?? {
-      file: row.file,
-      architectureDecision: null,
-      priority: null,
-      dependencyOrBlocker: null,
-      nextTrigger: null,
-      decisionAcquired: false,
-    }),
-  })).filter((row) => !row.decisionAcquired);
+  }));
+  const reviewWarningsWithDecision = reviewWarnings.filter((row) => row.architectureDecision !== null);
+  const reviewWarningsRequiringDecision = reviewWarnings.filter((row) => !row.decisionAcquired);
   return {
     ...evaluation,
     humanDecisions: Object.values(humanDecisionsByFile),
@@ -849,12 +833,7 @@ function duplicationProjectionMetadata(result) {
   const transverseStatus = transverseStatuses.includes("FAIL") || (result.justificationReport?.stale?.length ?? 0) > 0
     ? "FAIL"
     : transverseStatuses.includes("PASS_WITH_GRACE") ? "PASS_WITH_GRACE" : "PASS";
-  const transverseAttentionRequired = (result.results ?? []).some((entry) =>
-    (entry.metrics?.newClones ?? 0) > 0
-    || entry.comparison?.failures?.length > 0
-    || entry.comparison?.status === "PASS_WITH_GRACE"
-  ) || (result.justificationReport?.staleKeepIntentional?.length ?? 0) > 0
-    || (result.justificationReport?.staleNoActionNoise?.length ?? 0) > 0;
+  const transverseAttentionRequired = transverseDuplicationAttentionRequired(result);
   const transverseDiagnostics = [
     ...(result.results ?? []).flatMap((entry) => entry.comparison?.failures ?? []),
     ...(result.justificationReport?.stale ?? []).map((identity) => `stale durable justification (${identity})`),

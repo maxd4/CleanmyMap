@@ -370,16 +370,6 @@ it("accepts the PERF-01 SELECT-only spots policy alteration", () => {
   );
 });
 
-for (const [command, sql] of [
-  ["INSERT", "create policy spots_write on public.spots for insert with check (true);"],
-  ["UPDATE", "create policy spots_write on public.spots for update using (true);"],
-  ["ALL", "create policy spots_write on public.spots for all using (true);"],
-]) {
-  it(`rejects CREATE POLICY FOR ${command} on public.spots`, () => {
-    assert.equal(findLegacySpotsRuntimeSurfaceViolations("fixture.sql", normalizeSql(sql)).length, 1);
-  });
-}
-
 it("still rejects reintroducing the legacy write function", () => {
   assert.equal(
     findLegacySpotsRuntimeSurfaceViolations(
@@ -400,12 +390,15 @@ it("rejects altering a legacy public.spots write policy", () => {
   );
 });
 
-for (const sql of [
-  "grant insert on table public.spots to anon;",
-  "grant update (label) on table public.spots to authenticated;",
-  "grant all privileges on public.spots to anon, authenticated;",
+for (const [title, sql] of [
+  ["CREATE POLICY FOR INSERT", "create policy spots_write on public.spots for insert with check (true);"],
+  ["CREATE POLICY FOR UPDATE", "create policy spots_write on public.spots for update using (true);"],
+  ["CREATE POLICY FOR ALL", "create policy spots_write on public.spots for all using (true);"],
+  ["INSERT grant", "grant insert on table public.spots to anon;"],
+  ["column UPDATE grant", "grant update (label) on table public.spots to authenticated;"],
+  ["ALL privileges grant", "grant all privileges on public.spots to anon, authenticated;"],
 ]) {
-  it(`rejects a public.spots write grant to client roles: ${sql}`, () => {
+  it(`rejects ${title} on public.spots for client roles`, () => {
     assert.equal(findLegacySpotsRuntimeSurfaceViolations("fixture.sql", normalizeSql(sql)).length, 1);
   });
 }

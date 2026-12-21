@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { scanVercelSurface } from "../vercel-audit-core.mjs";
+import { collectVercelFiles, scanVercelSurface, toRepoRelative } from "../vercel-audit-core.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const defaultOutputPath = path.join(
@@ -19,58 +19,15 @@ const scanRoots = [
   path.join(repoRoot, "apps", "web", "scripts"),
 ];
 
-const ignoredDirs = new Set([".git", "node_modules", ".next", "dist", "build", "coverage"]);
-const fileExtensions = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
-
 const args = process.argv.slice(2);
 const outputFlagIndex = args.indexOf("--output");
-const outputPath =
-  outputFlagIndex >= 0 && args[outputFlagIndex + 1]
-    ? path.resolve(repoRoot, args[outputFlagIndex + 1])
-    : defaultOutputPath;
+const outputPath = outputFlagIndex >= 0 && args[outputFlagIndex + 1]
+  ? path.resolve(repoRoot, args[outputFlagIndex + 1])
+  : defaultOutputPath;
 const printToStdout = args.includes("--stdout");
 
-function toRepoRelative(filePath) {
-  return path.relative(repoRoot, filePath).split(path.sep).join("/");
-}
-
-function walk(dir, output) {
-  if (!fs.existsSync(dir)) {
-    return;
-  }
-
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (ignoredDirs.has(entry.name)) {
-        continue;
-      }
-      walk(fullPath, output);
-      continue;
-    }
-
-    if (!entry.isFile()) {
-      continue;
-    }
-
-    if (/\.(test|spec)\./.test(entry.name)) {
-      continue;
-    }
-
-    if (!fileExtensions.has(path.extname(entry.name))) {
-      continue;
-    }
-
-    output.push(fullPath);
-  }
-}
-
 function collectFiles() {
-  const files = [];
-  for (const root of scanRoots) {
-    walk(root, files);
-  }
-  return files;
+  return collectVercelFiles(scanRoots);
 }
 
 function uniq(values) {

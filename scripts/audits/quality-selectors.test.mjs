@@ -1,5 +1,5 @@
+import { initializeTemporaryRepository, writeTemporaryRepositoryFile } from "../ci/test-repository-environment.mjs";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -17,17 +17,8 @@ import { runQualityProfile } from "./run-quality-audit.mjs";
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-selectors-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const env = { ...process.env };
-  for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) delete env[key];
-  const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  const write = (file, contents) => {
-    const target = path.join(root, file);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, contents);
-  };
-  git("init", "-q");
-  git("config", "user.name", "Fixture");
-  git("config", "user.email", "fixture@localhost");
+  const git = initializeTemporaryRepository(root);
+  const write = writeTemporaryRepositoryFile.bind(null, root);
   const commit = () => { git("add", "."); git("commit", "-qm", "fixture"); return git("rev-parse", "HEAD"); };
   const view = () => {
     const files = git("ls-files", "--cached", "--others", "--exclude-standard", "-z").split("\0").filter(Boolean);

@@ -56,7 +56,7 @@ const HEAVY_IMPORT_PACKAGES = [
   "@react-pdf/renderer",
 ];
 
-function toRepoRelative(filePath) {
+export function toRepoRelative(filePath) {
   return path.relative(repoRoot, filePath).split(path.sep).join("/");
 }
 
@@ -91,9 +91,9 @@ function walk(dir, output) {
   }
 }
 
-function collectWorkspaceFiles() {
+export function collectVercelFiles(roots = scanRoots) {
   const files = [];
-  for (const root of scanRoots) {
+  for (const root of roots) {
     walk(root, files);
   }
   return files;
@@ -108,7 +108,7 @@ function buildFileIndex(view = null) {
     return { files, filesByRelPath: new Map(files.map((filePath) => [filePath, filePath])) };
   }
 
-  const files = collectWorkspaceFiles();
+  const files = collectVercelFiles();
   const filesByRelPath = new Map();
 
   for (const filePath of files) {

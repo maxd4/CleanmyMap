@@ -4,6 +4,7 @@ import {
   routePatternMatches,
   isRedirectOnlyRouteSource,
   compactSources,
+  collectSurfaceRouteKeys,
 } from "./generate-product-surface-collection.mjs";
 
 function routeMatchesAny(route, patterns) {
@@ -52,9 +53,7 @@ export function classifySurfaceRoute({
 }
 
 export function findUnresolvedRuntimeTargets(references, knownPatterns) {
-  return [...new Set(references
-    .map((reference) => reference.target)
-    .filter((target) => !routeMatchesAny(target, knownPatterns)))].sort((a, b) => a.localeCompare(b, "fr"));
+  return classifyUnresolvedRuntimeReferences(references, knownPatterns).map((finding) => finding.target);
 }
 
 export function classifyUnresolvedRuntimeReferences(references, knownPatterns) {
@@ -99,12 +98,7 @@ function formatRows({
   runtimeFiles,
 }) {
   const registryByRoute = new Map(registryEntries.map((entry) => [entry.route, entry]));
-  const routeKeys = new Set([
-    ...runtimeRoutes.keys(),
-    ...registryEntries.map((entry) => entry.route),
-    ...indexEntries.map((entry) => entry.route),
-    ...redirects.map((entry) => entry.source),
-  ]);
+  const routeKeys = collectSurfaceRouteKeys({ runtimeRoutes, registryEntries, indexEntries, redirects });
   const redirectByTarget = new Map();
   for (const redirect of redirects) {
     if (!redirectByTarget.has(redirect.target)) redirectByTarget.set(redirect.target, []);

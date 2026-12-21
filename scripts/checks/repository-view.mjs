@@ -410,7 +410,22 @@ export function createRepositoryView({ root = process.cwd(), ref, ...options } =
   return ref ? createGitRepositoryView(ref, root, options) : createFilesystemRepositoryView(root, options);
 }
 
+export function parseNamedOption(argv, name) {
+  const prefix = `--${name}=`;
+  const argument = argv.find((value) => value.startsWith(prefix));
+  return argument ? argument.slice(prefix.length) : null;
+}
+
 export function parseRepositoryRef(argv = process.argv.slice(2)) {
-  const argument = argv.find((value) => value.startsWith("--ref="));
-  return argument ? argument.slice("--ref=".length) : null;
+  return parseNamedOption(argv, "ref");
+}
+
+export function resolveRepositoryRef(ref, root) {
+  if (!ref) throw new Error("REF Git obligatoire : utiliser --ref=<sha|HEAD>.");
+  const git = (args) => execFileSync(gitExecutable(), args, {
+    cwd: root, encoding: "utf8", env: trustedCommandEnvironment(),
+  }).trim();
+  const resolved = git(["rev-parse", "--verify", `${ref}^{commit}`]);
+  const head = git(["rev-parse", "HEAD"]);
+  return { requested: ref, resolved, head, status: resolved === head ? "CURRENT_AT_GENERATION" : "HISTORICAL_SNAPSHOT" };
 }

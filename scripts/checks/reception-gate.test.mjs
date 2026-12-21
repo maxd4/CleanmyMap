@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { initializeTemporaryRepository, writeTemporaryRepositoryFile } from "../ci/test-repository-environment.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -100,17 +101,14 @@ test("a proven empty metric is reported as not applicable and critical targets r
 
 test("scoped duplication requires complete matching execution and report hashes", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "reception-duplication-"));
-  const git = (args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   const digest = (file) => createHash("sha256").update(fs.readFileSync(path.join(root, file))).digest("hex");
   try {
-    git(["init", "-q"]);
-    git(["config", "user.name", "Fixture"]);
-    git(["config", "user.email", "fixture@localhost"]);
+    const git = initializeTemporaryRepository(root);
     fs.writeFileSync(path.join(root, "README.md"), "fixture");
-    git(["add", "."]);
-    git(["commit", "-qm", "base"]);
-    const candidate = git(["rev-parse", "HEAD"]);
-    const tree = git(["rev-parse", "HEAD^{tree}"]);
+    git("add", ".");
+    git("commit", "-qm", "base");
+    const candidate = git("rev-parse", "HEAD");
+    const tree = git("rev-parse", "HEAD^{tree}");
     fs.writeFileSync(path.join(root, "report.json"), JSON.stringify({ duplicates: [] }));
     fs.writeFileSync(path.join(root, "report.sarif"), JSON.stringify({ runs: [{ results: [] }] }));
     const artifact = { scope: "runtime", jsonPath: "report.json", sarifPath: "report.sarif",
@@ -136,11 +134,7 @@ test("scoped duplication requires complete matching execution and report hashes"
 
 test("native coverage readers distinguish missing reports and proven empty metrics", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "reception-reports-"));
-  const write = (file, contents) => {
-    const target = path.join(root, file);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, contents);
-  };
+  const write = writeTemporaryRepositoryFile.bind(null, root);
   try {
     assert.equal(readSummaryMetricsByFile(root, "python").size, 0);
     assert.equal(readSummaryMetricsByFile(root, "node").size, 0);

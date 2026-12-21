@@ -16,6 +16,7 @@ import { isInstrumentableCoveragePath, parseLcovLineCoverage } from "../checks/c
 import { REPORT_DEFINITIONS, parseCobertura } from "../checks/prepare-sonarqube-coverage.mjs";
 import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
 import { createAuditPaths } from "./quality-audit-storage.mjs";
+import { parseExplicitFileOptions } from "./quality-audit-options.mjs";
 import {
   DUPLICATION_SCOPES,
   isPathAdmissibleForDuplicationScope,
@@ -80,19 +81,7 @@ export function normalizeScopeIntegrityScope(rawScope = "all") {
 }
 
 export function parseScopeIntegrityOptions(argv = process.argv.slice(2)) {
-  const files = [];
-  let hasExplicitFiles = false;
-  for (const arg of argv) {
-    if (arg.startsWith("--files=")) {
-      hasExplicitFiles = true;
-      files.push(...arg.slice("--files=".length).split(",").map((s) => s.trim()).filter(Boolean));
-    } else if (arg.startsWith("--file=")) {
-      hasExplicitFiles = true;
-      const val = arg.slice("--file=".length).trim();
-      if (val) files.push(val);
-    }
-  }
-  const baseRef = argv.find((arg) => arg.startsWith("--base-ref="))?.slice("--base-ref=".length) ?? null;
+  const { files, hasExplicitFiles, baseRef } = parseExplicitFileOptions(argv);
   const strict = argv.includes("--strict");
   const rawScope = argv.find((arg) => arg.startsWith("--scope="))?.slice("--scope=".length) ?? "all";
   return {

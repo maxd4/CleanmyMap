@@ -12,7 +12,7 @@ import {
   runSupabase,
 } from "./audit-supabase-release.mjs";
 import { findRlsContractFindings } from "../../apps/web/scripts/supabase-security-advisors.mjs";
-import { classifyMigrationSql, findSqlContractCompatibilityIssues, reviewedMigrationApprovals, splitSqlStatements, stripSqlComments } from "./supabase-migration-sql.mjs";
+import { classifyMigrationSql, findSqlContractCompatibilityIssues, reviewedMigrationApprovals, splitSqlStatements, sqlQuotedTokenEnd, stripSqlComments } from "./supabase-migration-sql.mjs";
 import { validateEphemeralEvidence } from "./supabase-convergence-gate.mjs";
 import { inventorySqlProofs, SQL_PROOF_OBJECTS } from "./run-supabase-sql-proof.mjs";
 import { CANONICAL_PROOF_INPUTS, sqlProofDependencyEvidence } from "./supabase-sql-proof-lifecycle.mjs";
@@ -119,16 +119,15 @@ function splitPrivilegeTargetList(value) {
   const targets = [];
   let start = 0;
   let depth = 0;
-  let quote = null;
   for (let index = 0; index < value.length; index += 1) {
     const character = value[index];
-    if (quote) {
-      if (character === quote && value[index + 1] === quote) index += 1;
-      else if (character === quote) quote = null;
+    if (character === "'" || character === '"') {
+      const end = sqlQuotedTokenEnd(value, index);
+      if (end < 0) return null;
+      index = end - 1;
       continue;
     }
-    if (character === "'" || character === '"') quote = character;
-    else if (character === "(") depth += 1;
+    if (character === "(") depth += 1;
     else if (character === ")") {
       depth -= 1;
       if (depth < 0) return null;
@@ -137,7 +136,7 @@ function splitPrivilegeTargetList(value) {
       start = index + 1;
     }
   }
-  if (quote || depth !== 0) return null;
+  if (depth !== 0) return null;
   targets.push(value.slice(start).trim());
   return targets.every(Boolean) ? targets : null;
 }

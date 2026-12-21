@@ -17,12 +17,17 @@ function commit(root, message) {
   return git(root, ["rev-parse", "HEAD"]);
 }
 
-test("reports older-blob restoration, deletion, reintroduction, and test assertion loss as review signals", (t) => {
+function createRegressionRepository(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-regression-signals-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   git(root, ["init", "--initial-branch=main", "--quiet"]);
   git(root, ["config", "user.name", "Regression Signal Test"]);
   git(root, ["config", "user.email", "regression-signal@example.invalid"]);
+  return root;
+}
+
+test("reports older-blob restoration, deletion, reintroduction, and test assertion loss as review signals", (t) => {
+  const root = createRegressionRepository(t);
 
   fs.writeFileSync(path.join(root, "feature.ts"), "export const value = 'old';\n");
   fs.writeFileSync(path.join(root, "sample.test.ts"), "test('a',()=>{ expect(true).toBe(true); });\ntest('b',()=>{ expect(true).toBe(true); });\n");
@@ -46,11 +51,7 @@ test("reports older-blob restoration, deletion, reintroduction, and test asserti
 });
 
 test("does not report unchanged blobs as restoration signals", (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-regression-unchanged-"));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  git(root, ["init", "--initial-branch=main", "--quiet"]);
-  git(root, ["config", "user.name", "Regression Signal Test"]);
-  git(root, ["config", "user.email", "regression-signal@example.invalid"]);
+  const root = createRegressionRepository(t);
   fs.writeFileSync(path.join(root, "feature.ts"), "export const value = true;\n");
   const base = commit(root, "base");
   fs.writeFileSync(path.join(root, "other.ts"), "export const other = true;\n");
@@ -60,11 +61,7 @@ test("does not report unchanged blobs as restoration signals", (t) => {
 });
 
 test("date scan ignores blob versions that exist only on a non-ancestral branch", (t) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-regression-ancestry-"));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  git(root, ["init", "--initial-branch=main", "--quiet"]);
-  git(root, ["config", "user.name", "Regression Signal Test"]);
-  git(root, ["config", "user.email", "regression-signal@example.invalid"]);
+  const root = createRegressionRepository(t);
   fs.writeFileSync(path.join(root, "feature.ts"), "export const value = 'base';\n");
   commit(root, "base");
   git(root, ["switch", "--quiet", "-c", "unmerged-history"]);

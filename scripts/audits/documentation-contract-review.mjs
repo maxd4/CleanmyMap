@@ -1,5 +1,5 @@
 import path from "node:path";
-import { splitSqlStatements } from "../ci/supabase-migration-sql.mjs";
+import { splitSqlStatements, sqlQuotedTokenEnd } from "../ci/supabase-migration-sql.mjs";
 
 const SOURCE_EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".sql"]);
 const TEST_MARKER = /(?:\.test|\.spec)(?:\.|$)|(?:^|\/)tests?(?:\/|$)|__tests__/i;
@@ -132,35 +132,43 @@ function displaySqlIdentifier(value) {
 
 function matchingParen(value, opening) {
   let depth = 0;
-  let quote = "";
   for (let index = opening; index < value.length; index += 1) {
     const character = value[index];
-    if (quote) {
-      if (character === quote && value[index + 1] === quote) index += 1;
-      else if (character === quote) quote = "";
+    if (character === '"' || character === "'") {
+      const end = sqlQuotedTokenEnd(value, index);
+      if (end < 0) return -1;
+      index = end - 1;
       continue;
     }
-    if (character === '"' || character === "'") { quote = character; continue; }
     if (character === "(") depth += 1;
     else if (character === ")" && --depth === 0) return index;
   }
   return -1;
 }
 
+function readFunctionSignature(sql, cursor, definition = false) {
+  const name = readQualifiedFunctionName(sql, cursor);
+  if (!name) return null;
+  const opening = skipSqlTrivia(sql, name.end);
+  if (sql[opening] !== "(") return null;
+  const close = matchingParen(sql, opening);
+  if (close < 0) return null;
+  const argumentsText = sql.slice(opening + 1, close);
+  return { name, close, argumentsText, signature: functionSignature(argumentsText, { definition }) };
+}
+
 function splitSqlArguments(value) {
   const items = [];
   let start = 0;
   let depth = 0;
-  let quote = "";
   for (let index = 0; index < value.length; index += 1) {
     const character = value[index];
-    if (quote) {
-      if (character === quote && value[index + 1] === quote) index += 1;
-      else if (character === quote) quote = "";
+    if (character === '"' || character === "'") {
+      const end = sqlQuotedTokenEnd(value, index);
+      index = end < 0 ? value.length : end - 1;
       continue;
     }
-    if (character === '"' || character === "'") quote = character;
-    else if (character === "(" || character === "[") depth += 1;
+    if (character === "(" || character === "[") depth += 1;
     else if (character === ")" || character === "]") depth -= 1;
     else if (character === "," && depth === 0) {
       items.push(value.slice(start, index).trim());
@@ -227,15 +235,20 @@ function functionIdentity(schemaKey, nameKey, signature) {
   return `${schemaKey ?? "schema:unknown"}|${nameKey}|(${signature})`;
 }
 
-function sqlFunctionEvents(file, text) {
-  const normalizedFile = normalizePath(file);
-  const canonicalMigration = CANONICAL_MIGRATION.test(normalizedFile);
-  const events = [];
+function* sqlStatementsWithOffsets(text) {
   let searchFrom = 0;
   for (const statement of splitSqlStatements(text)) {
     const offset = text.indexOf(statement, searchFrom);
     searchFrom = Math.max(searchFrom, offset + statement.length);
-    const clean = leadingCommentFreeStatement(statement);
+    yield { statement, offset, clean: leadingCommentFreeStatement(statement) };
+  }
+}
+
+function sqlFunctionEvents(file, text) {
+  const normalizedFile = normalizePath(file);
+  const canonicalMigration = CANONICAL_MIGRATION.test(normalizedFile);
+  const events = [];
+  for (const { statement, offset, clean } of sqlStatementsWithOffsets(text)) {
     const create = clean.match(/^create\s+(or\s+replace\s+)?function\s+/i);
     const drop = clean.match(/^drop\s+function\s+(?:if\s+exists\s+)?/i);
     const operation = create ? (create[1] ? "REPLACE" : "CREATE") : drop ? "DROP" : null;
@@ -243,14 +256,9 @@ function sqlFunctionEvents(file, text) {
     let cursor = clean.search(/\S/u) + (create ? create[0].length : drop[0].length);
     const definitions = [];
     do {
-      const name = readQualifiedFunctionName(clean, cursor);
-      if (!name) break;
-      cursor = skipSqlTrivia(clean, name.end);
-      if (clean[cursor] !== "(") break;
-      const close = matchingParen(clean, cursor);
-      if (close < 0) break;
-      const argumentsText = clean.slice(cursor + 1, close);
-      const signature = functionSignature(argumentsText, { definition: Boolean(create) });
+      const parsed = readFunctionSignature(clean, cursor, Boolean(create));
+      if (!parsed) break;
+      const { name, close, argumentsText, signature } = parsed;
       const position = offset + statement.indexOf(clean) + name.end - name.qualifiedName.length;
       definitions.push({
         schema: name.schema,
@@ -285,23 +293,15 @@ function sqlFunctionEvents(file, text) {
 
 function grantStatements(text) {
   const grants = [];
-  let searchFrom = 0;
-  for (const statement of splitSqlStatements(text)) {
-    const offset = text.indexOf(statement, searchFrom);
-    searchFrom = Math.max(searchFrom, offset + statement.length);
-    const clean = leadingCommentFreeStatement(statement);
+  for (const { statement, offset, clean } of sqlStatementsWithOffsets(text)) {
     const prefix = clean.match(/^grant\s+execute\s+on\s+function\s+/i);
     if (!prefix) continue;
     let cursor = prefix[0].length;
     const identities = [];
     while (cursor < clean.length) {
-      const name = readQualifiedFunctionName(clean, cursor);
-      if (!name) break;
-      cursor = skipSqlTrivia(clean, name.end);
-      if (clean[cursor] !== "(") break;
-      const close = matchingParen(clean, cursor);
-      if (close < 0) break;
-      const signature = functionSignature(clean.slice(cursor + 1, close));
+      const parsed = readFunctionSignature(clean, cursor);
+      if (!parsed) break;
+      const { name, close, signature } = parsed;
       identities.push(functionIdentity(name.schemaKey, name.nameKey, signature));
       cursor = skipSqlTrivia(clean, close + 1);
       if (clean[cursor] !== ",") break;

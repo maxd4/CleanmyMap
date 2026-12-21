@@ -573,11 +573,14 @@ describe("audit-clerk-supabase orchestration", () => {
     let networkCalls = 0;
     let clientCalls = 0;
     await withTempDir(async (directory) => {
-      await assert.rejects(
-        () => main({
-          argv: ["node", "audit", "--limit=0"],
-          env: {},
-          envFileCandidates: [path.join(directory, "missing.env")],
+      const missingEnv = [path.join(directory, "missing.env")];
+      for (const [argv, env, envFileCandidates, expected] of [
+        [["node", "audit", "--limit=0"], {}, missingEnv, /Invalid --limit value: 0/],
+        [["node", "audit"], {}, missingEnv, /Missing CLERK_SECRET_KEY/],
+        [["node", "audit"], { CLERK_SECRET_KEY: "synthetic-key" }, [], /Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY/],
+      ]) {
+        await assert.rejects(() => main({
+          argv, env, envFileCandidates,
           fetchImpl: async () => {
             networkCalls += 1;
             return response([]);
@@ -586,41 +589,8 @@ describe("audit-clerk-supabase orchestration", () => {
             clientCalls += 1;
             throw new Error("must not create client");
           },
-        }),
-        /Invalid --limit value: 0/,
-      );
-      await assert.rejects(
-        () => main({
-          argv: ["node", "audit"],
-          env: {},
-          envFileCandidates: [path.join(directory, "missing.env")],
-          fetchImpl: async () => {
-            networkCalls += 1;
-            return response([]);
-          },
-          createSupabaseClient: () => {
-            clientCalls += 1;
-            throw new Error("must not create client");
-          },
-        }),
-        /Missing CLERK_SECRET_KEY/,
-      );
-      await assert.rejects(
-        () => main({
-          argv: ["node", "audit"],
-          env: { CLERK_SECRET_KEY: "synthetic-key" },
-          envFileCandidates: [],
-          fetchImpl: async () => {
-            networkCalls += 1;
-            return response([]);
-          },
-          createSupabaseClient: () => {
-            clientCalls += 1;
-            throw new Error("must not create client");
-          },
-        }),
-        /Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY/,
-      );
+        }), expected);
+      }
     });
     assert.equal(networkCalls, 0);
     assert.equal(clientCalls, 0);

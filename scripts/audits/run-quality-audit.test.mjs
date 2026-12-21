@@ -36,8 +36,27 @@ function assertNoRemovedAuditMetadata(value) {
   for (const field of removedAuditMetadata) assert.equal(Object.hasOwn(value, field), false, `métadonnée supprimée présente: ${field}`);
 }
 
+function temporaryQualityRoot(t) {
+  const root = tempRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+
 function tempRoot() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-quality-audit-"));
+}
+
+function readProjectionIndex(result) {
+  return JSON.parse(fs.readFileSync(result.projectionPaths.index, "utf8"));
+}
+
+function readQualityArtifacts(result) {
+  const entry = result.results[0];
+  return {
+    entry,
+    manifest: JSON.parse(fs.readFileSync(entry.paths.manifest, "utf8")),
+    report: JSON.parse(fs.readFileSync(entry.paths.report, "utf8")),
+  };
 }
 
 function emptyComparison() {
@@ -60,10 +79,10 @@ function fixtureResult(audit) {
   return { gateStatus: "PASS", status: "PASS", cycles: [], cycleObjects: [], comparison: { added: [], stale: [] } };
 }
 
-test("scope-integrity travels from the real runner to the offline index and rejects a mismatched report", async () => {
-  const root = tempRoot();
+test("scope-integrity travels from the real runner to the offline index and rejects a mismatched report", async (t) => {
+  const root = temporaryQualityRoot(t);
   const runId = "scope-roundtrip";
-  try {
+
     const result = await runQualityAudit("all", {
       root, runId, snapshot: () => stableSnapshot,
       scopeIntegrityOptions: {
@@ -84,7 +103,7 @@ test("scope-integrity travels from the real runner to the offline index and reje
     fs.writeFileSync(reportPath, JSON.stringify(report));
     assert.throws(() => readOfflineQualityRun({ root, auditedSha: sha, runId }), /scope-integrity incohérent/);
     assert.ok(result.projectionPaths);
-  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+
 });
 
 function duplicationScopedFixture({ scope = "web", applicationStatus = "PASS", transverseStatus = "PASS", stale = [] } = {}) {
@@ -154,31 +173,55 @@ function cycleEngineResult() {
 
 const qualityAudits = ["dead-code", "duplication", "top-heavy", "complexity", "cycles", "maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density"];
 
+function qualityFixtureManifest(audit, auditedHead, runId, generatedAt) {
+  return {
+    schemaVersion: 1,
+    audit,
+    runId,
+    auditedHead,
+    originMain: auditedHead,
+    baselineStable: true,
+    worktreeClean: true,
+    readProvenance: "COMMITTED_SNAPSHOT",
+    worktreeChanged: false,
+    reproducible: true,
+    resultClass: "REPRODUCIBLE",
+    status: "PASS",
+    attentionRequired: false,
+    generatedAt,
+  };
+}
+
 function writeFlatQualityRun(root, auditedHead, runId, generatedAt, audits = qualityAudits) {
   const shaRoot = path.join(root, "artifacts", "quality-audits", auditedHead);
   fs.mkdirSync(shaRoot, { recursive: true });
   for (const audit of audits) {
-    const manifest = {
-      schemaVersion: 1,
-      audit,
-      runId,
-      auditedHead,
-      originMain: auditedHead,
-      baselineStable: true,
-      worktreeClean: true,
-      readProvenance: "COMMITTED_SNAPSHOT",
-      worktreeChanged: false,
-      reproducible: true,
-      resultClass: "REPRODUCIBLE",
-      status: "PASS",
-      attentionRequired: false,
-      generatedAt,
-    };
+    const manifest = qualityFixtureManifest(audit, auditedHead, runId, generatedAt);
     const prefix = `${audit}--${runId}`;
     fs.writeFileSync(path.join(shaRoot, `${prefix}--manifest.json`), `${JSON.stringify(manifest)}\n`);
     fs.writeFileSync(path.join(shaRoot, `${prefix}--report.json`), JSON.stringify(fixtureResult(audit)));
     fs.writeFileSync(path.join(shaRoot, `${prefix}--summary.md`), `# ${audit}\n`);
   }
+}
+
+function writeRecentQualityRuns(root, { first = 1, end = 4, dayOffset = 1 } = {}) {
+  for (let index = first; index < end; index += 1) {
+    writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + dayOffset}T00:00:00.000Z`);
+  }
+}
+
+function seedQualityRetention(root, { all = false } = {}) {
+  const oldest = "0".repeat(40);
+  const runId = "run-old";
+  writeFlatQualityRun(root, oldest, runId, "2026-10-01T00:00:00.000Z", all ? [...qualityAudits, "all"] : qualityAudits);
+  return { oldest, projection: createQualityProjectionPaths({ root, auditedHead: oldest, runId }) };
+}
+
+async function retainAfterRecentRuns(root, oldest) {
+  const before = snapshotShaFiles(root, oldest);
+  writeRecentQualityRuns(root);
+  const retention = await retainQualityAuditArtifacts({ root });
+  return { before, retention };
 }
 
 function writeCompleteAllQualityRun(root, auditedHead, runId, generatedAt, { status = "PASS", failedAudit = null, withProjection = false } = {}) {
@@ -218,22 +261,7 @@ function writeLegacyQualityRun(root, auditedHead, runId, generatedAt) {
   for (const audit of qualityAudits) {
     const target = path.join(root, "artifacts", "quality-audits", auditedHead, runId, audit);
     fs.mkdirSync(target, { recursive: true });
-    const manifest = {
-      schemaVersion: 1,
-      audit,
-      runId,
-      auditedHead,
-      originMain: auditedHead,
-      baselineStable: true,
-      worktreeClean: true,
-      readProvenance: "COMMITTED_SNAPSHOT",
-      worktreeChanged: false,
-      reproducible: true,
-      resultClass: "REPRODUCIBLE",
-      status: "PASS",
-      attentionRequired: false,
-      generatedAt,
-    };
+    const manifest = qualityFixtureManifest(audit, auditedHead, runId, generatedAt);
     fs.writeFileSync(path.join(target, "manifest.json"), `${JSON.stringify(manifest)}\n`);
     fs.writeFileSync(path.join(target, "report.json"), JSON.stringify(fixtureResult(audit)));
     fs.writeFileSync(path.join(target, "summary.md"), `# ${audit}\n`);
@@ -262,9 +290,9 @@ test("artifact paths are deterministic and SHA-scoped", () => {
   assert.equal(paths.auditRoot, path.join("C:/repo", "artifacts/quality-audits", sha));
   assert.match(paths.report, new RegExp(`${sha}.*dead-code--run-path--report\\.json`));
 });
-test("ui-density standalone mode writes a non-blocking snapshot report and preserves its scope", async () => {
-  const root = tempRoot();
-  try {
+test("ui-density standalone mode writes a non-blocking snapshot report and preserves its scope", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const calls = [];
     const result = await runQualityAudit("ui-density", {
       root,
@@ -294,13 +322,11 @@ test("ui-density standalone mode writes a non-blocking snapshot report and prese
     assert.match(summary, /Screen-reader-only text characters \(excluded from visible total\): 0/);
     assert.match(summary, /Measurement failures: 0/);
     assert.deepEqual(calls, [{ root, auditedSha: sha, scope: "mobile" }]);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
-test("a single audit writes manifest, raw report and generated summary only below the artifact root", async () => {
-  const root = tempRoot();
-  try {
+test("a single audit writes manifest, raw report and generated summary only below the artifact root", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await runQualityAudit("dead-code", { root, runId: "run-single", snapshot: () => stableSnapshot, engine: async () => fixtureResult("dead-code"), now: () => "2026-10-04T00:00:00.000Z" });
     const auditRoot = result.results[0].paths.auditRoot;
     assert.equal(result.status, "PASS");
@@ -330,14 +356,12 @@ test("a single audit writes manifest, raw report and generated summary only belo
     const artifactRoot = path.resolve(root, "artifacts", "quality-audits");
     const generatedRoot = path.resolve(root, "artifacts");
     assert.ok(files.every((file) => path.resolve(root, file) === generatedRoot || path.resolve(root, file).startsWith(artifactRoot)));
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("all writes every gate and the aggregate as flat files for one run", async () => {
-  const root = tempRoot();
-  try {
+test("all writes every gate and the aggregate as flat files for one run", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await runQualityAudit("all", { root, runId: "run-all", snapshot: () => stableSnapshot, engine: async (audit) => fixtureResult(audit) });
     const names = fs.readdirSync(path.join(root, "artifacts", "quality-audits", sha)).sort();
     assert.equal(names.length, 45);
@@ -358,14 +382,12 @@ test("all writes every gate and the aggregate as flat files for one run", async 
     });
     assert.equal(fs.statSync(result.projectionPaths.bundle).isFile(), true);
     assert.equal(result.allPaths.runRoot, result.allPaths.shaRoot);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("all keeps ui-density measurement failure non-blocking for historical gates", async () => {
-  const root = tempRoot();
-  try {
+test("all keeps ui-density measurement failure non-blocking for historical gates", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await runQualityAudit("all", {
       root,
       runId: "run-all-ui-density-failed",
@@ -387,12 +409,15 @@ test("all keeps ui-density measurement failure non-blocking for historical gates
     assert.equal(attentionRequired("ui-density", uiDensityReport), true);
     assert.equal(result.projectionStatus, "PASS");
     assert.ok(fs.existsSync(uiDensity.paths.report));
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
 test("all reduces FAIL, SKIPPED_BY_POLICY and PASS_WITH_GRACE in runner priority order", async () => {
+  const withDuplicationGrace = async (audit) => {
+    const result = fixtureResult(audit);
+    if (audit !== "duplication") return result;
+    return { ...result, results: [{ ...result.results[0], comparison: { status: "PASS_WITH_GRACE", failures: [] } }] };
+  };
   const scenarios = [
     {
       runId: "run-status-skipped",
@@ -402,18 +427,14 @@ test("all reduces FAIL, SKIPPED_BY_POLICY and PASS_WITH_GRACE in runner priority
     {
       runId: "run-status-grace",
       expected: "PASS_WITH_GRACE",
-      engine: async (audit) => {
-        if (audit !== "duplication") return fixtureResult(audit);
-        return { ...fixtureResult(audit), results: [{ ...fixtureResult(audit).results[0], comparison: { status: "PASS_WITH_GRACE", failures: [] } }] };
-      },
+      engine: withDuplicationGrace,
     },
     {
       runId: "run-status-grace-skipped",
       expected: "SKIPPED_BY_POLICY",
       engine: async (audit) => {
         if (audit === "cycles") return { ...fixtureResult("cycles"), status: "SKIPPED_BY_POLICY", gateStatus: "SKIPPED_BY_POLICY" };
-        if (audit !== "duplication") return fixtureResult(audit);
-        return { ...fixtureResult(audit), results: [{ ...fixtureResult(audit).results[0], comparison: { status: "PASS_WITH_GRACE", failures: [] } }] };
+        return withDuplicationGrace(audit);
       },
     },
     {
@@ -449,9 +470,9 @@ test("all reduces FAIL, SKIPPED_BY_POLICY and PASS_WITH_GRACE in runner priority
   }
 });
 
-test("offline lit le run réel produit avec cycles SKIPPED_BY_POLICY", async () => {
-  const root = tempRoot();
-  try {
+test("offline lit le run réel produit avec cycles SKIPPED_BY_POLICY", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await runQualityAudit("all", {
       root,
       runId: "run-offline-skipped",
@@ -466,23 +487,23 @@ test("offline lit le run réel produit avec cycles SKIPPED_BY_POLICY", async () 
     assert.equal(offline.manifests.cycles.status, "SKIPPED_BY_POLICY");
     assert.equal(offline.reports.cycles.status, "SKIPPED_BY_POLICY");
     assert.equal(offline.manifests.complexity.status, "PASS");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("all intègre la dimension documentaire dans l'agrégat, l'index et le ZIP", async () => {
-  const root = tempRoot();
-  try {
-    const result = await runQualityAudit("all", {
-      root,
-      runId: "run-documentation",
-      snapshot: () => stableSnapshot,
-      engine: async (audit) => fixtureResult(audit),
-      documentationRunner: () => fixtureDocumentation(sha, "run-documentation"),
-    });
+function runDocumentationQualityFixture(root, runId, documentationRunner) {
+  return runQualityAudit("all", {
+    root, runId, documentationRunner,
+    snapshot: () => stableSnapshot,
+    engine: async (audit) => fixtureResult(audit),
+  });
+}
+
+test("all intègre la dimension documentaire dans l'agrégat, l'index et le ZIP", async (t) => {
+  const root = temporaryQualityRoot(t);
+
+    const result = await runDocumentationQualityFixture(root, "run-documentation", () => fixtureDocumentation(sha, "run-documentation"));
     const aggregate = JSON.parse(fs.readFileSync(result.allPaths.report, "utf8"));
-    const index = JSON.parse(fs.readFileSync(result.projectionPaths.index, "utf8"));
+    const index = readProjectionIndex(result);
 
     assert.equal(result.status, "PASS");
     assert.equal(result.results.length, 13);
@@ -501,22 +522,14 @@ test("all intègre la dimension documentaire dans l'agrégat, l'index et le ZIP"
     assert.equal(offlineIndex.audits.uiDensity.state, "PRESENT");
     assert.equal(offlineIndex.architecture.state, "NOT_MEASURED");
     assert.equal(fs.statSync(result.projectionPaths.bundle).isFile(), true);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("un échec documentaire reste NOT_MEASURED sans modifier le verdict des cinq moteurs", async () => {
-  const root = tempRoot();
-  try {
-    const result = await runQualityAudit("all", {
-      root,
-      runId: "run-documentation-failure",
-      snapshot: () => stableSnapshot,
-      engine: async (audit) => fixtureResult(audit),
-      documentationRunner: () => { throw new Error("documentation fixture failure"); },
-    });
-    const index = JSON.parse(fs.readFileSync(result.projectionPaths.index, "utf8"));
+test("un échec documentaire reste NOT_MEASURED sans modifier le verdict des cinq moteurs", async (t) => {
+  const root = temporaryQualityRoot(t);
+
+    const result = await runDocumentationQualityFixture(root, "run-documentation-failure", () => { throw new Error("documentation fixture failure"); });
+    const index = readProjectionIndex(result);
 
     assert.equal(result.status, "PASS");
     assert.equal(result.results.length, 13);
@@ -528,14 +541,12 @@ test("un échec documentaire reste NOT_MEASURED sans modifier le verdict des cin
     assert.equal(index.audits.documentation.reason, "MEASUREMENT_FAILED");
     assert.equal(index.source.documentation.reason, "MEASUREMENT_FAILED");
     assert.match(fs.readFileSync(result.projectionPaths.summary, "utf8"), /documentation-maintainability/);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("all enrichit l'index avec la projection architecturale du même SHA/run", async () => {
-  const root = tempRoot();
-  try {
+test("all enrichit l'index avec la projection architecturale du même SHA/run", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const architecture = {
       state: "PRESENT",
       gitSha: sha,
@@ -557,7 +568,7 @@ test("all enrichit l'index avec la projection architecturale du même SHA/run", 
       engine: async (audit) => fixtureResult(audit),
       architectureBuilder: () => architecture,
     });
-    const index = JSON.parse(fs.readFileSync(result.projectionPaths.index, "utf8"));
+    const index = readProjectionIndex(result);
     assert.equal(index.auditedHead, sha);
     assert.equal(index.runId, "run-architecture");
     assert.equal(index.architecture.state, "PRESENT");
@@ -579,14 +590,12 @@ test("all enrichit l'index avec la projection architecturale du même SHA/run", 
     });
     assert.match(fs.readFileSync(result.projectionPaths.summary, "utf8"), /FUNCTIONAL DOMAIN INDEX/);
     assert.equal(fs.statSync(result.projectionPaths.bundle).isFile(), true);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("all produit la projection pour un checkout dirty et ancien sans métadonnée de propreté", async () => {
-  const root = tempRoot();
-  try {
+test("all produit la projection pour un checkout dirty et ancien sans métadonnée de propreté", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await runQualityAudit("all", {
       root,
       runId: "run-informative",
@@ -596,17 +605,15 @@ test("all produit la projection pour un checkout dirty et ancien sans métadonn�
     assert.equal(result.status, "PASS");
     assert.equal(result.projectionStatus, "PASS");
     assert.ok(result.projectionPaths.index);
-    const index = JSON.parse(fs.readFileSync(result.projectionPaths.index, "utf8"));
+    const index = readProjectionIndex(result);
     assert.equal(index.source.reproducible, undefined);
     assertNoRemovedAuditMetadata(index.source);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("un échec de projection est exposé sans transformer le verdict des engines en faux résultat", async () => {
-  const root = tempRoot();
-  try {
+test("un échec de projection est exposé sans transformer le verdict des engines en faux résultat", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await runQualityAudit("all", {
       root,
       runId: "run-projection-failure",
@@ -618,14 +625,12 @@ test("un échec de projection est exposé sans transformer le verdict des engine
     assert.equal(result.projectionStatus, "FAIL");
     assert.match(result.projectionPaths.error, /is not iterable/);
     assert.ok(formatQualityAuditCliResult(result).some((line) => line.startsWith("QUALITY_AUDIT_PROJECTION_ERROR:")));
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("all produit index et ZIP même lorsqu'un contrôle échoue avec un diagnostic exploitable", async () => {
-  const root = tempRoot();
-  try {
+test("all produit index et ZIP même lorsqu'un contrôle échoue avec un diagnostic exploitable", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await runQualityAudit("all", {
       root,
       runId: "run-failing-control",
@@ -640,12 +645,10 @@ test("all produit index et ZIP même lorsqu'un contrôle échoue avec un diagnos
     assert.ok(result.projectionPaths.summary);
     assert.ok(result.projectionPaths.bundle);
     assert.equal(fs.statSync(result.projectionPaths.bundle).isFile(), true);
-    const index = JSON.parse(fs.readFileSync(result.projectionPaths.index, "utf8"));
+    const index = readProjectionIndex(result);
     assert.equal(index.audits.complexity.state, "NOT_MEASURED");
     assert.equal(index.source.initialStatus, "FAIL");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 test("attention rules cover dead-code, duplication, top-heavy, complexity and cycles", () => {
   const dead = fixtureResult("dead-code");
@@ -670,53 +673,32 @@ test("attention rules cover dead-code, duplication, top-heavy, complexity and cy
   assert.equal(attentionRequired("cycles", cycles), true);
 });
 
-test("duplication scoped échoue quand l'application échoue même si le transverse passe", async () => {
+for (const scenario of [
+  { scope: "web", runId: "run-duplication-app-fail", applicationStatus: "FAIL", transverseStatus: "PASS", expected: "FAIL" },
+  { scope: "mobile", runId: "run-duplication-transverse-fail", applicationStatus: "PASS", transverseStatus: "FAIL", expected: "PASS" },
+]) test(`duplication scoped distingue application et transverse : ${scenario.scope}`, async () => {
   const root = tempRoot();
   try {
+    const { scope, runId, applicationStatus, transverseStatus, expected } = scenario;
     const result = await runQualityAudit("duplication", {
       root,
-      scope: "web",
-      runId: "run-duplication-app-fail",
+      scope,
+      runId,
       snapshot: () => stableSnapshot,
-      engine: async () => duplicationScopedFixture({ applicationStatus: "FAIL", transverseStatus: "PASS" }),
+      engine: async () => duplicationScopedFixture({ scope, applicationStatus, transverseStatus }),
     });
-    const entry = result.results[0];
-    const manifest = JSON.parse(fs.readFileSync(entry.paths.manifest, "utf8"));
-    const report = JSON.parse(fs.readFileSync(entry.paths.report, "utf8"));
-    assert.equal(result.status, "FAIL");
-    assert.equal(entry.status, "FAIL");
-    assert.equal(entry.attentionRequired, true);
-    assert.equal(manifest.applicationStatus, "FAIL");
-    assert.equal(manifest.transverseStatus, "PASS");
-    assert.equal(report.applicationStatus, "FAIL");
-    assert.equal(report.transverseStatus, "PASS");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("duplication scoped conserve le PASS applicatif et expose un échec transverse", async () => {
-  const root = tempRoot();
-  try {
-    const result = await runQualityAudit("duplication", {
-      root,
-      scope: "mobile",
-      runId: "run-duplication-transverse-fail",
-      snapshot: () => stableSnapshot,
-      engine: async () => duplicationScopedFixture({ scope: "mobile", applicationStatus: "PASS", transverseStatus: "FAIL" }),
-    });
-    const entry = result.results[0];
-    const manifest = JSON.parse(fs.readFileSync(entry.paths.manifest, "utf8"));
-    const report = JSON.parse(fs.readFileSync(entry.paths.report, "utf8"));
-    assert.equal(result.status, "PASS");
-    assert.equal(entry.status, "PASS");
-    assert.equal(entry.attentionRequired, false);
-    assert.equal(manifest.applicationStatus, "PASS");
-    assert.equal(manifest.applicationAttentionRequired, false);
-    assert.equal(manifest.transverseStatus, "FAIL");
-    assert.equal(manifest.transverseAttentionRequired, true);
-    assert.equal(report.applicationStatus, "PASS");
-    assert.equal(report.transverseStatus, "FAIL");
+    const { entry, manifest, report } = readQualityArtifacts(result);
+    assert.equal(result.status, expected);
+    assert.equal(entry.status, expected);
+    assert.equal(entry.attentionRequired, applicationStatus === "FAIL");
+    for (const artifact of [manifest, report]) {
+      assert.equal(artifact.applicationStatus, applicationStatus);
+      assert.equal(artifact.transverseStatus, transverseStatus);
+    }
+    if (scope === "mobile") {
+      assert.equal(manifest.applicationAttentionRequired, false);
+      assert.equal(manifest.transverseAttentionRequired, true);
+    }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -750,9 +732,7 @@ test("duplication scoped refuse les résultats absents ou les comparaisons appli
         snapshot: () => stableSnapshot,
         engine: async () => scenario.result,
       });
-      const entry = result.results[0];
-      const manifest = JSON.parse(fs.readFileSync(entry.paths.manifest, "utf8"));
-      const report = JSON.parse(fs.readFileSync(entry.paths.report, "utf8"));
+      const { entry, manifest, report } = readQualityArtifacts(result);
       const cli = formatQualityAuditCliResult(result);
       assert.equal(result.status, "FAIL", scenario.runId);
       assert.equal(entry.attentionRequired, true, scenario.runId);
@@ -768,9 +748,9 @@ test("duplication scoped refuse les résultats absents ou les comparaisons appli
   }
 });
 
-test("duplication scope=all conserve le verdict historique et n'ajoute pas de projection applicative", async () => {
-  const root = tempRoot();
-  try {
+test("duplication scope=all conserve le verdict historique et n'ajoute pas de projection applicative", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await runQualityAudit("duplication", {
       root,
       runId: "run-duplication-all-historical",
@@ -788,14 +768,12 @@ test("duplication scope=all conserve le verdict historique et n'ajoute pas de pr
     assert.equal(entry.attentionRequired, true);
     assert.equal(Object.hasOwn(manifest, "applicationStatus"), false);
     assert.equal(Object.hasOwn(manifest, "transverseStatus"), false);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("duplication scoped aligne CLI, manifest et agrégat sur les deux verdicts", async () => {
-  const root = tempRoot();
-  try {
+test("duplication scoped aligne CLI, manifest et agrégat sur les deux verdicts", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await runQualityAudit("all", {
       root,
       scope: "mobile",
@@ -820,9 +798,7 @@ test("duplication scoped aligne CLI, manifest et agrégat sur les deux verdicts"
     assert.ok(cli.includes("duplication: PASS; attention=false"));
     assert.ok(cli.includes("duplication.application: PASS; attention=false; measurement=PASS"));
     assert.ok(cli.includes("duplication.transverse: FAIL; attention=true"));
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
 test("top-heavy distingue les décisions acquises, REVIEW_REQUIRED et les deltas", () => {
@@ -872,9 +848,9 @@ test("la projection humaine associe le registre canonique aux chemins", () => {
   assert.equal(decisions["apps/web/src/components/chat/chat-shell.tsx"].priority, "NONE");
 });
 
-test("executeAudit attend la promesse de complexité et conserve ses métriques", async () => {
-  const root = tempRoot();
-  try {
+test("executeAudit attend la promesse de complexité et conserve ses métriques", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await executeAudit("complexity", root, {
       complexityRunner: async () => complexityEngineResult(),
     });
@@ -882,28 +858,24 @@ test("executeAudit attend la promesse de complexité et conserve ses métriques"
     assert.equal(result.readProvenance, "WORKTREE_LIVE");
     assert.equal(result.metrics[0].value, 23);
     assert.deepEqual(result.result.failures, [{ key: "fixture-complexity" }]);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("executeAudit attend aussi la promesse de maintenabilité", async () => {
-  const root = tempRoot();
-  try {
+test("executeAudit attend aussi la promesse de maintenabilité", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await executeAudit("maintainability", root, {
       maintainabilityRunner: async () => fixtureResult("maintainability"),
     });
     assert.equal(result.status, "PASS");
     assert.equal(result.readProvenance, "WORKTREE_LIVE");
     assert.equal(result.kind, "quality-maintainability");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("executeAudit attend la promesse de cycles et conserve le gate et la comparaison", async () => {
-  const root = tempRoot();
-  try {
+test("executeAudit attend la promesse de cycles et conserve le gate et la comparaison", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await executeAudit("cycles", root, {
       cycleRunner: async () => cycleEngineResult(),
     });
@@ -911,29 +883,25 @@ test("executeAudit attend la promesse de cycles et conserve le gate et la compar
     assert.deepEqual(result.cycles, ["fixture-cycle"]);
     assert.deepEqual(result.comparison, { added: [], stale: [] });
     assert.equal(result.readProvenance, "WORKTREE_LIVE");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("executeAudit rejette un statut cycles undefined au lieu de le classer NOT_RUN", async () => {
-  const root = tempRoot();
-  try {
+test("executeAudit rejette un statut cycles undefined au lieu de le classer NOT_RUN", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await executeAudit("cycles", root, {
       cycleRunner: async () => ({}),
     });
     assert.equal(result.status, "FAIL");
     assert.equal(result.error?.code, "MALFORMED_RESULT");
     assert.equal(result.readProvenance, "WORKTREE_LIVE");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("executeAudit transmet expectedSha et requireVerifiedProvenance au moteur de cycles", async () => {
-  const root = tempRoot();
+test("executeAudit transmet expectedSha et requireVerifiedProvenance au moteur de cycles", async (t) => {
+  const root = temporaryQualityRoot(t);
   const auditedHead = "e".repeat(40);
-  try {
+
     let receivedOptions = null;
     const result = await executeAudit("cycles", root, {
       auditedHead,
@@ -962,15 +930,13 @@ test("executeAudit transmet expectedSha et requireVerifiedProvenance au moteur d
     });
     assert.equal(result.gateStatus, "PASS");
     assert.equal(result.readProvenance, "COMMITTED_SNAPSHOT");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("executeAudit transmet le SHA audité aux projections hotspots et testability", async () => {
-  const root = tempRoot();
+test("executeAudit transmet le SHA audité aux projections hotspots et testability", async (t) => {
+  const root = temporaryQualityRoot(t);
   const auditedHead = "d".repeat(40);
-  try {
+
     let hotspotSha = null;
     let testabilitySha = null;
     const hotspots = await executeAudit("hotspots", root, {
@@ -991,18 +957,16 @@ test("executeAudit transmet le SHA audité aux projections hotspots et testabili
     assert.equal(testability.status, "PASS");
     assert.equal(hotspotSha, auditedHead);
     assert.equal(testabilitySha, auditedHead);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("une promesse asynchrone rejetée produit un FAIL diagnostiqué et laisse les engines suivants s'exécuter", async () => {
-  const root = tempRoot();
+test("une promesse asynchrone rejetée produit un FAIL diagnostiqué et laisse les engines suivants s'exécuter", async (t) => {
+  const root = temporaryQualityRoot(t);
   let snapshotCount = 0;
   const startSnapshot = { ...stableSnapshot, worktree: " M foreign.ts", worktreeClean: false, baselineStable: false };
   const endSnapshot = { ...startSnapshot, worktree: " M foreign.ts\n?? another-foreign.ts" };
   const calls = [];
-  try {
+
     const result = await runQualityAudit("all", {
       root,
       snapshot: () => (++snapshotCount === 1 ? startSnapshot : endSnapshot),
@@ -1047,14 +1011,12 @@ test("une promesse asynchrone rejetée produit un FAIL diagnostiqué et laisse l
     assert.equal(cyclesReport.gateStatus, "PASS");
     assert.equal(manifest.resultClass, "FAILURE");
     assertNoRemovedAuditMetadata(manifest);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("un résultat asynchrone malformé produit un FAIL diagnostiqué pour les deux branches réelles", async () => {
-  const root = tempRoot();
-  try {
+test("un résultat asynchrone malformé produit un FAIL diagnostiqué pour les deux branches réelles", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const result = await runQualityAudit("all", {
       root,
       snapshot: () => stableSnapshot,
@@ -1083,15 +1045,13 @@ test("un résultat asynchrone malformé produit un FAIL diagnostiqué pour les d
       assert.equal(report.error.code, "MALFORMED_RESULT");
     }
     assert.equal(result.status, "FAIL");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("all runs each engine once, aggregates statuses and retains other results after failure", async () => {
-  const root = tempRoot();
+test("all runs each engine once, aggregates statuses and retains other results after failure", async (t) => {
+  const root = temporaryQualityRoot(t);
   const calls = [];
-  try {
+
     const result = await runQualityAudit("all", {
       root,
       snapshot: () => stableSnapshot,
@@ -1107,13 +1067,11 @@ test("all runs each engine once, aggregates statuses and retains other results a
     assert.equal(result.results.find((entry) => entry.audit === "duplication").status, "FAIL");
     assert.equal(result.results.find((entry) => entry.audit === "cycles").status, "PASS");
     assert.ok(fs.existsSync(result.allPaths.manifest));
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
-test("all correlates the five current gate results after execution without rerunning an engine", async () => {
-  const root = tempRoot();
-  try {
+test("all correlates the five current gate results after execution without rerunning an engine", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const candidate = { file: "apps/web/src/example.ts", lines: 601, bytes: 20_000, kind: "runtime" };
     const result = await runQualityAudit("all", {
       root,
@@ -1131,50 +1089,30 @@ test("all correlates the five current gate results after execution without rerun
     const topHeavy = result.results.find((entry) => entry.audit === "top-heavy").result;
     assert.equal(topHeavy.radarProjection.rows[0].signals.size.state, "PRESENT");
     assert.equal(topHeavy.radarProjection.rows[0].signals.complexity.state, "PRESENT");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
-test("duplication audit accepts a dirty worktree without recording checkout metadata", async () => {
+for (const audit of ["duplication", "all"]) test(`${audit} accepts a dirty worktree without recording checkout metadata`, async () => {
   const root = tempRoot();
   const dirtySnapshot = { ...stableSnapshot, worktree: " M src/dirty.ts", worktreeClean: false, baselineStable: false };
   try {
-    const result = await runQualityAudit("duplication", {
+    const result = await runQualityAudit(audit, {
       root,
       snapshot: () => dirtySnapshot,
-      engine: async () => fixtureResult("duplication"),
+      engine: async (producer) => fixtureResult(producer),
     });
-    const manifest = JSON.parse(fs.readFileSync(result.results[0].paths.manifest, "utf8"));
+    const manifest = JSON.parse(fs.readFileSync((audit === "all" ? result.allPaths : result.results[0].paths).manifest, "utf8"));
     assert.equal(result.status, "PASS");
     assert.equal(manifest.resultClass, "MEASURED");
     assertNoRemovedAuditMetadata(manifest);
+    if (audit === "all") assert.equal(manifest.audit, "all");
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("all audits accept a dirty worktree without recording checkout metadata", async () => {
-  const root = tempRoot();
-  const dirtySnapshot = { ...stableSnapshot, worktree: " M src/dirty.ts", worktreeClean: false, baselineStable: false };
-  try {
-    const result = await runQualityAudit("all", {
-      root,
-      snapshot: () => dirtySnapshot,
-      engine: async (audit) => fixtureResult(audit),
-    });
-    const manifest = JSON.parse(fs.readFileSync(result.allPaths.manifest, "utf8"));
-    assert.equal(result.status, "PASS");
-    assert.equal(manifest.resultClass, "MEASURED");
-    assertNoRemovedAuditMetadata(manifest);
-    assert.equal(manifest.audit, "all");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
+test("non-conflicting concurrent execution does not stop an audit or alter its findings", async (t) => {
+  const root = temporaryQualityRoot(t);
 
-test("non-conflicting concurrent execution does not stop an audit or alter its findings", async () => {
-  const root = tempRoot();
-  try {
     let snapshotCount = 0;
     let engineCalls = 0;
     const changed = {
@@ -1195,28 +1133,24 @@ test("non-conflicting concurrent execution does not stop an audit or alter its f
     assert.equal(manifest.auditedHead, sha);
     assert.equal(manifest.resultClass, "MEASURED");
     assertNoRemovedAuditMetadata(manifest);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("an audit on an old SHA is accepted without a reproducibility classification", async () => {
-  const root = tempRoot();
-  try {
+test("an audit on an old SHA is accepted without a reproducibility classification", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const localSnapshot = { ...stableSnapshot };
     const result = await runQualityAudit("dead-code", { root, runId: "run-local-commit", snapshot: () => localSnapshot, engine: async () => fixtureResult("dead-code") });
     const manifest = JSON.parse(fs.readFileSync(result.results[0].paths.manifest, "utf8"));
     assert.equal(result.status, "PASS");
     assert.equal(manifest.resultClass, "MEASURED");
     assertNoRemovedAuditMetadata(manifest);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("each engine retains provenance and concurrent runs use distinct artifact roots", async () => {
-  const root = tempRoot();
-  try {
+test("each engine retains provenance and concurrent runs use distinct artifact roots", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     const engine = async (audit) => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       return { ...fixtureResult(audit), readProvenance: audit === "top-heavy" ? "COMMITTED_SNAPSHOT" : "WORKTREE_LIVE" };
@@ -1233,14 +1167,12 @@ test("each engine retains provenance and concurrent runs use distinct artifact r
     assert.equal(topHeavy.resultClass, "MEASURED");
     assertNoRemovedAuditMetadata(topHeavy);
     assert.equal(first.results.find((entry) => entry.audit === "dead-code").readProvenance, "WORKTREE_LIVE");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("retention keeps the three most recently executed SHA directories", async () => {
-  const root = tempRoot();
-  try {
+test("retention keeps the three most recently executed SHA directories", async (t) => {
+  const root = temporaryQualityRoot(t);
+
     for (let index = 0; index < 4; index += 1) {
       writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
     }
@@ -1248,146 +1180,116 @@ test("retention keeps the three most recently executed SHA directories", async (
     const directories = fs.readdirSync(path.join(root, "artifacts", "quality-audits"), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
     assert.equal(retention.status, "PASS");
     assert.deepEqual(directories, ["1".repeat(40), "2".repeat(40), "3".repeat(40)]);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
-test("retention protects an older complete all run in addition to the three recent SHA", async () => {
-  const root = tempRoot();
+test("retention protects an older complete all run in addition to the three recent SHA", async (t) => {
+  const root = temporaryQualityRoot(t);
   const completeAllSha = "0".repeat(40);
-  try {
     writeCompleteAllQualityRun(root, completeAllSha, "run-all", "2026-10-01T00:00:00.000Z", { withProjection: true });
-    for (let index = 1; index < 4; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
+  writeRecentQualityRuns(root);
 
-    const retention = await retainQualityAuditArtifacts({ root });
+  const retention = await retainQualityAuditArtifacts({ root });
 
-    assert.deepEqual(retention.protectedAll, { auditedHead: completeAllSha, runId: "run-all", generatedAt: "2026-10-01T00:00:00.000Z" });
-    assert.ok(retention.retainedSha.includes(completeAllSha));
-    assert.equal(retention.removedSha.includes(completeAllSha), false);
-    assert.equal(fs.existsSync(createQualityProjectionPaths({ root, auditedHead: completeAllSha, runId: "run-all" }).index), true);
-    assert.equal(fs.existsSync(createQualityProjectionPaths({ root, auditedHead: completeAllSha, runId: "run-all" }).bundle), true);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  assert.deepEqual(retention.protectedAll, { auditedHead: completeAllSha, runId: "run-all", generatedAt: "2026-10-01T00:00:00.000Z" });
+  assert.ok(retention.retainedSha.includes(completeAllSha));
+  assert.equal(retention.removedSha.includes(completeAllSha), false);
+  assert.equal(fs.existsSync(createQualityProjectionPaths({ root, auditedHead: completeAllSha, runId: "run-all" }).index), true);
+  assert.equal(fs.existsSync(createQualityProjectionPaths({ root, auditedHead: completeAllSha, runId: "run-all" }).bundle), true);
 });
 
-test("a newer complete all run replaces an older protected all outside the recent window", async () => {
-  const root = tempRoot();
+test("a newer complete all run replaces an older protected all outside the recent window", async (t) => {
+  const root = temporaryQualityRoot(t);
   const oldAllSha = "0".repeat(40);
   const newAllSha = "3".repeat(40);
-  try {
     writeCompleteAllQualityRun(root, oldAllSha, "run-old-all", "2026-10-01T00:00:00.000Z");
-    writeFlatQualityRun(root, "1".repeat(40), "run-1", "2026-10-02T00:00:00.000Z");
-    writeFlatQualityRun(root, "2".repeat(40), "run-2", "2026-10-03T00:00:00.000Z");
-    writeCompleteAllQualityRun(root, newAllSha, "run-new-all", "2026-10-04T00:00:00.000Z");
+  writeFlatQualityRun(root, "1".repeat(40), "run-1", "2026-10-02T00:00:00.000Z");
+  writeFlatQualityRun(root, "2".repeat(40), "run-2", "2026-10-03T00:00:00.000Z");
+  writeCompleteAllQualityRun(root, newAllSha, "run-new-all", "2026-10-04T00:00:00.000Z");
 
-    const retention = await retainQualityAuditArtifacts({ root });
+  const retention = await retainQualityAuditArtifacts({ root });
 
-    assert.deepEqual(retention.protectedAll, { auditedHead: newAllSha, runId: "run-new-all", generatedAt: "2026-10-04T00:00:00.000Z" });
-    assert.ok(retention.removedSha.includes(oldAllSha));
-    assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", oldAllSha)), false);
-    assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", newAllSha)), true);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  assert.deepEqual(retention.protectedAll, { auditedHead: newAllSha, runId: "run-new-all", generatedAt: "2026-10-04T00:00:00.000Z" });
+  assert.ok(retention.removedSha.includes(oldAllSha));
+  assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", oldAllSha)), false);
+  assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", newAllSha)), true);
 });
 
-test("a complete all run with FAIL status remains eligible for protection", async () => {
-  const root = tempRoot();
+test("a complete all run with FAIL status remains eligible for protection", async (t) => {
+  const root = temporaryQualityRoot(t);
   const failedAllSha = "0".repeat(40);
-  try {
     writeCompleteAllQualityRun(root, failedAllSha, "run-failed-all", "2026-10-01T00:00:00.000Z", { status: "FAIL", failedAudit: "complexity" });
-    for (let index = 1; index < 4; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
+  writeRecentQualityRuns(root);
 
-    const retention = await retainQualityAuditArtifacts({ root });
+  const retention = await retainQualityAuditArtifacts({ root });
 
-    assert.equal(JSON.parse(fs.readFileSync(path.join(root, "artifacts", "quality-audits", failedAllSha, "all--run-failed-all--manifest.json"), "utf8")).status, "FAIL");
-    assert.deepEqual(retention.protectedAll, { auditedHead: failedAllSha, runId: "run-failed-all", generatedAt: "2026-10-01T00:00:00.000Z" });
-    assert.equal(retention.removedSha.includes(failedAllSha), false);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, "artifacts", "quality-audits", failedAllSha, "all--run-failed-all--manifest.json"), "utf8")).status, "FAIL");
+  assert.deepEqual(retention.protectedAll, { auditedHead: failedAllSha, runId: "run-failed-all", generatedAt: "2026-10-01T00:00:00.000Z" });
+  assert.equal(retention.removedSha.includes(failedAllSha), false);
 });
 
-test("an incomplete all run cannot replace the latest complete all and remains ambiguous", async () => {
-  const root = tempRoot();
+test("an incomplete all run cannot replace the latest complete all and remains ambiguous", async (t) => {
+  const root = temporaryQualityRoot(t);
   const completeAllSha = "0".repeat(40);
   const incompleteAllSha = "1".repeat(40);
-  try {
     writeCompleteAllQualityRun(root, completeAllSha, "run-complete", "2026-10-01T00:00:00.000Z");
-    writeFlatQualityRun(root, incompleteAllSha, "run-incomplete", "2026-10-02T00:00:00.000Z", [...qualityAudits, "all"]);
-    fs.unlinkSync(path.join(root, "artifacts", "quality-audits", incompleteAllSha, "all--run-incomplete--report.json"));
-    for (let index = 2; index < 5; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
+  writeFlatQualityRun(root, incompleteAllSha, "run-incomplete", "2026-10-02T00:00:00.000Z", [...qualityAudits, "all"]);
+  fs.unlinkSync(path.join(root, "artifacts", "quality-audits", incompleteAllSha, "all--run-incomplete--report.json"));
+  for (let index = 2; index < 5; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
 
-    const retention = await retainQualityAuditArtifacts({ root });
+  const retention = await retainQualityAuditArtifacts({ root });
 
-    assert.deepEqual(retention.protectedAll, { auditedHead: completeAllSha, runId: "run-complete", generatedAt: "2026-10-01T00:00:00.000Z" });
-    assert.equal(retention.removedSha.includes(completeAllSha), false);
-    assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", incompleteAllSha)), true);
-    assert.ok(retention.diagnostics.some((entry) => entry.includes(`${incompleteAllSha}:missing:all:run-incomplete:report`)));
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  assert.deepEqual(retention.protectedAll, { auditedHead: completeAllSha, runId: "run-complete", generatedAt: "2026-10-01T00:00:00.000Z" });
+  assert.equal(retention.removedSha.includes(completeAllSha), false);
+  assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", incompleteAllSha)), true);
+  assert.ok(retention.diagnostics.some((entry) => entry.includes(`${incompleteAllSha}:missing:all:run-incomplete:report`)));
 });
 
-test("multiple complete all runs on one SHA protect the most recent run", async () => {
-  const root = tempRoot();
+test("multiple complete all runs on one SHA protect the most recent run", async (t) => {
+  const root = temporaryQualityRoot(t);
   const auditedHead = "0".repeat(40);
-  try {
     writeCompleteAllQualityRun(root, auditedHead, "run-old", "2026-10-01T00:00:00.000Z");
-    writeCompleteAllQualityRun(root, auditedHead, "run-new", "2026-10-02T00:00:00.000Z");
-    for (let index = 1; index < 4; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 2}T00:00:00.000Z`);
+  writeCompleteAllQualityRun(root, auditedHead, "run-new", "2026-10-02T00:00:00.000Z");
+  writeRecentQualityRuns(root, { dayOffset: 2 });
 
-    const retention = await retainQualityAuditArtifacts({ root });
+  const retention = await retainQualityAuditArtifacts({ root });
 
-    assert.deepEqual(retention.protectedAll, { auditedHead, runId: "run-new", generatedAt: "2026-10-02T00:00:00.000Z" });
-    assert.equal(retention.removedSha.includes(auditedHead), false);
-    assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", auditedHead, "all--run-old--manifest.json")), true);
-    assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", auditedHead, "all--run-new--manifest.json")), true);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  assert.deepEqual(retention.protectedAll, { auditedHead, runId: "run-new", generatedAt: "2026-10-02T00:00:00.000Z" });
+  assert.equal(retention.removedSha.includes(auditedHead), false);
+  assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", auditedHead, "all--run-old--manifest.json")), true);
+  assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", auditedHead, "all--run-new--manifest.json")), true);
 });
 
-test("quatre SHA valides avec projections suivent la rétention du SHA", async () => {
-  const root = tempRoot();
+test("quatre SHA valides avec projections suivent la rétention du SHA", async (t) => {
+  const root = temporaryQualityRoot(t);
   const oldest = "0".repeat(40);
-  try {
     for (let index = 0; index < 4; index += 1) {
-      const auditedHead = String(index).repeat(40);
-      const runId = `run-${index}`;
-      writeFlatQualityRun(root, auditedHead, runId, `2026-10-0${index + 1}T00:00:00.000Z`, [...qualityAudits, "all"]);
-      const projection = createQualityProjectionPaths({ root, auditedHead, runId });
-      fs.writeFileSync(projection.index, JSON.stringify({ schemaVersion: 1, kind: "quality-file-index", auditedHead, runId }));
-      fs.writeFileSync(projection.summary, "# quality index\n");
-      fs.writeFileSync(projection.bundle, Buffer.from("PK\x03\x04fixture"));
-      assert.equal(listFlatQualityProjectionArtifacts({ root, auditedSha: auditedHead }).length, 3);
-    }
-
-    const retention = await retainQualityAuditArtifacts({ root });
-
-    assert.equal(retention.status, "PASS");
-    assert.ok(retention.removedSha.includes(oldest));
-    assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", oldest)), false);
-    assert.equal(retention.diagnostics.some((entry) => entry.includes("UNKNOWN_CONTENT_PRESERVED")), false);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    const auditedHead = String(index).repeat(40);
+    const runId = `run-${index}`;
+    writeFlatQualityRun(root, auditedHead, runId, `2026-10-0${index + 1}T00:00:00.000Z`, [...qualityAudits, "all"]);
+    const projection = createQualityProjectionPaths({ root, auditedHead, runId });
+    fs.writeFileSync(projection.index, JSON.stringify({ schemaVersion: 1, kind: "quality-file-index", auditedHead, runId }));
+    fs.writeFileSync(projection.summary, "# quality index\n");
+    fs.writeFileSync(projection.bundle, Buffer.from("PK\x03\x04fixture"));
+    assert.equal(listFlatQualityProjectionArtifacts({ root, auditedSha: auditedHead }).length, 3);
   }
+
+  const retention = await retainQualityAuditArtifacts({ root });
+
+  assert.equal(retention.status, "PASS");
+  assert.ok(retention.removedSha.includes(oldest));
+  assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", oldest)), false);
+  assert.equal(retention.diagnostics.some((entry) => entry.includes("UNKNOWN_CONTENT_PRESERVED")), false);
 });
 
 test("les projections orphelines préservent le SHA entier et exposent leur diagnostic", async () => {
   for (const kind of ["index", "summary", "bundle"]) {
     const root = tempRoot();
-    const oldest = "0".repeat(40);
     try {
-      writeFlatQualityRun(root, oldest, "run-old", "2026-10-01T00:00:00.000Z", [...qualityAudits, "all"]);
+      const { oldest } = seedQualityRetention(root, { all: true });
       const projection = createQualityProjectionPaths({ root, auditedHead: oldest, runId: "run-orphan" });
       fs.writeFileSync(projection[kind], kind === "bundle" ? Buffer.from("PK\x03\x04orphan") : kind === "index" ? "{}" : "# orphan\n");
-      const before = snapshotShaFiles(root, oldest);
-      for (let index = 1; index < 4; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
-
-      const retention = await retainQualityAuditArtifacts({ root });
+      const { before, retention } = await retainAfterRecentRuns(root, oldest);
 
       assert.equal(retention.removedSha.includes(oldest), false);
       assert.ok(retention.diagnostics.some((entry) => entry.includes(`${oldest}:orphan-projection:`)));
@@ -1398,307 +1300,233 @@ test("les projections orphelines préservent le SHA entier et exposent leur diag
   }
 });
 
-test("un rapport classique sans manifeste empêche toute suppression partielle du SHA", async () => {
-  const root = tempRoot();
-  const oldest = "0".repeat(40);
-  try {
-    writeFlatQualityRun(root, oldest, "run-old", "2026-10-01T00:00:00.000Z");
-    const shaRoot = path.join(root, "artifacts", "quality-audits", oldest);
-    fs.writeFileSync(path.join(shaRoot, "dead-code--run-orphan--report.json"), "orphan report");
-    const before = snapshotShaFiles(root, oldest);
-    for (let index = 1; index < 4; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
+test("un rapport classique sans manifeste empêche toute suppression partielle du SHA", async (t) => {
+  const root = temporaryQualityRoot(t);
+  const { oldest } = seedQualityRetention(root);
+  const shaRoot = path.join(root, "artifacts", "quality-audits", oldest);
+  fs.writeFileSync(path.join(shaRoot, "dead-code--run-orphan--report.json"), "orphan report");
+  const { before, retention } = await retainAfterRecentRuns(root, oldest);
 
-    const retention = await retainQualityAuditArtifacts({ root });
-
-    assert.equal(retention.removedSha.includes(oldest), false);
-    assert.ok(retention.diagnostics.some((entry) => entry.includes(`${oldest}:unattributed-artifact:dead-code--run-orphan--report.json`)));
-    assert.deepEqual(snapshotShaFiles(root, oldest), before);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  assert.equal(retention.removedSha.includes(oldest), false);
+  assert.ok(retention.diagnostics.some((entry) => entry.includes(`${oldest}:unattributed-artifact:dead-code--run-orphan--report.json`)));
+  assert.deepEqual(snapshotShaFiles(root, oldest), before);
 });
 
-test("les projections de plusieurs runs valides restent rattachées à leurs manifestes", async () => {
-  const root = tempRoot();
+test("les projections de plusieurs runs valides restent rattachées à leurs manifestes", async (t) => {
+  const root = temporaryQualityRoot(t);
   const multi = "1".repeat(40);
-  try {
     writeFlatQualityRun(root, "0".repeat(40), "run-old", "2026-10-01T00:00:00.000Z", [...qualityAudits, "all"]);
-    for (const [runId, day] of [["run-a", "02"], ["run-b", "03"]]) {
-      writeFlatQualityRun(root, multi, runId, `2026-10-${day}T00:00:00.000Z`, [...qualityAudits, "all"]);
-      const projection = createQualityProjectionPaths({ root, auditedHead: multi, runId });
-      fs.writeFileSync(projection.index, JSON.stringify({ runId }));
-      fs.writeFileSync(projection.summary, `# ${runId}\n`);
-      fs.writeFileSync(projection.bundle, Buffer.from(`PK\x03\x04${runId}`));
-    }
-    for (const index of [2, 3]) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 2}T00:00:00.000Z`, [...qualityAudits, "all"]);
-
-    const retention = await retainQualityAuditArtifacts({ root });
-
-    assert.ok(retention.removedSha.includes("0".repeat(40)));
-    assert.equal(fs.existsSync(createQualityProjectionPaths({ root, auditedHead: multi, runId: "run-a" }).index), true);
-    assert.equal(fs.existsSync(createQualityProjectionPaths({ root, auditedHead: multi, runId: "run-b" }).bundle), true);
-    assert.equal(retention.diagnostics.some((entry) => entry.includes(`${multi}:UNKNOWN_CONTENT_PRESERVED`)), false);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+  for (const [runId, day] of [["run-a", "02"], ["run-b", "03"]]) {
+    writeFlatQualityRun(root, multi, runId, `2026-10-${day}T00:00:00.000Z`, [...qualityAudits, "all"]);
+    const projection = createQualityProjectionPaths({ root, auditedHead: multi, runId });
+    fs.writeFileSync(projection.index, JSON.stringify({ runId }));
+    fs.writeFileSync(projection.summary, `# ${runId}\n`);
+    fs.writeFileSync(projection.bundle, Buffer.from(`PK\x03\x04${runId}`));
   }
+  for (const index of [2, 3]) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 2}T00:00:00.000Z`, [...qualityAudits, "all"]);
+
+  const retention = await retainQualityAuditArtifacts({ root });
+
+  assert.ok(retention.removedSha.includes("0".repeat(40)));
+  assert.equal(fs.existsSync(createQualityProjectionPaths({ root, auditedHead: multi, runId: "run-a" }).index), true);
+  assert.equal(fs.existsSync(createQualityProjectionPaths({ root, auditedHead: multi, runId: "run-b" }).bundle), true);
+  assert.equal(retention.diagnostics.some((entry) => entry.includes(`${multi}:UNKNOWN_CONTENT_PRESERVED`)), false);
 });
 
-test("un marqueur actif tronqué protège le SHA identifiable sans suppression partielle", async () => {
+for (const [name, content] of [
+  ["truncated", '{"schemaVersion":1'],
+  ["invalid", "not-json"],
+]) test(`un marqueur actif ${name} protège le SHA identifiable sans suppression partielle`, async () => {
   const root = tempRoot();
-  const oldest = "0".repeat(40);
   try {
-    writeFlatQualityRun(root, oldest, "run-old", "2026-10-01T00:00:00.000Z", [...qualityAudits, "all"]);
-    const projection = createQualityProjectionPaths({ root, auditedHead: oldest, runId: "run-old" });
+    const { oldest, projection } = seedQualityRetention(root, { all: true });
     fs.writeFileSync(projection.index, "{\"runId\":\"run-old\"}");
     fs.writeFileSync(projection.summary, "# old\n");
     fs.writeFileSync(projection.bundle, Buffer.from("PK\\x03\\x04old"));
     const before = snapshotShaFiles(root, oldest);
-    fs.writeFileSync(path.join(root, "artifacts", "quality-audits", `.active-${oldest}--truncated.json`), "{\"schemaVersion\":1");
-    for (let index = 1; index < 4; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
+    const markerPath = path.join(root, "artifacts", "quality-audits", `.active-${oldest}--${name}.json`);
+    fs.writeFileSync(markerPath, content);
+    writeRecentQualityRuns(root);
 
     const retention = await retainQualityAuditArtifacts({ root });
 
     assert.equal(retention.removedSha.includes(oldest), false);
     assert.ok(retention.retainedSha.includes(oldest));
-    assert.ok(retention.diagnostics.some((entry) => entry.includes(`${oldest}--truncated.json:ACTIVE_MARKER_AMBIGUOUS_PRESERVED`)));
-    assert.deepEqual(snapshotShaFiles(root, oldest), before);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("un JSON de marqueur invalide protège le SHA du nom et conserve toutes ses preuves", async () => {
-  const root = tempRoot();
-  const oldest = "0".repeat(40);
-  try {
-    writeFlatQualityRun(root, oldest, "run-old", "2026-10-01T00:00:00.000Z", [...qualityAudits, "all"]);
-    const projection = createQualityProjectionPaths({ root, auditedHead: oldest, runId: "run-old" });
-    fs.writeFileSync(projection.index, "{}");
-    fs.writeFileSync(projection.summary, "# old\n");
-    fs.writeFileSync(projection.bundle, Buffer.from("PK\\x03\\x04old"));
-    const before = snapshotShaFiles(root, oldest);
-    const markerPath = path.join(root, "artifacts", "quality-audits", `.active-${oldest}--invalid.json`);
-    fs.writeFileSync(markerPath, "not-json");
-    for (let index = 1; index < 4; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
-
-    const retention = await retainQualityAuditArtifacts({ root });
-
-    assert.equal(retention.removedSha.includes(oldest), false);
     assert.ok(fs.existsSync(path.join(root, "artifacts", "quality-audits", oldest)));
     assert.ok(fs.existsSync(markerPath));
-    assert.ok(retention.diagnostics.some((entry) => entry.includes(`${oldest}--invalid.json:ACTIVE_MARKER_AMBIGUOUS_PRESERVED`)));
+    assert.ok(retention.diagnostics.some((entry) => entry.includes(`${oldest}--${name}.json:ACTIVE_MARKER_AMBIGUOUS_PRESERVED`)));
     assert.deepEqual(snapshotShaFiles(root, oldest), before);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
 
-test("une contradiction d'identité protège les SHA du nom et du contenu", async () => {
-  const root = tempRoot();
+test("une contradiction d'identité protège les SHA du nom et du contenu", async (t) => {
+  const root = temporaryQualityRoot(t);
   const namedSha = "1".repeat(40);
   const declaredSha = "0".repeat(40);
-  try {
     for (let index = 0; index < 5; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
-    const beforeNamed = snapshotShaFiles(root, namedSha);
-    const beforeDeclared = snapshotShaFiles(root, declaredSha);
-    const markerPath = path.join(root, "artifacts", "quality-audits", `.active-${namedSha}--contradiction.json`);
-    fs.writeFileSync(markerPath, `${JSON.stringify({ schemaVersion: 1, kind: "quality-audit-active", auditedHead: declaredSha, runId: "contradiction", startedAt: "2020-01-01T00:00:00.000Z", owner: { pid: process.pid, hostname: os.hostname(), instanceId: "contradiction" } })}\n`);
+  const beforeNamed = snapshotShaFiles(root, namedSha);
+  const beforeDeclared = snapshotShaFiles(root, declaredSha);
+  const markerPath = path.join(root, "artifacts", "quality-audits", `.active-${namedSha}--contradiction.json`);
+  fs.writeFileSync(markerPath, `${JSON.stringify({ schemaVersion: 1, kind: "quality-audit-active", auditedHead: declaredSha, runId: "contradiction", startedAt: "2020-01-01T00:00:00.000Z", owner: { pid: process.pid, hostname: os.hostname(), instanceId: "contradiction" } })}\n`);
 
-    const retention = await retainQualityAuditArtifacts({ root });
+  const retention = await retainQualityAuditArtifacts({ root });
 
-    assert.equal(retention.removedSha.includes(namedSha), false);
-    assert.equal(retention.removedSha.includes(declaredSha), false);
-    assert.ok(retention.retainedSha.includes(namedSha));
-    assert.ok(retention.retainedSha.includes(declaredSha));
-    assert.ok(retention.diagnostics.some((entry) => entry.includes("ACTIVE_MARKER_IDENTITY_CONTRADICTION_PRESERVED")));
-    assert.equal(fs.existsSync(markerPath), true);
-    assert.deepEqual(snapshotShaFiles(root, namedSha), beforeNamed);
-    assert.deepEqual(snapshotShaFiles(root, declaredSha), beforeDeclared);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  assert.equal(retention.removedSha.includes(namedSha), false);
+  assert.equal(retention.removedSha.includes(declaredSha), false);
+  assert.ok(retention.retainedSha.includes(namedSha));
+  assert.ok(retention.retainedSha.includes(declaredSha));
+  assert.ok(retention.diagnostics.some((entry) => entry.includes("ACTIVE_MARKER_IDENTITY_CONTRADICTION_PRESERVED")));
+  assert.equal(fs.existsSync(markerPath), true);
+  assert.deepEqual(snapshotShaFiles(root, namedSha), beforeNamed);
+  assert.deepEqual(snapshotShaFiles(root, declaredSha), beforeDeclared);
 });
 
-test("un marqueur sans SHA identifiable conserve son diagnostic sans rattachement inventé", async () => {
-  const root = tempRoot();
+test("un marqueur sans SHA identifiable conserve son diagnostic sans rattachement inventé", async (t) => {
+  const root = temporaryQualityRoot(t);
   const oldest = "0".repeat(40);
-  try {
     writeFlatQualityRun(root, oldest, "run-old", "2026-10-01T00:00:00.000Z");
-    const markerPath = path.join(root, "artifacts", "quality-audits", ".active-corrupt.json");
-    fs.writeFileSync(markerPath, "{}");
-    for (let index = 1; index < 4; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
+  const markerPath = path.join(root, "artifacts", "quality-audits", ".active-corrupt.json");
+  fs.writeFileSync(markerPath, "{}");
+  writeRecentQualityRuns(root);
 
-    const retention = await retainQualityAuditArtifacts({ root });
+  const retention = await retainQualityAuditArtifacts({ root });
 
-    assert.ok(retention.removedSha.includes(oldest));
-    assert.ok(fs.existsSync(markerPath));
-    assert.ok(retention.diagnostics.some((entry) => entry.includes(".active-corrupt.json:ACTIVE_MARKER_IDENTITY_UNRESOLVED_PRESERVED")));
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  assert.ok(retention.removedSha.includes(oldest));
+  assert.ok(fs.existsSync(markerPath));
+  assert.ok(retention.diagnostics.some((entry) => entry.includes(".active-corrupt.json:ACTIVE_MARKER_IDENTITY_UNRESOLVED_PRESERVED")));
 });
 
-test("un owner absent récupère le marqueur et la rétention supprime normalement le SHA expiré", async () => {
-  const root = tempRoot();
+test("un owner absent récupère le marqueur et la rétention supprime normalement le SHA expiré", async (t) => {
+  const root = temporaryQualityRoot(t);
   const oldest = "0".repeat(40);
-  try {
     writeFlatQualityRun(root, oldest, "run-old", "2026-10-01T00:00:00.000Z");
-    const markerPath = path.join(root, "artifacts", "quality-audits", `.active-${oldest}--abandoned.json`);
-    fs.writeFileSync(markerPath, `${JSON.stringify({ schemaVersion: 1, kind: "quality-audit-active", auditedHead: oldest, runId: "abandoned", startedAt: "2020-01-01T00:00:00.000Z", owner: { pid: 2147483647, hostname: os.hostname(), instanceId: "abandoned" } })}\n`);
-    for (let index = 1; index < 4; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
+  const markerPath = path.join(root, "artifacts", "quality-audits", `.active-${oldest}--abandoned.json`);
+  fs.writeFileSync(markerPath, `${JSON.stringify({ schemaVersion: 1, kind: "quality-audit-active", auditedHead: oldest, runId: "abandoned", startedAt: "2020-01-01T00:00:00.000Z", owner: { pid: 2147483647, hostname: os.hostname(), instanceId: "abandoned" } })}\n`);
+  writeRecentQualityRuns(root);
 
-    const retention = await retainQualityAuditArtifacts({ root });
+  const retention = await retainQualityAuditArtifacts({ root });
 
-    assert.ok(retention.removedSha.includes(oldest));
-    assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", oldest)), false);
-    assert.equal(fs.existsSync(markerPath), false);
-    assert.ok(retention.diagnostics.some((entry) => entry.includes("ABANDONED_MARKER_RECOVERED")));
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  assert.ok(retention.removedSha.includes(oldest));
+  assert.equal(fs.existsSync(path.join(root, "artifacts", "quality-audits", oldest)), false);
+  assert.equal(fs.existsSync(markerPath), false);
+  assert.ok(retention.diagnostics.some((entry) => entry.includes("ABANDONED_MARKER_RECOVERED")));
 });
 
-test("a failed audit is retained and active executions are never removed", async () => {
-  const root = tempRoot();
+test("a failed audit is retained and active executions are never removed", async (t) => {
+  const root = temporaryQualityRoot(t);
   const oldest = "0".repeat(40);
-  try {
     writeFlatQualityRun(root, oldest, "run-old", "2026-10-01T00:00:00.000Z");
-    for (let index = 1; index < 4; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
-    const marker = await beginActiveAudit({ root, auditedHead: oldest, runId: "active-run" });
-    const retention = await retainQualityAuditArtifacts({ root });
-    assert.equal(retention.status, "PASS");
-    assert.ok(fs.existsSync(path.join(root, "artifacts", "quality-audits", oldest)));
-    endActiveAudit(marker);
-    const afterRelease = await retainQualityAuditArtifacts({ root });
-    assert.ok(afterRelease.removedSha.includes(oldest));
+  writeRecentQualityRuns(root);
+  const marker = await beginActiveAudit({ root, auditedHead: oldest, runId: "active-run" });
+  const retention = await retainQualityAuditArtifacts({ root });
+  assert.equal(retention.status, "PASS");
+  assert.ok(fs.existsSync(path.join(root, "artifacts", "quality-audits", oldest)));
+  endActiveAudit(marker);
+  const afterRelease = await retainQualityAuditArtifacts({ root });
+  assert.ok(afterRelease.removedSha.includes(oldest));
 
-    const failed = await runQualityAudit("dead-code", {
-      root,
-      runId: "failed-run",
-      snapshot: () => stableSnapshot,
-      engine: async () => ({ status: "FAIL", error: { message: "fixture failure" } }),
-    });
-    assert.equal(failed.status, "FAIL");
-    assert.ok(fs.existsSync(failed.results[0].paths.report));
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  const failed = await runQualityAudit("dead-code", {
+    root,
+    runId: "failed-run",
+    snapshot: () => stableSnapshot,
+    engine: async () => ({ status: "FAIL", error: { message: "fixture failure" } }),
+  });
+  assert.equal(failed.status, "FAIL");
+  assert.ok(fs.existsSync(failed.results[0].paths.report));
 });
 
-test("l'enregistrement actif attend le même verrou que la rétention", async () => {
-  const root = tempRoot();
-  try {
+test("l'enregistrement actif attend le même verrou que la rétention", async (t) => {
+  const root = temporaryQualityRoot(t);
     const lock = await acquireRetentionLock(root, { waitMs: 100 });
-    assert.equal(lock.status, "ACQUIRED");
-    const pending = beginActiveAudit({ root, auditedHead: sha, runId: "concurrent-run", lockWaitMs: 250 });
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    const markerPath = path.join(root, "artifacts", "quality-audits", ".active-" + sha + "--concurrent-run.json");
-    assert.equal(fs.existsSync(markerPath), false);
-    releaseRetentionLock(lock);
-    const released = await pending;
-    assert.equal(released, markerPath);
-    assert.equal(JSON.parse(fs.readFileSync(markerPath, "utf8")).owner.hostname, os.hostname());
-    endActiveAudit(markerPath);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  assert.equal(lock.status, "ACQUIRED");
+  const pending = beginActiveAudit({ root, auditedHead: sha, runId: "concurrent-run", lockWaitMs: 250 });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const markerPath = path.join(root, "artifacts", "quality-audits", ".active-" + sha + "--concurrent-run.json");
+  assert.equal(fs.existsSync(markerPath), false);
+  releaseRetentionLock(lock);
+  const released = await pending;
+  assert.equal(released, markerPath);
+  assert.equal(JSON.parse(fs.readFileSync(markerPath, "utf8")).owner.hostname, os.hostname());
+  endActiveAudit(markerPath);
 });
 
-test("un marqueur actif ancien reste protégé tant que son owner est vivant", async () => {
-  const root = tempRoot();
-  try {
+test("un marqueur actif ancien reste protégé tant que son owner est vivant", async (t) => {
+  const root = temporaryQualityRoot(t);
     const marker = await beginActiveAudit({ root, auditedHead: "0".repeat(40), runId: "old-active", now: () => "2020-01-01T00:00:00.000Z" });
-    const retention = await retainQualityAuditArtifacts({ root });
-    assert.equal(retention.status, "PASS");
-    assert.ok(fs.existsSync(marker));
-    assert.ok(retention.retainedSha.includes("0".repeat(40)));
-    endActiveAudit(marker);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  const retention = await retainQualityAuditArtifacts({ root });
+  assert.equal(retention.status, "PASS");
+  assert.ok(fs.existsSync(marker));
+  assert.ok(retention.retainedSha.includes("0".repeat(40)));
+  endActiveAudit(marker);
 });
 
-test("un owner absent est récupéré, mais un owner ambigu reste préservé", async () => {
-  const root = tempRoot();
+test("un owner absent est récupéré, mais un owner ambigu reste préservé", async (t) => {
+  const root = temporaryQualityRoot(t);
   const qualityRoot = path.join(root, "artifacts", "quality-audits");
   const abandonedSha = "0".repeat(40);
   const ambiguousSha = "1".repeat(40);
-  try {
     fs.mkdirSync(qualityRoot, { recursive: true });
-    const abandonedPath = path.join(qualityRoot, `.active-${abandonedSha}--crashed.json`);
-    const ambiguousPath = path.join(qualityRoot, `.active-${ambiguousSha}--unknown.json`);
-    fs.writeFileSync(abandonedPath, `${JSON.stringify({ schemaVersion: 1, kind: "quality-audit-active", auditedHead: abandonedSha, runId: "crashed", startedAt: "2020-01-01T00:00:00.000Z", owner: { pid: 2147483647, hostname: os.hostname(), instanceId: "crashed-process" } })}\n`);
-    fs.writeFileSync(ambiguousPath, `${JSON.stringify({ schemaVersion: 1, kind: "quality-audit-active", auditedHead: ambiguousSha, runId: "unknown", startedAt: "2020-01-01T00:00:00.000Z", owner: { pid: process.pid, hostname: "unknown-host" } })}\n`);
-    const retention = await retainQualityAuditArtifacts({ root });
-    assert.ok(retention.diagnostics.some((entry) => entry.includes("ABANDONED_MARKER_RECOVERED")));
-    assert.ok(retention.diagnostics.some((entry) => entry.includes("ACTIVE_MARKER_AMBIGUOUS_PRESERVED")));
-    assert.equal(fs.existsSync(abandonedPath), false);
-    assert.equal(fs.existsSync(ambiguousPath), true);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  const abandonedPath = path.join(qualityRoot, `.active-${abandonedSha}--crashed.json`);
+  const ambiguousPath = path.join(qualityRoot, `.active-${ambiguousSha}--unknown.json`);
+  fs.writeFileSync(abandonedPath, `${JSON.stringify({ schemaVersion: 1, kind: "quality-audit-active", auditedHead: abandonedSha, runId: "crashed", startedAt: "2020-01-01T00:00:00.000Z", owner: { pid: 2147483647, hostname: os.hostname(), instanceId: "crashed-process" } })}\n`);
+  fs.writeFileSync(ambiguousPath, `${JSON.stringify({ schemaVersion: 1, kind: "quality-audit-active", auditedHead: ambiguousSha, runId: "unknown", startedAt: "2020-01-01T00:00:00.000Z", owner: { pid: process.pid, hostname: "unknown-host" } })}\n`);
+  const retention = await retainQualityAuditArtifacts({ root });
+  assert.ok(retention.diagnostics.some((entry) => entry.includes("ABANDONED_MARKER_RECOVERED")));
+  assert.ok(retention.diagnostics.some((entry) => entry.includes("ACTIVE_MARKER_AMBIGUOUS_PRESERVED")));
+  assert.equal(fs.existsSync(abandonedPath), false);
+  assert.equal(fs.existsSync(ambiguousPath), true);
 });
 
-test("un verrou de rétention indisponible reporte sans supprimer", async () => {
-  const root = tempRoot();
+test("un verrou de rétention indisponible reporte sans supprimer", async (t) => {
+  const root = temporaryQualityRoot(t);
   const qualityRoot = path.join(root, "artifacts", "quality-audits");
   const oldest = "0".repeat(40);
-  try {
     writeFlatQualityRun(root, oldest, "run-old", "2020-01-01T00:00:00.000Z");
-    for (let index = 1; index < 4; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
-    fs.mkdirSync(path.join(qualityRoot, ".retention.lock"));
-    const retention = await retainQualityAuditArtifacts({ root, lockWaitMs: 25 });
-    assert.equal(retention.status, "DEFERRED");
-    assert.deepEqual(retention.diagnostics, ["LOCK_ACTIVE"]);
-    assert.ok(fs.existsSync(path.join(qualityRoot, oldest)));
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  writeRecentQualityRuns(root);
+  fs.mkdirSync(path.join(qualityRoot, ".retention.lock"));
+  const retention = await retainQualityAuditArtifacts({ root, lockWaitMs: 25 });
+  assert.equal(retention.status, "DEFERRED");
+  assert.deepEqual(retention.diagnostics, ["LOCK_ACTIVE"]);
+  assert.ok(fs.existsSync(path.join(qualityRoot, oldest)));
 });
 
-test("unknown files and ZIP archives are preserved by retention", async () => {
-  const root = tempRoot();
+test("unknown files and ZIP archives are preserved by retention", async (t) => {
+  const root = temporaryQualityRoot(t);
   const shaToPreserve = "0".repeat(40);
-  try {
     writeFlatQualityRun(root, shaToPreserve, "run-old", "2026-10-01T00:00:00.000Z");
-    const shaRoot = path.join(root, "artifacts", "quality-audits", shaToPreserve);
-    fs.writeFileSync(path.join(shaRoot, "user-note.txt"), "keep");
-    fs.symlinkSync("user-note.txt", path.join(shaRoot, "user-note-link"), "file");
-    fs.writeFileSync(path.join(root, "artifacts", "quality-audits", "archive.zip"), "zip");
-    for (let index = 1; index < 4; index += 1) writeFlatQualityRun(root, String(index).repeat(40), `run-${index}`, `2026-10-0${index + 1}T00:00:00.000Z`);
-    const retention = await retainQualityAuditArtifacts({ root });
-    assert.ok(retention.diagnostics.some((entry) => entry.includes("UNKNOWN_CONTENT_PRESERVED")));
-    assert.ok(fs.existsSync(path.join(root, "artifacts", "quality-audits", shaToPreserve, "user-note.txt")));
-    assert.equal(fs.lstatSync(path.join(shaRoot, "user-note-link")).isSymbolicLink(), true);
-    assert.ok(fs.existsSync(path.join(root, "artifacts", "quality-audits", "archive.zip")));
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  const shaRoot = path.join(root, "artifacts", "quality-audits", shaToPreserve);
+  fs.writeFileSync(path.join(shaRoot, "user-note.txt"), "keep");
+  fs.symlinkSync("user-note.txt", path.join(shaRoot, "user-note-link"), "file");
+  fs.writeFileSync(path.join(root, "artifacts", "quality-audits", "archive.zip"), "zip");
+  writeRecentQualityRuns(root);
+  const retention = await retainQualityAuditArtifacts({ root });
+  assert.ok(retention.diagnostics.some((entry) => entry.includes("UNKNOWN_CONTENT_PRESERVED")));
+  assert.ok(fs.existsSync(path.join(root, "artifacts", "quality-audits", shaToPreserve, "user-note.txt")));
+  assert.equal(fs.lstatSync(path.join(shaRoot, "user-note-link")).isSymbolicLink(), true);
+  assert.ok(fs.existsSync(path.join(root, "artifacts", "quality-audits", "archive.zip")));
 });
 
-test("legacy runs migrate atomically and collisions preserve both source and destination", async () => {
-  const root = tempRoot();
+test("legacy runs migrate atomically and collisions preserve both source and destination", async (t) => {
+  const root = temporaryQualityRoot(t);
   const sha = "a".repeat(40);
-  try {
     writeLegacyQualityRun(root, sha, "legacy-run", "2026-10-04T00:00:00.000Z");
-    const before = fs.readFileSync(path.join(root, "artifacts", "quality-audits", sha, "legacy-run", "dead-code", "report.json"), "utf8");
-    const retention = await retainQualityAuditArtifacts({ root });
-    assert.equal(retention.status, "PASS");
-    const migrated = path.join(root, "artifacts", "quality-audits", sha, "dead-code--legacy-run--report.json");
-    assert.equal(fs.readFileSync(migrated, "utf8"), before);
-    assert.ok(!fs.existsSync(path.join(root, "artifacts", "quality-audits", sha, "legacy-run")));
+  const before = fs.readFileSync(path.join(root, "artifacts", "quality-audits", sha, "legacy-run", "dead-code", "report.json"), "utf8");
+  const retention = await retainQualityAuditArtifacts({ root });
+  assert.equal(retention.status, "PASS");
+  const migrated = path.join(root, "artifacts", "quality-audits", sha, "dead-code--legacy-run--report.json");
+  assert.equal(fs.readFileSync(migrated, "utf8"), before);
+  assert.ok(!fs.existsSync(path.join(root, "artifacts", "quality-audits", sha, "legacy-run")));
 
-    writeLegacyQualityRun(root, "b".repeat(40), "legacy-collision", "2026-10-03T00:00:00.000Z");
-    const collision = path.join(root, "artifacts", "quality-audits", "b".repeat(40), "dead-code--legacy-collision--report.json");
-    fs.mkdirSync(path.dirname(collision), { recursive: true });
-    fs.writeFileSync(collision, "different");
-    const second = await retainQualityAuditArtifacts({ root });
-    assert.ok(second.diagnostics.some((entry) => entry.includes("UNKNOWN_CONTENT_PRESERVED")));
-    assert.ok(fs.existsSync(path.join(root, "artifacts", "quality-audits", "b".repeat(40), "legacy-collision", "dead-code", "report.json")));
-    assert.equal(fs.readFileSync(collision, "utf8"), "different");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+  writeLegacyQualityRun(root, "b".repeat(40), "legacy-collision", "2026-10-03T00:00:00.000Z");
+  const collision = path.join(root, "artifacts", "quality-audits", "b".repeat(40), "dead-code--legacy-collision--report.json");
+  fs.mkdirSync(path.dirname(collision), { recursive: true });
+  fs.writeFileSync(collision, "different");
+  const second = await retainQualityAuditArtifacts({ root });
+  assert.ok(second.diagnostics.some((entry) => entry.includes("UNKNOWN_CONTENT_PRESERVED")));
+  assert.ok(fs.existsSync(path.join(root, "artifacts", "quality-audits", "b".repeat(40), "legacy-collision", "dead-code", "report.json")));
+  assert.equal(fs.readFileSync(collision, "utf8"), "different");
 });
 
 test("serializes shared findings in each branch instead of marking them circular", () => {
@@ -1755,7 +1583,7 @@ test("serializes metrics and diagnostic error fields", () => {
   });
 });
 
-test("executeAudit propagates malformed current registry errors", async () => { const root = tempRoot(); try { const malformed = "<!-- RADAR:HUMAN_DECISIONS:BEGIN -->\n| PATH | ARCHITECTURE_DECISION | PRIORITY | DEPENDENCY_OR_BLOCKER | NEXT_TRIGGER |\n| --- | --- | --- | --- | --- |\n<!-- RADAR:HUMAN_DECISIONS:END -->"; const view = { isFile: (file) => file === "documentation/architecture/modularity-decisions.md", readText: () => malformed }; await assert.rejects(() => executeAudit("top-heavy", root, { auditedHead: sha, topHeavyRunner: () => fixtureResult("top-heavy"), repositoryViewFactory: () => view }), /Registre canonique des décisions illisible/); } finally { fs.rmSync(root, { recursive: true, force: true }); } });
+test("executeAudit propagates malformed current registry errors", async (t) => { const root = temporaryQualityRoot(t);  const malformed = "<!-- RADAR:HUMAN_DECISIONS:BEGIN -->\n| PATH | ARCHITECTURE_DECISION | PRIORITY | DEPENDENCY_OR_BLOCKER | NEXT_TRIGGER |\n| --- | --- | --- | --- | --- |\n<!-- RADAR:HUMAN_DECISIONS:END -->"; const view = { isFile: (file) => file === "documentation/architecture/modularity-decisions.md", readText: () => malformed }; await assert.rejects(() => executeAudit("top-heavy", root, { auditedHead: sha, topHeavyRunner: () => fixtureResult("top-heavy"), repositoryViewFactory: () => view }), /Registre canonique des décisions illisible/);  });
 
 test("l'instrumentation mémoire opt-in marque le moteur et l'écriture par phase", async () => {
   const root = tempRoot();
@@ -1778,9 +1606,9 @@ test("l'instrumentation mémoire opt-in marque le moteur et l'écriture par phas
   assert.ok(lines.some((line) => line.startsWith("QUALITY_AUDIT_PHASE_END phase=write:dead-code ")));
 });
 
-test("writeNewFileWithWriter écrit atomiquement par morceaux, nettoie en échec et refuse l'écrasement", () => {
-  const root = tempRoot();
-  try {
+test("writeNewFileWithWriter écrit atomiquement par morceaux, nettoie en échec et refuse l'écrasement", (t) => {
+  const root = temporaryQualityRoot(t);
+
     const streamedPath = path.join(root, "streamed.json");
     writeNewFileWithWriter(streamedPath, (writeChunk) => {
       writeChunk("{\"a\":");
@@ -1805,9 +1633,7 @@ test("writeNewFileWithWriter écrit atomiquement par morceaux, nettoie en échec
       throw new Error("boom");
     }), /boom/);
     assert.deepEqual(fs.readdirSync(root).sort(), ["fallback.json", "streamed.json"]);
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
+
 });
 
 // End-to-end engine execution belongs to the audit commands, not this plumbing suite.

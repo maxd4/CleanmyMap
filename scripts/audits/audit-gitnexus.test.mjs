@@ -88,9 +88,20 @@ test("GitNexus lock tokens are cryptographic and cleanup is owner-conditional", 
   assert.throws(() => fs.readFileSync(first.lockPath, "utf8"), { code: "ENOENT" });
 });
 
-test("GitNexus preflight fails immediately when the local runner is missing", async (t) => {
+function temporaryGitNexusRoot(t) {
   const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-gitnexus-audit-"));
   t.after(() => fs.rmSync(repoRoot, { recursive: true, force: true }));
+  return repoRoot;
+}
+
+function writeGitNexusRunner(repoRoot, source) {
+  const runnerPath = path.join(repoRoot, ".gitnexus", "run.cjs");
+  fs.mkdirSync(path.dirname(runnerPath), { recursive: true });
+  fs.writeFileSync(runnerPath, source);
+}
+
+test("GitNexus preflight fails immediately when the local runner is missing", async (t) => {
+  const repoRoot = temporaryGitNexusRoot(t);
 
   const diagnostics = [];
   assert.equal(await main([], repoRoot, { writeDiagnostic: (line) => diagnostics.push(line) }), 1);
@@ -105,12 +116,9 @@ test("GitNexus preflight fails immediately when the local runner is missing", as
 });
 
 test("GitNexus audit refuses a concurrent index producer", async (t) => {
-  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-gitnexus-lock-"));
-  const runnerPath = path.join(repoRoot, ".gitnexus", "run.cjs");
-  fs.mkdirSync(path.dirname(runnerPath), { recursive: true });
-  fs.writeFileSync(runnerPath, "process.stdout.write('runner\\n');\\n");
+  const repoRoot = temporaryGitNexusRoot(t);
+  writeGitNexusRunner(repoRoot, "process.stdout.write('runner\\n');\\n");
   fs.writeFileSync(path.join(repoRoot, ".gitnexus", "quality-audit.lock"), "{\"pid\":123}");
-  t.after(() => fs.rmSync(repoRoot, { recursive: true, force: true }));
 
   const diagnostics = [];
   assert.equal(await main([], repoRoot, { writeDiagnostic: (line) => diagnostics.push(line) }), 1);
@@ -119,15 +127,11 @@ test("GitNexus audit refuses a concurrent index producer", async (t) => {
 });
 
 test("GitNexus phase failures identify the failed phase", async (t) => {
-  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-gitnexus-phase-failure-"));
-  const runnerPath = path.join(repoRoot, ".gitnexus", "run.cjs");
-  fs.mkdirSync(path.dirname(runnerPath), { recursive: true });
-  fs.writeFileSync(
-    runnerPath,
+  const repoRoot = temporaryGitNexusRoot(t);
+  writeGitNexusRunner(repoRoot,
     String.raw`if (process.argv[2] === 'analyze') process.exitCode = 7; else process.stdout.write('status\\n');
 `,
   );
-  t.after(() => fs.rmSync(repoRoot, { recursive: true, force: true }));
 
   const diagnostics = [];
   assert.equal(await main([], repoRoot, { writeDiagnostic: (line) => diagnostics.push(line) }), 7);
@@ -136,14 +140,10 @@ test("GitNexus phase failures identify the failed phase", async (t) => {
 });
 
 test("GitNexus audit reports visible steps and PASS for a controlled non-cycle runner", async (t) => {
-  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-gitnexus-audit-"));
-  const runnerPath = path.join(repoRoot, ".gitnexus", "run.cjs");
-  fs.mkdirSync(path.dirname(runnerPath), { recursive: true });
-  fs.writeFileSync(
-    runnerPath,
+  const repoRoot = temporaryGitNexusRoot(t);
+  writeGitNexusRunner(repoRoot,
     "const args = process.argv.slice(2); if (args[0] === 'check') process.stdout.write(JSON.stringify({ status: 'clean', enumeration: 'complete', cycles: [] })); else process.stdout.write(args.join(' ') + '\\n');\n",
   );
-  t.after(() => fs.rmSync(repoRoot, { recursive: true, force: true }));
 
   const diagnostics = [];
   const result = await main([], repoRoot, { writeDiagnostic: (line) => diagnostics.push(line) });
@@ -154,8 +154,7 @@ test("GitNexus audit reports visible steps and PASS for a controlled non-cycle r
 });
 
 test("GitNexus cycle audit runs preflight when repository policy is active", async (t) => {
-  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-gitnexus-cycle-policy-"));
-  t.after(() => fs.rmSync(repoRoot, { recursive: true, force: true }));
+  const repoRoot = temporaryGitNexusRoot(t);
 
   const diagnostics = [];
   const result = await main(["--cycles"], repoRoot, { writeDiagnostic: (line) => diagnostics.push(line) });
@@ -165,14 +164,10 @@ test("GitNexus cycle audit runs preflight when repository policy is active", asy
 });
 
 test("GitNexus audit captures a non-zero report for its parent checker", async (t) => {
-  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-gitnexus-audit-"));
-  const runnerPath = path.join(repoRoot, ".gitnexus", "run.cjs");
-  fs.mkdirSync(path.dirname(runnerPath), { recursive: true });
-  fs.writeFileSync(
-    runnerPath,
+  const repoRoot = temporaryGitNexusRoot(t);
+  writeGitNexusRunner(repoRoot,
     "process.stdout.write(JSON.stringify({ status: 'cycles_found', enumeration: 'complete', cycles: [{ files: ['a.ts', 'b.ts', 'a.ts'] }] })); process.exitCode = 1;\n",
   );
-  t.after(() => fs.rmSync(repoRoot, { recursive: true, force: true }));
 
   const result = await runGitNexusCommand(repoRoot, ["check", "--cycles", "--json"]);
   assert.equal(result.status, 1);
@@ -279,25 +274,34 @@ test("GitNexus freshness status is deterministic for current, partial, stale, an
   assert.equal(classifyGitNexusIndex({ metadata, candidate: "candidate-a", mcpAvailable: false }), "INDEX_UNAVAILABLE");
 });
 
-test("stale indexed commits never reuse evidence for the current candidate", async (t) => {
-  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-gitnexus-stale-evidence-"));
+function createIndexedGitNexusRepository(t, { stale = false, dirty = false } = {}) {
+  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-gitnexus-index-"));
+  t.after(() => fs.rmSync(repoRoot, { recursive: true, force: true }));
   fs.writeFileSync(path.join(repoRoot, "README.md"), "fixture\n");
   fs.writeFileSync(path.join(repoRoot, ".gitignore"), ".gitnexus/\n/artifacts/\n");
   execFileSync("git", ["init", "-q"], { cwd: repoRoot });
   execFileSync("git", ["add", "README.md", ".gitignore"], { cwd: repoRoot });
   execFileSync("git", ["-c", "user.name=fixture", "-c", "user.email=fixture", "commit", "-qm", "fixture"], { cwd: repoRoot });
   const candidate = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim();
+  const indexCommit = stale ? "old-index-commit" : candidate;
   const runnerPath = path.join(repoRoot, ".gitnexus", "run.cjs");
   fs.mkdirSync(path.dirname(runnerPath), { recursive: true });
-  fs.writeFileSync(runnerPath, "if (process.argv[2] === 'analyze') process.exitCode = 7; else process.stdout.write('status\\n');\n");
+  fs.writeFileSync(runnerPath, dirty
+    ? "process.stdout.write(JSON.stringify({status:'clean',enumeration:'complete',cycles:[]}));\n"
+    : "if (process.argv[2] === 'analyze') process.exitCode = 7; else process.stdout.write('status\\n');\n");
   fs.writeFileSync(path.join(repoRoot, ".gitnexus", "gitnexus.json"), JSON.stringify({
-    lastCommit: "old-index-commit",
+    lastCommit: indexCommit,
     runnerIdentity: { cliVersion: "1.6.12" },
     contentRetention: "full",
     ftsProfile: "full",
     schemaFingerprint: "schema-a",
   }));
-  const candidateFingerprint = createCandidateFingerprint({ repositoryRoot: repoRoot, candidateScope: "WORKTREE", changedFiles: [] });
+  if (dirty) fs.appendFileSync(path.join(repoRoot, "README.md"), "local change\n");
+  return { repoRoot, candidate, indexCommit };
+}
+
+function recordGitNexusFixtureEvidence({ repoRoot, indexCommit }, changedFiles) {
+  const candidateFingerprint = createCandidateFingerprint({ repositoryRoot: repoRoot, candidateScope: "WORKTREE", changedFiles });
   const check = { id: "audit:gitnexus:analyze", command: { executable: "node", args: [".gitnexus/run.cjs", "analyze", "--index-only"] } };
   const evidenceKey = createValidationEvidenceKey({
     candidateFingerprint,
@@ -305,7 +309,7 @@ test("stale indexed commits never reuse evidence for the current candidate", asy
     check,
     configuration: {
       expectedVersion: "1.6.12",
-      indexCommit: "old-index-commit",
+      indexCommit,
       schemaFingerprint: "schema-a",
       contentRetention: "full",
       ftsProfile: "full",
@@ -316,12 +320,16 @@ test("stale indexed commits never reuse evidence for the current candidate", asy
     candidateFingerprint,
     entries: new Map([[evidenceKey, {
       ...check,
-      indexCommit: "old-index-commit",
+      indexCommit,
       runnerVersion: "1.6.12",
     }]]),
   });
-  t.after(() => fs.rmSync(repoRoot, { recursive: true, force: true }));
+}
 
+test("stale indexed commits never reuse evidence for the current candidate", async (t) => {
+  const fixture = createIndexedGitNexusRepository(t, { stale: true });
+  const { repoRoot, candidate } = fixture;
+  recordGitNexusFixtureEvidence(fixture, []);
   const diagnostics = [];
   assert.equal(await main([], repoRoot, { writeDiagnostic: (line) => diagnostics.push(line) }), 7);
   assert.ok(diagnostics.includes("GITNEXUS_INDEX_STATUS: INDEX_STALE"));
@@ -331,52 +339,9 @@ test("stale indexed commits never reuse evidence for the current candidate", asy
 });
 
 test("partially stale worktrees do not reuse GitNexus evidence as audit proof", async (t) => {
-  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-gitnexus-partial-evidence-"));
-  const git = (args) => execFileSync("git", args, { cwd: repoRoot, encoding: "utf8" }).trim();
-  fs.writeFileSync(path.join(repoRoot, "README.md"), "initial\n", "utf8");
-  fs.writeFileSync(path.join(repoRoot, ".gitignore"), ".gitnexus/\n", "utf8");
-  git(["init", "-q"]);
-  git(["config", "user.email", "fixture"]);
-  git(["config", "user.name", "GitNexus Test"]);
-  git(["add", "README.md", ".gitignore"]);
-  git(["commit", "-qm", "initial"]);
-  const candidate = git(["rev-parse", "HEAD"]);
-  const runnerPath = path.join(repoRoot, ".gitnexus", "run.cjs");
-  fs.mkdirSync(path.dirname(runnerPath), { recursive: true });
-  fs.writeFileSync(runnerPath, "process.stdout.write(JSON.stringify({status:'clean',enumeration:'complete',cycles:[]}));\n", "utf8");
-  fs.writeFileSync(path.join(repoRoot, ".gitnexus", "gitnexus.json"), JSON.stringify({
-    lastCommit: candidate,
-    runnerIdentity: { cliVersion: "1.6.12" },
-    contentRetention: "full",
-    ftsProfile: "full",
-    schemaFingerprint: "schema-a",
-  }), "utf8");
-  fs.appendFileSync(path.join(repoRoot, "README.md"), "local change\n", "utf8");
-  const candidateFingerprint = createCandidateFingerprint({ repositoryRoot: repoRoot, candidateScope: "WORKTREE", changedFiles: ["README.md"] });
-  const check = { id: "audit:gitnexus:analyze", command: { executable: "node", args: [".gitnexus/run.cjs", "analyze", "--index-only"] } };
-  const evidenceKey = createValidationEvidenceKey({
-    candidateFingerprint,
-    candidateScope: "WORKTREE",
-    check,
-    configuration: {
-      expectedVersion: "1.6.12",
-      indexCommit: candidate,
-      schemaFingerprint: "schema-a",
-      contentRetention: "full",
-      ftsProfile: "full",
-    },
-  });
-  writeDevelopmentValidationEvidence({
-    repositoryRoot: repoRoot,
-    candidateFingerprint,
-    entries: new Map([[evidenceKey, {
-      ...check,
-      indexCommit: candidate,
-      runnerVersion: "1.6.12",
-    }]]),
-  });
-  t.after(() => fs.rmSync(repoRoot, { recursive: true, force: true }));
-
+  const fixture = createIndexedGitNexusRepository(t, { dirty: true });
+  const { repoRoot } = fixture;
+  recordGitNexusFixtureEvidence(fixture, ["README.md"]);
   const diagnostics = [];
   assert.equal(await main([], repoRoot, { writeDiagnostic: (line) => diagnostics.push(line) }), 0);
   assert.ok(diagnostics.includes("GITNEXUS_INDEX_STATUS: INDEX_PARTIALLY_STALE"));
@@ -385,25 +350,7 @@ test("partially stale worktrees do not reuse GitNexus evidence as audit proof", 
 });
 
 test("GitNexus audit reuses a valid index instead of rerunning analyze", async (t) => {
-  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-gitnexus-reuse-"));
-  fs.writeFileSync(path.join(repoRoot, "README.md"), "fixture\n");
-  fs.writeFileSync(path.join(repoRoot, ".gitignore"), ".gitnexus/\n/artifacts/\n");
-  execFileSync("git", ["init", "-q"], { cwd: repoRoot });
-  execFileSync("git", ["add", "README.md", ".gitignore"], { cwd: repoRoot });
-  execFileSync("git", ["-c", "user.name=fixture", "-c", "user.email=fixture", "commit", "-qm", "fixture"], { cwd: repoRoot });
-  const candidate = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repoRoot, encoding: "utf8" }).trim();
-  const runnerPath = path.join(repoRoot, ".gitnexus", "run.cjs");
-  fs.mkdirSync(path.dirname(runnerPath), { recursive: true });
-  fs.writeFileSync(runnerPath, "if (process.argv[2] === 'analyze') process.exitCode = 7; else process.stdout.write('status\\n');\n");
-  fs.writeFileSync(path.join(repoRoot, ".gitnexus", "gitnexus.json"), JSON.stringify({
-    lastCommit: candidate,
-    runnerIdentity: { cliVersion: "1.6.12" },
-    contentRetention: "full",
-    ftsProfile: "full",
-    schemaFingerprint: "schema-a",
-  }));
-  t.after(() => fs.rmSync(repoRoot, { recursive: true, force: true }));
-
+  const { repoRoot } = createIndexedGitNexusRepository(t);
   const diagnostics = [];
   assert.equal(await main([], repoRoot, { writeDiagnostic: (line) => diagnostics.push(line) }), 0);
   assert.ok(diagnostics.includes("GITNEXUS_INDEX_STATUS: INDEX_CURRENT"));

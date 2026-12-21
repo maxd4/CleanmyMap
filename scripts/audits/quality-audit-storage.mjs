@@ -525,21 +525,12 @@ export async function retainQualityAuditArtifacts({ root, now = () => new Date()
         diagnostics.push(`${inventory.name}:UNKNOWN_CONTENT_PRESERVED`);
         continue;
       }
-      if (active.has(inventory.name)) {
-        // An active SHA cannot be deleted, but completed legacy runs in that
-        // SHA are independent from the active run and can be migrated safely.
-        for (const artifact of inventory.artifacts.filter((candidate) => candidate.legacy)) {
-          const result = migrateArtifact(inventory, artifact, fsApi);
-          if (result.migrated) migrated.push(`${inventory.name}:${artifact.audit}:${artifact.runId}:${artifact.kind}`);
-          if (result.diagnostic) diagnostics.push(`${inventory.name}:${result.diagnostic}`);
-        }
-        for (const artifact of inventory.artifacts.filter((candidate) => candidate.legacy)) {
-          removeEmptyAncestors(artifact.sourcePath, inventory.path, fsApi);
-        }
-        continue;
-      }
-      if (retained.has(inventory.name)) {
-        for (const artifact of inventory.artifacts) {
+      if (active.has(inventory.name) || retained.has(inventory.name)) {
+        // Active SHAs retain their current run and migrate only completed legacy artifacts.
+        const artifacts = active.has(inventory.name)
+          ? inventory.artifacts.filter((candidate) => candidate.legacy)
+          : inventory.artifacts;
+        for (const artifact of artifacts) {
           const result = migrateArtifact(inventory, artifact, fsApi);
           if (result.migrated) migrated.push(`${inventory.name}:${artifact.audit}:${artifact.runId}:${artifact.kind}`);
           if (result.diagnostic) diagnostics.push(`${inventory.name}:${result.diagnostic}`);
@@ -570,28 +561,24 @@ export async function retainQualityAuditArtifacts({ root, now = () => new Date()
   }
 }
 
-export function listFlatQualityArtifacts({ root, auditedSha, fsApi = fs } = {}) {
+function listFlatArtifacts({ root, auditedSha, fsApi = fs } = {}, parseName) {
   assertSha(auditedSha);
   const shaRoot = path.join(root, QUALITY_AUDIT_ROOT, auditedSha);
   let entries;
   try { entries = fsApi.readdirSync(shaRoot, { withFileTypes: true }); } catch { return []; }
   return entries.map((entry) => {
     if (!entry.isFile() || entry.isSymbolicLink()) return null;
-    const parsed = parseFlatArtifactName(entry.name);
+    const parsed = parseName(entry.name);
     return parsed ? { ...parsed, path: path.join(shaRoot, entry.name) } : null;
   }).filter(Boolean);
 }
 
+export function listFlatQualityArtifacts(options) {
+  return listFlatArtifacts(options, parseFlatArtifactName);
+}
+
 export function listFlatQualityProjectionArtifacts({ root, auditedSha, fsApi = fs } = {}) {
-  assertSha(auditedSha);
-  const shaRoot = path.join(root, QUALITY_AUDIT_ROOT, auditedSha);
-  let entries;
-  try { entries = fsApi.readdirSync(shaRoot, { withFileTypes: true }); } catch { return []; }
-  return entries.map((entry) => {
-    if (!entry.isFile() || entry.isSymbolicLink()) return null;
-    const parsed = parseFlatProjectionName(entry.name);
-    return parsed ? { ...parsed, path: path.join(shaRoot, entry.name) } : null;
-  }).filter(Boolean);
+  return listFlatArtifacts({ root, auditedSha, fsApi }, parseFlatProjectionName);
 }
 
 import { QUALITY_CATALOG, QUALITY_PROFILES } from "./quality-audit-catalog.mjs";

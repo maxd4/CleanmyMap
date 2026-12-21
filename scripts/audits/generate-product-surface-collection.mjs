@@ -1,9 +1,8 @@
-import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { pageFileToRoute } from "../checks/pages-site-route-drift-routes.mjs";
-import { gitExecutable } from "../ci/git-executable.mjs";
+import { resolveRepositoryRef } from "../checks/repository-view.mjs";
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const OUTPUT_PATH = "documentation/architecture/product-surface-accessibility-audit.md";
@@ -20,20 +19,8 @@ const GENERATED_END = "<!-- PRODUCT_SURFACE_AUDIT:GENERATED:END -->";
 const HUMAN_BEGIN = "<!-- PRODUCT_SURFACE_AUDIT:HUMAN_DECISIONS:BEGIN -->";
 const HUMAN_END = "<!-- PRODUCT_SURFACE_AUDIT:HUMAN_DECISIONS:END -->";
 
-function git(args, root = REPOSITORY_ROOT) {
-  return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8" }).trim();
-}
-
 function resolveRef(ref, root = REPOSITORY_ROOT) {
-  if (!ref) throw new Error("REF Git obligatoire : utiliser --ref=<sha|HEAD>.");
-  const resolved = git(["rev-parse", "--verify", `${ref}^{commit}`], root);
-  const head = git(["rev-parse", "HEAD"], root);
-  return {
-    requested: ref,
-    resolved,
-    head,
-    status: resolved === head ? "CURRENT_AT_GENERATION" : "HISTORICAL_SNAPSHOT",
-  };
+  return resolveRepositoryRef(ref, root);
 }
 
 function normalizeRoute(value) {
@@ -309,3 +296,11 @@ export {
   extractSeoRedirects,
   extractRouteConstants,
 };
+export function collectSurfaceRouteKeys({ runtimeRoutes, registryEntries, indexEntries, redirects }) {
+  return new Set([
+    ...runtimeRoutes.keys(),
+    ...registryEntries.map((entry) => entry.route),
+    ...indexEntries.map((entry) => entry.route),
+    ...redirects.map((entry) => entry.source),
+  ]);
+}

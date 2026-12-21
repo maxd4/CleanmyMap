@@ -1,3 +1,4 @@
+import { temporaryRepositoryGit } from "../ci/test-repository-environment.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -27,9 +28,7 @@ import { exportAuditArchive, verifyAuditArchive } from "./audit-export-archive.m
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-producers-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const env = { ...process.env };
-  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) delete env[name];
-  const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const git = temporaryRepositoryGit(root);
   const write = (file, contents) => {
     const absolute = path.join(root, file);
     fs.mkdirSync(path.dirname(absolute), { recursive: true });

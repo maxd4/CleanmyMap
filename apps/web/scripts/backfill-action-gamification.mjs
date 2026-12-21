@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
+import { parseDotEnv } from "../../../scripts/dotenv-content.mjs";
 import { refreshProgressionProfile } from "../src/lib/gamification/reconciliation/progression-tracking.ts";
 import { syncUserActionProgression } from "../src/lib/gamification/progression-data.ts";
 
@@ -30,30 +31,6 @@ function showHelp() {
   console.log("Options:");
   console.log("  --apply   Apply changes in Supabase (default: dry-run)");
   console.log("  --help    Show this help");
-}
-
-function parseDotEnv(content) {
-  const env = {};
-  for (const line of content.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) {
-      continue;
-    }
-    const eqIndex = trimmed.indexOf("=");
-    if (eqIndex <= 0) {
-      continue;
-    }
-    const key = trimmed.slice(0, eqIndex).trim();
-    let value = trimmed.slice(eqIndex + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    env[key] = value;
-  }
-  return env;
 }
 
 async function loadEnvFile(path) {

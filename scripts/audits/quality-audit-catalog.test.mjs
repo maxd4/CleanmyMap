@@ -86,24 +86,26 @@ test("targeted type safety excludes non-TypeScript files", async () => {
   assert.equal(result.reason, "NO_APPLICABLE_SOURCE_FILES");
 });
 
-test("targeted type safety retains the selected source and its workspace", async () => {
+function createWebSourceFixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-type-selection-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
-  const git = (...args) => execFileSync("git", args, { cwd: root, env, stdio: "pipe" });
-  try {
-    git("init");
-    const file = "apps/web/src/example.ts";
-    fs.mkdirSync(path.join(root, "apps/web/src"), { recursive: true });
-    fs.writeFileSync(path.join(root, file), "export const example = 1;\n");
-    git("add", file);
-    git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "fixture");
+  const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: "pipe" }).trim();
+  git("init");
+  const file = "apps/web/src/example.ts";
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  fs.writeFileSync(path.join(root, file), "export const example = 1;\n");
+  git("add", file);
+  git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "fixture");
+  return { root, file, sha: git("rev-parse", "HEAD") };
+}
+
+test("targeted type safety retains the selected source and its workspace", async (t) => {
+    const { root, file } = createWebSourceFixture(t);
     const result = await runSelectedQualityAnalysis("type-safety", { root, files: [file, "scripts/ignored.mjs"] });
     assert.equal(result.summary.filesInScope, 1);
     assert.deepEqual(result.coverage[0].scopedFilePaths, [file]);
     assert.equal(result.coverage[0].workspace, "web");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
 });
 
 test("all derives from every general public producer, including future registrations", () => {
@@ -303,17 +305,8 @@ test("complexity measures only explicitly selected TypeScript sources", async ()
   assert.equal(result.producers.find((entry) => entry.id === "complexity").measurementStatus, "MEASURED");
 });
 
-test("a persisted targeted profile writes a SHA-scoped report with separate policy and execution results", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-profile-report-"));
-  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  try {
-    git("init");
-    const file = "apps/web/src/example.ts";
-    fs.mkdirSync(path.join(root, "apps/web/src"), { recursive: true });
-    fs.writeFileSync(path.join(root, file), "export const example = 1;\n");
-    git("add", file);
-    git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "fixture");
-    const sha = git("rev-parse", "HEAD");
+test("a persisted targeted profile writes a SHA-scoped report with separate policy and execution results", async (t) => {
+    const { root, file, sha } = createWebSourceFixture(t);
     const result = await runQualityProfile("complexity", {
       root, snapshot: () => ({ auditedHead: sha }), runId: "fixture-run",
       options: parseQualitySelectors([`--files=${file}`], "complexity"),
@@ -325,9 +318,6 @@ test("a persisted targeted profile writes a SHA-scoped report with separate poli
     const report = JSON.parse(fs.readFileSync(result.paths.report, "utf8"));
     assert.equal(report.auditedSha, sha);
     assert.equal(report.profile, "complexity");
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
 });
 
 test("target classification distinguishes code, tests, UI, documentation and configuration", () => {

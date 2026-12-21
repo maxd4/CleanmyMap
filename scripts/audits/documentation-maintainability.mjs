@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { isHorizontalWhitespace, nextMarkdownLinkStart, scanMarkdownUntil } from "../checks/markdown-link-scanning.mjs";
 
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -182,19 +183,26 @@ function isInsideInlineCode(ranges, index) {
   return ranges.some(([start, end]) => index >= start && index < end);
 }
 
+function* markdownContentLines(lines) {
+  let fence = null;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const state = updateFence(fence, line);
+    if (state.isFence) {
+      fence = state.fence;
+      continue;
+    }
+    if (!fence) yield { index, line };
+  }
+}
+
 function parseMarkdownStructure(text) {
   const lines = text.split("\n");
   const headings = [];
   const explicitAnchors = new Set();
-  let fence = null;
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
-    const fenceState = updateFence(fence, line);
-    if (fenceState.isFence) {
-      fence = fenceState.fence;
-      continue;
-    }
-    if (fence) continue;
+  let consumedThrough = -1;
+  for (const { index, line } of markdownContentLines(lines)) {
+    if (index <= consumedThrough) continue;
     const inlineRanges = inlineCodeRanges(line);
     for (const match of line.matchAll(ANCHOR_ID_PATTERN)) {
       if (!isInsideInlineCode(inlineRanges, match.index ?? -1)) explicitAnchors.add(match[1]);
@@ -206,7 +214,7 @@ function parseMarkdownStructure(text) {
     }
     if (!line.trim() || !lines[index + 1] || !SETEXT_HEADING_PATTERN.test(lines[index + 1])) continue;
     addHeading(headings, index + 1, lines[index + 1].trim().startsWith("=") ? 1 : 2, line.trim());
-    index += 1;
+    consumedThrough = index + 1;
   }
 
   const sections = headings.map((heading, index) => {
@@ -353,48 +361,13 @@ function resolveDocumentTarget(file, target, files, directories, applicationRout
   };
 }
 
-function isHorizontalWhitespace(character) {
-  return character === " " || character === "\t";
-}
-
-function scanMarkdownUntil(line, start, delimiter) {
-  let position = start;
-  while (position < line.length) {
-    if (line[position] === delimiter) return { position, recoverAt: -1 };
-    if (line[position] === "[") {
-      let labelEnd = position + 1;
-      while (
-        labelEnd < line.length
-        && line[labelEnd] !== "]"
-        && line[labelEnd] !== delimiter
-      ) labelEnd += 1;
-      if (labelEnd < line.length && line[labelEnd] === "]" && line[labelEnd + 1] === "(") {
-        return { position: line.length, recoverAt: position };
-      }
-      position = labelEnd;
-      continue;
-    }
-    position += 1;
-  }
-  return { position: line.length, recoverAt: -1 };
-}
-
 function findMarkdownLinks(line) {
   const matches = [];
   let cursor = 0;
   while (cursor < line.length) {
-    const openBracket = line.indexOf("[", cursor);
-    if (openBracket < 0) break;
-    const labelScan = scanMarkdownUntil(line, openBracket + 1, "]");
-    if (labelScan.recoverAt >= 0) {
-      cursor = labelScan.recoverAt;
-      continue;
-    }
-    const labelEnd = labelScan.position;
-    if (labelEnd >= line.length || line[labelEnd + 1] !== "(") {
-      cursor = labelEnd < line.length ? labelEnd + 1 : line.length;
-      continue;
-    }
+    const start = nextMarkdownLinkStart(line, cursor);
+    if (!start) break;
+    const { openBracket, labelEnd } = start;
     const fullStart = openBracket > 0 && line[openBracket - 1] === "!" ? openBracket - 1 : openBracket;
     let position = labelEnd + 2;
     while (position < line.length && isHorizontalWhitespace(line[position])) position += 1;
@@ -452,15 +425,7 @@ function inspectLinks(file, lines, files, headingsByFile) {
   const unverified = [];
   const directories = buildDirectoryIndex(files);
   const applicationRoutes = buildApplicationRouteIndex(files);
-  let fence = null;
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
-    const fenceState = updateFence(fence, line);
-    if (fenceState.isFence) {
-      fence = fenceState.fence;
-      continue;
-    }
-    if (fence) continue;
+  for (const { index, line } of markdownContentLines(lines)) {
     const inlineRanges = inlineCodeRanges(line);
     for (const match of findMarkdownLinks(line)) {
       const rawTarget = match.target;

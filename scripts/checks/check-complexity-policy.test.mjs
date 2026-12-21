@@ -1,8 +1,9 @@
+import { temporaryRepositoryEnvironment, temporaryRepositoryGit } from "../ci/test-repository-environment.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 
@@ -473,9 +474,8 @@ test("malformed or stale baseline is rejected", () => {
 test("the runner evaluates selected TypeScript against an ancestor baseline", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "complexity-runner-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const env = { ...process.env };
-  for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"]) delete env[name];
-  const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const git = temporaryRepositoryGit(root);
+  const env = temporaryRepositoryEnvironment();
   git("init");
   git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-m", "fixture");
   const sourceCommit = git("rev-parse", "HEAD");

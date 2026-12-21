@@ -2,6 +2,46 @@
   "schemaVersion": 1,
   "justifications": [
     {
+      "scope": "runtime",
+      "fingerprint": "b04c38b4c07bbc41",
+      "classification": "NO_ACTION_NOISE",
+      "reason": "Ces gardes ESM empêchent respectivement l'import du module GitNexus et du contrôle de cycles de lancer leur CLI. La comparaison native avec argv est volontairement locale à chaque point d'entrée autonome.",
+      "evidence": "scripts/audits/audit-gitnexus.mjs:487-493 et scripts/checks/check-cycles.mjs:394-400 ; gardes d'exécution de deux CLI indépendantes.",
+      "reviewedRef": "9873b2b241942d5c2b5017b4ca8e56fb56efb804"
+    },
+    {
+      "scope": "runtime",
+      "fingerprint": "64bba7297c0b2079",
+      "classification": "NO_ACTION_NOISE",
+      "reason": "Le garde ESM du rapport documentaire et celui du contrôle GitNexus protègent deux entrées importables distinctes. Leur comparaison standard reste locale aux exécutables.",
+      "evidence": "scripts/audits/documentation-maintainability.mjs:737-739 et scripts/checks/check-gitnexus-hygiene.mjs:81-86 ; gardes d'exécution indépendants.",
+      "reviewedRef": "9873b2b241942d5c2b5017b4ca8e56fb56efb804"
+    },
+    {
+      "scope": "runtime",
+      "fingerprint": "2e14e05ae009b574",
+      "classification": "NO_ACTION_NOISE",
+      "reason": "Le contrôle de la racine et le rapport documentaire disposent chacun d'un garde ESM qui évite les effets de bord à l'import. Le motif correspond à cet idiome natif indépendant.",
+      "evidence": "scripts/audits/documentation-maintainability.mjs:737-739 et scripts/checks/check-root-file-hygiene.mjs:197-202 ; gardes d'exécution indépendants.",
+      "reviewedRef": "9873b2b241942d5c2b5017b4ca8e56fb56efb804"
+    },
+    {
+      "scope": "runtime",
+      "fingerprint": "e2271e5e4e5db495",
+      "classification": "NO_ACTION_NOISE",
+      "reason": "Les générateurs de surface produit et de modularité exposent des fonctions importables et protègent séparément leur exécution CLI par le garde ESM standard.",
+      "evidence": "scripts/audits/generate-product-surface-audit.mjs:175-176 et scripts/reports/generate-modularity-radar.mjs:872-876 ; points d'entrée distincts.",
+      "reviewedRef": "9873b2b241942d5c2b5017b4ca8e56fb56efb804"
+    },
+    {
+      "scope": "runtime",
+      "fingerprint": "2d33f1542d06dff6",
+      "classification": "KEEP_INTENTIONAL",
+      "reason": "Les deux lecteurs de sortie JSON ont des contrats distincts. GitNexus vérifie le dernier objet complet sans suffixe et limite sa taille, tandis que le lecteur de preuve SQL extrait le premier objet et renvoie null en cas de JSON invalide.",
+      "evidence": "scripts/audits/audit-gitnexus.mjs:264-305 et scripts/ci/supabase-sql-proof-lifecycle.mjs:149-180 ; règles de terminaison et de validation distinctes.",
+      "reviewedRef": "9873b2b241942d5c2b5017b4ca8e56fb56efb804"
+    },
+    {
       "scope": "tests",
       "fingerprint": "d33cb13e5c169272",
       "classification": "KEEP_INTENTIONAL",

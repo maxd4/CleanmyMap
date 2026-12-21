@@ -8,15 +8,15 @@
  * modularity-decisions.md et ne sont jamais recopiées dans le radar généré.
  */
 
-import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-import { gitExecutable } from "../ci/git-executable.mjs";
 import {
   createRepositoryView,
+  parseNamedOption,
   parseRepositoryRef,
+  resolveRepositoryRef,
 } from "../checks/repository-view.mjs";
 import {
   collectMeasuredRows,
@@ -63,20 +63,8 @@ const SUMMARY_OWNED_FIELDS = new Set([
   "ARCHITECTURE_DECISION", "PRIORITY", "DEPENDENCY_OR_BLOCKER", "NEXT_TRIGGER",
 ]);
 
-function git(args, root = REPOSITORY_ROOT) {
-  return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8" }).trim();
-}
-
 export function resolveRadarRef(ref, root = REPOSITORY_ROOT) {
-  if (!ref) throw new Error("REF Git obligatoire : utiliser --ref=<sha|HEAD>.");
-  const resolved = git(["rev-parse", "--verify", `${ref}^{commit}`], root);
-  const head = git(["rev-parse", "HEAD"], root);
-  return {
-    requested: ref,
-    resolved,
-    head,
-    status: resolved === head ? "CURRENT_AT_GENERATION" : "HISTORICAL_SNAPSHOT",
-  };
+  return resolveRepositoryRef(ref, root);
 }
 
 function signal(state, detail = "") {
@@ -851,23 +839,17 @@ export function createRadarReport({ root = REPOSITORY_ROOT, ref }) {
   return { refInfo, view, rows, radarRows, correlations, humanDecisions: human.decisions, humanDecisionSource: human.sourcePath, ...groups };
 }
 
-function getOption(args, name) {
-  const prefix = `--${name}=`;
-  const value = args.find((argument) => argument.startsWith(prefix));
-  return value ? value.slice(prefix.length) : null;
-}
-
 export function main(args = process.argv.slice(2)) {
   try {
     const requestedRef = parseRepositoryRef(args);
     const refInfo = resolveRadarRef(requestedRef);
     const report = createRadarReport({ ref: requestedRef });
-    const outputPath = path.resolve(REPOSITORY_ROOT, getOption(args, "output") ?? OUTPUT_PATH);
+    const outputPath = path.resolve(REPOSITORY_ROOT, parseNamedOption(args, "output") ?? OUTPUT_PATH);
     const markdown = buildRadarMarkdown({
       report,
       refInfo,
       humanDecisions: report.humanDecisions,
-      top: Number(getOption(args, "top") ?? DEFAULT_TOP),
+      top: Number(parseNamedOption(args, "top") ?? DEFAULT_TOP),
     });
 
     if (args.includes("--write")) {

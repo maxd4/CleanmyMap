@@ -16,6 +16,7 @@ import {
 } from "../checks/pages-site-route-drift-routes.mjs";
 import {
   createRepositoryView,
+  parseNamedOption,
   parseRepositoryRef,
 } from "../checks/repository-view.mjs";
 import {
@@ -42,6 +43,7 @@ import {
   extractSitemapPaths,
   extractSeoRedirects,
   extractRouteConstants,
+  collectSurfaceRouteKeys,
 } from "./generate-product-surface-collection.mjs";
 import {
   formatRows,
@@ -93,12 +95,7 @@ export function buildProductSurfaceReport({ root = REPOSITORY_ROOT, ref }) {
   }
   const sitemapPaths = extractSitemapPaths(seoContent, registryEntries);
   const navigationIds = extractNavigationRouteIds(navigationContent);
-  const routeCandidates = [...new Set([
-    ...runtimeRoutes.keys(),
-    ...registryEntries.map((entry) => entry.route),
-    ...indexEntries.map((entry) => entry.route),
-    ...redirects.map((entry) => entry.source),
-  ])];
+  const routeCandidates = [...collectSurfaceRouteKeys({ runtimeRoutes, registryEntries, indexEntries, redirects })];
   const runtimeAccess = extractRuntimeSurfaceAccess({
     proxyContent,
     routeConstantsContent,
@@ -120,7 +117,7 @@ export function buildProductSurfaceReport({ root = REPOSITORY_ROOT, ref }) {
   });
   const knownPatterns = new Set([...runtimeRoutes.keys(), ...handlerRoutes, ...registryEntries.map((entry) => entry.route), ...redirects.map((entry) => entry.source)]);
   const unresolvedFindings = classifyUnresolvedRuntimeReferences(references, knownPatterns);
-  const unresolvedTargets = findUnresolvedRuntimeTargets(references, knownPatterns);
+  const unresolvedTargets = unresolvedFindings.map((finding) => finding.target);
   const findingsReview = unresolvedFindings.filter((finding) => finding.severity === "FINDING_REVIEW");
   const invariantErrors = [
     ...unresolvedFindings.filter((finding) => finding.severity === "INVARIANT_ERROR"),
@@ -150,20 +147,14 @@ export function buildProductSurfaceReport({ root = REPOSITORY_ROOT, ref }) {
   };
 }
 
-function getOption(args, name) {
-  const prefix = `--${name}=`;
-  const value = args.find((argument) => argument.startsWith(prefix));
-  return value ? value.slice(prefix.length) : null;
-}
-
 export function main(args = process.argv.slice(2)) {
   try {
     const ref = parseRepositoryRef(args);
     const report = buildProductSurfaceReport({ ref });
-    const outputPath = path.resolve(REPOSITORY_ROOT, getOption(args, "output") ?? OUTPUT_PATH);
+    const outputPath = path.resolve(REPOSITORY_ROOT, parseNamedOption(args, "output") ?? OUTPUT_PATH);
     const markdown = renderProductSurfaceAudit({
       report,
-      generatedAt: getOption(args, "generated-at") ?? new Date().toISOString(),
+      generatedAt: parseNamedOption(args, "generated-at") ?? new Date().toISOString(),
       humanDecisions: readPreservedHumanDecisions(outputPath),
     });
     process.stdout.write(`${args.includes("--json") ? JSON.stringify(report) : markdown}\n`);

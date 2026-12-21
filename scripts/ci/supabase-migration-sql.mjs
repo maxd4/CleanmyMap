@@ -9,6 +9,19 @@ function dollarQuoteAt(sql, index) {
   return match?.[0] ?? "";
 }
 
+// Skip a single- or double-quoted SQL token using doubled quote escapes.
+// Return -1 for an unterminated token so callers can apply their own error policy.
+export function sqlQuotedTokenEnd(sql, start) {
+  const quote = sql[start];
+  if (quote !== "'" && quote !== '"') return -1;
+  for (let index = start + 1; index < sql.length; index += 1) {
+    if (sql[index] !== quote) continue;
+    if (sql[index + 1] === quote) index += 1;
+    else return index + 1;
+  }
+  return -1;
+}
+
 export function splitSqlStatements(sql) {
   const statements = [];
   let start = 0;

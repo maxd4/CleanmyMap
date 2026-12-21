@@ -285,11 +285,15 @@ test("JSON exports remain valid when finding text contains quoted credentials", 
   assert.equal(JSON.parse(entries.get("audit-export/findings.json")).length, 1);
 });
 
-test("global exports resolve the final nested consolidation ahead of secondary reports", (t) => {
-  const directory = fixture(t);
-  const secondary = write(directory, "artifacts/quality/complexity--run--report.json", JSON.stringify({
+function writeSecondaryQualityReport(directory) {
+  return write(directory, "artifacts/quality/complexity--run--report.json", JSON.stringify({
     findings: [{ id: "secondary" }], producers: [], executionStatus: "PASS", completeness: "COMPLETE",
   }));
+}
+
+test("global exports resolve the final nested consolidation ahead of secondary reports", (t) => {
+  const directory = fixture(t);
+  const secondary = writeSecondaryQualityReport(directory);
   const global = write(directory, "artifacts/quality/all--run--report.json", JSON.stringify({
     qualityOrchestration: { findings: [{ id: "final", file: "a.ts", cause: "RULE", sources: ["complexity"] }],
       producers: [{ id: "complexity", measurementStatus: "MEASURED" }],
@@ -354,9 +358,7 @@ test("export preserves failure and strict exit codes when the child incorrectly 
 
 test("the explicitly registered report wins and an invalid final report cannot fall back to a producer", (t) => {
   const directory = fixture(t);
-  const secondary = write(directory, "artifacts/quality/complexity--run--report.json", JSON.stringify({
-    findings: [{ id: "secondary" }], producers: [], executionStatus: "PASS", completeness: "COMPLETE",
-  }));
+  const secondary = writeSecondaryQualityReport(directory);
   const final = write(directory, "artifacts/quality/profile-code--run--report.json", "{invalid");
   const archive = publish(directory, { identity: "quality-code", args: ["code"], files: [secondary, final],
     qualityReport: final, metadata: { executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE" } });

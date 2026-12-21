@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { collectVercelFiles, toRepoRelative } from "../vercel-audit-core.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const baselinePath = path.join(repoRoot, "scripts", "audits", "vercel-quota-audit-baseline.json");
@@ -18,44 +19,6 @@ const scanRoots = [
   path.join(appRoot, "components"),
   path.join(appRoot, "lib"),
 ];
-
-const fileExtensions = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"]);
-const ignoredDirs = new Set([".git", "node_modules", ".next", "dist", "build", "coverage"]);
-
-function toRepoRelative(filePath) {
-  return path.relative(repoRoot, filePath).split(path.sep).join("/");
-}
-
-function walk(dir, output) {
-  if (!fs.existsSync(dir)) {
-    return;
-  }
-
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const fullPath = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (ignoredDirs.has(entry.name)) {
-        continue;
-      }
-      walk(fullPath, output);
-      continue;
-    }
-
-    if (!entry.isFile()) {
-      continue;
-    }
-
-    if (/\.(test|spec)\./.test(entry.name)) {
-      continue;
-    }
-
-    if (!fileExtensions.has(path.extname(entry.name))) {
-      continue;
-    }
-
-    output.push(fullPath);
-  }
-}
 
 function addFile(set, filePath) {
   set.add(toRepoRelative(filePath));
@@ -119,10 +82,7 @@ function scanSnapshot() {
     cronPaths: new Set(),
   };
 
-  const files = [];
-  for (const root of scanRoots) {
-    walk(root, files);
-  }
+  const files = collectVercelFiles(scanRoots);
 
   for (const filePath of files) {
     analyzeFile(filePath, snapshot);

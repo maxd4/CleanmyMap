@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
 // Temporary Git repositories must not inherit the enclosing candidate's identity
 // or Git's repository/index overrides. Keep the parent environment intact.
 const REPOSITORY_KEYS = new Set([
@@ -11,6 +15,27 @@ export function temporaryRepositoryEnvironment(source = process.env) {
     const name = key.toUpperCase();
     return !name.startsWith("CMM_DYNAMIC_CANDIDATE_") && !REPOSITORY_KEYS.has(name);
   }));
+}
+
+export function temporaryRepositoryGit(root) {
+  const env = temporaryRepositoryEnvironment();
+  return (...args) => execFileSync("git", args, {
+    cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
+}
+
+export function initializeTemporaryRepository(root) {
+  const git = temporaryRepositoryGit(root);
+  git("init", "-q");
+  git("config", "user.name", "Fixture");
+  git("config", "user.email", "fixture@localhost");
+  return git;
+}
+
+export function writeTemporaryRepositoryFile(root, file, contents) {
+  const target = path.join(root, file);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, contents);
 }
 
 // Node's test runner executes each file in its own process. Some fixture tests

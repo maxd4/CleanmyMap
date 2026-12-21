@@ -5,6 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { sanitizeLogValue } from "../security/safe-log-value.mjs";
+import { parseDotEnv } from "../dotenv-content.mjs";
 
 const DEFAULT_PAGE_SIZE = 500;
 const DEFAULT_OUTPUT_BASE = join("artifacts", "audits", "clerk-supabase-audit");
@@ -61,32 +62,7 @@ export function parseArgs(argv) {
   return options;
 }
 
-export function parseDotEnv(content) {
-  const env = {};
-  for (const line of content.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) {
-      continue;
-    }
-
-    const eqIndex = trimmed.indexOf("=");
-    if (eqIndex <= 0) {
-      continue;
-    }
-
-    const key = trimmed.slice(0, eqIndex).trim();
-    let value = trimmed.slice(eqIndex + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    env[key] = value;
-  }
-
-  return env;
-}
+export { parseDotEnv } from "../dotenv-content.mjs";
 
 export async function loadEnvFiles(fileCandidates = ENV_FILE_CANDIDATES) {
   const merged = {};

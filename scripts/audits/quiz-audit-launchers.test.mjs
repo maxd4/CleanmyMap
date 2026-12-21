@@ -21,17 +21,8 @@ function runQuizAudit(scriptName, args = []) {
   });
 }
 
-test("quiz quality audit runs from the repository root", () => {
-  const result = runQuizAudit("audit:science", ["--", "quiz-quality"]);
-  const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
-
-  assert.equal(result.error, undefined, result.error?.message);
-  assert.equal(result.status, 0, output);
-  assert.doesNotMatch(output, /ERR_MODULE_NOT_FOUND|Cannot find package ['"]@\/lib/);
-});
-
-test("quiz source audit runs from the repository root", () => {
-  const result = runQuizAudit("audit:science", ["--", "quiz-sources"]);
+for (const profile of ["quiz-quality", "quiz-sources"]) test(`${profile} audit runs from the repository root`, () => {
+  const result = runQuizAudit("audit:science", ["--", profile]);
   const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
 
   assert.equal(result.error, undefined, result.error?.message);
