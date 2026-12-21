@@ -999,6 +999,20 @@ inconnus restent nuls. `classification` reste inconnue sans preuve explicite
 ou règle de producteur reconnue. Les informations natives restent accessibles
 pour distinguer les violations et décisions historiques.
 
+Les rapports natifs exposent également `qualityFindings`, avec les mêmes
+identités et qualifications que la consolidation. `message`, `folder` et
+`symbol` complètent la lecture lorsque le producteur fournit ces éléments.
+Les findings documentaires conservent les métriques du document et le seuil
+du niveau concerné. Pour la structure, les mesures et seuils propres à chaque
+signal restent dans `finding.signals` et les motifs dans `finding.review`.
+
+`informationStatus` distingue une valeur disponible (`AVAILABLE`), un champ
+absent (`ABSENT`), une valeur explicitement inconnue (`UNKNOWN`) et un champ
+sans objet (`NOT_APPLICABLE`). Une mesure globale peut ainsi ne pas avoir de
+fichier. Les projections JSON et CSV conservent les données natives et leur
+provenance. Le vérificateur ZIP contrôle leur concordance pour les exports de
+version 2 de la synthèse, tout en acceptant les archives antérieures.
+
 Les rapports distinguent l’exécution du moteur, la conformité de la politique,
 la complétude et le code de sortie du processus. Un échec de politique peut
 accompagner une exécution réussie. Les archives sans contrat d’exécution

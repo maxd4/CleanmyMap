@@ -496,7 +496,14 @@ export function producerFindings(id, result) {
     .filter((row) => ["FAIL", "PASS_WITH_TOLERANCE"].includes(row.receptionVerdict))
     .map((row) => ({ ...row, rule: "COVERAGE_DUPLICATION_RECEPTION",
       classification: row.receptionVerdict === "FAIL" ? "POLICY_VIOLATION" : "JUSTIFIED_EXCEPTION" }));
-  if (id === "documentation-maintainability") return (result.documents ?? []).filter((doc) => ["REVIEW_REQUIRED", "ARCHITECTURE_REVIEW"].includes(doc.level)).map((doc) => ({ file: doc.path, rule: "DOCUMENTATION_MAINTAINABILITY", level: doc.level }));
+  if (id === "documentation-maintainability") return (result.documents ?? [])
+    .filter((doc) => ["REVIEW_REQUIRED", "ARCHITECTURE_REVIEW"].includes(doc.level))
+    .map((doc) => {
+      const threshold = result.thresholds?.[doc.level === "REVIEW_REQUIRED" ? "reviewRequired" : "architectureReview"] ?? null;
+      return { ...doc, file: doc.path, rule: "DOCUMENTATION_MAINTAINABILITY",
+        measuredValue: doc.lines ?? null, threshold,
+        message: `Document ${doc.level} : ${doc.lines ?? "UNKNOWN"} lignes, seuil ${threshold ?? "UNKNOWN"}.` };
+    });
   if (id === "duplication") return (result.results ?? []).flatMap((entry) => (entry.occurrences ?? []).map((occurrence) => ({ ...occurrence, scope: entry.scopeName })));
   return [];
 }
@@ -535,6 +542,46 @@ function stableFindingValue(value) {
   return value;
 }
 
+function nativeFindingMessage(finding, producer) {
+  if (producer === "coverage" && finding.metric && finding.scope) {
+    return `${finding.scope} · ${finding.metric} : ${finding.value ?? "UNKNOWN"} (seuil ${finding.threshold ?? "UNKNOWN"}).`;
+  }
+  if (producer === "cycles" && Array.isArray(finding.files)) return `Cycle ${finding.kind ?? "UNKNOWN"} : ${finding.files.join(" → ")}.`;
+  if (producer === "duplication" && finding.occurrenceA?.path && finding.occurrenceB?.path) {
+    return `Duplication entre ${finding.occurrenceA.path} et ${finding.occurrenceB.path}.`;
+  }
+  const metric = finding.metric ?? finding.ruleId ?? finding.rule ?? finding.code;
+  const value = finding.value ?? finding.measuredValue;
+  if (typeof metric === "string" && value !== null && value !== undefined) {
+    const threshold = finding.threshold ?? finding.limit;
+    return `${metric} : ${typeof value === "object" ? JSON.stringify(value) : value}${threshold === null || threshold === undefined ? "" : ` (seuil ${threshold})`}.`;
+  }
+  return null;
+}
+
+function findingInformation(finding, producer, file, line) {
+  const folder = producer === "structure" ? finding.folder ?? finding.path ?? null : finding.folder ?? null;
+  const symbol = finding.symbol ?? finding.functionIdentity ?? finding.component ?? null;
+  const message = finding.message ?? finding.reason ?? finding.detail ?? finding.review?.reason ?? finding.link?.reason ?? nativeFindingMessage(finding, producer);
+  const measuredValue = finding.value ?? finding.measuredValue ?? null;
+  const threshold = finding.threshold ?? finding.limit ?? null;
+  const wholeEntity = ["structure", "documentation-maintainability", "cycles", "coverage"].includes(producer);
+  const globalMetric = producer === "coverage" && Boolean(finding.scope) && !file;
+  const status = (value, keys, applicable = true) => {
+    if (value !== null && value !== undefined) return "AVAILABLE";
+    if (!applicable) return "NOT_APPLICABLE";
+    return keys.some((key) => Object.hasOwn(finding, key)) ? "UNKNOWN" : "ABSENT";
+  };
+  return { folder, symbol, message, measuredValue, threshold, informationStatus: {
+    file: status(file, ["file", "path", "fileA", "fileB"], !globalMetric),
+    line: status(line, ["line", "startLine"], !wholeEntity),
+    symbol: status(symbol, ["symbol", "functionIdentity", "component"], !wholeEntity),
+    message: status(message, ["message", "reason", "detail"]),
+    measuredValue: status(measuredValue, ["value", "measuredValue"], producer !== "structure"),
+    threshold: status(threshold, ["threshold", "limit"], producer !== "structure"),
+  } };
+}
+
 export function normalizeQualityFinding(finding, producer, locations, result = {}) {
   const file = finding.file ?? finding.path ?? finding.fileB ?? finding.occurrenceA?.path ?? finding.from ?? locations[0] ?? null;
   const nativeRule = producer === "dead-code" ? finding.type
@@ -545,7 +592,7 @@ export function normalizeQualityFinding(finding, producer, locations, result = {
     ? [...new Set(finding.signals.map((signal) => signal?.id).filter((id) => typeof id === "string" && id))].sort() : [];
   const cause = finding.fingerprint ?? finding.hash ?? rule ?? finding.category ?? (signalIds.join(", ") || null);
   const line = finding.line ?? finding.startLine ?? finding.occurrenceA?.line ?? null;
-  const details = Object.fromEntries(Object.entries(finding).filter(([key]) =>
+  const details = producer === "documentation-maintainability" ? { level: finding.level } : Object.fromEntries(Object.entries(finding).filter(([key]) =>
     !["file", "path", "fileB", "from", "to", "fingerprint", "hash", "rule", "code", "line", "startLine", "source",
       "value", "measuredValue", "threshold", "limit", "severity", "baseline", "reference", "status", "classification"].includes(key)));
   const identity = file && cause ? [file, cause, line, details, [...locations].sort()] : [producer, finding];
@@ -556,9 +603,12 @@ export function normalizeQualityFinding(finding, producer, locations, result = {
         : finding.rule === "reviews" && producer === "complexity" ? "WARNING"
           : finding.severity === "WARNING" ? "WARNING" : null);
   const qualification = qualifyQualityFinding(finding, producer, result);
-  return { id, file, cause, rule, severity: finding.severity ?? null, line,
+  const displayLine = line ?? finding.occurrenceA?.startLine ?? null;
+  const information = findingInformation(finding, producer, file, displayLine);
+  const derivedRule = ({ cycles: "DEPENDENCY_CYCLE", duplication: "CODE_DUPLICATION" })[producer] ?? null;
+  return { id, file, cause, rule: rule ?? derivedRule, severity: finding.severity ?? null, line: displayLine,
     locations, classification,
-    measuredValue: finding.value ?? finding.measuredValue ?? null, threshold: finding.threshold ?? finding.limit ?? null,
+    ...information,
     historicalReference: finding.baseline ?? finding.reference ?? null, finding, sources: [producer],
     ...qualification, provenance: [{ producer, finding, qualification }] };
 }
@@ -641,7 +691,7 @@ export function qualifyNativeQualityResult(id, result) {
     coverage: Array.isArray(result.warnings), "coverage-duplication": Array.isArray(result.files),
     "ui-density": Array.isArray(result.files),
   })[id] === true;
-  return { ...result, qualityQualifications: findings.map(({ id: findingId, baselineStatus, policyImpact, disposition, ratchetViolation, justificationRef }) =>
+  return { ...result, qualityFindings: findings, qualityQualifications: findings.map(({ id: findingId, baselineStatus, policyImpact, disposition, ratchetViolation, justificationRef }) =>
     ({ id: findingId, baselineStatus, policyImpact, disposition, ratchetViolation, justificationRef })),
   qualityDebt: summarizeQualityFindings(findings, inventory && !result.error && result.measurementStatus !== "NOT_MEASURED"),
   qualityExceptionReviews: qualityExceptionReviews(new Map([[id, result]])) };

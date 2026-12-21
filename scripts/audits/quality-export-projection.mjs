@@ -5,9 +5,18 @@ function increment(counts, key) {
   counts[label] = (counts[label] ?? 0) + 1;
 }
 
-function csvCell(value) {
+export const QUALITY_FINDING_CSV_COLUMNS = ["id", "file", "line", "rule", "cause", "severity", "classification",
+  "baselineStatus", "policyImpact", "disposition", "ratchetViolation", "justificationRef", "measuredValue", "threshold",
+  "sources", "locations", "folder", "symbol", "message", "informationStatus", "historicalReference", "finding", "provenance"];
+
+export function qualityCsvValue(value) {
   let text = value === null || value === undefined ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
   if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+  return text;
+}
+
+function csvCell(value) {
+  const text = qualityCsvValue(value);
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
@@ -29,7 +38,7 @@ export function qualityExportProjection(report, metadata = {}) {
   }
   const contract = report?.contract ?? metadata ?? {};
   const findingsAvailable = Array.isArray(report?.findings);
-  const summary = { schemaVersion: 1, findingsAvailable, findingCount: findingsAvailable ? findings.length : null, counts,
+  const summary = { schemaVersion: 2, findingsAvailable, findingCount: findingsAvailable ? findings.length : null, counts,
     debt: findingsAvailable ? { ...summarizeQualityFindings(findings), completeness: report?.completeness ?? "UNVERIFIED",
       basis: "OBSERVED_CONSOLIDATED_FINDINGS" } : null,
     debtProgress: report?.debtProgress ?? { status: "NOT_MEASURED", reason: "COMPATIBLE_PREVIOUS_DEBT_SNAPSHOT_REQUIRED", nativeResolved: [] },
@@ -42,8 +51,7 @@ export function qualityExportProjection(report, metadata = {}) {
     limits: contract.limits ?? [], exclusions: contract.exclusions ?? [],
     producers: report?.producers ?? [],
     priorityFiles: Object.entries(files).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 20) };
-  const columns = ["id", "file", "line", "rule", "cause", "severity", "classification", "baselineStatus", "policyImpact",
-    "disposition", "ratchetViolation", "justificationRef", "measuredValue", "threshold", "sources", "locations"];
+  const columns = QUALITY_FINDING_CSV_COLUMNS;
   const csv = [columns.join(","), ...findings.map((finding) => columns.map((key) => csvCell(finding[key])).join(","))].join("\n") + "\n";
   const table = (values) => Object.entries(values).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([key, count]) => `- ${key.replaceAll("\n", " ")} — ${count}`).join("\n") || "- Aucun élément disponible";
