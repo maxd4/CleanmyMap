@@ -78,8 +78,12 @@ test("historical comparison follows only Git-proven renames and rejects ambiguou
   const renames = readQualityIdentityRenames(root, base, candidate);
   const previous = normalized({ file: "old.ts", type: "exports", name: "example" }, "dead-code");
   const current = normalized({ file: "new.ts", type: "exports", name: "example" }, "dead-code");
+  const { defectId, identityBasis, ...legacy } = previous;
+  assert.ok(defectId && identityBasis);
   assert.equal(compareQualityIdentities([previous], [current]).matched.length, 0);
   assert.equal(compareQualityIdentities([previous], [current], renames).matched[0].renamed, true);
+  assert.equal(compareQualityIdentities([legacy], [current], renames).matched[0].previous, defectId);
+  assert.deepEqual(compareQualityIdentities([], [current]).added, [current.defectId]);
   assert.equal(compareQualityIdentities([previous], [current, current], renames).ambiguous.length, 1);
   assert.throws(() => readQualityIdentityRenames(root, "HEAD", candidate), /INVALID_IDENTITY_REFS/);
   const edge = { rule: "DOMAIN_TO_UI", from: "old.ts", to: "ui.ts", kind: "import", sourceKind: "runtime" };

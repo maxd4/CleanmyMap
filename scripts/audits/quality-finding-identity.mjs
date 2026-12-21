@@ -77,36 +77,51 @@ export function readQualityIdentityRenames(root, baseSha, candidateSha) {
   return new Map(parseQualityNameStatus(output).filter((entry) => entry.kind === "RENAMED").map((entry) => [entry.from, entry.file]));
 }
 
+function reportFindingIdentity(finding) {
+  if (present(finding.defectId)) return finding.defectId;
+  const producer = finding.provenance?.[0]?.originProducer ?? finding.provenance?.[0]?.producer ?? finding.sources?.[0];
+  if (producer && finding.finding) {
+    const origin = qualityFindingOrigin(producer, finding.finding);
+    const native = nativeQualityIdentity(origin.producer, origin.finding);
+    if (native) return hash(native);
+  }
+  return finding.id ?? null;
+}
+
 export function compareQualityIdentities(previous, current, renames = new Map()) {
   const currentByKey = new Map();
   for (const finding of current) {
-    const entries = currentByKey.get(finding.defectId) ?? [];
+    const key = reportFindingIdentity(finding);
+    if (!key) continue;
+    const entries = currentByKey.get(key) ?? [];
     entries.push(finding);
-    currentByKey.set(finding.defectId, entries);
+    currentByKey.set(key, entries);
   }
   const matched = [], unmatched = [], ambiguous = [], added = [];
   const proposed = new Map();
   for (const finding of previous) {
-    let key = finding.defectId;
-    const origin = finding.provenance?.[0]?.originProducer ?? finding.provenance?.[0]?.producer;
+    let key = reportFindingIdentity(finding);
+    const origin = finding.provenance?.[0]?.originProducer ?? finding.provenance?.[0]?.producer ?? finding.sources?.[0];
     if (!currentByKey.has(key) && origin && finding.finding && renames.size) {
-      const native = renamedNativeFinding(origin, finding.finding, renames);
-      const identity = nativeQualityIdentity(origin, native);
+      const source = qualityFindingOrigin(origin, finding.finding);
+      const native = renamedNativeFinding(source.producer, source.finding, renames);
+      const identity = nativeQualityIdentity(source.producer, native);
       if (identity) key = hash(identity);
     }
     const candidates = currentByKey.get(key) ?? [];
-    if (!candidates.length) { unmatched.push(finding.defectId); continue; }
+    if (!candidates.length) { unmatched.push(reportFindingIdentity(finding)); continue; }
     const entries = proposed.get(key) ?? [];
     entries.push(finding);
     proposed.set(key, entries);
   }
   for (const [key, entries] of proposed) {
     const candidates = currentByKey.get(key);
-    if (entries.length !== 1 || candidates.length !== 1) ambiguous.push({ previous: entries.map((entry) => entry.defectId), current: candidates.map((entry) => entry.defectId) });
-    else matched.push({ previous: entries[0].defectId, current: candidates[0].defectId, renamed: entries[0].defectId !== candidates[0].defectId });
+    if (entries.length !== 1 || candidates.length !== 1) ambiguous.push({ previous: entries.map(reportFindingIdentity), current: candidates.map(reportFindingIdentity) });
+    else matched.push({ previous: reportFindingIdentity(entries[0]), current: reportFindingIdentity(candidates[0]),
+      renamed: reportFindingIdentity(entries[0]) !== reportFindingIdentity(candidates[0]) });
   }
   for (const [key, entries] of currentByKey) {
-    if (!proposed.has(key)) added.push(...entries.map((entry) => entry.defectId));
+    if (!proposed.has(key)) added.push(...entries.map(reportFindingIdentity));
   }
   return { matched, unmatched, ambiguous, added };
 }
