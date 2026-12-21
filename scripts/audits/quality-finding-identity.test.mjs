@@ -92,3 +92,17 @@ test("historical comparison follows only Git-proven renames and rejects ambiguou
   const newBoundary = normalized({ ...moved, signature: violationSignature(moved.rule, moved) }, "architecture-boundary");
   assert.equal(compareQualityIdentities([oldBoundary], [newBoundary], renames).matched.length, 1);
 });
+
+test("native cycle and complexity signatures follow proven path changes", () => {
+  const renames = new Map([["old.ts", "new.ts"]]);
+  const edge = { from: "old.ts", to: "other.ts", kind: "import", sourceKind: "runtime" };
+  const cycle = { kind: "runtime", files: ["old.ts", "other.ts"], edges: [edge] };
+  const movedCycle = { ...cycle, files: ["new.ts", "other.ts"], edges: [{ ...edge, from: "new.ts" }] };
+  assert.equal(compareQualityIdentities([normalized(cycle, "cycles")], [normalized(movedCycle, "cycles")], renames).matched.length, 1);
+  const metric = { metric: "cognitive", path: "old.ts", functionIdentity: "f", key: "cognitive:old.ts:f" };
+  const movedMetric = { ...metric, path: "new.ts", key: "cognitive:new.ts:f" };
+  assert.equal(compareQualityIdentities([normalized(metric, "complexity")], [normalized(movedMetric, "complexity")], renames).matched.length, 1);
+  assert.deepEqual(compareQualityIdentities([{ id: "legacy" }], [{}, { id: "legacy" }]).matched,
+    [{ previous: "legacy", current: "legacy", renamed: false }]);
+  assert.equal(compareQualityIdentities([{ id: "missing" }], []).unmatched[0], "missing");
+});
