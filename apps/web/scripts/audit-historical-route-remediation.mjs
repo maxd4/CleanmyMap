@@ -1,3 +1,4 @@
+import { parseDotEnv } from "../../../scripts/dotenv-content.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -44,23 +45,6 @@ export const HISTORICAL_ACTION_SELECT = [
   "volunteers_count",
   "duration_minutes",
 ].join(", ");
-
-function parseDotEnv(content) {
-  const env = {};
-  for (const line of content.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const separator = trimmed.indexOf("=");
-    if (separator <= 0) continue;
-    const key = trimmed.slice(0, separator).trim();
-    let value = trimmed.slice(separator + 1).trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      value = value.slice(1, -1);
-    }
-    env[key] = value;
-  }
-  return env;
-}
 
 async function loadEnv() {
   if (!existsSync(ENV_LOCAL_PATH)) return {};

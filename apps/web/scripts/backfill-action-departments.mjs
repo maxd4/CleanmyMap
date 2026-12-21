@@ -1,3 +1,4 @@
+import { parseDotEnv } from "../../../scripts/dotenv-content.mjs";
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -40,26 +41,6 @@ function showHelp() {
   console.log("  --help               Show this help");
   console.log("");
   console.log("Without --apply the script is a dry-run and never writes.");
-}
-
-function parseDotEnv(content) {
-  const values = {};
-  for (const line of content.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const separator = trimmed.indexOf("=");
-    if (separator <= 0) continue;
-    const key = trimmed.slice(0, separator).trim();
-    let value = trimmed.slice(separator + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    values[key] = value;
-  }
-  return values;
 }
 
 async function loadLocalEnv() {

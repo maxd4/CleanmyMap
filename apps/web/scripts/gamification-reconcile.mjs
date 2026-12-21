@@ -1,3 +1,4 @@
+import { parseDotEnv } from "../../../scripts/dotenv-content.mjs";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -7,23 +8,6 @@ import { readRebuildCandidateSha, verifyGlobalRebuildAuthorization } from "./gam
 
 const APP_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CHECKPOINT_DIR = resolve(APP_DIR, "artifacts", "validation", "gamification-reconcile");
-
-function parseDotEnv(content) {
-  const values = {};
-  for (const line of content.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const separator = trimmed.indexOf("=");
-    if (separator <= 0) continue;
-    const key = trimmed.slice(0, separator).trim();
-    let value = trimmed.slice(separator + 1).trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      value = value.slice(1, -1);
-    }
-    values[key] = value;
-  }
-  return values;
-}
 
 export async function loadEnvironment({ filePath = join(APP_DIR, ".env.local"), env = process.env, createSupabaseClient = createClient } = {}) {
   const fileValues = existsSync(filePath) ? parseDotEnv(await readFile(filePath, "utf8")) : {};
