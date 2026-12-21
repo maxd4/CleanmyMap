@@ -428,6 +428,22 @@ function isFileInAnalyzedDuplicationPerimeter(filePath, neededDupScopes = []) {
   return neededDupScopes.includes("runtime");
 }
 
+function validateRefreshedCoverageActions(actions, coverageReport) {
+  for (const action of actions) {
+    if (action.status !== "MEASURED") continue;
+    const refreshed = coverageReport.scopes?.find((entry) => entry.scope === action.runtime);
+    if (!refreshed || refreshed.state !== "MEASURED") action.status = "PRODUCER_REPORT_INVALID";
+  }
+}
+
+function indexPreviousCoverage(map, scopes) {
+  for (const scope of scopes) {
+    for (const file of scope.files ?? []) {
+      if (!map.has(file.path)) map.set(file.path, file);
+    }
+  }
+}
+
 function readPreviousCoverageMap({ root, auditedSha, baseRef = null, fsApi = fs, gitRunner = defaultGit }) {
   const auditsDir = path.join(root, "artifacts", "quality-audits");
   if (!fsApi.existsSync(auditsDir)) return { map: new Map(), referenceSha: null };
@@ -448,14 +464,9 @@ function readPreviousCoverageMap({ root, auditedSha, baseRef = null, fsApi = fs,
       if (!fsApi.existsSync(path.join(auditsDir, prevSha))) continue;
       const run = readOfflineQualityRun({ root, auditedHead: prevSha, fsApi });
       const cov = run?.reports?.coverage;
-      if (cov?.scopes) {
-        for (const s of cov.scopes) {
-          for (const f of s.files ?? []) {
-            if (!prevMap.has(f.path)) prevMap.set(f.path, f);
-          }
-        }
-        if (prevMap.size > 0) return { map: prevMap, referenceSha: prevSha };
-      }
+      if (!cov?.scopes) continue;
+      indexPreviousCoverage(prevMap, cov.scopes);
+      if (prevMap.size > 0) return { map: prevMap, referenceSha: prevSha };
     }
   } catch {
     return { map: new Map(), referenceSha: null };
@@ -610,14 +621,7 @@ export async function runCoverageDuplicationDiagnostic({
         includeUncoveredElements: true,
         fsApi,
       });
-      for (const action of measurementActions) {
-        if (action.status === "MEASURED") {
-          const refreshed = coverageReport.scopes?.find((entry) => entry.scope === action.runtime);
-          if (!refreshed || refreshed.state !== "MEASURED") {
-            action.status = "PRODUCER_REPORT_INVALID";
-          }
-        }
-      }
+      validateRefreshedCoverageActions(measurementActions, coverageReport);
     }
   }
   const coverageMs = Math.round(performance.now() - covStart);

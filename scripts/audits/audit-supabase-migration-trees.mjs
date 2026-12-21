@@ -164,7 +164,7 @@ function readHistoricalMigrationBlobIds(repoRoot, baseRef, migrationNames) {
     for (const line of history.split(/\r?\n/)) {
       const match = line.match(/^:\d{6} \d{6} ([0-9a-f]+) ([0-9a-f]+) [A-Z]\d*(?:\t.*)?$/);
       if (!match) continue;
-      for (const blobId of match.slice(1)) if (!/^0+$/.test(blobId)) blobIds.add(blobId);
+      for (const blobId of match.slice(1).filter((value) => !/^0+$/.test(value))) blobIds.add(blobId);
     }
     blobIdsByPath.set(name, blobIds);
   }

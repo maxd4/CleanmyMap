@@ -110,6 +110,16 @@ export function isCompleteQualityMeasurement(status) {
   return ["MEASURED", "MEASURED_NOT_RATCHETED", "EXCLUDED_JUSTIFIED", "NOT_APPLICABLE"].includes(status);
 }
 
+async function runQualityProducer(producer, execute, context, results) {
+  try {
+    const result = await execute(producer.id, { ...context, results, producer });
+    if (!result || typeof result !== "object") throw new Error("Producer returned no report");
+    return result;
+  } catch (error) {
+    return { status: "FAIL", executionStatus: "FAIL", measurementStatus: "NOT_MEASURED", error: error?.message ?? String(error), resources: error?.resources ?? null };
+  }
+}
+
 export async function executeQualityPlan(plan, execute, context = {}) {
   const results = new Map();
   for (const producer of plan.ordered) {
@@ -125,12 +135,7 @@ export async function executeQualityPlan(plan, execute, context = {}) {
       result = { measurementStatus: "NOT_MEASURED", reason: "REQUIRED_DEPENDENCY_EXCLUDED" };
     }
     else {
-      try {
-        result = await execute(producer.id, { ...context, results, producer });
-        if (!result || typeof result !== "object") throw new Error("Producer returned no report");
-      } catch (error) {
-        result = { status: "FAIL", executionStatus: "FAIL", measurementStatus: "NOT_MEASURED", error: error?.message ?? String(error), resources: error?.resources ?? null };
-      }
+      result = await runQualityProducer(producer, execute, context, results);
     }
     let measurementStatus = qualityMeasurementStatus(result);
     const incompleteDependencies = producer.dependencies.flatMap((id) => {

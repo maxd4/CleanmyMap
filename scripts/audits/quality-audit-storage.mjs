@@ -502,6 +502,19 @@ function latestCompleteAll(inventories, fsApi) {
   return candidates[0] ?? null;
 }
 
+function migrateRetainedInventory(inventory, active, fsApi, migrated, diagnostics) {
+  // Active SHAs retain their current run and migrate only completed legacy artifacts.
+  const artifacts = active ? inventory.artifacts.filter((candidate) => candidate.legacy) : inventory.artifacts;
+  for (const artifact of artifacts) {
+    const result = migrateArtifact(inventory, artifact, fsApi);
+    if (result.migrated) migrated.push(`${inventory.name}:${artifact.audit}:${artifact.runId}:${artifact.kind}`);
+    if (result.diagnostic) diagnostics.push(`${inventory.name}:${result.diagnostic}`);
+  }
+  for (const artifact of inventory.artifacts.filter((candidate) => candidate.legacy)) {
+    removeEmptyAncestors(artifact.sourcePath, inventory.path, fsApi);
+  }
+}
+
 export async function retainQualityAuditArtifacts({ root, now = () => new Date().toISOString(), fsApi = fs, lockWaitMs = LOCK_WAIT_MS } = {}) {
   const lock = await acquireRetentionLock(root, { fsApi, waitMs: lockWaitMs });
   if (lock.status !== "ACQUIRED") return { status: "DEFERRED", diagnostics: ["LOCK_ACTIVE"], retainedSha: [], removedSha: [], migrated: [], protectedAll: null };
@@ -526,18 +539,7 @@ export async function retainQualityAuditArtifacts({ root, now = () => new Date()
         continue;
       }
       if (active.has(inventory.name) || retained.has(inventory.name)) {
-        // Active SHAs retain their current run and migrate only completed legacy artifacts.
-        const artifacts = active.has(inventory.name)
-          ? inventory.artifacts.filter((candidate) => candidate.legacy)
-          : inventory.artifacts;
-        for (const artifact of artifacts) {
-          const result = migrateArtifact(inventory, artifact, fsApi);
-          if (result.migrated) migrated.push(`${inventory.name}:${artifact.audit}:${artifact.runId}:${artifact.kind}`);
-          if (result.diagnostic) diagnostics.push(`${inventory.name}:${result.diagnostic}`);
-        }
-        for (const artifact of inventory.artifacts.filter((candidate) => candidate.legacy)) {
-          removeEmptyAncestors(artifact.sourcePath, inventory.path, fsApi);
-        }
+        migrateRetainedInventory(inventory, active.has(inventory.name), fsApi, migrated, diagnostics);
         continue;
       }
       try {

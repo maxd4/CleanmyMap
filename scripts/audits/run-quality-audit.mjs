@@ -1437,6 +1437,34 @@ export function qualityAuditExitCode(result, { strict = false } = {}) {
   return qualityResultExitCode(result, { strict });
 }
 
+function writeQualityAuditLines(lines) {
+  for (const line of lines) {
+    if (line.startsWith("QUALITY_AUDIT_PROJECTION_ERROR:") || line.startsWith("QUALITY_AUDIT_RETENTION:")) console.error(line);
+    else console.log(line);
+  }
+}
+
+async function runQualityProfileCli(args, mode) {
+  try {
+    if (args.filter((arg) => !arg.startsWith("--")).length !== 1) throw new Error("Un seul profil ou producteur est attendu.");
+    const selectors = parseQualitySelectors(args, mode);
+    if (selectors.measure && !planQualityAudit(mode, { scope: selectors.scope }).ordered.some((entry) => entry.id === "duplication")) {
+      throw new QualityAuditError("--measure requires a profile or audit that includes duplication.", "INVALID_SELECTOR");
+    }
+    if (selectors.json) console.log = (...values) => console.error(...values);
+    if (selectors.measure) prepareHeavyArtifactBudget({ root: REPOSITORY_ROOT });
+    const result = await runQualityProfile(mode, { options: selectors,
+      command: { executable: process.execPath, args: process.argv.slice(1), cwd: process.cwd() }, candidate: auditCandidate(REPOSITORY_ROOT) });
+    registerQualityAuditExport(result);
+    if (selectors.json) process.stdout.write(`${JSON.stringify(serialize(result))}\n`);
+    else for (const line of formatQualityAuditCliResult(result)) console.log(line);
+    process.exitCode = qualityAuditExitCode(result, { strict: selectors.strict });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
+}
+
 let profileCliHandled = false;
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   const args = process.argv.slice(2);
@@ -1454,24 +1482,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     || (targeted && AUDIT_MODES.includes(mode));
   if (useProfile && !profileCliHandled) {
     profileCliHandled = true;
-    try {
-      if (args.filter((arg) => !arg.startsWith("--")).length !== 1) throw new Error("Un seul profil ou producteur est attendu.");
-      const selectors = parseQualitySelectors(args, mode);
-      if (selectors.measure && !planQualityAudit(mode, { scope: selectors.scope }).ordered.some((entry) => entry.id === "duplication")) {
-        throw new QualityAuditError("--measure requires a profile or audit that includes duplication.", "INVALID_SELECTOR");
-      }
-      if (selectors.json) console.log = (...values) => console.error(...values);
-      if (selectors.measure) prepareHeavyArtifactBudget({ root: REPOSITORY_ROOT });
-      const result = await runQualityProfile(mode, { options: selectors,
-        command: { executable: process.execPath, args: process.argv.slice(1), cwd: process.cwd() }, candidate: auditCandidate(REPOSITORY_ROOT) });
-      registerQualityAuditExport(result);
-      if (selectors.json) process.stdout.write(`${JSON.stringify(serialize(result))}\n`);
-      else for (const line of formatQualityAuditCliResult(result)) console.log(line);
-      process.exitCode = qualityAuditExitCode(result, { strict: selectors.strict });
-    } catch (error) {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
+    await runQualityProfileCli(args, mode);
   }
 }
 
@@ -1493,11 +1504,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
       ...(mode === "scope-integrity" ? { scopeIntegrityOptions: parseScopeIntegrityOptions() } : {}),
     });
     registerQualityAuditExport(result);
-    const lines = formatQualityAuditCliResult(result);
-    for (const line of lines) {
-      if (line.startsWith("QUALITY_AUDIT_PROJECTION_ERROR:") || line.startsWith("QUALITY_AUDIT_RETENTION:")) console.error(line);
-      else console.log(line);
-    }
+    writeQualityAuditLines(formatQualityAuditCliResult(result));
     if (result.status === "FAIL" || result.projectionStatus === "FAIL") process.exitCode = 1;
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

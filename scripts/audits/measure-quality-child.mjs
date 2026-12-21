@@ -9,6 +9,17 @@ let peakRssBytes = null;
 let sampling = false;
 let stopped = false;
 let pending = Promise.resolve();
+function processTreeRss(rows, rootPid) {
+  const ids = new Set([rootPid]);
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [pid, parent] of rows) {
+      if (ids.has(parent) && !ids.has(pid)) { ids.add(pid); changed = true; }
+    }
+  }
+  return rows.reduce((sum, [pid, , rss]) => sum + (ids.has(pid) ? rss * 1024 : 0), 0);
+}
+
 async function sample() {
   if (sampling || stopped || !child.pid) return;
   sampling = true;
@@ -19,12 +30,7 @@ async function sample() {
       output = (await execute("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { windowsHide: true, timeout: 5000 })).stdout;
     } else {
       const rows = (await execute("ps", ["-eo", "pid=,ppid=,rss="], { timeout: 5000 })).stdout.trim().split("\n").map((line) => line.trim().split(/\s+/).map(Number));
-      const ids = new Set([child.pid]);
-      for (let changed = true; changed;) {
-        changed = false;
-        for (const [pid, parent] of rows) if (ids.has(parent) && !ids.has(pid)) { ids.add(pid); changed = true; }
-      }
-      output = String(rows.reduce((sum, [pid, , rss]) => sum + (ids.has(pid) ? rss * 1024 : 0), 0));
+      output = String(processTreeRss(rows, child.pid));
     }
     const rss = Number(output.trim());
     if (Number.isFinite(rss) && rss > 0) peakRssBytes = Math.max(peakRssBytes ?? 0, rss);

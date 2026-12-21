@@ -129,7 +129,11 @@ export function resolveAuditCommand(family, operation, args = []) {
   return [...nodeFlags, path.resolve(root, entry), ...base, ...forwarded];
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function parseNativeAuditReport(stdout) {
+  try { return JSON.parse(stdout); } catch { return null; }
+}
+
+async function runAuditFamilyCli() {
   const [family, operation, ...args] = process.argv.slice(2);
   const allArgs = process.argv.slice(2);
   const json = allArgs.includes("--json");
@@ -183,7 +187,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (json || strict) {
       let nativeReport = null;
       if ((structuredSurface || structuredProduct || structuredPlastic || structuredRoute || structuredQuiz || structuredDocumentation) && [0, 1].includes(result.exitCode)) {
-        try { nativeReport = JSON.parse(result.stdout); } catch { /* Invalid native output remains unverified. */ }
+        nativeReport = parseNativeAuditReport(result.stdout);
       }
       const verifiedList = result.status === "PASS" && structuredSurface && nativeReport?.completeness === "COMPLETE" && Array.isArray(nativeReport.findings) && Array.isArray(nativeReport.scope);
       const verifiedProduct = result.status === "PASS" && structuredProduct && /^[a-f0-9]{40}$/i.test(nativeReport?.refInfo?.resolved ?? "")
@@ -239,4 +243,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       process.exitCode = result.exitCode ?? 1;
     }
   }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await runAuditFamilyCli();
 }

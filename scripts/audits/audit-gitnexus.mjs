@@ -358,6 +358,28 @@ function printPreflight(preflight, writeDiagnostic) {
   }
 }
 
+function recordGitNexusStepEvidence({ command, result, repoDirectory, candidateAtStart, writeDiagnostic }) {
+  if (command === "analyze") {
+    const indexAfterAnalyze = readIndexStatus(repoDirectory, candidateAtStart);
+    writeDiagnostic(`GITNEXUS_INDEX_STATUS_AFTER_ANALYZE: ${indexAfterAnalyze}`);
+    if (candidateAtStart && !["INDEX_CURRENT", "INDEX_PARTIALLY_STALE"].includes(indexAfterAnalyze)) {
+      writeDiagnostic("GITNEXUS_STATUS: HOST_ENVIRONMENT");
+      writeDiagnostic("HOST_ENVIRONMENT: GitNexus analyze did not produce an index attributable to the candidate.");
+      return 1;
+    }
+    writeGitNexusEvidence(repoDirectory, readGitNexusIndexMetadata(repoDirectory), GITNEXUS_ANALYZE_CHECK);
+  }
+  if (command !== "status") return null;
+  if (hasStaleStatus(result.stdout)) {
+    writeDiagnostic("GITNEXUS_INDEX_STATUS: INDEX_STALE");
+    writeDiagnostic("GITNEXUS_STATUS: HOST_ENVIRONMENT");
+    writeDiagnostic("HOST_ENVIRONMENT: GitNexus status reports an incomplete or stale index.");
+    return 1;
+  }
+  writeGitNexusEvidence(repoDirectory, readGitNexusIndexMetadata(repoDirectory), GITNEXUS_STATUS_CHECK);
+  return null;
+}
+
 export async function main(
   argv = process.argv.slice(2),
   repoDirectory = repoRoot,
@@ -459,25 +481,8 @@ export async function main(
         writeDiagnostic(`HOST_ENVIRONMENT: GitNexus phase exited with code ${result.status}.`);
         return result.status;
       }
-      if (args[0] === "analyze") {
-        const indexAfterAnalyze = readIndexStatus(repoDirectory, candidateAtStart);
-        writeDiagnostic(`GITNEXUS_INDEX_STATUS_AFTER_ANALYZE: ${indexAfterAnalyze}`);
-        if (candidateAtStart && !["INDEX_CURRENT", "INDEX_PARTIALLY_STALE"].includes(indexAfterAnalyze)) {
-          writeDiagnostic("GITNEXUS_STATUS: HOST_ENVIRONMENT");
-          writeDiagnostic("HOST_ENVIRONMENT: GitNexus analyze did not produce an index attributable to the candidate.");
-          return 1;
-        }
-        writeGitNexusEvidence(repoDirectory, readGitNexusIndexMetadata(repoDirectory), GITNEXUS_ANALYZE_CHECK);
-      }
-      if (args[0] === "status") {
-        if (hasStaleStatus(result.stdout)) {
-          writeDiagnostic("GITNEXUS_INDEX_STATUS: INDEX_STALE");
-          writeDiagnostic("GITNEXUS_STATUS: HOST_ENVIRONMENT");
-          writeDiagnostic("HOST_ENVIRONMENT: GitNexus status reports an incomplete or stale index.");
-          return 1;
-        }
-        writeGitNexusEvidence(repoDirectory, readGitNexusIndexMetadata(repoDirectory), GITNEXUS_STATUS_CHECK);
-      }
+      const evidenceExit = recordGitNexusStepEvidence({ command: args[0], result, repoDirectory, candidateAtStart, writeDiagnostic });
+      if (evidenceExit !== null) return evidenceExit;
     }
 
     writeDiagnostic(`GITNEXUS_TOTAL_ELAPSED_SECONDS: ${((performance.now() - startedAt) / 1000).toFixed(1)}`);

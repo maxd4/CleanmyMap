@@ -65,15 +65,23 @@ function extractExportedSymbols(text) {
   ];
   for (const pattern of patterns) {
     for (const match of text.matchAll(pattern)) {
-      if (pattern.source.includes("\\{")) {
-        for (const item of match[1].split(",")) {
-          const symbol = item.trim().split(/\s+as\s+/i)[0];
-          if (/^[\w$]+$/.test(symbol)) symbols.add(symbol);
-        }
-      } else symbols.add(match[1]);
+      if (!pattern.source.includes("\\{")) { symbols.add(match[1]); continue; }
+      const exported = match[1].split(",").map((item) => item.trim().split(/\s+as\s+/i)[0]);
+      for (const symbol of exported.filter((item) => /^[\w$]+$/.test(item))) symbols.add(symbol);
     }
   }
   return [...symbols].sort((left, right) => left.localeCompare(right, "en"));
+}
+
+function skipSqlBlockComment(value, start) {
+  let depth = 1;
+  let index = start + 2;
+  while (index < value.length && depth > 0) {
+    if (value.startsWith("/*", index)) { depth += 1; index += 2; continue; }
+    if (value.startsWith("*/", index)) { depth -= 1; index += 2; continue; }
+    index += 1;
+  }
+  return index;
 }
 
 function skipSqlTrivia(value, start = 0) {
@@ -86,13 +94,7 @@ function skipSqlTrivia(value, start = 0) {
       continue;
     }
     if (value.startsWith("/*", index)) {
-      let depth = 1;
-      index += 2;
-      while (index < value.length && depth > 0) {
-        if (value.startsWith("/*", index)) { depth += 1; index += 2; }
-        else if (value.startsWith("*/", index)) { depth -= 1; index += 2; }
-        else index += 1;
-      }
+      index = skipSqlBlockComment(value, index);
       continue;
     }
     break;
@@ -666,20 +668,24 @@ function currentDocument(document) {
   return document.lifecycle.statuses.length === 1 && document.lifecycle.statuses[0] === "CURRENT";
 }
 
+function collectDimensionProofs(proofs, document, attribution) {
+  const lines = sectionLines(document, attribution.section);
+  for (let offset = 0; offset < lines.length; offset += 1) {
+    const line = attribution.section.startLine + offset;
+    if (line === attribution.line) continue;
+    for (const [dimension, pattern] of Object.entries(DIMENSION_PATTERNS)) {
+      if (proofs[dimension].length > 0 || !pattern.test(lines[offset])) continue;
+      proofs[dimension].push({ documentPath: document.path, line, section: attribution.section.title, excerpt: lines[offset].trim().slice(0, 180) });
+    }
+  }
+}
+
 function dimensionProofs(documents) {
   const proofs = Object.fromEntries(Object.keys(DIMENSION_PATTERNS).map((dimension) => [dimension, []]));
   for (const { document, attributions } of documents) {
     for (const attribution of attributions) {
       if (Object.values(proofs).every((items) => items.length > 0)) return proofs;
-      const lines = sectionLines(document, attribution.section);
-      for (let offset = 0; offset < lines.length; offset += 1) {
-        const line = attribution.section.startLine + offset;
-        if (line === attribution.line) continue;
-        for (const [dimension, pattern] of Object.entries(DIMENSION_PATTERNS)) {
-          if (proofs[dimension].length > 0 || !pattern.test(lines[offset])) continue;
-          proofs[dimension].push({ documentPath: document.path, line, section: attribution.section.title, excerpt: lines[offset].trim().slice(0, 180) });
-        }
-      }
+      collectDimensionProofs(proofs, document, attribution);
     }
   }
   return proofs;

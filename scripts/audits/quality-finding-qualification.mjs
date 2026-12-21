@@ -13,6 +13,13 @@ const deadCodeContexts = new WeakMap();
 const duplicationContexts = new WeakMap();
 const boundaryContexts = new WeakMap();
 const complexityContexts = new WeakMap();
+function complexityBaselineKeys(result) {
+  if (!complexityContexts.has(result)) {
+    complexityContexts.set(result, new Set(result.baseline.entries.map((entry) =>
+      `${entry.metric}:${entry.path}:${entry.functionIdentity}`)));
+  }
+  return complexityContexts.get(result);
+}
 
 // Capture the same native baseline files around the synchronous detector.
 // Changed, missing or malformed inputs leave membership unverified.
@@ -198,9 +205,7 @@ export function qualifyQualityFinding(finding, producer, result = {}) {
       q.policyImpact = "BLOCKING";
       q.disposition = "ACTIONABLE";
       if (Array.isArray(result.baseline?.entries)) {
-        if (!complexityContexts.has(result)) complexityContexts.set(result, new Set(result.baseline.entries.map((entry) =>
-          `${entry.metric}:${entry.path}:${entry.functionIdentity}`)));
-        q.baselineStatus = complexityContexts.get(result).has(finding.key) ? "HISTORICAL" : "NEW";
+        q.baselineStatus = complexityBaselineKeys(result).has(finding.key) ? "HISTORICAL" : "NEW";
         q.ratchetViolation = q.baselineStatus === "HISTORICAL";
       }
     }

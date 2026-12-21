@@ -116,8 +116,8 @@ export function scanGitRegressionSignals({ repositoryRoot = process.cwd(), baseR
     if (status === "D") {
       if (inScope) {
         signals.push({ kind: "deletion", commit: currentCommit, timestamp: currentTimestamp, path: file });
-        if (isTestPath(file)) signals.push({ kind: "test-file-deletion", commit: currentCommit, timestamp: currentTimestamp, path: file });
       }
+      if (inScope && isTestPath(file)) signals.push({ kind: "test-file-deletion", commit: currentCommit, timestamp: currentTimestamp, path: file });
       let deletions = deletionsByPath.get(file);
       if (!deletions) deletionsByPath.set(file, deletions = []);
       deletions.push(currentCommit);

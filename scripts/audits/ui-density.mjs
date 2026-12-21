@@ -233,12 +233,10 @@ function collectComponentEvidence(component, sourceFile, filePath) {
       for (const attribute of opening.attributes.properties) {
         if (childScreenReaderOnly) continue;
         const record = visibleAttributeRecord(attribute, sourceFile);
-        if (!record) {
-          if (ts.isJsxAttribute(attribute) && STATIC_TEXT_ATTRIBUTES.has(attribute.name.getText(sourceFile)) && attribute.initializer && ts.isJsxExpression(attribute.initializer) && isPotentialVisibleExpression(attribute.initializer.expression)) {
-            dynamicLocations.push({ line: sourceFile.getLineAndCharacterOfPosition(attribute.getStart(sourceFile)).line + 1, zone: attribute.name.getText(sourceFile), excerpt: truncate(attribute.initializer.expression.getText(sourceFile)) });
-          }
-          continue;
+        if (!record && ts.isJsxAttribute(attribute) && STATIC_TEXT_ATTRIBUTES.has(attribute.name.getText(sourceFile)) && attribute.initializer && ts.isJsxExpression(attribute.initializer) && isPotentialVisibleExpression(attribute.initializer.expression)) {
+          dynamicLocations.push({ line: sourceFile.getLineAndCharacterOfPosition(attribute.getStart(sourceFile)).line + 1, zone: attribute.name.getText(sourceFile), excerpt: truncate(attribute.initializer.expression.getText(sourceFile)) });
         }
+        if (!record) continue;
         record.tags = nextTags;
         record.protected = !record.dynamic && isProtectedCopy(record.text, nextTags, `${filePath} ${component.name}`);
         if (record.dynamic) dynamicLocations.push({ line: sourceFile.getLineAndCharacterOfPosition(record.start).line + 1, zone: record.zone, excerpt: record.excerpt });

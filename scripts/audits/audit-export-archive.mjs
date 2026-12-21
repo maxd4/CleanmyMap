@@ -218,6 +218,70 @@ function appendAuditInputs({ root, files, add, omissions }) {
   }
 }
 
+function pruneExportEntries(entries, total, projectedBytes, omissions) {
+  const removable = [...entries.keys()].reverse().filter((name) => !name.startsWith("audit-export/"));
+  let removed = false;
+  for (const name of removable) {
+    if (total + projectedBytes <= MAX_TOTAL) break;
+    total -= entries.get(name).data.length;
+    entries.delete(name);
+    omissions.push({ path: name, reason: "TOTAL_LIMIT" });
+    removed = true;
+  }
+  return { total, removed };
+}
+
+function boundedQualityProjection({ qualityReport, resolved, source, sourceCompleteness, executionStatus, policyStatus,
+  exportLimits, omissions, entries, total }) {
+  let report = qualityReport;
+  for (;;) {
+    if (omissions.length && !exportLimits.includes("EXPORT_INPUTS_OMITTED")) exportLimits.push("EXPORT_INPUTS_OMITTED");
+    const completeness = resolved?.reason || omissions.length || !report ? "PARTIAL" : sourceCompleteness;
+    const contract = sanitizeValue({ executionStatus, policyStatus, completeness,
+      durationMs: source.durationMs ?? null, exclusions: source.exclusions ?? [], limits: exportLimits });
+    const projected = qualityProjectionEntries(report ? { ...report, executionStatus, policyStatus, completeness, contract } : null, contract);
+    if (total + projected.bytes <= MAX_TOTAL) return { projected, total, completeness };
+    const pruned = pruneExportEntries(entries, total, projected.bytes, omissions);
+    total = pruned.total;
+    if (pruned.removed) continue;
+    if (!report) throw new Error("AUDIT_EXPORT_PROJECTION_SIZE_LIMIT");
+    report = null;
+    exportLimits.push("QUALITY_PROJECTION_SIZE_LIMIT");
+  }
+}
+
+function inspectPreviousAuditExport(target, selectionDigest, identity, manifest, replacedArchives) {
+  try {
+    const stat = fs.lstatSync(target);
+    if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("AUDIT_EXPORT_TARGET_UNSAFE");
+    if (!selectionDigest) return;
+    const previous = readFileNoFollowSync(target, { maxBytes: MAX_TOTAL + 2 * 1024 * 1024, label: "previous audit export" }).bytes;
+    const old = verifyAuditArchive(previous);
+    if (old.identity !== identity || qualitySelectionDigest(qualityExportSelection(old.args ?? [])) !== selectionDigest) throw new Error("AUDIT_EXPORT_SELECTION_COLLISION");
+    if (manifest.exportStatus !== "COMPLETE" || !manifest.projection?.findingsAvailable || manifest.executionStatus !== "PASS") {
+      throw new Error("AUDIT_EXPORT_REPLACEMENT_UNVERIFIED");
+    }
+    replacedArchives.push({ path: target, bytes: previous.length, sha256: digest(previous) });
+  } catch (error) { if (error.code !== "ENOENT") throw error; }
+}
+
+function retireEquivalentAuditExports(latest, identity, selectionDigest, replacedArchives) {
+  for (const name of fs.readdirSync(latest)) {
+    if (name === `${identity}.zip` || !/^quality-[a-z0-9-]+\.zip$/.test(name)) continue;
+    const file = path.join(latest, name);
+    try {
+      const stat = fs.lstatSync(file);
+      if (!stat.isFile() || stat.isSymbolicLink()) continue;
+      const bytes = readFileNoFollowSync(file, { maxBytes: MAX_TOTAL + 2 * 1024 * 1024, label: "previous audit export" }).bytes;
+      const old = verifyAuditArchive(bytes);
+      if (old.identity !== name.slice(0, -4) || qualitySelectionDigest(qualityExportSelection(old.args ?? [])) !== selectionDigest) continue;
+      if (unlinkIfUnchangedSync(file, stat, { expectedBytes: bytes, label: "equivalent audit export" })) {
+        replacedArchives.push({ path: file, bytes: bytes.length, sha256: digest(bytes) });
+      }
+    } catch { /* Unverified or concurrently changed archives are preserved. */ }
+  }
+}
+
 export function exportAuditArchive({ root, identity, command, args, candidate, startedAt, durationMs, exitCode,
   files = [], qualityReport: selectedQualityReport = null, stdout = "", stderr = "", metadata = null, limits = [] }) {
   root = path.resolve(root);
@@ -264,37 +328,12 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
   let projectionSummary = null;
   let completeness = sourceCompleteness;
   if (isQuality) {
-    let report = qualityReport;
-    for (;;) {
-      if (omissions.length && !exportLimits.includes("EXPORT_INPUTS_OMITTED")) exportLimits.push("EXPORT_INPUTS_OMITTED");
-      completeness = resolved?.reason || omissions.length || !report ? "PARTIAL" : sourceCompleteness;
-      const projectionMetadata = sanitizeValue({ executionStatus, policyStatus, completeness,
-        durationMs: source.durationMs ?? null, exclusions: source.exclusions ?? [],
-        limits: exportLimits });
-      const projected = qualityProjectionEntries(report ? { ...report, executionStatus, policyStatus, completeness,
-        contract: projectionMetadata } : null, projectionMetadata);
-      if (total + projected.bytes <= MAX_TOTAL) {
-        for (const [name, data] of projected.files) add(name, data, true);
-        projectionSummary = projected.summary;
-        break;
-      }
-      const removable = [...entries.keys()].reverse().filter((name) => !name.startsWith("audit-export/"));
-      let removed = false;
-      for (const name of removable) {
-        if (total + projected.bytes <= MAX_TOTAL) break;
-        total -= entries.get(name).data.length;
-        entries.delete(name);
-        omissions.push({ path: name, reason: "TOTAL_LIMIT" });
-        removed = true;
-      }
-      if (removed) continue;
-      if (report) {
-        report = null;
-        exportLimits.push("QUALITY_PROJECTION_SIZE_LIMIT");
-      } else {
-        throw new Error("AUDIT_EXPORT_PROJECTION_SIZE_LIMIT");
-      }
-    }
+    const bounded = boundedQualityProjection({ qualityReport, resolved, source, sourceCompleteness, executionStatus, policyStatus,
+      exportLimits, omissions, entries, total });
+    total = bounded.total;
+    completeness = bounded.completeness;
+    for (const [name, data] of bounded.projected.files) add(name, data, true);
+    projectionSummary = bounded.projected.summary;
   }
   if (isQuality && omissions.length && !exportLimits.includes("EXPORT_INPUTS_OMITTED")) exportLimits.push("EXPORT_INPUTS_OMITTED");
   if (isQuality && exitCode === 0 && (executionStatus === "FAIL" || policyStatus === "FAIL"
@@ -330,38 +369,12 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
     verifyAuditArchive(stored);
     if (digest(stored) !== digest(zip)) throw new Error("AUDIT_EXPORT_WRITE_MISMATCH");
     withArtifactLifecycleLock(root, () => {
-      try {
-        const stat = fs.lstatSync(target);
-        if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("AUDIT_EXPORT_TARGET_UNSAFE");
-        if (selectionDigest) {
-          const previous = readFileNoFollowSync(target, { maxBytes: MAX_TOTAL + 2 * 1024 * 1024, label: "previous audit export" }).bytes;
-          const old = verifyAuditArchive(previous);
-          if (old.identity !== identity || qualitySelectionDigest(qualityExportSelection(old.args ?? [])) !== selectionDigest) throw new Error("AUDIT_EXPORT_SELECTION_COLLISION");
-          if (manifest.exportStatus !== "COMPLETE" || !manifest.projection?.findingsAvailable || manifest.executionStatus !== "PASS") {
-            throw new Error("AUDIT_EXPORT_REPLACEMENT_UNVERIFIED");
-          }
-          replacedArchives.push({ path: target, bytes: previous.length, sha256: digest(previous) });
-        }
-      }
-      catch (error) { if (error.code !== "ENOENT") throw error; }
+      inspectPreviousAuditExport(target, selectionDigest, identity, manifest, replacedArchives);
       fs.renameSync(temporary, target);
       // Older versions hashed raw arguments. Inspect verified manifests to
       // retire only equivalent scoped exports after the new ZIP is durable.
       if (selectionDigest && manifest.exportStatus === "COMPLETE" && manifest.projection?.findingsAvailable && manifest.executionStatus === "PASS") {
-        for (const name of fs.readdirSync(latest)) {
-          if (name === `${identity}.zip` || !/^quality-[a-z0-9-]+\.zip$/.test(name)) continue;
-          const file = path.join(latest, name);
-          try {
-            const stat = fs.lstatSync(file);
-            if (!stat.isFile() || stat.isSymbolicLink()) continue;
-            const bytes = readFileNoFollowSync(file, { maxBytes: MAX_TOTAL + 2 * 1024 * 1024, label: "previous audit export" }).bytes;
-            const old = verifyAuditArchive(bytes);
-            if (old.identity !== name.slice(0, -4) || qualitySelectionDigest(qualityExportSelection(old.args ?? [])) !== selectionDigest) continue;
-            if (unlinkIfUnchangedSync(file, stat, { expectedBytes: bytes, label: "equivalent audit export" })) {
-              replacedArchives.push({ path: file, bytes: bytes.length, sha256: digest(bytes) });
-            }
-          } catch { /* Unverified or concurrently changed archives are preserved. */ }
-        }
+        retireEquivalentAuditExports(latest, identity, selectionDigest, replacedArchives);
       }
     });
   } finally {

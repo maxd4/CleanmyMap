@@ -27,6 +27,15 @@ const familyReferences = {
   science: ["documentation/product/SCIENTIFIC_PROTOCOL.md"],
 };
 
+function appendQualityBaselineInputs(files, args) {
+  try {
+    const plan = planQualityAudit(args.find((arg) => !arg.startsWith("--")));
+    for (const producer of plan.ordered) {
+      files.push(...(qualityBaselines[producer.id] ?? []).map((file) => `scripts/checks/${file}`));
+    }
+  } catch { /* Invalid commands still receive an export with diagnostics. */ }
+}
+
 function canonicalInputs(name, args) {
   const files = [];
   const family = name.slice("audit:".length);
@@ -35,12 +44,7 @@ function canonicalInputs(name, args) {
   if (name === "audit:supabase-migration-trees") files.push(...familyReferences.supabase);
   if (name === "audit:gitnexus" || name === "audit:gitnexus:cycles") files.push("documentation/architecture/system-overview.md");
   if (name === "audit:quality") {
-    const profile = args.find((arg) => !arg.startsWith("--"));
-    try {
-      for (const producer of planQualityAudit(profile).ordered) {
-        for (const file of qualityBaselines[producer.id] ?? []) files.push(`scripts/checks/${file}`);
-      }
-    } catch { /* Invalid commands still receive an export with diagnostics. */ }
+    appendQualityBaselineInputs(files, args);
     files.push("documentation/development/testing-quality-audits.md", "documentation/development/testing-quality-coverage.md");
   }
   return files;

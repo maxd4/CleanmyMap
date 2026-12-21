@@ -119,7 +119,9 @@ export function selectQualityFiles({ root, view, options }) {
   if (options.changed) {
     const changed = new Set(changesByFile.keys());
     if (explicit) {
-      for (const file of candidates) if (!changed.has(file)) excluded.push({ file, reason: present(file) ? "UNCHANGED" : "NOT_IN_AUDITED_TREE" });
+      for (const file of candidates.filter((candidate) => !changed.has(candidate))) {
+        excluded.push({ file, reason: present(file) ? "UNCHANGED" : "NOT_IN_AUDITED_TREE" });
+      }
     }
     candidates = explicit ? candidates.filter((file) => changed.has(file)) : [...changed];
   }
@@ -561,6 +563,14 @@ export function normalizeQualityFinding(finding, producer, locations, result = {
     ...qualification, provenance: [{ producer, finding, qualification }] };
 }
 
+function addConsolidatedFinding(findings, normalized, producer) {
+  const previous = findings.get(normalized.id);
+  if (!previous) { findings.set(normalized.id, normalized); return; }
+  if (!previous.sources.includes(producer)) previous.sources.push(producer);
+  previous.provenance.push(...normalized.provenance);
+  Object.assign(previous, mergeQualityQualifications(previous.provenance.map((entry) => entry.qualification)));
+}
+
 export function consolidateQualityResults(results, requested, selection = null) {
   const selectedFiles = selection?.targeted ? new Set(selection.files) : null;
   const selectedFolders = new Set();
@@ -590,12 +600,7 @@ export function consolidateQualityResults(results, requested, selection = null) 
       if (!selectedFiles && !repositoryFindingProducers.has(id) && selection?.scope && selection.scope !== "all" && relatedFiles.length
         && !relatedFiles.some((file) => runtimeForFile(file) === selection.scope)) continue;
       const normalized = normalizeQualityFinding(finding, id, relatedFiles, result);
-      const previous = findings.get(normalized.id);
-      if (previous) {
-        if (!previous.sources.includes(id)) previous.sources.push(id);
-        previous.provenance.push(...normalized.provenance);
-        Object.assign(previous, mergeQualityQualifications(previous.provenance.map((entry) => entry.qualification)));
-      } else findings.set(normalized.id, normalized);
+      addConsolidatedFinding(findings, normalized, id);
     }
   }
   const verdict = summarizeQualityVerdicts(producers.map((entry) => ({

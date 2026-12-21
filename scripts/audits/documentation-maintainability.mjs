@@ -84,7 +84,7 @@ function explicitLifecycleDeclarations(lines) {
         continue;
       }
       const field = line.match(/^\s*(?:status|lifecycle|statut(?:_documentaire)?|état(?:_documentaire)?)\s*:\s*(.+?)\s*$/i);
-      if (field) for (const status of declaredStatuses(field[1])) statuses.add(status);
+      for (const status of field ? declaredStatuses(field[1]) : []) statuses.add(status);
       continue;
     }
     const declaration = line.match(/(?:^|[>\s*])(?:statut(?:\s+documentaire)?|état(?:\s+documentaire)?|status|lifecycle)\s*[:=—–-]\s*(.+?)\s*$/i);
@@ -361,6 +361,20 @@ function resolveDocumentTarget(file, target, files, directories, applicationRout
   };
 }
 
+function scanBareMarkdownTarget(line, position) {
+  let nestedParentheses = 0;
+  while (position < line.length && !isHorizontalWhitespace(line[position])) {
+    if (line[position] === "\\" && position + 1 < line.length) { position += 2; continue; }
+    if (line[position] === "(") { nestedParentheses += 1; position += 1; continue; }
+    if (line[position] === ")") {
+      if (nestedParentheses === 0) break;
+      nestedParentheses -= 1;
+    }
+    position += 1;
+  }
+  return position;
+}
+
 function findMarkdownLinks(line) {
   const matches = [];
   let cursor = 0;
@@ -385,19 +399,7 @@ function findMarkdownLinks(line) {
       position += 1;
     } else {
       const targetStart = position;
-      let nestedParentheses = 0;
-      while (position < line.length && !isHorizontalWhitespace(line[position])) {
-        if (line[position] === "\\" && position + 1 < line.length) {
-          position += 2;
-          continue;
-        }
-        if (line[position] === "(") nestedParentheses += 1;
-        if (line[position] === ")") {
-          if (nestedParentheses === 0) break;
-          nestedParentheses -= 1;
-        }
-        position += 1;
-      }
+      position = scanBareMarkdownTarget(line, position);
       if (position === targetStart) {
         cursor = labelEnd + 1;
         continue;

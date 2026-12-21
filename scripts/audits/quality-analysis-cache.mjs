@@ -47,16 +47,12 @@ export function qualityInputIdentity(root, kind, ref = "HEAD") {
         const key = `${relative}/${name}`;
         const stat = fs.lstatSync(absolute);
         // Package manager links cannot be proven from their link text alone.
-        if (stat.isSymbolicLink()) {
-          if (relative.endsWith("/.bin")) continue;
-          throw new Error("Unverified dependency link");
-        }
-        if (stat.isDirectory()) walk(absolute, key);
-        else {
-          bytes += stat.size;
-          if (bytes > 2 * 1024 ** 3) throw new Error("Dependency byte budget exceeded");
-          add(key, absolute);
-        }
+        if (stat.isSymbolicLink() && relative.endsWith("/.bin")) continue;
+        if (stat.isSymbolicLink()) throw new Error("Unverified dependency link");
+        if (stat.isDirectory()) { walk(absolute, key); continue; }
+        bytes += stat.size;
+        if (bytes > 2 * 1024 ** 3) throw new Error("Dependency byte budget exceeded");
+        add(key, absolute);
       }
     };
     if (!fs.existsSync(dependencies)) return null;

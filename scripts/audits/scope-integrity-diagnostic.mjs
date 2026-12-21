@@ -210,6 +210,33 @@ function readBoundToolReports({ root, auditedSha, runId, fsApi }) {
   return reports;
 }
 
+function readCoverageScopeEvidence({ root, auditedSha, fsApi, validateCoverage, def }) {
+  const publicationRoot = process.env.CMM_COVERAGE_PUBLICATION_ROOT ?? path.join(root, "artifacts", "coverage-publication");
+  if (!fsApi.existsSync(path.join(publicationRoot, auditedSha, def.scope, "coverage-publication-proof.json"))) return { status: "MISSING" };
+  try {
+    const { proof, root: proofRoot } = validateCoverage({ repositoryRoot: root, candidateSha: auditedSha, scope: def.scope });
+    if (proof.candidateSha !== auditedSha) return { status: "STALE_CANDIDATE" };
+    const source = def.format === "cobertura" ? def.coveragePath : def.lcovPath;
+    const entry = proof.reports.find((report) => report.source === source && report.path === source);
+    if (!entry) return { status: "INCOMPLETE_PROOF" };
+    const content = fsApi.readFileSync(path.join(proofRoot, entry.path), "utf8");
+    if (createHash("sha256").update(content).digest("hex") !== entry.sha256) return { status: "HASH_MISMATCH" };
+    if (def.format === "cobertura") {
+      const records = parseCobertura(content, def, root, { sourceRootDirectory: root, sourceFsApi: fsApi }).records;
+      return { status: "ATTESTED", files: new Set(records.map((record) => record.source)) };
+    }
+    const records = parseLcovLineCoverage(content, { scope: def.scope, repositoryRoot: root });
+    const files = new Set([...records].filter(([, lines]) => lines.size > 0)
+      .map(([file]) => def.sourceRoot === "." ? file : `${def.sourceRoot}/${file}`));
+    return { status: "ATTESTED", files };
+  } catch (error) {
+    const message = String(error?.message ?? "");
+    const status = /candidate mismatch|candidate tree identity|candidate SHA/i.test(message) ? "STALE_CANDIDATE"
+      : /incomplete|no reports|does not attest/i.test(message) ? "INCOMPLETE_PROOF" : "INVALID_OR_UNAVAILABLE_PROOF";
+    return { status };
+  }
+}
+
 export function loadFreshToolEvidence({ root, auditedSha, runId = null, fsApi = fs, toolReports = null,
   validateCoverage = validateCoveragePublicationProof }) {
   const evidence = {
@@ -220,44 +247,9 @@ export function loadFreshToolEvidence({ root, auditedSha, runId = null, fsApi = 
   };
   if (/^[0-9a-f]{40}$/i.test(auditedSha ?? "")) {
     for (const def of REPORT_DEFINITIONS) {
-      const publicationRoot = process.env.CMM_COVERAGE_PUBLICATION_ROOT ?? path.join(root, "artifacts", "coverage-publication");
-      if (!fsApi.existsSync(path.join(publicationRoot, auditedSha, def.scope, "coverage-publication-proof.json"))) {
-        evidence.coverageProofByScope.set(def.scope, "MISSING");
-        continue;
-      }
-      try {
-        const { proof, root: proofRoot } = validateCoverage({ repositoryRoot: root, candidateSha: auditedSha, scope: def.scope });
-        if (proof.candidateSha !== auditedSha) {
-          evidence.coverageProofByScope.set(def.scope, "STALE_CANDIDATE");
-          continue;
-        }
-        const source = def.format === "cobertura" ? def.coveragePath : def.lcovPath;
-        const entry = proof.reports.find((report) => report.source === source && report.path === source);
-        if (!entry) {
-          evidence.coverageProofByScope.set(def.scope, "INCOMPLETE_PROOF");
-          continue;
-        }
-        const content = fsApi.readFileSync(path.join(proofRoot, entry.path), "utf8");
-        if (createHash("sha256").update(content).digest("hex") !== entry.sha256) {
-          evidence.coverageProofByScope.set(def.scope, "HASH_MISMATCH");
-          continue;
-        }
-        let files;
-        if (def.format === "cobertura") {
-          files = new Set(parseCobertura(content, def, root, { sourceRootDirectory: root, sourceFsApi: fsApi }).records.map((record) => record.source));
-        } else {
-          const records = parseLcovLineCoverage(content, { scope: def.scope, repositoryRoot: root });
-          files = new Set([...records].filter(([, lines]) => lines.size > 0)
-            .map(([file]) => def.sourceRoot === "." ? file : `${def.sourceRoot}/${file}`));
-        }
-        evidence.coverageMeasuredByScope.set(def.scope, files);
-        evidence.coverageProofByScope.set(def.scope, "ATTESTED");
-      } catch (error) {
-        const message = String(error?.message ?? "");
-        const reason = /candidate mismatch|candidate tree identity|candidate SHA/i.test(message) ? "STALE_CANDIDATE"
-          : /incomplete|no reports|does not attest/i.test(message) ? "INCOMPLETE_PROOF" : "INVALID_OR_UNAVAILABLE_PROOF";
-        evidence.coverageProofByScope.set(def.scope, reason);
-      }
+      const { status, files } = readCoverageScopeEvidence({ root, auditedSha, fsApi, validateCoverage, def });
+      evidence.coverageProofByScope.set(def.scope, status);
+      if (files) evidence.coverageMeasuredByScope.set(def.scope, files);
     }
   }
   const reports = toolReports ?? readBoundToolReports({ root, auditedSha, runId, fsApi });
@@ -617,27 +609,22 @@ function evaluateTestSelectionSqlTool(filePath, classification, freshEvidence) {
   };
 }
 
+function appendObsoleteKnipReferences(findings, candidateSet, workspace, list, label) {
+  for (const item of list) {
+    if (/[*?!{}]/.test(item)) continue;
+    const full = workspace.prefix ? `${workspace.prefix}${normalizeRepositoryPath(item)}` : normalizeRepositoryPath(item);
+    if (candidateSet.has(full)) continue;
+    findings.push({ code: BLIND_SPOT_CODES.OBSOLETE_REFERENCE_OR_ENTRYPOINT, tool: "knip", file: full,
+      detail: `${label} '${full}' absent du candidat Git`, severity: "warning" });
+  }
+}
+
 function detectObsoleteReferences({ candidateSet, policies }) {
   const findings = [];
   if (policies.knipWorkspaces) {
     for (const ws of policies.knipWorkspaces) {
-      const checkLiteralList = (list, label) => {
-        for (const item of list) {
-          if (/[*?!{}]/.test(item)) continue;
-          const full = ws.prefix ? `${ws.prefix}${normalizeRepositoryPath(item)}` : normalizeRepositoryPath(item);
-          if (!candidateSet.has(full)) {
-            findings.push({
-              code: BLIND_SPOT_CODES.OBSOLETE_REFERENCE_OR_ENTRYPOINT,
-              tool: "knip",
-              file: full,
-              detail: `${label} '${full}' absent du candidat Git`,
-              severity: "warning",
-            });
-          }
-        }
-      };
-      checkLiteralList(ws.rawEntry, "knip.entry");
-      checkLiteralList(ws.rawIgnoreIssues, "knip.ignoreIssues");
+      appendObsoleteKnipReferences(findings, candidateSet, ws, ws.rawEntry, "knip.entry");
+      appendObsoleteKnipReferences(findings, candidateSet, ws, ws.rawIgnoreIssues, "knip.ignoreIssues");
     }
   }
   return findings;

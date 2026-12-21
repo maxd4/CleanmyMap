@@ -4,30 +4,33 @@ import { normalizeQualityDirectory } from "./quality-directory-selection.mjs";
 // Selection identity describes the requested scope, independent of the audit
 // SHA, execution options, selector order and the producer's reference corpus.
 export function qualityExportSelection(args) {
+  try { return parseQualityExportSelection(args); }
+  catch { return null; }
+}
+
+function parseQualityExportSelection(args) {
   const profile = args.find((arg) => !arg.startsWith("--"));
   if (!profile || !/^[a-z0-9][a-z0-9-]*$/.test(profile)) return null;
   const directories = new Set();
   const files = new Set();
   let scope = "all", baseRef = null, changed = profile === "changed", explicitFiles = false;
-  try {
-    for (const arg of args) {
-      if (arg === profile || ["--json", "--strict", "--measure"].includes(arg)) continue;
-      if (arg.startsWith("--scope=")) {
-        scope = arg.slice(8);
-        if (!["all", "web", "mobile", "node", "python", "sql"].includes(scope)) return null;
-      } else if (arg.startsWith("--dir=")) directories.add(normalizeQualityDirectory(arg.slice(6)));
-      else if (arg.startsWith("--files=") || arg.startsWith("--file=")) {
-        explicitFiles = true;
-        for (const raw of arg.slice(arg.indexOf("=") + 1).split(",").filter(Boolean)) {
-          const file = raw.replaceAll("\\", "/").replace(/^\.\//, "");
-          if (!file || file.includes("\0") || file.startsWith("/") || /^[A-Za-z]:/.test(file) || file.split("/").includes("..")) return null;
-          files.add(file);
-        }
-      } else if (arg === "--changed") changed = true;
-      else if (arg.startsWith("--base-ref=")) { baseRef = arg.slice(11); if (!baseRef) return null; changed = true; }
-      else return null;
-    }
-  } catch { return null; }
+  for (const arg of args) {
+    if (arg === profile || ["--json", "--strict", "--measure"].includes(arg)) continue;
+    if (arg.startsWith("--scope=")) {
+      scope = arg.slice(8);
+      if (!["all", "web", "mobile", "node", "python", "sql"].includes(scope)) return null;
+    } else if (arg.startsWith("--dir=")) directories.add(normalizeQualityDirectory(arg.slice(6)));
+    else if (arg.startsWith("--files=") || arg.startsWith("--file=")) {
+      explicitFiles = true;
+      const selected = arg.slice(arg.indexOf("=") + 1).split(",").filter(Boolean)
+        .map((raw) => raw.replaceAll("\\", "/").replace(/^\.\//, ""));
+      if (selected.some((file) => !file || file.includes("\0") || file.startsWith("/")
+        || /^[A-Za-z]:/.test(file) || file.split("/").includes(".."))) return null;
+      for (const file of selected) files.add(file);
+    } else if (arg === "--changed") changed = true;
+    else if (arg.startsWith("--base-ref=")) { baseRef = arg.slice(11); if (!baseRef) return null; changed = true; }
+    else return null;
+  }
   if (baseRef === "HEAD") baseRef = null;
   const roots = [...directories].sort().filter((dir, index, all) => !all.some((parent, other) => other !== index
     && (parent === "." || dir.startsWith(`${parent}/`))));

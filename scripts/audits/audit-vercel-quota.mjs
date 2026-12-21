@@ -91,10 +91,8 @@ function scanSnapshot() {
   if (fs.existsSync(vercelConfigPath)) {
     try {
       const vercelConfig = JSON.parse(fs.readFileSync(vercelConfigPath, "utf8"));
-      for (const cron of vercelConfig.crons ?? []) {
-        if (cron && typeof cron.path === "string") {
-          snapshot.cronPaths.add(cron.path);
-        }
+      for (const cron of (vercelConfig.crons ?? []).filter((entry) => entry && typeof entry.path === "string")) {
+        snapshot.cronPaths.add(cron.path);
       }
     } catch (error) {
       throw new Error(`Impossible de lire ${toRepoRelative(vercelConfigPath)}: ${error.message}`);
