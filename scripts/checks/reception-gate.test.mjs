@@ -34,6 +34,11 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 const SHA_A = "a".repeat(40);
 const SHA_B = "b".repeat(40);
 
+function initializeReceptionRepository(root) {
+  const git = initializeTemporaryRepository(root);
+  return (args) => git(...args);
+}
+
 // Run the real CLI against the small Git fixture. Running it from the checkout
 // makes its default root the entire repository, regardless of the subprocess cwd.
 function installReceptionCliFixture(fixtureRoot) {
@@ -798,10 +803,7 @@ test("detectIdenticalNewTests catches strictly identical test bodies below jscpd
 test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/unattested reports, and accepts authentic complete reports", () => {
   const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-check-reception-cli-"));
   try {
-    const git = (args) => execFileSync("git", args, { cwd: tmpRepo, encoding: "utf8" }).trim();
-    git(["init"]);
-    git(["config", "user.email", "test@example.com"]);
-    git(["config", "user.name", "Test"]);
+    const git = initializeReceptionRepository(tmpRepo);
 
     fs.mkdirSync(path.join(tmpRepo, "apps/web/src/lib/actions"), { recursive: true });
     fs.mkdirSync(path.join(tmpRepo, "scripts/checks"), { recursive: true });
@@ -1152,10 +1154,7 @@ test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/una
 test("adversarial CLI bypasses fail closed (missing/equal baseRef, declarative report, invented approvals, unverified coverage)", () => {
   const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-reception-adversarial-"));
   try {
-    const git = (args) => execFileSync("git", args, { cwd: tmpRepo, encoding: "utf8" }).trim();
-    git(["init"]);
-    git(["config", "user.email", "test@example.com"]);
-    git(["config", "user.name", "Test"]);
+    const git = initializeReceptionRepository(tmpRepo);
     fs.mkdirSync(path.join(tmpRepo, "apps/web/src/lib"), { recursive: true });
     fs.writeFileSync(path.join(tmpRepo, "apps/web/src/lib/x.ts"), "export const x = 1;\n");
     git(["add", "."]);
@@ -1255,10 +1254,7 @@ test("AST test-body detection preserves string literals, execution context, hist
   // 3. Historical duplicate detection vs pre-existing duplicate exclusion
   const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-hist-tests-"));
   try {
-    const git = (args) => execFileSync("git", args, { cwd: tmpRepo, encoding: "utf8" }).trim();
-    git(["init"]);
-    git(["config", "user.email", "test@example.com"]);
-    git(["config", "user.name", "Test"]);
+    const git = initializeReceptionRepository(tmpRepo);
     fs.mkdirSync(path.join(tmpRepo, "scripts/checks"), { recursive: true });
     fs.writeFileSync(path.join(tmpRepo, "scripts/checks/hist.test.mjs"), 'test("hist", () => { expect(42).toBe(42); });\n');
     fs.writeFileSync(path.join(tmpRepo, "scripts/checks/preexisting.test.mjs"), 'test("p1", () => { expect(99).toBe(99); });\ntest("p2", () => { expect(99).toBe(99); });\n');
@@ -1321,10 +1317,7 @@ test("reception refuses textual scenarios and bare discriminatingProof.verified=
 test("check-reception verifies external reception-exceptions.json, tampered PUBLICATION_PROOF vs covDup, and JSCPD_SCOPED_RUN integrity failures", () => {
   const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-reception-integrity-"));
   try {
-    const git = (args) => execFileSync("git", args, { cwd: tmpRepo, encoding: "utf8" }).trim();
-    git(["init"]);
-    git(["config", "user.email", "test@example.com"]);
-    git(["config", "user.name", "Test"]);
+    const git = initializeReceptionRepository(tmpRepo);
     fs.mkdirSync(path.join(tmpRepo, "scripts/checks"), { recursive: true });
     fs.writeFileSync(path.join(tmpRepo, "scripts/checks/mod.mjs"), "export const v = 1;\n");
     fs.writeFileSync(path.join(tmpRepo, "scripts/checks/other.mjs"), "export const o = 1;\n");
@@ -1450,10 +1443,7 @@ test("check-reception verifies external reception-exceptions.json, tampered PUBL
 test("check-reception rejects tampered coverage metrics, incomplete JSCPD_SCOPED_RUN, worktree exceptions, metric-scope escalation, declarative scenarios, and Python AST failures", () => {
   const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-reception-residual-"));
   try {
-    const git = (args) => execFileSync("git", args, { cwd: tmpRepo, encoding: "utf8" }).trim();
-    git(["init"]);
-    git(["config", "user.email", "test@example.com"]);
-    git(["config", "user.name", "Test"]);
+    const git = initializeReceptionRepository(tmpRepo);
     fs.mkdirSync(path.join(tmpRepo, "scripts/checks"), { recursive: true });
     fs.mkdirSync(path.join(tmpRepo, "maintenance/python/tests"), { recursive: true });
     fs.writeFileSync(path.join(tmpRepo, "scripts/checks/target.mjs"), "export const t = 1;\n");
