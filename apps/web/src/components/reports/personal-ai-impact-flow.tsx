@@ -24,22 +24,26 @@ export function PersonalAiImpactFlow({ totals, methodLabel, isFrench, tone = "sl
 }) {
   const fr = isFrench;
   const metrics = [
-    { key: "electricity", label: fr ? "Électricité" : "Electricity", value: totals?.facilityEnergyKwh, unit: "kWh", icon: Zap },
-    { key: "carbon", label: fr ? "Empreinte carbone" : "Carbon footprint", value: totals?.operationalKgCo2e, unit: "kg CO₂e", icon: Leaf },
-    { key: "water", label: fr ? "Eau" : "Water", value: totals?.totalWaterLiters, unit: "L", icon: Droplets },
+    { key: "electricity", label: fr ? "Électricité" : "Electricity", value: totals?.facilityEnergyKwh, unit: "kWh", icon: Zap, tone: "sky" as const,
+      help: fr ? "Énergie estimée du site, avec le rendement du centre de données lorsqu’il est connu." : "Estimated facility energy, including data-center overhead when known." },
+    { key: "carbon", label: fr ? "Empreinte carbone" : "Carbon footprint", value: totals?.operationalKgCo2e, unit: "kg CO₂e", icon: Leaf, tone: "emerald" as const,
+      help: fr ? "Émissions opérationnelles estimées à partir de l’électricité et du facteur géographique compatible." : "Operational emissions estimated from electricity and a compatible geographic factor." },
+    { key: "water", label: fr ? "Eau" : "Water", value: totals?.totalWaterLiters, unit: "L", icon: Droplets, tone: "sky" as const,
+      help: fr ? "Le total exige les composantes directe sur site et indirecte liée à l’électricité." : "The total requires both on-site direct water and electricity-related indirect water." },
   ] as const;
   return <section aria-label={fr ? "Résultats environnementaux" : "Environmental results"} className="flex flex-1 flex-col gap-2" data-testid="personal-ai-result-summary">
     {methodLabel && <p className="text-sm text-slate-600 dark:text-slate-300">{methodLabel}</p>}
-    {metrics.map(({ key, label, value, unit, icon }, index) => <div key={label} className="flex flex-1 flex-col">
+    {metrics.map(({ key, label, value, unit, icon, tone: metricTone, help }, index) => <div key={label} className="flex flex-1 flex-col">
       {index > 0 && <div className="flex justify-center py-1 text-slate-500" aria-hidden="true"><CmmIcon icon={ArrowDown} /></div>}
-      <CmmCard tone={sectionTones?.[key] ?? tone} size="md" className="flex flex-1 flex-col justify-center">
+      <CmmCard tone={sectionTones?.[key] ?? (tone === "slate" ? metricTone : tone)} size="md" className="flex flex-1 flex-col justify-center">
         <h3 className="flex items-center gap-2 text-sm font-semibold"><CmmIcon icon={icon} />{label} <span className="font-normal">· {unit}</span></h3>
         <p className="mt-1 break-words text-3xl font-bold tabular-nums">
           {pending ? <span className="text-sm font-normal text-slate-600 dark:text-slate-300">{fr ? "En attente de saisie" : "Awaiting input"}</span>
-            : value == null || !Number.isFinite(value) ? <span aria-label={fr ? "Non calculable" : "Not calculable"}>NA</span> : <>
+            : value == null || !Number.isFinite(value) ? <span className="text-sm font-normal" >{fr ? "Indisponible" : "Unavailable"}</span> : <>
             {new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumSignificantDigits: 6 }).format(value)} <span className="text-lg font-medium">{unit}</span>
           </>}
         </p>
+        <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">{help}</p>
       </CmmCard>
     </div>)}
     {warning && <p role="note" className="text-sm text-amber-800 dark:text-amber-200">{warning}</p>}

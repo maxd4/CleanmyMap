@@ -90,10 +90,11 @@ describe("method convergence", () => {
       gpuMemoryGb: null, tokensPerSecond: null, measuredEnergyKwh: null });
     const unavailable = calculatePersonalAiDeclaration(withReferenceSelection({ ...value,
       physicalRefinement: { ...refinement, allowReferenceShape: false } })).snapshot;
-    expect(unavailable.modalityCoverage).toEqual({ status: "NONE", calculableModalities: [],
-      nonCalculableDeclaredModalities: ["image", "audio", "video"], coversAllDeclaredActivity: false });
-    expect(unavailable.scientificTrace.indicators.operationalKgCo2e.value).toBeNull();
-    expect(unavailable.scientificTrace.infrastructure.pueApplied).toBe(false);
+    const reference = calculatePersonalAiDeclaration(withReferenceSelection({ ...value, physicalRefinement: undefined })).snapshot;
+    expect(unavailable.modalityCoverage).toEqual(reference.modalityCoverage);
+    expect(unavailable.physicalTotals).toEqual(reference.physicalTotals);
+    expect(unavailable.scientificTrace).toEqual(reference.scientificTrace);
+    expect(unavailable.modalityCoverage.nonCalculableDeclaredModalities).toEqual(["image", "audio", "video"]);
   });
 
   it("does not promote a factor or an unknown endpoint into a central measurement", () => {
@@ -167,7 +168,9 @@ describe("method convergence", () => {
     const refused = calculatePersonalAiDeclaration(withReferenceSelection({ ...draft,
       physicalRefinement: { ...refinement, allowReferenceShape: false } })).snapshot;
     expect(refused.physicalRefinement).toMatchObject({ status: "UNAVAILABLE", reasons: ["ARCHITECTURE_OR_CONSENT_REQUIRED"] });
-    expect(refused.physicalTotals.facilityEnergyKwh).toBeNull();
+    const reference = calculatePersonalAiDeclaration(withReferenceSelection(draft)).snapshot;
+    expect(refused.physicalTotals).toEqual(reference.physicalTotals);
+    expect(refused.scientificTrace).toEqual(reference.scientificTrace);
     const noDistribution = calculatePersonalAiDeclaration(withReferenceSelection({ ...draft,
       physicalRefinement: { ...refinement, allowUniformContext: false } })).snapshot;
     expect(noDistribution.physicalRefinement?.reasons).toContain("CONTEXT_ASSUMPTION_CONSENT_REQUIRED");

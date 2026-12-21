@@ -31,28 +31,9 @@ export function applyPersonalAiPhysicalRefinement(base: PersonalAiFootprintEstim
   if (input.energyMeasurement || input.localPower || input.measuredEnergyKwh != null) {
     return { ...base, physicalRefinement: { status: "MEASUREMENT_PRIORITY", reasons: ["QUALIFIED_ENERGY_INPUT"] } };
   }
-  const unavailable = (reason: string): PersonalAiFootprintEstimate => {
-    const totals: PersonalAiFootprintEstimate["physicalTotals"] = {
-      itEnergyKwh: null, facilityEnergyKwh: null, localWallEnergyKwh: null, localIncrementalEnergyKwh: null,
-      operationalKgCo2e: null, directWaterLiters: null, indirectWaterLiters: null, totalWaterLiters: null,
-      embodiedKgCo2e: null, partialLcaKgCo2e: null, primaryEnergyMj: null, abioticDepletionKgSbEq: null,
-    };
-    const trace = base.scientificTrace;
-    return { ...base, referenceSensitivity: undefined, physicalRefinement: { status: "UNAVAILABLE", reasons: [reason] }, physicalTotals: totals,
-      dataQuality: "NOT_CALCULABLE", pueApplied: false,
-      modalities: { ...base.modalities, text: { ...base.modalities.text, energyKwh: null, operationalKgCo2e: null, indirectWaterLiters: null, partialLcaKgCo2e: null, qualityDiagnostic: "NOT_CALCULABLE" } },
-      modalityCoverage: resolvePersonalAiModalityCoverage(totals, base.modalityCoverage.nonCalculableDeclaredModalities),
-      educationalComparisonAmounts: { residentialElectricityKwh: null, consumptionCarbonKgCo2e: null, waterLiters: null, waterDirectLiters: null, waterIndirectLiters: null },
-      antiDoubleCountingCompliance: evaluateAntiDoubleCountingCompliance({ input, totals, hasTextActivity: true }),
-      methodologyTrace: { ...base.methodologyTrace, formula: "NA — extension CleanMyMap non calculable", sources: [CACHE_ENERGY_REFERENCE.source],
-        limitations: [...base.methodologyTrace.limitations, ...nonTextWarning] },
-      scientificTrace: { ...trace, infrastructure, profileCalculations: undefined, sensitivityEndpoints: undefined, availableArchitecture: null, method: "UNAVAILABLE", qualification: "NA", physicalEngine: { id: "none", packageVersion: null, coreVersion: null, sourceCommit: null },
-        architecture: { type: null, isReasoningModel: null, evidence: null, activeParametersBillion: null, totalParametersBillion: null,
-          source: null, sourceUrls: [], reviewedOn: null, confidence: null, notes: [] },
-        factors: [], equations: [], indicators: buildTraceIndicators(totals, "UNAVAILABLE", "NA", []), limits: [reason, ...nonTextWarning] },
-      methodologyNotes: [...base.methodologyNotes, `Extension CleanMyMap indisponible : ${reason}.`, ...nonTextWarning],
-    };
-  };
+  const unavailable = (reason: string): PersonalAiFootprintEstimate => ({
+    ...base, physicalRefinement: { status: "UNAVAILABLE", reasons: [reason] },
+  });
   if (declaration.execution !== "CLOUD") return unavailable("CLOUD_REFERENCE_REQUIRED");
   const { inputTotal, cacheRead, outputTotal } = declaration.tokens;
   if (inputTotal === null || cacheRead === null || outputTotal === null || cacheRead > inputTotal) return unavailable("TOKEN_BREAKDOWN_REQUIRED");

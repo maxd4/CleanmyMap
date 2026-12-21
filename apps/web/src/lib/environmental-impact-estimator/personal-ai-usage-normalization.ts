@@ -1,7 +1,7 @@
 import { AI_MODEL_REASONING_CONTROLS, findAiModel, findAiModelArchitectureReference, findAiModelSelection } from "./model-catalog";
 import type { PersonalAiFootprintInput } from "./personal-ai-estimator";
 import { isCountryCode } from "../user-location-preference";
-import { resolvePersonalAiTokenPercentages, TOKEN_PERCENTAGE_FIELDS, type TokenPercentageField, type TokenPercentages } from "./personal-ai-token-percentages";
+import { resolvePersonalAiTokenAllocation, resolvePersonalAiTokenPercentages, TOKEN_PERCENTAGE_FIELDS, type PersonalAiTokenAllocation, type TokenPercentageField, type TokenPercentages } from "./personal-ai-token-percentages";
 import type { ApiPricingInput } from "./ai-api-equivalent";
 import { apiPricingSchema } from "./ai-api-pricing-schema";
 
@@ -32,6 +32,8 @@ type PersonalAiScenarioSelection = {
 };
 
 export type PersonalAiDeclarationDraft = {
+  /** Original exclusive input, retained with its declared or hypothetical units. */
+  tokenAllocation?: PersonalAiTokenAllocation;
   physicalRefinement?: { version: "cache-aware-v1"; batchSize: number; kvPrecisionBits: 4 | 8 | 16 | 32;
     allowReferenceShape: boolean; allowUniformContext: boolean; assumedContextTokens: number;
     contextDistribution?: readonly { inputTokens: number; outputTokens: number | null; requests: number }[] };
@@ -260,7 +262,30 @@ function validateTokenAllocationMetadata(draft: PersonalAiDeclarationDraft): voi
   }
 }
 
+function applyTokenAllocation(draft: PersonalAiDeclarationDraft): PersonalAiDeclarationDraft {
+  if (!draft.tokenAllocation) return draft;
+  if (draft.tokenAllocation.mode === "PERCENT" && draft.tokenAllocation.qualification !== "ASSUMPTION") throw new Error("Une ventilation en pourcentage est une hypothèse.");
+  if (draft.tokenPercentages || draft.derivedTokenFields || draft.hypotheticalTokenFields) throw new Error("Ventilations de tokens concurrentes");
+  const { total, split } = resolvePersonalAiTokenAllocation(draft.tokenAllocation);
+  if (!split) throw new Error("Renseignez le total et deux catégories, ou les trois volumes absolus.");
+  const inputTotal = split.processed + split.read;
+  const tokens = draft.tokens;
+  const matches = (value: number | null | undefined, expected: number | null) => value == null || value === expected;
+  if (!matches(tokens.aggregateTotal, total) || !matches(tokens.inputTotal, inputTotal) || !matches(tokens.cacheRead, split.read)
+    || !matches(tokens.outputTotal, split.output) || (tokens.cacheWrite !== null && tokens.cacheWrite > split.processed)
+    || (tokens.inputUncached !== null && tokens.inputUncached > split.processed)
+    || (tokens.inputUncached !== null && tokens.cacheWrite !== null && tokens.inputUncached + tokens.cacheWrite !== split.processed)
+    || (tokens.outputVisible !== null && tokens.outputReasoning !== null && tokens.outputVisible + tokens.outputReasoning !== split.output)) {
+    throw new Error("Les compteurs détaillés contredisent la ventilation principale.");
+  }
+  const resolved = { ...tokens, inputTotal, cacheRead: split.read, outputTotal: split.output,
+    reasoningRelation: tokens.reasoningRelation === "UNKNOWN" ? "INCLUDED" as const : tokens.reasoningRelation };
+  delete resolved.aggregateTotal;
+  return { ...draft, tokens: resolved };
+}
+
 export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft): PersonalAiNormalizedDeclaration {
+  draft = applyTokenAllocation(draft);
   if (draft.apiPricing !== undefined) apiPricingSchema.parse(draft.apiPricing);
   const hasStart = draft.periodStartUtc !== null;
   const hasEnd = draft.periodEndUtc !== null;
@@ -352,8 +377,8 @@ export function toPersonalAiEstimatorInput(declaration: PersonalAiNormalizedDecl
       totalTokens: declaration.tokens.logicalTotal,
       inputTokens: declaration.tokens.inputTotal,
       outputTokens: declaration.tokens.outputTotal,
-      cachedTokens: declaration.tokens.cacheRead === null || declaration.tokens.cacheWrite === null ? null : declaration.tokens.cacheRead + declaration.tokens.cacheWrite,
-      reasoningTokensIncluded: declaration.tokens.reasoningRelation === "INCLUDED" ? declaration.tokens.outputReasoning : null,
+      cachedTokens: declaration.tokens.cacheRead,
+      reasoningTokensIncluded: declaration.tokenAllocation || declaration.tokens.reasoningRelation === "INCLUDED" ? declaration.tokens.outputReasoning : null,
       granularity: perRequest ? "PER_REQUEST" : declaration.granularity === "UNKNOWN" ? "UNKNOWN" : "AGGREGATE",
     },
     imageUsage: { imageCount: declaration.modality.images },

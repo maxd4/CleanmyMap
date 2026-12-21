@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolvePersonalAiTokenPercentages } from "./personal-ai-token-percentages";
+import { resolvePersonalAiTokenAllocation, resolvePersonalAiTokenPercentages, type PersonalAiTokenAllocation } from "./personal-ai-token-percentages";
 import { parsePersonalAiDeclaration, parsePersonalAiNormalizedDeclaration } from "./personal-ai-declaration-http";
 import type { PersonalAiDeclarationDraft } from "./personal-ai-usage-normalization";
 
@@ -41,5 +41,43 @@ describe("canonical token percentages", () => {
     const restored = parsePersonalAiDeclaration(draft({ tokens: mixed, tokenPercentages: { cacheRead: 50 }, derivedTokenFields: ["inputUncached"], hypotheticalTokenFields: ["inputUncached"] }));
     expect(parsePersonalAiNormalizedDeclaration(restored)).toMatchObject({ derivedTokenFields: ["inputUncached"], hypotheticalTokenFields: ["inputUncached"] });
     expect(() => parsePersonalAiDeclaration(draft({ tokens: { ...mixed, inputUncached: 9 }, derivedTokenFields: ["inputUncached"] }))).toThrow();
+  });
+});
+
+describe("exclusive token allocation", () => {
+  const allocation = (overrides: Partial<PersonalAiTokenAllocation> = {}): PersonalAiTokenAllocation => ({
+    version: "exclusive-v1", mode: "PERCENT", qualification: "ASSUMPTION", total: 1_000_000_000,
+    processed: 1.5, read: 98, output: 0.5, ...overrides,
+  });
+
+  it.each([1_000_000_000, 80_000_000_000])("conserves %i tokens with GPT cache shares", total => {
+    const { split } = resolvePersonalAiTokenAllocation(allocation({ total }));
+    expect(split).toEqual({ processed: total * 0.015, read: total * 0.98, output: total * 0.005 });
+    expect(split!.processed + split!.read + split!.output).toBe(total);
+  });
+
+  it("derives only the missing category, preserves zero and conserves integer rounding", () => {
+    expect(resolvePersonalAiTokenAllocation(allocation({ output: null }))).toEqual({
+      total: 1_000_000_000, split: { processed: 15_000_000, read: 980_000_000, output: 5_000_000 },
+    });
+    const result = resolvePersonalAiTokenAllocation(allocation({ total: 3, processed: 50, read: 50, output: null }));
+    expect(result.split).toEqual({ processed: 2, read: 1, output: 0 });
+    expect(resolvePersonalAiTokenAllocation(allocation({ total: 3, processed: null, read: 50, output: 50 })).split)
+      .toEqual({ processed: 0, read: 2, output: 1 });
+    expect(resolvePersonalAiTokenAllocation(allocation({ total: 0, processed: 0, read: 100, output: 0 })).split)
+      .toEqual({ processed: 0, read: 0, output: 0 });
+    expect(resolvePersonalAiTokenAllocation(allocation({ read: null, output: null })).split).toBeNull();
+    expect(resolvePersonalAiTokenAllocation(allocation({ total: null })).split).toBeNull();
+  });
+
+  it("derives an absolute total and rejects contradictory or unsafe counts", () => {
+    const absolute = allocation({ mode: "TOKENS", qualification: "DECLARED", total: null, processed: 7, read: 10, output: 3 });
+    expect(resolvePersonalAiTokenAllocation(absolute)).toEqual({ total: 20, split: { processed: 7, read: 10, output: 3 } });
+    expect(resolvePersonalAiTokenAllocation({ ...absolute, total: 20, read: null }).split).toEqual({ processed: 7, read: 10, output: 3 });
+    expect(() => resolvePersonalAiTokenAllocation({ ...absolute, total: 19 })).toThrow();
+    expect(() => resolvePersonalAiTokenAllocation({ ...absolute, processed: 0.5 })).toThrow();
+    expect(() => resolvePersonalAiTokenAllocation(allocation({ read: 99 }))).toThrow();
+    expect(() => resolvePersonalAiTokenAllocation(allocation({ output: -1 }))).toThrow();
+    expect(() => resolvePersonalAiTokenAllocation({ ...absolute, processed: Number.MAX_SAFE_INTEGER })).toThrow();
   });
 });

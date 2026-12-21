@@ -9,6 +9,8 @@ const labels: Record<string, [string, string]> = {
   DIRECT_OPERATOR_ASSUMED: ["API directe supposée", "Direct API assumed"], CURRENT_LIST_PRICE: ["Tarif public de référence actuel", "Current public list price"],
   NO_CACHE_ASSUMED: ["Absence de cache supposée", "No cache assumed"], EIGHTY_TWENTY_NO_CACHE: ["Scénario hypothétique 80 % entrée, 20 % sortie, sans cache", "Hypothetical 80% input, 20% output, no cache"],
   HYPOTHETICAL_TOKEN_SPLIT: ["Ventilation hypothétique", "Hypothetical token split"], TIME_BAND_DECLARED: ["Créneau tarifaire déclaré", "Declared pricing time band"],
+  SCENARIO_TOKEN_SPLIT_ASSUMED: ["Ventilation du scénario supposée", "Scenario token split assumed"],
+  NO_CACHE_WRITE_ASSUMED: ["Absence d’écriture cache supposée pour le prix", "No cache writes assumed for pricing"],
   MODEL_OR_API_UNAVAILABLE: ["Modèle ou API indisponible", "Model or API unavailable"], TARIFF_UNAVAILABLE: ["Tarif compatible indisponible", "Compatible tariff unavailable"],
   HISTORICAL_RATE_UNAVAILABLE: ["Tarif historique non établi", "Historical rate not established"], MODE_UNAVAILABLE: ["Mode tarifaire non documenté", "Pricing mode undocumented"],
   TIME_BAND_REQUIRED: ["Créneau tarifaire requis", "Pricing time band required"], PER_REQUEST_TIER_UNKNOWN: ["Seuil par requête inconnu", "Per-request tier unknown"],

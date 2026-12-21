@@ -847,9 +847,9 @@ géométries documentées sont privilégiées. Une géométrie GQA de référenc
 un modèle propriétaire et une distribution uniforme des requêtes exigent
 chacune un consentement explicite. Les limites de contexte et les conflits de
 précision KV sont contrôlés par les owners existants. Une capacité mémoire
-indéterminée reste qualifiée comme telle. Une extension incompatible rend le
-résultat indisponible avec sa raison. Sa désactivation rétablit la référence
-compatible. L’affichage, la collecte V2, le plan d’action et le snapshot serveur
+indéterminée reste qualifiée comme telle. Une extension incompatible reste
+indisponible avec sa raison et conserve les indicateurs calculables de la
+référence EcoLogits. L’affichage, la collecte V2, le plan d’action et le snapshot serveur
 consomment la même estimation retenue. Les simulations indépendantes restent
 accessibles dans les espaces pédagogiques dédiés.
 
@@ -860,6 +860,21 @@ ou de sortie; sa reconstruction est étiquetée `ASSUMPTION`. Une ventilation
 détaillée, un nombre de requêtes, le cache, les compteurs de raisonnement,
 l'infrastructure et l'énergie mesurée restent facultatifs. Les résultats
 présentent les indicateurs calculables du DAG et conservent les autres à `NA`.
+La saisie simple utilise trois catégories exclusives du total, entrée traitée
+hors cache lu (écritures cache incluses), cache lu et sortie (raisonnement
+inclus). Les trois catégories partagent le mode pourcentage ou volume absolu.
+Deux catégories et le total déterminent le reste, et trois volumes absolus
+déterminent le total. Les volumes acceptent tokens, milliers, millions et
+milliards avec décimales converties en tokens entiers. Une valeur vide reste
+inconnue. Une contradiction bloque le calcul de cette ventilation sans effacer
+les saisies. Les détails facultatifs de cache écrit et de raisonnement sont
+réconciliés avec ces catégories. Les pourcentages sont des hypothèses et les
+restes sont dérivés. Pour un total seul, chaque scénario sélectionné fournit la
+même ventilation hypothétique aux calculs physiques et au prix API. Un cache
+écrit inconnu peut être supposé nul pour le prix indicatif avec cette hypothèse
+explicitement tracée. La saisie simple n’active pas l’extension CleanMyMap.
+Les aperçus se mettent à jour après saisie et conservent les indicateurs
+indisponibles distincts de zéro. Les snapshots historiques ne sont pas recalculés.
 Les identités de modèle, fournisseur/version et niveaux natifs disponibles
 viennent du référentiel canonique; l'effort natif affiché en simulation es
 une métadonnée temporaire et n'est jamais un multiplicateur ni un budget de

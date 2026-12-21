@@ -132,6 +132,8 @@ export type PersonalAiFootprintEstimate = {
 export type AiFootprintScientificTrace = {
   readonly schemaVersion: "ai-footprint-calculation-trace-v1";
   readonly chain: "AI_ENVIRONMENTAL_FOOTPRINT";
+  readonly tokenAllocation?: { readonly input: import("./personal-ai-token-percentages").PersonalAiTokenAllocation;
+    readonly derived: readonly ("total" | "processed" | "read" | "output")[] };
   readonly method: "MEASURED" | "ECOLOGITS_DOCUMENTED_ARCHITECTURE" | "ECOLOGITS_ESTIMATED_ARCHITECTURE" | "ECOLOGITS_GEOMETRIC_SENSITIVITY" | "CLEANMYMAP_EQUIVALENCE" | "CLEANMYMAP_CACHE_HYBRID" | "GENERIC_FALLBACK" | "AGGREGATED_MIXED" | "UNAVAILABLE";
   readonly qualification: "OBSERVED" | "DECLARED" | "DERIVED" | "ASSUMPTION" | "PROXY" | "NA" | "MIXED";
   readonly estimator: { readonly id: "personal-ai-estimator"; readonly version: string };

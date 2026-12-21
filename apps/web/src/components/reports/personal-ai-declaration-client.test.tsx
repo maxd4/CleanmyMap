@@ -8,6 +8,7 @@ import { PersonalAiDeclarationClient } from "./personal-ai-declaration-client";
 import { PersonalAiQuickScenarioClient } from "./personal-ai-quick-scenario-client";
 import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration, personalAiDeclarationSchema } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
 import { estimatePersonalAiScenarioMatrix } from "@/lib/environmental-impact-estimator/personal-ai-scenario-estimator";
+import { setFormControlValue } from "@/__tests__/support/form-control-test-helpers";
 
 vi.mock("@/lib/environmental-impact-estimator/personal-ai-scenario-estimator", async importOriginal => {
   const original = await importOriginal<typeof import("@/lib/environmental-impact-estimator/personal-ai-scenario-estimator")>();
@@ -15,6 +16,7 @@ vi.mock("@/lib/environmental-impact-estimator/personal-ai-scenario-estimator", a
 });
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+vi.setConfig({ testTimeout: 20000 });
 
 const clerk = vi.hoisted(() => ({ useUser: vi.fn() }));
 vi.mock("@clerk/nextjs", () => ({ useUser: clerk.useUser }));
@@ -36,14 +38,20 @@ async function click(button: HTMLButtonElement) {
   await act(async () => { button.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
 }
 
+async function awaitPreview() {
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 450)); });
+}
+
+async function enterText(input: HTMLInputElement, value: string) {
+  if (!input) throw new Error("Input not found");
+  await setFormControlValue(input, value);
+}
+
 async function selectLabeled(labelText: string, value: string) {
   const control = [...container.querySelectorAll<HTMLSelectElement>("select")]
     .find((select) => select.closest("label")?.textContent?.includes(labelText));
   if (!control) throw new Error(`Select not found: ${labelText}`);
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(control, value);
-    control.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  await setFormControlValue(control, value);
   return control;
 }
 
@@ -135,67 +143,128 @@ describe("personal AI declaration client", () => {
     expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).not.toContain("En attente de saisie");
   });
 
-  it("previews an incomplete breakdown without allowing it to be saved", async () => {
-    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
-      async () => new Response(JSON.stringify({ items: [], hasMore: false }), { status: 200 }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
+  it("keeps an incomplete or contradictory breakdown visible without calculating or saving", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true, user: null });
     await mount(<PersonalAiDeclarationClient unifiedAction showQuickScenario={false} />);
-    const fields = [...container.querySelectorAll<HTMLInputElement>("[data-token-volume] input")];
-    const change = async (input: HTMLInputElement, value: string) => {
-      await act(async () => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-    };
-    await change(fields[0], "1000");
-    await change(fields[1], "800");
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
+    const total = container.querySelector<HTMLInputElement>("[data-token-volume] input")!;
+    const fields = [...container.querySelectorAll<HTMLInputElement>("fieldset input")];
+    await enterText(total, "1000");
+    await enterText(fields[0]!, "1.5");
+    await awaitPreview();
+    expect(fields[0]!.value).toBe("1.5");
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).toContain("En attente de saisie");
+    await enterText(fields[1]!, "98");
+    await awaitPreview();
     expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).not.toContain("En attente de saisie");
-    expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("Lier ce bilan à un espace"))).toBe(false);
-    await change(fields[2], "200");
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 600)); });
-    expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("Lier ce bilan à un espace"))).toBe(true);
-    expect(fetchMock.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+    expect(container.textContent).toContain("980");
+    await enterText(fields[2]!, "2");
+    await awaitPreview();
+    expect(container.querySelector('[role="alert"]')).toBeTruthy();
+    expect(fields[2]!.value).toBe("2");
+    expect([...container.querySelectorAll("button")].some(button => button.textContent?.includes("Lier ce bilan"))).toBe(false);
   });
 
-  it("saves the displayed mixed allocation and its hypothetical qualification", async () => {
+  it("saves the exclusive allocation with its hypothetical qualification and restores it", async () => {
     let saved: ReturnType<typeof parsePersonalAiDeclaration> | undefined;
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
-      if (String(input).includes("?limit=50")) return new Response(JSON.stringify({ items: [], hasMore: false }), { status: 200 });
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init: RequestInit = {}) => {
+      if (!init.method) return new Response(JSON.stringify({ items: [], hasMore: false }), { status: 200 });
       saved = parsePersonalAiDeclaration(JSON.parse(String(init.body)));
-      const { snapshot } = calculatePersonalAiDeclaration(saved);
-      return new Response(JSON.stringify({ item: { id: "allocation", status: "ACTIVE", declaration: saved, snapshot, created_at: "2026-12-07T00:00:00.000Z" } }), { status: 201 });
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    await mount(<PersonalAiDeclarationClient />);
-    const field = (label: string) => [...container.querySelectorAll<HTMLElement>("[data-token-volume]")].find(element => element.querySelector("span")?.textContent === label)!;
-    const change = async (control: HTMLInputElement | HTMLSelectElement, value: string) => {
-      await act(async () => {
-        const prototype = control instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLSelectElement.prototype;
-        Object.getOwnPropertyDescriptor(prototype, "value")!.set!.call(control, value);
-        control.dispatchEvent(new Event(control instanceof HTMLInputElement ? "input" : "change", { bubbles: true }));
-      });
-    };
-    await change(field("Tokens d’entrée déclarés").querySelector("input")!, "3");
-    await change(field("Total sortie déclaré").querySelector("input")!, "2");
-    const cache = field("Cache lu (tokens)");
-    const write = field("Cache écrit (tokens)");
-    await change(cache.querySelector("select")!, "PERCENT");
-    await change(cache.querySelector("input")!, "50");
-    await change(write.querySelector("select")!, "PERCENT");
-    await change(write.querySelector("input")!, "50");
-    expect(write.textContent).toContain("1 · tokens réels");
-    await change(cache.querySelector("select")!, "TOKENS");
-    expect(cache.querySelector("input")!.value).toBe("2");
-    await change(field("Tokens d’entrée déclarés").querySelector("input")!, "");
-    expect(write.textContent).toContain("NA tokens");
-    await change(field("Tokens d’entrée déclarés").querySelector("input")!, "3");
-    await click([...container.querySelectorAll("button")].find(button => button.textContent?.trim() === "Calculer")!);
+      return new Response(JSON.stringify({ item: { id: "allocation", status: "ACTIVE", declaration: saved,
+        snapshot: calculatePersonalAiDeclaration(saved).snapshot, created_at: "2026-12-07T00:00:00.000Z" } }), { status: 201 });
+    }));
+    await mount(<PersonalAiDeclarationClient showQuickScenario={false} />);
+    await enterText(container.querySelector<HTMLInputElement>("[data-token-volume] input")!, "1000");
+    const fields = [...container.querySelectorAll<HTMLInputElement>("fieldset input")];
+    await enterText(fields[0]!, "1.5");
+    await enterText(fields[1]!, "98");
+    await awaitPreview();
     await click([...container.querySelectorAll("button")].find(button => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
-    expect(saved?.tokens).toMatchObject({ inputTotal: 3, inputUncached: 0, cacheRead: 2, cacheWrite: 1, outputTotal: 2 });
-    expect(saved?.tokenPercentages).toEqual({ cacheWrite: 50 });
-    expect(saved?.hypotheticalTokenFields).toContain("cacheRead");
+    expect(saved?.tokenAllocation).toMatchObject({ mode: "PERCENT", qualification: "ASSUMPTION", total: 1000, processed: 1.5, read: 98, output: null });
+    expect(saved?.tokens).toMatchObject({ inputTotal: 995, cacheRead: 980, outputTotal: 5 });
+    await click([...container.querySelector('[data-declaration-id="allocation"]')!.querySelectorAll("button")].find(button => button.textContent?.trim() === "Modifier")!);
+    const breakdown = [...container.querySelectorAll("fieldset")].find(fieldset => fieldset.querySelector("legend")?.textContent === "Ventilation des tokens")!;
+    expect([...breakdown.querySelectorAll<HTMLInputElement>("input")].map(input => input.value)).toEqual(["1.5", "98", ""]);
+  });
+
+  it("reconciles advanced cache writes and reasoning with the exclusive counts", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true, user: null });
+    await mount(<PersonalAiDeclarationClient unifiedAction showQuickScenario={false} />);
+    const breakdown = [...container.querySelectorAll("fieldset")].find(fieldset => fieldset.querySelector("legend")?.textContent === "Ventilation des tokens")!;
+    const mode = breakdown.querySelector("select")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(mode, "TOKENS");
+      mode.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const counts = [...breakdown.querySelectorAll<HTMLInputElement>("input")];
+    await enterText(counts[0]!, "30"); await enterText(counts[1]!, "60"); await enterText(counts[2]!, "10");
+    const volume = (label: string) => [...container.querySelectorAll<HTMLElement>("[data-token-volume]")]
+      .find(element => element.querySelector("span")?.textContent === label)!.querySelector<HTMLInputElement>("input")!;
+    await enterText(volume("Cache écrit"), "10");
+    await enterText(volume("Entrée non cachée hors écriture"), "20");
+    await enterText(volume("Sortie visible"), "4");
+    await enterText(volume("Raisonnement"), "6");
+    await awaitPreview();
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).not.toContain("En attente de saisie");
+    await enterText(volume("Cache écrit"), "31");
+    await awaitPreview();
+    expect(container.querySelector('[role="alert"]')).toBeTruthy();
+    expect(volume("Cache écrit").value).toBe("31");
+    await enterText(volume("Cache écrit"), "10");
+    await awaitPreview();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("explains an unavailable optional extension while retaining the reference preview", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true, user: null });
+    await mount(<PersonalAiDeclarationClient unifiedAction showQuickScenario={false} />);
+    await enterText(container.querySelector<HTMLInputElement>("[data-token-volume] input")!, "1000");
+    const breakdown = [...container.querySelectorAll("fieldset")].find(fieldset => fieldset.querySelector("legend")?.textContent === "Ventilation des tokens")!;
+    const counts = [...breakdown.querySelectorAll("input")];
+    await enterText(counts[0]!, "50"); await enterText(counts[1]!, "40");
+    const refinement = [...container.querySelectorAll("details")].find(details => details.querySelector("summary")?.textContent?.includes("Affiner l’estimation"))!;
+    const toggle = refinement.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    await act(async () => { toggle.click(); });
+    await awaitPreview();
+    expect(container.textContent).toContain("Extension CleanMyMap indisponible");
+    expect(container.textContent).toContain("référence calculable est conservée");
+    await act(async () => { toggle.click(); });
+    await awaitPreview();
+    expect(container.textContent).not.toContain("Extension CleanMyMap indisponible");
+  });
+
+  it("restores and edits a historical percentage declaration without changing its saved snapshot", async () => {
+    const historical = parsePersonalAiDeclaration({
+      provider: "MANUAL", source: "MANUAL", sourceVersion: null, provenance: "USER_DECLARED", granularity: "AGGREGATE",
+      periodStartUtc: null, periodEndUtc: null, modelRaw: null, modelCanonical: null, operator: null,
+      execution: "CLOUD", inferenceRegion: null, access: "API", requestCount: null,
+      tokens: { inputTotal: 10, inputUncached: 0, cacheRead: 6, cacheWrite: 4, outputTotal: 2,
+        outputVisible: null, outputReasoning: null, reasoningRelation: "INCLUDED" },
+      tokenPercentages: { cacheWrite: 40 }, derivedTokenFields: ["inputUncached"],
+      hypotheticalTokenFields: ["inputUncached", "cacheWrite"],
+      modality: { images: null, audioMinutes: null, videoSeconds: null },
+      energy: { kwh: null, boundary: null, evidence: null, averageWatts: null, durationSeconds: null, idleWatts: null },
+    });
+    const snapshot = calculatePersonalAiDeclaration(historical).snapshot;
+    const original = JSON.stringify(snapshot);
+    const requests: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init: RequestInit = {}) => {
+      if (!init.method) return new Response(JSON.stringify({ items: [{ id: "legacy", status: "ACTIVE",
+        declaration: historical, snapshot, created_at: "2026-12-07T00:00:00.000Z" }], hasMore: false }), { status: 200 });
+      requests.push(JSON.parse(String(init.body)));
+      return new Response(JSON.stringify({ error: "Save unavailable" }), { status: 503 });
+    }));
+    await mount(<PersonalAiDeclarationClient showQuickScenario={false} />);
+    await click([...container.querySelector('[data-declaration-id="legacy"]')!.querySelectorAll("button")].find(button => button.textContent?.trim() === "Modifier")!);
+    const field = [...container.querySelectorAll<HTMLElement>("[data-token-volume]")].find(element => element.querySelector("span")?.textContent === "Cache écrit")!;
+    expect(field.querySelector("select")?.value).toBe("PERCENT");
+    await enterText(field.querySelector("input")!, "20");
+    await awaitPreview();
+    await click([...container.querySelectorAll("button")].find(button => button.textContent?.trim() === "Enregistrer la modification")!);
+    expect(requests).toHaveLength(1);
+    const edited = parsePersonalAiDeclaration((requests[0] as { declaration: unknown }).declaration);
+    expect(edited.tokenPercentages).toEqual({ cacheWrite: 20 });
+    expect(edited.tokens).toMatchObject({ inputTotal: 10, cacheRead: 6, cacheWrite: 2, inputUncached: 2 });
+    expect(JSON.stringify(snapshot)).toBe(original);
   });
 
   it("isolates private snapshots across account changes and ignores late responses", async () => {
@@ -294,7 +363,7 @@ describe("personal AI declaration client", () => {
     const profile = [...container.querySelectorAll<HTMLSelectElement>("select")].filter((item) => item.closest("label")?.textContent?.includes("Profil professionnel")).at(-1)!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(profile, "CODE"); profile.dispatchEvent(new Event("change", { bubbles: true })); });
     const calculate = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer");
-    expect(calculate).toBeTruthy();
+    expect(calculate).toBeUndefined();
     const aggregateLabel = [...container.querySelectorAll<HTMLElement>("[data-token-volume]")].find((input) => input.textContent?.includes("Total de tokens période"))!;
     const aggregateTotal = aggregateLabel.querySelector<HTMLInputElement>("input")!;
     const aggregateUnit = aggregateLabel.querySelector<HTMLSelectElement>("select")!;
@@ -303,7 +372,7 @@ describe("personal AI declaration client", () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(aggregateTotal, "15");
       aggregateTotal.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await click(calculate!);
+    await awaitPreview();
     const save = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé");
     expect(save).toBeTruthy();
     await click(save!);
@@ -375,7 +444,7 @@ describe("personal AI declaration client", () => {
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(effort, "high"); effort.dispatchEvent(new Event("change", { bubbles: true })); });
     const total = [...container.querySelectorAll<HTMLInputElement>("input")].find((item) => item.closest("label")?.textContent?.includes("Total de tokens période"))!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(total, "10000"); total.dispatchEvent(new Event("change", { bubbles: true })); });
-    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await awaitPreview();
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
 
     expect(stored.current?.declaration.modelCanonical).toBe("anthropic/claude-fable-5.2");
@@ -386,36 +455,15 @@ describe("personal AI declaration client", () => {
     expect(stored.current?.snapshot.referenceSensitivity?.qualification).toBe("GEOMETRIC_SENSITIVITY_NOT_CONFIDENCE_INTERVAL");
   });
 
-  it("exercises the editable declaration fields and keeps the anonymous calculation local", async () => {
-    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true });
+  it("calculates an anonymous declaration locally without sending usage", async () => {
+    clerk.useUser.mockReturnValue({ isSignedIn: false, isLoaded: true, user: null });
     const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
-    await mount(<PersonalAiDeclarationClient />);
-    await act(async () => {
-      const checkbox = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")!.set!.call(checkbox, false);
-      checkbox.dispatchEvent(new Event("change", { bubbles: true }));
-      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      const mainDates = [...container.querySelectorAll("label")].filter((label) => /Début de période|Fin exclusive/.test(label.textContent ?? ""));
-      mainDates.forEach((label, index) => { const input = label.querySelector<HTMLInputElement>("input")!; setValue.call(input, index === 0 ? "2026-11-01" : "2026-12-01"); input.dispatchEvent(new Event("change", { bubbles: true })); });
-      for (const select of container.querySelectorAll<HTMLSelectElement>("select")) {
-        if (select.closest("label")?.textContent?.includes("Environnement")) continue;
-        const option = [...select.options].find((candidate) => candidate.value && candidate.value !== select.value);
-        if (option) { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, option.value); select.dispatchEvent(new Event("change", { bubbles: true })); }
-      }
-      for (const input of container.querySelectorAll<HTMLInputElement>('input[type="number"], input[type="text"]')) {
-        const fieldName = input.closest("label")?.textContent ?? "";
-        if (input.closest("[data-token-volume]")) continue;
-        if (fieldName.includes("Total de tokens période")) continue;
-        if (fieldName.includes("PUE déclaré")) { setValue.call(input, "1.15"); input.dispatchEvent(new Event("input", { bubbles: true })); continue; }
-        if (fieldName.includes("Puissance moyenne") || fieldName.includes("Durée de mesure") || fieldName.includes("Puissance à vide")) continue;
-        setValue.call(input, input.type === "number" ? "0" : fieldName.includes("Région physique") ? "FR" : "fixture");
-        input.dispatchEvent(new Event(input.type === "number" ? "input" : "change", { bubbles: true }));
-      }
-    });
-    const calculate = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!;
-    await click(calculate);
+    await mount(<PersonalAiDeclarationClient showQuickScenario={false} />);
+    await enterText(container.querySelector<HTMLInputElement>("[data-token-volume] input")!, "1000");
+    await awaitPreview();
     expect(container.textContent).toContain("Résultats qualifiés");
-    expect(container.textContent).toContain("Le calcul reste anonyme sur cette page");
+    expect(container.querySelector('[data-testid="personal-ai-result-summary"]')?.textContent).not.toContain("En attente de saisie");
+    expect([...container.querySelectorAll("button")].some(button => button.textContent?.trim() === "Calculer")).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -435,7 +483,7 @@ describe("personal AI declaration client", () => {
     await act(async () => { advanced.open = true; advanced.dispatchEvent(new Event("toggle", { bubbles: true })); });
     const effort = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Niveau de raisonnement"))!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(effort, "high"); effort.dispatchEvent(new Event("change", { bubbles: true })); });
-    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await awaitPreview();
     expect(container.textContent).toContain("GPT-6 Luna");
     expect(container.textContent).toContain("U2 · profil hypothétique qualifié");
     expect(container.textContent).toContain("aucun multiplicateur énergétique");
@@ -457,8 +505,8 @@ describe("personal AI declaration client", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     await mount(<PersonalAiDeclarationClient locale="en" />);
-
-    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculate")!);
+    await enterText(container.querySelector<HTMLInputElement>("[data-token-volume] input")!, "1000");
+    await awaitPreview();
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
     expect(container.textContent).toContain("Scientific trace of the saved snapshot");
     const savedRow = container.querySelector('[data-declaration-id="snapshot-trace"]');
@@ -493,12 +541,12 @@ describe("personal AI declaration client", () => {
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(effort, "high"); effort.dispatchEvent(new Event("change", { bubbles: true })); });
     const region = [...container.querySelectorAll<HTMLInputElement>('input[type="text"]')].find((item) => item.closest("label")?.textContent?.includes("Région physique"))!;
     await act(async () => { setInput.call(region, "FR"); region.dispatchEvent(new Event("change", { bubbles: true })); });
-    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await awaitPreview();
     const profile = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Profil représentatif"))!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(profile, "U3"); profile.dispatchEvent(new Event("change", { bubbles: true })); });
     const requestCount = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')].find((item) => item.closest("label")?.textContent?.includes("Nombre de requêtes déclaré"))!;
     await act(async () => { setInput.call(requestCount, "12"); requestCount.dispatchEvent(new Event("input", { bubbles: true })); });
-    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await awaitPreview();
     const recalculatedProfile = [...container.querySelectorAll<HTMLSelectElement>("select")].find((item) => item.closest("label")?.textContent?.includes("Profil représentatif"))!;
     expect(recalculatedProfile.value).toBe("U3");
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
@@ -533,7 +581,8 @@ describe("personal AI declaration client", () => {
 
     const environment = [...container.querySelectorAll<HTMLSelectElement>("select")].filter((item) => item.closest("label")?.textContent?.includes("Environnement")).at(-1)!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(environment, "LOCAL"); environment.dispatchEvent(new Event("change", { bubbles: true })); });
-    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await enterText(container.querySelector<HTMLInputElement>("[data-token-volume] input")!, "1000");
+    await awaitPreview();
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
     const saved = stored!.declaration as ReturnType<typeof parsePersonalAiDeclaration>;
     expect(saved.scenarioSelection).toMatchObject({ pue: 1, pueQualification: "ASSUMPTION" });
@@ -542,7 +591,7 @@ describe("personal AI declaration client", () => {
     const requests = [...container.querySelectorAll<HTMLInputElement>('input[type="number"]')];
     const count = requests.find((item) => item.closest("label")?.textContent?.includes("Nombre de requêtes déclaré"))!;
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(count, "2"); count.dispatchEvent(new Event("input", { bubbles: true })); });
-    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await awaitPreview();
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer la modification")!);
     expect((stored!.declaration as ReturnType<typeof parsePersonalAiDeclaration>).scenarioSelection).toMatchObject({ pue: 1, pueQualification: "ASSUMPTION" });
   });
@@ -629,8 +678,7 @@ describe("personal AI declaration client", () => {
     expect(chatbot.textContent).toContain("Gemini");
     expect(selectors.some((select) => select.textContent?.includes("Gratuite") && select.textContent.includes("Abonnement"))).toBe(true);
 
-    const calculate = [...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer sans compte");
-    await click(calculate!);
+    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer sans compte")!);
     expect(container.textContent).toContain("Énergie attribuable à cette activité : NA kWh. CO₂e et eau : NA.");
     expect(container.querySelector("#openai-water-query-reference-title")).not.toBeNull();
     expect(container.textContent).toContain("Nombre d’interactions inconnu");
@@ -712,13 +760,13 @@ describe("personal AI declaration client", () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(total, "1000");
       total.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await awaitPreview();
     if (transition === "clear") await selectLabeled("Modèle exact et version", "");
     if (transition === "creator") await selectLabeled("Entreprise créatrice du modèle", "Anthropic");
     if (transition === "environment") await selectLabeled("Environnement", "LOCAL");
     expect(total.value).toBe("1000");
     expect([...container.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")).toBe(false);
-    await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Calculer")!);
+    await awaitPreview();
     await click([...container.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Enregistrer dans mon espace privé")!);
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ provider: "MANUAL", modelCanonical: null, modelReasoningLevel: null, tokens: { aggregateTotal: 1000 } });

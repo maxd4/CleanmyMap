@@ -207,7 +207,8 @@ export function calculateApiEquivalent(declaration: PersonalAiDeclarationDraft, 
   const { components, missing, output, assumptions } = result;
   const known = Object.values(components).reduce((a, b) => a + b, BigInt(0));
   const amount = Object.keys(components).length ? decimal(known) : null;
-  const hypothetical = assumptions.some(item => item !== "CURRENT_LIST_PRICE") || Boolean(declaration.hypotheticalTokenFields?.length);
+  const hypothetical = assumptions.some(item => item !== "CURRENT_LIST_PRICE") || Boolean(declaration.hypotheticalTokenFields?.length)
+    || declaration.tokenAllocation?.qualification === "ASSUMPTION";
   const noCacheInput = totalIn !== null ? cost(totalIn, rate.input) : null;
   const extraCost = Object.entries(components).filter(([key]) => key.startsWith("extra:")).reduce((sum, [, value]) => sum + value, BigInt(0));
   const noCache = noCacheInput !== null && output !== null ? noCacheInput + cost(output, rate.output) + extraCost : null;
@@ -223,7 +224,29 @@ export function calculateApiEquivalent(declaration: PersonalAiDeclarationDraft, 
     paid: pricing.paid, subscription: sub, source: row.source, conditionsSource: row.conditionsSource ?? null, verifiedOn: row.verifiedOn,
     rates: rate, priceDate: date,
     tariffKey: `${row.modelId}:${row.operator}:${row.region}:${pricing.mode}:${row.timeBand ?? "ALL"}:${date}:${row.validFrom}`,
-    assumptions: [...assumptions, ...(declaration.hypotheticalTokenFields?.length ? ["HYPOTHETICAL_TOKEN_SPLIT"] : []), ...missing.map(key => `MISSING_${key}`)] };
+    assumptions: [...assumptions, ...(declaration.hypotheticalTokenFields?.length || declaration.tokenAllocation?.qualification === "ASSUMPTION" ? ["HYPOTHETICAL_TOKEN_SPLIT"] : []), ...missing.map(key => `MISSING_${key}`)] };
+}
+
+/** Price the same qualified request profiles used by the physical preview. */
+export function calculateApiEquivalentForProfile(declaration: PersonalAiDeclarationDraft, profiles: readonly {
+  count: number; inputTokens: number; outputTokens: number; cachedTokens?: number; reasoningTokensIncluded?: number;
+}[]): ApiEquivalent {
+  const tokens = declaration.tokens;
+  if (tokens.aggregateTotal == null && tokens.inputTotal == null && tokens.outputTotal == null
+    && !("logicalTotal" in tokens && tokens.logicalTotal != null)) return calculateApiEquivalent(declaration);
+  if (tokens.inputTotal != null && tokens.outputTotal != null && tokens.cacheRead != null
+    && (tokens.cacheWrite != null || tokens.inputUncached != null)) return calculateApiEquivalent(declaration);
+  const sum = (field: "inputTokens" | "outputTokens" | "cachedTokens" | "reasoningTokensIncluded") =>
+    profiles.every(profile => profile[field] != null) ? profiles.reduce((n, profile) => n + profile.count * (profile[field] ?? 0), 0) : null;
+  const inputTotal = tokens.inputTotal ?? sum("inputTokens"), outputTotal = tokens.outputTotal ?? sum("outputTokens"), read = tokens.cacheRead ?? sum("cachedTokens");
+  if (inputTotal === null || outputTotal === null || read === null) return calculateApiEquivalent(declaration);
+  const projected = { ...declaration, requestCount: profiles.reduce((n, profile) => n + profile.count, 0),
+    tokens: { ...tokens, aggregateTotal: undefined, inputTotal, outputTotal, cacheRead: read,
+      cacheWrite: tokens.cacheWrite ?? 0, inputUncached: tokens.inputUncached ?? inputTotal - read - (tokens.cacheWrite ?? 0),
+      outputReasoning: tokens.outputReasoning ?? sum("reasoningTokensIncluded"), reasoningRelation: "INCLUDED" as const } };
+  const result = calculateApiEquivalent(projected);
+  return { ...result, status: result.status === "CALCULATED" ? "ESTIMATED" : result.status,
+    assumptions: [...result.assumptions, ...(tokens.inputTotal === null || tokens.outputTotal === null || tokens.cacheRead === null ? ["SCENARIO_TOKEN_SPLIT_ASSUMED"] : []), ...(tokens.cacheWrite === null ? ["NO_CACHE_WRITE_ASSUMED"] : [])] };
 }
 
 /** Each line retains its own model, operator, dates and qualifications. Currencies never mix. */

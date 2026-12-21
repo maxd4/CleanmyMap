@@ -11,7 +11,7 @@ import { normalizePersonalAiDeclaration, toPersonalAiEstimatorInput, type Person
 import { resolvePersonalAiTokenPercentages, TOKEN_PERCENTAGE_FIELDS, type TokenPercentageField, type TokenPercentages } from "@/lib/environmental-impact-estimator/personal-ai-token-percentages";
 import { AiCollectionScenarioPanel } from "@/components/learn/ai-collection-scenario-panel";
 import { PersonalAiQuickScenarioClient } from "./personal-ai-quick-scenario-client";
-import { TokenVolumeInput } from "./token-volume-input";
+import { emptyTokenAllocationEntry, TokenAllocationInput, TokenVolumeInput, type TokenAllocationEntry } from "./token-volume-input";
 import { PersonalAiScenarioResults } from "./personal-ai-scenario-results";
 import { FrenchAnnualImpactComparison } from "./french-annual-impact-comparison";
 import { AiClimateContributionsPanel } from "./ai-climate-contributions-panel";
@@ -28,9 +28,7 @@ import { GoalAdoption, GoalBalance } from "./environmental-goal-workspace";
 import { calculatePersonalAiDeclarationFromMatrix, parsePersonalAiDeclaration } from "@/lib/environmental-impact-estimator/personal-ai-declaration-http";
 import { DEFAULT_API_PRICING, calculateApiEquivalent, type ApiPricingInput } from "@/lib/environmental-impact-estimator/ai-api-equivalent";
 import { PersonalAiApiEquivalentCard, PersonalAiApiPricingFields } from "./personal-ai-api-equivalent";
-import { applyPersonalAiPhysicalRefinement } from "@/lib/environmental-impact-estimator/personal-ai-method-convergence";
 import { PersonalAiRefinementFields } from "./personal-ai-refinement-fields";
-import { selectPersonalAiReferenceEstimate } from "@/lib/environmental-impact-estimator/personal-ai-reference-selection";
 
 type FormState = {
   apiPricing: ApiPricingInput;
@@ -78,7 +76,39 @@ function nullableNumber(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
-function toDraft(form: FormState, percentages: TokenPercentages = {}, assumptions: TokenPercentageField[] = []): PersonalAiDeclarationDraft {
+function allocationNumber(raw: string): number | null {
+  if (!raw.trim()) return null;
+  if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(raw.trim())) throw new Error("Valeur de ventilation invalide.");
+  return Number(raw.trim().replace(",", "."));
+}
+
+function refinementExplanation(reason: string | undefined, fr: boolean): string {
+  const explanations: Record<string, [string, string]> = {
+    TOKEN_BREAKDOWN_REQUIRED: ["La ventilation entrée, cache lu et sortie est incomplète.", "The input, cache-read and output breakdown is incomplete."],
+    CLOUD_REFERENCE_REQUIRED: ["L’extension nécessite une exécution cloud.", "The extension requires cloud execution."],
+    ARCHITECTURE_OR_CONSENT_REQUIRED: ["L’architecture est inconnue et aucune forme de référence n’a été autorisée.", "The architecture is unknown and no reference shape was authorized."],
+    KV_PRECISION_CONFLICTS_WITH_DOCUMENTED_CONFIGURATION: ["La précision KV contredit la configuration documentée.", "KV precision conflicts with the documented configuration."],
+    CONTEXT_ASSUMPTION_CONSENT_REQUIRED: ["La distribution des contextes exige une hypothèse explicite.", "The context distribution requires an explicit assumption."],
+    FRESH_INPUT_DISTRIBUTION_CONSENT_REQUIRED: ["La répartition des entrées exige une hypothèse explicite.", "The input distribution requires an explicit assumption."],
+    INVALID_REQUEST_COUNT: ["Le nombre de requêtes est incompatible avec l’activité.", "The request count is incompatible with the activity."],
+  };
+  const explanation = explanations[reason ?? ""] ?? ["Les données nécessaires à l’extension sont insuffisantes.", "The extension has insufficient supporting data."];
+  return fr ? `Extension CleanMyMap indisponible. ${explanation[0]} La référence calculable est conservée.`
+    : `CleanMyMap extension unavailable. ${explanation[1]} The calculable reference is retained.`;
+}
+
+function qualityLabel(quality: PersonalAiFootprintEstimate["dataQuality"], fr: boolean): string {
+  const labels = {
+    MEASURED: ["Mesure qualifiée", "Qualified measurement"],
+    DECLARED: ["Déclaré", "Declared"],
+    DOCUMENTED_MODEL: ["Modèle documenté", "Documented model"],
+    PROXY_SCENARIO: ["Scénario indicatif", "Indicative scenario"],
+    NOT_CALCULABLE: ["Calcul incomplet", "Incomplete calculation"],
+  };
+  return labels[quality][fr ? 0 : 1]!;
+}
+
+function toDraft(form: FormState, percentages: TokenPercentages = {}, assumptions: TokenPercentageField[] = [], entry: TokenAllocationEntry | null = null): PersonalAiDeclarationDraft {
   const start = form.periodStart ? new Date(`${form.periodStart}T00:00:00.000Z`).toISOString() : null;
   const end = form.periodEnd ? new Date(`${form.periodEnd}T00:00:00.000Z`).toISOString() : null;
   const draft: PersonalAiDeclarationDraft = {
@@ -113,6 +143,16 @@ function toDraft(form: FormState, percentages: TokenPercentages = {}, assumption
       averageWatts: nullableNumber(form.averageWatts), durationSeconds: nullableNumber(form.durationSeconds), idleWatts: nullableNumber(form.idleWatts),
     },
   };
+  if (entry && [...Object.values(entry.percent), ...Object.values(entry.tokens)].some(value => value.trim())) {
+    const values = entry.mode === "PERCENT" ? entry.percent : entry.tokens;
+    draft.tokenAllocation = { version: "exclusive-v1", mode: entry.mode,
+      qualification: entry.mode === "PERCENT" ? "ASSUMPTION" : entry.qualification,
+      total: allocationNumber(form.aggregateTotal), processed: allocationNumber(values.processed),
+      read: allocationNumber(values.read), output: allocationNumber(values.output) };
+    // The exclusive allocation owns these totals. Detailed counters remain available for reconciliation.
+    draft.tokens = { ...draft.tokens, aggregateTotal: undefined, inputTotal: null, cacheRead: null, outputTotal: null };
+    return draft;
+  }
   // The total remains a consistency check when a complete breakdown is supplied.
   const tokens = draft.tokens;
   if (tokens.aggregateTotal !== null && [tokens.inputTotal, tokens.outputTotal, tokens.inputUncached, tokens.cacheRead, tokens.cacheWrite, tokens.outputVisible, tokens.outputReasoning].some(value => value !== null)) {
@@ -131,26 +171,26 @@ function toDraft(form: FormState, percentages: TokenPercentages = {}, assumption
   return draft;
 }
 
-/** An incomplete breakdown may preview the declared aggregate without being saveable. */
-function previewDraft(form: FormState, percentages: TokenPercentages, assumptions: TokenPercentageField[]) {
-  try {
-    const draft = toDraft(form, percentages, assumptions);
-    return { declaration: normalizePersonalAiDeclaration(draft), complete: true };
-  } catch (cause) {
-    const total = nullableNumber(form.aggregateTotal);
-    const input = nullableNumber(form.inputTotal);
-    const output = nullableNumber(form.outputTotal);
-    if (total === null || !Number.isSafeInteger(total) || total < 0 || (input !== null && output !== null)) throw cause;
-    const directional = { ...form, aggregateTotal: "" };
-    const partial = normalizePersonalAiDeclaration(toDraft(directional, percentages, assumptions));
-    const counters = [partial.tokens.inputTotal, partial.tokens.outputTotal, partial.tokens.inputUncached,
-      partial.tokens.cacheRead, partial.tokens.cacheWrite, partial.tokens.outputVisible, partial.tokens.outputReasoning];
-    if (counters.some(value => value !== null && value > total)
-      || (partial.tokens.inputTotal ?? 0) + (partial.tokens.outputTotal ?? 0) > total) throw cause;
-    const aggregate = { ...form, inputTotal: "", outputTotal: "", inputUncached: "", cacheRead: "", cacheWrite: "",
-      outputVisible: "", outputReasoning: "" };
-    return { declaration: normalizePersonalAiDeclaration(toDraft(aggregate)), complete: false };
-  }
+function previewDraft(form: FormState, percentages: TokenPercentages, assumptions: TokenPercentageField[], entry: TokenAllocationEntry | null) {
+  return { declaration: normalizePersonalAiDeclaration(toDraft(form, percentages, assumptions, entry)), complete: true };
+}
+
+function allocationFromDraft(draft: PersonalAiNormalizedDeclaration): TokenAllocationEntry | null {
+  const allocation = draft.tokenAllocation;
+  if (!allocation) return null;
+  const values = { processed: allocation.processed == null ? "" : String(allocation.processed),
+    read: allocation.read == null ? "" : String(allocation.read), output: allocation.output == null ? "" : String(allocation.output) };
+  const entry = emptyTokenAllocationEntry();
+  return { ...entry, mode: allocation.mode, qualification: allocation.qualification,
+    ...(allocation.mode === "PERCENT" ? { percent: values } : { tokens: values }) };
+}
+
+function allocationFromForm(form: FormState, hypothetical: boolean): TokenAllocationEntry {
+  const entry = emptyTokenAllocationEntry();
+  const input = nullableNumber(form.inputTotal), read = nullableNumber(form.cacheRead), output = nullableNumber(form.outputTotal);
+  if (input === null || read === null || output === null || read > input) return entry;
+  return { ...entry, mode: "TOKENS", qualification: hypothetical ? "ASSUMPTION" : "DECLARED",
+    tokens: { processed: String(input - read), read: String(read), output: String(output) } };
 }
 
 function formFromDraft(draft: PersonalAiNormalizedDeclaration): FormState {
@@ -164,10 +204,10 @@ function formFromDraft(draft: PersonalAiNormalizedDeclaration): FormState {
     modelCanonical: draft.modelCanonical ?? "", operator: draft.operator ?? "", execution: draft.execution,
     applicationName: draft.applicationName ?? "", professionalProfile: draft.professionalProfile ?? "",
     inferenceRegion: draft.inferenceRegion ?? "", access: draft.access, requestCount: value(draft.requestCount),
-    inputTotal: value(draft.tokens.inputTotal), inputUncached: counter("inputUncached"), cacheRead: counter("cacheRead"), cacheWrite: counter("cacheWrite"),
-    outputVisible: value(draft.tokens.outputVisible), outputReasoning: value(draft.tokens.outputReasoning), outputTotal: value(draft.tokens.outputTotal), reasoningRelation: draft.tokens.reasoningRelation,
+    inputTotal: draft.tokenAllocation ? "" : value(draft.tokens.inputTotal), inputUncached: counter("inputUncached"), cacheRead: draft.tokenAllocation ? "" : counter("cacheRead"), cacheWrite: counter("cacheWrite"),
+    outputVisible: value(draft.tokens.outputVisible), outputReasoning: value(draft.tokens.outputReasoning), outputTotal: draft.tokenAllocation ? "" : value(draft.tokens.outputTotal), reasoningRelation: draft.tokens.reasoningRelation,
     images: value(draft.modality.images), audioMinutes: value(draft.modality.audioMinutes), videoSeconds: value(draft.modality.videoSeconds),
-    aggregateTotal: value(draft.tokens.aggregateTotal ?? (
+    aggregateTotal: value(draft.tokenAllocation ? draft.tokenAllocation.total : draft.tokens.aggregateTotal ?? (
       draft.tokens.inputTotal === null && draft.tokens.outputTotal === null
         ? draft.tokens.logicalTotal
         : null
@@ -188,6 +228,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
   const [form, setForm] = useState<FormState>(() => unifiedAction ? { ...emptyForm(), periodStart: "", periodEnd: "" } : emptyForm());
   const [percentages, setPercentages] = useState<TokenPercentages>({});
   const [assumptions, setAssumptions] = useState<TokenPercentageField[]>([]);
+  const [allocation, setAllocation] = useState<TokenAllocationEntry | null>(null);
   const [modelCreator, setModelCreator] = useState<string | null>(null);
   const [estimate, setEstimate] = useState<PersonalAiFootprintEstimate | null>(null);
   const [autoPreview, setAutoPreview] = useState(false);
@@ -219,7 +260,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       if (!saved) return;
       let draft: PersonalAiNormalizedDeclaration;
       try { draft = parsePersonalAiDeclaration(saved); } catch { return; }
-      setForm(formFromDraft(draft)); setPercentages(draft.tokenPercentages ?? {});
+      setForm(formFromDraft(draft)); setAllocation(allocationFromDraft(draft)); setPercentages(draft.tokenPercentages ?? {});
       setAssumptions(draft.hypotheticalTokenFields ?? []);
       const selection = draft.scenarioSelection;
       if (selection) {
@@ -269,8 +310,8 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
 
   const normalized = useMemo(() => {
     if (!estimate) return null;
-    try { return normalizePersonalAiDeclaration(toDraft(form, percentages, assumptions)); } catch { return null; }
-  }, [estimate, form, percentages, assumptions]);
+    try { return normalizePersonalAiDeclaration(toDraft(form, percentages, assumptions, allocation)); } catch { return null; }
+  }, [estimate, form, percentages, assumptions, allocation]);
 
   const displayedTokens = useMemo(() => {
     try { return toDraft(form, percentages).tokens; } catch { return null; }
@@ -279,12 +320,12 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
     if (!estimate) return null;
     if (estimate.apiEquivalent) return estimate.apiEquivalent;
     if (selectedScenarioSourceId !== "draft") return null;
-    try { return calculateApiEquivalent(previewDraft(form, percentages, assumptions).declaration); }
+    try { return calculateApiEquivalent(previewDraft(form, percentages, assumptions, allocation).declaration); }
     catch { return null; }
-  }, [estimate, selectedScenarioSourceId, form, percentages, assumptions]);
+  }, [estimate, selectedScenarioSourceId, form, percentages, assumptions, allocation]);
 
   function setField<K extends keyof FormState>(field: K, value: FormState[K]) {
-    if (unifiedAction) setAutoPreview(true);
+    setAutoPreview(true);
     setForm((current) => ({ ...current, [field]: value }));
     setError("");
     setEstimate(null);
@@ -296,8 +337,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
   const calculate = useCallback(() => {
     setError(""); setMessage("");
     try {
-      const { declaration, complete } = unifiedAction ? previewDraft(form, percentages, assumptions)
-        : { declaration: normalizePersonalAiDeclaration(toDraft(form, percentages, assumptions)), complete: true };
+      const { declaration, complete } = previewDraft(form, percentages, assumptions, allocation);
       const estimatorInput = toPersonalAiEstimatorInput(declaration);
       const pue = scenarioPue.trim() ? Number(scenarioPue) : declaration.execution === "LOCAL" ? 1 : 1.15;
       const selection = findAiModelSelection(declaration.modelCanonical);
@@ -322,8 +362,8 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       if (!defaultProfile) throw new Error("Aucun scénario calculable n’est disponible pour ces données.");
       setScenarioProfileId(defaultProfile.usageProfile.id);
       setScenarioMatrix(matrix);
-      const displayed = unifiedAction && complete ? calculatePersonalAiDeclarationFromMatrix(parsePersonalAiDeclaration({
-        ...toDraft(form, percentages, assumptions), modelReasoningLevel: nativeReasoningLevel || null,
+      const displayed = calculatePersonalAiDeclarationFromMatrix(parsePersonalAiDeclaration({
+        ...toDraft(form, percentages, assumptions, allocation), modelReasoningLevel: nativeReasoningLevel || null,
         scenarioSelection: {
           version: "personal-ai-scenario-selection-v1", usageProfileId: defaultProfile.usageProfile.id,
           usageProfileQualification: defaultProfile.usageProfile.qualification, pue: defaultProfile.hosting.pue,
@@ -331,7 +371,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
           nativeReasoningLevel: matrix.nativeReasoningSetting?.value ?? null,
           nativeReasoningQualification: matrix.nativeReasoningSetting?.qualification ?? null,
         },
-      }), matrix).snapshot : applyPersonalAiPhysicalRefinement(selectPersonalAiReferenceEstimate(defaultProfile.results), declaration);
+      }), matrix).snapshot;
       setEstimate(displayed);
       setHasDraftEstimate(complete);
       setSelectedScenarioSourceId("draft");
@@ -341,22 +381,22 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       setScenarioMatrix(null);
       setError(cause instanceof Error ? cause.message : "Vérifiez les champs de la déclaration.");
     }
-  }, [form, percentages, assumptions, scenarioPue, scenarioPueQualification, nativeReasoningLevel, scenarioProfileId, unifiedAction]);
+  }, [form, percentages, assumptions, allocation, scenarioPue, scenarioPueQualification, nativeReasoningLevel, scenarioProfileId]);
 
   useEffect(() => {
-    if (!unifiedAction || !autoPreview) return;
-    const hasActivity = Boolean(form.aggregateTotal.trim() || (form.inputTotal.trim() && form.outputTotal.trim())
+    if (!autoPreview) return;
+    const hasActivity = Boolean(form.aggregateTotal.trim() || (allocation && [...Object.values(allocation.percent), ...Object.values(allocation.tokens)].some(value => value.trim())) || (form.inputTotal.trim() && form.outputTotal.trim())
       || (form.energyKwh.trim() && form.energyBoundary && form.energyEvidence)
       || (form.averageWatts.trim() && form.durationSeconds.trim()));
     if (!hasActivity) return;
     const timer = window.setTimeout(calculate, 350);
     return () => window.clearTimeout(timer);
-  }, [unifiedAction, autoPreview, form, percentages, calculate]);
+  }, [autoPreview, form, percentages, allocation, calculate]);
 
   async function save() {
     const requestUserId = userId;
     if (!normalized || !requestUserId || (!editingId && (!hasDraftEstimate || selectedScenarioSourceId !== "draft"))) return;
-    const baseDraft = toDraft(form, percentages, assumptions);
+    const baseDraft = toDraft(form, percentages, assumptions, allocation);
     const selectedCase = scenarioMatrix?.cases.find((item) => item.usageProfile.id === scenarioProfileId);
     const storedSelection = editingId ? items.find((item) => item.id === editingId)?.declaration.scenarioSelection : undefined;
     if (scenarioMatrix && !selectedCase) {
@@ -387,7 +427,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       if (userId !== requestUserId) return;
       if (editingId) setItems((current) => current.map((item) => item.id === editingId ? payload.item : item));
       else setItems((current) => [payload.item, ...current]);
-      setEditingId(null); setForm(emptyForm()); setPercentages({}); setAssumptions([]); setModelCreator(null); resetSimulation();
+      setEditingId(null); setForm(emptyForm()); setAllocation(null); setPercentages({}); setAssumptions([]); setModelCreator(null); resetSimulation();
       setEstimate(payload.item.snapshot); setSelectedScenarioSourceId(payload.item.id);
       setMessage("Déclaration enregistrée dans votre espace privé.");
     } catch (cause) {
@@ -413,7 +453,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
     if (!response.ok) { setError("Suppression indisponible."); return; }
     if (userId !== requestUserId) return;
     setItems((current) => current.filter((row) => row.id !== item.id));
-    if (editingId === item.id) { setEditingId(null); setForm(emptyForm()); setPercentages({}); setAssumptions([]); setModelCreator(null); resetSimulation(); }
+    if (editingId === item.id) { setEditingId(null); setForm(emptyForm()); setAllocation(null); setPercentages({}); setAssumptions([]); setModelCreator(null); resetSimulation(); }
   }
 
   async function loadMore() {
@@ -498,28 +538,32 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
         {!unifiedAction && fields([["Début de période (UTC)", form.periodStart, (v) => setField("periodStart", v), "date"], ["Fin exclusive (UTC)", form.periodEnd, (v) => setField("periodEnd", v), "date"]])}
         {!unifiedAction && <label className="grid gap-1 text-sm text-slate-800 dark:text-slate-100">{t("Source déclarée", "Declared source")}<select value={form.source} onChange={(e) => setField("source", e.target.value as FormState["source"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950">{[["MANUAL", t("Saisie manuelle", "Manual entry")], ["PROVIDER_EXPORT", t("Export fournisseur", "Provider export")], ["PROVIDER_DASHBOARD", t("Tableau de bord fournisseur", "Provider dashboard")], ["LOCAL_LOG", t("Journal local", "Local log")]].map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>}
         {!unifiedAction && <label className="grid gap-1 text-sm text-slate-800 dark:text-slate-100">Granularité<select value={form.granularity} onChange={(e) => setField("granularity", e.target.value as FormState["granularity"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="UNKNOWN">Inconnue</option><option value="AGGREGATE">Agrégat de période</option><option value="PER_REQUEST">Requête explicitement ventilée</option></select></label>}
-        <PersonalAiModelSelection locale={locale} compact={unifiedAction} environment={form.execution} publisher={modelCreator ?? compatibleAiPublisher(form.modelCanonical, form.provider)} modelId={form.modelCanonical} access={form.access} reasoning={nativeReasoningLevel} applicationName={form.applicationName} professionalProfile={form.professionalProfile} onEnvironment={(execution) => { setField("execution", execution); setField("access", execution === "LOCAL" ? "LOCAL_OWNED" : "UNKNOWN"); if (execution === "CLOUD" && form.energyBoundary === "LOCAL_WALL") setField("energyBoundary", null); }} onPublisher={setModelCreator} onModel={(modelId) => { if (form.physicalRefinement) setField("physicalRefinement", { ...form.physicalRefinement, allowReferenceShape: false }); const selection = findAiModelSelection(modelId); setField("modelCanonical", modelId); if (selection) setModelCreator(selection.publisher); setField("provider", aiProviderForPublisher(selection?.publisher ?? "")); setNativeReasoningLevel(""); }} onAccess={(access) => setField("access", access)} onReasoning={(value) => { if (unifiedAction) setAutoPreview(true); setNativeReasoningLevel(value); setEstimate(null); setHasDraftEstimate(false); setScenarioMatrix(null); setSelectedScenarioSourceId(""); }} onApplicationName={(value) => setField("applicationName", value)} onProfessionalProfile={(value) => setField("professionalProfile", value)} />
+        <PersonalAiModelSelection locale={locale} compact={unifiedAction} environment={form.execution} publisher={modelCreator ?? compatibleAiPublisher(form.modelCanonical, form.provider)} modelId={form.modelCanonical} access={form.access} reasoning={nativeReasoningLevel} applicationName={form.applicationName} professionalProfile={form.professionalProfile} onEnvironment={(execution) => { setField("execution", execution); setField("access", execution === "LOCAL" ? "LOCAL_OWNED" : "UNKNOWN"); if (execution === "CLOUD" && form.energyBoundary === "LOCAL_WALL") setField("energyBoundary", null); }} onPublisher={setModelCreator} onModel={(modelId) => { if (form.physicalRefinement) setField("physicalRefinement", { ...form.physicalRefinement, allowReferenceShape: false }); const selection = findAiModelSelection(modelId); setField("modelCanonical", modelId); if (selection) setModelCreator(selection.publisher); setField("provider", aiProviderForPublisher(selection?.publisher ?? "")); setNativeReasoningLevel(""); }} onAccess={(access) => setField("access", access)} onReasoning={(value) => { setAutoPreview(true); setNativeReasoningLevel(value); setEstimate(null); setHasDraftEstimate(false); setScenarioMatrix(null); setSelectedScenarioSourceId(""); }} onApplicationName={(value) => setField("applicationName", value)} onProfessionalProfile={(value) => setField("professionalProfile", value)} />
         {!unifiedAction && fields([[t("Nom de modèle déclaré (facultatif)", "Declared model name (optional)"), form.modelRaw, (v) => setField("modelRaw", v), "text"], [t("Opérateur d’inférence (facultatif)", "Inference operator (optional)"), form.operator, (v) => setField("operator", v), "text"]])}
       </div>
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <div className={unifiedAction ? "sm:col-span-2" : undefined}>{tokenField(unifiedAction ? t("Nombre total de tokens", "Total tokens") : t("Total de tokens période (si ventilation inconnue)", "Period token total (if split unknown)"), "aggregateTotal")}</div>
-        {!unifiedAction && tokenField(t("Tokens d’entrée déclarés", "Declared input tokens"), "inputTotal")}
-        {unifiedAction && <details className="rounded-lg border border-slate-200 p-3 sm:col-span-2"><summary className="cursor-pointer font-semibold">{t("Ventilation des tokens", "Token breakdown")}</summary><div className="mt-3 grid gap-4 sm:grid-cols-2">
-          {tokenField(t("Tokens d’entrée déclarés", "Declared input tokens"), "inputTotal")}
-          {tokenField(t("Total sortie déclaré", "Declared output total"), "outputTotal")}
-          {tokenField(t("Tokens d’entrée non cachés", "Uncached input tokens"), "inputUncached", form.inputTotal, t("% des tokens d’entrée", "% of input tokens"))}
-          {tokenField(t("Cache lu (tokens)", "Cache read (tokens)"), "cacheRead", form.inputTotal, t("% des tokens d’entrée", "% of input tokens"))}
-          {tokenField(t("Cache écrit (tokens)", "Cache write (tokens)"), "cacheWrite", form.inputTotal, t("% des tokens d’entrée", "% of input tokens"))}
-          {tokenField(t("Tokens de sortie visibles", "Visible output tokens"), "outputVisible", form.reasoningRelation === "INCLUDED" ? form.outputTotal : null, t("% des tokens de sortie", "% of output tokens"))}
-          {tokenField(t("Tokens de raisonnement", "Reasoning tokens"), "outputReasoning", form.reasoningRelation === "INCLUDED" ? form.outputTotal : null, t("% des tokens de sortie", "% of output tokens"))}
-        </div></details>}
-        {!unifiedAction && <>{tokenField("Tokens d’entrée non cachés", "inputUncached", form.inputTotal, "% des tokens d’entrée")}{tokenField("Cache lu (tokens)", "cacheRead", form.inputTotal, "% des tokens d’entrée")}{tokenField("Cache écrit (tokens)", "cacheWrite", form.inputTotal, "% des tokens d’entrée")}{tokenField("Tokens de sortie visibles", "outputVisible", form.reasoningRelation === "INCLUDED" ? form.outputTotal : null, "% des tokens de sortie")}{tokenField("Tokens de raisonnement", "outputReasoning", form.reasoningRelation === "INCLUDED" ? form.outputTotal : null, "% des tokens de sortie")}{tokenField("Total sortie déclaré", "outputTotal")}</>}
+        <div className="sm:col-span-2"><TokenAllocationInput locale={locale} sourceKey={editingId} total={nullableNumber(form.aggregateTotal)}
+          value={allocation ?? allocationFromForm(form, Boolean(Object.keys(percentages).length || assumptions.length))}
+          onChange={next => {
+            setPercentages({}); setAssumptions([]); setAllocation(next);
+            setForm(current => ({ ...current, inputTotal: "", cacheRead: "", outputTotal: "",
+              aggregateTotal: current.aggregateTotal || (!allocation && current.inputTotal && current.outputTotal ? String(Number(current.inputTotal) + Number(current.outputTotal)) : "") }));
+            setAutoPreview(true); setError(""); setEstimate(null); setHasDraftEstimate(false); setScenarioMatrix(null); setSelectedScenarioSourceId("");
+          }} /></div>
         {!unifiedAction && fields([[t("Nombre de requêtes déclaré", "Declared request count"), form.requestCount, (v) => setField("requestCount", v)]])}
         {!unifiedAction && <label className="grid gap-1 text-sm text-slate-800 dark:text-slate-100">Relation du raisonnement<select value={form.reasoningRelation} onChange={(e) => setField("reasoningRelation", e.target.value as FormState["reasoningRelation"])} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950"><option value="UNKNOWN">Inconnue</option><option value="INCLUDED">Inclus dans la sortie</option><option value="ADDITIONAL">S’ajoute à la sortie visible</option></select></label>}
       </div>
       {unifiedAction && <PersonalAiRefinementFields value={form.physicalRefinement} locale={locale} onChange={value => setField("physicalRefinement", value)} />}
       <details open={!unifiedAction && advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)} className="mt-5 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-bold text-slate-900 dark:text-slate-100">{t("Données avancées, multimodalité et énergie", "Advanced data, modalities and energy")}</summary>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2"><h3 className="mb-2 font-semibold">{t("Compteurs détaillés facultatifs", "Optional detailed counters")}</h3>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {tokenField(t("Entrée non cachée hors écriture", "Uncached input excluding cache writes"), "inputUncached")}
+              {tokenField(t("Cache écrit", "Cache writes"), "cacheWrite")}
+              {tokenField(t("Sortie visible", "Visible output"), "outputVisible")}
+              {tokenField(t("Raisonnement", "Reasoning"), "outputReasoning")}
+            </div></div>
           <div className="sm:col-span-2"><PersonalAiApiPricingFields locale={locale} value={form.apiPricing} onChange={value => setField("apiPricing", value)} /></div>
           {unifiedAction && fields([[t("Nombre de requêtes déclaré", "Declared request count"), form.requestCount, (v) => setField("requestCount", v)]])}
           {unifiedAction && fields([[t("Nom de modèle déclaré (facultatif)", "Declared model name (optional)"), form.modelRaw, (v) => setField("modelRaw", v), "text"], [t("Opérateur d’inférence (facultatif)", "Inference operator (optional)"), form.operator, (v) => setField("operator", v), "text"]])}
@@ -532,12 +576,12 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
       </details>
       {!unifiedAction && <><p className="mt-4 text-sm text-slate-600 dark:text-slate-100">Une valeur vide reste inconnue; zéro doit être saisi explicitement. Les coûts et forfaits ne sont pas estimés.</p>
       <p className="mt-2 text-xs text-slate-500">Les pourcentages calculent une ventilation hypothétique. Les compteurs absolus restent des valeurs déclarées.</p></>}
-      <div className="mt-5 flex flex-wrap gap-3">{!unifiedAction && <button type="button" onClick={calculate} className="rounded-lg bg-rose-700 px-4 py-2 font-bold text-white hover:bg-rose-800">{locale === "fr" ? "Calculer" : "Calculate"}</button>}{!unifiedAction && isSignedIn && estimate && ((hasDraftEstimate && selectedScenarioSourceId === "draft") || editingId) ? <button type="button" onClick={() => void save()} disabled={busy || !normalized || (!editingId && (!hasDraftEstimate || selectedScenarioSourceId !== "draft"))} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setPercentages({}); setAssumptions([]); setModelCreator(null); resetSimulation(); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700 dark:text-slate-100">Annuler la modification</button> : null}</div>
+      <div className="mt-5 flex flex-wrap gap-3">{!unifiedAction && isSignedIn && estimate && ((hasDraftEstimate && selectedScenarioSourceId === "draft") || editingId) ? <button type="button" onClick={() => void save()} disabled={busy || !normalized || (!editingId && (!hasDraftEstimate || selectedScenarioSourceId !== "draft"))} className="rounded-lg border border-rose-700 px-4 py-2 font-bold text-rose-800 disabled:opacity-50">{busy ? "Enregistrement…" : editingId ? "Enregistrer la modification" : "Enregistrer dans mon espace privé"}</button> : null}{editingId ? <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setAllocation(null); setPercentages({}); setAssumptions([]); setModelCreator(null); resetSimulation(); }} className="rounded-lg border border-slate-300 px-4 py-2 font-bold text-slate-700 dark:text-slate-100">Annuler la modification</button> : null}</div>
       {!unifiedAction && !isSignedIn && isLoaded && estimate ? <p className="mt-3 text-sm text-slate-700 dark:text-slate-100">{t("Le calcul reste anonyme sur cette page.", "Calculations can be made anonymously.")} <a className="font-bold underline" href="/sign-in?redirect_url=%2Freports%3Ftab%3Dempreinte-ia">{t("Connectez-vous pour enregistrer cette déclaration", "Sign in to save this declaration")}</a>.</p> : null}
       {error ? <p role="alert" className="mt-3 text-sm font-semibold text-rose-800">{error}</p> : null}{message ? <p role="status" className="mt-3 text-sm font-semibold text-emerald-800">{message}</p> : null}
     </CmmCard>
 
-    {unifiedAction && !estimate && <AiWorkspaceOutput>
+    {!estimate && <AiWorkspaceOutput>
       <CmmCard as="section" tone="slate" variant="outlined" size="md" className="flex flex-1 flex-col gap-3" ariaLabel={t("Résultats qualifiés", "Qualified results")}>
         <div className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
           <p>{t("Méthode déterminée après saisie", "Method determined after input")}</p>
@@ -546,21 +590,20 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
             <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-sky-500" aria-hidden="true" />CleanMyMap</span>
           </p>
         </div>
-        <PersonalAiImpactFlow totals={null} isFrench={locale === "fr"} pending={!error} />
+        <PersonalAiImpactFlow totals={null} isFrench={locale === "fr"} pending />
         <PersonalAiApiEquivalentCard result={null} locale={locale} />
       </CmmCard>
-      <PersonalAiCollectionImpact position={null} isFrench={locale === "fr"} pending={!error}
+      <PersonalAiCollectionImpact position={null} isFrench={locale === "fr"} pending
         statusLabel={error ? t("Calcul indisponible", "Calculation unavailable") : t("Comparaison illustrative, sans compensation.", "Illustrative comparison, without offsetting.")} />
     </AiWorkspaceOutput>}
     <AiWorkspaceOutput>{estimate ? <CmmCard as="section" tone="slate" variant={unifiedAction ? "outlined" : "glass"} size={unifiedAction ? "md" : "lg"} className={unifiedAction ? "flex flex-1 flex-col gap-3" : undefined} aria-label={t("Résultats qualifiés", "Qualified results")}>
       {!unifiedAction && <><h2 id="personal-ai-results-title" className="text-xl font-black text-slate-950 dark:text-slate-100">{t("Résultats qualifiés", "Qualified results")}</h2>
-      <p className="mt-2 text-sm text-slate-700 dark:text-slate-100">{t("Qualité des données", "Data quality")} : <strong>{estimate.dataQuality}</strong>. {t("Les valeurs NA sont indisponibles, jamais assimilées à zéro.", "NA values are unavailable and are never treated as zero.")}</p></>}
-      {unifiedAction && !hasDraftEstimate && selectedScenarioSourceId === "draft" && <p className="text-sm text-slate-600 dark:text-slate-300">{t("Aperçu provisoire du total déclaré. Complétez la ventilation pour enregistrer.", "Provisional preview of the declared total. Complete the breakdown to save.")}</p>}
-      <PersonalAiResultCards indicators={estimate.scientificTrace.indicators} locale={locale} energyKwh={estimate.physicalTotals.facilityEnergyKwh} carbonKg={estimate.physicalTotals.operationalKgCo2e} waterLiters={estimate.physicalTotals.totalWaterLiters} method={estimate.scientificTrace.method.startsWith("ECOLOGITS") ? "ecologits" : (estimate.scientificTrace.method === "CLEANMYMAP_EQUIVALENCE" || estimate.scientificTrace.method === "CLEANMYMAP_CACHE_HYBRID") ? "cleanmymap" : estimate.scientificTrace.method === "MEASURED" ? "measured" : estimate.scientificTrace.method === "AGGREGATED_MIXED" ? "mixed" : estimate.scientificTrace.method === "UNAVAILABLE" ? "unknown" : "generic"} methodLabel={estimate.scientificTrace.method === "CLEANMYMAP_CACHE_HYBRID" ? "CleanMyMap" : estimate.scientificTrace.method.startsWith("ECOLOGITS") ? (estimate.referenceSensitivity ? t("EcoLogits · sensibilité", "EcoLogits · sensitivity") : "EcoLogits") : estimate.scientificTrace.method.replaceAll("_", " ")} fallbackReason={estimate.referenceSensitivity ? t("Point central géométrique de sensibilités documentées ; bornes dans les détails.", "Geometric sensitivity midpoint; bounds are available in the details.") : estimate.physicalRefinement?.status === "UNAVAILABLE" ? t("Extension CleanMyMap indisponible : vérifiez les compteurs, l’architecture et les consentements.", "CleanMyMap extension unavailable: check counters, architecture and consent.") : estimate.physicalRefinement?.status === "APPLIED" && estimate.physicalRefinement.reasons.length ? t("Extension hypothétique : les limites et la capacité mémoire sont détaillées dans la trace.", "Hypothetical extension: limitations and memory capacity are documented in the trace.") : estimate.scientificTrace.method === "GENERIC_FALLBACK" ? (unifiedAction ? (scenarioMatrix?.cases.find(item => item.usageProfile.id === scenarioProfileId)?.architectures.low ? t("La valeur centrale utilise la référence générique indépendante. Les scénarios d’architecture figurent dans les détails.", "The central value uses the independent generic reference. Architecture scenarios are available in the details.") : t("Architecture ou compteurs de génération insuffisamment documentés.", "Architecture or generation counters are insufficiently documented.")) : estimate.methodologyNotes[0]) : null}/>
+      <p className="mt-2 text-sm text-slate-700 dark:text-slate-100">{t("Qualité des données", "Data quality")} : <strong>{qualityLabel(estimate.dataQuality, locale === "fr")}</strong>. {t("Une valeur indisponible reste distincte de zéro.", "An unavailable value remains distinct from zero.")}</p></>}
+      <PersonalAiResultCards indicators={estimate.scientificTrace.indicators} locale={locale} energyKwh={estimate.physicalTotals.facilityEnergyKwh} carbonKg={estimate.physicalTotals.operationalKgCo2e} waterLiters={estimate.physicalTotals.totalWaterLiters} method={estimate.scientificTrace.method.startsWith("ECOLOGITS") ? "ecologits" : (estimate.scientificTrace.method === "CLEANMYMAP_EQUIVALENCE" || estimate.scientificTrace.method === "CLEANMYMAP_CACHE_HYBRID") ? "cleanmymap" : estimate.scientificTrace.method === "MEASURED" ? "measured" : estimate.scientificTrace.method === "AGGREGATED_MIXED" ? "mixed" : estimate.scientificTrace.method === "UNAVAILABLE" ? "unknown" : "generic"} methodLabel={estimate.scientificTrace.method === "CLEANMYMAP_CACHE_HYBRID" ? "CleanMyMap" : estimate.scientificTrace.method.startsWith("ECOLOGITS") ? (estimate.referenceSensitivity ? t("EcoLogits · sensibilité", "EcoLogits · sensitivity") : "EcoLogits") : estimate.scientificTrace.method === "MEASURED" ? t("Mesure qualifiée", "Qualified measurement") : estimate.scientificTrace.method === "UNAVAILABLE" ? t("Indisponible", "Unavailable") : t("Scénario générique", "Generic scenario")} fallbackReason={estimate.physicalRefinement?.status === "UNAVAILABLE" ? refinementExplanation(estimate.physicalRefinement.reasons[0], locale === "fr") : estimate.referenceSensitivity ? t("Point central géométrique de sensibilités documentées ; bornes dans les détails.", "Geometric sensitivity midpoint; bounds are available in the details.") : estimate.physicalRefinement?.status === "APPLIED" && estimate.physicalRefinement.reasons.length ? t("Extension hypothétique : les limites et la capacité mémoire sont détaillées dans la trace.", "Hypothetical extension: limitations and memory capacity are documented in the trace.") : estimate.scientificTrace.method === "GENERIC_FALLBACK" ? (unifiedAction ? (scenarioMatrix?.cases.find(item => item.usageProfile.id === scenarioProfileId)?.architectures.low ? t("La valeur centrale utilise la référence générique indépendante. Les scénarios d’architecture figurent dans les détails.", "The central value uses the independent generic reference. Architecture scenarios are available in the details.") : t("Architecture ou compteurs de génération insuffisamment documentés.", "Architecture or generation counters are insufficiently documented.")) : null) : null}/>
       <PersonalAiApiEquivalentCard result={apiEquivalent} locale={locale} />
       <details className="mt-4 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-semibold">{locale === "fr" ? "Détails, contributions, comparaison et méthode" : "Details, contributions, comparison and method"}</summary>
       {estimate.referenceSensitivity && <details className="mt-3"><summary className="cursor-pointer font-semibold">{t("Bornes de sensibilité EcoLogits", "EcoLogits sensitivity bounds")}</summary><dl className="mt-2 grid gap-2 text-sm">{([["facilityEnergyKwh", t("Électricité", "Electricity"), "kWh"], ["operationalKgCo2e", t("Carbone opérationnel", "Operational carbon"), "kgCO₂e"], ["totalWaterLiters", t("Eau", "Water"), "L"]] as const).map(([key, label, unit]) => <div key={key}><dt className="font-medium">{label}</dt><dd>{number(estimate.referenceSensitivity!.lower[key] ?? null)} – {number(estimate.referenceSensitivity!.upper[key] ?? null)} {unit}</dd></div>)}</dl></details>}
-      {scenarioMatrix && !unifiedAction ? <PersonalAiScenarioResults matrix={scenarioMatrix} selectedProfileId={scenarioProfileId} onProfileChange={(id) => { if (unifiedAction) { setAutoPreview(true); setEstimate(null); setHasDraftEstimate(false); setScenarioMatrix(null); setSelectedScenarioSourceId(""); } setScenarioProfileId(id); }} isFrench={locale === "fr"} /> : <><dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{[["Énergie IT", estimate.physicalTotals.itEnergyKwh, "kWh"], ["Énergie site", estimate.physicalTotals.facilityEnergyKwh, "kWh"], ["Énergie murale locale", estimate.physicalTotals.localWallEnergyKwh ?? null, "kWh"], ["CO₂e opérationnel", estimate.physicalTotals.operationalKgCo2e, "kgCO₂e"], ["Eau directe", estimate.physicalTotals.directWaterLiters, "L"], ["Eau indirecte", estimate.physicalTotals.indirectWaterLiters, "L"], ["Eau totale", estimate.physicalTotals.totalWaterLiters, "L"], ["ACV partielle", estimate.physicalTotals.partialLcaKgCo2e, "kgCO₂e"]].map(([label, value, unit]) => <div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-600 dark:text-slate-100">{label}</dt><dd className="mt-1 font-bold tabular-nums text-slate-950 dark:text-slate-100">{number(value as number | null)} {unit}</dd></div>)}</dl><FrenchAnnualImpactComparison series={[{ label: { fr: "Cette estimation", en: "This estimate" }, amounts: estimate.educationalComparisonAmounts }]} isFrench={locale === "fr"} /><OpenAiDirectWaterReference estimate={estimate} isFrench={locale === "fr"} /><AiClimateContributionsPanel estimate={estimate} isFrench={locale === "fr"} /><details className="mt-4 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-semibold">{locale === "fr" ? "Hypothèses et méthode de calcul" : "Assumptions and calculation method"}</summary><ScientificTraceDetails isFrench={locale === "fr"} trace={estimate.scientificTrace} /></details></>}
+      {scenarioMatrix && !unifiedAction ? <PersonalAiScenarioResults matrix={scenarioMatrix} selectedProfileId={scenarioProfileId} onProfileChange={(id) => { setAutoPreview(true); setEstimate(null); setHasDraftEstimate(false); setScenarioMatrix(null); setSelectedScenarioSourceId(""); setScenarioProfileId(id); }} isFrench={locale === "fr"} /> : <><dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{[["Énergie IT", estimate.physicalTotals.itEnergyKwh, "kWh"], ["Énergie site", estimate.physicalTotals.facilityEnergyKwh, "kWh"], ["Énergie murale locale", estimate.physicalTotals.localWallEnergyKwh ?? null, "kWh"], ["CO₂e opérationnel", estimate.physicalTotals.operationalKgCo2e, "kgCO₂e"], ["Eau directe", estimate.physicalTotals.directWaterLiters, "L"], ["Eau indirecte", estimate.physicalTotals.indirectWaterLiters, "L"], ["Eau totale", estimate.physicalTotals.totalWaterLiters, "L"], ["ACV partielle", estimate.physicalTotals.partialLcaKgCo2e, "kgCO₂e"]].map(([label, value, unit]) => <div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-3"><dt className="text-xs text-slate-600 dark:text-slate-100">{label}</dt><dd className="mt-1 font-bold tabular-nums text-slate-950 dark:text-slate-100">{number(value as number | null)} {unit}</dd></div>)}</dl><FrenchAnnualImpactComparison series={[{ label: { fr: "Cette estimation", en: "This estimate" }, amounts: estimate.educationalComparisonAmounts }]} isFrench={locale === "fr"} /><OpenAiDirectWaterReference estimate={estimate} isFrench={locale === "fr"} /><AiClimateContributionsPanel estimate={estimate} isFrench={locale === "fr"} /><details className="mt-4 rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-semibold">{locale === "fr" ? "Hypothèses et méthode de calcul" : "Assumptions and calculation method"}</summary><ScientificTraceDetails isFrench={locale === "fr"} trace={estimate.scientificTrace} /></details></>}
       <p className="mt-4 text-sm text-slate-700 dark:text-slate-100">{estimate.methodologyNotes.join(" ")}</p><p className="mt-2 text-xs text-slate-600 dark:text-slate-100">Méthode {estimate.methodologyTrace.version} · facteurs versionnés {estimate.version} · aucune compensation carbone ou hydrique revendiquée.</p>
       <ul aria-label={locale === "fr" ? "Sources scientifiques" : "Scientific sources"} className="mt-3 grid gap-1 text-sm">{estimate.methodologyTrace.sources.map((source) => { let url = false; try { const parsed = new URL(source); url = (parsed.protocol === "http:" || parsed.protocol === "https:") && !/\s/.test(source); } catch { /* Bibliographic citation, not a URL. */ } return <li key={source} className="break-words">{url ? <a className="text-rose-800 underline" href={source} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">{source}</a> : <span>{source}</span>}</li>; })}</ul></details>
     </CmmCard> : null}</AiWorkspaceOutput>
@@ -585,7 +628,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
     {unifiedAction && estimate && hasDraftEstimate && selectedScenarioSourceId === "draft" && scenarioMatrix && <AiWorkspaceActions>
       <PersonalAiPostEstimateActions locale={locale} signedIn={isSignedIn} estimate={estimate}
         draft={{
-          ...toDraft(form, percentages, assumptions), modelReasoningLevel: nativeReasoningLevel || null,
+          ...toDraft(form, percentages, assumptions, allocation), modelReasoningLevel: nativeReasoningLevel || null,
           scenarioSelection: {
             version: "personal-ai-scenario-selection-v1",
             usageProfileId: scenarioMatrix.cases.find(item => item.usageProfile.id === scenarioProfileId)!.usageProfile.id,
@@ -651,7 +694,7 @@ function PersonalAiDeclarationSession({ isSignedIn, isLoaded, userId, locale, sh
                         window.dispatchEvent(new CustomEvent("personal-ai-edit-chat-scenario", { detail: item }));
                       } else {
                         resetSimulation();
-                        setForm(formFromDraft(item.declaration)); setPercentages(item.declaration.tokenPercentages ?? {}); setAssumptions(item.declaration.hypotheticalTokenFields ?? []); setModelCreator(compatibleAiPublisher(item.declaration.modelCanonical, item.declaration.provider)); setEditingId(item.id); setEstimate(item.snapshot); setScenarioMatrix(null);
+                        setForm(formFromDraft(item.declaration)); setAllocation(allocationFromDraft(item.declaration)); setPercentages(item.declaration.tokenPercentages ?? {}); setAssumptions(item.declaration.hypotheticalTokenFields ?? []); setModelCreator(compatibleAiPublisher(item.declaration.modelCanonical, item.declaration.provider)); setEditingId(item.id); setEstimate(item.snapshot); setScenarioMatrix(null);
                         setScenarioProfileId(item.declaration.scenarioSelection?.usageProfileId ?? "U2");
                         setScenarioPue(item.declaration.scenarioSelection ? String(item.declaration.scenarioSelection.pue) : "");
                         setScenarioPueQualification(item.declaration.scenarioSelection?.pueQualification ?? "ASSUMPTION");

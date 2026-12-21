@@ -2,10 +2,12 @@ import { selectPersonalAiReferenceEstimate } from "./personal-ai-reference-selec
 import { describe, expect, it } from "vitest";
 import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
 import { normalizePersonalAiDeclaration, toPersonalAiEstimatorInput, type PersonalAiDeclarationDraft } from "./personal-ai-usage-normalization";
-import { calculatePersonalAiDeclaration, parsePersonalAiDeclaration, parsePersonalAiNormalizedDeclaration, personalAiDeclarationSchema } from "./personal-ai-declaration-http";
+import { calculatePersonalAiDeclaration, calculatePersonalAiDeclarationFromMatrix, parsePersonalAiDeclaration, parsePersonalAiNormalizedDeclaration, personalAiDeclarationSchema } from "./personal-ai-declaration-http";
+import { resolveAiCollectionProjection } from "./ai-collection-projection";
 import { getScientificFactor } from "./scientific-registry";
 import { estimatePersonalAiScenarioMatrix } from "./personal-ai-scenario-estimator";
 import { AI_MODEL_REASONING_CONTROLS, listAiModelSelections } from "./model-catalog";
+import { DEFAULT_API_PRICING } from "./ai-api-equivalent";
 
 function declaration(overrides: Partial<PersonalAiDeclarationDraft> = {}): PersonalAiDeclarationDraft {
   return {
@@ -349,5 +351,71 @@ describe("personal AI declaration normalization", () => {
     const estimate = estimatePersonalAiFootprint(toPersonalAiEstimatorInput(normalized));
     expect(estimate.dataQuality).toBe("DOCUMENTED_MODEL");
     expect(estimate.physicalTotals.itEnergyKwh).toBeGreaterThan(0);
+  });
+});
+
+describe("exclusive allocation across scientific and pricing boundaries", () => {
+  const tokens = declaration().tokens;
+  const allocation = { version: "exclusive-v1", mode: "PERCENT", qualification: "ASSUMPTION",
+    total: 80_000_000_000, processed: 1.5, read: 98, output: 0.5 } as const;
+
+  it("uses the same exclusive counters for the estimator, snapshot and pricing", () => {
+    const parsed = parsePersonalAiDeclaration(declaration({ provider: "OPENAI", modelCanonical: "openai/gpt-4o",
+      tokens, tokenAllocation: allocation, apiPricing: { ...DEFAULT_API_PRICING, operator: "openai" } }));
+    expect(parsed.tokens).toMatchObject({ inputTotal: 79_600_000_000, cacheRead: 78_400_000_000,
+      outputTotal: 400_000_000, logicalTotal: 80_000_000_000, cacheWrite: null });
+    expect(toPersonalAiEstimatorInput(parsed).textUsage).toMatchObject({ inputTokens: 79_600_000_000,
+      cachedTokens: 78_400_000_000, outputTokens: 400_000_000, totalTokens: 80_000_000_000 });
+    expect(parsePersonalAiNormalizedDeclaration(parsed)).toEqual(parsed);
+    const matrix = estimatePersonalAiScenarioMatrix({ input: { ...toPersonalAiEstimatorInput(parsed), pue: 1.15 } });
+    const selected = matrix.cases.find(item => item.usageProfile.id === "U2")!;
+    const saved = parsePersonalAiNormalizedDeclaration({ ...parsed, scenarioSelection: {
+      version: "personal-ai-scenario-selection-v1", usageProfileId: selected.usageProfile.id,
+      usageProfileQualification: selected.usageProfile.qualification, pue: 1.15, pueQualification: "ASSUMPTION",
+      nativeReasoningLevel: null, nativeReasoningQualification: null,
+    } });
+    const snapshot = calculatePersonalAiDeclaration(saved).snapshot;
+    const preview = calculatePersonalAiDeclarationFromMatrix(saved, matrix).snapshot;
+    expect(preview.physicalTotals).toEqual(snapshot.physicalTotals);
+    expect(preview.apiEquivalent).toEqual(snapshot.apiEquivalent);
+    expect(resolveAiCollectionProjection(preview.physicalTotals.operationalKgCo2e))
+      .toEqual(resolveAiCollectionProjection(snapshot.physicalTotals.operationalKgCo2e));
+    expect(snapshot.scientificTrace.tokenAllocation).toEqual({ input: allocation, derived: [] });
+    expect(snapshot.scientificTrace.usage?.aggregation).toMatchObject({ inputTokens: 79_600_000_000,
+      outputTokens: 400_000_000, cachedInputTokens: 78_400_000_000 });
+    expect(snapshot.apiEquivalent).toMatchObject({ status: "ESTIMATED", currency: "USD" });
+    expect(snapshot.apiEquivalent?.assumptions).toContain("HYPOTHETICAL_TOKEN_SPLIT");
+    expect(snapshot.apiEquivalent?.assumptions).toContain("NO_CACHE_WRITE_ASSUMED");
+  });
+
+  it("keeps writes in processed input and reasoning within output, rejecting conflicting details", () => {
+    const tokenAllocation = { version: "exclusive-v1", mode: "TOKENS", qualification: "DECLARED",
+      total: null, processed: 30, read: 60, output: 10 } as const;
+    const value = declaration({ tokenAllocation, tokens: { ...tokens, inputUncached: 20, cacheWrite: 10,
+      outputVisible: 4, outputReasoning: 6, reasoningRelation: "INCLUDED" } });
+    const parsed = parsePersonalAiDeclaration(value);
+    expect(parsed.tokens).toMatchObject({ inputTotal: 90, cacheRead: 60, cacheWrite: 10, outputTotal: 10, logicalTotal: 100 });
+    expect(toPersonalAiEstimatorInput(parsed).textUsage).toMatchObject({ cachedTokens: 60, reasoningTokensIncluded: 6 });
+    expect(parsePersonalAiNormalizedDeclaration(parsed)).toEqual(parsed);
+    expect(() => parsePersonalAiDeclaration({ ...value, tokens: { ...value.tokens, cacheWrite: 11 } })).toThrow();
+    expect(() => parsePersonalAiDeclaration({ ...value, tokens: { ...value.tokens, outputReasoning: 7 } })).toThrow();
+    expect(() => parsePersonalAiDeclaration({ ...value, tokenPercentages: { cacheRead: 50 } })).toThrow();
+    expect(() => parsePersonalAiDeclaration({ ...value, tokenAllocation: { ...tokenAllocation, total: 99 } })).toThrow();
+  });
+
+  it("uses one selected hypothetical profile for total-only energy and API pricing", () => {
+    const parsed = parsePersonalAiDeclaration(declaration({ provider: "OPENAI", modelCanonical: "openai/gpt-4o",
+      tokens: { ...tokens, aggregateTotal: 1_000_000_000 }, apiPricing: { ...DEFAULT_API_PRICING, operator: "openai" },
+      scenarioSelection: { version: "personal-ai-scenario-selection-v1", usageProfileId: "U2",
+        usageProfileQualification: "ASSUMPTION", pue: 1.15, pueQualification: "ASSUMPTION",
+        nativeReasoningLevel: null, nativeReasoningQualification: null } }));
+    const snapshot = calculatePersonalAiDeclaration(parsed).snapshot;
+    const usage = snapshot.scientificTrace.usage?.aggregation;
+    expect(usage?.totalTokens).toBe(1_000_000_000);
+    expect(usage?.qualification).toBe("ASSUMPTION");
+    expect(snapshot.apiEquivalent?.assumptions).toContain("SCENARIO_TOKEN_SPLIT_ASSUMED");
+    expect(snapshot.apiEquivalent?.amount).not.toBeNull();
+    expect(parsed.tokens.inputTotal).toBeNull();
+    expect(parsed.tokens.cacheRead).toBeNull();
   });
 });

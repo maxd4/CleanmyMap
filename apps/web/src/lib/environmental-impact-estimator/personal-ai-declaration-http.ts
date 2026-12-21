@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
+import { estimatePersonalAiFootprint, type PersonalAiFootprintEstimate } from "./personal-ai-estimator";
 import { estimatePersonalAiScenarioMatrix, type PersonalAiScenarioMatrix } from "./personal-ai-scenario-estimator";
 import { AI_MODEL_REASONING_CONTROLS, findAiModelSelection } from "./model-catalog";
 import {
@@ -10,7 +10,7 @@ import {
 } from "./personal-ai-usage-normalization";
 import { getScientificFactor, resolveElectricityFactorForRegion, resolveIndirectWaterFactorForRegion } from "./scientific-registry";
 import { apiPricingSchema } from "./ai-api-pricing-schema";
-import { calculateApiEquivalent } from "./ai-api-equivalent";
+import { calculateApiEquivalent, calculateApiEquivalentForProfile } from "./ai-api-equivalent";
 import { applyPersonalAiPhysicalRefinement } from "./personal-ai-method-convergence";
 import { selectPersonalAiReferenceEstimate } from "./personal-ai-reference-selection";
 
@@ -42,6 +42,9 @@ export const personalAiDeclarationSchema = z.object({
   inferenceRegion: nullableLabel(7),
   access: z.enum(["API", "SUBSCRIPTION", "LOCAL_OWNED", "UNKNOWN"]),
   requestCount: nullableCount,
+  tokenAllocation: z.object({ version: z.literal("exclusive-v1"), mode: z.enum(["PERCENT", "TOKENS"]),
+    qualification: z.enum(["DECLARED", "ASSUMPTION"]),
+    total: nullableCount, processed: nullableMeasure, read: nullableMeasure, output: nullableMeasure }).strict().optional(),
   tokens: z.object({
     aggregateTotal: nullableCount.optional(),
     inputTotal: nullableCount,
@@ -133,6 +136,13 @@ export function parsePersonalAiNormalizedDeclaration(payload: unknown): StoredPe
   return parsePersonalAiDeclaration(declaration);
 }
 
+function attachTokenAllocation(estimate: PersonalAiFootprintEstimate, payload: StoredPersonalAiDeclaration): PersonalAiFootprintEstimate {
+  const input = payload.tokenAllocation;
+  if (!input) return estimate;
+  const derived = (["total", "processed", "read", "output"] as const).filter(key => input[key] === null);
+  return { ...estimate, scientificTrace: { ...estimate.scientificTrace, tokenAllocation: { input, derived } } };
+}
+
 export function calculatePersonalAiDeclaration(payload: StoredPersonalAiDeclaration) {
   const input = toPersonalAiEstimatorInput(payload);
   const selection = payload.scenarioSelection;
@@ -159,7 +169,7 @@ export function calculatePersonalAiDeclaration(payload: StoredPersonalAiDeclarat
   } else {
     estimate = estimatePersonalAiFootprint(input);
   }
-  estimate = applyPersonalAiPhysicalRefinement(estimate, payload);
+  estimate = attachTokenAllocation(applyPersonalAiPhysicalRefinement(estimate, payload), payload);
   const factorVersion = getAppliedFactorVersion(estimate, payload.inferenceRegion);
   return {
     methodologyVersion: estimate.version,
@@ -178,11 +188,11 @@ export function calculatePersonalAiDeclarationFromMatrix(payload: StoredPersonal
     || selection.nativeReasoningQualification !== (matrix.nativeReasoningSetting?.qualification ?? null)) {
     throw new PersonalAiDeclarationInputError();
   }
-  const estimate = applyPersonalAiPhysicalRefinement(selectPersonalAiReferenceEstimate(selected.results), payload);
+  const estimate = attachTokenAllocation(applyPersonalAiPhysicalRefinement(selectPersonalAiReferenceEstimate(selected.results), payload), payload);
   return {
     methodologyVersion: estimate.version,
     factorVersion: getAppliedFactorVersion(estimate, payload.inferenceRegion),
-    snapshot: payload.apiPricing ? { ...estimate, apiEquivalent: calculateApiEquivalent(payload) } : estimate,
+    snapshot: payload.apiPricing ? { ...estimate, apiEquivalent: calculateApiEquivalentForProfile(payload, selected.usageProfile.profiles) } : estimate,
   };
 }
 

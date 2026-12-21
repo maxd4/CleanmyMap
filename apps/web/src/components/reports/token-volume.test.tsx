@@ -3,7 +3,7 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
-import { TokenVolumeInput } from "./token-volume-input";
+import { emptyTokenAllocationEntry, TokenAllocationInput, TokenVolumeInput } from "./token-volume-input";
 import { formatTokenVolume, parseTokenVolume, readableTokenUnit } from "./token-volume";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -57,5 +57,38 @@ describe("token volume input", () => {
   it("formats values with an exact human readable unit", () => {
     expect(readableTokenUnit(0)).toBe("TOKENS");
     expect(formatTokenVolume(1_234_500, "THOUSANDS")).toBe("1234.5");
+  });
+
+  it("switches the common mode without losing the exclusive split or its qualification", async () => {
+    let latest = emptyTokenAllocationEntry();
+    function Harness() {
+      const [value, setValue] = useState({ ...latest, percent: { processed: "1.5", read: "98", output: "" } });
+      return <TokenAllocationInput value={value} total={1_000_000_000} sourceKey={null} locale="en"
+        onChange={next => { latest = next; setValue(next); }} />;
+    }
+    host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+    await act(async () => root!.render(<Harness />));
+    expect(host.textContent).toContain("980,000,000");
+    const mode = host.querySelector("select")!;
+    const changeMode = async (value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(mode, value);
+        mode.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    };
+    await changeMode("TOKENS");
+    expect(latest).toMatchObject({ mode: "TOKENS", qualification: "ASSUMPTION",
+      tokens: { processed: "15000000", read: "980000000", output: "5000000" } });
+    await changeMode("PERCENT");
+    expect(latest.percent).toEqual({ processed: "1.5", read: "98", output: "" });
+    expect(host.textContent).toContain("Output, including reasoning");
+  });
+
+  it("retains contradictory percentage input and does not display a resolved split", async () => {
+    host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+    const value = { ...emptyTokenAllocationEntry(), percent: { processed: "50", read: "60", output: "" } };
+    await act(async () => root!.render(<TokenAllocationInput value={value} total={100} sourceKey={null} locale="fr" onChange={() => {}} />));
+    expect([...host.querySelectorAll("input")].map(input => input.value)).toEqual(["50", "60", ""]);
+    expect(host.textContent).not.toContain("Ventilation en tokens");
   });
 });
