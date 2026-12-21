@@ -1,7 +1,7 @@
-import { getScientificFactor } from "./scientific-registry";
+import { getScientificFactor, resolveElectricityFactorForRegion, resolveIndirectWaterFactorForRegion, type ScientificFactorRegion } from "./scientific-registry";
 import { projectCacheEnergy } from "./cleanmymap-cache-energy";
 import { tokenCount } from "./cleanmymap-token-split";
-export type CacheRegion = "FR" | "US" | "UNKNOWN";
+export type CacheRegion = ScientificFactorRegion;
 export type CacheInfrastructure = { region: CacheRegion; pue: number | null; wue: number | null };
 export function projectRegionalCacheEnergy(gpuJ: number, serverJ: number, infra: CacheInfrastructure) {
   const e = projectCacheEnergy(gpuJ, serverJ, infra.pue);
@@ -11,7 +11,8 @@ function regionalImpacts(it: number | null, facility: number | null, infra: Cach
   if (infra.wue !== null && (!Number.isFinite(infra.wue) || infra.wue < 0)) throw new Error("INVALID_WUE");
   const fr = getScientificFactor("electricity-fr-rte-consumption-2025", "2025.1");
   const us = getScientificFactor("electricity-us-egrid-2024", "2024.1");
-  const water = getScientificFactor("water-indirect-datacenter-us-2024", "2024.1");
+  const grid = resolveElectricityFactorForRegion(infra.region);
+  const water = resolveIndirectWaterFactorForRegion(infra.region);
   const product = (a: number | null, b: number | null) => {
     if (a === null || b === null) return null;
     const value = a * b;
@@ -21,9 +22,9 @@ function regionalImpacts(it: number | null, facility: number | null, infra: Cach
   const franceKgCo2e = product(facility, fr.value);
   const usaKgCo2e = product(facility, us.value);
   return { franceKgCo2e, usaKgCo2e,
-    operationalKgCo2e: infra.region === "FR" ? franceKgCo2e : infra.region === "US" ? usaKgCo2e : null,
-    directWaterLiters: product(it, infra.wue), indirectWaterLiters: infra.region === "US" ? product(facility, water.value) : null,
-    factors: [fr, us, ...(infra.region === "US" ? [water] : [])].map(f => ({ id: f.id, version: f.version })) };
+    operationalKgCo2e: product(facility, grid?.value ?? null),
+    directWaterLiters: product(it, infra.wue), indirectWaterLiters: product(facility, water?.value ?? null),
+    factors: [...new Map([fr, us, grid, water].filter(f => f !== null).map(f => [f.id, { id: f.id, version: f.version }])).values()] };
 }
 /** Historical uniform reference, not a result of the cache model. */
 export function estimateUnsplitTokens(total: number, level: "low" | "central" | "high", infra: CacheInfrastructure) {

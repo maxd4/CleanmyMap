@@ -1,10 +1,11 @@
 import type { AiModelArchitectureScenario } from "./model-catalog";
 import type { EcologitsImpactsResult } from "./ecologits-adapter";
-import { getScientificFactor, resolveElectricityFactorForRegion, type EnvironmentalDataQualityDiagnostic } from "./scientific-registry";
+import { getScientificFactor, resolveElectricityFactorForRegion, resolveIndirectWaterFactorForRegion, type EnvironmentalDataQualityDiagnostic } from "./scientific-registry";
 import type { AccountingRegion, AiFootprintScientificTrace, EnergyScenario, PersonalAiFootprintEstimate, PersonalAiFootprintInput } from "./personal-ai-estimator.types";
 
 const TRACE_FACTOR_INDICATORS: Readonly<Record<string, readonly string[]>> = {
   generic_fallback_it_energy_kwh_per_million_tokens: ["itEnergyKwh", "facilityEnergyKwh"],
+  deployment_latency_assumption: ["itEnergyKwh", "facilityEnergyKwh", "operationalKgCo2e", "directWaterLiters", "indirectWaterLiters", "totalWaterLiters", "embodiedKgCo2e", "partialLcaKgCo2e"],
   partial_lca_overhead_fraction: ["partialLcaKgCo2e"],
   operational_grid_gwp_kgco2e_per_kwh: ["operationalKgCo2e", "partialLcaKgCo2e"],
   operational_grid_gwp: ["operationalKgCo2e", "partialLcaKgCo2e"],
@@ -72,8 +73,9 @@ export function buildTraceFactors(params: {
   };
   if (ecologitsCalculationTrace) {
     for (const factor of ecologitsCalculationTrace.factors) {
-      const sourceFactor = findTraceFactorRecord(factor.id);
-      factors.push({ ...factor, sourceUrls: sourceFactor?.sourceUrls.length ? sourceFactor.sourceUrls : [factor.source], proofStatus: factor.id === "declared-datacenter-wue" ? "DECLARED" : sourceFactor?.proofStatus ?? (factor.value === null ? "NA" : "DERIVED"), appliedToIndicators: [] });
+      const sourceFactor = findTraceFactorRecord(factor.id) ?? [resolveElectricityFactorForRegion(region), resolveIndirectWaterFactorForRegion(region)]
+        .find(record => record?.id === factor.id);
+      factors.push({ ...factor, sourceUrls: sourceFactor?.sourceUrls.length ? sourceFactor.sourceUrls : [factor.source], proofStatus: factor.id === "declared-datacenter-wue" ? "DECLARED" : factor.role === "deployment_latency_assumption" ? "ASSUMPTION" : sourceFactor?.proofStatus ?? (factor.value === null ? "NA" : "DERIVED"), appliedToIndicators: [] });
     }
   } else {
     if (method === "GENERIC_FALLBACK" && activityCount !== null) {
@@ -82,8 +84,13 @@ export function buildTraceFactors(params: {
       addFactor("ai-partial-lca-overhead-v1", "partial_lca_overhead_fraction", 0.30);
     }
     const gridFactor = resolveElectricityFactorForRegion(region, input.electricityFactorId);
-    if (gridFactor) addFactor(gridFactor.id, "operational_grid_gwp_kgco2e_per_kwh");
-    if (region === "US") addFactor("water-indirect-datacenter-us-2024", "indirect_grid_water_l_per_kwh");
+    const addResolved = (record: NonNullable<ReturnType<typeof resolveElectricityFactorForRegion>>, role: string) => {
+      factors.push({ id: record.id, version: record.version, value: record.value, unit: record.unit, source: record.source,
+        sourceUrls: record.sourceUrls, proofStatus: record.proofStatus, role, appliedToIndicators: [] });
+    };
+    if (gridFactor) addResolved(gridFactor, "operational_grid_gwp_kgco2e_per_kwh");
+    const waterFactor = resolveIndirectWaterFactorForRegion(region);
+    if (waterFactor) addResolved(waterFactor, "indirect_grid_water_l_per_kwh");
     if (typeof input.datacenterWue === "number") factors.push({ id: "declared-datacenter-wue", version: "input-v1", value: input.datacenterWue, unit: "L/kWh_IT", source: "Entrée de simulation", sourceUrls: [], proofStatus: "DECLARED", role: "direct_site_water_l_per_kwh_it", appliedToIndicators: [] });
   }
   return qualifyAppliedFactors(factors, totals);

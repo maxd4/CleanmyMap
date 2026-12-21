@@ -6,12 +6,27 @@ import {
   getScientificFactor,
   listScientificFactors,
   resolveElectricityFactorForRegion,
+  resolveIndirectWaterFactorForRegion,
   SCIENTIFIC_FACTOR_REGISTRY,
   type ScientificFactorRecord,
 } from "./scientific-registry";
 import { IMPACT_PROXY_CONFIG } from "@/lib/gamification/progression/impact-proxy-config";
+import { electricityMixes } from "@ecologits/ecologits.js";
 
 describe("scientific-registry", () => {
+  it("resolves country-specific EcoLogits factors without accepting world-default water", () => {
+    const germany = electricityMixes.findElectricityMix("DEU")!;
+    expect(resolveElectricityFactorForRegion("DE")).toMatchObject({ value: germany.gwp, scope: "electricity_usage_gwp", proofStatus: "PROXY" });
+    expect(resolveIndirectWaterFactorForRegion("DE")).toMatchObject({ value: germany.wue, scope: "indirect_water" });
+    expect(resolveElectricityFactorForRegion("AO")?.value).toBeGreaterThan(0);
+    expect(resolveIndirectWaterFactorForRegion("AO")).toBeNull();
+    for (const region of ["UNKNOWN", "GLOBAL", "WOR", "ZZ", "de", null]) {
+      expect(resolveElectricityFactorForRegion(region)).toBeNull();
+      expect(resolveIndirectWaterFactorForRegion(region)).toBeNull();
+    }
+    expect(resolveElectricityFactorForRegion("DE", "electricity-us-egrid-2024")).toBeNull();
+    expect(resolveIndirectWaterFactorForRegion("US")?.id).toBe("water-indirect-datacenter-us-2024");
+  });
   it("contient des facteurs uniques et valides dans le registre canonique", () => {
     expect(SCIENTIFIC_FACTOR_REGISTRY.length).toBeGreaterThanOrEqual(10);
 

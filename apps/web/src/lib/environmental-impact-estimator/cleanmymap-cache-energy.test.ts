@@ -234,4 +234,18 @@ describe("cache-aware GH200 hybrid equations 13–22", () => {
   it("retains the unrelated historical unsplit scenario proxy", () => {
     expect(estimateUnsplitTokens(1e9, "central", { region: "FR", pue: 1.15, wue: null }).facilityEnergyKwh).toBeCloseTo(345);
   });
+
+  it("keeps independent regional quantities and rejects invalid infrastructure", () => {
+    const partial = projectRegionalCacheEnergy(3_600_000, 0, { region: "AO", pue: 1, wue: 0 });
+    expect(partial.operationalKgCo2e).toBeGreaterThan(0);
+    expect(partial.directWaterLiters).toBe(0);
+    expect(partial.indirectWaterLiters).toBeNull();
+    const missingPue = estimateUnsplitTokens(1_000, "low", { region: "DE", pue: null, wue: null });
+    expect(missingPue.itEnergyKwh).toBeGreaterThan(0);
+    expect(missingPue.facilityEnergyKwh).toBeNull();
+    expect(missingPue.operationalKgCo2e).toBeNull();
+    expect(missingPue.indirectWaterLiters).toBeNull();
+    expect(() => estimateUnsplitTokens(1, "high", { region: "DE", pue: 0, wue: null })).toThrow("INVALID_PUE");
+    expect(() => projectRegionalCacheEnergy(1, 0, { region: "DE", pue: 1, wue: -1 })).toThrow("INVALID_WUE");
+  });
 });

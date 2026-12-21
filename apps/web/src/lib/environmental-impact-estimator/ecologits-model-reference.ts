@@ -1,4 +1,4 @@
-import { ECOLOGITS_VERSION, isParametersMoE, isRangeValue, models } from "@ecologits/ecologits.js";
+import { ECOLOGITS_GIT_SHA, ECOLOGITS_VERSION, isParametersMoE, isRangeValue, models } from "@ecologits/ecologits.js";
 import reception from "./ecologits-reception.json";
 import type { AiModelArchitecture, AiModelRecord } from "./model-catalog";
 import type { ScientificConfidenceLevel } from "./scientific-registry";
@@ -45,6 +45,22 @@ export type EcologitsReferenceIdentity = {
   readonly name: string;
   readonly exactVersion?: boolean;
 };
+
+/** Use upstream deployment estimates only for an explicitly matching operator and model. */
+export function resolveEcologitsDeployment(identity: EcologitsReferenceIdentity | undefined, operator: string | null | undefined) {
+  if (!identity?.exactVersion || !operator) return null;
+  const operators: Readonly<Record<string, string>> = { openai: "openai", anthropic: "anthropic", mistral: "mistralai",
+    mistralai: "mistralai", google: "google_genai", google_genai: "google_genai", cohere: "cohere", huggingface_hub: "huggingface_hub" };
+  if (operators[operator.trim().toLowerCase()] !== identity.provider) return null;
+  const model = models.findModel(identity.provider, identity.name);
+  const deployment = model?.deployment;
+  if (!model || !deployment) return null;
+  const tps = typeof deployment.tps === "number" && Number.isFinite(deployment.tps) && deployment.tps > 0 ? deployment.tps : null;
+  const ttft = typeof deployment.ttft === "number" && Number.isFinite(deployment.ttft) && deployment.ttft >= 0 ? deployment.ttft : null;
+  if (tps === null && ttft === null) return null;
+  return { tps, ttft, id: `ecologits-deployment-${identity.provider}-${identity.name}`,
+    version: `core-${ECOLOGITS_VERSION}`, source: `https://github.com/mlco2/ecologits/blob/${ECOLOGITS_GIT_SHA}/ecologits/data/models.json` };
+}
 
 function valueDescription(value: number | { min: number; max: number }): string {
   return typeof value === "number" ? `${value}B` : `${value.min}–${value.max}B`;

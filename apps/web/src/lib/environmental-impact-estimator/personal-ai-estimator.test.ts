@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { estimatePersonalAiFootprint } from "./personal-ai-estimator";
+import { AI_MODEL_ARCHITECTURE_REFERENCES } from "./model-catalog";
+import { resolveElectricityFactorForRegion, resolveIndirectWaterFactorForRegion } from "./scientific-registry";
+import { projectRegionalCacheEnergy } from "./cleanmymap-cache-regional";
+import { computeRegionalPhysicalTotals } from "./personal-ai-estimator";
+import { resolveEcologitsDeployment } from "./ecologits-model-reference";
 
 function expectTraceFactorIndicatorConsistency(trace: ReturnType<typeof estimatePersonalAiFootprint>["scientificTrace"]) {
   for (const factor of trace.factors) {
@@ -16,6 +21,55 @@ function expectTraceFactorIndicatorConsistency(trace: ReturnType<typeof estimate
 }
 
 describe("personal-ai-estimator", () => {
+  it.each(AI_MODEL_ARCHITECTURE_REFERENCES.slice(0, 50).map(reference => [reference.id, reference.evidence] as const))(
+    "requalifies physical geography for catalogue reference %s", (modelId, evidence) => {
+      const result = estimatePersonalAiFootprint({ modelId, region: "DE", pue: 1.15,
+        textUsage: { inputTokens: 1_000, outputTokens: 100, granularity: "PER_REQUEST" }, requestCount: 1 });
+      const grid = resolveElectricityFactorForRegion("DE")!;
+      const water = resolveIndirectWaterFactorForRegion("DE")!;
+      expect(result.region).toBe("DE");
+      expect(result.physicalTotals.operationalKgCo2e).toBeCloseTo(result.physicalTotals.facilityEnergyKwh! * grid.value!, 5);
+      expect(result.physicalTotals.indirectWaterLiters).toBeCloseTo(result.physicalTotals.facilityEnergyKwh! * water.value!, 5);
+      expect(result.physicalTotals.directWaterLiters).toBeNull();
+      expect(result.physicalTotals.totalWaterLiters).toBeNull();
+      if (evidence === "SELECTION_ONLY") expect(result.scientificTrace.architecture.activeParametersBillion).toBeNull();
+      expectTraceFactorIndicatorConsistency(result.scientificTrace);
+    });
+
+  it("uses the same regional factors for the hybrid and measured energy projections", () => {
+    const hybrid = projectRegionalCacheEnergy(3_600_000, 0, { region: "DE", pue: 1.2, wue: 0.4 });
+    const measured = computeRegionalPhysicalTotals({ itEnergyKwhRaw: 1, pue: 1.2, region: "DE", datacenterWue: 0.4,
+      includeCloudPartialLca: false, recordRegionalWaterGapNote: true, notes: [] });
+    expect(hybrid.operationalKgCo2e).toBeCloseTo(measured.totals.operationalKgCo2e!, 5);
+    expect(hybrid.indirectWaterLiters).toBeCloseTo(measured.totals.indirectWaterLiters!, 5);
+    expect(hybrid.directWaterLiters).toBe(measured.totals.directWaterLiters);
+    const partial = estimatePersonalAiFootprint({ measuredEnergyKwh: 1, region: "AO", datacenterWue: 0 });
+    expect(partial.physicalTotals.operationalKgCo2e).toBeGreaterThan(0);
+    expect(partial.physicalTotals.directWaterLiters).toBe(0);
+    expect(partial.physicalTotals.indirectWaterLiters).toBeNull();
+    expect(partial.physicalTotals.totalWaterLiters).toBeNull();
+  });
+  it("uses documented deployment assumptions only for the matching operator and respects explicit measurements", () => {
+    const identity = { provider: "openai", name: "gpt-5.4", exactVersion: true };
+    expect(resolveEcologitsDeployment(identity, "openai")).toMatchObject({ tps: 43.5, ttft: 1.17 });
+    expect(resolveEcologitsDeployment(identity, "aws_bedrock")).toBeNull();
+    expect(resolveEcologitsDeployment({ ...identity, exactVersion: false }, "openai")).toBeNull();
+    const input = { modelId: "openai/gpt-5.4", hosterOperator: "openai", region: "DE",
+      textUsage: { inputTokens: 100, outputTokens: 50, granularity: "PER_REQUEST" as const }, requestCount: 1 };
+    const assumed = estimatePersonalAiFootprint(input);
+    expect(assumed.scientificTrace.infrastructure).toMatchObject({ tokensPerSecond: 43.5, timeToFirstTokenSeconds: 1.17 });
+    expect(assumed.scientificTrace.factors.some(f => f.role === "deployment_latency_assumption" && f.proofStatus === "ASSUMPTION")).toBe(true);
+    const measured = estimatePersonalAiFootprint({ ...input, measuredDurationSeconds: 4 });
+    expect(measured.scientificTrace.factors.some(f => f.role === "deployment_latency_assumption")).toBe(false);
+    const explicit = estimatePersonalAiFootprint({ ...input, tps: 10, ttftSeconds: 0.5 });
+    expect(explicit.scientificTrace.infrastructure).toMatchObject({ tokensPerSecond: 10, timeToFirstTokenSeconds: 0.5 });
+    expect(explicit.scientificTrace.factors.some(f => f.role === "deployment_latency_assumption")).toBe(false);
+    const unknown = estimatePersonalAiFootprint({ ...input, region: "UNKNOWN" });
+    expect(unknown.physicalTotals.operationalKgCo2e).toBeNull();
+    expect(unknown.physicalTotals.indirectWaterLiters).toBeNull();
+    const other = estimatePersonalAiFootprint({ ...input, hosterOperator: "aws_bedrock" });
+    expect(other.scientificTrace.factors.some(f => f.role === "deployment_latency_assumption")).toBe(false);
+  });
   it("keeps unrounded comparison inputs separate from physical output values", () => {
     const result = estimatePersonalAiFootprint({ measuredEnergyKwh: 12_345.6789123, pue: 1.1371, region: "US" });
 
@@ -113,13 +167,9 @@ describe("personal-ai-estimator", () => {
     expect(result.physicalTotals.facilityEnergyKwh).toBe(3.45);
     // Carbone français RTE : 3.45 * 0.0217 = 0.074865 kgCO2e
     expect(result.physicalTotals.operationalKgCo2e).toBe(0.074865);
-    // Eau indirecte : null car facteur LBNL non exportable arbitrairement
-    expect(result.physicalTotals.indirectWaterLiters).toBeNull();
-    expect(
-      result.methodologyNotes.some((note) =>
-        note.includes("Eau indirecte non calculée pour la région FR"),
-      ),
-    ).toBe(true);
+    // Eau indirecte du mix français EcoLogits, sans facteur LBNL américain.
+    expect(result.physicalTotals.indirectWaterLiters).toBe(12.674265);
+    expect(result.scientificTrace.factors.map(f => f.id)).toContain("ecologits-electricity-fra-wue");
   });
 
   it("ne propage aucun coefficient américain si la région est UNKNOWN", () => {
@@ -583,9 +633,7 @@ describe("personal-ai-estimator trace fidelity", () => {
     expect(frResult.antiDoubleCountingCompliance.verifiedRules).toContain(
       "NO_IT_FACILITY_DOUBLE_COUNT",
     );
-    expect(frResult.antiDoubleCountingCompliance.notApplicableRules).toContain(
-      "NO_WATER_DOUBLE_COUNT",
-    );
+    expect(frResult.antiDoubleCountingCompliance.verifiedRules).toContain("NO_WATER_DOUBLE_COUNT");
     expect(frResult.antiDoubleCountingCompliance.unverifiableLimits).toContain(
       "NO_CROSS_SCOPE_DOUBLE_COUNT",
     );

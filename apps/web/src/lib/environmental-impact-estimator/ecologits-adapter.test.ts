@@ -7,6 +7,15 @@ import {
 import { requireAiModel } from "./model-catalog";
 
 describe("ecologits-adapter", () => {
+  it("keeps water and carbon independently available when a selected carbon factor is incompatible", () => {
+    const result = computeEcologitsCompatibleImpacts({ model: requireAiModel("meta-llama/llama-3.1-70b-instruct"),
+      outputTokens: 2_000, usageGranularity: "PER_REQUEST", region: "US", electricityFactorId: "electricity-fr-rte-2024", datacenterWue: 0.5 });
+    expect(result.operationalGwpKgCo2e).toBeNull();
+    expect(result.directWaterLiters).toBeGreaterThan(0);
+    expect(result.indirectWaterLiters).toBeGreaterThan(0);
+    expect(result.totalWaterLiters).toBeCloseTo(result.directWaterLiters! + result.indirectWaterLiters!, 5);
+    expect(result.calculationTrace?.factors.some(f => f.id === "electricity-fr-rte-2024")).toBe(false);
+  });
   it("expose les métadonnées de la version officielle installée", () => {
     expect(ECOLOGITS_METADATA.packageName).toBe("@ecologits/ecologits.js");
     expect(ECOLOGITS_METADATA.version).toBe("3.1.0");
@@ -69,7 +78,7 @@ describe("ecologits-adapter", () => {
     expect(resultWithoutDirectWue.indirectWaterLiters).toBeGreaterThan(0);
     expect(resultWithoutDirectWue.totalWaterLiters).toBeNull();
 
-    // En région FR avec datacenterWue, indirectWaterLiters est null et totalWaterLiters DOIT rester null
+    // Le mix français EcoLogits fournit une eau indirecte distincte du WUE sur site.
     const resultFrWithDirectWue = computeEcologitsCompatibleImpacts({
       model: llama70b,
       outputTokens: 2_000,
@@ -79,8 +88,8 @@ describe("ecologits-adapter", () => {
       datacenterWue: 0.5,
     });
     expect(resultFrWithDirectWue.directWaterLiters).toBeGreaterThan(0);
-    expect(resultFrWithDirectWue.indirectWaterLiters).toBeNull();
-    expect(resultFrWithDirectWue.totalWaterLiters).toBeNull();
+    expect(resultFrWithDirectWue.indirectWaterLiters).toBeGreaterThan(0);
+    expect(resultFrWithDirectWue.totalWaterLiters).toBeCloseTo(resultFrWithDirectWue.directWaterLiters! + resultFrWithDirectWue.indirectWaterLiters!, 5);
   });
 
   it("refuse la conformité EcoLogits pour une granularité absente ou un agrégat multi-requêtes", () => {

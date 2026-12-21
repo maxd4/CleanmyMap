@@ -340,7 +340,7 @@ export function normalizePersonalAiDeclaration(draft: PersonalAiDeclarationDraft
 export function toPersonalAiEstimatorInput(declaration: PersonalAiNormalizedDeclaration): PersonalAiFootprintInput {
   const knownModel = declaration.modelCanonical ? findAiModel(declaration.modelCanonical) : null;
   const referenceModel = declaration.modelCanonical ? findAiModelArchitectureReference(declaration.modelCanonical) : null;
-  const region = declaration.inferenceRegion === "FR" || declaration.inferenceRegion === "US" ? declaration.inferenceRegion : "UNKNOWN";
+  const region = declaration.inferenceRegion ?? "UNKNOWN";
   const perRequest = declaration.granularity === "PER_REQUEST" && (declaration.requestCount === null || declaration.requestCount === 1);
   const hasMeasuredEnergy = declaration.energy.kwh !== null && declaration.energy.boundary !== null && declaration.energy.evidence !== null;
   return {

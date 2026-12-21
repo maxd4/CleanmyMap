@@ -12,8 +12,8 @@ import {
 } from "@ecologits/ecologits.js";
 import ecologitsPackage from "@ecologits/ecologits.js/package.json" with { type: "json" };
 import {
-  getScientificFactor,
   resolveElectricityFactorForRegion,
+  resolveIndirectWaterFactorForRegion,
   type EnvironmentalDataQualityDiagnostic,
   type ScientificFactorRegion,
 } from "./scientific-registry";
@@ -175,6 +175,7 @@ function round12(val: number): number {
 }
 
 export type EcologitsComputationParams = {
+  deploymentReference?: { id: string; version: string; source: string; tps: number | null; ttft: number | null };
   /** Modèle du catalogue ou null */
   model?: AiModelRecord | null;
   /** Source-qualified architecture scenario. The official EcoLogits DAG remains the only physical engine. */
@@ -500,7 +501,7 @@ function appendRequestMethodologyNotes(params: EcologitsComputationParams, activ
 
 function buildEcologitsFactorTrace(params: {
   electricityFactor: ReturnType<typeof resolveElectricityFactorForRegion>;
-  usWaterFactor: ReturnType<typeof getScientificFactor> | null;
+  usWaterFactor: ReturnType<typeof resolveIndirectWaterFactorForRegion>;
   hasDirectWue: boolean;
   datacenterWue: number | null | undefined;
 }): NonNullable<EcologitsImpactsResult["calculationTrace"]>["factors"] {
@@ -547,8 +548,7 @@ export function computeEcologitsCompatibleImpacts(
     typeof electricityFactor.value === "number" &&
     Number.isFinite(electricityFactor.value) &&
     electricityFactor.value >= 0;
-  const usWaterFactor =
-    params.region === "US" ? getScientificFactor("water-indirect-datacenter-us-2024") : null;
+  const usWaterFactor = resolveIndirectWaterFactorForRegion(params.region);
   const hasIndirectWaterFactor =
     usWaterFactor !== null &&
     typeof usWaterFactor.value === "number" &&
@@ -608,7 +608,7 @@ export function computeEcologitsCompatibleImpacts(
 
   if (!hasIndirectWaterFactor && params.region && params.region !== "UNKNOWN") {
     notes.push(
-      `Eau indirecte non calculée pour la région '${params.region}' : aucun facteur d'eau de réseau certifié équivalent à LBNL n'est branché.`,
+      `Eau indirecte non calculée pour la région '${params.region}' : aucun facteur hydrique régional compatible.`,
     );
   }
 
@@ -620,7 +620,9 @@ export function computeEcologitsCompatibleImpacts(
 
   const diagnostic: EnvironmentalDataQualityDiagnostic = !hasElectricityFactor ? "NOT_CALCULABLE"
     : params.architectureQualification && params.architectureQualification !== "EXTERNAL_DOCUMENTED" ? "PROXY_SCENARIO" : "DOCUMENTED_MODEL";
-  const factorTrace = buildEcologitsFactorTrace({ electricityFactor, usWaterFactor, hasDirectWue, datacenterWue: params.datacenterWue });
+  const factorTrace = [...buildEcologitsFactorTrace({ electricityFactor, usWaterFactor, hasDirectWue, datacenterWue: params.datacenterWue }),
+    ...(params.deploymentReference ? [{ id: params.deploymentReference.id, version: params.deploymentReference.version,
+      value: null, unit: "deployment", source: params.deploymentReference.source, role: "deployment_latency_assumption" }] : [])];
 
   return {
     isEcologitsCompliant: true,

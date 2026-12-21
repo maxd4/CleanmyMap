@@ -212,7 +212,7 @@ describe("personal AI declaration normalization", () => {
     expect(personalAiDeclarationSchema.safeParse({ ...base, impacts: { operationalKgCo2e: 999 } }).success).toBe(false);
   });
 
-  it("records an explicit unavailable electricity factor for unknown physical regions", () => {
+  it("records the physical country and its versioned electricity factor", () => {
     const payload = normalizePersonalAiDeclaration(declaration({
       inferenceRegion: "DE",
       tokens: { ...declaration().tokens, inputTotal: 1_000, outputTotal: 100 },
@@ -221,8 +221,8 @@ describe("personal AI declaration normalization", () => {
     const factorTrace = JSON.parse(calculation.factorVersion) as { applied: string[]; unavailable: string[] };
 
     expect(factorTrace.applied).toContain(`${getScientificFactor("ai-inference-energy-scenario-central-v1").id}@${getScientificFactor("ai-inference-energy-scenario-central-v1").version}`);
-    expect(factorTrace.applied.some((factor) => factor.startsWith("electricity-"))).toBe(false);
-    expect(factorTrace.unavailable.join(" ")).toContain("location-based electricity: no compatible regional factor for DE");
+    expect(factorTrace.applied).toContain("ecologits-electricity-deu-gwp@core-0.12.0");
+    expect(factorTrace.applied).toContain("ecologits-electricity-deu-wue@core-0.12.0");
   });
 
   it("does not report the token scenario factor for an explicitly zero-token calculation", () => {
@@ -310,11 +310,24 @@ describe("personal AI declaration normalization", () => {
       .toBe("meta/muse-spark-open");
   });
 
-  it("does not infer a factor region from a declared region outside supported factors", () => {
+  it("preserves a declared physical country with a compatible upstream factor", () => {
     const normalized = normalizePersonalAiDeclaration(declaration({ inferenceRegion: "DE", tokens: { ...declaration().tokens, inputTotal: 1000, outputTotal: 100 } }));
     const estimate = estimatePersonalAiFootprint(toPersonalAiEstimatorInput(normalized));
-    expect(estimate.region).toBe("UNKNOWN");
-    expect(estimate.physicalTotals.operationalKgCo2e).toBeNull();
+    expect(estimate.region).toBe("DE");
+    expect(estimate.physicalTotals.operationalKgCo2e).toBeGreaterThan(0);
+  });
+
+  it("keeps measured energy and its physical boundary explicit with an unknown region", () => {
+    const energy = { ...declaration().energy, kwh: 0.4, boundary: "FACILITY" as const, evidence: "MEASURED" as const };
+    const normalized = normalizePersonalAiDeclaration(declaration({ inferenceRegion: "UNKNOWN", modelRaw: "unlisted-model", energy }));
+    const input = toPersonalAiEstimatorInput(normalized);
+    expect(input.energyMeasurement).toEqual({ kwh: 0.4, boundary: "FACILITY", evidence: "MEASURED" });
+    expect(input.modelId).toBe("unlisted-model");
+    expect(estimatePersonalAiFootprint(input).physicalTotals.operationalKgCo2e).toBeNull();
+    expect(() => normalizePersonalAiDeclaration(declaration({ energy: { ...energy, evidence: null } }))).toThrow(/frontière et preuve/);
+    expect(() => normalizePersonalAiDeclaration(declaration({ energy: { ...declaration().energy, averageWatts: 60 } }))).toThrow(/durée/);
+    expect(() => normalizePersonalAiDeclaration(declaration({ energy: { ...declaration().energy, idleWatts: 5 } }))).toThrow(/puissance moyenne/);
+    expect(() => normalizePersonalAiDeclaration(declaration({ energy: { ...energy, averageWatts: 60, durationSeconds: 10 } }))).toThrow(/seule méthode/);
   });
 
   it("keeps multi-request provider totals as proxy data instead of EcoLogits per-request compliance", () => {

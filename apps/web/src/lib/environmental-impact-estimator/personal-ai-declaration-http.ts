@@ -8,7 +8,7 @@ import {
   toPersonalAiEstimatorInput,
   type PersonalAiDeclarationDraft,
 } from "./personal-ai-usage-normalization";
-import { getScientificFactor, resolveElectricityFactorForRegion } from "./scientific-registry";
+import { getScientificFactor, resolveElectricityFactorForRegion, resolveIndirectWaterFactorForRegion } from "./scientific-registry";
 import { apiPricingSchema } from "./ai-api-pricing-schema";
 import { calculateApiEquivalent } from "./ai-api-equivalent";
 import { applyPersonalAiPhysicalRefinement } from "./personal-ai-method-convergence";
@@ -209,6 +209,9 @@ function getAppliedFactorVersion(
   if (estimate.scientificTrace.physicalEngine.id === "cleanmymap-cache-hybrid") {
     for (const factor of estimate.scientificTrace.factors) applied.add(`${factor.id}@${factor.version}`);
   }
+  for (const factor of estimate.scientificTrace.factors) {
+    if (factor.role === "deployment_latency_assumption") applied.add(`${factor.id}@${factor.version}`);
+  }
 
   if (hasTextActivity && formula.includes("Tokens / 1M")) {
     const scenarioFactorId = estimate.scenario === "low"
@@ -220,7 +223,8 @@ function getAppliedFactorVersion(
   }
 
   if (totals.operationalKgCo2e !== null) {
-    const electricityFactor = resolveElectricityFactorForRegion(estimate.region);
+    const electricityFactor = estimate.scientificTrace.factors.find(factor => factor.role === "operational_grid_gwp" || factor.role === "operational_grid_gwp_kgco2e_per_kwh")
+      ?? resolveElectricityFactorForRegion(estimate.region);
     if (electricityFactor && typeof electricityFactor.value === "number") {
       applied.add(`${electricityFactor.id}@${electricityFactor.version}`);
     } else {
@@ -230,9 +234,11 @@ function getAppliedFactorVersion(
     unavailable.push(`location-based electricity: no compatible regional factor for ${declaredRegion ?? "UNKNOWN"}`);
   }
 
-  if (totals.indirectWaterLiters !== null && estimate.region === "US") {
-    addFactor("water-indirect-datacenter-us-2024");
-  } else if (hasEnergy && estimate.region !== "US") {
+  const waterFactor = estimate.scientificTrace.factors.find(factor => factor.role === "indirect_grid_water" || factor.role === "indirect_grid_water_l_per_kwh")
+    ?? resolveIndirectWaterFactorForRegion(estimate.region);
+  if (totals.indirectWaterLiters !== null && waterFactor?.value != null) {
+    applied.add(`${waterFactor.id}@${waterFactor.version}`);
+  } else if (hasEnergy && totals.indirectWaterLiters === null) {
     unavailable.push(`indirect water: no registered factor for ${declaredRegion ?? "UNKNOWN"}`);
   }
 

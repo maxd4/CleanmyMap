@@ -1,4 +1,4 @@
-import { findAiModelSelection, type AiModelArchitectureScenario, type AiModelRecord, type ExecutionEnvironment } from "./model-catalog";
+import { findAiModelSelection, findAiModelArchitectureReference, type AiModelArchitectureScenario, type AiModelRecord, type ExecutionEnvironment } from "./model-catalog";
 import {
   computeEcologitsCompatibleImpacts,
   ECOLOGITS_METADATA,
@@ -9,10 +9,12 @@ import {
   evaluateDataQualityDiagnostic,
   getScientificFactor,
   resolveElectricityFactorForRegion,
+  resolveIndirectWaterFactorForRegion,
   type EnvironmentalDataQualityDiagnostic,
   type MultimodalCategory,
 } from "./scientific-registry";
 import { roundPhysicalOutput } from "./physical-rounding";
+import { resolveEcologitsDeployment } from "./ecologits-model-reference";
 import { buildTraceEquations, buildTraceFactors, buildTraceIndicators, resolveTraceMethod, resolveTraceQualification } from "./personal-ai-trace";
 import { evaluateAntiDoubleCountingCompliance, resolveMarketBasedDisclosure, resolvePersonalAiModalityCoverage } from "./personal-ai-estimator-derived";
 import { resolveModelContext } from "./personal-ai-model-context";
@@ -93,16 +95,13 @@ export function computeRegionalPhysicalTotals(params: {
   const directWaterRaw = typeof datacenterWue === "number" ? itEnergyKwhRaw * datacenterWue : null;
   let operationalCo2eRaw: number | null = null;
   let indirectWaterRaw: number | null = null;
+  const waterFactor = resolveIndirectWaterFactorForRegion(region);
+  if (waterFactor?.value != null) indirectWaterRaw = facilityEnergyKwhRaw * waterFactor.value;
+  else if (params.recordRegionalWaterGapNote) notes.push(`Eau indirecte non calculée pour la région ${region} : aucun facteur hydrique régional compatible.`);
   let partialLcaCo2eRaw: number | null = null;
 
   if (electricityFactor && electricityFactor.value !== null) {
     operationalCo2eRaw = facilityEnergyKwhRaw * electricityFactor.value;
-    if (region === "US") {
-      const waterFactor = getScientificFactor("water-indirect-datacenter-us-2024");
-      if (waterFactor.value !== null) indirectWaterRaw = facilityEnergyKwhRaw * waterFactor.value;
-    } else if (params.recordRegionalWaterGapNote) {
-      notes.push(`Eau indirecte non calculée pour la région ${region} : le facteur LBNL est spécifique aux États-Unis et n'est pas appliqué automatiquement.`);
-    }
     if (includeCloudPartialLca) {
       const overheadFraction = getScientificFactor("ai-partial-lca-overhead-v1").value ?? 0.30;
       partialLcaCo2eRaw = operationalCo2eRaw * (1 + overheadFraction);
@@ -181,6 +180,10 @@ function computeEcologitsModelTextImpacts(
   notes: string[],
 ): TextImpactsResult {
   const textInput = input.textUsage;
+  const reference = input.modelId ? findAiModelArchitectureReference(input.modelId) : undefined;
+  const identity = modelRecord?.ecologitsReference ?? (reference?.evidence === "ECOLOGITS_REFERENCE" ? reference.ecologitsReference : undefined);
+  const deployment = input.measuredDurationSeconds == null && input.tps == null && input.ttftSeconds == null
+    ? resolveEcologitsDeployment(identity, input.hosterOperator) : null;
   const ecologitsImpacts = computeEcologitsCompatibleImpacts({
     model: modelRecord,
     customActiveParametersBillion: architectureScenario?.activeParametersBillion,
@@ -193,8 +196,9 @@ function computeEcologitsModelTextImpacts(
     usageGranularity: textInput?.granularity,
     requestCount: input.requestCount,
     durationSeconds: input.measuredDurationSeconds,
-    tps: input.tps,
-    ttft: input.ttftSeconds,
+    tps: input.tps ?? deployment?.tps,
+    ttft: input.ttftSeconds ?? deployment?.ttft,
+    deploymentReference: deployment && ((input.tps == null && deployment.tps != null) || (input.ttftSeconds == null && deployment.ttft != null)) ? deployment : undefined,
     batchSize: input.batchSize,
     pue,
     datacenterWue: input.datacenterWue,
@@ -285,7 +289,7 @@ function computeZeroTokenTextImpacts(
       : evaluateDataQualityDiagnostic({ isScenarioOrRegionalProxy: true });
   const textOperationalKgCo2e = hasRegionalFactor ? 0 : null;
   const textDirectWaterLiters = typeof datacenterWue === "number" ? 0 : null;
-  const textIndirectWaterLiters = region === "US" ? 0 : null;
+  const textIndirectWaterLiters = resolveIndirectWaterFactorForRegion(region)?.value != null ? 0 : null;
   const textTotalWaterLiters = textDirectWaterLiters !== null && textIndirectWaterLiters !== null ? 0 : null;
   const textPartialLcaKgCo2e = hasRegionalFactor ? 0 : null;
   notes.push("Activité texte déclarée à zéro (0 token, sans mesure électrique directe aux bornes) : le zéro résulte d'une déclaration utilisateur.");
@@ -540,8 +544,8 @@ function buildTraceInfrastructure(
     batchSize: ecologitsTrace?.deployment.batchSize ?? input.batchSize ?? null,
     quantizationBits: ecologitsTrace?.deployment.quantizationBits ?? null,
     gpuMemoryGb: ecologitsTrace?.deployment.gpuMemoryGb ?? null,
-    tokensPerSecond: input.tps ?? null,
-    timeToFirstTokenSeconds: input.ttftSeconds ?? null,
+    tokensPerSecond: ecologitsTrace?.deployment.tokensPerSecond ?? input.tps ?? null,
+    timeToFirstTokenSeconds: ecologitsTrace?.deployment.timeToFirstTokenSeconds ?? input.ttftSeconds ?? null,
     durationSeconds: input.measuredDurationSeconds ?? null,
   };
 }

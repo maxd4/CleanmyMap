@@ -72,7 +72,7 @@ export function applyPersonalAiPhysicalRefinement(base: PersonalAiFootprintEstim
     groups: [{ model, requests, split: { processed: inputTotal - cacheRead, read: cacheRead, output: outputTotal },
       ...(distribution ? { contextDistribution: distribution } : requests === 1 ? { requestContextTokens: [inputTotal], requestOutputTokens: [outputTotal] } : {}) }],
     contextTokens: refinement.assumedContextTokens, batchSize: refinement.batchSize, kvPrecisionBits: refinement.kvPrecisionBits,
-    infrastructure: { region: base.region === "FR" || base.region === "US" ? base.region : "UNKNOWN", pue: base.pue,
+    infrastructure: { region: base.region, pue: base.pue,
       wue: base.scientificTrace.infrastructure.datacenterWueLitersPerKwhIt },
     allowAgenticContextHypothesis: refinement.allowUniformContext, allowProprietaryReferenceShape: refinement.allowReferenceShape,
   });
