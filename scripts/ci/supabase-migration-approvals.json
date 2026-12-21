@@ -22,7 +22,7 @@
         },
         {
           "path": "apps/web/supabase/tests/personal-ai-action-revision-concurrency.pgtap.sql",
-          "sha256": "f2184ee38bdf2f57a519ed66899833a1672ca1043b1f01980678c574ff792aa7"
+          "sha256": "bc9c808b89817555f9d8cdab0b5fd0f4f894b035fd5b919e37b5a31f90efad4c"
         }
       ]
     },
@@ -47,7 +47,7 @@
         },
         {
           "path": "apps/web/supabase/tests/personal-ai-action-revision-concurrency.pgtap.sql",
-          "sha256": "f2184ee38bdf2f57a519ed66899833a1672ca1043b1f01980678c574ff792aa7"
+          "sha256": "bc9c808b89817555f9d8cdab0b5fd0f4f894b035fd5b919e37b5a31f90efad4c"
         }
       ]
     },

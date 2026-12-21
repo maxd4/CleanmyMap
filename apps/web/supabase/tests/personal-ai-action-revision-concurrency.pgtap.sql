@@ -51,7 +51,7 @@ select format(
     'status','pending','action_phase','pre_action','access_mode','public',
     '_personal_ai_link',jsonb_build_object('declaration_id',id,
       'projection','{"version":"personal-ai-cleanwalk-link-v1"}'::jsonb,
-      'expected_revision','{"snapshot":{"physicalTotals":{"operationalKgCo2e":1},"method":"method-v1","factor":"factor-v1"}'::jsonb)),
+      'expected_revision','{"snapshot":{"physicalTotals":{"operationalKgCo2e":1},"methodologyTrace":{}},"method":"method-v1","factor":"factor-v1"}'::jsonb)),
   'ia001-concurrency-owner','ia001-concurrent','ia001-fingerprint'
 ) as query from ia001_remote;
 select dblink_exec('ia001a','begin');
