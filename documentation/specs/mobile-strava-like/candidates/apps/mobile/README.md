@@ -27,8 +27,8 @@ ne sont pas validés.
 Références :
 
 - [Architecture GPS companion](../../../../../../apps/mobile/architecture_gps_companion.md)
-- [Matrice UI benchmark Strava × CleanMyMap](./MATRICE_STRAVA_CLEANMYMAP_MOBILE.md)
-- [Référentiel visuel Strava et provenance des captures](./design-reference/README.md)
+- [Matrice UI benchmark Strava × CleanMyMap](../../../../../../apps/mobile/MATRICE_STRAVA_CLEANMYMAP_MOBILE.md)
+- [Référentiel visuel Strava et provenance des captures](../../../../../../apps/mobile/design-reference/README.md)
 
 ```txt
 documentation/architecture/adr/ADR-004-companion-identity.md
@@ -45,22 +45,22 @@ fonctionnement des parcours non exécutés.
 
 Cette section sert de point d'entrée. Elle résume les owners du checkout ; les
 contrats détaillés d'identité, de RLS, de stockage owner-scoped et de GPS restent
-dans [architecture_gps_companion.md](./architecture_gps_companion.md) et la
+dans [architecture_gps_companion.md](../../../../../../apps/mobile/architecture_gps_companion.md) et la
 décision d'identité dans
 [ADR-004](../../../../../../documentation/architecture/adr/ADR-004-companion-identity.md).
 
 | Surface | Owner actuel | Rôle vérifié |
 |---|---|---|
-| Entrée Expo | [`index.ts`](./index.ts), [`App.tsx`](./App.tsx), [`app.json`](./app.json) | Enregistre la tâche GPS avant `registerRootComponent`, initialise les polyfills, Clerk, le cache sécurisé et le shell. |
-| Navigation | [`navigation/mobile-shell.tsx`](./navigation/mobile-shell.tsx), [`navigation/mobile-shell-contract.ts`](./navigation/mobile-shell-contract.ts) | Barre native persistante `Accueil` / `Carte` / `Agir` / `Réseau` / `Compte`; sous-vues `Rejoindre`, `Créer`, `Signaler`; `Apprendre` reste planifiée. |
-| Écrans | [`navigation/mobile-shell.tsx`](./navigation/mobile-shell.tsx) | Compte, création et participation d'action, signalement, mission active/carte, finalisation, contact et appel d'urgence. |
-| Hooks/controllers | [`features/tracking/use-companion-mission-controller.ts`](./features/tracking/use-companion-mission-controller.ts) | `useCompanionMissionController`, `useAccountController`, `useTerritorialLegendsController` et `useActionCreateController` portent respectivement mission/GPS, projection Compte, lecture owner-scoped des Légendes et brouillon/création d'action dans leurs domaines. |
-| Services | [`shared/lib/mobile-api-client.ts`](./shared/lib/mobile-api-client.ts), [`features/territorial-legends/mobile-territorial-legends-service.ts`](./features/territorial-legends/mobile-territorial-legends-service.ts) | Client HTTP partagé ; les services Actions, Compte, Légendes territoriales, signalement et tracking restent dans leurs domaines fonctionnels et consomment les contrats serveur Web/Bearer existants. |
-| Stockage | [`shared/lib/storage.ts`](./shared/lib/storage.ts), cache Clerk | `AsyncStorage` conserve surface, brouillons, mission, buffer, tracé, réconciliations et la clé de reprise de création de mission namespacés par owner; `SecureStore` porte le cache de token Clerk et le contact d'urgence natif. |
-| GPS | [`features/tracking/tracking-service.ts`](./features/tracking/tracking-service.ts), [`tasks/gps-task.ts`](./tasks/gps-task.ts), [`features/tracking/mission-active-map.tsx`](./features/tracking/mission-active-map.tsx) | `expo-location`, `expo-task-manager` et `react-native-maps` couvrent permissions, suivi foreground, tâche background câblée, restauration/replay et affichage du tracé; les métriques finales restent serveur. |
-| Authentification | [`App.tsx`](./App.tsx), [`shared/lib/supabase.ts`](./shared/lib/supabase.ts) | Clerk est l'identité canonique; `ClerkProvider` + `tokenCache` et Bearer `session_token` alimentent Supabase Third-Party Auth et les frontières HTTP mobiles. |
-| API et données consommées | [`features/actions/mobile-actions-service.ts`](./features/actions/mobile-actions-service.ts), [`features/account/mobile-account-service.ts`](./features/account/mobile-account-service.ts), [`features/territorial-legends/mobile-territorial-legends-service.ts`](./features/territorial-legends/mobile-territorial-legends-service.ts), [`features/tracking/tracking-service.ts`](./features/tracking/tracking-service.ts) | Routes `/api/mobile/actions`, `/api/mobile/account`, `/api/mobile/account/deletion-request`, `/api/gamification/territorial-leaderboard/overview`, `/api/users/profile/territorial-legend-consent`, `/api/actions`, `/api/spots`, `/api/signalements`, `/api/account`, `/api/users/profile`, `/api/notifications`, `/api/missions` et `/api/missions/:id/reconcile`; les lectures territoriales et mutations de consentement portent le Bearer Clerk et restent owner-scoped côté serveur. Tables Supabase `missions` et `gps_points`. |
-| Tests et contrôles | [`tests/mobile-shell-contract.test.ts`](./tests/mobile-shell-contract.test.ts), [`security/braces-security.test.mjs`](./security/braces-security.test.mjs) | Vitest couvre runtime, contrats, reprise, identité, stockage, GPS et écrans; les tests Node dédiés couvrent les dépendances vendorisées. Commandes: `mobile:typecheck`, `mobile:test`, `mobile:security`, `mobile:lint`, `quality:mobile-coverage`. |
+| Entrée Expo | [`index.ts`](../../../../../../apps/mobile/index.ts), [`App.tsx`](../../../../../../apps/mobile/App.tsx), [`app.json`](../../../../../../apps/mobile/app.json) | Enregistre la tâche GPS avant `registerRootComponent`, initialise les polyfills, Clerk, le cache sécurisé et le shell. |
+| Navigation | [`navigation/mobile-shell.tsx`](../../../../../../apps/mobile/navigation/mobile-shell.tsx), [`navigation/mobile-shell-contract.ts`](../../../../../../apps/mobile/navigation/mobile-shell-contract.ts) | Barre native persistante `Accueil` / `Carte` / `Agir` / `Réseau` / `Compte`; sous-vues `Rejoindre`, `Créer`, `Signaler`; `Apprendre` reste planifiée. |
+| Écrans | [`navigation/mobile-shell.tsx`](../../../../../../apps/mobile/navigation/mobile-shell.tsx) | Compte, création et participation d'action, signalement, mission active/carte, finalisation, contact et appel d'urgence. |
+| Hooks/controllers | [`features/tracking/use-companion-mission-controller.ts`](../../../../../../apps/mobile/features/tracking/use-companion-mission-controller.ts) | `useCompanionMissionController`, `useAccountController`, `useTerritorialLegendsController` et `useActionCreateController` portent respectivement mission/GPS, projection Compte, lecture owner-scoped des Légendes et brouillon/création d'action dans leurs domaines. |
+| Services | [`shared/lib/mobile-api-client.ts`](../../../../../../apps/mobile/shared/lib/mobile-api-client.ts), [`features/territorial-legends/mobile-territorial-legends-service.ts`](../../../../../../apps/mobile/features/territorial-legends/mobile-territorial-legends-service.ts) | Client HTTP partagé ; les services Actions, Compte, Légendes territoriales, signalement et tracking restent dans leurs domaines fonctionnels et consomment les contrats serveur Web/Bearer existants. |
+| Stockage | [`shared/lib/storage.ts`](../../../../../../apps/mobile/shared/lib/storage.ts), cache Clerk | `AsyncStorage` conserve surface, brouillons, mission, buffer, tracé, réconciliations et la clé de reprise de création de mission namespacés par owner; `SecureStore` porte le cache de token Clerk et le contact d'urgence natif. |
+| GPS | [`features/tracking/tracking-service.ts`](../../../../../../apps/mobile/features/tracking/tracking-service.ts), [`tasks/gps-task.ts`](../../../../../../apps/mobile/tasks/gps-task.ts), [`features/tracking/mission-active-map.tsx`](../../../../../../apps/mobile/features/tracking/mission-active-map.tsx) | `expo-location`, `expo-task-manager` et `react-native-maps` couvrent permissions, suivi foreground, tâche background câblée, restauration/replay et affichage du tracé; les métriques finales restent serveur. |
+| Authentification | [`App.tsx`](../../../../../../apps/mobile/App.tsx), [`shared/lib/supabase.ts`](../../../../../../apps/mobile/shared/lib/supabase.ts) | Clerk est l'identité canonique; `ClerkProvider` + `tokenCache` et Bearer `session_token` alimentent Supabase Third-Party Auth et les frontières HTTP mobiles. |
+| API et données consommées | [`features/actions/mobile-actions-service.ts`](../../../../../../apps/mobile/features/actions/mobile-actions-service.ts), [`features/account/mobile-account-service.ts`](../../../../../../apps/mobile/features/account/mobile-account-service.ts), [`features/territorial-legends/mobile-territorial-legends-service.ts`](../../../../../../apps/mobile/features/territorial-legends/mobile-territorial-legends-service.ts), [`features/tracking/tracking-service.ts`](../../../../../../apps/mobile/features/tracking/tracking-service.ts) | Routes `/api/mobile/actions`, `/api/mobile/account`, `/api/mobile/account/deletion-request`, `/api/gamification/territorial-leaderboard/overview`, `/api/users/profile/territorial-legend-consent`, `/api/actions`, `/api/spots`, `/api/signalements`, `/api/account`, `/api/users/profile`, `/api/notifications`, `/api/missions` et `/api/missions/:id/reconcile`; les lectures territoriales et mutations de consentement portent le Bearer Clerk et restent owner-scoped côté serveur. Tables Supabase `missions` et `gps_points`. |
+| Tests et contrôles | [`tests/mobile-shell-contract.test.ts`](../../../../../../apps/mobile/tests/mobile-shell-contract.test.ts), [`security/braces-security.test.mjs`](../../../../../../apps/mobile/security/braces-security.test.mjs) | Vitest couvre runtime, contrats, reprise, identité, stockage, GPS et écrans; les tests Node dédiés couvrent les dépendances vendorisées. Commandes: `mobile:typecheck`, `mobile:test`, `mobile:security`, `mobile:lint`, `quality:mobile-coverage`. |
 
 ### Découverte et notifications natives
 
@@ -79,7 +79,7 @@ sous-routes ; `/api/mobile/account` et `/api/mobile/account/deletion-request` ;
 `/api/missions` et `/api/missions/:id/reconcile`. Le code et les tests de chaque famille
 restent les owners de leur contrat ; cette liste n'en crée pas un second.
 
-Le manifeste [`package.json`](./package.json) est la liste exhaustive et
+Le manifeste [`package.json`](../../../../../../apps/mobile/package.json) est la liste exhaustive et
 versionnée. Les dépendances runtime structurantes sont `expo`, `react`,
 `react-native`, `@clerk/expo`, `@supabase/supabase-js`,
 `@react-native-async-storage/async-storage`, `expo-secure-store`,
@@ -115,8 +115,8 @@ données ou contrat. Toute implémentation future devra d'abord identifier le
 contrat web stabilisé, l'owner serveur, les droits, les états d'erreur et les
 preuves propres à la capacité. Les contrats d'identité, de GPS et de
 finalisation restent ceux de
-[architecture_gps_companion.md](./architecture_gps_companion.md) et
-[ADR-004](../../documentation/architecture/adr/ADR-004-companion-identity.md) ;
+[architecture_gps_companion.md](../../../../../../apps/mobile/architecture_gps_companion.md) et
+[ADR-004](../../../../../../documentation/architecture/adr/ADR-004-companion-identity.md) ;
 cette liste ne les recopie pas.
 
 | Statut | Capacité différée | Point d'accès mobile préparé | Limite actuelle |
@@ -137,7 +137,7 @@ roadmap. Android et iOS resteront à adapter et à valider séparément ; macOS
 reste une cible distincte non engagée.
 
 Les pages d'attente utilisent une présentation commune et des définitions
-simples dans [`navigation/planned-capabilities.tsx`](./navigation/planned-capabilities.tsx).
+simples dans [`navigation/planned-capabilities.tsx`](../../../../../../apps/mobile/navigation/planned-capabilities.tsx).
 Elles ne créent ni appel API, ni service, ni modèle, ni stockage, ni calcul,
 ni dépendance nouvelle. Aucun package partagé ne doit être créé avant
 l'existence d'un consommateur réel et d'un owner établi.
@@ -651,8 +651,8 @@ contributions antérieures à son activation. Aucun XP, niveau, badge ou
 progression hors Légendes n'est réinitialisé.
 
 La source détaillée et les champs de réponse sont la
-[spécification canonique de gamification](../../documentation/pages_site/routes/03-cartographie-impact/gamification/gamification-SPEC_CANONIQUE.md)
-et le [moteur de gamification](../../documentation/features/gamification/GAMIFICATION_ENGINE.md).
+[spécification canonique de gamification](../../../../../../documentation/pages_site/routes/03-cartographie-impact/gamification/gamification-SPEC_CANONIQUE.md)
+et le [moteur de gamification](../../../../../../documentation/features/gamification/GAMIFICATION_ENGINE.md).
 
 ## Identité Clerk
 
