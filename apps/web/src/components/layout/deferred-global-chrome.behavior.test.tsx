@@ -26,7 +26,7 @@ vi.mock("@/components/ui/page-palette-initializer", () => ({
 vi.mock("@/components/ui/network-toast", () => ({
   NetworkToastHost: () => <div data-loaded-module="network-toast" />,
 }));
-vi.mock("@/components/gamification/GamificationCelebrationHost", () => ({
+vi.mock("@/components/gamification/gamification-celebration-host", () => ({
   GamificationCelebrationHost: () => <div data-loaded-module="gamification" />,
 }));
 vi.mock("@/components/ui/vibrant-background-no-ssr", () => ({

@@ -31,13 +31,13 @@ vi.mock("./steps/action-step-identity.participants", () => ({
 vi.mock("./steps/action-step-identity.time", () => ({
   ActionTimeSection: () => <div>time fields</div>,
 }));
-vi.mock("./steps/ActionStepHarvest", () => ({
+vi.mock("./steps/action-step-harvest", () => ({
   ActionStepHarvest: () => <div>harvest fields and photos</div>,
 }));
-vi.mock("./steps/ActionStepIdentity", () => ({
+vi.mock("./steps/action-step-identity", () => ({
   ActionStepIdentity: () => <div>identity fields</div>,
 }));
-vi.mock("./steps/ActionStepLocation", () => ({
+vi.mock("./steps/action-step-location", () => ({
   ActionStepLocation: () => <div>location and geometry fields</div>,
 }));
 

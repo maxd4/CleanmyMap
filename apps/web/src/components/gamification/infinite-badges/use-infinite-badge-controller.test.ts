@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { shouldEmitMilestone } from "./useInfiniteBadgeController";
+import { shouldEmitMilestone } from "./use-infinite-badge-controller";
 
 describe("InfiniteBadge controller milestone transition", () => {
   it("does not emit on the first render", () => {

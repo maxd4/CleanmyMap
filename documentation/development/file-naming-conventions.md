@@ -9,7 +9,7 @@ fichiers suivis par Git :
 
 | Surface | Convention actuelle |
 | --- | --- |
-| Fichiers applicatifs JS/TS | `kebab-case` sur `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`, avec les noms multi-segments séparés par `.` conservés lorsqu'ils sont eux-mêmes en `kebab-case` (`route.shared.ts`, `feature.model.ts`) |
+| Fichiers applicatifs JS/TS et déclarations TypeScript | `kebab-case` sur `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`; les déclarations `.d.ts` suivent la même règle sur leur basename (`shared.d.ts`) |
 | Symboles React, classes et types | `PascalCase` dans le code, indépendamment du nom de fichier |
 | Fonctions et variables TS | `camelCase` dans le code |
 | Tests exécutables JS/TS | `<module>.test.<extension>` (`kebab-case`) sur `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs` ; les specs Playwright sous `e2e/` suivent `<module>.spec.<ts\|mts\|js\|mjs>` |
@@ -32,28 +32,28 @@ sont acceptés que lorsqu’ils sont tous en `kebab-case`.
 
 ## Mesure de départ
 
-L’audit a été exécuté sur les 5 050 chemins retournés par `git ls-files` au
-SHA `732f0bc4f2dd9b25faa8e5e0bfc02e027384f48e`. Aucun fichier non suivi n’a
-participé à la mesure.
+L’inventaire au SHA de base `f6fbe0fbe85afd72404b777a128e519c35eaddfb`
+contient 8 311 chemins suivis. Il a révélé 31 violations actives, toutes
+historiquement couvertes par la baseline. Les renommages et corrections de
+références donnent ensuite zéro violation sur l’inventaire projeté.
 
-| Catégorie | Distribution mesurée |
+| Catégorie | Distribution mesurée après correction |
 | --- | --- |
-| TS/TSX applicatifs | 1 943 `kebab-case`, 13 `PascalCase`, 1 `camelCase`, 1 exception historique |
-| Tests exécutables TS/TSX | 1 298 `<target>.test.ts[x]`, 17 specs Playwright historiques hors suffixe canonique |
-| Helpers/fixtures/scénarios de tests | 63 fichiers TypeScript `kebab-case` et 1 fixture non-TypeScript, classés hors tests exécutables |
-| Python | 52 `snake_case` PEP 8 |
-| Migrations SQL | 262 timestampées Supabase conformes |
-| Next reserved | 229 fichiers exemptés par contrat Next.js |
-| Configuration | 86 |
-| Documentation | 696 |
-| Generated/vendor | 119, exclus |
-| Autres fichiers suivis | 265 |
+| JS/TS applicatifs | 3 177 `kebab-case` |
+| Tests exécutables JS/TS | 2 600 suffixes `.test.*` et 23 specs Playwright |
+| Tests SQL | 104, classés hors des suffixes exécutables JS/TS |
+| Supports de tests JS/TS | 100 `kebab-case` |
+| Python | 59 modules `snake_case`, dont 22 tests pytest conformes |
+| Migrations SQL | 645 timestampées Supabase conformes |
+| Next reserved | 379 noms imposés conservés |
+| Configuration | 110 |
+| Documentation | 850 |
+| Generated/vendor | 122, exclus |
+| Autres fichiers suivis | 139 |
 
-La mesure réelle confirme donc la cible préférée : `kebab-case` pour les
-fichiers applicatifs et les supports de tests TypeScript, et
-`<target>.test.ts[x]` pour les tests exécutables. Un segment de chemin nommé
-`test` seul, comme dans `apps/web/src/app/api/email/test/route.ts`, ne suffit
-pas à classer une source applicative comme test.
+Un segment de chemin nommé `test` seul, comme dans
+`apps/web/src/app/api/email/test/route.ts`, ne suffit pas à classer une source
+applicative comme test.
 
 ## Ratchet et baseline
 
@@ -76,17 +76,23 @@ modifier le dépôt.
 
 La baseline versionnée est
 [`scripts/checks/file-naming-baseline.json`](../../scripts/checks/file-naming-baseline.json).
-Elle contient les 15 écarts TS/TSX et 17 specs Playwright historiques observés
-au SHA de mesure. Les helpers, fixtures et scénarios TypeScript conformes ne
-sont plus des exceptions : ils sont validés comme supports en `kebab-case`.
-`ActionStepLocation.tsx` est conservé comme exception
-PascalCase explicite pour préserver ses imports existants.
+Elle ne contient plus d’exception de nommage; les motifs historiques ont été
+corrigés à leur source. Les helpers, fixtures et scénarios TypeScript conformes
+sont validés comme supports en `kebab-case`.
 
 Le contrôle échoue lorsqu’un chemin suivi introduit une violation absente de
 la baseline. Il échoue aussi lorsqu’une entrée de baseline devient obsolète,
-ou lorsqu’une exception retirée est réintroduite sans être requalifiée. Une
-suppression ou un renommage historique n’est donc jamais nécessaire pour
-obtenir un résultat vert.
+ou lorsqu’une exception retirée est réintroduite sans être requalifiée. Tous
+les fichiers non conformes identifiés ont été renommés et leurs références
+maintenues ont été actualisées.
+
+Le producteur natif et la consolidation exposent séparément `activeDebtViolations`
+(toutes les violations observées, y compris les chemins sous baseline),
+`policyViolations` (violations non couvertes par la baseline) et
+`baselineAccepted`. Un statut `PASS` décrit uniquement le ratchet de politique;
+il ne signifie pas que la dette active totale est nulle. L’appartenance à la
+baseline n’est pas une justification de maintien et ne remplace pas la
+correction ou une exception technique démontrée.
 
 `check:file-naming --json` expose aussi `reviewCandidates`. Ces candidats sont
 toujours `blocking: false` : ils documentent un basename générique (`utils`,
@@ -98,5 +104,5 @@ ni `FAIL`, ni renommage, ni ajout d’exception.
 Les deux contrôles sont exécutés par `checks:development`, avec une estimation de
 deux secondes pour le nommage et une seconde pour l’intégrité des chemins.
 Les fixtures déterministes couvrent les fichiers réservés Next, un fichier
-applicatif kebab, un test canonique, `ActionStepLocation.tsx`, Python, une
+applicatif kebab, un test canonique, `action-step-location.tsx`, Python, une
 migration timestampée et un fichier generated/vendor.

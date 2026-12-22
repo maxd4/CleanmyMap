@@ -293,7 +293,7 @@ describe("action creation entry point", () => {
     const formSource = `${formContentSource}\n${sectionsSource}`;
     const identitySource = readFileSync(
       new URL(
-        "../../../../components/actions/action-declaration/steps/ActionStepIdentity.tsx",
+        "../../../../components/actions/action-declaration/steps/action-step-identity.tsx",
         import.meta.url,
       ),
       "utf8",

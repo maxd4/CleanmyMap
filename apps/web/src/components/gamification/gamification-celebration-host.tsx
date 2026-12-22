@@ -3,7 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import { useEffect, useRef, useState } from "react";
-import GamificationToast from "./GamificationToast";
+import GamificationToast from "./gamification-toast";
 import {
   GAMIFICATION_CELEBRATION_EVENT,
   type GamificationCelebrationPayload,

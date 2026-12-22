@@ -14,7 +14,7 @@ const DeferredNetworkToastHost = dynamic(
 
 const DeferredGamificationCelebrationHost = dynamic(
   () =>
-    import("@/components/gamification/GamificationCelebrationHost").then(
+    import("@/components/gamification/gamification-celebration-host").then(
       (module) => module.GamificationCelebrationHost,
     ),
   { ssr: false, loading: () => null },

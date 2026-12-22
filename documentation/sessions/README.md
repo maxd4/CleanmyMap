@@ -2,7 +2,7 @@
 
 **Statut : CONTEXT / HISTORY, jamais CURRENT pour le comportement applicatif.** Les trois sources au démarrage sont [AGENTS.md](../../AGENTS.md), [project_context.md](./project_context.md) et [history/latest-session.md](./history/latest-session.md), en complément des `AGENTS.md` scoped nécessaires.
 
-Les scripts `scripts/dev/session_bootstrap.mjs`, `scripts/dev/context-budget-check.mjs` et `scripts/dev/update_session_memory.mjs` possèdent les contrôles de format, budget, stale et clôture. `npm run session:bootstrap` et `npm run session:budget` signalent une mémoire périmée ; ils ne prouvent pas que son contenu reste vrai. `npm run session:close` met à jour les entrées après une vraie session, sous réserve de préserver le travail des autres writers.
+Les scripts `scripts/dev/session-bootstrap.mjs`, `scripts/dev/context-budget-check.mjs` et `scripts/dev/update-session-memory.mjs` possèdent les contrôles de format, budget, stale et clôture. `npm run session:bootstrap` et `npm run session:budget` signalent une mémoire périmée ; ils ne prouvent pas que son contenu reste vrai. `npm run session:close` met à jour les entrées après une vraie session, sous réserve de préserver le travail des autres writers.
 
 ## Ressources disponibles
 

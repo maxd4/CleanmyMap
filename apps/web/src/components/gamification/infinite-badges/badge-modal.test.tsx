@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { BadgeModal } from "./BadgeModal";
+import { BadgeModal } from "./badge-modal";
 import { projectEconomyVisualGrades } from "@/lib/gamification/progression/economy-badge-grades";
 
 vi.mock("@/components/ui/modal-frame", () => ({

@@ -147,7 +147,7 @@ test("an empty DEVELOPMENT candidate stays targeted while empty FULL remains glo
 });
 
 test("FULL is global for mobile-only candidates and retains Web proof", () => {
-  const plan = createModeValidationPlan({ mode: "FULL", changedFiles: ["apps/mobile/App.tsx"] });
+  const plan = createModeValidationPlan({ mode: "FULL", changedFiles: ["apps/mobile/mobile-app.tsx"] });
   assert.ok(ids(plan).includes("test:coverage"));
   assert.ok(ids(plan).includes("mobile:typecheck"));
   assert.ok(ids(plan).includes("mobile:security"));
@@ -242,7 +242,7 @@ test("DEPLOY leaves Mobile and E2E validation to their existing CI lanes", () =>
     mode: "DEPLOY",
     changedFiles: [
       "apps/web/src/app/page.tsx",
-      "apps/mobile/App.tsx",
+      "apps/mobile/mobile-app.tsx",
       "e2e/homepage.spec.ts",
     ],
   });
@@ -288,7 +288,7 @@ test("bootstrap DEPLOY does not rebuild or replay CI campaigns", () => {
       "apps/web/supabase/migrations/20260101000000_example.sql",
       "apps/web/src/app/api/actions/route.ts",
       "e2e/homepage.spec.ts",
-      "apps/mobile/App.tsx",
+      "apps/mobile/mobile-app.tsx",
       "maintenance/python/src/app.py",
     ],
   });
@@ -320,7 +320,7 @@ test("verified DEPLOY does not materialize or validate a local Web inventory", (
 });
 
 test("FULL runs the equivalent mobile suite once and keeps coverage status separate", () => {
-  const plan = createModeValidationPlan({ mode: "FULL", changedFiles: ["apps/mobile/App.tsx"] });
+  const plan = createModeValidationPlan({ mode: "FULL", changedFiles: ["apps/mobile/mobile-app.tsx"] });
   const mobileTests = plan.checks.find((check) => check.id === "mobile:test");
   const mobileCoverage = plan.checks.find((check) => check.id === "quality:mobile-coverage");
 

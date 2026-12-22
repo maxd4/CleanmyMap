@@ -58,7 +58,7 @@ test("the runner selects the candidate, isolates child environments and propagat
     const write = writeFixtureFile.bind(null, root);
     const check = 'import test from "node:test"; import assert from "node:assert/strict"; test("isolated", () => { assert.equal(process.env.CMM_DYNAMIC_CANDIDATE_SHA, undefined); assert.equal(process.env.GIT_DIR, undefined); assert.equal(process.env.KEEP_ME, "yes"); });\n';
     write("scripts/ci/selected.test.mjs", check);
-    write("scripts/ci/run_validation_mode.test.mjs", check);
+    write("scripts/ci/run-validation-mode.test.mjs", check);
     write("scripts/ci/unrelated.test.mjs", 'import test from "node:test"; test("unrelated", () => { if (process.env.FIXTURE_FAIL) throw Error("fixture failure"); });\n');
     fs.mkdirSync(path.join(root, "apps/web/scripts"), { recursive: true });
     git("init", "--quiet", "--template=");
@@ -66,8 +66,8 @@ test("the runner selects the candidate, isolates child environments and propagat
     git("-c", "user.name=Runner fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "base");
     const base = git("rev-parse", "HEAD");
     write("scripts/ci/selected.test.mjs", `${check}// candidate change\n`);
-    write("scripts/ci/run_validation_mode.test.mjs", `${check}// candidate change\n`);
-    git("add", "--", "scripts/ci/selected.test.mjs", "scripts/ci/run_validation_mode.test.mjs");
+    write("scripts/ci/run-validation-mode.test.mjs", `${check}// candidate change\n`);
+    git("add", "--", "scripts/ci/selected.test.mjs", "scripts/ci/run-validation-mode.test.mjs");
     git("-c", "user.name=Runner fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "candidate");
     const candidate = git("rev-parse", "HEAD");
     const logs = [];
@@ -440,8 +440,8 @@ test("test batches isolate repository overrides without changing the parent iden
   }
   assert.equal(source.CMM_DYNAMIC_CANDIDATE_SHA, "candidate");
   assert.equal(source.GIT_INDEX_FILE, "git-index");
-  assert.ok(EXCLUSIVE_SCRIPT_TEST_FILES.has("scripts/ci/run_validation_mode.test.mjs"));
-  assert.ok(partitionScriptTestFiles(discoverScriptTestFiles()).exclusiveFiles.includes("scripts/ci/run_validation_mode.test.mjs"));
+  assert.ok(EXCLUSIVE_SCRIPT_TEST_FILES.has("scripts/ci/run-validation-mode.test.mjs"));
+  assert.ok(partitionScriptTestFiles(discoverScriptTestFiles()).exclusiveFiles.includes("scripts/ci/run-validation-mode.test.mjs"));
 });
 
 test("discoverScriptTestFiles matches an independent inventory of the four historical globs without duplicates", () => {

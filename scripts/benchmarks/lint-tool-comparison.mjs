@@ -138,7 +138,7 @@ async function inventory(root, binary, env) {
   const samples = [
     "apps/web/src/app/page.tsx", "apps/web/src/components/example.tsx",
     "apps/web/src/lib/learning/example.ts", "apps/web/src/lib/actions/example.ts",
-    "apps/web/src/lib/example.ts", "apps/mobile/App.tsx", "apps/mobile/example.test.ts"
+    "apps/web/src/lib/example.ts", "apps/mobile/mobile-app.tsx", "apps/mobile/example.test.ts"
   ];
   const matrix = {};
   for (const sample of samples) {

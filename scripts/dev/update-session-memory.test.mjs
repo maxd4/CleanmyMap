@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildMarkdown, sessionMemoryStatus, validateSessionMemory } from "./update_session_memory.mjs";
+import { buildMarkdown, sessionMemoryStatus, validateSessionMemory } from "./update-session-memory.mjs";
 
 const VALID_MEMORY = buildMarkdown(
   {

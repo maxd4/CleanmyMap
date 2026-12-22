@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { InfiniteBadgeView } from "./InfiniteBadgeView";
-import { buildInfiniteBadgeModel } from "./InfiniteBadge.model";
+import { InfiniteBadgeView } from "./infinite-badge-view";
+import { buildInfiniteBadgeModel } from "./infinite-badge.model";
 
 vi.mock("@/components/ui/site-preferences-provider", () => ({ useSitePreferences: () => ({ locale: "fr-FR" }) }));
 vi.mock("@/components/gamification/badge-emblem", () => ({
@@ -11,7 +11,7 @@ vi.mock("@/components/gamification/badge-surface", () => ({ BadgeSurface: () => 
 vi.mock("@/components/gamification/badge-ui", () => ({
   getGamificationBadgeState: () => "actif", GamificationStatePill: () => null,
 }));
-vi.mock("./BadgeModal", () => ({ BadgeModal: () => null }));
+vi.mock("./badge-modal", () => ({ BadgeModal: () => null }));
 
 describe("badge view", () => {
   it("renders the canonical mission identity and qualified progress", () => {

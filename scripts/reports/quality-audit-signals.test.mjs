@@ -93,7 +93,7 @@ test("hotspots et testabilité exposent un scope mobile isolé", () => {
   const gitRunner = (args) => {
     if (args[0] === "show") return "2026-10-21T00:00:00+00:00";
     if (args[0] === "log") return fixture.commits;
-    if (args[0] === "ls-tree") return `${fixture.files.join("\n")}\napps/mobile/App.tsx`;
+    if (args[0] === "ls-tree") return `${fixture.files.join("\n")}\napps/mobile/mobile-app.tsx`;
     throw new Error(`commande inattendue: ${args.join(" ")}`);
   };
   const hotspots = buildQualityHotspotsReport({ auditedSha, gitRunner, scope: "mobile" });

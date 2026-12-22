@@ -181,7 +181,7 @@ Ces fichiers sont des exceptions actuelles explicitement allowlistées par
 `check:overlays`. Ils ne constituent pas des patrons recommandés et ne
 doivent pas être recopiés pour de nouveaux dialogs :
 
-- `apps/web/src/components/gamification/infinite-badges/BadgeModal.tsx` —
+- `apps/web/src/components/gamification/infinite-badges/badge-modal.tsx` —
   présentation gamification historique dépendante de Framer Motion et de ses
   ornements propres ;
 

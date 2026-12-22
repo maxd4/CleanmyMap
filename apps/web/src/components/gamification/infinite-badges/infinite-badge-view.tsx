@@ -5,9 +5,9 @@ import { GamificationStatePill } from "@/components/gamification/badge-ui";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import { BadgeEmblem } from "@/components/gamification/badge-emblem";
 import { BadgeSurface } from "@/components/gamification/badge-surface";
-import { BadgeModal } from "./BadgeModal";
+import { BadgeModal } from "./badge-modal";
 import { canonicalBadgeFamily, formatCompactNumber, type BadgeFamily } from "./utils";
-import type { buildInfiniteBadgeModel } from "./InfiniteBadge.model";
+import type { buildInfiniteBadgeModel } from "./infinite-badge.model";
 
 type BadgeModel = ReturnType<typeof buildInfiniteBadgeModel>;
 

@@ -33,7 +33,7 @@ La section active « Vérifier et transmettre » relit les champs courants avec
 provenances, puis affiche une checklist de finalisation non persistée. Les
 attestations de mission et la publication restent des étapes distinctes ; le
 récapitulatif ne les valide pas automatiquement. Le composant historique
-`steps/ActionStepReview.tsx` n'est pas le consommateur runtime de cette revue.
+`steps/action-step-review.tsx` n'est pas le consommateur runtime de cette revue.
 Le dossier `before/` regroupe le modèle déterministe, le hook d'orchestration
 et les sections contrôlées du parcours pré-action. Il ne contient ni champ de
 récolte finale ni copie des contrats métier canoniques.

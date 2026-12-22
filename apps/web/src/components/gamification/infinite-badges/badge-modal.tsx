@@ -6,7 +6,7 @@ import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import { useTranslation } from "@/lib/i18n/use-translation";
 import { ModalFrame } from "@/components/ui/modal-frame";
 import { canonicalBadgeFamily, formatCompactNumber, type BadgeFamily } from "./utils";
-import { buildInfiniteBadgeModel } from "./InfiniteBadge.model";
+import { buildInfiniteBadgeModel } from "./infinite-badge.model";
 
 type BadgeModalProps = {
   isOpen: boolean;
@@ -62,7 +62,7 @@ export function BadgeModal({
 
               <div className="relative space-y-8 z-10">
                 <div className="text-center space-y-3">
-                  <motion.div 
+                  <motion.div
                     initial={{ scale: 0 }}
                     animate={{ scale: 1 }}
                     transition={{ delay: 0.1, type: "spring" }}

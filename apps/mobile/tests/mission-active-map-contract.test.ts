@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-const appSource = readFileSync(fileURLToPath(new URL('../App.tsx', import.meta.url)), 'utf8')
+const appSource = readFileSync(fileURLToPath(new URL('../mobile-app.tsx', import.meta.url)), 'utf8')
 const controllerSource = readFileSync(fileURLToPath(new URL('../features/tracking/use-companion-mission-controller.ts', import.meta.url)), 'utf8')
 const pendingPollingSource = readFileSync(
   fileURLToPath(new URL('../features/tracking/pending-gps-point-polling.ts', import.meta.url)),

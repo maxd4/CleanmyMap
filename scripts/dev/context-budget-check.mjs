@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { sessionMemoryStatus } from "./update_session_memory.mjs";
+import { sessionMemoryStatus } from "./update-session-memory.mjs";
 
 const ROOT = process.cwd();
 
@@ -44,11 +44,11 @@ function checkRule(rule) {
 }
 
 function checkBootstrapScope() {
-  const bootstrapPath = join(ROOT, "scripts", "dev", "session_bootstrap.mjs");
+  const bootstrapPath = join(ROOT, "scripts", "dev", "session-bootstrap.mjs");
   if (!existsSync(bootstrapPath)) {
     return {
       ok: false,
-      message: "scripts/dev/session_bootstrap.mjs missing",
+      message: "scripts/dev/session-bootstrap.mjs missing",
     };
   }
   const content = readFileSync(bootstrapPath, "utf8");

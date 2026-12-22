@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildInfiniteBadgeModel } from "./InfiniteBadge.model";
+import { buildInfiniteBadgeModel } from "./infinite-badge.model";
 import { projectEconomyVisualGrades } from "@/lib/gamification/progression/economy-badge-grades";
 
 describe("InfiniteBadge view model", () => {

@@ -92,6 +92,26 @@ test("preserves missing references in vendored and explicitly historical documen
   assert.equal(documents["documentation/current.md"].internalLinks.invalid[0].reason, "TARGET_NOT_FOUND");
 });
 
+test("distinguishes navigable long documents from long unstructured sections without changing thresholds", () => {
+  const linesPerSection = 100;
+  const structured = ["# Guide"];
+  for (let section = 1; section <= 12; section += 1) {
+    structured.push(`## Partie ${section}`);
+    structured.push(...Array.from({ length: linesPerSection - 1 }, (_, line) => `Détail ${section}.${line + 1}.`));
+  }
+  const report = run({
+    "documentation/structured.md": structured.join("\n"),
+    "documentation/unstructured.md": `# Long\n${Array.from({ length: 1_200 }, () => "Ligne sans repère").join("\n")}`,
+  });
+  const structuredDocument = report.documents.find((entry) => entry.path === "documentation/structured.md");
+  const unstructuredDocument = report.documents.find((entry) => entry.path === "documentation/unstructured.md");
+
+  assert.equal(DOCUMENTATION_THRESHOLDS.reviewRequired, 1_001);
+  assert.equal(structuredDocument.level, "SURVEILLANCE");
+  assert.ok(structuredDocument.largestSection.lines <= Math.floor(structuredDocument.lines * 0.25));
+  assert.equal(unstructuredDocument.level, "REVIEW_REQUIRED");
+});
+
 test("rend un statut documentaire non mesuré sans déguiser le rapport en résultat vide", () => {
   const report = buildDocumentationNotMeasured({ auditedHead: "b".repeat(40), runId: "documentation-unavailable", reason: "SOURCE_UNAVAILABLE" });
   const summary = formatDocumentationAuditSummary(report);

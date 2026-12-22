@@ -18,7 +18,7 @@ function fileName(file) {
 }
 
 function extensionlessName(file) {
-  return fileName(file).replace(/\.(?:[cm]?ts|tsx|[cm]?js|jsx|py|sql|json|ya?ml|mdx?|txt|toml|ini)$/, "");
+  return fileName(file).replace(/\.d\.ts$/i, "").replace(/\.(?:[cm]?[jt]sx?|py|sql|json|ya?ml|mdx?|txt|toml|ini)$/, "");
 }
 
 function isJsOrTsFile(file) {

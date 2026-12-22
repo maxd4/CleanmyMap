@@ -25,7 +25,7 @@ réconcilier manuellement dans le rapport suivant.
 - **Justification observable** : 59 fichiers directs couvrent des tests de
   fonctionnalités, services, navigation, stockage, GPS, identité et contrats.
   Les 67 sorties visent les owners Mobile déjà distincts (`features`,
-  `navigation`, `shared`, `tasks`, `App.tsx`) ; elles ne montrent pas des sources
+  `navigation`, `shared`, `tasks`, `app.tsx`) ; elles ne montrent pas des sources
   runtime mêlées dans le dossier de tests.
 - **Classification** : `KEEP_COLOCATED_TESTS` — centralisation de la preuve
   Mobile, sans frontière de runtime supplémentaire.

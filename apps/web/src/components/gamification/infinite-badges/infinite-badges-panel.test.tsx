@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { InfiniteBadgesPanel } from "./InfiniteBadgesPanel";
+import { InfiniteBadgesPanel } from "./infinite-badges-panel";
 
-vi.mock("./InfiniteBadge", () => ({
+vi.mock("./infinite-badge", () => ({
   InfiniteBadge: ({ family, total, onMilestoneReached }: {
     family: string; total: number;
     onMilestoneReached?: (payload: { level: number; title: string; icon: string }) => void;

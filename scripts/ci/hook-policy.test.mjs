@@ -69,7 +69,7 @@ test("each publication lot commits and pushes when complementary proof is unavai
   const repoSkill = await readRepoFile(".agents/skills/cleanmymap-repo/SKILL.md");
   const skillMirror = await readRepoFile(".agents/skills/cleanmymap-release-ci/SKILL.md");
   const publisher = await readRepoFile("scripts/ci/publish-main.mjs");
-  const runner = await readRepoFile("scripts/ci/run_validation_mode.mjs");
+  const runner = await readRepoFile("scripts/ci/run-validation-mode.mjs");
   const publicationRules = root.split("### R05 —")[1]?.split("### R06 —")[0];
   assert.ok(publicationRules, "R05 must define publication rules");
   for (const document of [publicationRules, testing, executionGuide, repoSkill, skillMirror]) {
@@ -387,7 +387,7 @@ test("pre-push leaves the complete release validation available separately", asy
   const packageJson = JSON.parse(await readRepoFile("package.json"));
   const guard = await readRepoFile("scripts/ci/pre_push_guard.ps1");
 
-  assert.match(packageJson.scripts["checks:full"], /run_validation_mode\.mjs --mode FULL/);
+  assert.match(packageJson.scripts["checks:full"], /run-validation-mode\.mjs --mode FULL/);
   assert.match(guard, /Full PUSH_CANDIDATE checks \(-Full\)/);
   assert.match(guard, /-Full/);
   assert.match(guard, /No changed files detected in manual fallback; validating the HEAD candidate tree only/);
@@ -454,7 +454,7 @@ test("agent identity cannot bypass mandatory candidate guards", async () => {
 });
 
 test("pre-commit is independent from the retired coordinator", async () => {
-  const sessionBootstrap = await readRepoFile("scripts/dev/session_bootstrap.mjs");
+  const sessionBootstrap = await readRepoFile("scripts/dev/session-bootstrap.mjs");
   const packageJson = JSON.parse(await readRepoFile("package.json"));
 
   assert.doesNotMatch(sessionBootstrap, /workspace-coordination|createWorkspaceCoordinator/);

@@ -408,7 +408,12 @@ function evaluateDuplicationTool(filePath, classification, policies, freshEviden
   const scopeNames = Object.keys(policies.duplicationScopes);
   const matchedScopes = scopeNames.filter((scopeName) => policies.isDuplicationAdmissible(filePath, scopeName));
 
-  if (matchedScopes.length > 1) {
+  const legitimateRuntimeDataOverlap = (classification.nature === "executable"
+    || (classification.nature === "static-data" && classification.runtimeDataModule))
+    && matchedScopes.length === 2
+    && matchedScopes.includes("runtime")
+    && matchedScopes.includes("fixtures/data");
+  if (matchedScopes.length > 1 && !legitimateRuntimeDataOverlap) {
     return {
       expectedInclusion: true,
       effectiveInclusion: null,
@@ -437,7 +442,7 @@ function evaluateDuplicationTool(filePath, classification, policies, freshEviden
     };
   }
 
-  if (classification.nature === "executable" && matchedScopes.includes("fixtures/data")) {
+  if (classification.nature === "executable" && matchedScopes.includes("fixtures/data") && !legitimateRuntimeDataOverlap) {
     return {
       expectedInclusion: true,
       effectiveInclusion: true,

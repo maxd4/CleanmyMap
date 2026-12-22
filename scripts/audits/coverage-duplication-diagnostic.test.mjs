@@ -317,15 +317,7 @@ test("JSCPD_SCOPED_RUN hashes real JSON+SARIF artifacts without ReferenceError a
     fs.writeFileSync(jsonPath, JSON.stringify({ duplicates: [] }), "utf8");
     fs.writeFileSync(sarifPath, JSON.stringify({ runs: [{ results: [] }] }), "utf8");
 
-    const cleanDiag = await runCoverageDuplicationDiagnostic({
-      root: tmpRoot,
-      auditedSha: sha,
-      scope: "node",
-      files: ["scripts/checks/a.mjs"],
-      hasExplicitFiles: true,
-      gitRunner: (args) => (args[0] === "rev-parse" ? treeSha : ""),
-      coverageRunner: () => ({ measurementStatus: "NOT_MEASURED", scopes: [], files: [] }),
-      duplicationRunner: () => ({
+    const duplicationRunner = () => ({
         toolVersion: { actual: "5.4.3" },
         results: [{
           scopeName: "runtime",
@@ -334,7 +326,17 @@ test("JSCPD_SCOPED_RUN hashes real JSON+SARIF artifacts without ReferenceError a
           execution: { status: "PASS", exitCode: 0, signal: null },
           reportArtifacts: { jsonPath, sarifPath },
         }],
-      }),
+      });
+
+    const cleanDiag = await runCoverageDuplicationDiagnostic({
+      root: tmpRoot,
+      auditedSha: sha,
+      scope: "node",
+      files: ["scripts/checks/a.mjs"],
+      hasExplicitFiles: true,
+      gitRunner: (args) => (args[0] === "rev-parse" ? treeSha : ""),
+      coverageRunner: () => ({ measurementStatus: "NOT_MEASURED", scopes: [], files: [] }),
+      duplicationRunner,
     });
 
     assert.equal(cleanDiag.provenance.duplication.source, "JSCPD_SCOPED_RUN");
@@ -352,16 +354,7 @@ test("JSCPD_SCOPED_RUN hashes real JSON+SARIF artifacts without ReferenceError a
       hasExplicitFiles: true,
       gitRunner: (args) => (args[0] === "rev-parse" ? treeSha : " M scripts/checks/a.mjs\n"),
       coverageRunner: () => ({ measurementStatus: "NOT_MEASURED", scopes: [], files: [] }),
-      duplicationRunner: () => ({
-        toolVersion: { actual: "5.4.3" },
-        results: [{
-          scopeName: "runtime",
-          occurrences: [],
-          metrics: { clones: 0 },
-          execution: { status: "PASS", exitCode: 0, signal: null },
-          reportArtifacts: { jsonPath, sarifPath },
-        }],
-      }),
+      duplicationRunner,
     });
     assert.equal(dirtyDiag.provenance.duplication.candidateTreeVerified, false);
   } finally {

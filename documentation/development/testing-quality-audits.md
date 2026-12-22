@@ -248,13 +248,20 @@ couverture. Les contrôles de graphe et de duplication conservent leurs corpus
 transversaux. Les exclusions légitimes et les preuves indisponibles restent
 visibles dans le rapport de scope.
 
-Les corpus de duplication restent ceux de la politique native. Les sources placées
-dans des répertoires `data` peuvent être classées comme code tout en étant exclues
-du corpus runtime de duplication. Le diagnostic les signale sous
-`RUNTIME_CLASSIFIED_AS_FIXTURE_OR_DATA`. Les fichiers d’instrumentation Web à la
-racine et les contrats de migration Web restent hors des racines de duplication
-déclarées. Une mesure de ces corpus est nécessaire avant toute modification de
-la politique et de ses références historiques.
+Les corpus de duplication restent définis par la politique native et le
+classificateur canonique partagé. Les modules TypeScript exécutables dans les
+répertoires `data` peuvent appartenir à la fois aux corpus `runtime` et
+`fixtures/data`; cette intersection est légitime et ne constitue pas une
+sélection incompatible. Les modules TypeScript de `apps/web/data` consommés
+comme banques runtime et les modules statiques de `apps/web/src/data/content`
+consommés par l’interface sont inclus; les autres données statiques restent hors
+du runtime. `apps/web/src/lib/data` contient des modules métier runtime, et
+`scripts/data` des outils Node : ces deux racines ne font pas partie du corpus
+`fixtures/data`. Les points d’entrée `instrumentation.ts` et
+`instrumentation-client.ts` sont dans le corpus runtime Web. Les contrats
+TypeScript de `supabase/migration-contracts` appartiennent au corpus de tests,
+pas au runtime. `scope-integrity` continue de signaler les catégories
+incompatibles et les omissions réelles.
 
 `npm run audit:quality -- <profil>` sélectionne les diagnostics généraux dans
 [`quality-audit-catalog.mjs`](../../scripts/audits/quality-audit-catalog.mjs).
@@ -442,6 +449,8 @@ pour recalculer les analyses sans réutilisation.
 
 ## Exécution et artefacts actuels (CURRENT)
 
+### Provenance, sélection et cache
+
 Pour diagnostiquer la mémoire d'une exécution complète, définir
 `CMM_QUALITY_AUDIT_MEMORY=1`. Le runner échantillonne le RSS, le heap et la
 mémoire externe pendant chaque moteur, sérialisation de rapport, agrégat et
@@ -489,6 +498,8 @@ diagnostic. Aucun ZIP système hors dossier SHA. Le radar exige les cinq manifes
 SHA/runId, sinon NOT_MEASURED. Une sortie locale ne prouve pas PUSH_CANDIDATE/FULL ; aucun audit ne modifie
 les baselines, seuils ou justifications. `attentionRequired: false` ne prouve pas l’absence de dette
 historique.
+
+### Maintenabilité, typage et hotspots
 
 Les audits auxiliaires restent non bloquants et ne modifient pas les verdicts
 des cinq gates historiques. `maintainability` distingue la complexité
@@ -564,6 +575,8 @@ couvertures et rapports de mutation attribuables au SHA exact ; l'absence,
 l'obsolescence ou la non-attribution d'une preuve reste `NOT_MEASURED` et aucun
 runner de test n'est relancé par l'audit.
 
+### Structure et résolution des imports
+
 `structure` réutilise `folderMeasures`, les chemins sources directs/récursifs
 et les arêtes locales de `architecture-audit.mjs` pour décrire profondeur,
 concentration, préfixes fonctionnels et relations d'import. Les signaux `15`/
@@ -594,6 +607,8 @@ détail reste dans `imports.unresolvedImportAudit`. Cette dimension est
 descriptive : elle ne corrige aucun import, n'ajoute aucune exclusion ni gate et
 ne change pas les champs existants du graphe ou leurs projections Quality Index.
 
+### Couverture et duplication
+
 `coverage` est une projection auxiliaire rapide et non bloquante : elle
 réutilise les rapports existants Web, mobile, Node et Python après validation
 en lecture seule, sans relancer Vitest, c8, pytest, Stryker ou les cinq
@@ -610,6 +625,8 @@ des cinq gates. Les rapports absents ou non attribuables produisent un
 diagnostic de disponibilité, jamais une couverture à 0 %. Le rapport de
 duplication est réutilisé quand il existe déjà dans le même run ; `jscpd` n'est
 pas relancé.
+
+### Densité des interfaces
 
 `ui-density` est un auxiliaire descriptif fondé sur l'AST TypeScript des JSX/TSX
 du SHA audité. Il produit le triplet habituel JSON/manifest/Markdown et peut
@@ -663,6 +680,8 @@ sont des proxys du source, pas une preuve de densité visuelle, et ne modifient
 aucun des cinq verdicts historiques. Le mode `all` inclut le rapport dans
 l'agrégat et le Quality Index avec son état descriptif, sans convertir ses
 signaux en findings de gate.
+
+### Quality Index et triage
 
 `audit:quality -- all` produit en plus, après les triplets des cinq gates et
 des auxiliaires présents, puis le triplet agrégé, une projection non normative
@@ -772,7 +791,12 @@ les marqueurs de cycle de vie explicitement présents (`CURRENT`, `PLAN`,
 automatique. Les seuils documentaires expérimentaux sont `SURVEILLANCE` à
 partir de 601 lignes, `REVIEW_REQUIRED` à partir de 1 001 et
 `ARCHITECTURE_REVIEW` à partir de 1 501. Un run historique sans cette
-dimension est projeté en `NOT_MEASURED`.
+dimension est projeté en `NOT_MEASURED`. Au-delà de 1 001 lignes, une densité
+de titres d'au moins un repère par 100 lignes et une section maximale ne
+dépassant pas 25 % du document qualifient la structure de navigable : le
+document reste sous `SURVEILLANCE`, tandis qu'un document long et peu structuré
+reste `REVIEW_REQUIRED`. Les seuils de volume ne changent pas et aucune
+exception ne se fonde sur une baseline.
 
 La même analyse examine, sans gate supplémentaire, les contrats critiques dont
 un owner est identifiable dans le code : RPC privilégiées, consommateurs RPC,

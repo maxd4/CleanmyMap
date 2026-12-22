@@ -93,10 +93,18 @@ test("path exception reviews use the repository corpus for global and selected r
   }
   assert.deepEqual(targeted.get("file-naming").exceptionReviews,
     [{ identity: `apps/mobile/GoneName.ts:${namingRule}`, status: "ORPHANED" }]);
+  assert.deepEqual(targeted.get("file-naming").summary, {
+    reviewed: 1,
+    activeDebtViolations: 2,
+    policyViolations: 0,
+    baselineAccepted: 1,
+  });
   assert.deepEqual(targeted.get("path-integrity").exceptionReviews,
     [{ identity: "scripts/gone.mjs:windows-forbidden-character", status: "ORPHANED" }]);
   assert.deepEqual(targeted.get("file-naming").findings.map((entry) => entry.path), [selectedPath]);
   const report = consolidateQualityResults(targeted, [...targeted.keys()], { targeted: true, files: [selectedPath] });
+  assert.equal(report.producers.find((entry) => entry.id === "file-naming").summary.activeDebtViolations, 2);
+  assert.equal(report.producers.find((entry) => entry.id === "file-naming").summary.policyViolations, 0);
   const reportPath = path.join(root, "artifacts/quality/profile-integrity--fixture--report.json");
   write("artifacts/quality/profile-integrity--fixture--report.json", JSON.stringify(report));
   const archive = exportAuditArchive({ root, identity: "quality-integrity", command: "audit", args: ["integrity"],

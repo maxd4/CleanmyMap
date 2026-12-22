@@ -531,7 +531,7 @@ test("governance_relevant triggers web-governance for mixed docs and non-web cha
     eventName: "push",
     eventBefore: baseSha,
     eventSha: candidateSha,
-    changedFiles: ["documentation/README.md", "apps/mobile/src/App.tsx"],
+    changedFiles: ["documentation/README.md", "apps/mobile/src/app.tsx"],
   });
   assert.equal(mixedMobile.scope.docsOnly, false);
   assert.equal(mixedMobile.scope.webCodeRelevant, false);

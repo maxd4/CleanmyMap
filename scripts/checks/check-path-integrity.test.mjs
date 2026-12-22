@@ -20,7 +20,7 @@ test("detects case collisions and leaves valid cross-platform paths alone", () =
       "apps/web/src/app/page.tsx",
       "apps/web/src/app/api/test/route.ts",
       "apps/mobile/app/_layout.tsx",
-      "apps/mobile/App.tsx",
+      "apps/mobile/mobile-app.tsx",
     ],
     baseline: fixtureBaseline(),
   });

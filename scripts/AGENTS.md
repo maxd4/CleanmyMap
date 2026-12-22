@@ -90,7 +90,7 @@ par le gate ciblé canonique de `AGENTS.md`.
 [AGENTS.md](../AGENTS.md) R05 porte les règles universelles de publication, d'attribution et de réconciliation. Les mécanismes propres aux scripts restent les suivants.
 
 - Distinguer `WORKTREE_LIVE`, `STAGED`, `COMMITTED_SNAPSHOT`, `PUSH_CANDIDATE` et `DYNAMIC_CANDIDATE`. Réutiliser une preuve uniquement si ses entrées correspondent.
-- `run_validation_mode --auto-publish` exige `--candidate-patch-file` avec les seuls hunks attribués et
+- `run-validation-mode --auto-publish` exige `--candidate-patch-file` avec les seuls hunks attribués et
   `--candidate-file` avec leurs chemins exacts. Construire l'index isolé depuis `HEAD` . Le patch seul ne
   prouve pas l'attribution.
 - Inventorier avec `--no-renames` et construire les patches `--binary --full-index` pour conserver modes, octets et deux chemins des renommages.

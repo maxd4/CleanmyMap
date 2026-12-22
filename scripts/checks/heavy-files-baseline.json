@@ -3,7 +3,7 @@
   "allowed": [],
   "review": [
     {
-      "path": "apps/mobile/App.tsx",
+      "path": "apps/mobile/mobile-app.tsx",
       "kind": "runtime",
       "status": "IMPROVED",
       "reviewedRef": "a5ec600adc31c4b09e33aa5eefaa0196391eb6f7",
@@ -91,7 +91,7 @@
       "maxBytes": 778
     },
     {
-      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepIdentity.tsx",
+      "path": "apps/web/src/components/actions/action-declaration/steps/action-step-identity.tsx",
       "kind": "runtime",
       "status": "IMPROVED",
       "reviewedRef": "b63f0a5e26ec169d727688e7d62a4dc87d147aca",
@@ -99,7 +99,7 @@
       "maxBytes": 4672
     },
     {
-      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepLocation.tsx",
+      "path": "apps/web/src/components/actions/action-declaration/steps/action-step-location.tsx",
       "kind": "runtime",
       "status": "IMPROVED",
       "reviewedRef": "e5913889e5115a1b23d1187c6d75b4f2bafba5bf",

@@ -4,7 +4,7 @@ import { ImmersiveLayoutIntro, ImmersiveLayoutMapFrame } from "./immersive-layou
 import { resolveMapEmptyStateMode } from "./map-data-status";
 
 const ActionStoriesCarousel = dynamic(
-  () => import("@/components/map/ActionStoriesCarousel").then((mod) => mod.ActionStoriesCarousel),
+  () => import("@/components/map/action-stories-carousel").then((mod) => mod.ActionStoriesCarousel),
   {
     ssr: false,
     loading: () => (

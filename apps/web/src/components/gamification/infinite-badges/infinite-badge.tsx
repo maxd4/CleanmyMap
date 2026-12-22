@@ -2,9 +2,9 @@
 
 import { useMemo } from "react";
 import type { BadgeFamily } from "./utils";
-import { buildInfiniteBadgeModel } from "./InfiniteBadge.model";
-import { InfiniteBadgeView } from "./InfiniteBadgeView";
-import { useInfiniteBadgeController } from "./useInfiniteBadgeController";
+import { buildInfiniteBadgeModel } from "./infinite-badge.model";
+import { InfiniteBadgeView } from "./infinite-badge-view";
+import { useInfiniteBadgeController } from "./use-infinite-badge-controller";
 
 type InfiniteBadgeProps = {
   icon: string;

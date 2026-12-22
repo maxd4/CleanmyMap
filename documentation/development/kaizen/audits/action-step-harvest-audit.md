@@ -1,7 +1,7 @@
 # Audit Kaizen Harvest
 
 Date: 2026-05-06  
-Fichier cible principal: `apps/web/src/components/actions/action-declaration/ActionStepHarvest.tsx`
+Fichier cible principal: `apps/web/src/components/actions/action-declaration/action-step-harvest.tsx`
 
 ## Décisions prises
 

@@ -13,6 +13,6 @@ import './tasks/gps-task';
 import 'react-native-url-polyfill/auto';
 
 import { registerRootComponent } from 'expo';
-import App from './App';
+import App from './mobile-app';
 
 registerRootComponent(App);

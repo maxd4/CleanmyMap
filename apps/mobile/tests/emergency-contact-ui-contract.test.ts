@@ -6,7 +6,7 @@ const shellSource = readFileSync(resolve(__dirname, '../navigation/mobile-shell.
 const accountSource = readFileSync(resolve(__dirname, '../features/account/account.tsx'), 'utf8')
 const profileSource = readFileSync(resolve(__dirname, '../features/account/emergency-contact.tsx'), 'utf8')
 const callSource = readFileSync(resolve(__dirname, '../features/account/emergency-call-actions.tsx'), 'utf8')
-const appSource = readFileSync(resolve(__dirname, '../App.tsx'), 'utf8')
+const appSource = readFileSync(resolve(__dirname, '../mobile-app.tsx'), 'utf8')
 const mapSource = readFileSync(resolve(__dirname, '../features/tracking/mission-active-map.tsx'), 'utf8')
 const storageSource = readFileSync(resolve(__dirname, '../shared/lib/storage.ts'), 'utf8')
 

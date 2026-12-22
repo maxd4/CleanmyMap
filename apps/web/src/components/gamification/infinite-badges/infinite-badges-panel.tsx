@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useTranslation } from "@/lib/i18n/use-translation";
-import { InfiniteBadge } from "./InfiniteBadge";
+import { InfiniteBadge } from "./infinite-badge";
 import { SensitiveZoneBadge } from "../sensitive-zone-badge";
 import type { GamificationProgressionState } from "@/lib/gamification/progression/progression-types";
 import { findBadgeDefinitionByFamily } from "@/lib/gamification/progression/badge-catalog";

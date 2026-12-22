@@ -76,6 +76,14 @@ test("a real UI finding survives the persisted profile report and exit policy", 
   assert.equal(report.completeness, "COMPLETE");
   assert.ok(report.findings.some((entry) => entry.file === file && entry.sources.includes("ui-density") && entry.finding.code === "VERY_LONG_PARAGRAPH"));
   assert.equal(qualityAuditExitCode(result, { strict: true }), 0);
+  let snapshots = 0;
+  const moved = await runQualityProfile("ui", { root, engine, persist: false,
+    candidate: { sha, tree: null, worktree: "CLEAN" },
+    snapshot: () => ({ auditedHead: snapshots++ ? "b".repeat(40) : sha }),
+    options: parseQualitySelectors([`--files=${file}`], "ui") });
+  assert.equal(moved.completeness, "PARTIAL");
+  assert.ok(moved.contract.limits.includes("CANDIDATE_CHANGED_DURING_AUDIT"));
+  assert.equal(qualityAuditExitCode({ orchestration: moved }, { strict: true }), 1);
   const incomplete = { status: "NOT_MEASURED", orchestration: { completeness: "PARTIAL" } };
   assert.equal(qualityAuditExitCode(incomplete), 0);
   assert.equal(qualityAuditExitCode(incomplete, { strict: true }), 1);

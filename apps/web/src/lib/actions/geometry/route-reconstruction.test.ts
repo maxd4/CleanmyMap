@@ -491,7 +491,7 @@ describe("server-side action route reconstruction", () => {
 
   it("keeps routing providers out of the client location form", () => {
     const source = readFileSync(
-      new URL("../../../components/actions/action-declaration/steps/ActionStepLocation.tsx", import.meta.url),
+      new URL("../../../components/actions/action-declaration/steps/action-step-location.tsx", import.meta.url),
       "utf8",
     );
     expect(source).not.toMatch(/fossgis|osrm-routing|routePolylineThrough/i);

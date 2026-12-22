@@ -115,7 +115,7 @@ function isHeavyCommandText(normalized) {
     || /\brun\s+(?:test|test:coverage)(?:\s|$)/i.test(normalized)
     || /\bexec\s+--\s+playwright\s+test(?:\s|$)/i.test(normalized)
     || /e2e\/run-github-actions-persistent\.mjs/i.test(normalized)
-    || /scripts\/ci\/run_validation_mode\.mjs[^\n]*--mode\s+(?:FULL|DEPLOY)(?:\s|$)/i.test(normalized)
+    || /scripts\/ci\/run-validation-mode\.mjs[^\n]*--mode\s+(?:FULL|DEPLOY)(?:\s|$)/i.test(normalized)
     || /scripts\/ci\/run_checks2\.ps1[^\n]*-IncludeE2E(?:\s|$)/i.test(normalized);
 }
 

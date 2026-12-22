@@ -63,7 +63,7 @@ test("accepts a non-modal dialog with aria-modal=false", () => {
 });
 
 test("removing an exception from the allowlist exposes its raw modal", () => {
-  const legacyPath = "apps/web/src/components/gamification/infinite-badges/BadgeModal.tsx";
+  const legacyPath = "apps/web/src/components/gamification/infinite-badges/badge-modal.tsx";
   const reducedAllowlist = new Set(LEGACY_MODAL_ALLOWLIST);
   reducedAllowlist.delete(legacyPath);
 

@@ -225,7 +225,7 @@ test("matrix across extensions, paths, responsibilities and real analyzer output
     "apps/web/src/lib/data/static-table.ts": "export const EMISSION_FACTORS = { plastic: 2.5 } as const;\n",
     "apps/web/src/lib/authz.test.ts": "export function testAuth() {}\n",
     "apps/web/src/app/api/actions/route.test.helpers.ts": "export function makePayload() { return {}; }\n",
-    "apps/mobile/App.tsx": "export default function App() { return null; }\n",
+    "apps/mobile/mobile-app.tsx": "export default function App() { return null; }\n",
     "scripts/checks/quality-scope.mjs": "export function run() { return 1; }\n",
     "e2e/action-concurrency.mjs": "export async function runConcurrency() { return true; }\n",
     "e2e/smoke-public.spec.ts": "export const spec = true;\n",
@@ -248,7 +248,7 @@ test("matrix across extensions, paths, responsibilities and real analyzer output
     freshReports: {
       coverageMeasuredByScope: new Map([
         ["web", new Set(["apps/web/src/lib/authz.ts", "apps/web/src/components/button.tsx", "apps/web/src/lib/data/runtime-logic.ts"])],
-        ["mobile", new Set(["apps/mobile/App.tsx"])],
+        ["mobile", new Set(["apps/mobile/mobile-app.tsx"])],
         ["node", new Set(["scripts/checks/quality-scope.mjs"])],
         ["python", new Set(["maintenance/python/src/metrics.py"])],
       ]),
@@ -270,15 +270,15 @@ test("matrix across extensions, paths, responsibilities and real analyzer output
     assert.ok(report.summary.toolCounts[tool]);
   }
 
-  // The runtime glob excludes data directories. Executable data modules
-  // remain visible as a classification discrepancy.
+  // Runtime modules remain in runtime; legitimate data overlap is not reported
+  // as a contradictory selection.
   const srcDataRuntimeRow = report.files.find((f) => f.path === "apps/web/src/lib/data/runtime-logic.ts");
   assert.equal(srcDataRuntimeRow.classification.nature, "executable");
-  assert.equal(srcDataRuntimeRow.tools.duplication.divergence, BLIND_SPOT_CODES.RUNTIME_CLASSIFIED_AS_FIXTURE_OR_DATA);
+  assert.equal(srcDataRuntimeRow.tools.duplication.divergence, null);
 
   const webDataRuntimeRow = report.files.find((f) => f.path === "apps/web/data/runtime-logic.ts");
   assert.equal(webDataRuntimeRow.classification.nature, "executable");
-  assert.equal(webDataRuntimeRow.tools.duplication.divergence, BLIND_SPOT_CODES.RUNTIME_CLASSIFIED_AS_FIXTURE_OR_DATA);
+  assert.equal(webDataRuntimeRow.tools.duplication.divergence, null);
 
   // Colocalized test helper is properly excluded from duplication runtime scope
   const helperRow = report.files.find((f) => f.path === "apps/web/src/app/api/actions/route.test.helpers.ts");
@@ -495,4 +495,20 @@ test("reuse in quality-file-index, coverage-duplication-diagnostic, and runQuali
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
+});
+
+test("scope-integrity accepts executable data modules in both runtime and fixtures/data scopes", async () => {
+  const file = "apps/web/data/environmental-quiz-bank.ts";
+  const report = await runScopeIntegrityDiagnostic({
+    auditedSha: "f".repeat(40),
+    view: makeMemoryView({ [file]: "export const questions = [{ id: 'q1' }];\n" }),
+    freshReports: { duplicationMeasuredFiles: new Set([file]), coverageMeasuredByScope: new Map() },
+    policies: { knipWorkspaces: null },
+  });
+  const row = report.files.find((entry) => entry.path === file);
+  assert.equal(row.classification.nature, "static-data");
+  assert.deepEqual(row.tools.duplication.matchedScopes, ["runtime", "fixtures/data"]);
+  assert.equal(row.tools.duplication.status, "MEASURED");
+  assert.equal(report.findings.some((finding) => finding.file === file
+    && finding.code === BLIND_SPOT_CODES.INCOMPATIBLE_MULTI_CATEGORY_SELECTION), false);
 });

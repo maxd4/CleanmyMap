@@ -300,7 +300,7 @@ export function classifyComplexityCategory(file) {
   if (kind === "data/config") return "data/config";
   if (sourceRelative.startsWith("src/app/api/") || (sourceRelative.startsWith("src/app/") && /\/route\.(ts|tsx)$/.test(sourceRelative))) return "routes API";
   if (sourceRelative.startsWith("src/hooks/") || sourceRelative.startsWith("hooks/") || /(^|[-_])use[-A-Z]/.test(base) || /^use[A-Z]/.test(base)) return "hooks";
-  if (sourceRelative.endsWith(".tsx") || sourceRelative.startsWith("src/components/") || sourceRelative.startsWith("src/app/") || sourceRelative.startsWith("screens/") || sourceRelative === "App.tsx") return "React/JSX";
+  if (sourceRelative.endsWith(".tsx") || sourceRelative.startsWith("src/components/") || sourceRelative.startsWith("src/app/") || sourceRelative.startsWith("screens/") || sourceRelative === "app.tsx") return "React/JSX";
   if (sourceRelative === "src/proxy.ts" || /\/(auth|authz|supabase|storage|services|server|api|rate-limit|persistence|repository|repositories|orchestrat|provider|gateway|sync|tasks)(\/|[-_.])/i.test(sourceRelative) || /(^|[-_.])(store|service|client|server|http|repository|persistence|orchestrat|provider|gateway|sync|task)([-_.]|$)/i.test(base)) return "runtime/services/orchestration";
   if (sourceRelative.startsWith("src/lib/") || sourceRelative.startsWith("lib/")) return "métier/domain pur";
   return "runtime/services/orchestration";

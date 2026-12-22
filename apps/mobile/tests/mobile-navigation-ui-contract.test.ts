@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 
 const shellSource = readFileSync(resolve(__dirname, '../navigation/mobile-shell.tsx'), 'utf8')
 const accountSource = readFileSync(resolve(__dirname, '../features/account/account.tsx'), 'utf8')
-const appSource = readFileSync(resolve(__dirname, '../App.tsx'), 'utf8')
+const appSource = readFileSync(resolve(__dirname, '../mobile-app.tsx'), 'utf8')
 
 describe('mobile native navigation UI contract', () => {
   it('uses one Lucide bottom bar and keeps GPS outside the shell', () => {

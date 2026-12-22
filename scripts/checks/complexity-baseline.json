@@ -321,7 +321,7 @@
     },
     {
       "metric": "complexity",
-      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepLocation.tsx",
+      "path": "apps/web/src/components/actions/action-declaration/steps/action-step-location.tsx",
       "line": 9,
       "category": "React/JSX",
       "ceiling": 3,
@@ -330,7 +330,7 @@
     },
     {
       "metric": "complexity",
-      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepReview.tsx",
+      "path": "apps/web/src/components/actions/action-declaration/steps/action-step-review.tsx",
       "line": 103,
       "category": "React/JSX",
       "ceiling": 19,
@@ -2616,7 +2616,7 @@
     },
     {
       "metric": "functionLength",
-      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepHarvest.tsx",
+      "path": "apps/web/src/components/actions/action-declaration/steps/action-step-harvest.tsx",
       "line": 35,
       "category": "React/JSX",
       "ceiling": 132,
@@ -2625,7 +2625,7 @@
     },
     {
       "metric": "functionLength",
-      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepIdentity.tsx",
+      "path": "apps/web/src/components/actions/action-declaration/steps/action-step-identity.tsx",
       "line": 156,
       "category": "React/JSX",
       "ceiling": 132,
@@ -2634,7 +2634,7 @@
     },
     {
       "metric": "functionLength",
-      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepLocation.tsx",
+      "path": "apps/web/src/components/actions/action-declaration/steps/action-step-location.tsx",
       "line": 9,
       "category": "React/JSX",
       "ceiling": 14,
@@ -2643,7 +2643,7 @@
     },
     {
       "metric": "functionLength",
-      "path": "apps/web/src/components/actions/action-declaration/steps/ActionStepReview.tsx",
+      "path": "apps/web/src/components/actions/action-declaration/steps/action-step-review.tsx",
       "line": 103,
       "category": "React/JSX",
       "ceiling": 135,
@@ -3138,7 +3138,7 @@
     },
     {
       "metric": "functionLength",
-      "path": "apps/web/src/components/gamification/infinite-badges/InfiniteBadgesPanel.tsx",
+      "path": "apps/web/src/components/gamification/infinite-badges/infinite-badges-panel.tsx",
       "line": 14,
       "category": "React/JSX",
       "ceiling": 149,
@@ -4776,7 +4776,7 @@
     },
     {
       "metric": "functionLength",
-      "path": "apps/mobile/App.tsx",
+      "path": "apps/mobile/mobile-app.tsx",
       "line": 45,
       "category": "React/JSX",
       "ceiling": 51,

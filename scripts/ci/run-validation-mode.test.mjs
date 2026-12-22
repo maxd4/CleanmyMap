@@ -11,7 +11,7 @@ import {
   runCheck,
   runChecksWithScheduler,
   runValidationMode,
-} from "./run_validation_mode.mjs";
+} from "./run-validation-mode.mjs";
 import {
   removePathWithRetry,
   VALIDATION_EVIDENCE_RELATIVE_ROOT,

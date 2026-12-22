@@ -2,7 +2,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { CreateActionPayload } from "@/lib/actions/types";
-import { ActionStepReview } from "./ActionStepReview";
+import { ActionStepReview } from "./action-step-review";
 
 const payload = {
   recordType: "action",

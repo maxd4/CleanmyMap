@@ -142,12 +142,19 @@ test("enforces kebab-case, test-suffix, specialized test-support, and pytest con
   const valid = findNamingViolations([
     "scripts/checks/my-check.mjs",
     "scripts/checks/my-check.test.mjs",
+    "scripts/checks/my-check.js",
+    "scripts/checks/my-check.test.js",
     "scripts/checks/my-legacy.cjs",
     "scripts/checks/my-legacy.test.cjs",
+    "apps/web/src/components/my-component.tsx",
+    "apps/web/src/components/my-component.test.tsx",
     "apps/web/src/lib/helper.mts",
     "apps/web/src/lib/helper.test.mts",
     "apps/web/src/lib/common.cts",
     "apps/web/src/lib/common.test.cts",
+    "apps/web/src/lib/contracts.d.ts",
+    "apps/web/src/lib/component.jsx",
+    "apps/web/src/lib/component.test.jsx",
     "apps/web/src/lib/actions/route.test-helpers.ts",
     "apps/web/src/lib/actions/route.test-fixtures.ts",
     "apps/web/src/lib/actions/route.test-mocks.ts",
@@ -161,7 +168,9 @@ test("enforces kebab-case, test-suffix, specialized test-support, and pytest con
   const invalid = findNamingViolations([
     "scripts/checks/BadModule.mjs",
     "scripts/checks/BadModule.cjs",
+    "scripts/checks/BadModule.js",
     "apps/web/src/lib/bad_module.mts",
+    "apps/web/src/lib/BadTypes.d.ts",
     "apps/web/src/lib/BadTest.test.mjs",
     "maintenance/python/tests/helper.py",
     "maintenance/python/src/BadPython.py",
@@ -169,9 +178,11 @@ test("enforces kebab-case, test-suffix, specialized test-support, and pytest con
   assert.deepEqual(invalid, [
     { path: "apps/web/src/lib/bad_module.mts", rule: "ts-tsx-kebab-case", observedStyle: "snake_case" },
     { path: "apps/web/src/lib/BadTest.test.mjs", rule: "test-suffix", observedStyle: "legacy-test-name" },
+    { path: "apps/web/src/lib/BadTypes.d.ts", rule: "ts-tsx-kebab-case", observedStyle: "PascalCase" },
     { path: "maintenance/python/src/BadPython.py", rule: "python-snake-case", observedStyle: "PascalCase" },
     { path: "maintenance/python/tests/helper.py", rule: "python-pytest-naming", observedStyle: "non-pytest-name" },
     { path: "scripts/checks/BadModule.cjs", rule: "ts-tsx-kebab-case", observedStyle: "PascalCase" },
+    { path: "scripts/checks/BadModule.js", rule: "ts-tsx-kebab-case", observedStyle: "PascalCase" },
     { path: "scripts/checks/BadModule.mjs", rule: "ts-tsx-kebab-case", observedStyle: "PascalCase" },
   ]);
 });

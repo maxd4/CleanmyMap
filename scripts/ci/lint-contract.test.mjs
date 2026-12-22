@@ -88,10 +88,10 @@ test("DEVELOPMENT ciblé et FULL utilisent le contrat lint canonique", () => {
 
   const mobile = createModeValidationPlan({
     mode: "DEVELOPMENT",
-    changedFiles: ["apps/mobile/App.tsx"],
+    changedFiles: ["apps/mobile/mobile-app.tsx"],
   });
   assert.deepEqual(mobile.checks.find((check) => check.id === "mobile-lint-targeted").command, {
     executable: "npx",
-    args: ["eslint", "--config", "apps/mobile/eslint.config.mjs", "apps/mobile/App.tsx"],
+    args: ["eslint", "--config", "apps/mobile/eslint.config.mjs", "apps/mobile/mobile-app.tsx"],
   });
 });

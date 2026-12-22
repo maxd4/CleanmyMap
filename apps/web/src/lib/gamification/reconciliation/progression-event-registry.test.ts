@@ -344,7 +344,7 @@ describe("progression event registry", () => {
       "utf8",
     );
     const profilePanel = readFileSync(
-      new URL("../../../components/gamification/infinite-badges/InfiniteBadgesPanel.tsx", import.meta.url),
+      new URL("../../../components/gamification/infinite-badges/infinite-badges-panel.tsx", import.meta.url),
       "utf8",
     );
     const mohsBadge = readFileSync(

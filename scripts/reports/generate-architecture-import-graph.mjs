@@ -167,7 +167,7 @@ function classifyDomain(surface, filePath, root = repositoryRoot) {
     return relative[0] ?? "root";
   }
   if (isTestFile(filePath, root)) return "tests";
-  if (relative[0] === "App.tsx" || relative[0] === "index.ts") return "ui-entry";
+  if (relative[0] === "app.tsx" || relative[0] === "index.ts") return "ui-entry";
   if (relative[0] === "screens") return `screens/${relative[1] ?? "root"}`;
   if (relative[0] === "hooks") return relative.length > 2 ? `hooks/${relative[1] ?? "root"}` : "hooks";
   if (relative[0] === "lib") return relative.length > 2 ? `lib/${relative[1] ?? "root"}` : "lib";
@@ -206,7 +206,7 @@ function classifyLayer(surface, filePath, root = repositoryRoot, sourceText = ""
     if (first === "lib" && ["domain", "contracts", "data", "geo", "impact", "learning", "reports", "sections-registry", "validation", "waste"].includes(second)) return "domain";
     return "domain";
   }
-  if (["App.tsx", "index.ts", "screens", "components", "hooks"].includes(first)) return "ui";
+  if (["app.tsx", "index.ts", "screens", "components", "hooks"].includes(first)) return "ui";
   if (first === "tasks") return "application";
   if (first === "lib" && /(?:api|auth|network|service|storage|supabase|sync)/i.test(second)) return "infrastructure";
   if (first === "security") return "infrastructure";

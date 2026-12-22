@@ -13,7 +13,7 @@ import { CmmCard } from "@/components/ui/cmm-card";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { FamilyRubriqueCard } from "@/components/ui/family-rubrique-card";
 import { buildProfileRoute } from "@/lib/accueil-pilotage-routes";
-import { InfiniteBadgesPanel } from "@/components/gamification/infinite-badges/InfiniteBadgesPanel";
+import { InfiniteBadgesPanel } from "@/components/gamification/infinite-badges/infinite-badges-panel";
 import { ReferralProfileTabs } from "@/components/gamification/referral-profile-tabs";
 import { ProfileGamificationSummary } from "@/components/gamification/profile-gamification-summary";
 import { MilestonesPanel } from "@/components/gamification/milestones-panel";

@@ -4,7 +4,7 @@ import path from "node:path";
 export const CANONICAL_DIALOG_PATH = "apps/web/src/components/ui/cmm-dialog.tsx";
 
 export const LEGACY_MODAL_ALLOWLIST = new Set([
-  "apps/web/src/components/gamification/infinite-badges/BadgeModal.tsx",
+  "apps/web/src/components/gamification/infinite-badges/badge-modal.tsx",
 ]);
 
 export const MIGRATED_CONSUMERS = new Map([

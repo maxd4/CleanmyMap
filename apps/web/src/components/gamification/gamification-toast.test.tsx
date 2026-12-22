@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import GamificationToast from "./GamificationToast";
+import GamificationToast from "./gamification-toast";
 
-const toastSource = readFileSync(new URL("./GamificationToast.tsx", import.meta.url), "utf8");
-const hostSource = readFileSync(new URL("./GamificationCelebrationHost.tsx", import.meta.url), "utf8");
+const toastSource = readFileSync(new URL("./gamification-toast.tsx", import.meta.url), "utf8");
+const hostSource = readFileSync(new URL("./gamification-celebration-host.tsx", import.meta.url), "utf8");
 
 const tones = ["explorer", "forms", "clean-zones", "actions", "generic"] as const;
 

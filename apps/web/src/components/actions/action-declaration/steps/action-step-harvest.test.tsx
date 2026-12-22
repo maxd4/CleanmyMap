@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { createInitialFormState } from "../payload";
-import { ActionStepHarvest } from "./ActionStepHarvest";
+import { ActionStepHarvest } from "./action-step-harvest";
 
 function renderHarvest(mode: "all" | "essentials" | "collection" | "photos" | "details", recordType: "action" | "clean_place" = "action") {
   const form = createInitialFormState("Aperçu local", "action");

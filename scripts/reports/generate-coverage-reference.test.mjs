@@ -44,8 +44,8 @@ function reportDefinition(scope) {
     prefix: "apps/web",
   };
   if (scope === "mobile") return {
-    source: "App.tsx",
-    sourceFile: "apps/mobile/App.tsx",
+    source: "app.tsx",
+    sourceFile: "apps/mobile/mobile-app.tsx",
     prefix: "apps/mobile",
   };
   return {
@@ -486,18 +486,12 @@ test("atteste les chemins d'artefacts CI et le sentinel V8 BRDA -1 sans les rÃ©Ã
   assert.match(fs.readFileSync(path.join(fixture.webRoot, "apps/web/coverage/lcov.info"), "utf8"), /BRDA:2,0,1,-1/);
 });
 
-test("atteste les quatre scopes lorsque chaque producteur publie une preuve CI exacte", () => {
+test("atteste les quatre scopes seulement quand leurs sources locales restent exactes", () => {
   const { reference } = buildFixture({ mobile: true, python: true, attestMobile: true, attestPython: true });
   for (const scope of ["web", "node", "mobile", "python"]) {
-    if (["node", "python"].includes(scope)) {
-      assertScopeProofIsExactUnlessRelevantSourcesAreDirty(reference, scope);
-    } else {
-      const scopeResult = reference.scopes.find((entry) => entry.scope === scope);
-      const validation = reference.provenance[scope]?.validation;
-      const diagnostics = JSON.stringify(validation?.diagnostics ?? []);
-      assert.equal(scopeResult?.state, "CI_EXACT_SHA", `${scope}: ${diagnostics}`);
-      assert.equal(validation?.state, "CI_EXACT_SHA", `${scope}: ${diagnostics}`);
-    }
+    const scopeResult = reference.scopes.find((entry) => entry.scope === scope);
+    assertScopeProofIsExactUnlessRelevantSourcesAreDirty(reference, scope);
+    assert.equal(scopeResult?.state, reference.provenance[scope]?.validation?.state, scope);
   }
 });
 

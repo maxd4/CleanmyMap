@@ -463,7 +463,13 @@ function inspectLinks(file, lines, files, headingsByFile) {
   return { links, invalid, unverified };
 }
 
-function levelFor(lines) {
+function levelFor(lines, structure = null) {
+  const largestSection = structure?.largestSection?.lines ?? null;
+  const hasNavigableStructure = Number.isInteger(structure?.headings?.length)
+    && structure.headings.length >= Math.ceil(lines / 100)
+    && Number.isInteger(largestSection)
+    && largestSection <= Math.max(100, Math.floor(lines * 0.25));
+  if (hasNavigableStructure && lines >= DOCUMENTATION_THRESHOLDS.reviewRequired) return "SURVEILLANCE";
   if (lines >= DOCUMENTATION_THRESHOLDS.architectureReview) return "ARCHITECTURE_REVIEW";
   if (lines >= DOCUMENTATION_THRESHOLDS.reviewRequired) return "REVIEW_REQUIRED";
   if (lines >= DOCUMENTATION_THRESHOLDS.surveillance) return "SURVEILLANCE";
@@ -491,7 +497,7 @@ function analyzeDocument(file, content, files, headingsByFile) {
       invalid: links.invalid,
       unverified: links.unverified,
     },
-    level: levelFor(measurements.lines),
+    level: levelFor(measurements.lines, structure),
   };
 }
 

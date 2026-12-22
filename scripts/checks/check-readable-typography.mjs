@@ -142,13 +142,13 @@ const allowlist = [
     reason: "quiz school summary extraction preserves the historical visual contract",
   },
   {
-    file: "apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx",
+    file: "apps/web/src/components/gamification/infinite-badges/infinite-badge-view.tsx",
     rule: "small-text",
     match: /text-\[10px\].*model\.displayRank/,
     reason: "badge rank metadata preserves the existing compact gamification layout",
   },
   {
-    file: "apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx",
+    file: "apps/web/src/components/gamification/infinite-badges/infinite-badge-view.tsx",
     rule: "small-text",
     match: /flex items-center justify-between text-\[11px\]/,
     reason: "badge progress metadata preserves the existing compact gamification layout",

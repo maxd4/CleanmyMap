@@ -129,9 +129,9 @@ test("allows documented print metadata while keeping the rule strict elsewhere",
 
 test("keeps the existing compact badge metadata in the extracted InfiniteBadge view", () => {
   const badge = analyzeDiff([
-    "diff --git a/apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx b/apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx",
-    "--- a/apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx",
-    "+++ b/apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx",
+    "diff --git a/apps/web/src/components/gamification/infinite-badges/infinite-badge-view.tsx b/apps/web/src/components/gamification/infinite-badges/infinite-badge-view.tsx",
+    "--- a/apps/web/src/components/gamification/infinite-badges/infinite-badge-view.tsx",
+    "+++ b/apps/web/src/components/gamification/infinite-badges/infinite-badge-view.tsx",
     "@@ -1,0 +2,2 @@",
     "+<p className={`text-[10px] font-black ${model.styles.text}`}>{model.displayRank}</p>",
     "+<div className=\"flex items-center justify-between text-[11px] font-bold\">Progression</div>",
@@ -151,9 +151,9 @@ test("keeps the existing compact badge metadata in the extracted InfiniteBadge v
 
 test("rejects arbitrary new small text elsewhere in InfiniteBadgeView", () => {
   const result = analyzeDiff([
-    "diff --git a/apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx b/apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx",
-    "--- a/apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx",
-    "+++ b/apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx",
+    "diff --git a/apps/web/src/components/gamification/infinite-badges/infinite-badge-view.tsx b/apps/web/src/components/gamification/infinite-badges/infinite-badge-view.tsx",
+    "--- a/apps/web/src/components/gamification/infinite-badges/infinite-badge-view.tsx",
+    "+++ b/apps/web/src/components/gamification/infinite-badges/infinite-badge-view.tsx",
     "@@ -1,0 +2,2 @@",
     "+<p className=\"text-[10px]\">Nouveau texte</p>",
     "+<p className=\"text-[11px]\">Autre nouveau texte</p>",

@@ -796,8 +796,8 @@ test("independent Mobile changes do not block a Web DEPLOY scope", async () => {
     const productionSha = git(root, ["rev-parse", "HEAD"]);
     commitWebChange(root);
     fs.mkdirSync(path.join(root, "apps", "mobile"), { recursive: true });
-    fs.writeFileSync(path.join(root, "apps", "mobile", "App.tsx"), "export default null;\n");
-    git(root, ["add", "--", "apps/mobile/App.tsx"]);
+    fs.writeFileSync(path.join(root, "apps", "mobile", "mobile-app.tsx"), "export default null;\n");
+    git(root, ["add", "--", "apps/mobile/mobile-app.tsx"]);
     git(root, ["commit", "--quiet", "-m", "mobile change"]);
     git(root, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
     const result = await resolveDeployCandidate({
@@ -806,7 +806,7 @@ test("independent Mobile changes do not block a Web DEPLOY scope", async () => {
       deploymentProof: proof(productionSha),
     });
     assert.equal(result.valid, true);
-    assert.deepEqual(result.mobileChangedFiles, ["apps/mobile/App.tsx"]);
+    assert.deepEqual(result.mobileChangedFiles, ["apps/mobile/mobile-app.tsx"]);
   } finally {
     removePathWithRetry(root, { recursive: true });
   }
@@ -1030,7 +1030,7 @@ test("resolveDeployCandidate rejects no-diff, non-web-only, no-web-diff, and fai
       commitWebChange(mobileRoot, "app.tsx");
       const mSha1 = git(mobileRoot, ["rev-parse", "HEAD"]);
       fs.mkdirSync(path.join(mobileRoot, "apps", "mobile"), { recursive: true });
-      fs.writeFileSync(path.join(mobileRoot, "apps", "mobile", "App.tsx"), "export const m = 1;\n");
+      fs.writeFileSync(path.join(mobileRoot, "apps", "mobile", "app.tsx"), "export const m = 1;\n");
       git(mobileRoot, ["add", "."]);
       git(mobileRoot, ["commit", "-m", "chore: mobile change"]);
       git(mobileRoot, ["update-ref", "refs/remotes/origin/main", "HEAD"]);

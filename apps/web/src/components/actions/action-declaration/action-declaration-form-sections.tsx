@@ -7,10 +7,10 @@ import { ActionCollectionSection } from "./steps/action-step-identity.collection
 import { ActionOrganizerSection } from "./steps/action-step-identity.organizer";
 import { ActionParticipantSection } from "./steps/action-step-identity.participants";
 import { ActionTimeSection } from "./steps/action-step-identity.time";
-import { ActionStepHarvest } from "./steps/ActionStepHarvest";
-import { ActionStepIdentity } from "./steps/ActionStepIdentity";
+import { ActionStepHarvest } from "./steps/action-step-harvest";
+import { ActionStepIdentity } from "./steps/action-step-identity";
 import { ActionOrganizationalRelationsSection, shouldShowActionOrganizationalRelations } from "./steps/action-organizational-relations-section";
-import { ActionStepLocation } from "./steps/ActionStepLocation";
+import { ActionStepLocation } from "./steps/action-step-location";
 import type {
   ActionDeclarationValidationStatus,
   FormState,

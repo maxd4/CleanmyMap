@@ -1046,6 +1046,6 @@ export async function runValidationMode(options = parseArgs(process.argv.slice(2
   }
 }
 
-if (process.argv[1] && process.argv[1].endsWith("run_validation_mode.mjs")) {
+if (process.argv[1] && process.argv[1].endsWith("run-validation-mode.mjs")) {
   process.exitCode = await runValidationMode();
 }

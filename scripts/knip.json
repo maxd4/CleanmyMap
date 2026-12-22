@@ -47,7 +47,7 @@
         "scripts/performance/measure-browser-routes.mjs",
         "scripts/cleanup/run-backup.js",
         "scripts/cleanup/backup.ts",
-        "scripts/media/resize_homepage.js",
+        "scripts/media/resize-homepage.js",
         "apps/web/scripts/backfill-route-style.mjs",
         "apps/web/scripts/smoke-tests.mjs",
         "scripts/checks/fixtures/architecture-import-boundary/web/src/**/*.ts"
@@ -80,7 +80,7 @@
     "apps/mobile": {
       "entry": [
         "index.ts",
-        "App.tsx",
+        "app.tsx",
         "tasks/**/*.ts",
         "security/**/*.test.mjs",
         "app.json"

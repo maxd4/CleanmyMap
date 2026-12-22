@@ -384,7 +384,7 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
       const sameCorpus = corpusFiles.length === result.trackedFiles.length && corpusFiles.every((file) => selected().has(file));
       const repositoryViolations = (sameCorpus ? result.violations : findNamingViolations(corpusFiles))
         .filter((entry) => !corpus.exists || corpus.exists(entry.path));
-      return report([...result.newViolations, ...result.accepted.map((entry) => ({ ...entry, classification: "JUSTIFIED_EXCEPTION" }))], { status: result.newViolations.length || result.configurationErrors.length ? "FAIL" : "PASS", readProvenance: getSelection().targeted ? "WORKTREE_LIVE" : "COMMITTED_SNAPSHOT", summary: { reviewed: result.trackedFiles.length }, configurationErrors: result.configurationErrors, qualityAcceptedExceptions: result.accepted, exceptionReviewScope: "REPOSITORY", exceptionReviews: reviewPathExceptions(baseline.exceptions, repositoryViolations) });
+      return report([...result.newViolations, ...result.accepted.map((entry) => ({ ...entry, classification: "JUSTIFIED_EXCEPTION" }))], { status: result.newViolations.length || result.configurationErrors.length ? "FAIL" : "PASS", readProvenance: getSelection().targeted ? "WORKTREE_LIVE" : "COMMITTED_SNAPSHOT", summary: { reviewed: result.trackedFiles.length, activeDebtViolations: repositoryViolations.length, policyViolations: result.newViolations.length, baselineAccepted: result.accepted.length }, configurationErrors: result.configurationErrors, qualityAcceptedExceptions: result.accepted, exceptionReviewScope: "REPOSITORY", exceptionReviews: reviewPathExceptions(baseline.exceptions, repositoryViolations) });
     }
     if (id === "path-integrity") {
       const result = runPathIntegrityCheck({ root });
@@ -683,6 +683,7 @@ export function consolidateQualityResults(results, requested, selection = null) 
     const measurementStatus = qualityMeasurementStatus(result);
     const verdict = qualityVerdict(result, { measurementStatus, complete: isCompleteQualityMeasurement(measurementStatus), informational: QUALITY_CATALOG[id]?.policy === "informational" || QUALITY_CATALOG[id]?.internal });
     producers.push({ id, nativeControl: QUALITY_CATALOG[id]?.nativeControl ?? null, ...verdict, measurementStatus, durationMs: result.durationMs, resources: result.resources ?? null, cache: result.cache ?? null, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null, selectionContract: result.selectionContract ?? null,
+      ...(result.summary ? { summary: result.summary } : {}),
       ...(result.exceptionReviewScope ? { exceptionReviewScope: result.exceptionReviewScope } : {}),
       ...(id === "type-safety" && result.execution ? { typeSafetyExecution: result.execution } : {}),
       ...(result.incompleteDependencies?.length ? { incompleteDependencies: result.incompleteDependencies } : {}),

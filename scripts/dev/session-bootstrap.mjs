@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { gitExecutable } from "../ci/git-executable.mjs";
-import { sessionMemoryStatus } from "./update_session_memory.mjs";
+import { sessionMemoryStatus } from "./update-session-memory.mjs";
 
 const ROOT = process.cwd();
 const REQUIRED = [

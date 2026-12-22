@@ -58,15 +58,15 @@ test("la commande Mobile conserve les sources et distingue diagnostics, strict e
     await mkdir(path.dirname(binary), { recursive: true });
     await writeFile(binary, `
       if (process.env.INVALID_OXLINT) { console.log("{}"); process.exit(0); }
-      if (!process.argv.includes("App.tsx")) { console.log(JSON.stringify({ number_of_files: 0, diagnostics: [] })); process.exit(0); }
-      console.log(JSON.stringify({ number_of_files: 1, diagnostics: [{ filename: "App.tsx", code: "typescript(no-floating-promises)", severity: "error", message: "Promise ignored", labels: [{ span: { line: 2, column: 3 } }] }] }));
+      if (!process.argv.includes("mobile-app.tsx")) { console.log(JSON.stringify({ number_of_files: 0, diagnostics: [] })); process.exit(0); }
+      console.log(JSON.stringify({ number_of_files: 1, diagnostics: [{ filename: "mobile-app.tsx", code: "typescript(no-floating-promises)", severity: "error", message: "Promise ignored", labels: [{ span: { line: 2, column: 3 } }] }] }));
       process.exitCode = 1;
     `);
     const report = JSON.parse((await run(process.execPath, [...args, "--json"])).stdout);
     assert.equal(report.scope, "mobile");
     assert.equal(report.findingCount, 1);
     assert.equal(report.findings[0].rule, "typescript/no-floating-promises");
-    assert.equal(report.findings[0].file, "apps/mobile/App.tsx");
+    assert.equal(report.findings[0].file, "apps/mobile/mobile-app.tsx");
     await assert.rejects(run(process.execPath, [...args, "--strict", `--sarif=${sarif}`]), error => error.code === 1);
     assert.equal(JSON.parse(await readFile(sarif, "utf8")).runs[0].results[0].ruleId, "typescript/no-floating-promises");
     await assert.rejects(run(process.execPath, [...args, `--sarif=${sarif}`]), error => error.code === 2);
@@ -156,9 +156,9 @@ test("la collecte borne le périmètre et exclut les dépendances", async () => 
   const root = await mkdtemp(path.join(tmpdir(), "lint-collect-test-"));
   try {
     for (const dir of ["apps/mobile/node_modules", "apps/mobile/features"]) await mkdir(path.join(root, dir), { recursive: true });
-    for (const file of ["apps/mobile/App.tsx", "apps/mobile/features/service.ts", "apps/mobile/node_modules/dependency.js",
+    for (const file of ["apps/mobile/mobile-app.tsx", "apps/mobile/features/service.ts", "apps/mobile/node_modules/dependency.js",
       "apps/mobile/eslint.config.mjs", "apps/mobile/notes.md"]) await writeFile(path.join(root, file), "");
-    assert.deepEqual(await collectFiles(root, "mobile"), ["apps/mobile/App.tsx", "apps/mobile/features/service.ts"]);
+    assert.deepEqual(await collectFiles(root, "mobile"), ["apps/mobile/features/service.ts", "apps/mobile/mobile-app.tsx"]);
     await assert.rejects(collectFiles(root, "unknown"), /Unknown/);
     assert.deepEqual(chunkFiles([]), []);
   } finally { await rm(root, { recursive: true, force: true }); }
@@ -178,7 +178,7 @@ test("le banc isolé conserve les sources et distingue diagnostics et formatage"
     for (const dir of ["oxlint/bin", "@biomejs/biome/bin", "oxfmt/bin"]) await mkdir(path.join(tools, "node_modules", dir), { recursive: true });
     await mkdir(path.join(root, "node_modules/eslint/bin"), { recursive: true });
     for (const scope of ["web", "mobile"]) await writeFile(path.join(root, "apps", scope, "eslint.config.mjs"), 'export default [{ files: ["**/*.tsx"], rules: {} }];');
-    const source = path.join(root, "apps/mobile/App.tsx");
+    const source = path.join(root, "apps/mobile/mobile-app.tsx");
     await writeFile(source, "export const value = 1;\n");
     const stub = `
 const args = process.argv.slice(2);

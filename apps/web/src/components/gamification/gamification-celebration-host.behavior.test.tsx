@@ -17,7 +17,7 @@ vi.mock("framer-motion", () => ({
 
 import { dispatchGamificationCelebration, GAMIFICATION_CELEBRATION_EVENT } from "@/lib/gamification/reconciliation/celebration";
 import { rendererText } from "@/__tests__/support/action-behavior-test-helpers";
-import { GamificationCelebrationHost } from "./GamificationCelebrationHost";
+import { GamificationCelebrationHost } from "./gamification-celebration-host";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 

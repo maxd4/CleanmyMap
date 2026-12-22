@@ -1,7 +1,17 @@
 #!/usr/bin/env node
 
 import path from "node:path";
-import ts from "typescript";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+let cachedTs = null;
+
+function getTypeScriptCompiler() {
+  if (!cachedTs) {
+    cachedTs = require("typescript");
+  }
+  return cachedTs;
+}
 
 /**
  * Product quality scopes and canonical repository file classification shared by
@@ -62,6 +72,7 @@ function extensionlessName(name) {
 function isPureStaticDataOrTypesContent(content, filePath) {
   const text = Buffer.isBuffer(content) ? content.toString("utf8") : String(content ?? "");
   if (!text.trim()) return null;
+  const ts = getTypeScriptCompiler();
   const ext = path.posix.extname(filePath).toLowerCase();
   const scriptKind = ext === ".tsx"
     ? ts.ScriptKind.TSX
@@ -131,7 +142,8 @@ function isPureStaticDataOrTypesContent(content, filePath) {
 }
 
 function classifyRuntime(normalized, name) {
-  if (normalized === "apps/web/supabase" || normalized.startsWith("apps/web/supabase/") || name.endsWith(".sql")) {
+  if (/\.sql$/i.test(name) || ((normalized === "apps/web/supabase" || normalized.startsWith("apps/web/supabase/"))
+    && !/\.(?:[cm]?[jt]sx?|py)$/i.test(name))) {
     return "postgresql";
   }
   if (normalized === "maintenance/python" || normalized.startsWith("maintenance/python/") || name.endsWith(".py")) {
@@ -262,6 +274,9 @@ export function classifyRepositoryFile(file, { content = null, repositoryRoot = 
   const product = productScope === "shared" ? "transversal" : productScope;
   const runtime = classifyRuntime(normalized, name);
   const nature = classifyNature(normalized, name, content);
+  const runtimeDataModule = (normalized.startsWith("apps/web/data/")
+    || normalized.startsWith("apps/web/src/data/content/"))
+    && /\.(?:[cm]?ts|tsx)$/i.test(name);
   const { responsibility, criticality } = classifyResponsibilityAndCriticality(normalized, nature);
   const isNextReserved = /\.(?:[cm]?ts|tsx)$/i.test(name) && NEXT_RESERVED_BASENAMES.has(stem);
   return {
@@ -270,6 +285,7 @@ export function classifyRepositoryFile(file, { content = null, repositoryRoot = 
     productScope,
     runtime,
     nature,
+    runtimeDataModule,
     responsibility,
     criticality,
     isNextReserved,

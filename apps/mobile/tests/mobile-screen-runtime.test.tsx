@@ -200,7 +200,7 @@ function findAppShell(renderer: TestRenderer.ReactTestRenderer): TestRenderer.Re
 async function renderApp(key: string | undefined) {
   vi.stubEnv('EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY', key ?? '')
   vi.resetModules()
-  const { default: App } = await import('../App')
+  const { default: App } = await import('../mobile-app')
   let renderer!: TestRenderer.ReactTestRenderer
   await act(async () => {
     renderer = TestRenderer.create(<App />)

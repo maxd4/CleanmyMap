@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-16T23:26:21.172Z",
+  "generatedAt": "2026-12-22T23:11:13.475Z",
   "stats": {
     "tokens": 8,
     "blocks": 5,
     "effects": 6,
     "ui": 17,
-    "hooks": 107,
+    "hooks": 108,
     "visibleBlockIds": [
       "home",
       "act",
@@ -121,13 +121,13 @@
     "provenance": {
       "verified": false,
       "measuredContent": "worktree",
-      "referenceGitSha": "b9e62b37be5c99047f230ae8ef4c23ee5f65a690",
+      "referenceGitSha": "f6fbe0fbe85afd72404b777a128e519c35eaddfb",
       "consumerGraph": {
         "report": "architecture-import-graph",
         "verified": false,
         "measuredSource": "filesystem",
         "gitSha": null,
-        "referenceGitSha": "b9e62b37be5c99047f230ae8ef4c23ee5f65a690"
+        "referenceGitSha": "f6fbe0fbe85afd72404b777a128e519c35eaddfb"
       }
     }
   },
@@ -1078,8 +1078,8 @@
         "apps/web/src/components/actions/action-declaration/before/preparation-equipment-needs-fields.tsx",
         "apps/web/src/components/actions/action-declaration/before/private-action-access-section.tsx",
         "apps/web/src/components/actions/action-declaration/before/terrain-map-panel.tsx",
-        "apps/web/src/components/actions/action-declaration/steps/ActionStepReview.tsx",
         "apps/web/src/components/actions/action-declaration/steps/action-organizing-structures-section.tsx",
+        "apps/web/src/components/actions/action-declaration/steps/action-step-review.tsx",
         "apps/web/src/components/actions/action-declaration/ui/action-declaration-export-picker-footer.view.tsx",
         "apps/web/src/components/actions/action-declaration/ui/action-declaration-export-picker-history.view.tsx",
         "apps/web/src/components/actions/action-declaration/ui/action-declaration-export-picker-sharing.view.tsx",
@@ -1155,7 +1155,7 @@
         "apps/web/src/components/learn/quiz/quiz-school-kit-page.tsx",
         "apps/web/src/components/learn/quiz/school/quiz-school-level-launcher.tsx",
         "apps/web/src/components/learn/quiz/school/quiz-school-picker.tsx",
-        "apps/web/src/components/map/ActionStoriesCarousel.tsx",
+        "apps/web/src/components/map/action-stories-carousel.tsx",
         "apps/web/src/components/navigation/app-navigation-ribbon-account.tsx",
         "apps/web/src/components/navigation/app-navigation-ribbon-menus.tsx",
         "apps/web/src/components/navigation/app-navigation-ribbon-tour.tsx",
@@ -1412,7 +1412,8 @@
         "apps/web/src/components/learn/quiz/school/quiz-school-session-guide.tsx",
         "apps/web/src/components/learn/quiz/school/quiz-school-workshop-session.tsx",
         "apps/web/src/components/learn/sustainable-goals.tsx",
-        "apps/web/src/components/map/ActionStoriesCarousel.tsx",
+        "apps/web/src/components/learn/workshop-catalog-page.tsx",
+        "apps/web/src/components/map/action-stories-carousel.tsx",
         "apps/web/src/components/pilotage/access-screen/views/pilotage-overview-content.tsx",
         "apps/web/src/components/pilotage/access-screen/views/pilotage-overview-sections.tsx",
         "apps/web/src/components/pilotage/access-screen/views/pilotage-overview-support-sections.tsx",
@@ -1434,6 +1435,8 @@
         "apps/web/src/components/reports/openai-water-reference.tsx",
         "apps/web/src/components/reports/personal-ai-cleanmymap-panel.tsx",
         "apps/web/src/components/reports/personal-ai-declaration-client.tsx",
+        "apps/web/src/components/reports/personal-ai-declaration-history.tsx",
+        "apps/web/src/components/reports/personal-ai-declaration-results-panel.tsx",
         "apps/web/src/components/reports/personal-ai-estimator-workspace.tsx",
         "apps/web/src/components/reports/personal-ai-impact-flow.tsx",
         "apps/web/src/components/reports/personal-ai-import-client.tsx",
@@ -1965,7 +1968,7 @@
       "colocatedTest": "apps/web/src/components/ui/cmm-toast.test.tsx",
       "consumers": [
         "apps/web/src/components/actions/action-drawing-undo-toast.tsx",
-        "apps/web/src/components/gamification/GamificationToast.tsx",
+        "apps/web/src/components/gamification/gamification-toast.tsx",
         "apps/web/src/components/ui/network-toast.tsx"
       ],
       "tests": [
@@ -2104,7 +2107,7 @@
       "variants": [],
       "colocatedTest": null,
       "consumers": [
-        "apps/web/src/components/gamification/infinite-badges/BadgeModal.tsx"
+        "apps/web/src/components/gamification/infinite-badges/badge-modal.tsx"
       ],
       "tests": [],
       "surfaceBoundary": "web"
@@ -2471,9 +2474,9 @@
         "apps/web/src/components/chat/topic-network-graph.tsx",
         "apps/web/src/components/chat/ui/chat-message-item.tsx",
         "apps/web/src/components/dashboard/dashboard-notifications-section.tsx",
-        "apps/web/src/components/gamification/GamificationCelebrationHost.tsx",
-        "apps/web/src/components/gamification/infinite-badges/BadgeModal.tsx",
-        "apps/web/src/components/gamification/infinite-badges/InfiniteBadgeView.tsx",
+        "apps/web/src/components/gamification/gamification-celebration-host.tsx",
+        "apps/web/src/components/gamification/infinite-badges/badge-modal.tsx",
+        "apps/web/src/components/gamification/infinite-badges/infinite-badge-view.tsx",
         "apps/web/src/components/layout/app-shell-surface.tsx",
         "apps/web/src/components/layout/deferred-global-chrome.tsx",
         "apps/web/src/components/layout/root-layout-providers.tsx",
@@ -2487,6 +2490,7 @@
         "apps/web/src/components/learn/quiz/environmental-quiz.tsx",
         "apps/web/src/components/learn/quiz/quiz-school-kit-page.tsx",
         "apps/web/src/components/learn/sustainable-goals.tsx",
+        "apps/web/src/components/learn/workshop-catalog-page.tsx",
         "apps/web/src/components/navigation/app-navigation-ribbon-shell.tsx",
         "apps/web/src/components/navigation/global-search.tsx",
         "apps/web/src/components/navigation/notification-bell.tsx",
@@ -2535,6 +2539,7 @@
         "apps/web/src/components/learn/learn-vulgarisation-magnitude-comparator.test.ts",
         "apps/web/src/components/learn/quiz/quiz-school-kit-page.behavior.test.tsx",
         "apps/web/src/components/learn/quiz/quiz-school-kit-page.test.ts",
+        "apps/web/src/components/learn/workshop-catalog-page.test.tsx",
         "apps/web/src/components/sections/rubriques/connect-section.test.ts",
         "apps/web/src/components/sections/rubriques/methodologie-page-client.test.tsx",
         "apps/web/src/components/sections/rubriques/promotion-request-form.behavior.test.tsx",
@@ -2823,7 +2828,9 @@
         "apps/web/src/components/actions/action-declaration/hooks/use-action-declaration-form-result.ts",
         "apps/web/src/components/actions/action-declaration/hooks/use-action-declaration-form.ts"
       ],
-      "tests": [],
+      "tests": [
+        "apps/web/src/components/actions/action-declaration/hooks/use-action-declaration-private-price.test.tsx"
+      ],
       "surfaceBoundary": "web"
     },
     {
@@ -2851,8 +2858,7 @@
         "apps/web/src/components/actions/action-declaration/hooks/use-action-declaration-form-view-model.ts"
       ],
       "tests": [
-        "apps/web/src/components/actions/action-declaration/action-declaration-form-content.integration.test.tsx",
-        "apps/web/src/components/actions/action-declaration/sections/harvest-waste-section.test.tsx"
+        "apps/web/src/components/actions/action-declaration/action-declaration-form-content.integration.test.tsx"
       ],
       "surfaceBoundary": "web"
     },
@@ -2948,6 +2954,7 @@
         "apps/web/src/components/actions/action-declaration/action-declaration-form-sections.test.tsx",
         "apps/web/src/components/actions/action-declaration/hooks/use-action-declaration-draft.recovery.test.tsx",
         "apps/web/src/components/actions/action-declaration/hooks/use-action-declaration-form.test.tsx",
+        "apps/web/src/components/actions/action-declaration/hooks/use-action-declaration-private-price.test.tsx",
         "apps/web/src/components/actions/action-declaration/hooks/use-action-declaration-submission.recovery.test.tsx"
       ],
       "surfaceBoundary": "web"
@@ -2959,7 +2966,7 @@
       ],
       "colocalized": true,
       "consumers": [
-        "apps/web/src/components/actions/action-declaration/steps/ActionStepHarvest.tsx"
+        "apps/web/src/components/actions/action-declaration/steps/action-step-harvest.tsx"
       ],
       "tests": [
         "apps/web/src/components/actions/action-declaration/hooks/use-harvest-logic.test.tsx"
@@ -3221,6 +3228,10 @@
       ],
       "colocalized": true,
       "consumers": [
+        "apps/web/src/components/chat/chat-action-surface.tsx",
+        "apps/web/src/components/chat/chat-shell.presentation.ts",
+        "apps/web/src/components/chat/chat-sidebar-sections.tsx",
+        "apps/web/src/components/chat/chat-sidebar.tsx",
         "apps/web/src/components/chat/hooks/use-chat-shell-data.ts"
       ],
       "tests": [
@@ -3584,16 +3595,14 @@
       "surfaceBoundary": "web"
     },
     {
-      "path": "apps/web/src/components/gamification/infinite-badges/useInfiniteBadgeController.ts",
+      "path": "apps/web/src/components/gamification/infinite-badges/use-infinite-badge-controller.ts",
       "hooks": [
         "useInfiniteBadgeController"
       ],
       "colocalized": true,
-      "consumers": [
-        "apps/web/src/components/gamification/infinite-badges/InfiniteBadge.tsx"
-      ],
+      "consumers": [],
       "tests": [
-        "apps/web/src/components/gamification/infinite-badges/useInfiniteBadgeController.test.ts"
+        "apps/web/src/components/gamification/infinite-badges/use-infinite-badge-controller.test.ts"
       ],
       "surfaceBoundary": "web"
     },
@@ -4029,6 +4038,20 @@
       "surfaceBoundary": "web"
     },
     {
+      "path": "apps/web/src/lib/actions/participation/use-collection-directory-identities.ts",
+      "hooks": [
+        "useCollectionDirectoryIdentities"
+      ],
+      "colocalized": true,
+      "consumers": [
+        "apps/web/src/components/actions/action-declaration/steps/action-organizing-structures-section.tsx"
+      ],
+      "tests": [
+        "apps/web/src/components/actions/action-declaration/steps/collection-identity-form.behavior.test.tsx"
+      ],
+      "surfaceBoundary": "web"
+    },
+    {
       "path": "apps/web/src/lib/auth/use-effective-auth-state.tsx",
       "hooks": [
         "useEffectiveAuthState"
@@ -4118,8 +4141,8 @@
       ],
       "colocalized": true,
       "consumers": [
-        "apps/web/src/components/gamification/infinite-badges/BadgeModal.tsx",
-        "apps/web/src/components/gamification/infinite-badges/InfiniteBadgesPanel.tsx",
+        "apps/web/src/components/gamification/infinite-badges/badge-modal.tsx",
+        "apps/web/src/components/gamification/infinite-badges/infinite-badges-panel.tsx",
         "apps/web/src/components/learn/impact-order-of-magnitude.tsx",
         "apps/web/src/components/sections/rubriques/methodologie-page-client.tsx",
         "apps/web/src/components/sections/rubriques/route-methodology-section.tsx"

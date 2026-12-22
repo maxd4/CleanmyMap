@@ -8,7 +8,7 @@ import {
 import { getStaticOrganizerSuggestions } from "@/lib/actions/organizer-directory-registry";
 import { ORGANIZER_TYPE_VALUES } from "@/lib/actions/organizer-type";
 import { createInitialFormState } from "../payload";
-import { ActionStepIdentity } from "./ActionStepIdentity";
+import { ActionStepIdentity } from "./action-step-identity";
 
 function readableMarkup(html: string): string {
   return html.replaceAll("&#x27;", "'").replaceAll("&amp;", "&");

@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 
 import {
@@ -59,7 +63,21 @@ test("classifyRepositoryFile unifies product, runtime, nature, criticality and r
     content: "export const CATALOG = [{ id: 1, label: 'Paris' }] as const;\n",
   });
   assert.equal(staticData.nature, "static-data");
+  assert.equal(staticData.runtimeDataModule, false);
   assert.equal(classifyTopHeavyFileKind("apps/mobile/data/catalog.ts", "export const CATALOG = [{ id: 1 }] as const;\n"), "data/config");
+
+  const quizBank = classifyRepositoryFile("apps/web/data/environmental-quiz-bank.ts", {
+    content: "export const QUESTIONS = [{ id: 'q1' }] as const;\n",
+  });
+  assert.equal(quizBank.nature, "static-data");
+  assert.equal(quizBank.runtimeDataModule, true);
+  const consumedWebData = classifyRepositoryFile("apps/web/src/data/content/giec-reports.ts", {
+    content: "export const GIEC_REPORTS = [{ id: 'ar6' }] as const;\n",
+  });
+  assert.equal(consumedWebData.nature, "static-data");
+  assert.equal(consumedWebData.runtimeDataModule, true);
+  assert.equal(classifyRepositoryFile("apps/web/data/catalog.json").runtimeDataModule, false);
+  assert.equal(classifyRepositoryFile("apps/web/src/data/catalog.ts").runtimeDataModule, false);
 
   // Colocalized test helpers
   const helper = classifyRepositoryFile("apps/web/src/lib/actions/action.test-helper.ts");
@@ -112,4 +130,42 @@ test("classifyRepositoryFile unifies product, runtime, nature, criticality and r
   assert.equal(gen.nature, "generated");
   assert.equal(classifyNamingFile("apps/web/src/generated/client.ts"), "generated/vendor");
   assert.equal(classifyTopHeavyFileKind("apps/web/src/generated/client.ts"), "generated");
+});
+
+test("CI scope job reads COVERAGE_ENFORCEMENT_SUSPENDED and classifies paths without node_modules installed", () => {
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-ci-scope-no-nm-"));
+  try {
+    for (const dirRel of ["scripts/checks", "scripts/ci"]) {
+      const srcDir = path.resolve(dirRel);
+      const dstDir = path.join(tmpRoot, ...dirRel.split("/"));
+      fs.mkdirSync(dstDir, { recursive: true });
+      for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+        if (entry.isFile() && entry.name.endsWith(".mjs") && !entry.name.endsWith(".test.mjs")) {
+          fs.copyFileSync(path.join(srcDir, entry.name), path.join(dstDir, entry.name));
+        }
+      }
+    }
+
+    const out = execFileSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        [
+          "import { COVERAGE_ENFORCEMENT_SUSPENDED, isInstrumentableCoveragePath } from './scripts/checks/coverage-policy.mjs';",
+          "import { duplicationRuntimeForPath } from './scripts/checks/duplication-policy.mjs';",
+          "import { classifyFile } from './scripts/checks/check-file-naming.mjs';",
+          "if (typeof COVERAGE_ENFORCEMENT_SUSPENDED !== 'boolean') throw new Error('missing flag');",
+          "if (isInstrumentableCoveragePath('src/lib/authz.ts', { scope: 'web' }) !== true) throw new Error('cov failed');",
+          "if (duplicationRuntimeForPath('scripts/checks/quality-scope.mjs') !== 'node') throw new Error('dup failed');",
+          "if (classifyFile('apps/web/src/app/page.tsx') !== 'Next reserved') throw new Error('naming failed');",
+          "console.log(COVERAGE_ENFORCEMENT_SUSPENDED ? 'true' : 'false');",
+        ].join(" "),
+      ],
+      { cwd: tmpRoot, encoding: "utf8" },
+    ).trim();
+    assert.ok(out === "true" || out === "false");
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  }
 });
