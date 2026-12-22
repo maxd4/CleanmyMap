@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, planQualityAudit } from "./quality-audit-catalog.mjs";
-import { QUALITY_AUDIT_DISPOSITIONS, QUALITY_CONTROL_EXCLUSIONS, QUALITY_CONTROL_ROUTES, QUALITY_REPOSITORY_AUDIT_OPERATIONS, QUALITY_COMMAND_DISPOSITIONS, classifyQualityCommand } from "./quality-control-inventory.mjs";
+import { QUALITY_AUDIT_DISPOSITIONS, QUALITY_CONTROL_EXCLUSIONS, QUALITY_CONTROL_ROUTES, QUALITY_REPOSITORY_AUDIT_OPERATIONS, QUALITY_COMMAND_DISPOSITIONS, classifyQualityCommand, classifyQualityOwner } from "./quality-control-inventory.mjs";
 import { consolidateQualityResults, createQualityProducers, parseQualitySelectors, producerFindings } from "./quality-audit-producers.mjs";
 import { findPublicFacadeViolations } from "../checks/check-9c-public-facades.mjs";
 import { runWorkspaceLint, workspaceLintPath } from "../checks/check-workspace-lint.mjs";
@@ -64,6 +64,20 @@ test("every public producer resolves once in a profile or as an explicit depende
       assert.equal(plan.ordered[position].applicable, scope === "all" || producer.scopes.includes(scope), `${scope}: ${id}`);
     }
   }
+});
+
+test("direct CI quality checks resolve to a producer or an explicit exclusion", () => {
+  for (const file of fs.readdirSync(path.join(root, ".github/workflows"))) {
+    if (!/\.ya?ml$/.test(file)) continue;
+    const workflow = read(`.github/workflows/${file}`);
+    for (const [, owner] of workflow.matchAll(/\bnode\s+(scripts\/checks\/check-[\w-]+\.mjs)\b/g)) {
+      assert.ok(fs.existsSync(path.join(root, owner)), `${file}: missing ${owner}`);
+      assert.ok(classifyQualityOwner(owner), `${file}: unclassified ${owner}`);
+    }
+  }
+  assert.equal(classifyQualityOwner("scripts/checks/check-cycles.mjs").kind, "quality");
+  assert.equal(classifyQualityOwner("scripts/checks/check-coverage.mjs").kind, "excluded");
+  assert.equal(classifyQualityOwner("scripts/checks/check-unknown.mjs"), null);
 });
 
 test("workspace lint respects native configurations, warnings and ignored files", async () => {

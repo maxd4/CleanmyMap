@@ -347,6 +347,9 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
         if (!duplication?.results?.length) {
           return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "DUPLICATION_MEASUREMENT_UNAVAILABLE" };
         }
+        if (duplication.evidenceScope === "SELECTED_FILES") {
+          return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "GLOBAL_DUPLICATION_METRICS_UNAVAILABLE" };
+        }
         // An aggregate measurement may reuse evidence and measure duplication.
         // It must never start an unbounded coverage campaign.
         const runner = coverageDuplicationRunner ?? (await import("./coverage-duplication-diagnostic.mjs")).runCoverageDuplicationDiagnostic;

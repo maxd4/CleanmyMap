@@ -124,6 +124,14 @@ export const QUALITY_AUDIT_DISPOSITIONS = Object.freeze({
   "audit:repository-tree:self-test": { kind: "functional", reason: "Self-test of the repository inventory tool" },
 });
 
+export function classifyQualityOwner(owner) {
+  const producers = Object.values(QUALITY_CONTROL_ROUTES).filter((entry) => entry.owner === owner);
+  if (producers.length) return { kind: "quality", owners: producers.map((entry) => entry.owner) };
+  const check = /^scripts\/checks\/check-([\w-]+)\.mjs$/.exec(owner)?.[1];
+  if (check && QUALITY_CONTROL_EXCLUSIONS[check]) return { kind: "excluded", reason: QUALITY_CONTROL_EXCLUSIONS[check] };
+  return null;
+}
+
 export function classifyQualityCommand(name, command) {
   const explicit = Object.entries(QUALITY_CONTROL_ROUTES).find(([, entry]) => entry.commands.includes(name));
   if (explicit) return { kind: "quality", producer: explicit[0] };

@@ -1239,6 +1239,9 @@ export async function runQualityProfile(mode, {
     if (id === "coverage-duplication" && !previousResults.duplication?.results?.length) {
       return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "DUPLICATION_MEASUREMENT_UNAVAILABLE" };
     }
+    if (id === "coverage-duplication" && previousResults.duplication?.evidenceScope === "SELECTED_FILES") {
+      return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "GLOBAL_DUPLICATION_METRICS_UNAVAILABLE" };
+    }
     let firstCoverageRead = true;
     const coverageDuplicationRunner = (settings) => runCoverageDuplicationDiagnostic({
       ...settings, ...options, scope: activeScope,

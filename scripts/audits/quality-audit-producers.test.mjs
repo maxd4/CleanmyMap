@@ -47,6 +47,20 @@ function fixture(t) {
   return { root, git, write, sha, files, view };
 }
 
+test("partial duplication cannot establish coverage-duplication reception", async (t) => {
+  const { root, sha } = fixture(t);
+  const options = parseQualitySelectors(["--files=scripts/sample.mjs", "--measure"], "coverage-duplication");
+  const execute = createQualityProducers({ root, auditedSha: sha, options,
+    coverageDuplicationRunner: () => { throw new Error("Unexpected global projection"); },
+    legacy: () => { throw new Error("Unexpected legacy call"); } });
+  const result = await execute("coverage-duplication", { results: new Map([
+    ["coverage", { measurementStatus: "MEASURED" }],
+    ["duplication", { evidenceScope: "SELECTED_FILES", results: [{ occurrences: [] }] }],
+  ]) });
+  assert.equal(result.measurementStatus, "NOT_MEASURED");
+  assert.equal(result.reason, "GLOBAL_DUPLICATION_METRICS_UNAVAILABLE");
+});
+
 test("path exception reviews use the repository corpus for global and selected reports", async (t) => {
   const { root, git, write, sha } = fixture(t);
   const exception = (file, rule) => ({ path: file, rule, reason: "Compatibility with a published interface",

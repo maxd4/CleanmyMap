@@ -1233,6 +1233,12 @@ Le test de complétude exige une disposition pour chaque commande `audit:*`,
 
 ### CI et preuves
 
+Les appels directs `node scripts/checks/check-*.mjs` des workflows sont vérifiés
+par `classifyQualityOwner`. Le registre associe chaque contrôle à son producteur
+ou à une exclusion motivée. Les politiques de réception et de couverture
+consomment leurs preuves propres. Une projection ciblée de duplication ne peut
+pas établir une réception globale couverture/duplication.
+
 Dans `ci.yml`, les commandes `quality:top-heavy`, `quality:dead-code`, `quality:complexity`, `quality:duplication` et `quality:cycles` correspondent aux producteurs homonymes. La commande `quality:coverage` consomme les preuves de couverture publiées. Le workflow manuel Sonar utilise `quality:mobile-coverage` pour produire puis contrôler la couverture Mobile. Les rapports de couverture et de mutation ne deviennent des mesures du candidat qu’avec les preuves requises. Une preuve absente ou périmée reste indisponible.
 
 Le lint de chaque espace conserve sa configuration ESLint et son seuil de zéro avertissement. Une sélection ciblée signale les fichiers ignorés comme non mesurés. Les analyses typées restent assurées par `type-safety`. Les dépassements historiques de taille et de complexité restent visibles avec leur classification, sans modifier les verdicts des règles natives. Les signaux de points sensibles et les preuves de testabilité manquantes sont informatifs. La réception couverture/duplication conserve son verdict par fichier.
