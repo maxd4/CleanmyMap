@@ -1,8 +1,9 @@
 import path from "node:path";
 import { ESLint } from "eslint";
+import { WEB_INSTRUMENTATION_FILES } from "./quality-workspace-paths.mjs";
 
 export function workspaceLintPath(file) {
-  if (/^apps\/web\/src\/.+\.[cm]?[jt]sx?$/.test(file)) return "web";
+  if (/^apps\/web\/src\/.+\.[cm]?[jt]sx?$/.test(file) || WEB_INSTRUMENTATION_FILES.includes(file)) return "web";
   if (/^apps\/mobile\/.+\.[cm]?[jt]sx?$/.test(file)) return "mobile";
   return null;
 }
@@ -23,7 +24,8 @@ export async function runWorkspaceLint({ root = process.cwd(), scope = "all", fi
       else inputs.push(relative);
     }
     if (selected && !inputs.length) continue;
-    const results = await eslint.lintFiles(selected ? inputs : [workspace === "web" ? "src" : "."]);
+    const results = await eslint.lintFiles(selected ? inputs : workspace === "web"
+      ? ["src", ...WEB_INSTRUMENTATION_FILES.map((file) => file.slice("apps/web/".length))] : ["."]);
     for (const result of results) {
       const file = path.relative(root, result.filePath).replaceAll("\\", "/");
       measuredFiles.push(file);

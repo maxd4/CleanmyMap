@@ -23,6 +23,7 @@ import { buildQualityFileIndex } from "../reports/quality-file-index.mjs";
 import { isPathAdmissibleForDuplicationScope } from "../checks/duplication-policy.mjs";
 import { isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
 import { classifyFile as classifyNamingFile } from "../checks/check-file-naming.mjs";
+import { classifyRepositoryFile } from "../checks/quality-scope.mjs";
 
 function makeMemoryView(fileMap) {
   const files = Object.keys(fileMap).sort();
@@ -123,6 +124,62 @@ test("SQL selection uses the real inventory categories without claiming executio
   assert.equal(report.evidence.sqlInventory, "INVENTORY_ONLY");
 });
 
+test("SQL scope separates SQL proofs from TypeScript contracts and migrations", async () => {
+  const contract = "apps/web/supabase/migration-contracts/example.test.ts";
+  const sqlTest = "apps/web/supabase/tests/example.pgtap.sql";
+  const migration = "apps/web/supabase/migrations/20261201000000_example.sql";
+  const script = "e2e/example.test.mjs";
+  assert.equal(classifyRepositoryFile(contract).nature, "test");
+  assert.equal(classifyRepositoryFile(migration).runtime, "postgresql");
+  assert.equal(parseScopeIntegrityOptions(["--scope=sql"]).scope, "sql");
+  const view = makeMemoryView({ [contract]: "", [sqlTest]: "select 1;", [migration]: "", [script]: "" });
+  const freshReports = { sqlProofFiles: new Set([sqlTest]), coverageMeasuredByScope: new Map() };
+  const sql = await runScopeIntegrityDiagnostic({ auditedSha: "a".repeat(40), scope: "sql", view, freshReports });
+  assert.deepEqual(sql.files.map((entry) => entry.path).sort(), [migration, sqlTest].sort());
+  assert.equal(sql.files.find((entry) => entry.path === sqlTest).tools["test-selection-sql"].status, "NOT_MEASURED");
+  const all = await runScopeIntegrityDiagnostic({ auditedSha: "a".repeat(40), view, freshReports });
+  for (const file of [contract, script]) {
+    const tools = all.files.find((entry) => entry.path === file).tools;
+    assert.equal(tools["test-selection-sql"].exclusionReason, null);
+    assert.equal(tools["test-selection-sql"].status, "NOT_MEASURED");
+  }
+});
+
+test("workspace applicability distinguishes typed sources, lint and other file families", async () => {
+  const cases = [
+    ["apps/web/src/lib/example.ts", true, true],
+    ["apps/mobile/src/example.tsx", true, true],
+    ["apps/web/src/lib/example.test.ts", true, true],
+    ["apps/web/instrumentation.ts", true, true],
+    ["apps/web/instrumentation-client.ts", true, true],
+    ["apps/web/supabase/migration-contracts/example.test.ts", false, false],
+    ["scripts/checks/example.mjs", false, false],
+    ["maintenance/python/src/example.py", false, false],
+    ["apps/web/supabase/tests/example.pgtap.sql", false, false],
+    ["documentation/example.md", false, false],
+    ["apps/web/tsconfig.json", false, false],
+    ["apps/web/src/data/example.json", false, false],
+  ];
+  const view = makeMemoryView(Object.fromEntries(cases.map(([file]) => [file, ""])));
+  const report = await runScopeIntegrityDiagnostic({ auditedSha: "a".repeat(40), view,
+    freshReports: { coverageMeasuredByScope: new Map() } });
+  for (const [file, typed, lint] of cases) {
+    const tools = report.files.find((entry) => entry.path === file).tools;
+    for (const [tool, expected] of [["type-safety", typed], ["workspace-lint", lint]]) {
+      assert.equal(tools[tool].expectedInclusion, expected, `${file}: ${tool}`);
+      assert.equal(tools[tool].status, expected ? "NOT_MEASURED" : "EXCLUDED_JUSTIFIED");
+    }
+  }
+});
+
+test("new source roots without a runtime are reported even when naming accepts them", async () => {
+  const file = "packages/new-domain/service.ts";
+  const report = await runScopeIntegrityDiagnostic({ auditedSha: "a".repeat(40),
+    view: makeMemoryView({ [file]: "export function service() { return 1; }" }),
+    freshReports: { coverageMeasuredByScope: new Map() } });
+  assert.ok(report.findings.some((finding) => finding.file === file && finding.code === "UNCLASSIFIED_SOURCE_RUNTIME"));
+});
+
 test("coverage suspension can be imported before node_modules exists", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-bootstrap-"));
   try {
@@ -213,11 +270,11 @@ test("matrix across extensions, paths, responsibilities and real analyzer output
     assert.ok(report.summary.toolCounts[tool]);
   }
 
-  // Runtime code inside apps/web/src/lib/data/ is flagged as INCOMPATIBLE_MULTI_CATEGORY_SELECTION,
-  // while runtime code inside apps/web/data/ is flagged as RUNTIME_CLASSIFIED_AS_FIXTURE_OR_DATA.
+  // The runtime glob excludes data directories. Executable data modules
+  // remain visible as a classification discrepancy.
   const srcDataRuntimeRow = report.files.find((f) => f.path === "apps/web/src/lib/data/runtime-logic.ts");
   assert.equal(srcDataRuntimeRow.classification.nature, "executable");
-  assert.equal(srcDataRuntimeRow.tools.duplication.divergence, BLIND_SPOT_CODES.INCOMPATIBLE_MULTI_CATEGORY_SELECTION);
+  assert.equal(srcDataRuntimeRow.tools.duplication.divergence, BLIND_SPOT_CODES.RUNTIME_CLASSIFIED_AS_FIXTURE_OR_DATA);
 
   const webDataRuntimeRow = report.files.find((f) => f.path === "apps/web/data/runtime-logic.ts");
   assert.equal(webDataRuntimeRow.classification.nature, "executable");

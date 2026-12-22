@@ -23,6 +23,9 @@ import {
 } from "../checks/duplication-policy.mjs";
 import { classifyFile as classifyNamingFile } from "../checks/check-file-naming.mjs";
 import { SOURCE_ROOTS as MAINTAINABILITY_SOURCE_ROOTS } from "../checks/check-maintainability.mjs";
+import { isScannable as isTypeSafetySource } from "../checks/check-type-safety.mjs";
+import { workspaceLintPath } from "../checks/check-workspace-lint.mjs";
+import { WEB_INSTRUMENTATION_FILES } from "../checks/quality-workspace-paths.mjs";
 import { inventorySqlProofs } from "../ci/run-supabase-sql-proof.mjs";
 
 export const SCOPE_INTEGRITY_TOOLS = Object.freeze([
@@ -34,6 +37,8 @@ export const SCOPE_INTEGRITY_TOOLS = Object.freeze([
   "structure",
   "knip",
   "test-selection-sql",
+  "type-safety",
+  "workspace-lint",
 ]);
 
 export const SCOPE_INTEGRITY_STATUSES = Object.freeze([
@@ -56,7 +61,7 @@ export const BLIND_SPOT_CODES = Object.freeze({
   OBSOLETE_REFERENCE_OR_ENTRYPOINT: "OBSOLETE_REFERENCE_OR_ENTRYPOINT",
 });
 
-const SUPPORTED_SCOPES = new Set(["web", "mobile", "node", "python", "all"]);
+const SUPPORTED_SCOPES = new Set(["web", "mobile", "node", "python", "sql", "all"]);
 const SOURCE_CONTENT_INSPECT_RE = /\.(?:[cm]?[jt]sx?)$/i;
 const MAINTAINABILITY_EXT_RE = /\.(?:mjs|js|ts|tsx)$/;
 const IMPORT_GRAPH_EXT_RE = /\.(?:[cm]?[jt]sx?)$/i;
@@ -313,6 +318,7 @@ function matchesScopeFilter(classification, scope) {
   if (scope === "mobile") return classification.productScope === "mobile";
   if (scope === "node") return classification.runtime === "node";
   if (scope === "python") return classification.runtime === "python";
+  if (scope === "sql") return /\.sql$/i.test(classification.path);
   return true;
 }
 
@@ -417,10 +423,10 @@ function evaluateDuplicationTool(filePath, classification, policies, freshEviden
     && ["web", "mobile", "node", "python"].includes(classification.runtime)
     && !filePath.startsWith("apps/web/scripts/");
   const expectsTest = classification.nature === "test" && !filePath.endsWith(".pgtap.sql");
-  const expectsSqlTest = (classification.runtime === "postgresql" && classification.nature !== "migration"
+  const expectsSqlTest = (/\.sql$/i.test(filePath) && classification.nature !== "migration"
     && (filePath.startsWith("apps/web/supabase/tests/") || filePath.startsWith("e2e/")));
 
-  if (classification.nature === "test-support" && matchedScopes.includes("runtime")) {
+  if (classification.nature === "test-support" && matchedScopes.includes("runtime") && !filePath.startsWith("e2e/")) {
     return {
       expectedInclusion: false,
       effectiveInclusion: true,
@@ -576,10 +582,10 @@ function evaluateKnipTool(filePath, classification, policies, freshEvidence) {
 }
 
 function evaluateTestSelectionSqlTool(filePath, classification, freshEvidence) {
-  const isSqlTest = classification.runtime === "postgresql"
+  const isSqlTest = /\.sql$/i.test(filePath)
     && classification.nature !== "migration"
     && (filePath.startsWith("apps/web/supabase/tests/") || filePath.startsWith("e2e/"));
-  const isJsTest = classification.nature === "test";
+  const isJsTest = classification.nature === "test" && !/\.sql$/i.test(filePath);
   if (!isSqlTest && !isJsTest) {
     return {
       expectedInclusion: false,
@@ -607,6 +613,16 @@ function evaluateTestSelectionSqlTool(filePath, classification, freshEvidence) {
     divergence: null,
     status: "NOT_MEASURED",
   };
+}
+
+// Configuration describes eligibility only. A configured file is never
+// reported as measured without a producer's candidate-bound evidence.
+function configuredWorkspaceTool(expected, reason) {
+  return expected
+    ? { expectedInclusion: true, effectiveInclusion: null, exclusionReason: null, divergence: null,
+      evidenceStatus: "CONFIGURATION_ONLY", status: "NOT_MEASURED" }
+    : { expectedInclusion: false, effectiveInclusion: false, exclusionReason: reason, divergence: null,
+      status: "EXCLUDED_JUSTIFIED" };
 }
 
 function appendObsoleteKnipReferences(findings, candidateSet, workspace, list, label) {
@@ -706,6 +722,10 @@ export async function runScopeIntegrityDiagnostic({
         severity: "error",
       });
     }
+    if (classification.runtime === "unknown" && ["executable", "test", "test-support"].includes(classification.nature)) {
+      findings.push({ code: "UNCLASSIFIED_SOURCE_RUNTIME", tool: "quality-scope", file: filePath,
+        detail: "Source without a recognized runtime; assign an owner before claiming tool coverage.", severity: "error" });
+    }
 
     const tools = {
       coverage: evaluateCoverageTool(filePath, classification, policies, freshEvidence),
@@ -716,6 +736,11 @@ export async function runScopeIntegrityDiagnostic({
       structure: evaluateRootPatternTool(filePath, classification, policies.structureRoots, policies.structureExtRe, freshEvidence.structureMeasuredFiles, { allowTests: true }),
       knip: evaluateKnipTool(filePath, classification, policies, freshEvidence),
       "test-selection-sql": evaluateTestSelectionSqlTool(filePath, classification, freshEvidence),
+      "type-safety": configuredWorkspaceTool(
+        (filePath.startsWith("apps/web/src/") || filePath.startsWith("apps/mobile/") || WEB_INSTRUMENTATION_FILES.includes(filePath)) && isTypeSafetySource(filePath),
+        "OUTSIDE_TYPED_WORKSPACE_SOURCES",
+      ),
+      "workspace-lint": configuredWorkspaceTool(workspaceLintPath(filePath) !== null, "OUTSIDE_LINT_WORKSPACES"),
     };
 
     for (const [toolName, evaluation] of Object.entries(tools)) {

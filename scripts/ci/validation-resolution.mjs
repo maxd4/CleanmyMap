@@ -18,6 +18,11 @@ const TEST_SUFFIXES = Object.freeze([
  */
 const MIGRATION_CONTRACT_REGISTRY = Object.freeze([
   Object.freeze({
+    family: "community_subscriptions",
+    migrationPattern: /community[_-]subscriptions/i,
+    vitestTests: Object.freeze(["supabase/migration-contracts/community-subscriptions-migration.test.ts"]),
+  }),
+  Object.freeze({
     family: "action_registrations",
     migrationPattern: /action[_-]registrations/i,
     scriptTests: Object.freeze(["scripts/checks/action-registrations-contract.test.mjs"]),

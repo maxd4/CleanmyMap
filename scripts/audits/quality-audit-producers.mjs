@@ -25,6 +25,7 @@ import { buildQualityTestabilityReport } from "../reports/quality-audit-signals.
 import { isUiSourcePath, buildUiDensityReport } from "./ui-density.mjs";
 import { isCanonicalSourcePath } from "../checks/check-maintainability.mjs";
 import { isScannable } from "../checks/check-type-safety.mjs";
+import { WEB_INSTRUMENTATION_FILES } from "../checks/quality-workspace-paths.mjs";
 import { isInstrumentableCoveragePath } from "../checks/coverage-policy.mjs";
 import { isCompleteQualityMeasurement, qualityMeasurementStatus, QUALITY_CATALOG } from "./quality-audit-catalog.mjs";
 import { qualityVerdict, summarizeQualityVerdicts } from "./quality-verdict.mjs";
@@ -59,7 +60,7 @@ export function matchesQualityTargets(file, targets) {
     if (target === "typescript") return /\.(?:ts|tsx|mts|cts)$/i.test(file);
     if (target === "application-code") return applicationSource && /\.(?:[cm]?[jt]sx?)$/i.test(file);
     if (target === "application-typescript") return applicationSource && /\.(?:ts|tsx)$/.test(file);
-    if (target === "application-typed") return applicationSource && isScannable(file);
+    if (target === "application-typed") return (applicationSource || WEB_INSTRUMENTATION_FILES.includes(file)) && isScannable(file);
     if (target === "workspace-lint") return workspaceLintPath(file) !== null;
     if (target === "maintainability") return isCanonicalSourcePath(file)
       && (applicationSource || (runtime === "node" && file.startsWith("scripts/")));

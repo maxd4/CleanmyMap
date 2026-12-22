@@ -1241,7 +1241,8 @@ export async function runQualityProfile(mode, {
     const result = selectedResult ?? await engine(id, root, {
       auditedHead: start.auditedHead,
       runId,
-      scope: ["coverage", "coverage-duplication", "scope-integrity"].includes(id) && ["node", "python"].includes(options.scope) ? options.scope : activeScope,
+      scope: id === "scope-integrity" ? options.scope
+        : ["coverage", "coverage-duplication"].includes(id) && ["node", "python"].includes(options.scope) ? options.scope : activeScope,
       previousResults,
       complexityResult: previousResults.complexity ?? null,
       ...(id === "complexity" && (selection().targeted || uiFiles)

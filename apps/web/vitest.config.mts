@@ -13,7 +13,7 @@ export default defineConfig({
     maxWorkers: process.env.CI ? undefined : 6,
     reporters: ["dot"],
     silent: "passed-only",
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx", "supabase/migration-contracts/**/*.test.ts"],
     exclude: ["src/**/__codex-*.test.ts"],
     coverage: {
       provider: "v8",

@@ -16,6 +16,7 @@ import { gitExecutable } from "../ci/git-executable.mjs";
 import { listFunctionMetadata } from "./complexity-policy.mjs";
 import { normalizeQualityScope, qualityScopeRoots, scopeMetadata } from "./quality-scope.mjs";
 import { isTypedWorkerMemoryFailure, typeSafetyBatchPolicy } from "./type-safety-batch-policy.mjs";
+import { WEB_INSTRUMENTATION_FILES } from "./quality-workspace-paths.mjs";
 
 const require = createRequire(import.meta.url);
 const TYPESCRIPT_ESLINT_PACKAGE = require("typescript-eslint/package.json");
@@ -23,7 +24,12 @@ const TYPESCRIPT_ESLINT_VERSION = TYPESCRIPT_ESLINT_PACKAGE.version;
 const TYPESCRIPT_PEER_RANGE = TYPESCRIPT_ESLINT_PACKAGE.peerDependencies?.typescript ?? null;
 const ESLINT_VERSION = ESLint.version;
 
-export const SOURCE_ROOTS = Object.freeze(["apps/web/src", "apps/mobile"]);
+export const SOURCE_ROOTS = Object.freeze(["apps/web/src", ...WEB_INSTRUMENTATION_FILES, "apps/mobile"]);
+
+function typeSafetyRoots(scope) {
+  return scope === "all" ? SOURCE_ROOTS : scope === "web"
+    ? [...qualityScopeRoots(scope), ...WEB_INSTRUMENTATION_FILES] : qualityScopeRoots(scope);
+}
 const SOURCE_EXTENSIONS = /\.(?:ts|tsx|mts|cts)$/;
 const EXCLUDED_PATH = /(?:^|\/)(?:node_modules|vendor|\.next|\.expo|coverage|dist|build|out|\.turbo)(?:\/|$)/;
 
@@ -474,7 +480,7 @@ export async function analyzeTypeSafetySources({ root = process.cwd(), files, pr
     policy.heapLimitMiB = null;
   }
   const activeScope = normalizeQualityScope(scope);
-  const activeRoots = activeScope === "all" ? SOURCE_ROOTS : qualityScopeRoots(activeScope);
+  const activeRoots = typeSafetyRoots(activeScope);
   const startedAt = performance.now();
   const measuredFiles = (files ?? sourceFileEntries(root, activeRoots)).filter((file) => activeScope === "all" || (activeScope === "web" ? file.workspace === "web" : file.workspace === "mobile"));
   const findings = [];
@@ -621,7 +627,7 @@ export async function analyzeTypeSafetySources({ root = process.cwd(), files, pr
 
 export async function runTypeSafetyAudit({ root = process.cwd(), scope = "all" } = {}) {
   const activeScope = normalizeQualityScope(scope);
-  const activeRoots = activeScope === "all" ? SOURCE_ROOTS : qualityScopeRoots(activeScope);
+  const activeRoots = typeSafetyRoots(activeScope);
   return analyzeTypeSafetySources({ root, files: sourceFileEntries(root, activeRoots), scope: activeScope });
 }
 

@@ -379,6 +379,13 @@ test("chat message write boundary migrations retain their focused contract", () 
   }]);
 });
 
+test("community subscription migrations select their Supabase contract", () => {
+  assert.deepEqual(resolveMigrationContracts([
+    "apps/web/supabase/migrations/20261030000018_community_subscriptions.sql",
+  ]), [{ family: "community_subscriptions", scriptTests: [],
+    vitestTests: ["supabase/migration-contracts/community-subscriptions-migration.test.ts"] }]);
+});
+
 test("co-located Web and script tests are resolved without inventing tests", () => {
   assert.deepEqual(resolveAssociatedWebTestFiles(["apps/web/src/lib/chat/polls.ts"], {
     existingFiles: ["apps/web/src/lib/chat/polls.ts", "apps/web/src/lib/chat/polls.test.ts"],

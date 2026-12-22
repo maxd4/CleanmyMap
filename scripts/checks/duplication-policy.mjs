@@ -210,7 +210,8 @@ export function isPathAdmissibleForDuplicationScope(filePath, scopeName) {
   const normalized = filePath.replaceAll("\\", "/").replace(/^\.\//, "");
   if (isAbsoluteNormalizedPath(normalized) || hasTraversalSegments(normalized)
     || path.posix.normalize(normalized) !== normalized) return false;
-  if (!scope.paths.some((prefix) => normalized.startsWith(`${prefix}/`))) return false;
+  if (!scope.paths.some((prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`))) return false;
+  if (scopeName === "sql-tests" ? !/\.sql$/i.test(normalized) : !/\.(?:[cm]?[jt]sx?|py)$/i.test(normalized)) return false;
 
   const segments = normalized.split("/");
   if (segments.some((seg) => ["node_modules", ".next", ".expo", ".turbo", "dist", "build", "generated", "vendor", "coverage", "__snapshots__", ".venv", "venv", "__pycache__", ".pytest_cache", "artifacts", "documentation", "candidates"].includes(seg) || seg.startsWith("CANDIDATS_LOT_"))) {
@@ -235,6 +236,8 @@ export function isPathAdmissibleForDuplicationScope(filePath, scopeName) {
 
   if (scopeName === "fixtures/data") return true;
   if (scopeName === "runtime") {
+    // The native runtime glob excludes data directories.
+    if (segments.includes("data")) return false;
     // JSCPD scans standalone e2e support scripts under its runtime glob.
     // Keep their occurrences, while preserving the detector's fixture/test exclusions.
     const scannedE2eSupport = nature === "test-support" && normalized.startsWith("e2e/")

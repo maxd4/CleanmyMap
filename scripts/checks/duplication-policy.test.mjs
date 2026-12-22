@@ -1365,3 +1365,15 @@ test("current occurrence evidence accepts paths relative to their scope and reje
   options.currentOccurrencesByScope.tests[0].occurrenceB.path = "apps/web/src/other/client-boundary.test.ts";
   assert.throws(() => validateDuplicationJustificationsRegistry(registry, options), /CURRENT occurrence pair/);
 });
+
+test("duplication selection respects native language and corpus boundaries", () => {
+  for (const [file, scope, expected] of [
+    ["apps/web/instrumentation.ts", "runtime", false],
+    ["apps/web/supabase/migration-contracts/example.test.ts", "tests", false],
+    ["e2e/example.sql", "runtime", false],
+    ["e2e/example.sql", "sql-tests", true],
+    ["e2e/example.test.ts", "sql-tests", false],
+    ["scripts/data/example.mjs", "runtime", false],
+    ["scripts/data/example.mjs", "fixtures/data", true],
+  ]) assert.equal(isPathAdmissibleForDuplicationScope(file, scope), expected, `${file}: ${scope}`);
+});

@@ -220,6 +220,42 @@ npm run audit:quality -- all --scope=mobile
 
 ## Profils et producteurs (CURRENT)
 
+### Matrice d’applicabilité des fichiers
+
+`scope-integrity` expose par fichier les inclusions configurées, les exclusions
+et les mesures disponibles. `CONFIGURATION_ONLY` et `NOT_MEASURED` ne prouvent
+aucune exécution. Le scope `sql` sélectionne les fichiers SQL, y compris les
+migrations. Les contrôles de preuve SQL concernent les tests répertoriés par
+`inventorySqlProofs`, et les migrations gardent leurs contrôles de préflight et
+d’historique. Une preuve d’inventaire SQL ne remplace pas un replay attesté.
+
+| Catégorie | Avant | Après et contrôles applicables |
+|---|---|---|
+| Web `src` et instrumentation racine | Les fichiers d’instrumentation racine échappaient au lint et au type-safety | Type-safety et lint incluent les deux fichiers d’instrumentation. Complexité, maintenabilité, graphe et couverture conservent leurs corpus natifs. Type-safety et lint exposent leur configuration. |
+| Mobile | Même absence de projection explicite | Type-safety, lint, contrôles de code et couverture Mobile selon leurs politiques. |
+| Node, scripts et code partagé | Certains contrats sous Supabase sont classés PostgreSQL | Les scripts Node conservent leurs contrôles de code, tests et couverture configurés. Le typage ESLint des applications reste limité à Web et Mobile. La classification des contrats TypeScript sous Supabase reste à corriger. |
+| Python | Couverture et contrôles dédiés | Politiques Python de couverture, tests et duplication. Les règles TypeScript ne s’appliquent pas. |
+| SQL | Scope d’intégrité SQL inaccessible et confusion possible avec les tests JS | `--scope=sql` expose les migrations et tests. Les tests inscrits utilisent les preuves pgTAP, contrat ou concurrence de leur owner. Les migrations historiques suivent les protections de publication. |
+| Tests et fixtures | Sélections propres aux runners | Vitest Web inclut les contrats de migration sous `supabase/migration-contracts` et leur sélection de validation suit le registre des migrations. Les tests Mobile, Node, Python et E2E gardent leurs runners respectifs. Les fixtures suivent les règles de corpus et ne sont pas assimilées à du runtime. |
+| Documentation | Contrôles documentaires dédiés | Gouvernance, maintenabilité et références documentaires selon leur périmètre. Les métriques de code typé ne s’appliquent pas. |
+| Configurations, données statiques, ressources | Contrôles de propriétaire et règles de nommage applicables | Gouvernance de configuration et contrôles natifs des consommateurs. Les données et ressources sans analyseur applicable restent hors métriques de code. Les sélections de duplication suivent leurs corpus déclarés. |
+| Générés et déclarations | Exclusions propres aux producteurs | La couverture exclut les générés et déclarations selon sa politique. Les autres contrôles gardent leurs règles propres. Les statuts configurés de lint et type-safety nécessitent une mesure pour confirmer l’inclusion effective. |
+
+Un nouveau fichier exécutable sans runtime reconnu produit
+`UNCLASSIFIED_SOURCE_RUNTIME`, même si le nommage l’accepte. Un nouveau runtime
+ou une racine partagée nécessite un owner explicite avant de prétendre à une
+couverture. Les contrôles de graphe et de duplication conservent leurs corpus
+transversaux. Les exclusions légitimes et les preuves indisponibles restent
+visibles dans le rapport de scope.
+
+Les corpus de duplication restent ceux de la politique native. Les sources placées
+dans des répertoires `data` peuvent être classées comme code tout en étant exclues
+du corpus runtime de duplication. Le diagnostic les signale sous
+`RUNTIME_CLASSIFIED_AS_FIXTURE_OR_DATA`. Les fichiers d’instrumentation Web à la
+racine et les contrats de migration Web restent hors des racines de duplication
+déclarées. Une mesure de ces corpus est nécessaire avant toute modification de
+la politique et de ses références historiques.
+
 `npm run audit:quality -- <profil>` sélectionne les diagnostics généraux dans
 [`quality-audit-catalog.mjs`](../../scripts/audits/quality-audit-catalog.mjs).
 Ce catalogue définit les producteurs, dépendances, périmètres, coûts, politiques
