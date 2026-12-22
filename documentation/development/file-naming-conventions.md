@@ -9,7 +9,7 @@ fichiers suivis par Git :
 
 | Surface | Convention actuelle |
 | --- | --- |
-| Fichiers applicatifs JS/TS et déclarations TypeScript | `kebab-case` sur `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`; les déclarations `.d.ts` suivent la même règle sur leur basename (`shared.d.ts`) |
+| Fichiers applicatifs JS/TS et déclarations TypeScript | `kebab-case` sur `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`; les déclarations `.d.ts`, `.d.mts` et `.d.cts` suivent la même règle sur leur basename (`shared.d.mts`) |
 | Symboles React, classes et types | `PascalCase` dans le code, indépendamment du nom de fichier |
 | Fonctions et variables TS | `camelCase` dans le code |
 | Tests exécutables JS/TS | `<module>.test.<extension>` (`kebab-case`) sur `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs` ; les specs Playwright sous `e2e/` suivent `<module>.spec.<ts\|mts\|js\|mjs>` |
@@ -19,6 +19,14 @@ fichiers suivis par Git :
 | Fichiers réservés Next.js | noms imposés (`page.tsx`, `route.ts`, `layout.tsx`, etc.), explicitement exemptés |
 | Configuration et documentation | classées et auditées, mais non soumises à une normalisation cosmétique dans ce lot |
 | Generated/vendor | exclus du contrôle de convention |
+
+L’extension décrit le contrat de runtime ou de déclaration : `.mjs` reste ESM,
+`.cjs` reste CommonJS, `.mts` et `.cts` conservent leurs variantes TypeScript,
+et les extensions `.d.*` désignent des déclarations. `.js`, `.jsx`, `.ts` et
+`.tsx` restent soumis aux configurations de leur package et de leur
+compilateur. Le contrôle de nommage valide les basenames et suffixes ; la
+cohérence de syntaxe et de runtime relève du typecheck et des outils configurés
+pour chaque package.
 
 Un marqueur terminal `.test.*` ou `.spec.*` classe d’abord le fichier
 TypeScript comme test exécutable, avant l’examen des répertoires `fixtures` ou
