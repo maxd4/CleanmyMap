@@ -1,4 +1,4 @@
-import type { AiModelArchitectureReference } from "./model-catalog";
+import type { AiModelArchitectureReference } from "./model-catalog-types";
 
 /** Source-backed additions consumed by the canonical architecture reference registry. */
 export const AI_PRIORITY_MODEL_REFERENCES: readonly AiModelArchitectureReference[] = [
