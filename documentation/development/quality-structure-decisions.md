@@ -324,6 +324,54 @@ Les autres dossiers signalés uniquement par des mesures descriptives restent
 Leur absence de cette liste ne confirme ni défaut ni cohésion et ne crée aucune
 exclusion automatique.
 
+## Relevé densité et qualification — base QUALITY-21
+
+Le scan `all` sur la base `3275f456a21673d5cd2068722349667a84706b14`
+mesure 685 dossiers. 75 atteignent le seuil descriptif de 15 fichiers directs;
+22 présentent en plus la concordance indépendante `shape + graph` et exigent
+une décision humaine. Les 53 autres restent des signaux descriptifs : ils ne
+sont ni masqués par une baseline ni assimilés à une preuve de défaut ou à une
+demande de découpage.
+
+Le compteur de sous-dossiers désigne les sous-dossiers immédiats non vides
+présents dans l'inventaire Git. Pour le seuil de revue, la marge vaut
+`fichiers directs - 25`; pour la surveillance seule, elle vaut
+`fichiers directs - 15`. La colonne catégorie donne les signaux effectivement
+mesurés; chaque classification ci-dessous renvoie à la justification détaillée
+de la section correspondante plus haut.
+
+| Dossier | Fichiers directs | Sous-dossiers directs | Fichiers récursifs | Seuil | Marge | Catégorie | Qualification |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| `apps/mobile/tests` | 59 | 1 | 65 | 25 | +34 | forme + graphe | `KEEP_COLOCATED_TESTS` |
+| `apps/web/src/components/accueil` | 26 | 0 | 26 | 25 | +1 | forme + graphe | `KEEP_COHESIVE_ACCUEIL_UI` |
+| `apps/web/src/components/actions` | 141 | 5 | 497 | 25 | +116 | forme + graphe | `KEEP_ACTIONS_UI_DOMAIN` |
+| `apps/web/src/components/gamification` | 30 | 1 | 43 | 25 | +5 | forme + graphe | `KEEP_GAMIFICATION_UI_DOMAIN` |
+| `apps/web/src/components/reports` | 83 | 3 | 133 | 25 | +58 | forme + graphe | `KEEP_REPORTS_PRESENTATION` |
+| `apps/web/src/components/sections/rubriques/feedback` | 29 | 0 | 29 | 25 | +4 | forme + graphe | `KEEP_FEEDBACK_RUBRIQUE` |
+| `apps/web/src/components/sections/rubriques/gamification` | 64 | 0 | 64 | 25 | +39 | forme + graphe | `KEEP_GAMIFICATION_RUBRIQUE` |
+| `apps/web/src/components/sections/rubriques/route/components` | 24 | 0 | 24 | 15 | +9 | forme + graphe | `KEEP_ROUTE_RUBRIQUE_COMPONENTS` |
+| `apps/web/src/components/ui` | 93 | 1 | 96 | 25 | +68 | forme + graphe | `KEEP_SHARED_WEB_UI` |
+| `apps/web/src/lib` | 64 | 63 | 2 538 | 25 | +39 | forme + graphe | `KEEP_WEB_LIB_NAMESPACE` |
+| `apps/web/src/lib/actions` | 214 | 14 | 486 | 25 | +189 | forme + graphe | `KEEP_WEB_ACTIONS_OWNER` |
+| `apps/web/src/lib/actions/formalities` | 24 | 0 | 24 | 15 | +9 | forme + graphe | `KEEP_FORMALITIES_WORKFLOW` |
+| `apps/web/src/lib/admin` | 19 | 3 | 36 | 15 | +4 | forme + graphe | `KEEP_WEB_ADMIN_OWNER` |
+| `apps/web/src/lib/analytics` | 19 | 0 | 19 | 15 | +4 | forme + graphe | `KEEP_WEB_ANALYTICS_OWNER` |
+| `apps/web/src/lib/auth` | 69 | 0 | 69 | 25 | +44 | forme + graphe | `KEEP_WEB_AUTH_OWNER` |
+| `apps/web/src/lib/geo` | 64 | 1 | 65 | 25 | +39 | forme + graphe | `KEEP_WEB_GEO_OWNER` |
+| `apps/web/src/lib/notifications` | 20 | 0 | 20 | 15 | +5 | forme + graphe | `KEEP_WEB_NOTIFICATIONS_OWNER` |
+| `apps/web/src/lib/pilotage` | 28 | 0 | 28 | 25 | +3 | forme + graphe | `KEEP_WEB_PILOTAGE_OWNER` |
+| `apps/web/src/lib/spogomi` | 155 | 2 | 206 | 25 | +130 | forme + graphe | `KEEP_SPOGOMI_DOMAIN` |
+| `apps/web/src/lib/supabase` | 84 | 1 | 212 | 25 | +59 | forme + graphe | `KEEP_WEB_SUPABASE_ADAPTERS` |
+| `apps/web/src/lib/waste` | 24 | 0 | 24 | 15 | +9 | forme + graphe | `KEEP_WEB_WASTE_DOMAIN` |
+| `scripts/audits` | 70 | 0 | 70 | 25 | +45 | forme + graphe | `KEEP_AUDIT_TOOLING_OWNER` |
+
+Cette qualification conserve les dossiers sous leur owner observé : les mesures
+seules n'établissent pas une frontière métier autonome, et les regroupements
+déjà présents correspondent aux domaines, aux tests colocalisés ou aux
+conventions d'outillage. Un prochain scan réévalue les mêmes compteurs et
+réouvre toute décision dont le graphe, les consommateurs ou les responsabilités
+ont changé.
+
 ## Décisions historiques hors du relevé courant
 
 Les décisions suivantes avaient été prises au SHA

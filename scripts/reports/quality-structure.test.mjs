@@ -38,12 +38,30 @@ test("un dossier plat cohérent conserve un signal descriptif sans recommandatio
   const folder = reviewedFolder(fixture(files), "coherent");
 
   assert.equal(folder.files.direct, 16);
+  assert.equal(folder.subfolders.direct, 0);
+  assert.deepEqual(folder.signals[0].evidence, { directFiles: 16, directSubfolders: 0, recursiveFiles: 16, threshold: 15, excess: 1 });
   assert.equal(folder.signals.length, 2);
   assert.equal(folder.signals[0].id, "DIRECT_FILES_SURVEILLANCE");
   assert.deepEqual(folder.signalFamilies, ["functional-diversity", "shape"]);
   assert.deepEqual(folder.reviewFamilies, ["shape"]);
   assert.equal(folder.review.required, false);
   assert.equal(folder.review.recommendation, "DESCRIPTIVE_ONLY");
+});
+
+test("distingue fichiers directs, sous-dossiers immédiats et fichiers récursifs", () => {
+  const files = [
+    ...directFiles("inventory", "root", 2),
+    ...directFiles("inventory/actions", "action", 3),
+    ...directFiles("inventory/reports/nested", "report", 2),
+  ];
+  const report = fixture(files);
+  const root = reviewedFolder(report, "inventory");
+  const reports = reviewedFolder(report, "inventory/reports");
+
+  assert.deepEqual(root.files, { direct: 2, recursive: 7, inventoryDirect: 2, inventoryRecursive: 7 });
+  assert.deepEqual(root.subfolders, { direct: 2 });
+  assert.deepEqual(reports.files, { direct: 0, recursive: 2, inventoryDirect: 0, inventoryRecursive: 2 });
+  assert.deepEqual(reports.subfolders, { direct: 1 });
 });
 
 test("un dossier plat multiresponsabilité exige des indices concordants", () => {

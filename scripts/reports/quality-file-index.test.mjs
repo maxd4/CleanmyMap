@@ -754,6 +754,7 @@ test("le Quality Index affiche les preuves structurelles et les décisions comme
   const folder = {
     path: "apps/web/src/components/example",
     files: { direct: 12, recursive: 16 },
+    subfolders: { direct: 2 },
     concentration: { directFileShare: 0.75 },
     functionalGroups: [],
     signalFamilies: ["shape", "coupling"],
@@ -786,6 +787,7 @@ test("le Quality Index affiche les preuves structurelles et les décisions comme
 
   assert.equal(index.architecture.structure.folders[0].humanDecision.annotationOnly, true);
   assert.match(markdown, /preuve et éléments non prouvés/i);
+  assert.match(markdown, /12 \/ 2 \/ 16/);
   assert.match(markdown, /shape \+ graph concordent/);
   assert.match(markdown, /KEEP_COHESIVE_OWNER/);
   assert.match(markdown, /annotation/);

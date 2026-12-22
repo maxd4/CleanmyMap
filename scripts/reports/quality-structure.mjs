@@ -250,11 +250,14 @@ function analyzeFolder(folder, imports, architecture) {
   const signals = [];
 
   if (direct >= QUALITY_STRUCTURE_THRESHOLDS.directFilesSurveillance) {
+    const threshold = direct >= QUALITY_STRUCTURE_THRESHOLDS.directFilesReview
+      ? QUALITY_STRUCTURE_THRESHOLDS.directFilesReview
+      : QUALITY_STRUCTURE_THRESHOLDS.directFilesSurveillance;
     signals.push(signal(
       direct >= QUALITY_STRUCTURE_THRESHOLDS.directFilesReview ? "DIRECT_FILES_REVIEW" : "DIRECT_FILES_SURVEILLANCE",
       "shape",
       `le dossier contient ${direct} fichiers sources directs`,
-      { directFiles: direct, recursiveFiles: recursive, threshold: direct >= QUALITY_STRUCTURE_THRESHOLDS.directFilesReview ? QUALITY_STRUCTURE_THRESHOLDS.directFilesReview : QUALITY_STRUCTURE_THRESHOLDS.directFilesSurveillance },
+      { directFiles: direct, directSubfolders: folder.subfolders?.direct ?? 0, recursiveFiles: recursive, threshold, excess: direct - threshold },
     ));
   }
   if (recursive > direct
@@ -326,6 +329,7 @@ function analyzeFolder(folder, imports, architecture) {
     path: folder.path,
     root: folder.root,
     files: { direct: direct, recursive: recursive, inventoryDirect: folder.files.direct, inventoryRecursive: folder.files.recursive },
+    subfolders: { direct: folder.subfolders?.direct ?? 0 },
     depth: folder.depth,
     concentration: { directFileShare: concentration, inventoryDirectFileShare: folder.concentration.directFileShare },
     functionalGroups,

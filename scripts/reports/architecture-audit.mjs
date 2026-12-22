@@ -232,6 +232,12 @@ export function buildFolderMeasures(rows, { scanRoots = ARCHITECTURE_SCAN_ROOTS,
   const items = [...folders.values()]
     .map(materializeFolderMeasure)
     .sort((left, right) => left.path.localeCompare(right.path, "en"));
+  const directSubfolderCounts = new Map(items.map((folder) => [folder.path, 0]));
+  for (const folder of items) {
+    const parent = path.posix.dirname(folder.path);
+    if (directSubfolderCounts.has(parent)) directSubfolderCounts.set(parent, directSubfolderCounts.get(parent) + 1);
+  }
+  for (const folder of items) folder.subfolders = { direct: directSubfolderCounts.get(folder.path) ?? 0 };
   return {
     method: "architecture-source-inventory-and-existing-structural-signals",
     roots: [...scanRoots],
