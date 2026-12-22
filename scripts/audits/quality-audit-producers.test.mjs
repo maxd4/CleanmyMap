@@ -391,6 +391,8 @@ test("les profils ciblés attestent les exclusions et les preuves manquantes", a
 test("the runtime matrix follows engine roots and extensions", () => {
   const cases = [
     ["apps/web/src/a.ts", [true, true, true, true]],
+    ["apps/web/instrumentation.ts", [false, false, true, false]],
+    ["apps/web/instrumentation-client.ts", [false, false, true, false]],
     ["apps/mobile/src/a.tsx", [true, true, true, true]],
     ["apps/mobile/scripts/task.ts", [true, true, true, true]],
     ["scripts/task.mjs", [false, false, false, true]],
@@ -406,9 +408,10 @@ test("the runtime matrix follows engine roots and extensions", () => {
   }
   for (const scope of ["web", "mobile", "node"]) {
     const plan = planQualityAudit("code", { scope });
-    for (const id of ["top-heavy", "complexity", "type-safety"]) {
+    for (const id of ["top-heavy", "complexity"]) {
       assert.equal(plan.ordered.find((entry) => entry.id === id).applicable, true);
     }
+    assert.equal(plan.ordered.find((entry) => entry.id === "type-safety").applicable, scope !== "node");
   }
   for (const scope of ["python", "sql"]) {
     assert.equal(planQualityAudit("code", { scope }).ordered.find((entry) => entry.id === "complexity").applicable, false);

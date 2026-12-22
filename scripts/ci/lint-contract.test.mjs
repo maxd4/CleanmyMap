@@ -59,7 +59,7 @@ test("erreur ESLint reste non nulle avec le même seuil", () => {
 
 test("DEVELOPMENT ciblé et FULL utilisent le contrat lint canonique", () => {
   const packageJson = JSON.parse(readFileSync(join(repositoryRoot, "apps/web/package.json"), "utf8"));
-  assert.equal(packageJson.scripts.lint, "eslint src --max-warnings=0");
+  assert.equal(packageJson.scripts.lint, "eslint src instrumentation.ts instrumentation-client.ts --max-warnings=0");
 
   const mobilePackageJson = JSON.parse(readFileSync(join(repositoryRoot, "apps/mobile/package.json"), "utf8"));
   assert.equal(mobilePackageJson.scripts.lint, "eslint --config eslint.config.mjs . --max-warnings=0");
