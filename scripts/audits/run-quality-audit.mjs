@@ -16,6 +16,7 @@ import {
   KNIP_ANALYSIS_METADATA,
 } from "../checks/dead-code-policy.mjs";
 import { formatDuplicationReport, runDuplicationPolicy } from "../checks/check-duplication.mjs";
+import { duplicationScopesForFiles, projectDuplicationOccurrences } from "../checks/targeted-duplication.mjs";
 import { runCycleGate } from "../checks/check-cycles.mjs";
 import { runComplexityPolicy } from "../checks/check-complexity-policy.mjs";
 import { runMaintainabilityAudit } from "../checks/check-maintainability.mjs";
@@ -1211,6 +1212,22 @@ export async function runQualityProfile(mode, {
     const uiFiles = mode === "ui" && !selection().targeted
       ? selection().files.filter((file) => matchesQualityTargets(file, ["ui"])) : null;
     const previousResults = Object.fromEntries([...results].map(([key, value]) => [key, value]));
+    if (id === "duplication" && selection().targeted) {
+      const files = selection().files;
+      const scopes = duplicationScopesForFiles(files);
+      // The selected corpus is live. A committed proof cannot cover local
+      // changes to either selected files or their reference peers.
+      const proof = git(["status", "--porcelain", "--untracked-files=normal"], root)
+        ? null : loadDuplicationFromProof({ root, auditedSha: start.auditedHead });
+      if (!proof && !options.measure) return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "ATTESTED_DUPLICATION_PROOF_MISSING", results: [] };
+      if (!scopes.length) return { status: "PASS", measurementStatus: "EXCLUDED_JUSTIFIED", reason: "NO_APPLICABLE_SELECTED_FILES", results: [] };
+      const native = proof ?? runDuplicationPolicy({ scopes, publicationRoot: null });
+      const projected = projectDuplicationOccurrences(native, files);
+      const failed = !proof && projected.results.some((entry) => entry.execution?.status !== "PASS" || entry.executionFailures?.length);
+      return { ...projected, status: failed ? "FAIL" : "PASS", executionStatus: failed ? "FAIL" : "PASS",
+        measurementStatus: failed ? "NOT_MEASURED" : "PARTIAL", reason: "SELECTED_OCCURRENCES_ONLY",
+        readProvenance: proof ? "ATTESTED_CANONICAL_PROOF" : "WORKTREE_LIVE", policyScope: "selected-occurrences" };
+    }
     if (id === "duplication" && !options.measure) {
       const proof = loadDuplicationFromProof({ root, auditedSha: start.auditedHead });
       if (!proof) return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "ATTESTED_DUPLICATION_PROOF_MISSING", results: [] };

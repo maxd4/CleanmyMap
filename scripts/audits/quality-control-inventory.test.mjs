@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, planQualityAudit } from "./quality-audit-catalog.mjs";
-import { QUALITY_CONTROL_EXCLUSIONS, QUALITY_CONTROL_ROUTES, QUALITY_REPOSITORY_AUDIT_OPERATIONS, QUALITY_COMMAND_DISPOSITIONS, classifyQualityCommand } from "./quality-control-inventory.mjs";
+import { QUALITY_AUDIT_DISPOSITIONS, QUALITY_CONTROL_EXCLUSIONS, QUALITY_CONTROL_ROUTES, QUALITY_REPOSITORY_AUDIT_OPERATIONS, QUALITY_COMMAND_DISPOSITIONS, classifyQualityCommand } from "./quality-control-inventory.mjs";
 import { consolidateQualityResults, createQualityProducers, parseQualitySelectors, producerFindings } from "./quality-audit-producers.mjs";
 import { findPublicFacadeViolations } from "../checks/check-9c-public-facades.mjs";
 import { runWorkspaceLint, workspaceLintPath } from "../checks/check-workspace-lint.mjs";
@@ -34,13 +34,34 @@ test("every catalog entry resolves to an existing native owner and every check h
       || QUALITY_CONTROL_EXCLUSIONS[id], `Unclassified native check: ${file}`);
   }
   for (const [name, command] of Object.entries(scripts)) {
-    if (!/^(check:|quality:|audit:quality$)/.test(name)) continue;
+    if (!/^(check:|quality:|audit:)/.test(name)) continue;
     assert.ok(classifyQualityCommand(name, command), `Unclassified npm command: ${name}`);
   }
+  for (const [name, disposition] of Object.entries(QUALITY_AUDIT_DISPOSITIONS)) {
+    assert.ok(scripts[name], name);
+    assert.ok(["external", "functional", "diagnostic"].includes(disposition.kind) && disposition.reason, name);
+  }
+  const commandOwners = new Map();
   for (const [id, route] of Object.entries(QUALITY_CONTROL_ROUTES)) {
     for (const name of route.commands) {
+      assert.ok(!commandOwners.has(name), `Duplicate quality command: ${name}`);
+      commandOwners.set(name, id);
       assert.ok(scripts[name], `${id}: missing ${name}`);
       assert.equal(classifyQualityCommand(name, scripts[name]).producer, id);
+    }
+  }
+});
+
+test("every public producer resolves once in a profile or as an explicit dependency", () => {
+  for (const scope of ["all", "web", "mobile", "node", "python", "sql"]) {
+    const plan = planQualityAudit("all", { scope });
+    const ids = plan.ordered.map(({ id }) => id);
+    assert.equal(new Set(ids).size, ids.length, scope);
+    for (const [id, producer] of Object.entries(QUALITY_CATALOG)) {
+      assert.ok(ids.includes(id), `${scope}: unreachable ${id}`);
+      const position = ids.indexOf(id);
+      for (const dependency of producer.dependencies) assert.ok(ids.indexOf(dependency) < position, `${id}: ${dependency}`);
+      assert.equal(plan.ordered[position].applicable, scope === "all" || producer.scopes.includes(scope), `${scope}: ${id}`);
     }
   }
 });

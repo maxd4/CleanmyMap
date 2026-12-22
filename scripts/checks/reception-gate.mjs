@@ -326,6 +326,7 @@ export function detectIdenticalNewTests({
   historicalTestFiles = null,
   readFile = null,
   readBaseFile = null,
+  includeHistorical = false,
 } = {}) {
   const normalizedTargets = [...new Set((testFiles ?? []).map(toPosix).filter(Boolean))];
   if (normalizedTargets.length === 0) return [];
@@ -392,13 +393,16 @@ export function detectIdenticalNewTests({
       const baseCountInSameFile = baseFileHashCounts.get(`${filePath}\0${block.hash}`) ?? 0;
       const wasPreExistingInFile = (baseRef || readBaseFile) && nextCount <= baseCountInSameFile && (baseCountsByHash.get(block.hash) ?? 0) >= 2;
       const existing = seenByHash.get(block.hash);
-      if (existing && !wasPreExistingInFile) {
+      if (existing && (!wasPreExistingInFile || includeHistorical)) {
         duplicates.push({
           hash: block.hash,
           fileA: existing.file,
           titleA: existing.title,
           fileB: filePath,
           titleB: block.title,
+          ...(includeHistorical ? { qualification: { baselineStatus: baseRef || readBaseFile
+            ? wasPreExistingInFile ? "HISTORICAL" : "NEW" : "UNKNOWN" },
+            baselineStatus: baseRef || readBaseFile ? wasPreExistingInFile ? "HISTORICAL" : "NEW" : "UNKNOWN" } : {}),
         });
       } else if (!existing) {
         seenByHash.set(block.hash, { file: filePath, title: block.title, historical: false });

@@ -112,6 +112,39 @@ test("targeted identical-test analysis compares selected tests against their exi
   assert.equal(result.findings[0].fileB, "scripts/new.test.mjs");
 });
 
+test("identical-test producer includes Python tests and preserves their native findings", async (t) => {
+  const { root, sha, write } = fixture(t);
+  write("maintenance/python/tests/test_first.py", "def test_first():\n    assert 2 == 2\n");
+  write("maintenance/python/tests/test_second.py", "def test_second():\n    assert 2 == 2\n");
+  const options = parseQualitySelectors(["--files=maintenance/python/tests/test_second.py"], "identical-tests");
+  const execute = createQualityProducers({ root, auditedSha: sha, options,
+    legacy: () => { throw new Error("Unexpected legacy call"); } });
+  const result = await execute("identical-tests", { results: new Map() });
+  assert.equal(result.summary.testFiles, 1);
+  assert.equal(result.findings.length, 1);
+  assert.equal(result.findings[0].fileA, "maintenance/python/tests/test_first.py");
+  assert.equal(result.findings[0].fileB, "maintenance/python/tests/test_second.py");
+  assert.equal(result.findings[0].baselineStatus, "UNKNOWN");
+});
+
+test("identical-test historical debt reaches consolidation with a Git reference", async (t) => {
+  const { root, git, write } = fixture(t);
+  const body = 'test("first", () => { assert.equal(2, 2); });\n';
+  write("scripts/first.test.mjs", body);
+  write("scripts/second.test.mjs", body.replace("first", "second"));
+  git("add", ".");
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "baseline");
+  const base = git("rev-parse", "HEAD");
+  write("scripts/second.test.mjs", body.replace("first", "second") + "// changed\n");
+  const options = parseQualitySelectors(["--files=scripts/second.test.mjs", `--base-ref=${base}`], "identical-tests");
+  const execute = createQualityProducers({ root, auditedSha: base, options, legacy: () => { throw new Error("Unexpected legacy call"); } });
+  const result = await execute("identical-tests", { results: new Map() });
+  const report = consolidateQualityResults(new Map([["identical-tests", result]]), ["identical-tests"]);
+  assert.equal(report.findings.length, 1);
+  assert.equal(report.findings[0].baselineStatus, "HISTORICAL");
+  assert.equal(report.debt.historicalActive, 1);
+});
+
 test("selectors normalize paths, scopes and references and reject invalid input", () => {
   const options = parseQualitySelectors(["code", "--scope=node", "--files=./scripts\\sample.mjs,scripts/sample.mjs,", "--file=scripts/sample.test.mjs", "--base-ref=main", "--measure", "--strict", "--json"], "code");
   assert.deepEqual(options, { scope: "node", files: ["scripts/sample.mjs", "scripts/sample.test.mjs"], baseRef: "main", changed: true, measure: true, strict: true, json: true, explicitFiles: true });

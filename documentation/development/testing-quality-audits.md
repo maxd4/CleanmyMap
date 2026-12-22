@@ -1172,6 +1172,29 @@ Ces artefacts locaux restent soumis aux règles de rétention et de provenance.
 
 Le catalogue de profils est défini dans `scripts/audits/quality-audit-catalog.mjs`. La correspondance avec les propriétaires natifs et les commandes est maintenue dans `scripts/audits/quality-control-inventory.mjs`. Les tests vérifient les deux registres, les contrôles natifs, les commandes npm et les références CI. Les profils sélectionnent les producteurs, puis leurs dépendances sont exécutées une seule fois.
 
+La projection `identical-tests` réutilise la détection native des corps de tests
+JavaScript, TypeScript et Python. Elle conserve les doublons historiques observés
+avec `--base-ref` et les distingue des nouveaux. Sans référence, leur ancienneté
+reste `UNKNOWN`. Le gate de réception conserve sa politique sur les nouveaux
+doublons. Les recherches ciblées comparent les tests sélectionnés aux pairs de
+leur corpus de référence.
+
+Une sélection de duplication conserve les corpus natifs nécessaires aux clones
+inter-espaces. Les corpus sans fichier applicable sont évités. La projection
+restitue les paires touchant la sélection et porte `PARTIAL` avec
+`globalAttestation: false`. Une preuve canonique compatible peut être réutilisée.
+JSCPD parcourt encore intégralement chaque corpus retenu en l’absence de preuve
+compatible. Aucun index incrémental non vérifié n’est utilisé.
+
+Les commandes d’audit disposant de leur propre contrat sont répertoriées dans
+`QUALITY_AUDIT_DISPOSITIONS`. Les audits GitNexus, Vercel et sécurité produisent
+des preuves externes. Les contrats Supabase, SQL, produit, science et les
+autocontrôles restent sous leurs propriétaires fonctionnels. Les découvertes API,
+opérations et l’inventaire d’arborescence restent des diagnostics. Les opérations
+de `audit:repository` sont raccordées séparément dans le registre du répartiteur.
+Le test de complétude exige une disposition pour chaque commande `audit:*`,
+`quality:*` et `check:*` du dépôt.
+
 | Producteur | Propriétaire natif | Commandes directes | Profils |
 |---|---|---|---|
 | `inventory` | `scripts/checks/repository-view.mjs` | Catalogue ou projection | Interne |

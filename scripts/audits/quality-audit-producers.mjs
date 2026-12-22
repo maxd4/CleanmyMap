@@ -45,6 +45,10 @@ function runtimeForFile(file) {
   return runtime === "postgresql" ? "sql" : runtime;
 }
 
+function isIdenticalTestSource(file) {
+  return /(?:\.[cm]?[jt]sx?|\.py)$/i.test(file) && classifyRepositoryFile(file).nature === "test";
+}
+
 export function matchesQualityTargets(file, targets) {
   const code = /\.(?:[cm]?[jt]sx?|py|sql)$/i.test(file);
   const test = classifyRepositoryFile(file).nature === "test";
@@ -56,7 +60,7 @@ export function matchesQualityTargets(file, targets) {
     if (target === "coverage-source") return ["web", "mobile", "node", "python"].includes(runtime)
       && isInstrumentableCoveragePath(file, { scope: runtime });
     if (target === "module-source") return code && ["web", "mobile", "node", "python"].includes(runtime);
-    if (target === "test") return test && /\.[cm]?[jt]sx?$/i.test(file);
+    if (target === "test") return test && isIdenticalTestSource(file);
     if (target === "typescript") return /\.(?:ts|tsx|mts|cts)$/i.test(file);
     if (target === "application-code") return applicationSource && /\.(?:[cm]?[jt]sx?)$/i.test(file);
     if (target === "application-typescript") return applicationSource && /\.(?:ts|tsx)$/.test(file);
@@ -429,17 +433,17 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
       });
     }
     if (id === "identical-tests") {
-      const files = getSelection().files.filter((file) => classifyRepositoryFile(file).nature === "test" && /\.[cm]?[jt]sx?$/.test(file));
+      const files = getSelection().files.filter(isIdenticalTestSource);
       const readView = getSelection().targeted ? getLiveView() : getView();
       const targets = new Set(files);
       const directories = new Set(files.map((file) => path.posix.dirname(file)));
       const prefixes = new Set(files.map((file) => file.split("/").slice(0, 2).join("/")));
       const historicalTestFiles = readView.listFiles().filter((file) => !targets.has(file)
-        && classifyRepositoryFile(file).nature === "test" && /\.[cm]?[jt]sx?$/.test(file)
+        && isIdenticalTestSource(file)
         && (directories.has(path.posix.dirname(file)) || prefixes.has(file.split("/").slice(0, 2).join("/"))));
       const baseRef = getSelection().baseSha;
       const baseView = baseRef ? createRepositoryView({ root, ref: baseRef }) : null;
-      const findings = detectIdenticalNewTests({ repositoryRoot: root, candidateRef: auditedSha, baseRef,
+      const findings = detectIdenticalNewTests({ repositoryRoot: root, candidateRef: auditedSha, baseRef, includeHistorical: true,
         testFiles: files, historicalTestFiles, readFile: (file) => readView.readText(file),
         ...(baseView ? { readBaseFile: (file) => baseView.exists(file) ? baseView.readText(file) : null } : {}) });
       return report(findings, { readProvenance: getSelection().targeted ? "WORKTREE_LIVE" : "COMMITTED_SNAPSHOT", policyScope: "selected-files", summary: { testFiles: files.length } });

@@ -800,6 +800,20 @@ test("detectIdenticalNewTests catches strictly identical test bodies below jscpd
   assert.equal(duplicates[1].titleB, "test_two");
 });
 
+test("quality can retain historical identical tests without changing reception policy", () => {
+  const contents = {
+    "scripts/a.test.mjs": 'test("a", () => { assert.equal(2, 2); });',
+    "scripts/b.test.mjs": 'test("b", () => { assert.equal(2, 2); });',
+    "scripts/c.test.mjs": 'test("c", () => { assert.equal(3, 3); }); test("d", () => { assert.equal(3, 3); });',
+  };
+  const options = { testFiles: Object.keys(contents), baseRef: "base", readFile: (file) => contents[file],
+    readBaseFile: (file) => file.endsWith("c.test.mjs") ? null : contents[file] };
+  assert.equal(detectIdenticalNewTests(options).length, 1);
+  const findings = detectIdenticalNewTests({ ...options, includeHistorical: true });
+  assert.deepEqual(findings.map((entry) => entry.baselineStatus), ["HISTORICAL", "NEW"]);
+  assert.equal(detectIdenticalNewTests({ ...options, baseRef: null, readBaseFile: null, includeHistorical: true })[0].baselineStatus, "UNKNOWN");
+});
+
 test("CLI runReceptionCheck enforces Git diff, rejects fabricated/incomplete/unattested reports, and accepts authentic complete reports", () => {
   const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-check-reception-cli-"));
   try {

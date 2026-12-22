@@ -106,10 +106,29 @@ export const QUALITY_COMMAND_DISPOSITIONS = Object.freeze({
   checks: "Alias of full validation orchestration",
 });
 
+// These audit entry points have independent owners and evidence contracts.
+// The repository dispatcher is mapped separately above.
+export const QUALITY_AUDIT_DISPOSITIONS = Object.freeze({
+  "audit:gitnexus": { kind: "external", reason: "External graph index; import-graph owns canonical source analysis" },
+  "audit:gitnexus:cycles": { kind: "external", reason: "External graph diagnostic; cycles owns the canonical gate" },
+  "audit:vercel": { kind: "external", reason: "Platform cost and quota evidence" },
+  "audit:security": { kind: "external", reason: "Security audit with its own acceptance contract" },
+  "audit:supabase": { kind: "functional", reason: "Database security and schema contract" },
+  "audit:sql-catalog": { kind: "functional", reason: "SQL catalog contract" },
+  "audit:supabase-migration-trees": { kind: "functional", reason: "Migration tree contract and CI evidence" },
+  "audit:product": { kind: "functional", reason: "Product surface contract" },
+  "audit:science": { kind: "functional", reason: "Scientific contract" },
+  "audit:mobile-api-discovery": { kind: "diagnostic", reason: "Mobile API discovery report" },
+  "audit:operations-discovery": { kind: "diagnostic", reason: "Operations discovery report" },
+  "audit:repository-tree": { kind: "diagnostic", reason: "Repository inventory; scope-integrity owns quality scope" },
+  "audit:repository-tree:self-test": { kind: "functional", reason: "Self-test of the repository inventory tool" },
+});
+
 export function classifyQualityCommand(name, command) {
   const explicit = Object.entries(QUALITY_CONTROL_ROUTES).find(([, entry]) => entry.commands.includes(name));
   if (explicit) return { kind: "quality", producer: explicit[0] };
   if (QUALITY_COMMAND_DISPOSITIONS[name]) return { kind: "excluded", reason: QUALITY_COMMAND_DISPOSITIONS[name] };
+  if (QUALITY_AUDIT_DISPOSITIONS[name]) return QUALITY_AUDIT_DISPOSITIONS[name];
   if (name === "audit:repository") return { kind: "dispatcher", operations: QUALITY_REPOSITORY_AUDIT_OPERATIONS };
   const native = command.match(/scripts\/checks\/check-([\w-]+)\.mjs/)?.[1];
   if (native && QUALITY_CONTROL_EXCLUSIONS[native]) {
