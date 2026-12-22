@@ -279,6 +279,10 @@ omis, des preuves incompatibles, des approbations inventées et des métriques
 invalides, ainsi qu'avec un rapport effectivement produit et vérifié.
 La détection de tests identiques suit le contrat structurel décrit dans
 [Duplication et structure](./testing-quality-structure.md).
+Le producteur distingue aussi les modules propriétaires des symboles importés
+utilisés dans le corps : deux appels homonymes vers des owners différents ne
+sont pas qualifiés comme tests identiques, tandis que le même scénario visant
+le même owner reste détectable.
 Aucun nouveau hook de publication ni levée de suspension n'est introduit.
 Les critères d'acceptation restent ceux de la boucle obligatoire ci-dessus.
 

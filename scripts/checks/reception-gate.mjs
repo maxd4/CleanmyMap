@@ -224,6 +224,32 @@ export function extractNormalizedTestBodies(content, filePath = "test.ts") {
   const printer = ts.createPrinter({ removeComments: true, newLine: ts.NewLineKind.LineFeed });
   const blocks = [];
   const describeStack = [];
+  const importedOwners = new Map();
+  for (const statement of sourceFile.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    const importClause = statement.importClause;
+    if (!importClause) continue;
+    const specifier = statement.moduleSpecifier.text;
+    const owner = specifier.startsWith(".")
+      ? path.posix.normalize(path.posix.join(path.posix.dirname(toPosix(filePath)), specifier)).replace(/\.(?:[cm]?[jt]sx?)$/i, "")
+      : specifier;
+    if (importClause.name) importedOwners.set(importClause.name.text, owner);
+    if (importClause.namedBindings && ts.isNamespaceImport(importClause.namedBindings)) {
+      importedOwners.set(importClause.namedBindings.name.text, owner);
+    } else if (importClause.namedBindings && ts.isNamedImports(importClause.namedBindings)) {
+      for (const element of importClause.namedBindings.elements) importedOwners.set(element.name.text, owner);
+    }
+  }
+
+  function getReferencedImportOwners(callbackNode) {
+    const referenced = new Set();
+    const collect = (node) => {
+      if (ts.isIdentifier(node) && importedOwners.has(node.text)) referenced.add(node.text);
+      ts.forEachChild(node, collect);
+    };
+    collect(callbackNode);
+    return [...referenced].sort().map((localName) => [localName, importedOwners.get(localName)]);
+  }
 
   function visit(node) {
     if (ts.isCallExpression(node)) {
@@ -245,6 +271,7 @@ export function extractNormalizedTestBodies(content, filePath = "test.ts") {
           const normalizedPayload = JSON.stringify({
             callee: info.modifier,
             context: describeStack,
+            importedOwners: getReferencedImportOwners(callbackNode),
             body: printed,
           });
           const hash = createHash("sha256").update(normalizedPayload).digest("hex").slice(0, 16);

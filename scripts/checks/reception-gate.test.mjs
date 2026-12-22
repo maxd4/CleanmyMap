@@ -1258,6 +1258,22 @@ test("AST test-body detection preserves string literals, execution context, hist
   assert.equal(diffLiterals.length, 2);
   assert.notEqual(diffLiterals[0].hash, diffLiterals[1].hash);
 
+  // Identically named functions from separate domain modules own separate
+  // scenarios, while equivalent imports still produce an identical-test hit.
+  const moduleOwnedTests = {
+    "geo/greater-paris.test.ts": 'import { it, expect } from "vitest"; import { isGreaterParisZone } from "./greater-paris"; it("covers Paris", () => { expect(isGreaterParisZone("15e arrondissement")).toBe(true); });',
+    "geo/paris-neighborhood.test.ts": 'import { it, expect } from "vitest"; import { isGreaterParisZone } from "./paris-neighborhood"; it("covers Paris", () => { expect(isGreaterParisZone("15e arrondissement")).toBe(true); });',
+    "geo/greater-paris-copy.test.ts": 'import { it, expect } from "vitest"; import { isGreaterParisZone } from "./greater-paris.ts"; it("covers Paris", () => { expect(isGreaterParisZone("15e arrondissement")).toBe(true); });',
+  };
+  assert.equal(detectIdenticalNewTests({
+    testFiles: ["geo/greater-paris.test.ts", "geo/paris-neighborhood.test.ts"],
+    readFile: (file) => moduleOwnedTests[file],
+  }).length, 0);
+  assert.equal(detectIdenticalNewTests({
+    testFiles: ["geo/greater-paris.test.ts", "geo/greater-paris-copy.test.ts"],
+    readFile: (file) => moduleOwnedTests[file],
+  }).length, 1);
+
   // 2. Execution context (describe) & async/parameters preserved
   const diffContext = extractNormalizedTestBodies(
     'describe("A", () => { it("t1", () => { expect(1).toBe(1); }); });\ndescribe("B", () => { it("t2", () => { expect(1).toBe(1); }); });',
