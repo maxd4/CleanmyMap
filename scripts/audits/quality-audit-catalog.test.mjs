@@ -7,7 +7,8 @@ import test from "node:test";
 import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, planQualityAudit } from "./quality-audit-catalog.mjs";
 import { consolidateQualityResults, createQualityProducers, exactQualityEvidence, matchesQualityTargets, parseQualitySelectors, readQualitySources, runSelectedQualityAnalysis, selectQualityFiles } from "./quality-audit-producers.mjs";
 import { projectSharedImportGraph } from "../reports/architecture-audit.mjs";
-import { runQualityProfile } from "./run-quality-audit.mjs";
+import { executeAudit, runQualityProfile } from "./run-quality-audit.mjs";
+import { buildCoverageInsightsReport } from "../checks/check-coverage-insights.mjs";
 
 const expected = {
   architecture: ["architecture-boundary", "public-facades", "scope-integrity", "file-naming", "path-integrity", "cycles", "structure", "modularity", "top-heavy"],
@@ -140,10 +141,85 @@ test("dependencies run once before consumers and failures stop dependent produce
   assert.equal(consolidateQualityResults(results, plan.requested).executionStatus, "FAIL");
 });
 
+test("coverage reuses planned duplication without scheduling it for standalone coverage", async () => {
+  const plan = planQualityAudit("coverage-duplication");
+  const ids = plan.ordered.map(({ id }) => id);
+  assert.ok(ids.indexOf("duplication") < ids.indexOf("coverage"));
+  assert.deepEqual(planQualityAudit("coverage").ordered.map(({ id }) => id), ["inventory", "coverage"]);
+  const calls = [];
+  const duplication = { measurementStatus: "MEASURED", results: [{ scopeName: "runtime", metrics: { percentage: 9 } }] };
+  const results = await executeQualityPlan(plan, async (id, { results: previous }) => {
+    calls.push(id);
+    if (id === "duplication") return duplication;
+    if (id === "coverage") return executeAudit(id, process.cwd(), {
+      previousResults: Object.fromEntries(previous),
+      coverageRunner: (settings) => {
+        assert.equal(settings.duplicationReport, previous.get("duplication"));
+        return buildCoverageInsightsReport({ ...settings, reports: [] });
+      },
+    });
+    return { measurementStatus: "MEASURED" };
+  });
+  assert.equal(calls.filter((id) => id === "duplication").length, 1);
+  assert.equal(results.get("coverage").duplication.state, "MEASURED");
+  assert.ok(results.get("coverage").warnings.some(({ code }) => code === "DUPLICATION_ABOVE_TARGET"));
+});
+
+test("failed shared duplication does not invalidate independent coverage or fabricate evidence", async () => {
+  const calls = [];
+  const results = await executeQualityPlan(planQualityAudit("coverage-duplication"), async (id, { results: previous }) => {
+    calls.push(id);
+    if (id === "duplication") throw new Error("duplication unavailable");
+    if (id === "coverage") return executeAudit(id, process.cwd(), {
+      previousResults: Object.fromEntries(previous),
+      coverageRunner: (settings) => {
+        assert.equal(settings.duplicationReport, null);
+        return buildCoverageInsightsReport({ ...settings, reports: [] });
+      },
+    });
+    return { measurementStatus: "MEASURED" };
+  });
+  assert.equal(results.get("coverage").executionStatus, "PASS");
+  assert.equal(results.get("coverage").duplication.state, "NOT_MEASURED");
+  assert.equal(results.get("coverage-duplication").executionStatus, "FAIL");
+  assert.ok(!calls.includes("coverage-duplication"));
+});
+
+test("naming projections preserve repository exception reviews across selections", async (t) => {
+  const { root, sha } = createWebSourceFixture(t);
+  const selectedFile = "apps/web/src/BadName.ts";
+  const otherFile = "apps/web/src/OtherName.ts";
+  const baseline = "scripts/checks/file-naming-baseline.json";
+  fs.mkdirSync(path.join(root, "scripts/checks"), { recursive: true });
+  fs.writeFileSync(path.join(root, selectedFile), "export const value = 1;\n");
+  fs.writeFileSync(path.join(root, otherFile), "export const value = 2;\n");
+  fs.writeFileSync(path.join(root, baseline), JSON.stringify({ exceptions: [{
+    path: selectedFile, rule: "ts-tsx-kebab-case", reason: "Fixture exception", evidence: "fixture", reviewedRef: sha,
+  }] }));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+  const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: "pipe" }).trim();
+  git("add", ".");
+  git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-m", "naming fixture");
+  const auditedSha = git("rev-parse", "HEAD");
+  const run = (args) => createQualityProducers({ root, auditedSha, options: parseQualitySelectors(args, "file-naming"),
+    legacy: () => { throw new Error("Unexpected legacy execution"); } })("file-naming", { results: new Map() });
+  const global = await run([]);
+  const local = await run([`--files=${selectedFile}`]);
+  assert.deepEqual(local.findings, global.findings.filter((entry) => entry.path === selectedFile));
+  assert.deepEqual(local.exceptionReviews, global.exceptionReviews);
+  assert.equal(global.status, "FAIL");
+  assert.equal(local.status, "PASS");
+});
+
 test("cycles and missing dependencies are rejected before execution", () => {
   const entry = { id: "one", general: true, internal: false, profiles: [], scopes: ["web"], dependencies: ["two"] };
   assert.throws(() => planQualityAudit("all", { catalog: { one: entry } }), /Unknown.*two/);
   assert.throws(() => planQualityAudit("all", { catalog: { one: entry, two: { ...entry, id: "two", dependencies: ["one"] } } }), /dependency cycle/);
+  assert.throws(() => planQualityAudit("all", { catalog: { one: { ...entry, dependencies: [], afterIfPlanned: ["missing"] } } }), /Unknown.*missing/);
+  assert.throws(() => planQualityAudit("all", { catalog: {
+    one: { ...entry, dependencies: [], afterIfPlanned: ["two"] },
+    two: { ...entry, id: "two", dependencies: ["one"] },
+  } }), /dependency cycle/);
 });
 
 test("runtime and explicit file selection are intersected and empty remains empty", () => {

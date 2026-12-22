@@ -656,7 +656,7 @@ function createAuditExecutors({
     hotspots: () => ({ result: hotspotsRunner({ root, auditedSha: auditedHead, reports: previousResults, scope: activeScope }), readProvenance: "COMMITTED_SNAPSHOT", validate: isHotspotsResult }),
     testability: () => ({ result: testabilityRunner({ root, auditedSha: auditedHead, scope: activeScope }), readProvenance: "MIXED", validate: isTestabilityResult }),
     structure: () => ({ result: structureRunner({ root, auditedSha: auditedHead, runId, scope: activeScope }), readProvenance: "COMMITTED_SNAPSHOT", validate: isStructureResult }),
-    coverage: () => ({ result: coverageRunner({ root, auditedSha: auditedHead, duplicationReport: previousResults.duplication ?? null, scope: activeScope, baseRef: previousResults.baseRef ?? null, includeUncoveredElements: true }), readProvenance: "MIXED", validate: isCoverageResult, format: formatCoverageInsightsReport }),
+    coverage: () => ({ result: coverageRunner({ root, auditedSha: auditedHead, duplicationReport: previousResults.duplication?.executionStatus === "FAIL" ? null : previousResults.duplication ?? null, scope: activeScope, baseRef: previousResults.baseRef ?? null, includeUncoveredElements: true }), readProvenance: "MIXED", validate: isCoverageResult, format: formatCoverageInsightsReport }),
     "coverage-duplication": async () => {
       const result = await coverageDuplicationRunner({
         root,

@@ -293,6 +293,7 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
   let view;
   let liveView;
   let selection;
+  let selectedFiles;
   const getView = () => view ??= repositoryViewFactory({ root, ref: auditedSha });
   const getLiveView = () => {
     if (liveView) return liveView;
@@ -306,7 +307,7 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
   const getSelection = () => selection ??= selectQualityFiles({ root, view: usesLiveSelection ? getLiveView() : getView(), options });
   const executeProducer = async (id, { results }) => {
     const dependency = (name) => results.get(name);
-    const selected = () => new Set(getSelection().files);
+    const selected = () => selectedFiles ??= new Set(getSelection().files);
     const report = (findings, extra = {}) => ({ status: "PASS", measurementStatus: "MEASURED", readProvenance: "COMMITTED_SNAPSHOT", findings, ...extra });
     if (id === "inventory") return { view: getView(), selectionView: usesLiveSelection ? getLiveView() : getView(), selection: getSelection(), measurementStatus: "MEASURED" };
     if (id === "public-facades") {
@@ -371,13 +372,17 @@ export function createQualityProducers({ root, auditedSha, runId, options, legac
       // Exception identities belong to the repository registry. A selected-file
       // projection cannot establish that an exception has lost its violation.
       const corpus = usesLiveSelection ? getLiveView() : getView();
-      const repositoryViolations = findNamingViolations(corpus.listFiles()).filter((entry) => !corpus.exists || corpus.exists(entry.path));
+      const corpusFiles = corpus.listFiles();
+      const sameCorpus = corpusFiles.length === result.trackedFiles.length && corpusFiles.every((file) => selected().has(file));
+      const repositoryViolations = (sameCorpus ? result.violations : findNamingViolations(corpusFiles))
+        .filter((entry) => !corpus.exists || corpus.exists(entry.path));
       return report([...result.newViolations, ...result.accepted.map((entry) => ({ ...entry, classification: "JUSTIFIED_EXCEPTION" }))], { status: result.newViolations.length || result.configurationErrors.length ? "FAIL" : "PASS", readProvenance: getSelection().targeted ? "WORKTREE_LIVE" : "COMMITTED_SNAPSHOT", summary: { reviewed: result.trackedFiles.length }, configurationErrors: result.configurationErrors, qualityAcceptedExceptions: result.accepted, exceptionReviewScope: "REPOSITORY", exceptionReviews: reviewPathExceptions(baseline.exceptions, repositoryViolations) });
     }
     if (id === "path-integrity") {
       const result = runPathIntegrityCheck({ root });
+      const accepted = new Set(result.accepted.map((entry) => `${entry.path}\0${entry.rule}`));
       return report(result.violations.filter((entry) => selected().has(entry.path))
-        .map((entry) => result.accepted.some((accepted) => accepted.path === entry.path && accepted.rule === entry.rule)
+        .map((entry) => accepted.has(`${entry.path}\0${entry.rule}`)
         ? { ...entry, classification: "JUSTIFIED_EXCEPTION" } : entry), { status: result.newViolations.length || result.configurationErrors.length || result.staleExceptions.length ? "FAIL" : "PASS", readProvenance: "WORKTREE_LIVE", policyScope: "repository", qualityAcceptedExceptions: result.accepted, exceptionReviewScope: "REPOSITORY", exceptionReviews: reviewPathExceptions(namingBaseline(root).pathIntegrityExceptions, result.violations) });
     }
     if (id === "documentation-governance") {

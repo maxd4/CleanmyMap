@@ -24,7 +24,7 @@ const definitions = {
   "type-safety": { profiles: ["code"], scopes: ["web", "mobile", "node"], cost: "high" },
   "workspace-lint": { profiles: ["code"], scopes: ["web", "mobile"], cost: "high" },
   hotspots: { profiles: ["debt"], dependencies: ["complexity", "maintainability", "top-heavy"], cost: "medium" },
-  coverage: { profiles: ["testing"], scopes: ["web", "mobile", "node", "python"], cost: "low", evidence: "attested-coverage" },
+  coverage: { profiles: ["testing"], scopes: ["web", "mobile", "node", "python"], afterIfPlanned: ["duplication"], cost: "low", evidence: "attested-coverage" },
   "module-test-metrics": { profiles: ["testing"], cost: "low", evidence: "exact-sha" },
   "identical-tests": { profiles: ["testing"], dependencies: ["inventory"], cost: "medium" },
   mutation: { profiles: ["testing"], cost: "low", evidence: "exact-sha" },
@@ -75,6 +75,18 @@ export function planQualityAudit(profile, { catalog = QUALITY_CATALOG, scope = "
     ? Object.values(catalog).filter((entry) => entry.general && !entry.internal && (profile === "all" || profile === "changed" || entry.profiles.includes(profile))).map((entry) => entry.id)
     : [profile];
   const ordered = [];
+  // Shared inputs may enrich a producer when already requested, without adding
+  // expensive analyses to standalone profiles.
+  const needed = new Set();
+  function include(id) {
+    if (needed.has(id)) return;
+    const entry = catalog[id];
+    if (!entry) throw new Error(`Unknown quality producer dependency: ${id}`);
+    needed.add(id);
+    for (const dependency of entry.dependencies) include(dependency);
+  }
+  if (catalog.inventory) include("inventory");
+  for (const id of requested) include(id);
   const visiting = new Set();
   const visited = new Set();
   function visit(id) {
@@ -83,6 +95,10 @@ export function planQualityAudit(profile, { catalog = QUALITY_CATALOG, scope = "
     const entry = catalog[id];
     if (!entry) throw new Error(`Unknown quality producer dependency: ${id}`);
     visiting.add(id);
+    for (const dependency of entry.afterIfPlanned ?? []) {
+      if (!catalog[dependency]) throw new Error(`Unknown quality producer dependency: ${dependency}`);
+      if (needed.has(dependency)) visit(dependency);
+    }
     for (const dependency of entry.dependencies) visit(dependency);
     visiting.delete(id);
     visited.add(id);

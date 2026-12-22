@@ -372,6 +372,22 @@ une observation `WORKTREE_LIVE` lorsqu'elle ne peut être attribuée au SHA.
 La réception de lot conserve son entrée `check:reception`. Les suspensions et
 baselines existantes restent inchangées.
 
+Le catalogue distingue les dépendances requises des entrées `afterIfPlanned`.
+La couverture consomme le résultat de duplication lorsqu’il fait déjà partie
+du plan. Une demande de couverture seule ne lance pas la duplication. Un échec
+technique de duplication laisse la couverture indépendante disponible et rend
+la preuve de duplication indisponible. Le consommateur qui exige les deux
+résultats conserve son échec de dépendance.
+
+Les producteurs partagent l’inventaire et la sélection pendant un seul run.
+L’intégrité des chemins conserve son analyse globale et projette les violations
+sur la sélection. Le nommage réutilise ses violations pour la revue des
+exceptions uniquement si les corpus sélectionné et de référence coïncident.
+Ces données en mémoire ne sont pas conservées entre deux runs. Les résultats
+persistés de Knip et du graphe suivent les contrôles d’identité décrits ci-dessous.
+Type-safety conserve ses lots et ses limites propres. Les projections de
+duplication conservent leurs preuves et leurs statuts indépendants.
+
 Les producteurs exposent aussi les compteurs RSS du parent et son maximum
 depuis le démarrage du processus. Pour Knip, le processus enfant est mesuré
 par échantillonnage de son arbre de processus. Le pic observé peut manquer
