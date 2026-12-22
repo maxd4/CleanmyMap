@@ -18,7 +18,7 @@ l'exhaustivité des périmètres actuels ni l'exécution des contrôles. Les
 politiques de duplication et de couverture ont évolué depuis son SHA de
 référence. La régénération à partir du candidat Git exact et des inventaires
 effectivement analysés est requise lors de la convergence des audits
-([cible PLAN](./testing-quality-audits.md#convergence-des-audits-et-intégrité-des-périmètres-plan)).
+([cible PLAN](./testing-quality-audits.md#protocole-des-campagnes-de-correction-daudits)).
 Ne pas actualiser seulement le SHA ou les symboles sans reconstruire les
 mesures sous-jacentes.
 

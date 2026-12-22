@@ -26,7 +26,7 @@ ne sont pas validés.
 
 Références :
 
-- [Architecture GPS companion](./architecture_gps_companion.md)
+- [Architecture GPS companion](../../../../../../apps/mobile/architecture_gps_companion.md)
 - [Matrice UI benchmark Strava × CleanMyMap](./MATRICE_STRAVA_CLEANMYMAP_MOBILE.md)
 - [Référentiel visuel Strava et provenance des captures](./design-reference/README.md)
 
@@ -47,7 +47,7 @@ Cette section sert de point d'entrée. Elle résume les owners du checkout ; les
 contrats détaillés d'identité, de RLS, de stockage owner-scoped et de GPS restent
 dans [architecture_gps_companion.md](./architecture_gps_companion.md) et la
 décision d'identité dans
-[ADR-004](../../documentation/architecture/adr/ADR-004-companion-identity.md).
+[ADR-004](../../../../../../documentation/architecture/adr/ADR-004-companion-identity.md).
 
 | Surface | Owner actuel | Rôle vérifié |
 |---|---|---|

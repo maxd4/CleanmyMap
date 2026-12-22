@@ -821,9 +821,15 @@ ne sont pas réduits à `CURRENT`.
 Le parseur des liens Markdown respecte les parenthèses équilibrées d'une
 destination, notamment les groupes de routes Next.js. Le rapport distingue les
 fichiers présents ou absents, les destinations vers un dossier, les routes
-applicatives reconnues et les références non vérifiables. Les constats restent
-attribués au document et à sa ligne ; la provenance `CURRENT`, historique ou
-vendor est conservée dans le triage sans neutraliser les preuves du JSON.
+applicatives reconnues et les références non vérifiables. Les liens invalides
+des documents `CURRENT` restent des findings attribués au document et à sa
+ligne. Les références manquantes de documents explicitement historiques
+(`AUDIT`, `HISTORY`, `SNAPSHOT`, `ADR`, `GENERATED`) et des documents vendor ou
+tiers restent visibles comme références non vérifiables avec leur provenance ;
+elles ne demandent ni modification d'une preuve historique ni édition d'une
+source tierce. Un document candidat n'est pas exempté : ses références vers le
+checkout canonique doivent résoudre et restent des findings tant que leur cible
+est absente.
 
 `DOCUMENTED` exige une attribution exacte au chemin du fichier source ou à un
 symbole non ambigu, une preuve runtime `CURRENT` lorsque le contrat dépend de

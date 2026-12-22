@@ -427,6 +427,15 @@ function inspectLinks(file, lines, files, headingsByFile) {
   const unverified = [];
   const directories = buildDirectoryIndex(files);
   const applicationRoutes = buildApplicationRouteIndex(files);
+  const lifecycle = documentLifecycle(file, lines).statuses;
+  const isVendoredDocument = /(?:^|\/)(?:vendor|third-party|third_party)(?:\/|$)/i.test(normalizePath(file));
+  const isPreservedHistoricalDocument = lifecycle.some((status) => ["AUDIT", "HISTORY", "SNAPSHOT", "ADR", "GENERATED"].includes(status));
+  const preservedProvenance = isVendoredDocument ? "vendor" : isPreservedHistoricalDocument ? "historical" : null;
+  const preserveInvalidReference = (link, resolvedPath) => {
+    if (!preservedProvenance) return false;
+    unverified.push({ ...link, reason: isVendoredDocument ? "VENDORED_REFERENCE_NOT_MAINTAINED" : "PRESERVED_HISTORICAL_REFERENCE", resolvedPath, provenance: preservedProvenance });
+    return true;
+  };
   for (const { index, line } of markdownContentLines(lines)) {
     const inlineRanges = inlineCodeRanges(line);
     for (const match of findMarkdownLinks(line)) {
@@ -440,6 +449,7 @@ function inspectLinks(file, lines, files, headingsByFile) {
         continue;
       }
       if (!resolved.exists && resolved.verifiable) {
+        if (preserveInvalidReference(link, resolved.targetFile)) continue;
         invalid.push({ ...link, reason: "TARGET_NOT_FOUND", resolvedPath: resolved.targetFile });
         continue;
       }
@@ -447,7 +457,7 @@ function inspectLinks(file, lines, files, headingsByFile) {
       const targetStructure = headingsByFile.get(resolved.targetFile);
       if (!targetStructure) continue;
       const anchor = targetStructure?.headingSlugs.has(slugifyHeading(resolved.fragment)) || targetStructure?.explicitAnchors.has(resolved.fragment);
-      if (!anchor) invalid.push({ ...link, reason: "ANCHOR_NOT_FOUND", resolvedPath: resolved.targetFile });
+      if (!anchor && !preserveInvalidReference(link, resolved.targetFile)) invalid.push({ ...link, reason: "ANCHOR_NOT_FOUND", resolvedPath: resolved.targetFile });
     }
   }
   return { links, invalid, unverified };

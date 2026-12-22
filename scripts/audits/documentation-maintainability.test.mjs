@@ -65,13 +65,31 @@ test("résume contrats, documents longs, provenance des liens et références no
   const before = JSON.stringify(report);
   const summary = formatDocumentationAuditSummary(report, { maxDetails: 3 });
 
-  assert.match(summary, /Liens actifs invalides: 1 \| historiques: 1 \| vendor: 1/);
-  assert.match(summary, /non vérifiables: 1/);
+  assert.match(summary, /Liens actifs invalides: 1 \| historiques: 0 \| vendor: 0/);
+  assert.match(summary, /non vérifiables: 3 \(vendor 1, historiques 1, provenance inconnue 0\)/);
   assert.match(summary, /Nature des références: fichiers absents 3 \| liens vers dossiers 0 \| routes applicatives reconnues 0 \| cibles non vérifiables 1/);
   assert.match(summary, /documentation\/long\.md/);
   assert.match(summary, /apps\/web\/src\/lib\/example\.ts#example.*MISSING_PERMISSIONS/);
   assert.match(summary, /documentation\/current\.md:L4.*TARGET_NOT_FOUND/);
   assert.equal(JSON.stringify(report), before);
+});
+
+test("preserves missing references in vendored and explicitly historical documents without reporting actionable drift", () => {
+  const report = run({
+    "apps/mobile/vendor/pkg/README.md": "# Vendor\n\n[Upstream changelog](./CHANGELOG.md)\n[Existing heading](#vendor)\n",
+    "documentation/operations/audit.md": "> **Statut documentaire — AUDIT historique.**\n\n# Audit\n\n[Source at audit time](../../removed/runtime.ts)\n[Current policy](../development/current.md)\n",
+    "documentation/development/current.md": "# Current policy\n",
+    "documentation/current.md": "> **Statut documentaire : CURRENT.**\n\n# Current\n\n[Broken current link](./removed.md)\n",
+  });
+  const documents = Object.fromEntries(report.documents.map((document) => [document.path, document]));
+
+  assert.deepEqual(documents["apps/mobile/vendor/pkg/README.md"].internalLinks.invalid, []);
+  assert.equal(documents["apps/mobile/vendor/pkg/README.md"].internalLinks.unverified[0].reason, "VENDORED_REFERENCE_NOT_MAINTAINED");
+  assert.equal(documents["apps/mobile/vendor/pkg/README.md"].internalLinks.unverified.length, 1);
+  assert.deepEqual(documents["documentation/operations/audit.md"].internalLinks.invalid, []);
+  assert.equal(documents["documentation/operations/audit.md"].internalLinks.unverified[0].reason, "PRESERVED_HISTORICAL_REFERENCE");
+  assert.equal(documents["documentation/operations/audit.md"].internalLinks.unverified.length, 1);
+  assert.equal(documents["documentation/current.md"].internalLinks.invalid[0].reason, "TARGET_NOT_FOUND");
 });
 
 test("rend un statut documentaire non mesuré sans déguiser le rapport en résultat vide", () => {

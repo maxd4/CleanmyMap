@@ -52,7 +52,7 @@ Le mode actuel `coverage-duplication` accepte les scopes web, mobile, node,
 python et all. Ne pas déduire que tous les autres modes ont la même portée.
 
 Le catalogue cible des profils, des paramètres et le contrôle de complétude
-des audits sont décrits dans [Audits et preuves CI](./testing-quality-audits.md#convergence-des-audits-et-intégrité-des-périmètres-plan)
+des audits sont décrits dans [Audits et preuves CI](./testing-quality-audits.md#protocole-des-campagnes-de-correction-daudits)
 avec le statut PLAN tant que leur implémentation n'est pas reçue.
 
 ## Nommage et intégrité des chemins

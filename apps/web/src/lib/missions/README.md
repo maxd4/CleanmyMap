@@ -1,6 +1,6 @@
 # Missions (`apps/web/src/lib/missions/`)
 
-Statut : `CURRENT` — relai web des missions GPS ; l'owner mobile complet vit dans [`apps/mobile/README.md`](../../../../apps/mobile/README.md) et [`apps/mobile/architecture_gps_companion.md`](../../../../apps/mobile/architecture_gps_companion.md).
+Statut : `CURRENT` — relai web des missions GPS ; l'owner mobile complet vit dans [`apps/mobile/README.md`](../../../../../apps/mobile/README.md) et [`apps/mobile/architecture_gps_companion.md`](../../../../../apps/mobile/architecture_gps_companion.md).
 
 ## Propriétaires et points d'entrée
 
