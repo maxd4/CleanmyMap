@@ -52,6 +52,55 @@ test("folder, graph, clone and global metrics retain their distinct evidence", (
   assert.match(metric.message, /branches.*0.*80/);
 });
 
+test("native structural findings keep folder locations without file attribution", (t) => {
+  const folder = { path: "scripts/audits", root: "scripts", signals: [{ id: "SIZE", evidence: { value: 40, threshold: 30 } }],
+    review: { required: true, reason: "Several independent signals require review" } };
+  const nativeResult = { foldersRequiringReview: [folder] };
+  const [native] = producerFindings("structure", nativeResult);
+  const legacyIdentity = normalizeQualityFinding({ ...native, file: native.path }, "structure", [native.path]);
+  const unrelatedFolder = { ...folder, path: "apps/web/src/unrelated" };
+  const report = consolidateQualityResults(new Map([
+    ["structure", { foldersRequiringReview: [native, unrelatedFolder] }],
+    ["dead-code", { currentFindings: [{ file: "scripts/audits/finding.mjs", type: "exports", name: "unused" }] }],
+  ]), ["structure", "dead-code"], { targeted: true, files: ["scripts/audits/finding.mjs"] });
+  assert.equal(report.findings.length, 2);
+  const structural = report.findings.find((finding) => finding.sources.includes("structure"));
+  const fileFinding = report.findings.find((finding) => finding.sources.includes("dead-code"));
+  assert.ok(structural);
+  assert.equal(structural.id, legacyIdentity.id);
+  assert.equal(structural.folder, "scripts/audits");
+  assert.equal(structural.file, null);
+  assert.equal(structural.informationStatus.file, "NOT_APPLICABLE");
+  assert.deepEqual(structural.locations, ["scripts/audits"]);
+  assert.equal(fileFinding.file, "scripts/audits/finding.mjs");
+  assert.equal(fileFinding.folder, null);
+  assert.equal(fileFinding.informationStatus.file, "AVAILABLE");
+
+  const projection = qualityExportProjection(report);
+  assert.deepEqual(projection.summary.priorityFiles, [["scripts/audits/finding.mjs", 1]]);
+  assert.ok(projection.csv.includes('"scripts/audits"'));
+  assert.match(projection.csv, /"scripts\/audits\/finding\.mjs"/);
+  const json = JSON.parse(JSON.stringify(projection.findings));
+  assert.equal(json.find((finding) => finding.sources.includes("structure")).folder, "scripts/audits");
+  assert.equal(json.find((finding) => finding.sources.includes("structure")).file, null);
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-structure-details-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const reportPath = path.join(root, "artifacts/quality/structure--report.json");
+  fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+  fs.writeFileSync(reportPath, JSON.stringify(report));
+  const archive = exportAuditArchive({ root, identity: "quality-structure", command: "audit", args: ["structure"],
+    candidate: { sha: "a".repeat(40), tree: "b".repeat(40), worktree: "CLEAN" },
+    startedAt: "2026-01-01T00:00:00.000Z", durationMs: 42, exitCode: 0, qualityReport: reportPath,
+    files: [reportPath], metadata: { executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE" } });
+  const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
+  const zipFindings = JSON.parse(entries.get("audit-export/findings.json").toString("utf8"));
+  const zipStructural = zipFindings.find((finding) => finding.sources.includes("structure"));
+  assert.equal(zipStructural.folder, "scripts/audits");
+  assert.equal(zipStructural.file, null);
+  assert.match(entries.get("audit-export/findings.csv").toString("utf8"), /scripts\/audits/);
+});
+
 test("missing and unknown fields remain distinct without invented measurements", () => {
   const absent = normalizeQualityFinding({ message: "No evidence supplied" }, "custom", []);
   const unknown = normalizeQualityFinding({ message: "Read failed", value: null, threshold: null }, "custom", []);

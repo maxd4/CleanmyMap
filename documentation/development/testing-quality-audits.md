@@ -26,6 +26,13 @@ orphelines, trop larges, dupliquées ou incomplètes sont signalées dans
 contrat change. Une exclusion générale destinée à réduire les compteurs est
 interdite.
 
+Les findings du producteur structurel identifient le dossier dans `folder` et
+gardent son chemin dans `locations` pour les sélections ciblées. Un finding qui
+porte seulement sur un dossier expose `file: null` et
+`informationStatus.file: NOT_APPLICABLE`; les exports JSON et CSV conservent le
+dossier sans l’inclure dans `priorityFiles`. Les findings structurels qui
+portent explicitement sur un fichier gardent leur attribution de fichier.
+
 Les rapports natifs exposent `qualityQualifications` et `qualityDebt`.
 La consolidation et les exports distinguent `debt`, `debtProgress`,
 `exceptionReviews`, la politique et la complétude. `rawOccurrences` compte les

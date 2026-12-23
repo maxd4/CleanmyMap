@@ -587,7 +587,7 @@ function findingInformation(finding, producer, file, line) {
     return keys.some((key) => Object.hasOwn(finding, key)) ? "UNKNOWN" : "ABSENT";
   };
   return { folder, symbol, message, measuredValue, threshold, informationStatus: {
-    file: status(file, ["file", "path", "fileA", "fileB"], !globalMetric),
+    file: status(file, ["file", "path", "fileA", "fileB"], !globalMetric && !(producer === "structure" && finding.path && !finding.file)),
     line: status(line, ["line", "startLine"], !wholeEntity),
     symbol: status(symbol, ["symbol", "functionIdentity", "component"], !wholeEntity),
     message: status(message, ["message", "reason", "detail"]),
@@ -597,7 +597,10 @@ function findingInformation(finding, producer, file, line) {
 }
 
 export function normalizeQualityFinding(finding, producer, locations, result = {}) {
-  const file = finding.file ?? finding.path ?? finding.fileB ?? finding.occurrenceA?.path ?? finding.from ?? locations[0] ?? null;
+  const file = producer === "structure"
+    ? finding.file ?? finding.fileB ?? finding.occurrenceA?.path ?? finding.from ?? null
+    : finding.file ?? finding.path ?? finding.fileB ?? finding.occurrenceA?.path ?? finding.from ?? locations[0] ?? null;
+  const identityFile = file ?? (producer === "structure" ? finding.path ?? null : null);
   const nativeRule = producer === "dead-code" ? finding.type
     : producer === "reference-drift" ? finding.link?.reason : null;
   const rule = ["failures", "reviews", "improvements", "stale"].includes(finding.rule)
@@ -609,7 +612,7 @@ export function normalizeQualityFinding(finding, producer, locations, result = {
   const details = producer === "documentation-maintainability" ? { level: finding.level } : Object.fromEntries(Object.entries(finding).filter(([key]) =>
     !["file", "path", "fileB", "from", "to", "fingerprint", "hash", "rule", "code", "line", "startLine", "source",
       "value", "measuredValue", "threshold", "limit", "severity", "baseline", "reference", "status", "classification"].includes(key)));
-  const identity = file && cause ? [file, cause, line, details, [...locations].sort()] : [producer, finding];
+  const identity = identityFile && cause ? [identityFile, cause, line, details, [...locations].sort()] : [producer, finding];
   const id = createHash("sha256").update(JSON.stringify(stableFindingValue(identity))).digest("hex");
   const classification = finding.classification
     ?? (["KEEP_JUSTIFIED", "KEEP_INTENTIONAL"].includes(finding.status) ? "JUSTIFIED_EXCEPTION"

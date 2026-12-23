@@ -331,9 +331,10 @@ test("consolidation preserves structure counters and projects only string paths"
     ] }],
   ]);
   const all = consolidateQualityResults(results, ["structure", "other"]);
-  assert.ok(all.findings.some((entry) => entry.file === folder && typeof entry.finding.files.direct === "number"));
+  assert.ok(all.findings.some((entry) => entry.folder === folder && entry.file === null
+    && entry.informationStatus.file === "NOT_APPLICABLE" && typeof entry.finding.files.direct === "number"));
   const selected = consolidateQualityResults(results, ["structure", "other"], { targeted: true, files: [folder, "selected.ts"] });
-  assert.ok(selected.findings.some((entry) => entry.file === folder));
+  assert.ok(selected.findings.some((entry) => entry.folder === folder && entry.file === null));
   assert.deepEqual(selected.findings.filter((entry) => entry.sources.includes("other")).map((entry) => entry.file),
     ["b.ts", "c.ts", "selected.ts", "g.ts"]);
 });
