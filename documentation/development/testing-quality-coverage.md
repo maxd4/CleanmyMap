@@ -2,6 +2,45 @@
 
 > Module associé à [testing-quality.md](./testing-quality.md). Statut : `CURRENT` — qualité et couverture.
 
+## Tests par propriétés Vitest
+
+Les suites Vitest peuvent utiliser `fast-check` pour exercer des invariants sur
+des entrées générées. Les propriétés restent dans le test de l'owner du contrat
+et ne déplacent pas les calculs dans un harness partagé. Le périmètre actuel
+protège les contrats suivants :
+
+| Owner | Invariants exercés |
+| --- | --- |
+| Web `lib/geo/geodesic-distance` | distance finie, positive ou nulle et symétrique ; distances équatoriale et méridienne cohérentes avec le rayon terrestre ; conservation de la longueur d'une polyline |
+| Web `lib/waste/collection-declaration` | conservation des masses actives en mode simple, y compris les zéros ; refus au-delà de la borne déclarée |
+| Web `lib/actions/action-collection-balance` | agrégats d'attributions invariants à l'ordre des entrées |
+| Web `lib/impact/impact-terrain-2026` | comparaison linéaire aux références annuelles, cohérence fraction/mois et distinction `null`/zéro |
+| Web `lib/gamification/progression/terrain-specializations` | seuils atteints strictement croissants et bornés par le compte ; déduplication idempotente des preuves action/rôle |
+| Web `lib/spogomi/preparation/team-composition` | empreinte déterministe de l'état de composition et prise en compte de sa révision |
+| Web `lib/auth/role-resolution` | normalisation des rôles canoniques publics ; métadonnées privées et champs historiques sans autorité pour accorder admin |
+| Mobile `features/tracking/track-geometry` | tri indépendant de l'ordre des sources, fusion idempotente, distance finie et non négative |
+| Mobile `features/actions/collection-distribution` | conservation de la projection valide et rejet des quantités négatives côté consommateur |
+
+Les calculs Web restent l'owner des contrats partagés ; les propriétés Mobile
+portent seulement sur ses responsabilités de présentation GPS et de décodage.
+Les propriétés utilisent 100 essais par défaut. `FC_SEED` remplace la seed fixe
+`74694`; lorsqu'un échec est réduit, `FC_PATH` accepte le chemin de shrink
+fourni par fast-check. Un échec affiche seed et chemin, permettant de rejouer
+le même contre-exemple. Les tests attendent `fc.assert`, asynchrone dans la
+version 5, afin que Vitest et Stryker observent bien ses échecs. Ces fichiers
+sont découverts par les suites Vitest existantes ; aucun pipeline séparé n'est
+requis.
+
+```bash
+npm run test -w apps/web -- src/lib/geo/geodesic-distance.property.test.ts
+npm run test -w apps/mobile -- tests/track-geometry.property.test.ts
+```
+
+Les cas déterministes de bornes restent utiles à côté des propriétés générées.
+Pour vérifier qu'une suite distingue une violation réelle, utiliser Stryker sur
+un owner borné et ses tests sélectionnés ; son résultat reste une preuve de
+mutation distincte d'un passage Vitest.
+
 ## Couverture runtime et ratchet
 
 La couverture est mesurée par le provider officiel V8 correspondant à la
