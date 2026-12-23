@@ -30,7 +30,7 @@ export default async function PreviewActionsNewPage() {
             Outil QA
           </p>
           <p className="mt-1 text-sm leading-6 text-emerald-950 dark:text-emerald-100">
-            Aperçu local du formulaire canonique, sans second parcours métier ni persistance d&apos;action.
+            Aperçu local du formulaire. Les données ne sont pas enregistrées.
           </p>
         </div>
       </section>

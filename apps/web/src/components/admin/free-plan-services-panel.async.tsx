@@ -44,7 +44,7 @@ export function FreePlanErrorState({
       }
     >
       Impossible de charger la fiche des plans gratuits. Vérifiez la lecture
-      de l&apos;estimateur d&apos;impact et l&apos;API services.
+      de l&apos;estimateur d&apos;impact et des services.
     </CmmFeedback>
   );
 }
@@ -219,7 +219,7 @@ function FreePlanServicesSummaryCards({
       <article className="rounded-3xl border border-white/5 bg-white/5 p-4">
         <p className="text-[10px] font-black uppercase tracking-[0.24em] text-white/30">Services configurés</p>
         <p className="mt-2 text-3xl font-black text-white">{readyServices}</p>
-        <p className="mt-1 text-[10px] font-black uppercase tracking-[0.2em] text-white/20">D&apos;après /api/services</p>
+        <p className="mt-1 text-[10px] font-black uppercase tracking-[0.2em] text-white/20">services surveillés</p>
       </article>
       <article className="rounded-3xl border border-white/5 bg-white/5 p-4">
         <p className="text-[10px] font-black uppercase tracking-[0.24em] text-white/30">Métriques branchées</p>

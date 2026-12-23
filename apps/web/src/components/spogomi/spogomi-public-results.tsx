@@ -155,7 +155,7 @@ function EnvironmentalSummary({
           </div>
         </div>
         <p className="cmm-text-small text-slate-700">
-          Projection CleanMyMap {environmental.projectionVersion ?? "—"}. Les
+          Estimation CleanMyMap, méthode {environmental.projectionVersion ?? "—"}. Les
           mesures certifiées des formats sont consolidées une seule fois dans
           l’action parent.
         </p>

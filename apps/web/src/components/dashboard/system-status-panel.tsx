@@ -296,7 +296,7 @@ export function SystemStatusPanel() {
         <div>
           <h2 className="text-xl font-semibold cmm-text-primary">État des intégrations</h2>
           <p className="mt-1 cmm-text-small cmm-text-secondary">
-            Synthèse temps réel des endpoints de supervision (`/api/uptime`, `/api/services`).
+            Disponibilité des services et fraîcheur des données.
           </p>
         </div>
         <SystemStatusRefreshButton isRefreshing={isRefreshing} onRefresh={refresh} />

@@ -34,7 +34,7 @@ export function ActionCollectionBalanceView({ balance, savings }: {
       <p>Risque hydrique associé aux mégots · {number(balance.waterRisk.liters, " L")} à {balance.waterRisk.litersPerButt} L/mégot. Cette équivalence ne mesure pas une économie d’eau.</p>
     </div>
     <div>
-      <h4 className="font-semibold">Climat · projection conditionnelle</h4>
+      <h4 className="font-semibold">Climat · estimation conditionnelle</h4>
       <p>Substitution potentielle · {number(balance.climate.totalKgCo2e, " kg CO₂e")}</p>
       <p>Contribution calculable · {number(balance.climate.knownContributionKgCo2e, " kg CO₂e")} · couverture {number(balance.climate.coverage === null ? null : 100 * balance.climate.coverage, " %")}</p>
       <p>Scénario central hypothétique · matières hors crédit automatique {number(balance.climate.excludedKg, " kg")}.</p>
@@ -42,7 +42,7 @@ export function ActionCollectionBalanceView({ balance, savings }: {
       <p>Les rendements et la compatibilité des matières restent conditionnels. Les facteurs BNR portent sur la matière incorporée.</p>
       {balance.physical.rows.some(row => row.factor?.version.includes("exploratory")) &&
         <p>Le facteur verre exploratoire présente une divergence dans le BNR 2021 et reste à confirmer.</p>}
-      <details><summary>Provenance du calcul · {balance.version}</summary>
+      <details><summary>Source du calcul · {balance.version}</summary>
         <ul className="list-inside list-disc">{balance.physical.rows.map((row, index) => <li key={index}>
           {labels[row.material] ?? row.material} · {row.factor ? `${row.factor.id} @ ${row.factor.version}` : row.reason}
           {row.compatibility && ` · compatibilité ${qualificationLabels[row.compatibility]}`}

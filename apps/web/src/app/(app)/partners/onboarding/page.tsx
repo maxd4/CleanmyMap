@@ -20,7 +20,7 @@ export default async function PartnerOnboardingPage() {
    tone="indigo"
    contrast="inverse"
    title="Parcours partenaire"
-   subtitle="Créer ou compléter la fiche partenaire puis l’envoyer à validation."
+   subtitle="Connectez-vous pour créer votre fiche partenaire."
   />
   <ClerkRequiredGate
    isAuthenticated={false}

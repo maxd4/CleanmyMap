@@ -114,7 +114,7 @@ function PartnerDashboardContent({
         <section className={cn("space-y-5 rounded-[3rem] border p-8", classes.surface, classes.shadow)} aria-labelledby="spogomi-partner-impact-title">
           <div>
             <h2 id="spogomi-partner-impact-title" className="text-xl font-black text-white">Éditions SPOGOMI publiées</h2>
-            <p className="cmm-text-body mt-1 text-white/60">Projection des événements publics et de leurs bilans environnementaux certifiés. Les données personnelles et les rosters restent exclus.</p>
+            <p className="cmm-text-body mt-1 text-white/60">Bilan estimé des événements publics. Les données personnelles et les listes de participants restent privées.</p>
           </div>
           {spogomiImpactLoadError ? <p className="rounded-xl border border-rose-400/20 bg-rose-400/5 p-4 text-sm text-rose-200">{spogomiImpactLoadError}</p> : spogomiPartnerImpacts.length === 0 ? <p className="rounded-xl border border-white/10 bg-white/5 p-4 text-sm text-white/60">Aucune édition SPOGOMI publiable n’est associée à un organisateur canonique.</p> : (
             <div className="grid gap-4 lg:grid-cols-2">

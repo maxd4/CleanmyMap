@@ -99,7 +99,7 @@ export function ActionDataQualityPanel({
         </dl>
       ) : null}
       <p className="text-xs text-slate-700">
-        Provenance des mesures : {summary.provenance.measures}. Provenance de la géométrie : {summary.provenance.geometry}.
+        Source des mesures : {summary.provenance.measures}. Source de la carte : {summary.provenance.geometry}.
       </p>
       <AnomalyList title="Bloquants" anomalies={summary.blockingAnomalies} actionId={correctionActionId} localCorrectionTargets={localCorrectionTargets} />
       <AnomalyList title="Améliorations facultatives" anomalies={summary.warnings.filter((item) => item.code !== "missing_coordinates" && item.code !== "geometry_without_coordinates")} actionId={correctionActionId} localCorrectionTargets={localCorrectionTargets} />

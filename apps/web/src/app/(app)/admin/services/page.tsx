@@ -78,12 +78,8 @@ export default async function AdminServicesPage() {
  Santé des services
  </h2>
  <p className="mt-3 max-w-2xl cmm-text-small leading-6 cmm-text-secondary">
- Visualisez l&apos;état des intégrations critiques, optionnelles et externes de
- CleanMyMap, ainsi que la dérive du stockage Supabase et son historique mensuel.
- Les données sont mises à jour en temps réel via l&apos;API
- <code className="rounded bg-slate-100 px-1 py-0.5 cmm-text-caption font-medium cmm-text-secondary">
-  /api/services
- </code>.
+ État des intégrations critiques, optionnelles et externes, et évolution
+ mensuelle du stockage Supabase. Les données sont actualisées en temps réel.
  </p>
  </div>
  </div>

@@ -107,7 +107,7 @@ export function SpogomiPhotoGallery({ photos }: { photos: SpogomiPublicGalleryPh
       <CmmCard tone="emerald" variant="glass" className="space-y-4 p-5" aria-label="Galerie photo de l'édition">
         <div>
           <h2 className="text-xl font-black text-emerald-950">Retour en images</h2>
-          <p className="cmm-text-body mt-1 text-slate-900">Photos publiées avec une provenance, un crédit et une autorisation de diffusion vérifiés.</p>
+          <p className="cmm-text-body mt-1 text-slate-900">Chaque photo publiée a une source, un crédit et une autorisation de diffusion vérifiés.</p>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {photos.map((photo, index) => (

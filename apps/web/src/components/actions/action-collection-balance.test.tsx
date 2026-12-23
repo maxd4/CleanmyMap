@@ -46,7 +46,7 @@ describe("collection balance presentation", () => {
     const html = renderToStaticMarkup(<ActionCollectionBalanceView balance={balance} />);
     expect(html).toContain("1 000 L");
     expect(html).toContain("ne mesure pas une économie d’eau");
-    expect(html).toContain("projection conditionnelle");
+    expect(html).toContain("estimation conditionnelle");
     expect(html).toContain("Collecteur");
     expect(html).toContain("Inconnue");
     expect(html).toContain("Quotes-parts attribuées");

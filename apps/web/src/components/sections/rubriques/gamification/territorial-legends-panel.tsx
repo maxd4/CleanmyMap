@@ -158,7 +158,7 @@ export function TerritorialLegendsPanel({ locale = "fr" }: { locale?: string }) 
 
   if (isLoading) return <GamificationPanelLoading ariaLabel="Chargement des Légendes territoriales" headingWidth="w-80" cardHeight="h-40" />;
   if (error || !isOverviewResponse(data)) {
-    return <CmmCard as="section" tone="rose" variant="outlined" data-testid="territorial-legends-error"><SectionLabel icon={MapPinned} title="Légendes territoriales" subtitle="La projection territoriale est temporairement indisponible." /></CmmCard>;
+    return <CmmCard as="section" tone="rose" variant="outlined" data-testid="territorial-legends-error"><SectionLabel icon={MapPinned} title="Légendes territoriales" subtitle="Les données territoriales sont temporairement indisponibles." /></CmmCard>;
   }
 
   return (

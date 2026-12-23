@@ -48,7 +48,7 @@ export function AdminCreatorConsole({
             <Activity size={18} className="text-emerald-500 animate-pulse" />
             <div className="space-y-0.5">
               <p className="cmm-text-caption font-black uppercase tracking-widest text-white/60">
-                Santé API
+                Disponibilité des services
               </p>
               <p className="cmm-text-caption font-black tracking-widest text-emerald-500">
                 OPÉRATIONNEL

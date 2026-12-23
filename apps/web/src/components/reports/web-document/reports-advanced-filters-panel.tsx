@@ -41,7 +41,7 @@ export function ReportsAdvancedFiltersPanel({
           </select>
         </label>
         <label className="text-xs font-semibold text-slate-600">
-          Provenance des mesures
+          Source des mesures
           <select value={filters.measureProvenance} onChange={(event) => setFilter("measureProvenance", event.target.value as ReportAdvancedFilters["measureProvenance"])} className="mt-1 h-10 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm text-slate-700">
             <option value="any">Toutes</option>
             <option value="measured">Mesurées</option>

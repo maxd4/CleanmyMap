@@ -51,6 +51,20 @@ Ne pas remplacer des paragraphes par une accumulation de badges, infobulles ou
 accordéons. Le contenu essentiel et l’action attendue doivent rester repérables
 et accessibles au clavier, au lecteur d’écran et sur petit écran.
 
+## Termes techniques justifiés
+
+Les termes techniques restent visibles lorsqu’ils désignent directement une
+capacité ou un format que la personne doit choisir ou utiliser. Cela inclut les
+formats d’export `CSV` et `JSON`, le champ d’administration `JSON` qui attend
+une géométrie structurée, et les méthodes HTTP, routes et formats de réponse
+documentés dans l’espace de données ouvertes destiné aux chercheurs. Garder
+ces mentions au plus près de l’action ou du contrat concerné; ne pas exposer
+des routes de supervision dans les interfaces d’administration ordinaires.
+Le relevé d’usage IA conserve aussi les noms de fournisseurs, modèles, tokens,
+périodes UTC et scénarios bas/central/haut parce qu’ils déterminent les données
+saisies et l’interprétation des résultats; ses limites sur l’usage physique,
+la facturation et l’exhaustivité restent affichées.
+
 ## Maquettes et revue
 
 Une maquette explicite fournie pour le lot gouverne la composition et le texte

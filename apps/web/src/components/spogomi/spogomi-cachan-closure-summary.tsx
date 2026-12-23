@@ -277,7 +277,7 @@ export function SpogomiCachanBalance({
             Bilan environnemental synthétique
           </h2>
           <p className="mt-1 text-sm text-slate-800">
-            Les totaux sont dérivés une seule fois des mesures de la projection
+            Les totaux sont calculés une seule fois à partir de l’estimation
             ; la masse des mégots et leur comptage direct restent distincts.
           </p>
         </div>
