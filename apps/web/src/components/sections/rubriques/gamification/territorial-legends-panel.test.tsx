@@ -49,6 +49,7 @@ describe("TerritorialLegendsPanel", () => {
     expect(markup).toContain("Règles de classement et de détention");
     expect(markup).toContain("participation confirmée");
     expect(markup).toContain("Fin de saison");
+    expect(markup).toContain("Le serveur calcule les scores, rangs, durées et titres.");
     expect(markup).not.toContain("userId");
   });
 

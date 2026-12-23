@@ -234,6 +234,7 @@ describe("RouteExplanation", () => {
     expect(markup).toContain("Stop ajouté par enrichissement");
     expect(markup).toContain("Score final non calculé");
     expect(markup).toContain("Événement groupe 2");
+    expect(markup).toContain("Le score combine pollution et additionnalité bénévole sous des poids bornés.");
     expect(markup).not.toContain("Aucun stop n’a été sélectionné par le moteur.");
   });
 

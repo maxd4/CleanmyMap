@@ -168,7 +168,7 @@ export function TerritorialLegendsPanel({ locale = "fr" }: { locale?: string }) 
         <span className="rounded-full border border-[#f1c1b7] bg-[#fff5f2] px-3 py-1 text-xs font-black uppercase tracking-[0.14em] text-[#b4362e]">Campagne {data.campaignYear}</span>
       </div>
       <div className="mt-5 rounded-2xl border border-[#ead8d2] bg-[#fffaf8] px-4 py-3 text-sm leading-6 text-[#6e5550]" role="note">
-        Les scores, rangs, égalités, durées et titres sont projetés par le serveur. Une révocation retire immédiatement la projection publique sans effacer l’historique privé auditable.
+        Le serveur calcule les scores, rangs, durées et titres. Une révocation retire immédiatement l’affichage public, sans effacer l’historique privé vérifiable.
       </div>
       <details className="mt-3 rounded-2xl border border-[#ead8d2] bg-white px-4 py-3 text-xs leading-5 text-[#806b65]">
         <summary className="cursor-pointer font-black text-[#2c1a17]">Règles de classement et de détention</summary>

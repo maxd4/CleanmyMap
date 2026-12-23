@@ -249,7 +249,7 @@ export function RouteExplanation({ data, fr }: RouteExplanationProps) {
             <div>
               <h4 className="text-sm font-bold text-white">Critères retenus</h4>
               <p className="mt-1 text-xs text-slate-400">
-                La priorité pollution reste la base ; une additionnalité bénévole disponible et suffisamment confiante peut modifier la contribution finale avec un poids borné, puis le coût de déplacement est arbitré dans le budget. Départage déterministe par score combiné, priorité, déplacement incrémental et identifiant.
+                Le score combine pollution et additionnalité bénévole sous des poids bornés. Le budget arbitre le déplacement; les égalités suivent le score, la priorité, le coût incrémental puis l’identifiant.
               </p>
             </div>
             {displayedSelections.length > 0 ? (
