@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { formatStorageBytes } from "@/lib/supabase/storage-usage";
+import { formatStorageBytes } from "@/lib/supabase/storage-usage-calculations";
 import { StorageBusinessContributionDonut } from "@/components/dashboard/storage-business-contribution-donut";
 import type {
   StorageBusinessContributionAlert,

@@ -230,6 +230,10 @@ function classifyLayer(surface, filePath, root = repositoryRoot, sourceText = ""
 
 const UI_SAFE_SHARED_MODULES = new Set([
   "apps/web/src/lib/auth/redirect-url.ts",
+  // Shared browser-safe utilities with no privileged credentials or server-only APIs.
+  "apps/web/src/lib/http/fetch-json.ts",
+  "apps/web/src/lib/http/query-params.ts",
+  "apps/web/src/lib/logging/failure-log.ts",
   // Browser capability and RLS-backed browser client contracts used by UI.
   "apps/web/src/lib/browser/geolocation.ts",
   "apps/web/src/lib/supabase/client.ts",
@@ -248,6 +252,11 @@ const UI_SAFE_SHARED_MODULES = new Set([
   "apps/web/src/lib/media/image-compression.ts",
   "apps/web/src/lib/observability/sentry-client.ts",
   "apps/web/src/lib/supabase/storage-business-classification.ts",
+  "apps/web/src/lib/supabase/storage-business-contribution.ts",
+  "apps/web/src/lib/supabase/storage-business-contribution-policy.ts",
+  "apps/web/src/lib/supabase/storage-business-taxonomy.ts",
+  "apps/web/src/lib/supabase/storage-usage-cron.ts",
+  "apps/web/src/lib/validation/public-input.ts",
 ]);
 
 function isUiSafeSharedModule(relativePath) {

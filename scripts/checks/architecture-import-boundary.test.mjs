@@ -191,11 +191,24 @@ test("precisely reviewed browser-safe shared modules do not become false positiv
   const uiStateStorage = edge(graph, "apps/web/src/components/ui/site-preferences-provider.tsx", "apps/web/src/lib/storage/ui-state-storage.ts");
   const htmlEscape = edge(graph, "apps/web/src/components/sections/rubriques/route/route-pdf-export.ts", "apps/web/src/lib/security/html-escape.ts");
   const posthog = edge(graph, "apps/web/src/components/posthog-provider.tsx", "apps/web/src/lib/posthog/client.ts");
+  const failureLog = edge(graph, "apps/web/src/components/actions/map-feed/actions-map-feed.tsx", "apps/web/src/lib/logging/failure-log.ts");
+  const fetchJson = edge(graph, "apps/web/src/components/dashboard/system-status-panel.tsx", "apps/web/src/lib/http/fetch-json.ts");
+  const queryParams = edge(graph, "apps/web/src/lib/reports/csv.ts", "apps/web/src/lib/http/query-params.ts");
+  const storageContribution = edge(graph, "apps/web/src/components/dashboard/storage-business-contribution-donut.tsx", "apps/web/src/lib/supabase/storage-business-contribution.ts");
+  const storageTaxonomy = edge(graph, "apps/web/src/lib/supabase/storage-business-classification.ts", "apps/web/src/lib/supabase/storage-business-taxonomy.ts");
+  const storageCronContract = edge(graph, "apps/web/src/lib/dashboard/storage-usage-view-model.ts", "apps/web/src/lib/supabase/storage-usage-cron.ts");
+  const publicInput = edge(graph, "apps/web/src/lib/partners/onboarding-types.ts", "apps/web/src/lib/validation/public-input.ts");
+  const contributionPolicy = edge(graph, "apps/web/src/lib/dashboard/storage-business-contribution-donut-view-model.ts", "apps/web/src/lib/supabase/storage-business-contribution-policy.ts");
+  const privilegedStorageBarrel = edge(graph, "apps/web/src/components/dashboard/storage-business-contribution-donut.tsx", "apps/web/src/lib/supabase/storage-usage.ts");
   assert.equal(graph.nodes.find((node) => node.path === "apps/web/src/app/error.tsx")?.layer, "ui");
   assert.equal(graph.nodes.find((node) => node.path === "apps/web/src/app/global-error.tsx")?.layer, "ui");
-  for (const allowed of [errorPage, globalErrorPage, geolocation, browserClient, sentryMetadata, localStorage, uiStateStorage, htmlEscape, posthog]) {
+  for (const allowed of [errorPage, globalErrorPage, geolocation, browserClient, sentryMetadata, localStorage, uiStateStorage, htmlEscape, posthog, failureLog, fetchJson, queryParams, storageContribution, storageTaxonomy, storageCronContract, publicInput, contributionPolicy]) {
     assert.equal(allowed?.uiToInfrastructure, false);
   }
+  const privilegedStorage = graph.nodes.find((node) => node.path === "apps/web/src/lib/supabase/storage-usage.ts");
+  assert.equal(privilegedStorage?.layer, "infrastructure");
+  assert.equal(graph.nodes.find((node) => node.path === "apps/web/src/lib/supabase/storage-usage-pagination.ts")?.layer, "infrastructure");
+  assert.equal(privilegedStorageBarrel, undefined);
   assert.equal(errorPage?.fromClientContext, true);
   assert.equal(globalErrorPage?.fromClientContext, true);
   assert.equal(geolocation?.fromClientContext, true);

@@ -1,10 +1,10 @@
-import {
-  formatStorageBytes,
-  type StorageUsageBreakdownItem,
-  type StorageUsageHistoryPoint,
-  type StorageUsageMonthComparison,
-  type StorageUsageSnapshot,
-} from "@/lib/supabase/storage-usage";
+import { formatStorageBytes } from "@/lib/supabase/storage-usage-calculations";
+import type {
+  StorageUsageBreakdownItem,
+  StorageUsageHistoryPoint,
+  StorageUsageMonthComparison,
+  StorageUsageSnapshot,
+} from "@/lib/supabase/storage-usage-types";
 import type { StorageBusinessContributionReport } from "@/lib/supabase/storage-business-contribution";
 import type { StorageUsageCronStatus } from "@/lib/supabase/storage-usage-cron";
 

@@ -1,4 +1,4 @@
-import { isPlaceholderHost } from "@/lib/security/validation";
+import { isPlaceholderHost } from "@/lib/validation/public-input";
 
 const LEGAL_CONTENT_REPORT_MAX_URL_LENGTH = 2048;
 export const LEGAL_CONTENT_REPORT_MAX_REASON_LENGTH = 5000;

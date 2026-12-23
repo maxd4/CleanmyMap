@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { cn } from "@/lib/utils";
-import { formatStorageBytes } from "@/lib/supabase/storage-usage";
+import { formatStorageBytes } from "@/lib/supabase/storage-usage-calculations";
 import type { StorageBusinessContributionReport } from "@/lib/supabase/storage-business-contribution";
 import {
   buildStorageBusinessContributionDonutViewModel,

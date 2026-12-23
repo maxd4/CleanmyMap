@@ -1,4 +1,4 @@
-import { formatStorageBytes } from "@/lib/supabase/storage-usage";
+import { formatStorageBytes } from "@/lib/supabase/storage-usage-calculations";
 import { STORAGE_BUSINESS_CONTRIBUTION_POLICY } from "@/lib/supabase/storage-business-contribution-policy";
 import type {
   StorageBusinessContributionHistoryPoint,

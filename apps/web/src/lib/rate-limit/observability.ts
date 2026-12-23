@@ -1,21 +1,5 @@
-export type RateLimitObservabilitySnapshot = {
-  scope: "server-process";
-  redisChecks: {
-    attempted: number;
-    succeeded: number;
-    unavailable: number;
-    durationMs: {
-      total: number;
-      average: number;
-      max: number;
-      last: number;
-    };
-  };
-  responses: {
-    rateLimited429: number;
-    unavailable503: number;
-  };
-};
+import type { RateLimitObservabilitySnapshot } from "@/lib/domain/rate-limit-observability";
+export type { RateLimitObservabilitySnapshot } from "@/lib/domain/rate-limit-observability";
 
 type RateLimitObservabilityState = {
   redisChecks: {

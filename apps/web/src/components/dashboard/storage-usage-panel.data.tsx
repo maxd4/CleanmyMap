@@ -16,7 +16,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { StorageBusinessContributionPanel } from "@/components/dashboard/storage-business-contribution-panel";
-import { formatStorageBytes } from "@/lib/supabase/storage-usage";
+import { formatStorageBytes } from "@/lib/supabase/storage-usage-calculations";
 import {
   buildStorageUsageViewModel,
   formatStorageUsageDelta as formatDelta,

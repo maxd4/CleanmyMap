@@ -1,4 +1,4 @@
-import type { RateLimitObservabilitySnapshot } from "@/lib/rate-limit/observability";
+import type { RateLimitObservabilitySnapshot } from "@/lib/domain/rate-limit-observability";
 
 export type UptimePayload = {
   status: "ok" | "degraded";

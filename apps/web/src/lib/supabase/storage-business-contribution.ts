@@ -6,7 +6,7 @@ import type {
   StorageUsageSnapshotRecord,
   StorageUsageSnapshot,
   StorageUsageBreakdownItem,
-} from "./storage-usage";
+} from "./storage-usage-types";
 import { STORAGE_BUSINESS_CONTRIBUTION_POLICY } from "./storage-business-contribution-policy";
 import {
   buildStorageBusinessContributionAlerts,

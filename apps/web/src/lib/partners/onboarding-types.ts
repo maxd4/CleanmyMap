@@ -2,7 +2,7 @@ import {
   isPlaceholderUrl as isPlaceholderUrlHelper,
   normalizePublicChannelUrl as normalizePublicChannelUrlHelper,
   is24HourTimeString,
-} from "@/lib/security/validation";
+} from "@/lib/validation/public-input";
 import type { AnnuaireEntry } from "./annuaire-types";
 
 export type EngagementType = AnnuaireEntry["types"][number];

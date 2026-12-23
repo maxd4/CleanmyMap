@@ -4,10 +4,8 @@ import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmFeedback } from "@/components/ui/cmm-feedback";
 import { AsyncPanelCardLoadingState } from "@/components/ui/async-panel-controls";
 import { formatStorageUsagePercent as formatPercent } from "@/lib/dashboard/storage-usage-view-model";
-import {
-  formatStorageBytes,
-  type StorageUsageBreakdownItem,
-} from "@/lib/supabase/storage-usage";
+import { formatStorageBytes } from "@/lib/supabase/storage-usage-calculations";
+import type { StorageUsageBreakdownItem } from "@/lib/supabase/storage-usage-types";
 import { cn } from "@/lib/utils";
 
 export function StorageLoadingState() {
