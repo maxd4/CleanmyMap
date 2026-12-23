@@ -7,7 +7,7 @@ vi.mock("@/components/ui/modal-frame", () => ({
   ModalFrame: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@/components/ui/site-preferences-provider", () => ({ useSitePreferences: () => ({ locale: "fr-FR" }) }));
-vi.mock("@/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("@/hooks/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 describe("badge modal", () => {
   it("shows the V3 grade and next qualified threshold", () => {

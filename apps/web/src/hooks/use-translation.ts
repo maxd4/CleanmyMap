@@ -1,9 +1,9 @@
 "use client";
 
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
-import fr from "../../locales/fr.json";
-import en from "../../locales/en.json";
-import { resolveTranslation, type TranslationValues } from "./translation-core";
+import fr from "../locales/fr.json";
+import en from "../locales/en.json";
+import { resolveTranslation, type TranslationValues } from "../lib/i18n/translation-core";
 
 export function useTranslation(namespace: string) {
   const { locale } = useSitePreferences();

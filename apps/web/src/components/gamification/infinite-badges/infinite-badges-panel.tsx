@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useTranslation } from "@/lib/i18n/use-translation";
+import { useTranslation } from "@/hooks/use-translation";
 import { InfiniteBadge } from "./infinite-badge";
 import { SensitiveZoneBadge } from "../sensitive-zone-badge";
 import type { GamificationProgressionState } from "@/lib/gamification/progression/progression-types";

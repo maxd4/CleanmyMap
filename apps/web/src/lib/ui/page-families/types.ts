@@ -1,5 +1,5 @@
 import type { BackdropToneKey } from "@/lib/ui/backdrop-types";
-import type { RubriqueTheme } from "@/components/ui/rubrique-card";
+import type { RubriqueTheme } from "@/lib/ui/rubrique-card-types";
 
 /** Identifiants alignés sur `documentation/pages_site/routes/`. */
 export type PageFamilyId =

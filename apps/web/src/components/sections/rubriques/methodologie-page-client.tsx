@@ -2,7 +2,7 @@
 
 import { Scaling, Sparkles } from "lucide-react";
 import { buildActionImpactMethodology } from "@/lib/actions/impact-calculators";
-import { useTranslation } from "@/lib/i18n/use-translation";
+import { useTranslation } from "@/hooks/use-translation";
 import type { AppProfile } from "@/lib/profiles";
 import { cn } from "@/lib/utils";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";

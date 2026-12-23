@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Calculator, Droplets, Leaf, TimerReset } from "lucide-react";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
-import { useTranslation } from "@/lib/i18n/use-translation";
+import { useTranslation } from "@/hooks/use-translation";
 import { IMPACT_PROXY_CONFIG } from "@/lib/gamification/progression/impact-proxy-config";
 import {
   buildImpactMagnitudeSnapshot,

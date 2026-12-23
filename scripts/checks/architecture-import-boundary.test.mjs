@@ -167,16 +167,26 @@ test("comments and ordinary strings do not create a use-client directive", () =>
   }
 });
 
-test("the explicit browser-safe client exception prevents a false positive", () => {
+test("precisely reviewed browser-safe shared modules do not become false positives", () => {
   const graph = buildArchitectureImportGraph({ source: "worktree" });
   const errorPage = edge(graph, "apps/web/src/app/error.tsx", "apps/web/src/lib/observability/sentry-client.ts");
   const globalErrorPage = edge(graph, "apps/web/src/app/global-error.tsx", "apps/web/src/lib/observability/sentry-client.ts");
+  const geolocation = edge(graph, "apps/web/src/components/actions/quick-signalement-form.tsx", "apps/web/src/lib/browser/geolocation.ts");
+  const browserClient = edge(graph, "apps/web/src/lib/actions/action-media/action-media-client.ts", "apps/web/src/lib/supabase/client.ts");
+  const sentryMetadata = edge(graph, "apps/web/src/lib/observability/sentry-client.ts", "apps/web/src/lib/observability/sentry-metadata.mjs");
+  const localStorage = edge(graph, "apps/web/src/components/ui/site-preferences-provider.tsx", "apps/web/src/lib/storage/local-storage.ts");
+  const uiStateStorage = edge(graph, "apps/web/src/components/ui/site-preferences-provider.tsx", "apps/web/src/lib/storage/ui-state-storage.ts");
+  const htmlEscape = edge(graph, "apps/web/src/components/sections/rubriques/route/route-pdf-export.ts", "apps/web/src/lib/security/html-escape.ts");
+  const posthog = edge(graph, "apps/web/src/components/posthog-provider.tsx", "apps/web/src/lib/posthog/client.ts");
   assert.equal(graph.nodes.find((node) => node.path === "apps/web/src/app/error.tsx")?.layer, "ui");
   assert.equal(graph.nodes.find((node) => node.path === "apps/web/src/app/global-error.tsx")?.layer, "ui");
+  for (const allowed of [errorPage, globalErrorPage, geolocation, browserClient, sentryMetadata, localStorage, uiStateStorage, htmlEscape, posthog]) {
+    assert.equal(allowed?.uiToInfrastructure, false);
+  }
   assert.equal(errorPage?.fromClientContext, true);
   assert.equal(globalErrorPage?.fromClientContext, true);
-  assert.equal(errorPage?.uiToInfrastructure, false);
-  assert.equal(globalErrorPage?.uiToInfrastructure, false);
+  assert.equal(geolocation?.fromClientContext, true);
+  assert.equal(browserClient?.fromClientContext, true);
 });
 
 test("stable JSON keeps the historical UTF-16 key order while using an explicit comparator", () => {

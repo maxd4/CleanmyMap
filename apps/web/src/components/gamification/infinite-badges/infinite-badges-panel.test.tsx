@@ -8,7 +8,7 @@ vi.mock("./infinite-badge", () => ({
     onMilestoneReached?: (payload: { level: number; title: string; icon: string }) => void;
   }) => <button onClick={() => onMilestoneReached?.({ level: 1, title: family, icon: "star" })}>{family}:{total}</button>,
 }));
-vi.mock("@/lib/i18n/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("@/hooks/use-translation", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("../sensitive-zone-badge", () => ({ SensitiveZoneBadge: () => null }));
 
 describe("profile badge panel", () => {

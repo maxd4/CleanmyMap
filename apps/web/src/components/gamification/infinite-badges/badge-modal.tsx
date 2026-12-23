@@ -3,7 +3,7 @@
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
-import { useTranslation } from "@/lib/i18n/use-translation";
+import { useTranslation } from "@/hooks/use-translation";
 import { ModalFrame } from "@/components/ui/modal-frame";
 import { canonicalBadgeFamily, formatCompactNumber, type BadgeFamily } from "./utils";
 import { buildInfiniteBadgeModel } from "./infinite-badge.model";

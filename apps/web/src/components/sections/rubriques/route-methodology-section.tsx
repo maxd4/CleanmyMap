@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
-import { useTranslation } from "@/lib/i18n/use-translation";
+import { useTranslation } from "@/hooks/use-translation";
 import { CmmButton } from "@/components/ui/cmm-button";
 
 const ROUTE_METHODOLOGY_STEPS = [

@@ -4,8 +4,9 @@ import { cn } from "@/lib/utils";
 import { LucideIcon } from "lucide-react";
 import { ReactNode } from "react";
 import { motion, HTMLMotionProps } from "framer-motion";
+import type { RubriqueTheme } from "@/lib/ui/rubrique-card-types";
 
-export type RubriqueTheme = "fuchsia" | "amber" | "emerald" | "sky" | "rose" | "indigo" | "violet" | "purple" | "blue" | "slate";
+export type { RubriqueTheme } from "@/lib/ui/rubrique-card-types";
 
 export interface RubriqueCardProps extends Omit<HTMLMotionProps<"div">, "children" | "key"> {
   themeColor?: RubriqueTheme;

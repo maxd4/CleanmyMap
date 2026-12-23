@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const APP_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PAGE_FILE_PATTERN = /(^|[\\/])(page|layout)\.tsx$/;
 const USE_TRANSLATION_IMPORT_PATTERN =
-  /from\s+["']@\/lib\/i18n\/use-translation["']/;
+  /from\s+["']@\/hooks\/use-translation["']/;
 const SENSITIVE_CLIENT_HOOK_CALL_PATTERN =
   /\buse(?:SitePreferences|Router|SearchParams|Pathname)\s*\(/;
 const USE_CLIENT_PATTERN = /^\s*"use client";/m;

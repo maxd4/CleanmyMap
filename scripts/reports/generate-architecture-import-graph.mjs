@@ -221,6 +221,21 @@ function classifyLayer(surface, filePath, root = repositoryRoot, sourceText = ""
 
 const UI_SAFE_SHARED_MODULES = new Set([
   "apps/web/src/lib/auth/redirect-url.ts",
+  // Browser capability and RLS-backed browser client contracts used by UI.
+  "apps/web/src/lib/browser/geolocation.ts",
+  "apps/web/src/lib/supabase/client.ts",
+  // Pure output sanitization and Sentry release/environment normalization.
+  "apps/web/src/lib/security/html-escape.ts",
+  "apps/web/src/lib/observability/sentry-metadata.mjs",
+  // Browser preference stores and pure storage usage calculations/types.
+  "apps/web/src/lib/storage/local-storage.ts",
+  "apps/web/src/lib/storage/ui-state-storage.ts",
+  "apps/web/src/lib/supabase/storage-usage-calculations.ts",
+  "apps/web/src/lib/supabase/storage-usage-types.ts",
+  "apps/web/src/lib/supabase/storage-size.ts",
+  // Client analytics adapter and its public environment configuration.
+  "apps/web/src/lib/posthog/client.ts",
+  "apps/web/src/lib/posthog/config.ts",
   "apps/web/src/lib/media/image-compression.ts",
   "apps/web/src/lib/observability/sentry-client.ts",
   "apps/web/src/lib/supabase/storage-business-classification.ts",
