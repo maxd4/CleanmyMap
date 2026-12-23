@@ -668,6 +668,51 @@ Les extraits JSX décodent les références de caractères usuelles et chaque si
 porte une ligne de navigation dans son fichier, avec la ligne du composant en
 repli lorsqu'une heuristique ne pointe pas un bloc précis.
 
+La qualification est faite sur le parcours et l’état réellement concernés; le
+rang heuristique ne vaut pas constat de défaut. Conserver une explication avant
+une action lorsque le texte établit une permission, une condition de réussite,
+une limite de mesure, un état d’erreur, une obligation de consentement ou une
+reprise sûre. Une densité secondaire reste justifiée lorsque ces éléments sont
+nécessaires pour saisir, vérifier ou interpréter les données d’un formulaire,
+d’un calcul scientifique, d’un outil d’administration ou d’un document
+imprimable. Réduire les répétitions et le jargon d’implémentation dans ces
+surfaces sans déplacer une obligation, une incertitude ou une aide nécessaire
+dans un disclosure fermé.
+
+Qualifications vérifiées lors du lot QUALITY-17 :
+
+- `apps/mobile/features/account/account.tsx` regroupe dans un même composant
+  plusieurs sections contrôlées par `SectionContent visible={...}`. Une seule
+  section est affichée selon le choix courant; le volume agrégé de l’AST ne
+  représente donc pas le texte visible simultanément. Les tests
+  `apps/mobile/tests/account-screen-runtime.test.tsx` vérifient le parcours de
+  navigation. Ce signal reste une limite de mesure documentée, pas une raison
+  générale d’ignorer les volumes Mobile.
+- Les sorties imprimables `apps/web/src/app/(app)/prints/brigade-verte/page.tsx`
+  et `apps/web/src/app/(app)/prints/report/page.tsx`, ainsi que les mesures de
+  `apps/web/src/components/admin/quiz-pedagogical-metrics-panel.tsx`, présentent
+  plusieurs résultats, unités et limites dont la lecture complète est utile à
+  la vérification ou à l’apprentissage. La densité doit être relue avec le
+  support de destination en tête; aucune donnée ou réserve méthodologique ne
+  doit être supprimée pour diminuer le compteur.
+- Les avis de
+  `apps/web/src/app/signaler-contenu-illicite/page.tsx` et
+  `apps/web/src/components/profil/engagement/engagement-attestation-pdf-section.tsx`
+  gardent leurs précisions légales et de signature. Leur longueur ne justifie
+  pas de retirer une réserve ou une responsabilité.
+- Les mentions `JSON` dans les exports, la localisation administrateur
+  structurée, les produits OpenAI et la route `GET /api/actions/map` dans
+  l’espace de données ouvertes décrivent un format, un produit ou un contrat
+  que la personne choisit ou utilise. Elles sont justifiées dans ces contextes
+  précis. Les routes de supervision destinées aux opérateurs ordinaires ont été
+  retirées des libellés visibles.
+- Les textes avant saisie ou action qui précisent la confidentialité,
+  l’absence de géocodage externe, les unités de masse, les seuils du quiz, les
+  droits liés au rôle, la non-activation du hors-ligne, le consentement aux
+  cookies ou l’état d’une demande sont des préconditions de décision. Leur
+  emplacement avant l’action est conservé; les introductions répétitives
+  adjacentes ont été raccourcies lorsque cela ne changeait pas le contrat.
+
 Le parseur compte le texte JSX statique et certaines propriétés textuelles
 explicites. Les libellés réservés aux technologies d'assistance ne sont pas
 comptés comme du texte visible. Les traductions, expressions, valeurs dynamiques et branches
