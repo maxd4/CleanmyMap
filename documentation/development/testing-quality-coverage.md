@@ -66,11 +66,14 @@ inclus ; aucune exclusion n'est motivée par une couverture faible.
 Le Mobile dispose d'un producteur Vitest indépendant :
 
 ```bash
-npm run quality:mobile-coverage
+npm run mobile:coverage -- --measure
 ```
 
-Il produit `apps/mobile/coverage/coverage-summary.json`, son LCOV et sa
-preuve `coverage-evidence.json` avec `scope: mobile`. Les agrégations et
+Pendant la suspension de l'enforcement, `quality:mobile-coverage` exécute les
+tests sans instrumentation V8; il ne renouvelle donc pas les rapports. La
+commande informative ci-dessus produit
+`apps/mobile/coverage/coverage-summary.json`, son LCOV et sa preuve
+`coverage-evidence.json` avec `scope: mobile`, sans réactiver le gate. Les agrégations et
 préparations SonarQube consomment les rapports Web et Mobile séparément ; il
 n'existe pas de couverture monorepo déduite par addition des deux résumés.
 Une preuve est réutilisable uniquement pour le même SHA, la même configuration
@@ -82,10 +85,18 @@ informative ciblée ou complète pendant la suspension (`--measure`), sans
 réactiver de gate bloquant la publication :
 
 ```bash
+npm run test:coverage -- --measure
 npm run test:coverage:node -- --measure
 npm run mobile:coverage -- --measure
 npm run test:coverage:python -- --measure
 ```
+
+`npm run test:coverage` sans `--measure` conserve le parcours de réception
+Web existant; lorsque l'enforcement global est suspendu, il exécute les tests
+sans instrumenter V8. Avec `--measure`, le full-suite Web produit des rapports
+V8 et une preuve d'observation persistante, tout en laissant les seuils et le
+gate en suspension. Une preuve issue d'un worktree dirty reste une observation
+de ce worktree et ne devient pas une attestation du SHA committé.
 
 ## Politique ciblée de couverture runtime et objectifs de réception
 

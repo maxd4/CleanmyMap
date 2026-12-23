@@ -162,6 +162,43 @@ test("suspended runner keeps behavioral tests and does not require V8 evidence",
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test("suspended full suite can measure fresh V8 reports without activating the coverage gate", async () => {
+  const root = temporaryRepository();
+  try {
+    const seen = [];
+    let coverageEnabled = false;
+    let evidenceWrites = 0;
+    let publicationProofWrites = 0;
+    let gateCalls = 0;
+    const result = await runTargetedWebCoverage({ root, argv: [
+      `--base-ref=${baseSha}`, "--full-suite", "--measure",
+    ], env: {}, dependencies: {
+      gitText: ([, ref]) => ref === "HEAD" ? candidateSha : baseSha,
+      resolveRuntimeFiles: () => ["src/lib/sample.ts"],
+      runVitest: (options) => {
+        coverageEnabled = options.coverageEnabled;
+        for (const [file, contents] of [["coverage-summary.json", "{}"], ["lcov.info", "TN:\\n"], ["coverage-final.json", "{}"]]) {
+          fs.writeFileSync(path.join(root, "apps/web/coverage", file), contents);
+        }
+        return { ...syntheticVitest(root), coverageGenerated: true };
+      },
+      writeCoverageEvidence: () => { evidenceWrites += 1; },
+      writeCoveragePublicationProof: () => { publicationProofWrites += 1; },
+      runCoveragePublicationGate: () => { gateCalls += 1; return { status: "OBSERVE" }; },
+      readCoverageInsights: () => null,
+      persistDiagnostic: diagnosticWriter(root, seen),
+    } });
+    assert.equal(coverageEnabled, true);
+    assert.equal(result.testExecution.status, "PASS");
+    assert.equal(result.measurementStatus, "OBSERVED");
+    assert.equal(result.proofStatus, "SUSPENDED");
+    assert.equal(evidenceWrites, 1);
+    assert.equal(publicationProofWrites, 1);
+    assert.equal(gateCalls, 1);
+    assert.equal(seen.length, 1);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test("voluntary zone measurement stays separate from FULL publication policy", async () => {
   const root = temporaryRepository();
   const coverageRoot = path.join(root, "apps/web/coverage");

@@ -413,6 +413,7 @@ export async function runTargetedWebCoverage({
     throw new Error("Voluntary zone measurement requires a clean worktree so the built runtime matches the candidate SHA.");
   }
   const fullSuite = !measureOnly && argv.includes("--full-suite");
+  const measureFullSuite = fullSuite && argv.includes("--measure");
   const method = measureOnly ? "vitest-zone-observation" : fullSuite ? "vitest-full" : "vitest-related";
   const publicationRoot = env.CMM_COVERAGE_PUBLICATION_ROOT
     ? path.resolve(env.CMM_COVERAGE_PUBLICATION_ROOT)
@@ -436,7 +437,8 @@ export async function runTargetedWebCoverage({
   const smallDiffDecision = !fullSuite && !coveragePolicy.suspension?.active
     ? evaluateSmallDiffExemption({ diffStats: context.diffStats, changedFiles: exactChangedFiles, existingDeficit })
     : { eligible: false, reason: "ENFORCEMENT_SUSPENDED" };
-  const coverageEnabled = measureOnly || (!coveragePolicy.suspension?.active && (fullSuite || !smallDiffDecision.eligible));
+  const coverageEnabled = measureOnly || measureFullSuite
+    || (!coveragePolicy.suspension?.active && (fullSuite || !smallDiffDecision.eligible));
   context.coverageExemption = smallDiffDecision.eligible ? {
     status: "EXEMPT_SMALL_DIFF",
     diffAddedLines: context.diffStats.added,
@@ -580,10 +582,30 @@ export async function runTargetedWebCoverage({
       return context;
     }
     if (coveragePolicy.suspension?.active === true) {
+      if (measureFullSuite) {
+        const reportPaths = [
+          path.join(root, "apps/web/coverage/coverage-summary.json"),
+          path.join(root, "apps/web/coverage/lcov.info"),
+          path.join(root, "apps/web/coverage/coverage-final.json"),
+        ];
+        if (vitest.coverageGenerated !== true || reportPaths.some((reportPath) => !isFreshReport(reportPath, vitest))) {
+          context.gateStatus = "FAIL";
+          context.proofStatus = "INVALID";
+          context.failureCode = "FULL_GLOBAL_COVERAGE_REPORT_MISSING_OR_STALE";
+          context.error = new Error("Informative full-suite measurement requires fresh global V8 summary, LCOV, and coverage-final reports from its own successful Vitest execution.");
+          persistDiagnosticFn(context);
+          return context;
+        }
+        writeCoverageEvidenceFn({ repositoryRoot: root, scope: "web" });
+        writeCoveragePublicationProofFn({ repositoryRoot: root, scope: "web" });
+        context.measurementStatus = "OBSERVED";
+      }
       runGate();
       context.proofStatus = "SUSPENDED";
       persistResult();
-      console.log(`TARGETED_WEB_TESTS: PASS candidate=${candidateSha} files=${context.files.length} coverage=SUSPENDED`);
+      console.log(measureFullSuite
+        ? `FULL_GLOBAL_WEB_COVERAGE: OBSERVED candidate=${candidateSha} files=${context.files.length} enforcement=SUSPENDED`
+        : `TARGETED_WEB_TESTS: PASS candidate=${candidateSha} files=${context.files.length} coverage=SUSPENDED`);
       return context;
     }
     if (fullSuite) {
