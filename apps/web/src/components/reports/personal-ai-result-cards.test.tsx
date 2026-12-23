@@ -19,19 +19,35 @@ it("shows qualified and unavailable indicators in both result placements", async
     await act(async () => root.render(cards));
     expect(host.textContent).toContain("0 kWh");
     expect(host.textContent).toContain("2 kg CO₂e");
-    expect(host.textContent).toContain("Unavailable");
+    expect(host.querySelector('[aria-label="Value unavailable (NA)"]')?.textContent).toBe("NA");
+    expect([...host.querySelectorAll("[data-cmm-card-tone]")].map(card => card.getAttribute("data-cmm-card-tone")))
+      .toEqual(["emerald", "sky", "slate"]);
     expect(host.textContent).toContain("Reference retained");
     await act(async () => root.render(<PersonalAiEstimatorWorkspace isFrench={false} panels={{ tokens: { form: cards } }} />));
     expect(host.querySelector('[aria-label="Results"]')?.textContent).toContain("EcoLogits");
-    expect(host.querySelector('[aria-label="Results"]')?.textContent).toContain("Unavailable");
+    expect(host.querySelector('[aria-label="Results"] [aria-label="Value unavailable (NA)"]')?.textContent).toBe("NA");
+    expect([...host.querySelectorAll('[aria-label="Results"] [data-cmm-card-tone]')].map(card => card.getAttribute("data-cmm-card-tone")))
+      .toEqual(["emerald", "sky", "slate"]);
     await act(async () => root.render(<PersonalAiEstimatorWorkspace isFrench panels={{ tokens: {
       form: <PersonalAiResultCards locale="fr" method="measured" methodLabel="Mesure" energyKwh={1} carbonKg={null} waterLiters={null} />,
     } }} />));
     expect(host.textContent).toContain("Mesure qualifiée");
+    expect([...host.querySelectorAll('[aria-label="Résultats"] [data-cmm-card-tone]')].map(card => card.getAttribute("data-cmm-card-tone")))
+      .toEqual(["slate", "slate", "slate"]);
     await act(async () => root.render(<PersonalAiEstimatorWorkspace isFrench={false} panels={{ tokens: {
       form: <PersonalAiResultCards locale="en" method="mixed" methodLabel="Mixed" energyKwh={null} carbonKg={null} waterLiters={null} />,
     } }} />));
     expect(host.textContent).toContain("Mixed-source result");
+
+    await act(async () => root.render(<PersonalAiResultCards locale="en" method="mixed" methodLabel="Mixed"
+      energyKwh={0} carbonKg={null} waterLiters={3} indicators={{
+        facilityEnergyKwh: { method: "MEASURED" },
+        operationalKgCo2e: { method: "UNAVAILABLE" },
+        totalWaterLiters: { method: "GENERIC_FALLBACK" },
+      }} />));
+    expect(host.querySelector('[aria-label="Value unavailable (NA)"]')?.textContent).toBe("NA");
+    expect([...host.querySelectorAll("[data-cmm-card-tone]")].map(card => card.getAttribute("data-cmm-card-tone")))
+      .toEqual(["slate", "slate", "sky"]);
     await act(async () => root.render(<PersonalAiEstimatorWorkspace isFrench={false} panels={{ tokens: {
       form: <PersonalAiResultCards locale="en" method="generic" methodLabel="Generic" energyKwh={null} carbonKg={null} waterLiters={null} />,
     } }} />));
@@ -40,5 +56,7 @@ it("shows qualified and unavailable indicators in both result placements", async
       form: <PersonalAiResultCards locale="fr" method="unknown" methodLabel="Indisponible" energyKwh={null} carbonKg={null} waterLiters={null} />,
     } }} />));
     expect(host.textContent).toContain("Données insuffisantes");
+    expect([...host.querySelectorAll('[aria-label="Résultats"] [data-cmm-card-tone]')].map(card => card.getAttribute("data-cmm-card-tone")))
+      .toEqual(["slate", "slate", "slate"]);
   } finally { await act(async () => root.unmount()); host.remove(); }
 });

@@ -39,7 +39,7 @@ export function PersonalAiImpactFlow({ totals, methodLabel, isFrench, tone = "sl
         <h3 className="flex items-center gap-2 text-sm font-semibold"><CmmIcon icon={icon} />{label} <span className="font-normal">· {unit}</span></h3>
         <p className="mt-1 break-words text-3xl font-bold tabular-nums">
           {pending ? <span className="text-sm font-normal text-slate-600 dark:text-slate-300">{fr ? "En attente de saisie" : "Awaiting input"}</span>
-            : value == null || !Number.isFinite(value) ? <span className="text-sm font-normal" >{fr ? "Indisponible" : "Unavailable"}</span> : <>
+            : value == null || !Number.isFinite(value) ? <span className="text-sm font-normal" aria-label={fr ? "Valeur indisponible (NA)" : "Value unavailable (NA)"}>NA</span> : <>
             {new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumSignificantDigits: 6 }).format(value)} <span className="text-lg font-medium">{unit}</span>
           </>}
         </p>

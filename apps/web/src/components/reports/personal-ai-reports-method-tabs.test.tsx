@@ -52,9 +52,12 @@ describe("shared AI estimator workspace", () => {
     const summary = el.querySelector('[data-testid="personal-ai-result-summary"]')!;
     expect(summary.textContent).toContain("Électricité");
     expect(summary.textContent).toContain("0 kWh");
-    expect(summary.textContent).toContain("NA");
+    expect(summary.querySelector('[aria-label="Valeur indisponible (NA)"]')?.textContent).toBe("NA");
     expect(summary.textContent).toContain("Eau");
+    expect(summary.textContent).toContain("3 L");
     expect(summary.textContent).toContain("sources multiples");
+    expect([...summary.querySelectorAll("[data-cmm-card-tone]")].map(card => card.getAttribute("data-cmm-card-tone")))
+      .toEqual(["slate", "slate", "slate"]);
   });
   it("colors each indicator by its actual source and keeps measurements neutral", async () => {
     const el = await render(<PersonalAiEstimatorWorkspace isFrench panels={{ tokens: { form:
@@ -67,5 +70,18 @@ describe("shared AI estimator workspace", () => {
     const summary = el.querySelector('[data-testid="personal-ai-result-summary"]')!;
     expect([...summary.querySelectorAll("[data-cmm-card-tone]")].map(card => card.getAttribute("data-cmm-card-tone")))
       .toEqual(["emerald", "sky", "slate"]);
+  });
+
+  it("keeps missing and measured methods neutral in the workspace", async () => {
+    const el = await render(<PersonalAiEstimatorWorkspace isFrench panels={{ tokens: { form:
+      <AiWorkspaceOutput><PersonalAiResultCards locale="fr" energyKwh={0} carbonKg={null} waterLiters={2}
+        method="mixed" methodLabel="Mixed" indicators={{
+          facilityEnergyKwh: { method: "MEASURED" },
+          operationalKgCo2e: { method: "UNAVAILABLE" },
+        }} /></AiWorkspaceOutput> } }} />);
+    const summary = el.querySelector('[data-testid="personal-ai-result-summary"]')!;
+    expect([...summary.querySelectorAll("[data-cmm-card-tone]")].map(card => card.getAttribute("data-cmm-card-tone")))
+      .toEqual(["slate", "slate", "slate"]);
+    expect(summary.querySelector('[aria-label="Valeur indisponible (NA)"]')?.textContent).toBe("NA");
   });
 });
