@@ -188,12 +188,15 @@ export function validateQualityEvidenceForGate({
   }
   if (expectedKey) {
     const identity = expectedGateIdentity(expectedKey);
+    const declaredScope = evidence.scope ?? evidence.details?.scope;
+    const scopesConflict = Boolean(evidence.scope && evidence.details?.scope && evidence.scope !== evidence.details.scope);
     if (evidence.gate !== identity.gate || (identity.scope && evidence.scope !== identity.scope)
-      || (["dead-code", "cycles"].includes(identity.gate) && evidence.scope && evidence.scope !== "all")) {
+      || scopesConflict
+      || (["dead-code", "complexity", "cycles"].includes(identity.gate) && declaredScope && declaredScope !== "all")) {
       failures.push(`evidence identity does not match ${expectedKey}`);
     }
   }
-  if (evidence.candidateSha !== candidateSha || (evidence.executed !== true && evidence.status !== "SKIPPED_BY_POLICY")) {
+  if (evidence.candidateSha !== candidateSha || (evidence.executed !== true && !["BLOCKED", "SKIPPED_BY_POLICY"].includes(evidence.status))) {
     failures.push("evidence is missing, malformed, or attached to another candidate");
   }
   if (!QUALITY_EVIDENCE_STATUSES.includes(evidence.status)) {

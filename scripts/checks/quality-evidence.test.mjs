@@ -10,6 +10,7 @@ import { buildQualitySummary, collectQualityEvidence, validateQualityEvidence } 
 import { collectSecurityEvidence } from "../ci/write-security-summary.mjs";
 import { getArtifactReservationSummary, reserveArtifactFamily } from "../ci/candidate-lifecycle.mjs";
 import { readQualityEvidence, SECURITY_EVIDENCE_RELATIVE_ROOT, validateQualityEvidenceForGate, writeQualityEvidence } from "./quality-evidence.mjs";
+import { complexityEvidenceIdentity } from "./check-complexity-policy.mjs";
 
 isolateTestRepositoryEnvironment();
 
@@ -86,6 +87,55 @@ test("quality evidence preserves zero metrics, status, and candidate SHA", () =>
   assert.equal(evidence.executed, true);
 });
 
+test("global and Web complexity evidence retain distinct identities in either write order", () => {
+  const root = temporaryRepository();
+  try {
+    for (const order of [["all", "web"], ["web", "all"]]) {
+      const evidenceRoot = path.join(root, order.join("-"));
+      for (const scope of order) {
+        const identity = complexityEvidenceIdentity(scope);
+        writeQualityEvidence({
+          repositoryRoot: root,
+          evidenceRoot,
+          ...identity,
+          candidateSha: PASS_SHA,
+          status: "PASS",
+          metrics: { measuredFunctions: scope === "all" ? 20 : 8, violations: 0, baselineStale: 0 },
+          baseline: { sourceCommit: PASS_SHA },
+        });
+      }
+      const globalEvidence = readQualityEvidence({ repositoryRoot: root, evidenceRoot, fileKey: "complexity" });
+      const webEvidence = readQualityEvidence({ repositoryRoot: root, evidenceRoot, fileKey: "complexity-web" });
+      assert.equal(globalEvidence.scope, "all");
+      assert.equal(globalEvidence.metrics.measuredFunctions, 20);
+      assert.equal(webEvidence.scope, "web");
+      assert.equal(webEvidence.metrics.measuredFunctions, 8);
+      const failures = validateQualityEvidence({ candidateSha: PASS_SHA, evidenceByKey: { complexity: webEvidence }, gitRunner: () => undefined });
+      assert.ok(failures.some((failure) => failure.startsWith("complexity: evidence identity does not match")));
+      assert.match(buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey: { complexity: webEvidence }, gitRunner: () => undefined }), /\| complexity \| NOT_RUN \|/);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("global complexity accepts historical missing scope and all, but rejects contradictory and targeted scopes", () => {
+  const base = { schemaVersion: 1, ...measuredGate("complexity"), candidateSha: PASS_SHA, executed: true,
+    status: "PASS", baseline: { sourceCommit: PASS_SHA } };
+  for (const evidence of [base, { ...base, scope: "all" }]) {
+    assert.deepEqual(validateQualityEvidenceForGate({ evidence, candidateSha: PASS_SHA, expectedKey: "complexity", gitRunner: () => undefined }), []);
+    assert.match(buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey: { complexity: evidence }, gitRunner: () => undefined }), /\| complexity \| PASS \|/);
+  }
+  for (const evidence of [
+    { ...base, details: { scope: "web" } },
+    { ...base, scope: "all", details: { scope: "web" } },
+    { ...base, scope: "web" },
+  ]) {
+    assert.ok(validateQualityEvidenceForGate({ evidence, candidateSha: PASS_SHA, expectedKey: "complexity", gitRunner: () => undefined }).length > 0);
+    assert.match(buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey: { complexity: evidence }, gitRunner: () => undefined }), /\| complexity \| NOT_RUN \|/);
+  }
+});
+
 test("canonical quality evidence reserves its slot, rejects a competing writer, and releases on completion", () => {
   const root = temporaryRepository();
   let reservation;
@@ -145,6 +195,7 @@ test("a failing gate remains FAIL in the compact evidence", () => {
     status: "FAIL",
     metrics: { currentFindings: 2, historicalActionable: 1 },
     newFindings: 1,
+    baseline: { sourceCommit: FAIL_SHA },
   });
 
   const evidence = readQualityEvidence({ repositoryRoot: root, fileKey: "dead-code" });
@@ -152,6 +203,7 @@ test("a failing gate remains FAIL in the compact evidence", () => {
   const summary = buildQualitySummary({
     candidateSha: FAIL_SHA,
     evidenceByKey: { "dead-code": evidence },
+    gitRunner: () => undefined,
   });
   assert.match(summary, /\| dead-code \| FAIL \|/);
   assert.match(summary, /\| dead-code \| FAIL \| current 2, historical 1 \| resolved — \| 1 \|/);
@@ -188,6 +240,7 @@ test("PASS_WITH_GRACE is an accepted quality result", () => {
     gitRunner: () => undefined,
   });
   assert.deepEqual(failures, []);
+  assert.match(buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey, gitRunner: () => undefined }), /\| cycles \| PASS_WITH_GRACE \|/);
 });
 
 test("PASS_WITH_WARNINGS remains an accepted, visible quality result", () => {
@@ -198,7 +251,7 @@ test("PASS_WITH_WARNINGS remains an accepted, visible quality result", () => {
   }]));
   const failures = validateQualityEvidence({ candidateSha: PASS_SHA, evidenceByKey, gitRunner: () => undefined });
   assert.deepEqual(failures, []);
-  assert.match(buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey }), /PASS_WITH_WARNINGS/);
+  assert.match(buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey, gitRunner: () => undefined }), /PASS_WITH_WARNINGS/);
 });
 
 test("CI refuses missing measurements, wrong gate identities and scoped evidence for global gates", () => {
@@ -217,7 +270,9 @@ test("CI refuses missing measurements, wrong gate identities and scoped evidence
   assert.match(failures, /duplication\/runtime: evidence identity does not match/);
   assert.match(failures, /cycles: evidence identity does not match/);
   assert.match(failures, /complexity: evidence identity does not match/);
-  const summary = buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey });
+  evidenceByKey.complexity = { ...measuredGate("complexity"), schemaVersion: 1, candidateSha: PASS_SHA,
+    executed: true, status: "PASS", baseline: { sourceCommit: PASS_SHA }, scope: "mobile" };
+  const summary = buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey, gitRunner: () => undefined });
   for (const label of ["dead-code", "duplication/runtime", "cycles", "complexity"]) {
     assert.ok(summary.includes(`| ${label} | NOT_RUN |`));
   }
@@ -238,11 +293,13 @@ test("CI distinguishes technical states and accepts historical debt with a passi
 test("BLOCKED is a distinct non-passing evidence state", () => {
   const root = temporaryRepository();
   try {
-    const file = writeQualityEvidence({ repositoryRoot: root, gate: "cycles", candidateSha: PASS_SHA, status: "BLOCKED", metrics: {} });
+    const file = writeQualityEvidence({ repositoryRoot: root, gate: "cycles", candidateSha: PASS_SHA, status: "BLOCKED", metrics: {},
+      baseline: { sourceCommit: PASS_SHA } });
     const evidence = JSON.parse(fs.readFileSync(file, "utf8"));
     assert.equal(evidence.status, "BLOCKED");
     assert.equal(evidence.executed, false);
     assert.match(validateQualityEvidenceForGate({ evidence, candidateSha: PASS_SHA, gitRunner: () => undefined }).join(" "), /ratchet status is BLOCKED/);
+    assert.match(buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey: { cycles: evidence }, gitRunner: () => undefined }), /\| cycles \| BLOCKED \|/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -273,8 +330,13 @@ test("SKIPPED_BY_POLICY is rejected when no active policy authorizes it and acce
     }),
     [],
   );
-  const summary = buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey: { cycles: evidence } });
-  assert.match(summary, /\| cycles \| NOT_RUN \|/);
+  const authorized = { candidateSha: PASS_SHA, evidenceByKey: { cycles: evidence }, isPolicySkipped: (gate) => gate === "cycles" };
+  assert.deepEqual(validateQualityEvidenceForGate({ evidence, candidateSha: PASS_SHA, expectedKey: "cycles",
+    isPolicySkipped: authorized.isPolicySkipped, gitRunner: () => undefined }), []);
+  const summary = buildQualitySummary({ ...authorized, gitRunner: () => undefined });
+  assert.match(summary, /\| cycles \| SKIPPED_BY_POLICY \|/);
+  const rejectedSummary = buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey: { cycles: evidence }, gitRunner: () => undefined });
+  assert.match(rejectedSummary, /\| cycles \| NOT_RUN \|/);
 });
 
 test("cycles PASS evidence is rejected when completeness is partial or unresolved imports exist", () => {
@@ -285,16 +347,36 @@ test("cycles PASS evidence is rejected when completeness is partial or unresolve
       gate: "cycles",
       candidateSha: PASS_SHA,
       status: "PASS",
-      metrics: { unresolvedInternalImports: 2 },
-      details: { completeness: "PARTIAL_UNRESOLVED_IMPORTS" },
+      metrics: { currentCycles: 1, newCycles: 0, baselineStale: 0, unresolvedInternalImports: 0 },
+      details: { completeness: "PARTIAL" },
       baseline: { sourceCommit: PASS_SHA },
     });
     const partialEvidence = JSON.parse(fs.readFileSync(partialPath, "utf8"));
     const failures = validateQualityEvidenceForGate({ evidence: partialEvidence, candidateSha: PASS_SHA, gitRunner: () => undefined });
     assert.ok(failures.some((line) => line.includes("completeness is not COMPLETE")));
-    assert.ok(failures.some((line) => line.includes("unresolved or unmeasured internal imports")));
+    assert.deepEqual(validateQualityEvidenceForGate({ evidence: partialEvidence, candidateSha: PASS_SHA,
+      expectedKey: "cycles", gitRunner: () => undefined }), ["cycles evidence completeness is not COMPLETE (PARTIAL)"]);
+    assert.match(buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey: { cycles: partialEvidence }, gitRunner: () => undefined }), /\| cycles \| NOT_RUN \|/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("summary and validator reject divergent baseline, candidate SHA and missing measurements consistently", () => {
+  const complete = { schemaVersion: 1, ...measuredGate("cycles"), candidateSha: PASS_SHA, executed: true,
+    status: "PASS", baseline: { sourceCommit: PASS_SHA } };
+  const cases = [
+    { name: "non-ancestor baseline", evidence: { ...complete, baseline: { sourceCommit: FAIL_SHA } }, gitRunner: (args) => { if (args[0] === "merge-base") throw new Error("not an ancestor"); } },
+    { name: "candidate SHA mismatch", evidence: { ...complete, candidateSha: FAIL_SHA }, gitRunner: () => undefined },
+    { name: "missing metrics", evidence: { ...complete, metrics: {} }, gitRunner: () => undefined },
+    { name: "missing baseline", evidence: { ...complete, baseline: null }, gitRunner: () => undefined },
+  ];
+  for (const entry of cases) {
+    const failures = validateQualityEvidenceForGate({ evidence: entry.evidence, candidateSha: PASS_SHA,
+      expectedKey: "cycles", gitRunner: entry.gitRunner });
+    assert.ok(failures.length > 0, entry.name);
+    const summary = buildQualitySummary({ candidateSha: PASS_SHA, evidenceByKey: { cycles: entry.evidence }, gitRunner: entry.gitRunner });
+    assert.match(summary, /\| cycles \| NOT_RUN \|/, entry.name);
   }
 });
 

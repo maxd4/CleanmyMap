@@ -1117,6 +1117,16 @@ de findings. Une
 preuve manquante, invalide ou rattachée à un autre SHA est `NOT_RUN` dans le
 Job Summary et ne devient jamais implicitement `PASS`.
 
+La complexité globale écrit `complexity/evidence.json` avec `scope: all` ; une
+exécution ciblée écrit une identité distincte telle que
+`complexity-web/evidence.json`. Le gate global refuse tout scope ciblé, y compris
+un ancien rapport qui ne portait le scope Web que dans `details`. Les rapports
+historiques globaux sans scope explicite restent compatibles. Le résumé applique
+les mêmes validations que le gate, notamment la complétude des cycles,
+l’ascendance de baseline et l’identité du candidat ; une preuve invalide est
+présentée `NOT_RUN`, tandis que les résultats authentiques `FAIL` et `BLOCKED`
+restent visibles.
+
 Le dernier step de `web-quality` publie un tableau lisible dans le Job Summary
 et conserve uniquement ces JSON compacts pendant trois jours. Les rapports
 bruts temporaires de jscpd restent supprimés par leur owner et ne sont pas

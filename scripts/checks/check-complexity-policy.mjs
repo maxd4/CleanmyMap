@@ -61,6 +61,15 @@ export function assertBaselineFresh(baseline) {
   }
 }
 
+export function complexityEvidenceIdentity(scope) {
+  const normalizedScope = normalizeQualityScope(scope);
+  return {
+    gate: "complexity",
+    scope: normalizedScope,
+    fileKey: normalizedScope === "all" ? "complexity" : `complexity-${normalizedScope}`,
+  };
+}
+
 export function parseChangedDiffText(diff) {
   const ranges = new Map();
   const hunks = new Map();
@@ -421,7 +430,7 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
     const report = await runComplexityPolicy({ scope: cliScope });
     const result = report.result;
     writeQualityEvidence({
-      gate: "complexity",
+      ...complexityEvidenceIdentity(report.scope),
       candidateSha: resolveCandidateSha(repositoryRoot),
       status: report.status,
       metrics: {

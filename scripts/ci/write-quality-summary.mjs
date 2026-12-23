@@ -29,22 +29,34 @@ function display(value, suffix = "") {
   return value === null || value === undefined ? "—" : `${value}${suffix}`;
 }
 
-function evidenceIsUsable(evidence, candidateSha, key, isPolicySkipped = isQualityAuditSkippedByPolicy) {
+function evidenceIsUsable(evidence, candidateSha, key, {
+  repositoryRoot = process.cwd(),
+  gitRunner,
+  isPolicySkipped = isQualityAuditSkippedByPolicy,
+} = {}) {
   const { gate: expectedGate, scope: expectedScope } = expectedGateIdentity(key);
-  return Boolean(
-    evidence
-      && evidence.gate === expectedGate
-      && (!expectedScope || evidence.scope === expectedScope)
-      && (!["dead-code", "cycles"].includes(expectedGate) || !evidence.scope || evidence.scope === "all")
-      && qualityGateMeasurementProblems(evidence).length === 0
-      && evidence.schemaVersion === QUALITY_EVIDENCE_SCHEMA_VERSION
-      && evidence.candidateSha === candidateSha
-      && QUALITY_EVIDENCE_STATUSES.includes(evidence.status)
-      && (evidence.executed === true
-        || (evidence.status === "SKIPPED_BY_POLICY" && isPolicySkipped(evidence.gate))
-        || evidence.status === "BLOCKED")
-      && evidence.status !== "NOT_RUN",
-  );
+  const declaredScope = evidence?.scope ?? evidence?.details?.scope;
+  if (!evidence || evidence.gate !== expectedGate || (expectedScope && evidence.scope !== expectedScope)
+    || (evidence.scope && evidence.details?.scope && evidence.scope !== evidence.details.scope)
+    || (["dead-code", "complexity", "cycles"].includes(expectedGate) && declaredScope && declaredScope !== "all")
+    || qualityGateMeasurementProblems(evidence).length > 0
+    || evidence.schemaVersion !== QUALITY_EVIDENCE_SCHEMA_VERSION
+    || evidence.candidateSha !== candidateSha
+    || !QUALITY_EVIDENCE_STATUSES.includes(evidence.status)
+    || evidence.status === "NOT_RUN") return false;
+
+  const failures = validateQualityEvidenceForGate({
+    evidence,
+    candidateSha,
+    expectedKey: key,
+    repositoryRoot,
+    gitRunner,
+    isPolicySkipped,
+  });
+  return failures.length === 0
+    || (["FAIL", "BLOCKED"].includes(evidence.status)
+      && failures.length === 1
+      && failures[0] === `ratchet status is ${evidence.status}`);
 }
 
 export function validateQualityEvidence({
@@ -52,6 +64,7 @@ export function validateQualityEvidence({
   evidenceByKey,
   repositoryRoot = process.cwd(),
   gitRunner,
+  isPolicySkipped = isQualityAuditSkippedByPolicy,
 }) {
   const failures = [];
   if (!/^[0-9a-f]{40}$/i.test(candidateSha ?? "")) {
@@ -67,13 +80,14 @@ export function validateQualityEvidence({
       expectedKey: gate.key,
       repositoryRoot,
       gitRunner,
+      isPolicySkipped,
     })) failures.push(`${gate.label}: ${failure}`);
   }
   return failures;
 }
 
-function rowForGate(gate, evidence, candidateSha) {
-  if (!evidenceIsUsable(evidence, candidateSha, gate.key)) {
+function rowForGate(gate, evidence, candidateSha, validationOptions) {
+  if (!evidenceIsUsable(evidence, candidateSha, gate.key, validationOptions)) {
     return { gate: gate.label, status: "NOT_RUN", current: "—", delta: "—", newFindings: "—" };
   }
   if (evidence.status === "SKIPPED_BY_POLICY") {
@@ -124,8 +138,9 @@ function baselineIdentity(evidence) {
   return values.length > 0 ? `${evidence.gate}${evidence.scope ? `/${evidence.scope}` : ""}: ${values.join(", ")}` : null;
 }
 
-export function buildQualitySummary({ candidateSha, evidenceByKey }) {
-  const rows = EXPECTED_GATES.map((gate) => rowForGate(gate, evidenceByKey[gate.key], candidateSha));
+export function buildQualitySummary({ candidateSha, evidenceByKey, repositoryRoot = process.cwd(), gitRunner, isPolicySkipped = isQualityAuditSkippedByPolicy }) {
+  const validationOptions = { repositoryRoot, gitRunner, isPolicySkipped };
+  const rows = EXPECTED_GATES.map((gate) => rowForGate(gate, evidenceByKey[gate.key], candidateSha, validationOptions));
   const identities = EXPECTED_GATES.map((gate) => baselineIdentity(evidenceByKey[gate.key])).filter(Boolean);
   const scopes = [...new Set(Object.values(evidenceByKey).map((evidence) => evidence?.scope).filter(Boolean))].sort();
   const lines = [
