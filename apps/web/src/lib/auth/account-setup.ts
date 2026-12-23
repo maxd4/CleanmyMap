@@ -2,17 +2,11 @@ import { auth, clerkClient } from "@clerk/nextjs/server";
 import {
   ACCOUNT_SETUP_SCHEMA_VERSION,
   ACCOUNT_SETUP_WINDOW_MS,
-} from "@/lib/auth/account-setup-config";
+} from "@/lib/domain/auth/account-setup-config";
+import type { AccountSetupRequirement } from "@/lib/domain/auth/account-setup-requirement";
+export type { AccountSetupRequirement } from "@/lib/domain/auth/account-setup-requirement";
 
 type ClerkMetadata = Record<string, unknown> | null | undefined;
-
-export type AccountSetupRequirement = {
-  requiresSetup: boolean;
-  setupCompleted: boolean;
-  createdAt: number | null;
-  setupVersion: number | null;
-  reason: "initial_setup" | "schema_update" | null;
-};
 
 export function hasRequiredAccountIdentity(
   firstName: string | null | undefined,

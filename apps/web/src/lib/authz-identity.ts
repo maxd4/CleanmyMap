@@ -21,7 +21,7 @@ import {
   resolveIdentityHandle,
   resolveIdentityNameParts,
 } from "./authz-identity-names";
-import { buildFallbackHandle } from "./auth/identity-handle";
+import { buildFallbackHandle } from "@/lib/domain/auth/identity-handle";
 import { describeUnknownError } from "@/lib/errors/app-errors";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { syncClerkUserToSupabase } from "@/lib/auth/sync";

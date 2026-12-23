@@ -1,6 +1,6 @@
 import type { User } from "@clerk/nextjs/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
-import { buildFallbackHandle } from "@/lib/auth/identity-handle";
+import { buildFallbackHandle } from "@/lib/domain/auth/identity-handle";
 
 const MAX_HANDLE_LENGTH = 30;
 

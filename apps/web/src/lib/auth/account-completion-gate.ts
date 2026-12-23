@@ -1,27 +1,12 @@
-import type { AccountSetupRequirement } from "@/lib/auth/account-setup";
+import type { AccountSetupRequirement } from "@/lib/domain/auth/account-setup-requirement";
 import { getCurrentUserAccountSetupRequirement } from "@/lib/auth/account-setup";
 import { getCurrentUserLocationPreferences } from "@/lib/auth/user-location";
-import type { UserLocationPreferences } from "@/lib/user-location-preference";
 import { getCurrentUserIdentity, getCurrentUserRoleLabel } from "@/lib/authz";
-import type { AppProfile, AppRoleLabel, DisplayNameMode } from "@/lib/profiles";
-import type { AgeBand } from "@/lib/minor-consent";
 import { getUserOptionalConsentEligibility } from "@/lib/minor-consent-server";
 import { toProfile } from "@/lib/profiles";
 import { getSafeAuthSession } from "@/lib/auth/safe-session";
-
-export type AccountCompletionGateState = {
-  requirement: AccountSetupRequirement;
-  role: AppRoleLabel;
-  currentProfile: AppProfile;
-  clerkReachable: boolean;
-  initialHandle?: string | null;
-  initialDisplayNameMode?: DisplayNameMode;
-  initialAgeBand?: AgeBand;
-  initialArrondissement: number | null;
-  initialLocationType: "residence" | "work" | null;
-  initialResidence?: UserLocationPreferences["residence"];
-  initialWork?: UserLocationPreferences["work"];
-};
+import type { AccountCompletionGateState } from "@/lib/domain/auth/account-completion-contract";
+export type { AccountCompletionGateState } from "@/lib/domain/auth/account-completion-contract";
 
 const NO_SETUP_REQUIRED: AccountSetupRequirement = {
   requiresSetup: false,

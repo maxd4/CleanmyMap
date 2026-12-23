@@ -4,7 +4,7 @@ import {
   resolveAccountDisplayName,
   type DisplayNameMode,
 } from "./profiles";
-import { buildFallbackHandle } from "./auth/identity-handle";
+import { buildFallbackHandle } from "@/lib/domain/auth/identity-handle";
 
 type StoredProfileNameRow = {
   display_name: string | null;

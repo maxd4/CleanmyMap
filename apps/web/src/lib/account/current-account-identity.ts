@@ -4,7 +4,7 @@ import {
 } from "@/lib/profiles";
 import type { Role } from "@/lib/domain-language";
 import type { UserIdentity } from "@/lib/authz";
-import { buildFallbackHandle } from "@/lib/auth/identity-handle";
+import { buildFallbackHandle } from "@/lib/domain/auth/identity-handle";
 
 export type CurrentAccountIdentity = UserIdentity;
 

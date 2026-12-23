@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { AccountCompletionPage } from "@/components/account/account-completion-page";
-import type { AccountCompletionGateState } from "@/lib/auth/account-completion-gate";
+import type { AccountCompletionGateState } from "@/lib/domain/auth/account-completion-contract";
 
 type AccountCompletionGateProps = {
   state: AccountCompletionGateState | null;

@@ -15,7 +15,7 @@ import {
   ACCOUNT_PRIVATE_RESPONSE_HEADERS,
   buildClerkSyncPendingPayload,
 } from "@/lib/auth/account-mutation";
-import { buildClerkMetadataPatch } from "@/lib/auth/clerk-metadata-patch";
+import { buildClerkMetadataPatch } from "@/lib/domain/auth/clerk-metadata-patch";
 import { syncClerkUserToSupabase, trySyncClerkUserToSupabase } from "@/lib/auth/sync";
 import { handleApiError } from "@/lib/http/api-errors";
 import { enforceServerRateLimitForAuthenticatedUser } from "@/lib/rate-limit/server";

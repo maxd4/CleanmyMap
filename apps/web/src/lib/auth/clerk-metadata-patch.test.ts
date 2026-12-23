@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildClerkMetadataPatch } from "./clerk-metadata-patch";
+import { buildClerkMetadataPatch } from "@/lib/domain/auth/clerk-metadata-patch";
 
 describe("buildClerkMetadataPatch", () => {
   it("changes only the requested metadata and removes explicitly cleared keys", () => {

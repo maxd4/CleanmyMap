@@ -1,6 +1,6 @@
 import { clerkClient } from "@clerk/nextjs/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { buildFallbackHandle } from "@/lib/auth/identity-handle";
+import { buildFallbackHandle } from "@/lib/domain/auth/identity-handle";
 import { isE2EClerkAccount, type E2EClerkAccountLike } from "@/lib/auth/e2e-account";
 import { persistManualParticipantDiff } from "./manual-participant-sync";
 

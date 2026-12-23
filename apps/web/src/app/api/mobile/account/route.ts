@@ -17,10 +17,10 @@ import { getSwitchableProfiles } from "@/lib/profiles";
 import { loadUserParticipationHistory } from "@/lib/actions/participation/group-participation";
 import { getActionTitle } from "@/lib/actions/participation/group-participation.helpers";
 import { loadUserProgressionStats } from "@/lib/gamification/progression/progression-user-stats";
-import { ACCOUNT_SETUP_SCHEMA_VERSION } from "@/lib/auth/account-setup-config";
+import { ACCOUNT_SETUP_SCHEMA_VERSION } from "@/lib/domain/auth/account-setup-config";
 import { loadNotificationPreferences } from "@/lib/notifications/notification-preferences-server";
 import { enforceServerRateLimitForAuthenticatedUser } from "@/lib/rate-limit/server";
-import { buildClerkMetadataPatch } from "@/lib/auth/clerk-metadata-patch";
+import { buildClerkMetadataPatch } from "@/lib/domain/auth/clerk-metadata-patch";
 import type { ActionPreparationData } from "@/lib/actions/types";
 
 export const runtime = "nodejs";

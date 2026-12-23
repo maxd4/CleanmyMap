@@ -8,7 +8,7 @@ import {
   shouldRequireAccountSetup,
   shouldRequireAccountSetupRefresh,
 } from "@/lib/auth/account-setup";
-import { ACCOUNT_SETUP_SCHEMA_VERSION } from "@/lib/auth/account-setup-config";
+import { ACCOUNT_SETUP_SCHEMA_VERSION } from "@/lib/domain/auth/account-setup-config";
 import { getCurrentUserAccountSetupRequirement } from "@/lib/auth/account-setup";
 
 describe("shouldRequireAccountSetup", () => {
