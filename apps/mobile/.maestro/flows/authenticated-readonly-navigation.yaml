@@ -1,0 +1,22 @@
+appId: fr.cleanmymap.app.maestro
+name: Authenticated read-only navigation and action lookup
+---
+- launchApp
+- assertVisible:
+    id: mobile-shell
+- assertVisible:
+    id: mobile-tab-act
+- tapOn:
+    id: mobile-tab-map
+- assertVisible: "Carte live"
+- tapOn:
+    id: mobile-tab-account
+- assertVisible: "Compte"
+- tapOn:
+    id: mobile-tab-act
+- tapOn: "Rejoindre une action"
+- assertVisible: "Rechercher une action"
+- tapOn:
+    text: "Rechercher une action"
+- inputText: "maestro-no-match-48291"
+- assertVisible: "Aucune action ne correspond à votre recherche."

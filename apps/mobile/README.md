@@ -950,6 +950,74 @@ de réussite revendiquée.
 Références d'outillage : [guide Expo agent-device](https://docs.expo.dev/agents/agent-device/)
 et [commandes agent-device](https://oss.callstack.com/agent-device/docs/commands/).
 
+## E2E runtime natifs — Maestro
+
+Maestro complète Vitest sur un build Expo/React Native installé. Ces parcours
+sont manuels et locaux : aucune étape Maestro n'est ajoutée à la CI. Le runner
+ne démarre, n'installe, ne désinstalle et ne réinitialise aucun appareil ou
+état d'application. L'installation du CLI Maestro, le démarrage du simulateur
+et le build restent explicites.
+
+### Cible isolée et prérequis
+
+Les builds de test utilisent les identifiants natifs distincts
+`fr.cleanmymap.app.maestro` et `CleanMyMap E2E`. Pour les produire, configurer
+localement `apps/mobile/.env` avec `CMM_MAESTRO_TARGET=non-production`, une
+clé publique Clerk `pk_test_…`, une URL d'API non production dans
+`EXPO_PUBLIC_WEB_APP_URL`, et les variables publiques Supabase de la cible de
+test. Les URLs `cleanmymap.fr` et ses sous-domaines ainsi qu'une clé Clerk
+`pk_live_…` sont rejetés par la configuration Expo. Ne pas mettre de secret
+serveur dans ces variables.
+
+La configuration EAS `development` existante fournit le development client,
+mais Maestro ne bascule pas automatiquement ses identifiants. Construire et
+installer explicitement un build local portant la variante ci-dessus. Un build
+EAS distant requiert des identifiants de signature séparés pour les nouveaux
+identifiants natifs ; ce chantier ne lance pas cette opération.
+
+Android requiert Maestro CLI, ADB, un émulateur démarré ou un appareil USB en
+ligne, et le build `.maestro` déjà installé. iOS requiert macOS, Xcode,
+`xcrun simctl`, un simulateur démarré et le build déjà installé. Le préflight
+ne démarre aucune cible ; avec plusieurs cibles en ligne, fournir son
+identifiant `--device`. iOS physique n'est pas pris en charge par ce préflight.
+
+```bash
+npm run mobile:maestro:contract
+npm run mobile:maestro:preflight -- --platform=android
+npm run mobile:maestro:e2e -- --platform=android --suite=signed-out
+npm run mobile:maestro:e2e -- --platform=android --suite=authenticated
+```
+
+Remplacer `android` par `ios` sur macOS/Xcode. `signed-out` exige un appareil
+de test déconnecté ; `authenticated` exige une session déjà ouverte avec un
+compte Clerk réservé aux tests et une cible backend de test. L'automatisation
+ne saisit ni ne stocke de secrets de compte. Après le préflight, le runner
+transmet le fichier de suite ciblé au CLI Maestro et conserve les permissions
+et données applicatives déjà installées.
+
+### Parcours et portée des preuves
+
+Les suites couvrent l'écran de connexion déconnecté, la navigation Agir/Carte/
+Compte, la consultation/recherche sans résultat d'actions, la validation locale
+d'un signalement incomplet, puis la récupération après refus GPS Android ou
+iOS. Les flows ne rejoignent, ne créent, ne publient et ne signalent aucune
+donnée métier. Le signalement invalide est rejeté avant appel serveur ; le
+démarrage de mission s'arrête sur le refus de permission avant sa création.
+Le flow authentifié utilise uniquement des lectures d'actions et de compte.
+
+La connexion interactive Clerk hébergée, les mutations métier réussies, la
+création/finalisation d'une mission avec GPS autorisé, le suivi d'arrière-plan,
+le kill/relaunch et les appareils iOS physiques restent hors de ces flows.
+Ils demandent des autorisations, comptes et preuves de backend distinctes.
+Maestro prouve le rendu et les interactions effectivement exécutées sur
+l'appareil indiqué, pas la conformité globale, les règles serveur ou la
+persistance d'une mutation.
+
+Les sélecteurs reprennent les `testID` et labels accessibles déjà présents ;
+aucun identifiant d'interface n'est ajouté spécialement pour ces tests. Les
+artefacts/screenshots Maestro ne sont pas collectés automatiquement et peuvent
+contenir des informations de session : les filtrer avant tout partage.
+
 ## Référence opérationnelle des cibles et outils mobiles
 
 Cette matrice distingue les cibles du workspace `apps/mobile` du site Web

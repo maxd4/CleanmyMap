@@ -1,0 +1,25 @@
+appId: fr.cleanmymap.app.maestro
+name: Android GPS refusal prevents mission creation
+---
+- launchApp:
+    permissions:
+      android.permission.ACCESS_COARSE_LOCATION: deny
+      android.permission.ACCESS_FINE_LOCATION: deny
+- tapOn:
+    id: mobile-tab-act
+- tapOn:
+    id: mobile-action-start
+- assertVisible: "Autoriser le suivi GPS ?"
+- tapOn: "Refuser"
+- assertVisible: "Suivi GPS impossible"
+- tapOn: "OK"
+- tapOn:
+    id: mobile-action-start
+- assertVisible: "Autoriser le suivi GPS ?"
+- tapOn: "Continuer"
+- assertVisible: "Suivi GPS impossible"
+- assertVisible: "Permission GPS premier plan refusée."
+- tapOn: "OK"
+- tapOn:
+    id: mobile-tab-map
+- assertVisible: "Carte live"

@@ -1,0 +1,12 @@
+appId: fr.cleanmymap.app.maestro
+name: Invalid report stays local and recovers
+---
+- launchApp
+- tapOn:
+    id: mobile-tab-act
+- tapOn: "Signaler un déchet"
+- assertVisible: "Signaler un déchet"
+- tapOn: "Transmettre le signalement"
+- assertVisible: "Indiquez un lieu et une position valide, ou utilisez la position actuelle."
+- tapOn: "Retour à Agir"
+- assertVisible: "Démarrer une action"

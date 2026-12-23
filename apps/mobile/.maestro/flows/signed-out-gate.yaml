@@ -1,0 +1,6 @@
+appId: fr.cleanmymap.app.maestro
+name: Auth gate when signed out
+---
+- launchApp
+- assertVisible: "Se connecter"
+- assertVisible: "Créer un compte"

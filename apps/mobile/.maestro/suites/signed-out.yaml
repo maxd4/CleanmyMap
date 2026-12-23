@@ -1,0 +1,4 @@
+appId: fr.cleanmymap.app.maestro
+name: CleanMyMap authentication gate for a signed-out device
+---
+- runFlow: ../flows/signed-out-gate.yaml

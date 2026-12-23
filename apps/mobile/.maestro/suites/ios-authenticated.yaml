@@ -1,0 +1,6 @@
+appId: fr.cleanmymap.app.maestro
+name: CleanMyMap iOS safe runtime smoke for a signed-in test user
+---
+- runFlow: ../flows/authenticated-readonly-navigation.yaml
+- runFlow: ../flows/signalement-validation-recovery.yaml
+- runFlow: ../flows/ios/gps-permission-denied.yaml
