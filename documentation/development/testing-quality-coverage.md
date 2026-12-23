@@ -61,6 +61,37 @@ résultat et le SHA exact. Ne pas promouvoir un test présent mais non exécuté
 un test mocké en preuve d'intégration, ou un contrat SQL textuel en preuve de
 sémantique PostgreSQL.
 
+### Matrice de réception des scénarios critiques — lot `c7d2f395`
+
+Cette matrice conserve le résultat observé sur le candidat publié. `PASS`
+qualifie uniquement la couche nommée : les tests unitaires avec services mockés
+ne prouvent ni l'authentification fournisseur ni l'application réelle des
+politiques RLS. Les commandes locales ciblées ont été relancées après publication
+dans le worktree partagé; leurs fichiers de test, runtime consommé et
+configuration sont identiques au SHA indiqué, mais cette exécution n'est pas un
+artefact d'exécution isolé du worktree.
+
+| Scénario | Contrat CURRENT | Tests exécutés et niveau de preuve | Résultat et candidat |
+| --- | --- | --- | --- |
+| AuthN / AuthZ et rôles | [`authz-authn-regles.md`](../security/authz-authn-regles.md) | 6 suites Web (résolution, propriétés de rôles, bearer mobile, guards, accès aux actions, projection active); `EXECUTED_BEHAVIOR`. Mutation de `active-role-projection.test.ts` en retirant le filtre propriétaire Clerk : le test échoue (1 test en échec), puis repasse après restauration. | `PASS` comportement simulé et mutation détectée; intégration Clerk réelle `NOT_RUN`. SHA `c7d2f395841025d73a646737687d158ca899a603`. |
+| Ownership et RLS | [`authz-authn-regles.md`](../security/authz-authn-regles.md), [gouvernance Supabase](../../apps/web/supabase/AGENTS.md) | Le test de projection ACTIVE_ROLE vérifie les filtres `select` et `update` du sujet Clerk; migration contracts statiques; `EXECUTED_BEHAVIOR` + `STATIC_CONTRACT`. Replay pgTAP sur Supabase éphémère, incluant `user-data-boundaries.pgtap.sql`; `INTEGRATION_PROOF`. | `PASS` couches applicative, statique et PostgreSQL ciblée; intégration Clerk réelle `NOT_RUN`. SHA candidat `c7d2f395841025d73a646737687d158ca899a603`, workflow `51310897084`. |
+| Calculs scientifiques et géodésie | [`SCIENTIFIC_PROTOCOL.md`](../product/SCIENTIFIC_PROTOCOL.md) et contrats propriétaires | Propriétés géodésiques et impact terrain; Web 7 tests, Mobile inclus dans la suite ciblée de 52 tests; `EXECUTED_BEHAVIOR`. | `PASS` invariants exécutés; validation des facteurs scientifiques externes hors portée. SHA `c7d2f395841025d73a646737687d158ca899a603`. |
+| Attribution des collectes | Contrats d'attribution Action et de répartition Mobile | Propriétés de balance et de déclaration Web, répartition Mobile, choix individuel/collectif et reprise réseau; `EXECUTED_BEHAVIOR`. | `PASS` : Web 19 tests et cas inclus dans les 52 tests Mobile; persistance/RLS reste portée par la preuve PostgreSQL en attente. SHA `c7d2f395841025d73a646737687d158ca899a603`. |
+| Mesures individuelles et collectives | Contrats d'impact individuel et de répartition de collecte | Migration contracts individuels/collectifs et tests Mobile de participation; `STATIC_CONTRACT` + `EXECUTED_BEHAVIOR`. Replay PostgreSQL de `collection-part-distribution.pgtap.sql`, `action-participant-individual-impact-optimistic-concurrency.sql` et intégrité de collecte; `INTEGRATION_PROOF`. | `PASS` couches statique, cliente et PostgreSQL ciblée. Le scénario d’intégration SPOGOMI « composition-11-équipes-et-verrouillage » d’un autre run CI échoue avec HTTP 500 / SQLSTATE `23514`; contrainte précise non exposée, attribution non déterminée. SHA candidat `c7d2f395841025d73a646737687d158ca899a603`, workflow SQL `51310897084`. |
+| Import de fichiers | Contrats d'import admin, Actions et SPOGOMI | Dry-run, route Actions, mesure SPOGOMI, préparation de tournoi et schémas; 5 suites, 50 tests; `EXECUTED_BEHAVIOR`. | `PASS` parsing/validation/route simulée; atomicité persistée et fournisseurs externes non prouvés par ces suites. SHA `c7d2f395841025d73a646737687d158ca899a603`. |
+| Transactions et migrations | Contrats RPC CURRENT et [gouvernance Supabase](../../apps/web/supabase/AGENTS.md) | 5 migration contracts, 16 tests; `STATIC_CONTRACT`. Replay PostgreSQL isolé des écritures atomiques et de concurrence; `INTEGRATION_PROOF`. | `PASS` assertions statiques et replay PostgreSQL ciblé. SHA candidat `c7d2f395841025d73a646737687d158ca899a603`, workflow `51310897084`. |
+| Contrats API Web et Mobile | [`api-standard.md`](./api-standard.md), contrats API mobiles | 6 suites de routes Web, 37 tests, et tests client Mobile inclus dans la suite ciblée de 52 tests; `EXECUTED_BEHAVIOR`. | `PASS` payloads, codes et cas négatifs simulés; intégration fournisseur réelle non établie. SHA `c7d2f395841025d73a646737687d158ca899a603`. |
+
+La preuve d'intégration SQL ciblée est publiée dans l'artefact GitHub Actions
+`cleanmymap-supabase-sql-evidence` du run `51310897084` (candidat
+`c7d2f395841025d73a646737687d158ca899a603`, SHA-256
+`ab384b91e03a250ce1efda906eeef499098d0ab15283acd6455f3d7e58f46f7e`).
+Les parcours navigateur E2E restent `SUSPENDED / NOT_RUN` par la politique en
+vigueur et ne sont pas assimilés à un succès. La réception stricte du candidat
+est `PARTIEL` : `NO_MEASURABLE_RUNTIME_PERIMETER` (lot tests/documentation
+uniquement) et `DUPLICATION_NOT_MEASURED` / `DUPLICATION_EVIDENCE_UNVERIFIED`;
+ces statuts sont indépendants des résultats comportementaux ci-dessus.
+
 Les cas déterministes de bornes restent utiles à côté des propriétés générées.
 Pour vérifier qu'une suite distingue une violation réelle, utiliser Stryker sur
 un owner borné et ses tests sélectionnés ; son résultat reste une preuve de
