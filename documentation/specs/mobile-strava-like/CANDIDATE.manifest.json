@@ -371,7 +371,7 @@
     {
       "file": "candidates/apps/mobile/README.md",
       "kind": "file",
-      "sha256": "82642f5f886fbd9adb15d0e850595807e598c03b42231f5a693baab007c2c4e0",
+      "sha256": "261574eeea62baff9e9e5a0d4d8ab241eace3e75e39770da0c91510f37e5dc07",
       "targetPaths": [
         "apps/mobile/README.md"
       ],
@@ -379,13 +379,13 @@
         "apps/mobile/README.md": "c901bb428aa80e9be98d3480a30c719e7d0c521c3aa65462149768c4bd01542b"
       },
       "targetFingerprints": {
-        "apps/mobile/README.md": "82642f5f886fbd9adb15d0e850595807e598c03b42231f5a693baab007c2c4e0"
+        "apps/mobile/README.md": "261574eeea62baff9e9e5a0d4d8ab241eace3e75e39770da0c91510f37e5dc07"
       }
     },
     {
       "file": "candidates/apps/mobile/AGENTS.md",
       "kind": "file",
-      "sha256": "50d070375c4e82f2f6737e2728ef99d9188ac26e72eec505db0c7a25b5c70fab",
+      "sha256": "f87835a41b28e9dc67046c5a2cef482cc0701d61aea15188d2552412da5a88ee",
       "targetPaths": [
         "apps/mobile/AGENTS.md"
       ],
@@ -393,7 +393,7 @@
         "apps/mobile/AGENTS.md": "7ee6bf8e6368f88a9e23fdcfd0713ff31deebe10454ad25fb5b42537e26fca08"
       },
       "targetFingerprints": {
-        "apps/mobile/AGENTS.md": "50d070375c4e82f2f6737e2728ef99d9188ac26e72eec505db0c7a25b5c70fab"
+        "apps/mobile/AGENTS.md": "f87835a41b28e9dc67046c5a2cef482cc0701d61aea15188d2552412da5a88ee"
       }
     },
     {

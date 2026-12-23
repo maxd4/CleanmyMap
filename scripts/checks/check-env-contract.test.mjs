@@ -17,15 +17,16 @@ const template = [
 const envTs = `const envSchema = z.object({\n  NEXT_PUBLIC_APP_URL: optionalUrl,\n  CLEANMYMAP_SHEET_URL: z.string().optional(),\n});`;
 const envDts = `interface ProcessEnv {\n    NEXT_PUBLIC_APP_URL?: string;\n    CLEANMYMAP_SHEET_URL?: string;\n    NODE_ENV?: string;\n}`;
 
-function createFixture(processSource) {
+function createFixture(processSource, sourcePath = "apps/web/src/lib/fixture.ts") {
   const root = mkdtempSync(path.join(os.tmpdir(), "cleanmymap-env-contract-fixture-"));
   fixtureRoots.push(root);
   mkdirSync(path.join(root, "apps", "web", "src", "lib"), { recursive: true });
+  mkdirSync(path.join(root, "apps", "web", "src", "types"), { recursive: true });
+  mkdirSync(path.dirname(path.join(root, sourcePath)), { recursive: true });
   writeFileSync(path.join(root, "apps", "web", ".env.local.example"), `${template}\n`, "utf8");
   writeFileSync(path.join(root, "apps", "web", "src", "lib", "env.ts"), envTs, "utf8");
-  mkdirSync(path.join(root, "apps", "web", "src", "types"), { recursive: true });
   writeFileSync(path.join(root, "apps", "web", "src", "types", "env.d.ts"), envDts, "utf8");
-  writeFileSync(path.join(root, "apps", "web", "src", "lib", "fixture.ts"), processSource, "utf8");
+  writeFileSync(path.join(root, sourcePath), processSource, "utf8");
   return root;
 }
 
@@ -68,4 +69,26 @@ test("allowlist explicitement les variables plateforme et outillage", () => {
 
   assert.equal(result.status, 0);
   assert.match(result.stdout, /"ok": true/);
+});
+
+test("classe FC_PATH et FC_SEED comme paramètres uniquement dans le support fast-check dédié", () => {
+  const root = createFixture(
+    "process.env.FC_PATH; process.env.FC_SEED;",
+    "apps/web/src/__tests__/support/property-test-options.ts",
+  );
+  const result = runChecker(root);
+
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /"testOnlyProcessEnv": \[/);
+  assert.match(result.stdout, /"FC_PATH"/);
+  assert.match(result.stdout, /"FC_SEED"/);
+});
+
+test("conserve le rejet strict des paramètres fast-check utilisés dans le runtime", () => {
+  const root = createFixture("process.env.FC_SEED;");
+  const result = runChecker(root);
+
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /FC_SEED/);
+  assert.match(result.stdout, /processEnv is not covered/);
 });

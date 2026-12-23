@@ -9,6 +9,8 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 const TEMPLATE_PATH = "apps/web/.env.local.example";
 const ENV_TS_PATH = "apps/web/src/lib/env.ts";
 const ENV_DTS_PATH = "apps/web/src/types/env.d.ts";
+const FAST_CHECK_OPTIONS_PATH = "apps/web/src/__tests__/support/property-test-options.ts";
+const FAST_CHECK_OPTION_KEYS = new Set(["FC_PATH", "FC_SEED"]);
 
 export const ENV_PLATFORM_ALLOWLIST = Object.freeze({
   CI: "CI runner flag",
@@ -100,13 +102,27 @@ function compareSources(sources) {
 }
 
 export function auditEnvContract({ templateSource, envTsSource, envDtsSource, processSources }) {
+  const applicationProcessEnv = new Set();
+  const testOnlyProcessEnv = new Set();
+  for (const source of processSources) {
+    const sourcePath = source.path?.replaceAll("\\", "/");
+    const destination = sourcePath === FAST_CHECK_OPTIONS_PATH ? testOnlyProcessEnv : applicationProcessEnv;
+    for (const key of extractProcessEnvKeys(source.source)) {
+      if (destination === testOnlyProcessEnv && !FAST_CHECK_OPTION_KEYS.has(key)) {
+        applicationProcessEnv.add(key);
+      } else {
+        destination.add(key);
+      }
+    }
+  }
   const sources = {
     template: extractAssignmentKeys(templateSource),
     envTs: extractSchemaKeys(envTsSource),
     envDts: new Set(
       [...envDtsSource.matchAll(/^\s{4}([A-Z][A-Z0-9_]*)\??\s*:/gm)].map((match) => match[1]),
     ),
-    processEnv: new Set(processSources.flatMap((source) => [...extractProcessEnvKeys(source.source)])),
+    processEnv: applicationProcessEnv,
+    testOnlyProcessEnv,
   };
   const comparison = compareSources(sources);
   return {
@@ -115,6 +131,7 @@ export function auditEnvContract({ templateSource, envTsSource, envDtsSource, pr
     sourceCounts: Object.fromEntries(
       Object.entries(sources).map(([name, keys]) => [name, keys.size]),
     ),
+    testOnlyProcessEnv: [...sources.testOnlyProcessEnv].sort((left, right) => left.localeCompare(right, "en")),
     missing: comparison.missing,
     uncoveredProcessEnv: comparison.uncoveredProcessEnv,
     violations: comparison.violations,
