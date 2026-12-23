@@ -30,7 +30,7 @@ function validateManifest(manifest, { audit, auditedSha, runId }) {
   if (manifest.originMain !== null && manifest.originMain !== undefined && typeof manifest.originMain !== "string") {
     throw new Error(`Manifest ${audit} incohérent: originMain.`);
   }
-  if (typeof manifest.readProvenance !== "string") throw new Error(`Manifest ${audit} sans readProvenance.`);
+  if (audit !== "profile-all" && typeof manifest.readProvenance !== "string") throw new Error(`Manifest ${audit} sans readProvenance.`);
   const scopes = audit === "scope-integrity" ? ["web", "mobile", "node", "python", "all"] : ["web", "mobile", "all"];
   if (manifest.scope !== undefined && !scopes.includes(manifest.scope)) throw new Error(`Manifest ${audit} incohérent: scope.`);
   if (!["PASS", "PASS_WITH_GRACE", "FAIL", "SKIPPED_BY_POLICY"].includes(manifest.status)) throw new Error(`Manifest ${audit} sans status valide.`);
@@ -142,7 +142,16 @@ export function readOfflineQualityRun({ root = REPOSITORY_ROOT, auditedSha, runI
   if (aggregateManifest.attentionRequired !== Object.values(manifests).some((manifest) => manifest.attentionRequired)) throw new Error("Manifeste all incohérent: attentionRequired.");
   sourceFiles.push(...allEntry.sourceFiles);
   const documentation = validateDocumentationReport(aggregateReport.documentation ?? null, { auditedSha, runId });
-  const readProvenance = new Set(Object.values(manifests).map((manifest) => manifest.readProvenance));
+  if (manifestPathExists(root, auditedSha, runId, "profile-all", fsApi)) {
+    const consolidatedEntry = readAudit({ root, auditedSha, runId, audit: "profile-all", fsApi });
+    if (consolidatedEntry.report.auditedSha !== auditedSha || consolidatedEntry.report.runId !== runId) {
+      throw new Error("Rapport profile-all incohérent: SHA/runId.");
+    }
+    reports["profile-all"] = consolidatedEntry.report;
+    manifests["profile-all"] = consolidatedEntry.manifest;
+    sourceFiles.push(...consolidatedEntry.sourceFiles);
+  }
+  const readProvenance = new Set(Object.entries(manifests).filter(([audit]) => audit !== "profile-all").map(([, manifest]) => manifest.readProvenance));
   readProvenance.add(aggregateManifest.readProvenance);
   return { root, auditedSha, runId, reports, manifests, aggregateManifest, aggregateReport, documentation, sourceFiles, shaRoot: createAuditPaths({ root, auditedHead: auditedSha, audit: "all", runId }).shaRoot, provenance: readProvenance.size === 1 ? [...readProvenance][0] : "MIXED" };
 }

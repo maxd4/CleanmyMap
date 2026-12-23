@@ -1366,6 +1366,24 @@ test("le mode offline lit un run exact, crée le bundle sans réécrire les orig
   }
 });
 
+test("le lecteur offline rattache le rapport consolidé profile-all au SHA et au run exacts", () => {
+  const root = tempRoot();
+  try {
+    writeRun(root);
+    const paths = createAuditPaths({ root, auditedHead: sha, audit: "profile-all", runId });
+    fs.mkdirSync(paths.shaRoot, { recursive: true });
+    fs.writeFileSync(paths.report, JSON.stringify({ schemaVersion: 1, profile: "all", auditedSha: sha, runId, completeness: "COMPLETE", executionStatus: "PASS", producers: [], findings: [] }));
+    fs.writeFileSync(paths.manifest, JSON.stringify({ schemaVersion: 1, audit: "profile-all", auditedHead: sha, runId, status: "PASS", generatedAt: "2026-10-21T20:00:00.000Z" }));
+    fs.writeFileSync(paths.summary, "# Consolidated profile fixture\n");
+    const run = readOfflineQualityRun({ root, auditedSha: sha, runId });
+    assert.equal(run.reports["profile-all"].auditedSha, sha);
+    assert.equal(run.reports["profile-all"].runId, runId);
+    assert.ok(run.sourceFiles.includes(paths.report));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("la projection offline conserve le run courant quand le run historique demandé est absent", async () => {
   const root = tempRoot();
   try {

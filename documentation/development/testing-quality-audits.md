@@ -823,28 +823,43 @@ de manque de mesure avec la recommandation `INVESTIGATE` ; il ne produit ni
 cycle fictif ni preuve d’absence.
 
 Une comparaison historique optionnelle peut être demandée lors de la projection
-offline avec deux couples exacts :
+offline avec deux couples exacts. Une troisième paire exacte peut être fournie
+pour distinguer les réapparitions :
 
 ```bash
 npm run report:quality-index -- --offline --sha=<CURRENT_SHA> --run-id=<CURRENT_RUN_ID> \
-  --previous-sha=<PREVIOUS_SHA> --previous-run-id=<PREVIOUS_RUN_ID>
+  --previous-sha=<PREVIOUS_SHA> --previous-run-id=<PREVIOUS_RUN_ID> \
+  --history-sha=<OLDER_SHA> --history-run-id=<OLDER_RUN_ID>
 ```
 
-Elle lit les artefacts existants des deux runs, sans scanner supplémentaire ni
-base historique. Elle n'est exploitable que lorsque les deux rapports de
-maintenabilité et de complexité ont des identités `path/functionIdentity`
-exactement communes, des versions d'engine, règles, policy et racines de
-couverture comparables, et une provenance `COMMITTED_SNAPSHOT` attestée par
-les manifestes. Un run `WORKTREE_LIVE`, un SHA identique, une preuve périmée,
-un schéma différent, une mesure partielle ou une fonction renommée sans
-identité commune restent `NOT_MEASURED` ou `NOT_COMPARABLE` avec une raison
-explicite ; aucune valeur, amélioration ou correspondance approximative n'est
-inventée. Les profils de contrôle de flux ne sont comparés que lorsqu'ils sont
-présents dans les deux runs. La vue `comparison` de l'index et
-`triage.decision.historicalComparison` sont informatives : elles ne modifient
-ni le verdict initial, ni les gates, ni les hotspots, ni les décisions
-architecturales humaines, et une dégradation ne produit jamais à elle seule
-une priorité critique.
+Elle lit les artefacts consolidés existants; aucun second journal de dette ni
+scanner historique n'est créé. Les findings de dette viennent de `profile-all`
+quand ce rapport est conservé. La comparaison exige des SHA/runId exacts, un
+même scope, deux mesures complètes et immuables, le même inventaire de
+producteurs, les mêmes configurations et versions d'outils attestées. Un
+rapport consolidé absent, un producteur non mesuré, une provenance
+`WORKTREE_LIVE`, un schéma, un outil, une politique ou une configuration
+différents rendent la comparaison indisponible ou non comparable, avec la
+raison explicite. Ces différences signalent une évolution de mesure ou de
+périmètre; elles ne sont pas des corrections de dette.
+
+Les identités utilisent les signatures natives consolidées. Les findings
+appariés sont persistants; les ajouts et absences ne sont classés nouveaux ou
+résolus que si les runs sont compatibles et l'historique Git permet de vérifier
+les renommages. Un renommage prouvé reste la même dette sous une identité
+recalculée. Une disparition après mesure absente, scope réduit, changement de
+producteur ou preuve incomplète n'est jamais comptée comme résolution. Les
+apparitions peuvent être dites réapparues uniquement avec trois campagnes
+compatibles; sans troisième run, leur état reste `NOT_MEASURED`.
+
+Les exceptions ajoutées sont issues du changement de qualification d'un finding
+apparié ou nouvellement observé vers une justification explicite. Les
+exceptions devenues obsolètes ne sont signalées que par les réexamens explicites
+du producteur (`STALE`, `ORPHANED`, `DUPLICATE`, `TOO_BROAD` ou `INCOMPLETE`).
+Une simple disparition de finding ou d'entrée ne prouve pas qu'une exception ou
+une dette a été corrigée. La vue `comparison` de l'index, la vue `evolution` et
+`triage.decision.historicalComparison` restent informatives : elles ne
+modifient aucun verdict, gate, baseline, ratchet ou décision architecturale.
 
 Le mode `all` conserve aussi dans le rapport agrégé une dimension documentaire
 non bloquante, calculée sur les fichiers Markdown et MDX suivis par Git du SHA

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildQualityAuditHistoryComparison } from "./quality-index-history-comparison.mjs";
+import { buildQualityAuditHistoryComparison, compareConsolidatedQualityDebt } from "./quality-index-history-comparison.mjs";
+import { normalizeQualityFinding } from "../audits/quality-audit-producers.mjs";
+import { queryQualityIndex } from "./quality-index-query.mjs";
+import { runQualityFileIndexCli } from "./quality-index-cli.mjs";
 
 const currentSha = "a".repeat(40);
 const previousSha = "b".repeat(40);
@@ -60,6 +63,154 @@ function run({ sha, runId, functions = [], measurementStatus = "MEASURED_NOT_RAT
     manifests: { maintainability: { readProvenance: provenance, status: "PASS" } },
   };
 }
+
+function debtRun({ sha, runId, findings = [], scope = "all", toolVersion = "dead-code-6.40.0", rules = { stable: true }, producers = ["dead-code"], completeness = "COMPLETE", executionStatus = "PASS", exceptionReviews = [] } = {}) {
+  const producerReports = Object.fromEntries(producers.map((id) => [id, {
+    schemaVersion: 1,
+    toolVersion: id === "dead-code" ? toolVersion : `${id}-v1`,
+    scope,
+    rules,
+    policy: { baseline: 1 },
+  }]));
+  const producerInventory = producers.map((id) => ({
+    id,
+    measurementStatus: "MEASURED",
+    readProvenance: "COMMITTED_SNAPSHOT",
+  }));
+  return {
+    auditedSha: sha,
+    runId,
+    root: null,
+    reports: {
+      ...producerReports,
+      "profile-all": {
+        schemaVersion: 1,
+        auditedSha: sha,
+        runId,
+        completeness,
+        executionStatus,
+        producers: producerInventory,
+        findings,
+        exceptionReviews,
+        contract: { requestedScope: { scope } },
+      },
+    },
+    manifests: {},
+  };
+}
+
+test("compare la dette consolidée sans confondre finding nouveau, persistant et résolu", () => {
+  const previous = debtRun({ sha: previousSha, runId: "old", findings: [
+    { id: "persistent", defectId: "persistent", sources: ["dead-code"] },
+    { id: "resolved", defectId: "resolved", sources: ["dead-code"] },
+  ] });
+  const current = debtRun({ sha: currentSha, runId: "new", findings: [
+    { id: "persistent", defectId: "persistent", sources: ["dead-code"] },
+    { id: "new", defectId: "new", sources: ["dead-code"] },
+  ] });
+  const comparison = compareConsolidatedQualityDebt({ currentRun: current, previousRun: previous, renameEvidenceAvailable: true });
+  assert.equal(comparison.state, "PRESENT");
+  assert.deepEqual(comparison.summary, { new: 1, persistent: 1, resolved: 1, renamed: 0, ambiguous: 0, potentiallyReappeared: null });
+  assert.equal(comparison.reappeared.state, "NOT_MEASURED");
+  assert.equal(comparison.reappeared.reason, "THIRD_COMPATIBLE_CAMPAIGN_REQUIRED");
+});
+
+test("une troisième campagne compatible distingue une réapparition d'un finding nouveau", () => {
+  const older = debtRun({ sha: "c".repeat(40), runId: "older", findings: [
+    { id: "returned", defectId: "returned", sources: ["dead-code"] },
+  ] });
+  const previous = debtRun({ sha: previousSha, runId: "old", findings: [] });
+  const current = debtRun({ sha: currentSha, runId: "new", findings: [
+    { id: "returned", defectId: "returned", sources: ["dead-code"] },
+  ] });
+  const comparison = compareConsolidatedQualityDebt({
+    currentRun: current,
+    previousRun: previous,
+    renameEvidenceAvailable: true,
+    olderRun: older,
+    olderToPreviousRenameEvidenceAvailable: true,
+    olderToCurrentRenameEvidenceAvailable: true,
+  });
+  assert.equal(comparison.reappeared.state, "PRESENT");
+  assert.deepEqual(comparison.reappeared.findings, ["returned"]);
+  assert.equal(comparison.reappeared.count, 1);
+  assert.equal(comparison.summary.potentiallyReappeared, 1);
+  assert.deepEqual(comparison.findings.new, []);
+});
+
+test("les renames Git prouvés gardent l'identité native et les répétitions ambiguës restent qualifiées", () => {
+  const oldFinding = normalizeQualityFinding({ file: "src/old.ts", type: "exports", name: "legacy" }, "dead-code", ["src/old.ts"]);
+  const movedFinding = normalizeQualityFinding({ file: "src/new.ts", type: "exports", name: "legacy" }, "dead-code", ["src/new.ts"]);
+  const previous = debtRun({ sha: previousSha, runId: "old", findings: [oldFinding] });
+  const current = debtRun({ sha: currentSha, runId: "new", findings: [movedFinding] });
+  const renamed = compareConsolidatedQualityDebt({ currentRun: current, previousRun: previous, renames: new Map([["src/old.ts", "src/new.ts"]]), renameEvidenceAvailable: true });
+  assert.equal(renamed.summary.renamed, 1);
+  assert.equal(renamed.summary.new, 0);
+  assert.equal(renamed.summary.resolved, 0);
+
+  const duplicate = compareConsolidatedQualityDebt({
+    currentRun: debtRun({ sha: currentSha, runId: "new", findings: [movedFinding, movedFinding] }),
+    previousRun: previous,
+    renames: new Map([["src/old.ts", "src/new.ts"]]),
+    renameEvidenceAvailable: true,
+  });
+  assert.equal(duplicate.summary.ambiguous, 1);
+});
+
+test("refuse les comparaisons de dette si le scope, le producteur ou sa version/configuration divergent", () => {
+  const previous = debtRun({ sha: previousSha, runId: "old" });
+  assert.equal(compareConsolidatedQualityDebt({ currentRun: debtRun({ sha: currentSha, runId: "new", scope: "web" }), previousRun: previous }).reason, "QUALITY_SCOPE_NOT_COMPARABLE");
+  assert.equal(compareConsolidatedQualityDebt({ currentRun: debtRun({ sha: currentSha, runId: "new", toolVersion: "dead-code-7.0.0" }), previousRun: previous }).reason, "PRODUCER_VERSION_NOT_COMPARABLE");
+  assert.equal(compareConsolidatedQualityDebt({ currentRun: debtRun({ sha: currentSha, runId: "new", rules: { stable: true, threshold: 12 } }), previousRun: previous }).reason, "PRODUCER_CONFIGURATION_NOT_COMPARABLE");
+  assert.equal(compareConsolidatedQualityDebt({ currentRun: debtRun({ sha: currentSha, runId: "new", producers: ["dead-code", "cycles"] }), previousRun: previous }).reason, "PRODUCER_INVENTORY_NOT_COMPARABLE");
+  assert.equal(compareConsolidatedQualityDebt({ currentRun: debtRun({ sha: currentSha, runId: "new", completeness: "PARTIAL" }), previousRun: previous }).reason, "CURRENT_CONSOLIDATED_QUALITY_NOT_COMPLETE");
+  assert.equal(compareConsolidatedQualityDebt({ currentRun: debtRun({ sha: currentSha, runId: "new" }), previousRun: previous }).reason, "RENAME_HISTORY_UNAVAILABLE; APPEARANCE_CHANGES_NOT_CLASSIFIED");
+});
+
+test("signale les exceptions ajoutées et les réexamens obsolètes sans les compter comme résolution de dette", () => {
+  const previous = debtRun({ sha: previousSha, runId: "old", findings: [{ id: "finding", defectId: "finding", sources: ["dead-code"], disposition: "ACTIONABLE" }], exceptionReviews: [] });
+  const current = debtRun({ sha: currentSha, runId: "new", findings: [{ id: "finding", defectId: "finding", sources: ["dead-code"], disposition: "JUSTIFIED", justificationRef: "registry:dead-code#finding" }], exceptionReviews: [{ producer: "dead-code", status: "STALE", identity: "old-exception" }] });
+  const comparison = compareConsolidatedQualityDebt({ currentRun: current, previousRun: previous, renameEvidenceAvailable: true });
+  assert.equal(comparison.exceptions.added.length, 1);
+  assert.deepEqual(comparison.exceptions.obsolete, [{ producer: "dead-code", status: "STALE", identity: "old-exception" }]);
+  assert.equal(comparison.summary.resolved, 0);
+});
+
+test("la CLI offline transmet le troisième run historique et exige ses deux identités", async () => {
+  let received = null;
+  const originalLog = console.log;
+  const originalError = console.error;
+  const originalExitCode = process.exitCode;
+  console.log = () => {};
+  const errors = [];
+  console.error = (message) => errors.push(String(message));
+  try {
+    await runQualityFileIndexCli({
+      args: ["--offline", "--sha=current", "--run-id=current-run", "--previous-sha=previous", "--previous-run-id=previous-run", "--history-sha=older", "--history-run-id=older-run"],
+      generate: async (options) => { received = options; return { paths: { index: "index.json", summary: "summary.md" }, bundle: null }; },
+    });
+    assert.equal(received.historySha, "older");
+    assert.equal(received.historyRunId, "older-run");
+    await runQualityFileIndexCli({
+      args: ["--offline", "--sha=current", "--run-id=current-run", "--history-sha=older"],
+      generate: async () => { throw new Error("must not run"); },
+    });
+    assert.match(errors[0], /La troisième campagne exige/);
+  } finally {
+    console.log = originalLog;
+    console.error = originalError;
+    process.exitCode = originalExitCode;
+  }
+});
+
+test("la vue evolution expose la progression de dette consolidée et garde les champs absents NOT_MEASURED", () => {
+  const debt = { state: "PRESENT", comparability: "FULL", summary: { new: 2, persistent: 5, resolved: 1, renamed: 1, ambiguous: 0, potentiallyReappeared: null } };
+  const measured = queryQualityIndex({ comparison: { state: "PRESENT", comparability: "FULL", candidates: [], debt } }, { view: "evolution" });
+  assert.deepEqual(measured.measurement.debt, debt);
+  const unavailable = queryQualityIndex({}, { view: "evolution" });
+  assert.equal(unavailable.measurement.debt.state, "NOT_MEASURED");
+  assert.equal(unavailable.measurement.debt.summary.new, "NOT_MEASURED");
+});
 
 test("compare exactement les fonctions et expose augmentations, diminutions, signaux locaux et structure", () => {
   const previous = run({ sha: previousSha, runId: "old", functions: [{ identity: "named:prepare#1", name: "prepare", complexity: 4, cognitive: 3, length: 8, decisionPoints: 2, findings: ["sonarjs/no-collapsible-if"] }] });

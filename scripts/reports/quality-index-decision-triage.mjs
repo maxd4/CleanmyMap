@@ -450,6 +450,7 @@ function historyComparisonTriage(comparison) {
     summary: comparison?.summary ?? null,
     candidates,
     unmatchedFunctions: comparison?.unmatchedFunctions ?? [],
+    debt: comparison?.debt ?? { state: "NOT_MEASURED", comparability: "NOT_COMPARABLE", reason: "COMPATIBLE_PREVIOUS_DEBT_SNAPSHOT_REQUIRED" },
   };
 }
 

@@ -133,9 +133,12 @@ export async function runQualityFileIndexCli({ args = process.argv.slice(2), gen
     const runId = option(args, "run-id");
     const previousSha = option(args, "previous-sha");
     const previousRunId = option(args, "previous-run-id");
-    if (!auditedSha || !runId) throw new Error("Usage: node scripts/reports/quality-file-index.mjs --offline --sha=<SHA> --run-id=<runId> [--bundle]");
+    if (!auditedSha || !runId) throw new Error("Usage: node scripts/reports/quality-file-index.mjs --offline --sha=<SHA> --run-id=<runId> [--previous-sha=<SHA> --previous-run-id=<runId> [--history-sha=<SHA> --history-run-id=<runId>]] [--bundle]");
     if ((previousSha && !previousRunId) || (!previousSha && previousRunId)) throw new Error("La comparaison historique exige --previous-sha et --previous-run-id ensemble.");
-    const result = await generate({ auditedSha, runId, previousSha, previousRunId, includeBundle: args.includes("--bundle") });
+    const historySha = option(args, "history-sha");
+    const historyRunId = option(args, "history-run-id");
+    if ((historySha && !historyRunId) || (!historySha && historyRunId) || (historySha && !previousSha)) throw new Error("La troisième campagne exige --history-sha/--history-run-id et une paire --previous-sha/--previous-run-id.");
+    const result = await generate({ auditedSha, runId, previousSha, previousRunId, historySha, historyRunId, includeBundle: args.includes("--bundle") });
     console.log(`Quality file index généré: ${result.paths.index}`);
     console.log(`Quality domain summary générée: ${result.paths.summary}`);
     if (result.bundle) console.log(`ZIP généré: ${result.bundle.path}`);

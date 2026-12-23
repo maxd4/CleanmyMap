@@ -1121,7 +1121,7 @@ function architectureGraphProjection(architecture) {
   return projection;
 }
 
-export function buildQualityFileIndex({ run, mode = "OFFLINE", generatedAt = new Date().toISOString(), architecture = null, previousRun = null, previousRunError = null, comparisonRequested = false } = {}) {
+export function buildQualityFileIndex({ run, mode = "OFFLINE", generatedAt = new Date().toISOString(), architecture = null, previousRun = null, previousRunError = null, olderRun = null, olderRunError = null, comparisonRequested = false } = {}) {
   if (!run?.reports || !run?.auditedSha || !run?.runId) throw new Error("Run quality absent pour construire l'index.");
   const structure = structureProjectionForRun(run, architecture);
   const architectureProjection = {
@@ -1163,7 +1163,7 @@ export function buildQualityFileIndex({ run, mode = "OFFLINE", generatedAt = new
   const findingsByCategory = Object.fromEntries(Object.entries(categorySummaries).map(([key, value]) => [key, value.findingCounts ?? value.counts ?? {}]));
   const source = buildSourceProjection(run);
   const projectedCandidateGroups = projectCandidateGroups(candidateGroups);
-  const comparison = buildQualityAuditHistoryComparison({ currentRun: run, previousRun, previousRunError, requested: comparisonRequested });
+  const comparison = buildQualityAuditHistoryComparison({ currentRun: run, previousRun, previousRunError, olderRun, olderRunError, requested: comparisonRequested });
   const triage = buildQualityFileIndexTriage({ files: finalFiles, audits: categorySummaries, source, candidateGroups: projectedCandidateGroups, comparison });
   const scopeIntegrity = summarizeScopeIntegrityForIndex(run.reports?.["scope-integrity"] ?? null);
   return {
@@ -1206,11 +1206,13 @@ export function buildQualityFileIndex({ run, mode = "OFFLINE", generatedAt = new
   };
 }
 
-export async function generateQualityFileIndex({ root = REPOSITORY_ROOT, auditedSha, runId, mode = "OFFLINE", generatedAt = new Date().toISOString(), includeBundle = false, architecture = null, previousSha = null, previousRunId = null, fsApi = fs } = {}) {
+export async function generateQualityFileIndex({ root = REPOSITORY_ROOT, auditedSha, runId, mode = "OFFLINE", generatedAt = new Date().toISOString(), includeBundle = false, architecture = null, previousSha = null, previousRunId = null, historySha = null, historyRunId = null, fsApi = fs } = {}) {
   const run = readOfflineQualityRun({ root, auditedSha, runId, fsApi });
   const comparisonRequested = previousSha !== null || previousRunId !== null;
   let previousRun = null;
   let previousRunError = null;
+  let olderRun = null;
+  let olderRunError = null;
   if (comparisonRequested && previousSha && previousRunId) {
     try {
       previousRun = readOfflineQualityRun({ root, auditedSha: previousSha, runId: previousRunId, fsApi });
@@ -1218,7 +1220,12 @@ export async function generateQualityFileIndex({ root = REPOSITORY_ROOT, audited
       previousRunError = error;
     }
   }
-  const index = buildQualityFileIndex({ run, mode, generatedAt, architecture: architecture ?? run.aggregateReport.architecture ?? null, previousRun, previousRunError, comparisonRequested });
+  if ((historySha && !historyRunId) || (!historySha && historyRunId)) throw new Error("La troisième campagne exige --history-sha et --history-run-id ensemble.");
+  if (historySha && historyRunId) {
+    try { olderRun = readOfflineQualityRun({ root, auditedSha: historySha, runId: historyRunId, fsApi }); }
+    catch (error) { olderRunError = error; }
+  }
+  const index = buildQualityFileIndex({ run, mode, generatedAt, architecture: architecture ?? run.aggregateReport.architecture ?? null, previousRun, previousRunError, olderRun, olderRunError, comparisonRequested });
   const markdown = buildQualityFileIndexMarkdown(index);
   const output = writeQualityIndexOutputs({ run, index, markdown, root, auditedSha, runId, includeBundle, fsApi });
   return { run, index, markdown, ...output };

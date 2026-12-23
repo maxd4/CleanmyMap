@@ -633,6 +633,8 @@ export function queryQualityIndex(index, options = {}) {
       state: compState,
       comparability: comp?.comparability ?? "NOT_COMPARABLE",
       reason: comp?.reason ?? "NOT_MEASURED",
+      debt: comp?.debt ?? { state: "NOT_MEASURED", comparability: "NOT_COMPARABLE", reason: "COMPATIBLE_PREVIOUS_DEBT_SNAPSHOT_REQUIRED",
+        summary: { new: "NOT_MEASURED", persistent: "NOT_MEASURED", resolved: "NOT_MEASURED", renamed: "NOT_MEASURED", ambiguous: "NOT_MEASURED", potentiallyReappeared: "NOT_MEASURED" } },
       availability: compState === "NOT_MEASURED" ? "NOT_MEASURED" : allItems.length === 0 ? "NO_MATCH" : "MEASURED",
     };
   } else {

@@ -1,4 +1,5 @@
 import { compareLexical } from "./quality-index-primitives.mjs";
+import { compareQualityIdentities, readQualityIdentityRenames } from "../audits/quality-finding-identity.mjs";
 
 const HISTORY_COMPARISON_SCHEMA_VERSION = 1;
 
@@ -32,6 +33,179 @@ function runMetadata(run, side) {
     provenance: manifest?.readProvenance ?? report?.readProvenance ?? "NOT_MEASURED",
     status: manifest?.status ?? report?.status ?? "NOT_MEASURED",
   };
+}
+
+const EMPTY_DEBT_SUMMARY = Object.freeze({ new: null, persistent: null, resolved: null, renamed: null, ambiguous: null });
+
+function unavailableDebtComparison(reason, currentRun, previousRun, detail = null) {
+  return {
+    state: "NOT_MEASURED",
+    comparability: "NOT_COMPARABLE",
+    reason,
+    detail,
+    current: { auditedHead: currentRun?.auditedSha ?? null, runId: currentRun?.runId ?? null },
+    previous: { auditedHead: previousRun?.auditedSha ?? null, runId: previousRun?.runId ?? null },
+    summary: { ...EMPTY_DEBT_SUMMARY, potentiallyReappeared: null },
+    findings: { new: [], persistent: [], resolved: [], renamed: [], ambiguous: [] },
+    reappeared: { state: "NOT_MEASURED", reason: "THIRD_COMPATIBLE_CAMPAIGN_REQUIRED" },
+    exceptions: { state: "NOT_MEASURED", reason: "COMPATIBLE_EXCEPTION_INVENTORIES_REQUIRED", added: [], obsolete: [] },
+  };
+}
+
+function resolveQualityReportScope(report) {
+  return report?.contract?.requestedScope?.scope ?? report?.requestedScope?.scope ?? report?.scope ?? null;
+}
+
+function producerToolContract(run, producer) {
+  const report = run?.reports?.[producer.id] ?? null;
+  const manifest = run?.manifests?.[producer.id] ?? null;
+  const toolVersion = report?.toolVersion ?? report?.engineVersion ?? report?.engine?.version
+    ?? report?.baseline?.toolVersion ?? report?.results?.find?.((entry) => entry.toolVersion)?.toolVersion
+    ?? manifest?.toolVersion ?? manifest?.engineVersion ?? producer.toolVersion ?? null;
+  const schemaVersion = report?.schemaVersion ?? manifest?.schemaVersion ?? producer.schemaVersion ?? null;
+  const configuration = report ? {
+    rules: report.rules ?? null,
+    policy: report.policy ?? null,
+    sourceRoots: report.sourceRoots ?? null,
+    configuration: report.configuration ?? report.config ?? null,
+    scope: report.scope ?? manifest?.scope ?? producer.analysisScope ?? null,
+    selection: report.selectionContract ?? manifest?.selection ?? producer.selectionContract ?? null,
+  } : null;
+  if (toolVersion === null || schemaVersion === null || !configuration) return null;
+  return { toolVersion, schemaVersion, configuration };
+}
+
+function validateConsolidatedQualityReport(run, side) {
+  const report = run?.reports?.["profile-all"] ?? null;
+  if (!report) return { reason: `${side}_CONSOLIDATED_QUALITY_REPORT_ABSENT` };
+  if (report.auditedSha !== run.auditedSha || report.runId !== run.runId) return { reason: `${side}_CONSOLIDATED_QUALITY_IDENTITY_MISMATCH` };
+  if (!Array.isArray(report.findings) || !Array.isArray(report.producers)) return { reason: `${side}_CONSOLIDATED_QUALITY_SCHEMA_INCOMPLETE` };
+  if (report.completeness !== "COMPLETE" || report.executionStatus !== "PASS") {
+    return { reason: `${side}_CONSOLIDATED_QUALITY_NOT_COMPLETE`, detail: `${report.completeness ?? "UNKNOWN"}/${report.executionStatus ?? "UNKNOWN"}` };
+  }
+  const scope = resolveQualityReportScope(report);
+  if (!scope) return { reason: `${side}_QUALITY_SCOPE_UNATTESTED` };
+  if (new Set(report.producers.map((producer) => producer?.id)).size !== report.producers.length
+    || report.producers.some((producer) => typeof producer?.id !== "string" || !producer.id)) {
+    return { reason: `${side}_PRODUCER_INVENTORY_INVALID` };
+  }
+  for (const producer of report.producers) {
+    if (producer.measurementStatus !== "MEASURED" && producer.measurementStatus !== "MEASURED_NOT_RATCHETED") {
+      return { reason: `${side}_PRODUCER_NOT_MEASURED`, detail: `${producer.id}:${producer.measurementStatus ?? "UNKNOWN"}` };
+    }
+    if (producer.readProvenance !== IMMUTABLE_PROVENANCE) {
+      return { reason: `${side}_PRODUCER_PROVENANCE_NOT_IMMUTABLE`, detail: `${producer.id}:${producer.readProvenance ?? "UNKNOWN"}` };
+    }
+    if (!producerToolContract(run, producer)) return { reason: `${side}_PRODUCER_CONFIGURATION_UNATTESTED`, detail: producer.id };
+  }
+  return { report, scope };
+}
+
+function justifiedFinding(finding) {
+  return ["JUSTIFIED", "FALSE_POSITIVE"].includes(finding?.disposition) && Boolean(finding?.justificationRef);
+}
+
+function exceptionReviewKey(entry) {
+  return `${entry?.producer ?? "UNKNOWN"}\u0000${entry?.identity ?? "UNKNOWN"}\u0000${entry?.status ?? "UNKNOWN"}`;
+}
+
+export function compareConsolidatedQualityDebt({ currentRun, previousRun, renames = new Map(), renameEvidenceAvailable = false,
+  olderRun = null, olderToPreviousRenames = new Map(), olderToCurrentRenames = new Map(),
+  olderToPreviousRenameEvidenceAvailable = false, olderToCurrentRenameEvidenceAvailable = false } = {}) {
+  if (!currentRun || !previousRun) return unavailableDebtComparison("COMPATIBLE_PREVIOUS_DEBT_SNAPSHOT_REQUIRED", currentRun, previousRun);
+  if (currentRun.auditedSha === previousRun.auditedSha) return unavailableDebtComparison("SAME_SHA", currentRun, previousRun);
+  const current = validateConsolidatedQualityReport(currentRun, "CURRENT");
+  const previous = validateConsolidatedQualityReport(previousRun, "PREVIOUS");
+  if (current.reason) return unavailableDebtComparison(current.reason, currentRun, previousRun, current.detail);
+  if (previous.reason) return unavailableDebtComparison(previous.reason, currentRun, previousRun, previous.detail);
+  if (current.scope !== previous.scope) return unavailableDebtComparison("QUALITY_SCOPE_NOT_COMPARABLE", currentRun, previousRun, `${previous.scope} -> ${current.scope}`);
+
+  const currentProducers = new Map(current.report.producers.map((producer) => [producer.id, producer]));
+  const previousProducers = new Map(previous.report.producers.map((producer) => [producer.id, producer]));
+  if (currentProducers.size !== previousProducers.size || [...currentProducers.keys()].some((id) => !previousProducers.has(id))) {
+    return unavailableDebtComparison("PRODUCER_INVENTORY_NOT_COMPARABLE", currentRun, previousRun);
+  }
+  for (const [id, currentProducer] of currentProducers) {
+    const previousProducer = previousProducers.get(id);
+    if (currentProducer.measurementStatus !== previousProducer.measurementStatus) {
+      return unavailableDebtComparison("PRODUCER_MEASUREMENT_STATUS_NOT_COMPARABLE", currentRun, previousRun, id);
+    }
+    const currentContract = producerToolContract(currentRun, currentProducer);
+    const previousContract = producerToolContract(previousRun, previousProducer);
+    if (stableJson(currentContract) !== stableJson(previousContract)) {
+      const versionChanged = stableJson(currentContract?.toolVersion) !== stableJson(previousContract?.toolVersion);
+      return unavailableDebtComparison(versionChanged ? "PRODUCER_VERSION_NOT_COMPARABLE" : "PRODUCER_CONFIGURATION_NOT_COMPARABLE", currentRun, previousRun, id);
+    }
+  }
+
+  const result = compareQualityIdentities(previous.report.findings, current.report.findings, renames);
+  const canClassifyAppearances = renameEvidenceAvailable === true;
+  const oldById = new Map(previous.report.findings.map((finding) => [finding.defectId ?? finding.id, finding]));
+  const currentById = new Map(current.report.findings.map((finding) => [finding.defectId ?? finding.id, finding]));
+  const addedExceptions = [];
+  for (const match of [...result.matched, ...result.added.map((id) => ({ previous: null, current: id }))]) {
+    const before = match.previous ? oldById.get(match.previous) : null;
+    const after = currentById.get(match.current);
+    if (justifiedFinding(after) && !justifiedFinding(before)) addedExceptions.push({ defectId: match.current, justificationRef: after.justificationRef, disposition: after.disposition });
+  }
+  const reviewInventoriesAvailable = Array.isArray(current.report.exceptionReviews) && Array.isArray(previous.report.exceptionReviews);
+  const previousReviews = new Set((previous.report.exceptionReviews ?? []).map(exceptionReviewKey));
+  const currentReviews = current.report.exceptionReviews ?? [];
+  const obsoleteExceptions = currentReviews.filter((entry) => ["STALE", "ORPHANED", "DUPLICATE", "TOO_BROAD", "INCOMPLETE"].includes(entry?.status));
+  const findings = {
+    new: canClassifyAppearances ? result.added : [],
+    persistent: result.matched.filter((entry) => !entry.renamed),
+    resolved: canClassifyAppearances ? result.unmatched : [],
+    renamed: result.matched.filter((entry) => entry.renamed),
+    ambiguous: result.ambiguous,
+  };
+  const comparison = {
+    state: canClassifyAppearances ? "PRESENT" : "PARTIAL",
+    comparability: canClassifyAppearances ? "FULL" : "PARTIAL",
+    reason: canClassifyAppearances ? null : "RENAME_HISTORY_UNAVAILABLE; APPEARANCE_CHANGES_NOT_CLASSIFIED",
+    current: { auditedHead: currentRun.auditedSha, runId: currentRun.runId, scope: current.scope },
+    previous: { auditedHead: previousRun.auditedSha, runId: previousRun.runId, scope: previous.scope },
+    summary: {
+      new: canClassifyAppearances ? findings.new.length : null,
+      persistent: findings.persistent.length,
+      resolved: canClassifyAppearances ? findings.resolved.length : null,
+      renamed: findings.renamed.length,
+      ambiguous: findings.ambiguous.length,
+      potentiallyReappeared: null,
+    },
+    findings,
+    reappeared: { state: "NOT_MEASURED", reason: "THIRD_COMPATIBLE_CAMPAIGN_REQUIRED" },
+    exceptions: {
+      state: reviewInventoriesAvailable ? "PRESENT" : "PARTIAL",
+      reason: reviewInventoriesAvailable ? null : "EXCEPTION_REVIEW_INVENTORY_UNAVAILABLE",
+      added: addedExceptions,
+      obsolete: obsoleteExceptions,
+      clearedReviews: reviewInventoriesAvailable ? [...previousReviews].filter((key) => !currentReviews.some((entry) => exceptionReviewKey(entry) === key)) : null,
+    },
+  };
+  if (olderRun) {
+    const olderToPrevious = compareConsolidatedQualityDebt({ currentRun: previousRun, previousRun: olderRun,
+      renames: olderToPreviousRenames, renameEvidenceAvailable: olderToPreviousRenameEvidenceAvailable });
+    const olderToCurrent = compareConsolidatedQualityDebt({ currentRun, previousRun: olderRun,
+      renames: olderToCurrentRenames, renameEvidenceAvailable: olderToCurrentRenameEvidenceAvailable });
+    if (olderToPrevious.state !== "PRESENT" || olderToCurrent.state !== "PRESENT") {
+      comparison.reappeared = { state: "NOT_COMPARABLE", reason: "THIRD_CAMPAIGN_NOT_COMPATIBLE",
+        detail: `${olderToPrevious.reason ?? olderToPrevious.state}; ${olderToCurrent.reason ?? olderToCurrent.state}` };
+    } else {
+      const absentFromPrevious = new Set(olderToPrevious.findings.resolved);
+      const reappeared = [...olderToCurrent.findings.persistent, ...olderToCurrent.findings.renamed]
+        .filter((entry) => absentFromPrevious.has(entry.previous));
+      comparison.reappeared = { state: "PRESENT", reason: null, findings: reappeared.map((entry) => entry.current), count: reappeared.length,
+        older: { auditedHead: olderRun.auditedSha, runId: olderRun.runId } };
+      comparison.summary.potentiallyReappeared = reappeared.length;
+      if (canClassifyAppearances) {
+        const reappearedCurrentIds = new Set(reappeared.map((entry) => entry.current));
+        comparison.findings.new = comparison.findings.new.filter((id) => !reappearedCurrentIds.has(id));
+        comparison.summary.new = comparison.findings.new.length;
+      }
+    }
+  }
+  return comparison;
 }
 
 function unavailableComparison({ currentRun, previousRun, state, reason, detail = null, previousRunError = null }) {
@@ -281,11 +455,27 @@ function compareComparableRuns(currentRun, previousRun, currentReport) {
   };
 }
 
-export function buildQualityAuditHistoryComparison({ currentRun, previousRun = null, previousRunError = null, requested = false } = {}) {
-  if (!requested) return unavailableComparison({ currentRun, previousRun, state: "NOT_MEASURED", reason: "HISTORICAL_RUN_NOT_REQUESTED" });
-  if (previousRunError) return unavailableComparison({ currentRun, previousRun, state: "NOT_MEASURED", reason: "PREVIOUS_RUN_UNAVAILABLE", previousRunError });
-  if (!previousRun) return unavailableComparison({ currentRun, previousRun, state: "NOT_MEASURED", reason: "PREVIOUS_RUN_NOT_PROVIDED" });
+export function buildQualityAuditHistoryComparison({ currentRun, previousRun = null, previousRunError = null, olderRun = null, olderRunError = null, requested = false } = {}) {
+  const renameEvidence = (fromRun, toRun) => {
+    if (!currentRun?.root || !fromRun?.auditedSha || !toRun?.auditedSha) return { renames: new Map(), available: false };
+    try { return { renames: readQualityIdentityRenames(currentRun.root, fromRun.auditedSha, toRun.auditedSha), available: true }; }
+    catch { return { renames: new Map(), available: false }; }
+  };
+  const currentRenameEvidence = renameEvidence(previousRun, currentRun);
+  const olderPreviousRenameEvidence = renameEvidence(olderRun, previousRun);
+  const olderCurrentRenameEvidence = renameEvidence(olderRun, currentRun);
+  const debt = compareConsolidatedQualityDebt({ currentRun, previousRun,
+    renames: currentRenameEvidence.renames, renameEvidenceAvailable: currentRenameEvidence.available,
+    olderRun, olderToPreviousRenames: olderPreviousRenameEvidence.renames,
+    olderToCurrentRenames: olderCurrentRenameEvidence.renames,
+    olderToPreviousRenameEvidenceAvailable: olderPreviousRenameEvidence.available,
+    olderToCurrentRenameEvidenceAvailable: olderCurrentRenameEvidence.available });
+  if (olderRunError) debt.reappeared = { state: "NOT_MEASURED", reason: "THIRD_CAMPAIGN_UNAVAILABLE", detail: olderRunError.message ?? String(olderRunError) };
+  const withDebt = (comparison) => ({ ...comparison, debt });
+  if (!requested) return withDebt(unavailableComparison({ currentRun, previousRun, state: "NOT_MEASURED", reason: "HISTORICAL_RUN_NOT_REQUESTED" }));
+  if (previousRunError) return withDebt(unavailableComparison({ currentRun, previousRun, state: "NOT_MEASURED", reason: "PREVIOUS_RUN_UNAVAILABLE", previousRunError }));
+  if (!previousRun) return withDebt(unavailableComparison({ currentRun, previousRun, state: "NOT_MEASURED", reason: "PREVIOUS_RUN_NOT_PROVIDED" }));
   const contract = comparableContract(currentRun, previousRun);
-  if (contract.reason) return unavailableComparison({ currentRun, previousRun, state: contract.reason === "WORKTREE_LIVE_NOT_IMMUTABLE_PROOF" ? "NOT_COMPARABLE" : "NOT_MEASURED", reason: contract.reason, detail: contract.detail });
-  return compareComparableRuns(currentRun, previousRun, contract.currentReport);
+  if (contract.reason) return withDebt(unavailableComparison({ currentRun, previousRun, state: contract.reason === "WORKTREE_LIVE_NOT_IMMUTABLE_PROOF" ? "NOT_COMPARABLE" : "NOT_MEASURED", reason: contract.reason, detail: contract.detail }));
+  return withDebt(compareComparableRuns(currentRun, previousRun, contract.currentReport));
 }
