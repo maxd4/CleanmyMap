@@ -1,4 +1,4 @@
-export type CollectionQualification = "individual" | "quote_part" | null;
+type CollectionQualification = "individual" | "quote_part" | null;
 export type MobileCollectionDecision = "collective" | "personal" | "organization";
 export type MobileCollectionView = {
   sourceRevision: string; expectedRevision: number; decision: MobileCollectionDecision;

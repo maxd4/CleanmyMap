@@ -14,7 +14,7 @@ export type DistributionParticipant = {
   decisionAt?: string | null;
   origin?: "internal" | "external" | null;
 };
-export type DistributionStructure = { key: string; entryId: string; organizationId: string | null };
+type DistributionStructure = { key: string; entryId: string; organizationId: string | null };
 export type DistributionSource = {
   wasteKg: number | null;
   butts: number | null;
