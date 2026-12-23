@@ -294,6 +294,57 @@ par leur comportement observable :
 | `permissions.ts:30` | Le garde `role != null` est redondant avec `includes`, qui refuse `null` et `undefined` dans la liste de rôles. |
 | `qualification.ts:441` | Le test `publicSpace === "unknown"` est dans la branche qui exige déjà une formalité déterminative, laquelle ne peut être créée sans `public_domain`; ce cas ne peut donc pas atteindre ce test. |
 
+### Mesure ciblée des scénarios critiques — 2026-12-23
+
+Le périmètre et son fingerprint 8dffe057b9bcb1cd77246dffce46093c2783f80fff041956947d50a24f3abb3c
+sont restés identiques pendant la comparaison. Les seules entrées modifiées
+entre les deux mesures sont les tests de permissions et de qualification ; le
+code runtime et la configuration Stryker sont inchangés.
+
+| Fichier | Avant Killed / Survived / NoCoverage | Après | Score avant → après |
+| --- | ---: | ---: | ---: |
+| impact-calculators.ts | 132 / 7 / 1 | 132 / 7 / 1 | 94,96 % → 94,96 % |
+| action-update-status.ts | 13 / 0 / 0 | 13 / 0 / 0 | 100,00 % → 100,00 % |
+| qualification.ts | 24 / 35 / 1 | 60 / 0 / 0 | 40,68 % → 100,00 % |
+| permissions.ts | 95 / 15 / 0 | 103 / 7 / 0 | 86,36 % → 93,64 % |
+| **Total** | **264 / 57 / 2** | **308 / 14 / 1** | **82,24 % → 95,65 %** |
+
+Le taux de mutants tués sur l'ensemble passe de 81,73 % à 95,36 % (+13,63
+points). Aucun timeout ni erreur d'exécution n'a été observé. Les tests ajoutés
+ont éliminé 43 survivants et un NoCoverage. La qualification d'un gestionnaire
+SNCF sans nom n'était pas exercée; elle l'est maintenant avec son libellé de
+repli et son canal à confirmer. Les contrats d'exception locale et de
+nettoyage participatif vérifient maintenant leurs statuts, autorités, sources,
+portées et canaux publics.
+
+La commande conserve FAIL contre la baseline historique : le score courant
+(95,65 %) reste sous 97,32 %, et les fichiers mutés ont évolué depuis
+sourceCommit f31cf7f7aa3e67a0a89eae71b91403d416713ec8. L'échec était déjà
+présent dans la mesure avant ajout des tests (82,24 %). La baseline n'a pas été
+abaissée ni remplacée. Les rapports observés se trouvent sous
+artifacts/quality-hardening/mutation/stryker-report.json; leur provenance est
+WORKTREE_LIVE_NOT_ATTRIBUTABLE car des modifications étrangères restent dans
+le checkout. Ces résultats permettent la comparaison locale du lot mais ne
+constituent pas une attestation attribuée au SHA publié.
+
+Les 14 mutants survivants après lot sont qualifiés comme suit : sept de
+impact-calculators.ts sont équivalents selon les invariants ci-dessus. Six de
+permissions.ts le sont aussi : les deux variantes de longueur restent falsy
+pour un identifiant vide, includes refuse le rôle absent, l'absence du garde
+sur userId ne peut faire correspondre null à une chaîne, et le short-circuit
+sur userId garantit la présence d'identity. Le septième mutant remplace le
+fallback vide de normalizeUserId par un marqueur synthétique. Il ne peut
+changer un résultat que si un identifiant d'organisateur vaut exactement ce
+marqueur. Les consommateurs alimentent ces fonctions avec l'identité Clerk et
+les colonnes organizer_clerk_id (notamment attendance-registry/route.ts et
+actions/persistence/create.ts); l'équivalence est donc liée à ce contrat
+d'identité, et n'est pas affirmée pour les chaînes arbitraires du type pur.
+Aucun test n'a été ajouté pour fabriquer un identifiant correspondant au
+marqueur Stryker. Le mutant NoCoverage de impact-calculators.ts:140 reste le
+retour « none » inatteignable après validation de la mesure. Aucun survivant
+de qualification.ts ou action-update-status.ts ne reste dans les plages
+mesurées.
+
 La baseline versionnée est le seuil ratcheté issu d'une mesure identifiée ; le
 rapport JSON de la commande reste la preuve de l'exécution courante. Une baisse
 du score Stryker, une augmentation de `NoCoverage`, un timeout, une erreur

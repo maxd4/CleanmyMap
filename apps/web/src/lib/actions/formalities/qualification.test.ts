@@ -296,12 +296,47 @@ describe("action formalities qualification — existing scopes", () => {
     });
     const manager = result.formalities[0];
 
-    expect(manager.requirementStatus).toBe("recommended");
-    expect(manager.procedureKind).toBe("information_only");
-    expect(manager.competentAuthority.kind).toBe("other_manager");
-    expect(manager.recipient).toBe("Gestionnaire de la gare");
-    expect(manager.officialChannel?.kind).toBe("manager_to_confirm");
-    expect(manager.deadline).toBeNull();
+    expect(manager).toMatchObject({
+      id: "non-municipal-public-domain-manager-authorization",
+      requirementStatus: "recommended",
+      procedureKind: "information_only",
+      competentAuthority: {
+        kind: "other_manager",
+        label: "Gestionnaire du lieu — Gestionnaire de la gare",
+      },
+      recipient: "Gestionnaire de la gare",
+      source: expect.objectContaining({ id: "ville-paris-evenements-espace-public-33659" }),
+      supportingSources: [],
+      scope: expect.stringContaining("exclu du domaine municipal parisien"),
+      justification: expect.stringContaining("confirmer directement ses formalités"),
+      deadline: null,
+      officialChannel: {
+        kind: "manager_to_confirm",
+        label: "Canal à confirmer auprès du gestionnaire compétent",
+        url: null,
+      },
+      requestedInformation: ["gestionnaire exact du lieu", "règles, délai et canal propres au site"],
+      requestedDocuments: [],
+    });
+  });
+
+  it("keeps the manager-identification label and non-binding channel when the manager name is absent", () => {
+    const result = qualifyActionFormalities({
+      ...parisFacts,
+      manager: { kind: "sncf", label: null },
+      hasInstallations: true,
+    });
+
+    expect(result.formalities[0]).toMatchObject({
+      id: "non-municipal-public-domain-manager-authorization",
+      requirementStatus: "recommended",
+      competentAuthority: {
+        kind: "other_manager",
+        label: "Gestionnaire du lieu à identifier",
+      },
+      recipient: null,
+      officialChannel: { kind: "manager_to_confirm", url: null },
+    });
   });
 
   it("qualifies physical occupation for a non-municipal manager without requiring an installation", () => {
@@ -386,10 +421,18 @@ describe("action formalities qualification — existing scopes", () => {
 
     expect(result.formalities).toHaveLength(1);
     expect(result.formalities[0]).toMatchObject({
+      id: "local-customary-public-roadway-outing",
       requirementStatus: "not_required",
       procedureKind: "none",
+      competentAuthority: {
+        kind: "unknown",
+        label: "Aucune autorité de déclaration identifiée pour ce cas précis",
+      },
       recipient: null,
+      source: expect.objectContaining({ id: "service-public-manifestation-voie-publique-f21899" }),
       supportingSources: [],
+      scope: "Sortie sur la voie publique conforme aux usages locaux.",
+      justification: expect.stringContaining("ne doit pas être appliquée automatiquement à une cleanwalk"),
       deadline: null,
       officialChannel: null,
       requestedInformation: [],
@@ -443,6 +486,47 @@ describe("action formalities qualification — existing scopes", () => {
     expect(result.formalities.some((item) => item.requirementStatus === "unknown")).toBe(false);
     expect(result.formalities[0].source?.verifiedOn).toBe(FORMALITIES_RULE_VERIFIED_ON);
     expect(result.unresolvedQuestions).toEqual([]);
+
+    expect(result.formalities).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: "paris-participatory-cleaning-no-declaration",
+          requirementStatus: "not_required",
+          procedureKind: "none",
+          competentAuthority: {
+            kind: "paris_city",
+            label: "Ville de Paris — nettoyage participatif",
+          },
+          source: expect.objectContaining({ id: "ville-paris-nettoyage-participatif-15425" }),
+          supportingSources: [expect.objectContaining({ id: "ville-paris-evenements-espace-public-33659" })],
+          scope: expect.stringContaining("sans cortège ou rassemblement organisé"),
+          justification: expect.stringContaining("ne nécessite ni déclaration ni autorisation"),
+          requestedInformation: [],
+          requestedDocuments: [],
+        }),
+        expect.objectContaining({
+          id: "paris-participatory-cleaning-contact-cleanliness-service",
+          requirementStatus: "recommended",
+          procedureKind: "information_only",
+          competentAuthority: {
+            kind: "paris_city",
+            label: "Service de propreté de l'arrondissement",
+          },
+          recipient: "Service de propreté de l'arrondissement concerné",
+          source: expect.objectContaining({ id: "ville-paris-nettoyage-participatif-15425" }),
+          supportingSources: [],
+          scope: expect.stringContaining("Coordination pratique de la collecte des déchets"),
+          justification: expect.stringContaining("pas une formalité administrative obligatoire"),
+          officialChannel: {
+            kind: "official_page",
+            label: "Informations et formulaire Nettoyage participatif de Paris",
+            url: "https://www.paris.fr/pages/nettoyages-participatifs-ensemble-rendons-paris-plus-propre-15425",
+          },
+          requestedInformation: ["arrondissement et lieu du nettoyage", "date de l'opération et modalités souhaitées pour la collecte des déchets"],
+          requestedDocuments: [],
+        }),
+      ]),
+    );
   });
 
   it("does not extend the public-space exemption to an insufficiently scoped private site", () => {

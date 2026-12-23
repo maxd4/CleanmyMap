@@ -19,7 +19,39 @@ describe("action permissions", () => {
     const action = { createdByClerkId: "creator-1" };
     expect(canEditActionForm(identity, action, ["organizer-1"], ["delegate-1"])).toBe(true);
     expect(canEditActionForm(identity, action, ["organizer-1"], [])).toBe(false);
+    expect(
+      canEditActionForm(
+        { userId: "outsider-1", role: "benevole", activeRole: "benevole" },
+        action,
+        ["organizer-1"],
+        ["delegate-1"],
+      ),
+    ).toBe(false);
     expect(canManageAction(identity, action, ["organizer-1"])).toBe(false);
+    expect(canEditActionForm(undefined, action, [], [])).toBe(false);
+    expect(canManageActionFormEditors(undefined, action, [])).toBe(false);
+  });
+
+  it("allows any coorganizer to edit the form without granting outsiders access", () => {
+    const action = { createdByClerkId: "creator-1" };
+    const organizers = ["primary-1", "coorganizer-1"];
+
+    expect(
+      canEditActionForm(
+        { userId: "coorganizer-1", role: "benevole", activeRole: "benevole" },
+        action,
+        organizers,
+        [],
+      ),
+    ).toBe(true);
+    expect(
+      canEditActionForm(
+        { userId: "outsider-1", role: "benevole", activeRole: "benevole" },
+        action,
+        organizers,
+        [],
+      ),
+    ).toBe(false);
   });
 
   it("limits privilege grants to the creator, any coorganizer and active admin/max", () => {
@@ -265,6 +297,13 @@ describe("action permissions", () => {
         { userId: undefined as never, role: "benevole", activeRole: "benevole" },
         { createdByClerkId: "" },
         [""],
+      ),
+    ).toBe(false);
+    expect(
+      canManageActionByRelation(
+        { userId: " " },
+        { createdByClerkId: " " },
+        [" "],
       ),
     ).toBe(false);
     expect(
