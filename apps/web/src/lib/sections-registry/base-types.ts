@@ -12,9 +12,9 @@ export type RubriqueCategory = {
   label: LocalizedText;
 };
 
-export type RubriqueAvailability = "available" | "hidden";
-export type RubriqueKind = DomainRubriqueKind;
-export type RubriqueImplementation = "finalized" | "pending";
+type RubriqueAvailability = "available" | "hidden";
+type RubriqueKind = DomainRubriqueKind;
+type RubriqueImplementation = "finalized" | "pending";
 type RubriqueAnonymousPresentation = "visible" | "blur" | "disabled";
 
 type RubriqueDefinitionBase = {

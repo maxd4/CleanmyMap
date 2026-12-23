@@ -1,7 +1,6 @@
 import type { ActionOrganizationalRelations } from "../preparation-contract";
 
 export const PRIMARY_ACTION_STRUCTURE_KEY = "00000000-0000-4000-8000-000000000001";
-export const INDEPENDENT_ACTION_STRUCTURE_KEY = "00000000-0000-4000-8000-000000000002";
 
 export type CollectionStructure = {
   key: string;

@@ -5,7 +5,7 @@ import * as safePathTools from "./safe-paths.mjs";
 const assertSafeDirectoryRoot = safePathTools.assertSafeDirectoryRoot ?? safePathTools.default?.assertSafeDirectoryRoot;
 const resolvePathWithinRoot = safePathTools.resolvePathWithinRoot ?? safePathTools.default?.resolvePathWithinRoot;
 
-export const CANONICAL_REFERENCE_SOURCES = Object.freeze([
+const CANONICAL_REFERENCE_SOURCES = Object.freeze([
   "documentation/operations/audits/validation-transverse-interactions-2026-08-29.md",
   "documentation/operations/audits/browser-anomalies/anomalies.json",
 ]);

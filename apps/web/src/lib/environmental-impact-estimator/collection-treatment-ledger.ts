@@ -2,8 +2,8 @@ import type { Input, Position } from "./ai-cleanwalk-goal-solver-v2";
 import { collectionDisposalFactor, projectResidualImpact } from "./collection-residual-impact";
 import { RESIDUAL_FLOW_ID } from "./collection-residual-composition";
 
-export const TREATMENT_LEDGER_VERSION = "collection-treatment-ledger-2026.12-v1";
-export const COLLECTION_CLIMATE_BALANCE_VERSION = "collection-climate-balance-2026.12-v1";
+const TREATMENT_LEDGER_VERSION = "collection-treatment-ledger-2026.12-v1";
+const COLLECTION_CLIMATE_BALANCE_VERSION = "collection-climate-balance-2026.12-v1";
 type DisposalRoute = "INCINERATION" | "LANDFILL" | "UNKNOWN";
 export type CollectionClimateScenario = {
   /** Hypothetical route of pre-admission rejects, separate from explicit residual routes. */

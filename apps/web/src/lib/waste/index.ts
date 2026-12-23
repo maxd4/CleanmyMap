@@ -15,7 +15,6 @@ export {
   ACTION_MEASUREMENT_MAX_KG,
   ACTION_WASTE_MASS_RESOLUTION_KG,
   compareWasteCharacterizationToTotal,
-  compareWasteBreakdownToTotal,
 } from "./measurement";
 export type {
   ActionWasteMeasurementMethod,

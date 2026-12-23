@@ -15,7 +15,7 @@ export type AiAcceleratorProfile = Readonly<{
 }>;
 
 /** Physical capacity only: profiles never provide or transfer energy coefficients. */
-export const AI_ACCELERATOR_PROFILES: readonly AiAcceleratorProfile[] = [
+const AI_ACCELERATOR_PROFILES: readonly AiAcceleratorProfile[] = [
   { id: "nvidia-a100-40gb", name: "NVIDIA A100 40 GB", version: "A100 40GB PCIe/SXM", reviewedOn: "2026-12-13", memoryBytesPerAccelerator: 40_000_000_000, memoryKind: "HBM", memoryUnit: "decimal_GB", source: "https://www.nvidia.com/en-us/data-center/a100/", confidence: "HIGH", domain: "Physical GPU memory capacity", limitations: ["40 GB is physical memory; usable capacity is lower after runtime allocations.", "A model-fit check also needs device count, weight precision, KV precision, batch and context."] },
   { id: "nvidia-a100-80gb", name: "NVIDIA A100 80 GB", version: "A100 80GB PCIe/SXM", reviewedOn: "2026-12-13", memoryBytesPerAccelerator: 80_000_000_000, memoryKind: "HBM", memoryUnit: "decimal_GB", source: "https://www.nvidia.com/en-us/data-center/a100/", confidence: "HIGH", domain: "Physical GPU memory capacity", limitations: ["40 GB is a separate SKU and is not interchangeable.", "Physical memory is not all available to model weights or KV cache."] },
   { id: "nvidia-h100-80gb", name: "NVIDIA H100 80 GB", version: "H100 SXM 80GB", reviewedOn: "2026-12-13", memoryBytesPerAccelerator: 80_000_000_000, memoryKind: "HBM", memoryUnit: "decimal_GB", source: "https://docs.nvidia.com/reference-architectures/hgx-ai-factory-h100-h200-b200/components", confidence: "HIGH", domain: "Physical GPU memory capacity", limitations: ["SXM profile; other H100 form factors are separate SKUs.", "Does not establish a deployed server, GPU count or available memory."] },

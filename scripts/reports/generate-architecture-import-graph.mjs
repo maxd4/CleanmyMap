@@ -248,7 +248,7 @@ function moduleSpecifierText(node) {
   return node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier) ? node.moduleSpecifier.text : null;
 }
 
-export function parseImports(filePath, source) {
+function parseImports(filePath, source) {
   const scriptKind = filePath.endsWith(".tsx") || filePath.endsWith(".jsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const sourceFile = ts.createSourceFile(filePath, source, ts.ScriptTarget.Latest, true, scriptKind);
   const imports = [];

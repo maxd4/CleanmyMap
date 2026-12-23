@@ -29,7 +29,7 @@ export const tariffSnapshot = Object.freeze({
 
 // Published limits apply to individual requests. Context here is a uniform
 // sequence assumption, not an observed maximum. Architecture remains hypothetical.
-export const modelLimits = Object.freeze({
+const modelLimits = Object.freeze({
   "gpt-6-luna": { context: 1050000, output: 128000, source: "https://developers.openai.com/api/docs/models/gpt-6-luna" },
   "gpt-5.4-mini": { context: 400000, output: 128000, source: "https://developers.openai.com/api/docs/models/gpt-5.4-mini" },
   "gemini-3.8-flash": { context: 1048576, output: 65536, source: "https://aistudio.google.com/docs/models/gemini-3.8-flash" },

@@ -3,7 +3,6 @@ import { TERRITORIAL_WASTE_REFERENCES } from "./collection-territorial-reference
 import { RESIDUAL_FLOW_ID, type ResidualWasteDestination } from "./collection-residual-composition";
 import type { Position } from "./ai-cleanwalk-goal-solver-v2";
 
-export const RESIDUAL_IMPACT_VERSION = "residual-impact-2026.12-v1";
 const VERSION = "2026.12-v1";
 export const SYCTOM_ENERGY_REFERENCE = {
   year: 2024, incineratedTonnes: 1710753, soldSteamMwh: 2425517, soldElectricityMwh: 155251,

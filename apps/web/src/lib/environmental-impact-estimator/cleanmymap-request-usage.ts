@@ -1,6 +1,6 @@
 import { assessReferenceBatchMemory, CACHE_ENERGY_REFERENCE, estimateCacheGpuEnergy, projectCacheEnergy, resolveKvPrecisionBits, type CacheGpuEstimate, type CacheHybridComponents, type HybridArchitecture, type HybridAttentionMechanism, type HybridModelParameters, type ReferenceMemoryFit } from "./cleanmymap-cache-energy";
 import { tokenCount, type TokenSplit } from "./cleanmymap-token-split";
-import { findAiAcceleratorProfile, findAiModel, findAiModelArchitectureReference, listAiModelSelections } from "./model-catalog";
+import { findAiAcceleratorProfile, findAiModel, findAiModelArchitectureReference } from "./model-catalog";
 
 export type PhysicalInferenceRecord = Readonly<{
   inferenceId: string;
@@ -75,7 +75,7 @@ const optionalPositiveInteger = (value: unknown, error: string): number | null =
 };
 
 /** Use only exact scalar architecture evidence already present in the model catalogue. */
-export function resolveHybridModelParameters(modelName: string | null): HybridModelParameters | null {
+function resolveHybridModelParameters(modelName: string | null): HybridModelParameters | null {
   if (!modelName) return null;
   const model = findAiModel(modelName);
   const active = model?.architecture.activeParametersBillion;
@@ -253,11 +253,6 @@ function importContradictsCanonicalGeometry(record: PhysicalInferenceRecord): bo
   const canonical = canonicalHybridGeometry(record.model);
   return canonical !== null && (canonical.version === null || canonical.version === record.modelVersion)
     && importedContradictsCanonical(record.architecture, canonical.architecture);
-}
-
-export function listHybridModelOptions(): readonly { id: string; name: string }[] {
-  return listAiModelSelections().filter((model) => resolveHybridModelConfiguration(model.id, model.version) !== null)
-    .map(({ id, name }) => ({ id, name }));
 }
 
 function assessHardwareCapacity(record: PhysicalInferenceRecord) {

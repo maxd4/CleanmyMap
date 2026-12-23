@@ -10,7 +10,7 @@ export const RESIDUAL_COMPOSITION_REFERENCE = {
 } as const;
 
 export const RESIDUAL_FLOW_ID = "mixed-residual-extra";
-export const RESIDUAL_DESTINATIONS = ["NO_RECYCLING_CREDIT", "UNKNOWN", "INCINERATION_WITH_RECOVERY", "INCINERATION_NO_RECOVERY", "LANDFILL"] as const;
+const RESIDUAL_DESTINATIONS = ["NO_RECYCLING_CREDIT", "UNKNOWN", "INCINERATION_WITH_RECOVERY", "INCINERATION_NO_RECOVERY", "LANDFILL"] as const;
 export type ResidualWasteDestination = typeof RESIDUAL_DESTINATIONS[number];
 
 export function residualShareFromAdditionalPercent(percent: number | null): number | null {

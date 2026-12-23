@@ -1,6 +1,5 @@
 /** Contextual mass statistics only. Never imported by the V2 calculation engine
  * or used as default routing, treatment or incorporation probabilities. */
-export const TERRITORIAL_WASTE_REFERENCE_VERSION = "territorial-waste-2026.12-v1";
 const PARIS = "https://cdn.paris.fr/paris/2025/12/22/rpqs-dechets-2024-03-10-25-bd-qHlT.pdf";
 const MODECOM = "https://obdec-normandie.org/sites/obdec/files/2026-01/ADEME-MODECOM-2024-caracterisation-dechet-synthese.pdf";
 const INSEE = "https://www.insee.fr/fr/statistiques/2658597";

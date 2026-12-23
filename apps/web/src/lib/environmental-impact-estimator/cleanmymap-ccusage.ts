@@ -2,7 +2,6 @@ import { sumTokenSplits, tokenCount, tokenTotal, type TokenSplit } from "./clean
 
 export const CCUSAGE_AGENTS = ["all", "codex", "claude", "gemini", "antigravity", "opencode", "copilot", "kimi", "qwen", "amp", "droid", "codebuff", "cline", "hermes", "pi", "goose", "openclaw", "kilo", "grok", "zcode", "dsh"] as const;
 export type CcusageAgent = typeof CCUSAGE_AGENTS[number];
-export const CCUSAGE_SOURCE = "https://ccusage.com/guide/json-output";
 export const CCUSAGE_VALIDATED_VERSION = "20.1.3";
 export const CCUSAGE_MAX_BYTES = 10_000_000;
 export function ccusageDataDirectoryVariable(agent: CcusageAgent): string | null {

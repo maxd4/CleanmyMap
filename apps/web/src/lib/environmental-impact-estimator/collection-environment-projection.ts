@@ -10,7 +10,7 @@ import { materialFactor } from "./collection-material-factors";
 import { COLLECTION_ASSUMPTIONS, type ScenarioLevel } from "./collection-scenario-parameters";
 import { TERRITORIAL_WASTE_REFERENCES } from "./collection-territorial-references";
 
-export const COLLECTION_RESULT_VERSION = "collection-result-2026.12-v1";
+const COLLECTION_RESULT_VERSION = "collection-result-2026.12-v1";
 
 /** Fractions refer to the same material and collection context as the input. */
 export type CollectionFractionEvidence = {

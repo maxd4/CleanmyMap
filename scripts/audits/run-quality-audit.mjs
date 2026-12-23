@@ -108,7 +108,6 @@ export function parseAuditScope(argv = process.argv.slice(2), mode = null) {
   return normalizeQualityScope(rawScope);
 }
 
-export { parseScopeIntegrityOptions };
 
 export function parseCoverageDuplicationOptions(argv = process.argv.slice(2)) {
   const { files, hasExplicitFiles, baseRef } = parseExplicitFileOptions(argv);

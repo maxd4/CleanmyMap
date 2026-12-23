@@ -29,7 +29,7 @@ export const CANDIDATE_FAMILIES = Object.freeze({
   SUPABASE_INSPECTION: "supabase-inspection",
 });
 
-export const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 export const RAW_RETENTION_MS = 7 * DAY_MS;
 export const DIAGNOSTIC_RETENTION_MS = ARTIFACT_FAMILY_POLICIES.ci.typeRules.diagnostics.retentionDays * DAY_MS;
 export const DIAGNOSTIC_MAX_RUNS_PER_TYPE = ARTIFACT_FAMILY_POLICIES.ci.typeRules.diagnostics.maximumRuns;

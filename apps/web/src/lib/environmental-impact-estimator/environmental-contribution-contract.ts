@@ -10,7 +10,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v => {
 const text = z.string().trim().min(1).max(200);
 const count = z.number().finite().nonnegative().max(1e9);
 const currencies = new Set(Intl.supportedValuesOf("currency"));
-export const contributionCurrency = z.string().regex(/^[A-Z]{3}$/).refine(v => currencies.has(v));
+const contributionCurrency = z.string().regex(/^[A-Z]{3}$/).refine(v => currencies.has(v));
 export function currencyScale(currency: string) {
   if (!contributionCurrency.safeParse(currency).success) throw Error("Unsupported currency");
   const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
