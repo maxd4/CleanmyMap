@@ -866,6 +866,11 @@ producteur ou preuve incomplète n'est jamais comptée comme résolution. Les
 apparitions peuvent être dites réapparues uniquement avec trois campagnes
 compatibles; sans troisième run, leur état reste `NOT_MEASURED`.
 
+Les anciens findings sans `defectId` sont rapprochés avec la même identité
+native reconstructible que celle employée pour l’appariement. Leur identifiant
+historique reste conservé dans les données du finding. Une collision ou une
+correspondance ambiguë reste signalée sans appariement automatique.
+
 Les exceptions ajoutées sont issues du changement de qualification d'un finding
 apparié ou nouvellement observé vers une justification explicite. Les
 exceptions devenues obsolètes ne sont signalées que par les réexamens explicites

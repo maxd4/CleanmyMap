@@ -1,5 +1,5 @@
 import { compareLexical } from "./quality-index-primitives.mjs";
-import { compareQualityIdentities, readQualityIdentityRenames } from "../audits/quality-finding-identity.mjs";
+import { compareQualityIdentities, readQualityIdentityRenames, reportFindingIdentity } from "../audits/quality-finding-identity.mjs";
 
 const HISTORY_COMPARISON_SCHEMA_VERSION = 1;
 
@@ -140,8 +140,8 @@ export function compareConsolidatedQualityDebt({ currentRun, previousRun, rename
 
   const result = compareQualityIdentities(previous.report.findings, current.report.findings, renames);
   const canClassifyAppearances = renameEvidenceAvailable === true;
-  const oldById = new Map(previous.report.findings.map((finding) => [finding.defectId ?? finding.id, finding]));
-  const currentById = new Map(current.report.findings.map((finding) => [finding.defectId ?? finding.id, finding]));
+  const oldById = new Map(previous.report.findings.map((finding) => [reportFindingIdentity(finding), finding]));
+  const currentById = new Map(current.report.findings.map((finding) => [reportFindingIdentity(finding), finding]));
   const addedExceptions = [];
   for (const match of [...result.matched, ...result.added.map((id) => ({ previous: null, current: id }))]) {
     const before = match.previous ? oldById.get(match.previous) : null;

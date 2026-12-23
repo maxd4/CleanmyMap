@@ -139,14 +139,15 @@ test("une troisième campagne compatible distingue une réapparition d'un findin
 });
 
 test("les renames Git prouvés gardent l'identité native et les répétitions ambiguës restent qualifiées", () => {
-  const oldFinding = normalizeQualityFinding({ file: "src/old.ts", type: "exports", name: "legacy" }, "dead-code", ["src/old.ts"]);
-  const movedFinding = normalizeQualityFinding({ file: "src/new.ts", type: "exports", name: "legacy" }, "dead-code", ["src/new.ts"]);
+  const oldFinding = { ...normalizeQualityFinding({ file: "src/old.ts", type: "exports", name: "legacy" }, "dead-code", ["src/old.ts"]), disposition: "JUSTIFIED", justificationRef: "registry:dead-code#legacy" };
+  const movedFinding = { ...normalizeQualityFinding({ file: "src/new.ts", type: "exports", name: "legacy" }, "dead-code", ["src/new.ts"]), disposition: "JUSTIFIED", justificationRef: "registry:dead-code#legacy" };
   const previous = debtRun({ sha: previousSha, runId: "old", findings: [oldFinding] });
   const current = debtRun({ sha: currentSha, runId: "new", findings: [movedFinding] });
   const renamed = compareConsolidatedQualityDebt({ currentRun: current, previousRun: previous, renames: new Map([["src/old.ts", "src/new.ts"]]), renameEvidenceAvailable: true });
   assert.equal(renamed.summary.renamed, 1);
   assert.equal(renamed.summary.new, 0);
   assert.equal(renamed.summary.resolved, 0);
+  assert.deepEqual(renamed.exceptions.added, []);
 
   const duplicate = compareConsolidatedQualityDebt({
     currentRun: debtRun({ sha: currentSha, runId: "new", findings: [movedFinding, movedFinding] }),
@@ -174,6 +175,54 @@ test("signale les exceptions ajoutées et les réexamens obsolètes sans les com
   assert.equal(comparison.exceptions.added.length, 1);
   assert.deepEqual(comparison.exceptions.obsolete, [{ producer: "dead-code", status: "STALE", identity: "old-exception" }]);
   assert.equal(comparison.summary.resolved, 0);
+});
+
+test("conserve une exception historique quand l’ancien finding n’avait pas encore de defectId natif", () => {
+  const native = normalizeQualityFinding({ file: "src/legacy.ts", type: "exports", name: "legacy" }, "dead-code", ["src/legacy.ts"]);
+  const historical = {
+    ...native,
+    id: "legacy-report-id",
+    disposition: "JUSTIFIED",
+    justificationRef: "registry:dead-code#historical-legacy",
+  };
+  delete historical.defectId;
+  const equivalent = {
+    ...native,
+    disposition: "JUSTIFIED",
+    justificationRef: "registry:dead-code#historical-legacy",
+  };
+
+  const comparison = compareConsolidatedQualityDebt({
+    previousRun: debtRun({ sha: previousSha, runId: "old", findings: [historical] }),
+    currentRun: debtRun({ sha: currentSha, runId: "new", findings: [equivalent] }),
+    renameEvidenceAvailable: true,
+  });
+
+  assert.deepEqual(comparison.summary, { new: 0, persistent: 1, resolved: 0, renamed: 0, ambiguous: 0, potentiallyReappeared: null });
+  assert.deepEqual(comparison.exceptions.added, []);
+  assert.deepEqual(comparison.exceptions.obsolete, []);
+});
+
+test("compte une justification réellement nouvelle et laisse les collisions ambiguës non rapprochées", () => {
+  const native = normalizeQualityFinding({ file: "src/legacy.ts", type: "exports", name: "legacy" }, "dead-code", ["src/legacy.ts"]);
+  const historical = { ...native, disposition: "JUSTIFIED", justificationRef: "registry:dead-code#legacy" };
+  const newNative = normalizeQualityFinding({ file: "src/new.ts", type: "exports", name: "new" }, "dead-code", ["src/new.ts"]);
+  const newlyJustified = { ...newNative, disposition: "JUSTIFIED", justificationRef: "registry:dead-code#new" };
+  const comparison = compareConsolidatedQualityDebt({
+    previousRun: debtRun({ sha: previousSha, runId: "old", findings: [historical] }),
+    currentRun: debtRun({ sha: currentSha, runId: "new", findings: [historical, newlyJustified] }),
+    renameEvidenceAvailable: true,
+  });
+  assert.equal(comparison.exceptions.added.length, 1);
+  assert.equal(comparison.exceptions.added[0].justificationRef, "registry:dead-code#new");
+
+  const collision = compareConsolidatedQualityDebt({
+    previousRun: debtRun({ sha: previousSha, runId: "old", findings: [historical] }),
+    currentRun: debtRun({ sha: currentSha, runId: "new", findings: [historical, { ...historical, id: "collision-copy" }] }),
+    renameEvidenceAvailable: true,
+  });
+  assert.equal(collision.summary.ambiguous, 1);
+  assert.deepEqual(collision.exceptions.added, []);
 });
 
 test("la CLI offline transmet le troisième run historique et exige ses deux identités", async () => {

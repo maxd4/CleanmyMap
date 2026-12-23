@@ -77,7 +77,7 @@ export function readQualityIdentityRenames(root, baseSha, candidateSha) {
   return new Map(parseQualityNameStatus(output).filter((entry) => entry.kind === "RENAMED").map((entry) => [entry.from, entry.file]));
 }
 
-function reportFindingIdentity(finding) {
+export function reportFindingIdentity(finding) {
   if (present(finding.defectId)) return finding.defectId;
   const producer = finding.provenance?.[0]?.originProducer ?? finding.provenance?.[0]?.producer ?? finding.sources?.[0];
   if (producer && finding.finding) {
