@@ -1,7 +1,7 @@
 import { CURRENT_INTERSTRUCTURE_COOPERATION } from "@/lib/gamification/progression/current-milestones";
 
 export const ENVIRONMENTAL_GOAL_STEPS = [25, 50, 75, 100] as const;
-export type GoalMetric = "wasteKg" | "butts";
+type GoalMetric = "wasteKg" | "butts";
 export type GoalQuantities = Partial<Record<GoalMetric, number | null>>;
 
 /** Contextual progress is rebuilt from current allocations, including after revocation. */
