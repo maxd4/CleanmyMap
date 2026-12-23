@@ -76,11 +76,23 @@ describe("empreinte IA: frontières énergétiques et facteur régional opt-in",
     expect(updated.physicalTotals.operationalKgCo2e).toBeCloseTo(0.0069, 8);
   });
 
-  it("does not calculate carbon for an unknown region, and reports partial water rather than zero", () => {
+  it("sums declared direct WUE and sourced French indirect water", () => {
+    const france = estimatePersonalAiFootprint({ textUsage: { totalTokens: 1_000_000 }, region: "FR", datacenterWue: 0.4 });
+    const { directWaterLiters, indirectWaterLiters, totalWaterLiters } = france.physicalTotals;
+    expect(directWaterLiters).toBeGreaterThan(0);
+    expect(indirectWaterLiters).toBeGreaterThan(0);
+    if (directWaterLiters === null || indirectWaterLiters === null || totalWaterLiters === null) {
+      throw new Error("Les composantes hydriques françaises attendues doivent être calculables.");
+    }
+    expect(totalWaterLiters).toBeCloseTo(directWaterLiters + indirectWaterLiters, 6);
+  });
+
+  it("keeps total water unavailable when the regional indirect factor is missing", () => {
     const unknown = estimatePersonalAiFootprint({ textUsage: { totalTokens: 1_000_000 }, region: "UNKNOWN" });
-    const directOnly = estimatePersonalAiFootprint({ textUsage: { totalTokens: 1_000_000 }, region: "FR", datacenterWue: 0.4 });
+    const unavailableIndirect = estimatePersonalAiFootprint({ textUsage: { totalTokens: 1_000_000 }, region: "UNKNOWN", datacenterWue: 0.4 });
     expect(unknown.physicalTotals.operationalKgCo2e).toBeNull();
-    expect(directOnly.physicalTotals.directWaterLiters).toBeGreaterThan(0);
-    expect(directOnly.physicalTotals.totalWaterLiters).toBeNull();
+    expect(unavailableIndirect.physicalTotals.directWaterLiters).toBeGreaterThan(0);
+    expect(unavailableIndirect.physicalTotals.indirectWaterLiters).toBeNull();
+    expect(unavailableIndirect.physicalTotals.totalWaterLiters).toBeNull();
   });
 });
