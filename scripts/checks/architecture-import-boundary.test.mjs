@@ -65,6 +65,19 @@ test("server app routes and pages remain application entrypoints", () => {
   }
 });
 
+test("server components remain application entrypoints while client components are UI", () => {
+  const graph = fixtureGraph();
+  const serverComponent = graph.nodes.find((candidate) => candidate.path.endsWith("components/server-component.tsx"));
+  const clientComponent = graph.nodes.find((candidate) => candidate.path.endsWith("components/inverted.ts"));
+  const serverImport = edge(graph, "components/server-component.tsx", "lib/supabase/adapter.ts");
+  const clientImport = edge(graph, "components/inverted.ts", "lib/supabase/adapter.ts");
+
+  assert.equal(serverComponent?.layer, "application");
+  assert.equal(serverImport?.uiToInfrastructure, false);
+  assert.equal(clientComponent?.layer, "ui");
+  assert.equal(clientImport?.uiToInfrastructure, true);
+});
+
 test("a client app entrypoint is ui and detects an unauthorized infrastructure import", () => {
   const graph = fixtureGraph();
   const node = graph.nodes.find((candidate) => candidate.path.endsWith("app/client-page.tsx"));

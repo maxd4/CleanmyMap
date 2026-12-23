@@ -200,7 +200,12 @@ function classifyLayer(surface, filePath, root = repositoryRoot, sourceText = ""
     // Next route/page entrypoints execute on the server boundary unless the
     // module explicitly opts into the client boundary with "use client".
     if (first === "app") return hasUseClientDirective(sourceText, filePath) ? "ui" : "application";
-    if (["components", "hooks"].includes(first)) return "ui";
+    // Components are server components unless they explicitly opt into the
+    // client boundary. Their runtime imports (including authentication and
+    // data access) execute on the server; client reachability is propagated
+    // separately below. Hooks remain UI-owned entrypoints by convention.
+    if (first === "components") return hasUseClientDirective(sourceText, filePath) ? "ui" : "application";
+    if (first === "hooks") return "ui";
     if (first === "lib" && ["actions", "account", "admin", "chat", "community", "dashboard", "funding", "gamification", "missions", "notifications", "pilotage", "route", "spogomi", "spots"].includes(second)) return "application";
     if (first === "lib" && ["auth", "backpressure", "botid", "browser", "github", "http", "logging", "maps", "media", "observability", "persistence", "posthog", "rate-limit", "security", "storage", "supabase"].includes(second)) return "infrastructure";
     if (first === "lib" && ["domain", "contracts", "data", "geo", "impact", "learning", "reports", "sections-registry", "validation", "waste"].includes(second)) return "domain";
