@@ -28,6 +28,7 @@ test("forwards options and lets an explicit ref replace the default", () => {
   assert.deepEqual(command.slice(1), ["--ref=abc", "--require-current"]);
   assert.deepEqual(resolveAuditCommand("vercel", "api-routes").slice(1), ["list-api-routes"]);
   assert.deepEqual(resolveAuditCommand("vercel", "quota").slice(1), ["--report-only"]);
+  assert.deepEqual(resolveAuditCommand("vercel", "k6-uptime").slice(1), []);
   assert.equal(resolveAuditCommand("repository", "missing"), null);
 });
 

@@ -41,6 +41,14 @@ function canonicalInputs(name, args) {
   const family = name.slice("audit:".length);
   files.push(...(familyReferences[family] ?? []));
   if (family === "vercel" && args.includes("quota")) files.push("scripts/audits/vercel-quota-audit-baseline.json");
+  if (family === "vercel" && args.includes("k6-uptime")) files.push(
+    "scripts/performance/run-k6-uptime.mjs",
+    "scripts/performance/k6-uptime.js",
+    "apps/web/src/app/api/uptime/route.ts",
+    "apps/web/src/lib/rate-limit/middleware.ts",
+    "documentation/development/TESTING.md",
+    "documentation/operations/platform-cost-governance.md",
+  );
   if (name === "audit:supabase-migration-trees") files.push(...familyReferences.supabase);
   if (name === "audit:gitnexus" || name === "audit:gitnexus:cycles") files.push("documentation/architecture/system-overview.md");
   if (name === "audit:quality") {

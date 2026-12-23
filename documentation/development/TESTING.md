@@ -486,6 +486,45 @@ que plusieurs exécutions sans changement n'établissent pas une stabilité et u
 coût utiles ; ne pas généraliser ses baselines aux pages dynamiques ou aux
 gates de publication sur la seule base de son existence.
 
+### Mesure HTTP locale avec k6
+
+Le contrôle `npm run audit:vercel -- k6-uptime` complète ces mesures navigateur par une observation
+HTTP bornée de `GET /api/uptime`. Il envoie 20 requêtes avec un seul VU, une
+durée maximale de 30 secondes et un timeout de requête de 5 secondes. Le
+runner n'accepte qu'une origine HTTP `localhost`, `127.0.0.1` ou `[::1]`, sans
+chemin, identifiants ni paramètres ; l'opt-in `CMM_K6_LOCAL_RUN=1` est
+obligatoire. Il lance uniquement `k6 run` sur le script versionné, sans shell,
+et ne démarre pas de serveur.
+
+Prérequis : [k6 installé localement](https://grafana.com/docs/k6/latest/set-up/install-k6/)
+et application de développement déjà lancée sur le port choisi. Depuis PowerShell :
+
+```powershell
+$env:CMM_K6_BASE_URL = 'http://localhost:3000'
+$env:CMM_K6_LOCAL_RUN = '1'
+npm run audit:vercel -- k6-uptime
+```
+
+Le résumé k6 rapporte la médiane, p50, p95, p99, débit, requêtes et erreurs.
+Les seuls seuils bloquants sont les contrats observés de la route : réponse
+HTTP 200, forme de réponse et cache `s-maxage=120` /
+`stale-while-revalidate=300`, sans erreur ni violation. L'endpoint est exclu
+du rate limiting dans `apps/web/src/lib/rate-limit/middleware.ts` ; ce probe
+ne teste donc pas une saturation ni un 429. Aucun budget de latence p50/p95/p99
+n'étant défini pour cette route, ces percentiles restent descriptifs et ne
+constituent pas un SLO ou une baseline de performance.
+
+L'opération est déclarée dans `audit:vercel` afin que ses sorties suivent le
+dispatcher et l'export canonique des audits. Elle reste volontaire et locale ;
+aucun job CI ne lance k6.
+
+Les routes cartographiques, statistiques, actions et rapports ne sont pas
+chargées par k6 dans ce périmètre : elles peuvent atteindre Supabase, dépendre
+d'identités ou consommer des quotas. Une extension demande un environnement de
+test autorisé, des données isolées et un seuil documenté à partir d'un contrat
+ou d'une référence comparable. Ce probe local n'est pas branché à la CI et ne
+constitue pas une mesure de charge de production.
+
 Mesure initiale du pilote : 30 régions capturées ; deux comparaisons complètes
 sans mise à jour ont réussi en environ 60 s et 53 s (13 réussites et la sonde
 mobile non répétée à chaque projet). La sonde desktop a bien refusé la bordure

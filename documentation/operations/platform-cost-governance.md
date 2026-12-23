@@ -274,6 +274,16 @@ Si les données de facturation ou les logs sont indisponibles, conserver un
 **verdict de coût non mesuré**. Des tests montrant zéro requête facultative
 avant clic démontrent un déclenchement maîtrisé, **pas** un montant économisé.
 
+Le probe k6 local défini dans [la stratégie de tests](../development/TESTING.md#mesure-http-locale-avec-k6)
+observe uniquement `/api/uptime`, route sans mutation ni accès Supabase et
+exemptée de rate limiting. Son profil est fixe (20 requêtes, 1 VU, 30 s maximum)
+et sert à comparer des mesures locales répétées. Les contrats de statut, payload
+et cache peuvent être des seuils ; aucune latence cible n'est documentée pour
+cette route, donc ses p50/p95/p99 ne sont pas des gates. Un test de charge d'une
+route métier exige d'abord un environnement autorisé et isolé, puis une
+référence de latence et de débit adaptée à son budget de ressources. Les
+contrôles structurels Vercel restent séparés de ces mesures runtime.
+
 ## 4. Soutenabilité préventive des offres gratuites
 
 CleanMyMap doit pouvoir rester sur les offres gratuites de Vercel, Supabase et

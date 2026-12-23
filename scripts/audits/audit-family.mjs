@@ -17,6 +17,7 @@ export const AUDIT_FAMILIES = Object.freeze({
     ...Object.fromEntries(["api-routes", "dynamic-pages", "force-dynamic", "revalidate-zero", "no-store", "cookies", "headers", "auth", "heavy-imports", "polling", "external-fetches"].map((name) => [name, surface(name)])),
     quota: ["scripts/audits/audit-vercel-quota.mjs", "--report-only"],
     ci: ["scripts/audits/audit-vercel-ci.mjs"],
+    "k6-uptime": ["scripts/performance/run-k6-uptime.mjs"],
   },
   supabase: {
     quota: ["apps/web/scripts/supabase-quota-audit.mjs"],
