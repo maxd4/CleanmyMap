@@ -2,24 +2,24 @@ import type { ContentValidationRecord } from "@/lib/content/content-validation";
 import type { LocalizedText, PolicyDate } from "./environmental-policy-registry";
 
 export type PresidentialElectionYear = 2012 | 2017 | 2022 | 2027;
-export type PresidentialCandidateStatus = "official" | "not_published";
+type PresidentialCandidateStatus = "official" | "not_published";
 export type PresidentialCandidateDocumentationStatus = "not_collected" | "draft" | "reviewed_no_measure_identified" | "source_insufficient" | "validated";
 export type PresidentialCommitmentDocumentationStatus = "not_collected" | "no_measure_identified_after_review" | "not_quantified" | "deadline_unspecified" | "source_insufficient" | "draft" | "validated";
 export type PresidentialSourceType = "SOURCE_PRIMAIRE_OFFICIELLE" | "SOURCE_PRIMAIRE_ARCHIVEE" | "PRIMARY_ARCHIVED" | "PRIMARY_PARTY_PROGRAM" | "DISCOURS_OFFICIEL" | "SOURCE_SECONDAIRE" | "EN_ATTENTE_DE_PREUVE";
-export type PresidentialSourceStatus = "verified" | "needs_review" | "insufficient" | "missing";
-export type PresidentialDocumentNature = "candidate_list" | "election_result" | "programme" | "profession_de_foi" | "speech" | "proposal" | "secondary_summary" | "unknown";
-export type PresidentialHistoryAction = "first_collected" | "substantive_amendment" | "withdrawn" | "rechecked";
+type PresidentialSourceStatus = "verified" | "needs_review" | "insufficient" | "missing";
+type PresidentialDocumentNature = "candidate_list" | "election_result" | "programme" | "profession_de_foi" | "speech" | "proposal" | "secondary_summary" | "unknown";
+type PresidentialHistoryAction = "first_collected" | "substantive_amendment" | "withdrawn" | "rechecked";
 export type PresidentialCommitmentFollowUpStatus = "realized" | "partially_realized" | "in_progress" | "modified" | "abandoned" | "not_documented";
 export type PresidentialPolicyIdentityStatus = "confirmed" | "not_confirmed" | "not_applicable";
 export type PresidentialFinancialInstrument = "investment" | "spending_reduction" | "tax_revenue" | "other";
-export type PresidentialFinancialStatus = "announced" | "voted" | "executed";
-export type PresidentialFinancialCadence = "annual" | "multiannual" | "one_off" | "unknown";
-export type PresidentialFinancialAggregationMode = "additive" | "exclusive";
+type PresidentialFinancialStatus = "announced" | "voted" | "executed";
+type PresidentialFinancialCadence = "annual" | "multiannual" | "one_off" | "unknown";
+type PresidentialFinancialAggregationMode = "additive" | "exclusive";
 export type PresidentialComparisonView = "theme" | "candidate" | "charts";
-export type PresidentialMandateStatus = "completed" | "ongoing";
+type PresidentialMandateStatus = "completed" | "ongoing";
 export type PresidentialEnvironmentalClassification = "favorable" | "unfavorable" | "mixed" | "neutral" | "undetermined";
 export type PresidentialEnvironmentalDomain = "climate" | "biodiversity" | "water" | "pollution" | "resources" | "waste";
-export type PresidentialAssessmentEvidenceLevel = "limited" | "moderate" | "strong";
+type PresidentialAssessmentEvidenceLevel = "limited" | "moderate" | "strong";
 
 
 export type PresidentialEnvironmentalDomainAssessment = {
@@ -54,7 +54,7 @@ export type PresidentialOutcomeStage = {
   policyIdentity: PresidentialPolicyIdentityStatus;
 };
 
-export type PresidentialObservedResult = {
+type PresidentialObservedResult = {
   summary: LocalizedText;
   unit: LocalizedText;
   period: PolicyDate;
@@ -108,7 +108,7 @@ export type PresidentialFinancialRecord = {
   budgetReductionBaseline: LocalizedText | null;
 };
 
-export type PresidentialMandatePeriod = {
+type PresidentialMandatePeriod = {
   start: PolicyDate;
   end: PolicyDate;
   status: PresidentialMandateStatus;
@@ -152,14 +152,14 @@ export type PresidentialElectionRecord = {
   candidateIds: string[];
 };
 
-export type PresidentialCommitmentVersion = {
+type PresidentialCommitmentVersion = {
   id: string;
   recordedAt: string;
   sourceVersion: string;
   changeNote: LocalizedText;
 };
 
-export type PresidentialCommitmentHistoryEntry = {
+type PresidentialCommitmentHistoryEntry = {
   id: string;
   recordedAt: string;
   action: PresidentialHistoryAction;
