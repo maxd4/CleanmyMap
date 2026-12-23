@@ -63,8 +63,8 @@ import { describeAuditCatalog } from "./audit-family.mjs";
 import { registerQualityAuditExport } from "./audit-export-inputs.mjs";
 import { captureDuplicationBaselines, attachDuplicationBaselines } from "./quality-finding-qualification.mjs";
 
-export const QUALITY_GATE_AUDITS = Object.freeze(["dead-code", "duplication", "top-heavy", "complexity", "cycles"]);
-export const AUXILIARY_AUDITS = Object.freeze(["maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density", "scope-integrity"]);
+const QUALITY_GATE_AUDITS = Object.freeze(["dead-code", "duplication", "top-heavy", "complexity", "cycles"]);
+const AUXILIARY_AUDITS = Object.freeze(["maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density", "scope-integrity"]);
 export const AUDIT_MODES = Object.freeze([...QUALITY_GATE_AUDITS, ...AUXILIARY_AUDITS, "coverage-duplication", "all"]);
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const ACQUIRED_ARCHITECTURE_DECISIONS = new Set([
@@ -74,7 +74,7 @@ const ACQUIRED_ARCHITECTURE_DECISIONS = new Set([
   "DEFERRED_SPLIT",
 ]);
 
-export class QualityAuditError extends Error {
+class QualityAuditError extends Error {
   constructor(message, code = "QUALITY_AUDIT_FAILED") {
     super(message);
     this.name = "QualityAuditError";
@@ -82,9 +82,9 @@ export class QualityAuditError extends Error {
   }
 }
 
-export { QUALITY_AUDIT_ROOT, createAuditPaths };
+export { createAuditPaths };
 
-export function usage() {
+function usage() {
   return `Usage: npm run audit:quality -- <${supportedAuditModes().join("|")}> [--scope=web|mobile|node|python|sql|all]`;
 }
 
