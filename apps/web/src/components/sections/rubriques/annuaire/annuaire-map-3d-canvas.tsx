@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Map as LibreMap, NavigationControl, MercatorCoordinate, setWorkerUrl, type CustomLayerInterface } from "maplibre-gl";
 import Image from "next/image";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { CARTO_BASEMAPS } from "@/lib/maps/basemaps";
+import { CARTO_BASEMAPS } from "@/components/maps/basemaps";
 import { PARIS_ARRONDISSEMENTS_GEOJSON, PARIS_ARRONDISSEMENTS_PROVENANCE } from "@/lib/geo/paris-arrondissements-boundaries";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { FRANCE_METROPOLITAINE_BOUNDS, PARIS_INTRAMUROS_BOUNDS, isInFranceMetropolitaine, type GeoNetworkEntity, type GeoNetworkIncidentRelation, type MapScope } from "./annuaire-geo-network.model";

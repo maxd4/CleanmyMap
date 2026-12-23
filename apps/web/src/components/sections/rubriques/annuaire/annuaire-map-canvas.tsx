@@ -18,8 +18,8 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { cn } from "@/lib/utils";
 import type { AnnuaireEntry } from "@/lib/partners/annuaire-types";
-import { CARTO_BASEMAPS } from "@/lib/maps/basemaps";
-import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
+import { CARTO_BASEMAPS } from "@/components/maps/basemaps";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { PARIS_RELATION_TYPE_META } from "@/lib/partners/paris-cleanwalk-network";
 import {

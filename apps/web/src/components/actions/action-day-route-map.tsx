@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 import type { ActionDayBriefing } from "@/lib/actions/day-briefing-http";
 
 type GroupRoute = ActionDayBriefing["action"]["route"]["groups"][number];

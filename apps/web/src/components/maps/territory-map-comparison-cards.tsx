@@ -6,8 +6,8 @@ import "leaflet/dist/leaflet.css";
 import { Compass, MapPin, LocateFixed } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useInViewOnce } from "@/components/ui/use-in-view-once";
-import { CARTO_BASEMAPS } from "@/lib/maps/basemaps";
-import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
+import { CARTO_BASEMAPS } from "@/components/maps/basemaps";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 
 const MapContainer = dynamic(
   () => import("react-leaflet").then((mod) => mod.MapContainer),

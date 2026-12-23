@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { MapContainer, Polyline, TileLayer, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
-import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 
 function FitRoute({ coordinates }: { coordinates: [number, number][] }) {
   const map = useMap();

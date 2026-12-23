@@ -3,17 +3,18 @@ import { describe, expect, it } from "vitest";
 import { CMM_LEAFLET_MAP_OPTIONS } from "./leaflet-config";
 
 const leafletMapConsumers = [
-  "../../components/actions/action-drawing-map.tsx",
-  "../../components/actions/actions-map-canvas-view.tsx",
-  "../../components/actions/action-declaration/operational-route-map.tsx",
-  "../../components/actions/action-declaration/before/terrain-map-canvas.tsx",
-  "../../components/maps/territory-map-comparison-cards.tsx",
-  "../../components/missions/mission-map.tsx",
-  "../../components/sections/rubriques/compost/compost-map-canvas.tsx",
-  "../../components/sections/rubriques/route/components/route-map.tsx",
-  "../../components/sections/rubriques/annuaire/annuaire-map-canvas.tsx",
-  "../../components/spogomi/spogomi-location-map.tsx",
-  "../../components/spogomi/spogomi-official-route-map.tsx",
+  "../actions/action-day-route-map.tsx",
+  "../actions/action-drawing-map.tsx",
+  "../actions/actions-map-canvas-view.tsx",
+  "../actions/action-declaration/operational-route-map.tsx",
+  "../actions/action-declaration/before/terrain-map-canvas.tsx",
+  "./territory-map-comparison-cards.tsx",
+  "../missions/mission-map.tsx",
+  "../sections/rubriques/compost/compost-map-canvas.tsx",
+  "../sections/rubriques/route/components/route-map.tsx",
+  "../sections/rubriques/annuaire/annuaire-map-canvas.tsx",
+  "../spogomi/spogomi-location-map.tsx",
+  "../spogomi/spogomi-official-route-map.tsx",
 ];
 
 describe("shared Leaflet interaction configuration", () => {
@@ -35,7 +36,7 @@ describe("shared Leaflet interaction configuration", () => {
       expect(mapOpenings, consumer).toHaveLength(1);
       expect(mapOpenings[0], consumer).toContain("{...CMM_LEAFLET_MAP_OPTIONS}");
       expect(source, consumer).toContain(
-        'import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";',
+        'import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";',
       );
     }
   });

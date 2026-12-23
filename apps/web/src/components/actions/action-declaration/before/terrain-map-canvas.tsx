@@ -4,7 +4,7 @@ import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from
 import { useEffect } from "react";
 import "leaflet/dist/leaflet.css";
 import { buildTerritoryLeafletBounds, TERRITORY_CENTER } from "@/lib/geo/territory";
-import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 
 function FitPoint({ coordinate }: { coordinate: [number, number] }) {
   const map = useMap();

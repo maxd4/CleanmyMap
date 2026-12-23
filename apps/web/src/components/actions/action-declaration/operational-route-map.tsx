@@ -7,7 +7,7 @@ import type { OperationalRoute } from "@/lib/route/route-operational";
 import { getOperationalRouteMeetingPoint, getPublicOperationalRouteSegments } from "@/lib/route/route-operational";
 import { TERRITORY_CENTER, buildTerritoryLeafletBounds } from "@/lib/geo/territory";
 import { cn } from "@/lib/utils";
-import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 
 function FitOperationalRouteBounds({ operationalRoute, comparisonRoute }: { operationalRoute: OperationalRoute; comparisonRoute?: OperationalRoute }) {
   const map = useMap();

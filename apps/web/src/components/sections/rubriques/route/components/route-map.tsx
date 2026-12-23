@@ -28,8 +28,8 @@ import type {
   RouteRiskHeatmap,
   RouteRiskHeatmapCategory,
 } from "@/lib/route/route-risk-heatmap-contract";
-import { CARTO_BASEMAPS } from "@/lib/maps/basemaps";
-import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
+import { CARTO_BASEMAPS } from "@/components/maps/basemaps";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 
 const EMPTY_CENTER: [number, number] = [48.8566, 2.3522];
 

@@ -7,8 +7,8 @@ import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AlertTriangle, Camera, CheckCircle2, FileText, MapPin, Trash2 } from "lucide-react";
-import { CARTO_BASEMAPS } from "@/lib/maps/basemaps";
-import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
+import { CARTO_BASEMAPS } from "@/components/maps/basemaps";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 
 type Point = {
   latitude: number;

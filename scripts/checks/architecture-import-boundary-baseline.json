@@ -10,17 +10,6 @@
   ],
   "exceptions": [
     {
-      "id": "9e1dee26fcd67955c42c71c0",
-      "signature": "DOMAIN_TO_UI|apps/web/src/lib/animations/use-gsap-reveal.ts|apps/web/src/components/ui/site-preferences-provider.tsx|runtime|runtime",
-      "rule": "DOMAIN_TO_UI",
-      "from": "apps/web/src/lib/animations/use-gsap-reveal.ts",
-      "to": "apps/web/src/components/ui/site-preferences-provider.tsx",
-      "kind": "runtime",
-      "sourceKind": "runtime",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
-    },
-    {
       "id": "8b72c48aa0bce641e1555d7c",
       "signature": "DOMAIN_TO_UI|apps/web/src/lib/i18n/use-translation.ts|apps/web/src/components/ui/site-preferences-provider.tsx|runtime|runtime",
       "rule": "DOMAIN_TO_UI",
@@ -49,17 +38,6 @@
       "from": "apps/web/src/lib/ui/page-families/types.ts",
       "to": "apps/web/src/components/ui/rubrique-card.tsx",
       "kind": "type-only",
-      "sourceKind": "runtime",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
-    },
-    {
-      "id": "7ab8c586ce2110bcab743b6c",
-      "signature": "OWN_PUBLIC_FACADE|apps/web/src/lib/actions/unified-source/unified-source-cache.ts|apps/web/src/lib/actions/unified-source.ts|runtime|runtime",
-      "rule": "OWN_PUBLIC_FACADE",
-      "from": "apps/web/src/lib/actions/unified-source/unified-source-cache.ts",
-      "to": "apps/web/src/lib/actions/unified-source.ts",
-      "kind": "runtime",
       "sourceKind": "runtime",
       "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
       "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
@@ -136,17 +114,6 @@
       "rule": "UI_TO_INFRASTRUCTURE",
       "from": "apps/web/src/components/actions/action-declaration/hooks/use-action-declaration-smart-assist.ts",
       "to": "apps/web/src/lib/browser/geolocation.ts",
-      "kind": "runtime",
-      "sourceKind": "runtime",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
-    },
-    {
-      "id": "7a241028d8c7614ed0b6f5b0",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/actions/actions-map-canvas-view.tsx|apps/web/src/lib/maps/basemaps.ts|runtime|runtime",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "from": "apps/web/src/components/actions/actions-map-canvas-view.tsx",
-      "to": "apps/web/src/lib/maps/basemaps.ts",
       "kind": "runtime",
       "sourceKind": "runtime",
       "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
@@ -340,28 +307,6 @@
       "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
     },
     {
-      "id": "215b285f3d6dec5cbd5c531b",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/maps/territory-map-comparison-cards.tsx|apps/web/src/lib/maps/basemaps.ts|runtime|runtime",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "from": "apps/web/src/components/maps/territory-map-comparison-cards.tsx",
-      "to": "apps/web/src/lib/maps/basemaps.ts",
-      "kind": "runtime",
-      "sourceKind": "runtime",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
-    },
-    {
-      "id": "a37128d9225dae62ce9b2c3b",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/missions/mission-map.tsx|apps/web/src/lib/maps/basemaps.ts|runtime|runtime",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "from": "apps/web/src/components/missions/mission-map.tsx",
-      "to": "apps/web/src/lib/maps/basemaps.ts",
-      "kind": "runtime",
-      "sourceKind": "runtime",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
-    },
-    {
       "id": "67aa50f7825b33d86ec3c42d",
       "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/navigation/notification-bell.tsx|apps/web/src/lib/logging/failure-log.ts|runtime|runtime",
       "rule": "UI_TO_INFRASTRUCTURE",
@@ -406,17 +351,6 @@
       "reviewedRef": "e79e7230ac7dccd765e598e4860de4c43431404b"
     },
     {
-      "id": "a6de1535345300e322c8217a",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/annuaire/annuaire-map-canvas.tsx|apps/web/src/lib/maps/basemaps.ts|runtime|runtime",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "from": "apps/web/src/components/sections/rubriques/annuaire/annuaire-map-canvas.tsx",
-      "to": "apps/web/src/lib/maps/basemaps.ts",
-      "kind": "runtime",
-      "sourceKind": "runtime",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
-    },
-    {
       "id": "00148e4b5e84500f53a88958",
       "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/annuaire/annuaire-map-icon.ts|apps/web/src/lib/security/html-escape.ts|runtime|runtime",
       "rule": "UI_TO_INFRASTRUCTURE",
@@ -433,17 +367,6 @@
       "rule": "UI_TO_INFRASTRUCTURE",
       "from": "apps/web/src/components/sections/rubriques/compare-section.tsx",
       "to": "apps/web/src/lib/storage/ui-state-storage.ts",
-      "kind": "runtime",
-      "sourceKind": "runtime",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
-    },
-    {
-      "id": "d93209e08b9e16a473f9c0d7",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/compost/compost-map-canvas.tsx|apps/web/src/lib/maps/basemaps.ts|runtime|runtime",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "from": "apps/web/src/components/sections/rubriques/compost/compost-map-canvas.tsx",
-      "to": "apps/web/src/lib/maps/basemaps.ts",
       "kind": "runtime",
       "sourceKind": "runtime",
       "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
@@ -527,17 +450,6 @@
       "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
     },
     {
-      "id": "5b6d37272c748abfd4349769",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/route/components/route-map.tsx|apps/web/src/lib/maps/basemaps.ts|runtime|runtime",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "from": "apps/web/src/components/sections/rubriques/route/components/route-map.tsx",
-      "to": "apps/web/src/lib/maps/basemaps.ts",
-      "kind": "runtime",
-      "sourceKind": "runtime",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
-    },
-    {
       "id": "497c26c5401063b6de5fb95a",
       "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/route/route-geolocation.ts|apps/web/src/lib/browser/geolocation.ts|runtime|runtime",
       "rule": "UI_TO_INFRASTRUCTURE",
@@ -554,17 +466,6 @@
       "rule": "UI_TO_INFRASTRUCTURE",
       "from": "apps/web/src/components/sections/rubriques/route/route-section.tsx",
       "to": "apps/web/src/lib/auth/use-effective-auth-state.tsx",
-      "kind": "runtime",
-      "sourceKind": "runtime",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
-    },
-    {
-      "id": "dba6bcd394a62df35d8251bf",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/use-weather-data.ts|apps/web/src/lib/browser/geolocation.ts|runtime|runtime",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "from": "apps/web/src/components/sections/rubriques/use-weather-data.ts",
-      "to": "apps/web/src/lib/browser/geolocation.ts",
       "kind": "runtime",
       "sourceKind": "runtime",
       "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
@@ -7039,6 +6940,105 @@
       "sourceKind": "runtime",
       "reason": "Retirée après la réorganisation des owners mobiles ; l’arête n’existe plus dans le graphe courant.",
       "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
+    },
+    {
+      "id": "9e1dee26fcd67955c42c71c0",
+      "signature": "DOMAIN_TO_UI|apps/web/src/lib/animations/use-gsap-reveal.ts|apps/web/src/components/ui/site-preferences-provider.tsx|runtime|runtime",
+      "rule": "DOMAIN_TO_UI",
+      "from": "apps/web/src/lib/animations/use-gsap-reveal.ts",
+      "to": "apps/web/src/components/ui/site-preferences-provider.tsx",
+      "kind": "runtime",
+      "sourceKind": "runtime",
+      "reason": "Cette arête DOMAIN_TO_UI n’existe plus dans le graphe courant : le module source ne dépend plus de site-preferences-provider. Signature retirée après vérification sur le candidat QUALITY-19.",
+      "reviewedRef": "3091a04760bdb5611d41abe510addc51792146c5"
+    },
+    {
+      "id": "7a241028d8c7614ed0b6f5b0",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/actions/actions-map-canvas-view.tsx|apps/web/src/lib/maps/basemaps.ts|runtime|runtime",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "from": "apps/web/src/components/actions/actions-map-canvas-view.tsx",
+      "to": "apps/web/src/lib/maps/basemaps.ts",
+      "kind": "runtime",
+      "sourceKind": "runtime",
+      "reason": "CARTO_BASEMAPS a été déplacé vers components/maps, owner de la configuration de présentation utilisée uniquement par les cartes Web ; l’ancienne arête UI_TO_INFRASTRUCTURE n’existe plus.",
+      "reviewedRef": "3091a04760bdb5611d41abe510addc51792146c5"
+    },
+    {
+      "id": "215b285f3d6dec5cbd5c531b",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/maps/territory-map-comparison-cards.tsx|apps/web/src/lib/maps/basemaps.ts|runtime|runtime",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "from": "apps/web/src/components/maps/territory-map-comparison-cards.tsx",
+      "to": "apps/web/src/lib/maps/basemaps.ts",
+      "kind": "runtime",
+      "sourceKind": "runtime",
+      "reason": "CARTO_BASEMAPS a été déplacé vers components/maps, owner de la configuration de présentation utilisée uniquement par les cartes Web ; l’ancienne arête UI_TO_INFRASTRUCTURE n’existe plus.",
+      "reviewedRef": "3091a04760bdb5611d41abe510addc51792146c5"
+    },
+    {
+      "id": "a37128d9225dae62ce9b2c3b",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/missions/mission-map.tsx|apps/web/src/lib/maps/basemaps.ts|runtime|runtime",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "from": "apps/web/src/components/missions/mission-map.tsx",
+      "to": "apps/web/src/lib/maps/basemaps.ts",
+      "kind": "runtime",
+      "sourceKind": "runtime",
+      "reason": "CARTO_BASEMAPS a été déplacé vers components/maps, owner de la configuration de présentation utilisée uniquement par les cartes Web ; l’ancienne arête UI_TO_INFRASTRUCTURE n’existe plus.",
+      "reviewedRef": "3091a04760bdb5611d41abe510addc51792146c5"
+    },
+    {
+      "id": "a6de1535345300e322c8217a",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/annuaire/annuaire-map-canvas.tsx|apps/web/src/lib/maps/basemaps.ts|runtime|runtime",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "from": "apps/web/src/components/sections/rubriques/annuaire/annuaire-map-canvas.tsx",
+      "to": "apps/web/src/lib/maps/basemaps.ts",
+      "kind": "runtime",
+      "sourceKind": "runtime",
+      "reason": "CARTO_BASEMAPS a été déplacé vers components/maps, owner de la configuration de présentation utilisée uniquement par les cartes Web ; l’ancienne arête UI_TO_INFRASTRUCTURE n’existe plus.",
+      "reviewedRef": "3091a04760bdb5611d41abe510addc51792146c5"
+    },
+    {
+      "id": "d93209e08b9e16a473f9c0d7",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/compost/compost-map-canvas.tsx|apps/web/src/lib/maps/basemaps.ts|runtime|runtime",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "from": "apps/web/src/components/sections/rubriques/compost/compost-map-canvas.tsx",
+      "to": "apps/web/src/lib/maps/basemaps.ts",
+      "kind": "runtime",
+      "sourceKind": "runtime",
+      "reason": "CARTO_BASEMAPS a été déplacé vers components/maps, owner de la configuration de présentation utilisée uniquement par les cartes Web ; l’ancienne arête UI_TO_INFRASTRUCTURE n’existe plus.",
+      "reviewedRef": "3091a04760bdb5611d41abe510addc51792146c5"
+    },
+    {
+      "id": "5b6d37272c748abfd4349769",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/route/components/route-map.tsx|apps/web/src/lib/maps/basemaps.ts|runtime|runtime",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "from": "apps/web/src/components/sections/rubriques/route/components/route-map.tsx",
+      "to": "apps/web/src/lib/maps/basemaps.ts",
+      "kind": "runtime",
+      "sourceKind": "runtime",
+      "reason": "CARTO_BASEMAPS a été déplacé vers components/maps, owner de la configuration de présentation utilisée uniquement par les cartes Web ; l’ancienne arête UI_TO_INFRASTRUCTURE n’existe plus.",
+      "reviewedRef": "3091a04760bdb5611d41abe510addc51792146c5"
+    },
+    {
+      "id": "dba6bcd394a62df35d8251bf",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/use-weather-data.ts|apps/web/src/lib/browser/geolocation.ts|runtime|runtime",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "from": "apps/web/src/components/sections/rubriques/use-weather-data.ts",
+      "to": "apps/web/src/lib/browser/geolocation.ts",
+      "kind": "runtime",
+      "sourceKind": "runtime",
+      "reason": "L’ancien chemin du hook météo a disparu lors de son déplacement ; la nouvelle signature vers geolocation est traitée séparément dans le lot QUALITY-19 et n’est pas justifiée par cette retraite.",
+      "reviewedRef": "3091a04760bdb5611d41abe510addc51792146c5"
+    },
+    {
+      "id": "7ab8c586ce2110bcab743b6c",
+      "signature": "OWN_PUBLIC_FACADE|apps/web/src/lib/actions/unified-source/unified-source-cache.ts|apps/web/src/lib/actions/unified-source.ts|runtime|runtime",
+      "rule": "OWN_PUBLIC_FACADE",
+      "from": "apps/web/src/lib/actions/unified-source/unified-source-cache.ts",
+      "to": "apps/web/src/lib/actions/unified-source.ts",
+      "kind": "runtime",
+      "sourceKind": "runtime",
+      "reason": "La source d’exécution a rejoint unified-source/fetch.ts ; le module interne n’importe plus sa façade publique.",
+      "reviewedRef": "3091a04760bdb5611d41abe510addc51792146c5"
     }
   ]
 }

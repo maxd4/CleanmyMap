@@ -17,8 +17,8 @@ import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import { RubriqueCard } from "@/components/ui/rubrique-card";
 import { CmmButton } from "@/components/ui/cmm-button";
 import type { CompostPoint } from "@/lib/learning/compost-guide-data";
-import { CARTO_BASEMAPS } from "@/lib/maps/basemaps";
-import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
+import { CARTO_BASEMAPS } from "@/components/maps/basemaps";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 
 type CompostMapCanvasProps = {
   points: CompostPoint[];

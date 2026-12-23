@@ -9,7 +9,7 @@ import "leaflet-draw/dist/leaflet.draw.css";
 import type { ActionDrawing, ActionGeometrySource } from"@/lib/actions/types";
 
 import { normalizeActionDrawing } from "@/lib/actions/geometry/geometry-core";
-import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 import { resolveDrawnGeometry } from "./action-drawing-map.geometry";
 import { ACTION_DRAWING_EDIT_COLOR } from "./action-drawing-map.presentation";
 import { ActionDrawingUndoToast } from "./action-drawing-undo-toast";

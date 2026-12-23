@@ -6,7 +6,7 @@ import { MapContainer, Marker, TileLayer, useMap, useMapEvents } from "react-lea
 import "leaflet/dist/leaflet.css";
 import type { ActionLocationCoordinates } from "@/lib/actions/types";
 import { buildTerritoryLeafletBounds, TERRITORY_CENTER } from "@/lib/geo/territory";
-import { CMM_LEAFLET_MAP_OPTIONS } from "@/lib/maps/leaflet-config";
+import { CMM_LEAFLET_MAP_OPTIONS } from "@/components/maps/leaflet-config";
 
 const LOCATION_ICON = L.divIcon({
   className: "spogomi-location-marker",
