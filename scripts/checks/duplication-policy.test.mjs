@@ -715,11 +715,12 @@ test("jscpd measures each scope below an artifacts parent while excluding intern
   const files = {
     runtime: ["apps/web/src/source.ts", "apps/web/src/artifacts/ignored.ts"],
     tests: ["apps/web/src/source.test.ts", "apps/web/src/artifacts/ignored.test.ts"],
-    "fixtures/data": ["apps/web/data/source.ts", "apps/web/data/artifacts/ignored.ts"],
+    "fixtures/data": ["apps/web/src/fixtures/source.ts", "apps/web/src/data/content/ignored.ts"],
     "sql-tests": ["apps/web/supabase/tests/source.sql", "apps/web/supabase/tests/artifacts/ignored.sql"],
   };
   try {
     for (const dir of new Set(Object.values(DUPLICATION_SCOPES).flatMap((scope) => scope.paths))) {
+      if (/\.(?:ts|tsx)$/i.test(dir)) continue;
       mkdirSync(path.join(root, dir), { recursive: true });
     }
     for (const [source, ignored] of Object.values(files)) {
@@ -731,6 +732,17 @@ test("jscpd measures each scope below an artifacts parent while excluding intern
         writeFileSync(destination, lines.join("\n"));
       }
     }
+    const runtimeBody = readFileSync(path.join(root, "apps/web/src/source.ts"), "utf8");
+    mkdirSync(path.join(root, "apps/web/data"), { recursive: true });
+    writeFileSync(path.join(root, "apps/web/data/executable.ts"), runtimeBody);
+    writeFileSync(path.join(root, "apps/web/data/executable-copy.ts"), runtimeBody);
+    writeFileSync(path.join(root, "apps/web/instrumentation.ts"), runtimeBody);
+    writeFileSync(path.join(root, "apps/web/instrumentation-client.ts"), runtimeBody);
+    mkdirSync(path.join(root, "scripts/data"), { recursive: true });
+    writeFileSync(path.join(root, "scripts/data/executable.mjs"), runtimeBody);
+    writeFileSync(path.join(root, "scripts/data/executable-copy.mjs"), runtimeBody);
+    mkdirSync(path.join(root, "apps/web/supabase/migration-contracts"), { recursive: true });
+    writeFileSync(path.join(root, "apps/web/supabase/migration-contracts/contract.test.ts"), runtimeBody);
     const baseline = path.join(temporary, "baseline.json");
     writeFileSync(baseline, JSON.stringify({ version: 1, fingerprints: {} }));
     for (const [scope, [source, ignored]] of Object.entries(files)) {
@@ -738,10 +750,17 @@ test("jscpd measures each scope below an artifacts parent while excluding intern
       const args = buildJscpdArguments(scope, baseline, output, "json", root);
       execFileSync(process.execPath, [path.join(repoRoot, "node_modules/jscpd/run-jscpd.js"), ...args], { cwd: root, stdio: "pipe" });
       const report = JSON.parse(readFileSync(path.join(output, "jscpd-report.json"), "utf8"));
-      assert.equal(report.statistics.total.sources, 2, scope);
+      assert.equal(report.statistics.total.sources, scope === "runtime" ? 9 : scope === "tests" ? 3 : 2, scope);
       const locations = (report.duplicates ?? []).flatMap((clone) => [clone.firstFile.name, clone.secondFile.name]);
       assert.ok(locations.some((file) => path.basename(file) === path.basename(source)), scope);
-      assert.ok(locations.every((file) => !file.includes("ignored")), scope);
+      if (scope === "runtime") {
+        assert.ok(locations.some((file) => path.basename(file) === "instrumentation.ts"), "Web server instrumentation is scanned");
+        assert.ok(locations.some((file) => path.basename(file) === "instrumentation-client.ts"), "Web client instrumentation is scanned");
+        assert.ok(locations.some((file) => path.basename(file) === "executable.mjs"), "executable scripts/data source is scanned");
+        assert.ok(locations.some((file) => path.basename(file) === "executable.ts"), "Web data executable is scanned");
+      }
+      assert.ok(locations.every((file) => !file.includes("ignored")
+        || (scope === "runtime" && file.replaceAll("\\", "/").includes("/apps/web/src/data/content/ignored.ts"))), `${scope}: ${locations.filter((file) => file.includes("ignored")).join(", ")}`);
       assert.equal(isPathAdmissibleForDuplicationScope(ignored, scope), false);
       assert.equal(isPathAdmissibleForDuplicationScope(path.join(root, source), scope), false);
     }
@@ -1067,6 +1086,32 @@ test("runtime projection retains scanned standalone e2e support occurrences", ()
   assert.throws(() => readJscpdOccurrences(report, sarif, "tests", { repositoryRoot: root, candidateFiles }), /invalid JSON source location/);
 });
 
+test("runtime duplication retains executable data modules and Web instrumentation while keeping tests and static data scoped", () => {
+  for (const file of [
+    "apps/web/data/environmental-quiz-bank.ts",
+    "apps/web/data/environmental-quiz-bank/ai-impact-r4.ts",
+    "apps/web/src/lib/data/local-store.ts",
+    "apps/web/instrumentation.ts",
+    "apps/web/instrumentation-client.ts",
+  ]) {
+    assert.equal(isPathAdmissibleForDuplicationScope(file, "runtime"), true, file);
+  }
+  assert.equal(isPathAdmissibleForDuplicationScope("apps/web/data/catalog.json", "runtime"), false);
+  assert.equal(isPathAdmissibleForDuplicationScope("apps/web/data/catalog.json", "fixtures/data"), false);
+  for (const file of ["apps/web/src/data/content/giec-reports.ts", "apps/web/src/data/content/sustainable-goals.ts"]) {
+    assert.equal(isPathAdmissibleForDuplicationScope(file, "runtime"), true, file);
+    assert.equal(isPathAdmissibleForDuplicationScope(file, "fixtures/data"), false, file);
+  }
+  assert.equal(isPathAdmissibleForDuplicationScope("apps/web/src/fixtures/example.ts", "fixtures/data"), true);
+  assert.equal(isPathAdmissibleForDuplicationScope("apps/web/src/fixtures/example.ts", "runtime"), false);
+  for (const file of ["apps/web/src/lib/data/local-store.ts", "scripts/data/summarize-jsonl.mjs"]) {
+    assert.equal(isPathAdmissibleForDuplicationScope(file, "runtime"), true, file);
+    assert.equal(isPathAdmissibleForDuplicationScope(file, "fixtures/data"), false, file);
+  }
+  assert.equal(isPathAdmissibleForDuplicationScope("apps/mobile/data/catalog.ts", "fixtures/data"), false);
+  assert.equal(isPathAdmissibleForDuplicationScope("apps/web/supabase/migration-contracts/community-subscriptions-migration.test.ts", "tests"), true);
+});
+
 test("canonicalizeJscpdOccurrencePath and readJscpdOccurrences reject external, nonexistent, malformed, cross-root, and ambiguous paths", () => {
   const root = mkdtempSync(path.join(os.tmpdir(), "cmm-path-reject-"));
   try {
@@ -1368,12 +1413,13 @@ test("current occurrence evidence accepts paths relative to their scope and reje
 
 test("duplication selection respects native language and corpus boundaries", () => {
   for (const [file, scope, expected] of [
-    ["apps/web/instrumentation.ts", "runtime", false],
-    ["apps/web/supabase/migration-contracts/example.test.ts", "tests", false],
+    ["apps/web/instrumentation.ts", "runtime", true],
+    ["apps/web/instrumentation-client.ts", "runtime", true],
+    ["apps/web/supabase/migration-contracts/example.test.ts", "tests", true],
     ["e2e/example.sql", "runtime", false],
     ["e2e/example.sql", "sql-tests", true],
     ["e2e/example.test.ts", "sql-tests", false],
-    ["scripts/data/example.mjs", "runtime", false],
-    ["scripts/data/example.mjs", "fixtures/data", true],
+    ["scripts/data/example.mjs", "runtime", true],
+    ["scripts/data/example.mjs", "fixtures/data", false],
   ]) assert.equal(isPathAdmissibleForDuplicationScope(file, scope), expected, `${file}: ${scope}`);
 });

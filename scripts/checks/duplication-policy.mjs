@@ -93,27 +93,24 @@ const FIXTURE_DATA_IGNORES = [
 
 export const DUPLICATION_SCOPES = Object.freeze({
   runtime: Object.freeze({
-    paths: ["apps/web/src", "apps/mobile", "scripts", "apps/web/scripts", "maintenance/python", "e2e"],
+    paths: ["apps/web/src", "apps/web/data", "apps/web/instrumentation.ts", "apps/web/instrumentation-client.ts", "apps/mobile", "scripts", "apps/web/scripts", "maintenance/python", "e2e"],
     pattern: "**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts,py}",
     ignores: [
       ...COMMON_IGNORES,
       ...TEST_FILE_IGNORES,
       ...TEST_DIR_IGNORES,
-      ...FIXTURE_DATA_IGNORES,
+      ...FIXTURE_DATA_IGNORES.filter((pattern) => pattern !== "**/data/**"),
     ],
   }),
   tests: Object.freeze({
-    paths: ["apps/web/src", "apps/mobile", "scripts", "apps/web/scripts", "maintenance/python", "e2e"],
+    paths: ["apps/web/src", "apps/web/supabase/migration-contracts", "apps/mobile", "scripts", "apps/web/scripts", "maintenance/python", "e2e"],
     pattern: "**/{*.{test,spec}.{ts,tsx,js,jsx,mjs,cjs,mts,cts},test_*.py,*_test.py,conftest.py}",
     ignores: COMMON_IGNORES,
   }),
   "fixtures/data": Object.freeze({
     paths: [
-      "apps/web/data",
       "apps/web/src/data",
-      "apps/web/src/lib/data",
       "apps/web/src/fixtures",
-      "scripts/data",
       "maintenance/python/src/fixtures",
       "apps/web/src/__tests__/support",
       "apps/mobile/tests/support",
@@ -122,6 +119,7 @@ export const DUPLICATION_SCOPES = Object.freeze({
     ignores: [
       ...COMMON_IGNORES,
       ...TEST_FILE_IGNORES,
+      "**/apps/web/src/data/content/**",
     ],
   }),
   "sql-tests": Object.freeze({
@@ -141,9 +139,7 @@ export const DUPLICATION_PATH_PREFIXES = Object.freeze([
   "maintenance/python/",
   "e2e/",
   "apps/web/src/data/",
-  "apps/web/src/lib/data/",
   "apps/web/src/fixtures/",
-  "scripts/data/",
   "maintenance/python/src/fixtures/",
   "apps/web/src/__tests__/support/",
   "apps/mobile/tests/support/",
@@ -219,7 +215,7 @@ export function isPathAdmissibleForDuplicationScope(filePath, scopeName) {
   }
   if (normalized.endsWith(".snap")) return false;
 
-  const { nature } = classifyRepositoryFile(normalized);
+  const { nature, runtimeDataModule } = classifyRepositoryFile(normalized);
   if (nature === "generated" || nature === "documentation" || nature === "migration" || nature === "type-declaration") {
     return false;
   }
@@ -234,16 +230,17 @@ export function isPathAdmissibleForDuplicationScope(filePath, scopeName) {
   if (scopeName === "tests") return isTestFile;
   if (isTestFile) return false;
 
-  if (scopeName === "fixtures/data") return true;
+  if (scopeName === "fixtures/data") return nature !== "executable" && !runtimeDataModule;
   if (scopeName === "runtime") {
-    // The native runtime glob excludes data directories.
-    if (segments.includes("data")) return false;
+    // Executable modules under data directories can run in production (for
+    // example quiz banks); static data remains admissible only to fixtures/data.
     // JSCPD scans standalone e2e support scripts under its runtime glob.
     // Keep their occurrences, while preserving the detector's fixture/test exclusions.
     const scannedE2eSupport = nature === "test-support" && normalized.startsWith("e2e/")
       && !segments.some((seg) => ["__tests__", "tests", "mocks", "fixtures", "snapshots", "data"].includes(seg))
       && !/\.(?:fixtures|test-fixtures|mocks)\./i.test(base);
-    if ((nature === "test-support" && !scannedE2eSupport) || nature === "fixture" || nature === "static-data") return false;
+    if ((nature === "test-support" && !scannedE2eSupport) || nature === "fixture"
+      || (nature === "static-data" && !runtimeDataModule)) return false;
     if (segments.some((seg) => ["__tests__", "tests", "mocks", "snapshots"].includes(seg))) return false;
     return true;
   }
@@ -414,6 +411,22 @@ const DUPLICATION_POLICY_DESCRIPTOR = {
 
 export const DUPLICATION_POLICY_FINGERPRINT = computeDuplicationPolicyFingerprint(DUPLICATION_POLICY_DESCRIPTOR);
 
+const DUPLICATION_METRICS_POLICY_FINGERPRINT = computeDuplicationPolicyFingerprint({
+  tool: DUPLICATION_TOOL,
+  toolVersion: DUPLICATION_TOOL_VERSION,
+  minLines: DUPLICATION_MIN_LINES,
+  minTokens: DUPLICATION_MIN_TOKENS,
+  newCloneFingerprintsBlocking: DUPLICATION_NEW_CLONE_FINGERPRINTS_BLOCKING,
+  grace: DUPLICATION_GRACE,
+});
+
+// The checked-in metrics baseline predates corpus membership corrections. It
+// remains the historical ratchet anchor when all measurement policy inputs
+// still match; detector version/threshold, blocking, or grace changes still invalidate it.
+const COMPATIBLE_METRICS_BASELINE_FINGERPRINTS = new Map([
+  ["0fc22738430e4a2c38f01ad69ec8ae18bba9683c30487a0c1d7d7da7f89057da", "8e55c8799492b608960a488fd95c2fe6a8681cbbda71d602fd5db6101663105b"],
+]);
+
 const DUPLICATION_METRICS_BASELINE_SCHEMA_VERSION = 2;
 
 export function buildJscpdArguments(scopeName, baselinePath, outputDirectory, reporters = "json", repositoryRoot = null) {
@@ -467,7 +480,9 @@ export function validateDuplicationMetricsBaseline(baseline) {
   if (typeof baseline.policyFingerprint !== "string" || !/^[0-9a-f]{64}$/i.test(baseline.policyFingerprint)) {
     throw new Error("duplication metrics baseline malformed: policy fingerprint must be a SHA-256 hex string.");
   }
-  if (baseline.policyFingerprint !== DUPLICATION_POLICY_FINGERPRINT) {
+  const compatibleMetricsFingerprint = COMPATIBLE_METRICS_BASELINE_FINGERPRINTS.get(baseline.policyFingerprint);
+  if (baseline.policyFingerprint !== DUPLICATION_POLICY_FINGERPRINT
+    && compatibleMetricsFingerprint !== DUPLICATION_METRICS_POLICY_FINGERPRINT) {
     throw new Error("duplication metrics baseline stale: policy fingerprint mismatch.");
   }
   for (const scopeName of Object.keys(DUPLICATION_SCOPES)) {

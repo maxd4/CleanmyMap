@@ -288,18 +288,16 @@ visibles dans le rapport de scope.
 
 Les corpus de duplication restent définis par la politique native et le
 classificateur canonique partagé. Les modules TypeScript exécutables dans les
-répertoires `data` peuvent appartenir à la fois aux corpus `runtime` et
-`fixtures/data`; cette intersection est légitime et ne constitue pas une
-sélection incompatible. Les modules TypeScript de `apps/web/data` consommés
-comme banques runtime et les modules statiques de `apps/web/src/data/content`
-consommés par l’interface sont inclus; les autres données statiques restent hors
-du runtime. `apps/web/src/lib/data` contient des modules métier runtime, et
-`scripts/data` des outils Node : ces deux racines ne font pas partie du corpus
-`fixtures/data`. Les points d’entrée `instrumentation.ts` et
-`instrumentation-client.ts` sont dans le corpus runtime Web. Les contrats
-TypeScript de `supabase/migration-contracts` appartiennent au corpus de tests,
-pas au runtime. `scope-integrity` continue de signaler les catégories
-incompatibles et les omissions réelles.
+répertoires `data` consommés à l’exécution sont affectés au corpus `runtime`,
+indépendamment du nom du dossier. Les modules statiques et fixtures reconnus
+restent dans `fixtures/data`; les tests, y compris les contrats TypeScript de
+`supabase/migration-contracts`, restent dans `tests`. Les racines runtime
+incluent les points d’entrée Web `instrumentation.ts` et
+`instrumentation-client.ts`, ainsi que les outils exécutables de `scripts/data`.
+Les modules runtime ne sont pas aussi classés `fixtures/data`. La correction des
+règles de corpus conserve les empreintes de clones et la baseline de métriques
+historique; les paramètres de détection et seuils ne changent pas. `scope-integrity`
+signale toujours les catégories incompatibles et omissions réelles.
 
 `npm run audit:quality -- <profil>` sélectionne les diagnostics généraux dans
 [`quality-audit-catalog.mjs`](../../scripts/audits/quality-audit-catalog.mjs).

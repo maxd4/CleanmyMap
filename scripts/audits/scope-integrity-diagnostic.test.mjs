@@ -497,18 +497,31 @@ test("reuse in quality-file-index, coverage-duplication-diagnostic, and runQuali
   }
 });
 
-test("scope-integrity accepts executable data modules in both runtime and fixtures/data scopes", async () => {
+test("scope-integrity assigns executable data modules to runtime and static data to fixtures/data", async () => {
   const file = "apps/web/data/environmental-quiz-bank.ts";
+  const executable = "scripts/data/summarize-jsonl.mjs";
+  const fixture = "apps/web/src/fixtures/catalog.ts";
   const report = await runScopeIntegrityDiagnostic({
     auditedSha: "f".repeat(40),
-    view: makeMemoryView({ [file]: "export const questions = [{ id: 'q1' }];\n" }),
-    freshReports: { duplicationMeasuredFiles: new Set([file]), coverageMeasuredByScope: new Map() },
+    view: makeMemoryView({
+      [file]: "export const questions = [{ id: 'q1' }];\n",
+      [executable]: "export function summarize(rows) { return rows.length; }\n",
+      [fixture]: "export const labels = ['a', 'b'];\n",
+    }),
+    freshReports: { duplicationMeasuredFiles: new Set([file, executable, fixture]), coverageMeasuredByScope: new Map() },
     policies: { knipWorkspaces: null },
   });
   const row = report.files.find((entry) => entry.path === file);
   assert.equal(row.classification.nature, "static-data");
-  assert.deepEqual(row.tools.duplication.matchedScopes, ["runtime", "fixtures/data"]);
+  assert.deepEqual(row.tools.duplication.matchedScopes, ["runtime"]);
   assert.equal(row.tools.duplication.status, "MEASURED");
+  const executableRow = report.files.find((entry) => entry.path === executable);
+  assert.equal(executableRow.classification.nature, "executable");
+  assert.deepEqual(executableRow.tools.duplication.matchedScopes, ["runtime"]);
+  assert.equal(executableRow.tools.duplication.status, "MEASURED");
   assert.equal(report.findings.some((finding) => finding.file === file
     && finding.code === BLIND_SPOT_CODES.INCOMPATIBLE_MULTI_CATEGORY_SELECTION), false);
+  const staticData = report.files.find((entry) => entry.path === fixture);
+  assert.deepEqual(staticData.tools.duplication.matchedScopes, ["fixtures/data"]);
+  assert.equal(staticData.tools.duplication.status, "MEASURED");
 });
