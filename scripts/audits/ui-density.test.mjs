@@ -129,6 +129,24 @@ test("excludes always sr-only copy from visible text while retaining responsive 
   assert.equal(report.summary.accessibilityOnlyCharacters, component.metrics.accessibilityOnlyCharacters);
 });
 
+test("counts the summary of closed native disclosures but measures their bodies only when open", () => {
+  const longTechnicalCopy = `L’API et les données détaillées expliquent les limites de cette estimation. ${"Consultez la source complète avant de réutiliser ces informations. ".repeat(4)}`;
+  const report = analyze({
+    "apps/web/src/app/actions/closed-details/page.tsx": `export function ClosedDetails(){ return <main><h1>Résultat</h1><details><summary>Voir la méthode</summary><p>${longTechnicalCopy}</p></details><button>Continuer</button></main>; }`,
+    "apps/web/src/app/actions/open-details/page.tsx": `export function OpenDetails(){ return <main><h1>Résultat</h1><details open><summary>Voir la méthode</summary><p>${longTechnicalCopy}</p></details><button>Continuer</button></main>; }`,
+    "apps/web/src/app/actions/controlled-closed-details/page.tsx": `export function ControlledClosedDetails(){ return <main><h1>Résultat</h1><details open={false}><summary>Voir la méthode</summary><p>${longTechnicalCopy}</p></details><button>Continuer</button></main>; }`,
+  });
+  const closed = report.files.find((file) => file.file.includes("closed-details/page.tsx") && !file.file.includes("controlled")).components[0];
+  const open = report.files.find((file) => file.file.includes("open-details/page.tsx")).components[0];
+  const controlledClosed = report.files.find((file) => file.file.includes("controlled-closed-details")).components[0];
+  assert.equal(closed.metrics.staticVisibleCharacters, "Résultat".length + "Voir la méthode".length + "Continuer".length);
+  assert.equal(closed.signals.some((signal) => ["LONG_PARAGRAPH", "VERY_LONG_PARAGRAPH", "INTERNAL_TERM_VISIBLE"].includes(signal.code)), false);
+  assert.ok(open.metrics.staticVisibleCharacters > closed.metrics.staticVisibleCharacters);
+  assert.ok(open.signals.some((signal) => signal.code === "LONG_PARAGRAPH" || signal.code === "VERY_LONG_PARAGRAPH"));
+  assert.ok(open.signals.some((signal) => signal.code === "INTERNAL_TERM_VISIBLE"));
+  assert.equal(controlledClosed.metrics.staticVisibleCharacters, closed.metrics.staticVisibleCharacters);
+});
+
 test("classifies the French privacy policy route as legal", () => {
   const report = analyze({
     "apps/web/src/app/politique-confidentialite/page.tsx": "export function PrivacyPolicy(){ return <main><h1>Confidentialité</h1><p>Informations sur les données personnelles.</p></main>; }",

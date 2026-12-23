@@ -145,6 +145,17 @@ function hasAlwaysScreenReaderOnlyClass(opening, sourceFile) {
   return hasSrOnly && !becomesVisible;
 }
 
+function isClosedNativeDetails(opening, sourceFile) {
+  if (jsxTagName(opening, sourceFile) !== "details") return false;
+  const openAttribute = opening.attributes.properties.find((attribute) => ts.isJsxAttribute(attribute)
+    && attribute.name.getText(sourceFile) === "open");
+  if (!openAttribute) return true;
+  if (!openAttribute.initializer) return false;
+  if (!ts.isJsxExpression(openAttribute.initializer)) return false;
+  const expression = openAttribute.initializer.expression;
+  return expression?.kind === ts.SyntaxKind.FalseKeyword;
+}
+
 function isPotentialVisibleExpression(expression) {
   if (!expression) return false;
   if (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression) || ts.isNumericLiteral(expression)) return false;
@@ -186,7 +197,8 @@ function collectParagraph(node, sourceFile, { isMobile, ancestors, contextName }
   if (!TEXT_BLOCK_TAGS.has(tag) && !(isMobile && tag === "Text")) return null;
   let text = "";
   let dynamic = false;
-  const gather = (child) => {
+  const gather = (child, hiddenByDisclosure = false) => {
+    if (hiddenByDisclosure) return;
     if (ts.isJsxText(child)) text += ` ${decodeJsxEntities(child.text)}`;
     else if (ts.isJsxExpression(child)) {
       const expression = child.expression;
@@ -195,7 +207,8 @@ function collectParagraph(node, sourceFile, { isMobile, ancestors, contextName }
     }
     else if (ts.isJsxElement(child) || ts.isJsxFragment(child)) {
       if (ts.isJsxElement(child) && hasAlwaysScreenReaderOnlyClass(child.openingElement, sourceFile)) return;
-      child.forEachChild(gather);
+      const closedDetails = ts.isJsxElement(child) && isClosedNativeDetails(child.openingElement, sourceFile);
+      child.forEachChild((grandchild) => gather(grandchild, closedDetails && jsxTagName(grandchild, sourceFile) !== "summary"));
     }
   };
   node.children?.forEach(gather);
@@ -218,7 +231,8 @@ function collectComponentEvidence(component, sourceFile, filePath) {
   const actions = [];
   const isMobile = filePath.startsWith("apps/mobile/");
 
-  const visit = (node, tagStack = [], screenReaderOnly = false) => {
+  const visit = (node, tagStack = [], screenReaderOnly = false, hiddenByDisclosure = false) => {
+    if (hiddenByDisclosure) return;
     if (ts.isJsxText(node)) {
       const text = normalizedWhitespace(decodeJsxEntities(node.text));
       if (text) (screenReaderOnly ? accessibilityOnlyRecords : records).push({ text, zone: screenReaderOnly ? "accessibility-only" : "visible-text", start: node.getStart(sourceFile), end: node.end, tags: tagStack, dynamic: false });
@@ -246,7 +260,13 @@ function collectComponentEvidence(component, sourceFile, filePath) {
       if (ts.isJsxElement(node)) {
         const paragraph = childScreenReaderOnly ? null : collectParagraph(node, sourceFile, { isMobile, ancestors: nextTags, contextName: `${filePath} ${component.name}` });
         if (paragraph) paragraphs.push(paragraph);
-        node.children.forEach((child) => visit(child, nextTags, childScreenReaderOnly));
+        const closedDetails = isClosedNativeDetails(opening, sourceFile);
+        node.children.forEach((child) => visit(
+          child,
+          nextTags,
+          childScreenReaderOnly,
+          closedDetails && jsxTagName(child, sourceFile) !== "summary",
+        ));
       }
       return;
     }
