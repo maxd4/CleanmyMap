@@ -8,7 +8,7 @@ const notifyNetworkToast = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/errors/network-toast", () => ({ notifyNetworkToast }));
 vi.mock("./ui/chat-share-link-action", () => ({ ChatShareLinkAction: ({ onClose, onInsertLink }: { onClose: () => void; onInsertLink?: (url: string) => void }) => <button type="button" onClick={() => { onInsertLink?.("https://example.org"); onClose(); }}>Partager un lien</button> }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/sections/messagerie", useSearchParams: () => new URLSearchParams("tab=dm") }));
-vi.mock("@/lib/auth/use-location-hash", () => ({ useLocationHash: () => "#conversation" }));
+vi.mock("@/hooks/use-location-hash", () => ({ useLocationHash: () => "#conversation" }));
 import { ChatComposerGuestHint, ChatComposerGuestHintFallback } from "./chat-composer-input";
 
 describe("ChatComposerInputBar", () => {

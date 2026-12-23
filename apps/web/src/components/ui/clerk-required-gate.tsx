@@ -11,7 +11,7 @@ import {
   buildSignInRedirectHref,
   buildSignUpRedirectHref,
 } from "@/lib/auth/redirect-url";
-import { useLocationHash } from "@/lib/auth/use-location-hash";
+import { useLocationHash } from "@/hooks/use-location-hash";
 import {
   SystemStateAction,
   SystemStateDescription,

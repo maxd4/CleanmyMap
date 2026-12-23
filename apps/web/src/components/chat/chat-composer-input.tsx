@@ -8,7 +8,7 @@ import { CmmButton } from "@/components/ui/cmm-button";
 import { CHAT_ATTACHMENT_ACCEPT, getChatAttachmentSizeError, getChatAttachmentUnsupportedMessage, isChatImageFile, isSupportedChatAttachmentFile } from "@/lib/chat/chat-attachments";
 import { notifyNetworkToast } from "@/lib/errors/network-toast";
 import { buildCurrentInternalRoute, buildSignInRedirectHref } from "@/lib/auth/redirect-url";
-import { useLocationHash } from "@/lib/auth/use-location-hash";
+import { useLocationHash } from "@/hooks/use-location-hash";
 import { ChatAvatar } from "./chat-avatar";
 import type { ChatUser } from "./chat-types";
 import { ChatShareLinkAction } from "./ui/chat-share-link-action";

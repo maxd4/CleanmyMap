@@ -21,7 +21,7 @@ import {
   buildSignUpRedirectHref,
   resolveSafeAuthRedirect,
 } from "@/lib/auth/redirect-url";
-import { useLocationHash } from "@/lib/auth/use-location-hash";
+import { useLocationHash } from "@/hooks/use-location-hash";
 
 import type { RibbonChrome } from "./app-navigation-ribbon-theme";
 import type { RibbonActivityState } from "./app-navigation-ribbon-activity";
