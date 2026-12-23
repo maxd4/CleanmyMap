@@ -88,6 +88,9 @@ const EXECUTION_ENV_KEYS = new Set([
   "CODESPACES",
   "CLEANMYMAP_SHEET_URL",
   "DATABASE_URL",
+  // Fast-check seed and shrink path configure deterministic property tests only.
+  "FC_PATH",
+  "FC_SEED",
   "GIT_COMMIT_SHA",
   "NODE_ENV",
   "PORT",
