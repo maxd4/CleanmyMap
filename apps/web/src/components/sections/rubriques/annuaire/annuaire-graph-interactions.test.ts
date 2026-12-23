@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { countInstitutionalDescendants, getInstitutionalAncestors, getNetworkNeighbourhood, separateNetworkBadges } from "./annuaire-graph-interactions";
 import { buildGeoNetworkEntities, getAllGeoRelations } from "./annuaire-geo-network.model";
-import { INITIAL_ANNUAIRE_ENTRIES } from "./seed-index";
+import { INITIAL_ANNUAIRE_ENTRIES } from "@/lib/partners/annuaire-seed";
 import { PARIS_PUBLIC_CLEANLINESS_DATASET } from "@/lib/partners/public-cleanliness-organization";
 
 describe("graph exploration",()=>{

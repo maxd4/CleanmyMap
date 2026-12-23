@@ -24,7 +24,7 @@ const COPY_FILES = [
   "src/components/actions/action-declaration/before/preparation-material-fields.tsx",
   "src/components/sections/rubriques/annuaire/annuaire-section.tsx",
   "src/components/sections/rubriques/climate/climate-section.tsx",
-  "src/components/sections/rubriques/annuaire/seed-index.ts",
+  "src/lib/partners/annuaire-seed.ts",
   "src/components/sections/rubriques/gamification/index.tsx",
   "src/components/sections/rubriques/shared.tsx",
   "src/app/(app)/actions/history/page.tsx",

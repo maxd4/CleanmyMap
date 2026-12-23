@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INITIAL_ANNUAIRE_ENTRIES } from "./seed-index";
+import { INITIAL_ANNUAIRE_ENTRIES } from "@/lib/partners/annuaire-seed";
 import {
   buildGeoNetworkEntities,
   FRANCE_METROPOLITAINE_BOUNDS,

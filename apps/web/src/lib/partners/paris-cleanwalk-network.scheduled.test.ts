@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INITIAL_ANNUAIRE_ENTRIES } from "@/components/sections/rubriques/annuaire/seed-index";
+import { INITIAL_ANNUAIRE_ENTRIES } from "@/lib/partners/annuaire-seed";
 import { PARIS_CLEANWALK_ACTORS, PARIS_CLEANWALK_RELATIONS, countDistinctOperationsLast12Months, computeRelationThickness } from "./paris-cleanwalk-network";
 import { PARIS_SCHEDULED_OPERATIONS, projectScheduledRelations } from "./paris-cleanwalk-network.scheduled";
 import { computeParisNetwork3DLayout, filterParisNetwork, DEFAULT_PARIS_NETWORK_3D_FILTERS } from "@/components/sections/rubriques/annuaire/paris-network-3d.model";

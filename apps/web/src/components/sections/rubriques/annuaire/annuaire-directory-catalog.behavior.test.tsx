@@ -3,7 +3,7 @@ import * as React from "react";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach,describe,expect,it,vi } from "vitest";
-import { INITIAL_ANNUAIRE_ENTRIES } from "./seed-index";
+import { INITIAL_ANNUAIRE_ENTRIES } from "@/lib/partners/annuaire-seed";
 import { AnnuaireDirectoryCatalog } from "./annuaire-directory-catalog";
 import { AnnuairePagination } from "./annuaire-partner-list";
 import { DEFAULT_CATALOG_PREFERENCES, type CatalogPreferences } from "./annuaire-catalog.model";

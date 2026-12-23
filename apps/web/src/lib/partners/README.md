@@ -9,6 +9,10 @@ Statut : `CURRENT` — orientation et cycle de publication de l'annuaire partena
 - **Réseaux territoriaux** : `territory-network-catalog.ts`, `paris-cleanwalk-network.ts`, `public-structure-context.ts`.
 - **Registre organisateurs actions** : `apps/web/src/lib/actions/organizer-directory-registry.ts` (distinct de l'annuaire partenaires).
 
+## Source canonique des entrées éditoriales
+
+`annuaire-seed.ts` assemble les listes seed du catalogue partenaires. Ce module et ses sources résident dans `apps/web/src/lib/partners/`, avec les types et la validation qui en gouvernent la projection publique. Une entrée seed reste non qualifiée et ne prouve ni partenariat accepté, ni activité récente, ni impact.
+
 ## Cycle de vie vérifié
 
 - **Statuts de publication (`PublishedPartnerAnnuaireEntry.publicationStatus`)** : `pending_admin_review` → `accepted` | `rejected` (avec `reviewedAt` et `reviewedByUserId`).

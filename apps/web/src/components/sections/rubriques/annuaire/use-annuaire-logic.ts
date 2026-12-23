@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import useSWR from "swr";
 import { useUser } from "@clerk/nextjs";
 import { extractUserLocationPreferenceFromMetadata } from "@/lib/user-location-preference";
-import { INITIAL_ANNUAIRE_ENTRIES } from "./seed-index";
+import { INITIAL_ANNUAIRE_ENTRIES } from "@/lib/partners/annuaire-seed";
 import { 
   ACTOR_CARDS_PAGE_SIZE, 
   type ContributionType, 

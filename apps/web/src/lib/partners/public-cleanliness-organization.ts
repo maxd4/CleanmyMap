@@ -1,5 +1,5 @@
 import { getArrondissementCityCount, getArrondissementCityOptions, type ArrondissementCity } from "@/lib/geo/paris-arrondissements";
-import { INITIAL_ANNUAIRE_ENTRIES } from "@/components/sections/rubriques/annuaire/seed-index";
+import { INITIAL_ANNUAIRE_ENTRIES } from "@/lib/partners/annuaire-seed";
 import { extendParisPublicCleanlinessDataset } from "./public-cleanliness-organization.paris-extension";
 import { extendParisWasteChain } from "./public-cleanliness-chain.paris";
 import { isPrivateOrUnauthorizedInviteUrl } from "./paris-cleanwalk-network.channels";

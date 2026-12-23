@@ -1,4 +1,4 @@
-import { INITIAL_ANNUAIRE_ENTRIES } from "@/components/sections/rubriques/annuaire/seed-index";
+import { INITIAL_ANNUAIRE_ENTRIES } from "@/lib/partners/annuaire-seed";
 import type { ParisCleanwalkActor } from "./paris-cleanwalk-network";
 
 export const PARIS_SCHOOL_ACTORS: ParisCleanwalkActor[] = INITIAL_ANNUAIRE_ENTRIES.flatMap(entry => {

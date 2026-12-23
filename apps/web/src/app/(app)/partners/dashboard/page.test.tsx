@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   listPublishedSpogomiPartnerImpacts: vi.fn(),
 }));
 
-vi.mock("@/components/sections/rubriques/annuaire/seed-index", () => {
+vi.mock("@/lib/partners/annuaire-seed", () => {
   throw new Error("Partners dashboard must not import public annuaire seeds");
 });
 

@@ -25,7 +25,7 @@ import {
   type PublicStructureMetric,
   type PublicStructureSource,
 } from "./public-structure-context";
-import { INITIAL_ANNUAIRE_ENTRIES } from "@/components/sections/rubriques/annuaire/seed-index";
+import { INITIAL_ANNUAIRE_ENTRIES } from "@/lib/partners/annuaire-seed";
 import type { AnnuaireEntry, PublishedAnnuaireEntry } from "./annuaire-types";
 import { getPublicInstitutionalPeople } from "./public-cleanliness-people";
 import { getScheduledOperationsForActor } from "./paris-cleanwalk-network.scheduled";

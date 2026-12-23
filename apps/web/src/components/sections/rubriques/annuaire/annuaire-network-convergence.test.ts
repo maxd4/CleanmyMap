@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { projectPublicEntity } from "@/lib/partners/public-entity-projection";
-import { INITIAL_ANNUAIRE_ENTRIES } from "./seed-index";
+import { INITIAL_ANNUAIRE_ENTRIES } from "@/lib/partners/annuaire-seed";
 import { buildGeoNetworkEntities } from "./annuaire-geo-network.model";
 import { matchesNetworkOnlyFilters } from "./annuaire-network-only-filters";
 

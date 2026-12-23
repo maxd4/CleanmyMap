@@ -2,10 +2,10 @@ import type {
   AnnuaireEntrySeedInput,
   EditorialAnnuaireEntry,
 } from "@/lib/partners/annuaire-types";
-import { ASSOCIATIONS_ENTRIES } from "./seed-associations";
-import { ENTREPRISES_ENTRIES } from "./seed-entreprises";
-import { EVENEMENTS_ENTRIES } from "./seed-evenements";
-import { SCHOOL_ENTRIES } from "./seed-schools";
+import { ASSOCIATIONS_ENTRIES } from "./annuaire-seed-associations";
+import { ENTREPRISES_ENTRIES } from "./annuaire-seed-entreprises";
+import { EVENEMENTS_ENTRIES } from "./annuaire-seed-evenements";
+import { SCHOOL_ENTRIES } from "./annuaire-seed-schools";
 
 function validateUniqueIds(entries: AnnuaireEntrySeedInput[]): void {
   const ids = new Set<string>();

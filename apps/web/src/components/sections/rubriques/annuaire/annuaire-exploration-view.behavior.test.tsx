@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AnnuaireLogic } from "./use-annuaire-logic";
-import { INITIAL_ANNUAIRE_ENTRIES } from "./seed-index";
+import { INITIAL_ANNUAIRE_ENTRIES } from "@/lib/partners/annuaire-seed";
 import { getNetworkNeighbourhood } from "./annuaire-graph-interactions";
 import { buildGeoNetworkEntities, getAllGeoRelations } from "./annuaire-geo-network.model";
 

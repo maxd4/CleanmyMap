@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { INITIAL_ANNUAIRE_ENTRIES } from "./seed-index";
+import { INITIAL_ANNUAIRE_ENTRIES } from "@/lib/partners/annuaire-seed";
 
 const seedFiles = [
-  "./seed-associations.ts",
-  "./seed-entreprises.ts",
-  "./seed-evenements.ts",
-  "./seed-schools.ts",
+  "../../../../lib/partners/annuaire-seed-associations.ts",
+  "../../../../lib/partners/annuaire-seed-entreprises.ts",
+  "../../../../lib/partners/annuaire-seed-evenements.ts",
+  "../../../../lib/partners/annuaire-seed-schools.ts",
 ];
 
 const forbiddenSeedKeys =
@@ -47,15 +47,15 @@ describe("annuaire editorial seed contract", () => {
 
   it("keeps removed qualitative seed records out of the source contract", () => {
     const source = readFileSync(
-      new URL("./seed-associations.ts", import.meta.url),
+      new URL("../../../../lib/partners/annuaire-seed-associations.ts", import.meta.url),
       "utf8",
     );
     const enterpriseSource = readFileSync(
-      new URL("./seed-entreprises.ts", import.meta.url),
+      new URL("../../../../lib/partners/annuaire-seed-entreprises.ts", import.meta.url),
       "utf8",
     );
     const eventSource = readFileSync(
-      new URL("./seed-evenements.ts", import.meta.url),
+      new URL("../../../../lib/partners/annuaire-seed-evenements.ts", import.meta.url),
       "utf8",
     );
     const combinedSource = `${source}\n${enterpriseSource}\n${eventSource}`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INITIAL_ANNUAIRE_ENTRIES } from "./seed-index";
+import { INITIAL_ANNUAIRE_ENTRIES } from "@/lib/partners/annuaire-seed";
 import { PARIS_CLEANWALK_ACTORS } from "@/lib/partners/paris-cleanwalk-network";
 import { PARIS_PUBLIC_CLEANLINESS_DATASET } from "@/lib/partners/public-cleanliness-organization";
 import type { EnrichedAnnuaireEntry } from "./annuaire-helpers";
