@@ -94,7 +94,7 @@ export function describeAuditCatalog() {
   }, gitnexus: { entry: "scripts/audits/audit-gitnexus.mjs", selectors: ["--cycles", "--help", "--list"], scope: "GITNEXUS_INDEX", cost: "high" } };
 }
 
-export function validateFamilyOptions(family, operation, args) {
+function validateFamilyOptions(family, operation, args) {
   const key = `${family}/${operation}`;
   const allowed = nativeOptions[key] ?? [];
   for (const arg of args) {

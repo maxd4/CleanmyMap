@@ -41,7 +41,7 @@ export const SCOPE_INTEGRITY_TOOLS = Object.freeze([
   "workspace-lint",
 ]);
 
-export const SCOPE_INTEGRITY_STATUSES = Object.freeze([
+const SCOPE_INTEGRITY_STATUSES = Object.freeze([
   "MEASURED",
   "EXCLUDED_JUSTIFIED",
   "NOT_MEASURED",

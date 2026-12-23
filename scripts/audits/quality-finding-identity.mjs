@@ -13,7 +13,7 @@ const projectionOwners = new Set(["hotspots", "testability", "maintainability"])
 
 // Only native contracts with an unambiguous identity can override the legacy
 // representation key. Locations alone never establish equivalence.
-export function nativeQualityIdentity(producer, finding) {
+function nativeQualityIdentity(producer, finding) {
   if (producer === "architecture-boundary" && present(finding.signature)) return [producer, finding.signature];
   if (producer === "dead-code" && present(finding.file) && present(finding.type)) return [producer, findingId(finding)];
   if (producer === "complexity" && present(finding.key)) return [producer, finding.key];

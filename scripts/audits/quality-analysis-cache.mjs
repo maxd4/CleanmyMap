@@ -62,7 +62,7 @@ export function qualityInputIdentity(root, kind, ref = "HEAD") {
   } catch { return null; }
 }
 
-export function readQualityCache(directory, kind, key) {
+function readQualityCache(directory, kind, key) {
   if (!key) return null;
   try {
     const record = JSON.parse(fs.readFileSync(path.join(directory, `${kind}-${key}.json`), "utf8"));
@@ -71,7 +71,7 @@ export function readQualityCache(directory, kind, key) {
   } catch { return null; }
 }
 
-export function writeQualityCache(directory, kind, key, value) {
+function writeQualityCache(directory, kind, key, value) {
   if (!key) return;
   try {
     fs.mkdirSync(directory, { recursive: true });
