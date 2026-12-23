@@ -1,14 +1,14 @@
 import { CONTRIBUTION_REFERENCE_VERSION, CLIMATE_ACTIONS, CLIMATE_CONTRIBUTION_OFFERS, CONTRIBUTION_REVIEWED_ON } from "./ai-climate-contributions";
 
 export const ENVIRONMENTAL_CONTRIBUTION_CATALOG_VERSION = "2026.12-v2";
-export const ENVIRONMENTAL_CONTRIBUTION_CATALOG_REVIEWED_ON = "2026-12-14";
+const ENVIRONMENTAL_CONTRIBUTION_CATALOG_REVIEWED_ON = "2026-12-14";
 
 export type ContributionActor = "individual" | "company" | "association" | "school";
-export type ContributionCategory = "ai-reduction" | "digital-sobriety" | "waste-prevention" | "repair-reuse" | "mobility" | "energy" | "climate-finance" | "ecological-restoration" | "awareness" | "administrative";
-export type ContributionEvidence = "OFFICIAL_GUIDANCE" | "VERIFIED_PROJECT_FRAMEWORK" | "QUALITATIVE";
-export type ContributionIndicator = "operational-carbon" | "avoided-carbon" | "removal-carbon" | "energy" | "water" | "biodiversity" | "waste" | "local-pollution";
+type ContributionCategory = "ai-reduction" | "digital-sobriety" | "waste-prevention" | "repair-reuse" | "mobility" | "energy" | "climate-finance" | "ecological-restoration" | "awareness" | "administrative";
+type ContributionEvidence = "OFFICIAL_GUIDANCE" | "VERIFIED_PROJECT_FRAMEWORK" | "QUALITATIVE";
+type ContributionIndicator = "operational-carbon" | "avoided-carbon" | "removal-carbon" | "energy" | "water" | "biodiversity" | "waste" | "local-pollution";
 
-export type QualifiedQuantity = {
+type QualifiedQuantity = {
   value: number | null;
   unit: string;
   scope: string;
@@ -20,7 +20,7 @@ export type QualifiedQuantity = {
   status: "QUANTIFIED" | "NA";
 };
 
-export type ContributionEffort = {
+type ContributionEffort = {
   amount: number | null;
   unit: "EUR" | "EUR/tonne" | "USD/tonne" | "person-hour" | "calendar-day" | "participant" | "action-unit";
   basis: "FIXED" | "PER_PARTICIPANT" | "PER_UNIT" | "RECURRING";

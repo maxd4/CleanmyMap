@@ -41,7 +41,7 @@ export const CACHE_ENERGY_REFERENCE = Object.freeze({
   referenceAccelerator: "GH200",
 } as const);
 
-export const SIMPLE_REFERENCE = Object.freeze({
+const SIMPLE_REFERENCE = Object.freeze({
   id: "simple-h100-tensorrt-llm-v2",
   version: "2026.11-v2",
   source: "https://arxiv.org/html/2611.03330v2",
@@ -96,13 +96,13 @@ export type CacheEnergyInput = Readonly<{
   measuredLatencyMs?: number | null;
   importedAccelerator?: string | null;
 }>;
-export type CacheEnergyExtrapolations = Readonly<{
+type CacheEnergyExtrapolations = Readonly<{
   parameterSize: boolean;
   contextLength: boolean;
   architecture: boolean;
   hardware: boolean;
 }>;
-export type CacheMemoryCapacity = Readonly<{
+type CacheMemoryCapacity = Readonly<{
   weightBytes: number;
   kvCacheBytesPerSequence: number;
   kvCacheBytesAtReferenceBatch: number;

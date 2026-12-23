@@ -2,8 +2,8 @@ import { solveAiCleanwalkGoalsV2, type Input as CollectionInput, type Position }
 import { ENVIRONMENTAL_CONTRIBUTIONS, type ContributionActor, type EnvironmentalContribution } from "./environmental-contribution-catalog";
 
 export type ProfessionalProfile = "Code" | "Economy" | "Art" | "Bibliography";
-export type RecommendationStrategyId = "field-first" | "balanced" | "source-first";
-export type RecommendationLanguage = "fr" | "en";
+type RecommendationStrategyId = "field-first" | "balanced" | "source-first";
+type RecommendationLanguage = "fr" | "en";
 export type QualifiedImpact = Readonly<Partial<Record<"operational-carbon" | "energy" | "water", number | null>>>;
 export type RecommendationConstraints = Readonly<{
   actor: ContributionActor; professionalProfile?: ProfessionalProfile | null; language?: RecommendationLanguage;
@@ -14,7 +14,7 @@ export type RecommendationConstraints = Readonly<{
   applicationConditionsConfirmed?: Readonly<Record<string, boolean | null>>;
   incompatibleGroups?: readonly string[];
 }>;
-export type RecommendationAction = Readonly<{
+type RecommendationAction = Readonly<{
   id: string; title: string; feasibility: "REALIZABLE" | "NEEDS_INFORMATION"; reason: string;
   costEUR: number | null; durationDays: number | null; personHours: number | null; requiredParticipants: number | null;
   conditions: readonly string[]; steps: readonly string[]; notes: readonly string[];

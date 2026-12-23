@@ -1,6 +1,6 @@
 /** Public training evidence and fictional accounting scenarios. Kept outside personal footprint logic. */
-export type TrainingEnergyBoundary = "gpu_dynamic" | "it_total" | "facility_total" | "peak_capacity_estimate" | "unknown";
-export type EvidenceValue<T> = { readonly value: T | null; readonly provenance: "OBSERVED" | "PUBLISHED" | "DERIVED" | "HYPOTHESIS" | "NA" };
+type TrainingEnergyBoundary = "gpu_dynamic" | "it_total" | "facility_total" | "peak_capacity_estimate" | "unknown";
+type EvidenceValue<T> = { readonly value: T | null; readonly provenance: "OBSERVED" | "PUBLISHED" | "DERIVED" | "HYPOTHESIS" | "NA" };
 export type TrainingProof = {
   readonly recordId: string;
   /** Stable identity from the canonical model catalog. */

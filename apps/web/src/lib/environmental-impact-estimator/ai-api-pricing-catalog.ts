@@ -1,12 +1,12 @@
 /** Public list prices per million tokens. Identities refer to the model selector. */
 export const AI_API_PRICING_VERSION = "2026-12-15.1";
-export const AI_API_PRICING_REVIEWED = "2026-12-15";
+const AI_API_PRICING_REVIEWED = "2026-12-15";
 export type ApiPriceMode = "STANDARD" | "BATCH" | "FLEX" | "FAST" | "PRIORITY" | "ULTRAFAST";
 export type ApiRate = Readonly<{
   input: number; output: number; read: number | null;
   write?: Readonly<Record<string, number>>; storagePerMillionTokenHour?: number;
 }>;
-export type ApiPriceTier = Readonly<{ upToInputTokens: number | null; rate: ApiRate }>;
+type ApiPriceTier = Readonly<{ upToInputTokens: number | null; rate: ApiRate }>;
 export type ApiTariff = Readonly<{
   modelId: string; operator: string; currency: "USD" | "EUR" | "CNY"; region: string;
   verifiedOn: string; validFrom: string; validUntil: string | null; source: string;

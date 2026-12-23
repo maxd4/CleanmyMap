@@ -18,7 +18,7 @@ type EcoLogitsArchitectureEvidence = {
   readonly referenceVersion: string;
 };
 
-export type EcologitsReferenceProvenance = Readonly<{
+type EcologitsReferenceProvenance = Readonly<{
   packageVersion: string;
   referenceVersion: string;
   releasedOn: string;

@@ -3,7 +3,6 @@ import { resolveCollectionMaterialFactors } from "./collection-science-adapter";
 
 export const RECYCLING_REFERENCE_SOURCE = "https://bo.citeo.com/sites/default/files/2025-09/250827_SC_RA_CITEO_2025_WEB.pdf#page=55";
 export const RECYCLING_SORTING_SOURCE = "https://quefairedemesdechets.ademe.fr/reduction-des-dechets/tri-poubelle-jaune/";
-export const RECYCLING_REFERENCE_VERSION = "citeo-packaging-2024-v2";
 // National observed packaging recycling rates, not street-waste recyclability or solver inputs.
 const examples = [
   { material: "ALUMINIUM", category: "metal", fr: "Canettes et barquettes en aluminium identifié", en: "Identified aluminium cans and trays", nationalRate: 40 },
@@ -11,7 +10,7 @@ const examples = [
   { material: "PLASTIC", category: "plastic", fr: "Bouteilles, flacons, pots et films d’emballage", en: "Plastic bottles, containers, pots and packaging film", nationalRate: 26 },
   { material: "GLASS", category: "glass", fr: "Bouteilles, pots et bocaux en verre intacts", en: "Intact glass bottles and jars", nationalRate: 84 },
 ] as const;
-export type RecyclingCategory = typeof examples[number]["category"];
+type RecyclingCategory = typeof examples[number]["category"];
 export type RecyclingSettings = Readonly<Record<RecyclingCategory, { orientation: number | null; admission?: number | null; treatment: number | null; yield: number | null }>>;
 function validFraction(value: number | null): value is number {
   return value !== null && Number.isFinite(value) && value >= 0 && value <= 1;
