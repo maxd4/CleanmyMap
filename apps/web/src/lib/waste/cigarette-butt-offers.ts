@@ -1,5 +1,5 @@
 /** Public, documented offer information, not a quotation or admission authorization. */
-export type CigaretteButtOfferRole =
+type CigaretteButtOfferRole =
   | "collection" | "transport" | "consolidation" | "intermediary"
   | "material_recovery" | "energy_recovery" | "epr" | "awareness";
 
@@ -8,7 +8,7 @@ type OfferPriceDetails = {
   commitment: string | null;
 };
 
-export type CigaretteButtOfferPrice = OfferPriceDetails & (
+type CigaretteButtOfferPrice = OfferPriceDetails & (
   | { kind: "unknown" | "quote"; amount: null; currency: null; tax: null; unit: null }
   | { kind: "published"; amount: number; currency: "EUR"; tax: "HT" | "TTC" | null; unit: "kit" | "pickup" | "kg" | "container" | "subscription" }
   | { kind: "conditional_free"; amount: 0; currency: "EUR"; tax: null; unit: "pickup"; commitment: string }

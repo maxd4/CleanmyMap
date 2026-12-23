@@ -11,7 +11,7 @@ export const COLLECTION_MATERIALS = [
 ] as const;
 export type CollectionMaterial = (typeof COLLECTION_MATERIALS)[number][0];
 export type CollectionMode = "simple" | "detailed";
-export type RoutingStatus = "unknown" | "not_planned" | "planned" | "declared" | "verified";
+type RoutingStatus = "unknown" | "not_planned" | "planned" | "declared" | "verified";
 export type CollectionRouting = { status: RoutingStatus; destination: "unknown" | "other" | "provider"; destinationName: string | null; treatment: "unknown" | "material" | "energy" | "other"; verificationReference: string | null };
 export type CollectionDeclaration = {
   version: 1;
