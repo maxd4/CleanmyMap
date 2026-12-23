@@ -22,8 +22,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const runnerRelativePath = ".gitnexus/run.cjs";
 const indexMetadataRelativePath = ".gitnexus/gitnexus.json";
 const auditLockRelativePath = ".gitnexus/quality-audit.lock";
-export const GITNEXUS_EXPECTED_VERSION = "1.6.12";
-export const GITNEXUS_INDEX_STATUSES = Object.freeze([
+const GITNEXUS_EXPECTED_VERSION = "1.6.12";
+const GITNEXUS_INDEX_STATUSES = Object.freeze([
   "INDEX_CURRENT",
   "INDEX_PARTIALLY_STALE",
   "INDEX_STALE",
@@ -34,12 +34,12 @@ export const GITNEXUS_INDEX_STATUSES = Object.freeze([
 // main rebuild exceeded 300 s before the bounded runner stopped it. Keep a
 // finite 10-minute ceiling so a slow native rebuild is not misclassified as
 // a malformed cycle report, while a genuinely hung host still fails closed.
-export const GITNEXUS_STEP_TIMEOUTS_MS = Object.freeze({
+const GITNEXUS_STEP_TIMEOUTS_MS = Object.freeze({
   analyze: 600_000,
   status: 90_000,
   cycles: 30_000,
 });
-export const GITNEXUS_HEARTBEAT_MS = 10_000;
+const GITNEXUS_HEARTBEAT_MS = 10_000;
 const GITNEXUS_ANALYZE_CHECK = Object.freeze({
   id: "audit:gitnexus:analyze",
   command: { executable: "node", args: [".gitnexus/run.cjs", "analyze", "--index-only"] },
@@ -116,8 +116,6 @@ function writeGitNexusEvidence(repoDirectory, metadata, check) {
   });
 }
 
-export { hasReusableGitNexusStatusEvidence };
-
 export function getGitNexusStepTimeoutMs(args) {
   if (args[0] === "analyze") return GITNEXUS_STEP_TIMEOUTS_MS.analyze;
   if (args[0] === "status") return GITNEXUS_STEP_TIMEOUTS_MS.status;
@@ -159,7 +157,7 @@ function isWorktreeClean(repoDirectory) {
   }
 }
 
-export function readGitNexusIndexMetadata(repoDirectory) {
+function readGitNexusIndexMetadata(repoDirectory) {
   try {
     return JSON.parse(fs.readFileSync(path.join(repoDirectory, indexMetadataRelativePath), "utf8"));
   } catch {
@@ -211,7 +209,7 @@ export function isReusableGitNexusIndex(repoDirectory) {
   }) === "INDEX_CURRENT";
 }
 
-export function preflightGitNexus(repoDirectory) {
+function preflightGitNexus(repoDirectory) {
   const runnerPath = path.resolve(repoDirectory, runnerRelativePath);
   return { runnerPath, present: fs.existsSync(runnerPath) };
 }
