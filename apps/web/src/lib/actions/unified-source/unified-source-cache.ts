@@ -1,9 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import {
-  fetchUnifiedActionContracts,
-  type UnifiedSourceHealth,
-} from "../unified-source";
+import { fetchUnifiedActionContracts } from "./fetch";
+import type { UnifiedSourceHealth } from "./contracts";
 import {
   buildUnifiedActionContractsCacheKey,
   type CachedUnifiedActionContractsParams,
