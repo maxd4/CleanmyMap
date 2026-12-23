@@ -45,7 +45,6 @@ import { buildDocumentationMaintainabilityReport, buildDocumentationNotMeasured 
 import { buildUiDensityNotMeasured, buildUiDensityReport, formatUiDensityReport } from "./ui-density.mjs";
 import { writeSerializedJsonInChunks } from "./json-stream.mjs";
 import {
-  QUALITY_AUDIT_ROOT,
   beginActiveAudit,
   createAuditPaths,
   endActiveAudit,

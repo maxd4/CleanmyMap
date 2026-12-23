@@ -754,7 +754,7 @@ UZ=UZB VA=VAT VC=VCT VE=VEN VG=VGB VI=VIR VN=VNM VU=VUT WF=WLF WS=WSM YE=YEM YT=
 
 function resolveEcologitsCountryMix(region: string | null | undefined) {
   if (!region || !/^[A-Z]{2}$/.test(region)) return null;
-  const zone = region && ECOLOGITS_COUNTRY_ZONES[region];
+  const zone = ECOLOGITS_COUNTRY_ZONES[region];
   if (!zone) return null;
   const mix = electricityMixes.findElectricityMix(zone);
   return mix?.zone === zone ? mix : null;

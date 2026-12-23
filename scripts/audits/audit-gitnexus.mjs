@@ -23,12 +23,6 @@ const runnerRelativePath = ".gitnexus/run.cjs";
 const indexMetadataRelativePath = ".gitnexus/gitnexus.json";
 const auditLockRelativePath = ".gitnexus/quality-audit.lock";
 const GITNEXUS_EXPECTED_VERSION = "1.6.12";
-const GITNEXUS_INDEX_STATUSES = Object.freeze([
-  "INDEX_CURRENT",
-  "INDEX_PARTIALLY_STALE",
-  "INDEX_STALE",
-  "INDEX_UNAVAILABLE",
-]);
 // These limits are per GitNexus phase, based on observed runs of this
 // repository: the previous full rebuild reached ~171 s, while the current
 // main rebuild exceeded 300 s before the bounded runner stopped it. Keep a

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { createWriteStream } from "node:fs";
-import { mkdir, mkdtemp, readFile, rename, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, open, readFile, rename, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -28,9 +28,13 @@ function sha256(bytes) {
 
 async function verifiedJar() {
   try {
-    const info = await stat(jarPath);
-    if (info.size > MAX_JAR_BYTES) throw new Error("Cached TLC jar exceeds the 6 MB bound");
-    const bytes = await readFile(jarPath);
+    const handle = await open(jarPath, "r");
+    let bytes;
+    try {
+      const info = await handle.stat();
+      if (!info.isFile() || info.size > MAX_JAR_BYTES) throw new Error("Cached TLC jar is not a bounded regular file");
+      bytes = await handle.readFile();
+    } finally { await handle.close(); }
     if (sha256(bytes) === SHA256) return jarPath;
     console.warn(`Ignoring cached TLC jar with an unexpected digest: ${jarPath}`);
     await rm(jarPath, { force: true });

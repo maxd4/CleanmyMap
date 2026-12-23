@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -21,9 +21,12 @@ export function qualityInputIdentity(root, kind, ref = "HEAD") {
       const stat = fs.lstatSync(absolute);
       if (stat.isSymbolicLink()) throw new Error("Unverified symlink");
       if (!stat.isFile()) throw new Error("Unsupported input");
-      hash.update(JSON.stringify([name, stat.mode, stat.size]));
-      const fd = fs.openSync(absolute, "r");
+      const noFollow = fs.constants.O_NOFOLLOW ?? 0;
+      const fd = fs.openSync(absolute, fs.constants.O_RDONLY | noFollow);
       try {
+        const opened = fs.fstatSync(fd);
+        if (!opened.isFile() || opened.dev !== stat.dev || opened.ino !== stat.ino) throw new Error("Input changed while opening");
+        hash.update(JSON.stringify([name, opened.mode, opened.size]));
         const buffer = Buffer.allocUnsafe(128 * 1024);
         let count;
         while ((count = fs.readSync(fd, buffer, 0, buffer.length)) > 0) hash.update(buffer.subarray(0, count));
@@ -76,9 +79,18 @@ function writeQualityCache(directory, kind, key, value) {
   try {
     fs.mkdirSync(directory, { recursive: true });
     const file = path.join(directory, `${kind}-${key}.json`);
-    const temporary = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(temporary, JSON.stringify({ kind, key, value, checksum: digest(JSON.stringify(value)) }));
-    fs.renameSync(temporary, file);
+    const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
+    let fd;
+    try {
+      fd = fs.openSync(temporary, "wx", 0o600);
+      fs.writeFileSync(fd, JSON.stringify({ kind, key, value, checksum: digest(JSON.stringify(value)) }));
+      fs.closeSync(fd);
+      fd = undefined;
+      fs.renameSync(temporary, file);
+    } finally {
+      if (fd !== undefined) fs.closeSync(fd);
+      try { fs.unlinkSync(temporary); } catch { /* rename already consumed it */ }
+    }
   } catch { /* Cache storage is optional. */ }
 }
 

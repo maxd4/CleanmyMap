@@ -1,5 +1,5 @@
-vi.mock("server-only", () => ({}));
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), admin: vi.fn(), rate: vi.fn(), sync: vi.fn(), adopt: vi.fn(), rpc: vi.fn() }));
 vi.mock("@/lib/authz", () => ({ requireAuthenticatedAccess: mocks.auth, requireAdminAccess: mocks.admin }));
 vi.mock("@/lib/rate-limit/server", () => ({ enforceServerRateLimitForAuthenticatedUser: mocks.rate }));
