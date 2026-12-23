@@ -22,7 +22,7 @@ function createSupabaseMock(activeRole: string | null) {
   const eq = vi.fn(() => chain);
   const select = vi.fn(() => chain);
   const chain = { select, eq, maybeSingle, update };
-  return { supabase: { from: vi.fn(() => chain) }, update };
+  return { supabase: { from: vi.fn(() => chain) }, eq, select, update };
 }
 
 afterEach(() => {
@@ -31,7 +31,7 @@ afterEach(() => {
 
 describe("syncActiveRoleProjectionToSupabase", () => {
   it("projects ACTIVE_ROLE from Clerk and never writes role_label", async () => {
-    const { supabase, update } = createSupabaseMock(null);
+    const { supabase, eq, select, update } = createSupabaseMock(null);
     getSupabaseAdminClientMock.mockReturnValue(supabase);
 
     await expect(
@@ -47,6 +47,11 @@ describe("syncActiveRoleProjectionToSupabase", () => {
     ).resolves.toBe("admin");
 
     expect(update).toHaveBeenCalledWith({ active_role_label: "admin" });
+    expect(supabase.from).toHaveBeenCalledWith("profiles");
+    expect(select).toHaveBeenCalledWith("active_role_label");
+    expect(eq).toHaveBeenCalledTimes(2);
+    expect(eq).toHaveBeenNthCalledWith(1, "id", "user_active_admin");
+    expect(eq).toHaveBeenNthCalledWith(2, "id", "user_active_admin");
     expect(update).not.toHaveBeenCalledWith(
       expect.objectContaining({ role_label: expect.anything() }),
     );

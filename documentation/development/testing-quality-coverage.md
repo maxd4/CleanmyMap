@@ -18,6 +18,7 @@ protège les contrats suivants :
 | Web `lib/gamification/progression/terrain-specializations` | seuils atteints strictement croissants et bornés par le compte ; déduplication idempotente des preuves action/rôle |
 | Web `lib/spogomi/preparation/team-composition` | empreinte déterministe de l'état de composition et prise en compte de sa révision |
 | Web `lib/auth/role-resolution` | normalisation des rôles canoniques publics ; métadonnées privées et champs historiques sans autorité pour accorder admin |
+| Web `lib/auth/active-role-projection` | lecture et mise à jour de la projection `ACTIVE_ROLE` filtrées sur l'identifiant Clerk courant (preuve comportementale mockée ; ne remplace pas une preuve RLS PostgreSQL) |
 | Mobile `features/tracking/track-geometry` | tri indépendant de l'ordre des sources, fusion idempotente, distance finie et non négative |
 | Mobile `features/actions/collection-distribution` | conservation de la projection valide et rejet des quantités négatives côté consommateur |
 
@@ -35,6 +36,30 @@ requis.
 npm run test -w apps/web -- src/lib/geo/geodesic-distance.property.test.ts
 npm run test -w apps/mobile -- tests/track-geometry.property.test.ts
 ```
+
+## Inventaire CURRENT des scénarios critiques
+
+Cet inventaire relie les frontières prioritaires à leurs owners de contrat et
+aux tests déjà en place. Il décrit le niveau de preuve que les tests peuvent
+fournir ; il ne certifie pas qu'une suite a été exécutée sur un SHA donné. Les
+preuves d'exécution et leur candidat sont consignés dans la réception du lot.
+
+| Périmètre critique | Contrat CURRENT | Tests propriétaires à réutiliser | Limite de preuve à garder explicite |
+| --- | --- | --- | --- |
+| AuthN et AuthZ | [`authz-authn-regles.md`](../security/authz-authn-regles.md) | `lib/auth/role-resolution.test.ts`, `role-resolution.property.test.ts`, `lib/authz.guards.test.ts`, `lib/auth/mobile-bearer.test.ts`, `lib/auth/action-request-access.test.ts` | Les tests de gardes exécutent le comportement applicatif avec Clerk simulé ; ils ne prouvent pas la vérification d'une session auprès du fournisseur réel. |
+| Ownership et RLS | [`authz-authn-regles.md`](../security/authz-authn-regles.md), [`apps/web/supabase/AGENTS.md`](../../apps/web/supabase/AGENTS.md) | `lib/auth/active-role-projection.test.ts`, `lib/supabase/mission-clerk-rls.test.ts`, `supabase/tests/user-data-boundaries.pgtap.sql` | La projection mockée vérifie le filtre du sujet Clerk ; seul un replay PostgreSQL sous les rôles et JWT concernés prouve RLS réelle. |
+| Calculs scientifiques | [`SCIENTIFIC_PROTOCOL.md`](../product/SCIENTIFIC_PROTOCOL.md) et contrat du calcul propriétaire | `lib/geo/geodesic-distance.property.test.ts`, `lib/impact/impact-terrain-2026.property.test.ts`, propriétés et cas limites du calcul modifié | Les propriétés exécutées prouvent les invariants numériques qu'elles énoncent, pas la validité scientifique de facteurs ou méthodes externes. |
+| Attribution de collecte | contrat d'attribution Action et [`collection-part-choice-runtime.test.tsx`](../../apps/mobile/tests/collection-part-choice-runtime.test.tsx) | `lib/actions/action-collection-balance.property.test.ts`, `tests/collection-distribution.property.test.ts`, `tests/collection-part-choice-runtime.test.tsx` | Les tests de calcul et d'interface ne prouvent pas seuls la persistance ou l'autorisation des écritures de collecte. |
+| Mesures individuelles et collectives | contrat d'impact individuel et de répartition de collecte | `migration-contracts/action-participant-individual-impact-migration.test.ts`, `migration-contracts/action-collection-participation-migration.test.ts`, `supabase/tests/collection-part-distribution.pgtap.sql`, `supabase/tests/action-participant-individual-impact-optimistic-concurrency.sql` | Les tests de migration peuvent être des contrats statiques ; la réconciliation, les contraintes et la concurrence exigent l'exécution PostgreSQL isolée applicable. |
+| Import de fichiers | contrats d'import du domaine concerné et [`apps/web/src/lib/admin/import/README.md`](../../apps/web/src/lib/admin/import/README.md) | `lib/admin/import/dry-run-proof.test.ts`, `app/api/actions/import/route.test.ts`, tests d'import SPOGOMI propriétaires | Un jeton de dry-run ou un handler mocké ne prouve pas l'atomicité de toutes les écritures persistées ni le contrat d'un fournisseur externe. |
+| Transactions et migrations | [`apps/web/supabase/AGENTS.md`](../../apps/web/supabase/AGENTS.md) et contrat CURRENT de chaque RPC | tests `migration-contracts/*atomic*`, `*transaction*`, `*individual-impact*` et tests pgTAP correspondants sous `apps/web/supabase/tests/` | Les assertions sur le texte SQL sont `STATIC_CONTRACT`; `INTEGRATION_PROOF` requiert le replay PostgreSQL éphémère, jamais une base de production. |
+| Contrats API Web et Mobile | [`api-standard.md`](./api-standard.md), `apps/web/src/app/api/AGENTS.md` et [`apps/mobile/AGENTS.md`](../../apps/mobile/AGENTS.md) | tests de routes API Web propriétaires, `app/api/mobile/**/route.test.ts`, `tests/mobile-api-client.test.ts` | Les tests de transport avec services simulés protègent codes et payloads ; ils ne remplacent ni Clerk réel, ni persistance, ni intégration fournisseur. |
+
+Pour chaque lot, compléter cette liste avec le nom du cas exécuté, le niveau
+réel (`STATIC_CONTRACT`, `EXECUTED_BEHAVIOR` ou `INTEGRATION_PROOF`), son
+résultat et le SHA exact. Ne pas promouvoir un test présent mais non exécuté,
+un test mocké en preuve d'intégration, ou un contrat SQL textuel en preuve de
+sémantique PostgreSQL.
 
 Les cas déterministes de bornes restent utiles à côté des propriétés générées.
 Pour vérifier qu'une suite distingue une violation réelle, utiliser Stryker sur
