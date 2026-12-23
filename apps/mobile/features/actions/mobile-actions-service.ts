@@ -1,4 +1,12 @@
 import { mobileRequest } from '../../shared/lib/mobile-api-client'
+import type { MobileOrganizerType } from './mobile-organizer-contract'
+
+export {
+  isMobileOrganizerType,
+  MOBILE_ORGANIZER_TYPE_OPTIONS,
+  SPONTANEOUS_PENDING_ORGANIZER_LABEL,
+  type MobileOrganizerType,
+} from './mobile-organizer-contract'
 
 export type MobileActionItem = {
   id: string
@@ -80,27 +88,6 @@ export type MobileActionEditor = MobileActionItem & {
   latitude?: number | null
   longitude?: number | null
   notes?: string | null
-}
-
-export const MOBILE_ORGANIZER_TYPE_OPTIONS = [
-  { value: 'spontaneous', label: 'Action spontanée' },
-  { value: 'company', label: 'Entreprise' },
-  { value: 'association', label: 'Association' },
-  { value: 'student_association', label: 'Association étudiante' },
-  { value: 'collective', label: 'Collectif' },
-  { value: 'other', label: 'Autre' },
-  { value: 'school', label: 'Établissement scolaire ou universitaire' },
-  { value: 'local_authority', label: 'Collectivité territoriale' },
-] as const
-
-// Wire value required by the canonical server Actions contract for a
-// preparatory spontaneous action without a resolved organizer account.
-export const SPONTANEOUS_PENDING_ORGANIZER_LABEL = 'Organisateur en attente de compte'
-
-export type MobileOrganizerType = typeof MOBILE_ORGANIZER_TYPE_OPTIONS[number]['value']
-
-export function isMobileOrganizerType(value: unknown): value is MobileOrganizerType {
-  return typeof value === 'string' && MOBILE_ORGANIZER_TYPE_OPTIONS.some((option) => option.value === value)
 }
 
 export type MobileActionDay = {

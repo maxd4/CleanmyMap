@@ -205,9 +205,13 @@ sous-vues existantes.
   `/api/mobile/actions` ; ses contrôles de fermeture du détail et des demandes
   conservent une cible tactile minimale de 44 × 44 points et un nom accessible ;
 - `Organiser une action` réutilise les validations Actions côté serveur. Le
-  premier écran demande le type d'organisateur du contrat canonique (`Action
-  spontanée`, `Entreprise`, `Association`, `Association étudiante`, `Collectif`
-  ou `Autre`) et, lorsque nécessaire, son nom ; aucune valeur `association`
+  premier écran demande l'un des huit types du contrat canonique Web
+  (`spontaneous`, `company`, `association`, `student_association`, `collective`,
+  `other`, `school` ou `local_authority`) et, lorsque nécessaire, son nom ;
+  leurs libellés français sont définis dans
+  [`apps/web/src/lib/actions/organizer-type.ts`](../web/src/lib/actions/organizer-type.ts)
+  et leur parité native est vérifiée par
+  `tests/action-organizer-contract.test.ts`. Aucune valeur `association`
   n'est injectée par défaut. Pour une action spontanée, l'interface propose
   explicitement `Organisateur en attente de compte` lorsqu'aucun compte n'est
   sélectionné ; un nom libre ne devient jamais une identité de compte et une
