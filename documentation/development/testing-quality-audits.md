@@ -1272,6 +1272,42 @@ généré sans les rapports des cinq gates marque les corrélations
 `NOT_MEASURED` et ne remplace pas le dernier snapshot documenté disposant de
 ces preuves. Le verdict de réception reste `PARTIEL`.
 
+### Repère fourni avant le chantier Quality
+
+Le propriétaire a fourni les compteurs suivants comme état de départ du
+chantier Quality. Le SHA, le runId et l’archive source ne sont pas attachés à
+cet extrait; il s’agit donc d’un repère documentaire, pas d’une mesure fraîche
+rejouée ici. Les familles de producteur peuvent se recouvrir : « Priorisation
+de dette » reprend les 608 findings de maintenabilité et ne s’ajoute pas à leur
+total.
+
+| Producteur | Findings | Part indiquée |
+|---|---:|---:|
+| Duplication | 2 573 | 37,2 % |
+| Type-safety | 2 321 | 33,6 % |
+| Complexité | 831 | 12,0 % |
+| Maintenabilité | 608 | 8,8 % |
+| Priorisation de dette | 608 | 8,8 % |
+| Architecture | 133 | 1,9 % |
+| Dead code | 128 | 1,9 % |
+| Densité UI | 107 | 1,5 % |
+
+| Famille | Findings exportés | Nature indiquée |
+|---|---:|---|
+| Tests identiques | 4 | Constats détectés |
+| Maintenabilité documentaire | 6 | Constats détectés |
+| Structure | 22 | Signaux structurels non bloquants |
+| Intégrité des périmètres | 29 | Anomalies détectées |
+| Références documentaires | 46 | Références signalées |
+| Fichiers volumineux | 100 | Nouveaux dépassements et violations de ratchet |
+| Densité UI | 107 | Constats détectés |
+| Code mort | 128 | Total actuel indiqué, dont 119 nouveaux |
+| Frontières architecturales | 133 | Violations détectées; historique à vérifier |
+| Maintenabilité | 608 | Constats exportés |
+| Complexité | 831 | Dont 804 `POLICY_VIOLATION` |
+| Sûreté du typage | 2 321 | Diagnostics exportés |
+| Duplication | 2 573 | Clones détectés, pas uniquement nouveaux |
+
 Les neuf exports locaux se trouvent dans `artifacts/audit-exports/latest/`.
 Leurs manifestes indiquent les limites, et les journaux des trois échecs
 préservent le diagnostic. Les rapports persistés du candidat se trouvent dans
