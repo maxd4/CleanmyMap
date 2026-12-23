@@ -192,6 +192,7 @@ export function qualifyQualityFinding(finding, producer, result = {}) {
     if (context.justifications.has(identity)) {
       q.disposition = "JUSTIFIED";
       q.policyImpact = "INFORMATIONAL";
+      q.ratchetViolation = false;
       q.justificationRef = `scripts/checks/duplication-justifications.json#${identity}`;
     }
   }

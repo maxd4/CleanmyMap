@@ -168,8 +168,12 @@ occurrences touchant les fichiers sélectionnés. La qualification `NEW` ou
 `HISTORICAL` vient des empreintes et baselines natives validées avant cette
 projection; les métriques et corpus agrégés restent hors de la sélection. Une
 preuve canonique réutilisée doit repasser la validation de ses rapports,
-baselines et justifications. Si les justifications ne sont pas validées pour
-une analyse ciblée, le rapport l’indique explicitement et ne les applique pas.
+baselines et justifications. Une mesure native valide les justifications des
+corpus mesurés pour la sélection; une preuve réutilisée restitue les mêmes
+qualifications après validation canonique. Le statut ciblé applique les
+violations de fingerprint aux paires sélectionnées, conserve leurs partenaires
+hors sélection et reste `PARTIAL` avec `globalAttestation: false`. Une preuve ou
+justification invalide reste indisponible et n’est pas appliquée.
 
 `--json` expose le contrat commun de la famille et conserve la sortie native dans
 `native`. Pour les profils qualité, le contrat figure dans

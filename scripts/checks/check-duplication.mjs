@@ -167,11 +167,16 @@ export function runDuplicationPolicy({
   runScopeFn = runScope,
   scope = "all",
   scopes = null,
+  justificationScopes = null,
 } = {}) {
   const activeScope = normalizeQualityScope(scope);
   const selectedScopes = Array.isArray(scopes) && scopes.length > 0
     ? Object.keys(DUPLICATION_SCOPES).filter((scopeName) => scopes.includes(scopeName))
     : Object.keys(DUPLICATION_SCOPES);
+  const scopedJustificationNames = justificationScopes === null ? null : [...new Set(justificationScopes)];
+  if (scopedJustificationNames?.some((scopeName) => !selectedScopes.includes(scopeName))) {
+    throw new Error("Duplication justification scopes must be included in the measured scopes.");
+  }
   const baseline = JSON.parse(fs.readFileSync(metricsBaselinePath, "utf8"));
   assertBaselineFresh(baseline);
   const toolVersion = verifyExecutedJscpdVersion();
@@ -195,8 +200,15 @@ export function runDuplicationPolicy({
   const currentOccurrencesByScope = Object.fromEntries(results.map((result) => [result.scopeName, result.occurrences]));
   const justifications = JSON.parse(fs.readFileSync(justificationsPath, "utf8"));
   const activeJustificationScope = activeScope === "all" && selectedScopes.length === Object.keys(DUPLICATION_SCOPES).length;
-  const justificationReport = activeJustificationScope
-    ? validateDuplicationJustificationsRegistry(justifications, {
+  const justificationRegistry = scopedJustificationNames === null ? justifications : {
+    ...justifications,
+    justifications: Array.isArray(justifications.justifications)
+      ? justifications.justifications.filter((entry) => scopedJustificationNames.includes(entry.scope))
+      : justifications.justifications,
+  };
+  const validateJustifications = activeJustificationScope || scopedJustificationNames !== null;
+  const justificationReport = validateJustifications
+    ? validateDuplicationJustificationsRegistry(justificationRegistry, {
       nativeBaselines,
       currentFingerprintsByScope,
       currentOccurrencesByScope,

@@ -25,6 +25,7 @@ import {
 import { buildQualityFileIndex, readOfflineQualityRun } from "../reports/quality-file-index.mjs";
 import { readQualityIndexZipEntries } from "../reports/quality-index-zip.mjs";
 import { DUPLICATION_SCOPES } from "../checks/duplication-policy.mjs";
+import { attachDuplicationBaselines, captureDuplicationBaselines, qualifyQualityFinding } from "./quality-finding-qualification.mjs";
 import { parseQualitySelectors } from "./quality-audit-producers.mjs";
 import { acquireRetentionLock, beginActiveAudit, createQualityProjectionPaths, endActiveAudit, listFlatQualityProjectionArtifacts, releaseRetentionLock, retainQualityAuditArtifacts, writeNewFileWithWriter } from "./quality-audit-storage.mjs";
 
@@ -1702,7 +1703,11 @@ test("targeted duplication findings keep native baseline qualification for files
   const selectedFile = "apps/web/src/selected.ts";
   fs.mkdirSync(path.dirname(path.join(root, selectedFile)), { recursive: true });
   fs.writeFileSync(path.join(root, selectedFile), "export const selected = true;\n");
-  fs.writeFileSync(path.join(root, "apps/web/src/peer.ts"), "export const peer = true;\n");
+  fs.mkdirSync(path.join(root, "apps/mobile/src"), { recursive: true });
+  fs.writeFileSync(path.join(root, "apps/mobile/src/peer.ts"), "export const peer = true;\n");
+  fs.mkdirSync(path.join(root, "scripts"), { recursive: true });
+  fs.writeFileSync(path.join(root, "scripts/outside-a.mjs"), "export const outsideA = true;\n");
+  fs.writeFileSync(path.join(root, "scripts/outside-b.mjs"), "export const outsideB = true;\n");
   const baselineDirectory = path.join(root, "scripts/checks");
   fs.mkdirSync(baselineDirectory, { recursive: true });
   for (const scope of Object.keys(DUPLICATION_SCOPES)) {
@@ -1714,26 +1719,44 @@ test("targeted duplication findings keep native baseline qualification for files
   git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "fixture");
   const auditedHead = git("rev-parse", "HEAD");
   const native = { status: "FAIL", results: [{ scopeName: "runtime",
-    occurrences: ["historical", "new"].map((fingerprint) => ({ fingerprint,
-      occurrenceA: { path: selectedFile }, occurrenceB: { path: "apps/web/src/peer.ts" } })),
-    fingerprints: new Set(["historical", "new"]), execution: { status: "PASS" },
-    comparison: { status: "FAIL", failures: ["new clone fingerprints detected (1)"] },
-    qualifiedNewFingerprints: [] }],
-    justificationReport: { status: "NOT_APPLIED_TO_APPLICATION_PROJECTION", classifications: {}, stale: [] } };
+    occurrences: [...["historical", "new", "justified"].map((fingerprint) => ({ fingerprint,
+      occurrenceA: { path: selectedFile }, occurrenceB: { path: "apps/mobile/src/peer.ts" } })),
+    { fingerprint: "outside", occurrenceA: { path: "scripts/outside-a.mjs" }, occurrenceB: { path: "scripts/outside-b.mjs" } }],
+    fingerprints: new Set(["historical", "new", "justified", "outside"]), execution: { status: "PASS" },
+    comparison: { status: "FAIL", failures: ["new clone fingerprints detected (2)"] },
+    qualifiedNewFingerprints: ["justified"] }],
+    justificationReport: { status: "VALIDATED", classifications: { KEEP_INTENTIONAL: ["runtime:justified"], NO_ACTION_NOISE: [] }, stale: [] } };
+  const runnerCalls = [];
+  const duplicationRunner = (settings) => { runnerCalls.push(settings); return native; };
+  const nativeQualified = attachDuplicationBaselines(native, captureDuplicationBaselines(root), captureDuplicationBaselines(root));
 
   for (const selector of [`--files=${selectedFile}`, "--dir=apps/web/src"]) {
     const result = await runQualityProfile("duplication", { root, persist: false,
       options: parseQualitySelectors([selector, "--measure"], "duplication"),
-      snapshot: () => ({ auditedHead }), duplicationRunner: () => native });
+      snapshot: () => ({ auditedHead }), duplicationRunner });
     const historical = result.findings.find((finding) => finding.finding.fingerprint === "historical");
     const added = result.findings.find((finding) => finding.finding.fingerprint === "new");
+    const justified = result.findings.find((finding) => finding.finding.fingerprint === "justified");
     assert.equal(historical.baselineStatus, "HISTORICAL");
     assert.equal(added.baselineStatus, "NEW");
     assert.equal(added.policyImpact, "BLOCKING");
     assert.equal(added.ratchetViolation, true);
+    assert.equal(justified.baselineStatus, "NEW");
+    assert.equal(justified.disposition, "JUSTIFIED");
+    assert.equal(justified.policyImpact, "INFORMATIONAL");
+    assert.equal(justified.ratchetViolation, false);
+    assert.equal(justified.justificationRef, "scripts/checks/duplication-justifications.json#runtime:justified");
+    assert.deepEqual(result.findings.map((finding) => finding.finding.fingerprint), ["historical", "new", "justified"]);
+    assert.equal(added.finding.occurrenceB.path, "apps/mobile/src/peer.ts", "the unselected partner remains traceable");
+    for (const finding of result.findings) {
+      const expected = qualifyQualityFinding(finding.finding, "duplication", nativeQualified);
+      for (const key of ["baselineStatus", "policyImpact", "disposition", "ratchetViolation", "justificationRef"]) {
+        assert.equal(finding[key], expected[key], `${finding.finding.fingerprint} ${key} matches native qualification`);
+      }
+    }
     assert.equal(result.policyStatus, "FAIL");
-    assert.equal(result.producers.find((entry) => entry.id === "duplication").justificationValidation,
-      "NOT_APPLIED_TO_APPLICATION_PROJECTION");
+    assert.equal(result.producers.find((entry) => entry.id === "duplication").justificationValidation, "VALIDATED");
+    assert.deepEqual(runnerCalls.at(-1).justificationScopes, ["runtime"]);
     if (selector.startsWith("--dir=")) {
       const reportPath = path.join(root, "artifacts", "profile-duplication--report.json");
       fs.mkdirSync(path.dirname(reportPath), { recursive: true });
@@ -1742,7 +1765,8 @@ test("targeted duplication findings keep native baseline qualification for files
         args: ["duplication", selector], candidate: { sha: auditedHead }, files: [reportPath] });
       const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
       const exported = JSON.parse(entries.get("audit-export/findings.json"));
-      assert.deepEqual(exported.map((finding) => finding.baselineStatus), ["HISTORICAL", "NEW"]);
+      assert.deepEqual(exported.map((finding) => finding.baselineStatus), ["HISTORICAL", "NEW", "NEW"]);
+      assert.equal(exported.find((finding) => finding.finding.fingerprint === "justified").disposition, "JUSTIFIED");
       assert.match(entries.get("audit-export/findings.csv").toString("utf8"), /HISTORICAL/);
       assert.match(entries.get("audit-export/findings.csv").toString("utf8"), /NEW/);
     }

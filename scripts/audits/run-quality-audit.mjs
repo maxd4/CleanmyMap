@@ -1222,13 +1222,13 @@ export async function runQualityProfile(mode, {
       if (!proof && !options.measure) return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "ATTESTED_DUPLICATION_PROOF_MISSING", results: [] };
       if (!scopes.length) return { status: "PASS", measurementStatus: "EXCLUDED_JUSTIFIED", reason: "NO_APPLICABLE_SELECTED_FILES", results: [] };
       const before = proof ? null : captureDuplicationBaselines(root);
-      const nativeResult = proof ?? duplicationRunner({ scopes, publicationRoot: null });
+      const nativeResult = proof ?? duplicationRunner({ scopes, justificationScopes: scopes, publicationRoot: null });
       const native = proof ? nativeResult : attachDuplicationBaselines(nativeResult, before, captureDuplicationBaselines(root));
       const projected = projectDuplicationOccurrences(native, files);
-      const executionFailed = !proof && projected.results.some((entry) => entry.execution?.status !== "PASS" || entry.executionFailures?.length);
-      const policyFailed = projected.results.some((entry) => entry.comparison?.status === "FAIL");
+      const executionFailed = projected.results.some((entry) => entry.applicationComparison?.measurementValid !== true);
+      const policyFailed = projected.results.some((entry) => entry.applicationComparison?.status === "FAIL");
       const failed = executionFailed || policyFailed;
-      return { ...projected, status: failed ? "FAIL" : native.status ?? "PASS",
+      return { ...projected, status: failed ? "FAIL" : "PASS",
         executionStatus: executionFailed ? "FAIL" : "PASS",
         measurementStatus: executionFailed ? "NOT_MEASURED" : "PARTIAL", reason: "SELECTED_OCCURRENCES_ONLY",
         readProvenance: proof ? "ATTESTED_CANONICAL_PROOF" : "WORKTREE_LIVE", policyScope: "selected-occurrences" };

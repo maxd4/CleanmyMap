@@ -92,6 +92,7 @@ test("duplication uses stable validated native baseline bytes and preserves stal
     justificationReport: { classifications: { KEEP_INTENTIONAL: ["runtime:old"] }, stale: [] } };
   const qualified = attachDuplicationBaselines(result, before, captureDuplicationBaselines(root));
   assert.equal(qualifyQualityFinding({ scope: "runtime", fingerprint: "old" }, "duplication", qualified).disposition, "JUSTIFIED");
+  assert.equal(qualifyQualityFinding({ scope: "runtime", fingerprint: "old" }, "duplication", qualified).ratchetViolation, false);
   assert.equal(qualifyQualityFinding({ scope: "runtime", fingerprint: "new" }, "duplication", qualified).baselineStatus, "NEW");
   const changed = { ...before, runtime: Buffer.from("changed") };
   assert.equal(attachDuplicationBaselines(result, before, changed).qualificationBaselines, undefined);

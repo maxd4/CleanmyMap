@@ -11,6 +11,8 @@ import {
   resolveSelectedFiles,
   runCoverageDuplicationDiagnostic,
 } from "./coverage-duplication-diagnostic.mjs";
+import { projectDuplicationOccurrences } from "../checks/targeted-duplication.mjs";
+import { qualifyQualityFinding } from "./quality-finding-qualification.mjs";
 import {
   parseAuditMode,
   parseAuditScope,
@@ -46,6 +48,16 @@ test("validated duplication proof reuse carries baseline and justification quali
   assert.deepEqual(loaded.results[0].qualifiedNewFingerprints, []);
   assert.equal(loaded.justificationReport.classifications.KEEP_INTENTIONAL[0], "runtime:1234567890abcdef");
   assert.equal(loaded.results[0].execution.status, "PASS");
+  const projected = projectDuplicationOccurrences(loaded, ["apps/web/src/a.ts"]);
+  assert.equal(projected.measurementStatus, "PARTIAL");
+  assert.equal(projected.globalAttestation, false);
+  assert.equal(projected.results[0].applicationComparison.measurementValid, true);
+  const qualification = qualifyQualityFinding({ scope: "runtime", fingerprint: "1234567890abcdef" }, "duplication", projected);
+  assert.equal(qualification.baselineStatus, "HISTORICAL");
+  assert.equal(qualification.disposition, "JUSTIFIED");
+  assert.equal(qualification.justificationRef,
+    "scripts/checks/duplication-justifications.json#runtime:1234567890abcdef");
+  assert.equal(loadDuplicationFromProof({ root, auditedSha: SHA, proofValidator: () => { throw new Error("invalid proof"); } }), null);
 });
 
 function tempRoot() {
