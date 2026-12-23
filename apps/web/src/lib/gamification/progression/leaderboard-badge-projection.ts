@@ -32,14 +32,6 @@ export type LeaderboardEventRow = {
 
 export type ParticipantRow = { user_id?: string | null; action_id?: string | null; participation_status?: string | null };
 export type VisitedPlaceRow = { user_id?: string | null; place_label?: string | null };
-export type FormRow = {
-  action_id?: string | null;
-  status?: string | null;
-  validated_by_admin?: boolean | null;
-  is_duplicate?: boolean | null;
-  is_deleted?: boolean | null;
-  is_test?: boolean | null;
-};
 export type CleanPlaceRow = CleanZoneCanonicalRow & { user_id?: string | null; spot_type?: string | null };
 export type GeometryContributionRow = {
   contributor_clerk_id?: string | null;

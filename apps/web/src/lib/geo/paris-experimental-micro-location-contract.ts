@@ -1,7 +1,7 @@
 export const PARIS_EXPERIMENTAL_MICRO_LOCATION_SCHEMA_VERSION = "paris-experimental-micro-locations-v2" as const;
 export const PARIS_EXPERIMENTAL_MICRO_LOCATION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1_000;
 
-export type ParisExperimentalMicroLocation = {
+type ParisExperimentalMicroLocation = {
   source: "velib" | "markets" | "events" | "greenSpaces";
   id: string;
   label: string | null;
