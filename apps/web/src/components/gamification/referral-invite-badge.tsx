@@ -62,11 +62,10 @@ function ReferralInviteBadgeContent({
               Inviter un ami
             </p>
             <h3 className="mt-3 text-2xl font-black tracking-tight text-white">
-              Badge one-shot de parrainage
+              Badge de parrainage
             </h3>
             <p className="mt-2 max-w-2xl text-sm font-semibold text-amber-50/75">
-              Créez un lien d&apos;invitation pour permettre à un proche de rejoindre CleanMyMap.
-              Le lien et la filiation sont enregistrés dès l&apos;inscription, mais +2 XP sont attribués uniquement après la première contribution utile confirmée de chaque invité.
+              Invitez un proche avec ce lien. La filiation est enregistrée à l&apos;inscription; les +2 XP suivent sa première contribution utile confirmée.
             </p>
           </div>
 

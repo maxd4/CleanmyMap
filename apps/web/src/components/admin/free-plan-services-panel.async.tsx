@@ -406,11 +406,9 @@ export function FreePlanServicesDataView({
               Lecture utile
             </p>
             <p className="mt-2 text-sm leading-relaxed text-white/55">
-              Le plan gratuit se surveille ici par trois signaux: l&apos;état de
-              configuration, la charge mensuelle estimée et la dérive d&apos;un
-              mois sur l&apos;autre. Quand un service passe de
-              &quot;estimé&quot; à &quot;branché&quot;, la fiche devient plus
-              fiable sans perdre l&apos;historique mensuel.
+              Suivi : configuration, charge mensuelle estimée et évolution.
+              Un service branché fournit un état plus fiable; l&apos;historique
+              mensuel reste conservé.
             </p>
           </article>
         </div>

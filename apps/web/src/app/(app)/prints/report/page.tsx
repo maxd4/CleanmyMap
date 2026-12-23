@@ -126,7 +126,7 @@ export default async function PrintReportPage() {
         <CmmGridItem span={{ mobile: 4, tablet: 6, desktop: 12 }}>
           <section className={PAPER_SECTION} aria-labelledby="print-method-title">
             <h2 id="print-method-title" className="text-lg font-bold text-slate-950">Méthode et proxy</h2>
-            <p className="text-sm text-slate-700">Les masses et effectifs ne sont exploitables que lorsqu’ils sont renseignés. Les ratios sans dénominateur sont indisponibles. Les équivalences environnementales du moteur CleanMyMap sont des proxys, pas des effets physiques directement mesurés. Les données partielles n’autorisent pas une extrapolation à l’ensemble du territoire.</p>
+            <p className="text-sm text-slate-700">Masses et effectifs manquants sont indisponibles; aucun ratio sans dénominateur n’est calculé. Les équivalences CleanMyMap sont des proxys, pas des mesures physiques, et ne permettent pas d’extrapoler au territoire.</p>
             <p className="text-sm text-slate-700">Référentiel scientifique : <a href="/methodologie" className="font-semibold underline">cleanmymap.fr/methodologie</a></p>
           </section>
         </CmmGridItem>

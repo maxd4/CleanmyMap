@@ -156,7 +156,7 @@ export function AccountEvolutionPanel({
             </div>
           </div>
           <p className="mt-4 text-sm leading-relaxed cmm-text-primary">
-            Ce niveau correspond au rôle accordé au compte. Il détermine les autorisations disponibles.
+            Le niveau accordé détermine vos autorisations.
           </p>
         </CmmCard>
 
@@ -169,7 +169,7 @@ export function AccountEvolutionPanel({
             </div>
           </div>
           <p className="mt-4 text-sm leading-relaxed cmm-text-primary">
-            Le rôle utilisé pour votre navigation peut être différent du niveau obtenu ; il ne donne aucun droit supplémentaire.
+            Le rôle actif change la navigation, jamais vos droits.
           </p>
         </CmmCard>
       </div>

@@ -76,7 +76,7 @@ export function ActionsMapFilterControls({
           ) : null}
         </div>
         <p className="text-sm font-medium leading-snug text-slate-500">
-          Recherche locale dans les éléments déjà chargés de cette vue. Ce champ ne géocode pas et ne recherche pas une adresse externe.
+          Recherche parmi les éléments déjà chargés. Aucune adresse externe n’est recherchée.
         </p>
       </label>
 

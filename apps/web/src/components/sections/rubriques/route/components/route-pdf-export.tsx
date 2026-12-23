@@ -45,9 +45,6 @@ export function RoutePdfExport({
             Export terrain
           </p>
           <h3 className="mt-2 text-base font-black text-white">Imprimer / exporter en PDF</h3>
-          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-sky-50/80">
-            Ouvre la fiche terrain prête à imprimer ou à enregistrer en PDF.
-          </p>
           <p className="mt-1 text-[11px] font-semibold text-sky-50/70">
             A4 paysage · échelle 100 % · arrière-plans activés pour la couleur
           </p>

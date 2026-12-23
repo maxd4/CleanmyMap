@@ -120,7 +120,7 @@ export function MapGeometryLegend({ scoreScope = "global", displayMode = "projec
               <p className="flex items-center gap-2"><span className="h-3.5 w-6 shrink-0 rounded-sm border border-dashed border-slate-700 bg-slate-500/10" aria-hidden="true" />Contour contextuel : repère géographique, pas une couverture nettoyée</p>
               <p className="flex items-center gap-2"><span className="h-3 w-3 shrink-0 rounded-full border border-slate-700 bg-slate-500/60" aria-hidden="true" />Point : localisation seule</p>
             </div>
-            <p className="text-sm font-medium leading-snug text-slate-500">Un trait pointillé est une hypothèse géographique, jamais une trace GPS observée. Les couleurs restent pilotées par la pollution ; le gris signale un score indisponible et le vert est réservé aux lieux propres. L&apos;épaisseur suit le nombre total de participants, par paliers, et s&apos;adapte au zoom.</p>
+            <p className="text-sm font-medium leading-snug text-slate-500">Le pointillé indique un tracé estimé, pas un relevé GPS. La couleur reflète la pollution : gris si le score manque, vert pour un lieu propre. L’épaisseur varie par paliers selon le nombre de participants et le zoom.</p>
           </section>
           <a href="/methodologie#methodologie-carte-actions" className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-center text-sm font-semibold leading-tight text-sky-800 transition hover:border-sky-300 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50">Voir la méthodologie détaillée</a>
         </div>

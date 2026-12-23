@@ -25,7 +25,7 @@ describe("MapGeometryLegend", () => {
       "Contour contextuel : repère géographique, pas une couverture nettoyée",
     );
     expect(markup).toContain("Point : localisation seule");
-    expect(markup).toContain("épaisseur suit le nombre total de participants");
+    expect(markup).toContain("L’épaisseur varie par paliers selon le nombre de participants et le zoom.");
     expect(markup).toContain("bg-slate-700");
     expect(markup).toContain("border-dashed border-slate-700");
     expect(markup).toContain("border-slate-700 bg-slate-500/10");

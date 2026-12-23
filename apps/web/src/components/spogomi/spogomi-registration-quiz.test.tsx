@@ -6,7 +6,7 @@ describe("SpogomiRegistrationQuiz", () => {
   it("communicates the critical threshold, retries and optional cleanwalk experience", () => {
     const markup = renderToStaticMarkup(<SpogomiRegistrationQuiz eventId="event-1" divisionId="division-1" divisionLabel="Casual" onPassed={() => undefined} />);
     expect(markup).toContain("Quiz obligatoire");
-    expect(markup).toContain("toutes les questions critiques");
+    expect(markup).toContain("toutes les réponses critiques");
     expect(markup).toContain("cleanwalk");
   });
 });

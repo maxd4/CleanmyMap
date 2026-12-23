@@ -28,7 +28,7 @@ describe("ActionsMapFilterControls", () => {
     );
 
     expect(markup).toContain("Filtrer les éléments de cette vue");
-    expect(markup).toContain("ne géocode pas");
+    expect(markup).toContain("Aucune adresse externe n’est recherchée");
     expect(markup).toContain("Période");
     expect(markup).toContain("Plogging seulement");
     expect(markup).toContain("name=\"ploggingOnly\"");
