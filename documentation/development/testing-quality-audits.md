@@ -1281,6 +1281,68 @@ rejouée ici. Les familles de producteur peuvent se recouvrir : « Priorisation
 de dette » reprend les 608 findings de maintenabilité et ne s’ajoute pas à leur
 total.
 
+### Vérification formelle ciblée avec TLA+ / TLC
+
+`npm run quality:formal` exécute séquentiellement les modèles bornés de
+`scripts/checks/formal/` avec TLC 1.8.0, le seed `1` et un worker. Java 11 ou supérieur est
+requis. À la première exécution, le runner télécharge le JAR officiel dans le
+cache local utilisateur et vérifie son SHA-256 épinglé avant exécution; le JAR,
+les graphes d’états et les métadonnées TLC ne sont pas ajoutés au dépôt. Chaque
+modèle est limité à 90 secondes, et les métadonnées temporaires sont supprimées
+après l’exécution. Une sélection ciblée est possible avec
+`npm run quality:formal -- --model=AttendanceTeamBatch`.
+
+| Modèle | Contrat CURRENT et propriétaire | Abstraction vérifiée | TLC 1.8.0 : états générés / distincts, profondeur |
+|---|---|---|---|
+| `GamificationReconciliation` | `apply_gamification_reconciliation`, migration `apps/web/supabase/migrations/20261013000013_gamification_reconciliation_atomicity.sql`; test à deux sessions `e2e/gamification-reconciliation-concurrency.mjs` | Deux écrivains utilisent le même instantané de profil absent. Le verrou sérialise la décision; au plus un écrit profil, événement de ledger et reçu ensemble; le second reçoit le conflit de profil apparu après lecture sans effet d’écriture. | 9 / 9, profondeur 5 |
+| `AttendanceTeamBatch` | `mutate_action_attendance_team_batch`, migration `apps/web/supabase/migrations/20261202000008_action_attendance_batch_team_assignment.sql`; tests pgTAP `apps/web/supabase/tests/action-attendance-team-composition.pgtap.sql` et concurrence `e2e/action-attendance-teams-concurrency.mjs` | Deux batches concurrents ont des révisions attendues qui se chevauchent sur une équipe. Le gagnant applique le roster et les révisions atomiquement; le perdant devient périmé sans écriture partielle; rejouer une requête réussie conserve son résultat et son audit unique. | 19 / 15, profondeur 6 |
+| `SpogomiSelectionCapacity` | `spogomi_decide_team_application`, migration `apps/web/supabase/migrations/20261225000001_business_conflicts_http_409.sql`; test pgTAP `apps/web/supabase/tests/spogomi-team-selection-capacity.pgtap.sql` | À 34 sélections sur une capacité de 35, deux décisions concurrentes sont sérialisées au verrou d’édition; une seule prend la dernière place, l’autre est rejetée sans révision ni décision persistée. | 9 / 9, profondeur 5 |
+
+Les trois modèles vérifient les invariants de type, exclusion du verrou,
+atomicité, bornes de capacité, unicité des effets et absence d’écriture lors
+d’un conflit, ainsi qu’une propriété de terminaison sous équité faible et
+l’hypothèse que chaque transaction finit sans crash. Les bornes sont deux
+écrivains, deux équipes/deux entrées pour les affectations et une seule place
+restante pour Spogomi. Les identifiants, montants, acteurs, RLS, erreurs
+PostgreSQL complètes, transactions physiques, durabilité, annulations, pannes
+et le comportement de la JVM/PostgreSQL sont abstraits. Le modèle XP ne prouve
+pas le calcul des montants; il ne couvre que le conflit d’instantané absent et
+l’atomicité des artefacts. La preuve TLA+ ne remplace ni pgTAP ni les tests à
+deux sessions, et ne constitue pas une preuve du code TypeScript ou PostgreSQL.
+
+La synchronisation externe a été examinée mais n’est pas incluse dans cette
+première sélection : ses leases, révocations, tombstones, expirations et ordre
+de verrous exigeraient un modèle temporel plus large pour rester fidèle aux
+contrats. La commande est à lancer à la demande; elle ne crée pas de workflow
+CI ou de campagne E2E parallèle. Le tableau de réception qualité classe
+`formal-models` parmi les contrats autonomes plutôt que comme producteur de
+l’audit qualité générique.
+
+### Évaluation de Schemathesis pour les routes HTTP
+
+L’inventaire du dépôt a trouvé 281 fichiers `route.ts` sous
+`apps/web/src/app/api`, 141 fichiers de route utilisant Zod et 221 fichiers de
+tests de route. Aucune spécification OpenAPI ni chaîne de génération OpenAPI
+depuis les schémas de route n’est présente. Schemathesis exécute ses tests
+génératifs à partir d’une spécification OpenAPI fournie localement ou servie par
+l’API ([interface CLI officielle](https://schemathesis.readthedocs.io/en/stable/reference/cli/)).
+
+Les schémas Zod sont souvent locaux aux handlers et la définition ne couvre pas
+à elle seule tous les statuts, formats de réponse, erreurs, variantes
+conditionnelles et gardes d’autorisation. Le registre
+`apps/web/src/lib/auth/api-authorization-contract.ts` décrit des décisions
+AuthZ pour son périmètre, pas le contrat de données HTTP. Une spécification
+maintenue à part ferait donc doublon; générer fidèlement toutes les opérations
+nécessiterait d’abord un owner de contrat capable d’extraire ces détails des
+sources actuelles. Aucun serveur de test HTTP, identité réservée et fixture
+isolée n’est défini pour cette campagne; le Supabase local reste interdit et
+les campagnes E2E suspendues ne peuvent pas servir de voie de contournement.
+
+Schemathesis n’est pas ajouté à ce stade. Une réévaluation proportionnée pourra
+reprendre lorsqu’un générateur produit les chemins, paramètres, corps, réponses
+et exigences de sécurité depuis les contrats propriétaires, et qu’une cible
+HTTP éphémère avec données et identités isolées est disponible. Les tests de
+route, AuthN/AuthZ et RLS gardent leur rôle de preuve jusqu’à cette convergence.
 | Producteur | Findings | Part indiquée |
 |---|---:|---:|
 | Duplication | 2 573 | 37,2 % |

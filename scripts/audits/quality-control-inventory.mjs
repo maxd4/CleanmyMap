@@ -58,6 +58,7 @@ export const QUALITY_CONTROL_EXCLUSIONS = Object.freeze({
   "doc-visuals": "Documentation asset rendering contract",
   "env-contract": "Environment configuration contract",
   "forms-governance": "Functional design-system contract",
+  "formal-models": "Targeted TLA+ and TLC verification has its own bounded model evidence and is not a quality audit producer",
   "github-actions-security": "Security policy enforced by its owning workflow",
   "gitnexus-hygiene": "External index tooling hygiene",
   "icons-governance": "Functional design-system contract",
@@ -94,6 +95,7 @@ export const QUALITY_REPOSITORY_AUDIT_OPERATIONS = Object.freeze({
 });
 
 export const QUALITY_COMMAND_DISPOSITIONS = Object.freeze({
+  "quality:formal": "On-demand bounded TLC model checking; its model files and execution evidence are documented separately and are not part of CI quality profiles",
   "lint:audit": "Diagnostic grouping of Web ESLint output with its own warning limit; workspace-lint owns the workspace policy",
   "lint:typed:oxlint": "Benchmark of an alternative lint engine",
   "query:architecture-import-graph": "Query interface for the shared import graph",
