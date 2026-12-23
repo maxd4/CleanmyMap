@@ -128,6 +128,19 @@ test("client propagation follows runtime imports but stops at type-only and serv
   assert.equal(serverActionToInfrastructure?.uiToInfrastructure, false);
 });
 
+test("the server-only package marker stops client reachability", () => {
+  const graph = fixtureGraph();
+  const client = graph.nodes.find((candidate) => candidate.path.endsWith("app/client-server-only.ts"));
+  const serverOnly = graph.nodes.find((candidate) => candidate.path.endsWith("lib/actions/server-only-module.ts"));
+  const edgeToServerOnly = edge(graph, "app/client-server-only.ts", "lib/actions/server-only-module.ts");
+
+  assert.equal(client?.clientReachable, true);
+  assert.equal(serverOnly?.serverBoundary, true);
+  assert.equal(serverOnly?.clientReachable, false);
+  assert.equal(edgeToServerOnly?.toClientContext, false);
+  assert.equal(edgeToServerOnly?.uiToInfrastructure, false);
+});
+
 test("the real Learn Comprendre client entry propagates its context to the local section module", () => {
   const graph = buildArchitectureImportGraph({ source: "worktree" });
   const page = graph.nodes.find((candidate) => candidate.path === "apps/web/src/app/learn/comprendre/page.tsx");

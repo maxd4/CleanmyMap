@@ -6,7 +6,7 @@ import type {
   EnvironmentalImpactInfrastructureServiceEstimate,
   EnvironmentalImpactPublicSnapshotPoint,
 } from "@/lib/environmental-impact-estimator/types";
-import type { GitHubRepositoryStats } from "@/lib/github/github-repository-stats";
+import type { GitHubRepositoryStats } from "@/lib/domain/github-repository-stats";
 import type { PublicLandingActionAggregation } from "@/lib/accueil/action-participant-aggregation";
 import { loadLatestPublicImpactSnapshot } from "@/lib/impact/public-impact-snapshot";
 

@@ -10,7 +10,7 @@ import {
 import {
   INACTIVE_LOCAL_DEV_AUTH,
   type LocalDevAuthState,
-} from "./effective-auth-contract";
+} from "@/lib/domain/auth/effective-auth-contract";
 
 export async function getLocalDevAuthState(): Promise<LocalDevAuthState> {
   if (process.env.NODE_ENV !== "development") {

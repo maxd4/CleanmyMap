@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CmmSkeleton } from "@/components/ui/cmm-skeleton";
-import { useEffectiveAuthState } from "@/lib/auth/use-effective-auth-state";
+import { useEffectiveAuthState } from "@/hooks/use-effective-auth-state";
 import { useRouteData } from "./hooks/use-route-data";
 import { RouteAssistant } from "./components/route-assistant";
 import { RouteOriginAndTriggerControls } from "./route-section.controls";

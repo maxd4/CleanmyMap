@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import type { LocalDevAuthState } from "@/lib/auth/effective-auth-contract";
+import type { LocalDevAuthState } from "@/lib/domain/auth/effective-auth-contract";
 import type {
   ActionPreparationContext,
   ActionPreparationPersistenceStatus,

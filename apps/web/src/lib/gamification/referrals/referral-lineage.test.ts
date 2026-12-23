@@ -4,8 +4,8 @@ import {
   buildReferralLineageLeaderboard,
   buildReferralLineageView,
   formatReferralLevel,
-  loadReferralLineageView,
-} from "./referral-lineage";
+} from "./referral-lineage-model";
+import { loadReferralLineageView } from "./referral-lineage-query";
 
 describe("referral lineage", () => {
   const profiles = [

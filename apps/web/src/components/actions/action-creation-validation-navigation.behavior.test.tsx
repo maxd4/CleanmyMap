@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createInitialFormState } from "./action-declaration/payload";
-import { INACTIVE_LOCAL_DEV_AUTH } from "@/lib/auth/effective-auth-contract";
+import { INACTIVE_LOCAL_DEV_AUTH } from "@/lib/domain/auth/effective-auth-contract";
 import { ActionCreationSectionContent } from "./action-creation-shell-sections";
 import type { ActionCreationPanelId } from "@/lib/actions/action-creation-routes";
 import type { ActionPreparationContext } from "@/lib/actions/action-preparation-context";

@@ -7,7 +7,7 @@ import { ActionCreationSectionContent, ActionCreationSectionsView } from "./acti
 import type { ActionCreationSectionFormProps, ActionCreationShellProps } from "./action-creation-shell.types";
 import { useActionCreationShellController } from "./use-action-creation-shell-controller";
 import { PageHeader } from "@/components/ui/page-header";
-import { INACTIVE_LOCAL_DEV_AUTH } from "@/lib/auth/effective-auth-contract";
+import { INACTIVE_LOCAL_DEV_AUTH } from "@/lib/domain/auth/effective-auth-contract";
 import { useSitePreferences } from "@/components/ui/site-preferences-provider";
 import type { ActionCreationActionBarConfig } from "./action-creation-action-bar";
 import { buildFormalitiesEmailActionDataFromForm } from "@/lib/actions/formalities/email-draft";

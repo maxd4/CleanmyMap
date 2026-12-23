@@ -12,28 +12,6 @@
       "to": "apps/web/src/lib/auth/account-completion-gate.ts"
     },
     {
-      "from": "apps/web/src/components/actions/action-creation-shell-sections.tsx",
-      "id": "0607c7f6940b082b4a59988f",
-      "kind": "runtime",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/actions/action-creation-shell-sections.tsx|apps/web/src/lib/auth/use-effective-auth-state.tsx|runtime|runtime",
-      "sourceKind": "runtime",
-      "to": "apps/web/src/lib/auth/use-effective-auth-state.tsx"
-    },
-    {
-      "from": "apps/web/src/components/actions/action-creation-shell.tsx",
-      "id": "3fd04c4f282ca966dc2ff0d1",
-      "kind": "runtime",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/actions/action-creation-shell.tsx|apps/web/src/lib/auth/effective-auth-contract.ts|runtime|runtime",
-      "sourceKind": "runtime",
-      "to": "apps/web/src/lib/auth/effective-auth-contract.ts"
-    },
-    {
       "from": "apps/web/src/components/actions/map-feed/actions-map-feed.tsx",
       "id": "d41bb883ba3448bfd872b77f",
       "kind": "runtime",
@@ -210,94 +188,6 @@
       "to": "apps/web/src/lib/logging/failure-log.ts"
     },
     {
-      "from": "apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.logic.ts",
-      "id": "79c8b12575374789a2465102",
-      "kind": "type-only",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.logic.ts|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
-      "sourceKind": "runtime",
-      "to": "apps/web/src/lib/github/github-repository-stats.ts"
-    },
-    {
-      "from": "apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.quotas.tsx",
-      "id": "bc2276b570705e56afde3e22",
-      "kind": "type-only",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.quotas.tsx|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
-      "sourceKind": "runtime",
-      "to": "apps/web/src/lib/github/github-repository-stats.ts"
-    },
-    {
-      "from": "apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.tsx",
-      "id": "5bc0c65e1f0607e1b84d3f64",
-      "kind": "type-only",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.tsx|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
-      "sourceKind": "runtime",
-      "to": "apps/web/src/lib/github/github-repository-stats.ts"
-    },
-    {
-      "from": "apps/web/src/components/sections/rubriques/methodologie-page-client.tsx",
-      "id": "166f75c57de847bf24da9c25",
-      "kind": "type-only",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/methodologie-page-client.tsx|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
-      "sourceKind": "runtime",
-      "to": "apps/web/src/lib/github/github-repository-stats.ts"
-    },
-    {
-      "from": "apps/web/src/components/sections/rubriques/methodologie-page-content-sections.tsx",
-      "id": "51e0ed60dd14d503ab96f8b3",
-      "kind": "type-only",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/methodologie-page-content-sections.tsx|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
-      "sourceKind": "runtime",
-      "to": "apps/web/src/lib/github/github-repository-stats.ts"
-    },
-    {
-      "from": "apps/web/src/components/sections/rubriques/methodologie-page-technical-impact.tsx",
-      "id": "f14c71516331b9226132bf36",
-      "kind": "type-only",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/methodologie-page-technical-impact.tsx|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
-      "sourceKind": "runtime",
-      "to": "apps/web/src/lib/github/github-repository-stats.ts"
-    },
-    {
-      "from": "apps/web/src/components/sections/rubriques/methodologie-page-transverse-sections.tsx",
-      "id": "d4506ab4869b6a923e89c0f0",
-      "kind": "type-only",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/methodologie-page-transverse-sections.tsx|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
-      "sourceKind": "runtime",
-      "to": "apps/web/src/lib/github/github-repository-stats.ts"
-    },
-    {
-      "from": "apps/web/src/components/sections/rubriques/route/route-section.tsx",
-      "id": "08024a5c6872012b36646cb5",
-      "kind": "runtime",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/route/route-section.tsx|apps/web/src/lib/auth/use-effective-auth-state.tsx|runtime|runtime",
-      "sourceKind": "runtime",
-      "to": "apps/web/src/lib/auth/use-effective-auth-state.tsx"
-    },
-    {
       "from": "apps/web/src/lib/account-setup/account-setup-runtime.ts",
       "id": "8048399e573c3a10b5a189e2",
       "kind": "runtime",
@@ -351,17 +241,6 @@
       "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/lib/actions/action-update-notifications.ts|apps/web/src/lib/logging/failure-log.ts|runtime|runtime",
       "sourceKind": "runtime",
       "to": "apps/web/src/lib/logging/failure-log.ts"
-    },
-    {
-      "from": "apps/web/src/lib/auth/use-effective-auth-state.tsx",
-      "id": "72e551182cb5c73465ae090d",
-      "kind": "runtime",
-      "reason": "Constatée sur le graphe client effectif avant ce correctif ; cette entrée documente un état préexistant et n autorise aucune signature future.",
-      "reviewedRef": "ad3d4280a2d47914e65b35806b42ee49d42fad9c",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/lib/auth/use-effective-auth-state.tsx|apps/web/src/lib/auth/effective-auth-contract.ts|runtime|runtime",
-      "sourceKind": "runtime",
-      "to": "apps/web/src/lib/auth/effective-auth-contract.ts"
     },
     {
       "from": "apps/web/src/lib/dashboard/status.ts",
@@ -439,17 +318,6 @@
       "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/lib/dashboard/storage-usage-view-model.ts|apps/web/src/lib/supabase/storage-usage.ts|runtime|runtime",
       "sourceKind": "runtime",
       "to": "apps/web/src/lib/supabase/storage-usage.ts"
-    },
-    {
-      "from": "apps/web/src/lib/gamification/referrals/referral-lineage.ts",
-      "id": "c7e588e28e9ca7dcc2462f56",
-      "kind": "runtime",
-      "reason": "Constatée sur le graphe client effectif avant ce correctif ; cette entrée documente un état préexistant et n autorise aucune signature future.",
-      "reviewedRef": "ad3d4280a2d47914e65b35806b42ee49d42fad9c",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/lib/gamification/referrals/referral-lineage.ts|apps/web/src/lib/supabase/server.ts|runtime|runtime",
-      "sourceKind": "runtime",
-      "to": "apps/web/src/lib/supabase/server.ts"
     },
     {
       "from": "apps/web/src/lib/legal-content-report/legal-content-report.ts",
@@ -6417,6 +6285,28 @@
       "to": "apps/web/src/lib/storage/ui-state-storage.ts"
     },
     {
+      "from": "apps/web/src/components/actions/action-creation-shell-sections.tsx",
+      "id": "0607c7f6940b082b4a59988f",
+      "kind": "runtime",
+      "reason": "Le hook client a été déplacé vers apps/web/src/hooks/use-effective-auth-state.tsx, owner des hooks React UI; ses consommateurs compilent depuis ce chemin.",
+      "reviewedRef": "2fc98427e72f6fc3f79d5a8ca5d2d65221109ecb",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/actions/action-creation-shell-sections.tsx|apps/web/src/lib/auth/use-effective-auth-state.tsx|runtime|runtime",
+      "sourceKind": "runtime",
+      "to": "apps/web/src/lib/auth/use-effective-auth-state.tsx"
+    },
+    {
+      "from": "apps/web/src/components/actions/action-creation-shell.tsx",
+      "id": "3fd04c4f282ca966dc2ff0d1",
+      "kind": "runtime",
+      "reason": "Les types et la fusion d’état sans I/O ont été déplacés vers apps/web/src/lib/domain/auth/effective-auth-contract.ts; le domaine partagé est désormais l’owner de ce contrat.",
+      "reviewedRef": "2fc98427e72f6fc3f79d5a8ca5d2d65221109ecb",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/actions/action-creation-shell.tsx|apps/web/src/lib/auth/effective-auth-contract.ts|runtime|runtime",
+      "sourceKind": "runtime",
+      "to": "apps/web/src/lib/auth/effective-auth-contract.ts"
+    },
+    {
       "from": "apps/web/src/components/actions/action-creation-shell.types.ts",
       "id": "8f1ceabffebecc02eda079d1",
       "kind": "type-only",
@@ -6593,6 +6483,83 @@
       "to": "apps/web/src/lib/maps/basemaps.ts"
     },
     {
+      "from": "apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.logic.ts",
+      "id": "79c8b12575374789a2465102",
+      "kind": "type-only",
+      "reason": "Le contrat GitHubRepositoryStats (types de projection publics uniquement) a été extrait vers lib/domain/github-repository-stats.ts; les composants et consommateurs importent désormais le contrat domaine, tandis que le chargeur avec accès serveur reste dans lib/github.",
+      "reviewedRef": "394667f032bb0c327b93d4a75449c960141b49bd",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.logic.ts|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
+      "sourceKind": "runtime",
+      "to": "apps/web/src/lib/github/github-repository-stats.ts"
+    },
+    {
+      "from": "apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.quotas.tsx",
+      "id": "bc2276b570705e56afde3e22",
+      "kind": "type-only",
+      "reason": "Le contrat GitHubRepositoryStats (types de projection publics uniquement) a été extrait vers lib/domain/github-repository-stats.ts; les composants et consommateurs importent désormais le contrat domaine, tandis que le chargeur avec accès serveur reste dans lib/github.",
+      "reviewedRef": "394667f032bb0c327b93d4a75449c960141b49bd",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.quotas.tsx|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
+      "sourceKind": "runtime",
+      "to": "apps/web/src/lib/github/github-repository-stats.ts"
+    },
+    {
+      "from": "apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.tsx",
+      "id": "5bc0c65e1f0607e1b84d3f64",
+      "kind": "type-only",
+      "reason": "Le contrat GitHubRepositoryStats (types de projection publics uniquement) a été extrait vers lib/domain/github-repository-stats.ts; les composants et consommateurs importent désormais le contrat domaine, tandis que le chargeur avec accès serveur reste dans lib/github.",
+      "reviewedRef": "394667f032bb0c327b93d4a75449c960141b49bd",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/free-plan-services-methodology-visual.tsx|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
+      "sourceKind": "runtime",
+      "to": "apps/web/src/lib/github/github-repository-stats.ts"
+    },
+    {
+      "from": "apps/web/src/components/sections/rubriques/methodologie-page-client.tsx",
+      "id": "166f75c57de847bf24da9c25",
+      "kind": "type-only",
+      "reason": "Le contrat GitHubRepositoryStats (types de projection publics uniquement) a été extrait vers lib/domain/github-repository-stats.ts; les composants et consommateurs importent désormais le contrat domaine, tandis que le chargeur avec accès serveur reste dans lib/github.",
+      "reviewedRef": "394667f032bb0c327b93d4a75449c960141b49bd",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/methodologie-page-client.tsx|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
+      "sourceKind": "runtime",
+      "to": "apps/web/src/lib/github/github-repository-stats.ts"
+    },
+    {
+      "from": "apps/web/src/components/sections/rubriques/methodologie-page-content-sections.tsx",
+      "id": "51e0ed60dd14d503ab96f8b3",
+      "kind": "type-only",
+      "reason": "Le contrat GitHubRepositoryStats (types de projection publics uniquement) a été extrait vers lib/domain/github-repository-stats.ts; les composants et consommateurs importent désormais le contrat domaine, tandis que le chargeur avec accès serveur reste dans lib/github.",
+      "reviewedRef": "394667f032bb0c327b93d4a75449c960141b49bd",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/methodologie-page-content-sections.tsx|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
+      "sourceKind": "runtime",
+      "to": "apps/web/src/lib/github/github-repository-stats.ts"
+    },
+    {
+      "from": "apps/web/src/components/sections/rubriques/methodologie-page-technical-impact.tsx",
+      "id": "f14c71516331b9226132bf36",
+      "kind": "type-only",
+      "reason": "Le contrat GitHubRepositoryStats (types de projection publics uniquement) a été extrait vers lib/domain/github-repository-stats.ts; les composants et consommateurs importent désormais le contrat domaine, tandis que le chargeur avec accès serveur reste dans lib/github.",
+      "reviewedRef": "394667f032bb0c327b93d4a75449c960141b49bd",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/methodologie-page-technical-impact.tsx|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
+      "sourceKind": "runtime",
+      "to": "apps/web/src/lib/github/github-repository-stats.ts"
+    },
+    {
+      "from": "apps/web/src/components/sections/rubriques/methodologie-page-transverse-sections.tsx",
+      "id": "d4506ab4869b6a923e89c0f0",
+      "kind": "type-only",
+      "reason": "Le contrat GitHubRepositoryStats (types de projection publics uniquement) a été extrait vers lib/domain/github-repository-stats.ts; les composants et consommateurs importent désormais le contrat domaine, tandis que le chargeur avec accès serveur reste dans lib/github.",
+      "reviewedRef": "394667f032bb0c327b93d4a75449c960141b49bd",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/methodologie-page-transverse-sections.tsx|apps/web/src/lib/github/github-repository-stats.ts|type-only|runtime",
+      "sourceKind": "runtime",
+      "to": "apps/web/src/lib/github/github-repository-stats.ts"
+    },
+    {
       "from": "apps/web/src/components/sections/rubriques/rejoindre-une-action.past-actions.tsx",
       "id": "e7ea7e78a3d4580615981a42",
       "kind": "runtime",
@@ -6646,6 +6613,17 @@
       "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/route/route-section.trigger.tsx|apps/web/src/lib/auth/redirect-url.ts|runtime|runtime",
       "sourceKind": "runtime",
       "to": "apps/web/src/lib/auth/redirect-url.ts"
+    },
+    {
+      "from": "apps/web/src/components/sections/rubriques/route/route-section.tsx",
+      "id": "08024a5c6872012b36646cb5",
+      "kind": "runtime",
+      "reason": "Le hook client a été déplacé vers apps/web/src/hooks/use-effective-auth-state.tsx, owner des hooks React UI; ses consommateurs compilent depuis ce chemin.",
+      "reviewedRef": "2fc98427e72f6fc3f79d5a8ca5d2d65221109ecb",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/sections/rubriques/route/route-section.tsx|apps/web/src/lib/auth/use-effective-auth-state.tsx|runtime|runtime",
+      "sourceKind": "runtime",
+      "to": "apps/web/src/lib/auth/use-effective-auth-state.tsx"
     },
     {
       "from": "apps/web/src/components/sections/rubriques/use-weather-data.ts",
@@ -6769,6 +6747,17 @@
       "to": "apps/web/src/lib/posthog/client.ts"
     },
     {
+      "from": "apps/web/src/lib/auth/use-effective-auth-state.tsx",
+      "id": "72e551182cb5c73465ae090d",
+      "kind": "runtime",
+      "reason": "Les types et la fusion d’état sans I/O ont été déplacés vers apps/web/src/lib/domain/auth/effective-auth-contract.ts; le domaine partagé est désormais l’owner de ce contrat.",
+      "reviewedRef": "2fc98427e72f6fc3f79d5a8ca5d2d65221109ecb",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/lib/auth/use-effective-auth-state.tsx|apps/web/src/lib/auth/effective-auth-contract.ts|runtime|runtime",
+      "sourceKind": "runtime",
+      "to": "apps/web/src/lib/auth/effective-auth-contract.ts"
+    },
+    {
       "from": "apps/web/src/lib/community/feedback-screenshot-client.ts",
       "id": "ecf977b47676591c4e68d12a",
       "kind": "runtime",
@@ -6811,6 +6800,17 @@
       "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/lib/gamification/progression/quiz-progress-storage.ts|apps/web/src/lib/storage/local-storage.ts|runtime|runtime",
       "sourceKind": "runtime",
       "to": "apps/web/src/lib/storage/local-storage.ts"
+    },
+    {
+      "from": "apps/web/src/lib/gamification/referrals/referral-lineage.ts",
+      "id": "c7e588e28e9ca7dcc2462f56",
+      "kind": "runtime",
+      "reason": "La façade ne contient plus l’accès Supabase. Le chargeur est isolé dans referral-lineage-server.ts avec le marqueur server-only, tandis que le panneau client importe uniquement le modèle pur.",
+      "reviewedRef": "2fc98427e72f6fc3f79d5a8ca5d2d65221109ecb",
+      "rule": "UI_TO_INFRASTRUCTURE",
+      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/lib/gamification/referrals/referral-lineage.ts|apps/web/src/lib/supabase/server.ts|runtime|runtime",
+      "sourceKind": "runtime",
+      "to": "apps/web/src/lib/supabase/server.ts"
     },
     {
       "from": "apps/web/src/lib/learning/learn-progress.ts",

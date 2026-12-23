@@ -66,7 +66,7 @@ vi.mock("./hooks/use-route-data", () => ({
   }),
 }));
 
-import { EffectiveAuthStateProvider } from "@/lib/auth/use-effective-auth-state";
+import { EffectiveAuthStateProvider } from "@/hooks/use-effective-auth-state";
 import { buildSignInRedirectHref } from "@/lib/auth/redirect-url";
 import { buildActionCreationPanelHref } from "@/lib/actions/action-creation-routes";
 import { buildPlannerActionHref, RouteSection } from "./route-section";

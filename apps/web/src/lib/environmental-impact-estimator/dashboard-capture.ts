@@ -11,7 +11,7 @@ import type {
   EnvironmentalImpactProjectSignals,
   EnvironmentalImpactSnapshotRecord,
 } from "./types";
-import type { GitHubRepositoryStats } from "@/lib/github/github-repository-stats";
+import type { GitHubRepositoryStats } from "@/lib/domain/github-repository-stats";
 import { loadGitHubRepositoryStats } from "@/lib/github/github-repository-stats";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 

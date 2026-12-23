@@ -5,8 +5,8 @@ import { CmmButton } from "@/components/ui/cmm-button";
 import type {
   ReferralLineageNode,
   ReferralLineageView,
-} from "@/lib/gamification/referrals/referral-lineage";
-import { formatReferralLevel } from "@/lib/gamification/referrals/referral-lineage";
+} from "@/lib/gamification/referrals/referral-lineage-model";
+import { formatReferralLevel } from "@/lib/gamification/referrals/referral-lineage-model";
 
 type ReferralLineagePanelProps = {
   title?: string;

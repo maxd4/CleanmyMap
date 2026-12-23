@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ActionBeforeRoutePlanner } from "./action-declaration/before/action-before-route-planner";
-import { EffectiveAuthStateProvider } from "@/lib/auth/use-effective-auth-state";
+import { EffectiveAuthStateProvider } from "@/hooks/use-effective-auth-state";
 import type { ActionCreationSectionState } from "@/lib/actions/action-creation-sections";
 import type { ActionCreationPanelId, ActionCreationSectionId, ActionCreationSpace, ActionCreationSubsectionId } from "@/lib/actions/action-creation-routes";
 import { ActionLifecycleNavigation } from "./action-creation-shell-navigation";

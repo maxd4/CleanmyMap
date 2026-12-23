@@ -1,7 +1,7 @@
 "use client";
 
 import { Bell, CreditCard, ExternalLink, Globe, PieChart } from "lucide-react";
-import type { GitHubRepositoryStats } from "@/lib/github/github-repository-stats";
+import type { GitHubRepositoryStats } from "@/lib/domain/github-repository-stats";
 import { formatServiceQuotaStateLabel } from "@/lib/environmental-impact-estimator/service-risk";
 import { cn } from "@/lib/utils";
 import { TAB_ITEMS, type MethodologyTabKey, type QuotaDisplayServiceKey } from "./free-plan-services-methodology-visual.data";

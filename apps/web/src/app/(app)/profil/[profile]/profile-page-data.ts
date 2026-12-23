@@ -1,5 +1,5 @@
 import { fetchCachedReferralSummary } from "@/lib/gamification/referrals/referrals-cache";
-import { loadCachedReferralLineageView } from "@/lib/gamification/referrals/referral-lineage";
+import { loadCachedReferralLineageView } from "@/lib/gamification/referrals/referral-lineage-server";
 import { getInfiniteBadgeTotals } from "@/lib/gamification/progression/infinite-badges-server";
 import { getUserProgression } from "@/lib/gamification/progression";
 import { getSupabaseServerClient } from "@/lib/supabase/server";

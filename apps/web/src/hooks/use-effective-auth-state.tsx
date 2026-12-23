@@ -7,7 +7,7 @@ import {
   mergeEffectiveAuthState,
   type EffectiveAuthState,
   type LocalDevAuthState,
-} from "./effective-auth-contract";
+} from "@/lib/domain/auth/effective-auth-contract";
 
 const LocalDevAuthStateContext = createContext<LocalDevAuthState>(
   INACTIVE_LOCAL_DEV_AUTH,

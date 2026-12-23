@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { DISPLAY_MODE_DESCRIPTIONS } from "@/lib/ui/preferences";
 import type { EnvironmentalImpactInfrastructureServiceEstimate } from "@/lib/environmental-impact-estimator/types";
-import type { GitHubRepositoryStats } from "@/lib/github/github-repository-stats";
+import type { GitHubRepositoryStats } from "@/lib/domain/github-repository-stats";
 import { ReferenceDocCard, type OpenSourceDoc } from "./action-map-methodology-section";
 
 type MethodologyData = {

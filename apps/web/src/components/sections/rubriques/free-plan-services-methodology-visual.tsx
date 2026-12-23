@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { EnvironmentalImpactInfrastructureServiceEstimate } from "@/lib/environmental-impact-estimator/types";
-import type { GitHubRepositoryStats } from "@/lib/github/github-repository-stats";
+import type { GitHubRepositoryStats } from "@/lib/domain/github-repository-stats";
 import { type MethodologyTabKey, type QuotaDisplayServiceKey } from "./free-plan-services-methodology-visual.data";
 import { buildDisplayedServices, type ImpactSelectionKey } from "./free-plan-services-methodology-visual.logic";
 import { FreePlanServicesMethodologyVisualImpact } from "./free-plan-services-methodology-visual.impact";

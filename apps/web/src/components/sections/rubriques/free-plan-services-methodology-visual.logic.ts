@@ -1,4 +1,4 @@
-import type { GitHubRepositoryStats } from "@/lib/github/github-repository-stats";
+import type { GitHubRepositoryStats } from "@/lib/domain/github-repository-stats";
 import type { LucideIcon } from "lucide-react";
 import {
   buildServiceQuotaSummary,

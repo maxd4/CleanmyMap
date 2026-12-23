@@ -6,7 +6,7 @@ import type {
   EnvironmentalImpactCodexUsageWeeklySnapshotRecord,
   EnvironmentalImpactProjectSignals,
 } from "./types";
-import type { GitHubRepositoryStats } from "@/lib/github/github-repository-stats";
+import type { GitHubRepositoryStats } from "@/lib/domain/github-repository-stats";
 
 export function buildEnvironmentalImpactProjectSignals(
   rows: ProjectSignalRows,

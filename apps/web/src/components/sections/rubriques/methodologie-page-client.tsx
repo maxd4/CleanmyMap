@@ -16,7 +16,7 @@ import type {
 } from "@/lib/environmental-impact-estimator/types";
 import { buildWaterEstimate } from "@/lib/environmental-impact-estimator/services/water";
 import { buildElectricityEstimate } from "@/lib/environmental-impact-estimator/services/electricity";
-import type { GitHubRepositoryStats } from "@/lib/github/github-repository-stats";
+import type { GitHubRepositoryStats } from "@/lib/domain/github-repository-stats";
 import type { PublicLandingActionAggregation } from "@/lib/accueil/action-participant-aggregation";
 import {
   ActionMapMethodologySection as ActionMapMethodologySectionImpl,

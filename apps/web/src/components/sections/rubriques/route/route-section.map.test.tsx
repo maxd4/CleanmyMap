@@ -64,7 +64,7 @@ vi.mock("./route-origin", () => ({
 }));
 
 import { RouteSection } from "./route-section";
-import { EffectiveAuthStateProvider } from "@/lib/auth/use-effective-auth-state";
+import { EffectiveAuthStateProvider } from "@/hooks/use-effective-auth-state";
 
 describe("RouteSection map origin mode", () => {
   it("asks for a map point and does not offer a calculation without one", () => {

@@ -1,20 +1,10 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import type { GitHubRepositoryStats } from "@/lib/domain/github-repository-stats";
+
+export type { GitHubRepositoryStats } from "@/lib/domain/github-repository-stats";
 
 const execFileAsync = promisify(execFile);
-
-export type GitHubRepositoryStats = {
-  fullName: string;
-  htmlUrl: string;
-  isPrivate: boolean;
-  defaultBranch: string | null;
-  workflowRunsCount30d: number | null;
-  dependabotOpenAlertsCount: number | null;
-  codeScanningWarningCount: number | null;
-  actionsQuotaLabel: string | null;
-  actionsNotes: string[];
-  source: "api" | "fallback";
-};
 
 type GitHubRepositoryResponse = {
   full_name: string;

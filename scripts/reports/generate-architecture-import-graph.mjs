@@ -191,6 +191,15 @@ function hasUseServerDirective(sourceText, filePath) {
   return hasDirective(sourceText, filePath, "use server");
 }
 
+function hasServerOnlyImport(sourceText, filePath) {
+  const sourceFile = ts.createSourceFile(filePath, sourceText, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
+  return sourceFile.statements.some((statement) =>
+    ts.isImportDeclaration(statement)
+    && ts.isStringLiteral(statement.moduleSpecifier)
+    && statement.moduleSpecifier.text === "server-only"
+  );
+}
+
 function classifyLayer(surface, filePath, root = repositoryRoot, sourceText = "") {
   if (isTestFile(filePath, root)) return "test";
   const relative = path.relative(surface.root, filePath).split(path.sep);
@@ -445,7 +454,7 @@ export function buildArchitectureImportGraph({ source = "worktree", root = repos
         layer: classifyLayer(surface, filePath, root, sourceText),
         sourceKind: sourceKind(filePath, root),
         clientEntry: hasUseClientDirective(sourceText, filePath),
-        serverBoundary: hasUseServerDirective(sourceText, filePath),
+        serverBoundary: hasUseServerDirective(sourceText, filePath) || hasServerOnlyImport(sourceText, filePath),
         clientReachable: false,
         effectiveLayer: null,
         publicFacade: isPublicFacade(relativePath),

@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadProjectSignalData } from "./project-signals-loader";
 import { buildEnvironmentalImpactProjectSignals } from "./project-signals-orchestration";
 import type { EnvironmentalImpactProjectSignals } from "./types";
-import type { GitHubRepositoryStats } from "@/lib/github/github-repository-stats";
+import type { GitHubRepositoryStats } from "@/lib/domain/github-repository-stats";
 
 export { PROJECT_SIGNAL_ROW_LIMIT } from "./project-signals.constants";
 export { buildEnvironmentalImpactProjectSignals } from "./project-signals-orchestration";
