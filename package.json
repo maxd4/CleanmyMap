@@ -242,9 +242,8 @@
   "overrides": {
     "cross-spawn": "7.1.2",
     "react-native-svg": {
-      "css-select": {
-        "css-what": "8.1.0"
-      }
+      ".": "15.15.4",
+      "css-select": "7.0.0"
     },
     "glob": {
       ".": "^14.0.6",
@@ -268,7 +267,6 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
-    "react-native-svg": "15.15.4",
     "metro@0.84.5": {
       "image-size": "file:apps/mobile/vendor/image-size"
     },
@@ -301,9 +299,7 @@
     "@expo/plist@0.8.1": {
       "@xmldom/xmldom": "0.8.15"
     },
-    "plist@3.1.1": {
-      "@xmldom/xmldom": "0.9.12"
-    },
+    "plist": "5.0.1",
     "@expo/cli": {
       "tar": "7.5.22",
       "undici": "6.27.0",

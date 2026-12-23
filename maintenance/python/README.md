@@ -84,6 +84,14 @@ les vulnérabilités ou un problème d’accès aux avis dans les logs du job.
 `uv audit` cible les dépendances d’un
 projet uv et ne s’applique pas directement à ce verrou de contraintes.
 
+Au 23 décembre 2026, l'alerte Dependabot CVE-2026-137940 indique Pillow
+13.0.0 comme vulnérable et ne publie aucune version corrigée. Le code Python
+du dépôt génère des QR codes et n'appelle pas `PIL.ImageMath` ni ne traite de
+fichiers image fournis par un utilisateur ; le scénario d'exception matérielle
+décrit par l'avis n'est donc pas atteint par les consommateurs actuels. Garder
+l'alerte ouverte et recontrôler le verrou lorsqu'une version corrigée est
+publiée ; cette absence d'appel n'est pas une clôture de la vulnérabilité.
+
 La CI produit également un SARIF Ruff global. Un job distinct valide l’artefact
 et le publie dans GitHub Code Scanning sous la catégorie `quality-ruff-global`.
 Les catégories des fichiers modifiés restent `quality-eslint-changed` et

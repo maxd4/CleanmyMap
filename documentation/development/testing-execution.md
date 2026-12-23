@@ -613,6 +613,12 @@ step et l'environnement avec un run antérieur pertinent.
 - Un override npm qui force une version hors de la plage semver déclarée par
   un consommateur est une mitigation temporaire et doit être signalé comme
   dette, jamais présenté comme la résolution durable.
+- Au 23 décembre 2026, les overrides `css-select` 7.0.0 sous
+  `react-native-svg` et `plist` 5.0.1 sous `simple-plist` sont temporaires :
+  leurs consommateurs amont déclarent encore des plages `css-select` 5.x et
+  `plist` 3.x. Les retirer ou les réduire dès qu'une version amont corrigée les
+  accepte ; conserver les tests Mobile et le contrôle de configuration Expo
+  comme preuve de compatibilité entre-temps.
 - Pour une erreur `server-only`, appliquer uniquement cette méthode de
   classification et comparer les runs pertinents. Ne pas transformer le bug
   observé en comportement attendu dans la documentation.
