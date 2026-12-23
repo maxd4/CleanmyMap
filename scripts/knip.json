@@ -35,6 +35,8 @@
         "e2e/external-action-sync-concurrency.mjs",
         "e2e/external-action-sync-e2e.mjs",
         "e2e/personal-ai-write-concurrency.mjs",
+        "e2e/ai-beneficiary-resolution-concurrency.mjs",
+        "e2e/environmental-goal-allocation-concurrency.mjs",
         "scripts/ci/run-static-candidate-check.mjs",
         "scripts/ci/run-dynamic-candidate-check.mjs",
         "scripts/ci/capture-bounded-log.mjs",
@@ -44,6 +46,13 @@
         "scripts/checks/check-canonical-workspaces.mjs",
         "scripts/checks/write-coverage-evidence.mjs",
         "scripts/checks/write-coverage-publication-proof.mjs",
+        "scripts/audits/audit-quiz-quality.mjs",
+        "scripts/audits/audit-quiz-sources.mjs",
+        "scripts/audits/audit-vercel-ci.mjs",
+        "scripts/audits/audit-vercel-surface.mjs",
+        "scripts/audits/measure-quality-child.mjs",
+        "scripts/ci/playwright-artifact-budget.mjs",
+        "scripts/eslint.scripts.config.mjs",
         "scripts/performance/measure-browser-routes.mjs",
         "scripts/cleanup/run-backup.js",
         "scripts/cleanup/backup.ts",
@@ -68,7 +77,11 @@
       "ignoreDependencies": ["next", "image-size", "jscpd", "stream-json", "deepmerge"]
     },
     "apps/web": {
-      "entry": ["vitest.spogomi.config.ts"],
+      "entry": [
+        "vitest.spogomi.config.ts",
+        "scripts/backfill-route-style.mjs",
+        "scripts/smoke-tests.mjs"
+      ],
       "ignoreIssues": {
         "src/components/ui/cmm-icon.tsx": ["types"],
         "src/lib/impact/impact-terrain-2026.ts": ["duplicates"],
