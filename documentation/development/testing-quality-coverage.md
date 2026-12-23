@@ -41,6 +41,15 @@ Pour vérifier qu'une suite distingue une violation réelle, utiliser Stryker su
 un owner borné et ses tests sélectionnés ; son résultat reste une preuve de
 mutation distincte d'un passage Vitest.
 
+## Scénario comportemental Mobile : attribution de collecte
+
+`apps/mobile/tests/collection-part-choice-runtime.test.tsx` protège le parcours
+de choix individuel, collectif ou vers une structure après une action terminée.
+Le test distingue une mesure individuelle d'une quote-part estimée, maintient
+`NA` lorsque la mesure manque, exige l'identifiant d'une structure avant la
+confirmation et vérifie que la révision source et la clé d'idempotence sont
+conservées lors d'une reprise après erreur réseau.
+
 ## Couverture runtime et ratchet
 
 La couverture est mesurée par le provider officiel V8 correspondant à la
