@@ -78,7 +78,7 @@ export async function runQualityFileIndexCli({ args = process.argv.slice(2), gen
     if (args.includes("--query")) {
       const indexPath = option(args, "index");
       if (!indexPath) {
-        throw new Error("Usage: npm run report:quality-index -- --query --index=<quality-index.json> [--view=findings|files|groups|relations|coverage|testability|maintainability|evolution] [--audit=...] [--category=...] [--runtime=web|mobile] [--domain=...] [--file=...] [--dir=...] [--function=...] [--severity=...] [--status=...] [--origin=new|historical] [--group=...] [--with-relations] [--page=1] [--limit=25] [--json]");
+        throw new Error("Usage: npm run report:quality-index -- --query --index=<quality-index.json> [--view=findings|files|groups|relations|coverage|testability|maintainability|evolution] [--audit=...] [--category=...] [--runtime=web|mobile] [--domain=...] [--file=...] [--dir=...] [--function=...] [--severity=...] [--status=...] [--origin=new|historical] [--sort-by=priority|severity|policy-impact|baseline-status|disposition|origin|status|category|file] [--group-by=priority|severity|policy-impact|baseline-status|disposition|origin|status|category|runtime] [--group=...] [--with-relations] [--page=1] [--limit=25] [--json]");
       }
       const inputRoot = process.env.CMM_CANONICAL_REPO_ROOT ? path.resolve(process.env.CMM_CANONICAL_REPO_ROOT) : process.cwd();
       const safeIndexPath = assertSafeExternalPath(path.isAbsolute(indexPath) ? indexPath : path.resolve(inputRoot, indexPath), { label: "quality index" });
@@ -95,6 +95,8 @@ export async function runQualityFileIndexCli({ args = process.argv.slice(2), gen
         status: option(args, "status"),
         origin: option(args, "origin"),
         group: option(args, "group"),
+        sortBy: option(args, "sort-by"),
+        groupBy: option(args, "group-by"),
         withRelations: args.includes("--with-relations") || args.includes("--relations"),
         evolution: args.includes("--evolution") || args.includes("--compare"),
         page: option(args, "page"),
@@ -110,7 +112,7 @@ export async function runQualityFileIndexCli({ args = process.argv.slice(2), gen
         needArchitecture: queryOptions.withRelations || effectiveView === "relations" || needStructure,
         needGroups: effectiveView === "groups" || Boolean(queryOptions.group),
         needComparison: effectiveView === "evolution" || queryOptions.evolution,
-        needTriage: effectiveView === "evolution" || queryOptions.evolution,
+        needTriage: effectiveView === "evolution" || queryOptions.evolution || queryOptions.sortBy === "priority" || queryOptions.groupBy === "priority",
         filePredicate: (entry) => {
           const p = String(entry?.path ?? "");
           if (queryOptions.runtime === "mobile" && !p.startsWith("apps/mobile/")) return false;

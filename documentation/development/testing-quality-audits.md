@@ -37,6 +37,26 @@ et une disparition de détection ne prouve pas à elle seule une correction.
 Les qualifications figurent aussi dans le CSV et sont vérifiées avec les
 compteurs JSON à l’ouverture du ZIP.
 
+La consultation `report:quality-index -- --query` peut trier les findings avec
+`--sort-by=priority|severity|policy-impact|baseline-status|disposition|origin|status|category|file`
+et les regrouper avec `--group-by=priority|severity|policy-impact|baseline-status|disposition|origin|status|category|runtime`.
+Le tri `priority` reprend uniquement `proposedPriority` du triage décisionnel
+existant; sans candidat correspondant, la valeur est `NOT_ASSESSED`. Cette
+priorité de correction reste une proposition distincte de `severity`/`level`
+mesuré par le producteur. Une gravité non fournie vaut `NOT_MEASURED` et n’est
+pas déduite du statut, de la catégorie ou de la priorité. `policyImpact`,
+`baselineStatus`, `disposition` et `ratchetViolation` reprennent seulement les
+qualifications présentes; les absences restent `UNKNOWN`, `UNCLASSIFIED` ou
+`null`.
+
+Le groupement compte toutes les findings correspondant aux filtres avant
+pagination; la table détaillée peut rester paginée. Le tri détermine l’ordre
+des lignes, sans supprimer une finding selon sa priorité ou sa qualification.
+`baselineStatus` et `origin` donnent une classe nouvelle/historique lorsqu’elle
+est établie; ils ne mesurent pas une durée ni une date de première détection.
+La priorité proposée ne change aucun verdict, seuil, ratchet ou qualification
+du producteur et n’est pas un score de risque ou d’effort.
+
 ### Contenu des archives qualité
 
 Les ZIP qualité contiennent `manifest.json`, `README.md` et les preuves

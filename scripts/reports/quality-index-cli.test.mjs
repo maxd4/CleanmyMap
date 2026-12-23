@@ -100,6 +100,10 @@ test("la consultation --query streame, filtre, paggine sans troncature silencieu
       files: [{ path: "apps/web/src/components/actions/a.ts", domain: "components/actions", relations: { dependencies: [edge.id], dependents: [] } }],
     },
     candidateGroups: [{ id: "dup:1", domain: "duplication", files: ["apps/web/src/components/actions/a.ts"] }],
+    triage: { decision: { candidates: [
+      { findingId: "c1", auditCategory: "complexity", files: ["apps/web/src/components/actions/a.ts"], proposedPriority: "P2" },
+      { findingId: "c2", auditCategory: "complexity", files: ["apps/web/src/components/actions/a.ts"], proposedPriority: "P1" },
+    ] } },
     comparison: { candidates: [{ path: "apps/web/src/components/actions/a.ts", functionIdentity: "planRoute", comparability: "EXACT", changes: [] }] },
     files: [
       {
@@ -146,6 +150,14 @@ test("la consultation --query streame, filtre, paggine sans troncature silencieu
     assert.equal(page1.items[0].id, "c1");
     assert.equal(page1.items[0].relations.dependencies[0].path, "apps/web/src/lib/shared.ts");
 
+    const priorityLines = [];
+    console.log = (line) => priorityLines.push(line);
+    await runQualityFileIndexCli({ args: ["--query", "--index=index.json", "--audit=complexity", "--runtime=web", "--sort-by=priority", "--group-by=priority", "--json"] });
+    const prioritized = JSON.parse(priorityLines[0]);
+    assert.deepEqual(prioritized.items.map((item) => item.id), ["c2", "c1"]);
+    assert.equal(prioritized.items[0].priority, "P1");
+    assert.deepEqual(prioritized.grouping.groups, [{ value: "P1", count: 1 }, { value: "P2", count: 1 }]);
+
     const mdChunks = [];
     process.stdout.write = (chunk) => { mdChunks.push(String(chunk)); return true; };
     await runQualityFileIndexCli({
@@ -179,6 +191,49 @@ test("la consultation --query streame, filtre, paggine sans troncature silencieu
     else process.env.CMM_CANONICAL_REPO_ROOT = previousCanonicalRoot;
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("les findings se trient et se regroupent sans confondre priorité, gravité et qualification", () => {
+  const index = {
+    schemaVersion: 10,
+    files: [{
+      path: "apps/web/src/lib/debt.ts",
+      functionalDomains: ["security"],
+      findings: { complexity: { state: "PRESENT", items: [
+        { id: "critical-new", severity: "CRITICAL", status: "FAIL", origin: "new", baselineStatus: "NEW", policyImpact: "BLOCKING", disposition: "ACTIONABLE" },
+        { id: "historical-medium", severity: "MEDIUM", status: "FAIL", origin: "historical", baselineStatus: "HISTORICAL", policyImpact: "WARNING", disposition: "ACTIONABLE" },
+        { id: "info-kept", severity: "INFORMATIONAL", status: "PRESENT", origin: "historical", baselineStatus: "HISTORICAL", policyImpact: "INFORMATIONAL", disposition: "JUSTIFIED" },
+        { id: "unqualified", status: "FAIL", origin: "unknown" },
+      ] } },
+    }],
+    triage: { decision: { candidates: [
+      { findingId: "critical-new", auditCategory: "complexity", files: ["apps/web/src/lib/debt.ts"], proposedPriority: "P1" },
+      { findingId: "historical-medium", auditCategory: "complexity", files: ["apps/web/src/lib/debt.ts"], proposedPriority: "P2" },
+      { findingId: "info-kept", auditCategory: "complexity", files: ["apps/web/src/lib/debt.ts"], proposedPriority: "P3" },
+    ] } },
+  };
+  const result = queryQualityIndex(index, { view: "findings", sortBy: "priority", groupBy: "policy-impact", limit: 2 });
+  assert.deepEqual(result.items.map((item) => item.id), ["critical-new", "historical-medium"]);
+  assert.equal(result.items[0].severity, "CRITICAL");
+  assert.equal(result.items[0].policyImpact, "BLOCKING");
+  assert.equal(result.items[0].baselineStatus, "NEW");
+  assert.equal(result.items[0].priority, "P1");
+  assert.equal(result.pagination.totalMatched, 4);
+  assert.equal(result.grouping.totalMatched, 4);
+  assert.deepEqual(result.grouping.groups, [
+    { value: "BLOCKING", count: 1 },
+    { value: "WARNING", count: 1 },
+    { value: "INFORMATIONAL", count: 1 },
+    { value: "UNKNOWN", count: 1 },
+  ]);
+  const unqualified = queryQualityIndex(index, { view: "findings", file: "debt.ts", sortBy: "priority", limit: 10 }).items.find((item) => item.id === "unqualified");
+  assert.equal(unqualified.priority, "NOT_ASSESSED");
+  assert.equal(unqualified.severity, "NOT_MEASURED");
+  assert.equal(unqualified.policyImpact, "UNKNOWN");
+  assert.equal(unqualified.baselineStatus, "UNKNOWN");
+  assert.equal(unqualified.disposition, "UNCLASSIFIED");
+  assert.throws(() => queryQualityIndex(index, { view: "findings", sortBy: "risk-score" }), /Tri inconnu/);
+  assert.throws(() => queryQualityIndex(index, { view: "coverage", groupBy: "priority" }), /non supporté/);
 });
 
 test("la consultation --query sur un index réel buildQualityFileIndex respecte les origines, testability, structure, ui-density et échoue fermé", async () => {
@@ -468,8 +523,9 @@ test("les projections structure et densité conservent leurs états et leurs lim
     ] } },
     audits: { uiDensity: { state: "PRESENT", measurementStatus: "PARTIAL", reviewSignals: 1, componentsMeasured: 4 } },
   };
-  const structure = queryQualityIndex(index, { audit: "structure", severity: "REVIEW_REQUIRED", origin: "historical" });
+  const structure = queryQualityIndex(index, { audit: "structure", status: "REVIEW", origin: "historical" });
   assert.deepEqual(structure.items.map((item) => [item.file, item.detail]), [["apps/web/src/lib/alpha", "couplage"]]);
+  assert.equal(structure.items[0].severity, "NOT_MEASURED");
   assert.equal(structure.measurement.availability, "MEASURED");
   assert.equal(queryQualityIndex(index, { audit: "structure", status: "ABSENT" }).measurement.availability, "NO_MATCH");
   const summary = queryQualityIndex(index, { audit: "ui-density", status: "PARTIAL" });
@@ -479,6 +535,7 @@ test("les projections structure et densité conservent leurs états et leurs lim
   index.audits.uiDensity.files = [{ path: "apps/web/src/lib/alpha.ts", priority: "REVIEW_REQUIRED", staticTextCharacters: 42 }];
   const projected = queryQualityIndex(index, { audit: "ui-density", file: "alpha" });
   assert.equal(projected.items[0].detail, "42 chars");
+  assert.equal(projected.items[0].severity, "NOT_MEASURED");
   assert.equal(projected.measurement.availability, "MEASURED");
 });
 

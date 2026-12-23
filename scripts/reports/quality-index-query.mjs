@@ -38,9 +38,18 @@ const VALID_CATEGORIES = new Set([...FILE_FINDING_CATEGORIES, "structure", "uiDe
 const VALID_VIEWS = new Set(["findings", "files", "groups", "relations", "coverage", "testability", "maintainability", "evolution"]);
 const VALID_ORIGINS = new Set(["new", "historical", "unknown"]);
 const VALID_RUNTIMES = new Set(["web", "mobile"]);
+const FINDING_SORT_FIELDS = new Set(["priority", "severity", "policy-impact", "baseline-status", "disposition", "origin", "status", "category", "file"]);
+const FINDING_GROUP_FIELDS = new Set(["priority", "severity", "policy-impact", "baseline-status", "disposition", "origin", "status", "category", "runtime"]);
+const ORDERED_VALUES = Object.freeze({
+  priority: ["P0", "P1", "P2", "P3", "REVIEW_REQUIRED", "NOT_ASSESSED"],
+  severity: ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFORMATIONAL", "NOT_MEASURED"],
+  policyImpact: ["BLOCKING", "WARNING", "INFORMATIONAL", "UNKNOWN"],
+  baselineStatus: ["NEW", "HISTORICAL", "NOT_APPLICABLE", "UNKNOWN"],
+  disposition: ["ACTIONABLE", "UNCLASSIFIED", "INFORMATIONAL", "JUSTIFIED", "FALSE_POSITIVE"],
+});
 
 const SUPPORTED_FILTERS_BY_VIEW = Object.freeze({
-  findings: new Set(["audit", "category", "runtime", "domain", "file", "dir", "functionName", "severity", "status", "origin", "withRelations"]),
+  findings: new Set(["audit", "category", "runtime", "domain", "file", "dir", "functionName", "severity", "status", "origin", "withRelations", "sortBy", "groupBy"]),
   files: new Set(["audit", "category", "runtime", "domain", "file", "dir", "functionName", "status", "withRelations"]),
   groups: new Set(["group", "domain", "runtime", "file", "dir", "audit"]),
   relations: new Set(["runtime", "domain", "file", "dir"]),
@@ -148,7 +157,57 @@ function deadCodeStatus(item, bucket) {
 }
 
 function findingSeverity(category, item) {
-  return item?.severity ?? item?.level ?? item?.priority ?? item?.status ?? item?.state ?? category;
+  return item?.severity ?? item?.level ?? "NOT_MEASURED";
+}
+
+function qualificationValue(item, field, fallback) {
+  return item?.[field] ?? item?.qualification?.[field] ?? fallback;
+}
+
+function triagePriority(index, item, category, filePath) {
+  const candidates = index.triage?.decision?.candidates ?? [];
+  const candidate = candidates.find((entry) => entry.findingId === item?.id
+    && (!entry.auditCategory || entry.auditCategory === category)
+    && (!entry.files?.length || entry.files.includes(filePath)));
+  return candidate?.proposedPriority ?? "NOT_ASSESSED";
+}
+
+function sortRank(field, value) {
+  const orderKey = field === "policy-impact" ? "policyImpact" : field === "baseline-status" ? "baselineStatus" : field;
+  const order = ORDERED_VALUES[orderKey];
+  if (!order) return 0;
+  const rank = order.indexOf(String(value).toUpperCase());
+  return rank < 0 ? order.length : rank;
+}
+
+function compareFindingValues(field, left, right) {
+  const key = field === "policy-impact" ? "policyImpact" : field === "baseline-status" ? "baselineStatus" : field;
+  const a = left[key] ?? "UNKNOWN";
+  const b = right[key] ?? "UNKNOWN";
+  const rank = sortRank(field, a) - sortRank(field, b);
+  return rank || String(a).localeCompare(String(b), "en", { sensitivity: "base" });
+}
+
+function findingComparator(options) {
+  const fields = [options.groupBy, options.sortBy].filter(Boolean);
+  return (a, b) => {
+    for (const field of fields) {
+      const compared = compareFindingValues(field, a, b);
+      if (compared) return compared;
+    }
+    return a.file.localeCompare(b.file) || a.category.localeCompare(b.category) || String(a.id).localeCompare(String(b.id));
+  };
+}
+
+function summarizeFindingGroups(items, groupBy) {
+  if (!groupBy) return null;
+  const key = groupBy === "policy-impact" ? "policyImpact" : groupBy === "baseline-status" ? "baselineStatus" : groupBy;
+  const counts = new Map();
+  for (const item of items) {
+    const value = String(item[key] ?? "UNKNOWN");
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return { by: groupBy, totalMatched: items.length, groups: [...counts].map(([value, count]) => ({ value, count })) };
 }
 
 function findingFunctionName(item) {
@@ -226,6 +285,8 @@ function validateQueryOptions(options, effectiveView) {
   if (!VALID_VIEWS.has(effectiveView)) {
     throw new Error(`Vue inconnue: '${effectiveView}'. Valeurs acceptées : ${[...VALID_VIEWS].join(", ")}.`);
   }
+  if (options.sortBy && !FINDING_SORT_FIELDS.has(options.sortBy)) throw new Error(`Tri inconnu: '${options.sortBy}'.`);
+  if (options.groupBy && !FINDING_GROUP_FIELDS.has(options.groupBy)) throw new Error(`Regroupement inconnu: '${options.groupBy}'.`);
   const supported = SUPPORTED_FILTERS_BY_VIEW[effectiveView];
   const providedFilters = [
     ["audit", options.audit],
@@ -240,6 +301,8 @@ function validateQueryOptions(options, effectiveView) {
     ["origin", options.origin],
     ["group", options.group],
     ["withRelations", options.withRelations],
+    ["sortBy", options.sortBy],
+    ["groupBy", options.groupBy],
   ].filter(([, value]) => Boolean(value)).map(([name]) => name);
   const unsupported = providedFilters.filter((name) => !supported.has(name));
   if (unsupported.length > 0) {
@@ -265,9 +328,9 @@ function collectStructureFindings(index, options) {
   for (const folder of folders) {
     if (!matchesScopeFilters(folder.path, options)) continue;
     const status = folder.review?.recommendation ?? index.architecture?.structure?.status ?? "MEASURED";
-    const severity = folder.review?.requiresReview ? "REVIEW_REQUIRED" : "informational";
+    const severity = folder.review?.severity ?? "NOT_MEASURED";
     const orig = folder.humanDecision ? "historical" : "unknown";
-    if (options.severity && !matchesExactValue(severity, options.severity) && !matchesExactValue(status, options.severity)) continue;
+    if (options.severity && !matchesExactValue(severity, options.severity)) continue;
     if (options.status && !matchesExactValue(status, options.status)) continue;
     if (options.origin && orig !== options.origin) continue;
     rows.push({
@@ -297,7 +360,7 @@ function collectUiDensityFindings(index, options) {
       throw new Error("Filtre(s) fichier/dossier/runtime non supporté(s) pour 'ui-density' sans projection par fichier.");
     }
     const status = ui.measurementStatus ?? ui.state ?? "NOT_MEASURED";
-    const severity = (ui.reviewSignals ?? 0) > 0 ? "REVIEW_REQUIRED" : "informational";
+    const severity = "NOT_MEASURED";
     if (options.severity && !matchesExactValue(severity, options.severity)) return [];
     if (options.status && !matchesExactValue(status, options.status)) return [];
     if (options.origin && options.origin !== "unknown") return [];
@@ -319,7 +382,7 @@ function collectUiDensityFindings(index, options) {
     const filePath = entry.path ?? entry.file;
     if (!filePath || !matchesScopeFilters(filePath, options)) continue;
     const status = entry.status ?? index.audits?.uiDensity?.state ?? "PRESENT";
-    const severity = entry.priority ?? entry.severity ?? "informational";
+    const severity = entry.severity ?? "NOT_MEASURED";
     if (options.severity && !matchesExactValue(severity, options.severity)) continue;
     if (options.status && !matchesExactValue(status, options.status)) continue;
     if (options.origin && options.origin !== "unknown") continue;
@@ -386,7 +449,7 @@ function collectFindings(index, options) {
             ? (bucket.state !== "PRESENT" && matchesExactValue(bucket.state, options.status))
             : matchesExactValue(bucket.state, options.status);
           if (options.functionName && !matchesTextOrValue(fn, options.functionName)) continue;
-          if (options.severity && !matchesExactValue(sev, options.severity) && !matchesExactValue(status, options.severity)) continue;
+          if (options.severity && !matchesExactValue(sev, options.severity)) continue;
           if (options.status && !matchesExactValue(status, options.status) && !statusMatchesBucket) continue;
           if (options.origin && orig !== options.origin) continue;
           rows.push({
@@ -398,6 +461,11 @@ function collectFindings(index, options) {
             function: fn,
             line: item?.line ?? item?.startLine ?? item?.functionStartLine ?? null,
             severity: sev,
+            priority: triagePriority(index, item, cat, file.path),
+            policyImpact: qualificationValue(item, "policyImpact", "UNKNOWN"),
+            baselineStatus: qualificationValue(item, "baselineStatus", "UNKNOWN"),
+            disposition: qualificationValue(item, "disposition", "UNCLASSIFIED"),
+            ratchetViolation: qualificationValue(item, "ratchetViolation", null),
             status,
             origin: orig,
             detail: item?.message ?? item?.reason ?? item?.classification ?? item?.metric ?? null,
@@ -407,7 +475,7 @@ function collectFindings(index, options) {
       }
     }
   }
-  rows.sort((a, b) => a.file.localeCompare(b.file) || a.category.localeCompare(b.category) || String(a.id).localeCompare(String(b.id)));
+  rows.sort(findingComparator(options));
   return rows;
 }
 
@@ -592,7 +660,20 @@ export function queryQualityIndex(index, options = {}) {
     }
   }
 
+  if (view === "findings") {
+    allItems = allItems.map((item) => ({
+      ...item,
+      severity: item.severity ?? "NOT_MEASURED",
+      priority: item.priority ?? "NOT_ASSESSED",
+      policyImpact: item.policyImpact ?? "UNKNOWN",
+      baselineStatus: item.baselineStatus ?? "UNKNOWN",
+      disposition: item.disposition ?? "UNCLASSIFIED",
+      ratchetViolation: item.ratchetViolation ?? null,
+    }));
+  }
+
   const paged = paginate(allItems, options);
+  const grouping = view === "findings" ? summarizeFindingGroups(allItems, options.groupBy) : null;
   return {
     schemaVersion: 1,
     kind: "quality-index-query-result",
@@ -616,9 +697,12 @@ export function queryQualityIndex(index, options = {}) {
       status: options.status ?? null,
       origin: options.origin ?? null,
       group: options.group ?? null,
+      sortBy: options.sortBy ?? null,
+      groupBy: options.groupBy ?? null,
       withRelations: Boolean(options.withRelations),
     },
     pagination: paged.pagination,
+    ...(grouping ? { grouping } : {}),
     items: paged.items,
   };
 }
@@ -655,15 +739,20 @@ export function formatQualityIndexQueryMarkdown(result) {
   if (items.length === 0) {
     lines.push("_Aucun élément correspondant aux filtres._");
   } else if (view === "findings") {
+    if (result.grouping) {
+      lines.push(`## Regroupement par ${result.grouping.by} (toutes les correspondances : ${result.grouping.totalMatched})`, "", "| Valeur | Findings |", "| --- | ---: |");
+      for (const group of result.grouping.groups) lines.push(`| ${group.value} | ${group.count} |`);
+      lines.push("");
+    }
     if (filters.withRelations) {
-      lines.push("| ID | Catégorie | Fichier | Fonction | Gravité / Statut | Origine | Relations |", "| --- | --- | --- | --- | --- | --- | --- |");
+      lines.push("| ID | Priorité | Gravité mesurée | Impact politique | Baseline | Disposition | Catégorie | Fichier | Fonction | Statut | Origine | Relations |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
       for (const item of items) {
-        lines.push(`| \`${item.id}\` | ${item.category} | \`${item.file}\`${item.line ? `:L${item.line}` : ""} | ${item.function ?? "—"} | ${item.severity} / ${item.status} | ${item.origin} | ${formatRelationsSummary(item.relations)} |`);
+        lines.push(`| \`${item.id}\` | ${item.priority} | ${item.severity} | ${item.policyImpact} | ${item.baselineStatus} | ${item.disposition} | ${item.category} | \`${item.file}\`${item.line ? `:L${item.line}` : ""} | ${item.function ?? "—"} | ${item.status} | ${item.origin} | ${formatRelationsSummary(item.relations)} |`);
       }
     } else {
-      lines.push("| ID | Catégorie | Fichier | Fonction | Gravité / Statut | Origine |", "| --- | --- | --- | --- | --- | --- |");
+      lines.push("| ID | Priorité | Gravité mesurée | Impact politique | Baseline | Disposition | Catégorie | Fichier | Fonction | Statut | Origine |", "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
       for (const item of items) {
-        lines.push(`| \`${item.id}\` | ${item.category} | \`${item.file}\`${item.line ? `:L${item.line}` : ""} | ${item.function ?? "—"} | ${item.severity} / ${item.status} | ${item.origin} |`);
+        lines.push(`| \`${item.id}\` | ${item.priority} | ${item.severity} | ${item.policyImpact} | ${item.baselineStatus} | ${item.disposition} | ${item.category} | \`${item.file}\`${item.line ? `:L${item.line}` : ""} | ${item.function ?? "—"} | ${item.status} | ${item.origin} |`);
       }
     }
   } else {
