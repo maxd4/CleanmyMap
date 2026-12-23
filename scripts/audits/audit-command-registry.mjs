@@ -81,9 +81,9 @@ export function auditExportIdentity(name, args) {
       return `${base}-${qualitySelectionDigest(selection).slice(0, 16)}`;
     }
   }
-  const scope = remaining.find((arg) => arg.startsWith("--scope="));
+  const scope = remaining.findLast((arg) => arg.startsWith("--scope="));
   if (scope && /^--scope=(web|mobile|node|python|sql|all)$/.test(scope) && scope !== "--scope=all") base += `-${scope.slice(8)}`;
-  const selectors = remaining.filter((arg) => !["--json", "--strict", "--help", "--list"].includes(arg)
+  const selectors = remaining.filter((arg) => !["--json", "--strict", "--measure", "--help", "--list"].includes(arg)
     && !/^--scope=(web|mobile|node|python|sql|all)$/.test(arg));
   if (selectors.length) {
     const digest = createHash("sha256").update(JSON.stringify(selectors)).digest("hex").slice(0, 12);

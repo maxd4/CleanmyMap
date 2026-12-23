@@ -316,7 +316,7 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
   const selection = isQuality ? qualityExportSelection(args) : null;
   // Whole-repository and runtime-only exports are retained independently.
   const scopedSelection = selection && (selection.directories.length || selection.files.length || selection.emptyFiles
-    || selection.changed || selection.baseRef) && !selection.directories.includes(".") ? selection : null;
+    || selection.changed || selection.baseRef || selection.scope !== "all") ? selection : null;
   const selectionDigest = qualitySelectionDigest(scopedSelection);
   const resolved = isQuality ? resolveQualityReport({ root, args, files, qualityReport: selectedQualityReport }) : null;
   const qualityReport = resolved?.report ?? null;

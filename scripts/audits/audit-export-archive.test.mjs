@@ -26,7 +26,7 @@ function write(directory, relative, contents) {
 }
 function publish(directory, overrides = {}) {
   return exportAuditArchive({ root: directory, identity: "quality-code-web", command: "npm run audit:quality --",
-    args: ["code", "--scope=web"], candidate: { sha: "a".repeat(40), tree: "b".repeat(40), worktree: "CLEAN" },
+    args: ["code"], candidate: { sha: "a".repeat(40), tree: "b".repeat(40), worktree: "CLEAN" },
     startedAt: "2026-01-01T00:00:00.000Z", durationMs: 42, exitCode: 0, ...overrides });
 }
 
@@ -42,12 +42,95 @@ test("canonical commands use the common runner and scope identities stay separat
   assert.equal(auditExportIdentity("audit:quality", ["code", "--scope=web", "--json"]), "quality-code-web");
   assert.equal(auditExportIdentity("audit:quality", ["code", "--scope=mobile"]), "quality-code-mobile");
   assert.equal(auditExportIdentity("audit:quality", ["code", "--scope=web", "--strict"]), "quality-code-web");
+  assert.equal(auditExportIdentity("audit:quality", ["all", "--scope=web", "--scope=mobile"]), "quality-all-mobile");
+  assert.equal(auditExportIdentity("audit:quality", ["all", "--scope=mobile", "--scope=web"]), "quality-all-web");
+  for (const flags of [["--measure"], ["--strict"], ["--json"], ["--measure", "--strict", "--json"]]) {
+    assert.equal(auditExportIdentity("audit:quality", ["all", "--scope=web", ...flags]), "quality-all-web");
+  }
   assert.notEqual(auditExportIdentity("audit:quality", ["code", "--files=a.ts"]), auditExportIdentity("audit:quality", ["code", "--files=b.ts"]));
   assert.equal(auditExportIdentity("audit:vercel", ["quota"]), "vercel-quota");
   assert.equal(auditExportEnabled({ CI: "true", CODEX_THREAD_ID: "test" }, []), false);
   assert.equal(auditExportEnabled({ CODEX_THREAD_ID: "test" }, []), true);
   assert.equal(auditExportEnabled({ CMM_AUDIT_EXPORT: "1" }, ["--help"]), false);
   assert.equal(auditExportEnabled({ CMM_AUDIT_EXPORT: "1", CMM_AUDIT_EXPORT_CHILD: "1" }, []), false);
+});
+
+test("scope-only repeated selectors keep Web and Mobile archive identities isolated", (t) => {
+  const directory = fixture(t);
+  const report = write(directory, "artifacts/quality/all--run--report.json", JSON.stringify({
+    findings: [{ id: "web", file: "apps/web/src/a.ts", sources: ["complexity"] }], producers: [],
+    executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE",
+  }));
+  const webArgs = ["all", "--scope=mobile", "--scope=web"];
+  const mobileArgs = ["all", "--scope=web", "--scope=mobile"];
+  const webId = auditExportIdentity("audit:quality", webArgs);
+  const mobileId = auditExportIdentity("audit:quality", mobileArgs);
+  const web = exportAuditArchive({ root: directory, identity: webId, command: "audit", args: webArgs,
+    candidate: null, startedAt: "now", durationMs: 1, exitCode: 0, files: [report] });
+  const mobile = exportAuditArchive({ root: directory, identity: mobileId, command: "audit", args: mobileArgs,
+    candidate: null, startedAt: "now", durationMs: 1, exitCode: 0, files: [report] });
+  assert.notEqual(web.path, mobile.path);
+  assert.ok(fs.existsSync(web.path));
+  assert.ok(fs.existsSync(mobile.path));
+});
+
+test("explicit repository-root selection is protected from incomplete replacement", (t) => {
+  const directory = fixture(t);
+  const report = write(directory, "artifacts/quality/profile-code--run--report.json", JSON.stringify({
+    findings: [{ id: "complete", file: "a.ts", sources: ["complexity"] }], producers: [],
+    executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE",
+  }));
+  const args = ["code", "--dir=."];
+  const identity = auditExportIdentity("audit:quality", args);
+  const first = exportAuditArchive({ root: directory, identity, command: "audit", args, candidate: null,
+    startedAt: "now", durationMs: 1, exitCode: 0, files: [report] });
+  const previous = fs.readFileSync(first.path);
+  assert.throws(() => exportAuditArchive({ root: directory, identity, command: "audit", args, candidate: null,
+    startedAt: "now", durationMs: 1, exitCode: 0, files: [] }), /REPLACEMENT_UNVERIFIED/);
+  assert.deepEqual(fs.readFileSync(first.path), previous);
+});
+
+test("explicit repository-root selection preserves a valid archive when the next report is partial", (t) => {
+  const directory = fixture(t);
+  const reportPath = "artifacts/quality/profile-code--run--report.json";
+  const report = write(directory, reportPath, JSON.stringify({ findings: [{ id: "complete", file: "a.ts", sources: ["complexity"] }],
+    producers: [], executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE" }));
+  const args = ["code", "--dir=."];
+  const identity = auditExportIdentity("audit:quality", args);
+  const first = exportAuditArchive({ root: directory, identity, command: "audit", args, candidate: null,
+    startedAt: "now", durationMs: 1, exitCode: 0, files: [report] });
+  const previous = fs.readFileSync(first.path);
+
+  fs.writeFileSync(report, JSON.stringify({ findings: [{ id: "partial", file: "a.ts", sources: ["complexity"] }] }));
+  assert.throws(() => exportAuditArchive({ root: directory, identity, command: "audit", args, candidate: null,
+    startedAt: "now", durationMs: 1, exitCode: 0, files: [report] }), /REPLACEMENT_UNVERIFIED/);
+  assert.deepEqual(fs.readFileSync(first.path), previous);
+});
+
+test("repeated scope selectors in both orders preserve pre-existing Web and Mobile archives", (t) => {
+  const directory = fixture(t);
+  const report = write(directory, "artifacts/quality/all--run--report.json", JSON.stringify({
+    findings: [{ id: "finding", file: "src/example.ts", sources: ["complexity"] }], producers: [],
+    executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE",
+  }));
+  const webArgs = ["all", "--scope=mobile", "--scope=web"];
+  const mobileArgs = ["all", "--scope=web", "--scope=mobile"];
+  const webIdentity = auditExportIdentity("audit:quality", webArgs);
+  const mobileIdentity = auditExportIdentity("audit:quality", mobileArgs);
+  assert.equal(webIdentity, "quality-all-web");
+  assert.equal(mobileIdentity, "quality-all-mobile");
+
+  const exportFor = (identity, args) => exportAuditArchive({ root: directory, identity, command: "audit", args,
+    candidate: null, startedAt: "now", durationMs: 1, exitCode: 0, files: [report] });
+  const web = exportFor(webIdentity, webArgs);
+  const mobile = exportFor(mobileIdentity, mobileArgs);
+  const webBefore = fs.readFileSync(web.path);
+  const mobileBefore = fs.readFileSync(mobile.path);
+  const refreshedMobile = exportFor(mobileIdentity, mobileArgs);
+
+  assert.deepEqual(fs.readFileSync(web.path), webBefore);
+  assert.deepEqual(fs.readFileSync(mobile.path), mobileBefore);
+  assert.deepEqual(refreshedMobile.replacedArchives.map(({ path: replaced }) => replaced), [mobile.path]);
 });
 
 test("quality export rotation uses normalized requested selections and preserves unrelated or invalid archives", (t) => {
