@@ -7,8 +7,8 @@ import type { MultimodalCategory } from "./scientific-registry";
 export { AI_MODEL_CATALOG } from "./model-catalog-records";
 export { STANDARD_HOSTERS } from "./model-hosters";
 export { AI_MODEL_ARCHITECTURE_REFERENCES } from "./model-catalog-architecture-references";
-export { AI_ACCELERATOR_PROFILES, AI_MODEL_REASONING_CONTROLS, findAiAcceleratorProfile } from "./scientific-registry";
-export type { AiAcceleratorProfile, AiModelAttentionArchitecture, AiModelDocumentedConfiguration, AiModelArchitectureScenario } from "./scientific-registry";
+export { AI_MODEL_REASONING_CONTROLS, findAiAcceleratorProfile } from "./scientific-registry";
+export type { AiModelArchitectureScenario } from "./scientific-registry";
 export type { AiModelArchitectureReference, AiModelArchitecture, AiModelHoster, AiModelPublisher, AiModelRecord, AiModelSelection, ExecutionEnvironment, WeightsAvailability } from "./model-catalog-types";
 
 /** One canonical selector joins persisted models and lot-2 reference identities without duplicating physics data. */

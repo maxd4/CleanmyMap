@@ -28,7 +28,7 @@ type ScientificProofStatus =
 /** Qualitative confidence only; this is not a probability or a numerical correction. */
 export type ScientificConfidenceLevel = "HIGH" | "MEDIUM" | "LOW";
 
-export type AiModelAttentionArchitecture = "MHA" | "GQA" | "MQA" | "MLA" | "SLIDING_WINDOW" | "LOCAL_GLOBAL_HYBRID" | "SPARSE" | "COMPRESSED" | "LINEAR" | "UNKNOWN";
+type AiModelAttentionArchitecture = "MHA" | "GQA" | "MQA" | "MLA" | "SLIDING_WINDOW" | "LOCAL_GLOBAL_HYBRID" | "SPARSE" | "COMPRESSED" | "LINEAR" | "UNKNOWN";
 /** Versioned public configuration evidence; only supported global forms enter hybrid cache equations. */
 export type AiModelDocumentedConfiguration = Readonly<{
   attention: AiModelAttentionArchitecture;
@@ -52,8 +52,7 @@ export type AiModelDocumentedConfiguration = Readonly<{
   limitations: readonly string[];
 }>;
 
-export { AI_ACCELERATOR_PROFILES, findAiAcceleratorProfile } from "./scientific-accelerator-profiles";
-export type { AiAcceleratorProfile } from "./scientific-accelerator-profiles";
+export { findAiAcceleratorProfile } from "./scientific-accelerator-profiles";
 
 export type AccountingScopeType =
   | "CLEANMYMAP_PRODUCTION"
