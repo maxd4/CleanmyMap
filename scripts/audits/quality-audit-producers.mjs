@@ -687,6 +687,7 @@ export function consolidateQualityResults(results, requested, selection = null) 
     const verdict = qualityVerdict(result, { measurementStatus, complete: isCompleteQualityMeasurement(measurementStatus), informational: QUALITY_CATALOG[id]?.policy === "informational" || QUALITY_CATALOG[id]?.internal });
     producers.push({ id, nativeControl: QUALITY_CATALOG[id]?.nativeControl ?? null, ...verdict, measurementStatus, durationMs: result.durationMs, resources: result.resources ?? null, cache: result.cache ?? null, reason: result.reason ?? null, readProvenance: result.readProvenance ?? null, policyScope: result.policyScope ?? null, analysisScope: result.analysisScope ?? null, selectionContract: result.selectionContract ?? null,
       ...(result.summary ? { summary: result.summary } : {}),
+      ...(id === "duplication" && result.justificationReport ? { justificationValidation: result.justificationReport.status ?? "VALIDATED" } : {}),
       ...(result.exceptionReviewScope ? { exceptionReviewScope: result.exceptionReviewScope } : {}),
       ...(id === "type-safety" && result.execution ? { typeSafetyExecution: result.execution } : {}),
       ...(result.incompleteDependencies?.length ? { incompleteDependencies: result.incompleteDependencies } : {}),

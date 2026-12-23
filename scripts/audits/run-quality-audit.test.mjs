@@ -23,6 +23,9 @@ import {
   serialize,
 } from "./run-quality-audit.mjs";
 import { buildQualityFileIndex, readOfflineQualityRun } from "../reports/quality-file-index.mjs";
+import { readQualityIndexZipEntries } from "../reports/quality-index-zip.mjs";
+import { DUPLICATION_SCOPES } from "../checks/duplication-policy.mjs";
+import { parseQualitySelectors } from "./quality-audit-producers.mjs";
 import { acquireRetentionLock, beginActiveAudit, createQualityProjectionPaths, endActiveAudit, listFlatQualityProjectionArtifacts, releaseRetentionLock, retainQualityAuditArtifacts, writeNewFileWithWriter } from "./quality-audit-storage.mjs";
 
 const sha = "a".repeat(40);
@@ -1689,4 +1692,59 @@ test("all exports the consolidated findings alongside its legacy artifacts", asy
   const manifest = verifyAuditArchive(fs.readFileSync(archive.path));
   assert.equal(manifest.projection.findingsAvailable, true);
   assert.equal(manifest.projection.findingCount, result.orchestration.findings.length);
+});
+
+test("targeted duplication findings keep native baseline qualification for files and directories", async (t) => {
+  const root = temporaryQualityRoot(t);
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+  const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  git("init");
+  const selectedFile = "apps/web/src/selected.ts";
+  fs.mkdirSync(path.dirname(path.join(root, selectedFile)), { recursive: true });
+  fs.writeFileSync(path.join(root, selectedFile), "export const selected = true;\n");
+  fs.writeFileSync(path.join(root, "apps/web/src/peer.ts"), "export const peer = true;\n");
+  const baselineDirectory = path.join(root, "scripts/checks");
+  fs.mkdirSync(baselineDirectory, { recursive: true });
+  for (const scope of Object.keys(DUPLICATION_SCOPES)) {
+    const name = scope === "fixtures/data" ? "data" : scope;
+    fs.writeFileSync(path.join(baselineDirectory, `duplication-${name}-baseline.json`),
+      JSON.stringify({ version: 1, fingerprints: { historical: 1 } }));
+  }
+  git("add", ".");
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-m", "fixture");
+  const auditedHead = git("rev-parse", "HEAD");
+  const native = { status: "FAIL", results: [{ scopeName: "runtime",
+    occurrences: ["historical", "new"].map((fingerprint) => ({ fingerprint,
+      occurrenceA: { path: selectedFile }, occurrenceB: { path: "apps/web/src/peer.ts" } })),
+    fingerprints: new Set(["historical", "new"]), execution: { status: "PASS" },
+    comparison: { status: "FAIL", failures: ["new clone fingerprints detected (1)"] },
+    qualifiedNewFingerprints: [] }],
+    justificationReport: { status: "NOT_APPLIED_TO_APPLICATION_PROJECTION", classifications: {}, stale: [] } };
+
+  for (const selector of [`--files=${selectedFile}`, "--dir=apps/web/src"]) {
+    const result = await runQualityProfile("duplication", { root, persist: false,
+      options: parseQualitySelectors([selector, "--measure"], "duplication"),
+      snapshot: () => ({ auditedHead }), duplicationRunner: () => native });
+    const historical = result.findings.find((finding) => finding.finding.fingerprint === "historical");
+    const added = result.findings.find((finding) => finding.finding.fingerprint === "new");
+    assert.equal(historical.baselineStatus, "HISTORICAL");
+    assert.equal(added.baselineStatus, "NEW");
+    assert.equal(added.policyImpact, "BLOCKING");
+    assert.equal(added.ratchetViolation, true);
+    assert.equal(result.policyStatus, "FAIL");
+    assert.equal(result.producers.find((entry) => entry.id === "duplication").justificationValidation,
+      "NOT_APPLIED_TO_APPLICATION_PROJECTION");
+    if (selector.startsWith("--dir=")) {
+      const reportPath = path.join(root, "artifacts", "profile-duplication--report.json");
+      fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+      fs.writeFileSync(reportPath, JSON.stringify(result));
+      const archive = exportAuditArchive({ root, identity: "quality-duplication-targeted", command: "audit:quality",
+        args: ["duplication", selector], candidate: { sha: auditedHead }, files: [reportPath] });
+      const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
+      const exported = JSON.parse(entries.get("audit-export/findings.json"));
+      assert.deepEqual(exported.map((finding) => finding.baselineStatus), ["HISTORICAL", "NEW"]);
+      assert.match(entries.get("audit-export/findings.csv").toString("utf8"), /HISTORICAL/);
+      assert.match(entries.get("audit-export/findings.csv").toString("utf8"), /NEW/);
+    }
+  }
 });

@@ -363,6 +363,11 @@ function validateProofConsistency(repositoryRoot, candidateSha, proof, reports) 
     throw new Error(`Duplication publication global status is incoherent: declared ${proof.status ?? "<missing>"}, expected ${expectedStatus}.`);
   }
   if (expectedStatus === "FAIL") throw new Error("Duplication ratchet status is FAIL.");
+  return {
+    qualificationBaselines: Object.fromEntries(proof.scopes.map((scope) => [scope.name,
+      [...currentFingerprintsByScope[scope.name]].filter((fingerprint) => Object.hasOwn(nativeBaselines[scope.name].fingerprints, fingerprint))])),
+    justificationReport,
+  };
 }
 
 export function validateDuplicationPublicationProof({ repositoryRoot = process.cwd(), candidateSha, publicationRoot = null } = {}) {
@@ -375,8 +380,8 @@ export function validateDuplicationPublicationProof({ repositoryRoot = process.c
       if (proof.candidateTreeSha !== candidateTreeSha(repositoryRoot, candidateSha)) throw new Error("Duplication publication candidate tree mismatch.");
       validateSourceManifest(repositoryRoot, candidateSha, proof);
       const reports = validateReportManifest(path.dirname(proofFile), proof);
-      validateProofConsistency(repositoryRoot, candidateSha, proof, reports);
-      return { status: "PASS", proof, proofFile };
+      const qualification = validateProofConsistency(repositoryRoot, candidateSha, proof, reports);
+      return { status: "PASS", proof, proofFile, ...qualification };
     } catch (error) {
       errors.push(error instanceof Error ? error.message : String(error));
     }

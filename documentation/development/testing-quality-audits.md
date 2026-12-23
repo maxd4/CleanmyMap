@@ -163,6 +163,13 @@ s’appliquent aux producteurs selon leur contrat. Une famille native refuse les
 sélecteurs qu’elle ne sait pas appliquer. `--help` ne lance aucun moteur.
 `--measure` demande une nouvelle mesure de duplication dans un plan qualité qui
 l’inclut. Les autres preuves conservent leurs règles de fraîcheur et de portée.
+Une sélection de duplication garde la projection de findings limitée aux
+occurrences touchant les fichiers sélectionnés. La qualification `NEW` ou
+`HISTORICAL` vient des empreintes et baselines natives validées avant cette
+projection; les métriques et corpus agrégés restent hors de la sélection. Une
+preuve canonique réutilisée doit repasser la validation de ses rapports,
+baselines et justifications. Si les justifications ne sont pas validées pour
+une analyse ciblée, le rapport l’indique explicitement et ne les applique pas.
 
 `--json` expose le contrat commun de la famille et conserve la sortie native dans
 `native`. Pour les profils qualité, le contrat figure dans

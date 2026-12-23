@@ -6,6 +6,7 @@ import test from "node:test";
 
 import {
   formatCoverageDuplicationReport,
+  loadDuplicationFromProof,
   mergeDuplicationIntervals,
   resolveSelectedFiles,
   runCoverageDuplicationDiagnostic,
@@ -18,6 +19,34 @@ import {
 } from "./run-quality-audit.mjs";
 
 const SHA = "a".repeat(40);
+
+test("validated duplication proof reuse carries baseline and justification qualification", (t) => {
+  const root = tempRoot();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const proofDir = path.join(root, "proof");
+  fs.mkdirSync(path.join(proofDir, "runtime"), { recursive: true });
+  fs.writeFileSync(path.join(proofDir, "runtime", "report.json"), JSON.stringify({
+    statistics: { total: { sources: 2, lines: 20, tokens: 200, clones: 1, duplicatedLines: 5, duplicatedTokens: 50, percentage: 25, percentageTokens: 25 } },
+    duplicates: [{ tokens: 50, firstFile: { name: "apps/web/src/a.ts", start: 1, end: 5 },
+      secondFile: { name: "apps/web/src/b.ts", start: 2, end: 6 } }],
+  }));
+  fs.writeFileSync(path.join(proofDir, "runtime", "report.sarif"), JSON.stringify({ runs: [{ results: [{
+    partialFingerprints: { "jscpdCloneHash/v1": "1234567890abcdef" },
+    locations: [{ physicalLocation: { artifactLocation: { uri: "apps/web/src/a.ts" }, region: { startLine: 1, endLine: 5 } } }],
+    relatedLocations: [{ physicalLocation: { artifactLocation: { uri: "apps/web/src/b.ts" }, region: { startLine: 2, endLine: 6 } } }],
+  }] }] }));
+  const loaded = loadDuplicationFromProof({ root, auditedSha: SHA, proofValidator: () => ({
+    proofFile: path.join(proofDir, "proof.json"),
+    proof: { scopes: [{ name: "runtime", fingerprints: ["1234567890abcdef"], execution: { status: "PASS" },
+      ratchetStatus: "PASS", failures: [], report: { jsonPath: "runtime/report.json", sarifPath: "runtime/report.sarif" } }] },
+    qualificationBaselines: { runtime: ["1234567890abcdef"] },
+    justificationReport: { classifications: { KEEP_INTENTIONAL: ["runtime:1234567890abcdef"] }, stale: [] },
+  }) });
+  assert.deepEqual(loaded.qualificationBaselines, { runtime: ["1234567890abcdef"] });
+  assert.deepEqual(loaded.results[0].qualifiedNewFingerprints, []);
+  assert.equal(loaded.justificationReport.classifications.KEEP_INTENTIONAL[0], "runtime:1234567890abcdef");
+  assert.equal(loaded.results[0].execution.status, "PASS");
+});
 
 function tempRoot() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "cmm-cov-dup-test-"));

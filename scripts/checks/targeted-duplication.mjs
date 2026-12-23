@@ -14,7 +14,12 @@ export function projectDuplicationOccurrences(report, files) {
     results: (report.results ?? []).map((entry) => ({ ...entry,
       occurrences: (entry.occurrences ?? []).filter(({ occurrenceA, occurrenceB }) =>
         selected.has(occurrenceA?.path) || selected.has(occurrenceB?.path)),
-      comparison: null, metrics: null, duplicates: null, fingerprints: null,
+      // Keep only per-fingerprint policy evidence. Aggregate metrics and the
+      // complete fingerprint corpus are not part of this selected projection.
+      comparison: entry.comparison ? { status: entry.comparison.status,
+        failures: Array.isArray(entry.comparison.failures) ? [...entry.comparison.failures] : [] } : null,
+      qualifiedNewFingerprints: Array.isArray(entry.qualifiedNewFingerprints) ? [...entry.qualifiedNewFingerprints] : [],
+      metrics: null, duplicates: null, fingerprints: null,
     })),
   };
 }

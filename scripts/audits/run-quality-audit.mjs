@@ -636,9 +636,9 @@ function createAuditExecutors({
       return { result: { ...result, ...report[KNIP_ANALYSIS_METADATA], status: statusForAudit("dead-code", result), formatted: formatDeadCodeReport(result) }, readProvenance: "WORKTREE_LIVE" };
     },
     duplication: () => {
-      const before = captureDuplicationBaselines(REPOSITORY_ROOT);
+      const before = captureDuplicationBaselines(root);
       const result = runDuplicationPolicy({ scope: activeScope });
-      const qualified = attachDuplicationBaselines(result, before, captureDuplicationBaselines(REPOSITORY_ROOT));
+      const qualified = attachDuplicationBaselines(result, before, captureDuplicationBaselines(root));
       return { result: { ...qualified, status: statusForAudit("duplication", result), formatted: formatDuplicationReport(result) }, readProvenance: "WORKTREE_LIVE" };
     },
     "top-heavy": () => {
@@ -1195,6 +1195,8 @@ export async function runQualityProfile(mode, {
   snapshot = () => captureRepositorySnapshot({ root }),
   runId = randomUUID(),
   engine = executeAudit,
+  duplicationRunner = runDuplicationPolicy,
+  duplicationProofLoader = loadDuplicationFromProof,
   persist = true,
   command = null,
   candidate = null,
@@ -1216,18 +1218,23 @@ export async function runQualityProfile(mode, {
       // The selected corpus is live. A committed proof cannot cover local
       // changes to either selected files or their reference peers.
       const proof = git(["status", "--porcelain", "--untracked-files=normal"], root)
-        ? null : loadDuplicationFromProof({ root, auditedSha: start.auditedHead });
+        ? null : duplicationProofLoader({ root, auditedSha: start.auditedHead });
       if (!proof && !options.measure) return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "ATTESTED_DUPLICATION_PROOF_MISSING", results: [] };
       if (!scopes.length) return { status: "PASS", measurementStatus: "EXCLUDED_JUSTIFIED", reason: "NO_APPLICABLE_SELECTED_FILES", results: [] };
-      const native = proof ?? runDuplicationPolicy({ scopes, publicationRoot: null });
+      const before = proof ? null : captureDuplicationBaselines(root);
+      const nativeResult = proof ?? duplicationRunner({ scopes, publicationRoot: null });
+      const native = proof ? nativeResult : attachDuplicationBaselines(nativeResult, before, captureDuplicationBaselines(root));
       const projected = projectDuplicationOccurrences(native, files);
-      const failed = !proof && projected.results.some((entry) => entry.execution?.status !== "PASS" || entry.executionFailures?.length);
-      return { ...projected, status: failed ? "FAIL" : "PASS", executionStatus: failed ? "FAIL" : "PASS",
-        measurementStatus: failed ? "NOT_MEASURED" : "PARTIAL", reason: "SELECTED_OCCURRENCES_ONLY",
+      const executionFailed = !proof && projected.results.some((entry) => entry.execution?.status !== "PASS" || entry.executionFailures?.length);
+      const policyFailed = projected.results.some((entry) => entry.comparison?.status === "FAIL");
+      const failed = executionFailed || policyFailed;
+      return { ...projected, status: failed ? "FAIL" : native.status ?? "PASS",
+        executionStatus: executionFailed ? "FAIL" : "PASS",
+        measurementStatus: executionFailed ? "NOT_MEASURED" : "PARTIAL", reason: "SELECTED_OCCURRENCES_ONLY",
         readProvenance: proof ? "ATTESTED_CANONICAL_PROOF" : "WORKTREE_LIVE", policyScope: "selected-occurrences" };
     }
     if (id === "duplication" && !options.measure) {
-      const proof = loadDuplicationFromProof({ root, auditedSha: start.auditedHead });
+      const proof = duplicationProofLoader({ root, auditedSha: start.auditedHead });
       if (!proof) return { status: "SKIPPED_BY_POLICY", measurementStatus: "NOT_MEASURED", reason: "ATTESTED_DUPLICATION_PROOF_MISSING", results: [] };
       return {
         ...proof, scope: "all", measurementStatus: "MEASURED",

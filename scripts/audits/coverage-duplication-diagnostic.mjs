@@ -22,6 +22,7 @@ import {
 import {
   DUPLICATION_SCOPES,
   duplicationRuntimeForPath,
+  readJscpdFingerprints,
   readJscpdMetrics,
   readJscpdOccurrences,
   resolveDuplicationPath,
@@ -199,7 +200,10 @@ export function loadDuplicationFromProof({ root, auditedSha, fsApi = fs, proofVa
         scopeName: scopeEntry.name,
         metrics: readJscpdMetrics(report),
         duplicates: report.duplicates ?? [],
+        fingerprints: new Set(scopeEntry.fingerprints ?? readJscpdFingerprints(sarif)),
         occurrences,
+        execution: scopeEntry.execution ?? null,
+        qualifiedNewFingerprints: scopeEntry.qualifiedNewFingerprints ?? [],
         comparison: { status: scopeEntry.ratchetStatus, failures: scopeEntry.failures ?? [] },
       });
     }
@@ -208,6 +212,8 @@ export function loadDuplicationFromProof({ root, auditedSha, fsApi = fs, proofVa
       readProvenance: "COMMITTED_SNAPSHOT",
       proofFile: validated.proofFile,
       results,
+      qualificationBaselines: validated.qualificationBaselines,
+      justificationReport: validated.justificationReport ?? { status: "NOT_EXPOSED_BY_VALIDATED_PROOF", classifications: {}, stale: [] },
     };
   } catch {
     return null;
