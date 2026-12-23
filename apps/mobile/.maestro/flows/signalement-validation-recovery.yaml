@@ -6,6 +6,8 @@ name: Invalid report stays local and recovers
     id: mobile-tab-act
 - tapOn: "Signaler un déchet"
 - assertVisible: "Signaler un déchet"
+- tapOn: "Lieu ou repère"
+- inputText: "Parc sans coordonnées"
 - tapOn: "Transmettre le signalement"
 - assertVisible: "Indiquez un lieu et une position valide, ou utilisez la position actuelle."
 - tapOn: "Retour à Agir"

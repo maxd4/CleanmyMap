@@ -109,6 +109,42 @@ describe('mobile signalement runtime', () => {
     expect(renderer.root.findAll((node) => textContent(node).includes('La permission de localisation est nécessaire'))).not.toHaveLength(0)
   })
 
+  it('rejects missing, blank, non-finite, and out-of-range coordinates before the request', async () => {
+    const cases = [
+      ['', '2.35'], ['48.85', ''], ['', ''], ['   ', '2.35'], ['48.85', '   '],
+      ['north', '2.35'], ['48.85', 'east'], ['1e309', '2.35'], ['48.85', '1e309'],
+      ['90.0001', '2.35'], ['48.85', '180.0001'], ['-90.0001', '2.35'], ['48.85', '-180.0001'],
+    ]
+    for (const [latitudeValue, longitudeValue] of cases) {
+      const { renderer } = await renderScreen()
+      await act(async () => {
+        callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Lieu ou repère' }), 'onChangeText', 'Parc avec coordonnées invalides')
+        callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Latitude' }), 'onChangeText', latitudeValue)
+        callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Longitude' }), 'onChangeText', longitudeValue)
+        await callTestHandler(findButton(renderer, 'Transmettre le signalement'), 'onPress')
+        await settle()
+      })
+      expect(state.createMobileSignalement, `${latitudeValue}/${longitudeValue}`).not.toHaveBeenCalled()
+      expect(textContent(renderer.root)).toContain('Indiquez un lieu et une position valide')
+      renderer.unmount()
+      state.createMobileSignalement.mockClear()
+    }
+  })
+
+  it('transmits explicit zero coordinates as valid coordinates', async () => {
+    const { renderer } = await renderScreen()
+    await act(async () => {
+      callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Lieu ou repère' }), 'onChangeText', 'Intersection équatoriale')
+      callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Latitude' }), 'onChangeText', '0')
+      callTestHandler(renderer.root.findByProps({ accessibilityLabel: 'Longitude' }), 'onChangeText', '0')
+    })
+    await act(async () => {
+      await callTestHandler(findButton(renderer, 'Transmettre le signalement'), 'onPress')
+      await settle()
+    })
+    expect(state.createMobileSignalement).toHaveBeenCalledWith({ type: 'spot', label: 'Intersection équatoriale', latitude: 0, longitude: 0, notes: undefined, wasteCategories: [] })
+  })
+
   it('keeps loading, success-empty, initial failure and retry states distinct', async () => {
     let resolveInitial!: (value: unknown) => void
     state.loadMyMobileSignalements.mockReset().mockReturnValueOnce(new Promise((resolve) => { resolveInitial = resolve }))

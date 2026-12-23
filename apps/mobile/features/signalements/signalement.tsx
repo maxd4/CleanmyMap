@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { createMobileSignalement, loadMyMobileSignalements } from '../actions/mobile-actions-service'
 import { loadSignalementMedia, pickSignalementPhotos, uploadSignalementPhotos, type MobileMediaItem, type MobilePickedPhoto } from './signalement-media-service'
 import { MobileFormField } from '../../shared/ui/mobile-form-field'
+import { mapCoordinate } from '../../shared/lib/geometry-preview'
 
 type SignalementProps = { onSessionExpired: () => void }
 type ReportType = 'spot' | 'clean_place'
@@ -66,8 +67,11 @@ export function SignalementScreen({ onSessionExpired }: SignalementProps) {
 
   async function submitAsync() {
     setBusy(true); setError(null); setMessage(null)
-    const parsedLatitude = Number(latitude); const parsedLongitude = Number(longitude)
-    if (!label.trim() || !Number.isFinite(parsedLatitude) || !Number.isFinite(parsedLongitude)) { setError('Indiquez un lieu et une position valide, ou utilisez la position actuelle.'); setBusy(false); return }
+    const parsedLatitude = latitude.trim() ? Number(latitude) : Number.NaN
+    const parsedLongitude = longitude.trim() ? Number(longitude) : Number.NaN
+    let coordinatesValid = false
+    try { mapCoordinate(parsedLatitude, parsedLongitude); coordinatesValid = true } catch { /* Invalid coordinates stay local. */ }
+    if (!label.trim() || !coordinatesValid) { setError('Indiquez un lieu et une position valide, ou utilisez la position actuelle.'); setBusy(false); return }
     try {
       const result = await createMobileSignalement({ type, label, latitude: parsedLatitude, longitude: parsedLongitude, notes: notes || undefined, wasteCategories: type === 'spot' ? categories : undefined })
       let confirmation = result.status === 'created' ? 'Signalement transmis et confirmé par le serveur.' : 'Signalement transmis.'
