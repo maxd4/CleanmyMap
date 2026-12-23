@@ -105,10 +105,10 @@ export function FeedbackDiscoveryCallout({
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm font-black text-amber-100">
-              Vous pouvez contribuer à améliorer CleanMyMap !
+              Votre retour nous aide.
             </p>
             <p className="mt-2 text-sm leading-6 text-slate-200">
-              Vous avez repéré un problème ou imaginé une amélioration ? Retrouvez les deux raccourcis dans le bouton doré Feedback, en haut du site.
+              Signalez un problème ou partagez une idée via le bouton doré Feedback.
             </p>
           </div>
           <button
