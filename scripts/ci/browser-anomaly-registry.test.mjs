@@ -53,6 +53,39 @@ test("classifies confirmed axe WCAG 2.2 AA violations as accessibility anomalies
   assert.equal(record.domain, "accessibility");
 });
 
+test("keeps distinct axe rule identities in compact signatures and merges exact reappearances", (t) => {
+  const { root, sha, diagnostic } = fixture(t);
+  const axeFailure = (axeRules) => buildCompactPlaywrightDiagnostic({
+    status: "failed",
+    stats: { expected: 1, unexpected: 1, skipped: 0, flaky: 0 },
+    suites: [{ title: "pilot", file: "e2e/pilot.spec.ts", specs: [{
+      title: "public form", file: "e2e/pilot.spec.ts", line: 42,
+      tests: [{ projectName: "chromium", status: "unexpected", results: [{
+        status: "failed", phase: "test", errors: [{ code: "AXE_WCAG22_AA_VIOLATION", message: `AXE_WCAG22_AA_VIOLATION renderedState=public form axeRules=${axeRules}` }],
+      }] }],
+    }] }],
+  }).diagnostic.failures[0];
+  const label = axeFailure("label");
+  const contrast = axeFailure("color-contrast");
+  const orderedPair = axeFailure("color-contrast,label");
+  // accessibility-axe sorts IDs before building the first-line assertion text.
+  const reversedPair = axeFailure([..."label,color-contrast".split(",")].sort().join(","));
+
+  assert.notEqual(label.signatureId, contrast.signatureId);
+  assert.notEqual(label.signatureId, orderedPair.signatureId);
+  assert.equal(orderedPair.signatureId, reversedPair.signatureId);
+  assert.match(orderedPair.detail, /axeRules=color-contrast,label/);
+
+  const first = diagnosticToAnomalies(diagnostic({ ...orderedPair, category: "accessibility", code: "AXE_WCAG22_AA_VIOLATION" }), "axe.json", { repositoryRoot: root });
+  const repeatedDiagnostic = diagnostic({ ...reversedPair, category: "accessibility", code: "AXE_WCAG22_AA_VIOLATION" });
+  repeatedDiagnostic.execution.id = "run-2";
+  const repeated = diagnosticToAnomalies(repeatedDiagnostic, "axe.json", { repositoryRoot: root });
+  const merged = mergeRegistry({ schemaVersion: 1, anomalies: first }, repeated);
+  assert.equal(merged.anomalies.length, 1);
+  assert.equal(merged.anomalies[0].proofs.length, 2);
+  assert.equal(merged.anomalies[0].category, "accessibility");
+});
+
 test("classifies runner failures as infrastructure blockers without calling them product defects", (t) => {
   const { root, diagnostic } = fixture(t);
   const [record] = diagnosticToAnomalies(diagnostic({ phase: "runner", category: "infrastructure", scenario: "Playwright runner", file: "unknown" }), "compact.json", { repositoryRoot: root });

@@ -60,8 +60,9 @@ export async function assertWcag22Aa(
     });
   }
 
+  const ruleIds = [...new Set(violations.map(({ id }) => id))].sort().join(",") || "none";
   expect(
     violations,
-    `AXE_WCAG22_AA_VIOLATION renderedState=${renderedState}`,
+    `AXE_WCAG22_AA_VIOLATION renderedState=${renderedState} axeRules=${ruleIds}`,
   ).toEqual([]);
 }
