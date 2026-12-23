@@ -17,10 +17,10 @@ import { pruneArtifactRetention } from "../dev/artifact-retention.mjs";
 import { randomUUID } from "node:crypto";
 import ts from "typescript";
 
-export const ARCHITECTURE_AUDIT_SCHEMA_VERSION = 3;
-export const ARCHITECTURE_AUDIT_ROOT = "artifacts/reports";
+const ARCHITECTURE_AUDIT_SCHEMA_VERSION = 3;
+const ARCHITECTURE_AUDIT_ROOT = "artifacts/reports";
 export const ARCHITECTURE_SCAN_ROOTS = Object.freeze(["apps/web/src", "apps/mobile", "scripts"]);
-export const ARCHITECTURE_BASELINES = Object.freeze([
+const ARCHITECTURE_BASELINES = Object.freeze([
   "scripts/checks/complexity-baseline.json",
   "scripts/checks/duplication-metrics-baseline.json",
   "scripts/checks/cycles-baseline.json",
@@ -53,7 +53,7 @@ export function classifySourceRevision({ sourceSha, auditedSha, isAncestor = () 
   return isAncestor(sourceSha, auditedSha) ? "ANCESTOR_BASELINE" : "STALE_SNAPSHOT";
 }
 
-export function classifySnapshotSource(sourceSha, auditedSha) {
+function classifySnapshotSource(sourceSha, auditedSha) {
   if (!isSha(sourceSha)) return "MISSING";
   return sourceSha === auditedSha ? "CURRENT_SHA" : "STALE_SNAPSHOT";
 }
@@ -778,7 +778,7 @@ export function writeArchitectureAuditArtifact({ root, artifact, outputPath = nu
   }
 }
 
-export function main(args = process.argv.slice(2)) {
+function main(args = process.argv.slice(2)) {
   try {
     const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
     const ref = parseRepositoryRef(args) ?? "HEAD";

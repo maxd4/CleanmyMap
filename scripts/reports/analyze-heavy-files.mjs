@@ -32,7 +32,7 @@ import {
 export const HEAVY_REPORT_SCAN_ROOTS = TOP_HEAVY_SCAN_ROOTS;
 const BASELINE_PATH = "scripts/checks/heavy-files-baseline.json";
 
-export function analyzeFile(filePath) {
+function analyzeFile(filePath) {
   try {
     const content = readFileSync(filePath);
     const measurement = measureContent(content);
@@ -147,7 +147,7 @@ function getRatchetFindings(rows, baseline) {
   return findings;
 }
 
-export function analyzeRepository({ root = process.cwd(), ref = null } = {}) {
+function analyzeRepository({ root = process.cwd(), ref = null } = {}) {
   const view = createRepositoryView({ root, ref });
   const rows = collectMeasuredRows(view, HEAVY_REPORT_SCAN_ROOTS);
   let baseline;
@@ -167,7 +167,7 @@ export function analyzeRepository({ root = process.cwd(), ref = null } = {}) {
   };
 }
 
-export function main(args = process.argv.slice(2)) {
+function main(args = process.argv.slice(2)) {
   const ref = parseRepositoryRef(args);
   const report = analyzeRepository({ ref });
 

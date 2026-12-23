@@ -56,7 +56,7 @@ export function computeMigrationsDigest(migrations) {
   return sha256(migrations.map((m) => `${m.name}:${m.hash}`).join("\n"));
 }
 
-export function computeConsumersDigest(view) {
+function computeConsumersDigest(view) {
   const files = listConsumerFilesFromView(view);
   const manifest = files.map((relPath) => `${relPath}:${sha256(view.readText(relPath))}`).join("\n");
   return { count: files.length, hash: sha256(manifest) };
@@ -119,7 +119,7 @@ function normalizeSingleArgType(rawArg) {
   return s.toLowerCase();
 }
 
-export function normalizeFunctionSignature(rawName, rawArgs = "") {
+function normalizeFunctionSignature(rawName, rawArgs = "") {
   const baseName = normalizeObjectName(rawName);
   if (!baseName) return null;
   const trimmedArgs = String(rawArgs ?? "").trim();
@@ -323,7 +323,7 @@ export function extractSqlCatalogFromMigrations(migrations) {
   };
 }
 
-export function scanApplicationConsumersFromView(view) {
+function scanApplicationConsumersFromView(view) {
   const rpcConsumers = new Map();
   const relationConsumers = new Map();
   const storageConsumers = new Map();

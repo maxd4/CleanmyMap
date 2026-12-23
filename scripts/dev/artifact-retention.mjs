@@ -659,4 +659,4 @@ export function pruneArtifactRetention({ root, apply = false, now = Date.now(), 
   return { ...report, plans: report.plans.filter((plan) => !deletedKeys.has(plan.paths.join("\0"))), deleted };
 }
 
-export { DIAGNOSTIC_MAX_RUNS_PER_TYPE, DIAGNOSTIC_RETENTION_MS, PUBLICATION_ARCHIVE_KEEP_RECENT_SHA_COUNT, PUBLICATION_ARCHIVE_RETENTION_MS, RAW_RETENTION_MS, recordDeploymentProof, resolveReferencedArtifacts };
+export { DIAGNOSTIC_RETENTION_MS, RAW_RETENTION_MS, recordDeploymentProof, resolveReferencedArtifacts };

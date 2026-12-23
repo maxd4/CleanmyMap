@@ -13,12 +13,12 @@ export function eligibleAiAccessModes(environment: "CLOUD" | "LOCAL"): AiAccessM
   return environment === "LOCAL" ? ["LOCAL_OWNED", "UNKNOWN"] : ["API", "SUBSCRIPTION", "UNKNOWN"];
 }
 
-export const AI_PROFESSIONAL_PROFILES: readonly { id: AiProfessionalProfile; fr: string; en: string }[] = [
+const AI_PROFESSIONAL_PROFILES: readonly { id: AiProfessionalProfile; fr: string; en: string }[] = [
   { id: "CODE", fr: "Code", en: "Code" }, { id: "ECONOMY", fr: "Économie", en: "Economy" },
   { id: "ART", fr: "Art", en: "Art" }, { id: "BIBLIOGRAPHY", fr: "Bibliographie", en: "Bibliography" },
 ];
 
-export function aiPublisherForProvider(provider: PersonalAiDeclarationDraft["provider"]): string {
+function aiPublisherForProvider(provider: PersonalAiDeclarationDraft["provider"]): string {
   return ({ OPENAI: "OpenAI", ANTHROPIC: "Anthropic", GOOGLE: "Google", MISTRAL: "Mistral AI", MANUAL: "", OTHER: "Other" })[provider];
 }
 
@@ -39,7 +39,7 @@ export function eligibleAiModels(environment: "CLOUD" | "LOCAL", publisher: stri
     return (!publisher || model.publisher === publisher) && (environment === "CLOUD" || locallyAvailable);
   });
 }
-export function reasoningLevels(modelId: string) { return AI_MODEL_REASONING_CONTROLS.find((control) => control.modelId === modelId); }
+function reasoningLevels(modelId: string) { return AI_MODEL_REASONING_CONTROLS.find((control) => control.modelId === modelId); }
 
 export function PersonalAiModelSelection({
   environment, publisher, modelId, access, reasoning, applicationName, professionalProfile, locale,

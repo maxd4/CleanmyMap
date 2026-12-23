@@ -54,11 +54,6 @@ export function deriveGaugeMax(
   return Math.max(minimum, Number((reference * 1.35).toFixed(2)));
 }
 
-export const HARVEST_WASTE_SLIDER_INITIAL_MAX_KG = 20;
-export const HARVEST_WASTE_SLIDER_EXTENSION_KG = 20;
-export const HARVEST_BUTTS_SLIDER_INITIAL_MAX_COUNT = 5_000;
-export const HARVEST_BUTTS_SLIDER_EXTENSION_COUNT = 5_000;
-
 /**
  * Keeps the range compact for ordinary actions while making a persisted value
  * immediately reachable without changing the value itself.
