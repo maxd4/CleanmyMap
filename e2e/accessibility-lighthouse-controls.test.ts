@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { assertWcag22Aa } from "./accessibility-axe";
 
 async function dismissCookies(page: Page): Promise<void> {
   await dismissRejectedCookieBanner(page);
@@ -73,7 +74,7 @@ async function readFirstTextContrast(page: Page): Promise<{ ratio: number } | nu
 }
 
 test.describe("accessibility Lighthouse keyboard criteria", () => {
-  test("home focuses the skip link first and keeps global navigation keyboard accessible", async ({ page }) => {
+  test("home focuses the skip link first and keeps global navigation keyboard accessible", async ({ page }, testInfo) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
 
     await expect(page.getByRole("main")).toHaveCount(1);
@@ -88,11 +89,12 @@ test.describe("accessibility Lighthouse keyboard criteria", () => {
     await expect(page.locator("#main-content")).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     await expect(page.locator('nav[aria-label="Barre de navigation principale"] :focus')).toHaveCount(1);
+    await assertWcag22Aa(page, testInfo, "public home after skip-link keyboard navigation");
 
     await dismissCookies(page);
   });
 
-  test("route page does not expose list items as synthetic buttons", async ({ page }) => {
+  test("route page does not expose list items as synthetic buttons", async ({ page }, testInfo) => {
     await page.goto("/actions/new?panel=itineraire", { waitUntil: "domcontentloaded" });
     await dismissCookies(page);
 
@@ -107,6 +109,7 @@ test.describe("accessibility Lighthouse keyboard criteria", () => {
     await page.keyboard.press("Escape");
     await expect(formControl).toBeFocused();
     await assertVisibleControlsHaveAccessibleNames(page);
+    await assertWcag22Aa(page, testInfo, "public action form after keyboard interaction");
   });
 
   test("public route remains readable with reduced motion and reports available text contrast", async ({ page }) => {

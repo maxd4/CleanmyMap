@@ -7,6 +7,7 @@ import {
 } from "./browser-validation-consent.mjs";
 import { resolveClerkRunArtifacts } from "./clerk-lifecycle.mjs";
 import { readClerkWorkerIdentity } from "./worker-clerk-identity.mjs";
+import { assertWcag22Aa } from "./accessibility-axe";
 
 const authFile = resolveClerkRunArtifacts().authState;
 const displayModes = ["exhaustif", "minimaliste", "sobre"] as const;
@@ -808,7 +809,7 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
     }
   });
 
-  test("serves Administration and Partenaires to the authorized Clerk admin", async ({ browser }) => {
+  test("serves Administration and Partenaires to the authorized Clerk admin", async ({ browser }, testInfo) => {
     const context = await browser.newContext({ storageState: authFile });
     const page = await context.newPage();
 
@@ -819,10 +820,12 @@ test.describe("Dashboard Clerk persistence and responsive recipe", () => {
       await expect(page.locator("#main-content")).toContainText("Cockpit opérationnel");
       await expect(page.locator("#main-content")).toContainText("Administrateur");
       await expect(page.locator("[data-auth-gate-card]")).toHaveCount(0);
+      await assertWcag22Aa(page, testInfo, "authenticated admin cockpit");
 
       await openProtectedRoute(page, "/partners/dashboard");
       await expect(page.getByRole("heading", { name: "Gouvernance des partenariats" })).toBeVisible();
       await expect(page.locator("[data-partners-dashboard-access=denied]")).toHaveCount(0);
+      await assertWcag22Aa(page, testInfo, "authenticated partner administration dashboard");
     } finally {
       await context.close();
     }

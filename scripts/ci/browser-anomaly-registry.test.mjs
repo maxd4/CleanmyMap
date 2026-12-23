@@ -43,6 +43,16 @@ test("imports only diagnostics whose candidate commit and tree are attestable", 
   assert.equal(diagnosticToAnomalies({ ...diagnostic(), execution: { ...diagnostic().execution, attestable: false } }, "x", { repositoryRoot: root }).length, 0);
 });
 
+test("classifies confirmed axe WCAG 2.2 AA violations as accessibility anomalies", (t) => {
+  const { root, diagnostic } = fixture(t);
+  const [record] = diagnosticToAnomalies(diagnostic({
+    code: "ASSERTION_FAILURE",
+    detail: "AXE_WCAG22_AA_VIOLATION renderedState=public action form; rule=label; target=input[name=email]",
+  }), "artifacts/ci/playwright-diagnostics/proof.json", { repositoryRoot: root });
+  assert.equal(record.category, "accessibility");
+  assert.equal(record.domain, "accessibility");
+});
+
 test("classifies runner failures as infrastructure blockers without calling them product defects", (t) => {
   const { root, diagnostic } = fixture(t);
   const [record] = diagnosticToAnomalies(diagnostic({ phase: "runner", category: "infrastructure", scenario: "Playwright runner", file: "unknown" }), "compact.json", { repositoryRoot: root });

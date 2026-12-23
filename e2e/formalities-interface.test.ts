@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { assertWcag22Aa } from "./accessibility-axe";
 
 const VIEWPORTS = [320, 390, 768, 1024, 1440, 1920];
 
@@ -24,7 +25,7 @@ test.describe("formalités de préparation — surface publique", () => {
     }
   });
 
-  test("permet d'ouvrir les détails au clavier avec une divulgation native", async ({ page }) => {
+  test("permet d'ouvrir les détails au clavier avec une divulgation native", async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/actions/new?section=preparer");
     await dismissCookies(page);
@@ -36,5 +37,6 @@ test.describe("formalités de préparation — surface publique", () => {
     await page.keyboard.press("Enter");
     await expect(details.locator("xpath=..")).toHaveAttribute("open", "");
     await expect(page.getByLabel("Espace concerné")).toBeVisible();
+    await assertWcag22Aa(page, testInfo, "action preparation form with detailed qualification expanded");
   });
 });

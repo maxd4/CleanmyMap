@@ -69,6 +69,17 @@ PostgreSQL/RLS, concurrence, sécurité et SPOGOMI indépendantes de Playwright 
 réception runtime par fichier et la suspension V8, suivre
 [testing-quality-coverage.md](./testing-quality-coverage.md#corrections-runtime-apres-revue-de-commits) .
 
+Les parcours Playwright d'accessibilité utilisent `@axe-core/playwright` avec
+les règles axe étiquetées WCAG 2.2 AA et les niveaux A/AA antérieurs. Les
+scans s'exécutent après le rendu et les interactions du scénario (navigation,
+formulaire et divulgation, dialogue, carte et panneaux, administration
+authentifiée). Les violations axe échouent le scénario avec un marqueur reconnu
+par le registre navigateur existant; les résultats `incomplete` sont attachés
+pour revue humaine. Ces contrôles restent des tests E2E et sont donc
+`SUSPENDED / NOT_RUN` pendant la fenêtre en vigueur, sans autorisation explicite
+du propriétaire. Axe ne couvre pas tous les critères et ne démontre jamais à
+lui seul une conformité WCAG globale.
+
 Les statuts et la réutilisation des preuves suivent [AGENTS.md](../../AGENTS.md) R03 et
 [validation-execution-guardrails.md](./validation-execution-guardrails.md) . Un échec pertinent exige un
 diagnostic avant relance. Les preuves complémentaires indisponibles ne bloquent pas à elles seules la

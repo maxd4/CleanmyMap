@@ -141,6 +141,7 @@ function safeRelativePath(value) {
 
 function domainFor(category, file) {
   if (category === "infrastructure") return "browser-infrastructure";
+  if (category === "accessibility") return "accessibility";
   const base = (file ?? "").toLowerCase();
   if (base.includes("contrast") || base.includes("accessibility")) return "accessibility";
   if (base.includes("compat")) return "browser-compatibility";
@@ -149,6 +150,7 @@ function domainFor(category, file) {
 
 function classify(failure) {
   if (failure.phase === "runner" || failure.category === "infrastructure") return "infrastructure";
+  if (/AXE_WCAG22_AA_VIOLATION/i.test(`${failure.code ?? ""} ${failure.scenario ?? ""} ${failure.detail ?? ""}`)) return "accessibility";
   if (/security|csp|xss|csrf|permission|unauthori[sz]ed|forbidden/i.test(`${failure.scenario ?? ""} ${failure.detail ?? ""}`)) return "security";
   // A failed assertion in a browser test is a test anomaly until runtime causality is demonstrated.
   return "test";

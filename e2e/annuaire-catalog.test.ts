@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { assertWcag22Aa } from "./accessibility-axe";
 async function openCatalogue(page:import("@playwright/test").Page,width:number,height:number){
   await page.setViewportSize({width,height});
   await page.goto("/sections/annuaire");
@@ -11,7 +12,7 @@ async function openCatalogue(page:import("@playwright/test").Page,width:number,h
   }).toPass({ timeout: 10_000 });
   return page.getByTestId("annuaire-catalog");
 }
-test("desktop: one searchable catalogue, featured filter and canonical public profile",async({page})=>{
+test("desktop: one searchable catalogue, featured filter and canonical public profile",async({page}, testInfo)=>{
   const catalog=await openCatalogue(page,1440,900);
   await expect(catalog.getByRole("searchbox")).toBeVisible();
   await expect(catalog.locator("[data-catalog-key]").first()).toBeVisible();
@@ -25,6 +26,7 @@ test("desktop: one searchable catalogue, featured filter and canonical public pr
   await row.getByRole("button",{name:"Consulter la fiche"}).click();
   const dialog=page.getByRole("dialog");
   await expect(dialog).toContainText("Syctom");
+  await assertWcag22Aa(page, testInfo, "public directory profile dialog open");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await row.getByRole("button",{name:/Voir dans les services publics/}).click();

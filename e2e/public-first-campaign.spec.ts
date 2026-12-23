@@ -3,6 +3,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { buildActionDataContract } from "../apps/web/src/lib/actions/contracts/contract-model";
 import { dismissRejectedCookieBanner } from "./browser-validation-consent.mjs";
+import { assertWcag22Aa } from "./accessibility-axe";
 
 function parseCsvRecords(csv: string): string[][] {
   const records: string[][] = [];
@@ -143,12 +144,16 @@ async function stubPublicMapResponse(
 }
 
 test.describe("campaign 1 - public reading and late authentication", () => {
-  test("public map renders anonymously", async ({ page }) => {
+  test("public map renders anonymously", async ({ page }, testInfo) => {
     await page.goto("/actions/map", { waitUntil: "domcontentloaded" });
     await expect(page.getByText("Cartographie des actions", { exact: true })).toBeVisible();
+    await dismissCookies(page);
+    if (testInfo.project.name === "local public") {
+      await assertWcag22Aa(page, testInfo, "public map after initial render");
+    }
   });
 
-  test("public map contextual action link opens the canonical itinerary form", async ({ page }) => {
+  test("public map contextual action link opens the canonical itinerary form", async ({ page }, testInfo) => {
     await stubPublicMapResponse(page, buildPublicMapPayload([{
       id: "e2e-context-map-action",
       action_date: "2026-10-01",
@@ -168,6 +173,9 @@ test.describe("campaign 1 - public reading and late authentication", () => {
     await expect(marker).toBeVisible({ timeout: 30_000 });
     await marker.click({ force: true });
     await expect(page.getByRole("complementary", { name: "Détail de Quai de contexte, 75020 Paris" })).toBeVisible();
+    if (testInfo.project.name === "local public") {
+      await assertWcag22Aa(page, testInfo, "public map with selected-action detail panel open");
+    }
     const contextualLink = page.getByRole("link", { name: "Nouvelle action ici" });
     await expect(contextualLink).toHaveAttribute("href", "/actions/new?panel=itineraire&lat=48.8566&lng=2.3522");
     await contextualLink.click();
