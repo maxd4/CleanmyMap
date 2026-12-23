@@ -2,6 +2,22 @@ import { describe, expect, it } from "vitest";
 import { haversineDistanceKm, polylineDistanceKm } from "./geodesic-distance";
 
 describe("geodesic distance invariants", () => {
+  it("keeps antipodal and near-antipodal distances finite after floating-point rounding", () => {
+    const antipodes: Array<[[number, number], [number, number]]> = [
+      [[0, 0], [0, 180]],
+      [[0.015, 0], [-0.015, 180]],
+      [[0.015, 0], [-0.015, 179.999999999]],
+    ];
+
+    for (const [left, right] of antipodes) {
+      const forward = haversineDistanceKm(left, right);
+      const reverse = haversineDistanceKm(right, left);
+      expect(Number.isFinite(forward)).toBe(true);
+      expect(forward).toBeCloseTo(Math.PI * 6_371, 8);
+      expect(forward).toBeCloseTo(reverse, 10);
+    }
+  });
+
   it("is zero for an identical coordinate and symmetric for bounded coordinates", () => {
     const points: [number, number][] = [
       [0, 0],
@@ -46,6 +62,17 @@ describe("geodesic distance invariants", () => {
     expect(polylineDistanceKm(route)).toBeCloseTo(
       2 * haversineDistanceKm(origin, stop),
       10,
+    );
+  });
+
+  it("keeps polyline totals finite when a segment is antipodal", () => {
+    const route: [number, number][] = [[0, 0], [0.015, 0], [-0.015, 180]];
+    const total = polylineDistanceKm(route);
+
+    expect(Number.isFinite(total)).toBe(true);
+    expect(total).toBeCloseTo(
+      haversineDistanceKm(route[0], route[1]) + Math.PI * 6_371,
+      8,
     );
   });
 });

@@ -12,11 +12,12 @@ export function haversineDistanceKm(
 ): number {
   const latitudeDelta = toRadians(right[0] - left[0]);
   const longitudeDelta = toRadians(right[1] - left[1]);
-  const haversine =
+  const rawHaversine =
     Math.sin(latitudeDelta / 2) ** 2 +
     Math.cos(toRadians(left[0])) *
       Math.cos(toRadians(right[0])) *
       Math.sin(longitudeDelta / 2) ** 2;
+  const haversine = Math.min(1, Math.max(0, rawHaversine));
 
   return EARTH_RADIUS_KM * 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
 }
