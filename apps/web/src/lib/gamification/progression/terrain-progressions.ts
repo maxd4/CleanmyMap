@@ -22,7 +22,7 @@ export type TerrainProgressionId =
   | "exploration"
   | "clean_zones";
 
-export type TerrainProgressionEvent = {
+type TerrainProgressionEvent = {
   event_type: ProgressionEventType;
   status_phase: ProgressionStatusPhase;
   source_table: string;

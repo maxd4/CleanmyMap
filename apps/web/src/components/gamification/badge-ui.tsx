@@ -3,7 +3,7 @@ import { CmmBadge, type CmmBadgeTone } from "@/components/ui/cmm-badge";
 
 export type GamificationBadgeState = "vide" | "actif" | "debloque";
 
-export type GamificationBadgeMetric = {
+type GamificationBadgeMetric = {
   label: string;
   value: ReactNode;
   caption?: ReactNode;
