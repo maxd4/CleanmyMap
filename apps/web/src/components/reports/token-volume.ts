@@ -1,7 +1,7 @@
 import { splitFromPercentages, tokenCount } from "@/lib/environmental-impact-estimator/cleanmymap-token-split";
 
 export type TokenVolumeUnit = "TOKENS" | "THOUSANDS" | "MILLIONS" | "BILLIONS" | "PERCENT";
-export const TOKEN_VOLUME_SCALES: Readonly<Record<Exclude<TokenVolumeUnit, "PERCENT">, bigint>> = {
+const TOKEN_VOLUME_SCALES: Readonly<Record<Exclude<TokenVolumeUnit, "PERCENT">, bigint>> = {
   TOKENS: BigInt(1), THOUSANDS: BigInt(1_000), MILLIONS: BigInt(1_000_000), BILLIONS: BigInt(1_000_000_000),
 };
 

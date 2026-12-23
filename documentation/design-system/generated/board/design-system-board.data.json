@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-22T23:11:13.475Z",
+  "generatedAt": "2026-12-23T06:35:51.638Z",
   "stats": {
     "tokens": 8,
     "blocks": 5,
     "effects": 6,
     "ui": 17,
-    "hooks": 108,
+    "hooks": 107,
     "visibleBlockIds": [
       "home",
       "act",
@@ -121,13 +121,13 @@
     "provenance": {
       "verified": false,
       "measuredContent": "worktree",
-      "referenceGitSha": "f6fbe0fbe85afd72404b777a128e519c35eaddfb",
+      "referenceGitSha": "112f3ed9b67ba2ed9854eb8492299ad2f90c6455",
       "consumerGraph": {
         "report": "architecture-import-graph",
         "verified": false,
         "measuredSource": "filesystem",
         "gitSha": null,
-        "referenceGitSha": "f6fbe0fbe85afd72404b777a128e519c35eaddfb"
+        "referenceGitSha": "112f3ed9b67ba2ed9854eb8492299ad2f90c6455"
       }
     }
   },
@@ -1348,7 +1348,6 @@
         "apps/web/src/components/actions/action-attendance-registry-panel.tsx",
         "apps/web/src/components/actions/action-creation-legal-panel.tsx",
         "apps/web/src/components/actions/action-creation-shell-completion.tsx",
-        "apps/web/src/components/actions/action-creation-shell-workflow.tsx",
         "apps/web/src/components/actions/action-day-view.tsx",
         "apps/web/src/components/actions/action-declaration/action-declaration-form-content.tsx",
         "apps/web/src/components/actions/action-declaration/before/action-before-form-view.tsx",
@@ -3600,24 +3599,12 @@
         "useInfiniteBadgeController"
       ],
       "colocalized": true,
-      "consumers": [],
+      "consumers": [
+        "apps/web/src/components/gamification/infinite-badges/infinite-badge.tsx"
+      ],
       "tests": [
         "apps/web/src/components/gamification/infinite-badges/use-infinite-badge-controller.test.ts"
       ],
-      "surfaceBoundary": "web"
-    },
-    {
-      "path": "apps/web/src/components/gamification/use-gamification-badge-celebration.ts",
-      "hooks": [
-        "useGamificationBadgeCelebration",
-        "useStandardGamificationBadgeCelebration"
-      ],
-      "colocalized": true,
-      "consumers": [
-        "apps/web/src/components/gamification/action-balance-badge.tsx",
-        "apps/web/src/components/gamification/monthly-regularity-badge.tsx"
-      ],
-      "tests": [],
       "surfaceBoundary": "web"
     },
     {
@@ -4059,7 +4046,6 @@
       "colocalized": true,
       "consumers": [
         "apps/web/src/components/actions/action-creation-shell-sections.tsx",
-        "apps/web/src/components/actions/action-creation-shell-workflow.tsx",
         "apps/web/src/components/sections/rubriques/route/route-section.tsx"
       ],
       "tests": [

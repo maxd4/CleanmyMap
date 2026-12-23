@@ -200,7 +200,7 @@ nouvelle variante de `PageHeader`.
 | pages docs générées | Titres du HTML Markdown et de son viewer, produits depuis le contenu documentaire | `app/docs/[...segments]/route-markdown.ts`, `route-viewer.ts` |
 | impression Brigade Verte | Titres dédiés au document imprimable | `app/(app)/prints/brigade-verte/page.tsx` |
 | fiche imprimable des formalités | Titre de document imprimé, distinct du chrome de route | `components/actions/action-formalities-print-sheet.tsx` |
-| étapes de création d'action | Titres d'étapes et d'état de fin à l'intérieur d'un flow | `components/actions/action-creation-shell-completion.tsx`, `action-creation-shell-workflow.tsx` |
+| étapes de création d'action | Titres d'étapes et d'état de fin à l'intérieur d'un flow | `components/actions/action-creation-shell-completion.tsx` |
 | état du formulaire de déclaration | Message de statut remplaçant le formulaire, pas un titre de route | `components/actions/action-declaration/before/form-status-views.tsx` |
 | rendu PDF et rapports exportés | Titres du document généré hors DOM de page interactive | `components/reports/web-document/report-cover-sections.tsx`, `components/sections/rubriques/route/route-pdf-export.ts`, `lib/pdf-export/` |
 | refus d'accès partenaire | Titre local à l'état d'accès refusé de la route partenaires | `app/(app)/partners/dashboard/page.tsx` |

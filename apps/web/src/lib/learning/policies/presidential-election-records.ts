@@ -243,7 +243,7 @@ const electionOutcome: Record<PresidentialElectionYear, Pick<PresidentialElectio
   },
 };
 
-export const election = (year: PresidentialElectionYear): PresidentialElectionRecord => ({
+const election = (year: PresidentialElectionYear): PresidentialElectionRecord => ({
   year,
   label: localized(`Présidentielle ${year}`, `${year} presidential election`),
   candidateListStatus: year === 2027 ? "not_published" : "official_list",

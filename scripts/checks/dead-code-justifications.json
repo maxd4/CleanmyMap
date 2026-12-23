@@ -30,20 +30,6 @@
       "reviewedRef": "4114b2d0313f9986825b0f00a8c8db24f272b5dc"
     },
     {
-      "id": "3b578f63fba8f704d44ca5ff",
-      "classification": "KEEP_JUSTIFIED",
-      "reason": "capacité sécurité/opérationnelle — ce script est l’outil opérateur borné qui répare les métadonnées routeStyle du contrat Action ; il reste dry-run par défaut et n’écrit qu’avec --apply.",
-      "evidence": "apps/web/scripts/backfill-route-style.mjs:parseArgs, BATCH_SIZE et update ; apps/web/src/lib/actions/metadata.ts:routeStyle ; apps/web/src/lib/actions/operational-context.ts:normalizeOperationalRouteStyle",
-      "reviewedRef": "4114b2d0313f9986825b0f00a8c8db24f272b5dc"
-    },
-    {
-      "id": "5a6d0e152f30f8e6a58910ee",
-      "classification": "KEEP_JUSTIFIED",
-      "reason": "capacité sécurité/opérationnelle — l’opérateur peut exécuter ce contrôle manuel sans écriture pour vérifier les frontières d’accès des endpoints sensibles ; le script porte lui-même le contrat de statuts attendus.",
-      "evidence": "apps/web/scripts/smoke-tests.mjs:ENDPOINTS_TO_CHECK et fetch GET sans token ; documentation/operations/runbook-deploiement.md:smoke ciblé ; apps/web/src/app/api/analytics/funnel/route.ts et apps/web/src/app/api/reports/elus-dossier/route.ts",
-      "reviewedRef": "4114b2d0313f9986825b0f00a8c8db24f272b5dc"
-    },
-    {
       "id": "e8298d6b55a00139f2d3dc3a",
       "classification": "KEEP_JUSTIFIED",
       "reason": "contrat public CURRENT — le Report Model est la façade publique documentée du module et ses types doivent rester importables depuis report-model.",

@@ -31,7 +31,7 @@ type Report = z.infer<typeof report>;
 function display(n: number | null | undefined, locale: "fr" | "en") {
   return n == null ? "NA" : new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "en-GB", { maximumFractionDigits: 2 }).format(n);
 }
-export function EnvironmentalReportSummary({ row, locale }: { row: Report; locale: "fr" | "en" }) {
+function EnvironmentalReportSummary({ row, locale }: { row: Report; locale: "fr" | "en" }) {
   const fr = locale === "fr"; const a = row.aggregate; const p = row.progress;
   if (a.source === "organization_impact") return <article className="space-y-2 border rounded p-3">
     <h3 className="font-semibold">{row.title} · v{row.version}</h3>

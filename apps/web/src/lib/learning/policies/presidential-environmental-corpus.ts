@@ -12,7 +12,7 @@ export type {
   PresidentialEnvironmentalClassification, PresidentialEnvironmentalDomain, PresidentialEnvironmentalDomainAssessment,
   PresidentialEnvironmentalAssessment, PresidentialCommitmentOutcome, PresidentialFinancialEstimateMethod,
   PresidentialFinancialRecord, PresidentialCandidateRecord, PresidentialElectionRecord, PresidentialEnvironmentalCommitment,
-  PresidentialEnvironmentalCorpus, PresidentialPublicCandidate, PresidentialPublicCommitment, PresidentialPublicArchive,
+  PresidentialPublicCandidate, PresidentialPublicCommitment, PresidentialPublicArchive,
 } from "./presidential-environmental-types";
 
 export const PRESIDENTIAL_ENVIRONMENTAL_DOMAINS: import("./presidential-environmental-types").PresidentialEnvironmentalDomain[] = ["climate", "biodiversity", "water", "pollution", "resources", "waste"];

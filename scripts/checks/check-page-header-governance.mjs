@@ -24,7 +24,6 @@ const rawH1Allowlist = new Map([
   ["apps/web/src/app/docs/[...segments]/route-viewer.ts", "generated documentation viewer renderer"],
   ["apps/web/src/app/(app)/prints/brigade-verte/page.tsx", "print-only brigade verte document"],
   ["apps/web/src/components/actions/action-creation-shell-completion.tsx", "action creation completion flow"],
-  ["apps/web/src/components/actions/action-creation-shell-workflow.tsx", "action creation workflow step"],
   ["apps/web/src/components/actions/action-declaration/before/form-status-views.tsx", "declaration form status state"],
   ["apps/web/src/components/actions/action-formalities-print-sheet.tsx", "print-only action formalities sheet"],
   ["apps/web/src/components/reports/web-document/report-cover-sections.tsx", "PDF/export cover section"],

@@ -87,7 +87,7 @@ function ImportCalculation({ isFrench, required, children }: { isFrench: boolean
     {calculated && (workspace ? <details className="text-sm"><summary className="cursor-pointer">{isFrench ? "Détails scientifiques" : "Scientific details"}</summary>{children}</details> : children)}
   </div>;
 }
-export function ProviderPreview({ rows, isFrench, requireCalculation = false }: { rows: readonly PersonalAiImportRow[]; isFrench: boolean; requireCalculation?: boolean }) {
+function ProviderPreview({ rows, isFrench, requireCalculation = false }: { rows: readonly PersonalAiImportRow[]; isFrench: boolean; requireCalculation?: boolean }) {
   const fr = isFrench;
   const [cloudConfirmed, setCloudConfirmed] = useState(false);
   const workspace = useAiEstimatorWorkspace();

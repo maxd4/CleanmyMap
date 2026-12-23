@@ -8,16 +8,6 @@ import {
   computeOrganisationProgress,
   ORGANISATION_GEM_CONFIG,
 } from "../progression/gem-progression";
-type ExplorerBadgeTier = "wood" | "bronze" | "silver" | "gold" | "diamond" | "cosmic";
-
-type ExplorerBadgeRank = {
-  grade: string;
-  subGrade: string;
-  tier: ExplorerBadgeTier;
-  icon: string;
-  title: string;
-};
-
 export type GamificationBadgeEntry = {
   id: string;
   definitionId: string;
@@ -377,42 +367,4 @@ function getHighestExplorerTier(currentPlaces: number) {
   }
 
   return highestTierReached;
-}
-
-function explorerBadgeTier(minimum: number): ExplorerBadgeTier {
-  if (minimum >= 35) return "cosmic";
-  if (minimum >= 20) return "diamond";
-  if (minimum >= 8) return "gold";
-  if (minimum >= 3) return "bronze";
-  return "wood";
-}
-
-/** The profile card uses the same explorer tiers as the badge-list surface. */
-export function computeExplorerBadgeRank(currentPlaces: number): ExplorerBadgeRank {
-  const tier = getHighestExplorerTier(currentPlaces);
-  return {
-    grade: tier.title,
-    subGrade: "",
-    tier: explorerBadgeTier(tier.min),
-    icon: tier.icon,
-    title: tier.title,
-  };
-}
-
-export function computeExplorerProgression(currentPlaces: number) {
-  const current = Math.max(0, Math.trunc(currentPlaces));
-  const currentTier = getHighestExplorerTier(current);
-  const nextTier = EXPLORER_TIERS.find((tier) => tier.min > currentTier.min) ?? null;
-  const progressStart = currentTier.min;
-  const progressEnd = nextTier?.min ?? progressStart + 5;
-  const progressSpan = Math.max(1, progressEnd - progressStart);
-
-  return {
-    current,
-    currentTier,
-    nextTier,
-    progressPercent: Math.round(
-      (Math.max(0, Math.min(current - progressStart, progressSpan)) / progressSpan) * 100,
-    ),
-  };
 }

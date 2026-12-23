@@ -109,17 +109,6 @@
       "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
     },
     {
-      "id": "d09b621c995a336562cc78a1",
-      "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/actions/action-creation-shell-workflow.tsx|apps/web/src/lib/auth/use-effective-auth-state.tsx|runtime|runtime",
-      "rule": "UI_TO_INFRASTRUCTURE",
-      "from": "apps/web/src/components/actions/action-creation-shell-workflow.tsx",
-      "to": "apps/web/src/lib/auth/use-effective-auth-state.tsx",
-      "kind": "runtime",
-      "sourceKind": "runtime",
-      "reason": "Présent dans le graphe du worktree observé après l’avance concurrente de main ; les changements préexistants restent hors du lot.",
-      "reviewedRef": "ccf2167fae29921908394e77b30c9868a44b9187"
-    },
-    {
       "id": "3fd04c4f282ca966dc2ff0d1",
       "signature": "UI_TO_INFRASTRUCTURE|apps/web/src/components/actions/action-creation-shell.tsx|apps/web/src/lib/auth/effective-auth-contract.ts|runtime|runtime",
       "rule": "UI_TO_INFRASTRUCTURE",

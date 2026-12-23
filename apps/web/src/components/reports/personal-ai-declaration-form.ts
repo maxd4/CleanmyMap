@@ -106,7 +106,7 @@ export function previewDraft(form: FormState, percentages: TokenPercentages, ass
   return { declaration: normalizePersonalAiDeclaration(toDraft(form, percentages, assumptions, entry)), complete: true };
 }
 
-export function utcDay(offsetDays: number): string {
+function utcDay(offsetDays: number): string {
   const date = new Date();
   date.setUTCDate(date.getUTCDate() + offsetDays);
   return date.toISOString().slice(0, 10);
@@ -130,7 +130,7 @@ export function nullableNumber(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
-export function allocationNumber(raw: string): number | null {
+function allocationNumber(raw: string): number | null {
   if (!raw.trim()) return null;
   if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(raw.trim())) throw new Error("Valeur de ventilation invalide.");
   return Number(raw.trim().replace(",", "."));

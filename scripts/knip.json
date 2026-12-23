@@ -73,7 +73,7 @@
         "scripts/security/semgrep/fixtures/**",
         "scripts/checks/fixtures/architecture-import-boundary/**"
       ],
-      "ignoreBinaries": ["pwsh", "taskkill.exe"],
+      "ignoreBinaries": ["pwsh", "taskkill.exe", "mkfifo"],
       "ignoreDependencies": ["next", "image-size", "jscpd", "stream-json", "deepmerge"]
     },
     "apps/web": {

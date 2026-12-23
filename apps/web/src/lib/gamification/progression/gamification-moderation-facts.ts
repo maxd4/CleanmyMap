@@ -77,7 +77,7 @@ function buildModerationOneShotFacts(
   return facts;
 }
 
-export function buildModerationFacts(
+function buildModerationFacts(
   userId: string,
   cases: Awaited<ReturnType<typeof loadResolvedModerationCasesForUser>>,
 ): GamificationSourceFact[] {
