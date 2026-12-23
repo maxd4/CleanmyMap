@@ -491,6 +491,12 @@ gates de publication sur la seule base de son existence.
 Le contrôle `npm run audit:vercel -- k6-uptime` complète ces mesures navigateur par une observation
 HTTP bornée de `GET /api/uptime`. Il envoie 20 requêtes avec un seul VU, une
 durée maximale de 30 secondes et un timeout de requête de 5 secondes. Le
+scénario fixe `gracefulStop` à `0s`, donc n'ajoute pas la période d'arrêt
+gracieux par défaut après `maxDuration`. Il désactive aussi le suivi des
+redirections (`redirects: 0`) : une réponse 3xx échoue au contrôle HTTP 200
+sans provoquer de requête vers une autre origine. La vérification loopback
+réelle reste `NOT_RUN` si k6 n'est pas installé localement.
+Le
 runner n'accepte qu'une origine HTTP `localhost`, `127.0.0.1` ou `[::1]`, sans
 chemin, identifiants ni paramètres ; l'opt-in `CMM_K6_LOCAL_RUN=1` est
 obligatoire. Il lance uniquement `k6 run` sur le script versionné, sans shell,

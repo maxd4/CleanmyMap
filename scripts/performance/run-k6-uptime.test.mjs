@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { runK6Uptime, validateK6Target } from "./run-k6-uptime.mjs";
+
+const scenarioSource = readFileSync(fileURLToPath(new URL("./k6-uptime.js", import.meta.url)), "utf8");
 
 test("k6 target requires explicit local authorization and accepts localhost origins only", () => {
   assert.equal(validateK6Target({ baseUrl: "http://localhost:3000", localRunConfirmed: "1" }), "http://localhost:3000");
@@ -46,4 +50,11 @@ test("runner invokes only fixed local k6 script arguments without shell", () => 
   assert.equal(invocation[2].shell, false);
   assert.equal(invocation[2].env.CMM_K6_BASE_URL, "http://localhost:3000");
   assert.equal(invocation[2].env.HTTP_PROXY, undefined);
+});
+
+test("the uptime scenario never follows redirects and has no graceful-stop extension", () => {
+  assert.match(scenarioSource, /maxDuration:\s*["']30s["']/u);
+  assert.match(scenarioSource, /gracefulStop:\s*["']0s["']/u);
+  assert.match(scenarioSource, /http\.get\([\s\S]*?redirects:\s*0/u);
+  assert.match(scenarioSource, /"uptime responds 200":\s*\(res\)\s*=>\s*res\.status\s*===\s*200/u);
 });

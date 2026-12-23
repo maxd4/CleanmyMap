@@ -12,6 +12,7 @@ export const options = {
       vus: 1,
       iterations: 20,
       maxDuration: "30s",
+      gracefulStop: "0s",
     },
   },
   thresholds: {
@@ -24,6 +25,7 @@ export default function () {
   const response = http.get(`${origin}/api/uptime`, {
     tags: { name: "GET /api/uptime" },
     timeout: "5s",
+    redirects: 0,
   });
   let payload;
   try {
