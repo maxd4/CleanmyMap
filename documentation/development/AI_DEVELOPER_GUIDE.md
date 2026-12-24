@@ -191,7 +191,7 @@ et ne prouve pas l'exhaustivité des consommateurs.
 | storage | [Dossier](../../apps/web/src/lib/storage/) | Contrats de stockage client/serveur |
 | time | [Dossier](../../apps/web/src/lib/time/) | Conversions UTC / `Europe/Paris` et fuseaux IANA |
 | waste | [Dossier](../../apps/web/src/lib/waste/) | Référentiel des catégories et facteurs de déchets |
-| maps | [Dossier](../../apps/web/src/lib/maps/) | Utilitaires cartographiques Leaflet et tuiles |
+| maps | [Dossier](../../apps/web/src/components/maps/) | Utilitaires cartographiques Leaflet et tuiles |
 | pdf-export | [Dossier](../../apps/web/src/lib/pdf-export/) | Génération PDF bas niveau (`simple-pdf.ts`) consommée par `reports/` |
 | admin | [Dossier](../../apps/web/src/lib/admin/) | [README local](../../apps/web/src/lib/admin/README.md) (modération, creator-inbox, audit) |
 | account | [Dossier](../../apps/web/src/lib/account/) | Profils, rôles actifs, preuves d'engagement et suppression de compte |

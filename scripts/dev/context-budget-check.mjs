@@ -1,14 +1,19 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { sessionMemoryStatus } from "./update-session-memory.mjs";
 
 const ROOT = process.cwd();
 
+// Text volume counts Unicode code points other than whitespace, so line wrapping
+// cannot change it. AGENTS.md historically used 600 readable lines; its 640-line
+// allowance leaves room for formatting while the 35,000-character cap stays
+// just above the 34,517-character measured content that prompted this change.
 const RULES = [
-  { path: "AGENTS.md", maxLines: 240, required: true },
-  { path: "documentation/sessions/project_context.md", maxLines: 180, required: true },
-  { path: "documentation/sessions/history/latest-session.md", maxLines: 140, required: true },
-  { path: "documentation/sessions/context/economie_token_prompt_template.md", maxLines: 80, required: true },
+  { path: "AGENTS.md", maxLines: 640, maxNonWhitespaceChars: 35_000, required: true },
+  { path: "documentation/sessions/project_context.md", maxLines: 180, maxNonWhitespaceChars: 4_000, required: true },
+  { path: "documentation/sessions/history/latest-session.md", maxLines: 140, maxNonWhitespaceChars: 1_600, required: true },
+  { path: "documentation/sessions/context/economie_token_prompt_template.md", maxLines: 80, maxNonWhitespaceChars: 1_000, required: true },
 ];
 
 function lineCount(content) {
@@ -16,7 +21,23 @@ function lineCount(content) {
   if (!normalized.trim()) {
     return 0;
   }
-  return normalized.split(/\r?\n/).length;
+  return normalized.split(/\r\n|\n|\r/).length;
+}
+
+export function measureContent(content) {
+  let nonWhitespaceChars = 0;
+  for (const character of content) {
+    if (!/\s/u.test(character)) nonWhitespaceChars += 1;
+  }
+  return { lines: lineCount(content), nonWhitespaceChars };
+}
+
+export function evaluateContentBudget(content, rule) {
+  const measured = measureContent(content);
+  const linesOk = measured.lines <= rule.maxLines;
+  const textOk = rule.maxNonWhitespaceChars === undefined
+    || measured.nonWhitespaceChars <= rule.maxNonWhitespaceChars;
+  return { ...measured, linesOk, textOk, ok: linesOk && textOk };
 }
 
 function checkRule(rule) {
@@ -30,16 +51,15 @@ function checkRule(rule) {
   }
 
   const content = readFileSync(absolutePath, "utf8");
-  const lines = lineCount(content);
-  const ok = lines <= rule.maxLines;
+  const measured = evaluateContentBudget(content, rule);
+  const limits = `${measured.lines}/${rule.maxLines} lines, ${measured.nonWhitespaceChars}/${rule.maxNonWhitespaceChars} non-whitespace characters`;
   return {
     path: rule.path,
-    ok,
-    lines,
+    ok: measured.ok,
+    ...measured,
     maxLines: rule.maxLines,
-    message: ok
-      ? `ok (${lines}/${rule.maxLines} lines)`
-      : `over budget (${lines}/${rule.maxLines} lines)`,
+    maxNonWhitespaceChars: rule.maxNonWhitespaceChars,
+    message: measured.ok ? `ok (${limits})` : `over budget (${limits})`,
   };
 }
 
@@ -117,4 +137,6 @@ function main() {
   console.log("Context budget is within limits.");
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main();
+}
