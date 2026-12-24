@@ -188,6 +188,22 @@ test("reports repeated copy, generic caveats and secondary density without count
   assert.ok(component.metrics.secondaryToStructuredRatio >= 3);
 });
 
+test("counts visible field labels and option labels as structured interface text", () => {
+  const report = analyze({
+    "apps/web/src/app/actions/filter/page.tsx": `export function FilterForm(){ return <main>
+      <label htmlFor="date">Date de collecte</label><CmmField label="Équipe organisatrice" id="team" />
+      <select aria-label="Type de matériel"><option>Gants</option><option>Sacs de collecte</option></select>
+      <p>Choisissez les informations à afficher pour cette collecte.</p>
+      <p>Le résultat peut être modifié avant de lancer une recherche parmi les actions.</p>
+      <button>Rechercher</button>
+    </main>; }`,
+  });
+  const component = report.files[0].components[0];
+  assert.ok(component.metrics.structuredControlCharacters >= 50);
+  assert.ok(component.metrics.secondaryToStructuredRatio < 3);
+  assert.equal(component.signals.some((signal) => signal.code === "SECONDARY_TEXT_DENSITY"), false);
+});
+
 test("does not flag repeated generic caveats on methodological surfaces", () => {
   const report = analyze({
     "apps/web/src/app/methodologie/page.tsx": `export function Method(){ return <main>

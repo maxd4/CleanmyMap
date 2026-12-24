@@ -24,6 +24,7 @@ const STATIC_TEXT_ATTRIBUTES = new Set([
 ]);
 const FIELD_HELP_ATTRIBUTES = new Set(["helperText", "hint"]);
 const STRUCTURED_TEXT_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
+const STRUCTURED_CONTROL_TAGS = new Set(["label", "legend", "option", "summary", "th"]);
 const ACTION_TAGS = new Set(["button", "CmmButton", "Button"]);
 const TEXT_BLOCK_TAGS = new Set(["p", "blockquote", "li"]);
 const SAFETY_OR_ACCESSIBILITY_TEXT = /\b(sécurit\w*|danger\w*|urgence|avertissement|obligatoire|consentement|mineur\w*|donnée\w* personnelle\w*|mot de passe|accessibilit\w*|erreur|attention)\b/i;
@@ -293,9 +294,11 @@ function collectComponentEvidence(component, sourceFile, filePath) {
   const reviewableRecords = staticRecords.filter((record) => !record.protected);
   const reviewableChars = reviewableRecords.reduce((sum, record) => sum + record.text.length, 0);
   const titleChars = reviewableRecords.filter((record) => record.tags.some((tag) => STRUCTURED_TEXT_TAGS.has(tag))).reduce((sum, record) => sum + record.text.length, 0);
+  const structuredControlChars = reviewableRecords.filter((record) => record.zone === "label"
+    || record.tags.some((tag) => STRUCTURED_CONTROL_TAGS.has(tag))).reduce((sum, record) => sum + record.text.length, 0);
   const actionChars = reviewableRecords.filter((record) => record.tags.some((tag) => ACTION_TAGS.has(tag) || tag === "button")).reduce((sum, record) => sum + record.text.length, 0);
   const dataChars = reviewableRecords.filter((record) => record.tags.some((tag) => ["output", "data", "meter", "progress"].includes(tag))).reduce((sum, record) => sum + record.text.length, 0);
-  const structuredChars = titleChars + actionChars + dataChars;
+  const structuredChars = titleChars + structuredControlChars + actionChars + dataChars;
   const secondaryChars = Math.max(0, reviewableChars - structuredChars);
   const secondaryRatio = structuredChars > 0 ? Number((secondaryChars / structuredChars).toFixed(2)) : null;
   const line = (position) => sourceFile.getLineAndCharacterOfPosition(position).line + 1;
@@ -328,6 +331,7 @@ function collectComponentEvidence(component, sourceFile, filePath) {
       staticTextBlocks: staticRecords.length,
       byZone: Object.fromEntries([...new Set(staticRecords.map((record) => record.zone))].sort().map((zone) => [zone, { blocks: staticRecords.filter((record) => record.zone === zone).length, characters: staticRecords.filter((record) => record.zone === zone).reduce((sum, record) => sum + record.text.length, 0) }])),
       titleCharacters: titleChars,
+      structuredControlCharacters: structuredControlChars,
       dataCharacters: dataChars,
       actionCharacters: actionChars,
       secondaryCharacters: secondaryChars,
