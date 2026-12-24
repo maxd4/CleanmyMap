@@ -16,13 +16,14 @@ export function packageManagerInvocation({
   if (executable.toLowerCase() !== expectedWrapper) return { executable, prefixArgs: [] };
 
   const cliName = name === "npm" ? "npm-cli.js" : "npx-cli.js";
+  const pathApi = path.win32;
   if (typeof packageManagerCliPath === "string" && packageManagerCliPath) {
     return {
       executable: nodeExecutable,
-      prefixArgs: [name === "npm" ? packageManagerCliPath : path.join(path.dirname(packageManagerCliPath), cliName)],
+      prefixArgs: [name === "npm" ? packageManagerCliPath : pathApi.join(pathApi.dirname(packageManagerCliPath), cliName)],
     };
   }
-  const cliPath = path.join(path.dirname(nodeExecutable), "node_modules", "npm", "bin", cliName);
+  const cliPath = pathApi.join(pathApi.dirname(nodeExecutable), "node_modules", "npm", "bin", cliName);
   if (!fileExists(cliPath)) throw new Error(`PACKAGE_MANAGER_CLI_UNAVAILABLE: ${name} requires ${cliName} on Windows.`);
   return { executable: nodeExecutable, prefixArgs: [cliPath] };
 }

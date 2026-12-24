@@ -6,13 +6,15 @@ import { pythonCoverageCommands, resolvePythonExecutable, runPythonCoverage } fr
 
 const root = path.resolve(import.meta.dirname, "../..");
 
-test("Python coverage prefers the declared Windows virtual environment", () => {
+test("Python coverage prefers the declared Windows virtual environment on every host", () => {
+  const windowsRoot = path.win32.resolve("C:\\repo");
   const executable = resolvePythonExecutable({
     platform: "win32",
-    root,
-    fileExists: (candidate) => candidate.endsWith(path.join(".venv", "Scripts", "python.exe")),
+    root: windowsRoot,
+    fileExists: (candidate) => candidate.endsWith(path.win32.join(".venv", "Scripts", "python.exe")),
+    spawn: () => ({ status: 0, stdout: JSON.stringify({ executable: "C:\\repo\\maintenance\\python\\.venv\\Scripts\\python.exe", version: [3, 14, 3] }) }),
   });
-  assert.equal(executable, path.join(root, "maintenance", "python", ".venv", "Scripts", "python.exe"));
+  assert.equal(executable, path.win32.join(windowsRoot, "maintenance", "python", ".venv", "Scripts", "python.exe"));
 });
 
 test("Python coverage prefers the declared POSIX virtual environment", () => {
@@ -27,7 +29,12 @@ test("Python coverage prefers the declared POSIX virtual environment", () => {
 });
 
 test("Python coverage rejects unsupported fallback interpreters when no local environment exists", () => {
-  assert.throws(() => resolvePythonExecutable({ platform: "linux", root, fileExists: () => false }), /PYTHON_EXECUTABLE_UNAVAILABLE/);
+  assert.throws(() => resolvePythonExecutable({
+    platform: "linux",
+    root,
+    fileExists: () => false,
+    spawn: () => ({ status: null, error: Object.assign(new Error("not found"), { code: "ENOENT" }) }),
+  }), /PYTHON_EXECUTABLE_UNAVAILABLE/);
 });
 
 test("Python coverage delegates to the locked coverage and pytest modules", () => {
