@@ -24,6 +24,7 @@ export const DOCUMENTATION_THRESHOLDS = Object.freeze({
 });
 
 const LIFECYCLE_STATUSES = Object.freeze(["CURRENT", "PLAN", "AUDIT", "HISTORY", "SNAPSHOT", "ADR", "GENERATED"]);
+const PRESERVED_HISTORICAL_LINK_STATUSES = new Set(["AUDIT", "HISTORY", "SNAPSHOT", "ADR", "GENERATED"]);
 const FENCE_PATTERN = /^[ \t]{0,3}(`{3,}|~{3,})/;
 const ATX_HEADING_PATTERN = /^[ \t]{0,3}(#{1,6})(?:[ \t]+|$)(.*)$/;
 const SETEXT_HEADING_PATTERN = /^[ \t]{0,3}(=+|-+)[ \t]*$/;
@@ -429,7 +430,8 @@ function inspectLinks(file, lines, files, headingsByFile) {
   const applicationRoutes = buildApplicationRouteIndex(files);
   const lifecycle = documentLifecycle(file, lines).statuses;
   const isVendoredDocument = /(?:^|\/)(?:vendor|third-party|third_party)(?:\/|$)/i.test(normalizePath(file));
-  const isPreservedHistoricalDocument = lifecycle.some((status) => ["AUDIT", "HISTORY", "SNAPSHOT", "ADR", "GENERATED"].includes(status));
+  const isPreservedHistoricalDocument = lifecycle.length > 0
+    && lifecycle.every((status) => PRESERVED_HISTORICAL_LINK_STATUSES.has(status));
   const preservedProvenance = isVendoredDocument ? "vendor" : isPreservedHistoricalDocument ? "historical" : null;
   const preserveInvalidReference = (link, resolvedPath) => {
     if (!preservedProvenance) return false;

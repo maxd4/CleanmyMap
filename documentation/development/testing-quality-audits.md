@@ -960,9 +960,13 @@ ligne. Les références manquantes de documents explicitement historiques
 (`AUDIT`, `HISTORY`, `SNAPSHOT`, `ADR`, `GENERATED`) et des documents vendor ou
 tiers restent visibles comme références non vérifiables avec leur provenance ;
 elles ne demandent ni modification d'une preuve historique ni édition d'une
-source tierce. Un document candidat n'est pas exempté : ses références vers le
-checkout canonique doivent résoudre et restent des findings tant que leur cible
-est absente.
+source tierce. La préservation historique s'applique uniquement si tous les
+statuts de cycle de vie établis pour le document sont historiques. Un document
+qui combine `CURRENT` ou `PLAN` avec un statut historique conserve ses liens
+cassés comme findings contrôlables. Un document vendor ou tiers reste préservé
+indépendamment de ses statuts. Un document candidat n'est pas exempté : ses
+références vers le checkout canonique doivent résoudre et restent des findings
+tant que leur cible est absente.
 
 `DOCUMENTED` exige une attribution exacte au chemin du fichier source ou à un
 symbole non ambigu, une preuve runtime `CURRENT` lorsque le contrat dépend de

@@ -92,6 +92,31 @@ test("preserves missing references in vendored and explicitly historical documen
   assert.equal(documents["documentation/current.md"].internalLinks.invalid[0].reason, "TARGET_NOT_FOUND");
 });
 
+test("keeps broken links actionable for mixed lifecycle statuses while preserving clear history and vendor references", () => {
+  const report = run({
+    "documentation/targets/valid.md": "# Cible valide\n",
+    "documentation/current.md": "Statut : CURRENT\n\n[Valide](./targets/valid.md#cible-valide)\n[Cassé](./targets/missing-current.md)\n",
+    "documentation/history.md": "Statut : HISTORY\n\n[Valide](./targets/valid.md#cible-valide)\n[Cassé](./targets/missing-history.md)\n",
+    "documentation/current-plan.md": "Statut : CURRENT / PLAN\n\n[Valide](./targets/valid.md#cible-valide)\n[Cassé](./targets/missing-plan.md)\n",
+    "documentation/current-audit.md": "Statut : CURRENT / AUDIT\n\n[Valide](./targets/valid.md#cible-valide)\n[Cassé](./targets/missing-audit.md)\n",
+    "vendor/pkg/README.md": "Statut : CURRENT\n\n[Valide](./upstream.md#upstream)\n[Cassé](./missing-vendor.md)\n",
+    "vendor/pkg/upstream.md": "# Upstream\n",
+  });
+  const documents = Object.fromEntries(report.documents.map((document) => [document.path, document]));
+
+  for (const file of ["documentation/current.md", "documentation/current-plan.md", "documentation/current-audit.md"]) {
+    assert.equal(documents[file].internalLinks.count, 2);
+    assert.deepEqual(documents[file].internalLinks.invalid.map((link) => link.reason), ["TARGET_NOT_FOUND"]);
+    assert.equal(documents[file].internalLinks.unverified.length, 0);
+  }
+  assert.deepEqual(documents["documentation/history.md"].internalLinks.invalid, []);
+  assert.equal(documents["documentation/history.md"].internalLinks.unverified.length, 1);
+  assert.equal(documents["documentation/history.md"].internalLinks.unverified[0].reason, "PRESERVED_HISTORICAL_REFERENCE");
+  assert.deepEqual(documents["vendor/pkg/README.md"].internalLinks.invalid, []);
+  assert.equal(documents["vendor/pkg/README.md"].internalLinks.unverified.length, 1);
+  assert.equal(documents["vendor/pkg/README.md"].internalLinks.unverified[0].reason, "VENDORED_REFERENCE_NOT_MAINTAINED");
+});
+
 test("distinguishes navigable long documents from long unstructured sections without changing thresholds", () => {
   const linesPerSection = 100;
   const structured = ["# Guide"];
