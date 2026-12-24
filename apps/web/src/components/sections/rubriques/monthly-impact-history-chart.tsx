@@ -220,8 +220,7 @@ export function MonthlyImpactHistoryChart({
             Courbe de pollution et impact IA de développement
           </h2>
           <p className="max-w-3xl text-sm leading-relaxed text-slate-600">
-            La courbe pleine suit l&apos;historique mensuel réellement enregistré dans la table Supabase
-            <span className="font-semibold text-slate-800"> environmental_impact_snapshots</span>.
+            La courbe pleine suit l&apos;historique mensuel réellement enregistré.
             Aucune courbe IA mensuelle n&apos;est reconstruite : l&apos;usage exact ChatGPT hors Codex est
             NA et le modèle central n&apos;est pas réparti par mois sans mesure dédiée.
           </p>

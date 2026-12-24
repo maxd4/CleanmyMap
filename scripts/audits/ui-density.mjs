@@ -34,7 +34,7 @@ const CAVEAT_PATTERNS = Object.freeze([
   ["TECHNICAL_EXPLANATION", /\b(?:cela fonctionne grâce à|cette donnée est enregistrée dans|le système utilise)\b/gi],
 ]);
 function countInternalTerms(text) {
-  return (String(text ?? "").match(/\b(?:API|AuthN|AuthZ|backend|endpoint|persistance|provenance|projection|RPC|JWT|JSON|schema|contrat technique|hypothèse technique)\b/gi) ?? []).length;
+  return (String(text ?? "").match(/(?<!OpenAI\s)\bAPI\b|\b(?:AuthN|AuthZ|backend|endpoint|persistance|provenance|projection|RPC|JWT|JSON|schema|contrat technique|hypothèse technique)\b/gi) ?? []).length;
 }
 
 function normalizedWhitespace(value) {

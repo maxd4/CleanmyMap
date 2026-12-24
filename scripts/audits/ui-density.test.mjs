@@ -84,6 +84,16 @@ test("ranks long copy, extensive field help, technical terms and explanations be
   assert.equal(report.blocking, false);
 });
 
+test("does not classify the public OpenAI API product name as internal jargon", () => {
+  const report = analyze({
+    "apps/web/src/app/reports/usage/page.tsx": `export function UsagePage(){ return <main><h1>Fournisseurs</h1><p>OpenAI API et une API interne sont deux produits différents.</p></main>; }`,
+  });
+  const component = report.files[0].components[0];
+  assert.equal(component.privateAnalysis.internalTermCount, 1);
+  assert.equal(component.signals.filter((signal) => signal.code === "INTERNAL_TERM_VISIBLE").length, 1);
+  assert.equal(component.signals.find((signal) => signal.code === "INTERNAL_TERM_VISIBLE")?.excerpt, "OpenAI API et une API interne sont deux produits différents.");
+});
+
 test("retains safety copy measurements without emitting automatic density penalties", () => {
   const safetyText = `Attention, cette consigne de sécurité est nécessaire avant le départ. ${"Suivez les consignes obligatoires pour limiter les risques. ".repeat(8)}`;
   const report = analyze({

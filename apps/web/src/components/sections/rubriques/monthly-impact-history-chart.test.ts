@@ -45,7 +45,8 @@ describe("MonthlyImpactHistoryChart", () => {
 
     expect(markup).toContain("Historique mensuel");
     expect(markup).toContain("Courbe de pollution et impact IA de développement");
-    expect(markup).toContain("environmental_impact_snapshots");
+    expect(markup).toContain("La courbe pleine suit l&#x27;historique mensuel réellement enregistré.");
+    expect(markup).not.toContain("environmental_impact_snapshots");
     expect(markup).toContain("Usage exact ChatGPT hors Codex non audité");
     expect(markup).toContain("NA — aucune répartition mensuelle auditable");
     expect(markup).not.toContain("10 h =");
