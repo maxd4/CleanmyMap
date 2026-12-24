@@ -55,4 +55,4 @@ function resolveMaestroVariant(config, env = process.env) {
   }
 }
 
-module.exports = { MAESTRO_TARGET, isProductionHost, resolveMaestroVariant }
+module.exports = { resolveMaestroVariant }

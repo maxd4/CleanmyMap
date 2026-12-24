@@ -22,7 +22,7 @@ export function canonicalBadgeFamily(family: BadgeFamily | undefined): Canonical
   return family;
 }
 
-export function clampBadgeCounter(value: number): number {
+function clampBadgeCounter(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(BADGE_MAX_COUNTER, value));
 }
