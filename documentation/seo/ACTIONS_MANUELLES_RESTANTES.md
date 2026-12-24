@@ -39,6 +39,97 @@ tests locaux ou par un déploiement.
 - [ ] Obtenir des backlinks éditoriaux depuis des partenaires pertinents avec des ancres naturelles.
 - [ ] Publier ou actualiser les mentions de marque sur les profils externes réellement utilisés.
 
+## Export Search Analytics et relance de l'audit SEO
+
+Relancer l'audit stratégique lorsque Search Console dispose d'un historique et
+d'un volume d'impressions/clics suffisants pour comparer des groupes de requêtes
+et des pages sans tirer de conclusions de quelques impressions isolées. Il n'y
+a pas de seuil universel d'utilisateurs : le nombre d'utilisateurs du produit
+ne garantit pas à lui seul un volume de recherche exploitable. Adapter les seuils
+au volume observé et signaler les groupes trop petits au lieu de leur attribuer
+une tendance.
+
+### Export reproductible
+
+1. Utiliser la propriété `https://cleanmymap.fr/`, le type de recherche **Web**
+   et les données de performance. L'API Search Analytics est la source à
+   privilégier pour préserver les associations entre dimensions. Accorder
+   uniquement le scope OAuth de lecture
+   `https://www.googleapis.com/auth/webmasters.readonly` ; ne jamais enregistrer
+   ni publier de jeton ou d'identifiant OAuth.
+2. Interroger la propriété avec les dimensions conjointes `date`, `query`,
+   `page`, `country` et `device`, et les métriques `clicks`, `impressions`,
+   `ctr` et `position`. Conserver une ligne par combinaison retournée. Ne pas
+   joindre des exports séparés par requête et par page comme s'ils décrivaient
+   les mêmes impressions.
+3. Demander jusqu'à 25 000 lignes par requête et avancer `startRow` par pages
+   jusqu'à ce qu'une page soit vide ou plus petite que la limite demandée.
+   Respecter les quotas. Si le volume ou les limites internes empêchent une
+   extraction complète, découper la période en fenêtres disjointes, relancer
+   chaque fenêtre et noter les bornes inclusives/exclusives afin d'éviter les
+   trous et doublons. Ne pas prétendre que la pagination restitue les lignes
+   que Search Console ne fournit pas.
+4. Exporter aussi les totaux de contrôle par période, pays, appareil, page et
+   requête. Enregistrer la date d'extraction, le fuseau/période rapportée, le
+   type de recherche, les filtres, les dimensions, les métriques, le nombre de
+   lignes par page API et les erreurs/limites rencontrées.
+5. Garder les exports bruts dans un emplacement local privé à accès restreint.
+   Ne pas les commiter dans Git, les joindre à un rapport public, ni inclure de
+   données de compte ou de jetons. Dans le bilan, publier seulement les
+   agrégats nécessaires et leurs périodes.
+
+L'export CSV depuis l'interface GSC convient pour contrôler un rapport ou
+consulter une dimension affichée. Comme les onglets requêtes et pages sont des
+rapports distincts, cet export ne remplace pas l'extraction API conjointe
+requête/page/pays/appareil. L'API peut omettre des requêtes anonymisées et ne
+garantit pas la restitution de toutes les lignes; qualifier cette limite dans
+les résultats. La période disponible dépend de l'historique réel de la
+propriété; ne pas présenter une sélection d'interface de 16 mois comme preuve
+que 16 mois de données ont été retournés.
+
+### Objectifs et méthode d'analyse
+
+Pour une relance suffisamment documentée :
+
+- Analyser les 90 et 28 derniers jours complets et les périodes précédentes de
+  durée identique, avec les mêmes filtres; expliquer tout écart de disponibilité.
+- Examiner jusqu'à 16 mois uniquement si la propriété possède cet historique,
+  pour distinguer tendances durables et saisonnalité. Ne pas comparer des
+  périodes partielles à des périodes complètes.
+- Conserver les liens exacts requête ↔ URL et segmenter marque/générique,
+  France/autres pays, appareils et intention (informationnelle, navigationnelle,
+  actionnelle ou autre catégorie justifiée).
+- Repérer les requêtes en positions 4–10 et 8–20, les CTR faibles relativement
+  aux positions et appareils comparables, les questions et formulations longues,
+  les requêtes émergentes, les pages en recul et les répartitions d'une même
+  intention entre plusieurs URL. Ajuster les seuils à l'échantillon; un CTR ou
+  une position isolés sur quelques impressions ne justifient pas une
+  modification.
+- Pour chaque piste retenue, vérifier le contenu complet et les composants de
+  la page, les métadonnées, HTTP, canonical, robots, sitemap, indexabilité,
+  JSON-LD visible et maillage interne. Lire la matrice canonique de routes et
+  les tests avant toute proposition. Vérifier les résultats concurrents si cela
+  répond à une intention observée, en séparant les faits des hypothèses.
+- Limiter la restitution à 15 opportunités maximum. Pour chacune, fournir les
+  requêtes et URL liées, la période, clics, impressions, CTR, position,
+  intention, diagnostic, priorité et incertitude. Donner le texte complet avant
+  et après, son emplacement, les fichiers concernés, les risques et les
+  critères de validation; classer les trois meilleures selon bénéfice/effort.
+- Ne modifier aucun code avant validation explicite du plan. Après validation,
+  changer uniquement les pages approuvées, réutiliser les owners existants,
+  ajouter les tests discriminants de metadata/canonical/indexabilité/contenu et
+  actualiser la documentation canonique.
+- Garder la référence de départ par page et groupe de requêtes. Préparer les
+  comparaisons à 4–6 semaines puis 12 semaines avec les mêmes filtres et
+  métriques. Examiner clics, impressions, CTR, positions et conversions si
+  disponibles; tenir compte de la saisonnalité et des changements Google sans
+  attribuer automatiquement l'évolution au correctif.
+
+La sortie de l'audit doit distinguer les données directement observées, les
+limites de restitution, les hypothèses, le code éventuellement publié et le
+comportement effectivement observé en production. Une validation de plan
+n'autorise que les modifications qu'elle approuve.
+
 La revue manuelle de routine est mensuelle. Google recrawl normalement les
 pages automatiquement ; les changements mineurs ne nécessitent pas de demande
 manuelle d'indexation. Une inspection ad hoc reste pertinente après une
