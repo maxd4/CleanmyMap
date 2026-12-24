@@ -86,6 +86,13 @@ async function renderScreen(onSessionExpired = vi.fn()) {
 }
 
 describe('mobile signalement runtime', () => {
+  it('explains server-controlled status without exposing an internal storage name', async () => {
+    const { renderer } = await renderScreen()
+
+    expect(textContent(renderer.root)).toContain('Le serveur fixe le statut et la modération après l’envoi.')
+    expect(textContent(renderer.root)).not.toContain('trash_spotter_spots')
+  })
+
   beforeEach(() => {
     state.permission = 'granted'
     state.position = { latitude: 48.8566, longitude: 2.3522 }
