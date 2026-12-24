@@ -14,7 +14,6 @@ export {
 } from "./storage-usage-history";
 export type {
   StorageQuotaInfo,
-  StorageUsageBreakdownItem,
   StorageUsageHistoryPoint,
   StorageUsageMonthComparison,
   StorageUsageObjectRow,
