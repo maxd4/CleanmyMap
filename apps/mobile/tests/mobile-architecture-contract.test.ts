@@ -174,7 +174,7 @@ describe('mobile architecture boundaries', () => {
         ).toBe(true)
       }
     }
-  }, 30_000)
+  }, 10_000)
 
   it('resolves module imports as files and validates resource paths separately', () => {
     const architectureTestFile = fileURLToPath(import.meta.url)
