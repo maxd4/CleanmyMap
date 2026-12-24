@@ -641,7 +641,7 @@ export function runReceptionCheck({
         }
         if (scope !== "node" && scope !== "python") continue;
         if (!selectedTestsByFile.has(file)) {
-          const python = resolvePythonExecutable({ root: repositoryRoot });
+          const python = scope === "python" ? resolvePythonExecutable({ root: repositoryRoot }) : null;
           selectedTestsByFile.set(file, selectTargetedTests({ repositoryRoot, scope, files: [file], pythonExecutable: python }).tests);
         }
         if (selectedTestsByFile.get(file).some(matches)) {

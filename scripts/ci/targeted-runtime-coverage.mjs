@@ -46,6 +46,10 @@ export function resolvePythonExecutable({ platform = process.platform, root: rep
   return resolvePython({ platform, root: repositoryRoot, fileExists, spawn, minimumVersion: PYTHON_MAINTENANCE_MINIMUM_VERSION });
 }
 
+function pythonForScope(scope, repositoryRoot) {
+  return scope === "python" ? resolvePythonExecutable({ root: repositoryRoot }) : null;
+}
+
 export function coverageCandidateIdentity({ repositoryRoot, scope }) {
   const candidate = resolveCoverageCandidate({ repositoryRoot });
   return assertCoverageCandidateIdentity({
@@ -103,7 +107,7 @@ for target in targets:
 print(json.dumps(sorted({"maintenance/python/" + name for name in tests})))
 `;
 
-export function selectTargetedTests({ repositoryRoot = root, scope, files, mode = "complete", pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
+export function selectTargetedTests({ repositoryRoot = root, scope, files, mode = "complete", pythonExecutable = pythonForScope(scope, repositoryRoot) }) {
   const targets = normalizeTargetFiles(files, scope);
   if (!["complete", "fast"].includes(mode) || (mode === "fast" && scope !== "node")) throw new Error("INVALID_TARGETED_COVERAGE_MODE");
   if (scope === "node") {
@@ -141,7 +145,7 @@ function partitionNodeSelection(selection, mode, repositoryRoot, targets) {
   return { ...selection, tests, deferredTests, mode: "fast" };
 }
 
-export function targetedCoverageCommand({ repositoryRoot = root, scope, files, selection, reportRoot, pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
+export function targetedCoverageCommand({ repositoryRoot = root, scope, files, selection, reportRoot, pythonExecutable = pythonForScope(scope, repositoryRoot) }) {
   const targets = normalizeTargetFiles(files, scope);
   if (scope === "node") {
     const c8 = path.join(path.dirname(require.resolve("c8/package.json")), "bin", "c8.js");
@@ -236,7 +240,7 @@ function executionArguments({ repositoryRoot, scope, targets, selection, reportR
     Buffer.from(JSON.stringify(payload)).toString("base64url")];
 }
 
-export function runTargetedRuntimeCoverage({ repositoryRoot = root, scope, files, mode = "complete", pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
+export function runTargetedRuntimeCoverage({ repositoryRoot = root, scope, files, mode = "complete", pythonExecutable = pythonForScope(scope, repositoryRoot) }) {
   if (scope === "python" && pythonExecutable !== resolvePythonExecutable({ root: repositoryRoot }))
     throw new Error("TARGETED_PYTHON_EXECUTABLE_MISMATCH");
   const targets = normalizeTargetFiles(files, scope);
@@ -346,7 +350,7 @@ function retainedTargetedProof({ evidenceRoot, repositoryRoot, candidateSha, sco
 // bundle is checked against its complete original selection before any file
 // from it is admitted to the requested perimeter.
 export function findRetainedTargetedCoverage({ repositoryRoot, evidenceRoot = repositoryRoot, scope, candidateSha, files,
-  pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
+  pythonExecutable = pythonForScope(scope, repositoryRoot) }) {
   const missing = new Set(normalizeTargetFiles(files, scope));
   const publication = resolvePathWithinRoot(evidenceRoot, "artifacts/coverage-publication", { label: "coverage publication" });
   const proofs = [];
@@ -385,7 +389,7 @@ export function findRetainedTargetedCoverage({ repositoryRoot, evidenceRoot = re
 // Only a verified materialization may transfer its already validated evidence.
 // The original command and candidate identity remain unchanged in the bundle.
 export function retainTargetedCoverageEvidence({ repositoryRoot, evidenceRoot, candidateSha, files, scope,
-  pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
+  pythonExecutable = pythonForScope(scope, repositoryRoot) }) {
   const materialization = verifyDynamicCandidateMaterialization({ repositoryRoot: evidenceRoot, candidateRoot: repositoryRoot, candidateSha });
   if (!materialization.verified) throw new Error(`TARGETED_COVERAGE_MATERIALIZATION_UNVERIFIED:${materialization.reason}`);
   const verified = validateTargetedRuntimeCoverage({ repositoryRoot, scope, candidateSha, files, pythonExecutable, searchRetained: false });
@@ -420,7 +424,7 @@ export function retainTargetedCoverageEvidence({ repositoryRoot, evidenceRoot, c
 }
 
 export function validateTargetedRuntimeCoverage({ repositoryRoot, scope, candidateSha, files,
-  evidenceRoot = repositoryRoot, searchRetained = true, pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }) }) {
+  evidenceRoot = repositoryRoot, searchRetained = true, pythonExecutable = pythonForScope(scope, repositoryRoot) }) {
   if (scope === "python" && pythonExecutable !== resolvePythonExecutable({ root: repositoryRoot }))
     throw new Error("TARGETED_PYTHON_EXECUTABLE_MISMATCH");
   const targets = normalizeTargetFiles(files, scope);
@@ -475,7 +479,7 @@ export function targetedCoverageArguments(argv) {
 }
 
 export function runCoverageEntryPoint({ argv, scope, repositoryRoot, runDefault, prepareBudget,
-  pythonExecutable = resolvePythonExecutable({ root: repositoryRoot }), runTargeted = runTargetedRuntimeCoverage, log = console.log, reportError = console.error }) {
+  pythonExecutable = pythonForScope(scope, repositoryRoot), runTargeted = runTargetedRuntimeCoverage, log = console.log, reportError = console.error }) {
   const files = targetedCoverageArguments(argv);
   const fast = argv.includes("--fast");
   if (fast && (!files || scope !== "node")) {

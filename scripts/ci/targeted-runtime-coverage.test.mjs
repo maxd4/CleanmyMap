@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
-  executeTargeted, normalizeTargetFiles, runCoverageEntryPoint, runTargetedRuntimeCoverage, selectTargetedTests,
+  executeTargeted, normalizeTargetFiles, resolvePythonExecutable, runCoverageEntryPoint, runTargetedRuntimeCoverage, selectTargetedTests,
   targetedCoverageArguments, targetedCoverageCommand, targetedNodeTestEnvironment, validateTargetedRuntimeCoverage,
 } from "./targeted-runtime-coverage.mjs";
 
@@ -114,6 +115,7 @@ test("Node coverage isolates test fixtures from the materializer's Git shim and 
 
 test("Python selection follows imports and limits pytest to related tests", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "targeted-python-"));
+  const pythonExecutable = resolvePythonExecutable({ root: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..") });
   try {
     for (const [file, contents] of Object.entries({
       "src/pkg/a.py": "def value(): return 1\n",
@@ -126,9 +128,9 @@ test("Python selection follows imports and limits pytest to related tests", () =
       fs.writeFileSync(target, contents);
     }
     const files = ["maintenance/python/src/pkg/a.py"];
-    const selection = selectTargetedTests({ repositoryRoot: root, scope: "python", files });
+    const selection = selectTargetedTests({ repositoryRoot: root, scope: "python", files, pythonExecutable });
     assert.deepEqual(selection.tests, ["maintenance/python/tests/test_b.py"]);
-    const command = targetedCoverageCommand({ repositoryRoot: root, scope: "python", files, selection, reportRoot: root });
+    const command = targetedCoverageCommand({ repositoryRoot: root, scope: "python", files, selection, reportRoot: root, pythonExecutable });
     assert.ok(command.args.includes("maintenance/python/tests/test_b.py"));
     assert.ok(!command.args.includes("maintenance/python/tests"));
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
