@@ -17,5 +17,3 @@ export const AI_MODEL_REASONING_CONTROLS = [
   { modelId: "openai/gpt-6.1-terra", levels: ["none", "low", "medium", "high", "xhigh", "max"], source: "https://developers.openai.com/api/docs/models/gpt-6.1-terra" },
   { modelId: "moonshotai/kimi-k3.1-pro", levels: ["max"], source: "https://huggingface.co/moonshotai/Kimi-K3.1-Pro" },
 ] as const;
-
-export type { AiModelArchitectureScenario } from "./model-selection-types";
