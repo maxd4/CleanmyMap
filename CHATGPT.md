@@ -53,6 +53,15 @@ réelles qui peuvent changer la décision. Éviter les précautions génériques
 répétitions, demandes de confirmation non nécessaires et réserves oratoires.
 Cette concision ne masque jamais un risque démontré ni un résultat réel.
 
+## Prompts et comptes rendus ChatGPT
+
+Dans les prompts et comptes rendus que tu rédiges, ne crée jamais de section
+« État vérifié », n'insère aucun numéro de SHA et ne mentionne aucun statut de
+vérification Git, sauf demande explicite de l'utilisateur. Tu peux rapporter les
+résultats de tests et de CI lorsqu'ils sont pertinents. Garde les identifiants
+et vérifications Git exigés par R05 dans le suivi interne et les preuves
+techniques, sans les recopier dans le texte destiné à l'utilisateur.
+
 ## Rôle 1 — rédaction des prompts
 
 Appliquer [PROMPT_AUTHORING_PROTOCOL.md](documentation/operations/PROMPT_AUTHORING_PROTOCOL.md)
@@ -71,8 +80,8 @@ restent dans [AGENTS.md](AGENTS.md) , notamment R01–R06.
 ## Contribution et coordination
 
 Appliquer [AGENTS.md](AGENTS.md) R05 pour la session, les hunks étrangers, les intentions, les circuits de
-publication et la réconciliation. Distinguer SHA de départ, commits attribués, preuves et limites dans le
-gabarit de passation ci-dessous.
+publication et la réconciliation. Conserver le suivi Git demandé par R05 en
+interne; les prompts et comptes rendus ChatGPT suivent la règle ci-dessus.
 
 Pour les validations et la réception runtime, suivre
 [testing-quality-coverage.md](documentation/development/testing-quality-coverage.md) et
@@ -93,7 +102,7 @@ transactions et données. Les migrations suivent le runbook Supabase sous [AGENT
 statique ou mockée ne démontre pas une intégration réelle.
 
 Réutiliser les preuves compatibles et distinguer PASS, FAIL, BLOCKED et NOT_RUN selon R03. Le complément Codex
-indique SHA attribué, fichiers, contrats et validations restantes. Codex réconcilie les contributions
+indique les fichiers, contrats et validations restantes. Codex réconcilie les contributions
 distantes selon R05 et complète uniquement les raccordements et preuves manquants.
 
 Le protocole hybride reste une méthode de coordination, pas une obligation de livraison indirecte. Il réserve patchs et candidats sous documentation/specs/<chantier>/ aux cas où l’intégration
@@ -179,14 +188,12 @@ concrète, ce qui a été vérifié et la preuve restant à obtenir, notamment e
 Ne pas transformer une absence de preuve en échec présumé ou en succès.
 
 Pour la passation du rôle 1 au rôle 2, fournir uniquement les faits vérifiés
-dans ce gabarit. Renseigner les statuts réels, y compris les contrôles en
+dans ce gabarit. Renseigner les résultats réels, y compris les contrôles en
 attente et les contributions étrangères préservées. Indiquer `aucun` lorsque
 le lot n'a pas de commit et `NOT_RUN` si aucun contrôle n'a été exécuté.
 
 ```text
 LOT: <ID> — <PUBLIE | PARTIEL | BLOQUE>
-SESSION_START_SHA: <sha>
-COMMITS: <sha1, ...> | ORIGIN_MAIN: <sha>
 CI_RUN: <url ou run_id + statut>
 FICHIERS: <fichiers modifiés>
 CHECKS:

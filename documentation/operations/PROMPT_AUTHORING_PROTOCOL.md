@@ -15,8 +15,10 @@ documentaire, utiliser des contrôles de contrat documentaire pertinents, sans
 créer de tests runtime artificiels.
 
 1. **OBJECTIF** — résultat et invariants à conserver.
-2. **CONSTATS VÉRIFIÉS** — faits observés, SHA ou état consulté, chemins et
-   preuves ciblées. Identifier séparément les hypothèses à vérifier.
+2. **CONSTATS VÉRIFIÉS** — faits observés, chemins et preuves ciblées.
+   Identifier séparément les hypothèses à vérifier. Ne pas inclure de SHA ni
+   de statut de vérification Git dans le prompt, conformément à
+   [la règle ChatGPT](../../CHATGPT.md#prompts-et-comptes-rendus-chatgpt).
 3. **PÉRIMÈTRE** — owners et consommateurs concernés, exclusions explicites.
 4. **IMPLÉMENTATION** — actions ordonnées par cause racine et contrats à raccorder.
 5. **VALIDATION** — assertions attendues, commandes exactes et résultats qui
@@ -51,21 +53,23 @@ sous-listes indentées ni mise en gras.
 
 Dans la section 6, inclure systématiquement les clauses suivantes.
 
-- `SESSION_START_SHA` indique le SHA réel de départ du lot.
+- Enregistrer `SESSION_START_SHA` dans le suivi interne conformément à R05;
+  ne pas l'insérer dans le prompt.
 - `Livraison obligatoire` prévoit le mode `DEVELOPMENT` ciblé uniquement.
   Aucun `FULL`, scan global, `RELEASE` ou déploiement sans autorisation
   explicite dédiée. Aucun commit vide. Publier les changements versionnés
-  via `npm run publish:main` et vérifier le SHA sur `origin/main` ainsi que
-  le run CI associé, conformément à [AGENTS.md](../../AGENTS.md).
+  via `npm run publish:main`; vérifier en interne leur présence sur
+  `origin/main` et consulter le run CI associé, conformément à
+  [AGENTS.md](../../AGENTS.md). Ne pas inclure de numéro de SHA ni de statut de
+  vérification Git dans le prompt.
 - `E2E HORS PÉRIMÈTRE` interdit de demander de créer, modifier, maintenir,
   réparer, exécuter ou relancer des tests E2E, dont Playwright et les
   campagnes navigateur locales ou CI.
 
 Exiger la passation finale selon le
 [gabarit de CHATGPT.md](../../CHATGPT.md#validation-et-compte-rendu), avec
-`LOT`, `SESSION_START_SHA`, `COMMITS`, `ORIGIN_MAIN`, `CI_RUN`,
-`FICHIERS`, `CHECKS` et `LIMITES / ATTENTION_REVUE`. Appliquer R02 et
-ne recopier aucun identifiant, lien ou contenu privé dans Git.
+`LOT`, `CI_RUN`, `FICHIERS`, `CHECKS` et `LIMITES / ATTENTION_REVUE`. Appliquer
+R02 et ne recopier aucun identifiant, lien ou contenu privé dans Git.
 
 ## Assertions et limites
 
@@ -96,18 +100,19 @@ nécessaire. Une demande explicite de rédaction reste applicable.
 
 ## Passation à Codex
 
-Décrire le travail restant, le SHA publié ou le candidat disponible, les
-preuves acquises et les limites. Pour un lot fonctionnel, prévoir ensemble le
-comportement consommé, les tests et la documentation `CURRENT` affectée.
+Décrire le travail restant, l'état de publication, les preuves acquises et les
+limites, sans numéro de SHA ni statut de vérification Git. Pour un lot
+fonctionnel, prévoir ensemble le comportement consommé, les tests et la
+documentation `CURRENT` affectée.
 Identifier les owners, consommateurs, invariants et validations nécessaires.
 Appliquer le [renforcement post-revue](./COMMIT_REVIEW_PROTOCOL.md#renforcement-tests-post-revue)
 aux correctifs runtime justifiés. Réutiliser les preuves compatibles.
 
 Pour un lot XL, ordonner deux à quatre jalons internes sous une même condition
-de clôture. Rappeler la publication canonique applicable et la vérification du
-SHA publié. Une intervention humaine nécessaire précise l'interface, l'ordre
-et la preuve attendue sans demander de secret. Ne pas solliciter un bilan
-Codex si le dépôt et les preuves accessibles suffisent.
+de clôture. Rappeler la publication canonique applicable et la vérification
+interne de sa présence distante. Une intervention humaine nécessaire précise
+l'interface, l'ordre et la preuve attendue sans demander de secret. Ne pas
+solliciter un bilan Codex si le dépôt et les preuves accessibles suffisent.
 
 Pour transmettre les résultats au rôle 2, utiliser le
 [gabarit de compte rendu de CHATGPT.md](../../CHATGPT.md#validation-et-compte-rendu).
