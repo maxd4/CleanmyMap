@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { test } from "node:test";
 
 import {
@@ -13,6 +14,22 @@ import {
 } from "./dead-code-policy.mjs";
 
 const sourceCommit = "89982c0cafa6b5379bee55852458b3e5308f8106";
+
+test("Knip classifies externally provisioned validation binaries by their owning workspace", () => {
+  const config = JSON.parse(fs.readFileSync(new URL("../knip.json", import.meta.url), "utf8"));
+  const externalTools = [
+    { workspace: ".", binary: "java", owner: "./check-formal-models.mjs", invocation: /spawnSync\("java"/ },
+    { workspace: "apps/mobile", binary: "maestro", owner: "../../apps/mobile/scripts/maestro-e2e.mjs", invocation: /spawnSync\('maestro'/ },
+  ];
+
+  for (const { workspace, binary, owner, invocation } of externalTools) {
+    assert.ok(config.workspaces[workspace].ignoreBinaries.includes(binary), `${workspace}: ${binary}`);
+    assert.match(fs.readFileSync(new URL(owner, import.meta.url), "utf8"), invocation, owner);
+  }
+  assert.ok(config.workspaces["."].entry.includes("scripts/performance/k6-uptime.js"));
+  assert.ok(config.workspaces["."].ignoreDependencies.includes("k6"));
+  assert.match(fs.readFileSync(new URL("../performance/run-k6-uptime.mjs", import.meta.url), "utf8"), /spawn\("k6"/);
+});
 
 function report(...entries) {
   return { issues: entries.map(({ file, ...issues }) => ({ file, ...issues })) };

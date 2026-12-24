@@ -54,6 +54,7 @@
         "scripts/ci/playwright-artifact-budget.mjs",
         "scripts/eslint.scripts.config.mjs",
         "scripts/performance/measure-browser-routes.mjs",
+        "scripts/performance/k6-uptime.js",
         "scripts/cleanup/run-backup.js",
         "scripts/cleanup/backup.ts",
         "scripts/media/resize-homepage.js",
@@ -73,8 +74,8 @@
         "scripts/security/semgrep/fixtures/**",
         "scripts/checks/fixtures/architecture-import-boundary/**"
       ],
-      "ignoreBinaries": ["pwsh", "taskkill.exe", "mkfifo"],
-      "ignoreDependencies": ["next", "image-size", "jscpd", "stream-json", "deepmerge"]
+      "ignoreBinaries": ["pwsh", "taskkill.exe", "mkfifo", "java"],
+      "ignoreDependencies": ["next", "image-size", "jscpd", "stream-json", "deepmerge", "k6"]
     },
     "apps/web": {
       "entry": [
@@ -110,6 +111,7 @@
         "security/clerk-ed25519-security.test.mjs": ["unlisted"],
         "vendor/deepmerge/index.js": ["unlisted"]
       },
+      "ignoreBinaries": ["maestro"],
       "ignoreDependencies": ["stream-json"]
     }
   }
