@@ -28,6 +28,12 @@ médias et rapports présents sous `scripts/`.
 - distinguer les scripts d'audit ou read-only des scripts pouvant muter une
   donnée, un artefact ou un environnement ;
 - privilégier une validation ciblée avant une suite lourde.
+- les tests qui créent un worktree Git allouent une destination unique par
+  exécution, marquent la ressource comme possédée seulement après la réussite
+  de `git worktree add` et ne retirent que les worktrees ainsi créés. Un échec
+  de création ou une destination préexistante ne doit jamais déclencher une
+  suppression récursive de cette destination ; couvrir la concurrence et le
+  chemin préexistant par des tests déterministes.
 
 Pour un lot local de scripts, appliquer la sobriété définie par la
 gouvernance racine : prompts courts et bornés, lecture limitée aux callers,

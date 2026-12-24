@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -83,6 +83,25 @@ function git(root, args) {
   delete env.GIT_WORK_TREE;
   delete env.GIT_INDEX_FILE;
   return execFileSync("git", args, { cwd: root, env, encoding: "utf8" }).trim();
+}
+
+function uniqueWorktreeDestination(prefix) {
+  const parent = mkdtempSync(join(tmpdir(), `${prefix}-`));
+  return { parent, path: join(parent, "checkout"), createdByTest: false };
+}
+
+function addFixtureWorktree(root, destination) {
+  git(root, ["worktree", "add", "--detach", destination.path, "HEAD"]);
+  destination.createdByTest = true;
+}
+
+function cleanupFixtureWorktree(root, destination) {
+  if (!destination) return;
+  if (destination.createdByTest) {
+    git(root, ["worktree", "remove", "--force", "--", destination.path]);
+    destination.createdByTest = false;
+  }
+  if (!existsSync(destination.path)) rmSync(destination.parent, { recursive: true, force: true });
 }
 
 function createFixture() {
@@ -272,9 +291,10 @@ test("requires an explicit dependency mode", () => {
 
 test("resolves npm packages from the canonical checkout for a linked worktree", () => {
   const root = createFixture();
-  const linked = join(root, "..", "cleanmymap-dynamic-dependency-linked-worktree");
+  const destination = uniqueWorktreeDestination("cleanmymap-dynamic-dependency-linked-worktree");
+  const linked = destination.path;
   try {
-    git(root, ["worktree", "add", "--detach", linked, "HEAD"]);
+    addFixtureWorktree(root, destination);
     assert.equal(existsSync(join(linked, "node_modules")), false);
     const ref = git(linked, ["rev-parse", "HEAD"]);
     const result = runRunner(linked, ref, "node", ["-e", [
@@ -297,9 +317,8 @@ test("resolves npm packages from the canonical checkout for a linked worktree", 
     assert.match(result.stdout, /mobile-only[\\/]package\.json/);
     assert.equal(existsSync(join(root, "artifacts", "validation", "prepush-candidate")), false);
   } finally {
-    try { git(root, ["worktree", "remove", "--", linked]); } catch { /* fixture cleanup is authoritative */ }
+    cleanupFixtureWorktree(root, destination);
     rmSync(root, { recursive: true, force: true });
-    rmSync(linked, { recursive: true, force: true });
   }
 });
 
@@ -316,9 +335,10 @@ test("cleans the candidate after materialization fails", () => {
 
 test("cleans an isolated dependency candidate when npm ci fails", () => {
   const root = createFixture();
-  const linked = join(root, "..", "cleanmymap-dynamic-dependency-failure-worktree");
+  const destination = uniqueWorktreeDestination("cleanmymap-dynamic-dependency-failure-worktree");
+  const linked = destination.path;
   try {
-    git(root, ["worktree", "add", "--detach", linked, "HEAD"]);
+    addFixtureWorktree(root, destination);
     writeFileSync(join(linked, "package.json"), '{"name":"dynamic-fixture","private":true,"dependencies":{"package-that-does-not-exist-cleanmymap":"0.0.0"}}\n');
     writeFileSync(join(linked, "package-lock.json"), '{"name":"dynamic-fixture","lockfileVersion":3,"requires":true,"packages":{"":{"name":"dynamic-fixture","dependencies":{"package-that-does-not-exist-cleanmymap":"0.0.0"}}}}\n');
     git(linked, ["add", "package.json", "package-lock.json"]);
@@ -328,17 +348,17 @@ test("cleans an isolated dependency candidate when npm ci fails", () => {
     assert.notEqual(result.status, 0);
     assert.equal(existsSync(join(linked, "artifacts", "validation", "prepush-candidate")), false);
   } finally {
-    try { git(root, ["worktree", "remove", "--", linked]); } catch { /* fixture cleanup is authoritative */ }
+    cleanupFixtureWorktree(root, destination);
     rmSync(root, { recursive: true, force: true });
-    rmSync(linked, { recursive: true, force: true });
   }
 });
 
 test("isolated mode runs npm ci inside the candidate without canonical node_modules links", () => {
   const root = createFixture();
-  const linked = join(root, "..", "cleanmymap-dynamic-isolated-worktree");
+  const destination = uniqueWorktreeDestination("cleanmymap-dynamic-isolated-worktree");
+  const linked = destination.path;
   try {
-    git(root, ["worktree", "add", "--detach", linked, "HEAD"]);
+    addFixtureWorktree(root, destination);
     const ref = git(linked, ["rev-parse", "HEAD"]);
     const canonicalRootNodeModules = JSON.stringify(join(root, "node_modules"));
     const canonicalWebNodeModules = JSON.stringify(join(root, "apps", "web", "node_modules"));
@@ -362,25 +382,24 @@ test("isolated mode runs npm ci inside the candidate without canonical node_modu
     assert.match(result.stdout, /isolated candidate dependencies passed/);
     assert.equal(existsSync(join(linked, "artifacts", "validation", "prepush-candidate")), false);
   } finally {
-    try { git(root, ["worktree", "remove", "--", linked]); } catch { /* fixture cleanup is authoritative */ }
+    cleanupFixtureWorktree(root, destination);
     rmSync(root, { recursive: true, force: true });
-    rmSync(linked, { recursive: true, force: true });
   }
 });
 
 test("isolated mode cleans the candidate after the build command fails", () => {
   const root = createFixture();
-  const linked = join(root, "..", "cleanmymap-dynamic-isolated-build-failure-worktree");
+  const destination = uniqueWorktreeDestination("cleanmymap-dynamic-isolated-build-failure-worktree");
+  const linked = destination.path;
   try {
-    git(root, ["worktree", "add", "--detach", linked, "HEAD"]);
+    addFixtureWorktree(root, destination);
     const ref = git(linked, ["rev-parse", "HEAD"]);
     const result = runRunner(linked, ref, "node", ["-e", "process.exitCode = 17"], "isolated");
     assert.equal(result.status, 17, result.stderr + result.stdout);
     assert.equal(existsSync(join(linked, "artifacts", "validation", "prepush-candidate")), false);
   } finally {
-    try { git(root, ["worktree", "remove", "--", linked]); } catch { /* fixture cleanup is authoritative */ }
+    cleanupFixtureWorktree(root, destination);
     rmSync(root, { recursive: true, force: true });
-    rmSync(linked, { recursive: true, force: true });
   }
 });
 
@@ -399,15 +418,54 @@ test("reports a missing dynamic tool as HOST_ENVIRONMENT", () => {
 
 test("resolves shared Git objects when the source is a linked worktree", () => {
   const root = createFixture();
-  const linked = join(root, "..", "cleanmymap-dynamic-linked-worktree");
+  const destination = uniqueWorktreeDestination("cleanmymap-dynamic-linked-worktree");
+  const linked = destination.path;
   try {
-    git(root, ["worktree", "add", "--detach", linked, "HEAD"]);
+    addFixtureWorktree(root, destination);
     const ref = git(root, ["rev-parse", "HEAD"]);
     const result = runRunner(linked, ref, "node", ["scripts/checks/dynamic-check.mjs"]);
     assert.equal(result.status, 0, result.stderr + result.stdout);
   } finally {
-    try { git(root, ["worktree", "remove", "--", linked]); } catch { /* fixture cleanup is authoritative */ }
+    cleanupFixtureWorktree(root, destination);
     rmSync(root, { recursive: true, force: true });
-    rmSync(linked, { recursive: true, force: true });
+  }
+});
+
+test("allocates different destinations for concurrent linked-worktree fixtures", async () => {
+  const root = createFixture();
+  const destinations = await Promise.all([
+    Promise.resolve().then(() => uniqueWorktreeDestination("cleanmymap-dynamic-concurrent-a")),
+    Promise.resolve().then(() => uniqueWorktreeDestination("cleanmymap-dynamic-concurrent-b")),
+  ]);
+  try {
+    assert.notEqual(destinations[0].path, destinations[1].path);
+    addFixtureWorktree(root, destinations[0]);
+    addFixtureWorktree(root, destinations[1]);
+    const listed = git(root, ["worktree", "list", "--porcelain"]);
+    const normalizedWorktrees = listed.replaceAll("\\", "/");
+    assert.ok(normalizedWorktrees.includes(destinations[0].path.replaceAll("\\", "/")), listed);
+    assert.ok(normalizedWorktrees.includes(destinations[1].path.replaceAll("\\", "/")), listed);
+  } finally {
+    cleanupFixtureWorktree(root, destinations[1]);
+    cleanupFixtureWorktree(root, destinations[0]);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("preserves a pre-existing destination when adding a linked worktree fails", () => {
+  const root = createFixture();
+  const parent = mkdtempSync(join(tmpdir(), "cleanmymap-dynamic-preexisting-worktree-"));
+  const destination = { parent, path: join(parent, "checkout"), createdByTest: false };
+  mkdirSync(destination.path);
+  const sentinel = join(destination.path, "owned-by-caller.txt");
+  writeFileSync(sentinel, "preserve this path\n");
+  try {
+    assert.throws(() => addFixtureWorktree(root, destination));
+    cleanupFixtureWorktree(root, destination);
+    assert.equal(existsSync(sentinel), true);
+    assert.equal(readFileSync(sentinel, "utf8"), "preserve this path\n");
+  } finally {
+    rmSync(parent, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
   }
 });
