@@ -787,6 +787,7 @@ test("le Quality Index affiche les preuves structurelles et les décisions comme
 
   assert.equal(index.architecture.structure.folders[0].humanDecision.annotationOnly, true);
   assert.match(markdown, /preuve et éléments non prouvés/i);
+  assert.match(markdown, /sous-dossiers directs avec source incluse/i);
   assert.match(markdown, /12 \/ 2 \/ 16/);
   assert.match(markdown, /shape \+ graph concordent/);
   assert.match(markdown, /KEEP_COHESIVE_OWNER/);

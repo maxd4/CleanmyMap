@@ -333,14 +333,17 @@ une décision humaine. Les 53 autres restent des signaux descriptifs : ils ne
 sont ni masqués par une baseline ni assimilés à une preuve de défaut ou à une
 demande de découpage.
 
-Le compteur de sous-dossiers désigne les sous-dossiers immédiats non vides
-présents dans l'inventaire Git. Pour le seuil de revue, la marge vaut
+Le compteur de sous-dossiers désigne les sous-dossiers immédiats contenant au
+moins une source retenue par `collectArchitectureRows()` dans l'inventaire
+architectural. Un dossier présent dans Git mais contenant seulement des fichiers
+exclus de cette collecte (assets, migrations, vendor et autres fichiers hors
+extensions prises en charge) n'est pas compté. Pour le seuil de revue, la marge vaut
 `fichiers directs - 25`; pour la surveillance seule, elle vaut
 `fichiers directs - 15`. La colonne catégorie donne les signaux effectivement
 mesurés; chaque classification ci-dessous renvoie à la justification détaillée
 de la section correspondante plus haut.
 
-| Dossier | Fichiers directs | Sous-dossiers directs | Fichiers récursifs | Seuil | Marge | Catégorie | Qualification |
+| Dossier | Fichiers directs | Sous-dossiers directs avec source incluse | Fichiers récursifs | Seuil | Marge | Catégorie | Qualification |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
 | `apps/mobile/tests` | 59 | 1 | 65 | 25 | +34 | forme + graphe | `KEEP_COLOCATED_TESTS` |
 | `apps/web/src/components/accueil` | 26 | 0 | 26 | 25 | +1 | forme + graphe | `KEEP_COHESIVE_ACCUEIL_UI` |

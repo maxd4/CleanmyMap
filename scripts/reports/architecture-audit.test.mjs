@@ -370,6 +370,29 @@ test("architecture inventory includes first-party MJS and JS, classifies tests, 
   assert.equal(graph.modules.find((entry) => entry.file === "scripts/tool.mjs").importsOut, 2);
 });
 
+test("counts only immediate subfolders with sources included in the architecture inventory", () => {
+  const files = {
+    "scripts/root.mjs": "export const root = true;\n",
+    "scripts/measured/source.mjs": "export const measured = true;\n",
+    "scripts/assets/icon.mjs": "export const asset = true;\n",
+    "scripts/migrations/upgrade.mjs": "export const migration = true;\n",
+    "scripts/vendor/dependency.mjs": "export const vendor = true;\n",
+  };
+  const view = {
+    listFiles: () => Object.keys(files),
+    readBinary: (file) => Buffer.from(files[file]),
+  };
+  const rows = collectArchitectureRows(view, ["scripts"]);
+  const folders = buildFolderMeasures(rows, { scanRoots: ["scripts"] }).folders;
+  const scriptsFolder = folders.find((folder) => folder.path === "scripts");
+
+  assert.deepEqual(rows.map((row) => row.file), ["scripts/root.mjs", "scripts/measured/source.mjs"]);
+  assert.equal(scriptsFolder?.subfolders.direct, 1);
+  assert.equal(folders.some((folder) => folder.path === "scripts/assets"), false);
+  assert.equal(folders.some((folder) => folder.path === "scripts/migrations"), false);
+  assert.equal(folders.some((folder) => folder.path === "scripts/vendor"), false);
+});
+
 test("folder inventory reports direct and recursive composition without inventing a concentration threshold", () => {
   const rows = [
     { file: "apps/web/src/domain/root.ts", kind: "runtime", lines: 10, bytes: 10, generated: false },
