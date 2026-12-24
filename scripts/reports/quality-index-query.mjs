@@ -156,7 +156,7 @@ function deadCodeStatus(item, bucket) {
   return "ACTIVE";
 }
 
-function findingSeverity(category, item) {
+function findingSeverity(_category, item) {
   return item?.severity ?? item?.level ?? "NOT_MEASURED";
 }
 
