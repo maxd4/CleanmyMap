@@ -180,8 +180,21 @@ function parseQualityExportReport(bytes) {
   try {
     const parsed = sanitizeValue(JSON.parse(bytes.toString("utf8")));
     const report = parsed.qualityOrchestration ?? parsed.orchestration ?? parsed;
-    return Array.isArray(report.findings) && report.findings.every((finding) => finding && typeof finding === "object" && !Array.isArray(finding))
-      && Array.isArray(report.producers) ? report : null;
+    if (Array.isArray(report.findings) && report.findings.every((finding) => finding && typeof finding === "object" && !Array.isArray(finding))
+      && Array.isArray(report.producers)) return report;
+    if (parsed.kind === "quality-ui-density" && Array.isArray(parsed.qualityFindings)
+      && parsed.qualityFindings.every((finding) => finding && typeof finding === "object" && !Array.isArray(finding))) {
+      const measured = parsed.measurementStatus === "MEASURED" && parsed.measurementFailures === 0;
+      return {
+        findings: parsed.qualityFindings,
+        producers: [{ id: "ui-density", measurementStatus: parsed.measurementStatus ?? "NOT_MEASURED" }],
+        executionStatus: measured ? "PASS" : "UNVERIFIED",
+        policyStatus: parsed.status === "PASS" ? "PASS" : "NOT_MEASURED",
+        completeness: measured ? "COMPLETE" : "PARTIAL",
+        identitySummary: parsed.qualityIdentitySummary ?? null,
+      };
+    }
+    return null;
   } catch { return null; } // Native reports can use a different format.
 }
 

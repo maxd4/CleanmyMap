@@ -419,6 +419,22 @@ test("profile, empty, absent and oversized quality reports retain honest export 
   assert.ok(partial.omissions.some((o) => o.reason === "SIZE_LIMIT"));
 });
 
+test("ui-density native quality findings remain available in the canonical export", (t) => {
+  const directory = fixture(t);
+  const profile = write(directory, "artifacts/quality/profile-ui-density--run--report.json", JSON.stringify({
+    kind: "quality-ui-density", status: "PASS", measurementStatus: "MEASURED", measurementFailures: 0,
+    qualityFindings: [{ id: "density-one", file: "apps/web/src/app/page.tsx", rule: "SECONDARY_TEXT_DENSITY", sources: ["ui-density"] }],
+  }));
+  const archive = publish(directory, { identity: "quality-ui-density", args: ["ui-density"], files: [profile],
+    metadata: { executionStatus: "PASS", policyStatus: "PASS", completeness: "COMPLETE" } });
+  const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
+  const manifest = verifyAuditArchive(fs.readFileSync(archive.path));
+  assert.equal(manifest.completeness, "COMPLETE");
+  assert.equal(manifest.projection.findingCount, 1);
+  assert.equal(JSON.parse(entries.get("audit-export/findings.json"))[0].id, "density-one");
+  assert.equal(JSON.parse(entries.get("audit-export/producers.json"))[0].id, "ui-density");
+});
+
 test("export preserves failure and strict exit codes when the child incorrectly succeeds", (t) => {
   const directory = fixture(t);
   const report = write(directory, "artifacts/quality/profile-code--run--report.json", "{}");
