@@ -29,6 +29,8 @@ test("Knip classifies externally provisioned validation binaries by their owning
   assert.ok(config.workspaces["."].entry.includes("scripts/performance/k6-uptime.js"));
   assert.ok(config.workspaces["."].ignoreDependencies.includes("k6"));
   assert.match(fs.readFileSync(new URL("../performance/run-k6-uptime.mjs", import.meta.url), "utf8"), /spawn\("k6"/);
+  assert.ok(config.workspaces["apps/web"].ignoreIssues["src/lib/actions/unified-source/index.ts"].includes("types"));
+  assert.match(fs.readFileSync(new URL("./check-9c-public-facades.mjs", import.meta.url), "utf8"), /"UnifiedSourceHealth"/);
 });
 
 function report(...entries) {

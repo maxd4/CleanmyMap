@@ -84,6 +84,7 @@
         "scripts/smoke-tests.mjs"
       ],
       "ignoreIssues": {
+        "src/lib/actions/unified-source/index.ts": ["types"],
         "src/components/ui/cmm-icon.tsx": ["types"],
         "src/lib/impact/impact-terrain-2026.ts": ["duplicates"],
         "src/lib/learning/quiz/quiz-quality-audit.ts": ["exports"],
