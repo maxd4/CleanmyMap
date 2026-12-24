@@ -1,11 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pythonExecutableCandidates, resolvePythonRuntime } from "./python-executable.mjs";
+import {
+  PYTHON_AST_MINIMUM_VERSION,
+  PYTHON_MAINTENANCE_MINIMUM_VERSION,
+  pythonExecutableCandidates,
+  resolvePythonRuntime,
+} from "./python-executable.mjs";
 
 const python = (executable, version = [3, 14, 1]) => ({
   status: 0,
   stdout: JSON.stringify({ executable, version }),
   stderr: "",
+});
+
+test("Python minimums remain 3.9 for AST analysis and 3.14 for maintenance", () => {
+  assert.deepEqual(PYTHON_AST_MINIMUM_VERSION, [3, 9]);
+  assert.deepEqual(PYTHON_MAINTENANCE_MINIMUM_VERSION, [3, 14]);
 });
 
 test("Python candidates are platform-aware and prefer the repository environment", () => {
@@ -44,8 +54,8 @@ test("the Windows Python launcher is used when standard aliases are unavailable"
     root: "C:\\repo",
     minimumVersion: [3, 14],
     fileExists: () => false,
-    spawn: (executable, args) => {
-      calls.push({ executable, args });
+    spawn: (executable, args, options) => {
+      calls.push({ executable, args, options });
       if (executable !== "py") return { status: null, error: Object.assign(new Error("not found"), { code: "ENOENT" }) };
       return python("C:\\Python314\\python.exe");
     },
@@ -53,7 +63,28 @@ test("the Windows Python launcher is used when standard aliases are unavailable"
 
   assert.equal(runtime.executable, "C:\\Python314\\python.exe");
   assert.equal(runtime.source, "py -3");
-  assert.deepEqual(calls.at(-1).args.slice(0, 1), ["-3"]);
+  assert.deepEqual(calls.map(({ executable, args }) => [executable, args[0]]), [
+    ["python.exe", "-c"], ["python", "-c"], ["py", "-3"],
+  ]);
+  assert.equal(calls.every(({ options }) => options.shell === false && options.cwd === "C:\\repo"), true);
+});
+
+test("all Windows interpreters below the maintenance minimum are rejected in candidate order", () => {
+  const calls = [];
+  assert.throws(() => resolvePythonRuntime({
+    platform: "win32",
+    root: "C:\\repo",
+    minimumVersion: [3, 14],
+    fileExists: () => false,
+    spawn: (executable, args, options) => {
+      calls.push({ executable, args, options });
+      return python(`C:\\Python\\${executable}`, [3, 13, 9]);
+    },
+  }), /PYTHON_EXECUTABLE_UNAVAILABLE: Python 3\.14 or newer is required; tried python\.exe \(3\.13\.9\), python \(3\.13\.9\), py -3 \(3\.13\.9\), python3 \(3\.13\.9\)/);
+  assert.deepEqual(calls.map(({ executable, args }) => [executable, args[0]]), [
+    ["python.exe", "-c"], ["python", "-c"], ["py", "-3"], ["python3", "-c"],
+  ]);
+  assert.equal(calls.every(({ options }) => options.shell === false && options.cwd === "C:\\repo"), true);
 });
 
 test("unsupported interpreters are rejected and a later compatible candidate may win", () => {
