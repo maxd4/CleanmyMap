@@ -11,10 +11,9 @@ test("worker override is optional, bounded, and accepts one value only", () => {
   assert.throws(() => resolveMaxWorkers(["--maxWorkers=2", "--maxWorkers=4"]), /INVALID/);
 });
 
-test("targeted related runs default to four workers while full runs retain Vitest defaults", () => {
-  assert.equal(resolveTargetedWorkers([], false), 4);
-  assert.equal(resolveTargetedWorkers([], true), null);
-  assert.equal(resolveTargetedWorkers(["--maxWorkers=2"], false), 2);
+test("targeted and full runs default to four workers and accept an explicit override", () => {
+  assert.equal(resolveTargetedWorkers([]), 4);
+  assert.equal(resolveTargetedWorkers(["--maxWorkers=2"]), 2);
 });
 
 test("progress keeps the JSON result reporter and its path", () => {
