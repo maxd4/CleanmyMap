@@ -223,7 +223,7 @@ Le parcours de parrainage possède sa propre capacité sous
 
 - `referrals.ts` porte les invitations, l'identité du parrainage, les caches
   invalidés et la réconciliation des récompenses ;
-- `referral-lineage-model.ts` porte les graphes, chaînes d'ancêtres, vues et classements purs ; `referral-lineage.ts` charge les profils via la RPC et conserve les exports historiques ;
+- `referral-lineage-model.ts` porte les graphes, chaînes d'ancêtres, vues et classements purs ; `referral-lineage-server.ts` charge les profils via la RPC côté serveur ;
 - `referral-contribution-proof.ts` porte la sélection de la première preuve admissible, commune à l'attribution et à la reconstruction ;
 - `referral-reconciliation.ts` porte l'idempotence et la réconciliation des
   contributions utiles ;
