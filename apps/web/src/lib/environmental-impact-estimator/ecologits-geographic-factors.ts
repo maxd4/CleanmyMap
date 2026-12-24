@@ -20,7 +20,7 @@ TG=TGO TH=THA TJ=TJK TK=TKL TL=TLS TM=TKM TN=TUN TO=TON TR=TUR TT=TTO TV=TUV TW=
 UZ=UZB VA=VAT VC=VCT VE=VEN VG=VGB VI=VIR VN=VNM VU=VUT WF=WLF WS=WSM YE=YEM YT=MYT ZA=ZAF ZM=ZMB ZW=ZWE
 `.trim().split(/\s+/).map(pair => pair.split("=")));
 
-export function resolveEcologitsCountryMix(region: string | null | undefined) {
+function resolveEcologitsCountryMix(region: string | null | undefined) {
   if (!region || !/^[A-Z]{2}$/.test(region)) return null;
   const zone = ECOLOGITS_COUNTRY_ZONES[region];
   if (!zone) return null;
@@ -28,7 +28,7 @@ export function resolveEcologitsCountryMix(region: string | null | undefined) {
   return mix?.zone === zone ? mix : null;
 }
 
-export function ecologitsGeographicFactor(region: string, value: number, kind: "gwp" | "wue"): ScientificFactorRecord {
+function ecologitsGeographicFactor(region: string, value: number, kind: "gwp" | "wue"): ScientificFactorRecord {
   const mix = resolveEcologitsCountryMix(region);
   const zone = mix?.zone ?? region;
   return {
