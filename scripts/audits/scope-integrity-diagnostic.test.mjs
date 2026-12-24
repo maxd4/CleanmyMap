@@ -433,6 +433,12 @@ test("reuse in quality-file-index, coverage-duplication-diagnostic, and runQuali
 
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cmm-scope-integrity-"));
   try {
+    fs.mkdirSync(path.join(tmpRoot, "scripts"), { recursive: true });
+    fs.writeFileSync(path.join(tmpRoot, "scripts", "tool.mjs"), "export const x = () => 1;\n", "utf8");
+    execFileSync("git", ["init", "-b", "main"], { cwd: tmpRoot, stdio: "ignore" });
+    execFileSync("git", ["add", "scripts/tool.mjs"], { cwd: tmpRoot, stdio: "ignore" });
+    execFileSync("git", ["-c", "user.name=scope fixture", "-c", "user.email=scope-fixture@example.invalid", "commit", "-m", "scope fixture"], { cwd: tmpRoot, stdio: "ignore" });
+    const scopeSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: tmpRoot, encoding: "utf8" }).trim();
     // Stage fresh LCOV, quality-audits reports, and scripts/knip.json to exercise real file readers
     fs.mkdirSync(path.join(tmpRoot, "apps", "web", "coverage"), { recursive: true });
     fs.writeFileSync(path.join(tmpRoot, "apps", "web", "coverage", "lcov.info"), "SF:src/lib/a.ts\nSF:apps/web/src/lib/b.test.ts\nend_of_record\n", "utf8");
@@ -488,14 +494,17 @@ test("reuse in quality-file-index, coverage-duplication-diagnostic, and runQuali
 
     const covDup = await runCoverageDuplicationDiagnostic({
       root: tmpRoot,
-      auditedSha: sha,
+      auditedSha: scopeSha,
       scope: "node",
       files: ["scripts/tool.mjs"],
       hasExplicitFiles: true,
       coverageRunner: () => ({ measurementStatus: "NOT_MEASURED", scopes: [], files: [] }),
       duplicationRunner: () => ({ source: "NOT_RUN", results: [] }),
     });
-    const covDupText = formatCoverageDuplicationReport({ ...covDup, scopeIntegrity: summary });
+    assert.equal(covDup.scopeIntegrity.scope, "node");
+    assert.equal(covDup.scopeIntegrity.totalFilesEvaluated, 1);
+    assert.equal(covDup.scopeIntegrity.status, "PASS");
+    const covDupText = formatCoverageDuplicationReport(covDup);
     assert.equal(typeof covDupText, "string");
     assert.match(covDupText, /SCOPE_INTEGRITY/);
   } finally {
