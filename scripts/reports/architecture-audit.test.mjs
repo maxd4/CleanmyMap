@@ -203,6 +203,7 @@ test("classifies unresolved imports by scope, source evidence, assets, generated
     "apps/web/src/domain/web.ts": [
       "import './resolved';",
       "import '@/domain/resolved';",
+      "import './resolved.ts?configuration-test';",
       "import './missing.ts';",
       "import './assets/logo.svg?url';",
       "import './assets/theme';",
@@ -233,11 +234,12 @@ test("classifies unresolved imports by scope, source evidence, assets, generated
   const graph = collectImportGraph(view, rows);
   const bySpecifier = new Map(graph.unresolvedImportAudit.items.map((item) => [`${item.scope}:${item.specifier}`, item]));
 
-  assert.equal(graph.unresolvedLocalImports, 10);
+  assert.equal(graph.unresolvedLocalImports, 9);
   assert.equal(graph.unresolvedImportAudit.method, "collectImportGraph");
   assert.equal(bySpecifier.get("web:./missing.ts").classification, "BROKEN_REFERENCE");
   assert.equal(bySpecifier.get("web:./missing.ts").reason, "NO_FILE_MATCHES_LOCAL_IMPORT_CANDIDATES");
-  assert.equal(bySpecifier.get("web:./assets/logo.svg?url").classification, "EXPECTED_EXTERNAL_OR_ASSET");
+  assert.equal(bySpecifier.has("web:./resolved.ts?configuration-test"), false);
+  assert.equal(bySpecifier.has("web:./assets/logo.svg?url"), false);
   assert.equal(bySpecifier.get("web:./assets/theme").classification, "EXPECTED_EXTERNAL_OR_ASSET");
   assert.equal(bySpecifier.get("web:../generated/schema").classification, "RESOLVER_LIMITATION");
   assert.equal(bySpecifier.get("mobile:@/screen").classification, "RESOLVER_LIMITATION");
@@ -248,16 +250,16 @@ test("classifies unresolved imports by scope, source evidence, assets, generated
   assert.equal(bySpecifier.get("web:./unmeasured.ts").classification, "NOT_MEASURED");
   assert.equal(bySpecifier.get("scripts:@/lib/auth/redirect-url").classification, "NOT_MEASURED");
   assert.equal(bySpecifier.get("scripts:@/lib/auth/redirect-url").reason, "FIXTURE_SOURCE_HAS_NO_RUNTIME_IMPORT_RESOLUTION_SCOPE");
-  assert.equal(graph.unresolvedImportAudit.summary.total, 10);
+  assert.equal(graph.unresolvedImportAudit.summary.total, 9);
   assert.equal(graph.unresolvedImportAudit.items.some((item) => item.specifier.includes("comment-only") || item.specifier.includes("fixture-only")), false);
   assert.deepEqual(graph.unresolvedImportAudit.summary.classifications, {
     BROKEN_REFERENCE: 2,
-    EXPECTED_EXTERNAL_OR_ASSET: 2,
+    EXPECTED_EXTERNAL_OR_ASSET: 1,
     RESOLVER_LIMITATION: 4,
     NOT_MEASURED: 2,
   });
   assert.match(formatUnresolvedImportSummary({ sourceSha: SHA_A, importGraph: graph }), /BROKEN_REFERENCE 2.*NOT_MEASURED 2/);
-  assert.match(formatUnresolvedImportSummary({ sourceSha: SHA_A, importGraph: graph }), /web\.ts:L3 \[web\] \.\/missing\.ts/);
+  assert.match(formatUnresolvedImportSummary({ sourceSha: SHA_A, importGraph: graph }), /web\.ts:L4 \[web\] \.\/missing\.ts/);
 });
 
 test("keeps an unavailable import audit explicitly NOT_MEASURED in the human summary", () => {

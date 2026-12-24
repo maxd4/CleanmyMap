@@ -347,12 +347,13 @@ function importCandidates(base) {
 
 function resolveImport(view, importer, specifier, scope, resolutionMode, configCache) {
   if (!specifier.startsWith(".") && !specifier.startsWith("@/")) return null;
-  const bases = specifier.startsWith("@/")
-    ? aliasImportBases(view, importer, specifier, scope, configCache).bases
-    : [path.posix.normalize(path.posix.join(path.posix.dirname(importer), specifier))];
+  const resourceSpecifier = specifier.split(/[?#]/, 1)[0];
+  const bases = resourceSpecifier.startsWith("@/")
+    ? aliasImportBases(view, importer, resourceSpecifier, scope, configCache).bases
+    : [path.posix.normalize(path.posix.join(path.posix.dirname(importer), resourceSpecifier))];
   const configPath = nearestImportTsconfig(view, importer, scope);
   const usesNodeEsmResolution = scope === "scripts" && !configPath && resolutionMode !== "COMMONJS"
-    && !path.posix.extname(specifier.split(/[?#]/, 1)[0]);
+    && !path.posix.extname(resourceSpecifier);
   const candidates = bases.flatMap((base) => usesNodeEsmResolution ? [base] : importCandidates(base));
   return candidates.find((candidate) => view.isFile(candidate)) ?? null;
 }
