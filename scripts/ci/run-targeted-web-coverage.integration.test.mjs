@@ -315,6 +315,7 @@ test("active mode includes V8 at 100 cumulative lines", async () => {
       getCandidateDiffFiles: () => ["apps/web/src/lib/sample.ts"],
       getCumulativeGitDiffStats: () => ({ added: 100, deleted: 0, total: 100, binaryFiles: 0, generatedOrLockfiles: 0 }),
       resolveRuntimeFiles: () => ["src/lib/sample.ts"],
+      findReusableWebCoverageProof: () => null,
       runVitest: (options) => { coverageEnabled = options.coverageEnabled; return syntheticVitest(root); },
       createTestManifest: () => ({ schemaVersion: 1, method: "vitest-related", candidateSha, baseSha, success: true, testCount: 2, testFileCount: 1, testFiles: [{ path: testPath, sha256: "c".repeat(64) }] }),
       writeCoverageEvidence: () => { evidenceWrites += 1; },
@@ -355,6 +356,7 @@ test("active V8 iteration retains a conforming file and reruns only the deficit"
       getCandidateDiffFiles: () => ["apps/web/src/lib/sample.ts", "apps/web/src/lib/other.ts"],
       getCumulativeGitDiffStats: () => ({ added: 100, deleted: 0, total: 100, binaryFiles: 0, generatedOrLockfiles: 0 }),
       resolveRuntimeFiles: () => ["src/lib/sample.ts", "src/lib/other.ts"],
+      findReusableWebCoverageProof: () => null,
       runVitest: (options) => {
         calls.push({ files: [...options.files], coverageEnabled: options.coverageEnabled });
         writeReports(calls.length === 1 ? { first: 80, second: 30 } : { first: 1, second: 80 });
