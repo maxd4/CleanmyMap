@@ -72,11 +72,12 @@ test("each publication lot commits and pushes when complementary proof is unavai
   const runner = await readRepoFile("scripts/ci/run-validation-mode.mjs");
   const publicationRules = root.split("### R05 —")[1]?.split("### R06 —")[0];
   assert.ok(publicationRules, "R05 must define publication rules");
-  for (const document of [publicationRules, testing, executionGuide, repoSkill, skillMirror]) {
+  for (const document of [publicationRules, testing, executionGuide, skillMirror]) {
     assert.match(document, /poussé[\s\S]{0,30}immédiatement|pousser[\s\S]{0,30}immédiatement|publication immédiate/i);
     assert.match(document, /indépendant|conforme/i);
     assert.match(document, /sécurité|intégrité|risque/i);
   }
+  assert.match(repoSkill, /R01–R06[\s\S]{0,120}AGENTS\.md/);
   assert.match(scripts, /AGENTS\.md\]\(\.\.\/AGENTS\.md\) R05 porte les règles universelles de publication/i);
   assert.match(chatgpt, /AGENTS\.md[\s\S]{0,100}unique source des règles universelles/i);
   assert.match(publicationRules, /Publier tout préfixe conforme que le\s+publisher peut isoler sans embarquer de commit non conforme/i);
