@@ -8,6 +8,7 @@ import { prepareHeavyArtifactBudget } from "../dev/artifacts-lifecycle.mjs";
 import { coverageCandidateIdentity, runCoverageEntryPoint } from "./targeted-runtime-coverage.mjs";
 
 import { COVERAGE_ENFORCEMENT_POLICY } from "../checks/coverage-policy.mjs";
+import { packageManagerInvocation } from "./package-manager-invocation.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -50,14 +51,14 @@ export function runMobileCoverage({
     delete executionEnvironment.CMM_COVERAGE_CANDIDATE_IDENTITY;
   }
   const coverageEnabled = coveragePolicy.suspension?.active !== true || measure;
-  const useNodeForNpmCli = platform === "win32" && typeof npmCliPath === "string" && npmCliPath.length > 0;
-  const npmCommand = useNodeForNpmCli ? nodeExecutable : npmExecutable;
-  const npmPrefix = useNodeForNpmCli ? [npmCliPath] : [];
+  const npmCommand = packageManagerInvocation({
+    name: "npm", platform, nodeExecutable, executable: npmExecutable, packageManagerCliPath: npmCliPath,
+  });
   console.log(`COVERAGE_CANDIDATE_PREFLIGHT: ${identity?.verified ? "PASS" : "DIAGNOSTIC_WORKTREE_LIVE"} (mobile)`);
   console.log(`MOBILE_COVERAGE_MODE: ${coveragePolicy.suspension?.active !== true ? "ENFORCE" : measure ? "INFORMATIVE_MEASURE" : "SUSPENDED"}`);
 
-  const tests = run(spawn, npmCommand, [
-    ...npmPrefix,
+  const tests = run(spawn, npmCommand.executable, [
+    ...npmCommand.prefixArgs,
     "run",
     coverageEnabled ? "test:coverage" : "test",
     "-w",

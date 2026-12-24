@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
+import { packageManagerInvocation } from "./package-manager-invocation.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,14 +65,12 @@ export function parseArgs(argv = [], options = {}) {
 }
 
 export function runSupabase(args) {
-  const executable = process.platform === "win32" ? "npx.cmd" : "npx";
-  return spawnSync(executable, ["supabase", ...args], {
+  const command = packageManagerInvocation({ name: "npx", platform: process.platform, executable: process.platform === "win32" ? "npx.cmd" : "npx" });
+  return spawnSync(command.executable, [...command.prefixArgs, "supabase", ...args], {
     cwd: webRoot,
     encoding: "utf8",
     stdio: "pipe",
-    // Windows exposes npx.cmd as a command wrapper; Node cannot pipe it
-    // directly without the platform shell, while Unix npx remains direct.
-    shell: process.platform === "win32",
+    shell: false,
     windowsHide: true,
   });
 }

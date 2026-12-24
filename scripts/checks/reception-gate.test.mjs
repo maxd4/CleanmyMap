@@ -1250,6 +1250,13 @@ test("adversarial CLI bypasses fail closed (missing/equal baseRef, declarative r
 });
 
 test("AST test-body detection preserves string literals, execution context, historical duplicates, and Git candidate isolation", () => {
+  const pythonBodies = extractNormalizedTestBodies(
+    "def test_python_ast_works():\n    assert 2 + 2 == 4\n",
+    "test_python_ast.py",
+  );
+  assert.equal(pythonBodies.length, 1);
+  assert.equal(pythonBodies[0].title, "test_python_ast_works");
+
   // 1. "a  b" vs "a b" must NOT collide
   const diffLiterals = extractNormalizedTestBodies(
     'it("t1", () => { expect(fn("a  b")).toBe("a  b"); });\nit("t2", () => { expect(fn("a b")).toBe("a b"); });',

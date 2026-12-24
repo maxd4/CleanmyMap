@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 import path from "node:path";
-import fs from "node:fs";
 import process from "node:process";
 import { spawnSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
@@ -11,6 +10,7 @@ import { coverageCandidateIdentity, runCoverageEntryPoint } from "./targeted-run
 import { createRequire } from "node:module";
 
 import { COVERAGE_ENFORCEMENT_POLICY } from "../checks/coverage-policy.mjs";
+import { packageManagerInvocation } from "./package-manager-invocation.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const require = createRequire(import.meta.url);
@@ -18,12 +18,8 @@ const defaultC8Executable = process.platform === "win32" ? process.execPath : "c
 const defaultC8Script = path.join(path.dirname(require.resolve("c8/package.json")), "bin", "c8.js");
 
 function npmInvocation({ platform = process.platform, nodeExecutable = process.execPath, npmExecutable = platform === "win32" ? "npm.cmd" : "npm", npmCliPath = process.env.npm_execpath } = {}) {
-  if (platform !== "win32") return { executable: npmExecutable, args: ["run", "test:scripts"] };
-  if (npmExecutable.toLowerCase() !== "npm.cmd") return { executable: npmExecutable, args: ["run", "test:scripts"] };
-  const fallbackCliPath = path.join(path.dirname(nodeExecutable), "node_modules", "npm", "bin", "npm-cli.js");
-  const cliPath = npmCliPath || (fs.existsSync(fallbackCliPath) ? fallbackCliPath : null);
-  if (!cliPath) throw new Error("NODE_COVERAGE_NPM_CLI_UNAVAILABLE: Windows requires npm_execpath or the colocated npm CLI.");
-  return { executable: nodeExecutable, args: [cliPath, "run", "test:scripts"] };
+  const command = packageManagerInvocation({ name: "npm", platform, nodeExecutable, executable: npmExecutable, packageManagerCliPath: npmCliPath });
+  return { executable: command.executable, args: [...command.prefixArgs, "run", "test:scripts"] };
 }
 
 export function nodeCoverageCommands({

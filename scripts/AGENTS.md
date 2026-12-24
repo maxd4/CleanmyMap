@@ -28,6 +28,7 @@ médias et rapports présents sous `scripts/`.
 - distinguer les scripts d'audit ou read-only des scripts pouvant muter une
   donnée, un artefact ou un environnement ;
 - privilégier une validation ciblée avant une suite lourde.
+- pour lancer un outil externe, transmettre les arguments structurés avec `shell: false`, fixer le `cwd` et résoudre la capacité réelle via le helper canonique `ci/python-executable.mjs` pour Python ; ne pas supposer qu'un alias (`python3`, `.cmd`) existe. Sur erreur d'environnement, qualifier l'erreur, tester les candidats disponibles sans répéter la commande incompatible, puis corriger le mécanisme propriétaire si le défaut est reproductible. Voir [exécution locale](../documentation/operations/agent-resource-recovery.md#exécution-locale-des-outils).
 - les tests qui créent un worktree Git allouent une destination unique par
   exécution, marquent la ressource comme possédée seulement après la réussite
   de `git worktree add` et ne retirent que les worktrees ainsi créés. Un échec

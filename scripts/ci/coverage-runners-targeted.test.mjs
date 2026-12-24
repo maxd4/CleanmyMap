@@ -23,7 +23,8 @@ test("Python targeted evidence uses the producer's resolved virtual environment"
     write("maintenance/python/tests/test_value.py", "from value import value\n");
     // A small coverage module exercises command selection and evidence without requiring pytest in this fixture.
     write("coverage.py", `import pathlib, sys\nargs = sys.argv[1:]\nif args[0] == 'xml':\n    pathlib.Path(args[args.index('-o') + 1]).write_text('<coverage/>')\n`);
-    execFileSync("python", ["-m", "venv", "--without-pip", path.join(root, "maintenance/python/.venv")], { timeout: 30000 });
+    const repositoryPython = resolvePythonExecutable({ root: path.resolve(import.meta.dirname, "../..") });
+    execFileSync(repositoryPython, ["-m", "venv", "--without-pip", path.join(root, "maintenance/python/.venv")], { timeout: 30000 });
     const executable = resolvePythonExecutable({ root });
     assert.notEqual(executable, "python");
     git("init", "-q");

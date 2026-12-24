@@ -7,6 +7,7 @@ import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { gitExecutable } from "./git-executable.mjs";
+import { packageManagerInvocation } from "./package-manager-invocation.mjs";
 import { readFileNoFollowSync } from "./safe-paths.mjs";
 import { finalizeCommitAttribution, finalizeMergeCommitAttribution, prepareCommitAttributionIntent, recordPublicationProvenance, verifyCommitAttributionIntent, verifyPublishedCommitAttributions } from "./publish-commit-attribution.mjs";
 import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
@@ -573,19 +574,19 @@ export function commitCandidate({
   callerIndexLockTimeoutMs = CALLER_INDEX_LOCK_TIMEOUT_MS,
   callerIndexLockSleep = waitSynchronously,
   callerIndexReconciliation = null,
-  runCommand = (executable, args, env = process.env) => spawnSync(
-    process.platform === "win32" && executable === "npm" ? "npm.cmd" : executable,
-    args,
-    {
+  runCommand = (executable, args, env = process.env) => {
+    const command = executable === "npm"
+      ? packageManagerInvocation({ name: "npm", executable: process.platform === "win32" ? "npm.cmd" : "npm" })
+      : { executable, prefixArgs: [] };
+    return spawnSync(command.executable, [...command.prefixArgs, ...args], {
       cwd: repositoryRoot,
       env,
       encoding: "utf8",
       stdio: "inherit",
-      // Windows cannot spawn npm.cmd directly without a command shell. The
-      // caller uses fixed internal hook arguments, not user-provided input.
-      shell: process.platform === "win32" && executable === "npm",
-    },
-  ),
+      shell: false,
+      windowsHide: true,
+    });
+  },
 } = {}) {
   if (!candidate?.candidateFiles?.length) throw new Error("DEPLOY_PUBLICATION_CANDIDATE_EMPTY");
   const previousLockToken = process.env.CMM_FINALIZATION_LOCK_TOKEN;

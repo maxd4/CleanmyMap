@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { gitExecutable } from "../ci/git-executable.mjs";
+import { PYTHON_MAINTENANCE_MINIMUM_VERSION, resolvePythonRuntime } from "../ci/python-executable.mjs";
 import { sessionMemoryStatus } from "./update-session-memory.mjs";
 
 const ROOT = process.cwd();
@@ -38,6 +39,12 @@ console.log("Session bootstrap ready.");
 console.log("MODEL=MAIN-ONLY/MULTI-WRITER-COORDONNE");
 console.log("BRANCH=main");
 console.log(`SESSION_MEMORY=VALID updated=${sessionMemory.date}`);
+try {
+  const python = resolvePythonRuntime({ root: ROOT, minimumVersion: PYTHON_MAINTENANCE_MINIMUM_VERSION });
+  console.log(`PYTHON_RUNTIME=AVAILABLE version=${python.version.join(".")} source=${python.source}`);
+} catch {
+  console.log("PYTHON_RUNTIME=UNAVAILABLE required=3.14+");
+}
 if (sessionMemory.stale) {
   console.warn(`SESSION_MEMORY_STALE age_days=${sessionMemory.ageDays} threshold_days=14`);
 }

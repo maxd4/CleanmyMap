@@ -39,6 +39,35 @@ créer une session persistante sans autorisation applicable.
    indisponibles, refusées ou non autorisées. Indiquer l'interface et l'action
    minimale qui reste nécessaires; ne pas généraliser à tout le service.
 
+## Exécution locale des outils
+
+Pour une commande qui échoue au démarrage, lire l'erreur avant de choisir une
+alternative. Vérifier l'OS, le shell, le `cwd`, les arguments et la capacité
+réelle de l'exécutable; ne pas supposer qu'un alias du PATH ou un lanceur de
+scripts (`.cmd`) est exécutable directement. Les runners Node passent les
+arguments dans un tableau, fixent leur répertoire de travail et évitent le
+shell sauf contrat explicite. Sous Windows, préférer le CLI npm lancé par Node
+si l'adaptateur `.cmd` ne peut pas être appelé sans shell. Une commande Bash,
+CMD ou PowerShell ne se transpose pas par simple changement de guillemets.
+
+Dans CleanMyMap, `scripts/ci/python-executable.mjs` est le résolveur partagé
+des interpréteurs Python : il privilégie le venv du dépôt, sonde la version,
+puis essaie les candidats de la plateforme avec des arguments séparés. Le
+runner de maintenance exige Python 3.14+, tandis que l'analyse AST
+`identical-tests` requiert 3.9+. Une commande utilisant explicitement un
+interpréteur personnalisé peut le conserver. `session:bootstrap` signale la
+disponibilité de Python 3.14+ sans afficher de chemin local. Si un défaut
+reproductible vient d'un script canonique, corriger son mécanisme propriétaire
+et ajouter un test du cas défaillant et de l'alternative compatible; ne garder
+aucune adaptation locale comme solution durable.
+
+Pour les commandes longues, suivre leur processus/session jusqu'au code de
+sortie terminal et conserver le `cwd`, les arguments utiles et le diagnostic,
+sans exposer l'environnement complet. Ne pas relancer un processus encore actif
+ni considérer un délai d'attente comme son résultat. Comparer les versions,
+dépendances et variables non sensibles aux contrats CI avant d'attribuer un
+échec au code.
+
 ## Services CleanMyMap
 
 | Service | Alternatives à vérifier | Contrat à respecter |

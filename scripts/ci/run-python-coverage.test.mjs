@@ -16,16 +16,18 @@ test("Python coverage prefers the declared Windows virtual environment", () => {
 });
 
 test("Python coverage prefers the declared POSIX virtual environment", () => {
+  const expectedExecutable = path.join(root, "maintenance", "python", ".venv", "bin", "python");
   const executable = resolvePythonExecutable({
     platform: "linux",
     root,
     fileExists: (candidate) => candidate.endsWith(path.join(".venv", "bin", "python")),
+    spawn: () => ({ status: 0, stdout: JSON.stringify({ executable: expectedExecutable, version: [3, 14, 3] }) }),
   });
-  assert.equal(executable, path.join(root, "maintenance", "python", ".venv", "bin", "python"));
+  assert.equal(executable, expectedExecutable);
 });
 
-test("Python coverage falls back to the configured CI interpreter when no local environment exists", () => {
-  assert.equal(resolvePythonExecutable({ platform: "linux", root, fileExists: () => false }), "python");
+test("Python coverage rejects unsupported fallback interpreters when no local environment exists", () => {
+  assert.throws(() => resolvePythonExecutable({ platform: "linux", root, fileExists: () => false }), /PYTHON_EXECUTABLE_UNAVAILABLE/);
 });
 
 test("Python coverage delegates to the locked coverage and pytest modules", () => {

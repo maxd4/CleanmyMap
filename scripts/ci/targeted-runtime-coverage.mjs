@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { gitExecutable } from "./git-executable.mjs";
+import { PYTHON_MAINTENANCE_MINIMUM_VERSION, resolvePythonExecutable as resolvePython } from "./python-executable.mjs";
 import { directScriptTestDependencies, discoverScriptTestFiles, EXCLUSIVE_SCRIPT_TEST_FILES, selectDevelopmentScriptTests } from "./run-script-tests.mjs";
 import { readFileNoFollowSync, resolvePathWithinRoot } from "./safe-paths.mjs";
 import { runWithExecutionEvidence, verifyExecutionEvidence } from "../checks/execution-evidence.mjs";
@@ -41,12 +42,8 @@ const git = (repositoryRoot, args) => execFileSync(gitExecutable(), args, {
   cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"],
 }).trim();
 
-export function resolvePythonExecutable({ platform = process.platform, root: repositoryRoot = root, fileExists = fs.existsSync } = {}) {
-  const parts = platform === "win32"
-    ? ["maintenance", "python", ".venv", "Scripts", "python.exe"]
-    : ["maintenance", "python", ".venv", "bin", "python"];
-  const executable = path.join(repositoryRoot, ...parts);
-  return fileExists(executable) ? executable : "python";
+export function resolvePythonExecutable({ platform = process.platform, root: repositoryRoot = root, fileExists = fs.existsSync, spawn } = {}) {
+  return resolvePython({ platform, root: repositoryRoot, fileExists, spawn, minimumVersion: PYTHON_MAINTENANCE_MINIMUM_VERSION });
 }
 
 export function coverageCandidateIdentity({ repositoryRoot, scope }) {

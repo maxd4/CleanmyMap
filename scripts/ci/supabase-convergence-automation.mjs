@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process";
+import { packageManagerInvocation } from "./package-manager-invocation.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -503,9 +504,15 @@ export function assertMainStable(expected, observed) {
 export async function runConvergence({
   candidate = assertCandidate, preflight = runPreflight, locateProof = findProof,
   askProof = requestProof, backup = ensureBackup, verifyWeb = verifyWebCompatibility,
-  currentWeb = deployedWeb, applyMigrations = () => spawnSync("npx", ["supabase", "db", "push", "--linked", "--yes"], {
-    cwd: path.resolve("apps/web"), encoding: "utf8", timeout: 15 * 60_000, maxBuffer: 8 * 1024 * 1024,
-  }),
+  currentWeb = deployedWeb, applyMigrations = () => {
+    const command = packageManagerInvocation({
+      name: "npx", platform: process.platform, executable: process.platform === "win32" ? "npx.cmd" : "npx",
+    });
+    return spawnSync(command.executable, [...command.prefixArgs, "supabase", "db", "push", "--linked", "--yes"], {
+      cwd: path.resolve("apps/web"), encoding: "utf8", timeout: 15 * 60_000, maxBuffer: 8 * 1024 * 1024,
+      shell: false, windowsHide: true,
+    });
+  },
   notify = reportIssue,
 } = {}) {
   let pending = [];

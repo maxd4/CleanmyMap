@@ -15,6 +15,7 @@ import {
   isInstrumentableCoveragePath,
 } from "./coverage-policy.mjs";
 import { gitExecutable } from "../ci/git-executable.mjs";
+import { PYTHON_AST_MINIMUM_VERSION, resolvePythonRuntime } from "../ci/python-executable.mjs";
 
 const FULL_SHA_RE = /^[0-9a-f]{40}$/i;
 
@@ -192,20 +193,17 @@ function extractPythonTestBodies(content, filePath = "test.py") {
     "    out.append({'title': node.name, 'hash': h, 'body': body})",
     "print(json.dumps(out))",
   ].join("\n");
-  let lastError = null;
-  for (const pyBin of ["python", "python3"]) {
-    try {
-      const stdout = execFileSync(pyBin, ["-c", pyScript], {
-        input: String(content ?? ""),
-        encoding: "utf8",
-        stdio: ["pipe", "pipe", "pipe"],
-      });
-      return JSON.parse(stdout);
-    } catch (error) {
-      lastError = error;
-    }
+  try {
+    const python = resolvePythonRuntime({ minimumVersion: PYTHON_AST_MINIMUM_VERSION });
+    const stdout = execFileSync(python.executable, ["-c", pyScript], {
+      input: String(content ?? ""),
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    return JSON.parse(stdout);
+  } catch (error) {
+    throw new Error(`PYTHON_TEST_AST_ANALYSIS_FAILED (${filePath}): ${error instanceof Error ? error.message : String(error)}`);
   }
-  throw new Error(`PYTHON_TEST_AST_ANALYSIS_FAILED (${filePath}): ${lastError instanceof Error ? lastError.message : String(lastError)}`);
 }
 
 export function extractNormalizedTestBodies(content, filePath = "test.ts") {

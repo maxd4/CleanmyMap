@@ -33,6 +33,16 @@ réussi.
 
 ## Installation reproductible
 
+Les outils JavaScript sélectionnent d'abord `maintenance/python/.venv`, puis
+sonde les lanceurs Python disponibles avec des arguments séparés et sans shell.
+Le runner de maintenance exige Python 3.14 ou plus, conformément à la CI.
+L'analyse AST de `identical-tests` requiert Python 3.9 ou plus pour
+`ast.unparse` et peut donc fonctionner avec un interpréteur compatible même si
+`python3` est absent ou cassé. `session:bootstrap` indique si l'interpréteur de
+maintenance est disponible sans afficher son chemin local. Pour diagnostiquer
+un échec, vérifier la version et l'environnement virtuel avant de relancer le
+contrôle concerné.
+
 Depuis `maintenance/python/` :
 
 ```powershell
