@@ -226,6 +226,7 @@ test("matrix across extensions, paths, responsibilities and real analyzer output
     "apps/web/src/lib/authz.test.ts": "export function testAuth() {}\n",
     "apps/web/src/app/api/actions/route.test.helpers.ts": "export function makePayload() { return {}; }\n",
     "apps/mobile/mobile-app.tsx": "export default function App() { return null; }\n",
+    "apps/mobile/scripts/maestro-runtime-config.cjs": "function resolve(config) { return config; } module.exports = { resolve };\n",
     "scripts/checks/quality-scope.mjs": "export function run() { return 1; }\n",
     "e2e/action-concurrency.mjs": "export async function runConcurrency() { return true; }\n",
     "e2e/smoke-public.spec.ts": "export const spec = true;\n",
@@ -284,6 +285,11 @@ test("matrix across extensions, paths, responsibilities and real analyzer output
   const helperRow = report.files.find((f) => f.path === "apps/web/src/app/api/actions/route.test.helpers.ts");
   assert.equal(helperRow.classification.nature, "test-support");
   assert.equal(helperRow.tools.duplication.status, "EXCLUDED_JUSTIFIED");
+
+  const cjsRuntimeRow = report.files.find((f) => f.path === "apps/mobile/scripts/maestro-runtime-config.cjs");
+  assert.equal(cjsRuntimeRow.classification.runtime, "node");
+  assert.equal(cjsRuntimeRow.classification.nature, "executable");
+  assert.deepEqual(cjsRuntimeRow.tools.duplication.matchedScopes, ["runtime"]);
 
   // Migrations and .d.ts must be EXCLUDED_JUSTIFIED for coverage and duplication
   const migrationRow = report.files.find((f) => f.path === "apps/web/supabase/migrations/20261201000000_init.sql");

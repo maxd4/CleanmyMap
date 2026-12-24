@@ -55,7 +55,7 @@ export const BLIND_SPOT_CODES = Object.freeze({
 
 const SUPPORTED_SCOPES = new Set(["web", "mobile", "node", "python", "sql", "all"]);
 const SOURCE_CONTENT_INSPECT_RE = /\.(?:[cm]?[jt]sx?)$/i;
-const MAINTAINABILITY_EXT_RE = /\.(?:mjs|js|ts|tsx)$/;
+const MAINTAINABILITY_EXT_RE = /\.(?:cjs|mjs|js|jsx|ts|tsx)$/;
 const IMPORT_GRAPH_EXT_RE = /\.(?:[cm]?[jt]sx?)$/i;
 const IMPORT_GRAPH_ROOTS = Object.freeze(["apps/web/src", "apps/mobile", "scripts", "e2e"]);
 const COMPLEXITY_EXT_RE = /\.(?:[cm]?[jt]sx?)$/i;

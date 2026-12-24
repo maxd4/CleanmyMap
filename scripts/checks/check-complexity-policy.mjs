@@ -38,6 +38,10 @@ function normalizeRepositoryPath(file) {
   return file.replaceAll("\\", "/");
 }
 
+export function isComplexitySourcePath(file) {
+  return /\.(?:cjs|mjs|js|jsx|ts|tsx)$/.test(normalizeRepositoryPath(file));
+}
+
 function git(args) {
   return execFileSync(gitExecutable(), args, {
     cwd: repositoryRoot,
@@ -337,7 +341,7 @@ export async function runComplexityPolicy({ scope = cliScope, selectedFiles = nu
     const untracked = git(["ls-files", "--others", "--exclude-standard", "--", ...activeSourceRoots])
       .split(/\r?\n/).filter(Boolean)
       .map(normalizeRepositoryPath)
-      .filter((file) => /\.(ts|tsx)$/.test(file));
+      .filter(isComplexitySourcePath);
     for (const file of untracked) {
       changedRanges.set(file, [{ start: 1, end: Number.MAX_SAFE_INTEGER }]);
       changedPaths.add(file);
@@ -369,7 +373,7 @@ export async function runComplexityPolicy({ scope = cliScope, selectedFiles = nu
     overrideConfigFile: true,
     overrideConfig: [
       {
-        files: ["**/*.ts", "**/*.tsx"],
+        files: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.cjs", "**/*.jsx"],
         languageOptions: { parser: tseslint.parser },
         rules: {
           complexity: ["error", 0],
@@ -379,12 +383,12 @@ export async function runComplexityPolicy({ scope = cliScope, selectedFiles = nu
     ],
   });
   let sourceFiles = view
-      ? activeSourceRoots.flatMap((root) => view.listFiles(root)).filter((file) => /\.(ts|tsx)$/.test(file) && (!(changedOnly || stagedOnly) || changedRanges.has(file)))
+      ? activeSourceRoots.flatMap((root) => view.listFiles(root)).filter((file) => isComplexitySourcePath(file) && (!(changedOnly || stagedOnly) || changedRanges.has(file)))
       : (changedOnly
-        ? [...changedRanges.keys()].filter((file) => /\.(ts|tsx)$/.test(file) && fs.existsSync(path.join(repositoryRoot, file)))
-        : git(["ls-files", "--", ...activeSourceRoots]).split(/\r?\n/).filter((file) => /\.(ts|tsx)$/.test(file) && fs.existsSync(path.join(repositoryRoot, file))));
+        ? [...changedRanges.keys()].filter((file) => isComplexitySourcePath(file) && fs.existsSync(path.join(repositoryRoot, file)))
+        : git(["ls-files", "--", ...activeSourceRoots]).split(/\r?\n/).filter((file) => isComplexitySourcePath(file) && fs.existsSync(path.join(repositoryRoot, file))));
   if (selected) {
-    sourceFiles = [...selected].filter((file) => /\.(ts|tsx)$/.test(file)
+    sourceFiles = [...selected].filter((file) => isComplexitySourcePath(file)
       && activeSourceRoots.some((root) => file === root || file.startsWith(`${root}/`))
       && (view ? view.exists(file) : fs.existsSync(path.join(repositoryRoot, file))));
   }

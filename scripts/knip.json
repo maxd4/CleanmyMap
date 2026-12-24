@@ -93,13 +93,12 @@
     "apps/mobile": {
       "entry": [
         "index.ts",
-        "app.tsx",
         "tasks/**/*.ts",
         "security/**/*.test.mjs",
         "app.json"
       ],
       "project": [
-        "**/*.{js,mjs,ts,tsx,json}",
+        "**/*.{js,mjs,cjs,ts,tsx,json}",
         "!vendor/**"
       ],
       "ignoreIssues": {

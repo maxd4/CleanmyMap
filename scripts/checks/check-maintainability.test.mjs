@@ -282,11 +282,18 @@ test("le rapport conserve NOT_MEASURED pour un fichier non pris en charge", asyn
   assert.deepEqual(report.maintainabilityStatuses, [{ path: "apps/web/src/fixture.css", status: "NOT_MEASURED", reason: "UNSUPPORTED_FILE_TYPE" }]);
 });
 
-test("JavaScript CommonJS sources are measured by the maintainability engine", async () => {
+test("JavaScript and CJS CommonJS sources are measured by the maintainability engine", async () => {
   const report = await analyzeMaintainabilitySources({
-    files: [{ path: "scripts/cleanup/example.js", source: "function choose(value) { if (value) return 1; return 0; } module.exports = choose;" }],
+    files: [
+      { path: "scripts/cleanup/example.js", source: "function choose(value) { if (value) return 1; return 0; } module.exports = choose;" },
+      { path: "apps/mobile/scripts/maestro-runtime-config.cjs", source: "function resolve(config) { if (!config) return null; return config; } module.exports = { resolve };" },
+    ],
   });
   assert.equal(report.summary.filesNotMeasured, 0);
-  assert.equal(report.maintainabilityStatuses[0].status, "PRESENT");
-  assert.ok(report.metrics.some((metric) => metric.functionIdentity === "named:choose#1"));
+  assert.deepEqual(report.maintainabilityStatuses.map(({ path, status }) => ({ path, status })), [
+    { path: "scripts/cleanup/example.js", status: "PRESENT" },
+    { path: "apps/mobile/scripts/maestro-runtime-config.cjs", status: "PRESENT" },
+  ]);
+  assert.ok(report.metrics.some((metric) => metric.path === "scripts/cleanup/example.js" && metric.functionIdentity === "named:choose#1"));
+  assert.ok(report.metrics.some((metric) => metric.path === "apps/mobile/scripts/maestro-runtime-config.cjs" && metric.functionIdentity === "named:resolve#1"));
 });

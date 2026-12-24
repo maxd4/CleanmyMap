@@ -25,7 +25,7 @@ import {
   FUNCTION_IDENTITY_SCHEME_VERSION,
   validateBaselineShape,
 } from "./complexity-policy.mjs";
-import { assertBaselineFresh, evaluateMetrics, parseChangedDiffText, resolveChangedFrom } from "./check-complexity-policy.mjs";
+import { assertBaselineFresh, evaluateMetrics, isComplexitySourcePath, parseChangedDiffText, resolveChangedFrom } from "./check-complexity-policy.mjs";
 import { classifyFileKind as classifyTopHeavyFileKind } from "./top-heavy-measurement.mjs";
 
 test("complexity target blocks new code at 15 for domain and 20 for runtime", () => {
@@ -345,6 +345,17 @@ test("MJS utilise le parser JavaScript tout en conservant l'identité et les lig
   assert.deepEqual(metadata.map(({ functionIdentity, line, functionStartLine, functionEndLine }) => ({ functionIdentity, line, functionStartLine, functionEndLine })), [
     { functionIdentity: "named:fixture#1", line: 1, functionStartLine: 1, functionEndLine: 3 },
   ]);
+});
+
+test("the complexity producer includes CommonJS runtime sources and rejects unsupported JavaScript formats", () => {
+  assert.equal(isComplexitySourcePath("apps/mobile/scripts/maestro-runtime-config.cjs"), true);
+  assert.equal(isComplexitySourcePath("apps/mobile/scripts/maestro-runtime-config.ts"), true);
+  assert.equal(isComplexitySourcePath("apps/mobile/scripts/maestro-runtime-config.js"), true);
+  assert.equal(isComplexitySourcePath("apps/mobile/scripts/maestro-runtime-config.jsx"), true);
+  assert.equal(isComplexitySourcePath("apps/mobile/scripts/maestro-runtime-config.json"), false);
+  assert.deepEqual(listFunctionMetadata("apps/mobile/scripts/maestro-runtime-config.cjs", "function resolve(config) { return config; } module.exports = { resolve };" )
+    .map(({ functionIdentity, line, functionStartLine, functionEndLine }) => ({ functionIdentity, line, functionStartLine, functionEndLine })),
+  [{ functionIdentity: "named:resolve#1", line: 1, functionStartLine: 1, functionEndLine: 1 }]);
 });
 
 test("test filename forms are classified as tests by both quality owners", () => {

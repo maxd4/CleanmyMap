@@ -294,10 +294,13 @@ restent dans `fixtures/data`; les tests, y compris les contrats TypeScript de
 `supabase/migration-contracts`, restent dans `tests`. Les racines runtime
 incluent les points d’entrée Web `instrumentation.ts` et
 `instrumentation-client.ts`, ainsi que les outils exécutables de `scripts/data`.
-Les modules runtime ne sont pas aussi classés `fixtures/data`. La correction des
-règles de corpus conserve les empreintes de clones et la baseline de métriques
-historique; les paramètres de détection et seuils ne changent pas. `scope-integrity`
-signale toujours les catégories incompatibles et omissions réelles.
+Les outils exécutables `apps/mobile/scripts` sont du runtime Node; les sélecteurs
+de complexité, maintenabilité et Knip incluent les sources CJS, MJS, JS, JSX, TS
+et TSX applicables. Les modules runtime ne sont pas aussi classés `fixtures/data`.
+La correction des règles de corpus conserve les empreintes de clones et la
+baseline de métriques historique; les paramètres de détection et seuils ne
+changent pas. `scope-integrity` signale toujours les catégories incompatibles
+et omissions réelles.
 
 `npm run audit:quality -- <profil>` sélectionne les diagnostics généraux dans
 [`quality-audit-catalog.mjs`](../../scripts/audits/quality-audit-catalog.mjs).
