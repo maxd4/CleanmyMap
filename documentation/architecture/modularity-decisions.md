@@ -13,6 +13,7 @@ automatique fondée sur la taille, la complexité ou une ressemblance textuelle.
 <!-- RADAR:HUMAN_DECISIONS:BEGIN -->
 | PATH | ARCHITECTURE_DECISION | PRIORITY | DEPENDENCY_OR_BLOCKER | NEXT_TRIGGER |
 | --- | --- | --- | --- | --- |
+| `apps/web/src/lib/environmental-impact-estimator/scientific-registry.ts` | ALREADY_MODULARIZED | NONE | conserver la façade de facteurs, le typage public, les fonctions de résolution et l’ordre du registre | nouvelle famille de facteurs ou de contrats scientifiques avec consommateur indépendant |
 | `apps/web/src/lib/partners/onboarding-requests-store.ts` | ALREADY_MODULARIZED | NONE | préserver les normalisations fail-closed, l'idempotence et les chemins Supabase/fichier | nouveau contrat de persistance ou de normalisation consommé indépendamment |
 | `apps/web/src/lib/environmental-impact-estimator/codex-usage-store.ts` | ALREADY_MODULARIZED | NONE | préserver la persistance, les fallbacks et les contrats de snapshots hebdomadaires | nouveau contrat de projection mensuelle ou de stockage indépendant |
 | `apps/web/src/lib/actions/map/map-http.ts` | ALREADY_MODULARIZED | NONE | préserver le fast path HTTP, le fallback Supabase, les scopes et les contrats géométriques | nouvelle source cartographique ou projection autonome |
@@ -1176,5 +1177,18 @@ automatique fondée sur la taille, la complexité ou une ressemblance textuelle.
 | PRIORITY | AFTER_ACTIVE_CHANGES |
 | DEPENDENCY_OR_BLOCKER | préserver les droits de gestion, le filtre des besoins annulés/privés et les transitions confirmées côté serveur |
 | NEXT_TRIGGER | nouveau contrat de formulaire/persistance consommé indépendamment |
+
+#### `apps/web/src/lib/environmental-impact-estimator/scientific-registry.ts`
+
+| Champ | Valeur |
+| --- | --- |
+| RESPONSIBILITIES | exposer les types scientifiques, les règles de double comptage, le registre ordonné et les fonctions de recherche/résolution |
+| STATE_AND_SIDE_EFFECTS | données constantes; aucune écriture ni effet réseau |
+| MAIN_CONSUMERS | estimateurs d'impact Web, profils de modèles et tests de cohérence scientifique |
+| TEST_BOUNDARY | tests du registre, de cohérence, d'estimation IA et de résolution régionale |
+| COUPLING | les facteurs de collecte, les autres facteurs et les contrôles de raisonnement sont des modules de données/contrat séparés; la façade maintient l'ordre public du registre |
+| NATURAL_EXTRACTION_BOUNDARY | une nouvelle famille scientifique autonome consommée séparément; les données de collecte sont déjà isolées dans `scientific-collection-factors.ts` |
+| ARCHITECTURE_DECISION | ALREADY_MODULARIZED |
+| RATIONALE | la façade est passée sous le seuil REVIEW après extraction des enregistrements généraux, des facteurs de collecte et des contrôles de raisonnement, sans changer l'ordre ni les valeurs du registre |
 
 <!-- RADAR:HUMAN_DECISIONS:END -->
