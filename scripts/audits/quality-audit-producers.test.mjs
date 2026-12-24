@@ -357,11 +357,15 @@ test("UI profile measures UI sources without including non-UI complexity", async
 test("malformed findings remain visible and checkpoints reject incompatible scopes", (t) => {
   const { root, sha } = fixture(t);
   const options = parseQualitySelectors([], "architecture");
+  const checkpointEvidence = Array.from({ length: 6000 }, (_, index) => ({ index, evidence: "E".repeat(256) }));
   const results = new Map([["architecture-boundary", { status: "PASS", measurementStatus: "MEASURED",
+    checkpointEvidence,
     findings: [{ from: "a.ts", to: "b.ts", rule: "BOUNDARY", severity: "high" },
       { file: "bad.ts", files: "not-an-array" }, null] }]]);
   const paths = persistQualityCheckpoint({ root, sha, runId: "test-run", mode: "architecture", options, results, reason: "CONSOLIDATION_FAILED" });
   const checkpoint = JSON.parse(fs.readFileSync(paths.report, "utf8"));
+  assert.equal(checkpoint.results[0][1].checkpointEvidence.length, checkpointEvidence.length);
+  assert.deepEqual(checkpoint.results[0][1].checkpointEvidence.at(-1), checkpointEvidence.at(-1));
   const archive = exportAuditArchive({ root, identity: "quality-architecture", command: "audit:quality",
     args: ["architecture"], candidate: { sha }, startedAt: new Date().toISOString(), durationMs: 1,
     exitCode: 1, files: [paths.report, paths.manifest, paths.summary],

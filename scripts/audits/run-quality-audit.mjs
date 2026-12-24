@@ -61,6 +61,8 @@ import { hasNativeMeasurement, qualityResultExitCode } from "./quality-verdict.m
 import { describeAuditCatalog } from "./audit-family.mjs";
 import { registerQualityAuditExport } from "./audit-export-inputs.mjs";
 import { captureDuplicationBaselines, attachDuplicationBaselines } from "./quality-finding-qualification.mjs";
+import { QUALITY_SPECIALIZED_CONTROL_REFERENCES } from "./quality-control-inventory.mjs";
+import { resolveE2eCampaignPolicy } from "../ci/e2e-campaign-policy.mjs";
 
 const QUALITY_GATE_AUDITS = Object.freeze(["dead-code", "duplication", "top-heavy", "complexity", "cycles"]);
 const AUXILIARY_AUDITS = Object.freeze(["maintainability", "type-safety", "hotspots", "testability", "structure", "coverage", "ui-density", "scope-integrity"]);
@@ -1172,7 +1174,8 @@ export function persistQualityCheckpoint({ root, sha, runId, mode, options, resu
   const paths = createAuditPaths({ root, auditedHead: sha, audit: QUALITY_PROFILES.includes(mode) ? `profile-${mode}` : mode, runId: `${runId}-checkpoint` });
   const manifest = { schemaVersion: 1, kind: "quality-producer-checkpoint", auditedHead: sha, runId,
     profile: mode, selectors: options, reason, status: "PARTIAL" };
-  writeAuditArtifactFiles({ paths, manifest, report: serialize({ ...manifest, results: [...results] }),
+  const report = { ...manifest, results: [...results] };
+  writeAuditArtifactFiles({ paths, manifest, writeReport: (writeBuffer) => writeSerializedJsonInChunks(report, writeBuffer),
     summary: `# Quality checkpoint\n\n${reason}\n` });
   registerQualityAuditExport({ paths, status: "FAIL", orchestration: { contract: {
     requestedScope: { profile: mode, ...options }, analyzedScope: { sha, producers: [...results.keys()] },
@@ -1357,6 +1360,15 @@ export async function runQualityProfile(mode, {
     runId,
     selectors: options,
     selection: results.get("inventory")?.selection ?? null,
+    specializedControls: mode === "all" ? QUALITY_SPECIALIZED_CONTROL_REFERENCES.map((reference) => {
+      const e2ePolicy = reference.e2e ? resolveE2eCampaignPolicy({ eventName: "push" }) : null;
+      return { ...reference,
+        qualityFullStatus: e2ePolicy?.suspended ? "SUSPENDED / NOT_RUN" : "NOT_RUN",
+        resultStatus: "NOT_MEASURED",
+        reason: "REFERENCE_ONLY_NOT_EXECUTED_BY_QUALITY_FULL",
+        ...(e2ePolicy ? { policyStatus: e2ePolicy.campaignStatus, suspensionEndDate: e2ePolicy.endDate } : {}),
+      };
+    }) : [],
     ...consolidated,
     ...(checkpointPaths ? { checkpointPaths } : {}),
   };
@@ -1486,7 +1498,7 @@ async function runQualityProfileCli(args, mode) {
     else for (const line of formatQualityAuditCliResult(result)) console.log(line);
     process.exitCode = qualityAuditExitCode(result, { strict: selectors.strict });
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error(error instanceof Error ? error.stack ?? error.message : String(error));
     process.exitCode = 1;
   }
 }

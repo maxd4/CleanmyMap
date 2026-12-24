@@ -1183,7 +1183,8 @@ automatique fondée sur la taille, la complexité ou une ressemblance textuelle.
 | Champ | Valeur |
 | --- | --- |
 | RESPONSIBILITIES | exposer les types scientifiques, les règles de double comptage, le registre ordonné et les fonctions de recherche/résolution |
-| STATE_AND_SIDE_EFFECTS | données constantes; aucune écriture ni effet réseau |
+| PUBLIC_CONTRACTS | `SCIENTIFIC_FACTOR_REGISTRY`, `getScientificFactor`, `requireNumericScientificFactorValue`, `listScientificFactors`, `resolveElectricityFactorForRegion`, `resolveIndirectWaterFactorForRegion`, `evaluateDataQualityDiagnostic` et types exportés du registre |
+| SIDE_EFFECTS | données constantes; aucune écriture ni effet réseau |
 | MAIN_CONSUMERS | estimateurs d'impact Web, profils de modèles et tests de cohérence scientifique |
 | TEST_BOUNDARY | tests du registre, de cohérence, d'estimation IA et de résolution régionale |
 | COUPLING | les facteurs de collecte, les autres facteurs et les contrôles de raisonnement sont des modules de données/contrat séparés; la façade maintient l'ordre public du registre |

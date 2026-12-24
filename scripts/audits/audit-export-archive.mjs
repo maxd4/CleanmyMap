@@ -101,12 +101,17 @@ export function verifyAuditArchive(bytes) {
   if (new Set(manifest.files.map((file) => file.path)).size !== manifest.files.length) throw new Error("AUDIT_EXPORT_DUPLICATE");
   if (manifest.identity?.startsWith("quality-") && !manifest.projection) throw new Error("AUDIT_EXPORT_PROJECTION_MISSING");
   if (manifest.projection) {
-    for (const name of ["summary.json", "summary.md", "findings.json", "findings.csv", "producers.json"]) {
+    const summary = JSON.parse(entries.get("audit-export/summary.json")?.toString("utf8") ?? "null");
+    for (const name of ["summary.json", "summary.md", "findings.json", "findings.csv", "producers.json",
+      ...(summary?.schemaVersion >= 4 ? ["specialized-controls.json"] : [])]) {
       if (!entries.has("audit-export/" + name)) throw new Error("AUDIT_EXPORT_PROJECTION_MISSING");
     }
-    const summary = JSON.parse(entries.get("audit-export/summary.json").toString("utf8"));
     const findings = JSON.parse(entries.get("audit-export/findings.json").toString("utf8"));
     const producers = JSON.parse(entries.get("audit-export/producers.json").toString("utf8"));
+    const specializedControls = summary.specializedControls ?? [];
+    if (summary.schemaVersion >= 4 && JSON.stringify(JSON.parse(entries.get("audit-export/specialized-controls.json").toString("utf8"))) !== JSON.stringify(specializedControls)) {
+      throw new Error("AUDIT_EXPORT_CONTROL_REFERENCE_MISMATCH");
+    }
     const rows = parseFindingCsv(entries.get("audit-export/findings.csv").toString("utf8"));
     const identityColumns = summary.schemaVersion >= 3 ? QUALITY_FINDING_CSV_COLUMNS : QUALITY_FINDING_CSV_COLUMNS_V2;
     if (summary.schemaVersion >= 2 && (JSON.stringify(rows[0]) !== JSON.stringify(identityColumns)
@@ -162,7 +167,8 @@ function qualityProjectionEntries(qualityReport, metadata) {
     ["audit-export/findings.json", JSON.stringify(projection.findings)],
     ["audit-export/findings.csv", projection.csv],
     ["audit-export/producers.json", JSON.stringify(projection.summary.producers, null, 2)],
-    ["README.md", "# Audit qualité\n\n- manifest.json contient la provenance, les empreintes et omissions.\n- audit-export/summary.md et summary.json présentent les compteurs.\n- findings.json et findings.csv contiennent les findings consolidés disponibles.\n- producers.json décrit les producteurs et leurs mesures.\n- Les rapports natifs et preuves restent à leurs chemins relatifs.\n- Consulter la complétude et les journaux pour les mesures absentes.\n"],
+    ["audit-export/specialized-controls.json", JSON.stringify(projection.summary.specializedControls, null, 2)],
+    ["README.md", "# Audit qualité\n\n- manifest.json contient la provenance, les empreintes et omissions.\n- audit-export/summary.md et summary.json présentent les compteurs.\n- findings.json et findings.csv contiennent les findings consolidés disponibles.\n- producers.json décrit les producteurs et leurs mesures.\n- specialized-controls.json référence les contrôles exécutés hors Quality Full et garde leur état `NOT_RUN` ou `SUSPENDED / NOT_RUN` dans ce périmètre.\n- Les rapports natifs et preuves restent à leurs chemins relatifs.\n- Consulter la complétude et les journaux pour les mesures absentes.\n"],
   ].map(([name, text]) => [name, Buffer.from(text)]);
   return { summary: projectionSummary, files, bytes: files.reduce((total, [, data]) => total + data.length, 0) };
 }

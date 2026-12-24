@@ -82,6 +82,31 @@ export const QUALITY_CONTROL_EXCLUSIONS = Object.freeze({
   "white-text-variants": "Functional design-system contract; text-colors is an alias",
 });
 
+// Quality Full does not launch these specialized workflows. It exports their
+// owner, invocation and report location as a reference-only inventory so an
+// absent result cannot be mistaken for a successful scan.
+export const QUALITY_SPECIALIZED_CONTROL_REFERENCES = Object.freeze([
+  { id: "codeql", tool: "CodeQL", owner: ".github/workflows/codeql.yml", command: "GitHub Actions: CodeQL Analysis", report: "GitHub Code Scanning SARIF", mode: "CI / scheduled" },
+  { id: "semgrep", tool: "Semgrep", owner: "scripts/checks/check-semgrep-architecture.mjs", command: "npm run check:semgrep", report: "GitHub Actions security evidence and SARIF", mode: "CI / DEVELOPMENT when relevant" },
+  { id: "sonarqube", tool: "SonarQube Cloud", owner: ".github/workflows/sonarqube-manual.yml", command: "workflow_dispatch: SonarQube", report: "SonarQube Cloud project; artifacts/sonarqube-manifest.json", mode: "manual / external" },
+  { id: "playwright", tool: "Playwright", owner: "playwright.config.ts", command: "npm run test:e2e", report: "artifacts/ci/playwright-diagnostics/<sha>/<execution-id>.json", mode: "E2E policy; separate run", e2e: true },
+  { id: "maestro", tool: "Maestro", owner: "apps/mobile/scripts/maestro-e2e.mjs", command: "npm run mobile:maestro:e2e -- --platform=<android|ios> --suite=<authenticated|signed-out>", report: "Maestro CLI output for the selected device and suite", mode: "device E2E policy; separate run", e2e: true },
+  { id: "k6", tool: "k6", owner: "scripts/performance/k6-uptime.js", command: "npm run audit:vercel -- k6-uptime", report: "artifacts/audit-exports/latest/vercel-k6-uptime.zip", mode: "explicit bounded localhost-only performance audit" },
+  { id: "vitest", tool: "Vitest", owner: "apps/web/vitest.config.mts; apps/mobile/vitest.config.ts", command: "npm test; npm run mobile:test", report: "Vitest output and candidate-bound coverage evidence", mode: "DEVELOPMENT / FULL / CI" },
+  { id: "typescript", tool: "TypeScript compiler", owner: "apps/web/tsconfig.json; apps/mobile/tsconfig.json", command: "npm run typecheck; npm run mobile:typecheck", report: "TypeScript typecheck job output", mode: "DEVELOPMENT / FULL / CI" },
+  { id: "pytest", tool: "pytest + coverage.py", owner: "maintenance/python/pytest.ini; scripts/ci/run-python-coverage.mjs", command: "npm run test:coverage:python", report: "maintenance/python/coverage.xml and candidate-bound evidence", mode: "DEVELOPMENT / FULL / CI" },
+  { id: "stryker", tool: "Stryker", owner: "apps/web/stryker.config.mjs", command: "npm run quality:mutation", report: "artifacts/quality-hardening/mutation/stryker-report.json", mode: "bounded Web mutation run" },
+  { id: "ruff", tool: "Ruff", owner: "maintenance/python/ruff.toml", command: "CI quality-static Python lint job", report: "artifacts/ci/quality-static/ruff-global.sarif", mode: "CI" },
+  { id: "pip-audit", tool: "pip-audit", owner: "maintenance/python/requirements-pip-audit.txt", command: "CI dependency-audit job", report: "artifacts/ci/security-evidence/dependency-advisory/evidence.json", mode: "CI" },
+  { id: "dependency-review", tool: "GitHub Dependency Review", owner: ".github/workflows/ci.yml", command: "pull_request dependency-review job", report: "GitHub Actions check result", mode: "pull request" },
+  { id: "gitnexus", tool: "GitNexus", owner: "scripts/audits/audit-gitnexus.mjs", command: "npm run audit:gitnexus; npm run audit:gitnexus:cycles", report: "specialized GitNexus audit report", mode: "explicit external index audit" },
+  { id: "oxlint", tool: "Oxlint", owner: "scripts/benchmarks/lint-typed-oxlint.mjs", command: "npm run lint:typed:oxlint", report: "benchmark JSON/SARIF under the requested output path", mode: "informational parity benchmark; not a gate" },
+  { id: "axe", tool: "axe-core", owner: "e2e/accessibility-axe.ts", command: "Playwright accessibility scenarios", report: "Playwright attachment and browser diagnostic", mode: "E2E policy; separate run", e2e: true },
+  { id: "zap", tool: "OWASP ZAP baseline", owner: ".github/workflows/dast-zap-baseline.yml", command: "GitHub Actions: DAST ZAP baseline", report: "GitHub Actions zap-baseline-report artifact", mode: "staging DAST workflow" },
+  { id: "tlc", tool: "TLA+ / TLC", owner: "scripts/checks/check-formal-models.mjs", command: "npm run quality:formal", report: "bounded model-checking output", mode: "explicit bounded formal check" },
+  { id: "postgresql-pgtap", tool: "PostgreSQL / pgTAP", owner: "apps/web/supabase/tests/*.pgtap.sql", command: "protected SQL proof workflows", report: "SQL proof manifests and workflow artifacts", mode: "authorized isolated database proof" },
+]);
+
 export const QUALITY_REPOSITORY_AUDIT_OPERATIONS = Object.freeze({
   architecture: { producers: ["import-graph", "architecture-boundary", "structure"] },
   "import-graph": { producers: ["import-graph"] },

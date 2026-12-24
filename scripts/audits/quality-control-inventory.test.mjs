@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { QUALITY_CATALOG, QUALITY_PROFILES, executeQualityPlan, planQualityAudit } from "./quality-audit-catalog.mjs";
-import { QUALITY_AUDIT_DISPOSITIONS, QUALITY_CONTROL_EXCLUSIONS, QUALITY_CONTROL_ROUTES, QUALITY_REPOSITORY_AUDIT_OPERATIONS, QUALITY_COMMAND_DISPOSITIONS, classifyQualityCommand, classifyQualityOwner } from "./quality-control-inventory.mjs";
+import { QUALITY_AUDIT_DISPOSITIONS, QUALITY_CONTROL_EXCLUSIONS, QUALITY_CONTROL_ROUTES, QUALITY_REPOSITORY_AUDIT_OPERATIONS, QUALITY_COMMAND_DISPOSITIONS, QUALITY_SPECIALIZED_CONTROL_REFERENCES, classifyQualityCommand, classifyQualityOwner } from "./quality-control-inventory.mjs";
 import { consolidateQualityResults, createQualityProducers, parseQualitySelectors, producerFindings } from "./quality-audit-producers.mjs";
 import { findPublicFacadeViolations } from "../checks/check-9c-public-facades.mjs";
 import { runWorkspaceLint, workspaceLintPath } from "../checks/check-workspace-lint.mjs";
@@ -49,6 +49,21 @@ test("every catalog entry resolves to an existing native owner and every check h
       assert.ok(scripts[name], `${id}: missing ${name}`);
       assert.equal(classifyQualityCommand(name, scripts[name]).producer, id);
     }
+  }
+});
+
+test("Quality Full specialized references have unique identities and explicit report locations", () => {
+  const ids = QUALITY_SPECIALIZED_CONTROL_REFERENCES.map(({ id }) => id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const reference of QUALITY_SPECIALIZED_CONTROL_REFERENCES) {
+    assert.ok(reference.tool, reference.id);
+    assert.ok(reference.owner, reference.id);
+    assert.ok(reference.command, reference.id);
+    assert.ok(reference.report, reference.id);
+    assert.ok(reference.mode, reference.id);
+  }
+  for (const required of ["codeql", "semgrep", "sonarqube", "playwright", "maestro", "k6", "vitest", "pytest", "stryker", "ruff", "pip-audit", "dependency-review", "gitnexus", "tlc", "postgresql-pgtap"]) {
+    assert.ok(ids.includes(required), `missing specialized reference: ${required}`);
   }
 });
 

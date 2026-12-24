@@ -1677,6 +1677,10 @@ test("all exports the consolidated findings alongside its legacy artifacts", asy
     engine: async () => ({ status: "PASS", measurementStatus: "MEASURED", findings: [{ file: "README.md", rule: "FIXTURE" }] }) });
   assert.ok(result.allPaths.report);
   assert.ok(result.orchestration.findings.length > 0);
+  assert.ok(result.orchestration.specializedControls.length > 0);
+  assert.ok(result.orchestration.specializedControls.every((control) => control.qualityFullStatus === "NOT_RUN"
+    || control.qualityFullStatus === "SUSPENDED / NOT_RUN"));
+  assert.equal(result.orchestration.specializedControls.find((control) => control.id === "playwright")?.resultStatus, "NOT_MEASURED");
   const index = path.join(root, "inputs.jsonl");
   const previous = process.env.CMM_AUDIT_EXPORT_INDEX;
   try {
@@ -1693,6 +1697,11 @@ test("all exports the consolidated findings alongside its legacy artifacts", asy
   const manifest = verifyAuditArchive(fs.readFileSync(archive.path));
   assert.equal(manifest.projection.findingsAvailable, true);
   assert.equal(manifest.projection.findingCount, result.orchestration.findings.length);
+  const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
+  const controls = JSON.parse(entries.get("audit-export/specialized-controls.json").toString("utf8"));
+  assert.deepEqual(controls, result.orchestration.specializedControls);
+  assert.equal(controls.length, result.orchestration.specializedControls.length, "references do not add findings");
+  assert.match(entries.get("audit-export/summary.md").toString("utf8"), /Contrôles spécialisés référencés/);
 });
 
 test("targeted duplication findings keep native baseline qualification for files and directories", async (t) => {

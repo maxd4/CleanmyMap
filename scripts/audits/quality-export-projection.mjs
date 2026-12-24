@@ -39,7 +39,7 @@ export function qualityExportProjection(report, metadata = {}) {
   }
   const contract = report?.contract ?? metadata ?? {};
   const findingsAvailable = Array.isArray(report?.findings);
-  const summary = { schemaVersion: 3, findingsAvailable, findingCount: findingsAvailable ? findings.length : null, counts,
+  const summary = { schemaVersion: 4, findingsAvailable, findingCount: findingsAvailable ? findings.length : null, counts,
     identitySummary: report?.identitySummary ?? null,
     debt: findingsAvailable ? { ...summarizeQualityFindings(findings), completeness: report?.completeness ?? "UNVERIFIED",
       basis: "OBSERVED_CONSOLIDATED_FINDINGS" } : null,
@@ -52,6 +52,7 @@ export function qualityExportProjection(report, metadata = {}) {
     analyzedScope: contract.analyzedScope ?? null, selection: report?.selection?.targeted ? report.selection : null,
     limits: contract.limits ?? [], exclusions: contract.exclusions ?? [],
     producers: report?.producers ?? [],
+    specializedControls: report?.specializedControls ?? contract.specializedControls ?? [],
     priorityFiles: Object.entries(files).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 20) };
   const columns = QUALITY_FINDING_CSV_COLUMNS;
   const csv = [columns.join(","), ...findings.map((finding) => columns.map((key) => csvCell(finding[key])).join(","))].join("\n") + "\n";
@@ -96,6 +97,9 @@ ${summary.priorityFiles.map(([file, count]) => `- ${file.replaceAll("\n", " ")} 
 
 ## Producteurs et mesures
 ${summary.producers.map((producer) => `- ${producer.id} — ${producer.measurementStatus} ; politique ${producer.policyStatus} ; ${producer.durationMs ?? "UNKNOWN"} ms`).join("\n") || "- Rapport indisponible"}
+
+## Contrôles spécialisés référencés
+${summary.specializedControls.map((control) => `- ${control.tool} — ${control.qualityFullStatus} ; ${control.command} ; rapport : ${control.report}`).join("\n") || "- Aucun contrôle spécialisé référencé"}
 
 ## Limites et exclusions
 ${JSON.stringify({ limits: summary.limits, exclusions: summary.exclusions }, null, 2)}
