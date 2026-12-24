@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import * as ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 const mobileRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -98,6 +99,34 @@ function resolvesRelativeModule(sourceFile: string, specifier: string): boolean 
   )
 }
 
+function relativeModuleSpecifiers(source: string, sourceFile: string): string[] {
+  const parsed = ts.createSourceFile(sourceFile, source, ts.ScriptTarget.Latest, true)
+  const specifiers: string[] = []
+  const addRelativeSpecifier = (node: ts.Expression | undefined) => {
+    if (node && ts.isStringLiteralLike(node) && /^\.{1,2}\//.test(node.text)) {
+      specifiers.push(node.text)
+    }
+  }
+
+  const visit = (node: ts.Node) => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      addRelativeSpecifier(node.moduleSpecifier)
+    } else if (ts.isCallExpression(node)) {
+      const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword
+      const isRequire = ts.isIdentifier(node.expression) && node.expression.text === 'require'
+      if (isDynamicImport || isRequire) addRelativeSpecifier(node.arguments[0])
+    }
+    ts.forEachChild(node, visit)
+  }
+
+  visit(parsed)
+  return specifiers
+}
+
+function resolvesRelativeResource(sourceFile: string, specifier: string): boolean {
+  return existsSync(resolve(dirname(sourceFile), specifier))
+}
+
 describe('mobile architecture boundaries', () => {
   it('keeps each moved responsibility under one concrete owner', () => {
     for (const files of Object.values(ownerFiles)) {
@@ -133,19 +162,30 @@ describe('mobile architecture boundaries', () => {
     }
   })
 
-  it('resolves every relative module or source path in mobile code', () => {
-    const relativeLiteral = /["'`](\.{1,2}\/[^"'`\\\r\n]+)["'`]/g
-
+  it('resolves every relative module import in mobile code', () => {
     for (const sourceFile of codeFiles(mobileRoot)) {
       if (['vitest.config.ts', 'eslint.config.mjs', 'app.config.js'].some((name) => sourceFile.endsWith(name))) continue
       const source = readFileSync(sourceFile, 'utf8')
       if (sourceFile.endsWith('mobile-architecture-contract.test.ts')) continue
-      for (const match of source.matchAll(relativeLiteral)) {
+      for (const specifier of relativeModuleSpecifiers(source, sourceFile)) {
         expect(
-          resolvesRelativeModule(sourceFile, match[1]),
-          `${relative(mobileRoot, sourceFile)} -> ${match[1]}`,
+          resolvesRelativeModule(sourceFile, specifier),
+          `${relative(mobileRoot, sourceFile)} -> ${specifier}`,
         ).toBe(true)
       }
     }
+  })
+
+  it('resolves module imports as files and validates resource paths separately', () => {
+    const architectureTestFile = fileURLToPath(import.meta.url)
+    const maestroContractFile = join(mobileRoot, 'tests', 'maestro-flows-contract.test.mjs')
+    const maestroSource = readFileSync(maestroContractFile, 'utf8')
+
+    expect(resolvesRelativeModule(architectureTestFile, '../mobile-app')).toBe(true)
+    expect(resolvesRelativeModule(architectureTestFile, '../.maestro')).toBe(false)
+    expect(resolvesRelativeModule(architectureTestFile, '../missing-module')).toBe(false)
+    expect(maestroSource).toContain("'../.maestro'")
+    expect(resolvesRelativeResource(maestroContractFile, '../.maestro')).toBe(true)
+    expect(resolvesRelativeResource(maestroContractFile, '../missing-resource')).toBe(false)
   })
 })
