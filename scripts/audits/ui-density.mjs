@@ -24,7 +24,7 @@ const STATIC_TEXT_ATTRIBUTES = new Set([
 ]);
 const FIELD_HELP_ATTRIBUTES = new Set(["helperText", "hint"]);
 const STRUCTURED_TEXT_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
-const STRUCTURED_CONTROL_TAGS = new Set(["label", "legend", "option", "summary", "th"]);
+const STRUCTURED_CONTROL_TAGS = new Set(["dt", "label", "legend", "option", "summary", "th"]);
 const ACTION_TAGS = new Set(["button", "CmmButton", "Button"]);
 const TEXT_BLOCK_TAGS = new Set(["p", "blockquote", "li"]);
 const SAFETY_OR_ACCESSIBILITY_TEXT = /\b(sécurit\w*|danger\w*|urgence|avertissement|obligatoire|consentement|mineur\w*|donnée\w* personnelle\w*|mot de passe|accessibilit\w*|erreur|attention)\b/i;
@@ -72,15 +72,16 @@ function routeFromPage(filePath) {
 
 function classifySurface(filePath, route, componentName) {
   const source = `${route ?? ""} ${filePath} ${componentName}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  if (/\b(legal|privacy|confidentialite|rgpd|cookies|terms|mentions-legales|conditions)\b/.test(source)) return "legal";
+  if (/\b(legal|privacy|confidentialite|rgpd|cookies|terms|mentions-legales|conditions|signaler|contenu-illicite|abuse)\b/.test(source)) return "legal";
   if (/\b(methodologie|methodology|protocol|method)\b/.test(source)) return "methodological";
-  if (/\b(learn|learning|education|guide|academy|tutorial|faq|pedagog)\b/.test(source)) return "pedagogical";
+  if (/\b(learn\w*|educat\w*|guide|academy|tutorial\w*|faq|pedagog\w*)\b/.test(source)) return "pedagogical";
+  if (/\b(prints?|printable|pdf|document\w*)\b/.test(source)) return "documentary";
   if (/\b(actions?|participation|join|inscription|signup|account|report|create|attendance|register)\b/.test(source)) return "transactional";
   return "general";
 }
 
 function surfaceExpectsLongCopy(surface) {
-  return surface === "legal" || surface === "methodological" || surface === "pedagogical";
+  return surface === "legal" || surface === "methodological" || surface === "pedagogical" || surface === "documentary";
 }
 
 function collectComponentNodes(sourceFile) {
@@ -243,9 +244,16 @@ function collectComponentEvidence(component, sourceFile, filePath) {
       const tag = jsxTagName(node, sourceFile);
       const opening = ts.isJsxElement(node) ? node.openingElement : node;
       const childScreenReaderOnly = screenReaderOnly || hasAlwaysScreenReaderOnlyClass(opening, sourceFile);
+      const childConditionalVisibility = tag === "SectionContent" && opening.attributes.properties.some((attribute) =>
+        ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "visible" && attribute.initializer && ts.isJsxExpression(attribute.initializer) && isPotentialVisibleExpression(attribute.initializer.expression));
       const nextTags = [...tagStack, tag];
-      if (!childScreenReaderOnly && primaryAction(node, sourceFile)) actions.push({ start: node.getStart(sourceFile), tag });
+      if (childConditionalVisibility) {
+        const visibility = opening.attributes.properties.find((attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText(sourceFile) === "visible");
+        dynamicLocations.push({ line: sourceFile.getLineAndCharacterOfPosition(visibility.getStart(sourceFile)).line + 1, zone: "conditional-section-visibility", excerpt: truncate(visibility.initializer.expression.getText(sourceFile)) });
+      }
+      if (!childScreenReaderOnly && !childConditionalVisibility && primaryAction(node, sourceFile)) actions.push({ start: node.getStart(sourceFile), tag });
       for (const attribute of opening.attributes.properties) {
+        if (childConditionalVisibility) continue;
         if (childScreenReaderOnly) continue;
         const record = visibleAttributeRecord(attribute, sourceFile);
         if (!record && ts.isJsxAttribute(attribute) && STATIC_TEXT_ATTRIBUTES.has(attribute.name.getText(sourceFile)) && attribute.initializer && ts.isJsxExpression(attribute.initializer) && isPotentialVisibleExpression(attribute.initializer.expression)) {
@@ -258,7 +266,7 @@ function collectComponentEvidence(component, sourceFile, filePath) {
         else records.push(record);
         if (FIELD_HELP_ATTRIBUTES.has(record.zone) && !record.dynamic) record.fieldHelp = true;
       }
-      if (ts.isJsxElement(node)) {
+      if (ts.isJsxElement(node) && !childConditionalVisibility) {
         const paragraph = childScreenReaderOnly ? null : collectParagraph(node, sourceFile, { isMobile, ancestors: nextTags, contextName: `${filePath} ${component.name}` });
         if (paragraph) paragraphs.push(paragraph);
         const closedDetails = isClosedNativeDetails(opening, sourceFile);
@@ -294,7 +302,8 @@ function collectComponentEvidence(component, sourceFile, filePath) {
   const reviewableRecords = staticRecords.filter((record) => !record.protected);
   const reviewableChars = reviewableRecords.reduce((sum, record) => sum + record.text.length, 0);
   const titleChars = reviewableRecords.filter((record) => record.tags.some((tag) => STRUCTURED_TEXT_TAGS.has(tag))).reduce((sum, record) => sum + record.text.length, 0);
-  const structuredControlChars = reviewableRecords.filter((record) => record.zone === "label"
+  const structuredControlChars = reviewableRecords.filter((record) => ["header", "label"].includes(record.zone)
+    || (record.zone === "title" && record.tags.some((tag) => /^[A-Z]/.test(tag)))
     || record.tags.some((tag) => STRUCTURED_CONTROL_TAGS.has(tag))).reduce((sum, record) => sum + record.text.length, 0);
   const actionChars = reviewableRecords.filter((record) => record.tags.some((tag) => ACTION_TAGS.has(tag) || tag === "button")).reduce((sum, record) => sum + record.text.length, 0);
   const dataChars = reviewableRecords.filter((record) => record.tags.some((tag) => ["output", "data", "meter", "progress"].includes(tag))).reduce((sum, record) => sum + record.text.length, 0);
@@ -432,7 +441,7 @@ function summarizeUiDensityReport(report) {
     dynamicOrConditionalLocations: components.reduce((sum, component) => sum + component.metrics.dynamicOrConditionalLocations, 0),
     signals: components.reduce((sum, component) => sum + component.signals.length, 0),
     byPriority: Object.fromEntries(["P1_REVIEW", "P2_REVIEW", "P3_REVIEW"].map((priority) => [priority, components.reduce((sum, component) => sum + component.signals.filter((signal) => signal.priority === priority).length, 0)])),
-    bySurface: Object.fromEntries(["transactional", "pedagogical", "methodological", "legal", "general"].map((surface) => [surface, components.filter((component) => component.surface === surface).length])),
+    bySurface: Object.fromEntries(["transactional", "pedagogical", "methodological", "legal", "documentary", "general"].map((surface) => [surface, components.filter((component) => component.surface === surface).length])),
   };
 }
 
@@ -462,7 +471,7 @@ export function buildUiDensityNotMeasured({ auditedSha, scope = "all", error } =
       dynamicOrConditionalLocations: 0,
       signals: 0,
       byPriority: { P1_REVIEW: 0, P2_REVIEW: 0, P3_REVIEW: 0 },
-      bySurface: { transactional: 0, pedagogical: 0, methodological: 0, legal: 0, general: 0 },
+      bySurface: { transactional: 0, pedagogical: 0, methodological: 0, legal: 0, documentary: 0, general: 0 },
     },
     files: [],
     diagnostics: [{ file: "(source scan)", reason: "MEASUREMENT_FAILED", message: error?.message ?? String(error ?? "Measurement failed") }],
@@ -531,12 +540,12 @@ export function buildUiDensityReport({ root = process.cwd(), auditedSha, scope =
     methodology: {
       engine: "TypeScript JSX AST static source inspection",
       visualDensityProof: "NOT_MEASURED",
-      surfaceCategories: ["transactional", "pedagogical", "methodological", "legal", "general"],
+      surfaceCategories: ["transactional", "pedagogical", "methodological", "legal", "documentary", "general"],
       thresholds: UI_DENSITY_THRESHOLDS,
       exclusions: ["test/spec/story files", "fixtures", "generated source"],
       interpretation: "Heuristics rank human review candidates only; they do not prove that source text renders, is simultaneously visible, or occupies a particular visual area.",
       protectedContent: "Long text with safety, accessibility, legal, error, or alert cues remains measured but is exempt from long-paragraph review signals.",
-      surfacePolicy: "Long paragraphs, explanatory-before-action and volume/density signals are not emitted for legal, methodological or pedagogical surfaces; their metrics remain available by surface.",
+      surfacePolicy: "Long paragraphs, explanatory-before-action and volume/density signals are not emitted for legal, methodological, pedagogical or documentary surfaces; their metrics remain available by surface.",
     },
     summary: null,
     files,

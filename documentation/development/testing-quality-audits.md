@@ -703,6 +703,11 @@ global est compté comme un échec de mesure, distinct du nombre de fichiers
 présents ou non mesurés ; il conserve son statut non bloquant et appelle une
 revue explicite dans le Quality Index.
 
+Les vues Mobile encapsulées dans `SectionContent visible={...}` sont signalées
+comme emplacements conditionnels non mesurés. Leur texte n'est pas additionné
+au volume visible simultanément du composant parent ; le détecteur ne déduit
+pas quelle section est active à l'exécution.
+
 Les extraits JSX décodent les références de caractères usuelles et chaque signal
 porte une ligne de navigation dans son fichier, avec la ligne du composant en
 repli lorsqu'une heuristique ne pointe pas un bloc précis.

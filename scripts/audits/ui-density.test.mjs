@@ -102,7 +102,7 @@ test("keeps legal, pedagogical and methodological text separate from transaction
     "apps/web/src/app/learn/guide/page.tsx": `export function GuidePage(){ return <main><h1>Guide</h1><p>${longText}</p></main>; }`,
     "apps/web/src/app/methodologie/page.tsx": `export function MethodPage(){ return <main><h1>Méthodologie</h1><p>${longText}</p></main>; }`,
   });
-  assert.deepEqual(report.summary.bySurface, { transactional: 0, pedagogical: 1, methodological: 1, legal: 1, general: 0 });
+  assert.deepEqual(report.summary.bySurface, { transactional: 0, pedagogical: 1, methodological: 1, legal: 1, documentary: 0, general: 0 });
   assert.equal(report.summary.signals, 0);
 });
 
@@ -155,6 +155,16 @@ test("classifies the French privacy policy route as legal", () => {
   assert.equal(report.files[0].components[0].surface, "legal");
 });
 
+test("classifies pedagogical metrics, printable documents and illegal-content notices by their review context", () => {
+  const report = analyze({
+    "apps/web/src/components/admin/quiz-pedagogical-metrics-panel.tsx": "export function QuizPedagogicalMetricsPanel(){ return <p>Résultats affichés</p>; }",
+    "apps/web/src/app/(app)/prints/report/page.tsx": "export function PrintReportPage(){ return <p>Rapport détaillé</p>; }",
+    "apps/web/src/app/signaler-contenu-illicite/page.tsx": "export function SignalerContenuIllicitePage(){ return <p>Notification électronique légale détaillée</p>; }",
+  });
+  assert.deepEqual(report.files.map((file) => file.components[0].surface), ["documentary", "legal", "pedagogical"]);
+  assert.equal(report.summary.bySurface.documentary, 1);
+});
+
 test("represents a failed source scan as a measurement failure, not an invented file", () => {
   const report = buildUiDensityNotMeasured({ auditedSha: sha, scope: "web", error: new Error("snapshot unavailable") });
   assert.equal(report.summary.filesInScope, 0);
@@ -202,6 +212,17 @@ test("counts visible field labels and option labels as structured interface text
   assert.ok(component.metrics.structuredControlCharacters >= 50);
   assert.ok(component.metrics.secondaryToStructuredRatio < 3);
   assert.equal(component.signals.some((signal) => signal.code === "SECONDARY_TEXT_DENSITY"), false);
+});
+
+test("keeps mutually exclusive mobile SectionContent out of simultaneous density totals", () => {
+  const copy = "Informations détaillées sur cette section et les actions disponibles. ".repeat(10);
+  const report = analyze({
+    "apps/mobile/features/account/account.tsx": `export function AccountScreen({section}){ return <View><SectionContent visible={section === 'profile'}><Text>${copy}</Text><Button>Enregistrer</Button></SectionContent><SectionContent visible={section === 'activity'}><Text>${copy}</Text></SectionContent></View>; }`,
+  });
+  const component = report.files[0].components[0];
+  assert.equal(component.signals.length, 0);
+  assert.equal(component.metrics.dynamicOrConditionalLocations, 2);
+  assert.equal(component.metrics.staticVisibleCharacters, 0);
 });
 
 test("does not flag repeated generic caveats on methodological surfaces", () => {
