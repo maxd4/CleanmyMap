@@ -299,11 +299,12 @@ function retireEquivalentAuditExports(latest, identity, selectionDigest, replace
   }
 }
 
-export function exportAuditArchive({ root, identity, command, args, candidate, startedAt, durationMs, exitCode,
+export function exportAuditArchive({ root, outputRoot = root, identity, command, args, candidate, startedAt, durationMs, exitCode,
   files = [], qualityReport: selectedQualityReport = null, stdout = "", stderr = "", metadata = null, limits = [] }) {
   root = path.resolve(root);
+  outputRoot = path.resolve(outputRoot);
   if (!/^[a-z0-9][a-z0-9-]{0,120}$/.test(identity)) throw new Error("AUDIT_EXPORT_IDENTITY_INVALID");
-  const latest = resolvePathWithinRoot(root, "artifacts/audit-exports/latest", { label: "audit export directory" });
+  const latest = resolvePathWithinRoot(outputRoot, "artifacts/audit-exports/latest", { label: "audit export directory" });
   fs.mkdirSync(latest, { recursive: true });
   assertSafeDirectoryRoot(latest, { label: "audit export directory" });
   const entries = new Map();
@@ -380,12 +381,12 @@ export function exportAuditArchive({ root, identity, command, args, candidate, s
   let cleanupError;
   const replacedArchives = [];
   try {
-    withArtifactLifecycleLock(root, () => removeAbandonedArchives(latest, identity));
+    withArtifactLifecycleLock(outputRoot, () => removeAbandonedArchives(latest, identity));
     fs.writeFileSync(temporary, zip, { flag: "wx", mode: 0o600 });
     const stored = readFileNoFollowSync(temporary, { maxBytes: MAX_TOTAL + 2 * 1024 * 1024, label: "audit archive" }).bytes;
     verifyAuditArchive(stored);
     if (digest(stored) !== digest(zip)) throw new Error("AUDIT_EXPORT_WRITE_MISMATCH");
-    withArtifactLifecycleLock(root, () => {
+    withArtifactLifecycleLock(outputRoot, () => {
       inspectPreviousAuditExport(target, selectionDigest, identity, manifest, replacedArchives);
       fs.renameSync(temporary, target);
       // Older versions hashed raw arguments. Inspect verified manifests to

@@ -109,7 +109,8 @@ export async function runAuditCommand({ repositoryRoot = root, name, engine = AU
         contract = { requestedScope, analyzedScope, executionStatus, policyStatus, completeness, provenance, exclusions, limits };
       }
     } catch { /* Native text output has no verified structured contract. */ }
-    const result = exportAuditArchive({ root: repositoryRoot, identity: auditExportIdentity(name, args),
+    const result = exportAuditArchive({ root: repositoryRoot, outputRoot: env.CMM_CANONICAL_REPO_ROOT ?? repositoryRoot,
+      identity: auditExportIdentity(name, args),
       command: `npm run ${name} --`, args, candidate, startedAt, durationMs: Math.round(performance.now() - started), exitCode,
       files: [...canonicalInputs(name, args), ...records.flatMap((record) => record.files ?? [])],
       qualityReport: records.at(-1)?.qualityReport ?? null,

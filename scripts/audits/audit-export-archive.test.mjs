@@ -392,6 +392,24 @@ test("global exports resolve the final nested consolidation ahead of secondary r
   }
 });
 
+test("dynamic candidate exports retain the verified archive in the canonical repository", (t) => {
+  const sourceRoot = fixture(t);
+  const outputRoot = fixture(t);
+  const report = write(sourceRoot, "artifacts/quality/coverage-duplication--run--report.json", JSON.stringify({
+    findings: [{ id: "candidate-finding" }], producers: [],
+    executionStatus: "PASS", policyStatus: "PASS", completeness: "PARTIAL",
+  }));
+  const archive = exportAuditArchive({ root: sourceRoot, outputRoot, identity: "quality-coverage-duplication-web",
+    command: "audit", args: ["coverage-duplication", "--scope=web"], candidate: null,
+    startedAt: "now", durationMs: 1, exitCode: 0, files: [report] });
+
+  assert.equal(archive.path, path.join(outputRoot, "artifacts/audit-exports/latest/quality-coverage-duplication-web.zip"));
+  assert.equal(fs.existsSync(archive.path), true);
+  assert.equal(fs.existsSync(path.join(sourceRoot, "artifacts/audit-exports/latest/quality-coverage-duplication-web.zip")), false);
+  const entries = readQualityIndexZipEntries(fs.readFileSync(archive.path));
+  assert.deepEqual(JSON.parse(entries.get("audit-export/findings.json")).map((finding) => finding.id), ["candidate-finding"]);
+});
+
 test("profile, empty, absent and oversized quality reports retain honest export completeness", (t) => {
   const directory = fixture(t);
   const profile = write(directory, "artifacts/quality/profile-code--run--report.json", JSON.stringify({
@@ -497,6 +515,7 @@ test("verification rejects inconsistent projections even when file hashes match"
 
 test("the command runner preserves the registered final report through a real child", async (t) => {
   const directory = fixture(t);
+  const canonicalRoot = fixture(t);
   const inputsModule = new URL("./audit-export-inputs.mjs", import.meta.url).href;
   const engine = write(directory, "engine.mjs", `
 import fs from "node:fs";
@@ -517,8 +536,9 @@ registerQualityAuditExport({ allPaths: { report: all }, results: [{ paths: { rep
   orchestration: { contract: { executionStatus: "PASS", policyStatus: "FAIL", completeness: "COMPLETE" } } });
 `);
   const result = await runAuditCommand({ repositoryRoot: directory, name: "audit:quality",
-    engine: [engine], args: ["all"], env: { ...process.env, CMM_AUDIT_EXPORT: "1" } });
+    engine: [engine], args: ["all"], env: { ...process.env, CMM_AUDIT_EXPORT: "1", CMM_CANONICAL_REPO_ROOT: canonicalRoot } });
   assert.equal(result.exitCode, 1);
+  assert.equal(result.archive.path, path.join(canonicalRoot, "artifacts/audit-exports/latest/quality-all.zip"));
   const entries = readQualityIndexZipEntries(fs.readFileSync(result.archive.path));
   assert.deepEqual(JSON.parse(entries.get("audit-export/findings.json")).map((finding) => finding.id), ["final"]);
   assert.equal(verifyAuditArchive(fs.readFileSync(result.archive.path)).policyStatus, "FAIL");
