@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/ui/site-preferences-provider", () => ({
   useSitePreferences: () => ({ locale: localeState.locale }),
+  useOptionalSiteLocale: () => localeState.locale,
 }));
 import { FundingSection } from "./funding-section";
 const ONPARTICIPE_URL = "https://www.onparticipe.fr/c/PUI9aOsy";

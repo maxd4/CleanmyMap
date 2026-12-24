@@ -22,11 +22,13 @@ const {
 
 const preferences = vi.hoisted(() => ({
   displayMode: "exhaustif" as "exhaustif" | "minimaliste" | "sobre",
+  locale: "fr" as "fr" | "en",
   hasResolvedClientPreferences: true,
   reduced: false,
 }));
 vi.mock("@/components/ui/site-preferences-provider", () => ({
   useSitePreferences: () => preferences,
+  useOptionalSiteLocale: () => preferences.locale,
 }));
 
 vi.mock("@/lib/logging/failure-log", () => ({

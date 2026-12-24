@@ -18,6 +18,7 @@ vi.mock("@/components/ui/use-in-view-once", () => ({
 
 vi.mock("@/components/ui/site-preferences-provider", () => ({
   useSitePreferences: () => ({ displayMode: state.displayMode, locale: "fr" }),
+  useOptionalSiteLocale: () => "fr",
 }));
 
 vi.mock("swr", () => ({

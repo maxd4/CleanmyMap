@@ -20,7 +20,10 @@ const refreshDecisionStateMock = vi.hoisted(() => vi.fn(async () => new Set<stri
 
 vi.mock("@clerk/nextjs", () => ({ useAuth: useAuthMock }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-vi.mock("@/components/ui/site-preferences-provider", () => ({ useSitePreferences: () => ({ locale: "fr" }) }));
+vi.mock("@/components/ui/site-preferences-provider", () => ({
+  useSitePreferences: () => ({ locale: "fr" }),
+  useOptionalSiteLocale: () => "fr",
+}));
 vi.mock("@/components/notifications/notification-list-item", () => ({
   NotificationListItem: ({ notification, onClick }: { notification: AppNotification; onClick: (notification: AppNotification) => void }) => (
     <button type="button" data-notification-id={notification.id} onClick={() => onClick(notification)}>{notification.title}</button>

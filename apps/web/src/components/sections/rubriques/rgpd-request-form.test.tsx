@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/ui/site-preferences-provider", () => ({
   useSitePreferences: () => ({ locale: "fr" }),
+  useOptionalSiteLocale: () => "fr",
 }));
 
 import { RgpdRequestForm } from "./rgpd-request-form";

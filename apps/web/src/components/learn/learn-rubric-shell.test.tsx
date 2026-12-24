@@ -5,6 +5,7 @@ const preferences = vi.hoisted(() => ({ locale: "fr" as "fr" | "en" }));
 
 vi.mock("@/components/ui/site-preferences-provider", () => ({
   useSitePreferences: () => preferences,
+  useOptionalSiteLocale: () => preferences.locale,
 }));
 
 vi.mock("@/lib/ui/page-families", async (importOriginal) => {

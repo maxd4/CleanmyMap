@@ -9,6 +9,7 @@ const preferences = vi.hoisted(() => ({ locale: "fr" as "fr" | "en" }));
 
 vi.mock("@/components/ui/site-preferences-provider", () => ({
   useSitePreferences: () => ({ locale: preferences.locale }),
+  useOptionalSiteLocale: () => preferences.locale,
 }));
 
 function buildWorkflow(

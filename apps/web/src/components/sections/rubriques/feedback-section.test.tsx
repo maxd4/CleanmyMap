@@ -13,6 +13,7 @@ vi.mock("@/components/ui/site-preferences-provider", () => ({
   useSitePreferences: () => ({
     locale: "fr",
   }),
+  useOptionalSiteLocale: () => "fr",
 }));
 
 import { FeedbackSection } from "./feedback-section";

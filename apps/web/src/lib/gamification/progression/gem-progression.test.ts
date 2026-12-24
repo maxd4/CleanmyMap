@@ -67,11 +67,11 @@ describe("canonical gem progression", () => {
       new URL("./action-balance.ts", import.meta.url),
       new URL("./monthly-regularity.ts", import.meta.url),
       new URL("./sensitive-zone-badge.ts", import.meta.url),
-      new URL("../../../components/gamification/infinite-badges/utils.ts", import.meta.url),
+      new URL("./gamification-rules.ts", import.meta.url),
     ].map((url) => readFileSync(url, "utf8"));
 
     for (const source of familySources) {
-      expect(source).toContain("computeGemProgression");
+      expect(source).toMatch(/(?:import|export)[^;]*from ["'][^"']*gem-progression["']/s);
       expect(source).not.toMatch(/GEM_GRADES[^=]*=\s*\[/);
       expect(source).not.toContain("buildPilierGrade");
       expect(source).not.toContain("toRomanNumeral");

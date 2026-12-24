@@ -14,6 +14,7 @@ const preferences = vi.hoisted(() => ({
 
 vi.mock("@/components/ui/site-preferences-provider", () => ({
   useSitePreferences: () => preferences,
+  useOptionalSiteLocale: () => preferences.locale,
 }));
 
 import { HomeHero } from "./accueil-hero";

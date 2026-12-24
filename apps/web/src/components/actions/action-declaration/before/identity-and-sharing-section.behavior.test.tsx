@@ -66,7 +66,7 @@ describe("IdentityAndSharingSection organization access", () => {
     expect(globalType!.options[0]?.value).toBe("spontaneous");
     expect(primaryType!.closest('[data-testid="primary-organizer-card"]')).toBe(primarySearch!.closest('[data-testid="primary-organizer-card"]'));
     expect(Boolean(primaryType!.compareDocumentPosition(primarySearch!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
-    expect(host.textContent).toContain("Effectif prévu · structure principale");
+    expect(host.textContent).toContain("Effectif prévisionnel global");
     expect(host.textContent).toContain("Effectif prévisionnel total : 5");
     expect(globalType!.options[0]?.textContent).toContain("Action spontanée");
     const addButton = host.querySelector<HTMLButtonElement>('[aria-label="Ajouter une structure coorganisatrice"]');
@@ -82,8 +82,8 @@ describe("IdentityAndSharingSection organization access", () => {
     await act(async () => root.render(createElement(IdentityAndSharingSection, { ...value, form: coorganizerForm } as never)));
     const primaryCard = host.querySelector<HTMLElement>('[data-testid="primary-organizer-card"]');
     const coorganizerCard = host.querySelector<HTMLElement>('[data-testid="coorganizer-card"]');
-    expect(primaryCard?.className).toContain("sm:grid-cols-[minmax(9rem,0.8fr)_minmax(14rem,1.35fr)_7rem_2.5rem]");
-    expect(coorganizerCard?.className).toContain("sm:grid-cols-[minmax(9rem,0.8fr)_minmax(14rem,1.35fr)_7rem_2.5rem]");
+    expect(primaryCard?.className).toContain("sm:grid-cols-[minmax(9rem,0.8fr)_minmax(14rem,1.35fr)_2.5rem]");
+    expect(coorganizerCard?.className).toContain("sm:grid-cols-[minmax(9rem,0.8fr)_minmax(14rem,1.35fr)_2.5rem]");
     expect(value.updateFields).toHaveBeenCalledWith(expect.objectContaining({
       organizationalRelations: expect.objectContaining({
         independentExpectedParticipants: 0,
@@ -93,7 +93,7 @@ describe("IdentityAndSharingSection organization access", () => {
     }));
   });
 
-  it("calculates 60 + 1 participants once and writes the derived count when either source changes", async () => {
+  it("keeps the global participant forecast editable and synchronizes the legacy total", async () => {
     const updateFields = vi.fn();
     const value = props({
       organizationScoped: false,
@@ -110,14 +110,14 @@ describe("IdentityAndSharingSection organization access", () => {
     });
     await act(async () => root.render(createElement(IdentityAndSharingSection, value as never)));
     expect(host.querySelector('[data-testid="expected-participants-total"]')?.textContent).toBe("61");
-    const input = host.querySelector<HTMLInputElement>('[data-testid="primary-organizer-card"] input[type="number"]');
-    expect(input?.value).toBe("60");
+    const input = host.querySelector<HTMLInputElement>('[aria-label="Effectif prévisionnel global"]');
+    expect(input?.value).toBe("61");
     await act(async () => {
-      setControlValue(input!, "59");
+      setControlValue(input!, "60");
     });
     expect(updateFields).toHaveBeenCalledWith(expect.objectContaining({
       volunteersCount: "60",
-      organizationalRelations: expect.objectContaining({ primaryExpectedParticipants: 59, independentExpectedParticipants: 1 }),
+      organizationalRelations: expect.objectContaining({ primaryExpectedParticipants: 0, independentExpectedParticipants: 60 }),
     }));
   });
 

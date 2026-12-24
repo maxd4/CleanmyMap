@@ -19,6 +19,12 @@ const AI_COLLECTION_SCENARIO_PANEL_FILE = resolve(
   __dirname,
   "../../components/learn/ai-collection-scenario-panel.tsx",
 );
+const PRIVATE_PRICE_CENTS_CONVERSION_FILE = resolve(
+  __dirname,
+  "../../components/actions/action-declaration/utils/private-price-hydration.ts",
+);
+const PRIVATE_PRICE_CENTS_CONVERSION =
+  /^\s*return \{ status: "paid", euros: String\(body\.amountCents \/ 100\), loadState: "loaded" \};\s*$/;
 const AI_COLLECTION_PERCENT_CONVERSION =
   /(?:buttTreatmentFraction|percent|recyclePercent|treatmentPercent|yieldPercent|0\), 0\)|typeof parsed === "number" && parsed <= 100 \? parsed)\s*\/\s*100\b/;
 const THEORETICAL_RELEVANCE_CARD = resolve(
@@ -74,6 +80,12 @@ function isForbiddenLegacyScoreLine(file: string, line: string): boolean {
   if (
     file === AI_COLLECTION_SCENARIO_PANEL_FILE &&
     AI_COLLECTION_PERCENT_CONVERSION.test(line)
+  ) {
+    return false;
+  }
+  if (
+    file === PRIVATE_PRICE_CENTS_CONVERSION_FILE &&
+    PRIVATE_PRICE_CENTS_CONVERSION.test(line)
   ) {
     return false;
   }
@@ -162,6 +174,12 @@ describe("score display guard", () => {
         "Score historique : ${Math.round(value)} / 100",
       ),
     ).toBe(false);
+  });
+
+  it("keeps cent-to-euro conversion allowance scoped to private price hydration", () => {
+    const conversion = 'return { status: "paid", euros: String(body.amountCents / 100), loadState: "loaded" };';
+    expect(isForbiddenLegacyScoreLine(PRIVATE_PRICE_CENTS_CONVERSION_FILE, conversion)).toBe(false);
+    expect(isForbiddenLegacyScoreLine(resolve(__dirname, "../../components/actions/action-declaration/other.tsx"), conversion)).toBe(true);
   });
 
   it("allows scoped geometric percent conversion in paris-network-3d-bubble without allowing /100 scores", () => {

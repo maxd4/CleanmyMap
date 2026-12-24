@@ -37,7 +37,7 @@ describe("private AI Cleanwalk handoff", () => {
     host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
     await act(async () => root.render(<PersonalAiCleanwalkPrefill form={buildBeforeActionFallbackForm(["Alice"], "Alice", "action")} updateFields={vi.fn()} enabled />));
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(host.querySelector('[role="status"]')).not.toBeNull();
     expect(host.querySelector("button")).toBeNull();
   });
 });

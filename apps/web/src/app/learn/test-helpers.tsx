@@ -3,6 +3,7 @@ import * as React from "react";
 export function createLearnSitePreferencesModule() {
   return {
     useSitePreferences: () => ({ locale: "fr" }),
+    useOptionalSiteLocale: () => "fr",
   };
 }
 

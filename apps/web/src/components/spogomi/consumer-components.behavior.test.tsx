@@ -127,8 +127,8 @@ describe("SPOGOMI consumer components", () => {
     const markup = renderToStaticMarkup(<SpogomiRegistrationQuiz eventId="event-1" divisionId="division-1" divisionLabel="Casual" onPassed={() => undefined} />);
 
     expect(markup).toContain("ne sert pas à sélectionner une équipe");
-    expect(markup).toContain("toutes les questions critiques");
-    expect(markup).toContain("au moins 80 % sur les autres");
+    expect(markup).toContain("toutes les réponses critiques");
+    expect(markup).toContain("au moins 80 % des autres");
     expect(markup).toContain("informations facultatives séparées");
     expect(markup).toContain("fair-play");
     expect(markup).toContain("respect des adversaires");
@@ -144,10 +144,9 @@ describe("SPOGOMI consumer components", () => {
     expect(markup).toContain("à valider par l’organisatrice");
     expect(markup).toContain("Tri et classification");
     expect(markup).toContain("Situations ambiguës");
-    expect(markup).toContain("ni qualification ni permission");
-    expect(markup).toContain("outil IA officiel de la Federation");
+    expect(markup).toContain("ni qualification ni autorisation");
     expect(markup).toContain("Parcours et qualification pour la division Casual");
-    expect(markup).toContain("Aucun assistant IA CleanMyMap n’est proposé");
+    expect(markup).toContain("CleanMyMap ne propose pas d’assistant IA");
     expect(markup).toContain('href="/spogomi/reglements-documents?division=casual#arbitres"');
     const worldCupMarkup = renderToStaticMarkup(<SpogomiRefereeApplicationCard eventId="event-1" isAuthenticated divisions={[{ id: "division-world", type: "world_cup" }]} signInHref="/sign-in" />);
     expect(worldCupMarkup).toContain('href="/spogomi/reglements-documents?division=world-cup#arbitres"');

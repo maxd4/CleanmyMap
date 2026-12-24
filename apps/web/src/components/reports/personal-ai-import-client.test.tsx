@@ -72,7 +72,7 @@ async function addLocalSupplement(volume: string) {
   await setField("Tokens", volume);
   await setField("Début inclus", "2024-11-01");
   await setField("Fin incluse", "2024-11-01");
-  await setField("Provenance", "Relevé manuel qualifié");
+  await setField("Source", "Relevé manuel qualifié");
   await setField("Incertitude / limites", "Volume partiel");
   const scope = [...container.querySelectorAll("label")].find((item) => item.textContent?.includes("hors du périmètre fournisseur"))?.querySelector<HTMLInputElement>("input[type=checkbox]");
   if (!scope) throw new Error("Supplement scope confirmation is missing");

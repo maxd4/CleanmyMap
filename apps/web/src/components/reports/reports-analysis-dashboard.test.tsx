@@ -12,6 +12,7 @@ const displayPreferences = vi.hoisted(() => ({
 
 vi.mock("@/components/ui/site-preferences-provider", () => ({
   useSitePreferences: () => displayPreferences,
+  useOptionalSiteLocale: () => displayPreferences.locale,
 }));
 
 vi.mock("@/components/ui/page-header", () => ({
