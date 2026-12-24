@@ -669,7 +669,7 @@ test("runtime attribution separates Web, Mobile, Node (including apps/web/script
   assert.equal(duplicationRuntimeForPath("apps/web/data/quiz.ts"), "web");
   assert.equal(duplicationRuntimeForPath("apps/web/scripts/reconcile.mjs"), "node");
   assert.equal(duplicationRuntimeForPath("scripts/checks/duplication-policy.mjs"), "node");
-  assert.equal(duplicationRuntimeForPath("apps/mobile/App.tsx"), "mobile");
+  assert.equal(duplicationRuntimeForPath("apps/mobile/app.tsx"), "mobile");
   assert.equal(duplicationRuntimeForPath("maintenance/python/src/analytics.py"), "python");
   assert.equal(duplicationRuntimeForPath("apps/web/supabase/tests/rls.pgtap.sql"), "sql");
 

@@ -7,7 +7,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { validateCoveragePublicationProof } from "../ci/coverage-publication.mjs";
-import { findRetainedTargetedCoverage, selectTargetedTests, validateTargetedRuntimeCoverage } from "../ci/targeted-runtime-coverage.mjs";
+import { findRetainedTargetedCoverage, resolvePythonExecutable, selectTargetedTests, validateTargetedRuntimeCoverage } from "../ci/targeted-runtime-coverage.mjs";
 import { verifyBehavioralValidationProof } from "../ci/behavioral-validation-proof.mjs";
 import { verifyPublishedCommitAttributions } from "../ci/publish-commit-attribution.mjs";
 import { verifyDynamicCandidateMaterialization } from "../ci/validation-evidence.mjs";
@@ -641,8 +641,7 @@ export function runReceptionCheck({
         }
         if (scope !== "node" && scope !== "python") continue;
         if (!selectedTestsByFile.has(file)) {
-          const python = process.platform === "win32" && existsSync(path.join(repositoryRoot, "maintenance/python/.venv/Scripts/python.exe"))
-            ? path.join(repositoryRoot, "maintenance/python/.venv/Scripts/python.exe") : "python";
+          const python = resolvePythonExecutable({ root: repositoryRoot });
           selectedTestsByFile.set(file, selectTargetedTests({ repositoryRoot, scope, files: [file], pythonExecutable: python }).tests);
         }
         if (selectedTestsByFile.get(file).some(matches)) {
@@ -679,7 +678,7 @@ export function runReceptionCheck({
       || !verifyExecutionEvidence(evidenceRoot, record.baseline, base, { expectedStatus: "FAIL", expectedArgv: record.argv, gitRepositoryRoot: repositoryRoot })) return false;
     try {
       const output = ["stdout", "stderr"].map((stream) => readFileSync(
-        resolvePathWithinRoot(repositoryRoot, `${record.baseline.artifactPath}.${stream}`, { label: "baseline output" }), "utf8",
+        resolvePathWithinRoot(evidenceRoot, `${record.baseline.artifactPath}.${stream}`, { label: "baseline output" }), "utf8",
       )).join("\n");
       return /AssertionError|\bnot ok\b|\bFAILED\b/.test(output);
     } catch { return false; }
