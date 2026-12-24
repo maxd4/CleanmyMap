@@ -198,6 +198,7 @@ function extractPythonTestBodies(content, filePath = "test.py") {
     const stdout = execFileSync(python.executable, ["-c", pyScript], {
       input: String(content ?? ""),
       encoding: "utf8",
+      env: { ...process.env, PYTHONIOENCODING: "utf-8" },
       stdio: ["pipe", "pipe", "pipe"],
     });
     return JSON.parse(stdout);

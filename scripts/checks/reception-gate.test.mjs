@@ -1256,6 +1256,12 @@ test("AST test-body detection preserves string literals, execution context, hist
   );
   assert.equal(pythonBodies.length, 1);
   assert.equal(pythonBodies[0].title, "test_python_ast_works");
+  const pythonUnicodeBodies = extractNormalizedTestBodies(
+    'def test_unicode_source_round_trips():\n    assert "📍♻️⚠️"\n',
+    "test_unicode_source.py",
+  );
+  assert.equal(pythonUnicodeBodies.length, 1);
+  assert.match(pythonUnicodeBodies[0].body, /📍♻️⚠️/u);
 
   // 1. "a  b" vs "a b" must NOT collide
   const diffLiterals = extractNormalizedTestBodies(
