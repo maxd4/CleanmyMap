@@ -3,27 +3,25 @@
 Updated: 2026-12-24
 
 ## Done
-- Résolution Python/npm/npx, tests et documentation terminés.
-- Deux phases de diagnostic SEO documentées; contrôles Web passés, accès GSC indisponible.
-- Règles universelles et runbook de récupération des ressources documentés; validations documentaires passées.
-- Ajout du budget en caractères non blancs; 3 tests de reformatage passent; AGENTS restauré lisible et lien cartographique corrigé.
-- Consolidation AGENTS: 210 lignes, bootstrap/budget/close explicites; gouvernance et skills vérifiés.
-- Le format canonique de la mémoire de session et sa validation ont été renforcés.
+- Published all attributable non-local worktree lots: mobile signalement copy and quality query cleanup.
+- Reprise de l’audit ui-density d437 : le rapport local a 47 findings non qualifiés et n’établit pas l’identité Git de chaque fichier; aucun décompte candidat retenu.
+- Mise à jour des deux Google Docs Pépite 2027 avec tarifs publics vérifiés, quantités ajustées et enveloppes TTC sous plafond.
+- Mise à jour des deux Google Docs Pépite 2027 avec relevés tarifaires publics et rapprochement budgétaire
+- QUALITY-21 published; architecture, structure, Quality Index and documentation checks passed.
 
 ## In Progress
-- Travaux parallèles conservés dans le worktree ; aucun fichier hors périmètre adopté.
+- Unrelated prior worktree and index layers remain preserved.
 
 ## Next
-- Consulter la CI publiée.
-- Reprendre GSC avec un accès déjà autorisé.
-- Aucune.
-- Publier le lot attribué puis vérifier la CI du SHA publié.
-- Aucune action de code restante; publication selon le publisher canonique.
-- Publier séparément les lots parallèles après vérification de leurs allowlists.
+- Reconcile remaining staged and unstaged layers; retain unrelated content unchanged.
+- Poursuivre la revue des signaux restants et la réception runtime conjointe quand les preuves ciblées seront disponibles
+- Confirmer l’éligibilité avec le Pépite et les montants TTC SaaS au checkout avant engagement.
+- Confirmer l'éligibilité des abonnements SaaS et frais pédagogiques avec le Pépite; obtenir les devis et ports manquants
+- Investigate the unrelated Linux portability failures in a separate lot.
 
 ## Risks
-- Linux vérifié par fixtures déterministes.
-- Indexation Google et Search Analytics restent à mesurer dans une session GSC autorisée.
-- Worktree partagé avec changements étrangers préservés.
-- Avertissement documentaire preexistant sur lien AI_DEVELOPER_GUIDE; candidats SOURCE_MODIFIED hors périmètre.
-- Le checkout local diverge d'origin/main et contient des modifications parallèles non revendiquées par ce lot.
+- Coverage artifact excluded as local-only; opposite staged/worktree patches net to HEAD.
+- Export canonique exact du candidat d437 à rétablir avant toute correction ou réception ui-density; les couches d’index étrangères restent préservées.
+- TTC SaaS indicatifs (change et TVA estimée); devis fournisseurs absents; éligibilité SaaS/ateliers et adresse Ogeo à confirmer.
+- Règlement Prix Pépite 2026 n'autorise explicitement que bourse, prestations d'accompagnement ou matériel; prix 2027, taxes et frais de port restent à confirmer
+- CI node-coverage reports three failures in unchanged Windows/Python portability tests.
