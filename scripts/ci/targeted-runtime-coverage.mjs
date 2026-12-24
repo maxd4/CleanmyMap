@@ -388,7 +388,7 @@ export function findRetainedTargetedCoverage({ repositoryRoot, evidenceRoot = re
 
 // Only a verified materialization may transfer its already validated evidence.
 // The original command and candidate identity remain unchanged in the bundle.
-export function retainTargetedCoverageEvidence({ repositoryRoot, evidenceRoot, candidateSha, files, scope,
+function retainTargetedCoverageEvidence({ repositoryRoot, evidenceRoot, candidateSha, files, scope,
   pythonExecutable = pythonForScope(scope, repositoryRoot) }) {
   const materialization = verifyDynamicCandidateMaterialization({ repositoryRoot: evidenceRoot, candidateRoot: repositoryRoot, candidateSha });
   if (!materialization.verified) throw new Error(`TARGETED_COVERAGE_MATERIALIZATION_UNVERIFIED:${materialization.reason}`);

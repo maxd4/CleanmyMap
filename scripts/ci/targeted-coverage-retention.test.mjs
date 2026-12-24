@@ -65,9 +65,19 @@ test("retained targeted evidence survives removal, supports partial reuse and re
     const engine = await import(pathToFileURL(path.join(tree, "scripts/ci/targeted-runtime-coverage.mjs")).href);
     const first = ["scripts/checks/first.mjs"];
     const second = ["scripts/checks/second.mjs"];
-    for (const files of [first, second]) {
-      engine.runTargetedRuntimeCoverage({ repositoryRoot: tree, scope: "node", files });
-      engine.retainTargetedCoverageEvidence({ repositoryRoot: tree, evidenceRoot: canonical, candidateSha: sha, scope: "node", files });
+    const dynamicEnvironment = ["CMM_VALIDATION_SCOPE", "CMM_CANONICAL_REPO_ROOT", "CMM_DYNAMIC_CANDIDATE_ROOT"];
+    const savedDynamicEnvironment = dynamicEnvironment.map((key) => process.env[key]);
+    try {
+      Object.assign(process.env, { CMM_VALIDATION_SCOPE: "DYNAMIC_CANDIDATE",
+        CMM_CANONICAL_REPO_ROOT: canonical, CMM_DYNAMIC_CANDIDATE_ROOT: tree });
+      for (const files of [first, second]) {
+        engine.runTargetedRuntimeCoverage({ repositoryRoot: tree, scope: "node", files });
+      }
+    } finally {
+      dynamicEnvironment.forEach((key, index) => {
+        if (savedDynamicEnvironment[index] === undefined) delete process.env[key];
+        else process.env[key] = savedDynamicEnvironment[index];
+      });
     }
     fs.rmSync(parent, { recursive: true, force: true });
     const options = { repositoryRoot: canonical, evidenceRoot: canonical, candidateSha: sha, scope: "node" };
