@@ -246,8 +246,10 @@ sans lien direct au lot; la signaler si elle affecte réellement le résultat.
 
 Au début de chaque prompt, noter dans son contexte de travail `SESSION_START_SHA`,
 le périmètre attribué et la `STOP CONDITION`. Ce SHA reste fixe jusqu'à la
-clôture et apparaît dans le compte rendu. Ne pas créer de registre global pour
-cette note de session.
+clôture et reste une donnée de suivi interne. Ne jamais inclure de section
+« État vérifié », de numéro de SHA ni de statut de vérification Git dans un
+prompt ou un compte rendu, sauf demande explicite de l'utilisateur. Ne pas créer
+de registre global pour cette note de session.
 
 Le travail reste sur `main`; ne pas créer branche, clone ou worktree. **Chaque
 lot fonctionnel terminé et conforme est commité et poussé immédiatement sur `main`**, même
@@ -322,9 +324,12 @@ après redémarrage d'une commande. Le registre local existant
 validation; les boucles Git du publisher gardent leur borne d'exécution. Ne pas
 réinitialiser un budget épuisé en relançant la même commande. Une nouvelle
 tentative exige une correction ou un indice causal pertinent, selon le contrôle
-existant. À la clôture, rapporter séparément `SESSION_START_SHA`, les commits
-attribués, le SHA validé, le SHA publié, le SHA déployé s'il y a lieu, la pointe
-`origin/main` observée et les preuves ou blocages restants.
+existant. À la clôture, conserver séparément dans le suivi interne
+`SESSION_START_SHA`, les commits attribués, le SHA validé, le SHA publié, le SHA
+déployé s'il y a lieu et la pointe `origin/main` observée. Le compte rendu ne
+reprend les numéros de SHA ni les statuts de vérification Git que sur demande
+explicite de l'utilisateur; il rapporte sinon les preuves ou blocages restants
+sans section « État vérifié ».
 
 À chaque même déclencheur, gérer aussi l'état dirty sans exiger un working tree
 globalement propre. Inventorier `tracked`, `untracked` et `staged`, en séparant
