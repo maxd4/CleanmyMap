@@ -115,6 +115,11 @@ les alternatives compatibles, corriger et relancer la preuve ciblée. Un fichier
 dirty ou un premier refus ne met pas fin au travail. Ne jamais rétablir un
 contenu ancien, retirer une assertion pertinente ou réduire une protection
 pour obtenir artificiellement un succès.
+Un échec d'outil, de compte, de session ou d'interface ne suffit pas à bloquer.
+Essayer les alternatives pertinentes déjà autorisées; appliquer le
+[`runbook de récupération`](documentation/operations/agent-resource-recovery.md).
+Ne demander ni action réalisable ainsi ni permission nouvelle. Qualifier
+l'obstacle, poursuivre les lots indépendants et ne contourner aucune protection.
 Ne jamais interrompre le travail par une demande interactive visant à identifier
 le thread ou l'identité du propriétaire de hunks étrangers. L'identité inconnue
 n'empêche pas une réconciliation vérifiable : conserver les hunks, tenter leur
@@ -557,6 +562,11 @@ systématiquement implémentation, commit, publication Git, validation locale,
 validation en CI et déploiement; ne jamais annoncer une preuve ou un déploiement
 non observé, ni déclarer une réussite globale tant que des validations
 nécessaires restent `FAIL`, `PENDING`, `BLOCKED` ou `NOT_RUN`.
+
+Avant blocage, tester les autres surfaces et noter l'échec, les
+alternatives et l'action nécessaire. L'intervention humaine se limite à
+authentification/MFA/CAPTCHA, permission réellement absente ou consentement;
+poursuivre les lots indépendants sans contourner de contrôle.
 
 Après publication, consulter les résultats CI disponibles pour le SHA publié et
 traiter les régressions démontrées imputables au lot. Ne pas bloquer la

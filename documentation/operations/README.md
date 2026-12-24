@@ -19,6 +19,7 @@ services, coûts, incidents et diagnostics opérationnels.
 | Monitoring | [runbook-monitoring-logs.md](./runbook-monitoring-logs.md) | Fenêtre de logs vide ≠ absence de trafic |
 | Audit et preuves | [audits/README.md](./audits/README.md) | Un audit est `AUDIT/SNAPSHOT`, jamais contrat CURRENT |
 | Rédaction et revue | [PROMPT_AUTHORING_PROTOCOL.md](./PROMPT_AUTHORING_PROTOCOL.md), [COMMIT_REVIEW_PROTOCOL.md](./COMMIT_REVIEW_PROTOCOL.md) | Prompt de travail et preuve de revue sont distincts |
+| Ressources et accès agents | [agent-resource-recovery.md](./agent-resource-recovery.md) | Échec d'une interface ≠ indisponibilité générale |
 | Sessions agents | [agent-memory-governance.md](./agent-memory-governance.md), [session-standard-runbook.md](./session-standard-runbook.md) | Mémoire volatile ≠ vérité du code |
 | Partage de données / contenus | [DATA_PROTECTION_POLICY.md](./DATA_PROTECTION_POLICY.md), [CONTENT_VALIDATION_WORKFLOW.md](./CONTENT_VALIDATION_WORKFLOW.md) | Processus proposé ≠ preuve de revue |
 | CI/CD | [ci-cd-metrics-report.md](./ci-cd-metrics-report.md) | Commande disponible ≠ métrique observée |

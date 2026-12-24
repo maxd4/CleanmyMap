@@ -13,6 +13,25 @@ actions à réaliser dans ce lot documentaire. Search Console reste toutefois un
 service externe : aucune de ses actions ne peut être déclarée exécutée par les
 tests locaux ou par un déploiement.
 
+Un message « vous n'avez pas accès à cette propriété » établit le refus du
+compte affiché, pas l'indisponibilité générale de Search Console ni l'état des
+autres accès autorisés. Avant de signaler un blocage :
+
+1. vérifier le compte Google actif et la propriété sélectionnée;
+2. examiner les autres profils Chrome et sessions déjà autorisés pour la
+   mission, puis la liste des propriétés accessible dans Search Console;
+3. vérifier si une intégration API de lecture ou une CLI déjà configurée peut
+   effectuer la même inspection;
+4. si toutes ces voies pertinentes refusent l'accès, rapporter précisément
+   `PROPERTY_ACCESS_UNAVAILABLE` pour les sessions/intégrations vérifiées et
+   demander seulement l'accès minimal ou l'action interactive nécessaire.
+
+Ne pas créer de credentials, ajouter de scope OAuth, modifier les permissions,
+extraire des cookies ou traiter le refus d'une session comme preuve d'une panne
+du service. En attendant l'intervention, poursuivre les contrôles SEO locaux et
+publics indépendants. La mention historique ci-dessus ne prouve pas l'accès du
+compte actuellement connecté.
+
 ## SEARCH_CONSOLE_MONTHLY
 
 - [ ] Consulter Google Search Console pour `https://cleanmymap.fr/`.

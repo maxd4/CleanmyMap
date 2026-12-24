@@ -249,6 +249,9 @@ commande CLI authentifiée réussie établit `CLI_AUTH=PASS`, même sans variabl
 séparément. Les scoped PAT demandent les permissions minimales de l'opération,
 par exemple `Advisors Read`, `Logs Read` ou `Migrations Read-write`, sans
 exigence intrinsèque de rôle Owner/Admin.
+Un échec d'authentification CLI ne qualifie pas le connecteur/MCP et inversement;
+examiner seulement les autres intégrations déjà configurées et autorisées selon
+le [runbook de récupération des ressources agents](./agent-resource-recovery.md).
 
 ### Resend et Stripe
 
