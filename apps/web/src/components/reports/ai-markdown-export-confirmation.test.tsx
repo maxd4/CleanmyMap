@@ -58,6 +58,7 @@ describe("AiMarkdownExportConfirmation", () => {
     act(() => french.trigger.click());
     const frenchPanel = document.querySelector<HTMLElement>('[role="dialog"]');
     expect(frenchPanel?.textContent).toContain("Empreinte environnementale de la production du rapport");
+    expect(frenchPanel?.textContent).toContain("données insuffisantes; aucune moyenne, plage ou fréquence n’est affichée.");
     expect(frenchPanel?.textContent).toContain("aucune énergie serveur ni eau par export n’est mesurée");
     expect(frenchPanel?.textContent).toContain("scénarios non calibrés");
     expect(frenchPanel?.textContent).toContain("CO₂e : tokens réels, région physique et facteur réseau compatibles manquants.");

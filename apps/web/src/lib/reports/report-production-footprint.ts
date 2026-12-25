@@ -1,4 +1,5 @@
 import { getScientificFactor } from "@/lib/environmental-impact-estimator/scientific-registry";
+import { buildReportProductionObservationSummary } from "@/lib/reports/report-production-observation-reference";
 
 export const REPORT_PRODUCTION_FOOTPRINT_VERSION = "report-production-footprint-v1";
 
@@ -26,8 +27,10 @@ function inferenceEnergyScenarios() {
 }
 /** Shared source for the export confirmation, AI Markdown projection, and CURRENT docs. */
 export function buildReportProductionFootprintReference() {
+  const empiricalObservations = buildReportProductionObservationSummary();
   return {
     version: REPORT_PRODUCTION_FOOTPRINT_VERSION,
+    empiricalObservations,
     markdownExport: {
       status: "UNAVAILABLE" as const,
       aiModelCalledByCleanMyMap: false,

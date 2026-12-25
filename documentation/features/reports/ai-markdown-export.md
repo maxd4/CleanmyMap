@@ -100,6 +100,57 @@ registre scientifique, version `2026.05-v1`, datés de mai 2026. Leur unité est
 de sensibilité non calibrés, pas une moyenne mesurée ni un intervalle
 probabiliste.
 
+Le protocole et le référentiel expérimental manuel sont détenus par
+`apps/web/src/lib/reports/report-production-observation-reference.ts`.
+Le format est `cleanmymap.report-production-observation`, schéma 1, jeu
+`2026-12-25-v1`. Le jeu livré est vide (`INSUFFICIENT_DATA`) : aucune mesure
+locale ou contribution volontaire n'a été fournie et qualifiée pour ce lot.
+L'interface et la projection Markdown gardent donc le scénario conventionnel
+CleanMyMap et n'affichent ni moyenne, ni plage, ni effectif, ni date empirique.
+
+### Protocole expérimental du référentiel
+
+Une entrée est ajoutée manuellement au tableau versionné après contrôle de la
+configuration, des unités, des sources, de la frontière et de l'absence de
+contenu privé. Ne pas ajouter de collecte automatique, de table distante, de
+payload ou de texte provenant des rapports. Les configurations à documenter
+couvrent le mode de rapport, les rubriques, le style, la langue, le fournisseur,
+le modèle connu, le mode de raisonnement, les volumes d'entrée/sortie/cache et
+raisonnement, ainsi que les outils effectivement utilisés. Les champs inconnus
+restent `null` ou sont signalés dans les hypothèses; ils ne sont pas inférés.
+
+Chaque métrique porte sa valeur ou `null`, son unité, sa frontière, sa méthode,
+ses hypothèses, ses sources et sa version. `evidenceClass` distingue
+`INSTRUMENTED_MEASUREMENT`, `PROVIDER_DECLARATION`, `CALCULATED_ESTIMATE` et
+`AI_PRODUCED_ESTIMATE`. Une estimation rédigée par une IA n'est jamais une
+mesure et est exclue des statistiques. Les déclarations fournisseur et les
+estimations calculées peuvent être résumées uniquement dans leurs séries
+propres; elles ne sont jamais fusionnées aux mesures instrumentées. La qualité
+`QUALIFIED` requiert une source vérifiable, une méthode et une frontière
+explicites, des unités cohérentes, une configuration identifiée et des champs
+inconnus signalés. Sinon, l'entrée reste `UNQUALIFIED` et n'entre pas dans les
+statistiques.
+
+Le `comparisonKey` est une clé de série attribuée et révisée manuellement. Il
+doit distinguer fournisseur, modèle, mode de raisonnement, configuration de
+rapport, classe de preuve, volumes ou tranche de volumes, outils, métrique,
+frontière et méthode. Une proximité de modèles ou de modes ne prouve pas leur
+équivalence : un regroupement est une hypothèse documentée, versionnée et
+séparée jusqu'à justification. Le résumé utilise seulement les entrées
+`QUALIFIED` ayant la même clé, métrique, unité et classe de preuve, avec une
+valeur finie et non négative. Une unité ou une classe différente rend la série
+inutilisable plutôt que convertible implicitement.
+
+Pour une série utilisable, le résumé expose l'effectif, la moyenne arithmétique,
+la médiane, le minimum, le maximum et les dates extrêmes. P10/P90 utilisent la
+méthode « nearest rank » seulement à partir de 10 observations comparables; ce
+seuil est une règle d'affichage du référentiel, pas une garantie de précision
+ou de représentativité. En dessous, les quantiles restent indisponibles. Avec
+zéro observation qualifiée, le statut reste `INSUFFICIENT_DATA`. L'interface
+n'affiche moyenne, plage, effectif et période que lorsqu'une série est
+`AVAILABLE`; elle ne remplace le scénario conventionnel qu'après preuve de
+comparabilité et décision de version explicite.
+
 La production serveur du Markdown est indiquée `UNAVAILABLE` : CleanMyMap
 n'appelle aucun modèle et ne mesure pas l'énergie ou l'eau attribuable à la
 sérialisation d'un export. Pour un PDF créé plus tard par une IA externe, le
@@ -149,7 +200,11 @@ du service externe.
   `apps/web/src/lib/reports/ai-markdown-export.ts`.
 - Calculs, sélection et chapitres : builders existants,
   `apps/web/src/lib/reports/report-pdf-data.ts` et propriétaires des facteurs.
+- Empreinte de production et observations :
+  `apps/web/src/lib/reports/report-production-footprint.ts` et
+  `apps/web/src/lib/reports/report-production-observation-reference.ts`.
 - Tests directs : `apps/web/src/lib/reports/ai-markdown-export.test.ts`,
+  `apps/web/src/lib/reports/report-production-observation-reference.test.ts`,
   `apps/web/src/app/api/reports/ai-export/route.test.ts`, plus tests des
   builders et consommateurs partagés.
 

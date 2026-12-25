@@ -235,6 +235,25 @@ export function AiMarkdownExportConfirmation({
               ? `Repère publié distinct : Google rapporte ${formatReferenceNumber(productionFootprint.publishedComparator.energy.value)} Wh, ${formatReferenceNumber(productionFootprint.publishedComparator.greenhouseGas.value)} gCO₂e et ${formatReferenceNumber(productionFootprint.publishedComparator.water.value)} mL pour un prompt textuel médian Gemini Apps (${productionFootprint.publishedComparator.workload}). Ce chiffre ne représente pas ce rapport.`
               : `Separate published reference: Google reports ${formatReferenceNumber(productionFootprint.publishedComparator.energy.value)} Wh, ${formatReferenceNumber(productionFootprint.publishedComparator.greenhouseGas.value)} gCO₂e, and ${formatReferenceNumber(productionFootprint.publishedComparator.water.value)} mL for a median Gemini Apps text prompt (${productionFootprint.publishedComparator.workload}). This does not represent this report.`}
           </p>
+          {productionFootprint.empiricalObservations.status === "INSUFFICIENT_DATA" ? (
+            <p className="text-xs text-slate-600">
+              {isFrench
+                ? `Référentiel expérimental ${productionFootprint.empiricalObservations.datasetVersion} : données insuffisantes; aucune moyenne, plage ou fréquence n’est affichée.`
+                : `Experimental reference ${productionFootprint.empiricalObservations.datasetVersion}: insufficient data; no mean, range, or sample count is displayed.`}
+            </p>
+          ) : productionFootprint.empiricalObservations.statistics.map((statistic) => (
+            statistic.status === "AVAILABLE"
+              && statistic.mean !== null
+              && statistic.unit !== null
+              && statistic.minimum !== null
+              && statistic.maximum !== null
+              && statistic.dateRange !== null ? (
+                <p key={`${statistic.comparisonKey}-${statistic.metricId}`} className="text-xs text-slate-600">
+                  {isFrench ? "Observations comparables" : "Comparable observations"}: {statistic.metricId}; {isFrench ? "moyenne" : "mean"} {formatReferenceNumber(statistic.mean)} {statistic.unit}; {isFrench ? "plage" : "range"} {formatReferenceNumber(statistic.minimum)}–{formatReferenceNumber(statistic.maximum)} {statistic.unit}; n={statistic.sampleSize}; {statistic.dateRange.from}–{statistic.dateRange.to}.
+                  {statistic.p10 !== null && statistic.p90 !== null ? ` P10–P90: ${formatReferenceNumber(statistic.p10)}–${formatReferenceNumber(statistic.p90)} ${statistic.unit} (${statistic.percentileMethod}).` : ""}
+                </p>
+              ) : null
+          ))}
           <CmmButton asChild tone="secondary" variant="pill" className="min-h-10">
             <a href={productionFootprint.publishedComparator.source} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">
               {isFrench ? "Source Google sur l’inférence IA" : "Google AI inference source"}

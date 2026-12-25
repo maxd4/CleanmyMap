@@ -206,6 +206,7 @@ export function buildAiMarkdownExport(input: ReportGenerationHistoryInput): stri
     "- Utiliser le scénario CleanMyMap uniquement comme repli qualifié lorsque le volume de tokens est établi; ses scénarios d’énergie ne sont ni des mesures ni des bornes probabilistes. Sans région, facteur électrique ou WUE compatible, garder le CO₂e ou l’eau indisponible.",
     "- Ne pas transférer le comparateur Gemini Apps à un autre fournisseur ou workload. Il ne décrit que la mesure publiée pour le prompt textuel médian Gemini Apps.",
     "- Qualifier tout total incomplet de partiel; les instructions ne garantissent pas le comportement effectif du modèle externe.",
+    "- Ne jamais qualifier d’observation ou de mesure un chiffre estimé par une IA. Utiliser uniquement les statistiques du référentiel versionné lorsque son statut est AVAILABLE et que le groupe de comparaison correspond exactement à la configuration et à la frontière considérées; sinon écrire « données insuffisantes ».",
     input.theme === "scientific"
       ? "- Thème Scientifique : mise en page sobre, unités visibles, statuts et limites faciles à distinguer."
       : "- Thème Impact : mise en page claire et accessible, hiérarchie visuelle lisible, sans amplifier les résultats.",
