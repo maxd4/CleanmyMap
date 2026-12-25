@@ -478,6 +478,8 @@ describe("SPOGOMI consumer components", () => {
     expect(readiness).toContain("World Cup");
     expect(readiness).toContain("<dt class=\"font-semibold\">Places non affectées</dt><dd>1</dd>");
     expect(readiness).toContain("<dt class=\"font-semibold\">Zone officielle</dt><dd>non renseignée</dd>");
+    expect(readiness).toContain("<dt class=\"font-semibold\">Au retour du réseau</dt><dd>Conservez la source papier et ressaisissez chaque décision.</dd>");
+    expect(readiness).toContain("<dt class=\"font-semibold\">Synchronisation hors ligne</dt><dd>Non activée.</dd>");
 
     const unavailable = renderToStaticMarkup(<SpogomiPublicResults eventSlug="paris-2026" initial={null} />);
     expect(unavailable).toContain("Aucun résultat public n’est disponible");
