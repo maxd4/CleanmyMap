@@ -116,6 +116,21 @@ test("classifies the SPOGOMI registration quiz as pedagogical without lowering d
   assert.equal(component.signals.some((signal) => signal.code === "SECONDARY_TEXT_DENSITY"), false);
 });
 
+test("recognizes provider API product names in options while preserving real internal-term findings", () => {
+  const file = "apps/web/src/components/reports/personal-ai-usage-coverage-panel.tsx";
+  const buildReport = (copy) => buildUiDensityReport({
+    root: process.cwd(),
+    auditedSha: "b".repeat(40),
+    scope: "web",
+    selectedFiles: [file],
+    repositoryViewFactory: () => ({ listFiles: () => [file], readText: () => `export function PersonalAiUsageCoveragePanel(){ return <main><h1>Fournisseur</h1><label>Fournisseur / produit<select><option>Anthropic API</option><option>Google API</option><option>Mistral API</option></select></label>${copy}</main>; }` }),
+  });
+  const productNames = buildReport("").files[0].components[0];
+  assert.equal(productNames.signals.some((signal) => signal.code === "INTERNAL_TERM_VISIBLE"), false);
+  const technicalCopy = buildReport("<p>API interne réservée aux administrateurs.</p>").files[0].components[0];
+  assert.equal(technicalCopy.signals.filter((signal) => signal.code === "INTERNAL_TERM_VISIBLE").length, 1);
+});
+
 test("legacy manifests never classify missing or partial measurements as measured", async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-manifest-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

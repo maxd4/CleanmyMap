@@ -321,7 +321,9 @@ function collectComponentEvidence(component, sourceFile, filePath) {
     const matches = reviewableRecords.map((record) => record.text).join(" ").match(pattern) ?? [];
     return matches.length > 1 ? [{ code, occurrences: matches.length }] : [];
   });
-  const internalTermCount = countInternalTerms(reviewableRecords.map((record) => record.text).join(" "));
+  const internalTermCount = countInternalTerms(reviewableRecords.map((record) => record.tags.includes("option")
+    ? record.text.replace(/\b(?:Anthropic|Google|Mistral)\s+API\b/gi, "")
+    : record.text).join(" "));
   const firstAction = actions.sort((left, right) => left.start - right.start)[0];
   const blocksBeforeAction = firstAction
     ? reviewableRecords.filter((record) => record.end < firstAction.start && record.zone === "visible-text" && record.text.length >= 40).length
