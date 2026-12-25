@@ -70,6 +70,7 @@ projection Supabase relue.
 | Médias / entraînement | `training_examples`, Supabase Storage | Provenance média, pièces liées aux actions | Accès selon action et contrat Storage |
 | Conversations d'action | `action_conversations`, `action_conversation_members`, `action_conversation_exclusions`, `action_share_contact_requests` | Échanges et audiences associées à l'action | Membres, exclusions, acteur et capacité |
 | Observations carte | `public.trash_spotter_spots` | Signalement (`spot`) et lieu propre (`clean_place`) | Projection publique filtrée, mutation autorisée |
+| Infrastructures logistiques externes | Snapshot Git `apps/web/data/geospatial/cleanwalk-logistics-paris.snapshot.json` | Lieux ADEME QFDMO et SINOE DMA visibles pendant la préparation des cleanwalks | Instantané versionné, hors tables/actions/observations et indicateurs d'impact |
 | Géométrie contributive | `action_geometry_contributions` | Provenance d'une trace GPS/GPX et qualification géométrique | Frontière de validation et lecture bornée |
 | GPS mobile | `missions`, `gps_points` | Missions terrain et points de localisation | Propriétaire Clerk, RLS, finalisation serveur |
 | Progression | `progression_profiles`, `progression_events`, `user_badge_totals` | Progression persistée, journal et agrégats | Profil concerné / projection leaderboard autorisée |
@@ -78,6 +79,135 @@ projection Supabase relue.
 | Restitution | `public_surface_snapshots`, `report_generations`, `report_generation_pdf_artifacts`, `report_generation_pdf_shares`, `report_generation_publications`, Storage `reports` | Snapshots calculés, artefacts PDF historiques, liens expirables et publications communautaires révocables | Accès propriétaire aux mutations ; bibliothèque limitée aux projections publiées |
 
 **Étiquettes legacy :** `user_points` et `points_ledger` relèvent des chemins `COMPATIBILITY / LEGACY`, non de nouveaux owners de progression. Cette liste est une **carte des domaines**, pas un inventaire intégral du schéma physique.
+
+### Infrastructures logistiques ADEME/SINOE — préparation de cleanwalk
+
+`apps/web/scripts/refresh-cleanwalk-logistics-snapshot.mjs` récupère hors
+requête utilisateur les lignes candidates Paris depuis les API Data Fair
+officielles des jeux [ADEME QFDMO](https://data.gouv.fr/datasets/acteurs-de-leconomie-circulaire-que-faire-de-mes-objets-et-dechets)
+et [SINOE DMA](https://data.ademe.fr/datasets/sinoe-%28r%29-annuaire-des-decheteries-dma).
+Le snapshot conserve les dates de récupération et versions source (`updatedAt`)
+ainsi que les champs logistiques utiles. Les jeux nationaux couvrent la France;
+le snapshot ne garde que les candidats à Paris. Le rafraîchissement est borné (10 000
+lignes QFDMO, 1 000 SINOE, requêtes de 30 secondes) et remplace le fichier
+atomiquement uniquement après validation des deux réponses. Un échec laisse le
+snapshot précédent intact et renvoie un code d'échec. `npm run
+data:cleanwalk-logistics:refresh -w apps/web` est une opération de maintenance,
+jamais un travail déclenché par la consultation.
+
+Les API ouvertes documentées sont les bases Data Fair
+[`longue-vie-aux-objets-acteurs-de-leconomie-circulaire`](https://data.ademe.fr/data-fair/api/v1/datasets/longue-vie-aux-objets-acteurs-de-leconomie-circulaire/)
+et [`sinoe-(r)-annuaire-des-decheteries-dma`](https://data.ademe.fr/data-fair/api/v1/datasets/sinoe-%28r%29-annuaire-des-decheteries-dma/).
+Le contrat QFDMO garde l’identifiant, le nom, le type d’acteur, adresse,
+coordonnées, services, catégories de tri et paternité. Le contrat SINOE garde
+`C_SERVICE`, `ANNEE`, adresse, `GPS_LAT/LONG`, `GPS_PRECISION`,
+`ORIGINE_DECHET_ACC` et `LST_TYPE_DECHET`. Les deux fiches publient une fréquence hebdomadaire, mais
+QFDMO agrège plusieurs sources mises à jour selon leurs propres calendriers et
+SINOE est alimenté notamment par une enquête Collecte bisannuelle. L’accès API
+est public; aucune limite d’appels n’est publiée par la fiche du service,
+d’où la pagination et les bornes locales du script.
+
+Les fiches officielles indiquent une couverture source France entière. QFDMO
+précise que son jeu ne recense pas tous les lieux de l'économie circulaire et
+que certaines adresses peuvent être obsolètes; certaines sources ne publient
+pas leurs données sous Licence Ouverte. SINOE décrit les déchèteries recensées
+dans les enquêtes de collecte depuis 2009, pas un registre d'ouverture en
+temps réel.
+
+La requête textuelle `Paris` de Data Fair est une présélection : la couverture
+locale est explicitement non exhaustive. Les lignes QFDMO sont ensuite limitées
+aux codes commune/postal parisiens et aux points publics de tri/dépôt/déchèterie
+ayant une géolocalisation et une paternité. Les adresses de prestation à
+domicile sont exclues. `paternite` reste affichée par ligne QFDMO conformément
+au schéma et à la Licence Ouverte 2.0; la source ADEME, la date de réutilisation
+et le lien demandé par [les conditions officielles](https://quefairedemesdechets.ademe.fr/nos-outils/donnees-ouvertes/)
+sont également affichés. L'ADEME demande d'indiquer la réutilisation via son
+formulaire et de transmettre des statistiques d'usage/trafic deux fois par an
+(fin avril et fin octobre) au contact ADEME indiqué dans ces conditions. Ces tâches sont
+manuelles et ne sont pas exécutées par l'application ou par ce changement.
+Pour SINOE, une ligne la plus récente par
+service (`C_SERVICE`, année d'enquête maximale) est conservée seulement si la
+précision GPS est déclarée suffisante. Les valeurs de `LST_TYPE_DECHET` et
+`ORIGINE_DECHET_ACC` sont affichées comme codes source sans inventer de libellé.
+
+La fréquence de publication hebdomadaire des métadonnées QFDMO/SINOE ne décrit
+pas une vérification hebdomadaire sur place. SINOE provient d'une enquête
+Collecte bisannuelle; son année est affichée et ne garantit pas qu'un lieu soit
+encore ouvert. Le snapshot devient visiblement périmé 45 jours après sa capture.
+Les horaires et la disponibilité ne sont pas déduits. La carte ne confirme
+aucune acceptation actuelle, ouverture ou capacité de dépôt.
+
+Ces lignes sont des infrastructures, jamais des observations de pollution,
+actions, collectes réalisées, mesures ou preuves d'impact. Elles ne rejoignent
+ni `public.actions`, ni `public.trash_spotter_spots`, ni les flux/KPI de la
+carte d'impact.
+
+### Sources Paris Data pour cleanwalks (CURRENT)
+
+Le propriétaire de l'import hors requête est le pipeline existant
+`apps/web/scripts/paris-micro-locations-import.mjs`; le profil dédié écrit
+`apps/web/data/geospatial/cleanwalk-paris-data.snapshot.json` avec
+`npm run data:cleanwalk-paris:refresh -w apps/web`. Le fichier garde, par jeu,
+la licence renvoyée par le catalogue, sa date `modified`, son nombre de lignes,
+sa provenance et la date de capture. L'API Explore v2.1 expose les métadonnées
+au chemin `/api/explore/v2.1/catalog/datasets/{identifiant}` et les exports
+JSON au chemin `/exports/json`; le profil n'interroge `/records` que pour
+préparer puis borner la sélection DMR. Une erreur HTTP, un schéma incompatible,
+un compte de fenêtre invalide ou un export dont le compte ne concorde pas fait
+échouer la commande avant remplacement du snapshot. La carte ne déclenche aucun
+appel à Paris Data à son ouverture. La carte de préparation affiche une alerte
+si le snapshot a plus de 45 jours. Les plafonds d'export sont 10 000 lignes
+pour DMR, 500 composteurs, 1 000 conteneurs textiles, 1 000 Trilib', 1 000
+PAVDA et 2 000 colonnes à verre. Chaque export d'infrastructure doit aussi
+correspondre au compteur du catalogue; un dépassement ou un écart arrête la
+capture complète.
+
+| Jeu retenu | Champs réellement consommés | Licence déclarée | Fréquence déclarée par la fiche Paris Data |
+| --- | --- | --- | --- |
+| [Dans Ma Rue - Anomalies signalées](https://opendata.paris.fr/explore/dataset/dans-ma-rue/) | `id_dmr`, `type`, `soustype`, `datedecl`, `geo_point_2d`, `adresse`, `arrondissement` | ODbL | Quotidienne; le jeu ne publie que l'année précédente et l'année en cours avec un décalage d'environ trois mois |
+| [Composteurs](https://opendata.paris.fr/explore/dataset/dechets-menagers-points-dapport-volontaire-composteurs/) | `nom`, `adr`, `operateur`, `geo_point_2d` | Licence Ouverte (Etalab) | Mensuelle |
+| [Conteneurs textiles](https://opendata.paris.fr/explore/dataset/dechets-menagers-points-dapport-volontaire-conteneur-textile/) | `adresse`, `type_emplacement`, `code_postal`, `geo_point_2d` | Licence Ouverte (Etalab) | Mensuelle dans DCAT du catalogue observé; la fréquence publiée, comme la date `modified`, est une métadonnée de source et ne garantit pas une vérification sur place |
+| [Stations Trilib'](https://opendata.paris.fr/explore/dataset/dechets-menagers-points-dapport-volontaire-stations-trilib/) | `identifiant`, `adr`, `arrdt`, `emplacement_statut`, `geo_point_2d` | Licence Ouverte (Etalab) | Quotidienne |
+| [Abri-bacs alimentaires (PAVDA)](https://opendata.paris.fr/explore/dataset/dechets-menagers-pavda/) | `pavda_idt`, `adr`, `arrdt`, `pavda_etat`, `geo_point_2d` | Licence Ouverte (Etalab) | Quotidienne |
+| [Colonnes à verre](https://opendata.paris.fr/explore/dataset/dechets-menagers-points-dapport-volontaire-colonnes-a-verre/) | `id_emplacement`, `id_mobilier`, `type_mobilier`, `adr`, `arrdt`, `emplacement_statut`, `geo_point_2d` | Licence Ouverte (Etalab) | Quotidienne |
+
+L'export JSON utilise `geo_point_2d` sous la forme `{lat, lon}` (la console
+d'exploration peut aussi le représenter comme un couple); l'import normalise
+explicitement en GeoJSON `[longitude, latitude]`. Les descriptions officielles
+indiquent les flux de tri pour Trilib' (modules variables), les abri-bacs
+alimentaires et les colonnes à verre; elles ne certifient pas l'état courant
+ni l'acceptation ponctuelle d'un mobilier. Les composteurs et conteneurs
+textiles n'affichent pas une liste par point inventée. Les statuts sont
+présentés comme valeurs source, pas comme preuve d'ouverture ou de disponibilité.
+
+`Dans Ma Rue` est projeté comme un **signalement daté** à part des lieux de
+collecte et des actions CleanMyMap. L'import sélectionne seulement les sous-types
+« Déchets et/ou salissures divers », « Mégots » et « Poubelle de rue sale ou
+débordante », sur une fenêtre de 14 jours ancrée à la date d'observation la plus
+récente présente dans les résultats. Un comptage préalable refuse plus de
+10 000 lignes; le compte de l'export est ensuite comparé au compte préalable.
+Le jeu est filtré par `type="Propreté"`; la liste publiée reste un échantillon
+thématique borné et non un inventaire exhaustif. Chaque point affiche
+`datedecl` et la fenêtre de capture. Le décalage de publication d'environ trois
+mois est rappelé : un point ne prouve ni qu'un déchet est encore présent, ni
+qu'il a été retiré. Ces points ne contribuent ni à un score, ni à une action,
+ni à un indicateur d'impact.
+
+Le [Plan de Voirie - Mobiliers urbains - Jardinières - Bancs - Corbeilles de
+rue](https://opendata.paris.fr/explore/dataset/plan-de-voirie-mobiliers-urbains-jardinieres-bancs-corbeilles-de-rue/)
+est exclu de cet import : la fiche annonce ODbL et une fréquence mensuelle,
+mais le schéma API observé déclarait `lib_classe` nul sur les 255 986 lignes
+au contrôle du 25 décembre 2026,
+ce qui ne permet pas de sélectionner les corbeilles de façon vérifiable. Paris
+Data précise aussi que ces géométries, reprojetées, ne peuvent pas servir à des
+travaux topographiques et que la mise à jour des couches n'est pas garantie
+exhaustive. Ne pas s'en servir pour un itinéraire précis ou prétendre à un
+inventaire complet de corbeilles.
+
+Les métadonnées et champs sont vérifiés dans le catalogue et les fiches
+officielles des jeux liés au tableau. L'attribution visible ouvre la fiche du
+jeu et nomme Paris Data; toute réutilisation respecte la licence déclarée par
+chaque jeu, sans supposer que les jeux partagent tous la même licence.
 
 ## 3. Relations conceptuelles
 

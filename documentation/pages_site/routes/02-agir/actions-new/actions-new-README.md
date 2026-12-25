@@ -378,6 +378,31 @@ Les étapes Web et le parcours guidé historique partagent une seule barre de co
 
 ### Coordination et logistique de préparation
 
+La section de préparation affiche une carte logistique Paris issue du snapshot
+hors ligne ADEME QFDMO et SINOE DMA. Elle présente les coordonnées, l’adresse
+si fournie, l’attribution par point QFDMO, l’année de l’enquête SINOE, les
+codes de déchets et l’origine DMA/PRO si déclarés par SINOE, ainsi que les
+catégories de tri ADEME. La couverture textuelle
+Paris est non exhaustive; chaque point reste une infrastructure distincte des
+observations d’action. Un état périmé apparaît au-delà de 45 jours depuis la
+capture. La carte ne déduit ni heures, ni ouverture, ni acceptation ou
+disponibilité actuelles; les codes SINOE restent des codes source et les
+catégories ADEME sont libellées comme catégories de tri référencées. Le contrat
+source et le rafraîchissement sont décrits dans
+[la gouvernance des données](../../../../architecture/data-governance.md#infrastructures-logistiques-ademesinoe--préparation-de-cleanwalk).
+
+La même carte montre les équipements de collecte Paris Data séparément des
+signalements « Dans Ma Rue » et des actions CleanMyMap. Les signalements
+concernent un sous-ensemble déclaré déchets/salissures ou mégots et affichent
+la date d'observation ainsi que la capture du snapshot. Leur publication est
+décalée d'environ trois mois : ils ne représentent pas l'état du terrain en
+temps réel et ne prouvent pas qu'un déchet est encore présent ou a été enlevé.
+Le snapshot Paris Data signale une fraîcheur supérieure à 45 jours. Les flux
+acceptés et statuts ne sont affichés que lorsqu'ils figurent dans les champs ou
+descriptions de la source, sans garantir l'ouverture ou la disponibilité. Les
+sources retenues et les limites PVP sont dans la
+[gouvernance des données](../../../../architecture/data-governance.md#sources-paris-data-pour-cleanwalks-current).
+
 La partie « Équipe et logistique » de l’étape 2 est organisée en quatre accordéons principaux : coordination et participants, matériel et équipements, sécurité et accessibilité, logistique et déroulement. Leurs résumés reflètent les valeurs déclarées sans état « Complet ». Les erreurs de validation serveur et les erreurs locales effectives ouvrent l’accordéon concerné ; une erreur d’accessibilité ouvre aussi son sous-accordéon de détails. Les consignes essentielles Waste sont rendues hors de ces quatre accordéons par `ActionSafetyGuide`, propriétaire unique des règles ; le guide détaillé par catégorie reste consultable dans « Déchets et risques de collecte ». Un changement effectif d’itinéraire alternatif applique en une seule mise à jour du formulaire le nouvel identifiant, l’état `to_confirm` et l’effacement de la date de vérification devenue incertaine ; re-sélectionner la valeur courante ne modifie rien. Les champs, la persistance et les API existants restent inchangés. Le panneau de coordination rappelle en lecture seule l’organisateur et le référent de l’étape 1, puis réutilise les partenaires déclarés, comptes organisateurs autorisés, invitations, inscriptions et responsabilités terrain. Ces catégories restent distinctes : une déclaration de partenaire n’accorde pas l’accès, une invitation ne confirme pas une inscription ni une présence, et l’effectif attendu demeure une prévision. Les notes scolaires sont des repères de préparation adaptés au contexte, pas des obligations légales universelles. Le mode à plusieurs groupes affiche un rappel de coordination sans inférer le nombre de groupes ni les présences.
 
 Dans « Logistique et déroulement », `PreparationChecklistFields` regroupe les informations existantes en quatre moments : avant (matériel et informations aux participants), début (point de rendez-vous et horaires canoniques), pendant (consignes et note interne), fin (déchets attendus, pesée prévue et restitution). Les heures restent lues depuis les champs de rendez-vous et de départ ; aucun calendrier parallèle n’est ajouté. Les quatre contrôles par défaut restent non cochés ; les éléments historiques restent conservés et les contrôles personnalisés ajoutés par l’organisateur sont toujours non confirmés. Les suggestions dépendent du mode d’intervention et ne sont ajoutées au suivi qu’à la demande. Le résumé distingue le nombre de contrôles confirmés, ceux à confirmer et les informations manquantes. Les notes logistiques restent internes et ne sont pas projetées vers les participants. Le briefing Jour J reçoit uniquement ces compteurs et les champs manquants dérivés, jamais les libellés personnalisés de la checklist ni les notes internes.

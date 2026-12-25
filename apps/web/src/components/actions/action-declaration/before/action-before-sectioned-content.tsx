@@ -12,6 +12,7 @@ import { ActionBeforeFormalitiesSection } from "./action-before-formalities-sect
 import { PreparationPlanningFields } from "./preparation-planning-fields";
 import { PreparationAccessibilityFields } from "./preparation-accessibility-fields";
 import { CmmCard } from "@/components/ui/cmm-card";
+import { ActionBeforeCleanwalkLogisticsMap } from "./action-before-cleanwalk-logistics-map";
 
 type SectionedContentProps = {
   /** Historical section identifiers continue resolving to the single form. */
@@ -81,6 +82,7 @@ export function ActionBeforeSectionedContent({
     <section aria-labelledby="action-preparation-team-title" className="space-y-3">
       <h3 id="action-preparation-team-title" className="text-xl font-black text-emerald-950">Matériel et préparation</h3>
       <TeamLogisticsSection form={form} updateField={updateField} updateFields={updateFields} validationIssueFields={validationIssueFields} unifiedPreparation persistedMaterialActionId={persistedMaterialActionId} />
+      <ActionBeforeCleanwalkLogisticsMap />
     </section>
     <ActionBeforeFormalitiesSection form={form} actionId={actionId} updateField={updateField} onFormalitiesReadiness={onFormalitiesReadiness} />
     {(errorMessage || validationIssues.length > 0) ? <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-950" data-testid="action-form-save-errors">

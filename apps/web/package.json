@@ -31,6 +31,8 @@
     "data:validated:sync": "node scripts/sync-validated-local-store.mjs",
     "data:projection:build": "node --experimental-strip-types scripts/build-pedestrian-risk-projection.mjs",
     "data:geo:experimental-import": "node scripts/paris-micro-locations-import.mjs --output data/geospatial/paris-micro-locations-experimental.json",
+    "data:cleanwalk-paris:refresh": "node scripts/paris-micro-locations-import.mjs --profile cleanwalk-paris-data --output data/geospatial/cleanwalk-paris-data.snapshot.json",
+    "data:cleanwalk-logistics:refresh": "node scripts/refresh-cleanwalk-logistics-snapshot.mjs",
     "data:archive:supabase": "node scripts/export-supabase-archive.mjs",
     "data:cleanup:supabase": "node scripts/cleanup-supabase-retention.mjs",
     "analyze:bundle": "node scripts/analyze-bundle.mjs",

@@ -162,6 +162,46 @@ npm --prefix apps/web run data:sheet:build-import -- --geocode
 
 La synchronisation directe Google Sheet -> Supabase est retiree.
 
+### Snapshot logistique ADEME/SINOE pour la préparation des cleanwalks
+
+Le script distinct `apps/web/scripts/refresh-cleanwalk-logistics-snapshot.mjs`
+importe les candidats de Paris depuis les API officielles Data Fair QFDMO et
+SINOE DMA et écrit
+`apps/web/data/geospatial/cleanwalk-logistics-paris.snapshot.json`. Il ne passe
+pas par `/api/actions/import`, Supabase, `public.actions` ou
+`public.trash_spotter_spots`, car ces lieux ne sont pas des actions ou
+observations terrain.
+
+La requête et le filtrage, les champs gardés, licences, attributions, limites
+de couverture, versions source et seuil de péremption sont définis par le
+[contrat de gouvernance des données](../../architecture/data-governance.md#infrastructures-logistiques-ademesinoe--préparation-de-cleanwalk).
+Un échec de récupération, de réponse, de schéma ou de borne arrête le lot et
+préserve le dernier snapshot complet. Une couverture textuelle Paris est
+marquée non exhaustive. Le snapshot est relu localement par la carte du
+formulaire de préparation; aucun appel ADEME/SINOE ne part d'une visite.
+
+Commande de maintenance explicite :
+
+```bash
+npm run data:cleanwalk-logistics:refresh -w apps/web
+```
+
+Le profil `cleanwalk-paris-data` du propriétaire existant
+`apps/web/scripts/paris-micro-locations-import.mjs` écrit
+`apps/web/data/geospatial/cleanwalk-paris-data.snapshot.json` pour les jeux
+Paris Data de collecte et le sous-ensemble daté « Dans Ma Rue ».
+`npm run data:cleanwalk-paris:refresh -w apps/web` est une commande de
+maintenance hors requête utilisateur. Elle récupère la version et licence du
+catalogue, vérifie les champs requis, borne DMR à 10 000 lignes avant export,
+vérifie l'égalité entre compte et export et ne remplace le snapshot qu'après
+réussite de tous les jeux. Les détails de schéma, cadence, licence, filtrage,
+fraîcheur et exclusions sont dans la
+[gouvernance des données](../../architecture/data-governance.md#sources-paris-data-pour-cleanwalks-current).
+Le rendu cartographique sépare les infrastructures des signalements. Le
+signalement DMR porte sa date d'observation et le rappel du décalage d'environ
+trois mois; ni présence actuelle, ni retrait, ni action CleanMyMap ne sont
+déduits.
+
 ## Variables critiques
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
