@@ -43,3 +43,8 @@ export type ReportExportQuotaReservation = {
   reservationId: string;
   format: ReportExportFormat;
 };
+
+export type LegacyReportExportQuotaReservation = {
+  allowed: boolean;
+  quotaDay: string;
+};
