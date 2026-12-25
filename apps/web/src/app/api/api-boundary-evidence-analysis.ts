@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import * as ts from "typescript";
 import {
@@ -13,6 +13,14 @@ import {
   type LocalModuleSources,
 } from "./api-boundary-analysis";
 import { extractLocalFunctionBodies } from "./api-boundary-function-analysis";
+
+function isSourceFile(filePath: string): boolean {
+  try {
+    return statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
 
 export function collectLocalModuleSources(
   path: string,
@@ -63,6 +71,13 @@ function resolveLocalModuleFromSources(
   specifier: string,
   moduleSources: ReadonlyMap<string, string>,
 ): string | null {
+  if (specifier.startsWith("@/")) {
+    return resolveLocalModulePath(
+      join(apiRoot, "..", "..", "__api_boundary_alias__.ts"),
+      `./${specifier.slice(2)}`,
+      isSourceFile,
+    );
+  }
   const basePath = join(dirname(fromPath), specifier);
   const candidates = [
     basePath,
@@ -92,7 +107,7 @@ function extractLocalImports(
       continue;
     }
     const specifier = statement.moduleSpecifier.text;
-    if (!specifier.startsWith("./") && !specifier.startsWith("../")) continue;
+    if (!specifier.startsWith("./") && !specifier.startsWith("../") && !specifier.startsWith("@/")) continue;
     const clause = statement.importClause;
     if (!clause || clause.isTypeOnly) continue;
     if (clause.name) {
@@ -352,6 +367,7 @@ export function collectReachableMethodSource(
   },
 ): string {
   const reachableSources: string[] = [];
+  const reachableModuleSources = new Map(moduleSources);
   const visitedFunctions = new Set<string>();
   const calledIdentifierCache = new Map<string, Set<string>>();
   const usesIdentifier = (source: string, name: string) => {
@@ -365,7 +381,7 @@ export function collectReachableMethodSource(
   const getImports = (modulePath: string) => {
     const cached = analysisCache.imports.get(modulePath);
     if (cached) return cached;
-    const imports = extractLocalImports(moduleSources.get(modulePath) ?? "");
+    const imports = extractLocalImports(reachableModuleSources.get(modulePath) ?? "");
     analysisCache.imports.set(modulePath, imports);
     return imports;
   };
@@ -373,7 +389,7 @@ export function collectReachableMethodSource(
   const getFunctions = (modulePath: string) => {
     const cached = analysisCache.functions.get(modulePath);
     if (cached) return cached;
-    const functions = extractLocalFunctionBodies(moduleSources.get(modulePath) ?? "");
+    const functions = extractLocalFunctionBodies(reachableModuleSources.get(modulePath) ?? "");
     analysisCache.functions.set(modulePath, functions);
     return functions;
   };
@@ -394,8 +410,14 @@ export function collectReachableMethodSource(
     }
     for (const { localName, importedName, specifier } of getImports(modulePath)) {
       if (!usesIdentifier(source, localName)) continue;
-      const targetPath = resolveLocalModuleFromSources(modulePath, specifier, moduleSources);
-      if (targetPath) visitFunction(targetPath, importedName === "default" ? localName : importedName);
+      const targetPath = resolveLocalModuleFromSources(modulePath, specifier, reachableModuleSources);
+      if (!targetPath) continue;
+      if (!reachableModuleSources.has(targetPath) && isSourceFile(targetPath)) {
+        reachableModuleSources.set(targetPath, readFileSync(targetPath, "utf8"));
+      }
+      if (reachableModuleSources.has(targetPath)) {
+        visitFunction(targetPath, importedName === "default" ? localName : importedName);
+      }
     }
   }
 

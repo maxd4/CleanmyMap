@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 export async function GET(): Promise<Response> {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) {
+    // Justification no-store: quota data is private to the authenticated user.
     const response = unauthorizedJsonResponse({ hint: access.error });
     response.headers.set("Cache-Control", "private, no-store");
     return response;

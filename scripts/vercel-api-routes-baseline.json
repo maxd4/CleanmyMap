@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-03T00:00:00.000Z",
-  "apiRouteCount": 281,
+  "apiRouteCount": 282,
   "changeJustification": {
     "route": "apps/web/src/app/api/actions/account-options/route.ts",
     "introducedBy": "d90ee41e20ae7c1c654799867ba0c46c7d7ca4ce",
@@ -71,6 +71,13 @@
       "reason": "Export Markdown ponctuel des données de rapport fournies par l’utilisateur authentifié, produit via les propriétaires existants de parsing, résolution et rendu des rapports.",
       "costContract": "POST requiert AuthN et limite le débit à 5 appels par minute ; le contrat partagé borne et valide la requête, le rendu est plafonné à MAX_AI_MARKDOWN_EXPORT_BYTES et n’est ni persisté ni recalculé en tâche de fond. Réponses private/no-store et attachment nosniff évitent la conservation ou le partage de contenu personnel.",
       "reviewedAt": "2026-11-22"
+    },
+    {
+      "route": "apps/web/src/app/api/reports/export-quota/route.ts",
+      "introducedBy": "aabff0cce10b7a0d070133713603e156cf31b13c",
+      "reason": "Lecture du quota courant des exports PDF et Markdown Reports, réservée à l’utilisateur authentifié et à son identité serveur vérifiée.",
+      "costContract": "GET owner-scoped par userId Clerk et jour civil, avec une lecture de quota sans rendu, réservation ni mutation ; toutes les réponses sont private/no-store, sans cache partagé. Aucune limite de débit dédiée n’est appliquée.",
+      "reviewedAt": "2026-12-25"
     },
     {
       "route": "apps/web/src/app/api/actions/[actionId]/accessibility-support/route.ts",
@@ -972,6 +979,7 @@
     "apps/web/src/app/api/reports/actions.json/route.ts",
     "apps/web/src/app/api/reports/ai-export/route.ts",
     "apps/web/src/app/api/reports/elus-dossier/route.ts",
+    "apps/web/src/app/api/reports/export-quota/route.ts",
     "apps/web/src/app/api/reports/exports.csv/route.ts",
     "apps/web/src/app/api/reports/generations/[id]/csv/route.ts",
     "apps/web/src/app/api/reports/generations/[id]/json/route.ts",

@@ -26,6 +26,7 @@ type VercelJustification = {
 };
 
 type VercelBaseline = {
+  apiRouteCount?: number;
   apiRoutes?: string[];
   additionalChangeJustifications?: VercelJustification[];
 };
@@ -73,7 +74,9 @@ describe("vercel regression gates", () => {
   const surface = scanVercelSurface();
 
   it("keeps the API route count stable until a change is justified", () => {
-    const baselineRoutes = readBaselineApiRoutes();
+    const baseline = readBaseline();
+    const baselineRoutes = baseline.apiRoutes ?? [];
+    expect(baseline.apiRouteCount).toBe(baselineRoutes.length);
     expect(surface.apiRoutes).toEqual(baselineRoutes);
     expect(surface.apiRoutes.length).toBe(baselineRoutes.length);
   });
@@ -135,6 +138,10 @@ describe("vercel regression gates", () => {
       [
         "apps/web/src/app/api/reports/ai-export/route.ts",
         "6ce460fbc79a99066a0f00de074a7fd977457808",
+      ],
+      [
+        "apps/web/src/app/api/reports/export-quota/route.ts",
+        "aabff0cce10b7a0d070133713603e156cf31b13c",
       ],
       [
         "apps/web/src/app/api/reports/organization/route.ts",

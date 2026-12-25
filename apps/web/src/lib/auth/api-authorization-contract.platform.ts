@@ -127,7 +127,7 @@ export const platformAuthorizationContract = {
       handlerEvidence: [
         "requireAuthenticatedAccess",
         "verifyRateLimit",
-        "getCurrentUserIdentity",
+        "resolveReportExportRole",
         "reserveReportExportSlot",
         "resolveReportGenerationInput",
         "privateResponse",
