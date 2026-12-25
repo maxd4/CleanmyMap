@@ -72,8 +72,8 @@ Le document contient, dans l'ordre :
    `cleanmymap.ai-report-input`, `schemaVersion: 2`.
 
 Le JSON contient `configuration`, `sources`, `context`, `execution`,
-`participation`, `measurements`, `analyses`, `methodology`, `chapters`
-et `limitations`. Les sections métier proviennent d'une projection structurée
+`participation`, `measurements`, `analyses`, `methodology`, `chapters`,
+`limitations` et `productionFootprint`. Les sections métier proviennent d'une projection structurée
 attachée aux résultats des builders canoniques, jamais des lignes, tableaux ou
 payloads PDF. Contexte et objectifs sont des enums agrégés ; le déroulement
 contient uniquement le nombre de résultats, l'état d'achèvement et les dates
@@ -89,6 +89,36 @@ déclaré reste distinct des indicateurs
 rubriques et KPI sont projetés par allowlist. Les chapitres non sélectionnés ou
 non étayés sont omis. Les contenus libres, lignes, tableaux, coordonnées,
 identifiants personnels et médias du payload PDF ne sont jamais sérialisés.
+
+## Empreinte de production et limites de mesure
+
+La source commune à l'interface de confirmation et au JSON Markdown est
+`apps/web/src/lib/reports/report-production-footprint.ts`. Elle réutilise les
+trois facteurs d'énergie d'inférence `ai-inference-energy-scenario-*-v1` du
+registre scientifique, version `2026.05-v1`, datés de mai 2026. Leur unité est
+`kWh/million_tokens`; les valeurs basse, centrale et haute sont des scénarios
+de sensibilité non calibrés, pas une moyenne mesurée ni un intervalle
+probabiliste.
+
+La production serveur du Markdown est indiquée `UNAVAILABLE` : CleanMyMap
+n'appelle aucun modèle et ne mesure pas l'énergie ou l'eau attribuable à la
+sérialisation d'un export. Pour un PDF créé plus tard par une IA externe, le
+fournisseur, le modèle, les tokens, la région d'inférence et l'usage des outils
+ne sont pas connus lors de l'export. Le repli CMM donne uniquement un scénario
+d'énergie IT normalisé par million de tokens. Le CO₂e reste indisponible sans
+région physique, période et facteur électrique compatible ; l'eau reste
+indisponible sans WUE direct et facteur hydrique indirect adaptés. Le total est
+donc `PARTIAL`, sans valeur, et aucun poste inconnu n'est assimilé à zéro.
+
+Le comparateur publié par Google pour un prompt textuel médian Gemini Apps
+mesuré en mai 2025 (`0.24 Wh`, `0.03 gCO₂e`, `0.26 mL`) est fourni comme repère
+propre à ce service et à ce workload. Il ne décrit pas l'export Markdown ni le
+PDF d'un fournisseur inconnu et n'entre pas dans un total CleanMyMap.
+L'instruction demande au modèle externe d'identifier fournisseur, modèle,
+tokens et outils, puis de séparer l'inférence des outils ou de la compilation
+non déjà incluses. Elle lui demande une section finale « Empreinte
+environnementale de la production du rapport », sans garantir que le modèle
+suivra cette consigne.
 
 ## Confidentialité et intégrité
 

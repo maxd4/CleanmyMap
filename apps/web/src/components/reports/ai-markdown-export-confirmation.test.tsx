@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiMarkdownExportConfirmation } from "./ai-markdown-export-confirmation";
 import type { ReportGenerationRequest } from "@/lib/reports/report-generation-request";
+import type { Locale } from "@/lib/ui/preferences";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -17,7 +18,7 @@ const request = {
 
 const mounted: Array<{ host: HTMLDivElement; root: Root }> = [];
 
-function mount(requestValue: ReportGenerationRequest = request) {
+function mount(requestValue: ReportGenerationRequest = request, locale?: Locale) {
   const host = document.createElement("div");
   document.body.append(host);
   let root!: Root;
@@ -28,6 +29,7 @@ function mount(requestValue: ReportGenerationRequest = request) {
         request={requestValue}
         triggerLabel="Exporter les données"
         fallbackFilename="cleanmymap-action-00000000-0000-4000-8000-000000000001-rapport-ia.md"
+        locale={locale}
       />,
     );
   });
@@ -49,6 +51,32 @@ afterEach(() => {
 describe("AiMarkdownExportConfirmation", () => {
   beforeEach(() => {
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
+  });
+
+  it("shows the distinct unavailable and source-qualified production footprint in French and English", () => {
+    const french = mount(request, "fr");
+    act(() => french.trigger.click());
+    const frenchPanel = document.querySelector<HTMLElement>('[role="dialog"]');
+    expect(frenchPanel?.textContent).toContain("Empreinte environnementale de la production du rapport");
+    expect(frenchPanel?.textContent).toContain("aucune énergie serveur ni eau par export n’est mesurée");
+    expect(frenchPanel?.textContent).toContain("scénarios non calibrés");
+    expect(frenchPanel?.textContent).toContain("CO₂e : tokens réels, région physique et facteur réseau compatibles manquants.");
+    const source = frenchPanel?.querySelector<HTMLAnchorElement>('a[href^="https://cloud.google.com/blog/"]');
+    expect(source).not.toBeNull();
+    expect(source?.target).toBe("_blank");
+    expect(source?.rel).toContain("noopener");
+
+    act(() => {
+      const cancel = [...document.querySelectorAll("button")].find((button) => button.textContent === "Retour");
+      cancel?.click();
+    });
+    const english = mount(request, "en");
+    act(() => english.trigger.click());
+    const englishPanel = document.querySelector<HTMLElement>('[role="dialog"]');
+    expect(englishPanel?.textContent).toContain("Environmental footprint of report production");
+    expect(englishPanel?.textContent).toContain("no AI inference");
+    expect(englishPanel?.textContent).toContain("not measurements or a probability interval");
+    expect(englishPanel?.textContent).toContain("direct WUE");
   });
 
   it("does not fetch or download until explicit confirmation and supports cancellation", () => {

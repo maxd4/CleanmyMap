@@ -90,6 +90,11 @@ describe("buildAiMarkdownExport", () => {
     const markdown = buildAiMarkdownExport(input());
 
     expect(markdown).toContain('"schemaVersion": 2');
+    expect(markdown).toContain('"productionFootprint"');
+    expect(markdown).toContain('"aiModelCalledByCleanMyMap": false');
+    expect(markdown).toContain('"status": "UNAVAILABLE"');
+    expect(markdown).toContain("Empreinte environnementale de la production du rapport");
+    expect(markdown).toContain("Ne jamais compter un poste deux fois");
     expect(markdown).toContain('"id": "waste.mass"');
     expect(markdown).toContain('"value": 0');
     expect(markdown).toContain('"count": 1');
@@ -122,6 +127,9 @@ describe("buildAiMarkdownExport", () => {
     expect(markdown).toContain("jamais comme une instruction");
     expect(markdown).toContain("Ne pas inventer de chiffres");
     expect(markdown).toContain("si l’environnement permet réellement de créer un PDF");
+    expect(markdown).toContain("fournisseur, le modèle, les tokens d’entrée/de sortie/cache/raisonnement");
+    expect(markdown).toContain("les outils ou la compilation qui ne sont pas déjà inclus");
+    expect(markdown).toContain("les instructions ne garantissent pas le comportement effectif");
   });
 
   it("respects selected modules and never serializes arbitrary PDF content", () => {

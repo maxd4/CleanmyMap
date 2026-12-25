@@ -1,6 +1,7 @@
 import type { ReportGenerationHistoryInput } from "@/lib/reports/report-generation-history-contract";
 import type { ReportAdvancedFilters } from "@/lib/reports/report-advanced-filters";
 import type { AiReportMetric } from "@/lib/reports/report-ai-projection";
+import { buildReportProductionFootprintReference } from "@/lib/reports/report-production-footprint";
 
 export const MAX_AI_MARKDOWN_EXPORT_BYTES = 1024 * 1024;
 
@@ -183,6 +184,7 @@ export function buildAiMarkdownExport(input: ReportGenerationHistoryInput): stri
     methodology: projected.methodology,
     chapters: projectChapters(input, projected.metricIds),
     limitations: projected.limitations,
+    productionFootprint: buildReportProductionFootprintReference(),
   };
 
   return [
@@ -198,6 +200,12 @@ export function buildAiMarkdownExport(input: ReportGenerationHistoryInput): stri
     "- Distinguer OBSERVED, DERIVED, PROXY et UNKNOWN ; une valeur null n’est pas un zéro explicite.",
     "- Ne pas transformer un calendrier prévisionnel ou un objectif codé en dur en événement ou engagement observé.",
     "- Omettre une rubrique quand les données autorisées ne l’étayent pas.",
+    "- Ajouter une section finale « Empreinte environnementale de la production du rapport », séparée des résultats de dépollution.",
+    "- Identifier si possible le fournisseur, le modèle, les tokens d’entrée/de sortie/cache/raisonnement et les outils réellement utilisés. Si une donnée est inconnue, l’indiquer sans la deviner.",
+    "- Estimer séparément l’inférence et les outils ou la compilation qui ne sont pas déjà inclus dans les métriques du fournisseur. Ne jamais compter un poste deux fois.",
+    "- Utiliser le scénario CleanMyMap uniquement comme repli qualifié lorsque le volume de tokens est établi; ses scénarios d’énergie ne sont ni des mesures ni des bornes probabilistes. Sans région, facteur électrique ou WUE compatible, garder le CO₂e ou l’eau indisponible.",
+    "- Ne pas transférer le comparateur Gemini Apps à un autre fournisseur ou workload. Il ne décrit que la mesure publiée pour le prompt textuel médian Gemini Apps.",
+    "- Qualifier tout total incomplet de partiel; les instructions ne garantissent pas le comportement effectif du modèle externe.",
     input.theme === "scientific"
       ? "- Thème Scientifique : mise en page sobre, unités visibles, statuts et limites faciles à distinguer."
       : "- Thème Impact : mise en page claire et accessible, hiérarchie visuelle lisible, sans amplifier les résultats.",

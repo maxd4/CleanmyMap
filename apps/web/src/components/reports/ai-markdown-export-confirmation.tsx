@@ -14,6 +14,7 @@ import {
 import type { ReportDailyQuota } from "@/lib/reports/report-export-quota-contract";
 import type { ReportGenerationRequest } from "@/lib/reports/report-generation-request";
 import type { Locale } from "@/lib/ui/preferences";
+import { buildReportProductionFootprintReference } from "@/lib/reports/report-production-footprint";
 import { ReportsExportConfirmationDetails } from "./reports-export-confirmation-details";
 
 type ExportState = "idle" | "pending" | "success" | "error";
@@ -78,6 +79,8 @@ export function AiMarkdownExportConfirmation({
   const contextLocale = useOptionalSiteLocale();
   const currentLocale = locale ?? contextLocale;
   const isFrench = currentLocale === "fr";
+  const productionFootprint = buildReportProductionFootprintReference();
+  const formatReferenceNumber = (value: number) => new Intl.NumberFormat(isFrench ? "fr-FR" : "en-US", { maximumFractionDigits: 2 }).format(value);
   const scopeKey = request.input.type === "single_action"
     ? request.input.actionId
     : request.input.type === "organization"
@@ -212,6 +215,33 @@ export function AiMarkdownExportConfirmation({
           ? "Cette action exporte uniquement le fichier Markdown. Aucun modèle d’IA n’est appelé."
             : "This action exports only the Markdown file. No AI model is called."}
         </p>
+        <aside aria-labelledby={`${popoverId}-footprint-title`} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+          <h4 id={`${popoverId}-footprint-title`} className="font-semibold text-slate-950">
+            {isFrench ? "Empreinte environnementale de la production du rapport" : "Environmental footprint of report production"}
+          </h4>
+          <p className="text-slate-700">
+            {isFrench
+              ? "L’export Markdown de CleanMyMap est indisponible : aucune énergie serveur ni eau par export n’est mesurée. Il n’y a pas d’inférence IA dans ce parcours."
+              : "CleanMyMap Markdown export is unavailable: server energy and water per export are not measured. This path performs no AI inference."}
+          </p>
+          <p className="text-slate-700">
+            {isFrench
+              ? `Pour une IA externe, le repli CleanMyMap est un scénario d’énergie IT par ${formatReferenceNumber(productionFootprint.externalPdf.referenceVolume.value)} tokens : `
+              : `For an external AI, the CleanMyMap fallback is an IT energy scenario per ${formatReferenceNumber(productionFootprint.externalPdf.referenceVolume.value)} tokens: `}
+            {productionFootprint.externalPdf.inferenceEnergy.scenarios.map((scenario, index) => `${isFrench ? ["bas", "central", "haut"][index] : ["low", "central", "high"][index]} ${scenario.value === null ? (isFrench ? "indisponible" : "unavailable") : formatReferenceNumber(scenario.value)} ${scenario.unit === "kWh/million_tokens" ? (isFrench ? "kWh / 1 M tokens" : "kWh / 1M tokens") : scenario.unit}`).join(" · ")}. {isFrench ? "Ce sont des scénarios non calibrés, pas des mesures ni un intervalle probabiliste. CO₂e : tokens réels, région physique et facteur réseau compatibles manquants. Eau : région physique, WUE direct et facteur hydrique indirect compatibles manquants." : "These are uncalibrated scenarios, not measurements or a probability interval. CO₂e: actual tokens, physical region, and compatible grid factor are missing. Water: physical region, direct WUE, and compatible indirect water factor are missing."}
+          </p>
+          <p className="text-xs text-slate-600">
+            {isFrench
+              ? `Repère publié distinct : Google rapporte ${formatReferenceNumber(productionFootprint.publishedComparator.energy.value)} Wh, ${formatReferenceNumber(productionFootprint.publishedComparator.greenhouseGas.value)} gCO₂e et ${formatReferenceNumber(productionFootprint.publishedComparator.water.value)} mL pour un prompt textuel médian Gemini Apps (${productionFootprint.publishedComparator.workload}). Ce chiffre ne représente pas ce rapport.`
+              : `Separate published reference: Google reports ${formatReferenceNumber(productionFootprint.publishedComparator.energy.value)} Wh, ${formatReferenceNumber(productionFootprint.publishedComparator.greenhouseGas.value)} gCO₂e, and ${formatReferenceNumber(productionFootprint.publishedComparator.water.value)} mL for a median Gemini Apps text prompt (${productionFootprint.publishedComparator.workload}). This does not represent this report.`}
+          </p>
+          <CmmButton asChild tone="secondary" variant="pill" className="min-h-10">
+            <a href={productionFootprint.publishedComparator.source} target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint">
+              {isFrench ? "Source Google sur l’inférence IA" : "Google AI inference source"}
+            </a>
+          </CmmButton>
+          <p className="text-xs text-slate-600">{isFrench ? `Source des scénarios : registre scientifique CleanMyMap, version ${productionFootprint.version}; facteurs ${productionFootprint.externalPdf.inferenceEnergy.scenarios.map((scenario) => scenario.version).join(", ")}.` : `Scenario source: CleanMyMap scientific registry, version ${productionFootprint.version}; factors ${productionFootprint.externalPdf.inferenceEnergy.scenarios.map((scenario) => scenario.version).join(", ")}.`}</p>
+        </aside>
         {estimatedPageCount !== undefined ? (
           <>
             <ReportsExportConfirmationDetails
