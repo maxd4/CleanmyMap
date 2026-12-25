@@ -14,7 +14,6 @@ import {
 } from "@/lib/impact/impact-terrain-2026-constants";
 import { computeReportModel } from "@/lib/reports/report-model/compute-report-model";
 import {
-  buildCalendarRows,
   buildMonthRows,
   buildRouteSteps,
 } from "@/lib/reports/report-model/builders";
@@ -273,6 +272,7 @@ describe("Reports scientific model", () => {
     expect(report.monthRows12).toEqual(expect.arrayContaining([
       expect.objectContaining({ month: "2026-03", actions: 3, kg: 2.5, knownWasteActions: 2, butts: 10 }),
     ]));
+    expect(report.calendar).toEqual([]);
     expect(report.climate.six).toEqual({ actions: 3, kg: 2.5, butts: 10 });
     expect(report.climate.twelve).toEqual(report.climate.six);
     expect(report.climate.co2AvoidedKg).toBe(2.5 * IMPACT_PROXY_CONFIG.factors.co2KgPerWasteKg);
@@ -566,7 +566,6 @@ describe("Reports scientific model", () => {
     expect(toFrDate("not-a-date")).toBe("not-a-date");
     expect(toFrDate("2026-03-25T00:00:00.000Z")).toContain("2026");
     expect(buildMonthRows([makeAction({ actionDate: "not-a-date" })])).toEqual([]);
-    expect(buildCalendarRows(new Date("2026-11-15T00:00:00.000Z"))).toHaveLength(4);
     expect(buildRouteSteps([makeMapItem(makeAction({ latitude: null, longitude: null }))], 6)).toEqual([]);
   });
 

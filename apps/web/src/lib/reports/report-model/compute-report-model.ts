@@ -21,7 +21,7 @@ import type { CommunityEventItem } from "@/lib/community/http";
 
 import { normalizeListType } from "./helpers";
 import { average, median } from "./math";
-import { buildCalendarRows, buildExecutiveNarrative } from "./builders";
+import { buildExecutiveNarrative } from "./builders";
 import {
   computeCommunityEngagementMetrics,
   computeMapCoverageMetrics,
@@ -328,7 +328,6 @@ type ReportAssemblyInput = {
 
 function buildReportProjectionSections(
   projections: ReportAssemblyInput["projections"],
-  now: Date,
 ) {
   return {
     trendPercent: projections.trendPercent,
@@ -337,7 +336,8 @@ function buildReportProjectionSections(
     routeSteps: projections.routeSteps,
     routeDistance: projections.routeDistance,
     annualRows: projections.annualRows,
-    calendar: buildCalendarRows(now),
+    // Retrospective reports do not contain a forecast calendar.
+    calendar: [],
     highlightPhotos: projections.highlightPhotos,
     highlightActions: projections.highlightActions,
   };
@@ -394,7 +394,7 @@ function buildReportSections(input: ReportAssemblyInput) {
       geolocRate: mapMetrics.geoCoverage,
     },
     areas: input.byArea,
-    ...buildReportProjectionSections(projections, input.now),
+    ...buildReportProjectionSections(projections),
     terrain: {
       actionCount: mapMetrics.mapApprovedActions.length,
       spotCount: mapMetrics.mapSpots.length,

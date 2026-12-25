@@ -148,50 +148,6 @@ export function buildMonthRows(items: ActionListItem[]): MonthRow[] {
     .sort((a, b) => a.month.localeCompare(b.month));
 }
 
-export function buildCalendarRows(now: Date): Array<[string, string, string, string]> {
-  const monthLabels = ["Jan", "Fev", "Mar", "Avr", "Mai", "Juin", "Juil", "Aou", "Sep", "Oct", "Nov", "Dec"];
-  const entries: Array<[string, string, string, string]> = [];
-  for (let offset = 0; offset < 4; offset += 1) {
-    const current = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-    const monthLabel = monthLabels[current.getMonth()];
-    const slot = `${monthLabel} ${current.getFullYear()}`;
-    if (offset === 0) {
-      entries.push([
-        `Sprint 1 - ${monthLabel}`,
-        slot,
-        "Consolidation data quality + moderation, socle KPI stable.",
-        "Data + Ops",
-      ]);
-      continue;
-    }
-    if (offset === 1) {
-      entries.push([
-        `Sprint 2 - ${monthLabel}`,
-        slot,
-        "Accélération terrain (itinéraires, zones récurrence, couverture tracée).",
-        "Ops terrain",
-      ]);
-      continue;
-    }
-    if (offset === 2) {
-      entries.push([
-        `Sprint 3 - ${monthLabel}`,
-        slot,
-        "Pack elus/institutions (benchmark, annexes, dossier budgetaire).",
-        "Pilotage + Collectivites",
-      ]);
-      continue;
-    }
-    entries.push([
-      `Sprint 4 - ${monthLabel}`,
-      slot,
-      "Diffusion nationale et boucle d'amelioration continue du rapport web.",
-      "Produit + Communication",
-    ]);
-  }
-  return entries;
-}
-
 export type ExecutiveNarrative = {
   readinessScore: number;
   readinessLabel: string;
