@@ -11,7 +11,7 @@ const aiProjection: AiReportProjection = {
   },
   execution: { actionCount: 1, completedActionCount: 1, observedDateRange: { from: "2025-04-01", to: "2025-04-01" } },
   participation: [{
-    id: "participation.volunteers.count", value: 0, unit: "personne", status: "OBSERVED",
+    id: "participation.volunteers.count", value: 0, unit: "personne", status: "DECLARED",
     provenance: ["declared_action_volunteers"], coverage: { known: 1, total: 1 },
   }],
   measurements: [
@@ -94,6 +94,7 @@ describe("buildAiMarkdownExport", () => {
     expect(markdown).toContain('"value": 0');
     expect(markdown).toContain('"count": 1');
     expect(markdown).toContain('"status": "OBSERVED"');
+    expect(markdown).toContain('"status": "DECLARED"');
     expect(markdown).toContain('"status": "UNKNOWN"');
     expect(markdown).toContain('"id": "impact.co2_avoided"');
     expect(markdown).toContain('"status": "PROXY"');

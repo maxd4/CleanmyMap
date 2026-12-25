@@ -111,9 +111,9 @@ function makeContract(id: string, overrides: Record<string, unknown> = {}) {
     source: "actions",
     sourceStatus: "approved",
     createdByClerkId: "user-1",
-    publishedAt: "2026-08-16T12:00:00.000Z",
-    observedAt: "2026-08-15T12:00:00.000Z",
-    createdAt: "2026-08-15T12:00:00.000Z",
+    publishedAt: "2026-06-16T12:00:00.000Z",
+    observedAt: "2026-06-15T12:00:00.000Z",
+    createdAt: "2026-06-15T12:00:00.000Z",
     importedAt: null,
     locationLabel: "Paris 1er",
     latitude: 48.86,
@@ -163,7 +163,7 @@ describe("multi-action report server resolver", () => {
     mocks.toReportsExportRow.mockImplementation(actualPageDataExport.toReportsExportRow);
     mocks.loadReportsGenerationData.mockResolvedValue({
       contracts: [
-        makeContract("included"),
+        makeContract("included", { observedAt: "2026-08-15T12:00:00.000Z" }),
         makeContract("outside", { observedAt: "2026-07-31T12:00:00.000Z" }),
         makeContract("other-association", { associationName: "Autre association" }),
       ],
@@ -397,7 +397,7 @@ describe("multi-action report server resolver", () => {
 
   it("never expands the canonical corpus when period, scope and filters are combined", async () => {
     const candidates = [
-      makeContract("kept", { wasteKg: 4, associationName: "Association Canonique" }),
+      makeContract("kept", { observedAt: "2026-08-15T12:00:00.000Z", wasteKg: 4, associationName: "Association Canonique" }),
       makeContract("outside-period", { observedAt: "2026-01-01T00:00:00.000Z" }),
       makeContract("other-association", { associationName: "Autre association" }),
       makeContract("below-filter", { wasteKg: 1 }),

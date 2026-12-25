@@ -88,8 +88,13 @@ export function getReportGenerationPeriodBounds(
       return { lowerBound: subtractUtcCalendarDays(now, 30).getTime(), upperBound };
     case "three_months":
       return { lowerBound: subtractUtcCalendarMonths(now, 3).getTime(), upperBound };
-    case "six_months":
-      return { lowerBound: subtractUtcCalendarMonths(now, 6).getTime(), upperBound };
+    case "six_months": {
+      const year = now.getUTCFullYear();
+      return {
+        lowerBound: Date.UTC(year, 0, 1),
+        upperBound: Date.UTC(year, 5, 30, 23, 59, 59, 999),
+      };
+    }
     case "twelve_months":
       return { lowerBound: subtractUtcCalendarMonths(now, 12).getTime(), upperBound };
     case "current_year":

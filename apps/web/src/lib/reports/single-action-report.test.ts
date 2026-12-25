@@ -140,6 +140,15 @@ describe("single-action report server boundary", () => {
       measurements: expect.arrayContaining([
         expect.objectContaining({ id: "waste.mass", value: 3, unit: "kg", status: "OBSERVED" }),
       ]),
+      participation: expect.arrayContaining([
+        expect.objectContaining({
+          id: "participation.volunteers.count",
+          value: 4,
+          unit: "personne",
+          status: "DECLARED",
+          provenance: ["declared_action_volunteers"],
+        }),
+      ]),
     });
     const aiJson = JSON.stringify(input.aiProjection);
     for (const forbidden of ["NOM_PERSONNEL_SENTINEL", "ORGANISATION_SENTINEL", "TEXTE_LIBRE_SENTINEL", "TITRE_LIBRE_SENTINEL", actionId, "Parc canonique"]) {

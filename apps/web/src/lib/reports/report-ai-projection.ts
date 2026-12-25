@@ -8,7 +8,7 @@ import {
 } from "@/lib/impact/impact-terrain-2026";
 import type { ReportModel } from "@/lib/reports/report-model/types";
 
-type AiReportStatus = "OBSERVED" | "DERIVED" | "PROXY" | "UNKNOWN";
+type AiReportStatus = "OBSERVED" | "DERIVED" | "DECLARED" | "PROXY" | "UNKNOWN";
 
 export type AiReportMetric = {
   id: string;
@@ -146,7 +146,7 @@ function buildParticipationMetrics(report: ReportModel, eventAvailability: "avai
       id: "participation.volunteers.count",
       value: knownVolunteerActions > 0 ? report.totals.volunteers : null,
       unit: "personne",
-      status: knownVolunteerActions > 0 ? "OBSERVED" as const : "UNKNOWN" as const,
+      status: knownVolunteerActions > 0 ? "DECLARED" as const : "UNKNOWN" as const,
       provenance: knownVolunteerActions > 0 ? ["declared_action_volunteers"] : [],
       coverage: coverage(knownVolunteerActions, actionCount),
     },
@@ -154,7 +154,7 @@ function buildParticipationMetrics(report: ReportModel, eventAvailability: "avai
       id: "participation.attendance.count",
       value: knownAttendanceActions > 0 ? report.totals.presentPeopleCount ?? null : null,
       unit: "personne",
-      status: knownAttendanceActions > 0 ? "OBSERVED" as const : "UNKNOWN" as const,
+      status: knownAttendanceActions > 0 ? "DECLARED" as const : "UNKNOWN" as const,
       provenance: knownAttendanceActions > 0 ? ["declared_participant_categories"] : [],
       coverage: coverage(knownAttendanceActions, actionCount),
     },
@@ -162,7 +162,7 @@ function buildParticipationMetrics(report: ReportModel, eventAvailability: "avai
       id: "participation.collectors.count",
       value: knownCollectorActions > 0 ? report.totals.collectorsCount ?? null : null,
       unit: "personne",
-      status: knownCollectorActions > 0 ? "OBSERVED" as const : "UNKNOWN" as const,
+      status: knownCollectorActions > 0 ? "DECLARED" as const : "UNKNOWN" as const,
       provenance: knownCollectorActions > 0 ? ["declared_collectors"] : [],
       coverage: coverage(knownCollectorActions, actionCount),
     },

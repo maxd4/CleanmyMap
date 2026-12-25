@@ -2,7 +2,7 @@
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiMarkdownExportConfirmation } from "./ai-markdown-export-confirmation";
 import type { ReportGenerationRequest } from "@/lib/reports/report-generation-request";
 
@@ -47,18 +47,22 @@ afterEach(() => {
 });
 
 describe("AiMarkdownExportConfirmation", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
+  });
+
   it("does not fetch or download until explicit confirmation and supports cancellation", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const { trigger } = mount();
     act(() => trigger.click());
     const panel = document.querySelector<HTMLElement>('[role="dialog"]');
-    expect(panel?.textContent).toContain("CleanMyMap ne l’envoie pas à un service IA");
+    expect(panel?.textContent).toContain("Cette action exporte uniquement le fichier Markdown. Aucun modèle d’IA n’est appelé.");
     expect(panel?.className).toContain("calc(100vw-1rem)");
     expect(fetchMock).not.toHaveBeenCalled();
 
     act(() => {
-      const cancel = [...document.querySelectorAll("button")].find((button) => button.textContent === "Annuler");
+      const cancel = [...document.querySelectorAll("button")].find((button) => button.textContent === "Retour");
       cancel?.click();
     });
     expect(document.querySelector('[role="dialog"]')).toBeNull();
@@ -88,7 +92,7 @@ describe("AiMarkdownExportConfirmation", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { clicked.push(this); });
     const { trigger } = mount();
     act(() => trigger.click());
-    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Confirmer le téléchargement");
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer");
     await act(async () => { confirm?.click(); await Promise.resolve(); });
 
     expect(fetchMock).toHaveBeenCalledWith("/api/reports/ai-export", expect.objectContaining({ method: "POST" }));
@@ -97,7 +101,7 @@ describe("AiMarkdownExportConfirmation", () => {
     expect(downloadedBlobs[0]?.size).toBeGreaterThan(0);
     expect(clicked).toHaveLength(1);
     expect(clicked[0]?.download).toBe("cleanmymap-action-00000000-0000-4000-8000-000000000001-rapport-ia.md");
-    expect(document.querySelector('[role="status"]')?.textContent).toBe("Téléchargement confirmé.");
+    expect(document.querySelector('[role="status"]')?.textContent).toBe("Fichier prêt.");
   });
 
   it("shows an independent pending state while the Markdown response is being prepared", async () => {
@@ -105,7 +109,7 @@ describe("AiMarkdownExportConfirmation", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { resolveResponse = resolve; })));
     const { trigger } = mount();
     act(() => trigger.click());
-    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Confirmer le téléchargement");
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer");
     act(() => confirm?.click());
     expect(document.querySelector('[role="status"]')?.textContent).toBe("Préparation du téléchargement…");
     expect(confirm?.disabled).toBe(true);
@@ -120,7 +124,7 @@ describe("AiMarkdownExportConfirmation", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click");
     const { trigger } = mount();
     act(() => trigger.click());
-    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Confirmer le téléchargement");
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer");
     await act(async () => { confirm?.click(); await Promise.resolve(); });
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("Erreur réseau");
     expect(click).not.toHaveBeenCalled();
@@ -130,7 +134,7 @@ describe("AiMarkdownExportConfirmation", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status })));
     const { trigger } = mount();
     act(() => trigger.click());
-    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Confirmer le téléchargement");
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer");
     await act(async () => { confirm?.click(); await Promise.resolve(); });
     expect(document.querySelector('[role="alert"]')?.textContent).toContain(message);
   });
@@ -145,9 +149,9 @@ describe("AiMarkdownExportConfirmation", () => {
     };
     const { trigger } = mount(organizationRequest);
     act(() => trigger.click());
-    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Confirmer le téléchargement");
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer");
     await act(async () => { confirm?.click(); await Promise.resolve(); });
     expect(click).toHaveBeenCalledOnce();
-    expect(document.querySelector('[role="status"]')?.textContent).toBe("Téléchargement confirmé.");
+    expect(document.querySelector('[role="status"]')?.textContent).toBe("Fichier prêt.");
   });
 });
