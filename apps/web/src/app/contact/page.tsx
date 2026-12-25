@@ -39,7 +39,6 @@ export default function ContactPage() {
         <PageHeader
           tone="slate"
           title="Contactez CleanMyMap"
-          subtitle="Pour les demandes générales, juridiques ou RGPD, utilisez l'adresse officielle ou le formulaire ci-dessous."
         />
 
         <section className="grid gap-4 lg:grid-cols-2">
@@ -57,11 +56,6 @@ export default function ContactPage() {
                 </h2>
               </div>
             </div>
-            <p className="cmm-text-body mt-4">
-              Cette adresse sert pour les réponses et le support. Les retours
-              produit plus détaillés restent accessibles dans la rubrique
-              feedback après connexion.
-            </p>
             <div className="mt-4">
               <CmmButton
                 href={`mailto:${contactEmail}`}
@@ -90,13 +84,8 @@ export default function ContactPage() {
               </div>
             </div>
             <p className="cmm-text-body mt-4">
-              Remplissez le formulaire pour envoyer la demande depuis le site
-              ou ouvrir votre boîte mail afin de modifier le texte avant envoi.
-            </p>
-            <p className="cmm-text-caption mt-3 text-slate-600">
-              Cette entrée publique permet aussi de demander la suppression de
-              votre compte après désinstallation de l’application mobile ; une
-              demande enregistrée n’est pas une suppression immédiate.
+              Après désinstallation, demandez la suppression du compte. Le
+              traitement est différé.
             </p>
             <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700">
               <Shield className="h-4 w-4 text-sky-600" />
@@ -110,9 +99,7 @@ export default function ContactPage() {
             Formulaire de contact
           </h2>
           <p className="cmm-text-body">
-            Utilisez ce formulaire pour une demande RGPD, un support ou une
-            question générale. Vous choisissez si le message part depuis le
-            site ou s&apos;ouvre dans votre client mail pour être ajusté.
+            Envoyez ici ou préparez un courriel modifiable.
           </p>
           <RgpdRequestForm />
         </section>
