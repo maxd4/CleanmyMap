@@ -62,7 +62,8 @@ describe("report export daily quota", () => {
 
   it("reports a used slot without treating missing state as used", async () => {
     const maybeSingle = vi.fn().mockResolvedValue({ data: { export_count: 1 }, error: null });
-    const eqDay = vi.fn(() => ({ maybeSingle }));
+    const eqFormat = vi.fn(() => ({ maybeSingle }));
+    const eqDay = vi.fn(() => ({ eq: eqFormat }));
     const eqUser = vi.fn(() => ({ eq: eqDay }));
     const select = vi.fn(() => ({ eq: eqUser }));
     getSupabaseAdminClientMock.mockReturnValue({ from: vi.fn(() => ({ select })) });
@@ -81,7 +82,8 @@ describe("report export daily quota", () => {
     const maybeSingle = vi.fn()
       .mockResolvedValueOnce({ data: null, error: null })
       .mockResolvedValueOnce({ data: null, error: new Error("quota read unavailable") });
-    const eqDay = vi.fn(() => ({ maybeSingle }));
+    const eqFormat = vi.fn(() => ({ maybeSingle }));
+    const eqDay = vi.fn(() => ({ eq: eqFormat }));
     const eqUser = vi.fn(() => ({ eq: eqDay }));
     const select = vi.fn(() => ({ eq: eqUser }));
     getSupabaseAdminClientMock.mockReturnValue({ from: vi.fn(() => ({ select })) });
@@ -96,7 +98,8 @@ describe("report export daily quota", () => {
     { error: null },
   ])("rejects malformed quota read responses: %j", async (response) => {
     const maybeSingle = vi.fn().mockResolvedValue(response);
-    const eqDay = vi.fn(() => ({ maybeSingle }));
+    const eqFormat = vi.fn(() => ({ maybeSingle }));
+    const eqDay = vi.fn(() => ({ eq: eqFormat }));
     const eqUser = vi.fn(() => ({ eq: eqDay }));
     const select = vi.fn(() => ({ eq: eqUser }));
     getSupabaseAdminClientMock.mockReturnValue({ from: vi.fn(() => ({ select })) });
@@ -116,7 +119,8 @@ describe("report export daily quota", () => {
 
   it("treats an explicit zero export count as available", async () => {
     const maybeSingle = vi.fn().mockResolvedValue({ data: { export_count: 0 }, error: null });
-    const eqDay = vi.fn(() => ({ maybeSingle }));
+    const eqFormat = vi.fn(() => ({ maybeSingle }));
+    const eqDay = vi.fn(() => ({ eq: eqFormat }));
     const eqUser = vi.fn(() => ({ eq: eqDay }));
     const select = vi.fn(() => ({ eq: eqUser }));
     getSupabaseAdminClientMock.mockReturnValue({ from: vi.fn(() => ({ select })) });

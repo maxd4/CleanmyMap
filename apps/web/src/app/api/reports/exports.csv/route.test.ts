@@ -45,7 +45,7 @@ describe("GET /api/reports/exports.csv", () => {
     const response = await GET();
 
     expect(response.status).toBe(200);
-    expect(reserveReportExportSlotMock).toHaveBeenCalledWith("user-1");
+    expect(reserveReportExportSlotMock).toHaveBeenCalledWith("user-1", "csv", 1);
     expect(fetchCachedUnifiedActionContractsMock).toHaveBeenCalledWith({
       limit: null,
       status: "approved",
@@ -78,7 +78,7 @@ describe("GET /api/reports/exports.csv", () => {
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
-    expect(reserveReportExportSlotMock).toHaveBeenNthCalledWith(2, "user-2");
+    expect(reserveReportExportSlotMock).toHaveBeenNthCalledWith(2, "user-2", "csv", 1);
   });
 
   it("allows at most one of two racing requests when the reservation is atomic", async () => {

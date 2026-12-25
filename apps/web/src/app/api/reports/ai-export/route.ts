@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { getCurrentUserIdentity, requireAuthenticatedAccess } from "@/lib/authz";
+import { requireAuthenticatedAccess } from "@/lib/authz";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { buildAiMarkdownExport, MAX_AI_MARKDOWN_EXPORT_BYTES } from "@/lib/reports/ai-markdown-export";
 import { REPORT_API_RATE_LIMIT } from "@/lib/reports/report-export-quota-contract";
 import { getReportExportDailyLimit } from "@/lib/reports/report-export-quota-contract";
-import { releaseReportExportSlot, reserveReportExportSlot } from "@/lib/reports/report-export-quota";
+import { releaseReportExportSlot, reserveReportExportSlot, resolveReportExportRole } from "@/lib/reports/report-export-quota";
 import { createServerRateLimitResponse, verifyRateLimit } from "@/lib/rate-limit/server";
 import {
   parseReportGenerationRequest,
@@ -61,8 +61,7 @@ export async function POST(request: Request): Promise<Response> {
     return resolved.response;
   }
 
-  const identity = await getCurrentUserIdentity({ userId: access.userId, readOnly: true });
-  const role = identity?.userId === access.userId ? identity.role : "benevole";
+  const role = await resolveReportExportRole(access.userId);
   const dailyLimit = getReportExportDailyLimit("markdown", role);
   const reservation = dailyLimit === null
     ? null
@@ -84,7 +83,7 @@ export async function POST(request: Request): Promise<Response> {
     return privateResponse(JSON.stringify({
       error: "Le quota journalier Markdown est épuisé.",
       limit: dailyLimit,
-      remaining: reservation.remaining,
+      remaining: "remaining" in reservation ? reservation.remaining : 0,
       quotaDay: reservation.quotaDay,
     }), {
       status: 429,
@@ -129,7 +128,7 @@ export async function POST(request: Request): Promise<Response> {
   });
   if (reservation?.allowed) {
     headers.set("X-Report-Daily-Limit", String(dailyLimit));
-    headers.set("X-Report-Daily-Remaining", String(reservation.remaining));
+    headers.set("X-Report-Daily-Remaining", String("remaining" in reservation ? reservation.remaining : 0));
     headers.set("X-Report-Quota-Day", reservation.quotaDay);
   }
   return privateResponse(markdown, {

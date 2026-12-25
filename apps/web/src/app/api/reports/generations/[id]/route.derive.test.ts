@@ -29,6 +29,7 @@ vi.mock("@/lib/reports/organization-report-history-access", () => ({
 vi.mock("@/lib/reports/report-export-quota", () => ({
   reserveReportExportSlot: reserveQuotaMock,
   releaseReportExportSlot: releaseQuotaMock,
+  resolveReportExportRole: async () => "benevole",
 }));
 vi.mock("@/lib/rate-limit/server", () => ({
   verifyRateLimit: verifyRateLimitMock,
@@ -243,7 +244,7 @@ describe("POST /api/reports/generations/[id]", () => {
     reserveQuotaMock.mockResolvedValueOnce({ allowed: true, quotaDay: "2026-10-17" });
     persistDerivedMock.mockRejectedValueOnce(new Error("db failure"));
     expect((await POST(request(), { params: Promise.resolve({ id: sourceId }) })).status).toBe(503);
-    expect(releaseQuotaMock).toHaveBeenCalledWith({ userId: "user-1", quotaDay: "2026-10-17" });
+    expect(releaseQuotaMock).toHaveBeenCalledWith({ userId: "user-1", reservation: { allowed: true, quotaDay: "2026-10-17" } });
     const persistenceCall = resolvePersistenceMock.mock.calls.at(-1)?.[0];
     expect(persistenceCall).toMatchObject({
       sourceGenerationId: sourceId,
@@ -293,7 +294,7 @@ describe("POST /api/reports/generations/[id]", () => {
     await expect(response.json()).resolves.toMatchObject({
       error: "Impossible d'enregistrer la nouvelle version du rapport.",
     });
-    expect(releaseQuotaMock).toHaveBeenCalledWith({ userId: "user-1", quotaDay: "2026-10-17" });
+    expect(releaseQuotaMock).toHaveBeenCalledWith({ userId: "user-1", reservation: { allowed: true, quotaDay: "2026-10-17" } });
     expect(consoleError).toHaveBeenCalled();
     consoleError.mockRestore();
   });

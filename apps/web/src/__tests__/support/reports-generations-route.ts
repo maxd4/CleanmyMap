@@ -29,6 +29,7 @@ import type { buildMultiActionReportGenerationInput } from "@/lib/reports/multi-
 vi.mock("server-only", () => ({}));
 
 const requireAuthenticatedAccessMock = vi.hoisted(() => vi.fn<typeof requireAuthenticatedAccess>());
+const resolveReportExportRoleMock = vi.hoisted(() => vi.fn(async () => "benevole" as const));
 const persistReportGenerationMock = vi.hoisted(() => vi.fn<typeof persistReportGeneration>());
 const listReportGenerationHistoryPageMock = vi.hoisted(() => vi.fn<typeof listReportGenerationHistoryPage>());
 const resolveDirectReportGenerationPersistenceMock = vi.hoisted(() => vi.fn<typeof resolveDirectReportGenerationPersistence>());
@@ -78,6 +79,7 @@ vi.mock("@/lib/reports/report-export-quota", () => ({
   getReportExportQuotaDay: getReportExportQuotaDayMock,
   reserveReportExportSlot: reserveReportExportSlotMock,
   releaseReportExportSlot: releaseReportExportSlotMock,
+  resolveReportExportRole: resolveReportExportRoleMock,
 }));
 
 vi.mock("@/lib/reports/single-action-report", () => ({
@@ -150,6 +152,7 @@ export function setupPostReportGenerationDefaults() {
   getReportExportAvailabilityMock.mockResolvedValue("available");
   getReportExportQuotaDayMock.mockReturnValue("2026-08-27");
   reserveReportExportSlotMock.mockResolvedValue({ allowed: true, quotaDay: "2026-08-27" });
+  resolveReportExportRoleMock.mockResolvedValue("benevole");
   releaseReportExportSlotMock.mockResolvedValue(undefined);
   buildMultiActionReportGenerationInputMock.mockResolvedValue(multiInput);
   mockAllowedRateLimit(5);

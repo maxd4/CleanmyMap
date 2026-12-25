@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { getCurrentUserIdentity } from "@/lib/authz";
 import { appendAdminOperationAudit } from "@/lib/admin/audit/operation-audit";
 import { OrganizationServiceError } from "@/lib/organizations/service";
 import {
@@ -17,7 +16,7 @@ import {
   ReportGenerationDerivationUnavailableError,
 } from "@/lib/reports/report-generation-derivation";
 import { buildPdfReportFilename } from "@/lib/pdf-export/simple-pdf";
-import { releaseReportExportSlot, reserveReportExportSlot } from "@/lib/reports/report-export-quota";
+import { releaseReportExportSlot, resolveReportExportRole, reserveReportExportSlot } from "@/lib/reports/report-export-quota";
 import { getReportExportDailyLimit, type ReportExportRole } from "@/lib/reports/report-export-quota-contract";
 
 type Source = NonNullable<Awaited<ReturnType<typeof getAccessibleReportGenerationSnapshot>>>;
@@ -58,7 +57,9 @@ async function resolveDerivationSource(id: string, userId: string): Promise<{ so
 
 async function reserveDerivationQuota(operationId: string, userId: string, targetId: string, role: ReportExportRole): Promise<{ reservation: Awaited<ReturnType<typeof reserveReportExportSlot>> } | { failure: DerivationFailure }> {
   try {
-    const reservation = await reserveReportExportSlot(userId, "pdf", getReportExportDailyLimit("pdf", role)!);
+    const reservation = role === "admin" || role === "max"
+      ? await reserveReportExportSlot(userId, "pdf", getReportExportDailyLimit("pdf", role)!)
+      : await reserveReportExportSlot(userId);
     if (!reservation.allowed) {
       await appendAdminOperationAudit({
         operationId,
@@ -249,8 +250,7 @@ export async function deriveReportGeneration(params: {
 }): Promise<DerivationResult> {
   const sourceResult = await resolveDerivationSource(params.id, params.userId);
   if ("failure" in sourceResult) return { kind: "failure", failure: sourceResult.failure };
-  const identity = await getCurrentUserIdentity({ userId: params.userId, readOnly: true });
-  const role: ReportExportRole = identity?.userId === params.userId ? identity.role : "benevole";
+  const role: ReportExportRole = await resolveReportExportRole(params.userId);
   try {
     assertReportGenerationCanBeDerived(sourceResult.source.snapshot);
   } catch (error) {

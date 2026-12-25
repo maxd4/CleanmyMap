@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import { getCurrentUserIdentity } from "@/lib/authz";
 import { buildPdfReportFilename } from "@/lib/pdf-export/simple-pdf";
 import { OrganizationServiceError } from "@/lib/organizations/service";
 import { revalidateOrganizationReportScope } from "@/lib/reports/organization-report-history-access";
@@ -8,6 +7,7 @@ import {
   getReportExportAvailability,
   getReportExportQuotaDay,
   releaseReportExportSlot,
+  resolveReportExportRole,
   reserveReportExportSlot,
 } from "@/lib/reports/report-export-quota";
 import { getReportExportDailyLimit, type ReportExportRole } from "@/lib/reports/report-export-quota-contract";
@@ -27,14 +27,16 @@ async function reserveReportGenerationQuota(operationId: string, actorUserId: st
 > {
   try {
     const dailyLimit = getReportExportDailyLimit("pdf", role)!;
-    const reservation = await reserveReportExportSlot(actorUserId, "pdf", dailyLimit);
+    const reservation = role === "admin" || role === "max"
+      ? await reserveReportExportSlot(actorUserId, "pdf", dailyLimit)
+      : await reserveReportExportSlot(actorUserId);
     if (!reservation.allowed) {
       await auditReportGenerationError(operationId, actorUserId, { stage: "quota", code: "daily_quota_exceeded" });
       return {
         response: NextResponse.json({
           error: "Le quota journalier PDF est épuisé.",
           quotaDay: reservation.quotaDay,
-          remaining: reservation.remaining,
+          remaining: "remaining" in reservation ? reservation.remaining : 0,
           limit: dailyLimit,
         }, { status: 429, headers: PRIVATE_NO_STORE_HEADERS }),
       };
@@ -97,8 +99,7 @@ async function revalidateOrganizationGenerationScope(
 export async function generateReportGeneration(actorUserId: string, request: Request): Promise<NextResponse> {
   const operationId = `report-generation-${randomUUID()}`;
   const generationId = randomUUID();
-  const identity = await getCurrentUserIdentity({ userId: actorUserId, readOnly: true });
-  const role: ReportExportRole = identity?.userId === actorUserId ? identity.role : "benevole";
+  const role: ReportExportRole = await resolveReportExportRole(actorUserId);
   const parsed = await parseReportGenerationRequest(request, operationId, actorUserId);
   if ("response" in parsed) return parsed.response;
 
@@ -168,7 +169,7 @@ export async function generateReportGeneration(actorUserId: string, request: Req
     quota: {
       format: "pdf",
       limit: getReportExportDailyLimit("pdf", role),
-      remaining: quota.reservation.remaining,
+      remaining: "remaining" in quota.reservation ? quota.reservation.remaining : 0,
       quotaDay: quota.reservation.quotaDay,
     },
   }, { headers: PRIVATE_NO_STORE_HEADERS });

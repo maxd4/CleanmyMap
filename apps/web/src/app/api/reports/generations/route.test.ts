@@ -432,7 +432,7 @@ describe("POST /api/reports/generations", () => {
     expect(JSON.stringify(audit)).not.toContain("Rapport d'impact");
     expect(releaseReportExportSlotMock).toHaveBeenCalledWith({
       userId: "user-1",
-      quotaDay: "2026-08-27",
+      reservation: { allowed: true, quotaDay: "2026-08-27" },
     });
   });
 

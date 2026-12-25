@@ -22,7 +22,10 @@ vi.mock("../generations/route.input", async (importOriginal) => {
   const original = await importOriginal<typeof import("../generations/route.input")>();
   return { ...original, resolveReportGenerationInput: mocks.resolve };
 });
-vi.mock("@/lib/reports/report-export-quota", () => ({ reserveReportExportSlot: mocks.quota }));
+vi.mock("@/lib/reports/report-export-quota", () => ({
+  reserveReportExportSlot: mocks.quota,
+  resolveReportExportRole: async () => "benevole",
+}));
 vi.mock("@/lib/reports/ai-markdown-export", () => ({
   buildAiMarkdownExport: mocks.markdown,
   MAX_AI_MARKDOWN_EXPORT_BYTES: 1024 * 1024,

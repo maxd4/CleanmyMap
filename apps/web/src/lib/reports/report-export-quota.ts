@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { getCurrentUserIdentity } from "@/lib/authz";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import {
   REPORT_EXPORT_TIME_ZONE,
@@ -6,6 +7,7 @@ import {
   type ReportDailyQuota,
   type ReportExportFormat,
   type ReportExportRole,
+  type LegacyReportExportQuotaReservation,
   type ReportExportQuotaReservation,
   type ReportsExportQuotaSnapshot,
 } from "./report-export-quota-contract";
@@ -69,11 +71,28 @@ function parseReservation(value: unknown, reservationId: string, format: ReportE
   };
 }
 
+function parseLegacyReservation(value: unknown): LegacyReportExportQuotaReservation {
+  const row = isUnknownArray(value) ? value[0] : value;
+  if (!isRecord(row) || typeof row.allowed !== "boolean" || typeof row.quota_day !== "string") {
+    throw new Error("Report export quota response is invalid.");
+  }
+  return { allowed: row.allowed, quotaDay: row.quota_day };
+}
+
 export async function reserveReportExportSlot(
   userId: string,
-  format: ReportExportFormat = "pdf",
+  format?: ReportExportFormat,
   dailyLimit = 1,
-): Promise<ReportExportQuotaReservation> {
+): Promise<ReportExportQuotaReservation | LegacyReportExportQuotaReservation> {
+  if (format === undefined) {
+    const response = parseSupabaseResponse(await getSupabaseAdminClient().rpc(
+      "reserve_report_generation_daily_quota",
+      { p_user_id: userId },
+    ));
+    if (response.error) throw response.error;
+    return parseLegacyReservation(response.data);
+  }
+
   const reservationId = randomUUID();
   const response = parseSupabaseResponse(await getSupabaseAdminClient().rpc(
     "reserve_report_export_daily_quota",
@@ -92,8 +111,24 @@ export async function reserveReportExportSlot(
 
 export async function releaseReportExportSlot(params: {
   userId: string;
-  reservation: Pick<ReportExportQuotaReservation, "reservationId" | "format">;
-}): Promise<void> {
+  reservation: ReportExportQuotaReservation | LegacyReportExportQuotaReservation;
+} | { userId: string; quotaDay: string }): Promise<void> {
+  if ("quotaDay" in params) {
+    const response = parseSupabaseResponse(await getSupabaseAdminClient().rpc(
+      "release_report_generation_daily_quota",
+      { p_user_id: params.userId, p_quota_day: params.quotaDay },
+    ));
+    if (response.error) throw response.error;
+    return;
+  }
+  if (!("reservationId" in params.reservation)) {
+    const response = parseSupabaseResponse(await getSupabaseAdminClient().rpc(
+      "release_report_generation_daily_quota",
+      { p_user_id: params.userId, p_quota_day: params.reservation.quotaDay },
+    ));
+    if (response.error) throw response.error;
+    return;
+  }
   const response = parseSupabaseResponse(await getSupabaseAdminClient().rpc(
     "release_report_export_daily_quota",
     {
@@ -104,6 +139,15 @@ export async function releaseReportExportSlot(params: {
   ));
   if (response.error) {
     throw response.error;
+  }
+}
+
+export async function resolveReportExportRole(userId: string): Promise<ReportExportRole> {
+  try {
+    const identity = await getCurrentUserIdentity({ userId, readOnly: true });
+    return identity?.userId === userId ? identity.role : "benevole";
+  } catch {
+    return "benevole";
   }
 }
 
