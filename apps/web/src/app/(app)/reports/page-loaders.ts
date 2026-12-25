@@ -9,8 +9,10 @@ import {
 import type { ReportGenerationHistoryPage } from "@/lib/reports/report-generation-history-contract";
 import { listPublicReportLibraryPage } from "@/lib/reports/report-publication-store";
 import type { ReportPublicLibraryPage } from "@/lib/reports/report-publication-contract";
-import { getReportExportAvailability } from "@/lib/reports/report-export-quota";
+import { getReportExportAvailability, getReportExportQuotaSnapshot } from "@/lib/reports/report-export-quota";
 import type { ReportExportAvailability } from "@/lib/reports/report-export-quota-contract";
+import type { ReportExportRole } from "@/lib/reports/report-export-quota-contract";
+import type { ReportsExportQuotaSnapshot } from "@/lib/reports/report-export-quota-contract";
 import {
   buildSingleActionGenerationData,
   type ReportsGenerationContext,
@@ -66,34 +68,41 @@ export function loadReportsAnalysisPage(): Promise<
 
 export function loadReportsExportAvailability(
   userId: string,
+  role: ReportExportRole = "benevole",
 ): Promise<ReportExportAvailability> {
-  return getReportExportAvailability(userId).catch(
+  return getReportExportAvailability(userId, role).catch(
     () => "unavailable" as ReportExportAvailability,
   );
 }
 
 export async function loadReportsGenerationPage({
   userId,
+  role = "benevole",
   context,
 }: {
   userId: string;
+  role?: ReportExportRole;
   context: ReportsGenerationContext;
 }): Promise<{
   generationData: ReportsGenerationData | null;
   resumeContext: ReportsResumeContext;
   dailyExportAvailability: ReportExportAvailability;
+  reportQuota: ReportsExportQuotaSnapshot | null;
 }> {
   const { singleActionError, resumeContext: resumeContextPromise } = context;
-  const dailyExportAvailabilityPromise = loadReportsExportAvailability(userId);
+  const reportQuotaPromise = getReportExportQuotaSnapshot(userId, role).catch(() => null);
   const resumeContext = await resumeContextPromise;
-  const [generationData, dailyExportAvailability] = await Promise.all([
+  const [generationData, reportQuota] = await Promise.all([
     singleActionError
       ? Promise.resolve(null)
       : loadGenerationDataForContext(userId, context.singleAction, resumeContext),
-    dailyExportAvailabilityPromise,
+    reportQuotaPromise,
   ]);
+  const dailyExportAvailability: ReportExportAvailability = reportQuota
+    ? reportQuota.pdf.remaining > 0 ? "available" : "used"
+    : "unavailable";
 
-  return { generationData, resumeContext, dailyExportAvailability };
+  return { generationData, resumeContext, dailyExportAvailability, reportQuota };
 }
 
 function loadGenerationDataForContext(

@@ -67,7 +67,7 @@ async function handleUncertainPersistence(params: PersistenceParams, persistence
 }
 
 async function handleFailedPersistence(params: PersistenceParams): Promise<{ response: NextResponse }> {
-  await releaseReportExportSlot({ userId: params.actorUserId, quotaDay: params.reservation.quotaDay }).catch(() => undefined);
+  await releaseReportExportSlot({ userId: params.actorUserId, reservation: params.reservation }).catch(() => undefined);
   try {
     await auditReportGenerationError(params.operationId, params.actorUserId, {
       stage: "persistence",

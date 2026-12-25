@@ -98,9 +98,10 @@ export async function renderReportsAuthenticatedTab(params: {
 }) {
   if (params.tab === "generation") {
     const generationContext = await resolveReportsGenerationContext({ requestedActionId: params.actionId?.trim() || null, resumeId: params.resumeId?.trim() || null, userId: params.userId });
-    const { generationData, resumeContext, dailyExportAvailability } = await loadReportsGenerationPage({ userId: params.userId, context: generationContext });
+    const reportRole = params.identity?.userId === params.userId ? params.identity.role : "benevole";
+    const { generationData, resumeContext, dailyExportAvailability, reportQuota } = await loadReportsGenerationPage({ userId: params.userId, role: reportRole, context: generationContext });
     const activeSingleAction = resumeContext.config?.scope?.kind === "single_action" ? resumeContext.singleAction : generationContext.singleAction;
-    const generationContent = buildReportsGenerationContent({ generationData, dailyExportAvailability, locale: params.locale, singleAction: activeSingleAction, singleActionError: generationContext.singleActionError, resumeConfig: resumeContext.config, resumeStatus: resumeContext.status as ReportsResumeStatus });
+    const generationContent = buildReportsGenerationContent({ generationData, dailyExportAvailability, reportQuota, reportRole, locale: params.locale, singleAction: activeSingleAction, singleActionError: generationContext.singleActionError, resumeConfig: resumeContext.config, resumeStatus: resumeContext.status as ReportsResumeStatus });
     const filesOpen = params.files === "1" || params.section === "files";
     const libraryOpen = params.library === "1" || params.section === "library";
     const filesContent = filesOpen ? await loadReportsFilesPage(params.userId).then((result) => <ReportsFiles initialPage={result.page} initialAvailability={result.availability} />) : null;
@@ -119,7 +120,8 @@ export async function renderReportsAuthenticatedTab(params: {
     return <AccountCompletionGate state={params.accountCompletion}><ReportsPageV2Layout activeTab="analysis" locale={params.locale} analysisContent={buildReportsPublicSummaryContent(publicSummary, true)} /></AccountCompletionGate>;
   }
   const analysisResult = await loadReportsAnalysisPage();
-  const dailyExportAvailability = await loadReportsExportAvailability(params.userId);
+  const reportRole = params.identity?.userId === params.userId ? params.identity.role : params.role === "anonymous" ? "benevole" : params.role;
+  const dailyExportAvailability = await loadReportsExportAvailability(params.userId, reportRole);
   const authorizationRole = params.role === "anonymous" ? "benevole" : params.role;
   const profile = params.accountCompletion?.currentProfile ?? params.identity?.activeProfile ?? toProfile(authorizationRole);
   const roleLabel = getProfileLabel(profile, params.locale);

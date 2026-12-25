@@ -10,6 +10,7 @@ import {
   type ReportsPublicSummary,
 } from "@/lib/reports/page-data";
 import type { Locale } from "@/lib/ui/preferences";
+import type { ReportExportRole, ReportsExportQuotaSnapshot } from "@/lib/reports/report-export-quota-contract";
 import type { CommunityEventsAvailability } from "@/lib/reports/data-availability";
 import type { ProfileAction } from "@/lib/profiles";
 import type { PilotageOverview } from "@/lib/pilotage/overview";
@@ -150,6 +151,8 @@ export function buildReportsPublicSummaryContent(
 export function buildReportsGenerationContent({
   generationData,
   dailyExportAvailability,
+  reportQuota = null,
+  reportRole = "benevole",
   locale = "fr",
   singleAction,
   singleActionError,
@@ -158,6 +161,8 @@ export function buildReportsGenerationContent({
 }: {
   generationData: ReportsGenerationData | null;
   dailyExportAvailability: ReportExportAvailability;
+  reportQuota?: ReportsExportQuotaSnapshot | null;
+  reportRole?: ReportExportRole;
   locale?: Locale;
   singleAction?: Pick<SingleActionReportPageContext, "actionId" | "scopeLabel" | "contract"> | null;
   singleActionError?: SingleActionReportPageError | null;
@@ -205,6 +210,8 @@ export function buildReportsGenerationContent({
       actionMediaReadyCountByActionId={generationData.actionMediaReadyCountByActionId}
       actionMediaAvailability={generationData.actionMediaAvailability}
       dailyExportAvailability={dailyExportAvailability}
+      initialReportQuota={reportQuota}
+      reportRole={reportRole}
       locale={locale}
       resumeConfig={resumeConfig ?? undefined}
       resumeStatus={resumeStatus ?? undefined}

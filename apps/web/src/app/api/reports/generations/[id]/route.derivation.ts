@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { getCurrentUserIdentity } from "@/lib/authz";
 import { appendAdminOperationAudit } from "@/lib/admin/audit/operation-audit";
 import { OrganizationServiceError } from "@/lib/organizations/service";
 import {
@@ -17,6 +18,7 @@ import {
 } from "@/lib/reports/report-generation-derivation";
 import { buildPdfReportFilename } from "@/lib/pdf-export/simple-pdf";
 import { releaseReportExportSlot, reserveReportExportSlot } from "@/lib/reports/report-export-quota";
+import { getReportExportDailyLimit, type ReportExportRole } from "@/lib/reports/report-export-quota-contract";
 
 type Source = NonNullable<Awaited<ReturnType<typeof getAccessibleReportGenerationSnapshot>>>;
 type Item = Awaited<ReturnType<typeof persistDerivedReportGeneration>>;
@@ -54,9 +56,9 @@ async function resolveDerivationSource(id: string, userId: string): Promise<{ so
   }
 }
 
-async function reserveDerivationQuota(operationId: string, userId: string, targetId: string): Promise<{ quotaDay: string } | { failure: DerivationFailure }> {
+async function reserveDerivationQuota(operationId: string, userId: string, targetId: string, role: ReportExportRole): Promise<{ reservation: Awaited<ReturnType<typeof reserveReportExportSlot>> } | { failure: DerivationFailure }> {
   try {
-    const reservation = await reserveReportExportSlot(userId);
+    const reservation = await reserveReportExportSlot(userId, "pdf", getReportExportDailyLimit("pdf", role)!);
     if (!reservation.allowed) {
       await appendAdminOperationAudit({
         operationId,
@@ -69,7 +71,7 @@ async function reserveDerivationQuota(operationId: string, userId: string, targe
       });
       return { failure: { kind: "quota_exceeded", quotaDay: reservation.quotaDay } };
     }
-    return { quotaDay: reservation.quotaDay };
+    return { reservation };
   } catch {
     await appendAdminOperationAudit({
       operationId,
@@ -111,7 +113,7 @@ async function persistDerivation(params: {
   operationId: string;
   userId: string;
   source: Source;
-  quotaDay: string;
+  reservation: Awaited<ReturnType<typeof reserveReportExportSlot>>;
   generationId: string;
   generatedAt: string;
 }): Promise<{ item: Item } | { failure: DerivationFailure }> {
@@ -148,7 +150,7 @@ async function persistDerivation(params: {
       });
       return { failure: { kind: "persistence_uncertain", generationId: params.generationId } };
     }
-    await releaseReportExportSlot({ userId: params.userId, quotaDay: params.quotaDay }).catch(() => undefined);
+    await releaseReportExportSlot({ userId: params.userId, reservation: params.reservation }).catch(() => undefined);
     await auditDerivationFailure({
       operationId: params.operationId,
       userId: params.userId,
@@ -247,6 +249,8 @@ export async function deriveReportGeneration(params: {
 }): Promise<DerivationResult> {
   const sourceResult = await resolveDerivationSource(params.id, params.userId);
   if ("failure" in sourceResult) return { kind: "failure", failure: sourceResult.failure };
+  const identity = await getCurrentUserIdentity({ userId: params.userId, readOnly: true });
+  const role: ReportExportRole = identity?.userId === params.userId ? identity.role : "benevole";
   try {
     assertReportGenerationCanBeDerived(sourceResult.source.snapshot);
   } catch (error) {
@@ -268,11 +272,11 @@ export async function deriveReportGeneration(params: {
     });
     return { kind: "failure", failure: { kind: "incompatible" } };
   }
-  const quota = await reserveDerivationQuota(params.operationId, params.userId, sourceResult.source.id);
+  const quota = await reserveDerivationQuota(params.operationId, params.userId, sourceResult.source.id, role);
   if ("failure" in quota) return { kind: "failure", failure: quota.failure };
   const prePersistFailure = await revalidateOrganizationDerivationScope(params.userId, sourceResult.source);
   if (prePersistFailure) {
-    await releaseReportExportSlot({ userId: params.userId, quotaDay: quota.quotaDay }).catch(() => undefined);
+    await releaseReportExportSlot({ userId: params.userId, reservation: quota.reservation }).catch(() => undefined);
     await auditDerivationFailure({
       operationId: params.operationId,
       userId: params.userId,
@@ -289,7 +293,7 @@ export async function deriveReportGeneration(params: {
     operationId: params.operationId,
     userId: params.userId,
     source: sourceResult.source,
-    quotaDay: quota.quotaDay,
+    reservation: quota.reservation,
     generationId,
     generatedAt,
   });

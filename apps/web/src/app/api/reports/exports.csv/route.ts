@@ -19,7 +19,7 @@ export async function GET() {
 
   let reservation;
   try {
-    reservation = await reserveReportExportSlot(access.userId);
+    reservation = await reserveReportExportSlot(access.userId, "csv", 1);
   } catch {
     return new Response("Export indisponible", { status: 503 });
   }
@@ -53,7 +53,7 @@ export async function GET() {
   } catch {
     await releaseReportExportSlot({
       userId: access.userId,
-      quotaDay: reservation.quotaDay,
+      reservation,
     }).catch(() => undefined);
     return new Response("Export indisponible", { status: 503 });
   }

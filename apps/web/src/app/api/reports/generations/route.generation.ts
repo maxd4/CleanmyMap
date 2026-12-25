@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
+import { getCurrentUserIdentity } from "@/lib/authz";
 import { buildPdfReportFilename } from "@/lib/pdf-export/simple-pdf";
 import { OrganizationServiceError } from "@/lib/organizations/service";
 import { revalidateOrganizationReportScope } from "@/lib/reports/organization-report-history-access";
@@ -9,6 +10,7 @@ import {
   releaseReportExportSlot,
   reserveReportExportSlot,
 } from "@/lib/reports/report-export-quota";
+import { getReportExportDailyLimit, type ReportExportRole } from "@/lib/reports/report-export-quota-contract";
 import type { ReportGenerationHistoryInput } from "@/lib/reports/report-generation-history-contract";
 import {
   auditReportGenerationError,
@@ -20,17 +22,20 @@ import { parseReportGenerationRequest, resolveReportGenerationInput } from "./ro
 
 const PRIVATE_NO_STORE_HEADERS = { "Cache-Control": "private, no-store" };
 
-async function reserveReportGenerationQuota(operationId: string, actorUserId: string): Promise<
+async function reserveReportGenerationQuota(operationId: string, actorUserId: string, role: ReportExportRole): Promise<
   { reservation: ReportGenerationReservation } | { response: NextResponse }
 > {
   try {
-    const reservation = await reserveReportExportSlot(actorUserId);
+    const dailyLimit = getReportExportDailyLimit("pdf", role)!;
+    const reservation = await reserveReportExportSlot(actorUserId, "pdf", dailyLimit);
     if (!reservation.allowed) {
       await auditReportGenerationError(operationId, actorUserId, { stage: "quota", code: "daily_quota_exceeded" });
       return {
         response: NextResponse.json({
-          error: "Un export détaillé a déjà été utilisé aujourd'hui.",
+          error: "Le quota journalier PDF est épuisé.",
           quotaDay: reservation.quotaDay,
+          remaining: reservation.remaining,
+          limit: dailyLimit,
         }, { status: 429, headers: PRIVATE_NO_STORE_HEADERS }),
       };
     }
@@ -92,10 +97,12 @@ async function revalidateOrganizationGenerationScope(
 export async function generateReportGeneration(actorUserId: string, request: Request): Promise<NextResponse> {
   const operationId = `report-generation-${randomUUID()}`;
   const generationId = randomUUID();
+  const identity = await getCurrentUserIdentity({ userId: actorUserId, readOnly: true });
+  const role: ReportExportRole = identity?.userId === actorUserId ? identity.role : "benevole";
   const parsed = await parseReportGenerationRequest(request, operationId, actorUserId);
   if ("response" in parsed) return parsed.response;
 
-  const availability = await getReportExportAvailability(actorUserId).catch((error: unknown) => {
+  const availability = await getReportExportAvailability(actorUserId, role).catch((error: unknown) => {
     console.error("Report export quota availability precheck failed; continuing to atomic reservation", {
       operationId,
       userId: actorUserId,
@@ -105,19 +112,21 @@ export async function generateReportGeneration(actorUserId: string, request: Req
   });
   if (availability === "used") {
     await auditReportGenerationError(operationId, actorUserId, { stage: "quota", code: "daily_quota_exceeded" });
+    const limit = getReportExportDailyLimit("pdf", role)!;
     return NextResponse.json({
-      error: "Un export détaillé a déjà été utilisé aujourd'hui.",
+      error: "Le quota journalier PDF est épuisé.",
       quotaDay: getReportExportQuotaDay(),
+      quota: { format: "pdf", limit, remaining: 0, quotaDay: getReportExportQuotaDay() },
     }, { status: 429, headers: PRIVATE_NO_STORE_HEADERS });
   }
 
   const resolved = await resolveReportGenerationInput(parsed.request, operationId, actorUserId, generationId);
   if ("response" in resolved) return resolved.response;
-  const quota = await reserveReportGenerationQuota(operationId, actorUserId);
+  const quota = await reserveReportGenerationQuota(operationId, actorUserId, role);
   if ("response" in quota) return quota.response;
   const prePersistAuthResponse = await revalidateOrganizationGenerationScope(actorUserId, resolved.input);
   if (prePersistAuthResponse) {
-    await releaseReportExportSlot({ userId: actorUserId, quotaDay: quota.reservation.quotaDay }).catch(() => undefined);
+    await releaseReportExportSlot({ userId: actorUserId, reservation: quota.reservation }).catch(() => undefined);
     try {
       await auditReportGenerationError(operationId, actorUserId, {
         stage: "authorization",
@@ -156,5 +165,11 @@ export async function generateReportGeneration(actorUserId: string, request: Req
     item: persisted.item,
     payload: resolved.input.payload,
     filename: buildPdfReportFilename({ rubrique: resolved.input.payload.rubrique, periode: resolved.input.payload.periode }),
+    quota: {
+      format: "pdf",
+      limit: getReportExportDailyLimit("pdf", role),
+      remaining: quota.reservation.remaining,
+      quotaDay: quota.reservation.quotaDay,
+    },
   }, { headers: PRIVATE_NO_STORE_HEADERS });
 }

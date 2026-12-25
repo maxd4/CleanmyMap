@@ -66,15 +66,19 @@ ne revendiquent aucune compensation.
 - `POST /api/reports/ai-export` sert les configurations `single_action` et
   `multi_action` avec le même contrat strict, la même sélection canonique et
   les mêmes builders que la génération de rapport. Il produit un unique
-  Markdown téléchargeable, sans renderer PDF, quota quotidien PDF, historique
-  ni appel IA. `Générer les consignes IA` ouvre un popover de confirmation et
+  Markdown téléchargeable sans renderer PDF, historique ni appel IA. Les rôles
+  serveur `admin` et `max` disposent d'un quota Markdown indépendant de 10
+  exports par jour civil `Europe/Paris`; les autres rôles gardent le rate limit
+  existant sans quota journalier Markdown. `Générer les consignes IA` ouvre un popover de confirmation et
   le bouton `Générer` appelle uniquement cet endpoint. Sur ordinateur le fichier
   s'ouvre dans un nouvel onglet avec un lien de téléchargement de secours; sur
   téléphone le téléchargement utilise le nom fourni par la route. Le limit API
   de 5 demandes par 60 secondes reste appliqué.
-  `Générer le rapport PDF` est temporairement verrouillé dans l'interface :
-  il ouvre une information, mais son action `Générer` est désactivée et aucune
-  génération n'est lancée. Routes et renderer restent dans le code.
+  `Générer le rapport PDF` est utilisable par les rôles serveur `admin` et
+  `max`, avec un quota quotidien indépendant de 10. Les autres rôles le voient
+  verrouillé; l'action `Générer` y est désactivée. Le quota PDF reste d'un
+  export quotidien pour les autres rôles. Routes et renderer restent dans le
+  code.
   Les deux fenêtres affichent une page type synthétique identique pour tous et
   une estimation indicative du nombre de pages; pour Markdown, elle concerne
   le PDF associé. Le téléchargement Markdown reprend la configuration courante
@@ -143,7 +147,7 @@ ne revendiquent aucune compensation.
 - Le corpus multi-actions n'est pas substitué par une projection legacy : si `moderation_visibility`, `published_at` ou `action_phase` ne sont pas vérifiables, aucune génération exhaustive n'est produite.
 - Ni les cibles d'objectifs, ni les campagnes ni les nouvelles migrations proposées ne sont requises pour le premier rapport mono-action.
 
-- **Présentation Génération et Analyse :** la sélection (périmètre, période, filtres), la composition, la vérification et l’export sont distingués. Le PDF natif reste le CTA principal ; le brief IA reste indépendant. Le résumé n’assimile ni corpus vide, ni chargement incomplet, ni échec à une couverture intégrale. Analyse détaillée : activité terrain et couverture de chaque mesure, tendances mensuelles puis équivalences et qualité ; les masses/effectifs inconnus ne produisent pas de zéro affiché, les ratios sans dénominateur sont indisponibles, les séries laissent des lacunes quand aucune observation ne les soutient. Les participations cumulées ne sont pas des personnes uniques. Les événements et sources indisponibles sont signalés. Le référentiel KPI reste consultable. Aucune évolution des formules, des quotas, des snapshots ou des règles d’accès. Voir [synthèse imprimable](../../10-print-export/prints-report/prints-report-README.md), distincte du PDF officiel.
+- **Présentation Génération et Analyse :** la sélection (périmètre, période, filtres), la composition, la vérification et l’export sont distingués. Le PDF natif reste le CTA principal ; le brief IA reste indépendant. Le résumé n’assimile ni corpus vide, ni chargement incomplet, ni échec à une couverture intégrale. Analyse détaillée : activité terrain et couverture de chaque mesure, tendances mensuelles puis équivalences et qualité ; les masses/effectifs inconnus ne produisent pas de zéro affiché, les ratios sans dénominateur sont indisponibles, les séries laissent des lacunes quand aucune observation ne les soutient. Les participations cumulées ne sont pas des personnes uniques. Les événements et sources indisponibles sont signalés. Le référentiel KPI reste consultable. Les quotas restent indépendants par format pour `admin`/`max` et le rôle est résolu côté serveur. Voir [synthèse imprimable](../../10-print-export/prints-report/prints-report-README.md), distincte du PDF officiel.
 
 ## Accès contextuels
 

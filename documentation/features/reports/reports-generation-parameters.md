@@ -25,8 +25,11 @@ Le contrat candidat de `POST /api/reports/generations` accepte `input.type = "or
 multi-actions et réutilise les validations, scopes, périodes et filtres serveur
 décrits ici. Le mode mono-action utilise les valeurs par défaut canoniques ;
 `/reports` réutilise sa sélection active. Cet export produit un fichier local
-sans génération historique ni consommation du quota PDF. Son format et sa
-projection allowlistée sont décrits dans le [contrat Markdown](./ai-markdown-export.md) ;
+sans génération historique ni consommation du quota PDF. Les rôles serveur
+`admin` et `max` ont un quota Markdown indépendant de 10 exports par jour civil
+`Europe/Paris`; les autres rôles gardent le rate limit serveur existant sans
+quota journalier Markdown. Son format et sa projection allowlistée sont décrits
+dans le [contrat Markdown](./ai-markdown-export.md) ;
 il ne crée pas un second moteur de sélection.
 
 Les projections de rapport distinguent les personnes physiquement présentes
@@ -39,6 +42,14 @@ seuls décomptes connus et strictement positifs. Ils ne représentent pas des
 mesures individuelles, lesquelles ne sont pas projetées dans ces rapports.
 
 Pour `POST /api/reports/generations`, le navigateur transmet l'entrée typée, le niveau de détail, les modules et la sélection avancée. Le serveur recharge les actions publiques admissibles depuis la source canonique avec les critères `status = approved`, `moderation_visibility = visible`, `published_at` non nul et `action_phase = post_action_complete`, valide le scope contre ces identifiants et libellés canoniques, filtre la période puis les filtres avancés, et calcule `ReportModel` et le PDF sur ce même ensemble. La projection complète est paginée ; si un champ indispensable ou une page échoue, la génération multi-actions est refusée plutôt que présentée comme exhaustive. Le nom libre d'une association ne constitue ni une appartenance ni une permission privée : ce filtre ne porte que sur le corpus public résolu côté serveur.
+
+Le quota quotidien de génération PDF est réservé atomiquement par personne et
+jour civil `Europe/Paris` : 1 pour les autres rôles et 10 pour les rôles serveur
+`admin` et `max`. Le quota Markdown des deux rôles privilégiés est stocké dans
+un compartiment distinct de 10/jour. Le CSV conserve un compartiment distinct
+limité à un export par jour. Le rôle vient de l'identité serveur résolue,
+jamais de la requête navigateur. Le rate limit API actuel reste indépendant
+des compteurs journaliers.
 
 ### Reprise depuis `Mes fichiers` — `CURRENT`
 

@@ -5,7 +5,13 @@ import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmPopover } from "@/components/ui/cmm-popover";
 import { useOptionalSiteLocale } from "@/components/ui/site-preferences-provider";
 import { prepareReportWindow } from "@/lib/pdf-export/browser-report";
-import { REPORT_API_RATE_LIMIT } from "@/lib/reports/report-export-quota-contract";
+import {
+  REPORT_API_RATE_LIMIT,
+  REPORT_EXPORT_TIME_ZONE,
+  REPORT_PRIVILEGED_EXPORT_DAILY_LIMIT,
+  type ReportsExportQuotaSnapshot,
+} from "@/lib/reports/report-export-quota-contract";
+import type { ReportDailyQuota } from "@/lib/reports/report-export-quota-contract";
 import type { ReportGenerationRequest } from "@/lib/reports/report-generation-request";
 import type { Locale } from "@/lib/ui/preferences";
 import { ReportsExportConfirmationDetails } from "./reports-export-confirmation-details";
@@ -21,6 +27,10 @@ export type AiMarkdownExportConfirmationProps = {
   className?: string;
   locale?: Locale;
   estimatedPageCount?: number;
+  dailyQuota?: ReportDailyQuota | null;
+  dailyQuotaRequired?: boolean;
+  quotaUnavailable?: boolean;
+  onDailyQuotaChanged?: (remaining: number) => void;
 };
 
 function getDownloadFilename(response: Response, fallback: string): string {
@@ -29,7 +39,7 @@ function getDownloadFilename(response: Response, fallback: string): string {
   return filename ?? fallback;
 }
 
-async function requestMarkdown(request: ReportGenerationRequest, fallbackFilename: string, isFrench: boolean): Promise<{ blob: Blob; filename: string }> {
+async function requestMarkdown(request: ReportGenerationRequest, fallbackFilename: string, isFrench: boolean): Promise<{ blob: Blob; filename: string; quotaRemaining?: number }> {
   const response = await fetch("/api/reports/ai-export", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -45,6 +55,9 @@ async function requestMarkdown(request: ReportGenerationRequest, fallbackFilenam
   return {
     blob: await response.blob(),
     filename: getDownloadFilename(response, fallbackFilename),
+    ...(Number.isInteger(Number(response.headers.get("X-Report-Daily-Remaining"))) && response.headers.has("X-Report-Daily-Remaining")
+      ? { quotaRemaining: Number(response.headers.get("X-Report-Daily-Remaining")) }
+      : {}),
   };
 }
 
@@ -57,6 +70,10 @@ export function AiMarkdownExportConfirmation({
   className,
   locale,
   estimatedPageCount,
+  dailyQuota = null,
+  dailyQuotaRequired = false,
+  quotaUnavailable = false,
+  onDailyQuotaChanged,
 }: AiMarkdownExportConfirmationProps) {
   const contextLocale = useOptionalSiteLocale();
   const currentLocale = locale ?? contextLocale;
@@ -72,6 +89,17 @@ export function AiMarkdownExportConfirmation({
   const [error, setError] = useState<string | null>(null);
   const [deliveryNotice, setDeliveryNotice] = useState<string | null>(null);
   const [download, setDownload] = useState<{ url: string; filename: string } | null>(null);
+  const [quotaSnapshot, setQuotaSnapshot] = useState<ReportsExportQuotaSnapshot | null>(null);
+  const [quotaLookupPending, setQuotaLookupPending] = useState(false);
+  const [quotaLookupFailed, setQuotaLookupFailed] = useState(false);
+
+  const effectiveDailyQuota = dailyQuotaRequired === true
+    ? dailyQuota ?? quotaSnapshot?.markdown ?? null
+    : dailyQuotaRequired === false
+      ? dailyQuota
+      : quotaSnapshot?.markdown ?? null;
+  const effectiveQuotaRequired = dailyQuotaRequired ?? (quotaSnapshot?.canGeneratePdf ?? quotaLookupFailed);
+  const effectiveQuotaUnavailable = quotaUnavailable || quotaLookupFailed;
 
   useEffect(() => {
     if (!download) return;
@@ -88,6 +116,17 @@ export function AiMarkdownExportConfirmation({
       setError(null);
       setDeliveryNotice(null);
       setDownload(null);
+      if (dailyQuotaRequired === undefined || (dailyQuotaRequired && !dailyQuota)) {
+        setQuotaLookupPending(true);
+        setQuotaLookupFailed(false);
+        void fetch("/api/reports/export-quota", { cache: "no-store" })
+          .then(async (response) => {
+            if (!response.ok) throw new Error("quota unavailable");
+            setQuotaSnapshot(await response.json() as ReportsExportQuotaSnapshot);
+          })
+          .catch(() => setQuotaLookupFailed(true))
+          .finally(() => setQuotaLookupPending(false));
+      }
     }
   }
 
@@ -99,6 +138,13 @@ export function AiMarkdownExportConfirmation({
     const reportWindow = mobileDownload ? null : prepareReportWindow();
     try {
       const result = await requestMarkdown(request, fallbackFilename, isFrench);
+      const quotaRemaining = result.quotaRemaining;
+      if (quotaRemaining !== undefined) {
+        onDailyQuotaChanged?.(quotaRemaining);
+        setQuotaSnapshot((current) => current?.markdown
+          ? { ...current, markdown: { ...current.markdown, used: Math.max(0, current.markdown.limit - quotaRemaining), remaining: quotaRemaining } }
+          : current);
+      }
       const url = URL.createObjectURL(result.blob);
       setDownload({ url, filename: result.filename });
       if (mobileDownload) {
@@ -167,14 +213,21 @@ export function AiMarkdownExportConfirmation({
             : "This action exports only the Markdown file. No AI model is called."}
         </p>
         {estimatedPageCount !== undefined ? (
-          <ReportsExportConfirmationDetails
-            locale={currentLocale}
-            estimatedPageCount={estimatedPageCount}
-            isMarkdown
-            quotaSummary={isFrench
-              ? `limite serveur de ${REPORT_API_RATE_LIMIT.limit} demandes par ${REPORT_API_RATE_LIMIT.windowSeconds} secondes; aucun quota journalier PDF.`
-              : `server limit of ${REPORT_API_RATE_LIMIT.limit} requests per ${REPORT_API_RATE_LIMIT.windowSeconds} seconds; no daily PDF quota.`}
-          />
+          <>
+            <ReportsExportConfirmationDetails
+              locale={currentLocale}
+              estimatedPageCount={estimatedPageCount}
+              isMarkdown
+              quotaSummary={isFrench
+                ? `${effectiveQuotaRequired
+                  ? `${effectiveDailyQuota?.remaining ?? (effectiveQuotaUnavailable ? "indisponible" : "…")} sur ${effectiveDailyQuota?.limit ?? REPORT_PRIVILEGED_EXPORT_DAILY_LIMIT} exports Markdown restants par personne et par jour civil (${REPORT_EXPORT_TIME_ZONE}); `
+                  : "aucun quota journalier Markdown; "}limite serveur de ${REPORT_API_RATE_LIMIT.limit} demandes par ${REPORT_API_RATE_LIMIT.windowSeconds} secondes.`
+                : `${effectiveQuotaRequired
+                  ? `${effectiveDailyQuota?.remaining ?? (effectiveQuotaUnavailable ? "unavailable" : "…")} of ${effectiveDailyQuota?.limit ?? REPORT_PRIVILEGED_EXPORT_DAILY_LIMIT} Markdown exports remaining per person and ${REPORT_EXPORT_TIME_ZONE} calendar day; `
+                  : "no daily Markdown quota; "}server limit of ${REPORT_API_RATE_LIMIT.limit} requests per ${REPORT_API_RATE_LIMIT.windowSeconds} seconds.`}
+            />
+            {quotaLookupPending ? <p className="text-sm text-slate-600" role="status">{isFrench ? "Lecture du quota…" : "Loading quota…"}</p> : null}
+          </>
         ) : null}
         {state === "pending" ? <p className="text-sm" role="status" aria-live="polite">{isFrench ? "Préparation du téléchargement…" : "Preparing the download…"}</p> : null}
         {state === "success" ? <p className="text-sm text-green-800" role="status" aria-live="polite">{isFrench ? "Fichier prêt." : "File ready."}</p> : null}
@@ -189,7 +242,7 @@ export function AiMarkdownExportConfirmation({
           <CmmButton onClick={cancel} disabled={state === "pending"} tone="secondary" variant="pill" className="min-h-11">
             {isFrench ? "Retour" : "Back"}
           </CmmButton>
-          <CmmButton onClick={() => void confirmDownload()} disabled={state === "pending" || state === "success"} loading={state === "pending"} tone="primary" variant="pill" className="min-h-11">
+          <CmmButton onClick={() => void confirmDownload()} disabled={state === "pending" || state === "success" || quotaLookupPending || (effectiveQuotaRequired && (!effectiveDailyQuota || effectiveDailyQuota.remaining <= 0 || effectiveQuotaUnavailable))} loading={state === "pending"} tone="primary" variant="pill" className="min-h-11">
             {isFrench ? "Générer" : "Generate"}
           </CmmButton>
         </div>

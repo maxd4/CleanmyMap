@@ -32,20 +32,23 @@ export function buildGenerationRequest(config: ReportGenerationRequestConfig): R
       };
 }
 
-async function requestGeneratedPayload(config: ReportConfig): Promise<{ payload: PdfReportPayload; filename?: string }> {
+async function requestGeneratedPayload(config: ReportConfig): Promise<{ payload: PdfReportPayload; filename?: string; quotaRemaining: number }> {
   const response = await fetch("/api/reports/generations", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(buildGenerationRequest(config)),
   });
-  const body = (await response.json().catch(() => null)) as { error?: unknown; payload?: unknown; filename?: unknown } | null;
+  const body = (await response.json().catch(() => null)) as { error?: unknown; payload?: unknown; filename?: unknown; quota?: { remaining?: unknown } } | null;
   if (!response.ok) {
     if (response.status === 429) config.setDailyExportAvailability("used");
     throw new Error(typeof body?.error === "string" ? body.error : "Export indisponible.");
   }
   const payload = isReportGenerationPayload(body?.payload) ? body.payload : null;
   if (!payload) throw new Error("Le snapshot serveur du rapport est invalide.");
-  return { payload, filename: typeof body?.filename === "string" ? body.filename : undefined };
+  const quotaRemaining = typeof body?.quota?.remaining === "number" && Number.isInteger(body.quota.remaining)
+    ? body.quota.remaining
+    : 0;
+  return { payload, filename: typeof body?.filename === "string" ? body.filename : undefined, quotaRemaining };
 }
 
 export function useReportsWebDocumentExport(config: ReportConfig) {
@@ -53,7 +56,7 @@ export function useReportsWebDocumentExport(config: ReportConfig) {
   const setDailyExportAvailability = config.setDailyExportAvailability;
   const generateReportOnServer = async (_payload: PdfReportPayload, reportWindow?: Window | null): Promise<void> => {
     const result = await requestGeneratedPayload(config);
-    setDailyExportAvailability("used");
+    setDailyExportAvailability(result.quotaRemaining > 0 ? "available" : "used");
     const renderResult = openPrintableReport(
       result.payload,
       result.filename ?? buildPdfReportFilename(result.payload),
@@ -74,9 +77,9 @@ export function useReportsWebDocumentExport(config: ReportConfig) {
     onGenerate: generateReportOnServer,
     disabled: config.model.isLoading || config.model.hasError || !config.periodSelectionValid || config.scopeNeedsNewSelection || dailyExportAvailability !== "available",
   });
-  function handleGenerate(): void {
+  async function handleGenerate(): Promise<void> {
     config.setHistoryWarning(null);
-    void /* fire-and-forget -- UI event boundary delegates to the existing stateful action. */ pdfExport.exportRubriquePdf();
+    await pdfExport.exportRubriquePdf();
   }
   const resolvedExportStatus = resolveReportExportStatus({
     state: pdfExport.state,

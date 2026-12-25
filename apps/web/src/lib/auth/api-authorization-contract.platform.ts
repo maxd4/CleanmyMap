@@ -110,10 +110,12 @@ export const platformAuthorizationContract = {
     POST: {
       expected: "Authenticated user may download a bounded Markdown projection only after the server resolves the canonical report scope and admissible public actions",
       dimensions: ["authentication", "business permission"],
-      actual: "requireAuthenticatedAccess + server rate limit + strict canonical report parser and resolver; an allowlisted projection is returned private/no-store with a 1 MiB refusal limit and no PDF quota, history, or persistence",
+      actual: "requireAuthenticatedAccess + server rate limit + strict canonical report parser and resolver; admin/max receive an independent atomic Markdown daily quota from the server-resolved identity, other roles retain only the existing rate limit; the allowlisted projection is private/no-store with a 1 MiB refusal limit and no history or persistence",
       evidence: [
         "requireAuthenticatedAccess",
         "verifyRateLimit",
+        "getCurrentUserIdentity",
+        "reserveReportExportSlot",
         "parseReportGenerationRequest",
         "resolveReportGenerationInput",
         "resolveSingleActionReportContract",
@@ -125,9 +127,19 @@ export const platformAuthorizationContract = {
       handlerEvidence: [
         "requireAuthenticatedAccess",
         "verifyRateLimit",
+        "getCurrentUserIdentity",
+        "reserveReportExportSlot",
         "resolveReportGenerationInput",
         "privateResponse",
       ],
+    },
+  },
+  "reports/export-quota": {
+    GET: {
+      expected: "Authenticated user may read only their own current report export quota snapshot",
+      dimensions: ["authentication", "ownership"],
+      actual: "requireAuthenticatedAccess + server-resolved current identity role + private no-store user-scoped quota snapshot",
+      evidence: ["requireAuthenticatedAccess", "getCurrentUserIdentity", "getReportExportQuotaSnapshot"],
     },
   },
   "reports/generations": {
@@ -140,13 +152,13 @@ export const platformAuthorizationContract = {
     POST: {
       expected: "Authenticated user may persist their own Reports generation snapshot",
       dimensions: ["authentication", "ownership"],
-      actual: "requireAuthenticatedAccess before delegating to generateReportGeneration with the authenticated userId; the generation owner validates input, reserves quota, and persists the snapshot through persistReportGeneration",
+      actual: "requireAuthenticatedAccess before delegating to generateReportGeneration with the authenticated userId; the generation owner resolves the server role, reserves the independent format quota atomically, and persists through persistReportGeneration",
       evidence: ["requireAuthenticatedAccess", "generateReportGeneration"],
     },
   },
   "reports/exports.csv": {
     GET: {
-      expected: "Any authenticated user may generate the non-sensitive detailed Reports export once per Europe/Paris civil day",
+      expected: "Any authenticated user may generate the non-sensitive detailed CSV Reports export once per Europe/Paris civil day",
       dimensions: ["authentication"],
       actual: "requireAuthenticatedAccess before atomic daily quota reservation and public approved contract export",
       evidence: ["requireAuthenticatedAccess", "reserveReportExportSlot", "fetchCachedUnifiedActionContracts"],

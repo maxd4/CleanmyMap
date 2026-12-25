@@ -43,9 +43,9 @@ bouton « Générer » appelle uniquement `POST /api/reports/ai-export`; aucun
 modèle n'est appelé. Sur écran large, le Markdown s'ouvre dans un nouvel onglet
 et reste téléchargeable par un lien visible. Sur écran étroit, le téléchargement
 est déclenché avec le nom renvoyé par la route, et le même lien reste disponible
-en secours. Le bouton « Générer le rapport PDF » est temporairement verrouillé
-dans cette interface; son bouton « Générer » est désactivé. Les routes et le
-renderer PDF restent présents dans le code pour les autres parcours.
+en secours. Le bouton PDF peut générer pour les rôles serveur `admin` et `max`;
+il reste visuellement verrouillé et sans action de génération pour les autres
+rôles. Le renderer reste partagé avec les autres parcours.
 
 Les deux confirmations affichent la même page type synthétique, statique et
 partagée, sans contenu utilisateur. L'estimation du PDF associé correspond au
@@ -90,8 +90,10 @@ La route authentifie la demande, applique la limite API commune de 5 demandes
 par fenêtre de 60 secondes définie dans
 `report-export-quota-contract.ts`, valide l'admissibilité, renvoie
 `private, no-store`, limite le fichier à 1 MiB et refuse tout dépassement sans
-troncature. Cette limite serveur est distincte du quota PDF quotidien et
-l'export Markdown ne consomme pas ce quota. Le Markdown allowlisté exclut les notes libres, listes d'appel,
+troncature. Les rôles serveur `admin` et `max` ont aussi un quota Markdown
+indépendant de 10 exports par personne et par jour civil `Europe/Paris`. Les
+autres rôles n'ont aucun quota journalier Markdown; le rate limit reste
+appliqué. Le quota Markdown ne consomme jamais le quota PDF. Le Markdown allowlisté exclut les notes libres, listes d'appel,
 médias privés, identifiants Clerk et données d'administration. Le nom du
 fichier mono-action contient l'identifiant stable requis pour le téléchargement,
 mais le contenu du rapport ne publie pas cet identifiant direct ; le nom

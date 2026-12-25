@@ -2,7 +2,7 @@ import type { ActionDataContract } from "@/lib/actions/data-contract";
 import type { UnifiedSourceHealth } from "@/lib/actions/unified-source/types";
 import type { CommunityEventItem } from "@/lib/community/http";
 import type { CommunityEventsAvailability } from "@/lib/reports/data-availability";
-import type { ReportExportAvailability } from "@/lib/reports/report-export-quota-contract";
+import type { ReportExportAvailability, ReportExportRole, ReportsExportQuotaSnapshot } from "@/lib/reports/report-export-quota-contract";
 import type { ReportGenerationResumeConfig } from "@/lib/reports/report-generation-resume";
 import type { Locale } from "@/lib/ui/preferences";
 
@@ -15,6 +15,8 @@ export type ReportsWebDocumentProps = {
   communityEvents: CommunityEventItem[];
   communityEventsAvailability?: CommunityEventsAvailability;
   dailyExportAvailability?: ReportExportAvailability;
+  reportRole?: ReportExportRole;
+  initialReportQuota?: ReportsExportQuotaSnapshot | null;
   actionMediaReadyCountByActionId?: Record<string, number>;
   actionMediaAvailability?: "available" | "unavailable";
   resumeConfig?: ReportGenerationResumeConfig;

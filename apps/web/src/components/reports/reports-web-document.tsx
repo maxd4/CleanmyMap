@@ -110,8 +110,13 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
           />
 
           <ReportsWebDocumentDelivery
+            state={exportController.state}
+            message={exportController.message}
             historyWarning={historyWarning}
             dailyExportAvailability={exportController.dailyExportAvailability}
+            reportRole={props.reportRole ?? "benevole"}
+            initialReportQuota={props.initialReportQuota ?? null}
+            onGenerate={exportController.handleGenerate}
             aiExportRequest={aiExportRequest}
             aiExportFallbackFilename={aiExportFallbackFilename}
             isAiExportDisabled={config.model.isLoading || config.model.hasError || !config.periodSelectionValid || config.scopeNeedsNewSelection}
