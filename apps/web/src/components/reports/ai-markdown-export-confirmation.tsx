@@ -220,10 +220,10 @@ export function AiMarkdownExportConfirmation({
               isMarkdown
               quotaSummary={isFrench
                 ? `${effectiveQuotaRequired
-                  ? `${effectiveDailyQuota?.remaining ?? (effectiveQuotaUnavailable ? "indisponible" : "…")} sur ${effectiveDailyQuota?.limit ?? REPORT_PRIVILEGED_EXPORT_DAILY_LIMIT} exports Markdown restants par personne et par jour civil (${REPORT_EXPORT_TIME_ZONE}); `
+                  ? `${effectiveQuotaUnavailable ? "indisponible" : effectiveDailyQuota?.remaining ?? "…"} sur ${effectiveDailyQuota?.limit ?? REPORT_PRIVILEGED_EXPORT_DAILY_LIMIT} exports Markdown restants par personne et par jour civil (${REPORT_EXPORT_TIME_ZONE}); `
                   : "aucun quota journalier Markdown; "}limite serveur de ${REPORT_API_RATE_LIMIT.limit} demandes par ${REPORT_API_RATE_LIMIT.windowSeconds} secondes.`
                 : `${effectiveQuotaRequired
-                  ? `${effectiveDailyQuota?.remaining ?? (effectiveQuotaUnavailable ? "unavailable" : "…")} of ${effectiveDailyQuota?.limit ?? REPORT_PRIVILEGED_EXPORT_DAILY_LIMIT} Markdown exports remaining per person and ${REPORT_EXPORT_TIME_ZONE} calendar day; `
+                  ? `${effectiveQuotaUnavailable ? "unavailable" : effectiveDailyQuota?.remaining ?? "…"} of ${effectiveDailyQuota?.limit ?? REPORT_PRIVILEGED_EXPORT_DAILY_LIMIT} Markdown exports remaining per person and ${REPORT_EXPORT_TIME_ZONE} calendar day; `
                   : "no daily Markdown quota; "}server limit of ${REPORT_API_RATE_LIMIT.limit} requests per ${REPORT_API_RATE_LIMIT.windowSeconds} seconds.`}
             />
             {quotaLookupPending ? <p className="text-sm text-slate-600" role="status">{isFrench ? "Lecture du quota…" : "Loading quota…"}</p> : null}

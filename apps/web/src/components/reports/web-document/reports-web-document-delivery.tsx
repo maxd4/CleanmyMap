@@ -89,6 +89,7 @@ export function ReportsWebDocumentDelivery({
       setQuota(snapshot);
       setQuotaUnavailable(false);
     } catch {
+      setQuota(null);
       setQuotaUnavailable(true);
     } finally {
       setQuotaLoading(false);
@@ -110,7 +111,7 @@ export function ReportsWebDocumentDelivery({
   }
 
   async function generatePdf(): Promise<void> {
-    if (!isPrivileged || !quota?.canGeneratePdf || quota.pdf.remaining <= 0 || !onGenerate) return;
+    if (!isPrivileged || quotaUnavailable || !quota?.canGeneratePdf || quota.pdf.remaining <= 0 || !onGenerate) return;
     setQuotaLoading(true);
     await onGenerate();
     await refreshQuota();
@@ -179,7 +180,7 @@ export function ReportsWebDocumentDelivery({
                 <CmmButton onClick={() => setPdfInfoOpen(false)} tone="secondary" variant="pill" className="min-h-11">
                   {isFrench ? "Retour" : "Back"}
                 </CmmButton>
-                <CmmButton onClick={() => void generatePdf()} disabled={!pdfCanGenerate || quotaLoading || isAiExportDisabled || state === "pending"} loading={state === "pending"} tone="primary" variant="pill" className="min-h-11" ariaLabel={isFrench ? "Générer le PDF" : "Generate PDF"}>
+                <CmmButton onClick={() => void generatePdf()} disabled={!pdfCanGenerate || quotaLoading || quotaUnavailable || isAiExportDisabled || state === "pending"} loading={state === "pending"} tone="primary" variant="pill" className="min-h-11" ariaLabel={isFrench ? "Générer le PDF" : "Generate PDF"}>
                   {isFrench ? "Générer" : "Generate"}
                 </CmmButton>
               </div>
