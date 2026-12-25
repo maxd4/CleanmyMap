@@ -75,7 +75,7 @@ export function useReportsWebDocumentExport(config: ReportConfig) {
     defaultTitle: config.defaultTitle,
     data: config.pdfData,
     onGenerate: generateReportOnServer,
-    disabled: config.model.isLoading || config.model.hasError || !config.periodSelectionValid || config.scopeNeedsNewSelection || dailyExportAvailability !== "available",
+    disabled: config.model.isLoading || config.model.hasError || !config.selectionValid || config.scopeNeedsNewSelection || dailyExportAvailability !== "available",
   });
   async function handleGenerate(): Promise<void> {
     config.setHistoryWarning(null);

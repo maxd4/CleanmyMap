@@ -167,7 +167,7 @@ describe("multi-action report server resolver", () => {
         makeContract("outside", { observedAt: "2026-07-31T12:00:00.000Z" }),
         makeContract("other-association", { associationName: "Autre association" }),
       ],
-      isTruncated: true,
+      isTruncated: false,
       sourceHealth: {
         partial: false,
         failedSources: [],
@@ -384,6 +384,14 @@ describe("multi-action report server resolver", () => {
       now,
     })).rejects.toBeInstanceOf(MultiActionReportSourceUnavailableError);
 
+    mocks.loadReportsGenerationData.mockResolvedValueOnce(sourceData([makeContract("partial")], { isTruncated: true }));
+    await expect(buildMultiActionReportGenerationInput({
+      request: { type: "multi_action", period: { id: "all_time_v2" }, scope: { kind: "global" } },
+      detailLevel: "default",
+      modules,
+      now,
+    })).rejects.toBeInstanceOf(MultiActionReportSourceUnavailableError);
+
     mocks.loadReportsGenerationData.mockResolvedValueOnce(sourceData([
       makeContract("old", { observedAt: "2020-01-01T00:00:00.000Z" }),
     ]));
@@ -494,7 +502,7 @@ describe("multi-action report server resolver", () => {
     mocks.loadReportsGenerationData.mockResolvedValueOnce(sourceData([
       makeContract("unknown", { wasteKg: 0, volunteersCount: null, wasteBreakdown: null }),
     ], {
-      sourceHealth: { partial: true, failedSources: [], availableSources: ["actions"], warnings: ["events unavailable"] },
+      sourceHealth: { partial: false, failedSources: [], availableSources: ["actions"], warnings: ["events unavailable"] },
       communityEventsAvailability: "unavailable",
     }));
     mocks.computeReportModel.mockReturnValueOnce({
@@ -526,7 +534,7 @@ describe("multi-action report server resolver", () => {
       dominantKg: 0,
     });
     expect(model.dataAvailability).toMatchObject({
-      sourceHealth: { partial: true, failedSources: [] },
+      sourceHealth: { partial: false, failedSources: [] },
       communityEventsAvailability: "unavailable",
     });
     expect(mocks.buildPdfData).toHaveBeenCalledWith(expect.objectContaining({ surfaceProxy: null }));

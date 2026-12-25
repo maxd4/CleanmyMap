@@ -181,6 +181,47 @@ describe("report generation period", () => {
     expect(isReportGenerationDateInPeriod("not-a-date", selection, now)).toBe(false);
   });
 
+  it("resolves versioned civil periods in Europe/Paris across a year change", () => {
+    const now = new Date("2026-12-31T23:30:00.000Z");
+    expect(getReportGenerationPeriodDateBounds({ id: "calendar_week_v2" }, now)).toEqual({
+      from: "2026-12-28",
+      to: "2027-01-03",
+    });
+    expect(getReportGenerationPeriodDateBounds({ id: "calendar_month_v2" }, now)).toEqual({
+      from: "2027-01-01",
+      to: "2027-01-31",
+    });
+    expect(getReportGenerationPeriodDateBounds({ id: "first_half_year_v2" }, now)).toEqual({
+      from: "2027-01-01",
+      to: "2027-06-30",
+    });
+    expect(getReportGenerationPeriodDateBounds({ id: "calendar_year_v2" }, now)).toEqual({
+      from: "2027-01-01",
+      to: "2027-12-31",
+    });
+    expect(getReportGenerationPeriodDateBounds({ id: "all_time_v2" }, now)).toEqual({
+      from: null,
+      to: "2027-01-01",
+    });
+    const weekContracts = [
+      contractAt("2026-12-27", "before-week"),
+      contractAt("2026-12-28", "monday"),
+      contractAt("2027-01-03", "sunday"),
+      contractAt("2027-01-04", "after-week"),
+    ];
+    expect(filterReportGenerationContracts(weekContracts, "calendar_week_v2", now).map((item) => item.id)).toEqual([
+      "monday",
+      "sunday",
+    ]);
+  });
+
+  it("uses action civil dates and inclusive Paris dates for versioned custom ranges", () => {
+    const selection = { id: "custom_range_v2" as const, from: "2026-09-01", to: "2026-09-01" };
+    expect(isReportGenerationDateInPeriod("2026-08-31T22:30:00.000Z", selection, now)).toBe(true);
+    expect(isReportGenerationDateInPeriod("2026-09-01", selection, now)).toBe(true);
+    expect(isReportGenerationDateInPeriod("2026-09-01T22:30:00.000Z", selection, now)).toBe(false);
+  });
+
   it("rejects invalid relative dates and applies the same inclusive window to community events", () => {
     expect(isReportGenerationDateInPeriod("not-a-date", { id: "thirty_days" }, now)).toBe(false);
     const events = [

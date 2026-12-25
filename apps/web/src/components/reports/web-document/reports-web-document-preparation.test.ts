@@ -184,7 +184,7 @@ describe("ReportsWebDocumentPreparation", () => {
     vi.clearAllMocks();
   });
 
-  it("executes real configuration events and opens the advanced filter panel", async () => {
+  it("executes the visible configuration controls", async () => {
     const props = {
       ...preparationProps,
       onPeriodChange: vi.fn(),
@@ -193,7 +193,6 @@ describe("ReportsWebDocumentPreparation", () => {
       onScopeChange: vi.fn(),
       onModuleToggle: vi.fn(),
       onAdvancedFiltersChange: vi.fn(),
-      onAdvancedFiltersToggle: vi.fn(),
       actionMediaAvailability: "unavailable" as const,
     };
     let renderer!: ReactTestRenderer;
@@ -209,7 +208,6 @@ describe("ReportsWebDocumentPreparation", () => {
         propsOf<SelectProps>(renderer.root.findByProps({ id: "reports-web-document-theme" })).onChange({ target: { value: "scientific" } });
         propsOf<SelectProps>(renderer.root.findByProps({ id: "reports-web-document-scope" })).onChange({ target: { value: "association:association-1" } });
         renderer.root.findAllByType("input").map((input) => propsOf<CheckboxProps>(input)).find((input) => input.type === "checkbox")?.onChange();
-        renderer.root.findAllByType("button").map((button) => propsOf<ButtonProps>(button)).find((button) => button["aria-controls"] === "reports-advanced-filters")?.onClick();
       });
 
       expect(props.onPeriodChange).toHaveBeenCalledWith("custom_range");
@@ -217,15 +215,7 @@ describe("ReportsWebDocumentPreparation", () => {
       expect(props.onThemeChange).toHaveBeenCalledWith("scientific");
       expect(props.onScopeChange).toHaveBeenCalledWith("association:association-1");
       expect(props.onModuleToggle).toHaveBeenCalledWith("dataAndCartography");
-      expect(props.onAdvancedFiltersToggle).toHaveBeenCalledTimes(1);
-
-      act(() => {
-        renderer.update(React.createElement(ReportsWebDocumentPreparation, { ...props, advancedFiltersOpen: true, period: "custom_range" }));
-      });
-      const advancedSelect = renderer.root.findAllByType("select").map((select) => propsOf<SelectProps>(select)).find((select) => select.value === "all");
-      await act(() => advancedSelect?.onChange({ target: { value: "without_blocking_anomaly" } }));
-      expect(props.onAdvancedFiltersChange).toHaveBeenCalledWith({ ...REPORT_ADVANCED_FILTER_DEFAULTS, dataQuality: "without_blocking_anomaly" });
-      expect(renderer.root.findAllByType("select").some((select) => select.props.disabled === true)).toBe(true);
+      expect(renderToStaticMarkup(React.createElement(ReportsWebDocumentPreparation, props))).not.toContain("Filtres avancés");
     } finally {
       renderer?.unmount();
     }
@@ -290,7 +280,7 @@ describe("ReportsWebDocumentPreparation", () => {
     } as ReportsWebDocumentProps));
 
     expect(markup).toContain('data-testid="reports-resume-notice"');
-    expect(markup).toContain("Une nouvelle génération relative utilisera Six mois");
+    expect(markup).toContain("Une nouvelle génération relative utilisera Du 1er janvier au 30 juin");
     expect(markup).toContain("27 févr. 2026");
     expect(markup).toContain("27 août 2026");
     expect(mocks.useReportsWebDocumentModel).toHaveBeenCalledWith(
@@ -369,14 +359,9 @@ describe("ReportsWebDocumentPreparation", () => {
     const onAdvancedFiltersToggle = vi.fn();
     const props = { ...preparationProps, onAdvancedFiltersToggle };
     const markup = renderPreparation(props);
-    const elements = preparationElements(props);
-    const toggle = elements.find((element) => element.type === "button" && (element.props as Record<string, unknown>)["aria-controls"] === "reports-advanced-filters");
-
-    expect(markup).toContain("Filtres avancés");
+    expect(markup).not.toContain("Filtres avancés");
     expect(markup).not.toContain("Sans anomalie bloquante");
-    expect((toggle?.props as Record<string, unknown> | undefined)?.["aria-expanded"]).toBe(false);
-    toggle?.props.onClick?.();
-    expect(onAdvancedFiltersToggle).toHaveBeenCalledTimes(1);
+    expect(onAdvancedFiltersToggle).not.toHaveBeenCalled();
   });
 
   it("locks the period and scope to the server-resolved action", () => {
@@ -389,7 +374,7 @@ describe("ReportsWebDocumentPreparation", () => {
 
     const elements = preparationElements(props);
 
-    expect(markup).toContain("Historique complet · action sélectionnée");
+    expect(markup).not.toContain('id="reports-web-document-period"');
     expect(markup).toContain("Action terrain canonique");
     expect(markup).toContain("Action sélectionnée · résolution serveur à la génération");
     expect(markup).not.toContain("action-1");
@@ -403,17 +388,25 @@ describe("ReportsWebDocumentPreparation", () => {
 
     const approvedContract = {
       id: "approved-1",
+      type: "action",
       status: "approved",
-      dates: { observedAt: "2026-08-01" },
+      publishedAt: "2026-03-02T00:00:00.000Z",
+      moderationVisibility: "visible",
+      dates: { observedAt: "2026-03-01" },
+      metadata: { actionPhase: "post_action_complete" },
     };
     const pendingContract = {
       id: "pending-1",
+      type: "action",
       status: "pending",
-      dates: { observedAt: "2026-08-01" },
+      publishedAt: "2026-03-02T00:00:00.000Z",
+      moderationVisibility: "visible",
+      dates: { observedAt: "2026-03-01" },
+      metadata: { actionPhase: "post_action_complete" },
     };
     const props = {
       contracts: [approvedContract, pendingContract],
-      isTruncated: true,
+      isTruncated: false,
       communityEvents: [],
     } as unknown as ReportsWebDocumentProps;
 
@@ -422,7 +415,7 @@ describe("ReportsWebDocumentPreparation", () => {
     expect(mocks.useReportsWebDocumentModel).toHaveBeenCalledWith(
       expect.objectContaining({
         initialContracts: [approvedContract],
-        initialIsTruncated: true,
+        initialIsTruncated: false,
         initialCommunityEvents: [],
       }),
     );
@@ -430,14 +423,14 @@ describe("ReportsWebDocumentPreparation", () => {
     expect(exportOptions).toEqual(
       expect.objectContaining({
         rubrique: "reporting",
-        periode: "six_months",
+        periode: "first_half_year_v2",
         organizationType: "Global",
         defaultTitle: "Rapport d'impact - Global - Par défaut",
       }),
     );
     expect(exportOptions.data.title).toBe("Rapport d'impact - Global - Par défaut");
     expect(exportOptions.data.chapters[0].lines).toContain(
-      "Période: Six mois · Par défaut.",
+        "Période: Du 1er janvier au 30 juin · Par défaut.",
     );
     expect(exportOptions.data.summary).toContain(
       "Modules optionnels inclus: Données & cartographie, Transparence & méthodes, Fichiers détaillés.",
@@ -484,7 +477,7 @@ describe("ReportsWebDocumentPreparation", () => {
     expect(JSON.parse(String(request.body))).toEqual({
       input: {
         type: "multi_action",
-        period: { id: "six_months" },
+        period: { id: "first_half_year_v2" },
         scope: { kind: "global", value: null },
         filters: {
           dataQuality: "all",

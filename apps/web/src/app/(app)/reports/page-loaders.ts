@@ -125,6 +125,6 @@ function loadGenerationDataForContext(
   }
 
   return activeSingleAction
-    ? Promise.resolve(buildSingleActionGenerationData(activeSingleAction.contract))
+    ? buildSingleActionGenerationData(activeSingleAction.contract, userId)
     : loadReportsGenerationData(userId).catch(() => null);
 }

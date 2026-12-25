@@ -258,7 +258,7 @@ describe("POST /api/reports/generations", () => {
     );
 
     expect(response.status).toBe(429);
-    expect(getReportExportAvailabilityMock).toHaveBeenCalledWith("user-1");
+    expect(getReportExportAvailabilityMock).toHaveBeenCalledWith("user-1", "benevole");
     expect(buildMultiActionReportGenerationInputMock).not.toHaveBeenCalled();
     expect(resolveSingleActionReportContractMock).not.toHaveBeenCalled();
     expect(reserveReportExportSlotMock).not.toHaveBeenCalled();

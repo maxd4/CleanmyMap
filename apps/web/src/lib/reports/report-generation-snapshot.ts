@@ -69,7 +69,7 @@ export type ReportGenerationSnapshotMetadata = {
     id: PeriodId;
     from: string | null;
     to: string;
-    timeZone: "UTC";
+    timeZone: "UTC" | "Europe/Paris";
   };
   scope: {
     kind: ReportGenerationSnapshotScopeKind;

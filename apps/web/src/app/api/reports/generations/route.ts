@@ -24,6 +24,13 @@ const periodIdSchema = z.enum([
   "twelve_months",
   "current_year",
   "full_history",
+  "calendar_week_v2",
+  "calendar_month_v2",
+  "first_half_year_v2",
+  "calendar_year_v2",
+  "all_time_v2",
+  "custom_range",
+  "custom_range_v2",
 ]);
 const historyQuerySchema = z.object({
   organizationId: z.string().uuid().optional(),

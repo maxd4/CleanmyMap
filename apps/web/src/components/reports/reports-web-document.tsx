@@ -21,7 +21,7 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
   const previewRef = useRef<HTMLDivElement>(null);
   const config = useReportsWebDocumentConfig(props);
   const exportController = useReportsWebDocumentExport(config);
-  const { actionMediaAvailability = "available", singleAction } = props;
+  const { actionMediaAvailability = "available" } = props;
   const aiExportRequest = buildGenerationRequest(config);
   const aiExportFallbackFilename = aiExportRequest.input.type === "single_action"
     ? `cleanmymap-action-${aiExportRequest.input.actionId}-rapport-ia.md`
@@ -32,6 +32,15 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
     report,
     period,
     setPeriod,
+    selectionMode,
+    setSelectionMode,
+    selectedActionId,
+    setSelectedActionId,
+    actionChoices,
+    actionChoicesAvailability,
+    actionCorpusAvailability,
+    selectionValid,
+    singleAction,
     customRange,
     setCustomRange,
     detailLevel,
@@ -71,6 +80,13 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
         <ReportsWebDocumentPreparation
           period={period}
           onPeriodChange={setPeriod}
+          selectionMode={selectionMode}
+          onSelectionModeChange={setSelectionMode}
+          selectedActionId={selectedActionId}
+          onSelectedActionChange={setSelectedActionId}
+          actionChoices={actionChoices}
+          actionChoicesAvailability={actionChoicesAvailability}
+          actionCorpusAvailability={actionCorpusAvailability}
           detailLevel={detailLevel}
           onDetailLevelChange={setDetailLevel}
           theme={reportTheme}
@@ -99,11 +115,11 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
             showPreview={showPreview}
             previewRef={previewRef}
             onTogglePreview={() => setShowPreview((current) => !current)}
-            periodDisplayLabel={reportPeriodLabel(period, false)}
+            periodDisplayLabel={singleAction ? "Bilan d’une action" : reportPeriodLabel(period, false, period === "custom_range" || period === "custom_range_v2" ? customRange : undefined)}
             coverageRangeLabel={coverageRangeLabel}
             isTruncated={Boolean(model.dataAvailability.isTruncated)}
             hasPartialSources={Boolean(model.dataAvailability.sourceHealth?.partial || model.dataAvailability.sourceHealth?.failedSources.length)}
-            isSelectionValid={config.periodSelectionValid && !config.scopeNeedsNewSelection && !model.isLoading && !model.hasError}
+            isSelectionValid={selectionValid && !config.scopeNeedsNewSelection && !model.isLoading && !model.hasError}
             modulesLabel={buildModuleSelectionLabel(modules)}
             dataStatusLabel={exportController.dataStatusLabel}
             chapterCount={config.pdfData.chapters.length}
@@ -119,7 +135,7 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
             onGenerate={exportController.handleGenerate}
             aiExportRequest={aiExportRequest}
             aiExportFallbackFilename={aiExportFallbackFilename}
-            isAiExportDisabled={config.model.isLoading || config.model.hasError || !config.periodSelectionValid || config.scopeNeedsNewSelection}
+            isAiExportDisabled={config.model.isLoading || config.model.hasError || !selectionValid || config.scopeNeedsNewSelection}
             locale={locale}
             estimatedPageCount={estimatedPageCount}
           />

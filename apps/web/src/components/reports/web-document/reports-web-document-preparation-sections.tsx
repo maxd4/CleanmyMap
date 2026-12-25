@@ -7,12 +7,58 @@ import {
   REPORT_MODULE_DEFINITIONS,
   REPORT_PDF_THEME_OPTIONS,
   detailLevelDescription,
+  periodLabel,
   type DetailLevelId,
   type ModuleState,
   type ReportAdvancedFilters,
   type ReportPdfTheme,
   type SelectedPeriodId,
 } from "./reports-web-document.shared";
+import type { ReportActionChoice } from "@/lib/reports/report-action-choices";
+
+export function ReportsSelectionControls(props: {
+  mode: "action" | "period";
+  onModeChange: (mode: "action" | "period") => void;
+  actionId: string;
+  onActionChange: (actionId: string) => void;
+  actions: ReportActionChoice[];
+  actionAvailability: "available" | "unavailable";
+  periodAvailability: "available" | "unavailable";
+}) {
+  const actionOptionLabel = (action: ReportActionChoice) => `${action.actionDate} · ${action.label} · ${action.actionId.slice(0, 8)}`;
+  const selectedAction = props.actions.find((action) => action.actionId === props.actionId);
+  return (
+    <fieldset className="space-y-3">
+      <legend className="block text-sm font-black cmm-text-primary">Type de bilan</legend>
+      <div role="radiogroup" aria-label="Type de bilan" className="grid gap-2 sm:grid-cols-2">
+        <label className={`flex min-h-12 items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold ${props.mode === "action" ? "border-red-300 bg-red-50" : "border-slate-200 bg-white"}`}>
+          <input type="radio" name="report-selection-mode" value="action" checked={props.mode === "action"} disabled={props.actionAvailability !== "available"} onChange={() => props.onModeChange("action")} />
+          <span>Bilan d’une action</span>
+        </label>
+        <label className={`flex min-h-12 items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold ${props.mode === "period" ? "border-red-300 bg-red-50" : "border-slate-200 bg-white"}`}>
+          <input type="radio" name="report-selection-mode" value="period" checked={props.mode === "period"} disabled={props.periodAvailability !== "available"} onChange={() => props.onModeChange("period")} />
+          <span>Bilan d’une période</span>
+        </label>
+      </div>
+      {props.actionAvailability !== "available" ? <p role="status" className="text-xs leading-5 text-amber-800">La preuve des participations personnelles est indisponible; le choix d’une action est désactivé.</p> : null}
+      {props.periodAvailability !== "available" ? <p role="status" className="text-xs leading-5 text-amber-800">La sélection complète des actions n’est pas disponible; les bilans d’action et de période sont désactivés pour éviter un compte partiel.</p> : null}
+      {props.mode === "action" && props.actionAvailability === "available" ? (
+        <div className="space-y-2">
+          <label htmlFor="reports-action-choice" className="block text-xs font-semibold cmm-text-secondary">Rechercher et sélectionner une action</label>
+          <input key={props.actionId} id="reports-action-choice" type="search" list="reports-action-choices" defaultValue={selectedAction ? actionOptionLabel(selectedAction) : ""} onChange={(event) => {
+            const value = event.target.value;
+            const match = props.actions.find((action) => actionOptionLabel(action) === value);
+            if (match) props.onActionChange(match.actionId);
+            else if (!value) props.onActionChange("");
+          }} className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />
+          <datalist id="reports-action-choices">
+            {props.actions.map((action) => <option key={action.actionId} value={actionOptionLabel(action)}>{action.participated ? "Participation confirmée" : "Autre action admissible"}</option>)}
+          </datalist>
+        </div>
+      ) : null}
+    </fieldset>
+  );
+}
 
 type ScopeChoice = { value: string; label: string };
 export type ScopeOptions = {
@@ -58,17 +104,17 @@ export function ReportsPeriodControls(props: {
             }
             className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-10 text-sm text-slate-900 shadow-[inset_0_1px_4px_rgba(15,23,42,0.04)] outline-none transition focus:border-red-300"
           >
-            <option value="thirty_days">30 jours</option>
-            <option value="three_months">3 mois</option>
-            <option value="six_months">Six mois</option>
-            <option value="twelve_months">12 mois</option>
-            <option value="current_year">Année en cours</option>
-            <option value="full_history">Historique complet</option>
-            <option value="custom_range">Dates personnalisées</option>
+            <option value="calendar_week_v2">Semaine civile courante</option>
+            <option value="calendar_month_v2">Mois civil courant</option>
+            <option value="first_half_year_v2">Du 1er janvier au 30 juin</option>
+            <option value="calendar_year_v2">Année civile courante</option>
+            <option value="all_time_v2">Tout temps</option>
+            <option value="custom_range_v2">Dates personnalisées</option>
+            {!["calendar_week_v2", "calendar_month_v2", "first_half_year_v2", "calendar_year_v2", "all_time_v2", "custom_range_v2"].includes(props.period) ? <option value={props.period}>Configuration historique · {periodLabel(props.period)}</option> : null}
           </select>
         </div>
       )}
-      {!props.singleAction && props.period === "custom_range" ? (
+      {!props.singleAction && (props.period === "custom_range" || props.period === "custom_range_v2") ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-semibold cmm-text-secondary">
             Du
@@ -110,8 +156,7 @@ export function ReportsPeriodControls(props: {
             </p>
           ) : null}
           <p className="text-xs leading-5 cmm-text-secondary sm:col-span-2">
-            Dates civiles inclusives, interprétées en UTC sur la date métier de
-            l&apos;action.
+            Dates civiles inclusives, interprétées en {props.period === "custom_range" ? "UTC" : "Europe/Paris"} sur la date métier de l&apos;action.
           </p>
         </div>
       ) : null}

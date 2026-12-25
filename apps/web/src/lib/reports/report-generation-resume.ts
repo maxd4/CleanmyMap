@@ -38,7 +38,13 @@ const PERIOD_IDS: readonly SelectedPeriodId[] = [
   "twelve_months",
   "current_year",
   "full_history",
+  "calendar_week_v2",
+  "calendar_month_v2",
+  "first_half_year_v2",
+  "calendar_year_v2",
+  "all_time_v2",
   "custom_range",
+  "custom_range_v2",
 ];
 
 function isPeriodId(value: unknown): value is SelectedPeriodId {
@@ -128,7 +134,7 @@ function buildResumeUnknownParameters(
 ): string[] {
   const unknownParameters: string[] = [];
   if (!period.id) unknownParameters.push("La période d'origine est inconnue.");
-  if (period.id === "custom_range" && (!period.from || !period.to)) {
+  if ((period.id === "custom_range" || period.id === "custom_range_v2") && (!period.from || !period.to)) {
     unknownParameters.push("Les bornes de la période personnalisée d'origine sont incomplètes.");
   }
   if (!scope) unknownParameters.push("Le périmètre d'origine est inconnu.");

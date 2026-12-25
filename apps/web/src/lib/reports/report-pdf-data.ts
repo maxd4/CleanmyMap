@@ -37,10 +37,16 @@ export type PeriodId =
   | "twelve_months"
   | "current_year"
   | "full_history"
-  | "custom_range";
+  | "calendar_week_v2"
+  | "calendar_month_v2"
+  | "first_half_year_v2"
+  | "calendar_year_v2"
+  | "all_time_v2"
+  | "custom_range"
+  | "custom_range_v2";
 export type SelectedPeriodId = PeriodId;
 
-export const DEFAULT_REPORT_GENERATION_PERIOD: SelectedPeriodId = "six_months";
+export const DEFAULT_REPORT_GENERATION_PERIOD: SelectedPeriodId = "first_half_year_v2";
 export const DEFAULT_REPORT_DETAIL_LEVEL: DetailLevelId = "default";
 
 export type ReportModuleId =
@@ -152,7 +158,7 @@ export function periodLabel(period: PeriodId): string {
     case "three_months":
       return "3 mois";
     case "six_months":
-      return "Six mois";
+      return "Du 1er janvier au 30 juin";
     case "twelve_months":
       return "12 mois";
     case "current_year":
@@ -160,17 +166,28 @@ export function periodLabel(period: PeriodId): string {
     case "full_history":
       return "Historique complet";
     case "custom_range":
+    case "custom_range_v2":
       return "Intervalle personnalisé";
+    case "calendar_week_v2":
+      return "Semaine civile courante";
+    case "calendar_month_v2":
+      return "Mois civil courant";
+    case "first_half_year_v2":
+      return "Du 1er janvier au 30 juin";
+    case "calendar_year_v2":
+      return "Année civile courante";
+    case "all_time_v2":
+      return "Tout temps";
   }
 }
 
 export function reportPeriodLabel(
   period: PeriodId,
   _isTruncated = false,
-  periodRange?: Pick<ReportGenerationPeriodSelection & { id: "custom_range" }, "from" | "to">,
+  periodRange?: Pick<Extract<ReportGenerationPeriodSelection, { id: "custom_range" | "custom_range_v2" }>, "from" | "to">,
 ): string {
   void _isTruncated;
-  if (period === "custom_range" && periodRange) {
+  if ((period === "custom_range" || period === "custom_range_v2") && periodRange) {
     return `${periodLabel(period)} (${periodRange.from} → ${periodRange.to})`;
   }
   return periodLabel(period);

@@ -13,13 +13,18 @@ const RESUMABLE_PERIODS: readonly SelectedPeriodId[] = [
   "twelve_months",
   "current_year",
   "full_history",
+  "calendar_week_v2",
+  "calendar_month_v2",
+  "first_half_year_v2",
+  "calendar_year_v2",
+  "all_time_v2",
 ];
 
 export function resolveResumedPeriod(
   resumeConfig: ReportGenerationResumeConfig | undefined,
 ): SelectedPeriodId {
   const period = resumeConfig?.period.id;
-  return period === "custom_range" || RESUMABLE_PERIODS.includes(period as SelectedPeriodId)
+  return period === "custom_range" || period === "custom_range_v2" || RESUMABLE_PERIODS.includes(period as SelectedPeriodId)
     ? period as SelectedPeriodId
     : DEFAULT_REPORT_GENERATION_PERIOD;
 }
@@ -42,11 +47,11 @@ export function buildResumeNoticeLines(params: {
   if (resumeConfig) {
     const from = formatResumeDate(resumeConfig.period.from);
     const to = formatResumeDate(resumeConfig.period.to);
-    if (resumeConfig.period.id && resumeConfig.period.id !== "custom_range") {
+    if (resumeConfig.period.id && resumeConfig.period.id !== "custom_range" && resumeConfig.period.id !== "custom_range_v2") {
       lines.push(
         `Snapshot du ${formatResumeDate(resumeConfig.generatedAt.slice(0, 10)) ?? resumeConfig.generatedAt} · bornes d'origine${from ? ` : ${from}` : ""}${to ? ` → ${to}` : ""}. Une nouvelle génération relative utilisera ${reportPeriodLabel(resumeConfig.period.id, false)} sur la période courante au moment du lancement.`,
       );
-    } else if (resumeConfig.period.id === "custom_range") {
+    } else if (resumeConfig.period.id === "custom_range" || resumeConfig.period.id === "custom_range_v2") {
       lines.push(`Bornes d'origine restaurées : ${from ?? "inconnue"} → ${to ?? "inconnue"}. La nouvelle génération conservera ces dates personnalisées si elles restent valides.`);
     }
     lines.push(...resumeConfig.unknownParameters);

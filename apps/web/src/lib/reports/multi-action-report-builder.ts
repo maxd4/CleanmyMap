@@ -3,7 +3,7 @@ import { IMPACT_PROXY_CONFIG } from "@/lib/gamification/progression/impact-proxy
 import { buildReportTitle, buildPdfData, type DetailLevelId, type ModuleState } from "@/lib/reports/report-pdf-data";
 import {
   getReportGenerationPeriodDateBounds,
-  REPORT_GENERATION_TIME_ZONE,
+  getReportGenerationPeriodTimeZone,
 } from "@/lib/reports/generation-period";
 import {
   buildReportGenerationSnapshotMetadata,
@@ -76,8 +76,8 @@ function buildMultiActionPayload(params: {
   const { selection, model, detailLevel, modules, now } = params;
   const scopeLabel = formatReportScopeLabel(selection.scope, selection.scopeOptions);
   const periodBounds = getReportGenerationPeriodDateBounds(selection.period, now);
-  const periodRange = selection.period.id === "custom_range"
-    ? { from: periodBounds.from!, to: periodBounds.to, timeZone: REPORT_GENERATION_TIME_ZONE }
+  const periodRange = selection.period.id === "custom_range" || selection.period.id === "custom_range_v2"
+    ? { from: periodBounds.from!, to: periodBounds.to, timeZone: getReportGenerationPeriodTimeZone(selection.period.id) }
     : undefined;
   const generatedAt = now.toISOString();
   const impactKnown = (model.report.totals.knownWasteActions ?? 0) > 0 &&
@@ -131,7 +131,7 @@ export function buildMultiActionReportGenerationResult(params: {
           id: selection.period.id,
           from: snapshot.periodBounds.from,
           to: snapshot.periodBounds.to,
-          timeZone: REPORT_GENERATION_TIME_ZONE,
+          timeZone: getReportGenerationPeriodTimeZone(selection.period.id),
         },
         scope: {
           kind: selection.scope.kind,

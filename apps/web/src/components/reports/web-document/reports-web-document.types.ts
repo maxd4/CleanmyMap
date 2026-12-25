@@ -19,6 +19,8 @@ export type ReportsWebDocumentProps = {
   initialReportQuota?: ReportsExportQuotaSnapshot | null;
   actionMediaReadyCountByActionId?: Record<string, number>;
   actionMediaAvailability?: "available" | "unavailable";
+  actionParticipation?: { availability: "available" | "unavailable"; actionIds: string[] };
+  actionCorpusAvailability?: "available" | "unavailable";
   resumeConfig?: ReportGenerationResumeConfig;
   resumeStatus?: ReportsResumeStatus;
   locale?: Locale;

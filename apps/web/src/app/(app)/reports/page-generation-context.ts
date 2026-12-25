@@ -15,6 +15,8 @@ import {
   projectPublicActionContract,
   type PublicActionContract,
 } from "@/lib/actions/public-dto";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { loadConfirmedReportActionIds } from "@/lib/reports/report-action-participation";
 
 export type SingleActionReportPageContext = {
   actionId: string;
@@ -42,7 +44,14 @@ export type ReportsGenerationContext = {
   resumeContext: Promise<ReportsResumeContext>;
 };
 
-export function buildSingleActionGenerationData(contract: PublicActionContract) {
+export async function buildSingleActionGenerationData(contract: PublicActionContract, userId: string) {
+  const actionParticipation = await Promise.resolve().then(async () => ({
+    availability: "available" as const,
+    actionIds: [...await loadConfirmedReportActionIds(getSupabaseServerClient(true), {
+      userId,
+      eligibleActionIds: [contract.id],
+    })],
+  })).catch(() => ({ availability: "unavailable" as const, actionIds: [] as string[] }));
   return {
     contracts: [contract],
     isTruncated: false,
@@ -56,6 +65,8 @@ export function buildSingleActionGenerationData(contract: PublicActionContract) 
     communityEventsAvailability: "unavailable" as const,
     actionMediaReadyCountByActionId: {},
     actionMediaAvailability: "available" as const,
+    actionParticipation,
+    actionCorpusAvailability: "available" as const,
   };
 }
 

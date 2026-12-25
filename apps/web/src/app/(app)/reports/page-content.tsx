@@ -209,6 +209,8 @@ export function buildReportsGenerationContent({
       communityEventsAvailability={generationData.communityEventsAvailability}
       actionMediaReadyCountByActionId={generationData.actionMediaReadyCountByActionId}
       actionMediaAvailability={generationData.actionMediaAvailability}
+      actionParticipation={generationData.actionParticipation}
+      actionCorpusAvailability={generationData.actionCorpusAvailability}
       dailyExportAvailability={dailyExportAvailability}
       initialReportQuota={reportQuota}
       reportRole={reportRole}

@@ -20,6 +20,7 @@ import {
 } from "./report-generation-derivation";
 import { getReportPublicationStatuses } from "./report-publication-store";
 import { isReportModuleState } from "./report-generation-snapshot";
+import { getReportGenerationPeriodTimeZone } from "./generation-period";
 
 const REPORT_GENERATION_HISTORY_METADATA_SELECT =
   "id, generated_at, title, period_id, scope_label, detail_level, theme";
@@ -467,20 +468,21 @@ export async function persistReportGeneration(params: {
   }
   const metadata = payload.snapshotMetadata;
   const generatedAt = payload.data.generatedAt;
-  const expectedPeriodRange = payload.periode === "custom_range"
+  const expectedPeriodRange = payload.periode === "custom_range" || payload.periode === "custom_range_v2"
     ? payload.data.periodRange
     : undefined;
   if (metadata.period.id !== payload.periode ||
+    metadata.period.timeZone !== getReportGenerationPeriodTimeZone(payload.periode) ||
     metadata.scope.kind !== params.input.scopeKind ||
     metadata.scope.value !== params.input.scopeValue ||
     metadata.scope.label !== params.input.scopeLabel ||
     metadata.detailLevel !== params.input.detailLevel ||
     !hasSameModules(metadata.modules, params.input.modules) ||
-    (payload.periode === "custom_range" &&
+    ((payload.periode === "custom_range" || payload.periode === "custom_range_v2") &&
       (!expectedPeriodRange ||
         metadata.period.from !== expectedPeriodRange.from ||
         metadata.period.to !== expectedPeriodRange.to ||
-        expectedPeriodRange.timeZone !== "UTC"))) {
+        expectedPeriodRange.timeZone !== metadata.period.timeZone))) {
     throw new InvalidReportGenerationSnapshotError();
   }
 

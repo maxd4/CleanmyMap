@@ -6,7 +6,7 @@ import {
   REPORT_RENDERER_VERSION,
   REPORT_TEMPLATE_VERSION,
 } from "./report-generation-snapshot";
-import { REPORT_GENERATION_FILTERS_VERSION } from "./generation-period";
+import { getReportGenerationPeriodTimeZone, REPORT_GENERATION_FILTERS_VERSION } from "./generation-period";
 import {
   REPORT_ADVANCED_FILTERS_VERSION,
   reportAdvancedFiltersSchema,
@@ -48,7 +48,7 @@ const pdfReportDataSchema = z.object({
   periodRange: z.object({
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    timeZone: z.literal("UTC"),
+    timeZone: z.enum(["UTC", "Europe/Paris"]),
   }).strict().optional(),
 }).passthrough();
 
@@ -77,11 +77,17 @@ const snapshotMetadataSchema = z.object({
       "twelve_months",
       "current_year",
       "full_history",
+      "calendar_week_v2",
+      "calendar_month_v2",
+      "first_half_year_v2",
+      "calendar_year_v2",
+      "all_time_v2",
       "custom_range",
+      "custom_range_v2",
     ]),
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    timeZone: z.literal("UTC"),
+    timeZone: z.enum(["UTC", "Europe/Paris"]),
   }).strict(),
   scope: z.object({
     kind: z.enum(["global", "account", "association", "arrondissement", "single_action", "organization"]),
@@ -140,7 +146,13 @@ const reportGenerationPayloadSchema = z.object({
     "twelve_months",
     "current_year",
     "full_history",
+    "calendar_week_v2",
+    "calendar_month_v2",
+    "first_half_year_v2",
+    "calendar_year_v2",
+    "all_time_v2",
     "custom_range",
+    "custom_range_v2",
   ]),
   organizationType: z.string().trim().min(1).max(180),
   organizationName: z.string().trim().max(180).optional(),
@@ -161,6 +173,9 @@ const reportGenerationPayloadSchema = z.object({
     }
     if (value.snapshotMetadata.generatedAt !== value.data.generatedAt) {
       context.addIssue({ code: z.ZodIssueCode.custom, message: "Snapshot metadata generatedAt must match the report data." });
+    }
+    if (value.snapshotMetadata.period.timeZone !== getReportGenerationPeriodTimeZone(value.snapshotMetadata.period.id)) {
+      context.addIssue({ code: z.ZodIssueCode.custom, message: "Snapshot period time zone must match its versioned period contract." });
     }
   } else if (value.snapshotMetadata) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: "Snapshot metadata requires the current snapshot schema version." });

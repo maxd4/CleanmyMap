@@ -34,8 +34,16 @@ const periodIdSchema = z.enum([
   "twelve_months",
   "current_year",
   "full_history",
+  "calendar_week_v2",
+  "calendar_month_v2",
+  "first_half_year_v2",
+  "calendar_year_v2",
+  "all_time_v2",
 ]);
-const civilDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const civilDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+});
 const modulesSchema = z.object({
   dataAndCartography: z.boolean(),
   transparencyAndMethods: z.boolean(),
@@ -53,7 +61,7 @@ const multiActionRequestSchema = z.object({
     type: z.literal("multi_action"),
     period: z.union([
       z.object({ id: periodIdSchema }).strict(),
-      z.object({ id: z.literal("custom_range"), from: civilDateSchema, to: civilDateSchema }).strict(),
+      z.object({ id: z.enum(["custom_range", "custom_range_v2"]), from: civilDateSchema, to: civilDateSchema }).strict(),
     ]),
     scope: z.object({ kind: scopeKindSchema, value: z.string().trim().max(180).nullable().optional() }).strict(),
     filters: reportAdvancedFiltersSchema.optional(),

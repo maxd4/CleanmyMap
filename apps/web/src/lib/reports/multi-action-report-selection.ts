@@ -20,6 +20,7 @@ import {
   type ReportAdvancedFilters,
 } from "@/lib/reports/report-advanced-filters";
 import type { MultiActionReportRequest } from "@/lib/reports/multi-action-report";
+import { isEligibleReportActionContract } from "@/lib/reports/report-action-choices";
 import {
   MultiActionReportEmptyError,
   MultiActionReportPeriodInvalidError,
@@ -38,14 +39,6 @@ export type MultiActionReportSelection = {
   filteredContracts: ActionDataContract[];
   scopedEvents: GenerationData["communityEvents"];
 };
-
-function isEligibleMultiActionContract(contract: ActionDataContract): boolean {
-  return contract.type === "action" &&
-    contract.status === "approved" &&
-    contract.metadata.actionPhase === "post_action_complete" &&
-    Boolean(contract.publishedAt) &&
-    contract.moderationVisibility === "visible";
-}
 
 function hasScopeValue(
   scope: ReportScope,
@@ -84,11 +77,11 @@ export async function resolveMultiActionReportSelection(params: {
   }
 
   const generationData = await loadReportsGenerationData(params.readerUserId);
-  if (generationData.sourceHealth.failedSources.includes("actions")) {
+  if (generationData.isTruncated || generationData.sourceHealth.partial || generationData.sourceHealth.failedSources.includes("actions")) {
     throw new MultiActionReportSourceUnavailableError();
   }
 
-  const canonicalContracts = generationData.contracts.filter(isEligibleMultiActionContract);
+  const canonicalContracts = generationData.contracts.filter(isEligibleReportActionContract);
   let scope: ReportScope;
   try {
     scope = normalizeReportScope(params.request.scope);
