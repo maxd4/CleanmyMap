@@ -19,7 +19,7 @@ describe("report generation history contract", () => {
     ).toMatchObject({
       id: "generation-1",
       report: "Rapport d'impact - Paris - Par défaut",
-      period: "Six mois",
+      period: "Du 1er janvier au 30 juin",
       perimeter: "Paris",
       detail: "Par défaut",
       generatedAt: expect.any(String),

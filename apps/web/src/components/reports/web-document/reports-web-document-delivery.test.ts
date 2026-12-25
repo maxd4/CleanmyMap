@@ -1,13 +1,10 @@
 import * as React from "react";
 import { readFileSync } from "node:fs";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { FileText, Loader2, TriangleAlert } from "lucide-react";
 import {
   ReportsWebDocumentDelivery,
   ReportsWebDocumentDeliveryHistory,
-  type ReportsWebDocumentExportStatus,
   type ReportsWebDocumentHistoryRow,
 } from "./reports-web-document-delivery";
 
@@ -35,48 +32,6 @@ const historyRows: ReportsWebDocumentHistoryRow[] = [
   },
 ];
 
-function createStatus(
-  state: "idle" | "pending" | "success" | "error",
-): ReportsWebDocumentExportStatus {
-  if (state === "pending") {
-    return {
-      icon: Loader2,
-      label: "Génération en cours",
-      description: "Préparation du PDF en cours.",
-      tone: "pending-tone",
-      iconTone: "pending-icon-tone",
-    };
-  }
-
-  if (state === "success") {
-    return {
-      icon: FileText,
-      label: "Rapport généré",
-      description: "Rapport imprimable ouvert.",
-      tone: "success-tone",
-      iconTone: "success-icon-tone",
-    };
-  }
-
-  if (state === "error") {
-    return {
-      icon: TriangleAlert,
-      label: "Erreur d’export",
-      description: "Une erreur empêche l’export.",
-      tone: "error-tone",
-      iconTone: "error-icon-tone",
-    };
-  }
-
-  return {
-    icon: TriangleAlert,
-    label: "Export indisponible",
-    description: "Aucune donnée exploitable n'est disponible pour cette configuration.",
-    tone: "idle-tone",
-    iconTone: "idle-icon-tone",
-  };
-}
-
 describe("ReportsWebDocumentDelivery", () => {
   it("keeps internal history controls private while preserving the delivery surface", () => {
     const controlsSource = readFileSync(new URL("./reports-history-action-controls.tsx", import.meta.url), "utf8");
@@ -89,83 +44,18 @@ describe("ReportsWebDocumentDelivery", () => {
     expect(deliverySource).not.toContain("export { HistoryActionButtons, HistoryActionFeedback }");
   });
 
-  it.each([
-    ["idle", "Export indisponible"],
-    ["pending", "Génération en cours"],
-    ["success", "Rapport généré"],
-    ["error", "Erreur d’export"],
-  ] as const)("preserves the %s export state", (state, label) => {
+  it("keeps the PDF path locked while leaving the Markdown AI export available", () => {
     const markup = renderToStaticMarkup(
       React.createElement(ReportsWebDocumentDelivery, {
         ...aiExportProps,
-        state,
-        message: state === "error" ? "Erreur de génération." : null,
-        pendingLabel: "Génération en cours",
-        isDisabled: state === "pending",
-        exportStatus: createStatus(state),
-        dailyExportAvailability: "available",
         historyWarning: null,
         onGenerate: vi.fn(),
       }),
     );
 
-    expect(markup).toContain(label);
-    expect(markup).toContain(
-      `data-feedback-tone="${state === "error" ? "error" : state === "success" ? "success" : "info"}"`,
-    );
-    if (state === "error") {
-      expect(markup).toContain("Erreur de génération.");
-      expect(markup).toContain('role="alert"');
-    }
-    expect(markup).toContain("1 export détaillé par jour civil · Europe/Paris");
-    expect(markup).toContain("Le brief Markdown pour IA reste indépendant de ce quota.");
-    expect(markup).toContain("Exporter pour une IA");
-    if (state !== "pending") expect(markup).toContain("Générer le PDF");
-  });
-
-  it("executes the export click and disables the control during a pending quota-bound run", async () => {
-    const onGenerate = vi.fn();
-    let renderer!: ReactTestRenderer;
-
-    try {
-      act(() => {
-        renderer = create(React.createElement(ReportsWebDocumentDelivery, {
-          ...aiExportProps,
-          state: "idle",
-          message: null,
-          pendingLabel: "Génération en cours",
-          isDisabled: false,
-          exportStatus: createStatus("idle"),
-          dailyExportAvailability: "available",
-          historyWarning: null,
-          onGenerate,
-        }));
-      });
-      const button = renderer.root.findAllByType("button").find((node) => node.props["data-cmm-button-tone"] === "primary");
-      expect(button).toBeDefined();
-      await act(() => button?.props.onClick());
-      expect(onGenerate).toHaveBeenCalledTimes(1);
-
-      act(() => {
-        renderer.update(React.createElement(ReportsWebDocumentDelivery, {
-          ...aiExportProps,
-          state: "pending",
-          message: null,
-          pendingLabel: "Génération en cours",
-          isDisabled: true,
-          exportStatus: createStatus("pending"),
-          dailyExportAvailability: "used",
-          historyWarning: null,
-          onGenerate,
-        }));
-      });
-      const buttons = renderer.root.findAllByType("button");
-      expect(buttons.find((node) => node.props["data-cmm-button-tone"] === "primary")?.props.disabled).toBe(true);
-      expect(buttons.find((node) => node.props["data-cmm-button-tone"] === "secondary")?.props.disabled).toBe(false);
-      expect(JSON.stringify(renderer.toJSON())).toContain("Déjà utilisé aujourd'hui");
-    } finally {
-      renderer?.unmount();
-    }
+    expect(markup).toContain("Générer le rapport PDF, verrouillé");
+    expect(markup).toContain("Générer les consignes IA");
+    expect(markup).not.toContain("Générer le PDF");
   });
 
   it("renders persisted history fields with explicit replay actions", () => {

@@ -182,7 +182,7 @@ describe("POST /api/reports/generations persistence recovery", () => {
 
     expect(response.status).toBe(429);
     expect(persistReportGenerationMock).not.toHaveBeenCalled();
-    expect(getReportExportAvailabilityMock).toHaveBeenCalledWith("user-1");
+    expect(getReportExportAvailabilityMock).toHaveBeenCalledWith("user-1", "benevole");
     expect(buildMultiActionReportGenerationInputMock).toHaveBeenCalled();
     await expect(response.json()).resolves.toMatchObject({ quotaDay: "2026-08-27" });
   });
