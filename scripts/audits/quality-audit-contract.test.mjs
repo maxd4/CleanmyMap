@@ -8,6 +8,7 @@ import { executeQualityPlan, planQualityAudit, QUALITY_PROFILES } from "./qualit
 import { consolidateQualityResults } from "./quality-audit-producers.mjs";
 import { captureRepositorySnapshot, qualityAuditExitCode, runQualityAudit, runQualityProfile } from "./run-quality-audit.mjs";
 import { parseQualitySelectors } from "./quality-audit-producers.mjs";
+import { buildUiDensityReport } from "./ui-density.mjs";
 
 test("each profile propagates missing, stale, partial and failed producer evidence", async () => {
   for (const profile of QUALITY_PROFILES) {
@@ -97,6 +98,22 @@ test("a real UI finding survives the persisted profile report and exit policy", 
     assert.ok(["NOT_MEASURED", "PARTIAL", "STALE"].includes(testingReport.producers.find((entry) => entry.id === id).measurementStatus), id);
   }
   assert.equal(qualityAuditExitCode(testing, { strict: true }), 1);
+});
+
+test("classifies the SPOGOMI registration quiz as pedagogical without lowering density thresholds", () => {
+  const file = "apps/web/src/components/spogomi/spogomi-registration-quiz.tsx";
+  const copy = "Le règlement publié explique les consignes nécessaires avant les questions. ".repeat(8);
+  const report = buildUiDensityReport({
+    root: process.cwd(),
+    auditedSha: "a".repeat(40),
+    scope: "web",
+    selectedFiles: [file],
+    repositoryViewFactory: () => ({ listFiles: () => [file], readText: () => `export function SpogomiRegistrationQuiz(){ return <main><h1>Quiz</h1><p>${copy}</p><p>${copy}</p><button>Vérifier</button></main>; }` }),
+  });
+  const component = report.files[0].components[0];
+  assert.equal(component.surface, "pedagogical");
+  assert.ok(component.metrics.secondaryCharacters >= 300);
+  assert.equal(component.signals.some((signal) => signal.code === "SECONDARY_TEXT_DENSITY"), false);
 });
 
 test("legacy manifests never classify missing or partial measurements as measured", async (t) => {

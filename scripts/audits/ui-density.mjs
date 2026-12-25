@@ -74,7 +74,7 @@ function classifySurface(filePath, route, componentName) {
   const source = `${route ?? ""} ${filePath} ${componentName}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (/\b(legal|privacy|confidentialite|rgpd|cookies|terms|mentions-legales|conditions|signaler|contenu-illicite|abuse)\b/.test(source)) return "legal";
   if (/\b(methodologie|methodology|protocol|method)\b/.test(source)) return "methodological";
-  if (/\b(learn\w*|educat\w*|guide|academy|tutorial\w*|faq|pedagog\w*)\b/.test(source)) return "pedagogical";
+  if (/\b(learn\w*|educat\w*|guide|academy|tutorial\w*|faq|pedagog\w*|spogomi-registration-quiz)\b/.test(source)) return "pedagogical";
   if (/\b(prints?|printable|pdf|document\w*)\b/.test(source)) return "documentary";
   if (/\b(actions?|participation|join|inscription|signup|account|report|create|attendance|register)\b/.test(source)) return "transactional";
   return "general";
