@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   getReportGenerationSnapshotById: vi.fn(),
   loadLandingSummary: vi.fn(),
   getReportExportAvailability: vi.fn(),
+  getReportExportQuotaSnapshot: vi.fn(),
+  loadConfirmedReportActionIds: vi.fn(),
   resolveSingleActionReportContract: vi.fn(),
   getSingleActionReportScopeLabel: vi.fn(),
   SingleActionReportTargetUnavailableError: class SingleActionReportTargetUnavailableError extends Error {},
@@ -233,6 +235,11 @@ vi.mock("@/lib/accueil/data", () => ({
 
 vi.mock("@/lib/reports/report-export-quota", () => ({
   getReportExportAvailability: mocks.getReportExportAvailability,
+  getReportExportQuotaSnapshot: mocks.getReportExportQuotaSnapshot,
+}));
+
+vi.mock("@/lib/reports/report-action-participation", () => ({
+  loadConfirmedReportActionIds: mocks.loadConfirmedReportActionIds,
 }));
 
 vi.mock("@/lib/reports/single-action-report", () => ({
@@ -278,6 +285,8 @@ describe("/reports page contract", () => {
       activity: { visibleActions: 1, distinctLocations: 1, items: [] },
     });
     mocks.getReportExportAvailability.mockResolvedValue("available");
+    mocks.getReportExportQuotaSnapshot.mockResolvedValue(null);
+    mocks.loadConfirmedReportActionIds.mockResolvedValue(new Set());
     mocks.resolveSingleActionReportContract.mockResolvedValue(contract);
     mocks.getSingleActionReportScopeLabel.mockReturnValue("Action canonique");
   });
