@@ -24,7 +24,7 @@ const STATIC_TEXT_ATTRIBUTES = new Set([
 ]);
 const FIELD_HELP_ATTRIBUTES = new Set(["helperText", "hint"]);
 const STRUCTURED_TEXT_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
-const STRUCTURED_CONTROL_TAGS = new Set(["dt", "label", "legend", "option", "summary", "th"]);
+const STRUCTURED_CONTROL_TAGS = new Set(["dd", "dt", "label", "legend", "option", "summary", "th"]);
 const ACTION_TAGS = new Set(["button", "CmmButton", "Button"]);
 const TEXT_BLOCK_TAGS = new Set(["p", "blockquote", "li"]);
 const SAFETY_OR_ACCESSIBILITY_TEXT = /\b(sécurit\w*|danger\w*|urgence|avertissement|obligatoire|consentement|mineur\w*|donnée\w* personnelle\w*|mot de passe|accessibilit\w*|erreur|attention)\b/i;

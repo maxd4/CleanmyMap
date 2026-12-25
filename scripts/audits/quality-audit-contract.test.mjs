@@ -131,6 +131,24 @@ test("recognizes provider API product names in options while preserving real int
   assert.equal(technicalCopy.signals.filter((signal) => signal.code === "INTERNAL_TERM_VISIBLE").length, 1);
 });
 
+test("counts definition-list values as structured without masking dense prose", () => {
+  const file = "apps/web/src/components/spogomi/spogomi-day-readiness-checklist.tsx";
+  const value = "État opérationnel renseigné par l’organisateur pour préparer la division. ".repeat(2);
+  const buildReport = (content) => buildUiDensityReport({
+    root: process.cwd(),
+    auditedSha: "c".repeat(40),
+    scope: "web",
+    selectedFiles: [file],
+    repositoryViewFactory: () => ({ listFiles: () => [file], readText: () => `export function SpogomiDayReadinessChecklist(){ return <main><h1>Préparation</h1>${content}<button>Continuer</button></main>; }` }),
+  });
+  const structured = buildReport(`<dl><div><dt>Règlement</dt><dd>${value}</dd></div><div><dt>Catégories</dt><dd>${value}</dd></div><div><dt>Équipes</dt><dd>${value}</dd></div></dl>`).files[0].components[0];
+  assert.equal(structured.metrics.secondaryCharacters, 0);
+  assert.equal(structured.signals.some((signal) => signal.code === "SECONDARY_TEXT_DENSITY"), false);
+  const prose = buildReport(`<p>${value}</p><p>${value}</p><p>${value}</p>`).files[0].components[0];
+  assert.ok(prose.metrics.secondaryCharacters >= 300);
+  assert.equal(prose.signals.some((signal) => signal.code === "SECONDARY_TEXT_DENSITY"), true);
+});
+
 test("legacy manifests never classify missing or partial measurements as measured", async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "quality-manifest-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
