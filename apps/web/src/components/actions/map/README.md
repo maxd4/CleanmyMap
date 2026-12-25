@@ -87,34 +87,31 @@ Les helpers purs liés à un rendu peuvent rester dans ce dossier lorsqu'ils
 appartiennent réellement à la carte. Un contrat réutilisable hors UI doit
 rejoindre son module domaine propriétaire.
 
-## Calque historique Plastic Origins
+## Données historiques Plastic Origins — BLOCKED
 
-La carte complète propose le calque facultatif **Plastic Origins | Observations
-historiques**. Il est désactivé par défaut, chargé uniquement après activation
-et filtré selon le viewport. Il consomme l'export statique
-`apps/web/public/data/plastic-origins/observations.json`, produit à partir des
-quatre CSV du jeu [Déchets en rivière en France](https://www.data.gouv.fr/datasets/dechets-en-riviere-en-france).
+Le calque **Plastic Origins | Observations historiques** est suspendu : son
+bouton est désactivé, aucun fichier statique n'est chargé et l'ancien snapshot
+public a été retiré. La fiche du jeu [Déchets en rivière en France](https://www.data.gouv.fr/datasets/dechets-en-riviere-en-france)
+déclare ODbL alors que le PDF de documentation associé ([ressource officielle](https://static.data.gouv.fr/resources/dechets-en-riviere-en-france/20240604-131305/wiki-open-data-2.pdf))
+déclare CC BY-NC 3.0 France. L'autorisation et la formulation d'attribution
+applicables au CSV ne sont pas établies; ne pas réactiver avant clarification
+par Plastic Origins / Surfrider Foundation Europe.
 
-Ce calque est une source historique indépendante : ses points ne rejoignent pas
-le contrat `ActionMapItem`, les KPI, les scores, les filtres Actions, les
-exports CleanMyMap ou le générateur d'itinéraires. Les popups conservent la
-campagne, la date, la catégorie et la méthode source ainsi que les données
-disponibles. Le chargement utilise un cache immutable côté client, une requête
-partagée par module et un cache HTTP du fichier statique ; il ne sollicite donc
-aucune API métier ni quota Supabase. Les doublons exacts sont regroupés dans
-l'export sans suppression des lignes sources ; leurs numéros de lignes restent
-consultables dans la provenance.
+Le CSV 2022 examiné porte l'ID `51440a7a-2d67-428c-aebd-70089abbe1ca`. Son
+checksum SHA-1 concorde avec data.gouv.fr (`e8b9e2e2de1cd470266386881db340f9e153d1fb`),
+son schéma vérifié comporte 13 colonnes et 6 279 lignes, et les dates sources
+vont du 5 janvier au 20 décembre 2022. La fiche globale décrit 2022 mais le
+catalogue liste aussi des ressources distinctes titrées 2023, 2024 et 2025;
+elles ne sont pas fusionnées dans le périmètre examiné. Le jeu et la ressource
+2022 indiquent une dernière modification au 2 décembre 2025; aucune cadence
+garantie de publication n'est établie.
 
-La fiche data.gouv.fr actuelle publie le jeu sous ODbL par Plastic Origins /
-Surfrider Foundation Europe. Le PDF de documentation téléchargé affiche encore
-CC BY-NC 3.0 France ; cette divergence est conservée dans la provenance et
-reste à clarifier avec la source avant toute réutilisation plus large.
-Les CSV indiquent des latitudes et longitudes décimales relevées par téléphone,
-mais ne déclarent pas de système de référence : l'export ne fabrique pas de
-CRS et ne reprojette pas les coordonnées. Le contrôle reproductible se lance
-avec `npm run audit:science -- plastic-origins` après téléchargement des ressources dans
-`artifacts/plastic-origins-audit`.
-
+Les coordonnées sont des latitude/longitude décimales sans CRS déclaré; aucune
+reprojection ne doit être inférée. Si les droits sont clarifiés ultérieurement,
+l'export devra garder l'année, les dates originales, l'ID de ressource, son
+empreinte, les rangs de ligne, les inconnues et la déduplication exacte stable.
+Les observations resteront distinctes des actions, spots actifs, ramassages,
+scores et indicateurs CleanMyMap.
 ## Calque prédictif Paris 5e/6e
 
 La carte complète propose aussi le calque facultatif **Heatmap prédictive Paris

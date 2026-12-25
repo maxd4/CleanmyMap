@@ -100,6 +100,9 @@ export type PlasticOriginsDataset = {
 
 export const PLASTIC_ORIGINS_DATA_URL = "/data/plastic-origins/observations.json";
 export const PLASTIC_ORIGINS_MARKER_COLOR = "#d946ef";
+export const PLASTIC_ORIGINS_LAYER_ENABLED = false;
+export const PLASTIC_ORIGINS_LAYER_BLOCK_REASON =
+  "La fiche data.gouv.fr déclare ODbL, tandis que la documentation associée déclare CC BY-NC 3.0 France. L’usage du CSV n’est pas activé avant clarification par Plastic Origins / Surfrider Foundation Europe.";
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);

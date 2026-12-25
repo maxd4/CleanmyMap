@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import useSWRImmutable from "swr/immutable";
 import {
   isPlasticOriginsDataset,
+  PLASTIC_ORIGINS_LAYER_ENABLED,
   PLASTIC_ORIGINS_DATA_URL,
   type PlasticOriginsDataset,
 } from "./contract";
@@ -40,7 +41,7 @@ function fetchStaticDataset(url: string): Promise<PlasticOriginsDataset> {
 
 export function usePlasticOriginsData(enabled: boolean): PlasticOriginsDataState {
   const { data, error, isLoading, mutate } = useSWRImmutable<PlasticOriginsDataset, Error>(
-    enabled ? PLASTIC_ORIGINS_DATA_URL : null,
+    enabled && PLASTIC_ORIGINS_LAYER_ENABLED ? PLASTIC_ORIGINS_DATA_URL : null,
     fetchStaticDataset,
     {
       revalidateOnFocus: false,

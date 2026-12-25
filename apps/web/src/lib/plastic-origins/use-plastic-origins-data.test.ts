@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const useSWRMock = vi.hoisted(() => vi.fn());
 vi.mock("swr/immutable", () => ({ default: useSWRMock }));
 
-import { PLASTIC_ORIGINS_DATA_URL } from "./contract";
+import { PLASTIC_ORIGINS_LAYER_ENABLED } from "./contract";
 import { usePlasticOriginsData } from "./use-plastic-origins-data";
 
 function Probe({ enabled }: { enabled: boolean }) {
@@ -29,31 +29,21 @@ describe("Plastic Origins static layer loading", () => {
     expect(useSWRMock).toHaveBeenCalledWith(null, expect.any(Function), expect.any(Object));
   });
 
-  it("requests the static export with explicit no-focus refresh behavior when activated", () => {
+  it("keeps the static export disabled while source reuse rights remain unresolved", () => {
     renderToStaticMarkup(React.createElement(Probe, { enabled: true }));
-    const [key, fetcher, options] = useSWRMock.mock.calls[0] as [string, (url: string) => Promise<unknown>, Record<string, unknown>];
+    const [key] = useSWRMock.mock.calls[0] as [string | null];
 
-    expect(key).toBe(PLASTIC_ORIGINS_DATA_URL);
-    expect(options.revalidateOnFocus).toBe(false);
-    expect(options.revalidateOnReconnect).toBe(false);
-    expect(options.shouldRetryOnError).toBe(false);
-    expect(fetcher).toEqual(expect.any(Function));
+    expect(key).toBeNull();
+    expect(PLASTIC_ORIGINS_LAYER_ENABLED).toBe(false);
   });
 
-  it("shares one browser request for the immutable export", async () => {
-    const payload = { schemaVersion: 1, observations: [] };
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => payload,
-    });
+  it("does not contact the static file even when an old caller requests the layer", () => {
+    const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     renderToStaticMarkup(React.createElement(Probe, { enabled: true }));
-    const [, fetcher] = useSWRMock.mock.calls[0] as [string, (url: string) => Promise<unknown>];
 
-    await Promise.all([fetcher(PLASTIC_ORIGINS_DATA_URL), fetcher(PLASTIC_ORIGINS_DATA_URL)]);
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(PLASTIC_ORIGINS_DATA_URL, { cache: "force-cache" });
+    expect(useSWRMock.mock.calls[0]?.[0]).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });

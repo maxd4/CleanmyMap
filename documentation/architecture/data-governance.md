@@ -209,6 +209,38 @@ officielles des jeux liés au tableau. L'attribution visible ouvre la fiche du
 jeu et nomme Paris Data; toute réutilisation respecte la licence déclarée par
 chaque jeu, sans supposer que les jeux partagent tous la même licence.
 
+### Plastic Origins — import historique suspendu (BLOCKED)
+
+Le jeu officiel [Déchets en rivière en France](https://www.data.gouv.fr/datasets/dechets-en-riviere-en-france)
+est publié par Plastic Origins; sa description mentionne la collecte de
+Surfrider Foundation Europe et de ses bénévoles. La métadonnée actuelle du jeu
+déclare `odc-odbl` et a été mise à jour le 2 décembre 2025. Le catalogue liste
+des fichiers distincts titrés 2022, 2023, 2024 et 2025, bien que la description
+générale présente le jeu comme une année d'observation 2022. Le périmètre
+examiné ici est uniquement la ressource CSV 2022, ID
+`51440a7a-2d67-428c-aebd-70089abbe1ca`, URL
+`https://static.data.gouv.fr/resources/dechets-en-riviere-en-france/20230912-151701/opendata-po-2022-fr.csv`.
+
+Le téléchargement courant du CSV 2022 concorde avec le SHA-1 exposé par
+data.gouv.fr (`e8b9e2e2de1cd470266386881db340f9e153d1fb`), le format CSV à virgule,
+les 13 colonnes attendues et 6 279 lignes. Ses dates sources vont du
+`2022-01-05 10:59:06.605` au `2022-12-20 13:33:37.057`. La fiche du jeu indique
+ODbL, tandis que la ressource de documentation rattachée au jeu, modifiée le
+4 juin 2024, indique CC BY-NC 3.0 France. La licence et l'attribution précises
+applicables au CSV ne sont pas établies face à cette divergence.
+
+En conséquence, `PLASTIC_ORIGINS_LAYER_ENABLED` reste `false`, le hook refuse
+toute demande de chargement, le contrôle d'affichage est désactivé et l'ancien
+snapshot public multi-annuel n'est plus distribué par l'application. Ne pas
+générer, afficher ni attribuer ces données comme réutilisables avant une
+clarification du producteur. Cette décision n'infère pas une présence actuelle.
+Si les droits sont clarifiés ultérieurement, le propriétaire de l'audit existant
+`scripts/audits/audit-plastic-origins.mjs` devra préserver année, dates source,
+ID/URL de ressource, checksum, attribution, rangs de ligne, inconnues et
+déduplication exacte stable. La couche restera séparée des actions, Trash
+Spotter, ramassages CleanMyMap, scores et indicateurs d'impact. Les coordonnées
+latitude/longitude n'ont pas de CRS source déclaré; ne pas en inventer.
+
 ## 3. Relations conceptuelles
 
 ```mermaid

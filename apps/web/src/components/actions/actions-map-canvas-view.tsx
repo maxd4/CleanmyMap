@@ -25,6 +25,7 @@ import type { ShapeBasemapMode } from "./map/layers/map-layers.shared";
 import { ActionsMapCanvasStyles } from "./actions-map-canvas-styles";
 import { ActionsMapCanvasViewport } from "./actions-map-canvas-viewport";
 import type { PlasticOriginsDataState } from "@/lib/plastic-origins/use-plastic-origins-data";
+import { PLASTIC_ORIGINS_LAYER_BLOCK_REASON, PLASTIC_ORIGINS_LAYER_ENABLED } from "@/lib/plastic-origins/contract";
 import type { ParisHeatmapPilotMode } from "@/lib/geo/paris-heatmap-pilot";
 
 const DeferredParisHeatmapPilotLayer = dynamic(
@@ -77,7 +78,7 @@ function ActionsMapCanvasDisplayPanel({
     { key: "shapes" as const, label: "Parcours & zones" },
     { key: "infrastructure" as const, label: "Infras" },
     { key: "trashSpotter" as const, label: "Trash Spotter" },
-    { key: "plasticOrigins" as const, label: "Plastic Origins | Observations historiques" },
+    { key: "plasticOrigins" as const, label: "Plastic Origins | Observations historiques", disabled: !PLASTIC_ORIGINS_LAYER_ENABLED },
     { key: "predictiveHeatmap" as const, label: "Heatmap prédictive Paris 5e/6e" },
   ];
   return (
@@ -87,7 +88,15 @@ function ActionsMapCanvasDisplayPanel({
           <p className="text-sm font-semibold text-slate-900">Référence du score</p>
           <MapScoreScopeControl value={scoreScope} onChange={onScoreScopeChange} />
         </div>
-        {visibleLayers.plasticOrigins ? (
+        {!PLASTIC_ORIGINS_LAYER_ENABLED ? (
+          <div className="space-y-1 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" role="note">
+            <p className="font-semibold">Calque historique Plastic Origins désactivé.</p>
+            <p id="plastic-origins-block-reason">{PLASTIC_ORIGINS_LAYER_BLOCK_REASON}</p>
+            <p>La ressource CSV 2022 est décrite comme observée du 5 janvier au 20 décembre 2022; elle ne représente pas une présence actuelle.</p>
+            <a href="https://www.data.gouv.fr/datasets/dechets-en-riviere-en-france" target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint" className="inline-block underline">Fiche et attribution Plastic Origins / Surfrider sur data.gouv.fr</a>
+            <a href="https://static.data.gouv.fr/resources/dechets-en-riviere-en-france/20240604-131305/wiki-open-data-2.pdf" target="_blank" rel="noopener noreferrer" aria-describedby="cmm-new-tab-hint" className="inline-block underline">Documentation associée et licence affichée</a>
+          </div>
+        ) : visibleLayers.plasticOrigins ? (
           <div className="space-y-2 rounded-xl border border-fuchsia-200 bg-fuchsia-50 p-3 text-sm text-fuchsia-950" role="status" aria-live="polite">
             {plasticOriginsData.isLoading ? <p>Chargement des observations historiques…</p> : null}
             {plasticOriginsData.error ? (
@@ -137,8 +146,8 @@ function ActionsMapCanvasDisplayPanel({
           <p className="text-sm font-semibold text-slate-900">Calques</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {layers.map((layer) => (
-              <button key={layer.key} type="button" onClick={() => toggleLayer(layer.key)} aria-pressed={visibleLayers[layer.key]} className={["min-h-11 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50", visibleLayers[layer.key] ? layerButtonClasses.active : layerButtonClasses.inactive].join(" ")}>
-                {layer.label}
+              <button key={layer.key} type="button" onClick={() => { if (!layer.disabled) toggleLayer(layer.key); }} disabled={layer.disabled} aria-pressed={visibleLayers[layer.key]} aria-describedby={layer.disabled ? "plastic-origins-block-reason" : undefined} className={["min-h-11 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50", visibleLayers[layer.key] ? layerButtonClasses.active : layerButtonClasses.inactive, layer.disabled ? "cursor-not-allowed opacity-60" : ""].join(" ")}>
+                {layer.label}{layer.disabled ? " · suspendu" : ""}
               </button>
             ))}
           </div>
@@ -277,7 +286,7 @@ export function ActionsMapCanvasView({
           <SignalementMarkers items={mainItems} visible={visibleLayers.points} selectedActionId={selectedActionId} onSelectAction={onSelectAction} displayMode={displayMode} currentPlaceStateViews={currentPlaceStateViews} scoreScope={scoreScope} basemapMode={basemapMode} />
           <ShapeLayers items={mainItems} visible={visibleLayers.shapes} selectedActionId={selectedActionId} onSelectAction={onSelectAction} displayMode={displayMode} currentPlaceStateViews={currentPlaceStateViews} scoreScope={scoreScope} />
           {!isMinimalPreview ? <><InfrastructureMarkers items={mainItems} visible={visibleLayers.infrastructure} selectedActionId={selectedActionId} onSelectAction={onSelectAction} /><TrashSpotterMarkers items={trashSpotterItems} visible={visibleLayers.trashSpotter} selectedActionId={selectedActionId} onSelectAction={onSelectAction} displayMode={displayMode} currentPlaceStateViews={currentPlaceStateViews} scoreScope={scoreScope} /></> : null}
-          {!isMinimalPreview ? <PlasticOriginsLayer dataset={plasticOriginsData.data} visible={visibleLayers.plasticOrigins} /> : null}
+          {!isMinimalPreview ? <PlasticOriginsLayer dataset={plasticOriginsData.data} visible={visibleLayers.plasticOrigins && PLASTIC_ORIGINS_LAYER_ENABLED} /> : null}
           {!isMinimalPreview && visibleLayers.predictiveHeatmap ? <DeferredParisHeatmapPilotLayer visible mode={predictiveHeatmapMode} /> : null}
         </LayerGroup>
         {!isMinimalPreview && selectedItem && onClearSelection ? <ActionSelectionPanel item={selectedItem} displayMode={displayMode} scoreScope={scoreScope} currentPlaceStateViews={currentPlaceStateViews} frameOnMount={frameSelectedActionId === selectedItem.id} onClose={onClearSelection} /> : null}

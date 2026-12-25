@@ -35,7 +35,7 @@ vi.mock("./map/layers/map-layers", () => ({
   ShapeLayers: () => <div data-testid="shape-layers" />,
   InfrastructureMarkers: () => <div data-testid="infrastructure-markers" />,
   TrashSpotterMarkers: () => <div data-testid="trash-spotter-markers" />,
-  PlasticOriginsLayer: () => <div data-testid="plastic-origins-layer" />,
+  PlasticOriginsLayer: ({ visible }: { visible?: boolean }) => visible ? <div data-testid="plastic-origins-layer" /> : null,
 }));
 vi.mock("./map/layers/paris-heatmap-pilot-layer", () => {
   heatmapModuleLoadMock();
@@ -129,16 +129,15 @@ afterEach(() => {
 });
 
 describe("ActionsMapCanvasView behavior", () => {
-  it("keeps historical observations opt-in and exposes retry/empty states in the display panel", () => {
+  it("keeps Plastic Origins suspended in the display panel and does not activate the layer", () => {
     const mounted = mount();
-    expect(mounted.textContent).toContain("Le calque Plastic Origins est temporairement indisponible");
-    const retry = [...mounted.querySelectorAll("button")].find((button) => button.textContent?.includes("Réessayer"));
-    expect(retry).toBeTruthy();
-    act(() => retry?.click());
-    expect(reloadMock).toHaveBeenCalledTimes(1);
+    expect(mounted.textContent).toContain("Calque historique Plastic Origins désactivé.");
+    expect(mounted.textContent).toContain("CC BY-NC 3.0 France");
     const plasticLayerButton = [...mounted.querySelectorAll("button")].find((button) => button.textContent?.includes("Plastic Origins"));
+    expect(plasticLayerButton?.disabled).toBe(true);
     act(() => plasticLayerButton?.click());
-    expect(toggleLayerMock).toHaveBeenCalledWith("plasticOrigins");
+    expect(toggleLayerMock).not.toHaveBeenCalledWith("plasticOrigins");
+    expect(mounted.querySelector('[data-testid="plastic-origins-layer"]')).toBeNull();
   });
 
   it("removes interactive overlays and optional layers from minimal previews", () => {
