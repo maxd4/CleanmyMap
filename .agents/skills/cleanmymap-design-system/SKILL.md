@@ -15,12 +15,12 @@ Activer pour création/refonte de page, maquette, responsive, tokens, cartes, CT
 
 ## Sources
 
-`documentation/design-system/README.md`, `Design-system.md`, `BLOC_COLOR_SYSTEM_PREMIUM.md`, `PAGE_HEADER.md`, `SURFACES_CARDS.md`, `ACTIONS_BUTTONS.md`, `LAYOUT_SPACING.md`, `DISPLAY_MODES_CANONICAL.md`, fiche `documentation/pages_site/routes/` de la page concernée et composant réel.
+`documentation/design-system/README.md`, `Design-system.md`, `UI_COPY_CONCISION.md`, `BLOC_COLOR_SYSTEM_PREMIUM.md`, `PAGE_HEADER.md`, `SURFACES_CARDS.md`, `ACTIONS_BUTTONS.md`, `LAYOUT_SPACING.md`, `DISPLAY_MODES_CANONICAL.md`, fiche `documentation/pages_site/routes/` de la page concernée et composant réel.
 
 ## Méthode
 
 1. Lire la fiche de page `CURRENT` et la famille visuelle, puis isoler le comportement à préserver : parcours, permissions, données, actions, états (vide, chargement, erreur, confirmation), responsive et AuthZ.
-2. Une maquette fournie est **référence visuelle** de composition, proportion, densité et hiérarchie, non source de vérité fonctionnelle. Distinguer une heuristique de densité d'un défaut UX réellement démontré : ne pas supprimer fonctionnalité, information utile, aide contextuelle ou avertissement pour réduire la densité UI, ni uniformiser artificiellement des interfaces aux besoins différents.
+2. Appliquer le contrat [`UI_COPY_CONCISION.md`](../../../documentation/design-system/UI_COPY_CONCISION.md) à tout texte de la page dans le périmètre touché. Une maquette fournie est **référence visuelle** de composition, proportion, densité et hiérarchie, non source de vérité fonctionnelle. Ne pas supprimer une information utile, une aide contextuelle ou un avertissement pour réduire la densité UI, ni uniformiser artificiellement des interfaces aux besoins différents.
 3. Réutiliser `PageHeader`, les primitives `CmmCard`, `CmmButton`, et les tokens existants. Le H1 ne se redéfinit pas localement ; hiérarchie de boutons par importance et non couleur du bloc.
 4. Respecter le design system, les familles de couleurs, contraste réel, dimensions responsive et trois modes `exhaustif`, `minimaliste`, `sobre` sans masquer les fonctionnalités ni données essentielles.
 5. Préserver chargement/vide/erreur/refus/succès/confirmations, interaction clavier et existante, tailles mobiles, accessibilité et reduced-motion selon le périmètre.

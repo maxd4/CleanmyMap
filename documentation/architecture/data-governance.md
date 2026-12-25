@@ -80,6 +80,12 @@ projection Supabase relue.
 
 **Étiquettes legacy :** `user_points` et `points_ledger` relèvent des chemins `COMPATIBILITY / LEGACY`, non de nouveaux owners de progression. Cette liste est une **carte des domaines**, pas un inventaire intégral du schéma physique.
 
+L'évaluation et les conditions d'intégration d'une nouvelle source web,
+notamment avec api-anything, sont définies dans la méthode canonique
+[Évaluer une source web et api-anything](../operations/data-import/web-source-evaluation.md).
+Une lecture accessible techniquement n'établit ni le droit d'extraction ni
+l'autorisation de réutiliser les données.
+
 ### Infrastructures logistiques ADEME/SINOE — préparation de cleanwalk
 
 `apps/web/scripts/refresh-cleanwalk-logistics-snapshot.mjs` récupère hors

@@ -9,6 +9,9 @@ runtime. Il ne remplace pas la gouvernance des données.
   provenance, responsabilités et séparation runtime/legacy.
 - [Pipeline d'import et normalisation](./pipeline-import.md) : origines,
   mapping historique (non normatif), qualité, stockage et restitution.
+- [Évaluation d'une source web et api-anything](./web-source-evaluation.md) :
+  ordre d'accès, autorisation, apprentissage local-only et contrat de données
+  avant toute intégration externe.
 - [Import administrateur Google Sheet](./google-sheet-admin-import.md) :
   parcours d'exploitation et limites de synchronisation.
 - [Candidate Citizen Day L'Oréal 2025 — Parc de Belleville](./citizen-day-loreal-2025-belleville-candidate.json) : manifeste vérifiable en attente de date et d'autorisation de publication ; il n'est pas un enregistrement Supabase.

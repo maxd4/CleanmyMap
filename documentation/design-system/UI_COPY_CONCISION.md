@@ -70,11 +70,32 @@ la facturation et l’exhaustivité restent affichées.
 Une maquette explicite fournie pour le lot gouverne la composition et le texte
 dans les limites de la sécurité, de l’exactitude et de l’accessibilité.
 
-Avant livraison, vérifier que chaque texte visible aide à identifier le sujet,
-comprendre l’état ou accomplir une action ; retirer les formulations qui
-n’apportent rien à ces buts, tout en gardant les informations nécessaires
-listées ci-dessus. Vérifier aussi qu’aucune donnée manquante ou estimée n’est
-présentée comme un fait mesuré.
+Lorsqu'une page est créée ou retravaillée, auditer le texte dans le périmètre
+touché. L'organisation de l'interface et du parcours doit expliquer leur usage.
+Ne pas ajouter une phrase pour justifier un bouton, une étape ou un choix dont
+le libellé et le placement rendent déjà la fonction compréhensible.
+
+Chaque texte visible doit avoir une utilité distincte et immédiate pour
+orienter, comprendre une information, faire un choix ou terminer une action.
+Supprimer les phrases qui répètent un titre, un libellé, une valeur sélectionnée
+ou l'étape visible. Garder les titres et labels nécessaires à l'orientation et
+à l'accessibilité. Limiter une description à une phrase seulement si elle
+apporte une information utile à la décision.
+
+Une explication secondaire peut rejoindre une aide contextuelle discrète,
+ouvrable par une icône « i » ou « ? », avec une primitive existante adaptée à
+sa longueur. L'aide doit être utilisable au clavier, annoncée correctement aux
+lecteurs d'écran et utilisable sur mobile. Les détails de primitive et de
+comportement restent définis par [`DISCLOSURE_ACCORDIONS.md`](./DISCLOSURE_ACCORDIONS.md)
+et [`OVERLAYS_DIALOGS.md`](./OVERLAYS_DIALOGS.md) ; ne pas créer un contrôle
+local parallèle.
+
+Ne jamais cacher dans cette aide une consigne obligatoire, une erreur, une
+condition bloquante ou une information légale ou de sécurité. Préserver aussi
+les autres informations nécessaires listées ci-dessus. Si l'utilité distincte
+d'un texte visible n'est pas claire, le supprimer ou déplacer son explication
+secondaire dans l'aide contextuelle. Vérifier enfin qu'aucune donnée manquante
+ou estimée n'est présentée comme un fait mesuré.
 
 ## Frontières
 

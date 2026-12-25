@@ -102,6 +102,7 @@ règle actuelle.
 ## Import de données
 
 - [Point d'entrée local](./data-import/README.md)
+- [Évaluer une source web et api-anything](./data-import/web-source-evaluation.md)
 - `clerk-supabase-audit.sql` — script d'audit associé, hors parcours d'import.
 
 ## Workflow opérationnel
