@@ -476,8 +476,8 @@ describe("SPOGOMI consumer components", () => {
       eventAccess: [{ role: "referee", revoked_at: null }, { role: "observer", revoked_at: "2026-01-01T00:00:00Z" }],
     }} />);
     expect(readiness).toContain("World Cup");
-    expect(readiness).toContain("places non affectées : 1");
-    expect(readiness).toContain("Zone officielle : non renseignée");
+    expect(readiness).toContain("<dt class=\"font-semibold\">Places non affectées</dt><dd>1</dd>");
+    expect(readiness).toContain("<dt class=\"font-semibold\">Zone officielle</dt><dd>non renseignée</dd>");
 
     const unavailable = renderToStaticMarkup(<SpogomiPublicResults eventSlug="paris-2026" initial={null} />);
     expect(unavailable).toContain("Aucun résultat public n’est disponible");

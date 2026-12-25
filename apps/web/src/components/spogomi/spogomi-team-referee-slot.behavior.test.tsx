@@ -83,8 +83,8 @@ describe("SpogomiTeamRefereeSlot UI & privacy", () => {
         }}
       />,
     );
-    expect(incompleteHtml).toContain("Arbitres référents : 0/1 affecté(s)");
-    expect(incompleteHtml).toContain("Prêt au départ : non");
+    expect(incompleteHtml).toContain("<dt class=\"font-semibold\">Arbitres référents</dt><dd>0/1 affecté(s)</dd>");
+    expect(incompleteHtml).toContain("<dt class=\"font-semibold\">Prêt au départ</dt><dd class=\"font-bold\">non (couverture arbitre ou verrouillage incomplet)</dd>");
 
     const readyHtml = renderToStaticMarkup(
       <SpogomiDayReadinessChecklist
@@ -100,7 +100,7 @@ describe("SpogomiTeamRefereeSlot UI & privacy", () => {
         }}
       />,
     );
-    expect(readyHtml).toContain("Arbitres référents : 1/1 affecté(s)");
-    expect(readyHtml).toContain("Prêt au départ : oui");
+    expect(readyHtml).toContain("<dt class=\"font-semibold\">Arbitres référents</dt><dd>1/1 affecté(s)</dd>");
+    expect(readyHtml).toContain("<dt class=\"font-semibold\">Prêt au départ</dt><dd class=\"font-bold\">oui</dd>");
   });
 });
