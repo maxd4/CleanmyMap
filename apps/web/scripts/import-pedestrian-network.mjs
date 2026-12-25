@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createClient } from "@supabase/supabase-js";
@@ -10,17 +11,18 @@ import {
   PEDESTRIAN_NETWORK_KEY,
 } from "../src/lib/route/pedestrian-network.ts";
 
-const PILOT_BOUNDS = Object.freeze({
-  south: 48.838,
-  west: 2.338,
-  north: 48.851,
-  east: 2.365,
-});
-
-const OSM_MAP_ENDPOINT = "https://api.openstreetmap.org/api/0.6/map";
+const SNAPSHOT_PROVIDER = "Geofabrik";
+const SNAPSHOT_PROVIDER_ENDPOINT = "https://download.geofabrik.de";
+const SNAPSHOT_PROVIDER_HOST = "download.geofabrik.de";
 const APP_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
 const ENV_LOCAL_PATH = join(APP_DIR, ".env.local");
 const BATCH_SIZE = 500;
+const MAX_SOURCE_FILES = 32;
+const MAX_SOURCE_FILE_BYTES = 128 * 1024 * 1024;
+const MAX_SOURCE_TOTAL_BYTES = 512 * 1024 * 1024;
+const MAX_ARCHIVE_FILE_BYTES = 512 * 1024 * 1024;
+const MAX_ARCHIVE_TOTAL_BYTES = 1024 * 1024 * 1024;
+const MAX_SOURCE_WAYS = 250_000;
 
 function decodeXml(value) {
   return value
@@ -94,6 +96,7 @@ function parseArgs(argv) {
   const values = new Map();
   const inputs = [];
   const urls = [];
+  const archives = [];
   const bboxes = [];
   for (let index = 2; index < argv.length; index += 1) {
     const argument = argv[index];
@@ -101,7 +104,7 @@ function parseArgs(argv) {
       values.set(argument, true);
       continue;
     }
-    if (!["--input", "--source-url", "--bbox", "--source-output", "--source-json", "--output", "--retrieved-at"].includes(argument)) {
+    if (!["--input", "--source-url", "--source-archive", "--bbox", "--source-output", "--source-json", "--output", "--retrieved-at"].includes(argument)) {
       throw new Error(`Argument inconnu: ${argument}`);
     }
     const value = argv[index + 1];
@@ -109,6 +112,7 @@ function parseArgs(argv) {
     index += 1;
     if (argument === "--input") inputs.push(value);
     else if (argument === "--source-url") urls.push(value);
+    else if (argument === "--source-archive") archives.push(value);
     else if (argument === "--bbox") bboxes.push(value);
     else values.set(argument, value);
   }
@@ -117,6 +121,7 @@ function parseArgs(argv) {
     help: values.has("--help"),
     inputs,
     urls,
+    archives,
     bboxes,
     sourceOutput: values.get("--source-output"),
     sourceJson: values.get("--source-json"),
@@ -125,12 +130,94 @@ function parseArgs(argv) {
   };
 }
 
-function parseBbox(value) {
+export function parseBbox(value) {
   const values = value.split(",").map(Number);
-  if (values.length !== 4 || values.some((part) => !Number.isFinite(part))) {
+  if (values.length !== 4 || values.some((part) => !Number.isFinite(part)) ||
+    values[0] < -90 || values[0] > 90 || values[2] < -90 || values[2] > 90 ||
+    values[1] < -180 || values[1] > 180 || values[3] < -180 || values[3] > 180 ||
+    values[0] >= values[2] || values[1] >= values[3]) {
     throw new Error(`BBox invalide: ${value} (attendu south,west,north,east)`);
   }
   return { south: values[0], west: values[1], north: values[2], east: values[3] };
+}
+
+export function validateSnapshotSourceUrl(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error("URL de snapshot invalide.");
+  }
+  if (url.protocol !== "https:" || url.hostname !== SNAPSHOT_PROVIDER_HOST ||
+    url.username || url.password || url.search || url.hash || !/-\d{6}\.osm\.pbf$/.test(url.pathname)) {
+    throw new Error(`L’URL source doit être un instantané .osm.pbf daté de ${SNAPSHOT_PROVIDER_HOST}, sans paramètres.`);
+  }
+  return url.toString();
+}
+
+export function assertApplicableSource(source) {
+  if (source?.provider !== SNAPSHOT_PROVIDER || source?.license !== "ODbL-1.0" ||
+    source?.attribution !== "© OpenStreetMap contributors" || source?.schemaVersion !== 2 ||
+    source?.networkKey !== PEDESTRIAN_NETWORK_KEY || source?.importerVersion !== PEDESTRIAN_NETWORK_IMPORTER_VERSION ||
+    source?.endpoint !== SNAPSHOT_PROVIDER_ENDPOINT || !Array.isArray(source?.tiles) ||
+    source.tiles.length === 0 || source.tiles.length > MAX_SOURCE_FILES ||
+    source?.coverage?.status !== "declared-bbox-union" || source?.coverage?.complete !== null ||
+    !/^[0-9a-f]{64}$/.test(source?.sha256 ?? "") || !Array.isArray(source?.ways) ||
+    source.ways.length === 0 || source.ways.length > MAX_SOURCE_WAYS) {
+    throw new Error("Application refusée: seul un snapshot Geofabrik versionné avec provenance ODbL vérifiée peut remplacer le réseau actif.");
+  }
+  parseRetrievedAt(source.retrievedAt);
+  const declaredBounds = source.bounds;
+  parseBbox(`${declaredBounds?.south},${declaredBounds?.west},${declaredBounds?.north},${declaredBounds?.east}`);
+  let totalBytes = 0;
+  let totalArchiveBytes = 0;
+  const tileBounds = [];
+  for (const tile of source.tiles) {
+    validateSnapshotSourceUrl(tile?.url);
+    if (tile?.provider !== SNAPSHOT_PROVIDER || tile?.license !== "ODbL-1.0" ||
+      tile?.attribution !== "© OpenStreetMap contributors" || tile?.coverageStatus !== "declared-bbox" ||
+      !/^[0-9a-f]{64}$/.test(tile?.sha256 ?? "") || !/^[0-9a-f]{64}$/.test(tile?.sourceSha256 ?? "") ||
+      !Number.isInteger(tile?.bytes) || tile.bytes <= 0 || tile.bytes > MAX_SOURCE_FILE_BYTES ||
+      !Number.isInteger(tile?.sourceArchiveBytes) || tile.sourceArchiveBytes <= 0 || tile.sourceArchiveBytes > MAX_ARCHIVE_FILE_BYTES) {
+      throw new Error("Application refusée: métadonnées de snapshot Geofabrik invalides.");
+    }
+    tileBounds.push(parseBbox(`${tile.bbox?.south},${tile.bbox?.west},${tile.bbox?.north},${tile.bbox?.east}`));
+    totalBytes += tile.bytes;
+    totalArchiveBytes += tile.sourceArchiveBytes;
+  }
+  if (totalBytes > MAX_SOURCE_TOTAL_BYTES) throw new Error("Application refusée: le lot dépasse la borne de taille.");
+  if (totalArchiveBytes > MAX_ARCHIVE_TOTAL_BYTES) throw new Error("Application refusée: les archives dépassent la borne de taille.");
+  const expectedBounds = mergeBounds(tileBounds);
+  if (["south", "west", "north", "east"].some((key) => expectedBounds[key] !== declaredBounds[key])) {
+    throw new Error("Application refusée: l’emprise déclarée diffère de l’union des bboxes sources.");
+  }
+  const expectedSha256 = sha256(source.tiles.map((tile) => `${tile.sourceSha256}:${tile.sha256}:${tile.url}:${JSON.stringify(tile.bbox)}`).join("\n"));
+  if (source.sha256 !== expectedSha256) throw new Error("Application refusée: empreinte du manifeste différente des sources.");
+  return true;
+}
+
+function parseRetrievedAt(value) {
+  const match = typeof value === "string"
+    ? /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(?:Z|([+-])(\d{2}):(\d{2}))$/.exec(value)
+    : null;
+  if (!match) {
+    throw new Error("--retrieved-at doit être un horodatage RFC3339 avec fuseau explicite.");
+  }
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText, , offsetHourText = "0", offsetMinuteText = "0"] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const second = Number(secondText);
+  const offsetHour = Number(offsetHourText);
+  const offsetMinute = Number(offsetMinuteText);
+  const lastDay = month >= 1 && month <= 12 ? new Date(Date.UTC(year, month, 0)).getUTCDate() : 0;
+  if (!lastDay || day < 1 || day > lastDay || hour > 23 || minute > 59 || second > 59 ||
+    offsetHour > 23 || offsetMinute > 59 || Number.isNaN(Date.parse(value))) {
+    throw new Error("--retrieved-at doit être un horodatage RFC3339 valide avec fuseau explicite.");
+  }
+  return new Date(value).toISOString();
 }
 
 function mergeBounds(bounds) {
@@ -146,50 +233,108 @@ function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
 }
 
-async function sourceFromXml(args) {
+async function hashArchive(path) {
+  const before = await stat(path);
+  if (!before.isFile() || before.size <= 0 || before.size > MAX_ARCHIVE_FILE_BYTES) {
+    throw new Error(`Archive OSM absente, vide ou supérieure à la borne (${MAX_ARCHIVE_FILE_BYTES} octets): ${basename(path)}.`);
+  }
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  const after = await stat(path);
+  if (before.size !== after.size || before.mtimeMs !== after.mtimeMs || before.ino !== after.ino) {
+    throw new Error(`Archive OSM modifiée pendant le calcul de son empreinte: ${basename(path)}.`);
+  }
+  return { bytes: before.size, sha256: hash.digest("hex") };
+}
+
+export async function sourceFromXml(args) {
   if (args.inputs.length === 0) throw new Error("Au moins un --input est requis.");
-  if (!args.retrievedAt || Number.isNaN(Date.parse(args.retrievedAt))) {
-    throw new Error("--retrieved-at RFC3339 est requis pour une source XML.");
-  }
-  if (args.urls.length !== 0 && args.urls.length !== args.inputs.length) {
-    throw new Error("Le nombre de --source-url doit correspondre au nombre de --input.");
-  }
-  if (args.bboxes.length !== 0 && args.bboxes.length !== args.inputs.length) {
-    throw new Error("Le nombre de --bbox doit correspondre au nombre de --input.");
-  }
+  if (args.inputs.length > MAX_SOURCE_FILES) throw new Error(`Nombre de snapshots supérieur à la limite (${MAX_SOURCE_FILES}).`);
+  if (args.urls.length !== args.inputs.length) throw new Error("Chaque --input exige exactement un --source-url.");
+  if (args.archives.length !== args.inputs.length) throw new Error("Chaque --input exige exactement un --source-archive local.");
+  if (args.bboxes.length !== args.inputs.length) throw new Error("Chaque --input exige exactement un --bbox explicite.");
+  const retrievedAt = parseRetrievedAt(args.retrievedAt);
+  const sourceUrls = args.urls.map(validateSnapshotSourceUrl);
+  const sourceBounds = args.bboxes.map(parseBbox);
   const files = [];
   const waysById = new Map();
+  let totalBytes = 0;
+  let totalArchiveBytes = 0;
   for (let index = 0; index < args.inputs.length; index += 1) {
     const path = args.inputs[index];
+    const archivePath = args.archives[index];
+    if (basename(archivePath) !== basename(new URL(sourceUrls[index]).pathname)) {
+      throw new Error(`L’archive locale doit correspondre au nom de l’URL source: ${basename(archivePath)}.`);
+    }
+    const archive = await hashArchive(archivePath);
+    totalArchiveBytes += archive.bytes;
+    if (totalArchiveBytes > MAX_ARCHIVE_TOTAL_BYTES) throw new Error("Taille cumulée des archives OSM supérieure à la borne d’import.");
+    const inputBefore = await stat(path);
+    if (!inputBefore.isFile() || inputBefore.size <= 0 || inputBefore.size > MAX_SOURCE_FILE_BYTES) {
+      throw new Error(`Snapshot XML absent, vide ou supérieur à la borne (${MAX_SOURCE_FILE_BYTES} octets): ${basename(path)}.`);
+    }
+    totalBytes += inputBefore.size;
+    if (totalBytes > MAX_SOURCE_TOTAL_BYTES) throw new Error("Taille des snapshots OSM supérieure à la borne d’import.");
     const bytes = await readFile(path);
-    const parsedWays = parseOsmXml(bytes.toString("utf8"));
+    const inputAfter = await stat(path);
+    if (inputBefore.size !== inputAfter.size || inputBefore.mtimeMs !== inputAfter.mtimeMs || inputBefore.ino !== inputAfter.ino || bytes.byteLength !== inputBefore.size) {
+      throw new Error(`Snapshot XML modifié pendant sa lecture: ${basename(path)}.`);
+    }
+    const xml = bytes.toString("utf8");
+    if (!/^\s*(?:<\?xml[^>]*>\s*)?<osm\b/.test(xml) || !/<\/osm>\s*$/.test(xml)) {
+      throw new Error(`Snapshot XML OSM incomplet ou invalide: ${basename(path)}.`);
+    }
+    const parsedWays = parseOsmXml(xml);
+    if (parsedWays.length === 0) throw new Error(`Aucun way OSM dans le snapshot: ${basename(path)}.`);
     const tileSha256 = sha256(bytes);
     files.push({
       name: basename(path),
-      url: args.urls[index] ?? null,
-      bbox: args.bboxes[index] ? parseBbox(args.bboxes[index]) : null,
+      provider: SNAPSHOT_PROVIDER,
+      url: sourceUrls[index],
+      sourceSha256: archive.sha256,
+      sourceArchiveBytes: archive.bytes,
+      bbox: sourceBounds[index],
+      license: "ODbL-1.0",
+      attribution: "© OpenStreetMap contributors",
+      coverageStatus: "declared-bbox",
       bytes: bytes.byteLength,
       sha256: tileSha256,
     });
-    for (const way of parsedWays) if (!waysById.has(way.id)) waysById.set(way.id, way);
+    for (const way of parsedWays) {
+      const previous = waysById.get(way.id);
+      if (previous && JSON.stringify(previous) !== JSON.stringify(way)) {
+        throw new Error(`Way OSM dupliqué avec contenu divergent: ${way.id}. Fusionner les extraits localement avant l’import.`);
+      }
+      waysById.set(way.id, way);
+      if (waysById.size > MAX_SOURCE_WAYS) throw new Error(`Nombre de ways supérieur à la borne d’import (${MAX_SOURCE_WAYS}).`);
+    }
   }
-  const sourceSha256 = sha256(files.map((file, index) => `${file.sha256}:${file.url ?? index}:${JSON.stringify(file.bbox)}`).join("\n"));
+  files.sort((left, right) => left.url.localeCompare(right.url) ||
+    JSON.stringify(left.bbox).localeCompare(JSON.stringify(right.bbox)) || left.name.localeCompare(right.name));
+  const sourceSha256 = sha256(files.map((file) => `${file.sourceSha256}:${file.sha256}:${file.url}:${JSON.stringify(file.bbox)}`).join("\n"));
+  const bounds = mergeBounds(sourceBounds);
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     networkKey: PEDESTRIAN_NETWORK_KEY,
     importerVersion: PEDESTRIAN_NETWORK_IMPORTER_VERSION,
-    retrievedAt: new Date(args.retrievedAt).toISOString(),
-    endpoint: OSM_MAP_ENDPOINT,
+    retrievedAt,
+    provider: SNAPSHOT_PROVIDER,
+    endpoint: SNAPSHOT_PROVIDER_ENDPOINT,
+    license: "ODbL-1.0",
+    attribution: "© OpenStreetMap contributors",
+    coverage: { status: "declared-bbox-union", complete: null },
     sha256: sourceSha256,
     tiles: files,
-    bounds: files.every((file) => file.bbox) ? mergeBounds(files.map((file) => file.bbox)) : PILOT_BOUNDS,
+    bounds,
     ways: [...waysById.values()].sort((left, right) => left.id.localeCompare(right.id)),
   };
 }
 
 async function readSourceDocument(path) {
+  const fileStat = await stat(path);
+  if (fileStat.size > MAX_SOURCE_TOTAL_BYTES) throw new Error("Document source piéton supérieur à la borne d’import.");
   const document = JSON.parse(await readFile(path, "utf8"));
-  if (!document || document.schemaVersion !== 1 || !Array.isArray(document.ways)) {
+  if (!document || ![1, 2].includes(document.schemaVersion) || !Array.isArray(document.ways)) {
     throw new Error("Document source piéton invalide.");
   }
   return document;
@@ -203,13 +348,17 @@ export function buildGraphDocument(source) {
     sourceRetrievedAt: source.retrievedAt,
   });
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     networkKey: PEDESTRIAN_NETWORK_KEY,
     importerVersion: PEDESTRIAN_NETWORK_IMPORTER_VERSION,
     source: {
+      provider: source.provider ?? "legacy-source-manifest",
       endpoint: source.endpoint,
       retrievedAt: source.retrievedAt,
       sha256: source.sha256,
+      license: source.license ?? null,
+      attribution: source.attribution ?? null,
+      coverage: source.coverage ?? { status: "legacy-source-bounds-only", complete: null },
       tiles: source.tiles,
     },
     bounds: source.bounds,
@@ -344,7 +493,7 @@ async function applyPedestrianNetwork(document) {
 }
 
 function showHelp() {
-  console.log("Usage: node --experimental-strip-types scripts/import-pedestrian-network.mjs --input TILE.osm [--input TILE2.osm] --source-url URL --bbox south,west,north,east --retrieved-at RFC3339 --source-output SOURCE.json --output GRAPH.json [--apply]");
+  console.log("Usage: node --experimental-strip-types scripts/import-pedestrian-network.mjs --input CLIPPED.osm --source-url https://download.geofabrik.de/...-YYMMDD.osm.pbf --source-archive LOCAL_ARCHIVE.osm.pbf --bbox south,west,north,east --retrieved-at RFC3339 --source-output SOURCE.json --output GRAPH.json [--apply]");
   console.log("       node --experimental-strip-types scripts/import-pedestrian-network.mjs --source-json SOURCE.json --output GRAPH.json [--apply]");
 }
 
@@ -361,6 +510,7 @@ async function main() {
   } else {
     throw new Error("--input ou --source-json est requis.");
   }
+  if (args.apply) assertApplicableSource(source);
   const document = buildGraphDocument(source);
   await writeFile(args.output, `${JSON.stringify(document)}\n`, "utf8");
   if (args.apply) {

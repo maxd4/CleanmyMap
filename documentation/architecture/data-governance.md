@@ -209,6 +209,61 @@ officielles des jeux liés au tableau. L'attribution visible ouvre la fiche du
 jeu et nomme Paris Data; toute réutilisation respecte la licence déclarée par
 chaque jeu, sans supposer que les jeux partagent tous la même licence.
 
+### Snapshots OpenStreetMap pour le réseau piéton et les cartes
+
+Le réseau piéton importé et le pilote cartographique Paris 5e/6e sont des
+instantanés versionnés, séparés des observations et actions CleanMyMap. Ils ne
+déclenchent aucune requête fournisseur par affichage de carte ou requête du
+planner. Le propriétaire d’import du réseau est
+`apps/web/scripts/import-pedestrian-network.mjs`; le contrat du graphe et du
+planner reste dans `apps/web/src/lib/route/`. Le pilote prédictif reste projeté
+par `apps/web/src/lib/geo/paris-heatmap-pilot.ts`.
+
+Les sources OSM sont soumises à l’ODbL 1.0, avec attribution
+`© OpenStreetMap contributors`. Les cartes montrent le lien vers la page de
+copyright OpenStreetMap; les bases ou extraits redistribués doivent respecter
+les obligations ODbL applicables. Les obligations concernant œuvres produites,
+bases dérivées et attribution sont décrites par la
+[licence OpenStreetMap](https://www.openstreetmap.org/copyright) et la
+[FAQ juridique OSMF](https://osmfoundation.org/wiki/Licence_and_Legal_FAQ).
+
+Les manifests historiques du réseau et du pilote portent des URL de l’API
+d’édition `api.openstreetmap.org/api/0.6/map`. La politique de cette API dit
+qu’elle sert à éditer, pas aux usages de lecture seule ou projets; les usages
+importants ou fréquents doivent passer par un service de téléchargement ou un
+autre fournisseur. L’import du réseau conserve les empreintes des XML lus; le
+manifest du pilote conserve seulement les deux URL et bboxes, sans checksum des
+fichiers bruts. Ces références historiques ne sont pas réutilisées pour une
+nouvelle collecte.
+
+Le chemin de mise à jour retenu est un fichier PBF daté de la région
+Île-de-France publié par le [service de téléchargement Geofabrik](https://download.geofabrik.de/europe/france/ile-de-france/),
+suivi d’une extraction locale bornée avec Osmium puis de l’import hors requête.
+Ne pas utiliser un lien `latest` mutable pour un snapshot attribué. Geofabrik
+annonce des extraits OpenStreetMap publics normalement mis à jour
+quotidiennement; son fichier Île-de-France observé le 25 décembre 2026 faisait
+environ 326 Mo. La taille varie et le pipeline n’automatise pas le téléchargement.
+La source archivée doit garder l’URL datée, la date de récupération, le SHA-256
+du PBF, les bornes, le SHA-256 du XML local importé et un état de couverture
+indiquant seulement l’union des bboxes déclarées avec complétude inconnue. La
+documentation d’[Osmium extract](https://docs.osmcode.org/osmium/latest/osmium-extract.html)
+précise que l’extraction bbox peut conserver des objets complets hors emprise;
+le bbox documente la zone sélectionnée, pas la totalité effective des objets.
+
+Le snapshot du réseau du 4 novembre 2026 et celui du pilote 5e/6e du
+1er novembre 2026 sont conservés comme données historiques ODbL. Le pilote
+cartographique n’a pas les empreintes des fichiers bruts de ses deux bboxes;
+il ne peut pas être régénéré de façon fiable depuis ses seules URL. Son
+rafraîchissement reste bloqué jusqu’à une source Geofabrik datée et empreintée,
+traitée par l’owner de projection du pilote. Cela n’empêche pas l’usage de ces
+instantanés déjà versionnés, dont les limites restent affichées et documentées.
+
+Le statut de couverture ne promet pas que tous les chemins existent ou soient
+accessibles. Le contrat du réseau conserve l’accès piéton `allowed`, `forbidden`
+ou `unknown` selon les tags disponibles et les diagnostics; aucune géométrie
+OSM ne prouve l’accessibilité physique, un droit de passage actuel ou qu’un lieu
+est nettoyable. Voir le [flux canonique de snapshots piétons](../../apps/web/src/lib/route/README.md#snapshots-osm-piétons).
+
 ### Plastic Origins — import historique suspendu (BLOCKED)
 
 Le jeu officiel [Déchets en rivière en France](https://www.data.gouv.fr/datasets/dechets-en-riviere-en-france)

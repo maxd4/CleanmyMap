@@ -31,6 +31,56 @@ pour produire une décision de planner contrainte et explicable.
   planner route sur ce graphe dirigé sans appel OSM/FOSSGIS ; un point ou une
   restriction non prouvés restent exclus et sont conservés dans les
   diagnostics d’import.
+
+### Snapshots OSM piétons
+
+Le propriétaire de préparation reste `scripts/import-pedestrian-network.mjs`.
+Il ne fait aucune requête réseau : il transforme des fichiers XML `.osm` locaux
+en source normalisée puis en graphe versionné. Depuis `pedestrian-network-v3`,
+une nouvelle source exige un fichier PBF Geofabrik daté (pas l’URL mutable
+`latest`), son SHA-256, l’heure de récupération RFC 3339, et une bbox explicite
+par fichier. Chaque XML et le lot sont bornés en taille et en nombre de ways ;
+les bboxes invalides, les ways dupliqués dont le contenu diverge et les sources
+qui ne sont pas Geofabrik sont rejetés. La fusion d’extraits doit donc être
+faite localement et ses doublons résolus avant l’import.
+
+L’API principale `api.openstreetmap.org/api/0.6/map` sert à l’édition et n’est
+pas une source de lecture en masse. Le snapshot Panthéon/Jardin des Plantes
+daté du 4 novembre 2026 et l’entrée historique du pilote 5e/6e gardent leurs
+URL et empreintes d’origine comme provenance, mais ne doivent plus être
+rafraîchis par ce service. `--apply` refuse l’ancien manifeste de réseau ; un
+recalcul local historique reste possible sans publier de version active.
+
+Pour une mise à jour, récupérer manuellement un fichier daté public de la
+région Île-de-France sur [Geofabrik](https://download.geofabrik.de/europe/france/ile-de-france/),
+le garder localement et extraire la bbox avec Osmium, par exemple
+`osmium extract --bbox 2.338,48.838,2.365,48.851 --strategy=complete_ways -o clipped.osm ile-de-france-YYMMDD.osm.pbf`.
+`osmium extract` conserve les
+ways complets et peut donc inclure des nœuds hors bbox ; le graphe retient
+seulement ses segments dans l’emprise déclarée. Fournir l’URL datée et le
+chemin local de l’archive via `--source-archive`; l’importeur calcule et
+vérifie lui-même son empreinte, puis enregistre aussi celle du XML extrait.
+Fournir la date de récupération et la bbox dans l’ordre sud, ouest, nord, est.
+Ne pas traiter la taille ni le
+contenu de l’extrait régional comme une garantie de complétude du réseau.
+
+La provenance générée garde fournisseur, URL versionnée, licence ODbL 1.0,
+attribution `© OpenStreetMap contributors`, date, bbox, empreinte de l’archive,
+empreinte des XML réellement importés et statut `declared-bbox-union` avec
+complétude inconnue. L’activation Supabase demeure une étape explicite
+`--apply`, idempotente sur la version source. Les tags d’accès piéton restent
+ceux de la source : accès explicite interdit ou inconnu n’est pas transformé en
+accès autorisé. Une arête du graphe signifie seulement que les tags OSM
+permettent le routage piéton selon le contrat courant ; elle ne prouve ni
+accessibilité PMR, ni accès légal constaté sur place, ni trottoir nettoyable.
+
+Les cartes affichent l’attribution OpenStreetMap liée à sa page de droit
+d’auteur. Les exports de données et bases dérivées distribués suivent l’ODbL ;
+pour une œuvre cartographique produite, appliquer les obligations d’attribution
+et de mise à disposition indiquées par la [FAQ juridique OSMF](https://osmfoundation.org/wiki/Licence_and_Legal_FAQ).
+Le réseau stocké ne devient pas une observation, une action ou une preuve
+d’impact CleanMyMap.
+
 - La lecture serveur du graphe actif utilise `get_active_pedestrian_network_page`
   par pages de 900 lignes avec une ligne sentinelle, un ordre `edge_key` stable
   et une identité de version contrôlée entre pages. Une page incomplète, une

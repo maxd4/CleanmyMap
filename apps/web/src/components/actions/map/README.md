@@ -124,6 +124,19 @@ planner n'est déclenchée par l'ouverture de la carte. Les observations et le
 calque Plastic Origins restent indépendants ; `neutral` et `mild` ne sont pas
 des modes UI publics.
 
+L’attribution cartographique OpenStreetMap reste visible via le contrôle de
+crédits Leaflet et renvoie à la page qui explique l’ODbL. Le snapshot du réseau
+conserve les empreintes des XML importés. Celui du pilote 5e/6e date du
+1er novembre 2026, mais ne conserve pas les empreintes de ses deux fichiers
+bruts; il reste affichable comme snapshot historique et ne peut pas être
+régénéré de façon fiable depuis ses seules URL de l’API d’édition. Ces URLs ne
+sont pas une consigne de rafraîchissement. Les nouveaux snapshots du réseau
+passent par le flux local Geofabrik décrit dans le
+[contrat route](../../lib/route/README.md#snapshots-osm-piétons). Le snapshot
+de prédiction reste un prior cartographique, sans preuve de présence actuelle,
+d’accessibilité ou de nettoyabilité; son renouvellement exige une source datée
+empreintée et une projection validée par l’owner du pilote.
+
 ## Validation
 
 Conserver les tests auprès de la capacité qu'ils vérifient. Pour un changement
