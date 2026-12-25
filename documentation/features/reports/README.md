@@ -28,10 +28,14 @@ au runtime et à ses tests, pas à une copie documentaire.
   allowlistée versionnée ; le payload PDF et ses lignes libres ne sont pas
   sérialisés. L'export est `no-store`, limité en taille avec refus sans
   troncature, et ne consomme ni quota PDF ni historique de génération.
-- Dans Reports, `Exporter pour une IA` est l'action principale et `Générer le
-  PDF` reste disponible en alternative. Les deux points d'entrée IA partagent
-  le même popover de confirmation; l'export reprend la configuration active
-  dans Reports et ne dépend pas du quota PDF.
+- Dans Reports, les boutons `Générer le rapport PDF` et `Générer les consignes
+  IA` restent côte à côte. Le bouton PDF est temporairement verrouillé dans
+  l'interface et n'appelle aucune génération; routes et renderer restent dans
+  le code. Le bouton IA ouvre la confirmation de l'export Markdown existant.
+  Les deux confirmations montrent la même page type synthétique statique et une
+  estimation indicative; le Markdown estime le PDF associé. Le rate limit API
+  de 5 demandes par 60 secondes reste distinct du quota PDF d'un export
+  détaillé par personne et par jour civil `Europe/Paris`.
 - [`ai-markdown-export.md`](./ai-markdown-export.md) documente le contrat
   `CURRENT` du fichier et le pipeline éditorial IA encore `PLAN`.
 - Le Markdown fournit la configuration, les rubriques réellement disponibles,

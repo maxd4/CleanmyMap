@@ -150,6 +150,7 @@ export function buildReportsPublicSummaryContent(
 export function buildReportsGenerationContent({
   generationData,
   dailyExportAvailability,
+  locale = "fr",
   singleAction,
   singleActionError,
   resumeConfig,
@@ -157,6 +158,7 @@ export function buildReportsGenerationContent({
 }: {
   generationData: ReportsGenerationData | null;
   dailyExportAvailability: ReportExportAvailability;
+  locale?: Locale;
   singleAction?: Pick<SingleActionReportPageContext, "actionId" | "scopeLabel" | "contract"> | null;
   singleActionError?: SingleActionReportPageError | null;
   resumeConfig?: ReportGenerationResumeConfig | null;
@@ -203,6 +205,7 @@ export function buildReportsGenerationContent({
       actionMediaReadyCountByActionId={generationData.actionMediaReadyCountByActionId}
       actionMediaAvailability={generationData.actionMediaAvailability}
       dailyExportAvailability={dailyExportAvailability}
+      locale={locale}
       resumeConfig={resumeConfig ?? undefined}
       resumeStatus={resumeStatus ?? undefined}
       singleAction={singleAction ?? undefined}

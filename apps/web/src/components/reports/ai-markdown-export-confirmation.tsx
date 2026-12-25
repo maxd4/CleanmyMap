@@ -1,9 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CmmButton } from "@/components/ui/cmm-button";
 import { CmmPopover } from "@/components/ui/cmm-popover";
+import { useOptionalSiteLocale } from "@/components/ui/site-preferences-provider";
+import { prepareReportWindow } from "@/lib/pdf-export/browser-report";
+import { REPORT_API_RATE_LIMIT } from "@/lib/reports/report-export-quota-contract";
 import type { ReportGenerationRequest } from "@/lib/reports/report-generation-request";
+import type { Locale } from "@/lib/ui/preferences";
+import { ReportsExportConfirmationDetails } from "./reports-export-confirmation-details";
 
 type ExportState = "idle" | "pending" | "success" | "error";
 
@@ -14,6 +19,8 @@ export type AiMarkdownExportConfirmationProps = {
   disabled?: boolean;
   tone?: "primary" | "secondary";
   className?: string;
+  locale?: Locale;
+  estimatedPageCount?: number;
 };
 
 function getDownloadFilename(response: Response, fallback: string): string {
@@ -22,7 +29,7 @@ function getDownloadFilename(response: Response, fallback: string): string {
   return filename ?? fallback;
 }
 
-async function downloadMarkdown(request: ReportGenerationRequest, fallbackFilename: string): Promise<void> {
+async function requestMarkdown(request: ReportGenerationRequest, fallbackFilename: string, isFrench: boolean): Promise<{ blob: Blob; filename: string }> {
   const response = await fetch("/api/reports/ai-export", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -30,18 +37,15 @@ async function downloadMarkdown(request: ReportGenerationRequest, fallbackFilena
   });
   if (!response.ok) {
     throw new Error(response.status === 413
-      ? "Le fichier dépasse la taille maximale et n’a pas été tronqué."
+      ? isFrench ? "Le fichier dépasse la taille maximale et n’a pas été tronqué." : "The file exceeds the maximum size and was not truncated."
       : response.status === 429
-        ? "Trop de demandes. Réessayez dans un instant."
-        : "L’export Markdown n’a pas pu être généré. Vérifiez les données et réessayez.");
+        ? isFrench ? "Trop de demandes. Réessayez dans un instant." : "Too many requests. Try again shortly."
+        : isFrench ? "L’export Markdown n’a pas pu être généré. Vérifiez les données et réessayez." : "The Markdown export could not be generated. Check the data and try again.");
   }
-  const markdown = await response.blob();
-  const url = URL.createObjectURL(markdown);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = getDownloadFilename(response, fallbackFilename);
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  return {
+    blob: await response.blob(),
+    filename: getDownloadFilename(response, fallbackFilename),
+  };
 }
 
 export function AiMarkdownExportConfirmation({
@@ -51,7 +55,12 @@ export function AiMarkdownExportConfirmation({
   disabled = false,
   tone = "secondary",
   className,
+  locale,
+  estimatedPageCount,
 }: AiMarkdownExportConfirmationProps) {
+  const contextLocale = useOptionalSiteLocale();
+  const currentLocale = locale ?? contextLocale;
+  const isFrench = currentLocale === "fr";
   const scopeKey = request.input.type === "single_action"
     ? request.input.actionId
     : request.input.type === "organization"
@@ -61,27 +70,67 @@ export function AiMarkdownExportConfirmation({
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ExportState>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [deliveryNotice, setDeliveryNotice] = useState<string | null>(null);
+  const [download, setDownload] = useState<{ url: string; filename: string } | null>(null);
+
+  useEffect(() => {
+    if (!download) return;
+    const url = download.url;
+    return () => {
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    };
+  }, [download]);
 
   function onOpenChange(nextOpen: boolean): void {
     setOpen(nextOpen);
     if (nextOpen) {
       setState("idle");
       setError(null);
+      setDeliveryNotice(null);
+      setDownload(null);
     }
   }
 
   async function confirmDownload(): Promise<void> {
     setState("pending");
     setError(null);
+    setDeliveryNotice(null);
+    const mobileDownload = window.matchMedia("(max-width: 767px)").matches;
+    const reportWindow = mobileDownload ? null : prepareReportWindow();
     try {
-      await downloadMarkdown(request, fallbackFilename);
+      const result = await requestMarkdown(request, fallbackFilename, isFrench);
+      const url = URL.createObjectURL(result.blob);
+      setDownload({ url, filename: result.filename });
+      if (mobileDownload) {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = result.filename;
+        link.click();
+        setDeliveryNotice(isFrench
+          ? "Le téléchargement a été lancé. Le bouton de téléchargement reste disponible ci-dessous."
+          : "The download was started. The download button remains available below.");
+      } else if (reportWindow) {
+        reportWindow.location.replace(url);
+        setDeliveryNotice(isFrench
+          ? "Le document est ouvert dans un nouvel onglet. Vous pouvez aussi le télécharger ci-dessous."
+          : "The document is open in a new tab. You can also download it below.");
+      } else {
+        setDeliveryNotice(isFrench
+          ? "Le navigateur a bloqué le nouvel onglet. Utilisez le bouton de téléchargement ci-dessous."
+          : "The browser blocked the new tab. Use the download button below.");
+      }
       setState("success");
     } catch (caught) {
+      reportWindow?.close();
       setError(caught instanceof TypeError
-        ? "Erreur réseau : l’export n’a pas pu être téléchargé. Vérifiez votre connexion puis réessayez."
+        ? isFrench
+          ? "Erreur réseau : l’export n’a pas pu être téléchargé. Vérifiez votre connexion puis réessayez."
+          : "Network error: the export could not be downloaded. Check your connection and try again."
         : caught instanceof Error
           ? caught.message
-          : "Erreur réseau : l’export n’a pas pu être téléchargé.");
+          : isFrench
+            ? "Erreur réseau : l’export n’a pas pu être téléchargé."
+            : "Network error: the export could not be downloaded.");
       setState("error");
     }
   }
@@ -90,18 +139,20 @@ export function AiMarkdownExportConfirmation({
     setOpen(false);
     setState("idle");
     setError(null);
+    setDeliveryNotice(null);
+    setDownload(null);
   }
 
   return (
     <CmmPopover
       id={popoverId}
-      ariaLabel="Confirmation de téléchargement pour export IA"
+      ariaLabel={isFrench ? "Confirmation du fichier de consignes IA" : "AI instructions file confirmation"}
       ariaLabelledBy={`${popoverId}-title`}
       open={open}
       onOpenChange={onOpenChange}
       panelAlignment="start"
-      wrapperClassName="max-w-full"
-      panelClassName="w-[min(28rem,calc(100vw-1rem))] rounded-2xl border border-slate-300 bg-white p-4 text-slate-950 shadow-xl sm:p-5"
+      wrapperClassName="min-w-0 max-w-full"
+      panelClassName="max-h-[calc(100dvh-1rem)] w-[min(28rem,calc(100vw-1rem))] overflow-y-auto rounded-2xl border border-slate-300 bg-white p-4 text-slate-950 shadow-xl sm:p-5"
       renderTrigger={(triggerProps) => (
         <CmmButton asChild tone={tone} variant="pill" className={className} disabled={disabled}>
           <button {...triggerProps}>{triggerLabel}</button>
@@ -109,19 +160,37 @@ export function AiMarkdownExportConfirmation({
       )}
     >
       <section className="space-y-3">
-        <h3 id={`${popoverId}-title`} className="text-base font-semibold">Confirmer l’export IA</h3>
+        <h3 id={`${popoverId}-title`} className="text-base font-semibold">{isFrench ? "Générer les consignes IA" : "Generate AI instructions"}</h3>
         <p className="cmm-text-body cmm-text-primary">
-          Le fichier Markdown sera téléchargé sur cet appareil. CleanMyMap ne l’envoie pas à un service IA; si vous le transmettez ensuite à un service externe, celui-ci recevra les données du fichier selon ses propres conditions.
+          {isFrench
+          ? "Cette action exporte uniquement le fichier Markdown. Aucun modèle d’IA n’est appelé."
+            : "This action exports only the Markdown file. No AI model is called."}
         </p>
-        {state === "pending" ? <p className="text-sm" role="status" aria-live="polite">Préparation du téléchargement…</p> : null}
-        {state === "success" ? <p className="text-sm text-green-800" role="status" aria-live="polite">Téléchargement confirmé.</p> : null}
+        {estimatedPageCount !== undefined ? (
+          <ReportsExportConfirmationDetails
+            locale={currentLocale}
+            estimatedPageCount={estimatedPageCount}
+            isMarkdown
+            quotaSummary={isFrench
+              ? `limite serveur de ${REPORT_API_RATE_LIMIT.limit} demandes par ${REPORT_API_RATE_LIMIT.windowSeconds} secondes; aucun quota journalier PDF.`
+              : `server limit of ${REPORT_API_RATE_LIMIT.limit} requests per ${REPORT_API_RATE_LIMIT.windowSeconds} seconds; no daily PDF quota.`}
+          />
+        ) : null}
+        {state === "pending" ? <p className="text-sm" role="status" aria-live="polite">{isFrench ? "Préparation du téléchargement…" : "Preparing the download…"}</p> : null}
+        {state === "success" ? <p className="text-sm text-green-800" role="status" aria-live="polite">{isFrench ? "Fichier prêt." : "File ready."}</p> : null}
+        {deliveryNotice ? <p className="text-sm text-slate-700" role="status">{deliveryNotice}</p> : null}
         {error ? <p className="text-sm text-red-800" role="alert">{error}</p> : null}
-        <div className="flex flex-wrap justify-end gap-2 pt-1">
+        {download ? (
+          <CmmButton asChild tone="secondary" variant="pill" className="min-h-11 w-full">
+            <a href={download.url} download={download.filename}>{isFrench ? "Télécharger le fichier Markdown" : "Download the Markdown file"}</a>
+          </CmmButton>
+        ) : null}
+        <div className="grid grid-cols-2 gap-2 pt-1">
           <CmmButton onClick={cancel} disabled={state === "pending"} tone="secondary" variant="pill" className="min-h-11">
-            Annuler
+            {isFrench ? "Retour" : "Back"}
           </CmmButton>
           <CmmButton onClick={() => void confirmDownload()} disabled={state === "pending" || state === "success"} loading={state === "pending"} tone="primary" variant="pill" className="min-h-11">
-            Confirmer le téléchargement
+            {isFrench ? "Générer" : "Generate"}
           </CmmButton>
         </div>
       </section>

@@ -17,6 +17,7 @@ import type { ReportsWebDocumentProps } from "@/components/reports/web-document/
 export type { ReportsWebDocumentProps } from "@/components/reports/web-document/reports-web-document.types";
 
 export function ReportsWebDocument(props: ReportsWebDocumentProps) {
+  const locale = props.locale ?? "fr";
   const previewRef = useRef<HTMLDivElement>(null);
   const config = useReportsWebDocumentConfig(props);
   const exportController = useReportsWebDocumentExport(config);
@@ -25,6 +26,7 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
   const aiExportFallbackFilename = aiExportRequest.input.type === "single_action"
     ? `cleanmymap-action-${aiExportRequest.input.actionId}-rapport-ia.md`
     : "cleanmymap-multi-action-rapport-ia.md";
+  const estimatedPageCount = Math.max(1, config.pdfData.chapters.length + 1);
   const {
     model,
     report,
@@ -108,17 +110,13 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
           />
 
           <ReportsWebDocumentDelivery
-            state={exportController.state}
-            message={exportController.message}
-            pendingLabel={exportController.copy.pendingLabel}
-            isDisabled={exportController.isDisabled}
-            exportStatus={exportController.exportStatus}
             historyWarning={historyWarning}
             dailyExportAvailability={exportController.dailyExportAvailability}
             aiExportRequest={aiExportRequest}
             aiExportFallbackFilename={aiExportFallbackFilename}
             isAiExportDisabled={config.model.isLoading || config.model.hasError || !config.periodSelectionValid || config.scopeNeedsNewSelection}
-            onGenerate={exportController.handleGenerate}
+            locale={locale}
+            estimatedPageCount={estimatedPageCount}
           />
           </CmmCard>
         </section>

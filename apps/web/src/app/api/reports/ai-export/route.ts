@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { requireAuthenticatedAccess } from "@/lib/authz";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
 import { buildAiMarkdownExport, MAX_AI_MARKDOWN_EXPORT_BYTES } from "@/lib/reports/ai-markdown-export";
+import { REPORT_API_RATE_LIMIT } from "@/lib/reports/report-export-quota-contract";
 import { createServerRateLimitResponse, verifyRateLimit } from "@/lib/rate-limit/server";
 import {
   parseReportGenerationRequest,
@@ -25,7 +26,10 @@ export async function POST(request: Request): Promise<Response> {
     return response;
   }
 
-  const rateLimit = await verifyRateLimit(request, { limit: 5, window: 60 });
+  const rateLimit = await verifyRateLimit(request, {
+    limit: REPORT_API_RATE_LIMIT.limit,
+    window: REPORT_API_RATE_LIMIT.windowSeconds,
+  });
   const rateLimitResponse = createServerRateLimitResponse(
     rateLimit.allowed,
     rateLimit.retryAfter,

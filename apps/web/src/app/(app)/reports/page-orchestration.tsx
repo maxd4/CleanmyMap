@@ -100,7 +100,7 @@ export async function renderReportsAuthenticatedTab(params: {
     const generationContext = await resolveReportsGenerationContext({ requestedActionId: params.actionId?.trim() || null, resumeId: params.resumeId?.trim() || null, userId: params.userId });
     const { generationData, resumeContext, dailyExportAvailability } = await loadReportsGenerationPage({ userId: params.userId, context: generationContext });
     const activeSingleAction = resumeContext.config?.scope?.kind === "single_action" ? resumeContext.singleAction : generationContext.singleAction;
-    const generationContent = buildReportsGenerationContent({ generationData, dailyExportAvailability, singleAction: activeSingleAction, singleActionError: generationContext.singleActionError, resumeConfig: resumeContext.config, resumeStatus: resumeContext.status as ReportsResumeStatus });
+    const generationContent = buildReportsGenerationContent({ generationData, dailyExportAvailability, locale: params.locale, singleAction: activeSingleAction, singleActionError: generationContext.singleActionError, resumeConfig: resumeContext.config, resumeStatus: resumeContext.status as ReportsResumeStatus });
     const filesOpen = params.files === "1" || params.section === "files";
     const libraryOpen = params.library === "1" || params.section === "library";
     const filesContent = filesOpen ? await loadReportsFilesPage(params.userId).then((result) => <ReportsFiles initialPage={result.page} initialAvailability={result.availability} />) : null;

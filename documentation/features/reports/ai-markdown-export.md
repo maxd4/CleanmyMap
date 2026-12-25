@@ -38,6 +38,22 @@ modules et thèmes via les contrats existants et résout lui-même les actions
 admissibles et leurs données. Les chiffres ou snapshots fournis par le client
 ne sont pas des sources.
 
+Dans `/reports`, « Générer les consignes IA » ouvre cette confirmation et le
+bouton « Générer » appelle uniquement `POST /api/reports/ai-export`; aucun
+modèle n'est appelé. Sur écran large, le Markdown s'ouvre dans un nouvel onglet
+et reste téléchargeable par un lien visible. Sur écran étroit, le téléchargement
+est déclenché avec le nom renvoyé par la route, et le même lien reste disponible
+en secours. Le bouton « Générer le rapport PDF » est temporairement verrouillé
+dans cette interface; son bouton « Générer » est désactivé. Les routes et le
+renderer PDF restent présents dans le code pour les autres parcours.
+
+Les deux confirmations affichent la même page type synthétique, statique et
+partagée, sans contenu utilisateur. L'estimation du PDF associé correspond au
+nombre de chapitres retenus plus une page d'ouverture; elle reste indicative,
+car les tableaux et le flux HTML peuvent changer la pagination réelle. Le
+Markdown n'a pas de pagination intrinsèque : le nombre affiché pour ce fichier
+est uniquement celui estimé pour son PDF associé.
+
 ## Structure Markdown effective
 
 Le document contient, dans l'ordre :
@@ -70,9 +86,12 @@ identifiants personnels et médias du payload PDF ne sont jamais sérialisés.
 
 ## Confidentialité et intégrité
 
-La route authentifie la demande, applique le rate limit, valide l'admissibilité,
-renvoie `private, no-store`, limite le fichier à 1 MiB et refuse tout dépassement
-sans troncature. Le Markdown allowlisté exclut les notes libres, listes d'appel,
+La route authentifie la demande, applique la limite API commune de 5 demandes
+par fenêtre de 60 secondes définie dans
+`report-export-quota-contract.ts`, valide l'admissibilité, renvoie
+`private, no-store`, limite le fichier à 1 MiB et refuse tout dépassement sans
+troncature. Cette limite serveur est distincte du quota PDF quotidien et
+l'export Markdown ne consomme pas ce quota. Le Markdown allowlisté exclut les notes libres, listes d'appel,
 médias privés, identifiants Clerk et données d'administration. Le nom du
 fichier mono-action contient l'identifiant stable requis pour le téléchargement,
 mais le contenu du rapport ne publie pas cet identifiant direct ; le nom

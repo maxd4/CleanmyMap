@@ -66,10 +66,19 @@ ne revendiquent aucune compensation.
 - `POST /api/reports/ai-export` sert les configurations `single_action` et
   `multi_action` avec le même contrat strict, la même sélection canonique et
   les mêmes builders que la génération de rapport. Il produit un unique
-  Markdown téléchargeable, sans renderer PDF, quota, historique ni appel IA.
-  `Exporter pour une IA` ouvre un popover de confirmation; `Générer le PDF`
-  reste l'alternative native inchangée. Le téléchargement Markdown reprend la
-  configuration courante et reste disponible après consommation du quota PDF.
+  Markdown téléchargeable, sans renderer PDF, quota quotidien PDF, historique
+  ni appel IA. `Générer les consignes IA` ouvre un popover de confirmation et
+  le bouton `Générer` appelle uniquement cet endpoint. Sur ordinateur le fichier
+  s'ouvre dans un nouvel onglet avec un lien de téléchargement de secours; sur
+  téléphone le téléchargement utilise le nom fourni par la route. Le limit API
+  de 5 demandes par 60 secondes reste appliqué.
+  `Générer le rapport PDF` est temporairement verrouillé dans l'interface :
+  il ouvre une information, mais son action `Générer` est désactivée et aucune
+  génération n'est lancée. Routes et renderer restent dans le code.
+  Les deux fenêtres affichent une page type synthétique identique pour tous et
+  une estimation indicative du nombre de pages; pour Markdown, elle concerne
+  le PDF associé. Le téléchargement Markdown reprend la configuration courante
+  et reste disponible après consommation du quota PDF.
   `/actions/history` expose aussi son export IA confirmé et le bouton PDF sous
   la même admissibilité mono-action. La projection exclut
   les lignes libres et les identifiants directs. Son JSON v2 porte une

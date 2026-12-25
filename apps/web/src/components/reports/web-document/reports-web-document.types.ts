@@ -4,6 +4,7 @@ import type { CommunityEventItem } from "@/lib/community/http";
 import type { CommunityEventsAvailability } from "@/lib/reports/data-availability";
 import type { ReportExportAvailability } from "@/lib/reports/report-export-quota-contract";
 import type { ReportGenerationResumeConfig } from "@/lib/reports/report-generation-resume";
+import type { Locale } from "@/lib/ui/preferences";
 
 export type ReportsResumeStatus = "not_found" | "invalid" | "unavailable" | "action_unavailable";
 
@@ -18,5 +19,6 @@ export type ReportsWebDocumentProps = {
   actionMediaAvailability?: "available" | "unavailable";
   resumeConfig?: ReportGenerationResumeConfig;
   resumeStatus?: ReportsResumeStatus;
+  locale?: Locale;
   singleAction?: { actionId: string; scopeLabel: string };
 };

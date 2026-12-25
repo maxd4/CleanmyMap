@@ -9,6 +9,7 @@ import {
 import { listAccessibleOrganizationReportHistory } from "@/lib/reports/organization-report-history-access";
 import { OrganizationServiceError } from "@/lib/organizations/service";
 import { createServerRateLimitResponse, verifyRateLimit } from "@/lib/rate-limit/server";
+import { REPORT_API_RATE_LIMIT } from "@/lib/reports/report-export-quota-contract";
 import { withPrivateNoStore } from "./route-cache";
 import { generateReportGeneration } from "./route.generation";
 
@@ -78,7 +79,10 @@ export async function POST(request: Request) {
     return withPrivateNoStore(unauthorizedJsonResponse({ hint: access.error }));
   }
 
-  const rateLimit = await verifyRateLimit(request, { limit: 5, window: 60 });
+  const rateLimit = await verifyRateLimit(request, {
+    limit: REPORT_API_RATE_LIMIT.limit,
+    window: REPORT_API_RATE_LIMIT.windowSeconds,
+  });
   const rateLimitResponse = createServerRateLimitResponse(
     rateLimit.allowed,
     rateLimit.retryAfter,
