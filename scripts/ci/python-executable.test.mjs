@@ -85,6 +85,7 @@ test("all Windows interpreters below the maintenance minimum are rejected in can
     ["python.exe", "-c"], ["python", "-c"], ["py", "-3"], ["python3", "-c"],
   ]);
   assert.equal(calls.every(({ options }) => options.shell === false && options.cwd === "C:\\repo"), true);
+  assert.equal(calls.every(({ args }) => args.at(-2) === "-c"), true);
 });
 
 test("unsupported interpreters are rejected and a later compatible candidate may win", () => {
