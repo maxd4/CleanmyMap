@@ -92,11 +92,19 @@ describe("SpogomiEventPathChooser", () => {
     expect(markup).toContain("#quiz");
     expect(markup).toContain("#registration");
     expect(markup).toContain("Candidature collective");
-    expect(markup).toContain("décision relève de l’organisation");
-    expect(markup).toContain("Le quiz vérifie les connaissances du règlement");
+    expect(markup).toContain("Parcours collectif distinct du quiz réglementaire");
+    expect(markup).toContain("Règlement de la division");
     expect(markup).toContain("Devenir arbitre");
     expect(markup.match(/data-cmm-card-tone=/g)).toHaveLength(1);
     expect(markup).not.toContain("Votre prochaine étape");
+  });
+
+  it("keeps the team admission conditions concise and distinct from the regulatory quiz", () => {
+    const markup = renderChooser(upcomingJourney, { teamSelectionEnabled: true });
+
+    expect(markup).toContain("Trois membres · questionnaire · défi privé");
+    expect(markup).toContain("inscription après sélection");
+    expect(markup).toContain("Règlement de la division");
   });
 
   it("removes the quiz during the competition and keeps presence regularization", () => {
