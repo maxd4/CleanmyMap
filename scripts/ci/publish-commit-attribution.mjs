@@ -266,14 +266,17 @@ export function recoverPostCommitAttribution({ repositoryRoot = process.cwd(), r
   const tree = run(["rev-parse", `${commitSha}^{tree}`]);
   if (tree.status !== 0) return commitSha;
   if (parentShas.length === 1 && actualFiles.length) {
-    const intentsRoot = path.join(attributionRegistry(repositoryRoot), "intents");
-    let intentNames = [];
-    try { intentNames = fs.readdirSync(intentsRoot).filter((name) => /^[0-9a-f-]{36}\.json$/i.test(name)); }
-    catch (error) { if (error?.code !== "ENOENT") throw error; }
     const message = run(["show", "-s", "--format=%B", commitSha]);
     if (message.status !== 0) throw new Error("PUBLISH_ATTRIBUTION_UNVERIFIED: cannot inspect commit message during post-commit recovery.");
     const trailers = [...message.stdout.matchAll(/^CleanMyMap-Attribution-Intent: ([0-9a-f-]{36})\s*$/gim)].map((match) => match[1]);
-    const intentIds = trailers.length === 1 ? trailers : intentNames.map((name) => name.slice(0, -5));
+    let intentIds = trailers.length === 1 ? trailers : null;
+    if (intentIds === null) {
+      const intentsRoot = path.join(attributionRegistry(repositoryRoot), "intents");
+      let intentNames = [];
+      try { intentNames = fs.readdirSync(intentsRoot).filter((name) => /^[0-9a-f-]{36}\.json$/i.test(name)); }
+      catch (error) { if (error?.code !== "ENOENT") throw error; }
+      intentIds = intentNames.map((name) => name.slice(0, -5));
+    }
     const candidates = intentIds.map((intentId) => readCommitAttributionIntent({ repositoryRoot, intentId })).filter((intent) => intent
       && intent.parentShas?.length === parentShas.length && JSON.stringify(intent.parentShas) === JSON.stringify(parentShas)
       && intent.treeSha === tree.stdout.trim().toLowerCase() && JSON.stringify(intent.files) === JSON.stringify(actualFiles)
