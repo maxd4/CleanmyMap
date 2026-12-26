@@ -26,13 +26,16 @@ describe("PersonalAiCacheResults hybrid model", () => {
     }
     expect(container.querySelector('a[href="https://arxiv.org/html/2611.20873v1"]')).not.toBeNull();
     expect(container.textContent).toContain("PUE appliqué une fois");
+    const defaultView = container.cloneNode(true) as HTMLDivElement;
+    defaultView.querySelectorAll("details").forEach(details => details.remove());
+    expect(defaultView.textContent).not.toMatch(/proxy|snapshot|provenance|hypothèse GQA/iu);
   });
 
   it("keeps unknown architectures non-calculable", async () => {
     await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
       split: { processed: 100, read: 0, output: 20 }, requests: 1, model: "unlisted/private-model",
     }] }} provenance="CSV" />));
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Résultat NA");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Estimation indisponible");
   });
 
   it("qualifies exact input and output lengths per request in the hybrid result", async () => {
@@ -40,17 +43,17 @@ describe("PersonalAiCacheResults hybrid model", () => {
       split: { processed: 100, read: 20, output: 10 }, requests: 1, model: "meta-llama/llama-3.1-70b-instruct",
       requestContextTokens: [120], requestOutputTokens: [10],
     }] }} provenance="JSONL" />));
-    expect(container.textContent).toContain("contexte et sortie observés par requête");
+    expect(container.textContent).toContain("contexte et sortie mesurés pour chaque requête");
   });
 
   it("requires consent and keeps EcoLogits warning and text-only qualifications visible", async () => {
     await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
       split: { processed: 100, read: 50, output: 20 }, requests: 1, model: "openai/gpt-5.4",
     }] }} provenance="API" />));
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Résultat NA");
-    expect(container.textContent).toContain("Consentement explicite requis");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Estimation indisponible");
+    expect(container.textContent).toContain("Votre accord est requis");
     const hypothesis = [...container.querySelectorAll('input[type="checkbox"]')]
-      .find(input => input.parentElement?.textContent?.includes("simulation hypothétique")) as HTMLInputElement;
+      .find(input => input.parentElement?.textContent?.includes("Utiliser un modèle de référence pour cette estimation")) as HTMLInputElement;
     expect(hypothesis).toBeDefined();
     await act(async () => { hypothesis.click(); });
     expect(container.textContent).toContain("simulation limitée au texte qualifié");
@@ -63,16 +66,16 @@ describe("PersonalAiCacheResults hybrid model", () => {
     await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups: [{
       split: { processed: 100, read: 50, output: 20 }, requests: null, model: "meta-llama/llama-3.1-70b-instruct",
     }] }} provenance="ccusage" />));
-    expect(container.textContent).toContain("Sans nombre de requêtes ni hypothèse agentique explicite, l’agrégat reste NA");
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("choisissez explicitement l’hypothèse agentique");
+    expect(container.textContent).toContain("Sans nombre de requêtes ni scénario choisi, cette estimation reste indisponible");
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("choisissez un scénario pour estimer les requêtes");
     const checkbox = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
     await act(async () => { checkbox.click(); });
-    expect(container.textContent).toContain("Remplissage hypothétique de la fenêtre effective");
+    expect(container.textContent).toContain("Part de la fenêtre de contexte utilisée");
     expect(container.textContent).toContain("25%");
     expect(container.textContent).toContain("50%");
     expect(container.textContent).toContain("90%");
     expect(container.textContent).toContain("Batch supposé");
-    expect(container.textContent).toContain("nombre de requêtes hypothétique");
+    expect(container.textContent).toContain("nombre de requêtes estimé");
     expect(container.textContent).toContain("Précision KV");
     expect(container.textContent).toContain("PUE du site");
     const sensitivity = [...container.querySelectorAll("button")].find(button => button.textContent?.includes("Sensibilités du scénario"));
@@ -86,7 +89,7 @@ describe("PersonalAiCacheResults hybrid model", () => {
     await act(async () => root.render(<PersonalAiCacheResults isFrench input={{ groups }} provenance="ccusage" />));
     const hypothesis = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
     await act(async () => { hypothesis.click(); });
-    const fill = [...container.querySelectorAll("select")].find(select => select.parentElement?.textContent?.includes("Remplissage hypothétique")) as HTMLSelectElement;
+    const fill = [...container.querySelectorAll("select")].find(select => select.parentElement?.textContent?.includes("Part de la fenêtre de contexte utilisée")) as HTMLSelectElement;
     await act(async () => { fill.value = "0.9"; fill.dispatchEvent(new Event("change", { bubbles: true })); });
     const toggle = [...container.querySelectorAll("button")].find(button => button.textContent?.includes("Sensibilités du scénario"))!;
     await act(async () => { toggle.click(); });

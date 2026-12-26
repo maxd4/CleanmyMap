@@ -321,8 +321,8 @@ export function AiMarkdownExportConfirmation({
         </div>
         <p className="text-xs leading-5 text-slate-600">
           {isFrench
-            ? "Si une pièce est utile, le ZIP contient le brief, le manifeste et le gabarit de référence adapté; le CSV agrégé est joint lorsqu’il est autorisé. Les pages du gabarit sont imposées, mais les ajouts éventuels de l’outil externe ne sont pas estimés. Aucune carte ni photo n’est jointe sans géométrie, provenance et droits vérifiables."
-            : "When an attachment is useful, the ZIP contains the brief, manifest, and matching reference template; an authorized aggregate CSV is included when available. Template pages are fixed, but pages added by the external tool are not estimated. No map or photo is attached without verifiable geometry, provenance, and rights."}
+            ? "Si une pièce est utile, le ZIP contient le brief, le manifeste et le gabarit de référence adapté; le CSV agrégé est joint lorsqu’il est autorisé. Le nombre de pages ajoutées par l’outil externe n’est pas estimé. Aucune carte ni photo n’est jointe sans position, source et droits vérifiables."
+            : "When an attachment is useful, the ZIP contains the brief, manifest, and matching reference template; an authorized aggregate CSV is included when available. Pages added by the external tool are not estimated. No map or photo is attached without a verifiable location, source, and rights."}
         </p>
       </section>
     </CmmPopover>

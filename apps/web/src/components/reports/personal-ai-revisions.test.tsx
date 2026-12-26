@@ -19,6 +19,8 @@ describe('PersonalAiRevisions', () => {
     const button = [...container.querySelectorAll('button')].find((item) => item.textContent?.includes('Recalculer selon la méthode actuelle'))!;
     await act(async () => { button.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     await act(async () => { button.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    expect(container!.textContent).toContain("Nouvelle révision scientifique ajoutée. La version d’origine est conservée.");
+    expect(container!.querySelector('summary')?.textContent).toBe("Historique des révisions scientifiques");
     expect(container.querySelectorAll('li')).toHaveLength(1);
   });
 });

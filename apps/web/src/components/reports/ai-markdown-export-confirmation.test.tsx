@@ -106,7 +106,7 @@ describe("AiMarkdownExportConfirmation", () => {
     expect(panel?.textContent).toContain("Mes actions");
     expect(panel?.textContent).toContain("Collecte et déchets");
     expect(panel?.textContent).toContain("Cartographie décochée");
-    expect(panel?.textContent).toContain("les ajouts éventuels de l’outil externe ne sont pas estimés");
+    expect(panel?.textContent).toContain("Le nombre de pages ajoutées par l’outil externe n’est pas estimé");
     expect(panel?.className).toContain("calc(100vw-1rem)");
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -124,8 +124,8 @@ describe("AiMarkdownExportConfirmation", () => {
     const frenchText = document.querySelector<HTMLElement>('[role="dialog"]')?.textContent ?? "";
     expect(frenchText).toContain("le gabarit de référence adapté");
     expect(frenchText).toContain("le CSV agrégé est joint lorsqu’il est autorisé");
-    expect(frenchText).toContain("les ajouts éventuels de l’outil externe ne sont pas estimés");
-    expect(frenchText).toContain("Aucune carte ni photo n’est jointe sans géométrie, provenance et droits vérifiables");
+    expect(frenchText).toContain("Le nombre de pages ajoutées par l’outil externe n’est pas estimé");
+    expect(frenchText).toContain("Aucune carte ni photo n’est jointe sans position, source et droits vérifiables");
 
     act(() => {
       [...document.querySelectorAll("button")].find((button) => button.textContent === "Retour")?.click();
@@ -135,8 +135,8 @@ describe("AiMarkdownExportConfirmation", () => {
     const englishText = document.querySelector<HTMLElement>('[role="dialog"]')?.textContent ?? "";
     expect(englishText).toContain("matching reference template");
     expect(englishText).toContain("authorized aggregate CSV is included when available");
-    expect(englishText).toContain("pages added by the external tool are not estimated");
-    expect(englishText).toContain("No map or photo is attached without verifiable geometry, provenance, and rights");
+    expect(englishText).toContain("Pages added by the external tool are not estimated");
+    expect(englishText).toContain("No map or photo is attached without a verifiable location, source, and rights");
   });
 
   it("opens and closes with keyboard, restoring focus to its trigger", () => {

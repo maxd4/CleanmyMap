@@ -40,17 +40,17 @@ function buildImpactMetrics(report: ReportModel) {
   const buttsCoverage = describeReportMeasurementCoverage(butts, count);
   const triKnown = count > 0 && waste === count && butts === count && totals.kg > 0;
   return [
-    { label: "Émissions évitées (proxy)", value: formatCoveredReportValue(toFrNumber(climate.co2AvoidedKg) + " kg CO₂e", waste, count), coverage: wasteCoverage, icon: Leaf, tone: "text-emerald-700" },
-    { label: "Eau potentiellement préservée (proxy)", value: formatCoveredReportValue(toFrInt(climate.waterProtectedLiters) + " L", butts, count), coverage: buttsCoverage, icon: Droplets, tone: "text-sky-700" },
+    { label: "Émissions potentiellement évitées (estimation)", value: formatCoveredReportValue(toFrNumber(climate.co2AvoidedKg) + " kg CO₂e", waste, count), coverage: wasteCoverage, icon: Leaf, tone: "text-emerald-700" },
+    { label: "Eau potentiellement préservée (estimation)", value: formatCoveredReportValue(toFrInt(climate.waterProtectedLiters) + " L", butts, count), coverage: buttsCoverage, icon: Droplets, tone: "text-sky-700" },
     { label: "Masse recyclable estimée", value: formatCoveredReportValue(toFrNumber(recycling.recyclableKg) + " kg", waste, count), coverage: wasteCoverage, icon: Recycle, tone: "text-violet-700" },
-    { label: "Indice de tri (proxy)", value: triKnown ? formatScorePercent(recycling.triIndex, 1) : "Non comparable", coverage: triKnown ? "Masse et mégots renseignés sur toutes les actions" : "Exige une masse positive et les deux mesures sur le même corpus", icon: Activity, tone: "text-amber-700" },
+    { label: "Indice de tri (estimation)", value: triKnown ? formatScorePercent(recycling.triIndex, 1) : "Non comparable", coverage: triKnown ? "Masse et mégots renseignés sur toutes les actions" : "Exige une masse positive et les deux mesures sur le même corpus", icon: Activity, tone: "text-amber-700" },
   ];
 }
 
 function ImpactMetrics({ report }: { report: ReportModel }) {
   return (
     <section aria-labelledby="reports-impact-overview-title" className="space-y-3">
-      <div><h3 id="reports-impact-overview-title" className="text-lg font-bold cmm-text-primary">Équivalences environnementales</h3><p className="cmm-text-small cmm-text-secondary">Proxys calculés sur les données renseignées, pas des mesures d’effets réellement évités.</p></div>
+      <div><h3 id="reports-impact-overview-title" className="text-lg font-bold cmm-text-primary">Équivalences environnementales</h3><p className="cmm-text-small cmm-text-secondary">Estimations établies à partir des données renseignées.</p></div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {buildImpactMetrics(report).map(({ label, value, coverage, icon: Icon, tone }) => (
           <CmmCard key={label} tone="slate" size="sm" className="min-w-0 space-y-2">
@@ -116,7 +116,7 @@ export function ReportsAnalysisDashboard({ locale, roleLabel, primaryAction, sec
     { label: "Actions approuvées", value: toFrInt(totals.actions), detail: "Périmètre global · corpus chargé" },
     { label: "Masse de déchets", value: formatCoveredReportValue(toFrNumber(totals.kg) + " kg", totals.knownWasteActions, totals.actions), detail: describeReportMeasurementCoverage(totals.knownWasteActions, totals.actions) },
     { label: "Mégots", value: formatCoveredReportValue(toFrInt(totals.butts), totals.buttsKnownActions, totals.actions), detail: describeReportMeasurementCoverage(totals.buttsKnownActions, totals.actions) },
-    { label: "Participations", value: formatCoveredReportValue(toFrInt(totals.volunteers), totals.volunteersKnownActions, totals.actions), detail: describeReportMeasurementCoverage(totals.volunteersKnownActions, totals.actions) + " · pas des personnes uniques" },
+    { label: "Participations", value: formatCoveredReportValue(toFrInt(totals.volunteers), totals.volunteersKnownActions, totals.actions), detail: describeReportMeasurementCoverage(totals.volunteersKnownActions, totals.actions) + " · une personne peut compter plusieurs fois" },
   ];
   return (
     <section className="space-y-6" aria-labelledby="reports-analysis-title">

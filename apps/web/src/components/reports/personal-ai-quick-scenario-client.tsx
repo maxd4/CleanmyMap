@@ -173,7 +173,7 @@ export function PersonalAiQuickScenarioClient({ isSignedIn, isLoaded, isFrench =
         <label className="grid gap-1 text-sm text-slate-800">{isFrench ? "Nombre d’échanges sur cette période (facultatif)" : "Number of exchanges in this period (optional)"}
           <input type="number" min="0" step="1" value={form.exchanges ?? ""} onChange={(event) => setField("exchanges", parseOptionalInteger(event.target.value))} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-950" />
         </label>
-        <details open={unifiedAction ? undefined : true} className="rounded-lg border border-slate-200 p-3 sm:col-span-2">
+        <details className="rounded-lg border border-slate-200 p-3 sm:col-span-2">
         <summary className="cursor-pointer font-semibold text-slate-900">{isFrench ? "Période et paramètres avancés" : "Period and advanced settings"}</summary>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
         <label className="flex items-center gap-2 text-sm text-slate-800"><input type="checkbox" checked={form.periodUnknown} onChange={(event) => {

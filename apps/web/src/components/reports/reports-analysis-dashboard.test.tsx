@@ -53,7 +53,7 @@ const report = {
 
 const method: MethodDefinition = {
   id: "co2",
-  kpi: "Émissions évitées (proxy)",
+  kpi: "Émissions potentiellement évitées (estimation)",
   formula: "Σ(quantité triée × facteur d’émission)",
   source: "Calculateur d’impact existant",
   recalc: "Déclenché lors du rafraîchissement de l’overview.",
@@ -111,16 +111,16 @@ describe("ReportsAnalysisDashboard contract", () => {
   it("renders ReportModel fields with qualified labels and native units", () => {
     const markup = renderAnalysisDashboard();
 
-    expect(markup).toContain("Émissions évitées (proxy)");
+    expect(markup).toContain("Émissions potentiellement évitées (estimation)");
     expect(markup).toContain("14,4");
     expect(markup).toContain("kg CO₂e");
-    expect(markup).toContain("Eau potentiellement préservée (proxy)");
+    expect(markup).toContain("Eau potentiellement préservée (estimation)");
     expect(markup).toContain("250");
     expect(markup).toContain("250 L");
     expect(markup).toContain("Masse recyclable estimée");
     expect(markup).toContain("6,7");
     expect(markup).toContain("6,7 kg");
-    expect(markup).toContain("Indice de tri (proxy)");
+    expect(markup).toContain("Indice de tri (estimation)");
     expect(markup).toContain("72,4");
     expect(markup).toContain("2/2 actions renseignées");
     expect(markup).toContain("Complétude des données");

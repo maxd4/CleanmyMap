@@ -54,6 +54,8 @@ describe("PersonalAiInferenceImport", () => {
     const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
     Object.defineProperty(input, "files", { configurable:true, value:[new File(["private raw"], "calls.jsonl")] });
     await act(async () => { input.dispatchEvent(new Event("change", { bubbles:true })); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(container.querySelector("details")?.open).toBe(false);
+    expect(container.querySelector("summary")?.textContent).toBe("Détails de l’estimation");
     expect(container.textContent).toContain("inférences explicitement identifiées: 1");
     expect(container.textContent).toContain("modèles inconnus: 0");
     expect(fetchMock).not.toHaveBeenCalled();
