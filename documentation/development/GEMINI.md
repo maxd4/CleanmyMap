@@ -18,6 +18,7 @@ Charger la skill pertinente avant un changement sensible :
 - actions/science/formulaires : `cleanmymap-actions-participation`, `cleanmymap-scientific-indicators`, `cleanmymap-forms-validation`;
 - UI/mobile/performance : `cleanmymap-design-system`, `cleanmymap-accessibility`, `cleanmymap-performance`, `cleanmymap-mobile`, `cleanmymap-i18n`, `cleanmymap-seo`;
 - cartes/import-export/diagnostics/tests UI : `cleanmymap-maps-geo`, `cleanmymap-import-export`, `cleanmymap-diagnostics`, `cleanmymap-ui-testing`;
+- rapports PDF/brief IA/paquets ZIP/evals : `cleanmymap-reports`, `pdf`, `promptfoo-evals`;
 - documentation/architecture : `cleanmymap-documentation`, `cleanmymap-architecture`.
 
 ## Outils Windows et commandes ciblées
