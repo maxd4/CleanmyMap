@@ -44,7 +44,7 @@ function PreparationWeatherWarnings({
 }) {
   const criticalWarnings = selectedForecastRisk && selectedForecastRisk.level !== "vert" ? selectedForecastRisk.constraints : [];
   if (criticalWarnings.length === 0) {
-    return <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700">{weatherStatus === "ready" ? (fr ? "Aucune consigne météo prioritaire calculée pour le jour sélectionné." : "No priority weather guidance calculated for the selected day.") : (fr ? "Aucune recommandation météo affichée tant que les données ne sont pas disponibles." : "No weather recommendation is shown while data is unavailable.")}</p>;
+    return <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700">{weatherStatus === "ready" ? (fr ? "Aucune consigne météo particulière pour le jour choisi." : "No special weather guidance for the selected day.") : (fr ? "Météo indisponible pour ce jour." : "Weather unavailable for this day.")}</p>;
   }
   return <div role={selectedForecastRisk?.level === "rouge" ? "alert" : "note"} className={`rounded-xl border px-3 py-3 ${selectedForecastRisk?.level === "rouge" ? "border-rose-300 bg-rose-50 text-rose-950" : "border-amber-300 bg-amber-50 text-amber-950"}`}><p className="text-sm font-black">{fr ? "Consignes météo prioritaires du jour sélectionné" : "Priority weather guidance for the selected day"}</p><ul className="mt-2 space-y-1 text-sm">{criticalWarnings.map((warning) => <li key={warning} className="flex items-start gap-2"><TriangleAlert size={14} className="mt-0.5 shrink-0" aria-hidden="true" /><span>{warning}</span></li>)}</ul></div>;
 }
@@ -156,7 +156,7 @@ function ForecastSelectionActions({
 }
 
 function getSelectedRiskLabel(weather: Pick<WeatherData, "forecastSelectionStatus" | "selectedForecastRisk">, fr: boolean): string {
-  if (weather.forecastSelectionStatus === "unavailable") return fr ? "Prévision indisponible pour cette date" : "Forecast unavailable for this date";
+  if (weather.forecastSelectionStatus === "unavailable") return fr ? "Météo indisponible à cette date" : "Weather unavailable for this date";
   if (weather.selectedForecastRisk) return getVigilanceLabel(weather.selectedForecastRisk.level, fr);
   return fr ? "Non disponible" : "Unavailable";
 }
@@ -168,8 +168,8 @@ function ForecastMetrics({ selectedDay, riskLabel, fr }: { selectedDay: WeatherD
 function CurrentWeatherNote({ currentRisk, selectedDay, actionDate, fr }: { currentRisk: WeatherData["currentRisk"]; selectedDay: WeatherData["selectedForecastDay"]; actionDate: string; fr: boolean }) {
   const context = selectedDay
     ? (fr ? `Prévision consultée : ${selectedDay.label}.` : `Forecast viewed: ${selectedDay.label}.`)
-    : actionDate
-      ? (fr ? "La date de l’action dépasse l’horizon prévisionnel ou reste indisponible." : "The action date is beyond the forecast horizon or unavailable.")
+      : actionDate
+        ? (fr ? "La météo n’est pas disponible à la date de l’action." : "Weather is unavailable for the action date.")
       : (fr ? "Aucune date de prévision sélectionnée." : "No forecast date selected.");
   return <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm"><p className="font-semibold text-slate-900">{fr ? "Météo actuelle" : "Current weather"}: <span className="font-normal">{currentRisk ? getVigilanceLabel(currentRisk.level, fr) : (fr ? "Non disponible" : "Unavailable")}</span></p><p className="mt-1 text-xs text-slate-600">{context}</p></div>;
 }
@@ -245,7 +245,7 @@ export function PreparationPanel({
 
   return (
     <CmmCard tone="emerald" variant="outlined" size="md" className="space-y-4" data-testid="preparation-safety-block">
-      <div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><CheckCircle2 size={18} aria-hidden="true" /></span><div><h3 className="text-lg font-black text-emerald-950">{fr ? "Matériel et sécurité" : "Equipment and safety"}</h3><p className="mt-1 cmm-text-body cmm-text-primary">{fr ? "Une seule checklist pour préparer l’action ; elle ne constitue pas une certification." : "One checklist for preparing the action; it is not a certification."}</p></div></div>
+      <div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><CheckCircle2 size={18} aria-hidden="true" /></span><div><h3 className="text-lg font-black text-emerald-950">{fr ? "Matériel et sécurité" : "Equipment and safety"}</h3></div></div>
       {preparationPersistenceStatus ? <PreparationPersistenceNote status={preparationPersistenceStatus} fr={fr} /> : null}
       <PreparationWeatherWarnings selectedForecastRisk={selectedForecastRisk} weatherStatus={weatherStatus} fr={fr} />
       <PreparationChecklist items={checklistItems} fr={fr} onChange={updateChecklist} compact />

@@ -179,9 +179,9 @@ function CorridorScoreSummary({ summary }: { summary: ReturnType<typeof summariz
 function CorridorProjectionSummary({ summary, latestState, displayMode }: { summary: ReturnType<typeof summarizeCorridorHistory>; latestState: CurrentPlaceState | null; displayMode?: CurrentPlaceStateMode }) {
   if (!summary.latestProjection) return null;
   return <div className="rounded-2xl border border-amber-200/80 bg-amber-50/80 p-4 dark:border-amber-900/60 dark:bg-amber-950/25">
-    <p className="cmm-text-caption font-black uppercase tracking-[0.14em] text-amber-700 dark:text-amber-300">État actuel / estimation</p>
-    <p className="mt-2 text-sm font-bold text-slate-900 dark:text-slate-50">{latestState?.source === "projected" ? `Pollution projetée : ${formatScorePercent(Math.round(latestState.score ?? summary.latestProjection.projectedScore))}` : latestState?.scoreKind === "unavailable" ? latestState.stateLabel : `Pollution observée : ${formatScorePercent(Math.round(latestState?.score ?? summary.latestProjection.projectedScore))}`}</p>
-    <p className="mt-1 text-xs font-semibold text-amber-800 dark:text-amber-200">{latestState?.source === "projected" ? `${summary.latestProjection.elapsedDays} j depuis la dernière action · estimation, pas une mesure en temps réel` : `Observé le ${formatObservedDate(latestState?.date ?? summary.lastActionAt)}`}</p>
+    <p className="cmm-text-caption font-black uppercase tracking-[0.14em] text-amber-700 dark:text-amber-300">État actuel ou estimation</p>
+    <p className="mt-2 text-sm font-bold text-slate-900 dark:text-slate-50">{latestState?.source === "projected" ? `Estimation de la pollution : ${formatScorePercent(Math.round(latestState.score ?? summary.latestProjection.projectedScore))}` : latestState?.scoreKind === "unavailable" ? latestState.stateLabel : `Pollution observée : ${formatScorePercent(Math.round(latestState?.score ?? summary.latestProjection.projectedScore))}`}</p>
+    <p className="mt-1 text-xs font-semibold text-amber-800 dark:text-amber-200">{latestState?.source === "projected" ? `${summary.latestProjection.elapsedDays} j depuis la dernière action · estimation à partir des dernières données` : `Observé le ${formatObservedDate(latestState?.date ?? summary.lastActionAt)}`}</p>
     {latestState?.source === "projected" || !displayMode ? <p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-300">{formatProjectionConfidenceLabel(summary.latestProjection.projectionConfidence.level)}</p> : null}
   </div>;
 }

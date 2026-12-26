@@ -98,7 +98,7 @@ describe("PrivateActionAccessSection embedded controls", () => {
     expect(internal).toBeDefined();
     await act(async () => internal?.click());
     expect(onChange).toHaveBeenCalledWith("internal");
-    expect(host.textContent).toContain("Only active members in this organization scope can view and register.");
+    expect(host.textContent).toContain("Active members of this organization can view or join the collection.");
     expect(fetch).not.toHaveBeenCalled();
   });
 

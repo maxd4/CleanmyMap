@@ -30,7 +30,7 @@ describe("TrashBinGauge", () => {
     expect(markup).toContain("Non renseigné");
     expect(markup).toContain('aria-label="Quantité de déchets hors mégots : Non renseigné.');
     expect(markup).not.toContain("0,00 kg");
-    expect(markup).toContain("Jauge comparative de collecte");
+    expect(markup).toContain("Jauge indicative : elle ne change pas les valeurs acceptées dans les champs.");
   });
 
   it("keeps an explicit zero distinct from an absent mass", () => {

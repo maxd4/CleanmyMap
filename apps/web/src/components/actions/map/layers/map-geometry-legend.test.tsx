@@ -19,13 +19,13 @@ describe("MapGeometryLegend", () => {
       "Trait plein : parcours ou zone déclaré manuellement",
     );
     expect(markup).toContain(
-      "Pointillé : parcours prévu, reconstruit ou hypothétique",
+      "Pointillé : parcours prévu ou estimé",
     );
     expect(markup).toContain(
-      "Contour contextuel : repère géographique, pas une couverture nettoyée",
+      "Contour de repère : zone sans nettoyage enregistré",
     );
     expect(markup).toContain("Point : localisation seule");
-    expect(markup).toContain("L’épaisseur varie par paliers selon le nombre de participants et le zoom.");
+    expect(markup).toContain("Les lignes s’épaississent selon le nombre de participants et le zoom.");
     expect(markup).toContain("bg-slate-700");
     expect(markup).toContain("border-dashed border-slate-700");
     expect(markup).toContain("border-slate-700 bg-slate-500/10");
@@ -35,14 +35,19 @@ describe("MapGeometryLegend", () => {
     );
   });
 
-  it("explains projected action colors, the clean-place exception and Trash Spotter", () => {
+  it("uses plain labels while distinguishing estimates and observed pollution", () => {
     const markup = renderToStaticMarkup(<MapGeometryLegend />);
 
     expect(markup).toContain(
-      "Les couleurs indiquent la pollution projetée à partir de la dernière action.",
+      "Les couleurs donnent une estimation à partir de la dernière action connue.",
     );
-    expect(markup).toContain("Signalement neutre, non quantifié");
-    expect(markup).toContain("Lieu explicitement propre · clean_place");
+    expect(markup).toContain("Lieu propre");
+    expect(markup).toContain("Lieu déclaré propre");
+    expect(markup).toContain("Signalement · sans score");
+    expect(markup).toContain("Score indisponible");
+    for (const jargon of ["clean_place", "Trash Spotter", "projection", "ne constitue pas"]) {
+      expect(markup).not.toContain(jargon);
+    }
 
     for (const stop of ACTION_POLLUTION_COLOR_STOPS) {
       expect(markup).toContain(`background-color:${resolveDynamicColor(stop.threshold)}`);
@@ -55,7 +60,7 @@ describe("MapGeometryLegend", () => {
     const markup = renderToStaticMarkup(<MapGeometryLegend />);
 
     expect(markup).toContain('href="/methodologie#methodologie-carte-actions"');
-    expect(markup).toContain("Voir la méthodologie détaillée");
+    expect(markup).toContain("Comprendre la carte");
     expect(markup).not.toContain("30 + 30");
     expect(markup).not.toContain("28 + 152");
   });
@@ -66,7 +71,7 @@ describe("MapGeometryLegend", () => {
     );
 
     expect(markup).toContain(
-      "Les couleurs comparent le score réel de chaque action à la référence de son département.",
+      "Les couleurs comparent le score d’une action à la référence de son département.",
     );
     expect(markup).toContain(
       "Trait plein : trace GPS enregistrée, trace GPX fournie ou couverture observée",
@@ -75,7 +80,7 @@ describe("MapGeometryLegend", () => {
       "Trait plein : parcours ou zone déclaré manuellement",
     );
     expect(markup).toContain(
-      "Pointillé : parcours prévu, reconstruit ou hypothétique",
+      "Pointillé : parcours prévu ou estimé",
     );
     expect(markup).not.toContain("pollution projetée depuis la dernière action");
   });
@@ -88,6 +93,6 @@ describe("MapGeometryLegend", () => {
     expect(markup).toContain(
       "Les couleurs indiquent la pollution observée ou mesurée.",
     );
-    expect(markup).not.toContain("pollution projetée depuis la dernière action");
+    expect(markup).not.toContain("projection");
   });
 });

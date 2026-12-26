@@ -80,7 +80,7 @@ export function ActionPopupContentActionLead({
               {scoreScope === "department"
                 ? "Score relatif"
                 : isDisplayedProjection
-                  ? "Pollution projetée"
+                  ? "Estimation de la pollution"
                   : "État affiché"}
             </p>
             <p className="mt-1 text-sm font-bold text-slate-900 dark:text-slate-50">
@@ -92,7 +92,7 @@ export function ActionPopupContentActionLead({
           color={color}
           score={displayedScore}
           scoreLoading={scoreLoading}
-          label={scoreScope === "department" ? "Département" : isDisplayedProjection ? "Projection" : "Observé"}
+          label={scoreScope === "department" ? "Département" : isDisplayedProjection ? "Estimation" : "Observé"}
         />
       </div>
     </>
@@ -163,11 +163,11 @@ function ActionPopupContentActionScoreNotice({
           : scoreScope === "department"
           ? scoreUnavailable
             ? "Référence départementale insuffisante pour comparer cette action"
-            : "Score relatif départemental · sans projection temporelle"
+            : "Score comparé aux actions du département"
           : scoreUnavailable
           ? "Référence globale V2 indisponible pour comparer cette action"
           : isDisplayedProjection
-          ? "Projection modélisée · pas une mesure en temps réel"
+          ? "Estimation à partir des dernières données disponibles"
           : scopedCurrentPlaceState?.scoreKind === "unavailable"
             ? "Observation terrain · niveau non quantifié"
             : `Observé le ${displayedDate}`}

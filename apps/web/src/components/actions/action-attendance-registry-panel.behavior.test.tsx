@@ -104,7 +104,7 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     await harness.flush();
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(mounted.querySelector('[data-testid="action-attendance-registry-preparation"]')).not.toBeNull();
-    expect(mounted.textContent).toContain("Les inscriptions confirmées apparaissent ici");
+    expect(mounted.textContent).toContain("Les personnes inscrites apparaissent ici après mise à jour.");
     expect(mounted.textContent).toContain("Saisissez un libellé minimal.");
     expect(mounted.textContent).toContain("Le bénévole peut réclamer sa participation après la collecte.");
     expect(mounted.querySelectorAll('[data-testid="action-attendance-teams"] article')).toHaveLength(3);
@@ -123,7 +123,7 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     expect(mounted.querySelector('[data-testid="action-attendance-registry-bilan"]')).not.toBeNull();
     expect(mounted.querySelectorAll('[data-testid="action-attendance-teams"] article')).toHaveLength(3);
     expect(mounted.querySelector('[data-testid="action-attendance-teams"]')?.textContent).toContain("Équipe berge");
-    expect(mounted.textContent).toContain("Écart non rapproché : 3");
+    expect(mounted.textContent).toContain("Différence avec le total déclaré : 3");
     const registryReads = fetchMock.mock.calls.filter(([url, init]) => init?.method !== "POST" && String(url).includes("/api/actions/action-1/attendance-registry"));
     expect(registryReads).toHaveLength(2);
     expect(registryReads.every(([url]) => String(url).includes("/api/actions/action-1/attendance-registry"))).toBe(true);
@@ -210,15 +210,15 @@ describe("ActionAttendanceRegistryPanel with the real registry hook", () => {
     }));
     const mounted = harness.mount(<ActionAttendanceRegistryPanel actionId="action-1" mode="bilan" />);
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    expect(mounted.textContent).toContain("Écart non rapproché : 3");
-    expect(mounted.textContent).toContain("Présents identifiés : 1");
+    expect(mounted.textContent).toContain("Différence avec le total déclaré : 3");
+    expect(mounted.textContent).toContain("Présences notées : 1");
     const panel = mounted.querySelector<HTMLElement>('[data-testid="action-attendance-registry-bilan"]');
     const filter = panel ? fieldInput(panel, "Rechercher dans la liste") : null;
     if (!filter) throw new Error("filter input missing");
     await setInput(filter, "Alex");
     expect(panel?.querySelectorAll('[data-testid="action-attendance-teams"] article[aria-label^="Alex"]')).toHaveLength(2);
     expect([...mounted.querySelectorAll("dl[aria-label='Compteurs de présence'] dd")].map((count) => count.textContent)).toEqual(["1", "1", "1"]);
-    expect(mounted.textContent).toContain("Écart non rapproché : 3");
+    expect(mounted.textContent).toContain("Différence avec le total déclaré : 3");
   });
 
   it("uses one free-form identity field and never links while only typing", async () => {

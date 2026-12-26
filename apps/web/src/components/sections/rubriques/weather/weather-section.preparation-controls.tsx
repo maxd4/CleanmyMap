@@ -30,7 +30,7 @@ export function PreparationChecklist({
       <div className="space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h3 id="preparation-checklist-title" className="text-lg font-black text-slate-900">
-            {fr ? "Checklist unique de préparation" : "Single preparation checklist"}
+            {fr ? "Liste de préparation" : "Preparation list"}
           </h3>
           <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
             {complete ? (fr ? "Vérifié" : "Checked") : (fr ? "À revoir" : "To review")}

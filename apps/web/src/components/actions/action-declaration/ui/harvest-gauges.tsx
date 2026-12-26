@@ -172,7 +172,7 @@ function QuantityGaugeVisual({
           {statusLabel}
         </p>
       )}
-      <figcaption className="sr-only">Jauge comparative de collecte, informative uniquement : elle ne constitue ni une validation scientifique ni un plafond de saisie.</figcaption>
+      <figcaption className="sr-only">Jauge indicative : elle ne change pas les valeurs acceptées dans les champs.</figcaption>
     </figure>
   );
 }

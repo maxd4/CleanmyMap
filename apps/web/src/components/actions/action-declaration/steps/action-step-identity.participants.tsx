@@ -464,7 +464,7 @@ function SupportingParticipation({
   participantAccountsOverride,
   participantReadOnly = false,
   participantTitle = "Comptes participants identifiés",
-  participantDescription = "Comptes identifiés ; présence non confirmée.",
+  participantDescription = "Participants identifiés ; présence à confirmer.",
   participantEmptyMessage = "Aucun membre ajouté pour le moment.",
   participantInvitationStatuses,
   participantRegistrationStatuses,

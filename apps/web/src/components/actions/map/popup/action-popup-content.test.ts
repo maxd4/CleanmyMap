@@ -233,9 +233,9 @@ describe("action popup presentation", () => {
 
     expect(markup).toContain("Pollution constatée avant l&#x27;action");
     expect(markup).toContain("Temps depuis la dernière action");
-    expect(markup).toContain("Pollution projetée");
+    expect(markup).toContain("Estimation de la pollution");
     expect(markup).toContain("Confiance faible");
-    expect(markup).toContain("pas une mesure en temps réel");
+    expect(markup).toContain("Estimation à partir des dernières données disponibles");
     expect(markup).not.toContain("Priorité de revisite");
     expect(markup).not.toContain("pollution actuelle");
   });
@@ -314,7 +314,7 @@ describe("action popup presentation", () => {
     expect(markup).toContain("Projection estimée");
     expect(markup).toContain("Indisponible");
     expect(markup).not.toContain("Pollution constatée avant l&#x27;action");
-    expect(markup).not.toContain("Projection modélisée");
+    expect(markup).not.toContain("Estimation à partir des dernières données disponibles");
     expect(markup).not.toContain("Aucune référence départementale disponible");
   });
 
@@ -374,7 +374,7 @@ describe("action popup presentation", () => {
     expect(markup).toContain("Comparaison départementale");
     expect(markup).toContain("Score relatif 62 %");
     expect(markup).toContain("Référence Paris");
-    expect(markup).not.toContain("Projection modélisée");
+    expect(markup).not.toContain("Estimation à partir des dernières données disponibles");
   });
 
   it("states when the department reference is unavailable without falling back", () => {

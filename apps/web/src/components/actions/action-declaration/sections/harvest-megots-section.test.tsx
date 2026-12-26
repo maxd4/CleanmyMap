@@ -126,7 +126,7 @@ describe("HarvestMegotsSection", () => {
     expect(markup).toContain('id="harvest-megots-count"');
     expect(markup).toContain('value=""');
     expect(markup).toContain("estimé");
-    expect(markup).toContain("mesure saisie");
+    expect(markup).toContain("Valeur saisie");
     expect(markup).not.toContain("Formule :");
     expect(markup).toContain('id="harvest-megots-condition"');
     expect(markup).toContain('type="radio"');
@@ -139,7 +139,7 @@ describe("HarvestMegotsSection", () => {
     expect(markup).toContain('data-testid="butts-comparison-trend"');
     expect(markup).toContain("par rapport à la moyenne par collecteur");
     expect(markup).not.toContain("unité opérationnelle");
-    expect(markup).toContain("source · mesure saisie");
+    expect(markup).toContain("Valeur saisie");
     expect(markup).toContain("estimé");
     expect(markup).toContain("appearance-none");
     expect(markup).toContain("text-base");
@@ -147,6 +147,8 @@ describe("HarvestMegotsSection", () => {
     expect(markup).toContain("minmax(4rem,auto)");
     expect(markup).not.toContain('data-testid="butts-comparison-visual"');
     expect(markup).toContain("État des mégots");
+    expect(markup).toContain("Jauge indicative : elle ne change pas les valeurs acceptées dans les champs.");
+    expect(markup).not.toContain("ne constitue pas");
     expect(markup.indexOf("État des mégots")).toBeLessThan(markup.indexOf(">Nombre</span>"));
     expect(markup).not.toContain("Référence moyenne");
   });
@@ -157,7 +159,8 @@ describe("HarvestMegotsSection", () => {
       cigaretteButtsVolumeProvenance: "unknown",
     });
 
-    expect(markup).toContain("non qualifié");
+    expect(markup).toContain("À préciser");
+    expect(markup).not.toContain("non qualifié");
     expect(markup).not.toContain("mesuré");
   });
 
@@ -269,7 +272,7 @@ describe("HarvestMegotsSection", () => {
       input.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(change).toHaveBeenCalledWith("2");
-    expect(container.textContent).toContain("source · mesure saisie");
+    expect(container.textContent).toContain("Valeur saisie");
   });
 
   it("does not select dry state implicitly", () => {

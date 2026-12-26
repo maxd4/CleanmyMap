@@ -44,9 +44,9 @@ const colorItems: LegendItem[] = ACTION_POLLUTION_COLOR_STOPS.map((stop, index) 
 });
 
 const otherStateItems: LegendItem[] = [
-  { label: "Gris", threshold: "score absent", description: "Score indisponible · non classé", icon: <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: POLLUTION_SCORE_UNAVAILABLE_COLOR }} /> },
-  { label: "Vert", threshold: "clean_place", description: "Lieu explicitement propre · clean_place", icon: <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: CLEAN_PLACE_COLOR }} /> },
-  { label: "Trash Spotter", threshold: "niveau non quantifié", description: "Signalement neutre, non quantifié", icon: <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: TRASH_SPOTTER_NEUTRAL_COLOR }} /> },
+  { label: "Gris", threshold: "", description: "Score indisponible", icon: <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: POLLUTION_SCORE_UNAVAILABLE_COLOR }} /> },
+  { label: "Lieu propre", threshold: "", description: "Lieu déclaré propre", icon: <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: CLEAN_PLACE_COLOR }} /> },
+  { label: "Signalement", threshold: "", description: "Donnée sans score", icon: <span aria-hidden="true" className="h-3 w-3 rounded-full" style={{ backgroundColor: TRASH_SPOTTER_NEUTRAL_COLOR }} /> },
 ];
 
 const infrastructureItems: LegendItem[] = [
@@ -82,12 +82,12 @@ function LegendGroup({ id, title, intro, items, showThreshold = true }: { id: st
 
 export function MapGeometryLegend({ scoreScope = "global", displayMode = "projected_today" }: { scoreScope?: PollutionScoreScope; displayMode?: CurrentPlaceStateMode }) {
   const isDepartmentScope = scoreScope === "department";
-  const readingLabel = isDepartmentScope ? "Score relatif départemental" : displayMode === "observed" ? "Pollution observée" : "Pollution projetée";
+  const readingLabel = isDepartmentScope ? "Comparaison départementale" : displayMode === "observed" ? "Pollution observée" : "Estimation de la pollution";
   const readingIntro = isDepartmentScope
-    ? "Les couleurs comparent le score réel de chaque action à la référence de son département. Ce score n'est pas projeté dans le temps."
+    ? "Les couleurs comparent le score d’une action à la référence de son département."
     : displayMode === "observed"
-      ? "Les couleurs indiquent la pollution observée ou mesurée. Aucune projection temporelle n'est utilisée."
-      : "Les couleurs indiquent la pollution projetée à partir de la dernière action. Cette estimation ne constitue pas une mesure actuelle du terrain.";
+      ? "Les couleurs indiquent la pollution observée ou mesurée."
+      : "Les couleurs donnent une estimation à partir de la dernière action connue.";
 
   return (
     <section role="note" aria-label="Légende de la carte" className="pointer-events-auto w-[min(25rem,calc(100vw-1.5rem))] max-h-[min(32rem,calc(100dvh-10rem))] min-w-0 overflow-x-hidden overflow-y-auto rounded-2xl border border-sky-200/80 bg-white/95 p-4 text-slate-800 shadow-[0_18px_42px_-28px_rgba(14,165,233,0.45)] backdrop-blur-xl">
@@ -102,13 +102,13 @@ export function MapGeometryLegend({ scoreScope = "global", displayMode = "projec
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Catégories principales de la légende">
         <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-slate-800"><span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundImage: `linear-gradient(90deg, ${ACTION_POLLUTION_COLOR_STOPS.map((stop) => resolveDynamicColor(stop.threshold)).join(", ")})` }} /><span className="min-w-0">Bleu → noir · {readingLabel}</span></div>
         <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-slate-800"><span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: CLEAN_PLACE_COLOR }} /><span className="min-w-0">Lieu propre</span></div>
-        <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-slate-800"><span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: TRASH_SPOTTER_NEUTRAL_COLOR }} /><span className="min-w-0">Trash Spotter · neutre</span></div>
+        <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-slate-800"><span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: TRASH_SPOTTER_NEUTRAL_COLOR }} /><span className="min-w-0">Signalement · sans score</span></div>
         <div className="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-slate-800"><span aria-hidden="true" className="text-base leading-none text-violet-600">◇</span><span className="min-w-0">Infrastructure</span></div>
       </div>
 
       <CmmDisclosure tone="sky" summary="Détails de la légende">
         <div className="mt-3 space-y-4">
-          <LegendGroup id="map-legend-pollution" title={readingLabel} intro={isDepartmentScope ? "Les cinq seuils sont normalisés par bénévole à partir de la référence du département. Comparez directement seulement les actions d'un même département." : displayMode === "observed" ? "Référence globale : les cinq seuils indiquent la pollution observée ou mesurée." : "Référence globale : les cinq seuils indiquent la pollution projetée après la projection temporelle éventuelle."} items={colorItems} />
+          <LegendGroup id="map-legend-pollution" title={readingLabel} intro={isDepartmentScope ? "Les seuils sont propres à chaque département. Comparez les actions d’un même département." : "La même échelle s’applique à toute la carte."} items={colorItems} />
           <LegendGroup id="map-legend-other-states" title="Autres états" items={otherStateItems} showThreshold={false} />
           <LegendGroup id="map-legend-infrastructure" title="Infrastructures" items={infrastructureItems} />
           <section aria-labelledby="map-legend-geometry" className="space-y-2">
@@ -116,13 +116,13 @@ export function MapGeometryLegend({ scoreScope = "global", displayMode = "projec
             <div className="grid gap-2 text-sm font-medium leading-snug text-slate-700">
               <p className="flex items-center gap-2"><span className="h-0.5 w-6 shrink-0 bg-slate-700" aria-hidden="true" />Trait plein : trace GPS enregistrée, trace GPX fournie ou couverture observée</p>
               <p className="flex items-center gap-2"><span className="h-0.5 w-6 shrink-0 border-t-2 border-slate-700" aria-hidden="true" />Trait plein : parcours ou zone déclaré manuellement</p>
-              <p className="flex items-center gap-2"><span className="h-0.5 w-6 shrink-0 border-t-2 border-dashed border-slate-700" aria-hidden="true" />Pointillé : parcours prévu, reconstruit ou hypothétique</p>
-              <p className="flex items-center gap-2"><span className="h-3.5 w-6 shrink-0 rounded-sm border border-dashed border-slate-700 bg-slate-500/10" aria-hidden="true" />Contour contextuel : repère géographique, pas une couverture nettoyée</p>
+              <p className="flex items-center gap-2"><span className="h-0.5 w-6 shrink-0 border-t-2 border-dashed border-slate-700" aria-hidden="true" />Pointillé : parcours prévu ou estimé</p>
+              <p className="flex items-center gap-2"><span className="h-3.5 w-6 shrink-0 rounded-sm border border-dashed border-slate-700 bg-slate-500/10" aria-hidden="true" />Contour de repère : zone sans nettoyage enregistré</p>
               <p className="flex items-center gap-2"><span className="h-3 w-3 shrink-0 rounded-full border border-slate-700 bg-slate-500/60" aria-hidden="true" />Point : localisation seule</p>
             </div>
-            <p className="text-sm font-medium leading-snug text-slate-500">Le pointillé indique un tracé estimé, pas un relevé GPS. La couleur reflète la pollution : gris si le score manque, vert pour un lieu propre. L’épaisseur varie par paliers selon le nombre de participants et le zoom.</p>
+            <p className="text-sm font-medium leading-snug text-slate-500">Les lignes s’épaississent selon le nombre de participants et le zoom.</p>
           </section>
-          <a href="/methodologie#methodologie-carte-actions" className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-center text-sm font-semibold leading-tight text-sky-800 transition hover:border-sky-300 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50">Voir la méthodologie détaillée</a>
+          <a href="/methodologie#methodologie-carte-actions" className="inline-flex min-h-11 items-center text-sm font-semibold text-sky-800 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50">Comprendre la carte</a>
         </div>
       </CmmDisclosure>
     </section>

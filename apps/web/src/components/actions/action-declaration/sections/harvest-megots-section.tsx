@@ -27,7 +27,7 @@ function formatProvenance(provenance: string): string {
     case "weight_converted": return "estimé";
     case "volume_converted": return "estimé";
     case "estimated": return "estimé";
-    case "unknown": return "non qualifié";
+    case "unknown": return "À préciser";
     default: return "non renseigné";
   }
 }
@@ -195,7 +195,7 @@ function MegotsScalarInput({
         <span className="ml-2 shrink-0 text-sm font-bold text-blue-800">{unit}</span>
       </span>
       <span id={statusId} className="col-start-2 block min-w-0 text-xs leading-4 text-slate-500">
-        {isSource ? "source · mesure saisie" : formatProvenance(provenance)}
+        {isSource ? "Valeur saisie" : formatProvenance(provenance)}
       </span>
     </label>
   );

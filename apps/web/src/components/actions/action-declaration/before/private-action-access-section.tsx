@@ -189,7 +189,7 @@ function PrivateActionAccessSectionState({
           </div>
           {organizationScoped ? <label className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm text-emerald-950 sm:col-span-2 ${accessMode === "internal" ? "border-emerald-600 bg-emerald-50" : "border-slate-300 bg-white"}`}>
             <input type="radio" name="before-access-mode" aria-label={en ? "Internal, organization members only" : "Interne, membres de l’organisation"} checked={accessMode === "internal"} onChange={() => onChange("internal")} />
-            <span><strong className="block">{en ? "Internal, organization members only" : "Interne, réservée aux membres"}</strong><span className="text-xs text-emerald-950">{en ? "Only active members in this organization scope can view and register." : "Seuls les membres actifs de cette organisation peuvent voir la collecte et s’inscrire."}</span></span>
+            <span><strong className="block">{en ? "Internal, organization members only" : "Interne, réservée aux membres"}</strong><span className="text-xs text-emerald-950">{en ? "Active members of this organization can view or join the collection." : "Les membres actifs de cette organisation peuvent consulter et rejoindre la collecte."}</span></span>
           </label> : null}
         </> : null}
         {showInvitationManagement && accessMode === "invite_link" ? (
@@ -213,7 +213,7 @@ function PrivateActionAccessSectionState({
             {error ? <p role="alert" className="mt-2 text-xs font-semibold text-rose-700">{error}</p> : null}
           </div>
         ) : null}
-        {accessMode === "internal" ? <p className="rounded-2xl border border-blue-200 bg-blue-50/80 p-4 text-sm text-blue-950">{en ? "The collection is limited to active members of this organization. Membership is checked whenever the collection is read or joined." : "La collecte est réservée aux membres actifs de cette organisation. L’adhésion est vérifiée à chaque consultation et inscription."}</p> : null}
+        {accessMode === "internal" ? <p className="rounded-2xl border border-blue-200 bg-blue-50/80 p-4 text-sm text-blue-950">{en ? "Only active members of this organization can view or join the collection." : "Seuls les membres actifs de cette organisation peuvent consulter et rejoindre la collecte."}</p> : null}
       </fieldset>
     </section>
   );

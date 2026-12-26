@@ -140,11 +140,11 @@ describe("PreparationPanel", () => {
       }),
     );
 
-    expect(html).toContain("Checklist unique de préparation");
+    expect(html).toContain("Liste de préparation");
     expect(html).toContain("Matériel prévu");
     expect(html).toContain("Matériel fourni");
     expect(html).toContain("À prévoir");
-    expect(html).toContain("Aucune recommandation météo affichée");
+    expect(html).toContain("Météo indisponible pour ce jour.");
     expect(html).not.toContain("kit-main");
     expect(html).not.toContain("guide-main");
     expect(html).not.toContain("Progression du kit");
@@ -215,7 +215,7 @@ describe("PreparationPanel", () => {
   });
 
   it.each([
-    ["vert", GREEN_RISK, null, "Aucune consigne météo prioritaire calculée"],
+    ["vert", GREEN_RISK, null, "Aucune consigne météo particulière pour le jour choisi"],
     ["orange", ORANGE_RISK, "note", "Consignes météo prioritaires du jour sélectionné"],
     ["rouge", RED_RISK, "alert", "Consignes météo prioritaires du jour sélectionné"],
   ] as const)("renders %s risk guidance with its real constraints", (_level, risk, role, expected) => {
@@ -243,7 +243,7 @@ describe("PreparationPanel", () => {
     });
     const mounted = mount(panel({ selectedForecastRisk: { ...ORANGE_RISK, constraints: [] }, weatherStatus: "ready", preparationContext: context, onPreparationValidated: onValidated, onPreparationContextChange: onChange }));
 
-    expect(mounted.textContent).toContain("Aucune consigne météo prioritaire calculée");
+    expect(mounted.textContent).toContain("Aucune consigne météo particulière pour le jour choisi");
     const unchecked = mounted.querySelector<HTMLInputElement>('input[type="checkbox"]:not(:checked)');
     expect(unchecked).toBeTruthy();
     act(() => unchecked?.click());
@@ -394,8 +394,8 @@ describe("PreparationForecastBlock", () => {
         fr={true}
       />,
     );
-    expect(unavailable.textContent).toContain("Prévision indisponible pour cette date");
-    expect(unavailable.textContent).toContain("La date de l’action dépasse l’horizon prévisionnel");
+    expect(unavailable.textContent).toContain("Météo indisponible à cette date");
+    expect(unavailable.textContent).toContain("La météo n’est pas disponible à la date de l’action.");
     expect(unavailable.textContent).toContain("—");
     expect(unavailable.textContent).not.toContain("Utiliser cette date");
     unmount();

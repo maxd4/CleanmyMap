@@ -293,7 +293,7 @@ describe("ActionStepIdentity", () => {
 
     const organizationHtml = renderIdentity(form, undefined, "organization");
     expect(organizationHtml).toContain("Comptes organisateurs");
-    expect(organizationHtml).toContain("Comptes identifiés ; présence non confirmée.");
+    expect(organizationHtml).toContain("Participants identifiés ; présence à confirmer.");
     expect(organizationHtml).not.toContain("Environnement de collecte");
 
     const collectionHtml = renderIdentity(form, undefined, "collection");

@@ -79,7 +79,7 @@ describe("CorridorPopupContent", () => {
     expect(markup).toContain("Période");
     expect(markup).toContain("Dernière action");
     expect(markup).toContain("Évolution des scores observés");
-    expect(markup).toContain("État actuel / estimation");
+    expect(markup).toContain("État actuel ou estimation");
     expect(markup).toContain("overflow-x-auto");
     expect(markup).toContain('role="tablist"');
     expect(markup.match(/role="tab"/g)?.length).toBe(3);

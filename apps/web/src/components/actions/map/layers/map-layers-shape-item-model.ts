@@ -72,7 +72,7 @@ function resolveDisplayedScoreKind(input: ActionTooltipDisplayContext) {
 
 function resolveDisplayedStateLabel(input: ActionTooltipDisplayContext) {
   if (!input.isGlobal) return input.departmentActionScore?.score === null ? "Comparaison départementale indisponible" : "Score relatif départemental";
-  return input.currentPlaceState?.stateLabel ?? (input.displayMode === "projected_today" ? "Pollution projetée" : "Pollution observée");
+  return input.currentPlaceState?.stateLabel ?? (input.displayMode === "projected_today" ? "Estimation de la pollution" : "Pollution observée");
 }
 
 function resolveDisplayedSource(input: ActionTooltipDisplayContext) {
