@@ -31,12 +31,6 @@ function GlobalSearchFooter({ locale }: { locale: Locale }) {
   return <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-800 bg-slate-950/40 px-4 py-3 sm:px-6"><div className="cmm-text-caption flex items-center gap-1.5 font-medium text-slate-400"><span className="rounded border border-slate-700 bg-slate-900 px-1 py-0.5">↑↓</span>{locale === "fr" ? "Parcourir" : "Browse"}</div><div className="cmm-text-caption flex items-center gap-1.5 font-medium text-slate-400"><span className="rounded border border-slate-700 bg-slate-900 px-1 py-0.5">{copy.enterKey}</span>{locale === "fr" ? "Ouvrir" : "Open"}</div><div className="cmm-text-caption flex items-center gap-1.5 font-medium text-slate-400"><span className="rounded border border-slate-700 bg-slate-900 px-1 py-0.5">{copy.escapeKey}</span>{locale === "fr" ? "Fermer" : "Close"}</div></div>;
 }
 
-function useFocusGlobalSearchWhenOpened(isOpen: boolean, searchInputRef: import("react").RefObject<HTMLInputElement | null>) {
-  useEffect(() => {
-    if (isOpen) searchInputRef.current?.focus();
-  }, [isOpen, searchInputRef]);
-}
-
 function GlobalSearchTrigger({ locale, triggerProps }: { locale: Locale; triggerProps: ComponentProps<"button"> }) {
   return <button {...triggerProps} data-navigation-tutorial-target="search" aria-keyshortcuts="Control+K Meta+K" className="group inline-flex h-10 min-h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full border border-cyan-100/30 bg-slate-950/70 px-0 text-white shadow-[0_18px_38px_-30px_rgba(2,6,23,0.95)] backdrop-blur-xl transition-colors hover:border-cyan-100/50 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 xl:w-full xl:justify-between xl:px-2.5" aria-label={locale === "fr" ? "Rechercher" : "Search"}><span className="flex min-w-0 items-center gap-2"><Search className="h-4.5 w-4.5 shrink-0 text-cyan-100" aria-hidden="true" /><span className="cmm-ribbon-text hidden whitespace-nowrap font-normal uppercase tracking-[0.12em] xl:inline">{locale === "fr" ? "Rechercher" : "Search"}</span></span></button>;
 }
@@ -56,7 +50,44 @@ function buildSearchItems(
   );
 }
 
-function useGlobalSearchKeyboardNavigation({ isOpen, filteredItems, selectedIndex, setIsOpen, setSelectedIndex, router }: { isOpen: boolean; filteredItems: SearchItem[]; selectedIndex: number; setIsOpen: (open: boolean) => void; setSelectedIndex: (index: number | ((previous: number) => number)) => void; router: ReturnType<typeof useRouter> }) {
+function useGlobalSearchResults({
+  currentProfile,
+  displayMode,
+  locale,
+  query,
+}: {
+  currentProfile: AppProfile;
+  displayMode: DisplayMode;
+  locale: Locale;
+  query: string;
+}) {
+  const allItems = useMemo(() => buildSearchItems(currentProfile, displayMode, locale), [currentProfile, displayMode, locale]);
+  const filteredItems = useMemo(() => filterGlobalSearchItems(allItems, query, locale), [allItems, locale, query]);
+  const suggestedItems = useMemo(() => allItems.slice(0, 5), [allItems]);
+  return { filteredItems, suggestedItems };
+}
+
+function useGlobalSearchKeyboardNavigation({
+  isOpen,
+  filteredItems,
+  selectedIndex,
+  searchInputRef,
+  setIsOpen,
+  setSelectedIndex,
+  router,
+}: {
+  isOpen: boolean;
+  filteredItems: SearchItem[];
+  selectedIndex: number;
+  searchInputRef: import("react").RefObject<HTMLInputElement | null>;
+  setIsOpen: (open: boolean) => void;
+  setSelectedIndex: (index: number | ((previous: number) => number)) => void;
+  router: ReturnType<typeof useRouter>;
+}) {
+  useEffect(() => {
+    if (isOpen) searchInputRef.current?.focus();
+  }, [isOpen, searchInputRef]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key === "k") { event.preventDefault(); setIsOpen(true); }
@@ -72,6 +103,23 @@ function useGlobalSearchKeyboardNavigation({ isOpen, filteredItems, selectedInde
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [filteredItems, isOpen, router, selectedIndex, setIsOpen, setSelectedIndex]);
+}
+
+function useResetGlobalSearchOnPathChange(
+  pathname: string,
+  setIsOpen: (open: boolean) => void,
+  setQuery: (query: string) => void,
+  setSelectedIndex: (index: number) => void,
+) {
+  useEffect(() => {
+    const resetTimer = window.setTimeout(() => {
+      setIsOpen(false);
+      setQuery("");
+      setSelectedIndex(0);
+    }, 0);
+
+    return () => window.clearTimeout(resetTimer);
+  }, [pathname, setIsOpen, setQuery, setSelectedIndex]);
 }
 
 function GlobalSearchPanel({ locale, query, setQuery, searchInputRef, suggestedItems, filteredItems, selectedIndex, setSelectedIndex, setIsOpen }: { locale: Locale; query: string; setQuery: (value: string) => void; searchInputRef: import("react").RefObject<HTMLInputElement | null>; suggestedItems: SearchItem[]; filteredItems: SearchItem[]; selectedIndex: number; setSelectedIndex: (index: number) => void; setIsOpen: (open: boolean) => void }) {
@@ -227,31 +275,19 @@ export function GlobalSearch({ currentProfile }: GlobalSearchProps) {
   const router = useRouter();
   const pathname = usePathname();
 
-  const allItems = useMemo(
-    () => buildSearchItems(currentProfile, displayMode, locale),
-    [currentProfile, displayMode, locale],
-  );
+  const { filteredItems, suggestedItems } = useGlobalSearchResults({ currentProfile, displayMode, locale, query });
 
-  const filteredItems = useMemo(
-    () => filterGlobalSearchItems(allItems, query, locale),
-    [allItems, locale, query],
-  );
+  useGlobalSearchKeyboardNavigation({
+    isOpen,
+    filteredItems,
+    selectedIndex,
+    searchInputRef,
+    setIsOpen,
+    setSelectedIndex,
+    router,
+  });
 
-  const suggestedItems = useMemo(() => allItems.slice(0, 5), [allItems]);
-
-  useFocusGlobalSearchWhenOpened(isOpen, searchInputRef);
-
-  useGlobalSearchKeyboardNavigation({ isOpen, filteredItems, selectedIndex, setIsOpen, setSelectedIndex, router });
-
-  useEffect(() => {
-    const resetTimer = window.setTimeout(() => {
-      setIsOpen(false);
-      setQuery("");
-      setSelectedIndex(0);
-    }, 0);
-
-    return () => window.clearTimeout(resetTimer);
-  }, [pathname]);
+  useResetGlobalSearchOnPathChange(pathname, setIsOpen, setQuery, setSelectedIndex);
 
   return (
     <CmmDropdown

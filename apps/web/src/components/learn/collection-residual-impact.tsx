@@ -6,33 +6,73 @@ import type { ResidualWasteDestination } from "@/lib/environmental-impact-estima
 
 type ScenarioResult = ReturnType<typeof projectResidualImpact>;
 type TreatmentLedger = NonNullable<ReturnType<typeof projectCollectionTreatmentLedger>>;
-type FormatNumber = (value: number | null, unit: string) => string;
-const localized = (isFrench: boolean, french: string, english: string) => isFrench ? french : english;
-const nullableAmount = (value: number | null | undefined) => value ?? null;
+type FormatNumber = (value: number | null | undefined, unit: string) => string;
+const RESIDUAL_LEDGER_ROW_LABELS = {
+  additionalResidualMass: { fr: "Masse résiduelle supplémentaire projetée (position choisie)", en: "Projected additional residual mass (selected position)" },
+  additionalResidualEmissions: { fr: "Destination du résidu supplémentaire : émissions induites estimées", en: "Additional residual route: estimated induced emissions" },
+  otherNonRecycling: { fr: "Autres flux non orientés au recyclage", en: "Other non-recycling streams" },
+  untreatedFraction: { fr: "Fraction orientée mais non traitée (refus potentiels)", en: "Routed but untreated fraction (potential rejects)" },
+  treatmentLosses: { fr: "Pertes après traitement, hors estimation OMR", en: "Post-treatment losses, excluded from residual-waste estimate" },
+  unknownTreatmentSplit: { fr: "Masse avec fraction de traitement inconnue", en: "Mass with unknown treatment split" },
+  unknownIncorporation: { fr: "Masse traitée avec réincorporation inconnue", en: "Treated mass with unknown incorporation" },
+  identifiedResidualMass: { fr: "Masse de résidus identifiée pour les scénarios", en: "Identified residual mass for scenarios" },
+  unspecifiedDestination: { fr: "Masse résiduelle de destination non qualifiée", en: "Residual mass without qualified destination" },
+  knownInducedEmissions: { fr: "Émissions induites connues des destinations sélectionnées", en: "Known induced emissions of selected routes" },
+  selectedResidualEmissions: { fr: "Émissions induites totales du flux résiduel sélectionné", en: "Total induced emissions of selected residual stream" },
+  allIncinerated: { fr: "Si tout est incinéré", en: "If all is incinerated" },
+  allLandfilled: { fr: "Si tout est enfoui", en: "If all is landfilled" },
+  inducedDifference: { fr: "Différence des seules émissions induites (enfouissement moins incinération)", en: "Induced emissions difference only (landfill minus incineration)" },
+  parisScenario: { fr: "Scénario Paris 2024", en: "Paris 2024 scenario" },
+  franceKnownContribution: { fr: "Scénario France 2021 : contribution connue (91,3 % de la masse)", en: "France 2021 scenario: known contribution (91.3% of mass)" },
+  franceTotal: { fr: "Scénario France 2021 : total", en: "France 2021 scenario: total" },
+  recyclingCredit: { fr: "Crédit de recyclage du flux résiduel supplémentaire", en: "Additional residual stream recycling credit" },
+  netCleanupBenefit: { fr: "Bénéfice climatique net de la collecte par rapport à l’abandon", en: "Net climate benefit of cleanup versus littering" },
+} as const;
+
+type LedgerRow = {
+  label: (typeof RESIDUAL_LEDGER_ROW_LABELS)[keyof typeof RESIDUAL_LEDGER_ROW_LABELS];
+  amount: number | null | undefined;
+  unit: string;
+};
+
+function buildLedgerRows(ledger: TreatmentLedger | null, additional: ScenarioResult, result: ScenarioResult): LedgerRow[] {
+  return [
+    { label: RESIDUAL_LEDGER_ROW_LABELS.additionalResidualMass, amount: additional.massKg, unit: "kg" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.additionalResidualEmissions, amount: additional.selectedInducedKgCo2e, unit: "kgCO₂e" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.otherNonRecycling, amount: ledger?.otherNonRecyclingKg, unit: "kg" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.untreatedFraction, amount: ledger?.notTreatedKg, unit: "kg" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.treatmentLosses, amount: ledger?.postTreatmentLossKg, unit: "kg" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.unknownTreatmentSplit, amount: ledger?.unknownTreatmentSplitKg, unit: "kg" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.unknownIncorporation, amount: ledger?.unknownIncorporationSplitKg, unit: "kg" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.identifiedResidualMass, amount: ledger?.residualKnownMassKg, unit: "kg" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.unspecifiedDestination, amount: ledger?.routeMasses.unspecifiedKg, unit: "kg" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.knownInducedEmissions, amount: ledger?.knownInducedKgCo2e, unit: "kgCO₂e" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.selectedResidualEmissions, amount: ledger?.selectedResidualInducedKgCo2e, unit: "kgCO₂e" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.allIncinerated, amount: result.allIncineratedInducedKgCo2e, unit: "kgCO₂e" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.allLandfilled, amount: result.allLandfilledInducedKgCo2e, unit: "kgCO₂e" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.inducedDifference, amount: result.inducedDifferenceKgCo2e, unit: "kgCO₂e" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.parisScenario, amount: result.paris.inducedKgCo2e, unit: "kgCO₂e" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.franceKnownContribution, amount: result.france.knownInducedKgCo2e, unit: "kgCO₂e" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.franceTotal, amount: result.france.totalInducedKgCo2e, unit: "kgCO₂e" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.recyclingCredit, amount: additional.recyclingCreditKgCo2e, unit: "kgCO₂e" },
+    { label: RESIDUAL_LEDGER_ROW_LABELS.netCleanupBenefit, amount: ledger?.netCleanupBenefitKgCo2e, unit: "kgCO₂e" },
+  ];
+}
 
 function ResidualLedger({ ledger, additional, result, isFrench: fr, fmt }: { ledger: TreatmentLedger | null; additional: ScenarioResult; result: ScenarioResult; isFrench: boolean; fmt: FormatNumber }) {
-  const rows = [
-    [localized(fr, "Masse résiduelle supplémentaire projetée (position choisie)", "Projected additional residual mass (selected position)"), additional.massKg, "kg"],
-    [localized(fr, "Destination du résidu supplémentaire : émissions induites estimées", "Additional residual route: estimated induced emissions"), additional.selectedInducedKgCo2e, "kgCO₂e"],
-    [localized(fr, "Autres flux non orientés au recyclage", "Other non-recycling streams"), nullableAmount(ledger?.otherNonRecyclingKg), "kg"],
-    [localized(fr, "Fraction orientée mais non traitée (refus potentiels)", "Routed but untreated fraction (potential rejects)"), nullableAmount(ledger?.notTreatedKg), "kg"],
-    [localized(fr, "Pertes après traitement, hors estimation OMR", "Post-treatment losses, excluded from residual-waste estimate"), nullableAmount(ledger?.postTreatmentLossKg), "kg"],
-    [localized(fr, "Masse avec fraction de traitement inconnue", "Mass with unknown treatment split"), nullableAmount(ledger?.unknownTreatmentSplitKg), "kg"],
-    [localized(fr, "Masse traitée avec réincorporation inconnue", "Treated mass with unknown incorporation"), nullableAmount(ledger?.unknownIncorporationSplitKg), "kg"],
-    [localized(fr, "Masse de résidus identifiée pour les scénarios", "Identified residual mass for scenarios"), nullableAmount(ledger?.residualKnownMassKg), "kg"],
-    [localized(fr, "Masse résiduelle de destination non qualifiée", "Residual mass without qualified destination"), nullableAmount(ledger?.routeMasses.unspecifiedKg), "kg"],
-    [localized(fr, "Émissions induites connues des destinations sélectionnées", "Known induced emissions of selected routes"), nullableAmount(ledger?.knownInducedKgCo2e), "kgCO₂e"],
-    [localized(fr, "Émissions induites totales du flux résiduel sélectionné", "Total induced emissions of selected residual stream"), nullableAmount(ledger?.selectedResidualInducedKgCo2e), "kgCO₂e"],
-    [localized(fr, "Si tout est incinéré", "If all is incinerated"), result.allIncineratedInducedKgCo2e, "kgCO₂e"],
-    [localized(fr, "Si tout est enfoui", "If all is landfilled"), result.allLandfilledInducedKgCo2e, "kgCO₂e"],
-    [localized(fr, "Différence des seules émissions induites (enfouissement moins incinération)", "Induced emissions difference only (landfill minus incineration)"), result.inducedDifferenceKgCo2e, "kgCO₂e"],
-    [localized(fr, "Scénario Paris 2024", "Paris 2024 scenario"), result.paris.inducedKgCo2e, "kgCO₂e"],
-    [localized(fr, "Scénario France 2021 : contribution connue (91,3 % de la masse)", "France 2021 scenario: known contribution (91.3% of mass)"), result.france.knownInducedKgCo2e, "kgCO₂e"],
-    [localized(fr, "Scénario France 2021 : total", "France 2021 scenario: total"), result.france.totalInducedKgCo2e, "kgCO₂e"],
-    [localized(fr, "Crédit de recyclage du flux résiduel supplémentaire", "Additional residual stream recycling credit"), additional.recyclingCreditKgCo2e, "kgCO₂e"],
-    [localized(fr, "Bénéfice climatique net de la collecte par rapport à l’abandon", "Net climate benefit of cleanup versus littering"), nullableAmount(ledger?.netCleanupBenefitKgCo2e), "kgCO₂e"],
-  ] as const;
-  return <dl className="grid gap-2 sm:grid-cols-2 text-sm">{rows.map(([label, amount, unit]) => <div key={label} className="rounded border p-2"><dt>{label}</dt><dd className="font-semibold tabular-nums">{fmt(amount, unit)}</dd></div>)}</dl>;
+  const rows = buildLedgerRows(ledger, additional, result);
+  const locale = fr ? "fr" : "en";
+
+  return (
+    <dl className="grid gap-2 sm:grid-cols-2 text-sm">
+      {rows.map(({ label, amount, unit }) => (
+        <div key={label[locale]} className="rounded border p-2">
+          <dt>{label[locale]}</dt>
+          <dd className="font-semibold tabular-nums">{fmt(amount, unit)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 function EnergyRecovery({ result, isFrench: fr, fmt }: { result: ScenarioResult; isFrench: boolean; fmt: FormatNumber }) {
@@ -59,7 +99,7 @@ export function CollectionResidualImpact({ input, position, destination, isFrenc
   const additional = projectResidualImpact(ledger?.additionalKg ?? null, destination);
   const result = ledger?.scenarios ?? projectResidualImpact(null, "NO_RECYCLING_CREDIT");
   const nf = new Intl.NumberFormat(fr ? "fr-FR" : "en-US", { maximumFractionDigits: 3 });
-  const fmt: FormatNumber = (n, unit) => n === null ? "NA" : `${nf.format(n)} ${unit}`;
+  const fmt: FormatNumber = (n, unit) => n === null || n === undefined ? "NA" : `${nf.format(n)} ${unit}`;
   return <section className="mt-4 space-y-3 rounded-lg border border-slate-200 bg-white p-3" aria-label={fr ? "Traitement des ordures résiduelles et services écosystémiques" : "Residual waste treatment and ecosystem services"}>
     <h4 className="font-bold text-slate-900">{fr ? "Traitement des ordures résiduelles" : "Residual waste treatment"}</h4>
     <p className="text-xs text-slate-700">{fr ? "Ce calcul annexe distingue le flux résiduel supplémentaire, les autres flux non recyclés et les fractions orientées mais non traitées. Les pertes après traitement restent à part car leur frontière ACV est inconnue. Les mégots sont exclus. Les scénarios Paris/France portent sur la masse résiduelle identifiée et utilisent un proxy OMR, pas un facteur spécifique à chaque matière. La position choisie peut ne pas satisfaire les contraintes." : "This separate calculation distinguishes additional residue, other non-recycling streams and routed but untreated fractions. Post-treatment losses are separate because their LCA boundary is unknown. Butts are excluded. Paris/France scenarios cover identified residual mass and use a mixed-household-waste proxy, not a material-specific factor. The selected position may not satisfy constraints."}</p>
