@@ -61,6 +61,22 @@ test("Git repository view reads the committed tree and ignores dirty/untracked f
   assert.equal(filesystemView.exists("documentation/parallel.md"), true);
 });
 
+test("Git repository view gives large tracked-tree listings a bounded output buffer", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-repository-view-large-tree-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  let observedBuffer = 0;
+  const output = Buffer.from(`${"x".repeat(1_048_727)}\0`, "utf8");
+  const gitExecutor = (_command, args, options) => {
+    assert.equal(args[0], "ls-tree");
+    observedBuffer = options.maxBuffer;
+    return output;
+  };
+  const view = createGitRepositoryView("candidate", root, { gitExecutor });
+  assert.deepEqual(view.listFiles(), []);
+  assert.ok(observedBuffer >= output.length);
+  assert.ok(observedBuffer <= 32 * 1024 * 1024);
+});
+
 test("filesystem repository view excludes ignored local artifacts while retaining tracked files", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cleanmymap-repository-view-ignored-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

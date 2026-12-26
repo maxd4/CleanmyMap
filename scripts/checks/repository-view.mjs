@@ -6,6 +6,7 @@ import { gitExecutable, trustedCommandEnvironment } from "../ci/git-executable.m
 import { assertSafeDirectoryRoot, resolvePathWithinRoot } from "../ci/safe-paths.mjs";
 
 const DEFAULT_BATCH_CONTENT_TARGET_BYTES = 32 * 1024 * 1024;
+const GIT_TREE_OUTPUT_MAX_BUFFER_BYTES = 16 * 1024 * 1024;
 const BATCH_OUTPUT_MARGIN_BYTES = 1024;
 const BATCH_HEADER_MARGIN_BYTES = 128;
 
@@ -262,6 +263,7 @@ export function createGitRepositoryView(
   const repositoryRoot = path.resolve(root);
   const treeOutput = gitExecutor("git", ["ls-tree", "--full-tree", "-r", "-l", "-z", ref, "--"], {
     cwd: repositoryRoot,
+    maxBuffer: GIT_TREE_OUTPUT_MAX_BUFFER_BYTES,
   });
   const objectByPath = new Map();
   const blobIdByPath = new Map();
