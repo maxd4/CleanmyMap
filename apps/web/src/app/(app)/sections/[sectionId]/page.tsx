@@ -31,6 +31,22 @@ export function generateStaticParams() {
   return getSectionRouteParams();
 }
 
+async function redirectLegacySection(sectionId: string, searchParams: SectionPageProps["searchParams"]): Promise<void> {
+  if (sectionId === LEGACY_JOIN_FORM_ROUTE.split("/").at(-1)) {
+    permanentRedirect(buildSeoRedirectTarget("/sections/rejoindre-un-formulaire", await searchParams));
+  }
+  if (sectionId === "actors") {
+    permanentRedirect(buildSeoRedirectTarget("/sections/actors", await searchParams));
+  }
+  if (sectionId === "dm") {
+    permanentRedirect(buildSeoRedirectTarget("/sections/dm", await searchParams));
+  }
+  if (sectionId === "guide" || sectionId === "weather") {
+    const target = sectionId === "guide" ? "/sections/guide" : "/sections/weather";
+    permanentRedirect(buildSeoRedirectTarget(target, await searchParams));
+  }
+}
+
 export async function generateMetadata({
   params,
 }: SectionPageProps): Promise<Metadata> {
@@ -84,34 +100,7 @@ export async function generateMetadata({
 export default async function SectionPage({ params, searchParams }: SectionPageProps) {
   const { sectionId } = await params;
   const normalizedSectionId = sectionId.toLowerCase();
-
-  if (normalizedSectionId === LEGACY_JOIN_FORM_ROUTE.split("/").at(-1)) {
-    permanentRedirect(
-      buildSeoRedirectTarget(
-        "/sections/rejoindre-un-formulaire",
-        await searchParams,
-      ),
-    );
-  }
-
-  if (normalizedSectionId === "actors") {
-    permanentRedirect(buildSeoRedirectTarget("/sections/actors", await searchParams));
-  }
-
-  if (normalizedSectionId === "dm") {
-    permanentRedirect(buildSeoRedirectTarget("/sections/dm", await searchParams));
-  }
-
-  if (normalizedSectionId === "guide" || normalizedSectionId === "weather") {
-    permanentRedirect(
-      buildSeoRedirectTarget(
-        normalizedSectionId === "guide"
-          ? "/sections/guide"
-          : "/sections/weather",
-        await searchParams,
-      ),
-    );
-  }
+  await redirectLegacySection(normalizedSectionId, searchParams);
 
   const section = getSectionRubriqueById(sectionId);
 

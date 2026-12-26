@@ -70,6 +70,19 @@ type ResolvedActionIdentity = {
   actorNameOptions: string[];
 };
 
+type NewActionAuthContext = {
+  userId: string | null;
+  localDevAuth: Awaited<ReturnType<typeof getLocalDevAuthState>>;
+  identity: Awaited<ReturnType<typeof getCurrentUserIdentity>>;
+};
+
+async function loadNewActionAuthContext(): Promise<NewActionAuthContext> {
+  const { userId } = await getSafeAuthSession();
+  const localDevAuth = await getLocalDevAuthState();
+  const identity = userId ? await getCurrentUserIdentity() : null;
+  return { userId, localDevAuth, identity };
+}
+
 export async function resolveNewActionPageContext(
   searchParams?: Promise<NewActionPageSearchParams>,
 ): Promise<NewActionPageContext> {
@@ -83,9 +96,7 @@ export async function resolveNewActionPageContext(
   const section = normalizeActionCreationSection(params?.["section"], { step: params?.["step"], panel: params?.["panel"] ? panel : undefined, subsection: params?.["subsection"], from });
   const subsection = normalizeActionCreationSubsection(params?.["subsection"], { step: params?.["step"], panel });
   const requestedTab = resolveSingleSearchParam(params?.["tab"]);
-  const { userId } = await getSafeAuthSession();
-  const localDevAuth = await getLocalDevAuthState();
-  const identity = userId ? await getCurrentUserIdentity() : null;
+  const { userId, localDevAuth, identity } = await loadNewActionAuthContext();
   const { tab, initialSpace, returnUrl } = await resolveActionCreationRoute({
     actionId,
     duplicateFromActionId,

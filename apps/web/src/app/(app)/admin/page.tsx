@@ -22,6 +22,48 @@ export const metadata: Metadata = {
     "Back-office du site pour gérer les utilisateurs, la modération et les demandes.",
 };
 
+function AdminAccessScreen({ authUnavailable = false }: { authUnavailable?: boolean }) {
+  return (
+    <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_rgba(255,249,243,0.98)_0%,_rgba(246,239,228,0.96)_48%,_rgba(238,231,219,0.98)_100%)] px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-4xl items-center justify-center">
+        <AdminAccessState className="w-full" authUnavailable={authUnavailable} />
+      </div>
+    </div>
+  );
+}
+
+type AdminPageIdentity = NonNullable<Awaited<ReturnType<typeof getCurrentUserIdentity>>>;
+type AdminPageContext =
+  | { authorized: false; authUnavailable: boolean }
+  | {
+      authorized: true;
+      accountCompletion: Awaited<ReturnType<typeof loadAccountCompletionGateState>> | null;
+      identity: AdminPageIdentity;
+      profile: ReturnType<typeof toProfile>;
+      role: AdminPageIdentity["activeRole"];
+      grantedRole: AdminPageIdentity["role"];
+    };
+
+async function loadAdminPageContext(userId: string | null, clerkReachable: boolean): Promise<AdminPageContext> {
+  if (!clerkReachable) return { authorized: false, authUnavailable: true };
+  if (!userId) return { authorized: false, authUnavailable: false };
+
+  const accountCompletion = await loadAccountCompletionGateState({ userId, clerkReachable }).catch(() => null);
+  const identity = await getCurrentUserIdentity().catch(() => null);
+  const role = identity?.activeRole ?? "benevole";
+  const grantedRole = identity?.role ?? "benevole";
+  const profile = toProfile(role);
+  if (!isAdminLikeProfile(profile) || !identity) return { authorized: false, authUnavailable: false };
+  return { authorized: true, accountCompletion, identity, profile, role, grantedRole };
+}
+
+async function loadAdminPageSources(activeTab: ReturnType<typeof resolveAdminCockpitTab>) {
+  const adminSources = activeTab === "summary" ? await loadAdminSources() : null;
+  const inboxSource = activeTab === "inbox" ? await loadAdminInboxSource() : null;
+  const auditSource = activeTab === "audit" ? await loadAdminAuditSource() : null;
+  return { adminSources, inboxSource, auditSource };
+}
+
 export default async function AdminPage({
   searchParams,
 }: {
@@ -31,71 +73,23 @@ export default async function AdminPage({
   const moderationPreset = parseAdminModerationParam(resolvedSearchParams?.moderation);
   const { userId, clerkReachable } = await getSafeAuthSession();
   const locale = await getServerLocale();
+  const context = await loadAdminPageContext(userId, clerkReachable);
+  if (!context.authorized) return <AdminAccessScreen authUnavailable={context.authUnavailable} />;
 
-  if (!clerkReachable) {
-    return (
-      <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_rgba(255,249,243,0.98)_0%,_rgba(246,239,228,0.96)_48%,_rgba(238,231,219,0.98)_100%)] px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-4xl items-center justify-center">
-          <AdminAccessState className="w-full" authUnavailable />
-        </div>
-      </div>
-    );
-  }
-
-  if (!userId) {
-    return (
-      <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_rgba(255,249,243,0.98)_0%,_rgba(246,239,228,0.96)_48%,_rgba(238,231,219,0.98)_100%)] px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-4xl items-center justify-center">
-          <AdminAccessState className="w-full" />
-        </div>
-      </div>
-    );
-  }
-
-  const accountCompletion = await loadAccountCompletionGateState({
-    userId,
-    clerkReachable,
-  }).catch(() => null);
-
-  const identity = await getCurrentUserIdentity().catch(() => null);
-  const role = identity?.activeRole ?? "benevole";
-  const grantedRole = identity?.role ?? "benevole";
-  const profile = toProfile(role);
-
-  if (!isAdminLikeProfile(profile)) {
-    return (
-      <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_rgba(255,249,243,0.98)_0%,_rgba(246,239,228,0.96)_48%,_rgba(238,231,219,0.98)_100%)] px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-4xl items-center justify-center">
-          <AdminAccessState className="w-full" />
-        </div>
-      </div>
-    );
-  }
-
-  if (!identity) {
-    return (
-      <div className="min-h-screen bg-[radial-gradient(ellipse_at_top,_rgba(255,249,243,0.98)_0%,_rgba(246,239,228,0.96)_48%,_rgba(238,231,219,0.98)_100%)] px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-4xl items-center justify-center"><AdminAccessState className="w-full" /></div>
-      </div>
-    );
-  }
-
-  const activeTab = resolveAdminCockpitTab(resolvedSearchParams?.tab, moderationPreset, role === "max");
-  const adminSources = activeTab === "summary" ? await loadAdminSources() : null;
-  const inboxSource = activeTab === "inbox" ? await loadAdminInboxSource() : null;
-  const auditSource = activeTab === "audit" ? await loadAdminAuditSource() : null;
+  const activeTab = resolveAdminCockpitTab(resolvedSearchParams?.tab, moderationPreset, context.role === "max");
+  const sources = await loadAdminPageSources(activeTab);
 
   return (
-    <AccountCompletionGate state={accountCompletion}>
+    <AccountCompletionGate state={context.accountCompletion}>
       <AdminPageContent
-        adminSources={adminSources}
-        inboxSource={inboxSource}
-        auditSource={auditSource}
+        adminSources={sources.adminSources}
+        inboxSource={sources.inboxSource}
+        auditSource={sources.auditSource}
         activeTab={activeTab}
-        identity={identity}
-        profile={profile}
-        role={role}
-        grantedRole={grantedRole}
+        identity={context.identity}
+        profile={context.profile}
+        role={context.role}
+        grantedRole={context.grantedRole}
         locale={locale}
         moderationPreset={moderationPreset}
       />

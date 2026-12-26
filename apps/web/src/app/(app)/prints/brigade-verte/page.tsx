@@ -19,6 +19,50 @@ export const metadata: Metadata = {
 // Justification Vercel : rendu dynamique requis pour session Clerk et calcul des preuves personnelles
 export const dynamic = "force-dynamic";
 
+type BrigadeVerteProof = Awaited<ReturnType<typeof computeBrigadeVerteProgress>>["proofs"][number];
+
+function VerifiedOperations({ proofs }: { proofs: BrigadeVerteProof[] }) {
+  return (
+    <section className="mb-6">
+      <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-600 mb-3 border-b border-zinc-100 pb-1">
+        Opérations « Quartier Propre » vérifiées par CleanMyMap (2 / 2)
+      </h2>
+      <div className="space-y-3">
+        {proofs.slice(0, 2).map((proof, idx) => (
+          <div
+            key={proof.actionId}
+            className="border border-zinc-200 rounded-lg p-4 bg-white space-y-2 text-sm"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-emerald-800">
+                Preuve n°{idx + 1} — Opération Quartier Propre
+              </span>
+              <span className="text-xs text-zinc-500">
+                Date d&apos;action : <strong>{proof.actionDate}</strong>
+              </span>
+            </div>
+            <div className="text-zinc-800">
+              <span className="text-zinc-500 text-xs">Lieu / Arrondissement :</span>{" "}
+              <strong>{proof.locationLabel}</strong>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs text-zinc-500 pt-1 border-t border-zinc-100">
+              <div>
+                Réf. action : <span className="font-mono text-zinc-600">{proof.actionId}</span>
+              </div>
+              <div className="text-right">
+                Qualification administrative :{" "}
+                <span className="font-medium text-zinc-700">
+                  {new Date(proof.qualifiedAt).toLocaleDateString("fr-FR")}
+                </span>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default async function PrintBrigadeVertePage() {
   const { userId } = await getSafeAuthSession();
 
@@ -123,43 +167,7 @@ export default async function PrintBrigadeVertePage() {
         </section>
 
         {/* Tableau des deux opérations vérifiées */}
-        <section className="mb-6">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-600 mb-3 border-b border-zinc-100 pb-1">
-            Opérations « Quartier Propre » vérifiées par CleanMyMap (2 / 2)
-          </h2>
-          <div className="space-y-3">
-            {proofs.slice(0, 2).map((proof, idx) => (
-              <div
-                key={proof.actionId}
-                className="border border-zinc-200 rounded-lg p-4 bg-white space-y-2 text-sm"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-emerald-800">
-                    Preuve n°{idx + 1} — Opération Quartier Propre
-                  </span>
-                  <span className="text-xs text-zinc-500">
-                    Date d&apos;action : <strong>{proof.actionDate}</strong>
-                  </span>
-                </div>
-                <div className="text-zinc-800">
-                  <span className="text-zinc-500 text-xs">Lieu / Arrondissement :</span>{" "}
-                  <strong>{proof.locationLabel}</strong>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs text-zinc-500 pt-1 border-t border-zinc-100">
-                  <div>
-                    Réf. action : <span className="font-mono text-zinc-600">{proof.actionId}</span>
-                  </div>
-                  <div className="text-right">
-                    Qualification administrative :{" "}
-                    <span className="font-medium text-zinc-700">
-                      {new Date(proof.qualifiedAt).toLocaleDateString("fr-FR")}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <VerifiedOperations proofs={proofs} />
 
         {/* Rappel des conditions externes vers le Diplôme Éco-Citoyen */}
         <section className="mb-6 p-4 border border-zinc-200 rounded-lg bg-zinc-50 text-xs space-y-2">
