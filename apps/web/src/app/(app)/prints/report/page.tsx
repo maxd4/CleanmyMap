@@ -112,11 +112,11 @@ export default async function PrintReportPage() {
           <header className={PAPER_SECTION}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <BrandLogo variant="lightSurface" alt="CleanMyMap" className="h-8 w-auto" sizes="10rem" priority />
-              <p className="text-xs font-semibold text-slate-700">Synthèse non certifiée · Périmètre global</p>
+              <p className="text-xs font-semibold text-slate-700">Synthèse indicative · Périmètre global</p>
             </div>
             <h2 className="text-2xl font-bold text-slate-950">Bilan des actions de dépollution</h2>
             <p className="text-sm text-slate-700">Période : {overview.periodDays} jours glissants · Modèle calculé le {report.generatedAt || "date non disponible"}</p>
-            <p className="text-sm text-slate-700">Source : modèle d’analyse CleanMyMap, corpus approuvé dans les limites du chargement. Ce document n’est ni un audit indépendant ni un artefact PDF historique.</p>
+            <p className="text-sm text-slate-700">Synthèse calculée par CleanMyMap à partir des données disponibles. Ce document ne remplace pas un audit indépendant.</p>
             {notices.length > 0 ? <div role="status" className="border-l-2 border-amber-600 pl-3 text-sm text-slate-900">{notices.map((notice) => <p key={notice}>{notice}</p>)}</div> : null}
           </header>
         </CmmGridItem>
@@ -125,8 +125,8 @@ export default async function PrintReportPage() {
         <CmmGridItem span={{ mobile: 4, tablet: 6, desktop: 12 }}><MonthlyResults data={monthlyData} /></CmmGridItem>
         <CmmGridItem span={{ mobile: 4, tablet: 6, desktop: 12 }}>
           <section className={PAPER_SECTION} aria-labelledby="print-method-title">
-            <h2 id="print-method-title" className="text-lg font-bold text-slate-950">Méthode et proxy</h2>
-            <p className="text-sm text-slate-700">Masses et effectifs manquants sont indisponibles; aucun ratio sans dénominateur n’est calculé. Les équivalences CleanMyMap sont des proxys, pas des mesures physiques, et ne permettent pas d’extrapoler au territoire.</p>
+            <h2 id="print-method-title" className="text-lg font-bold text-slate-950">À propos des estimations</h2>
+            <p className="text-sm text-slate-700">Les masses et effectifs absents ne sont pas estimés. Les équivalences ne sont pas des mesures physiques et ne représentent pas le territoire entier.</p>
             <p className="text-sm text-slate-700">Référentiel scientifique : <a href="/methodologie" className="font-semibold underline">cleanmymap.fr/methodologie</a></p>
           </section>
         </CmmGridItem>

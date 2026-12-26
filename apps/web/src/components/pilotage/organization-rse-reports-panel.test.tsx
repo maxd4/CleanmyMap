@@ -148,7 +148,7 @@ describe("OrganizationRseReportsPanel", () => {
     expect(host.textContent).toContain("Bilan");
     expect(host.querySelector('a[href*="/api/reports/generations/"]')?.getAttribute("href")).toContain("/pdf?theme=impact");
     expect(host.querySelector('a[href="/api/reports/generations/00000000-0000-4000-8000-000000000099/csv"]')?.textContent).toBe("Exporter le CSV");
-    await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Recréer depuis le snapshot")?.click(); });
+    await act(async () => { [...host.querySelectorAll("button")].find(button => button.textContent === "Recréer depuis la version enregistrée")?.click(); });
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining(`/api/reports/generations/00000000-0000-4000-8000-000000000099`), expect.objectContaining({ method: "POST" }));
   });
 

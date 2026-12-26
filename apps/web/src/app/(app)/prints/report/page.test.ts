@@ -35,13 +35,14 @@ describe("PrintReportPage", () => {
     expect(markup).toContain("cmm-print-report__section");
     expect(markup).toContain("data-testid=\"analytics-cockpit\"");
     expect(markup).toContain("Imprimer / Enregistrer en PDF");
-    expect(markup).toContain("Synthèse non certifiée");
+    expect(markup).toContain("Synthèse indicative");
     expect(markup).toContain("25 novembre 2026");
     expect(markup).toContain("12,4 kg");
     expect(markup).toContain("1/2 actions renseignées");
     expect(markup).toContain("Non renseigné");
-    expect(markup).toContain("Méthode et proxy");
-    expect(markup).toContain("indépendant du corpus analysé");
+    expect(markup).toContain("À propos des estimations");
+    expect(markup).toContain("ne représentent pas le territoire entier");
+    expect(markup).toContain("ne remplace pas un audit indépendant");
     for (const claim of ["Document certifié", "CMM-AUDIT-2026", "25/04/2026", "65%", "15%", "RGPD conforme", "Source ADEME Ref 2024", ">AA<"]) expect(markup).not.toContain(claim);
   });
 

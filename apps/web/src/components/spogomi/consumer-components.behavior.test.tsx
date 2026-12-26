@@ -16,7 +16,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => routerState, usePathname: (
 vi.mock("next/image", () => ({ default: ({ unoptimized: _unoptimized, fill: _fill, ...props }: Record<string, unknown>) => { void _unoptimized; void _fill; return React.createElement("img", props); } }));
 vi.mock("next/dynamic", () => ({ default: () => function DynamicComponent(props: Record<string, unknown>) { return React.createElement("div", props); } }));
 vi.mock("lucide-react", () => ({
-  ArrowRight: () => null, Award: () => null, CalendarDays: () => null, ChevronLeft: () => null,
+  ArrowRight: () => null, Award: () => null, CalendarDays: () => null, ChevronDown: () => null, ChevronLeft: () => null,
   ChevronRight: () => null, ClipboardCheck: () => null, Download: () => null, Eye: () => null,
   ExternalLink: () => null, FileText: () => null, Globe2: () => null, Gavel: () => null,
   Leaf: () => null, Link2: () => null, Megaphone: () => null, MapPin: () => null, Plus: () => null,
@@ -126,10 +126,10 @@ describe("SPOGOMI consumer components", () => {
   it("explains the participant quiz purpose, unchanged thresholds, optional experience and sports values", () => {
     const markup = renderToStaticMarkup(<SpogomiRegistrationQuiz eventId="event-1" divisionId="division-1" divisionLabel="Casual" onPassed={() => undefined} />);
 
-    expect(markup).toContain("ne sert pas à sélectionner une équipe");
-    expect(markup).toContain("toutes les réponses critiques");
-    expect(markup).toContain("au moins 80 % des autres");
-    expect(markup).toContain("informations facultatives séparées");
+    expect(markup).toContain("Ni sélection d’équipe, ni évaluation de votre motivation");
+    expect(markup).toContain("réponses critiques toutes correctes");
+    expect(markup).toContain("80 % minimum des autres");
+    expect(markup).toContain("Expérience de cleanwalk et commentaire facultatifs, sans effet sur la réussite");
     expect(markup).toContain("fair-play");
     expect(markup).toContain("respect des adversaires");
     expect(markup).toContain("Préparer mon quiz · guide général Casual");
