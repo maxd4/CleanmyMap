@@ -203,7 +203,7 @@
   "devDependencies": {
     "@aws-sdk/client-s3": "3.1173.0",
     "@axe-core/playwright": "4.14.1",
-    "@clerk/backend": "^3.29.0",
+    "@clerk/backend": "^3.41.0",
     "@clerk/testing": "2.3.0",
     "@ecologits/ecologits.js": "3.1.0",
     "@playwright/test": "^1.65.1",
