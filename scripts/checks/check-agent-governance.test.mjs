@@ -522,4 +522,39 @@ describe("AGENTS hierarchy governance", () => {
       fs.rmSync(fixture, { recursive: true, force: true });
     }
   });
+
+  it("keeps every relative link and anchor in detailed agent governance valid", () => {
+    const repositoryRoot = process.cwd();
+    const sourcePath = "documentation/operations/agent-governance-procedures.md";
+    const source = fs.readFileSync(path.join(repositoryRoot, sourcePath), "utf8");
+    const links = [...source.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)];
+
+    for (const match of links) {
+      const rawTarget = match[1];
+      if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(rawTarget)) continue;
+      const [pathAndQuery, fragment] = rawTarget.split("#", 2);
+      const relativePath = decodeURIComponent((pathAndQuery ?? "").split("?", 1)[0].replaceAll("\\", "/"));
+      const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(sourcePath), relativePath || sourcePath.split("/").at(-1)));
+      const absolutePath = path.join(repositoryRoot, ...resolved.split("/"));
+      assert.ok(fs.existsSync(absolutePath), `${sourcePath}: broken target ${rawTarget} -> ${resolved}`);
+
+      if (fragment === undefined || fragment === "") continue;
+      const target = fs.readFileSync(absolutePath, "utf8");
+      const usedSlugs = new Map();
+      const slugs = new Set();
+      for (const [, heading] of target.matchAll(/^#{1,6}\s+(.+?)\s*#*\s*$/gm)) {
+        const base = heading
+          .toLocaleLowerCase("fr-FR")
+          .replace(/<[^>]*>/g, "")
+          .replace(/[`*_~]/g, "")
+          .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+          .replace(/\s/g, "-");
+        const occurrence = usedSlugs.get(base) ?? 0;
+        usedSlugs.set(base, occurrence + 1);
+        slugs.add(occurrence === 0 ? base : `${base}-${occurrence}`);
+      }
+      assert.ok(slugs.has(decodeURIComponent(fragment)), `${sourcePath}: broken anchor ${rawTarget} in ${resolved}`);
+    }
+    assert.ok(links.length > 0, `${sourcePath}: expected to inspect relative Markdown links`);
+  });
 });

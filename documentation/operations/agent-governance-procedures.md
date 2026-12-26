@@ -71,7 +71,7 @@ sans créer de workflow parallèle ni assouplir `R01`–`R06` :
    réellement incomplet. Pour tout lot runtime, ne jamais déclarer `TERMINE`
    ou `réceptionné` si les objectifs de tests ciblés, la couverture par
    fichier et les preuves discriminantes définis dans
-   [`testing-quality-coverage.md`](documentation/development/testing-quality-coverage.md)
+   [`testing-quality-coverage.md`](../development/testing-quality-coverage.md)
    (couverture et duplication contrôlées conjointement) ne sont pas atteints :
    publier progressivement les corrections conformes, mais maintenir le verdict
    `PARTIEL` tant que la réception reste insatisfaite.
@@ -89,7 +89,7 @@ suffit jamais à prouver un code mort; toute suppression inclut la mise à jour
 des références devenues obsolètes.
 
 Appliquer à toute correction qualité la [règle de cause racine, marge durable et
-non-déplacement de dette](documentation/development/quality-fix-rigor.md).
+non-déplacement de dette](../development/quality-fix-rigor.md).
 
 Une correction structurelle ou d'audit préserve, sauf demande explicite, le comportement existant (résultats métier, distinctions `null`/`undefined`/zéro/absent/erreur, ordre des effets et écritures, transactions, idempotence, concurrence, retries, AuthN/AuthZ/RLS/validations serveur, contrats API, formats persistés, états asynchrones et annulations) et reste distincte d'une modification fonctionnelle : toute anomalie métier découverte est identifiée et traitée explicitement. Sont interdits : conversions de types non démontrées, assertions non-null injustifiées, `catch` silencieux et parallélisation d'opérations dépendantes. Avant un refactoring à risque insuffisamment couvert, poser des tests de caractérisation proportionnés sans imposer de validation exhaustive systématique.
 
@@ -113,7 +113,7 @@ contenu ancien, retirer une assertion pertinente ou réduire une protection
 pour obtenir artificiellement un succès.
 Un échec d'outil, de compte, de session ou d'interface ne suffit pas à bloquer.
 Essayer les alternatives pertinentes déjà autorisées; appliquer le
-[`runbook de récupération`](documentation/operations/agent-resource-recovery.md).
+[`runbook de récupération`](./agent-resource-recovery.md).
 Ne demander ni action réalisable ainsi ni permission nouvelle. Qualifier
 l'obstacle, poursuivre les lots indépendants et ne contourner aucune protection.
 Ne jamais interrompre le travail par une demande interactive visant à identifier
@@ -133,23 +133,23 @@ partiel. Utiliser le point d'entrée npm `audit:*` et son export commun.
 Le bilan fournit le chemin absolu, la taille et le SHA-256 de chaque archive.
 Les tests unitaires et simples contrôles CI ne déclenchent pas cette obligation.
 Le fonctionnement et la rétention sont décrits dans
-[Audits et preuves CI](documentation/development/testing-quality-audits.md#export-canonique-des-audits).
+[Audits et preuves CI](../development/testing-quality-audits.md#export-canonique-des-audits).
 
 Toute fonctionnalité nouvelle ou modification significative utilisant des
 ressources ou traitements automatiques respecte le
-[contrat de défaillance bornée](documentation/operations/platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources).
+[contrat de défaillance bornée](./platform-cost-governance.md#défaillance-bornée-et-maîtrise-des-ressources).
 Implémenter et tester les bornes applicables, justifier les autres et suivre
-le [guide de validation](documentation/development/TESTING.md#validation-des-bornes-de-ressources).
+le [guide de validation](../development/TESTING.md#validation-des-bornes-de-ressources).
 Les tests de saturation, de charge et les tests de concurrence destructifs
 sont interdits en production.
 
 Les exécutions de tests et preuves de navigateur suivent aussi les garde-fous
-opérationnels de [`documentation/development/validation-execution-guardrails.md`](documentation/development/validation-execution-guardrails.md)
+opérationnels de [`documentation/development/validation-execution-guardrails.md`](../development/validation-execution-guardrails.md)
 pour le rattachement au worktree, la sélection effective, les relances et
 l'invalidation des preuves devenues obsolètes.
 
 Pour les prompts correctifs de couverture après revue, appliquer la
-[règle de regroupement](documentation/development/testing-quality-coverage.md#regroupement-des-correctifs-de-couverture-après-revue).
+[règle de regroupement](../development/testing-quality-coverage.md#regroupement-des-correctifs-de-couverture-après-revue).
 
 Choisir les tests et contrôles à partir de la surface d'impact transitive, des
 responsabilités touchées et des contrats modifiés, et non des seuls fichiers
@@ -203,7 +203,7 @@ Toute création ou modification runtime ou de tests (y compris suite à une revu
 de commits, quel que soit l'agent — ChatGPT, Codex, Gemini ou autre) suit la
 boucle obligatoire de développement, de tests discriminants et de réception
 conjointe (couverture et duplication) par fichier définie dans
-[`testing-quality-coverage.md`](documentation/development/testing-quality-coverage.md)
+[`testing-quality-coverage.md`](../development/testing-quality-coverage.md)
 et contrôlable via `npm run check:reception` et
 `npm run audit:quality -- coverage-duplication`. La réception exige mesure
 initiale et finale sur le périmètre attribué, atteinte des objectifs de
