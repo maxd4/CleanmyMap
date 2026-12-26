@@ -158,7 +158,28 @@ function checkBootstrapScope() {
       };
 }
 
-function main() {
+export function formatBudgetSummary(results, { bootstrapScope, sessionMemory } = {}) {
+  const failures = results.filter((result) => !result.ok && !result.warning);
+  if (bootstrapScope && !bootstrapScope.ok) failures.push({ path: "bootstrap scope", message: bootstrapScope.message });
+  if (sessionMemory && !sessionMemory.valid) failures.push({ path: "latest-session.md format", message: sessionMemory.errors.join("; ") });
+  const warnings = results.filter((result) => result.warning);
+  if (sessionMemory?.valid && sessionMemory.stale) warnings.push({ path: "latest-session.md freshness", message: `${sessionMemory.ageDays} days; threshold 14` });
+  const skills = results.find((result) => result.path === ".agents/skills/*/SKILL.md (total)");
+  const outcome = failures.length ? "FAIL" : "PASS";
+  const lines = [`CONTEXT_BUDGET=${outcome} checks=${results.length + 2} failures=${failures.length} warnings=${warnings.length}${skills ? ` skill_bytes=${skills.bytes}/${skills.maxBytes}` : ""}`];
+  for (const warning of warnings) lines.push(`WARN ${warning.path}: ${warning.message}`);
+  for (const failure of failures) lines.push(`FAIL ${failure.path}: ${failure.message}`);
+  return lines.join("\n");
+}
+
+export function main(args = process.argv.slice(2)) {
+  const unknown = args.filter((arg) => arg !== "--summary");
+  if (unknown.length) {
+    console.error(`Usage: context-budget-check.mjs [--summary] (unknown: ${unknown.join(", ")})`);
+    process.exitCode = 2;
+    return;
+  }
+  const summary = args.includes("--summary");
   const results = checkContentBudgets();
   const sessionMemoryPath = join(ROOT, "documentation", "sessions", "history", "latest-session.md");
   const sessionMemory = existsSync(sessionMemoryPath)
@@ -167,28 +188,33 @@ function main() {
   const bootstrapScope = checkBootstrapScope();
   let failed = false;
 
-  console.log("Context budget check:");
-  for (const result of results) {
-    const prefix = result.warning ? "WARN" : result.ok ? "OK" : "FAIL";
-    console.log(`- [${prefix}] ${result.path}: ${result.message}`);
-    if (!result.ok && !result.warning) {
+  if (summary) {
+    console.log(formatBudgetSummary(results, { bootstrapScope, sessionMemory }));
+    failed = results.some((result) => !result.ok && !result.warning) || !bootstrapScope.ok || !sessionMemory.valid;
+  } else {
+    console.log("Context budget check:");
+    for (const result of results) {
+      const prefix = result.warning ? "WARN" : result.ok ? "OK" : "FAIL";
+      console.log(`- [${prefix}] ${result.path}: ${result.message}`);
+      if (!result.ok && !result.warning) {
+        failed = true;
+      }
+    }
+
+    const bootstrapPrefix = bootstrapScope.ok ? "OK" : "FAIL";
+    console.log(`- [${bootstrapPrefix}] bootstrap scope: ${bootstrapScope.message}`);
+    if (!bootstrapScope.ok) {
       failed = true;
     }
-  }
 
-  const bootstrapPrefix = bootstrapScope.ok ? "OK" : "FAIL";
-  console.log(`- [${bootstrapPrefix}] bootstrap scope: ${bootstrapScope.message}`);
-  if (!bootstrapScope.ok) {
-    failed = true;
-  }
-
-  if (!sessionMemory.valid) {
-    console.log(`- [FAIL] latest-session.md format: ${sessionMemory.errors.join("; ")}`);
-    failed = true;
-  } else {
-    console.log(`- [OK] latest-session.md format: valid (${sessionMemory.date})`);
-    if (sessionMemory.stale) {
-      console.warn(`- [WARN] latest-session.md is stale (${sessionMemory.ageDays} days; threshold 14)`);
+    if (!sessionMemory.valid) {
+      console.log(`- [FAIL] latest-session.md format: ${sessionMemory.errors.join("; ")}`);
+      failed = true;
+    } else {
+      console.log(`- [OK] latest-session.md format: valid (${sessionMemory.date})`);
+      if (sessionMemory.stale) {
+        console.warn(`- [WARN] latest-session.md is stale (${sessionMemory.ageDays} days; threshold 14)`);
+      }
     }
   }
 

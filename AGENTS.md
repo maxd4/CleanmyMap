@@ -8,7 +8,7 @@ La gouvernance universelle est définie ici, dans R01–R06. Les fichiers scoped
 
 Lire [les procédures détaillées R01, R03 et R05](documentation/operations/agent-governance-procedures.md) au besoin; elles complètent ce noyau. Appliquer les owners de [sécurité](documentation/security/SECURITY.md), [validation](documentation/development/TESTING.md), [mémoire de session](documentation/operations/agent-memory-governance.md) et [publication](scripts/AGENTS.md) selon le périmètre.
 
-Chaque session significative exécute `npm run session:bootstrap` puis `npm run session:budget` avant écriture substantielle. À la clôture, exécuter `npm run session:close -- --done "..." --next "..." --risk "..."` selon la gouvernance mémoire. Un avertissement de mémoire stale ne bloque pas.
+Chaque session significative exécute `npm run session:compact` avant écriture substantielle; `npm run session:bootstrap` et `npm run session:budget` restent disponibles séparément. À la clôture, exécuter `npm run session:close -- --done "..." --next "..." --risk "..."` selon la gouvernance mémoire. Un avertissement de mémoire stale ne bloque pas.
 
 ## Règles de travail
 

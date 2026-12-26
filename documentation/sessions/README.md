@@ -2,7 +2,7 @@
 
 **Statut : CONTEXT / HISTORY, jamais CURRENT pour le comportement applicatif.** Le bootstrap reprend d'abord l'état Git (`HEAD`, `origin/main`, log court et status). Les règles de [AGENTS.md](../../AGENTS.md), les `AGENTS.md` scoped et [project_context.md](./project_context.md) restent les sources de contrat; [history/latest-session.md](./history/latest-session.md) ne contient que les risques transverses actifs.
 
-Les scripts `scripts/dev/session-bootstrap.mjs`, `scripts/dev/context-budget-check.mjs` et `scripts/dev/update-session-memory.mjs` possèdent les contrôles de format, budget, stale et clôture. `npm run session:bootstrap` affiche l'état Git sans charger de contexte historique volumineux. `npm run session:budget` vérifie les limites et le format du résumé partagé. `npm run session:close` écrit par défaut une note bornée sous `.local/session-close/` (ignorée par Git); ajouter `--shared` pour modifier explicitement `history/latest-session.md`, que le générateur compacte automatiquement sous ses limites.
+Les scripts `scripts/dev/session-bootstrap.mjs`, `scripts/dev/context-budget-check.mjs` et `scripts/dev/update-session-memory.mjs` possèdent les contrôles de format, budget, stale et clôture. `npm run session:compact` regroupe bootstrap et un résultat de budget compact dans un appel, avec statut Git par compteurs et liste bornée; `npm run session:bootstrap` reste disponible sans contrôle de budget et `npm run session:budget` conserve son rapport détaillé. `npm run session:close` écrit par défaut une note bornée sous `.local/session-close/` (ignorée par Git); ajouter `--shared` pour modifier explicitement `history/latest-session.md`, que le générateur compacte automatiquement sous ses limites.
 
 ## Ressources disponibles
 

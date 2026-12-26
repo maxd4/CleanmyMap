@@ -177,6 +177,7 @@
     "checks": "npm run checks:full",
     "maintenance:check": "npm run checks:maintenance",
     "session:bootstrap": "node scripts/dev/session-bootstrap.mjs",
+    "session:compact": "node scripts/dev/session-bootstrap.mjs --with-budget",
     "session:close": "node scripts/dev/update-session-memory.mjs",
     "session:budget": "node scripts/dev/context-budget-check.mjs",
     "screenshots": "node documentation/pages_site/screen/capture-pages.mjs",

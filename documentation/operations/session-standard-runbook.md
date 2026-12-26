@@ -12,8 +12,7 @@ Executer une session de travail fiable avec un ordre fixe:
 Depuis la racine du repo:
 
 ```bash
-npm run session:bootstrap
-npm run session:budget
+npm run session:compact
 npm run check:doc-visuals
 npm run check:lockfile-policy
 npm run quality:top-heavy

@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { evaluateContentBudget, measureContent, RULES, checkContentBudgets } from "./context-budget-check.mjs";
+import { evaluateContentBudget, formatBudgetSummary, measureContent, RULES, checkContentBudgets } from "./context-budget-check.mjs";
 
 test("text volume is unchanged when the same instructions are rewrapped", () => {
   const wrapped = "one two\nthree four\nfive";
@@ -117,4 +117,25 @@ test("aggregate skill budget catches total growth while individual skills fit", 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("compact budget summary reports status, aggregate skills, warnings, and failures", () => {
+  const summary = formatBudgetSummary([
+    { path: "AGENTS.md", ok: true, warning: false, bytes: 9000 },
+    { path: "review.md", ok: true, warning: true, message: "warning (36499/36500 bytes)" },
+    { path: ".agents/skills/*/SKILL.md (total)", ok: true, warning: false, bytes: 75_000, maxBytes: 100_000 },
+  ], {
+    bootstrapScope: { ok: true, message: "ok" },
+    sessionMemory: { valid: true, stale: false },
+  });
+
+  assert.match(summary, /^CONTEXT_BUDGET=PASS checks=5 failures=0 warnings=1 skill_bytes=75000\/100000/);
+  assert.match(summary, /WARN review\.md: warning/);
+  assert.doesNotMatch(summary, /AGENTS\.md/);
+
+  const failing = formatBudgetSummary([
+    { path: "too-large.md", ok: false, warning: false, message: "over budget (21/20 bytes)" },
+  ], { bootstrapScope: { ok: true }, sessionMemory: { valid: true, stale: false } });
+  assert.match(failing, /^CONTEXT_BUDGET=FAIL checks=3 failures=1 warnings=0/);
+  assert.match(failing, /FAIL too-large\.md: over budget/);
 });

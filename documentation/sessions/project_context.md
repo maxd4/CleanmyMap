@@ -66,7 +66,7 @@ Pour une tâche ordinaire, lire dans cet ordre :
 
 ## Points d'entrée de session et validation
 
-- Démarrage : `npm run session:bootstrap` et `npm run session:budget`.
+- Démarrage compact : `npm run session:compact`; les commandes `session:bootstrap` et `session:budget` restent utilisables séparément.
 - Validation ciblée : `npm run checks:development` (sélectionnée selon les fichiers touchés).
 - Gates applicatives : `npm run test:regression-gates` et tests ciblés du
   workspace concerné (`npm run test -w apps/web -- ...`).

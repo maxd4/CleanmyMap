@@ -127,9 +127,21 @@ Updated: YYYY-MM-DD
 - ...
 ```
 
-`npm run session:bootstrap` prend comme contexte de reprise `HEAD`, `origin/main`,
-les cinq derniers commits publiés et `git status`, sans charger de mémoire
-volumineuse. `npm run session:budget` valide le format partagé et les budgets.
+`npm run session:compact` regroupe le bootstrap et le statut du budget dans une
+sortie; `npm run session:bootstrap` et `npm run session:budget` restent
+disponibles séparément. Le bootstrap reprend `HEAD`, `origin/main`, les cinq
+derniers commits publiés et les compteurs Git exacts; il limite la liste des
+fichiers affichés et indique le nombre omis. Le mode `--with-budget` rapporte
+le budget PASS/FAIL en une ligne compacte sans changer le comportement bloquant
+de `session:budget`.
+
+Pour condenser un log CI déjà téléchargé ou reçu sur stdin, utiliser le lecteur
+read-only `node scripts/ci/summarize-ci-failure-log.mjs [fichier]`. Il retire
+les séquences ANSI et les lignes de progression décoratives, compacte les
+warnings identiques avec leur compteur, sélectionne les signatures d'échec et
+leur contexte borné, puis indique les lignes omises. L'entrée est limitée par
+défaut à 8 Mio et la sortie à 16 Kio; le script ne fait aucun appel réseau et
+ne modifie pas le log source.
 Une date de plus de 14 jours est signalée comme `STALE`, sans bloquer le
 démarrage. `session:close` écrit par défaut une note locale ignorée; `--shared`
 demande explicitement la mise à jour du fichier partagé. Cette mise à jour

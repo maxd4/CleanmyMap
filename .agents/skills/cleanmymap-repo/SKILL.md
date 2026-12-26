@@ -12,7 +12,7 @@ tags: "[cleanmymap, repository, governance]"
 Les règles universelles R01–R06 sont définies uniquement dans
 [`AGENTS.md`](../../../AGENTS.md), autorité unique. Ce skill n'ajoute pas de
 second workflow. Begin a meaningful session
-with `npm run session:bootstrap` and `npm run session:budget`; close it with
+with `npm run session:compact` (or use bootstrap and budget separately); close it with
 `npm run session:close` (local and ignored by default; add `--shared` only for
 active cross-session blockers or risks) using the contract in
 [`agent-memory-governance.md`](../../../documentation/operations/agent-memory-governance.md).
