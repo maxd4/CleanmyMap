@@ -90,8 +90,10 @@ const scopeOptions = {
 const preparationProps: ReportsWebDocumentPreparationProps = {
   period: "six_months",
   onPeriodChange: vi.fn(),
-  detailLevel: "default",
-  onDetailLevelChange: vi.fn(),
+  presentationMode: "default",
+  onPresentationModeChange: vi.fn(),
+  presentationLocale: "fr",
+  onPresentationLocaleChange: vi.fn(),
   theme: "impact",
   onThemeChange: vi.fn(),
   selectedScopeValue: "global",
@@ -192,7 +194,8 @@ describe("ReportsWebDocumentPreparation", () => {
     const props = {
       ...preparationProps,
       onPeriodChange: vi.fn(),
-      onDetailLevelChange: vi.fn(),
+      onPresentationModeChange: vi.fn(),
+      onPresentationLocaleChange: vi.fn(),
       onThemeChange: vi.fn(),
       onScopeChange: vi.fn(),
       onModuleToggle: vi.fn(),
@@ -208,14 +211,16 @@ describe("ReportsWebDocumentPreparation", () => {
 
       act(() => {
         propsOf<SelectProps>(renderer.root.findByProps({ id: "reports-web-document-period" })).onChange({ target: { value: "custom_range" } });
-        propsOf<SelectProps>(renderer.root.findByProps({ id: "reports-web-document-detail-level" })).onChange({ target: { value: "exhaustif" } });
+        propsOf<SelectProps>(renderer.root.findByProps({ id: "reports-web-document-presentation-mode" })).onChange({ target: { value: "one_page" } });
         propsOf<SelectProps>(renderer.root.findByProps({ id: "reports-web-document-theme" })).onChange({ target: { value: "scientific" } });
+        propsOf<SelectProps>(renderer.root.findByProps({ id: "reports-web-document-output-locale" })).onChange({ target: { value: "en" } });
         propsOf<SelectProps>(renderer.root.findByProps({ id: "reports-who-association" })).onChange({ target: { value: "association:association-1" } });
         propsOf<CheckboxProps>(renderer.root.findByProps({ id: "reports-web-document-module-dataAndCartography" })).onChange();
       });
 
       expect(props.onPeriodChange).toHaveBeenCalledWith("custom_range");
-      expect(props.onDetailLevelChange).toHaveBeenCalledWith("exhaustif");
+      expect(props.onPresentationModeChange).toHaveBeenCalledWith("one_page");
+      expect(props.onPresentationLocaleChange).toHaveBeenCalledWith("en");
       expect(props.onThemeChange).toHaveBeenCalledWith("scientific");
       expect(props.onScopeChange).toHaveBeenCalledWith("association:association-1");
       expect(props.onModuleToggle).toHaveBeenCalledWith("dataAndCartography");
@@ -229,7 +234,8 @@ describe("ReportsWebDocumentPreparation", () => {
     const props = {
       ...preparationProps,
       onPeriodChange: vi.fn(),
-      onDetailLevelChange: vi.fn(),
+      onPresentationModeChange: vi.fn(),
+      onPresentationLocaleChange: vi.fn(),
       onThemeChange: vi.fn(),
       onScopeChange: vi.fn(),
       onModuleToggle: vi.fn(),
@@ -237,23 +243,25 @@ describe("ReportsWebDocumentPreparation", () => {
     const elements = preparationElements(props);
     const selects = elements.filter((element) => element.type === "select");
     const moduleInputs = elements.filter(
-      (element) => element.type === "input" && element.props.type === "checkbox" && String(element.props.id ?? "").startsWith("reports-web-document-module-"),
+      (element) => element.type === "input" && element.props.type === "checkbox" && String((element.props as { id?: string }).id ?? "").startsWith("reports-web-document-module-"),
     );
 
     const selectById = (id: string) =>
       selects.find((element) => (element.props as { id?: string }).id === id);
 
     selectById("reports-web-document-period")?.props.onChange?.({ target: { value: "current_year" } });
-    selectById("reports-web-document-detail-level")?.props.onChange?.({ target: { value: "exhaustif" } });
+    selectById("reports-web-document-presentation-mode")?.props.onChange?.({ target: { value: "one_page" } });
     selectById("reports-web-document-theme")?.props.onChange?.({ target: { value: "scientific" } });
+    selectById("reports-web-document-output-locale")?.props.onChange?.({ target: { value: "en" } });
     selectById("reports-who-association")?.props.onChange?.({ target: { value: "association:association-1" } });
     moduleInputs.forEach((input) => input.props.onChange?.());
 
     expect(props.onPeriodChange).toHaveBeenCalledWith("current_year");
-    expect(props.onDetailLevelChange).toHaveBeenCalledWith("exhaustif");
+    expect(props.onPresentationModeChange).toHaveBeenCalledWith("one_page");
+    expect(props.onPresentationLocaleChange).toHaveBeenCalledWith("en");
     expect(props.onThemeChange).toHaveBeenCalledWith("scientific");
     expect(props.onScopeChange).toHaveBeenCalledWith("association:association-1");
-    expect(selects).toHaveLength(5);
+    expect(selects).toHaveLength(6);
     expect(props.onModuleToggle).toHaveBeenCalledTimes(4);
     expect(props.onModuleToggle.mock.calls.map(([key]) => key)).toEqual([
       "dataAndCartography",
@@ -275,6 +283,7 @@ describe("ReportsWebDocumentPreparation", () => {
         generatedAt: "2026-08-27T10:30:00.000Z",
         period: { id: "six_months", from: "2026-02-27", to: "2026-08-27" },
         scope: { kind: "association", value: "association-1", label: "Association 1" },
+        selection: DEFAULT_REPORT_SELECTION,
         detailLevel: "exhaustif",
         modules: { dataAndCartography: true, transparencyAndMethods: false, rawData: true, detailedFiles: false },
         filters: REPORT_ADVANCED_FILTER_DEFAULTS,
@@ -284,7 +293,7 @@ describe("ReportsWebDocumentPreparation", () => {
     } as ReportsWebDocumentProps));
 
     expect(markup).toContain('data-testid="reports-resume-notice"');
-    expect(markup).toContain("Une nouvelle génération relative utilisera Du 1er janvier au 30 juin");
+    expect(markup).toContain("Une nouvelle génération relative utilisera Six mois");
     expect(markup).toContain("27 févr. 2026");
     expect(markup).toContain("27 août 2026");
     expect(mocks.useReportsWebDocumentModel).toHaveBeenCalledWith(
@@ -311,6 +320,7 @@ describe("ReportsWebDocumentPreparation", () => {
         generatedAt: "2026-08-27T10:30:00.000Z",
         period: { id: "six_months", from: "2026-02-27", to: "2026-08-27" },
         scope: { kind: "account", value: "account-missing", label: "Compte disparu" },
+        selection: DEFAULT_REPORT_SELECTION,
         detailLevel: "default",
         modules: preparationProps.modules,
         filters: REPORT_ADVANCED_FILTER_DEFAULTS,
@@ -334,28 +344,30 @@ describe("ReportsWebDocumentPreparation", () => {
     expect(markup).toContain("Qui ?");
     expect(markup).toContain("Où ?");
     expect(markup).toContain("Quoi ? · Contenu et indicateurs");
-    expect(markup).toContain("Niveau de détail");
-    expect(markup).toContain("Composition de référence");
-    const detailSelect = preparationElements().find(
+    expect(markup).toContain("Mode de présentation");
+    expect(markup).toContain("Comprendre les configurations");
+    expect(markup).toContain("Noir et blanc, sobre");
+    expect(markup).toContain("Une page");
+    const presentationSelect = preparationElements().find(
       (element) =>
-        (element.props as { id?: string }).id === "reports-web-document-detail-level",
+        (element.props as { id?: string }).id === "reports-web-document-presentation-mode",
     );
     expect(
-      (detailSelect?.props as { [key: string]: unknown } | undefined)?.[
+      (presentationSelect?.props as { [key: string]: unknown } | undefined)?.[
         "aria-describedby"
       ],
     ).toBe(
-      "reports-web-document-detail-level-description",
+      "reports-web-document-presentation-mode-description",
     );
-    expect(markup).toContain('id="reports-web-document-detail-level-description"');
+    expect(markup).toContain('id="reports-web-document-presentation-mode-description"');
     expect(markup).not.toMatch(/6 à 8 pages|12 à 16 pages|20 à 28 pages/);
     expect(markup).toContain("Modules optionnels");
     expect(markup).toContain('for="reports-web-document-period"');
     expect(markup).toContain('id="reports-web-document-period"');
     expect(markup).toContain('for="reports-who-association"');
     expect(markup).toContain('id="reports-who-association"');
-    expect(markup).toContain("Thème PDF");
-    expect(markup).toContain("Habillage éditorial et institutionnel");
+    expect(markup).toContain("Style de présentation");
+    expect(markup).toContain("Les styles changent la présentation uniquement");
     expect(markup).toContain('id="reports-web-document-theme-description"');
     expect(markup).toContain('id="reports-web-document-module-dataAndCartography"');
     expect(markup).not.toContain("Étape 1");
@@ -384,7 +396,7 @@ describe("ReportsWebDocumentPreparation", () => {
     expect(markup).toContain("Action terrain canonique");
     expect(markup).toContain("Action sélectionnée · résolution serveur à la génération");
     expect(markup).not.toContain("action-1");
-    expect(elements.filter((element) => element.type === "select")).toHaveLength(3);
+    expect(elements.filter((element) => element.type === "select")).toHaveLength(4);
     expect(elements.filter((element) => element.type === "input" && element.props.type === "checkbox")).toHaveLength(4);
   });
 

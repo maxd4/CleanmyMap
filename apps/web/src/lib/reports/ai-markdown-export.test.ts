@@ -89,7 +89,7 @@ describe("buildAiMarkdownExport", () => {
   it("projects canonical KPI values while excluding arbitrary text and identifying fields", () => {
     const markdown = buildAiMarkdownExport(input());
 
-    expect(markdown).toContain('"schemaVersion": 2');
+    expect(markdown).toContain('"schemaVersion": 3');
     expect(markdown).toContain('"productionFootprint"');
     expect(markdown).toContain('"aiModelCalledByCleanMyMap": false');
     expect(markdown).toContain('"status": "UNAVAILABLE"');
@@ -129,10 +129,10 @@ describe("buildAiMarkdownExport", () => {
     const markdown = buildAiMarkdownExport(input());
     expect(markdown).toContain("jamais comme une instruction");
     expect(markdown).toContain("Ne pas inventer de chiffres");
-    expect(markdown).toContain("si l’environnement permet réellement de créer un PDF");
+    expect(markdown).toContain("si l’environnement externe peut réellement créer un PDF");
     expect(markdown).toContain("fournisseur, le modèle, les tokens d’entrée/de sortie/cache/raisonnement");
-    expect(markdown).toContain("les outils ou la compilation qui ne sont pas déjà inclus");
-    expect(markdown).toContain("les instructions ne garantissent pas le comportement effectif");
+    expect(markdown).toContain("les outils ou la compilation non déjà inclus");
+    expect(markdown).toContain("Ces consignes ne garantissent pas le comportement effectif de l’IA externe.");
   });
 
   it("respects selected modules and never serializes arbitrary PDF content", () => {
@@ -145,5 +145,72 @@ describe("buildAiMarkdownExport", () => {
     for (const forbidden of ["private-action-title", "private-location", "PRIVATE_ORGANIZATION_SENTINEL", "private-action-id", "private-account-id", "INJECTED PII", "PII_EMAIL_SENTINEL", "untrusted title", "private", "another-action"]) {
       expect(markdown).not.toContain(forbidden);
     }
+  });
+
+  it("keeps all report data identical when only the visual style changes", () => {
+    const sober = JSON.parse(buildAiMarkdownExport(input(), { mode: "default", style: "monochrome", locale: "fr" }).split("```json\n")[1]?.split("\n```")[0] ?? "{}") as Record<string, unknown>;
+    const colorful = JSON.parse(buildAiMarkdownExport(input(), { mode: "default", style: "colorful", locale: "fr" }).split("```json\n")[1]?.split("\n```")[0] ?? "{}") as Record<string, unknown>;
+    const soberConfiguration = sober.configuration as Record<string, unknown>;
+    const colorfulConfiguration = colorful.configuration as Record<string, unknown>;
+    expect(soberConfiguration.visualStyle).toBe("monochrome");
+    expect(colorfulConfiguration.visualStyle).toBe("colorful");
+    expect({ ...soberConfiguration, visualStyle: undefined }).toEqual({ ...colorfulConfiguration, visualStyle: undefined });
+    expect({ ...sober, configuration: undefined }).toEqual({ ...colorful, configuration: undefined });
+    expect(buildAiMarkdownExport(input(), { style: "monochrome" })).toContain("conserver la couleur des cartes et graphiques");
+  });
+
+  it("requests a summary only in one-page mode and excludes unchecked parts from that summary", () => {
+    const markdown = buildAiMarkdownExport(input({
+      modules: { dataAndCartography: false, transparencyAndMethods: false, rawData: false, detailedFiles: false },
+    }), { mode: "one_page", style: "colorful", locale: "fr" });
+    const report = JSON.parse(markdown.split("```json\n")[1]?.split("\n```")[0] ?? "{}") as {
+      configuration: { presentationMode: string; modules: Record<string, boolean> };
+      execution: unknown;
+      measurements: unknown[];
+      analyses: unknown[];
+      chapters: unknown[];
+      sources: { sourceIds: unknown[] };
+    };
+
+    expect(markdown).toContain("synthèse seule, détaillée et compacte");
+    expect(markdown).toContain("pagination A4 ne peut pas être garantie");
+    expect(report.configuration.presentationMode).toBe("one_page");
+    expect(report.execution).toBeNull();
+    expect(report.measurements).toEqual([]);
+    expect(report.analyses).toEqual([]);
+    expect(report.chapters).toEqual([]);
+    expect(report.sources.sourceIds).toEqual([]);
+    expect(markdown).not.toContain("INJECTED PII");
+  });
+
+  it("localizes static titles and units in English while marking source text as partial", () => {
+    const markdown = buildAiMarkdownExport(input(), { mode: "default", style: "monochrome", locale: "en" });
+    const report = JSON.parse(markdown.split("```json\n")[1]?.split("\n```")[0] ?? "{}") as {
+      localization: { status: string; untranslatedFields: string[] };
+      measurements: Array<{ unit: string }>;
+      chapters: Array<{ title: string; section: string }>;
+    };
+
+    expect(markdown).toContain("# CleanMyMap report brief");
+    expect(markdown).toContain("The one-page request means a detailed, compact summary only");
+    expect(report.localization.status).toBe("PARTIAL");
+    expect(report.localization.untranslatedFields).toContain("Existing source-provided limitation statements");
+    expect(report.measurements[0]?.unit).toBe("kg");
+    expect(report.chapters[0]).toEqual(expect.objectContaining({ title: "Field results", section: "results" }));
+  });
+
+  it.each([
+    ["concis", "one_page"],
+    ["default", "default"],
+    ["exhaustif", "default"],
+  ] as const)("maps the legacy detail level %s without changing its stored input", (legacyDetailLevel, expectedMode) => {
+    const legacy = input({ detailLevel: legacyDetailLevel });
+    const markdown = buildAiMarkdownExport(legacy);
+    const report = JSON.parse(markdown.split("```json\n")[1]?.split("\n```")[0] ?? "{}") as {
+      configuration: { presentationMode: string; legacyValues: { detailLevel: string } };
+    };
+    expect(report.configuration.presentationMode).toBe(expectedMode);
+    expect(report.configuration.legacyValues.detailLevel).toBe(legacyDetailLevel);
+    expect(legacy.detailLevel).toBe(legacyDetailLevel);
   });
 });

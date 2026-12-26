@@ -19,6 +19,7 @@ export type ReportsWebDocumentExportControlsProps = {
     period: string;
     detailLevel: string;
     style: string;
+    language?: string;
     includedParts: string[];
     omissions: string[];
   };

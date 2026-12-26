@@ -33,6 +33,7 @@ export type AiMarkdownExportConfirmationProps = {
     period: string;
     detailLevel: string;
     style: string;
+    language?: string;
     includedParts: string[];
     omissions: string[];
   };
@@ -231,6 +232,7 @@ export function AiMarkdownExportConfirmation({
             <dt>{isFrench ? "Période" : "Period"}</dt><dd className="font-medium">{effectiveConfiguration.period}</dd>
             <dt>{isFrench ? "Détail" : "Detail"}</dt><dd className="font-medium">{effectiveConfiguration.detailLevel}</dd>
             <dt>{isFrench ? "Présentation" : "Presentation"}</dt><dd className="font-medium">{effectiveConfiguration.style}</dd>
+            {effectiveConfiguration.language ? <><dt>{isFrench ? "Langue du fichier" : "File language"}</dt><dd className="font-medium">{effectiveConfiguration.language}</dd></> : null}
           </dl>
           <div>
             <p className="font-medium">{isFrench ? "Parties incluses" : "Included parts"}</p>

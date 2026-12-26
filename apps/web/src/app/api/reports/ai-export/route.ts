@@ -93,7 +93,7 @@ export async function POST(request: Request): Promise<Response> {
 
   let markdown: string;
   try {
-    markdown = buildAiMarkdownExport(resolved.input);
+    markdown = buildAiMarkdownExport(resolved.input, parsed.request.request.aiPresentation);
   } catch (error) {
     if (reservation?.allowed) {
       await releaseReportExportSlot({ userId: access.userId, reservation }).catch(() => undefined);

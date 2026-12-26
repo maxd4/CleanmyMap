@@ -95,10 +95,21 @@ describe("POST /api/reports/ai-export", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(body).toBe("# Brief contrôlé");
     expect(body).not.toContain("PII_EMAIL_SENTINEL");
-    expect(mocks.markdown).toHaveBeenCalledWith(expect.objectContaining({ scopeKind: "single_action" }));
+    expect(mocks.markdown).toHaveBeenCalledWith(expect.objectContaining({ scopeKind: "single_action" }), undefined);
     expect(mocks.resolve).toHaveBeenCalledWith(expect.objectContaining({ kind: "single_action" }), expect.any(String), "reader", expect.any(String), { auditFailures: false });
     expect(mocks.quota).not.toHaveBeenCalled();
     expect(mocks.persistence).not.toHaveBeenCalled();
+  });
+
+  it("forwards the ephemeral Markdown presentation without adding it to the resolved snapshot", async () => {
+    const presentation = { mode: "one_page", style: "monochrome", locale: "en" } as const;
+    await POST(request({ ...validBody, aiPresentation: presentation }));
+
+    expect(mocks.markdown).toHaveBeenCalledWith(expect.objectContaining({ scopeKind: "single_action" }), presentation);
+    expect(mocks.resolve).toHaveBeenCalledWith(expect.objectContaining({
+      kind: "single_action",
+      request: expect.objectContaining({ aiPresentation: presentation }),
+    }), expect.any(String), "reader", expect.any(String), { auditFailures: false });
   });
 
   it("refuses an oversized Markdown document with 413 and no truncation", async () => {

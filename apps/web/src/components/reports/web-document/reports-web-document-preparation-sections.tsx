@@ -1,14 +1,11 @@
 "use client";
 
 import { CalendarDays, MapPin } from "lucide-react";
+import { CmmDisclosure } from "@/components/ui/cmm-disclosure";
 import { ReportsAdvancedFiltersPanel } from "./reports-advanced-filters-panel";
 import {
-  DETAIL_LEVEL_OPTIONS,
   REPORT_MODULE_DEFINITIONS,
-  REPORT_PDF_THEME_OPTIONS,
-  detailLevelDescription,
   periodLabel,
-  type DetailLevelId,
   type ModuleState,
   type ReportAdvancedFilters,
   type ReportPdfTheme,
@@ -17,6 +14,7 @@ import {
 import type { ReportActionChoice } from "@/lib/reports/report-action-choices";
 import { ORGANIZER_TYPE_OPTIONS } from "@/lib/actions/organizer-type";
 import type { ReportSelection } from "@/lib/reports/report-selection";
+import type { ReportAiLocale, ReportAiPresentationMode } from "@/lib/reports/report-ai-presentation";
 
 export function ReportsSelectionControls(props: {
   mode: "action" | "period";
@@ -313,40 +311,39 @@ export function ReportsScopeControls(props: {
 }
 
 export function ReportsOptionControls(props: {
-  detailLevel: DetailLevelId;
-  onDetailLevelChange: (value: DetailLevelId) => void;
+  mode: ReportAiPresentationMode;
+  onModeChange: (value: ReportAiPresentationMode) => void;
   theme: ReportPdfTheme;
   onThemeChange: (value: ReportPdfTheme) => void;
+  locale: ReportAiLocale;
+  onLocaleChange: (value: ReportAiLocale) => void;
 }) {
   return (
     <>
       <div className="space-y-2">
         <label
-          htmlFor="reports-web-document-detail-level"
+          htmlFor="reports-web-document-presentation-mode"
           className="block text-sm font-black cmm-text-primary"
         >
-          Niveau de détail
+          Mode de présentation
         </label>
         <select
-          id="reports-web-document-detail-level"
-          value={props.detailLevel}
-          onChange={(event) =>
-            props.onDetailLevelChange(event.target.value as DetailLevelId)
-          }
-          aria-describedby="reports-web-document-detail-level-description"
+          id="reports-web-document-presentation-mode"
+          value={props.mode}
+          onChange={(event) => props.onModeChange(event.target.value as ReportAiPresentationMode)}
+          aria-describedby="reports-web-document-presentation-mode-description"
           className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-[inset_0_1px_4px_rgba(15,23,42,0.04)] outline-none transition focus:border-red-300"
         >
-          {DETAIL_LEVEL_OPTIONS.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.label}
-            </option>
-          ))}
+          <option value="default">Par défaut</option>
+          <option value="one_page">Une page</option>
         </select>
         <p
-          id="reports-web-document-detail-level-description"
+          id="reports-web-document-presentation-mode-description"
           className="text-xs leading-5 cmm-text-secondary"
         >
-          {detailLevelDescription(props.detailLevel)}
+          {props.mode === "one_page"
+            ? "Demande une synthèse seule, détaillée et compacte. La pagination A4 du document produit par une IA externe ne peut pas être garantie."
+            : "Demande les parties sélectionnées qui disposent de données pertinentes."}
         </p>
       </div>
       <div className="space-y-2">
@@ -354,7 +351,7 @@ export function ReportsOptionControls(props: {
           htmlFor="reports-web-document-theme"
           className="block text-sm font-black cmm-text-primary"
         >
-          Thème PDF
+          Style de présentation
         </label>
         <select
           id="reports-web-document-theme"
@@ -365,22 +362,44 @@ export function ReportsOptionControls(props: {
           aria-describedby="reports-web-document-theme-description"
           className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-[inset_0_1px_4px_rgba(15,23,42,0.04)] outline-none transition focus:border-red-300"
         >
-          {REPORT_PDF_THEME_OPTIONS.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.label}
-            </option>
-          ))}
+          <option value="scientific">Noir et blanc, sobre</option>
+          <option value="impact">Coloré</option>
         </select>
         <p
           id="reports-web-document-theme-description"
           className="text-xs leading-5 cmm-text-secondary"
         >
-          {
-            REPORT_PDF_THEME_OPTIONS.find((option) => option.id === props.theme)
-              ?.description
-          }
+          Les styles changent la présentation uniquement; les couleurs utiles aux cartes et graphiques sont conservées.
         </p>
       </div>
+      <div className="space-y-2 sm:col-span-2">
+        <label htmlFor="reports-web-document-output-locale" className="block text-sm font-black cmm-text-primary">
+          Langue du fichier Markdown
+        </label>
+        <select
+          id="reports-web-document-output-locale"
+          value={props.locale}
+          onChange={(event) => props.onLocaleChange(event.target.value as ReportAiLocale)}
+          aria-describedby="reports-web-document-output-locale-description"
+          className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-[inset_0_1px_4px_rgba(15,23,42,0.04)] outline-none transition focus:border-red-300"
+        >
+          <option value="fr">Français</option>
+          <option value="en">English</option>
+        </select>
+        <p id="reports-web-document-output-locale-description" className="text-xs leading-5 cmm-text-secondary">
+          Les sections, consignes, unités et formats sont localisés; des noms de sources ou limites fournis peuvent rester dans leur langue d’origine.
+        </p>
+      </div>
+      <CmmDisclosure summary="Comprendre les configurations" tone="sky" size="sm" className="sm:col-span-2">
+        <div className="space-y-2 text-sm leading-5 cmm-text-secondary">
+          <p><strong>Par défaut :</strong> les parties sélectionnées et pertinentes sont demandées.</p>
+          <p><strong>Une page :</strong> l’IA externe reçoit une demande de synthèse seule, sans parties détaillées; A4 n’est pas garanti.</p>
+          {REPORT_MODULE_DEFINITIONS.map((part) => <p key={part.id}><strong>{part.label} :</strong> {part.description}</p>)}
+          <p><strong>Noir et blanc, sobre :</strong> demande un document lisible à l’impression et conserve les couleurs informatives.</p>
+          <p><strong>Coloré :</strong> demande une hiérarchie colorée sans modifier les données.</p>
+          <p>Les données, calculs, statuts et limites ne dépendent pas du style. Une partie décochée doit rester absente de la synthèse.</p>
+        </div>
+      </CmmDisclosure>
     </>
   );
 }

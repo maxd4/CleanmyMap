@@ -33,6 +33,11 @@ import {
 import type { ReportsWebDocumentProps } from "./reports-web-document.types";
 import { buildReportActionChoices, isEligibleReportActionContract } from "@/lib/reports/report-action-choices";
 import { buildReportDepartmentOptions, DEFAULT_REPORT_SELECTION, filterContractsByReportSelection, type ReportSelection } from "@/lib/reports/report-selection";
+import {
+  resolveReportAiPresentation,
+  type ReportAiLocale,
+  type ReportAiPresentationMode,
+} from "@/lib/reports/report-ai-presentation";
 
 export function useReportsWebDocumentConfig(props: ReportsWebDocumentProps) {
   const {
@@ -65,6 +70,15 @@ export function useReportsWebDocumentConfig(props: ReportsWebDocumentProps) {
   const [customRange, setCustomRange] = useState({ from: resumeConfig?.period.from ?? "", to: resumeConfig?.period.to ?? "" });
   const [detailLevel, setDetailLevel] = useState<DetailLevelId>(resumeConfig?.detailLevel ?? DEFAULT_REPORT_DETAIL_LEVEL);
   const [reportTheme, setReportTheme] = useState<ReportPdfTheme>(resumeConfig?.theme ?? DEFAULT_REPORT_PDF_THEME);
+  const [presentationMode, setPresentationMode] = useState<ReportAiPresentationMode>(() =>
+    resolveReportAiPresentation({ legacyDetailLevel: resumeConfig?.detailLevel, legacyTheme: resumeConfig?.theme }).mode,
+  );
+  const [presentationLocale, setPresentationLocale] = useState<ReportAiLocale>("fr");
+  const aiPresentation = {
+    mode: presentationMode,
+    style: reportTheme === "scientific" ? "monochrome" as const : "colorful" as const,
+    locale: presentationLocale,
+  };
   const [modules, setModules] = useState<ModuleState>(resumeConfig?.modules ?? DEFAULT_REPORT_MODULES);
   const [advancedFilters, setAdvancedFilters] = useState<ReportAdvancedFilters>(resumeConfig?.filters ?? REPORT_ADVANCED_FILTER_DEFAULTS);
   const [selection, setSelection] = useState<ReportSelection>(resumeConfig?.selection ?? DEFAULT_REPORT_SELECTION);
@@ -173,7 +187,7 @@ export function useReportsWebDocumentConfig(props: ReportsWebDocumentProps) {
     selection, setSelection, departmentOptions,
     selectionCount, selectionCountExact,
     actionCorpusAvailability, customRange, setCustomRange, detailLevel, setDetailLevel,
-    selectionValid, reportTheme, setReportTheme, modules, advancedFilters, setAdvancedFilters, advancedFiltersOpen,
+    selectionValid, reportTheme, setReportTheme, presentationMode, setPresentationMode, presentationLocale, setPresentationLocale, aiPresentation, modules, advancedFilters, setAdvancedFilters, advancedFiltersOpen,
     setAdvancedFiltersOpen, reportNow, periodSelection, periodSelectionValid, scopeNeedsNewSelection,
     resumeNoticeLines, dataAvailabilityNotices, activeScopeLabel, coverageRangeLabel, selectedScopeValue,
     defaultTitle, pdfData, showPreview, setShowPreview, historyWarning, setHistoryWarning,

@@ -13,6 +13,19 @@ Les paramètres de génération déterminent **quelles données entrent dans un 
 - des **objectifs mesurables**, qui sont des objets métier persistants distincts ;
 - de la **preuve de fiabilité** des données, qui dépend du serveur et des contrats canoniques.
 
+L’export Markdown expose séparément un mode de présentation (`default` ou
+`one_page`), un style (`monochrome` ou `colorful`) et une langue (`fr` par
+défaut, ou `en`). Ces choix s’appliquent au brief Markdown seulement : ils ne
+modifient ni les filtres métier, ni les calculs, ni les snapshots de génération.
+Le mode `one_page` demande une synthèse seule et compacte; une IA externe ne
+garantit pas une pagination A4 exacte. Les anciennes valeurs `concis` et
+`exhaustif` sont lues sans écriture rétroactive : `concis` correspond à `one_page`,
+`default` et `exhaustif` correspondent à `default`. Les thèmes historiques
+`scientific`/`impact` correspondent respectivement à `monochrome`/`colorful`.
+En anglais, les titres et unités connus sont traduits; les identifiants de
+source et certaines limites fournies peuvent rester dans leur langue d’origine
+et le brief les signale comme traduction partielle.
+
 Le générateur multi-actions accepte les périmètres `global`, `account`, `association` et `arrondissement`, ainsi que `thirty_days`, `three_months`, `six_months`, `twelve_months`, `current_year`, `full_history` et `custom_range`. L'identifiant historique `six_months` conserve sa fenêtre glissante de six mois calendaires en UTC, bornée par l'instant de génération. `first_half_year_v2` porte la période civile fixe du 1er janvier au 30 juin de l'année civile courante, en `Europe/Paris`. Chaque snapshot conserve l'identifiant de période, ses bornes résolues `from`/`to` et son fuseau. La relecture et la reprise utilisent ces bornes persistées sans recalculer les périodes pour l'année courante. Les dates personnalisées sont deux dates civiles inclusives `YYYY-MM-DD`, interprétées en UTC sur `dates.observedAt`. Le périmètre `single_action` est un contrat distinct : son identifiant est résolu côté serveur et ses bornes restent verrouillées sur l'action. Pour le fonctionnement courant, voir la [fiche `/reports`](../../pages_site/routes/03-cartographie-impact/reports/reports-README.md) et le code associé.
 
 ### Bilans organisationnels — candidat Lot 03

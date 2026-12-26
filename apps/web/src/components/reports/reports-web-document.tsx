@@ -11,7 +11,7 @@ import {
   reportPeriodLabel,
 } from "@/components/reports/web-document/reports-web-document.shared";
 import { useReportsWebDocumentConfig } from "@/components/reports/web-document/use-reports-web-document-config";
-import { buildGenerationRequest, useReportsWebDocumentExport } from "@/components/reports/web-document/use-reports-web-document-export";
+import { buildAiMarkdownExportRequest, useReportsWebDocumentExport } from "@/components/reports/web-document/use-reports-web-document-export";
 import type { ReportsWebDocumentProps } from "@/components/reports/web-document/reports-web-document.types";
 
 export type { ReportsWebDocumentProps } from "@/components/reports/web-document/reports-web-document.types";
@@ -22,7 +22,7 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
   const config = useReportsWebDocumentConfig(props);
   const exportController = useReportsWebDocumentExport(config);
   const { actionMediaAvailability = "available" } = props;
-  const aiExportRequest = buildGenerationRequest(config);
+  const aiExportRequest = buildAiMarkdownExportRequest(config);
   const aiExportFallbackFilename = aiExportRequest.input.type === "single_action"
     ? `cleanmymap-action-${aiExportRequest.input.actionId}-rapport-ia.md`
     : "cleanmymap-multi-action-rapport-ia.md";
@@ -42,10 +42,13 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
     singleAction,
     customRange,
     setCustomRange,
-    detailLevel,
-    setDetailLevel,
     reportTheme,
     setReportTheme,
+    presentationMode,
+    setPresentationMode,
+    presentationLocale,
+    setPresentationLocale,
+    aiPresentation,
     modules,
     advancedFilters,
     setAdvancedFilters,
@@ -85,8 +88,10 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
           actionChoices={actionChoices}
           actionChoicesAvailability={actionChoicesAvailability}
           actionCorpusAvailability={actionCorpusAvailability}
-          detailLevel={detailLevel}
-          onDetailLevelChange={setDetailLevel}
+          presentationMode={presentationMode}
+          onPresentationModeChange={setPresentationMode}
+          presentationLocale={presentationLocale}
+          onPresentationLocaleChange={setPresentationLocale}
           theme={reportTheme}
           onThemeChange={setReportTheme}
           customRange={customRange}
@@ -139,8 +144,9 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
               actionCount: selectionValid ? report.totals.actions : null,
               scope: activeScopeLabel,
               period: singleAction ? "Bilan d’une action" : reportPeriodLabel(period, false, period === "custom_range" || period === "custom_range_v2" ? customRange : undefined),
-              detailLevel: detailLevel === "concis" ? "Concis" : detailLevel === "exhaustif" ? "Exhaustif" : "Par défaut",
-              style: reportTheme === "scientific" ? "Scientifique" : "Impact",
+              detailLevel: presentationMode === "one_page" ? "Une page" : "Par défaut",
+              style: aiPresentation.style === "monochrome" ? "Noir et blanc, sobre" : "Coloré",
+              language: aiPresentation.locale === "en" ? "English" : "Français",
               includedParts: ["Synthèse obligatoire", ...config.pdfData.chapters.map((chapter) => chapter.title)],
               omissions: [
                 ...dataAvailabilityNotices,

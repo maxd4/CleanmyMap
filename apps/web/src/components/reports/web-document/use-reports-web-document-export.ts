@@ -16,6 +16,8 @@ type ReportGenerationRequestConfig = Pick<ReportConfig, "advancedFilters" | "det
   model: Pick<ReportConfig["model"], "scopeKind" | "scopeValue">;
 };
 
+type AiMarkdownRequestConfig = ReportGenerationRequestConfig & Pick<ReportConfig, "aiPresentation">;
+
 export function buildGenerationRequest(config: ReportGenerationRequestConfig): ReportGenerationRequest {
   const { advancedFilters, detailLevel, modules, periodSelection, reportTheme, singleAction } = config;
   return singleAction
@@ -32,6 +34,10 @@ export function buildGenerationRequest(config: ReportGenerationRequestConfig): R
         modules,
         theme: reportTheme,
       };
+}
+
+export function buildAiMarkdownExportRequest(config: AiMarkdownRequestConfig): ReportGenerationRequest {
+  return { ...buildGenerationRequest(config), aiPresentation: config.aiPresentation };
 }
 
 async function requestGeneratedPayload(config: ReportConfig): Promise<{ payload: PdfReportPayload; filename?: string; quotaRemaining: number }> {

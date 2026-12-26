@@ -5,11 +5,14 @@ import type { ReportGenerationPeriodSelection } from "./generation-period";
 import type { ReportScopeKind } from "./scope";
 import type { DetailLevelId, ModuleState } from "./report-pdf-data";
 import type { ReportSelection } from "./report-selection";
+import type { ReportAiPresentation } from "./report-ai-presentation";
 
 type ReportGenerationRequestOptions = {
   detailLevel: DetailLevelId;
   modules: ModuleState;
   theme?: "impact" | "scientific";
+  /** Ephemeral Markdown presentation; generation snapshots do not persist it. */
+  aiPresentation?: ReportAiPresentation;
 };
 
 type SingleActionReportGenerationRequest = ReportGenerationRequestOptions & {
@@ -36,6 +39,11 @@ export const organizationReportGenerationRequestSchema = z.object({
     detailedFiles: z.boolean(),
   }).strict(),
   theme: z.enum(["impact", "scientific"]).optional(),
+  aiPresentation: z.object({
+    mode: z.enum(["default", "one_page"]),
+    style: z.enum(["monochrome", "colorful"]),
+    locale: z.enum(["fr", "en"]),
+  }).strict().optional(),
   includeEngagements: z.boolean().optional(),
 }).strict();
 

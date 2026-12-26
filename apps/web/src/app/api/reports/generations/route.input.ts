@@ -27,6 +27,11 @@ import { buildOrganizationReportGenerationInput } from "@/lib/reports/organizati
 const MAX_REPORT_GENERATION_REQUEST_BYTES = 2 * 1024 * 1024;
 const detailLevelSchema = z.enum(["concis", "default", "exhaustif"]);
 const reportThemeSchema = z.enum(["impact", "scientific"]);
+const aiPresentationSchema = z.object({
+  mode: z.enum(["default", "one_page"]),
+  style: z.enum(["monochrome", "colorful"]),
+  locale: z.enum(["fr", "en"]),
+}).strict();
 const scopeKindSchema = z.enum(["global", "account", "association", "arrondissement"]);
 const periodIdSchema = z.enum([
   "thirty_days",
@@ -56,6 +61,7 @@ const singleActionRequestSchema = z.object({
   detailLevel: detailLevelSchema,
   modules: modulesSchema.strict(),
   theme: reportThemeSchema.optional(),
+  aiPresentation: aiPresentationSchema.optional(),
 }).strict();
 const multiActionRequestSchema = z.object({
   input: z.object({
@@ -71,6 +77,7 @@ const multiActionRequestSchema = z.object({
   detailLevel: detailLevelSchema,
   modules: modulesSchema.strict(),
   theme: reportThemeSchema.optional(),
+  aiPresentation: aiPresentationSchema.optional(),
 }).strict();
 export type ParsedReportGenerationRequest =
   | { kind: "single_action"; request: Extract<ReportGenerationRequest, { input: { type: "single_action" } }> }

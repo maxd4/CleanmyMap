@@ -2,9 +2,10 @@
 
 import { CmmCard } from "@/components/ui/cmm-card";
 
-import type { ModuleState, DetailLevelId, ReportPdfTheme, SelectedPeriodId, ReportAdvancedFilters } from "./reports-web-document.shared";
+import type { ModuleState, ReportPdfTheme, SelectedPeriodId, ReportAdvancedFilters } from "./reports-web-document.shared";
 import type { ReportActionChoice } from "@/lib/reports/report-action-choices";
 import type { ReportSelection } from "@/lib/reports/report-selection";
+import type { ReportAiLocale, ReportAiPresentationMode } from "@/lib/reports/report-ai-presentation";
 import {
   ReportsModuleControls,
   ReportsOptionControls,
@@ -18,8 +19,10 @@ import {
 export type ReportsWebDocumentPreparationProps = {
   period: SelectedPeriodId;
   onPeriodChange: (period: SelectedPeriodId) => void;
-  detailLevel: DetailLevelId;
-  onDetailLevelChange: (detailLevel: DetailLevelId) => void;
+  presentationMode?: ReportAiPresentationMode;
+  onPresentationModeChange?: (mode: ReportAiPresentationMode) => void;
+  presentationLocale?: ReportAiLocale;
+  onPresentationLocaleChange?: (locale: ReportAiLocale) => void;
   theme: ReportPdfTheme;
   onThemeChange: (theme: ReportPdfTheme) => void;
   customRange?: { from: string; to: string };
@@ -45,8 +48,6 @@ export type ReportsWebDocumentPreparationProps = {
   onAdvancedFiltersChange: (filters: ReportAdvancedFilters) => void;
   modules: ModuleState;
   onModuleToggle: (key: keyof ModuleState) => void;
-  advancedFilters: ReportAdvancedFilters;
-  onAdvancedFiltersChange: (filters: ReportAdvancedFilters) => void;
   resumeNotice?: string[];
   actionMediaAvailability?: "available" | "unavailable";
   advancedFiltersOpen?: boolean;
@@ -56,8 +57,10 @@ export type ReportsWebDocumentPreparationProps = {
 export function ReportsWebDocumentPreparation({
   period,
   onPeriodChange,
-  detailLevel,
-  onDetailLevelChange,
+  presentationMode = "default",
+  onPresentationModeChange = () => undefined,
+  presentationLocale = "fr",
+  onPresentationLocaleChange = () => undefined,
   theme,
   onThemeChange,
   customRange = { from: "", to: "" },
@@ -105,7 +108,7 @@ export function ReportsWebDocumentPreparation({
           <select id="reports-waste-category" value={advancedFilters.wasteCategory} onChange={(event) => onAdvancedFiltersChange({ ...advancedFilters, wasteCategory: event.target.value as ReportAdvancedFilters["wasteCategory"] })} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">
             <option value="any">Toutes les catégories</option><option value="recyclables">Recyclables</option><option value="glass">Verre</option><option value="household">Déchets ménagers</option><option value="other">Autres</option>
           </select>
-          <div className="grid gap-4 sm:grid-cols-2"><ReportsOptionControls detailLevel={detailLevel} onDetailLevelChange={onDetailLevelChange} theme={theme} onThemeChange={onThemeChange} /></div>
+          <div className="grid gap-4 sm:grid-cols-2"><ReportsOptionControls mode={presentationMode} onModeChange={onPresentationModeChange} theme={theme} onThemeChange={onThemeChange} locale={presentationLocale} onLocaleChange={onPresentationLocaleChange} /></div>
           <ReportsModuleControls modules={modules} onModuleToggle={onModuleToggle} />
         </div>
       </div>
