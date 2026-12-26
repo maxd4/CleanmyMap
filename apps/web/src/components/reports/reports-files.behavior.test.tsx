@@ -80,6 +80,23 @@ describe("ReportsFiles history state", () => {
     }));
   });
 
+  it("keeps civil-period labels distinct from the rolling historical six months", () => {
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(<ReportsFiles initialPage={page()} />);
+    });
+
+    try {
+      const options = renderer.root.findAllByType("option");
+      const labelByValue = new Map(options.map((option) => [String(option.props.value), option.children.join("")]));
+
+      expect(labelByValue.get("six_months")).toBe("6 mois · historique");
+      expect(labelByValue.get("first_half_year_v2")).toBe("Du 1er janvier au 30 juin");
+    } finally {
+      renderer.unmount();
+    }
+  });
+
   it("clears an initial outage after a successful filtered GET", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

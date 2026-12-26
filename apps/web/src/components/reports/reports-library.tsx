@@ -24,7 +24,7 @@ const PERIOD_OPTIONS = [
   ["custom_range_v2", "Dates personnalisées"],
   ["thirty_days", "30 jours"],
   ["three_months", "3 mois"],
-  ["six_months", "Du 1er janvier au 30 juin · historique"],
+  ["six_months", "6 mois · historique"],
   ["twelve_months", "12 mois"],
   ["current_year", "Année courante"],
   ["full_history", "Historique complet"],
