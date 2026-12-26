@@ -29,6 +29,105 @@ function freezeResolvedValue<T>(value: T): T {
   return value;
 }
 
+type MarkdownReservation = Awaited<ReturnType<typeof reserveReportExportSlot>>;
+type ExportedReportPackage = Awaited<ReturnType<typeof buildReportAiPackage>>;
+type ResolvedGeneration = Extract<Awaited<ReturnType<typeof resolveReportGenerationInput>>, { input: unknown }>;
+
+async function reserveMarkdownExport(userId: string): Promise<
+  | { dailyLimit: number | null; reservation: MarkdownReservation | null }
+  | { response: Response }
+> {
+  const role = await resolveReportExportRole(userId);
+  const dailyLimit = getReportExportDailyLimit("markdown", role);
+  const reservation = dailyLimit === null
+    ? null
+    : await reserveReportExportSlot(userId, "markdown", dailyLimit).catch((error: unknown) => {
+      console.error("Markdown report quota reservation failed", {
+        userId,
+        error: error instanceof Error ? error.message : "unknown_error",
+      });
+      return null;
+    });
+  if (dailyLimit !== null && !reservation) {
+    return { response: privateResponse(JSON.stringify({ error: "Quota journalier Markdown temporairement indisponible." }), {
+      status: 503,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    }) };
+  }
+  if (reservation && !reservation.allowed) {
+    return { response: privateResponse(JSON.stringify({
+      error: "Le quota journalier Markdown est épuisé.",
+      limit: dailyLimit,
+      remaining: "remaining" in reservation ? reservation.remaining : 0,
+      quotaDay: reservation.quotaDay,
+    }), {
+      status: 429,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    }) };
+  }
+  return { dailyLimit, reservation };
+}
+
+async function generateReportPackage(params: {
+  resolved: ResolvedGeneration;
+  userId: string;
+  reservation: MarkdownReservation | null;
+  presentation: Parameters<typeof buildReportAiPackage>[1];
+}): Promise<ExportedReportPackage | Response> {
+  try {
+    const generatedAt = params.resolved.input.payload.data.generatedAt ?? new Date().toISOString();
+    const ownerContext = await loadReportAiOwnerContext(params.userId, generatedAt);
+    const immutableResolution = freezeResolvedValue(params.resolved.input);
+    return await buildReportAiPackage(
+      immutableResolution,
+      params.presentation,
+      freezeResolvedValue(ownerContext),
+    );
+  } catch (error) {
+    if (params.reservation?.allowed) {
+      await releaseReportExportSlot({ userId: params.userId, reservation: params.reservation }).catch(() => undefined);
+    }
+    if (error instanceof ReportAiPackageLimitError) {
+      return privateResponse(JSON.stringify({ error: error.message }), {
+        status: 413,
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+      });
+    }
+    if (error instanceof ReportAiPackageAssetUnavailableError) {
+      return privateResponse(JSON.stringify({ error: error.message }), {
+        status: 503,
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+      });
+    }
+    console.error("Report AI package generation failed", {
+      userId: params.userId,
+      error: error instanceof Error ? error.message : "unknown_error",
+    });
+    return privateResponse(JSON.stringify({ error: "L’export du rapport IA n’a pas pu être généré." }), {
+      status: 500,
+      headers: { "Content-Type": "application/json; charset=utf-8" },
+    });
+  }
+}
+
+function buildReportPackageResponse(
+  exported: ExportedReportPackage,
+  reservation: MarkdownReservation | null,
+  dailyLimit: number | null,
+): Response {
+  const headers = new Headers({
+    "Content-Type": exported.mediaType,
+    "Content-Disposition": `attachment; filename="${exported.filename}"`,
+    "X-Content-Type-Options": "nosniff",
+  });
+  if (reservation?.allowed) {
+    headers.set("X-Report-Daily-Limit", String(dailyLimit));
+    headers.set("X-Report-Daily-Remaining", String("remaining" in reservation ? reservation.remaining : 0));
+    headers.set("X-Report-Quota-Day", reservation.quotaDay);
+  }
+  return privateResponse(Buffer.from(exported.bytes), { status: 200, headers });
+}
+
 export async function POST(request: Request): Promise<Response> {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) {
@@ -70,86 +169,14 @@ export async function POST(request: Request): Promise<Response> {
     return resolved.response;
   }
 
-  const role = await resolveReportExportRole(access.userId);
-  const dailyLimit = getReportExportDailyLimit("markdown", role);
-  const reservation = dailyLimit === null
-    ? null
-    : await reserveReportExportSlot(access.userId, "markdown", dailyLimit).catch((error: unknown) => {
-      console.error("Markdown report quota reservation failed", {
-        userId: access.userId,
-        error: error instanceof Error ? error.message : "unknown_error",
-      });
-      return null;
-    });
-  if (dailyLimit !== null && !reservation) {
-    return privateResponse(JSON.stringify({ error: "Quota journalier Markdown temporairement indisponible." }), {
-      status: 503,
-      headers: { "Content-Type": "application/json; charset=utf-8" },
-    });
-  }
-
-  if (reservation && !reservation.allowed) {
-    return privateResponse(JSON.stringify({
-      error: "Le quota journalier Markdown est épuisé.",
-      limit: dailyLimit,
-      remaining: "remaining" in reservation ? reservation.remaining : 0,
-      quotaDay: reservation.quotaDay,
-    }), {
-      status: 429,
-      headers: { "Content-Type": "application/json; charset=utf-8" },
-    });
-  }
-
-  let exported: Awaited<ReturnType<typeof buildReportAiPackage>>;
-  try {
-    const generatedAt = resolved.input.payload.data.generatedAt ?? new Date().toISOString();
-    const ownerContext = await loadReportAiOwnerContext(
-      access.userId,
-      generatedAt,
-    );
-    const immutableResolution = freezeResolvedValue(resolved.input);
-    exported = await buildReportAiPackage(
-      immutableResolution,
-      parsed.request.request.aiPresentation,
-      freezeResolvedValue(ownerContext),
-    );
-  } catch (error) {
-    if (reservation?.allowed) {
-      await releaseReportExportSlot({ userId: access.userId, reservation }).catch(() => undefined);
-    }
-    if (error instanceof ReportAiPackageLimitError) {
-      return privateResponse(JSON.stringify({ error: error.message }), {
-        status: 413,
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-      });
-    }
-    if (error instanceof ReportAiPackageAssetUnavailableError) {
-      return privateResponse(JSON.stringify({ error: error.message }), {
-        status: 503,
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-      });
-    }
-    console.error("Report AI package generation failed", {
-      userId: access.userId,
-      error: error instanceof Error ? error.message : "unknown_error",
-    });
-    return privateResponse(JSON.stringify({ error: "L’export du rapport IA n’a pas pu être généré." }), {
-      status: 500,
-      headers: { "Content-Type": "application/json; charset=utf-8" },
-    });
-  }
-  const headers = new Headers({
-    "Content-Type": exported.mediaType,
-    "Content-Disposition": `attachment; filename="${exported.filename}"`,
-    "X-Content-Type-Options": "nosniff",
+  const quota = await reserveMarkdownExport(access.userId);
+  if ("response" in quota) return quota.response;
+  const exported = await generateReportPackage({
+    resolved,
+    userId: access.userId,
+    reservation: quota.reservation,
+    presentation: parsed.request.request.aiPresentation,
   });
-  if (reservation?.allowed) {
-    headers.set("X-Report-Daily-Limit", String(dailyLimit));
-    headers.set("X-Report-Daily-Remaining", String("remaining" in reservation ? reservation.remaining : 0));
-    headers.set("X-Report-Quota-Day", reservation.quotaDay);
-  }
-  return privateResponse(Buffer.from(exported.bytes), {
-    status: 200,
-    headers,
-  });
+  if (exported instanceof Response) return exported;
+  return buildReportPackageResponse(exported, quota.reservation, quota.dailyLimit);
 }

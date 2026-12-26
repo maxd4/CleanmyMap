@@ -16,43 +16,8 @@ function formatOptionalSigned(value: number | null, suffix = ""): string {
   return `${value >= 0 ? "+" : ""}${value.toFixed(1)}${suffix}`;
 }
 
-function buildMarkdownPack(payload: ElusDossierPayload): string {
-  const priorities = payload.decisionPriorities
-    .map(
-      (row, index) =>
-        `${index + 1}. **${row.area}** (urgence ${row.urgency.toUpperCase()}, score ${row.normalizedScore.toFixed(1)}) - ${row.reason}`,
-    )
-    .join("\n");
-
-  const actionsFailed = payload.sourceHealth.failedSources.includes("actions");
-  const corpusIncomplete =
-    payload.isTruncated ||
-    payload.sourceHealth.partial ||
-    payload.sourceHealth.failedSources.length > 0;
-  const territorial = payload.territorialPriorities
-    .slice(0, 8)
-    .map(
-      (row) =>
-        `- ${row.area}: ${row.normalizedScore === null ? "non evaluable" : row.normalizedScore.toFixed(1)} | ${row.actionsPerKm2.toFixed(1)} act/km2 | ${row.kgPerKm2.toFixed(1)} kg/km2 | ${row.decisionLabel}`,
-    )
-    .join("\n");
-
-  const zoneComparisons = payload.zoneComparisons
-    .slice(0, 12)
-    .map((zone) => {
-      const currentKgLabel =
-        zone.currentWasteKnownActions === 0 && zone.currentActions > 0
-          ? "non renseigné"
-          : zone.currentKg.toFixed(1);
-      const previousKgLabel =
-        zone.previousWasteKnownActions === 0 && zone.previousActions > 0
-          ? "non renseigné"
-          : zone.previousKg.toFixed(1);
-      return `- ${zone.area}: actions ${zone.currentActions}/${zone.previousActions} (${formatOptionalSigned(zone.deltaActionsAbsolute)} ; ${formatOptionalSigned(zone.deltaActionsPercent, "%")}), kg ${currentKgLabel}/${previousKgLabel} (${formatOptionalSigned(zone.deltaKgAbsolute)} ; ${formatOptionalSigned(zone.deltaKgPercent, "%")}), couverture ${zone.currentCoverageRate.toFixed(1)}%/${zone.previousCoverageRate.toFixed(1)}% (${formatOptionalSigned(zone.deltaCoverageRateAbsolute, " pt")}), delai moderation ${formatOptionalNumber(zone.currentModerationDelayDays)}j/${formatOptionalNumber(zone.previousModerationDelayDays)}j (${formatOptionalSigned(zone.deltaModerationDelayDaysAbsolute, "j")}). Action: ${zone.recommendedAction}`;
-    })
-    .join("\n");
-
-  const availability = [
+function buildAvailabilityLines(payload: ElusDossierPayload): string[] {
+  return [
     payload.isTruncated
       ? "- Volume: partiellement charge (limite atteinte)."
       : "- Volume: aucune troncature détectée dans la fenêtre chargée.",
@@ -61,56 +26,58 @@ function buildMarkdownPack(payload: ElusDossierPayload): string {
       : "- Sources: résultat unifié sans source marquée partielle.",
     ...payload.sourceHealth.warnings.map((warning) => `- Avertissement source: ${warning}`),
   ];
+}
 
+function buildExecutiveSummaryLines(payload: ElusDossierPayload, actionsFailed: boolean): string[] {
+  if (actionsFailed || payload.summary.totalActions === null) {
+    return [
+      "- Actions validees: Indisponible (source actions en echec)",
+      "- Volume collecte: Indisponible (source actions en echec)",
+      "- Mobilisation: Indisponible (source actions en echec)",
+      "- Geocouverture: Indisponible (source actions en echec)",
+    ];
+  }
   return [
-    "# Dossier elu - Pack institutionnel",
-    "",
-    `Genere le ${payload.generatedAt}`,
-    `Periode observee: ${payload.periodDays} jours`,
-    "",
-    "## Disponibilité des données",
-    ...availability,
-    "",
-    "## Resume executif",
-    ...(actionsFailed || payload.summary.totalActions === null
-      ? [
-          "- Actions validees: Indisponible (source actions en echec)",
-          "- Volume collecte: Indisponible (source actions en echec)",
-          "- Mobilisation: Indisponible (source actions en echec)",
-          "- Geocouverture: Indisponible (source actions en echec)",
-        ]
-      : [
-          `- Actions validees: ${payload.summary.totalActions}`,
-          `- Volume collecte: ${payload.summary.knownWasteActions === 0 && payload.summary.totalActions > 0 ? "Non renseigné" : `${(payload.summary.totalKg ?? 0).toFixed(1)} kg`}${payload.summary.knownWasteActions !== undefined && payload.summary.knownWasteActions !== null ? ` (${payload.summary.knownWasteActions}/${payload.summary.totalActions} actions renseignées)` : ""}`,
-          `- Mobilisation: ${payload.summary.volunteersKnownActions === 0 && payload.summary.totalActions > 0 ? "Non renseignée" : `${payload.summary.totalVolunteers ?? 0} benevoles`}${payload.summary.volunteersKnownActions !== undefined && payload.summary.volunteersKnownActions !== null ? ` (${payload.summary.volunteersKnownActions}/${payload.summary.totalActions} actions renseignées)` : ""}`,
-          `- Geocouverture: ${payload.summary.geocoverageRate ?? 0}%`,
-        ]),
-    "",
-    "## Top priorites territoriales",
-    priorities ||
-      (actionsFailed
-        ? "- Non evaluable (source actions indisponible)."
-        : corpusIncomplete
-          ? "- Non evaluable (corpus partiel ou tronque)."
-          : "- Aucune priorite detectee."),
-    "",
-    "## Benchmark territorial (normalise)",
-    territorial ||
-      (actionsFailed
-        ? "- Non evaluable (source actions indisponible)."
-        : "- Donnees insuffisantes."),
-    "",
-    "## Comparatif zone par zone (courant vs precedent)",
-    zoneComparisons ||
-      (actionsFailed
-        ? "- Non evaluable (source actions indisponible)."
-        : "- Donnees zonales insuffisantes."),
-    "",
-    "## Comparatif N vs N-1 (trace JSON)",
-    "```json",
-    JSON.stringify(payload.comparison, null, 2),
-    "```",
-    "",
+    `- Actions validees: ${payload.summary.totalActions}`,
+    `- Volume collecte: ${payload.summary.knownWasteActions === 0 && payload.summary.totalActions > 0 ? "Non renseigné" : `${(payload.summary.totalKg ?? 0).toFixed(1)} kg`}${payload.summary.knownWasteActions !== undefined && payload.summary.knownWasteActions !== null ? ` (${payload.summary.knownWasteActions}/${payload.summary.totalActions} actions renseignées)` : ""}`,
+    `- Mobilisation: ${payload.summary.volunteersKnownActions === 0 && payload.summary.totalActions > 0 ? "Non renseignée" : `${payload.summary.totalVolunteers ?? 0} benevoles`}${payload.summary.volunteersKnownActions !== undefined && payload.summary.volunteersKnownActions !== null ? ` (${payload.summary.volunteersKnownActions}/${payload.summary.totalActions} actions renseignées)` : ""}`,
+    `- Geocouverture: ${payload.summary.geocoverageRate ?? 0}%`,
+  ];
+}
+
+function buildPriorityLines(payload: ElusDossierPayload, actionsFailed: boolean, corpusIncomplete: boolean): string {
+  const priorities = payload.decisionPriorities
+    .map((row, index) => `${index + 1}. **${row.area}** (urgence ${row.urgency.toUpperCase()}, score ${row.normalizedScore.toFixed(1)}) - ${row.reason}`)
+    .join("\n");
+  if (priorities) return priorities;
+  if (actionsFailed) return "- Non evaluable (source actions indisponible).";
+  return corpusIncomplete ? "- Non evaluable (corpus partiel ou tronque)." : "- Aucune priorite detectee.";
+}
+
+function buildTerritorialLines(payload: ElusDossierPayload, actionsFailed: boolean): string {
+  const territorial = payload.territorialPriorities
+    .slice(0, 8)
+    .map((row) => `- ${row.area}: ${row.normalizedScore === null ? "non evaluable" : row.normalizedScore.toFixed(1)} | ${row.actionsPerKm2.toFixed(1)} act/km2 | ${row.kgPerKm2.toFixed(1)} kg/km2 | ${row.decisionLabel}`)
+    .join("\n");
+  if (territorial) return territorial;
+  return actionsFailed ? "- Non evaluable (source actions indisponible)." : "- Donnees insuffisantes.";
+}
+
+function buildZoneComparisonLines(payload: ElusDossierPayload, actionsFailed: boolean): string {
+  const zoneComparisons = payload.zoneComparisons
+    .slice(0, 12)
+    .map((zone) => {
+      const currentKgLabel = zone.currentWasteKnownActions === 0 && zone.currentActions > 0 ? "non renseigné" : zone.currentKg.toFixed(1);
+      const previousKgLabel = zone.previousWasteKnownActions === 0 && zone.previousActions > 0 ? "non renseigné" : zone.previousKg.toFixed(1);
+      return `- ${zone.area}: actions ${zone.currentActions}/${zone.previousActions} (${formatOptionalSigned(zone.deltaActionsAbsolute)} ; ${formatOptionalSigned(zone.deltaActionsPercent, "%")}), kg ${currentKgLabel}/${previousKgLabel} (${formatOptionalSigned(zone.deltaKgAbsolute)} ; ${formatOptionalSigned(zone.deltaKgPercent, "%")}), couverture ${zone.currentCoverageRate.toFixed(1)}%/${zone.previousCoverageRate.toFixed(1)}% (${formatOptionalSigned(zone.deltaCoverageRateAbsolute, " pt")}), delai moderation ${formatOptionalNumber(zone.currentModerationDelayDays)}j/${formatOptionalNumber(zone.previousModerationDelayDays)}j (${formatOptionalSigned(zone.deltaModerationDelayDaysAbsolute, "j")}). Action: ${zone.recommendedAction}`;
+    })
+    .join("\n");
+  if (zoneComparisons) return zoneComparisons;
+  return actionsFailed ? "- Non evaluable (source actions indisponible)." : "- Donnees zonales insuffisantes.";
+}
+
+function buildMethodologyLines(payload: ElusDossierPayload): string[] {
+  return [
     "## Methode",
     `Version: ${payload.methodology.version} | Proxy: ${payload.methodology.proxyVersion} | Regles qualite: ${payload.methodology.qualityRulesVersion}`,
     `Score pollution moyen: ${formatScorePercent(payload.methodology.pollutionScoreAverage, 1)}`,
@@ -130,6 +97,43 @@ function buildMarkdownPack(payload: ElusDossierPayload): string {
     `- Surface nettoyee: +/- ${payload.methodology.errorMargins.surfaceCleanedM2Pct}%`,
     `- Score pollution moyen: +/- ${payload.methodology.errorMargins.pollutionScoreMeanPoints} points`,
     "",
+  ];
+}
+
+function buildMarkdownPack(payload: ElusDossierPayload): string {
+  const actionsFailed = payload.sourceHealth.failedSources.includes("actions");
+  const corpusIncomplete =
+    payload.isTruncated ||
+    payload.sourceHealth.partial ||
+    payload.sourceHealth.failedSources.length > 0;
+
+  return [
+    "# Dossier elu - Pack institutionnel",
+    "",
+    `Genere le ${payload.generatedAt}`,
+    `Periode observee: ${payload.periodDays} jours`,
+    "",
+    "## Disponibilité des données",
+    ...buildAvailabilityLines(payload),
+    "",
+    "## Resume executif",
+    ...buildExecutiveSummaryLines(payload, actionsFailed),
+    "",
+    "## Top priorites territoriales",
+    buildPriorityLines(payload, actionsFailed, corpusIncomplete),
+    "",
+    "## Benchmark territorial (normalise)",
+    buildTerritorialLines(payload, actionsFailed),
+    "",
+    "## Comparatif zone par zone (courant vs precedent)",
+    buildZoneComparisonLines(payload, actionsFailed),
+    "",
+    "## Comparatif N vs N-1 (trace JSON)",
+    "```json",
+    JSON.stringify(payload.comparison, null, 2),
+    "```",
+    "",
+    ...buildMethodologyLines(payload),
   ].join("\n");
 }
 

@@ -60,6 +60,98 @@ const brigadeVerteAdminPayloadSchema = z.discriminatedUnion("action", [
   revokePayloadSchema,
 ]);
 
+type QualifyPayload = z.infer<typeof qualifyPayloadSchema>;
+type RevokePayload = z.infer<typeof revokePayloadSchema>;
+
+async function recordInvalidPayload(params: {
+  operationId: string;
+  userId: string;
+  code: "invalid_json" | "invalid_payload";
+  fieldErrors?: Record<string, string[] | undefined>;
+}) {
+  await appendAdminOperationAudit({
+    operationId: params.operationId,
+    at: new Date().toISOString(),
+    actorUserId: params.userId,
+    operationType: "brigade_verte_qualification",
+    outcome: "error",
+    details: {
+      code: params.code,
+      ...(params.fieldErrors ? { fieldErrors: params.fieldErrors } : {}),
+    },
+  });
+}
+
+async function qualifyBrigadeAction(payload: QualifyPayload, userId: string, operationId: string): Promise<Response> {
+  const result = await qualifyAction({
+    actionId: payload.actionId,
+    justificationUrl: payload.justificationUrl,
+    qualificationReason: payload.qualificationReason,
+    qualifiedBy: userId,
+    operationId,
+  });
+  if (result.ok) {
+    return NextResponse.json({
+      ok: true,
+      qualificationId: result.qualificationId,
+      decision: result.decision,
+      idempotent: result.idempotent ?? false,
+      operationId,
+    }, { status: 200 });
+  }
+
+  await appendAdminOperationAudit({
+    operationId,
+    at: new Date().toISOString(),
+    actorUserId: userId,
+    operationType: "brigade_verte_qualification",
+    outcome: "error",
+    targetId: payload.actionId,
+    details: { error: result.error, message: result.message },
+  });
+  const alreadyActive = result.error === "already_active";
+  return adminErrorResponse({
+    status: alreadyActive ? 409 : result.error === "action_not_eligible" ? 422 : 500,
+    code: alreadyActive ? "state_conflict" : "server_error",
+    message: result.message,
+    hint: alreadyActive
+      ? "Cette action est déjà qualifiée Brigade Verte. Révoquer d'abord avant de requalifier."
+      : "Vérifier l'éligibilité de l'action.",
+    operationId,
+  });
+}
+
+async function revokeBrigadeQualification(payload: RevokePayload, userId: string, operationId: string): Promise<Response> {
+  const result = await revokeQualification({
+    qualificationId: payload.qualificationId,
+    revocationReason: payload.revocationReason,
+    revokedBy: userId,
+    operationId,
+  });
+  if (result.ok) {
+    return NextResponse.json({ ok: true, idempotent: result.idempotent ?? false, operationId }, { status: 200 });
+  }
+
+  await appendAdminOperationAudit({
+    operationId,
+    at: new Date().toISOString(),
+    actorUserId: userId,
+    operationType: "brigade_verte_qualification",
+    outcome: "error",
+    targetId: payload.qualificationId,
+    details: { error: result.error, message: result.message },
+  });
+  const notFound = result.error === "not_found";
+  const alreadyRevoked = result.error === "already_revoked";
+  return adminErrorResponse({
+    status: notFound ? 404 : alreadyRevoked ? 409 : 500,
+    code: notFound ? "not_found" : alreadyRevoked ? "state_conflict" : "server_error",
+    message: result.message,
+    hint: notFound ? "Vérifier l'identifiant de qualification." : "Cette qualification est déjà révoquée.",
+    operationId,
+  });
+}
+
 // ---------------------------------------------------------------------------
 // GET
 // ---------------------------------------------------------------------------
@@ -104,14 +196,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     rawPayload = await request.json();
   } catch {
-    await appendAdminOperationAudit({
-      operationId,
-      at: new Date().toISOString(),
-      actorUserId: access.userId,
-      operationType: "brigade_verte_qualification",
-      outcome: "error",
-      details: { code: "invalid_json" },
-    });
+    await recordInvalidPayload({ operationId, userId: access.userId, code: "invalid_json" });
     return adminErrorResponse({
       status: 400,
       code: "invalid_json",
@@ -123,112 +208,18 @@ export async function POST(request: Request): Promise<Response> {
 
   const parsed = brigadeVerteAdminPayloadSchema.safeParse(rawPayload);
   if (!parsed.success) {
-    await appendAdminOperationAudit({
-      operationId,
-      at: new Date().toISOString(),
-      actorUserId: access.userId,
-      operationType: "brigade_verte_qualification",
-      outcome: "error",
-      details: { code: "invalid_payload", fieldErrors: parsed.error.flatten().fieldErrors },
-    });
+    const fieldErrors = parsed.error.flatten().fieldErrors;
+    await recordInvalidPayload({ operationId, userId: access.userId, code: "invalid_payload", fieldErrors });
     return adminErrorResponse({
       status: 400,
       code: "invalid_payload",
       message: "Payload invalide.",
       hint: "Vérifier les champs action, actionId/qualificationId, justificationUrl/qualificationReason/revocationReason.",
       operationId,
-      details: parsed.error.flatten().fieldErrors,
+      details: fieldErrors,
     });
   }
-
-  const payload = parsed.data;
-
-  if (payload.action === "qualify") {
-    const result = await qualifyAction({
-      actionId: payload.actionId,
-      justificationUrl: payload.justificationUrl,
-      qualificationReason: payload.qualificationReason,
-      qualifiedBy: access.userId,
-      operationId,
-    });
-
-    if (!result.ok) {
-      await appendAdminOperationAudit({
-        operationId,
-        at: new Date().toISOString(),
-        actorUserId: access.userId,
-        operationType: "brigade_verte_qualification",
-        outcome: "error",
-        targetId: payload.actionId,
-        details: { error: result.error, message: result.message },
-      });
-
-      const status =
-        result.error === "already_active" ? 409 : result.error === "action_not_eligible" ? 422 : 500;
-      return adminErrorResponse({
-        status,
-        code: result.error === "already_active" ? "state_conflict" : "server_error",
-        message: result.message,
-        hint:
-          result.error === "already_active"
-            ? "Cette action est déjà qualifiée Brigade Verte. Révoquer d'abord avant de requalifier."
-            : "Vérifier l'éligibilité de l'action.",
-        operationId,
-      });
-    }
-
-    return NextResponse.json(
-      {
-        ok: true,
-        qualificationId: result.qualificationId,
-        decision: result.decision,
-        idempotent: result.idempotent ?? false,
-        operationId,
-      },
-      { status: 200 },
-    );
-  }
-
-  // action === "revoke"
-  const result = await revokeQualification({
-    qualificationId: payload.qualificationId,
-    revocationReason: payload.revocationReason,
-    revokedBy: access.userId,
-    operationId,
-  });
-
-  if (!result.ok) {
-    await appendAdminOperationAudit({
-      operationId,
-      at: new Date().toISOString(),
-      actorUserId: access.userId,
-      operationType: "brigade_verte_qualification",
-      outcome: "error",
-      targetId: payload.qualificationId,
-      details: { error: result.error, message: result.message },
-    });
-
-    const status =
-      result.error === "not_found" ? 404 : result.error === "already_revoked" ? 409 : 500;
-    return adminErrorResponse({
-      status,
-      code:
-        result.error === "not_found"
-          ? "not_found"
-          : result.error === "already_revoked"
-            ? "state_conflict"
-            : "server_error",
-      message: result.message,
-      hint:
-        result.error === "not_found"
-          ? "Vérifier l'identifiant de qualification."
-          : "Cette qualification est déjà révoquée.",
-      operationId,
-    });
-  }
-
-  return NextResponse.json(
-    { ok: true, idempotent: result.idempotent ?? false, operationId },
-    { status: 200 },
-  );
+  return parsed.data.action === "qualify"
+    ? qualifyBrigadeAction(parsed.data, access.userId, operationId)
+    : revokeBrigadeQualification(parsed.data, access.userId, operationId);
 }

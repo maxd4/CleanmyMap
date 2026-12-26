@@ -10,6 +10,21 @@ export const runtime = "nodejs";
 // Justification Vercel: event metadata and permissions are mutable and must be resolved dynamically.
 export const dynamic = "force-dynamic";
 
+type SpogomiEventPatch = Parameters<typeof updateSpogomiEvent>[0]["input"];
+
+function parseSpogomiEventPatch(body: Record<string, unknown>): SpogomiEventPatch {
+  return {
+    name: typeof body.name === "string" ? body.name : undefined,
+    locationLabel: typeof body.locationLabel === "string" ? body.locationLabel : undefined,
+    startsAt: typeof body.startsAt === "string" ? body.startsAt : undefined,
+    endsAt: body.endsAt === null || typeof body.endsAt === "string" ? body.endsAt : undefined,
+    mode: body.mode === "casual" || body.mode === "world_cup" || body.mode === "mixed" ? body.mode : undefined,
+    casualTeamSize: body.casualTeamSize === null || typeof body.casualTeamSize === "number" ? body.casualTeamSize : undefined,
+    publicVisibility: body.publicVisibility === "private" || body.publicVisibility === "published" ? body.publicVisibility : undefined,
+    publicResultsVisibility: body.publicResultsVisibility === "hidden" || body.publicResultsVisibility === "provisional" || body.publicResultsVisibility === "certified" ? body.publicResultsVisibility : undefined,
+  };
+}
+
 export async function GET(request: Request, context: { params: Promise<{ eventId: string }> }) {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) return unauthorizedJsonResponse();
@@ -50,16 +65,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ event
       supabase,
       event,
       actorClerkId: access.userId,
-      input: {
-        name: typeof body.name === "string" ? body.name : undefined,
-        locationLabel: typeof body.locationLabel === "string" ? body.locationLabel : undefined,
-        startsAt: typeof body.startsAt === "string" ? body.startsAt : undefined,
-        endsAt: body.endsAt === null || typeof body.endsAt === "string" ? body.endsAt : undefined,
-        mode: body.mode === "casual" || body.mode === "world_cup" || body.mode === "mixed" ? body.mode : undefined,
-        casualTeamSize: body.casualTeamSize === null || typeof body.casualTeamSize === "number" ? body.casualTeamSize : undefined,
-        publicVisibility: body.publicVisibility === "private" || body.publicVisibility === "published" ? body.publicVisibility : undefined,
-        publicResultsVisibility: body.publicResultsVisibility === "hidden" || body.publicResultsVisibility === "provisional" || body.publicResultsVisibility === "certified" ? body.publicResultsVisibility : undefined,
-      },
+      input: parseSpogomiEventPatch(body),
     });
     return NextResponse.json({ event: updated });
   } catch (error) {

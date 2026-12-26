@@ -399,42 +399,11 @@ async function buildMultiGroupRoutingState(
   };
 }
 
-export async function planRouteRecommendation(input: RouteRecommendationInput): Promise<RoutePlanningResult> {
-  const preparation = prepareRouteRecommendation(input);
-  const routingBudgetConsumedBeforeSegmentPlan = input.routingBudget?.consumed ?? 0;
-  const segmentRoutePlan = input.pedestrianNetwork && input.pedestrianRiskProjection &&
-    input.planningMode.type === "free"
-    ? planPredictedPedestrianSegmentRoutes({
-        origin: input.origin,
-        arrival: input.arrival,
-        routeTopology: input.routeTopology,
-        candidates: preparation.candidatePool.candidates,
-        projection: input.pedestrianRiskProjection,
-        pedestrianNetwork: input.pedestrianNetwork,
-        travelBudgetMinutes: input.travelBudgetMinutes,
-        maxStops: input.maxStops,
-        priorityVsTravel: input.priorityVsTravel,
-        volunteers: input.volunteers,
-        groupCount: input.groupCount,
-        effectiveRiskFocus: input.effectiveRiskFocus,
-        routingBudget: input.routingBudget,
-      })
-    : null;
-  if (segmentRoutePlan) {
-    return finalizePredictedSegmentRouteRecommendation(
-      input,
-      preparation,
-      segmentRoutePlan,
-      Math.max(0, (input.routingBudget?.consumed ?? 0) - routingBudgetConsumedBeforeSegmentPlan),
-    );
-  }
+async function resolveRouteRoutingState(input: RouteRecommendationInput, preparation: ReturnType<typeof prepareRouteRecommendation>) {
   const {
-    effectiveRiskFocus,
-    eventCenteredBuild,
     plannerResult,
   } = preparation;
-  let predictionSummary = preparation.predictionSummary;
-  const routingState = input.groupCount === 1 && input.planningMode.type !== "territorial-guided"
+  return input.groupCount === 1 && input.planningMode.type !== "territorial-guided"
     ? buildSingleGroupRoutingState(
         input,
         preparation,
@@ -450,6 +419,15 @@ export async function planRouteRecommendation(input: RouteRecommendationInput): 
         ),
       )
     : await buildMultiGroupRoutingState(input, preparation);
+}
+
+function finalizeStandardRouteRecommendation(
+  input: RouteRecommendationInput,
+  preparation: ReturnType<typeof prepareRouteRecommendation>,
+  routingState: Awaited<ReturnType<typeof resolveRouteRoutingState>>,
+): RoutePlanningResult {
+  let predictionSummary = preparation.predictionSummary;
+  const { effectiveRiskFocus, eventCenteredBuild, plannerResult } = preparation;
   const {
     plannedStops,
     routeGeometry,
@@ -518,6 +496,34 @@ export async function planRouteRecommendation(input: RouteRecommendationInput): 
   };
 }
 
+export async function planRouteRecommendation(input: RouteRecommendationInput): Promise<RoutePlanningResult> {
+  const preparation = prepareRouteRecommendation(input);
+  const routingBudgetConsumedBeforeSegmentPlan = input.routingBudget?.consumed ?? 0;
+  const segmentRoutePlan = input.pedestrianNetwork && input.pedestrianRiskProjection
+    && input.planningMode.type === "free"
+    ? planPredictedPedestrianSegmentRoutes({
+        origin: input.origin,
+        arrival: input.arrival,
+        routeTopology: input.routeTopology,
+        candidates: preparation.candidatePool.candidates,
+        projection: input.pedestrianRiskProjection,
+        pedestrianNetwork: input.pedestrianNetwork,
+        travelBudgetMinutes: input.travelBudgetMinutes,
+        maxStops: input.maxStops,
+        priorityVsTravel: input.priorityVsTravel,
+        volunteers: input.volunteers,
+        groupCount: input.groupCount,
+        effectiveRiskFocus: input.effectiveRiskFocus,
+        routingBudget: input.routingBudget,
+      })
+    : null;
+  if (segmentRoutePlan) {
+    const providerCalls = Math.max(0, (input.routingBudget?.consumed ?? 0) - routingBudgetConsumedBeforeSegmentPlan);
+    return finalizePredictedSegmentRouteRecommendation(input, preparation, segmentRoutePlan, providerCalls);
+  }
+  return finalizeStandardRouteRecommendation(input, preparation, await resolveRouteRoutingState(input, preparation));
+}
+
 function finalizePredictedSegmentRouteRecommendation(
   input: RouteRecommendationInput,
   preparation: ReturnType<typeof prepareRouteRecommendation>,
@@ -537,6 +543,51 @@ function finalizePredictedSegmentRouteRecommendation(
   );
   const routeGeometry = segmentRoutePlan.routeGeometry;
   const groupRoutes = segmentRoutePlan.groupRoutes;
+  const { groupPartition, multiRouteMetrics, operationalCorridorPlan } = buildPredictedSegmentSummaries(
+    input,
+    preparation,
+    segmentRoutePlan,
+  );
+  return {
+    plannerResult: segmentRoutePlan.plannerResult,
+    candidates: preparation.candidatePool.candidates,
+    predictionSummary,
+    effectiveRiskFocus: input.effectiveRiskFocus,
+    plannedStops: segmentRoutePlan.plannedStops,
+    routeGeometry,
+    eventCenteredContext: null,
+    budgetPrefixApplied: false,
+    finalRoutingReconciliation: {
+      stopsBefore: segmentRoutePlan.plannerResult.stops.length,
+      stopsAfter: segmentRoutePlan.plannedStops.length,
+      excludedCandidateIds: segmentRoutePlan.excludedCandidateIds,
+      providerCalls,
+      firstProviderMode: routeGeometry.mode,
+      finalGeometryMode: routeGeometry.mode,
+      degraded: segmentRoutePlan.degraded,
+      warning: segmentRoutePlan.warning,
+    },
+    groupPartition,
+    groupRoutes,
+    multiRouteMetrics,
+    operationalBudget: input.operationalBudget,
+    weatherContext: input.weatherContext,
+    segmentSelection: segmentRoutePlan.metrics,
+    observedEnrichment: segmentRoutePlan.observedEnrichment,
+    streetCleaningCorridors: buildUnknownStreetCleaningCorridorHandoff(
+      "Aucune source géographique auditée ne prouve encore le côté du corridor.",
+      operationalCorridorPlan,
+    ),
+    ...(input.weatherContext ? { weatherContext: structuredClone(input.weatherContext) } : {}),
+  };
+}
+
+function buildPredictedSegmentSummaries(
+  input: RouteRecommendationInput,
+  preparation: ReturnType<typeof prepareRouteRecommendation>,
+  segmentRoutePlan: PedestrianSegmentRoutePlan,
+) {
+  const { routeGeometry, groupRoutes } = segmentRoutePlan;
   const groupDistances = groupRoutes.map(({ travelDistanceKm }) => travelDistanceKm);
   const groupDurations = groupRoutes.map(({ travelMinutes }) => travelMinutes);
   const groupVolunteers = groupRoutes.map(({ volunteerCount }) => volunteerCount);
@@ -588,38 +639,7 @@ function finalizePredictedSegmentRouteRecommendation(
     fallbackGroupCount: groupRoutes.filter(({ routeGeometry: geometry }) => geometry.mode === "fallback").length,
     networkDistanceMeasured: sharedDistanceKm !== null,
   };
-  return {
-    plannerResult: segmentRoutePlan.plannerResult,
-    candidates: preparation.candidatePool.candidates,
-    predictionSummary,
-    effectiveRiskFocus: input.effectiveRiskFocus,
-    plannedStops: segmentRoutePlan.plannedStops,
-    routeGeometry,
-    eventCenteredContext: null,
-    budgetPrefixApplied: false,
-    finalRoutingReconciliation: {
-      stopsBefore: segmentRoutePlan.plannerResult.stops.length,
-      stopsAfter: segmentRoutePlan.plannedStops.length,
-      excludedCandidateIds: segmentRoutePlan.excludedCandidateIds,
-      providerCalls,
-      firstProviderMode: routeGeometry.mode,
-      finalGeometryMode: routeGeometry.mode,
-      degraded: segmentRoutePlan.degraded,
-      warning: segmentRoutePlan.warning,
-    },
-    groupPartition,
-    groupRoutes,
-    multiRouteMetrics,
-    operationalBudget: input.operationalBudget,
-    weatherContext: input.weatherContext,
-    segmentSelection: segmentRoutePlan.metrics,
-    observedEnrichment: segmentRoutePlan.observedEnrichment,
-    streetCleaningCorridors: buildUnknownStreetCleaningCorridorHandoff(
-      "Aucune source géographique auditée ne prouve encore le côté du corridor.",
-      operationalCorridorPlan,
-    ),
-    ...(input.weatherContext ? { weatherContext: structuredClone(input.weatherContext) } : {}),
-  };
+  return { groupPartition, multiRouteMetrics, operationalCorridorPlan };
 }
 
 function buildOperationalPasses(

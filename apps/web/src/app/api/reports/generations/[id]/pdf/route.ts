@@ -115,6 +115,41 @@ async function renderOwnedReportPdf(params: {
 type ReportGeneration = ReportGenerationSnapshotRecord;
 type PdfDownload = Awaited<ReturnType<typeof downloadReportPdfArtifact>>;
 type PdfDeliveryResult = PdfDownload | { kind: "in_progress" };
+type SnapshotResolution = { generation: ReportGeneration } | { response: Response };
+
+async function resolvePdfSnapshot(userId: string, id: string, operationId: string): Promise<SnapshotResolution> {
+  try {
+    const generation = await getAccessibleReportGenerationSnapshot(userId, id);
+    if (generation) return { generation };
+    return { response: NextResponse.json({ error: "Rapport historique introuvable." }, { status: 404, headers: PRIVATE_NO_STORE_HEADERS }) };
+  } catch (error) {
+    if (error instanceof OrganizationServiceError && (error.status === 403 || error.status === 409)) {
+      return { response: NextResponse.json(
+        { error: error.status === 403 ? "Le périmètre n'est plus autorisé." : "Le périmètre a changé pendant la lecture du PDF." },
+        { status: error.status, headers: PRIVATE_NO_STORE_HEADERS },
+      ) };
+    }
+    if (error instanceof InvalidReportGenerationIdError) {
+      return { response: NextResponse.json({ error: "Identifiant de rapport invalide." }, { status: 400, headers: PRIVATE_NO_STORE_HEADERS }) };
+    }
+    if (error instanceof InvalidReportGenerationSnapshotError) {
+      return { response: NextResponse.json({ error: "Le snapshot historique est invalide ou incompatible." }, { status: 422, headers: PRIVATE_NO_STORE_HEADERS }) };
+    }
+    await auditFailure({ operationId, actorUserId: userId, targetId: id, code: "snapshot_unavailable" });
+    return { response: NextResponse.json({ error: "Impossible de charger le rapport historique." }, { status: 503, headers: PRIVATE_NO_STORE_HEADERS }) };
+  }
+}
+
+async function validatePdfRenderer(generation: ReportGeneration, userId: string, operationId: string): Promise<Response | null> {
+  try {
+    assertReportRendererCompatibility(generation.snapshot);
+    return null;
+  } catch (error) {
+    if (!(error instanceof IncompatibleReportRendererError)) throw error;
+    await auditFailure({ operationId, actorUserId: userId, targetId: generation.id, code: "renderer_incompatible" });
+    return NextResponse.json({ error: "Le renderer historique n'est plus disponible pour ce rapport." }, { status: 422, headers: PRIVATE_NO_STORE_HEADERS });
+  }
+}
 
 async function deliverReportPdfArtifact(params: {
   generation: ReportGeneration;
@@ -190,36 +225,11 @@ export async function GET(request: Request, { params }: ReportPdfRouteContext) {
   const theme = parseTheme(new URL(request.url).searchParams.get("theme"));
   if (!theme) return NextResponse.json({ error: "Thème PDF invalide." }, { status: 400, headers: PRIVATE_NO_STORE_HEADERS });
 
-  let generation;
-  try {
-    generation = await getAccessibleReportGenerationSnapshot(access.userId, id);
-  } catch (error) {
-    if (error instanceof OrganizationServiceError && (error.status === 403 || error.status === 409)) {
-      return NextResponse.json(
-        { error: error.status === 403 ? "Le périmètre n'est plus autorisé." : "Le périmètre a changé pendant la lecture du PDF." },
-        { status: error.status, headers: PRIVATE_NO_STORE_HEADERS },
-      );
-    }
-    if (error instanceof InvalidReportGenerationIdError) {
-      return NextResponse.json({ error: "Identifiant de rapport invalide." }, { status: 400, headers: PRIVATE_NO_STORE_HEADERS });
-    }
-    if (error instanceof InvalidReportGenerationSnapshotError) {
-      return NextResponse.json({ error: "Le snapshot historique est invalide ou incompatible." }, { status: 422, headers: PRIVATE_NO_STORE_HEADERS });
-    }
-    await auditFailure({ operationId, actorUserId: access.userId, targetId: id, code: "snapshot_unavailable" });
-    return NextResponse.json({ error: "Impossible de charger le rapport historique." }, { status: 503, headers: PRIVATE_NO_STORE_HEADERS });
-  }
-  if (!generation) return NextResponse.json({ error: "Rapport historique introuvable." }, { status: 404, headers: PRIVATE_NO_STORE_HEADERS });
-
-  try {
-    assertReportRendererCompatibility(generation.snapshot);
-  } catch (error) {
-    if (error instanceof IncompatibleReportRendererError) {
-      await auditFailure({ operationId, actorUserId: access.userId, targetId: generation.id, code: "renderer_incompatible" });
-      return NextResponse.json({ error: "Le renderer historique n'est plus disponible pour ce rapport." }, { status: 422, headers: PRIVATE_NO_STORE_HEADERS });
-    }
-    throw error;
-  }
+  const snapshot = await resolvePdfSnapshot(access.userId, id, operationId);
+  if ("response" in snapshot) return snapshot.response;
+  const { generation } = snapshot;
+  const rendererResponse = await validatePdfRenderer(generation, access.userId, operationId);
+  if (rendererResponse) return rendererResponse;
 
   try {
     const downloaded = await deliverReportPdfArtifact({

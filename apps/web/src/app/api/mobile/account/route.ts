@@ -82,6 +82,9 @@ type CreatedActionProjection = {
   publishedAt: string | null;
   createdAt: string;
 };
+type AccountPatch = z.infer<typeof accountPatchSchema>;
+type ClerkClient = Awaited<ReturnType<typeof clerkClient>>;
+type ClerkUser = Awaited<ReturnType<ClerkClient["users"]["getUser"]>>;
 
 function selectionFromLabel(
   label: string | null,
@@ -231,6 +234,52 @@ async function loadAccountProjection(userId: string) {
   };
 }
 
+async function updateClerkIdentity(
+  clerk: ClerkClient,
+  userId: string,
+  currentUser: ClerkUser,
+  patch: AccountPatch,
+): Promise<ClerkUser> {
+  const identityUpdate: { firstName?: string; lastName?: string } = {};
+  if (patch.firstName !== undefined) identityUpdate.firstName = patch.firstName;
+  if (patch.lastName !== undefined) identityUpdate.lastName = patch.lastName;
+  if (Object.keys(identityUpdate).length === 0) return currentUser;
+  return clerk.users.updateUser(userId, identityUpdate);
+}
+
+async function updateClerkLocationMetadata(
+  clerk: ClerkClient,
+  userId: string,
+  metadataSourceUser: ClerkUser,
+  unchangedUser: ClerkUser,
+  patch: AccountPatch,
+  currentLocations: LocationPayload,
+): Promise<ClerkUser> {
+  if (patch.residenceLabel === undefined
+    && patch.residenceCountry === undefined
+    && patch.workLabel === undefined
+    && patch.workCountry === undefined
+    && !patch.completeOnboarding) return unchangedUser;
+  const currentUnsafeMetadata = (metadataSourceUser.unsafeMetadata ?? {}) as Record<string, unknown>;
+  const locations = {
+    residence: updateLocationSelection(currentLocations.residence, patch.residenceLabel, patch.residenceCountry),
+    work: updateLocationSelection(currentLocations.work, patch.workLabel, patch.workCountry),
+  } satisfies LocationPayload;
+  const nextMetadata = { ...currentUnsafeMetadata };
+  delete nextMetadata.profileSetupDeferred;
+  delete nextMetadata.profileSetupDeferredVersion;
+  delete nextMetadata.profileSetupDeferredAt;
+  nextMetadata.territoryPreferences = locations;
+  if (patch.completeOnboarding) {
+    nextMetadata.profileSetupCompleted = true;
+    nextMetadata.profileSetupVersion = ACCOUNT_SETUP_SCHEMA_VERSION;
+    nextMetadata.profileSetupSchemaVersion = ACCOUNT_SETUP_SCHEMA_VERSION;
+  }
+  const metadataPatch = buildClerkMetadataPatch(currentUnsafeMetadata, nextMetadata);
+  if (Object.keys(metadataPatch).length === 0) return unchangedUser;
+  return clerk.users.updateUserMetadata(userId, { unsafeMetadata: metadataPatch });
+}
+
 export async function GET(request: Request) {
   const access = await requireMobileAuthenticatedAccess(request);
   if (!access.ok) return unauthorizedJsonResponse();
@@ -270,7 +319,6 @@ export async function PATCH(request: Request) {
   try {
     const clerk = await clerkClient();
     const currentUser = await clerk.users.getUser(access.userId);
-    const currentUnsafeMetadata = (currentUser.unsafeMetadata ?? {}) as Record<string, unknown>;
     const currentLocations = locationPayloadFromMetadataSources([
       currentUser.unsafeMetadata,
       currentUser.publicMetadata,
@@ -293,53 +341,8 @@ export async function PATCH(request: Request) {
         { status: 400 },
       );
     }
-    let updatedUser = currentUser;
-    const identityUpdate: {
-      firstName?: string;
-      lastName?: string;
-    } = {};
-    if (parsed.data.firstName !== undefined) identityUpdate.firstName = parsed.data.firstName;
-    if (parsed.data.lastName !== undefined) identityUpdate.lastName = parsed.data.lastName;
-    if (Object.keys(identityUpdate).length > 0) {
-      updatedUser = await clerk.users.updateUser(access.userId, identityUpdate);
-    }
-
-    if (
-      parsed.data.residenceLabel !== undefined ||
-      parsed.data.residenceCountry !== undefined ||
-      parsed.data.workLabel !== undefined ||
-      parsed.data.workCountry !== undefined ||
-      parsed.data.completeOnboarding
-    ) {
-      const locations = {
-        residence: updateLocationSelection(
-          currentLocations.residence,
-          parsed.data.residenceLabel,
-          parsed.data.residenceCountry,
-        ),
-        work: updateLocationSelection(
-          currentLocations.work,
-          parsed.data.workLabel,
-          parsed.data.workCountry,
-        ),
-      } satisfies LocationPayload;
-      const nextMetadata = { ...currentUnsafeMetadata };
-      delete nextMetadata.profileSetupDeferred;
-      delete nextMetadata.profileSetupDeferredVersion;
-      delete nextMetadata.profileSetupDeferredAt;
-      nextMetadata.territoryPreferences = locations;
-      if (parsed.data.completeOnboarding) {
-        nextMetadata.profileSetupCompleted = true;
-        nextMetadata.profileSetupVersion = ACCOUNT_SETUP_SCHEMA_VERSION;
-        nextMetadata.profileSetupSchemaVersion = ACCOUNT_SETUP_SCHEMA_VERSION;
-      }
-      const metadataPatch = buildClerkMetadataPatch(currentUnsafeMetadata, nextMetadata);
-      if (Object.keys(metadataPatch).length > 0) {
-        updatedUser = await clerk.users.updateUserMetadata(access.userId, {
-          unsafeMetadata: metadataPatch,
-        });
-      }
-    }
+    const identityUpdatedUser = await updateClerkIdentity(clerk, access.userId, currentUser, parsed.data);
+    const updatedUser = await updateClerkLocationMetadata(clerk, access.userId, currentUser, identityUpdatedUser, parsed.data, currentLocations);
 
     const { syncClerkUserToSupabase, trySyncClerkUserToSupabase } = await import("@/lib/auth/sync");
     const syncedProfile = await trySyncClerkUserToSupabase(updatedUser, (user) => syncClerkUserToSupabase(user));

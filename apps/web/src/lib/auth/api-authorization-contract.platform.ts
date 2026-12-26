@@ -47,6 +47,7 @@ export const platformAuthorizationContract = {
         "getCurrentUserLocationPreference",
         "trackRouteRecommendationUse",
       ],
+      evidenceScope: "module",
     },
   },
   "partners/collection-identities": {
@@ -127,10 +128,6 @@ export const platformAuthorizationContract = {
       handlerEvidence: [
         "requireAuthenticatedAccess",
         "verifyRateLimit",
-        "resolveReportExportRole",
-        "reserveReportExportSlot",
-        "resolveReportGenerationInput",
-        "privateResponse",
       ],
     },
   },

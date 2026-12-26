@@ -59,6 +59,71 @@ function guidedGroupsWithinBudget(
   );
 }
 
+function buildPlannerRiskContext(input: RouteRecommendationResponseInput) {
+  if (!input.pedestrianRiskProjection) return undefined;
+  return {
+    schemaVersion: "route-planner-risk-context-v1" as const,
+    riskFocus: input.planning.predictionSummary.riskFocus,
+    source: "materialized_pedestrian_risk_projection" as const,
+    modelVersion: input.pedestrianRiskProjection.sourceVersions.riskModelVersion,
+    projectionKey: input.pedestrianRiskProjection.projectionKey,
+    projectionVersionId: input.pedestrianRiskProjection.projectionVersionId,
+    networkVersionId: input.pedestrianRiskProjection.networkVersionId,
+    predictionStatus: input.planning.predictionSummary.status,
+    consideredSegments: input.pedestrianRiskProjection.counts.projectedSegments,
+    selectedSegments: input.planning.segmentSelection?.selectedSegments ?? 0,
+    generatedAt: input.pedestrianRiskProjection.generatedAt,
+  };
+}
+
+function buildArrival(input: RouteRecommendationResponseInput) {
+  if (input.arrival) return { ...input.arrival, source: input.arrival.source };
+  if (input.planning.routeGeometry.isLoop) return { ...input.origin, source: "planner" as const };
+  const endpoint = input.planning.routeGeometry.coordinates.at(-1);
+  return endpoint
+    ? { latitude: endpoint[0], longitude: endpoint[1], source: "planner" as const }
+    : null;
+}
+
+function buildLoopSummary(input: RouteRecommendationResponseInput, routeTopology: "loop" | "open") {
+  const { routeGeometry } = input.planning;
+  return {
+    isLoop: routeTopology === "loop",
+    origin: input.origin,
+    ...(input.startLocation ? { startLocation: structuredClone(input.startLocation) } : {}),
+    returnDistanceKm: routeTopology === "loop" ? routeGeometry.returnLeg?.distanceKm ?? 0 : 0,
+    returnMinutes: routeTopology === "loop" ? routeGeometry.returnLeg?.estimatedMinutes ?? 0 : 0,
+    budgetRemainingMinutes: Math.max(0, input.travelBudgetMinutes - Math.max(0, routeGeometry.durationMinutes)),
+  };
+}
+
+function buildOptionalPayloadParts(
+  input: RouteRecommendationResponseInput,
+  riskHeatmap: ReturnType<typeof buildRouteRiskHeatmap>,
+  plannerRiskContext: ReturnType<typeof buildPlannerRiskContext>,
+): Partial<RouteRecommendationResponse> {
+  const { planning } = input;
+  return {
+    ...(input.weatherContext ? { weatherContext: input.weatherContext } : {}),
+    streetCleaningCorridors: planning.streetCleaningCorridors ?? buildUnknownStreetCleaningCorridorHandoff(),
+    ...(input.nearestRelevantSearch ? { nearestRelevantSearch: input.nearestRelevantSearch } : {}),
+    ...(riskHeatmap ? { riskHeatmap } : {}),
+    ...(plannerRiskContext ? { plannerRiskContext } : {}),
+    ...(planning.segmentSelection ? { segmentSelection: planning.segmentSelection } : {}),
+    ...(planning.observedEnrichment ? { observedEnrichment: planning.observedEnrichment } : {}),
+  };
+}
+
+function buildMeetingDetails(context: OperationalContext) {
+  const singleGroup = context.groupRoutes.length === 1;
+  const route = singleGroup ? context.groupRoutes[0] : undefined;
+  return {
+    meetingPoint: singleGroup ? route?.meetingPoint ?? null : null,
+    meetingOpportunities: singleGroup ? route?.meetingOpportunities ?? [] : [],
+    meetingOpportunityTrace: singleGroup ? route?.meetingOpportunityTrace : undefined,
+  };
+}
+
 function buildCommonPayload({
   input,
   context,
@@ -74,43 +139,9 @@ function buildCommonPayload({
   const { candidateData, planning } = input;
   const routeTopology = input.routeTopology ?? (planning.routeGeometry.isLoop ? "loop" : "open");
   const riskHeatmap = buildRouteRiskHeatmap(input.pedestrianRiskProjection);
-  const plannerRiskContext = input.pedestrianRiskProjection
-    ? {
-        schemaVersion: "route-planner-risk-context-v1" as const,
-        riskFocus: planning.predictionSummary.riskFocus,
-        source: "materialized_pedestrian_risk_projection" as const,
-        modelVersion: input.pedestrianRiskProjection.sourceVersions.riskModelVersion,
-        projectionKey: input.pedestrianRiskProjection.projectionKey,
-        projectionVersionId: input.pedestrianRiskProjection.projectionVersionId,
-        networkVersionId: input.pedestrianRiskProjection.networkVersionId,
-        predictionStatus: planning.predictionSummary.status,
-        consideredSegments: input.pedestrianRiskProjection.counts.projectedSegments,
-        selectedSegments: planning.segmentSelection?.selectedSegments ?? 0,
-        generatedAt: input.pedestrianRiskProjection.generatedAt,
-      }
-    : undefined;
-  const arrival = input.arrival
-    ? { ...input.arrival, source: input.arrival.source }
-    : planning.routeGeometry.isLoop
-      ? { ...input.origin, source: "planner" as const }
-      : planning.routeGeometry.coordinates.at(-1)
-        ? {
-            latitude: planning.routeGeometry.coordinates.at(-1)![0],
-            longitude: planning.routeGeometry.coordinates.at(-1)![1],
-            source: "planner" as const,
-          }
-        : null;
-  const loop = {
-    isLoop: routeTopology === "loop",
-    origin: input.origin,
-    ...(input.startLocation ? { startLocation: structuredClone(input.startLocation) } : {}),
-    returnDistanceKm: routeTopology === "loop" ? planning.routeGeometry.returnLeg?.distanceKm ?? 0 : 0,
-    returnMinutes: routeTopology === "loop" ? planning.routeGeometry.returnLeg?.estimatedMinutes ?? 0 : 0,
-    budgetRemainingMinutes: Math.max(
-      0,
-      input.travelBudgetMinutes - Math.max(0, planning.routeGeometry.durationMinutes),
-    ),
-  };
+  const plannerRiskContext = buildPlannerRiskContext(input);
+  const arrival = buildArrival(input);
+  const loop = buildLoopSummary(input, routeTopology);
   return {
     isLoop: routeTopology === "loop",
     routeTopology,
@@ -152,17 +183,11 @@ function buildCommonPayload({
     calibrationContext: proofs.calibrationContext,
     plannerSnapshot: proofs.plannerSnapshot,
     plannerProof: proofs.plannerProof,
-    ...(input.weatherContext ? { weatherContext: input.weatherContext } : {}),
-    streetCleaningCorridors: input.planning.streetCleaningCorridors ?? buildUnknownStreetCleaningCorridorHandoff(),
+    ...buildOptionalPayloadParts(input, riskHeatmap, plannerRiskContext),
     stops,
     prediction: proofs.predictionSummary,
     pollutionPotential: proofs.pollutionPotential,
     pollutionRelevance: proofs.pollutionRelevance,
-    ...(input.nearestRelevantSearch ? { nearestRelevantSearch: input.nearestRelevantSearch } : {}),
-    ...(riskHeatmap ? { riskHeatmap } : {}),
-    ...(plannerRiskContext ? { plannerRiskContext } : {}),
-    ...(planning.segmentSelection ? { segmentSelection: planning.segmentSelection } : {}),
-    ...(planning.observedEnrichment ? { observedEnrichment: planning.observedEnrichment } : {}),
     trace: proofs.trace,
     routeGeometry: planning.routeGeometry,
     scoreBreakdown,
@@ -174,15 +199,7 @@ function buildCommonPayload({
       audit: planning.groupPartition.audit,
     },
     groupRoutes: context.groupRoutes,
-    meetingPoint: context.groupRoutes.length === 1
-      ? context.groupRoutes[0]?.meetingPoint ?? null
-      : null,
-    meetingOpportunities: context.groupRoutes.length === 1
-      ? context.groupRoutes[0]?.meetingOpportunities ?? []
-      : [],
-    meetingOpportunityTrace: context.groupRoutes.length === 1
-      ? context.groupRoutes[0]?.meetingOpportunityTrace
-      : undefined,
+    ...buildMeetingDetails(context),
     multiRoute: context.multiRoute,
   };
 }

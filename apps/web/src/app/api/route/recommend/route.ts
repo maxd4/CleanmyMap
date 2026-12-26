@@ -50,6 +50,318 @@ function hasNetworkGeometry(planning: { routeGeometry: { mode: "network" | "fall
     : planning.routeGeometry.mode === "network";
 }
 
+type RouteRecommendationOptions = Extract<ReturnType<typeof parseRouteRecommendationRequest>, { success: true }>["data"];
+type RouteRecommendationContext = {
+  origin: NonNullable<ReturnType<typeof resolveRouteOrigin>>;
+  locationPreference: Awaited<ReturnType<typeof getCurrentUserLocationPreference>>;
+  eventPressureContext: Awaited<ReturnType<typeof loadRouteEventPressure>>;
+  candidateData: Awaited<ReturnType<typeof loadRouteCandidateData>>;
+  planningMode: RouteRecommendationOptions["planningMode"];
+  guidedBudget: ReturnType<typeof routeGuidedBudgetForMode>;
+  effectiveTravelBudgetMinutes: number;
+  eventCenteredAnchor: Awaited<ReturnType<typeof loadRouteEventCenteredAnchor>>;
+  pedestrianRiskProjection: Awaited<ReturnType<typeof loadActivePedestrianRiskProjection>>;
+  pedestrianNetwork: Awaited<ReturnType<typeof loadActivePedestrianNetwork>>;
+  weatherContext: Awaited<ReturnType<typeof fetchPlannerWeatherContext>>;
+  nearestRelevantReference: ReturnType<typeof createRouteNearestRelevantReference> | null;
+  startZone: Extract<NonNullable<RouteRecommendationOptions["startLocation"]>, { mode: "zone" }>["zone"] | null;
+};
+
+async function loadRoutingNetworkContext(
+  supabase: ReturnType<typeof getSupabaseServerClient>,
+  options: RouteRecommendationOptions,
+  origin: NonNullable<ReturnType<typeof resolveRouteOrigin>>,
+  spatialCandidates: Awaited<ReturnType<typeof loadRouteCandidateData>>["spatialCandidates"],
+  nearestRelevantProbePoints: ReturnType<typeof buildRouteNearestRelevantProbePoints>,
+) {
+  const points = [
+    origin,
+    ...(options.arrival ? [options.arrival] : []),
+    ...spatialCandidates.map((candidate) => ({ latitude: candidate.latitude, longitude: candidate.longitude })),
+    ...nearestRelevantProbePoints,
+  ];
+  const loadedPedestrianNetwork = await loadActivePedestrianNetwork(supabase, points);
+  const pedestrianRiskProjection = await loadActivePedestrianRiskProjection(supabase, points);
+  const pedestrianNetwork = loadedPedestrianNetwork
+    && (!pedestrianRiskProjection || isPedestrianRiskProjectionCompatible(loadedPedestrianNetwork, pedestrianRiskProjection))
+    ? loadedPedestrianNetwork
+    : null;
+  const weatherContext = await fetchPlannerWeatherContext({
+    latitude: origin.latitude,
+    longitude: origin.longitude,
+    scheduledStartAt: options.scheduledStartAt,
+    scheduledEndAt: options.scheduledEndAt,
+  });
+  return { pedestrianNetwork, pedestrianRiskProjection, weatherContext };
+}
+
+function resolveStartZone(options: RouteRecommendationOptions): RouteRecommendationContext["startZone"] {
+  return options.startLocation?.mode === "zone" ? options.startLocation.zone : null;
+}
+
+function resolveInitialRouteOrigin(
+  options: RouteRecommendationOptions,
+  locationPreference: RouteRecommendationContext["locationPreference"],
+  startZone: RouteRecommendationContext["startZone"],
+): { origin: ReturnType<typeof resolveRouteOrigin> } | { response: Response } {
+  const preciseOrigin = options.startLocation?.mode === "precise" ? options.startLocation.origin : options.origin;
+  const origin = resolveRouteOrigin(preciseOrigin, locationPreference?.arrondissement);
+  return origin || startZone
+    ? { origin }
+    : { response: NextResponse.json({ error: "A route origin is required." }, { status: 422 }) };
+}
+
+function resolveOriginWithinConfirmedZone(
+  origin: ReturnType<typeof resolveRouteOrigin>,
+  startZone: RouteRecommendationContext["startZone"],
+  candidateData: Awaited<ReturnType<typeof loadRouteCandidateData>>,
+): { origin: NonNullable<ReturnType<typeof resolveRouteOrigin>> } | { response: Response } {
+  const resolvedOrigin = startZone ? selectRouteOriginWithinZone(startZone, candidateData.spatialCandidates) : origin;
+  if (!resolvedOrigin) {
+    const message = startZone
+      ? "Aucun départ piéton admissible n’a été trouvé dans la zone confirmée."
+      : "A route origin is required.";
+    return { response: NextResponse.json({ error: message }, { status: 422 }) };
+  }
+  return { origin: resolvedOrigin };
+}
+
+function createNearestRelevantReference(
+  options: RouteRecommendationOptions,
+  startZone: RouteRecommendationContext["startZone"],
+  origin: RouteRecommendationContext["origin"],
+) {
+  if (options.searchMode !== "nearest_relevant") return null;
+  return createRouteNearestRelevantReference({
+    origin: startZone ? undefined : {
+      ...origin,
+      ...(options.startLocation?.mode === "precise" ? { label: options.startLocation.label } : {}),
+    },
+    zone: startZone ? {
+      label: options.startLocation?.label ?? "Zone demandée",
+      center: startZone.center,
+      radiusKm: startZone.radiusKm,
+      bounds: startZone.bounds,
+    } : undefined,
+  });
+}
+
+async function loadRouteRecommendationContext(
+  supabase: ReturnType<typeof getSupabaseServerClient>,
+  options: RouteRecommendationOptions,
+): Promise<{ response: Response } | { context: RouteRecommendationContext }> {
+  const eventPressurePromise = loadRouteEventPressure(supabase);
+  const [locationPreference, eventPressureContext] = await Promise.all([
+    getCurrentUserLocationPreference(),
+    eventPressurePromise,
+  ]);
+  const startZone = resolveStartZone(options);
+  const initialOrigin = resolveInitialRouteOrigin(options, locationPreference, startZone);
+  if ("response" in initialOrigin) return { response: initialOrigin.response };
+
+  const planningMode = options.planningMode;
+  const guidedBudget = routeGuidedBudgetForMode(planningMode, options.travelBudgetMinutes);
+  const effectiveTravelBudgetMinutes = guidedBudget?.totalMinutes ?? options.travelBudgetMinutes;
+  const eventCenteredAnchor = planningMode.type === "event-centered"
+    ? await loadRouteEventCenteredAnchor(supabase, planningMode.eventId)
+    : null;
+  if (planningMode.type === "event-centered" && !eventCenteredAnchor) {
+    return { response: NextResponse.json({ error: "A geolocated event is required for event-centered planning." }, { status: 422 }) };
+  }
+
+  const candidateData = await loadRouteCandidateData(supabase);
+  const candidateOrigin = resolveOriginWithinConfirmedZone(initialOrigin.origin, startZone, candidateData);
+  if ("response" in candidateOrigin) return { response: candidateOrigin.response };
+  const { origin } = candidateOrigin;
+  const nearestRelevantReference = createNearestRelevantReference(options, startZone, origin);
+  const nearestRelevantProbePoints = nearestRelevantReference
+    ? buildRouteNearestRelevantProbePoints(nearestRelevantReference)
+    : [];
+  const routingContext = await loadRoutingNetworkContext(
+    supabase,
+    options,
+    origin,
+    candidateData.spatialCandidates,
+    nearestRelevantProbePoints,
+  );
+  return {
+    context: {
+      origin,
+      locationPreference,
+      eventPressureContext,
+      candidateData,
+      planningMode,
+      guidedBudget,
+      effectiveTravelBudgetMinutes,
+      eventCenteredAnchor,
+      ...routingContext,
+      nearestRelevantReference,
+      startZone,
+    },
+  };
+}
+
+function createRoutePlanningOperations(options: RouteRecommendationOptions, context: RouteRecommendationContext) {
+  const priorityVsTravel = resolvePriorityVsTravel(options);
+  const effectiveRiskFocus = resolveEffectiveRiskFocus({ pickupPreference: options.pickupPreference, riskFocus: options.riskFocus });
+  const buildPlanning = (
+    candidateOrigin: typeof context.origin,
+    candidateArrival: typeof options.arrival,
+    candidateTopology: typeof options.routeTopology,
+    signal?: AbortSignal,
+    routingBudget?: import("@/lib/route/route-routing-operation-budget").RouteRoutingOperationBudget,
+  ) => planRouteRecommendation({
+    origin: candidateOrigin,
+    arrival: candidateArrival,
+    routeTopology: candidateTopology,
+    spatialCandidates: context.candidateData.spatialCandidates,
+    parisPressureSnapshot: null,
+    pedestrianRiskProjection: context.pedestrianRiskProjection,
+    municipalCleaningSnapshot: context.candidateData.municipalCleaningSnapshot,
+    travelBudgetMinutes: context.effectiveTravelBudgetMinutes,
+    maxStops: options.maxStops,
+    priorityVsTravel,
+    volunteers: options.volunteers,
+    groupCount: options.groupCount,
+    effectiveRiskFocus,
+    planningMode: context.planningMode,
+    guidedBudget: context.guidedBudget ?? undefined,
+    eventCenteredAnchor: context.eventCenteredAnchor,
+    eventSignalContext: context.candidateData.routeEventSignalContext,
+    weatherContext: context.weatherContext,
+    pedestrianNetwork: context.pedestrianNetwork,
+    signal,
+    routingBudget,
+  });
+  const buildResponseInput = (
+    candidateOrigin: typeof context.origin,
+    candidateArrival: typeof options.arrival,
+    candidateTopology: typeof options.routeTopology,
+    planning: Awaited<ReturnType<typeof buildPlanning>>,
+    nearestRelevantSearch?: RouteRecommendationResponseInput["nearestRelevantSearch"],
+    startLocation: RouteStartSelection | undefined = options.startLocation,
+  ): RouteRecommendationResponseInput => ({
+    origin: candidateOrigin,
+    arrival: candidateArrival,
+    routeTopology: candidateTopology,
+    locationPreference: context.locationPreference,
+    eventPressureContext: context.eventPressureContext,
+    candidateData: context.candidateData,
+    planning,
+    planningMode: context.planningMode,
+    guidedBudget: context.guidedBudget ?? undefined,
+    maxStops: options.maxStops,
+    travelBudgetMinutes: context.effectiveTravelBudgetMinutes,
+    priorityVsTravel,
+    volunteers: options.volunteers,
+    groupCount: options.groupCount,
+    pickupPreference: options.pickupPreference,
+    weatherContext: context.weatherContext,
+    startLocation,
+    pedestrianRiskProjection: context.pedestrianRiskProjection,
+    ...(nearestRelevantSearch ? { nearestRelevantSearch } : {}),
+  });
+  return { buildPlanning, buildResponseInput, priorityVsTravel };
+}
+
+async function selectNearestRelevantResponseInput(params: {
+  request: Request;
+  options: RouteRecommendationOptions;
+  context: RouteRecommendationContext;
+  buildPlanning: ReturnType<typeof createRoutePlanningOperations>["buildPlanning"];
+  buildResponseInput: ReturnType<typeof createRoutePlanningOperations>["buildResponseInput"];
+  initialPlanning: Awaited<ReturnType<ReturnType<typeof createRoutePlanningOperations>["buildPlanning"]>>;
+  initialResponseInput: RouteRecommendationResponseInput;
+  routingBudget?: ReturnType<typeof createRouteRoutingOperationBudget>;
+}): Promise<RouteRecommendationResponseInput> {
+  const { request, options, context, buildPlanning, buildResponseInput, initialPlanning, initialResponseInput, routingBudget } = params;
+  if (options.searchMode !== "nearest_relevant" || !context.nearestRelevantReference) return initialResponseInput;
+  const alternativePlans = new Map<string, typeof initialPlanning>();
+  const nearestSearch = await findNearestRelevantRoute({
+    graph: context.pedestrianNetwork,
+    reference: context.nearestRelevantReference,
+    baseline: {
+      relevance: buildPlannerPollutionRelevance(initialResponseInput),
+      withinBudget: initialPlanning.routeGeometry.durationMinutes <= context.effectiveTravelBudgetMinutes,
+      loopVerified: initialPlanning.routeGeometry.isLoop,
+      routingStatus: hasNetworkGeometry(initialPlanning) ? "network" : "fallback",
+      providerCalls: initialPlanning.finalRoutingReconciliation?.providerCalls ?? 0,
+    },
+    evaluate: async (candidateOrigin, signal, routingBudget) => {
+      if (signal.aborted) return null;
+      const candidatePlanning = await buildPlanning(candidateOrigin, undefined, "loop", signal, routingBudget);
+      if (signal.aborted) return null;
+      const candidateInput = buildResponseInput(candidateOrigin, undefined, "loop", candidatePlanning);
+      alternativePlans.set(`${candidateOrigin.latitude.toFixed(7)}:${candidateOrigin.longitude.toFixed(7)}`, candidatePlanning);
+      const candidateGroupRoutes = candidatePlanning.groupRoutes ?? [];
+      return {
+        relevance: buildPlannerPollutionRelevance(candidateInput),
+        withinBudget: candidateGroupRoutes.length > 0
+          ? candidateGroupRoutes.every((group) => group.withinBudget)
+          : candidatePlanning.routeGeometry.durationMinutes <= context.effectiveTravelBudgetMinutes,
+        loopVerified: candidatePlanning.routeGeometry.isLoop && candidateGroupRoutes.every((group) => group.routeGeometry.isLoop),
+        routingStatus: hasNetworkGeometry(candidatePlanning) ? "network" : "fallback",
+        providerCalls: candidatePlanning.finalRoutingReconciliation?.providerCalls ?? 0,
+      };
+    },
+    signal: request.signal,
+    routingBudget,
+  });
+  if (!nearestSearch.selected) return buildResponseInput(
+    context.origin,
+    options.arrival,
+    options.routeTopology,
+    initialPlanning,
+    nearestSearch.search,
+  );
+  const selectedOrigin = nearestSearch.selected.origin;
+  const selectedPlanning = alternativePlans.get(`${selectedOrigin.latitude.toFixed(7)}:${selectedOrigin.longitude.toFixed(7)}`);
+  if (!selectedPlanning) return initialResponseInput;
+  return buildResponseInput(
+    selectedOrigin,
+    undefined,
+    "loop",
+    selectedPlanning,
+    nearestSearch.search,
+    options.startLocation ? { ...options.startLocation, resolvedOrigin: selectedOrigin } : undefined,
+  );
+}
+
+async function createSelectedRouteResponseInput(request: Request, options: RouteRecommendationOptions, context: RouteRecommendationContext) {
+  const operations = createRoutePlanningOperations(options, context);
+  const routingBudget = options.searchMode === "nearest_relevant"
+    ? createRouteRoutingOperationBudget({ limit: ROUTE_NEAREST_RELEVANT_MAX_PROVIDER_CALLS })
+    : undefined;
+  const initialPlanning = await operations.buildPlanning(
+    context.origin,
+    options.arrival,
+    options.routeTopology,
+    undefined,
+    routingBudget,
+  );
+  const initialResponseInput = operations.buildResponseInput(context.origin, options.arrival, options.routeTopology, initialPlanning);
+  return selectNearestRelevantResponseInput({
+    request,
+    options,
+    context,
+    ...operations,
+    initialPlanning,
+    initialResponseInput,
+    routingBudget,
+  });
+}
+
+async function trackRecommendationUse(supabase: ReturnType<typeof getSupabaseServerClient>, userId: string) {
+  try {
+    await trackRouteRecommendationUse(supabase, { userId });
+  } catch (progressionError) {
+    console.error("Progression tracking failed for route recommendation", {
+      userId,
+      message: progressionError instanceof Error ? progressionError.message : String(progressionError),
+    });
+  }
+}
+
 export async function POST(request: Request) {
   const session = await getSafeAuthSession();
   const userId = session.userId;
@@ -89,270 +401,13 @@ export async function POST(request: Request) {
   }
 
     const options = parsed.data;
-    const searchMode = options.searchMode;
-    const priorityVsTravel = resolvePriorityVsTravel(options);
-    const effectiveRiskFocus = resolveEffectiveRiskFocus({
-      pickupPreference: options.pickupPreference,
-      riskFocus: options.riskFocus,
-    });
-    const startZone = options.startLocation?.mode === "zone"
-      ? options.startLocation.zone
-      : null;
-
   try {
     const supabase = getSupabaseServerClient(true);
-    const eventPressurePromise = loadRouteEventPressure(supabase);
-    const [locationPreference, eventPressureContext] = await Promise.all([
-      getCurrentUserLocationPreference(),
-      eventPressurePromise,
-    ]);
-    const preciseOrigin = options.startLocation?.mode === "precise"
-      ? options.startLocation.origin
-      : options.origin;
-    let origin = resolveRouteOrigin(
-      preciseOrigin,
-      locationPreference?.arrondissement,
-    );
-
-    if (!origin && !startZone) {
-      return NextResponse.json({ error: "A route origin is required." }, { status: 422 });
-    }
-
-    const planningMode = options.planningMode;
-    const guidedBudget = routeGuidedBudgetForMode(
-      planningMode,
-      options.travelBudgetMinutes,
-    );
-    const effectiveTravelBudgetMinutes = guidedBudget?.totalMinutes ?? options.travelBudgetMinutes;
-    const eventCenteredAnchor =
-      planningMode.type === "event-centered"
-        ? await loadRouteEventCenteredAnchor(supabase, planningMode.eventId)
-        : null;
-    if (planningMode.type === "event-centered" && !eventCenteredAnchor) {
-      return NextResponse.json(
-        { error: "A geolocated event is required for event-centered planning." },
-        { status: 422 },
-      );
-    }
-
-    const candidateData = await loadRouteCandidateData(supabase);
-    if (startZone) {
-      origin = selectRouteOriginWithinZone(
-        startZone,
-        candidateData.spatialCandidates,
-      );
-      if (!origin) {
-        return NextResponse.json(
-          { error: "Aucun départ piéton admissible n’a été trouvé dans la zone confirmée." },
-          { status: 422 },
-        );
-      }
-    }
-    if (!origin) {
-      return NextResponse.json({ error: "A route origin is required." }, { status: 422 });
-    }
-    const nearestRelevantReference = searchMode === "nearest_relevant"
-      ? createRouteNearestRelevantReference({
-          origin: startZone
-            ? undefined
-            : {
-                ...origin,
-                ...(options.startLocation?.mode === "precise" ? { label: options.startLocation.label } : {}),
-              },
-          zone: startZone
-            ? {
-                label: options.startLocation?.label ?? "Zone demandée",
-                center: startZone.center,
-                radiusKm: startZone.radiusKm,
-                bounds: startZone.bounds,
-              }
-            : undefined,
-        })
-      : null;
-    const nearestRelevantProbePoints = nearestRelevantReference
-      ? buildRouteNearestRelevantProbePoints(nearestRelevantReference)
-      : [];
-    const spatialCandidates = candidateData.spatialCandidates;
-    const loadedPedestrianNetwork = await loadActivePedestrianNetwork(supabase, [
-      origin,
-      ...(options.arrival ? [options.arrival] : []),
-      ...spatialCandidates.map((candidate) => ({
-        latitude: candidate.latitude,
-        longitude: candidate.longitude,
-      })),
-      ...nearestRelevantProbePoints,
-    ]);
-    const pedestrianRiskProjection = await loadActivePedestrianRiskProjection(supabase, [
-      origin,
-      ...(options.arrival ? [options.arrival] : []),
-      ...spatialCandidates.map((candidate) => ({
-        latitude: candidate.latitude,
-        longitude: candidate.longitude,
-      })),
-      ...nearestRelevantProbePoints,
-    ]);
-    const pedestrianNetwork = loadedPedestrianNetwork &&
-      (!pedestrianRiskProjection || isPedestrianRiskProjectionCompatible(loadedPedestrianNetwork, pedestrianRiskProjection))
-      ? loadedPedestrianNetwork
-      : null;
-    const weatherContext = await fetchPlannerWeatherContext({
-      latitude: origin.latitude,
-      longitude: origin.longitude,
-      scheduledStartAt: options.scheduledStartAt,
-      scheduledEndAt: options.scheduledEndAt,
-    });
-    const buildPlanning = (
-      candidateOrigin: typeof origin,
-      candidateArrival: typeof options.arrival,
-      candidateTopology: typeof options.routeTopology,
-      signal?: AbortSignal,
-      routingBudget?: import("@/lib/route/route-routing-operation-budget").RouteRoutingOperationBudget,
-    ) => planRouteRecommendation({
-      origin: candidateOrigin,
-      arrival: candidateArrival,
-      routeTopology: candidateTopology,
-      spatialCandidates,
-      // Predicted targets are server-backed by the materialized projection;
-      // the historical pressure snapshot remains available only to observed
-      // candidate enrichment in loadRouteCandidateData.
-      parisPressureSnapshot: null,
-      pedestrianRiskProjection,
-      municipalCleaningSnapshot: candidateData.municipalCleaningSnapshot,
-      travelBudgetMinutes: effectiveTravelBudgetMinutes,
-      maxStops: options.maxStops,
-      priorityVsTravel,
-      volunteers: options.volunteers,
-      groupCount: options.groupCount,
-      effectiveRiskFocus,
-      planningMode,
-      guidedBudget: guidedBudget ?? undefined,
-      eventCenteredAnchor,
-      eventSignalContext: candidateData.routeEventSignalContext,
-      weatherContext,
-      pedestrianNetwork,
-      signal,
-      routingBudget,
-    });
-
-    const nearestRelevantRoutingBudget = searchMode === "nearest_relevant"
-      ? createRouteRoutingOperationBudget({ limit: ROUTE_NEAREST_RELEVANT_MAX_PROVIDER_CALLS })
-      : undefined;
-    const initialPlanning = await buildPlanning(
-      origin,
-      options.arrival,
-      options.routeTopology,
-      undefined,
-      nearestRelevantRoutingBudget,
-    );
-    const buildResponseInput = (
-      candidateOrigin: typeof origin,
-      candidateArrival: typeof options.arrival,
-      candidateTopology: typeof options.routeTopology,
-      candidatePlanning: typeof initialPlanning,
-      nearestRelevantSearch?: RouteRecommendationResponseInput["nearestRelevantSearch"],
-      effectiveStartLocation: RouteStartSelection | undefined = options.startLocation,
-    ): RouteRecommendationResponseInput => ({
-      origin: candidateOrigin,
-      arrival: candidateArrival,
-      routeTopology: candidateTopology,
-      locationPreference,
-      eventPressureContext,
-      candidateData,
-      planning: candidatePlanning,
-      planningMode,
-      guidedBudget: guidedBudget ?? undefined,
-      maxStops: options.maxStops,
-      travelBudgetMinutes: effectiveTravelBudgetMinutes,
-      priorityVsTravel,
-      volunteers: options.volunteers,
-      groupCount: options.groupCount,
-      pickupPreference: options.pickupPreference,
-      weatherContext,
-      startLocation: effectiveStartLocation,
-      pedestrianRiskProjection,
-      ...(nearestRelevantSearch ? { nearestRelevantSearch } : {}),
-    });
-
-    const initialResponseInput = buildResponseInput(
-      origin,
-      options.arrival,
-      options.routeTopology,
-      initialPlanning,
-    );
-    let selectedResponseInput = initialResponseInput;
-    if (searchMode === "nearest_relevant" && nearestRelevantReference) {
-      const initialRelevance = buildPlannerPollutionRelevance(initialResponseInput);
-      const alternativePlans = new Map<string, typeof initialPlanning>();
-      const nearestSearch = await findNearestRelevantRoute({
-        graph: pedestrianNetwork,
-        reference: nearestRelevantReference,
-        baseline: {
-          relevance: initialRelevance,
-          withinBudget: initialPlanning.routeGeometry.durationMinutes <= effectiveTravelBudgetMinutes,
-          loopVerified: initialPlanning.routeGeometry.isLoop,
-          routingStatus: hasNetworkGeometry(initialPlanning) ? "network" : "fallback",
-          providerCalls: initialPlanning.finalRoutingReconciliation?.providerCalls ?? 0,
-        },
-        evaluate: async (candidateOrigin, signal, routingBudget) => {
-          if (signal.aborted) return null;
-          const candidatePlanning = await buildPlanning(candidateOrigin, undefined, "loop", signal, routingBudget);
-          if (signal.aborted) return null;
-          const candidateInput = buildResponseInput(candidateOrigin, undefined, "loop", candidatePlanning);
-          alternativePlans.set(`${candidateOrigin.latitude.toFixed(7)}:${candidateOrigin.longitude.toFixed(7)}`, candidatePlanning);
-          const candidateGroupRoutes = candidatePlanning.groupRoutes ?? [];
-          return {
-            relevance: buildPlannerPollutionRelevance(candidateInput),
-            withinBudget: candidateGroupRoutes.length > 0
-              ? candidateGroupRoutes.every((group) => group.withinBudget)
-              : candidatePlanning.routeGeometry.durationMinutes <= effectiveTravelBudgetMinutes,
-            loopVerified: candidatePlanning.routeGeometry.isLoop &&
-              candidateGroupRoutes.every((group) => group.routeGeometry.isLoop),
-            routingStatus: hasNetworkGeometry(candidatePlanning) ? "network" : "fallback",
-            providerCalls: candidatePlanning.finalRoutingReconciliation?.providerCalls ?? 0,
-          };
-        },
-        signal: request.signal,
-        routingBudget: nearestRelevantRoutingBudget,
-      });
-      if (nearestSearch.selected) {
-        const selectedKey = `${nearestSearch.selected.origin.latitude.toFixed(7)}:${nearestSearch.selected.origin.longitude.toFixed(7)}`;
-        const selectedPlanning = alternativePlans.get(selectedKey);
-        if (selectedPlanning) {
-          selectedResponseInput = buildResponseInput(
-            nearestSearch.selected.origin,
-            undefined,
-            "loop",
-            selectedPlanning,
-            nearestSearch.search,
-            options.startLocation
-              ? { ...options.startLocation, resolvedOrigin: nearestSearch.selected.origin }
-              : undefined,
-          );
-        }
-      } else {
-        selectedResponseInput = buildResponseInput(
-          origin,
-          options.arrival,
-          options.routeTopology,
-          initialPlanning,
-          nearestSearch.search,
-        );
-      }
-    }
-    const response = buildRouteRecommendationResponse(selectedResponseInput);
-
-    try {
-      await trackRouteRecommendationUse(supabase, { userId });
-    } catch (progressionError) {
-      console.error("Progression tracking failed for route recommendation", {
-        userId,
-        message:
-          progressionError instanceof Error
-            ? progressionError.message
-            : String(progressionError),
-      });
-    }
-
+    const contextResult = await loadRouteRecommendationContext(supabase, options);
+    if ("response" in contextResult) return contextResult.response;
+    const responseInput = await createSelectedRouteResponseInput(request, options, contextResult.context);
+    const response = buildRouteRecommendationResponse(responseInput);
+    await trackRecommendationUse(supabase, userId);
     return response;
   } catch (error) {
     return handleApiError(error, "POST /api/route/recommend");

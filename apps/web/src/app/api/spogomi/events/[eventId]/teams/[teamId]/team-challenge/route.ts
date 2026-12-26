@@ -22,6 +22,93 @@ function failure(error: unknown) {
   return handleApiError(error, "spogomi.team-challenge");
 }
 
+type TeamChallengePhoto = { bytes: Buffer; width: number; height: number };
+type TeamChallengeForm = { divisionId: string };
+type TeamChallengeDetails = { comment: string; challengeVersion: string; photo: File };
+
+function parseTeamChallengeForm(eventId: string, teamId: string, form: FormData): TeamChallengeForm | Response {
+  const divisionId = String(form.get("divisionId") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(eventId) || !/^[0-9a-f-]{36}$/i.test(teamId) || !/^[0-9a-f-]{36}$/i.test(divisionId)) {
+    return validationErrorResponse({ body: ["Équipe ou division invalide."] });
+  }
+  return { divisionId };
+}
+
+function parseTeamChallengeDetails(form: FormData): TeamChallengeDetails | Response {
+  const comment = String(form.get("comment") ?? "").trim();
+  const challengeVersion = "spogomi-team-challenge-v1";
+  const photo = form.get("photo");
+  if (!comment || comment.length > 500 || !challengeVersion || challengeVersion.length > 100 || !(photo instanceof File)) {
+    return validationErrorResponse({ body: ["Défi, commentaire ou photo invalide."] });
+  }
+  return { comment, challengeVersion, photo };
+}
+
+async function decodeTeamChallengePhoto(photo: File): Promise<TeamChallengePhoto | Response> {
+  try {
+    validateMediaUploadInput({ originalName: photo.name || "challenge", mimeType: photo.type, sizeBytes: photo.size, clientUploadId: randomUUID() }, { allowedMimeTypes: ACTION_MEDIA_ALLOWED_MIME_TYPES, maxSizeBytes: ACTION_MEDIA_MAX_SIZE_BYTES, createError: (message) => new Error(message) });
+  } catch {
+    return validationErrorResponse({ body: ["La photo dépasse les formats ou la taille autorisés."] });
+  }
+  const bytes = Buffer.from(await photo.arrayBuffer());
+  const sharpModule = await import("sharp");
+  let metadata;
+  try {
+    metadata = await sharpModule.default(bytes, { limitInputPixels: 100_000_000, failOn: "error" }).metadata();
+  } catch {
+    return validationErrorResponse({ body: ["La photo n’est pas une image décodable."] });
+  }
+  const decodedMime = metadata.format === "jpeg" ? "image/jpeg" : metadata.format === "png" ? "image/png" : metadata.format === "webp" ? "image/webp" : null;
+  if (decodedMime !== photo.type || !metadata.width || !metadata.height) {
+    return validationErrorResponse({ body: ["La photo n’est pas une image JPEG, PNG ou WebP valide."] });
+  }
+  return { bytes, width: metadata.width, height: metadata.height };
+}
+
+async function resolveExistingTeamChallenge(params: {
+  supabase: Parameters<typeof assertSpogomiTeamChallengeSubmissionAccess>[0]["supabase"];
+  eventId: string;
+  divisionId: string;
+  teamId: string;
+  userId: string;
+}): Promise<Response | null> {
+  const [membership, applicationChallenge] = await Promise.all([
+    params.supabase.from("spogomi_participants").select("id").eq("event_id", params.eventId).eq("division_id", params.divisionId).eq("team_id", params.teamId).eq("clerk_id", params.userId).eq("registration_status", "registered").limit(1).maybeSingle(),
+    params.supabase.from("spogomi_team_challenge_submissions").select("id,submission_revision,source_application_id").eq("event_id", params.eventId).eq("division_id", params.divisionId).eq("team_id", params.teamId).not("source_application_id", "is", null).order("submission_revision", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  if (membership.error || applicationChallenge.error) throw membership.error ?? applicationChallenge.error;
+  if (!membership.data) throw new SpogomiTeamValidationError("La soumission est réservée à un compétiteur de cette équipe.", "forbidden");
+  if (!applicationChallenge.data) return null;
+  return NextResponse.json({ submission: { submissionId: applicationChallenge.data.id, submissionRevision: applicationChallenge.data.submission_revision, status: "approved", reusedCollectiveApplication: true } });
+}
+
+async function storeTeamChallenge(params: {
+  supabase: Parameters<typeof assertSpogomiTeamChallengeSubmissionAccess>[0]["supabase"];
+  eventId: string;
+  divisionId: string;
+  teamId: string;
+  userId: string;
+  photo: File;
+  challengePhoto: TeamChallengePhoto;
+  comment: string;
+  challengeVersion: string;
+}): Promise<Response> {
+  validateMediaUploadInput({ originalName: params.photo.name || "challenge", mimeType: params.photo.type, sizeBytes: params.photo.size, width: params.challengePhoto.width, height: params.challengePhoto.height, clientUploadId: randomUUID() }, { allowedMimeTypes: ACTION_MEDIA_ALLOWED_MIME_TYPES, maxSizeBytes: ACTION_MEDIA_MAX_SIZE_BYTES, createError: (message) => new Error(message) });
+  await assertSpogomiTeamChallengeSubmissionAccess({ supabase: params.supabase, eventId: params.eventId, divisionId: params.divisionId, teamId: params.teamId, actorClerkId: params.userId });
+  const path = `${params.eventId}/${params.divisionId}/${params.teamId}/${params.userId}/${randomUUID()}.${extension(params.photo.type)}`;
+  const upload = await params.supabase.storage.from(BUCKET).upload(path, params.challengePhoto.bytes, { contentType: params.photo.type, upsert: false, metadata: buildStorageBusinessMetadata({ businessDomain: "pieces_jointes_photo", sourceTable: "spogomi_team_challenge_submissions", businessContext: "team_challenge" }) });
+  if (upload.error) throw upload.error;
+  try {
+    const verified = await verifyMediaStorageObject(params.supabase, { bucket: BUCKET, storagePath: path, sizeBytes: params.photo.size, mimeType: params.photo.type });
+    if (verified !== "valid") throw new Error("La photo stockée n’a pas pu être vérifiée.");
+    const submission = await submitSpogomiTeamChallenge({ supabase: params.supabase, eventId: params.eventId, divisionId: params.divisionId, teamId: params.teamId, actorClerkId: params.userId, photoStoragePath: path, comment: params.comment, challengeVersion: params.challengeVersion });
+    return NextResponse.json({ submission }, { status: 201 });
+  } catch (error) {
+    await params.supabase.storage.from(BUCKET).remove([path]).catch(() => undefined);
+    throw error;
+  }
+}
+
 export async function POST(request: Request, context: { params: Promise<{ eventId: string; teamId: string }> }) {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) return unauthorizedJsonResponse();
@@ -32,49 +119,16 @@ export async function POST(request: Request, context: { params: Promise<{ eventI
     if (Number.isFinite(declaredLength) && declaredLength > ACTION_MEDIA_MAX_SIZE_BYTES + 64 * 1024) return validationErrorResponse({ body: ["La photo dépasse la taille autorisée."] });
     const { eventId, teamId } = await context.params;
     const form = await request.formData();
-    const divisionId = String(form.get("divisionId") ?? "");
-    if (!/^[0-9a-f-]{36}$/i.test(eventId) || !/^[0-9a-f-]{36}$/i.test(teamId) || !/^[0-9a-f-]{36}$/i.test(divisionId)) return validationErrorResponse({ body: ["Équipe ou division invalide."] });
+    const challenge = parseTeamChallengeForm(eventId, teamId, form);
+    if (challenge instanceof Response) return challenge;
     const supabase = getSupabaseServerClient(true);
-    const [membership, applicationChallenge] = await Promise.all([
-      supabase.from("spogomi_participants").select("id").eq("event_id", eventId).eq("division_id", divisionId).eq("team_id", teamId).eq("clerk_id", access.userId).eq("registration_status", "registered").limit(1).maybeSingle(),
-      supabase.from("spogomi_team_challenge_submissions").select("id,submission_revision,source_application_id").eq("event_id", eventId).eq("division_id", divisionId).eq("team_id", teamId).not("source_application_id", "is", null).order("submission_revision", { ascending: false }).limit(1).maybeSingle(),
-    ]);
-    if (membership.error || applicationChallenge.error) throw membership.error ?? applicationChallenge.error;
-    if (!membership.data) throw new SpogomiTeamValidationError("La soumission est réservée à un compétiteur de cette équipe.", "forbidden");
-    if (applicationChallenge.data) return NextResponse.json({ submission: { submissionId: applicationChallenge.data.id, submissionRevision: applicationChallenge.data.submission_revision, status: "approved", reusedCollectiveApplication: true } });
-    const comment = String(form.get("comment") ?? "").trim();
-    const challengeVersion = "spogomi-team-challenge-v1";
-    const photo = form.get("photo");
-    if (!/^[0-9a-f-]{36}$/i.test(eventId) || !/^[0-9a-f-]{36}$/i.test(teamId) || !/^[0-9a-f-]{36}$/i.test(divisionId) || !comment || comment.length > 500 || !challengeVersion || challengeVersion.length > 100 || !(photo instanceof File)) return validationErrorResponse({ body: ["Défi, commentaire ou photo invalide."] });
-    try {
-      validateMediaUploadInput({ originalName: photo.name || "challenge", mimeType: photo.type, sizeBytes: photo.size, clientUploadId: randomUUID() }, { allowedMimeTypes: ACTION_MEDIA_ALLOWED_MIME_TYPES, maxSizeBytes: ACTION_MEDIA_MAX_SIZE_BYTES, createError: (message) => new Error(message) });
-    } catch {
-      return validationErrorResponse({ body: ["La photo dépasse les formats ou la taille autorisés."] });
-    }
-    const bytes = Buffer.from(await photo.arrayBuffer());
-    const sharpModule = await import("sharp");
-    let metadata;
-    try {
-      metadata = await sharpModule.default(bytes, { limitInputPixels: 100_000_000, failOn: "error" }).metadata();
-    } catch {
-      return validationErrorResponse({ body: ["La photo n’est pas une image décodable."] });
-    }
-    const decodedMime = metadata.format === "jpeg" ? "image/jpeg" : metadata.format === "png" ? "image/png" : metadata.format === "webp" ? "image/webp" : null;
-    if (decodedMime !== photo.type || !metadata.width || !metadata.height) return validationErrorResponse({ body: ["La photo n’est pas une image JPEG, PNG ou WebP valide."] });
-    validateMediaUploadInput({ originalName: photo.name || "challenge", mimeType: photo.type, sizeBytes: photo.size, width: metadata.width, height: metadata.height, clientUploadId: randomUUID() }, { allowedMimeTypes: ACTION_MEDIA_ALLOWED_MIME_TYPES, maxSizeBytes: ACTION_MEDIA_MAX_SIZE_BYTES, createError: (message) => new Error(message) });
-    await assertSpogomiTeamChallengeSubmissionAccess({ supabase, eventId, divisionId, teamId, actorClerkId: access.userId });
-    const path = `${eventId}/${divisionId}/${teamId}/${access.userId}/${randomUUID()}.${extension(photo.type)}`;
-    const upload = await supabase.storage.from(BUCKET).upload(path, bytes, { contentType: photo.type, upsert: false, metadata: buildStorageBusinessMetadata({ businessDomain: "pieces_jointes_photo", sourceTable: "spogomi_team_challenge_submissions", businessContext: "team_challenge" }) });
-    if (upload.error) throw upload.error;
-    try {
-      const verified = await verifyMediaStorageObject(supabase, { bucket: BUCKET, storagePath: path, sizeBytes: photo.size, mimeType: photo.type });
-      if (verified !== "valid") throw new Error("La photo stockée n’a pas pu être vérifiée.");
-      const submission = await submitSpogomiTeamChallenge({ supabase, eventId, divisionId, teamId, actorClerkId: access.userId, photoStoragePath: path, comment, challengeVersion });
-      return NextResponse.json({ submission }, { status: 201 });
-    } catch (error) {
-      await supabase.storage.from(BUCKET).remove([path]).catch(() => undefined);
-      throw error;
-    }
+    const reused = await resolveExistingTeamChallenge({ supabase, eventId, divisionId: challenge.divisionId, teamId, userId: access.userId });
+    if (reused) return reused;
+    const details = parseTeamChallengeDetails(form);
+    if (details instanceof Response) return details;
+    const challengePhoto = await decodeTeamChallengePhoto(details.photo);
+    if (challengePhoto instanceof Response) return challengePhoto;
+    return await storeTeamChallenge({ supabase, eventId, divisionId: challenge.divisionId, teamId, userId: access.userId, photo: details.photo, challengePhoto, comment: details.comment, challengeVersion: details.challengeVersion });
   } catch (error) { return failure(error); }
 }
 

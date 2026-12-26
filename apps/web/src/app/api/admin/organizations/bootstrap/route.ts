@@ -22,6 +22,86 @@ const reviewSchema = z.object({ claimId: z.string().uuid(), approve: z.boolean()
 // Justification: mandate and applicant identity data must never enter a shared cache.
 function json(body: unknown, status = 200) { return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } }); }
 
+type ClaimReview = z.infer<typeof reviewSchema>;
+type BootstrapRequest = z.infer<typeof schema>;
+type BootstrapClient = ReturnType<typeof getSupabaseServerClient>;
+
+async function reviewClaim(client: BootstrapClient, claim: ClaimReview, userId: string): Promise<Response> {
+  if (claim.approve && (!claim.mandateVerified || !claim.organizerRef)) return json({ error: "Mandat vérifié requis." }, 400);
+  const queue = await client.rpc("list_organization_directory_claims");
+  const row = (queue.data as { claim_id: string; claimant: string; organization_type: string; organization_name: string; legal_identity: string | null }[] | null)
+    ?.find((item) => item.claim_id === claim.claimId);
+  if (queue.error || !row) return json({ error: "Demande indisponible." }, 409);
+  if (claim.approve) {
+    const founderIdentityMatches = !claim.founderVerified || row.organization_name.trim().toLowerCase() === "cleanmymap";
+    if (!founderIdentityMatches || row.legal_identity !== claim.organizerRef) return json({ error: "Identité incompatible." }, 409);
+    await (await clerkClient()).users.getUser(row.claimant);
+    const organizer = await resolveActionOrganizer({
+      supabase: client,
+      organizerType: row.organization_type === "association" ? "association" : "company",
+      organizerId: claim.organizerRef,
+    });
+    if (organizer.organizerId !== claim.organizerRef) return json({ error: "Référence non vérifiée." }, 409);
+  }
+  const { error } = await client.rpc("review_organization_directory_claim", {
+    p_claim: claim.claimId,
+    p_ref: claim.organizerRef,
+    p_admin: userId,
+    p_approve: claim.approve,
+    p_request: claim.requestId,
+    p_founder: claim.approve && claim.founderVerified,
+  });
+  return error ? json({ error: "Vérification refusée." }, error.code === "42501" ? 403 : 409) : json({ ok: true });
+}
+
+async function bootstrapAcceptedEntry(client: BootstrapClient, request: BootstrapRequest, userId: string): Promise<Response> {
+  const entry = await client.from("partner_annuaire_entries").select("source_request_id,publication_status")
+    .eq("id", request.entryId).maybeSingle();
+  if (entry.error) return json({ error: "Source indisponible." }, 503);
+  if (!entry.data || entry.data.publication_status !== "accepted") return json({ error: "Mandat non admissible." }, 409);
+
+  const source = await client.from("partner_onboarding_requests")
+    .select("submitted_by_user_id,status,organization_type,legal_identity,organization_name")
+    .eq("id", entry.data.source_request_id).maybeSingle();
+  if (source.error) return json({ error: "Source indisponible." }, 503);
+  if (
+    !source.data
+    || source.data.status !== "accepted"
+    || !["entreprise", "commerce", "association"].includes(source.data.organization_type)
+    || source.data.legal_identity !== request.organizerRef
+  ) return json({ error: "Mandat non admissible." }, 409);
+  const isCleanMyMap = source.data.organization_name.trim().toLowerCase() === "cleanmymap";
+  if (request.cleanMyMapFounderVerified && !isCleanMyMap) return json({ error: "Identité incompatible." }, 409);
+
+  const organizer = await resolveActionOrganizer({
+    supabase: client,
+    organizerType: source.data.organization_type === "association" ? "association" : "company",
+    organizerId: request.organizerRef,
+  });
+  if (organizer.organizerId !== request.organizerRef) return json({ error: "Référence non vérifiée." }, 409);
+  await (await clerkClient()).users.getUser(source.data.submitted_by_user_id);
+  const { data, error } = await client.rpc("bootstrap_organization_atomic", {
+    p_entry: request.entryId,
+    p_ref: organizer.organizerId,
+    p_actor: userId,
+    p_request: request.requestId,
+    p_founder: Boolean(request.cleanMyMapFounderVerified),
+  });
+  if (error) return json({ error: "Activation non aboutie." }, error.code === "42501" ? 403 : error.code === "23505" || error.code === "22023" ? 409 : 503);
+  if (!isCleanMyMap) return json({ organizationId: data, founderReportInitialized: false, pendingReportRecovery: false });
+
+  const persistedReport = await client.from("organization_environmental_reports")
+    .select("id, organization_environmental_report_versions!inner(version, source)")
+    .eq("organization_id", data)
+    .eq("organization_environmental_report_versions.version", 1)
+    .eq("organization_environmental_report_versions.source", "cleanmymap_2027")
+    .limit(1)
+    .maybeSingle();
+  if (persistedReport.error) return json({ organizationId: data, founderReportInitialized: null, pendingReportRecovery: null });
+  const founderReportInitialized = Boolean(persistedReport.data?.id);
+  return json({ organizationId: data, founderReportInitialized, pendingReportRecovery: !founderReportInitialized });
+}
+
 export async function GET(request: Request) {
   const access = await requireAdminAccess();
   if (!access.ok) return json({ error: "Accès refusé." }, access.status);
@@ -77,75 +157,15 @@ export async function POST(request: Request) {
   const body: unknown = await request.json().catch(() => null);
   const review = reviewSchema.safeParse(body);
   if (review.success) {
-    const c = review.data;
-    if (c.approve && (!c.mandateVerified || !c.organizerRef)) return json({ error: "Mandat vérifié requis." }, 400);
     try {
       const client = getSupabaseServerClient(true);
-      const queue = await client.rpc("list_organization_directory_claims");
-      const row = (queue.data as { claim_id: string; claimant: string; organization_type: string; organization_name: string; legal_identity: string | null }[] | null)?.find(x => x.claim_id === c.claimId);
-      if (queue.error || !row) return json({ error: "Demande indisponible." }, 409);
-      if (c.approve) {
-        if (c.founderVerified && row.organization_name.trim().toLowerCase() !== "cleanmymap") return json({ error: "Identité incompatible." }, 409);
-        if (row.legal_identity !== c.organizerRef) return json({ error: "Identité incompatible." }, 409);
-        await (await clerkClient()).users.getUser(row.claimant);
-        const organizer = await resolveActionOrganizer({ supabase: client, organizerType: row.organization_type === "association" ? "association" : "company", organizerId: c.organizerRef });
-        if (organizer.organizerId !== c.organizerRef) return json({ error: "Référence non vérifiée." }, 409);
-      }
-      const { error } = await client.rpc("review_organization_directory_claim", { p_claim: c.claimId, p_ref: c.organizerRef,
-        p_admin: access.userId, p_approve: c.approve, p_request: c.requestId, p_founder: c.approve && c.founderVerified });
-      return error ? json({ error: "Vérification refusée." }, error.code === "42501" ? 403 : 409) : json({ ok: true });
+      return await reviewClaim(client, review.data, access.userId);
     } catch { return json({ error: "Vérification indisponible." }, 503); }
   }
   const parsed = schema.safeParse(body);
   if (!parsed.success) return json({ error: "Mandat vérifié et référence obligatoires." }, 400);
   try {
     const client = getSupabaseServerClient(true);
-    const entry = await client.from("partner_annuaire_entries").select("source_request_id,publication_status").eq("id", parsed.data.entryId).maybeSingle();
-    if (entry.error) return json({ error: "Source indisponible." }, 503);
-    if (!entry.data || entry.data.publication_status !== "accepted") return json({ error: "Mandat non admissible." }, 409);
-    const source = await client.from("partner_onboarding_requests").select("submitted_by_user_id,status,organization_type,legal_identity,organization_name").eq("id", entry.data.source_request_id).maybeSingle();
-    if (source.error) return json({ error: "Source indisponible." }, 503);
-    if (!source.data || source.data.status !== "accepted" || !["entreprise","commerce","association"].includes(source.data.organization_type) || source.data.legal_identity !== parsed.data.organizerRef) return json({ error: "Mandat non admissible." }, 409);
-    if (parsed.data.cleanMyMapFounderVerified && source.data.organization_name.trim().toLowerCase() !== "cleanmymap") return json({ error: "Identité incompatible." }, 409);
-    const organizer = await resolveActionOrganizer({ supabase: client, organizerType: source.data.organization_type === "association" ? "association" : "company", organizerId: parsed.data.organizerRef });
-    if (organizer.organizerId !== parsed.data.organizerRef) return json({ error: "Référence non vérifiée." }, 409);
-    await (await clerkClient()).users.getUser(source.data.submitted_by_user_id);
-    const { data, error } = await client.rpc("bootstrap_organization_atomic", {
-      p_entry: parsed.data.entryId,
-      p_ref: organizer.organizerId,
-      p_actor: access.userId,
-      p_request: parsed.data.requestId,
-      p_founder: Boolean(parsed.data.cleanMyMapFounderVerified),
-    });
-    if (error) return json({ error: "Activation non aboutie." }, error.code === "42501" ? 403 : error.code === "23505" || error.code === "22023" ? 409 : 503);
-    const isCleanMyMap = source.data.organization_name.trim().toLowerCase() === "cleanmymap";
-    if (!isCleanMyMap) {
-      return json({
-        organizationId: data,
-        founderReportInitialized: false,
-        pendingReportRecovery: false,
-      });
-    }
-    const persistedReport = await client
-      .from("organization_environmental_reports")
-      .select("id, organization_environmental_report_versions!inner(version, source)")
-      .eq("organization_id", data)
-      .eq("organization_environmental_report_versions.version", 1)
-      .eq("organization_environmental_report_versions.source", "cleanmymap_2027")
-      .limit(1)
-      .maybeSingle();
-    if (persistedReport.error) {
-      return json({
-        organizationId: data,
-        founderReportInitialized: null,
-        pendingReportRecovery: null,
-      });
-    }
-    const founderReportInitialized = Boolean(persistedReport.data?.id);
-    return json({
-      organizationId: data,
-      founderReportInitialized,
-      pendingReportRecovery: !founderReportInitialized,
-    });
+    return await bootstrapAcceptedEntry(client, parsed.data, access.userId);
   } catch { return json({ error: "Activation non aboutie." }, 503); }
 }

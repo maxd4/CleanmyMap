@@ -57,6 +57,7 @@ const factSchema = z.object({
 });
 
 const postSchema = z.discriminatedUnion("type", [contactSchema, factSchema]);
+type InstitutionalPayload = z.infer<typeof postSchema>;
 
 const patchSchema = z.object({
   factId: z.string().uuid(),
@@ -92,6 +93,103 @@ function withPrivateNoStore<T extends Response>(response: T): T {
   return response;
 }
 
+async function parseInstitutionalPayload(request: Request, operationId: string): Promise<InstitutionalPayload | Response> {
+  const body = await request.json().catch(() => null);
+  const parsed = postSchema.safeParse(body);
+  if (parsed.success) return parsed.data;
+  return adminErrorResponse({
+    status: 400,
+    operationId,
+    code: "invalid_payload",
+    message: "Invalid institutional relation payload",
+    hint: "Vérifier les champs requis du contact ou du fait.",
+  });
+}
+
+async function persistInstitutionalContact(
+  payload: Extract<InstitutionalPayload, { type: "contact" }>,
+  userId: string,
+  operationId: string,
+) {
+  const contact = await upsertPrivateInstitutionalContact(payload);
+  const auditRecorded = await appendAdminOperationAudit(buildAuditEntry({
+    operationId,
+    operation: "upsert_institutional_contact",
+    outcome: "success",
+    actorUserId: userId,
+    targetId: contact.id,
+    details: { targetType: "institutional_relationship_contact", revalidationStatus: contact.revalidationStatus },
+  })).then(() => true, () => false);
+  return adminSuccessResponse({
+    operationId,
+    status: 201,
+    payload: {
+      contact,
+      auditRecorded,
+      ...(auditRecorded ? {} : { auditWarning: "Contact persisté mais échec de journalisation d'audit." }),
+    },
+  });
+}
+
+async function persistInstitutionalFact(
+  payload: Extract<InstitutionalPayload, { type: "fact" }>,
+  userId: string,
+  operationId: string,
+) {
+  const { fact, deduplicated } = await addPrivateInstitutionalFact({ ...payload, createdBy: userId });
+  const auditRecorded = await appendAdminOperationAudit(buildAuditEntry({
+    operationId,
+    operation: "add_institutional_fact",
+    outcome: "success",
+    actorUserId: userId,
+    targetId: fact.id,
+    details: {
+      targetType: "institutional_relationship_fact",
+      contactId: fact.contactId,
+      kind: fact.kind,
+      origin: fact.origin,
+      reviewStatus: fact.reviewStatus,
+      deduplicated,
+    },
+  })).then(() => true, () => false);
+  return adminSuccessResponse({
+    operationId,
+    status: deduplicated ? 200 : 201,
+    payload: {
+      fact,
+      deduplicated,
+      auditRecorded,
+      ...(auditRecorded ? {} : { auditWarning: "Fait persisté mais échec de journalisation d'audit." }),
+    },
+  });
+}
+
+async function institutionalWriteError(
+  error: unknown,
+  operation: InstitutionalAuditOperation,
+  userId: string,
+  operationId: string,
+): Promise<Response> {
+  const isValidation = error instanceof InstitutionalValidationError;
+  await appendAdminOperationAudit(buildAuditEntry({
+    operationId,
+    operation,
+    outcome: "error",
+    actorUserId: userId,
+    details: { stage: isValidation ? "validation" : "persistence" },
+  })).then(() => true, () => false);
+  const message = error instanceof InstitutionalValidationError
+    ? error.message
+    : "Impossible d'enregistrer la relation institutionnelle.";
+  return adminErrorResponse({
+    status: isValidation ? 400 : 500,
+    operationId,
+    code: isValidation ? "invalid_payload" : "server_error",
+    message,
+    hint: isValidation ? "Vérifier la cohérence et les références de la preuve." : "Vérifier la persistance Supabase serveur.",
+  });
+}
+
 export async function GET() {
   const access = await requireAdminAccess();
   if (!access.ok) {
@@ -121,114 +219,15 @@ export async function POST(request: Request) {
     return withPrivateNoStore(adminAccessErrorJsonResponse(access));
   }
   const operationId = newOperationId();
-  const body = await request.json().catch(() => null);
-  const parsed = postSchema.safeParse(body);
-  if (!parsed.success) {
-    return adminErrorResponse({
-      status: 400,
-      operationId,
-      code: "invalid_payload",
-      message: "Invalid institutional relation payload",
-      hint: "Vérifier les champs requis du contact ou du fait.",
-    });
-  }
-
-  const operation: InstitutionalAuditOperation =
-    parsed.data.type === "contact" ? "upsert_institutional_contact" : "add_institutional_fact";
+  const payload = await parseInstitutionalPayload(request, operationId);
+  if (payload instanceof Response) return payload;
+  const operation = payload.type === "contact" ? "upsert_institutional_contact" : "add_institutional_fact";
 
   try {
-    if (parsed.data.type === "contact") {
-      const contact = await upsertPrivateInstitutionalContact(parsed.data);
-      const auditRecorded = await appendAdminOperationAudit(
-        buildAuditEntry({
-          operationId,
-          operation,
-          outcome: "success",
-          actorUserId: access.userId,
-          targetId: contact.id,
-          details: {
-            targetType: "institutional_relationship_contact",
-            revalidationStatus: contact.revalidationStatus,
-          },
-        }),
-      ).then(() => true, () => false);
-      return adminSuccessResponse({
-        operationId,
-        status: 201,
-        payload: {
-          contact,
-          auditRecorded,
-          ...(auditRecorded ? {} : { auditWarning: "Contact persisté mais échec de journalisation d'audit." }),
-        },
-      });
-    }
-
-    const { fact, deduplicated } = await addPrivateInstitutionalFact({
-      ...parsed.data,
-      createdBy: access.userId,
-    });
-    const auditRecorded = await appendAdminOperationAudit(
-      buildAuditEntry({
-        operationId,
-        operation,
-        outcome: "success",
-        actorUserId: access.userId,
-        targetId: fact.id,
-        details: {
-          targetType: "institutional_relationship_fact",
-          contactId: fact.contactId,
-          kind: fact.kind,
-          origin: fact.origin,
-          reviewStatus: fact.reviewStatus,
-          deduplicated,
-        },
-      }),
-    ).then(() => true, () => false);
-    return adminSuccessResponse({
-      operationId,
-      status: deduplicated ? 200 : 201,
-      payload: {
-        fact,
-        deduplicated,
-        auditRecorded,
-        ...(auditRecorded ? {} : { auditWarning: "Fait persisté mais échec de journalisation d'audit." }),
-      },
-    });
+    if (payload.type === "contact") return await persistInstitutionalContact(payload, access.userId, operationId);
+    return await persistInstitutionalFact(payload, access.userId, operationId);
   } catch (error) {
-    if (error instanceof InstitutionalValidationError) {
-      await appendAdminOperationAudit(
-        buildAuditEntry({
-          operationId,
-          operation,
-          outcome: "error",
-          actorUserId: access.userId,
-          details: { stage: "validation" },
-        }),
-      ).then(() => true, () => false);
-      return adminErrorResponse({
-        status: 400,
-        operationId,
-        code: "invalid_payload",
-        message: error.message,
-        hint: "Vérifier la cohérence et les références de la preuve.",
-      });
-    }
-    await appendAdminOperationAudit(
-      buildAuditEntry({
-        operationId,
-        operation,
-        outcome: "error",
-        actorUserId: access.userId,
-        details: { stage: "persistence" },
-      }),
-    ).then(() => true, () => false);
-    return adminErrorResponse({
-      status: 500,
-      operationId,
-      code: "server_error",
-      message: "Impossible d'enregistrer la relation institutionnelle.",
-      hint: "Vérifier la persistance Supabase serveur.",
-    });
+    return institutionalWriteError(error, operation, access.userId, operationId);
   }
 }
 

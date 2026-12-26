@@ -38,6 +38,121 @@ const postPayloadSchema = z.discriminatedUnion("action", [
   resolveProposalSchema,
 ]);
 
+type SyncPayload = z.infer<typeof postPayloadSchema>;
+type ExternalSyncStore = ReturnType<typeof createSupabaseExternalActionSyncStore>;
+
+async function executeSyncNow(payload: Extract<SyncPayload, { action: "sync_now" }>, store: ExternalSyncStore, userId: string, operationId: string) {
+  const summary = await runExternalActionSync(
+    { store },
+    { mode: "admin_sync_now", organizerDirectoryId: payload.organizerDirectoryId, actorUserId: userId },
+  );
+  await appendAdminOperationAudit({
+    operationId,
+    at: new Date().toISOString(),
+    actorUserId: userId,
+    operationType: "external_action_sync",
+    outcome: summary.errors > 0 ? "error" : "success",
+    details: {
+      command: "sync_now",
+      organizerDirectoryId: payload.organizerDirectoryId ?? null,
+      created: summary.created,
+      createdAndPublished: summary.createdAndPublished,
+      updated: summary.updated,
+      published: summary.published,
+      pendingReview: summary.pendingReview,
+      proposals: summary.proposals,
+      conflicts: summary.conflicts,
+      disabledSources: summary.disabledSources,
+      errors: summary.errors,
+    },
+  });
+  return NextResponse.json({ operationId, summary });
+}
+
+async function executeSuppression(payload: Extract<SyncPayload, { action: "suppress" }>, store: ExternalSyncStore, userId: string, operationId: string) {
+  const effectiveOpId = payload.operationId ?? operationId;
+  const result = await store.suppressAction({
+    actionId: payload.actionId,
+    actorUserId: userId,
+    operationId: effectiveOpId,
+    reason: payload.reason,
+  });
+  await appendAdminOperationAudit({
+    operationId: effectiveOpId,
+    at: new Date().toISOString(),
+    actorUserId: userId,
+    operationType: "external_action_sync",
+    outcome: result === "suppressed" ? "success" : "error",
+    targetId: payload.actionId,
+    details: { command: "suppress", result },
+  });
+  if (result === "not_synced") {
+    return adminErrorResponse({
+      status: 404,
+      code: "not_found",
+      message: "Aucune action synchronisée correspondante.",
+      hint: "Vérifier l'identifiant d'action.",
+      operationId: effectiveOpId,
+    });
+  }
+  if (result === "operation_conflict" || result === "organizer_mismatch") {
+    return adminErrorResponse({
+      status: 409,
+      code: "state_conflict",
+      message: "Suppression refusée en raison d'un conflit d'opération ou de propriétaire.",
+      hint: "Utiliser un operationId distinct ou vérifier l'organisateur.",
+      operationId: effectiveOpId,
+    });
+  }
+  return NextResponse.json({ operationId: effectiveOpId, status: "suppressed", actionId: payload.actionId });
+}
+
+async function executeProposalResolution(payload: Extract<SyncPayload, { action: "resolve_proposal" }>, store: ExternalSyncStore, userId: string, operationId: string) {
+  const resolution = await store.resolveProposal({
+    proposalId: payload.proposalId,
+    status: payload.status,
+    actorUserId: userId,
+    resolutionNote: payload.resolutionNote,
+  });
+  await appendAdminOperationAudit({
+    operationId,
+    at: new Date().toISOString(),
+    actorUserId: userId,
+    operationType: "external_action_sync",
+    outcome: resolution === "not_found" ? "error" : "success",
+    targetId: payload.proposalId,
+    details: { command: "resolve_proposal", status: payload.status, result: resolution },
+  });
+  if (resolution === "not_found") {
+    return adminErrorResponse({
+      status: 404,
+      code: "not_found",
+      message: "Proposition externe introuvable.",
+      hint: "Vérifier l'identifiant de proposition.",
+      operationId,
+    });
+  }
+  return NextResponse.json({ operationId, status: resolution, proposalId: payload.proposalId });
+}
+
+async function recordSyncFailure(operationId: string, userId: string, details: Record<string, unknown>) {
+  await appendAdminOperationAudit({
+    operationId,
+    at: new Date().toISOString(),
+    actorUserId: userId,
+    operationType: "external_action_sync",
+    outcome: "error",
+    details,
+  });
+  return adminErrorResponse({
+    status: 500,
+    code: "server_error",
+    message: "Échec de l'opération de synchronisation externe.",
+    hint: "Consulter l'audit admin puis réessayer.",
+    operationId,
+  });
+}
+
 export async function GET(): Promise<Response> {
   const operationId = newOperationId();
   const access = await requireAdminAccess();
@@ -128,124 +243,15 @@ export async function POST(request: Request): Promise<Response> {
   const payload = parsed.data;
 
   try {
-    if (payload.action === "sync_now") {
-      const summary = await runExternalActionSync(
-        { store },
-        {
-          mode: "admin_sync_now",
-          organizerDirectoryId: payload.organizerDirectoryId,
-          actorUserId: access.userId,
-        },
-      );
-      await appendAdminOperationAudit({
-        operationId,
-        at: new Date().toISOString(),
-        actorUserId: access.userId,
-        operationType: "external_action_sync",
-        outcome: summary.errors > 0 ? "error" : "success",
-        details: {
-          command: "sync_now",
-          organizerDirectoryId: payload.organizerDirectoryId ?? null,
-          created: summary.created,
-          createdAndPublished: summary.createdAndPublished,
-          updated: summary.updated,
-          published: summary.published,
-          pendingReview: summary.pendingReview,
-          proposals: summary.proposals,
-          conflicts: summary.conflicts,
-          disabledSources: summary.disabledSources,
-          errors: summary.errors,
-        },
-      });
-      return NextResponse.json({ operationId, summary });
+    switch (payload.action) {
+      case "sync_now":
+        return await executeSyncNow(payload, store, access.userId, operationId);
+      case "suppress":
+        return await executeSuppression(payload, store, access.userId, operationId);
+      case "resolve_proposal":
+        return await executeProposalResolution(payload, store, access.userId, operationId);
     }
-
-    if (payload.action === "suppress") {
-      const effectiveOpId = payload.operationId ?? operationId;
-      const result = await store.suppressAction({
-        actionId: payload.actionId,
-        actorUserId: access.userId,
-        operationId: effectiveOpId,
-        reason: payload.reason,
-      });
-      await appendAdminOperationAudit({
-        operationId: effectiveOpId,
-        at: new Date().toISOString(),
-        actorUserId: access.userId,
-        operationType: "external_action_sync",
-        outcome: result === "suppressed" ? "success" : "error",
-        targetId: payload.actionId,
-        details: {
-          command: "suppress",
-          result,
-        },
-      });
-
-      if (result === "not_synced") {
-        return adminErrorResponse({
-          status: 404,
-          code: "not_found",
-          message: "Aucune action synchronisée correspondante.",
-          hint: "Vérifier l'identifiant d'action.",
-          operationId: effectiveOpId,
-        });
-      }
-      if (result === "operation_conflict" || result === "organizer_mismatch") {
-        return adminErrorResponse({
-          status: 409,
-          code: "state_conflict",
-          message: "Suppression refusée en raison d'un conflit d'opération ou de propriétaire.",
-          hint: "Utiliser un operationId distinct ou vérifier l'organisateur.",
-          operationId: effectiveOpId,
-        });
-      }
-      return NextResponse.json({ operationId: effectiveOpId, status: "suppressed", actionId: payload.actionId });
-    }
-
-    const resolution = await store.resolveProposal({
-      proposalId: payload.proposalId,
-      status: payload.status,
-      actorUserId: access.userId,
-      resolutionNote: payload.resolutionNote,
-    });
-    await appendAdminOperationAudit({
-      operationId,
-      at: new Date().toISOString(),
-      actorUserId: access.userId,
-      operationType: "external_action_sync",
-      outcome: resolution === "not_found" ? "error" : "success",
-      targetId: payload.proposalId,
-      details: {
-        command: "resolve_proposal",
-        status: payload.status,
-        result: resolution,
-      },
-    });
-    if (resolution === "not_found") {
-      return adminErrorResponse({
-        status: 404,
-        code: "not_found",
-        message: "Proposition externe introuvable.",
-        hint: "Vérifier l'identifiant de proposition.",
-        operationId,
-      });
-    }
-    return NextResponse.json({ operationId, status: resolution, proposalId: payload.proposalId });
   } catch {
-    await appendAdminOperationAudit({
-      operationId,
-      at: new Date().toISOString(),
-      actorUserId: access.userId,
-      operationType: "external_action_sync",
-      outcome: "error",
-      details: { command: payload.action, code: "external_sync_failed" },
-    });
-    return adminErrorResponse({
-      status: 500,
-      code: "server_error",
-      message: "Échec de l'opération de synchronisation externe.",
-      hint: "Consulter l'audit admin puis réessayer.",
-      operationId,
-    });
+    return recordSyncFailure(operationId, access.userId, { command: payload.action, code: "external_sync_failed" });
   }
 }

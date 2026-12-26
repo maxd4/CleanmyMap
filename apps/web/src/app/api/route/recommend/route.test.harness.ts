@@ -219,12 +219,7 @@ function createEmptyPredictionSummary(): RoutePredictionSummary {
   };
 }
 
-export function resetRouteRecommendMocks() {
-  vi.unstubAllGlobals();
-  vi.resetModules();
-  vi.clearAllMocks();
-  routeDistanceKmMock.mockImplementation(() => 1);
-
+function resetRequestAndLocationMocks() {
   getSafeAuthSessionMock.mockResolvedValue({
     userId: "user-1",
     clerkReachable: true,
@@ -249,6 +244,9 @@ export function resetRouteRecommendMocks() {
   defaultRouteRecommendationFloorDateMock.mockReturnValue("2026-01-01");
   loadParisPressureSnapshotMock.mockReturnValue(null);
   applyParisPressureToCandidatesMock.mockImplementation((values) => values);
+}
+
+function resetCandidateAndEventMocks() {
   const emptyPredictionSummary = createEmptyPredictionSummary();
   buildPredictedRouteCandidatesMock.mockReturnValue({ candidates: [], summary: emptyPredictionSummary });
   buildRoutePlannerCandidatePoolMock.mockImplementation(({ observedCandidates, predictedCandidates, maxCandidates, effectiveRiskFocus }) => {
@@ -302,6 +300,9 @@ export function resetRouteRecommendMocks() {
   });
   buildTrashSpotterActionableCandidatesMock.mockReturnValue([]);
   buildTrashSpotterRouteCandidatesMock.mockReturnValue([]);
+}
+
+function resetPlannerMocks() {
   createFallbackRouteGeometryMock.mockImplementation(
     (coordinates: [number, number][]) => fallbackGeometry(coordinates),
   );
@@ -328,6 +329,9 @@ export function resetRouteRecommendMocks() {
   fallbackRoutePrefixWithinBudgetMock.mockImplementation(
     (_origin, stops) => stops,
   );
+}
+
+function resetResponseAndProgressionMocks() {
   buildHotspotsMock.mockReturnValue([]);
   buildProactiveAssistantMock.mockReturnValue({
     actNow: "",
@@ -338,4 +342,15 @@ export function resetRouteRecommendMocks() {
     hotspots: [],
   });
   trackRouteRecommendationUseMock.mockResolvedValue(undefined);
+}
+
+export function resetRouteRecommendMocks() {
+  vi.unstubAllGlobals();
+  vi.resetModules();
+  vi.clearAllMocks();
+  routeDistanceKmMock.mockImplementation(() => 1);
+  resetRequestAndLocationMocks();
+  resetCandidateAndEventMocks();
+  resetPlannerMocks();
+  resetResponseAndProgressionMocks();
 }

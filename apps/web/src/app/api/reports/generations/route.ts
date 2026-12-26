@@ -80,23 +80,24 @@ export async function GET(request: Request) {
   }
 }
 
+async function checkReportGenerationRateLimit(request: Request): Promise<Response | null> {
+  const rateLimit = await verifyRateLimit(request, {
+    limit: REPORT_API_RATE_LIMIT.limit,
+    window: REPORT_API_RATE_LIMIT.windowSeconds,
+  });
+  const response = createServerRateLimitResponse(rateLimit.allowed, rateLimit.retryAfter, rateLimit);
+  return response ? withPrivateNoStore(response) : null;
+}
+
 export async function POST(request: Request) {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) {
     return withPrivateNoStore(unauthorizedJsonResponse({ hint: access.error }));
   }
 
-  const rateLimit = await verifyRateLimit(request, {
-    limit: REPORT_API_RATE_LIMIT.limit,
-    window: REPORT_API_RATE_LIMIT.windowSeconds,
-  });
-  const rateLimitResponse = createServerRateLimitResponse(
-    rateLimit.allowed,
-    rateLimit.retryAfter,
-    rateLimit,
-  );
+  const rateLimitResponse = await checkReportGenerationRateLimit(request);
   if (rateLimitResponse) {
-    return withPrivateNoStore(rateLimitResponse);
+    return rateLimitResponse;
   }
 
   return withPrivateNoStore(await generateReportGeneration(access.userId, request));

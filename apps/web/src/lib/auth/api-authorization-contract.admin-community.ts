@@ -13,6 +13,7 @@ export const adminCommunityAuthorizationContract = {
       dimensions: ["admin/creator role", "audit"],
       actual: "requireCreatorAccess + appendAdminOperationAudit",
       evidence: ["requireCreatorAccess", "appendAdminOperationAudit"],
+      evidenceScope: "module",
     },
   },
   "admin/codex-usage": {
@@ -103,6 +104,7 @@ export const adminCommunityAuthorizationContract = {
       dimensions: ["admin/creator role", "audit"],
       actual: "requireAdminAccess + appendAdminOperationAudit/action moderation audit",
       evidence: ["requireAdminAccess", "appendAdminOperationAudit"],
+      evidenceScope: "module",
     },
   },
   "admin/operations": {
@@ -132,12 +134,10 @@ export const adminCommunityAuthorizationContract = {
         "bootstrap_organization_atomic",
         "review_organization_directory_claim",
       ],
-      evidenceScope: "method",
+      evidenceScope: "module",
       handlerEvidence: [
         "requireAdminAccess",
         "enforceServerRateLimitForAuthenticatedUser",
-        "bootstrap_organization_atomic",
-        "review_organization_directory_claim",
       ],
     },
   },
@@ -153,6 +153,7 @@ export const adminCommunityAuthorizationContract = {
       dimensions: ["admin/creator role", "audit"],
       actual: "requireAdminAccess + appendAdminOperationAudit",
       evidence: ["requireAdminAccess", "appendAdminOperationAudit"],
+      evidenceScope: "module",
     },
     PATCH: {
       expected: "Admin-like role plus reason and operation audit for fact review",

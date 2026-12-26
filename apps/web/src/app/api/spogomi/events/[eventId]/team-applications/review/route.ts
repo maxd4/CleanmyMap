@@ -19,6 +19,65 @@ async function authorized(eventId: string, userId: string) {
   return { supabase: result.supabase } as const;
 }
 
+function parseSelectionQuestions(value: unknown): SpogomiTeamSelectionQuestion[] | null {
+  if (!Array.isArray(value)) return null;
+  if (value.some((question) => !question || typeof question.id !== "string" || typeof question.prompt !== "string" || typeof question.required !== "boolean" || typeof question.critical !== "boolean")) return null;
+  return value as SpogomiTeamSelectionQuestion[];
+}
+
+async function configureSelection(eventId: string, userId: string, supabase: Parameters<typeof updateSpogomiTeamSelectionConfig>[0]["supabase"], body: Record<string, unknown>): Promise<Response> {
+  if (typeof body.enabled !== "boolean" || !(body.maximumSelectedTeams === null || Number.isInteger(body.maximumSelectedTeams) && Number(body.maximumSelectedTeams) > 0) || !Number.isInteger(body.expectedRevision)) {
+    return validationErrorResponse({ body: ["Configuration de sélection invalide."] });
+  }
+  const questions = parseSelectionQuestions(body.questions);
+  if (!questions) return validationErrorResponse({ body: ["Questionnaire invalide."] });
+  const config = await updateSpogomiTeamSelectionConfig({
+    supabase,
+    eventId,
+    actorClerkId: userId,
+    expectedRevision: Number(body.expectedRevision),
+    enabled: body.enabled,
+    maximumSelectedTeams: body.maximumSelectedTeams as number | null,
+    questions,
+  });
+  return NextResponse.json({ config });
+}
+
+async function decideApplication(eventId: string, userId: string, supabase: Parameters<typeof decideSpogomiTeamApplication>[0]["supabase"], body: Record<string, unknown>): Promise<Response> {
+  if (typeof body.applicationId !== "string" || !["selected", "waitlisted", "rejected"].includes(String(body.decision)) || typeof body.reason !== "string" || !Number.isInteger(body.expectedRevision)) {
+    return validationErrorResponse({ body: ["Décision invalide."] });
+  }
+  if (!(body.teamChallengeDecision === "pending" || body.teamChallengeDecision === "approved" || body.teamChallengeDecision === "rejected") || !(body.teamChallengeReason === null || typeof body.teamChallengeReason === "string")) {
+    return validationErrorResponse({ body: ["Décision du défi Team invalide."] });
+  }
+  const decision = await decideSpogomiTeamApplication({
+    supabase,
+    eventId,
+    applicationId: body.applicationId,
+    actorClerkId: userId,
+    decision: body.decision as "selected" | "waitlisted" | "rejected",
+    reason: body.reason,
+    expectedRevision: Number(body.expectedRevision),
+    teamChallengeDecision: body.teamChallengeDecision,
+    teamChallengeReason: body.teamChallengeReason as string | null,
+  });
+  return NextResponse.json({ decision });
+}
+
+async function convertApplication(eventId: string, userId: string, supabase: Parameters<typeof convertSpogomiTeamApplication>[0]["supabase"], body: Record<string, unknown>): Promise<Response> {
+  if (typeof body.applicationId !== "string" || !Number.isInteger(body.expectedCompositionRevision)) {
+    return validationErrorResponse({ body: ["Conversion invalide."] });
+  }
+  const conversion = await convertSpogomiTeamApplication({
+    supabase,
+    eventId,
+    applicationId: body.applicationId,
+    actorClerkId: userId,
+    expectedCompositionRevision: Number(body.expectedCompositionRevision),
+  });
+  return NextResponse.json({ conversion });
+}
+
 export async function GET(_request: Request, context: { params: Promise<{ eventId: string }> }) {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) return unauthorizedJsonResponse();
@@ -54,24 +113,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ event
     const gate = await authorized(eventId, access.userId);
     if ("response" in gate) return gate.response;
     const body = await request.json() as Record<string, unknown>;
-    if (body.operation === "configure") {
-      if (typeof body.enabled !== "boolean" || !(body.maximumSelectedTeams === null || Number.isInteger(body.maximumSelectedTeams) && Number(body.maximumSelectedTeams) > 0) || !Array.isArray(body.questions) || !Number.isInteger(body.expectedRevision)) return validationErrorResponse({ body: ["Configuration de sélection invalide."] });
-      const questions = body.questions as SpogomiTeamSelectionQuestion[];
-      if (questions.some((question) => !question || typeof question.id !== "string" || typeof question.prompt !== "string" || typeof question.required !== "boolean" || typeof question.critical !== "boolean")) return validationErrorResponse({ body: ["Questionnaire invalide."] });
-      const config = await updateSpogomiTeamSelectionConfig({ supabase: gate.supabase, eventId, actorClerkId: access.userId, expectedRevision: Number(body.expectedRevision), enabled: body.enabled, maximumSelectedTeams: body.maximumSelectedTeams as number | null, questions });
-      return NextResponse.json({ config });
-    }
-    if (body.operation === "decision") {
-      if (typeof body.applicationId !== "string" || !["selected", "waitlisted", "rejected"].includes(String(body.decision)) || typeof body.reason !== "string" || !Number.isInteger(body.expectedRevision)) return validationErrorResponse({ body: ["Décision invalide."] });
-      if (!(body.teamChallengeDecision === "pending" || body.teamChallengeDecision === "approved" || body.teamChallengeDecision === "rejected") || !(body.teamChallengeReason === null || typeof body.teamChallengeReason === "string")) return validationErrorResponse({ body: ["Décision du défi Team invalide."] });
-      const decision = await decideSpogomiTeamApplication({ supabase: gate.supabase, eventId, applicationId: body.applicationId, actorClerkId: access.userId, decision: body.decision as "selected" | "waitlisted" | "rejected", reason: body.reason, expectedRevision: Number(body.expectedRevision), teamChallengeDecision: body.teamChallengeDecision, teamChallengeReason: body.teamChallengeReason as string | null });
-      return NextResponse.json({ decision });
-    }
-    if (body.operation === "convert") {
-      if (typeof body.applicationId !== "string" || !Number.isInteger(body.expectedCompositionRevision)) return validationErrorResponse({ body: ["Conversion invalide."] });
-      const conversion = await convertSpogomiTeamApplication({ supabase: gate.supabase, eventId, applicationId: body.applicationId, actorClerkId: access.userId, expectedCompositionRevision: Number(body.expectedCompositionRevision) });
-      return NextResponse.json({ conversion });
-    }
+    if (body.operation === "configure") return configureSelection(eventId, access.userId, gate.supabase, body);
+    if (body.operation === "decision") return decideApplication(eventId, access.userId, gate.supabase, body);
+    if (body.operation === "convert") return convertApplication(eventId, access.userId, gate.supabase, body);
     return validationErrorResponse({ body: ["Opération inconnue."] });
   } catch (error) { return failure(error); }
 }

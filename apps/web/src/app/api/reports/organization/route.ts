@@ -13,7 +13,60 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
 const schema = z.object({ scope: organizationReportScopeSchema, comparisonScope: organizationReportScopeSchema.optional(), format: z.enum(["summary","csv"]) }).strict();
+type OrganizationReportRequest = z.infer<typeof schema>;
+type OrganizationReportRows = Awaited<ReturnType<typeof loadOrganizationReport>>;
+
 function json(body: unknown,status=200) { return NextResponse.json(body,{status,headers}); }
+
+function assertComparisonScopeCompatible(request: OrganizationReportRequest): void {
+  const { scope, comparisonScope } = request;
+  if (!comparisonScope) return;
+  if (comparisonScope.organizationId !== scope.organizationId || comparisonScope.campaignId !== scope.campaignId) {
+    throw new OrganizationServiceError(403);
+  }
+  const siteChanged = comparisonScope.siteId !== scope.siteId;
+  const periodChanged = comparisonScope.from !== scope.from || comparisonScope.to !== scope.to;
+  if (siteChanged && periodChanged) throw new OrganizationServiceError(403);
+}
+
+function assertComparisonRoleAllowed(request: OrganizationReportRequest, role: string): void {
+  const siteChanged = request.comparisonScope?.siteId !== request.scope.siteId;
+  if (request.format === "csv" && role === "member") throw new OrganizationServiceError(403);
+  if (request.comparisonScope && siteChanged && (role === "member" || role === "site_manager")) {
+    throw new OrganizationServiceError(403);
+  }
+}
+
+function buildSummaryResponse(
+  rows: OrganizationReportRows,
+  comparisonRows: OrganizationReportRows | null,
+  role: string,
+): NextResponse {
+  const summary = summarizeOrganizationReport(rows);
+  return json({
+    ...summary,
+    ...(role === "member" ? {} : {
+      eligibleCollections: rows.map((row) => ({ actionId: row.actionId, date: row.date })),
+    }),
+    ...(comparisonRows ? { comparison: summarizeOrganizationReport(comparisonRows) } : {}),
+  });
+}
+
+function buildCsvResponse(rows: OrganizationReportRows, comparisonRows: OrganizationReportRows | null): Response {
+  const columns = ["period","date","massKg","impactMassKg","massCalculatedKg","massSource","butts","participations","durationMinutes","collectorsCount","collectorsCountProvenance","wasteCategories","wasteBreakdown","wasteMeasurementMethod","placeType","individualHours"] as const;
+  const exportRows = [
+    ...rows.map(row => ({ ...row, period: "current" })),
+    ...(comparisonRows ?? []).map(row => ({ ...row, period: "comparison" })),
+  ];
+  const csv = [columns.join(","),...exportRows.map(row=>columns.map(key=>escapeCsvCell(typeof row[key] === "object" && row[key] !== null ? JSON.stringify(row[key]) : String(row[key] ?? ""))).join(","))].join("\r\n");
+  return new Response(csv,{headers:{...headers,"Content-Type":"text/csv; charset=utf-8","Content-Disposition":"attachment; filename=cleanmymap-bilan-entreprise.csv"}});
+}
+
+function errorResponse(error: unknown): NextResponse {
+  const status = error instanceof OrganizationServiceError ? error.status : 503;
+  return json({error:status===403?"Périmètre non autorisé.":status===409?"Périmètre trop large ou modifié. Réduisez la période ou actualisez.":"Bilan indisponible."},status);
+}
+
 export async function POST(request: Request) {
   const access = await requireAuthenticatedAccess();
   if (!access.ok) return json({error:"Connexion requise."},401);
@@ -22,18 +75,9 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return json({error:"Périmètre invalide."},400);
   try {
-    if (parsed.data.comparisonScope && (
-      parsed.data.comparisonScope.organizationId !== parsed.data.scope.organizationId ||
-      parsed.data.comparisonScope.campaignId !== parsed.data.scope.campaignId
-    )) throw new OrganizationServiceError(403);
-    if (parsed.data.comparisonScope && parsed.data.comparisonScope.siteId !== parsed.data.scope.siteId &&
-      (parsed.data.comparisonScope.from !== parsed.data.scope.from || parsed.data.comparisonScope.to !== parsed.data.scope.to)) {
-      throw new OrganizationServiceError(403);
-    }
+    assertComparisonScopeCompatible(parsed.data);
     const currentAuthorization = await readOrganization(access.userId, parsed.data.scope.organizationId, 0);
-    if (parsed.data.comparisonScope && parsed.data.comparisonScope.siteId !== parsed.data.scope.siteId &&
-      (currentAuthorization.role === "member" || currentAuthorization.role === "site_manager")) throw new OrganizationServiceError(403);
-    if (parsed.data.format === "csv" && currentAuthorization.role === "member") throw new OrganizationServiceError(403);
+    assertComparisonRoleAllowed(parsed.data, currentAuthorization.role);
     const rows = await loadOrganizationReport(access.userId,parsed.data.scope);
     const comparisonRows = parsed.data.comparisonScope
       ? await loadOrganizationReport(access.userId, parsed.data.comparisonScope)
@@ -44,24 +88,10 @@ export async function POST(request: Request) {
       throw new OrganizationServiceError(409);
     }
     if (parsed.data.format === "summary") {
-      const summary = summarizeOrganizationReport(rows);
-      return json({
-        ...summary,
-        ...(currentAuthorization.role === "member" ? {} : {
-          eligibleCollections: rows.map((row) => ({ actionId: row.actionId, date: row.date })),
-        }),
-        ...(comparisonRows ? { comparison: summarizeOrganizationReport(comparisonRows) } : {}),
-      });
+      return buildSummaryResponse(rows, comparisonRows, currentAuthorization.role);
     }
-    const columns = ["period","date","massKg","impactMassKg","massCalculatedKg","massSource","butts","participations","durationMinutes","collectorsCount","collectorsCountProvenance","wasteCategories","wasteBreakdown","wasteMeasurementMethod","placeType","individualHours"] as const;
-    const exportRows = [
-      ...rows.map(row => ({ ...row, period: "current" })),
-      ...(comparisonRows ?? []).map(row => ({ ...row, period: "comparison" })),
-    ];
-    const csv = [columns.join(","),...exportRows.map(row=>columns.map(key=>escapeCsvCell(typeof row[key] === "object" && row[key] !== null ? JSON.stringify(row[key]) : String(row[key] ?? ""))).join(","))].join("\r\n");
-    return new Response(csv,{headers:{...headers,"Content-Type":"text/csv; charset=utf-8","Content-Disposition":"attachment; filename=cleanmymap-bilan-entreprise.csv"}});
+    return buildCsvResponse(rows, comparisonRows);
   } catch (error) {
-    const status = error instanceof OrganizationServiceError ? error.status : 503;
-    return json({error:status===403?"Périmètre non autorisé.":status===409?"Périmètre trop large ou modifié. Réduisez la période ou actualisez.":"Bilan indisponible."},status);
+    return errorResponse(error);
   }
 }
