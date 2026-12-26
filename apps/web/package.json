@@ -15,7 +15,7 @@
     "start": "next start",
     "lint": "eslint src instrumentation.ts instrumentation-client.ts --max-warnings=0",
     "check:link-opening-policy": "node scripts/check-link-opening-policy.mjs",
-    "typecheck": "next typegen && tsc --noEmit --pretty false",
+    "typecheck": "next typegen && tsc -p tsconfig.runtime.json --noEmit --pretty false && tsc -p tsconfig.tests-app.json --noEmit --pretty false && tsc -p tsconfig.tests-components.json --noEmit --pretty false && tsc -p tsconfig.tests-lib.json --noEmit --pretty false && tsc -p tsconfig.tests-other.json --noEmit --pretty false",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage --pool=forks --maxWorkers=4",
     "test:security": "node ../../scripts/checks/validation-policy.mjs --run-vitest --groups security",

@@ -182,7 +182,7 @@ for (const [job, name, command] of [["web-static", "TypeScript typecheck", "npm 
 }
 const webPackage = JSON.parse(readFileSync(path.join(repositoryRoot, "apps/web/package.json"), "utf8"));
 const mobilePackage = JSON.parse(readFileSync(path.join(repositoryRoot, "apps/mobile/package.json"), "utf8"));
-assert.equal(webPackage.scripts.typecheck, "next typegen && tsc --noEmit --pretty false");
+assert.equal(webPackage.scripts.typecheck, "next typegen && tsc -p tsconfig.runtime.json --noEmit --pretty false && tsc -p tsconfig.tests-app.json --noEmit --pretty false && tsc -p tsconfig.tests-components.json --noEmit --pretty false && tsc -p tsconfig.tests-lib.json --noEmit --pretty false && tsc -p tsconfig.tests-other.json --noEmit --pretty false");
 assert.equal(mobilePackage.scripts.typecheck, "tsc --noEmit");
 assert.equal(webPackage.devDependencies.typescript, "6.0.3");
 assert.equal(mobilePackage.devDependencies.typescript, "6.0.3");
