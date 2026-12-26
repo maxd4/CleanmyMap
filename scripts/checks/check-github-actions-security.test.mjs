@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import yaml from "js-yaml";
 
+import { nextBuildEnvironment } from "../../apps/web/scripts/build-with-runtime-tsconfig.mjs";
 import { auditWorkflowContent } from "./check-github-actions-security.mjs";
 
 test("Dependabot covers the workspace lockfile and Python requirement files without security ignores", () => {
@@ -170,7 +171,7 @@ assert.equal(shadowStep.env.NATIVE_VERSION, "7.0.0-dev.20260707.2");
 assert.match(shadowStep.run, /@typescript\/native-preview@\$NATIVE_VERSION/);
 assert.match(shadowStep.run, /--no-package-lock --ignore-scripts/);
 assert.match(shadowStep.run, /node "\$next" typegen/);
-assert.match(shadowStep.run, /args=\(--noEmit --pretty false\)/);
+assert.match(shadowStep.run, /args=\(-p "\$config" --noEmit --pretty false\)/);
 assert.match(shadowStep.run, /GITHUB_STEP_SUMMARY/);
 for (const [job, name, command] of [["web-static", "TypeScript typecheck", "npm run typecheck"],
   ["mobile-validation", "Mobile typecheck", "npm run mobile:typecheck"]]) {
@@ -182,6 +183,13 @@ for (const [job, name, command] of [["web-static", "TypeScript typecheck", "npm 
 }
 const webPackage = JSON.parse(readFileSync(path.join(repositoryRoot, "apps/web/package.json"), "utf8"));
 const mobilePackage = JSON.parse(readFileSync(path.join(repositoryRoot, "apps/mobile/package.json"), "utf8"));
+assert.equal(webPackage.scripts.build, "node scripts/build-with-runtime-tsconfig.mjs && node scripts/ensure-deterministic-routes-manifest.mjs --finalize && node scripts/upload-sentry-sourcemaps.mjs");
+assert.equal(nextBuildEnvironment({}).NEXT_TSCONFIG_PATH, "tsconfig.runtime.json");
+assert.equal(nextBuildEnvironment({ NEXT_TSCONFIG_PATH: "custom-tsconfig.json" }).NEXT_TSCONFIG_PATH, "custom-tsconfig.json");
+const shadowTypecheck = ciJobs["typescript-shadow"].steps.find((step) => step.name === "Compare TypeScript native shadow")?.run ?? "";
+for (const config of ["tsconfig.runtime.json", "tsconfig.tests-app.json", "tsconfig.tests-components.json", "tsconfig.tests-lib.json", "tsconfig.tests-other.json"]) {
+  assert.ok(shadowTypecheck.includes(config), `typescript-shadow must compare ${config}`);
+}
 assert.equal(webPackage.scripts.typecheck, "next typegen && tsc -p tsconfig.runtime.json --noEmit --pretty false && tsc -p tsconfig.tests-app.json --noEmit --pretty false && tsc -p tsconfig.tests-components.json --noEmit --pretty false && tsc -p tsconfig.tests-lib.json --noEmit --pretty false && tsc -p tsconfig.tests-other.json --noEmit --pretty false");
 assert.equal(mobilePackage.scripts.typecheck, "tsc --noEmit");
 assert.equal(webPackage.devDependencies.typescript, "6.0.3");

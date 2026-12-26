@@ -1,5 +1,6 @@
 {
   "extends": "./tsconfig.json",
-  "include": ["next-env.d.ts", "**/*.d.ts", "src/**/*.test.ts", "src/**/*.test.tsx", "supabase/**/*.test.ts", "supabase/**/*.test.tsx"],
+  // next-env.d.ts imports Next route declarations; **/*.d.ts includes all generated declarations. Other generated .next/*.ts files stay in the runtime project.
+  "include": ["next-env.d.ts", "**/*.d.ts", "**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "**/*.spec.tsx"],
   "exclude": ["node_modules", ".next/cache", "src/app", "src/components", "src/lib"]
 }

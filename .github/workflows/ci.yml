@@ -1136,33 +1136,42 @@ jobs:
               tsc="$(node -p "require.resolve('typescript/bin/tsc')")" || exit 1
               version="$(node -p "require('typescript/package.json').version")" || exit 1
               [[ "$version" == 6.0.3 ]] || { echo "Unexpected TypeScript version: $version"; exit 1; }
-              printf '### %s\n\n| Compiler | Duration (ms) | Exit |\n| --- | ---: | ---: |\n' "$project" >> "$GITHUB_STEP_SUMMARY"
-              project_result=0
-              for compiler in tsc tsgo; do
-                args=(--noEmit --pretty false)
-                if [[ "$project" == web ]]; then
-                  args+=(--tsBuildInfoFile "$tools/$project-$compiler.tsbuildinfo")
-                fi
-                start="$(date +%s%3N)"
-                code=0
-                if [[ "$compiler" == tsc ]]; then
-                  node "$tsc" "${args[@]}" > "$tools/$project-$compiler.log" 2>&1 || code=$?
-                else
-                  "$tsgo" "${args[@]}" > "$tools/$project-$compiler.log" 2>&1 || code=$?
-                fi
-                end="$(date +%s%3N)"
-                if (( code != 0 )); then
-                  project_result=1
-                  head -n 40 "$tools/$project-$compiler.log"
-                fi
-                printf '| %s | %s | %s |\n' "$compiler" "$((end-start))" "$code" >> "$GITHUB_STEP_SUMMARY"
-              done
-              if cmp -s "$tools/$project-tsc.log" "$tools/$project-tsgo.log"; then
-                comparison=identical
+              if [[ "$project" == web ]]; then
+                configs=(tsconfig.runtime.json tsconfig.tests-app.json tsconfig.tests-components.json tsconfig.tests-lib.json tsconfig.tests-other.json)
               else
-                comparison=different
+                configs=(tsconfig.json)
               fi
-              printf '\n%s diagnostic output: %s.\n\n' "$project" "$comparison" >> "$GITHUB_STEP_SUMMARY"
+              printf '### %s\n\n| Config | Compiler | Duration (ms) | Exit |\n| --- | --- | ---: | ---: |\n' "$project" >> "$GITHUB_STEP_SUMMARY"
+              project_result=0
+              for config in "${configs[@]}"; do
+                config_key="${config%.json}"
+                for compiler in tsc tsgo; do
+                  args=(-p "$config" --noEmit --pretty false)
+                  if [[ "$project" == web ]]; then
+                    args+=(--tsBuildInfoFile "$tools/$project-$config_key-$compiler.tsbuildinfo")
+                  fi
+                  log="$tools/$project-$config_key-$compiler.log"
+                  start="$(date +%s%3N)"
+                  code=0
+                  if [[ "$compiler" == tsc ]]; then
+                    node "$tsc" "${args[@]}" > "$log" 2>&1 || code=$?
+                  else
+                    "$tsgo" "${args[@]}" > "$log" 2>&1 || code=$?
+                  fi
+                  end="$(date +%s%3N)"
+                  if (( code != 0 )); then
+                    project_result=1
+                    head -n 40 "$log"
+                  fi
+                  printf '| %s | %s | %s | %s |\n' "$config" "$compiler" "$((end-start))" "$code" >> "$GITHUB_STEP_SUMMARY"
+                done
+                if cmp -s "$tools/$project-$config_key-tsc.log" "$tools/$project-$config_key-tsgo.log"; then
+                  comparison=identical
+                else
+                  comparison=different
+                fi
+                printf '\n%s %s diagnostic output: %s.\n\n' "$project" "$config" "$comparison" >> "$GITHUB_STEP_SUMMARY"
+              done
               exit "$project_result"
             ) || result=1
           done
