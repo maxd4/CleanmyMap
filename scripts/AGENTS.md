@@ -123,6 +123,23 @@ par le gate ciblé canonique de `AGENTS.md`.
 - Pour les deux paliers et la réutilisation des scans, suivre
   [le guide de validation](../documentation/development/validation-execution-guardrails.md).
 
+### Coordination multi-sessions
+
+- Construire chaque candidat avec l'index isolé du publisher. Après publication
+  réussie et mise à jour des références, rafraîchir l'index partagé uniquement
+  pour les chemins publiés dont le worktree est propre (`git reset -q HEAD --
+  <chemins>`). Si un chemin est encore modifié, préserver son index et son
+  worktree et le signaler; ne jamais faire de reset global. Le diagnostic
+  `PUBLISH_INDEX_PHANTOM_DELETIONS` est informatif et ne modifie aucun état.
+- Toute refactorisation Web qui change une signature partagée, un type partagé
+  ou du JSX déclenche `npm run typecheck -w apps/web` avant publication.
+- Regrouper les micro-lots liés lorsqu'ils sont prêts et cohérents pour éviter
+  des publications répétées à quelques minutes d'intervalle. Publier sans
+  attendre les lots indépendants qui sont déjà conformes.
+- Les sessions concurrentes attendent le verrou de finalisation avec une borne
+  explicite et un message de diagnostic. Ne jamais supprimer ni déplacer un
+  verrou détenu par un processus actif.
+
 - Les candidats documentaires durables utilisent `CANDIDATE.manifest.json` sous
   `documentation/specs/<chantier>/` . Les validations restent sous `artifacts/validation/` . Pour les
   campagnes longues et migrations sensibles, appliquer les contrats ci-dessous et

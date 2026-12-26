@@ -67,6 +67,22 @@ function worktreeGitEnv() {
   return env;
 }
 
+export function diagnosePhantomCallerIndexDeletions({ repositoryRoot = process.cwd(), warn = console.warn } = {}) {
+  const env = worktreeGitEnv();
+  const deleted = runGitAt(repositoryRoot, ["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=D", "-z", "HEAD", "--"], { env }).stdout
+    .split("\0").filter(Boolean);
+  const phantomPaths = deleted.filter((relativePath) => {
+    const headEntry = runGitAt(repositoryRoot, ["cat-file", "-e", `HEAD:${relativePath}`], { env, allowFailure: true });
+    if (headEntry.status !== 0) return false;
+    try { fs.lstatSync(path.resolve(repositoryRoot, relativePath)); return true; }
+    catch (error) { if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return false; throw error; }
+  }).sort((left, right) => left.localeCompare(right, "en"));
+  if (phantomPaths.length > 0) {
+    warn(`[PUBLISH_INDEX_PHANTOM_DELETIONS] staged index marks HEAD/worktree files deleted: ${phantomPaths.join(", ")}; index and worktree left unchanged.`);
+  }
+  return phantomPaths;
+}
+
 function inventoryWorktree(repositoryRoot) {
   const env = worktreeGitEnv();
   const tracked = gitTextAt(repositoryRoot, ["diff", "--name-only", "--no-renames", "HEAD", "--"], { env });
@@ -1351,11 +1367,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const dropPath = argument === "--merge-drop-spec-path" ? process.argv[++index] : argument.startsWith("--merge-drop-spec-path=") ? argument.slice("--merge-drop-spec-path=".length) : null;
     if (dropPath !== null) { mergeTreeDropPaths.push(dropPath); continue; }
   }
+  try { diagnosePhantomCallerIndexDeletions(); }
+  catch (error) { console.warn(`[PUBLISH_INDEX_DIAGNOSTIC_UNAVAILABLE] ${error instanceof Error ? error.message : String(error)}; publication continues without changing the index.`); }
   publishMain({
     maxAttempts: Number(process.env.CMM_PUBLISH_MAX_ATTEMPTS ?? DEFAULT_MAX_ATTEMPTS),
     backoffMs: Number(process.env.CMM_PUBLISH_BACKOFF_MS ?? DEFAULT_BACKOFF_MS),
     mergeTreeDropPaths,
-    acquireFinalizationLock: ({ candidateSha }) => acquirePublicationFinalizationLock({ candidateSha }),
+    acquireFinalizationLock: ({ candidateSha }) => acquirePublicationFinalizationLock({
+      candidateSha,
+      onWait: ({ ownerPid, ownerCandidateSha, timeoutMs }) => console.warn(`[PUBLISH_FINALIZATION_LOCK_WAIT] waiting up to ${timeoutMs}ms for pid=${ownerPid} candidate=${ownerCandidateSha}; contender=${candidateSha}.`),
+    }),
   }).catch((error) => {
     console.error(`PUBLISH_MAIN_BLOCKED: ${error.message}`);
     process.exitCode = 1;

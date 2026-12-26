@@ -32,7 +32,7 @@ function pause(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-export function acquirePublicationFinalizationLock({ repositoryRoot = process.cwd(), candidateSha = "unknown", ownerPid = process.pid, timeoutMs = 120_000 } = {}) {
+export function acquirePublicationFinalizationLock({ repositoryRoot = process.cwd(), candidateSha = "unknown", ownerPid = process.pid, timeoutMs = 120_000, onWait = null } = {}) {
   if (!Number.isSafeInteger(ownerPid) || ownerPid < 1) throw new Error("FINALIZATION_LOCK_OWNER_INVALID: owner PID must be a positive integer.");
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 0 || timeoutMs > 300_000) {
     throw new Error("FINALIZATION_LOCK_TIMEOUT_INVALID: timeout must be between 0 and 300000 ms.");
@@ -42,6 +42,7 @@ export function acquirePublicationFinalizationLock({ repositoryRoot = process.cw
   const owner = { version: 1, pid: ownerPid, host: os.hostname(), token, candidateSha, startedAt: new Date().toISOString() };
   const deadline = Date.now() + timeoutMs;
   let waitMs = 40;
+  let waitReported = false;
   while (true) {
     const temporary = `${file}.${process.pid}-${token}.tmp`;
     try {
@@ -65,6 +66,10 @@ export function acquirePublicationFinalizationLock({ repositoryRoot = process.cw
       return { token: inheritedToken, file, owner: existing, nested: true, release: () => true };
     }
     if (existing.host !== os.hostname() || processAlive(existing.pid)) {
+      if (!waitReported) {
+        onWait?.({ ownerPid: existing.pid, ownerCandidateSha: existing.candidateSha, candidateSha, timeoutMs });
+        waitReported = true;
+      }
       if (Date.now() >= deadline) throw new Error(`FINALIZATION_LOCK_BUSY: pid=${existing.pid} candidate=${existing.candidateSha}.`);
       pause(Math.min(waitMs, Math.max(1, deadline - Date.now())));
       waitMs = Math.min(500, Math.ceil(waitMs * 1.6));

@@ -229,6 +229,10 @@ publication Git et ne réactive pas l'enforcement global ni les E2E.
 
 ### R05 — Git partagé et publication
 
+Pour l'index isolé, le gate TypeScript Web, le regroupement des micro-lots et
+la contention multi-sessions, appliquer le owner scripts dans
+[`scripts/AGENTS.md`](../../scripts/AGENTS.md#coordination-multi-sessions).
+
 Au début de chaque prompt, noter dans son contexte de travail `SESSION_START_SHA`,
 le périmètre attribué et la `STOP CONDITION`. Ce SHA reste fixe jusqu'à la
 clôture et apparaît dans le compte rendu. Ne pas créer de registre global pour

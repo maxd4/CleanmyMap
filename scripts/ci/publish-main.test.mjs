@@ -8,6 +8,7 @@ import test from "node:test";
 import {
   captureWorktreeCandidate,
   commitCandidate,
+  diagnosePhantomCallerIndexDeletions,
   makeCandidateRevalidationError,
   publishMain as publishMainImpl,
   preserveCallerIndexBeforeRecovery,
@@ -15,6 +16,7 @@ import {
   validatePushBypassAcknowledgement,
   verifyCallerIndexRecoverySnapshot,
 } from "./publish-main.mjs";
+import { acquirePublicationFinalizationLock } from "./publication-finalization-lock.mjs";
 import { verifyGitHubPushAuthorization } from "./github-push-authorization.mjs";
 import { removePathWithRetry } from "./validation-evidence.mjs";
 import { prepareCommitAttributionIntent, readCommitAttributionIntent, readCommitProvenance, readPublicationQueue, recoverPostCommitAttribution } from "./publish-commit-attribution.mjs";
@@ -22,6 +24,49 @@ import { reservePublicationAttempt } from "./validation-investigation-state.mjs"
 
 let fixtureTemplate;
 test.after(() => { if (fixtureTemplate) removePathWithRetry(fixtureTemplate, { recursive: true }); });
+
+test("phantom caller-index deletion diagnostic reports without mutating index or worktree", () => {
+  const root = fixtureRepository();
+  try {
+    const beforeContent = fs.readFileSync(path.join(root, "README.md"), "utf8");
+    execFileSync("git", ["rm", "--cached", "--", "README.md"], { cwd: root, stdio: "ignore" });
+    const indexBefore = fs.readFileSync(path.join(root, ".git", "index"));
+    const warnings = [];
+    assert.deepEqual(diagnosePhantomCallerIndexDeletions({ repositoryRoot: root, warn: (message) => warnings.push(message) }), ["README.md"]);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /PUBLISH_INDEX_PHANTOM_DELETIONS/);
+    assert.match(warnings[0], /README\.md/);
+    assert.match(warnings[0], /left unchanged/);
+    assert.deepEqual(fs.readFileSync(path.join(root, ".git", "index")), indexBefore);
+    assert.equal(fs.readFileSync(path.join(root, "README.md"), "utf8"), beforeContent);
+    assert.equal(execFileSync("git", ["cat-file", "-e", "HEAD:README.md"], { cwd: root }).toString(), "");
+  } finally { removePathWithRetry(root, { recursive: true }); }
+});
+
+test("publication contender reports bounded waiting and preserves a live finalization lock", () => {
+  const root = fixtureRepository();
+  let owner;
+  try {
+    owner = acquirePublicationFinalizationLock({ repositoryRoot: root, candidateSha: "owner-candidate", timeoutMs: 0 });
+    const lockBefore = fs.readFileSync(owner.file);
+    const waits = [];
+    assert.throws(() => acquirePublicationFinalizationLock({
+      repositoryRoot: root,
+      candidateSha: "contender-candidate",
+      timeoutMs: 65,
+      onWait: (details) => waits.push(details),
+    }), /FINALIZATION_LOCK_BUSY: pid=/);
+    assert.equal(waits.length, 1);
+    assert.equal(waits[0].ownerPid, process.pid);
+    assert.equal(waits[0].ownerCandidateSha, "owner-candidate");
+    assert.equal(waits[0].candidateSha, "contender-candidate");
+    assert.equal(waits[0].timeoutMs, 65);
+    assert.deepEqual(fs.readFileSync(owner.file), lockBefore);
+  } finally {
+    owner?.release();
+    removePathWithRetry(root, { recursive: true });
+  }
+});
 
 function fixtureRepository() {
   if (!fixtureTemplate) {
