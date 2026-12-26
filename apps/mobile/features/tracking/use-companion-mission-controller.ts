@@ -19,6 +19,36 @@ function owned<T>(ownerId: string | null, value: T): OwnedState<T> {
   return { ownerId, value }
 }
 
+function valueForOwner<T>(state: OwnedState<T> | null, ownerId: string | null, fallback: null): T | null
+function valueForOwner<T>(state: OwnedState<T> | null, ownerId: string | null, fallback: T): T
+function valueForOwner<T>(state: OwnedState<T> | null, ownerId: string | null, fallback: T | null): T | null {
+  return state?.ownerId === ownerId ? state.value : fallback
+}
+
+function useResetCompanionMissionOnIdentityChange({ isLoaded, isSignedIn, userId, setCompletionSummary, setFinalizationStage, setPhase, setMission, setErrorMsg, setDuration, setPendingGpsPointCount }: {
+  isLoaded: boolean
+  isSignedIn: boolean | undefined
+  userId: string | null | undefined
+  setCompletionSummary: React.Dispatch<React.SetStateAction<OwnedState<Mission> | null>>
+  setFinalizationStage: React.Dispatch<React.SetStateAction<OwnedState<MissionFinalizationStage> | null>>
+  setPhase: React.Dispatch<React.SetStateAction<OwnedState<TrackingPhase> | null>>
+  setMission: React.Dispatch<React.SetStateAction<OwnedState<Mission> | null>>
+  setErrorMsg: React.Dispatch<React.SetStateAction<OwnedState<string> | null>>
+  setDuration: React.Dispatch<React.SetStateAction<OwnedState<string> | null>>
+  setPendingGpsPointCount: React.Dispatch<React.SetStateAction<OwnedState<number> | null>>
+}) {
+  const [previousIdentity, setPreviousIdentity] = useState({ isLoaded, isSignedIn, userId })
+  if (previousIdentity.isLoaded === isLoaded && previousIdentity.isSignedIn === isSignedIn && previousIdentity.userId === userId) return
+  setPreviousIdentity({ isLoaded, isSignedIn, userId })
+  setCompletionSummary(null)
+  setFinalizationStage(null)
+  setPhase(null)
+  setMission(null)
+  setErrorMsg(null)
+  setDuration(null)
+  setPendingGpsPointCount(null)
+}
+
 function formatDuration(startedAt: string): string {
   const seconds = Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000)
   const hours = Math.floor(seconds / 3600)
@@ -167,13 +197,13 @@ export function useCompanionMissionController() {
   const isCurrentIdentity = useCallback((ownerId: string, identityVersion: number) =>
     identityRef.current === ownerId && identityVersionRef.current === identityVersion, [])
 
-  const mission = missionState?.ownerId === currentOwnerId ? missionState.value : null
-  const phase = phaseState?.ownerId === currentOwnerId ? phaseState.value : 'idle'
-  const errorMsg = errorState?.ownerId === currentOwnerId ? errorState.value : null
-  const duration = durationState?.ownerId === currentOwnerId ? durationState.value : ''
-  const pendingGpsPointCount = pendingGpsPointCountState?.ownerId === currentOwnerId ? pendingGpsPointCountState.value : 0
-  const finalizationStage = finalizationStageState?.ownerId === currentOwnerId ? finalizationStageState.value : null
-  const completionSummary = completionSummaryState?.ownerId === currentOwnerId ? completionSummaryState.value : null
+  const mission = valueForOwner(missionState, currentOwnerId, null)
+  const phase = valueForOwner(phaseState, currentOwnerId, 'idle')
+  const errorMsg = valueForOwner(errorState, currentOwnerId, null)
+  const duration = valueForOwner(durationState, currentOwnerId, '')
+  const pendingGpsPointCount = valueForOwner(pendingGpsPointCountState, currentOwnerId, 0)
+  const finalizationStage = valueForOwner(finalizationStageState, currentOwnerId, null)
+  const completionSummary = valueForOwner(completionSummaryState, currentOwnerId, null)
 
   const readPendingGpsPointCount = useCallback(
     () => userId ? getPendingGpsPointCount(userId) : Promise.resolve(0),
@@ -217,122 +247,27 @@ export function useCompanionMissionController() {
     isCurrentOperation,
   })
 
-  const [previousIdentity, setPreviousIdentity] = useState({ isLoaded, isSignedIn, userId })
-  if (previousIdentity.isLoaded !== isLoaded || previousIdentity.isSignedIn !== isSignedIn || previousIdentity.userId !== userId) {
-    setPreviousIdentity({ isLoaded, isSignedIn, userId })
-    setCompletionSummary(null)
-    setFinalizationStage(null)
-    setPhase(null)
-    setMission(null)
-    setErrorMsg(null)
-    setDuration(null)
-    setPendingGpsPointCount(null)
-  }
+  useResetCompanionMissionOnIdentityChange({ isLoaded, isSignedIn, userId, setCompletionSummary, setFinalizationStage, setPhase, setMission, setErrorMsg, setDuration, setPendingGpsPointCount })
 
-  const handleStartMobileMission = useCallback(async (actionId?: string, label = 'Action bénévole mobile') => {
-    const ownerId = userId
-
-    if (!ownerId) {
-      const error = 'Connexion Clerk requise pour démarrer une mission.'
-      setErrorMsg(owned(null, error))
-      Alert.alert('Connexion requise', error)
-      return
-    }
-
-    if (!isCurrentIdentity(ownerId, callbackIdentityVersion)) return
-    const operationId = beginOperation(ownerId)
-    if (operationId < 0) return
-    setErrorMsg(null)
-    setCompletionSummary(null)
-
-    setPhase(owned(ownerId, 'requesting'))
-    const trackingResult = await startMobileMission(ownerId, label, actionId)
-    if (!isCurrentOperation(ownerId, operationId)) return
-    if (!trackingResult.ok) {
-      setErrorMsg(owned(ownerId, trackingResult.error))
-      setPhase(null)
-      Alert.alert('Suivi GPS impossible', trackingResult.error)
-      return
-    }
-
-    setMission(owned(ownerId, trackingResult.data))
-    setPhase(owned(ownerId, 'tracking'))
-    startDurationTimer(ownerId, trackingResult.data.started_at ?? new Date().toISOString())
-  }, [beginOperation, callbackIdentityVersion, isCurrentIdentity, isCurrentOperation, startDurationTimer, userId])
-
-  const handleSessionExpired = useCallback(async () => {
-    const ownerId = userId ?? null
-    if (ownerId && !isCurrentIdentity(ownerId, callbackIdentityVersion)) return
-    operationRef.current += 1
-    setErrorMsg(owned(ownerId, 'Votre session Clerk a expiré. Connectez-vous à nouveau pour continuer.'))
-    await signOut().catch(() => null)
-  }, [callbackIdentityVersion, isCurrentIdentity, signOut, userId])
-
-  const handleRetryMission = useCallback(() => {
-    if (!userId) return
-    if (!isCurrentIdentity(userId, callbackIdentityVersion)) return
-    const operationId = beginOperation(userId)
-    if (operationId < 0) return
-    setErrorMsg(null)
-    setMission(null)
-    setPhase(null)
-    setRestoreAttempt((attempt) => attempt + 1)
-  }, [beginOperation, callbackIdentityVersion, isCurrentIdentity, userId])
-
-  const finalizeMission = useCallback(async (activeMission: Mission) => {
-    const ownerId = userId
-    if (!ownerId) return
-    if (!isCurrentIdentity(ownerId, callbackIdentityVersion)) return
-    const operationId = beginOperation(ownerId)
-    if (operationId < 0) return
-    setErrorMsg(null)
-    setFinalizationStage(owned(ownerId, 'synchronizing'))
-    setPhase(owned(ownerId, 'stopping'))
-    stopDurationTimer()
-
-    const result = await stopTracking(activeMission.id, (stage) => {
-      if (isCurrentOperation(ownerId, operationId)) setFinalizationStage(owned(ownerId, stage))
-    }, ownerId)
-    if (!isCurrentOperation(ownerId, operationId)) return
-    await refreshPendingGpsPointCount()
-    if (!isCurrentOperation(ownerId, operationId)) return
-    if (!result.ok) {
-      setErrorMsg(owned(ownerId, result.error))
-      setFinalizationStage(null)
-      setPhase(owned(ownerId, 'tracking'))
-      Alert.alert('Mission conservée', result.error)
-      return
-    }
-
-    await clearStoredForegroundTrack(ownerId, activeMission.id)
-    if (!isCurrentOperation(ownerId, operationId)) return
-    setMission(null)
-    setCompletionSummary(owned(ownerId, result.data))
-    setFinalizationStage(null)
-    setPhase(null)
-  }, [beginOperation, callbackIdentityVersion, isCurrentIdentity, isCurrentOperation, refreshPendingGpsPointCount, stopDurationTimer, userId])
-
-  const handleStop = useCallback(() => {
-    if (!mission) return
-    if (!userId || !isCurrentIdentity(userId, callbackIdentityVersion)) return
-    Alert.alert(
-      'Terminer la mission ?',
-      'Les points GPS seront synchronisés avant la finalisation serveur.',
-      [
-        { text: 'Annuler', style: 'cancel' },
-        { text: 'Terminer', style: 'destructive', onPress: () => void finalizeMission(mission).catch(() => undefined) },
-      ],
-    )
-  }, [callbackIdentityVersion, finalizeMission, isCurrentIdentity, mission, userId])
-
-  const handleReturnHome = useCallback(() => {
-    if (!userId || !isCurrentIdentity(userId, callbackIdentityVersion)) return
-    operationRef.current += 1
-    setCompletionSummary(null)
-    setErrorMsg(null)
-    setMission(null)
-    setPhase(null)
-  }, [callbackIdentityVersion, isCurrentIdentity, userId])
+  const actions = useMissionLifecycleActions({
+    userId: userId ?? null,
+    callbackIdentityVersion,
+    isCurrentIdentity,
+    beginOperation,
+    isCurrentOperation,
+    operationRef,
+    mission,
+    setErrorMsg,
+    setCompletionSummary,
+    setPhase,
+    setMission,
+    setFinalizationStage,
+    setRestoreAttempt,
+    startDurationTimer,
+    stopDurationTimer,
+    refreshPendingGpsPointCount,
+    signOut,
+  })
 
   return {
     isLoaded,
@@ -345,11 +280,141 @@ export function useCompanionMissionController() {
     pendingGpsPointCount,
     finalizationStage,
     completionSummary,
-    handleStartMobileMission,
-    handleSessionExpired,
-    handleStop,
-    handleReturnHome,
-    handleRetryMission,
+    ...actions,
     signOut,
   }
+}
+
+type MissionLifecycleActionsInput = {
+  userId: string | null
+  callbackIdentityVersion: number
+  isCurrentIdentity: (ownerId: string, version: number) => boolean
+  beginOperation: (ownerId: string) => number
+  isCurrentOperation: (ownerId: string, operationId: number) => boolean
+  operationRef: React.MutableRefObject<number>
+  mission: Mission | null
+  setErrorMsg: React.Dispatch<React.SetStateAction<OwnedState<string> | null>>
+  setCompletionSummary: React.Dispatch<React.SetStateAction<OwnedState<Mission> | null>>
+  setPhase: React.Dispatch<React.SetStateAction<OwnedState<TrackingPhase> | null>>
+  setMission: React.Dispatch<React.SetStateAction<OwnedState<Mission> | null>>
+  setFinalizationStage: React.Dispatch<React.SetStateAction<OwnedState<MissionFinalizationStage> | null>>
+  setRestoreAttempt: React.Dispatch<React.SetStateAction<number>>
+  startDurationTimer: (ownerId: string, startedAt: string) => void
+  stopDurationTimer: () => void
+  refreshPendingGpsPointCount: () => Promise<void>
+  signOut: () => Promise<unknown>
+}
+
+function useMissionLifecycleActions({
+  userId,
+  callbackIdentityVersion,
+  isCurrentIdentity,
+  beginOperation,
+  isCurrentOperation,
+  operationRef,
+  mission,
+  setErrorMsg,
+  setCompletionSummary,
+  setPhase,
+  setMission,
+  setFinalizationStage,
+  setRestoreAttempt,
+  startDurationTimer,
+  stopDurationTimer,
+  refreshPendingGpsPointCount,
+  signOut,
+}: MissionLifecycleActionsInput) {
+  const handleStartMobileMission = useCallback(async (actionId?: string, label = 'Action bénévole mobile') => {
+    const ownerId = userId
+    if (!ownerId) {
+      const error = 'Connexion Clerk requise pour démarrer une mission.'
+      setErrorMsg(owned(null, error))
+      Alert.alert('Connexion requise', error)
+      return
+    }
+    if (!isCurrentIdentity(ownerId, callbackIdentityVersion)) return
+    const operationId = beginOperation(ownerId)
+    if (operationId < 0) return
+    setErrorMsg(null)
+    setCompletionSummary(null)
+    setPhase(owned(ownerId, 'requesting'))
+    const trackingResult = await startMobileMission(ownerId, label, actionId)
+    if (!isCurrentOperation(ownerId, operationId)) return
+    if (!trackingResult.ok) {
+      setErrorMsg(owned(ownerId, trackingResult.error))
+      setPhase(null)
+      Alert.alert('Suivi GPS impossible', trackingResult.error)
+      return
+    }
+    setMission(owned(ownerId, trackingResult.data))
+    setPhase(owned(ownerId, 'tracking'))
+    startDurationTimer(ownerId, trackingResult.data.started_at ?? new Date().toISOString())
+  }, [beginOperation, callbackIdentityVersion, isCurrentIdentity, isCurrentOperation, setCompletionSummary, setErrorMsg, setMission, setPhase, startDurationTimer, userId])
+
+  const handleSessionExpired = useCallback(async () => {
+    const ownerId = userId
+    if (ownerId && !isCurrentIdentity(ownerId, callbackIdentityVersion)) return
+    operationRef.current += 1
+    setErrorMsg(owned(ownerId, 'Votre session Clerk a expiré. Connectez-vous à nouveau pour continuer.'))
+    await signOut().catch(() => null)
+  }, [callbackIdentityVersion, isCurrentIdentity, operationRef, setErrorMsg, signOut, userId])
+
+  const handleRetryMission = useCallback(() => {
+    if (!userId || !isCurrentIdentity(userId, callbackIdentityVersion)) return
+    const operationId = beginOperation(userId)
+    if (operationId < 0) return
+    setErrorMsg(null)
+    setMission(null)
+    setPhase(null)
+    setRestoreAttempt(attempt => attempt + 1)
+  }, [beginOperation, callbackIdentityVersion, isCurrentIdentity, setErrorMsg, setMission, setPhase, setRestoreAttempt, userId])
+
+  const finalizeMission = useCallback(async (activeMission: Mission) => {
+    const ownerId = userId
+    if (!ownerId || !isCurrentIdentity(ownerId, callbackIdentityVersion)) return
+    const operationId = beginOperation(ownerId)
+    if (operationId < 0) return
+    setErrorMsg(null)
+    setFinalizationStage(owned(ownerId, 'synchronizing'))
+    setPhase(owned(ownerId, 'stopping'))
+    stopDurationTimer()
+    const result = await stopTracking(activeMission.id, stage => {
+      if (isCurrentOperation(ownerId, operationId)) setFinalizationStage(owned(ownerId, stage))
+    }, ownerId)
+    if (!isCurrentOperation(ownerId, operationId)) return
+    await refreshPendingGpsPointCount()
+    if (!isCurrentOperation(ownerId, operationId)) return
+    if (!result.ok) {
+      setErrorMsg(owned(ownerId, result.error))
+      setFinalizationStage(null)
+      setPhase(owned(ownerId, 'tracking'))
+      Alert.alert('Mission conservée', result.error)
+      return
+    }
+    await clearStoredForegroundTrack(ownerId, activeMission.id)
+    if (!isCurrentOperation(ownerId, operationId)) return
+    setMission(null)
+    setCompletionSummary(owned(ownerId, result.data))
+    setFinalizationStage(null)
+    setPhase(null)
+  }, [beginOperation, callbackIdentityVersion, isCurrentIdentity, isCurrentOperation, refreshPendingGpsPointCount, setCompletionSummary, setErrorMsg, setFinalizationStage, setMission, setPhase, stopDurationTimer, userId])
+
+  const handleStop = useCallback(() => {
+    if (!mission || !userId || !isCurrentIdentity(userId, callbackIdentityVersion)) return
+    Alert.alert('Terminer la mission ?', 'Les points GPS seront synchronisés avant la finalisation serveur.', [
+      { text: 'Annuler', style: 'cancel' },
+      { text: 'Terminer', style: 'destructive', onPress: () => void finalizeMission(mission).catch(() => undefined) },
+    ])
+  }, [callbackIdentityVersion, finalizeMission, isCurrentIdentity, mission, userId])
+
+  const handleReturnHome = useCallback(() => {
+    if (!userId || !isCurrentIdentity(userId, callbackIdentityVersion)) return
+    operationRef.current += 1
+    setCompletionSummary(null)
+    setErrorMsg(null)
+    setMission(null)
+    setPhase(null)
+  }, [callbackIdentityVersion, isCurrentIdentity, operationRef, setCompletionSummary, setErrorMsg, setMission, setPhase, userId])
+
+  return { handleStartMobileMission, handleSessionExpired, handleStop, handleReturnHome, handleRetryMission }
 }

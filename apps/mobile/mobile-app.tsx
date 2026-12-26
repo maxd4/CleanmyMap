@@ -21,19 +21,20 @@ import type { Mission } from './features/tracking/mission'
 const clerkPublishableKey = getMobilePublicEnv('EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY') ?? ''
 
 function CompanionApp() {
-  const {
+  const missionState = useCompanionMissionController()
+
+  return <CompanionAppContent {...missionState} />
+}
+
+function CompanionAppContent({
     isLoaded, isSignedIn, userId, phase, mission, errorMsg, duration,
     pendingGpsPointCount, finalizationStage, completionSummary,
     handleStartMobileMission, handleSessionExpired, handleStop, handleReturnHome, handleRetryMission, signOut,
-  } = useCompanionMissionController()
+  }: ReturnType<typeof useCompanionMissionController>) {
 
   if (!isLoaded) {
     return (
-      <SafeAreaView edges={['top', 'bottom']} style={styles.darkCenter}>
-        <StatusBar style="light" />
-        <ActivityIndicator size="large" color="#10b981" />
-        <Text style={styles.hudLabel}>CHARGEMENT...</Text>
-      </SafeAreaView>
+      <MissionLoadingScreen label="CHARGEMENT..." />
     )
   }
 
@@ -51,11 +52,7 @@ function CompanionApp() {
 
   if (phase === 'requesting') {
     return (
-      <SafeAreaView edges={['top', 'bottom']} style={styles.darkCenter}>
-        <StatusBar style="light" />
-        <ActivityIndicator size="large" color="#10b981" />
-        <Text style={styles.hudLabel}>PRÉPARATION DU SUIVI...</Text>
-      </SafeAreaView>
+      <MissionLoadingScreen label="PRÉPARATION DU SUIVI..." />
     )
   }
 
@@ -82,6 +79,14 @@ function CompanionApp() {
       onStartActivity={handleStartMobileMission}
     />
   )
+}
+
+function MissionLoadingScreen({ label }: { label: string }) {
+  return <SafeAreaView edges={['top', 'bottom']} style={styles.darkCenter}>
+    <StatusBar style="light" />
+    <ActivityIndicator size="large" color="#10b981" />
+    <Text style={styles.hudLabel}>{label}</Text>
+  </SafeAreaView>
 }
 
 function MissionInterruptedScreen({ error, onRetry }: { error: string; onRetry: () => void }) {

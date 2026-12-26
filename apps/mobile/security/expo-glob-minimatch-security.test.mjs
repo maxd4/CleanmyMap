@@ -9,6 +9,36 @@ const mobileRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 const repositoryRoot = path.resolve(mobileRoot, "../..");
 const rootRequire = createRequire(path.join(repositoryRoot, "package.json"));
 
+function assertGlobVersions(lockfile) {
+  for (const [packagePath, packageInfo] of Object.entries(lockfile.packages)) {
+    if (packagePath === "node_modules/glob" || packagePath.endsWith("/node_modules/glob")) {
+      assert.match(packageInfo.version, /^14\.0\.[6-9]\d*$/, packagePath);
+    }
+    if (packagePath === "node_modules/minimatch" || packagePath.endsWith("/node_modules/minimatch")) {
+      const isLegacyEslintConsumer = packagePath === "node_modules/minimatch"
+        || /^node_modules\/(eslint-plugin-(import|jsx-a11y|react)|eslint|@eslint\/(config-array|eslintrc))\/node_modules\/minimatch$/.test(packagePath);
+      const isExpoFingerprint = packagePath === "node_modules/@expo/fingerprint/node_modules/minimatch";
+      if (isExpoFingerprint) {
+        assert.equal(packageInfo.version, "11.0.10", packagePath);
+      } else if (isLegacyEslintConsumer) {
+        assert.equal(packageInfo.version, "3.1.5", packagePath);
+      } else {
+        assert.equal(packageInfo.version, "11.0.10", packagePath);
+      }
+    }
+  }
+}
+
+function assertWebSocketVersions(lockfile) {
+  assert.equal(lockfile.packages["node_modules/ws"].version, "8.23.0");
+  assert.equal(lockfile.packages["node_modules/react-native/node_modules/ws"].version, "7.5.14");
+  for (const [packagePath, packageInfo] of Object.entries(lockfile.packages)) {
+    if (packagePath === "node_modules/ws" || packagePath.endsWith("/node_modules/ws")) {
+      assert.ok(["7.5.14", "8.23.0"].includes(packageInfo.version), `${packagePath} resolved ${packageInfo.version}`);
+    }
+  }
+}
+
 test("pins the Expo and Sentry glob/minimatch chains to patched versions", async () => {
   const rootPackage = JSON.parse(fs.readFileSync(path.join(repositoryRoot, "package.json"), "utf8"));
   const lockfile = JSON.parse(fs.readFileSync(path.join(repositoryRoot, "package-lock.json"), "utf8"));
@@ -37,23 +67,7 @@ test("pins the Expo and Sentry glob/minimatch chains to patched versions", async
   const legacyMinimatchRequire = createRequire(legacyMinimatchPath);
   assert.equal(JSON.parse(fs.readFileSync(legacyMinimatchRequire.resolve("brace-expansion/package.json"), "utf8")).version, "1.1.21");
 
-  for (const [packagePath, packageInfo] of Object.entries(lockfile.packages)) {
-    if (packagePath === "node_modules/glob" || packagePath.endsWith("/node_modules/glob")) {
-      assert.match(packageInfo.version, /^14\.0\.[6-9]\d*$/, packagePath);
-    }
-    if (packagePath === "node_modules/minimatch" || packagePath.endsWith("/node_modules/minimatch")) {
-      const isLegacyEslintConsumer = packagePath === "node_modules/minimatch"
-        || /^node_modules\/(eslint-plugin-(import|jsx-a11y|react)|eslint|@eslint\/(config-array|eslintrc))\/node_modules\/minimatch$/.test(packagePath);
-      const isExpoFingerprint = packagePath === "node_modules/@expo/fingerprint/node_modules/minimatch";
-      if (isExpoFingerprint) {
-        assert.equal(packageInfo.version, "11.0.10", packagePath);
-      } else if (isLegacyEslintConsumer) {
-        assert.equal(packageInfo.version, "3.1.5", packagePath);
-      } else {
-        assert.equal(packageInfo.version, "11.0.10", packagePath);
-      }
-    }
-  }
+  assertGlobVersions(lockfile);
 
   const consumers = [
     "@expo/cli",
@@ -115,11 +129,5 @@ test("pins the Expo and Sentry glob/minimatch chains to patched versions", async
       `Expo Fingerprint ignore decision changed for ${projectFile}`,
     );
   }
-  assert.equal(lockfile.packages["node_modules/ws"].version, "8.23.0");
-  assert.equal(lockfile.packages["node_modules/react-native/node_modules/ws"].version, "7.5.14");
-  for (const [packagePath, packageInfo] of Object.entries(lockfile.packages)) {
-    if (packagePath === "node_modules/ws" || packagePath.endsWith("/node_modules/ws")) {
-      assert.ok(["7.5.14", "8.23.0"].includes(packageInfo.version), `${packagePath} resolved ${packageInfo.version}`);
-    }
-  }
+  assertWebSocketVersions(lockfile);
 });

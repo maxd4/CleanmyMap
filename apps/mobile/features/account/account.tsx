@@ -76,8 +76,7 @@ export function AccountScreen({ onSignOut, onSessionExpired, onOpenWeb, onOpenPl
     <Text style={styles.eyebrow}>IDENTITÉ ET DONNÉES</Text>
     <Text style={styles.title}>Votre compte</Text>
     <Text style={styles.body}>Les informations affichées viennent des mêmes contrats Clerk et serveur que CleanMyMap Web.</Text>
-    {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
-    {message ? <Text style={styles.success}>{message}</Text> : null}
+    <AccountFeedback error={error} message={message} />
 
     <SectionMenu section={section} onChange={setSection} />
 
@@ -181,6 +180,13 @@ export function AccountScreen({ onSignOut, onSessionExpired, onOpenWeb, onOpenPl
 
     <TouchableOpacity style={styles.signOutButton} onPress={() => Alert.alert('Se déconnecter ?', 'La session Clerk sera fermée sur cet appareil.', [{ text: 'Annuler', style: 'cancel' }, { text: 'Se déconnecter', style: 'destructive', onPress: onSignOut }])} accessibilityRole="button"><Text style={styles.signOutLabel}>SE DÉCONNECTER</Text></TouchableOpacity>
   </View>
+}
+
+function AccountFeedback({ error, message }: { error: string | null; message: string | null }) {
+  return <>
+    {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
+    {message ? <Text style={styles.success}>{message}</Text> : null}
+  </>
 }
 
 function SectionContent({ visible, children }: { visible: boolean; children: React.ReactNode }) {

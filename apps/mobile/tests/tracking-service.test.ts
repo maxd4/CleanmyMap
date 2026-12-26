@@ -336,10 +336,14 @@ it('flushes the GPS buffer before completing and never writes derived metrics', 
     expect(state.sequence.indexOf('flush')).toBeLessThan(state.sequence.indexOf('update'))
     expect(client.updatePayloads).toHaveLength(1)
     expectCompletedUpdate(client.updatePayloads[0])
-    expect(client.updatePayloads[0]).not.toHaveProperty('distance_m')
-    expect(client.updatePayloads[0]).not.toHaveProperty('duration_s')
+    expectNoDerivedMetrics(client.updatePayloads[0])
     expect(state.storedMissionId).toBeNull()
 })
+
+function expectNoDerivedMetrics(payload: unknown) {
+    expect(payload).not.toHaveProperty('distance_m')
+    expect(payload).not.toHaveProperty('duration_s')
+}
 
 it('fails closed when no Clerk-backed Supabase client is available', async () => {
     await expect(getMission('mission-1')).resolves.toEqual({

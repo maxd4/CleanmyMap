@@ -19,22 +19,27 @@ export function evaluateMaestroPreflight({ platform, device, hasMaestro, hasAdb,
   if (!['android', 'ios'].includes(platform)) return block('Choisir --platform=android ou --platform=ios.')
   if (!hasMaestro) return block('Maestro CLI est absent (commande maestro introuvable).')
 
-  if (platform === 'android') {
-    if (!hasAdb) return block('Android ADB est absent (commande adb introuvable).')
-    if (devicesResult?.status !== 0) return block('ADB ne peut pas inventorier les appareils.')
-    const online = String(devicesResult.stdout ?? '').split(/\r?\n/)
-      .slice(1).map((line) => line.trim().split(/\s+/))
-      .filter((parts) => parts.length > 1 && parts[1] === 'device').map((parts) => parts[0])
-    if (!online.length) return block('Aucun appareil Android ADB en ligne. Démarrer/connecter une cible avant le préflight.')
-    if (device && !online.includes(device)) return block(`La cible Android ${device} n’est pas en ligne dans ADB.`)
-    if (!device && online.length > 1) return block(`Plusieurs cibles Android sont en ligne (${online.join(', ')}); fournir --device.`)
-    const selected = device || online[0]
-    if (appResult?.status !== 0 || !String(appResult.stdout ?? '').includes('package:')) {
-      return block(`Le build E2E ${APP_ID} n’est pas installé sur ${selected}; installer un build non production avant Maestro.`)
-    }
-    return { status: 'READY', platform, device: selected, appId: APP_ID }
-  }
+  if (platform === 'android') return evaluateAndroidPreflight({ platform, device, hasAdb, devicesResult, appResult })
+  return evaluateIosPreflight({ platform, device, hasXcrun, devicesResult, appResult })
+}
 
+function evaluateAndroidPreflight({ platform, device, hasAdb, devicesResult, appResult }) {
+  if (!hasAdb) return block('Android ADB est absent (commande adb introuvable).')
+  if (devicesResult?.status !== 0) return block('ADB ne peut pas inventorier les appareils.')
+  const online = String(devicesResult.stdout ?? '').split(/\r?\n/)
+    .slice(1).map((line) => line.trim().split(/\s+/))
+    .filter((parts) => parts.length > 1 && parts[1] === 'device').map((parts) => parts[0])
+  if (!online.length) return block('Aucun appareil Android ADB en ligne. Démarrer/connecter une cible avant le préflight.')
+  if (device && !online.includes(device)) return block(`La cible Android ${device} n’est pas en ligne dans ADB.`)
+  if (!device && online.length > 1) return block(`Plusieurs cibles Android sont en ligne (${online.join(', ')}); fournir --device.`)
+  const selected = device || online[0]
+  if (appResult?.status !== 0 || !String(appResult.stdout ?? '').includes('package:')) {
+    return block(`Le build E2E ${APP_ID} n’est pas installé sur ${selected}; installer un build non production avant Maestro.`)
+  }
+  return { status: 'READY', platform, device: selected, appId: APP_ID }
+}
+
+function evaluateIosPreflight({ platform, device, hasXcrun, devicesResult, appResult }) {
   if (process.platform !== 'darwin' && !hasXcrun) return block('iOS nécessite macOS et Xcode (xcrun simctl introuvable).')
   if (!hasXcrun) return block('xcrun simctl est absent; installer/configurer Xcode sur macOS.')
   if (devicesResult?.status !== 0) return block('simctl ne peut pas inventorier les simulateurs démarrés.')

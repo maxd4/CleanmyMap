@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useAuth } from '@clerk/expo'
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import {
@@ -94,6 +94,16 @@ function FormalityRow({
   const stale = progress?.validForQualification === false
   const statusNeedsAction = item.requirementStatus === 'required' && !stale && (progress?.userStatus === 'refused' || progress?.userStatus === 'not_started' || progress?.userStatus === 'prepared')
   return <View style={styles.formality}>
+    <FormalitySummary item={item} status={status} statusNeedsAction={statusNeedsAction} stale={stale} />
+    <FormalitySources item={item} onLinkError={onLinkError} />
+    <FormalityTransitions item={item} data={data} busy={busy} onTransition={onTransition} />
+    <FormalityDetails item={item} expanded={expanded} onToggleDetails={onToggleDetails} />
+    <FormalityProof progress={progress} stale={stale} />
+  </View>
+}
+
+function FormalitySummary({ item, status, statusNeedsAction, stale }: { item: MobileActionFormalities['qualification']['formalities'][number]; status: string; statusNeedsAction: boolean; stale: boolean }) {
+  return <>
     <View style={styles.badgeRow}>
       <Text style={[styles.badge, item.requirementStatus === 'required' ? styles.required : styles.optional]}>{requirementLabel(item.requirementStatus)}</Text>
       <Text style={[styles.badge, statusNeedsAction || stale ? styles.attention : styles.neutral]}>{status}</Text>
@@ -101,13 +111,26 @@ function FormalityRow({
     <Text style={styles.procedure}>{PROCEDURE_LABELS[item.procedureKind] ?? 'Procédure locale à vérifier'}</Text>
     <Text style={styles.body}>{item.justification}</Text>
     {item.deadline ? <Text style={styles.body}><Text style={styles.strong}>Délai minimum : </Text>{item.deadline.minimumValue} {item.deadline.unit === 'months' ? 'mois' : 'jours'}. {item.deadline.note}</Text> : item.requirementStatus === 'required' ? <Text style={styles.attentionText}>Délai à confirmer auprès de l’autorité.</Text> : null}
+  </>
+}
+
+function FormalitySources({ item, onLinkError }: { item: MobileActionFormalities['qualification']['formalities'][number]; onLinkError: (message: string) => void }) {
+  return <>
     {item.source ? <View><Text style={styles.caption}>Source :</Text><ExternalLink label={item.source.title} url={item.source.url ?? ''} onError={onLinkError} />{item.source.verifiedOn ? <Text style={styles.caption}>Vérifiée le {item.source.verifiedOn}</Text> : null}</View> : <Text style={styles.attentionText}>Source officielle à confirmer.</Text>}
     {item.officialChannel ? <ExternalLink label={item.officialChannel.label} url={item.officialChannel.url ?? ''} onError={onLinkError} /> : <Text style={styles.caption}>Canal officiel à confirmer.</Text>}
-    {(data.availableTransitions[item.id] ?? []).length ? <View style={styles.transitionList}>
-      {(data.availableTransitions[item.id] ?? []).map(kind => <Pressable key={kind} disabled={busy} onPress={() => onTransition(item.id, kind)} accessibilityRole="button" accessibilityState={{ disabled: busy }} style={[styles.button, busy && styles.disabled]}>
-        <Text style={styles.buttonText}>{TRANSITION_LABELS[kind]}</Text>
-      </Pressable>)}
-    </View> : null}
+  </>
+}
+
+function FormalityTransitions({ item, data, busy, onTransition }: { item: MobileActionFormalities['qualification']['formalities'][number]; data: MobileActionFormalities; busy: boolean; onTransition: (formalityId: string, kind: Transition) => void }) {
+  const transitions = data.availableTransitions[item.id] ?? []
+  if (!transitions.length) return null
+  return <View style={styles.transitionList}>{transitions.map(kind => <Pressable key={kind} disabled={busy} onPress={() => onTransition(item.id, kind)} accessibilityRole="button" accessibilityState={{ disabled: busy }} style={[styles.button, busy && styles.disabled]}>
+    <Text style={styles.buttonText}>{TRANSITION_LABELS[kind]}</Text>
+  </Pressable>)}</View>
+}
+
+function FormalityDetails({ item, expanded, onToggleDetails }: { item: MobileActionFormalities['qualification']['formalities'][number]; expanded: boolean; onToggleDetails: () => void }) {
+  return <>
     <Pressable onPress={onToggleDetails} accessibilityRole="button" accessibilityState={{ expanded }} style={styles.detailToggle}>
       <Text style={styles.link}>{expanded ? 'Masquer les détails' : 'Périmètre, informations et pièces'}</Text>
     </Pressable>
@@ -116,9 +139,14 @@ function FormalityRow({
       {item.requestedInformation.length ? <View><Text style={styles.strong}>Informations à préparer</Text>{item.requestedInformation.map(value => <Text key={value} style={styles.body}>• {value}</Text>)}</View> : null}
       {item.requestedDocuments.length ? <View><Text style={styles.strong}>Pièces à préparer</Text>{item.requestedDocuments.map(value => <Text key={value} style={styles.body}>• {value}</Text>)}</View> : <Text style={styles.body}>Pièces supplémentaires : à confirmer dans la source officielle.</Text>}
     </View> : null}
+  </>
+}
+
+function FormalityProof({ progress, stale }: { progress: MobileActionFormalities['workflow']['progress'][number] | undefined; stale: boolean }) {
+  return <>
     {progress?.proof ? <Text style={styles.caption}>Déclaration enregistrée le {new Date(progress.proof.recordedAt).toLocaleDateString('fr-FR')} ; non vérifiée auprès de l’administration.</Text> : null}
     {stale ? <Text style={styles.attentionText}>Les faits ont changé : cette démarche doit être revue.</Text> : null}
-  </View>
+  </>
 }
 
 function ContactRow({ contact, onLinkError }: { contact: MobileFormalitiesContact; onLinkError: (message: string) => void }) {
@@ -193,8 +221,6 @@ function FormalitiesPanel({ actionId, ownerId, selectedNeeds }: { actionId: stri
       requestContextRef.current = { ...current, generation: current.generation + 1 }
     }
   }, [actionId, load])
-
-  const contactHeading = useMemo(() => selectedNeeds.map(item => item.label).join(' · '), [selectedNeeds])
 
   async function searchContacts() {
     if (!actionId || contactRequestRef.current !== null) return
@@ -290,92 +316,143 @@ function FormalitiesPanel({ actionId, ownerId, selectedNeeds }: { actionId: stri
 
   const factStateLabel = (value: boolean | 'unknown') => value === true ? 'Oui' : value === false ? 'Non' : 'À préciser'
 
+  const contactHeading = useMemo(() => selectedNeeds.map(item => item.label).join(' · '), [selectedNeeds])
   const visibleData = data?.actionId === actionId ? data : null
   const visibleContactData = contactsContext?.actionId === actionId && contactsContext.ownerId === ownerId ? contacts : null
-  const required = visibleData?.qualification.formalities.filter(item => item.requirementStatus === 'required') ?? []
-  const other = visibleData?.qualification.formalities.filter(item => item.requirementStatus !== 'required') ?? []
-  const groups = (items: NonNullable<typeof data>['qualification']['formalities']) => groupByRecipient(items)
 
+  return <FormalitiesPanelView panel={{
+    actionId, ownerId, selectedNeeds, contactHeading, loading, visibleData, error, failedFacts,
+    reload, updateFacts, busyMutation, cyclePublicSpace, cycleManager, cycleFact, factStateLabel,
+    expandedDetails, setExpandedDetails, transition, setLinkError, searchingContacts, visibleContactData,
+    contactError, searchContacts, visibleContactCount, setVisibleContactCount, data, linkError,
+  }} />
+}
+
+type FormalitiesPanelViewProps = {
+  actionId: string | null
+  ownerId: string | null
+  selectedNeeds: readonly SelectedNeed[]
+  contactHeading: string
+  loading: boolean
+  visibleData: MobileActionFormalities | null
+  error: string | null
+  failedFacts: MobileActionFormalitiesFacts | null
+  reload: () => Promise<void>
+  updateFacts: (facts: MobileActionFormalitiesFacts) => Promise<void>
+  busyMutation: boolean
+  cyclePublicSpace: () => void
+  cycleManager: () => void
+  cycleFact: (key: keyof Omit<MobileActionFormalitiesFacts, 'territory' | 'manager' | 'isCleanwalk'>) => void
+  factStateLabel: (value: boolean | 'unknown') => string
+  expandedDetails: Set<string>
+  setExpandedDetails: Dispatch<SetStateAction<Set<string>>>
+  transition: (formalityId: string, kind: Transition) => Promise<void>
+  setLinkError: (message: string | null) => void
+  searchingContacts: boolean
+  visibleContactData: MobileActionFormalitiesContacts | null
+  contactError: string | null
+  searchContacts: () => Promise<void>
+  visibleContactCount: number
+  setVisibleContactCount: Dispatch<SetStateAction<number>>
+  data: MobileActionFormalities | null
+  linkError: string | null
+}
+
+function FormalitiesPanelView({ panel }: { panel: FormalitiesPanelViewProps }) {
   return <View style={styles.root}>
     <Text accessibilityRole="header" style={styles.title}>Formalités et accompagnement</Text>
-    {selectedNeeds.length ? <View style={styles.needSummary}>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>Demandes facultatives cochées</Text>
-      <Text style={styles.body}>{contactHeading}</Text>
-    </View> : <Text style={styles.caption}>Aucun besoin facultatif sélectionné. Les obligations éventuelles restent affichées ci-dessous.</Text>}
+    <FormalitiesNeedSummary selectedNeeds={panel.selectedNeeds} contactHeading={panel.contactHeading} />
+    <FormalitiesLoadStatus actionId={panel.actionId} loading={panel.loading} visibleData={panel.visibleData} error={panel.error} failedFacts={panel.failedFacts} reload={panel.reload} updateFacts={panel.updateFacts} />
+    <FormalitiesFactsSection data={panel.visibleData} busy={panel.busyMutation} cyclePublicSpace={panel.cyclePublicSpace} cycleManager={panel.cycleManager} cycleFact={panel.cycleFact} factStateLabel={panel.factStateLabel} />
+    <FormalitiesListSection title="Obligations et démarches requises" items={panel.visibleData?.qualification.formalities.filter(item => item.requirementStatus === 'required') ?? []} data={panel.visibleData} busy={panel.busyMutation} expandedDetails={panel.expandedDetails} setExpandedDetails={panel.setExpandedDetails} transition={panel.transition} onLinkError={panel.setLinkError} empty={panel.data && !panel.error ? 'Aucune démarche obligatoire n’est qualifiée. Vérifiez les faits et les sources affichés.' : null} />
+    <FormalitiesListSection title="Autres démarches et contacts" items={panel.visibleData?.qualification.formalities.filter(item => item.requirementStatus !== 'required') ?? []} data={panel.visibleData} busy={panel.busyMutation} expandedDetails={panel.expandedDetails} setExpandedDetails={panel.setExpandedDetails} transition={panel.transition} onLinkError={panel.setLinkError} />
+    <FormalitiesContactsSection actionId={panel.actionId} searching={panel.searchingContacts} contacts={panel.visibleContactData} error={panel.contactError} search={panel.searchContacts} visibleCount={panel.visibleContactCount} setVisibleCount={panel.setVisibleContactCount} selectedNeeds={panel.selectedNeeds} onLinkError={panel.setLinkError} />
+    {panel.linkError ? <Text accessibilityRole="alert" style={styles.error}>{panel.linkError}</Text> : null}
+    <ActionInformationSnapshot data={panel.data} />
+    {panel.visibleData ? <Text style={styles.caption}>Les états de démarche sont déclarés par l’organisateur ; aucun envoi, récépissé ou accord n’est vérifié automatiquement.</Text> : null}
+  </View>
+}
 
+function FormalitiesNeedSummary({ selectedNeeds, contactHeading }: { selectedNeeds: readonly SelectedNeed[]; contactHeading: string }) {
+  return selectedNeeds.length ? <View style={styles.needSummary}>
+    <Text accessibilityRole="header" style={styles.sectionTitle}>Demandes facultatives cochées</Text>
+    <Text style={styles.body}>{contactHeading}</Text>
+  </View> : <Text style={styles.caption}>Aucun besoin facultatif sélectionné. Les obligations éventuelles restent affichées ci-dessous.</Text>
+}
+
+function FormalitiesLoadStatus({ actionId, loading, visibleData, error, failedFacts, reload, updateFacts }: Pick<FormalitiesPanelViewProps, 'actionId' | 'loading' | 'visibleData' | 'error' | 'failedFacts' | 'reload' | 'updateFacts'>) {
+  return <>
     {loading && !visibleData ? <View style={styles.state}><ActivityIndicator color="#34d399" accessibilityLabel="Chargement" /><Text accessibilityLiveRegion="polite" style={styles.body}>Chargement de la qualification officielle…</Text></View> : null}
     {!actionId ? <Text style={styles.attentionText}>Enregistrez le brouillon pour obtenir la qualification des formalités. Aucune absence d’obligation n’est déduite avant cette vérification.</Text> : null}
     {error ? <View accessibilityRole="alert" style={styles.state}><Text style={styles.error}>{error}</Text><Pressable onPress={() => { if (failedFacts) void updateFacts(failedFacts); else void reload() }} accessibilityRole="button" style={styles.button}><Text style={styles.buttonText}>Réessayer</Text></Pressable></View> : null}
+  </>
+}
 
-    {visibleData ? <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>Vérifier les faits de l’action</Text>
-      <Text style={styles.caption}>Ces réponses servent à recalculer les règles avec le serveur. Une localisation incertaine ne crée pas de règle locale.</Text>
-      <Pressable disabled={busyMutation} onPress={cyclePublicSpace} accessibilityRole="button" accessibilityLabel={`Type de lieu : ${visibleData.facts.publicSpace === 'public_domain' ? 'domaine public' : visibleData.facts.publicSpace === 'private_domain' ? 'lieu privé' : 'à préciser'}`} accessibilityState={{ disabled: busyMutation }} style={styles.factButton}><Text style={styles.buttonText}>Lieu : {visibleData.facts.publicSpace === 'public_domain' ? 'domaine public' : visibleData.facts.publicSpace === 'private_domain' ? 'lieu privé' : 'à préciser'}</Text></Pressable>
-      <Pressable disabled={busyMutation} onPress={cycleManager} accessibilityRole="button" accessibilityLabel={`Gestionnaire : ${visibleData.facts.manager.label ?? MANAGER_LABELS[visibleData.facts.manager.kind]}`} accessibilityState={{ disabled: busyMutation }} style={styles.factButton}><Text style={styles.buttonText}>Gestionnaire : {visibleData.facts.manager.label ?? MANAGER_LABELS[visibleData.facts.manager.kind]}</Text></Pressable>
-      {([
-        ['isPublicRoadwayActivity', 'Activité sur la voie publique'],
-        ['isCortegeOrGathering', 'Cortège ou rassemblement'],
-        ['isItinerant', 'Action itinérante'],
-        ['isClaiming', 'Revendication ou message revendicatif'],
-        ['hasInstallations', 'Installations prévues'],
-        ['requiresPhysicalOccupation', 'Occupation physique du lieu'],
-        ['localCustomaryUse', 'Usage local habituel'],
-        ['largeCrowdOrComplexInstallations', 'Foule importante ou installations complexes'],
-      ] as const).map(([key, label]) => <Pressable key={key} disabled={busyMutation} onPress={() => cycleFact(key)} accessibilityRole="button" accessibilityLabel={`${label} : ${factStateLabel(visibleData.facts[key])}`} accessibilityState={{ disabled: busyMutation }} style={styles.factButton}><Text style={styles.buttonText}>{label} : {factStateLabel(visibleData.facts[key])}</Text></Pressable>)}
-      {busyMutation ? <Text accessibilityLiveRegion="polite" style={styles.caption}>Enregistrement et recalcul des règles…</Text> : null}
+function FormalitiesFactsSection({ data, busy, cyclePublicSpace, cycleManager, cycleFact, factStateLabel }: Pick<FormalitiesPanelViewProps, 'cyclePublicSpace' | 'cycleManager' | 'cycleFact' | 'factStateLabel'> & { data: MobileActionFormalities | null; busy: boolean }) {
+  if (!data) return null
+  return <View style={styles.section}>
+    <Text accessibilityRole="header" style={styles.sectionTitle}>Vérifier les faits de l’action</Text>
+    <Text style={styles.caption}>Ces réponses servent à recalculer les règles avec le serveur. Une localisation incertaine ne crée pas de règle locale.</Text>
+    <Pressable disabled={busy} onPress={cyclePublicSpace} accessibilityRole="button" accessibilityLabel={`Type de lieu : ${data.facts.publicSpace === 'public_domain' ? 'domaine public' : data.facts.publicSpace === 'private_domain' ? 'lieu privé' : 'à préciser'}`} accessibilityState={{ disabled: busy }} style={styles.factButton}><Text style={styles.buttonText}>Lieu : {data.facts.publicSpace === 'public_domain' ? 'domaine public' : data.facts.publicSpace === 'private_domain' ? 'lieu privé' : 'à préciser'}</Text></Pressable>
+    <Pressable disabled={busy} onPress={cycleManager} accessibilityRole="button" accessibilityLabel={`Gestionnaire : ${data.facts.manager.label ?? MANAGER_LABELS[data.facts.manager.kind]}`} accessibilityState={{ disabled: busy }} style={styles.factButton}><Text style={styles.buttonText}>Gestionnaire : {data.facts.manager.label ?? MANAGER_LABELS[data.facts.manager.kind]}</Text></Pressable>
+    {([
+      ['isPublicRoadwayActivity', 'Activité sur la voie publique'], ['isCortegeOrGathering', 'Cortège ou rassemblement'],
+      ['isItinerant', 'Action itinérante'], ['isClaiming', 'Revendication ou message revendicatif'],
+      ['hasInstallations', 'Installations prévues'], ['requiresPhysicalOccupation', 'Occupation physique du lieu'],
+      ['localCustomaryUse', 'Usage local habituel'], ['largeCrowdOrComplexInstallations', 'Foule importante ou installations complexes'],
+    ] as const).map(([key, label]) => <Pressable key={key} disabled={busy} onPress={() => cycleFact(key)} accessibilityRole="button" accessibilityLabel={`${label} : ${factStateLabel(data.facts[key])}`} accessibilityState={{ disabled: busy }} style={styles.factButton}><Text style={styles.buttonText}>{label} : {factStateLabel(data.facts[key])}</Text></Pressable>)}
+    {busy ? <Text accessibilityLiveRegion="polite" style={styles.caption}>Enregistrement et recalcul des règles…</Text> : null}
+  </View>
+}
+
+function FormalitiesListSection({ title, items, data, busy, expandedDetails, setExpandedDetails, transition, onLinkError, empty }: { title: string; items: MobileActionFormalities['qualification']['formalities']; data: MobileActionFormalities | null; busy: boolean; expandedDetails: Set<string>; setExpandedDetails: Dispatch<SetStateAction<Set<string>>>; transition: (id: string, kind: Transition) => Promise<void>; onLinkError: (message: string | null) => void; empty?: string | null }) {
+  if (!items.length) return empty ? <Text style={styles.body}>{empty}</Text> : null
+  if (!data) return null
+  const grouped = groupByRecipient(items)
+  return <View style={styles.section}>
+    <Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text>
+    {grouped.map(group => <View key={group.recipient} style={styles.group}>
+      <Text accessibilityRole="header" style={styles.recipient}>{group.recipient}</Text>
+      {group.items.map(item => <FormalityRow key={item.id} item={item} data={data} busy={busy} expanded={expandedDetails.has(item.id)} onToggleDetails={() => setExpandedDetails(current => { const next = new Set(current); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next })} onTransition={(id, kind) => { void transition(id, kind) }} onLinkError={message => onLinkError(message)} />)}
+    </View>)}
+  </View>
+}
+
+function FormalitiesContactsSection({ actionId, searching, contacts, error, search, visibleCount, setVisibleCount, selectedNeeds, onLinkError }: { actionId: string | null; searching: boolean; contacts: MobileActionFormalitiesContacts | null; error: string | null; search: () => Promise<void>; visibleCount: number; setVisibleCount: Dispatch<SetStateAction<number>>; selectedNeeds: readonly SelectedNeed[]; onLinkError: (message: string | null) => void }) {
+  return <View style={styles.section}>
+    <Text accessibilityRole="header" style={styles.sectionTitle}>Services du territoire</Text>
+    {!actionId ? <Text style={styles.caption}>Enregistrez l’action pour rechercher les services des communes concernées.</Text> : <Pressable onPress={() => void search()} disabled={searching} accessibilityRole="button" accessibilityState={{ disabled: searching }} style={[styles.button, searching && styles.disabled]}><Text style={styles.buttonText}>{searching ? 'Recherche en cours…' : contacts ? 'Actualiser les contacts' : 'Rechercher les contacts'}</Text></Pressable>}
+    {error ? <View accessibilityRole="alert" style={styles.state}><Text style={styles.error}>{error}</Text><Pressable onPress={() => void search()} accessibilityRole="button" style={styles.button}><Text style={styles.buttonText}>Réessayer</Text></Pressable><ExternalLink label="Annuaire officiel des services publics" url="https://lannuaire.service-public.gouv.fr/" onError={message => onLinkError(message)} /></View> : null}
+    {contacts ? <FormalitiesContactResults contacts={contacts} visibleCount={visibleCount} setVisibleCount={setVisibleCount} selectedNeeds={selectedNeeds} onLinkError={onLinkError} /> : null}
+  </View>
+}
+
+function FormalitiesContactResults({ contacts, visibleCount, setVisibleCount, selectedNeeds, onLinkError }: { contacts: MobileActionFormalitiesContacts; visibleCount: number; setVisibleCount: Dispatch<SetStateAction<number>>; selectedNeeds: readonly SelectedNeed[]; onLinkError: (message: string | null) => void }) {
+  return <View style={styles.state} accessibilityLiveRegion="polite">
+    <Text accessibilityLiveRegion="polite" style={styles.body}>{contacts.coverage.communeCodes.length ? `Communes recherchées : ${contacts.coverage.communeCodes.join(', ')}` : 'Aucune commune déterminée.'}</Text>
+    <Text style={styles.caption}>Requêtes DILA : {contacts.lookupBudget.requestsUsed}/{contacts.lookupBudget.requestsAllowed} maximum.</Text>
+    {contacts.coverage.reason ? <Text style={styles.attentionText}>{contacts.coverage.reason}</Text> : null}
+    {contacts.status !== 'complete' ? <Text style={styles.attentionText}>Résultats partiels ou indisponibles : des services peuvent manquer au plafond de requêtes. {contacts.unresolvedCommuneCodes.length ? `Communes à compléter : ${contacts.unresolvedCommuneCodes.join(', ')}.` : ''}</Text> : null}
+    {contacts.contacts.length ? <>
+      {contacts.contacts.slice(0, visibleCount).map(contact => <ContactRow key={contact.id} contact={contact} onLinkError={message => onLinkError(message)} />)}
+      {visibleCount < contacts.contacts.length ? <Pressable onPress={() => setVisibleCount(count => count + 6)} accessibilityRole="button" style={styles.detailToggle}><Text style={styles.link}>Afficher d’autres services ({contacts.contacts.length - visibleCount})</Text></Pressable> : null}
+    </> : <Text style={styles.caption}>Aucun service trouvé pour cette recherche. Essayez l’annuaire officiel.</Text>}
+    {contacts.resources?.length ? <View style={styles.resourceList}>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>Ressources d’orientation et documentaires</Text>
+      <Text style={styles.caption}>Ces liens ne sont pas des contacts vérifiés compétents pour l’action.</Text>
+      {contacts.resources.map(resource => <View key={resource.id} style={styles.resource}><Text style={styles.contactName}>{resource.label}</Text><Text style={styles.caption}>{resource.guidance}</Text><Text style={styles.caption}>Pour : {resource.needs.map(id => selectedNeeds.find(need => need.id === id)?.label).filter(Boolean).join(', ')}</Text><ExternalLink label={`Ouvrir ${resource.label}`} url={resource.url} onError={message => onLinkError(message)} /></View>)}
     </View> : null}
+    <ExternalLink label="Annuaire officiel des services publics" url="https://lannuaire.service-public.gouv.fr/" onError={message => onLinkError(message)} />
+  </View>
+}
 
-    {required.length ? <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>Obligations et démarches requises</Text>
-      {groups(required).map(group => <View key={group.recipient} style={styles.group}>
-        <Text accessibilityRole="header" style={styles.recipient}>{group.recipient}</Text>
-        {group.items.map(item => <FormalityRow key={item.id} item={item} data={visibleData!} busy={busyMutation} expanded={expandedDetails.has(item.id)} onToggleDetails={() => setExpandedDetails(current => { const next = new Set(current); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next })} onTransition={(id, kind) => { void transition(id, kind) }} onLinkError={setLinkError} />)}
-      </View>)}
-    </View> : data && !error ? <Text style={styles.body}>Aucune démarche obligatoire n’est qualifiée. Vérifiez les faits et les sources affichés.</Text> : null}
-
-    {other.length ? <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>Autres démarches et contacts</Text>
-      {groups(other).map(group => <View key={group.recipient} style={styles.group}>
-        <Text accessibilityRole="header" style={styles.recipient}>{group.recipient}</Text>
-        {group.items.map(item => <FormalityRow key={item.id} item={item} data={visibleData!} busy={busyMutation} expanded={expandedDetails.has(item.id)} onToggleDetails={() => setExpandedDetails(current => { const next = new Set(current); if (next.has(item.id)) next.delete(item.id); else next.add(item.id); return next })} onTransition={(id, kind) => { void transition(id, kind) }} onLinkError={setLinkError} />)}
-      </View>)}
-    </View> : null}
-
-    <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>Services du territoire</Text>
-      {!actionId ? <Text style={styles.caption}>Enregistrez l’action pour rechercher les services des communes concernées.</Text> : <Pressable onPress={() => void searchContacts()} disabled={searchingContacts} accessibilityRole="button" accessibilityState={{ disabled: searchingContacts }} style={[styles.button, searchingContacts && styles.disabled]}>
-        <Text style={styles.buttonText}>{searchingContacts ? 'Recherche en cours…' : visibleContactData ? 'Actualiser les contacts' : 'Rechercher les contacts'}</Text>
-      </Pressable>}
-      {contactError ? <View accessibilityRole="alert" style={styles.state}><Text style={styles.error}>{contactError}</Text><Pressable onPress={() => void searchContacts()} accessibilityRole="button" style={styles.button}><Text style={styles.buttonText}>Réessayer</Text></Pressable><ExternalLink label="Annuaire officiel des services publics" url="https://lannuaire.service-public.gouv.fr/" onError={setLinkError} /></View> : null}
-      {visibleContactData ? <View style={styles.state} accessibilityLiveRegion="polite">
-        <Text accessibilityLiveRegion="polite" style={styles.body}>{visibleContactData.coverage.communeCodes.length ? `Communes recherchées : ${visibleContactData.coverage.communeCodes.join(', ')}` : 'Aucune commune déterminée.'}</Text>
-        <Text style={styles.caption}>Requêtes DILA : {visibleContactData.lookupBudget.requestsUsed}/{visibleContactData.lookupBudget.requestsAllowed} maximum.</Text>
-        {visibleContactData.coverage.reason ? <Text style={styles.attentionText}>{visibleContactData.coverage.reason}</Text> : null}
-        {visibleContactData.status !== 'complete' ? <Text style={styles.attentionText}>Résultats partiels ou indisponibles : des services peuvent manquer au plafond de requêtes. {visibleContactData.unresolvedCommuneCodes.length ? `Communes à compléter : ${visibleContactData.unresolvedCommuneCodes.join(', ')}.` : ''}</Text> : null}
-        {visibleContactData.contacts.length ? <>
-          {visibleContactData.contacts.slice(0, visibleContactCount).map(contact => <ContactRow key={contact.id} contact={contact} onLinkError={setLinkError} />)}
-          {visibleContactCount < visibleContactData.contacts.length ? <Pressable onPress={() => setVisibleContactCount(count => count + 6)} accessibilityRole="button" style={styles.detailToggle}><Text style={styles.link}>Afficher d’autres services ({visibleContactData.contacts.length - visibleContactCount})</Text></Pressable> : null}
-        </> : <Text style={styles.caption}>Aucun service trouvé pour cette recherche. Essayez l’annuaire officiel.</Text>}
-        {visibleContactData.resources?.length ? <View style={styles.resourceList}>
-          <Text accessibilityRole="header" style={styles.sectionTitle}>Ressources d’orientation et documentaires</Text>
-          <Text style={styles.caption}>Ces liens ne sont pas des contacts vérifiés compétents pour l’action.</Text>
-          {visibleContactData.resources.map(resource => <View key={resource.id} style={styles.resource}>
-            <Text style={styles.contactName}>{resource.label}</Text>
-            <Text style={styles.caption}>{resource.guidance}</Text>
-            <Text style={styles.caption}>Pour : {resource.needs.map(id => selectedNeeds.find(need => need.id === id)?.label).filter(Boolean).join(', ')}</Text>
-            <ExternalLink label={`Ouvrir ${resource.label}`} url={resource.url} onError={setLinkError} />
-          </View>)}
-        </View> : null}
-        <ExternalLink label="Annuaire officiel des services publics" url="https://lannuaire.service-public.gouv.fr/" onError={setLinkError} />
-      </View> : null}
-    </View>
-    {linkError ? <Text accessibilityRole="alert" style={styles.error}>{linkError}</Text> : null}
-    {data?.actionData ? <View style={styles.prefill}>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>Informations reprises de l’action</Text>
-      {[['Titre', data.actionData.title], ['Lieu', data.actionData.location], ['Date', data.actionData.date], ['Horaires', [data.actionData.startTime, data.actionData.endTime].filter(Boolean).join('–')], ['Organisateur', data.actionData.organizerName], ['Participants prévus', data.actionData.participantCount?.toString()], ['Matériel fourni', data.actionData.materialsProvided], ['Matériel recommandé', data.actionData.recommendedMaterials], ['Consignes de sécurité', data.actionData.safetyInstructions]].map(([label, value]) => value ? <Text key={label} style={styles.caption}>{label} : {value}</Text> : null)}
-      {data.actionData.equipmentInventory ? <Text style={styles.caption}>Inventaire : {Object.entries(data.actionData.equipmentInventory).map(([key, value]) => `${key} ${typeof value === 'boolean' ? value ? 'oui' : 'non' : value}`).join(' · ')}</Text> : null}
-    </View> : null}
-    {visibleData ? <Text style={styles.caption}>Les états de démarche sont déclarés par l’organisateur ; aucun envoi, récépissé ou accord n’est vérifié automatiquement.</Text> : null}
+function ActionInformationSnapshot({ data }: { data: MobileActionFormalities | null }) {
+  const actionData = data?.actionData
+  if (!actionData) return null
+  return <View style={styles.prefill}>
+    <Text accessibilityRole="header" style={styles.sectionTitle}>Informations reprises de l’action</Text>
+    {[["Titre", actionData.title], ["Lieu", actionData.location], ["Date", actionData.date], ["Horaires", [actionData.startTime, actionData.endTime].filter(Boolean).join('–')], ["Organisateur", actionData.organizerName], ["Participants prévus", actionData.participantCount?.toString()], ["Matériel fourni", actionData.materialsProvided], ["Matériel recommandé", actionData.recommendedMaterials], ["Consignes de sécurité", actionData.safetyInstructions]].map(([label, value]) => value ? <Text key={label} style={styles.caption}>{label} : {value}</Text> : null)}
+    {actionData.equipmentInventory ? <Text style={styles.caption}>Inventaire : {Object.entries(actionData.equipmentInventory).map(([key, value]) => `${key} ${typeof value === 'boolean' ? value ? 'oui' : 'non' : value}`).join(' · ')}</Text> : null}
   </View>
 }
 

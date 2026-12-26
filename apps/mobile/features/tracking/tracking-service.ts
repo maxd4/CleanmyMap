@@ -402,7 +402,7 @@ async function startTrackingWithOperation(
   if (!await isCurrentTrackingOperation(operation)) {
     return { ok: false, error: CLERK_SESSION_REQUIRED_ERROR };
   }
-  if (mission.status === 'completed' || mission.status === 'cancelled') {
+  if (isTerminalMissionStatus(mission.status)) {
     return { ok: false, error: TERMINAL_MISSION_RETRY_ERROR };
   }
   if (mission.status !== 'pending' && mission.status !== 'tracking') {
@@ -459,6 +459,10 @@ async function startTrackingWithOperation(
   }
 
     return { ok: true, data: activeMission };
+}
+
+function isTerminalMissionStatus(status: Mission['status']): boolean {
+  return status === 'completed' || status === 'cancelled'
 }
 
 export async function startTracking(

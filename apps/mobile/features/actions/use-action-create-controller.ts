@@ -114,32 +114,48 @@ function parseStoredDraft(value: string | null, expectedOwnerId?: string | null)
     const storedOwnerId = normalizeOwnerId(parsed.ownerId ?? undefined) ?? undefined
     if (expectedOwnerId && storedOwnerId && storedOwnerId !== expectedOwnerId) return {}
     const storedDraft = parsed.draft as StoredDraftInput | undefined
-    const organizerName = typeof storedDraft?.organizerName === 'string'
-      ? storedDraft.organizerName
-      : typeof storedDraft?.association === 'string'
-        ? storedDraft.association
-        : EMPTY.organizerName
-    const organizerType = isMobileOrganizerType(storedDraft?.organizerType) ? storedDraft.organizerType : null
-    const organizerAccounts = typeof storedDraft?.coorganizers === 'string' ? storedDraft.coorganizers : EMPTY.coorganizers
-    const normalizedOrganizerName = normalizeOrganizerName(organizerType, organizerName, organizerAccounts)
-    const pendingOrganizerOrigin = organizerType === 'spontaneous' && normalizedOrganizerName === SPONTANEOUS_PENDING_ORGANIZER_LABEL
-      ? isPendingOrganizerOrigin(parsed.pendingOrganizerOrigin) ? parsed.pendingOrganizerOrigin : 'unknown'
-      : null
-    const formalitiesSupportNeeds = Array.isArray(storedDraft?.formalitiesSupportNeeds)
-      ? MOBILE_FORMALITIES_SUPPORT_NEEDS.map(({ id }) => id).filter(need => storedDraft.formalitiesSupportNeeds?.includes(need))
-      : []
     return {
-      draft: storedDraft ? { ...EMPTY, ...storedDraft, formalitiesSupportNeeds, organizerName: normalizedOrganizerName, organizerType } : undefined,
+      draft: normalizeStoredDraftInput(storedDraft),
       ownerId: storedOwnerId,
       actionId: parsed.actionId || undefined,
       section: isSection(parsed.section) ? parsed.section : undefined,
       published: Boolean(parsed.published),
       clientRequestId: typeof parsed.clientRequestId === 'string' && parsed.clientRequestId.trim() ? parsed.clientRequestId : undefined,
-      pendingOrganizerOrigin,
+      pendingOrganizerOrigin: readPendingOrganizerOrigin(parsed, storedDraft),
     }
   } catch {
     return {}
   }
+}
+
+function normalizeStoredDraftInput(storedDraft: StoredDraftInput | undefined): Draft | undefined {
+  if (!storedDraft) return undefined
+  const organizerName = typeof storedDraft.organizerName === 'string'
+    ? storedDraft.organizerName
+    : typeof storedDraft.association === 'string' ? storedDraft.association : EMPTY.organizerName
+  const organizerType = isMobileOrganizerType(storedDraft.organizerType) ? storedDraft.organizerType : null
+  const organizerAccounts = typeof storedDraft.coorganizers === 'string' ? storedDraft.coorganizers : EMPTY.coorganizers
+  const formalitiesSupportNeeds = Array.isArray(storedDraft.formalitiesSupportNeeds)
+    ? MOBILE_FORMALITIES_SUPPORT_NEEDS.map(({ id }) => id).filter(need => storedDraft.formalitiesSupportNeeds?.includes(need))
+    : []
+  return {
+    ...EMPTY,
+    ...storedDraft,
+    formalitiesSupportNeeds,
+    organizerName: normalizeOrganizerName(organizerType, organizerName, organizerAccounts),
+    organizerType,
+  }
+}
+
+function readPendingOrganizerOrigin(parsed: StoredDraft, storedDraft: StoredDraftInput | undefined): PendingOrganizerOrigin | null {
+  const organizerName = typeof storedDraft?.organizerName === 'string'
+    ? storedDraft.organizerName
+    : typeof storedDraft?.association === 'string' ? storedDraft.association : EMPTY.organizerName
+  const organizerType = isMobileOrganizerType(storedDraft?.organizerType) ? storedDraft.organizerType : null
+  const organizerAccounts = typeof storedDraft?.coorganizers === 'string' ? storedDraft.coorganizers : EMPTY.coorganizers
+  const normalizedName = normalizeOrganizerName(organizerType, organizerName, organizerAccounts)
+  if (organizerType !== 'spontaneous' || normalizedName !== SPONTANEOUS_PENDING_ORGANIZER_LABEL) return null
+  return isPendingOrganizerOrigin(parsed.pendingOrganizerOrigin) ? parsed.pendingOrganizerOrigin : 'unknown'
 }
 
 function serializeStoredDraft(ownerId: string, value: Omit<StoredDraft, 'ownerId'>): string {
@@ -378,6 +394,75 @@ function isForbidden(value: unknown): boolean {
   return (value as { status?: number }).status === 403
 }
 
+function useActionDayBriefing(ownerId: string | null, actionId: string | null, sessionRef: SessionRef, onSessionExpired: () => void) {
+  const [briefingBusy, setBriefingBusy] = useState(false)
+  const [briefingFeedback, setBriefingFeedback] = useState<BriefingFeedback | null>(null)
+  const [dayBriefing, setDayBriefing] = useState<MobileActionDay | null>(null)
+  const briefingContextRef = useRef({ ownerId, actionId })
+  const briefingGenerationRef = useRef(0)
+  const [briefingGeneration, setBriefingGeneration] = useState(0)
+  const [previousScope, setPreviousScope] = useState({ ownerId, actionId })
+  if (previousScope.ownerId !== ownerId || previousScope.actionId !== actionId) {
+    setPreviousScope({ ownerId, actionId })
+    setDayBriefing(null)
+    setBriefingBusy(false)
+    setBriefingFeedback(null)
+  }
+  useLayoutEffect(() => {
+    briefingContextRef.current = { ownerId, actionId }
+    briefingGenerationRef.current += 1
+  }, [actionId, ownerId])
+
+  function canApply(session: SessionToken | null, expectedActionId: string, generation: number): boolean {
+    return isCurrentSession(sessionRef, session)
+      && briefingContextRef.current.ownerId === session?.ownerId
+      && briefingContextRef.current.actionId === expectedActionId
+      && briefingGenerationRef.current === generation
+  }
+
+  async function loadDayBriefing() {
+    if (!ownerId || !actionId) return
+    const session = captureSession(sessionRef)
+    if (!session) return
+    const requestedActionId = actionId
+    const generation = briefingGenerationRef.current + 1
+    briefingGenerationRef.current = generation
+    setBriefingGeneration(generation)
+    setBriefingFeedback(null)
+    setBriefingBusy(true)
+    try {
+      const result = await loadMobileActionDay(requestedActionId)
+      if (canApply(session, requestedActionId, generation)) {
+        setDayBriefing(result)
+        setBriefingFeedback({ ownerId: session.ownerId, actionId: requestedActionId, generation, message: 'Les informations Préparer / Jour J ont été chargées depuis le serveur.', error: null })
+      }
+    } catch (value) {
+      if (canApply(session, requestedActionId, generation)) {
+        setDayBriefing(null)
+        const message = getDayBriefingError(value, onSessionExpired)
+        if (message) setBriefingFeedback({ ownerId: session.ownerId, actionId: requestedActionId, generation, message: null, error: message })
+      }
+    } finally {
+      if (isCurrentSession(sessionRef, session) && briefingGenerationRef.current === generation) setBriefingBusy(false)
+    }
+  }
+
+  const currentFeedback = briefingFeedback
+    && briefingFeedback.ownerId === ownerId
+    && briefingFeedback.actionId === actionId
+    && briefingFeedback.generation === briefingGeneration ? briefingFeedback : null
+  return { briefingBusy, dayBriefing, briefingMessage: currentFeedback?.message ?? null, briefingError: currentFeedback?.error ?? null, loadDayBriefing }
+}
+
+function getDayBriefingError(value: unknown, onSessionExpired: () => void): string | null {
+  if (isUnauthorized(value)) {
+    onSessionExpired()
+    return null
+  }
+  if (isForbidden(value)) return 'Accès refusé pour cette action.'
+  return value instanceof Error ? value.message : 'Les informations Préparer / Jour J n’ont pas pu être chargées.'
+}
+
 function useActionCreateMutations({
   draft,
   actionId,
@@ -408,56 +493,24 @@ function useActionCreateMutations({
   sessionRef: SessionRef
 }) {
   const [busy, setBusy] = useState(false)
-  const [briefingBusy, setBriefingBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [briefingFeedback, setBriefingFeedback] = useState<BriefingFeedback | null>(null)
-  const [dayBriefing, setDayBriefing] = useState<MobileActionDay | null>(null)
-  const briefingContextRef = useRef({ ownerId, actionId })
-  const briefingGenerationRef = useRef(0)
-  const [briefingGeneration, setBriefingGeneration] = useState(0)
+  const briefing = useActionDayBriefing(ownerId, actionId, sessionRef, onSessionExpired)
   const [previousScope, setPreviousScope] = useState({ ownerId, actionId })
   if (previousScope.ownerId !== ownerId || previousScope.actionId !== actionId) {
     setPreviousScope({ ownerId, actionId })
-    setDayBriefing(null)
-    setBriefingBusy(false)
-    setBriefingFeedback(null)
     if (previousScope.ownerId !== ownerId) {
       setBusy(false)
       setMessage(null)
       setError(null)
     }
   }
-  useLayoutEffect(() => {
-    briefingContextRef.current = { ownerId, actionId }
-    briefingGenerationRef.current += 1
-  }, [actionId, ownerId])
-  const mutationsBlocked = !ownerId || !draftHydrated || draftReadError || busy || briefingBusy
-
-  function canMutate(sessionAtStart: SessionToken | null): boolean {
-    return isCurrentSession(sessionRef, sessionAtStart)
-  }
-
-  function canApplyBriefing(sessionAtStart: SessionToken | null, actionAtStart: string, generationAtStart: number): boolean {
-    return canMutate(sessionAtStart)
-      && briefingContextRef.current.ownerId === sessionAtStart?.ownerId
-      && briefingContextRef.current.actionId === actionAtStart
-      && briefingGenerationRef.current === generationAtStart
-  }
+  const mutationsBlocked = !ownerId || !draftHydrated || draftReadError || busy || briefing.briefingBusy
 
   function handleError(value: unknown) {
     if (isUnauthorized(value)) onSessionExpired()
     else if (isForbidden(value)) setError('Accès refusé pour cette action.')
     else setError(value instanceof Error ? value.message : 'La sauvegarde n’a pas abouti.')
-  }
-
-  function getBriefingError(value: unknown): string | null {
-    if (isUnauthorized(value)) {
-      onSessionExpired()
-      return null
-    }
-    if (isForbidden(value)) return 'Accès refusé pour cette action.'
-    return value instanceof Error ? value.message : 'Les informations Préparer / Jour J n’ont pas pu être chargées.'
   }
 
   async function saveDraft() {
@@ -469,13 +522,13 @@ function useActionCreateMutations({
     setBusy(true); setError(null); setMessage(null)
     try {
       const result = actionId ? await updateMobileAction(actionId, payload) : await createMobileAction(payload)
-      if (!canMutate(sessionAtStart)) return
+      if (!isCurrentSession(sessionRef, sessionAtStart)) return
       if (!actionId && 'id' in result) setActionId(result.id)
       setMessage('Brouillon enregistré sur le serveur. Vous pouvez reprendre plus tard.')
     } catch (value) {
-      if (canMutate(sessionAtStart)) handleError(value)
+      if (isCurrentSession(sessionRef, sessionAtStart)) handleError(value)
     } finally {
-      if (canMutate(sessionAtStart)) setBusy(false)
+      if (isCurrentSession(sessionRef, sessionAtStart)) setBusy(false)
     }
   }
 
@@ -488,18 +541,18 @@ function useActionCreateMutations({
     setBusy(true); setError(null); setMessage(null)
     try {
       const currentActionId = actionId ?? (await createMobileAction(payload)).id
-      if (!canMutate(sessionAtStart)) return
+      if (!isCurrentSession(sessionRef, sessionAtStart)) return
       if (!actionId) setActionId(currentActionId)
       if (actionId) await updateMobileAction(actionId, payload)
-      if (!canMutate(sessionAtStart)) return
+      if (!isCurrentSession(sessionRef, sessionAtStart)) return
       await publishMobileAction(currentActionId)
-      if (!canMutate(sessionAtStart)) return
+      if (!isCurrentSession(sessionRef, sessionAtStart)) return
       setPublished(true)
       setMessage('Publication confirmée par le serveur.')
     } catch (value) {
-      if (canMutate(sessionAtStart)) handleError(value)
+      if (isCurrentSession(sessionRef, sessionAtStart)) handleError(value)
     } finally {
-      if (canMutate(sessionAtStart)) setBusy(false)
+      if (isCurrentSession(sessionRef, sessionAtStart)) setBusy(false)
     }
   }
 
@@ -510,69 +563,28 @@ function useActionCreateMutations({
     setBusy(true); setError(null)
     try {
       await onStartAction(actionId, draft.title || draft.location || 'Action mobile')
-      if (canMutate(sessionAtStart)) setMessage('Suivi GPS démarré pour cette action. La même mission sera finalisée puis réconciliée.')
+      if (isCurrentSession(sessionRef, sessionAtStart)) setMessage('Suivi GPS démarré pour cette action. La même mission sera finalisée puis réconciliée.')
     } catch (value) {
-      if (canMutate(sessionAtStart)) handleError(value)
+      if (isCurrentSession(sessionRef, sessionAtStart)) handleError(value)
     } finally {
-      if (canMutate(sessionAtStart)) setBusy(false)
+      if (isCurrentSession(sessionRef, sessionAtStart)) setBusy(false)
     }
   }
 
-  async function loadDayBriefing() {
-    if (!ownerId || !actionId) return
-    const sessionAtStart = captureSession(sessionRef)
-    if (!sessionAtStart) return
-    const actionAtStart = actionId
-    const generationAtStart = briefingGenerationRef.current + 1
-    briefingGenerationRef.current = generationAtStart
-    setBriefingGeneration(generationAtStart)
-    setBriefingFeedback(null)
-    setBriefingBusy(true)
-    try {
-      const result = await loadMobileActionDay(actionAtStart)
-      if (canApplyBriefing(sessionAtStart, actionAtStart, generationAtStart)) {
-        setDayBriefing(result)
-        setBriefingFeedback({
-          ownerId: sessionAtStart.ownerId,
-          actionId: actionAtStart,
-          generation: generationAtStart,
-          message: 'Les informations Préparer / Jour J ont été chargées depuis le serveur.',
-          error: null,
-        })
-      }
-    } catch (value) {
-      if (canApplyBriefing(sessionAtStart, actionAtStart, generationAtStart)) {
-        setDayBriefing(null)
-        const briefingError = getBriefingError(value)
-        if (briefingError) {
-          setBriefingFeedback({ ownerId: sessionAtStart.ownerId, actionId: actionAtStart, generation: generationAtStart, message: null, error: briefingError })
-        }
-      }
-    } finally {
-      if (canMutate(sessionAtStart) && briefingGenerationRef.current === generationAtStart) setBriefingBusy(false)
-    }
-  }
-
-  const currentBriefingFeedback = briefingFeedback
-    && briefingFeedback.ownerId === ownerId
-    && briefingFeedback.actionId === actionId
-    && briefingFeedback.generation === briefingGeneration
-    ? briefingFeedback
-    : null
   return {
-    busy: busy || briefingBusy,
+    busy: busy || briefing.briefingBusy,
     message,
     error,
-    briefingMessage: currentBriefingFeedback?.message ?? null,
-    briefingError: currentBriefingFeedback?.error ?? null,
-    dayBriefing,
+    briefingMessage: briefing.briefingMessage,
+    briefingError: briefing.briefingError,
+    dayBriefing: briefing.dayBriefing,
     setError,
     setMessage,
     mutationsBlocked,
     saveDraft,
     publish,
     linkGps,
-    loadDayBriefing,
+    loadDayBriefing: briefing.loadDayBriefing,
   }
 }
 
