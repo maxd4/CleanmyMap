@@ -9,7 +9,7 @@ const ROOT = process.cwd();
 // cannot change it. AGENTS.md historically used 600 readable lines; its 640-line
 // allowance leaves room for formatting while the 35,000-character cap stays
 // just above the 34,517-character measured content that prompted this change.
-const RULES = [
+export const RULES = [
   { path: "AGENTS.md", maxLines: 640, maxNonWhitespaceChars: 35_000, required: true },
   { path: "documentation/sessions/project_context.md", maxLines: 180, maxNonWhitespaceChars: 4_000, required: true },
   { path: "documentation/sessions/history/latest-session.md", maxLines: 140, maxNonWhitespaceChars: 1_600, required: true },
@@ -40,8 +40,8 @@ export function evaluateContentBudget(content, rule) {
   return { ...measured, linesOk, textOk, ok: linesOk && textOk };
 }
 
-function checkRule(rule) {
-  const absolutePath = join(ROOT, rule.path);
+function checkRule(rule, root = ROOT) {
+  const absolutePath = join(root, rule.path);
   if (!existsSync(absolutePath)) {
     return {
       path: rule.path,
@@ -61,6 +61,10 @@ function checkRule(rule) {
     maxNonWhitespaceChars: rule.maxNonWhitespaceChars,
     message: measured.ok ? `ok (${limits})` : `over budget (${limits})`,
   };
+}
+
+export function checkContentBudgets(root = ROOT) {
+  return RULES.map((rule) => checkRule(rule, root));
 }
 
 function checkBootstrapScope() {
@@ -97,7 +101,7 @@ function checkBootstrapScope() {
 }
 
 function main() {
-  const results = RULES.map(checkRule);
+  const results = checkContentBudgets();
   const sessionMemoryPath = join(ROOT, "documentation", "sessions", "history", "latest-session.md");
   const sessionMemory = existsSync(sessionMemoryPath)
     ? sessionMemoryStatus(readFileSync(sessionMemoryPath, "utf8"))

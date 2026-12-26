@@ -72,13 +72,14 @@ Pour une tâche ordinaire, lire dans cet ordre :
   workspace concerné (`npm run test -w apps/web -- ...`).
 - Validation globale (`FULL`) : uniquement sur demande explicite ou préparation
   de déploiement Vercel (`documentation/development/TESTING.md`).
-- Clôture : `npm run session:close -- --done "..." --next "..." --risk "..."`.
+- Clôture locale ignorée : `npm run session:close -- --done "..." --next "..." --risk "..."` ; ajouter `--shared` uniquement pour un risque ou blocage transversal actif.
 
 ## Protocole de session
 
-1. Lire `AGENTS.md`, le `AGENTS.md` scoped applicable, `project_context.md` et
-   `latest-session.md`.
+1. Lire `AGENTS.md` et le `AGENTS.md` scoped applicable; utiliser bootstrap
+   (`HEAD`, `origin/main`, log court, status) comme contexte de reprise. Lire
+   `project_context.md` et `latest-session.md` seulement si utiles au périmètre.
 2. Identifier owners, contrats, callers, consommateurs et invariants concernés.
 3. Modifier le périmètre minimal et valider proportionnellement au risque.
-4. Mettre à jour `latest-session.md` à la clôture ; ne pas transformer ce
-   fichier semi-stable en journal de chantier.
+4. Écrire la note locale à la clôture; ne mettre à jour `latest-session.md`
+   qu'avec `--shared` pour un état transversal actif, jamais comme journal de lot.

@@ -1,10 +1,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import { gitExecutable } from "../ci/git-executable.mjs";
 import { PYTHON_MAINTENANCE_MINIMUM_VERSION, resolvePythonRuntime } from "../ci/python-executable.mjs";
-import { sessionMemoryStatus } from "./update-session-memory.mjs";
 
 const ROOT = process.cwd();
 const REQUIRED = [
@@ -20,35 +19,43 @@ function mustExist(relativePath) {
   }
 }
 
-for (const file of REQUIRED) {
-  mustExist(file);
+function git(args, root = ROOT) {
+  return execFileSync(gitExecutable(), args, { cwd: root, encoding: "utf8" }).trim();
 }
 
-const sessionMemoryPath = join(ROOT, "documentation", "sessions", "history", "latest-session.md");
-const sessionMemory = sessionMemoryStatus(readFileSync(sessionMemoryPath, "utf8"));
-if (!sessionMemory.valid) {
-  throw new Error(`Invalid session memory format: ${sessionMemory.errors.join("; ")}`);
+export function collectGitResumeContext(root = ROOT, runGit = git) {
+  const branch = runGit(["branch", "--show-current"], root);
+  if (branch !== "main") {
+    throw new Error(`MAIN_ONLY_MULTI_WRITER requires branch main; found ${branch || "detached HEAD"}.`);
+  }
+  return {
+    head: runGit(["rev-parse", "HEAD"], root),
+    originMain: runGit(["rev-parse", "origin/main"], root),
+    log: runGit(["log", "-5", "--oneline", "origin/main"], root),
+    status: runGit(["status", "--short", "--branch"], root),
+  };
 }
 
-const branch = execFileSync(gitExecutable(), ["branch", "--show-current"], { cwd: ROOT, encoding: "utf8" }).trim();
-if (branch !== "main") {
-  throw new Error(`MAIN_ONLY_MULTI_WRITER requires branch main; found ${branch || "detached HEAD"}.`);
+export function main() {
+  for (const file of REQUIRED) mustExist(file);
+  const context = collectGitResumeContext();
+  console.log("Session bootstrap ready.");
+  console.log("MODEL=MAIN-ONLY/MULTI-WRITER-COORDONNE");
+  console.log("BRANCH=main");
+  console.log(`HEAD=${context.head}`);
+  console.log(`ORIGIN_MAIN=${context.originMain}`);
+  console.log("RECENT_ORIGIN_MAIN:");
+  console.log(context.log || "(no commits)");
+  console.log("WORKTREE_STATUS:");
+  console.log(context.status || "(clean)");
+  try {
+    const python = resolvePythonRuntime({ root: ROOT, minimumVersion: PYTHON_MAINTENANCE_MINIMUM_VERSION });
+    console.log(`PYTHON_RUNTIME=AVAILABLE version=${python.version.join(".")} source=${python.source}`);
+  } catch (error) {
+    console.warn(`PYTHON_RUNTIME=UNAVAILABLE required=3.14+ (${error.message})`);
+  }
+  console.log("Files verified:");
+  for (const file of REQUIRED) console.log(`- ${file}`);
 }
 
-console.log("Session bootstrap ready.");
-console.log("MODEL=MAIN-ONLY/MULTI-WRITER-COORDONNE");
-console.log("BRANCH=main");
-console.log(`SESSION_MEMORY=VALID updated=${sessionMemory.date}`);
-try {
-  const python = resolvePythonRuntime({ root: ROOT, minimumVersion: PYTHON_MAINTENANCE_MINIMUM_VERSION });
-  console.log(`PYTHON_RUNTIME=AVAILABLE version=${python.version.join(".")} source=${python.source}`);
-} catch {
-  console.log("PYTHON_RUNTIME=UNAVAILABLE required=3.14+");
-}
-if (sessionMemory.stale) {
-  console.warn(`SESSION_MEMORY_STALE age_days=${sessionMemory.ageDays} threshold_days=14`);
-}
-console.log("Files verified:");
-for (const file of REQUIRED) {
-  console.log(`- ${file}`);
-}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

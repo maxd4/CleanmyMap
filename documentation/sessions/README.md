@@ -1,8 +1,8 @@
 # Sessions — index de mémoire pour Codex
 
-**Statut : CONTEXT / HISTORY, jamais CURRENT pour le comportement applicatif.** Les trois sources au démarrage sont [AGENTS.md](../../AGENTS.md), [project_context.md](./project_context.md) et [history/latest-session.md](./history/latest-session.md), en complément des `AGENTS.md` scoped nécessaires.
+**Statut : CONTEXT / HISTORY, jamais CURRENT pour le comportement applicatif.** Le bootstrap reprend d'abord l'état Git (`HEAD`, `origin/main`, log court et status). Les règles de [AGENTS.md](../../AGENTS.md), les `AGENTS.md` scoped et [project_context.md](./project_context.md) restent les sources de contrat; [history/latest-session.md](./history/latest-session.md) ne contient que les risques transverses actifs.
 
-Les scripts `scripts/dev/session-bootstrap.mjs`, `scripts/dev/context-budget-check.mjs` et `scripts/dev/update-session-memory.mjs` possèdent les contrôles de format, budget, stale et clôture. `npm run session:bootstrap` et `npm run session:budget` signalent une mémoire périmée ; ils ne prouvent pas que son contenu reste vrai. `npm run session:close` met à jour les entrées après une vraie session, sous réserve de préserver le travail des autres writers.
+Les scripts `scripts/dev/session-bootstrap.mjs`, `scripts/dev/context-budget-check.mjs` et `scripts/dev/update-session-memory.mjs` possèdent les contrôles de format, budget, stale et clôture. `npm run session:bootstrap` affiche l'état Git sans charger de contexte historique volumineux. `npm run session:budget` vérifie les limites et le format du résumé partagé. `npm run session:close` écrit par défaut une note bornée sous `.local/session-close/` (ignorée par Git); ajouter `--shared` pour modifier explicitement `history/latest-session.md`, que le générateur compacte automatiquement sous ses limites.
 
 ## Ressources disponibles
 
@@ -14,4 +14,4 @@ Les scripts `scripts/dev/session-bootstrap.mjs`, `scripts/dev/context-budget-che
 | `templates/` | REFERENCE | Templates existants et [schéma de rubrique](./templates/schema-rubrique.md) |
 | [handover-explorer-search-2026.md](./handover-explorer-search-2026.md) | HISTORY | Passation datée, non preuve du runtime actuel |
 
-Ne pas recréer les anciens fichiers de contexte, supports de soutenance ou assets absents simplement parce qu'un index historique les cite. Les pages de session ne remplacent ni les contrats métier ni les résultats des tests. À la clôture, utiliser le générateur de mémoire avec un résumé court, sans réécrire les historiques par lot.
+Ne pas recréer les anciens fichiers de contexte, supports de soutenance ou assets absents simplement parce qu'un index historique les cite. Les pages de session ne remplacent ni les contrats métier ni les résultats des tests. À la clôture, utiliser le générateur; réserver `--shared` aux blocages ou risques transverses encore actifs, sans historique de lots publiés ni statut CI volatil.

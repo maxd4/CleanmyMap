@@ -5,10 +5,9 @@
 flowchart LR
   A[AGENTS.md] --> C[Session bootstrap]
   B[documentation/sessions/project_context.md] --> C
-  D[documentation/sessions/history/latest-session.md] --> C
   C --> E[Execution session]
-  E --> F[Session close update]
-  F --> D
+  E --> F[Local ignored session note]
+  F -. explicit --shared .-> D[documentation/sessions/history/latest-session.md]
 ```
 
 ## Récupération progressive du contexte
@@ -98,9 +97,13 @@ Cette couche formalise la boucle de travail attendue pour les tâches non trivia
 - Architecture, stack, critical files, and validation commands.
 - Update when architecture or workflows change.
 
-3. `documentation/sessions/history/latest-session.md` (volatile session memory)
-- Recent done, in-progress, next, and risks.
-- Update at the end of each meaningful session.
+3. `documentation/sessions/history/latest-session.md` (shared cross-cutting state)
+- Only active blockers and risks that matter across sessions; Git is the primary
+  source for current branch, published commits and worktree state.
+- Update only when an explicitly shared summary is useful.
+4. `.local/session-close/latest-session.md` (ignored local session note)
+- Default destination for `npm run session:close`; bounded to 4 KiB and never
+  participates in Git publication.
 
 ### Format et fraîcheur de la mémoire volatile
 
@@ -124,17 +127,21 @@ Updated: YYYY-MM-DD
 - ...
 ```
 
-`npm run session:bootstrap` et `npm run session:budget` valident ce format et
-échouent si la structure est invalide. Une date de plus de 14 jours est
-signalée comme `STALE`, sans bloquer le démarrage ; elle ne devient à nouveau
-actuelle qu'après une mise à jour par `npm run session:close`. Les sections sont
-limitées à huit entrées et la date `Updated:` est écrite automatiquement par le
-générateur.
+`npm run session:bootstrap` prend comme contexte de reprise `HEAD`, `origin/main`,
+les cinq derniers commits publiés et `git status`, sans charger de mémoire
+volumineuse. `npm run session:budget` valide le format partagé et les budgets.
+Une date de plus de 14 jours est signalée comme `STALE`, sans bloquer le
+démarrage. `session:close` écrit par défaut une note locale ignorée; `--shared`
+demande explicitement la mise à jour du fichier partagé. Cette mise à jour
+déduplique et fait tourner les entrées pour respecter huit puces par section,
+140 lignes et 1 600 caractères hors espaces, même si l'entrée dépassait déjà
+les limites.
 
 ## Update cadence
 - `AGENTS.md`: monthly or by explicit process decision.
 - `documentation/sessions/project_context.md`: when runtime topology or conventions change.
-- `documentation/sessions/history/latest-session.md`: every session close.
+- `.local/session-close/latest-session.md`: every session close by default.
+- `documentation/sessions/history/latest-session.md`: only explicit `--shared`.
 
 ## Session protocol
 Start:
@@ -143,11 +150,16 @@ Start:
 3. Confirm scope and risks.
 
 Close:
-1. Run `npm run session:close -- --done "..." --next "..." --risk "..."`.
-2. Keep entries short and factual.
+1. Run `npm run session:close -- --done "..." --next "..." --risk "..."` for
+   a bounded local note, or add `--shared` when a cross-session fact must be
+   published.
+2. Keep shared entries short, active and factual.
 
 ## Anti-drift rules
 - Do not duplicate stable rules in `latest-session.md`.
 - Do not store volatile TODO lists in `AGENTS.md`.
 - Keep each section concise and deduplicated.
-- Keep `documentation/sessions/history/latest-session.md` below line budget (140 lines, 8 items/section).
+- Keep shared history to active cross-cutting blockers and risks; omit published
+  lot history and volatile CI status.
+- Keep `documentation/sessions/history/latest-session.md` within 140 lines,
+  eight items per section and 1,600 non-whitespace characters.

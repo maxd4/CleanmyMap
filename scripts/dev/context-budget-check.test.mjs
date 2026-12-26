@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { evaluateContentBudget, measureContent } from "./context-budget-check.mjs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { evaluateContentBudget, measureContent, RULES, checkContentBudgets } from "./context-budget-check.mjs";
 
 test("text volume is unchanged when the same instructions are rewrapped", () => {
   const wrapped = "one two\nthree four\nfive";
@@ -39,4 +42,34 @@ test("both limits include the exact text-volume boundary and handle CRLF", () =>
     textOk: true,
     ok: true,
   });
+});
+
+test("the three durable context files still fail their own size limits", () => {
+  const root = mkdtempSync(join(tmpdir(), "context-budget-"));
+  try {
+    const requiredRules = RULES.filter(({ path }) => [
+      "AGENTS.md",
+      "documentation/sessions/project_context.md",
+      "documentation/sessions/context/economie_token_prompt_template.md",
+    ].includes(path));
+    for (const target of requiredRules) {
+      for (const violation of ["text", "lines"]) {
+        for (const rule of requiredRules) {
+          const path = join(root, rule.path);
+          mkdirSync(join(path, ".."), { recursive: true });
+          writeFileSync(path, "ok\n");
+        }
+        const path = join(root, target.path);
+        const content = violation === "text"
+          ? `${"x".repeat(target.maxNonWhitespaceChars + 1)}\n`
+          : Array.from({ length: target.maxLines + 1 }, () => "x").join("\n");
+        writeFileSync(path, content);
+        const result = checkContentBudgets(root).find(({ path: checked }) => checked === target.path);
+        assert.equal(result.ok, false, `${target.path} unexpectedly passed its ${violation} limit`);
+        assert.equal(result[violation === "text" ? "textOk" : "linesOk"], false);
+      }
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

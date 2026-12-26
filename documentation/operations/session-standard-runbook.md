@@ -95,7 +95,8 @@ npm run session:close -- --done "<resume>" --next "<prochaine etape>" --risk "<r
 ```
 
 Critere de succes:
-- `documentation/sessions/history/latest-session.md` mis a jour proprement.
+- une note locale ignoree et bornee est mise a jour; ajouter `--shared` seulement
+  pour publier un blocage ou risque transversal encore actif.
 
 ## Regles de validation de lot
 
