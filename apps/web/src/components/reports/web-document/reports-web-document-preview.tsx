@@ -1,17 +1,15 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
-import { Eye } from "lucide-react";
+import type { RefObject } from "react";
 import { CmmButton } from "@/components/ui/cmm-button";
-import { ReportCover } from "./report-cover";
 import type { ReportModel } from "@/lib/reports/report-model/types";
 
 export type ReportsWebDocumentPreviewProps = {
   report: ReportModel;
   activeScopeLabel: string;
-  showPreview: boolean;
-  previewRef: RefObject<HTMLDivElement | null>;
-  onTogglePreview: () => void;
+  showPreview?: boolean;
+  previewRef?: RefObject<HTMLDivElement | null>;
+  onTogglePreview?: () => void;
   periodDisplayLabel: string;
   coverageRangeLabel: string;
   isTruncated: boolean;
@@ -34,9 +32,6 @@ function SummaryValue({ label, value }: { label: string; value: string }) {
 export function ReportsWebDocumentPreview({
   report,
   activeScopeLabel,
-  showPreview,
-  previewRef,
-  onTogglePreview,
   periodDisplayLabel,
   coverageRangeLabel,
   isTruncated,
@@ -44,48 +39,23 @@ export function ReportsWebDocumentPreview({
   isSelectionValid = true,
   modulesLabel,
   dataStatusLabel,
-  chapterCount,
 }: ReportsWebDocumentPreviewProps) {
-  useEffect(() => {
-    if (!showPreview) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth";
-      previewRef.current?.scrollIntoView({ behavior, block: "start" });
-    }, 0);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [previewRef, showPreview]);
-
   const actionCount = report.totals.actions;
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="cmm-text-caption font-semibold cmm-text-danger">Étape 2 · Vérification</p>
           <h3 id="reports-summary-title" className="mt-1 text-xl font-bold tracking-tight cmm-text-primary">
             Résumé du rapport
           </h3>
           <p className="mt-1 text-sm leading-5 cmm-text-secondary">
-            Vérifiez le périmètre et les données avant de générer le PDF.
+            Vérifiez la sélection et les données avant de choisir un export.
           </p>
         </div>
-        <CmmButton
-          onClick={onTogglePreview}
-          tone="secondary"
-          size="md"
-          ariaExpanded={showPreview}
-          ariaControls="reports-first-page-preview"
-          className="max-w-full"
-        >
-          <Eye size={16} aria-hidden="true" />
-          {showPreview
-            ? "Masquer l’aperçu de la première page"
-            : "Voir l’aperçu de la première page"}
+        <CmmButton asChild tone="secondary" size="md" className="max-w-full">
+          <a href="/reports/report-page-type-synthetic.v1.svg" target="_blank" rel="noopener noreferrer">
+            Voir la première page
+          </a>
         </CmmButton>
       </div>
 
@@ -105,30 +75,9 @@ export function ReportsWebDocumentPreview({
         <SummaryValue label="Modules inclus" value={modulesLabel} />
         <SummaryValue label="État des données" value={isSelectionValid && actionCount === 0 && !isTruncated && !hasPartialSources ? "Sélection vide" : dataStatusLabel} />
       </dl>
-
-      {showPreview ? (
-        <div
-          id="reports-first-page-preview"
-          ref={previewRef}
-          className="space-y-4 rounded-xl border border-red-100 bg-red-50/40 p-4"
-        >
-          <div>
-            <p className="text-xs font-semibold text-red-600">Aperçu</p>
-            <h4 className="mt-1 text-lg font-bold tracking-tight cmm-text-primary">
-              Première page du PDF
-            </h4>
-            <p className="mt-1 text-sm leading-6 cmm-text-secondary">
-              Aperçu partiel de la première page uniquement ; ce n&apos;est pas le PDF complet.
-            </p>
-          </div>
-          <ReportCover
-            id="synthese-executive"
-            report={report}
-            activeScopeLabel={activeScopeLabel}
-            chapterCount={chapterCount}
-          />
-        </div>
-      ) : null}
+      <p className="text-xs leading-5 cmm-text-secondary">
+        Exemple synthétique commun, sans données personnelles et sans génération par utilisateur. Il ne prédit pas le rendu du rapport.
+      </p>
     </div>
   );
 }

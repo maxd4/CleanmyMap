@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { TriangleAlert } from "lucide-react";
 import { CmmCard } from "@/components/ui/cmm-card";
-import { ReportsWebDocumentDelivery } from "@/components/reports/web-document/reports-web-document-delivery";
+import { ReportsWebDocumentExportControls } from "@/components/reports/web-document/reports-web-document-export-controls";
 import { ReportsWebDocumentPreparation } from "@/components/reports/web-document/reports-web-document-preparation";
 import { ReportsWebDocumentPreview } from "@/components/reports/web-document/reports-web-document-preview";
 import {
@@ -26,7 +26,6 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
   const aiExportFallbackFilename = aiExportRequest.input.type === "single_action"
     ? `cleanmymap-action-${aiExportRequest.input.actionId}-rapport-ia.md`
     : "cleanmymap-multi-action-rapport-ia.md";
-  const estimatedPageCount = Math.max(1, config.pdfData.chapters.length + 1);
   const {
     model,
     report,
@@ -59,7 +58,6 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
     selectedScopeValue,
     showPreview,
     setShowPreview,
-    historyWarning,
   } = config;
 
   return (
@@ -76,7 +74,7 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
         </div>
       ) : null}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
+      <div className="space-y-5">
         <ReportsWebDocumentPreparation
           period={period}
           onPeriodChange={setPeriod}
@@ -105,6 +103,12 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
           advancedFiltersOpen={advancedFiltersOpen}
           onAdvancedFiltersToggle={() => setAdvancedFiltersOpen((open) => !open)}
           singleAction={singleAction}
+          actionRegistrationsAvailability={config.actionRegistrationsAvailability}
+          reportSelection={config.selection}
+          onReportSelectionChange={config.setSelection}
+          departmentOptions={config.departmentOptions}
+          selectionCount={config.selectionCount}
+          selectionCountExact={config.selectionCountExact}
         />
 
         <section aria-labelledby="reports-summary-title" className="min-w-0">
@@ -125,19 +129,27 @@ export function ReportsWebDocument(props: ReportsWebDocumentProps) {
             chapterCount={config.pdfData.chapters.length}
           />
 
-          <ReportsWebDocumentDelivery
-            state={exportController.state}
-            message={exportController.message}
-            historyWarning={historyWarning}
-            dailyExportAvailability={exportController.dailyExportAvailability}
+          <ReportsWebDocumentExportControls
+            request={aiExportRequest}
+            fallbackFilename={aiExportFallbackFilename}
+            disabled={config.model.isLoading || config.model.hasError || !selectionValid || config.scopeNeedsNewSelection}
             reportRole={props.reportRole ?? "benevole"}
-            initialReportQuota={props.initialReportQuota ?? null}
-            onGenerate={exportController.handleGenerate}
-            aiExportRequest={aiExportRequest}
-            aiExportFallbackFilename={aiExportFallbackFilename}
-            isAiExportDisabled={config.model.isLoading || config.model.hasError || !selectionValid || config.scopeNeedsNewSelection}
             locale={locale}
-            estimatedPageCount={estimatedPageCount}
+            effectiveConfiguration={{
+              actionCount: selectionValid ? report.totals.actions : null,
+              scope: activeScopeLabel,
+              period: singleAction ? "Bilan d’une action" : reportPeriodLabel(period, false, period === "custom_range" || period === "custom_range_v2" ? customRange : undefined),
+              detailLevel: detailLevel === "concis" ? "Concis" : detailLevel === "exhaustif" ? "Exhaustif" : "Par défaut",
+              style: reportTheme === "scientific" ? "Scientifique" : "Impact",
+              includedParts: ["Synthèse obligatoire", ...config.pdfData.chapters.map((chapter) => chapter.title)],
+              omissions: [
+                ...dataAvailabilityNotices,
+                ...(!modules.dataAndCartography ? ["Données & cartographie décochées"] : []),
+                ...(!modules.transparencyAndMethods ? ["Transparence & méthodes décochées"] : []),
+                ...(!modules.rawData ? ["Données brutes décochées"] : []),
+                ...(!modules.detailedFiles ? ["Fichiers détaillés décochés"] : []),
+              ],
+            }}
           />
           </CmmCard>
         </section>

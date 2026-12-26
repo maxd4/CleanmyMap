@@ -27,7 +27,15 @@ export type AiMarkdownExportConfirmationProps = {
   tone?: "primary" | "secondary";
   className?: string;
   locale?: Locale;
-  estimatedPageCount?: number;
+  effectiveConfiguration?: {
+    actionCount: number | null;
+    scope: string;
+    period: string;
+    detailLevel: string;
+    style: string;
+    includedParts: string[];
+    omissions: string[];
+  };
   dailyQuota?: ReportDailyQuota | null;
   dailyQuotaRequired?: boolean;
   quotaUnavailable?: boolean;
@@ -70,7 +78,7 @@ export function AiMarkdownExportConfirmation({
   tone = "secondary",
   className,
   locale,
-  estimatedPageCount,
+  effectiveConfiguration,
   dailyQuota = null,
   dailyQuotaRequired = false,
   quotaUnavailable = false,
@@ -209,12 +217,34 @@ export function AiMarkdownExportConfirmation({
       )}
     >
       <section className="space-y-3">
-        <h3 id={`${popoverId}-title`} className="text-base font-semibold">{isFrench ? "Générer les consignes IA" : "Generate AI instructions"}</h3>
+        <h3 id={`${popoverId}-title`} className="text-base font-semibold">{isFrench ? "Confirmer l’export Markdown" : "Confirm Markdown export"}</h3>
         <p className="cmm-text-body cmm-text-primary">
           {isFrench
-          ? "Cette action exporte uniquement le fichier Markdown. Aucun modèle d’IA n’est appelé."
-            : "This action exports only the Markdown file. No AI model is called."}
+          ? "Cette action télécharge uniquement un fichier Markdown. CleanMyMap n’appelle aucun modèle d’IA."
+            : "This action downloads a Markdown file only. CleanMyMap does not call an AI model."}
         </p>
+        {effectiveConfiguration ? <section aria-labelledby={`${popoverId}-configuration-title`} className="space-y-2 rounded-xl border border-slate-200 p-3 text-sm">
+          <h4 id={`${popoverId}-configuration-title`} className="font-semibold">{isFrench ? "Configuration effective" : "Effective configuration"}</h4>
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
+            <dt>Actions</dt><dd className="font-medium">{effectiveConfiguration.actionCount === null ? (isFrench ? "indisponible" : "unavailable") : effectiveConfiguration.actionCount}</dd>
+            <dt>{isFrench ? "Périmètre" : "Scope"}</dt><dd className="font-medium">{effectiveConfiguration.scope}</dd>
+            <dt>{isFrench ? "Période" : "Period"}</dt><dd className="font-medium">{effectiveConfiguration.period}</dd>
+            <dt>{isFrench ? "Détail" : "Detail"}</dt><dd className="font-medium">{effectiveConfiguration.detailLevel}</dd>
+            <dt>{isFrench ? "Présentation" : "Presentation"}</dt><dd className="font-medium">{effectiveConfiguration.style}</dd>
+          </dl>
+          <div>
+            <p className="font-medium">{isFrench ? "Parties incluses" : "Included parts"}</p>
+            {effectiveConfiguration.includedParts.length > 0
+              ? <ul className="list-inside list-disc">{effectiveConfiguration.includedParts.map((part) => <li key={part}>{part}</li>)}</ul>
+              : <p>{isFrench ? "Synthèse obligatoire" : "Required summary"}</p>}
+          </div>
+          <div>
+            <p className="font-medium">Omissions</p>
+            {effectiveConfiguration.omissions.length > 0
+              ? <ul className="list-inside list-disc">{effectiveConfiguration.omissions.map((omission) => <li key={omission}>{omission}</li>)}</ul>
+              : <p>{isFrench ? "Aucune omission connue à ce stade; le serveur revérifie les données et explique toute partie vide." : "No known omissions at this stage; the server rechecks data and explains any empty part."}</p>}
+          </div>
+        </section> : null}
         <aside aria-labelledby={`${popoverId}-footprint-title`} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
           <h4 id={`${popoverId}-footprint-title`} className="font-semibold text-slate-950">
             {isFrench ? "Empreinte environnementale de la production du rapport" : "Environmental footprint of report production"}
@@ -261,12 +291,8 @@ export function AiMarkdownExportConfirmation({
           </CmmButton>
           <p className="text-xs text-slate-600">{isFrench ? `Source des scénarios : registre scientifique CleanMyMap, version ${productionFootprint.version}; facteurs ${productionFootprint.externalPdf.inferenceEnergy.scenarios.map((scenario) => scenario.version).join(", ")}.` : `Scenario source: CleanMyMap scientific registry, version ${productionFootprint.version}; factors ${productionFootprint.externalPdf.inferenceEnergy.scenarios.map((scenario) => scenario.version).join(", ")}.`}</p>
         </aside>
-        {estimatedPageCount !== undefined ? (
-          <>
-            <ReportsExportConfirmationDetails
+        <ReportsExportConfirmationDetails
               locale={currentLocale}
-              estimatedPageCount={estimatedPageCount}
-              isMarkdown
               quotaSummary={isFrench
                 ? `${effectiveQuotaRequired
                   ? `${effectiveQuotaUnavailable ? "indisponible" : effectiveDailyQuota?.remaining ?? "…"} sur ${effectiveDailyQuota?.limit ?? REPORT_PRIVILEGED_EXPORT_DAILY_LIMIT} exports Markdown restants par personne et par jour civil (${REPORT_EXPORT_TIME_ZONE}); `
@@ -274,10 +300,8 @@ export function AiMarkdownExportConfirmation({
                 : `${effectiveQuotaRequired
                   ? `${effectiveQuotaUnavailable ? "unavailable" : effectiveDailyQuota?.remaining ?? "…"} of ${effectiveDailyQuota?.limit ?? REPORT_PRIVILEGED_EXPORT_DAILY_LIMIT} Markdown exports remaining per person and ${REPORT_EXPORT_TIME_ZONE} calendar day; `
                   : "no daily Markdown quota; "}server limit of ${REPORT_API_RATE_LIMIT.limit} requests per ${REPORT_API_RATE_LIMIT.windowSeconds} seconds.`}
-            />
-            {quotaLookupPending ? <p className="text-sm text-slate-600" role="status">{isFrench ? "Lecture du quota…" : "Loading quota…"}</p> : null}
-          </>
-        ) : null}
+        />
+        {quotaLookupPending ? <p className="text-sm text-slate-600" role="status">{isFrench ? "Lecture du quota…" : "Loading quota…"}</p> : null}
         {state === "pending" ? <p className="text-sm" role="status" aria-live="polite">{isFrench ? "Préparation du téléchargement…" : "Preparing the download…"}</p> : null}
         {state === "success" ? <p className="text-sm text-green-800" role="status" aria-live="polite">{isFrench ? "Fichier prêt." : "File ready."}</p> : null}
         {deliveryNotice ? <p className="text-sm text-slate-700" role="status">{deliveryNotice}</p> : null}
@@ -292,9 +316,14 @@ export function AiMarkdownExportConfirmation({
             {isFrench ? "Retour" : "Back"}
           </CmmButton>
           <CmmButton onClick={() => void confirmDownload()} disabled={state === "pending" || state === "success" || quotaLookupPending || (effectiveQuotaRequired && (!effectiveDailyQuota || effectiveDailyQuota.remaining <= 0 || effectiveQuotaUnavailable))} loading={state === "pending"} tone="primary" variant="pill" className="min-h-11">
-            {isFrench ? "Générer" : "Generate"}
+            {isFrench ? "Générer le fichier Markdown" : "Generate the Markdown file"}
           </CmmButton>
         </div>
+        <p className="text-xs leading-5 text-slate-600">
+          {isFrench
+            ? "La pagination éventuelle n’est pas estimée : elle dépendra de la composition finale et du service externe. Aucun ZIP ni document joint n’est produit ici."
+            : "Any page count is not estimated: it depends on the final composition and external service. No ZIP or attachment is produced here."}
+        </p>
       </section>
     </CmmPopover>
   );

@@ -4,6 +4,7 @@ import type { ReportAdvancedFilters } from "./report-advanced-filters";
 import type { ReportGenerationPeriodSelection } from "./generation-period";
 import type { ReportScopeKind } from "./scope";
 import type { DetailLevelId, ModuleState } from "./report-pdf-data";
+import type { ReportSelection } from "./report-selection";
 
 type ReportGenerationRequestOptions = {
   detailLevel: DetailLevelId;
@@ -21,6 +22,7 @@ type MultiActionReportGenerationRequest = ReportGenerationRequestOptions & {
     period: ReportGenerationPeriodSelection;
     scope: { kind: ReportScopeKind; value?: string | null };
     filters?: ReportAdvancedFilters;
+    selection?: ReportSelection;
   };
 };
 

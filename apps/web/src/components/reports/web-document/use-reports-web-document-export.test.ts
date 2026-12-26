@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { REPORT_ADVANCED_FILTER_DEFAULTS } from "@/lib/reports/report-advanced-filters";
+import { DEFAULT_REPORT_SELECTION } from "@/lib/reports/report-selection";
 import { buildGenerationRequest } from "./use-reports-web-document-export";
 
 const baseConfig = {
@@ -20,6 +21,7 @@ describe("buildGenerationRequest", () => {
         period: { id: "custom_range", from: "2026-01-01", to: "2026-02-01" },
         scope: { kind: "arrondissement", value: "75011" },
         filters: REPORT_ADVANCED_FILTER_DEFAULTS,
+        selection: DEFAULT_REPORT_SELECTION,
       },
       detailLevel: "default",
       modules: baseConfig.modules,

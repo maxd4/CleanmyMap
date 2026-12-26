@@ -8,6 +8,7 @@ import {
 import type { ActionDataContract } from "@/lib/actions/contracts/contract-model";
 import type { ActionListItem, ActionMapItem } from "@/lib/actions/types";
 import type { ReportModel } from "@/lib/reports/report-model/types";
+import type { ReportSelection } from "@/lib/reports/report-selection";
 
 const mocks = vi.hoisted(() => ({
   loadReportsGenerationData: vi.fn<typeof import("@/lib/reports/page-data").loadReportsGenerationData>(),
@@ -278,6 +279,31 @@ describe("multi-action report server resolver", () => {
       filters,
       provenance: { actionCount: 1 },
     });
+  });
+
+  it("combines the explicit organizer and department selection on the server and records it in the snapshot", async () => {
+    mocks.loadReportsGenerationData.mockResolvedValueOnce(sourceData([
+      makeContract("association-paris", { departmentCode: "75", departmentName: "Paris", organizerType: "association" }),
+      makeContract("company-paris", { departmentCode: "75", departmentName: "Paris", organizerType: "company" }),
+      makeContract("association-guadeloupe", { departmentCode: "971", departmentName: "Guadeloupe", organizerType: "association" }),
+    ]));
+    const selection: ReportSelection = {
+      version: "report-selection-v1" as const,
+      who: { confirmedRegistrationsOnly: false, organizerTypes: ["association"] },
+      where: { departmentCodes: ["75"] },
+    };
+
+    const result = await buildMultiActionReportGenerationInput({
+      request: { type: "multi_action", period: { id: "all_time_v2" }, scope: { kind: "global" }, selection },
+      detailLevel: "default",
+      modules,
+      now,
+    });
+
+    expect(result.payload.snapshotMetadata).toMatchObject({ selection, provenance: { actionCount: 1 } });
+    expect(mocks.computeReportModel).toHaveBeenCalledWith(expect.objectContaining({
+      contracts: [expect.objectContaining({ id: "association-paris" })],
+    }));
   });
 
   it("rejects unknown association names instead of treating them as membership", async () => {

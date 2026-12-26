@@ -8,6 +8,7 @@ import type { ReportScopeKind } from "./scope";
 import type { ReportPdfTheme } from "@/lib/pdf-export/report-pdf-theme";
 import type { ReportGenerationSnapshotRecord } from "./report-generation-history-store";
 import { isReportModuleState } from "./report-generation-snapshot";
+import { DEFAULT_REPORT_SELECTION, reportSelectionSchema, type ReportSelection } from "./report-selection";
 
 type ReportGenerationResumeScopeKind = ReportScopeKind | "single_action";
 
@@ -27,6 +28,7 @@ export type ReportGenerationResumeConfig = {
   detailLevel: DetailLevelId | null;
   modules: ModuleState | null;
   filters: ReportAdvancedFilters | null;
+  selection: ReportSelection;
   theme: ReportPdfTheme | null;
   unknownParameters: string[];
 };
@@ -120,6 +122,9 @@ function resolveResumeMetadata(record: ReportGenerationSnapshotRecord) {
         ? record.modules
         : null,
     filters: metadata?.filters ?? null,
+    selection: reportSelectionSchema.safeParse(metadata?.selection).success
+      ? reportSelectionSchema.parse(metadata?.selection)
+      : DEFAULT_REPORT_SELECTION,
     theme: isTheme(record.theme) ? record.theme : null,
   };
 }

@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   rateLimit: vi.fn(),
   resolve: vi.fn(),
   quota: vi.fn(),
+  release: vi.fn(),
+  role: vi.fn(),
   persistence: vi.fn(),
   audit: vi.fn(),
   markdown: vi.fn(),
@@ -24,7 +26,8 @@ vi.mock("../generations/route.input", async (importOriginal) => {
 });
 vi.mock("@/lib/reports/report-export-quota", () => ({
   reserveReportExportSlot: mocks.quota,
-  resolveReportExportRole: async () => "benevole",
+  releaseReportExportSlot: mocks.release,
+  resolveReportExportRole: mocks.role,
 }));
 vi.mock("@/lib/reports/ai-markdown-export", () => ({
   buildAiMarkdownExport: mocks.markdown,
@@ -78,6 +81,8 @@ describe("POST /api/reports/ai-export", () => {
     mocks.auth.mockResolvedValue({ ok: true, userId: "reader" });
     mocks.rateLimit.mockResolvedValue({ allowed: true, retryAfter: 0 });
     mocks.resolve.mockImplementation(async () => ({ input: resolvedInput() }));
+    mocks.role.mockResolvedValue("benevole");
+    mocks.release.mockResolvedValue(undefined);
   });
 
   it("returns one private Markdown attachment from the canonical resolved report", async () => {
@@ -170,5 +175,38 @@ describe("POST /api/reports/ai-export", () => {
     expect(limited.status).toBe(429);
     expect(limited.headers.get("cache-control")).toBe("private, no-store");
     expect(mocks.resolve).not.toHaveBeenCalled();
+  });
+
+  it.each(["admin", "max"] as const)("reserves an independent 10-export Markdown slot for %s", async (role) => {
+    mocks.role.mockResolvedValueOnce(role);
+    mocks.quota.mockResolvedValueOnce({
+      allowed: true,
+      quotaDay: "2026-09-15",
+      remaining: 9,
+      reservationId: "reservation-1",
+      format: "markdown",
+    });
+    const response = await POST(request(validBody));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("X-Report-Daily-Limit")).toBe("10");
+    expect(response.headers.get("X-Report-Daily-Remaining")).toBe("9");
+    expect(mocks.quota).toHaveBeenCalledWith("reader", "markdown", 10);
+  });
+
+  it("releases a Markdown reservation when export construction fails", async () => {
+    const reservation = {
+      allowed: true as const,
+      quotaDay: "2026-09-15",
+      remaining: 9,
+      reservationId: "reservation-refund",
+      format: "markdown" as const,
+    };
+    mocks.role.mockResolvedValueOnce("admin");
+    mocks.quota.mockResolvedValueOnce(reservation);
+    mocks.markdown.mockImplementationOnce(() => { throw new Error("builder failed"); });
+
+    const response = await POST(request(validBody));
+    expect(response.status).toBe(500);
+    expect(mocks.release).toHaveBeenCalledWith({ userId: "reader", reservation });
   });
 });

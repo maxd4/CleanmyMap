@@ -6,6 +6,7 @@ import {
   REPORT_ADVANCED_FILTERS_VERSION,
   type ReportAdvancedFilters,
 } from "@/lib/reports/report-advanced-filters";
+import type { ReportSelection } from "@/lib/reports/report-selection";
 
 export const REPORT_SNAPSHOT_SCHEMA_VERSION = 2 as const;
 export const REPORT_TEMPLATE_VERSION = "reports-template-v1" as const;
@@ -64,6 +65,7 @@ export type ReportGenerationSnapshotMetadata = {
   advancedFiltersVersion?: string;
   /** The exact advanced selection applied to the canonical action corpus. */
   filters?: ReportAdvancedFilters;
+  selection?: ReportSelection;
   generatedAt: string;
   period: {
     id: PeriodId;
@@ -104,6 +106,7 @@ export function buildReportGenerationSnapshotMetadata(params: {
   provenance: ReportGenerationSnapshotProvenance;
   methodology: ReportGenerationSnapshotMetadata["methodology"];
   filters: ReportAdvancedFilters;
+  selection?: ReportSelection;
   dataAvailability: ReportDataAvailability & {
     communityEventsAvailability: NonNullable<ReportDataAvailability["communityEventsAvailability"]>;
     sourceHealth: NonNullable<ReportDataAvailability["sourceHealth"]>;
@@ -119,6 +122,7 @@ export function buildReportGenerationSnapshotMetadata(params: {
     filtersVersion: REPORT_GENERATION_FILTERS_VERSION,
     advancedFiltersVersion: REPORT_ADVANCED_FILTERS_VERSION,
     filters: params.filters,
+    ...(params.selection ? { selection: params.selection } : {}),
     generatedAt: params.generatedAt,
     period: params.period,
     scope: params.scope,

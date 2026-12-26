@@ -11,13 +11,13 @@ import {
   type ReportsWebDocumentProps,
 } from "../reports-web-document";
 import { REPORT_ADVANCED_FILTER_DEFAULTS } from "./reports-web-document.shared";
+import { DEFAULT_REPORT_SELECTION } from "@/lib/reports/report-selection";
 import { collectDomElements } from "./__tests__/reports-web-document.test-support";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 type SelectProps = { value?: string; disabled?: boolean; onChange: (event: { target: { value: string } }) => void };
 type CheckboxProps = { type?: string; onChange: () => void };
-type ButtonProps = { [key: string]: unknown; onClick: () => void };
 type PdfExportData = {
   title?: string;
   summary?: string;
@@ -97,6 +97,10 @@ const preparationProps: ReportsWebDocumentPreparationProps = {
   selectedScopeValue: "global",
   scopeOptions,
   onScopeChange: vi.fn(),
+  reportSelection: DEFAULT_REPORT_SELECTION,
+  onReportSelectionChange: vi.fn(),
+  actionRegistrationsAvailability: "available",
+  departmentOptions: [{ code: "75", name: "Paris", count: 2 }],
   modules: {
     dataAndCartography: true,
     transparencyAndMethods: true,
@@ -206,8 +210,8 @@ describe("ReportsWebDocumentPreparation", () => {
         propsOf<SelectProps>(renderer.root.findByProps({ id: "reports-web-document-period" })).onChange({ target: { value: "custom_range" } });
         propsOf<SelectProps>(renderer.root.findByProps({ id: "reports-web-document-detail-level" })).onChange({ target: { value: "exhaustif" } });
         propsOf<SelectProps>(renderer.root.findByProps({ id: "reports-web-document-theme" })).onChange({ target: { value: "scientific" } });
-        propsOf<SelectProps>(renderer.root.findByProps({ id: "reports-web-document-scope" })).onChange({ target: { value: "association:association-1" } });
-        renderer.root.findAllByType("input").map((input) => propsOf<CheckboxProps>(input)).find((input) => input.type === "checkbox")?.onChange();
+        propsOf<SelectProps>(renderer.root.findByProps({ id: "reports-who-association" })).onChange({ target: { value: "association:association-1" } });
+        propsOf<CheckboxProps>(renderer.root.findByProps({ id: "reports-web-document-module-dataAndCartography" })).onChange();
       });
 
       expect(props.onPeriodChange).toHaveBeenCalledWith("custom_range");
@@ -233,7 +237,7 @@ describe("ReportsWebDocumentPreparation", () => {
     const elements = preparationElements(props);
     const selects = elements.filter((element) => element.type === "select");
     const moduleInputs = elements.filter(
-      (element) => element.type === "input" && element.props.type === "checkbox",
+      (element) => element.type === "input" && element.props.type === "checkbox" && String(element.props.id ?? "").startsWith("reports-web-document-module-"),
     );
 
     const selectById = (id: string) =>
@@ -242,14 +246,14 @@ describe("ReportsWebDocumentPreparation", () => {
     selectById("reports-web-document-period")?.props.onChange?.({ target: { value: "current_year" } });
     selectById("reports-web-document-detail-level")?.props.onChange?.({ target: { value: "exhaustif" } });
     selectById("reports-web-document-theme")?.props.onChange?.({ target: { value: "scientific" } });
-    selectById("reports-web-document-scope")?.props.onChange?.({ target: { value: "account:account-1" } });
+    selectById("reports-who-association")?.props.onChange?.({ target: { value: "association:association-1" } });
     moduleInputs.forEach((input) => input.props.onChange?.());
 
     expect(props.onPeriodChange).toHaveBeenCalledWith("current_year");
     expect(props.onDetailLevelChange).toHaveBeenCalledWith("exhaustif");
     expect(props.onThemeChange).toHaveBeenCalledWith("scientific");
-    expect(props.onScopeChange).toHaveBeenCalledWith("account:account-1");
-    expect(selects).toHaveLength(4);
+    expect(props.onScopeChange).toHaveBeenCalledWith("association:association-1");
+    expect(selects).toHaveLength(5);
     expect(props.onModuleToggle).toHaveBeenCalledTimes(4);
     expect(props.onModuleToggle.mock.calls.map(([key]) => key)).toEqual([
       "dataAndCartography",
@@ -327,7 +331,9 @@ describe("ReportsWebDocumentPreparation", () => {
     expect(markup).toContain("Configuration");
     expect(markup).not.toContain("plafonné à");
     expect(markup).not.toContain("1000 actions approuvées");
-    expect(markup).toContain("Périmètre du rapport");
+    expect(markup).toContain("Qui ?");
+    expect(markup).toContain("Où ?");
+    expect(markup).toContain("Quoi ? · Contenu et indicateurs");
     expect(markup).toContain("Niveau de détail");
     expect(markup).toContain("Composition de référence");
     const detailSelect = preparationElements().find(
@@ -346,13 +352,13 @@ describe("ReportsWebDocumentPreparation", () => {
     expect(markup).toContain("Modules optionnels");
     expect(markup).toContain('for="reports-web-document-period"');
     expect(markup).toContain('id="reports-web-document-period"');
-    expect(markup).toContain('for="reports-web-document-scope"');
-    expect(markup).toContain('id="reports-web-document-scope"');
+    expect(markup).toContain('for="reports-who-association"');
+    expect(markup).toContain('id="reports-who-association"');
     expect(markup).toContain("Thème PDF");
     expect(markup).toContain("Habillage éditorial et institutionnel");
     expect(markup).toContain('id="reports-web-document-theme-description"');
     expect(markup).toContain('id="reports-web-document-module-dataAndCartography"');
-    expect(markup).toContain("Étape 1");
+    expect(markup).not.toContain("Étape 1");
   });
 
   it("keeps advanced filters closed until explicitly opened", () => {
@@ -378,7 +384,7 @@ describe("ReportsWebDocumentPreparation", () => {
     expect(markup).toContain("Action terrain canonique");
     expect(markup).toContain("Action sélectionnée · résolution serveur à la génération");
     expect(markup).not.toContain("action-1");
-    expect(elements.filter((element) => element.type === "select")).toHaveLength(2);
+    expect(elements.filter((element) => element.type === "select")).toHaveLength(3);
     expect(elements.filter((element) => element.type === "input" && element.props.type === "checkbox")).toHaveLength(4);
   });
 
@@ -479,6 +485,7 @@ describe("ReportsWebDocumentPreparation", () => {
         type: "multi_action",
         period: { id: "first_half_year_v2" },
         scope: { kind: "global", value: null },
+        selection: DEFAULT_REPORT_SELECTION,
         filters: {
           dataQuality: "all",
           qualityGradeAtLeast: "any",

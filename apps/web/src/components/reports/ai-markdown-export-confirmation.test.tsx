@@ -9,6 +9,10 @@ import type { Locale } from "@/lib/ui/preferences";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+vi.mock("next/image", () => ({
+  default: () => null,
+}));
+
 const request = {
   input: { type: "single_action" as const, actionId: "00000000-0000-4000-8000-000000000001" },
   detailLevel: "default" as const,
@@ -30,6 +34,16 @@ function mount(requestValue: ReportGenerationRequest = request, locale?: Locale)
         triggerLabel="Exporter les données"
         fallbackFilename="cleanmymap-action-00000000-0000-4000-8000-000000000001-rapport-ia.md"
         locale={locale}
+        dailyQuotaRequired={false}
+        effectiveConfiguration={{
+          actionCount: 2,
+          scope: "Mes actions",
+          period: "6 mois (01/01/2026–30/06/2026)",
+          detailLevel: "Par défaut",
+          style: "Noir et blanc, sobre",
+          includedParts: ["Collecte et déchets"],
+          omissions: ["Cartographie décochée"],
+        }}
       />,
     );
   });
@@ -86,7 +100,13 @@ describe("AiMarkdownExportConfirmation", () => {
     const { trigger } = mount();
     act(() => trigger.click());
     const panel = document.querySelector<HTMLElement>('[role="dialog"]');
-    expect(panel?.textContent).toContain("Cette action exporte uniquement le fichier Markdown. Aucun modèle d’IA n’est appelé.");
+    expect(panel?.textContent).toContain("Cette action télécharge uniquement un fichier Markdown. CleanMyMap n’appelle aucun modèle d’IA.");
+    expect(panel?.textContent).toContain("Configuration effective");
+    expect(panel?.textContent).toContain("2");
+    expect(panel?.textContent).toContain("Mes actions");
+    expect(panel?.textContent).toContain("Collecte et déchets");
+    expect(panel?.textContent).toContain("Cartographie décochée");
+    expect(panel?.textContent).toContain("pagination éventuelle n’est pas estimée");
     expect(panel?.className).toContain("calc(100vw-1rem)");
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -121,7 +141,7 @@ describe("AiMarkdownExportConfirmation", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { clicked.push(this); });
     const { trigger } = mount();
     act(() => trigger.click());
-    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer");
+      const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer le fichier Markdown");
     await act(async () => { confirm?.click(); await Promise.resolve(); });
 
     expect(fetchMock).toHaveBeenCalledWith("/api/reports/ai-export", expect.objectContaining({ method: "POST" }));
@@ -133,12 +153,27 @@ describe("AiMarkdownExportConfirmation", () => {
     expect(document.querySelector('[role="status"]')?.textContent).toBe("Fichier prêt.");
   });
 
+  it("keeps a desktop download link when the browser blocks opening a tab", async () => {
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("# Brief", {
+      headers: { "Content-Disposition": 'attachment; filename="cleanmymap-report.md"' },
+    })));
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:report");
+    vi.spyOn(window, "open").mockReturnValue(null);
+    const { trigger } = mount();
+    act(() => trigger.click());
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer le fichier Markdown");
+    await act(async () => { confirm?.click(); await Promise.resolve(); });
+    expect(document.querySelector<HTMLAnchorElement>('a[download="cleanmymap-report.md"]')).not.toBeNull();
+    expect([...document.querySelectorAll('[role="status"]')].some((status) => status.textContent?.includes("bloqué le nouvel onglet"))).toBe(true);
+  });
+
   it("shows an independent pending state while the Markdown response is being prepared", async () => {
     let resolveResponse!: (response: Response) => void;
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => { resolveResponse = resolve; })));
     const { trigger } = mount();
     act(() => trigger.click());
-    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer");
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer le fichier Markdown");
     act(() => confirm?.click());
     expect(document.querySelector('[role="status"]')?.textContent).toBe("Préparation du téléchargement…");
     expect(confirm?.disabled).toBe(true);
@@ -153,7 +188,7 @@ describe("AiMarkdownExportConfirmation", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click");
     const { trigger } = mount();
     act(() => trigger.click());
-    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer");
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer le fichier Markdown");
     await act(async () => { confirm?.click(); await Promise.resolve(); });
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("Erreur réseau");
     expect(click).not.toHaveBeenCalled();
@@ -163,7 +198,7 @@ describe("AiMarkdownExportConfirmation", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status })));
     const { trigger } = mount();
     act(() => trigger.click());
-    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer");
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer le fichier Markdown");
     await act(async () => { confirm?.click(); await Promise.resolve(); });
     expect(document.querySelector('[role="alert"]')?.textContent).toContain(message);
   });
@@ -178,7 +213,7 @@ describe("AiMarkdownExportConfirmation", () => {
     };
     const { trigger } = mount(organizationRequest);
     act(() => trigger.click());
-    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer");
+    const confirm = [...document.querySelectorAll("button")].find((button) => button.textContent === "Générer le fichier Markdown");
     await act(async () => { confirm?.click(); await Promise.resolve(); });
     expect(click).toHaveBeenCalledOnce();
     expect(document.querySelector('[role="status"]')?.textContent).toBe("Fichier prêt.");

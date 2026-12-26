@@ -9,6 +9,7 @@ import { loadLandingSummary } from "@/lib/accueil/data";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { loadActionMediaReportReadiness } from "@/lib/actions/action-media/action-media-report";
 import { loadConfirmedReportActionIds } from "@/lib/reports/report-action-participation";
+import { loadConfirmedReportRegistrationActionIds } from "@/lib/reports/report-action-registration";
 export { toReportsExportRow } from "./page-data-export";
 
 export type ReportsSummaryKpi = {
@@ -119,6 +120,15 @@ export async function loadReportsGenerationData(readerUserId?: string) {
         })],
       })).catch(() => ({ availability: "unavailable" as const, actionIds: [] as string[] }))
     : { availability: "unavailable" as const, actionIds: [] as string[] };
+  const actionRegistrations = readerUserId
+    ? await Promise.resolve().then(async () => ({
+        availability: "available" as const,
+        actionIds: [...await loadConfirmedReportRegistrationActionIds(getSupabaseServerClient(true), {
+          userId: readerUserId,
+          eligibleActionIds: contractsResult.items.map((contract) => contract.id),
+        })],
+      })).catch(() => ({ availability: "unavailable" as const, actionIds: [] as string[] }))
+    : { availability: "unavailable" as const, actionIds: [] as string[] };
   const actionCorpusAvailability = !contractsResult.isTruncated && !contractsResult.sourceHealth.partial && !contractsResult.sourceHealth.failedSources.includes("actions")
     ? "available" as const
     : "unavailable" as const;
@@ -132,6 +142,7 @@ export async function loadReportsGenerationData(readerUserId?: string) {
     actionMediaReadyCountByActionId: Object.fromEntries(actionMediaReadiness.readyCountByActionId),
     actionMediaAvailability: actionMediaReadiness.availability,
     actionParticipation,
+    actionRegistrations,
     actionCorpusAvailability,
   };
 }

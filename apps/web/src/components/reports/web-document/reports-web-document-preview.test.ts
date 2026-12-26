@@ -1,19 +1,11 @@
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   ReportsWebDocumentPreview,
   type ReportsWebDocumentPreviewProps,
 } from "./reports-web-document-preview";
 import type { ReportModel } from "@/lib/reports/report-model/types";
-
-const mocks = vi.hoisted(() => ({
-  reportCover: vi.fn(() => null),
-}));
-
-vi.mock("./report-cover", () => ({
-  ReportCover: mocks.reportCover,
-}));
 
 const report = {
   generatedAt: "23/08/2026",
@@ -43,11 +35,7 @@ function createProps(
 }
 
 describe("ReportsWebDocumentPreview", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("keeps the preview closed/openable and preserves the visible labels", () => {
+  it("links to the shared synthetic page type without presenting it as the future report", () => {
     const closedMarkup = renderToStaticMarkup(
       React.createElement(
         ReportsWebDocumentPreview,
@@ -55,7 +43,8 @@ describe("ReportsWebDocumentPreview", () => {
       ),
     );
 
-    expect(closedMarkup).toContain("Voir l’aperçu de la première page");
+    expect(closedMarkup).toContain("Voir la première page");
+    expect(closedMarkup).toContain('href="/reports/report-page-type-synthetic.v1.svg"');
     expect(closedMarkup).toContain("Périmètre actif");
     expect(closedMarkup).toContain("Actions incluses");
     expect(closedMarkup).toContain("4 actions");
@@ -64,39 +53,10 @@ describe("ReportsWebDocumentPreview", () => {
     expect(closedMarkup).toContain("Données &amp; cartographie");
     expect(closedMarkup).toContain("Données disponibles");
     expect(closedMarkup).not.toMatch(/6 à 8 pages|12 à 16 pages|20 à 28 pages/);
-    expect(closedMarkup).toContain("Étape 2");
-    expect(closedMarkup).toContain('aria-expanded="false"');
+    expect(closedMarkup).not.toContain("Étape 2");
+    expect(closedMarkup).toContain("Exemple synthétique commun");
+    expect(closedMarkup).toContain("Il ne prédit pas le rendu du rapport.");
     expect(closedMarkup).not.toContain("synthese-executive");
-
-    const openMarkup = renderToStaticMarkup(
-      React.createElement(
-        ReportsWebDocumentPreview,
-        createProps({ showPreview: true }),
-      ),
-    );
-    expect(openMarkup).toContain("Masquer l’aperçu de la première page");
-    expect(openMarkup).toContain("Première page du PDF");
-    expect(openMarkup).toContain('aria-expanded="true"');
-    expect(openMarkup).toContain("Aperçu partiel de la première page uniquement");
-    expect(openMarkup).toContain("ce n&#x27;est pas le PDF complet");
-  });
-
-  it("passes the unchanged report-cover contract and preserves the executive id", () => {
-    renderToStaticMarkup(
-      React.createElement(
-        ReportsWebDocumentPreview,
-        createProps({ showPreview: true }),
-      ),
-    );
-
-    expect(mocks.reportCover).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: "synthese-executive",
-        report,
-        activeScopeLabel: "Global",
-      }),
-      undefined,
-    );
   });
 
   it("keeps the preview focused on the actual report summary", () => {

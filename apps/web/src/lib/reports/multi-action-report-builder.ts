@@ -152,6 +152,7 @@ export function buildMultiActionReportGenerationResult(params: {
         },
         dataAvailability: model.dataAvailability,
         filters: selection.filters,
+        selection: selection.selection,
       }),
       data: snapshot.data,
     },

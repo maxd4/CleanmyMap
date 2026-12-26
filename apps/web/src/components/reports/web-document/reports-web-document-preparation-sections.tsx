@@ -15,6 +15,8 @@ import {
   type SelectedPeriodId,
 } from "./reports-web-document.shared";
 import type { ReportActionChoice } from "@/lib/reports/report-action-choices";
+import { ORGANIZER_TYPE_OPTIONS } from "@/lib/actions/organizer-type";
+import type { ReportSelection } from "@/lib/reports/report-selection";
 
 export function ReportsSelectionControls(props: {
   mode: "action" | "period";
@@ -57,6 +59,75 @@ export function ReportsSelectionControls(props: {
         </div>
       ) : null}
     </fieldset>
+  );
+}
+
+export function ReportsWhoWhereControls(props: {
+  selection: ReportSelection;
+  onSelectionChange: (selection: ReportSelection) => void;
+  registrationsAvailability: "available" | "unavailable";
+  departments: Array<{ code: string; name: string; count: number }>;
+  selectedAssociation: string;
+  associations: ScopeOptions["associations"];
+  onAssociationChange: (value: string) => void;
+}) {
+  const updateSelection = (update: Partial<ReportSelection["who"]> | { departmentCodes: string[] }) => {
+    if ("departmentCodes" in update) {
+      props.onSelectionChange({ ...props.selection, where: { departmentCodes: update.departmentCodes } });
+    } else {
+      props.onSelectionChange({ ...props.selection, who: { ...props.selection.who, ...update } });
+    }
+  };
+  return (
+    <div className="space-y-4">
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-black cmm-text-primary">Qui ?</legend>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={props.selection.who.confirmedRegistrationsOnly} disabled={props.registrationsAvailability !== "available"} onChange={(event) => updateSelection({ confirmedRegistrationsOnly: event.target.checked })} />
+          <span>Mes actions <span className="font-normal cmm-text-secondary">(inscriptions confirmées)</span></span>
+        </label>
+        {props.registrationsAvailability !== "available" ? <p role="status" className="text-xs text-amber-800">Les inscriptions confirmées ne sont pas disponibles; « Mes actions » est désactivé.</p> : null}
+        <label className="block text-xs font-semibold cmm-text-secondary" htmlFor="reports-who-association">Structure (nom déclaré)</label>
+        <select id="reports-who-association" value={props.selectedAssociation} onChange={(event) => props.onAssociationChange(event.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">
+          <option value="global">Toutes les structures</option>
+          {props.associations.map((association) => <option key={association.value} value={`association:${association.value}`}>{association.label}</option>)}
+        </select>
+        <p className="text-xs leading-5 cmm-text-secondary">Le nom provient de la déclaration de l’action; il n’atteste pas une vérification de la structure.</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {ORGANIZER_TYPE_OPTIONS.map((option) => (
+            <label key={option.value} className="flex min-h-10 items-center gap-2 text-sm">
+              <input type="checkbox" checked={props.selection.who.organizerTypes.includes(option.value)} onChange={(event) => {
+                const next = new Set(props.selection.who.organizerTypes);
+                if (event.target.checked) next.add(option.value); else next.delete(option.value);
+                updateSelection({ organizerTypes: ORGANIZER_TYPE_OPTIONS.filter(({ value }) => next.has(value)).map(({ value }) => value) });
+              }} />
+              {option.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-black cmm-text-primary">Où ?</legend>
+        <label htmlFor="reports-department-search" className="block text-xs font-semibold cmm-text-secondary">Rechercher un département par nom ou code</label>
+        <input id="reports-department-search" type="search" list="reports-department-options" onChange={(event) => {
+          const value = event.target.value;
+          const match = props.departments.find(({ code, name }) => `${code} · ${name}` === value);
+          if (match && !props.selection.where.departmentCodes.includes(match.code)) {
+            updateSelection({ departmentCodes: [...props.selection.where.departmentCodes, match.code].sort((a, b) => a.localeCompare(b, "fr", { numeric: true })) });
+          }
+        }} className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />
+        <datalist id="reports-department-options">{props.departments.map(({ code, name, count }) => <option key={code} value={`${code} · ${name}`}>{count} action(s)</option>)}</datalist>
+        {props.departments.length === 0 ? <p role="status" className="text-xs text-amber-800">Aucun code département fiable n’est disponible pour les actions admissibles.</p> : (
+          <div className="flex flex-wrap gap-2" aria-label="Départements sélectionnés">
+            {props.selection.where.departmentCodes.map((code) => {
+              const department = props.departments.find((item) => item.code === code);
+              return <button key={code} type="button" className="min-h-9 rounded-full border border-slate-300 px-3 text-sm" aria-label={`Retirer ${department ? `${department.code} · ${department.name}` : code}`} onClick={() => updateSelection({ departmentCodes: props.selection.where.departmentCodes.filter((item) => item !== code) })}>{department ? `${department.code} · ${department.name}` : code} ×</button>;
+            })}
+          </div>
+        )}
+        <p className="text-xs leading-5 cmm-text-secondary">Seuls les départements présents dans les données admissibles sont proposés; le contrat ne permet pas de résoudre de façon fiable les pays, régions ou communes.</p>
+      </fieldset>
+    </div>
   );
 }
 

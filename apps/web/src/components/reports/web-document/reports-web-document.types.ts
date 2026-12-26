@@ -20,6 +20,7 @@ export type ReportsWebDocumentProps = {
   actionMediaReadyCountByActionId?: Record<string, number>;
   actionMediaAvailability?: "available" | "unavailable";
   actionParticipation?: { availability: "available" | "unavailable"; actionIds: string[] };
+  actionRegistrations?: { availability: "available" | "unavailable"; actionIds: string[] };
   actionCorpusAvailability?: "available" | "unavailable";
   resumeConfig?: ReportGenerationResumeConfig;
   resumeStatus?: ReportsResumeStatus;

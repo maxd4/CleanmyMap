@@ -218,6 +218,7 @@ export function buildReportsGenerationContent({
       resumeConfig={resumeConfig ?? undefined}
       resumeStatus={resumeStatus ?? undefined}
       singleAction={singleAction ?? undefined}
+      actionRegistrations={"actionRegistrations" in generationData ? generationData.actionRegistrations : undefined}
     />
   ) : (
     <CmmCard as="section" tone="red" variant="glass" className="space-y-4">

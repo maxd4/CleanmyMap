@@ -20,6 +20,7 @@ import {
   reportAdvancedFiltersSchema,
   ReportAdvancedFilterSourceUnavailableError,
 } from "@/lib/reports/report-advanced-filters";
+import { reportSelectionSchema } from "@/lib/reports/report-selection";
 import { OrganizationServiceError } from "@/lib/organizations/service";
 import { buildOrganizationReportGenerationInput } from "@/lib/reports/organization-report-generation";
 
@@ -65,6 +66,7 @@ const multiActionRequestSchema = z.object({
     ]),
     scope: z.object({ kind: scopeKindSchema, value: z.string().trim().max(180).nullable().optional() }).strict(),
     filters: reportAdvancedFiltersSchema.optional(),
+    selection: reportSelectionSchema.optional(),
   }).strict(),
   detailLevel: detailLevelSchema,
   modules: modulesSchema.strict(),

@@ -6,6 +6,8 @@ import {
   type ReportGenerationPeriodSelection,
 } from "@/lib/reports/generation-period";
 import { loadReportsGenerationData } from "@/lib/reports/page-data";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { loadConfirmedReportRegistrationActionIds } from "@/lib/reports/report-action-registration";
 import {
   buildReportScopeOptions,
   filterActionContractsByScope,
@@ -20,6 +22,7 @@ import {
   type ReportAdvancedFilters,
 } from "@/lib/reports/report-advanced-filters";
 import type { MultiActionReportRequest } from "@/lib/reports/multi-action-report";
+import { buildReportDepartmentOptions, DEFAULT_REPORT_SELECTION, filterContractsByReportSelection, normalizeReportSelection } from "@/lib/reports/report-selection";
 import { isEligibleReportActionContract } from "@/lib/reports/report-action-choices";
 import {
   MultiActionReportEmptyError,
@@ -35,6 +38,7 @@ export type MultiActionReportSelection = {
   scope: ReportScope;
   scopeOptions: ReturnType<typeof buildReportScopeOptions>;
   filters: ReportAdvancedFilters;
+  selection: ReturnType<typeof normalizeReportSelection>;
   period: ReportGenerationPeriodSelection;
   filteredContracts: ActionDataContract[];
   scopedEvents: GenerationData["communityEvents"];
@@ -106,9 +110,23 @@ export async function resolveMultiActionReportSelection(params: {
 
   const periodContracts = filterReportGenerationContracts(canonicalContracts, params.request.period, params.now);
   const scopedContracts = filterActionContractsByScope(periodContracts, scope);
+  const selection = normalizeReportSelection(params.request.selection ?? DEFAULT_REPORT_SELECTION);
+  const departmentOptions = buildReportDepartmentOptions(canonicalContracts);
+  if (selection.where.departmentCodes.some((code) => !departmentOptions.some((option) => option.code === code))) {
+    throw new MultiActionReportScopeUnavailableError();
+  }
+  let confirmedRegistrationActionIds = new Set<string>();
+  if (selection.who.confirmedRegistrationsOnly) {
+    if (!params.readerUserId) throw new MultiActionReportSourceUnavailableError();
+    confirmedRegistrationActionIds = await loadConfirmedReportRegistrationActionIds(getSupabaseServerClient(true), {
+      userId: params.readerUserId,
+      eligibleActionIds: canonicalContracts.map((contract) => contract.id),
+    });
+  }
+  const selectedContracts = filterContractsByReportSelection(scopedContracts, selection, confirmedRegistrationActionIds);
   const filters = normalizeReportAdvancedFilters(params.request.filters);
   const filteredContracts = filterActionContractsByAdvancedFilters({
-    contracts: scopedContracts,
+    contracts: selectedContracts,
     filters,
     now: params.now,
     actionMediaReadyCountByActionId: new Map(
@@ -126,6 +144,7 @@ export async function resolveMultiActionReportSelection(params: {
     scope,
     scopeOptions,
     filters,
+    selection,
     period: params.request.period,
     filteredContracts,
     scopedEvents: filterPeriodEvents(generationData.communityEvents, params.request.period, scope, params.now),

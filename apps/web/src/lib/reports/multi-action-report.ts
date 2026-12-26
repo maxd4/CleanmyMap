@@ -3,6 +3,7 @@ import type { DetailLevelId, ModuleState } from "@/lib/reports/report-pdf-data";
 import type { ReportGenerationHistoryInput } from "@/lib/reports/report-generation-history-contract";
 import type { ReportGenerationPeriodSelection } from "@/lib/reports/generation-period";
 import type { ReportAdvancedFilters } from "@/lib/reports/report-advanced-filters";
+import type { ReportSelection } from "@/lib/reports/report-selection";
 import type { ReportScope, ReportScopeKind } from "@/lib/reports/scope";
 import { resolveMultiActionReportSelection } from "@/lib/reports/multi-action-report-selection";
 import { buildMultiActionReportGenerationResult } from "@/lib/reports/multi-action-report-builder";
@@ -13,6 +14,7 @@ export type MultiActionReportRequest = {
   period: ReportGenerationPeriodSelection;
   scope: Partial<ReportScope> & { kind: ReportScopeKind };
   filters?: ReportAdvancedFilters;
+  selection?: ReportSelection;
 };
 
 export {
