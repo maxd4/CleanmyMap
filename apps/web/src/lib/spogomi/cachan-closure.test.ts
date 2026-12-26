@@ -24,6 +24,8 @@ describe("SPOGOMI Cachan synthetic closure projection", () => {
     expect(Object.fromEntries(worldCup.teams.map((team) => [team.teamRef, team.score]))).toEqual({ "WC-01": 372, "WC-02": 744, "WC-03": 0, "WC-04": 530.2, "WC-05": 809.5, "WC-06": 267 });
     expect(Object.fromEntries(casual.teams.map((team) => [team.teamRef, team.score]))).toEqual({ "CAS-01": 2421.5, "CAS-02": 1702.1, "CAS-03": 1019.9, "CAS-04": 438.7, "CAS-05": 380.4 });
     expect(worldCup.teams.find((team) => team.teamRef === "WC-03")?.measurements.every((item) => item.massGrams === 0)).toBe(true);
+    expect(worldCup.teams.find((team) => team.teamRef === "WC-03")?.measurements.find((item) => item.categoryCode !== "cigarette_butts")?.directObjectCount).toBeNull();
+    expect(worldCup.teams.find((team) => team.teamRef === "WC-03")?.measurements.find((item) => item.categoryCode === "cigarette_butts")?.directObjectCount).toBe(0);
     expect(worldCup.teams.find((team) => team.teamRef === "WC-04")?.measurements).toHaveLength(5);
     expect(worldCup.teams.every((team) => team.scoreLabel === "synthetic_final")).toBe(true);
   });
@@ -41,6 +43,7 @@ describe("SPOGOMI Cachan synthetic closure projection", () => {
     expect(worldCupButtsRanking.at(-1)).toMatchObject({ teamRef: "WC-03", rank: 6, value: 0 });
     expect(division(projection, "DIV-WORLD-CUP").teams.find((team) => team.teamRef === "WC-03")?.directCigaretteButtCount).toBe(0);
     expect(division(projection, "DIV-WORLD-CUP").teams.find((team) => team.teamRef === "WC-03")?.cigaretteButtMassGrams).toBe(0);
+    expect(projection.divisions.every((currentDivision) => currentDivision.teams.every((team) => team.divisionRef === currentDivision.divisionRef))).toBe(true);
   });
 
   it("keeps equal ratios on the same rank while stabilizing their display order", () => {

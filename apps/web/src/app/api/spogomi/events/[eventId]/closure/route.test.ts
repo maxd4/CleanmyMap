@@ -127,5 +127,13 @@ describe("SPOGOMI closure route", () => {
     const forbidden = await route.POST(jsonRequest({ action: "close", expectedRevision: 5 }), context);
     expect(forbidden.status).toBe(403);
     expect(mocks.transitionSpogomiEvent).toHaveBeenCalledTimes(1);
+    expect(mocks.setSpogomiTeamClosureDecision).not.toHaveBeenCalled();
+
+    mocks.getCurrentUserActiveRole.mockResolvedValueOnce("admin");
+    const closed = await route.POST(jsonRequest({ action: "close", expectedRevision: 5 }), context);
+    expect(closed.status).toBe(200);
+    expect(mocks.transitionSpogomiEvent).toHaveBeenLastCalledWith({ supabase: { client: true }, eventId: "event-a", transition: "close", expectedRevision: 5, actorClerkId: "organizer-a" });
+    expect(mocks.setSpogomiTeamClosureDecision).not.toHaveBeenCalled();
+    expect(mocks.loadSpogomiClosureSnapshot).not.toHaveBeenCalled();
   });
 });
