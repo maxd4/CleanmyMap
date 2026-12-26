@@ -33,6 +33,7 @@ const nextConfig: NextConfig = {
     "/*": ["data/geospatial/paris-pressure-snapshot.json"],
     "/docs/*": PUBLIC_DOCUMENTATION_TRACE_FILES.docs,
     "/api/documentation/*": PUBLIC_DOCUMENTATION_TRACE_FILES.api,
+    "/api/reports/ai-export": ["public/report-reference-templates/**/*"],
   },
   serverExternalPackages: [
     "@prisma/instrumentation",

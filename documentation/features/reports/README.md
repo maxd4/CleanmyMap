@@ -46,12 +46,13 @@ au runtime et à ses tests, pas à une copie documentaire.
   inconnues restent `null`/`UNKNOWN`, distinctes de zéro. Le serveur ne divulgue
   pas d'identifiants privés et l'IA externe peut échouer à créer un PDF.
 - [`ai-report-package-plan.md`](./ai-report-package-plan.md) documente le
-  contrat `CURRENT` du paquet v1 : Markdown seul sans pièce utile autorisée,
-  sinon ZIP avec manifeste et CSV agrégé issu des parties et modules retenus.
-  Carte et photos restent omises tant que géométrie, droits et provenance ne
-  sont pas vérifiables. Le même document inventorie les six gabarits de
-  référence `Généré` et maintient en `PLAN` leur intégration au paquet et à la
-  génération finale.
+  contrat `CURRENT` du paquet v1 : lorsque des parties/modules retiennent du
+  contenu, le serveur choisit un seul gabarit parmi les six selon le périmètre,
+  le mode et le style effectifs, puis joint le PDF, les sources, le manifeste
+  et le brief. Sans pièce utile, il livre le Markdown autonome. Le CSV agrégé
+  reste conditionnel aux parties, modules et données disponibles. Cartes et photos restent omises
+  tant que géométrie, droits et provenance ne sont pas vérifiables. Le PDF
+  final produit depuis ces gabarits demeure `PLAN`.
 - Le rapport mono-action réutilise le renderer PDF et l’historique existants.
   Le navigateur envoie seulement le type de périmètre, l’identifiant de
   l’action, le niveau de détail et les modules ; le payload final est celui

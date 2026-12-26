@@ -233,8 +233,8 @@ export function AiMarkdownExportConfirmation({
         <h3 id={`${popoverId}-title`} className="text-base font-semibold">{isFrench ? "Confirmer le fichier de synthèse" : "Confirm report file"}</h3>
         <p className="cmm-text-body cmm-text-primary">
           {isFrench
-          ? "Cette action télécharge un Markdown, ou un ZIP si une pièce autorisée est produite. CleanMyMap n’appelle aucun modèle d’IA."
-            : "This action downloads Markdown, or a ZIP when an authorized attachment is produced. CleanMyMap does not call an AI model."}
+          ? "Cette action télécharge le Markdown seul si aucune pièce utile n’est nécessaire, sinon un ZIP avec le gabarit adapté. CleanMyMap n’appelle aucun modèle d’IA."
+            : "This action downloads Markdown alone when no useful attachment is needed, otherwise a ZIP with the matching template. CleanMyMap does not call an AI model."}
         </p>
         {effectiveConfiguration ? <section aria-labelledby={`${popoverId}-configuration-title`} className="space-y-2 rounded-xl border border-slate-200 p-3 text-sm">
           <h4 id={`${popoverId}-configuration-title`} className="font-semibold">{isFrench ? "Configuration effective" : "Effective configuration"}</h4>
@@ -335,8 +335,8 @@ export function AiMarkdownExportConfirmation({
         </div>
         <p className="text-xs leading-5 text-slate-600">
           {isFrench
-            ? "La pagination éventuelle n’est pas estimée : elle dépendra de la composition finale et du service externe. Le téléchargement fournit le Markdown seul ou un ZIP avec le brief, le manifeste et le CSV agrégé utile et autorisé; aucune carte, photo ni gabarit n’est joint."
-            : "Any page count is not estimated: it depends on the final composition and external service. The download is Markdown alone or a ZIP with the brief, manifest, and useful authorized aggregate CSV; no map, photo, or template is attached."}
+            ? "Si une pièce est utile, le ZIP contient le brief, le manifeste et le gabarit de référence adapté; le CSV agrégé est joint lorsqu’il est autorisé. Les pages du gabarit sont imposées, mais les ajouts éventuels de l’outil externe ne sont pas estimés. Aucune carte ni photo n’est jointe sans géométrie, provenance et droits vérifiables."
+            : "When an attachment is useful, the ZIP contains the brief, manifest, and matching reference template; an authorized aggregate CSV is included when available. Template pages are fixed, but pages added by the external tool are not estimated. No map or photo is attached without verifiable geometry, provenance, and rights."}
         </p>
       </section>
     </CmmPopover>

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { requireAuthenticatedAccess } from "@/lib/authz";
 import { unauthorizedJsonResponse } from "@/lib/http/auth-responses";
-import { buildReportAiPackage, ReportAiPackageLimitError } from "@/lib/reports/report-ai-package";
+import { buildReportAiPackage, ReportAiPackageAssetUnavailableError, ReportAiPackageLimitError } from "@/lib/reports/report-ai-package";
 import { REPORT_API_RATE_LIMIT } from "@/lib/reports/report-export-quota-contract";
 import { getReportExportDailyLimit } from "@/lib/reports/report-export-quota-contract";
 import { loadReportAiOwnerContext } from "@/lib/reports/report-ai-owner-context";
@@ -100,7 +100,7 @@ export async function POST(request: Request): Promise<Response> {
     });
   }
 
-  let exported: ReturnType<typeof buildReportAiPackage>;
+  let exported: Awaited<ReturnType<typeof buildReportAiPackage>>;
   try {
     const generatedAt = resolved.input.payload.data.generatedAt ?? new Date().toISOString();
     const ownerContext = await loadReportAiOwnerContext(
@@ -108,7 +108,7 @@ export async function POST(request: Request): Promise<Response> {
       generatedAt,
     );
     const immutableResolution = freezeResolvedValue(resolved.input);
-    exported = buildReportAiPackage(
+    exported = await buildReportAiPackage(
       immutableResolution,
       parsed.request.request.aiPresentation,
       freezeResolvedValue(ownerContext),
@@ -120,6 +120,12 @@ export async function POST(request: Request): Promise<Response> {
     if (error instanceof ReportAiPackageLimitError) {
       return privateResponse(JSON.stringify({ error: error.message }), {
         status: 413,
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+      });
+    }
+    if (error instanceof ReportAiPackageAssetUnavailableError) {
+      return privateResponse(JSON.stringify({ error: error.message }), {
+        status: 503,
         headers: { "Content-Type": "application/json; charset=utf-8" },
       });
     }

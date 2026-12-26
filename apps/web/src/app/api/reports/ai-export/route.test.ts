@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   package: vi.fn(),
   ownerContext: vi.fn(),
   limitError: class ReportAiPackageLimitError extends Error {},
+  assetUnavailableError: class ReportAiPackageAssetUnavailableError extends Error {},
 }));
 
 vi.mock("server-only", () => ({}));
@@ -34,6 +35,7 @@ vi.mock("@/lib/reports/report-export-quota", () => ({
 vi.mock("@/lib/reports/report-ai-package", () => ({
   buildReportAiPackage: mocks.package,
   ReportAiPackageLimitError: mocks.limitError,
+  ReportAiPackageAssetUnavailableError: mocks.assetUnavailableError,
 }));
 vi.mock("@/lib/reports/report-ai-owner-context", () => ({
   loadReportAiOwnerContext: mocks.ownerContext,
@@ -155,6 +157,18 @@ describe("POST /api/reports/ai-export", () => {
     expect(body).toContain("package too large");
     expect(mocks.quota).not.toHaveBeenCalled();
     expect(mocks.persistence).not.toHaveBeenCalled();
+  });
+
+  it("refuses a package when the selected reference template is incomplete", async () => {
+    const unavailable = new mocks.assetUnavailableError("template missing");
+    mocks.package.mockRejectedValueOnce(unavailable);
+    const response = await POST(new Request("http://localhost/api/reports/ai-export", {
+      method: "POST",
+      body: JSON.stringify(validBody),
+      headers: { "content-type": "application/json" },
+    }));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "template missing" });
   });
 
   it("returns the exact bytes produced by the bounded package builder", async () => {

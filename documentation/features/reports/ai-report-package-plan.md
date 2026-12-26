@@ -1,19 +1,23 @@
 # Paquet de pièces du rapport IA — `CURRENT` / pipeline `PLAN`
 
-> **Statut : `CURRENT` pour le paquet v1 et les six PDF de référence des
-> gabarits; `PLAN` pour l'intégration des gabarits dans le paquet, un pipeline
-> de rédaction externe et la génération de rapports finaux par ces gabarits.** Le serveur produit un
-> Markdown autonome quand aucun CSV utile et autorisé n'est disponible, sinon
-> un ZIP contenant le brief, le CSV agrégé et `manifest.json`. Aucun modèle
-> n'est appelé et aucun gabarit HTML/PDF n'est inclus dans ce paquet v1.
+> **Statut : `CURRENT` pour le paquet v1, ses six PDF de référence et la
+> sélection/intégration conditionnelle d'un gabarit avec sa source; `PLAN`
+> pour un pipeline de rédaction externe et la génération de rapports finaux
+> par ces gabarits.** Le serveur livre le brief seul quand aucune pièce utile
+> n'est nécessaire; sinon il produit un ZIP avec manifeste et pièces
+> autorisées. Aucun modèle n'est appelé.
 
 ## Sélection du conteneur
 
-- Si aucune pièce additionnelle utile et autorisée n'a été effectivement
-  produite, livrer le Markdown autonome seul. Ne pas créer un ZIP vide.
-- Si au moins une pièce additionnelle utile et autorisée a été effectivement
-  produite, l'export livre un ZIP contenant `manifest.json`,
-  `brief.md` et uniquement les pièces présentes. Une pièce absente ou refusée
+- Lorsque des parties/modules apportent du contenu utile, le gabarit choisi
+  par la configuration effective devient une pièce versionnée. L'export livre
+  alors un ZIP contenant `manifest.json`, `brief.md`, son PDF de référence et
+  les sources éditables nécessaires. Le CSV est ajouté seulement lorsqu'il
+  contient des données utiles et autorisées. Si une référence requise manque,
+  l'export échoue explicitement; il ne livre pas un paquet incomplet. Si
+  aucune pièce n'est nécessaire, livrer le Markdown autonome seul. Ne jamais
+  créer un ZIP vide.
+- Toute autre pièce absente ou refusée
   est omise et son motif non sensible est inscrit dans `omissions`.
 - La sélection du conteneur ne donne aucune autorisation de produire une carte,
   image, photo, graphique, donnée ou gabarit absent. Une capacité future doit
@@ -45,6 +49,7 @@ autorisée.
       "version": 5,
       "mediaType": "text/markdown; charset=utf-8",
       "sizeBytes": 1234,
+      "sha256": "empreinte SHA-256 des octets exacts",
       "status": "AVAILABLE",
       "provenance": ["public.actions"],
       "limitations": []
@@ -55,10 +60,12 @@ autorisée.
 }
 ```
 
-`packageStatus` distingue `READY`, `PARTIAL` et `UNAVAILABLE`. Chaque entrée
-présente porte `AVAILABLE` ou `PARTIAL`, un chemin relatif, un type MIME, sa
-taille réelle en octets, les sources et méthodes allowlistées, ainsi que ses
-limites. Un artefact refusé ou indisponible ne reçoit pas de faux chemin : il
+`packageStatus` distingue `READY`, `PARTIAL` et `UNAVAILABLE`. Chaque fichier
+présent autre que le manifeste porte `AVAILABLE` ou `PARTIAL`, un chemin
+relatif, un type MIME, sa taille réelle, son SHA-256, ses sources allowlistées
+et ses limites. Le manifeste ne peut pas contenir une empreinte de lui-même
+sans récursion; `sha256: null` est explicite et sa taille finale est stabilisée
+avant l'assemblage. Un artefact refusé ou indisponible ne reçoit pas de faux chemin : il
 est décrit dans `omissions` avec un motif borné tel que `not-produced`,
 `not-authorized`, `source-unavailable` ou `size-limit`. Les chiffres inconnus
 restent explicitement inconnus; zéro reste une valeur mesurée ou déclarée
@@ -80,27 +87,32 @@ d'une source autorisée à cette sélection; les droits d'une pièce ne se
 déduisent ni de son existence ni de son nom. L'IA externe n'est jamais invitée
 à compléter une pièce ou à remplacer un refus par une fabrication.
 
-La limite est de 1 Mio (1 048 576 octets) pour le paquet complet, manifest
-inclus, 16 fichiers au maximum et 100 lignes CSV. Le calcul
-contrôle à la fois les octets compressés et la taille totale décompressée pour
-éviter les archives expansives. Tout dépassement produit une erreur explicite;
-aucun fichier, champ ou octet n'est supprimé pour tenir dans la limite. Ces
-limites sont appliquées par le producteur courant; un dépassement renvoie HTTP
-413 sans troncature.
+La limite est de 1 Mio (1 048 576 octets) pour le paquet complet et son contenu
+décompressé, 16 fichiers, 100 lignes CSV, 256 Kio par CSV, 256 Kio par asset
+statique et 5 Mio de mémoire de travail estimée. Le budget mémoire réserve
+quatre fois les octets non compressés (sources, buffers de compression, archive
+et vérification décompressée), plus 1 Kio par entrée. Le producteur vérifie
+les tailles avant de sérialiser le CSV et avant compression, puis vérifie
+l'archive reconstruite, ses chemins, le nombre de fichiers, les octets et les
+empreintes. Tout dépassement ou contenu incomplet produit une erreur HTTP
+explicite; aucun fichier, champ ou octet n'est supprimé pour tenir dans la
+limite.
 
 Les lecteurs exigent `manifestVersion: 1` pour un ZIP et `briefSchemaVersion`
 reconnu pour `brief.md`; ils refusent les versions majeures inconnues et ne
 devinent jamais les champs absents. Les ajouts compatibles restent optionnels
-dans une même version majeure. Le Markdown autonome CURRENT continue d'être
-lisible sans manifeste. Aucun gabarit HTML/PDF de référence n'est encore intégré
-au paquet IA v1; le renderer PDF actuel demeure distinct.
+dans une même version majeure. Le brief Markdown reste lisible seul, mais le
+fichier téléchargé contient le gabarit correspondant. Le renderer PDF officiel
+actuel demeure distinct.
 
 ## Production actuellement disponible — `CURRENT`
 
 La route authentifie et autorise la demande, résout une seule fois les
 sélections serveur, charge les éléments de contexte de session/profil puis
-fige cette résolution en mémoire. Le brief et le CSV sont dérivés de cet objet
-immuable. Le producteur ne crée aucun historique supplémentaire.
+fige cette résolution en mémoire. Le brief, le plan de composition et le CSV
+sont dérivés de cet objet immuable. Le gabarit est choisi à partir du mode, du
+style et du type de périmètre effectifs de cette même résolution. Le
+producteur ne crée aucun historique supplémentaire.
 
 Le CSV n'est disponible qu'avec `detailedFiles`, hors mode `one_page`, et
 uniquement pour les tableaux/indicateurs des parties effectivement sélectionnées
@@ -110,24 +122,32 @@ d'action, profils, emails, identifiants privés et coordonnées ne sont pas
 exportés. La résolution actuelle ne prouve ni géométrie exploitable avec
 sélection exacte et droits/attribution du fond, ni droit photo de réutilisation.
 Les cartes et photos sont donc omises avec un motif explicite dans le brief et
-le manifeste lorsqu'elles sont demandées. Sans pièce produite, le serveur
-retourne le `.md` autonome et ne crée pas de ZIP vide.
+le manifeste lorsqu'elles sont demandées. Le gabarit correspondant est une
+pièce utile lorsque des parties/modules retiennent du contenu; une référence
+manquante produit un refus explicite, jamais un ZIP vide ou un repli trompeur
+en Markdown seul.
 
-Le ZIP utilise DEFLATE sans perte. Les chemins générés sont relatifs, validés,
-normalisés et contrôlés pour les collisions; le consommateur doit extraire
-uniquement dans un dossier privé neuf. Le paquet compressé et son contenu
-décompressé sont bornés à 1 Mio, le nombre de fichiers à 16 et les lignes CSV à
-100. Un dépassement renvoie une erreur explicite; rien n'est tronqué. Cette
-version v1 n'intègre pas les gabarits de référence et ne génère pas le PDF
-final d'un rapport IA.
+Le ZIP utilise DEFLATE sans perte. Il contient exactement le PDF de référence,
+la structure HTML, le CSS commun, le CSS du style sélectionné, la fixture
+fictive, le brief, le manifeste et éventuellement le CSV. Chaque asset livré
+est byte-à-byte vérifié contre sa source documentaire par un test. Les chemins
+générés sont relatifs, validés, normalisés et contrôlés pour les collisions; le
+consommateur doit extraire uniquement dans un dossier privé neuf. Le paquet
+compressé et son contenu décompressé sont bornés à 1 Mio, le nombre de fichiers
+à 16, les lignes CSV à 100, le CSV à 256 Kio, chaque asset statique à 256 Kio
+et le budget mémoire estimé à 5 Mio. Un dépassement renvoie une erreur
+explicite; rien n'est tronqué. Les médias, cartes et photos demeurent omis tant que droits,
+provenance et géométries exploitables ne sont pas établis. Le PDF natif courant
+reste un flux séparé; aucun rapport final issu du gabarit n'est produit.
 
-## Gabarits externes — références `CURRENT`, intégration `PLAN`
+## Gabarits externes — références et intégration du paquet `CURRENT`
 
 Les six variantes ont une source HTML/CSS éditable, une fixture explicitement
 fictive et un PDF de référence séparé du rapport final. Les fichiers versionnés
-sont des références visuelles; ils ne sont ni des rapports produits depuis une
-sélection utilisateur ni une activation de génération intégrée. Le ZIP IA v1
-ne les joint pas.
+sont des références visuelles; ils ne sont pas des rapports produits depuis
+une sélection utilisateur. Un seul gabarit et ses sources rejoignent le ZIP
+IA selon la configuration effective. La génération du PDF final depuis ces
+gabarits reste distincte et `PLAN`.
 
 ### Structures et couche de style
 
@@ -159,7 +179,11 @@ fixture bilingue sont mutualisés dans
 [`render-report-reference-templates.mjs`](../../../apps/web/scripts/render-report-reference-templates.mjs)
 utilise Chromium et Puppeteer du workspace Web et les mêmes dimensions A4 et
 options d'impression que le renderer PDF existant. Il n'appelle aucun modèle
-IA et ne lit aucune donnée applicative.
+IA et ne lit aucune donnée applicative. Le runtime conserve les références sous
+`apps/web/public/report-reference-templates/`; le tracing de la route les
+inclut au déploiement. Un test vérifie l'égalité octet-pour-octet avec les
+sources documentaires pour que les assets servis et les fichiers du manifeste
+restent synchrones.
 
 | Règle | Contrat |
 | --- | --- |
@@ -214,17 +238,19 @@ indiquée est celle des références v1, pas celle d'un rapport utilisateur.
 | `report-template.one-page-summary.monochrome.v1` | Synthèse — Une page | Sélection conservée; synthèse, couverture et limites visibles | Noir et blanc, sobre | Généré | [PDF](./reference-templates/pdf/one-page-summary-monochrome.v1.pdf) | [HTML](./reference-templates/source/one-page-summary.html), [CSS commun](./reference-templates/source/common.css), [style](./reference-templates/source/style-monochrome.css), [fixture](./reference-templates/source/fictional-fixture.json), [générateur](../../../apps/web/scripts/render-report-reference-templates.mjs) | 2026-12-26 | `template-v1` | Chromium + Puppeteer; aucun modèle IA |
 | `report-template.one-page-summary.colorful.v1` | Synthèse — Une page | Sélection conservée; synthèse, couverture et limites visibles | Coloré | Généré | [PDF](./reference-templates/pdf/one-page-summary-colorful.v1.pdf) | [HTML](./reference-templates/source/one-page-summary.html), [CSS commun](./reference-templates/source/common.css), [style](./reference-templates/source/style-colorful.css), [fixture](./reference-templates/source/fictional-fixture.json), [générateur](../../../apps/web/scripts/render-report-reference-templates.mjs) | 2026-12-26 | `template-v1` | Chromium + Puppeteer; aucun modèle IA |
 
-### Paquet futur et compatibilité — `PLAN`
+### Paquet et compatibilité — `CURRENT`
 
-Quand le contrat sera intégré, un futur ZIP pourra inclure uniquement
-son gabarit, sa source modifiable et son PDF de référence, en plus du Markdown,
-du manifeste et des pièces utiles et autorisées. Les fichiers inexistants sont
-omis; le paquet ne doit pas embarquer d'autres variantes. Le contrat v1 du
-paquet continue à s'appliquer aux chemins, droits, tailles, statuts et
-compatibilité. Toute extension au manifeste ou aux consommateurs devra être
-versionnée et rétrocompatible selon les règles de ce contrat. Ces fichiers de
-référence n'activent pas cette intégration et ne sont pas joints au paquet v1
-actuel.
+Le ZIP contient uniquement le gabarit correspondant à la configuration
+effective et ses sources, le Markdown, le manifeste et les pièces de données
+utiles et autorisées. Il n'embarque pas les cinq variantes non sélectionnées.
+Chaque fichier possède une version, un rôle, un MIME, une taille, une empreinte
+(sauf le manifeste auto-référent), une provenance et des limites. Le plan de
+composition liste les parties retenues, les pages structurelles imposées par
+le gabarit (1 ou 2) et `null` avec `NOT_ESTIMATED_EXTERNAL_COMPOSITION` pour les
+pages additionnelles que l'outil externe pourrait créer. La pagination finale
+reste inconnue; le brief ne demande jamais de supprimer des limites pour tenir
+dans une page. Les lecteurs refusent les versions majeures inconnues et
+préservent la distinction entre champ absent, `null`, zéro et statut explicite.
 
 ## Pipeline rédactionnel éventuel — `PLAN`
 

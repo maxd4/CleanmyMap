@@ -100,13 +100,13 @@ describe("AiMarkdownExportConfirmation", () => {
     const { trigger } = mount();
     act(() => trigger.click());
     const panel = document.querySelector<HTMLElement>('[role="dialog"]');
-    expect(panel?.textContent).toContain("Cette action télécharge un Markdown, ou un ZIP si une pièce autorisée est produite. CleanMyMap n’appelle aucun modèle d’IA.");
+    expect(panel?.textContent).toContain("Cette action télécharge le Markdown seul si aucune pièce utile n’est nécessaire, sinon un ZIP avec le gabarit adapté. CleanMyMap n’appelle aucun modèle d’IA.");
     expect(panel?.textContent).toContain("Configuration effective");
     expect(panel?.textContent).toContain("2");
     expect(panel?.textContent).toContain("Mes actions");
     expect(panel?.textContent).toContain("Collecte et déchets");
     expect(panel?.textContent).toContain("Cartographie décochée");
-    expect(panel?.textContent).toContain("pagination éventuelle n’est pas estimée");
+    expect(panel?.textContent).toContain("les ajouts éventuels de l’outil externe ne sont pas estimés");
     expect(panel?.className).toContain("calc(100vw-1rem)");
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -118,12 +118,14 @@ describe("AiMarkdownExportConfirmation", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("explains conditional Markdown and ZIP contents in both locales", () => {
+  it("explains the selected template, conditional CSV, page estimate, and media limits in both locales", () => {
     const french = mount(request, "fr");
     act(() => french.trigger.click());
     const frenchText = document.querySelector<HTMLElement>('[role="dialog"]')?.textContent ?? "";
-    expect(frenchText).toContain("Le téléchargement fournit le Markdown seul ou un ZIP avec le brief, le manifeste et le CSV agrégé utile et autorisé");
-    expect(frenchText).toContain("aucune carte, photo ni gabarit n’est joint");
+    expect(frenchText).toContain("le gabarit de référence adapté");
+    expect(frenchText).toContain("le CSV agrégé est joint lorsqu’il est autorisé");
+    expect(frenchText).toContain("les ajouts éventuels de l’outil externe ne sont pas estimés");
+    expect(frenchText).toContain("Aucune carte ni photo n’est jointe sans géométrie, provenance et droits vérifiables");
 
     act(() => {
       [...document.querySelectorAll("button")].find((button) => button.textContent === "Retour")?.click();
@@ -131,9 +133,10 @@ describe("AiMarkdownExportConfirmation", () => {
     const english = mount(request, "en");
     act(() => english.trigger.click());
     const englishText = document.querySelector<HTMLElement>('[role="dialog"]')?.textContent ?? "";
-    expect(englishText).toContain("The download is Markdown alone or a ZIP with the brief, manifest, and useful authorized aggregate CSV");
-    expect(englishText).toContain("no map, photo, or template is attached");
-    expect(englishText).not.toContain("No ZIP or attachment is produced here");
+    expect(englishText).toContain("matching reference template");
+    expect(englishText).toContain("authorized aggregate CSV is included when available");
+    expect(englishText).toContain("pages added by the external tool are not estimated");
+    expect(englishText).toContain("No map or photo is attached without verifiable geometry, provenance, and rights");
   });
 
   it("opens and closes with keyboard, restoring focus to its trigger", () => {

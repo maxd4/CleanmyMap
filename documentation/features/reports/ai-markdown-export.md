@@ -2,8 +2,9 @@
 
 > **Statut : `CURRENT`** pour le brief remis à l'utilisateur. Aucun modèle
 > n'est appelé. Le contrat du paquet v1 est décrit dans
-> [`ai-report-package-plan.md`](./ai-report-package-plan.md); les gabarits et
-> un éventuel pipeline de rédaction restent `PLAN` dans
+> [`ai-report-package-plan.md`](./ai-report-package-plan.md); le paquet inclut
+> le gabarit correspondant à la configuration. Un éventuel pipeline de
+> rédaction et la génération du PDF final par ces gabarits restent `PLAN` dans
 > [`ai-report-package-plan.md`](./ai-report-package-plan.md).
 
 ## Frontière produit
@@ -42,9 +43,9 @@ aux valeurs suivantes : mode `default` (« Par défaut ») ou `one_page` (« Une
 page »), style `monochrome` (« Noir et blanc, sobre ») ou `colorful`
 (« Coloré »), langue `fr` ou `en` (français par défaut). Le mode `one_page`
 demande une synthèse seule, détaillée et compacte, sans chapitres détaillés.
-Ces modes et styles configurent le brief actuel; ils ne déclenchent pas le
-rendu des six gabarits de référence. Ceux-ci ont une source HTML/CSS et un PDF
-distincts, mais ne sont pas utilisés par l'export actuel ni le bouton PDF.
+Le serveur sélectionne le gabarit de référence correspondant au type de
+périmètre, au mode et au style effectifs : un seul PDF et ses sources HTML,
+CSS et fixture rejoignent le ZIP.
 Leur contrat de composition et leur inventaire `Généré` sont documentés dans
 [`ai-report-package-plan.md`](./ai-report-package-plan.md). Une pagination A4
 exacte n’est pas garantie; les chiffres, sources et limites ne doivent jamais
@@ -95,8 +96,10 @@ Le JSON contient `configuration`, `composition`, `ownerContext`, `sources`,
 `analyses`, `methodology`, `chapters`, `limitations`, `productionFootprint` et
 `package`. Ce dernier décrit le conteneur effectivement choisi, les pièces
 présentes et les omissions bornées. Quand aucun CSV utile et autorisé n'est
-produit, le téléchargement reste le Markdown seul; sinon la route livre un ZIP
-avec `brief.md`, `manifest.json` et les pièces présentes.
+produit, le CSV est omis. Si des parties/modules retiennent un contenu utile,
+le ZIP conserve le gabarit sélectionné avec `brief.md`, `manifest.json`, le PDF
+de référence et ses sources éditables; sans pièce utile, l'export reste un
+Markdown autonome.
 `configuration` décrit le type, le scope sans sa valeur privée, le niveau de
 détail, le thème, la période résolue, les filtres et les préférences de
 présentation. `composition` indique les modules sélectionnés, les parties

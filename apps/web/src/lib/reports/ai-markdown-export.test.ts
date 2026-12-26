@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import type { ReportGenerationHistoryInput } from "./report-generation-history-contract";
 import { buildAiMarkdownExport } from "./ai-markdown-export";
 import { buildReportAiPackage, isSafeReportPackagePath, ReportAiPackageLimitError } from "./report-ai-package";
@@ -251,7 +253,7 @@ describe("buildAiMarkdownExport", () => {
 });
 
 describe("buildReportAiPackage", () => {
-  it("creates a lossless ZIP with selected aggregate CSV, manifest, and the same Markdown brief", () => {
+  it("creates a lossless ZIP with the selected reference template, aggregate CSV, hashes, and the same Markdown brief", async () => {
     const report = input();
     report.payload.data.chapters = [
       { id: "resultats-terrain", title: "ignored", lines: [], rows: [], stats: [] },
@@ -264,18 +266,24 @@ describe("buildReportAiPackage", () => {
         id: "private-action-id", value: 17, unit: "secret", status: "OBSERVED", provenance: ["email@example.test"],
       }],
     };
-    const result = buildReportAiPackage(report);
+    const result = await buildReportAiPackage(report);
 
     expect(result.kind).toBe("zip");
     if (result.kind !== "zip") return;
+    expect(result.bytes.byteLength).toBeLessThanOrEqual(1024 * 1024);
     const files = unzipSync(result.bytes);
-    expect(Object.keys(files).sort()).toEqual(["brief.md", "manifest.json", "pieces/donnees-agregees.csv"]);
+    expect(Object.keys(files).sort()).toEqual([
+      "brief.md", "manifest.json", "pieces/donnees-agregees.csv", "template/reference.pdf",
+      "template/source/common.css", "template/source/fictional-fixture.json", "template/source/structure.html", "template/source/style.css",
+    ]);
     const brief = new TextDecoder().decode(files["brief.md"]);
     const csv = new TextDecoder().decode(files["pieces/donnees-agregees.csv"]);
     const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"])) as {
       packageStatus: string;
-      files: Array<{ path: string; sizeBytes: number; status: string }>;
+      files: Array<{ path: string; sizeBytes: number; sha256: string | null; status: string; provenance: string[] }>;
       omissions: Array<{ role: string; reason: string }>;
+      template: { id: string; version: string; structure: string };
+      compositionPlan: { requiredPages: Array<{ page: number; status: string }>; estimatedAdditionalPages: number | null };
     };
     expect(brief).toContain('"container": "zip"');
     expect(brief).toContain('"path": "pieces/donnees-agregees.csv"');
@@ -292,11 +300,28 @@ describe("buildReportAiPackage", () => {
     expect(manifest.packageStatus).toBe("PARTIAL");
     expect(manifest.files.every((file) => file.sizeBytes > 0 && file.status === "AVAILABLE")).toBe(true);
     expect(manifest.files.find((file) => file.path === "manifest.json")?.sizeBytes).toBe(files["manifest.json"]?.byteLength);
+    expect(manifest.files.map((file) => file.path).sort()).toEqual(Object.keys(files).sort());
+    expect(manifest.template).toEqual({
+      id: "report-template.single-action.default.monochrome.v1",
+      version: "template-v1",
+      structure: "single-action",
+      requiredPageCount: 2,
+      estimatedAdditionalPageCount: null,
+      estimatedAdditionalPageCountStatus: "NOT_ESTIMATED_EXTERNAL_COMPOSITION",
+    });
+    expect(manifest.compositionPlan.requiredPages).toHaveLength(2);
+    expect(manifest.compositionPlan.estimatedAdditionalPages).toBeNull();
+    for (const entry of manifest.files.filter((file) => file.path !== "manifest.json")) {
+      const bytes = files[entry.path];
+      expect(bytes).toBeDefined();
+      expect(entry.sha256).toBe(createHash("sha256").update(bytes!).digest("hex"));
+    }
+    expect(manifest.files.find((file) => file.path === "template/source/fictional-fixture.json")?.provenance).toContain("documentation/features/reports/reference-templates/source/fictional-fixture.json");
     expect(manifest.omissions).toContainEqual({ role: "map", status: "OMITTED", reason: "geometry-or-basemap-rights-unverified" });
     expect(manifest.omissions).toContainEqual({ role: "photos", status: "OMITTED", reason: "reuse-rights-and-source-provenance-unverified" });
   });
 
-  it("neutralizes spreadsheet formulas in text CSV cells while preserving numeric values and null", () => {
+  it("neutralizes spreadsheet formulas in text CSV cells while preserving numeric values and null", async () => {
     const report = input();
     report.payload.data.chapters = [{ id: "resultats-terrain", title: "ignored", lines: [], rows: [], stats: [] }];
     report.aiProjection = {
@@ -314,7 +339,7 @@ describe("buildReportAiPackage", () => {
       },
     };
 
-    const result = buildReportAiPackage(report);
+    const result = await buildReportAiPackage(report);
     expect(result.kind).toBe("zip");
     if (result.kind !== "zip") return;
     const files = unzipSync(result.bytes);
@@ -331,6 +356,23 @@ describe("buildReportAiPackage", () => {
     expect(csv).toContain("waste.categories.coverage,Waste category coverage,,percent,DERIVED");
   });
 
+  it.each([
+    ["single action default monochrome", input(), { mode: "default", style: "monochrome", locale: "fr" }, "report-template.single-action.default.monochrome.v1", "single-action-monochrome.v1.pdf"],
+    ["multi action default colorful", input({ scopeKind: "global" }), { mode: "default", style: "colorful", locale: "en" }, "report-template.multi-action.default.colorful.v1", "multi-action-colorful.v1.pdf"],
+    ["one page monochrome", input(), { mode: "one_page", style: "monochrome", locale: "fr" }, "report-template.one-page-summary.monochrome.v1", "one-page-summary-monochrome.v1.pdf"],
+  ] as const)("selects exactly the effective %s reference", async (_caseName, report, presentation, expectedId, expectedPdf) => {
+    const result = await buildReportAiPackage(report, presentation);
+    expect(result.kind).toBe("zip");
+    if (result.kind !== "zip") return;
+    const files = unzipSync(result.bytes);
+    const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"]!)) as { template: { id: string }; selection: { language: string; visualStyle: string } };
+    expect(manifest.template.id).toBe(expectedId);
+    expect(manifest.selection.language).toBe(presentation.locale);
+    expect(manifest.selection.visualStyle).toBe(presentation.style);
+    expect(Object.keys(files).filter((path) => path.startsWith("template/reference"))).toEqual(["template/reference.pdf"]);
+    expect(files["template/reference.pdf"]).toEqual(new Uint8Array(await readFile(`${process.cwd()}/public/report-reference-templates/pdf/${expectedPdf}`)));
+  });
+
   it("keeps omitted waste category coverage unavailable instead of treating it as zero", () => {
     const report = {
       totals: { actions: 0, kg: 0, butts: 0, volunteers: 0 },
@@ -344,8 +386,8 @@ describe("buildReportAiPackage", () => {
     expect(projection.wasteCategories).toEqual({ categories: [], coveragePercent: null });
   });
 
-  it("keeps Markdown alone when no allowed data module can produce a useful attachment", () => {
-    const result = buildReportAiPackage(input({ modules: { dataAndCartography: false, transparencyAndMethods: false, rawData: false, detailedFiles: false } }));
+  it("keeps Markdown alone when no selected part or module needs an attachment", async () => {
+    const result = await buildReportAiPackage(input({ modules: { dataAndCartography: false, transparencyAndMethods: false, rawData: false, detailedFiles: false } }));
     expect(result.kind).toBe("markdown");
     if (result.kind === "markdown") {
       const markdown = new TextDecoder().decode(result.bytes);
@@ -355,36 +397,39 @@ describe("buildReportAiPackage", () => {
     }
   });
 
-  it("does not export metrics from a module or part that was not selected", () => {
+  it("keeps Markdown alone when the only selected part belongs to a disabled module", async () => {
     const report = input({ modules: { dataAndCartography: false, transparencyAndMethods: true, rawData: false, detailedFiles: true } });
     report.payload.data.chapters = [
       { id: "resultats-terrain", title: "ignored", lines: [], rows: [], stats: [] },
     ];
-    const result = buildReportAiPackage(report);
+    const result = await buildReportAiPackage(report);
     expect(result.kind).toBe("markdown");
-    if (result.kind === "markdown") {
-      const markdown = new TextDecoder().decode(result.bytes);
-      expect(markdown).toContain('"reason": "authorized-chart-data-unavailable"');
-      expect(markdown).not.toContain('"path": "pieces/donnees-agregees.csv"');
-    }
+    if (result.kind !== "markdown") return;
+    const markdown = new TextDecoder().decode(result.bytes);
+    expect(markdown).toContain('"container": "markdown"');
+    expect(markdown).toContain('"reason": "authorized-chart-data-unavailable"');
+    expect(markdown).not.toContain('"path": "template/reference.pdf"');
   });
 
-  it("omits CSV and detail-only media omissions in one-page mode", () => {
+  it("selects one-page style reference, omits CSV, and preserves explicit map/photo limitations", async () => {
     const report = input();
     report.payload.snapshotMetadata!.filters = { ...REPORT_ADVANCED_FILTER_DEFAULTS, photographicEvidence: "with" };
     report.payload.data.chapters = [
       { id: "cartographie-impact", title: "ignored", lines: [], rows: [], stats: [] },
     ];
-    const result = buildReportAiPackage(report, { mode: "one_page" });
-    expect(result.kind).toBe("markdown");
-    if (result.kind !== "markdown") return;
-    const markdown = new TextDecoder().decode(result.bytes);
-    expect(markdown).toContain('"reason": "one-page-summary-only"');
-    expect(markdown).not.toContain('"role": "map"');
-    expect(markdown).not.toContain('"role": "photos"');
+    const result = await buildReportAiPackage(report, { mode: "one_page", style: "colorful" });
+    expect(result.kind).toBe("zip");
+    if (result.kind !== "zip") return;
+    const files = unzipSync(result.bytes);
+    const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"]!)) as { template: { id: string }; omissions: Array<{ role: string; reason: string }> };
+    expect(manifest.template.id).toBe("report-template.one-page-summary.colorful.v1");
+    expect(files["template/reference.pdf"]).toEqual(new Uint8Array(await readFile(`${process.cwd()}/public/report-reference-templates/pdf/one-page-summary-colorful.v1.pdf`)));
+    expect(manifest.omissions).toContainEqual({ role: "csv", status: "OMITTED", reason: "one-page-summary-only" });
+    expect(manifest.omissions).toContainEqual({ role: "map", status: "OMITTED", reason: "geometry-or-basemap-rights-unverified" });
+    expect(manifest.omissions).toContainEqual({ role: "photos", status: "OMITTED", reason: "reuse-rights-and-source-provenance-unverified" });
   });
 
-  it("rejects unsafe ZIP paths and row-limit overflow explicitly", () => {
+  it("rejects unsafe ZIP paths and row-limit overflow explicitly", async () => {
     for (const path of ["../escape", "/absolute", "C:/drive", "pieces\\escape", "pieces/%2e%2e/escape", "pieces//empty", "pieces/CON.txt"]) {
       expect(isSafeReportPackagePath(path)).toBe(false);
     }
@@ -394,15 +439,31 @@ describe("buildReportAiPackage", () => {
       { id: "indicateurs-environnementaux", title: "ignored", lines: [], rows: [], stats: [] },
     ];
     report.aiProjection = { ...aiProjection, analyses: Array.from({ length: 101 }, () => aiProjection.analyses[0]!) };
-    expect(() => buildReportAiPackage(report)).toThrow(ReportAiPackageLimitError);
+    await expect(buildReportAiPackage(report)).rejects.toThrow(ReportAiPackageLimitError);
   });
 
-  it("rejects UTF-8 size overflow without truncating Markdown or CSV data", () => {
+  it("rejects UTF-8 size overflow without truncating Markdown or CSV data", async () => {
     const report = input();
     report.aiProjection = {
       ...aiProjection,
       wasteCategories: { categories: [{ key: "plastiqueKg", label: "donnée".repeat(200_000), kg: 1, actions: 1 }], coveragePercent: 100 },
     };
-    expect(() => buildReportAiPackage(report)).toThrow(ReportAiPackageLimitError);
+    await expect(buildReportAiPackage(report)).rejects.toThrow(ReportAiPackageLimitError);
   });
+
+  it("keeps deployed template assets byte-identical to their documented source files", async () => {
+    const paths = [
+      ...["single-action", "multi-action", "one-page-summary"].map((name) => `source/${name}.html`),
+      ...["common.css", "style-monochrome.css", "style-colorful.css", "fictional-fixture.json"].map((name) => `source/${name}`),
+      ...["single-action-monochrome.v1.pdf", "single-action-colorful.v1.pdf", "multi-action-monochrome.v1.pdf", "multi-action-colorful.v1.pdf", "one-page-summary-monochrome.v1.pdf", "one-page-summary-colorful.v1.pdf"].map((name) => `pdf/${name}`),
+    ];
+    const comparisons = await Promise.all(paths.map(async (path) => {
+      const [documented, deployed] = await Promise.all([
+        readFile(`${process.cwd()}/../../documentation/features/reports/reference-templates/${path}`),
+        readFile(`${process.cwd()}/public/report-reference-templates/${path}`),
+      ]);
+      return { path, documented, deployed };
+    }));
+    for (const comparison of comparisons) expect(comparison.deployed, comparison.path).toEqual(comparison.documented);
+  }, 15_000);
 });

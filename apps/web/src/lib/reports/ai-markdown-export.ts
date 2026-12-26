@@ -16,6 +16,14 @@ export type ReportAiPackageSummary = {
   manifestVersion: 1 | null;
   attachments: Array<{ path: string; role: string; version: number; status: "AVAILABLE" }>;
   omissions: Array<{ role: string; status: "OMITTED"; reason: string }>;
+  template?: {
+    id: string;
+    version: string;
+    structure: "single-action" | "multi-action" | "one-page-summary";
+    requiredPageCount: 1 | 2;
+    estimatedAdditionalPageCount: null;
+    estimatedAdditionalPageCountStatus: "NOT_ESTIMATED_EXTERNAL_COMPOSITION";
+  };
 };
 
 const FILTER_KEYS = [
