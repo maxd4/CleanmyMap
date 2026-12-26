@@ -17,14 +17,33 @@ interface AnnuairePartnerDrawerProps {
   fr: boolean;
 }
 
-export function AnnuairePartnerDrawer({ entry, projection, onOpenEntity, isOpen, onClose, fr }: AnnuairePartnerDrawerProps) {
-  const drawerRef = useRef<HTMLDivElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const restoreFocusRef = useRef<HTMLElement | null>(null);
+function resolveDrawerEntryId(
+  projection: CanonicalPublicEntityProjection | undefined,
+  entry: EnrichedAnnuaireEntry | null,
+): string | undefined {
+  const identity = projection?.identity;
+  if (identity?.annuaireEntryId !== undefined && identity.annuaireEntryId !== null) return identity.annuaireEntryId;
+  if (identity?.networkActorId !== undefined && identity.networkActorId !== null) return identity.networkActorId;
+  if (identity?.institutionId !== undefined && identity.institutionId !== null) return identity.institutionId;
+  return entry?.id;
+}
+
+function usePartnerDrawerFocusManagement({
+  entryId,
+  isOpen,
+  onClose,
+  drawerRef,
+  closeButtonRef,
+  restoreFocusRef,
+}: {
+  entryId: string | undefined;
+  isOpen: boolean;
+  onClose: () => void;
+  drawerRef: React.RefObject<HTMLDivElement | null>;
+  closeButtonRef: React.RefObject<HTMLButtonElement | null>;
+  restoreFocusRef: React.MutableRefObject<HTMLElement | null>;
+}) {
   const onCloseRef = useRef(onClose);
-  const drawerTitleId = useId();
-  const entryId = projection?.identity.annuaireEntryId ?? projection?.identity.networkActorId ?? projection?.identity.institutionId ?? entry?.id;
-  const shouldReduceMotion = useReducedMotion();
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -33,8 +52,7 @@ export function AnnuairePartnerDrawer({ entry, projection, onOpenEntity, isOpen,
   useEffect(() => {
     if (!isOpen || !entryId) return;
 
-    restoreFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeButtonRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -52,18 +70,15 @@ export function AnnuairePartnerDrawer({ entry, projection, onOpenEntity, isOpen,
         ) ?? [],
       ).filter((element) => {
         const closedDetails = element.closest("details:not([open])");
-        if (!closedDetails) return true;
-        return element.tagName === "SUMMARY" && element.parentElement === closedDetails;
+        return !closedDetails || (element.tagName === "SUMMARY" && element.parentElement === closedDetails);
       });
-      if (!focusable.length) {
-        event.preventDefault();
-        drawerRef.current?.focus();
-        return;
-      }
-
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+
+      if (!first || !last) {
+        event.preventDefault();
+        drawerRef.current?.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && document.activeElement === last) {
@@ -75,12 +90,21 @@ export function AnnuairePartnerDrawer({ entry, projection, onOpenEntity, isOpen,
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      if (restoreFocusRef.current?.isConnected) {
-        restoreFocusRef.current.focus();
-      }
+      if (restoreFocusRef.current?.isConnected) restoreFocusRef.current.focus();
       restoreFocusRef.current = null;
     };
-  }, [entryId, isOpen]);
+  }, [closeButtonRef, drawerRef, entryId, isOpen, restoreFocusRef]);
+}
+
+export function AnnuairePartnerDrawer({ entry, projection, onOpenEntity, isOpen, onClose, fr }: AnnuairePartnerDrawerProps) {
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const drawerTitleId = useId();
+  const entryId = resolveDrawerEntryId(projection, entry);
+  const shouldReduceMotion = useReducedMotion();
+
+  usePartnerDrawerFocusManagement({ entryId, isOpen, onClose, drawerRef, closeButtonRef, restoreFocusRef });
 
   if (!entry && !projection) return null;
 
