@@ -53,7 +53,7 @@ export function LearnScaleSection({ locale }: { locale: Locale }) {
     <>
       <ThemeIntroduction locale={locale} icon={Calculator}
         title={{ fr: "Comparer des ordres de grandeur", en: "Compare orders of magnitude" }}
-        description={{ fr: "Manipulez les deux outils existants pour relier une quantité à une échelle compréhensible, sans confondre un proxy et une mesure.", en: "Use the two existing tools to connect a quantity to an understandable scale without confusing a proxy with a measurement." }} />
+        description={{ fr: "Manipulez les outils pour comparer des quantités à des repères concrets.", en: "Use the tools to compare quantities with everyday examples." }} />
       <div className="flex justify-start">
         <CmmButton href="/sections/climate" tone="secondary" size="sm">
           {fr ? "Explorer Climat et planète" : "Explore Climate and planet"} <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -65,7 +65,7 @@ export function LearnScaleSection({ locale }: { locale: Locale }) {
         <CmmCard tone="family" className="space-y-3">
           <Droplets className="h-6 w-6 text-sky-700" aria-hidden="true" />
           <h3 className="text-lg font-bold cmm-text-primary">{fr ? "Pollution de l'eau ≠ consommation d'eau" : "Water pollution ≠ water consumption"}</h3>
-          <p className="cmm-text-body">{fr ? "Un volume d'eau potentiellement exposé à la pollution d'un mégot ne constitue pas un volume réellement économisé ou dépollué." : "A volume potentially exposed to cigarette-butt pollution is not a measured volume saved or cleaned."}</p>
+          <p className="cmm-text-body">{fr ? "Cette estimation illustre un risque de pollution, pas une économie d’eau." : "This estimate illustrates a pollution risk, not water savings."}</p>
           <div className="flex flex-wrap gap-2">
             <CmmButton href="/methodologie" tone="secondary" size="sm">{fr ? "Facteurs et limites" : "Factors and limitations"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>
             <CmmButton href="/learn/sentrainer?mode=tri-securite" tone="secondary" size="sm">{fr ? "Réviser le tri et l’eau" : "Review sorting and water"} <ArrowRight className="h-4 w-4" aria-hidden="true" /></CmmButton>

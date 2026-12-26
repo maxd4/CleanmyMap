@@ -49,4 +49,15 @@ describe("learn comprendre sections", () => {
     expect(english).toContain('href="/learn/sentrainer?mode=tri-securite"');
     expect(english).toContain("Review sorting and water");
   });
+
+  it("keeps the water explanation concise in French and English", () => {
+    const french = renderToStaticMarkup(<LearnScaleSection locale="fr" />);
+    const english = renderToStaticMarkup(<LearnScaleSection locale="en" />);
+    expect(french).toContain("Cette estimation illustre un risque de pollution, pas une économie d’eau.");
+    expect(french).not.toContain("proxy");
+    expect(french).not.toContain("ne constitue pas un volume");
+    expect(english).toContain("This estimate illustrates a pollution risk, not water savings.");
+    expect(english).not.toContain("proxy");
+    expect(english).not.toContain("not a measured volume");
+  });
 });
