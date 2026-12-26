@@ -119,6 +119,71 @@ décompressé sont bornés à 1 Mio, le nombre de fichiers à 16 et les lignes C
 100. Un dépassement renvoie une erreur explicite; rien n'est tronqué. Cette
 version v1 ne déclare ni gabarit futur ni PDF intégré opérationnel.
 
+## Gabarits externes — `PLAN`
+
+Les structures ci-dessous décrivent des travaux futurs. Aucun gabarit n'est
+encore généré : il n'existe actuellement ni source modifiable ni PDF de
+référence vérifié pour ces variantes. Le plan de mise en page devra avoir sa
+propre version. La source éditable (par exemple HTML/CSS) et le PDF de
+référence seront des fichiers distincts; ce dernier ne sera pas le rapport
+final produit pour une sélection donnée. Aucun de ces éléments n'est créé ou
+embarqué par l'export actuel.
+
+### Structures et couche de style
+
+Les trois structures de base sont :
+
+1. **Action unique — Par défaut** : cadrage de l'action et de la période,
+   synthèse, résultats étayés, puis méthodes, couverture et limites utiles.
+2. **Plusieurs actions — Par défaut** : cadrage agrégé, composition et
+   couverture de la sélection, résultats consolidés, catégories et
+   participation disponibles, puis méthodes et limites. Les détails d'action
+   ne sont inclus que s'ils sont sélectionnés et autorisés.
+3. **Synthèse — Une page** : hiérarchie compacte des résultats connus, de leur
+   couverture et de leurs limites, avec empreinte de production distincte des
+   impacts des actions. Une pagination exacte n'est pas garantie; les limites
+   ne sont pas supprimées pour tenir sur une page.
+
+Chaque structure peut recevoir l'une des deux couches de style communes :
+**Noir et blanc, sobre** ou **Coloré**. Cela donne exactement six variantes.
+La langue, la période et les parties sélectionnées modifient le contenu,
+jamais la structure ni l'identifiant de variante. Une partie entière omise
+faute de données reste omise; un emplacement vide ne concerne qu'une donnée
+indisponible dans une partie conservée.
+
+### Inventaire maintenable des variantes — `PLAN`
+
+Les identifiants sont stables et les lignes ne sont promues à `Généré` qu'après
+vérification de l'existence des deux fichiers, de leurs versions et de leurs
+liens. `En cours` désignera une source modifiable existante dont le PDF de
+référence reste à produire ou vérifier. `plan-v1` versionne ici l'inventaire,
+pas un fichier de gabarit.
+
+| Identifiant stable | Structure | Conditions de contenu | Style | Statut | PDF de référence | Source modifiable | Date | Version de fichier | Modèle de production ou révision |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `report-template.single-action.default.monochrome.v1` | Action unique — Par défaut | Une action conservée; parties selon sélection et données | Noir et blanc, sobre | À générer | — | — | — | — | — |
+| `report-template.single-action.default.colorful.v1` | Action unique — Par défaut | Une action conservée; parties selon sélection et données | Coloré | À générer | — | — | — | — | — |
+| `report-template.multi-action.default.monochrome.v1` | Plusieurs actions — Par défaut | Sélection multi-actions; résultats agrégés et parties autorisées | Noir et blanc, sobre | À générer | — | — | — | — | — |
+| `report-template.multi-action.default.colorful.v1` | Plusieurs actions — Par défaut | Sélection multi-actions; résultats agrégés et parties autorisées | Coloré | À générer | — | — | — | — | — |
+| `report-template.one-page-summary.monochrome.v1` | Synthèse — Une page | Résultats connus, couverture et limites conservés | Noir et blanc, sobre | À générer | — | — | — | — | — |
+| `report-template.one-page-summary.colorful.v1` | Synthèse — Une page | Résultats connus, couverture et limites conservés | Coloré | À générer | — | — | — | — | — |
+
+Les tirets indiquent qu'aucune donnée ni aucun fichier n'est disponible; ils
+ne sont pas des liens. Cet inventaire décrit un plan, pas une capacité du
+produit. La reproductibilité du plan et le respect de ses pages et zones par
+différents outils d'IA restent à démontrer.
+
+### Paquet futur et compatibilité — `PLAN`
+
+Si une variante correspondante existe, un futur ZIP pourra inclure uniquement
+son gabarit, sa source modifiable et son PDF de référence, en plus du Markdown,
+du manifeste et des pièces utiles et autorisées. Les fichiers inexistants sont
+omis; le paquet ne doit pas embarquer d'autres variantes. Le contrat v1 du
+paquet continue à s'appliquer aux chemins, droits, tailles, statuts et
+compatibilité. Toute extension au manifeste ou aux consommateurs devra être
+versionnée et rétrocompatible selon les règles de ce contrat. Ce plan ne
+déclare ni ZIP de gabarit, ni source, ni référence PDF opérationnels.
+
 ## Pipeline rédactionnel éventuel — `PLAN`
 
 Toute rédaction automatique reste à évaluer, sans fournisseur ni modèle choisi.

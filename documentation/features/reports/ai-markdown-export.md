@@ -37,14 +37,20 @@ accepte `single_action` et `multi_action` :
 - thèmes `impact` et `scientific`.
 
 La configuration Markdown comporte aussi `aiPresentation`, qui est éphémère et
-n’est pas enregistré dans le snapshot : mode `default` ou `one_page`, style
-`monochrome` ou `colorful`, langue `fr` ou `en` (français par défaut). Le mode
-`one_page` demande une synthèse seule, détaillée et compacte, sans chapitres
-détaillés. Une pagination A4 exacte n’est pas garantie; les chiffres, sources
-et limites ne doivent jamais être tronqués silencieusement. Les valeurs legacy
-restent intactes dans les snapshots : `concis` est lu comme `one_page`, tandis
-que `default` et `exhaustif` sont lus comme `default`; `scientific` est lu comme
-`monochrome` et `impact` comme `colorful`.
+n’est pas enregistré dans le snapshot. Les libellés de l'interface correspondent
+aux valeurs suivantes : mode `default` (« Par défaut ») ou `one_page` (« Une
+page »), style `monochrome` (« Noir et blanc, sobre ») ou `colorful`
+(« Coloré »), langue `fr` ou `en` (français par défaut). Le mode `one_page`
+demande une synthèse seule, détaillée et compacte, sans chapitres détaillés.
+Ces modes et styles configurent le brief actuel; ils ne signifient pas qu'un
+gabarit PDF externe existe. Le plan des trois structures et de leurs six
+combinaisons est documenté en `PLAN` dans
+[`ai-report-package-plan.md`](./ai-report-package-plan.md). Une pagination A4
+exacte n’est pas garantie; les chiffres, sources et limites ne doivent jamais
+être tronqués silencieusement. Les valeurs legacy restent intactes dans les
+snapshots : `concis` est lu comme `one_page`, tandis que `default` et
+`exhaustif` sont lus comme `default`; `scientific` est lu comme `monochrome` et
+`impact` comme `colorful`.
 
 `/actions/history` utilise le même endpoint avec les valeurs par défaut
 canoniques ; `/reports` transmet sa configuration active. L'interface exige une
